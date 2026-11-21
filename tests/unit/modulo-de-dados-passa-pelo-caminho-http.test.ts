@@ -3,23 +3,6 @@ import { describe, expect, it } from "vitest";
 import { checkCompatibility, parseManifest } from "@/lib/extensions/manifest";
 import { portasLegiveis } from "@/lib/extensions/portas-legiveis";
 
-/**
- * O defeito que este arquivo existe para impedir JÁ ACONTECEU DUAS VEZES neste projeto.
- *
- * No perfil v2 (PR #1162), a lista de capacidades foi de uma para seis, o manifesto e o mapa do host
- * acompanharam — e dois pontos do caminho HTTP não: o schema ficou em `z.literal("tasks.open")` e a
- * rota devolvia `/app/tasks` literal. Resultado: a extensão instalava, aparecia, ativava, e o botão
- * não abria nada. Nenhum teste pegou, porque todos exercitavam manifesto e mapa, e os dois estavam
- * certos.
- *
- * O mesmo buraco se abriria agora: o banco passou a aceitar `profile: "data"` e a concessão
- * `dados.proprios`, mas quem valida ANTES do banco é o parser do serviço. Se ele recusa, nenhum
- * pacote de dados chega à função que compila — a porta não existiria, e os invariantes de banco
- * ficariam todos verdes mentindo.
- *
- * Por isso a prova é aqui, no caminho de quem chega pela rota.
- */
-
 /** Um pacote de dados mínimo, como um módulo de nicho o publicaria. */
 function pacoteDeDados() {
   return {
@@ -111,11 +94,6 @@ describe("o caminho HTTP aceita o pacote de dados que o banco aceita", () => {
 });
 
 describe("a tela de consentimento diz que o módulo GUARDA informação", () => {
-  // A lista de concessões é a única coisa que a pessoa tem para decidir. A frase de hoje — "Abre X;
-  // não lê seus dados." — foi escrita para portas de NAVEGAÇÃO. Um módulo de dados não abre tela
-  // nenhuma: ele guarda fichas próprias na instalação. Deixar a frase antiga cobrir esse caso
-  // esconderia da tela exatamente o que o módulo faz, que é o furo que `portas-legiveis` existe para
-  // fechar.
   it("a concessão de dados próprios aparece como guardar, não como abrir", () => {
     const frase = portasLegiveis(["dados.proprios"]);
     expect(frase).toMatch(/Stores its own records in this installation; doesn't read your data\./i);

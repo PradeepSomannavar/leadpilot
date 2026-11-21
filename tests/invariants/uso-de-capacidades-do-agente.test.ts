@@ -1,21 +1,3 @@
-/**
- * `fn_agent_tool_usage` (migration 0103) contra Postgres real.
- *
- * A função É o painel: se ela contar errado, a tela recomenda desligar uma
- * capacidade que funciona, ou deixa ligada uma que falha em toda tentativa. E é
- * SQL — nenhum teste de TypeScript a exercita, o typecheck não a enxerga, e um
- * erro de join passa direto pelo `pnpm test:unit`.
- *
- * O que se prova aqui, além da soma:
- *   - a chamada de OUTRO agente da mesma organização não entra;
- *   - a chamada de OUTRA organização não entra (o painel é por tenant);
- *   - a janela `p_since` corta pelo início do run;
- *   - audit de outra `action` não é contado como uso de capacidade.
- *
- * O shape do `metadata` inserido aqui é o que `auditMcpToolCall` escreve — o
- * contrato entre as duas pontas está preso em `lib/mcp/audit.test.ts`
- * ("escreve os campos de que o painel de uso depende para ler").
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
@@ -117,9 +99,6 @@ beforeAll(async () => {
   await seedAgente(AGENTE_VIZINHO, ORG_A, "Agente vizinho");
   await seedAgente(AGENTE_ORG_B, ORG_B, "Agente de outro tenant");
 
-  // Uma versão por agente: `ai_agent_runs.agent_version_id` é not null, e
-  // apontar o run de um agente para a versão de outro criaria dado que o
-  // sistema real nunca produz.
   const VERSAO_POR_AGENTE = new Map<string, string>([
     [AGENTE, VERSAO],
     [AGENTE_VIZINHO, "a5500000-0000-4000-8000-000000000031"],

@@ -1,10 +1,3 @@
-/**
- * A rede de segurança no DOSSIÊ, provada matando a entrega.
- *
- * O dossiê é o caso mais grave dos três: a timeline PROMETE contar a vida do
- * negócio, e uma timeline congelada não parece congelada — parece um negócio
- * sem novidade. O usuário não tem como distinguir.
- */
 import { randomUUID } from "node:crypto";
 
 import { chromium } from "@playwright/test";
@@ -22,10 +15,6 @@ const PIPE = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69";
 
 /** O lead que esta rodada criou — lido pelo `finally` lá embaixo. */
 let leadCriado: string | null = null;
-/** O browser aberto. Sem fechá-lo no `finally`, uma sonda que morre no meio
- *  NÃO ENCERRA: o Playwright segura o event loop e o processo pendura para
- *  sempre. Medido — a sabotagem que provou a limpeza travou 7 minutos até o
- *  timeout externo matá-la. */
 let browserAberto: import("@playwright/test").Browser | null = null;
 
 async function main(): Promise<void> {
@@ -51,17 +40,6 @@ async function main(): Promise<void> {
   const page = await browser.newContext({ viewport: { width: 1400, height: 900 } }).then((c) => c.newPage());
   await login(page, "manager");
   if (MATAR) {
-      // MATA A ENTREGA com a ferramenta que existe para isso: `routeWebSocket`
-  // intercepta o WS de verdade. As duas tentativas anteriores foram descartadas
-  // e o motivo importa:
-  //   `page.route`        → intercepta HTTP e NÃO WebSocket. O canal entregou
-  //                         normalmente e o "curou" era o realtime funcionando.
-  //   `throw` no construtor → derrubava a página com Runtime Error do Next, o
-  //                         que é OUTRA condição: app quebrado, não canal mudo.
-  //   stub artesanal      → o socket seguia `subscribed`, então nem estava
-  //                         sendo usado — eu media um canal vivo achando que
-  //                         estava morto.
-  // O defeito real é um canal que CONECTA e não entrega; é isso que se simula.
   if (MATAR) {
     await page.routeWebSocket(/realtime/, (ws) => {
       // Não conecta ao servidor: o handshake do cliente completa e nada chega.
@@ -81,11 +59,6 @@ async function main(): Promise<void> {
   await sheet.waitFor({ timeout: 15000 });
   await page.waitForTimeout(4000);
 
-  // ⚠️ CONTAR `li` NÃO SERVE, e a primeira versão caiu nisso: as duas
-  // atividades são do mesmo ator com segundos de diferença, então o
-  // agrupamento (que eu mesmo construí) junta as duas num bloco só — a
-  // contagem de `li` fica igual e a "cura" parece não ter acontecido. O que
-  // conta é quantas AÇÕES a timeline representa, colapsadas ou não.
   const acoesRepresentadas = async (): Promise<number> => {
     const soltas = await sheet.locator("li").count();
     const blocos = await sheet.getByText(/\d+ ações/).allTextContents();
@@ -97,9 +70,6 @@ async function main(): Promise<void> {
     linhas: await acoesRepresentadas(),
     div: await sheet.getAttribute("data-refetch-divergencias"),
   };
-  // O STATUS DO CANAL diz se o bloqueio pegou. Sem ele, "o canal trouxe" é
-  // indistinguível de "o refetch do react-query trouxe" — e o react-query
-  // refaz por foco e por staleness sozinho.
   console.info(`ANTES · linhas=${antes.linhas} · divergências=${antes.div} · canal=${await sheet.getAttribute("data-realtime-status")}`);
 
   // Uma atividade NOVA entra pelo banco.
@@ -124,18 +94,6 @@ async function main(): Promise<void> {
 
   await browser.close();
 }
-/**
- * A LIMPEZA RODA MESMO QUANDO A SONDA MORRE NO MEIO.
- *
- * Estava no fim do caminho feliz — e sonda de UI morre no meio o tempo todo
- * (locator que não resolve, timeout, página que não hidrata). Cada uma dessas
- * mortes deixava um lead no board do CRM Vivo: cinco tinham se acumulado, e eu
- * só os vi porque APARECERAM na screenshot de uma evidência que eu estava
- * tirando para outra coisa.
- *
- * Limpeza no caminho feliz não é limpeza: ela roda exatamente quando não fez
- * falta, e falta exatamente quando teria feito.
- */
 void main()
   .catch((e) => {
     console.error(e);

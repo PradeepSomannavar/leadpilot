@@ -1,16 +1,3 @@
-/**
- * A VARREDURA DO ROTEAMENTO NÃO CARREGA O CORPO DO EVENTO (#3878, item 3).
- *
- * `runRoutingWorker` puxa até 100 eventos `conversation.routing_requested` por
- * tique com `payload` e `metadata` só para decidir QUAIS reclamar — e o
- * `payload` é o que diz QUAL conversa rotear. O corpo passa a vir do claim, que
- * já existia (`update ... select`), e portanto de uma linha por evento
- * processado, não de 100 por tique.
- *
- * O caso que dá o desfecho é o discriminante: com `payload` o evento cai em
- * `skipped_manual`; sem ele, `skipped_invalid_payload`. Se o corte tivesse
- * deixado o handler sem corpo, o teste veria o segundo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ env: {} }));
@@ -202,9 +189,6 @@ describe("varredura do roteamento — o corpo só do claim (#3878)", () => {
 
     const resumo = await runRoutingWorker({ now: new Date() });
 
-    // `manual` (a org sem `settings.routing`) ⇒ skip manual — e só se chega ali
-    // com `payload.conversation_id`; sem corpo o desfecho seria
-    // `skipped_invalid_payload`.
     expect(resumo.outcomes.skipped_manual).toBe(1);
     expect(resumo.outcomes.skipped_invalid_payload).toBe(0);
     expect(duble.chamadas.some((c) => c.tabela === "conversations")).toBe(true);

@@ -1,21 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * MCP: `crm_get_contact` devolve os telefones da ficha para a IA (Spec 31, B1).
- *
- * O tipo e o WhatsApp do principal, e os extras com a forma da API (`tipo→type`,
- * `rotulo→label`, `origem→origin`), ordenados por `created_at`, SEM `wa_lid`.
- * O cliente do MCP é o administrador (service role, sem RLS): o filtro de
- * organização é conferido nas duas leituras.
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ─────────────────────
- * - Devolver `wa_lid` em `additional_phones`: o caso "sem wa_lid" cai.
- * - Tirar o `.eq("organization_id", …)` de `contact_phones`: o caso "filtra
- *   por organização" cai (é o vazamento entre clientes que o banco não barra
- *   aqui, porque o service role ignora a RLS).
- * - Trocar `additional_phones` por `[]` fixo: o caso "com extras" cai.
- */
-
 vi.mock("@/app/api/v1/contacts/_handler", () => ({
   getContactHandler: vi.fn(),
   listContactsHandler: vi.fn(),

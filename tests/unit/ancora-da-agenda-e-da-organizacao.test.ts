@@ -1,23 +1,3 @@
-/**
- * A ÂNCORA DA AGENDA NASCE DO RELÓGIO DA ORGANIZAÇÃO — dos dois lados.
- *
- * Decisão do dono do produto (2026-09-20, #1350): *"Seria da organização com
- * divisão entre pessoas. Uma organização pode por exemplo ter 5 pessoas/agendas
- * diferentes."* A divisão entre pessoas é sobre DE QUEM é cada compromisso
- * dentro da semana comum — filtro e trilha de cor —, não sobre fuso.
- *
- * A condição que não pode falhar, e é o que este arquivo vigia: **servidor e
- * cliente leem a MESMA fonte**. Se o servidor resolver pela organização e o
- * cliente seguir com `new Date()` do navegador, a divergência volta inteira — e
- * aí para todo usuário fora do fuso da organização, não só na janela de sábado
- * que abriu a issue.
- *
- * Por que uma cerca de FONTE e não um teste de comportamento: o defeito não
- * aparece na máquina de quem escreve (navegador e servidor no mesmo fuso), e a
- * janela em que ele aparece em produção é de três horas por semana. Uma cerca
- * que lê o código reprova no minuto em que alguém escrever `new Date()` ali de
- * novo — que é como isto voltaria.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -61,9 +41,6 @@ describe("a âncora da agenda", () => {
       "a semente da semana deixou de sair de `organizations.timezone`",
     ).toBe(true);
 
-    // ⚠️ `user.timezone` como degrau de cima traz de volta a divergência: o
-    // servidor não conhece o fuso do NAVEGADOR de quem abre, então qualquer
-    // degrau dependente da pessoa vira palpite no primeiro render.
     expect(
       /fusoUtilizavel\([^)]*fusoDeApresentacao/.test(fonte),
       "o fuso da PESSOA voltou a decidir a semana — a decisão do dono é que o " +

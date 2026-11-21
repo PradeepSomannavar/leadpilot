@@ -1,15 +1,3 @@
-/**
- * E2E — jornada completa de criação de conta (usuário real, browser real):
- *
- * 1. /login → clica "Criar conta"
- * 2. preenche o formulário de signup e envia
- * 3. abre o e-mail de confirmação (Mailpit) e clica no link
- * 4. cai autenticado no onboarding (tenant provisionado)
- * 5. sai e entra de novo com as credenciais criadas
- *
- * Pré-requisitos: Supabase local com Mailpit + app `next start` (ver README
- * da suíte / playwright.config.ts).
- */
 import { test, expect } from "./helpers/test";
 
 import { waitForEmail, extractAuthConfirmLink, seguirLinkDeAcesso, uniqueEmail } from "./helpers/auth";

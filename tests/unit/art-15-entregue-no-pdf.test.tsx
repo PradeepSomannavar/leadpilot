@@ -1,35 +1,3 @@
-/**
- * O PDF DE ACESSO ENTREGA O ART. 15.º INTEIRO — e o `data.json` entrega a
- * cópia COMPLETA do n.º 3 (issue #2340, continuação do doc 88 / PR #2339).
- *
- * Este é o gate da pré-condição que trava
- * `tests/unit/so-a-nuvemshop-cria-pedido-de-titular.test.ts`: enquanto o
- * relatório não entregasse as alíneas a), c), d), e), f) e h) do n.º 1 e a
- * cópia do n.º 3, nenhum caminho novo de pedido de titular podia abrir.
- *
- * ─── O que cada caso fecha ──────────────────────────────────────────────────
- *
- * - alíneas preenchidas pelo RESPONSÁVEL (a, c, d) saem de
- *   `organizations.settings.art15`, com "não informado pelo <papel do país>" (#2344) onde
- *   ele deixou em branco — mentir numa alínea exigida é pior que imprimi-la
- *   vazia;
- * - a alínea f) sai do `autoridadeDeSupervisao` do PERFIL do país (CNPD em
- *   Portugal), e não de texto fixo: país novo troca junto com a lei;
- * - a alínea h) vem dos agentes de IA NO AR (`agenteAtende`: publicado, sem
- *   pausa, não arquivado), NUNCA de `is_active` — a tela cria `mcp_agent` com
- *   `is_active: false` e publicar não religa, então a fixture principal é
- *   exatamente esse caso. O modo decide a frase: `automatic` responde sozinho,
- *   `assisted` sugere e uma pessoa decide;
- * - a cópia do n.º 3 leva `messages_completas` = TODAS as mensagens, contra as
- *   100 de `RECENT_MESSAGES_LIMIT`, e o e-mail do titular leva a ligação do
- *   `data.json` — um relatório que promete uma cópia a que não dá ligação
- *   entrega a promessa e não a cópia. As outras seções têm teto de linhas: o
- *   relatório não diz "completa", e as que bateram no teto vêm em
- *   `secoes_no_limite`;
- * - o Brasil continua SEM a seção do art. 15.º, e desde o doc 110 (2A) recebe
- *   no `data.json` as mesmas `messages_completas` e `secoes_no_limite` — o
- *   resto dele os fixtures de `lgpd-brasil-antes-do-doc88/` cobrem byte a byte.
- */
 import type { ReactElement, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
@@ -46,12 +14,6 @@ vi.mock("@/lib/email/roteador", () => ({
   sendEmail: vi.fn(async () => ({ ok: true, id: "m1" })),
 }));
 
-/**
- * Banco falso com paginação de verdade: `limit` e `range` cortam a lista, e o
- * `head: true` da contagem devolve `count`. Sem isso a cópia das mensagens do n.º 3
- * passaria num mock que devolve tudo para qualquer pergunta — o teste mediria
- * o mock, não o laço de paginação.
- */
 vi.mock("@/lib/supabase/admin", () => {
   const linhas = (tabela: string): Array<Record<string, unknown>> =>
     tabela === "organizations"

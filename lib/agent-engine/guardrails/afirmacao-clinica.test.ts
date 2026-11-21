@@ -1,13 +1,3 @@
-/**
- * O detector de afirmação clínica — os dois sentidos, nos DOIS idiomas.
- *
- * Os casos de BARRA são as frases que a operação de uma clínica de dermatologia já
- * viu o modelo tentar (português e espanhol). Os de PASSA são a rotina da recepção e
- * as frases normais de outros nichos que usam as mesmas palavras ("você tem", "use",
- * "garanto") — é onde um detector ingênuo vira ruído e a organização desliga a
- * proteção. O bloco em espanhol é o corpus de controle da clínica hispanofalante:
- * pergunta condicional, rotina da recepção e as frases negadas de preparo.
- */
 import { describe, expect, it } from 'vitest';
 
 import { detectarAfirmacaoClinica, renderVetoDeAfirmacaoClinica } from './afirmacao-clinica';
@@ -87,9 +77,6 @@ const passa: string[] = [
   'O sérum de 30 ml sai por R$ 120.',
   'O frasco de 200 ml do shampoo custa R$ 89.',
   'O kit vem com 3 g de amostra.',
-  // ─── Instrução NEGADA com locução verbal: o lookbehind cobre "não pode" ──────
-  // "Não pode passar creme" é preparo de procedimento; a locução nega o verbo, e
-  // antes disto o `não` colado só no infinitivo não a alcançava (#2322).
   'Não pode passar creme no dia do laser.',
   'Não pode usar pomada na região antes do procedimento.',
   // ─── Corpus de controle em espanhol: a rotina que NÃO pode ser barrada ───────

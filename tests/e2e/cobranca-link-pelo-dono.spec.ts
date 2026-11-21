@@ -1,21 +1,3 @@
-/**
- * E2E [P0] — o dono gera o link de pagamento no card Cobrança do tenant, sem a
- * empresa entrar (spec da cobrança §7g, D-15; jornada J45). Asaas, que pede
- * CPF/CNPJ, contra o dublê /v3 em 127.0.0.1:3995:
- *   1. o dono conecta o sandbox do Asaas pela tela (o webhook nasce no dublê);
- *   2. no card do tenant: atribui o plano, digita o CPF (dígito errado não sai) e gera o link;
- *   3. o dublê recebeu o CPF SEM máscara e o e-mail do ADMIN DA EMPRESA, nunca o
- *      do dono nem o do vínculo provisório, ambos admins mais antigos dela (D-15);
- *      o banco não guarda o CPF; o audit diz que foi o dono;
- *   4. gerar de novo devolve o MESMO link, sem 2º cliente nem 2ª assinatura — antes
- *      e depois de o aviso do provedor limpar o checkout (aí o 409
- *      pagamento_em_andamento do núcleo vira 200 com o link da fatura);
- *   5. a empresa entra e vê o MESMO link em Plano e cobrança; o "Assinar" dela converge nele;
- *   6. a org do dono (outra org) não foi tocada.
- * Stripe fica no unitário da rota. Self-contida: o que outras specs já provam
- * pela tela (ligar, criar plano) nasce pelo service role; tudo morre no
- * `finally`, e as chaves da instalação voltam ao que eram.
- */
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 
@@ -90,11 +72,6 @@ test("[P0] o dono gera o link de pagamento pelo card do tenant (Asaas) e a empre
     // SEM cnpj no cadastro: o documento vem só do que o dono digita.
     const orgB = await inserir("organizations", { slug: `cob-link-b-${sufixo}`, display_name: EMPRESA, legal_name: EMPRESA, onboarded_at: new Date().toISOString() });
     orgs.push(orgB);
-    // D-15: dois admins MAIS ANTIGOS que o adminB, e cada um só cai por um filtro. O dono,
-    // ativo e NÃO provisório (o criador de empresa anterior à 0237), só pela exclusão de
-    // `platform_admins`; o provisório, que não é dono, só pelo `provisional_until_handover`.
-    // Com só o adminB na empresa, a asserção do e-mail passaria sem filtro nenhum.
-    // Toda linha com as MESMAS chaves: no lote, o PostgREST grava null (e não o default) na coluna que falta numa delas.
     const horasAtras = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
     const vincB = await db.from("user_organizations").insert([
       { organization_id: orgB, user_id: dono.id, role: "admin", accepted_at: horasAtras(2), created_at: horasAtras(2), provisional_until_handover: false },

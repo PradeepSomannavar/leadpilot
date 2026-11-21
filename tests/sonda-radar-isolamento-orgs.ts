@@ -1,29 +1,3 @@
-/**
- * PROVA PELO CÓDIGO: `carregaRadarDeRisco` não vaza demanda entre inquilinos, e
- * só lista o que o invariante 4 define.
- *
- * ## Por que esta sonda existe fora do `test:db`
- *
- * `scripts/test-db.sh` sobe **apenas Postgres** — não há PostgREST, e
- * `carregaRadarDeRisco` fala por supabase-js. Um invariante lá só conseguiria
- * reescrever o predicado em SQL, o que é testar o teste. A defesa real aqui é o
- * `.eq("organization_id", …)` no TypeScript, porque o radar usa **service
- * role**, que bypassa RLS: se o filtro cair, o banco não impede nada.
- *
- * Por isso a prova chama a FUNÇÃO, contra o Supabase local, com dois inquilinos
- * de verdade. O teste unitário irmão (`tests/unit/mcp-retencao-tools.test.ts`)
- * guarda que o filtro é EMITIDO; esta guarda que ele SEPARA.
- *
- * Os quatro casos, cada um protegendo uma decisão:
- *   A1  aberta, sem próximo passo, org A  → aparece   (controle positivo: sem
- *                                                      ele, tudo-vazio passaria)
- *   A2  aberta, COM próximo passo         → não aparece
- *   A3  FECHADA, sem próximo passo        → não aparece
- *   B1  aberta, sem próximo passo, org B  → não aparece em A  ← o vazamento
- *
- * Uso: `npx tsx tests/sonda-radar-isolamento-orgs.ts`
- * Requer Supabase local de pé. Semeia e limpa o que semeou.
- */
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 
@@ -95,9 +69,6 @@ async function main(): Promise<void> {
 
   const casos: Array<[string, boolean, string]> = [
     ["A1 aberta sem próximo passo aparece em A", a.total_sem_proximo_passo === 1, `total=${a.total_sem_proximo_passo}`],
-    // Pertinência (`has`) não distingue: num conjunto que vazou o mundo inteiro
-    // ela continua verdadeira. Medido — sob vazamento este caso passava. A
-    // asserção certa é de IGUALDADE do conjunto.
     [
       "a lista de A é EXATAMENTE {A1}",
       idsDeA.size === 1 && idsDeA.has(CT_A),

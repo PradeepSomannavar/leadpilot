@@ -1,28 +1,3 @@
-/**
- * A aba "Números por QR" ETIQUETA o canal oficial — e continua listando todos.
- *
- * ─── As duas metades da fatia F6 da #850 ────────────────────────────────────
- *
- * A aba lista os canais de mensagem da organização, e o oficial (API da Meta)
- * caiu nessa lista junto com os pareados por QR sem nada que os distinguisse:
- * sem etiqueta e sem filtro, quem opera não tem como saber que aquele número
- * não tem QR para reescanear nem aparelho para deslogar.
- *
- * A decisão foi NÃO filtrar — esconder canal da tela de conexões é o tipo de
- * silêncio que faz alguém parear de novo um número que já existe — e marcar o
- * oficial com uma etiqueta. Por isso metade dos casos prova o rótulo e a outra
- * metade prova que NADA saiu da lista: um filtro acidental aqui passaria
- * despercebido, porque o canal que some é justamente o que estes casos existem
- * para mostrar.
- *
- * ─── Por que a etiqueta não sai de `waha_session_name` ──────────────────────
- *
- * A tela já pergunta "depende do transporte?" para decidir o Reconectar, e a
- * resposta seria conveniente aqui (o canal oficial não tem nome de sessão).
- * Ela responde OUTRA pergunta: um número por QR recém-criado, ainda sem nome de
- * sessão, ganharia a etiqueta de oficial — afirmação falsa na cara de quem
- * opera. O último caso abaixo é exatamente esse número.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

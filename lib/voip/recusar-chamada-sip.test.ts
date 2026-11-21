@@ -1,12 +1,3 @@
-/**
- * A recusa de ligação SIP pela tela. A tabela de brinquedo APLICA os filtros
- * que o código manda (`eq`/`in`), então o teste mede quais linhas mudam, não
- * só que uma chamada foi feita.
- *
- * SABOTAGEM: tirar o `.in("status", TOCANDO)` do UPDATE derruba "ligação já
- * atendida não é encerrada por baixo da conversa"; tirar o `.eq("organization_id")`
- * derruba "outra organização".
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { END_REASON_RECUSADA, recusarChamadaSip } from "./recusar-chamada-sip";

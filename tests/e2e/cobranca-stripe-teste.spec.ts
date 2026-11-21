@@ -1,20 +1,3 @@
-/**
- * A PRIMEIRA COBRANÇA CONTRA A STRIPE DE VERDADE (modo teste) — fora do CI.
- *
- * O CI prova a jornada contra o dublê (`cobranca-revendedor`). Esta prova que a
- * Stripe real ainda responde o contrato da versão fixada: checkout hospedado,
- * avisos entregues pela própria Stripe numa URL https pública, `current_period_end`
- * no item (§6.1 passo 4), fatura hospedada, portal e cancelamento no fim.
- * A chave de produção é recusada ao carregar o arquivo; sem chave, pula.
- * A chave vai pela API da tela, nunca por `fill`, e o trace fica desligado.
- *
- * Como rodar:
- *   1. cloudflared tunnel --url http://localhost:3001   (anote a https://….trycloudflare.com)
- *   2. no .env.e2e: NEXT_PUBLIC_APP_URL=<essa URL> e COBRANCA_API_BASE_URL_TESTE= (vazio)
- *   3. pnpm e2e:build
- *   4. STRIPE_TEST_SECRET_KEY="${STRIPE_TEST_SECRET_KEY:-$(cat ~/.config/deskcomm/stripe-teste.key)}" pnpm exec playwright test tests/e2e/cobranca-stripe-teste.spec.ts
- *   5. pnpm e2e:env && pnpm e2e:build   (a suíte volta ao dublê)
- */
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 
@@ -39,12 +22,6 @@ function doEnvE2e(nome: string): string {
   return (linha ?? `${nome}=`).slice(nome.length + 1).trim();
 }
 
-/**
- * Chamada crua, com a MESMA Stripe-Version do adaptador (sem ela, a Stripe
- * responderia na versão da conta, e a prova "contra a versão fixada" ficaria
- * parte em outra versão). O erro leva o `code`, nunca o `message`: ele ecoa
- * pedaço da chave, e este erro vai para o log do Playwright.
- */
 async function stripe<T>(metodo: "GET" | "POST" | "DELETE", caminho: string, corpo?: Record<string, string>): Promise<T> {
   const r = await fetch(`${STRIPE_API_BASE}${caminho}`, {
     method: metodo,
@@ -137,9 +114,6 @@ test.describe("cobrança — contra a Stripe de verdade, em modo teste", () => {
       await pB.locator("#cardExpiry").fill("12 / 34");
       await pB.locator("#cardCvc").fill("123");
       await pB.locator("#billingName").fill("Assinante de Teste");
-      // O Checkout escolhe o país pelo IP de quem abre: de uma VPS nos EUA ele pede
-      // CEP americano, e o Link ("Salve minhas informações") vem marcado pedindo
-      // telefone. Brasil e Link desmarcado: o formulário que o cliente daqui vê.
       await pB.locator("#billingCountry").selectOption("BR");
       const salvar = pB.getByRole("checkbox", { name: /Salve minhas informações|Save my info/i });
       if (await salvar.isChecked().catch(() => false)) await salvar.uncheck();

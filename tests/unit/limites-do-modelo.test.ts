@@ -8,27 +8,6 @@ import {
   variaveisSemExemplo,
 } from "@/lib/channels/limites-do-modelo";
 
-/**
- * OS LIMITES DO MODELO, MEDIDOS ANTES DO ENVIO (#3635, fatia 2).
- *
- * ─── O que não existia ───────────────────────────────────────────────────────
- *
- * O formulário deixava digitar qualquer tamanho e qualquer variável sem
- * amostra, e quem reprovava era a Meta — horas depois, com um erro genérico que
- * não dizia QUAL campo estourou. Aqui os limites são declarados uma vez, com a
- * fonte ao lado, e devolvidos campo a campo.
- *
- * ─── A fonte dos números ─────────────────────────────────────────────────────
- *
- * Meta, "Template components" (documentação do WhatsApp Business Platform):
- * corpo até 1024 caracteres, cabeçalho de texto e rodapé até 60, texto de botão
- * até 25, URL de botão até 2000, até 10 botões por modelo. A imagem do cabeçalho
- * segue o limite de mídia da plataforma: 5 MB, JPG/PNG.
- *
- * Nenhum deles é número redondo escolhido a dedo, e é por isso que estão todos
- * no mesmo lugar: um limite copiado para a tela e para a rota envelhece
- * separado da fonte, e o lado que envelhece passa a recusar o que a Meta aceita.
- */
 const t = (texto: string) => texto;
 
 describe("os limites do modelo, com a fonte declarada", () => {

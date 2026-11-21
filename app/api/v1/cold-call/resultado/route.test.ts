@@ -11,13 +11,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { POST } from "./route";
 
-/**
- * POST /api/v1/cold-call/resultado (#3933). Quem pediu para não ser incomodado não recebe
- * ligação — a regra de `app/api/v1/voice/calls/route.ts`, com os mesmos códigos. Sem ligação,
- * não há resultado de ligação: a rota recusa e não move o lead. "Tirado da fila" passa, porque
- * é o gesto certo para esse contato.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));

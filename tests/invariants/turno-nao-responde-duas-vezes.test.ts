@@ -7,22 +7,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * A MESMA mensagem do cliente não recebe duas respostas do agente.
- *
- * O caso medido em produção (2026-09-24) está no cabeçalho de
- * `lib/agent-engine/agent/turno-ja-respondido.ts`: o turno do "Sim" começou
- * depois de o "365" chegar, respondeu ao 365, e o job do próprio 365 respondeu
- * de novo 73 s depois.
- *
- * Dois blocos:
- *   1. a RÉGUA (`ultimaInboundJaRespondida`) contra o banco, caso a caso —
- *      inclusive os três em que calar seria o defeito oposto (turno que leu antes
- *      da mensagem chegar, turno que viu e não enviou, mensagem nova depois);
- *   2. a PORTA: o handler real de `inbound_turn` não chama o modelo quando outro
- *      turno já respondeu, e anota no próprio job o que viu quando segue.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -71,11 +55,6 @@ async function inbound(texto: string, em: string, conv = CONV): Promise<string> 
   return id;
 }
 
-/**
- * Um turno de resposta JÁ TERMINADO: o job, o que ele anotou ter visto
- * (`null` = turno anterior a esta mudança, sem anotação) e — se `envio` vier —
- * a resposta que ele mandou, com a linha do `send_ledger`.
- */
 async function turnoTerminado(opts: {
   vistoAte: string | null;
   envio?: { status: "accepted" | "queued" | "vetoed" | "failed"; em: string; conv?: string };
@@ -442,10 +421,6 @@ describe("resposta obsoleta: o cliente escreveu de novo enquanto o turno pensava
 describe("resposta obsoleta — a porta: o handler real não envia o que ficou desatualizado", () => {
   const haSegundos = (s: number): string => new Date(Date.now() - s * 1000).toISOString();
 
-  /**
-   * Modelo fake: na 1ª chamada a pergunta do cliente CHEGA (como no caso medido,
-   * durante os 10–40 s do modelo) e ele pede `send_message`; depois encerra.
-   */
   function modeloQueDemora(resultados: unknown[]) {
     let chamadas = 0;
     return async (opts: { prompt?: unknown }) => {

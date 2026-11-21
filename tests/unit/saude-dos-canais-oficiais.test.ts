@@ -1,30 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * OS CANAIS OFICIAIS ERAM CEGOS À PRÓPRIA QUEDA.
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * Só o canal por QR implementava `checkHealth`. O cron de saúde faz
- * `if (!adapter.checkHealth || !sessionRef) continue` — então a sessão oficial
- * era PULADA, sem log e sem contador, e `channel_sessions.status` só era escrito
- * no instante de conectar. Chave revogada, número suspenso ou permissão retirada
- * viravam silêncio absoluto, para sempre, com a tela dizendo "conectado".
- *
- * O canal intermediado tinha meia visão: traduz os avisos que o provedor
- * EMPURRA (`account.disconnected`, `number.suspended`). Cego mesmo ele era para
- * a falha CALADA — que é a única que ninguém percebe sozinho, e por isso a que
- * mais importa.
- *
- * ─── Por que quase todo caso é sobre DISTINGUIR desfechos ───────────────────
- *
- * A tentação é devolver "caiu" sempre que algo dá errado. Só que oscilação de
- * rede virando "canal caído" ensina o operador a ignorar o aviso — e um aviso
- * ignorado é pior que nenhum, porque dá a sensação de cobertura. Por isso
- * "não sei" (`reachable: false`) é um desfecho de primeira classe, distinto de
- * "sei que caiu" (`status: FAILED`).
- */
-
 const zernioCreds = vi.fn(async () => ({
   accountId: "conta-1",
   apiKey: "chave",
@@ -72,12 +47,6 @@ describe("canal intermediado", () => {
     return zernioAdapter.checkHealth!({ organizationId: ORG, sessionRef: "conta-1" });
   }
 
-  /**
-   * A forma abaixo é a MEDIDA nesta instalação, não uma inventada para o teste:
-   *
-   *   status: "healthy"
-   *   platformConnection: {"status":"connected","phoneStatus":"CONNECTED",...}
-   */
   const ELO_VIVO = {
     status: "healthy",
     platformConnection: { status: "connected", phoneStatus: "CONNECTED", metaError: null },
@@ -96,18 +65,11 @@ describe("canal intermediado", () => {
   });
 
   it("conta que sumiu do lado de lá → STOPPED, não FAILED", async () => {
-    // São coisas diferentes e o operador faz coisas diferentes: credencial
-    // recusada se troca, conta removida se reconecta. Um status só para os dois
-    // mandaria metade das pessoas para o lugar errado.
     globalThis.fetch = respondeCom({}, { status: 404 });
     expect(await saude()).toMatchObject({ reachable: true, status: "STOPPED" });
   });
 
   it("token VÁLIDO com o número desligado do lado do aparelho → FAILED", async () => {
-    // O caso que a varredura da lista de contas NÃO enxergava, e que a própria
-    // doc do provedor nomeia: a chave presta, a conta está lá, e a Meta recusa
-    // servir o objeto do número. Antes disto o CRM dizia "conectado" para um
-    // número que não entregava mais nada — em silêncio, para sempre.
     globalThis.fetch = respondeCom({
       status: "error",
       platformConnection: {
@@ -134,12 +96,6 @@ describe("canal intermediado", () => {
   });
 
   it("sonda inconclusiva é NÃO SEI — jamais 'caiu'", async () => {
-    // `unknown` é, nas palavras da doc, "not evidence either way". Traduzi-lo
-    // para queda faria um soluço da Meta abrir aviso crítico, e aviso que grita
-    // à toa ensina o operador a ignorar aviso — que é pior que não ter nenhum.
-    //
-    // Como `reachable: false`, `julgarQueda` ainda exige DUAS observações ruins
-    // seguidas antes de acreditar: um soluço isolado não escala.
     globalThis.fetch = respondeCom({
       status: "warning",
       platformConnection: { status: "unknown", phoneStatus: null, metaError: null },
@@ -182,11 +138,6 @@ describe("canal intermediado", () => {
   });
 
   it("pergunta pela CONTA, no caminho de saúde — não varre a lista", async () => {
-    // A varredura de `GET /v1/accounts` respondia "a conta existe", que é outra
-    // pergunta. Se alguém voltar a ela, os casos acima passam a ser encenação.
-    // Restaura a credencial explicitamente: `mockClear` zera CHAMADAS, não a
-    // implementação, e o caso anterior deixou `null` — sem isto o teste passaria
-    // a depender da ordem de execução, que é o jeito de um teste mentir.
     zernioCreds.mockResolvedValue({
       accountId: "conta-1",
       apiKey: "chave",
@@ -239,18 +190,6 @@ describe("canal oficial direto", () => {
   });
 });
 
-/**
- * QUEM PODE FECHAR O AVISO.
- *
- * As duas fontes medem coisas diferentes: o empurrão do provedor fala do
- * NÚMERO ("suspenso"), a varredura fala da CREDENCIAL e da conta ("a chave
- * responde, a conta está na lista"). Um número suspenso continua aparecendo na
- * lista de contas — então a varredura via WORKING e resolvia, em ≤5 minutos, o
- * crítico que o empurrão tinha aberto, com o número ainda suspenso.
- *
- * Foi uma revisão adversarial que pegou isto, depois de os testes anteriores
- * passarem: nenhum deles fazia as DUAS fontes se encontrarem.
- */
 describe("a varredura não fecha o que o provedor abriu", () => {
   let episodioGravado: string | null = null;
   let resolveu = false;
@@ -333,11 +272,6 @@ describe("a varredura não fecha o que o provedor abriu", () => {
 
 describe("o cron enxerga os três canais", () => {
   it("todo adapter registrado sabe responder pela própria saúde", async () => {
-    // O cron pula quem não implementa, SEM log e sem contador — então um canal
-    // sem este método é invisível para a Central, e a ausência não aparece em
-    // lugar nenhum. Este caso existe para que o próximo canal não entre mudo.
-    // A lista sai de `CHANNEL_CAPABILITIES`, que é a matriz declarada do seam:
-    // canal novo entra ali por obrigação, então este caso o alcança sozinho.
     const { getAdapter, CHANNEL_CAPABILITIES } = await import("@/lib/channels");
     const mudos = Object.keys(CHANNEL_CAPABILITIES).filter(
       (p) => typeof getAdapter(p as never).checkHealth !== "function",

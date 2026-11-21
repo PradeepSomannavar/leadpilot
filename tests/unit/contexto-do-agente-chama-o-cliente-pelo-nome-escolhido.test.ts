@@ -2,26 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-/**
- * O MOTOR VIVO CHAMA O CLIENTE PELO NOME QUE ALGUÉM ESCOLHEU.
- *
- * A issue #906 converteu nove pontos de uso para `nomeDoContato`, e o único que
- * ganhou teste de comportamento foi `renderSystemPrompt`. Medido: `git grep
- * renderSystemPrompt` devolve DOIS arquivos — a definição e
- * `workers/ai-response-worker.ts`. Ou seja, a guarda existente cobre o worker
- * LEGADO; o caminho que atende de verdade, o `agent-engine`, resolve o nome
- * aqui, em `getLeadContext`, e estava guardado só pelo typecheck — que não vê
- * diferença nenhuma entre `nomeDoContato(contact)` e `contact.display_name ??
- * contact.name`.
- *
- * O que este arquivo protege não é uma tela: é a PRIMEIRA LINHA que o modelo lê
- * sobre com quem está falando. Um `Contato 543134@lid` aqui vira vocabulário de
- * máquina na boca do agente, com o cliente lendo do outro lado.
- *
- * O dublê responde por SQL: a consulta de contato é a primeira do fluxo e é a
- * única que este arquivo precisa reger.
- */
-
 const KNOBS = { historyLimit: 20, maxTokens: 1_000 };
 const ENTRADA = { tenantId: "org-1", leadId: "contato-1", fuso: "America/Sao_Paulo" };
 
@@ -69,9 +49,6 @@ describe("o contexto do turno chama o cliente pelo nome escolhido", () => {
   });
 
   it("identificador técnico não vira nome de gente — o modelo recebe null", async () => {
-    // `null` é a resposta CERTA, não uma falha: quem chama decide o fallback, e
-    // quem FALA com a pessoa não pode cair no telefone. Um `contact.name ??
-    // contact.display_name` cru passaria nos dois casos acima e morreria aqui.
     expect(await nomeNoContexto({ name: null, display_name: "Contato 543134@lid" })).toBeNull();
   });
 

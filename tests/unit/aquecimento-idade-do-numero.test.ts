@@ -1,13 +1,3 @@
-/**
- * O aquecimento mede a idade do NÚMERO, e essa idade nascia do instante em que o
- * número era pareado. Reconectar um número usado há meses o rebaixava a
- * recém-nascido — teto de 20 envios/dia — e não havia caminho nenhum para
- * corrigir: o contrato da API era `.strict()` e não aceitava nem a data de
- * ativação nem os degraus.
- *
- * Pior: a tela oferecia o teto DIÁRIO, que é outro gate. O operador subia o teto
- * para 1000, nada mudava, e a mensagem seguia falando de aquecimento.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -41,11 +31,6 @@ describe("contrato da API — os campos que faltavam", () => {
   });
 
   it("recusa o dia que não começou em lugar nenhum do mundo", () => {
-    // ⚠️ Relógio CONGELADO de propósito. Este caso mandava `Date.now() + 24h` e
-    // media contra "instante já passou"; a guarda hoje compara DIAS (um dia sem
-    // fuso dura 26 horas — ver `diaDeclaradoJaComecou`), e `+24h` cai ora num
-    // dia que já começou em UTC+14, ora não, conforme a hora em que a suíte
-    // roda. Um caso que depende do relógio da máquina não mede regra nenhuma.
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-04T00:30:00.000Z"));
     const r = pacingKnobsUpdateSchema.safeParse({

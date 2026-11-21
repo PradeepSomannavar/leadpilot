@@ -9,14 +9,6 @@ import {
   somarMeses,
 } from "@/lib/revisao-por-km/conta";
 
-/**
- * A TABELA DE CASOS da conta (#4376) — entrada → ritmo → data prevista.
- *
- * Os números são os da régua de mercado da issue: 3 000 km em 90 dias = 33,3
- * km/dia, e 7 000 km até o marco de 10 000 km caem em ~210 dias. Cada caso
- * desta tabela é uma linha do PR; os quatro de borda estão nomeados como tal.
- */
-
 const CAMPOS_DO_FUNIL = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
   { key: "km_atual", label: "Km atual", type: "number" },
@@ -181,9 +173,6 @@ const TABELA: Caso[] = [
     },
   },
   {
-    // Borda 4: 38.000 km em 315 dias = 120,6 km/dia. O marco de 40 mil cairia em
-    // 17 dias (2026-11-29), mas o aviso de 30 dias já teria passado — a data
-    // sobe para hoje + 30 (2026-12-12), que é o dia em que o gatilho ainda pega.
     nome: "BORDA cliente que roda muito: revisão em 17 dias não cai em aviso vencido",
     campos: { data_retirada: "2026-01-01", km_atual: "38000" },
     hoje: "2026-11-12",

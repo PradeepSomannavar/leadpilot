@@ -8,24 +8,6 @@ import { test, expect, type Page } from "./helpers/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
-/**
- * Fotos e PDFs recebidos: a ORDEM em que aparecem e o BAIXAR (relato de um
- * escritório em 09/11/2026, pela API oficial da Meta).
- *
- * Dois defeitos, provados pela tela:
- *
- *  1. ORDEM. O cliente mandou Foto 1, 2, 3 e PDF 1, 2, 3; o CRM mostrou 3-2-1.
- *     A Meta carimba o envio em SEGUNDOS, então as três ficam com o mesmo
- *     `sent_at`, e o desempate era o `id` — sorteado. Aqui os ids nascem em
- *     ordem INVERSA à da chegada (`created_at`), o pior caso do sorteio: sem o
- *     desempate pela chegada, a tela mostra 3-2-1 e o caso reprova.
- *  2. BAIXAR. A foto não tinha download em ponto nenhum — nem na miniatura, nem
- *     na foto ampliada, nem no menu da mensagem —, e o PDF só pelo ícone do
- *     cartão. O download é medido pelo EVENTO de download do navegador, com o
- *     nome do arquivo salvo e os bytes, não pela presença do botão.
- *
- * Desktop 1366x900: o relato foi no Chrome do Windows.
- */
 test.use({ viewport: { width: 1366, height: 900 }, acceptDownloads: true });
 test.describe.configure({ timeout: 120_000 });
 
@@ -85,10 +67,6 @@ function png(largura: number, altura: number, [r, g, b]: [number, number, number
   ]);
 }
 
-/**
- * Id que, ordenado, sai na ordem INVERSA de `n`: o sorteio no seu pior caso.
- * O prefixo do sufixo do teste mantém os ids únicos entre execuções.
- */
 const idInvertido = (grupo: string, n: number) =>
   `${SUFIXO}-${grupo}000-4000-8000-${String(9 - n).padStart(12, "0")}`;
 

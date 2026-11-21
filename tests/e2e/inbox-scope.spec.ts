@@ -1,11 +1,3 @@
-/**
- * G4-02 — Inbox com escopo (acceptance 1, 3, 4). Smoke com 2 papéis reais do seed:
- *  - agent (org em modo default own_and_unassigned): NÃO vê a visão 'Todas';
- *  - manager: vê 'Todas' (org-wide read).
- * + deep-link para conversa fora do escopo → estado vazio claro, sem stack trace.
- *
- * Pré-requisito: `.e2e-creds.json` (o rbac-roles.spec já roda o seed; aqui só lê).
- */
 import { randomInt, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -34,13 +26,6 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-/**
- * A SEGUNDA ORGANIZAÇÃO, criada aqui e apagada no fim.
- *
- * Não se pega emprestada a sobra de outra spec: `signup-journey` cria uma org
- * sem limpeza, e depender dela faria este caso medir uma coisa diferente a cada
- * rodada — ou passar por acidente numa ordem e falhar noutra.
- */
 const credenciais = credenciaisSupabaseDeTeste();
 const db = createClient(credenciais.url, credenciais.serviceRole, {
   auth: { persistSession: false },
@@ -259,22 +244,6 @@ test.describe("G4-02 — inbox com escopo", () => {
     await expect(page.getByText(/fora do seu acesso/i)).toBeVisible({ timeout: 15_000 });
   });
 
-  /**
-   * ─── OS DOIS CASOS DO #1367 ────────────────────────────────────────────────
-   *
-   * O caso acima usa um UUID que NÃO EXISTE. Isso deixa duas metades de fora, e
-   * as duas foram medidas na issue por LEITURA, não por execução:
-   *
-   *  1. conversa que EXISTE e é de OUTRA organização. O caminho de código é o
-   *     mesmo (mesma consulta, mesmo `null`, mesmo 404) — mas "mesmo caminho" é
-   *     inferência, e é esta a propriedade que separa "confunde o usuário" de
-   *     "vaza entre empresas". Aqui ela vira execução.
-   *  2. id MALFORMADO. `undefined` não é UUID: o `.eq("id", …)` numa coluna
-   *     `uuid` fazia o Postgres devolver `22P02`, o handler traduzia QUALQUER
-   *     erro de banco para 500, e a tela só sabe reagir a 404 (`isNotFound` é
-   *     `status === 404`). Resultado: mensagem nenhuma e uma conversa vazia, que
-   *     é indistinguível de "conversa sem mensagens".
-   */
   test("deep-link para conversa de OUTRA organização → a mesma mensagem, nunca a conversa", async ({
     page,
   }) => {
@@ -292,9 +261,6 @@ test.describe("G4-02 — inbox com escopo", () => {
   }) => {
     await login(page, creds.users.agent!.email);
 
-    // O contrato da rota, preso aqui de propósito: id que não pode identificar
-    // conversa nenhuma responde 404 — nunca 500. Sem esta asserção, um conserto
-    // que trocasse 500 por 400 deixaria a tela muda do mesmo jeito.
     const resposta = await page.request.get("/api/v1/conversations/undefined");
     expect(resposta.status()).toBe(404);
 
@@ -303,12 +269,6 @@ test.describe("G4-02 — inbox com escopo", () => {
   });
 });
 
-/**
- * #3483: os dois cadastros chegam ao Inbox pelo seu pai real. Cada caso usa
- * uma organização própria em `own`: não muda o modo de leitura do seed comum.
- * Os canais são linhas sintéticas, mas formulário, HTTP, atribuição e RLS são
- * reais. Não há envio de mensagem nem dependência de pareamento de telefone.
- */
 for (const origem of ["contato", "negocio"] as const) {
   for (const quantidadeDeCanais of [1, 2] as const) {
     test(`cadastro de ${origem}, ${quantidadeDeCanais} canal(is): salva, assume e abre em own`, async ({

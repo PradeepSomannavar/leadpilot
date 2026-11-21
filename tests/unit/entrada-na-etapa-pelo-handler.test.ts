@@ -1,34 +1,3 @@
-/**
- * QUEM CHEGA A UMA ETAPA ENTRA NO TOPO — provado no ESCRITOR, não na função pura
- * (issue #3461, item 1).
- *
- * ─── Por que este arquivo existe ──────────────────────────────────────────
- *
- * A régua de entrada tem teste de unidade (`lib/kanban/entrada-na-etapa.test.ts`:
- * `midpoint(null, min)`), e o quadro tem teste de render. O que NÃO tinha prova
- * era o encontro dos dois: o caminho que ESCREVE `position_in_stage` quando a
- * chamada não manda posição — `moveLeadHandler`, o escritor de etapa de tudo o
- * que não é o arrasto (a tool MCP `crm_move_lead_stage`, a ação
- * `create_or_move_lead` e o espelho de etapa do agente).
- *
- * Era exatamente aí que o defeito morava: `MAX + 1000`, isto é, o fim da
- * coluna. Trocar a função pura de lugar sem trocar esta escrita deixaria o
- * quadro lindo e a conversa transferida continuando no fim — o vermelho que a
- * issue descreve. Este teste fecha a ponta que faltava.
- *
- * ─── O que ele mede, e como ───────────────────────────────────────────────
- *
- * O banco falso devolve a ponta da coluna de DESTINO na direção que o handler
- * pediu (`order("position_in_stage", { ascending })`): crescente = o primeiro
- * card; decrescente = o último. A asserção é sobre o `position_in_stage` que
- * vai no UPDATE, então reverter a regra para `max + 1000` — ou trocar a direção
- * do `order` — muda o número gravado e reprova.
- *
- * O caso da MESMA etapa é o controle negativo, e não um enfeite: mover para a
- * coluna onde o card já está é REORDENAÇÃO sem alvo, e continua indo para o fim
- * de propósito (mandá-lo ao topo transformaria "reordenar" em "pular para o
- * começo"). Sem ele, "sempre topo" passaria.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({
@@ -72,12 +41,6 @@ interface PontaDaColuna {
   ultimo: number | null;
 }
 
-/**
- * Banco falso que RESPONDE A DIREÇÃO pedida: `ascending: true` devolve o
- * primeiro card da coluna, `false` devolve o último. Um dublê que devolvesse
- * sempre o mesmo número deixaria passar a troca da direção do `order` — que é
- * metade da regra.
- */
 function bancoFalso(ponta: PontaDaColuna = { primeiro: PRIMEIRO_DA_COLUNA, ultimo: ULTIMO_DA_COLUNA }) {
   const escritas: Array<Record<string, unknown>> = [];
 

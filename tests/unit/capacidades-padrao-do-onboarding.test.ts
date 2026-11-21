@@ -1,12 +1,3 @@
-/**
- * O que o primeiro agente da organização pode fazer no minuto em que nasce.
- *
- * Este conjunto não passa por revisão de ninguém: é o que a instalação entrega
- * pronta, e a maioria dos donos nunca abre a tela de capacidades. Por isso ele
- * precisa ser defensável sozinho — nem vazio (o funcionário que conversa e não
- * faz nada), nem largo demais (cada ferramenta a mais degrada a escolha do
- * modelo, que é a razão de o teto existir).
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -39,9 +30,6 @@ describe("capacidades padrão do onboarding", () => {
   });
 
   it("nenhuma é bloqueada pela ponte do turno", () => {
-    // `crm_send_whatsapp_message` e `crm_request_human_handoff` são removidas
-    // sempre (o envio e o handoff têm versão nativa, com as proteções). Deixar
-    // uma delas aqui só produziria um aviso no log a cada turno.
     const bloqueadas = IDS.filter((id) => BLOCKED_TOOL_IDS.has(id));
     expect(bloqueadas).toEqual([]);
   });
@@ -62,9 +50,6 @@ describe("capacidades padrão do onboarding", () => {
   });
 
   it("acompanha o catálogo em vez de congelar uma cópia", () => {
-    // Guarda contra alguém trocar a derivação por uma lista fixa: o conjunto
-    // tem de ser exatamente o que o pacote diz hoje, não o que ele dizia quando
-    // isto foi escrito.
     const doPacote = CATALOGO.filter(
       (c) => c.pacotes.includes(PACOTE_PADRAO_DO_ONBOARDING) && c.risco !== "critico",
     ).map((c) => c.name);

@@ -59,13 +59,6 @@ describe("documento de quem paga (CPF/CNPJ)", () => {
     expect(sugestaoDoCadastro(null)).toBeNull();
   });
 
-  /**
-   * Os dois caminhos, um teste só (#3495). O cadastro de empresa
-   * (`normalizeCnpj`) e a cobrança (`documentoDoPagador`) leem o MESMO CNPJ, e
-   * quando as réguas divergem a empresa é recusada num lugar e aceita no outro.
-   * Aqui a asserção é de IGUALDADE, caso a caso, para a tabela de um não poder
-   * andar sem a do outro.
-   */
   it.each([
     "11.222.333/0001-81",
     CNPJ,

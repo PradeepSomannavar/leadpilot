@@ -2,18 +2,6 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * 0071 — o barramento da vida do lead, contra Postgres real.
- *
- * Prova as três coisas que só o banco pode garantir:
- * 1. **Lastro**: atividade de IA sem `run_ids`/`trace_ids` é recusada — e um
- *    array VAZIO também, que é o furo de `evidence ? 'run_ids'`.
- * 2. **Backfill não apaga**: `actor_kind`/`reason` que já viviam em `metadata`
- *    sobem para as colunas; linha marcada `'ai'` sem lastro degrada para
- *    `'system'` em vez de derrubar a criação da constraint num clone.
- * 3. **stage_changed_at** carimba na entrada do estágio e SÓ nela.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -91,15 +79,6 @@ beforeAll(() => {
   // Re-aplica a migration (ela é idempotente) — é o que um clone faz ao
   // atualizar. É aqui que o backfill roda sobre as linhas legadas acima.
   psql(readFileSync("supabase/migrations/20260725010000_0071_crm_lead_activities_barramento.sql", "utf8"));
-  // A 0072 vem JUNTO, e não é detalhe: reaplicar só a 0071 DESFAZ a 0072 para
-  // todo mundo que rodar depois — ela redefine
-  // `crm_lead_activities_ai_needs_evidence` sem `llm_call_ids`, e o banco fica
-  // numa versão que o repositório já não tem.
-  //
-  // Este arquivo prova o backfill da 0071, então precisa mesmo reaplicá-la; o
-  // que não pode é deixar o banco num estado do passado. Migration reaplicada
-  // isoladamente é uma viagem no tempo que não volta sozinha — e o teste
-  // seguinte mede o passado sem saber.
   psql(readFileSync("supabase/migrations/20260725020000_0072_activity_evidence_llm_call_ids.sql", "utf8"));
 });
 

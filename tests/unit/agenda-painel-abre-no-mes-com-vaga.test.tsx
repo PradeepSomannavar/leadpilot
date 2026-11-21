@@ -1,33 +1,3 @@
-/**
- * O PAINEL NÃO ABRE NUM MÊS QUE ACABOU.
- *
- * ─── O defeito ───────────────────────────────────────────────────────────
- *
- * Em 30/09/2026, a partir de ~16h em São Paulo, o e2e de TODOS os PRs reprovou
- * nos mesmos 16 casos da agenda (runs 36766489220, 36766457318): "nenhum dia
- * disponível no painel". A rota respondia certo — slots a partir de 01/10 —, e
- * o painel abria em SETEMBRO, com todo dia apagado e "Nenhum horário livre em
- * setembro". Não era fuso: o `09:00` de 01/10 chegou como `12:00Z`, certo.
- *
- * É o que a pessoa vê também: no último dia útil do mês, depois do último
- * horário, "Novo agendamento" abre um calendário morto — e o próximo horário
- * livre, amanhã, fica atrás de uma seta que nada aponta. Todo mês.
- *
- * Duas regras, e um quadro:
- *
- * 1. Na ABERTURA, se o mês de hoje não tem mais nenhum horário publicado, o
- *    painel passa sozinho para o mês seguinte. Uma vez só: quem volta à mão
- *    para o mês de hoje (para um encaixe, por exemplo) fica lá.
- * 2. Os dias só acendem com os horários DO MÊS EM TELA. A janela de um mês vai
- *    até `endOfMonth + 1 dia` (`janelaDoMesVisivel`), então os dados de setembro
- *    trazem o dia 1º de outubro — e, no quadro entre trocar o mês e chegar a
- *    consulta nova, o 1º acendia sozinho. Era o quadro que as specs contornavam.
- *
- * O relógio é CONGELADO em fins de mês reais, e o "servidor" do teste usa a
- * mesma `janelaDoMesVisivel` da tela.
- *
- *     npx vitest run tests/unit/agenda-painel-abre-no-mes-com-vaga.test.tsx
- */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { startOfMonth } from "date-fns";
 import * as React from "react";
@@ -43,11 +13,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
- * A jornada do seed do e2e: seg–sex, 09:00–18:00 em São Paulo, de 30 em 30
- * minutos, 60 minutos de aviso mínimo. São Paulo é UTC-3 o ano todo (sem
- * horário de verão desde 2019), então a hora de parede vira instante somando 3.
- */
 function horariosDoSeed(agora: Date, de: Date, ate: Date): Record<string, HorarioLivre[]> {
   const mapa: Record<string, HorarioLivre[]> = {};
   const aviso = agora.getTime() + 60 * 60_000;
@@ -69,11 +34,6 @@ function horariosDoSeed(agora: Date, de: Date, ate: Date): Record<string, Horari
   return mapa;
 }
 
-/**
- * A agenda como `app/app/agenda/_client.tsx` a monta: o mês da consulta mora
- * FORA do painel e só muda pelo `onMesVisivel`; a consulta pede a janela desse
- * mês. Aqui a "consulta" responde na hora — o que se mede é a decisão do painel.
- */
 function Agenda({ hoje, publicou = true, erro = false }: { hoje: string; publicou?: boolean; erro?: boolean }) {
   const ancora = ancoraLocalDoDia(hoje);
   const [mesDoPainel, setMesDoPainel] = React.useState(() => startOfMonth(ancora));
@@ -151,19 +111,6 @@ describe("no fim do mês, depois do último horário, o painel abre no mês segu
   });
 });
 
-/**
- * TROCAR DE TIPO REFAZ A ABERTURA.
- *
- * 30/10/2026, sexta, a partir de ~16h em São Paulo: o mesmo "nenhum dia
- * disponível" do incidente de setembro, em 9 specs da e2e-parte (2) de todos os
- * PRs (run 41113234129) — com a guarda acima verde. A tela abre no PRIMEIRO
- * tipo ("Atendimento", sem jornada) e só depois a pessoa escolhe o seu. O
- * painel continua montado na troca (ver o efeito da duração), e a decisão de
- * abertura, tomada UMA vez, já tinha sido gasta com a resposta do primeiro
- * tipo: "sem jornada, não procura no mês seguinte". A resposta do tipo
- * escolhido — jornada publicada, outubro esgotado — chegava e não decidia mais
- * nada. A rota respondia certo; o painel ficava num mês morto.
- */
 describe("trocar de tipo refaz a decisão de abertura", () => {
   function AgendaComTroca({ hoje }: { hoje: string }) {
     const [tipo, setTipo] = React.useState("Support");
@@ -198,9 +145,6 @@ describe("trocar de tipo refaz a decisão de abertura", () => {
   }
 
   const casos: Array<[string, string, string]> = [
-    // O dia do incidente: sexta 30/10, 16h45 em São Paulo — o 17:30 já não
-    // cabe nos 60 minutos de aviso, e amanhã é sábado. (Às 16h30 o 17:30 ainda
-    // cabe e outubro tem vaga: é o "de manhã" deste caso, e está certo.)
     ["2026-10-30T19:45:00Z", "2026-10-30", "2026-11-02"],
     // Sábado 31/10: o mês já acabou de manhã.
     ["2026-10-31T12:00:00Z", "2026-10-31", "2026-11-02"],
@@ -287,31 +231,6 @@ describe("os dias acendem só com os horários do mês em tela", () => {
   });
 });
 
-/**
- * O MÊS ACABA COM A TELA ABERTA (#3774).
- *
- * ─── O defeito ───────────────────────────────────────────────────────────
- *
- * Na sexta 30/10/2026, às 16:28 em São Paulo, o painel ainda enxergava 17:00 e
- * 17:30 em outubro e por isso ficou nele. Vinte minutos depois os dois caíram
- * dentro do aviso mínimo de 60 min, outubro ficou sem um único dia clicável — e
- * a decisão de abertura, tomada uma vez, não era revista: a tela ficou 20 s
- * parada em "outubro de 2026" no trace do e2e (job 124255171221), com o mês
- * seguinte atrás de uma seta e nenhum dia para clicar.
- *
- * A pergunta da abertura era "existe vaga NESTE mês?", feita sobre os dados já
- * carregados. Enquanto sobrava um horário publicado — mesmo já vencido — a
- * resposta era "sim", e nada mais era perguntado.
- *
- * ─── Por que este harness é diferente do de cima ─────────────────────────
- *
- * A consulta de verdade é um RETRATO do instante da abertura: `agoraDaAbertura`
- * em `app/app/agenda/_client.tsx:356` só é recalculado quando o painel reabre ou
- * o tipo muda, e é ele que entra na chave do React Query. O relógio que o
- * painel recebe, esse é de AGORA (`agora={new Date()}`, linha 925). É a
- * diferença entre os dois que produz o defeito — e é o que `Agenda` (acima) não
- * modela, porque lá o "servidor" recalcula a resposta a cada render.
- */
 function AgendaComConsultaCongelada({ hoje }: { hoje: string }) {
   const ancora = ancoraLocalDoDia(hoje);
   const [mesDoPainel, setMesDoPainel] = React.useState(() => startOfMonth(ancora));
@@ -402,15 +321,6 @@ describe("o mês esgota com a tela aberta e a abertura se revê", () => {
   });
 });
 
-/**
- * SÓ A RESPOSTA QUE DECIDE GASTA A DECISÃO (#3777, @paulolimajr77).
- *
- * A troca de tipo (acima) reabre a decisão por CHAVE de tipo. Mas no MESMO tipo
- * a consulta também é refeita — a duração entra na chave dela, e uma falha pode
- * passar —, e a primeira resposta pode não decidir nada: sem jornada, ou com
- * erro. Se ela gastasse a decisão, a resposta seguinte, com jornada e o mês
- * esgotado, deixaria o painel num mês morto.
- */
 describe("só a resposta que decide gasta a decisão de abertura", () => {
   it("no mesmo tipo, sem jornada e depois com jornada, no último dia útil à tarde, vai ao mês seguinte", () => {
     // Sexta 30/10/2026, 17h em São Paulo: outubro não tem mais horário.

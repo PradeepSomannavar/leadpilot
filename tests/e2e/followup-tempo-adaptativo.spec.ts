@@ -1,47 +1,3 @@
-/**
- * A PROVA EM TELA do defeito do modo "Adaptativo" do nó de espera.
- *
- * ═══ O QUE ESTE ARQUIVO EXISTE PARA PROVAR ═══
- *
- * O construtor de follow-up oferece, no nó de espera, o modo
- * **"Adaptativo (min–max)"**, com mínimo, máximo e um campo de orientação para
- * a IA. O decisor por LLM até existe escrito (`decideFollowupTiming` em
- * `lib/agent-engine/agent/followup-flow-classify.ts`).
- *
- * Só que o motor nunca o chama:
- *
- *   // lib/followup/node-handlers.ts
- *   const durationMs = node.config.mode === "fixed" ? node.config.duration_ms : node.config.max_ms;
- *
- * `processNode` jamais devolve `enqueue_turn` para um nó `wait`, então o ramo
- * de payload que carrega o `guidance` (`engine.ts`) é código morto. O usuário
- * escolhe "Adaptativo", escreve a orientação — e o sistema espera **sempre o
- * máximo**, calado.
- *
- * Um controle que a tela oferece e o código ignora é pior que um controle
- * ausente: o ausente o usuário contorna, o decorativo ele confia.
- *
- * ═══ POR QUE ESTE TESTE NASCE VERMELHO, E DEVE NASCER ═══
- *
- * Ele é a metade RED do ciclo. A asserção é sobre o comportamento **correto**:
- * dada uma orientação que pede urgência, o instante agendado tem de cair
- * ESTRITAMENTE dentro de `[min, max]` — nunca colar no teto. Hoje ele cola no
- * teto exato, então falha, e a mensagem da falha traz o número medido.
- *
- * Ele fica verde quando o conserto (frente MOTOR) entra. E ele continua
- * valendo depois: se alguém voltar a cair no `max_ms` por atalho — inclusive
- * como fallback silencioso quando o modelo não responde —, ele reprova. Cair
- * no teto sem dizer é exatamente o defeito, não uma degradação aceitável.
- *
- * ═══ O QUE ELE PROVA PELA TELA, E NÃO POR API ═══
- *
- * A PROMESSA é feita pela interface, então a configuração é feita clicando: o
- * modo é escolhido no `<Select>`, os minutos são digitados, a orientação é
- * escrita, e há screenshot do painel. A CONSEQUÊNCIA é lida na Fila, também na
- * tela. A API entra só onde não há tela (matricular o contato e cutucar o
- * worker), e o número da asserção sai da mesma rota que alimenta a tabela —
- * o print e a asserção falam do mesmo dado.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -89,18 +45,6 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-/**
- * Arrasta do handle de saída de um nó até o de entrada de outro.
- *
- * Repete até a aresta existir (ou estourar `TENTATIVAS`), e a repetição não é
- * preguiça: o React Flow só registra a conexão se a sequência de `pointermove`
- * chegar dentro da janela que ele considera um gesto. Numa máquina carregada um
- * dos eventos intermediários atrasa, o gesto é descartado, e o teste falha com
- * "2 arestas em vez de 3" — que fala sobre o agendador do sistema operacional,
- * não sobre o produto. Medido aqui: 1 dos 3 arrastes se perdeu com dois builds
- * concorrendo. O que o teste quer provar é o tempo da espera, não a fidelidade
- * do arrasto; então a conexão vira precondição robusta em vez de asserção frágil.
- */
 async function connectHandles(page: Page, sourceNodeId: string, targetNodeId: string): Promise<void> {
   const TENTATIVAS = 4;
   const source = page.locator(`.react-flow__node[data-id="${sourceNodeId}"] .react-flow__handle.source`);
@@ -125,14 +69,6 @@ async function connectHandles(page: Page, sourceNodeId: string, targetNodeId: st
   );
 }
 
-/**
- * Prazo generoso, e não por preguiça: esta suíte roda numa máquina de trabalho
- * compartilhada com outras sessões. Medido aqui com `load average 42.77` em 11
- * CPUs — o login levou 15,1s e o diálogo de criar fluxo levou 8,1s para fechar
- * DEPOIS de a API já ter devolvido 201. Nada disso é evidência sobre o app; é
- * evidência sobre a máquina. O default de 5s do Playwright transforma carga em
- * vermelho, e vermelho por azar ninguém lê — o que desliga o gate inteiro.
- */
 const PRAZO_SOB_CARGA = 60_000;
 
 test.describe("nó de espera — o modo Adaptativo tem de decidir de verdade", () => {
@@ -152,13 +88,6 @@ test.describe("nó de espera — o modo Adaptativo tem de decidir de verdade", (
     await page.goto("/app/ai/followups");
     await page.getByRole("button", { name: "New flow" }).click();
     const dialog = page.getByRole("dialog");
-    // Esperar o FOCO, não só a visibilidade. O Radix anima a abertura e o
-    // `autoFocus` do input chega depois do primeiro paint; um `fill()` disparado
-    // no meio disso é engolido, o campo fica vazio e o botão de submit nasce
-    // desabilitado (`name.trim().length === 0`) — o teste então espera um
-    // diálogo que nunca vai fechar. Sob carga isso deixa de ser raro. É a mesma
-    // guarda que o teste 6.1 de `followup-builder.spec.ts` já usa (e que o 6.2
-    // do mesmo arquivo não usa — por isso ele falha nesta máquina).
     const campoNome = dialog.getByLabel("Name");
     await expect(campoNome).toBeFocused({ timeout: PRAZO_SOB_CARGA });
     await campoNome.fill(flowName);
@@ -263,12 +192,6 @@ test.describe("nó de espera — o modo Adaptativo tem de decidir de verdade", (
     const filaRes = await page.request.get(`/api/v1/ai/followups/queue?pointer_id=${flowId}`);
     expect(filaRes.ok(), `ler fila: ${filaRes.status()}`).toBe(true);
     const { data: fila } = (await filaRes.json()) as {
-      // `node_or_reason` é a coluna "Nó atual / Motivo" da tela — a mesma que a
-      // asserção estrutural abaixo lê. Faltava só nesta anotação LOCAL: a rota
-      // devolve o campo (`app/api/v1/ai/followups/queue/route.ts`), então
-      // declarar só `id` e `next_fire_at` deixava o typecheck vermelho na
-      // integração. Nenhuma asserção mudou; o tipo é que passou a descrever o
-      // que a resposta já tinha.
       data: Array<{ id: string; next_fire_at: string | null; node_or_reason: string }>;
     };
     const minha = fila.find((r) => r.id === matricula.id);
@@ -277,14 +200,6 @@ test.describe("nó de espera — o modo Adaptativo tem de decidir de verdade", (
 
     const atrasoMinutos = (Date.parse(minha!.next_fire_at!) - marcoZero) / 60_000;
 
-    // ─── 8a. a asserção ESTRUTURAL, e ela é a que não passa por acidente ───
-    //
-    // "o próximo disparo é curto" sozinho é necessário e NÃO suficiente: seria
-    // verdade também se o fluxo tivesse quebrado de outro jeito. O que distingue
-    // o conserto de um acaso é ONDE o enrollment está. Com o defeito, ele avança
-    // do gatilho para a espera e crava `agora + max_ms` (medido: nó `wait-*`,
-    // 360,0 min). Com o conserto, ele FICA no gatilho enquanto pede o plano de
-    // tempo do fluxo inteiro, e só depois entra na espera com o instante decidido.
     expect(
       minha!.node_or_reason,
       `O enrollment deveria estar parado no GATILHO pedindo o plano de tempo, e está em ` +
@@ -292,10 +207,6 @@ test.describe("nó de espera — o modo Adaptativo tem de decidir de verdade", (
         `o modo Adaptativo voltou a ser "fixo no máximo".`,
     ).toMatch(/^trigger/);
 
-    // ─── 8. A ASSERÇÃO ───────────────────────────────────────────────────
-    // Configurado: [10 min, 360 min] + orientação pedindo pressa.
-    // Correto: um instante escolhido DENTRO da janela.
-    // Hoje: exatamente 360 — o teto, sempre, orientação ignorada.
     expect(
       atrasoMinutos,
       `A tela prometeu espera ADAPTATIVA entre ${MIN_MINUTOS} e ${MAX_MINUTOS} min, com a orientação ` +

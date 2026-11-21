@@ -1,16 +1,3 @@
-/**
- * Sonda D20 + D21 — o dossiê como superfície VIVA.
- *
- * D20: editar PELO dossiê deixa o Sheet aberto e a atividade entra na timeline.
- *      Quem edita precisa VER o registro que acabou de gerar; fechar esconderia
- *      a prova justamente de quem a produziu.
- * D21: ação vinda de FORA (outra aba, mesma sessão) entra ao vivo, marcada.
- *
- * REPARO NA ENTRADA E NA SAÍDA: a sonda anota o valor original ANTES de mutar e
- * restaura no fim — inclusive se morrer no meio (lição do SIGPIPE que deixou um
- * `next_action` apagado). O que ela NÃO desfaz são as atividades geradas: elas
- * são registro real de que a edição aconteceu, e apagá-las seria falsificar.
- */
 import { chromium, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 
@@ -85,11 +72,6 @@ async function main(): Promise<void> {
   console.info(`D20.6 nomeia SÓ o campo alterado ... ${soADescricao}`);
   await page.screenshot({ path: "evidence/wave6-d20-editar-sem-fechar.png" });
 
-  // D20.7: salvar SEM mexer em nada não é acontecimento — nenhuma linha nova.
-  //
-  // ⚠️ A REQUISIÇÃO PRECISA TER SAÍDO. Sem contá-la, "nenhuma linha nova" passa
-  // igualzinho quando o clique não fez nada (botão inerte, form não submetido) —
-  // o teste acertaria pelo motivo errado, provando o oposto do que afirma.
   const antesVazio = await linhasDaTimeline(page);
   const carimboAntes = sql(`select updated_at from crm_leads where id = '${lead}'`);
   let patchesEnviados = 0;

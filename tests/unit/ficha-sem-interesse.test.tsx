@@ -1,20 +1,3 @@
-/**
- * A FICHA DO CONTATO: "MARCAR SEM INTERESSE" E O DESFAZER NA ABA LGPD (decisão D3).
- *
- * Renderiza a ficha de verdade (mesmo molde de `ficha-mostra-os-links`) e prova:
- *
- *  1. sem recusa, quem atende vê "Marcar sem interesse", e marcar CONFIRMA antes
- *     (só um administrador desfaz);
- *  2. com a recusa "sem interesse", o botão some, o selo aparece e a aba LGPD mostra
- *     a recusa com o desfazer (que também confirma);
- *  3. com uma recusa de OUTRA origem (captação), nem botão nem desfazer: gravar por
- *     cima apagaria a recusa que veio primeiro.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Tirar `!recusouOfertas` do gate do botão: o caso 3 acusa.
- * - Voltar a escrever "Recusa registrada em" fora do teste de `declinedAt`: os dois
- *   casos sem data acusam ("Recusa registrada em, pela equipe.").
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

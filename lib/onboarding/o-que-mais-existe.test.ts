@@ -1,10 +1,3 @@
-/**
- * O tour do fim do wizard não pode apontar para o vazio, nem ter texto próprio.
- *
- * As duas formas de apodrecer são conhecidas neste repositório: uma lista
- * paralela de telas que diverge do menu (foi o que a navegação agrupada veio
- * matar) e um card que sobrevive ao destino que ele anuncia.
- */
 import { describe, expect, it } from "vitest";
 
 import { oQueMaisExiste } from "@/lib/onboarding/o-que-mais-existe";
@@ -69,10 +62,6 @@ describe("o tutorial de cada peça", () => {
   });
 
   it("o follow-up diz que o retorno PARA quando o cliente responde", () => {
-    // É a peça que mais assusta pelo nome. Quem imagina um robô perseguindo
-    // cliente desliga justamente o que mais recupera venda — e o comportamento
-    // real é o contrário: `lib/followup/reactivity.ts` reage a mensagem
-    // recebida, a pedido de parar e a atendimento humano.
     const followup = PECAS.find((p) => p.href === "/app/ai/followups");
     expect(followup, "o tour precisa apresentar o follow-up").toBeTruthy();
     const texto = followup!.comoFunciona.join(" ").toLowerCase();

@@ -1,12 +1,3 @@
-/**
- * A tabela de desfechos do Google — errá-la é o que produz sync que APAGA dado.
- *
- * O caso que dá nome ao arquivo: `410` significa coisas OPOSTAS conforme a
- * chamada. Ao apagar, é sucesso (o evento já não existe, que era o que
- * queríamos). Ao sincronizar, quer dizer que o `syncToken` morreu e é preciso
- * recomeçar do zero — ler isso como "evento sumiu" apagaria as linhas de uma
- * agenda inteira.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -64,12 +55,6 @@ describe("classificarErroDoGoogle — o mesmo 410, dois desfechos opostos", () =
 });
 
 describe("classificarErroDoGoogle — o corpo CRU do Google, que e o que `res.json()` devolve", () => {
-  // ⚠️ ESTE BLOCO GUARDA O ACHADO GRAVE DA REVISÃO FRIA. Este repo não tem
-  // `googleapis` nas dependências, então quem escrever o cliente vai de
-  // `fetch` — e o objeto natural de `await res.json()` é o corpo CRU,
-  // `{ error: { code, message, errors[], status } }`. Ele não era reconhecido:
-  // chegava sem status e sem motivo, caía no desfecho conservador
-  // `transitorio`, e virava repetição infinita.
   const corpoCru = (status: number, reason: string, statusTexto?: string) => ({
     error: {
       code: status,
@@ -89,9 +74,6 @@ describe("classificarErroDoGoogle — o corpo CRU do Google, que e o que `res.js
   });
 
   it("o pior caso: 410 fullSyncRequired no corpo cru NÃO pode virar 'tentar de novo'", () => {
-    // Se virar, o worker repete a MESMA requisição com o MESMO syncToken morto,
-    // recebe 410 de novo, para sempre — e a sincronização daquela agenda
-    // congela em silêncio, porque cada tentativa parece falha passageira.
     const c = classificarErroDoGoogle(corpoCru(410, "fullSyncRequired"), "sincronizar");
     expect(c.desfecho).toBe("ressincronizar");
     expect(c.status).toBe(410);
@@ -99,14 +81,6 @@ describe("classificarErroDoGoogle — o corpo CRU do Google, que e o que `res.js
   });
 
   it("410 fullSyncRequired no corpo cru, em operação de ESCRITA, não pode apagar linha", () => {
-    // ⚠️ ESTA É A CÉLULA QUE O RAMO REDUNDANTE ESCONDIA. Nos casos acima o
-    // desfecho certo chega por DOIS caminhos: o motivo (`fullsyncrequired`) e o
-    // par status+operação (410 + sincronizar). Quebrar o extrator de motivo
-    // deixava aqueles verdes no DESFECHO — só o campo `motivo` acusava.
-    //
-    // Com operação de escrita não há ramo redundante: sem o motivo, 410 cai em
-    // `evento_sumiu`, que é o caminho que APAGA A LINHA. É a única célula em que
-    // o extrator de motivo, sozinho, decide entre ressincronizar e apagar.
     for (const operacao of ["atualizar", "criar"] as const) {
       expect(desfecho(corpoCru(410, "fullSyncRequired"), operacao)).toBe("ressincronizar");
     }
@@ -235,10 +209,6 @@ describe("estadoDaConexaoApos — o que o desfecho faz com a CONEXÃO", () => {
   });
 
   it("limite de uso tem estado PRÓPRIO no banco, e não é `null`", () => {
-    // `rate_limited` existe no CHECK da 0177. Enquanto o tipo daqui tinha só
-    // quatro dos sete estados, o desfecho `recuar` não tinha para onde ir e
-    // devolvia `null` — a conexão continuava marcada como saudável enquanto o
-    // Google recusava, e a agenda seguia sendo contada como fonte confiável.
     expect(estadoDaConexaoApos("recuar")).toBe("rate_limited");
   });
 

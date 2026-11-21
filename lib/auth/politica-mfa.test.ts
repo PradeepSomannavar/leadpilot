@@ -1,11 +1,3 @@
-/**
- * A política de MFA — a decisão que passou de "sempre" para "quem escolher".
- *
- * Cada caso aqui é uma frase da decisão do dono do produto, e dois deles são o
- * que impede a mudança de virar um buraco: o platform admin cuja plataforma
- * exige NÃO é liberado pela preferência de um tenant, e "ausente" significa
- * "não exige" (senão o campo novo não mudaria nada).
- */
 import { describe, expect, it } from "vitest";
 
 import { empresaExigeMfa, exigeCadastroDeMfa, type PoliticaDeMfa } from "@/lib/auth/politica-mfa";
@@ -19,9 +11,6 @@ const BASE: PoliticaDeMfa = {
 
 describe("exigeCadastroDeMfa", () => {
   it("o padrão é NÃO exigir — inclusive de admin", () => {
-    // A mudança inteira está nesta linha. Antes, `role === "admin"` bastava, e
-    // o dono de toda instalação self-host batia num bloqueador de tela cheia
-    // logo depois de terminar o onboarding.
     expect(exigeCadastroDeMfa(BASE)).toBe(false);
   });
 

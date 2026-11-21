@@ -3,32 +3,6 @@ import pg from "pg";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-/**
- * O TELEFONE DO CONTATO @lid (migration 0122).
- *
- * ═══ O QUE ESTAVA ERRADO ═══
- *
- * 22 de 31 contatos ativos da produção sem telefone, todos com identidade
- * `lid:`. A explicação corrente — "@lid é opaco por privacidade, o número não
- * vem" — era falsa: `_data.key.remoteJidAlt` traz o telefone em **76 de 76**
- * payloads @lid medidos em `webhook_events_log`. Ninguém lia.
- *
- * ═══ POR QUE O CONSERTO NÃO É "GRAVAR O TELEFONE" ═══
- *
- * `wa_identity` é GERADA com o telefone na frente do lid. Preencher
- * `phone_number` num contato nascido `lid` muda a identidade de `lid:X` para
- * `phone:+Y`; o `on conflict` do upsert casava por ela, então o próximo webhook
- * com o MESMO `@lid` não reencontrava o contato e **criava um segundo** — o
- * defeito que a migration 0027 existiu para matar.
- *
- * Daí `wa_lid`: correlação do WhatsApp que não depende do telefone.
- *
- * Congela: (1) a coluna deriva e normaliza; (2) reencontro por lid DEPOIS de o
- * contato ganhar telefone — o caso que duplicava; (3) reencontro por telefone,
- * que funde quem já existia por número em vez de criar gêmeo; (4) "completa o
- * que falta, nunca sobrescreve"; (5) o backfill do rótulo legado não toca
- * contato anonimizado.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -41,18 +15,6 @@ const pool = new pg.Pool({
 });
 
 
-/**
- * O backfill do rótulo legado, LIDO DO BASELINE — não copiado para cá.
- *
- * A primeira versão deste teste tinha o `update` escrito à mão dentro do caso.
- * Ele passava, e continuou passando quando eu SABOTEI a guarda
- * `and is_anonymized = false` no `baseline.sql`: o teste exercitava a própria
- * cópia, não o artefato que o self-hoster aplica. Zero reprovações onde eu
- * previa uma — foi assim que o furo apareceu.
- *
- * Agora o comando é extraído do arquivo. Mexer no baseline mexe no que este
- * teste roda; divergir passa a ser impossível em vez de improvável.
- */
 function backfillDoBaseline(): string {
   const sql = fs.readFileSync(path.join(process.cwd(), "supabase/baseline.sql"), "utf8");
   const alvo = /update public\.contacts\s+set display_name = null[\s\S]*?;/g;
@@ -84,9 +46,6 @@ async function upsert(args: {
   notify?: string | null;
   phoneAlt?: string | null;
 }): Promise<string> {
-  // 6 parâmetros: quem decide QUAL telefone mandar é o chamador
-  // (`lib/waha/ingest.ts`), exatamente como em produção. `phoneAlt` aqui simula
-  // o telefone que veio de `_data.key.remoteJidAlt` e entra no MESMO `p_phone`.
   const { rows } = await pool.query<{ fn_upsert_wa_contact: string }>(
     "select public.fn_upsert_wa_contact($1, $2, $3, $4, $5, $6)",
     [ORG, args.kind, args.phone ?? args.phoneAlt ?? null, args.lid ?? null, args.chatId, args.notify ?? null],
@@ -156,9 +115,6 @@ describe("o reencontro — o defeito que duplicava contato", () => {
     expect(segundo, "tem de ser o MESMO contato").toBe(primeiro);
     expect((await ler(primeiro)).phone_number).toBe("+5531988887777");
 
-    // 3ª mensagem: o telefone já está gravado, então `wa_identity` virou
-    // `phone:` — e é AQUI que a versão antiga criava o segundo contato, porque
-    // o `on conflict` casava por `wa_identity` e `lid:X` já não existia.
     const terceiro = await upsert({ kind: "lid", lid, chatId: `${lid}@lid` });
     expect(terceiro, "o @lid tem de reencontrar o contato que já tem telefone").toBe(primeiro);
 
@@ -166,9 +122,6 @@ describe("o reencontro — o defeito que duplicava contato", () => {
   });
 
   it("quem já existia por TELEFONE não vira um segundo contato ao escrever no WhatsApp", async () => {
-    // O caso do cliente importado de planilha, ou vindo de um pedido: ele já
-    // está no CRM com número. Sem este reencontro, descobrir o telefone criaria
-    // exatamente o gêmeo que a mudança quer evitar.
     const antes = await quantosContatos();
     const { rows } = await pool.query<{ id: string }>(
       `insert into contacts (organization_id, display_name, phone_number, source)
@@ -195,9 +148,6 @@ describe("o reencontro — o defeito que duplicava contato", () => {
 
 describe("completa o que falta, nunca sobrescreve", () => {
   it("o nome que já existe vence o pushName do WhatsApp", async () => {
-    // Assimetria deliberada: um atendente corrigiu o nome à mão; o WhatsApp
-    // manda o pushName que a própria pessoa escolheu, que pode ser um apelido.
-    // O que já está lá vence — mesma regra do `coalesce` da versão anterior.
     const lid = "100000000000002";
     const id = await upsert({ kind: "lid", lid, chatId: `${lid}@lid`, notify: "Nome Original" });
     await pool.query("update contacts set display_name = 'Nome Corrigido à Mão' where id = $1", [id]);
@@ -207,10 +157,6 @@ describe("completa o que falta, nunca sobrescreve", () => {
   });
 
   it("o nome VAZIO é preenchido — o congelamento antigo prendia o contato anônimo para sempre", async () => {
-    // A versão anterior fazia `coalesce(existente, novo)` mas nunca chegava a
-    // gravar telefone nem metadata no conflito. Um contato que nasceu sem nome
-    // (payload sem `_data`) ficava anônimo mesmo depois de dez mensagens COM
-    // nome. Esta é a metade boa do coalesce, agora exercida.
     const lid = "100000000000003";
     const id = await upsert({ kind: "lid", lid, chatId: `${lid}@lid` });
     expect((await ler(id)).display_name).toBeNull();
@@ -231,20 +177,6 @@ describe("completa o que falta, nunca sobrescreve", () => {
 
 describe("o rótulo técnico legado", () => {
   it("a guarda `is_anonymized` protege SOZINHA — medido, não presumido", async () => {
-    // ⚠️ Este caso existe porque a primeira versão do teste creditava a proteção
-    // ao mecanismo ERRADO. Ele usava `Contato Anonimizado #<hex>` (o que a rota
-    // de LGPD grava) e passava mesmo com `and is_anonymized = false` SABOTADO —
-    // porque esse nome não casa com o regex ancorado em dígitos. Zero
-    // reprovações onde eu previa uma.
-    //
-    // São DOIS mecanismos, e o regex sozinho já cobre o rótulo de hoje. A guarda
-    // é a segunda camada: ela vale para o clone cujo contato foi anonimizado com
-    // o nome técnico ainda no lugar (anonimização feita no banco, versão antiga,
-    // ou um rótulo de LGPD diferente amanhã).
-    //
-    // Para medir SÓ a guarda, o nome abaixo casa o regex E o contato está
-    // anonimizado: se a guarda cair, o `display_name` vai a null e a
-    // anonimização é revertida — violação de L-04, cuja exceção é "Nenhuma".
     const { rows } = await pool.query<{ id: string }>(
       `insert into contacts (organization_id, display_name, source, is_anonymized, anonymized_at)
        values ($1, 'Contato 777777', 'whatsapp', true, now()) returning id`,
@@ -258,10 +190,6 @@ describe("o rótulo técnico legado", () => {
   });
 
   it("o backfill do baseline NÃO desfaz anonimização", async () => {
-    // `Contato Anonimizado #<id>` também começa com "Contato " e é gravado
-    // DELIBERADAMENTE pela rota de LGPD. Um backfill com `~ '^Contato '` sem a
-    // guarda de `is_anonymized` reverteria o direito do titular — a regra L-04,
-    // cuja exceção é "Nenhuma".
     const { rows } = await pool.query<{ id: string }>(
       `insert into contacts (organization_id, display_name, source, is_anonymized, anonymized_at)
        values ($1, 'Contato Anonimizado #abcd1234', 'whatsapp', true, now()) returning id`,
@@ -285,9 +213,6 @@ describe("o rótulo técnico legado", () => {
   });
 
   it("nome legítimo que começa com 'Contato' não é apagado", async () => {
-    // O regex exige dígitos até o fim: `Contato 543134` e `Contato 543134@lid`
-    // saem, "Contato Comercial da Loja X" fica. Sem a âncora, o backfill comeria
-    // nome de gente.
     const { rows } = await pool.query<{ id: string }>(
       `insert into contacts (organization_id, display_name, source)
        values ($1, 'Contato Comercial da Loja', 'manual') returning id`,

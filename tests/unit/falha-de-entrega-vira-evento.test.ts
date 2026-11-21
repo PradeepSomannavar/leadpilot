@@ -1,21 +1,3 @@
-/**
- * A falha de entrega vira EVENTO que quem integra consegue assinar (#1614).
- *
- * Dois caminhos emitem `message.failed`, e é isto que fecha o buraco descrito
- * na issue: a linha virava `failed` sozinha, não havia gatilho de webhook para
- * ela, e o sistema do lado de fora seguia achando que a mensagem saiu.
- *
- *   1. falha de PRÉ-VOO do próprio envio (o `catch` do handler) — um evento por
- *      falha, com o payload que a issue pede;
- *   2. recusa que chega DEPOIS, pelo webhook de status da Meta — e aí o "uma
- *      vez" é o `.neq("status", "failed")`: a Meta reentrega o mesmo status
- *      enquanto não recebe 2xx, e cada reentegra seria um novo aviso para o
- *      integrador sobre a MESMA falha.
- *
- * O gatilho em si (`ENTIDADE_ESPERADA_POR_GATILHO`) e o registro que o drain
- * lê são cobertos pelos testes de fonte única (`gatilhos-em-uma-fonte`) e por
- * `evento-de-fato-nao-fica-pendente`; aqui fica o que só este caminho sabe.
- */
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -119,11 +101,6 @@ describe("falha de entrega emite message.failed", () => {
   });
 
   it("o webhook da Meta emite só na PRIMEIRA recusa — a reentrega não vira segundo aviso", () => {
-    // O guard é a cláusula do UPDATE: sem ela, a Meta reentregando o mesmo
-    // `failed` (ela reentrega tudo que não recebe 2xx) regravaria a linha e
-    // avisaria o integrador de novo sobre a mesma falha. Coberto na fonte
-    // porque montar a rota inteira em teste custaria um dublê de NextRequest +
-    // HMAC para provar UMA cláusula — e o que importa é que ela esteja lá.
     const rota = readFileSync("app/api/v1/webhooks/meta/[token]/route.ts", "utf8");
     const inicio = rota.indexOf('e.status === "failed"');
     expect(inicio, "o ramo de recusa sumiu da rota do webhook").toBeGreaterThan(-1);

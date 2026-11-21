@@ -4,48 +4,12 @@ import path from "node:path";
 
 import { blocoDeModo, type OrigemDaAbordagem } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 
-/**
- * O PROMPT NÃO PODE AFIRMAR QUE A PESSOA PREENCHEU UM FORMULÁRIO QUANDO ELA NÃO
- * PREENCHEU NADA.
- *
- * ## O defeito
- *
- * `blocoDeModo` recebia um booleano, e a primeira frase mudava com ele. As
- * REGRAS, não: "ligando ao que ela preencheu", "quem preencheu percebe", "NÃO
- * peça de novo uma informação que ela já preencheu" e o cabeçalho "os campos do
- * formulário" eram incondicionais. O ramo negativo dizia ao modelo, na mesma
- * mensagem, que a pessoa não preencheu formulário E que ele devia se ligar ao
- * que ela preencheu.
- *
- * Numa pessoa raspada de um cadastro público, isso é o modelo sendo instruído a
- * inventar familiaridade com quem nunca ouviu falar da empresa — e a receber
- * como "declaração dela" um texto que terceiros publicaram.
- *
- * O defeito é PRÉ-EXISTENTE (o ramo de automação já sofria), mas a prospecção o
- * escala: passa a valer para quem não pediu contato nenhum.
- *
- * ## Por que um teste de palavra, e não de comportamento do modelo
- *
- * O que sai do modelo varia com temperatura e não é asserção estável. O que
- * PODE ser fixado é a instrução que sai daqui — e é ela que está errada.
- */
-
 const RAIZ = path.resolve(__dirname, "../..");
 
 function prompt(origem: OrigemDaAbordagem): string {
   return blocoDeModo(origem, "abcd1234", "Ofereça uma conversa rápida.");
 }
 
-/**
- * As frases AFIRMATIVAS que eram o defeito — copiadas do bloco incondicional
- * que existia antes deste conserto.
- *
- * Deliberadamente não uso um regex largo tipo `/preench/`: o prompt do ramo
- * frio PRECISA citar a palavra para NEGÁ-LA ("NÃO preencheu formulário nenhum",
- * "NÃO diga nem insinue que ela preencheu"). Uma sonda que casasse a palavra
- * solta reprovaria justamente a frase que conserta o defeito — e eu escrevi
- * essa sonda primeiro, e ela me devolveu exatamente isso.
- */
 const AFIRMACOES_DO_DEFEITO = [
   "ligando ao que ela preencheu",
   "quem preencheu percebe",
@@ -100,11 +64,6 @@ describe("o ramo frio não afirma nada que a pessoa não fez", () => {
   });
 
   it("o ramo de AUTOMAÇÃO também não afirma preenchimento", () => {
-    // Resíduo que o Maestro pegou depois do meu conserto: `automacao` caía no
-    // lado do formulário, então quem entrou por etiqueta ou etapa recebia
-    // "ligando ao que ela preencheu" igual a quem preencheu. O defeito é o
-    // mesmo do frio, em escala menor — ali a pessoa É conhecida da empresa, mas
-    // não preencheu nada NESTA ocasião.
     const auto = prompt("automacao");
     const sobraram = AFIRMACOES_DO_DEFEITO.filter((f) => auto.toLowerCase().includes(f.toLowerCase()));
     expect(sobraram, "o ramo de automação pressupõe um preenchimento que não houve").toEqual([]);
@@ -158,9 +117,6 @@ describe("o ramo frio não afirma nada que a pessoa não fez", () => {
 
 describe("a prospecção usa o ramo frio — e não o de automação", () => {
   it("o worker declara `prospeccao_fria`", () => {
-    // Sem esta asserção o enum poderia existir inteiro e ninguém usá-lo: o
-    // worker passava `false`, que agora seria `automacao` — a situação errada,
-    // com as regras erradas, e nenhum tipo reclamaria.
     const worker = fs.readFileSync(path.join(RAIZ, "lib/prospecting/worker.ts"), "utf8");
     expect(worker).toMatch(/origemDaAbordagem:\s*"prospeccao_fria"/);
   });

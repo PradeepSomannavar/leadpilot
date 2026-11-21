@@ -1,22 +1,3 @@
-/**
- * Portas por EMPRESA (issue #1341, migration 0367).
- *
- * A escolha por vínculo (0221) é a PESSOA. O que faltava era a escolha da
- * ORGANIZAÇÃO — o universo da instalação, um degrau acima. Estes casos fixam as
- * duas propriedades que fazem o degrau existir sem virar autorização:
- *
- *  1. a leitura resolve EMPRESA ∩ VÍNCULO ∩ papel — nenhum dos dois lados abre o
- *     que o outro fechou, e o papel continua decidindo por cima dos dois;
- *  2. a combinação nunca devolve um conjunto vazio: sem interseção sobram as
- *     portas essenciais, porque `destinos: []` é recusado pelo schema e valor
- *     recusado vira interface COMPLETA em `lerInterface` — falha ABERTA, o
- *     oposto do que se quer de uma configuração de menu.
- *
- * O último bloco MEDE a resposta da pergunta de aceite: quantos itens o menu
- * lateral tem hoje e quantos sobram por configuração escolhida. Os números são
- * de MÓDULO (a projeção que o menu consome), não de tela: o instrumento de tela
- * é `tests/e2e/navegacao.spec.ts:222`, que segue intacto.
- */
 import { describe, expect, it } from "vitest";
 
 import { NAV_CATALOG } from "@/lib/navigation/catalogo";
@@ -39,10 +20,6 @@ const simplificada = { preset: "simplificada" } as const;
 const hrefs = (settings: unknown, role: "agent" | "admin" = "admin") =>
   destinosDaInterface(settings, false, role).map((d) => d.href);
 
-/**
- * Os itens do MENU LATERAL — o mesmo recorte que o instrumento de tela mede:
- * só os grupos que aparecem na dobra, sem o grupo do rodapé.
- */
 const itensNoMenuLateral = (settings: unknown, role: "agent" | "admin" = "admin") =>
   sidebarGroups(false, role, settings as InterfaceSettings | undefined)
     .filter((grupo) => grupo.group.id !== GRUPO_NO_RODAPE)
@@ -87,9 +64,6 @@ describe("portas por empresa (issue #1341)", () => {
   });
 
   it("sem interseção sobram as essenciais — nunca `destinos: []` (seria falha ABERTA)", () => {
-    // `destinos: []` é recusado pelo schema, e valor recusado vira interface
-    // COMPLETA: se a combinação devolvesse lista vazia, a escolha da empresa se
-    // transformaria em "mostre tudo". Por isso o piso é o conjunto essencial.
     expect(interfaceSettingsSchema.safeParse({ preset: "completa", destinos: [] }).success).toBe(
       false,
     );
@@ -120,16 +94,6 @@ describe("portas por empresa (issue #1341)", () => {
 });
 
 describe("a organização não consegue se trancar do lado de fora", () => {
-  /**
-   * A tela que hospeda esta escolha é `/app/settings/tenant`. Se ela puder ser
-   * ocultada, a organização que a ocultar perde a porta que DESFAZ a decisão —
-   * e não há caminho de volta pela tela, só por banco. É o único item desta
-   * configuração que, ao sumir, leva embora a própria capacidade de reconfigurar.
-   *
-   * Estes casos guardam a PROPRIEDADE (quem administra sempre alcança a tela da
-   * escolha), não a lista: quem trocar o href da tela tem de trocar aqui junto,
-   * e é isso que se quer — a lista e a tela andam juntas ou o teste reprova.
-   */
   const TELA_DA_ESCOLHA = "/app/settings/tenant";
 
   it("some de todo jeito? não: escolha mínima, sem interseção e vínculo hostil deixam a tela de pé", () => {
@@ -148,14 +112,7 @@ describe("a organização não consegue se trancar do lado de fora", () => {
   });
 
   it("e ela é essencial por PERTENCIMENTO à lista, não por posição nela", () => {
-    // A versão anterior de `essencial` enumerava PORTAS_ESSENCIAIS[0..2]: uma
-    // porta acrescentada à lista não teria efeito nenhum, e a lista passaria a
-    // prometer uma garantia que o código não dava. Este caso mede a garantia
-    // para TODAS as entradas, então ele quebra se alguém voltar a indexar.
     for (const porta of PORTAS_ESSENCIAIS) {
-      // O metadado vem do CATÁLOGO, e não de um literal montado aqui: literal
-      // compila com um `href` que o catálogo já não tem, e o caso ficaria verde
-      // sobre uma porta que não existe mais.
       const d = NAV_CATALOG.find((item) => item.href === porta);
       expect(d, `${porta} está em PORTAS_ESSENCIAIS e não existe no catálogo`).toBeDefined();
       expect(essencial(d!, "admin"), `${porta} está na lista e não é tratada como essencial`).toBe(true);
@@ -163,9 +120,6 @@ describe("a organização não consegue se trancar do lado de fora", () => {
   });
 
   it("estar na lista NÃO concede acesso: quem não administra continua sem ver", () => {
-    // Controle negativo — sem ele, o caso acima passaria também se `essencial`
-    // devolvesse `true` para todo mundo, que seria conceder porta de admin a
-    // `agent` em nome de não trancar ninguém.
     const tela = NAV_CATALOG.find((d) => d.href === TELA_DA_ESCOLHA)!;
     expect(hrefs({ preset: "simplificada" }, "agent")).not.toContain(TELA_DA_ESCOLHA);
     expect(essencial(tela, "agent")).toBe(false);
@@ -179,22 +133,12 @@ describe("a organização não consegue se trancar do lado de fora", () => {
 });
 
 describe("medição da folga (pergunta de aceite da issue #1341)", () => {
-  /**
-   * Baseline: a configuração de HOJE — nenhuma escolha, nem da empresa nem do
-   * vínculo. É o número que o issue publica (15 itens: atendimento 4, CRM 3,
-   * IA 3, canais 2, análise 3), medido aqui pelo módulo que alimenta o menu.
-   */
   it("hoje: 15 itens no menu lateral, folga 0 (é o teto da dobra a 1280x900)", () => {
     expect(itensNoMenuLateral(INTERFACE_COMPLETA)).toBe(15);
     // `undefined` é o caminho de quem não tem escolha nenhuma gravada
     expect(itensNoMenuLateral(undefined)).toBe(15);
   });
 
-  /**
-   * Depois: a folga deixa de ser um número único e passa a ser escolhida.
-   * A escolha da empresa é interseção, então o menu só ENCOLHE — a mudança não
-   * tem como empurrar o instrumento de tela para o vermelho.
-   */
   it("configuração COMPLETA (ninguém escolheu): 15 itens, folga 0 — igual a hoje", () => {
     expect(itensNoMenuLateral(combinarInterfaces(completa, completa))).toBe(15);
   });
@@ -229,16 +173,6 @@ describe("medição da folga (pergunta de aceite da issue #1341)", () => {
 });
 
 describe("as quatro portas pessoais sobrevivem à interface simplificada (issue #3295)", () => {
-  /**
-   * Perfil, Segurança, Notificações e App no celular são preferências de CADA
-   * UM — moram no `raw_user_meta_data` da própria pessoa, e o administrador não
-   * configura por ela. Escondidas pela interface simplificada, a pessoa que mais
-   * precisa delas (a vendedora com tarefas a prazo, que é `agent`) não tinha
-   * porta nenhuma até a tela: o lembrete de tarefa só existia por URL.
-   *
-   * O caso mede os hrefs, e não a lista: quem trocar o href de uma das telas
-   * tem de trocar aqui junto — a porta e a tela andam juntas ou o teste reprova.
-   */
   const PESSOAIS = [
     "/app/settings/profile",
     "/app/settings/security",
@@ -254,9 +188,6 @@ describe("as quatro portas pessoais sobrevivem à interface simplificada (issue 
   });
 
   it("e continuam de pé mesmo contra um vínculo HOSTIL (a garantia vale para todo vínculo)", () => {
-    // Escolha mínima da empresa e do vínculo: sobra o essencial. As duas novas
-    // portas têm de estar lá como as vizinhas pessoais, senão a garantia é da
-    // lista e não do comportamento.
     const hostil = combinarInterfaces(
       { preset: "completa", destinos: ["/app/inbox"] },
       { preset: "completa", destinos: ["/app/inbox"] },
@@ -268,10 +199,6 @@ describe("as quatro portas pessoais sobrevivem à interface simplificada (issue 
   });
 
   it("ser pessoal NÃO as torna porta de administração: o papel continua decidindo por cima", () => {
-    // Controle negativo: quem não tem o papel que a porta exige continua sem
-    // vê-la. As duas novas são pessoais (`essencial` vale para todo vínculo) e
-    // por isso NÃO entram em `ESSENCIAIS_DE_ADMIN` — se entrassem, a garantia
-    // pessoal viraria porta de admin.
     const visiveis = hrefs({ preset: "simplificada" }, "agent");
     for (const porta of PESSOAIS) {
       const d = NAV_CATALOG.find((item) => item.href === porta)!;

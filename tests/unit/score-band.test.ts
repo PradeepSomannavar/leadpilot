@@ -10,9 +10,6 @@ describe("faixa do score com histerese", () => {
   });
 
   it("O CASO OSCILANTE: o card não pisca em volta do limiar", () => {
-    // É este o teste que justifica a histerese existir. Sem ela, esta série
-    // produziria morno, quente, morno, quente, morno — cinco repinturas para um
-    // lead que não mudou de vida nenhuma.
     const serie = [69, 71, 68, 72, 69, 70];
     let banda: ScoreBand | null = "morno";
     const historico: ScoreBand[] = [];
@@ -65,15 +62,6 @@ describe("faixa do score com histerese", () => {
 
 describe("o tombo de duas faixas (defeito achado pelo invariante de coerência)", () => {
   it("quente que despenca para a zona do frio NÃO fica quente", () => {
-    // `resolveBand(36, "quente")` devolvia "quente": a regra testava a fronteira
-    // da faixa CRUA (frio/morno) em vez da que estava sendo cruzada (a saída de
-    // quente). Um lead com 36% marcado como quente — e o CHECK do banco
-    // recusaria gravar, então o defeito só apareceria em produção.
-    //
-    // O destino é MORNO, não frio, e isso é a histerese funcionando: 36 confirma
-    // a saída de quente (≤65) mas NÃO a saída de morno (≤35). Cada fronteira é
-    // confirmada por si — pular direto para frio seria ignorar a zona morta da
-    // segunda fronteira só porque a primeira foi atravessada.
     expect(resolveBand(36, "quente")).toBe("morno");
   });
 
@@ -82,9 +70,6 @@ describe("o tombo de duas faixas (defeito achado pelo invariante de coerência)"
   });
 
   it("subir dois degraus de uma vez para no degrau CONFIRMADO", () => {
-    // `resolveBand(70, "frio")` devolvia "frio": não confirmava quente (precisa
-    // 75) e, em vez de parar em morno — que ESTAVA confirmado (≥45) —, segurava
-    // a faixa original. Um lead com 70% marcado como frio.
     expect(resolveBand(70, "frio")).toBe("morno");
     expect(resolveBand(80, "frio")).toBe("quente");
   });

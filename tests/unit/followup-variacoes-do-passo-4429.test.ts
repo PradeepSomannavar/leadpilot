@@ -1,37 +1,3 @@
-/**
- * #4429 — VARIAÇÕES DE TEXTO NO PASSO DE MENSAGEM.
- *
- * ## O defeito
- *
- * O passo de mensagem (`action` / `mode: "text"`) tem UM texto. Prospecção em
- * massa manda o mesmo corpo para o número inteiro e a trava de repetição
- * (`lib/agent-engine/spinning/engine.ts`), que conta a janela por
- * `channel_session`, veta a partir do 3º envio parecido — o fluxo não tem como
- * variar dentro da trava. O próprio produto já resolve isso em outro lugar
- * (`lib/escalacao/aviso-ao-lead.ts`, variantes por hash) porque "um texto FIXO
- * se veta sozinho".
- *
- * ## O que este arquivo prende
- *
- * 1. **Mesmo passo, redações diferentes em envios seguidos** — duas execuções
- *    consecutivas do passo NUNCA saem com a mesma redação;
- * 2. **Rotação de verdade** — em `n` envios seguidos as três redações saem
- *    todas, não duas (não é alternância de par);
- * 3. **Determinismo** — o mesmo estado (mesma inscrição, mesmos envios já
- *    feitos) devolve SEMPRE a mesma redação: re-tentar um job não troca a
- *    frase debaixo do cliente;
- * 4. **Retrocompatibilidade** — passo com texto único (sem `variacoes`) sai
- *    exatamente como hoje, byte a byte;
- * 5. **Leads diferentes não começam todos na mesma frase** — a primeira
- *    redação de cada contato sai do hash do contato.
- *
- * ## O que NÃO prova
- *
- * Nada com Postgres real: a escolha é do motor, no enfileiramento
- * (`lib/followup/engine.ts`), e é isso que o `enqueueJob` falso captura. Que a
- * trava de repetição aceite o texto escolhido (menor Jaccard na janela,
- * reagendamento) é decisão de produto da issue e NÃO entra nesta fatia.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import type { FlowGraph } from "@/lib/followup/graph-schema";
@@ -83,9 +49,6 @@ function enrollment(contactId: string): EnrollmentRow {
 
 /** O histórico do que JÁ SAIU nesta inscrição: um `action_sent` por mensagem enviada. */
 function eventos(envios: number): EnrollmentEventRef[] {
-  // Todos de PASSOS ANTERIORES (`action-0`): um `action_sent` no id `action-1`
-  // seria lido como "este passo já enviou nesta estadia" e o engine avançaria
-  // em vez de enfileirar.
   return Array.from({ length: envios }, (_, i) => ({
     node_id: "action-0",
     idempotency_key: `action-0:${i}`,

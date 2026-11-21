@@ -1,30 +1,3 @@
-/**
- * J20.6 — UMA NOVA SUBMISSÃO DO RESPONDI AUTORIZA A IA (e o retorno do lead
- * pelo WhatsApp é atendido).
- *
- * Num canal com o gate LIGADO (`channel_sessions.metadata.ai_gate='allowlist'`),
- * a IA só assume um contato que uma ORIGEM ELEGÍVEL autorizou. Uma submissão do
- * Respondi é uma dessas origens: o webhook `POST /api/v1/webhooks/in/:token`
- * carimba `contacts.ai_authorized_at` + `ai_authorized_reason='respondi:<form>:<sub>'`.
- * Depois disso, quando o lead responder pelo WhatsApp, o drain do agent-engine
- * ENFILEIRA o turno em vez de pular.
- *
- * O que este spec prova, e por qual observável:
- *   - a submissão do Respondi autoriza o contato   → `contacts.ai_authorized_at` / `_reason`
- *   - o retorno do lead autorizado gera turno       → linha em `job_queue` (kind `inbound_turn`)
- *   - CONTROLE — um número que NÃO passou pelo       → `event_log` vira `done`, SEM job
- *     Respondi, no mesmo canal, não gera turno
- *
- * O drain do agent-engine roda no `workers/agent-worker` (processo 24/7) em
- * produção; a suíte E2E não sobe worker, então o tick é chamado pela MESMA
- * função (`drainTick`) via `scripts/e2e-elegibilidade-helpers.ts drain-once`.
- *
- * Pré-requisitos (banco local estilo VPS, app buildada):
- *   npx tsx scripts/seed-e2e-credentials.ts
- *   npx tsx scripts/seed-e2e-elegibilidade.ts
- *   pnpm e2e:env && pnpm e2e:build
- *   E2E_PORT=3001 pnpm exec playwright test tests/e2e/j20-elegibilidade-respondi.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -145,23 +118,14 @@ test.describe("J20.6 — a submissão do Respondi autoriza a IA", () => {
 
     try {
       await login(page, creds.users.manager!.email);
-      // Agente publicado no canal do gate — SETUP (o `POST /api/v1/ai/agents`
-      // exige role `admin`/MFA e o agente não é o que está sob teste; sem ele o
-      // drain pularia por "nenhum agente publicado para a sessão").
       agentId = helper<{ agentId: string }>("publish-agent").agentId;
 
-      // ---------------------------------------------------------------------
-      // (1) A submissão do Respondi entra pela URL da fonte de captação.
-      // ---------------------------------------------------------------------
       const token = creds.elegibilidade!.webhook_source_token;
       const sub = await page.request.post(`${APP_URL}/api/v1/webhooks/in/${token}`, {
         data: respondiPayload(respPhone, respondentId),
       });
       expect(sub.status(), await sub.text()).toBe(200);
 
-      // ---------------------------------------------------------------------
-      // (2) O contato ficou ELEGÍVEL — carimbo com a origem.
-      // ---------------------------------------------------------------------
       const contato = await esperarContatoPorTelefone(respDigits);
       respContactId = contato.id;
       await expect
@@ -174,9 +138,6 @@ test.describe("J20.6 — a submissão do Respondi autoriza a IA", () => {
         helper<{ ai_authorized_reason: string | null }>("contact-authorization", respContactId).ai_authorized_reason,
       ).toMatch(/^respondi:/);
 
-      // ---------------------------------------------------------------------
-      // (3) O lead volta pelo WhatsApp → dispatch → drain ENFILEIRA o turno.
-      // ---------------------------------------------------------------------
       const inboundRespondi = await fetch(`${APP_URL}/api/v1/webhooks/waha/${creds.elegibilidade!.waha_path_token}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -205,9 +166,6 @@ test.describe("J20.6 — a submissão do Respondi autoriza a IA", () => {
         })
         .not.toBeNull();
 
-      // ---------------------------------------------------------------------
-      // (4) CONTROLE — número que não passou pelo Respondi, no mesmo canal.
-      // ---------------------------------------------------------------------
       const inboundCtrl = await fetch(`${APP_URL}/api/v1/webhooks/waha/${creds.elegibilidade!.waha_path_token}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -241,9 +199,6 @@ test.describe("J20.6 — a submissão do Respondi autoriza a IA", () => {
         "contato NÃO autorizado no canal com gate: nenhum turno enfileirado",
       ).toBeNull();
 
-      // ---------------------------------------------------------------------
-      // (5) Evidência: as duas conversas na inbox.
-      // ---------------------------------------------------------------------
       await page.goto(`${APP_URL}/app/inbox`);
       await page.waitForLoadState("networkidle");
       fs.mkdirSync(EVIDENCIA, { recursive: true });

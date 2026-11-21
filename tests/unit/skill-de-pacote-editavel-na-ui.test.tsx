@@ -1,35 +1,3 @@
-/**
- * A SKILL DE PACOTE SE EDITA EM TEXTO — E OS ARQUIFOS DELA FICAM NO LUGAR.
- *
- * A #2047 nasceu de uma trava que parecia prudente e virou muro: o editor de
- * skills travava o botão Salvar (`disabled={… || veioDePacote}`) para toda
- * skill importada por .zip com `references/` ou `assets/`, e a API rejeitava o
- * PUT com 409. O preço era desproporcional ao risco que a trava existia para
- * evitar: qualquer ajuste de descrição, palavra-chave ou corpo exigia
- * reconstruir o pacote inteiro e subir o .zip de novo.
- *
- * ─── Os defeitos que este arquivo existe para pegar ───────────────────────
- *
- * 1. **O texto volta a ficar bloqueado.** O `disabled` do Salvar é a linha que
- *    derrubou a issue: para skill de pacote ele tem de ficar LIVRE (o save
- *    textual é o produto deste PR). Se alguém reintroduzir `|| veioDePacote`
- *    ali — ou uma condição equivalente —, o caso "salva" aqui reprova.
- * 2. **Some a explicação do bloqueio ESTRUTURAL.** O que continua travado é a
- *    edição de arquivos, e a tela precisa dizer isso com a saída real (novo
- *    .zip) — sem a frase, o operador que não consegue achar o botão de arquivo
- *    conclui que a tela está quebrada. O teste cobra a frase e a LISTA de
- *    arquivos do pacote, que é o que prova, na tela, o que será herdado.
- * 3. **O aviso vira mentira.** A frase antiga mandava "edite o pacote e envie
- *    o .zip de novo" para MUDAR O TEXTO — que é justamente o que passou a
- *    funcionar aqui. Se ela voltar, o teste da frase erra.
- *
- * O outro lado da herança (o PUT gravar o manifesto novo e copiar os objetos
- * para o prefixo da versão nova) mora em
- * `app/api/v1/ai/skills/[name]/route.test.ts`, que é onde o handler é
- * isolarável sem React.
- *
- * Roda com: npx vitest run tests/unit/skill-de-pacote-editavel-na-ui.test.tsx
- */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -179,14 +147,6 @@ describe("a trava que continua de verdade — o teto de linhas", () => {
   });
 });
 
-/**
- * #4458 — a skill importada SEM matcher abre neste editor.
- *
- * Antes, `matcher.any_keywords.join(...)` estourava no primeiro render de uma skill
- * sem palavras-chave (o `SKILL.md` do ecossistema não traz matcher), e o Salvar
- * exigia uma palavra que a skill não tem. A régua agora é: abre, mostra que ela só
- * roda pelo roteiro, e salva mantendo o matcher vazio — sem inventar palavra.
- */
 function skillSemMatcher() {
   return {
     data: {

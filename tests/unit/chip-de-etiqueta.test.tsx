@@ -1,18 +1,3 @@
-/**
- * O CHIP E O PONTO DO FILTRO, na tela (issue #1271, fatia S6 da #852).
- *
- * ─── Por que montar com o provider de verdade ───────────────────────────────
- *
- * O chip não recebe a cor por prop: ele a busca no mapa da organização, lido uma
- * vez por tela (`components/tags/CoresDasEtiquetas.tsx`). Um teste que passasse a
- * cor na mão provaria só o CSS — e o que pode quebrar é a LIGAÇÃO: a rota errada,
- * a chave canônica errada, o mapa que não chega. Aqui o provider é montado com a
- * rota mockada, então o que se mede é o caminho inteiro.
- *
- * Fora do provider o chip sai CINZA (o contexto tem default vazio): é o estado
- * de antes da fatia, e é o que garante que um componente isolado — ou uma tela
- * que não é do produto — não quebre por causa de uma cor.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,16 +42,10 @@ describe("ChipDeEtiqueta", () => {
     get.mockResolvedValue({ data: [{ tag: "vip", cor: "#0091ff" }] });
     montar(<ChipDeEtiqueta tag="VIP" />);
 
-    // A rota é a da COR, não a do vocabulário pesado: trocar por
-    // `/api/v1/conversation-tags` deixaria a suíte verde e o chip cinza em
-    // produção (aquela rota devolve strings).
     await waitFor(() => expect(get).toHaveBeenCalledWith("/api/v1/tags/cores"));
 
     const chip = screen.getByText("VIP");
     await waitFor(() => expect(pintado(chip)).toContain("background-color"));
-    // O texto sai da régua, não do gosto de quem escolheu: sobre #0091ff o preto
-    // ganha (6,5 contra 3,0 do branco) — medido, e é por isso que este caso não
-    // afirma "branco sobre azul" como o olho pediria.
     expect(pintado(chip)).toContain("color:rgb(0,0,0)");
   });
 

@@ -1,24 +1,3 @@
-/**
- * OS AVISOS DA RECUPERAÇÃO DA QUEDA (Spec 32, seção 4), CONTRA UM BANCO DE MENTIRA.
- *
- * O dublê aqui é uma tabela em memória com o mesmo contrato que o código usa do
- * Supabase: `eq`, `gt`, `order`, `limit`, `insert`, `update`, e o índice único
- * parcial que faz o `23505`. Um mock de "chamada certa" não provaria os filtros
- * de `organization_id` nem a comparação de `created_at`, e eles são exatamente o
- * que separa um aviso correto de um vazamento entre tenants ou de um aviso fechado
- * por uma resposta de antes da queda.
- *
- * O que estes casos provam:
- *
- *  1. o resumo: a primeira chamada insere; a segunda (o índice devolve 23505)
- *     ATUALIZA o aberto e não insere outro;
- *  2. o texto de cada motivo sai como a Spec manda (cinco casos), e a concluída
- *     sem mensagem nenhuma não avisa;
- *  3. o aviso de cliente: 23505 é "já existe", não erro, e não gera log;
- *  4. fechar respondidos: resposta DEPOIS do aviso fecha; resposta ANTES não;
- *     toda consulta carrega `organization_id` nas duas tabelas;
- *  5. falha de gravação (erro ou exceção) não lança em nenhuma das quatro funções.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -80,10 +59,6 @@ interface Construtor {
   ): Promise<T1 | T2>;
 }
 
-/**
- * O admin de mentira. Devolve também o registro de cada chamada, para os testes
- * conferirem a CONSULTA (o `organization_id` estava lá?), não só o resultado.
- */
 function fakeAdmin(opts: Opcoes = {}) {
   const tabelas: Record<string, Linha[]> = opts.tabelas ?? {};
   const chamadas: Chamada[] = [];

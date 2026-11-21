@@ -39,11 +39,6 @@ describe("lerComandoDeControle — reconhece #on/#off, e SÓ a mensagem inteira"
   });
 });
 
-/**
- * O gate de configuração (C-076): FAIL-CLOSED, e do agente DA CONVERSA. Só
- * `true` explícito liga; erro de leitura, conversa ausente, agente não resolvido
- * ou chave ausente ⇒ `false` (o comportamento de quem nunca ligou o recurso).
- */
 function admin(over: {
   config?: unknown;
   conversa?: unknown;

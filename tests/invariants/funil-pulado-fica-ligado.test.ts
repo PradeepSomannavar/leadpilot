@@ -2,36 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { sql, lastLine } from "./gov-helpers";
 
-/**
- * O PASSO "FUNIL" PULADO NÃO DEIXA A ORGANIZAÇÃO COM O QUADRO MUDO (issue #2451).
- *
- * `trg_seed_default_pipeline_for_org` semeia o funil "Pedidos" com 8 etapas de
- * e-commerce e NENHUMA com `agent_stage_hint`. O passo do wizard troca esse
- * quadro por um do ramo do negócio (a 0156) — mas o mesmo passo tem "Pular por
- * enquanto", e `pularQuadro` só grava `funil.skipped` no estado do onboarding.
- * Quem pula termina a instalação com `coberturaDoFunil()` em `mudo: true`: o
- * agente não move UM card até alguém abrir o mapeamento à mão.
- *
- * Aqui se mede o caminho do PULO — a escrita que `pularQuadro` faz de fato
- * (`patchOnboardingState(orgId, { funil: { skipped: true } })` →
- * `organizations.onboarding_state`), e não uma chamada de conveniência num
- * helper: conserto que só existe numa função que ninguém chama deixa este
- * arquivo vermelho, que é onde ele tem de ficar.
- *
- * O mapeamento: `Aguardando pagamento` negocia, `Pago` ganha, `Cancelado`
- * perde. A 0084 só derivou won/lost de is_won/is_lost; negotiating em
- * 'Aguardando pagamento' é decisão da 0621, possível porque a etapa foi
- * semeada pelo próprio sistema, não nomeada pelo tenant. `Carrinho abandonado`,
- * `Em separação`, `Enviado`, `Entregue` e `Pós-venda` não têm equivalente no
- * funil do agente. Forçar um deles seria inventar semântica que o tenant não
- * declarou; `null` é estado legítimo (0084).
- *
- * ⚠️ CADA CASO MONTA O PRÓPRIO TENANT, com slug próprio — mesma razão da 0156:
- * um caso que herdasse o quadro já ligado pelo anterior mediria a precondição
- * errada e passaria por sorte. Não há desmontagem: entre arquivos, quem isola é
- * o banco novo que o `scripts/test-db.sh` dá a cada arquivo.
- */
-
 /** Um tenant com o funil que `trg_seed_default_pipeline_for_org` semeia. */
 function criarTenant(slug: string): { org: string; pipeline: string } {
   const out = sql(`
@@ -47,11 +17,6 @@ function criarTenant(slug: string): { org: string; pipeline: string } {
   return { org: org ?? "", pipeline: pipeline ?? "" };
 }
 
-/**
- * O que `pularQuadro` grava, do lado do banco: um merge de topo em
- * `onboarding_state` com `funil` inteiro substituído por `{ skipped: true }`
- * (`{ ...state, ...patch }` em `patchOnboardingState`).
- */
 function pularOPassoDoFunil(org: string): void {
   sql(`
     update public.organizations

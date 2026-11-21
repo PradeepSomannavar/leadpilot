@@ -1,16 +1,5 @@
 import { execFileSync } from "node:child_process";
 
-/**
- * G1-03 — shared harness for the governance invariants (gov-*.test.ts).
- *
- * Same docker-exec-psql pattern as rls-isolation.test.ts (G1-02): the suite
- * runs against the ephemeral Postgres started by scripts/test-db.sh
- * (baseline.sql applied), with JWT claims simulated via
- * set_config('request.jwt.claims', ...) — the exact auth.uid() path the
- * production RLS policies use. No real PII anywhere (LGPD): synthetic
- * @invariant.test emails only.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -50,10 +39,6 @@ export function lastLine(out: string): string {
   return last;
 }
 
-/**
- * Runs a SELECT count as the `authenticated` role with the given user's JWT
- * claims — same shape PostgREST/Supabase uses (session role + request.jwt.claims).
- */
 export function countAs(userId: string, countQuery: string): number {
   const out = sql(`
     set role authenticated;
@@ -65,13 +50,6 @@ export function countAs(userId: string, countQuery: string): number {
   return Number(last);
 }
 
-/**
- * Runs a DML (no trailing `;`, no RETURNING — the helper appends `returning 1`)
- * as the `authenticated` role with the user's claims; returns affected rows.
- * An RLS denial (42501 / with-check violation) counts as 0 rows — the write
- * was blocked, which is exactly what the invariant measures. Any other error
- * rethrows.
- */
 export function writeCountAs(userId: string, dml: string): number {
   try {
     const out = sql(`

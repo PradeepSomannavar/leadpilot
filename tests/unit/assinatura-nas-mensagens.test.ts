@@ -1,19 +1,3 @@
-/**
- * A assinatura do emissor sai PELA CADEIA DE ENVIO (#2066) — não num teste de
- * unidade à parte.
- *
- * A casa de regras (`lib/messaging/assinatura.ts`) é pura e já tem os próprios
- * casos. O que este arquivo prende é a FIAÇÃO dentro do `sendMessageHandler`:
- * a assinatura entra SÓ no que vai ao canal (`adapter.send`, provado no corpo
- * da rede do zernio) e NUNCA no que fica gravado em `messages.body`.
- *
- * Três classes que só aparecem deste lado do seam:
- *
- * 1. config ligada + humano → o canal recebe `*Nome*\noi` e o banco guarda `oi`;
- * 2. config ligada + humano → desligada → o canal recebe `oi` (opt-in de verdade);
- * 3. a origem determina a assinatura: automação (webhook_source sem IA) não é
- *    assinada mesmo com config ligada.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -21,9 +5,6 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SendMessageInput } from "@/lib/schemas";
 import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
 
-// O nome do atendente vem de LIB/USERS — resolvedor próprio que fala com o
-// GoTrue Admin API. Aqui é dublado de propósito: o que se mede é o handler
-// usando o nome para assinar, não a resolução (essa já tem os seus casos).
 vi.mock("@/lib/users/nome-do-atendente", () => ({
   nomesDosAtendentes: vi.fn(async () => new Map()),
 }));

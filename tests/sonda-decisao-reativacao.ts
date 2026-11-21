@@ -1,10 +1,3 @@
-/**
- * A DECISÃO humana sobre a proposta — pela rota real, com sessão real.
- *
- * O caso que a rota existe para fechar é a CORRIDA: entre o render e o clique, o
- * watcher pode vencer a proposta. Aceitar uma vencida executaria, em nome de
- * quem clicou, uma decisão que o sistema já registrou como não tomada.
- */
 import { randomUUID } from "node:crypto";
 
 import { chromium } from "@playwright/test";

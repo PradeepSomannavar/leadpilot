@@ -1,25 +1,3 @@
-/**
- * 0533 — as 9 policies DINÂMICAS da #2115 que a lista de 47 não via.
- *
- * Os laços `format()` de 0350 (`financial_accounts`, `payment_methods`,
- * `account_plans`; with check manager) e 0351 (`sales`, `sale_items`,
- * `commission_rules`, `commissions`, `financial_entries`, `loyalty_ledger`;
- * with check agent) criavam `tenant_isolation_%I_all` com
- * `fn_is_platform_admin()`, que ignora o scope do JWT: `support_readonly`
- * escrevia em dinheiro. A conta global de `platform-admin-full-so-escreve`
- * achou as 9. Viraram o par de `recurring_entries`: `_read` com a pura,
- * `_write` com `_full`.
- *
- * Mede em Postgres REAL:
- *   · CATÁLOGO: `_write` com `_full` e sem a pura; `_read` mantém a pura;
- *     o `_all` não existe mais;
- *   · COMPORTAMENTO em `financial_accounts`: `support_readonly` lê, faz UPDATE
- *     em 0 linhas; `full` faz em 1 (controle positivo).
- *
- * Previsão escrita antes de rodar (sabotagem): devolvida a pura ao `_write` de
- * um dos laços, o catálogo acusa as tabelas dele; no laço de 0350, a sonda
- * devolve 1 em vez de 0.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, seedGov, sql, writeCountAs } from "./gov-helpers";
@@ -53,11 +31,6 @@ function expressaoViva(tabela: string, policy: string): string {
 }
 
 beforeAll(() => {
-  // #1907 — o módulo financeiro INSTALADO antes de medir: as cinco tabelas da comanda
-  // (`sales`, `sale_items`, `commission_rules`, `commissions`, `loyalty_ledger`) saíram do
-  // `baseline.sql` e as policies dinâmicas de 0351 nascem em `fn_financeiro_provisionar()`
-  // (ADR-0002 D2/D3) — sem a chamada, `expressaoViva` não acha
-  // `tenant_isolation_sales_write` e este arquivo inteiro cai por um banco sem o módulo.
   sql("select public.fn_financeiro_provisionar();");
   seedGov();
   sql(`

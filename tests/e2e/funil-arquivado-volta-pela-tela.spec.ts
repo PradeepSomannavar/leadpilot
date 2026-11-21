@@ -1,49 +1,3 @@
-/**
- * O FUNIL ARQUIVADO TEM PORTA DE VOLTA — PELA TELA (issue #979).
- *
- * ─── O que só a tela responde ───────────────────────────────────────────────
- *
- * `tests/unit/funil-arquivado-caminho-de-volta.test.ts` prova a REGRA contra um
- * dublê de banco: `corpo()` separa as duas listas e o PATCH aceita `is_archived:
- * false` sozinho. Ele não renderiza uma linha de `app/app/kanban/_client.tsx` —
- * e a queixa que abriu a issue é sobre a TELA: *"tenho funis arquivados que não
- * consigo deletar"*. Uma rota que aceita o pedido e uma tela que não tem botão
- * para fazê-lo somam zero para quem usa.
- *
- * Quatro coisas, por isso, só aqui:
- *  · A gaveta NASCE FECHADA e é um clique — não uma lista a mais empurrando a
- *    lista de trabalho para baixo.
- *  · O arquivado aparece DENTRO dela e **não vaza** para a lista viva nem para o
- *    seletor de destino da importação. Este é o par de asserções que impede o
- *    conserto de virar regressão: vazamento de funil arquivado em seletor foi o
- *    que os PRs #941 e #944 tiraram de outras telas, e é o que voltaria se
- *    alguém "simplificasse" as duas listas numa só.
- *  · Tirar do arquivo devolve o funil à lista viva, e isso SOBREVIVE AO RELOAD —
- *    a promessa é sobre o que ficou no banco, não sobre o DOM que o clique
- *    acabou de escrever.
- *  · Arquivar pela tela põe o funil na gaveta na MESMA resposta, sem recarregar.
- *    `aplicarResposta` (_client.tsx) aplica as DUAS listas de uma vez de
- *    propósito; aplicar só `pipelines` deixaria a gaveta mostrando o estado
- *    anterior, e o clique seguinte levaria um 404. Nenhum teste de unidade vê
- *    isso, porque o defeito mora entre a resposta e o render.
- *
- * ─── Por que as fixtures são semeadas, e não criadas pela tela ──────────────
- *
- * O estado que a issue descreve é um funil que JÁ ESTAVA arquivado — de antes de
- * existir qualquer porta para ele. Semear `is_archived: true` direto reproduz
- * exatamente esse banco. Criar e arquivar pela tela mediria o caminho de ida,
- * que `pipelines-gestao.spec.ts` já cobre.
- *
- * Cada funil daqui é PRÓPRIO desta spec (prefixo `Arquivo E2E`, apagado no
- * `afterAll`): a tela de Funis lista todos os funis da organização, e o banco do
- * e2e é compartilhado — mexer nos funis dos vizinhos é configuração de
- * organização deixada para trás se a spec quebrar no meio. Mesmo padrão de
- * `lote-no-quadro-do-funil.spec.ts` e `motivos-de-perda-do-funil.spec.ts`.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/funil-arquivado-volta-pela-tela.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -101,14 +55,6 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main navigation" });
 
-/**
- * O caminho do leigo até a tela: o item do menu, não a URL digitada.
- *
- * Quem tem um funil arquivado não sabe que a tela dele mora em `/app/kanban` —
- * ele clica em "Funis". `navegacao.spec.ts` prende que a porta existe no grupo
- * certo; percorrê-la aqui é o que garante que a gaveta seja alcançável pelo
- * mesmo gesto, e não só por quem já sabe o endereço.
- */
 async function irParaFunis(page: Page): Promise<void> {
   await sidebar(page).getByRole("link", { name: "Pipelines", exact: true }).click();
   await page.waitForURL(/\/app\/kanban/);
@@ -125,14 +71,6 @@ async function captura(page: Page, nome: string): Promise<void> {
   await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
 }
 
-/**
- * "Aparece" medido por FERRAMENTA, e não por presença no DOM.
- *
- * Um `<li>` dentro de um bloco recolhido continua existindo com altura zero, e
- * `toHaveCount(1)` sobre ele lê exatamente como "o usuário está vendo". A
- * medida vai para `medidas.json` junto da evidência: número que ninguém guarda
- * é número que ninguém confere depois.
- */
 async function aparecerDeVerdade(alvo: Locator, contexto: string): Promise<void> {
   await alvo.scrollIntoViewIfNeeded();
   const m = await alvo.evaluate((el) => {
@@ -156,9 +94,6 @@ async function aparecerDeVerdade(alvo: Locator, contexto: string): Promise<void>
   );
   expect(m.largura, `${contexto}: largura ZERO`).toBeGreaterThan(0);
   expect(m.visibilidade, `${contexto}: visibility computado`).toBe("visible");
-  // Elemento desenhado FORA da janela é tão inalcançável quanto um invisível —
-  // e a lista de funis já teve estouro horizontal mascarado como "a página rola"
-  // (commit eff0093ed).
   expect(m.direita, `${contexto}: desenhado fora da janela`).toBeLessThanOrEqual(m.viewport + 1);
 }
 
@@ -168,24 +103,12 @@ async function destinosOferecidos(page: Page): Promise<string[]> {
   const dialogo = page.getByRole("dialog", { name: "Import leads from a spreadsheet" });
   await expect(dialogo).toBeVisible();
   await dialogo.getByLabel("Destination pipeline").click();
-  // ⚠️ ESPERAR A PRIMEIRA OPÇÃO ANTES DE LER. `allInnerTexts()` não espera nada:
-  // chamado no instante do clique ele devolve `[]`, e lista vazia lê como "o
-  // arquivado não está no seletor" — a sonda aprovaria o vazamento que ela
-  // existe para achar.
   const opcoes = page.getByRole("option");
   await expect(opcoes.first()).toBeVisible();
   const nomes = await opcoes.allInnerTexts();
-  await page.keyboard.press("Escape"); // fecha o seletor
-  // ⚠️ O 2º Escape só pode sair depois que o seletor SAIU DO DOM. Com a animação
-  // de saída do painel (`.ds-painel[data-state="closed"]`), o Radix segura o
-  // listbox montado até o `animationend` — e enquanto ele está montado é a camada
-  // mais alta, que é a ÚNICA que escuta Escape. Um Escape dado nessa janela é
-  // consumido pelo seletor já fechado e o diálogo fica aberto (trace do #2411).
+  await page.keyboard.press("Escape");
   await expect(page.locator('[role="listbox"]')).toHaveCount(0);
-  await page.keyboard.press("Escape"); // fecha o diálogo
-  // `includeHidden` + contagem, nunca `toBeHidden()`: com o seletor aberto o Radix
-  // põe `aria-hidden` no diálogo, `getByRole` deixa de achá-lo e `toBeHidden()`
-  // passa VAZIO com o diálogo ainda aberto na tela.
+  await page.keyboard.press("Escape");
   await expect(
     page.getByRole("dialog", { name: "Import leads from a spreadsheet", includeHidden: true }),
   ).toHaveCount(0);
@@ -223,16 +146,9 @@ async function limparFixtures(): Promise<void> {
   await admin.from("crm_pipelines").delete().in("id", alvos);
 }
 
-// O seed de credenciais e os quatro inserts cabem folgado, mas o login espera
-// redirecionamento com teto de 60s e o teto global do playwright.config.ts é de
-// 30s. Mesma subida de `motivos-de-perda-do-funil` e `lote-no-quadro-do-funil`.
 test.describe.configure({ timeout: 240_000 });
 
 test.beforeAll(async () => {
-  // A parte 4 do CI NÃO roda o passo "Semear credenciais de teste" (ele é
-  // `if: matrix.parte != 4`): lá o job cria só o dono do `bootstrap-owner.ts`.
-  // Semear aqui é o que torna esta spec independente do job — o mesmo que
-  // `pipelines-gestao` e `motivos-de-perda-do-funil` já fazem.
   if (!fs.existsSync(CREDS_PATH)) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
@@ -261,20 +177,11 @@ test("a gaveta nasce fechada, mostra o arquivado que não vaza para os vivos, e 
   await login(page, creds.users.manager!.email, creds.password);
   await irParaFunis(page);
 
-  // ── 1. O ARQUIVADO NÃO ESTÁ NA LISTA DE TRABALHO ───────────────────────────
-  // A gaveta existe para dar caminho de volta, não para trazer o passado de
-  // volta à lista: quem abre esta tela escolhe onde pôr negócio novo, e um funil
-  // que não recebe mais nada no meio da lista é escolha errada esperando
-  // acontecer.
   await expect(linhaViva(page, VOLTA)).toHaveCount(0);
   // Controle positivo: o funil VIVO está lá. Sem ele, o zero acima também
   // passaria com a lista inteira vazia — isto é, com a tela quebrada.
   await expect(linhaViva(page, VIVO)).toBeVisible();
 
-  // ── 2. NEM NO SELETOR DE DESTINO ───────────────────────────────────────────
-  // É o vazamento que os PRs #941 e #944 consertaram em outras telas: funil
-  // arquivado num seletor é destino que não existe mais, e quem o escolhe manda
-  // a planilha inteira para um quadro que ninguém abre.
   const destinos = await destinosOferecidos(page);
   expect(destinos, "o seletor não abriu — a asserção seguinte seria vácuo").not.toHaveLength(0);
   expect(destinos, "funil arquivado oferecido como destino de importação").not.toContain(VOLTA);
@@ -282,9 +189,6 @@ test("a gaveta nasce fechada, mostra o arquivado que não vaza para os vivos, e 
     VIVO,
   );
 
-  // ── 3. A GAVETA NASCE FECHADA ──────────────────────────────────────────────
-  // Fechada, e não ausente: arquivo aberto por padrão empurra a lista de
-  // trabalho para baixo por um gesto que se faz uma vez por ano.
   const abrir = page.getByTestId("arquivados-abrir");
   await expect(abrir).toBeVisible();
   await aparecerDeVerdade(abrir, "botao da gaveta fechada");
@@ -294,9 +198,6 @@ test("a gaveta nasce fechada, mostra o arquivado que não vaza para os vivos, e 
   // Fechada de verdade = o conteúdo não está no DOM, não "está e é invisível".
   await expect(page.getByTestId("arquivados-explicacao")).toHaveCount(0);
   await expect(page.getByTestId(`arquivado-${idDe(VOLTA)}`)).toHaveCount(0);
-  // O CONTADOR no rótulo, e não só o rótulo: fechada, a gaveta é a única pista
-  // de que existe algo lá dentro. "Funis arquivados" sem número não distingue
-  // "não tenho nenhum" de "tenho sete" — e é a segunda situação que manda abrir.
   await expect(abrir).toContainText(/Funis arquivados \(\s*[1-9]\d*\s*\)/);
   await captura(page, "01-gaveta-fechada");
 
@@ -322,10 +223,6 @@ test("a gaveta nasce fechada, mostra o arquivado que não vaza para os vivos, e 
   await aparecerDeVerdade(devolvido, "funil devolvido a lista viva");
   await captura(page, "03-devolvido");
 
-  // ── 6. E SOBREVIVE AO RELOAD ───────────────────────────────────────────────
-  // A promessa do recurso é sobre o banco, não sobre o DOM que o clique acabou
-  // de escrever — e esta tela aplica o corpo da resposta ao estado local de
-  // propósito, então só o reload prova que o servidor concordou.
   await page.reload();
   await expect(page.getByTestId(`funil-${idDe(VOLTA)}`)).toBeVisible();
   // E ele volta a ser destino válido: desarquivar que não devolve o funil aos
@@ -351,12 +248,6 @@ test("arquivar pela tela cai na gaveta na mesma hora, e de lá o funil se exclui
   await page.getByTestId(`arquivar-confirmar-${alvo}`).click();
   await expect(linhaViva(page, DESCARTAVEL)).toHaveCount(0);
 
-  // ── 2. A GAVETA JÁ SABE, SEM RECARREGAR ────────────────────────────────────
-  // As duas listas vêm da MESMA resposta e são aplicadas juntas. Aplicar só a
-  // dos vivos deixaria a gaveta com o estado anterior — o funil recém-arquivado
-  // não apareceria aqui até alguém recarregar, e quem arquivou por engano
-  // concluiria que perdeu o funil de novo. Nenhum teste de unidade alcança este
-  // ponto: o defeito mora entre a resposta e o render.
   const abrir = page.getByTestId("arquivados-abrir");
   // Arquivar NÃO escancara a gaveta na cara de quem acabou de arquivar.
   await expect(abrir).toHaveAttribute("aria-expanded", "false");
@@ -381,25 +272,11 @@ test("arquivar pela tela cai na gaveta na mesma hora, e de lá o funil se exclui
   // também seria verdade se a exclusão apenas o desarquivasse.
   await expect(linhaViva(page, DESCARTAVEL)).toHaveCount(0);
 
-  // ── 4. A PROVA É NO BANCO ──────────────────────────────────────────────────
-  // A tela não consegue provar AUSÊNCIA de linha: some da tela é o que já
-  // acontecia com o arquivado invisível que esta issue veio consertar.
   const { data } = await admin.from("crm_pipelines").select("id").eq("id", alvo).maybeSingle();
   expect(data, "o funil continua no banco — a tela mentiu sobre a exclusão").toBeNull();
 });
 
-/**
- * O MESMO BANCO, OUTRO PAPEL — e é o contraste que prova o recorte.
- *
- * O funil `INVISIVEL` continua arquivado enquanto este caso roda: os dois casos
- * acima nunca o tocam. Então o que muda daqui para lá é SÓ quem está logado, e
- * um zero medido aqui não pode ser confundido com "não havia nada arquivado".
- */
 test("quem não gerencia não vê a gaveta nem o nome do funil arquivado", async ({ page }) => {
-  // Tirar do arquivo e excluir são `requireRole("manager")` nas rotas. Mostrar a
-  // gaveta a quem receberia 403 seria prometer o que não se cumpre — e a lista
-  // de arquivados nem sai do servidor para o `agent` (`page.tsx`), então o nome
-  // do funil arquivado não pode aparecer em lugar nenhum da página.
   await login(page, creds.users.agent!.email, creds.password);
   await irParaFunis(page);
 
@@ -410,9 +287,6 @@ test("quem não gerencia não vê a gaveta nem o nome do funil arquivado", async
   await expect(page.getByTestId("arquivados")).toHaveCount(0);
   await expect(page.getByTestId("arquivados-abrir")).toHaveCount(0);
   await expect(page.getByTestId(`arquivado-${idDe(INVISIVEL)}`)).toHaveCount(0);
-  // O nome, em qualquer canto da página: a gaveta pode sumir e o dado vazar por
-  // outro caminho — foi assim que a lista de duas organizações apareceu
-  // misturada nesta mesma tela antes do filtro por `organization_id`.
   await expect(page.getByText(INVISIVEL, { exact: true })).toHaveCount(0);
   await captura(page, "06-agent-sem-gaveta");
 });

@@ -12,14 +12,6 @@ import {
   GOV_STAGE as stage,
 } from "./gov-helpers";
 
-/**
- * Rodízio na ação "Atribuir a um atendente" (migration 0692, issue #2041).
- *
- * Os casos vêm do PR #2269 (@hamiltonviana), agora chamando a função pela
- * REGRA: `fn_automation_rodizio_atribuir(org, regra, lead)` lê a fila da regra
- * gravada, trava por regra, escolhe, registra a vez e grava o dono — tudo na
- * transação da chamada. É exatamente o que a ação faz por RPC.
- */
 const pool = new Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 8,
@@ -61,11 +53,6 @@ async function trocarFila(regra: string, fila: Pessoa[]) {
   await query("update automation_rules set actions=$2::jsonb where id=$1", [regra, JSON.stringify(acoes)]);
 }
 
-/**
- * A regra do DESTINO DINÂMICO (#3804): o fallback é o rodízio, e a fila mora em
- * `config.fallback.fila` — não em `config.fila`. A função do rodízio é a MESMA,
- * e é isso que esta regra prova.
- */
 async function novaRegraDeDestino(fila: Pessoa[], organizacao = org): Promise<string> {
   const acoes = [
     {

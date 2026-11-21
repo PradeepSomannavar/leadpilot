@@ -2,20 +2,6 @@ import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O `lang` do documento nas telas que traduzem SEM estar sob um `IdiomaProvider`.
- *
- * O provider já troca `document.documentElement.lang` (ver
- * `agenda-e-lang-seguem-o-idioma.test.tsx`). Mas o `<html lang="pt-BR">` do
- * layout raiz só é corrigido onde há provider — e estas rotas ficam fora de
- * todos (`app/app`, `app/admin/(protected)`, `app/(public)`, `app/onboarding`):
- * cada uma resolve o idioma no servidor e traduz o texto por `traduzir()`.
- * Resultado medido antes do conserto: texto em espanhol, `lang="pt-BR"` — o
- * leitor de tela lê o espanhol com a voz do português, e o navegador oferece
- * "traduzir do português" uma página que já está em espanhol. No convite, é a
- * primeira tela que o convidado vê.
- */
-
 const locale = vi.hoisted(() => ({ valor: "es" as string | null }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -34,9 +20,6 @@ vi.mock("next/headers", () => ({
 vi.mock("@/app/actions/auth/signOut", () => ({ signOut: async () => {} }));
 vi.mock("@/lib/branding/saida", () => ({
   emailDeSuporte: async () => "suporte@exemplo.com",
-  // O nome da marca das páginas fora do `/app` também vem daqui (#2511): stub
-  // no formato exato de `MarcaDeSaida`, porque o layout de `/legal` renderiza
-  // `marca.nome` — sem este export o mock quebra a página inteira.
   marcaDaSaida: async () => ({
     nome: "Produto",
     logoUrl: null,
@@ -52,9 +35,6 @@ vi.mock("@/lib/auth/rate-limit", () => ({
 }));
 vi.mock("@/lib/auth/invite-token", () => ({ verifyInviteToken: () => null }));
 
-// `/account-suspended` virou o hub: exige sessão e lê o estado da org. As peças
-// de LGPD e a troca de org são clientes com dados próprios e ficam de fora daqui.
-// O que se mede aqui é só o `lang`.
 vi.mock("@/lib/auth/server", () => ({
   requireAuth: async () => ({
     id: "u",

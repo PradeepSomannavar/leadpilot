@@ -1,39 +1,3 @@
-/**
- * PEDIDO NOVO NUM CASO JÁ ABERTO: NINGUÉM É AVISADO — ENTÃO A IA NÃO PODE DIZER
- * QUE AVISOU (issue #3097).
- *
- * ═══ O defeito, como o autor mediu (v1.86.0) ═════════════════════════════════
- *
- * Com um caso em `awaiting_human` (a equipe resolveu o assunto direto na
- * conversa, sem fechar o caso), o PEDIDO NOVO do cliente é recusado pela guarda
- * de caso aberto (`openCase` → `case_already_open`). O agente então anota no caso
- * antigo (`agent_noted`) e responde ao cliente que anotou para a equipe — mas
- * `agent_noted` não gera `alert_sent` e não nasce linha em
- * `entregas_de_aviso_de_caso`, que é a ÚNICA superfície desta feature capaz de
- * avisar alguém. O cliente fica esperando quem nunca foi chamado.
- *
- * ═══ O que este arquivo prende ══════════════════════════════════════════════
- *
- * A saída escolhida no PR é a (b): a recusa devolve ao agente INSTRUÇÃO que o
- * impede de prometer que a equipe foi acionada, e a frase ao cliente muda junto.
- * O teste prende as duas pontas:
- *
- *   1. a recusa real (`openCase` de verdade) traz a instrução e a frase;
- *   2. o caminho do pedido novo NÃO produz aviso nenhum — nem evento, nem linha
- *      de entrega, nem envio — o que é o FATO que torna a promessa uma mentira;
- *   3. os dois controles pedidos: o primeiro pedido continua igual e o aviso
- *      inicial não se repete a cada mensagem.
- *
- * ═══ O que NÃO é provado aqui, para não confundir medição com relato ════════
- *
- * O pool do engine é um DUBLÊ (mesmo desenho de `tests/unit/mcp-escalacao-tools.
- * test.ts`): ele prende o CONTRATO — 0 linha devolvida pelo statement atômico é
- * recusa, nunca sucesso falso. Que o `where not exists` realmente proteja o
- * estado é coisa de Postgres de verdade, e está em
- * `tests/invariants/human-cases.test.ts`. O lado do AVISO (item 2) roda a REGRA
- * de produção inteira (`aplicaAvisoDeCaso`), que nasceu pura e testável com
- * banco, relógio e transporte falsos.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -68,10 +32,6 @@ const PEDIDO_NOVO = {
   blocker: "Precisa de uma pessoa para liberar.",
 };
 
-/**
- * Dublê do pool do engine: devolve o que o statement atômico devolveria e
- * registra cada consulta, para o teste poder afirmar o que foi escrito.
- */
 function poolDoEngine(linhas: Array<{ case_id: string }>, rowCount = linhas.length) {
   const consultas: Array<{ sql: string; params: unknown[] }> = [];
   const pool = {
@@ -98,11 +58,6 @@ function entrega(over: Partial<EntregaDoAviso> = {}): EntregaDoAviso {
   };
 }
 
-/**
- * O banco do aviso em memória, com as TRÊS coisas que este arquivo mede: as
- * linhas de entrega, os envios que de fato saíram e as linhas de
- * `agent_case_events` (é por aqui que `alert_sent` aparece — ou não).
- */
 function montaAviso() {
   const entregas = new Map<string, EntregaDoAviso>();
   const eventosDoCaso: Array<{ kind: string; actorKind: string }> = [];
@@ -135,10 +90,6 @@ function montaAviso() {
     async contatoAnonimizado() {
       return false;
     },
-    // O adapter real faz o INSERT e, no `23505` da `unique (organization_id,
-    // case_id, destino)`, relê a linha. Aqui o Map encena os DOIS desfechos — é
-    // este controle de repetição que o reenvio teria de reusar (e é ele que faz
-    // o segundo pedido não avisar ninguém).
     async reivindicaEntrega(entrada) {
       const chave = `${entrada.caseId}:${entrada.destino}`;
       const existente = entregas.get(chave);
@@ -244,9 +195,6 @@ describe("pedido novo num caso já aberto (#3097)", () => {
     // A guarda recusa QUALQUER caso aberto da conversa, sem comparar assunto:
     // afirmar "outro assunto" seria falso quando o cliente insiste no mesmo.
     expect(instrucao).not.toContain("outro assunto");
-    // E o que fazer no lugar: registrar no caso aberto SÓ com a ferramenta que
-    // registra de fato, vetando o desvio pela provide_case_update — e a frase ao
-    // cliente, que muda junto (é ela que o modelo manda).
     expect(instrucao).toContain("Se você tiver a ferramenta crm_add_case_note");
     expect(instrucao).toContain("NÃO use provide_case_update");
     expect(instrucao).toContain("Só diga ao cliente que o pedido ficou registrado no caso se você registrou de fato");
@@ -300,10 +248,6 @@ describe("pedido novo num caso já aberto (#3097)", () => {
     expect(envios).toHaveLength(1);
     expect(eventosDoCaso).toHaveLength(1);
 
-    // E o pedido novo do cliente não tem evento no barramento: a abertura
-    // (`ai.case_opened`) nasce de INSERT em agent_cases — e a guarda de caso
-    // aberto não deixa nascer outro. Nada novo chega à equipe por este caminho,
-    // que é exatamente por que a recusa precisa proibir a promessa.
     expect(eventosDoCaso.filter((e) => e.kind !== "alert_sent")).toHaveLength(0);
   });
 });

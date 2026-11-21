@@ -1,22 +1,4 @@
 // @vitest-environment node
-/**
- * POST /api/v1/conversations/[id]/drafts/consume — token de integração
- * (Spec 33, R0).
- *
- * No ramo do token o cliente é a service role, que contorna a RLS: o que isola
- * as organizações é o `.eq("organization_id", …)` que `consumirRascunho` escreve
- * à mão. O banco aqui é o cliente falso por organização
- * (`tests/unit/helpers/cliente-admin-falso.ts`): a linha de A e a de B moram na
- * MESMA tabela, e um UPDATE sem o filtro da organização não alcança nenhuma.
- *
- * Os mocks fazem o ramo do token falhar alto se ele tocar na sessão:
- * `createClient` e `loadAuthUser` lançam. Só o teste da sessão troca isso.
- *
- * Tabela e colunas conferidas em `supabase/baseline.sql`: `conversation_drafts`
- * tem `organization_id`, `conversation_id`, `expires_at`, `consumed_at` e
- * `consumed_by_user_id` (este nulo, FK para `auth.users`): a rota só escreve
- * nela, e só por `consumirRascunho` (`lib/inbox/rascunho-sugerido.ts`).
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

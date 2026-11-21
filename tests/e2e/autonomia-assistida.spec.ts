@@ -214,14 +214,6 @@ async function receiver() {
   };
 }
 const panel = (page: Page) => page.locator('section[aria-label="Assistência do agente"]');
-/**
- * O MESMO gesto, nas DUAS superfícies (issue #3027).
- *
- * Sem rascunho, o bloco não é montado e quem oferece a sugestão é o botão de
- * ícone do compositor; com rascunho, é o botão de texto do bloco. Nunca os dois
- * ao mesmo tempo — por isso um localizador de página serve para os dois estados,
- * e é ele que o `generate` usa em vez de entrar pelo painel.
- */
 const botaoSugerir = (page: Page) =>
   page.getByRole("button", { name: "Suggest reply", exact: true });
 async function generate(page: Page) {
@@ -234,9 +226,6 @@ async function generate(page: Page) {
   await expect(panel(page).getByText("Suggestion to review", { exact: true })).toBeVisible();
   return (await r.json()).data.draft_id as string;
 }
-// Veto de ritmo não é estado do rascunho (o CHECK de ai_reply_drafts.status não
-// tem 'queued'): fn_reply_settle('queued') devolve o job a 'pending' e o rascunho
-// segue 'approved', com o motivo em error_code.
 async function deliver(f: Fixture, draft: string, pool: pg.Pool, esperado: "sent" | "approved" = "sent") {
   const { rows } = await pool.query(
     "update job_queue j set status='running',locked_by='autonomia-browser',locked_at=clock_timestamp(),attempts=attempts+1 from ai_reply_drafts d where d.organization_id=$1 and d.id=$2 and j.organization_id=d.organization_id and j.id=d.send_job_id and j.status='pending' returning j.*,j.locked_at::text claim_acquired_at",
@@ -341,21 +330,6 @@ test("testa sem enviar, pausa preserva publicação e duas aprovações entregam
       chatId: "15551234567@c.us",
       text: "Maria, confirmei as informações e posso ajudar por aqui.",
     });
-    // ⛔ NÃO espere "Resposta aprovada enviada": esse rótulo é INALCANÇÁVEL.
-    //
-    // `sugestaoParaMostrar` trata `sent` como SEM_NADA_A_OFERECER de propósito
-    // (`lib/agent-engine/agent/sugestao-de-resposta.ts`): o texto enviado já está
-    // na conversa logo acima, e repeti-lo numa caixa desabilitada diria duas
-    // vezes a mesma coisa. Foi decidido nesta branch, em 927f5aad — e o teste
-    // continuou cobrando o estado anterior, reprovando em SEIS rodadas de CI
-    // seguidas sempre nesta linha, com a mensagem já entregue ao receiver.
-    //
-    // Não é tempo: subir o teto para 15s não mudou nada, porque o elemento não
-    // existe em instante nenhum.
-    //
-    // O que a tela faz agora é o que se prova aqui: a sugestão SAI — e, com ela,
-    // o BLOCO inteiro sai da faixa (issue #3027). O que sobra é o botão de ícone
-    // do compositor, que é o mesmo gesto sem custar 2-3 linhas do histórico.
     await expect(
       panel(page),
       "o bloco 'Assistência do agente' continuou ocupando a faixa sem rascunho",
@@ -395,27 +369,13 @@ test("testa sem enviar, pausa preserva publicação e duas aprovações entregam
     const third = await generate(page);
     expect(third).not.toBe(second);
     await inbound(f, "O assunto mudou");
-    // ⛔ E "Sugestão obsoleta: a conversa mudou" é inalcançável pela MESMA razão
-    // do bloco acima: `stale` também está em SEM_NADA_A_OFERECER. Quando a
-    // conversa muda, a sugestão deixa de servir e SAI da tela — o painel volta
-    // ao neutro em vez de anunciar que ficou obsoleta.
-    //
-    // Os três rótulos de `statuses` cobertos por esse conjunto (`sent`, `stale`,
-    // `dismissed`) são hoje código inalcançável no componente. Está anotado; o
-    // teste não é o lugar de decidir se eles voltam a aparecer.
     await expect(
       panel(page),
       "o bloco 'Assistência do agente' continuou ocupando a faixa sem rascunho",
     ).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Approve and send" })).toHaveCount(0);
-    // O aviso inline de aprovação saiu do componente: com o bloco fora da tela
-    // não há onde ele caiba (a confirmação virou toast). O que se prova é que ele
-    // não reaparece no bloco — que é o que existia antes do conserto.
     await expect(panel(page).getByText("Reply approved. Track the send here.", { exact: true })).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
-    // O alvo do recorte era o BLOCO; sem rascunho ele não existe mais, e o que
-    // precisa caber nos 390px é a linha de ações do compositor — com o botão de
-    // ícone no lugar do bloco.
     await capture(page, page.getByRole("textbox", { name: "Message", exact: true }).locator("xpath=.."), info, "obsoleta-mobile");
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(`/app/ai/agents/${f.agent}`);
@@ -527,14 +487,8 @@ test("pedido humano recupera o silêncio inicial e a aprovação mantém o veto 
     );
     await panel(page).getByRole("button", { name: "Approve and send" }).click();
     expect((await approvedAgain).status()).toBe(200);
-    // Entradas sintéticas explícitas do controle de ritmo, pelo writer real.
-    // Não são entregas HTTP: simulam o consumo concorrente de cota após a
-    // aprovação — dois DISPAROS esgotam o limite de 2 do número.
     await recordSend(pool, f.org, f.channel, new Date());
     await recordSend(pool, f.org, f.channel, new Date());
-    // Decisão 246 (A): a RESPOSTA não é barrada pelo teto do dia, mas a janela
-    // de resposta segue vetando. Janela de 1h, 12h longe de agora (em UTC):
-    // exclui a hora atual e a seguinte, sem depender de quando o teste roda.
     await pool.query(
       "update channel_knobs set timezone='UTC', resposta_start_hour=(extract(hour from now() at time zone 'UTC')::int+12)%24, resposta_end_hour=(extract(hour from now() at time zone 'UTC')::int+12)%24+1 where organization_id=$1 and channel_session_id=$2",
       [f.org, f.channel],

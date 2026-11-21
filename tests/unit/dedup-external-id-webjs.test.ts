@@ -1,48 +1,3 @@
-/**
- * O ENVIO GRAVA A MESMA STRING DE IDENTIDADE QUE O ECO — TAMBÉM NO WEBJS
- * (issue #196, resto da parte (a)).
- *
- * ─── O defeito ───────────────────────────────────────────────────────────────
- *
- * Desde o #1855 o ECO grava sempre o `bare` (`lib/waha/ingest.ts:external_id:
- * bare`). O ENVIO, porém, grava o id cru que o adapter devolveu
- * (`app/api/v1/messages/_handler.ts` → `external_id: externalId`), e a forma
- * do id depende do ENGINE:
- *
- *     NOWEB  resposta de envio `3EB0…`                       → grava o BARE
- *     WEBJS  resposta de envio `_serialized: true_<chat>_3EB0…` → grava o COMPOSTO
- *
- * No NOWEB os dois lados gravam a MESMA string e o `unique (organization_id,
- * external_id)` recusa a segunda linha com `23505` — é a rede de segurança que
- * o próprio handler já sabe tratar (limpa o eco e carimba de novo). No WEBJS as
- * duas strings são DIFERENTES, o unique nunca dispara, e sobra só o `SELECT`
- * do eco — que lê o mundo de ANTES. O eco que entra DEPOIS da limpeza e ANTES
- * do carimbo nasce como segunda linha com a mesma frase.
- *
- * ─── O conserto ──────────────────────────────────────────────────────────────
- *
- * O carimbo passa a gravar `bareWaMessageId(externalId)` — a forma canônica, a
- * mesma que o eco grava em qualquer engine. O NOWEB não muda (o id dele já é
- * bare: `bareWaMessageId` devolve a string intacta), e o WEBJS passa a colidir:
- * o `23505` que o handler já trata passa a existir também lá. Nenhuma migration
- * e nenhum backfill — os leitores (`handleAck`, `wahaEchoExternalIds`,
- * `removerEcoDoProprioEnvio`, `idCompletoDaMensagem`) procuram o par
- * `[composto, bare]` e o edit/apagar reconstrói o id completo a partir do
- * destinatário (`app/api/v1/messages/[id]/route.ts` resolve o chat do CONTATO,
- * nunca do id gravado).
- *
- * ─── Por que este teste reprova com o código de hoje ─────────────────────────
- *
- * O dublê tem o índice único `(organization_id, external_id)` LIGADO — é a
- * regra de banco da qual o desfecho depende. O WAHA é stubado devolvendo o
- * `_serialized` do WEBJS, e o eco é injetado ENTRE a limpeza e o carimbo, que é
- * a ordem exata da corrida: com o carimbo gravando o COMPOSTO não há colisão
- * nenhuma e a conversa termina com DUAS linhas de mesma frase.
- *
- * ⚠️ Entra pelo `sendMessageHandler` de verdade (não por um model do dedup): o
- * que está em jogo é O QUE O ENVIO GRAVA, e só o caminho de produção escreve
- * aquilo.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -93,10 +48,6 @@ function dubleCom(preexistentes: Row[] = []) {
   return { supabase, messages: mensagens };
 }
 
-/**
- * A linha que o WEBHOOK cria para o eco — na forma que o eco grava desde o
- * #1855, isto é, o BARE (não o composto).
- */
 function ecoDoWebhook(over: Row = {}): Row {
   return {
     id: "eco-1",
@@ -126,12 +77,6 @@ function wahaRespondendoWebjs() {
   );
 }
 
-/**
- * Injeta o eco logo APÓS a primeira limpeza do eco (`removerEcoDoProprioEnvio`)
- * e antes do UPDATE que carimba o id — exatamente a ordem que a corrida
- * produz. Uma injeção só, para o segundo DELETE (o por sufixo) e a nova
- * limpeza do tratamento de `23505` não reinjetarem.
- */
 function ecoDepoisDaLimpeza(supabase: unknown, messages: Row[], eco: Row) {
   const cliente = supabase as { from: (tabela: string) => unknown };
   const from = cliente.from.bind(cliente);
@@ -167,9 +112,6 @@ afterEach(() => {
 
 describe("WEBJS: o envio carima a mesma forma que o eco grava", () => {
   it("o eco que entra entre a limpeza e o carimbo não deixa a frase duas vezes", async () => {
-    // O cenário da issue #196 (a) no engine em que a rede de segurança não
-    // existia: o eco já gravou o BARE, o envio está prestes a gravar o
-    // COMPOSTO — strings diferentes, unique mudo, duas linhas na conversa.
     wahaRespondendoWebjs();
     const { supabase, messages } = dubleCom();
     ecoDepoisDaLimpeza(supabase, messages, ecoDoWebhook());
@@ -203,9 +145,6 @@ describe("WEBJS: o envio carima a mesma forma que o eco grava", () => {
   });
 
   it("o eco ANTES do envio continua sumindo: a limpeza alcança as duas grafias", async () => {
-    // A outra ordem da mesma corrida, que já funcionava e não pode regredir:
-    // o eco nasceu primeiro, a limpeza apaga pelo par `[composto, bare]` e o
-    // carimbo ocupa o id sem colidir.
     wahaRespondendoWebjs();
     const { supabase, messages } = dubleCom([ecoDoWebhook()]);
 
@@ -217,9 +156,6 @@ describe("WEBJS: o envio carima a mesma forma que o eco grava", () => {
   });
 
   it("controle: a mensagem de OUTRA conversa no mesmo intervalo não é engolida", async () => {
-    // Sem este controle, um dedup que recusasse tudo passaria nos casos acima.
-    // O eco é de outro id, o unique não vê colisão nenhuma e as DUAS linhas
-    // têm de ficar — perder mensagem é pior que duplicar.
     wahaRespondendoWebjs();
     const outroEco = ecoDoWebhook({ id: "eco-2", conversation_id: OUTRA_CONV, body: "outra" });
     const { supabase, messages } = dubleCom();
@@ -232,14 +168,6 @@ describe("WEBJS: o envio carima a mesma forma que o eco grava", () => {
   });
 });
 
-/**
- * GRUPO: o eco de grupo grava o id INTACTO (`ingerirMensagemDeGrupo` em
- * `lib/waha/ingest.ts` passa `p.id` a `lib/grupos/ingest.ts`), não a cauda.
- * Reduzir o id do envio aqui faria as duas strings divergirem de novo — a
- * corrida que o caso individual fecha reabriria espelhada no grupo. E o id de
- * grupo pode trazer o participante como 4º segmento: a "cauda" seria o JID do
- * participante, a mesma string para todo envio da sessão no grupo.
- */
 describe("WEBJS em GRUPO: o envio grava o id intacto, como o eco de grupo", () => {
   const GRUPO = "120363000000000000@g.us";
   const ID_GRUPO_3 = `true_${GRUPO}_${BARE}`;

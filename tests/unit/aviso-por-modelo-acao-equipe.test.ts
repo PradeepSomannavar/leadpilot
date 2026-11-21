@@ -1,19 +1,3 @@
-/**
- * "MENSAGEM PARA A EQUIPE" PELO NÚMERO QUE SÓ MANDA MODELO (migration 9094).
- *
- * O caso real que motivou: uma organização cujo único número estável é o
- * oficial quer, a cada lead novo do formulário, um WhatsApp no celular da
- * equipe. Antes, a ação pulava com `canal_nao_aceita_texto_livre` em TODO
- * disparo — e não havia configuração que a fizesse sair.
- *
- * O que este arquivo prova:
- *  - sem modelo escolhido em Avisos, o pulo continua com o MESMO motivo de
- *    antes (nada mudou para quem não configurou);
- *  - com o modelo escolhido e aprovado, o resumo sai pelo transporte de
- *    sempre, DENTRO do modelo;
- *  - o modelo que deixou de servir (a regra única diz "não") volta a pular —
- *    a pergunta é feita no disparo, não só ao salvar.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const transporte = vi.hoisted(() => ({

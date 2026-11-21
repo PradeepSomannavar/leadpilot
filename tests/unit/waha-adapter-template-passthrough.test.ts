@@ -2,29 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as SendMessageModule from "@/lib/agent-engine/edge/crm/send-message";
 
-/**
- * O `template` do turno chega inteiro ao sink do CRM.
- *
- * ─── Por que este teste existe ──────────────────────────────────────────────
- * O `send_template` do agente monta `channel.send({ ..., template: {...} })`. Quem
- * recebe, em produção, é o `WahaChannelAdapter` — o worker não injeta `deps.channel`
- * (medido em `workers/agent-worker/main.ts:364`), então o default é ele.
- *
- * Procurando por "template" no adapter aparece **só um comentário**. Isso me levou a
- * concluir, errado, que o campo era descartado — e portanto que o agente gravaria
- * `type: 'text'` num envio de template, perdendo custo e conformidade.
- *
- * O campo trafega: o adapter passa o `input` **inteiro** para `sendTurnMessage`, e a
- * palavra nunca aparece no arquivo. Grep de padrão prova a ausência do **padrão**,
- * nunca a do **mecanismo**.
- *
- * O que sobrou dessa investigação é este teste, que não existia: o repasse estava
- * garantido apenas pela estrutural do TypeScript (dois tipos com o mesmo campo
- * opcional). Um refactor que destrinche o `input` em campos nomeados — a forma mais
- * natural de "deixar explícito o que passa" — derruba o template em silêncio e
- * compila, porque `template` é opcional dos dois lados.
- */
-
 const sendTurnMessage = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/agent-engine/edge/crm/send-message", async (importOriginal) => {
@@ -58,9 +35,6 @@ function adapter() {
   return new WahaChannelAdapter({} as never, {} as never);
 }
 
-// O spy é de módulo: sem limpar, `mock.calls[0]` continua sendo a chamada do caso
-// ANTERIOR — foi assim que o terceiro caso deste arquivo passou a ler o template do
-// primeiro e falhou por um motivo que não era o dele.
 beforeEach(() => {
   sendTurnMessage.mockReset();
   sendTurnMessage.mockResolvedValue({ kind: "sent", idempotencyKey: "k", crmMessageId: "m" });

@@ -1,16 +1,3 @@
-/**
- * O CARTÃO DO GOOGLE ADS SEM AS CREDENCIAIS DA INSTALAÇÃO.
- *
- * `googleAdsEstaConfigurado` e `faltaParaConectarOGoogleAds` entraram na main
- * (#1165) sem nenhum chamador — medido: `git grep` fora de `config.ts` vazio.
- * O cartão mostrava "Conectar com Google" numa instalação sem as três
- * variáveis, e o clique terminava em `google_ads_nao_configurado`; o
- * fragmento de release prometia o contrário ("o botão não aparece").
- *
- * Os casos testam o PAR (sem credencial → sem botão E com o que falta; com
- * credencial → o botão), e o último amarra a PÁGINA às duas funções: um
- * `configurado` cravado em `true` no call site passaria nos dois primeiros.
- */
 import fs from "node:fs";
 import path from "node:path";
 

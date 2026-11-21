@@ -1,11 +1,3 @@
-/**
- * Issue #64 — o teto está LIGADO no login, não só disponível numa lib.
- *
- * O helper tem teste próprio (lib/auth/rate-limit.test.ts); este aqui prova a
- * fiação: a action recusa a 6ª tentativa contra a MESMA conta dentro da janela,
- * antes de falar com o GoTrue. Sem a chamada em signInWithPassword.ts, as seis
- * tentativas chegariam ao provedor e o teste fica vermelho.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { headers } from "next/headers";

@@ -1,18 +1,3 @@
-/**
- * Idempotência do inbound por external_id (spec §5).
- *
- * A fundação é o índice pré-existente `uniq_crm_leads_org_source_external`
- * (organization_id, source, external_id) WHERE external_id IS NOT NULL — este
- * arquivo prova as propriedades DB de que a rota depende:
- *  1. segundo INSERT com o mesmo (org, 'webhook', external_id) → 23505;
- *  2. external_id NULL não deduplica (N leads sem id externo convivem);
- *  3. o MESMO external_id em orgs diferentes convive (escopo por tenant);
- *  4. o mesmo external_id com source diferente convive (webhook ≠ nuvemshop).
- * O comportamento HTTP (200 idempotente, corrida re-selecionada) é provado no
- * E2E por curl contra o dev server (ver HANDOFF).
- *
- * Namespace de fixtures 'ffffffff-d*'.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 

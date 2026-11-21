@@ -1,15 +1,3 @@
-/**
- * #2181 — a caixa "mover lead no funil" escolhe o negócio do contato NO FUNIL
- * da etapa de destino.
- *
- * Antes, o adaptador pegava o negócio mais recente de QUALQUER funil. Com o
- * contato em dois funis, às vezes era o do outro: o `moveLeadHandler` recusa
- * troca de funil, a recusa virava só um aviso de log e o fluxo seguia como se
- * o card tivesse andado.
- *
- * Roda sem Postgres: o cliente falso aplica de verdade os filtros `eq` e a
- * ordem que o adaptador pede, então um filtro esquecido muda a linha devolvida.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSupabaseAdminClient } from "@/lib/followup/engine";

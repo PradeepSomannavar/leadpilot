@@ -1,22 +1,3 @@
-/**
- * Sign in with ChatGPT (SIWC) por PKCE — o que este teste guarda.
- *
- *  1. O VETOR DO RFC 7636 (Apêndice B): se `codeChallengeS256` divergir um
- *     byte, o authorize devolve `invalid_request` e ninguém descobre daqui —
- *     descobre só na hora em que alguém tenta conectar.
- *  2. A URL de authorize com TODOS os parâmetros, inclusive os que não somos
- *     `redirect_uri` é o `127.0.0.1:1455` SIWC, e scopes/resource autorizam
- *     chamadas à API pública usando a assinatura ChatGPT.
- *  3. A troca do `code` com `fetch` FALSO, devolvendo os dois tokens — prova de
- *     que o corpo do POST é o esperado sem nenhum pedido real a
- *     `auth.openai.com` (não há credencial nesta VPS, e esta frase é o escopo
- *     declarado no PR).
- *  4. A renovação proativa ANTES do prazo e o retry ÚNICO em 401.
- *
- * Sabotagem que confirma que a guarda vigia: trocar `S256` por `plain` no
- * `code_challenge_method` deixa o caso da URL vermelho; atrasar a janela de 8
- * dias para 0 deixa o caso da renovação proativa vermelho.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -51,11 +32,6 @@ function resposta(status: number, corpo: unknown): Response {
 
 describe("o vetor do RFC 7636", () => {
   it("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk dá E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", () => {
-    // RFC 7636, Apêndice B — o valor publicado é `...stw-cM` (rfc-editor.org,
-    // linha "code_challenge = E9Melhoa…stw-cM"). O octet sequence do próprio
-    // RFC (19, 211, 30, 150, …) também codifica para `-cM`; `-xM` circulando por
-    // aí é transcrição errada, e usar a cópia errada aqui passaria a conferir um
-    // vetor que nenhum servidor do mundo calcula.
     expect(codeChallengeS256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")).toBe(
       "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
     );
@@ -243,15 +219,6 @@ describe("o retry único em 401", () => {
   });
 });
 
-/**
- * O QUE O DOC 112 PEDIU A MAIS SOBRE O LOGIN (#2456): segredo nunca na URL, e
- * revogação reconhecida como revogação.
- *
- * Sabotagens que confirmam: mandar o corpo da troca como query string
- * (`${ENDPOINT_DE_TOKEN}?${corpo}`) deixa o primeiro caso vermelho; tirar o
- * ramo `revoked` de `classificarFalhaDeToken` deixa o da revogação vermelho;
- * mandar `agent_name_hint` sempre deixa o da reautorização vermelho.
- */
 describe("o login por assinatura não põe segredo em URL", () => {
   it("code, verifier e refresh_token vão no CORPO do POST, nunca na URL", async () => {
     const fetchFalso = vi.fn(async () =>
@@ -298,16 +265,6 @@ describe("a revogação da assinatura", () => {
   });
 });
 
-/**
- * O NOME NA TELA DA OPENAI É O DO APP, NÃO O DA MARCA DA INSTALAÇÃO.
- *
- * A documentação da OpenAI para apps auto-hospedados manda pôr em
- * `agent_name_hint` "o nome real do seu app, usado de forma consistente entre
- * instalações", e só no primeiro registro; na reautorização com o client_id
- * emitido, omitir. Quem quiser outro nome o edita na própria tela de
- * consentimento da OpenAI, antes de aprovar ("display metadata, not
- * identity"). Fonte: https://developers.openai.com/siwc/token-sharing-open-source/sign-in
- */
 describe("agent_name_hint", () => {
   it("vai no primeiro registro, com o nome fixo do app", () => {
     const url = new URL(montarUrlDeAutorizacao({ codeChallenge: "c", estado: "e", nonce: "n", extAgentHostId: "h" }));

@@ -1,21 +1,3 @@
-/**
- * O PAR DO JEV NO FOLLOW-UP É COM A SAÍDA QUE MOVEU O FLUXO.
- *
- * No passo "Classificar (IA)", o Jev observa ao lado da IA de sempre, e o par
- * vai para `jev_observacoes` (`lib/ai/decisao/followup.ts`). A linha é uma por
- * mensagem: a repetição do MESMO job só preenche o lado da IA quando ele
- * faltava. Até o conserto, o turno entregava a saída ao par ANTES de concluir o
- * passo: a 1ª tentativa classificava "quer", a conclusão caía, o retry
- * classificava de novo — um modelo não determinístico devolve "não quer" — e o
- * fluxo andava por "não quer" enquanto o par ficava com "quer". O cartão dizia
- * "puseram a resposta na mesma saída do fluxo" comparando o Jev com uma saída
- * que o fluxo nunca tomou.
- *
- * Aqui fica a ordem, no handler de produção (o que roda no `verify`). O
- * preenchimento só pelo mesmo job, com Postgres real, é
- * `tests/invariants/jev-followup-par-do-mesmo-job.test.ts`; o caminho inteiro,
- * `tests/invariants/jev-followup-no-turno.test.ts`.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as GetLeadContext from "@/lib/agent-engine/edge/crm/get-lead-context";

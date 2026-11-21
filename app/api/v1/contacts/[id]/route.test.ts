@@ -1,17 +1,3 @@
-/**
- * GET /api/v1/contacts/[id] — a ficha devolve os telefones extras (Spec 31, B1).
- *
- * `additional_phones` sai com a forma da API (`tipo→type`, `rotulo→label`,
- * `origem→origin`), ordenado por `created_at`, e SEM `wa_lid`. Ficha sem extra
- * devolve `[]`. As duas leituras novas filtram por organização e por ficha.
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ─────────────────────
- * - Devolver `wa_lid` no `additional_phones` (o `.map` passa a ler `e.wa_lid`):
- *   o caso "sem wa_lid" cai.
- * - Tirar o `.eq("organization_id", …)` da leitura de `contact_phones`: o caso
- *   "filtra por organização" cai.
- * - Trocar `additional_phones` por `[]` fixo: o caso "com extras" cai.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

@@ -1,17 +1,3 @@
-/**
- * A CHAVE DE MAPAS É SERVER-SIDE ONLY — E ISSO SE MEDE (migration 0504).
- *
- * `map_provider_credentials` guarda a chave do Google da organização. A anon
- * key vai para o browser; se o PostgREST servisse esta tabela, qualquer um com
- * a página aberta leria a chave cifrada — e a chave em claro sai por
- * `fn_decrypt_oauth`, que é do service_role, mas cifra lida é meio caminho.
- *
- * Mesmo desenho e mesma régua de `credencial-de-anuncios-e-server-side.test.ts`:
- * RLS ligada, zero policies, grants revogados — e aqui se mede PRIVILÉGIO e
- * COMPORTAMENTO (`permission denied`), porque com RLS sem policy `anon` já
- * receberia zero linhas mesmo com o grant de volta, e contar linhas não veria.
- * Não entra em `TABLES` do rls-isolation pelo mesmo motivo de lá.
- */
 import { describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";

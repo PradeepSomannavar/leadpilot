@@ -1,19 +1,3 @@
-/**
- * O DISCRIMINADOR VALE PARA OUTRA TABELA?
- *
- * Medido: atividade de lead do pipeline "Pedidos" chega (12/12, 3/3); atividade
- * de lead do pipeline "CRM Vivo — Clínica" não chega (0/3), inclusive em lead
- * ANTIGO e com assinante SEM filtro. O Realtime não enxerga pipeline — então ou
- * existe um mecanismo que eu não conheço, ou a diferença que eu chamei de
- * "pipeline" é outra coisa correlacionada com ele.
- *
- * Este corte troca a TABELA e mantém os dois leads: um UPDATE em `crm_leads`,
- * que também está na publicação. Se o UPDATE do lead do CRM Vivo também sumir, o
- * discriminador acompanha a LINHA através de tabelas diferentes. Se chegar, o
- * problema é específico de `crm_lead_activities` — e são consertos diferentes.
- *
- * Run: npx tsx tests/prova-discriminador.ts <leadPedidos> <leadCrmVivo>
- */
 import { createClient } from "@supabase/supabase-js";
 
 import { carimbar } from "./qa-helpers";
@@ -26,9 +10,6 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 
 async function main(): Promise<void> {
   carimbar(["tests/prova-discriminador.ts"]);
-  // AMOSTRA, não um par. Dois leads podem diferir por acaso em qualquer coisa;
-  // se TODOS de um pipeline chegam e NENHUM do outro chega, a coincidência
-  // precisaria valer seis vezes seguidas na mesma janela.
   const ids = process.argv.slice(2);
   const [pedidos, crmVivo] = [ids[0]!, ids[ids.length - 1]!];
   const vistos: string[] = [];

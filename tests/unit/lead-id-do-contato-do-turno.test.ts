@@ -1,18 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O `lead_id` que o assistente manda é, às vezes, o id do CONTATO.
- *
- * No motor do agente "lead" é o contato (`job.contact_id`); nas ferramentas do
- * catálogo `lead_id` é o NEGÓCIO. Medido em produção: o assistente fechou um
- * pedido, chamou `crm_update_lead` duas vezes com o id do contato — as duas
- * recusadas — e o pedido confirmado ficou sem valor nem dados de entrega.
- *
- * A asserção é sobre a CADEIA: monta a ferramenta como o turno monta
- * (`pickToolsFromMcp`), executa com o id do contato e lê o que chegou ao
- * handler do negócio.
- */
-
 vi.mock("@/app/api/v1/leads/_handler", async (original) => ({
   ...(await original<typeof import("@/app/api/v1/leads/_handler")>()),
   updateLeadHandler: vi.fn(),
@@ -90,10 +77,6 @@ describe("a ponte traduz o contato do turno para o negócio aberto", () => {
     expect(vi.mocked(updateLeadHandler).mock.calls[0]![2]).toBe(NEGOCIO);
   });
 
-  // Passa intacto — mas agora COM a consulta por contato: é ela que confere que o
-  // negócio é DESTE contato (`negocioDaEscritaDoTurno`). Sem ela, um id real de
-  // outro cliente, no mesmo funil, chegava ao handler e gravava na ficha errada.
-  // Ver `tests/unit/escrita-do-agente-mira-o-negocio-do-contato.test.ts`.
   it("id de negócio DESTE contato passa intacto, conferido pelo contato", async () => {
     const b = banco([negocio(NEGOCIO)]);
     await executar(b.supabase, CONTATO, NEGOCIO);

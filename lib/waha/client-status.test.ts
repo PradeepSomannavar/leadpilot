@@ -1,11 +1,3 @@
-/**
- * O envelope HTTP da publicação de Status (#3397).
- *
- * O teste da camada de cima prova que o ADAPTER monta o público em JID; este
- * prova o que o CLIENTE manda no fio — caminho, corpo e a ausência de `contacts`
- * quando o público é o número inteiro. Foi a parte que o #2668 nunca mediu: lá
- * o teste olhava o handler, e o corpo enviado ao provedor era suposição.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { WahaClient } from "./client";

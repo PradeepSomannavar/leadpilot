@@ -1,13 +1,3 @@
-/**
- * O writer de export fala com os DOIS readers que o repo já tem.
- *
- * Nada aqui é testado contra uma expectativa escrita à mão: o CSV passa pelo
- * parser da própria tela (`parseCsv` + `mapHeader` + `mapLinha`, o mesmo
- * caminho do `POST /api/v1/contacts/import`) e o vCard passa pelo reader do
- * produto (`parseVcard`, o da #2712). Se o round-trip deixa de fechar, este
- * arquivo fica vermelho — que é a única prova que vale para "reaproveita o que
- * já existe".
- */
 import { describe, expect, it } from "vitest";
 
 import { mapHeader, mapLinha, parseCsv } from "@/lib/contacts/csv";
@@ -100,9 +90,6 @@ describe("o CSV espelha as colunas que o importer aceita", () => {
       cpf: CPF_VALIDO,
       tags: ["vip", "budget"],
     });
-    // Coluna vazia vira campo AUSENTE do lado do import — é assim que o
-    // importer trabalha hoje, e o round-trip tem de casar com ele, não com a
-    // linha de cá.
     expect(linhas[1]).toMatchObject({
       name: "João Comércio",
       phone_number: "+5521988887777",

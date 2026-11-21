@@ -1,20 +1,3 @@
-/**
- * MODELO APROVADO PERTENCE A UMA CONTA, NÃO A UMA LINHA DE CONEXÃO.
- *
- * ─── O defeito, medido numa instalação real ──────────────────────────────────
- *
- * O dono reconectou a MESMA linha de conexão do canal intermediado apontando
- * para OUTRA conta do provedor (outro número). A aba "Modelos do parceiro"
- * seguiu listando os modelos aprovados da conta ANTERIOR, todos "APPROVED":
- * a listagem filtra por `channel_session_id`, e esse não mudou — quem mudou foi
- * a CONTA. Nada apagava os modelos da conta velha: o sincronizar só fazia
- * `upsert`, e reconectar não os tocava. Enviar um modelo da conta errada é
- * recusa garantida da plataforma, com a tela dizendo "aprovado" ao lado.
- *
- * Este arquivo prova o caminho de CONECTAR (`savePartnerSession`). O de
- * SINCRONIZAR mora em `tests/unit/partner-templates-route.test.ts`, e a tela
- * que nomeia o número em `tests/unit/modelos-do-parceiro-nomeiam-o-numero.test.tsx`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const log = vi.hoisted(() => ({ warn: vi.fn() }));
@@ -125,9 +108,6 @@ describe("conectar: os modelos seguem a conta, não a linha da conexão", () => 
       "update:channel_sessions",
       "delete:meta_templates",
     ]);
-    // `neq` é a alma da guarda: apagar só por `channel_session_id` levaria junto
-    // os modelos da conta NOVA numa reconexão com a mesma conta (trocar só a
-    // chave, o caso comum) — e `eq` apagaria justamente os que valem.
     expect(chamadas[1]?.filtros).toEqual([
       ["eq", "organization_id", "org-1"],
       ["eq", "channel_session_id", "sessao-1"],
@@ -172,9 +152,6 @@ describe("conectar: os modelos seguem a conta, não a linha da conexão", () => 
     expect(log.warn).toHaveBeenCalledTimes(2);
   });
 
-  // Apagar o modelo zera o escolhido no aviso e no lembrete, e o plano B do
-  // follow-up morre sem lançar: sem o aviso na hora da troca, a primeira notícia
-  // seria uma mensagem que não saiu, às vezes sem notícia nenhuma.
   it("⭐ a limpeza que APAGOU linhas abre um aviso na Central, com a contagem, no momento da troca", async () => {
     apagadas = 3;
     await savePartnerSession(adminDuble(), { ...BASE, existingId: "sessao-1" });

@@ -1,21 +1,3 @@
-/**
- * O escopo de funil chega ao turno REAL do agente — ou as capacidades de CRM
- * são decorativas.
- *
- * `ai_agent_versions.pipeline_ids` responde "em que negócios este agente pode
- * mexer", e a tela do agente ("Em que negócios ele pode mexer") escreve nele.
- * Quem aplica a regra é `podeChamarFerramenta`, através do campo `escopo` de
- * `pickToolsFromMcp` — e ele é OPCIONAL na interface, então esquecer de passá-lo
- * compila, typecheca e passa em todos os testes.
- *
- * Esquecer não é neutro: `escopo ?? []` e vazio significa NENHUM (falha
- * fechada, decisão da migration 0125). Um chamador que omite o campo faz TODA
- * escrita de lead ser recusada — o dono liga a capacidade na tela, o modelo
- * gasta a chamada, e o card nunca se move. É o modo de falha mais caro do
- * produto: o agente conversa bem e nada chega ao funil.
- *
- * O turno de produção (agent-engine) omitia. O dispatcher antigo passava.
- */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -57,20 +39,8 @@ describe("todo montador de ferramentas do turno passa o escopo", () => {
   });
 
   it("a ponte provê `resolveLeadDoContato` — senão a agenda recusa tudo", () => {
-    // Mesmo modo de falha descrito no cabeçalho deste arquivo, num alvo novo.
-    // `funil_vem_do_contato` (crm_book_appointment) falha FECHADA quando o resolvedor
-    // não vem: recusa com "resolvedor de contato ausente". Isso é o certo para o gate
-    // — dependência que falta não pode virar liberação —, mas significa que esquecer
-    // de passá-lo faz TODA marcação de consulta ser recusada, com a capacidade ligada
-    // na tela e nenhuma consulta entrando na agenda.
-    //
-    // A ponte é UMA (`pickToolsFromMcp`), então o guarda é sobre ela, e não sobre os
-    // chamadores: eles passam `pipelineIds`; quem monta o resolvedor é ela.
     const fonte = readFileSync(resolve(RAIZ, "lib/ai/runtime/tools.ts"), "utf8");
     expect(fonte, "a ponte não monta o resolvedor de contato").toMatch(/resolveLeadDoContato:/);
-    // E ele tem de vir da MESMA regra que roteia atividade — reimplementar "qual
-    // negócio da pessoa está em jogo" faria o escopo e a timeline discordarem sobre
-    // o mesmo cliente.
     expect(fonte, "o resolvedor não usa `resolveActiveLeadForContact`").toMatch(
       /resolveActiveLeadForContact\(/,
     );

@@ -5,18 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-/**
- * 0759 — os códigos de recuperação gravados antes do HMAC saem, e os de agora
- * sobrevivem a qualquer número de `update.sh`.
- *
- * Roda o TEXTO do apêndice do baseline e o da migration, não uma cópia: um
- * critério reimplementado aqui continuaria verde com o baseline sabotado.
- *
- * Forma antiga: o `Buffer` que o supabase-js serializava como o texto JSON
- * `{"type":"Buffer","data":[...]}`. Forma de agora: o HMAC-SHA256 de 32 bytes
- * que `hashRecoveryCode` devolve como literal `\x` + 64 hex.
- */
-
 const RAIZ = process.cwd();
 const MARCA = "-- ---- códigos de recuperação na forma antiga saem (migration 0759) ----";
 
@@ -44,11 +32,6 @@ const NOVO_USADO = `'\\x${"cd".repeat(32)}'`;
 const ANTIGO = `convert_to('{"type":"Buffer","data":[160,13,118,100,110,186,145,176,87,132,21,84,213,200,51,79,73,141,197,146,237,116,75,206,64,79,33,254,39,28,211,110]}', 'UTF8')`;
 const ANTIGO_USADO = `convert_to('{"type":"Buffer","data":[128,8,15,241,111,71,205,144,235,125,54,61,219,69,188,74,181,47,32,229,247,230,176,83,114,250,182,248,232,6,242,252]}', 'UTF8')`;
 
-/**
- * Semeia 2 antigos + 2 novos, aplica `bloco` `vezes` vezes, devolve o que ficou.
- * O psql também imprime as etiquetas dos comandos (BEGIN, DELETE 2…); a linha
- * do resultado é a que começa com `RESTOU=`.
- */
 function aplicar(bloco: string, vezes: number): string {
   const saida = sql(`
     begin;

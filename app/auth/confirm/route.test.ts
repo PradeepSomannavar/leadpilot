@@ -7,35 +7,6 @@ import { ensureTenantForUser } from "@/lib/auth/provision";
 import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * GET /auth/confirm — a rota tem de TERMINAR O SERVIÇO.
- *
- * Dois defeitos medidos numa instalação real em 2026-09-10, com o mesmo
- * convidado, nas duas tentativas:
- *
- * 1. Quem confirmava o e-mail vindo de um convite era redirecionado para uma
- *    tela com um botão "Aceitar convite". Ninguém chegava a apertá-lo, e a
- *    pessoa terminava autenticada, SEM organização e SEM menu — porque o
- *    vínculo (`user_organizations`) é o que dá as duas coisas.
- *
- * 2. Clicar duas vezes no link do e-mail mandava para `/login?error=...`
- *    alguém que ESTAVA LOGADO: o token é de uso único, o segundo clique falha,
- *    mas o `@supabase/ssr` não apaga o cookie de sessão (medido em rig). A
- *    pessoa reentrava pela senha e perdia o fio do convite.
- *
- * O que NÃO pode regredir: sem token válido E sem sessão, a recusa continua
- * sendo recusa — senão a rota vira porta aberta.
- *
- * 3. ABRIR o link não pode gastar o token. Medido numa instalação real em
- *    2026-10-03 (Supabase Auth logs): ~12 s depois de cada e-mail de
- *    recuperação para um endereço Hotmail, um `verify` com 200 consumia o
- *    token — o verificador de links da Microsoft visitando o link antes da
- *    pessoa — e o clique de verdade, segundos depois, caía em
- *    `One-time token not found` → `/login?error=link_invalido`. Por isso o
- *    GET com `token_hash` só leva à tela de confirmação, e quem gasta o token
- *    é o POST do botão "Continuar", que nenhum verificador aperta.
- */
-
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/aplicar-convite", () => ({ aplicarConvite: vi.fn() }));
 vi.mock("@/lib/auth/convite-no-signup", () => ({ decidirConviteDoSignup: vi.fn() }));

@@ -1,20 +1,3 @@
-/**
- * O PAR (PROVEDOR, MODELO) SE CONFERE ANTES DE SAIR BYTE — issue #2377.
- *
- * A issue abre com um par legado: `{provider: 'openai',
- * default_model: 'claude-sonnet-5'}`. O gatilho `fn_seed_org_llm_defaults`
- * semeava o par da Anthropic e o instalador antigo trocava só o provedor, então
- * a empresa ficava em OpenAI no painel e um caminho específico (mídia,
- * classificação, leitura) resolvia um modelo Claude — que ia para o endpoint da
- * OpenAI e falhava sozinho, com retry, sem log de causa.
- *
- * Este arquivo mede a RÉGUA em si: o que ela recusa (é o defeito), o que ela
- * deixa passar (recusa errada é pior que a faltante) e o que ela afirma como
- * compatibilidade explícita (item (c) da issue: agregador serve qualquer id).
- *
- * Os quatro itens que a issue pede classificar ficam marcados aqui como
- * `[a]`, `[b]`, `[c]` e `[d]`, com o teste que prova cada um.
- */
 import { describe, expect, it } from "vitest";
 
 import {

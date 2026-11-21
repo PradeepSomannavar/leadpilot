@@ -19,48 +19,6 @@ async function insert(table: string, values: Record<string, unknown>) {
   if (error) throw error;
   return data.id as string;
 }
-/**
- * ABRIR UMA CONVERSA PELO LINK DIRETO, E ESPERAR O REDIRECIONAMENTO TERMINAR.
- *
- * `/app/inbox/<id>` não é a URL final: a tela redireciona para
- * `/app/inbox?id=<id>` e só DEPOIS monta os painéis. Um `goto` seguido de
- * asserção começa a medir enquanto a navegação ainda está em curso — o painel
- * já existe no DOM, vazio, e o texto chega alguns instantes depois.
- *
- * Medido em 11/09/2026, com o CI saturado, em DOIS PRs diferentes e em
- * asserções diferentes do mesmo arquivo:
- *
- *   linha 142  getByTestId('inbox-demandas').getByText('Demanda vigente…')
- *              → "waiting for navigation to finish"
- *   linha 223  getByTestId('inbox-memoria') toContainText('Histórico encerrado')
- *              → "3 × locator resolved to <section …>" — existia e estava vazio
- *
- * Duas asserções distintas quebrando no mesmo ponto do fluxo não são duas
- * flakinesses: é o mesmo defeito de espera, e é a SEGUNDA vez que esta classe
- * morde este repositório.
- *
- * O conserto de 11/09 não relaxou asserção nenhuma: ele apenas espera o que é
- * determinístico (a URL final) antes de começar a medir. Depois disso, o #2398
- * DEU prazo explícito de 15s às asserções que dependem de recarga — ver
- * `PRAZO_DA_RECARGA` abaixo, que diz o que esse prazo cobre e o que não cobre.
- */
-/**
- * PRAZO DAS ASSERÇÕES QUE DEPENDEM DE RECARGA (navegação, F5 ou realtime).
- *
- * O padrão de 5s do `expect` não cobre a cadeia que o painel do contato percorre
- * depois de uma navegação forte — medido nos traces do CI (runs 37105734917,
- * 36889612194, 37421665509): documento → `automatico-ativo` + conversa (+1,0 a
- * +2,4s) → segunda lista, porque a chave da query muda quando o
- * `automatico-ativo` responde (issue #2366) → `crm-summary` (+2,8 a +3,9s) →
- * pintura ~1s depois. O texto certo chegava em ~5,05–5,15s: a spec perdia a
- * corrida contra o próprio relógio, a tela não ficava presa. Mesmo padrão do
- * #2365.
- *
- * Ressalva: o prazo é o conserto da SPEC, não do produto. A cadeia lenta segue
- * lá — o refetch duplo da lista é o #2366, e o ~1–1,5s de página ocupada antes
- * da segunda lista (e ~1s entre o `crm-summary` e a pintura) não tem causa
- * medida: o trace não traz perfil de CPU.
- */
 const PRAZO_DA_RECARGA = { timeout: 15_000 };
 
 async function abrirConversa(page: Page, conversation: string): Promise<void> {
@@ -196,16 +154,7 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     const panel = page.getByTestId("inbox-demandas");
     await expect(panel.getByText("Active case in this channel")).toBeVisible(PRAZO_DA_RECARGA);
     await expect(page.getByTestId("inbox-memoria")).toContainText("Preferência de horário");
-    // DoD 12 para a issue #908: o rótulo do botão que CRIA o lead provado pela
-    // tela, não só em jsdom. O painel é `flex flex-wrap` e o rótulo ficou mais
-    // longo — se ele quebrar a fileira ou sumir, é aqui que aparece. Cabe nesta
-    // spec, e não numa nova, porque o painel já está montado neste ponto: spec
-    // nova custaria mais um login e mais um seed ao relógio do CI.
     await expect(page.getByRole("button", { name: "New deal", exact: true })).toBeVisible();
-    // Fechar não é mais `window.confirm()` (bloqueado em iframe, ignora o
-    // tema) — é o `AlertDialog` da casa. O botão que abre e o que confirma
-    // têm o MESMO rótulo "Fechar"; o segundo clique escopado ao
-    // `alertdialog` é o que desambigua.
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await page
       .getByRole("alertdialog")
@@ -239,11 +188,6 @@ test("fechar canal preserva demanda, desfecho explícito e nova entrada volta à
     await expect(page.getByTestId("inbox-memoria")).toContainText("Histórico encerrado");
     medidor.marcar("antes_da_entrada_2");
     await inbound("Voltei para novo atendimento");
-    // Aqui a tela não navega, só o realtime atualiza. Quando isto falhou (run
-    // 37320609105), o que separou a falha do controle aprovado (run 37329560310,
-    // com a MESMA rajada de buscas canceladas) foi o servidor demorando ~4s em
-    // pedidos que nunca são cancelados — causa não explicada, issue #2399.
-    // O prazo explícito ainda reprova o painel que nunca atualiza.
     await expect(panel.getByText("Active case in this channel")).toBeVisible(PRAZO_DA_RECARGA);
     medidor.marcar("depois_da_asseracao_240");
     await page.goto("/app/inbox?filter=unassigned");

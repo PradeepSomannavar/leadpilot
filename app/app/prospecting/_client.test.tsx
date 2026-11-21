@@ -4,12 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import userEvent from "@testing-library/user-event";
 
-/**
- * Tela da Prospecção (ORDEM A): o contador do "Verificar agora" (A4), o erro da
- * prévia que fica na janela e some ao trocar de campanha (A2) e o painel de
- * configuração que não pode sumir num rascunho com config parcial (A3).
- */
-
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
@@ -268,11 +262,6 @@ describe("A3: painel de configuração por estado do rascunho", () => {
   });
 });
 
-/**
- * H (ORDEM B2): o preparo automático aparece na lista. A verificação do site e a
- * prévia saem sozinhas, em segundo plano; a tela mostra o andamento e o resultado
- * e para de recarregar quando não há mais nada por fazer.
- */
 const TEXTO_LONGO =
   "Olá! Vi que a clínica tem nota alta no Google e queria entender como vocês recebem novos pacientes hoje. " +
   "Posso te mostrar em dois minutos como outras clínicas da região organizaram o atendimento no WhatsApp?";
@@ -720,14 +709,6 @@ describe("WhatsApp conferido antes da abordagem (lib/prospecting/whatsapp.ts)", 
   });
 });
 
-/**
- * O AVISO DA RECUSA DO AGENTE LEVA AO AGENTE (issue #4118, saída 2).
- *
- * A recusa chegava como texto e mandava "publicar o agente com a ferramenta e
- * acesso ao funil" — sem dizer qual das duas faltava e sem caminho. O servidor
- * passou a devolver `details.agent_id`; a tela tem de transformar isso em link
- * DIRETO do agente escolhido (não da lista), senão a pessoa volta a procurar.
- */
 describe("o aviso do agente (issue #4118)", () => {
   const RECUSA =
     'The published agent doesn\'t have access to the pipeline "Clínicas". Check that pipeline in "Organizes the system" › "Which deals it can work on". The campaign uses the agent\'s published version: the adjustment only applies after publishing.';
@@ -760,18 +741,6 @@ describe("o aviso do agente (issue #4118)", () => {
   });
 });
 
-/**
- * A VOZ É DA ORGANIZAÇÃO, NÃO DA CAMPANHA (issue #4360, parte 2).
- *
- * O card existia e era salvo em `organizations.settings.prospeccao`, mas morava
- * dentro do painel que o botão "Configurar busca" abre — então quem não clicava
- * ali concluía que precisava reescrever a voz a cada prospecção. O card passa a
- * ficar na tela; o painel da chave continua fechado até alguém pedir.
- *
- * O segundo caso é o que impede a "solução" errada: um segundo lugar para a
- * mesma configuração (estado local, campo novo, endpoint novo) faria a voz
- * digitada aqui divergir da que o envio usa.
- */
 describe("voz e vocabulário à vista (issue #4360)", () => {
   it("o card aparece sem clicar em 'Configurar busca'", async () => {
     openPage();
@@ -799,21 +768,6 @@ describe("voz e vocabulário à vista (issue #4360)", () => {
   });
 });
 
-/**
- * A LISTA DE VOLTA (issue #4360), agora com as duas listas.
- *
- * REVISTO DE PROPÓSITO. A versão anterior deste bloco travava "só empresa
- * abordada não gera link": era a decisão da #4360 (o arquivo levava só as não
- * abordadas), e foi ela que deixou a campanha CONCLUÍDA sem saída — justamente
- * a que se quer reaproveitar para outra oferta. Agora o botão aparece em
- * qualquer campanha com empresas, e abre um menu com "Só as não abordadas (N)"
- * e "Todas (M)".
- *
- * Os números vêm do SERVIDOR (`?resumo=1`), da mesma régua do arquivo: quem
- * pediu para parar é achado também pelo telefone, e esse vínculo não está na
- * lista de candidatos da tela. Por isso o resumo abaixo NÃO é o que um `filter`
- * nos candidatos daria — se a tela contasse sozinha, o teste ficaria vermelho.
- */
 describe("baixar a lista da campanha (issue #4360)", () => {
   const RESUMO_URL = `/api/v1/prospecting/${COMPLETA}/exportar?resumo=1`;
   /** A única promessa escrita na tela de que quem pediu para parar não sai no arquivo. */

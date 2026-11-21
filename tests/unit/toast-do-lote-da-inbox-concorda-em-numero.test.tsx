@@ -1,21 +1,3 @@
-/**
- * O RELATÓRIO DO LOTE DA INBOX CONCORDA EM NÚMERO — PT-BR E ESPANHOL (#2990).
- *
- * ─── O defeito, medido na tela ──────────────────────────────────────────────
- *
- * O verbo do toast era FIXO no plural (`t("fechadas")` / `t("atualizadas")`),
- * então a barra anunciava **"1 conversas fechadas"** e **"1 fechadas, 1
- * recusadas"**. É o mesmo defeito que o lote de Contatos corrigiu no #2913, com
- * a mesma régua: número 1 leva o singular, 0 e 2+ levam o plural.
- *
- * ─── Por que a língua entra no teste ────────────────────────────────────────
- *
- * Aqui NÃO se mocka o `t` por identidade (como no teste dos contatos): a chave
- * é resolvida pela MESMA tabela que o produto usa, `traduzir`, com o idioma
- * trocado pelo teste. Isso prende as duas coisas de uma vez — a concordância e
- * a existência da tradução: sem a entrada em espanhol, a chave volta em
- * português e a asserção de `es` reprova aqui, antes do gate de i18n.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";

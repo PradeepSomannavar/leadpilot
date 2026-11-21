@@ -19,15 +19,6 @@ import {
   type DependenciasDaStripe,
 } from "./stripe";
 
-/**
- * O ADAPTADOR DA STRIPE (spec da cobrança do revendedor §6.1), contra uma
- * Stripe de mentira que responde com a forma real da API. Nenhuma chamada
- * real: o teste contra a conta de teste é scripts/smoke-stripe.ts, fora do CI.
- */
-
-// Chaves de mentira no formato real, MONTADAS em tempo de execução: um
-// literal `sk_live_…` ou `sk_test_…` no repositório dispara a varredura de
-// segredo do GitHub no push (o de teste também: medido em 05/10).
 const CHAVE_TESTE = ["sk", "test", "51HfakeKeyForUnitTests00"].join("_");
 const CHAVE_REAL = ["sk", "live", "51HfakeKeyForUnitTests00"].join("_");
 const RESTRITA_REAL = ["rk", "live", "51HfakeKeyForUnitTests00"].join("_");
@@ -38,11 +29,6 @@ type Resposta = { status?: number; corpo?: unknown; headers?: Record<string, str
 type Responder = Resposta | Resposta[] | ((url: URL) => Resposta);
 type Chamada = { rota: string; url: URL; headers: Headers; corpo: URLSearchParams };
 
-/**
- * Cada rota é "MÉTODO /caminho" (sem `/v1` e sem query). Lista = fila; a última
- * resposta se repete. Rota não declarada → 404 com o nome dela no `code`, para
- * o erro dizer qual chamada o teste não previu.
- */
 function stripeFalsa(rotas: Record<string, Responder>) {
   const filas = new Map<string, Responder>(
     Object.entries(rotas).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v]),

@@ -1,39 +1,3 @@
-/**
- * A SPEC DO LOGO NÃO PODE MEDIR UMA TELA QUE JÁ TROCOU — NEM ESPERAR SEM TETO.
- *
- * ── O defeito que este arquivo guarda (issue #274) ──────────────────────────
- *
- * O caso (1) de `tests/e2e/marca-logo.spec.ts` reprovou 2 de 3 execuções de CI
- * com `element(s) not found` na prévia, e a captura do momento da falha estava
- * na CASCA DO TENANT — não em `/admin/marca`. A leitura natural ("o produto tem
- * um desvio de modo plataforma↔tenant") não se sustenta: nenhum `redirect` para
- * rota de tenant existe fora de `app/app/**`, o `proxy.ts` só desvia `/admin/*`
- * para `/login` ou `/admin/forbidden`, e o fallback de MPA do Next devolve a URL
- * ORIGINAL. Quem larga a página no tenant é o próprio helper de login da spec.
- *
- * MEDIDO neste repositório, com o helper ANTIGO numa sonda que replica o caso
- * (1) sob `Emulation.setCPUThrottlingRate` — 2 reprovações em 18 execuções:
- *
- *   Error: locator.click: Test timeout of 180000ms exceeded.
- *     - waiting for locator('input[aria-label="Dígito 1"]')
- *   FIM url=http://localhost:3001/app/inbox
- *
- * A cadeia: `waitForURL(/\/app\//, { timeout: 8_000 })` desiste enquanto o
- * `verifyMfa` ainda está em voo; o código entra depois; a página vira
- * `/app/inbox`; a retentativa clica num `Dígito 1` que não existe mais; e como
- * `playwright.config.ts` não define `actionTimeout` (default 0 = SEM teto), esse
- * clique espera até o timeout do caso.
- *
- * ── Por que a guarda é sobre o TEXTO da spec ────────────────────────────────
- *
- * O artefato consertado é um TESTE. Não há como cobri-lo por comportamento sem
- * subir o mesmo rig que ele mesmo é (Supabase local + build + Playwright), que é
- * o que o job `e2e` faz uma vez por PR e o `test:unit` não faz nunca. A régua
- * possível aqui é a fonte — mesmo caminho de `tests/unit/branding.test.ts` e
- * `tests/unit/e2e-cobertura-completa.test.ts`. O que ela cobra são PROPRIEDADES
- * (esperar estado terminal, ter teto, ancorar a rota antes de medir), não a
- * escrita exata das linhas.
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 

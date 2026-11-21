@@ -11,40 +11,6 @@ import { BUCKET_DOS_MATERIAIS, TAMANHO_MAXIMO_DO_MATERIAL } from "@/lib/materiai
 
 import { countAs, lastLine, sql } from "./gov-helpers";
 
-/**
- * O MATERIAL DA EMPRESA NÃO ATRAVESSA ORGANIZAÇÕES (#4129, migration 9222).
- *
- * ═══ As duas portas, e por que as duas são medidas aqui ═══
- *
- * A LINHA (`crm_materiais`) é lida pelo PostgREST com a anon key + o JWT de
- * qualquer pessoa logada. A policy `tenant_isolation_crm_materiais_select` é a
- * única coisa entre o material de um cliente e o vizinho — e a cópia por
- * service role no turno NÃO tem RLS para barrar o arquivo. Por isso a leitura é
- * medida como `authenticated` com `request.jwt.claims`, o mesmo caminho da
- * produção, nas DUAS direções (A→B e B→A). Só uma direção passaria verde com uma
- * policy `for all` org-flat que deixasse o dono ler e o vizinho escrever.
- *
- * O ARQUIVO é medido no bucket: privado, com a MESMA allowlist do upload do
- * Inbox, e SEM nenhuma policy em `storage.objects` que o nomeie. Sem policy, o
- * cliente não alcança o objeto por caminho nenhum — o único jeito de o arquivo
- * voltar é a URL assinada curta que o SERVIDOR emite depois de ler a linha; e a
- * linha, como os casos acima provam, é da organização dona. O controle positivo
- * (dois objetos semeados e contados como `postgres`) impede o verde por vácuo.
- *
- * ⚠️ O stub de `storage.objects` do harness não liga RLS (o Supabase real liga).
- * Este arquivo LIGA a RLS no banco dele — cada arquivo de invariante recebe uma
- * cópia própria do molde — para medir o mundo do produto em vez do stub. Sem
- * isso, `authenticated` leria os dois objetos e o caso ficaria vermelho pelo
- * instrumento, não pelo produto.
- *
- * ═══ O que o banco também prende ═══
- *
- * `storage_path` tem de começar com `<organization_id>/` (CHECK) e a ligação
- * agente↔material não atravessa organização (gatilho). São a segunda camada:
- * a primeira é o TypeScript (`materialPertenceAOrganizacao`), porque a cópia é
- * service role e não teria RLS para recusar o arquivo alheio.
- */
-
 const ORG_A = "c4a7e012-0000-4000-8000-00000000000a";
 const ORG_B = "c4a7e012-0000-4000-8000-00000000000b";
 const AGENTE_A = "c4a7e012-1111-4000-8000-00000000000a";
@@ -64,17 +30,6 @@ function recusa(script: string): string {
   throw new Error("a escrita deveria ter sido recusada, e passou");
 }
 
-/**
- * Quantos objetos o membro lê — ou `'negado'`.
- *
- * As duas respostas são a MESMA coisa para a pergunta deste arquivo: o cliente
- * não alcança o arquivo. No Supabase real `storage.objects` responde 0 linhas
- * (RLS ligada, sem policy para o bucket); no harness o stub não concede SELECT a
- * `authenticated` e o Postgres recusa antes, com `permission denied`. Tratar a
- * recusa como falha faria o teste medir a ACL do STUB em vez do produto — e
- * tratar como zero sem registrar esconderia a diferença. Aqui as duas contam
- * como negação, e um número positivo continua reprovando.
- */
 function objetosVisiveis(userId: string): number | "negado" {
   try {
     return countAs(
@@ -264,16 +219,6 @@ describe("o banco prende o que o TypeScript também confere", () => {
   });
 });
 
-/**
- * O ID QUE O MODELO DEVOLVE NÃO É AUTORIDADE (#4145).
- *
- * O turno do agente e o `crm_send_material` leem pelo pool do servidor — sem
- * RLS. Entre o material da org B e a conversa da org A só há o `organization_id`
- * que o PREPARO põe na query, vindo do job/token, nunca do argumento do modelo.
- * Os casos acima medem a RLS; estes medem a query de verdade contra o Postgres,
- * como o servidor a executa: o id da org B, pedido em nome da org A, não é
- * achado e nada é copiado. O positivo impede o verde por vácuo.
- */
 describe("o preparo do envio só acha material da PRÓPRIA organização", () => {
   const pool = new pg.Pool({
     connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,

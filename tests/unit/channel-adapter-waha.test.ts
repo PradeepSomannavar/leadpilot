@@ -1,8 +1,3 @@
-/**
- * Task 3 do seam de canais. O adapter é BURRO de propósito: traduz formato e
- * delega. Não há caso aqui sobre janela, cap ou horário — se um aparecer, o
- * desenho vazou (a regra pertence à cadeia `before_send`).
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getAdapter } from '@/lib/channels';
 import { DETALHE_CREDENCIAL_RECUSADA } from '@/lib/channels/health';
@@ -80,10 +75,6 @@ describe('adapter WAHA', () => {
     expect(() => getAdapter('desconhecido')).toThrow(/unknown_channel_provider/);
   });
 
-  // `isConfigured` existe porque `send` devolvendo `{externalId:null}` colapsa
-  // dois desfechos que o handler trata diferente: "não tentei" (fica `queued`)
-  // e "tentei e a resposta não tinha id" (vira `sent`). Sem este pre-check, a
-  // primeira viraria `sent` sem ter saído — perda de mensagem, não refactor.
   it('isConfigured é false sem env do canal', () => {
     vi.stubEnv('WAHA_API_BASE_URL', '');
     vi.stubEnv('WAHA_API_KEY', '');
@@ -96,9 +87,6 @@ describe('adapter WAHA', () => {
     expect(getAdapter('waha').isConfigured()).toBe(true);
   });
 
-  // Os códigos vivem no adapter porque carregam nome de provider, e o lint da
-  // Task 7 proíbe esse nome fora de `lib/channels/`. Os valores são os literais
-  // que o handler grava hoje — mudá-los é mudança de comportamento.
   it('codes carrega os literais que o handler grava', () => {
     expect(getAdapter('waha').codes).toEqual({
       notConfigured: 'waha_not_configured',
@@ -287,15 +275,6 @@ describe('adapter WAHA', () => {
     });
   });
 
-  /**
-   * ─── O que estes casos custaram ────────────────────────────────────────────
-   *
-   * Numa VPS de produção, uma segunda cópia do repo recriou o contêiner do WAHA
-   * com a chave do `.env` DELA. A partir dali toda chamada respondia 401. O
-   * `checkHealth` jogava isso no ramo genérico, a Central dizia "não foi
-   * possível verificar a conexão" — a frase de um soluço de rede — e ficou
-   * assim por TRÊS DIAS, com o WhatsApp inteiro parado.
-   */
   describe('checkHealth traduz o erro do transporte', () => {
     /** Sobe o WAHA e faz `fetch` responder um HTTP cru (o client lança daí). */
     function stubWahaHttp(status: number, body = '{}') {
@@ -334,17 +313,10 @@ describe('adapter WAHA', () => {
     });
 
     it('lê o status do PREFIXO, nas duas formas que o client lança', () => {
-      // Duas formas porque `lib/waha/client.ts` tem duas: `getSessionQr` lança
-      // `waha_<status>` seco, e create/start/stop/logout/delete anexam o CORPO
-      // da resposta. Só a primeira chega ao checkHealth hoje — mas a função é
-      // compartilhada, e é o corpo que torna a leitura por `includes` ambígua.
       expect(statusHttpDoErroWaha('waha_401')).toBe(401);
       expect(statusHttpDoErroWaha('waha_create_401: {"message":"Unauthorized"}')).toBe(401);
       expect(statusHttpDoErroWaha('waha_404')).toBe(404);
 
-      // O caso que `includes("404")` erra: o 404 está no CORPO de um 500. Ler o
-      // prefixo devolve o status de verdade; varrer a string inteira daria 404
-      // e transformaria um transporte quebrado em "essa sessão está parada".
       expect(statusHttpDoErroWaha('waha_stop_500: {"detail":"upstream 404 not found"}')).toBe(500);
 
       // Nada que não venha do client vira status — inclusive texto que CONTÉM

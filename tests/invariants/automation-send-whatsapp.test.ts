@@ -11,25 +11,6 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import "@/lib/automation/actions/register-all";
 import { GOV_ORG, seedGov, sql, lastLine } from "./gov-helpers";
 
-/**
- * Task 11 (spec webhooks/automação 2026-07-17) — ação send_whatsapp_message +
- * ensureConversation + throttle anti-banimento.
- *
- * Mesmo double de admin client dos harnesses irmãos (automation-actions-crud):
- * o Postgres efêmero não tem PostgREST. Aqui o double precisa de MAIS shape
- * que os irmãos porque `sendMessageHandler` faz um select com embed
- * PostgREST-style (`contacts:contact_id(...)`, `channel_sessions:channel_session_id(...)`)
- * — `buildSelectSql()` traduz esses embeds em subqueries `jsonb_build_object`
- * mapeadas por FK->tabela (EMBED_TABLE). `createAdminClient` é mockado (mesmo
- * padrão de automation-actions-crud.test.ts) pra que o `audit()` interno do
- * handler reuse a MESMA instância de double — sem isso ele abriria um client
- * real contra a URL fake do vitest.db.config.ts (falha rápida, engolida, mas
- * suja o console). WAHA não está configurado no ambiente (sem WAHA_API_KEY) —
- * `sendMessageHandler` cai no ramo `queued_reason='waha_not_configured'`, o
- * que prova o caminho inteiro (throttle → ensureConversation → insert →
- * "envio") sem rede.
- */
-
 function sqlString(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
@@ -62,19 +43,6 @@ const EMBED_TABLE: Record<string, string> = {
   channel_session_id: "channel_sessions",
 };
 
-/**
- * Double mínimo de um PostgrestQueryBuilder: select (com embed PostgREST-style
- * `alias:fk_col(cols)`) / insert / update, eq/in/gt, order/limit, maybeSingle/single.
- *
- * `gt` entrou com a fatia #3286: a leitura de compromissos
- * (`protecaoAgendaSupabase`) pagina por KEYSET (`.order("id").limit(500)` +
- * `.gt("id", after)`) para não confiar no `max_rows` do PostgREST, e o dublê
- * não conhecia o método — a página não-vazia chamava `query.gt` inexistente, o
- * `catch` da produção devolvia `leitura_indisponivel` e a ação terminava
- * `failed` por um motivo que não era o do teste. Só apareceu quando um caso
- * passou a rodar a ação com compromisso SEMEADO no banco (nenhum caso anterior
- * chegava à segunda página).
- */
 class FakeQuery implements PromiseLike<QResult> {
   private mode: "select" | "update" | "insert" | null = null;
   private selectCols = "*";
@@ -271,22 +239,7 @@ class FakeQuery implements PromiseLike<QResult> {
   }
 }
 
-/**
- * O DUBLE DEVOLVE `code`, COMO O POSTGREST DEVOLVE.
- *
- * O `error` montado a partir do stderr do psql só trazia `message`, e isso
- * mudava o DESFECHO medido: `serviceForEvent` (lib/atendimento/origem.ts:114)
- * engole `PT409`/`40001` como origem obsoleta, e sem o `code` a recusa
- * `service_event_origin_unsupported` subia crua — o run terminava `failed`
- * com o texto do psql em vez do `service_boundary_stale` que a produção
- * mostra (é o desfecho que a #4018 mediu em Atividade). A tabela espelha o
- * `using errcode` de `fn_service_event_origin`; dublê sem `code` mede um
- * produto que não existe.
- */
 const ERRCODE_DA_RESOLUCAO: Record<string, string> = {
-  // Na definição vigente de `fn_service_event_origin`, `service_stale` e
-  // `service_origin_cycle` também saem com PT409 (0540); `serviceForEvent`
-  // ainda aceita `40001`, o código antigo, e trata os dois do mesmo jeito.
   service_event_origin_unsupported: "PT409",
   service_origin_cycle: "PT409",
   service_stale: "PT409",
@@ -408,10 +361,6 @@ function baseCtx(overrides: Partial<ActionCtx> = {}): ActionCtx {
   };
 }
 
-/**
- * `emit_event` SEM `service_origin` injetada — como o cron do aniversário e o
- * handler da Agenda chamam. O carimbo é responsabilidade DO SERVIDOR (#2326).
- */
 function emitirSemOrigem(
   tipo: string,
   kind: string,
@@ -454,22 +403,6 @@ describe("send_whatsapp_message — execute (Task 11)", () => {
       template: "Oi {{contact.name}}",
     });
 
-    // ⚠️ ESTA ASSERÇÃO DIZIA `success`, E ERA ELA QUE CODIFICAVA O DEFEITO.
-    //
-    // O próprio caso já sabia que a mensagem NÃO tinha saído — ele afirmava
-    // `queued_reason: "waha_not_configured"` na linha seguinte. Ou seja: o
-    // invariante congelava "a automação chama de sucesso uma mensagem que
-    // ficou na fila", que é exatamente o que um usuário relatou em 2026-08-24
-    // (aba Atividade com ✓ verde, cliente sem receber nada).
-    //
-    // `postponed` é o desfecho honesto para `queued`: não saiu AINDA, e pode
-    // sair — o watchdog resgata `sent_via='ai'` em `queued` quando o canal
-    // volta. `failed` seria a mentira oposta, e faria quem lê desistir de uma
-    // mensagem que está a caminho.
-    //
-    // O que a mudança NÃO afrouxa: a mensagem continua sendo criada, com o
-    // corpo renderizado, e o motivo continua sendo cobrado — abaixo, na chave
-    // `reason`, que é onde `desfechoDoEnvio` o publica.
     expect(result.status).toBe("postponed");
     expect(result.detail?.reason).toBe("waha_not_configured");
     const messageId = String(result.detail?.message_id);
@@ -488,26 +421,8 @@ describe("send_whatsapp_message — execute (Task 11)", () => {
 
 describe("send_whatsapp_message — postponeUntil (Task 11)", () => {
   it("3. fora da janela (23h no fuso do TENANT): adia pra 7h de amanhã", async () => {
-    // ⚠️ INSTANTE ABSOLUTO (com `Z`), e as asserções no fuso do TENANT.
-    //
-    // Era `new Date("2026-07-17T23:00:00")` — sem `Z` —, que o JS lê no fuso do
-    // PROCESSO, mais `next.getHours()`, idem. Isso casava enquanto a janela era
-    // avaliada com `new Date().getHours()` do servidor. Mas essa era justamente
-    // a metade errada: a janela passou a ser avaliada no fuso da ORGANIZAÇÃO
-    // (`channel_knobs.timezone`, default America/Sao_Paulo), que é o conserto —
-    // num contêiner em UTC, "7h-22h" do servidor virava 4h-19h de Brasília.
-    //
-    // Consequência medida no CI (runner em UTC): 23:00 sem `Z` = 20:00 em São
-    // Paulo = DENTRO da janela, e `postponeUntil` devolvia null. O teste passava
-    // na minha máquina (BRT) e falhava no CI — pelo fuso, não pelo código.
-    //
-    // 2026-07-18T02:00:00Z é 23:00 de 17/07 em São Paulo, em qualquer máquina.
     vi.setSystemTime(new Date("2026-07-18T02:00:00Z"));
     const executor = getAction("send_whatsapp_message")!;
-    // Contato que PASSA na guarda (#4467): a guarda vem antes da espera, e um
-    // contexto sem contato não tem o que esperar — `postponeUntil` devolve null
-    // e o execute o pula com `no_contact`. Sem ele, este caso mediria a guarda,
-    // não a janela.
     const until = await executor.postponeUntil!(baseCtx({ context: { contact: CONTATO_QUE_PASSA } }), {
       channel_session_id: SESSION_ID,
       template: "x",
@@ -527,26 +442,6 @@ describe("send_whatsapp_message — postponeUntil (Task 11)", () => {
   });
 
   it("4. limite diário atingido: adia pra 7h de amanhã (daily_limit)", async () => {
-    // Instante ABSOLUTO dentro da janela do tenant (13:00Z = 10:00 em São
-    // Paulo). Era `"2026-07-17T10:00:00"` sem `Z`, lido no fuso do PROCESSO:
-    // em Asia/Tokyo isso cai às 22:00 de São Paulo do dia anterior — FORA da
-    // janela —, então a checagem de janela vencia e este caso reprovava com
-    // `expected 19 to be 7`. Medido rodando com TZ=Asia/Tokyo.
-    //
-    // ⚠️ O QUE ESTE CASO NÃO PROVA, e é maior que ele: `channel_session_warmup`
-    // NÃO TEM ESCRITOR no produto — `grep -rn channel_session_warmup app/ lib/
-    // workers/ scripts/` devolve só o LEITOR (`lib/automation/throttle.ts`) e
-    // este `insert`, que é do próprio teste. O contador que o pacing de verdade
-    // usa é `pacing_ledger` (escrito em `lib/agent-engine/pacing/store.ts`).
-    // Ou seja: `sent` é sempre 0 em produção e o cap diário da automação NUNCA
-    // dispara — um controle que não controla. Este caso exercita o leitor
-    // contra uma tabela semeada à mão, e é isso que ele prova.
-    //
-    // E `checkDailyLimit` ainda calcula "hoje" em UTC e a volta com `setHours`
-    // no fuso do PROCESSO — o mesmo defeito de fuso que a janela acabou de
-    // deixar de ter. Não foi consertado aqui porque ligar a automação ao
-    // `pacing_ledger` muda comportamento anti-ban real e é frente própria; a
-    // asserção abaixo congela o comportamento ATUAL, não o desejado.
     vi.setSystemTime(new Date("2026-07-17T13:00:00Z"));
     sql(`
       insert into public.channel_session_warmup (channel_session_id, organization_id, day, messages_sent)
@@ -554,10 +449,6 @@ describe("send_whatsapp_message — postponeUntil (Task 11)", () => {
         on conflict do nothing;
     `);
     const executor = getAction("send_whatsapp_message")!;
-    // Contato que PASSA na guarda (#4467): a guarda vem antes da espera, e um
-    // contexto sem contato não tem o que esperar — `postponeUntil` devolve null
-    // e o execute o pula com `no_contact`. Sem ele, este caso mediria a guarda,
-    // não a janela.
     const until = await executor.postponeUntil!(baseCtx({ context: { contact: CONTATO_QUE_PASSA } }), {
       channel_session_id: SESSION_ID,
       template: "x",
@@ -600,17 +491,6 @@ describe("send_whatsapp_message — contato bloqueado (Task 11)", () => {
   });
 });
 
-/**
- * Gate fixo de RECUSA de consentimento — código, não `conditions` declarativas.
- *
- * O que ele bloqueia é a recusa REGISTRADA (`consent.marketing.declined_at`,
- * gravada pela ingestão do Respondi), e não a simples ausência de concessão.
- * A razão está medida no cabeçalho de `lib/automation/guarda-do-contato.ts`: o
- * DEFAULT da coluna `contacts.consent` já é `granted_at: null`, então todo
- * contato do produto nasce indistinguível de uma recusa — e nenhuma tela deste
- * produto concede consentimento. Um gate por ausência desligaria a automação de
- * WhatsApp de toda instalação que não usa o formulário do Respondi.
- */
 describe("send_whatsapp_message — gate de recusa de consentimento (achado 2026-08-25)", () => {
   it("6. sem objeto consent (o contato nascido do default): PASSA do gate", async () => {
     vi.setSystemTime(new Date("2026-07-17T10:00:00"));
@@ -713,29 +593,11 @@ describe("send_whatsapp_message — gate de recusa de consentimento (achado 2026
       template: "Oi {{contact.name}}",
     });
 
-    // Este caso não prova entrega — prova só que o gate deixou passar. Escrito
-    // como `toBe("success")` antes de o arquivo ter rodado contra banco real:
-    // a asserção nunca foi exercitada e congelava um desfecho impossível neste
-    // harness.
     expect(result.status).toBe("postponed");
     expect(result.detail?.reason).toBe("waha_not_configured");
   });
 });
 
-/**
- * #2326 — a ação de WhatsApp disparada por `contact.birthday` ou por um dos
- * seis `appointment.*` nunca enviava: o evento não ganhava `service_origin` no
- * carimbo do servidor (`emit_event`) e `fn_service_event_origin` recusava o tipo
- * com `service_event_origin_unsupported` (40001), que `serviceForEvent` engole
- * como origem obsoleta — o run terminava `failed` com `service_boundary_stale`.
- *
- * As duas pontas leem agora a mesma tabela `(tipo, entidade) → contato`
- * (`fn_service_event_contact`), e estes dois casos provam os dois caminhos: o
- * aniversário dispara a AÇÃO inteira e os seis `appointment.*` resolvem a
- * FRONTEIRA. Sem o conserto da 0551, os dois reprovam — o primeiro com
- * `failed`/`service_boundary_stale` e o segundo com
- * `service_event_origin_unsupported`.
- */
 describe("send_whatsapp_message — gatilhos de aniversário e de agenda (#2326)", () => {
   it("9. contact.birthday sem origem: emit_event carimba e a ação envia (não morre em service_boundary_stale)", async () => {
     // 13:00Z = 10:00 em São Paulo: dentro da janela do canal.
@@ -813,40 +675,12 @@ describe("send_whatsapp_message — gatilhos de aniversário e de agenda (#2326)
   });
 });
 
-/**
- * #3286 — a ação de WhatsApp disparada pelo gatilho de DATA DO FUNIL
- * (`lead.date_field_due`, entidade `crm_lead`) nunca enviava, e é o MESMO
- * defeito do #2326 num tipo que ficou de fora do conserto da 0551: o evento
- * nasce pelo cron `app/api/v1/cron/lead-date-field-due` sem `service_origin`
- * (correto — origem é campo do servidor), e o par `(tipo, entidade)` não estava
- * na tabela que as duas pontas leem (`fn_service_event_contact`). O evento
- * nascia sem carimbo E `fn_service_event_origin` recusava o tipo com
- * `service_event_origin_unsupported` (40001) — que `serviceForEvent` engole
- * como origem obsoleta —, então o run terminava `failed` com
- * `service_boundary_stale`.
- *
- * O caso 11 exercita a AÇÃO inteira (carimbo + `serviceForAutomation` +
- * `sendMessageHandler`); o 12 mede a tabela de pares direto, e é ele quem prova
- * que o par novo entrou SEM afrouxar os que já funcionavam (`contact.birthday`,
- * `contact.tag_added`, `appointment.created`) nem os desconhecidos.
- *
- * Sem a linha da migration 0743, o caso 11 termina `failed` e o 12 acusa
- * `suportado=false` no par novo.
- */
 describe("send_whatsapp_message — gatilho de data do funil (#3286)", () => {
   // Namespace próprio (44444444-), ao lado do que o arquivo já usa.
   const PIPELINE_ID = "44444444-8888-4000-8000-000000000001";
   const STAGE_ID = "44444444-8888-4000-8000-000000000002";
   const LEAD_ID = "44444444-8888-4000-8000-000000000003";
   const COMPROMISSO_ID = "44444444-5555-4000-8000-000000000003";
-  /**
-   * Contato PRÓPRIO desta fatia, de propósito: o caso 10 semeia um compromisso
-   * ATIVO para o contato do arquivo, e um compromisso ativo faz a proteção da
-   * agenda adiar a cobrança (`AgendaDeferredError`) — o que mascararia a medida
-   * (o desfecho seria `failed` por outro motivo). O contato desta fatia não tem
-   * compromisso ativo nenhum, então o que o caso 11 mede é a fronteira de
-   * SERVIÇO, que é o defeito da issue.
-   */
   const CONTACT_T11 = "44444444-9999-4000-8000-000000000001";
 
   /** Semeia o contato, o funil + negócio e o compromisso usado como par de controle. */
@@ -972,26 +806,6 @@ describe("send_whatsapp_message — gatilho de data do funil (#3286)", () => {
   });
 });
 
-/**
- * #4018 — a ação de WhatsApp disparada pelo gatilho "lead parado N dias na
- * mesma etapa" (`lead.stage_stale`, entidade `crm_lead`). É a MESMA classe do
- * #3286, e a migration 0743 deixou este tipo nomeado como pendente: o evento
- * nasce pela varredura `app/api/v1/cron/lead-time-triggers` sem
- * `service_origin` (correto — origem é campo do servidor) e o par
- * `(tipo, entidade)` não estava na tabela que as duas pontas leem
- * (`fn_service_event_contact`). O run terminava `partial`, com a ação de envio
- * em `failed`/`service_boundary_stale`.
- *
- * O caso 13 exercita a AÇÃO inteira (carimbo + `serviceForAutomation` +
- * `sendMessageHandler`) — é o desfecho que a issue mede em Atividade. Sem a
- * linha da 9206, ele termina `failed` com `service_boundary_stale`.
- *
- * ⚠️ O AGRAVANTE que a issue aponta fica FORA desta onda, de propósito: o laço
- * de ações do motor (`lib/automation/engine.ts:740-777`) faz `continue` depois
- * de uma ação falhar, então o `add_tag` que vem depois do envio marca o contato
- * como se a mensagem tivesse ido. Isso é decisão de desenho separada e este
- * caso NÃO a exercita.
- */
 describe("send_whatsapp_message — gatilho de etapa parada (#4018)", () => {
   const PIPELINE_4018 = "44444444-bbbb-4000-8000-000000000001";
   const STAGE_4018 = "44444444-bbbb-4000-8000-000000000002";

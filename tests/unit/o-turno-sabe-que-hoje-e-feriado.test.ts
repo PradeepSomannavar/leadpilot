@@ -6,35 +6,6 @@ import {
   lerFeriadoDoTurno,
 } from "@/lib/agent-engine/agent/feriado-nacional";
 
-/**
- * O TURNO PRECISA SABER QUE O DIA É FERIADO NACIONAL (#3877).
- *
- * ─── O defeito, com caso real ───────────────────────────────────────────────
- *
- * Em 02/11/2026 — Finados, feriado nacional — dois agentes desta instalação
- * disseram a clientes "atendemos hoje até as 18h", e um deles convidou a pessoa
- * a ir até a loja. A empresa estava fechada. O prompt informa o horário
- * semanal (seg–sex, 8h–18h) e o bloco `## Agora` diz o dia da semana — o
- * agente sabia que era segunda-feira e aplicou o expediente de segunda. O que
- * ele não tinha, em lugar nenhum do contexto, era o fato de que aquele dia é
- * feriado nacional. O CRM já calcula esse calendário (`isHolidayBR`, usado pelo
- * prazo da LGPD); a informação simplesmente não chegava ao turno.
- *
- * ─── Por que o fuso vem ANTES da data ──────────────────────────────────────
- *
- * `isHolidayBR` lê a data de calendário em `America/Sao_Paulo`. A pergunta do
- * turno é outra: "que dia é hoje NA ORGANIZAÇÃO". Às 21h30 de 02/11 em São
- * Paulo já é 03/11 em UTC, e um turno que formatasse a data em UTC diria
- * "amanhã não é feriado, hoje é" — o inverso do que a pessoa do outro lado vê.
- * Feriado marcado no dia errado é pior que nenhum, então a data local vem de
- * `dataIsoNoFuso`/`somarDiasNoFuso` (a régua de data civil do repo) e o fuso
- * entra antes de qualquer conta.
- *
- * As datas abaixo são FIXAS e passadas como parâmetro — nunca `new Date()`:
- * um teste de calendário que depende do relógio do runner mede o dia em que
- * rodou, não a regra.
- */
-
 /** Finados de 2026. */
 const FINADOS = "2026-11-02";
 
@@ -77,9 +48,6 @@ describe("feriadoNacionalNoTurno — hoje e amanhã, no fuso da organização", 
   });
 
   it("O FUSO MANDA NA DATA: 21h30 de 02/11 em São Paulo já é 03/11 em UTC", () => {
-    // O caso de controle do arquivo. Com a data formatada em UTC (o erro que
-    // `new Date().toISOString()` comete), `hoje` seria 03/11 — a véspera — e o
-    // agente diria "hoje é feriado" no dia seguinte ao feriado.
     const instante = new Date("2026-11-03T00:30:00Z");
     expect(instante.toISOString().slice(0, 10)).toBe("2026-11-03");
 
@@ -90,9 +58,6 @@ describe("feriadoNacionalNoTurno — hoje e amanhã, no fuso da organização", 
   });
 
   it("o fuso da ORGANIZAÇÃO e não o de São Paulo: em Fernando de Noronha já é 03/11", () => {
-    // 23h30 em São Paulo do dia 02/11 = 00h30 de 03/11 em Noronha (UTC−2). A
-    // mesma instante, dois fusos do mesmo país, dois dias de calendário — quem
-    // fixar `America/Sao_Paulo` dentro da função reprova aqui.
     const instante = new Date("2026-11-03T02:30:00Z");
 
     const sp = feriadoNacionalNoTurno(instante, "America/Sao_Paulo", null);
@@ -105,9 +70,6 @@ describe("feriadoNacionalNoTurno — hoje e amanhã, no fuso da organização", 
   });
 
   it("fuso inválido NÃO derruba o turno — degrada para o padrão do produto", () => {
-    // `organizations.timezone` não tem CHECK e o `Intl` lança em fuso torto.
-    // Este bloco é montado antes da chamada de modelo: um throw aqui é agente
-    // mudo, sem erro para investigar.
     expect(() => feriadoNacionalNoTurno(NO_FERIADO, "America/Asunción", null)).not.toThrow();
     expect(feriadoNacionalNoTurno(NO_FERIADO, "America/Asunción", null)).toEqual(
       feriadoNacionalNoTurno(NO_FERIADO, "America/Sao_Paulo", null),
@@ -115,9 +77,6 @@ describe("feriadoNacionalNoTurno — hoje e amanhã, no fuso da organização", 
   });
 
   it("organização FORA do Brasil não recebe feriado brasileiro", () => {
-    // O calendário é por ORGANIZAÇÃO (`organizations.country`, nulo = Brasil).
-    // Uma clínica em Lisboa com feriado brasileiro no prompt prometeria
-    // fechamento num dia em que abre — o mesmo defeito, ao contrário.
     expect(feriadoNacionalNoTurno(NO_FERIADO, "Europe/Lisbon", "PT")).toBeNull();
     expect(feriadoNacionalNoTurno(NO_FERIADO, "Europe/Lisbon", "pt")).toBeNull();
     // País vazio ou nulo é Brasil, a régua de `perfil-do-pais` para a coluna.

@@ -2,44 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * A AGENDA NÃO VAZA ENTRE ORGANIZAÇÕES — E O TOKEN DO GOOGLE NÃO VAZA DENTRO
- * DELA.
- *
- * ═══ Por que um arquivo próprio, e não uma linha em rls-isolation.test.ts ═══
- *
- * Duas razões, e a segunda é a que importa.
- *
- * A primeira é mecânica: `tests/invariants/**` é congelado por
- * `loop/hooks/freeze-invariants.sh` — arquivo NOVO (status `A`) passa, arquivo
- * MODIFICADO (`M`) é bloqueado. Acrescentar a linha das seis tabelas na lista
- * fixa daquele arquivo exigiria a env de escape, e a autorização para usá-la,
- * nos dois precedentes do repo, foi o próprio dono commitando. Não é minha
- * para tomar.
- *
- * A segunda é que aquele molde não sabe medir o caso desta feature. Ele semeia
- * um `agent` por organização e prova duas coisas por tabela: zero linhas do
- * vizinho e mais de zero linhas próprias. Numa tabela cuja policy é
- * dono-OU-manager, o controle positivo do `agent` falharia por acerto — e a
- * "correção" natural seria afrouxar a policy para caber no teste, que é o
- * defeito de trás para frente.
- *
- * ═══ O que este arquivo prova ═══
- *
- * 1. Controle positivo: quem é da organização lê a agenda dela. Sem isto, o
- *    jeito trivial de deixar o arquivo verde é quebrar a feature inteira.
- * 2. Isolamento: zero linhas do vizinho, nas tabelas da agenda.
- * 3. Gate de papel em `calendar_connections`: um `viewer` que não é dono da
- *    conexão lê ZERO, e o `manager` lê. É o caso que distingue esta tabela das
- *    outras cinco — ela guarda token OAuth, e o PostgREST serve a tabela com a
- *    anon key + o JWT do usuário, então a rota HTTP não é a única porta.
- * 4. E o dono lê a PRÓPRIA conexão mesmo sendo `agent` — senão o atendente não
- *    conseguiria ver o estado da agenda que ele mesmo conectou.
- *
- * Conectar como `postgres` mediria NADA (`rolbypassrls = t`). Aqui é
- * `set role authenticated` + `request.jwt.claims`, o mesmo caminho da produção.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -105,16 +67,6 @@ const TABELAS_DA_AGENDA = [
 ] as const;
 
 beforeAll(() => {
-  // A cifra de OAuth (`fn_encrypt_oauth`) LEVANTA quando a chave não está
-  // semeada — `raise exception 'NUVEMSHOP_OAUTH_ENCRYPTION_KEY ausente'`. O
-  // prelude do harness não a semeia, então sem este bloco o arquivo inteiro
-  // morre no seed, antes da primeira asserção.
-  //
-  // ⚠️ O nome da chave é `nuvemshop_oauth_key` porque foi a integração da
-  // Nuvemshop que estreou esta cifra. Ela não é da Nuvemshop: é a chave OAuth
-  // DA INSTALAÇÃO, e a agenda do Google usa a mesma. Quem conectar o Google
-  // numa instalação que nunca configurou Nuvemshop recebe, hoje, um erro que
-  // nomeia um produto que ele não usa.
   sql(`
     insert into private.app_secrets (name, value)
     values ('nuvemshop_oauth_key', 'chave-sintetica-do-invariante-com-32-mais-chars')
@@ -258,9 +210,6 @@ describe("calendar_connections — o gate de papel que as outras cinco não têm
   });
 
   it("o viewer LÊ o resto da agenda da própria org — o gate é só da conexão", () => {
-    // Sem este caso, uma policy que barrasse o viewer em TUDO passaria no caso
-    // de cima e quebraria o produto: quem tem acesso de leitura precisa ver a
-    // agenda, só não o token.
     const agenda = countAs(
       VIEWER_A,
       `select count(*) from public.calendar_appointments where organization_id = '${ORG_A}';`,

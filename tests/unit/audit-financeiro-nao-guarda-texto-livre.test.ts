@@ -1,32 +1,3 @@
-/**
- * O AUDIT DO FINANCEIRO NÃO GUARDA TEXTO LIVRE SOBRE A PESSOA.
- *
- * ═══ Por que esta é a parte irreversível ═══
- *
- * `lib/audit` insere `metadata` CRU em `api_audit_log`. A tabela tem retenção
- * de anos, é append-only NO SCHEMA (nenhum papel tem GRANT de UPDATE/DELETE,
- * nem `service_role`) — e a cascata de anonimização da LGPD não a alcança. Ou
- * seja: `sales.notes`, `sales.reverse_reason` e `loyalty_ledger.reason` são
- * redigidos quando o titular pede anonimização, e uma CÓPIA da mesma frase
- * gravada no audit sobreviveria a ele. Não há comando que a apague depois.
- *
- * É por isso que a guarda é aqui, no ato de escrever, e não numa varredura que
- * limpe depois: depois não existe.
- *
- * ═══ O que cada caso afirma, e por que são DUAS afirmações ═══
- *
- * Cada caso afirma que a frase NÃO está no evento de audit **e** que o audit
- * FOI chamado. Só a primeira metade mediria a ausência da CHAMADA — uma rota
- * que deixasse de auditar passaria no teste com louvor, e o que se teria
- * provado é que o audit sumiu, não que ele foi sanitizado. O segundo expect é
- * o controle positivo; sem ele este arquivo é decorativo.
- *
- * ═══ O que este teste NÃO prova ═══
- *
- * Que o motivo continue guardado onde a LGPD chega (`sales.reverse_reason`,
- * `loyalty_ledger.reason`). Isso é do banco e do RPC, não da rota — aqui o
- * cliente Supabase é dublê. O que se mede é o que a rota MANDA para o audit.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -38,10 +9,6 @@ interface EventoDeAudit {
   metadata?: Record<string, unknown>;
 }
 
-// O espião declara o ARGUMENTO que a rota passa. Sem ele, `mock.calls` é
-// uma tupla vazia e `([e]) => …` não compila (TS2493) — o typecheck roda
-// ANTES dos testes, então um espião sem assinatura reprova o `verify`
-// inteiro sem nenhum caso chegar a rodar.
 const auditSpy = vi.fn(async (_evento: EventoDeAudit) => undefined);
 
 vi.mock("@/lib/audit", () => ({
@@ -50,19 +17,9 @@ vi.mock("@/lib/audit", () => ({
   hashEmail: (e: string) => e,
 }));
 
-// Só as fronteiras: sessão, cookie de org e o guarda de acompanhamento. O
-// handler, o Zod e o `ok()`/`fail()` que montam a resposta são os de verdade —
-// se a sanitização morasse num helper que o teste dublasse, ele não mediria nada.
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-// As rotas de comanda têm o gate do módulo (`moduloLigado(admin, "financeiro")`,
-// `app/api/v1/financeiro/comandas/route.ts:38`): sem rede a leitura de
-// `modulos_instalados` falha, o módulo é tratado como desligado e a rota
-// responde 404 antes de chegar na sanitização. Este teste mede o que vai para o
-// AUDIT, não a instalação do módulo, então o gate fica ligado. Molde de
-// `credenciais-login-codex-por-empresa.test.ts:64`: espalha o original e só
-// troca `moduloLigado`.
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   moduloLigado: vi.fn(async () => true),
@@ -73,10 +30,6 @@ const USUARIO = "f1a1ce00-0000-4000-8000-0000000000a1";
 const COMANDA = "f1a1ce00-0000-4000-8000-0000000000c1";
 const CONTATO = "f1a1ce00-0000-4000-8000-0000000000d1";
 
-/**
- * As frases que NÃO podem chegar ao audit. São propositalmente do tipo que uma
- * clínica escreve de verdade: identificam a pessoa e descrevem a saúde dela.
- */
 const NOTA_DA_COMANDA = "paciente Marta chorou na sala e pediu para remarcar";
 const MOTIVO_DO_ESTORNO = "estornado porque a Marta passou mal durante o procedimento";
 const MOTIVO_DA_FIDELIDADE = "bonus porque a Marta indicou a irmã que faz quimio";
@@ -100,10 +53,6 @@ function naoContem(evento: EventoDeAudit, frase: string): void {
       "em `api_audit_log` para sempre, fora do alcance da anonimização da LGPD",
   ).not.toContain(frase);
 }
-
-// ---------------------------------------------------------------------------
-// Dublê do PostgREST — só as chamadas que as três rotas fazem.
-// ---------------------------------------------------------------------------
 
 interface Cadeia {
   select: (colunas?: string) => Cadeia;

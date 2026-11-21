@@ -1,11 +1,3 @@
-/**
- * GET /api/v1/contacts/compare — duas fichas lado a lado (Spec 31, PR A).
- *
- * Três coisas são provadas aqui: a forma do pedido (exatamente dois ids), o que a
- * sessão enxerga (1 ficha visível → 404), e o escopo da leitura da prospecção, que usa
- * o cliente administrador e por isso precisa do filtro de organização e dos ids lidos
- * pela sessão.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -46,10 +38,6 @@ function ficha(id: string, parcial: Linha = {}): Linha {
   };
 }
 
-/**
- * Dublê do PostgREST para as tabelas da rota: `eq` e `in` são APLICADOS, e `count`
- * vale quando pedido com `head`. Registra cada consulta para as asserções de escopo.
- */
 function fakeSupabase(dados: Record<string, Linha[]>, contagens: Record<string, number> = {}) {
   const consultas: Array<{ tabela: string; filtros: Array<[string, unknown]> }> = [];
   const client = {

@@ -3,27 +3,6 @@ import { describe, expect, it } from "vitest";
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 import { readFileSync } from "node:fs";
 
-/**
- * S7 — A RECUSA POR TETO ACONTECE ANTES DE A TOOL RODAR.
- *
- * ─── Por que isto é um teste separado, e por que importa tanto ──────────────
- * Um teto que recusa DEPOIS do efeito não é teto: é um log. Entre as 63 tools
- * do MCP há `crm_send_whatsapp_message`, e o canal por QR (WAHA) é cliente
- * não-oficial do WhatsApp — que restringe e bane por VOLUME, e bane o NÚMERO,
- * não a sessão. Se a verificação do teto rodasse depois do handler, um agente
- * de terceiro em laço mandaria as mensagens e SÓ ENTÃO seria barrado. O dano
- * já estaria feito, e não há desfazer em WhatsApp.
- *
- * ─── O que se mede ──────────────────────────────────────────────────────────
- * A ORDEM no `server.ts`: `verificarTetoMcp` tem de aparecer antes de
- * `tool.handler(`. Estática porque a ordem É a garantia — um dublê que
- * afirmasse "o handler não foi chamado" provaria o mesmo com mais peças, e
- * continuaria cego se alguém movesse a linha para depois.
- *
- * Mede também que o teto é cobrado DENTRO do `try`: fora dele, a recusa não
- * passaria pelo `catch` que audita, e `api_audit_log` não teria rastro nenhum
- * de por que o agente parou.
- */
 const SERVER = "lib/mcp/server.ts";
 
 function fonteDo(caminho: string): string {

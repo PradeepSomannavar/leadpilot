@@ -1,58 +1,3 @@
-/**
- * A TELA DA AGENDA E O MOTOR DE DISPONIBILIDADE CONCORDAM SOBRE O COMPROMISSO
- * QUE ATRAVESSA O LIMITE DO RECORTE (#525).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * A ocupação do Google que a tela mostra vinha de uma comparação INGÊNUA de
- * limites (`starts_at >= de AND starts_at < ate` — o compromisso só aparecia se
- * COMEÇASSE dentro do recorte). O motor de disponibilidade
- * (`fn_agenda_ocupacao_google_do_dono` e `coletaOQueOcupa`) usa INTERSEÇÃO de
- * intervalos (`starts_at < ate AND ends_at > de`). Um compromisso que atravessa
- * o limite do recorte — 23:30 de ontem até 00:30 de hoje, pedindo a agenda de
- * HOJE — ocupava no motor e não existia na tela: a grade mostrava livre o
- * horário que a marcação recusa, e quem atende só descobria no erro.
- *
- * ─── O que este arquivo prende ──────────────────────────────────────────────
- *
- * 1. A leitura da tela (`lerOcupacaoExterna`) DEVOLVE o compromisso que
- *    atravessa o limite, já fatiado no recorte: é o que faz a grade desenhá-lo
- *    na coluna do dia (o componente atribui o bloco pelo início).
- * 2. O motor, sobre as MESMAS linhas, já recusava o horário — os dois lados
- *    passam a dizer a mesma coisa. Sem a segunda metade, "a tela mostra o
- *    compromisso" passaria com uma tela que mostra demais.
- * 3. O limite é ESTRITO dos dois lados: compromisso que ACABA exatamente no
- *    começo do recorte não ocupa minuto nenhum dele; `transparent` (livre no
- *    Google) e `cancelled` não viram bloco.
- *
- * ─── Como mede ──────────────────────────────────────────────────────────────
- *
- * Banco em memória que APLICA os filtros de verdade (`eq`, `neq`, `gte`, `lt`,
- * `gt`, `order` e o embed `calendar_connections.user_id` resolvido por caminho,
- * como o PostgREST faz) e as RPCs da migration 0260 com o corpo SQL que elas
- * têm — o mesmo dublê de `tests/unit/agenda-ocupacao-do-google-do-dono.test.ts`.
- * Dublê que ignorasse filtro mediria o dublê, não o recorte.
- *
- *     npx vitest run tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts
- *
- * ─── O que este arquivo NÃO mede (declarado, não estimado) ──────────────────
- *
- * 1. **A grade desenhada.** O que se mede aqui é a LEITURA (o bloco sai com a
- *    fatia certa). O desenho da coluna do dia e o arraste ficam com
- *    `tests/unit/agenda-grade-*.test.*` e com o e2e
- *    (`tests/e2e/agenda-grade-interativa.spec.ts`, `pnpm test:e2e`, que sobe o
- *    app e não roda nesta máquina).
- * 2. **A rota por HTTP.** A rota e a semente consomem esta mesma leitura; o
- *    caminho HTTP exigiria a sessão (`getUser`/`resolveActiveOrg`) e não é
- *    medido aqui.
- * 3. **A RPC de verdade.** O dublê repete o corpo SQL da função; quem mede o
- *    Postgres é `tests/invariants/agenda-ocupacao-google-do-dono.test.ts`
- *    (`pnpm test:db`).
- * 4. **Evento de vários dias dentro do recorte.** Neste arquivo a fatia é a do
- *    LIMITE do recorte. A propagação de um compromisso longo para todas as
- *    colunas de dias que ele atravessa DENTRO do recorte é decisão da grade e
- *    segue como está — não medida aqui.
- */
 import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -65,10 +10,6 @@ const ORG = "org-1";
 const DONO = "dono-1";
 const TIPO_ID = "11111111-1111-4111-8111-111111111111";
 
-/**
- * Terça, 15/09/2026, 23:30 em São Paulo (02:30Z do dia 16) até 00:30 do dia 16 em
- * São Paulo (03:30Z). O compromisso ATRAVESSA a virada do dia.
- */
 const EVENTO_QUE_ATRAVESSA = {
   starts_at: "2026-09-16T02:30:00.000Z",
   ends_at: "2026-09-16T03:30:00.000Z",
@@ -93,21 +34,11 @@ interface Linha {
   [coluna: string]: unknown;
 }
 
-/**
- * O valor da coluna, resolvendo CAMINHO COM PONTO — que é o que o PostgREST faz
- * na relação embutida (`calendar_connections.user_id` do `!inner`).
- */
 const valorDaColuna = (linha: Linha, coluna: string): unknown =>
   coluna.split(".").reduce<unknown>((acc, parte) => (acc as Linha | undefined)?.[parte], linha);
 
 type Filtro = (linha: Linha) => boolean;
 
-/**
- * Um `SupabaseClient` de mentira que FILTRA de verdade: aplica `eq`, `neq`,
- * `gte`, `lt` e `gt` sobre linhas em memória. A leitura da tela usa os cinco —
- * um dublê que ignorasse `gt` deixaria a solução certa passar pelo motivo
- * errado, e um que ignorasse `neq` traria `transparent` como ocupação.
- */
 function clienteFalso(tabelas: Record<string, Linha[]>): SupabaseClient {
   function daTabela(tabela: string) {
     const filtros: Filtro[] = [];
@@ -139,11 +70,6 @@ function clienteFalso(tabelas: Record<string, Linha[]>): SupabaseClient {
     return api;
   }
 
-  /**
-   * As RPCs da migration 0260, com o corpo SQL que elas têm. A ocupação do
-   * Google é `starts_at < p_ate AND ends_at > p_de` — INTERSEÇÃO de intervalos.
-   * É a referência contra a qual a leitura da tela é conferida.
-   */
   async function rpc(
     fn: string,
     args: { p_org: string; p_owner: string; p_de: string; p_ate: string },
@@ -191,12 +117,6 @@ interface EventoDoGoogle {
   status?: string;
 }
 
-/**
- * As tabelas que as duas leituras usam. A jornada cobre o DIA INTEIRO
- * (00:00–23:00) de propósito: é o que deixa o horário da virada existir na
- * grade, para o motor poder recusá-lo por causa do compromisso — e não por
- * causa do expediente.
- */
 function tabelas(eventosDoGoogle: EventoDoGoogle[]): Record<string, Linha[]> {
   const conexao = {
     organization_id: ORG,
@@ -255,10 +175,6 @@ describe("a tela mostra — e o motor já recusava — o compromisso que atraves
     );
 
     expect(leitura.erro).toBeNull();
-    // Antes do conserto esta lista vinha VAZIA: o compromisso começa antes do
-    // recorte, e a consulta perguntava só pelo começo.
-    // O `id` agora é sintetizado (`dono:início:fim`): a função devolve OCUPAÇÃO,
-    // não o evento — quem desenha só precisa de uma chave estável por dono.
     expect(leitura.blocos).toEqual([
       {
         id: `${DONO}:${FATIA.de}:${FATIA.ate}`,
@@ -325,13 +241,6 @@ describe("a tela mostra — e o motor já recusava — o compromisso que atraves
   });
 
   it("CONTROLE: o compromisso que começa DEPOIS do recorte continua fora", async () => {
-    // Por que este caso existe: a catraca do conserto era de UM caso só. O caso
-    // do limite estrito acima devolve `[]` também com o filtro ingênuo de volta
-    // (`starts_at >= de`) — ali os três eventos saem por outro motivo —, e o do
-    // motor nem passa por `lerOcupacaoExterna`. Este mede EXCLUSÃO pelo lado
-    // oposto: o filtro ingênuo devolveria este evento (ele COMEÇA dentro da
-    // janela ingênua? não — começa depois do fim), e a interseção também o
-    // exclui. É o controle que impede "recusa tudo" de passar por acerto.
     const leitura = await lerOcupacaoExterna(
       clienteFalso(
         tabelas([
@@ -351,10 +260,6 @@ describe("a tela mostra — e o motor já recusava — o compromisso que atraves
   });
 
   it("CONTROLE: o compromisso INTEIRAMENTE dentro do recorte sai com os instantes CRUS", async () => {
-    // A fatia é do LIMITE, não de todo bloco. Sem este caso, `iniciaEm: de` e
-    // `terminaEm: ate` fixos — que achatariam TODO compromisso no recorte
-    // inteiro — passariam nos outros casos, porque neles a fatia COINCIDE com a
-    // borda. Aqui ela não coincide, e é isso que distingue as duas contas.
     const leitura = await lerOcupacaoExterna(
       clienteFalso(
         tabelas([

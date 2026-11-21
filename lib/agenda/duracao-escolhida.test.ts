@@ -1,24 +1,3 @@
-/**
- * A DURAÇÃO ESCOLHIDA NA MARCAÇÃO (issue #3709) — o que o motor faz com ela.
- *
- * ─── A frase que este arquivo prova ────────────────────────────────────────
- *
- * "Se a pessoa escolhe 90 minutos, o slot tem de exigir 90 minutos livres."
- *
- * Ela é fácil de escrever e difícil de cumprir, porque a tentação é gravar o
- * campo e deixar a grade no tamanho do molde. Aí o horário oferecido às 09:00
- * (livre por 30 minutos, com outro paciente às 09:30) continua na lista, a
- * pessoa marca, e duas pessoas chegam na mesma cadeira. Os casos abaixo medem
- * exatamente esse encavalamento — e não a existência do campo.
- *
- * ─── O que NÃO é provado aqui ──────────────────────────────────────────────
- *
- * O caminho HTTP (rota, Zod, INSERT) precisa de banco e mora em `tests/db`. O
- * que mora aqui é a CONTA: a régua dos 5…1440 minutos e o motor de horários,
- * que é onde o defeito de verdade estava. `agora` é injetado e nenhuma asserção
- * lê o relógio do processo (o motivo está no cabeçalho de
- * `tests/unit/agenda-horarios-livres.test.ts`).
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -96,9 +75,6 @@ describe("a duração escolhida é o comprimento do slot", () => {
   });
 
   it("o PASSO da grade não anda com a duração escolhida — só o que ela exige", () => {
-    // A âncora é a janela publicada (09:00 e de meia em meia hora). Escolher 90
-    // não pode mover a régua para 09:00/10:30/12:00: o dono da agenda perderia
-    // a granularidade que ele mesmo configurou.
     const com90 = horas(grade({ duracaoMin: 90 }));
     expect(com90.slice(0, 2)).toEqual(["09:00", "09:30"]);
   });
@@ -125,9 +101,6 @@ describe("a duração escolhida não pode encavalar outro compromisso", () => {
   });
 
   it("para 90 minutos, o 09:00 e o 09:30 somem — eles invadiriam o compromisso", () => {
-    // 09:00+90 = 10:30, que cruza o compromisso das 10:00; 09:30+90 = 11:00, idem.
-    // Sem esta conta o motor ofereceria os dois e a marcação aconteceria EM CIMA
-    // do paciente das 10:00 — que é o defeito que a issue descreve.
     expect(horas(grade({ duracaoMin: 90, ocupados: OCUPADO_10H }))).toEqual(["10:30"]);
   });
 

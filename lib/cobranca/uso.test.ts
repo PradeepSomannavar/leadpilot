@@ -35,11 +35,6 @@ describe("lerUsoDaOrganizacao — a mesma contagem dos gatilhos de limite (spec 
       ["eq", "organization_id", "org-1"],
       ["is", "archived_at", null],
       ["neq", "provider", "wacalls"],
-      // #3416: a vaga é do NÚMERO. Um `.or` só, porque o PostgREST encadeia com
-      // AND — "tem número" E "não está morta" não é a régua (o canal pareado e
-      // caído continua ocupando a vaga, que é exatamente o controle da issue).
-      // A isenção da linha morta sem número é só do canal pareado por QR: nos
-      // outros provedores o número não identifica a conexão.
       ["or", `provider.neq.${QR},phone_number.not.is.null,status.not.in.(FAILED,STOPPED)`],
     ]);
   });
@@ -50,12 +45,6 @@ describe("lerUsoDaOrganizacao — a mesma contagem dos gatilhos de limite (spec 
   });
 });
 
-/**
- * As duas réguas não podem divergir: se um predicado mudar num lado só, a tela
- * (e a troca de plano) diz "cabe" e o banco recusa com PT402, ou o contrário.
- * O caso acima fixa os filtros do app; este fixa os predicados dos gatilhos no
- * baseline que o kit aplica.
- */
 describe("a contagem do app é a dos gatilhos", () => {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
   const corpo = (fn: string) => {

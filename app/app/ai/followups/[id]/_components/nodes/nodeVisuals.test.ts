@@ -1,9 +1,3 @@
-/**
- * O subtítulo do card do nó final passou a sair de `lib/followup/vocabulario.ts`
- * em vez de um mapa próprio deste arquivo — eram duas cópias das mesmas três
- * palavras. A troca só vale se o texto na tela for o MESMO, e "mesmo" aqui é
- * literal: `tests/e2e/followup-journey.spec.ts` confere "Convertido" no card.
- */
 import { describe, expect, it } from "vitest";
 
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
@@ -24,12 +18,6 @@ describe("describeNodeConfig — nó final", () => {
   });
 });
 
-/**
- * O subtítulo do card de condição anunciava sempre o combinador. No modo
- * uma-saída-por-regra o motor NÃO consulta o combinador — o card estaria
- * afirmando uma coisa que o código ignora, e é no card que o usuário acredita.
- * Achado olhando o screenshot da própria evidência.
- */
 describe("NODE_VISUAL_LIST", () => {
   it("oferece match_reply e repeat junto dos demais nós", () => {
     expect(NODE_VISUAL_LIST.map((v) => v.type)).toContain("match_reply");
@@ -67,12 +55,6 @@ describe("describeNodeConfig — nó de condição", () => {
   });
 });
 
-/**
- * O card falava o nome do CAMPO do banco ("grace"), que não é palavra nenhuma
- * para o dono de uma loja — e o formulário do mesmo nó já perguntava "Esperar a
- * resposta por (minutos)". A varredura é por TIPO, derivada de NODE_VISUAL_LIST,
- * para que um tipo de nó novo entre nesta conta sem ninguém lembrar.
- */
 describe("nenhum card fala a língua do banco", () => {
   const JARGAO = /\b(grace|timeout|class_match|no_reply|branch|steps_taken|lead_stage|per_check)\b/i;
 

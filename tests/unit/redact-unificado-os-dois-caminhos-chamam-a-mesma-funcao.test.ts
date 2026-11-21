@@ -1,45 +1,3 @@
-/**
- * OS DOIS CAMINHOS DE ANONIMIZAR CHAMAM A MESMA FUNÇÃO DE REDACT — issue #1504.
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * Havia DUAS redações com conjuntos diferentes:
- *
- *   fn_lgpd_cascade_redact_contact   pedido formal (lib/lgpd/redact-cascade.ts)
- *   fn_lgpd_anonymize_contact        botão "Anonimizar contato" da ficha
- *
- * O botão reescrevia o CONTATO e mais nada. As 11 tabelas da issue (`orders`,
- * `sales`, `voice_calls`, `prospecting_candidates`, `agent_cases`,
- * `agent_case_events`, `demandas`, `agent_inbox_items`,
- * `agent_case_chat_messages`, `passagens_de_atendimento`,
- * `entregas_de_aviso_de_caso`) e `contacts.consent` / `source_metadata` /
- * `tags` só eram alcançadas por quem abria um pedido formal. Mesmo direito do
- * titular, cobertura diferente — que foi a causa medida do #1501.
- *
- * ─── O que este arquivo mede ────────────────────────────────────────────────
- *
- * A correção é no ENCADEAMENTO, não na tabela: desde a migration 0414 o portão
- * CHAMA a cascata canônica e não redige por conta própria. Aqui ficam quatro
- * propriedades que a migration poderia perder sem que nada na tela mudasse:
- *
- *   1. os DOIS caminhos terminam na MESMA função (portão → cascata; rota →
- *      portão; worker → helper da cascata);
- *   2. o portão não tem escrita própria — um `update` colado aqui seria a
- *      divergência de novo, com a chamada dando a ILUSÃO de cobertura;
- *   3. os portões da 0229 continuam no corpo (MFA, 42501, mutex antes do
- *      `for update`): `create or replace` troca o corpo inteiro e não avisa —
- *      a mesma classe que `mfa-nao-some-em-funcao-recriada` vigia, aferida
- *      AQUI também porque este é o arquivo que este PR reescreve;
- *   4. o rótulo que o diálogo PROMETE é o rótulo que a cascata GRAVA. O
- *      contato passou a ficar com `Cliente Anonimizado #<8>` (o que o pedido
- *      formal já gravava); se a cópia voltar a dizer `Contato Anonimizado`,
- *      o diálogo mente de novo.
- *
- * A cobertura em si (as 11 tabelas, os três campos, o catálogo de FKs) é de
- * banco, e mora em
- * `tests/invariants/lgpd-redact-unificado-alcanca-pelo-catalogo.test.ts` —
- * Docker obrigatório, CI é a régua. O que é TEXTO do repositório é medido aqui.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -49,18 +7,8 @@ const RAIZ = process.cwd();
 const BASELINE = readFileSync(join(RAIZ, "supabase", "baseline.sql"), "utf8");
 const MIGRACOES = join(RAIZ, "supabase", "migrations");
 
-/**
- * A ÚLTIMA definição de uma função num texto aplicado de cima para baixo — é
- * ela que o Postgres deixa de pé. O delimitador é lido do próprio texto
- * (o baseline usa `$$` e `$fn$`), senão o corpo é lido além do fim: a armadilha
- * que `apendice-do-baseline-nao-diverge-da-cadeia` já pagou.
- */
 function ultimaDefinicao(texto: string, nome: string): string {
   let ultimo = "";
-  // As duas grafias do repo: a cadeia/apêndice escreve minúsculo sem aspas, o
-  // bloco do `pg_dump` escreve MAIÚSCULO com `"public"."…"`. A última cópia da
-  // cascata no baseline é da segunda forma, e lê-la com uma só grafia devolveria
-  // string vazia — asserção verde por instrumento morto.
   const re = new RegExp(
     `create\\s+or\\s+replace\\s+function\\s+(?:"?public"?\\.)?"?${nome}"?\\s*\\(`,
     "gi",

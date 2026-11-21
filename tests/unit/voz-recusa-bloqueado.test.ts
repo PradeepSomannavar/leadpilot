@@ -1,16 +1,3 @@
-/**
- * A recusada de bloqueado na tela SIP e no histórico.
- *
- * - `GET /api/v1/calls` lê `end_reason` mas não o expõe: a recusada
- *   (`ended` + `contact_blocked`) sai como `canceled` ("Cancelada", rótulo
- *   existente mais próximo de recusa), nunca "Concluída";
- * - `GET /api/v1/voice/calls/history` já devolve `end_reason` por linha: a
- *   recusada aparece nela com `contact_blocked`.
- *
- * SABOTAGEM (prova no CI, sem rodar nada local): remover o case
- * `contact_blocked` em `mapStatusParaApi` = recusada volta a `completed`
- * (casos 1 e 2 vermelhos).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";

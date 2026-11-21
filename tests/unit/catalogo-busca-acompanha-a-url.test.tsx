@@ -1,14 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A CAIXA DE BUSCA ACOMPANHA A URL (revisão do PR #2138).
- *
- * A busca vai à URL depois de 350 ms. A página não remonta quando só as
- * searchParams mudam, então, ao apertar Voltar, a URL mudava e a caixa não:
- * o debounce via a diferença e mandava de volta para a busca antiga.
- */
-
 const replace = vi.fn();
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: vi.fn(), patch: vi.fn() } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

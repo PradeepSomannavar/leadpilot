@@ -1,28 +1,3 @@
-/**
- * AS LEITURAS INDEPENDENTES DO TURNO CORREM JUNTAS — E AS DEPENDENTES, DEPOIS.
- *
- * O banco é remoto (o instalador usa Supabase em nuvem), então cada `await` em
- * série antes do modelo é um RTT de rede que o cliente espera de "digitando…"
- * apagado. A regressão é invisível: trocar um `Promise.all` por dois `await`
- * deixa o comportamento certo e o turno mais lento. Por isso a régua aqui é a
- * PROFUNDIDADE observada num pool fingido que anota início e fim de cada
- * consulta — não o texto da fonte.
- *
- * Três propriedades, nas duas direções:
- *   - o que não depende de nada corre junto (os quatro trilhos da abertura, as
- *     quatro leituras do contexto, as três da memória do lead);
- *   - o que depende continua depois de quem o alimenta (playbook depois da
- *     prospecção; o contexto inteiro depois do contato; o histórico depois da
- *     conversa resolvida);
- *   - nunca mais de 4 consultas em voo por turno. É o formato das trilhas, não
- *     um encaixe no pool: 8 turnos juntos pedem até 32 leituras sobre as 10
- *     conexões do default do pg, e o pg enfileira o excesso. O teto guarda que
- *     o paralelismo não cresça sem alguém decidir DB_POOL_MAX junto.
- *
- * O turno roda de verdade (`runAgentTurn`) até a primeira chamada de modelo, que
- * para por falta de configuração de LLM na org — é o ponto de parada desejado:
- * todas as leituras medidas vêm antes dele.
- */
 import { describe, expect, it } from "vitest";
 
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
@@ -58,11 +33,6 @@ const LINHA_DO_CONTATO = {
   is_blocked: false, is_personal: false, source: "whatsapp", consent: null, is_anonymized: false,
 };
 
-/**
- * Pool fingido que anota, em ordem, o início e o fim de cada consulta. Cada uma
- * leva um tique de relógio: sem isso, tudo terminaria antes da próxima começar
- * e a sonda mediria só a ordem das chamadas, nunca a sobreposição.
- */
 function poolQueAnota(opts: { decisaoFalha?: boolean } = {}) {
   const eventos: Array<{ nome: string; tipo: "inicio" | "fim" }> = [];
   let emVoo = 0;

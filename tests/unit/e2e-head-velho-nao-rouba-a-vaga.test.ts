@@ -1,65 +1,3 @@
-/**
- * O RUN DO HEAD VELHO NÃO ROUBA A VAGA DO HEAD NOVO — #2449.
- *
- * ## O defeito, medido
- *
- * No #2437 (06/10/2026) o run 37491737771, do head ATUAL 8321bc06d, teve as
- * seis partes canceladas 7 s depois de começar, com a anotação
- *
- *     Canceling since a higher priority waiting request for
- *     e2e-e2e-parte1-2437 exists
- *
- * — e quem ficou com a vaga foi o run 37489636913, do head ANTERIOR ba6a71d70.
- * A chave de concorrência era a MESMA para os dois (o SHA do head só entrava
- * na reentrada, não na primeira tentativa), o Actions decide pela ordem de
- * chegada ao grupo e não pela idade do head, e o PR ficou vermelho sem defeito
- * nenhum — testando o head velho.
- *
- * ## As duas direções da issue, e qual ficou
- *
- * (b) FICOU. O passo inicial do `e2e-alcance` compara o `head.sha` congelado no
- *     payload do evento com o head ATUAL do PR (API) e entrega `head_velho=sim`
- *     quando o run está velho — e o job das partes, que é quem pede vaga no
- *     grupo, é pulado por essa saída. Ele resolve o caso medido sozinho: lá os
- *     dois alcances foram liberados no mesmo segundo, depois do push novo, e o
- *     run velho teria lido o head novo e pulado as partes ANTES de pedir vaga.
- *
- * (a) NÃO entrou, e a decisão é medida. Pôr `-head-<sha>` na chave da PRIMEIRA
- *     tentativa faz heads diferentes nunca dividirem grupo, mas o custo medido
- *     (08 a 10/10/2026) é que, de 77 runs do e2e cancelados em PR, em **72** o
- *     run seguinte nasceu DEPOIS de o alcance do run velho terminar, com as
- *     partes já rodando: sem a chave por número do PR esses 72 deixariam de ser
- *     cancelados pelo push novo e iriam até o fim, 6 partes cada — e o passo (b)
- *     não alcança esses runs, porque o alcance deles já tinha decidido. Quem
- *     cancela a rodada superada é o GRUPO, e ele só faz isso com a chave por
- *     número do PR, como no `ci.yml` e no `perf.yml`. A outra metade da direção
- *     (manter o SHA e cancelar o run velho pelo passo) não fecha em PR de fork:
- *     lá o token é só leitura.
- *
- * E o agregador `e2e` REPROVA o run de head superado, com mensagem própria: o
- * check daquele run está num SHA que já não é o head do PR, então o verde ali —
- * ou o pulo lido como verde — não vale como medição de nada.
- *
- * ## Por que ler o YAML E executar o bash
- *
- * Um workflow não roda em teste unitário (a mesma razão de
- * `e2e-avisa-antes-do-teto.test.ts`). Mas o que dá para prender aqui é o
- * contrato: a chave ser a mesma forma do `ci.yml` (PR + reentrada), o passo de
- * comparação existir, ser o PRIMEIRO do job e SAIR (exit 0, sem travar ninguém)
- * em cada um dos caminhos, e o agregador reprovar o run velho — e para isso os
- * blocos `run:` são EXTRAÍDOS do workflow e EXECUTADOS com um `gh` de mentira no
- * PATH, no mesmo formato de `guarda-da-release-reconhece-o-corte.test.ts`.
- * Reescrever a regra em TypeScript criaria uma segunda verdade sobre o que o CI
- * faz, e a segunda envelhece sozinha.
- *
- * ## Vacuidade
- *
- * Todos os casos derrubam quando o mecanismo é REMOVIDO: a extração do passo
- * acha índice -1, a saída `head_velho=` deixa de existir, e o `exit 1` do ramo
- * do head superado devolve o verde sem medição (#2449). O que não dá é um
- * destes testes passando num workflow que não tem o conserto — é o caso que
- * mede se eles ainda têm o que guardar.
- */
 import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -71,28 +9,14 @@ const RAIZ = process.cwd();
 const CAMINHO = ".github/workflows/e2e.yml";
 const workflow = readFileSync(join(RAIZ, CAMINHO), "utf8");
 
-// ─────────────────────────────────────────────────────────────────────────────
-// A CHAVE DE CONCORRÊNCIA DO JOB `e2e-parte` — POR NÚMERO DO PR (#2449)
-// ─────────────────────────────────────────────────────────────────────────────
-
 /** A linha `group:` do job que disputa a vaga — recorte pela indentação (sem parser YAML). */
 const GRUPO = (() => {
   const m = workflow.match(/\n    concurrency:\n {6}group: (.*)\n/);
   return m?.[1] ?? "";
 })();
 
-/**
- * O segmento condicional da REENTRADA, na forma em que o Actions o avalia:
- * `.*?` até o `|| '' }}` (um `[^}]*` pararia no meio do `{0}` do `format`). O
- * segmento da primeira tentativa NÃO existe mais — é o que o #2449 decidiu, e o
- * teste do grupo mede isso.
- */
 const SEGMENTO_REENTRADA =
   /\$\{\{ github\.event_name == 'pull_request' && github\.run_attempt != '1' && (.*?) \|\| '' \}\}/.exec(GRUPO)?.[1] ?? "";
-
-// ─────────────────────────────────────────────────────────────────────────────
-// (b) O PASSO INICIAL QUE COMPARA OS DOIS HEADS E SAI CEDO
-// ─────────────────────────────────────────────────────────────────────────────
 
 /** O bloco `run:` do passo que confere o head, extraído do workflow. */
 function bashDoPassoDeHead(): string {
@@ -112,13 +36,6 @@ function bashDoPassoDeHead(): string {
   return corpo.join("\n");
 }
 
-/**
- * O `gh` de mentira, no PATH antes do de verdade.
- *
- * O passo faz UMA pergunta (`pulls/<n> --jq .head.sha`); qualquer outra
- * chamada derruba o teste em vez de deixá-lo passar por engano — e a resposta
- * é escolhida por caso, para a rede nunca entrar na conta do resultado.
- */
 let stub: string;
 function montarStub(dir: string) {
   const caminho = join(dir, "gh");
@@ -185,14 +102,6 @@ afterAll(() => {
   if (stub) rmSync(stub, { recursive: true, force: true });
 });
 
-/**
- * A chave como o Actions a monta para o PR 2437 — a MESMA forma que o `ci.yml`
- * (`verify-parte`) e o `perf.yml` (`build-and-size`) já usavam: o número do PR
- * no grupo, e o SHA do head SÓ na reentrada. Fixada literal de propósito: o
- * texto da chave É o contrato de cancelamento da rodada superada, e um
- * `toContain` deixaria passar de volta o segmento `-head-<sha>` que a direção
- * (a) do #2449 pedia e a medição recusou.
- */
 const CHAVE_ESPERADA =
   "${{ github.workflow }}-e2e-parte${{ matrix.parte }}-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}" +
   // O segmento adicional só vale no rerun da main. PR e primeira tentativa
@@ -207,12 +116,6 @@ describe("a chave da concorrência é por número do PR — sem o SHA do head (#
   });
 
   it("a PRIMEIRA tentativa NÃO tem segmento por SHA — a rodada superada tem de continuar sendo cancelada", () => {
-    // Este é o caso que guarda a decisão do #2449. A direção (a) da issue
-    // punha `-head-<sha>` aqui, e ela foi MEDIDA antes de partir: de 77 runs
-    // do e2e cancelados em PR (08 a 10/10/2026), em 72 o run seguinte nasceu
-    // DEPOIS de o alcance do run velho terminar, com as partes já rodando —
-    // com o SHA na chave esses 72 deixariam de ser cancelados pelo push novo,
-    // e o passo (b) não os alcança.
     expect(GRUPO, "o SHA do head voltou para a chave da primeira tentativa (#2449)").not.toMatch(
       /github\.run_attempt == '1'/,
     );
@@ -220,10 +123,6 @@ describe("a chave da concorrência é por número do PR — sem o SHA do head (#
   });
 
   it("a chave é a mesma forma do ci.yml/perf.yml — PR no grupo, SHA só na reentrada (#1446)", () => {
-    // A reentrada mantém sufixo próprio pela razão medida em d4c2b3f61
-    // (#1446, #1431): rerun e aprovação de `action_required` não cancelam o
-    // head atual de outro commit. O literal pinado também mede que o e2e.yml
-    // deixou de ser o único dos três com uma chave diferente.
     expect(GRUPO).toBe(CHAVE_ESPERADA);
   });
 });
@@ -268,9 +167,6 @@ describe("o passo inicial compara o head do evento com o head atual do PR e sai 
   });
 
   it("falha da API: NÃO declara o run velho — sem resposta não há como afirmar", () => {
-    // Um gate que trava todo PR por falta de uma leitura seria pior que o
-    // defeito (#2449, direção (b)): o caminho de erro tem de seguir, e é
-    // `head_velho=nao`, não `sim` e não exit 1.
     const r = rodarPasso({ headDoEvento: "ba6a71d70", headAtual: "8321bc06d", falhaNaApi: true });
     expect(r.output).toContain("head_velho=nao");
     expect(r.stdout).toMatch(/não consegui ler o head atual/);
@@ -297,11 +193,6 @@ describe("a saída do passo chega onde decide — sem ela o passo é decoração
   });
 
   it("o agregador REPROVA o run de head velho, com mensagem própria (#2449)", () => {
-    // O check obrigatório `e2e`, num run de head superado, fica num SHA que já
-    // não é o head do PR: o verde ali — ou o pulo lido como verde — não vale
-    // como medição de nada, e só pesa quando o sinal está errado (o PR entra
-    // com `e2e` satisfeito sem que parte nenhuma tenha rodado). Aqui o script
-    // do agregador é EXECUTADO, não lido: é a execução que devolve o `exit 1`.
     expect(workflow).toContain("HEAD_VELHO: ${{ needs.e2e-alcance.outputs.head_velho }}");
 
     const velho = rodarAgregador({
@@ -371,13 +262,6 @@ function scriptDoAgregador(): string {
 
 const AGREGADOR = scriptDoAgregador();
 
-/**
- * Roda o script do agregador com os `needs` que o job tem no CI. O script sai
- * com `exit` próprio, então o código é lido FORA de `if` (`spawnSync`, não um
- * `if` no bash): dentro da condição o `set -e` do subshell desligaria e a sonda
- * aceitaria tudo — o falso verde que `e2e-so-aceita-pulo-declarado.test.ts`
- * documenta em escala.
- */
 function rodarAgregador(env: Record<string, string>): { rc: number; saida: string } {
   const r = spawnSync("bash", ["-c", 'eval "$SCRIPT_DO_JOB"'], {
     encoding: "utf-8",

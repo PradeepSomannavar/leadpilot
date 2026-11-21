@@ -14,23 +14,6 @@ import {
   sql,
 } from "./gov-helpers";
 
-/**
- * Eixo 5 — Escopo de visualização (spec 13 §1; fecha em G4-01).
- * docs/specs/13-spec-governanca-atendimento.md — dor: '"select sem where":
- * atendente vê tudo; métricas sem filtro por responsável'. Matriz alvo §4
- * (agent = own*; visibility_mode em §3.5, default 'own_and_unassigned' — G1-06a).
- *
- * A RLS (migration 0035) aplica fn_can_view_conversation no SELECT de
- * conversations/messages: só o role `agent` é restrito por visibility_mode;
- * viewer/manager/admin seguem org-wide. Realtime (postgres_changes) HERDA esta
- * mesma policy de SELECT — a subscription do inbox não entrega conversa fora do
- * escopo (evidência: os counts=0 abaixo são exatamente o filtro que o Realtime
- * usa; ver hooks/inbox/useConversationsRealtime.ts).
- */
-
-// Fixtures locais deste arquivo — nunca mutam o GOV_ORG compartilhado (paralelo
-// com os outros gov-*.test.ts). Namespace ffffffff = exclusivo deste arquivo
-// (cccccccc/dddddddd/eeeeeeee já são usados por outros invariantes paralelos).
 const OWN_ORG = "ffffffff-0000-4000-8000-000000000001";
 const OWN_SESSION = "ffffffff-2222-4000-8000-000000000001";
 const OWN_CONTACT = "ffffffff-3333-4000-8000-000000000001";

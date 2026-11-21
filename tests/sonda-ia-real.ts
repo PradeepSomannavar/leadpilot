@@ -1,15 +1,3 @@
-/**
- * O ciclo inteiro com IA DE VERDADE, pela tela.
- *
- * Cadastra a credencial do provedor pelo formulário, valida, cria um agente,
- * liga capacidades, dispara um turno real e confere se o USO aparece no painel
- * que a W1 entregou. É a única prova que fecha a alça: configurei → a IA usou →
- * eu vejo.
- *
- * A chave vem de `OPENAI_API_KEY` no ambiente e NUNCA é impressa nem escrita em
- * arquivo. Rode assim:
- *   OPENAI_API_KEY=... npx tsx tests/tmp-ia-real.ts
- */
 import * as fs from "node:fs";
 import { chromium, type Page } from "@playwright/test";
 
@@ -81,11 +69,6 @@ async function main(): Promise<void> {
   const campoRotulo = p.locator("#cred-label");
   await campoRotulo.waitFor({ state: "visible", timeout: 15_000 });
   await campoRotulo.fill(rotulo);
-  // O gatilho do provider neste diálogo é `#cred-provider`, não `#provider`
-  // (esse é o do formulário de agente). Errar o id não quebra o teste: ele
-  // simplesmente não troca nada, o provider fica no default `anthropic`, e a
-  // chave da OpenAI é validada contra a Anthropic — 401, que lê como "a chave
-  // do usuário não presta". Foi exatamente o que aconteceu na primeira volta.
   const gatilhoProvider = p.locator("#cred-provider");
   await gatilhoProvider.waitFor({ state: "visible", timeout: 15_000 });
   await gatilhoProvider.click();

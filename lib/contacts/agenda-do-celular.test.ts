@@ -1,11 +1,3 @@
-/**
- * "Sincronizar agenda do celular" (#2736) — o serviço, com dublês nas duas
- * fronteiras (transporte do canal e banco). O que se prova aqui é a régua que a
- * tela promete: quem NÃO está salvo na agenda não entra, número já cadastrado
- * não vira duplicata (nem o de 12 dígitos achando o de 13), a paginação anda
- * até a página curta, os dois tetos cortam com `truncado` e a falha de um
- * contato não mata o lote.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
@@ -64,9 +56,6 @@ function fakeDeps(opcoes: {
       upserts.push(e);
       if (opcoes.falhaUpsertEm?.includes(e.telefone)) throw new Error("rpc indisponível");
       if (opcoes.upsertNulo) return null;
-      // A RPC grava de verdade: o telefone criado EXISTE no próximo clique.
-      // Sem isto o dublê mentiria que todo clique reencontra um banco vazio, e
-      // a retomada (que depende de "já existente" ser barato) não seria medida.
       for (const v of phoneLookupVariants(e.telefone)) variantesNoBanco.add(v);
       return `contato-${upserts.length}`;
     },
@@ -99,14 +88,6 @@ async function sincronizar(f: ReturnType<typeof fakeDeps>, offset = 0) {
   });
 }
 
-/**
- * O item CRU do `GET /api/contacts/all` no motor NOWEB (o padrão do kit):
- * o `toWAContact` de lá monta `{id, lid, name, notify, verifiedName, imgUrl,
- * status}` — SEM `isMyContact`. Aqui ele é normalizado como o cliente faz:
- * `name` e `pushname` (o cliente lê `pushname`/`pushName`), e o marcador
- * ausente vira `null` (`c.isMyContact ?? null`). O `notify` do NOWEB é o
- * apelido do PERFIL — mesmo papel do `pushname`, e NÃO é prova de agenda.
- */
 function doNoweb(cru: {
   id: string;
   lid?: string;
@@ -276,9 +257,6 @@ describe("sincronizarAgendaDoCelular", () => {
   });
 
   it("o nono dígito conta: agenda de 12 dígitos acha o contato canônico de 13", async () => {
-    // O aparelho salvou o número SEM o 9 (12 dígitos: 55 31 9999 0001); o CRM
-    // guarda a forma canônica COM o 9 (55 31 9 9999 0001) — mesma pessoa, e a
-    // régua de variantes é o que faz os dois lados se encontrarem.
     const f = fakeDeps({
       paginas: [[agenda("553199990001@c.us")]],
       existentes: ["+5531999990001"],
@@ -334,9 +312,6 @@ describe("sincronizarAgendaDoCelular", () => {
 
   it("agenda dublê de 1.500 salvos: cada clique retoma no anterior, os 1.500 entram e o último fecha sem truncado", async () => {
     const TOTAL = 1500;
-    // A agenda do aparelho: 15 páginas de 100, todas SALVAS e com WhatsApp. É a
-    // agenda que o mantenedor mediu em 16/10 — quatro cliques importavam
-    // 500, 500, 0 e 0, e os 500 depois do milésimo nunca entravam.
     const paginas = Array.from({ length: TOTAL / TAMANHO_DA_PAGINA }, (_, p) =>
       Array.from({ length: TAMANHO_DA_PAGINA }, (_, i) =>
         agenda(`5511${String(p * TAMANHO_DA_PAGINA + i).padStart(8, "0")}@c.us`),

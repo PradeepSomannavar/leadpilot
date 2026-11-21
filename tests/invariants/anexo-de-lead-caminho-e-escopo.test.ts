@@ -1,20 +1,3 @@
-/**
- * ANEXOS DE NEGÓCIO (#3229) — o caminho do arquivo e o escopo do negócio pai,
- * contra o Postgres de verdade.
- *
- * As rotas de mídia e de remoção falam com o Storage pelo cliente admin; o
- * banco é quem garante que cada linha só aponta para o que é dela:
- *   - `storage_path` preso a `{org}/leads/{lead}/{campo}/{arquivo}` da PRÓPRIA
- *     linha (outra organização, outro negócio e segmento de escape recusados);
- *   - `storage_path` não muda depois de gravado, para nenhum escritor;
- *   - leitura e escrita seguem a visibilidade do negócio pai (escopo "só os
- *     seus" não alcança anexo de negócio de colega);
- *   - reaplicar o bloco do baseline (o `update.sh`) remove as policies com os
- *     nomes antigos — permissivas somam, e uma esquecida reabriria a escrita.
- *
- * O resto (isolamento por organização, papel, poda) está em
- * `anexo-de-lead-isolamento-e-poda.test.ts`.
- */
 import { readFileSync } from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 

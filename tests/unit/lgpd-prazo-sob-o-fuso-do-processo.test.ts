@@ -1,34 +1,3 @@
-/**
- * O dia do prazo é o mesmo em QUALQUER fuso — inclusive no da leitura a LESTE
- * de UTC, que hoje acerta por acaso.
- *
- * ═══ O QUE FALTAVA PROVAR (e por que este arquivo existe) ═══
- *
- * `tests/unit/lgpd-prazo-e-dia-civil.test.ts` prova a REGRA (o que a tela e o
- * e-mail devem mostrar a partir de `due_at`) e a LISTA de quem a obedece. O que
- * ela não prova é que a regra sobreviva a quem EXECUTA: `pnpm test:unit` é
- * `vitest run` sem `TZ` nenhum (ver `package.json`), então tudo roda no fuso da
- * máquina — UTC no CI, `America/Sao_Paulo` num notebook brasileiro.
- *
- * É uma régua dependente do ambiente disfarçada de régua. Se um dia a leitura
- * trocar os getters UTC pelos locais (`getFullYear()` no lugar de
- * `getUTCFullYear()`), o CI em UTC continua VERDE — o fuso local dele é o eixo
- * certo por acaso — e só quem roda a oeste de UTC vê o prazo andar um dia.
- * Exatamente o defeito do #2100, desta vez dentro da própria suíte.
- *
- * Este arquivo fixa o fuso ANTES de ler, nos dois extremos do mapa (a oeste e a
- * leste de UTC) e no próprio UTC, e afirma três coisas:
- *
- * 1. o processo realmente está no fuso pedido — canário, sem o qual nada aqui
- *    provaria nada;
- * 2. as TRÊS bordas do prazo (véspera, dia do prazo, dia seguinte) dão o MESMO
- *    valor nos três fusos;
- * 3. e os valores são os concretos esperados — porque "iguais entre si" também
- *    se alcança errando igual nos três.
- *
- * A borda da véspera é a da issue: `2026-10-05T00:30Z` são 21:30 de 04/10 em
- * São Paulo, e a lista não pode dizer "Vencido" ali.
- */
 
 import { describe, expect, it } from "vitest";
 
@@ -49,11 +18,6 @@ const FUSOS = ["America/Sao_Paulo", "UTC", "Africa/Luanda"] as const;
 
 const TZ_ORIGINAL = process.env.TZ;
 
-/**
- * Lê dentro de `fuso`, e devolve o processo como estava — sempre, inclusive
- * quando a leitura lança. Um `TZ` vazando para os testes seguintes do mesmo
- * worker seria um vermelho futuro sem culpado.
- */
 function emFuso<T>(fuso: string, leitura: () => T): T {
   process.env.TZ = fuso;
   try {
@@ -100,12 +64,6 @@ type Leitura = {
   colunaOrg: { label: string; urgent: boolean };
 };
 
-/**
- * Tudo o que as superfícies de `due_at` mostram, para UM `agora`, lido dentro
- * do fuso corrente do processo. `computeDueAt` entra de propósito: é o ESCRITOR
- * da coluna, e um escritor que contasse o dia no eixo local gravaria outro dia
- * para o mesmo recebimento.
- */
 function leituraEm(agora: Date): Leitura {
   const prazo = computeDueAt(new Date(RECEBIDO), 15);
   const iso = prazo.toISOString();
@@ -124,15 +82,6 @@ function leituraEm(agora: Date): Leitura {
   };
 }
 
-/**
- * As três bordas, POR NOME e não em array.
- *
- * Nomeadas porque o `tsc` do repositório tem `noUncheckedIndexedAccess`: um
- * array destructurado devolve `Leitura | undefined`, e as 26 asserções logo
- * abaixo ficariam todas `possibly undefined`. O objeto devolve o tipo exato, e
- * a ordem das chaves continua estável — é ela que o caso "dão o MESMO valor"
- * compara por `JSON.stringify`.
- */
 function asTresBordas(): {
   vespera: Leitura;
   diaDoPrazoAgora: Leitura;
@@ -147,10 +96,6 @@ function asTresBordas(): {
 
 describe("a leitura do prazo não muda com o fuso do processo", () => {
   it("o canário: o processo realmente está no fuso pedido, senão nada aqui prova nada", () => {
-    // `process.env.TZ` só vale se o Node o respeitar em tempo de execução. Se
-    // um dia ele passar a ignorar a troca, os testes de baixo continuariam
-    // passando — e é exatamente esse verde-que-não-prova-nada que este canário
-    // existe para derrubar.
     const meiaNoiteUtc = new Date("2026-10-05T00:00:00.000Z");
     expect(emFuso("America/Sao_Paulo", () => meiaNoiteUtc.getHours())).toBe(21);
     expect(emFuso("UTC", () => meiaNoiteUtc.getHours())).toBe(0);

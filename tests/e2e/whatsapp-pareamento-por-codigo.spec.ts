@@ -1,20 +1,3 @@
-/**
- * CONECTAR O WHATSAPP POR CÓDIGO DE PAREAMENTO, PELA TELA (#963, fatia A).
- *
- * Conectar o número é a primeira impressão do produto, e o código é o caminho
- * de quem não consegue apontar a câmera para a tela (o computador É o celular,
- * ou a câmera não lê). Os testes de componente e de rota provam cada peça; este
- * prova a jornada inteira num navegador real, contra o app de produção, o banco
- * do baseline e um WAHA falso que responde no endereço que o `.env.e2e` já usa.
- *
- * O WAHA falso guarda ESTADO: `stop` deixa a sessão STOPPED, `start` a leva a
- * SCAN_QR_CODE — o estado em que o pareamento é permitido. A rota de pareamento
- * recusa sessão em qualquer outro estado, então um falso que respondesse
- * SCAN_QR_CODE sempre esconderia justamente a guarda que importa.
- *
- * Organização e administrador próprios, apagados no fim: pedir código num canal
- * da organização compartilhada do CI deixaria rastro nas outras specs.
- */
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
@@ -148,9 +131,6 @@ test("o código aparece; expirar o QR sem parear libera a vaga e permite retomar
     mkdirSync(EVIDENCIA, { recursive: true });
     await page.screenshot({ path: `${EVIDENCIA}/codigo-na-tela.png`, fullPage: true });
 
-    // O que saiu para o transporte: o telefone só com dígitos, na sessão DESTE
-    // canal — e uma vez só (o clique não pode virar dois códigos, que se
-    // invalidariam um ao outro no celular).
     expect(pedidosDeCodigo).toEqual([
       {
         caminho: `/api/${sessao}/auth/request-code`,

@@ -1,26 +1,3 @@
-/**
- * Sonda do orquestrador — o item ambíguo se anuncia em pt-BR na caixa de avisos?
- *
- * O bloco da Wave 4 que criou o kind `next_action_ambiguous` foi provado no
- * banco (o item nasce, deduplicado) e nunca foi OLHADO na tela. Ao conferir os
- * rótulos achei o defeito: `KIND_LABEL` era `Record<string, string>` — um tipo
- * que aceita qualquer chave e **não exige nenhuma** —, então o kind novo caía
- * no genérico "Aviso do assistente". Um item cuja razão de existir é pedir uma
- * escolha chegava ao usuário sem dizer de quê. Falha macia: a tela parece certa.
- *
- * Esta sonda fecha a corrente inteira com o código de produção:
- *   empate real no banco → GET do board (rota real) detecta e cria o item
- *   → caixa de avisos mostra o rótulo específico.
- *
- * ⚠️ ELA ESCREVE E DESFAZ. Cria um SEGUNDO negócio aberto para um contato que
- * já tem próxima ação, empatado no mesmo instante de atividade — é a única
- * condição em que `resolveActiveLeadForContact` se recusa a adivinhar. Sem o
- * desfazer, um contato real do banco compartilhado ficaria com um negócio
- * fantasma e um aviso perpétuo (a lição da sonda de veto, que contaminou uma
- * timeline real por não limpar).
- *
- * Run: E2E_PORT=3020 npx tsx tests/sonda-ambiguo-na-caixa.ts
- */
 import { randomUUID } from "node:crypto";
 
 import { chromium } from "@playwright/test";
@@ -90,17 +67,6 @@ async function main(): Promise<void> {
     leadFantasma = criados[0]!.id as string;
     console.info(`empate criado: negócio fantasma ${leadFantasma} ao lado de ${alvo.lead_id}`);
 
-    // LEITURA "ANTES" — a procedência do item, não só a existência dele.
-    //
-    // Furo achado pelo @QAVivo atacando esta sonda: a versão anterior contava os
-    // itens SÓ DEPOIS de abrir o board. Ele plantou um aviso à mão, sem empate
-    // nenhum e sem rodar uma linha de código de produção, e as quatro asserções
-    // fecharam 4/4. A sonda provava a tela e MENTIA SOBRE A ORIGEM — exatamente
-    // o que está escrito, em português, no topo de `sonda-veto-na-tela.ts`, e
-    // que eu repeti num arquivo novo.
-    //
-    // Guardar os ids de antes torna o veredito uma DIFERENÇA: o que a sonda
-    // afirma é que o board CRIOU este item agora, não que ele existe.
     const { rows: antesRows } = await pool.query(
       `select id from agent_inbox_items
         where organization_id = $1 and kind = 'next_action_ambiguous' and ref_id = $2`,
@@ -131,11 +97,6 @@ async function main(): Promise<void> {
 
     await page.goto(`${BASE}/app/ai/inbox`, { waitUntil: "networkidle" });
 
-    // A asserção é ESCOPADA à linha deste item, e a primeira versão não era:
-    // perguntei se "Aviso do assistente" aparecia em qualquer lugar da página e
-    // reprovei o produto por um acerto dele — o kind `other` renderiza esse
-    // genérico porque é literalmente o que ele significa, e havia dois abertos.
-    // Propriedade local se mede no elemento local.
     const linha = page
       .locator('[data-testid="inbox-item"]')
       .filter({ hasText: "A IA propôs uma próxima ação" });
@@ -145,10 +106,6 @@ async function main(): Promise<void> {
     await shotPage(page, `wave-4-ambiguo-na-caixa${SUFIXO}.png`);
     await browser.close();
 
-    // `antes.size === 0` entra na decisão de propósito: se já houvesse um aviso
-    // aberto para este contato, a dedup do board impediria o nascimento e a
-    // sonda mediria um item que não é dela. Melhor recusar o cenário do que
-    // emitir veredito sobre matéria-prima contaminada.
     const nasceu = antes.size === 0 && novos.length === 1 && naTela === 1;
     const rotulado = /Próxima ação sem negócio definido/.test(texto);
     const semGenerico = !/Aviso do assistente/.test(texto);
@@ -168,9 +125,6 @@ async function main(): Promise<void> {
     if (leadFantasma) {
       await pool.query(`delete from crm_lead_activities where lead_id = $1`, [leadFantasma]);
       await pool.query(`delete from crm_leads where id = $1`, [leadFantasma]);
-      // Apaga por ID, e só os desta execução. A versão anterior apagava TODOS os
-      // avisos deste tipo do contato — se um já existisse antes, a sonda o
-      // destruiria de brinde. Limpeza também precisa de procedência.
       const { rowCount } = avisosDesteRun.length
         ? await pool.query(`delete from agent_inbox_items where id = any($1::uuid[])`, [
             avisosDesteRun,

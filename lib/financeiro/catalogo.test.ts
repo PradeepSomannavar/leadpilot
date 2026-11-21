@@ -1,17 +1,3 @@
-/**
- * O que cada entidade do catálogo financeiro aceita — e o que recusa.
- *
- * Os dois casos que importam são recusas, e as duas vêm de defeitos MEDIDOS no
- * sistema de origem:
- *
- * 1. plano de contas sem direção. Lá, as 17 linhas eram todas `debito` —
- *    inclusive "Serviços" e "Comissão", que são coisas opostas. Um campo que
- *    existe e não distingue nada é pior que campo nenhum, porque dá a impressão
- *    de que alguém classificou.
- * 2. saldo inicial negativo PERMITIDO. Parece erro e não é: conta pode começar
- *    negativa (cheque especial, fatura aberta), e recusar obrigaria quem tem a
- *    mentir no cadastro.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -29,10 +15,6 @@ describe("conta", () => {
   it("nasce em caixa e sem saldo quando não se diz nada — e SEM moeda", () => {
     const r = contaSchema.parse({ name: "Cash" });
     expect(r).toMatchObject({ kind: "cash", opening_balance_cents: 0 });
-    // A moeda saiu do schema no #3379: quem a resolve é o SERVIDOR
-    // (`moedaDaOrganizacao`), a partir de `organizations.currency`. Um default
-    // aqui era o defeito — a conta de organização em dólar nascia em real sem
-    // ninguém ter escrito isso.
     expect(r).not.toHaveProperty("currency");
   });
 
@@ -72,9 +54,6 @@ describe("forma de pagamento", () => {
 
 describe("plano de contas", () => {
   it("EXIGE direção — sem default", () => {
-    // O sistema de origem tinha as 17 linhas como 'debito', inclusive
-    // "Serviços" e "Comissão". Um default aqui reproduziria isso, porque quem
-    // cadastra depressa aceita o que vem.
     expect(planoDeContaSchema.safeParse({ name: "Serviços" }).success).toBe(false);
     expect(planoDeContaSchema.safeParse({ name: "Serviços", direction: "in" }).success).toBe(true);
     expect(planoDeContaSchema.safeParse({ name: "Commission", direction: "out" }).success).toBe(true);
@@ -112,10 +91,6 @@ describe("o mapa de entidades", () => {
 
 describe("a edição (PATCH) — lerAlteracao", () => {
   it("toda entidade lê um corpo parcial sem lançar, e devolve SÓ a chave que veio", () => {
-    // Duas falhas medidas na rota que já existia: `.partial()` sobre a regra de
-    // comissão (que tem `.refine`) LANÇAVA no zod 4 — 500 sempre —, e na conta o
-    // `.partial()` aplicava os defaults às chaves ausentes, então editar o nome
-    // zerava o saldo inicial e voltava a moeda para BRL.
     for (const chave of Object.keys(ENTIDADES_DO_CATALOGO)) {
       const k = chave as keyof typeof ENTIDADES_DO_CATALOGO;
       const r = lerAlteracao(k, { name: "New name" });

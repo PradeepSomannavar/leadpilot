@@ -2,30 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * EDITAR UM ITEM DO CATÁLOGO SEM DESATIVAR E CRIAR OUTRO (#2641).
- *
- * Em Configurações › Financeiro cada item só tinha "Desativar": para corrigir
- * um nome digitado errado ou uma conta de destino errada era preciso
- * desativar e cadastrar de novo, e o catálogo acumulava duplicata inativa.
- * A rota PATCH `/api/v1/financeiro/catalogo/[tipo]` já existia — quem não a
- * chamava era a TELA.
- *
- * O que este arquivo mede, cada caso com a mesma régua da criação:
- *
- *   1. clicar em Editar num item existente preenche o formulário da SEÇÃO com
- *      o item e o Salvar chama o PATCH com o mesmo corpo da criação + o id;
- *   2. nada de DELETE nem POST — a edição não pode virar desativar-e-recriar;
- *   3. a validação da edição é a da criação: nome de 1 letra deixa o Salvar
- *      desabilitado;
- *   4. controle: sem papel manager (podeEditar=false) não há Editar — como
- *      não há Desativar. Ele passa também no código anterior, de propósito:
- *      é a régua de permissão, não a do defeito;
- *   5. as cinco listas (contas, formas de pagamento, plano de contas, regras
- *      de comissão e recorrencias) — todas caíam juntas, porque todas tinham
- *      só `aoRemover`/`onInativar`.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({

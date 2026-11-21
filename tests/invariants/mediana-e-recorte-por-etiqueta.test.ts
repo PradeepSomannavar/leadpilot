@@ -4,49 +4,12 @@ import { mediana } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
 
 import { sql } from "./gov-helpers";
 
-/**
- * #3212 — a MEDIANA da 1ª resposta e o RECORTE por ETIQUETA DO CONTATO, contra
- * o banco REAL do baseline (o que nenhum teste de texto alcança).
- *
- * Três provas, e uma delas é a que a issue pede explicitamente:
- *
- *   1. **A MÉDIA NÃO MUDOU.** A função nova e a régua de referência
- *      (`ref_fn_attendant_metrics`, criada aqui com o corpo de `origin/main`)
- *      devolvem a MESMA média, para o mesmo recorte e o mesmo atendente. A
- *      mediana entra como campo NOVO — a referência não tem esse campo, e é
- *      isso que prova que ele nasceu nesta migration, não que já existia.
- *
- *   2. **A MEDIANA é a do módulo puro.** `mediana()` de
- *      `lib/metrics/mediana-e-recorte-por-etiqueta.ts` e o
- *      `percentile_cont(0.5)` do Postgres são postos lado a lado sobre a MESMA
- *      amostra: 60/120/180/300/600/900 s. Se as duas réguas divergirem — o
- *      caminho por onde uma "segunda versão da verdade" entra —, é aqui.
- *
- *   3. **O RECORTE por etiqueta tira da conta o que tem de tirar.** Dois
- *      contatos carregam a etiqueta, um deles com ` Fornecedor ` (espaço e
- *      caixa do jeito que o operador digitou): os dois saem — a normalização
- *      `lower(btrim(...))` é a mesma do par TS. E o total excluído é DECLARADO.
- *
- * E o não-caso, medido junto: atendente com conversa contada mas SEM par
- * válido devolve mediana `null` — NUNCA `0`, que diria "respondeu na hora zero".
- *
- * Namespace c3212… (exclusivo deste arquivo). Sem PII: @invariant.test.
- * Timestamps LITERAIS para agregações determinísticas.
- */
-
 const ORG = "c3212000-0000-4000-8000-000000000001";
 const AGENT = "c3212111-0000-4000-8000-000000000001";
 const OUTRO = "c3212111-0000-4000-8000-000000000002";
 const MANAGER = "c3212111-0000-4000-8000-000000000003";
 const SESSION = "c3212222-0000-4000-8000-000000000001";
 
-/**
- * UM CONTATO POR CONVERSA: `uniq_conversations_1to1_per_contact_session` recusa
- * duas conversas do MESMO contato na MESMA sessão (medido: com dois contatos só o
- * `insert` caía nessa constraint e o arquivo inteiro virava SKIP — verde sem
- * medir nada, o pior dos mundos). Dois destes contatos carregam a etiqueta — um
- * deles com espaço e caixa do jeito que o operador digita.
- */
 const CT_60 = "c3212444-0000-4000-8000-000000000001";
 const CT_120 = "c3212444-0000-4000-8000-000000000002";
 const CT_180 = "c3212444-0000-4000-8000-000000000003";
@@ -68,11 +31,6 @@ const CV_OUTRO_BOT = "c3212555-0000-4000-8000-000000000007";
 const DE = "2026-07-15T00:00:00+00";
 const ATE = "2026-07-16T00:00:00+00";
 
-/**
- * A RÉGUA DE REFERÊNCIA — o corpo de `fn_attendant_metrics` em `origin/main`
- * (0037/0235/0266/0596), sem a mediana e sem o recorte por etiqueta. É a
- * comparação que a issue pede: a média tem de ser a MESMA.
- */
 const REF_ATENDENTES = `
 create or replace function public.ref_fn_attendant_metrics(
   p_org uuid, p_from timestamptz, p_to timestamptz, p_owner uuid default null
@@ -248,11 +206,6 @@ function como(actor: string): string {
     do $c$ begin perform set_config('request.jwt.claims', '{"sub":"${actor}"}', false); end $c$;`;
 }
 
-/**
- * A linha do atendente na saída da função — `null` quando ele não aparece.
- * `alvo` é QUEM a linha procurada representa (por padrão, o próprio `owner`) —
- * antes ele era o AGENT fixo, e a linha do OUTRO nunca era encontrada.
- */
 function linhaDe(
   func: string,
   owner: string | null,
@@ -274,9 +227,6 @@ function linhaDe(
         where x ->> 'user_id' = '${alvo}'),
       'NULO');
   `);
-  // O psql com `-tA` imprime o command tag das instruções anteriores ("SET",
-  // "DO"): o valor do SELECT é a ÚLTIMA linha não vazia — pegar a PRIMEIRA
-  // devolveria "SET" e o JSON.parse estourava.
   const linhas = out
     .split("\n")
     .map((l) => l.trim())

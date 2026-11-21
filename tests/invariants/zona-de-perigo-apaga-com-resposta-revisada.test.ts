@@ -2,28 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * A ZONA DE PERIGO APAGA UMA ORGANIZAÇÃO QUE JÁ ENVIOU RESPOSTA REVISADA.
- *
- * O defeito (issue #949) não dava erro: `ai_reply_drafts.message_id` nasceu na
- * 0227 sem ação de exclusão, então o PRIMEIRO delete da Zona de perigo
- * (`messages`, a primeira raiz de `RAIZES_DO_APAGAMENTO`) era recusado pelo
- * banco com `23503 ... violates foreign key constraint
- * "ai_reply_drafts_message_id_fkey"` — e o operador via o reset falhar sem
- * causa visível, com NADA apagado.
- *
- * As duas metades importam igualmente, e é por isso que este arquivo tem os
- * dois sentidos:
- *   1. apagar a organização leva a resposta revisada junto (o que a tela
- *      promete);
- *   2. apagar uma MENSAGEM por motivo alheio à resposta (o eco do gateway em
- *      `fn_*` no baseline, a exclusão de mensagem avulsa pela UI) NÃO pode
- *      levar a resposta — `on delete cascade` passaria no caso 1 e apagaria
- *      histórico por causa de um ponteiro no caso 2. É a doutrina escrita na
- *      irmã de `messages.reply_to_message_id` (v. 14759 do baseline): "apagar
- *      a citada não pode levar junto a resposta, que é conteúdo próprio".
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;
@@ -88,9 +66,6 @@ function semear(org: string, tag: string): Semente {
       on conflict (id) do nothing;
   `);
 
-  // Mensagem + rascunho revisado com a fronteira canônica que a 0227 exige
-  // como NOT NULL, no formato de tests/invariants/rls-isolation.test.ts
-  // (fn_service_begin dá o jsonb; a mensagem é inserida por nós, como lá).
   const boundary = sql(`select public.fn_service_begin('${org}', '${s.contato}')::text;`);
 
   sql(`
@@ -104,9 +79,6 @@ function semear(org: string, tag: string): Semente {
       where organization_id = '${org}' and id = '${s.agente}';
   `);
 
-  // Duas mensagens: uma é a que a resposta revisada usa (`message_id`), a
-  // outra representa o eco do aparelho do operador que o gateway apaga por
-  // deduplicação (v. `fn_reply_record_receipt`, baseline 21770).
   sql(`
     insert into public.messages (id, organization_id, conversation_id, channel_session_id, contact_id, type, direction, body)
       values ('${s.msgAlvo}', '${org}', '${s.conversa}', '${s.sess}', '${s.contato}', 'text', 'outbound', 'resposta enviada'),
@@ -157,10 +129,6 @@ describe("apagar dados operacionais alcança quem já enviou resposta revisada",
   });
 
   it("apagar a MENSAGEM por motivo alheio à resposta NÃO leva a resposta revisada", () => {
-    // O caminho de deduplicação de eco do gateway (v. 21770 do baseline) e a
-    // exclusão de mensagem avulsa pela UI apagam `messages` sem relação com a
-    // resposta. Com `on delete cascade` este `it` seria o vermelho: sobraria
-    // zero. Com `set null`, some o ponteiro e fica o conteúdo.
     sql(`delete from public.messages where organization_id = '${ORG}' and id = '${A.msgEco}';`);
     expect(contar(ORG, "ai_reply_drafts")).toBe(2);
     expect(
@@ -174,12 +142,6 @@ describe("apagar dados operacionais alcança quem já enviou resposta revisada",
   });
 
   it("a Zona de perigo apaga as raízes (sem propostas, fora do escopo deste arquivo) e a resposta revisada vai junto", () => {
-    // A MESMA ordem de `lib/settings/apagar-dados-operacionais.ts`, sem a raiz
-    // `crm_proposals` — o que o reset faz com a pasta de PDFs no bucket e com
-    // as linhas de proposta é de outro arquivo (`proposta-contador-sobrevive-ao-
-    // apagamento.test.ts` e a unidade de `zona-de-perigo-apaga-so-a-propria-org`).
-    // A primeira linha é a que a issue #949 relata recusada pelo banco (23503)
-    // quando existia rascunho apontando para a mensagem.
     sql(`delete from public.messages where organization_id = '${ORG}';`);
     sql(`delete from public.conversations where organization_id = '${ORG}';`);
     sql(`delete from public.calendar_appointments where organization_id = '${ORG}';`);

@@ -1,27 +1,3 @@
-/**
- * #3643 — o clone nasce na ETAPA que quem leva o negócio escolheu.
- *
- * O diálogo "Levar para outro funil" passou a ter seletor de etapa, que manda
- * `stage_id` no corpo do `POST /api/v1/leads/[id]/clone` (a rota já o aceitava;
- * o que faltava era quem o enviasse e um teste da rota). Quem prova que
- * a escolha CHEGA ao negócio criado é este arquivo, e ele roda a ROTA de
- * verdade (auth, Supabase e os dois efeitos de escrita dublados):
- *
- *  1. `stage_id` informado é a etapa do clone — e o `createLeadHandler` recebe
- *     esse id, que é quem grava (`montaPayloadDoClone`);
- *  2. sem `stage_id` nada muda: a primeira etapa ABERTA do destino recebe o
- *     negócio (a de menor `position`; ganho/perda ficam de fora) — é o default
- *     que a issue manda preservar;
- *  3. `stage_id` de OUTRO funil é recusado no SERVIDOR com 422
- *     `stage_pipeline_mismatch`, e nenhuma escrita acontece — o filtro do
- *     cliente não é a garantia, só a conveniência;
- *  4. etapa de fechamento é recusada com 422 `stage_destino_terminal` — a mesma
- *     régua, do lado de quem decide.
- *
- * Sabotagem: a remoção do `stage_id` do corpo é medida no diálogo
- * (`MoveToOtherPipelineDialog.test.tsx`); aqui ela derruba o caso 1, porque a
- * rota recebe o corpo sem a chave e cai no default.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -127,16 +103,6 @@ interface Escrita {
   linha: Record<string, unknown>;
 }
 
-/**
- * Supabase de mentira, encadeável, respondendo por TABELA + COLUNAS.
- *
- * As duas leituras de `crm_leads` se distinguem pela ORDEM (a primeira é a
- * origem; a segunda é o `update(...).select("*")` que grava `movido_para`), e
- * as de `crm_pipelines` pelo conjunto de colunas (`id, name` = destino;
- * `settings, name` = origem; `settings` = a régua de campos exigidos do
- * destino). Toda escrita é registrada em `escritas` — é a asserção de
- * "nada foi gravado" nas recusas.
- */
 function clienteFake(): { cliente: never; escritas: Escrita[] } {
   const escritas: Escrita[] = [];
   const chamadas: Record<string, number> = {};

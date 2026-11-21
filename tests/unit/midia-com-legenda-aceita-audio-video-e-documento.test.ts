@@ -1,28 +1,3 @@
-/**
- * ÁUDIO, VÍDEO E DOCUMENTO NAS AUTOMAÇÕES E NO FOLLOW-UP (#2972).
- *
- * ═══ O que este arquivo prova ═══
- *
- * A régua de tipo do passo automático (`classificarMidiaComLegenda`,
- * `lib/messaging/media/midia-com-legenda.ts`) deixou de recusar tudo o que não
- * fosse imagem ou PDF. Este arquivo mede os três contratos que a issue pede, e
- * nos TRÊS níveis em que eles podem quebrar:
- *
- *  1. a CLASSIFICAÇÃO — áudio vira `audio`, vídeo vira `video`, planilha/docx
- *     vira `document`; imagem e PDF continuam como estavam;
- *  2. o ENDPOINT — quem traduz o tipo para o transporte é `wahaSendPlanFor`
- *     (`lib/waha/media-send.ts`), e é ele que manda áudio por `sendVoice` com
- *     `convert: true` (nota de voz), vídeo por `sendVideo` e documento por
- *     `sendFile`. Medir só o tipo seria não provar que o arquivo sai;
- *  3. a CADEIA — o passo da automação (`send_whatsapp_message`) chega ao
- *     `sendMessageHandler` com o `type` novo, o `media_url` e o texto como
- *     legenda; e a recusa fora da janela de 24 h continua valendo para os tipos
- *     novos (a cerca não foi afrouxada para caber o áudio).
- *
- * O "ANTES" de cada caso (o que a régua respondia com o recorte do #2734) está
- * na seção de sabotagem do PR: devolver a régua ao recorte antigo derruba os
- * casos de áudio, vídeo e documento deste arquivo, e nenhum dos de imagem/PDF.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";

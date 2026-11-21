@@ -1,16 +1,3 @@
-/**
- * Task 5 do seam de canais — a capability do canal desarma o anti-ban, e a
- * inaplicabilidade VAI PARA O TRACE (invariante 4 de
- * `docs/doctrine/restricao-de-canal.md`): `skipped: 'not_applicable'` nunca é um
- * `pass` silencioso, porque a diferença entre "não regrediu" e "consigo provar
- * que não regrediu" é exatamente essa linha em `before_send_traces`.
- *
- * O segundo bloco prova o invariante 3 pelo GATE (não só pelo motor): num canal
- * sem risco de ban, a CORTESIA (janela/domingo/fuso) continua armada. É o caso
- * que reprova a implementação óbvia — `if (!caps.banRisk) return { pass: true }`
- * antes de `decidePacing` — que apagaria o horário comercial junto com o
- * throttle e faria a IA acordar cliente às 3h.
- */
 import type pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -92,16 +79,6 @@ describe('gate de pacing respeita a capability do canal', () => {
   });
 });
 
-/**
- * A propagação. O veredito `skipped` só cumpre o invariante 4 se sobreviver ao
- * runner e chegar ao INSERT em `before_send_traces` — morrer no meio virando
- * `pass` seria falhar no propósito da task com os testes acima verdes.
- *
- * O provider ainda não vem do banco (`channel_sessions.provider` é da Task 6): o
- * ctx de produção fixa 'waha'. Para exercitar o ramo pelo caminho REAL, a cadeia
- * injetada delega ao `pacingGate` de verdade com o provider trocado — o que se
- * mede aqui é o runner e a escrita do trace, não um gate de mentira.
- */
 describe('o skipped do gate chega em before_send_traces', () => {
   it('a linha persistida traz verdict=skipped e code=not_applicable', async () => {
     const canalSemBan: Gate = {
@@ -140,21 +117,7 @@ describe('o skipped do gate chega em before_send_traces', () => {
     ]);
   });
 
-  /**
-   * Task 6 fechou a última suposição: o ctx de produção lê
-   * `channel_sessions.provider` (migration 0087) em vez de fixar 'waha'.
-   *
-   * O teste acima injeta um gate que TROCA o provider — ele mede o runner, não a
-   * origem do valor. Este mede a origem: a cadeia é o `pacingGate` REAL, sem
-   * injeção, e o único motivo de o veredito sair `skipped` é o banco ter
-   * respondido `meta_cloud`. Com o literal de volta no lugar da consulta, sai
-   * `pass` e isto fica vermelho.
-   */
   async function rodaComProviderNoBanco(provider: string) {
-    // O cap ESTOURADO é o que torna a origem do provider observável: em 'waha' o
-    // anti-ban veta; em 'meta_cloud' ele desarma e o envio passa. Dentro da janela
-    // comercial, para que a cortesia (que vale nos dois canais) não decida o
-    // desfecho e mascare a diferença.
     const client = {
       query: vi.fn(async (sql: string) => {
         const q = String(sql);
@@ -187,10 +150,6 @@ describe('o skipped do gate chega em before_send_traces', () => {
   }
 
   it('o provider do ctx sai de channel_sessions, não de literal', async () => {
-    // Sem injeção de gate: a cadeia é o `pacingGate` REAL, e a ÚNICA variável
-    // entre as duas rodadas é a linha que o banco devolve. Com o literal de volta
-    // no lugar da consulta, as duas rodadas dariam o mesmo desfecho e o par abaixo
-    // ficaria vermelho.
     const meta = await rodaComProviderNoBanco('meta_cloud');
     expect(meta.status).toBe('sent');
     expect(meta.trace).toEqual([{ gate: 'pacing', verdict: 'skipped', code: 'not_applicable' }]);

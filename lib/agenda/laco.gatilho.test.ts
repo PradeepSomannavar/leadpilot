@@ -1,12 +1,3 @@
-/**
- * O gatilho de automação que cada transição da agenda emite.
- *
- * O caso que justifica o arquivo é o terceiro: `pending → confirmed` devolve
- * `null` na timeline e um gatilho AQUI. Reaproveitar `atividadeDaTransicao`
- * para as duas perguntas é a simplificação óbvia e errada — apagaria justamente
- * o momento em que o horário deixa de ser pedido e vira compromisso, que é o
- * gancho de "avise a cliente que está confirmado".
- */
 import { describe, expect, it } from "vitest";
 
 import { atividadeDaTransicao, gatilhoDaTransicao } from "./laco";
@@ -34,10 +25,6 @@ describe("gatilhoDaTransicao", () => {
   });
 
   it("compareceu e faltou emitem os SEUS — uma vez cada (#1612)", () => {
-    // Dois eventos para o mesmo fato SÓ fariam a regra rodar duas vezes se ela
-    // pudesse assinar os dois; não pode, um gatilho por evento. O que a issue
-    // pedia era justamente estes dois, e a fonte deles é a TRANSIÇÃO —
-    // `appointment.outcome_confirmed` (o outro emissor) só nasce para falta.
     expect(gatilhoDaTransicao("confirmed", "completed")).toBe("appointment.completed");
     expect(gatilhoDaTransicao("confirmed", "no_show")).toBe("appointment.no_show");
     // Do PENDENTE também: compromisso que passou sem confirmação e foi

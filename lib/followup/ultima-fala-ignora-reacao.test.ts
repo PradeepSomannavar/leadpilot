@@ -3,16 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { createSupabaseAdminClient } from "@/lib/followup/engine";
 
-/**
- * #2815 — a reação (👍) é uma linha `messages` inbound com `body` nulo. O
- * `loadLastInboundBody` do cron de follow-up lia "a última inbound" sem olhar o
- * `type`, então um 👍 depois de um "SIM" devolvia `null` e o `match_reply` não
- * casava a resposta. O irmão em SQL (`createPgAdminClient`) é medido em banco
- * real em `tests/invariants/reacao-nao-passa-pelos-gatilhos.test.ts`.
- *
- * O fake aplica os filtros que o adaptador encadeia sobre linhas em memória —
- * o que se mede é o resultado, não a lista de chamadas.
- */
 type Linha = Record<string, unknown>;
 
 function fakeAdmin(tabelas: Record<string, Linha[]>): SupabaseClient {

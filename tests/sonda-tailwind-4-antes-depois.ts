@@ -1,26 +1,3 @@
-/**
- * ANTES/DEPOIS da migração Tailwind 3 → 4 — o item 3 do aceite da issue #239.
- *
- * Sobe as DUAS versões contra o MESMO banco fresco e compara, tela a tela:
- *
- *  a) **Diferença semântica** — para cada elemento, casado pelo caminho
- *     estrutural no DOM (e não pelo `className`, que a migração renomeou), lê o
- *     estilo COMPUTADO dos dois lados e reporta o que mudou. É a medida que
- *     responde "o que exatamente ficou diferente", que screenshot nenhum
- *     responde.
- *  b) **Tamanho da página** — a altura do PNG, que denuncia mudança de
- *     espaçamento acumulada mesmo quando nenhum elemento isolado chama atenção.
- *  c) Os PNGs pareados, para o humano olhar.
- *
- * Por que casar por caminho estrutural: a migração trocou `rounded` →
- * `rounded-md`, `outline-none` → `outline-hidden` e `flex-shrink-0` →
- * `shrink-0`. Casar por classe daria zero pares nesses elementos — justamente
- * os que mais interessam.
- *
- * Uso: com as duas versões de pé (v3 em :3002, v4 em :3001) contra o mesmo
- * Supabase local,
- *   set -a; . ./.env.e2e; set +a && pnpm exec tsx tests/sonda-tailwind-4-antes-depois.ts
- */
 import { chromium, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
@@ -54,9 +31,6 @@ type Retrato = Record<string, Record<string, string>>;
 async function retratoDaTela(page: Page): Promise<Retrato> {
   return page.evaluate((props) => {
     const saida: Record<string, Record<string, string>> = {};
-    // Caminho estrutural: body > tag:índice > tag:índice … Estável entre as
-    // duas versões porque o React renderiza a MESMA árvore; o que mudou foram
-    // nomes de classe, que de propósito não entram na chave.
     const pilha: Array<[Element, string]> = [[document.body, "body"]];
     while (pilha.length) {
       const item = pilha.pop();
@@ -94,18 +68,6 @@ async function entrar(page: Page, base: string) {
   ]);
 }
 
-/**
- * Compara dois PNGs sem decodificar imagem: dimensões saem do cabeçalho IHDR
- * (bytes 16..24, fixos por especificação) e a igualdade sai de um hash do
- * arquivo.
- *
- * Não há diff por pixel de propósito. Ele exigiria `pngjs`/`sharp`, que aqui só
- * existem como dependência TRANSITIVA — um script de prova que depende de algo
- * que ninguém declarou quebra no primeiro `pnpm update` e ninguém entende por
- * quê. E o número que ele daria é o menos útil dos dois: quando a altura muda,
- * o diff por pixel simplesmente não roda; quem responde "o que exatamente
- * mudou" é o diff de estilo computado, logo abaixo.
- */
 function compararPng(a: string, b: string): { antes: string; depois: string; iguais: boolean } {
   const ba = fs.readFileSync(a);
   const bb = fs.readFileSync(b);

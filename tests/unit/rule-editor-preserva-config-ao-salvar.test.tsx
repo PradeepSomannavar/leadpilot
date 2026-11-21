@@ -1,29 +1,7 @@
-/**
- * O GESTO QUE PERDIA O FILTRO — medido no editor DE VERDADE (issue #2483).
- *
- * A regra criada pela API com `trigger_config: { dias, pipeline_id, stage_id }`
- * era aberta na tela (Canais › Webhooks › Automações) e salva sem mudar nada:
- * `pipeline_id` e `stage_id` sumiam. Sem eles, a varredura `lead-time-triggers`
- * passa a valer para todos os funis — a regra dispara onde ninguém pediu, e
- * nada fica vermelho, porque a tela não desenha essas chaves.
- *
- * ⚠️ ENTRA PELO EDITOR REAL, não pela função pura: monta o `RuleEditor` com a
- * regra que a API gravou, clica em "Salvar alterações" e confere o payload que
- * a mutação recebe — depois do `createAutomationRuleSchema`, que é o que o
- * `onSubmit` entrega. O irmão `lib/automation/config-ao-salvar.test.ts` cobre
- * as bordas da função; um teste de função que passasse com o editor chamando
- * outra coisa não provaria nada.
- *
- * Os ganchos de dados são dublados (não há servidor aqui); o resto é o
- * componente de produção, incluindo o schema e o Radix do Sheet.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-// jsdom não implementa captura de ponteiro; o gatilho do Select do Radix lê
-// `hasPointerCapture` antes de abrir — sem isto, abrir morre em TypeError
-// (mesmo remédio de `apply-task-plan-no-editor.test.tsx`).
 beforeAll(() => {
   const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>;
   proto.hasPointerCapture ??= () => false;
@@ -74,11 +52,6 @@ vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
 import { RuleEditor } from "@/app/app/webhooks/_components/RuleEditor";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 
-/**
- * A regra como a API a gravou: o filtro mora em `trigger_config`, e a tela não
- * tem campo para ele ainda — é exatamente por isso que ele não pode ser
- * destruído ao salvar.
- */
 const REGRA_DA_ETAPA: AutomationRuleRow = {
   id: "regra-1",
   organization_id: "org-1",
@@ -159,12 +132,6 @@ describe("salvar a regra de etapa parada não perde o filtro", () => {
   });
 });
 
-/**
- * #2483, SEGUNDA METADE — os seletores: a tela passa a DESENHAR (e a gravar) o
- * recorte que antes só a API sabia pôr. O que se mede aqui é o gesto completo:
- * abrir a regra, escolher na lista, salvar e conferir o payload; abrir de novo e
- * ver o gravado; e limpar para "todos/qualquer".
- */
 describe("a tela desenha o funil e a etapa do gatilho de tempo", () => {
   const SEM_FILTRO: AutomationRuleRow = {
     ...REGRA_DA_ETAPA,
@@ -262,14 +229,6 @@ describe("a tela desenha o funil e a etapa do gatilho de tempo", () => {
   });
 });
 
-/**
- * #2974 — O CONTROLE NA GAVETA DO CONTATO NOVO, no editor de verdade.
- *
- * Três gestos, e o terceiro é o que um "omitir a chave quando desligado"
- * quebraria em silêncio: LIGAR grava `true`; abrir uma regra já ligada e salvar
- * sem mexer mantém `true`; DESLIGAR grava `false` — e não pode ser engolido pelo
- * merge do `configAoSalvarDaTela` com o `true` que estava guardado.
- */
 describe("a gaveta do contato novo grava o limite de uma vez por contato", () => {
   const CAIXA = "Run at most once per contact";
   const REGRA_DO_CONTATO_NOVO: AutomationRuleRow = {

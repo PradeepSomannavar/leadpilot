@@ -28,13 +28,6 @@ describe("sessões de canal criadas pelo E2E", () => {
   });
 
   it("a limpeza recusa destino remoto e remove dependências antes da sessão", () => {
-    // A cadeia do supabase-js chega ao arquivo QUEBRADA EM LINHAS pelo
-    // formatador (`.from("conversations")` numa linha, `.delete()` na
-    // seguinte), e a sonda procurava o literal de uma linha só: ela reprovava a
-    // formatação, não o script. Medido neste PR: 0 ocorrências de
-    // `from("conversations").delete()` num script que apaga as conversas do
-    // jeito certo. A regex tolera a quebra e o espaço; o que ela prende
-    // continua sendo a tabela e a operação.
     const apagaConversas = /from\("conversations"\)\s*\.delete\(\)/;
     const apagaSessoes = /from\("channel_sessions"\)\s*\.delete\(\)/;
 

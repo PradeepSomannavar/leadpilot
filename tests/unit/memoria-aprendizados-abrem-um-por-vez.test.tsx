@@ -1,16 +1,3 @@
-/**
- * A lista de Aprendizados recolhe: cada aprendizado fecha por padrão e abrir um
- * fecha o outro (#4173).
- *
- * O problema não é de dados, é de ALTURA: cada aprendizado aberto mostra corpo,
- * campo de validade e botão de arquivar, e a tela de 10+ vira uma parede em que
- * nada se acha. A prova aqui é de comportamento, feito na tela de verdade
- * (`OrgMemoryClient`) com os hooks de dados e o toast dublados — o acordeão não
- * pode custar as ações que já existiam na linha (arquivar/reativar, validade).
- *
- * Fora do escopo desta fatia: a mesma recolha nas Etapas do funil (#4083) e
- * busca/filtro na lista.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,9 +39,6 @@ const APRENDIZADOS = [
   },
 ];
 
-// Os hooks de dados viram dublês: o caso é de TELA (abrir/fechar e as ações da
-// linha), não de rede. O `onSuccess` é chamado à mão para o toast sair como sai
-// na tela quando o servidor responde bem.
 vi.mock("@/hooks/ai/useOrgMemory", () => ({
   useOrgMemory: () => ({ data: { document: null, versions: [], entries: APRENDIZADOS } }),
   usePublishOrgMemory: () => ({ mutate: vi.fn(), isPending: false }),
@@ -150,9 +134,6 @@ describe("Aprendizados recolhidos", () => {
     expect(h.toast).toHaveBeenCalledWith("Learning archived.");
   });
 
-  // Decisão fixada aqui: o aprendizado recém-criado NÃO abre sozinho. Abrir o
-  // formulário mexe no mesmo cartão, e a linha continua fechada — quem confirma
-  // a criação é o toast, não um painel que se abre sob o cursor.
   it("abrir o formulário de novo aprendizado não abre nenhuma linha", async () => {
     const user = userEvent.setup();
     montar();

@@ -1,8 +1,3 @@
-/**
- * Avalia a política que o Actions receberá, em vez de comparar a expressão com
- * outra string igual. Cancelamento só tem efeito dentro do mesmo grupo; não é
- * prova de testes nem um comparador de ancestrais: a ordem é a de entrada.
- */
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";

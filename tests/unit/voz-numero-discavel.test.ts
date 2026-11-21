@@ -1,12 +1,3 @@
-/**
- * O NÚMERO QUE A LIGAÇÃO DISCA — perguntado ao WhatsApp, não adivinhado.
- *
- * Medido na VPS em 2026-09-15: o contato `+5531998966398` foi discado como
- * `5531998966398@s.whatsapp.net`, e o WhatsApp o registra como `553198966398`.
- * O WAHA respondeu `check-exists` das DUAS grafias com
- * `{"numberExists":true,"chatId":"553198966398@c.us"}` — é essa resposta,
- * copiada do terminal, que os casos abaixo usam. Ver `lib/voice/numero-discavel.ts`.
- */
 import { describe, expect, it, vi } from "vitest";
 
 const transporte = vi.hoisted(() => ({ cliente: null as unknown }));

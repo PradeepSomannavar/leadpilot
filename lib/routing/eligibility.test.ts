@@ -3,11 +3,6 @@ import { describe, expect, it } from "vitest";
 import { estaDePlantao, isAttendantEligible, isWithinSchedule } from "./eligibility";
 import { availabilityScheduleSchema } from "@/lib/schemas/routing";
 
-/**
- * Elegibilidade (spec 13 §5) + heartbeat AT-08. Clock SEMPRE injetado (`now`) —
- * zero relógio implícito, zero sleep real; o "agora" é um parâmetro.
- */
-
 // Seg 2026-07-13 14:00 America/Sao_Paulo (UTC-03) == 17:00Z. dow=1 (segunda).
 const MON_1400_BRT = new Date("2026-07-13T17:00:00Z");
 // Seg 2026-07-13 19:00 BRT == 22:00Z (fora de uma janela 08:00–18:00).
@@ -64,22 +59,6 @@ describe("isAttendantEligible (§5: disponível ∧ horário ∧ folga)", () => 
   });
 });
 
-/**
- * A REGRA DO PLANTÃO, enunciada pelo dono do produto em 2026-09-11:
- *
- *   "ligado sem data e hora definida é 24/7; ligado com data e hora definida
- *    fica on só nos horários, fora deles é off, e religa sozinho."
- *
- * Aqui ficava o `isHeartbeatStale` — o predicado do auto-offline por presença.
- * Ele saiu junto com o cron que o usava: **não existia emissor de sinal de vida
- * em lugar nenhum do repositório**, então a varredura derrubava todo atendente
- * ~15 min depois de ele se declarar de plantão, em toda instalação, e nada o
- * religava.
- *
- * O "religa sozinho" é a razão de isto ser DERIVADO e não gravado: não há o que
- * religar, porque nada foi desligado. A conta simplesmente muda de resposta
- * quando o relógio entra na janela.
- */
 describe("estaDePlantao — a regra inteira, com clock injetado", () => {
   const JORNADA = {
     timezone: "America/Sao_Paulo",
@@ -111,9 +90,6 @@ describe("estaDePlantao — a regra inteira, com clock injetado", () => {
   });
 
   it("RELIGA SOZINHO: a MESMA linha do banco, dois instantes, duas respostas", () => {
-    // É o caso que dá nome ao conserto. Nada entre uma linha e outra escreve no
-    // banco: só o relógio andou. Era impossível enquanto a indisponibilidade era
-    // GRAVADA por uma varredura — depois de gravada, nada sabia reacender.
     const linha = { isAvailable: true, schedule: JORNADA };
     expect(estaDePlantao(linha, FORA)).toBe(false);
     // Segunda seguinte, 09:00 em São Paulo.

@@ -1,24 +1,3 @@
-/**
- * A ação `send_email` (#2726) NO EDITOR DE REGRAS — a perna da tela.
- *
- * O que este arquivo prova:
- *
- *   1. `labels.ts` nomeia a ação (sem isso, uma regra criada pela API aparece
- *      no RuleEditor com o título em branco — e é de `Object.keys(ACTION_LABELS)`
- *      que o seletor de "ENTÃO" monta as opções);
- *   2. `defaultActionConfig` nasce com a MESMA forma que o schema exige;
- *   3. `ActionConfigForm` TEM o caso: o rótulo do destinatário renderiza, e
- *      escolher "Endereço fixo" revela o campo do endereço;
- *   4. o que a pessoa escreve chega na regra pelo `onChange`;
- *   5. o que o editor PRODUZ passa no `createAutomationRuleSchema` — o mesmo
- *      `safeParse` que o RuleEditor roda antes do POST e que a API roda na
- *      porta. Sem este caso, o item 2 comparava o default consigo mesmo e a
- *      prova de tela achou o furo: com "E-mail do contato" o salvar morria em
- *      "Invalid email address", porque o default nasce com `email_fixo: ""`.
- *
- * A execução (destinatário e variáveis resolvidos, falha com motivo) vive em
- * `lib/automation/actions/send-email.test.ts`.
- */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -50,12 +29,6 @@ beforeAll(() => {
   proto.scrollIntoView ??= () => undefined;
 });
 
-/**
- * O formulário é CONTROLADO: ele lê `action` e avisa `onChange`, e é o
- * editor (o componente pai) que guarda o estado. Aqui a gente repete o papel
- * do pai — `setAtual` — senão escolher "Endereço fixo" só avisa e não revela
- * campo nenhum, o que NÃO é defeito do formulário.
- */
 function montar(action: ActionItem, onChange = vi.fn()) {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function Pai({ inicial }: { inicial: ActionItem }) {
@@ -130,12 +103,6 @@ describe("ActionConfigForm: o formulário do e-mail", () => {
   });
 });
 
-/**
- * O contrato REAL: o que o editor produz, passado pelo mesmo `safeParse` que
- * o RuleEditor roda antes do POST (e que as rotas POST/PATCH rodam na porta).
- * A ação parte do `defaultActionConfig` — com o `email_fixo: ""` que o campo
- * controlado precisa — e recebe só o que a pessoa digita.
- */
 function regraComEmail(config: Partial<Extract<ActionItem, { type: "send_email" }>["config"]>) {
   const base = defaultActionConfig("send_email");
   if (base.type !== "send_email") throw new Error("defaultActionConfig mudou de tipo");

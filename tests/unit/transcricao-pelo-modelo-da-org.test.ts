@@ -2,27 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Ai from "ai";
 
-/**
- * #2171 — quem OUVE o áudio do cliente.
- *
- * O ponto `transcricao_de_audio` é `fixo` e só falha o protocolo da OpenAI: o
- * worker de derivação pedia uma chave OpenAI própria mesmo para uma
- * organização cujo MODELO DE CONVERSA já entende áudio (Gemini com a chave do
- * Google validada). Sem essa segunda conta, o áudio não era transcrito — e a
- * linha ficava com `media_derived_status` nulo, que é o mesmo estado de
- * "ninguém tentou", para o drain e para quem opera.
- *
- * Estes casos cobrem os dois itens do corpo da issue (o item 3, de avisar o
- * agente no turno, é FORA do escopo):
- *
- *   1. modelo de conversa da org com capacidade `audio` transcreve sozinho,
- *      sem nenhuma chave OpenAI em lugar nenhum;
- *   2. quando não há quem transcreva (ou a transcrição vem vazia), o status
- *      vira `failed` COM MOTIVO — nunca nulo, nunca `ready` com texto vazio.
- *
- * Mais dois CONTROLES: quem não tem capacidade `audio` continua no padrão
- * OpenAI-compatível, e o caminho de documento/PDF não muda.
- */
 // Os dublês vão em `vi.hoisted` porque os factories de `vi.mock` referenciam
 // eles — e o Vitest executa esses factories antes de qualquer `const` aqui.
 const mocks = vi.hoisted(() => ({
@@ -139,11 +118,6 @@ import { deriveMessageMedia } from "@/workers/media-derive-worker";
 import { TETO_DE_SAIDA_DA_TRANSCRICAO } from "@/lib/messaging/media/escada-de-transcricao";
 import type { OrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 
-/**
- * Chaves de CONTROLE, de propósito com grafia que não parece segredo nenhum:
- * o valor tem que chegar inteiro ao teste, sem ser interpretado como credencial
- * em trânsito.
- */
 const CHAVE_GOOGLE = "chave-google-da-organizacao";
 const CHAVE_OPENAI = "chave-openai-de-controle";
 const CHAVE_ANTHROPIC = "chave-anthropic-de-controle";
@@ -237,16 +211,9 @@ describe("transcricao_de_audio — quem ouve o áudio (#2171)", () => {
       expect.arrayContaining([expect.objectContaining({ type: "file", mediaType: "audio/ogg" })]),
     );
     expect(String(chamada.model?.modelId ?? "")).toContain("gemini");
-    // Com teto: sem ele a OpenRouter reserva o máximo do modelo contra o saldo
-    // da chave e recusa quando o crédito está baixo. 8192, não 4096: em modelo
-    // de raciocínio o raciocínio conta no teto, e um áudio longo seria cortado
-    // antes dos 8000 caracteres que a derivação guarda.
     expect(TETO_DE_SAIDA_DA_TRANSCRICAO).toBe(8192);
     expect(chamada.maxOutputTokens).toBe(TETO_DE_SAIDA_DA_TRANSCRICAO);
 
-    // ...e o endpoint da OpenAI não foi chamado. O degrau OpenAI FOI
-    // consultado — ele vem antes (ordem de `lib/ai/embeddings/chave.ts`) — e
-    // não achou chave, que é o caso da issue.
     expect(fetchMock).not.toHaveBeenCalled();
 
     expect(updateEqMock).toHaveBeenCalledWith(
@@ -258,9 +225,6 @@ describe("transcricao_de_audio — quem ouve o áudio (#2171)", () => {
   });
 
   it("sem NINGUÉM que transcreva, grava failed COM motivo — nunca nulo nem pronto com texto vazio", async () => {
-    // Conversa em um modelo que NÃO declara audio, sem chave OpenAI em lugar
-    // nenhum: não há quem ouça o áudio, e essa constatação não pode virar
-    // silêncio (o drain esperaria 8 minutos por uma leitura que nunca vem).
     resolveMock.mockImplementation(async (_p, _c, _o, override) => {
       if (override?.provider === "openai") throw new Error("sem credencial openai nesta organização");
       return configResolvida({ provider: "anthropic", defaultModel: "claude-sonnet-5" });
@@ -330,9 +294,6 @@ describe("transcricao_de_audio — quem ouve o áudio (#2171)", () => {
     });
 
     it("org com Gemini que TAMBÉM tem chave OpenAI segue no whisper-1 — ninguém troca de fornecedor numa atualização", async () => {
-      // A ordem da escada é a de `lib/ai/embeddings/chave.ts` (degraus 5 e 7):
-      // a chave OpenAI vem antes do modelo da organização. Quem já transcrevia
-      // pelo Whisper continua nele; o Gemini só ouve quem não tem chave OpenAI.
       resolveMock.mockImplementation(
         async (_pool: unknown, _cfg: unknown, _org: unknown, override?: { provider?: string }) =>
           override?.provider === "openai"

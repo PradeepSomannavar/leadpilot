@@ -726,17 +726,6 @@ it("idle convergente limpa erro morto e remarca tentativa (#2467)", async () => 
   expect(row.google_sync_error).toBeNull();
   await app(f.id, "release", expectedAppointment(a));
 });
-/**
- * O LAÇO INFINITO DA AGENDA INDISPONÍVEL (#4448), medido no caminho real:
- * `claim` → leitura no Google → `idle` → guarda `not c.available` → 42501 →
- * `error` com "O compromisso mudou" → a rodada seguinte reivindica DE NOVO.
- *
- * O compromisso aqui é um dos oito do relato: já encerrado (`completed`) e
- * apontando para uma agenda que o CRM marcou `available=false` (deixou de ser
- * agenda de destino). O aceite é em DUAS rodadas — a do claim recusado e a do
- * cron seguinte, que é onde o laço se repetia — mais o controle positivo (agenda
- * de volta, compromisso reconciliado como sempre).
- */
 it("compromisso encerrado em agenda indisponível sai da fila em vez de voltar a cada rodada (#4448)", async () => {
   const { createServer } = await import("node:http");
   const { reconcileAppointment } = await import("@/lib/agenda/google/sync-executor");
@@ -828,12 +817,6 @@ it("compromisso encerrado em agenda indisponível sai da fila em vez de voltar a
       f.cal,
     ]);
 
-    // 3. rodada 1: o claim recusa — estado terminal, sem ler o Google, sem lease.
-    //    A PROVA DO LAÇO vem ANTES do rótulo de retorno: não é o `"terminal"` que
-    //    interessa, é o compromisso ter SAÍDO DA FILA. Na main ele volta com
-    //    `google_next_attempt_at = now() + 15 min` e a rodada das 5h05 o pega de
-    //    novo; com o conserto a tentativa fica em `infinity` e não há rodada
-    //    seguinte nenhuma.
     const primeiraRodada = await reconcileAppointment(db, GOV_ORG, f.id, options);
     const guardado = (
       await pool.query(

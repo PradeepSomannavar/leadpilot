@@ -1,21 +1,3 @@
-/**
- * Gestão de funis pela tela do Kanban — a jornada de quem organiza o próprio CRM.
- *
- * Cobre a feature inteira num só fio, porque é assim que ela é usada: a lista
- * respeita a organização ativa, o funil nasce com colunas, é renomeado,
- * reordenado, vira padrão, e as duas recusas que protegem a operação aparecem
- * explicadas na tela (arquivar o padrão, arquivar o último).
- *
- * ⚠️ O PRIMEIRO CASO SÓ TEM PODER COM DUAS ORGANIZAÇÕES. `seed-e2e-funis.ts`
- * coloca o manager numa segunda org que também tem um funil "Pedidos" (o gatilho
- * de seed cria um em toda org nova). Com uma org só, o caso passaria mesmo com o
- * filtro de `organization_id` apagado da página — mediria o seed, não o código.
- *
- * O teste devolve o estado como encontrou (o funil criado termina arquivado, e o
- * padrão volta para onde estava), então roda quantas vezes for preciso.
- *
- * Pré-requisito: seed de credenciais + seed de funis (rodados aqui se faltarem).
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -64,14 +46,6 @@ function linhaDoFunil(page: Page, nome: string) {
   return page.locator('li[data-testid^="funil-"]').filter({ hasText: nome });
 }
 
-/**
- * O id do funil, lido da própria linha.
- *
- * ⚠️ SEM ISTO O SPEC PEGA O BOTÃO ERRADO. "Arquivar" aparece três vezes na tela
- * com o painel de confirmação aberto (o botão de cada linha e o de confirmar), e
- * casar por TEXTO resolve para vários elementos. Com o id, cada clique aponta
- * para um alvo só — que é o que o teste quer dizer quando diz "clique aqui".
- */
 async function idDoFunil(page: Page, nome: string): Promise<string> {
   const testid = await linhaDoFunil(page, nome).getAttribute("data-testid");
   if (!testid) throw new Error(`funil «${nome}» não está na lista`);
@@ -88,9 +62,6 @@ test.describe("gestão de funis", () => {
   test("a lista mostra só a organização ativa, mesmo com funil homônimo em outra", async ({
     page,
   }) => {
-    // O manager é membro de DUAS organizações, e as duas têm um funil "Pedidos".
-    // Sem o filtro por organização, apareceriam as duas linhas — indistinguíveis,
-    // cada uma levando a um quadro diferente.
     await expect(page.getByText("Orders", { exact: true })).toHaveCount(1);
   });
 
@@ -162,11 +133,6 @@ test.describe("gestão de funis", () => {
 
 });
 
-/**
- * Fora do `describe` acima de propósito: este caso entra com OUTRO usuário, e o
- * `beforeEach` de lá já teria logado como manager — a sessão do manager mascararia
- * exatamente o que se quer medir.
- */
 test("quem não pode gerenciar vê a lista sem os controles de escrita", async ({ page }) => {
   // Botão que o servidor recusaria é promessa que não se cumpre: `requireRole`
   // cobra manager nas rotas, então agent não vê "Novo funil" nem "Arquivar".

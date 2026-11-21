@@ -1,17 +1,3 @@
-/**
- * A NOTA QUE CHEGA PELO CANAL ENTRA NA TELA SEM RECARREGAR (#1863, F1).
- *
- * O defeito da issue é de SILÊNCIO: o canal sobe, responde `SUBSCRIBED` e nada
- * chega. Consertar a publicação (`0478`) e a identidade do DELETE (a migration
- * desta fatia) só vale se o hook, ao RECEBER o evento, aplicar a nota — sem F5.
- *
- * Aqui o canal é um DUBLÊ que guarda as opções assinadas e entrega o evento na
- * mão. O que se mede é o efeito: a lista devolvida pelo hook muda, na MESMA
- * instância de componente, e a assinatura pede a tabela certa com o filtro por
- * `conversation_id`. Se o filtro sair daqui, a prova do DELETE medida em
- * `notas-internas-realtime-do-delete.test.ts` deixa de corresponder ao código —
- * por isso a assinatura é asserção, não detalhe.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";

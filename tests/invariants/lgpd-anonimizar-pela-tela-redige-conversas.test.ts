@@ -2,25 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * ANONIMIZAR PELA TELA REDIGE A CONVERSA, NÃO SÓ A FICHA (migration 0391).
- *
- * Há dois caminhos que anonimizam um contato:
- *
- *   fn_lgpd_cascade_redact_contact   o pedido formal de redact
- *   fn_lgpd_anonymize_contact        o botão "Anonimizar contato" da ficha
- *
- * O formal redigia mensagens e conversas; o botão só reescrevia o contato. Pela
- * tela, o nome e o CPF que a pessoa escreveu ficavam no corpo das mensagens, no
- * `last_message_preview` (o cabeçalho da ficha anonimizada) e no resumo do
- * agente (`lead_checkpoints`) — que nenhum dos dois caminhos alcançava.
- *
- * O caso da tela NÃO chama a RPC do botão (ela exige sessão com MFA provado):
- * reproduz o UPDATE que ela faz, como `lgpd-alcanca-campos-personalizados-do-contato`
- * já faz. É o fato `is_anonymized` virar true que precisa redigir, seja quem for
- * que o vire.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;

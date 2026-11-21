@@ -94,9 +94,6 @@ describe("EditorDeModelo", () => {
   });
 
   it("salvar com sucesso volta para a lista com ?salvo=", async () => {
-    // O nome vem na query string de propósito: é a lista que mostra "Modelo «X»
-    // salvo." (ver `modelos/_client.test.tsx`). O nome é codificado — sem isso
-    // um modelo chamado "Site & Landing" chega truncado no `&`.
     render(<EditorDeModelo slug="ecommerce" />);
     await screen.findByDisplayValue("Summary");
     fireEvent.click(screen.getByRole("button", { name: "Save template" }));
@@ -108,10 +105,6 @@ describe("EditorDeModelo", () => {
   });
 
   it("modelo que só tem {{investment.total_formatted}} avisa que quase não pede nada", async () => {
-    // O que o sistema CALCULA não é pergunta ao cliente. Sem esta distinção, o
-    // quadro "Este modelo vai pedir ao cliente:" contaria o total investido e a
-    // tela prometeria à pessoa que a IA vai perguntar o valor — que ela nunca
-    // pergunta, porque ele vem das colunas da proposta.
     get.mockResolvedValue({
       data: {
         ...MODELO_EMPRESA,
@@ -130,10 +123,6 @@ describe("EditorDeModelo", () => {
   });
 
   it("{{scope.pages_list}} entra no quadro de perguntas com o rótulo legível", async () => {
-    // `{{scope.pages_list}}` é o que FAZ a proposta de um site mudar de um
-    // cliente para o outro. O quadro é onde a pessoa descobre o que a IA vai
-    // perguntar, então o caminho tem de aparecer com nome humano — e não só o
-    // identificador, que ninguém lê.
     get.mockResolvedValue({
       data: {
         ...MODELO_EMPRESA,

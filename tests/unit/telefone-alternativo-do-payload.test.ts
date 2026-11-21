@@ -3,15 +3,6 @@ import { describe, expect, it } from "vitest";
 import { resolveWahaChatId } from "@/lib/waha/send";
 import { telefoneAlternativoDe, type WahaPayload } from "@/lib/waha/ingest";
 
-/**
- * O TELEFONE QUE SEMPRE CHEGOU (spec 17 passo 2), e o canal que não pode mudar.
- *
- * Os payloads abaixo são TRANSCRIÇÕES de `webhook_events_log` da produção
- * (2026-08-06), não invenções — é a diferença entre medir o WhatsApp e medir a
- * imaginação de quem escreveu o teste. Foi assim que se descobriu que
- * `remoteJidAlt` existe: ninguém teria inventado esse nome.
- */
-
 const REAL_INBOUND: WahaPayload = {
   id: "false_100000000000001@lid_3A60443E83484256AF03",
   from: "100000000000001@lid",
@@ -61,9 +52,6 @@ describe("telefoneAlternativoDe", () => {
   });
 
   it("RECUSA um `@lid` no campo alternativo — seria a identidade opaca repetida, não um telefone", () => {
-    // Aceitar aqui gravaria o Linked ID dentro de `phone_number`, que é chave de
-    // reencontro E endereço de envio. O contato passaria a "ter telefone" sendo
-    // um número que não disca.
     expect(
       telefoneAlternativoDe({ _data: { key: { remoteJidAlt: "100000000000001@lid" } } }),
     ).toBeNull();
@@ -79,10 +67,6 @@ describe("telefoneAlternativoDe", () => {
   });
 
   it("entrada HOSTIL não trava o processo — ReDoS apontado pelo CodeQL", () => {
-    // A versão anterior usava `/@(s\.whatsapp\.net|c\.us)$/`, e o motor de
-    // regex tenta casar a partir de CADA `@` da string: um payload com milhares
-    // deles fazia o tempo explodir e travava a ingestão de mensagens de TODO
-    // mundo. O valor vem de webhook — é entrada de fora, não dado nosso.
     const hostil = "@".repeat(50_000) + "x";
     const inicio = Date.now();
     expect(telefoneAlternativoDe({ _data: { key: { remoteJidAlt: hostil } } })).toBeNull();
@@ -100,12 +84,6 @@ describe("telefoneAlternativoDe", () => {
 
 describe("resolveWahaChatId — o canal de uma conversa viva não muda", () => {
   it("contato @lid QUE GANHOU TELEFONE continua recebendo por @lid", () => {
-    // Este é o caso que a 0122 cria e que ninguém tinha antes: até ela, contato
-    // @lid nunca tinha `phone_number`. Se a ordem fosse "telefone primeiro",
-    // toda conversa @lid viva mudaria de endereço no envio seguinte — e para
-    // contato em modo privacidade o `@c.us` frequentemente não é endereçável.
-    // O sintoma seria pior que um erro: mensagem marcada como enviada, cliente
-    // sem resposta.
     expect(
       resolveWahaChatId({
         isGroup: false,

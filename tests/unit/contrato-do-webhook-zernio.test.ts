@@ -3,21 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import type * as NextServer from "next/server";
 import type * as EntradaAceita from "@/lib/channels/entrada-aceita";
 
-/**
- * O CONTRATO do webhook do canal intermediado — e por que o defeito aqui era
- * diferente dos outros dois canais.
- *
- * Este parser nunca estourou: ele lê tudo por `str()`, que devolve `null` para
- * o que não é string. O preço não era exceção, era SILÊNCIO. Um
- * `conversationId` que chegasse número virava `null`, `parseZernioInbound`
- * devolvia `null`, e a rota respondia 200 `evento_sem_interesse` — a mesma
- * resposta de um evento que de fato não interessa. A mensagem do cliente sumia
- * com carimbo de normalidade.
- *
- * Os casos abaixo medem os dois lados: o que agora é recusado alto, e o muito
- * mais importante — tudo que continua passando.
- */
-
 const SESSAO = {
   id: "sess-1",
   organization_id: "org-1",
@@ -32,13 +17,6 @@ const SECRET = "segredo-longo-o-suficiente";
 const arquivoFechado: { status: string; erro?: string | null; validSignature: boolean | null }[] = [];
 const ingeridos: unknown[] = [];
 
-// O cliente dublado responde à busca da guarda de conta
-// (`inboundPayloadBelongsToSession`): desde 23/09 o WhatsApp do provedor recusa
-// evento de OUTRA conta do mesmo espaço, e para isso a guarda pergunta ao banco
-// qual é a conta desta sessão. O `{}` de antes fazia a busca lançar
-// `admin.from is not a function`, e o caso reprovava pelo motivo errado. A conta
-// devolvida é a MESMA do payload deste arquivo — o que se mede aqui é o
-// contrato do webhook, não a guarda (que tem o seu próprio arquivo).
 vi.mock("@/lib/supabase/admin", () => {
   const cadeia: Record<string, unknown> = {};
   for (const m of ["select", "eq"]) cadeia[m] = () => cadeia;
@@ -229,9 +207,6 @@ describe("a rota — o desfecho que o provider enxerga", () => {
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: { code: "invalid_request" } });
     expect(ingeridos).toHaveLength(0);
-    // `validSignature` fica `null` e não `false`: a assinatura CONFERIU; o que
-    // falhou foi o formato, e marcá-la como inválida mandaria quem investiga
-    // procurar o segredo errado.
     expect(arquivoFechado[0]).toMatchObject({ status: "error", validSignature: null });
     expect(String(arquivoFechado[0]!.erro)).toContain("message.conversationId");
   });

@@ -3,23 +3,6 @@ import { describe, expect, it } from "vitest";
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
 import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
 
-/**
- * ISOLAMENTO ENTRE ORGANIZAÇÕES (spec 21 — anti-pattern 10).
- *
- * A org A marca o contato; a org B, com o MESMO telefone, não muda nada: a
- * lista da B continua cheia e os ids de pessoais da A nunca carregam os da B.
- * Toda query da feature filtra `organization_id` manualmente (service role
- * bypassa RLS).
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Tirar o `.eq("organization_id", ...)` dos ids pessoais: a lista da A
- *   passa a esconder conversa da B — o caso "ids são da org" cai.
- * - Tirar o filtro de org da lista: a B enxerga contato da A — o caso
- *   "a B nada muda" cai.
- * Linha para reverter: `app/api/v1/contacts/_handler.ts`,
- * `app/api/v1/conversations/_handler.ts` (`idsDeContatosPessoais`).
- */
-
 const ORG_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const FONE = "+5511999999999";

@@ -1,17 +1,3 @@
-/**
- * O funil do Web Push (`web_push.ts`).
- *
- * - Todo envio alcança só inscrições de quem tem vínculo ATIVO na organização
- *   (`user_organizations.revoked_at` nulo) — os três caminhos passam por aí.
- * - `enviarPushAQuemVeAConversa` (push de `message.received`) só sai para as
- *   inscrições que o banco devolveu como capazes de ver a conversa; a lista de
- *   quem deve ser avisado (responsável + admins) só estreita esse conjunto.
- * - Só sai para serviço de push conhecido (`servicos-de-push.ts`), qualquer
- *   que seja o caminho por onde a inscrição foi gravada.
- * - A faxina 404/410 continua valendo.
- *
- * Roda com: npx vitest run lib/notifications/web_push.test.ts
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { sendNotification, deletados } = vi.hoisted(() => ({
@@ -48,10 +34,6 @@ const TODOS_ATIVOS: Membro[] = ["u-ana", "u-admin", "u-bruno", "u-carla"].map((u
 
 const ORG_PADRAO = { data: { settings: {}, locale: "pt-BR" }, error: null };
 
-/**
- * Banco falso: aplica `eq`/`is` de verdade sobre as linhas, por tabela; a
- * leitura da opção da empresa em `organizations` devolve `org`.
- */
 function adminFalso(opts: {
   /** As inscrições que o banco devolve como capazes de ver; `ampla` só vem do RPC de negócio. */
   visiveis?: Array<Inscricao & { ampla?: boolean }>;

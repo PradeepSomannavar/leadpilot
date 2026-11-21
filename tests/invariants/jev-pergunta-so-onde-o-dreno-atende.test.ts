@@ -5,30 +5,6 @@ import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { haQuemAtendaASessao, palavrasDeQuemPodeAtender } from "@/lib/ai/agents/quem-atende-a-sessao";
 
-/**
- * O JEV SÓ É PERGUNTADO ONDE O DRENO DEIXA O TURNO RODAR (conserto da revisão
- * da onda 3, F1).
- *
- * O worker de clima pergunta ao Jev pelos pedidos do cliente só onde o turno do
- * agente rodaria — é lá que a regra de hoje roda, e um pedido "que a regra
- * deixou passar" só existe onde ela foi consultada. A régua própria que o
- * worker tinha (o resolvedor de configuração, com o "agente único da empresa"
- * publicado em OUTRO número) contava pedidos num número em que o dreno pulava
- * o turno.
- *
- * A pergunta agora é UMA função, `haQuemAtendaASessao`, que o dreno
- * (`lib/agent-engine/edge/crm/drain.ts`) e o worker chamam. Cada cenário aqui
- * pergunta às duas pontas — o dreno enfileira? a função diz que há quem
- * atenda? — e elas têm de concordar, nos casos que a revisão nomeou: agente
- * pausado, arquivado, publicado em outro número, roteador com os membros todos
- * pausados, só o fallback. O portão do dreno em si é congelado em
- * `portao-de-capacidade-mede-quem-executa.test.ts`; os cenários são os dele.
- *
- * E a outra pergunta que o worker faz sobre quem atende: as palavras de
- * passagem de QUALQUER agente que pode atender a conversa
- * (`palavrasDeQuemPodeAtender`), pelo SQL de verdade.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -88,22 +64,12 @@ async function montarCenario(nome: string): Promise<Cenario> {
   return { session, conv, msg };
 }
 
-/**
- * Cria um agente. `publicado: false` reproduz o agente DESPUBLICADO: a versão
- * virou `superseded` e `published_version_id` ficou nulo — não a pausa pela
- * tela, que grava só `paused_at` (jev-pergunta-so-com-quem-nao-esta-pausado).
- * Sem versão nenhuma o portão poderia passar por um motivo que o banco não tem.
- */
 async function criarAgente(
   sessionId: string,
   opts: { publicado: boolean; nome: string; palavras?: string[] },
 ): Promise<string> {
   const agent = proximoId();
   const version = proximoId();
-  // O nome vem de fora porque `ai_agents_name_unique` é por organização, e
-  // todos os cenários deste arquivo dividem a mesma org: um literal fixo aqui
-  // faz o segundo insert morrer em 23505 e o caso nunca chega a exercitar o
-  // portão — ele fica vermelho por erro de fixture, que lê como defeito.
   await pool.query(
     `insert into ai_agents (id, organization_id, name, system_prompt, kind)
      values ($1, $2, $3, 'você é um atendente', 'mcp_agent')`,
@@ -144,10 +110,6 @@ async function criarRouter(
   return router;
 }
 
-/**
- * O dreno e o worker do Jev respondem juntos: há quem atenda? Os dois TÊM de
- * concordar — é a mesma função — e a resposta é a do dreno (nasceu job?).
- */
 async function portao(c: Cenario): Promise<boolean> {
   const doJev = await haQuemAtendaASessao(pool, ORG, c.session);
   const doDreno = await drenaEGeraJob(c);
@@ -240,13 +202,6 @@ describe("o dreno e o worker do Jev respondem igual: há quem atenda o número?"
   });
 });
 
-/**
- * AS PALAVRAS DE PASSAGEM DE QUEM PODE ATENDER — a outra pergunta que o worker
- * do Jev faz: a regra de hoje "pegou" o pedido de pessoa se a palavra de
- * QUALQUER agente que pode atender a conversa casar. O conjunto é o do portão
- * acima (a versão no número, o fallback e os membros do roteador ativo nele)
- * mais o agente da campanha que criou a conversa — e só quem pode executar.
- */
 describe("palavras de passagem de quem pode atender a conversa", () => {
   const comPalavras = (sessao: string, nome: string, palavra: string, publicado = true): Promise<string> =>
     criarAgente(sessao, { publicado, nome, palavras: [palavra] });

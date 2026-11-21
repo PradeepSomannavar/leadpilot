@@ -1,31 +1,3 @@
-/**
- * O INBOX CABE NA TELA — regressão de layout, medida por ferramenta.
- *
- * ## O defeito que esta sonda existe para não deixar voltar
- *
- * O `xl` do Tailwind dispara em 1280px, e era ali que a terceira coluna do
- * inbox nascia — no ponto exato em que não havia espaço para ela. Medido: o
- * painel de CRM ficava **311px fora da viewport em 1280px** e 151px em 1440px.
- * Alcançável só rolando o `main` de lado, que ninguém faz. Na prática, em
- * 1280px o atendente não via contexto nenhum do cliente.
- *
- * A causa não era o grid: era o `ConversationHeader`, cujo `min-content` era
- * **707px** porque a barra de ações era `shrink-0`. `1fr` é
- * `minmax(auto, 1fr)` e não encolhe abaixo do conteúdo.
- *
- * ## Por que sonda de browser e não teste unitário
- *
- * `min-content`, quebra de flex e resolução de `grid-template-columns` são
- * cálculo de layout. O jsdom não tem engine de layout: um teste lá mediria
- * zero em tudo e passaria feliz — verde por ausência de motor, o pior falso
- * verde que existe. Só um browser real responde a esta pergunta.
- *
- * A catraca barata que roda no CI é `tests/unit/inbox-header-nao-trava.test.tsx`;
- * esta sonda é a medição de verdade.
- *
- * Uso: `npx tsx tests/sonda-inbox-cabe-na-tela.ts`
- * Requer o app na 3100 apontando para o Supabase LOCAL.
- */
 import { readFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
@@ -36,12 +8,6 @@ const c = JSON.parse(readFileSync("/Users/rafaelmelgaco/DeskcommCRM/.e2e-creds.j
 /** 1280 e 1366 são as apertadas; 1920 é o controle de que nada regrediu no largo. */
 const LARGURAS = [1280, 1366, 1440, 1536, 1920];
 
-/**
- * Piso de leitura da conversa. Abaixo disso o thread fica mais estreito que o
- * próprio composer (min-content medido: 370px) e a coluna volta a travar. O
- * número é a régua, e viaja com o resultado — sem ele, "cabe" não diz se cabe
- * com folga ou por um fio.
- */
 const THREAD_MIN = 400;
 
 async function main(): Promise<void> {

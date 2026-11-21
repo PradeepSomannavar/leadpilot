@@ -28,10 +28,6 @@ beforeEach(() => {
       filters.push(v);
       return chain;
     },
-    // O PostgREST real devolve o MESMO construtor de filtro depois de `.or()`, e
-    // `candidates.ts` segue a cadeia com `.in()` e `.gt()`. O dublê parava no
-    // `.or()` e o teste morria em `.in is not a function` — lacuna do dublê, não
-    // do produto (medido no check-run `verify-parte (6)` do #4514).
     in: (coluna: string, valores: readonly string[]) => {
       filters.push(`in:${coluna}=${valores.join(",")}`);
       return chain;

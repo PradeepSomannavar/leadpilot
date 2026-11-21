@@ -1,11 +1,3 @@
-/**
- * POST /api/v1/contacts/duplicates/dismiss — "Não são a mesma empresa" (Spec 31, PR A).
- *
- * O helper de gravação (`dispensarParDeContatos`) é mockado aqui: quem prova a trava,
- * o filtro de organização e a idempotência de verdade é `tests/invariants/`, com
- * Postgres. Esta suíte prova a PORTA: quem pode, o que valida, o que audita e de
- * qual organização a gravação parte.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -1,24 +1,3 @@
-/**
- * A ASSINATURA DA FONTE, PELA TELA, ATÉ O 401 E O 200.
- *
- * O que esta spec prova e nenhum teste de unidade alcança: o segredo que a TELA
- * mostrou é o mesmo que o SERVIDOR confere. Ela lê o valor da tela — não de um
- * seed, não de uma variável — assina o corpo com ele e manda de verdade no
- * endereço público da fonte. As três respostas que importam, na ordem:
- *
- *   sem segredo           → 200  (controle: sem ele a fonte aceita qualquer envio)
- *   com segredo, sem assinar  → 401
- *   com segredo, assinatura errada → 401
- *   com segredo, assinado com o valor DA TELA → 200
- *
- * O controle no topo é o que impede o verde falso: sem ele, uma fonte que
- * recusasse tudo passaria nos três 401 e ninguém veria.
- *
- * Jornada de quem instala: Automações › Receber dados → criar fonte → gerar o
- * segredo → copiar → ligar no sistema que envia. A parte que o leigo mais erra
- * é achar que o "Enviar lead de teste" continua servindo depois de ligar a
- * assinatura; a tela tira o botão de cena e diz por quê.
- */
 import { createHmac } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";

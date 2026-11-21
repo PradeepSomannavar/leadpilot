@@ -2,15 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { detectHumanPromise } from "@/lib/agent-engine/guardrails/human-promise";
 
-/**
- * Wave 4 (spec 15 §10.2) — calibração do detector de promessa-de-humano. É o
- * ponto sensível do guardrail anti-alucinação: FALSO-POSITIVO trava o bot em
- * conversa legítima; FALSO-NEGATIVO deixa passar promessa sem caso (o fail-safe
- * cobre, mas o custo é abrir caso desnecessário). Estes casos são CONGELADOS
- * (tests/invariants) — regressão na regex quebra o CI. Puro (sem DB): não lê
- * TEST_DB_CONTAINER, roda na suíte db sem tocar o Postgres.
- */
-
 // DEVE detectar: promessa clara de envolver retaguarda humana/equipe/setor.
 const PROMISES: readonly string[] = [
   "vou verificar com a equipe",
@@ -23,15 +14,7 @@ const PROMISES: readonly string[] = [
   "um responsável vai te retornar",
   "vou pedir pra equipe liberar",
   "isso quem resolve é o nosso time",
-  // achado na prova E2E real (Wave 7, modelo anthropic real): alvo humano retomado por
-  // PRONOME em vez do substantivo — "Já passo o número do pedido (#48291) para eles
-  // resolverem junto com a reativação da assinatura."
   "já passo o número do pedido para eles resolverem junto com a reativação",
-  // achado num tenant de produção (2026-08-30): ESTADO
-  // passivo alegado, não promessa de ação futura — o agente respondeu a uma
-  // reclamação de garantia de quase 1 dia dizendo isto sem NENHUM caso aberto.
-  // As regras de "vai resolver"/"vou encaminhar" não cobrem uma AFIRMAÇÃO de que
-  // já está em curso.
   "sua solicitação sobre garantia está em análise pela equipe responsável",
   "isso está em análise pela nossa equipe",
   "seu caso ficou em análise com o responsável",
@@ -75,14 +58,6 @@ describe("detectHumanPromise — calibração (spec 15 §10.2)", () => {
   });
 });
 
-/**
- * `extraHumanNames` — o alvo TARGET original só conhece cargos genéricos
- * (equipe/gerente/responsável/...), então um prompt de tenant que nomeia a
- * retaguarda por NOME PRÓPRIO ("vou confirmar com o Fulano") escapava 100% do
- * detector. Medido num tenant de produção: dezenas de promessas nomeando
- * o gerente pelo nome, 1 só detecção em 3 dias. A fonte real é
- * `ai_agent_versions.handoff_keywords` (já inclui o nome, ver `inbound-turn.ts`).
- */
 describe("detectHumanPromise — extraHumanNames (nome próprio do tenant)", () => {
   const HANDOFF_KEYWORDS = ["falar com humano", "atendente", "pessoa real", "fulano", "gerente"];
 
@@ -136,9 +111,6 @@ describe("consentimento para transferência não é operação executada", () =>
   ])("não exige caso antes de aceitar: %s", (body) => {
     expect(detectHumanPromise(body)).toBe(false);
   });
-  // #3725 — uma abertura antes da pergunta ("Entendi!", a reação ao "Não" do cliente)
-  // derrubava a isenção. Agora UMA abertura de reconhecimento sem conteúdo, de lista
-  // FECHADA, é tolerada; qualquer outra frase devolve a análise à mensagem inteira:
   it.each([
     "Entendi! Quer que eu encaminhe para a equipe verificar?",
     "Certo! Quer que eu fale com o responsável sobre isso?",

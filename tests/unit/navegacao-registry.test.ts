@@ -14,13 +14,6 @@ import {
   sidebarGroups,
 } from "@/lib/navigation/registry";
 
-/**
- * O registro é a fonte única da navegação. Estes testes cobrem as projeções
- * puras — quem renderiza (sidebar, hub, ⌘K) não decide nada, só desenha o que
- * sai daqui. A completude do registro contra as rotas de verdade é assunto de
- * `navegacao-completude.test.ts`.
- */
-
 const ADMIN = { platform: false, role: "admin" as const };
 const MANAGER = { platform: false, role: "manager" as const };
 const AGENT = { platform: false, role: "agent" as const };
@@ -94,40 +87,13 @@ describe("sidebarGroups", () => {
   });
 
   it("Etapas do funil é CRM, não Configurações — o achado que originou esta mudança", () => {
-    // ⚠️ ESTA ASSERÇÃO MUDOU DE SUPERFÍCIE, e a propriedade guardada é a mesma.
-    // Ela cobrava presença no SIDEBAR, que era só o jeito de a tela deixar de
-    // ser "um card perdido em Configurações". Com o hub do CRM (`/app/crm`),
-    // ela mora atrás de "Ver tudo em CRM" — continua sendo CRM, continua fora
-    // de Configurações, e o caminho tem um clique a mais porque desenhar as
-    // colunas do funil é trabalho de montagem, não de todo dia.
-    //
-    // O que NÃO pode voltar é o destino trocar de grupo: é isso que a primeira
-    // asserção prende, e ela não depende de onde o item é desenhado.
     expect(dest("/app/settings/tenant/pipelines").group).toBe("crm");
     const hub = hubSections("crm", true, null).flatMap((s) => s.items.map((i) => i.href));
     expect(hub).toContain("/app/settings/tenant/pipelines");
   });
 
   it("o CRM tem hub, e o sidebar dele fica só com o uso diário", () => {
-    // A decisão que devolveu a dobra em 900px (e2e `navegacao.spec.ts`): quando
-    // Tarefas virou o quinto destino de CRM, o menu passou a rolar por 13px.
-    // O conserto foi o hub — o desenho que o grupo IA já usava —, não mais
-    // densidade raspada do `Sidebar.tsx`.
-    //
-    // A lista é EXATA de propósito. `toContain` deixaria um sexto item entrar
-    // calado no sidebar e reabrir a mesma corrida por pixel.
-    //
-    // Comandas NÃO entra: ela chegou pedindo a quarta linha, e o e2e mediu o
-    // menu rolando em 1280×900 — a mesma corrida por pixel que o hub existe
-    // para encerrar. Ela mora dentro do hub, em "O dia a dia da venda", que é
-    // onde o grupo com hub recebe tela nova (ver o comentário no destino, em
-    // lib/navigation/catalogo.ts).
 
-    // `/app/prospecting` NÃO está aqui, e a ausência é decisão, não esquecimento:
-    // a tela existe e é alcançável pelo hub e pelo ⌘K, mas o menu já está no
-    // limite — com ela seriam 20 portas e o e2e reprova por scroll em 900px. A
-    // razão e a condição que encerram a exceção estão ao lado do item, em
-    // `lib/navigation/catalogo.ts`.
     const crm = sidebarGroups(true, null).find((g) => g.group.id === "crm");
     expect(crm?.items.map((i) => i.href)).toEqual([
       "/app/kanban",
@@ -156,10 +122,6 @@ describe("sidebarGroups", () => {
   });
 
   it("a ordem dentro do grupo de IA é a do uso real: agentes, follow-ups, casos", () => {
-    // Provedores e Execuções NÃO entram aqui, e a razão é medida: pô-las na
-    // sidebar estourou a dobra em 900px (e2e `navegacao.spec.ts`). Elas seguem
-    // o padrão das outras nove telas do grupo — alcançáveis pelo hub "Ver tudo
-    // em IA", que é o desenho existente para tela de configuração.
     const ia = sidebarGroups(true, null).find((g) => g.group.id === "ia");
     // Casos entrou no lugar de Roteadores, um por um: roteador se configura
     // poucas vezes; caso pede resposta no mesmo dia.
@@ -173,9 +135,6 @@ describe("sidebarGroups", () => {
 
 describe("hubSections", () => {
   it("o hub do CRM é inventário: as telas do grupo, nas duas seções", () => {
-    // As seções são a régua do sidebar escrita por extenso — o que se abre todo
-    // dia contra o que se define uma vez. Lista EXATA: `toContain` deixaria uma
-    // tela nova entrar sem que ninguém decidisse de que lado dela ela cai.
     const secoes = hubSections("crm", true, null);
     expect(secoes.map((s) => s.section)).toEqual(["The day-to-day of selling", "Prepare the sale", "Close the sale"]);
     expect(secoes.flatMap((s) => s.items.map((i) => i.href))).toEqual([
@@ -188,9 +147,6 @@ describe("hubSections", () => {
       "/app/companies",
       "/app/people",
       "/app/tasks",
-      // #1752: os planos caem embaixo de Tarefas, NA MESMA seção — um plano é
-      // rotina do dia, não preparação nem fechamento. `sidebar: false` deixa o
-      // menu do dia a dia com os 20 itens de sempre; a porta é o hub e o ⌘K.
       "/app/tasks/planos",
       "/app/calls",
       // #3933: a fila de ligações ativas, ao lado do histórico de chamadas. Só com o módulo ligado.
@@ -240,19 +196,6 @@ describe("hubSections", () => {
   });
 
   it("some com a seção que ficou vazia pela permissão", () => {
-    /**
-     * Esta asserção era `expect(secoes).not.toContain("Dados e acesso")`, e o
-     * que a fazia passar era um ACIDENTE do catálogo: por um tempo, os dois
-     * destinos daquela seção eram `admin`. Quando "Dados externos" entrou nela
-     * SEM `minRole` — o banco externo é lido por qualquer autenticado, decisão
-     * do dono no #1130 —, a seção passou a existir para o `viewer` e o teste
-     * ficou vermelho. Ele não pegou defeito nenhum: reprovou o CATÁLOGO por uma
-     * mudança que a projeção tratou certo.
-     *
-     * A propriedade não é sobre uma seção nomeada; é sobre TODA seção, em todo
-     * grupo, para todo papel. Escrita assim, ela não envelhece quando alguém
-     * acrescenta, move ou reclassifica um destino.
-     */
     for (const grupo of NAV_GROUPS) {
       for (const quem of [VIEWER, AGENT, MANAGER, ADMIN]) {
         for (const s of hubSections(grupo.id, quem.platform, quem.role)) {
@@ -264,13 +207,6 @@ describe("hubSections", () => {
       }
     }
 
-    /**
-     * E a testemunha de que a projeção está mesmo sendo exercitada: precisa
-     * existir ALGUMA seção que o admin vê e o viewer não. Sem isto, o laço
-     * acima seguiria verde num catálogo onde nada é gateado — verde por
-     * ausência de caso, que se lê igual a verde por acerto. A seção sai do
-     * catálogo, nunca escrita à mão.
-     */
     const secoesDe = (quem: typeof VIEWER | typeof ADMIN) =>
       new Set(
         NAV_GROUPS.flatMap((g) =>
@@ -299,17 +235,6 @@ describe("searchable", () => {
   });
 });
 
-/**
- * #1290 — o item de menu de um módulo OPCIONAL só aparece para quem tem o módulo
- * em uso, e isso vale para TODAS as projeções do menu.
- *
- * O caso que abriu a issue é Chamadas (`/app/calls`, telefonia por SIP do #677):
- * a tela aparecia no hub e no ⌘K de toda instalação e levava a um histórico
- * vazio para quem nunca ligou a telefonia.
- *
- * A régua é a MESMA de Propostas — `capacidadesLigadas()`. Este bloco não conhece
- * `voip_trunk_settings`: ele prova a projeção, que é o que o usuário vê.
- */
 describe("capacidade da organização (#1290): Chamadas só com a telefonia em uso", () => {
   /** As três projeções que desenham menu, com a lista de capacidades da organização. */
   function menu(capacidades: readonly CapacidadeDaOrganizacao[]) {
@@ -340,9 +265,6 @@ describe("capacidade da organização (#1290): Chamadas só com a telefonia em u
   });
 
   it("o filtro é cirúrgico: o resto do menu do CRM não se move", () => {
-    // Se o filtro por capacidade derrubasse o grupo ou vizinhos, o teste acima
-    // passaria e o menu teria encolhido inteiro. A DIFERENÇA exata é a régua:
-    // ligar a telefonia acrescenta UMA porta, e não reorganiza as outras.
     const sem = menu([]);
     const com = menu(["telefonia"]);
     expect(com.hub.filter((h) => !sem.hub.includes(h))).toEqual(["/app/calls"]);
@@ -355,9 +277,6 @@ describe("capacidade da organização (#1290): Chamadas só com a telefonia em u
   });
 
   it("nem o administrador da instalação ganha a porta de módulo desligado", () => {
-    // Medição, não escolha nova: `permitidos()` aplica `capacidade` DEPOIS de
-    // `canSee()`, que é o único ponto com bypass de plataforma. Bypass é para
-    // PAPEL; módulo desligado esconde para todos.
     const doAdminDaPlataforma = searchable(true, null, undefined, [], []).map((d) => d.href);
     expect(doAdminDaPlataforma).not.toContain("/app/calls");
   });

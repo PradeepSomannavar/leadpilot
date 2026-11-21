@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/channels/partner/um-clique — as guardas e a tradução das recusas.
- * O fluxo em si é medido em `lib/channels/conexao-um-clique.test.ts`.
- */
 import { beforeEach, expect, it, vi } from "vitest";
 
 import type * as ConexaoUmClique from "@/lib/channels/conexao-um-clique";

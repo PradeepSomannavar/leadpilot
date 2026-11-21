@@ -6,29 +6,6 @@ import { patchContactHandler } from "@/app/api/v1/contacts/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { GOV_MANAGER, GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql } from "./gov-helpers";
 
-/**
- * Task 3 (spec webhooks/automação 2026-07-17) — emissões de gatilho faltantes
- * nos fluxos existentes: `lead.stage_changed` (moveLeadHandler), `lead.tag_added`
- * (updateLeadHandler) e `contact.tag_added` (patchContactHandler). Payloads são
- * o contrato congelado que o motor de regras (Task 7) vai consumir.
- *
- * `message.received` (handleInbound em lib/waha/ingest.ts) fica FORA deste
- * harness: a função não é exportada e o ingest depende de RPCs de identidade
- * (fn_upsert_wa_contact/fn_upsert_wa_conversation) que este double não replica
- * — ver nota no relatório da task sobre a verificação manual desse trecho.
- *
- * Mesma limitação de infra documentada em webhooks-rls.test.ts /
- * event-log-drain.test.ts: o harness sobe só um Postgres cru (sem PostgREST/
- * HTTP). `fakeAdminClient()` é um double mínimo do shape que os 3 handlers
- * efetivamente usam (.from().select()/.update()/.eq()/.maybeSingle(), .rpc()),
- * traduzido pra SQL via o mesmo `sql()` (docker exec psql) que o resto da
- * suíte usa. `audit()` dentro dos handlers tenta um client Supabase real
- * (admin, via lib/supabase/admin) contra uma URL fake configurada em
- * vitest.db.config.ts (`test.env`) — a chamada de rede falha rápido
- * (ECONNREFUSED) e é engolida pelo try/catch interno de `audit()`; não afeta
- * o teste.
- */
-
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => fakeAdminClient() }));
 
 function sqlString(v: string): string {
@@ -66,17 +43,6 @@ class FakeQB {
     return this;
   }
 
-  /**
-   * INSERT real, pelo mesmo `sql()` de select/update — a linha POUSA no Postgres
-   * do harness.
-   *
-   * Um `insert()` de fachada (devolver {error:null} e não gravar) deixaria este
-   * teste verde e CEGO: como `moveLeadHandler` engole a falha do emissor de
-   * propósito (fire-and-forget, para a timeline não derrubar a operação que ela
-   * descreve), este invariante é a ÚNICA testemunha de emissão morta no
-   * sistema. Fachada aqui seria a mesma doença que escondeu o bug de LGPD — um
-   * teste que prova que a chamada acontece, não que ela funciona.
-   */
   async insert(data: Record<string, unknown>): Promise<QResult> {
     try {
       const cols = Object.keys(data);
@@ -181,9 +147,6 @@ const ctx: HandlerCtx = {
   requestId: "test3-request-id",
 };
 
-// Namespace próprio (eeeeeeee-) — reusa GOV_PIPELINE/GOV_STAGE (já seedados
-// por seedGov()) como stage de origem; cria um segundo stage + lead + contact
-// dedicados a este arquivo.
 const T3_STAGE_2 = "eeeeeeee-5555-4000-8000-000000000001";
 const T3_LEAD = "eeeeeeee-6666-4000-8000-000000000001";
 const T3_CONTACT = "eeeeeeee-3333-4000-8000-000000000001";
@@ -216,9 +179,6 @@ describe("webhooks trigger events — emissões faltantes (Task 3)", () => {
     expect(rows[0]!.payload.from_stage_id).toBe(GOV_STAGE);
     expect(rows[0]!.payload.to_stage_id).toBe(T3_STAGE_2);
 
-    // Wave 3 (CORE 2): mover também escreve no barramento da vida do lead. A
-    // asserção é da LINHA, não de "não explodiu" — org certa, quem agiu, e o
-    // porquê legível. Emissor que não emite reprova aqui.
     const atividade = JSON.parse(
       sql(
         `select coalesce(json_agg(t), '[]') from (

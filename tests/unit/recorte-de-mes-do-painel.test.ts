@@ -7,15 +7,6 @@ import {
   mesSeguinte,
 } from "../e2e/helpers/agenda-mes-com-vaga";
 
-/**
- * O mês do painel é LIDO da grade desenhada — e essa leitura é aritmética pura,
- * então é aqui que ela se prova, sem navegador.
- *
- * O caso que importa é o do trace de 2026-10-30 (job 124255171221): a grade de
- * outubro começa em 27 DE SETEMBRO, e o cabeçalho dizia "outubro de 2026". Quem
- * lesse a primeira célula como "o mês em tela" acharia setembro e avançaria o
- * mês errado — que é o defeito, um passo ao lado.
- */
 describe("mês que o mini-calendário está desenhando", () => {
   it("outubro de 2026 começa na grade em 27/09, e o mês em tela é OUTUBRO", () => {
     expect(mesDoGrid("2026-09-27")).toBe("2026-10");

@@ -1,22 +1,3 @@
-/**
- * O FECHAMENTO DO TURNO pede UMA correção antes de a fila re-tentar o turno inteiro.
- *
- * Medido em produção (27/09/2026): com um modelo barato no ponto `checkpoint`, a
- * declaração voltava às vezes com uma chave a mais (`declaracao: unrecognized_keys`),
- * o job falhava e a fila repetia o TURNO — a chamada principal do agente incluída:
- * até 30¢ numa mensagem para economizar ~1¢ no fechamento.
- *
- * O que este arquivo prende:
- * - fechamento válido: uma chamada só, sem correção;
- * - recusado e corrigido: a 2ª chamada leva a resposta recusada e o PROBLEMA (caminho
- *   e código do Zod, nunca o texto do modelo), e o conteúdo corrigido vale;
- * - recusado duas vezes: sobe o mesmo erro de antes, e a fila re-tenta como sempre;
- * - falha do fornecedor não é recusa: sobe na hora, sem 2ª chamada;
- * - a correção nomeia os campos que não existem e lista os certos, tirados do schema;
- * - o `.strict()` da declaração continua valendo — a correção não apaga campo;
- * - a reserva de formato: recusado duas vezes num modelo que não é o do agente, a 3ª
- *   chamada vai ao modelo do agente, com o mesmo ajuste — e só nesse caso.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -154,12 +135,6 @@ describe("o fechamento do turno corrige antes de repetir o turno", () => {
 
 });
 
-/**
- * A RESERVA DE FORMATO: com um modelo de checkpoint diferente do modelo do agente
- * (binding no painel), a 2ª recusa vira uma 3ª chamada no modelo do agente — nunca
- * o turno inteiro repetido pela fila. Sem reserva, sem `model` ou com o próprio
- * modelo do agente recusando, o caminho é o de antes, byte a byte.
- */
 describe("a reserva de formato do fechamento", () => {
   function noModelo(model: string | undefined, ...respostas: string[]) {
     const m = modelo(...respostas);

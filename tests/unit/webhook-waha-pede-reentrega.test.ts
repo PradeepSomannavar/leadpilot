@@ -1,21 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O webhook WAHA não perde a mensagem quando o banco falha por um instante.
- *
- * Antes: `dispatchWahaEvent` falhava (ou nem falhava — a ingestão engolia), a
- * rota devolvia 200, o WAHA riscava o evento, e a linha em `webhook_events_log`
- * ficava `received` para sempre, igual a um evento que deu certo. Três mensagens
- * de cliente perdidas em 14/09/2026 e duas na troca de banco de 24/09.
- *
- * Agora, medido pelo que a rota RESPONDE e pelo que ela GRAVA no arquivo:
- *   - falha transitória → 503 + Retry-After, arquivo `error` com `transitoria:`;
- *   - falha permanente → 200 (não adianta martelar), arquivo `error`;
- *   - sucesso → 200, arquivo `processed`;
- * e o cron `webhook-replay` relê o que ficou `transitoria:`, desiste com aviso
- * na Central depois do teto, e para cedo quando o banco ainda não voltou.
- */
-
 const SESSAO = {
   id: "sess-1",
   organization_id: "org-1",

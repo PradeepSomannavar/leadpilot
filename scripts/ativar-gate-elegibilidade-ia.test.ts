@@ -1,10 +1,3 @@
-/**
- * Unit do `scripts/ativar-gate-elegibilidade-ia.ts` — as peças puras
- * (`scripts/lib/gate-ativacao.ts`), com um `pg.Pool` falso.
- *
- * O comportamento com Postgres real (baseline + dados semeados) mora em
- * `tests/invariants/gate-ativacao.test.ts`.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -133,10 +126,6 @@ describe("checkCampanhas", () => {
     expect(r.status).toBe("WARN");
   });
   it("campanha genérica presa a OUTRO canal → não bloqueia este", async () => {
-    // `channel_session_id` precisa de UUID válido e `match.valor` de >= 3 chars
-    // (schema Zod) — senão a entrada é DESCARTADA e vira WARN de "inválida",
-    // não o cenário que se quer testar. "bom dia" é genérica (perigosa) mas
-    // presa a outro canal, então não deve bloquear ESTE.
     const r = await checkCampanhas(
       ctx(rota([{ id: "x", channel_session_id: "00000000-0000-4000-8000-0000000000ff", match: { tipo: "contains", valor: "bom dia" } }])),
     );

@@ -1,41 +1,3 @@
-/**
- * CÓPIAS DE SKILL EDITADAS ANTES DO #1960 VOLTAM A APONTAR O CATÁLOGO (#1974).
- *
- * ## O defeito, medido no código
- *
- * O fork-on-install gravou o vínculo desde o nascedouro: a coluna
- * `skill_versions.forked_from_version_id` e o `forkedFromVersionId` de
- * `installPlatformSkill` (`lib/ai/skills/install.ts`) nasceram JUNTOS na 0068
- * (2026-07-24, commit `999b952a2`). Quem quebrava era o editor: o
- * `PUT /api/v1/ai/skills/[name]`, que entrou na main com o #1484 (merge
- * `28e0baf41`, 2026-09-23T03:50:24Z), criava a versão nova sem herdar o vínculo
- * até o #1960 (commit `24b0f3c35`, merge `cd31a305c`, 2026-09-30T00:04:41Z).
- * Entre essas duas datas toda edição de cópia gravava uma versão com o vínculo nulo, o ponteiro passava a
- * apontar para ela, o GET derivava `source: "manual"` e
- * `temVersaoNovaNoCatalogo(nulo, …)` era `false` para sempre — o badge de
- * versão nova nunca acendia, e não havia backfill (medido: nenhuma migration
- * até aqui tocava a coluna).
- *
- * ## O conserto, e o que este arquivo prende
- *
- * A migration `0644` e o apêndice idêntico no `baseline.sql` reconstruem o
- * vínculo a partir do próprio histórico (append-only pela regra dura 9): para
- * cada versão de ORG nula na janela do defeito, carrega o vínculo da versão
- * ANTERIOR mais recente do mesmo (org, name) que aponte versão de plataforma.
- * É a mesma herança que o PUT faz desde o #1960, reconstruída pela ordem de
- * criação das versões.
- *
- * Duas amarras, e cada uma fecha uma porta diferente:
- *
- *   1. migration e apêndice têm de trazer o MESMO bloco, letra a letra — os
- *      dois caminhos de aplicação (cadeia e self-host) curam igual, e o teste
- *      reprova qualquer conserto feito num só;
- *   2. a regra documentada (só nulos, só linhagem com origem de plataforma, só
- *      a janela, anterior MAIS RECENTE) é exercitada nos casos da issue: a
- *      cópia editada antes do #1960 ganha o vínculo e passa a avisar; a cópia
- *      MANUAL continua sem vínculo e sem aviso. Antes do fix o arquivo de
- *      migration nem existe — o vermelho é a ausência dele.
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -99,12 +61,6 @@ interface Versao {
   forked: string | null;
 }
 
-/**
- * A regra da 0644, reimplementada aqui para os fixtures da issue: uma cópia
- * nula na janela herda o vínculo da versão anterior mais recente do mesmo
- * (org, name) cujo forked aponte versão de plataforma. Devolve o `forked` de
- * cada versão DEPOIS do backfill.
- */
 function reconstruir(historico: Versao[]): Map<string, string | null> {
   const plataformas = new Set(historico.filter((v) => v.org === null).map((v) => v.id));
   const depois = new Map(historico.map((v) => [v.id, v.forked]));
@@ -206,9 +162,6 @@ describe("a janela é o que separa edição perdida de importação deliberada",
   });
 
   it("reinstalação no catálogo muda a origem das edições que vêm depois", () => {
-    // A herança carrega a anterior MAIS RECENTE: reinstalar (vínculo já
-    // preenchido, plat-p2) e editar em seguida aponta a nova origem, não a
-    // primeira instalação.
     const historico: Versao[] = [
       { id: "plat-p1", org: null, nome: "playbook-x", criadaEm: "2026-08-01T10:00:00Z", forked: null },
       { id: "plat-p2", org: null, nome: "playbook-x", criadaEm: "2026-09-20T10:00:00Z", forked: null },

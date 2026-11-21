@@ -4,9 +4,6 @@ import { bareWaMessageId, chatIdFromWaMessageId, parseWahaMessageId } from "@/li
 
 describe("parseWahaMessageId", () => {
   it("string plana não é uma shape reconhecida (guard exige objeto) → null", () => {
-    // NOTA: o JSDoc do parser cita 'string plana' como shape, mas o guard
-    // `typeof raw !== 'object'` a rejeita. No WAHA 2026.x/NOWEB a resposta é
-    // objeto ({ id: { id } }), então não nos afeta — asserção documenta o real.
     expect(parseWahaMessageId("3EB0ABC")).toBeNull();
   });
   it("WEBJS { id: { _serialized } }", () => {
@@ -56,9 +53,6 @@ describe("bareWaMessageId", () => {
 
 describe("chatIdFromWaMessageId", () => {
   it("recupera o chat de uma mensagem fromMe do NOWEB (payload real)", () => {
-    // Capturado numa instalação Hostinger: o dono digitou no celular e o CRM
-    // não mostrou. O payload NÃO tem `to` — sem este helper o chatId ficava
-    // vazio e a mensagem era descartada em silêncio (webhook devolvia 200).
     expect(chatIdFromWaMessageId("true_250302204792918@lid_2A1B890FB8AA87730CBC")).toBe(
       "250302204792918@lid",
     );

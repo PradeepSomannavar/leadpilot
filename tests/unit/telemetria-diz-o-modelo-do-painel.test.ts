@@ -1,24 +1,3 @@
-/**
- * A TELEMETRIA TEM QUE DIZER O MODELO QUE REALMENTE ATENDEU.
- *
- * O painel de provedores fez `purpose` deixar de ser rótulo de custo e virar
- * decisão: quem escolhe, em "Responder o cliente", um llama pela OpenRouter,
- * passa a ter a requisição saindo para openrouter.ai. O `ai-response-worker`
- * obedeceu essa parte — `invokeBot` recebe o modelo resolvido —, mas os três
- * `logInvocation` e os três `computeCost` continuaram usando `ctx.agent.model`.
- *
- * Resultado: a chamada ia para um provedor e a linha em `llm_calls` dizia
- * outro. A tela nova de Execuções — a entrega do PR — atribuía o gasto ao
- * provedor e ao modelo errados, no ponto de IA mais frequente do produto. E o
- * número é o que alimenta o orçamento: custo atribuído ao modelo errado é
- * decisão de corte de gasto tomada sobre dado falso.
- *
- * O mesmo defeito já existia no `ai-sentiment-worker` e foi corrigido lá — a
- * cópia do padrão no worker vizinho ficou para trás. É a razão de este arquivo
- * guardar o CALL SITE, e não o resolvedor: `gateway-binding.test.ts` já prova
- * que o resolvedor devolve o `modelId` certo, e continuaria verde com os dois
- * workers logando o modelo errado.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const envMock: Record<string, string> = {
@@ -102,10 +81,6 @@ function makeAdminStub() {
                 active_kb_version_id: "99999999-9999-4999-8999-999999999999",
                 is_active: true,
                 is_default: true,
-                // O banco tem `kind` NOT NULL DEFAULT 'rag_bot' e os dois ponteiros:
-                // sem eles o dublê descreveria uma linha que não existe, e a régua
-                // de `lib/ai/agents/no-ar.ts` — que falha FECHADA quando o select
-                // não trouxe `kind` — recusaria o agente pelo motivo errado.
                 kind: "rag_bot",
                 published_version_id: null,
                 archived_at: null,
@@ -138,9 +113,6 @@ function makeAdminStub() {
                     created_at: new Date().toISOString(),
                   },
                 ]
-              // A seleção de agente do worker legado é uma LISTA (ele filtra os
-              // candidatos pela régua de `lib/ai/agents/no-ar.ts` em vez de cortar
-              // com `.limit(1)` antes de saber quem serve). O dublê acompanha.
               : table === "ai_agents"
                 ? (single ? [single] : [])
                 : [],

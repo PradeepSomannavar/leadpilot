@@ -1,11 +1,3 @@
-/**
- * A AÇÃO `remove_tag` ("Tirar tag") NO EDITOR DE AUTOMAÇÕES.
- *
- * O schema aceitar e o motor executar não bastam: sem rótulo, caixa e
- * formulário a ação não existe no produto. Monta o formulário REAL
- * (`ActionConfigForm`), controlado como no editor, e confere rótulo, paleta,
- * espanhol, padrão e que escrever as tags preserva o destino escolhido.
- */
 import * as React from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";

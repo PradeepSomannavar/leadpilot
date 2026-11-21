@@ -20,10 +20,6 @@ const { router, toast } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
 
-// A convenção da casa, espelhada de hooks/realtime/useRefetchDeSeguranca.test.tsx
-// (PR #2821): quem pula o trabalho de rede com a aba oculta precisa de um teste
-// que consiga ESCONDER a aba. O getter do documento passa a devolver a variável,
-// e o evento de visibilitychange é disparado à mão.
 let visibilidade: DocumentVisibilityState = "visible";
 
 function definirVisibilidade(valor: DocumentVisibilityState) {
@@ -172,9 +168,6 @@ describe("ExtensionsManager", () => {
         return Promise.resolve(json({ data: configurationReceipt }));
       })
       .mockImplementationOnce(() => {
-        // O que o servidor devolve DEPOIS de gravar: revisão nova e o valor salvo.
-        // Com a revisão parada em 1 o card nunca remontava e o gate ficava cego
-        // para a mensagem que sumia na remontagem.
         const salva = list(ORG_A, { operations: [configurationReceipt!] });
         salva.installations[0]!.enabled = true;
         salva.installations[0]!.revision = 2;
@@ -882,9 +875,6 @@ describe("ExtensionsManager", () => {
   );
 
   it("a mensagem não volta quando a instalação some da lista entre a remoção e a reinstalação", async () => {
-    // A organização que tinha a extensão DESLIGADA não vê a removida: a remoção só marca vínculo
-    // ativo. Entre a remoção e a reinstalação o card some da lista, e é aí que uma regra que só
-    // compara revisões de quem está na lista perde o rastro e deixa a frase antiga voltar.
     const salva = list(ORG_A, {
       installations: [installation({ enabled: false, revision: 2, installation_revision: 4 })],
     });
@@ -1237,10 +1227,6 @@ describe("ExtensionsManager", () => {
       // Outra sessão pediu a atualização enquanto este diálogo estava aberto.
       fireEvent(window, new Event("focus"));
 
-      // Espera a recarga TERMINAR antes de medir: enquanto ela corre, a tela não está "fresca" e
-      // o botão ficaria desabilitado por OUTRO motivo — a primeira versão deste teste passava
-      // assim, e ficava verde mesmo sem a guarda da preparação. O marcador só existe com a lista
-      // nova no estado, e a ausência do aviso de atualizar prova que as mutações estão liberadas.
       expect(await screen.findByTestId(`extension-platform-preparing-${INSTALLATION}`)).toBeVisible();
       expect(
         screen.queryByText("Refresh the extension state before sending a new request."),
@@ -1347,9 +1333,6 @@ describe("ExtensionsManager", () => {
         },
       ],
     });
-    // Nenhum dos dois downloads responde: os dois pedidos ficam em voo ao mesmo tempo. O
-    // despacho é por rota, e não por ordem de chamada: a leitura periódica da lista entra no
-    // meio e consumiria a resposta reservada ao pedido.
     const fetchMock = vi.fn((input: RequestInfo | URL) =>
       String(input).includes("/api/v1/extensions/install")
         ? new Promise<Response>(() => {})
@@ -1418,9 +1401,6 @@ describe("ExtensionsManager", () => {
       ],
       operations: [deOutraExtensao],
     });
-    // A atualização fica em voo (o download leva até 15 s e não responde nesta prova), e o
-    // cancelamento do outro pedido conclui. Despacho por rota: a lista é relida a cada 3 s
-    // enquanto há preparação, e por ordem de chamada essa leitura roubaria uma das respostas.
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const rota = String(input);
       if (rota.includes("/api/v1/extensions/install")) return new Promise<Response>(() => {});
@@ -1832,10 +1812,6 @@ describe("ExtensionsManager", () => {
   });
 
   it("com a aba OCULTA, a preparação em curso não recarrega a cada 3 s — e volta a recarregar com a aba visível", async () => {
-    // A operação em preparo é o que mantém o refetch de 3 s montado: enquanto
-    // ele existe, a tela relia as extensões a cada tick. Com a aba escondida
-    // ninguém está olhando o cartão, e cada releitura custa a lista inteira
-    // (refs #2821 — a mesma guarda do refetch de segurança do inbox).
     const preparando = operation({
       kind: "update",
       status: "preparing",

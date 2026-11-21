@@ -3,15 +3,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-/**
- * A PRÉVIA DA SAÍDA MOSTRA O QUE SAI — revisão do #4416 (#4370).
- *
- * O rádio "Na primeira mensagem" cita a frase que a abertura leva. Com
- * `config.texto_da_saida` preenchido e válido, o worker envia o texto do dono
- * (`comSaida(..., cfg.texto_da_saida)`); a prévia seguia citando a frase padrão.
- * A régua aqui é a mesma do envio: `textoDaSaidaEfetivo`.
- */
-
 const AGENTE = "55555555-5555-4555-8555-555555555555";
 const CANAL = "22222222-2222-4222-8222-222222222222";
 const ETAPA = "44444444-4444-4444-8444-444444444444";

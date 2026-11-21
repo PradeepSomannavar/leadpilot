@@ -1,25 +1,3 @@
-/**
- * AS CAMADAS QUE CUSTAM DINHEIRO: schema, isolamento, e os TRÊS estados.
- *
- * Roda contra o Postgres efêmero do `scripts/test-db.sh`, com o `baseline.sql`
- * aplicado — o MESMO arquivo que o kit self-host instala. Então este teste
- * também prova que a mudança chegou ao apêndice, e não só às migrations: sem
- * isso, a tela funcionaria no meu banco e a organização de quem instalou o
- * produto não teria onde gravar a escolha.
- *
- * O que se guarda aqui não é lógica — é o que só o banco tem:
- *
- * 1. **A tabela existe com a chave certa.** PK (organization_id, layer): duas
- *    linhas para a mesma camada da mesma organização seriam duas verdades.
- * 2. **RLS isola.** Tabela tenant-aware sem policy é vazamento entre clientes.
- * 3. **`layer` NÃO tem CHECK**, e isso é deliberado (vocabulário aberto): um
- *    clone com valor que este build não conhece quebraria o `update.sh` dele.
- *    O teste afirma a AUSÊNCIA porque alguém "completando" o schema com um CHECK
- *    estaria consertando o que está certo.
- * 4. **A leitura devolve três estados.** É a compatibilidade inteira: sem linha
- *    vale o ambiente, e colapsar isso desligaria as camadas de toda instalação
- *    que as tinha ligadas, no dia do deploy, em silêncio.
- */
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -80,21 +58,6 @@ describe("schema das camadas de segurança por organização", () => {
     expect(rows[0]?.cols).toBe("organization_id,layer");
   });
 
-  /**
-   * ⚠️ ESTE CASO É DE CATÁLOGO, E CATÁLOGO NÃO É COMPORTAMENTO.
-   *
-   * Esta conexão é `postgres` (`rolbypassrls = t`), então nada aqui exercita policy
-   * em vigor. Medido numa auditoria: com o predicado sabotado para
-   * `... or true`, este arquivo E o `rls-isolation` seguiam verdes — 31 de 31 — num
-   * banco em que o vizinho lia e escrevia. O que este caso cobre é "alguém apagou a
-   * RLS ou a policy", que é regressão grosseira e barata de pegar.
-   *
-   * Quem prova o comportamento:
-   *  - `rls-isolation.test.ts` (a tabela está na lista TABLES) — isolamento entre
-   *    duas organizações, como `authenticated` com JWT.
-   *  - `camadas-de-seguranca-rbac.test.ts` — escrita exige `admin`, e `anon` não tem
-   *    privilégio nenhum.
-   */
   it("RLS está LIGADA e as duas policies existem (leitura org-flat + escrita de admin)", async () => {
     const { rows } = await pool.query<{ rls: boolean; policies: string }>(
       `select c.relrowsecurity as rls,
@@ -112,9 +75,6 @@ describe("schema das camadas de segurança por organização", () => {
         "contornável pelo PostgREST com a anon key — um `viewer` desliga a camada " +
         "anti-jailbreak da organização, sem auditoria.",
     ).toContain("org_guardrail_layers_admin_write");
-    // A policy antiga tem de ter SAÍDO: se as três coexistirem, a org-flat `for all`
-    // volta a permitir a escrita por OR de policies permissivas, e o gate novo não
-    // barra nada.
     expect(rows[0]?.policies).not.toContain("tenant_isolation_org_guardrail_layers_all");
   });
 

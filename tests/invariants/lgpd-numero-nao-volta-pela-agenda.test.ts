@@ -2,24 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * O NÚMERO DO TITULAR APAGADO A PEDIDO NÃO VOLTA PELA AGENDA DO APP — e a
- * pergunta em LOTE responde o MESMO que a pergunta unitária.
- *
- * A sincronização de contatos da coexistência (`smb_app_state_sync`) só respeita
- * o apagamento se a pergunta que ela faz antes de escrever disser "sim" para
- * TODAS as grafias do número que a agenda pode entregar. A unitária
- * (`fn_titular_apagado_a_pedido`) já é a régua do importador de histórico desde
- * a 0750; a 9321 acrescentou a versão de lote (`fn_titulares_apagados_a_pedido`)
- * para o webhook não pagar uma consulta por contato.
- *
- * Duas perguntas, então, e é isso que se prova aqui:
- *   - o dado NÃO existe: depois da anonimização não sobra ficha viva com
- *     nenhuma grafia do número, em nenhuma tabela de contato;
- *   - a resposta é a MESMA nas duas funções, para cada grafia, e o lote nunca
- *     devolve o número de outra pessoa nem o de outra organização.
- */
-
 const ORG_A = "9222a000-0000-4000-8000-00000000000a";
 const ORG_B = "9222a000-0000-4000-8000-00000000000b";
 const MEMBRO_A = "9222a000-1111-4000-8000-000000000001";
@@ -28,11 +10,6 @@ const NORMAL = "9222a000-2222-4000-8000-000000000002";
 const MESMO_NUMERO_EM_B = "9222a000-2222-4000-8000-000000000003";
 const TELEFONE = "5519977776666";
 const OUTRO = "5519966665555";
-/**
- * As grafias do MESMO número, tiradas da função do banco em vez de digitadas à
- * mão: é essa lista que a agenda do app pode entregar, e um dígito trocado aqui
- * faria o teste medir outro número.
- */
 let VARIANTES: string[] = [];
 const comMais = (telefone: string) => `'+${telefone}'`;
 

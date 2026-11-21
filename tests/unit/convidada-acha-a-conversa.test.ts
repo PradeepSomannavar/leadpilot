@@ -1,24 +1,12 @@
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A CONVIDADA acha a conversa na aba "Minhas" (issue #2848, CR do mantenedor).
- *
- * O CR provou com 4 contas: quem é convidado para participar de uma conversa
- * ASSIGNADA A OUTRO não a achava — a aba Minhas filtrava só em
- * `assigned_to_user_id = eu`, e a participação não estava na régua. O conserto
- * é o `or=` (assigned OU id em participadas) na lista e no badge.
- *
- * Este teste é o que o mock antigo não conseguia ver: o builder de antes não
- * tinha `.is`, então a busca de participações caía no `catch` e o caminho novo
- * nem rodava — vermelho não aparecia, falso verde aparecia.
- */
 const ORG = "0a0a0a0a-0000-4000-8000-000000000001";
 const CONVIDADA = "0a0a0a0a-2222-4000-8000-000000000001";
 const DONA = "0a0a0a0a-2222-4000-8000-000000000002";
 
 const C1 = "1a1a1a1a-0000-4000-8000-000000000001"; // de outra, eu não participo
-const C2 = "1a1a1a1a-0000-4000-8000-000000000002"; // minha (assigned = eu)
+const C2 = "1a1a1a1a-0000-4000-8000-000000000002";
 const C3 = "1a1a1a1a-0000-4000-8000-000000000003"; // de outra, participo ATIVA
 const C4 = "1a1a1a1a-0000-4000-8000-000000000004"; // de outra, parti e SAI
 
@@ -48,9 +36,6 @@ function consulta(nome: string, filtros: Array<(l: Linha) => boolean> = []) {
         (l) => l[c1 as string] === v1 || lista!.split(",").includes(String(l[c2 as string])),
       );
     },
-    // `data` importa: a busca de participacoes faz `participadas.data ?? []`,
-    // e sem ele o try/catch vira `idsParticipadas = []` — falso verde com o
-    // caminho antigo. Por isso o mock antigo nunca mostrou o defeito do #2848.
     then: (ok: (r: { count: number; error: null; data: Linha[] }) => unknown) =>
       Promise.resolve({
         count: linhas.filter((l) => filtros.every((f) => f(l))).length,

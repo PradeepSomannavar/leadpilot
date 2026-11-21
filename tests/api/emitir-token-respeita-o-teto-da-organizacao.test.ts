@@ -1,20 +1,3 @@
-/**
- * O EMISSOR DEVOLVE A RECUSA DO TETO COMO 409 — E COM A MENSAGEM DO BANCO.
- *
- * A trava é do banco (migration 0415, gatilho `trg_teto_de_tokens_ativos`), e
- * o gatilho levanta SQLSTATE `PT409` com uma frase própria: diz o limite e manda
- * revogar um token para liberar espaço. Sem este ramo, `POST
- * /api/v1/settings/api-tokens` devolvia `500 internal_error` com o mesmo texto
- * solto — a pessoa via "erro interno" para uma recusa que é dela, e o toast da
- * tela (`onError: showApiError`) propagava o 500.
- *
- * O que se cobre aqui é a tradução: código → status → código de contrato de
- * wire, e a mensagem passada VERBATIM (uma cópia em TypeScript seria a segunda
- * fonte do limite — o número mora no corpo da função, e é o banco quem o sabe).
- * Os três casos do teto em si (passa / recusa / revogado libera) estão em
- * `tests/invariants/teto-de-tokens-ativos-da-organizacao.test.ts`, contra
- * Postgres real: um gatilho não existe em unitário com dublê.
- */
 import { beforeEach, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({

@@ -1,16 +1,3 @@
-/**
- * Spec 25, item R3 — integração da receita `tabela-direta` contra um MySQL
- * 8 de verdade (job `mysql-integracao`, NÃO roda aqui).
- *
- * O seed tem DUAS tabelas planas:
- *  - `wp_jet_cct_imovel`: a tabela CCT real do JetEngine (colunas abaixo), com
- *    cct_status para "só publicados" e situacao para "esconder";
- *  - `carros`: outra tabela plana de um nicho diferente, provando que a receita
- *    é genérica.
- *
- * Cada caso obriga a receita a devolver exatamente o que o filtro pede — nada
- * mais, nada menos — e prova que TODA coluna mapeada sai na linha.
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { obterPoolMysql } from "@/lib/external-db/dialetos/mysql/conexao";
@@ -24,10 +11,6 @@ let banco: string;
 
 async function criarTabelas(root: Root, banco: string): Promise<void> {
   const q = (sql: string) => root.query(sql);
-  // O MySQL 8 recusa DEFAULT em coluna TEXT ("BLOB, TEXT, GEOMETRY or JSON
-  // column can't have a default value"): texto curto e com default vai de
-  // varchar; os demais TEXT ficam sem default.
-  // A tabela CCT real do JetEngine (medida na VPS).
   await q(`
     create table \`${banco}\`.\`wp_jet_cct_imovel\` (
       _ID bigint unsigned not null auto_increment,
@@ -168,9 +151,6 @@ describe("receita tabela-direta contra MySQL 8 de verdade", () => {
       "C1-tabela-direta-sso-publicados",
       `sem filtro → ${titulos(linhas).join(", ")}`,
     );
-    // O seed tem um único imóvel publicado e não vendido: Casa Centro
-    // Sorocaba. O Apartamento Campolim é vendido, e o caso seguinte prova
-    // que ele é eliminado pelo esconder-quando.
     expect(titulos(linhas)).toContain("Casa Centro Sorocaba");
     // O rascunho (cct_status = draft) não aparece por causa do so_mostrar_quando.
     expect(titulos(linhas)).not.toContain("Rascunho Invisível");

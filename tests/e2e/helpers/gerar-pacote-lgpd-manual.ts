@@ -1,8 +1,3 @@
-/**
- * Prepara SOMENTE o pedido próprio da prova: worker, coletor, PDF, projeção,
- * PostgREST e Storage reais. Não usa o dreno global nem transporte de e-mail.
- * A marca de aprovação é fixture declarada; não prova o clique de aprovação.
- */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 

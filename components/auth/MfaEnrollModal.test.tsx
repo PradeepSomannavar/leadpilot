@@ -1,10 +1,3 @@
-/**
- * LIGAR A VERIFICAÇÃO EM DUAS ETAPAS NÃO PODE PARAR EM "GERANDO QR CODE".
- *
- * Sem resposta de `enrollMfa`, o passo do QR ficava em "Gerando QR code..."
- * sem nenhum botão: a pessoa não tinha como sair. Estourado o teto, o modal
- * volta ao passo inicial, como no ramo `!res.ok`, e diz o que aconteceu.
- */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

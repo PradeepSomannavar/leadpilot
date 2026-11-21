@@ -30,41 +30,6 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-/**
- * A PESQUISA DE SATISFAÇÃO DO ENCERRAMENTO (#4023).
- *
- * ─── O QUE ESTE ARQUIVO PRENDE ──────────────────────────────────────────────
- *
- *   - DESLIGADA de fábrica: organização que nunca ligou não recebe pergunta
- *     nenhuma, e nenhum pedido nasce;
- *   - ligada: a pergunta sai UMA vez ao encerrar, e o segundo fechamento da
- *     MESMA conversa não manda a segunda (o índice parcial único é quem
- *     responde — os dois fechamentos podem chegar juntos);
- *   - a resposta de 1 a 5 que volta pela entrada normal vira a nota do pedido;
- *     "vcs demoraram" não vira nota e segue a vida;
- *   - pedido vencido vira `sem_nota` e NUNCA entra na média: silêncio não é
- *     zero;
- *   - média e contagem com piso `manager`: o `agent` recebe 403 da rota de
- *     métricas;
- *   - NÚMERO SOLTO NÃO ENGOLE O ATENDIMENTO: o "2" logo depois da pergunta é
- *     nota; o "2" depois que a equipe ou a IA voltou a falar é conversa, e o
- *     pedido fecha como `sem_nota`;
- *   - os portões de qualquer envio: contato bloqueado (STOP) ou pessoal não
- *     recebe a pergunta, fora da janela de envio do número ela não sai, e a
- *     recusa do envio fecha o pedido (aberto, ele capturaria o próximo número).
- *
- * ─── SABOTAGEM ──────────────────────────────────────────────────────────────
- *
- *   - trocar `ligado === true` por "ausente conta como ligado": o caso de
- *     fábrica acusa;
- *   - tirar o `status = aguardando` da leitura antes de gravar a nota: a
- *     segunda resposta sobrescreve a primeira e o caso do CAS acusa;
- *   - contar `sem_nota` como nota 0: a média do caso de vencido acusa;
- *   - tirar a leitura das mensagens enviadas depois da pergunta: o caso "a
- *     equipe voltou a falar" acusa (o "2" vira nota);
- *   - tirar o `fecharSemNota` do `catch`: o caso da recusa do envio acusa.
- */
-
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONVERSA = "44444444-4444-4444-8444-444444444444";
 const CONTATO = "55555555-5555-4555-8555-555555555555";
@@ -153,9 +118,6 @@ describe("#4023 — a pergunta sai UMA vez, e só com a opção ligada", () => {
   });
 
   it("organização parada: não pergunta, não retenta, e o encerramento fica de pé", async () => {
-    // Catraca `chamadores-do-envio-tratam-org-parada`: este arquivo é o teste de
-    // comportamento de `lib/atendimento/satisfacao.ts`. A suspensão não pode
-    // derrubar o fechamento nem marcar a pergunta como enviada.
     vi.mocked(sendMessageHandler).mockRejectedValue(new OrgNaoOperanteError(ORG, "suspended"));
     const banco = bancoFake({ settings: LIGADA });
 

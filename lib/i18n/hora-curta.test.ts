@@ -3,15 +3,6 @@ import { describe, expect, it } from "vitest";
 import { dataEHoraCompletas, horaCurta } from "./hora-curta";
 import { localeDeData } from "./datas";
 
-/**
- * A régua do "quando" curto — a MESMA da linha da Inbox e da última mensagem do
- * card do funil (fatia 1 do #3945).
- *
- * O relógio é passado por parâmetro e as datas são escritas SEM fuso (`Z`):
- * assim o caso mede a régua, não o fuso da máquina que roda a suíte. As três
- * faixas são as do produto — hoje vira HORA, a semana vira DISTÂNCIA, o resto
- * vira DATA — e cada uma tem um caso que a distingue da vizinha.
- */
 const PT = localeDeData("en");
 const AGORA = new Date("2026-11-07T15:00:00");
 

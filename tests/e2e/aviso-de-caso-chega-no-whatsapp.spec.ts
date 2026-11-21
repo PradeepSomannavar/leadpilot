@@ -1,48 +1,3 @@
-/**
- * O AVISO CHEGA DE VERDADE — com um receptor HTTP no lugar do WhatsApp.
- *
- * ═══ Por que esta spec está em `FORA_DO_CI` ═══
- *
- * Ela exige um `NEXT_PUBLIC_APP_URL` **público**, e o CI não tem — nem por
- * esquecimento: `scripts/gerar-env-e2e.sh` grava
- * `NEXT_PUBLIC_APP_URL=http://localhost:$E2E_PORT` de propósito (é o endereço em
- * que o servidor sob teste realmente responde, e as três specs de e-mail
- * dependem disso). O produto, por sua vez, **recusa** mandar um aviso cujo link
- * não abriria no celular de outra pessoa
- * (`lib/escalacao/aviso-ao-suporte.ts:425`, `lib/escalacao/aviso-de-teste.ts:116`).
- *
- * As duas decisões estão certas e são incompatíveis dentro do mesmo processo:
- * o endereço é lido uma vez, no boot (`lib/env.ts:416`, `safeParse(process.env)`),
- * e trocá-lo para esta spec trocaria para a suíte inteira.
- *
- * O que roda no CI é `tests/e2e/aviso-de-caso-no-whatsapp.spec.ts`, que prova a
- * tela e a RECUSA honesta — que é o comportamento de uma instalação nova.
- *
- * ═══ Como rodar esta aqui ═══
- *
- *   # 1. endereço público no ambiente do build E do start (é NEXT_PUBLIC_*)
- *   sed -i '' 's#^NEXT_PUBLIC_APP_URL=.*#NEXT_PUBLIC_APP_URL=https://crm.bancada.example.com#' .env.e2e
- *   mv .env.local .env.local.bak && pnpm e2e:build && mv .env.local.bak .env.local
- *   # 2. a spec
- *   AUTH_RATE_LIMIT_LOGIN_IP=1000 pnpm exec playwright test tests/e2e/aviso-de-caso-chega-no-whatsapp.spec.ts
- *   # 3. devolver o `.env.e2e` e reconstruir
- *
- * A precondição é COBRADA, não pulada: sem endereço público a spec falha com a
- * instrução acima. `test.skip()` aqui seria um verde que não distingue "passou"
- * de "nem tentou".
- *
- * ═══ O receptor ═══
- *
- * Não é um mock de módulo: é um servidor HTTP de verdade no endereço que o
- * `.env.e2e` aponta como transporte de WhatsApp. O produto faz `fetch` real,
- * monta cabeçalho real e recebe resposta real — o que um mock não estressa é
- * exatamente onde moram os defeitos de egress.
- *
- * ⚠️ **Esta spec depende de `workers: 1`.** Enquanto o receptor está de pé,
- * QUALQUER envio de QUALQUER parte do app responde 200. Quem subir os workers
- * para 2 transforma este arquivo em fonte de vermelho nas vizinhas, com o
- * sintoma longe da causa.
- */
 import { createServer, type Server } from "node:http";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -85,13 +40,6 @@ interface Recebido {
 const recebidos: Recebido[] = [];
 let servidor: Server | null = null;
 
-/**
- * A porta vem do `.env.e2e`, não de um literal.
- *
- * É a mesma fonte que o produto usa para achar o transporte; um número digitado
- * aqui poderia divergir dela e a spec passaria a medir um servidor que o app
- * nunca procura.
- */
 function portaDoTransporte(): number {
   const bruto = env.WAHA_API_BASE_URL ?? "";
   const url = new URL(bruto);
@@ -145,9 +93,6 @@ async function preencheLogin(page: Page, email: string): Promise<void> {
   await page.getByRole("button", { name: "Log in", exact: true }).click();
 }
 
-/** Ver o comentário do helper homônimo em `aviso-de-caso-no-whatsapp.spec.ts`:
- *  a segunda tentativa RECARREGA, porque os campos ficam `disabled` com os
- *  dígitos da tentativa anterior dentro enquanto o código é conferido. */
 async function loginComTotp(page: Page, email: string, secret: string): Promise<void> {
   await preencheLogin(page, email);
   await page.waitForURL(/\/login\/mfa/, { timeout: ESPERA });
@@ -202,15 +147,6 @@ test.describe("o aviso de caso chega no WhatsApp da equipe", () => {
   }) => {
     test.setTimeout(300_000);
 
-    /**
-     * O QUE A REDE RESPONDEU, guardado — senão o vermelho não tem dono.
-     *
-     * Quando a tela mostra "Não foi possível abrir esta tela agora", o único
-     * dado que separa "o servidor recusou" de "o servidor demorou" é o status da
-     * resposta — e ele morre no console do browser. Três investigações deste
-     * repositório já foram gastas adivinhando o dono de um código HTTP que o
-     * próprio teste tinha em mãos.
-     */
     const respostasRuins: string[] = [];
     page.on("response", (r) => {
       if (r.url().includes("/api/v1/") && r.status() >= 400)
@@ -246,19 +182,6 @@ test.describe("o aviso de caso chega no WhatsApp da equipe", () => {
       // ── 1. configurar e TESTAR pela tela ───────────────────────────────
       await loginComTotp(page, creds.users.admin!.email, creds.admin_totp!.secret);
 
-      /**
-       * ESVAZIAR A FILA DE EVENTOS **ANTES** DE LIGAR O AVISO.
-       *
-       * O banco da bancada tem casos abertos por outros cenários (o
-       * `seed-e2e-escalacao` abre um por execução) e os `ai.case_opened` deles
-       * ficam no `event_log` esperando. Com o aviso DESLIGADO eles saem por
-       * `skipped(sem_configuracao)` e nada é enviado; se a configuração entrar
-       * antes, o primeiro dreno manda aviso de casos que este teste não abriu.
-       *
-       * Medido: a contagem deu 3 envios onde a spec esperava 2, e o terceiro era
-       * o caso do seed. Um vermelho que acusa "o aviso saiu duas vezes" quando o
-       * produto avisou, corretamente, sobre dois casos diferentes.
-       */
       await drena(page);
       await drena(page);
       await page.goto("/app/ai/cases/avisos");
@@ -317,34 +240,8 @@ test.describe("o aviso de caso chega no WhatsApp da equipe", () => {
       expect(ultimo.chaveDeApi, "a chave do transporte tem de ir no cabeçalho").toBeTruthy();
       expect(ultimo.caminho).not.toContain("api_key");
 
-      // ── 2. o caminho de verdade: a IA abre um caso ─────────────────────
-      //
-      // ⚠️ ESPERAR O ESPAÇAMENTO ANTES DE ABRIR O CASO — e o motivo é caro.
-      //
-      // O aviso de teste acabou de contar um envio no `pacing_ledger`, e o
-      // intervalo anti-banimento é 1,2 s + até 0,8 s de jitter
-      // (`lib/agent-engine/pacing/defaults.ts`). Se o dreno encontra a entrega
-      // DENTRO desse intervalo, ele devolve `retry` e — aqui está o custo — a
-      // escrita desse `retry` toca `updated_at`, que é o relógio da JANELA DE
-      // REIVINDICAÇÃO (2 min, `aviso-ao-suporte.ts:101`). A rodada seguinte lê
-      // `updated_at` recente, conclui "outra rodada está enviando este aviso" e
-      // adia mais 2 minutos. Medido: a entrega ficou `pendente` por 60 s de
-      // drenos seguidos, e o vermelho dizia "o caso não produziu aviso".
-      //
-      // Não é defeito de produto — em produção o cron roda 1×/min e o atraso é
-      // aceitável —, mas é um relógio que a spec precisa respeitar em vez de
-      // correr contra.
       await page.waitForTimeout(3_000);
       const antesDoCaso = textosEnviados().length;
-      /**
-       * A marca da corrida é de LETRAS, e isso é o produto, não capricho.
-       *
-       * `sanitizarTextoDoLead` apaga corrida de 8+ dígitos do texto que sai —
-       * é a defesa contra telefone e CPF escritos pelo cliente irem parar numa
-       * mensagem assinada com a marca da empresa. Um `Date.now()` no título é
-       * exatamente esse padrão: medido, o aviso saiu com "Desconto fora da
-       * alçada" e sem o carimbo, e a spec acusou o produto de comer o assunto.
-       */
       const marca = Math.random().toString(36).slice(2, 8).replace(/[0-9]/g, "x");
       const titulo = `Desconto fora da alçada lote ${marca}`;
       const caso = await admin
@@ -363,17 +260,6 @@ test.describe("o aviso de caso chega no WhatsApp da equipe", () => {
       expect(caso.error?.message ?? null).toBeNull();
       casoId = (caso.data as { id: string }).id;
 
-      // ⚠️ DRENAR DENTRO DO POLL, e não uma vez antes dele. O handler pode
-      // devolver `retry` — o espaçamento anti-banimento do número acabou de
-      // contar o envio do teste — e um `retry` só é reprocessado na RODADA
-      // SEGUINTE do dreno. Com um dreno só, a espera vira 30 s de nada e o
-      // vermelho diz "o caso não produziu aviso" quando o que houve foi o
-      // produto respeitando o intervalo entre mensagens.
-      //
-      // E o que a sonda devolve é o PAR (o que chegou no receptor, o que o banco
-      // registrou). Só a contagem dizia "não chegou" e deixava quem lê
-      // adivinhando entre "o motor pulou", "está represado" e "recusou" — os
-      // três produzem o mesmo número e exigem consertos diferentes.
       await expect
         .poll(
           async () => {
@@ -390,9 +276,6 @@ test.describe("o aviso de caso chega no WhatsApp da equipe", () => {
             };
           },
           {
-            // 4 minutos: o teto é a JANELA DE REIVINDICAÇÃO (2 min) mais uma
-            // folga. Ele quase nunca é usado — a espera de 3 s acima evita a
-            // colisão —, mas existe para o caso em que o jitter caiu longe.
             timeout: 240_000,
             intervals: [2_000],
             message: "o caso aberto tinha de produzir UM aviso, e a entrega tinha de ficar enviada",

@@ -1,15 +1,3 @@
-/**
- * GET /api/v1/metrics/attendants — a mediana da 1ª resposta e o recorte por
- * etiqueta do contato (issue #3212, fatia 1).
- *
- * Sem banco: a RPC é mockada e a rota é medida no que É DELA — a org do cookie
- * validado, a janela, a etiqueta normalizada, o campo novo que NÃO pode virar 0
- * quando ninguém mediu, o total de conversas excluídas declarado e a recusa sem
- * papel. A régua da mediana e do predicado de recorte mora em
- * `lib/metrics/mediana-e-recorte-por-etiqueta.test.ts` (código puro) e a prova
- * contra o banco de verdade em
- * `tests/invariants/mediana-e-recorte-por-etiqueta.test.ts` (`pnpm test:db`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

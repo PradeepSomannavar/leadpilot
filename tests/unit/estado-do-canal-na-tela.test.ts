@@ -1,18 +1,3 @@
-/**
- * O ESTADO DE UM CANAL NÃO CHEGA CRU À TELA — nem o nome interno da sessão.
- *
- * ═══ O QUE ISTO GUARDA ═══
- *
- * Medido percorrendo o produto: o seletor "Número conectado" do editor de agente
- * lia literalmente `org_2dd5e6ea · STARTING`. Dois vazamentos num campo só — o
- * identificador que nós geramos para o transporte, e o enum em inglês do banco.
- *
- * ⚠️ A GUARDA QUE EXISTIA NÃO PEGAVA ISSO. `wizard-do-funcionario.spec.ts` já
- * proibia estado cru, mas com a regex `/Status:\s*(INIT|STARTING|…)/` — o prefixo
- * literal "Status:" veio do jeito que o wizard formatava, e o defeito de outra
- * tela não tem esse prefixo. Uma guarda ancorada no formato de UM lugar não
- * cobre a família; por isso esta varre o FONTE, não o texto renderizado.
- */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -96,9 +81,6 @@ describe("o nome do canal", () => {
 
 describe("as telas", () => {
   it("nenhuma monta rótulo com o nome interno da sessão", () => {
-    // `waha_session_name` pode ser LIDO por uma tela (a de Conexões pergunta
-    // "este canal vive no transporte?" por ele) — o que não pode é virar texto
-    // para o usuário. O padrão abaixo é o da cadeia de fallback de NOME.
     const infratores = TELAS.filter((f) => {
       const src = readFileSync(f, "utf8");
       return /(display_name|apelido)[^\n]{0,40}\?\?[^\n]{0,20}waha_session_name/.test(src) ||

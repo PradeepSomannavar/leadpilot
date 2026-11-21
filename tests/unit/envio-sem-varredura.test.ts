@@ -1,20 +1,3 @@
-/**
- * Leituras do caminho de envio que cresciam com o histórico, sem mudar o que
- * respondem. Quatro lugares, quatro blocos:
- *
- * 1. `sendWithLedger` procurava `messages` por `metadata->>'idempotency_key'`
- *    (sem índice) em TODO envio, sob o lock do número — inclusive com a chave
- *    recém-criada, que nenhuma mensagem pode ter. Agora só procura no replay, e
- *    pela PK primeiro.
- * 2. `loadPacingState` contava o histórico inteiro do número (o filtro de data
- *    estava no FILTER, não no WHERE).
- * 3. `countPriorAcceptedSends` contava tudo para responder "existe?".
- * 4. O `/healthz` agrupava a fila inteira por status a cada 30s.
- *
- * O que este arquivo NÃO mede: o plano do Postgres. A forma da query é afirmada
- * aqui; que ela desce pelo índice depende dos índices que o bloco final confere
- * no baseline.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";

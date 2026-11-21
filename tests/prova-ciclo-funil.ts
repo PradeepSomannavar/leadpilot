@@ -1,25 +1,3 @@
-/**
- * A CORRENTE INTEIRA, num único processo: o dono do negócio escolhe a etapa
- * NA TELA e, depois disso, o agente move o card para a etapa que ELE escolheu.
- *
- * ⚠️ Por que este script existe se a Task 2 já provou a rota e a Task 3 já provou
- * a tela: as duas mediram METADES. A rota provou que o `PUT` grava; a tela provou
- * que o clique chega à rota. Ninguém tinha exercitado a única propriedade que dá
- * sentido à feature — a configuração do usuário CHEGA AO COMPORTAMENTO DO AGENTE.
- * Aqui os dois lados se tocam: o destino é escolhido pelo NOME visível na tela e
- * conferido pelo `stage_id` que o card assume depois que a ponte roda.
- *
- * ⚠️ A ponte chamada é `mirrorLeadStageToCrm` — a MESMA função que o turno chama
- * (`inbound-turn.ts`), não o motor por baixo dela. Chamar `sincronizaEstagioDoAgente`
- * direto passaria com a ponte desligada.
- *
- * Antes: o passo «Qualificado» não tem etapa nenhuma no funil da clínica, e a
- * ponte responde `not_configured`. Depois do clique na tela, o mesmo passo move
- * o card. O estado do tenant é restaurado PELA PRÓPRIA TELA no fim.
- *
- * Uso: `npx tsx --env-file=.env.local tests/prova-ciclo-funil.ts`
- * (app de produção em http://localhost:3000, build do HEAD).
- */
 import * as fs from "node:fs";
 import { randomUUID } from "node:crypto";
 
@@ -92,15 +70,8 @@ async function login(page: Page): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-/**
- * O clique de verdade: abre a lista do passo e escolhe pelo NOME VISÍVEL. Nada
- * aqui conhece `stage_id` — é exatamente o que o dono da clínica tem à mão.
- */
 async function escolherNaTela(page: Page, nomeDaEtapa: string): Promise<void> {
   await page.goto(`${APP}/app/settings/tenant/pipelines`);
-  // #4083: cada funil nasce recolhido quando a empresa tem mais de um. O
-  // cabeçalho é o que abre — e só clica se estiver fechado, porque com um funil
-  // só ele já vem aberto e o clique cego o fecharia.
   const cabecalhoDoFunil = page.getByTestId(`abrir-funil-${CLINICA}`);
   if ((await cabecalhoDoFunil.getAttribute("aria-expanded")) === "false") {
     await cabecalhoDoFunil.click();
@@ -124,10 +95,6 @@ async function main(): Promise<void> {
   console.info("MAPA ANTES:", mapaLegivel(antes));
   console.info(`ETAPA ESCOLHIDA NA TELA: «${alvo.name}» para o passo «${ROTULO}»`);
 
-  // ---- o MESMO card e a MESMA chamada, com e sem a escolha do usuário ----
-  // Uma variável só muda entre as duas medições: o clique na tela. Sem o
-  // controle negativo, «o card foi para Negociação» seria compatível com um
-  // mapeamento que já existisse por outro caminho.
   const contactId = randomUUID();
   await admin
     .from("contacts")

@@ -57,9 +57,6 @@ describe("resolverVozDoTurno", () => {
   });
 
   it("canal que só aceita opus (o oficial): FALA, e pede a síntese em ogg/opus — o mp3 chegaria como anexo", async () => {
-    // Até 02/11/2026 este caso devolvia `null` (texto sempre no número oficial).
-    // A ElevenLabs sintetiza em opus num contêiner OGG (medido), então o canal
-    // oficial também recebe nota de voz — desde que o formato venha daqui.
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk_elevenlabs" });
     const r = await resolverVozDoTurno({
       ...base,
@@ -72,10 +69,6 @@ describe("resolverVozDoTurno", () => {
   });
 
   it("canal que não entrega nota de voz (Instagram/Facebook): texto, sem ler a voz, sem orçamento, sem síntese", async () => {
-    // Instalação real, 15/11/2026: o canal social declarava `server-convert`,
-    // o agente sintetizava mp3 e o provedor respondia 400 em toda tentativa —
-    // cada retry do turno, mais uma bolha de áudio falhada. Com `none`, o turno
-    // sai em texto ANTES de qualquer custo, mesmo com 'sempre' e áudio do cliente.
     const db = pool();
     const r = await resolverVozDoTurno({
       ...base,
@@ -98,9 +91,6 @@ describe("resolverVozDoTurno", () => {
   });
 
   it("id que não está em catálogo nenhum: o turno usa o que está salvo, sem 'corrigir' (#4260)", async () => {
-    // A razão do pedido: o cliente tem vozes próprias na conta ElevenLabs e
-    // elas nunca apareceram na lista derivada da validação da credencial. Se o
-    // turno filtrasse por lista, salvar um id livre não teria efeito nenhum.
     resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "chave-de-teste" });
     const r = await resolverVozDoTurno({
       ...base,
@@ -150,9 +140,6 @@ describe("resolverVozDoTurno", () => {
       "org1",
       { provider: "elevenlabs" },
     );
-    // O gate de orçamento precisa ser CHAMADO — achado na revisão de código:
-    // antes, a voz nunca passava por ele, e uma org sem teto continuava
-    // chamando o ElevenLabs sem parar e sem avisar.
     expect(aplicarOrcamentoMock).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: "org1",
@@ -284,15 +271,6 @@ describe("resolverVozDoTurno", () => {
     });
   });
 
-  /**
-   * #4345 — o quarto comportamento: falar quando o CLIENTE PEDIR.
-   *
-   * `espelhar` continua o PADRÃO e continua lendo só o canal (os controles
-   * positivos no fim deste bloco são os mesmos casos de hoje, sem uma linha de
-   * diferença). O modo novo acrescenta UMA leitura: o texto do turno. Quem pediu
-   * por escrito recebe áudio; quem pediu texto — ou avisou que não consegue
-   * ouvir — segue em texto, mesmo tendo mandado áudio.
-   */
   describe("vozQuando='quando_pede' (#4345)", () => {
     it("cliente ESCREVEU pedindo áudio: fala", async () => {
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
@@ -358,9 +336,6 @@ describe("resolverVozDoTurno", () => {
     });
 
     it("cliente MANDOU ÁUDIO dizendo que prefere texto: TEXTO — o pedido vence o espelho", async () => {
-      // A credencial VALE aqui de propósito: sem ela o caminho espelhado já
-      // devolveria `null` por falta de chave, e o caso passaria sem medir a
-      // leitura do turno (o teste ficaria verde com o defeito plantado).
       resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "sk" });
       const r = await resolverVozDoTurno({
         ...base,
@@ -374,14 +349,6 @@ describe("resolverVozDoTurno", () => {
     });
   });
 
-  /**
-   * A CONVERSA (#4345) — o arremate pedido pelo mantenedor em 12/11.
-   *
-   * A decisão não olha a mensagem atual: olha a janela de textos do cliente que
-   * o turno já carrega. Estes dois casos são de CONVERSA, não de frase — é a
-   * diferença entre "quem escreveu que não lê recebe áudio" e "quem escreveu que
-   * não lê continua recebendo áudio na mensagem seguinte".
-   */
   describe("vozQuando='quando_pede': a conversa, não a mensagem (#4345)", () => {
     function conversa(mensagens: MensagemDoHistorico[], atual: string): string[] {
       return textosDoClienteNoHistorico(mensagens, atual);
@@ -431,11 +398,6 @@ describe("resolverVozDoTurno", () => {
     });
   });
 
-  /**
-   * CONTROLE POSITIVO dos três modos que já existiam: os mesmos casos de hoje,
-   * com o texto do turno preenchido de propósito. Se o modo novo tivesse
-   * vazado para dentro de `espelhar`/`nunca`/`sempre`, é aqui que apareceria.
-   */
   describe("controle positivo: nunca/espelhar/sempre não mudam", () => {
     it("'espelhar' com pedido por escrito continua TEXTO (a leitura não vaza)", async () => {
       const r = await resolverVozDoTurno({

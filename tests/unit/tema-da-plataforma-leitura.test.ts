@@ -23,28 +23,6 @@ import {
   temasInstaladosDaPlataforma,
 } from "@/lib/extensions/tema-da-plataforma";
 
-/**
- * A LEITURA DO TEMA DA PLATAFORMA (#3790) — do banco até o texto do `<style>`.
- *
- * ── O que este arquivo existe para provar ─────────────────────────────────
- *
- * O elo que o construtor de CSS não cobre: dado o id gravado em
- * `platform_config`, a leitura precisa (a) buscar a INSTALAÇÃO da extensão,
- * (b) recusar instalação removida, (c) validar o manifesto e (d) montar o bloco
- * no escopo da instalação, sem as chaves `--color-accent*`.
- *
- * E o contrato que o layout raiz depende: NUNCA lançar. Este módulo roda em
- * `app/layout.tsx`, ou seja, em toda tela — inclusive o login. Falha de banco
- * aqui tem de virar "sem `<style>`" (paleta de fábrica) com aviso no log, e não
- * 500 na tela onde alguém corrigiria o problema.
- *
- * ── O caso comum é a ausência ─────────────────────────────────────────────
- *
- * Instalação sem escolha não tem linha em `platform_config`; nesse caso o
- * banco de extensões NEM é consultado, e o CSS é `null`. É o que garante "nada
- * muda para quem não usa".
- */
-
 const TEMA: TemaDeExtensao = {
   palette: "mist",
   claro: {
@@ -72,12 +50,6 @@ const INSTALACAO = {
 
 type Resultado = { data: unknown; error: unknown };
 
-/**
- * O dublê do PostgREST: encadeia os métodos do construtor e resolve no
- * terminal (`maybeSingle`) ou no `await` da cadeia (`then`), como o cliente de
- * verdade faz. `leituras` conta as consultas para provar que o caso "sem
- * escolha" não toca no banco.
- */
 function clienteFalso(resultado: () => Resultado) {
   const leituras: string[] = [];
   const construtor = {

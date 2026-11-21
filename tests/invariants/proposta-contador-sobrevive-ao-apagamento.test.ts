@@ -2,11 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, seedGov, sql } from "./gov-helpers";
 
-/**
- * D9 — o contador de numeração de propostas não pode depender das linhas que
- * existem: `max(numero)+1` sobre linhas apagáveis reemitiu o número 1/2026
- * para dois clientes diferentes (auditoria de produção, 19/09/2026).
- */
 describe("o contador de propostas não recua quando a linha é apagada", () => {
   beforeAll(() => seedGov());
 
@@ -21,9 +16,6 @@ describe("o contador de propostas não recua quando a linha é apagada", () => {
 
   it("duas alocações concorrentes na mesma organização/ano não colidem", () => {
     const ano = 2031;
-    // psql não paraleliza dentro de uma sessão; a prova de não-colisão real é
-    // forçar DUAS chamadas no MESMO enunciado via CTEs — o Postgres serializa
-    // pelo lock de linha do UPSERT dentro de `fn_proposta_aloca_numero`.
     const out = sql(`
       with a as (select public.fn_proposta_aloca_numero('${GOV_ORG}', ${ano}) as n),
            b as (select public.fn_proposta_aloca_numero('${GOV_ORG}', ${ano}) as n)

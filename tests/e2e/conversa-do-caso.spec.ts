@@ -1,50 +1,3 @@
-/**
- * CONVERSAR COM A IA QUE ABRIU O CASO — a prova pela tela (DoD 12).
- *
- * O que um atendente faz aqui, na ordem: abre a fila de Casos, escolhe o caso,
- * lê por que a IA travou, PERGUNTA à IA sobre aquele caso e decide. Esta spec
- * dirige exatamente isso pelo navegador — nenhuma asserção de comportamento
- * visível é feita por `curl` ou por SQL.
- *
- * ═══ As quatro propriedades, e por que cada uma é uma propriedade ═══
- *
- * 1. **A conversa é da EQUIPE, e fica.** Pergunta e resposta persistem (F5) e
- *    aparecem para OUTRA pessoa da equipe com o autor identificado. Um chat que
- *    só existisse na aba de quem perguntou seria um chat particular com a IA, e
- *    a decisão do dono (item 4 do plano) foi o contrário: persistido e
- *    compartilhado no caso.
- * 2. **A fila respeita quem pode ver.** Com a organização em
- *    `visibility_mode='own'`, um `agent` que não é dono da conversa **não vê o
- *    caso** — nem na lista nem no detalhe. A fila de casos devolve título,
- *    resumo, bloqueio e nome do contato; sem este recorte ela seria a porta dos
- *    fundos da RLS de `conversations`.
- * 3. **O painel diz o MOTIVO quando não dá para perguntar.** Contato
- *    anonimizado: o campo some e entra a frase que explica. Campo que sempre
- *    falha é pior que campo ausente.
- * 4. **O painel vizinho continua alcançável.** `CaseReplyPanel` é achado por
- *    dois e2e obrigatórios com localizador frouxo (`textarea` first,
- *    `name: /^Enviar$/`). O chat mora na mesma tela — esta spec mede que ele não
- *    roubou nenhum dos dois.
- *
- * ═══ O que é dublê, e o que é real ═══
- *
- * `INTERNAL_AGENT_RUN_STUB=true` troca **só** o provedor do modelo
- * (`lib/agent-engine/agent/preview-fixture.ts`); a rota, a persona, a gravação
- * e a tela são as de produção. É como o CI roda, e é o estado de uma instalação
- * que ainda não tem chave própria de IA.
- *
- * ⚠️ **O estado "sem chave de IA" NÃO é provável por aqui.** O dublê injeta
- * `llmCfg.anthropicApiKey`, então `ia_configurada` é sempre `true` sob ele
- * (`lib/agent-engine/agent/request-deps.ts:11` + `app/api/v1/ai/cases/[id]/chat/route.ts:246`).
- * Quem guarda aquele ramo é `tests/unit/` — e esta ausência está escrita em
- * `docs/testing/user-journey-map.md`, não deduzida do silêncio.
- *
- * ⚠️ **Medida de layout é por FERRAMENTA.** `getBoundingClientRect` e
- * `getComputedStyle` dentro do navegador — nunca "parece certo no screenshot".
- * Captura `fullPage` mente sobre posição de elemento fixo (a barra lateral
- * aparece empilhada no meio do conteúdo), e foi esse artefato que motivou a
- * régua: a imagem ilustra, quem afirma é a medição.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -78,15 +31,6 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-/**
- * Login com nova tentativa — e o motivo é de AMBIENTE, não de produto.
- *
- * Medido nesta bancada: sob carga, o GoTrue responde 500 "Database error
- * querying schema" e o produto traduz isso para "Email ou senha incorretos",
- * que é a frase certa para quem errou a senha e a errada para quem não errou.
- * Repetir aqui separa "o produto recusou" de "o serviço de auth engasgou": se
- * as quatro tentativas falharem, o vermelho é real.
- */
 async function login(page: Page, email: string): Promise<void> {
   let ultimo = "";
   for (let tentativa = 1; tentativa <= 4; tentativa++) {
@@ -117,26 +61,6 @@ async function captura(page: Page, nome: string): Promise<void> {
   await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
 }
 
-/**
- * Abre a fila e seleciona o caso semeado. Devolve o painel do chat.
- *
- * ⚠️ **RECARREGA ATÉ TRÊS VEZES, e o motivo é de AMBIENTE — medido, não suposto.**
- *
- * Quando o serviço de autenticação engasga, ele devolve
- * `504 Processing this request timed out` e o produto trata a requisição como
- * NÃO AUTENTICADA (`[auth] getUser falhou — tratando como não autenticado`).
- * A consulta da fila volta vazia e a tela mostra o estado vazio ("Nenhum caso
- * aberto", ou o aviso `casos-sem-chave`), que é indistinguível de "não há casos"
- * para quem está olhando — e para um localizador também.
- *
- * Que é ambiente e não produto foi medido pelos dois lados, no mesmo minuto: as
- * MESMAS consultas (`conversasVisiveisDosCasos` + `listarChamados`), rodadas
- * com a sessão do `agent` e com a do `manager` fora do browser, devolveram
- * `visiveis: 1, chamados: 1` — enquanto a tela mostrava a fila vazia.
- *
- * Três tentativas, e não um laço: se as três falharem, o vermelho é real e a
- * mensagem diz o que procurar.
- */
 async function abrirOCaso(page: Page) {
   const linha = page.getByTestId("case-item").filter({ hasText: creds.escalacao.case_title });
   for (let tentativa = 1; tentativa <= 3; tentativa++) {
@@ -181,29 +105,9 @@ async function definirVisibilidade(modo: "all" | "own_and_unassigned" | "own" | 
 }
 
 test.describe("conversar com a IA que abriu o caso", () => {
-  /**
-   * O estado ANTES desta spec, restaurado no fim.
-   *
-   * `visibility_mode` é da ORGANIZAÇÃO e a suíte inteira compartilha uma — sair
-   * daqui com `own` ligado faria `inbox-scope` e `rbac-roles` medirem um mundo
-   * que este arquivo inventou. Ordem de arquivo não é contrato.
-   */
   let visibilidadeOriginal: "all" | "own_and_unassigned" | "own" | null = null;
 
   test.beforeAll(async () => {
-    /**
-     * A THREAD COMEÇA VAZIA — e isso não é higiene, é o que torna dois passos
-     * possíveis.
-     *
-     * As perguntas prontas só aparecem quando `mensagens.length === 0` (é o
-     * estado "pergunte antes de decidir"), e a contagem de bolhas antes/depois
-     * só significa alguma coisa partindo de zero. Sem esta limpeza a spec mede
-     * a sobra da corrida anterior: o passo da sugestão reprova com o painel
-     * perfeitamente correto na tela, e a contagem passa por sorte.
-     *
-     * Só as mensagens DESTE caso: `agent_case_chat_messages` é a conversa
-     * interna da equipe, não o histórico do cliente.
-     */
     const { error } = await admin
       .from("agent_case_chat_messages")
       .delete()
@@ -244,11 +148,6 @@ test.describe("conversar com a IA que abriu o caso", () => {
       chat.getByText(/Conversa interna\. O cliente não vê nada disto/),
     ).toBeVisible();
 
-    // O AVISO DE PERSONA. O caso do cenário nasce por `openCase` sem agente
-    // ligado, então quem responde é o assistente padrão da organização — e a
-    // tela DIZ isso, com o motivo entre parênteses. Sem esta faixa, quem lê a
-    // resposta acha que está falando com o mesmo agente que travou, e vai
-    // cobrar dele instruções que ele não tem.
     await expect(
       chat.getByText(/A IA que abriu este caso não está mais no ar/),
       "o painel tem de declarar QUEM está respondendo quando não é o agente do caso",
@@ -281,10 +180,6 @@ test.describe("conversar com a IA que abriu o caso", () => {
     await expect(chat.getByText("Team question").first()).toBeVisible({ timeout: ESPERA });
     await expect(chat.locator("time").first()).toHaveAttribute("datetime", /\d{4}-\d{2}-\d{2}T/);
 
-    // E a resposta da IA. O texto é o do dublê — prender a redação do modelo
-    // seria um teste que reprova por humor do provedor; o que se cobra é que a
-    // bolha da IA exista, tenha autor e tenha PROSA (não o JSON dos outros
-    // ramos do dublê, que já apareceu na tela uma vez).
     const respostaIa = chat.getByText(/a política permite até 10%/i);
     await expect(respostaIa).toBeVisible({ timeout: ESPERA });
     await expect(chat.getByText(/^\{"/)).toHaveCount(0);
@@ -334,9 +229,6 @@ test.describe("conversar com a IA que abriu o caso", () => {
     expect(m.painel.x).toBeGreaterThanOrEqual(0);
     expect(m.painel.x + m.painel.largura).toBeLessThanOrEqual(m.janela.largura);
     expect(m.rolagemHorizontal, "página com rolagem horizontal").toBeLessThanOrEqual(0);
-    // A fonte e a cor são as do PRODUTO, não as do sistema: um botão em
-    // Helvetica cinza é o sintoma de tema não carregado, e ele passa
-    // despercebido em screenshot.
     expect(m.botao.fonte).toMatch(/Atkinson/i);
     expect(m.botao.fundo).toMatch(/^rgba?\(/);
     expect(m.botao.fundo).not.toBe("rgba(0, 0, 0, 0)");
@@ -360,11 +252,6 @@ test.describe("conversar com a IA que abriu o caso", () => {
     for (const proibido of ["case_chat", "purpose", "llm_call", "undefined", "null", "error_code"])
       expect(texto, `jargão "${proibido}" visível no painel`).not.toContain(proibido);
 
-    // ─── 8. o painel de decisão continua alcançável ───────────────────────
-    //
-    // Os dois localizadores frouxos que `encerramento-atendimento.spec.ts` e
-    // `escalacao-ciclo.spec.ts` usam. Medido com `count()`: "strict mode
-    // violation" é o vermelho que aparece longe da causa.
     expect(
       await page.getByRole("button", { name: "Send", exact: true }).count(),
       "o chat não pode criar um segundo botão Enviar",
@@ -386,12 +273,6 @@ test.describe("conversar com a IA que abriu o caso", () => {
     await expect(chatDoColega.getByText("Team question").first()).toBeVisible();
     await captura(page, "50-colega-ve-a-pergunta");
 
-    // ─── 10. VISIBILIDADE: quem não pode ver a conversa não vê o caso ─────
-    //
-    // A conversa do cenário é de OUTRA pessoa (o manager assumiu no passo 9? —
-    // não: ela continua sem dono). Em `own`, um `agent` que não é o dono não
-    // enxerga nem conversa sem dono. É a RLS de `conversations` respondendo,
-    // não uma cópia da regra em TypeScript.
     await definirVisibilidade("own");
     await page.goto("/app/ai/cases");
     // Os dois vazios valem: o cenário semeia o caso direto, sem agente com a chave
@@ -422,29 +303,6 @@ test.describe("conversar com a IA que abriu o caso", () => {
     await definirVisibilidade(visibilidadeOriginal);
   });
 
-  /**
-   * CONTATO ANONIMIZADO — o painel diz o MOTIVO em vez de oferecer um campo
-   * que sempre falharia.
-   *
-   * ═══ Por que este caso tem contato PRÓPRIO, e não o do cenário ═══
-   *
-   * Medido nesta bancada, e as duas razões são independentes:
-   *
-   * 1. **Anonimizar é irreversível por doutrina.** O produto responde 403
-   *    `lgpd_anonymization_irreversible` a quem tenta voltar atrás. Uma spec que
-   *    liga e desliga a marca no contato COMPARTILHADO afirma pela ação que o
-   *    gesto tem volta — e deixa as vizinhas (`escalacao-ciclo`,
-   *    `passagem-com-contexto`) atendendo alguém que passou por uma cascata de
-   *    redação no meio do run.
-   * 2. **A cascata é pesada e BLOQUEIA leitura.** `contacts` tem 11 gatilhos de
-   *    `AFTER UPDATE OF is_anonymized` (propostas, captações, agenda, tarefas,
-   *    rascunhos, Google, Meet…). No contato do cenário o `UPDATE` estourou o
-   *    tempo do PostgREST (`An invalid response was received from the upstream
-   *    server`) enquanto o Postgres seguia aplicando a cascata; as leituras
-   *    seguintes ficaram penduradas na linha travada e a lista de Casos voltou
-   *    VAZIA por 60 s. O vermelho dizia "o caso sumiu da fila" e a causa era o
-   *    relógio da fixture. Um contato recém-criado tem cascata de tamanho zero.
-   */
   test("contato anonimizado: o painel explica em vez de oferecer o campo", async ({ page }) => {
     test.setTimeout(240_000);
     const marca = Date.now();
@@ -452,11 +310,6 @@ test.describe("conversar com a IA que abriu o caso", () => {
     let conversaId = "";
 
     try {
-      // ── fixture descartável: contato + conversa + caso ──────────────────
-      //
-      // Contato e conversa nascem pelo cliente privilegiado — é o que
-      // `scripts/seed-e2e-escalacao.ts` já faz, e o objeto sob prova aqui é a
-      // REAÇÃO do painel ao contato anonimizado, não como o caso nasceu.
       const { data: sessao } = await admin
         .from("channel_sessions")
         .select("id")
@@ -506,14 +359,6 @@ test.describe("conversar com a IA que abriu o caso", () => {
         .single();
       if (caso.error) throw new Error(`caso: ${caso.error.message}`);
 
-      // ── a marca de anonimizado, com `anonymized_at` junto ───────────────
-      //
-      // `contacts_anonymized_locked` é um CHECK (`is_anonymized = false or
-      // anonymized_at is not null`) e a recusa volta em `error` — que um
-      // `update()` sem conferência ENGOLE. A primeira versão desta spec
-      // reprovou dizendo "a frase de anonimizado não apareceu" quando o
-      // contato nunca chegou a ser anonimizado: erro de fixture lido como
-      // defeito do produto.
       const marcou = await admin
         .from("contacts")
         .update({ is_anonymized: true, anonymized_at: new Date().toISOString() })

@@ -1,13 +1,3 @@
-/**
- * #4340 — a LISTA de roteadores tem de marcar o roteador de número removido
- * como inativo e mostrar o número que ficou sem roteador.
- *
- * A tela já sabia escrever "Número removido" quando o `channel_session_id` não
- * estava entre os canais oferecíveis, mas o selo continuava "ativo" e o número
- * novo — o que recebe as conversas e cai no agente principal — não aparecia em
- * canto nenhum. Este teste mede a LEITURA do servidor: o que o `page.tsx`
- * entrega ao cliente.
- */
 import { describe, expect, it, vi } from "vitest";
 
 const { requireAuthMock, resolveActiveOrgMock, createClientMock, selectableMock } = vi.hoisted(() => ({

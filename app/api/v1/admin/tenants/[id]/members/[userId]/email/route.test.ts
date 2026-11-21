@@ -1,27 +1,6 @@
-/**
- * PATCH .../members/[userId]/email — o admin da plataforma corrige o e-mail de
- * login de um membro.
- *
- * O que não pode regredir:
- *  - a troca vai ao GoTrue com `email_confirm: true` (sem SMTP, a confirmação
- *    no endereço novo nunca chegaria);
- *  - e-mail já usado por outro login vira 409 com mensagem clara, não 500;
- *  - o alvo precisa ter acesso ATIVO ao tenant do path (vínculo revogado é 404);
- *  - admin da plataforma não tem o e-mail trocado por outro admin (tomada de conta);
- *  - a auditoria guarda só HASH, nunca o endereço em claro;
- *  - as três guardas da decisão do dono: (a) a troca abre um aviso na Central
- *    de CADA empresa em que a pessoa tem acesso ativo (o login é um só na
- *    instalação), com o nome e a data e NUNCA um endereço, antes do GoTrue — e
- *    os avisos são desfeitos se o GoTrue recusar; (b) o endereço ANTIGO é avisado,
- *    com a marca da instalação, e a falta de envio configurado não derruba a
- *    troca; (c) quem tem fator prova a segunda etapa nesta sessão.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-// A guarda de escrita NÃO é mockada: o teste substitui só o que ela consulta
-// (a sessão, a linha de `platform_admins` e a dívida de MFA), e assim trocar
-// `requirePlatformAdminEscrita` por outra guarda reprova aqui.
 const g = vi.hoisted(() => ({
   linhaDoAdmin: null as Record<string, unknown> | null,
   mfaEmDivida: vi.fn(async () => false),

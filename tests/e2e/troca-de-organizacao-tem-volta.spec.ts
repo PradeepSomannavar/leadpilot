@@ -4,35 +4,6 @@ import * as path from "node:path";
 
 import { test, expect, type Page } from "./helpers/test";
 
-/**
- * TROCAR DE ORGANIZAÇÃO TEM VOLTA — mesmo quando a organização de destino
- * ainda não foi configurada.
- *
- * ─── O defeito, e como ele apareceu ──────────────────────────────────────
- *
- * `app/app/layout.tsx` manda para `/onboarding` toda organização ativa sem
- * `onboarded_at`. Então trocar de organização pelo seletor do topo — um clique,
- * a ação mais banal do cabeçalho — podia levar ao wizard de seis passos da
- * organização nova **e tirar o seletor da tela junto**: o layout de `/app` sai
- * inteiro da árvore, e o `TenantSwitcher` mora nele.
- *
- * O que sobrava, medido no snapshot de uma falha do CI (run 33164258175):
- * "Termos de Uso", "Política de Privacidade" e um "Continuar" desabilitado.
- * Três controles, nenhuma saída. Quem foi convidado para uma organização nova e
- * trocou para ver o que era ficava sem caminho de volta — limpar cookie ou
- * adivinhar a URL de logout.
- *
- * O vermelho do CI era outro (dois seeds disputando o mesmo slug deixavam a org
- * B sem onboarding), e essa parte se conserta no harness. Esta spec prende o
- * que o vermelho EXPÔS, que é de produto e sobrevive ao conserto do seed.
- *
- * ─── Por que a organização do seed de funis ──────────────────────────────
- *
- * Depois da separação dos slugs, `e2e-segunda-org` é o único lugar do harness
- * com uma organização legitimamente **não configurada** — e é exatamente o
- * fixture de que este caso precisa. Está escrito lá, no `insert`, para ninguém
- * "consertar" a ausência do `onboarded_at` achando que é descuido.
- */
 const RAIZ = path.resolve(__dirname, "../..");
 
 interface Creds {
@@ -46,9 +17,6 @@ function lerCreds(): Creds {
   const p = path.join(RAIZ, ".e2e-creds.json");
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
   let c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
-  // A spec semeia a própria precondição: depender de `pipelines-gestao` ter
-  // rodado antes seria depender da ORDEM, que é o defeito que esta suíte já
-  // pagou mais de uma vez.
   if (!c.funis || !c.duas_orgs) {
     if (!c.duas_orgs) execFileSync("npx", ["tsx", "scripts/seed-e2e-duas-organizacoes.ts"], { stdio: "inherit" });
     if (!c.funis) execFileSync("npx", ["tsx", "scripts/seed-e2e-funis.ts"], { stdio: "inherit" });
@@ -92,15 +60,6 @@ test("trocar para uma organização não configurada leva ao wizard — e dá pa
   await seletor.click();
   await page.getByTestId(`tenant-switcher-item-${semOnboarding}`).click();
 
-  // O wizard é o destino CORRETO — a organização não está configurada mesmo. O
-  // defeito nunca foi vir para cá; foi não ter como sair.
-  //
-  // ⚠️ A FALHA AQUI TEM DE DIZER A CAUSA. Sem o `catch`, um fixture com
-  // `onboarded_at` carimbado por outro seed reprovava com `page.waitForURL:
-  // Timeout 60000ms exceeded` — verdadeiro e inútil, porque a causa (a
-  // organização do fixture deixou de estar não-configurada) não aparece em
-  // lugar nenhum da mensagem. Medido: aconteceu no ambiente de outro terminal
-  // antes de `seed-e2e-funis` passar a garantir o próprio fixture.
   try {
     await page.waitForURL(/\/onboarding/, { timeout: 60_000 });
   } catch (erro) {

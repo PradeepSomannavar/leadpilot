@@ -3,15 +3,6 @@ import pg from "pg";
 
 import { GOV_CONTACT_1, GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql } from "./gov-helpers";
 
-/**
- * C3/§5.3 — um rascunho aberto por negócio (índice único parcial
- * `crm_proposals_rascunho_unico_por_negocio_uidx`).
- *
- * A trava de verdade é o índice (a pré-checagem por SELECT nas rotas perde a
- * corrida entre dois rascunhos simultâneos); estes testes provam o índice
- * contra Postgres real, via `pnpm test:db` (não rodam no `test:unit`).
- */
-
 const LEAD_A = "cccccccc-7777-4000-8000-000000000001";
 const LEAD_B = "cccccccc-7777-4000-8000-000000000002";
 const LEAD_C = "cccccccc-7777-4000-8000-000000000003";

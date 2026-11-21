@@ -1,17 +1,3 @@
-/**
- * O PAINEL ALCANÇA A PILHA ANTIGA — o furo do "botão que não controla nada".
- *
- * Três pontos do registro (`sentiment_classify`, `bot_respond` e o ensaio de
- * agente) resolviam modelo por `lib/ai/gateway.ts`, que não conhecia
- * `ai_purpose_bindings`. A tela os OFERECIA, aceitava a escolha e dizia
- * "salvo" — e nenhuma chamada a respeitava.
- *
- * É pior que a ausência: um ponto que a tela não mostrasse deixaria o operador
- * procurando; um que ela mostra e ignora faz ele concluir que configurou, e
- * seguir depurando o lugar errado. E era invisível para
- * `pontos-de-ia-completude.test.ts`, porque aquele teste casa a LISTA com o
- * código, não a EXECUÇÃO com a configuração.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const bindings = vi.hoisted(() => ({ linha: null as Record<string, unknown> | null }));
@@ -174,22 +160,6 @@ describe("cada ponto lê o SEU binding", () => {
   });
 });
 
-/**
- * SEM BINDING, A CREDENCIAL DA ORGANIZAÇÃO VEM ANTES DA CHAVE DA INSTALAÇÃO.
- *
- * Medido em produção (05/09/2026, org "MKT ARQ E ENG"): `ai_purpose_bindings`
- * vazio, duas credenciais OpenRouter ativas e validadas na tela — e o
- * `sentiment_classify` falhando com 401 `{"message":"User not found."}` porque
- * caía direto na `OPENROUTER_API_KEY` do `.env` da VPS, que estava revogada.
- * Os pontos do agent-engine, que passam por `resolveOrgLlmConfig`, usavam a
- * credencial da org e iam bem no mesmo instante.
- *
- * A chave da instalação é o ÚLTIMO degrau em `resolveOrgLlmConfig`
- * (lib/agent-engine/edge/llm/credentials.ts): credencial escolhida, senão a
- * mais recente ativa/validada do provider da org, senão o env. A pilha antiga
- * pulava o degrau do meio — e uma organização que cadastrou a própria chave
- * ficava refém de uma chave de instalação que não é dela.
- */
 describe("sem binding, a credencial da organização manda", () => {
   function montarAdmin(
     orgSettings: unknown,
@@ -281,15 +251,6 @@ describe("sem binding, a credencial da organização manda", () => {
   });
 });
 
-/**
- * O PAR PROVIDER+MODELO NÃO SE CRUZA — a lição do PR #151, no degrau novo.
- *
- * A credencial da organização traz o PROVIDER junto. Aplicá-la a um id que
- * pertence a outro provedor mandaria a chave de um para o endpoint do outro:
- * exatamente `gpt-5-mini` no endpoint da Anthropic, que matou o turno inteiro
- * em 2026-08-25. Quando o id não serve ao provider da organização, o certo é
- * seguir para `resolveLanguageModel`, que sabe rotear pelo prefixo.
- */
 describe("a credencial da organização só vale para modelo que o provider dela executa", () => {
   function adminComOrg(provider: string) {
     return () => ({
@@ -323,9 +284,6 @@ describe("a credencial da organização só vale para modelo que o provider dela
   });
 
   it("id do PRÓPRIO provedor entra sem o prefixo, que é nome de rota e não de modelo", async () => {
-    // `createAnthropic()("anthropic/claude-haiku-4-5")` pede à Anthropic um
-    // modelo cujo nome ela não conhece. O prefixo endereça o provedor; quem já
-    // está dentro dele recebe só o nome.
     vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: adminComOrg("anthropic") }));
     vi.resetModules();
     const mod = await import("@/lib/ai/gateway-binding");
@@ -355,16 +313,6 @@ describe("a credencial da organização só vale para modelo que o provider dela
   });
 });
 
-/**
- * A QUEDA PARA O PADRÃO DA ORGANIZAÇÃO — só quando pedida, e com o par inteiro.
- *
- * O clima pede um id da Anthropic. Numa empresa que atende pela OpenAI sem
- * modelo escolhido para ele, nem a credencial dela nem a chave da instalação
- * executam esse id, e o resolvedor devolvia `null`: clima mudo. Quem pede a
- * queda recebe o padrão da organização (provedor E modelo de `settings.llm`);
- * quem não pede — o agente que responde o cliente — segue recebendo `null`,
- * porque o modelo dele só muda pela publicação.
- */
 describe("naFaltaUsarOPadraoDaOrganizacao", () => {
   function adminOpenAI() {
     return () => ({
@@ -416,16 +364,6 @@ describe("naFaltaUsarOPadraoDaOrganizacao", () => {
   });
 });
 
-/**
- * O PAR QUE A INSTALAÇÃO GRAVOU PELA METADE — conserto na leitura.
- *
- * O gatilho `fn_seed_org_llm_defaults` semeia o par da Anthropic, e o
- * instalador trocava só o `provider`: `{openai, claude-sonnet-5}`. Montado como
- * `openai/claude-sonnet-5`, o id ia à OpenAI, que não o conhece — em todo ponto
- * que cai no padrão da empresa. Instalações que já têm o par quebrado não
- * recebem migration de dados; é a leitura que troca o modelo pelo do catálogo
- * daquele provedor, e só quando o gravado não é dele.
- */
 describe("o padrão da organização com o par (provedor, modelo) incoerente", () => {
   const CATALOGO_OPENAI = [
     { provider: "openai", model_id: "gpt-5-mini", supports_tools: true, input_price_per_million_cents: 25, output_price_per_million_cents: 200 },
@@ -543,11 +481,6 @@ describe("o padrão da organização com o par (provedor, modelo) incoerente", (
   });
 
   it("catálogo vazio NÃO mantém o par incoerente: openai + claude é recusado", async () => {
-    // A OpenRouter chega com zero linhas até o cron de catálogo rodar: sem
-    // modelo para escolher, nada é inventado. E o par gravado
-    // `{provider: 'openai', default_model: 'claude-sonnet-5'}` também deixa de
-    // ser entregue como antes (item (a) da issue #2377): o degrau `oGravado`
-    // era por ali que um Claude chegava ao endpoint da OpenAI.
     const r = await resolver({ provider: "openai", default_model: "claude-sonnet-5" }, []);
     expect(r).toBeNull();
   });

@@ -5,11 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 
-/**
- * O painel monta `ConversationTagsEditor`, que usa react-query. Sem o provider
- * o componente estoura antes de renderizar qualquer seção — e o teste falharia
- * por montagem, não pelo que quer medir.
- */
 function renderPainel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
@@ -21,32 +16,6 @@ function renderPainel() {
     <QueryClientProvider client={client}><CRMSidePanel conversation={next} /></QueryClientProvider>,
   ) };
 }
-
-/**
- * A DEMANDA no painel do inbox — passo 4 do cap. 5 da doutrina.
- *
- * O painel já mostrava negócio, pedido e histórico: três listas sobre o que JÁ
- * aconteceu. Nenhuma responde à pergunta que a pessoa do outro lado está
- * fazendo — o que ela pediu e ainda não foi resolvido. O caso concreto que isto
- * evita: o atendente encerra a conversa, a demanda segue aberta e sem próximo
- * passo, e o vazamento só reaparece depois como número numa métrica que ele não
- * abre.
- *
- * O que estes casos guardam, e por que cada um:
- *
- *  1. **Sem próximo passo é DISTINGUÍVEL** — não basta listar. Se as duas
- *     demandas se parecem, o invariante 4 vira decoração: o atendente lê a lista
- *     e não sabe qual delas está vazando.
- *  2. **A frase existe, não só a cor** — quem enxerga mal cor precisa ler a
- *     mesma informação. Um teste que só checasse a classe CSS aprovaria uma tela
- *     inacessível.
- *  3. **Erro NÃO vira "nenhuma demanda aberta"** — é o defeito que esta rota
- *     inteira veio curar, e a seção nova poderia reintroduzi-lo por um caminho
- *     que a sonda antiga não cobria.
- *  4. **A demanda vem ANTES do negócio** — ordem é a afirmação de qual é a
- *     unidade (cap. 5). Se o lead vier primeiro, a tela diz que a unidade é o
- *     negócio, contradizendo a doutrina que o resto da branch implementa.
- */
 
 const CONTACT = "c0000000-0000-4000-8000-000000000001";
 
@@ -108,9 +77,6 @@ vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
   useDefaultPipeline: () => ({ data: null, isError: false }),
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-// Os editores de tag buscam vocabulário por react-query. Sem isto o painel
-// estoura em `(vocabulary ?? []).filter` e o teste falharia por MONTAGEM — um
-// vermelho que não diz nada sobre demanda.
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useUpdateConversationTags: () => ({ mutate: vi.fn(), isPending: false }),
   useConversationTagVocabulary: () => ({ data: [] }),
@@ -178,10 +144,6 @@ describe("painel do inbox — demandas abertas", () => {
   });
 
   it("a demanda SEM próximo passo oferece a saída; a que TEM, não", async () => {
-    // O gate dos mapas de arquitetura denunciou que esta seção só recebia: o
-    // atendente via o vazamento e tinha de sair da tela. O botão é a segunda
-    // aresta — e ele não pode aparecer onde não há o que resolver, senão vira
-    // ruído em cima de trabalho já feito.
     get.mockResolvedValue({ data: RESPOSTA });
     renderPainel();
     const sem = await screen.findByTestId("demanda-sem-proximo-passo");

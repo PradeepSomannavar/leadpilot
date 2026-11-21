@@ -1,33 +1,3 @@
-/**
- * "Novo negócio" pelo funil nasce sem contato (#852, fatia S2).
- *
- * Medido em `main@174cd0da`: `NewLeadDialog` pede título, descrição, etapa,
- * valor, fechamento e tags — e nada mais. O `contact_id` só vai quando o
- * diálogo recebe a prop `contactId`, o que hoje só acontece no Inbox
- * (`components/inbox/CRMSidePanel.tsx`). Pelo funil
- * (`app/app/pipelines/[id]/_client.tsx`), a prop não existe e o lead nasce
- * órfão: sem telefone, sem e-mail, sem ligação com a base de contatos.
- *
- * O mesmo produto faz o oposto na importação de planilha
- * (`app/api/v1/leads/import/route.ts`): lá o telefone é procurado com
- * `phoneLookupVariants`, o contato é reaproveitado quando existe e criado
- * quando falta. Dois caminhos para a mesma coisa, com resultados diferentes.
- *
- * Relatado por quem usa a instalação: *"lá ele não permite colocar telefone e
- * esse tipo de coisa, sendo que quando a gente vai usar a importação e escolhe
- * funil pra poder mandar os contatos ele pede todos esses campos"*.
- *
- * Consequência prática, já medida no mesmo quadro: lead sem contato não tem
- * para quem o WhatsApp falar, e a automação não tem contato para casar.
- *
- * O contato fica OPCIONAL, com aviso. O defeito relatado é a ausência do campo,
- * não a permissão de criar sem ele: com o campo na tela e o título nascendo com
- * o nome da pessoa, o caminho fácil já é o certo. Obrigar exigiria ação do
- * operador (`exige_acao`, então major; minor desde 07/10) e quebraria o hábito de abrir
- * o card no meio da ligação — decisão do dono da instalação em 16/09, depois de
- * medir os dois custos. Se o quadro continuar juntando card órfão, a trava se
- * decide com dado.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -102,10 +72,6 @@ describe("Novo negócio pelo funil — o lead nasce com contato", () => {
   });
 
   it("fechar o diálogo esquece o contato escolhido — o próximo lead não nasce ligado a ele", async () => {
-    // O componente NÃO desmonta ao fechar: o funil o mantém montado enquanto há
-    // dados (`app/app/pipelines/[id]/_client.tsx`). Sem limpar no fechamento, o
-    // contato escolhido e abandonado volta selecionado, e o negócio seguinte
-    // nasce vinculado a quem o operador desistiu de usar — sem nada na tela.
     const user = userEvent.setup();
     const { rerender } = render(
       <NewLeadDialog

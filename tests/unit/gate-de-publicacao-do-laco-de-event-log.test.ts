@@ -1,31 +1,3 @@
-/**
- * O gate de publicação prova que as imagens de FUNDO sobem — e que o laço do
- * `event_log` CARREGOU (issue #604).
- *
- * ── O defeito que este arquivo protege ─────────────────────────────────────
- *
- * `#648`: um `import` que só estoura sob `tsx` (`@react-pdf/hyphenate`) deixou
- * o drain do `event_log` parado por dez dias. As imagens `deskcomm-worker` e
- * `deskcomm-scheduler` construíam, publicavam, recebiam tag e release sem que
- * nenhum job as executasse antes — e o `/healthz` do worker continuava verde.
- * Ou seja: "contêiner de pé" NÃO era o critério que faltava; o que faltava era
- * alguém exigindo o LAÇO CARREGADO.
- *
- * ── Dois níveis, porque são duas coisas que podem regredir em silêncio ──────
- *
- * 1. O SINAL (medido de verdade, importando a função do boot): a prontidão do
- *    laço conta a verdade mesmo quando o carregamento falha, e a marca que a
- *    sonda procura é a MESMA string que o laço emite — uma string, não duas.
- * 2. O PIPELINE (afirmação sobre o texto do fluxo, mesma técnica dos testes
- *    irmãos deste diretório): o job existe, constrói as DUAS imagens de fundo,
- *    roda a sonda, NÃO tem `if:` (job pulado vira `skipped` e a fachada lê
- *    `skipped` como reprovação) e entra por baixo de `imagens-ok` — a fachada
- *    que a branch protection já exige. Nenhum check obrigatório novo: a
- *    proteção da `main` não passa a esperar um nome que ninguém produz.
- *
- * O que este arquivo NÃO pode medir: que a imagem de fato sobe (é o runner,
- * com Docker, que mede isso), e que a branch protection está configurada.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -57,10 +29,6 @@ describe("o sinal de prontidão do laço do event_log (#604)", () => {
     _reiniciarProntidaoDoLaco();
     expect(prontidaoDoLacoDeEventLog()).toEqual({ carregado: false, motivo: expect.any(String) });
 
-    // A MESMA função que o boot da imagem executa. Sem Supabase no ambiente de
-    // teste ela falha — e é exatamente esse o caminho que a #648 percorreu em
-    // produção sem que ninguém soubesse. O que se afirma não depende do
-    // ambiente: a prontidão diz `carregado` se e somente se as deps vieram.
     const avisos: string[] = [];
     const erros: string[] = [];
     const log = {
@@ -85,23 +53,12 @@ describe("o sinal de prontidão do laço do event_log (#604)", () => {
   }, 60_000);
 
   it("a marca que a sonda procura é a MESMA que o laço emite", () => {
-    // Se a marca virasse literal solto no meio do log e no meio do fluxo, a
-    // sonda poderia procurar por uma string que ninguém emite — e passar verde
-    // sobre um laço morto. Uma constante, um lugar.
     expect(MARCA_LACO_CARREGADO).toMatch(/event-log drain: loop loaded/);
     expect(SONDA).toContain("MARCA_LACO_CARREGADO");
     expect(SONDA).toContain("carregarDepsDoLaco(");
   });
 
   it("o `/healthz` do worker publica a prontidão nos TRÊS ramos — 503 do drain da IA, 200 e 503 do banco", () => {
-    // A sonda lê `event_log_drain.carregado`. Se o handler parar de publicar o
-    // campo, o gate reprova por ausência; o caso pior é o outro: o campo sumir
-    // do ramo 503 e a prontidão desaparecer justo quando o banco cai.
-    // Afirmação sobre o texto do handler — sem Docker não há handler de pé.
-    // Quem mede comportamento é a sonda, no runner.
-    // O handler mora em `healthz.ts` desde a #2505 (o `main.ts` não é importável).
-    // As âncoras são do corpo de CADA ramo: `respond(res, 200,` casava primeiro no
-    // `/metrics`, e a asserção de ordem passava sem olhar o `/healthz`.
     const HEALTHZ = readFileSync(join(RAIZ, "workers", "agent-worker", "healthz.ts"), "utf8");
     const publicacoes = [
       ...HEALTHZ.matchAll(/event_log_drain:\s*prontidaoDoLacoDeEventLog\(\)/g),
@@ -145,20 +102,12 @@ describe("o gate de publicação das imagens de fundo (#604)", () => {
   it("entra por baixo da fachada `imagens-ok` — sem criar check obrigatório novo", () => {
     const fachada = blocoDoJob("imagens-ok");
     expect(fachada).toMatch(new RegExp(`needs: \\[[^\\]]*${JOB_DE_FUNDO}`));
-    // O resultado entra por env (FUNDO) e é exigido `success` — a única porta
-    // para `skipped` é PR que não alcança imagem nenhuma, e quem mede a matriz
-    // inteira de desfechos é imagens-ok-so-aceita-pulo-declarado.test.ts.
-    // Concatenação, e não template literal: dentro de um template, `${{` é
-    // sintaxe de expressão e o arquivo não compila.
     expect(fachada).toContain("FUNDO: ${{ needs." + JOB_DE_FUNDO + ".result }}");
     expect(fachada).toContain('[ "$FUNDO" = "success" ]');
     // `always()` na fachada é o que faz um job pulado reprovar em vez de sumir.
     expect(fachada).toContain("if: always()");
   });
 
-  // O único `if:` admitido é o do alcance, que só é falso em pull_request que
-  // não toca nada que chegue à imagem (scripts/pr-mexe-na-imagem.sh). Em tag e
-  // em push na main o output é sempre `sim`: o job roda.
   it("só pula em PR que não alcança imagem: em tag e na main ele roda", () => {
     const job = blocoDoJob(JOB_DE_FUNDO);
     expect(job.match(/^\s{4}if:.*$/gm)).toEqual([

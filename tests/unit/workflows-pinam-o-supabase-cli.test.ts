@@ -1,50 +1,3 @@
-/**
- * O CLI DO SUPABASE NOS WORKFLOWS TEM DE ESTAR EM VERSÃO EXATA.
- *
- * ## O defeito
- *
- * `.github/workflows/e2e.yml` instalava o CLI com `version: latest`. O run
- * deixava de ser determinístico: o `latest` do registry no minuto do run é
- * quem decide qual stack sobe — PostgREST, GoTrue, Storage, Realtime — e o e2e
- * exercita exatamente esse stack. Uma release upstream muda o produto sob
- * teste sem commit nosso, e o vermelho aparece no PR de quem passou por ali,
- * com um diff que não tem nada a ver.
- *
- * MEDIDO EM 2026-09-14, porque a issue #833 deixou esta pergunta em aberto:
- *   - `latest` no npm era **2.117.0** (publicada em 2026-09-07); `beta` era
- *     2.118.0-beta.37 e `hotfix`, 1.142.2 — três refs vivas no mesmo registry;
- *   - o template de stack DESTA versão (`supabase/cli`, tag `v2.117.0`,
- *     `apps/cli-go/pkg/config/templates/Dockerfile`, sha256 `d9b2e12d…`) sobe
- *     `postgrest/postgrest:v16.2`, `supabase/gotrue:v2.196.0`,
- *     `supabase/realtime:v2.130.0` e `supabase/storage-api:v1.72.1`.
- *   Ou seja: o PostgREST que o CI exercita não estava pinado em lugar nenhum —
- *   estava pinado *dentro da versão do CLI que o run escolhesse*.
- *
- * ## O que se guarda
- *
- * A FORMA, nunca o número. O teste não conhece a versão em uso: ele reprova
- * qualquer workflow que instale o CLI sem versão exata — `version: latest`,
- * faixa (`^2.117.0`, `~2`, `2.x`), versão parcial (`2.117`) ou instalação por
- * shell que resolve o `latest` no run (`npx supabase`, `npm i -g supabase`,
- * `brew install supabase/tap/supabase`). `supabase upgrade` também reprova: é
- * o pino se movendo sozinho, depois do run já ter começado.
- *
- * Repetir a versão aqui criaria uma segunda fonte da mesma verdade, que
- * envelhece sozinha — a doutrina de packaging (`docs/doctrine/packaging.md`)
- * já pede "tag fixa" para dependência upstream e é o mesmo raciocínio.
- *
- * A régua é a mesma que `tests/unit/packaging-artefato-do-cliente.test.ts` já
- * aplica às imagens upstream ("nunca :latest nem tag implícita"). O artefato,
- * porém, é outro — o CLI que o CI instala — e por isso a varredura mora num
- * arquivo próprio, em vez de dentro daquele.
- *
- * ## O que fica de fora, de propósito
- *
- * `scripts/gerar-env-e2e.sh` tem um `npx supabase` de reserva para a máquina
- * de quem desenvolve, quando não há CLI no PATH. É outro ambiente, com outro
- * dono, e mexer nele não é o fix desta issue — mas está nomeado aqui para não
- * passar por esquecimento.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -59,12 +12,6 @@ const VERSAO_EXATA = /^v?\d+\.\d+\.\d+$/;
 /** Ação de marketplace que instala o CLI. */
 const ACAO_DO_CLI = /^uses:\s*supabase\/setup-cli@/;
 
-/**
- * Comandos que instalam o CLI, ou o resolvem, em tempo de run. O primeiro
- * token tem de ser o instalador: assim um `echo "rode npx supabase start"`
- * dentro de um `run:` não é confundido com instalação — falso positivo em
- * catraca custa caro, porque ensina o time a ignorá-la.
- */
 const COMANDOS_INSTALADORES =
   /^\s*(?:-\s+)?(?:sudo\s+)?(?:env\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*(?<cmd>npx|npm|pnpm|yarn|bun|bunx|brew|corepack)\b(?<resto>.*)$/;
 
@@ -88,11 +35,6 @@ function recuo(linha: string): number {
   return linha.length - linha.trimStart().length;
 }
 
-/**
- * O bloco do passo: da linha do `uses:` até a primeira linha (vazia ou não)
- * com recuo menor ou igual. Parser deliberadamente pequeno — o alvo é achar o
- * `version:` do `with:` deste passo, não entender YAML.
- */
 function blocoDoPasso(linhas: string[], i: number): string[] {
   const primeira = linhas[i];
   if (primeira === undefined) return [];
@@ -121,12 +63,6 @@ function versaoDoBloco(bloco: string[]): string | null {
   return null;
 }
 
-/**
- * O corpo da linha, sem o ruído de YAML: tira o `- ` do item de sequência e o
- * `run:` do passo. Sem isto, `- uses: …` e `- run: npx supabase` nunca casam —
- * foi assim que a primeira versão desta catraca nasceu morta, e a guarda de
- * vacuidade é quem acusou.
- */
 function corpoDaLinha(linha: string): string {
   return linha
     .trim()
@@ -191,11 +127,6 @@ function descrever(a: Instalacao): string {
   return `${a.arquivo}:${a.linha} — ${a.comando} (versão declarada: ${a.versao ?? "nenhuma"})`;
 }
 
-/**
- * O juízo da catraca, num lugar só: instalação sem versão declarada, ou com
- * ref que não seja três números, é violação. As três contraprovas usam ESTA
- * função — no dia em que o critério mudar, muda aqui e as provas acompanham.
- */
 function ehViolacao(a: Instalacao): boolean {
   return a.versao === null || !VERSAO_EXATA.test(a.versao);
 }
@@ -238,9 +169,6 @@ describe("o CLI do Supabase é instalado em versão exata nos workflows", () => 
   });
 
   it("todos os workflows falam da mesma versão do CLI", () => {
-    // Duas versões do CLI convivendo é a divergência de ambiente de volta, só
-    // que interna: dois jobs medindo produtos diferentes. A doutrina pede tag
-    // fixa, não "cada arquivo com a sua".
     const versoes = [...new Set(todas.map((a) => a.versao).filter((v): v is string => v !== null))];
 
     expect(
@@ -250,9 +178,6 @@ describe("o CLI do Supabase é instalado em versão exata nos workflows", () => 
   });
 
   it("a catraca reprova o que tem de reprovar (contraprova)", () => {
-    // Contraprova sintética: prova que o instrumento MORDE, sem depender de
-    // mutar os arquivos de verdade. Cada entrada aqui é um jeito conhecido de
-    // perder o determinismo.
     const morde = [
       "      - uses: supabase/setup-cli@v3",
       "      - uses: supabase/setup-cli@v3\n        with:\n          version: latest",

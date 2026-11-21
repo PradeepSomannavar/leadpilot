@@ -23,9 +23,6 @@ function docBase(overrides: Record<string, unknown> = {}) {
   };
 }
 
-// P5: o canvas busca a lista de modelos da organização em paralelo ao
-// documento — o mock roteia pela URL, como manda o plano (a lista mockada
-// tem um modelo da empresa para o caso "o seletor mostra o modelo da empresa").
 const MODELOS_MOCKADOS = [
   { slug: "site_institucional", nome: "Site institucional" },
   { slug: "empresa_locacao", nome: "Locação" },

@@ -1,9 +1,3 @@
-/**
- * `inventarioDaLapide` — a retomada de uma exclusão interrompida depois do
- * commit lê os canais da lápide (sem credencial) e precisa chegar ao MESMO
- * inventário que a tentativa original montou, menos o que só existia em
- * memória: o token do número oficial.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/waha/client", () => ({ getWahaClient: () => null }));

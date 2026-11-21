@@ -1,15 +1,3 @@
-/**
- * As duas chamadas de rede do OAuth, e as três coisas que elas não podem fazer.
- *
- * 1. LANÇAR — rede falha por motivos que não controlamos, e um `throw` aqui
- *    viraria 500 numa rota que precisa redirecionar o navegador, ou pararia o
- *    worker de renovação no primeiro timeout, deixando TODAS as outras agendas
- *    sem renovar junto.
- * 2. DESCARTAR O CORPO EM ERRO — é no corpo que vem `invalid_grant`, que é como
- *    o Google diz "o usuário revogou", com HTTP 400 e não 401.
- * 3. FUNDIR OU GRAVAR — a resposta da renovação vem sem `refresh_token`, e quem
- *    gravar direto o que chegou apaga a chave que acabou de renovar.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { trocarCodigoPorToken, renovarToken } from "@/lib/agenda/google/token";
@@ -135,9 +123,6 @@ describe("renovarToken", () => {
   });
 
   it("200 com o corpo cortado no meio (timeout/reset na LEITURA) não leva status — é rede, não recusa", async () => {
-    // Os cabeçalhos 200 chegaram e a conexão caiu durante o JSON. Repassar o
-    // 200 fazia o cron classificar `permanente` e marcar a agenda `error` por
-    // um soluço de rede. Quem não recusou não tem status de recusa.
     vi.mocked(fetch).mockResolvedValue({
       ok: true,
       status: 200,

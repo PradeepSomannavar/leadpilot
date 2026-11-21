@@ -1,23 +1,3 @@
-/**
- * A RÉGUA ÚNICA DA RESPOSTA RÁPIDA (#3009).
- *
- * A #3009 enumera SETE conteúdos — texto, imagem, áudio e as quatro combinações
- * — e cobra que a escolha seja "totalmente flexível": nenhum campo obrigatório,
- * e o operador pode cadastrar só um áudio, só uma imagem, ou uma mensagem com
- * texto e imagem. Até aqui o produto conhecia três deles: a tela tinha um MODO
- * (texto com mensagem obrigatória, ou áudio sozinho), e o tipo do recurso era um
- * booleano "tem áudio" repetido em cada leitor.
- *
- * Este arquivo prende a régua em si, longe do React: os sete tipos, as duas
- * recusas (sem conteúdo nenhum, mais de um áudio) e a leitura da linha gravada —
- * em que o tipo de cada mídia sai do CAMINHO do arquivo, nunca do `media_mime`
- * da linha, que é gravável pelo PostgREST.
- *
- * Quem lê a régua: a barra do Inbox (renderiza o botão), o envio
- * (`Composer.applyTemplate`, que recusa com motivo visível) e o cadastro
- * (`TemplateFormDialog`, que não deixa salvar vazio). Os três casos de tela
- * estão em `resposta-rapida-tipos-no-inbox.test.tsx`.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -171,9 +151,6 @@ describe("a leitura da LINHA gravada", () => {
   });
 
   it("a resposta de áudio da #2833 (corpo vazio + 1 áudio) continua válida", () => {
-    // O caso que o modo áudio criava: `body` vazio e uma entrada de áudio. Se a
-    // régua passasse a exigir texto, todo recurso de áudio da base viraria
-    // inválido — e o botão da barra pararia de funcionar.
     expect(lerRespostaRapidaGravada({ body: "", midias: [audio(1)] })).toMatchObject({
       ok: true,
       tipo: "audio",

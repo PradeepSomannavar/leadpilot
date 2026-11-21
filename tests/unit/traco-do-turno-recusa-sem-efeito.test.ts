@@ -1,18 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-/**
- * O TRAÇO DO TURNO MARCA RECUSA COMO RECUSA (#4342).
- *
- * Medido na prova do #3328: `crm_create_lead` recusou com `{ erro, mensagem }`
- * (`sem_destino`), o negócio não nasceu, e o traço do turno gravou a chamada
- * como `ok`. Quem lê o traço depois vê sucesso numa chamada sem efeito.
- *
- * A régua do traço era `{ ok: false }` — a convenção de uma família de tools,
- * não a das ferramentas do catálogo MCP, que recusam em `{ erro, mensagem }`,
- * `{ permitido: false, motivo }` e `{ error }`. O conserto usa a MESMA régua do
- * gate `registro_sem_efeito` (`lib/ai/runtime/desfecho-da-chamada.ts`), para o
- * traço e o audit não discordarem sobre a mesma chamada.
- */
 import {
   criarColetorDeFerramentas,
   envolverFerramentasComTraco,

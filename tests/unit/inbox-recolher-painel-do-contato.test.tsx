@@ -3,27 +3,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * RECOLHER O PAINEL DO CONTATO (issue #3004) — o painel inteiro, não as seções.
- *
- * Até aqui só o menu da esquerda tinha como recolher: quem trazia o Inbox num
- * monitor via a ficha do contato ocupando a direita sem nenhum jeito de dar
- * aquela largura à conversa. Estes casos prendem as duas metades da entrega:
- *
- *   1. o CLIQUE — recolher esconde o painel e um segundo clique o traz de volta
- *      (e o trilho recolhido sempre tem o botão de expandir, senão o painel
- *      sumiria sem porta de volta);
- *   2. a LARGURA — recolhido, a grade troca a trilha da ficha pelo trilho
- *      estreito, que é o que o pedido chama de "dar a largura toda à conversa";
- *   3. a PREFERÊNCIA — a tela começa pelo valor que o SERVIDOR leu do cookie
- *      (`painelRecolhidoInicial`), a mesma mecânica do `sidebar_collapsed` do
- *      menu da esquerda, e cada clique grava pelo mesmo server action.
- *
- * O estado mora na GRADE (`InboxLayout`) e não no painel: quem redistribui a
- * largura é a grade, e o painel só desenha o controle. Por isso o alvo aqui é o
- * layout montado de verdade, com o `CRMSidePanel` real dentro.
- */
-
 const get = vi.hoisted(() => vi.fn());
 const togglePainelDoContato = vi.hoisted(() => vi.fn(async () => undefined));
 
@@ -267,9 +246,6 @@ describe("Inbox — recolher o painel do contato (#3004)", () => {
   });
 
   it("a preferência do servidor vence na primeira pintura: nasce recolhido", async () => {
-    // É o que o cookie `inbox_painel_recolhido`, lido em `app/app/inbox/page.tsx`,
-    // entrega ao layout. Sem isto o painel nasceria aberto e pularia para trilho
-    // depois da hidratação.
     montar(true);
     expect(await screen.findByTestId("inbox-painel-recolhido")).toBeInTheDocument();
     expect(screen.queryByTestId("inbox-demandas")).toBeNull();
@@ -302,9 +278,6 @@ describe("Inbox — recolher o painel do contato (#3004)", () => {
   });
 
   it("recolhido numa tela sem ficha em coluna (768–1279px): nenhuma trilha vazia à direita", async () => {
-    // Entre 768 e 1279px a ficha abre como painel deslizante, não como coluna.
-    // O trilho recolhido só existe onde a ficha existe; sem esta guarda a grade
-    // ganhava uma terceira trilha de 2.75rem vazia.
     window.innerWidth = 1000;
     try {
       window.localStorage.setItem("inbox:divisorias:md", JSON.stringify({ lista: 320, ficha: 300 }));

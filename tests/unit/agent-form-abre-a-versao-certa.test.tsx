@@ -1,14 +1,3 @@
-/**
- * A FIAÇÃO: o editor tem de ABRIR a versão que a regra escolheu.
- *
- * O teste puro (`versoes-da-tela-do-agente`) guarda a REGRA. Este guarda o call
- * site — e a diferença é exatamente o defeito relatado: a regra podia estar
- * certa e a tela continuar lendo `draft ?? published`, abrindo um rascunho de
- * 21 tokens por cima da versão publicada de 16.714 caracteres.
- *
- * Ninguém percebia porque o agente atendia normalmente no WhatsApp: quem
- * responde é a versão publicada, e só a TELA mentia.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";

@@ -1,24 +1,3 @@
-/**
- * #2065 — nós de ACAO num fluxo de follow-up: "mover lead no funil" e
- * "editar lead (tag)".
- *
- * O que este arquivo mede, em ordem:
- *
- * 1. Um grafo com `move_lead` / `edit_lead_tag` É RECUSADO hoje (o
- *    `flowGraphSchema` é uma discriminated union fechada) e, com a mudança,
- *    parseia, avança e chama a escrita da casa — `moveLeadHandler` e a ação
- *    `add_tag`, os MESMOS caminhos que o board e o motor de automação usam.
- * 2. Controle A: um fluxo que só MANDA MENSAGEM (`trigger → action → end`)
- *    continua fazendo exatamente o que fazia: avança no gatilho e enfileira UM
- *    turno `send_message` com evento `turn_enqueued`.
- * 3. Controle B: um nó de tipo DESCONHECIDO (`campaign`, a "disparar
- *    campanha" que ficou fora desta fatia) não quebra o tick — cai no
- *    comportamento já medido: `loadFlowGraph` lança na validação do jsonb, o
- *    `runFollowupTick` captura, conta `failed` e reagenda com backoff.
- *
- * Roda sem Postgres: o adaptador é um dublê de `AdminClient`, mesmo desenho de
- * `tests/api/followup-cron-worker.test.ts`.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -211,13 +190,6 @@ describe("controle: fluxo que só manda mensagem continua idêntico", () => {
   });
 });
 
-/**
- * #2734 — a mídia do passo de texto fixo só chega ao envio se o motor a repassar
- * no payload do turno. Sem o repasse, os dois caminhos de envio recebem só o
- * `fixed_body` e o passo manda a legenda sozinha, de uma imagem que não vem.
- * Sabotagem prevista: apagar o spread `fixed_media_url` de `turnPayloadExtras`
- * em `lib/followup/engine.ts` deixa este caso vermelho.
- */
 describe("mídia do passo de texto fixo chega ao turno (#2734)", () => {
   it("nó action/text com media_url enfileira o turno com fixed_media_url; sem ela, a chave nem aparece", async () => {
     const URL_DA_MIDIA = "https://cdn.exemplo.com/oferta.png";

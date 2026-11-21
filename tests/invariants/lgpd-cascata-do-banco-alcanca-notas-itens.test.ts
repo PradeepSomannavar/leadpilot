@@ -4,33 +4,6 @@ import { redigirToolCalls } from "@/lib/lgpd/cascata";
 
 import { sql } from "./gov-helpers";
 
-/**
- * A CASCATA DO BANCO REDIGE AS QUATRO FONTES DA APP QUANDO is_anonymized VIRA TRUE (issue #1964).
- *
- * ─── O que este arquivo prova, e por que não é um censo ─────────────────────
- * O `lgpd-redact-unificado-alcanca-pelo-catalogo` prova, pelo CATÁLOGO de FKs e
- * pelo corpo instalado de `fn_redigir_conversas_ao_anonimizar`, que
- * `lead_notes`, `ai_agent_runs`, `lead_state` e `contacts.social_identity` têm
- * decisão `redigir` (gatilho da virada). Símbolo no corpo mostra INTENÇÃO; este
- * arquivo prova o EFEITO PELO COMPORTAMENTO, na transação da virada:
- *
- *   lead_notes.headline / body  → '(anonimizado)', embedding → null
- *   ai_agent_runs.tool_calls    → redigido preservando o nome da ferramenta
- *   lead_state.next_action      → null, qualification → '{}'
- *   contacts.social_identity    → null
- *
- * O gatilho (`trg_redigir_conversas_ao_anonimizar`, desenho da 0391) é a porta
- * que os DOIS caminhos de anonimização cruzam — o pedido formal e o botão da
- * ficha — e é o que alcança também um `update` DIRETO de is_anonymized no banco,
- * que é justamente o vazamento que a app não cobre.
- *
- * ─── Por que POR COMPORTAMENTO, não pelo símbolo ────────────────────────────
- * O modo de falha da LGPD é devolver SUCESSO com a linha legível. Um teste que
- * lê o corpo da função passa quando alguém acrescenta a linha e falha quando
- * ela sai — mas não prova que a redação e os guards funcionam (filtro org×contato,
- * idempotência, `[]` de nascença não tocado). Aqui a prova é feita no banco real.
- */
-
 const ORG = "1964a000-0000-4000-8000-00000000000a";
 /** Contato que vamos ANONIMIZAR pela virada direta (sem a app). */
 const ALVO = "1964a000-1111-4000-8000-000000000001";
@@ -201,9 +174,6 @@ describe("LGPD: a cascata do banco alcança as quatro fontes na virada de is_ano
   });
 
   it("o espelho SQL de redigirToolCalls devolve o MESMO jsonb que a app", () => {
-    // Se os dois divergirem, a varredura diária da app (toolCallsPendentes) e o
-    // gatilho do banco discordam sobre o que é "já redigido" e reescrevem um ao
-    // outro. Entradas bem formadas, na forma de lib/ai/runtime/serialize.ts.
     const entradas: unknown[] = [
       [],
       [{ step: 1, text: "buscando Bruno", tool_calls: [{ tool_name: "crm_get_lead", args: { name: "Bruno" } }] }],

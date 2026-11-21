@@ -1,31 +1,3 @@
-/**
- * O SELO DA MENSAGEM QUE O FLUXO MANDOU PULAR POR CAUSA DA AGENDA (#3848).
- *
- * O caso NÃO é falha de envio: o fluxo foi configurado para não escrever para
- * quem tem compromisso marcado, e o pulo sai registrado — `failed` +
- * `error_code = compromisso_na_agenda` — porque era o código que já existia
- * (posto pelo mantenedor no #3840 para a linha não ficar em `queued` e ser
- * reenviada pelo watchdog). A Inbox mostra "Falhou" para esse código, com
- * "Tentar de novo" — e o reenvio, que não reavalia a agenda, mandaria em
- * silêncio o que a regra decidiu não mandar.
- *
- * Os três casos que este arquivo discrimina:
- *
- *   1. pulada  → selo "Pulada pela agenda", motivo e o compromisso que barrou;
- *   2. pulada  → SEM botão de reenviar, mesmo para quem tem permissão de reenviar;
- *   3. falha   → "Falhou" e botão, como antes.
- *
- * Sabotagens que deixam cada caso vermelho (medidas na mão):
- *   - tirar `MOTIVO_DO_PULO` de `FALHA_SEM_REENVIO` (lib/messaging/reenvio.ts):
- *     o caso 2 fica vermelho (o botão volta);
- *   - trocar `isFailed && !pulo` por `isFailed` no selo: o caso 1 fica vermelho
- *     (aparecem os DOIS selos);
- *   - ler o pulo pelo `metadata` em vez do par status+código: a linha antiga sem
- *     retrato cai no selo de falha.
- *
- * Sem provider de idioma o `t()` degrada para a chave (pt-BR), então o texto
- * esperado é o português; o espanhol é cobrado por i18n-espanhol-cobre-a-tela.
- */
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -159,9 +131,6 @@ describe("MessageBubble — pulo da agenda", () => {
   });
 
   it("linha anterior ao retrato ainda é pulo: selo e motivo, sem link inventado", () => {
-    // Antes desta entrega a linha já saía `failed` + `compromisso_na_agenda`,
-    // só não dizia QUAL compromisso. Mostrar "Falhou" para ela seria mentir
-    // sobre a causa; o destino do compromisso é o único dado que falta.
     render(
       <MessageBubble
         message={msg({

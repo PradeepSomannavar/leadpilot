@@ -1,52 +1,7 @@
-/**
- * O BRIEFING DA PASSAGEM SÓ É LIDO POR QUEM PODE LER A CONVERSA — migration 0291.
- *
- * ## Por que este arquivo existe, e por que `rls-isolation` não basta
- *
- * `rls-isolation.test.ts` prova o eixo TENANT: a organização A não lê a linha da
- * organização B. Ele não prova — e não pode, porque semeia um usuário só — os
- * outros dois eixos, que são a razão de esta tabela ter a policy que tem:
- *
- *   · dentro da MESMA organização, um atendente que a RLS proíbe de ver aquela
- *     conversa também não lê o briefing dela;
- *   · `authenticated` não ESCREVE, em nenhum papel.
- *
- * O briefing diz MAIS que a conversa. A conversa é o que as duas pessoas
- * disseram; o briefing é o que a IA CONCLUIU sobre o cliente — o que ela acha
- * que ele quer, o que ela já tentou, e a frase literal que ele escreveu quando
- * se irritou. Se a policy fosse só `organization_id`, a tabela nova seria a
- * maior porta aberta do produto, e o vazamento se pareceria com uso normal.
- *
- * ## O que é medido, e com que régua
- *
- * Organização em `settings.visibility_mode = 'own'` (o modo mais estrito), com a
- * conversa ATRIBUÍDA ao atendente A:
- *
- *   · A (`agent`, dono da conversa)  → 1   — controle positivo
- *   · B (`agent`, não é o dono)      → 0   — O CASO QUE JUSTIFICA A POLICY
- *   · gestor (`manager`)             → 1   — lê tudo por desenho (decisão do dono)
- *   · leitor (`viewer`)              → 0   — a policy exige `fn_role_at_least('agent')`
- *   · os quatro, INSERT/UPDATE/DELETE → erro de permissão
- *
- * As DUAS pontas de cada par importam. Só "B não lê" é satisfeito por tabela
- * vazia, por policy que nega a todos e por gate morto. Só "A lê" é satisfeito
- * pela policy sem recorte nenhum.
- *
- * ## Sabotagem prevista (§4.11 do plano)
- *
- * `grant insert on public.passagens_de_atendimento to authenticated` tem de
- * deixar VERMELHO só o caso de escrita — os quatro de leitura seguem verdes, e é
- * essa separação que prova que os dois eixos são medidos por casos diferentes.
- * Trocar o `exists (… fn_can_view_conversation …)` por `true` derruba o caso de
- * B e deixa o de `viewer` verde: a outra metade da policy não se mexe.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-// Namespace próprio (02910000-), como nos invariantes das ondas anteriores: a
-// semente é idempotente E não colide com a de outro arquivo rodando contra o
-// mesmo banco.
 const ORG = "02910000-0000-4000-8000-000000000001";
 /** Dono da conversa. */
 const ATENDENTE_A = "02910000-1111-4000-8000-000000000001";
@@ -59,11 +14,6 @@ const CONTATO = "02910000-3333-4000-8000-000000000001";
 const CONVERSA = "02910000-4444-4000-8000-000000000001";
 const PASSAGEM = "02910000-7777-4000-8000-000000000001";
 
-/**
- * O prefixo que põe a sessão no mesmo lugar em que o PostgREST põe a de um
- * usuário logado: papel `authenticated` + `request.jwt.claims`, que é o caminho
- * exato que `auth.uid()` e as policies de produção leem.
- */
 function comoMembro(userId: string): string {
   return `set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);`;
@@ -136,9 +86,6 @@ beforeAll(() => {
 
 describe("0291 — a passagem respeita a visibilidade da conversa", () => {
   it("CONTROLE DE VACUIDADE: a linha existe no banco", () => {
-    // Sem isto, uma semente que não entrou faria TODAS as contagens abaixo
-    // devolverem 0 — e o caso de B passaria afirmando "não vaza" sobre uma
-    // tabela vazia, sem nunca ter provado que alguém LÊ.
     const total = sql(`${QUANTAS_PASSAGENS};`).trim().split("\n").at(-1);
     expect(Number(total), "a semente da passagem não entrou").toBe(1);
   });
@@ -148,10 +95,6 @@ describe("0291 — a passagem respeita a visibilidade da conversa", () => {
   });
 
   it("o COLEGA que não vê a conversa NÃO lê o briefing", () => {
-    // O caso que justifica a policy ter três condições em vez de uma. Um `agent`
-    // do mesmo papel, da mesma organização, que a RLS de `conversations` proíbe
-    // de ver aquele atendimento: ele não pode ler o que a IA concluiu sobre o
-    // cliente, nem a frase literal que o cliente escreveu.
     expect(
       contaComoMembro(ATENDENTE_B, QUANTAS_PASSAGENS),
       "um atendente leu o briefing de uma conversa que a RLS lhe esconde",
@@ -159,23 +102,14 @@ describe("0291 — a passagem respeita a visibilidade da conversa", () => {
   });
 
   it("o GESTOR lê — por desenho, não por acidente", () => {
-    // `fn_can_view_conversation` devolve `true` para viewer/manager/admin. A
-    // decisão é do dono do produto e está declarada; o caso existe para que
-    // trocá-la seja uma edição VISÍVEL, e não um efeito colateral.
     expect(contaComoMembro(GESTOR, QUANTAS_PASSAGENS)).toBe(1);
   });
 
   it("o LEITOR não lê — a policy exige papel `agent` ou acima", () => {
-    // A OUTRA metade da policy, medida separada: `fn_role_at_least('agent')`.
-    // `viewer` passa por `fn_can_view_conversation` (ele lê tudo por desenho) e
-    // é barrado aqui. Sem este caso, remover o gate de papel ficaria verde.
     expect(contaComoMembro(LEITOR, QUANTAS_PASSAGENS)).toBe(0);
   });
 
   it("nenhum dos quatro INSERE — quem escreve é o servidor", () => {
-    // O `revoke all … from authenticated` da 0291. Sem ele, a policy de SELECT
-    // seria a única coisa entre um membro e um INSERT forjado — e uma passagem
-    // inventada diz que a IA desistiu de um atendimento que ela nunca tocou.
     for (const quem of [ATENDENTE_A, ATENDENTE_B, GESTOR, LEITOR]) {
       let erro: string | null = null;
       try {
@@ -193,10 +127,6 @@ describe("0291 — a passagem respeita a visibilidade da conversa", () => {
   });
 
   it("nenhum dos quatro ALTERA nem APAGA — o fato não se reescreve", () => {
-    // UPDATE e DELETE têm caso próprio porque são a outra metade do estrago: um
-    // membro que não pode inventar uma passagem, mas pode APAGAR a dele, apaga o
-    // registro de que a IA precisou de ajuda naquele atendimento. E um que pode
-    // dar UPDATE marca `reconhecido_por` como se alguém tivesse assumido.
     for (const quem of [ATENDENTE_A, GESTOR]) {
       for (const comando of [
         `update public.passagens_de_atendimento set body = 'reescrito'
@@ -214,9 +144,6 @@ describe("0291 — a passagem respeita a visibilidade da conversa", () => {
         expect(erro).toContain("permission denied");
       }
     }
-    // E a linha continua lá, com o texto original: um `delete` que falhasse por
-    // outra razão (policy sem linha visível, por exemplo) devolveria "DELETE 0"
-    // em vez de erro, e o caso acima é quem distingue as duas coisas.
     const sobrou = sql(
       `select count(*) from public.passagens_de_atendimento where id = '${PASSAGEM}';`,
     )
@@ -227,11 +154,6 @@ describe("0291 — a passagem respeita a visibilidade da conversa", () => {
   });
 
   it("o CHECK de coerência recusa `reconhecido_por` sem `reconhecido_em`", () => {
-    // "Alguém assumiu, mas não se sabe quando" é um estado que o produto não
-    // modela: o tempo até alguém assumir é a medida que diz se a fila humana
-    // funciona. O contrário — `reconhecido_em` sem `reconhecido_por` — É
-    // legítimo (a conversa voltou ao automático sem ninguém assumir), e o caso
-    // abaixo prova que ele passa, senão a constraint estaria proibindo demais.
     let erro: string | null = null;
     try {
       sql(`update public.passagens_de_atendimento

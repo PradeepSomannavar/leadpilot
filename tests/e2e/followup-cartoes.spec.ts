@@ -1,27 +1,3 @@
-/**
- * A PROVA EM TELA do print de 16/09/2026, em que o dono do produto mostrava o
- * construtor de fluxos e o cartão do nó dizia coisas que o motor não faz:
- *
- *   - "O lead está na etapa “PAGO”" — o motor compara o `stage_id`, então essa
- *     regra NUNCA era verdadeira. O campo era de texto livre;
- *   - "O fluxo já deu pelo menos 0 pas…" — a regra com que todo nó nascia é
- *     verdadeira para todo lead, e o texto ainda saía cortado no meio;
- *   - "2 classes · grace 15min" — o nome do campo do banco na tela;
- *   - "Sempre" ao lado de saídas específicas, prometendo o que não acontece.
- *
- * O que este arquivo prova, clicando:
- *   1. a etapa é ESCOLHIDA numa lista e aparece pelo nome, nunca o identificador;
- *   2. nenhum texto do cartão é cortado (medido por scrollWidth/scrollHeight,
- *      nunca a olho);
- *   3. regra sem valor não publica, e o aviso diz QUAL regra;
- *   4. a consequência: um lead na etapa escolhida sai pela saída daquela regra,
- *      e um lead em outra etapa sai por "Nenhuma delas" — que era exatamente o
- *      que a versão do print não conseguia fazer.
- *
- * Os utilitários abaixo espelham `followup-ramos.spec.ts` de propósito: as duas
- * dirigem o mesmo canvas, e uma cópia local é mais barata que um módulo
- * compartilhado que ninguém mantém.
- */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -83,19 +59,6 @@ async function idPorPrefixo(page: Page, prefixo: string): Promise<string[]> {
   return ids;
 }
 
-/**
- * Arrastar um nó até (x, y) — e CONFERIR que ele chegou.
- *
- * Duas coisas que o arrasto solto não garante, as duas medidas no CI:
- *   - o `mouseDown` num ponto fora da janela não pega nada, e o nó fica onde
- *     estava (era o que acontecia quando o canvas ampliava sozinho: o 4º nó
- *     nascia em x=1668 numa janela de 1600);
- *   - sob carga, o último movimento do arrasto às vezes não chega a ser
- *     aplicado antes do `mouseUp`, e o nó para no meio do caminho (medido:
- *     alvo (1288, 679), parou em (1210, 405)).
- * Nos dois casos o teste seguia e quebrava passos depois, em asserções que não
- * têm nada a ver. Aqui ele insiste, e só falha se o nó não chegar.
- */
 async function moverNo(page: Page, nodeId: string, x: number, y: number): Promise<void> {
   const card = page.locator(`[data-testid="node-card-${nodeId}"]`);
   const perto = (b: { x: number; y: number; width: number } | null): boolean =>
@@ -103,9 +66,6 @@ async function moverNo(page: Page, nodeId: string, x: number, y: number): Promis
   let box = await card.boundingBox();
   if (!box) throw new Error(`nó sem bounding box: ${nodeId}`);
   for (let tentativa = 0; tentativa < 3 && !perto(box); tentativa++) {
-    // Relido a cada volta, então o TypeScript não carrega a garantia da linha
-    // acima para dentro do laço — e a guarda vale mesmo: um nó apagado do DOM
-    // entre duas tentativas não tem caixa.
     if (!box) throw new Error(`nó sem bounding box: ${nodeId}`);
     const viewport = page.viewportSize();
     const pega = { x: box.x + box.width / 2, y: box.y + 12 };
@@ -125,35 +85,6 @@ async function moverNo(page: Page, nodeId: string, x: number, y: number): Promis
   expect(perto(box), `o nó ${nodeId} não chegou a (${x}, ${y}): está em ${JSON.stringify(box)}`).toBe(true);
 }
 
-/**
- * Liga duas bolinhas por arrasto e CONFERE que a aresta NASCEU.
- *
- * Isto não é zelo: é a mesma conferência que `moverNo` faz para o nó, aplicada
- * à ligação, e pela mesma razão medida. Um gesto de ponteiro que o React Flow
- * não recebe (o runner engasga no meio do movimento) não falha onde aconteceu —
- * falha 40 linhas adiante, no Publicar, porque o grafo ficou sem a aresta que o
- * publish exige. No run 35380905636 (parte 3, 26 min de job) este arquivo foi o
- * único vermelho, e a mensagem era "o toast «Fluxo publicado.» não apareceu":
- * o sintoma de um problema que não existia no produto.
- *
- * ⚠️ A conferência já existiu e foi RETIRADA em `708027af5b`, junto com o resto
- * de `d2be226759`, com o argumento de que a causa raiz — o salto de zoom do
- * canvas — tinha sido consertada na main (`12d79edf0`). Só que o salto de zoom
- * explica o NÓ parar no lugar errado, que é exatamente o que `moverNo` confere
- * (e cujo comentário mede: alvo (1288, 679), parou em (1210, 405)). Ele não
- * explica o ponteiro não entregar o último movimento antes do `mouseUp`: isso é
- * taxa de eventos, outro fenômeno, com outro conserto. Enquanto a contagem de
- * arestas não for conferida, um gesto perdido continua chegando como "o publish
- * RECUSOU o fluxo", que acusa o produto por um defeito do instrumento. Foi por
- * isso que a issue #1218 pediu a causa: um vermelho que mente custa a rodada
- * inteira, e ensina a re-rodar.
- *
- * Duas tentativas, e a segunda com o dobro de passos. Duas é o TETO porque
- * arrastar de novo numa aresta que já nasceu (devagar, depois do `mouseUp`)
- * criaria uma aresta DUPLICADA e o teste reprovaria por excesso, dizendo o
- * contrário do que aconteceu — daí a contagem ser conferida ANTES de cada
- * tentativa, e não só depois da primeira.
- */
 async function ligar(page: Page, origem: string, destino: string, ramo?: string): Promise<void> {
   const seletor = ramo
     ? `.react-flow__node[data-id="${origem}"] .react-flow__handle.source[data-handleid="${ramo}"]`
@@ -191,18 +122,6 @@ async function ligar(page: Page, origem: string, destino: string, ramo?: string)
   );
 }
 
-/**
- * Publicar e EXIGIR sucesso — dizendo o motivo quando o publish recusa.
- *
- * `expect(getByText("Fluxo publicado.")).toBeVisible()` sozinho gasta o PRAZO
- * inteiro e reporta "o toast não apareceu", que é o sintoma e não a causa: o
- * publish pode ter recusado o fluxo e ancorado o motivo num nó. O conserto do
- * salto de zoom (`12d79edf0`) provou o custo disso no caso do posicionamento —
- * a falha nascia no arrasto e só aparecia três passos depois, no toast ausente.
- * `moverNo` fechou aquele caminho; este fecha o resto, que são as recusas de
- * validação (ramo sem cobertura, regra em branco) e não têm nada a ver com
- * coordenada.
- */
 async function publicarEExigirSucesso(page: Page): Promise<void> {
   await page.getByTestId("publish-button").click();
   const toast = page.getByText("Flow published.");
@@ -220,12 +139,6 @@ async function publicarEExigirSucesso(page: Page): Promise<void> {
   await expect(toast).toBeVisible({ timeout: PRAZO });
 }
 
-/**
- * Texto cortado, MEDIDO: um elemento com `truncate`/`line-clamp` esconde o que
- * passa da caixa, e a diferença entre `scrollWidth` e `clientWidth` (ou as
- * alturas) é a única forma de saber disso sem olhar. Ler o `textContent` não
- * serve: ele traz a frase inteira mesmo quando a tela mostra reticências.
- */
 async function cortes(page: Page, seletor: string): Promise<Array<{ texto: string; w: [number, number]; h: [number, number] }>> {
   return page.locator(seletor).evaluateAll((els) =>
     els
@@ -240,13 +153,6 @@ async function cortes(page: Page, seletor: string): Promise<Array<{ texto: strin
   );
 }
 
-/**
- * Fecha o painel do nó sem clicar no canvas. O Radix deixa `pointer-events:
- * none` no `body` por um instante depois que um `Select` fecha; sob carga isso
- * demora, e o clique no canvas é engolido pelo `<html>` (medido: 178 tentativas
- * em 7 minutos). Esperar o `body` voltar a aceitar ponteiro é o que falta — o
- * Esc não serve: o painel deste canvas não fecha por teclado.
- */
 async function fecharPainel(page: Page): Promise<void> {
   await page
     .waitForFunction(() => document.body.style.pointerEvents !== "none", null, { timeout: 15_000 })
@@ -319,9 +225,6 @@ test.describe("o cartão do nó diz o que o motor faz", () => {
     const regra2 = painel.getByTestId("condition-check-1");
     await regra2.getByRole("combobox", { name: "Field" }).click();
     await page.getByRole("option", { name: "Steps already taken in the flow", exact: true }).click();
-    // O operador é escolhido de propósito: trocar o campo preserva o operador
-    // quando ele continua válido (a regra nasce em "é exatamente" por vir de
-    // "está na etapa"), e quem monta o fluxo escolhe o que quer comparar.
     await regra2.getByRole("combobox", { name: "Operator" }).click();
     await page.getByRole("option", { name: "is at least", exact: true }).click();
     await regra2.getByLabel("Value").fill("3");
@@ -376,9 +279,6 @@ test.describe("o cartão do nó diz o que o motor faz", () => {
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByTestId("dirty-indicator")).toHaveCount(0, { timeout: PRAZO });
     await page.getByTestId("publish-button").click();
-    // O cartão mostra o PRIMEIRO erro inline e junta TODOS no `title` — num grafo
-    // ainda incompleto o primeiro é estrutural, então a regra nomeada se confere
-    // no título, que é onde o produto publica a lista inteira.
     await expect(page.locator(`[data-testid="node-error-${condicaoId}"]`)).toBeVisible({ timeout: PRAZO });
     await expect(page.locator(`[data-testid="node-card-${condicaoId}"]`)).toHaveAttribute(
       "title",

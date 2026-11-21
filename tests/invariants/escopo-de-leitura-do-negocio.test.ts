@@ -2,37 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * #4323 — o funil não pode custar por linha no RLS.
- *
- * A policy `crm_leads_select` chamava `fn_can_view_lead(organization_id,
- * owner_user_id)` em TODA linha candidata — função `stable security definer set
- * search_path = public`, que o Postgres não inlina e que refaz
- * `fn_user_role_in_org()` (e com ela `fn_support_context()`) por linha. Medido
- * pelo autor da issue: 3 a 7 ms por negócio, ~3,8 s num funil de 3.901. Agora o
- * escopo é resolvido em conjunto (`fn_lead_scope()`), uma vez por consulta, no
- * molde de `fn_conversation_scope()` (0726 / #3090).
- *
- * Este arquivo prende as pontas do conserto:
- *
- *  1. a VISIBILIDADE é idêntica à da régua antiga — as DUAS formulações rodam
- *     sobre a MESMA fixture e o conjunto de linhas é comparado linha a linha, em
- *     seis combinações de papel e `visibility_mode` (plataforma, admin da
- *     organização, agent em `own`, agent em `own_and_unassigned`, membro com
- *     vínculo revogado e organização alheia). `fn_can_view_lead` segue sendo a
- *     fonte da verdade da escada para os outros consumidores; se as duas
- *     divergirem no futuro, este teste fica vermelho;
- *  2. as quatro FILHAS (`crm_lead_activities`, `crm_lead_links`,
- *     `email_cadence_enrollments`, `email_cadence_events`) seguem o MESMO
- *     conjunto do negócio-pai;
- *  3. o custo não voltou a ser por linha — gate textual no `qual` das policies e
- *     no plano da contagem;
- *  4. `fn_can_view_lead` continua existindo com os MESMOS grants (PUBLIC e anon
- *     revogados, authenticated e service_role com EXECUTE).
- *
- * Namespace 9e5c (cada invariante tem banco próprio).
- */
-
 const ORG_OWN = "9e5c0001-0000-4000-8000-000000000000"; // visibility_mode = 'own'
 const ORG_FILA = "9e5c0002-0000-4000-8000-000000000000"; // visibility_mode = 'own_and_unassigned'
 const ORG_ALHEIA = "9e5c0003-0000-4000-8000-000000000000"; // visibility_mode = 'own'
@@ -60,10 +29,6 @@ function idLead(org: string, ordinal: number): string {
   return `${org.slice(0, 8)}-0000-4000-8000-${String(ordinal).padStart(12, "0")}`;
 }
 
-/**
- * 11 negócios: três por organização (o do agent, o sem responsável e o de
- * outra pessoa) e dois na organização de settings vazio.
- */
 const LEADS: Lead[] = [
   { id: idLead(ORG_OWN, 1), org: ORG_OWN, owner: AGENTE_OWN },
   { id: idLead(ORG_OWN, 2), org: ORG_OWN, owner: null },
@@ -232,11 +197,6 @@ function negocioPelaPolicy(userId: string): string[] {
   );
 }
 
-/**
- * O que a RÉGUA ANTIGA devolve, com os mesmos claims: a formulação por linha
- * (`fn_can_view_lead`), em sessão de superusuário para que só ela filtre — a RLS
- * não pode esconder a linha de referência.
- */
 function negocioPelaReguaAntiga(userId: string): string[] {
   return lista(
     sql(`
@@ -291,10 +251,6 @@ describe("#4323 — escopo de leitura do negócio avaliado uma vez, não por lin
   });
 
   it("pina a escada em números explícitos", () => {
-    // 11 negócios seedados: 3 em ORG_OWN (own), 3 em ORG_FILA
-    // (own_and_unassigned), 3 em ORG_ALHEIA (own) e 2 em ORG_PADRAO (settings
-    // vazio ⇒ default own_and_unassigned). Os números são a leitura da escada da
-    // 0036, não uma cópia da função.
     for (const { nome, userId, esperado } of COMBINACOES) {
       expect({ nome, total: negocioPelaPolicy(userId).length }).toEqual({ nome, total: esperado });
     }

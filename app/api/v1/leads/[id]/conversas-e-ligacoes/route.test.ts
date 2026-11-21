@@ -1,27 +1,3 @@
-/**
- * GET /api/v1/leads/[id]/conversas-e-ligacoes — a leitura agregada dos números
- * do cliente (#3669, fatia 1).
- *
- * O que este arquivo prova, e por que cada um é um lado oposto:
- *
- *  - **GREEN**: a conversa e a ligação do SEGUNDO número (o relacionado)
- *    aparecem junto com as do principal, numa resposta só;
- *  - **outra organização**: linha de contato com org diferente (o link forjado,
- *    que `target_id` não sendo FK permite) não entra na lista E o id dela não
- *    chega ao `.in()` de conversas nem de ligações — é o vazamento que a RLS
- *    pegaria e que não pode depender dela;
- *  - **sem pessoa relacionada**: o negócio mostra exatamente o que mostrava —
- *    só o principal, nada a mais;
- *  - **limite**: vale para o TOTAL da lista, não por contato (duas pessoas e um
- *    limite de 2 devolvem 2, não 4), e `has_more` diz que houve corte;
- *  - **sem N+1**: cinco consultas fixas, e uma única consulta a conversas com
- *    todos os ids;
- *  - **permissão**: negócio que a RLS não devolve é 404 e NÃO faz nenhuma
- *    leitura de conversa ou ligação.
- *
- * Roda com: NODE_OPTIONS=--max-old-space-size=5800 npx vitest run \
- *   "app/api/v1/leads/[id]/conversas-e-ligacoes/route.test.ts"
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

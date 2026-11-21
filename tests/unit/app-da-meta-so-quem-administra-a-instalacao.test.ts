@@ -1,34 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * SÓ QUEM ADMINISTRA A INSTALAÇÃO TROCA O APP DA META — provado pela action.
- *
- * ─── O que estava sem vigia ──────────────────────────────────────────────────
- *
- * `updateMetaApp` e `rotacionarVerifyTokenDaMeta` gravam a credencial que assina
- * a entrada de mensagens de TODAS as organizações da VPS. O que as fecha é a
- * primeira linha de cada uma: `requirePlatformAdmin()`. Medido pelo revisor do
- * lote 8: apagando essa chamada das duas, a suíte inteira ficava verde (876
- * arquivos) — o teste vizinho, `app-da-meta-save-exige-o-segredo.test.ts`, DUBLA
- * o `requirePlatformAdmin` para devolver sempre um admin, e por construção não
- * tem como ver a chamada sumir.
- *
- * ─── O que é de verdade e o que é dublê ──────────────────────────────────────
- *
- * O `requirePlatformAdmin` é o de verdade, e o `redirect` também (`next/navigation`
- * lança `NEXT_REDIRECT` fora do runtime do Next). Dublados são só a SESSÃO — o
- * client de `@/lib/supabase/server`, com ou sem linha em `platform_admins` — e o
- * client de service role, que CONTA cada `from()`. A contagem é a prova: a recusa
- * tem de acontecer antes de a action encostar no banco da instalação, não depois
- * de ler o que está gravado.
- *
- * Os controles (com a linha) existem para a recusa não poder vir de um dublê
- * quebrado: sem eles, "lançou" seria verde também se a sessão nunca respondesse.
- *
- * Sabotagem que confirma a vigia: apagar `await requirePlatformAdmin()` de uma das
- * duas actions deixa vermelho o caso dela.
- */
-
 const USUARIO = "11111111-1111-4111-8111-111111111111";
 const SEGREDO = "0123456789abcdef0123456789abcdef";
 

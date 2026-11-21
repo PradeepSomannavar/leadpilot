@@ -1,29 +1,3 @@
-/**
- * E2E: planos e limites pela tela (PR 2 da cobrança do revendedor).
- *
- * Spec: `docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`,
- * §5, §7(g)(h), §9, §12 "E2E pela tela" e §14 (PR 2). A chave ainda NÃO liga
- * pela tela (fica em MODULOS_AINDA_NAO_LIGAVEIS até a PR 3a): o fixture a grava
- * no banco, como a spec manda, e devolve o valor anterior no `finally` — a chave
- * é da instalação, e a spec seguinte da mesma parte do CI não pode herdá-la.
- *
- * Um caso só, porque cada passo depende do estado do anterior:
- *   1. o dono acha a porta Cobrança e cria um plano (1 pessoa, 1 número, 5 dias);
- *   2. atribui o plano à empresa B pelo card do tenant: B entra em teste grátis;
- *   3. a admin de B vê a faixa, e o convite com o plano cheio é recusado ANTES
- *      do e-mail, com a frase do plano (nenhum convite nasce);
- *   4. reativar um membro revogado acima do teto, pela API com a sessão dela,
- *      atravessa o PostgREST real: 409 plan_limit_reached (os testes de rota
- *      usam dublê; só aqui o PT402 passa pelo PostgREST);
- *   5. Billing mostra o teste grátis e o uso 1 de 1;
- *   6. B é suspensa por cobrança (pela função, como a régua da PR 3a fará) e o
- *      dono dá prazo pelo card: B volta na hora;
- *   7. suspensa de novo, o dono desliga a chave em /admin/sistema, que avisa
- *      quantas serão liberadas: B volta, e a porta Cobrança some.
- *
- * Self-contida: orgs, pessoas e plano nascem pelo service role com sufixo
- * próprio e morrem no `finally`.
- */
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
@@ -220,9 +194,6 @@ test("o dono cria o plano, os limites valem pela tela, e prazo e desligar a chav
     await expect(page.getByText(`serão liberadas ao desligar: ${suspensas.count}`)).toBeVisible();
     await page.screenshot({ path: `${EVIDENCIA}/sistema-desligar-libera.png`, fullPage: true });
     await interruptor.click();
-    // A ação LIBERA antes de GRAVAR a chave (de propósito: se liberar falhar, a chave
-    // fica ligada). Esperar o "active" e ler a chave no mesmo instante disputava com
-    // a gravação — o último efeito é a chave, então é por ela que se espera.
     await expect
       .poll(async () => (await db.from("platform_config").select("valor").eq("chave", CHAVE).single()).data?.valor)
       .toBe("desligado");

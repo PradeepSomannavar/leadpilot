@@ -2,11 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { criarPlano, uuid, valor } from "./cobranca-helpers";
 
-/**
- * O PLANO QUE A EMPRESA PODE ESCOLHER SOZINHA — migration 0601, seção F.
- * O padrão é `true`: um plano que já existia continua aparecendo para as
- * empresas depois do `update.sh` (nada muda para quem não mexer).
- */
 const P = "c0b3a004-0000-4000-8000";
 const PLANO = uuid(P, 1);
 

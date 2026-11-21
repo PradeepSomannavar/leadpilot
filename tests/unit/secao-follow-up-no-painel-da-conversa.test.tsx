@@ -8,30 +8,6 @@ import { toast } from "sonner";
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import { ApiError } from "@/lib/api/types";
 
-/**
- * A PORTA DE FOLLOW-UP no painel da conversa (#3178).
- *
- * O painel dizia quem é o contato, o que ele pediu (demanda), o que foi
- * combinado (tarefa) — e não dizia se um follow-up está rodando nele, nem dava
- * como armá-lo ou desarmá-lo sem sair da tela. O efeito era a ausência da seção
- * "Follow-up" no painel. Estes casos guardam:
- *
- *  1. **O enrollment vivo aparece** — o GET `?status=active` é da ORGANIZAÇÃO;
- *     a seção só pode mostrar o do CONTATO desta conversa. Um enrollment de
- *     outro contato na lista é o caso que separa "leu" de "filtrou".
- *  2. **Iniciar manda pointer_id e contact_id** — sem os dois o POST não inscreve
- *     ninguém; a rota cobra o par em `createFollowupEnrollmentSchema`.
- *  3. **Parar chama o cancel do enrollment mostrado** — não é um "desmarcar"
- *     local: a escrita vai para `POST .../:id/cancel`, que aceita os vivos e o
- *     `dormente` (o caso novo da #3375).
- *  4. **Auto-ocultação** — sem enrollment vivo e sem fluxo ativo a seção não
- *     existe; é o contrato de `RoteirosDoContato` (módulo/estado sem dado não
- *     muda a tela de quem não usa).
- *  5. **Readonly esconde a escrita, não a leitura** — o painel expõe `readonly`
- *     (`support_readonly`); quem não pode escrever ainda enxerga o que roda e
- *     não ganha botão que levaria 403.
- */
-
 const CONTACT = "c0000000-0000-4000-8000-000000000001";
 
 const conversation = {
@@ -115,13 +91,6 @@ function renderPainel() {
   );
 }
 
-/**
- * O GET do follow-up é por URL; o crm-summary do painel continua sendo o default.
- *
- * `podeInscrever` é o `meta.pode_inscrever` da resposta (#3746): a capacidade que
- * o servidor afirma para ESTE contato. `true` por padrão porque a maioria dos
- * casos aqui mede outras coisas; quem mede a capacidade passa o valor.
- */
 function servirApi(opts: {
   enrollments?: unknown[];
   flows?: unknown[];

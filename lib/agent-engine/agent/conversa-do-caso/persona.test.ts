@@ -59,10 +59,6 @@ describe("resolverPersona — quem responde sobre o caso", () => {
   });
 
   it("PAUSADO → `pausado`, e `loadPublishedAgentConfigById` NÃO é chamado", async () => {
-    // ⚠️ O CASO QUE JUSTIFICA O PASSO 2 EXISTIR. `loadPublishedAgentConfigById`
-    // filtra `archived_at` e `status='published'` e **não filtra `paused_at`**:
-    // sozinha, ela devolveria a config de um agente que o dono acabou de pausar,
-    // e ele seguiria falando com a equipe com a tela dizendo que está parado.
     const l = leitor({ ...NO_AR, paused_at: "2026-02-02T00:00:00Z" });
     await expect(resolverPersona(l, "a-1")).resolves.toEqual({
       fonte: "padrao_da_organizacao",
@@ -72,10 +68,6 @@ describe("resolverPersona — quem responde sobre o caso", () => {
   });
 
   it("sem versão publicada → `despublicado` (e NÃO `pausado`)", async () => {
-    // `estadoDoAgente` devolve `parado` para os DOIS. Para a tela são gestos
-    // diferentes: um se resolve despausando, o outro publicando. Se este caso e
-    // o de cima devolvessem a mesma coisa, metade das instalações receberia a
-    // instrução errada.
     const l = leitor({ ...NO_AR, published_version_id: null });
     await expect(resolverPersona(l, "a-1")).resolves.toEqual({
       fonte: "padrao_da_organizacao",

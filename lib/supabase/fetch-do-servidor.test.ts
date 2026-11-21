@@ -1,18 +1,3 @@
-/**
- * #1082 / PR #1786 — a URL-base do client é a origem dos LINKS que o servidor
- * entrega a terceiros, e não só o destino das requisições.
- *
- * Com `SUPABASE_SERVER_URL` preenchida (o caminho interno `http://kong:8000`),
- * o servidor tem de falar com o Supabase pelo endereço interno e AO MESMO TEMPO
- * entregar links na origem pública. É o que este arquivo fecha: "com a variável
- * preenchida, `createSignedUrl` e `signInWithOAuth` devolvem a origem pública".
- *
- * O teste roda nos clients REAIS (`lib/supabase/server.ts`), não numa cópia:
- * foi assim que o defeito chegou — nada quebrava no build, e mesmo assim mídia,
- * avatar, fotos de produto, PDF da LGPD e login com Google saíam apontando para
- * o Kong. Reverter `server.ts` para a base interna deixa o primeiro teste
- * vermelho.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -107,11 +92,6 @@ describe("com SUPABASE_SERVER_URL preenchida, os LINKS continuam na origem públ
     expect(destinos.some((d) => d.startsWith(V.INTERNA))).toBe(true);
   });
 
-  /**
-   * Controle: é EXATAMENTE o que acontecia antes do conserto — a base no
-   * endereço interno, e o link sai interno. Sem ele, os testes de cima
-   * provariam pouco: qualquer "não kong" passaria.
-   */
   it("controle — com a base na interna, o mesmo SDK entrega o link interno", async () => {
     const defeito = createClient(V.INTERNA, "anon-key-de-teste");
 
@@ -121,12 +101,6 @@ describe("com SUPABASE_SERVER_URL preenchida, os LINKS continuam na origem públ
     expect(data?.signedUrl).not.toContain(V.PUBLICA);
   });
 
-  /**
-   * O middleware (`proxy.ts`) não gera link, mas tem de desviar o transporte
-   * pelo mesmo resolvedor — um desenho só nos três clients. Não dá para
-   * importá-lo aqui (ele roda em Edge e constrói `NextResponse`), então a
-   * ligação é conferida na fonte, como o resto do repo faz.
-   */
   it("proxy.ts liga o mesmo fetch de desvio", () => {
     const fonte = readFileSync(join(__dirname, "..", "..", "proxy.ts"), "utf8");
 

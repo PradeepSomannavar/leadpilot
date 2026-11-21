@@ -4,16 +4,6 @@ import { adiamentoPorRitmo } from "./ritmo-do-texto-fixo";
 import { decidirEspacamento } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 
-/**
- * O freio anti-ban do texto fixo. Os casos abaixo medem a TRADUÇÃO do veredito
- * para o vocabulário de adiamento do follow-up, e a composição com a regra real
- * (`decidirEspacamento`) — não uma segunda régua.
- *
- * Por que importa: o passo de texto fixo chamava `sendMessageHandler` direto,
- * por fora da cadeia `before_send`, logo sem espaçamento, jitter, warm-up nem
- * teto diário. Um fluxo que inscrevesse muita gente de uma vez mandava em
- * rajada pelo mesmo número.
- */
 const BASE = {
   timezone: "America/Sao_Paulo",
   throttleMs: PACING_DEFAULTS.throttleMs,

@@ -1,8 +1,3 @@
-/**
- * A aba de Planos de /admin/cobranca (spec da cobrança §9): criar, editar,
- * arquivar e marcar o plano do cadastro, pelas rotas das Tasks 23 e 24. O
- * formulário recusa antes da rota o que o banco recusaria (preço < R$ 5).
- */
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

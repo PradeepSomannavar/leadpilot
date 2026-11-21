@@ -8,25 +8,6 @@ import { renderizar } from "@/lib/campanhas/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 import { MARCACAO_DE_VARIAVEL, marcacoesNoTexto } from "@/lib/variaveis/resolvedor";
 
-/**
- * UMA LIGAÇÃO, NÃO QUATRO — conferido no FONTE, arquivo por arquivo.
- *
- * `variaveis-um-resolvedor.test.ts` prova que a SAÍDA é igual; este arquivo
- * prova que isso continua verdade amanhã, quando alguém "otimizar" uma tela e
- * reescrever o `replace` dentro dela. Um teste de saída sozinho não pega isso:
- * a saída fica igual até o dia em que a regra muda em um lugar só.
- *
- * As três regras:
- *   1. a marcação `{{...}}` é lida em UM lugar (`lib/variaveis/resolvedor.ts`);
- *   2. a lista de variáveis é UMA (`lib/variaveis/catalogo.ts`);
- *   3. o seletor de tela é UM (`components/variaveis/`), e as quatro telas o
- *      importam dizendo a fonte.
- *
- * O vocabulário ABERTO (proposta, campos do funil) fica de fora com o motivo
- * declarado no catálogo (`VOCABULARIOS_ABERTOS`) — a exceção é nomeada, não
- * silenciosa.
- */
-
 const RAIZ = join(__dirname, "..", "..");
 const fonte = (arquivo: string): string => readFileSync(join(RAIZ, arquivo), "utf8");
 
@@ -70,9 +51,6 @@ const TELAS: {
 
 describe("a marcação `{{...}}` tem um dono", () => {
   it("só o resolvedor declara a regex da marcação", () => {
-    // A regex pode aparecer em quem a REUSA por import; o que não pode é cada
-    // tela escrever a sua (`new RegExp("\\{\\{...")`), que foi o defeito: o
-    // Inbox não casava ponto e a campanha casava outro tanto.
     const suspeitos = [
       "lib/inbox/template-vars.ts",
       "lib/automation/template.ts",

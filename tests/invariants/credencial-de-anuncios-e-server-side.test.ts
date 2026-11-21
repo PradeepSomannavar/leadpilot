@@ -1,47 +1,3 @@
-/**
- * AS TRÊS TABELAS DE ANÚNCIO SÃO SERVER-SIDE ONLY — E ISSO SE MEDE.
- *
- * ## O que se pagaria
- *
- * `ad_platform_connections` guarda o token que ESCREVE conversões no dataset da
- * Meta; `ad_insights_connections`, o token `ads_read` que lê orçamento,
- * criativo e performance de quem anuncia; `ad_conversion_dispatches`, o
- * livro-razão de quais leads da organização viraram venda. Os três são dado
- * comercial, e o primeiro deixa terceiro INJETAR conversão falsa na conta de
- * anúncios do cliente. A anon key vai para o browser.
- *
- * ## Por que estas tabelas NÃO estão em `rls-isolation.test.ts`
- *
- * A ausência é deliberada e este arquivo é a contrapartida dela. Aquele teste
- * mede "o usuário da org A vê ZERO linhas da org B" — pergunta que pressupõe
- * que `authenticated` ALCANÇA a tabela e é filtrado por policy. Aqui
- * `authenticated` não alcança coisa nenhuma: RLS ligada, zero policies, grants
- * revogados. Rodar o molde de lá devolveria `permission denied` em vez de `0`,
- * e a "correção" natural seria criar uma policy — isto é, passar a SERVIR pelo
- * PostgREST a tabela que guarda o token, trocando a ausência de privilégio por
- * uma regra que alguém pode errar depois. Deny-all é MAIS restritivo que
- * isolamento por tenant, não menos.
- *
- * Irmão declarado de `credencial-do-google-e-server-side.test.ts`, que é o
- * molde, e do desenho de `platform_google_oauth` (0201).
- *
- * A ligação entre os dois arquivos é MECÂNICA, não um comentário lá que alguém
- * precise lembrar de ler: o caso "não está na lista do outro" importa a
- * constante `TABLES` dele e reprova se alguém acrescentar uma destas três.
- * `tests/invariants/**` é congelado por hook de pre-commit, então a guarda que
- * liga os dois tinha de morar do lado que não é congelado — este.
- *
- * ## Por que RLS-sem-policy não basta sozinha
- *
- * O `supabase/baseline.sql` traz `ALTER DEFAULT PRIVILEGES ... GRANT ALL ON
- * TABLES TO anon` / `... TO authenticated`, e eles valem para toda tabela criada
- * DEPOIS deles — isto é, para todo apêndice novo. **Tabela nova nasce
- * concedida.** Com RLS ligada e zero policies, `anon` recebe zero linhas mesmo
- * SEM o revoke, e um teste que contasse linhas passaria. Por isso aqui se mede
- * PRIVILÉGIO (o que sobra no dia em que alguém acrescentar uma policy de
- * leitura) **e** comportamento (`permission denied`, que distingue "a policy
- * barrou" de "o privilégio não existe").
- */
 import { describe, expect, it } from "vitest";
 
 import { readFileSync } from "node:fs";
@@ -54,10 +10,6 @@ const TABELAS = [
   "ad_platform_connections",
   "ad_conversion_dispatches",
   "ad_insights_connections",
-  // 0380. Não guarda segredo: guarda a ESTRATÉGIA de mídia — que campanha
-  // existe, como o conjunto foi segmentado, que criativo está no ar. É o que um
-  // concorrente pagaria para ler, e o motivo de a tabela nascer com o mesmo
-  // deny-all das irmãs em vez de uma policy de tenant.
   "ad_hierarchy_cache",
 ] as const;
 
@@ -70,13 +22,6 @@ function erroSob(papel: string, comando: string): string | null {
   }
 }
 
-/**
- * Afirma que o Postgres RECUSOU por privilégio.
- *
- * O modo de falha interessante é `erroSob` devolver `null`: o comando PASSOU.
- * Com o grant de volta, `anon` recebe zero linhas SEM erro — e um `toContain`
- * sobre `null` reprovaria com uma mensagem que não diz nada sobre exposição.
- */
 function esperaBarrado(papel: string, comando: string): void {
   const erro = erroSob(papel, comando);
   expect(erro, `\`${papel}\` executou "${comando}" SEM erro — a tabela está exposta`).not.toBeNull();
@@ -95,17 +40,6 @@ function privilegiosDe(papel: string, tabela: string): string {
 
 describe("a lista do `rls-isolation` e esta não se sobrepõem", () => {
   it.each(TABELAS)("`%s` NÃO está em `TABLES` do rls-isolation — e não pode entrar", (tabela) => {
-    // Acrescentar uma destas lá NÃO faria o teste medir mais: `countAs` roda
-    // `set role authenticated`, e com privilégio NENHUM o psql devolve
-    // `permission denied` em vez de `0`. O caso quebraria, e a "correção"
-    // natural — criar uma policy para a contagem voltar a zero — passaria a
-    // SERVIR pelo PostgREST a tabela que guarda o token da conta de anúncios.
-    //
-    // Este caso existe para que quem tentar leia o porquê ANTES de afrouxar o
-    // schema, em vez de descobrir pelo vermelho e escolher o caminho errado.
-    // Lê o FONTE em vez de importar o módulo: `rls-isolation.test.ts` registra
-    // `describe`/`beforeAll` no topo, e um `import` faria a suíte inteira dele
-    // rodar de novo aqui dentro, semeando o mesmo banco duas vezes.
     const fonte = readFileSync(join(__dirname, "rls-isolation.test.ts"), "utf8");
     const lista = /export const TABLES = \[([\s\S]*?)\] as const;/.exec(fonte);
     expect(lista, "não achei `export const TABLES` no rls-isolation — a sonda cegou").not.toBeNull();
@@ -129,10 +63,6 @@ describe("a lista do `rls-isolation` e esta não se sobrepõem", () => {
 
 describe.each(TABELAS)("o PostgREST não serve `%s`", (tabela) => {
   it("a tabela EXISTE no baseline — controle positivo da sonda", () => {
-    // Sem este caso, um nome de tabela errado (ou uma migration que nunca
-    // chegou ao apêndice, que é exatamente o defeito que este PR tinha)
-    // devolveria NENHUM para todo mundo e os casos de privilégio passariam por
-    // acidente, afirmando segurança sobre uma tabela inexistente.
     const existe = sql(`
       select count(*) from information_schema.tables
        where table_schema = 'public' and table_name = '${tabela}';
@@ -187,9 +117,6 @@ describe.each(TABELAS)("o PostgREST não serve `%s`", (tabela) => {
   });
 
   it("é tenant-aware de verdade — `organization_id` NOT NULL com FK em cascata", () => {
-    // As três carregam dado de UMA organização. Sem a coluna (ou com ela
-    // nullable) o filtro manual do handler não teria em que se apoiar, e apagar
-    // a organização deixaria o token órfão vivo no banco.
     const coluna = sql(`
       select is_nullable from information_schema.columns
        where table_schema = 'public' and table_name = '${tabela}'
@@ -213,9 +140,6 @@ describe.each(TABELAS)("o PostgREST não serve `%s`", (tabela) => {
 });
 
 describe("o token é gravado cifrado, e volta pela decifra", () => {
-  // A propriedade que a tela promete quando diz que o token "não volta a
-  // aparecer". Os casos acima medem QUEM alcança a tabela, não O QUE está lá
-  // dentro: gravar em texto puro passaria por todos eles.
   it("`access_token_encrypted` é bytea nas duas tabelas de credencial", () => {
     for (const tabela of ["ad_platform_connections", "ad_insights_connections"]) {
       const tipo = sql(`

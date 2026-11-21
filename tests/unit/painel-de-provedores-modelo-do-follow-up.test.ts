@@ -1,20 +1,3 @@
-/**
- * GET /api/v1/ai/providers — o follow-up aparece no painel, EDITÁVEL, e diz a
- * verdade sobre o modelo que usa.
- *
- * O ponto `followup_turn` é o agente escrevendo sozinho para quem parou de
- * responder. A tela tem de mostrar três coisas que o motor faz:
- *
- *  - ele está em "Atender o cliente" e aceita escolha (não é leitura, como a
- *    resposta ao cliente, que mora na versão publicada);
- *  - sem escolha, o modelo anunciado é o da VERSÃO PUBLICADA — não o padrão da
- *    organização. Sem o agente chegar ao resolvedor da tela, ela anunciaria o
- *    padrão num ponto que em runtime usa o agente: a tela que mente;
- *  - com escolha, o modelo do painel, com "Escolhido por você".
- *
- * E o controle: a mesma escolha gravada em `agent_turn` não muda o que a tela
- * anuncia para a resposta ao cliente.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";

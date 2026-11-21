@@ -168,9 +168,6 @@ describe("deveCederTurnoAoRetorno", () => {
   });
 
   it("o produtor já inscreveu por ESTA mensagem: cede, mesmo com a inscrição viva", async () => {
-    // Caminho real: pos-entrada drena o event_log (o produtor inscreve e avança
-    // o fluxo) ANTES de pedir o despacho do agente. Quando o drain chega aqui,
-    // a inscrição deste retorno já está viva no slot do contato.
     const inscritoPorEsta = {
       match: (sql: string) => sql.includes("enrolled_by_inbound_after_silence"),
       rows: [{ "?column?": 1 }],

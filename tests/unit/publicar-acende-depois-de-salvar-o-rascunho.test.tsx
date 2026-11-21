@@ -1,47 +1,3 @@
-/**
- * DEPOIS DE "SALVAR RASCUNHO", O BOTÃO PUBLICAR ACENDE — SEM RECARREGAR.
- *
- * ─── O que o relato dizia (issue #3951) ─────────────────────────────────────
- *
- * Em IA › Agentes › Editar, quem editava qualquer campo, clicava em **Salvar
- * rascunho** e ia publicar encontrava a tela dizendo "Salve o rascunho antes de
- * publicar": Publicar apagado, Salvar ainda aceso — e só recarregando a página o
- * estado voltava ao normal. Quem não sabe recarregar não publica o agente, no
- * primeiro passo do produto.
- *
- * ─── Os dois estados que a tela lia, e por que nenhum sobrevivia ────────────
- *
- * 1. **"Existe rascunho para publicar?"** era `!!props.draft` — uma prop do
- *    server component. Ela só muda quando a página é buscada de novo, então o
- *    primeiro salvamento de um agente publicava uma versão que a tela ainda não
- *    conhecia, e Publicar ficava apagado com "Sem rascunho para publicar" até o
- *    refresh chegar.
- * 2. **"Há alteração pendente?"** comparava o formulário com a MESMA prop. Pior:
- *    a comparação era feita sobre os payloads crus, e o servidor NORMALIZA o que
- *    grava (`versionShapeSchema` faz `.trim()` no prompt, e o `trigger_config`
- *    ganha `include_tags`/`exclude_tags`/`include_pipeline_ids`/
- *    `exclude_pipeline_ids` como `[]` por `.default()`). O formulário nunca tem
- *    essas chaves — quem abre um agente cujo rascunho nasceu antes delas, ou que
- *    ainda não tem rascunho nenhum, compara `{filters: {...}}` com
- *    `{filters: {..., include_tags: []}}` e conclui "há alteração pendente" para
- *    sempre. Recarregar "consertava" porque o formulário passava a ser hidratado
- *    do que estava gravado — os dois lados ficavam iguais por construção. Não
- *    era o estado que se perdia: era a conta que nunca fechava.
- *
- * ─── O que cada bloco cobra ─────────────────────────────────────────────────
- *
- * 1. O caminho do relato: salvar acende Publicar e apaga Salvar, sem props
- *    novas (é o que acontece na tela antes de qualquer refresh).
- * 2. Editar de novo apaga Publicar e acende Salvar — a régua é "tem alteração
- *    pendente", não "salvou uma vez".
- * 3. Falha no salvamento NÃO acende Publicar e NÃO limpa a marca de alteração.
- *    Mentir que salvou é o pior desfecho possível aqui.
- * 4. Recarregar com rascunho salvo já nasce com Publicar aceso.
- * 5. O rascunho que o servidor GRAVOU (com os defaults do schema) não conta
- *    como alteração pendente quando as props do refresh chegam — sem isto a
- *    correção faria o botão acender e apagar sozinho, que é o defeito com outra
- *    cara.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -106,11 +62,6 @@ const AGENTE_ROW = {
 
 const PROMPT = "Você é a recepção da clínica. Atenda com educação.";
 
-/**
- * A versão PUBLICADA (v1), com `trigger_config: null` — o estado de uma
- * instalação que criou o agente e nunca abriu o editor de gatilho, que é o do
- * relato ("instalação fresca, criar um agente, editar qualquer campo").
- */
 const VERSAO_1 = {
   id: "v1",
   organization_id: ORG,
@@ -191,11 +142,6 @@ function abrir(cena: Cena = {}) {
   };
 }
 
-/**
- * O que o SERVIDOR guarda quando aceita o payload que a tela mandou: o
- * `versionPatchSchema` da action (mesma régua de `saveAgentDraftAction`), com
- * trim e defaults — é a linha que a página devolve no refresh.
- */
 function versaoGravada(versionNumber = 2) {
   const enviado = acoes.salvar.mock.calls.at(-1)![1] as Record<string, unknown>;
   const gravado = versionPatchSchema.parse(enviado);
@@ -278,10 +224,6 @@ describe("o estado de salvamento do editor de agente (#3951)", () => {
   });
 
   it("o rascunho GRAVADO (com os defaults do schema) não conta como alteração pendente", async () => {
-    // Este é o defeito de fundo: `versionPatchSchema` completa o `trigger_config`
-    // com quatro listas vazias e faz `.trim()` no prompt. Comparar o payload cru
-    // do formulário com a linha gravada acusa alteração para sempre — é o que
-    // fazia o botão acender e apagar quando o refresh chegava.
     const c = abrir();
     fireEvent.change(c.prompt(), { target: { value: `${PROMPT} Seja breve.` } });
     await salvarRascunho(c);

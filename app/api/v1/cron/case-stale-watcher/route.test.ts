@@ -1,12 +1,3 @@
-/**
- * O caso parado volta a pedir passagem — e para de pedir na hora certa.
- *
- * QUEM venceu é decidido no banco (`fn_casos_parados_para_lembrar`, migration
- * 0766), e o que a conta faz com a cadência e o relógio por espera é medido no
- * Postgres real em `tests/invariants/lembrete-de-caso-parado.test.ts`. Aqui
- * fica o que a ROTA faz com cada linha vencida: o aviso, os dois contadores e o
- * teto que vem da organização.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -43,12 +34,6 @@ function admin(casos: Array<Record<string, unknown>>, jaTemAviso: boolean, cap: 
         };
       }
       if (tabela === "passagens_de_atendimento") {
-        // O SEGUNDO BRAÇO desta rota (onda 11) varre as passagens que ninguém
-        // assumiu. Este dublê o deixa varrer NADA de propósito: o que os casos
-        // abaixo medem é o braço dos CASOS, e uma fixture de passagens aqui
-        // misturaria as duas contagens na mesma asserção. Quem mede o segundo
-        // braço é `tests/unit/cobrador-de-passagem-nao-reconhecida.test.ts`,
-        // que tem um caso próprio para "o braço dos CASOS continua de pé".
         const c: Record<string, unknown> = {
           select: () => c,
           is: () => c,

@@ -1,10 +1,3 @@
-/**
- * O CARD com a proposta de retomada — a prova de tela do cenário 23.
- *
- * Cobra o que o desenho promete: a faixa mostra o prazo (proposta com prazo que
- * não mostra o prazo é a mesma simulação de atenção que o prazo evita), os dois
- * botões decidem, e o card NÃO CRESCE — a faixa ③ tem altura fixa.
- */
 import { randomUUID } from "node:crypto";
 
 import { chromium } from "@playwright/test";

@@ -1,43 +1,3 @@
-/**
- * A EXECUÇÃO TEM QUE SABER DE QUEM ELA É.
- *
- * ─── O defeito, medido em produção (VPS, 2026-08-30) ───────────────────────
- *
- * A aba **Execuções** da tela de um agente mostrava "Nenhuma execução ainda"
- * enquanto o agente respondia no WhatsApp. Três peças, e as três medidas:
- *
- *   1. `app/api/v1/ai/agents/[id]/runs/route.ts` lê **`ai_agent_runs`** — tabela
- *      que só o dispatcher legado escrevia, e cujo cron é NO-OP permanente
- *      (`app/api/v1/cron/agent-dispatcher/route.ts` devolve
- *      `{ skipped: true, deprecated: true }`). Em produção: **0 linhas**.
- *   2. O motor que responde de verdade (`lib/agent-engine`) registra em
- *      **`llm_calls`** — 130 linhas de `purpose='agent_turn'` na mesma
- *      organização, a última do próprio dia em que a tela dizia "nenhuma".
- *   3. `llm_calls` **tem** a coluna `agent_id`, com FK para `ai_agents`. Ela
- *      nunca era preenchida: os dois `insert into llm_calls` de
- *      `run-model-call.ts` não a listavam. Medido: **0 de 130**.
- *
- * Sem (3), (1) não tem como ser consertado — não dá para filtrar por agente uma
- * tabela em que o agente não está escrito. É por isso que este arquivo guarda a
- * COLUNA: ela é a peça que faltava para a tela poder existir.
- *
- * ─── O que este teste prova, e o que NÃO prova ─────────────────────────────
- *
- * Ele lê o FONTE de `run-model-call.ts` e cobra que **todo** `insert into
- * llm_calls` liste `agent_id`. É uma cerca estrutural, do mesmo tipo que
- * `tests/unit/cron-audita-so-quando-ha-efeito.test.ts`, e a razão de ser
- * estrutural é que os dois INSERTs são inline dentro de um caminho que exige
- * provider, registry e orçamento para ser alcançado — exercitá-lo mediria o
- * dublê, não o código.
- *
- * **NÃO prova que o valor gravado é o agente certo** — prova que a coluna entrou
- * no INSERT e que existe um parâmetro para ela. O valor correto é guardado do
- * outro lado, por `tests/unit/aba-de-execucoes-le-o-motor-vivo.test.ts`, que
- * exercita a leitura.
- *
- * A cerca varre por REGEX sobre todos os INSERTs do arquivo, não sobre uma lista
- * fixa de dois: um terceiro INSERT adicionado amanhã cai aqui sozinho.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -65,9 +25,6 @@ describe("llm_calls grava de QUEM é a execução", () => {
   const inserts = insertsEmLlmCalls(src);
 
   it("o arquivo tem os INSERTs que esta cerca existe para vigiar", () => {
-    // Sem esta asserção, apagar os dois INSERTs (ou mudar o nome da tabela)
-    // deixaria a cerca VERDE por vacuidade — o modo de falha clássico de teste
-    // que varre fonte.
     expect(
       inserts.length,
       "nenhum `insert into llm_calls` encontrado em run-model-call.ts — " +

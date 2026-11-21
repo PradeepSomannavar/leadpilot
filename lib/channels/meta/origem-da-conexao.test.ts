@@ -1,19 +1,3 @@
-/**
- * O CONTRATO de procedência da conexão oficial (issue #4074).
- *
- * O que este arquivo tranca, cada caso com um desfecho:
- *
- *   1. conexão nascida por Embedded Signup é reconhecida como tal, e a que veio
- *      do formulário como `token_manual` — o vocabulário é fechado;
- *   2. valor fora do vocabulário é RECUSADO (`ok: false`), não chutado como
- *      manual: procedência errada é pior que procedência ausente;
- *   3. linha anterior à coluna (`null`) é inferida como manual com
- *      `inferida: true` — a tela consegue dizer que ninguém registrou;
- *   4. nada que sai daqui carrega credencial: objeto de saída tem chaves fixas e
- *      o valor recusado não é ecoado em resultado nem em erro;
- *   5. gravação usa o service role com `organization_id` no filtro, e banco sem
- *      a coluna (42703) não derruba a conexão que já está no ar.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";

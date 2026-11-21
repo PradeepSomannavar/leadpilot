@@ -1,14 +1,3 @@
-/**
- * Endereço da pessoa física no contato (#3494).
- *
- * Entrega e cobrança dependem de CEP/logradouro/UF; antes só existia
- * `address_book_name` (nome na agenda), que não serve para nenhuma das duas.
- *
- * O schema é a porta de entrada: o que ele recusar nunca chega ao insert, e o
- * que ele aceitar tem de sobreviver até a linha. Estes testes fixam os dois
- * lados — o endereço completo passa, e os limites de campo continuam de pé
- * (UF de 2 letras, CEP de até 16 caracteres).
- */
 import { describe, expect, it } from "vitest";
 
 import { contactCreateSchema } from "@/lib/schemas/contacts";

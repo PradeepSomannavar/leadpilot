@@ -1,50 +1,3 @@
-/**
- * CONVERSA ARQUIVADA NÃO VIRA PENDÊNCIA ABERTA NO RADAR (#2822).
- *
- * ## O defeito que este invariante existe para barrar (medido, não hipotético)
- *
- * O backfill R2 do apêndice "Índice de Atrito + DEMANDAS" deriva uma demanda de
- * toda conversa que nunca escalou — e o `case cv.status` dele só conhece
- * `resolved`/`closed` como terminais. Conversa `archived` sem demanda anterior
- * caía no `else 'aberta'`, com desfecho e fechada_em NULL. Depois do
- * `update.sh`, essa derivada aparecia na consulta de pendências do Radar como
- * trabalho a fazer — embora arquivar seja operação normal do atendimento.
- *
- * Medido no baseline 0c05ca348: a ÚNICA guarda `status <> 'archived'` do
- * arquivo inteiro pertence a uma constraint de `is_active` (baseline.sql
- * ~16774), nada a ver com R2. O R2 não filtrava `archived`.
- *
- * ## O conserto e o que ele NÃO faz
- *
- * Uma linha na origem do R2: `where cv.status <> 'archived'`. Conversa
- * arquivada sem demanda anterior não gera demanda derivada. A migração 0136
- * fica intocada (a issue é explícita), a cadeia R1/R3 não é reescrita, a
- * consulta de pendências do Radar não muda — o conserto é na FONTE, não no
- * consumo — e nenhuma migração nova nasce: o alvo é o backfill do baseline.
- * Conversa arquivada que recebe mensagem nova reabre pelo `fn_service_inbound`
- * de sempre e a demanda inbound nasce no tenant certo.
- *
- * ## Como este arquivo mede
- *
- * O bloco é EXTRAÍDO do `supabase/baseline.sql` — o mesmo apêndice que o
- * `update.sh` re-aplica em todo clone — e EXECUTADO dentro de transação
- * revertida. Não reimplementado: reimplementar mediria a minha cópia, e a
- * cópia continuaria certa com o baseline sabotado (modo mais comum de um teste
- * de migration ficar decorativo).
- *
- * ## Qual caso guarda o quê
- *
- *  1. controle positivo: open/claimed/closed/resolved SEM demanda anterior
- *     continuam virando demanda — sem isto, um R2 apagado ficaria verde.
- *  2. o guard: conversa archived SEM demanda anterior NÃO vira pendência.
- *     É o caso vermelho sem a mudança.
- *  3. idempotência: reaplicar o backfill (o `update.sh` de todo clone) não
- *     muda nada — o guard extra não quebra a reaplicação.
- *  4. preservação: demanda ANTERIOR compartilhada em 2 canais + card fica
- *     intacta — o conserto não encerra, não desvincula, não reescreve.
- *  5. reabertura: mensagem nova na conversa arquivada reabre pelo caminho
- *     nativo e a demanda nasce no tenant certo (organization_id preservado).
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -78,10 +31,6 @@ function blocoDoApendice(): string {
   return bloco;
 }
 
-// Namespace pela ISSUE (#2822): a correção não nasce de migração nova, então o
-// número da migração não existe para bater — o da issue é o único estável.
-// UUIDs escritos à mão porque os arquivos de invariante dividem o container e
-// `on conflict do nothing` engole colisão em silêncio (issue #207).
 const SESSAO_2 = "2822aaaa-2222-4000-8000-000000000002";
 const CT_OPEN = "2822aaaa-0000-4000-8000-000000000001";
 const CT_CLAIMED = "2822aaaa-0000-4000-8000-000000000002";
@@ -113,14 +62,6 @@ const CONTATOS_CONTROLE = CONTROLES.map(([ct]) => `'${ct}'`).join(", ");
 const TODOS_CONTATOS = `${CONTATOS_CONTROLE}, '${CT_ARQUIVADA}', '${CT_COMPART}'`;
 const TODAS_CONVERSAS = `'${CV_OPEN}', '${CV_CLAIMED}', '${CV_CLOSED}', '${CV_RESOLVED}', '${CV_ARQUIVADA}', '${CV_COMPART_1}', '${CV_COMPART_2}'`;
 
-/**
- * Roda o script, aplica o bloco extraído dentro de transação REVERTIDA e
- * devolve os pares `chave|valor` dos `select` finais.
- *
- * `psql -tA` também imprime as tags de comando (`INSERT 0 3`, `BEGIN`,
- * `ROLLBACK`) no stdout; o filtro é a própria forma do par — linha sem `|` ou
- * com chave que não parece rótulo não entra.
- */
 function medir(rotina: { antes?: string; depois: string }): Record<string, string> {
   const bloco = blocoDoApendice();
   const saida = sql(`
@@ -281,9 +222,6 @@ describe("o backfill do baseline não transforma conversa arquivada em pendênci
          where d.contact_id = '${CT_ARQUIVADA}';
       `,
     });
-    // O caso vermelho sem a mudança: sem a guarda, o `case cv.status` do R2
-    // mapeava archived para o `else 'aberta'` — a pendência que o Radar passava
-    // a cobrar, com desfecho e fechada_em NULL.
     expect(
       m.qtd,
       "conversa arquivada sem demanda anterior virou demanda derivada — arquivar é operação normal, não pedido de atendimento",
@@ -375,9 +313,6 @@ describe("o backfill do baseline não transforma conversa arquivada em pendênci
     });
     expect(m.status, "a reabertura nativa não tirou a conversa do archived").toBe("open");
     expect(m.org_conversa).toBe(GOV_ORG);
-    // Com o guard, a arquivada entra na reabertura SEM passado inventado: uma
-    // demanda inbound nova, no tenant certo. Sem o guard já havia a derivada do
-    // backfill — e o Radar cobrava as DUAS.
     expect(m.qtd, "a reabertura criou demanda demais — o backfill já tinha inventado uma").toBe("1");
     expect(m.derivadas).toBe("0");
     expect(m.inbound_org, "a demanda da reabertura nasceu noutro tenant").toBe(GOV_ORG);

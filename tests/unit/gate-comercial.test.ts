@@ -87,13 +87,6 @@ describe("a cadeia REAL barra a resposta comercial — e só quando armada", () 
   });
 });
 
-/**
- * A trava não depende de quem chama lembrar o argumento (#3270, defeito 2). O
- * follow-up (`followup-turn.ts`), o template e a pergunta do roteiro chamavam a
- * cadeia SEM `enforceCommercialRestriction`, e a ausência valia "desligada": numa
- * org que proibiu a IA de falar de preço, esses envios saíam. Agora a cadeia lê a
- * escolha da organização ela mesma, e a leitura que falha conta como LIGADA.
- */
 describe("sem o argumento, a cadeia lê a restrição da organização (falha fechada)", () => {
   const ORG = "00000000-0000-4000-8000-000000000001";
   function cadeia(camada: boolean | "falha", extra: Partial<Parameters<typeof runBeforeSend>[0]> = {}) {

@@ -1,22 +1,3 @@
-/**
- * A MENSALIDADE NOS TRÊS FORMULÁRIOS DO NEGÓCIO (#3610, fatia 1 da #3602).
- *
- * Dois defeitos que só a prova pela tela pegou, porque o teste da régua
- * (`tests/unit/negocio-valor-recorrente.test.ts`) não monta formulário:
- *
- *  D1. depois de criar um negócio com mensalidade, reabrir o "Novo negócio" SEM
- *      recarregar mostrava a mensalidade e a duração do negócio anterior — o
- *      `form.reset` pós-criação não conhecia os dois campos novos, e o próximo
- *      negócio nascia com a mensalidade do outro;
- *  D2. apagar a mensalidade de um negócio que a tinha (funil e dossiê) não
- *      levava a duração junto: a régua do formulário via "duração sem
- *      mensalidade" e recusava, e o negócio não salvava. O servidor já trata
- *      mensalidade nula como "sem recorrência" e zera o trio
- *      (`recorrenciaParaGravar`); a tela agora pede o mesmo.
- *
- * O que continua recusa, e este arquivo prende: duração digitada num negócio
- * que NUNCA teve mensalidade (é o passo 3 da prova).
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

@@ -1,40 +1,9 @@
-// O TOTAL DA COLUNA DO FUNIL SAI NA MOEDA DOS LEADS, NÃO SEMPRE EM REAL.
-//
-// `StageColumn` tinha a sexta cópia do formatador de dinheiro do produto —
-// `formatBRL`, com locale e moeda escritos em duro:
-//
-//     new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", ... })
-//
-// e a moeda em duro é justamente o que a cópia escondia. Numa organização que
-// opera em peso ou dólar o número do topo da coluna estava certo e o símbolo
-// mentia — `R$ 250` para R$ nenhum. É o mesmo defeito que o catálogo de
-// produtos já tinha pago (`tests/unit/catalogo-preco-na-moeda-da-loja.test.tsx`)
-// e pelo qual `formatCents` existe.
-//
-// Reverter para um formatador local com `"BRL"` dentro faz este arquivo ficar
-// vermelho.
-//
-// MOEDA DIFERENTE NÃO SOMA (#1531).
-//
-// A primeira versão deste arquivo travava a regra "a moeda do total vem do
-// primeiro lead com valor" — e ela escondia outro defeito: a coluna somava
-// TODOS os `value_cents` e escrevia na moeda desse primeiro lead. R$ 5.000 e
-// 5.000 € viravam "R$ 10.000,00". Agora cada moeda tem o seu total, lado a lado
-// e sem conversão, e o ponderado separa igual. O caso "a moeda vem do primeiro
-// lead" foi reescrito como "lead sem valor não entra no total": a asserção dele
-// continua valendo, a regra que o nome travava deixou de existir.
-//
-// Os quatro primeiros casos (uma moeda só) ficaram como estavam, de propósito:
-// são a prova de que, com uma moeda, a tela não muda nada.
 
 import { render, screen } from "@testing-library/react";
 import { DragDropContext } from "@hello-pangea/dnd";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-// O CARTÃO não é o assunto: ele arrasta react-query, AuthProvider e as
-// mutações de ganhar/perder atrás de si. O que se mede aqui é a FAIXA DE
-// TOTAL no topo da coluna, que não depende de nada disso.
 vi.mock("@/components/kanban/KanbanCard", () => ({
   KanbanCard: ({ lead }: { lead: { id: string } }) => <div data-testid={`cartao-${lead.id}`} />,
 }));
@@ -104,9 +73,6 @@ describe("total da coluna do funil", () => {
   });
 
   it("⭐ em guarani soma certo: dois pedidos de ₲125.000 dão ₲250.000, não Gs. 25.000.000", () => {
-    // O negócio guarda ×100 em QUALQUER moeda (12.500.000 = ₲125.000); o PYG não
-    // tem subunidade, e passar a soma direto a `formatCents` a mostrava cem vezes
-    // maior — medido numa instalação real. Ver `formatValorDoNegocio`.
     montar([
       lead({ id: "p1", currency: "PYG", value_cents: 12_500_000 }),
       lead({ id: "p2", currency: "PYG", value_cents: 12_500_000 }),
@@ -172,9 +138,6 @@ describe("total da coluna do funil", () => {
   });
 
   it("conta negócios, não soma valores: a moeda com mais negócios vem primeiro mesmo valendo menos", () => {
-    // Ordenar pela soma compararia centavos de moedas diferentes — a regra
-    // descartada. Aqui a moeda com mais negócios é a de MENOR soma, e só a
-    // contagem põe o real na frente.
     montar([
       lead({ id: "c1", currency: "EUR", value_cents: 900_000 }),
       lead({ id: "c2", currency: "BRL", value_cents: 10_000 }),
@@ -210,10 +173,6 @@ describe("total da coluna do funil", () => {
   });
 
   it("⭐ o ponderado com duas moedas separa igual, na mesma ordem do total", () => {
-    // A primeira (EUR, mais negócios) NÃO é a primeira no alfabeto nem a de
-    // maior soma: um ponderado que ordenasse sozinho, pelo alfabeto ou pela
-    // própria soma, sairia com o real na frente e quem lê casaria as parcelas
-    // pela posição errada.
     montar(
       [
         lead({ id: "w1", currency: "EUR", value_cents: 10_000 }),

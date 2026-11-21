@@ -1,15 +1,3 @@
-/**
- * A rota que EXCLUI um canal — a única deste módulo que destrói coisa.
- *
- * O dublê aplica os filtros `eq`/`is` de verdade e conta as linhas de verdade,
- * como o de `app/api/v1/pipelines/**`. Um stub de contagem fixa deixaria "canal
- * de outra organização → 404" e "o roteador de IA impede o hard delete" passarem
- * mesmo com o `eq("organization_id", …)` apagado da rota: mediria o dublê.
- *
- * Ele também registra CADA escrita com seus filtros e a ORDEM das chamadas ao
- * transporte, porque três garantias aqui são sobre a emissão em si — "nenhuma
- * escrita quando é 404", "revoga ANTES de mexer no banco" e "arquivar não apaga".
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -42,9 +30,6 @@ vi.mock("@/lib/waha/client", () => ({
   getWahaClient: vi.fn(),
   wahaFriendlyError: (m: string) => m,
 }));
-// A assinatura do Zernio morre no provedor, não no dublê de banco: aqui só
-// interessa que a rota PEÇA para apagar antes de mexer na linha — apagar de
-// verdade é do módulo, coberto em `lib/channels/social/apagar-assinatura.test.ts`.
 vi.mock("@/lib/channels/social/store", () => ({ apagarAssinaturaSocial: vi.fn() }));
 // A credencial da linha chega CIFRADA: aqui só interessa que a rota peça para
 // decifrar a coluna intacta — decifrar de verdade é do módulo, não desta rota.
@@ -71,10 +56,6 @@ interface Registro {
   escritas: Escrita[];
   /** Ordem observável de TUDO que tem efeito colateral (transporte + banco). */
   eventos: string[];
-  /**
-   * O que sobrou em cada tabela — para afirmar o EFEITO, e não só a chamada.
-   * Sem isso, "o aviso foi resolvido" viraria "alguém chamou update".
-   */
   linhas: (table: string) => Linha[];
 }
 
@@ -330,12 +311,6 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "channel.archived" }));
   });
 
-  /**
-   * ⭐ `ai_routers.channel_session_id` é ON DELETE CASCADE, não RESTRICT: pela
-   * régua das "três FKs que bloqueiam", este canal é virgem — e o DELETE levava o
-   * roteador e os `ai_router_members` dele sem uma palavra, com o toast dizendo só
-   * "Canal excluído".
-   */
   it("canal com ROTEADOR DE IA → arquiva; o roteador continua de pé", async () => {
     authOk();
     const db = makeDb({
@@ -377,12 +352,6 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(db.escritas.map((e) => e.tipo)).toEqual(["delete"]);
   });
 
-  /**
-   * ⭐ `meta_phone_number_id` é a coluna do ramo oficial da união; `waha_session_name`
-   * é NULL nele por CHECK. Uma guarda `if (waha && session.waha_session_name)` some
-   * inteira aqui: a linha era arquivada, a plataforma continuava entregando no
-   * webhook, e o inbox recebia mensagem de um canal "excluído".
-   */
   it("canal OFICIAL → revoga credencial e rotaciona o webhook, sem falar com o transporte", async () => {
     authOk();
     const db = makeDb({
@@ -502,12 +471,6 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect((await DELETE(reqDelete(), ctx())).status).toBe(500);
   });
 
-  /**
-   * ⭐ #2419 — excluir canal social pela Central deixava a assinatura de webhook
-   * viva no Zernio: a assinatura é por chave, não por conta, e a rota arquivava
-   * a linha e rotacionava o token sem removê-la — o provedor seguia entregando
-   * numa URL que virou 404, sem erro do nosso lado.
-   */
   describe("canal SOCIAL → apaga a assinatura no Zernio ANTES de mexer na linha", () => {
     const social = (over: Linha = {}) =>
       canal({ provider: "zernio_social", waha_session_name: null, ...over });
@@ -590,10 +553,6 @@ describe("GET /api/v1/channel-sessions/[id]", () => {
       rows: {
         conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CANAL }],
         ai_routers: [{ id: "r1", organization_id: ORG, channel_session_id: CANAL }],
-        // Duas ligações semeadas de propósito: a contagem tem de vir do BANCO.
-        // Com `voice_calls: 0` na expectativa, a rota podia ter parado de contar
-        // e o caso continuaria verde — e o histórico de voz sumiria no cascade
-        // sem o diálogo avisar, que é exatamente o defeito que esta onda fecha.
         voice_calls: [
           { id: "v1", organization_id: ORG, channel_session_id: CANAL },
           { id: "v2", organization_id: ORG, channel_session_id: CANAL },
@@ -620,10 +579,6 @@ describe("GET /api/v1/channel-sessions/[id]", () => {
     expect(body.data.deletion_impact).toBeUndefined();
   });
 
-  /**
-   * ⭐ O update do health check tinha o `error` DESCARTADO: a linha nova ficava
-   * sem telefone e nada na tela dizia por quê.
-   */
   it("número já usado por outro canal ativo → regrava sem o telefone e NOMEIA o conflito", async () => {
     authOk();
     const db = makeDb({
@@ -672,18 +627,6 @@ describe("GET /api/v1/channel-sessions/[id]", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// A conexão removida não deixa o aviso dela para trás (#1023)
-// ---------------------------------------------------------------------------
-
-/**
- * Arquivar/excluir tira o ÚNICO emissor que existia — a sessão que manda
- * `session.status` — e, no arquivamento, a própria rota de webhook passa a
- * recusar evento do canal. Se ninguém fechar o episódio aberto aqui, ele fica
- * para sempre na Central, crítico, apontando para uma linha que a tela já não
- * carrega. Aqui se mede o fechamento, a contenção entre conexões e — o que mais
- * importa para o caminho comum — que nada é escrito quando não há aviso.
- */
 describe("#1023 — a conexão removida fecha o próprio aviso", () => {
   const avisoAberto = (refId: string, id = "i1"): Linha => ({
     id,
@@ -722,16 +665,6 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
     );
   });
 
-  /**
-   * O ramo que o relato descreve: a conexão foi EXCLUÍDA de vez, não arquivada —
-   * canal sem histórico nem configuração dá `outcome: "delete"` e cai no
-   * `.delete()` da rota. É o único ramo em que a linha de saúde já nem existe
-   * mais (o `on delete cascade` levou junto), então o resquício que pode sobrar
-   * é SÓ o item da Central — e é ele que o fecho tem de alcançar, vindo DEPOIS
-   * da exclusão. Sem esta chamada neste ramo, o teste falha: a exclusão de uma
-   * conexão virgem deixaria o crítico aberto para sempre, que é o sintoma da
-   * issue.
-   */
   it("⭐ canal EXCLUÍDO de vez com aviso aberto → nenhum aviso daquela conexão sobra", async () => {
     authOk();
     const db = makeDb({
@@ -822,9 +755,6 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
     // pode transformar uma exclusão bem-sucedida em erro para o operador.
     expect(res.status).toBe(200);
     expect(db.linhas("channel_sessions")[0]?.archived_at).toEqual(expect.any(String));
-    // O supabase-js não lança em erro do PostgREST: se a função engolisse o
-    // `error`, a leitura falha viraria "nenhum aviso aberto" e a auditoria
-    // diria "sem_mudanca" com o crítico ainda na Central.
     expect(db.linhas("agent_inbox_items")[0]?.status).toBe("open");
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -868,27 +798,6 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// O canal oficial devolve o webhook do número antes de perder a credencial (#1334)
-// ---------------------------------------------------------------------------
-
-/**
- * Conectar um canal oficial aponta o webhook DESTE número para a URL desta
- * instalação (`registrarWebhookDoNumero`). Arquivar/excluir zerava
- * `meta_token_encrypted` e rotacionava o `webhook_path_token` — que é
- * exatamente o que autoriza aquela URL — sem nunca devolver o número à URL do
- * app: a Meta seguiria entregando num endereço que passa a responder 404, para
- * sempre e sem erro do nosso lado.
- *
- * Aqui se mede o que o operador não vê: (a) a Graph é chamada para o número
- * DAQUELA sessão com `override_callback_uri` vazio; (b) a chamada acontece
- * ANTES da escrita que apaga a credencial — é a única janela em que o token e o
- * `phone_number_id` existem, e é o que faz o desfazer ser possível; (c) a falha
- * da Meta não desfaz a exclusão que o operador pediu.
- *
- * A inscrição na WABA (`subscribed_apps`) fica de fora de propósito: é por WABA
- * e compartilhada, então desfazê-la em uma exclusão derrubaria as outras.
- */
 describe("#1334 — a conexão oficial devolve o webhook do número à Meta", () => {
   const OFICIAL = (): Linha =>
     canal({
@@ -909,11 +818,6 @@ describe("#1334 — a conexão oficial devolve o webhook do número à Meta", ()
     autorizacao: string | undefined;
   }
 
-  /**
-   * Dublê do `fetch` GLOBAL — e não do módulo: quem decide a URL e o corpo do
-   * desfazer é `desfazerWebhookDoNumero`, e é isso que precisa ser medido. Um
-   * dublê do módulo mediria só que alguém o chamou.
-   */
   function graphDublado(
     registro: Registro,
     resposta?: { status: number; body: unknown },

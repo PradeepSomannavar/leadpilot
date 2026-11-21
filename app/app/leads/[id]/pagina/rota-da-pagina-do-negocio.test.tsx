@@ -1,19 +1,4 @@
 // app/app/leads/[id]/pagina/rota-da-pagina-do-negocio.test.tsx
-/**
- * #4151 — a PÁGINA INTEIRA do negócio (`/app/leads/<id>/pagina`).
- *
- * O link estável `/app/leads/<id>` continua redirecionando para o quadro com o
- * painel (teste vizinho, `../rota-estavel-do-negocio.test.tsx`). Esta rota é o
- * caminho próprio da página, alcançado pelo botão Expandir, e ela RENDERIZA.
- * O que este arquivo guarda:
- *
- *  - o controle de OUTRA organização (a consulta é filtrada pela org ativa; sem a
- *    linha da org, `notFound()` — nunca renderizar o negócio de outra org);
- *  - negócio sem funil também é `notFound()` (sem funil não há etapa, nem
- *    campos, nem o que a página desenha);
- *  - a linha entregue ao componente cliente passa pela MESMA projeção das rotas
- *    irmãs (`ocultarProvaMetaNaResposta`).
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -51,11 +36,6 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: resolveActiveOrgMock,
 }));
 
-/**
- * O encadeamento do supabase-js: `select().eq().eq().order().limit().maybeSingle()`.
- * Uma corrente só, devolvendo a si mesma — o que muda é o que cada `maybeSingle`
- * da fila responde (lead, funil, score, conversa).
- */
 const corrente = {
   eq: eqMock,
   order: orderMock,
@@ -80,9 +60,6 @@ import LeadPage from "./page";
 afterEach(() => vi.clearAllMocks());
 
 function prepararSessao() {
-  // `mockReset` (e não `clear`) também descarta a FILA de `mockResolvedValueOnce`
-  // do teste anterior: uma sobra de duas linhas desalinha a leitura do lado e o
-  // teste mede a linha errada.
   maybeSingleMock.mockReset();
   eqMock.mockReset();
   orderMock.mockReset();

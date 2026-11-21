@@ -36,16 +36,7 @@ let runRow: Record<string, unknown> | null;
 let runReadError: { message: string } | null;
 /** Erro a devolver no `update()` de uma tabela específica neste caso. */
 let updateErrorByTable: Partial<Record<string, { message: string }>>;
-/**
- * Erro a devolver SÓ na escrita das três colunas da rodada do banco (as
- * cosméticas), para medir que o desfecho não depende delas.
- */
 let rodadaWriteError: { message: string } | null;
-/**
- * Todo `update()` bem-sucedido, na ordem em que ocorreu — em vez de "a
- * última chamada global" (que esconde qual das DUAS escritas do run_result
- * realmente aconteceu quando a ordem entre elas importa).
- */
 let updates: Array<{ table: string } & Record<string, unknown>>;
 /** Toda linha que a rota INSERE — hoje só a da volta automática (#2757). */
 let inserts: Array<{ table: string } & Record<string, unknown>>;
@@ -162,10 +153,6 @@ describe("POST /api/v1/system/agent", () => {
   });
 
   it("o heartbeat entrega o ALVO do run — um 'voltar' não é a última release (#2757)", async () => {
-    // O agente instala o `to_version` do run, e não a última publicada: num
-    // pedido de volta (#2757) o alvo é a versão ANTERIOR, e quem seguisse a
-    // última release estaria reinstalando a release que acabou de quebrar.
-    // Sem este campo na resposta, o agente não tem como saber qual é o alvo.
     runRow = {
       id: RUN_ID,
       status: "dispatched",
@@ -188,11 +175,6 @@ describe("POST /api/v1/system/agent", () => {
   });
 
   it("o run em 'dispatched' basta como pedido — nenhum flag em system_version porteia", async () => {
-    // Havia DUAS fontes de verdade para "alguém pediu": o run e o flag
-    // `update_requested_at`, escrito por um segundo write sem transação e sem
-    // checagem de erro no POST /update. Falhando esse write, a rota respondia
-    // 200, a tela mostrava a barra de passos por 15 minutos e o agente nunca
-    // via o pedido. Este caso é exatamente esse estado: run criado, flag não.
     versionRow = { id: 1, update_requested_at: null, update_requested_by: null };
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
@@ -209,10 +191,6 @@ describe("POST /api/v1/system/agent", () => {
   });
 
   it("aceita heartbeat de agente ANTIGO, sem o campo compare_failed", async () => {
-    // O container do app atualiza antes do script do host — é literalmente o
-    // bootstrap desta feature. Se o campo novo fosse obrigatório, o agente
-    // antigo passaria a levar 422 e ficaria mudo: a tela pararia de saber a
-    // versão instalada por causa de um campo que existe para evitar silêncio.
     const { POST } = await import("./route");
     const res = await POST(req(HEARTBEAT));
     expect(res.status).toBe(200);
@@ -229,10 +207,6 @@ describe("POST /api/v1/system/agent", () => {
   });
 
   it("aceita heartbeat de agente ANTIGO, sem o campo has_known_release (preserva 'à frente da publicada')", async () => {
-    // Mesmo raciocínio do compare_failed: um agente que ainda não foi
-    // atualizado não manda este campo, e o default precisa preservar o
-    // comportamento ANTERIOR ("à frente da publicada"), não virar
-    // silenciosamente "nunca houve release" para toda instalação existente.
     const { POST } = await import("./route");
     const res = await POST(req(HEARTBEAT));
     expect(res.status).toBe(200);
@@ -293,12 +267,6 @@ describe("POST /api/v1/system/agent", () => {
   });
 
   it("⭐ a rodada do banco que o kit manda chega nas três colunas (corpo PLANO, nomes da rota)", async () => {
-    // O `z.object` descarta chave desconhecida em SILÊNCIO: o corpo que o
-    // `agent.sh` mandava antes (um objeto aninhado em `rodada_do_banco`, com as
-    // chaves `disputa`/`retentativas`/`passada`) passava no parse, os três campos
-    // opcionais chegavam `undefined` e as colunas eram gravadas NULAS em toda
-    // rodada — a tela calada para sempre, que é o silêncio que este PR veio
-    // eliminar. Este caso alimenta o corpo LITERAL que o kit monta agora.
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
     const res = await POST(
@@ -325,9 +293,6 @@ describe("POST /api/v1/system/agent", () => {
   });
 
   it("coluna da rodada que o banco recusa NÃO derruba o desfecho: o run fecha assim mesmo", async () => {
-    // `42703` (banco anterior à migration da rodada) ou a CHECK recusando o
-    // número: na mesma escrita do `status`, isso virava 500, o `post` do agente
-    // recebia vazio e o run ficava preso em `dispatched` para sempre.
     rodadaWriteError = { message: "column system_update_runs.passada_do_banco does not exist" };
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
@@ -401,21 +366,6 @@ describe("POST /api/v1/system/agent", () => {
   });
 });
 
-/**
- * #2757 (ajuste 3): a volta que o AGENTE fez sozinho tem de chegar ao painel.
- *
- * Até aqui ela só existia no `.update-agent.log` da VPS: quem abria a tela via
- * a versão mudar e não tinha como saber o que houve. O agente manda o fato por
- * esta rota — o mesmo canal do heartbeat e do run_result — e a rota grava uma
- * linha de run JÁ FECHADA (`failed_rolled_back`), com as duas versões, a hora e
- * o motivo. `requested_by` fica NULO de propósito: é a marca de "ninguém pediu
- * isto" que a tela usa para dizer "voltou sozinho".
- *
- * #3271 acrescenta o DESFECHO: o mesmo recado passa a dizer se a volta
- * TERMINOU (`ok`), e a rota escreve `failed` quando não terminou. Sem isso a
- * tela tratava os dois desfechos como um só — afirmava "é a que está no ar
- * agora" e escondia a saída de um clique justamente na volta que falhou.
- */
 describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
   /** O recado do agente: o desfecho vai no CAMPO `ok`, medido do `update.sh`. */
   const VOLTA = {
@@ -442,12 +392,6 @@ describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
       // A marca de "ninguém pediu": sem ela a tela diria "Voltei", e não "voltou sozinho".
       requested_by: null,
     });
-    // A hora é do servidor (a mesma máquina do host) e sai nos DOIS carimbos:
-    // `dispatched_at` põe esta linha como a mais recente no que a tela lê, e
-    // `finished_at` é a hora que o aviso mostra.
-    // `noUncheckedIndexedAccess`: `inserts[0]` é `Linha | undefined` para o TS. O guarda
-    // transforma o `toHaveLength(1)` acima em estreitamento de tipo de verdade (e não em
-    // `as any`): se a rota não gravou nada, o teste falha aqui, com nome.
     const linhaDaVolta = inserts[0];
     if (!linhaDaVolta) throw new Error("a rota não gravou a linha do run da volta automática");
     expect(linhaDaVolta.finished_at).toBeTruthy();
@@ -474,13 +418,6 @@ describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
   });
 
   it("⭐ volta que NÃO terminou (ok:false) fecha como `failed` — e a auditoria conta o mesmo desfecho", async () => {
-    // O desfecho é lido do CAMPO, e não do texto do `reason`: o motivo termina
-    // com o código da volta ("… código 7"), mas parsear frase não é contrato —
-    // e foi justamente por o código existir só no texto que a tela tratava
-    // igual a volta que terminou e a que falhou (#3271). `failed` é o
-    // vocabulário que ela já sabe ler como "não sei em que versão o sistema
-    // está": é ele que a faz parar de afirmar "é a que está no ar agora" e
-    // manter o botão de voltar.
     const { audit } = await import("@/lib/audit");
     const { POST } = await import("./route");
     const res = await POST(
@@ -508,12 +445,6 @@ describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
   });
 
   it("volta de agente ANTERIOR a este contrato (sem `ok`) fecha como `failed`: sem prova de que terminou, a tela não afirma", async () => {
-    // O container do app atualiza antes do script do host — o mesmo bootstrap
-    // que faz o `compare_failed` ser opcional. Então o recado velho chega à
-    // rota nova. Ausente é "ninguém mediu o desfecho", e o lado conservador é
-    // NÃO afirmar que a versão anterior está no ar: afirmar sem prova é o
-    // defeito medido na issue, e a leitura pessimista erra para o lado em que a
-    // tela oferece a saída (o botão de voltar), nunca para o de tranquilizar.
     const recadoAntigo = {
       kind: "rollback",
       returned_to: "1.4.2",

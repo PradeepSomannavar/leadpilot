@@ -1,28 +1,3 @@
-/**
- * O JEV DE VERDADE — a mesma jornada de `jev-decisoes-rapidas`, contra a API da
- * TypeSafe AI, com uma chave paga.
- *
- * O dublê prova que o produto fala o contrato que MEDIMOS em 2026-09-23. Esta
- * spec prova que o contrato ainda é esse: que a chave passa no teste do
- * `GET /v1/models`, que a versão fixada (`jev-1.13.0`) ainda responde e que a
- * medição volta legível. Fica FORA DO CI porque exige chave paga, e segredo de
- * repositório público não é lugar para ela (o motivo também está no bloco
- * FORA_DO_CI do `.github/workflows/e2e.yml`). Sem `JEV_API_KEY`, ela PULA —
- * o placar diz "skipped", nunca "passed".
- *
- * A chave vai pela API da tela (a mesma rota que o diálogo "Colar a chave"
- * chama), não pelo campo: o passo `fill` do Playwright guarda o texto digitado
- * no título do passo e no trace, e o relatório de uma falha levaria a chave
- * junto. Pelo mesmo motivo o trace desta spec é desligado. O colar pela tela é
- * provado pela spec do dublê.
- *
- * Como rodar (o servidor sob teste lê JEV_API_BASE_URL do `.env.e2e`, que
- * vence o ambiente do shell — `playwright.config.ts`):
- *
- *   1. no `.env.e2e`, deixe `JEV_API_BASE_URL=` vazio (vazio = api.typesafe.ai);
- *   2. JEV_API_KEY=apikey_... pnpm exec playwright test tests/e2e/jev-chave-real.spec.ts
- *   3. rode `pnpm e2e:env` depois, para a suíte voltar a usar o dublê.
- */
 import * as fs from "node:fs";
 
 import { expect, test } from "./helpers/test";
@@ -55,11 +30,6 @@ function baseDoServidor(): string {
 
 let orgId = "";
 
-/**
- * Vazio = o default do produto (a API real). Qualquer outro valor só vale se a
- * ORIGEM for exatamente a da TypeSafe: comparar prefixo de texto aceitaria
- * `https://api.typesafe.ai.outro-host.com`, e um verde ali provaria outro servidor.
- */
 function apontaParaAApiReal(base: string): boolean {
   if (base === "") return true;
   try {

@@ -3,13 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { parseImportFile } from "@/lib/crm-b2b/spreadsheet";
 
-/**
- * O leitor de XLSX é código nosso (fflate + o mínimo do formato), então quem
- * prova que ele lê uma planilha de verdade é este arquivo. O `.xlsx` é montado
- * aqui do jeito que o Excel grava: a primeira aba NÃO é `sheet1.xml` (abas
- * reordenadas), texto compartilhado com entidade e texto rico, célula pulada no
- * meio da linha, CNPJ digitado como número, e linha vazia.
- */
 function xlsx(partes: Record<string, string>): ArrayBuffer {
   const zip = zipSync(Object.fromEntries(Object.entries(partes).map(([k, v]) => [k, strToU8(v)])));
   return zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.byteLength) as ArrayBuffer;

@@ -3,19 +3,6 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * O /metrics do worker não tem autenticação e responde números de TODAS as
- * empresas da instalação (filas, sessões, custo). Em produção ele nem é
- * publicado — `portas-do-compose.test.ts` vigia isso. Os composes de
- * desenvolvimento e de instalação local publicam a porta de propósito, para
- * quem está na máquina olhar; o defeito era publicar em 0.0.0.0, que entrega
- * os mesmos números a qualquer um na mesma rede.
- *
- * Por que não trocar o bind do processo para 127.0.0.1: o mapeamento de porta
- * do Docker entrega o tráfego na interface do container, não no loopback dele —
- * o gate de publicação (`publish-image.yml`, `-p 127.0.0.1:3971:3971`) deixaria
- * de enxergar o /healthz. A restrição certa mora no lado do host.
- */
 const COMPOSES = ["docker-compose.yml", "docker-compose.local.yml"] as const;
 
 function linhasDePortaDoWorker(yaml: string): string[] {

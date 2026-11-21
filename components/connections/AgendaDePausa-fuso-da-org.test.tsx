@@ -1,35 +1,3 @@
-/**
- * #2676 — o diálogo "Agendar pausa" com o fuso da organização AINDA NÃO CHEGADO.
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * `const fuso = janelas.data?.fuso ?? "America/Sao_Paulo"` (linha 101) dava um
- * fuso PADRÃO enquanto o GET `/api/v1/channel-schedules` não respondia, e o
- * botão "Agendar" só ficava travado durante o salvamento. Organização em
- * `America/Manaus` que clicasse nesse intervalo gravava 03:00 como 06:00Z —
- * uma hora errada, sem erro nenhum na tela.
- *
- * ─── Os três casos que este arquivo cobre ────────────────────────────────────
- *
- *  1. GET pendente: nenhum campo de data/hora e nem o "Agendar" respondem, e
- *     NENHUM payload sai — nem digitando e clicando por cima do desabilitado.
- *     O que este caso prova é o `disabled`, NÃO a guarda `if (!fuso)` dentro de
- *     `agendar()`: o React não dispara `onClick` em botão desabilitado (o
- *     react-dom filtra eventos de mouse em button/input/select/textarea
- *     desabilitados), então o `fireEvent.click` nunca chega à guarda. Removendo
- *     a guarda, este caso segue verde. Ela fica como segunda defesa;
- *  2. Fuso chega (`America/Manaus`): tudo habilita, e 03:00 digitado vira
- *     `starts_at = 07:00Z` — a conversão do PRÓPRIO diálogo (`paredeParaInstante`
- *     → `instanteDe`), não a do navegador;
- *  3. GET falha: aparece o aviso (`role="alert"`) e a tela trava; fechar e
- *     reabrir o diálogo refaz o GET (com o `QueryClient` de PRODUÇÃO,
- *     `makeQueryClient`) e tudo destrava — a tela não fica presa no erro.
- *
- * A conta de fuso é a da lógica do componente, medida neste runtime:
- * `America/Manaus` é UTC-4 o ano inteiro (sem horário de verão desde 2019),
- * logo 03:00 de parede = 07:00Z. O fuso PADRÃO resolveria 06:00Z — é essa
- * diferença de uma hora que a issue pede para não acontecer.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

@@ -95,9 +95,6 @@ describe("modelos do parceiro Graph-compatível", () => {
   });
 
   it("apaga UMA variante: resolve o id por nome+idioma e manda o hsm_id junto do name", async () => {
-    // O que a plataforma diz (api-reference/whatsapp/templates/deletar-template):
-    // sem `hsm_id` o DELETE leva TODOS os idiomas daquele nome; com `hsm_id`
-    // "apenas aquela versão é removida, e o name continua obrigatório".
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(

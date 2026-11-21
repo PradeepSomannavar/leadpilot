@@ -1,25 +1,3 @@
-/**
- * 0478 — a outra metade do conserto das notas internas (#1863).
- *
- * `notas-internas-respeitam-a-visibilidade-da-conversa.test.ts` mede a LEITURA.
- * Este arquivo mede o que a 0478 também mudou e ninguém media:
- *
- *   · a ESCRITA. `conversation_notes_write` é `for all` e ganhou a mesma
- *     condição de `fn_can_view_conversation`. Sem ela, o agent que não vê a
- *     conversa inseria, alterava e apagava nota nela — e o `for all` ainda
- *     concederia SELECT, anulando a leitura nova.
- *   · o ADMIN DE PLATAFORMA. O ramo `or fn_is_platform_admin()` da policy
- *     antiga virou `conversation_notes_select_platform_admin`; o admin de
- *     plataforma não é membro de organização nenhuma, e sem essa policy a nota
- *     sumiria para ele.
- *
- * Previsão escrita antes de rodar: com a write policy antiga (só org + papel)
- * os três casos de "não" ficam vermelhos (1 em vez de 0); sem a policy própria
- * do admin de plataforma, o caso dele devolve 0.
- *
- * Arquivo à parte (e não casos no irmão) porque `tests/invariants/**` é
- * congelado para modificação pelo pre-commit — acrescentar é o caminho da casa.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {

@@ -1,9 +1,3 @@
-/**
- * A mudança que chega pelo Google Agenda vira o evento certo — ou nenhum.
- *
- * Sem isto, remarcar ou cancelar pelo Google não avisava ninguém: o aviso de
- * agendamento, as automações e os webhooks não sabiam que o horário mudou.
- */
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 

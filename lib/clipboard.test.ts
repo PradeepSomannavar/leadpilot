@@ -35,11 +35,6 @@ describe("copyToClipboard — dentro E fora de secure context", () => {
     await expect(copyToClipboard("x")).resolves.toBe(false);
   });
 
-  /**
-   * Régua anti-regressão (mesmo padrão da de crypto.randomUUID): código
-   * CLIENT-SIDE não pode chamar navigator.clipboard cru — em http://IP é
-   * TypeError no clique do botão "copiar". Sempre via lib/clipboard.ts.
-   */
   it('nenhum arquivo "use client" usa navigator.clipboard cru', () => {
     const root = join(__dirname, "..");
     const offenders: string[] = [];
@@ -62,11 +57,6 @@ describe("copyToClipboard — dentro E fora de secure context", () => {
   });
 });
 
-/**
- * Família #2580 — "Endereço da fonte" em Webhooks: painel modal (Sheet/Dialog)
- * com focus trap. O fallback precisa nascer DENTRO da árvore do diálogo e
- * focar o textarea antes de selecionar, senão o execCommand copia nada.
- */
 describe("copyToClipboard — fallback dentro de painel modal com focus trap", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

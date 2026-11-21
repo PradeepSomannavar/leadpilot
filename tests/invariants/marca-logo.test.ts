@@ -3,51 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { lastLine, sql } from "./gov-helpers";
 import { motivoDoErro } from "./psql-transporte";
 
-/**
- * O LOGO NO STORAGE — E AS TRÊS PROPRIEDADES QUE SÓ O BANCO PODE TESTEMUNHAR.
- *
- * ## 1. O bucket público é UM, e é este
- *
- * `brand-logos` é o primeiro bucket `public = true` do repositório: os quatro que
- * já existiam (`ai-policy`, `lgpd-exports`, `skill-assets`, `whatsapp-media`)
- * nascem privados, e um deles guarda a mídia das conversas de todos os clientes.
- * A exceção tem razão medida (o logo é renderizado num `<img>` da tela de login,
- * onde não há sessão para assinar URL, e URL assinada VENCE — a marca sumiria da
- * fachada sozinha). O que este arquivo faz é o que documentar não faz: transformar
- * "é a única exceção" numa afirmação que reprova quando deixa de ser verdade.
- *
- * ## 2. O prefixo asseverado DENTRO da função
- *
- * O ataque, medido no desenho: o logo da plataforma é público e a URL dele está
- * no HTML da tela de login, de onde qualquer pessoa a lê. Um admin de tenant que
- * gravasse `platform/<uuid>.png` como o logo da organização dele faria a rota —
- * que roda como `service_role` e ignora RLS — apagar o logo da instalação inteira
- * na troca seguinte. O TypeScript já recusa isso (`podeApagar`), mas "a rota monta
- * o caminho certo" é promessa de UM chamador; a regra tem de estar onde o segundo
- * chamador também esbarre nela.
- *
- * ## 3. O forward-fix da 0157
- *
- * `fn_definir_marca_da_organizacao` faz `jsonb_set(settings, '{branding}', p_marca)`
- * — substitui o objeto INTEIRO. Sem o forward-fix, salvar o nome pela tela apaga o
- * logo, em silêncio, com a tela dizendo "salvo". É a classe de defeito mais cara
- * deste épico porque não tem sintoma nenhum na hora.
- *
- * ## Por que a prova é aqui, e não no `typecheck`
- *
- * `lib/supabase/admin.ts` devolve `SupabaseClient` **sem** o genérico `<Database>`:
- * nome errado de RPC, de argumento ou de chave jsonb compila igual e só aparece em
- * runtime. Controle desta afirmação: `platform_branding` tem 0 ocorrências em
- * `lib/database.types.ts` e o produto inteiro compila lendo aquela tabela.
- *
- * ## Organização e usuários DEDICADOS
- *
- * O banco do `test:db` é compartilhado entre os arquivos da suíte
- * (`fileParallelism: false`), e `settings` é lido pela RLS de outros arquivos
- * (`visibility_mode`). Uma organização própria é o que impede um caso que falhe no
- * meio de sujar o fixture de quem rodar depois.
- */
-
 /** Namespace próprio (`10c0` = logo, `0158` = a migration). Sem colisão medida. */
 const LOGO_ORG = "10c00158-0000-4000-8000-000000000001";
 const LOGO_ORG_VIZINHA = "10c00158-0000-4000-8000-000000000002";
@@ -66,12 +21,6 @@ const NOME = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.png";
 const CAMINHO_DA_ORG = `${LOGO_ORG}/${NOME}`;
 const CAMINHO_DA_PLATAFORMA = `platform/${NOME}`;
 
-/**
- * O `settings` de partida. As três chaves não são decorativas: `visibility_mode`
- * é a que a RLS lê e a que um merge raso apagaria; `routing` e `llm` são objetos
- * ANINHADOS, e um `settings || novo` (raso) só é distinguível de `jsonb_set`
- * quando há aninhamento para achatar.
- */
 const SETTINGS_BASE =
   '{"visibility_mode":"own","routing":{"mode":"round_robin"},"llm":{"provider":"anthropic"}}';
 
@@ -159,33 +108,12 @@ describe("guarda de vacuidade — o que todo caso abaixo supõe", () => {
   });
 
   it("as DUAS funções existem com a assinatura exata que os casos chamam", () => {
-    // `create or replace` com um parâmetro a mais criaria uma SEGUNDA função, e
-    // os casos abaixo passariam chamando a antiga. O `typecheck` não vê nada
-    // disto: o admin client é `SupabaseClient` sem o genérico `<Database>`.
-    //
-    // ⚠️ A primeira versão desta guarda comparava `p.oid::regprocedure::text`
-    // com a string literal — e reprovava SEMPRE, num banco onde as funções
-    // existem. `regprocedure` de saída OMITE o `public.` quando `public` está
-    // no `search_path`, então `'public.fn_x(...)'` nunca casava e a contagem
-    // dava 0. O sentido do erro engana: uma guarda de vacuidade falhando lê-se
-    // como "o schema não chegou ao banco", e o diagnóstico natural é mexer na
-    // migration — que estava certa. Quem desmentiu foram os 21 casos deste
-    // mesmo arquivo que CHAMAM as funções e passaram.
-    //
-    // O sentido certo do cast é o inverso, e é o que o resto do repo usa
-    // (`marca-da-organizacao.test.ts:208`): dar a STRING ao Postgres e deixar
-    // ELE resolver. Se a assinatura não existir, o cast levanta `42883` e o
-    // teste falha com o nome da função na mensagem.
     for (const assinatura of [FN_LOGO, FN_MARCA]) {
       expect(
         lastLine(sql(`select '${assinatura}'::regprocedure::text is not null;`)),
         `${assinatura} não existe no banco`,
       ).toBe("t");
 
-      // O cast acima resolve a assinatura EXATA, então ele sozinho não vê uma
-      // sobrecarga nascer ao lado. Esta segunda asserção é a que guarda o caso
-      // original: `nome` sem argumentos, contado no schema. Mais de uma = há
-      // sobrecarga, e os casos abaixo podem estar chamando a outra.
       const nome = assinatura.slice(assinatura.indexOf(".") + 1, assinatura.indexOf("("));
       expect(
         lastLine(sql(`select count(*) from pg_proc p
@@ -204,16 +132,10 @@ describe("o bucket público é UM, e é o dos logos", () => {
                   coalesce(array_to_string(allowed_mime_types, ','), 'NULO')
              from storage.buckets where id = 'brand-logos';`),
     );
-    // 524288 é o MESMO número de `TAMANHO_MAXIMO_DO_LOGO` (lib/branding/logo.ts).
-    // Dois tetos diferentes fariam a rota aceitar o que o Storage recusa, e o
-    // erro que chegaria à tela seria "erro ao subir o logo".
     expect(linha).toBe("true|524288|image/png,image/jpeg");
   });
 
   it("NENHUM outro bucket é público — a exceção continua sendo exceção", () => {
-    // Sem este caso, "o bucket público é só o de logos" é prosa. Com ele, tornar
-    // `whatsapp-media` público (que exporia o histórico de todos os clientes)
-    // reprova o CI.
     const publicos = lastLine(
       sql(`select coalesce(string_agg(id, ',' order by id), 'NENHUM') from storage.buckets where public;`),
     );
@@ -221,9 +143,6 @@ describe("o bucket público é UM, e é o dos logos", () => {
   });
 
   it("NENHUMA policy de `storage.objects` nomeia o bucket — escrita só por service_role", () => {
-    // `public = true` abre a LEITURA pelo endpoint `/object/public/...`; INSERT e
-    // DELETE continuam exigindo privilégio. Uma policy que citasse `brand-logos`
-    // devolveria a escrita ao `authenticated` sem que nada mais mudasse.
     const policies = lastLine(
       sql(`select coalesce(string_agg(policyname, ',' order by policyname), 'NENHUMA')
              from pg_policies
@@ -343,9 +262,6 @@ describe("o FORWARD-FIX da 0157 — salvar o nome não pode apagar o logo", () =
   });
 
   it("gravar nome + cor PRESERVA o `logo_path`", () => {
-    // A ordem natural de quem configura a marca: sobe o logo, depois troca o
-    // nome. Sem o forward-fix, o segundo passo apaga o primeiro — em silêncio,
-    // com a tela dizendo "salvo".
     expect(definirMarca(LOGO_ORG, LOGO_ADMIN, `'{"app_name":"Loja da Ana","accent_hex":"#b3261e"}'::jsonb`)).toBe(1);
     expect(caminho(LOGO_ORG, "branding,logo_path")).toBe(CAMINHO_DA_ORG);
     expect(caminho(LOGO_ORG, "branding,app_name")).toBe("Loja da Ana");
@@ -353,9 +269,6 @@ describe("o FORWARD-FIX da 0157 — salvar o nome não pode apagar o logo", () =
   });
 
   it("gravar SÓ a cor (com `app_name` nulo) preserva o logo E o nulo", () => {
-    // `jsonb_strip_nulls` aplicado ao objeto inteiro comeria `app_name: null`,
-    // que é um valor COM significado ("apague o nome"). Ele é aplicado só ao
-    // fragmento preservado, e este caso é o que congela a diferença.
     expect(definirMarca(LOGO_ORG, LOGO_ADMIN, `'{"app_name":null,"accent_hex":"#2563eb"}'::jsonb`)).toBe(1);
     expect(caminho(LOGO_ORG, "branding,logo_path")).toBe(CAMINHO_DA_ORG);
     expect(caminho(LOGO_ORG, "branding,accent_hex")).toBe("#2563eb");
@@ -387,10 +300,6 @@ describe("o FORWARD-FIX da 0157 — salvar o nome não pode apagar o logo", () =
 
 describe("as duas funções são inalcançáveis por quem vem do browser", () => {
   it("`anon` e `authenticated` recebem 42501 nas DUAS", () => {
-    // Definer VOLÁTIL alcançável por qualquer usuário logado é escrita
-    // cross-tenant. São duas origens distintas de EXECUTE (o grant a PUBLIC da
-    // criação e o `ALTER DEFAULT PRIVILEGES ... TO anon` do baseline), e tratar
-    // uma só deixa a função exposta com o gate verde.
     for (const papel of ["anon", "authenticated"]) {
       for (const chamada of [
         `select public.fn_definir_logo_da_organizacao('${LOGO_ORG}', '${LOGO_ADMIN}', null)`,

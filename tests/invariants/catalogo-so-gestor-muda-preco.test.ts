@@ -1,31 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * O PREÇO DE VENDA NÃO SE ALTERA COM PAPEL DE LEITURA.
- *
- * ═══ Por que um arquivo próprio, e não uma linha em rls-isolation.test.ts ═══
- *
- * Aquele molde mede um eixo só: zero linhas do vizinho, mais de zero linhas
- * próprias. `catalog_products` entra lá pelo eixo de leitura — o `agent` PRECISA
- * ler o catálogo para atender. O eixo que aquele molde não sabe medir é o de
- * ESCRITA, e é o motivo desta tabela existir separada de `nuvemshop_products`,
- * cuja policy é `for all` org-flat sem checagem de papel: lá, hoje, um `viewer`
- * altera preço de venda pelo PostgREST com a anon key + o JWT dele.
- *
- * ═══ O caso que decide ═════════════════════════════════════════════════════
- *
- * O `agent` — o papel de quem atende — lê tudo e não muda nada. Se alguém
- * "simplificar" a policy para o padrão org-flat do resto do repo, o caso do
- * agent-que-escreve reprova. Sem ele, o afrouxamento passa verde.
- *
- * A rota HTTP também exige `manager`, e isso NÃO substitui esta prova: a rota
- * não é a única porta. O PostgREST atende direto.
- *
- * Conectar como `postgres` mediria NADA (rolbypassrls = t). Aqui é `set role
- * authenticated` + `request.jwt.claims`, o mesmo caminho da produção.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -116,9 +91,6 @@ describe("catalog_products — quem lê e quem muda preço", () => {
   });
 
   it("o agent NÃO muda o preço — o caso que separa esta tabela da da Nuvemshop", () => {
-    // A prova é por CONTAGEM do estado final, não por capturar a mensagem do
-    // erro: `raise notice` sai em stderr, e o execFileSync acima lê só stdout.
-    // Ou o preço mudou, ou não mudou.
     comoUsuario(
       AGENT_A,
       `do $$ begin
@@ -203,10 +175,6 @@ describe("catalog_products — quem lê e quem muda preço", () => {
   });
 
   it("a anon key não alcança o catálogo — o revoke, não só a policy", () => {
-    // `ALTER DEFAULT PRIVILEGES ... GRANT ALL ON TABLES TO anon` do baseline
-    // alcança toda tabela criada depois dele. Sem o revoke, o catálogo inteiro
-    // fica legível pela chave que vai para o browser — e RLS sem GRANT negado
-    // ainda deixa o PostgREST enumerar a tabela.
     const podeLer = noBanco(`
       select count(*) from information_schema.role_table_grants
        where table_schema = 'public' and table_name = 'catalog_products' and grantee = 'anon';

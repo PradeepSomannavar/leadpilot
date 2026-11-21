@@ -1,16 +1,3 @@
-/**
- * O pedido que ninguém decidiu solta o horário — e só ele.
- *
- * O que este arquivo protege, em ordem de gravidade:
- *
- * 1. Cancelar um compromisso CONFIRMADO seria o pior desfecho possível desta
- *    rota: cliente com horário marcado perde o horário sozinho, sem ninguém
- *    saber. Por isso a guarda aparece duas vezes (na leitura e no UPDATE) e
- *    tem teste nas duas.
- * 2. O prazo é POR ORGANIZAÇÃO. Um corte único no SQL seria mais simples e
- *    aplicaria o prazo errado a metade dos tenants.
- * 3. Rodada sem efeito não audita (lei do CLAUDE.md).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

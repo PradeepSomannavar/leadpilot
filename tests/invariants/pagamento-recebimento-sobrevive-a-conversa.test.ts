@@ -1,14 +1,3 @@
-/**
- * APAGAR O CONTATO NÃO APAGA O RECEBIMENTO PAGO (migration 9312, #3509).
- *
- * `fn_apagar_contato_com_historico` apaga as conversas do contato. O
- * recebimento registrado numa delas fica, com `conversation_id` nulo e valor,
- * status e `pago_em` preservados — `on delete set null`, o mesmo critério do
- * `orders.contact_id`. E quem enxerga a organização continua lendo a linha:
- * sem conversa, a policy de leitura é só da organização.
- *
- * Tudo numa transação desfeita no fim: o arquivo não deixa linha para trás.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, GOV_VIEWER, seedGov, sql } from "./gov-helpers";

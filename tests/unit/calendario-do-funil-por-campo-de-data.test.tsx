@@ -1,29 +1,3 @@
-/**
- * A VISÃO DE CALENDÁRIO DO FUNIL (#2770) MOSTRA O NEGÓCIO NO DIA DA SUA DATA —
- * e só ele.
- *
- * ─── O que está sendo cobrado ──────────────────────────────────────────────
- *
- * O funil guarda datas importantes em campos personalizados (`data_inicio`,
- * `data_fim`, data do evento) e não tinha nenhum lugar para VÊ-LAS por período:
- * a Agenda é para compromissos com horário e não mostra negócio; o quadro mostra
- * a etapa, não a data. A visão nova é a terceira aba do funil, ao lado do
- * quadro.
- *
- * Os dois casos centrais são a régua da feature, e os dois são sobre a MESMA
- * pergunta: quem entra no mês?
- *
- *   1. lead COM `data_inicio` dentro do mês aparece na célula do dia certo;
- *   2. lead SEM data não aparece — um negócio sem data não pode ser inventado
- *      num dia (nem empurrado para "hoje", nem para o fim do mês): ele simples
- *     mente não tem where na grade, e o operador precisa ver essa ausência para
- *      saber que falta preencher o campo.
- *
- * Os outros casos cobrem o resto do escopo fechado da issue: semana, escolha do
- * campo de data (outro campo, outros negócios) e clique abrindo a ficha.
- * Filtro por responsável/etapa/etiqueta e assinatura ICS ficam DE FORA por
- * decisão do escopo — não há teste cobrindo-os.
- */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";

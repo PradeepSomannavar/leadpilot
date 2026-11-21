@@ -17,13 +17,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * Eixo 1 — RBAC (spec 13 §1; fase que fecha: G2).
- * docs/specs/13-spec-governanca-atendimento.md — dor: "atendente com
- * privilégios de owner; nível de acesso não-editável pós-atribuição;
- * enforcement só no frontend". Matriz alvo em spec 13 §4.
- */
-
 beforeAll(() => {
   seedGov();
 });
@@ -77,20 +70,12 @@ describe("eixo 1 — RBAC", () => {
     expect(role).toBe("agent");
   });
 
-  // Listado no plano como gap conhecido ("role de membro não é editável via
-  // API" → GAP G2), mas a rota JÁ existe (EPIC-09: PATCH
-  // app/api/v1/team/[user_id]/role, admin-only + proteção de último admin).
-  // Gap já fechado ⇒ registrado como invariante VERDE — um it.fails aqui
-  // seria desonesto e quebraria a suíte.
   it("role de membro é editável via API — PATCH /api/v1/team/[user_id]/role existe com export PATCH", () => {
     const route = path.resolve(process.cwd(), "app/api/v1/team/[user_id]/role/route.ts");
     expect(existsSync(route)).toBe(true);
     expect(readFileSync(route, "utf8")).toContain("export async function PATCH");
   });
 
-  // Corrigido (G2-03, migration 0030): crm_pipelines_manager_write aplica
-  // fn_role_at_least(org, 'manager') — spec 13 §4: pipelines (config) é
-  // manager+:write, agent=none.
   it("agent NÃO escreve config de pipeline (spec 13 §4: manager+)", () => {
     const updated = writeCountAs(
       GOV_AGENT_A,

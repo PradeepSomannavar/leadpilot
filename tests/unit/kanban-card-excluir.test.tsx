@@ -6,22 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { KanbanCardActions } from "@/components/kanban/KanbanCardActions";
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * Card do funil sem "Excluir" (issue #910): excluir só existia na barra de
- * seleção em lote, e no toque nem o menu do card nem a caixa de seleção
- * apareciam (os dois só ficavam visíveis no hover).
- */
-
 const estado = vi.hoisted(() => ({ podeMover: true }));
 const post = vi.hoisted(() => vi.fn());
 const get = vi.hoisted(() => vi.fn());
-/**
- * O dublê RECEBE a chave. Um `usePermission: () => estado.podeMover` sem
- * parâmetro prova que EXISTE um gate, não que o gate é `pipeline.move_card`:
- * trocar a chave por outra — inclusive uma de piso mais alto, que esconderia o
- * item de todo `agent` — deixaria a suíte verde, e o `ACTION_MIN_ROLE` é
- * `Record<string, Role>`, então nem o typecheck acusaria.
- */
 const permissao = vi.hoisted(() => vi.fn((_chave: string) => true));
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { post, get, patch: vi.fn() } }));
@@ -48,13 +35,6 @@ const LEAD = {
   owner_agent_id: null,
 } as unknown as Lead;
 
-/**
- * O `onClick` que o CARD tem. `components/kanban/KanbanCard.tsx` põe
- * `onClick={handleClick}` na `<div>` que envolve as ações, e `decidirClique` não
- * inspeciona o alvo: qualquer clique que suba até ali abre o dossiê do lead.
- * O dublê reproduz exatamente essa relação — ancestral com `onClick`, ações
- * dentro —, que é o que decide se um clique no overlay portado vira dossiê.
- */
 const abrirDossie = vi.hoisted(() => vi.fn());
 
 function renderMenu() {
@@ -71,13 +51,6 @@ function renderMenu() {
 beforeEach(() => {
   estado.podeMover = true;
   permissao.mockReset();
-  // A chave ENTRA na conta do dublê, e não só numa asserção. Medido na triagem:
-  // com `mockImplementation(() => estado.podeMover)` — que ignora o argumento —
-  // trocar a chave do componente por uma inexistente deixava 6 dos 7 casos
-  // VERDES; o único vermelho era o `toHaveBeenCalledWith` abaixo. Uma asserção
-  // só, num caso só, é catraca estreita para um gate que decide se uma ação
-  // DESTRUTIVA aparece. Assim, a chave errada apaga o item e todo caso que
-  // depende dele vermelha.
   permissao.mockImplementation((chave) => chave === "pipeline.move_card" && estado.podeMover);
   abrirDossie.mockReset();
   post.mockReset();
@@ -166,12 +139,6 @@ describe("menu do card — Excluir", () => {
   });
 
   it("⭐ clicar FORA da confirmação não abre o dossiê do lead por trás dela", async () => {
-    // O gesto padrão de desistir é clicar fora. O overlay do Radix é renderizado
-    // DENTRO do portal deste componente, e portal do React propaga evento pela
-    // ÁRVORE REACT — ou seja, pelo card, cujo `onClick` não inspeciona o alvo
-    // (`components/kanban/KanbanCard.tsx`, `decidirClique`). Sem a barreira, o
-    // clique de cancelar abria o dossiê atrás de uma janela que nem fecha (o
-    // `AlertDialog` não fecha por clique fora, de propósito).
     const user = userEvent.setup();
     renderMenu();
 

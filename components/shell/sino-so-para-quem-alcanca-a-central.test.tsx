@@ -1,27 +1,3 @@
-/**
- * O SINO E A PORTA SÃO A MESMA RÉGUA (issue #3163).
- *
- * O `AlertsBell` não pergunta por permissão: ele pergunta SE A PORTA EXISTE —
- * `destinosDaInterface(...).some((d) => d.href === "/app/ai/inbox")`. Quem
- * responde por essa porta é a entrada `/app/ai/inbox` do catálogo de navegação,
- * e ela não declarava `minRole`: valia para TODO papel, enquanto a vizinha
- * `/app/ai/cases` declarava `agent`. Para o `viewer` o sino aparecia e o
- * contador NUNCA chegava — `useAgentInbox` só consulta quando o papel alcança a
- * Central (`ai.inbox.view` = `agent`, em `hooks/auth/AuthProvider.tsx`) e as
- * três rotas de `/api/v1/ai/inbox` exigem `PAPEL_MINIMO_DA_CENTRAL` e recusam o
- * `viewer` com 403. Não era defeito de API: era uma porta oferecida a quem não
- * entra, e a pessoa via um sino que jamais ia contar nada.
- *
- * O que este arquivo mede é o PAR, para cada papel: o sino E a entrada
- * "Alertas" do menu aparecem exatamente quando o papel alcança a Central, e o
- * piso é o `PAPEL_MINIMO_DA_CENTRAL` — a mesma régua das rotas e do push —,
- * nunca um literal. O CONTROLE é o outro lado: para quem alcança, o contador
- * continua funcionando, com a consulta disparada e o número desenhado no sino.
- *
- * O gate do sino NÃO é mockado aqui de propósito: `destinosDaInterface` e as
- * projeções do menu são as de verdade. Mocká-las mediria o mock, que é
- * exatamente o defeito que este arquivo existe para pegar.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,11 +8,6 @@ import { hubSections, searchable } from "@/lib/navigation/registry";
 
 const ENDERECO_DA_CENTRAL = "/app/ai/inbox";
 
-/**
- * O que o papel ATIVO responde e o que a consulta da Central devolve. É
- * `hoisted` porque o mock de módulo roda antes do corpo do arquivo: um `let`
- * aqui estaria em TDZ na primeira renderização.
- */
 const cenario = vi.hoisted(() => ({
   papel: "viewer" as Role,
   abertos: 3,
@@ -49,9 +20,6 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
     activeOrg: { orgId: "org-1", role: cenario.papel },
   }),
 }));
-// O hook de verdade é quem decide se a consulta sai (`enabled: usePermission`),
-// e a permissão já é medida pelo gate da porta — aqui o que interessa é (a)
-// SE ele é montado e (b) o que o contador faz com o número que chega.
 vi.mock("@/hooks/ai/useAgentInbox", () => ({
   useAgentInbox: (status: string) => {
     cenario.consultas.push(status);
@@ -62,10 +30,6 @@ vi.mock("@/hooks/ai/useAgentInbox", () => ({
 // (`o-sino-conta-o-que-ninguem-olhou`): aqui ele só não pode interferir.
 vi.mock("@/hooks/notifications/useSonsDaCentral", () => ({ useSonsDaCentral: () => undefined }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
-// O `Link` de verdade pede o router do App Router por contexto, que não existe
-// no jsdom. A âncora preserva o que o sino tem de observável: existe e aponta.
-// `useRouter` entra no dublê porque o `<Link>` do sino pede o destino POR
-// INTENÇÃO (#3170), e o hook de prefetch chama `useRouter`.
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ prefetch: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => "/app/inbox",
@@ -149,10 +113,6 @@ describe("o sino de avisos só aparece para quem alcança a Central (#3163)", ()
       (d) => d.href === ENDERECO_DA_CENTRAL,
     );
     expect(entrada, `a entrada ${ENDERECO_DA_CENTRAL} sumiu do catálogo`).toBeDefined();
-    // IGUALDADE COM A CONSTANTE, e não com "agent": se alguém escrever o
-    // literal aqui, os dois divergem no dia em que o piso da Central mudar — e
-    // é exatamente nesse dia que a porta se reabriria em silêncio, para todo
-    // mundo, sem nenhum teste ficando vermelho.
     expect(entrada!.minRole).toBe(PAPEL_MINIMO_DA_CENTRAL);
 
     // E a régua vale igual para os TRÊS lados — sino, menu e rank: nada aqui

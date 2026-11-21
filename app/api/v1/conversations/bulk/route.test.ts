@@ -12,20 +12,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { POST, TETO_DO_LOTE } from "./route";
 
-/**
- * POST /api/v1/conversations/bulk (#2484, fatia F1) — a camada de lote.
- *
- * O banco é o MESMO dublê com predicado dos testes das rotas irmãs: a linha da
- * conversa só aparece quando `organization_id` casa. É por isso que o caso
- * cross-tenant mede a ROTA (o handler por item recusando), e não o mock — a
- * conversa de ORG_B existe no dublê, e só não é alcançável por quem está na
- * sessão de ORG_A.
- *
- * Os handlers por item NÃO são mockados: são os POST/PATCH reais de
- * `../[id]/…`, importados pela rota de lote. Quem é mockado é o que eles
- * precisam para rodar sem banco (auth, client, audit) — o mesmo recorte dos
- * testes co-localizados das irmãs.
- */
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";
@@ -45,11 +31,6 @@ type Linha = Record<string, unknown>;
 interface Estado {
   conversas: Linha[];
   membros: Linha[];
-  /**
-   * Os negócios do funil (#3177). Vazio por padrão: os testes que NÃO falam do
-   * funil medem o lote sem negócio aberto nenhum — a sincronia da conversa é
-   * um no-op neles, como seria num tenant sem card.
-   */
   leads: Linha[];
   /** Os patches que chegaram ao `crm_leads` — a conta exata do #3177. */
   escritasDeLead: Linha[];
@@ -75,10 +56,6 @@ function conversa(id: string, organizationId: string, extra: Linha = {}): Linha 
   };
 }
 
-/**
- * Um negócio do funil (#3177) — o mínimo que a régua lê: contato, status e dono.
- * `contact_id` é o que decide QUAL card cada conversa do lote leva.
- */
 function negocioDoFunil(id: string, contactId: string, owner: string | null): Linha {
   return {
     id,
@@ -92,12 +69,6 @@ function negocioDoFunil(id: string, contactId: string, owner: string | null): Li
   };
 }
 
-/**
- * O dublê de client `.from(...).eq(...).maybeSingle()` com PREDICADO: só casa a
- * linha quando TODO filtro bate, `organization_id` inclusive. `rpc` grava as
- * chamadas em `estado.rpcs` — é assim que o teste prova que `to_user_id` chegou
- * ao handler da conversa.
- */
 function clienteFalso(estado: Estado) {
   function builder(tabela: string) {
     const filtros: Array<[string, unknown]> = [];
@@ -147,9 +118,6 @@ function clienteFalso(estado: Estado) {
     from: builder,
     rpc: async (nome: string, params: Linha) => {
       estado.rpcs.push({ nome, params });
-      // As RPCs da família nomeiam o id da conversa de dois jeitos
-      // (`p_conversation` em fn_service_status, `p_conversation_id` em
-      // fn_conversation_assign) — o dublê aceita os dois.
       const idDaConversa = (params.p_conversation ?? params.p_conversation_id) as
         | string
         | undefined;
@@ -340,9 +308,6 @@ describe("POST /api/v1/conversations/bulk", () => {
   });
 
   it("organização do CORPO é ignorada: a conversa da outra org segue recusada", async () => {
-    // O atacante manda a org dele no corpo esperando que o lote a use. O schema
-    // descarta a chave e o handler por item filtra pela org da SESSÃO — a
-    // conversa de ORG_B continua inalcançável para a sessão de ORG_A.
     const res = await POST(
       req({
         action: "close",
@@ -450,9 +415,6 @@ describe("POST /api/v1/conversations/bulk", () => {
   });
 
   it("transfer em lote: o negócio aberto é do banco — o lote não escreve no funil (#4019)", async () => {
-    // A régua mora na `fn_conversation_assign` (migration 9208), uma chamada por
-    // item com `p_reason = 'transfer'`. O efeito no card, por contato, é medido
-    // em Postgres: tests/invariants/negocio-aberto-acompanha-o-dono.test.ts.
     estado.conversas = [conversa(CONV_A, ORG_A), conversa(CONV_A2, ORG_A, { contact_id: OUTRO_CONTATO })];
     estado.leads = [
       negocioDoFunil(LEAD_DA_CONV_A, "aaaaaaaa-5555-4000-8000-000000000009", USER),

@@ -1,7 +1,3 @@
-/**
- * A ficha do contato e o painel da conversa mostram o que o roteiro coletou
- * (achado 1 da prova do #1130). Módulo desligado: não desenha nada nem pede nada.
- */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -54,11 +50,6 @@ describe("RoteirosDoContato", () => {
   });
 });
 
-/**
- * #3363 — a decisão de produto exige ESCOLHA quando há mais de um card: a tela
- * não pode mostrar "o mais recente" como se fosse o destino. Um card só não se
- * pergunta (ele já é o vínculo da execução).
- */
 describe("RoteirosDoContato — escolha do negócio (#3363)", () => {
   const roteiroCom = (negocio: unknown) => ({
     isLoading: false,

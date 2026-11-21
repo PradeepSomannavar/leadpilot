@@ -1,37 +1,3 @@
-/**
- * O PASSO DE FLUXO MANDA O MODELO APROVADO DO CANAL.
- *
- * ## O defeito
- *
- * O modo `template` do passo de ação só lia `message_templates` — os textos
- * prontos de Ajustes → Modelos. Texto livre é exatamente o que o canal oficial
- * recusa quando a janela de 24 h fechou, e é aí que um fluxo de reengajamento
- * fala. Um fluxo apontado para um modelo APROVADO (`meta_templates`) passava na
- * validação, era publicado, e morria no primeiro disparo com "o template_id do
- * passo não existe nesta organização". Medido numa instalação real: o passo
- * "Última oportunidade (plantilla)" de um remarketing nunca teria saído.
- *
- * O irmão do defeito: `fallback_template_id` da mensagem por IA ("se a IA não
- * conseguir escrever, mandar este modelo") era gravado, validado no publish e
- * nunca lido por ninguém em runtime.
- *
- * ## O que este arquivo prende
- *
- * - modelo aprovado sai COMO MODELO: a cadeia recebe `isTemplate` (só o gate da
- *   janela o deixa passar) e o canal recebe nome e idioma;
- * - modelo que não pode sair (pendente, variável sem origem ou vazia) pula o
- *   passo com o motivo, sem tocar na cadeia — em vez de a fila re-tentar até
- *   matar a inscrição;
- * - modelo com variável e o mapa do passo: cada `{{n}}` sai com o nome do
- *   contato ou o campo do negócio, lidos na hora, no corpo E no que o canal recebe;
- * - o plano B da IA sai com a janela FECHADA e só com ela: aberta, a IA escreve;
- * - controle: texto pronto continua saindo como texto.
- *
- * ## O que NÃO prova
- *
- * Nada com Postgres real nem com a plataforma: que o canal aceita o modelo é do
- * adapter (`sendTemplate`), não deste turno.
- */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
@@ -169,10 +135,6 @@ beforeAll(async () => {
   ({ createFollowupTurnHandler: criarHandler } = await import("@/lib/agent-engine/agent/followup-turn"));
 }, 60_000);
 
-// Relógio fixo DENTRO da janela anti-ban de disparo: desde a #3108 o passo de IA
-// lê essa janela antes do turno, e com o relógio real os casos de "a IA
-// escreve" viravam adiamento depois das 22h. Só o `Date` é falso, para a
-// janela de 24 h (medida contra `Date.now()`) andar junto.
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-20T15:00:00.000Z")); // terça, 12h em São Paulo
@@ -353,14 +315,6 @@ describe("passo `template` com variáveis, preenchidas pelo contato e pelo negó
   });
 });
 
-/**
- * #2734 — passo de texto fixo com MÍDIA, no caminho do worker (`runFlowDrivenTurn`).
- * O outro caminho, o atalho inline, está em `lib/followup/enviar-texto-fixo.test.ts`.
- *
- * Sabotagem prevista: apagar o bloco `passo.midia !== undefined && janelaFechada(...)`
- * de `followup-turn.ts` deixa vermelho o caso da janela fechada — a mídia sai pela
- * cadeia e o canal é chamado.
- */
 describe("passo de texto fixo com mídia (#2734)", () => {
   const URL_DA_MIDIA = "https://cdn.exemplo.com/oferta.png";
 

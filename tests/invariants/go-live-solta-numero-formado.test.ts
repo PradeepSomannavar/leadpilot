@@ -12,15 +12,6 @@ import { warmupCapFor } from "@/lib/agent-engine/pacing/engine";
 import { parseWarmupCaps } from "@/lib/agent-engine/pacing/store";
 import { WARMUP_PULADO } from "@/lib/ai/pacing-knobs";
 
-/**
- * A trava de número novo sai sozinha, na atualização, do número que já está
- * formado (migration 0793, PR #2327, doc 109 opção A) — e de nenhum outro.
- *
- * Invariante porque a regra é SQL (`fn_go_live_solta_numero_formado`, no
- * `baseline.sql` que o kit aplica) e porque o que ela promete é ser a MESMA
- * régua do controle de ritmo, escrita em TypeScript: a tabela de degraus
- * abaixo usa as funções do motor como oráculo.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

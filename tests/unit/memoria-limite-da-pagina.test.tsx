@@ -1,17 +1,3 @@
-/**
- * O LIMITE DO AVISO DE PESO CHEGA DO BANCO À TELA, PELA PÁGINA.
- *
- * Decisão do dono (31/10): o limite é configurável por empresa. Os testes de
- * `PesoDaMemoria` e `LimiteDoAviso` recebem o limite à mão, e por isso ficam
- * verdes se a página deixar de ler `settings.memoria_da_ia` ou se o cliente
- * passar o recomendado no lugar do valor salvo: o admin grava, vê «Salvo», e a
- * tela segue avisando a partir de 1.500. Aqui a página é montada inteira, com o
- * banco semeado.
- *
- * E quem edita é o critério da action (admin, fora de acompanhamento somente
- * leitura), não `usePermission("ai.memory.publish")`, que libera o platform
- * admin que a action recusa com «Só um administrador pode mudar esse limite».
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

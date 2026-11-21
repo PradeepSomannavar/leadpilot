@@ -11,22 +11,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * A RLS DE HONORÁRIOS É POR OPERAÇÃO (revisão do #1578, migration 0480).
- *
- * A policy nasceu UMA só, `for all`, com USING = membro da organização e
- * WITH CHECK = manager+. DELETE só avalia o USING, e o baseline dá GRANT ALL a
- * `authenticated`: pelo PostgREST — que fala com o JWT da sessão direto, sem
- * rota nenhuma (ver 0150) — `viewer` e `agent` apagavam o contrato (e, pelo
- * `on delete cascade`, as parcelas dele) ou uma parcela já paga.
- *
- * Agora a escrita espelha as rotas: criar é `manager` (POST de contrato e de
- * parcela), e editar e apagar também. Parcela paga não se apaga nem se
- * reescreve pela sessão, nem o contrato que a tem; e a sessão não marca
- * parcela como paga — isso só `fn_honorarios_parcela_pagar`, que lança o caixa
- * junto. Os casos com ⭐ são os que a policy `for all` deixava passar, pela
- * regra dela (USING = membro); o "antes" não foi executado neste arquivo.
- */
 const ORG_B = "cccccccc-9999-4000-8000-00000000d0b0";
 const CONTRATO = "cccccccc-9999-4000-8000-00000000d001";
 const CONTRATO_COM_PAGA = "cccccccc-9999-4000-8000-00000000d002";

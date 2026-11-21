@@ -9,9 +9,6 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
 const excluir = vi.hoisted(() => vi.fn());
-// `useSearchParams` é CONTROLÁVEL de propósito: a tela lê `?salvo=` da URL e o
-// mock fixo (`new URLSearchParams()`) só prova a ausência da faixa. É a
-// query string que o editor devolve depois de salvar, e ela precisa ter um caso.
 const consulta = vi.hoisted(() => ({ params: "" }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get, post, delete: excluir } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
@@ -106,9 +103,6 @@ describe("ModelosDeProposta", () => {
   });
 
   it("importar com resposta que não é JSON avisa que a leitura demorou demais", async () => {
-    // O proxy corta a resposta por tempo e devolve HTML/texto, não JSON: o
-    // `res.json()` rejeita. Sem a guarda o `importar` estourava na tela e o
-    // botão ficava preso em "ocupado" — o arquivo era aceito e nada acontecia.
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({ ok: true, json: () => Promise.reject(new Error("Unexpected token")) }),
@@ -143,9 +137,6 @@ describe("ModelosDeProposta", () => {
   });
 
   it("com as propostas desligadas (404 not_found) mostra estado próprio com o caminho, não fica em Carregando…", async () => {
-    // A rota responde 404 `not_found` quando `settings.proposals.enabled`
-    // está desligado (lib/propostas/porta.ts). Antes do conserto, a tela
-    // mostrava o toast cru "Not found." e ficava em "Carregando…" para sempre.
     get.mockRejectedValue(new ApiError(404, "not_found", undefined, "req-1889", "Not found."));
     render(<ModelosDeProposta />);
 

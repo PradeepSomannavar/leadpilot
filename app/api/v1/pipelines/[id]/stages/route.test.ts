@@ -38,11 +38,6 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * O teste de 401 acima mocka o `requireRole` para falhar SEMPRE — passaria
-   * igual se a criação pedisse `agent` ou `viewer`. Quem prova o papel é este,
-   * num caminho com auth OK.
-   */
   it("exige manager", async () => {
     authOk();
     makeDb({ stages: funil() });
@@ -51,11 +46,6 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  /**
-   * ⭐ O funil EXISTE — só que noutra organização. Um handler que responde 404
-   * depois de gravar é pior do que um que responde 200: o veredito não é o
-   * status, é a lista de escritas emitidas.
-   */
   it("funil de outra organização → 404 e NENHUMA escrita", async () => {
     authOk();
     const db = makeDb({
@@ -174,9 +164,6 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("state_conflict");
     expect(body.error.message).toContain("Follow-up");
-    // Sem esta metade, um 500 devolvendo a mensagem crua do Postgres também
-    // conteria o nome da etapa e passaria: é o `not.toContain` que separa
-    // "mensagem escrita para o usuário" de "vazamento do banco".
     expect(body.error.message).not.toContain("unique");
     expect(body.error.message).not.toContain("constraint");
   });
@@ -195,14 +182,6 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
 });
 
 describe("GET /api/v1/pipelines/[id]/stages", () => {
-  /**
-   * ⭐ #2999 — o `select()` do GET deixou de fora `win_probability` e
-   * `avisar_na_central`. O PATCH grava, o GET devolve — a tela de
-   * configurações do funil mostrava os dois campos vazios logo depois de
-   * salvar. O dublê projeta as colunas pedidas de verdade, então omitir o
-   * campo do `.select()` faz este teste falhar na hora de ler `win_probability`
-   * da resposta.
-   */
   it("traz a chance de fechamento e o aviso de equipe gravados na etapa", async () => {
     authOk();
     const stages = funil().map((e) =>

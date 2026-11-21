@@ -1,29 +1,3 @@
-/**
- * ARQUIVAR TEM DE ARQUIVAR — inclusive o agente legado.
- *
- * ─── O defeito ─────────────────────────────────────────────────────────────
- *
- * `archiveAgentAction` gravava `archived_at` e limpava `published_version_id`
- * só para `mcp_agent`. Para o `rag_bot` legado ela fazia apenas
- * `is_active = false`. As três consequências, todas medidas na fonte:
- *
- *   1. `archived_at` continua NULL, e a lista da tela filtra exatamente por ele
- *      (`app/api/v1/ai/agents/route.ts`): o agente "arquivado" não sai da lista;
- *   2. `deriveAgentStatus` cai no ramo `is_active ? "published" : "paused"` e
- *      mostra **Pausado** — a tela nomeia um estado que ninguém pediu;
- *   3. `published_version_id` fica de pé, e o dispatcher
- *      (`lib/ai/dispatcher/index.ts`) seleciona por `archived_at is null` +
- *      `published_version_id not null`, sem olhar `is_active` nem `kind`. Um
- *      agente com versão publicada segue recebendo conversas depois de
- *      "arquivado".
- *
- * E a auditoria registra `ai_agent.archived` nos dois casos — um registro que
- * afirma um arquivamento que não aconteceu.
- *
- * `is_active = false` continua sendo gravado para o legado, e não é redundante:
- * é o que o worker antigo consulta (`workers/ai-response-worker.ts`, filtro
- * `.eq("is_active", true)`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -52,11 +26,6 @@ function adminStub(agente: { kind: string; is_default: boolean; archived_at: str
   };
   return {
     from: () => ({
-      // Encadeável SEM LIMITE, como o dublê do UPDATE logo abaixo — e não é
-      // estilo. Um dublê que fixa a QUANTIDADE de `.eq()` quebra no dia em que a
-      // consulta ganhar um filtro novo, com "maybeSingle is not a function":
-      // um erro que não fala nada do comportamento que este arquivo vigia.
-      // Já mordeu três vezes nesta casa nesta mesma rodada de triagem.
       select: () => chainSelect,
       update: (payload: Record<string, unknown>) => {
         updatePayload = payload;

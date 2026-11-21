@@ -12,49 +12,6 @@ import {
 import { textoDaFalhaDaLista } from "@/lib/inbox/falha-da-lista";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
-/**
- * O INBOX NÃO PERDE A LISTA QUANDO A API REST TROPEÇA (#4508).
- *
- * ─── O relato ───────────────────────────────────────────────────────────────
- *
- * Instalação self-hosted: a chamada REST que alimenta o Inbox passa de 8 s, é
- * abortada por timeout, o esqueleto fica na tela e depois aparece
- *
- *     "Erro inesperado. Tente novamente."
- *
- * e, em alguns casos, a lista de conversas some — com os dados intactos no
- * banco. Quem atende fica sem a tela central de atendimento e sem saber se o
- * problema é dele, da rede ou do sistema.
- *
- * ─── O que foi medido na `origin/main` antes deste conserto ─────────────────
- *
- *   | caminho                                   | antes                          |
- *   |-------------------------------------------|--------------------------------|
- *   | leitura: 2 timeouts e a 3ª resposta       | recuperava (3 tentativas)      |
- *   | leitura: 3 timeouts                       | desistia, MAS o aviso dizia     |
- *   |                                           | "Erro inesperado" — timeout não |
- *   |                                           | é `ApiError`, caía no genérico  |
- *   | leitura: 400                              | 1 tentativa (certo)            |
- *   | leitura: 502/504                          | 1 tentativa — fora da régua     |
- *   |                                           | (o relato pede repetir 502/504) |
- *   | ESCRITA: POST com 504                     | 3 envios do mesmo corpo        |
- *   | leitura: 429/503                          | 3 x 3 = 9 requisições (duas    |
- *   |                                           | escadas: cliente HTTP + query) |
- *
- * ─── O que este arquivo trava ──────────────────────────────────────────────
- *
- *   1. duas falhas e a terceira responde → o dado chega à lista;
- *   2. três falhas → a tela diz QUE falha foi (tempo esgotado), nunca "sem
- *      conversas", e oferece tentar de novo;
- *   3. 400 → NENHUMA repetição, e a tela trata como pedido recusado;
- *   4. leitura insiste em 502/504; escrita só repete onde o servidor diz que
- *      nada aconteceu (429/503) — duplicar mensagem é pior que o timeout;
- *   5. lista já carregada sobrevive à falha do refetch.
- *
- * Duas sabotagens provam que o arquivo discrimina (ver o corpo do PR): tirar a
- * escada de retentativa reprova o caso 1; pôr 400 na régua reprova o caso 3.
- */
-
 // ── Dublês de transporte ────────────────────────────────────────────────────
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -64,11 +21,6 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
-/**
- * O `fetch` que ESTOURA POR TEMPO: ele nunca responde, e rejeita com o motivo
- * do `signal` quando o cliente aborta — que é o contrato real do navegador e o
- * que o `apiClient` produz (`DOMException` de nome `TimeoutError`).
- */
 function fetchQueEstoura(init: { signal: AbortSignal }): Promise<Response> {
   return new Promise((_resolver, recusar) => {
     init.signal.addEventListener("abort", () => recusar(init.signal.reason), { once: true });

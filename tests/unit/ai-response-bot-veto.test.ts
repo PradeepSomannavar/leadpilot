@@ -1,17 +1,3 @@
-/**
- * G3-02 acceptance 3 — regra determinística: conversa com assignee_kind='user'
- * (humano atendendo) VETA o pipeline de resposta do bot, na mesma família de
- * guard de force_human/bot_silenced_until (workers/ai-response-worker.ts).
- *
- * Prova, contra o worker REAL (admin client e gateway mockados):
- *  - kind='user' → skip 'assigned_to_human' ANTES de qualquer leitura de
- *    mensagem (nenhuma query além dos candidatos legados e de conversations);
- *  - kind='ai' → o guard NÃO veta: o pipeline avança até o próximo passo
- *    (aqui, há versão publicada na org → 'engine_owns_reply').
- *
- * A org tem um `rag_bot` sem versão: sem candidato legado o worker sai na
- * primeira consulta, antes de olhar a conversa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { processMessageReceived } from "@/workers/ai-response-worker";

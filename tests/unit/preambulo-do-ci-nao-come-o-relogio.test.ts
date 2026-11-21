@@ -1,37 +1,3 @@
-/**
- * O PREÂMBULO DO CI NÃO PODE COMER O ORÇAMENTO DOS TESTES.
- *
- * ## O defeito que este arquivo congela
- *
- * O job `verify` — check OBRIGATÓRIO na branch protection — vinha sendo CANCELADO
- * pelo relógio. Medido em 95 execuções (`gh api .../actions/runs/<id>/jobs`, runs
- * 33831269531..33915100363): 20 canceladas, e as 17 que chegaram a registrar o passo
- * `pnpm/action-setup` têm ≥ 352s NELE. Nenhuma verde passou de 300s no mesmo passo.
- *
- *   passo pnpm/action-setup   min 4s · p50 174s · p90 424s · max 433s
- *   trabalho real (total − esse passo), nas 51 verdes:
- *                             min 354s · p50 550s · p90 594s · MÁXIMO 609s
- *
- * O teto é 900s. A suíte nunca chegou perto: quem estourava era um `npm install`
- * contra registry.npmjs.org escondido dentro do self-installer do `pnpm/action-setup`,
- * sem cache e sem teto. Um gate obrigatório que reprova por RELÓGIO e não por defeito
- * treina todo mundo a ignorar vermelho — e um contribuidor externo (PR #565) viu
- * `verify: FAILURE` sem ter feito nada errado, morrendo no meio do `pnpm test:unit`
- * sem uma linha FAIL e sem o rodapé do vitest.
- *
- * O conserto está em `.github/actions/preparar-node` (o cabeçalho de lá tem o
- * mecanismo e a prova com controle positivo). Este arquivo guarda que ele fica:
- * sem guarda, o próximo job novo nasce com o trio cru de novo, e o próximo aperto
- * de relógio é resolvido subindo o teto — que é trocar vermelho honesto por um CI
- * que engorda sem ninguém ver (a mesma razão escrita no cabeçalho do `e2e.yml`).
- *
- * ## Sem parser YAML, com controle positivo
- *
- * `yaml`/`js-yaml` não estão nas dependências do projeto (js-yaml só como transitiva
- * do eslint). Então regex estreito + um primeiro caso que prova que o instrumento
- * enxerga alguma coisa: sem ele, um regex que parou de casar devolve lista vazia e
- * todas as asserções seguintes passam por vacuidade.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -40,27 +6,7 @@ import { describe, expect, it } from "vitest";
 const DIR_WORKFLOWS = join(process.cwd(), ".github/workflows");
 const ACTION = join(process.cwd(), ".github/actions/preparar-node/action.yml");
 
-/**
- * O teto de cada job que roda a suíte, com a razão ao lado.
- *
- * Subir um número aqui é decisão consciente e visível em code review — que é
- * justamente o que faltava. O teto é o instrumento que denuncia a suíte crescendo;
- * quem o sobe tem de dizer por que o trabalho real (não o preâmbulo) cresceu.
- */
 const TETOS: Record<string, { minutos: number; razao: string }> = {
-  // A suíte foi repartida (issue #1185): o teto vive nas PARTES, e o agregado
-  // `verify` não tem teto (mesma razão do `invariants`).
-  //
-  // A história do número, para ninguém subir de novo sem ler:
-  //   - 15 min com a suíte num job só: 13 de 39 rodadas morriam no teto
-  //     (mediana 15,2 · melhor sucesso 14,9), chegando como `cancelled`,
-  //     indistinguível de cancelamento humano.
-  //   - #1184 subiu para 25 como TORNIQUETE (guarda de travamento) e pôs o passo
-  //     `Orçamento de tempo do verify` a 16 min para denunciar crescimento — e
-  //     escreveu aqui: "QUANDO O #1185 ENTRAR, ESTE NÚMERO DESCE".
-  //   - #1190 repartiu (`verify-parte`, `--shard`): o número desceu para 15, e o
-  //     orçamento para 12. Medido antes da divisão, num verde do #1190: job
-  //     866 s, `Unit tests` 649 s — cada parte roda metade.
   "ci.yml::verify-parte": {
     minutos: 15,
     razao:
@@ -68,9 +14,6 @@ const TETOS: Record<string, { minutos: number; razao: string }> = {
       "que custava 649s de unit num verde. 15 é guarda de travamento; quem denuncia crescimento " +
       "é o passo `Orçamento de tempo do verify-parte` (12 min por parte, medido em 19/09)",
   },
-  // O agregado `invariants` NÃO tem teto de propósito: ele não roda a suíte, só
-  // lê o desfecho de `needs`. O teto que denuncia a suíte crescendo vive na perna
-  // que a roda.
   "ci.yml::invariants-majors": {
     minutos: 45,
     razao:
@@ -83,27 +26,7 @@ const TETOS: Record<string, { minutos: number; razao: string }> = {
   },
 };
 
-/**
- * O ORÇAMENTO de cada job que roda a suíte — o número que DENUNCIA crescimento.
- *
- * Existe separado de `TETOS` porque os dois papéis são distintos, e foi a confusão
- * entre eles que produziu o defeito de 18/09: o teto é GUARDA DE TRAVAMENTO (mata
- * job pendurado, e o valor quase não importa); o orçamento é DETECTOR (reprova com
- * mensagem legível, em português, quando a suíte engorda).
- *
- * ⚠️ POR QUE ESTE MAPA NASCEU: o teto tinha catraca — `TETOS`, que cobra razão
- * escrita e versionada — e o companheiro dele NÃO TINHA NADA. Medido em 18/09:
- * subir o `ORCAMENTO_MIN` do `ci.yml` sozinho, sem tocar em mais nada, deixava a
- * suíte inteira verde. Ou seja, qualquer um podia pôr o orçamento ACIMA do teto e
- * o detector viraria enfeite, em silêncio, restaurando exatamente o problema que
- * ele foi criado para resolver. A sabotagem foi refeita em 19/09 contra a régua
- * nova (partes/matrix) e continuava passando antes deste mapa.
- */
 const ORCAMENTOS: Record<string, { minutos: number; razao: string }> = {
-  // UMA entrada cobre TODAS as partes: o `ORCAMENTO_MIN` vive no `env:` de um
-  // passo único dentro da `matrix`, então as partes leem o mesmo número.
-  // Que o passo não fique preso a uma delas é o que o caso
-  // "o orçamento vale para TODAS as partes" abaixo guarda.
   "ci.yml::verify-parte": {
     minutos: 12,
     razao:
@@ -227,11 +150,6 @@ describe("o preâmbulo do CI não come o orçamento dos testes", () => {
   it("o orçamento declarado no ci.yml é o do mapa (catraca anti-deriva)", () => {
     const texto = readFileSync(join(DIR_WORKFLOWS, "ci.yml"), "utf8");
     const achados: Record<string, number> = {};
-    // O orçamento vive no `env:` do passo, então a âncora é o nome do passo — que
-    // nomeia o JOB guardado (`verify-parte`), para a chave bater com a de `TETOS`
-    // e o invariante "orçamento < teto" ser uma consulta direta. O hífen precisa
-    // entrar na classe: `\w` não o casa, e regex que deixa de casar é o modo de
-    // falha que o controle de vivacidade abaixo existe para pegar.
     const re = /name: Orçamento de tempo do ([\w-]+)\n(?:.*\n)*?\s+ORCAMENTO_MIN: "(\d+)"/g;
     for (const m of texto.matchAll(re)) achados[`ci.yml::${m[1]!}`] = Number(m[2]!);
 
@@ -251,11 +169,6 @@ describe("o preâmbulo do CI não come o orçamento dos testes", () => {
   });
 
   it("o orçamento vale para TODAS as partes da matrix, não só para uma", () => {
-    // `verify-parte` é uma `matrix` (8 partes desde 03/11/2026), e o
-    // `ORCAMENTO_MIN` vive num passo ÚNICO que todas as partes executam. Os passos vizinhos (`Cercas`,
-    // `Typecheck`, `Lint`, `Kit self-host`) são todos `if: matrix.parte == N` —
-    // então pôr um `if:` de parte neste aqui é uma edição de uma linha, natural
-    // de fazer por simetria, e deixaria metade da suíte sem detector nenhum.
     const linhas = readFileSync(join(DIR_WORKFLOWS, "ci.yml"), "utf8").split("\n");
     const i = linhas.findIndex((l) => /^\s+- name: Orçamento de tempo do [\w-]+\s*$/.test(l));
 
@@ -288,10 +201,6 @@ describe("o preâmbulo do CI não come o orçamento dos testes", () => {
   });
 
   it("o orçamento é MENOR que o teto — senão o detector nunca dispara", () => {
-    // O invariante que importa mais que os dois números: se o orçamento passar do
-    // teto, o job morre de relógio ANTES de o passo de orçamento rodar, e o sinal
-    // volta a ser `cancelled` — indistinguível de cancelamento humano. O detector
-    // existiria e nunca falaria.
     for (const [chave, { minutos }] of Object.entries(ORCAMENTOS)) {
       const teto = TETOS[chave]?.minutos;
       expect(teto, `${chave}: há orçamento declarado e nenhum teto para comparar`).toBeDefined();
@@ -304,17 +213,6 @@ describe("o preâmbulo do CI não come o orçamento dos testes", () => {
   });
 
   it("a divisão do verify cobre cada arquivo uma vez: --shard e `if:` batem com a matrix", () => {
-    // Mexer na divisão (reequilibrar passos, criar a parte 3) tem dois erros
-    // VERDES: `--shard=N/3` com matrix [1, 2] deixa um terço da suíte sem rodar,
-    // e `if: matrix.parte == 3` com matrix [1, 2] deixa o passo sem parte.
-    // Desde 08/10/2026 há parte SEM unit (a última — 4 até 23/10/2026, 7 até 03/11/2026; hoje 7 e 8:
-    // cercas + as duas fatias do kit), excluídas por
-    // `if: matrix.parte != 7 && matrix.parte != 8` no passo de unit — então o N do shard é o número de
-    // partes que RODAM unit, não o tamanho da matrix. Os dois erros verdes novos:
-    // tirar a exclusão (a parte 7 roda `--shard=7/6`, que o vitest recusa ou
-    // duplica) e excluir uma parte do meio (um sexto da suíte sem rodar).
-    // Que o `--shard` do vitest corta em fatias disjuntas que somam tudo foi
-    // provado com o sequenciador dele no PR que moveu o lint (1108 = 554 + 554).
     const texto = readFileSync(join(DIR_WORKFLOWS, "ci.yml"), "utf8");
     const inicio = texto.indexOf("\n  verify-parte:\n");
     expect(inicio, "o job verify-parte sumiu do ci.yml — esta guarda cegou").toBeGreaterThan(-1);

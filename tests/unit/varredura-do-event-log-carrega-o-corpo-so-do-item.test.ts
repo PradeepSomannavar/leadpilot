@@ -1,27 +1,3 @@
-/**
- * A VARREDURA DO `event_log` NÃO CARREGA O CORPO DO EVENTO (#3878, item 3).
- *
- * O dreno lia 50 linhas por tique com `payload` e `metadata` — o JSONB gordo de
- * cada evento — para decidir QUAIS reclamar. Quem chega ao handler é uma linha
- * por vez, então o corpo só precisa existir depois do claim.
- *
- * O que este arquivo mede, e por que cada caso existe:
- *
- * 1. **O lote não pede o corpo** e o claim pede. É a asserção literal contra a
- *    string de colunas do PostgREST — antes da mudança ela reprova, porque o
- *    lote trazia `payload, metadata, created_at`.
- * 2. **O handler continua recebendo o corpo** — e do claim, não do lote. Sem
- *    isto, cortar o egress seria trocar bytes por evento perdido: o `payload` é
- *    o que diz qual material derivar, qual conversa rotear.
- * 3. **Fila vazia não faz leitura extra**: um `select`, zero `update`.
- * 4. **Erro não deixa o item preso em `processing`**: o estado final continua
- *    saindo como antes (`pending` com backoff, `dead` no teto).
- * 5. **Claim atômico**: quem perde a corrida não processa e não paga corpo.
- * 6. **Organização parada e ordem da fila intactas**.
- *
- * O dublê registra as colunas pedidas e responde pelo que está na fila — é o
- * SQL que o dreno pede que está sob teste, não o PostgREST.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ env: {} }));
@@ -205,9 +181,6 @@ describe("varredura do event_log — o corpo só do item processado (#3878)", ()
     expect(lote, "a varredura ainda pede o corpo do evento").not.toContain("payload");
     expect(lote, "a varredura ainda pede o corpo do evento").not.toContain("metadata");
     expect(lote, "a varredura ainda pede created_at de 50 linhas").not.toContain("created_at");
-    // O que a decisão do lote precisa continua vindo: sem `organization_id` não
-    // há como consultar org parada, sem `consumed_by` não há como respeitar o
-    // escopo, sem `attempts` não há backoff.
     for (const coluna of ["id", "organization_id", "event_type", "consumed_by", "attempts"]) {
       expect(lote, `a varredura perdeu ${coluna}`).toContain(coluna);
     }

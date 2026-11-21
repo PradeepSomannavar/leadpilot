@@ -1,16 +1,3 @@
-/**
- * O DOSSIÊ OFERECE "CANCELAR" PARA TODO STATUS EM QUE A ROTA CANCELA (#3434).
- *
- * A rota de cancelar (`LIVE_STATUSES`) e a fila (`LIVE_ENROLLMENT_STATUSES`)
- * aceitam `coletando` e `dormente` desde o #3263; a lista do dossiê
- * (`CANCELAVEL`) não acompanhou. Quem abria o dossiê de uma espera longa — um
- * nó `wait` com `immune_to_reply` dormindo por dias — não tinha como desistir
- * dela pela tela, e tinha de voltar para a fila.
- *
- * Eram três listas escritas à mão. Agora as três leem `STATUS_CANCELAVEIS`
- * (`lib/followup/vocabulario.ts`), e é por isso que este arquivo mede o que o
- * operador VÊ: o botão que dispara a mesma rota que a fila já usava.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

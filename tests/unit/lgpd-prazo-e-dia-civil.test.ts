@@ -1,42 +1,3 @@
-/**
- * `lgpd_requests.due_at` é um DIA CIVIL — e todo mundo precisa lê-lo como dia.
- *
- * ═══ O QUE ESTE ARQUIVO SEGURA ═══
- *
- * Duas coisas, e as duas são do mesmo defeito:
- *
- * 1. **A régua.** `computeDueAt` devolve a meia-noite UTC do dia útil contado, e
- *    o prazo vai até o FIM desse dia. A coluna guarda esse dia; quem mostra,
- *    compara ou conta tem de ler ESSE dia. As funções `diaDoPrazo`,
- *    `diasDeAtraso`, `diasAtePrazo` e `prazoEmBr` são o caminho único, e elas
- *    não recebem fuso nenhum justamente porque não devem receber.
- *
- * 2. **A lista de consumidores.** A varredura do fim do arquivo não pergunta
- *    "este arquivo passa pelo helper?" (isso é o segundo bloco) — ela pergunta
- *    "existe algum arquivo que leia `due_at` sem estar na lista?". A lista tem
- *    duas partes: quem já lê pelo helper, e a DÍVIDA CONGELADA com o motivo
- *    escrito por entrada. Nas duas, casar é por ARQUIVO e nunca por linha, para
- *    que um rebase alheio não acerte o vermelho; entrada que deixa de casar é
- *    vermelho pedindo remoção — a lista só encolhe.
- *
- *    É a mesma forma das catracas que a casa já aceita (`DIVIDA_CONGELADA` no
- *    guardião de espanhol, `DADO_DO_OPERADOR_CONGELADO` no #1867): a dívida fica
- *    nomeada e some por entrada, não por esquecimento.
- *
- * ═══ POR QUE A REGRA É "DIA CIVIL" E NÃO "INSTANTE" ═══
- *
- * O prazo não é um instante: é o último dia útil que o titular pode esperar. Guardá-lo
- * como instante obriga quem lê a escolher um fuso — e qualquer escolha errada
- * desloca a etiqueta um dia. O engine já conta em dias (`computeDueAt`), já pula
- * feriado do PAÍS da organização (`perfilDoPais(...).calendario.feriados`), e a
- * escrita tem UM escritor só (`lib/lgpd/repository.ts`). Com isso a convenção é
- * verificável, e este arquivo a verifica.
- *
- * Medido (Este arquivo, `lib/lgpd/sla.ts`): pedido recebido em 2026-09-14 com
- * D+15 => `due_at = 2026-10-05T00:00:00.000Z`. Em São Paulo, o mesmo instante é
- * 04/10/2026 21:00 — o dia ANTERIOR ao prazo contado, com uma hora que não
- * significa nada. Ver o cenário "o dia do prazo não é atraso" abaixo.
- */
 
 import { readFileSync, readdirSync, statSync, type Dirent } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -196,10 +157,6 @@ describe("valor ilegível nunca vira atraso nem deadline inventado", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// O BALDE DA LINHA — o defeito visto pelo lado de quem prioriza trabalho
-// ---------------------------------------------------------------------------
-
 describe("o balde de SLA da linha não acende antes do prazo", () => {
   const recebido = "2026-09-14T12:00:00.000Z";
   const prazo = computeDueAt(d("2026-09-14"), 15).toISOString(); // 2026-10-05T00:00:00Z
@@ -236,10 +193,6 @@ describe("o balde de SLA da linha não acende antes do prazo", () => {
     expect(computeSlaBucket(null, recebido, new Date("2026-12-01T00:00:00.000Z"))).toBe("ok");
   });
 });
-
-// ---------------------------------------------------------------------------
-// O PAINEL DA PLATAFORMA — o selo e a contagem leem o MESMO dia
-// ---------------------------------------------------------------------------
 
 describe("o selo do painel e o balde da organização viram no mesmo instante", () => {
   const recebido = "2026-09-14T12:00:00.000Z";
@@ -279,9 +232,6 @@ describe("o selo do painel e o balde da organização viram no mesmo instante", 
   });
 
   it("os dois selos nunca discordam sobre 'vencido', em 97 horas de relógio", () => {
-    // A propriedade que motivou trazer `computeRiskLevel` para `balde-de-sla.ts`:
-    // os dois baldes classificam o mesmo `due_at`, então não podem discordar
-    // sobre a única coisa que os dois dizem — se o prazo passou.
     for (let h = -48; h <= 48; h += 1) {
       const agora = new Date(new Date(prazo).getTime() + h * 3_600_000);
       const overdueOrg = computeSlaBucket(prazo, recebido, agora) === "overdue";
@@ -335,10 +285,6 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
   });
 
   it("a última hora do dia do prazo não contradiz o selo (21:00 a 21:59 de São Paulo)", () => {
-    // O defeito que o mantenedor apontou ao revisar o #2168: nesta hora a linha
-    // dizia "0h restantes" enquanto o selo já dizia "Vencido". As duas âncoras
-    // viram no mesmo instante (o fim do dia guardado); a hora de "0h" vinha do
-    // `Math.trunc`, que leva (-1h, 0] a zero.
     for (const minuto of [0, 1, 15, 30, 45, 59]) {
       const instante = new Date(Date.UTC(2026, 9, 6, 0, minuto, 30));
       expect(emSaoPaulo(instante)).toBe("2026-10-05");
@@ -388,9 +334,6 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
   });
 
   it("o tradutor injetado é usado, com a frase como literal", () => {
-    // O guardião de espanhol varre `lib/` atrás de `t("literal")`, então a frase
-    // precisa continuar literal aqui dentro — e o teste prova que ela chega ao
-    // tradutor, e não que alguém embrulhou a chamada por cima.
     const chamada: string[] = [];
     const coletor = (texto: string) => {
       chamada.push(texto);
@@ -402,21 +345,11 @@ describe("a coluna 'Vence em' conta até o FIM do dia, não até a meia-noite UT
   });
 });
 
-// ---------------------------------------------------------------------------
-// A COLUNA "VENCE EM" DA LISTA DA ORGANIZAÇÃO
-// ---------------------------------------------------------------------------
-
 describe("o rótulo da lista da organização mede até o FIM do dia do prazo", () => {
   const recebido = "2026-09-14T12:00:00.000Z";
   const prazo = computeDueAt(d("2026-09-14"), 15).toISOString(); // 2026-10-05T00:00:00Z
   const t = (texto: string) => texto;
 
-  /**
-   * O rótulo de HOJE, copiado na letra de `RequestsTable.tsx` na `main` — só para
-   * a MEDIÇÃO do defeito. Nenhum caso abaixo afirma sobre esta função: o que se
-   * mede é `distanciaDoPrazo`, a que a tela chama. Um teste que reescreve a
-   * fórmula mede a si mesmo (foi o achado da revisão do #2170).
-   */
   const rotuloAntigo = (agora: Date): string => {
     const diffMs = new Date(prazo).getTime() - agora.getTime();
     if (diffMs < 0) {
@@ -454,9 +387,6 @@ describe("o rótulo da lista da organização mede até o FIM do dia do prazo", 
   it("a virada do atraso é a mesma do selo, inclusive no instante exato do fim", () => {
     const fim = fimDoPrazo(prazo)!; // 2026-10-06T00:00:00Z, 05/10 21:00 em São Paulo
     expect(emSaoPaulo(fim)).toBe("2026-10-05");
-    // No instante exato do fim: `diasDeAtraso` já é 1 (o dia civil virou), e o
-    // rótulo tem de acompanhar — é o mesmo milissegundo que a contagem da
-    // plataforma documenta.
     expect(distanciaDoPrazo(prazo, t, fim).label).toBe("overdue today");
     expect(diasDeAtraso(prazo, fim)).toBe(1);
     expect(computeRiskLevel(prazo, recebido, fim)).toBe("expired");
@@ -515,9 +445,6 @@ describe("a barra do prazo das telas de detalhe lê o fim do dia, não a meia-no
   const progressoNovo = (agora: Date): number => progressoDoPrazo(recebido, prazo, agora);
 
   it("fimDoPrazo é a meia-noite UTC do dia seguinte ao guardado", () => {
-    // A âncora que os quatro consumidores passaram a compartilhar. Sem asserção
-    // direta, um `+ DIA_MS` trocado por outra coisa só apareceria por acidente,
-    // via algum consumidor — e este é o primitivo, então ele se testa aqui.
     expect(fimDoPrazo(prazo)?.toISOString()).toBe("2026-10-06T00:00:00.000Z");
     // em São Paulo isso é o FIM do dia 05 — 21:00 —, e é o eixo do motor:
     expect(emSaoPaulo(fimDoPrazo(prazo)!)).toBe("2026-10-05");
@@ -548,9 +475,6 @@ describe("a barra do prazo das telas de detalhe lê o fim do dia, não a meia-no
   });
 
   it("a contagem em dias é a MESMA que o resto do módulo usa", () => {
-    // As duas cópias divergiam entre si: a da organização usava
-    // `differenceInDays(dueAt, now)` e a da administração `Math.floor(ms/DIA)`.
-    // Medido: em 92 de 169 horas elas diziam coisas DIFERENTES.
     const manhaDoPrazo = new Date("2026-10-05T12:00:00.000Z"); // 09:00 do dia do prazo
     const cópiaAdminAntiga = Math.floor(
       (new Date(prazo).getTime() - manhaDoPrazo.getTime()) / DIA_MS,
@@ -562,12 +486,6 @@ describe("a barra do prazo das telas de detalhe lê o fim do dia, não a meia-no
   });
 
   it("na véspera à noite o módulo diz 'vence hoje' — é o eixo UTC, e é de propósito", () => {
-    // 04/10 22:00 em São Paulo = 05/10 01:00Z: o dia civil do prazo JÁ começou no
-    // eixo em que o motor conta. A cópia da administração dizia "1d em atraso"
-    // aqui; a da organização já dizia "vence hoje".
-    //
-    // Não é deste recorte: as três superfícies leem o mesmo dia civil, e ele
-    // começa às 21h de São Paulo. Mudar isso é mudar `computeDueAt`.
     const vesperaNoite = new Date("2026-10-05T01:00:00.000Z");
     expect(emSaoPaulo(vesperaNoite)).toBe("2026-10-04");
     const cópiaAdminAntiga = Math.floor(
@@ -578,11 +496,6 @@ describe("a barra do prazo das telas de detalhe lê o fim do dia, não a meia-no
   });
 
   it("as DUAS cópias usam a mesma régua — a divergência de 92 horas não volta", () => {
-    // Este caso é de FONTE, e não de comportamento, de propósito: depois do
-    // conserto as duas cópias chamam o mesmo helper, então comparar os dois
-    // resultados seria comparar um valor com ele mesmo — um teste que sempre
-    // passa, que é o defeito que a casa chama de pior. O que pode regredir é cada
-    // cópia voltar a fazer a conta por conta própria.
     for (const arquivo of [
       "app/app/lgpd/requests/[id]/SlaTimeline.tsx",
       "app/admin/(protected)/lgpd/requests/[id]/_client.tsx",
@@ -611,10 +524,6 @@ describe("a barra do prazo das telas de detalhe lê o fim do dia, não a meia-no
     expect(new Date(prazo).getTime() < depois.getTime()).toBe(true); // o predicado antigo
   });
 });
-
-// ---------------------------------------------------------------------------
-// O KPI E O ALERTA DO PAINEL DA INSTALAÇÃO — janela de 5 dias e "vencida"
-// ---------------------------------------------------------------------------
 
 describe("a janela de 5 dias do painel conta até o FIM do dia do prazo", () => {
   const agora = new Date("2026-10-03T12:00:00.000Z"); // 03/10 09:00 em São Paulo
@@ -673,9 +582,6 @@ describe("o alerta 'vencida' do painel vira junto com o selo", () => {
   });
 
   it("a divergência é o dia inteiro do prazo, minuto a minuto", () => {
-    // Primeiro e último minuto em que a rota antiga dizia "vencida" com o prazo
-    // ainda por expirar. O intervalo, e não a contagem de amostras: medir de hora
-    // em hora dá 23 amostras para um intervalo de ~24 h.
     let primeiro: Date | null = null;
     let ultimo: Date | null = null;
     const de = new Date(prazo.getTime() - 3 * DIA_MS).getTime();
@@ -701,10 +607,6 @@ describe("o alerta 'vencida' do painel vira junto com o selo", () => {
   });
 
   it("a rota filtra `due_at` só pelo corte da janela, e não lê o instante dele", () => {
-    // Os casos acima provam o HELPER; este prova que a ROTA o usa. Sem ele,
-    // devolver o KPI ou a lista de alertas a `Date.now() + 5 dias`, ou o
-    // "vencida" a `Date.parse(row.due_at) < now`, passava verde (medido na triagem
-    // do #2179). KPI e alertas usam o MESMO corte com o MESMO operador.
     const fonte = codigoSemComentario("app/api/v1/admin/dashboard/kpis/route.ts");
     const filtros = fonte.match(/\.(?:lt|lte|gt|gte|eq)\(\s*"due_at"[^)]*\)/g) ?? [];
     expect(filtros).toEqual(['.lte("due_at", corteDeRisco)', '.lte("due_at", corteDeRisco)']);
@@ -713,9 +615,6 @@ describe("o alerta 'vencida' do painel vira junto com o selo", () => {
   });
 
   it("o texto do alerta carrega o DIA guardado, e não o fuso do processo", () => {
-    // A rota imprimia `new Date(due_at).toLocaleDateString("pt-BR")`, que depende
-    // do fuso do PROCESSO: medido, 05/10 num servidor em UTC e 04/10 numa máquina
-    // em São Paulo, para o mesmo `due_at`.
     expect(prazoEmBr(prazoIso)).toBe("05/10/2026");
     const dependenteDoFuso = new Intl.DateTimeFormat("pt-BR", {
       timeZone: "America/Sao_Paulo",
@@ -727,35 +626,16 @@ describe("o alerta 'vencida' do painel vira junto com o selo", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// A LISTA DE CONSUMIDORES — a parte que impede a classe de voltar
-// ---------------------------------------------------------------------------
-
 /** Raízes onde `due_at` pode aparecer; o resto do produto não tem SLA de LGPD. */
 const AREAS = [
   "lib/lgpd",
-  // A ferramenta MCP de privacidade LISTA `due_at`. Esta linha era
-  // `app/api/mcp/tools` — uma pasta que não existe no repositório — e a raiz de
-  // verdade (`lib/mcp/tools`) ficava fora da varredura: um consumidor novo ali
-  // passava sem entrar em lista nenhuma. Ver o teste "toda raiz de AREAS
-  // existe" logo abaixo, que é o dente desta armadilha.
   "lib/mcp/tools",
-  // Os hooks de tela RECEBEM a coluna e a repassam sem formatar. Já estavam
-  // nomeados em `REPASSA_O_VALOR`, mas a lista só é aplicada a quem a varredura
-  // encontra — e sem a raiz aqui, os dois ficavam de fora do teste que a alimenta.
   "hooks",
   "app/api/v1/lgpd",
   "app/app/lgpd",
   "app/admin/(protected)/lgpd",
-  // O painel da plataforma lê o mesmo `due_at` por outra porta: a API de
-  // administração, o cron do alarme e a tabela de `components/admin`. Fora
-  // daqui, `computeRiskLevel` marcava "Vencido" na véspera sem lista nenhuma.
   "app/api/v1/admin",
   "app/api/v1/cron",
-  // Os webhooks da Nuvemshop GRAVAM `due_at` (o motor devolve o dia) e o
-  // repassam em `p_metadata`: são escritores, sem leitura de rótulo — mas estão
-  // na lista pelo mesmo motivo dos outros escritores, que um deles não passe a
-  // formatar com fuso amanhã.
   "app/api/v1/webhooks",
   "components/admin",
   // `scripts/` (as seeds do e2e) fica DE PROPÓSITO de fora: o #2100 mediu que
@@ -805,35 +685,18 @@ function leDueAt(arquivo: string): string[] {
     .map((l) => `${l.linha}: ${l.texto.trim()}`);
 }
 
-/**
- * O arquivo SEM COMENTÁRIOS.
- *
- * Existe porque este módulo escreve o defeito antigo por extenso nos cabeçalhos
- * — e um gate que caçasse `Math.round(... / 86_400_000` no fonte inteiro
- * reprovaria o próprio comentário que explica por que ele saiu. Caçar em
- * comentário é como o gate de espanhol caiu na armadilha que `vitest.cercas.ts`
- * documenta: a régua precisa do código, não da prosa sobre o código.
- */
 function codigoSemComentario(arquivo: string): string {
   return readFileSync(join(RAIZ, arquivo), "utf8")
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .replace(/(^|[^:])\/\/[^\n]*/g, "$1 ");
 }
 
-/**
- * Quem JÁ lê pelo helper. Entrar aqui é a forma de o código passar: casar é por
- * arquivo e a presença do import é conferida no teste do dente.
- */
 const LEEM_PELO_HELPER: readonly string[] = [
   "lib/lgpd/sla.ts",
   "lib/lgpd/sla-alarm.ts",
   "lib/lgpd/balde-de-sla.ts",
   "lib/lgpd/contagem-do-prazo.ts",
   "lib/lgpd/repository.ts",
-  // A rota do art. 12.º sabe comparar dois prazos sem ler instante: o vencimento
-  // novo e o `due_at` que a linha já prometia são comparados por DIA CIVIL
-  // (`diaDoPrazo`), e o valor gravado volta à meia-noite UTC do dia novo. Foi
-  // esta troca que tirou a rota da dívida congelada (#2342).
   "app/api/v1/lgpd/requests/[id]/art12/route.ts",
   "app/api/v1/lgpd/requests/route.ts",
   "app/api/v1/admin/lgpd/requests/route.ts",
@@ -845,10 +708,6 @@ const LEEM_PELO_HELPER: readonly string[] = [
   "app/api/v1/admin/dashboard/kpis/route.ts",
 ];
 
-/**
- * Quem só REPASSA o valor, sem mostrar nem comparar. A coluna é dada de máquina
- * aqui — sair como foi guardado é o comportamento certo, e mexer seria pior.
- */
 const REPASSA_O_VALOR: readonly string[] = [
   "lib/lgpd/types.ts",
   "lib/database.types.ts",
@@ -864,40 +723,8 @@ const REPASSA_O_VALOR: readonly string[] = [
   "app/api/v1/cron/lgpd-sla-watcher/route.ts",
 ];
 
-/**
- * DÍVIDA CONGELADA — quem ainda redesenha o instante com fuso ou o compara em
- * milissegundos, e por quê. Cada entrada carrega o motivo escrito; entrada que
- * deixa de casar é vermelho pedindo remoção.
- *
- * ═══ HOJE: VAZIA — e vazia é o estado que a lista quer (#2342) ═══
- *
- * Ela nasceu com uma entrada só (#2101). Chegou a sete, foi a zero no recorte do
- * `admin/dashboard/kpis`, e voltou a uma com a rota do art. 12.º, que comparava
- * dois prazos em milissegundos. A rota passou a comparar os dois prazos pelo
- * helper do dia (`diaDoPrazo`) e a gravar a meia-noite UTC do dia novo: a
- * entrada saiu, e a lista voltou a zero. Cada linha que sai é uma superfície que
- * passou a ler o dia pelo helper.
- *
- * **Lista vazia não é "o gate sumiu".** Os dois casos que a usam continuam valendo:
- * arquivo que lê `due_at` sem estar em nenhuma das três listas é vermelho, e um
- * arquivo em duas listas também. A varredura e a partição seguem de pé — lista
- * que enche de volta volta a ser medida — e é por isso que este bloco fica aqui
- * em vez de ser apagado.
- */
 const DIVIDA_CONGELADA: ReadonlyArray<{ arquivo: string; motivo: string }> = [];
 
-/**
- * Os módulos que DETÊM a leitura do dia. Estar na lista só vale se o arquivo
- * **importar** um deles — não basta citar o nome.
- *
- * A distinção não é preciosismo: a primeira versão deste gate procurava o NOME
- * da função, e a sabotagem de apagar só a linha do `import` passou verde. O nome
- * continuava no arquivo porque a chamada continua lá — quem apagou o import
- * deixou um arquivo que nem compila, e um gate que não vê isso é o "gate que
- * devolve verde" que a casa chama de pior defeito. `pnpm typecheck` pegaria a
- * sabotagem; o gate precisa pegar sozinho, porque é ele que existe para vigiar a
- * leitura quando ninguém está olhando o compilador.
- */
 const MODULOS_QUE_LEEM_O_DIA = [
   "@/lib/lgpd/sla",
   "@/lib/lgpd/balde-de-sla",
@@ -938,12 +765,6 @@ describe("nenhum consumidor de due_at nasce fora da lista", () => {
   });
 
   it("toda raiz de AREAS existe — a varredura não pode olhar para uma pasta que não existe", () => {
-    // Motivo: a lista apontava `app/api/mcp/tools`, que não existe, enquanto a
-    // pasta real das ferramentas MCP é `lib/mcp/tools`. Raiz morta não dá
-    // vermelho nenhum: `arquivosDaArea` engole o erro do `readdirSync`, devolve
-    // vazio, e uma varredura certa sobre a lista errada continua parecendo um
-    // gate verde. Este caso existe para que a próxima raiz que sumir do repo
-    // seja ruído aqui, e não um consumidor silenciosamente fora da rede.
     const raizInexistente = AREAS.filter((area) => {
       try {
         return !statSync(join(RAIZ, area)).isDirectory();
@@ -955,13 +776,6 @@ describe("nenhum consumidor de due_at nasce fora da lista", () => {
   });
 
   it("um arquivo está em UMA lista só — as três são partição, não camadas", () => {
-    // Este caso nasceu de um defeito real: no #2169 a tela de detalhe da
-    // organização entrou em `LEEM_PELO_HELPER` e NÃO saiu da `DIVIDA_CONGELADA`.
-    // O arquivo ficou ao mesmo tempo "consertado" e "devendo", e nada aqui
-    // reprovou — a lista é que estava mentindo, e foi o mantenedor que viu.
-    //
-    // A partição é o que faz "a lista só encolhe" valer: sem ela, mover uma
-    // entrada entre listas vira acrescentar em uma e esquecer a outra.
     const donos = new Map<string, string[]>();
     const registrar = (arquivo: string, lista: string) => {
       donos.set(arquivo, [...(donos.get(arquivo) ?? []), lista]);
@@ -980,13 +794,7 @@ describe("nenhum consumidor de due_at nasce fora da lista", () => {
   });
 
   it("quem entra em LEEM_PELO_HELPER IMPORTa um leitor de dia de verdade (dente do gate)", () => {
-    // Este é o teste que fica VERMELHO quando alguém volta a usar `new
-    // Date(due_at)` com fuso, OU quando apaga o import e deixa a chamada órfã.
-    // Nos dois casos o nome da função continua no arquivo; só o `from` some.
     for (const arquivo of LEEM_PELO_HELPER) {
-      // `sla.ts` É o leitor; ele não se importa. A exceção fica escrita e nomeada
-      // em vez de silenciosa, porque uma exceção muda de "quem?" para "ele se
-      // importa?" no dia em que o dono do módulo sai dali.
       if (arquivo === "lib/lgpd/sla.ts") continue;
       const fonte = readFileSync(join(RAIZ, arquivo), "utf8");
       expect(
@@ -997,14 +805,6 @@ describe("nenhum consumidor de due_at nasce fora da lista", () => {
     }
   });
 
-  /**
-   * A SABOTAGEM, escrita como asserção.
-   *
-   * O teste acima só pega quem APAGA o import. Este pega quem mantém o import e
-   * volta a usar o instante ao lado dele — que é a forma do conserto regredir na
-   * prática. As duas expressões abaixo são literalmente as que a versão anterior
-   * usava, e o par `(arquivo, padrão)` é o que a sabotagem mede.
-   */
   it("nenhum consumidor corrigido volta a formatar ou comparar due_at em ms (sabotagem)", () => {
     const armadilhas: Array<[string, RegExp, string]> = [
       [

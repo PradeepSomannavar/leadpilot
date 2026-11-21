@@ -1,21 +1,3 @@
-/**
- * `crm_list_appointments` COMO PORTA DE INTEGRAÇÃO (issue #1744).
- *
- * ## A fronteira
- *
- * `agenda-lista-por-periodo-e-cursor.test.ts` mede a REGRA em
- * `lib/agenda/consulta.ts`. Aqui se mede o que a FERRAMENTA acrescenta por cima
- * dela: o repasse dos parâmetros novos, o formato do que um calendário externo
- * lê (contato, atendente, tipo, local, vínculos) e a face de cada recusa.
- *
- * A coleta fica mockada de propósito — as duas suítes medindo a mesma coisa
- * seria a terceira lista da qual o repo avisa.
- *
- * ⚠️ O NOME DO ATENDENTE NÃO É MOCKADO: ele passa pelo helper de verdade
- * (`lib/users/nome-do-atendente.ts`), que é a regra de exposição de responsável. Se
- * alguém trocar o helper por uma montagem de nome à mão, este arquivo cai — e
- * se a exposição alargar além do `full_name`, a asserção de não-vazamento cai.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -34,11 +16,6 @@ const { crmListAppointments } = await import("@/lib/mcp/tools/agendamento");
 const DONO = "11111111-1111-4111-8111-111111111111";
 const CONTATO = "22222222-2222-4222-8222-222222222222";
 
-/**
- * O client do agente É o do admin no MCP — e é nele que o helper de nomes lê
- * `user_metadata.full_name`. Aqui se reproduz só essa superfície: o resto da
- * lista está mockado.
- */
 const ctx: McpContext = {
   organizationId: "org-1",
   role: "agent",
@@ -52,9 +29,6 @@ const ctx: McpContext = {
         eq: () => ({ in: async () => ({ data: [{ user_id: DONO }], error: null }) }),
       }),
     }),
-    // O nome vem de UMA consulta a `fn_nomes_dos_membros` (#4326, fatia 3). A
-    // linha traz e-mail e nada de telefone, e a resposta NUNCA pode expor o
-    // e-mail: quem recorta é a tool.
     rpc: async (funcao: string, args: { p_org: string; p_ids: string[] }) => {
       if (funcao !== "fn_nomes_dos_membros") return { data: null, error: { message: "rpc inesperado" } };
       return {
@@ -126,9 +100,6 @@ describe("os parâmetros novos chegam à regra", () => {
   });
 
   it("⭐ o campo `dia` diz que o dia é do fuso da ORGANIZAÇÃO", () => {
-    // A issue aceitava dois caminhos — trocar o corte OU avisar na descrição.
-    // Aqui se fazem os DOIS: o corte mudou (medido na outra suíte) e a
-    // descrição não deixa ninguém de surpresa.
     const dia = crmListAppointments.inputSchema.dia as unknown as { description?: string };
     expect(dia.description ?? "").toMatch(/organization's time zone/i);
     expect(dia.description ?? "").toContain("YYYY-MM-DD");

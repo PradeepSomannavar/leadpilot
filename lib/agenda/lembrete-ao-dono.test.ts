@@ -1,10 +1,3 @@
-/**
- * O lembrete ao dono: a régua de envio, sem banco e sem rede.
- *
- * O mundo é um fake que guarda as entregas com a MESMA chave única do banco
- * (compromisso, destino, degrau, início) — é ela que garante "sem aviso em
- * dobro", e o teste a exercita com duas rodadas seguidas.
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { CanalDoAviso, DecisaoDePacing } from "@/lib/escalacao/aviso-ao-suporte";

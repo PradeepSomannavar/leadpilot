@@ -1,17 +1,3 @@
-/**
- * Marcar NÃO é confirmar, e a tool tem que dizer isso ao modelo.
- *
- * O defeito: num tipo com `requires_confirmation`, o handler cria o compromisso
- * em `pending` — o horário fica reservado, mas alguém da equipe ainda precisa
- * aprovar. A única pista disso era `status: "pending"` enterrado dentro de
- * `compromisso`, enquanto a DESCRIÇÃO da tool dizia "o cliente conta com ele" e
- * o bloco de sistema da agenda mandava dizer que está confirmado depois de
- * marcar. O produto ensinava o modelo a afirmar uma confirmação que ninguém deu.
- *
- * O caso que mais importa é o terceiro: os dois "pending" deste retorno são
- * coisas DIFERENTES com o mesmo nome (`status` do compromisso, `meeting_state`
- * do link do Meet). Confundi-los daria o aviso errado.
- */
 import { describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({ marcar: vi.fn(), tipoPorSlug: vi.fn() }));

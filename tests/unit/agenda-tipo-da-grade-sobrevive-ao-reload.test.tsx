@@ -1,43 +1,3 @@
-/**
- * #1657 — O TIPO ESCOLHIDO NA GRADE SOBREVIVE AO F5.
- *
- * ─── O defeito ───────────────────────────────────────────────────────────
- *
- * Escolher "Avaliação" na grade era `useState` puro: a escolha morria no
- * recarregamento e a tela voltava ao primeiro tipo em ordem alfabética
- * ("Atendimento"). Quem recarregava via OUTRA agenda — e, se o primeiro tipo
- * não tivesse jornada publicada, via a grade inteira dizer "a jornada de
- * atendimento ainda não foi publicada". Evidência na issue: runs 36061761510
- * e 36164033754, achadas enquanto se investigava o e2e intermitente do arraste
- * (#1656): o aviso nascia entre duas leituras de bounding box e a distância
- * vertical "mudava" 42px sem a tela se mexer.
- *
- * ─── Por que estes casos ─────────────────────────────────────────────────
- *
- * O conserto é a URL (`?tipo=`), no mesmo formato do `?id=` da Inbox (#1629),
- * e ele tem DUAS metades que podem quebrar separadamente:
- *
- *   1. LER — abrir `/app/agenda?tipo=X` tem de pintar X, e não o primeiro.
- *      É o caso do F5 E o deep link aberto em outra aba: são o MESMO caminho,
- *      uma montagem nova com a query na mão.
- *   2. GRAVAR — clicar num tipo tem de deixar `?tipo=` na barra de endereço,
- *      senão a montagem seguinte não tem o que ler.
- *
- * E duas bordas que o conserto poderia abrir:
- *
- *   • sem escolha nenhuma, o padrão de antes (primeiro tipo) continua sendo o
- *     padrão — a URL vazia não pode virar tipo nenhum;
- *   • `?tipo=` apontando para um tipo que foi desativado cai no primeiro, como
- *     sempre, em vez de deixar a tela sem tipo (`null`) e sem botão de marcar.
- *
- * O terceiro caso fecha o buraco que o conserto deixaria aberto: fechar o
- * detalhe de um compromisso fazia `router.replace("/app/agenda")`, apagando
- * TODA a query — inclusive o tipo escolhido minutos antes.
- *
- * A medição dos horários não é conforto: o critério da issue é que, depois do
- * reload, "os horários pedidos são os daquele tipo". Pedir os horários do
- * primeiro tipo é exatamente como este defeito se manifesta na tela.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -62,12 +22,6 @@ beforeAll(() => {
   });
 });
 
-/**
- * A URL é o estado que este arquivo mede, então ela é REAL: `useSearchParams`
- * lê `window.location` e `router.replace` grava por ali também. Um mock que
- * devolvesse uma query fixa provaria o leitor sem provar a escrita — e a
- * escrita é metade do defeito.
- */
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     replace: (url: string) => window.history.replaceState(null, "", url),
@@ -94,14 +48,6 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
 });
 
-/**
- * OS PEDIDOS DE HORÁRIO, na ordem em que a tela os faz.
- *
- * O hook é a fronteira com a rede, e o critério da issue é sobre ele: depois do
- * reload os horários pedidos são os do TIPO ESCOLHIDO. Guardar os argumentos é
- * a única forma de asseverar isto sem rota nem servidor — o valor do tipo na
- * tela pode estar certo enquanto a grade pede a disponibilidade de outro.
- */
 const pedidos = vi.hoisted(
   () => [] as Array<{ event_type_id: string } | null>,
 );
@@ -142,13 +88,6 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
   }),
 }));
 
-/**
- * O DETALHE VIRA UM BOTÃO. Ele é renderizado dentro da tela e é o componente
- * que fecha com `router.replace("/app/agenda")` — o gesto que apagava a query
- * inteira junto com o tipo. Substituí-lo por um botão deixa esse caminho
- * montável sem rede: o que se mede aqui é a URL que o fecho deixa para trás,
- * não o conteúdo do detalhe.
- */
 vi.mock("@/components/agenda/DetalheDoCompromisso", () => ({
   DetalheDoCompromisso: ({ id, onClose }: { id: string | null; onClose: () => void }) =>
     id ? (
@@ -224,9 +163,6 @@ describe("o tipo escolhido na grade sobrevive ao reload", () => {
     montar();
     expect(botaoDoTipo("tipo-1")).toHaveAttribute("aria-pressed", "true");
     expect(botaoDoTipo("tipo-2")).toHaveAttribute("aria-pressed", "false");
-    // E o padrão é quem a grade pergunta: o primeiro tipo, como sempre. A
-    // primeira chamada do hook vem do painel ainda fechado (`null`); quem
-    // decide a disponibilidade pedida é a da grade.
     const consultas = pedidos.filter((p): p is { event_type_id: string } => p !== null);
     expect(consultas).toHaveLength(1);
     expect(consultas[0]!.event_type_id).toBe("tipo-1");
@@ -285,10 +221,6 @@ describe("o tipo escolhido na grade sobrevive ao reload", () => {
     expect(window.location.search).toContain("tipo=tipo-2");
   });
 
-  // O caso acima parte de uma URL montada à mão, com os dois parâmetros. A
-  // jornada real é outra: o tipo está na URL, a pessoa TOCA NUM CARD da grade,
-  // e é o `router.push` do card que monta a URL do detalhe. Enquanto ele
-  // montava só `?compromisso=`, o fecho não tinha tipo nenhum para manter.
   it("abrir um compromisso pelo card da grade e fechar mantém o tipo", () => {
     compromissosDaGrade.push({
       id: "c1",

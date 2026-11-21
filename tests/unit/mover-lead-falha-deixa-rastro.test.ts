@@ -1,15 +1,3 @@
-/**
- * A recusa do `move_lead` deixa rastro na trilha da inscrição.
- *
- * Antes, a falha do motor era só `logger.warn("followup_move_lead_failed")`:
- * quem montava o fluxo via o fim "concluído" sem saber que o card continuava
- * aberto. Agora o `catch` insere `move_lead_failed` — com chave própria para o
- * replay não duplicar e com registro à prova de falha do próprio registro.
- *
- * Molde: `tests/unit/nos-de-acao-do-followup-2065.test.ts` (o claim drena a
- * fila, o evento do passo é a trava). Aqui o dublê grava também a
- * `idempotency_key`, que é o que estes casos conferem.
- */
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@/lib/api/types";

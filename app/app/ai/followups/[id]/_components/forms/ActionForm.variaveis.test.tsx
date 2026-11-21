@@ -1,9 +1,3 @@
-/**
- * O passo "modelo de mensagem" mostra, para um modelo aprovado COM variável, de
- * onde sai cada `{{n}}` — e o que a pessoa escolhe chega ao grafo. Sem esta
- * tela, o mapa só existiria escrito à mão no banco (invariante 6: configuração
- * com superfície).
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";

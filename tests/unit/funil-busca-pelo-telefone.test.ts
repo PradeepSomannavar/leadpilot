@@ -1,10 +1,3 @@
-/**
- * A busca do funil acha o card pelo telefone do contato (#3669, fatia 2a).
- *
- * O telefone é gravado como "+5511999998888" e a pessoa digita como lê:
- * "(11) 99999-8888". Busca feita só de dígitos e pontuação compara por dígitos;
- * busca com letra segue sendo texto, senão "Pedido 2" casaria todo telefone.
- */
 import { describe, expect, it } from "vitest";
 
 import { applyFilters } from "@/lib/kanban/filters";

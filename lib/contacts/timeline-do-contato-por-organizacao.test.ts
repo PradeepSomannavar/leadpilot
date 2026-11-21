@@ -4,33 +4,6 @@ import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { GET } from "@/app/api/v1/contacts/[id]/timeline/route";
 
-/**
- * A TIMELINE DO CONTATO TAMBÉM DIZ DE QUAL EMPRESA É (#4324).
- *
- * ─── O que ficou de fora no conserto do dossiê do negócio ──────────────────
- *
- * A rota do negócio passou a levar `organization_id` no filtro (PR #4332) e a
- * do contato ficou como estava: lia `organization_id` do contato
- * (`route.ts:71-75`), usava o valor só para enfeitar o nome do ator
- * (`comNomeDoAtor`, `:148`) e mandava as duas consultas de
- * `crm_lead_activities` sem dizer a empresa. A issue #4324 cita as duas rotas
- * no mesmo parágrafo; esta é a metade que sobrou.
- *
- * ─── Por que duas empresas, e não uma ──────────────────────────────────────
- *
- * `contact_id` e `lead_id` são únicos por instalação, então uma instalação
- * correta nunca tem atividade de OUTRA empresa apontando para este contato —
- * hoje. O que este teste prende é o dia em que tiver: o gatilho
- * `trg_validate_activity_lead_org` confere a organização do LEAD, não a do
- * CONTATO, e um `contact_id` cruzado (importação, fusão de fichas, escrita de
- * serviço) voltaria na tela como se fosse deste dossiê. O duble devolve a linha
- * intrusa DE PROPÓSITO: quem tem de descartá-la é a consulta.
- *
- * A asserção de FORMA (o filtro que a rota mandou) anda junto porque o plano é
- * a outra metade do defeito: sem `organization_id` a consulta não desce por
- * nenhum dos índices `(organization_id, …)` da tabela.
- */
-
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(async () => ({ idioma: "pt-BR" })) }));
 vi.mock("@/lib/users/nome-do-atendente", () => ({
@@ -88,11 +61,6 @@ const DO_IRMAO = atividade("00000000-0000-4000-8000-000000000005", "2026-11-09T1
 
 type Predicado = (linha: Linha) => boolean;
 
-/**
- * O duble do PostgREST: registra o filtro exato que a rota mandou E responde
- * como o banco responderia. Sem a segunda metade, um filtro só de forma
- * passaria verde mesmo que o dado intruso voltasse.
- */
 class ConsultaFalsa implements PromiseLike<{ data: Linha[]; error: null }> {
   private readonly filtros: Predicado[] = [];
   private readonly registro: Array<Record<string, unknown>>;

@@ -1,35 +1,3 @@
-/**
- * MEDIDOR DE HOPS DO INBOX — instrumentação SÓ DE TESTE (issue #2399).
- *
- * ─── O que ele mede, e por que nestes elos ─────────────────────────────────
- *
- * O e2e `encerramento-atendimento` falhou (run 37320609105) com pedidos que
- * NUNCA são cancelados (`passagens`, `draft-reply`) levando ~4s no servidor,
- * enquanto o controle aprovado (run 37329560310) fechava a MESMA rajada em
- * <300 ms. A causa não estava medida. Este medidor quebra cada requisição em
- * TRÊS elos, com a régua que o próprio browser expõe (Resource Timing):
- *
- *   elo 1 · fila+envio (browser)  = requestStart - startTime
- *   elo 2 · SERVIDOR (entrada da rota → consulta(s) ao banco → resposta)
- *                                 = responseStart - requestStart  ← o TTFB
- *   elo 3 · transferência         = responseEnd   - responseStart
- *
- * O elo 2 é o que a issue chama de "no servidor": ele só começa a contar quando
- * o socket ENVIOU e termina no primeiro byte. É onde a cadeia de auth
- * (`loadAuthUser` → `fn_user_role_in_org`) + as consultas da rota rodam.
- *
- * ─── O que ele NÃO mede ────────────────────────────────────────────────────
- *
- * O interior do servidor (rota vs banco) — o trace do Playwright não traz
- * perfil. O que dá para afirmar é se o TTFB EXPLICA ou não os ~4s; e a
- * CONTAGEM de GETs por endpoint, que é o outro lado da pergunta (se a rajada é
- * legítima). Medir além disso exigiria instrumentar produção.
- *
- * ─── Sem produção ──────────────────────────────────────────────────────────
- *
- * Nada aqui roda a menos que `E2E_MEDIR_HOPS=1` esteja no ambiente. Fora isso a
- * suíte é idêntica à de antes: o `iniciar` não anexa listener nenhum.
- */
 import { mkdirSync, writeFileSync } from "node:fs";
 
 import type { Page, Request } from "@playwright/test";
@@ -71,15 +39,6 @@ export class MedidorDeHops {
     this.ativo = true;
     const registrar = (r: Request, cancelado: boolean) => {
       const t = r.timing();
-      // Sem timing completo os campos vêm -1. Concluída assim é cache: não
-      // entra. CANCELADA assim é aborto antes do primeiro byte — exatamente o
-      // cancelamento da lista que a #2399 pergunta: entra, com tempos nulos,
-      // para contar em `get`/`cancelados` sem poluir as medianas.
-      //
-      // ⚠️ `startTime` é EPOCH (ms desde 1970) e TODO o resto é relativo a ele
-      // — somar/subtrair `startTime` de `requestStart` dava ~-1,7e12 (clamp em
-      // 0, coluna "tot" mentindo). Aqui cada elo é diferença de dois campos
-      // RELATIVOS, ou o próprio campo relativo.
       const temTiming = !!t && t.responseStart > 0 && t.responseEnd > 0;
       if (!temTiming && !cancelado) return;
       const url = new URL(r.url());

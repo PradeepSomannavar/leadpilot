@@ -66,9 +66,6 @@ Seu sistema precisa de ação.
   });
 
   it("para no próximo heading quando existe: testa com Não lançado que tem 1.1.0 seguinte", () => {
-    // O teste placebo original testava 1.0.0 (última seção, sem próxima).
-    // Agora testamos "Não lançado" que tem "1.1.0" como próxima seção.
-    // A sabotagem (end = lines.length) faria incluir "Botão de atualizar".
     const section = extractChangelogSection(CHANGELOG, "Não lançado");
     expect(section?.body).toContain("Sem novidades pendentes");
     expect(section?.body).not.toContain("Botão de atualizar pela própria tela.");
@@ -150,9 +147,6 @@ Node 22 é obrigatório.
 });
 
 describe("markdownParaTextoSimples", () => {
-  // Contra o CHANGELOG.md REAL, não um fixture inventado — o revisor apontou
-  // com razão que um fixture escrito por quem implementa evita justo os
-  // casos reais (negrito, crase, lista) que o changelog de verdade usa.
   const realChangelog = readFileSync(join(__dirname, "../../CHANGELOG.md"), "utf8");
 
   it("limpa negrito e crase do bloco de atenção real, sem sumir com o conteúdo", () => {

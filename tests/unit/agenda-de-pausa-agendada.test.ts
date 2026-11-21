@@ -1,47 +1,3 @@
-/**
- * A PAUSA AGENDADA EXISTE, RETOMA SOZINHA E NÃO ATROPELA O OPERADOR — issue #2388.
- *
- * ─── O que este arquivo mede, e por que ele NASCE VERMELHO ─────────────────
- *
- * Hoje só existe pausa MANUAL: um clique em `metadata.disabled` pela Central de
- * Conexões (rota `PATCH …/channel-sessions/[id]/disabled`, RPC
- * `fn_definir_canal_desativado` da migration 0545) e ninguém volta para retomar.
- * Nenhuma agenda, nenhum cron, nada que desfaça a pausa sozinho — a janela de
- * manutenção vira ou "alguém acorda às 3h para clicar" ou "um número pausado
- * até segunda ordem".
- *
- * Medição do red-before (base `origin/main` = ff92e0f98, 09/10/2026):
- *
- *     $ pnpm vitest run tests/unit/agenda-de-pausa-agendada.test.ts
- *     rc 1  (Failed to resolve import "@/lib/channels/agenda-de-pausa" e
- *            "@/app/api/v1/cron/channel-pause-scheduler/route" — nenhum dos
- *            dois existe: só há pausa manual, e nada retoma sozinho)
- *
- * Depois do fix, o MESMO arquivo: rc 0. Os dois números vão no corpo do PR.
- *
- * ─── Relógio INJETADO, nunca sleep ─────────────────────────────────────────
- *
- * `aplicarAgendas(db, agora)` recebe o instante de quem chama; a rota passa
- * `new Date()` e este arquivo passa instantes fixos. Nada aqui dorme nem depende
- * da hora em que a suíte roda — é o critério 2 da issue ("prova por teste do cron
- * com relógio injetado").
- *
- * ─── As três réguas de produto que os casos guardam ────────────────────────
- *
- *  1. Quem a agenda pausou é o que a agenda retoma (critério 3): um canal
- *     pausado MANUALMENTE durante a janela não é retomado no fim — a origem da
- *     pausa (`metadata.disabled_by`) é a régua, e ela nasce na RPC.
- *  2. A janela que passou inteira sem o cron rodar não pausa DEPOIS do fim
- *     (critério 4/1): pausar às 6h uma janela que ia das 3h às 5h seria pior
- *     que não pausar.
- *  3. Organização parada não é tocada (`idsDeOrgsParadas`): suspensa não gasta
- *     nem fala, e a cerca `cron-respeita-org-operante` exige o filtro real.
- *
- * E a borda do critério 7: a janela é montada a partir da HORA DE PAREDE no
- * fuso DA ORGANIZAÇÃO (lib/agenda/fuso), atravessando a virada de horário de
- * verão de São Paulo (2018-11-04) — o instante final tem de ser o daquele fuso,
- * e NUNCA o de ler a mesma hora como UTC (asserção de DESIGUALDADE explícita).
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -230,9 +186,6 @@ describe("channel-pause-scheduler — o cron aplica a janela", () => {
 
     expect(resumo.pausadas).toBe(1);
     expect(captura.rpc).toHaveLength(1);
-    // O cron chama a PEÇA em que a RPC da tela delega (`fn_definir_canal_desativado`
-    // continua com os mesmos três argumentos e origem `manual`): mesma escrita,
-    // um só caminho de estado.
     expect(captura.rpc[0]).toMatchObject({
       nome: "fn_definir_pausa_de_canal",
       p_org: ORG,

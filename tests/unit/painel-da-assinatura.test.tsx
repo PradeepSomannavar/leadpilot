@@ -1,8 +1,3 @@
-/**
- * /app/settings/billing com a cobrança ligada (spec da cobrança §9): o estado em
- * linguagem simples e o uso contra os limites. Só leitura na PR 2 — pagar,
- * trocar e cancelar chegam com o provedor (PR 3a).
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 

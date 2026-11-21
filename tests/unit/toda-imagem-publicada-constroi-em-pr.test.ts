@@ -1,40 +1,9 @@
-/**
- * TODA IMAGEM QUE O PRODUTO PUBLICA TEM DE SER CONSTRUÍDA EM PR.
- *
- * Em 20/09/2026 a quarta imagem do produto (`deskcomm-voice-agent`, do #677)
- * entrou na `main` sem NUNCA ter sido construída — e o `imagens-ok`, que é
- * check obrigatório, ficou VERDE. Só no primeiro build de verdade, já na
- * `main`, apareceu o defeito: a receita dela não copiava `patches/`, e o
- * `pnpm install` morria com ENOENT. A esteira de publicação ficou travada, e
- * travada ela leva junto qualquer hotfix.
- *
- * O MECANISMO, e é o que esta cerca existe para impedir:
- *
- *   `build-and-push` tem a matriz com TODAS as imagens, mas tem também
- *   `if: github.event_name != 'pull_request'` — em PR ele sai `skipped`.
- *
- *   Quem roda em PR é `imagem-do-app-sobe` (só `Dockerfile`) e
- *   `imagens-de-fundo-sobem` (só `worker` e `scheduler`), e os dois nomeiam a
- *   receita À MÃO. Uma imagem nova não entra em lista nenhuma sozinha.
- *
- * Então o conjunto "publicado" cresce com a matriz e o conjunto "construído em
- * PR" só cresce quando alguém lembra. Esta cerca compara as DUAS grandezas do
- * próprio arquivo — nenhum número escrito aqui, nada que envelheça: quem
- * acrescenta imagem à matriz e esquece o gate é reprovado no PR em que a
- * imagem nasce, não uma semana depois na `main`.
- */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const WORKFLOW = ".github/workflows/publish-image.yml";
 const yml = readFileSync(WORKFLOW, "utf8");
 
-/**
- * O trecho de um job, do cabeçalho até o próximo job. Recorta por JOB, não pela
- * forma `matrix:`/`include:`: quando `imagem-do-app-sobe` ganhou matriz de
- * arquitetura (#1938), o recorte por forma passou a engolir o job inteiro, e o
- * `Dockerfile` do app sumiu do conjunto "construído em PR".
- */
 function recorteDoJob(texto: string, nome: string): { antes: string; job: string; depois: string } {
   const linhas = texto.split("\n");
   const iJobs = linhas.findIndex((l) => /^jobs:\s*$/.test(l));
@@ -55,12 +24,6 @@ function receitasPublicadas(texto = yml): string[] {
   return [...job.matchAll(/^\s+dockerfile:\s*(\S+)\s*$/gm)].flatMap((m) => (m[1] ? [m[1]] : []));
 }
 
-/**
- * As receitas que algum job constrói EM PR.
- *
- * `build-and-push` é excluído de propósito: ele é justamente o que não roda em
- * PR, e incluí-lo faria a cerca nascer verde medindo a si mesma.
- */
 function receitasConstruidasEmPr(texto = yml): string[] {
   const { antes, depois } = recorteDoJob(texto, "build-and-push");
   return [...`${antes}\n${depois}`.matchAll(/^\s+file:\s*(Dockerfile\S*)\s*$/gm)].flatMap((m) =>
@@ -70,16 +33,6 @@ function receitasConstruidasEmPr(texto = yml): string[] {
 
 type Combinacao = Record<string, string>;
 
-/**
- * Os jobs que a matriz de `build-and-push` gera, pela regra documentada do
- * GitHub para `matrix.include`: cada item é somado a toda combinação cujos
- * valores ORIGINAIS ele não contradiz — e pode sobrescrever o que um item
- * anterior somou; se não cabe em nenhuma, vira combinação nova.
- *
- * É isto que pega o defeito do #1938: com `arch` como único eixo e as imagens
- * só no `include`, cada item sobrescrevia o anterior e sobravam 2 jobs, os dois
- * da última imagem. Nenhum check de PR vê isso — o job é pulado em PR.
- */
 function jobsDaMatriz(texto = yml): Combinacao[] {
   const linhas = recorteDoJob(texto, "build-and-push").job.split("\n");
   const iMatriz = linhas.findIndex((l) => /^ {6}matrix:\s*$/.test(l));

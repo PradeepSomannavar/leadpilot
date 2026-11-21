@@ -2,45 +2,6 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/**
- * ISSUE #3015 — A CONVERSA ENCERRADA REABRE MESMO COM A MENSAGEM FORA DE ORDEM.
- *
- * O defeito não era o par por canal nem o `upsert`: `fn_upsert_wa_conversation`
- * devolve a conversa do par (contato, canal) que já existe — fechada continua
- * fechada — e quem reabre é `fn_service_inbound`, disparado pelo gatilho
- * `trg_demanda_abre_no_inbound` no INSERT da mensagem. Só que ele descartava a
- * mensagem ANTES de decidir a reabertura:
- *
- *     if m.sent_at <= c.service_closed_at then return; end if;   -- (antes)
- *     reopened := c.status in ('closed','resolved','archived');
- *
- * Entrega atrasada do canal, lote do provider e relógio do aparelho do cliente
- * atrás produzem `sent_at` ANTERIOR ao fechamento. O guard devolvia cedo, nada
- * acontecia, a conversa seguia `closed` COM a mensagem dentro e o Inbox não a
- * mostrava (a aba Fila é `comando_da_conversa = 'aguardando'`, e `closed` vira
- * `encerrada`). O atendente perdia o cliente sem erro em lugar nenhum.
- *
- * O conserto move o guard para DEPOIS do cálculo de `reopened`, restringindo-o
- * ao caminho que NÃO reabre (`if not reopened and …`). A reabertura passa a ser
- * decidida pela CHEGADA, não pela ordem do `sent_at` — que continua ordenando a
- * timeline. O episódio reaberto começa em `greatest(sent_at, service_closed_at)`:
- * nunca antes do fim do anterior.
- *
- * O que este arquivo mede, na ordem:
- *   1. o defeito: fora de ordem em conversa encerrada reabre e volta à Fila;
- *   2. o que o guard protegia e continua protegido: a SEGUNDA mensagem atrasada
- *      do mesmo episódio não reabre de novo (a conversa já está `open`);
- *   3. controle: mensagem NOVA numa conversa nova do canal B nasce `open` e
- *      aparece, com a conversa do canal A aberta e atribuída (trava ligada);
- *   4. controle: mensagem EM ORDEM depois do fechamento continua reabrindo;
- *   5. controle: reentrega da MESMA mensagem (mesmo `external_id`) não duplica
- *      nem reabre por engano;
- *   6. controle: a conversa do canal A (aberta e atribuída) não muda quando
- *      chega mensagem no canal B.
- *
- * Roda só pela suíte de invariantes (`pnpm test:db <arquivo>`), contra o
- * Postgres efêmero com o `baseline.sql` aplicado em install E update.
- */
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 5,

@@ -13,32 +13,6 @@ import {
 } from "@/lib/branding/logo";
 import { extensaoDe, farejarTipo, pareceSvg, podeApagar } from "@/lib/branding/logo-arquivo";
 
-/**
- * O QUE ENTRA NO BUCKET DE LOGOS, E O QUE PODE SER APAGADO DE DENTRO DELE.
- *
- * Três propriedades, e nenhuma delas tem outro lugar onde possa ser medida:
- *
- *   1. **O tipo sai dos BYTES.** As duas defesas "de tipo" que o repositório já
- *      tinha — `file.type` em `app/api/v1/channels/partner/templates/media/
- *      route.ts:62` e `allowed_mime_types` do bucket — leem o MESMO campo, que é
- *      o `Content-Type` escolhido por quem sobe. Um teste de rota não separaria
- *      as duas coisas; aqui a função recebe bytes e não tem como saber o que o
- *      cliente disse.
- *   2. **SVG é recusado ANTES do farejador**, para a pessoa receber a frase que
- *      explica o problema dela em vez de "tipo não suportado".
- *   3. **O prefixo é asseverado na hora de APAGAR.** É a propriedade cuja falha
- *      é destrutiva e silenciosa: sem ela, um admin de tenant grava como logo
- *      dele o `platform/...` que qualquer pessoa lê no HTML da tela de login e,
- *      na troca seguinte, o `service_role` apaga o logo da instalação inteira.
- *
- * ── O que este arquivo NÃO cobre, declarado ──────────────────────────────────
- *
- * A ORDEM das verificações dentro da rota (tamanho antes de ler bytes, SVG antes
- * do farejador, gravar antes de apagar) não é medida aqui — testar N caminhos não
- * prova precedência. Ela vive em `tests/invariants/marca-logo.test.ts` (o lado do
- * banco) e em `tests/e2e/marca-logo.spec.ts` (o lado da tela).
- */
-
 /** Um PNG mínimo: só a assinatura importa para o farejador. */
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
 /** JPEG: SOI + o primeiro marcador (`E0` = JFIF). */
@@ -57,9 +31,6 @@ describe("farejarTipo — o tipo sai dos bytes, nunca do que o cliente diz", () 
   it("reconhece PNG e as duas variantes de JPEG", () => {
     expect(farejarTipo(PNG)).toBe("image/png");
     expect(farejarTipo(JPEG_JFIF)).toBe("image/jpeg");
-    // Se a assinatura fosse fixada em 4 bytes (`FF D8 FF E0`), este caso
-    // recusaria JPEG legítimo de câmera — e o sintoma seria "o site não aceita
-    // minha foto", sem nada no log.
     expect(farejarTipo(JPEG_EXIF)).toBe("image/jpeg");
   });
 
@@ -101,9 +72,6 @@ describe("pareceSvg — a recusa que tem frase própria", () => {
   });
 
   it("um SVG com 2 KB de comentário antes da tag ainda é pego", () => {
-    // A janela de farejamento é de 1 KB; a tag raiz depois disso ESCAPA daqui —
-    // e é por isso que `pareceSvg` não é a defesa, só a mensagem. Este caso
-    // congela o desfecho: escapou da frase, mas NÃO entra no bucket.
     const longo = bytesDe(`<!--${"x".repeat(2048)}--><svg/>`);
     expect(pareceSvg(longo)).toBe(false);
     expect(farejarTipo(longo)).toBeNull();
@@ -120,9 +88,6 @@ describe("caminhoBateComPrefixo / podeApagar — o prefixo asseverado", () => {
   });
 
   it("RECUSA o caminho de outro escopo — é o ataque, e ele é destrutivo", () => {
-    // O admin de um tenant lê a URL do logo da plataforma no HTML público, grava
-    // esse ponteiro como o dele e sobe outro arquivo: sem esta recusa, a rota
-    // (service_role) apaga o logo da instalação inteira.
     expect(podeApagar(`platform/${NOME}`, prefixo)).toBe(false);
     expect(podeApagar(`33333333-3333-4333-8333-333333333333/${NOME}`, prefixo)).toBe(false);
     // E o contrário também: a instalação não apaga arquivo de tenant.
@@ -207,17 +172,10 @@ describe("urlPublicaDoLogo / logoDaCamada — o que a camada mostra", () => {
 
 describe("os números que o código e o banco compartilham", () => {
   it("o teto de tamanho é o mesmo do `file_size_limit` do bucket", () => {
-    // 524288 é o literal do `insert into storage.buckets` da migration 0158. Dois
-    // tetos diferentes fariam a rota recusar com 413 um arquivo que o bucket
-    // aceitaria — ou, pior, o contrário: a rota aceita, o Storage recusa, e o
-    // erro que chega à tela é "erro ao subir o logo".
     expect(TAMANHO_MAXIMO_DO_LOGO).toBe(524288);
   });
 
   it("o bucket não carrega a marca do produto no nome", () => {
-    // `tests/unit/branding.test.ts` varre `/deskcomm/i` em 5 raízes de código.
-    // O nome do bucket também vai para a URL pública, que o cliente do
-    // revendedor vê.
     expect(BUCKET_DE_LOGOS).not.toMatch(/deskcomm/i);
   });
 });

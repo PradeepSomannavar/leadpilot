@@ -8,31 +8,6 @@ import {
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * A BUSCA DE CONTATOS IGNORA ACENTO NO BANCO DE VERDADE (#3918, fatia 2).
- *
- * ─── O que este arquivo prova, e o que o teste de unidade não prova ──────────
- * `tests/unit/busca-de-contatos-sem-acento.test.ts` prova a FORMA do filtro que
- * o handler monta (a coluna, o termo limpo, a gramática do `or=`). Ele não prova
- * que o Postgres CASA, porque um dublê de Supabase não tem `unaccent`, nem
- * coluna gerada, nem índice. Aqui a asserção é a da issue: "Andreia" acha
- * "Andréia" — uma afirmação sobre o banco.
- *
- * As três portas da busca de contato (tela de Contatos, seletor e a ferramenta
- * do agente) usam a MESMA coluna gerada:
- *
- *   busca_sem_acento            = display_name + name + address_book_name (9098)
- *   busca_sem_acento_sem_agenda = display_name + name                   (9325)
- *
- * A segunda existe porque o nome da agenda do celular é rótulo interno da equipe
- * (#2439): a busca do agente DURANTE a conversa não pode casar nele.
- *
- * ─── O `%` e o `_` ───────────────────────────────────────────────────────────
- * `termoSeguroParaOr` os escapa, e o `LIKE` do Postgres os lê como literais.
- * Sem isso, `%` devolveria a organização inteira — e "a lista toda" se parece
- * com "a busca funcionou".
- */
-
 const ORG_A = "39180000-0000-4000-8000-000000000101";
 const ORG_B = "39180000-0000-4000-8000-000000000102";
 
@@ -73,19 +48,11 @@ const CONTATOS: Contato[] = [
   C(9, ORG_A, null, null, "Joaquim da Agenda"),
   // Outra organização — não pode aparecer na busca da ORG_A.
   C(10, ORG_B, "Andréia de Outra Org"),
-  // Acento fora da tabela PT da régua antiga (#1835): `ñ` e `ü` não viravam
-  // classe de grafia, então "Pena" não achava "Peña" e "Muller" não achava
-  // "Müller" no `imatch`. A coluna do banco resolve por NFD, sem tabela.
   C(11, ORG_A, "Peña & Müller"),
 ];
 
 const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
 
-/**
- * O padrão como o handler o monta, traduzido do `or=` para SQL:
- * normaliza como a pessoa digita, escapa a gramática e o curinga, tira o acento,
- * e o `*` do PostgREST vira `%` do LIKE.
- */
 function padraoDoHandler(termo: string): string {
   const s = termoSemAcento(termoSeguroParaOr(normalizarTermoDeBusca(termo)));
   return `%${s.replace(/\*/g, "%")}%`;
@@ -154,9 +121,6 @@ describe("busca de contatos sem acento — o banco", () => {
   });
 
   it("a coluna do agente não carrega o nome da agenda; a da lista carrega", () => {
-    // O elo que a 9325 acrescenta: `busca_sem_acento` inclui a agenda (#2439),
-    // e é por isso que ela NÃO pode ser a coluna do turno. Se a segunda coluna
-    // passasse a incluir a agenda, este caso reprova — e o vazamento volta.
     expect(achar("joaquim")).toEqual([id(9)]);
     expect(achar("joaquim", "busca_sem_acento_sem_agenda")).toEqual([]);
     // O nome próprio continua alcançável nas duas.
@@ -229,10 +193,6 @@ describe("busca de contatos sem acento — o banco", () => {
   });
 
   it("a coluna do agente NÃO tem índice — e o custo disso está declarado", () => {
-    // A consulta que a usa vem sempre presa a um `id` (o contato do turno),
-    // então o Postgres avalia UMA linha; um GIN de trigrama aí custaria escrita
-    // em todo insert/update de contato sem servir leitura nenhuma. Se alguém
-    // acrescentar índice, este caso obriga a atualizar a justificativa no PR.
     const indices = sql(`
       select count(*) from pg_indexes
        where schemaname = 'public'

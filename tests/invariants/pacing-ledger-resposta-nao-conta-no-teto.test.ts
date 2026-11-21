@@ -6,17 +6,6 @@ import { decidePacing } from "@/lib/agent-engine/pacing/engine";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { loadPacingState, recordSend, recordSends } from "@/lib/agent-engine/pacing/store";
 
-/**
- * RESPOSTA NÃO GASTA O TETO DO DIA (migration 9061).
- *
- * `pacing_ledger.resposta` marca a linha gravada pela resposta a quem escreveu;
- * `loadPacingState` só conta o que não é resposta, e `decidePacing` não aplica o
- * teto à resposta. O que este arquivo prova é a CONTAGEM CONTRA O SCHEMA REAL — o
- * SQL de `loadPacingState` e o INSERT de `recordSend` rodando no baseline —, que
- * os testes de unidade (banco falso) não alcançam. Sem ele, um `not resposta`
- * esquecido na query deixaria o motor verde e o número sem proteção.
- */
-
 if (!process.env.TEST_DB_CONTAINER) throw new Error("rode via pnpm test:db");
 const pool = new pg.Pool({
   host: "127.0.0.1",

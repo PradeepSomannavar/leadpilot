@@ -1,15 +1,3 @@
-/**
- * ENTRAR NÃO PODE FICAR PRESO NO BOTÃO DE CARREGANDO.
- *
- * Era o mesmo defeito de classe da tela de verificação em duas etapas:
- * `startTransition(async () => { await signInWithPassword() })` sem `catch` e
- * sem limite. Uma ação que demora ou lança deixava o botão em "Entrando…" para
- * sempre — sem mensagem, sem segunda tentativa, e com a pessoa do lado de fora
- * do sistema.
- *
- * O par deste arquivo vive em `MfaForm.test.tsx`, que cobre a mesma guarda na
- * outra ponta do login.
- */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { startTransition, use, useEffect, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,15 +21,6 @@ function preencherEEnviar() {
   fireEvent.click(screen.getByRole("button", { name: "Log in" }));
 }
 
-/**
- * O ROTEADOR IMITADO. O Next chama toda Server Action dentro de uma transição
- * do próprio roteador (`callServer` → `startTransition(dispatch)`), e o estado
- * do roteador vira uma promessa lida com `use()` — que fica suspensa enquanto
- * a resposta não chega. É isto que um teste com a ação pendurada SOZINHA não
- * reproduz: o `isPending` de um `useTransition` do formulário fica preso junto
- * com a transição do roteador, mesmo depois de o teto rejeitar. Sem este
- * imitador, voltar ao `useTransition` passava verde.
- */
 let pendurarORoteador: () => void = () => {};
 
 function Pendurado({ promessa }: { promessa: Promise<void> }) {

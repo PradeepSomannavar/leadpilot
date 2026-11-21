@@ -1,34 +1,3 @@
-/**
- * TODA CHAMADA AO WAHA TEM TETO DE RELÓGIO (issue #470).
- *
- * ─── O defeito, medido em c5b45b24 ──────────────────────────────────────────
- *
- *     $ grep -cE "AbortController|AbortSignal|setTimeout" lib/waha/client.ts
- *     0
- *     $ grep -c "fetch(" lib/waha/client.ts
- *     14
- *
- * CONTROLE POSITIVO (a mesma sonda, em arquivos que TÊM teto):
- *     lib/messaging/media/waha-source.ts:37   signal: AbortSignal.timeout(...)
- *     lib/automation/actions/call-webhook.ts:121  signal: AbortSignal.timeout(...)
- *
- * O WAHA é dependência externa e cai. Sem teto, uma Server Action ou rota fica
- * presa até o limite do runtime.
- *
- * ─── Por que o dublê é um socket que ACEITA E NÃO RESPONDE ──────────────────
- *
- * Recusa imediata (porta fechada) e aceita-e-cala dão desfechos OPOSTOS: a
- * primeira devolve `ECONNREFUSED` na hora e nenhum teto é exercitado — um teste
- * contra porta fechada fica verde com o defeito inteiro no lugar. É o segundo
- * caso que pendura o processo, e é o único que mede o conserto.
- *
- * ─── Dois tetos, e por que um só não serve ──────────────────────────────────
- *
- * `lib/waha/media-send.ts:28,31` manda `convert: true` em `sendVideo` e
- * `sendVoice`: o WAHA roda ffmpeg e BAIXA a URL do Storage antes de responder.
- * Um teto único calibrado para `sendText` cortaria envio de áudio legítimo — o
- * conserto viraria um defeito novo, e mais difícil de ver que o original.
- */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -147,9 +116,6 @@ describe("a superfície inteira — nenhum fetch fica de fora", () => {
     // seria "procurei errado" lido como "está tudo coberto".
     expect(fonte, "o wrapper com teto não existe neste arquivo").toContain("fetchComTeto");
 
-    // O ÚNICO `fetch(` cru permitido é o de dentro do wrapper — e ele só é
-    // permitido porque carrega o sinal. Aceitar qualquer linha com "fetch" abriria
-    // a porta para o próximo call site sem teto passar despercebido.
     const crus = fonte
       .split("\n")
       .map((l, i) => [i + 1, l] as const)
@@ -166,35 +132,6 @@ describe("a superfície inteira — nenhum fetch fica de fora", () => {
   });
 });
 
-/**
- * O CORPO DA RESPOSTA DO WAHA NÃO SAI DAQUI — NEM NA EXCEÇÃO, NEM NA API.
- *
- * ─── O defeito, medido em 2005aea6 ──────────────────────────────────────────
- *
- *     $ grep -c 'body.slice(0, 200)' lib/waha/client.ts
- *     8
- *
- * Os oito montavam `waha_<acao>_<status>: <corpo do WAHA>`, e essa string não
- * morria no log: `wahaFriendlyError` a devolve inteira quando
- * `classificarFalhaDeAlcance` não reconhece a falha — o caso de todo HTTP com
- * status —, e as três rotas de `channel-sessions` a passam para `fail(...)`,
- * que é o corpo da resposta da nossa API. Corpo de terceiro atravessando a
- * fronteira do produto.
- *
- * ─── Por que o dublê é um servidor REAL ─────────────────────────────────────
- *
- * Um `vi.stubGlobal("fetch", ...)` provaria o mesmo texto sem passar pelo
- * `fetchComTeto`, que é quem constrói a `Response` de verdade. Aqui o corpo
- * atravessa a pilha inteira, como em produção.
- *
- * ─── As duas metades ────────────────────────────────────────────────────────
- *
- * Só provar que o segredo sumiu deixa verde um "conserto" que jogue fora a
- * mensagem toda — e aí ninguém mais distingue 401 (credencial) de 500 (o WAHA
- * quebrou). Por isso cada caso exige ALGO: o status tem de continuar lá.
- *
- * Achado de @prevprocesso-maker no PR #465.
- */
 describe("o corpo devolvido pelo WAHA nunca entra na exceção", () => {
   /** Tudo que um corpo de erro do WAHA pode carregar, junto numa linha. */
   const CORPO_SENSIVEL =
@@ -220,10 +157,6 @@ describe("o corpo devolvido pelo WAHA nunca entra na exceção", () => {
     await new Promise<void>((r) => quebrado.close(() => r()));
   });
 
-  /**
-   * Toda chamada que LANÇA quando o WAHA responde com status de erro. Enumerar
-   * a classe é o ponto: consertar por instância deixa a próxima passar.
-   */
   const CHAMADAS: Array<[string, (c: WahaClient) => Promise<unknown>]> = [
     ["startSession", (c) => c.startSession("sessao")],
     ["stopSession", (c) => c.stopSession("sessao")],
@@ -343,10 +276,6 @@ describe("sessões: conflito conhecido só converge com identidade e pós-condi�
     ["outra identidade", { name: "outra" }],
     ["outro engine", { engine: { engine: "WEBJS" } }],
     ["config inválida", { config: null }],
-    // "filtro explícito incompatível" (`{ ignore: { groups: false } }`) saiu daqui de
-    // propósito: a funcionalidade de grupos na inbox torna `groups:false` COMPATÍVEL —
-    // é `CHAVES_DO_FILTRO_FIXAS` (sem `groups`) que decide compatibilidade agora. Ver
-    // "sessão com groups=false continua compatível" em client-grupos.test.ts.
     ["outra chave do filtro incompatível", { config: { ignore: { status: false } } }],
   ])("conflito de create com %s falha sem tomar a sessão", async (_label, extra) => {
     await receive([create(422, duplicate), read(session("STOPPED", extra))], async (c) => {

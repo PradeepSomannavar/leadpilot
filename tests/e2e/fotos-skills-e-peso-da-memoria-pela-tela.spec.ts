@@ -1,32 +1,3 @@
-/**
- * TRÊS ESCOLHAS DE CUSTO, PROVADAS PELA TELA — como o dono da clínica as faria.
- *
- *   1. "Ver as fotos que o cliente envia", por agente (migration 9108,
- *      `ai_agent_versions.image_vision_enabled`). Nasce LIGADA; desligar, salvar
- *      e publicar sobrevive ao recarregar, e o Diff do Histórico mostra a troca.
- *   2. O limite do aviso de peso da Memória da IA
- *      (`settings.memoria_da_ia.limite_do_aviso_tokens`). O admin baixa para 100
- *      e o aviso acende com um texto curto; o valor fica salvo; o gerente vê o
- *      limite em vigor e NÃO vê o campo de edição.
- *   3. As skills de cada agente (migration 9107, `skill_names`). O padrão é
- *      "todas"; trocar para uma lista própria com uma skill marcada sobrevive ao
- *      recarregar.
- *
- * As duas chaves de custo também são medidas a 375 px: o controle cabe sem
- * rolagem horizontal (`scrollWidth <= clientWidth`), medido por
- * `getBoundingClientRect`, nunca a olho.
- *
- * Fixtures, todas pelos seeds que as specs irmãs já usam:
- *   - `seed-e2e-credentials.ts` (admin com TOTP e o `manager`);
- *   - `seed-e2e-elegibilidade.ts` (credencial de IA validada + número `WORKING`,
- *     as duas condições para o botão "Publicar" destravar numa instalação sem
- *     chave de IA nenhuma). Rodado aqui se o bloco faltar, como nas j20.
- *   - o agente nasce pela API real (`POST /api/v1/ai/agents`), como em
- *     `motivo-do-publicar-na-tela.spec.ts`, e é arquivado no `finally`.
- *   - as skills são as duas de plataforma que o `baseline.sql` já traz.
- *
- * O limite da memória é da EMPRESA: o caso devolve 1500 no fim, pela tela.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -191,9 +162,6 @@ test.describe("Ver as fotos que o cliente envia, por agente", () => {
       // A 375 px a chave e a ajuda cabem sem rolagem horizontal.
       await page.setViewportSize(CELULAR);
       await page.reload();
-      // A 375 px a fila de seis abas transborda. Ir ao Histórico e voltar prova
-      // que a PRIMEIRA aba continua alcançável (centralizada, ela ficava em
-      // left = -80 px, fora da rolagem — components/ui/tabs.tsx).
       await page.getByRole("tab", { name: "History" }).click();
       const abaConfig = page.getByRole("tab", { name: "Configuration" });
       await abaConfig.click({ timeout: 15_000 });

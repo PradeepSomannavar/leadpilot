@@ -1,38 +1,3 @@
-/**
- * COM O PROVEDOR DESLIGADO, ENTRAR COM GOOGLE NÃO PODE SAIR DO CRM.
- *
- * ─── O defeito, medido na issue #1652 ───────────────────────────────────────
- *
- * Com `external.google: false`, clicar em "Entrar com Google" mandava a pessoa
- * para uma página do GoTrue com JSON cru
- * (`{"code":400,"error_code":"validation_failed","msg":"Unsupported provider:
- * provider is not enabled"}`) — fora do CRM e sem caminho de volta. A tela já
- * tinha a mensagem certa embaixo do botão; quem não a mostrava era esta action,
- * porque esperava um `error` do `signInWithOAuth` que nunca vem: o auth-js só
- * monta a URL do `/authorize` localmente e devolve `{ data: { url } },
- * error: null`. O ramo `google_indisponivel` era código morto.
- *
- * ─── O que este arquivo guarda ──────────────────────────────────────────────
- *
- * 1. `external.google: false` → NÃO chama `redirect`, nem `signInWithOAuth`:
- *    devolve `google_indisponivel`, que é o que a tela transforma na mensagem.
- * 2. `external.google: true` → devolve a URL do Google para a TELA navegar
- *    (controle: sem ele, "nunca sai do CRM" ficaria verde e trancava o login).
- * 3. Leitura que FALHA (rede, HTTP 500, campo ausente) → comportamento de
- *    sempre, URL incluída: falta de rede não prova provedor desligado.
- *
- * ─── Por que a action NÃO chama `redirect()` ────────────────────────────────
- *
- * Quando o Supabase responde no MESMO domínio do app (o Traefik/Caddy manda
- * `/auth/v1` para o gateway — é o caso do `Caddyfile.single-server`), a URL do
- * `/authorize` é same-origin. O `redirect()` de server action vira então
- * navegação INTERNA do roteador do Next: a barra mostra `/auth/v1/authorize`,
- * nenhum pedido sai para o GoTrue e a tela de login fica parada até alguém
- * recarregar. Medido em produção (crm.seax.com.br, 29/10/2026): a resposta da
- * action trazia `x-action-redirect` e o navegador nunca pediu `/authorize`.
- * Quem navega é a tela, com `window.location.assign`, que é sempre carga
- * completa — qualquer que seja o domínio do Supabase.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { headers } from "next/headers";
@@ -42,9 +7,6 @@ import { createClientDeEntradaComGoogle } from "@/lib/supabase/server";
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
-// Mock INTEIRA, e não parcial: o `@/lib/audit` de verdade puxa
-// `createClient`/`createAdminClient` de `@/lib/supabase/server`, que este teste
-// substitui por um cliente de mentira — o parcial quebraria no carregamento.
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/server", () => ({ createClientDeEntradaComGoogle: vi.fn() }));
 

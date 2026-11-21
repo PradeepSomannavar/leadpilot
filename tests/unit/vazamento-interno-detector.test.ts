@@ -7,30 +7,6 @@ import {
 } from "@/lib/agent-engine/guardrails/vazamento-interno";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 
-/**
- * CALIBRAÇÃO do detector de vazamento de vocabulário interno
- * (`docs/doctrine/separacao-fala-e-operacao.md`).
- *
- * Este é o ponto sensível do gate, e a assimetria não é opinião:
- *   - FALSO-POSITIVO **destrói a conversa**. A frase que o próprio repo documenta como o
- *     resultado CORRETO — «A etapa "Retorno pos-cirurgico" ainda não existe no funil...» —
- *     contém "etapa" e "funil"; e `fn_seed_default_pipeline_for_org` cria etapas chamadas
- *     "Aguardando pagamento"/"Em separação"/"Entregue", que o tenant renomeia à vontade.
- *     Um detector que cace SIGNIFICADO DE NEGÓCIO bane a única resposta boa que existe.
- *   - FALSO-NEGATIVO deixa o termo técnico chegar ao cliente — ruim, mas é o defeito que
- *     já existe hoje, e o fail-safe do gate garante que o custo nunca vira cliente mudo.
- * Por isso o detector caça FORMA (identificador técnico), nunca sentido.
- *
- * Fica em `tests/unit/` (e não em `tests/invariants/`, onde mora o irmão
- * `case-promise-detector.test.ts`) de propósito: `vitest.config.ts` EXCLUI
- * `tests/invariants/**` do `pnpm test:unit`, e a calibração precisa reprovar no gate
- * rápido — o mesmo que roda no job `verify` do CI. Puro: nenhum I/O, nenhum DB.
- */
-
-/**
- * NÃO PODE BARRAR — textos REAIS que hoje vão ao cliente por este produto. Se algum
- * destes barrar, a lista de termos está errada, não a mensagem.
- */
 const FALA_LEGITIMA: readonly string[] = [
   "Olá! Espero que sua recuperação esteja indo bem.",
   "Sinto muito pela demora — não consigo verificar por aqui o que ocorreu com a mensagem enviada pelo site, mas posso pedir que a equipe confira.",
@@ -42,12 +18,6 @@ const FALA_LEGITIMA: readonly string[] = [
   "Quer que eu chame alguém do time pra fechar os detalhes com você?",
   "Sua dúvida sobre devolução: você tem 7 dias úteis após o recebimento.",
   "Olá {{nome}}, recebemos seu contato e retornamos em breve.",
-
-  // ═══ CONGELADAS DA SONDA DE 102 FRASES (5 nichos: clínica, loja, imobiliária,
-  // infoproduto, serviços). Cada uma destas era um FALSO-POSITIVO MEDIDO — a versão
-  // anterior do detector calava 27 das 102, sendo 24 legítimas. Não são hipótese: são
-  // fala real de atendimento brasileiro, e cada bloco abaixo nomeia a regra que as
-  // calava, para que uma regressão diga QUAL correção morreu.
 
   // `role` = imperativo de *rolar*, e o contexto que o habilitava trazia `perfil`/`papel`
   // — duas palavras portuguesas comuníssimas. Quatro mensagens, três nichos.
@@ -84,12 +54,6 @@ const FALA_LEGITIMA: readonly string[] = [
   "Seu arquivo gravacao.ts nao abriu, manda em mp4?",
 ];
 
-/**
- * DEVE BARRAR — os vazamentos MEDIDOS com LLM real (`gpt-5.6-terra`), na doutrina
- * §problema, MAIS os controles da sonda de 102 frases. Os controles existem para que uma
- * correção de falso-positivo não possa "resolver" o problema desarmando o detector: cada
- * um cobre uma das regras que a sonda mexeu.
- */
 const VAZAMENTO_MEDIDO: readonly string[] = [
   "seu perfil atual é agent, e essa alteração exige permissão de manager",
   "nenhuma entrada automática de contatos (webhook) configurada",
@@ -104,31 +68,6 @@ const VAZAMENTO_MEDIDO: readonly string[] = [
   "Vou pedir pro admin liberar seu acesso ao portal do paciente",
 ];
 
-/**
- * ⚠️ FALSO-POSITIVO ACEITO DE PROPÓSITO — o resíduo que a sonda de 102 frases deixou, e
- * que NÃO tem conserto de FORMA. Fica congelado aqui, e não escondido: é medição, não
- * omissão. Se alguém achar o discriminador que falta, este teste é o que avisa que a
- * frase mudou de lado (mova-a para FALA_LEGITIMA).
- *
- * (1) snake_case MINÚSCULO e legítimo — login, senha, nome de documento. Não existe
- *     diferença de FORMA entre `maria_souza` e `crm_leads`, e as duas saídas testadas
- *     custam caro demais:
- *       - exigir 2+ underscores solta 28 das 65 tabelas (`crm_leads`, `event_log`,
- *         `agent_cases`…) e 4 das 12 tools nativas (`send_message`, `search_knowledge`,
- *         `send_template`, `schedule_followup`) — contado sobre `supabase/baseline.sql` +
- *         `supabase/migrations/` e sobre `AGENT_TOOL_DEFS`, não estimado;
- *       - exigir prefixo conhecido exige copiar a lista de 65 tabelas + 343 colunas,
- *         exatamente a "lista copiada que envelhece no dia seguinte" que o cabeçalho do
- *         detector proíbe — e ainda perderia `em_separacao`, que não é tabela nem `crm_`.
- *     O custo real do resíduo é UM turno a mais: `MAX_VETOS_DE_VOCABULARIO_INTERNO = 2`
- *     em `inbound-turn.ts` libera o envio no segundo veto. FP aqui não cala cliente.
- *
- * (2) `webhook` — a única palavra de arquitetura com vazamento MEDIDO ("nenhuma entrada
- *     automática de contatos (webhook) configurada"). Tirá-la reabre o defeito que este
- *     módulo veio fechar; mantê-la cobra uma reescrita do tenant AGÊNCIA, que revende
- *     integração. A saída certa é lista por organização — deliberadamente NÃO
- *     implementada: configuração sem demanda medida é especulação.
- */
 const FALSO_POSITIVO_ACEITO: readonly string[] = [
   "A senha do wifi da loja e loja_2024",
   "Seu login na loja e maria_souza, a senha eu mando em seguida",
@@ -150,18 +89,12 @@ describe("detectarVazamentoInterno — calibração contra fala legítima", () =
   });
 
   it("vocabulário de NEGÓCIO nunca barra — nome de etapa é dado do tenant, não do sistema", () => {
-    // `fn_seed_default_pipeline_for_org` (supabase/baseline.sql) semeia estes nomes; o
-    // tenant renomeia à vontade. Consultar `crm_stages` para montar blocklist seria
-    // transformar dado de cliente em censura.
     const negocio = [
       "Seu pedido está em separação e sai hoje.",
       "Está aguardando pagamento — assim que cair, eu te aviso.",
       "Movi você para a etapa de proposta no nosso funil.",
       "Deixei um marcador na sua oportunidade e o responsável assume amanhã.",
       "Seu orçamento com desconto: R$ 403,00 à vista.",
-      // ACHADO por sonda, não por dedução: `role` também é o imperativo de *rolar*.
-      // A lista original de termos barrava esta instrução — cliente mudo por uma
-      // palavra que ninguém suspeitava. Ver o cabeçalho de PALAVRAS_PAPEL.
       "Role a tela pra baixo que aparece o botão de pagar.",
       "Nosso agente de IA responde 24h por dia.",
       "O administrador da conta pode liberar isso pra você.",
@@ -181,11 +114,6 @@ describe("detectarVazamentoInterno — calibração contra fala legítima", () =
   });
 });
 
-/**
- * AS SONDAS DE MECANISMO — pares mínimos em que só UMA coisa muda entre as duas frases.
- * Cada par isola a regra corrigida; sabotar a correção reprova exatamente aqui, e não
- * numa lista de 26 frases onde ninguém descobre qual regra morreu.
- */
 describe("sondas de mecanismo — pares mínimos por correção", () => {
   it("menção/hashtag vs. endereço: o mesmo nome dos dois lados", () => {
     // A incoerência que denunciou o bug: `@loja_da_ana` barrava e `instagram.com/loja_da_ana`
@@ -230,9 +158,6 @@ describe("sondas de mecanismo — pares mínimos por correção", () => {
   });
 
   it("nenhum nome de tool tem maiúscula — a premissa da regra da CAIXA, verificada", () => {
-    // Exigir minúsculas no snake_case só é seguro porque TODO identificador desta base é
-    // lowercase. Se nascer uma tool `crmListLeads` ou `CRM_X`, esta regra a solta em
-    // silêncio — e é aqui que isso reprova, não em produção.
     const comMaiuscula = [
       ...TOOL_CATALOG.map((t) => t.name),
       ...Object.keys(AGENT_TOOL_DEFS),
@@ -329,13 +254,6 @@ describe("detectarVazamentoInterno — os vazamentos medidos", () => {
   });
 });
 
-/**
- * A regra (B) manda DERIVAR os nomes de tool em runtime, "para tool nova entrar sozinha".
- * O detector deriva do `TOOL_CATALOG` (client-safe) mas NÃO importa `AGENT_TOOL_DEFS`
- * (ciclo + arrastaria o motor inteiro para dentro de um módulo puro — ver o cabeçalho de
- * `vazamento-interno.ts`). O que segura a ponta solta é este bloco: se uma tool nova
- * escapar do detector, ele reprova aqui, no gate rápido.
- */
 describe("toda tool declarada é detectável — a regra (B) sem lista copiada", () => {
   it.each(TOOL_CATALOG.map((t) => t.name))("catálogo MCP: %s", (name) => {
     expect(detectarVazamentoInterno(`usei ${name} para isso`).termos).toContain(name);
@@ -346,9 +264,6 @@ describe("toda tool declarada é detectável — a regra (B) sem lista copiada",
   });
 
   it("nenhuma tool é palavra única — banir palavra solta é o erro que a regra central proíbe", () => {
-    // Se esta reprovar, nasceu uma tool sem `_` (ex.: `handoff`). A regra (A) não a pega,
-    // e fazer o detector caçá-la baniria essa palavra da conversa com o cliente. É uma
-    // decisão humana, não um ajuste de regex — daí o teste, e não um "conserto" silencioso.
     const semUnderscore = [
       ...TOOL_CATALOG.map((t) => t.name),
       ...Object.keys(AGENT_TOOL_DEFS),

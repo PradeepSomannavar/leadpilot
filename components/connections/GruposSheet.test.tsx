@@ -372,12 +372,6 @@ describe("GruposSheet", () => {
     );
   });
 
-  // ── #2729 — a chave POR GRUPO "Permitir que a IA responda neste grupo" ────
-  //
-  // Duas chaves lado a lado sem parecer uma: a de CIMA é quem entra na inbox
-  // (e mexe no filtro do WhatsApp — por isso a confirmação de volume), a de
-  // BAIXO é só a IA responder. Por isso ela só existe em grupo já LIGADO: em
-  // grupo fora da fila não há mensagem nenhuma para a IA responder.
   it("#2729: a chave da IA só existe em grupo LIGADO, e vem no estado do servidor", async () => {
     fetchMock.mockReturnValueOnce(
       resposta([

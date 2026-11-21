@@ -9,25 +9,6 @@ import { runAutomationForEvent } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { sql, lastLine } from "./gov-helpers";
 
-/**
- * Final-review fixes (2026-07-18) — bulk Kanban ops (move/tag) só emitiam
- * eventos agregados (`lead.bulk_moved`/`lead.bulk_tagged`), nunca os eventos
- * por-lead que o motor de automação consome. E `automation.rule_executed`
- * nunca era auditado em runs falhas (spec §9).
- *
- * Namespace próprio ('ffffffff-') com org DEDICADA (slug 'gov-inv-bulkev') —
- * evita colidir com as automation_rules de outros arquivos (automation-engine
- * seeda R1-R6 em GOV_ORG/ORG_2 escutando lead.created/stage_changed/tag_added).
- *
- * `requireRole`/`createClient` são mockados (Route Handler real não roda sob
- * Next middleware neste harness); `FakeQB` traduz o shape que o handler e o
- * engine usam pra SQL cru via `sql()` (docker exec psql), igual aos irmãos
- * webhooks-trigger-events.test.ts / automation-engine.test.ts. `audit()` é
- * mockado só pra ESCREVER em api_audit_log via `sql()` em vez do client HTTP
- * real (que falha rápido contra a URL fake do vitest.db.config.ts) — sem isso
- * não dá pra provar a linha `automation.rule_executed` (Fix 2).
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", async (importOriginal) => {
@@ -181,11 +162,6 @@ function fakeClient(): SupabaseClient {
           const raw = sql(`select public.fn_service_observe_command(${sqlLiteral(params.p_org)},${sqlLiteral(params.p_contact)})::text`);
           return { data: JSON.parse(raw || "null"), error: null };
         }
-        // O bulk move deixou de escrever `position_in_stage` no handler: quem
-        // posiciona é `fn_mover_leads_em_lote` (migration 0209), porque N cards
-        // precisam de N posições distintas. Ela roda de VERDADE aqui — o banco
-        // deste gate já tem o baseline aplicado —, senão o teste mediria um
-        // dublê e não o caminho que a rota passou a usar.
         if (name === "fn_mover_leads_em_lote") {
           const p = params as { p_organization_id: string; p_lead_ids: string[]; p_stage_id: string };
           try {

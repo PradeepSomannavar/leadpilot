@@ -1,13 +1,3 @@
-/**
- * OS PEDIDOS DO CLIENTE PERGUNTADOS AO JEV — a cascata, o denominador, o corte
- * e o que se grava.
- *
- * A regra de hoje entra aqui como ela é — a função que o worker roda
- * (`regraDeHoje`, em `workers/ai-sentiment-worker.pedidos.ts`), e não uma cópia
- * dela —, para a cascata ser provada com as frases de verdade, e não com um
- * `true` escrito à mão. O caminho pelo worker de clima, com a leitura dos fatos
- * do turno, é `tests/unit/clima-da-conversa-no-worker.test.ts`.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
@@ -45,11 +35,6 @@ const TURNO_QUE_RODA: FatosDoTurno = {
   grupo: false,
 };
 
-/**
- * A regra de hoje sobre UMA frase, sem mensagens anteriores sem resposta e sem
- * as palavras do agente — a função do worker, a de verdade: o descadastro,
- * pedido ou provável, também é regra de pessoa (no turno, ele passa a conversa).
- */
 const regraDeHoje = (texto: string): RegraPegou => regraDoWorker([texto], []);
 
 const idsPerguntados = (texto: string, config = LIGADO) =>
@@ -64,9 +49,6 @@ describe("a cascata: o Jev só é perguntado onde a regra de hoje disse não", (
   });
 
   it("a regra de descadastro pegou: nenhuma das duas sai — no turno, ela também passa a conversa", () => {
-    // Inequívoca (bloqueia na entrada) e provável (cala o agente e passa a
-    // conversa a uma pessoa): nas duas, perguntar pelo pedido de pessoa contaria
-    // um pedido que o produto já atendeu.
     for (const frase of ["PARAR", "me deixa em paz", "Para com isso, chama o dono"]) {
       expect(regraDeHoje(frase).opt_out, frase).toBe(true);
       expect(detectHumanHandoffRequest(frase), `${frase}: a regra de pessoa sozinha não pega`).toBe(false);
@@ -84,11 +66,6 @@ describe("a cascata: o Jev só é perguntado onde a regra de hoje disse não", (
     expect(idsPerguntados("me deixa em paz, quero falar com um atendente")).toEqual([]);
   });
 
-  /**
-   * A rajada: o turno aplica a regra a TODAS as mensagens do cliente ainda sem
-   * resposta. O pedido que a regra pegou na 1ª não é um que ela deixou passar
-   * na 2ª — e a 2ª, sozinha, a regra não pega (controle).
-   */
   it("a rajada: a regra pegou o pedido numa mensagem anterior sem resposta — a de pessoa não sai na seguinte", () => {
     const rajada = ["quero falar com um atendente", "por favor, alguém de verdade"];
     expect(regraDeHoje(rajada[1]!).humano, "a 2ª, sozinha, a regra não pega (controle)").toBe(false);
@@ -155,12 +132,6 @@ type Linha = Record<string, unknown>;
 
 const KINDS_DO_JEV = new Set(["jev_pedido_de_humano", "jev_parar_de_receber"]);
 
-/**
- * Um cliente admin de brinquedo: guarda o que se insere, pode recusar uma
- * tabela, e imita o índice único da 0500 — um aviso do Jev por organização,
- * kind e conversa, QUALQUER que seja o status: o segundo insert volta 23505.
- * Anota cada operação (`tabela.metodo`), e o `update` só existe na Central.
- */
 function adminFalso(recusar: Record<string, { code: string; message: string }> = {}, avisos: Linha[] = []) {
   const inseridas: Record<string, Linha[]> = {};
   const operacoes: string[] = [];
@@ -411,29 +382,6 @@ describe("Notify the team", () => {
     expect(inseridas.llm_calls![0]).toMatchObject({ origem_da_escolha: "jev", status: "ok" });
   });
 
-  /**
-   * O corpo fica aberto na Central por dias: ele não pode afirmar o que muda
-   * enquanto isso — com quem a conversa está, que nada foi bloqueado, qual é
-   * "a última" mensagem. Vale também para o aviso que a regra abre sobre a
-   * transcrição de um áudio (#2246).
-   */
-
-  /**
-   * Não há bloqueio à mão no produto: o único escritor do bloqueio é o STOP do
-   * próprio cliente (`lib/channels/pos-entrada.ts`; a tela do contato diz o
-   * mesmo). Nenhum texto do pedido de parar de receber — o aviso, a orientação
-   * da Central, a linha e o diálogo do cartão — pode prometer que uma pessoa
-   * bloqueia. O aviso diz o que a equipe PODE fazer: pedir ao cliente a palavra
-   * que a regra bloqueia — e a palavra citada, em cada idioma, é uma que ela de
-   * fato bloqueia.
-   */
-
-  /**
-   * O aviso é gravado no idioma da organização (`traduzir`), e `traduzir` cai
-   * no português quando falta a chave — sem erro nenhum. Os quatro textos do
-   * aviso pelo áudio (#2246) existem nos três idiomas.
-   */
-
 
   it.each([
     ["observando, ele percebe e só conta", AVISANDO({}), 0.97],
@@ -468,11 +416,6 @@ describe("Notify the team", () => {
     expect(operacoes.filter((o) => o.startsWith("agent_inbox_items"))).toEqual([]);
   });
 
-  /**
-   * Um aviso por conversa e pedido é do banco (o índice único da 0500, sem
-   * status): o insert do segundo volta 23505, e o pedido novo REABRE o que
-   * existe — o resolvido volta a aberto, e o aberto fica como está.
-   */
   it("o aviso desta conversa e deste pedido já existe: o pedido novo o reabre, sem abrir outro — e a vizinha ganha o dela", async () => {
     const e = entrada({ config: AVISANDO({ humano: "decidindo" }) });
     const resolvido = {
@@ -527,15 +470,6 @@ describe("Notify the team", () => {
     expect(inseridas.agent_inbox_items!.map((l) => l.kind)).toEqual(["jev_parar_de_receber"]);
   });
 
-  /**
-   * O aviso é gravado depois do clima, e a conversa pode ter ido para uma pessoa
-   * nesse meio — o turno da rajada passou, alguém assumiu. O gatilho da 0500
-   * que o fecharia disparou quando ele ainda não existia: relida a conversa, o
-   * aviso de um pedido já atendido não nasce. As condições são as do gatilho:
-   * encerrada vale para os dois; com uma pessoa (assumida ou passada), só para
-   * o de falar com uma pessoa — o de parar de receber pede que a equipe assuma
-   * E peça o PARAR, e fecha no bloqueio do contato.
-   */
   it.each([
     ["com uma pessoa (assumida ou passada depois da mensagem)", { encerrada: false, comUmaPessoa: true }, ["jev_parar_de_receber"]],
     ["encerrada", { encerrada: true, comUmaPessoa: false }, []],
@@ -560,11 +494,6 @@ describe("Notify the team", () => {
     expect(lerAConversa).toHaveBeenCalledTimes(1);
   });
 
-  /**
-   * Só o 23505 é o retry do dreno. A observação que falhou por outro motivo
-   * não tem quem a recupere (o worker nunca lança, e o evento fecha): o Jev
-   * disse sim, e o aviso sai.
-   */
   it("a observação falhou por outro motivo que não o retry: ainda é nova, e o aviso sai", async () => {
     const { admin, inseridas } = adminFalso({ jev_observacoes: { code: "57014", message: "canceling statement due to statement timeout" } });
     const o = await observarEAvisar(admin, entrada({ config: AVISANDO({ humano: "decidindo" }) }), { humano: 0.97, opt_out: 0.02 });
@@ -572,12 +501,6 @@ describe("Notify the team", () => {
     expect(inseridas.agent_inbox_items!.map((l) => l.kind)).toEqual(["jev_pedido_de_humano"]);
   });
 
-  /**
-   * R3 com os dois pedidos avisando: o que ele toca é só o que é dele e a
-   * Central — nem a conversa, nem o contato, nem mensagem. A cerca estática é
-   * `tests/unit/jev-nunca-cala-bloqueia-nem-responde.test.ts`; aqui, o caminho
-   * que roda.
-   */
   it("R3: avisando, ele só escreve as tabelas dele e a Central — e nunca lança", async () => {
     const e = entrada({ config: AVISANDO({ humano: "decidindo", opt_out: "decidindo" }) });
     const { admin, inseridas, operacoes } = adminFalso({}, [

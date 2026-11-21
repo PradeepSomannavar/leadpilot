@@ -11,14 +11,6 @@ import {
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { effectiveKnobs } from "@/lib/ai/pacing-knobs";
 
-/**
- * Issue #653 — o atraso humano antes da 1ª bolha vira knob por conexão.
- *
- * Os quatro números (`atraso_humano` NOTAR/POR_CARACTERE/MINIMO/MAXIMO) eram
- * literais em `atraso-humano.ts`. Agora entram pelo `channel_knobs` (0499), com
- * DEFAULT = os valores de antes: quem nunca configurou tem regressão ZERO, e o
- * leitor (`loadChannelKnobs`/`effectiveKnobs`) preenche os defaults.
- */
 describe("atraso humano: default idêntico ao código de antes (regressão zero)", () => {
   it("os defaults do módulo espelham os valores históricos", () => {
     expect(PACING_DEFAULTS.atrasoNotarMs).toBe(ATRASO_NOTAR_MS); // 900

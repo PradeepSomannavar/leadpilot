@@ -1,16 +1,3 @@
-/**
- * A régua da MEDIANA e do RECORTE por etiqueta (issue #3212), sem banco.
- *
- * O que este arquivo prova, e o que ele NÃO prova:
- *
- *   · aqui a régua é medida em código puro — a definição de mediana, a
- *     normalização da etiqueta e o não-caso ("sem etiqueta ninguém sai da conta");
- *   · que o SQL do banco devolve ESTES mesmos números é outra prova, e ela mora
- *     em `tests/invariants/mediana-e-recorte-por-etiqueta.test.ts` (`pnpm test:db`),
- *     porque nenhum teste de texto alcança o `percentile_cont`;
- *   · que a MÉDIA não mudou é medido lá também, contra uma função de referência
- *     com o corpo de `origin/main`.
- */
 import { describe, expect, it } from "vitest";
 
 import {

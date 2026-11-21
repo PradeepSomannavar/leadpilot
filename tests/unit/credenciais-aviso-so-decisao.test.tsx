@@ -1,16 +1,3 @@
-/**
- * O AVISO "FALTA A SUA IA PRINCIPAL" SÓ APARECE QUANDO FALTA MESMO.
- *
- * A chave do Jev sozinha não faz ninguém atender: ele decide, não conversa. A
- * tela de Credenciais avisa isso — mas olhava só as LINHAS de credencial. No
- * caso mais comum do kit a chave da IA principal está no `.env` da instalação
- * (`ANTHROPIC_API_KEY`, `AI_GATEWAY_API_KEY`…), que não é linha nenhuma: quem
- * atendia com ela e cadastrava a chave do Jev via um alerta âmbar dizendo que a
- * IA principal faltava, com ela funcionando.
- *
- * Pela PÁGINA, não só pelo componente: o defeito era a página não contar ao
- * componente o que o `.env` tem.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -191,9 +178,6 @@ describe("tela de Credenciais — onde a chave do Jev trabalha", () => {
   });
 
   it("chave trocada: a linha volta sozinha quando a lista relida traz a chave validada", async () => {
-    // A tela se relê logo depois de salvar a chave nova, quando ela ainda não
-    // passou no teste (`validated_at` nulo). Enquanto o "Usada em" vinha dessa
-    // foto, a linha sumia e só voltava recarregando a página — medido em campo.
     ambiente([]);
     banco.settings = { jev: { ligado: true, modo: "decide", aceite: ACEITE } };
     await abrir([{ ...JEV, validated_at: null }, ANTHROPIC]);

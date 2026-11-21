@@ -2,40 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { lastLine, sql, writeCountAs } from "./gov-helpers";
 
-/**
- * #4022 — o atendente vê as conversas do PRÓPRIO SETOR (migration 9214).
- *
- * A régua nova é `visibility_mode = 'own_and_sector'`: o papel restrito
- * (`agent`/`ai_operator`) enxerga a conversa cujo `sector_id` é de um setor em
- * que ele está vinculado — inclusive a que está com um COLEGA do setor — e
- * continua sem ver as dos outros setores. Gestor/admin/viewer seguem org-wide.
- *
- * Este arquivo prova o banco, não uma função pura: as leituras são feitas como
- * `authenticated`, com o JWT simulado por `request.jwt.claims`, exatamente o
- * caminho do PostgREST. É o que distingue "a policy devolve" de "a função
- * deveria devolver".
- *
- * ─── Os sete lados opostos, e onde cada um mora aqui ────────────────────────
- *
- *   a. conversa de OUTRO setor continua invisível ............ "outro setor"
- *   b. membro SEM setor: só as que são dele ................... "sem setor"
- *   c. membro com DOIS setores vê os dois ..................... "dois setores"
- *   d. gestor e administrador veem tudo ....................... "gestor/admin"
- *   e. outra ORGANIZAÇÃO continua isolada ..................... "outra organização"
- *   f. abrir pelo ID respeita a mesma régua ................... "abrir pelo id"
- *   g. contadores de fila não vazam ........................... "contadores"
- *
- * E o que NÃO pode ter mudado, medido no banco, com controle positivo: as
- * mensagens da conversa do colega são legíveis (a policy de `messages` herda a de
- * `conversations` por `exists`), a NOTA INTERNA continua oculta (é a régua de
- * `fn_can_view_conversation`, que não conhece o setor — o mesmo recorte do
- * atendimento conjunto), e a escrita segue do dono/gestor: a conversa do colega
- * é somente leitura para o atendente.
- *
- * O custo também é medido: a função de escopo roda UMA vez por consulta, não uma
- * vez por linha — a lição do #3090, que a 0726 pagou caro para consertar.
- */
-
 const ORG_A = "40224022-aaaa-4000-8000-000000000001";
 const ORG_B = "40224022-bbbb-4000-8000-000000000001";
 
@@ -73,10 +39,6 @@ function visiveis(usuario: string, organizacao: string = ORG_A): string[] {
       from public.conversations
      where organization_id = '${organizacao}';
   `);
-  // Sentinela, e não string vazia: o psql -tA imprime uma linha VAZIA quando o
-  // agregado não casa nada, e `sql()` trima o stdout final — a última linha
-  // passaria a ser a saída do set_config acima. Foi medido: sem a sentinela, o
-  // caso "outra organização" comparava com o JSON do claim.
   const linha = lastLine(saida);
   return linha === "vazio" ? [] : linha.split(",");
 }
@@ -213,9 +175,6 @@ beforeAll(() => {
 
 describe("#4022 — o atendente vê as conversas do próprio setor", () => {
   it("o atendente vê as do setor, inclusive a que está com um colega", () => {
-    // GREEN literal: das seis conversas da organização, a Ana enxerga quatro —
-    // a dela, a fila do setor (sem dono), a que está com a Natália e a que está
-    // com a Bia (que é do Atacado e não tem setor próprio).
     expect(visiveis(ANA).sort()).toEqual([COLEGA, FILA_DO_SETOR, MINHA, DA_BIA].sort());
   });
 
@@ -227,9 +186,6 @@ describe("#4022 — o atendente vê as conversas do próprio setor", () => {
   });
 
   it("(b) membro SEM setor vê só as conversas que são dele", () => {
-    // A Bia não tem vínculo em attendant_sector_members: sem setor, não há escopo
-    // de setor. Ela vê a conversa dela — que é do Atacado, setor de OUTRAS
-    // pessoas — e não vê a do colega nem a fila.
     expect(visiveis(BIA)).toEqual([DA_BIA]);
     expect(setoresDoEscopo(BIA)).toBe(0);
   });
@@ -283,10 +239,6 @@ describe("#4022 — o atendente vê as conversas do próprio setor", () => {
     // A policy de messages herda a de conversations por exists: quem passou a ver
     // a conversa passa a ler o histórico. Isso é o que cobre férias.
     expect(contar(ANA, `conversation_id = '${COLEGA}'`, "public.messages")).toBe(1);
-    // A nota interna é a régua de fn_can_view_conversation, que NÃO conhece o
-    // setor — o mesmo recorte do atendimento conjunto (#2542). Se alguém ampliar
-    // aquela função para "fazer o setor funcionar", é este caso que fica vermelho:
-    // a ampliação tem de ser decidida, não deslizada.
     expect(contar(ANA, `conversation_id = '${COLEGA}'`, "public.conversation_notes")).toBe(0);
     expect(contar(NATALIA, `conversation_id = '${COLEGA}'`, "public.conversation_notes")).toBe(1);
   });
@@ -335,13 +287,7 @@ describe("#4022 — o atendente vê as conversas do próprio setor", () => {
   });
 
   it("o modo novo não amplia nada fora de own_and_sector (controle negativo)", () => {
-    // Nas organizações que NÃO ligaram o modo, a função nova devolve zero linhas —
-    // e a policy é a de antes. Aqui: ORG_B também está no modo, então o teste do
-    // "não amplia" é o da Bia (sem vínculo) e o do papel de gestor, acima.
     expect(setoresDoEscopo(ANA)).toBe(1);
-    // Um valor inválido no JSON continua caindo no else da escada: o agente vê só
-    // o que é dele. Trocar o modo e voltar prova que a disjunção não é um "ligou
-    // para sempre".
     sql(`
       update public.organizations
          set settings = jsonb_set(settings, '{visibility_mode}', '"lixo"'::jsonb)
@@ -360,9 +306,6 @@ describe("#4022 — o atendente vê as conversas do próprio setor", () => {
   });
 });
 
-// Duas bordas a mais: o contato pessoal segue a mesma regra do ramo de participante
-// (fora do alcance de quem não é o responsável), e o vínculo de setor de quem saiu
-// da organização não dá leitura nenhuma.
 describe("#4022 — bordas do escopo do setor", () => {
   const PESSOAL = "40224022-c0a0-4000-8000-0000000000f1";
   const REVOGADO = "40224022-1111-4000-8000-0000000000f2";

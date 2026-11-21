@@ -1,8 +1,3 @@
-/**
- * A ferramenta da apresentação no turno. Contrato de fonte, mesma técnica de
- * `correcao-do-turno-mudo-so-escala-com-falha.test.ts`: as duas decisões ficam no
- * meio do closure do turno, sem ponto de injeção barato.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

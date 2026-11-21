@@ -1,17 +1,3 @@
-/**
- * A TELA PAGINADA DE ETIQUETAS (#2855) E O NOME QUE ESTÁ EM OUTRA PÁGINA.
- *
- * Com 100 etiquetas por página, o destino de "juntar" é digitado, e o nome que
- * o operador digita pode existir numa página que não está na tela. Duas regras
- * dependem de saber se ele existe:
- *
- * - juntar só leva para uma etiqueta que EXISTE (senão vira um renomear sem
- *   aviso) — a tela avisa e trava o Confirmar; o servidor recusa de novo;
- * - renomear para um nome que existe junta as duas (#2801) — o aviso tem de
- *   aparecer mesmo quando a outra etiqueta está em outra página.
- *
- * A pergunta vai a `GET /api/v1/tags/vocabulario?busca=`, que aqui é o `fetch`.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,34 +1,3 @@
-/**
- * O `add_tag` ATÔMICO NO SCHEMA — migration, apêndice do baseline e a ação que
- * a usa (issue #2888).
- *
- * Cerca estrutural (só lê o repositório): o self-host aplica SÓ o
- * `supabase/baseline.sql`, e a migration é a fonte da verdade para quem usa o
- * Supabase CLI. Divergir significa que cada público recebe um produto diferente
- * — e nenhum gate vê, porque `test:db` só aplica o baseline. Aqui o que se
- * prende são as DUAS funções de junção nos DOIS artefatos, e a ordem dentro do
- * arquivo: função NOVA em `public` nasce exposta, e a varredura da 0116 é quem
- * cura isso — ela tem de vir DEPOIS do bloco.
- *
- * ─── As cinco coisas medidas ───
- *
- *   1. a migration existe, se descreve (`-- manifest:`) e traz as duas funções;
- *   2. a junção está DENTRO do `UPDATE` (`tags || array(select unnest(...)
- *      except select unnest(tags))`) com `RETURNING tags` — que é o que faz a
- *      segunda transação recalcular sobre a linha vigente em vez de sobrescrever
- *      com uma foto antiga;
- *   3. `security definer` com `EXECUTE` só para `service_role`, `revoke` de
- *      `public`/`anon`/`authenticated` (o default privileges do corpo do baseline
- *      e o grant a PUBLIC do Postgres são DUAS origens — revogar uma só deixaria
- *      uma função que ESCREVE executável por qualquer usuário logado);
- *   4. o CORPO da migration aparece IDÊNTICO no `baseline.sql` — o espelho que o
- *      `install.sh`/`update.sh` aplica;
- *   5. o bloco está ANTES da VARREDURA anon (0116): depois dela, uma função nova
- *      nasceria exposta e sem quem cure.
- *
- * A corrida em si (dois eventos concorrentes de verdade) é medida contra o
- * Postgres em `tests/invariants/add-tag-concorrente-nao-apaga.test.ts`.
- */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -84,9 +53,6 @@ describe("o add_tag atômico (#2888) no schema", () => {
     const migration = lerMigration();
     const baseline = lerBaseline();
 
-    // O baseline recebe o corpo a partir do cabeçalho `-- ---- ... (migration
-    // NNNN) ----` (a convenção que a 0659 e as vizinhas seguem): o `-- manifest:`
-    // fica de fora. O que tem de valer é o corpo inteiro, sem diferença.
     const corpo = migration.slice(migration.indexOf(CABECALHO));
     expect(corpo.length).toBeGreaterThan(2000);
     expect(

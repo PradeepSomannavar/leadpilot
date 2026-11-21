@@ -8,54 +8,6 @@ import {
   CHAVES_DO_DIAGNOSTICO,
 } from "@/lib/contacts/diagnostico-do-contato";
 
-/**
- * O CPF GUARDADO NUM CAMPO PERSONALIZADO NÃO SOBREVIVE À ANONIMIZAÇÃO.
- *
- * ─── O defeito que este arquivo previne ─────────────────────────────────────
- *
- * `contacts.custom_fields` (migration 0206) é campo LIVRE num registro de pessoa
- * física. O primeiro uso que um operador de clínica ou de escritório dá a um
- * campo chamado "documento" é escrever o CPF nele — não é hipótese, é o motivo
- * de a coluna existir.
- *
- * A cascata de LGPD percorre uma lista escrita à mão. Ela limpa
- * `crm_leads.custom_fields` desde sempre, e passaria BATIDO no do contato: o
- * sistema responderia "anonimizado" a um pedido do titular, marcaria o SLA de
- * D+15 como cumprido, e o CPF continuaria legível no banco. Falha silenciosa, no
- * direito que tem prazo legal.
- *
- * ─── Por que o gatilho é no ESTADO, e por que o teste cobre OS DOIS caminhos ──
- *
- * Há mais de um jeito de anonimizar um contato neste produto:
- *
- *   fn_lgpd_cascade_redact_contact          o cascade completo
- *   app/api/v1/lgpd/anonymize/route.ts:104  a rota direta, que faz UPDATE
- *                                           próprio e nem limpa consent/tags
- *
- * Pendurar a limpeza numa das duas deixa a outra vazando — é a razão que o bloco
- * `trg_contacts_anonimizado_limpa_propostas` já registrou neste baseline. Por
- * isso a limpeza é um gatilho em `is_anonymized`, e por isso o segundo caso aqui
- * NÃO chama a função da cascata: ele reproduz o UPDATE da rota direta.
- *
- * ─── A metade que impede o "conserto" fácil ─────────────────────────────────
- *
- * Um gatilho que zerasse `custom_fields` em TODO update deixaria os dois casos
- * de cima verdes e apagaria, em silêncio, o dado de todo contato salvo pela
- * tela. Os dois últimos casos existem para isso: edição normal preserva, e o
- * contato do vizinho não é tocado.
- *
- * A coluna é achado de @prevprocesso-maker no PR #465; esta metade foi
- * acrescentada na triagem, porque a cascata não conhecia o campo novo.
- *
- * ─── O diagnóstico da empresa (aba Diagnóstico da ficha) ───────────────────
- *
- * Segmento, CNPJ, diagnóstico, oferta e a autoria (`diag_por`, que pode nomear
- * um agente) também moram em `custom_fields`. O caso dele grava o objeto
- * montado PELO ESQUEMA CENTRAL (`lib/contacts/diagnostico-do-contato.ts`),
- * não chaves digitadas aqui: se uma chave nova entrar no esquema, ela entra
- * neste caso sozinha.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;
@@ -132,9 +84,6 @@ describe("a anonimização alcança contacts.custom_fields", () => {
   });
 
   it("⭐ pela ROTA DIRETA: o mesmo UPDATE de /api/v1/lgpd/anonymize também limpa", () => {
-    // Este é o caso que uma linha dentro da função da cascata NÃO cobriria. A
-    // rota faz o próprio UPDATE e não menciona `custom_fields` — quem limpa é o
-    // gatilho, pendurado no FATO de `is_anonymized` virar true.
     sql(`
       update public.contacts set
         name = null,

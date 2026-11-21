@@ -6,28 +6,6 @@ import { runFollowupTick, type FollowupJobRequest, type TickDeps } from "@/lib/f
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 
-/**
- * A PAUSA MANUAL CONTRA POSTGRES DE VERDADE (migration 0145).
- *
- * Quatro propriedades, e cada uma existe porque a ausência dela é silenciosa:
- *
- *  1. o banco aceita `paused_manual` sem relógio — e continua recusando `active`
- *     sem relógio (a coerência que a 0054 criou não foi afrouxada de carona);
- *  2. `fn_claim_due_followup_enrollments` deixa de ver o pausado. É o que faz a
- *     pausa PARAR o fluxo: sem isso a tela diria "pausado" e o worker seguiria
- *     mandando mensagem;
- *  3. o pausado continua ocupando a vaga de "vivo" do par (ORGANIZAÇÃO,
- *     contato) — nem em outro fluxo nasce um segundo. Se a liberasse, dois
- *     follow-ups andariam juntos sobre a mesma pessoa no instante da retomada;
- *  4. um turno que termina DEPOIS da pausa é descartado. Esta é a metade da
- *     corrida que mora no `turn-bridge.ts`, e o teste vem com CONTROLE POSITIVO
- *     (o mesmo turno, num enrollment ativo, avança) — sem ele, um bug que
- *     fizesse `completeTurnForEnrollment` nunca avançar nada passaria verde.
- *
- * Roda contra o adapter pg-puro de PRODUÇÃO (`createPgAdminClient`), o mesmo que
- * `workers/agent-worker/main.ts` usa — não um duplicado de teste.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -67,10 +45,6 @@ interface Cenario {
 }
 
 async function montaCenario(rotulo: string): Promise<Cenario> {
-  // Os três parâmetros repetem o MESMO valor de propósito, em vez de `$1` três
-  // vezes: `slug` é `citext` e os outros dois são `text`, e o Postgres recusa a
-  // dedução ("inconsistent types deduced for parameter $1") quando um parâmetro
-  // só é usado nas duas posições.
   const nome = `intervencao-${rotulo}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const { rows: orgRows } = await pool.query<{ id: string }>(
     `insert into organizations (slug, legal_name, display_name)
@@ -159,19 +133,6 @@ describe("pausa manual — o que o banco garante", () => {
     expect(ids).not.toContain(pausado);
   });
 
-  /**
-   * ⚠️ O SEGUNDO ENROLLMENT NASCE EM OUTRO FLUXO, E É ISSO QUE O TESTE MEDE.
-   *
-   * A versão anterior reusava o mesmo `pointer_id`, e assim ela passava com
-   * QUALQUER um dos dois predicados possíveis — o `(pointer_id, contact_id)` da
-   * DDL original e o `(organization_id, contact_id)` que está em vigor. Passava
-   * por sorte: a 0145 recriou o índice copiando a definição ERRADA (revertendo
-   * "um vivo por contato na organização" para "um por fluxo"), e este teste
-   * ficou verde em cima do defeito.
-   *
-   * Com dois fluxos e o mesmo contato, só o predicado CERTO recusa a segunda
-   * linha — e a diferença entre os dois deixa de ser invisível.
-   */
   it("pausado ocupa a vaga do contato na ORGANIZAÇÃO — nem em outro fluxo nasce um segundo", async () => {
     const c = await montaCenario("unico");
     await criaEnrollment(c, { status: "paused_manual", comRelogio: false });

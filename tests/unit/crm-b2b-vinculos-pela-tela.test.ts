@@ -1,20 +1,3 @@
-/**
- * Vínculos B2B pela tela (issue #3198, fatia 1).
- *
- * O servidor já ligava pessoa ↔ empresa (POST company-people) e contato ↔
- * pessoa (PATCH contacts/:id/person); faltavam DESFAZER o primeiro e LER o
- * segundo a partir do contato. Cobrimos:
- *
- *   1. `unlinkCompanyPersonHandler` apaga só a linha da junção, filtrada pela
- *      organização ATIVA e pelo id, audita `company_people.unlinked` com os dois
- *      ids — e responde 404 quando a linha não é desta organização.
- *   2. `getContactPersonHandler` devolve `person: null` para o contato que
- *      chegou pelo WhatsApp (person_id nulo) sem consultar `people`, e a pessoa
- *      com as empresas quando há vínculo; 404 para contato de outra organização.
- *   3. A porta do módulo: com "Empresas e pessoas" DESLIGADO, o DELETE e o GET
- *      novos respondem 404 antes de olhar papel ou banco — o mesmo contrato das
- *      rotas B2B que já existiam.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const estado = vi.hoisted(() => ({ modulo: true }));
@@ -61,10 +44,6 @@ const CTX: HandlerCtx = {
 
 type Resposta = { data: unknown; error: unknown };
 
-/**
- * Banco falso: cada tabela devolve a resposta configurada e registra a
- * operação e os filtros `eq` que recebeu.
- */
 function bancoFalso(respostas: Record<string, Resposta | Resposta[]>) {
   const chamadas: Array<{
     tabela: string;

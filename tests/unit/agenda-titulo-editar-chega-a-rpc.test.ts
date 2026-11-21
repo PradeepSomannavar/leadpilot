@@ -4,28 +4,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-/**
- * O TÍTULO CHEGA À RPC — e o vazio morre ANTES de qualquer escrita (#3776).
- *
- * ─── O buraco que este arquivo tapa ────────────────────────────────────────
- *
- * A rota valida a FORMA; quem monta o `p_patch` é o handler. Um `title` aceito
- * na rota e esquecido aqui devolveria `200` sem mudar nada — exatamente o
- * "no-op silencioso" que a #3776 descreve do lado da RPC. Os dois testes de
- * rota (`route.test.ts`) usam um dublê de handler e por construção NÃO veem
- * isso; o invariante vê a RPC, mas não o caminho do handler até ela.
- *
- * ─── O que ele mede ────────────────────────────────────────────────────────
- *
- * 1. `title` informado viaja em `p_patch.title`, APARADO, e sozinho — sem
- *    inventar `starts_at`/`status` que ninguém pediu (remarcar é outra coisa);
- * 2. `title` vazio é recusa de negócio com código próprio
- *    (`agenda_titulo_vazio`), ANTES do `rpc` — a guarda tem de impedir a
- *    escrita, não reclamar depois dela;
- * 3. patch sem `title` não põe a chave no `p_patch`: "não mandou" não pode virar
- *    "limpe o título" (o `?` do jsonb na RPC distingue os dois).
- */
-
 const { alterarAgendamentoHandler } = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const { ApiError } = await import("@/lib/api/types");
 

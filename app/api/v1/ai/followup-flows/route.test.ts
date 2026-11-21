@@ -1,12 +1,3 @@
-/**
- * Criar roteiro de atendimento (`surface: "atendimento"`) só existe com o módulo
- * `fluxos_atendimento` ligado na instalação (doc 64). Desligado, a porta não
- * existe: 404, sem tocar no banco da organização — a mesma resposta do banco
- * externo desligado. O follow-up comum não consulta a chave.
- *
- * Também prova a dualidade de auth (sessão OU Bearer dsk_, issue #1875): no ramo
- * do token a org sai da LINHA DO TOKEN e nunca do body/query.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

@@ -1,36 +1,3 @@
-/**
- * A OCUPAÇÃO DO RODAPÉ É UM CONTRATO — E NÃO UM NÚMERO EM CADA ARQUIVO (#1305).
- *
- * ─── O defeito, visto por quem usa ──────────────────────────────────────────
- *
- * Numa chamada de voz, o painel de chamada cobre o canto inferior direito da
- * tela. No detalhe do follow-up quem está ali é o "Excluir nó", no rodapé do
- * painel de configuração: o clique não chega.
- *
- * ─── A causa, e por que ela é estrutural ────────────────────────────────────
- *
- * O número não estava errado: estava escrito em DOIS lugares. O painel se
- * posicionava com `bottom-4` (16px) em `ActiveCallPanel.tsx` e o `<main>` da
- * casca reservava `p-6` (24px) em `AppShell.tsx`. Enquanto as duas medidas
- * concordam ninguém vê nada; no dia em que discordaram — uma peça de 64px
- * dentro de uma faixa de 24px — o canto ficou coberto. É a mesma classe de
- * defeito da barra lateral (`tests/unit/barra-lateral-nao-flutua.test.ts`).
- *
- * ─── O que este arquivo prende ──────────────────────────────────────────────
- *
- * ESTRUTURA: as três partes do contrato continuam ligadas umas nas outras — a
- * casca desconta pelo contrato, a reserva sai da variável com o piso do `p-6`,
- * o provedor envolve a casca e as peças, e nenhuma peça volta a escrever a
- * posição do rodapé por conta própria.
- *
- * ─── O que este arquivo NÃO prova ───────────────────────────────────────────
- *
- * Geometria. Ele lê TEXTO, não caixas: quem prova que o botão sai de baixo do
- * painel é a medição de `getBoundingClientRect` na tela, que um teste de
- * unidade não alcança. O comportamento está em
- * `tests/unit/rodape-ocupado-durante-a-chamada.test.tsx`, e a prova visual fica
- * com quem mantém.
- */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -41,15 +8,8 @@ const CONTRATO = "lib/ui/rodape-ocupado.tsx";
 const CASCA = "app/app/_components/AppShell.tsx";
 const LAYOUT = "app/app/layout.tsx";
 
-/**
- * Toda peça FIXA do rodapé do produto. Peça nova entra nesta lista — é ela que
- * mantém o número da peça rastreável até o arquivo que a desenha.
- */
 const PECAS = [
   "components/voice/ActiveCallPanel.tsx",
-  // A barra de abas do celular encosta na borda de baixo (`distancia: 0`) e é a
-  // peça mais ALTA do rodapé — sem ela declarada, o fim de toda lista ficava por
-  // baixo das abas, que é o mesmo defeito da #1305 numa peça nova.
   "components/shell/BarraInferior.tsx",
 ] as const;
 
@@ -72,23 +32,9 @@ describe("o contrato tem as três partes", () => {
     const contrato = codigo(CONTRATO);
     expect(contrato).toMatch(/VARIAVEL_DA_OCUPACAO = "--rodape-ocupado"/);
     expect(contrato).toMatch(/PISO_DO_RODAPE = 24/);
-    // O valor que o navegador computa: nunca menos que o `p-6` que o `<main>` já
-    // tem, nunca menos que a peça declarou, e nunca menos que a área segura.
-    //
-    // A ÁREA SEGURA ENTROU NO `max()` e esta régua cresceu com ela. O indicador
-    // de home do iOS em tela cheia ocupa ~34px e não é peça nossa — ninguém o
-    // declara, nada o registra. Sem ele aqui havia um buraco estreito e real:
-    // peça de 20px de alcance faz a reserva valer 24px (o piso), 24 < 34, e o
-    // estilo inline vence a classe `pb-area-segura` do `<main>` — o conteúdo
-    // voltava para debaixo do indicador POR CAUSA da peça que devia protegê-lo.
-    // Os três termos no mesmo `max()` é o mesmo argumento de `reservaDoRodape`:
-    // medidas que não se somam resolvem-se pelo pior caso.
     expect(contrato).toMatch(
       /`max\(\$\{PISO_DO_RODAPE\}px, env\(safe-area-inset-bottom, 0px\), var\(\$\{VARIAVEL_DA_OCUPACAO\}, 0px\)\)`/,
     );
-    // Sem peça registrada não há faixa: o rodapé de quem não está em chamada é
-    // exatamente o de antes (é a razão pela qual a exceção do gate do Inbox não
-    // vira uma faixa permanente em todas as telas).
     expect(contrato).toMatch(/if \(reserva <= 0\) return undefined/);
   });
 
@@ -98,9 +44,6 @@ describe("o contrato tem as três partes", () => {
     const voz = layout.indexOf("<VoiceCallProvider>");
     expect(provedor, "o provedor não está montado no layout").toBeGreaterThan(-1);
     expect(voz).toBeGreaterThan(-1);
-    // POR FORA do `VoiceCallProvider`: ele desenha o painel DEPOIS dos children,
-    // então o painel é IRMÃO da casca. Provedor por dentro deixaria o painel de
-    // fora — ele declararia o que ocupa e ninguém descontaria.
     expect(provedor).toBeLessThan(voz);
   });
 });

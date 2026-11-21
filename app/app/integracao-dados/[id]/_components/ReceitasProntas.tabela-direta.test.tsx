@@ -1,19 +1,3 @@
-/**
- * Receitas prontas — tabela direta (qualquer tabela plana), R3.
- *
- * Prova:
- *   - ADICIONAR ESCOLHE a receita "Tabela direta";
- *   - o MODELO "JetEngine — tipo de conteúdo próprio (CCT)" preenche tabela,
- *     coluna do id, coluna do título e campos;
- *   - editar uma instância salva NÃO mostra a escolha de receita;
- *   - dá para adicionar e remover campo da tabela;
- *   - o PUT leva o objeto certo: tabela, coluna_id, coluna_titulo, campos,
- *     so_mostrar_quando e esconder_quando;
- *   - a chave do dado nasce do rótulo (o leigo não digita a chave).
- *
- * Os locators das linhas usam `within` dentro do grupo da linha: o rótulo
- * "Rótulo" se repete em cada linha.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

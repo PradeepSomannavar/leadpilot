@@ -4,36 +4,6 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-/**
- * NINGUÉM ESCREVE EM COLUNA GERADA.
- *
- * ═══ POR QUE ISTO É UM GATE, E NÃO TRÊS CONSERTOS ═══
- *
- * O Postgres recusa qualquer atribuição a uma coluna `GENERATED ALWAYS ...
- * STORED` (SQLSTATE 428C9) e **aborta a instrução inteira**. Não é um campo que
- * se perde: é o INSERT/UPDATE todo que morre, levando junto os campos que nada
- * têm a ver com a coluna gerada.
- *
- * O padrão já tinha sido corrigido uma vez, num caminho. Em 2026-08-06 havia
- * **três instâncias vivas**, todas provadas contra Postgres real:
- *
- * | onde | o que quebrava |
- * |---|---|
- * | `app/api/v1/contacts/_handler.ts` | salvar o e-mail de um contato pela tela → 500 |
- * | `app/api/v1/lgpd/anonymize/route.ts` | **a anonimização LGPD não acontecia** |
- * | `lib/waha/ingest.ts` | fim do warm-up abortava o UPDATE e o `status` do canal congelava |
- *
- * Consertar as três deixaria a quarta nascer amanhã sem nada vermelhar — a
- * lição é "conserto por classe, não por instância". Este teste varre TODAS as
- * colunas geradas que o schema tiver, hoje e no futuro: coluna gerada nova
- * entra na varredura sozinha, sem ninguém lembrar de acrescentá-la.
- *
- * ═══ POR QUE INVARIANTE DE BANCO ═══
- *
- * A lista de colunas geradas é PERGUNTADA ao Postgres, não escrita à mão. Uma
- * lista fixa envelheceria em silêncio — que é exatamente o modo de falha que
- * este arquivo existe para impedir.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -52,12 +22,6 @@ afterAll(async () => {
 /** Onde código de produção pode escrever no banco. `tests/` fica de fora de propósito. */
 const RAIZES = ["app", "lib", "scripts"];
 
-/**
- * Dívida CONGELADA. Vazia — as três instâncias conhecidas foram corrigidas no
- * mesmo commit que criou este gate, de propósito: gate que nasce vermelho é
- * gate que alguém desliga. Se precisar acrescentar uma linha aqui, escreva o
- * porquê ao lado; sem justificativa, o caminho é consertar.
- */
 const DIVIDA_ACEITA: ReadonlyArray<{ arquivo: string; coluna: string; porque: string }> = [];
 
 interface ColunaGerada {
@@ -89,23 +53,6 @@ function arquivosDeProducao(): string[] {
     .filter((f) => !f.endsWith("lib/database.types.ts")); // tipos gerados: declara, não escreve
 }
 
-/**
- * Uma ESCRITA NO BANCO — não uma menção, não uma declaração de tipo.
- *
- * A primeira versão deste teste casava `coluna:` linha a linha e acusou **11
- * falsos positivos**: `total_tokens: number | null` numa interface,
- * `wa_identity: string | null` num tipo de linha lida, e a montagem de um objeto
- * de resposta HTTP. Nenhum deles toca o banco. Um gate que grita onde não há
- * defeito é um gate que alguém desliga — então o critério passou a ser
- * CONTEXTO, não formato da linha:
- *
- *  1. **Literal dentro da chamada**: `.insert({ coluna: ... })`, com os
- *     parênteses balanceados para não vazar para a chamada seguinte.
- *  2. **Objeto montado antes e passado depois**: `patch.coluna = x` … e, no
- *     mesmo arquivo, `.update(patch)`. Era exatamente a forma das duas
- *     instâncias vivas em `contacts/_handler.ts` e `waha/ingest.ts` — a forma
- *     que uma varredura de chamada, sozinha, não enxerga.
- */
 function trechoBalanceado(texto: string, inicioParen: number): string {
   let nivel = 0;
   for (let i = inicioParen; i < texto.length; i++) {
@@ -149,9 +96,6 @@ function escritasNoArquivo(conteudo: string, coluna: string): number[] {
 
 describe("colunas geradas", () => {
   it("o schema TEM colunas geradas — sem isto a varredura abaixo passa medindo nada", async () => {
-    // Controle positivo do instrumento: se a query mudasse de forma (ou o
-    // baseline perdesse as colunas), a varredura percorreria uma lista vazia e
-    // ficaria verde para sempre. Zero achados só vale se houve o que procurar.
     const cols = await colunasGeradas();
     expect(cols.length, "esperava colunas GENERATED no schema").toBeGreaterThan(0);
   });

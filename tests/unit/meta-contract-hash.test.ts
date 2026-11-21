@@ -1,14 +1,3 @@
-/**
- * O hash é a âncora da trava por obsolescência: config salva aponta para um
- * `contract_hash`, e hash divergente = alguém editou o template na Meta.
- *
- * Os dois modos de errar são simétricos e ambos fatais:
- *   - hash INSTÁVEL (muda por reordenação de chave ou por vírgula no texto) faz
- *     toda config virar obsoleta a cada sync → alarme falso permanente → alguém
- *     desliga a trava;
- *   - hash SURDO (não muda quando o contrato muda) deixa a config obsoleta passar
- *     → o 132000 volta em produção, que é o estado atual do TomikCRM.
- */
 import { describe, expect, it } from "vitest";
 import { hashContract } from "@/lib/channels/meta/contract-hash";
 
@@ -39,17 +28,6 @@ describe("hashContract", () => {
   });
 
   it("muda quando a Meta troca POSITIONAL por NAMED, com os MESMOS components", () => {
-    // Discordância com o plano, registrada no HANDOFF: a assinatura do plano
-    // (`hashContract(components)`) põe `parameterFormat` no payload canônico mas
-    // não tem como fazê-lo variar — o campo entraria morto, e um hash com campo
-    // morto MENTE sobre o que cobre.
-    //
-    // O caso é real e não hipotético: `parameter_format` é declarado pela Meta e
-    // MUDA o payload de envio (NAMED exige `parameter_name` em cada parâmetro).
-    // Uma config salva sob POSITIONAL continua "válida" pelo hash depois do flip,
-    // e todo envio passa a falhar — exatamente a classe de defeito que esta fase
-    // existe para matar. O comentário de `template-contract.ts` já avisa que
-    // template NAMED com chave numérica existe, então os slots podem ser idênticos.
     const components = [{ type: "BODY", text: "Oi {{1}}" }];
     expect(hashContract(components, "POSITIONAL")).not.toBe(hashContract(components, "NAMED"));
   });

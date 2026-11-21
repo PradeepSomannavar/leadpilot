@@ -3,83 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * O BASELINE NÃO RECONSTRÓI, A CADA UPDATE, O QUE ELE MESMO DERRUBA OU SUBSTITUI.
- *
- * O `baseline.sql` é aplicado inteiro em toda instalação e em todo `update.sh`,
- * em autocommit: cada comando vale na hora. Um objeto criado no corpo (ou num
- * bloco antigo do apêndice) e derrubado ou substituído adiante é refeito TODA
- * vez, e fica valendo até o comando que o desfaz.
- *
- * ## Índice (a regra original)
- *
- * `CREATE INDEX` não concorrente trava escrita enquanto constrói. Foi o que a
- * migration 0259 trouxe na primeira versão: três índices redundantes criados
- * acima e derrubados no fim. Medido em pg17, aplicando o baseline até o rótulo
- * da 0259: os três existiam naquele ponto.
- *
- * ## Constraint que constrói índice (UNIQUE, PRIMARY KEY, EXCLUDE)
- *
- * Até 2026-09-16 a régua só lia `create index`, e três criações únicas que a 0181
- * e a 0205 derrubam passaram (duas congeladas como dívida, a constraint
- * `ai_kbv_version_unique` nem aparecia). O modelo novo PERMITE o que o índice
- * velho proibia — várias fontes por agente, cada uma com a sua versão 1 —, então
- * num clone que usa o acervo a recriação falhava por duplicata. Medido numa VPS
- * real: os três erros nos dois `update.sh` com log guardado (v1.27.2 e v1.27.3),
- * e o `deadlock detected` que apagou uma policy na v1.27.3 saiu na tela no meio
- * deles. A prova em banco é `tests/invariants/baseline-reaplica-sobre-acervo-real.test.ts`.
- *
- * ## Policy — a mesma classe, com dano de acesso
- *
- * A revisão da mesma correção achou 21 policies criadas e derrubadas adiante sem
- * recriação (17 no corpo do dump, 2 em blocos antigos do apêndice, 2 num laço
- * `foreach … execute format(…)` da 0085) e 2 reinstaladas numa versão
- * intermediária MAIS LARGA que a final (`conversations_select` na 0030,
- * `cae_select` na 0031). Policies permissivas somam com OR: nesse intervalo um
- * `viewer` gravava, apagava e inseria em `crm_leads` (medido em pg: 0 hoje, 1 com
- * o bloco antigo), e cada passada extra de `reaplicar_baseline` reabria a janela.
- * A chave é nome + tabela. Redefinição intermediária idêntica à final é permitida:
- * reinstala o mesmo texto (há 6 assim, de `attendant_availability` e `voice_calls`).
- *
- * ## O que conta como guarda
- *
- * - `condição`: um `do` com `if` sobre OUTRA coisa que não a existência do próprio
- *   objeto (ex.: a 0127 só cria o índice onde a constraint falta). Isenta.
- * - `existência`: o `DO $baseline_guard$` do dump, um `if` que só pergunta pelo
- *   próprio nome, ou `exception when duplicate_object`. NÃO isenta a criação
- *   antes de um drop (o drop apagou o objeto, então a guarda cria de novo), mas
- *   impede a reinstalação de versão intermediária (o objeto final já existe).
- * - `nenhuma`: comando de topo, ou `do` sem `if` nenhum.
- *
- * ## Escopo, escrito para não ser lido maior do que é
- *
- * Nome literal, com ou sem `if exists`, mais DUAS formas de laço com
- * `execute format(…)`:
- *
- * - `foreach t in array[...]`, com a lista de tabelas LITERAL — expandido por
- *   tabela, porque o conjunto é conhecível ao ler o arquivo;
- * - `for r in <select …> loop`, a varredura de CATÁLOGO — expandido para UMA
- *   chave simbólica por comando (a tabela vira `<r>`), porque o conjunto NÃO é
- *   conhecível estaticamente. Preserva a ordem criar↔derruba dentro do corpo,
- *   que é o que esta régua cobra, sem inventar uma lista que o SQL não declara.
- *
- * A segunda entrou em 2026-09-19: a migration 0325 trocou o laço de 30 tabelas
- * literais pela varredura, e o controle de vivacidade acusou que o instrumento
- * tinha ficado cego. Outras formas dinâmicas (um `execute` montado por
- * concatenação, por exemplo) continuam fora. CHECK e FOREIGN KEY ficam fora:
- * não constroem índice, e as instâncias medidas validam coluna recriada vazia.
- * Trigger e concessão entraram na régua: gatilho criado e derrubado adiante SEM
- * recriação, e `grant` a `anon`/`public` revogado adiante sem reconceder, voltam
- * a valer entre os dois pontos em todo install/update. Os `execute format(...)`
- * de laço ficam fora — medidos, são drop+create (e as concessões, grant+revoke)
- * na MESMA iteração. Função: régua PRÓPRIA em
- * `baseline-funcao-intermediaria-sem-guarda.test.ts` — a intermediária não pode
- * enfraquecer guarda forte rumo à final (98 intermediárias medidas; 11
- * declaradas; o portão legado do #2196 corrigido).
- *
- * Lê texto; que o ciclo install→update sai 0 é o job `invariants` quem mede, e
- * `tests/invariants/indices-redundantes-saem.test.ts` mede o estado final.
- */
 const SQL = readFileSync(join(process.cwd(), "supabase/baseline.sql"), "utf8");
 
 type Guarda = "nenhuma" | "existencia" | "condicao";
@@ -97,13 +20,6 @@ interface Ocorrencia {
   pos: number;
 }
 
-/**
- * A linha (1-based) de uma posição do texto. As quebras de linha de cada texto são achadas UMA
- * vez e a linha sai por busca binária: o `slice(0, pos).split("\n")` de antes copiava e partia o
- * arquivo inteiro a cada chamada, e a cerca das concessões o chama por grant/revoke — quadrático
- * no baseline, 6 s parada e acima de 15 s com a suíte inteira em paralelo (R43, regra 3: baixar o
- * custo da varredura sem reduzir o que ela cobre). O resultado é o mesmo: quebras antes de `pos`, + 1.
- */
 const QUEBRAS_POR_TEXTO = new Map<string, number[]>();
 function linhaDe(sql: string, pos: number): number {
   let quebras = QUEBRAS_POR_TEXTO.get(sql);
@@ -136,21 +52,11 @@ function blocoDoEm(sql: string, pos: number): { tag: string; corpo: string; inic
   return achado;
 }
 
-/**
- * As faixas `if … then … end if` do corpo, com a condição de cada uma. Só a faixa
- * que CONTÉM a criação decide: um `if` sobre outra coisa, em qualquer outro ponto
- * do mesmo bloco, não isenta nada. (Medido: sem isto, acrescentar um `if` neutro
- * ao bloco do laço da 0085 devolvia o defeito das policies com a régua verde.)
- * `elsif` não abre faixa — `\bif\b` não casa dentro dele.
- */
 function faixasDeIf(corpo: string): Array<{ condicao: string; inicio: number; fim: number }> {
   const marcas = [...corpo.matchAll(/\bend\s+if\b|(?<!\bend\s{1,10})\bif\b/gi)];
   const pilha: number[] = [];
   const faixas: Array<{ condicao: string; inicio: number; fim: number }> = [];
   for (const m of marcas) {
-    // `create index if not exists …` também tem um `if`, e ele não abre bloco: o
-    // que abre é o `if … then` do plpgsql. A diferença é o `then` vir antes do
-    // `;` do comando.
     if (!/^end/i.test(m[0])) {
       const resto = corpo.slice(m.index! + m[0].length);
       const ate = resto.search(/;/);
@@ -192,10 +98,6 @@ function ocorrencias(sql: string, rx: RegExp, chave: (m: RegExpMatchArray) => [s
   });
 }
 
-/**
- * Pares cria→derruba cujo objeto NÃO sobrevive ao arquivo. Uma recriação da
- * mesma chave depois do último drop é REDEFINIÇÃO e fica fora desta regra.
- */
 function pares(sql: string, drops: Ocorrencia[], criacoes: Ocorrencia[], recriacoes: Ocorrencia[]): Par[] {
   const ultimoDrop = new Map<string, number>();
   for (const d of [...drops].sort((a, b) => a.pos - b.pos)) ultimoDrop.set(d.chave, d.pos);
@@ -238,10 +140,6 @@ function paresDeConstraint(sql: string): Par[] {
   return pares(sql, drops, criacoes, recriacoes);
 }
 
-// O `(?![\w".])` no fim é o que impede `on public.%I` (dentro de um `execute
-// format`) de ser lido como uma policy na tabela chamada "public": sem ele o
-// regex voltava atrás e capturava o schema como tabela — 11 chaves fantasma no
-// arquivo real, contra o escopo escrito aqui em cima.
 const ALVO_DE_POLICY = String.raw`"?([a-z0-9_]+)"?\s+on\s+(?:"?[a-z0-9_]+"?\s*\.\s*)?"?([a-z0-9_]+)"?(?![\w".])`;
 
 /** `foreach t in array[...] loop … format('… policy x_%s_y on public.%I …')`, expandido por tabela. */
@@ -265,36 +163,9 @@ function policiesEmLaco(sql: string, verbo: "create" | "drop"): Ocorrencia[] {
   return achadas;
 }
 
-/**
- * `for r in select … from pg_class … loop … format('… policy x_%s_y on public.%I …')`
- * — o laço que varre o CATÁLOGO em vez de uma lista literal.
- *
- * A lista de tabelas NÃO é conhecível estaticamente, e isso é de propósito: a
- * migration 0325 trocou o `foreach … in array[30 nomes]` por esta forma
- * justamente para a proteção alcançar tabela que ainda não existe quando o
- * baseline é escrito. Expandir por tabela aqui seria inventar uma lista que o
- * SQL não declara.
- *
- * O que o parser faz então é emitir UMA ocorrência SIMBÓLICA por comando, com a
- * tabela substituída pela variável do laço (`r`). Isso preserva exatamente o que
- * este arquivo cobra — a ORDEM entre criar e derrubar o MESMO nome dentro do
- * MESMO corpo — sem afirmar nada sobre quais tabelas serão alcançadas em tempo
- * de execução. Duas policies de nomes diferentes no mesmo laço continuam sendo
- * chaves diferentes; a mesma policy criada antes do próprio drop continua sendo
- * um par proibido.
- *
- * O cabeçalho exige `select` para não casar com `for all using (…)` dentro da
- * definição de uma policy, e `\bfor\s` não alcança `foreach` — as duas formas
- * não se sobrepõem.
- */
 function policiesEmLacoDeCatalogo(sql: string, verbo: "create" | "drop"): Ocorrencia[] {
   const achadas: Ocorrencia[] = [];
   const laco = /\bfor\s+(\w+)\s+in\s+(?=[\s\S]{0,2000}?\bselect\b)([\s\S]*?)\bloop\b([\s\S]*?)end\s+loop/gi;
-  // O `%s` no NOME é opcional, ao contrário da forma de array. Medido no arquivo
-  // real: a varredura da 0325 usa `tenant_isolation_%s_all` (nome derivado da
-  // tabela), e a das travas de suporte (0274) usa `support_write_insert` — nome
-  // LITERAL sobre tabela dinâmica. Exigir `%s`, como a forma de array faz,
-  // deixava a segunda invisível: 1 ocorrência vista de 4 existentes.
   const comando =
     verbo === "create"
       ? /create policy\s+((?:[a-z0-9_]|%s)+)\s+on\s+public\.%I/gi
@@ -333,18 +204,6 @@ function paresDePolicy(sql: string): Par[] {
   return pares(sql, drops, criacoes, criacoes);
 }
 
-/**
- * Trigger LITERAL — `create trigger <nome> … on <tabela>` e o
- * `drop trigger [if exists] <nome> on <tabela>`. A chave é nome + tabela, como
- * nas policies.
- *
- * O `[\s\S]{0,240}?` cobre o miolo entre o nome e o `on` (`after update of
- * status`, `before insert …`), que não é whitespace.
- *
- * Os `execute format('create trigger …')` de laço ficam fora, e de propósito:
- * medidos, os quatro são `drop`+`create` na MESMA iteração (substituição), que
- * é justamente a forma que esta regra permite.
- */
 const ALVO_DE_TRIGGER = String.raw`"?([a-z0-9_]+)"?[\s\S]{0,240}?\son\s+(?:"?[a-z0-9_]+"?\s*\.\s*)?"?([a-z0-9_]+)"?(?![\w".])`;
 
 function criacoesDeTrigger(sql: string): Ocorrencia[] {
@@ -365,33 +224,11 @@ function paresDeTrigger(sql: string): Par[] {
   return pares(sql, drops, criacoes, criacoes);
 }
 
-/**
- * Concessão TRANSITÓRIA — `grant` a `anon`/`public` que o PRÓPRIO arquivo
- * revoga adiante, sem reconceder. A cada install/update o papel recupera o
- * privilégio até o revoke; uma atualização que morra no meio deixa o papel com
- * ele (autocommit, como as regras de isolamento do update.sh).
- *
- * A chave é objeto CANÔNICO + papel. O canônico ignora a FORMA do alvo — aspas,
- * o tipo (`table`/`function`) e o schema `public.` —, porque o dump escreve
- * `on table "public"."x"` e o apêndice escreve `on public.x` (ou `on x`): sem
- * isso as duas pontas da MESMA concessão não se encontram (issue #2251).
- *
- * Fora do escopo, de propósito: `alter default privileges` (não é concessão a
- * um objeto) e `execute format('grant …')` de laço (não nomeia objeto).
- * Papéis cobertos: `anon` (chave pública do browser), `public` (todo mundo) e
- * `service_role` — o terceiro entrou na #2258: a janela dele em `api_audit_log`
- * também fica de pé se a passada morrer, e a cerca não a via.
- */
 interface ConcessaoTransitoria {
   chave: string;
   linhaDoGrant: number;
   /** O último evento da sequência: revogação aqui = estado final não concede. */
   linhaDoRevoke: number;
-  /**
-   * O MAIOR par concessão → revogação seguinte. É a janela que a declaração
-   * precisa cobrir: um re-grant no meio reabre a janela do segundo em diante, e
-   * medir só o primeiro par não veria (issue #2258).
-   */
   maiorJanela: { grant: number; revoke: number; distancia: number };
 }
 
@@ -406,10 +243,6 @@ function objetoCanonico(bruto: string): string {
 }
 
 function concessoesTransitorias(sql: string): ConcessaoTransitoria[] {
-  // `--` vira espaço do MESMO comprimento: posição e linha de cada comando não
-  // mudam, e um `GRANT` CITADO num comentário deixa de engolir o `revoke` real
-  // logo abaixo (issue #2255 — era assim que `ai_budgets` e `api_audit_log`
-  // passavam invisíveis).
   const semComentarios = sql.replace(/--[^\n]*/g, (m) => " ".repeat(m.length));
   const historico = new Map<string, { tipo: "grant" | "revoke"; linha: number }[]>();
   for (const m of semComentarios.matchAll(/\b(grant|revoke)\b[^;]*;/gi)) {
@@ -448,13 +281,6 @@ function concessoesTransitorias(sql: string): ConcessaoTransitoria[] {
   return achadas.sort((a, b) => a.chave.localeCompare(b.chave));
 }
 
-/**
- * Concessões transitórias ACEITAS, com o motivo escrito — o mesmo desenho do
- * `DIVERGENCIAS_CONHECIDAS` do manifest. A cerca as VÊ (o caso do arquivo real
- * exige que continuem aparecendo); esta lista é a decisão, não o esquecimento.
- * Resolveu? Remova daqui — a asserção de que as declaradas continuam existindo
- * fica vermelha.
- */
 const CONCESSOES_ACEITAS = new Map<string, string>([
   [
     "ai_budgets :: anon",
@@ -491,12 +317,6 @@ const CONCESSOES_ACEITAS = new Map<string, string>([
   ],
 ]);
 
-/**
- * O comando `create policy … ;` a partir da posição, normalizado para comparar
- * definições. Os comentários `--` saem ANTES do corte: no arquivo real, 4 desses
- * comandos têm um `;` dentro de um comentário, e cortar ali comparava um prefixo
- * (o `cae_select` final terminava em "de outro;", com parênteses desbalanceados).
- */
 function textoDaPolicy(sql: string, pos: number): string {
   const semComentario = sql.slice(pos).replace(/--[^\n]*/g, "");
   const fim = semComentario.indexOf(";");
@@ -508,10 +328,6 @@ function textoDaPolicy(sql: string, pos: number): string {
     .toLowerCase();
 }
 
-/**
- * Definições LITERAIS de policy que rodam a cada update (sem guarda) e diferem da
- * definição final da mesma chave: a versão intermediária vale até a final chegar.
- */
 function redefinicoesIntermediarias(sql: string): string[] {
   const porChave = new Map<string, Ocorrencia[]>();
   for (const c of ocorrencias(sql, new RegExp(String.raw`create policy\s+` + ALVO_DE_POLICY, "gi"), nomeNaTabela)) {
@@ -540,11 +356,6 @@ function proibidos(achados: Par[]): string[] {
 const nomes = (achados: Par[]) => [...new Set(achados.map((p) => p.nome))].sort();
 const nomesProibidos = (achados: Par[]) => nomes(achados.filter((p) => p.guarda !== "condicao"));
 
-/**
- * As formas que o arquivo teve até 2026-09-16, e as que NÃO são defeito. Cada
- * propriedade tem o seu caso, para que cada sabotagem reprove com a mensagem da
- * propriedade que quebrou, e não com a de outra.
- */
 const SINTETICO = `
 CREATE UNIQUE INDEX IF NOT EXISTS "velho_idx" ON "public"."t" USING "btree" ("a") WHERE "ativo";
 
@@ -740,9 +551,6 @@ describe("o instrumento, contra formas conhecidas", () => {
       "t7 :: anon",
     ]);
     expect(achados.every((c) => c.maiorJanela.distancia > 0)).toBe(true);
-    // t7: grant → revoke curto → grant → revoke no apêndice. A chave já era
-    // detectada pelo último evento; o que o #2258 exige é a MAIOR janela ser a
-    // do SEGUNDO grant — olhar só o primeiro par dava distância curta.
     const t7 = achados.find((c) => c.chave === "t7 :: anon")!;
     const primeira = SINTETICO.indexOf("grant all on table public.t7 to anon;");
     const segunda = SINTETICO.indexOf("grant all on table public.t7 to anon;", primeira + 1);
@@ -755,25 +563,8 @@ describe("o instrumento, contra formas conhecidas", () => {
 describe("baseline.sql não reconstrói o que ele mesmo derruba ou substitui", () => {
   it("o instrumento está vivo no arquivo real: acha pares, laços e redefinições", () => {
     expect(paresDeIndice(SQL).length, "nenhum par cria→derruba encontrado — o parser mudou?").toBeGreaterThan(0);
-    // ⚠️ ESTE CONTROLE JÁ DISPAROU DE VERDADE, e a história explica o formato de
-    // agora. Ele exigia `policiesEmLaco(create) > 10`, contando SÓ a forma
-    // `foreach t in array[...]`. A migration 0325 trocou o laço de 30 tabelas
-    // literais pela varredura de catálogo de `fn_proteger_tabelas_de_organizacao`
-    // — e o número caiu de 34 para ZERO num PR que não introduziu defeito
-    // nenhum. O controle fez o que devia: acusou que o instrumento tinha ficado
-    // cego para a única forma que passou a existir.
-    //
-    // A saída NÃO foi baixar o número, que é a cura que satisfaz a catraca pelo
-    // motivo errado: o parser aprendeu a forma nova (`policiesEmLacoDeCatalogo`).
-    // A soma é que se cobra, porque QUAL das duas formas o arquivo usa é decisão
-    // de quem escreve SQL, e trocar uma pela outra não pode reprovar o PR.
     const emLaco = policiesEmLaco(SQL, "create").length + policiesEmLacoDeCatalogo(SQL, "create").length;
     expect(emLaco, "nenhum laço de policy encontrado, nas DUAS formas — o parser mudou?").toBeGreaterThan(0);
-    // A LIGAÇÃO, e não só a função: sem ela o caso das policies do arquivo real
-    // passa por omissão (foi o que a sabotagem que desligou a expansão mostrou —
-    // `policiesEmLaco` sozinha continuava verde). A âncora saiu de uma tabela
-    // nomeada (`lead_state`, que vinha do array literal de 30) para a chave
-    // simbólica da varredura, porque é ela que existe hoje.
     expect(
       criacoesDePolicy(SQL).map((c) => c.chave),
       "a expansão do laço não chega ao localizador de pares",
@@ -832,12 +623,6 @@ describe("baseline.sql não reconstrói o que ele mesmo derruba ou substitui", (
       [...CONCESSOES_ACEITAS.keys()].filter((k) => !chaves.includes(k)),
       "a concessão declarada sumiu do arquivo: remova de CONCESSOES_ACEITAS",
     ).toEqual([]);
-    // Declarar não basta: a declaração só vale com a revogação AO LADO do grant.
-    // A régua mede CADA concessão até a revogação seguinte e usa a MAIOR janela —
-    // um re-grant no meio reabre a janela, e olhar só o primeiro par não veria
-    // (issue #2258). O bloco da 0258 pode continuar no fim (é a fonte do
-    // contrato, extraída por rótulo), desde que a companheira esteja colada no
-    // grant.
     const largas = concessoesTransitorias(SQL)
       .filter((c) => c.maiorJanela.distancia > 20)
       .map(
@@ -868,9 +653,6 @@ describe("baseline.sql não reconstrói o que ele mesmo derruba ou substitui", (
   });
 
   it("a criação condicional de ai_models_provider_model_unique depende da AUSÊNCIA da constraint", () => {
-    // O bloco `do` sozinho não prova nada: um `if true then create …` passaria no
-    // caso acima. O que torna a criação inofensiva é o predicado ser o inverso do
-    // guard do drop da 0259 — os dois nunca agem sobre o mesmo banco.
     const par = paresDeIndice(SQL).find((p) => p.nome === "ai_models_provider_model_unique");
     expect(par, "a criação da 0127 sumiu — confira se a unicidade ainda tem fallback").toBeDefined();
     expect(par!.guarda).toBe("condicao");

@@ -1,11 +1,3 @@
-/**
- * O PRIMEIRO NOME DO RÓTULO (#4031).
- *
- * O balão diz `Atendente · Andreia`. O nome vem de `auth.users.user_metadata`,
- * que é JSONB e chega cru: pode ser composto, vir com espaço em volta, vir em
- * branco (cadastro incompleto) ou não ser texto. Nenhum desses casos pode
- * produzir `"Atendente · "` — separador pendurado — nem um erro na tela.
- */
 import { describe, expect, it } from "vitest";
 
 import { primeiroNomeDeQuemEnviou } from "./nome-no-balao";

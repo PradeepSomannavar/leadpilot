@@ -11,15 +11,6 @@ const CSS = fs.readFileSync(path.join(RAIZ, "app/globals.css"), "utf8");
 
 describe("régua congelada em módulo", () => {
   it("é exatamente o que `extrairRegua` tira do globals.css de hoje", () => {
-    // POR QUE A RÉGUA É UM MÓDULO E NÃO UM `readFileSync`: a imagem de produção
-    // é `output: "standalone"` e o Dockerfile copia só `.next/standalone`,
-    // `.next/static` e `public/`. `app/globals.css` NÃO existe no contêiner do
-    // self-hoster — ler o arquivo no caminho de render do layout daria ENOENT,
-    // ou seja 500 em todas as telas, verde em dev, em teste e na Vercel.
-    //
-    // O preço é uma segunda cópia, e este teste é o que impede que ela envelheça
-    // em silêncio: mexeu na paleta, reprova aqui e a mensagem entrega o literal
-    // novo para colar em `lib/branding/regua-do-produto.ts`.
     const doArquivo = extrairRegua(CSS);
     expect(
       REGUA_DO_PRODUTO,
@@ -30,9 +21,6 @@ describe("régua congelada em módulo", () => {
   });
 
   it("não está vazia (guarda de vacuidade)", () => {
-    // Um `extrairRegua` que devolvesse a estrutura vazia passaria no teste
-    // acima contra um módulo igualmente vazio, e a derivação inteira mediria
-    // nada. Os números vêm do mesmo commit que `branding-contraste.test.ts`.
     expect(REGUA_DO_PRODUTO.rampaDoProduto).toHaveLength(11);
     expect(REGUA_DO_PRODUTO.claro.papeis).toHaveLength(6);
     expect(REGUA_DO_PRODUTO.escuro.papeis).toHaveLength(6);

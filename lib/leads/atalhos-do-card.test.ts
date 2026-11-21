@@ -1,27 +1,3 @@
-/**
- * OS ATALHOS DO CARD (issue #3487) — a régua que a GRAVAÇÃO e a RENDERIZAÇÃO
- * compartilham.
- *
- * ─── O que este arquivo prova, e por que cada prova importa ─────────────────
- *
- * O `url` do atalho é digitado por uma pessoa e renderizado para outras: vira
- * `<a href>` na tela de quem atende. Duas consequências, e as duas estão aqui:
- *
- *   1. **SEGURANÇA.** `javascript:`, `data:`, `file:` e `vbscript:` são
- *      recusados NA GRAVAÇÃO (o schema do funil nem aceita o patch) e NA
- *      RENDERIZAÇÃO (`atalhosParaExibir`), porque o `settings` é jsonb e pode
- *      ser escrito por script, seed ou restauração de backup. Um link que só é
- *      seguro porque passou pelo formulário é meio link.
- *   2. **O LINK TEM DE FUNCIONAR.** `tel:` com espaço ou parêntese não disca em
- *      parte dos softphones, e um marcador sem valor que virasse string vazia
- *      abriria o app de pedidos do cliente errado. Por isso o telefone é
- *      reduzido a `+` e dígitos, cada valor interpolado passa por
- *      `encodeURIComponent`, e marcador sem dado faz o botão NÃO aparecer.
- *
- * Os três exemplos do fim (`Ligar`, `Tirar pedido`, `Segunda via`) são o que a
- * issue pede como prova: o mesmo cenário que o vendedor descreveu, com o href
- * conferido caractere a caractere.
- */
 import { describe, expect, it } from "vitest";
 
 import { pipelineConfigPatchSchema } from "@/lib/schemas/settings";
@@ -99,9 +75,6 @@ describe("allowlist de esquema — a recusa na GRAVAÇÃO", () => {
   });
 
   it("o domínio fica fixo no modelo: marcador só entra depois da primeira `/`", () => {
-    // O valor do campo é escrito por quem atende e pela captação; ele preenche
-    // o caminho e a busca, nunca o destino. `encodeURIComponent` não codifica
-    // `.`, e por isso a régua mora no MODELO, antes da interpolação.
     const dados: DadosDoAtalho = {
       lead: { campos: { site: "outro-dominio.example", x: ".outro-dominio.example" } },
     };
@@ -391,20 +364,6 @@ describe("leitura do jsonb — cadastro sujo não derruba o resto", () => {
   });
 });
 
-/**
- * A 2ª fatia dos atalhos: a FORMA do telefone no `tel:`.
- *
- * O PABX em nuvem que a issue descreve disca `tel:11999999999` — DDD + número,
- * sem o `55` (foi assim que o autor testou). `contacts.phone_number` guarda
- * E.164 COM o `+55`, porque é a mesma ficha que atende o WhatsApp: mudar a
- * coluna quebraria a ingestão do canal. Logo, o `{{telefone}}` da 1ª fatia
- * entregava `tel:+5511999999999` — no softphone do PABX isso é chamada
- * internacional, e o operador voltava a copiar e colar, que é o defeito que a
- * issue veio consertar.
- *
- * A saída é a opção POR ATALHO: o mesmo contato serve a dois destinos que
- * querem formas diferentes do mesmo número.
- */
 describe("discagem sem o código do país (#3487, 2ª fatia)", () => {
   const BR = { telefone: "+55 11 98888-7777" };
   const LIGAR = { rotulo: "Turn on", icone: "telefone" as const, url: "tel:{{telefone}}" };
@@ -468,9 +427,6 @@ describe("discagem sem o código do país (#3487, 2ª fatia)", () => {
   it("a opção sobrevive à leitura do jsonb; valor desconhecido não vira campo", () => {
     const [comOpcao] = atalhosDoFunil({ atalhos: [{ ...LIGAR, discagem: "sem_pais" }] });
     expect(comOpcao).toEqual({ ...LIGAR, discagem: "sem_pais" });
-    // Sem a chave (todo atalho gravado antes desta fatia) o objeto tem a MESMA
-    // forma de antes: o padrão é aplicado na hora de montar o link, não na
-    // leitura — senão o jsonb antigo mudaria de forma ao ser lido e regravado.
     expect(atalhosDoFunil({ atalhos: [LIGAR] })[0]).toEqual(LIGAR);
     expect(atalhosDoFunil({ atalhos: [{ ...LIGAR, discagem: "xx" }] })[0]).toEqual(LIGAR);
   });

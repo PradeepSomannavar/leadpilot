@@ -6,17 +6,6 @@ import {
   tetoDoRecuoDoEnv,
 } from "@/lib/agent-engine/queue/recuo";
 
-/**
- * O RECUO DA FILA VAZIA COMO ARITMÉTICA PROVADA (#3878, sugestão 1).
- *
- * O laço da fila do worker é o único ponto do processo que pergunta ao banco
- * "tem trabalho?" e, com a fila vazia, repete a pergunta para sempre. O
- * contrato do recuo — dobra por passada vazia, nunca passa do teto, volta ao
- * piso IMEDIATAMENTE quando aparece trabalho — é uma conta, e conta se prova
- * com números: os casos aqui são os do pedido da issue (#3878) mais o do teto
- * que o operador escolheu.
- */
-
 const BASE = 2_000;
 const TETO = 60_000;
 
@@ -48,9 +37,6 @@ describe("proximoIntervaloOcioso — a conta do recuo", () => {
   });
 
   it("(b) passada com trabalho zera o recuo: volta ao PISO na hora", () => {
-    // O laço chama a função com `passadasVazias = 0` na primeira volta com
-    // trabalho (o contador é zerado no call site). O piso é o atraso máximo que
-    // um job novo paga — nunca o teto acumulado dormindo.
     expect(proximoIntervaloOcioso({ passadasVazias: 0, baseMs: BASE, tetoMs: TETO })).toBe(BASE);
     expect(proximoIntervaloOcioso({ passadasVazias: 0, baseMs: 250, tetoMs: TETO })).toBe(250);
   });

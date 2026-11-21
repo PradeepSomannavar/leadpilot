@@ -1,25 +1,3 @@
-/**
- * O INSTRUMENTO DA PÁGINA — o que a issue #1374 chama de "instrumento que falta".
- *
- * Nenhuma spec de e2e escuta o console do navegador, e o `playwright.config.ts`
- * também não. Por isso o `grep` por `hydrat` nos logs de um run vermelho
- * devolve zero — e esse zero é GATE AUSENTE, não ausência: quando a caixa de
- * streaming SSR (`<div hidden id="S:N">`) fica órfã, ninguém registrou o
- * `pageerror` ou o `console` que o navegador emitiria junto (issue #1374,
- * "Instrumento que falta").
- *
- * O contrato deste módulo, em três linhas:
- *
- *  1. ALOCA um conjunto de ouvintes por chamada — um `pageerror` e um `console`,
- *     nunca mais que isso, com teto de mensagens guardadas (instrumento não é
- *     log infinito);
- *  2. LIBERA em `encerrar()` — a spec envolve o uso em `try/finally`, então o
- *     instrumento não vixa ouvinte entre testes ("teste sem vazamento", provado
- *     por `tests/unit/instrumento-de-pagina-nao-vaza.test.ts`);
- *  3. COLETA e devolve — quem decide se o erro vira asserção é a spec. Aqui
- *     afirmar `pageerror` vazio sem histórico medido seria inventar régua; a
- *     evidência fica pronta para o anexo do teste.
- */
 import type { Page } from "@playwright/test";
 
 /** Teto de mensagens por lista: instrumento que cresce sem limite vira o próprio vazamento. */
@@ -34,20 +12,6 @@ export interface InstrumentoDaPagina {
   encerrar(): void;
 }
 
-/**
- * Liga o instrumento na página e devolve o handle com `encerrar()`.
- *
- * Uso canônico (e o motivo do `finally`):
- *
- * ```ts
- * const instrumento = instalarInstrumento(page);
- * try {
- *   // ... navegação e medição ...
- * } finally {
- *   instrumento.encerrar();
- * }
- * ```
- */
 export function instalarInstrumento(pagina: Page): InstrumentoDaPagina {
   const erros: string[] = [];
   const console: string[] = [];

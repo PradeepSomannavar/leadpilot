@@ -9,47 +9,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * A MÍDIA QUE CHEGA DEPOIS DA ÚLTIMA LEITURA DO CONTEXTO (#3845).
- *
- * O #3841 fez o turno esperar a derivação da mídia que chega DURANTE o turno.
- * Ficou declarado, no próprio PR, o caso seguinte: a mídia entra DEPOIS da
- * última leitura do contexto e o modelo não relê (`get_lead_context`) — a
- * resposta sai sem ver aquele áudio.
- *
- * Este arquivo MEDE a janela em que isso pode acontecer, com os carimbos que o
- * próprio código grava (`messages.created_at` de chegada e `job_queue.payload.
- * ultima_inbound_vista_em` da anotação) e com o instante das consultas que
- * decidem o envio, no caminho de produção: job `inbound_turn` →
- * `createInboundTurnHandler` → `runAgentTurn`, contra Postgres real e modelo
- * fake. Quatro fatos são medidos:
- *
- *  0. a régua `midiaDerivavelPendente` — que decide se o turno espera e se o
- *     drain adia — VÊ a mídia pendente neste banco. (Ela não via: o driver
- *     entrega `timestamptz` como `Date` e a guarda exigia `string`. Dublê de
- *     pool devolve string e escondia a fronteira.)
- *
- *  1. mídia que chega DEPOIS da leitura (durante a chamada do modelo): a
- *     resposta NÃO sai — `respostaFicouObsoleta` (teto de 120 s, ligada por
- *     padrão) descarta o envio e a mensagem nova ganha turno próprio. É o caso
- *     que a issue descreve, e ele está coberto ANTES deste arquivo existir.
- *  2. mídia que chega entre a última checagem de derivação e a ANOTAÇÃO do
- *     turno (um round-trip): a anotação passava a prometer uma mídia que o
- *     turno leu como `[audio]`, e a régua `ultimaInboundJaRespondida` calava o
- *     turno dela — a resposta saía sem o texto E ninguém respondia ao áudio.
- *     É a janela declarada no próprio #3841 ("fica coberto sem texto — janela
- *     rara, aceita; fecha com o UPDATE filtrando media_derived_status se um dia
- *     for medida"). Este arquivo é a medição, e o caso 2 é o teste que
- *     discrimina: reprova na base e passa com a anotação filtrada.
- *  3. mídia que derivou durante a espera continua prometida pela anotação —
- *     sem isso o turno dela responderia de novo, e o preço do conserto seria
- *     resposta dupla em todo áudio que chega no meio do turno.
- *
- * O carimbo que decide não é a DURAÇÃO da janela: `respostaFicouObsoleta` e
- * `ultimaInboundJaRespondida` comparam `created_at` com a anotação. Qualquer
- * mídia com carimbo posterior à anotação é pega, tenha a janela 1 s ou 120 s.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -109,10 +68,6 @@ async function inbound(texto: string, em: string): Promise<string> {
   return id;
 }
 
-/**
- * Inbound de ÁUDIO — `body` nulo, `media_url` presente (pré-condição de toda a
- * esteira) e derivação ainda não terminada, que é como a ingestão grava.
- */
 async function audio(em: string, status: string | null = null): Promise<string> {
   const id = crypto.randomUUID();
   await pool.query(
@@ -132,16 +87,6 @@ async function derivar(id: string): Promise<void> {
   );
 }
 
-/**
- * Pool espião — o mesmo do banco, com dois poderes de BANCADA:
- *
- *  - CARIMBA o instante da leitura que alimenta o prompt (`media_mime`), da
- *    anotação (`ultima_inbound_vista_em`) e da guarda que decide o envio
- *    (`respostaFicouObsoleta`), em ms de parede, na ordem real das consultas;
- *  - INJETA, se pedido, uma mensagem ANTES de uma query escolhida — é como este
- *    arquivo reproduz, sem corrida, a janela de um round-trip entre a última
- *    checagem de derivação e a anotação do turno.
- */
 function poolEspiao(
   real: pg.Pool,
   injecao: { antesDe: "sem_midia" | "anotacao"; executar: () => Promise<void> } | null,
@@ -164,9 +109,6 @@ function poolEspiao(
           // Só a GUARDA de resposta obsoleta: `send_ledger` também é consultado
           // antes da leitura (resgate de envio pendente) e carimbaria cedo.
           const ehEnvio = texto.includes("as obsoleta");
-          // A leitura da CONVERSA que alimenta o prompt (a única que traz o
-          // histórico com mídia) — `media_mime` sozinho também aparece em outras
-          // consultas, e por isso o discriminante é o par de colunas.
           const ehLeitura = texto.includes("media_storage_path, media_mime");
           const ehChecagemDeMidia =
             texto.includes("media_derived_status") && texto.includes("media_url is not null");
@@ -174,10 +116,6 @@ function poolEspiao(
           if (ehEnvio && carimbos.envio === null) carimbos.envio = Date.now();
           if (ehAnotacao) {
             anotacoes += 1;
-            // A SEGUNDA anotação é a do meio do turno, logo depois de a última
-            // checagem de derivação voltar "nada pendente": é a janela de um
-            // round-trip que este arquivo mede. A primeira é a do começo do
-            // turno, e mídia que chega ali é lida depois da espera.
             if (injecao !== null && !injetou && injecao.antesDe === "anotacao" && anotacoes === 2) {
               injetou = true;
               await injecao.executar();
@@ -237,10 +175,6 @@ function modelo(onPrimeiraChamada?: () => Promise<void> | void) {
   };
 }
 
-/**
- * Reivindica o próximo job e o roda pelo caminho de produção, com o pool
- * espião (carimbos + injeção) e o `sleep` do turno como gancho da derivação.
- */
 async function rodarJob(
   jobId: string,
   fake: ReturnType<typeof modelo>,
@@ -382,10 +316,6 @@ afterAll(async () => {
 
 describe("#3845 — a mídia que chega depois da última leitura do contexto", () => {
   it("MEDIÇÃO 0: a régua da mídia pendente contra Postgres REAL vê o áudio que chegou", async () => {
-    // A régua é a peça que decide se o turno espera a derivação (#3841) e se o
-    // drain adia o despacho. Ela recebe a âncora (`case … end as quando`) — e o driver
-    // devolve `timestamptz` como `Date`, não como string. Este caso mede isso no
-    // banco de verdade: dublê de pool devolve string e esconde a fronteira.
     const id = await audio(new Date().toISOString());
     const pendente = await m.midiaDerivavelPendente(pool, {
       organizationId: ORG,
@@ -442,9 +372,6 @@ describe("#3845 — a mídia que chega depois da última leitura do contexto", (
     const audioEsperado = await audio(haSegundos(3));
     const job = await jobDoTurno(pergunta);
 
-    // Um SEGUNDO áudio chega exatamente no round-trip entre a última checagem de
-    // derivação (que volta "nada pendente") e o UPDATE da anotação: chega antes
-    // de o turno ler a conversa, e a derivação dele nem foi pedida.
     let tardioEm: Date | null = null;
     let tardioId = "";
     let jaDerivou = false;
@@ -464,9 +391,6 @@ describe("#3845 — a mídia que chega depois da última leitura do contexto", (
       },
     });
 
-    // A DOR primeiro: a resposta saiu escrita antes de o áudio tardio ter texto.
-    // (Na base o turno nem chega a esperar a derivação — a régua não vê mídia
-    // pendente —, então é aqui que o vermelho aparece primeiro.)
     expect(
       enviados,
       "saiu resposta escrita antes de o áudio tardio ter texto — o cliente recebe uma resposta que ignora o que acabou de mandar",
@@ -476,10 +400,6 @@ describe("#3845 — a mídia que chega depois da última leitura do contexto", (
     const anotacao = await anotacaoDoJob(job);
     expect(anotacao).not.toBeNull();
 
-    // A anotação promete o que o turno leu COM TEXTO (o áudio derivado durante a
-    // espera) e NÃO promete o que ele leu como `[audio]` (o tardio). Prometer o
-    // tardio cala o turno dele por `ultimaInboundJaRespondida`: a resposta sai
-    // sem a transcrição E ninguém responde ao áudio.
     expect(anotacao!.getTime(), "a anotação prometeu um áudio que o turno não leu").toBeLessThan(
       tardioEm!.getTime(),
     );
@@ -530,10 +450,6 @@ describe("#3845 — a mídia que chega depois da última leitura do contexto", (
     expect(anotacao!.getTime()).toBeGreaterThanOrEqual(rows[0]!.em.getTime());
     expect(enviados).toBe(1);
 
-    // MEDIÇÃO 3 — a janela da issue, nos instantes das consultas do próprio
-    // turno: da anotação (o turno declara o que leu, imediatamente antes de montar
-    // o prompt) até a guarda `respostaFicouObsoleta`, que é o statement que
-    // decide se o envio sai. Modelo fake, sem latência de provedor: é o PISO.
     process.stderr.write(
       `[#3845] medição 3: anotação→guarda de envio = ${
         carimbos.envio !== null && carimbos.anotacao !== null

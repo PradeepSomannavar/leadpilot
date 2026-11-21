@@ -1,15 +1,3 @@
-/**
- * O aviso de retenção da Inbox diz o estado de AGORA, e diz de ONDE é a janela.
- *
- * Dois defeitos medidos numa instalação real (organização em America/Manaus):
- *
- *   1. A rota devolvia TODO trace de retenção da conversa. Uma mensagem retida
- *      às 23h e enviada às 7h seguia anunciada como "retida" o dia inteiro, e o
- *      "fora da janela" continuava na tela com a janela já aberta — o próximo
- *      turno reavalia com ela aberta, então o aviso afirmava o que não vale mais.
- *   2. O aviso dizia "7h–22h" sem cidade. O dono em Manaus lia o horário como
- *      se fosse o dele.
- */
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

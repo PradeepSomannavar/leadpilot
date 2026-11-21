@@ -1,14 +1,3 @@
-/**
- * QA VISUAL DO LOTE 12 — #936, LEVAR O NEGÓCIO PARA OUTRO FUNIL.
- *
- * O primeiro caso nasceu quando NÃO havia botão (o fragmento do lote dizia "por
- * enquanto pela API"): ele prova os EFEITOS — o card no funil de destino, os
- * campos personalizados nele, e as duas linhas do tempo — com a chamada saindo
- * do navegador logado. O botão chegou depois ("Levar para outro funil", no menu
- * do card, #1578), e o último caso desta spec é ele: clicado por quem tem o
- * MENOR papel que pode usá-lo (`agent`), porque a lista de destinos é uma
- * exceção deliberada à leitura de funis, que na gestão é `manager`+.
- */
 import { test } from "./helpers/test";
 
 import {
@@ -142,9 +131,6 @@ test.describe("Lote 12 — #936 a troca de funil", () => {
     await cardNovo.click();
     const dossie = page.getByRole("dialog");
     await expect(dossie).toBeVisible({ timeout: 30_000 });
-    // A linha do tempo carrega DEPOIS do diálogo abrir ("Carregando a linha do
-    // tempo…"), e `networkidle` não espera por ela: uma leitura única de
-    // `innerText` corria contra a busca. Espera-se o ESTADO, e só então lê.
     await expect(dossie, "o clone precisa dizer de onde veio").toContainText("Veio", {
       timeout: 30_000,
     });

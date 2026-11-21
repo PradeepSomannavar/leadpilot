@@ -1,12 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Doc 301 = B (#4319): o gatilho de follow-up (etapa ou negócio novo) que NÃO
- * inscreveu por causa da marca do assistido abre o aviso na Central — sem ele, a
- * sequência parada seria invisível. A decisão de não inscrever é testada em
- * `lib/followup/gatilho-{etapa,lead}.test.ts`; aqui, só a ligação do handler.
- */
-
 const inserts = vi.hoisted(() => [] as Array<{ tabela: string; linha: Record<string, unknown> }>);
 const parados = vi.hoisted(() => ({ n: 0 as number | undefined }));
 

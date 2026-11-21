@@ -2,16 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { lerPlanilha } from "./planilha";
 
-/**
- * `traduzir()` real só troca a CHAVE que bate byte a byte com uma entrada do
- * dicionário; o resto degrada para o próprio texto (`lib/i18n/dicionario.ts`).
- * Um mock que maiusculiza QUALQUER string escondia o bug real: a chave que o
- * código montava (`") — escreva assim…"`, com o parêntese dentro de `t()`)
- * nunca bateu com a entrada do dicionário (sem o parêntese) — e um mock
- * "universal" não reproduz esse descasamento, porque ele nunca falha em
- * traduzir nada. Este fake replica o comportamento de fallback: só a chave
- * que está no mapa mock é transformada; o resto sai como entrou.
- */
 const DICIONARIO_FAKE: Record<string, string> = {};
 const gritar = (texto: string): string => DICIONARIO_FAKE[texto] ?? texto;
 
@@ -21,9 +11,6 @@ describe("lerPlanilha — mensagens de erro passam por t()", () => {
     const resultado = lerPlanilha(csv, gritar);
     if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
     expect(resultado.erros).toHaveLength(1);
-    // O valor cru ("abc") não passa por t() — só o texto fixo ao redor, e
-    // TODO ele: um pedaço que ficasse fora de `_t()` bateria com uma chave
-    // ausente do DICIONARIO_FAKE e sairia em português, reprovando o teste.
     const motivo = resultado.erros[0]!.motivo;
     expect(motivo).toBe('price not recognized ("abc") — write it like this: 5,499.00');
   });
@@ -57,27 +44,6 @@ describe("lerPlanilha — mensagens de erro passam por t()", () => {
   });
 });
 
-/**
- * A RECUSA DIZ QUAL COLUNA FALTA — e isso vale nos DOIS idiomas.
- *
- * ─── O defeito que este bloco guarda ────────────────────────────────────────
- *
- * A mensagem era montada com o que de fato faltava
- * (`faltando.map(...).join(" e de ")`). Ao virar chave de tradução ela virou
- * uma frase FIXA: "precisa de uma coluna de nome e de preço", dita também para
- * quem já tinha a coluna `nome` e só não tinha a de preço.
- *
- * Quem recebe esse texto vai conferir a coluna `nome` — que está lá —, não
- * encontra o erro que a mensagem descreve, e desiste do arquivo. É a primeira
- * tela do catálogo, e o idioma majoritário do produto é o português: a
- * tradução não pode custar informação a quem já usava o sistema.
- *
- * ─── Por que o caso "faltam as duas" está aqui mesmo não discriminando ──────
- *
- * Ele passa nas duas versões, de propósito: é o par do «não faça X». Sem ele,
- * "sempre diga só uma coluna" satisfaria os outros dois casos e quebraria a
- * frase de quem manda uma planilha sem cabeçalho nenhum.
- */
 const ES: Record<string, string> = {};
 const espanhol = (texto: string): string => ES[texto] ?? texto;
 
@@ -116,13 +82,6 @@ describe("lerPlanilha — a recusa nomeia a coluna que falta", () => {
   });
 });
 
-/**
- * Um apelido por linha, os de antes e os de espanhol — e não uma amostra: o
- * mapa de colunas para no primeiro campo que contém o cabeçalho, então um
- * apelido repetido em dois campos cairia em silêncio no primeiro, e só uma
- * linha por apelido denuncia isso. O efeito no produto prova em QUAL campo, e
- * `colunasIgnoradas` vazio prova que o cabeçalho foi reconhecido.
- */
 describe("lerPlanilha — todo apelido de coluna cai no seu campo", () => {
   type Produto = Extract<ReturnType<typeof lerPlanilha>, { produtos: unknown }>["produtos"][number];
 
@@ -228,15 +187,6 @@ describe("lerPlanilha — planilha em espanhol", () => {
   });
 });
 
-/**
- * QUEM NOMEIA GANHA DE QUEM DESCREVE — e a coluna que descreve vira a DESCRIÇÃO.
- *
- * `descricao`/`descripcion` sozinhas nomeiam o produto (casos acima). Ao lado
- * de uma coluna que nomeia, as duas disputavam o posto de nome e o vencedor
- * era a ordem das colunas: com a descrição primeiro, TODO produto entrava com
- * o texto longo no título, sem erro nenhum na tela. E o texto da descrição,
- * que é o que o atendente de IA conta ao cliente, não entrava em lugar nenhum.
- */
 describe("lerPlanilha — a coluna de descrição ao lado da de nome", () => {
   it.each([
     ["nome;descricao;preco", "Massageador;Com calor e 3 velocidades;350,00"],

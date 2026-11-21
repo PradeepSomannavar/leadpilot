@@ -1,25 +1,3 @@
-/**
- * O QUE O CARD DO FUNIL PRECISA SABER — e chega no payload do quadro (fatia 1 do
- * #3945).
- *
- * A issue relata o card com "título, um traço e 'Sem responsável'": não dava para
- * saber quanto o negócio vale, o que o cliente disse por último nem quem está
- * tocando. Estes casos medem a ROTA (dublê de banco aplicando os filtros), porque
- * é ela que monta o payload — um teste só das funções puras ficaria verde com a
- * rota devolvendo outra coisa.
- *
- * As quatro perguntas do card, uma asserção cada:
- *
- *   1. QUANTO VALE  → `value_cents` / `recurring_value_cents` + `currency`;
- *   2. O QUE DISSE  → `conversa.preview` + `conversa.last_message_at` (o "quando");
- *   3. QUEM TOCA    → `owner_kind` + `owner_user_id` (humano) e `owner_agent`
- *                     (agente de IA, resolvido pela própria rota);
- *   4. HÁ QUANTO TEMPO NA ETAPA → `stage_changed_at`.
- *
- * E o custo: o número de consultas NÃO cresce com o número de cards. É o que
- * separa "uma leitura por coluna" de "uma por card" — a diferença entre um quadro
- * que abre em 300 ms e um que abre em 12 s num funil de 400 negócios.
- */
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -110,12 +88,6 @@ async function lerQuadro() {
 }
 
 describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
-  /**
-   * UM campo por caso, de propósito: a sabotagem do PR remove um campo do
-   * payload de cada vez, e o vermelho tem de nomear QUAL pergunta ficou sem
-   * resposta. Um caso só, com quatro asserções, pararia na primeira e esconderia
-   * as outras três.
-   */
   it("⭐ QUANTO VALE — o valor único, a mensalidade e a moeda chegam ao card", async () => {
     montar();
 
@@ -156,10 +128,6 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
   });
 
   it("⭐ o responsável que é AGENTE chega com nome e versão — o humano chega com o id e a tela resolve o nome", async () => {
-    // `ai_agents`/`ai_agent_versions` não estão na lista de tabelas do dublê: a
-    // rota as lê pelo client e o dublê devolve vazio — o que se mede aqui é que a
-    // ausência do cadastro NÃO apaga o dono do payload (o card continua dizendo
-    // que o negócio é do agente, mesmo que o agente tenha sido apagado).
     montar([
       negocio("l-ia", ETAPA, {
         contact_id: null,
@@ -231,9 +199,6 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
     // E cada coluna é lida UMA vez, mesmo com 12 contatos distintos: as leituras
     // por contato vão em lote (`buscaEmLotes`), não em laço.
     const porTabela = (t: string) => consultasGrande.filter((x) => x === t).length;
-    // Duas leituras de `crm_leads`, e nenhuma é por card: o quadro em si e os
-    // candidatos da próxima ação (que precisam ver os negócios abertos do
-    // contato para saber se a proposta é ambígua).
     expect(porTabela("crm_leads")).toBe(2);
     expect(porTabela("conversations")).toBe(1);
     // Duas leituras de `contacts`, e as duas são UMA por quadro: a dos contatos

@@ -1,24 +1,3 @@
-/**
- * POST /api/v1/pipelines/importar — aplica o blueprint de FUNIS (#1995).
- *
- * O que estes casos provam, e por que nesta forma:
- *
- * 1. Round-trip de verdade: o corpo é gerado pelo EXPORT (`blueprintDeFunis`) e
- *    o que chega ao banco é o funil com as MESMAS etapas na MESMA ordem —
- *    posição renumerada 1000, 2000, … pela posição no array.
- * 2. O import só CRIA. Nome que já existe vira cópia com sufixo e o original
- *    fica intocado (mesmo id, mesmas etapas) — a asserção é no estado, não só no
- *    nome: uma rota que renomeasse o existente teria o mesmo corpo de resposta.
- * 3. Arquivo de RESPOSTAS RÁPIDAS é recusado por `tipo` (422), sem escrita: o
- *    formato e a versão casam, então só o tipo impede o "melhor esforço".
- * 4. Arquivo com 201 funis é recusado por `itens`, com o limite na frase.
- * 5. Escrita pela metade não fica: se a etapa falha, o funil criado é desfeito
- *    (funil recém-criado não tem negócio, então o RESTRICT não atrapalha), e o
- *    500 não carrega a mensagem do banco.
- * 6. Reaplicar o MESMO arquivo não duplica — nem quando o primeiro import já
- *    tinha virado cópia `(importado)`.
- * 7. Id e organização de fora, dentro do envelope, não chegam à escrita.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -50,12 +29,6 @@ const USER = "c7d40000-0000-4000-8000-000000000042";
 
 type Linha = Record<string, unknown>;
 
-/**
- * Banco fake com ESTADO das duas tabelas. `update`/`upsert` explodem de
- * propósito: o import do blueprint NUNCA sobrescreve, e um caminho de escrita
- * que não seja `insert` derrubaria o caso com erro de tabela, não com uma
- * asserção fácil de "consertar" mudando o teste.
- */
 function banco(inicial: { funis?: Linha[]; etapas?: Linha[] } = {}) {
   const funis: Linha[] = (inicial.funis ?? []).map((linha) => ({ ...linha }));
   const etapas: Linha[] = (inicial.etapas ?? []).map((linha) => ({ ...linha }));

@@ -1,24 +1,3 @@
-/**
- * O CICLO AGENTE ↔ PESSOA, CONTRA POSTGRES DE VERDADE.
- *
- * Duas classes de defeito só aparecem aqui, e nenhuma delas vermelha no
- * `test:unit`:
- *
- * 1. **A trava da volta.** `performHumanHandoff` liga TRÊS travas
- *    (`contacts.force_human`, `bot_silenced_until`, o dono humano) e o botão de
- *    devolver o atendimento soltava só uma. O teste roda a função REAL de guarda
- *    (`isLeadInHandoff`) e mostra que soltar só o silêncio deixa o agente morto —
- *    que era exatamente o comportamento em produção, com a rota respondendo
- *    `{ reactivated: true }`.
- *
- * 2. **O CHECK do banco.** `agent_case_events.kind` ganhou `agent_noted` na 0100.
- *    Escrever um kind fora da lista é `23514` num caminho fire-and-forget — o
- *    perfil de bug que passa em typecheck, lint e unitário.
- *
- * As transições rodam pelas FUNÇÕES REAIS sobre um `pg.Pool` apontado ao
- * container efêmero, não por uma cópia do SQL escrita no teste: SQL transcrito
- * aqui mediria o teste contra ele mesmo.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -43,16 +22,6 @@ import {
 /** Org vizinha: prova que as transições recusam alvo de outro tenant. */
 const OUTRA_ORG = "cccccccc-0000-4000-8000-0000000000f1";
 
-/**
- * Fixtures PRÓPRIAS, não as do `seedGov`.
- *
- * Este arquivo liga `contacts.force_human`, mexe em `bot_silenced_until` e em
- * `assignee_kind`, e apaga chamados da conversa — reusar as linhas compartilhadas
- * faria os outros 62 arquivos da suíte lerem um estado que este aqui deixou. Com
- * `fileParallelism: false` o container é o MESMO entre arquivos, então "passou
- * quando rodei sozinho" não é evidência de nada; a interferência aparece como um
- * vermelho intermitente em arquivo alheio, que é o pior sinal possível.
- */
 const ESC_CONTATO = "cccccccc-3333-4000-8000-0000000000e1";
 const ESC_CONVERSA = "cccccccc-4444-4000-8000-0000000000e1";
 const ESC_NEGOCIO = "cccccccc-6666-4000-8000-0000000000e1";
@@ -90,9 +59,6 @@ beforeAll(async () => {
       values ('${ESC_NEGOCIO}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', '${ESC_CONTATO}', 'Negocio da escalacao', 'open')
       on conflict do nothing;
   `);
-  // Controle positivo do instrumento: sem isto, um pool que não conecta faria
-  // TODA asserção abaixo estourar — mas um pool que conecta no banco ERRADO
-  // passaria com contagens zeradas e pareceria medição.
   const { rows } = await pool.query<{ n: string }>(
     `select count(*)::text as n from public.organizations where id = $1`,
     [GOV_ORG],
@@ -141,10 +107,6 @@ async function eventosDoChamado(
   return rows;
 }
 
-// ---------------------------------------------------------------------------
-// 1 — a trava da volta
-// ---------------------------------------------------------------------------
-
 describe("devolver o atendimento: as três travas", () => {
   async function estadoDaConversa() {
     const { rows } = await pool.query<{
@@ -174,10 +136,6 @@ describe("devolver o atendimento: as três travas", () => {
   });
 
   it("a IDA também aparece na linha do tempo — não só o caminho do CRM", async () => {
-    // `triggerHandoff` (orquestrador do CRM) sempre gravou `handoff_triggered`;
-    // `performHumanHandoff` (harness e o "Assumir eu" dos casos) não gravava
-    // nada. Metade das passagens era invisível no dossiê, e a timeline mostrava
-    // a volta sem a ida.
     const { rows } = await pool.query<{ reason: string; actor_kind: string }>(
       `select a.reason, a.actor_kind
          from crm_lead_activities a
@@ -253,10 +211,6 @@ describe("devolver o atendimento: as três travas", () => {
     expect(rowCount).toBe(1);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 2 — o agente participando do chamado
-// ---------------------------------------------------------------------------
 
 describe("o agente registrando e encerrando um chamado", () => {
   it("o CHECK do banco aceita 'agent_noted' (migration 0100)", () => {

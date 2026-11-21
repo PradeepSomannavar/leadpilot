@@ -1,19 +1,3 @@
-/**
- * O DOSSIÊ DO FOLLOW-UP NÃO LÊ FALHA DO MOTOR COMO CONTATO (#2014).
- *
- * O rastro do defeito: "Última falha … (tentativa 2 de 5)" fazia quem opera
- * ler como se o cliente tivesse sido procurado 2 de 5 vezes. Mas
- * `followup_enrollments.attempts` só sobe em `applyHandlerFailure`
- * (lib/followup/engine.ts): é o motor tentando de novo processar a MESMA etapa
- * depois de falhar — quase sempre uma etapa sem saída ligada no grafo. Falha
- * de ENVIO pelo canal não chega aqui: ela é contada no `job_queue` e vira
- * aviso na Central. Por isso o rótulo não fala de "envio" nem de "reenvio".
- *
- * Este arquivo monta o dossiê de verdade e afirma o TEXTO que aparece:
- * "Falha ao processar a etapa … (nova tentativa automática X de Y)",
- * "Etapas executadas" (não "Passos dados") e desfecho legível em vez do valor
- * cru do wire. Se a regressão voltar, é aqui que ela acorda.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -23,10 +7,6 @@ import type * as DateFnsLocale from "date-fns/locale";
 import { DossieDoFollowup } from "./DossieDoFollowup";
 
 const dados = vi.hoisted(() => {
-  // Anotado com o tipo (não `satisfies`): o `last_error`, `outcome` etc. são
-  // `string | null` na interface, e o teste reescreve esses campos entre os
-  // casos. Com `satisfies`, o tipo inferido estreitaria cada um ao literal
-  // `null` e a reescrita não compilaria.
   const data: FollowupEnrollmentDossie = {
     id: "9f2c1b6a-4d7e-4f8a-9c0b-1d2e3f4a5b6c",
     status: "active",

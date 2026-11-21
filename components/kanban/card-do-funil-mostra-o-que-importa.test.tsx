@@ -8,26 +8,6 @@ import type { Lead } from "@/lib/types/leads";
 
 import { KanbanCard } from "./KanbanCard";
 
-/**
- * AS QUATRO PERGUNTAS DO CARD — no card renderizado, não na função pura
- * (fatia 1 do #3945).
- *
- * ─── Por que este arquivo existe ───────────────────────────────────────────
- *
- * O quadro já tinha peças para responder "quanto vale", "quem toca" e "há quanto
- * tempo está aí"; a issue relata o card com um traço e "Sem responsável" porque
- * nada disso chegava à TELA. Um teste de `buildCardInput` provaria que o objeto
- * está montado — e não que o card o desenha. Aqui a montagem é a de produção
- * (`buildCardInput` → `KanbanCard`) e a medida é a árvore renderizada.
- *
- * Cada caso prende UMA das quatro perguntas. É de propósito: a sabotagem do PR
- * remove um campo do payload de cada vez, e o vermelho tem de apontar a pergunta
- * que ficou sem resposta — não "o card mudou".
- *
- * O que NÃO se mede aqui: altura em pixel (o jsdom não faz layout) e a régua da
- * hora (essa mora em `lib/i18n/hora-curta.test.ts`).
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
@@ -122,13 +102,6 @@ function montar(lead: Lead = LEAD) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // O RELÓGIO DA RÉGUA É O DO SISTEMA, e `.test.tsx` não recebe `agora` por
-  // parâmetro: `ConversaSlot` chama `horaCurta(iso, locale)` e a função toma
-  // `new Date()`. Sem congelar aqui, este arquivo mede o dia em que a suíte
-  // roda — a fixture diz "30 minutos atrás" e a régua, depois da meia-noite
-  // (UTC no CI, -03 aqui), responde "14 horas". Congelar em AGORA mantém a
-  // leitura de contrato: "hoje" é o mesmo DIA CIVIL (`hora-curta.ts`, faixa
-  // `hoje`), e ULTIMA_MENSAGEM está dentro dele.
   vi.useFakeTimers({ now: AGORA.getTime(), shouldAdvanceTime: true });
 });
 

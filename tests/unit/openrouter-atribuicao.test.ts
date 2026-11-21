@@ -1,14 +1,3 @@
-/**
- * A catraca de marca (`branding.test.ts`) casa `/deskcomm/i` e é CEGA para host
- * de terceiro: removendo só o `X-Title`, um `HTTP-Referer` com domínio pessoal
- * passaria verde. Foi o que quase entrou pelo PR #266 — o domínio do próprio
- * contribuidor viajaria dentro da imagem que todo self-hoster instala,
- * creditando o consumo de OpenRouter de cada cliente a um site que não é dele.
- *
- * Este arquivo guarda o COMPORTAMENTO (de onde os cabeçalhos saem), não a
- * ausência de uma string: o teste que só procura `murilloalves` no fonte não
- * pegaria o próximo domínio.
- */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { cabecalhosDeAtribuicaoOpenRouter } from "@/lib/agent-engine/edge/llm/providers";
@@ -58,11 +47,6 @@ describe("atribuição da OpenRouter sai da instalação, nunca do código", () 
   });
 
   it("nenhum dos caminhos de OpenRouter carrega host ou marca literal", () => {
-    // Os call sites de OPENROUTER_ENDPOINT no repositório. O #266 tocava
-    // dois e esquecia o terceiro (a prova de crédito da instalação) — que é a
-    // evidência de que os cabeçalhos são atribuição e não requisito: ele
-    // funciona hoje sem eles. O #3382 acrescenta o quarto: a escada de
-    // transcrição, que fala com a OpenRouter pela mesma atribuição.
     const arquivos = [
       "lib/agent-engine/edge/llm/providers.ts",
       "lib/ai/runtime/agent.ts",

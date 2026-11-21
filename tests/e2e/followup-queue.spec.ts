@@ -1,30 +1,3 @@
-/**
- * Task 7.1 — fila unificada (enrollments + promessas) + cancelar + aba.
- *
- * Setup via API (não UI) como manager: publica um fluxo mínimo trigger→end,
- * cria um contato e um enrollment manual — aparece na fila imediatamente
- * (next_eval_at=now no trigger). A promessa (cron_jobs kind='at' +
- * job_kind='followup_turn') não tem rota pública de criação — só a tool do
- * agente de IA em runtime cria esse tipo de linha — então
- * scripts/seed-e2e-followup-promise.ts a semeia direto via service role
- * (mesmo padrão de scripts/seed-e2e-queue.ts), rodado 1x em beforeAll. Esse
- * seed é upsert-like (1 contato fixo, deleta+recria 1 cron_job) — não acumula.
- *
- * Cada run usa nome de fluxo/contato com timestamp único — não colide entre
- * execuções. Diferente do followup-builder.spec.ts (que aceita acumular
- * rascunhos), AMBOS os testes aqui fecham o que criam (cancela o enrollment +
- * desativa o fluxo) — a fila real cresce com uso genuíno de qualquer forma
- * (promessas reais de outras sessões de IA), então uma tabela mais enxuta por
- * run reduz o tempo de layout/paint que amplificava o flake do fix abaixo.
- *
- * Fix de review (2026-07-22): o 1º clique em "Cancelar" após trocar o filtro
- * de fluxo travou 30s num re-run do controller (elemento resolvido, nunca
- * "actionable" — indício de overlay/portal do Radix Select ainda vivo
- * cobrindo a tabela). `selectFilterOption()` abaixo força esperar o
- * `role=listbox` do popover realmente desmontar (Radix Presence/animação de
- * saída) antes de qualquer interação seguinte — serializa cada troca de
- * filtro em vez de confiar que o clique do item já fechou tudo a tempo.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -71,13 +44,6 @@ async function switchUser(page: Page, email: string): Promise<void> {
   await login(page, email);
 }
 
-/**
- * Abre um filtro (Select) da Fila e escolhe uma opção, esperando o popover
- * REALMENTE desmontar antes de devolver o controle. Root-cause fix do timeout
- * de 30s no clique de Cancelar reproduzido pelo controller — sem essa espera,
- * uma 2ª troca de filtro em sequência rápida (status→fluxo) podia deixar o
- * portal anterior ainda cobrindo a tabela por baixo do próximo clique.
- */
 async function selectFilterOption(page: Page, triggerLabel: string, optionName: string): Promise<void> {
   await page.getByLabel(triggerLabel).click();
   await page.getByRole("option", { name: optionName, exact: true }).click();
@@ -142,11 +108,6 @@ async function cleanupLiveEnrollment(page: Page, live: LiveEnrollment): Promise<
 test.describe("followup queue — fila unificada (Task 7.1)", () => {
   test.beforeAll(() => {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-followup-promise.ts"], { stdio: "inherit" });
-  // O seed ESCREVE em .e2e-creds.json, e `creds` foi lido no carregamento do
-    // módulo — sem reler, o objeto em memória nunca vê o bloco que o seed
-    // acabou de gravar. Foi por isto que esta spec ficou fora do CI: a mensagem
-    // "o seed não grava X" descrevia o sintoma, e o seed gravava certo desde
-    // sempre. Mesmo idioma de queue-assign.spec.ts, que passa por isso.
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   });
 
@@ -191,10 +152,6 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
     await expect(page.locator('[data-testid="queue-row"]')).toHaveCount(1);
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "followup-7.1-03-filtered-by-flow.png"), fullPage: true });
 
-    // --- 3. cancelar via AlertDialog ---
-    // Re-resolve o botão NO MOMENTO do clique (não reusa um handle antigo) e
-    // garante que a linha está fora de qualquer overlay antes de clicar —
-    // mitigação do timeout de 30s reproduzido pelo controller.
     await row.scrollIntoViewIfNeeded();
     const cancelTrigger = row.getByRole("button", { name: "Cancel follow-up" });
     await expect(cancelTrigger).toBeVisible();
@@ -234,9 +191,6 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
     await selectFilterOption(page, "Filter by flow", "All flows");
     await page.getByLabel("Search contact").fill(promiseInfo.contact_name);
 
-    // `q` de fato ESTREITA a busca no servidor (não é coincidência a linha
-    // aparecer): o seed é upsert-like (1 contato, 1 cron_job por run), então
-    // esta busca só pode bater em exatamente 1 linha na fila inteira da org.
     await expect(page.locator('[data-testid="queue-row"]')).toHaveCount(1);
 
     const promiseRow = page.locator('[data-testid="queue-row"]', { hasText: promiseInfo.contact_name });
@@ -261,10 +215,6 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
 
     await switchUser(page, creds.users.viewer!.email);
 
-    // Prova SERVER-SIDE (não só botão escondido no client): POST direto no
-    // endpoint de cancelar, sessão de viewer, contra um enrollment que
-    // GENUINAMENTE existe e está vivo (não um id inventado — prova que o
-    // 403 é RBAC, não um 404 mascarando o teste).
     const cancelRes = await page.request.post(`/api/v1/ai/followups/enrollments/${live.enrollmentId}/cancel`, {
       data: {},
     });

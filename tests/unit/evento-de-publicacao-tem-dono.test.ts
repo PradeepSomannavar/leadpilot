@@ -1,31 +1,3 @@
-/**
- * Todo `insert` em `event_log` escrito à mão informa `entity_kind`.
- *
- * O defeito que originou esta cerca, medido no log do CI em 14/09/2026:
- *
- *   [ai_agents/publish] event_log error
- *   null value in column "entity_kind" of relation "event_log" violates not-null constraint
- *
- * Os dois `insert` de `ai_agent.published` em `app/app/ai/agents/[id]/_actions.ts`
- * omitiam a coluna. `entity_kind` é NOT NULL **sem default**, então o evento de
- * publicação de agente NUNCA foi gravado — em toda instalação, desde sempre.
- *
- * Por que ninguém viu: o insert é `void` + `.then()`, e a violação cai num
- * `console.error` que ninguém lê. É o invariante 3 do Sistema Vivo (log
- * universal e visível) falhando em silêncio — o pior desfecho, porque o sistema
- * parece estar registrando.
- *
- * Por que a cerca é por ARQUIVO-FONTE e não por execução: o dublê de Supabase
- * dos testes de unidade não tem constraint, então um insert sem `entity_kind`
- * passa verde nele. Quem reprovaria é um Postgres real — e nenhum invariante
- * exercita estas duas server actions. Enquanto não exercitar, a leitura do
- * fonte é a única sonda que existe, e ela é honesta sobre o que mede: presença
- * da coluna no insert, não o efeito no banco.
- *
- * A `emit_event()` do baseline recebe `p_entity_kind` como argumento
- * obrigatório, então quem a usa está coberto pelo próprio contrato. Esta cerca
- * existe para quem escreve o `insert` à mão.
- */
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";

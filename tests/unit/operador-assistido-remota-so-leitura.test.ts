@@ -1,15 +1,4 @@
 // @vitest-environment node
-/**
- * A mão do Operador no modo ASSISTIDO só leva a remota que MONTOU como leitura.
- *
- * `saiSemAprovacao` (entrega-de-capacidade.ts) olha a marca no id, que é escolha
- * de configuração. Montar como leitura exige as duas metades (marca `leitura` E
- * `readOnlyHint` do servidor). Com `remotasSoLeitura`, o montador deixa de fora
- * toda remota que saiu `write`, mesmo marcada `leitura` no id. Sem a opção, nada
- * muda.
- *
- *     pnpm vitest run tests/unit/operador-assistido-remota-so-leitura.test.ts
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));

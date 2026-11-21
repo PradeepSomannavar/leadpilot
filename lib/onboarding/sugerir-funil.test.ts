@@ -1,11 +1,3 @@
-/**
- * A sugestão do quadro — sobretudo os desfechos em que ela NÃO vem.
- *
- * O caminho feliz é o que menos precisa de guarda: se o modelo devolver um JSON
- * bonito, tudo funciona. O que este passo promete é nunca deixar a pessoa sem
- * quadro — e isso só se prova exercitando o modelo devolvendo prosa, cercando o
- * objeto em crase, inventando passo e estourando.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {

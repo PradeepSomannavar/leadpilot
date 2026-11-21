@@ -1,25 +1,3 @@
-/**
- * A ORDEM DO FUNIL É UMA SÓ (#3874, fatia «renomear / reordenar / desativar»).
- *
- * A issue pede que a reestruturação das etapas feita em Configurações apareça
- * no quadro. Só que «aparecer no quadro» são DUAS leituras da mesma coluna:
- * as COLUNAS do Kanban e o seletor «Mover para…» do card. Se cada uma ordenar
- * do seu jeito, o dono reordena em Configurações, o quadro obedece e o seletor
- * continua na ordem antiga — e a conclusão dele é «não salvou».
- *
- * Este arquivo mede as duas na mesma régua (`lib/kanban/ordem-das-etapas.ts`,
- * `position` com desempate por `id`):
- *
- * 1. as colunas do quadro, com as etapas chegando EMBARALHADAS de propósito;
- * 2. os itens do seletor do card, na MESMA ordem e sem a etapa atual;
- * 3. etapa DESATIVADA (arquivada) some das duas listas — ela é histórico;
- * 4. escrever etapa em Configurações invalida o cache do QUADRO (a outra
- *    metade do «reflete no Kanban»: sem isso a tela só muda depois de F5).
- *
- * O que NÃO se mede aqui: arrastar colunas de verdade (não há drag em jsdom) e
- * a fração de `position` que o servidor grava — a prova do arrasto é de regra,
- * em `_stages.test.tsx` e nos testes da rota.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -117,11 +95,6 @@ function lead(id: string, stageId: string, pos: number): Lead {
   } as unknown as Lead;
 }
 
-/**
- * A MESMA lista que o servidor devolve, entregue EMBARALHADA: é o que separa
- * «ordenar por `position`» de «desenhar na ordem do array». O caso real é a
- * prop vinda de um deep link/cache antigo — não uma invenção de teste.
- */
 const DESORDENADAS: Stage[] = [
   etapa("s-3", "Negociação", 3000),
   etapa("s-0", "Coluna antiga", 500, { is_archived: true }),
@@ -214,10 +187,6 @@ describe("a ordem do funil é uma só: quadro e seletor do card", () => {
 
   it("negócio numa etapa desativada ainda tem SAÍDA: o seletor oferece todas as ativas, na ordem do quadro", async () => {
     const user = userEvent.setup();
-    // Escrita fora das portas da tela (importação / banco) deixou o negócio numa
-    // etapa arquivada. A coluna desativada não é destino de ninguém, mas o card
-    // precisa conseguir sair dela — senão o negócio fica preso num lugar que o
-    // gestor não vê.
     render(
       comQuery(
         <KanbanCardActions

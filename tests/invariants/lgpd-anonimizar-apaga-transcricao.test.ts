@@ -4,36 +4,6 @@ import { join } from "node:path";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/**
- * ANONIMIZAR APAGA A TRANSCRIÇÃO DA MÍDIA (migration 0497, triagem do #1988).
- *
- * `messages.media_derived_text` é o texto que o `media-derive-worker` tira da
- * mídia — a transcrição do áudio, o OCR da imagem. Até a 0497, a anonimização
- * trocava o body por '[mensagem anonimizada]' e deixava a transcrição legível,
- * e é ela que o agente lê do áudio (get-lead-context, inbound-turn…).
- *
- * Prova, no Postgres real e pelo COMPORTAMENTO:
- *   - a virada de is_anonymized (gatilho da 0391/0494, a porta dos dois
- *     caminhos) zera a transcrição das conversas do contato E das mensagens de
- *     grupo que ele escreveu;
- *   - o pedido formal (`fn_lgpd_cascade_redact_contact`) chega ao mesmo estado;
- *   - a mensagem de OUTRO contato da mesma org fica intacta;
- *   - a cura do apêndice (lida do `baseline.sql`, não copiada) alcança quem JÁ
- *     era anonimizado e poupa a mensagem nova de quem voltou a escrever.
- *
- * O passo 3 da RPC não tem prova por comportamento própria: a RPC vira
- * is_anonymized no passo 1 e o gatilho zera a coluna antes do passo 3. Quem
- * vigia aquela linha é o último caso deste arquivo, pelo corpo instalado.
- *
- * ─── Por que a régua por COLUNA mora aqui ───────────────────────────────────
- * `lgpd-redact-unificado-alcanca-pelo-catalogo` e
- * `lgpd-cascata-alcanca-quem-guarda-pessoa` decidem por TABELA: um comando em
- * `messages` basta para ela contar como coberta, e foi assim que esta coluna
- * passou meses legível com os dois verdes (o `PADRAO_PII` do segundo nem casa
- * `media_derived_text`). Os dois arquivos estão sob o congelamento de
- * `tests/invariants/**`, então a régua nova nasce aqui.
- */
-
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT}/postgres`,
 });

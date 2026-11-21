@@ -11,11 +11,6 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(async () => pool.end());
 
-/**
- * O ajuste por empresa "a conversa fica com quem atendeu" (migration 0396),
- * gravado no MESMO caminho que a tela grava (`settings.routing`). O valor é
- * jsonb cru de propósito: o banco só liga com o booleano `true`.
- */
 async function ajuste(valor: "true" | "false" | '"true"' | null) {
   await pool.query(
     `update organizations
@@ -153,11 +148,6 @@ describe("nova mensagem após encerrar atendimento, com o ajuste LIGADO", () => 
   });
 });
 
-/**
- * O PADRÃO — e o de toda empresa que já existia antes da 0396. É a garantia de
- * não regredir ninguém: sem o ajuste, a conversa reaberta volta para a fila, sem
- * dono, com a IA como dona da demanda nova e o silêncio da IA intocado.
- */
 describe("nova mensagem após encerrar atendimento, com o ajuste DESLIGADO", () => {
   it.each([
     ["ausente", null],

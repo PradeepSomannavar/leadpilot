@@ -18,11 +18,6 @@ vi.mock("@/lib/leads/activity-emitter", async (orig) => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));
 
-/**
- * O cenário 26 vive aqui: o MESMO passo do agente cai em estágios de nomes
- * completamente diferentes conforme o nicho, e o resolvedor não pode saber nada
- * sobre "Avaliação" ou "Aguardando pagamento" — só sobre o hint.
- */
 const clinica: EstagioCandidato[] = [
   { id: "c1", name: "First contact", agent_stage_hint: "contacted", is_archived: false },
   { id: "c2", name: "Avaliação", agent_stage_hint: "qualifying", is_archived: false },
@@ -45,9 +40,6 @@ describe("resolveDestinoDoAgente", () => {
   });
 
   it("sem mapeamento: NÃO move, e não inventa o mais próximo", () => {
-    // O e-commerce não declarou nada para "qualifying". Mover para "Carrinho
-    // abandonado" ou "Em separação" por proximidade poria o negócio num lugar
-    // que ninguém escolheu — e o usuário veria um card se mexendo sozinho.
     expect(resolveDestinoDoAgente(ecommerce, "qualifying", "e1")).toEqual({
       move: false,
       motivo: "sem_mapeamento",
@@ -96,19 +88,6 @@ describe("resolveDestinoDoAgente", () => {
   });
 });
 
-/* ────────────────────────────────────────────────────────────────────────── */
-
-/**
- * `sincronizaEstagioDoAgente` contra um supabase-js falso — os dois defeitos que
- * só viraram comportamento de produção quando a ponte da Fase 4 acordou este
- * código (até então ele não tinha chamador nenhum):
- *
- *  1. o supabase-js NÃO LANÇA em falha de rede (devolve `{data:null, error}`), e
- *     o erro dos SELECTs era descartado — banco fora virava "sem_negocio";
- *  2. o UPDATE sem `.select()` não observa "0 linhas afetadas", então a trava
- *     otimista barrar (humano arrastou o card) era reportado como movimento
- *     feito, com atividade `stage_changed` de algo que não aconteceu.
- */
 type Resposta = { data: unknown; error: { message: string } | null };
 interface Cenario {
   /** Os `update` em `crm_leads`, na ordem (#3461: a posição de entrada). */
@@ -141,18 +120,6 @@ function cenario(over: Partial<Cenario> = {}): Cenario {
   };
 }
 
-/**
- * Fake do query builder: thenable, e distingue SELECT de UPDATE pela chamada.
- *
- * ⚠️ UPDATE **sem** `.select()` devolve `data: null`, como o supabase-js real —
- * é o que faz este fake exigir o `.select("id")` do código de produção. Sem essa
- * regra, remover só o `.select("id")` (mantendo o check de comprimento) passaria
- * verde aqui e, no banco de verdade, faria TODO movimento virar `conflito_humano`:
- * o card nunca mais andaria e o painel mostraria conflito onde não há.
- */
-/** As chamadas de `emit_event` que o código fez — o fake registra em vez de
- *  engolir, porque é o `event_log` que ACIONA automação e follow-up, e um fake
- *  que apenas aceitasse a chamada não distinguiria "emitiu certo" de "emitiu". */
 interface ChamadaRpc {
   fn: string;
   args: Record<string, unknown>;
@@ -270,23 +237,6 @@ describe("sincronizaEstagioDoAgente", () => {
   });
 });
 
-/**
- * MOVER PELO ASSISTENTE TEM DE SER INDISTINGUÍVEL DE MOVER PELA MÃO.
- *
- * A atividade em `crm_lead_activities` é para humano ler; o `event_log` é o que
- * ACIONA quem reage — `lib/automation/engine.handler.ts` (regras do tenant) e
- * `lib/followup/gatilho-etapa.ts` consomem `lead.stage_changed`. Antes deste
- * bloco, o assistente movia o card, a timeline contava a história e NENHUMA
- * regra rodava: metade dos movimentos da organização passava sem acionar nada,
- * sem erro e sem log. Regra que ignora metade dos movimentos em silêncio é pior
- * que regra que dispara demais, porque a primeira é invisível.
- *
- * ⚠️ `entity_kind` é asserido de propósito. O motor de automação FILTRA por
- * `crm_lead` (o trigger legado `fn_emit_event_on_lead_change` emite `lead`, e o
- * filtro é o que impede a regra de rodar duas vezes). Emitir com o valor errado
- * seria emitir para ninguém — e o evento existiria no banco, o que faz esse
- * defeito parecer resolvido em qualquer prova que só conte linhas.
- */
 describe("sincronizaEstagioDoAgente — o evento que aciona automação e follow-up", () => {
   beforeEach(() => vi.mocked(emitLeadActivity).mockClear());
 
@@ -337,22 +287,6 @@ describe("sincronizaEstagioDoAgente — o evento que aciona automação e follow
   });
 });
 
-/* ────────────────────────────────────────────────────────────────────────── */
-
-/**
- * A RÉGUA DE CAMPOS OBRIGATÓRIOS NO CAMINHO DO ASSISTENTE (CR do mantenedor, #1536).
- *
- * `agent-stage-sync.ts` grava `stage_id` direto — sem a pergunta aqui, o
- * assistente seria o ÚNICO caminho do produto que move sem passar por
- * `validaCamposExigidos`. O padrão testado é o MESMO da perda (#917) no
- * próprio arquivo: não move, devolve o motivo e deixa o rastro (o espelho abre
- * item de inbox com o que falta).
- *
- * `obrigatorio_em.etapas` é `z.string().uuid()` e `camposDoFunil` DESCARTA o
- * campo quando o id não é UUID — por isso a etapa de destino deste cenário é
- * um UUID, como na instalação real (os `s1`/`s2` dos dublês de cima não
- * passariam do parse e a recusa nunca acenderia).
- */
 describe("o assistente move pela MESMA régua dos outros caminhos (#1536)", () => {
   beforeEach(() => vi.mocked(emitLeadActivity).mockClear());
 

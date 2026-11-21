@@ -1,17 +1,3 @@
-/**
- * DEFESA EM PROFUNDIDADE: A ROTA CONTINUA RECUSANDO CPF INVÁLIDO (#3496).
- *
- * O conserto da #3496 é de TELA — o aviso passa a nascer no próprio campo. A
- * rota NÃO muda: `POST /api/v1/contacts` valida o corpo com
- * `contactCreateSchemaDoPais(perfil)`, cujo `cpf` é
- * `z.string().refine(isValidCpf, "CPF inválido").optional()`.
- *
- * Este arquivo exercita a rota de verdade, com corpo JSON direto e SEM passar
- * pelo formulário: é a prova de que um cliente que ignore o aviso (ou uma tela
- * futura que esqueça o `validate`) continua sendo barrado no servidor. Também
- * fixa que a máscara não muda o veredito do servidor — `isValidCpf` descarta os
- * separadores — e que o documento ausente segue opcional.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

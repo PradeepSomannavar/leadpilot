@@ -1,26 +1,3 @@
-/**
- * O TETO NOS DOIS PRAZOS DO ARQUIVO DE WEBHOOKS — issue #2612.
- *
- * O #2603 pôs `RETENCAO_TETO_DIAS = 36500` em `interpretarRetencao`, que
- * cobre os 15 prazos da limpeza diária e da captação. Os DOIS do arquivo de
- * webhooks ficaram de fora: `WEBHOOK_LOG_BODY_RETENTION_DAYS` e
- * `WEBHOOK_LOG_ROW_RETENTION_DAYS` entram por `diasDeRetencao` (`lib/env.ts`)
- * e saem por `limiteEm` (`lib/channels/retencao-do-arquivo.ts`) — caminhos
- * distintos, sem máximo nenhum.
- *
- * Medido na issue: `9999999` vira corte no ano −25353 indo ao PostgREST; um
- * `1e9` estoura a faixa de `Date` e lança `RangeError: Invalid time value` na
- * própria montagem da data.
- *
- * Aqui se medem as DUAS metades do conserto, cada uma no lugar em que ela
- * acontece:
- *
- *  - a LEITURA (`lib/env.ts`): o valor acima do teto vira 36500 com o aviso no
- *    log, no formato `chave=valor está acima do teto de N dias — usando N`, e
- *    o valor dentro do intervalo passa intacto;
- *  - o CORTE (`limiteEm`): chamando a poda direto com prazo gigante, o corte
- *    mandado ao banco é o do teto, não uma data de outro século.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { podarArquivoDeWebhooks } from "@/lib/channels/retencao-do-arquivo";
@@ -106,11 +83,6 @@ describe("a leitura dos knobs tem teto e diz que teve", () => {
 
 // ─── A metade do CORTE: `limiteEm` ──────────────────────────────────────────
 
-/**
- * Dublê só com o que a poda encosta: registra os cortes de `received_at` que a
- * cadeia manda ao banco e devolve fila vazia — caso normal de uma rodada sem
- * trabalho, em que os DOIS cortes mesmo assim são calculados.
- */
 function adminQueAnotaCortes(cortes: string[]) {
   const cadeia = () => {
     const q: Record<string, unknown> = {};

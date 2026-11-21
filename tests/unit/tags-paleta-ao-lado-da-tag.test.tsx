@@ -1,27 +1,3 @@
-/**
- * A PALETA AO LADO DA TAG QUE JÁ ESTÁ NO REGISTRO (issue #2771, fatia 2).
- *
- * ─── O que falta até aqui ───────────────────────────────────────────────────
- *
- * A paleta existe desde a #2718, mas só no momento da CRIAÇÃO: quem está no
- * editor de tags do contato vê o chip colorido e não tem como trocar a cor
- * dali — precisa sair, ir em Settings → Etiquetas, achar a etiqueta na lista e
- * só então mexer. Este arquivo cobre o gatilho AO LADO de cada tag presente,
- * reaproveitando os três artefatos que já existem:
- *
- *   - `SeletorDeCorDaEtiqueta` (o MESMO picker, com os oito tons e a prévia);
- *   - `useDefinirCorDaEtiqueta` (o MESMO POST `definir_cor`, com a invalidação);
- *   - `invalidarCoresDasEtiquetas` (que o hook já dispara).
- *
- * Sem rota nova e sem migration: quem decide a cor continua sendo quem chama a
- * rota que já existia.
- *
- * ─── Por que o papel importa ────────────────────────────────────────────────
- *
- * `POST /api/v1/tags/vocabulario` exige `manager` + MFA, e a régua da #2718 é
- * "a tela não oferece o que a escrita recusa": para `agent` o gatilho nem
- * aparece (o próprio seletor devolve `null`), em vez de aparecer e recusar.
- */
 import { type ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -79,9 +55,6 @@ beforeEach(() => {
   mutate.mockReset();
   posts.mockReset();
   gets.mockReset();
-  // O SERVIDOR é quem muda: o `definir_cor` grava e a releitura do mapa devolve
-  // o tom novo. Sem isto o teste provaria repintura sobre um dado que nunca
-  // muda — e passaria mesmo sem invalidação nenhuma.
   posts.mockImplementation(async (_url: string, corpo?: { acao?: string; cor?: string | null }) => {
     if (corpo?.acao === "definir_cor") vocabulario.cor = corpo.cor ?? null;
     return { data: { alterou: true } };

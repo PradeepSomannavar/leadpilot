@@ -49,9 +49,6 @@ it("abre seletor completo e só exibe emoji após confirmação do servidor", as
   expect(screen.getByTestId("message-reactions")).toHaveTextContent("🤩");
 });
 
-// Medido na prova pela tela do #4194: a 375px o seletor de 9 colunas (352px) vazava
-// 22px pela borda do modal. Largura do emoji-mart = colunas × 36 + 28; área útil do
-// modal = janela − 58.
 it("o seletor de reações cabe no modal em telas estreitas e tem 9 colunas nas largas", () => {
   for (const janela of [320, 360, 375, 390, 414, 640, 1280]) {
     const colunas = colunasDoSeletorDeReacao(janela);

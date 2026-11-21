@@ -50,10 +50,6 @@ describe("aplicarTextoNosFollowups — uma mensagem, uma pergunta", () => {
   });
 });
 
-/**
- * Banco de mentira que só anota quais tabelas foram tocadas. Toda leitura volta
- * vazia, exceto `organizations`, que devolve o status pedido.
- */
 function bancoQueAnota(statusDaOrg: string): { admin: SupabaseClient; tabelas: string[] } {
   const tabelas: string[] = [];
   const admin = {

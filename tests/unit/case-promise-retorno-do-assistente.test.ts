@@ -4,17 +4,6 @@ import { casePromiseGate, type GateContext } from "@/lib/agent-engine/guardrails
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 
-/**
- * #2916 (resíduo) — a promessa de RETORNO do próprio assistente não é assunto de
- * caso humano, é de follow-up. Com os casos DESLIGADOS (o padrão de um agente
- * novo), o gate saía na primeira linha (`if (!ctx.casesEnabled) return pass`) e a
- * frase "Combinado, retomamos daqui a duas horas" ia para o cliente sem nada
- * agendado — o cliente esperando uma mensagem que não vem.
- *
- * O caso de teste é o cenário medido na issue: 3 de 11 execuções confirmavam o
- * retorno sem chamar `schedule_followup`.
- */
-
 function ctx(overrides: Partial<GateContext> = {}): GateContext {
   return {
     now: new Date("2026-11-02T12:00:00Z"),

@@ -10,11 +10,6 @@ import { lerSecoesEditadas, montarDocumentoDaProposta, type PropostaParaDocument
 const ORG = "22222222-2222-4222-8222-222222222222";
 const db = {} as never;
 
-/**
- * Um `db` de mentira só para a leitura do NEGÓCIO (#4533): as quatro consultas
- * da renderização usam a MESMA cadeia (`select → eq → eq → maybeSingle`), então
- * a tabela decide a resposta. `rpc` é o nome do responsável (`fn_nomes_dos_membros`).
- */
 function dbComNegocio(opcoes: {
   lead?: unknown;
   settings?: unknown;

@@ -1,11 +1,3 @@
-/**
- * Pré-visualização de receita — o ESTADO da conexão é conferido antes de tocar o
- * banco de origem, e o teto de linhas é o mesmo da ferramenta do agente.
- *
- * Caminho real: `seModuloDesligado`, `abrirAcesso`, `carregarConexao`,
- * `criarDialetoDeLeitura` e a receita woocommerce. Dublês: o banco do CRM (que
- * APLICA os `eq`), a sessão, a cifra, o DNS e as operações do motor.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

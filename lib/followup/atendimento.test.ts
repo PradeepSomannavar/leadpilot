@@ -135,9 +135,6 @@ describe("situacaoDoChecklist", () => {
   it("com os obrigatórios preenchidos: a OPCIONAL continua pendente (percorre o fluxo até o Fim)", () => {
     const s = situacaoDoChecklist(checklist, new Set(["cidade", "cnh"]));
     expect(s.pendentes.map((n) => n.config.key)).toEqual(["obs"]);
-    // "Opcional" = pode ser esgotada sem travar, NÃO pode ser pulada. Antes
-    // este caso esperava `completo: true` e o efeito medido (2026-09-18) foi que
-    // estado/documentação nunca eram perguntados no fluxo Troca.
     expect(s.completo).toBe(false);
   });
 
@@ -179,12 +176,6 @@ describe("situacaoDoChecklist", () => {
   });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Armazenamento do port (plano 2026-09-23, D1–D4): resposta em
-// contacts.custom_fields, trilha em followup_enrollment_events SEM o valor,
-// tentativas contadas da trilha, execução em 'coletando'.
-// ─────────────────────────────────────────────────────────────────────────────
-
 const ORG = "org-A";
 
 function lista(nodes: FlowNode[], edges: FlowEdge[]): ChecklistDeAtendimento {
@@ -221,10 +212,6 @@ function estadoCom(
   };
 }
 
-/**
- * Dublê de `pg.Pool`: registra SQL/parâmetros; eventos com `idempotency_key`
- * repetida não entram (como o índice `idx_followup_events_idem`).
- */
 function poolFake(opts: { proximoGrafo?: FlowGraph; contatoAnonimizado?: boolean } = {}) {
   const sqls: string[] = [];
   const params: unknown[][] = [];
@@ -528,9 +515,6 @@ describe("pergunta que não foi feita (revisão adversarial do PR 2)", () => {
 });
 
 
-// #1130 (@vgamkt), decisão do doc 69 (b): cada roteiro escolhe se recomeça para
-// quem já o concluiu; o padrão é NÃO. Antes, repetir a palavra-gatilho reabria
-// um cadastro já respondido.
 describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   const grafoCom = (settings?: Record<string, unknown>) =>
     ({
@@ -590,15 +574,6 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   const ANTES_DA_ENTRADA = "2026-09-01T10:00:00.000Z";
   const DEPOIS_DA_ENTRADA = "2026-10-02T10:00:00.000Z";
 
-  /**
-   * O banco da entrada por etapa: a etapa do CARD do contato (com a ENTRADA
-   * nela) + os roteiros ativos + os enrollments já nascidos do contato.
-   *
-   * O `ultimo_nascimento` é calculado aqui aplicando SÓ o que o SQL escreve —
-   * mesma doutrina do dublê do encadeamento A→B, abaixo: se o subselect do
-   * nascimento sumir da consulta (ou o filtro de status, no card), este dublê
-   * deixa de barrar o roteiro e o caso novo fica VERMELHO.
-   */
   function bancoDaEtapa(
     etapa: string | null,
     linhas: Array<{ id: string; nome: string; graph: FlowGraph; ja_concluiu: boolean }>,
@@ -632,9 +607,6 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
           };
         }
         if (/from followup_flow_pointers p/.test(sql)) {
-          // O NASCIMENTO mais recente do roteiro para o contato (#3253), quando o
-          // SELECT o pede: a comparação com a entrada do card é de
-          // `entradaJaGasta`, e sem o subselect nada gasta a entrada.
           const pedeNascimento = /max\(e\.started_at\)/.test(sql);
           const linhasDaEntrada = linhas.map((l) => {
             const doRoteiro = enrollments
@@ -706,12 +678,6 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
     expect((await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("a");
   });
 
-  // ─── A ENTRADA, e não o estado (#3253, revisão do mantenedor) ──────────────
-  // "Começar quando o card ENTRAR na etapa": a etapa vale UMA VEZ POR ENTRADA.
-  // A âncora da entrada é `stage_changed_at` (carimbo da 0071), com o
-  // `created_at` de reserva para o card criado direto na etapa — o caso que o
-  // mantenedor nomeou, em que não há movimento nenhum para carimbar.
-
   it("⭐ ENTRADA JÁ GASTA: o enrollment nascido depois de o card entrar na etapa tira o roteiro da disputa", async () => {
     const { pool, chamadas } = bancoDaEtapa(
       ETAPA_X,
@@ -719,9 +685,6 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
       { enrollments: [{ pointer_id: "proposta", started_at: DEPOIS_DA_ENTRADA }] },
     );
     expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
-    // A consulta lê a ENTRADA do card (os dois candidatos de âncora) e a leitura
-    // dos roteiros ativos traz o NASCIMENTO mais recente de cada um, para o
-    // par (contato, roteiro) — a comparação é de `entradaJaGasta`.
     expect(chamadas[0]!.sql).toMatch(/stage_changed_at/);
     expect(chamadas[0]!.sql).toMatch(/created_at/);
     expect(chamadas[1]!.sql).toMatch(/max\(e\.started_at\)/);
@@ -739,9 +702,6 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   });
 
   it("⭐ com `pode_recomecar`, o card PARADO na etapa não rearma a cada turno: a entrada já foi gasta", async () => {
-    // O roteiro está armado para recomeçar e o contato o concluiu — pela regra
-    // do `pode_recomecar` ele voltaria; mas o enrollment desta entrada já
-    // nasceu, então não há entrada nova para consumir.
     const { pool } = bancoDaEtapa(
       ETAPA_X,
       [
@@ -796,9 +756,6 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   });
 
   it("⭐ o pg devolve `timestamptz` como Date: nascimento 500 ms depois da entrada, no MESMO segundo, já gasta a entrada", async () => {
-    // A forma real do node-pg (sem parser customizado): Date, e não string ISO.
-    // `Date.parse(Date)` passa pelo toString() e corta o ms — os dois instantes
-    // empatavam, a entrada contava como não gasta e o roteiro reabria.
     const { pool } = bancoDaEtapa(
       ETAPA_X,
       [
@@ -818,9 +775,6 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
   });
 
   it("ACEITO e declarado: o card que JÁ ESTAVA na etapa quando a caixa foi marcada liga na mensagem seguinte", async () => {
-    // Entrada antiga e nenhum enrollment depois dela: não há como distinguir
-    // "entrou agora" de "estava lá quando o roteiro foi armado". A tela e o
-    // changelog dizem isso ao operador (revisão do #3253, caso 3).
     const { pool } = bancoDaEtapa(
       ETAPA_X,
       [{ id: "proposta", nome: "Proposal", graph: { ...grafoCom(), settings: porEtapa(ETAPA_X) } as FlowGraph, ja_concluiu: false }],
@@ -842,10 +796,6 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
     expect(await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" })).toBeNull();
     expect(chamadas).toHaveLength(1);
   });
-
-  // ─── O CARD FECHADO NÃO LIGA A PORTA DA ETAPA (#3253, detalhe do mantenedor) ─
-  // Ganho ou perdido, o card pode ficar PARADO na etapa — e um negócio que já
-  // terminou não pode armar o roteiro de atendimento.
 
   it("⭐ card GANHO parado na etapa não liga o roteiro — e a leitura dos roteiros nem acontece", async () => {
     const { pool, chamadas } = bancoDaEtapa(
@@ -877,10 +827,6 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
     );
     expect((await escolherFluxoPelaEtapa(pool, { organizationId: ORG, contactId: "ct-1" }))?.id).toBe("proposta");
   });
-
-  // ─── UMA LEITURA POR TURNO (#3253, detalhe do mantenedor) ───────────────────
-  // A palavra-gatilho e a etapa leem o MESMO conjunto de roteiros ativos; ler por
-  // porta fazia o turno pagar a lista DUAS vezes sempre que a palavra não casava.
 
   it("⭐ palavra-gatilho que NÃO casa: a lista de roteiros ativos é lida uma vez só, e a etapa a reaproveita", async () => {
     const { pool, chamadas } = bancoDaEtapa(ETAPA_X, [
@@ -974,10 +920,6 @@ describe("roteiro já concluído: recomeça só se o roteiro permitir", () => {
     expect(r).toBe("enr-1");
   });
 
-  // Revisão da 2ª rodada: apagar `e.pointer_id = p.id` do `jaConcluiuSql` deixava
-  // a suíte verde. O dublê abaixo guarda a tabela de enrollments e calcula o
-  // `ja_concluiu` aplicando SÓ os predicados que o SQL escreve — sem o do
-  // roteiro, o A recém-concluído conta como "B já concluído" e B é recusado.
   it("encadeamento A→B: B começa com A concluído (B sem `pode_recomecar`)", async () => {
     const enrollments = [{ id: "enr-A", pointer_id: "ptr-A", contact_id: "ct", status: "coletando" }];
     const grafoB = grafo([trigger("tB"), collect("cB", "outro"), end("eB")], [aresta("tB", "cB"), aresta("cB", "eB")]);

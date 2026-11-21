@@ -4,32 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConversationHeader } from "./ConversationHeader";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-/**
- * EXPORTAR CONVERSA (#1982, F1) — O BOTÃO QUE FALTAVA.
- *
- * ─── O buraco que este arquivo fecha ────────────────────────────────────────
- *
- * A rota existe desde o PR #2229 (`app/api/v1/conversations/[id]/export`,
- * `?formato=pdf`, gate `requireRole("agent")`, 404 para conversa invisível,
- * audit `conversation.exported`) e o montador do PDF também
- * (`lib/conversas/exporta-pdf.ts`). O que não existia era TELA: medido em
- * `origin/main`, `git grep -n "Exportar conversa" -- app components lib` saía
- * vazio e `formato=pdf` só aparecia dentro da própria rota. O operador não
- * tinha por onde baixar — a rota era um endereço sem porta.
- *
- * ─── O que este arquivo mede, e o que ele NÃO mede ──────────────────────────
- *
- * Mede o CONTRATO da tela: o item existe no menu "⋯", é uma âncora de
- * download (não `fetch`), aponta para a rota existente com o `formato=pdf` e
- * carrega o atributo `download` que faz o browser gravar o arquivo. Mede
- * também o gate: `viewer` não vê o item, porque a rota devolve 403 para ele e
- * a tela não oferece o que a rota recusa.
- *
- * NÃO mede o download de verdade: não há e2e de conversa rodando local, e o
- * PDF em si é provado em `lib/conversas/exporta-pdf.test.ts` (6 casos) e na
- * rota, com dublê. Também não mede o tempo de geração para conversas longas.
- */
-
 const estado = vi.hoisted(() => ({
   auth: {
     user: { id: "u1", support: null } as Record<string, unknown>,
@@ -69,10 +43,6 @@ vi.mock("@/hooks/contacts/usePersonalContact", () => ({
 vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
   useAutomaticoAtivo: () => ({ data: true }),
 }));
-// Desde a Spec 31 (B2) o cabeçalho consulta o número da resposta por uma query
-// (`useQuery`), e este arquivo não monta `QueryClientProvider` — mesmo
-// tratamento do `ConversationHeader.acoes.test.tsx`: sem resposta, o aviso de
-// "a resposta sai por" não aparece, e o item de export não depende dele.
 vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
   useEnderecoDaResposta: () => ({ data: undefined }),
 }));
@@ -90,10 +60,6 @@ vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
 vi.mock("@/components/inbox/SnoozeButton", () => ({
   SnoozeButton: () => <button type="button">Lembrar</button>,
 }));
-// A folha de reserva é montada no fim do cabeçalho e lê react-query: com
-// `activeOrg` de atendente o `podeReservar` é verdadeiro e, sem o dublê, o
-// render morre em "No QueryClient set" — este arquivo mede o item de export,
-// não a agenda.
 vi.mock("@/components/agenda/ReservarServicoNaConversa", () => ({
   ItemReservarServico: () => null,
   ReservarServicoNaConversa: () => null,

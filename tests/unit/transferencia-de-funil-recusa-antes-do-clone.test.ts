@@ -115,20 +115,6 @@ type Consulta = {
   eqs: [string, unknown][];
 };
 
-/**
- * Supabase de mentira, encadeável, que responde por TABELA + MÉTODO + COLUNAS.
- *
- * O que a resposta precisa distinguir (e por quê):
- * - `crm_stages.select("id")` = etapa de PERDA da ORIGEM (a que a régua pergunta);
- * - `crm_stages.select("id, name")` = etapa terminal que o `encerraDemanda` escolhe;
- * - `crm_stages.select("id, pipeline_id, organization_id")` = etapa que o
- *   `createLeadHandler` valida antes de gravar o clone;
- * - `crm_pipelines` = o `settings` do funil lido no `.eq("id", …)` — a ORIGEM
- *   (a régua nova e o encerramento) ou o DESTINO (a criação do clone).
- *
- * Toda escrita (`insert`/`update`) é registrada em `escritas`, que é a asserção
- * de "nenhum negócio novo é gravado".
- */
 function supabaseFake(
   settingsDaOrigem: unknown,
   customFieldsDaOrigem: Record<string, unknown> = {},

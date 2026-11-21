@@ -1,26 +1,3 @@
-/**
- * O AGENDADOR QUE FALHA AVISA NA CENTRAL E A JANELA EDITADA MANDA NO RELÓGIO
- * NOVO — critério 6 e o resto da #2388 (pendência declarada do PR #2673).
- *
- * ─── O que o #2673 deixou de fora, e este arquivo mede ──────────────────────
- *
- * O PR da pausa agendada entrou com `Refs #2388` porque declarou pendência: o
- * critério 6 (falha do agendador vira aviso na Central, em vez de silêncio no
- * log) e "editar uma janela já agendada" ficaram para depois. É isto aqui.
- *
- *   (a) Uma batida que FALHA abre UM aviso por organização na Central, com
- *       corpo fixo (o motivo vai só para o log) — nunca um por canal
- *       (critério 6) — e uma batida saudável FECHA
- *       o aviso de uma falha anterior (o laço do `canal-mudo-watcher`, DoD 13).
- *   (b) Editar uma janela que ainda não começou grava o horário NOVO, e o cron
- *       respeita o horário NOVO: no instante do horário ANTIGO já não pausa, e
- *       no instante do horário NOVO pausa.
- *
- * ─── Relógio injetado, nunca sleep ─────────────────────────────────────────
- *
- * Como em `agenda-de-pausa-agendada.test.ts`: `aplicarAgendas` recebe o instante
- * de quem chama, e o teste passa instantes fixos — nada dorme.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -60,12 +37,6 @@ type Operacao = { tabela: string; tipo: "select" | "insert" | "update"; valor: u
 /** O logger de mentira que o módulo recebe: `info` leva o motivo, `warn` a falha da Central. */
 const logFake = { info: vi.fn(), warn: vi.fn() };
 
-/**
- * Banco falso para as batidas do cron e para o aviso da Central.
- *
- * Distingue as duas leituras de `organizations` pelo filtro: a régua de orgs
- * paradas usa `neq("status", …)`; a lista todas-do-aviso não tem filtro.
- */
 function dbFalso(programa: {
   agendas?: Linha[];
   canais?: Linha[];
@@ -205,9 +176,6 @@ describe("a falha do agendador vira aviso na Central (critério 6 da #2388)", ()
   });
 
   it("a batida saudável fecha o aviso aberto — o laço de retorno (DoD 13)", async () => {
-    // `abertos: [ORG]` é o que a leitura nova exige (#3695): sem aviso aberto a
-    // função sai antes do PATCH, e o caso que prova o FECHAMENTO precisa de um
-    // aviso aberto de verdade para fechar.
     const db = dbFalso({ abertos: [ORG] });
 
     await sincronizarAvisoDoAgendador(db as never, { estado: "saudavel" }, logFake as never);
@@ -280,11 +248,6 @@ describe("editar a janela: o relógio respeita o horário NOVO (critério 2 da #
   const daqui = (horas: number) => new Date(Date.now() + horas * 3_600_000);
   const iso = (d: Date) => d.toISOString();
 
-  /**
-   * Banco falso só para a rota PATCH: guarda a linha, respeita o filtro de
-   * organização e o claim por status. `depoisDoSelect` simula o cron virando a
-   * janela entre a leitura e a escrita da rota.
-   */
   function dbDaRota(linhas: Linha[], depoisDoSelect?: (linha: Linha) => void) {
     function tabela(nome: string) {
       const ctx: { filtros: Filtro[]; tipo: "select" | "update"; valor: unknown } = {

@@ -1,29 +1,3 @@
-/**
- * A BUSCA DENTRO DO SELETOR DE ETIQUETAS (#2498).
- *
- * ─── O defeito ─────────────────────────────────────────────────────────────
- *
- * O seletor lista o vocabulário INTEIRO da organização — união de conversa e
- * contato, ordenada — e não tem campo nenhum. Quem tem 40 marcadores rola
- * (ou não acha). A busca proposta filtra o vocabulário que JÁ ESTÁ no
- * navegador: nada de consulta por tecla, porque o custo de uma tecla seria uma
- * volta ao servidor por caractere digitado, num controle que só decide o que
- * está visível na lista.
- *
- * ─── O que este arquivo trava ──────────────────────────────────────────────
- *
- * 1. o campo EXISTE dentro do menu aberto;
- * 2. digitar FILTRA as opções (só o que casa fica na lista);
- * 3. filtrar NÃO MEXE na seleção nem no modo E/OU — as duas escolhidas
- *    continuam escolhidas, o rádio continua marcado, e `onChange` não é
- *    chamado um vez só durante a digitação (é o valor do filtro que vira
- *    chave de query: se a busca mexesse nele, cada tecla viraria uma consulta);
- * 4. limpar o campo devolve a lista inteira, com tudo marcado como estava.
- *
- * O vocabulário é dublado nas DUAS caixas de propósito: a união é o que o
- * seletor mostra, e uma busca que filtrasse só uma delas esconderia marcador
- * legítimo.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,11 +8,6 @@ import type { ChannelSession } from "@/hooks/channels/useChannelSessions";
 import type { ActiveOrg } from "@/lib/auth/types";
 
 const h = vi.hoisted(() => ({
-  /**
-   * As chaves de query que a tela pediu — uma por render, para comparar.
-   * Tipada com os DOIS argumentos reais (`orgId`, filtros): é o segundo que é
-   * a chave da query, e `(...args: unknown[])` esconderia esse índice.
-   */
   contagens: vi.fn((_orgId: string | null, _filtros: Record<string, unknown>) => ({
     data: { fila: 3, mine: 2, all: 5 },
   })),
@@ -126,9 +95,6 @@ describe("digitar filtra — e só filtra", () => {
 
   it("a busca é por TEXTO do vocabulário já carregado — digitar não muda a query", async () => {
     const { user, campo } = await campoDeBuscaAberto();
-    // A chave da query de contagens é o FILTRO (`tag`, `tagMode`, …). Se a busca
-    // mexesse em `value`, cada tecla seria uma consulta ao servidor — é exatamente
-    // o "sem consulta por tecla" da issue, medido pela chave e não por achado.
     expect(h.contagens).toHaveBeenCalled();
     const chaveAntes = JSON.stringify(h.contagens.mock.calls[0]?.[1]);
 
@@ -203,9 +169,6 @@ describe("filtrar preserva a seleção múltipla e o modo E/OU (#2498)", () => {
 
 describe("a busca do seletor ignora ACENTO (#4410)", () => {
   it("`orcamento` acha 'Orçamento enviado', e `orçamento` também", async () => {
-    // O vocabulário é o que a organização tem de verdade: a etiqueta com acento
-    // é o caso medido na issue. `toLocaleLowerCase` a esconderia de quem digita
-    // sem acento — e é o atendente quem digita rápido, no meio do expediente.
     tagsRef.current = ["Orçamento enviado", "vip"];
 
     const { user, campo } = await campoDeBuscaAberto();

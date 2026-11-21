@@ -1,14 +1,3 @@
-/**
- * O knob de retenção não pode derrubar o app.
- *
- * `lib/env.ts` roda no import do Next: um `throw` ali é 500 em TODAS as telas,
- * com o contêiner `healthy` (o healthcheck é probe TCP) e nada dizendo o
- * porquê. E o valor que o operador da VPS escreve quando quer desligar a poda
- * é justamente `0` — que `z.coerce.number().int().positive()` recusa.
- *
- * Falha FECHADA na ação (o valor inválido não vale, o padrão entra) e ABERTA na
- * informação (o app sobe e diz alto o que ignorou).
- */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 

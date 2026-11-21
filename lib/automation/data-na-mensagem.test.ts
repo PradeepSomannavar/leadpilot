@@ -1,29 +1,3 @@
-/**
- * A DATA NA MENSAGEM NO FORMATO DE QUEM LÊ (#4339).
- *
- * ─── O defeito, medido ─────────────────────────────────────────────────────
- *
- * Nas automações (WhatsApp e e-mail) o campo de data saía como está GRAVADO no
- * banco: `2026-11-16`. O cliente brasileiro lê `16/11/2026` — e a mensagem que
- * a empresa escreveu para marcar uma visita chega ambígua ou ilegível.
- *
- * ─── A saída é ADITIVA, e é o que a issue autoriza ─────────────────────────
- *
- * `{{campo|data}}` formata no idioma da organização e `{{campo|data:dd/mm/aaaa}}`
- * formata no formato que quem escreveu pediu. NADA que já existe muda: a
- * reserva de valor padrão (`{{campo|"aluno"}}`) continua com aspas e continua
- * ganhando do valor vazio, e modificador que não é `data` deixa o token
- * exatamente como hoje (cru, fora do render).
- *
- * ─── O que os seis conjuntos da entrega provam ─────────────────────────────
- *
- *   (a) `|data` segue o idioma — pt-BR vira `16/11/2026`, en-US vira `11/16/2026`;
- *   (b) formato explícito `dd/mm/aaaa` e `aaaa-mm-dd`, com separador variável;
- *   (c) valor que NÃO é data ISO sai como está — nunca "Invalid Date";
- *   (d) `{{campo|"texto"}}` e `{{campo|xyz}}` inalterados (não regressão);
- *   (e) virada de dia no fuso da ORGANIZAÇÃO, com o caso de 23:30 BRT;
- *   (f) mensagem real de automação (WhatsApp e e-mail) com duas datas.
- */
 import { describe, expect, it } from "vitest";
 
 import { renderTemplate } from "@/lib/automation/template";

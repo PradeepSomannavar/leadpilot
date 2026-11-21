@@ -1,26 +1,3 @@
-/**
- * #3642 — NO ENVIO: quem não responde pelo número desta conversa não fala por ele.
- *
- * A peça do banco (migration 9039) faz o número SEGUIR o dono na transferência e
- * na troca de carteira. Esta prova a segunda tranca, a do envio humano: o dono
- * novo que — por qualquer motivo — ficou numa conversa que está no número de
- * outra pessoa recebe uma recusa CLARA, e nada sai pelo WhatsApp do colega.
- *
- * O caso que a issue chama de grave: o vendedor tem número próprio, a
- * conversa está no número de outro. Antes, a mensagem saía pela sessão da
- * conversa — o cliente recebia no número do antigo e o antigo continuava
- * recebendo as respostas no celular dele.
- *
- * Os controles estão aqui de propósito, para a guarda não virar parede:
- *  - quem NÃO tem número próprio (o gerente fora da lista, numa empresa com um
- *    número só) responde como hoje — doc 237, escolha 1-B;
- *  - número próprio desconectado, ou de OUTRO canal, não conta como "ter
- *    número" — a mesma régua da transferência;
- *  - número COMPARTILHADO (os dois na lista): envia;
- *  - instalação sem um número por vendedor: nada muda;
- *  - ator NÃO humano (token de integração, IA): nada muda — a regra é de quem
- *    digita no Inbox.
- */
 import { describe, expect, it } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";

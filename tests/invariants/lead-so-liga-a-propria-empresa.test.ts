@@ -1,15 +1,3 @@
-/**
- * O LEAD SÓ SE LIGA A CONTATO E RESPONSÁVEL DA PRÓPRIA EMPRESA — no banco
- * (migration 0403).
- *
- * Os handlers de lead já conferiam, mas não eram o único caminho: a REST do
- * banco (`/rest/v1/crm_leads`, com GRANT para `authenticated` e políticas que
- * não olham `contact_id`) e a RPC `fn_nascer_lead_da_conversa` (security
- * invoker) gravavam o contato de outra organização e o responsável de fora.
- * Aqui os dois caminhos rodam COMO `authenticated`, com o JWT de um manager da
- * organização A — o mesmo que o browser tem —, e a cura roda contra vínculos
- * cruzados plantados com o gatilho desligado.
- */
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

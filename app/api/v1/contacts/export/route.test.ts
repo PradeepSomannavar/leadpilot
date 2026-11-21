@@ -1,11 +1,3 @@
-/**
- * GET /api/v1/contacts/export — o arquivo sai com o envelope do export que já
- * existe, os filtros da tela e a trilha de auditoria.
- *
- * O handler da lista (`../_handler`) é o MESMO da tela e já tem teste dele;
- * aqui ele é dublê de propósito: o que se mede é o que a rota faz em volta —
- * paginação até o teto, formato, papel, CPF decifrado e `contacts.exported`.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -67,10 +59,6 @@ function contato(i: number, parcial: Partial<Contact> = {}): Contact {
   } as Contact;
 }
 
-/**
- * O handler devolve páginas de `limit` como a lista real devolve; o cursor é o
- * índice da próxima página, do mesmo jeito que a rota de lista devolve.
- */
 function devolvePaginas(contatos: Contact[]): void {
   vi.mocked(listContactsHandler).mockImplementation(async (_sb, _ctx, raw) => {
     const cursor = (raw as { cursor?: string }).cursor;
@@ -145,9 +133,6 @@ describe("o CSV de contatos", () => {
     expect(res.headers.get("X-Request-Id")).toBeTruthy();
 
     const bytes = new Uint8Array(await res.arrayBuffer());
-    // O BOM são os TRÊS primeiros bytes do arquivo — `res.text()` o come
-    // (o `TextDecoder` remove BOM), então quem prova é o binário, como o
-    // navegador de download enxerga.
     expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xef, 0xbb, 0xbf]);
 
     const linhas = new TextDecoder().decode(bytes).replace(/^\uFEFF/, "").split("\n");

@@ -1,21 +1,3 @@
-/**
- * PÚBLICO DO AGENTE POR ORIGEM — provado PELA TELA.
- *
- * O que só a tela prova:
- *  1. as duas listas de origem APARECEM no "Público do agente", com a origem
- *     "Prospecção" entre as opções — é a que divide o número entre o agente da
- *     prospecção e o de atendimento;
- *  2. marcar "Prospecção" em "Não atender" SOBREVIVE ao salvar e recarregar.
- *     A lista mora no jsonb `trigger_config.filters`, e o schema `.strict()` da
- *     versão descartaria a chave se a validação não a conhecesse: o sintoma
- *     seria a caixa voltar desmarcada depois do refresh, com o salvar "verde";
- *  3. a marcação de "Não atender" não vaza para "Atender só" (são duas listas).
- *
- * Mesmo molde de `escopo-de-funil-do-agente.spec.ts`: login de admin primeiro
- * (só admin edita agente), seed do `mcp_agent` depois, bateria serial. O caso
- * devolve o agente ao estado de antes no fim, porque o seed é compartilhado com
- * outras specs desta tela.
- */
 import { execFileSync } from "node:child_process";
 
 import { esperarARevelacaoNasCargas, test, expect, type Browser, type Page } from "./helpers/test";

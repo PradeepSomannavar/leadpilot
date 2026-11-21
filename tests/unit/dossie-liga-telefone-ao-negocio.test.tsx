@@ -3,18 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A FICHA DO NEGÓCIO COM OS OUTROS NÚMEROS DO CLIENTE (#3669, fatia 1).
- *
- * Na lista "Pessoas relacionadas" (seção ① Contato do dossiê), cada pessoa
- * passa a mostrar o NÚMERO — com o comprador e o fixo da loja na mesma lista, é
- * ele que diz quem é quem — e o atalho para a CONVERSA dela. E o "+ telefone"
- * liga um número ao negócio sem ter de cadastrar o contato antes.
- *
- * Os hooks entram dublados, como em `funil-mostra-dados-do-cliente.test.tsx`:
- * o que este arquivo prova é a TELA. O caminho das rotas (acha pelo 409 do
- * cadastro ou cria, depois liga) está em `ligar-pelo-telefone.test.ts`.
- */
 const useContatosRelacionados = vi.hoisted(() => vi.fn());
 const ligarPeloTelefone = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));

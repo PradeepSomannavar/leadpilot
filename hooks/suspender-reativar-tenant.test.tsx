@@ -1,11 +1,3 @@
-/**
- * Suspender ou reativar que NÃO mudou nada não é sucesso.
- *
- * As rotas respondem 200 `{changed:false, motivo}` quando a empresa já estava
- * no estado pedido (outro admin agiu antes, tela desatualizada). O aviso verde
- * "com sucesso" ali mente — no caso da suspensão por cobrança, o admin leria
- * "reativado" com a empresa ainda parada.
- */
 import * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";

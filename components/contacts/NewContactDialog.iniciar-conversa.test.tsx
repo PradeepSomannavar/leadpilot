@@ -1,28 +1,3 @@
-/**
- * "SALVAR E INICIAR CONVERSA" NO CADASTRO DE CONTATO (#3483).
- *
- * ─── O que a issue pedia ────────────────────────────────────────────────────
- *
- * Ao cadastrar um contato, quem atende ficava na tela de Contatos sem caminho
- * direto para começar a conversa: precisava sair, ir ao Inbox, clicar em
- * "Iniciar conversa" e procurar o contato de novo. O botão novo encurta isso —
- * e o pedido é que ele faça o MESMO que o Inbox faz, não um caminho paralelo.
- *
- * ─── O que estes casos prendem ──────────────────────────────────────────────
- *
- *  1. o botão novo cria o contato, abre a conversa por
- *     `POST /conversations/open-with-contact` com o `contact_id` que a rota
- *     devolveu, pede o `claim` (`expected_assignee: null`) e leva ao Inbox;
- *  2. o botão antigo ("Criar contato") continua NÃO abrindo conversa nenhuma —
- *     a conversa não pode nascer de um clique que não a pediu;
- *  3. a recusa do servidor (403 = papel insuficiente) aparece e NÃO navega: o
- *     atalho não abre porta que o Inbox fechava;
- *  4. contato salvo sem telefone não abre thread 1:1, e o motivo é dito — o
- *     cadastro não se perde por causa disso.
- *
- * Dublê de `fetch`, componente de verdade: é a única forma de medir a ORDEM dos
- * pedidos (criar → abrir → assumir → navegar), que é onde o defeito moraria.
- */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -105,10 +80,6 @@ function resposta(corpo: unknown, status = 200) {
   });
 }
 
-/**
- * O roteador do dublê. `abrir` e `claim` são ganchos por caso, porque é o
- * desfecho DELES que muda entre os testes; o resto é sempre o mesmo corpo.
- */
 function rotear(
   opts: {
     abertura?: () => Response;
@@ -318,9 +289,6 @@ describe("NewContactDialog · salvar e iniciar conversa (#3483)", () => {
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-1"));
 
-    // A ORDEM é o contrato: criar → abrir → assumir. Abrir antes de o contato
-    // existir mandaria um `contact_id` que ninguém conhece; assumir antes de
-    // abrir não teria conversa para assumir.
     expect(caminhos(fetchMock)).toEqual([
       "/api/v1/contacts",
       "/api/v1/conversations/open-with-contact",

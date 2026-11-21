@@ -5,41 +5,6 @@ import { join, sep } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-/**
- * O QUE VAI PARA O BANCO FICA NO VOCABULÁRIO CANÔNICO; A TELA TRADUZ NA LEITURA.
- *
- * ─── O defeito que este guarda mede ─────────────────────────────────────────
- *
- * `crm_lead_activities.reason` é a frase legível da linha do tempo, escrita
- * pelo SISTEMA (assumiu, liberou, transferiu, pausou a IA, encerrou o negócio).
- * Ela é gravada uma vez e lida para sempre, por quem quer que abra o negócio
- * depois.
- *
- * A varredura de espanhol do PR #600 passou seis desses sítios de ESCRITA por
- * `t()`, gravando o idioma de quem clicou. Numa organização bilíngue — que é o
- * caso que a própria feature cria — o histórico vira mistura: metade das linhas
- * em português, metade em espanhol, e nenhuma das duas metades traduz para quem
- * lê no outro idioma, porque a chave gravada em espanhol não existe no
- * dicionário (a chave É o texto em português).
- *
- * A intenção do #600 — quem usa espanhol lê espanhol — não some com isso: ela é
- * atendida na LEITURA, por `t(item.reason)`, que o MESMO PR acrescentou. É a
- * doutrina que ele escreveu no dicionário, no bloco "vocabulario de dominio
- * persistido"; o que faltava era aplicá-la nos seis sítios.
- *
- * ─── Por que um guarda de AST e não seis testes de comportamento ────────────
- *
- * Os seis são rotas com Supabase, RLS e RPC no meio: seis testes de
- * comportamento custariam seis dublês e ainda assim não alcançariam o SÉTIMO
- * sítio — a próxima atividade que alguém emitir. O que se quer proteger é a
- * classe, e a classe é estrutural: nenhum `reason`/`motivo` de atividade passa
- * por tradução na escrita.
- *
- * O par do «não faça X» está no fim do arquivo: a leitura TEM de traduzir. Sem
- * ele, "nunca traduza reason" seria satisfeito arrancando a tradução dos dois
- * lados — e o espanhol voltaria a ver português.
- */
-
 const RAIZ = join(__dirname, "..", "..");
 
 /** As duas portas por onde uma frase chega a `crm_lead_activities.reason`. */
@@ -74,10 +39,6 @@ interface Sitio {
   trecho: string;
 }
 
-/**
- * Devolve os sítios de escrita e quantas chamadas a emissor foram visitadas —
- * o segundo número existe para separar "nenhum defeito" de "sonda cega".
- */
 function varrer(fontes: { rel: string; texto: string }[]): {
   comTraducao: Sitio[];
   emissoresVistos: number;
@@ -144,9 +105,6 @@ describe("o reason da linha do tempo é gravado no vocabulário canônico", () =
   });
 
   it("a varredura alcança os emissores de verdade (não é sonda cega)", () => {
-    // Ausência só vale se a sonda cobre a categoria: se um rename fizer
-    // `emitLeadActivity` deixar de ser reconhecido, o teste de cima ficaria
-    // verde por não ter olhado nada.
     expect(
       emissoresVistos,
       "a varredura não encontrou chamadas a emitLeadActivity/registrarTrocaDeComando",

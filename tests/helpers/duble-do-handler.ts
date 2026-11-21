@@ -8,13 +8,6 @@ export interface CapturasDoDubleDoHandler {
   filtros: Record<string, FiltroDoDuble[]>;
   inserts: Record<string, LinhaDoDuble[]>;
   selects: Record<string, string[]>;
-  /**
-   * Cada `rpc(nome, args)` chamada pelo handler, na ordem.
-   *
-   * Sem isto o teste do evento `message.failed` (#1614) só conseguiria provar
-   * que a chamada NÃO explodiu — e o que importa é QUAL evento saiu e com
-   * QUAL payload. Um capture por helper, não um fake novo por teste.
-   */
   rpcs: { nome: string; args: Record<string, unknown> }[];
 }
 
@@ -23,52 +16,18 @@ export interface OpcoesDoDubleDoHandler {
   channelMetadata?: LinhaDoDuble;
   templateRow?: LinhaDoDuble | null;
   rpcData?: unknown | (() => unknown);
-  /**
-   * Banco em que a migration 0106 ainda não rodou: pedir `archived_at` devolve
-   * `42703` e o handler cai na consulta tolerante (desfecho nº 9).
-   */
   semColunaArquivada?: boolean;
-  /**
-   * Honra o `select` da conversa, como o PostgREST: coluna que não foi pedida
-   * não chega. Só quem prova o elo coluna → select liga isto (o arquivo do
-   * canal intermediado); nos demais casos a linha volta inteira, como antes.
-   */
   projetarConversa?: boolean;
   /** Linhas que já estavam em `messages` antes deste envio (eco do webhook). */
   mensagensIniciais?: LinhaDoDuble[];
-  /**
-   * Reproduz o índice único `(organization_id, external_id)` de `messages`:
-   * gravar um `external_id` que outra linha já tem devolve `23505` em vez de
-   * gravar em cima.
-   *
-   * LIGADO SÓ por quem prova o desfecho de eco. Nos demais casos o stub do
-   * canal devolve o MESMO id em todo envio, e o índice puniria o segundo envio
-   * — um vermelho que denunciaria o stub, não o código.
-   */
   indiceUnicoMensagem?: boolean;
   /** Linha de `organizations` lida pelo aviso ao lead, pela guarda de agenda e pelo assert de org operante. Padrão: `{ settings: {}, status: "active" }`. */
   organizacao?: LinhaDoDuble;
   /** Linhas de `calendar_appointments` lidas pela guarda de agenda. Padrão: `[]`. */
   agenda?: LinhaDoDuble[];
-  /**
-   * O roteamento por número do #3642: `channel_routing_policies` (uma por número
-   * que tem dono) e os donos em `channel_routing_responsibles` (`policy_id`,
-   * `user_id`). Padrão VAZIO = instalação sem um número por vendedor, em que a
-   * guarda do envio não restringe ninguém — o comportamento de antes.
-   */
   politicasDeNumero?: LinhaDoDuble[];
   responsaveisDeNumero?: LinhaDoDuble[];
-  /**
-   * As sessões que a guarda do envio lê por lista (`.in("id", ...)`) para saber
-   * se quem envia tem número próprio CONECTADO do mesmo canal (doc 237, 1-B).
-   * Padrão: `[]` — ninguém tem número próprio.
-   */
   sessoesDeNumero?: LinhaDoDuble[];
-  /**
-   * A linha de `ai_agents` que a conferência da operação do agente lê pela REST
-   * (`assertAgentOperationSupabase`). Função = estado vivo: o teste pausa o
-   * agente entre uma bolha e outra.
-   */
   agente?: LinhaDoDuble | null | (() => LinhaDoDuble | null);
 }
 
@@ -97,12 +56,6 @@ function cadeiaAguardavel(
   return cadeia;
 }
 
-/**
- * Colunas de PRIMEIRO NÍVEL de um `select` do PostgREST.
- *
- * `id, a, b:c(x, y), d` → `["id", "a", "b", "d"]`. Embeds entram pelo apelido
- * (o que vem antes de `:`), que é a chave que o PostgREST devolve.
- */
 export function colunasDoSelect(select: string): string[] {
   let profundidade = 0;
   let atual = "";
@@ -123,11 +76,6 @@ export function colunasDoSelect(select: string): string[] {
     .filter((p) => p.length > 0);
 }
 
-/**
- * Colunas de DENTRO de um embed (`contacts:contact_id(phone_number, wa_lid)`).
- * `colunasDoSelect` devolve só o primeiro nível e descarta o miolo do embed —
- * e é ali que a perda de uma coluna passa despercebida.
- */
 export function colunasDoEmbed(select: string, apelido: string): string[] {
   const m = new RegExp(`${apelido}\\s*:[^(]*\\(([^)]*)\\)`).exec(select);
   if (m === null) return [];
@@ -140,18 +88,6 @@ export function projetar(linha: LinhaDoDuble, select: string): LinhaDoDuble {
   return Object.fromEntries(Object.entries(linha).filter(([k]) => querem.has(k)));
 }
 
-/**
- * Dublê compartilhado do `sendMessageHandler`.
- *
- * As cadeias de filtro são ilimitadas e aguardáveis, para que acrescentar um
- * `.eq()` de segurança no código de produção não quebre testes alheios. Ao
- * mesmo tempo, filtros, patches e inserts ficam registrados: o teste pode
- * cobrar o comportamento que realmente importa em vez de ignorar a query.
- *
- * Só cobre as tabelas que o handler — e os caminhos que ele chama (gate de IA,
- * espelho do canal, aviso ao lead, guarda de agenda) — toca hoje. Uma tabela
- * nova deve ser adicionada aqui uma vez, não em cinco fakes diferentes.
- */
 export function criarDubleDoHandler(
   opcoes: OpcoesDoDubleDoHandler,
 ): RetornoDoDubleDoHandler {
@@ -224,10 +160,6 @@ export function criarDubleDoHandler(
       }
 
       if (tabela === "channel_sessions") {
-        // A MESMA tabela responde a duas consultas: `metadata` para o gate
-        // pré-go-live da IA e `provider`/`meta_waba_id` para o espelho do canal.
-        // Devolve as duas — quem lê uma ignora a outra, como o PostgREST
-        // devolveria a linha com as colunas pedidas.
         const sessao = (opcoes.conversation.channel_sessions ?? {}) as LinhaDoDuble;
         const cadeia = {
           select: (colunas = "") => {
@@ -238,10 +170,6 @@ export function criarDubleDoHandler(
             capturas.filtros.channel_sessions!.push({ coluna, valor });
             return cadeia;
           },
-          // A leitura POR LISTA (`.in("id", ...)`) é a da guarda do número do
-          // atendente (#3642): devolve as linhas de `sessoesDeNumero`, aguardável
-          // como o PostgREST. Fica numa cadeia à parte para a leitura de uma
-          // linha só (`maybeSingle`) continuar exatamente como era.
           in: (coluna: string, valores: unknown[]) => ({
             then: (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
               Promise.resolve({
@@ -266,13 +194,6 @@ export function criarDubleDoHandler(
       }
 
       if (tabela === "meta_templates") {
-        // O espelho local do template. `templateRow` é injetado por caso; null
-        // simula template que não existe (ou WABA errada).
-        //
-        // A cadeia é ENCADEÁVEL SEM LIMITE de propósito: um dublê que fixa a
-        // quantidade de filtros faz o teste quebrar quando a consulta ganha um
-        // `eq` (ou um `is`) novo — com um erro que não fala do comportamento
-        // sob teste e manda quem lê procurar defeito onde não há.
         const cadeia = {
           eq: (coluna: string, valor: unknown) => {
             capturas.filtros.meta_templates!.push({ coluna, valor });
@@ -293,9 +214,6 @@ export function criarDubleDoHandler(
       }
 
       if (tabela === "organizations") {
-        // Lido pelo aviso ao lead (idioma da organização), pela guarda de agenda
-        // e pelo `assertOrgOperante` do topo do handler. Padrão operante: sem o
-        // `status`, todo caso legado viraria 403 `org_suspended`.
         const padrao = { settings: {}, status: "active" };
         const cadeia = {
           select: (colunas = "") => {
@@ -328,9 +246,6 @@ export function criarDubleDoHandler(
           ) => PromiseLike<unknown>;
         } = {
           select: () => cadeia,
-          // O `eq` do pulo da agenda (#3848) lê UM compromisso por id: aqui o
-          // filtro é aplicado de verdade, senão o retrato sairia com o título
-          // de outra linha da agenda.
           eq: (coluna: string, valor: unknown) => {
             filtros.push((r) => r[coluna] === valor);
             return cadeia;
@@ -373,11 +288,6 @@ export function criarDubleDoHandler(
       }
 
       if (tabela === "contacts") {
-        // O envio carimba `contacts.last_activity_at` (migration 0162), com
-        // filtro por id E por organização (este handler também roda com o client
-        // de service role, que bypassa RLS). Encadeável SEM LIMITE de propósito:
-        // um dublê que fixa a quantidade de `eq` quebra quando a consulta ganha
-        // um filtro novo — com um erro que não fala do comportamento sob teste.
         return {
           update: (patch: LinhaDoDuble) => {
             capturas.patches.contacts!.push(patch);
@@ -387,12 +297,6 @@ export function criarDubleDoHandler(
       }
 
       if (tabela === "messages") {
-        // Tabela de VERDADE, não uma linha só: o desfecho de vários casos é
-        // "quantas linhas sobraram", e o eco do webhook já está aqui antes do
-        // envio começar. `update` casa pelas MESMAS colunas que o PostgREST casa
-        // — filtrar errado não encontra a linha —, e a violação do índice único
-        // (organization_id, external_id) volta como `23505`, que é a regra de
-        // banco da qual o desfecho de eco depende.
         const resolverUpdate = (
           patch: LinhaDoDuble,
           filtros: Array<(r: LinhaDoDuble) => boolean>,
@@ -479,9 +383,6 @@ export function criarDubleDoHandler(
                 capturas.filtros.messages!.push({ coluna, valor: valores });
                 return cadeia;
               },
-              // LIKE do Postgres, APLICADO: `%` é qualquer sequência, `_` um
-              // caractere, `\_` o sublinhado literal. A remoção do eco por sufixo
-              // (`_<id bare>`, @lid × @c.us) é exatamente o que este elo mede.
               like: (coluna: string, padrao: string) => {
                 const re = new RegExp(
                   "^" +
@@ -528,9 +429,6 @@ export function criarDubleDoHandler(
               },
               order: () => cadeia,
               limit: () => cadeia,
-              // A leitura em lote devolve as linhas como elas estão, sem casar
-              // filtro: é o acumulado do dublê legado, e é ele que faz o aviso
-              // ao lead enxergar as falas da IA em vez de esquecer cada insert.
               then: (
                 resolve: (v: { data: LinhaDoDuble[]; error: null }) => unknown,
                 reject?: (e: unknown) => unknown,
@@ -557,10 +455,6 @@ export function criarDubleDoHandler(
         tabela === "channel_routing_policies" ||
         tabela === "channel_routing_responsibles"
       ) {
-        // As duas tabelas que dizem "de quem é este número" (#3642). Vazias por
-        // padrão: sem policy, a organização não separa números por vendedor e a
-        // guarda do envio libera. Uma linha de policy + os responsáveis ligam a
-        // regra no teste que a prova.
         const linhas =
           tabela === "channel_routing_policies"
             ? opcoes.politicasDeNumero ?? []
@@ -584,11 +478,6 @@ export function criarDubleDoHandler(
             data: linhas.find(casa) ?? null,
             error: null,
           }),
-          // A segunda e a terceira leitura do quadro são AGUARDADAS direto
-          // (`await db.from(...).select(...).eq(...).eq(...)`) e esperam um array,
-          // como o PostgREST. Uma cadeia que não é aguardável devolveria o próprio
-          // objeto, `data` viria `undefined`, e a guarda cairia no caminho "sem
-          // regra" — o teste ficaria verde sem exercitar nada.
           then: (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
             Promise.resolve({
               data: linhas.filter(casa),

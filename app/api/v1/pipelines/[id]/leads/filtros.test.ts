@@ -1,20 +1,3 @@
-/**
- * A LISTA DO FUNIL RESPEITA RESPONSÁVEL E STATUS DA BARRA (#3172, fatia 2).
- *
- * ─── O defeito que este arquivo mede ────────────────────────────────────────
- *
- * Com a aba Lista aberta, a barra de filtros aparecia e não fazia nada: a rota
- * `…/leads` não recebia filtro nenhum. "Responsável: Vânia" e "Responsável:
- * Josi" mostravam os mesmos negócios.
- *
- * O caso ⭐ é o que distingue "filtrou na CONSULTA" de "filtrou a página depois
- * de lida": os negócios da Ana estão nas posições 4 e 5. Com `per_page=2`, a
- * página 1 sem filtro é [l1, l2]; filtrar essa página em memória daria [] —
- * e a Ana tem dois negócios. Só o filtro antes do `range` devolve [l4, l5].
- *
- * O dublê (`tests/helpers/stages-db-double`) aplica `eq`, `is`, `neq`, `order` e
- * `range` de verdade, então o que se mede é o handler, não um stub.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -31,10 +14,6 @@ const ctx = () => ({ params: Promise.resolve({ id: PIPE }) });
 const requisicao = (qs: string) =>
   new NextRequest(`http://localhost/api/v1/pipelines/${PIPE}/leads${qs}`);
 
-/**
- * Um negócio com as colunas de DONO explícitas. `null` e não ausente: o dublê
- * compara como o banco, e `undefined` não é `NULL`.
- */
 function negocio(id: string, pos: number, over: Record<string, unknown> = {}): LeadRow {
   return {
     id,

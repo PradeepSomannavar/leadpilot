@@ -136,27 +136,15 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
     status: "rascunho",
     titulo: "Proposta de Teste",
     condicoes: "Terms",
-    // Relativa ao relógio, nunca fixa. O envio só agenda o retorno se "agora + followupDias"
-    // cair dentro da validade (route.ts, `dentroDaValidade`). Com "2026-12-31" fixo, os três
-    // casos do retorno ficariam vermelhos sozinhos a partir de 2026-12-29 (medido com o relógio
-    // adiantado: verde em +74 dias, vermelho em +76). A mesma classe da etapa da Meta (c3dd33ff1).
     valid_until: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
     total_cents: 500000,
     moeda: "BRL",
     created_at: "2026-09-26T00:00:00.000Z",
-    // C1 (spec de 27/09): o envio passa a exigir modelo CONFIRMADO, então o
-    // mundo padrão é a proposta BOA — modelo escolhido e o briefing que o
-    // modelo de teste pede preenchido. Sem isto, todo caso que espera 200
-    // passaria a medir a recusa nova em vez do que foi escrito para medir. O
-    // caso SEM modelo é explícito (`template_slug: null`).
     template_slug: "site_institucional",
     briefing_json: { project: { name: "Site de Teste" } },
     ...opts.propostaOriginal,
   };
   propostasNoMock[PROPOSTA_ID] = proposta;
-  // Quando a proposta enviada tem substitui_id, a v1 alvo existe como linha
-  // própria no mundo — status configurável para provar que o envio da v2 só
-  // troca a v1 quando ela AINDA está 'enviada' (achado Crítico da revisão C4).
   const v1Id = (opts.propostaOriginal as { substitui_id?: string } | undefined)?.substitui_id;
   if (v1Id) {
     propostasNoMock[v1Id] = {
@@ -219,9 +207,6 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
           select: () => ({
             eq: (c: string, v: unknown) => ({
               eq: (c2: string, v2: unknown) => ({
-                // Generalizado (achado da revisão C5): resolve qualquer id do
-                // mundo, não só PROPOSTA_ID — o fix do retorno herdado lê a
-                // v1 por `substitui_id` antes de marcá-la `substituida`.
                 maybeSingle: async () => (v === ORG_ID && propostasNoMock[v2 as string] ? { data: propostasNoMock[v2 as string], error: null } : { data: null, error: null }),
               }),
             }),
@@ -238,16 +223,9 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
               },
             }),
           }),
-          // Cadeia genérica: aceita `.eq(...)` quantas vezes o chamador
-          // encadear (às vezes só `.eq("id", x)`, às vezes `.eq("organization_id", o).eq("id", x)`),
-          // e resolve tanto por `await` direto (thenable) quanto via `.select().single()`.
-          // O alvo é o primeiro `.eq("id", …)` visto, em qualquer posição da cadeia.
           update: (dados: unknown) => {
             let alvoId: string | null = null;
             let statusFiltro: string | undefined;
-            // Mimetiza o WHERE do Postgres: um `.eq("status", X)` só deixa o
-            // UPDATE valer se a linha ainda estiver naquele status — 0 linhas
-            // afetadas (sem erro) quando não bate, nunca sobrescreve.
             const bateFiltro = (linha: Proposta | undefined) =>
               statusFiltro === undefined || linha?.status === statusFiltro;
             const aplicar = () => {
@@ -316,9 +294,6 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
       }
       if (tabela === "conversations") {
         return {
-          // Cadeia que aceita os DOIS formatos: busca pela conversa gravada
-          // (select→eq→eq→maybeSingle, sem order/limit) e o fallback "mais
-          // recente do contato" (select→eq→eq→order→limit→maybeSingle).
           select: () => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const cadeia: any = {
@@ -418,9 +393,6 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
     ordemDeChamadas.push("espacarEnvio");
   });
 
-  // D9/D3: alocarNumero (o de verdade) grava numero/ano na linha como efeito
-  // colateral — só NÃO grava status (quem decide o status é a rota, pelo
-  // desfecho da mensagem). O dublê reproduz esse efeito colateral.
   mocks.alocarNumero.mockImplementation(async (_admin: unknown, params: unknown) => {
     numeroFoiAlocado = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -509,11 +481,6 @@ describe("POST /api/v1/proposals/[id]/send", () => {
     expect(mundo.numeroFoiAlocado).toBe(false);
   });
 
-  // Achado ao investigar "clico no PDF enviado e dá bad_gateway": o envio
-  // gravava só `media_url` (a signed URL de 7 dias) e nunca `media_storage_path`
-  // — que é o único campo que `GET /api/v1/messages/[id]/media` sabe reler
-  // depois. Sem ele, todo clique caía no fallback de mídia de ENTRADA (o canal
-  // de mensagens), que não serve para um documento que SAÍMOS enviando.
   it("grava media_storage_path na mensagem depois do envio, para o clique funcionar depois", async () => {
     const mundo = montarMundoDeEnvio({ papel: "manager" });
     const res = await mundo.POST();
@@ -966,10 +933,6 @@ describe("P1 — o documento chega ao cliente", () => {
     expect(entrada.itens).toHaveLength(1);
   });
 
-  // C1: o gerador legado (`lib/propostas/pdf.tsx`) saiu do envio. Ele continua
-  // no repositório com o teste dele — o que não pode é a rota de entrega
-  // recorrer a ele, porque o arquivo que ele produz não tem as seções do
-  // modelo, e a proposta nem podia chegar lá (é recusada antes).
   it("o envio não importa mais o gerador legado de PDF", () => {
     const fonte = readFileSync("app/api/v1/proposals/[id]/send/route.ts", "utf8");
     expect(fonte).not.toMatch(/propostas\/pdf"/);

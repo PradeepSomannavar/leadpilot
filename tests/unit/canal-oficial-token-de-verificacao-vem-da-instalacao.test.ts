@@ -1,31 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A TELA DE CONEXÕES NÃO PODE MANDAR COLAR NA META UM TOKEN QUE NÃO VALE.
- *
- * ─── O defeito ───────────────────────────────────────────────────────────────
- *
- * `GET /api/v1/channels/official` devolvia `process.env.META_WEBHOOK_VERIFY_TOKEN`.
- * Depois da migration 0257 o handshake confere o token do BANCO primeiro
- * (`lib/channels/meta/app.ts`), e a rota ficou errada nos dois sentidos:
- *
- *   - com o App da Meta cadastrado em /admin/meta e um token antigo no `.env`, a
- *     tela mostrava o do `.env` — o dono colava na Meta e recebia 403;
- *   - sem `.env`, a tela dizia "defina no servidor" a quem já tinha configurado
- *     tudo pela tela de administração.
- *
- * ─── O que se prende ─────────────────────────────────────────────────────────
- *
- * O token mostrado aqui é SEMPRE o que vale, ou nenhum. O do banco não é
- * devolvido (foi exibido uma vez, na action que o gerou; quem lê esta rota é o
- * admin de UM tenant), e a tela recebe `verifyTokenOrigem` para dizer onde ele
- * está. O do `.env`, quando é o que vale, continua sendo mostrado como sempre.
- *
- * Sabotagem que confirma a guarda: devolver o token em vigor sem olhar a origem
- * deixa o caso ⭐ vermelho; voltar a ler `process.env` direto deixa os quatro.
- */
-
 const ORG = "22222222-2222-4222-8222-222222222222";
 const SEGREDO_DO_BANCO = "segredo-do-banco-de-teste";
 const TOKEN_DO_BANCO = "token-do-banco-que-o-tenant-nao-ve";

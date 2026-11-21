@@ -8,15 +8,6 @@ import {
   insercaoDeCanal, sessao, uuid,
 } from "./cobranca-helpers";
 
-/**
- * O TETO DE NÚMEROS CONECTADOS — invariante 6 da spec (§5, §12), migration 0583.
- * Conta canal não arquivado que não seja `wacalls` (voz); desarquivar, trocar o
- * provider e trocar de org contam; regravar `archived_at = null` num canal que
- * JÁ está no ar não conta (é o que a reconexão faz); a trava consultiva é a
- * MESMA de fn_reserve_channel_connection (chave 2281), então reserva e inserção
- * direta nunca contam ao mesmo tempo.
- */
-
 const P = "c0b00005-0000-4000-8000";
 const org = (n: number) => uuid(P, n);
 const canal = (n: number) => uuid(P, 100 + n);
@@ -56,9 +47,6 @@ describe("inv. 6 — canais de mensagem", () => {
   });
 
   it("⭐ regravar archived_at = null num canal JÁ ativo, com o plano cheio, passa (reconexão)", () => {
-    // savePartnerSession e reactivateChannelSession gravam archived_at = null em
-    // todo UPDATE, e o gatilho dispara em `update of archived_at`. Reconectar o
-    // número que já está no ar não pode virar "Seu plano permite 1 número conectado".
     assinar(org(10), PLANO_1);
     sql(`${insercaoDeCanal(canal(21), org(10))};`);
     expect(erroDe(`update public.channel_sessions set archived_at = null, provider = 'waha' where id = '${canal(21)}';`)).toBe("");
@@ -116,9 +104,6 @@ describe("inv. 6 — canais de mensagem", () => {
       chaveDeCobranca("ligado");
     }
     expect(canaisOcupados(org(8))).toBe(3);
-    // Org JÁ acima do teto (chave ligada sobre orgs existentes, ou downgrade): reconectar um
-    // canal ativo não pode virar PT402. Aqui só a guarda de transição protege — `cs.id <> new.id`
-    // sozinho contaria os OUTROS 2 (2 >= 1) e recusaria um número que já está no ar.
     expect(erroDe(`update public.channel_sessions set archived_at = null where id = '${canal(13)}';`)).toBe("");
     expect(erroDe(`${insercaoDeCanal(canal(16), org(8))};`)).toContain("PT402");
     sql(`${insercaoDeCanal(canal(17), org(5))}; ${insercaoDeCanal(canal(18), org(5))};`);

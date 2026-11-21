@@ -1,24 +1,3 @@
-/**
- * #2569 — o editor do roteador mostra "Sem destino" mesmo com o funil gravado.
- *
- * A tela só reidrata o `draftMembers` quando `members` MUDA (`_client.tsx`,
- * `useEffect` sobre `members`), e `members` só muda se o React Query buscar o
- * detalhe. É aí que o defeito mora: com a configuração que o app usa de fato
- * (`makeQueryClient()`, `lib/query/client.ts` — `staleTime: 30_000` e
- * `refetchOnWindowFocus: false`, montada em `app/providers.tsx`), o
- * `initialData` do SSR nasce FRESCO (`dataUpdatedAt = Date.now()`, query-core
- * `query.ts:961`) e `shouldFetchOnMount` (`queryObserver.ts:847`) fica falso:
- * o `GET /api/v1/ai/routers/<id>` NUNCA acontece quando a tela abre. O que se
- * desenha é o snapshot do SSR — e, quando esse snapshot não traz `pipeline_id`,
- * o seletor fica em "Sem destino" para sempre e salvar grava
- * `pipeline_id: null` por cima do destino que está no banco, com a API
- * devolvendo o valor certo o tempo todo.
- *
- * Este arquivo usa `makeQueryClient()` de propósito: um `new QueryClient()`
- * solto (staleTime 0) busca na hora e esconde o defeito — o mesmo motivo pelo
- * qual o teste de reidratação do #2415, que dá o refetch de mão beijada,
- * passava enquanto a tela reprova.
- */
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -125,10 +104,6 @@ afterEach(cleanup);
 describe("destino do funil no editor do roteador (#2569)", () => {
   it("controle: SSR já com destino mostra o funil sem precisar do detalhe da API", async () => {
     renderEditor({ router: ROTEADOR, members: [{ ...MEMBRO_DO_SSR, pipeline_id: "p1", stage_id: "e1" }] });
-    // O texto do item só chega ao gatilho depois que a lista de funis carrega
-    // (query sem `initialData`: essa busca acontece com ou sem o fix), por isso
-    // a asserção espera — o que este caso prova é que o caminho em que o SSR já
-    // traz o destino continua de pé.
     await waitFor(() => expect(seletorDeDestino()).toHaveTextContent("Funil Vendas"));
   });
 

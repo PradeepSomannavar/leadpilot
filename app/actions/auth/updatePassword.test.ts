@@ -1,18 +1,3 @@
-/**
- * Issue #4313 — a tela "Definir nova senha" recusa senha acima de 72 BYTES
- * ANTES de falar com o GoTrue, e o erro do provedor deixa de ser genérico.
- *
- * Dois defeitos na mesma tela, medidos na main:
- *
- *   1. `resetPasswordSchema` não tinha teto, então a senha de 73 bytes passava
- *      no formulário, chegava ao GoTrue e voltava como "Não foi possível
- *      redefinir a senha. Tente novamente." — sem dizer que o problema era o
- *      tamanho. O teste de 73 bytes prova a recusa local: `createClient` não é
- *      chamado.
- *   2. Quando o erro do GoTrue chegava (`Password cannot be longer than 72
- *      characters`), a action caía em `update_failed`. Agora sai
- *      `password_too_long`, do mesmo jeito que `same_password`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 

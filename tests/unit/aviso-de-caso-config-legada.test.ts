@@ -5,16 +5,6 @@ import {
   resolverDestinoDoAviso,
 } from "@/lib/escalacao/destino-do-aviso";
 
-/**
- * A CONFIGURAÇÃO ANTIGA CONTINUA VALENDO (#3803).
- *
- * A coluna nova nasce com `default 'fixo'`: quem já tinha um número configurado
- * não é migrado para o modo novo por conta própria, não perde o número e não
- * precisa reabrir a tela para continuar recebendo aviso. Este arquivo é a prova
- * disso do lado do TypeScript — o `default` do banco está na migration e no
- * baseline, e a linha antiga é o que estas asserções descrevem.
- */
-
 /** A linha como ela está no banco antes desta entrega: sem `destino_modo`. */
 const LINHA_ANTIGA = {
   organization_id: "00000000-0000-4000-8000-000000000001",

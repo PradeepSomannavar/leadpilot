@@ -1,7 +1,3 @@
-/**
- * O formato de `voice_id`: separa id de texto colado errado, NUNCA decide se a
- * voz existe (um id fora do catálogo é o caso legítimo do #4260).
- */
 import { describe, expect, it } from "vitest";
 
 import { normalizarVoiceId, problemaNoVoiceId } from "./voice-id";

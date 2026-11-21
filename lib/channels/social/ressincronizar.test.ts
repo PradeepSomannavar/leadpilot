@@ -1,31 +1,3 @@
-/**
- * `ressincronizarAssinaturaSocial` — a ação "Ressincronizar webhook" do canal
- * social (issue #2863).
- *
- * ## O defeito medido
- *
- * Trocar o domínio da instalação deixava a assinatura de webhook do Zernio
- * apontando para o domínio ANTIGO, e os canais seguiam `WORKING`. Não havia
- * caminho pela tela: `connectSocialInbox` devolve `already_connected` para quem
- * já tem `social_webhook_id`, e "Desconectar" ARQUIVA a linha (canal novo,
- * agentes publicados desligados).
- *
- * ## O que este arquivo prova
- *
- * 1. Assinatura com origem ANTIGA: a ação regrava a URL com a origem ATUAL,
- *    mantendo o caminho (token) e casando pelo SUFIXO — nada de canal novo e
- *    `channel_sessions` intacta (nenhum UPDATE).
- * 2. Assinatura já na origem atual: no-op — nenhum PUT no provedor.
- * 3. Sem assinatura para o token desta linha: recusa nomeando o motivo, sem
- *    tocar o provedor.
- * 4. Provedor que responde 200 sem aplicar a troca: a releitura acusa, e a
- *    tela não diz "ressincronizado".
- * 5. Assinatura que o provedor DESLIGOU (entregas falhando no domínio antigo):
- *    a troca religa, e a releitura confere que ela voltou ligada. Já a
- *    desligada que aponta para a origem atual recusa, sem PUT.
- *
- * O provedor é DUBLADO — nada de rede de verdade nesta suíte.
- */
 import { beforeEach, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ fetch: vi.fn() }));

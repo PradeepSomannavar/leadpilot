@@ -1,16 +1,3 @@
-/**
- * `crm_create_lead` passa `custom_fields` pela MESMA conferência do
- * `crm_update_lead` (#2234 — "a IA só grava o que o cliente disse").
- *
- * O #2297 deu ao `crm_create_lead` a chave `custom_fields` para o agente
- * conseguir cumprir a régua da etapa. Sem a conferência, a chave abria uma
- * porta lateral: o que o `crm_update_lead` recusa entrava pela criação.
- *
- * O que separa os desenhos: tirar a chamada de `conferirCamposPersonalizados`
- * do handler de criação deixa o campo recusado chegar ao insert (caso 1) e o
- * ensino não volta ao modelo. A cerca do fim vale para toda ferramenta que
- * venha a declarar `custom_fields`, não só para estas duas.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { McpContext } from "@/lib/mcp/types";

@@ -1,10 +1,3 @@
-/**
- * O selo "Mencionado" na linha da lista (#2372).
- *
- * Quem foi citado numa nota interna precisa achar a conversa sem passar pelo
- * sino e sem lembrar em qual cliente foi. O selo é a única marca da lista que
- * fala do aviso — e só aparece quando a conversa está marcada de verdade.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 

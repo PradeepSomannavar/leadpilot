@@ -2,18 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * QUEM FOI APAGADO A PEDIDO NÃO VOLTA PELA IMPORTAÇÃO DO HISTÓRICO (migration 0741, doc 186).
- *
- * A anonimização passa pelo caminho de produção (`fn_lgpd_cascade_redact_contact`),
- * não por um UPDATE à mão: é o gatilho dela que tem de deixar a marca. O que se
- * prova, nas duas direções:
- *   - a marca nasce, sem o número em claro, e responde "sim" para as duas grafias
- *     do nono dígito e para o lid;
- *   - ela NÃO responde "sim" para outro número nem para a mesma pessoa noutra
- *     empresa, e o navegador (authenticated, anon) não a lê nem chama a pergunta.
- */
-
 const ORG_A = "0741a000-0000-4000-8000-00000000000a";
 const ORG_B = "0741a000-0000-4000-8000-00000000000b";
 const MEMBRO_A = "0741a000-1111-4000-8000-000000000001";

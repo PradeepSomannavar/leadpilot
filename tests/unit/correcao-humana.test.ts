@@ -6,21 +6,6 @@ import {
   type MovimentoRegistrado,
 } from "@/lib/leads/correcao-humana";
 
-/**
- * O LAÇO — quando um humano desfaz o que a IA fez (spec 17 passo 5).
- *
- * O invariante 7 do sistema vivo: "toda decisão automática tem retorno que
- * altera decisão futura". O passo 3 deu ao assistente um limite; o 4 mostrou
- * onde falta configuração. Nenhum dos dois responde **o que muda quando ele
- * erra** — e sem isso o produto tem caminho, não ciclo: a IA erra igual amanhã
- * e alguém corrige de novo, para sempre e em silêncio.
- *
- * O risco do lado oposto é igualmente real, e metade destes casos existe para
- * ele: contar movimentação humana normal como "a IA errou" inflaria o número com
- * ruído — e um indicador que sobe sem causa é um indicador que se aprende a
- * ignorar.
- */
-
 const ETAPA_A = "aaaaaaaa-0000-4000-8000-00000000000a";
 const ETAPA_B = "bbbbbbbb-0000-4000-8000-00000000000b";
 const ETAPA_C = "cccccccc-0000-4000-8000-00000000000c";

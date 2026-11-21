@@ -27,9 +27,6 @@ describe("janela de 24h — derivada de last_inbound_at, nunca guardada", () => 
   });
 
   it("SEM inbound nenhum = FECHADA, não aberta", () => {
-    // Fail-closed. Tratar `null` como aberta faria TODA prospecção fria passar
-    // como se fosse resposta a uma mensagem do contato — que é exatamente o que
-    // a janela existe para impedir.
     expect(isWindowOpen(h(1), null)).toBe(false);
     expect(windowRemainingMs(h(1), null)).toBe(0);
   });

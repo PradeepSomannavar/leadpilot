@@ -1,19 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * Exclusão de tenant e suspensão por cobrança (migration 0614).
- *
- * EXCLUIR NÃO APAGA QUEM DEVE. Uma organização suspensa por COBRANÇA não se
- * exclui: a assinatura continuaria cobrando no provedor e ninguém mais teria
- * onde resolver. A rota confere o tipo antes de tocar em nada, e a função
- * confere de novo dentro da transação — `fn_suspender_organizacao` pode trocar
- * o tipo entre a leitura da rota e a exclusão. Este arquivo prova a segunda.
- *
- * O AVISO DE TROCA DE E-MAIL CABE NA CENTRAL. A rota de troca do e-mail de
- * login grava `email_de_login_trocado` em `agent_inbox_items`; sem o kind no
- * CHECK, a troca falharia fechada em toda instalação.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -117,15 +104,6 @@ describe("agent_inbox_items aceita email_de_login_trocado", () => {
   });
 });
 
-/**
- * A COBRANÇA NÃO SE APAGA TROCANDO O RÓTULO. `fn_suspender_organizacao`, numa
- * org já suspensa por cobrança, aceita a administrativa e TROCA o tipo ("a
- * administrativa prevalece", mantendo o início da suspensão). Olhando só o
- * tipo, duas chamadas (/suspend e /delete) apagavam a empresa com a assinatura
- * cobrando. A exclusão confere o `tenant.suspended` de tipo cobrança desde o
- * início da suspensão atual — e uma suspensão nova, depois de reativar, não
- * herda a de antes.
- */
 describe("fn_excluir_organizacao: a suspensão administrativa por cima da cobrança não libera", () => {
   const ORG_TROCA = "7e0b0000-0000-4000-8000-0000000000c1";
   const ORG_NOVO_EPISODIO = "7e0b0000-0000-4000-8000-0000000000c2";
@@ -150,10 +128,6 @@ describe("fn_excluir_organizacao: a suspensão administrativa por cima da cobran
         [id, slug, `Exclusão ${slug}`],
       );
     }
-    // Desde a 0583, org SEM assinatura é isenta: `fn_suspender_organizacao`
-    // devolve `org_isenta` e não suspende por cobrança. A assinatura vem SEM
-    // provedor, para o gatilho da 0601 (assinatura viva) não responder por esta
-    // recusa: aqui quem precisa recusar é o `tenant.suspended` de cobrança.
     await pool.query(
       `insert into cobranca_planos (id, nome, preco_cents, intervalo)
        values ($1, 'Plano da troca de rótulo', 9900, 'mes') on conflict (id) do nothing`,
@@ -214,14 +188,6 @@ describe("fn_excluir_organizacao: a suspensão administrativa por cima da cobran
   });
 });
 
-/**
- * A ASSINATURA VIVA BARRA A EXCLUSÃO DO PAINEL, E A LÁPIDE SAI JUNTO. A
- * suspensão administrativa passa pelas recusas da própria função, mas o
- * gatilho da migration 0601 (`organizacao_com_assinatura_viva`) recusa o
- * `delete from organizations` dentro da MESMA transação: a lápide
- * `organization.deleted`, gravada antes, é desfeita com o resto. A aplicação
- * traduz esse PT409 com código próprio (`exclusao_com_assinatura_viva`).
- */
 describe("fn_excluir_organizacao: empresa suspensa pelo administrador com assinatura viva", () => {
   const ORG_VIVA = "7e0b0000-0000-4000-8000-0000000000d0";
   const PLANO = "7e0b0000-0000-4000-8000-0000000000d1";

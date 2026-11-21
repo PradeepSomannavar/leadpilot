@@ -1,16 +1,3 @@
-/**
- * MFA como política de SESSÃO no `requireRole` (relatório de segurança da
- * comunidade).
- *
- * O gate de MFA vivia em `app/app/layout.tsx`, e layout não roda em rota de
- * API: uma sessão `aal1` de admin com TOTP cadastrado alcançava as rotas
- * gateadas por `requireRole("admin")` — token de API, convite de equipe, LGPD.
- *
- * Aqui o `@/lib/auth/server` é mockado só em `loadAuthUser`/`resolveActiveOrg`;
- * `mfaEmDivida`, `sessionAal`, `isMfaEnrolled` e `requiresMfa` são os REAIS,
- * sobre um cliente Supabase stub. Mockar `mfaEmDivida` aqui seria testar o
- * mock — é justamente essa função que precisa ser exercitada.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
@@ -154,16 +141,6 @@ describe("requireRole — MFA é política de sessão, não de cadastro", () => 
   });
 
   it("QUEM TEM FATOR PROVA — mesmo num papel que a política não obriga", async () => {
-    // ⚠️ ESTE CASO INVERTEU, e a inversão APERTA a regra em vez de afrouxá-la.
-    //
-    // Antes, `mfaEmDivida` começava perguntando a política
-    // (`requiresMfa(role, …)`), então um manager que cadastrou a verificação por
-    // vontade própria tinha o fator IGNORADO na sessão — o mesmo que não ter.
-    // Passava batido porque o cadastro era obrigatório justo para os papéis que
-    // a política cobria; com o cadastro virando opcional, isso viraria o buraco
-    // central: quem ligasse a proteção não estaria protegido.
-    //
-    // Cadastrar e provar são perguntas diferentes. Quem TEM fator prova, sempre.
     preparar({ role: "manager", temFator: true, aal: "aal1" });
     const r = await requireRole("manager", { requestId: "req-4" });
     expect(r.ok).toBe(false);
@@ -179,9 +156,6 @@ describe("requireRole — MFA é política de sessão, não de cadastro", () => 
   });
 
   it("platform admin em aal1 com fator é BARRADO — agora por TER fator", async () => {
-    // O desfecho é o mesmo de antes; o motivo mudou. Antes ele vinha de
-    // `requiresMfa` cobrir platform admin; agora vem de ele ter um fator para
-    // provar — e o desfecho seria o mesmo se ele fosse um viewer comum.
     preparar({ role: "viewer", temFator: true, aal: "aal1", isPlatformAdmin: true });
     const r = await requireRole("viewer", { requestId: "req-5" });
     expect(r.ok).toBe(false);
@@ -313,9 +287,6 @@ describe("requireRole — os caminhos que não passam pela leitura paralela", ()
 
 describe("requireRole — a leitura paralela não vaza nem guarda nada", () => {
   it("MFA que rejeita DEPOIS do 403 de papel não vira unhandled rejection", async () => {
-    // O .then de dois handlers é o que garante isto: quando o papel falha, a
-    // promessa de MFA nunca é aguardada, e sem o segundo handler a rejeição
-    // tardia escaparia do processo.
     preparar({ role: "viewer", temFator: false, aal: "aal1" });
     const stub = montarStub({ role: "viewer", temFator: false, aal: "aal1" });
     let rejeitar!: (e: Error) => void;

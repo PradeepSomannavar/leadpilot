@@ -1,15 +1,3 @@
-/**
- * A NOVA BUSCA DO PINO que entrou só com o marcador (29/09/2026: a API do canal
- * não respondeu a tempo e o pino de um pedido confirmado ficou sem mapa).
- *
- * O que este arquivo prende:
- * - a espera de 1 minuto antes da primeira tentativa (sem tocar o banco);
- * - a recuperação grava o que a ingestão teria gravado — tipo `location`, corpo
- *   com o link (e o endereço aproximado, com a chave de Mapas), metadata antiga
- *   preservada — e nunca rebaixa um pino que já tem coordenadas;
- * - API fora ou mensagem ainda sem coordenadas: tenta de novo em 2 minutos, e
- *   desiste (`skipped`, não `error`) aos 15 minutos.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolveZernioCreds } from "@/lib/channels/zernio/credentials";
@@ -101,9 +89,6 @@ describe("a nova busca do pino", () => {
     expect(pinoReintentoHandler.naOrgParada).toBe("pula");
   });
 
-  // A ingestão emite pela CONSTANTE, e `evento-comando-tem-consumidor.test.ts` só
-  // enxerga `p_event_type: "<literal>"`: sem esta linha, tirar o consumidor do
-  // barramento deixaria o pedido `pending` para sempre com a cerca verde.
   it("o barramento registra o consumidor do pedido", () => {
     ensureHandlersRegistered();
     const consumidores = getRegisteredHandlers().filter((h) => h.events.includes(EVENTO_NOVA_BUSCA_DO_PINO));
@@ -119,11 +104,6 @@ describe("a nova busca do pino", () => {
     expect(admin.updates).toHaveLength(0);
   });
 
-  // A ingestão não pergunta mais à API dentro da requisição (27/10/2026): esta
-  // busca é a única, e precisa chegar ANTES do turno do agente, que espera a
-  // rajada do cliente (`INBOUND_DEBOUNCE_MS`, 8 s por padrão em
-  // `lib/agent-engine/env.ts`) e confirma a cidade pelo pino. Com o minuto de
-  // antes, o agente lia "📍 Location" sem link e pedia o pino de novo.
   it("⭐ a primeira tentativa chega antes do turno do agente (debounce padrão de 8 s)", () => {
     expect(ESPERA_INICIAL_MS).toBeGreaterThan(0);
     expect(ESPERA_INICIAL_MS).toBeLessThan(8_000);

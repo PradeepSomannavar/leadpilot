@@ -1,29 +1,3 @@
-/**
- * PROVA de vazamento de assinatura no INBOX — a superfície mais usada.
- *
- * A pergunta: quando a tela que assina realtime é desmontada, o canal é
- * desfeito? Ninguém responde isso lendo o código com confiança suficiente, e
- * teste curto nunca pega: **canal órfão só incomoda quando ACUMULA**. Abrir e
- * fechar uma vez deixa um órfão que ninguém sente.
- *
- * DECISÃO DE MÉTODO QUE DECIDE A MEDIÇÃO INTEIRA: a navegação é por CLIQUE, não
- * por `goto`. `goto` recarrega a página, destrói o contexto de JS e mata os
- * canais junto — sob recarga, vazamento nenhum é observável, e a sonda diria
- * "não vaza" sobre uma tela que vaza em todo uso real. O vazamento vive na
- * navegação client-side, que é a que o usuário faz.
- *
- * O instrumento é a diferença entre ENTRADAS e SAÍDAS no socket:
- *   `phx_join`  — o cliente entrando num canal
- *   `phx_leave` — o cliente saindo (é o que `removeChannel` envia)
- * Se a tela desassina, cada entrada tem a sua saída. Se não, a diferença cresce
- * com o número de visitas — e a INCLINAÇÃO é o vazamento, não o valor absoluto:
- * uma diferença fixa é assinatura viva; uma diferença que cresce é órfão
- * acumulando.
- *
- * Não conserta nada — é código de produção e é do @DevVivo. Só mede.
- *
- * Run: E2E_PORT=3020 npx tsx tests/prova-vazamento-assinatura.ts
- */
 
 import { chromium } from "@playwright/test";
 
@@ -35,13 +9,6 @@ interface Evento {
   visita: number;
 }
 
-/**
- * Prefixo do canal sem o sufixo de instância (`::_r_9_`).
- *
- * O regex do uuid é ancorado por grupos: `[0-9a-f-]{36}` casava 36 caracteres a
- * partir de qualquer ponto e deixava um dígito solto no nome — "inbox<id>0".
- * Nome deformado num relatório é ruído que parece dado.
- */
 function familia(canal: string): string {
   return canal
     .replace(/::.*$/, "")
@@ -90,10 +57,6 @@ async function main(): Promise<void> {
     await page.getByRole("link", { name: "Inbox", exact: true }).click();
     await page.waitForURL(/\/app\/inbox/, { timeout: 20_000 });
     await page.waitForTimeout(2500);
-    // O BOARD, não a LISTA de pipelines. `/app/kanban` é o índice — o canal do
-    // kanban só nasce DENTRO do pipeline, e visitar o índice mediria uma tela
-    // que não assina nada. É o mesmo erro do `goto` noutra escala: parecer que
-    // se visitou a superfície sem ter entrado nela.
     await gotoBoard(page);
     await page.waitForTimeout(2500);
     const j = eventos.filter((e) => e.visita === i && e.tipo === "join").length;
@@ -103,18 +66,6 @@ async function main(): Promise<void> {
 
   await browser.close();
 
-  /**
-   * A CONTA CERTA NÃO É "entradas menos saídas".
-   *
-   * O supabase-js manda um `phx_leave` ANTES do `phx_join` do mesmo tópico (para
-   * derrubar qualquer instância anterior) e outro na desmontagem. Resultado: por
-   * visita saem 2 entradas e 4 saídas — e a diferença negativa fez a minha
-   * primeira versão relatar um número que não significava nada.
-   *
-   * A pergunta é por TÓPICO: entrou e nunca saiu? Cada visita cria sufixos de
-   * instância novos (`_r_9_`, `_r_17_`, `_r_23_`), então um tópico órfão fica
-   * visível como um nome que aparece em JOIN e nunca em LEAVE.
-   */
   const entrou = new Set(eventos.filter((e) => e.tipo === "join").map((e) => e.canal));
   const saiu = new Set(eventos.filter((e) => e.tipo === "leave").map((e) => e.canal));
   const orfaos = [...entrou].filter((c) => !saiu.has(c));

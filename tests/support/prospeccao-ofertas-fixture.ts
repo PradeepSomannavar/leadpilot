@@ -8,17 +8,6 @@ export const TRES_OFERTAS: OfertaDaCampanha[] = ["site", "automacao_crm", "autom
 export const COMPLEMENTO_TRES = "Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.";
 export const COMPLEMENTO_SEM_SITE = "Automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.";
 
-/**
- * Recursos exclusivos desta prova; não muda o agente/canal padrão do seed.
- *
- * A credencial também é da prova, fixada na versão. Sem ela o resolvedor pega a
- * `anthropic` validada mais recente da org — e a org do seed é dividida com a
- * suíte: as specs j20-elegibilidade-* deixam lá uma com bytes de enfeite, e o
- * turno morria no CI com "Invalid authentication tag length: 1" (run
- * 42422904244), enquanto a spec sozinha passava. Aqui ela nasce com enfeite
- * também; quem roda o turno (`tests/e2e/helpers/ofertas-no-turno.ts`) a cifra
- * com a chave da suíte antes do turno.
- */
 export async function criarFixtureDeOfertas(
   pool: pg.Pool,
   org: string,

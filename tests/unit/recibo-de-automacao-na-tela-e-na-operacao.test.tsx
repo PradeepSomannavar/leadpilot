@@ -25,9 +25,6 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const PESSOAL = "Pessoa Sintética pessoa.sintetica@example.test +5511999990000";
 
-/** Leitura dublada; o componente e a operação usada pelo MCP são os reais.
- * A prova de RLS/duas organizações continua sendo a de Postgres, não este dublê.
- */
 async function lerNosDoisLados(acao: AutomationRuleRunRow["actions_result"][number]) {
   const run: AutomationRuleRunRow = {
     id: "recibo-sintetico",

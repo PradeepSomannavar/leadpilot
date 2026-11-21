@@ -3,12 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { passoSeguinteLeuOCache } from "@/scripts/lib/cache-do-laco";
 
-/**
- * A régua do check de cauda do smoke da OpenRouter (scripts/smoke-llm.ts). A
- * antiga comparava a leitura do passo 2 com o `inputTokens` do passo 1 e dava
- * vermelho contra o modelo real: a leitura é igual à ESCRITA do passo 1, e o
- * prompt do passo 1 passa dela por 1 a 4 tokens que ficam depois do ponto de cache.
- */
 const uso = (lidos: number, escritos: number, entrada = lidos + escritos + 3): Pick<LanguageModelUsage, "inputTokenDetails" | "inputTokens"> => ({
   inputTokens: entrada,
   inputTokenDetails: { noCacheTokens: entrada - lidos - escritos, cacheReadTokens: lidos, cacheWriteTokens: escritos },

@@ -5,28 +5,6 @@ import { sincronizaEstagioDoAgente } from "@/lib/leads/agent-stage-sync";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * QUANDO O ASSISTENTE É VETADO, ALGUÉM FICA SABENDO (spec 17 passo 3).
- *
- * ═══ POR QUE ISTO É O CASO MAIS DELICADO DO PASSO ═══
- *
- * `fora_do_escopo` é estado LEGÍTIMO do produto — a regra funcionou. A tentação
- * era classificá-lo como "warn only", junto de `not_configured` e
- * `human_conflict`, e não avisar ninguém.
- *
- * Mas no dia 1 de cada assistente ele é **100% dos movimentos**. Um veto
- * silencioso em massa não se lê como proteção: lê-se como "a IA parou de
- * funcionar". Este é o item que decide se a feature parece cuidado ou parece bug.
- *
- * O que se congela aqui:
- *  1. o negócio fora do escopo NÃO é movido;
- *  2. o motivo é `fora_do_escopo` — distinto de `sem_negocio` e de
- *     `sem_mapeamento`, que mandariam o dono procurar no lugar errado;
- *  3. o negócio DENTRO do escopo continua sendo movido (senão o gate seria só
- *     um jeito caro de desligar a IA);
- *  4. chamador que não informa escopo segue como antes — migração não pode
- *     parar caminho que ainda não foi migrado.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -119,9 +97,6 @@ describe("o negócio de um funil que o assistente NÃO cuida", () => {
   });
 
   it("o motivo NÃO é `sem_negocio` — o negócio existe, o que falta é permissão", async () => {
-    // Filtrar os candidatos pelo escopo ANTES de rotear produziria
-    // `sem_negocio`, e o dono leria "esse cliente não tem negócio aberto" —
-    // falso, e manda procurar no lugar errado.
     const r = await sincronizaEstagioDoAgente(db, {
       organizationId: ORG,
       contactId: contatoNoFunilAlheio,
@@ -172,9 +147,6 @@ describe("o negócio de um funil que ele CUIDA", () => {
 
 describe("migração", () => {
   it("chamador que NÃO informa escopo segue como antes", async () => {
-    // `undefined` ≠ `[]`. Tratar "não informado" como "vazio" pararia todo
-    // caminho ainda não migrado, em silêncio — que é exatamente o modo de falha
-    // que o backfill da 0125 existe para evitar do outro lado.
     const { rows: c } = await pool.query<{ id: string }>(
       `insert into contacts (organization_id, display_name, source) values ($1, 'Sem Escopo', 'whatsapp') returning id`,
       [ORG],

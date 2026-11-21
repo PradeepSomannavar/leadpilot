@@ -1,46 +1,3 @@
-/**
- * Quem pode marcar FORA da grade de horários — e o que ninguém pode.
- *
- * A grade (início da jornada + múltiplos da duração) é o que o sistema OFERECE.
- * Uma pessoa da equipe precisa marcar o que combinou por fora dela: o cliente
- * que só pode 10:30, o encaixe, o atendimento que começa mais cedo. A IA não —
- * ela oferece o que a agenda publicou, e escolher horário que ninguém publicou é
- * decisão de quem responde pelo negócio. Integração por token também não.
- *
- * O encaixe dispensa as regras da GRADE (expediente, exceção de data, buffer,
- * aviso mínimo, janela de reserva). NÃO dispensa a OCUPAÇÃO REAL: outro
- * agendamento que ocupa o horário e evento do Google Agenda selecionado.
- *
- * ## Por que os casos passam pelo HANDLER, e não pelas funções
- *
- * A primeira versão deste arquivo testava `podeMarcarForaDaGrade` e a consulta
- * de sobreposição isoladas, conferindo a FORMA da query num dublê. Medido: com
- * `const foraDaGrade = true` no handler — a IA marcando fora da grade —, os 58
- * arquivos de agenda ficaram verdes. E a forma conferida era a de uma consulta
- * que olhava só `calendar_appointments`: o encaixe marcava em cima do Google, e
- * nada aqui podia ver.
- *
- * Então os casos chamam `marcarAgendamentoHandler` e `alterarAgendamentoHandler`
- * de verdade, com a coleta de verdade (`horariosLivresDaOrg`, `coletaOQueOcupa`,
- * o motor de horários livres). O que é de mentira é só o transporte: um banco em
- * memória que APLICA os filtros (`eq`, `neq`, `lt`, `gt`, `gte`, `lte`) — um
- * dublê que os ignorasse deixaria "outro responsável" e "o próprio compromisso"
- * barrarem por acidente, ou não barrarem por acidente. Método que o dublê não
- * conhece estoura, em vez de devolver vazio.
- *
- * ## A metade GRADE da coleta única
- *
- * A grade (IA) e o encaixe (pessoa) leem a mesma `coletaOQueOcupa`, mas por
- * caminhos diferentes: o encaixe a chama direto; a grade a recebe dentro de
- * `horariosLivresDaOrg` e a entrega ao motor. Os casos do encaixe não enxergam o
- * caminho da grade — medido pelo revisor do lote 8: com `ocupados: []` na
- * chamada do motor, ou sem o filtro de dono do Google na coleta, a suíte seguia
- * verde. Por isso a IA também é conferida aqui, NA grade, contra o que ocupa.
- *
- * ## Comando
- *
- *     npx vitest run tests/unit/pessoa-marca-fora-da-grade.test.ts
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withServiceJob, guardServiceTools } from "@/lib/atendimento/fronteira-server";
 import type { JobRow, Queryable } from "@/lib/agent-engine/queue/queue";
@@ -70,11 +27,6 @@ const AGENTE: Actor = { type: "ai_agent", id: "run-1", role: "agent" };
 const TOKEN: Actor = { type: "api_token", id: "tok-1", role: "admin" };
 const WEBHOOK: Actor = { type: "webhook_source", id: "src-1" };
 
-/**
- * Segunda, 05/10/2026, 09:00 em São Paulo. O relógio é fixo porque a grade
- * desconta aviso mínimo e janela de reserva a partir de AGORA — com o relógio
- * real, o arquivo mudaria de resposta sozinho com o passar dos dias.
- */
 const AGORA = new Date("2026-10-05T12:00:00.000Z");
 
 // Quarta, 07/10/2026 (dow 3). São Paulo é UTC-3: 10:00 local = 13:00Z.
@@ -98,17 +50,6 @@ interface Banco {
   client: SupabaseClient;
 }
 
-/**
- * O que a SESSÃO de quem pergunta enxerga.
- *
- * `"tudo"` é o dono ou um `manager`. `"atendente"` é um `agent` olhando a agenda
- * de OUTRA pessoa: a RLS de `calendar_connections` esconde a conexão, e com ela
- * some a linha do evento que chega por `calendar_connections!inner` (medido no
- * Postgres: dono 1, gerente 1, atendente 0 — issue #879). As RPCs
- * `fn_agenda_*_google_do_dono` são `security definer` e respondem igual para os
- * dois olhares; quem prova isso no banco de verdade é
- * `tests/invariants/agenda-ocupacao-google-do-dono.test.ts`.
- */
 type Olhar = "tudo" | "atendente";
 const ESCONDIDAS_DO_ATENDENTE = new Set(["calendar_connections", "calendar_selected_external_events"]);
 
@@ -181,9 +122,6 @@ function bancoEmMemoria(tabelas: Record<string, Linha[]>, olhar: Olhar = "tudo")
         Object.assign(linha, args.p_patch as Linha, { revision: Number(linha.revision) + 1 });
         return { data: { ...linha }, error: null };
       }
-      // A OPÇÃO da agenda dos colegas (issue #978): o dublê responde o PADRÃO,
-      // ligada — este arquivo não é sobre o recorte dela, e o handler só a
-      // consulta quando o compromisso resolvido não é de quem pede.
       if (fn === "fn_colegas_podem_mexer_na_agenda") return { data: true, error: null };
       // O gatilho de automação da Agenda sai por aqui (issue #877). Este arquivo
       // não é sobre ele — quem o vigia é `agenda-gatilho-leva-o-tipo-real`.
@@ -400,9 +338,6 @@ describe("marcar — a regra no ponto de uso", () => {
 });
 
 describe("a grade (IA) — a mesma coleta que o encaixe lê", () => {
-  // Todos NA grade e dentro do expediente: a única razão para recusar é o que
-  // ocupa. O CONTROLE de "marcar — a regra no ponto de uso" prova que, com a
-  // agenda livre, este mesmo pedido passa.
 
   it("a IA NA grade em cima de um evento do GOOGLE do mesmo responsável é RECUSADA", async () => {
     const banco = agenda({ eventosDoGoogle: [eventoDoGoogle(NA_GRADE, "2026-10-07T14:00:00.000Z")] });
@@ -436,9 +371,6 @@ describe("a grade (IA) — a mesma coleta que o encaixe lê", () => {
 });
 
 describe("o Google do DONO vale para quem não enxerga a conexão dele (issue #879)", () => {
-  // Um `agent` marcando na agenda de outra pessoa: a sessão dele não vê a
-  // conexão do Google do dono. A ocupação é da AGENDA, não do olhar — pelos dois
-  // caminhos que leem `coletaOQueOcupa`.
   const ATENDENTE: Actor = { type: "user", id: "bbbbbbbb-0000-4000-8000-0000000000a7", role: "agent" };
 
   it("CONTROLE: com o olhar do atendente e sem Google, o encaixe MARCA — o olhar sozinho não barra", async () => {
@@ -549,13 +481,6 @@ describe("remarcar — a mesma regra", () => {
     expect(horarioDoMeu(banco)).toBe(MEU_INICIO);
   });
 
-  // O compromisso que está sendo remarcado ocupa o horário DE ONDE SAI — nunca o
-  // de DESTINO. Sem intervalo configurado isso já valia, por acidente: a janela
-  // crua de `[14:00Z, 15:00Z]` nem encostava no próprio compromisso. Com 30 min
-  // de intervalo ANTES, a coleta alarga para `[13:30Z, 15:00Z]` e o próprio
-  // compromisso (13:00–14:00Z) passa a cruzar a janela: a IA remarcando para
-  // 14:00Z levava 422 `agenda_horario_indisponivel` por causa de SI MESMA — o
-  // horário de onde sai contava como ocupação do horário para onde vai (#1084).
   it("a IA move para logo DEPOIS do próprio fim, com intervalo antes — o compromisso não ocupa a si mesmo", async () => {
     const banco = agenda({ agendamentos: [meu()], bufferAntesMin: 30 });
     await alterarAgendamentoHandler(banco.client, ctx(AGENTE), {
@@ -569,9 +494,6 @@ describe("remarcar — a mesma regra", () => {
   });
 
   it("CONTROLE: com o mesmo intervalo, o destino que invade o respiro de OUTRO compromisso é RECUSADO", async () => {
-    // O vizinho termina 14:45Z e o destino é 15:00Z: com 30 min de intervalo, o
-    // destino cai dentro do respiro pedido (o vizinho invade `[14:30Z, 15:00Z]`).
-    // Tirar o próprio compromisso da conta não pode tirar o intervalo junto.
     const banco = agenda({
       agendamentos: [meu(), agendamento("2026-10-07T14:15:00.000Z", "2026-10-07T14:45:00.000Z")],
       bufferAntesMin: 30,
@@ -594,13 +516,6 @@ describe("remarcar — a mesma regra", () => {
 });
 
 describe("o intervalo antes do atendimento vale na ESCRITA, não só na leitura (issue #876)", () => {
-  // O vizinho termina 12:45Z; o atendimento de 60 min começa 13:00Z. Com 30 min de
-  // intervalo ANTES, esse vizinho invade o respiro pedido: a LEITURA esconde
-  // 13:00Z (`horariosLivresDaOrg` infla cada candidato pelo buffer e entrega a
-  // ocupação ao motor — quem decide ali é o motor). A ESCRITA ia pela janela crua
-  // do atendimento (`[13:00Z, 14:00Z]`), não enxergava um compromisso que TERMINA
-  // 12:45Z — ele não cruza essa janela — e aceitava o horário que a leitura
-  // escondia. O que muda aqui é só o que a COLETA enxerga.
   const VIZINHO_INICIO = "2026-10-07T12:00:00.000Z"; // 09:00 local, 45 min
   const VIZINHO_FIM = "2026-10-07T12:45:00.000Z"; // 09:45 local — 15 min antes do atendimento
 

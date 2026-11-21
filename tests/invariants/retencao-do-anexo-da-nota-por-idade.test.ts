@@ -1,30 +1,3 @@
-/**
- * O ANEXO DA NOTA VIVA tem retenção por idade (#1887, opção A) —
- * `fn_enfileirar_midia_vencida`, passo 2c, contra o Postgres de verdade.
- *
- * O defeito: a 0483 tirou o bucket `internal-media` da varredura DE PROPÓSITO
- * (o varredor órfão apagaria a nota de amanhã) e o alcançava só quando a nota
- * SUMIA (passo 2b) ou sob pedido LGPD. Uma nota que continua existindo segurava
- * o anexo para sempre — e numa cota de 1 GB dividida com `whatsapp-media` o
- * bucket crescia sem teto, com anexos de até 50 MB. A opção escolhida é a (A):
- * o anexo interno segue a MESMA retenção da mídia de conversa, com o MESMO knob.
- *
- * Casos, um por modo de falha:
- *   - nota acima do knob → arquivo enfileirado com bucket `internal-media`
- *     (NUNCA `whatsapp-media`) e os três ponteiros da nota zerados — sem esta
- *     prova, o bucket volta a crescer para sempre;
- *   - nota DENTRO do knob → não enfileirada, ponteiro intacto: é o anexo de
- *     nota viva que esta issue manda NÃO apagar, e é a linha que reprova se a
- *     condição de idade sumir do passo 2c;
- *   - a idade é a da NOTA (a mesma medida do passo 1 na mensagem), não a do
- *     objeto: nota nova com arquivo velho não sai;
- *   - o knob é o da ORGANIZAÇÃO e o piso de 30 dias vale mesmo com knob menor;
- *   - arquivo já removido à mão não quebra a rodada (fila `pending`, sem erro);
- *   - a segunda rodada não reenfileira (idempotência, ponteiro já zerado).
- *
- * Banco próprio por arquivo de teste (issue #207): os fixtures deste arquivo
- * não conversam com os de `anexo-da-nota-interna-responde-a-lgpd.test.ts`.
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { GOV_CONV_UNASSIGNED, GOV_ORG, lastLine, seedGov, sql } from "./gov-helpers";
@@ -128,10 +101,6 @@ describe("anexo da nota interna — retenção por idade (0571, #1887)", () => {
   });
 
   it("a idade é a da NOTA, não a do objeto: nota nova com arquivo velho não sai", () => {
-    // Os dois casos medem idades diferentes de propósito: se o passo 2c olhasse
-    // `storage.objects.created_at`, o anexo de 400 dias sairia debaixo de uma
-    // nota de 10 dias — e a mensagem que o passo 1 mede é a da LINHA, não a do
-    // arquivo.
     sql(`${nota(NOTA_NOVA, ANEXO_NOVO, 10)}${objeto("internal-media", ANEXO_NOVO, 400)}`);
 
     roda();
@@ -158,9 +127,6 @@ describe("anexo da nota interna — retenção por idade (0571, #1887)", () => {
   });
 
   it("o piso de 30 dias segura a nota mesmo com o knob da organização em 5", () => {
-    // O formulário já recusa abaixo de 30 (`lib/schemas/settings.ts`), mas o
-    // banco não tem essa trava: quem grava à mão põe 5 e o piso do passo 1 é
-    // o que vale — 20 dias não passa de 30.
     sql(`${nota(NOTA_FORA_DO_PISO, ANEXO_DENTRO_DO_PISO, 20)}${objeto("internal-media", ANEXO_DENTRO_DO_PISO, 20)}`);
     sql(`update organizations set media_retention_days = 5 where id = '${ORG}'`);
     expect(
@@ -176,9 +142,6 @@ describe("anexo da nota interna — retenção por idade (0571, #1887)", () => {
   });
 
   it("arquivo já removido à mão não quebra a rodada", () => {
-    // A nota vencida é a única coisa que existe: sem linha em
-    // `storage.objects`, o passo 2c enfileira assim mesmo e o worker fecha a
-    // linha como `skipped` — o mesmo destino de um objeto que sumiu no passo 1.
     sql(nota(NOTA_VENCIDA, ANEXO_SUMIDO, 400));
 
     const r = roda();

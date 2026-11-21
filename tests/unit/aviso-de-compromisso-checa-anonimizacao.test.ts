@@ -1,50 +1,3 @@
-/**
- * NENHUM PRODUTOR DE AVISO DE COMPROMISSO ESCREVE SEM CHECAR ANONIMIZAÇÃO.
- *
- * ─── A classe, e a quarta instância (issue #701) ────────────────────────────
- *
- * `agent_inbox_items` com `ref_kind='appointment'` é o aviso que aponta para o
- * compromisso de um cliente. Quando o titular exerce o direito de ser
- * esquecido, a anonimização desliga esse vínculo — e um aviso novo para ele é o
- * vínculo ressuscitando, com mensagem saindo para quem pediu para não ser mais
- * procurado.
- *
- * A guarda existe em três portas, TODAS em SQL: o trigger `fn_meet_redact_contact`
- * resolve os avisos abertos, `fn_appointment_recover` tem
- * `and not exists (… is_anonymized)`, e há um bloco de cura no histórico. A
- * quarta porta é escrita pelo TypeScript, e nascia sem guarda nenhuma — porque
- * *"a guarda mora dentro de funções SQL; quem escreve o kind pelo TypeScript não
- * a encontra, e nenhum invariante a cobra"* (a issue, literalmente).
- *
- * Foi a mesma classe do #690 (nenhuma guarda reprova `useState` que lê o
- * navegador): o conserto pontual resolve o caso, e sem uma guarda a próxima
- * instância nasce igual. Este arquivo é a guarda.
- *
- * ─── Como a sonda reconhece um produtor ─────────────────────────────────────
- *
- * Dois formatos escrevem esse aviso, e os dois contam:
- *
- *   - PostgREST: `.from("agent_inbox_items").insert({ …, ref_kind: "appointment" })`
- *   - SQL: um literal com `insert into agent_inbox_items … ref_kind … 'appointment'`
- *
- * Um site é PRODUTOR quando o texto dele cita a tabela, o `ref_kind` e um valor
- * de compromisso. A guarda é exigida na FUNÇÃO que envolve o site — nela ou no
- * próprio texto do site, que é o caso do `insert ... select` do turn-bridge,
- * onde a condição `not c.is_anonymized` faz parte da escrita.
- *
- * ─── O que ela NÃO é ────────────────────────────────────────────────────────
- *
- * Ela não varre `supabase/baseline.sql`: ali a guarda e a escrita estão no mesmo
- * statement de funções que o `test:db` já exercita contra Postgres de verdade
- * (ver `tests/invariants/`). O buraco que a issue nomeia é o do TypeScript, e é
- * ele que esta sonda cobre — um produtor NOVO em `.ts` não passa daqui.
- *
- * A sonda também não julga outros `ref_kind`: `followup_enrollment`, `contact`,
- * `message` não apontam para compromisso e não têm esta obrigação. Controles nas
- * duas direções no fim do arquivo: um produtor sem guarda precisa reprovar, um
- * com guarda precisa passar, e um produtor de outro `ref_kind` precisa ser
- * ignorado.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
@@ -164,9 +117,6 @@ describe("produtor de aviso de compromisso checa anonimização", () => {
   const reais = produtores(fontesVigiadas());
 
   it("a sonda enxerga os produtores que existem (sem isto, o verde seria vazio)", () => {
-    // Guarda de vacuidade: uma sonda que deixasse de reconhecer os dois formatos
-    // devolveria lista vazia e passaria — o pior resultado possível para uma
-    // guarda, e o modo de falha que ela existe para não ter.
     expect(reais.length, "a sonda não reconheceu produtor nenhum").toBeGreaterThanOrEqual(2);
     expect(reais.map((p) => p.arquivo)).toEqual(
       expect.arrayContaining(["lib/followup/engine.ts", "lib/followup/turn-bridge.ts"]),

@@ -1,35 +1,3 @@
-/**
- * O MOLDE DE IA DAS EMPRESAS NOVAS — contra o Postgres nascido do baseline (migration 9096).
- *
- * O dono da instalação escolhe uma empresa como molde
- * (`platform_settings.molde_de_ia_org_id`) e toda empresa que nasce depois
- * recebe, do gatilho `fn_molde_de_ia_na_org_nova` (AFTER INSERT) e do degrau
- * novo de `fn_seed_org_llm_defaults` (BEFORE INSERT), a escolha de modelo por
- * função do molde e o padrão dele.
- *
- * O que só o banco prova, e cada caso abaixo é um:
- *
- *  1. sem molde, NADA muda — o default nulo é o comportamento de antes;
- *  2. com molde, as funções vêm com `credential_id` NULO (a chave da
- *     instalação) e só as copiáveis: endpoint próprio, assinatura do ChatGPT,
- *     Jev e provedor sem chave da instalação ficam de fora;
- *  3. a lista de provedores copiados é EXATAMENTE `PROVEDORES_DO_MOLDE` — a
- *     mesma que a tela usa para mostrar o que vai ser copiado;
- *  4. o padrão (`settings.llm`) vem do molde, mas quem cria com um padrão
- *     explícito fica com o seu;
- *  5. nunca vai junto credencial, Jev, agente nem base de conhecimento;
- *  6. o efeito fica na auditoria DA EMPRESA NOVA, e só quando houve efeito;
- *  7. a cópia não toca nenhuma outra organização;
- *  8. molde excluído zera a coluna e criar empresa continua funcionando;
- *  9. os quatro caminhos de criação passam por aqui — o insert como o servidor
- *     faz (`service_role`) e a RPC `fn_create_tenant_with_owner`;
- * 10. as funções novas não são alcançáveis por `anon`/`authenticated`.
- *
- * Toda criação de empresa aqui é feita como `service_role`, que é o papel com
- * que o cadastro, o `bootstrap-owner` e as rotas de servidor inserem: um
- * gatilho que só funcionasse como `postgres` passaria verde e quebraria o
- * cadastro em produção.
- */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { PROVEDORES_DO_MOLDE } from "@/lib/ai/molde-de-ia";

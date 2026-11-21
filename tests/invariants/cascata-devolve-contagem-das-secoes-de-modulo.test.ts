@@ -1,16 +1,3 @@
-/**
- * A CONTAGEM da comanda na evidência de LGPD (PR #1907, migration 0620, D8/0485).
- *
- * Na main, o passo 6c da cascata gravava `"sales": n` no jsonb de contagens — que vira
- * `cascaded_to` no `api_audit_log` (`lgpd.redact_executed`) e no retorno da função. Com a
- * redação da comanda passando para a seção declarada (`modulo_secoes_lgpd`), o gatilho
- * redige mas não conta; a 0620 conta cada seção declarada pela própria `ligacao`, sem
- * nomear tabela. Régua: o valor do 6c = todas as comandas do contato naquela org.
- *
- * Sabotagem medida: sem o laço de contagem na 0620 (apêndice do baseline) → vermelho
- * no segundo caso (`sales` ausente do retorno e do audit); sem a guarda de ligação vazia
- * no laço → vermelho no terceiro (o `count` quebra com `syntax error` antes do gatilho).
- */
 import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";

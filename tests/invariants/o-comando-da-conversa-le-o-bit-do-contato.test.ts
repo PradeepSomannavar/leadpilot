@@ -1,26 +1,3 @@
-/**
- * O COMANDO DA CONVERSA LÊ O BIT DO CONTATO (#2739) — comportamento no banco.
- *
- * ─── O que mudou, e o que NÃO pode ter mudado ───────────────────────────────
- *
- * O campo calculado `comando_da_conversa(conversations)` resolvia
- * `contacts.force_human`/`is_blocked` com DUAS subconsultas POR LINHA. A 0645
- * move o que vem de outra tabela para a própria conversa
- * (`conversations.contato_trava_humano`), mantida por gatilho; a leitura
- * continua pela mesma função, com o mesmo contrato.
- *
- * Este arquivo mede o que o desenho do #1921 não podia congelar:
- *
- *   1. os DOIS gatilhos — o contato muda e a conversa muda junto; a conversa
- *      troca de contato e pega a trava do novo;
- *   2. o SILÊNCIO vencendo SEM escrita nenhuma — o prazo continua avaliado na
- *      CONSULTA, com `now()` de verdade;
- *   3. a definição EM VIGOR lê a coluna e não tem subconsulta a `contacts` — a
- *      prova estrutural de que o custo por linha saiu.
- *
- * O espelho TS×SQL (blocos A–D) continua em
- * `comando-da-conversa-espelha-o-ts.test.ts`, intocado: a regra `fn_` não mudou.
- */
 import { describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
@@ -32,19 +9,6 @@ const C2 = "aaaaaaaa-0000-4000-8000-00000000d1c2";
 const V1 = "aaaaaaaa-0000-4000-8000-00000000d1e1";
 const V2 = "aaaaaaaa-0000-4000-8000-00000000d1e2";
 
-/**
- * Uma organização, sessão, dois contatos limpos e uma conversa apontando o C1 —
- * COM agente publicado NA SESSÃO da conversa.
- *
- * O agente não é enfeite: desde a issue #4012 o comando rebaixa `automatico` para
- * `ninguem` quando a organização não tem agente no ar (`fn_org_tem_automatico`) e
- * para `aguardando` quando nenhum agente vai responder o número
- * (`fn_automatico_da_conversa`). O que este arquivo mede é a passagem
- * LIMPO -> travado -> limpo (#2739): sem alguém publicado na sessão, o "limpo"
- * mediria a regra nova em vez da trava do contato. As réguas do agente têm
- * invariante próprio: `comando-da-conversa-com-agente-no-ar.test.ts` e
- * `comando-da-conversa-por-numero.test.ts`.
- */
 const AGENTE = "aaaaaaaa-0000-4000-8000-00000000d1a1";
 const VERSAO = "aaaaaaaa-0000-4000-8000-00000000d1a2";
 

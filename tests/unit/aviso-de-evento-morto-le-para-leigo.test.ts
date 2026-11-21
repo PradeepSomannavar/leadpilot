@@ -1,15 +1,3 @@
-/**
- * O AVISO DE PROCESSAMENTO QUE PAROU É LIDO POR QUEM NÃO PROGRAMA.
- *
- * Na QA do lote 9 da triagem, pela tela: o corpo do `event_dead` abria com
- * `O evento "media.persist_requested" falhou 5 vezes… Motivo: media_persist_v1:
- * fetch failed`, e o do despacho da IA com a frase do Postgres em inglês
- * `insert or update on table "job_queue" violates foreign key constraint…`.
- *
- * A regra: o que aconteceu e o que fazer vêm primeiro, em português; o nome do
- * evento e o motivo cru ficam no fim, depois de `DETALHE_TECNICO` — presentes,
- * porque são a pista de quem der suporte.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -59,9 +47,6 @@ describe("aviso de evento morto, para quem lê a Central", () => {
 
   for (const { nome, evento } of CASOS) {
     it(`${nome}: o corpo começa sem nome de evento nem inglês de infraestrutura`, () => {
-      // O TÍTULO fica de fora de propósito: o genérico ainda leva o nome do
-      // evento, fixado por um invariante congelado (ver o cabeçalho de
-      // `aviso-de-evento-morto.ts`).
       const { body } = avisoDeEventoMorto(evento);
       const { leitura } = partes(body);
 

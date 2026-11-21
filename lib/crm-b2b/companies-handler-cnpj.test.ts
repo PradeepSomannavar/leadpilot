@@ -1,21 +1,3 @@
-/**
- * A rota de empresa e o CNPJ alfanumérico da Receita (#3495).
- *
- * O defeito medido na `main`: `normalizeCnpj` só enxergava dígitos, então o
- * CNPJ que a Receita passou a emitir (12 posições alfanuméricas + 2 dígitos
- * verificadores) era RECUSADO no cadastro, na edição e na consulta — a pessoa
- * digitava o documento certo e a tela dizia "CNPJ inválido". O validador que já
- * sabia ler esse formato (`isValidCnpj`, `lib/cobranca/documento.ts`) existia no
- * repositório e a rota simplesmente não o usava.
- *
- * O que estes testes fixam:
- *   1. as TRÊS portas da rota (criar, editar, consultar) aceitam o alfanumérico
- *      e gravam a forma MAIÚSCULA, sem máscara, em `normalized_cnpj`;
- *   2. o DV errado continua recusado — numérico e alfanumérico — com mensagem
- *      que diz o que conferir, em vez de um "inválido" sem saída;
- *   3. o numérico que já entrava continua entrando (nada de trocar um formato
- *      pelo outro).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 

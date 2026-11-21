@@ -1,21 +1,3 @@
-/**
- * A CONTA RESEND DA ORGANIZAÇÃO (#3287, fatia da conta própria).
- *
- * O que este arquivo prova:
- *
- *   1. o LEITOR decifra a linha e degrada para `null` em qualquer lixo — nunca
- *      lança no caminho do envio, e NUNCA devolve o ciphertext (critério D);
- *   2. o VERIFICADOR de domínio recusa domínio não verificado com o MOTIVO
- *      próprio (critério E), chave recusada separadamente, e endereço torto
- *      antes de gastar chamada de rede;
- *   3. o ENVIO sai com o `from` da ORGANIZAÇÃO (o domínio dela), e o erro da
- *      Resend cai no MESMO vocabulário da plataforma (`dominio_nao_verificado`
- *      continua sendo ele, não um `send_failed` opaco).
- *
- * A SDK `resend` é MOCKADA: nenhum teste fala com a Resend de verdade, e a
- * chave que circula aqui é FIXTURE cifrada com a chave de teste do AES — chave
- * real de Resend nenhuma entra no arquivo (restrição da issue).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A chave de cifragem tem de existir ANTES de `lib/env`/carregar `aes_gcm`.

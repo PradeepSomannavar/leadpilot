@@ -1,10 +1,3 @@
-/**
- * D-6 / spec da cobrança §9: o painel do tenant mostra o TIPO da suspensão.
- * "Reativar tenant" só para a administrativa; a de cobrança sai pelo card
- * Cobrança (Dar prazo / Tornar isenta) — a rota /reactivate da PR 1 a recusa
- * com `suspensao_de_cobranca`, e um botão que sempre falha é o "o botão não
- * funciona" que a D-6 quer evitar.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

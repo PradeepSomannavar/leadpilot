@@ -1,19 +1,3 @@
-/**
- * A JANELA DE MANUTENÇÃO tem fronteira honesta (#2388) — o que as ROTAS fazem.
- *
- * O cron e a régua pura estão em `tests/unit/agenda-de-pausa-agendada.test.ts`;
- * aqui se mede o que a TELA enxerga da API:
- *
- *  1. sem papel admin não há leitura nem escrita (403 antes do service role);
- *  2. janela no PASSADO é recusada com frase dizendo o que fazer (critério 4) —
- *     e fim antes do início também, sem "validation failed" seco;
- *  3. a criação grava o instante absoluto e a AUTORA na linha (`created_by`),
- *     e criar/cancelar entram na trilha de auditoria como toda mutação;
- *  4. cancelar é idempotente: duas vezes não é erro, e a janela que já terminou
- *     recebe 409 dizendo que cancelar o passado não desfaz nada;
- *  5. o GET devolve o fuso LIDO DO BANCO, porque é ele que a tela usa para
- *     montar o instante (critério 7: fuso da organização, não do navegador).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

@@ -69,10 +69,6 @@ it("recusa etapa de outro funil e organização sem corrigir dados silenciosamen
   }
 });
 
-// O update.sh reaplica o baseline SEM parar em erro, e trata todo ERROR como banco
-// incompleto. Um clone com legado inconsistente atualiza sem erro e mantém as chaves
-// antigas de uma coluna: a composta não casaria com as linhas legadas, e trocá-las
-// deixaria apagar a etapa/funil a que elas apontam.
 const BLOCO = readFileSync(
   "supabase/migrations/20261104171703_9111_integridade_organizacao_funil_etapa.sql",
   "utf8",

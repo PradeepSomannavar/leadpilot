@@ -1,21 +1,3 @@
-/**
- * O webhook do NÚMERO, registrado pela instalação ao conectar (issue #850, fatia F1).
- *
- * O defeito que este arquivo tranca: conectar o canal oficial deixava o operador com
- * um canal que ENVIA e não RECEBE — a Meta só entrega no endereço que estiver no
- * painel dela, e colar essa URL era trabalho manual, por número, que quem não
- * programa não sabe que existe. Aqui o handler e o caso de uso rodam DE VERDADE
- * (dublê só no banco, no `fetch` e nas guardas), e cada caso mede um desfecho:
- *
- *   1. o módulo fala com a Meta na ORDEM certa (inscrição na WABA, depois o número)
- *      e diz QUAL etapa falhou quando falha;
- *   2. o desfecho é GRAVADO na sessão, para a tela mostrar "webhook pendente" com
- *      motivo em vez de "conectado" e silêncio;
- *   3. falhar o registro NÃO desfaz a conexão — o canal continua enviando;
- *   4. o registro acontece DEPOIS da gravação da sessão (o GET de verificação da Meta
- *      chega no instante do registro e procura a sessão pelo token do caminho);
- *   5. par trocado (número de uma WABA, id de outra) é recusado ANTES de gravar.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -180,12 +162,6 @@ function makeDb(opts: { sessions?: Linha[]; recusaColunaDoDesfecho?: boolean } =
   return registro;
 }
 
-/**
- * `fetch` dublê que responde por URL, e guarda a ORDEM.
- *
- * O `meta[0]` é a inscrição na WABA e o `meta[1]` é o número — é isso que os testes
- * de ordem leem. Resposta 200 com corpo vazio é o que a Meta devolve nos dois POSTs.
- */
 function stubMeta(respostas: {
   inscricao?: { status?: number; body?: Linha } | "throw";
   numero?: { status?: number; body?: Linha } | "throw";
@@ -414,9 +390,6 @@ describe("registrarWebhookDaSessao — o desfecho gravado na sessão", () => {
       base: BASE,
     });
 
-    // A doutrina do repo: código NOVO sobre banco sem a migration não pode quebrar o
-    // que já funcionava. O registro ACONTECEU (a Meta foi chamada); o que não pôde
-    // ser feito foi guardar o estado — e a rota devolve o estado na resposta.
     expect(desfecho.registrado).toBe(true);
     expect(desfecho.url).toBe(`${BASE}/api/v1/webhooks/meta/${PATH_TOKEN}`);
   });
@@ -510,10 +483,6 @@ describe("POST /api/v1/channels/official — conectar registra o webhook", () =>
 
     expect(res.status).toBe(200);
     expect(corpo.data).toMatchObject({ connected: true });
-    // O endereço é o da SESSÃO: o domínio é decisão de instalação
-    // (`NEXT_PUBLIC_APP_URL`, com o `origin` como reserva) e o que esta fatia promete
-    // é que a URL que a Meta recebeu é a MESMA que a tela mostra — divergir mandaria o
-    // operador conferir um valor que não é o que está valendo.
     const registroGravado = corpo.data.webhookRegistro as {
       registrado: boolean;
       url: string;
@@ -528,9 +497,6 @@ describe("POST /api/v1/channels/official — conectar registra o webhook", () =>
         verify_token: VERIFY,
       },
     });
-    // A ordem: a linha existe ANTES de a Meta ser chamada. O GET de verificação dela
-    // chega no instante do registro e procura a sessão pelo token do caminho — se o
-    // registro viesse primeiro, a Meta acharia 404 e marcaria o webhook como inválido.
     expect(registro.escritas.some((e) => e.tipo === "insert")).toBe(true);
     expect(registro.meta.length).toBeGreaterThan(0);
   });
@@ -563,9 +529,6 @@ describe("POST /api/v1/channels/official — conectar registra o webhook", () =>
     expect(res.status).toBe(422);
     // `fail()` (lib/api/wrappers) aninha em `error`: o corpo é { error: { code, message } }.
     expect(String((corpo.error as { message: string }).message)).toContain("não pertence");
-    // Nada gravado e nenhuma chamada de registro: o override aponta o webhook de um
-    // número pelo id, e o id não carrega a WABA — registrar o par trocado seria
-    // entregar mensagem de um canal que a instalação não controla.
     expect(registro.escritas).toHaveLength(0);
     expect(registro.meta).toHaveLength(0);
     expect(vi.mocked(validateMetaCredentials)).toHaveBeenCalledWith(

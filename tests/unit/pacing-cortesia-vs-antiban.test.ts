@@ -1,11 +1,3 @@
-/**
- * Invariante 3 de `docs/doctrine/restricao-de-canal.md` — "cortesia não é anti-ban".
- *
- * Horário comercial / domingo / fuso existem para NÃO INCOMODAR o cliente: valem em todo
- * canal. Throttle, jitter, warm-up e cap diário existem para NÃO SER BANIDO: só armam onde
- * há risco de ban. Desarmar o segundo grupo não pode levar o primeiro junto — senão a IA
- * passa a acordar cliente às 3h da manhã quando a API oficial entrar.
- */
 import { describe, expect, it } from 'vitest';
 import { decidePacing } from '@/lib/agent-engine/pacing/engine';
 import { PACING_DEFAULTS } from '@/lib/agent-engine/pacing/defaults';

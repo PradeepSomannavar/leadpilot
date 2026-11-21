@@ -2,22 +2,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * RECUSA PERMANENTE NÃO SAI COM `40001`.
- *
- * `40001` é serialization_failure: "tente de novo". O PostgREST 14 acredita e
- * refaz a transação sozinho, sem limite. Numa recusa que nunca vai passar
- * (revisão velha, claim vencido, estado que não volta), isso vira um laço que
- * derruba a instalação inteira — medido numa VPS self-hosted no #2805, e
- * reproduzido na triagem com `postgrest/postgrest:v14.17`: UM POST, mais de 55
- * mil execuções em 3 s. A saída é `PT409` (migrations 0363, 0514, 0654).
- *
- * A cerca lê a ÚLTIMA definição de cada função — no baseline (o que o kit
- * self-host aplica) e na cadeia de migrations — e reprova todo
- * `raise exception '<x>' ... errcode='40001'` cujo `<x>` não esteja na lista
- * de conflitos em que REPETIR é a resposta certa. Recusa nova com `40001` tem
- * de entrar nesta lista com o porquê, ou sair com `PT409`.
- */
 const REPETIR_PASSA = new Map<string, string>([
   ["service_contact_changed", "o contato mudou entre a leitura e o lock; a nova tentativa relê e passa"],
   ["appointment_notice_busy", "trava do aviso do Meet ocupada por outra escrita"],
@@ -74,13 +58,6 @@ function recusasVigentes(sql: string): Recusa[] {
 
 type Handler = { funcao: string; condicao: string; capturaPT409: boolean };
 
-/**
- * Handlers que capturam o código ANTIGO (`serialization_failure` / `sqlstate '40001'`)
- * em funções cuja última definição levanta `PT409` — direto ou por qualquer função
- * que ela chame, transitivamente. Trocar o errcode sem trocar o handler faz a recusa
- * escapar dele: foi o que a 0654 fez em `fn_appointment_recover` antes do ajuste
- * (o recibo 'stale' e o aviso na Central sumiam).
- */
 function handlersDoCodigoAntigo(sql: string): Handler[] {
   const defs = [...ultimasDefinicoes(sql).values()];
   const nomes = new Set(defs.map((d) => d.funcao));

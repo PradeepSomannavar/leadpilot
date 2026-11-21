@@ -6,34 +6,6 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * O AGENTE DA ORGANIZAÇÃO A NÃO MARCA CONSULTA PARA O CLIENTE DA B.
- *
- * ═══ O defeito que este arquivo fecha ═══
- *
- * `lib/mcp/tools/agendamento.ts:259` aceita `contact_id: z.string().uuid()` livre
- * do modelo, e o handler o gravava CRU. Ele roda com service role e filtra
- * `organization_id` em toda query — `contact_id` era o ÚNICO campo de entrada
- * que não era resolvido contra a organização.
- *
- * ═══ Por que não era "só" um bug de dado ═══
- *
- * Hoje não vaza PII (a tela lê contatos com a sessão do usuário, sob RLS) e não
- * permite enumerar (o par de respostas só confirma um uuid que quem chamou já
- * tem). O que preocupa é o depois: a migration 0177 diz que `contact_id` é
- * "quem recebe o LEMBRETE". No dia em que o worker de lembrete nascer, a linha
- * vira a organização A mandando WhatsApp para o cliente da B — e o
- * `on delete restrict` prende essa linha numa org que não a enxerga.
- *
- * ═══ Por que arquivo NOVO e não um caso em `mcp-nao-alcanca-outro-tenant` ═══
- *
- * Aquele arquivo é a casa natural desta classe e tem os dois tenants montados.
- * Mas `tests/invariants/**` é congelado pelo catraca: modificar invariante
- * existente é bloqueado, ADICIONAR é permitido — e está escrito no cabeçalho do
- * `loop/hooks/freeze-invariants.sh`. Acrescentar aqui é o gesto que o catraca
- * existe para permitir.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -133,9 +105,6 @@ afterAll(async () => {
 
 describe("o contato da outra organização", () => {
   it("o cenário está montado — sem isto, os casos abaixo medem o vazio", () => {
-    // Guarda de vacuidade: se o seed falhasse, `contatoDaVitima` seria "" e o
-    // handler recusaria por uuid inválido — vermelho pela razão errada, ou verde
-    // pela razão errada, conforme o caso.
     expect(contatoDaVitima).not.toBe("");
     expect(contatoProprio).not.toBe("");
     expect(tipoDeA).not.toBe("");
@@ -143,22 +112,6 @@ describe("o contato da outra organização", () => {
   });
 
   it("CONTROLE: o contato de A PASSA pela verificação — a recusa é por ORG, não por tudo", async () => {
-    // ⚠️ ESTE CONTROLE MUDOU DE FORMA, e a razão vale mais que ele.
-    //
-    // A primeira versão marcava de verdade para o contato de A. Ela estourou —
-    // e não no caso principal, no CONTROLE: `pgComoSupabase` não entende o embed
-    // do PostgREST (`calendar_connections!inner(...)`) que a checagem de horário
-    // usa. Se o adaptador devolvesse vazio em vez de estourar, o caso principal
-    // teria passado por o handler não marcar NADA — gate de isolamento virando
-    // decoração.
-    //
-    // A verificação do contato roda ANTES da checagem de horário. Então o que
-    // este controle precisa provar não é "marcar funciona": é que a recusa
-    // DISCRIMINA por organização. Contato de A passa pela verificação e falha
-    // MAIS TARDE, com outro código; contato de B para ali, com `not_found`.
-    //
-    // É um controle mais fraco em cobertura e mais forte em precisão: ele prende
-    // exatamente a propriedade que o gate existe para vigiar.
     const erro = (await marcarAgendamentoHandler(db, ctxDoAgenteDeA(), {
       event_type_id: tipoDeA,
       starts_at: proximaQuarta(),

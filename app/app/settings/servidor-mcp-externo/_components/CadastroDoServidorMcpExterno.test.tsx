@@ -1,21 +1,3 @@
-/**
- * ── Os QUATRO caminhos da tela do servidor MCP externo (#2948) ──────────────
- *
- *   1. CADASTRO — salvar manda o endereço e a chave para a action que já
- *      existia, e a chave aparece UMA vez (o bloco nasce do resultado do
- *      salvar, não do campo ao vivo);
- *   2. RECUSA   — o veredito do anti-SSRF (`endpoint_inseguro`) chega à tela
- *      como erro com todas as letras, e NADA é anunciado como salvo;
- *   3. TESTE    — "Testar conexão" chama `listarFerramentasMcpExternas` e conta
- *      o que o servidor oferece;
- *   4. REMOÇÃO  — remover usa a MESMA action, com endereço e chave vazios (é o
- *      contrato de apagar dela).
- *
- * As duas actions são mockadas de propósito: aqui se mede a TELA — o contrato
- * de cada caminho. O anti-SSRF, a cifragem e o gate de permissão têm teste
- * próprio no ponto de entrada, em
- * `tests/unit/cadastro-do-mcp-externo-e-o-platform-admin.test.ts`.
- */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -194,9 +176,6 @@ describe("teste: a tela pergunta ao servidor salvo o que ele oferece", () => {
 });
 
 describe("salvar com um campo vazio não vira remoção", () => {
-  // Na action, endereço OU chave vazios APAGAM o registro. Sem esta guarda,
-  // trocar só o endereço (deixando a chave em branco) removia o servidor e a
-  // tela dizia "Configuração salva".
   it.each([
     ["chave vazia", ENDERECO, ""],
     ["endereço vazio", "", CHAVE],

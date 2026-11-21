@@ -1,11 +1,3 @@
-/**
- * A cópia de um agente nasce sem versão publicada, e o cartão da lista lê
- * `ai_agents.model` nesse caso. A duplicação copiava o `model` da LINHA de
- * origem — o do dia em que a origem foi criada, que editar/publicar a versão não
- * sincroniza. Resultado medido em produção: origem em "openai · gpt-…", cópia
- * anunciada como "anthropic · claude-sonnet-4-6", e o editor (que lê a versão)
- * mostrando o certo.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
@@ -40,10 +32,6 @@ describe("duplicar agente — o cadastro da cópia diz o modelo da versão copia
   });
 });
 
-/**
- * Banco de mentira, só do tamanho do caminho de duplicar: lê o agente e a
- * versão de origem e guarda o que foi INSERIDO, que é o que importa aqui.
- */
 function bancoDeMentira(origem: { agente: Record<string, unknown>; versao: Record<string, unknown> }) {
   const inseridos: Record<string, Record<string, unknown>[]> = {};
   const from = (tabela: string) => {

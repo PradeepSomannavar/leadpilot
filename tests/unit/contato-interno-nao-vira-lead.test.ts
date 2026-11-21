@@ -1,28 +1,3 @@
-/**
- * #2353 — CONTATO INTERNO NÃO VIRA CARD, mas segue normal na Inbox.
- *
- * ═══ O defeito ═══
- *
- * No mesmo número escrevem clientes E gente que nunca vai ser negócio (equipe,
- * sócio, família, fornecedor). Toda primeira mensagem criava card no funil de
- * entrada, e o único motivo para não criar era `contato_bloqueado` — que é
- * opt-out e também corta o ENVIO, então não serve para quem a gente continua
- * atendendo.
- *
- * ═══ O que este arquivo mede ═══
- *
- *   1. contato com uma tag da lista interna NÃO vira card, e o motivo sai como
- *      `contato_interno` (registrado como os outros — silêncio não distingue
- *      "não devia nascer" de "falhou");
- *   2. a recusa é DIFERENTE do bloqueio: nada em `contacts` é escrito (não liga
- *      `is_blocked`), então a conversa segue normal na Inbox e o envio manual
- *      segue funcionando;
- *   3. regressões: contato SEM a tag segue nascendo o card; tag fora da lista
- *      não é interna; organização sem lista não marca ninguém.
- *
- * Prova chamando `garantirLeadDaConversa` de verdade, com o admin client
- * dublado — a regra que está sob teste é a função de produção, não uma cópia.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/logger", () => ({
@@ -130,9 +105,6 @@ describe("#2353 · contato com tag interna não vira card", () => {
     const c = novaCena({ tags: ["familia"] });
     await garantirLeadDaConversa(adminFake(c), DADOS);
 
-    // É aqui que o caso se separa do opt-out: bloquear também cortaria o envio;
-    // marcar como interno não toca o contato, então a Inbox e o envio manual
-    // seguem funcionando.
     expect(c.contactWrites).toHaveLength(0);
   });
 

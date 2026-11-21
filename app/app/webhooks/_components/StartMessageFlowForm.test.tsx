@@ -1,8 +1,3 @@
-/**
- * A opção `replace_live_flow` da ação «Iniciar fluxo» tem superfície: a chave
- * aparece na tela, desligada por padrão, e ligar/desligar chega à config da
- * regra sem perder o fluxo escolhido.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";

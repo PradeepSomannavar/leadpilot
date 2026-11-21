@@ -4,11 +4,6 @@ import { Pool } from "pg";
 
 import { nomeDaTabela } from "@/lib/modulos/dados/nome";
 
-// O compilador da onda 1 da ADR-0005: um módulo de TERCEIRO declara objetos e campos, e quem
-// escreve o SQL é o banco, lendo o artefato JÁ ADMITIDO (imutável, validado, auditado). Nenhum SQL
-// vem de quem chama — o parâmetro é o id de uma linha de `extension_artifacts`, não DDL. É o que
-// mantém de pé o argumento D4 da ADR-0002 (provisionadora de efeito fixo, não escolhido pelo
-// chamador) enquanto abre o marco 4 que a D9 deixou aberto.
 if (!process.env.TEST_DB_PORT) throw new Error("TEST_DB_PORT ausente — execute pnpm test:db");
 const pool = new Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT}/postgres`,
@@ -205,9 +200,6 @@ describe("módulo de dados: o banco compila o que o artefato declara", () => {
   });
 
   it("a referência ao contato é COMPOSTA por organização: contato de outro tenant é recusado", async () => {
-    // Por que composta: a checagem de chave estrangeira NÃO passa por RLS. Uma FK simples para
-    // `contacts(id)` aceitaria o id de um contato de outra organização, e o módulo viraria uma ponte
-    // entre tenants — vazamento sem nenhuma consulta maliciosa, só apontando para o id certo.
     await compilar(await artefato());
 
     const contatoA = (await query(
@@ -232,10 +224,6 @@ describe("módulo de dados: o banco compila o que o artefato declara", () => {
 });
 
 describe("módulo de dados: instala pelo caminho das extensões, que já tem recibo e tela", () => {
-  // A porta ao usuário NÃO é uma rota nova: é a de extensões, que já traz catálogo admitido,
-  // download com guarda de SSRF, autoridade de administrador da instalação, recibo idempotente,
-  // precondição por revisão e tela em /admin/extensoes. O que a onda 1 acrescenta é o efeito: ao
-  // concluir a instalação de um pacote `data`, as tabelas declaradas nascem na mesma transação.
   it("concluir a instalação de um pacote `data` cria as tabelas na MESMA transação do recibo", async () => {
     const m = manifesto();
     const e = entrada(m);
@@ -267,12 +255,6 @@ describe("módulo de dados: instala pelo caminho das extensões, que já tem rec
 });
 
 describe("módulo de dados: mesclar contatos não deixa a ficha presa no contato morto", () => {
-  // Juntar duas fichas de contato NÃO apaga a perdedora: ela fica com `is_merged_into` apontando
-  // para a vencedora, e `fn_mesclar_contatos` REPONTA quem a referenciava. O laço dela varre
-  // `pg_constraint` buscando FK para `contacts` — mas só as de UMA coluna (`array_length(conkey,1)=1`,
-  // usando `conkey[1]`). A FK de um módulo é COMPOSTA por organização, então ficava de fora: a ficha
-  // do módulo continuava apontando para o contato morto, e quem procurasse pela pessoa viva não a
-  // encontrava. Não é perda de linha, é pior — é dado que existe e não aparece.
   it("a ficha do módulo passa a apontar para o contato que ficou", async () => {
     await compilar(await artefato());
 
@@ -291,10 +273,6 @@ describe("módulo de dados: mesclar contatos não deixa a ficha presa no contato
       [orgA, secundario],
     )).rows[0].id;
 
-    // O CONTROLE, na MESMA fusão: uma tabela do núcleo que referencia contato por FK de UMA coluna
-    // tem de continuar repontada. A primeira tentativa deste conserto usava subquery escalar dentro
-    // do `ON` e zerava o laço INTEIRO — nada era repontado, nem o que já funcionava, e em silêncio.
-    // Sem este controle, aquele defeito passaria como verde.
     const marca = (await query(
       `insert into public.meta_ads_click_refs(organization_id, contact_id, token, utm)
        values ($1, $2, $3, '{"utm_source":"teste"}'::jsonb) returning id`,
@@ -315,10 +293,6 @@ describe("módulo de dados: mesclar contatos não deixa a ficha presa no contato
 });
 
 describe("módulo de dados: o TypeScript e o SQL calculam o MESMO nome de tabela", () => {
-  // A regra de nome vive em dois lugares por necessidade: o compilador monta o DDL dentro do banco, e
-  // o resolvedor do serviço precisa saber ONDE ler. Duas implementações da mesma regra é dívida — e a
-  // forma de pagá-la é esta: comparar o nome que o TypeScript calcula com a tabela que o banco CRIOU
-  // de verdade. Mudar a regra de um lado só reprova aqui, em vez de virar 404 em produção.
   it("o nome que o resolvedor calcula é a tabela que o compilador criou", async () => {
     const criadas = (await compilar(await artefato())).tabelas as string[];
     const m = manifesto() as unknown as {

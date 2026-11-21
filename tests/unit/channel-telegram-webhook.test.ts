@@ -7,24 +7,6 @@ import {
   verifyTelegramSecretToken,
 } from "@/lib/channels/bot/webhook";
 
-/**
- * O CONTRATO DO UPDATE DO TELEGRAM — módulo puro, sem banco e sem rede.
- *
- * ## Por que este arquivo existe
- *
- * O Telegram é o único canal do seam que NÃO assina o corpo. A prova de origem é
- * o `secret_token` inventado no `setWebhook`, devolvido em TODO update no
- * cabeçalho `X-Telegram-Bot-Api-Secret-Token`. Se essa conferência aceitar o
- * que não devia, quem descobrir a URL do webhook escreve na caixa de entrada de
- * um cliente — e o sintoma (uma mensagem estranha na conversa) não aponta para
- * a autenticação.
- *
- * A outra metade é o PARSE: o que a v1 atende (texto em conversa privada) e o
- * que ela recusa em voz alta (grupo, mídia, edição). Recusar AQUI é o que faz a
- * rota devolver 200 com motivo em vez de 500 — e 500, neste canal, significa
- * REENTREGA indefinida.
- */
-
 const SEGREDO = "0123456789abcdef0123456789abcdef";
 const BOT = "777";
 
@@ -66,9 +48,6 @@ describe("secret_token do Telegram — a única prova de origem", () => {
   });
 
   it("recusa tamanho diferente sem estourar no timingSafeEqual", () => {
-    // `timingSafeEqual` LANÇA com buffers de tamanhos diferentes; sem a guarda
-    // de tamanho, um cabeçalho curto derrubaria a rota com 500 — que o Telegram
-    // reentrega.
     expect(() => verifyTelegramSecretToken("a".repeat(SEGREDO.length + 1), SEGREDO)).not.toThrow();
     expect(verifyTelegramSecretToken("a".repeat(SEGREDO.length + 1), SEGREDO)).toBe(false);
   });
@@ -76,9 +55,6 @@ describe("secret_token do Telegram — a única prova de origem", () => {
 
 describe("id canônico e identidade", () => {
   it("o external_id carrega o ROBÔ: message_id só é único dentro da conversa de um bot", () => {
-    // Dois bots recebendo a mensagem 15 do mesmo chat_id NÃO podem colidir no
-    // `unique (organization_id, external_id)` — a segunda seria descartada como
-    // duplicata e a mensagem de um cliente sumiria.
     expect(telegramExternalId("111", "5551", 15)).toBe("tg:111:5551:15");
     expect(telegramExternalId("222", "5551", 15)).not.toBe(telegramExternalId("111", "5551", 15));
   });

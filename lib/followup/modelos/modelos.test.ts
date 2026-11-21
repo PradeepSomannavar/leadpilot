@@ -1,12 +1,3 @@
-/**
- * O modelo que o validador recusa é o pior defeito possível deste catálogo: a
- * coluna `draft_graph` é `jsonb`, então o grafo inválido ENTRA no banco sem
- * erro e só quebra quando o dono da clínica abre o construtor — ou, pior, na
- * hora de publicar, com o paciente já esperando resposta.
- *
- * Por isso cada caso abaixo roda o validador DE VERDADE (`flowGraphSchema`,
- * `validateFlowForPublish`, `triggerConfigSchema`), nunca uma imitação.
- */
 import { describe, expect, it } from "vitest";
 
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";

@@ -1,18 +1,8 @@
-/**
- * Banco falso da publicação de Status (#3397), dividido entre o teste do caminho
- * do canal e o da ferramenta MCP: os dois passam pela idempotência de verdade.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Linha = Record<string, unknown>;
 type Filtro = [string, unknown];
 
-/**
- * Banco falso: `channel_sessions` só é LIDO (e as escritas são CONTADAS, para
- * provar que a publicação não liga o acervo sozinha), e `idempotency_keys`
- * implementa o mínimo que `comIdempotencia` usa — unicidade por
- * (endpoint, chave), filtro de janela e recibo terminal na mesma linha.
- */
 export function bancoFalso(
   opcoes: {
     sessao?: Linha | null;

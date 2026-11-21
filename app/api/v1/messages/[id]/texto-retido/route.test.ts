@@ -12,17 +12,10 @@ const state = vi.hoisted(() => ({
   audit: [] as Array<Record<string, unknown>>,
 }));
 
-// A guarda de EFEITO do acompanhamento administrativo lê a sessão por dentro
-// (`loadAuthUser`); aqui ela é substituída pelo caso liberado — quem a testa é
-// `suporte-cobertura-de-efeitos` (presença) e os casos dela em
-// `lib/impersonate`. Sem o dublê, a rota responderia 503 neste ambiente.
 vi.mock("@/lib/impersonate/support", () => ({
   requireSupportWrite: async () => state.bloqueioDeSuporte,
 }));
 
-// O dublê RESPEITA o papel mínimo pedido pela rota: um dublê que aprovava
-// qualquer papel escondeu que o piso "agent" deixava o perfil "Somente leitura"
-// marcável na tela e sem efeito — o viewer levava 403 antes da lista.
 vi.mock("@/lib/auth/require-role", async () => {
   const { ROLE_RANK } = await import("@/lib/auth/types");
   return {
@@ -108,9 +101,6 @@ describe("acompanhamento administrativo somente leitura", () => {
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
 
     expect(res.status).toBe(403);
-    // Nada foi lido do banco nem da trilha: `support_readonly` não chega ao
-    // conteúdo, e um clique recusado pela guarda não gera linha de auditoria
-    // (a guarda não é um desfecho da revelação, é a porta dela).
     expect(state.filtrosDaMensagem).toEqual([]);
     expect(state.audit.length).toBe(0);
   });

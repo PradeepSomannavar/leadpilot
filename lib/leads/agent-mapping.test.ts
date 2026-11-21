@@ -67,13 +67,6 @@ describe('validarMapeamento', () => {
   });
 
   it('recusa "perdido" apontando para etapa que não é de perda, citando a etapa', () => {
-    // Espelho do caso 'won'. Sem ele, as duas linhas do `lost` podem ser
-    // APAGADAS INTEIRAS e a suíte segue verde — metade da regra sem rede.
-    //
-    // ⚠️ e1 (sem hint) e não e2: e2 declara 'negotiating', então a regra de
-    // conflito TAMBÉM recusaria — e o teste passaria mesmo com a coerência
-    // apagada. O caso do brief (`{won:'e2'}`) tem exatamente essa ambiguidade;
-    // por isso os dois testes abaixo, em etapa livre, é que seguram a regra.
     const r = validarMapeamento({ lost: 'e1' }, etapas);
     expect(r.ok).toBe(false);
     expect(r.ok === false && r.erros[0]).toMatch(/New/);
@@ -107,9 +100,6 @@ describe('validarMapeamento', () => {
   });
 
   it('nenhuma mensagem de erro vaza id de etapa — elas vão direto para a tela', () => {
-    // Uma entrada por FORMA de mensagem: passo inválido, etapa fora do funil,
-    // etapa repetida, os quatro ramos de coerência e o conflito. Antes só duas
-    // formas eram exercidas, e as outras podiam vazar id sem ninguém notar.
     const erros = [
       validarMapeamento({ churned: 'e1' }, etapas),
       validarMapeamento({ new: 'etapa-de-outro-funil' }, etapas),
@@ -163,10 +153,6 @@ describe('diffParaUpdates', () => {
   });
 
   it('permuta libera AS DUAS etapas antes de ocupar qualquer uma', () => {
-    // p1 e p2 trocam de passo. As duas são ALVO da entrada, então nenhuma cai no
-    // ramo que limpa "o que saiu do mapa": sem unset explícito no ramo do alvo,
-    // saem dois SETs e o primeiro colide com o hint que a outra ainda declara —
-    // 23505 cru na tela, e a transação não salva (o índice é imediato).
     const ups = diffParaUpdates(permutaveis, { qualifying: 'p1', qualified: 'p2' });
     expect(ups.slice(0, 2)).toEqual(
       expect.arrayContaining([
@@ -193,11 +179,6 @@ describe('diffParaUpdates', () => {
 
 describe("o vocabulário dos passos", () => {
   it("todo passo tem rótulo E explicação — as duas, sempre", () => {
-    // Elas moram juntas de propósito (ver o comentário de `EXPLICACAO_DO_PASSO`):
-    // o wizard mostra a frase, a tela de mapeamento mostra o rótulo. Um passo
-    // novo com só uma das duas deixa uma das telas com buraco — e o buraco do
-    // wizard é pior, porque quem o lê está decidindo o que cada coluna do
-    // quadro significa e não tem onde procurar a resposta.
     for (const passo of LEAD_STAGES) {
       expect(ROTULO_DO_PASSO[passo], passo).toBeTruthy();
       expect(EXPLICACAO_DO_PASSO[passo], passo).toBeTruthy();

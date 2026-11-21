@@ -1,6 +1,3 @@
-/**
- * Receita `tabela-direta` — unit, sem MySQL.
- */
 import { describe, expect, it } from "vitest";
 
 import { RECEITA_TABELA_DIRETA } from "./tabela-direta";

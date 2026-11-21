@@ -1,21 +1,3 @@
-/**
- * O CLIENTE NÃO ESCREVE AS CHAVES QUE O SERVIDOR CONFIA NA DERIVAÇÃO DE MÍDIA.
- *
- * `POST /api/v1/messages` copia `input.metadata` para a linha. Três chaves de
- * `messages.metadata` são do servidor e o servidor confia nelas:
- *
- *   - `derivacao_pedida_em` — o dreno do turno a converte em data
- *     (`::timestamptz`) na consulta de espera da mídia. Um texto que o Postgres
- *     não converte derrubava a consulta e calava a IA da empresa inteira; uma
- *     data futura segurava o turno;
- *   - `derivacao_adiada` — o cron `media-leitura-adiada` e o dreno reabrem a
- *     linha e pedem a visão PAGA para ela;
- *   - `media_derived_motivo` — o diagnóstico que os workers gravam.
- *
- * O servidor decide; o cliente nunca forja — como o handler já faz com o
- * emissor (`ai_actor_name` vem depois de `input.metadata`). O resto do
- * `metadata` do cliente continua passando.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";

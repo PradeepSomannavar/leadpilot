@@ -1,12 +1,3 @@
-/**
- * A janela de atendimento que a tela oferecia e nenhum leitor vivo consultava.
- *
- * O agente desta instalação tinha `08:00–18:00, seg–sex` gravado na versão
- * publicada e respondeu 21:55 de uma terça — porque o único leitor do campo era
- * o dispatcher legado, hoje NO-OP. Estes testes fixam as duas metades do
- * conserto: ler a janela sem nunca virar mordaça, e adiar (não descartar) o
- * turno para a próxima abertura.
- */
 import { describe, expect, it } from "vitest";
 
 import {

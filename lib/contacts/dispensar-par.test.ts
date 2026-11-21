@@ -1,15 +1,3 @@
-/**
- * "Não são a mesma empresa" — o que o par ligado por CPF muda na dispensa (#4081).
- *
- * O invariante `tests/invariants/dispensar-par-de-contatos.test.ts` prova a trava,
- * a idempotência e o filtro de organização contra Postgres de verdade. O que este
- * arquivo guarda é outra coisa, e que banco nenhum vê: a LEITURA do par precisa
- * trazer `cpf_hash`, senão `ligadosPorMotivoForte` recebe `undefined` nos dois
- * lados, compara igual e o atendente consegue dispensar um par que é a mesma
- * pessoa — a fusão acontece depois por outro caminho, com o histórico no lugar
- * errado. É a falha muda clássica: a coluna some do `select`, tudo continua verde
- * e a régua para de valer.
- */
 import { describe, expect, it } from "vitest";
 
 import { dispensarParDeContatos } from "@/lib/contacts/dispensar-par";
@@ -31,11 +19,6 @@ interface LinhaDoPar {
   source_metadata: Record<string, unknown> | null;
 }
 
-/**
- * `pg.Pool` de mentira: responde as quatro consultas da transação e registra o SQL.
- * Não é um banco — é o suficiente para provar o que a função PEDE e o que ela faz
- * com a resposta.
- */
 function poolFalso(linhas: LinhaDoPar[]) {
   const consultas: string[] = [];
   const inseridos: unknown[][] = [];
@@ -136,12 +119,6 @@ describe("dispensar par de contatos: o CPF é motivo forte", () => {
   });
 });
 
-/**
- * A conta de WhatsApp (#4081) é motivo forte, e pela mesma mecânica muda: se a
- * leitura do par não trouxer `wa_identity`/`wa_lid`, `ligadosPorMotivoForte` vê
- * `undefined` dos dois lados e o atendente consegue dispensar — para todo mundo —
- * o par que é a MESMA conta de WhatsApp.
- */
 describe("dispensar par de contatos: a conta de WhatsApp é motivo forte", () => {
   const LID = "100000000000001";
 

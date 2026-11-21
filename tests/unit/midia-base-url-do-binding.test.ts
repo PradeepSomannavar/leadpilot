@@ -2,23 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ModuloDeTranscricao from "@/lib/messaging/media/transcription";
 
-/**
- * Issue #855 — o worker de mídia ignorava a `base_url` do binding de visão.
- *
- * O ponto `visao_de_imagem` aceita um endpoint próprio (é o que o painel de
- * Provedores oferece para quem aponta para um gateway compatível) e o turno do
- * agente honra esse endereço: `run-model-call` chama
- * `factory(config.apiKey, model, decisao.baseUrl ?? undefined)`. O worker de
- * mídia montava o mesmo binding e chamava `factory(apiKey, model)` — sem o
- * terceiro argumento —, então a derivação caía no endpoint padrão do provedor
- * (no roteador, `OPENROUTER_ENDPOINT`) enquanto o chat do mesmo binding
- * funcionava.
- *
- * O que estes casos exercitam: as deps que o worker entrega ao
- * `deriveMediaText` recebem a `base_url` do binding, e é ELA que chega ao
- * factory. Sem a correção, o primeiro caso fica vermelho.
- */
-
 const downloadMock = vi.fn();
 const updateEqMock = vi.fn();
 const inboxInsertMock = vi.fn();
@@ -29,9 +12,6 @@ const provedorDeTranscricaoMock = vi.fn((_cfg: unknown) => ({
   transcribe: transcribeDoSvcMock,
 }));
 
-// O guarda de destino resolve o nome antes de julgar (é o "inclusive depois da
-// resolução de DNS" do requisito). Aqui a resolução é controlada por variável:
-// por padrão um IP público, e cada teste escolhe a resposta que quiser.
 const dns = vi.hoisted(() => ({
   resposta: [] as Array<{ address: string; family: number }>,
   erro: null as Error | null,
@@ -45,10 +25,6 @@ vi.mock("node:dns/promises", () => {
   return { lookup, default: { lookup } };
 });
 
-/**
- * Duas formas de binding: com o endereço que o operador configurou, e sem ele
- * (o caso "não mexi em nada", em que o padrão do provedor continua valendo).
- */
 const BINDING_COM_ENDPOINT = {
   provider: "openrouter",
   model_id: "acme/visao-1",
@@ -111,10 +87,6 @@ vi.mock("@/lib/messaging/media/derive", () => ({
   // O tipo `DeriveDeps` continua vindo do módulo real (import type abaixo).
 }));
 
-// A credencial do binding resolve — o que está sob teste é o que o worker faz
-// com ela, não a resolução em si. A ORIGEM da chave é o degrau da escada que o
-// resolvedor escolheu (provado em `lib/agent-engine/edge/llm/credentials.test.ts`)
-// e cada caso a escolhe aqui; o padrão é a credencial da própria organização.
 const credencial = vi.hoisted(() => ({
   origemDaChave: "credencial_da_organizacao" as "credencial_da_organizacao" | "chave_da_instalacao",
 }));
@@ -145,9 +117,6 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
   cabecalhosDeAtribuicaoOpenRouter: () => undefined,
 }));
 
-// Num roteador `visaoEmVigor` consultaria o catálogo no banco; aqui a pergunta
-// não é o assunto — o modelo é dado como capaz para que a chamada chegue ao
-// factory, que é onde a `base_url` tem de aparecer.
 vi.mock("@/lib/ai/pontos/capacidade-em-vigor", () => ({
   visaoEmVigor: vi.fn(async () => ({ enxerga: true, sabemos: true })),
 }));
@@ -166,10 +135,6 @@ vi.mock("@/lib/messaging/media/transcription", async (importOriginal) => ({
   apiTranscriptionProvider: (cfg: unknown) => provedorDeTranscricaoMock(cfg),
 }));
 
-// O worker lê o trio da transcrição pelo `env` — a régua do app (`lib/env.ts`)
-// —, e não pelo `process.env` cru: `vi.stubEnv` já não alcança esse caminho. O
-// módulo real continua inteiro; só as três chaves da transcrição passam a vir
-// de um objeto que cada caso controla.
 const transcricaoDoEnv = vi.hoisted(() => ({ apiKey: "", baseUrl: "", model: "", languages: "" }));
 vi.mock("@/lib/env", async (importOriginal) => {
   const real = await importOriginal<{ env: Env }>();
@@ -195,12 +160,6 @@ vi.mock("@/lib/env", async (importOriginal) => {
   };
 });
 
-/**
- * O trio da transcrição, do jeito que o `env` o entrega.
- *
- * Sem argumento, é o default do schema (vazio) — o caso "não configurei
- * serviço nenhum", que segue transcrevendo pela chave da OpenAI.
- */
 function comTranscricaoNoEnv(t: Partial<typeof transcricaoDoEnv> = {}): void {
   Object.assign(transcricaoDoEnv, { apiKey: "", baseUrl: "", model: "", languages: "" }, t);
 }
@@ -236,11 +195,6 @@ function depsDaChamada(): DeriveDeps {
 /** A lista de destinos internos autorizados pelo dono da instalação (#1004). */
 const destinosInternosDoEnv = vi.hoisted(() => ({ valor: "" }));
 
-/**
- * Declara a lista do dono como o operador a escreve no `.env`. Quem a lê é o
- * `env` do app — o mesmo caminho da transcrição acima —, então o caso controla
- * por aqui, e não por `vi.stubEnv`.
- */
 function comDestinosAutorizados(valor = ""): void {
   destinosInternosDoEnv.valor = valor;
 }
@@ -257,9 +211,6 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   comTranscricaoNoEnv();
   comDestinosAutorizados();
-  // A lista é memoizada em `globalThis` com TTL de 30s — sem isto, o primeiro
-  // caso que a lê decide a lista de todos os outros e a suíte fica verde por
-  // motivo nenhum.
   esquecerDestinosInternos();
   dns.erro = null;
   dns.resposta = [{ address: "93.184.216.34", family: 4 }];
@@ -332,9 +283,6 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
     });
   });
 
-  // Trocar `whisper-1` por um modelo melhor da própria OpenAI não pode exigir
-  // copiar a chave da organização para o `.env`: modelo e idioma do ambiente
-  // valem também no caminho de sempre (sem TRANSCRIPTION_API_KEY).
   it("sem serviço próprio, modelo e idioma do .env vão para a transcrição com a chave da organização", async () => {
     comTranscricaoNoEnv({ model: "gpt-transcribe", languages: "es" });
     linhaDaMensagem = {
@@ -354,9 +302,6 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
     );
   });
 
-  // Um `.env` antigo com o modelo do Groq e sem a chave própria transcrevia com
-  // whisper-1 pela OpenAI. O update não pode passar a pedir `whisper-large-v3`
-  // à OpenAI: o modelo do `.env` só vale nesse caminho sem BASE_URL.
   it("modelo e BASE_URL de outro serviço sem a chave própria: segue whisper-1 na OpenAI", async () => {
     comTranscricaoNoEnv({ model: "whisper-large-v3", baseUrl: "https://api.groq.com/openai/v1" });
     linhaDaMensagem = {
@@ -405,15 +350,6 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
   });
 
   it("com endereço da organização e chave da INSTALAÇÃO, recusa antes de a chave sair", async () => {
-    // O degrau real da escada de credenciais: a organização não tem credencial
-    // própria e o resolvedor cai na chave da INSTALAÇÃO — enquanto o endereço
-    // continua sendo o que a organização escolheu no painel. É a combinação que
-    // manda a chave que paga a conta de todas as empresas para um endereço
-    // escolhido por uma delas.
-    //
-    // Até a decisão 22-a entrar no chat, este caso igualava a chave do `.env`
-    // ao plaintext e o worker deduzia a origem por comparação. Agora quem
-    // responde é o resolvedor (`origemDaChave`), a mesma fonte do seam.
     credencial.origemDaChave = "chave_da_instalacao";
     bindingDaVez = { ...BINDING_COM_ENDPOINT, base_url: "https://gateway.publico.exemplo/v1" };
     dns.resposta = [{ address: "93.184.216.34", family: 4 }];
@@ -432,10 +368,6 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
   });
 
   it("com endereço da organização e credencial DELA, segue enviando", async () => {
-    // O controle que separa "recusa a combinação errada" de "recusou tudo":
-    // a chave resolvida é a da organização e o endereço próprio continua
-    // valendo — que é o recurso que o #855 veio consertar. Uma variável só
-    // muda em relação ao caso acima: a origem da chave.
     credencial.origemDaChave = "credencial_da_organizacao";
     bindingDaVez = { ...BINDING_COM_ENDPOINT, base_url: "https://gateway.publico.exemplo/v1" };
     dns.resposta = [{ address: "93.184.216.34", family: 4 }];
@@ -496,10 +428,6 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
   });
 
   it("a chave só no ambiente não liga mais o serviço: a régua é o `env` (#964)", async () => {
-    // Sabotagem: o `process.env` tem o trio inteiro, e é ele que a leitura ANTES
-    // desta correção consultava — o serviço seria chamado com a chave e o
-    // endereço crus. Agora quem responde é o `env` (o schema do app), e o
-    // default dele é vazio: a transcrição segue pelo caminho de sempre.
     vi.stubEnv("TRANSCRIPTION_API_KEY", "chave-só-no-ambiente");
     vi.stubEnv("TRANSCRIPTION_BASE_URL", "https://api.groq.com/openai/v1");
     vi.stubEnv("TRANSCRIPTION_MODEL", "whisper-large-v3");
@@ -520,33 +448,6 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
       expect.objectContaining({ baseUrl: "https://api.groq.com/openai/v1" }),
     );
   });
-  /**
-   * A decisão 22-d entrega a alavanca a quem PAGA a máquina — e o escopo
-   * corrigido de 17/09 diz exatamente até onde ela vai. Os seis casos abaixo
-   * são o item 7 da issue #1004, exercitados pelo caminho de produção (o worker
-   * de mídia), e não pela régua isolada:
-   *
-   *   1. interno não listado → recusa
-   *   2. listado, e configurado pela INSTALAÇÃO → passa
-   *   3. listado, mas configurado por uma ORGANIZAÇÃO → recusa
-   *   4. listado, mas com esquema/protocolo que as guardas recusam → recusa
-   *   5. nome cujo endereço resolvido está fora da lista → recusa
-   *   6. interno listado + chave da INSTALAÇÃO numa organização → continua recusando
-   *
-   * O que muda em relação ao PR original: ele autorizava por NOME, dispensava
-   * TODAS as guardas de uma vez e valia também para o endereço que a empresa
-   * escolhe no painel dela. Os casos 3, 4 e 5 são os que prendem as três
-   * correções — sem eles, a válvula devolveria a rede interna a quem a decisão
-   * 22-d diz que não pode alcançá-la.
-   *
-   * ⚠️ NÃO COBERTO, e de propósito: REDIRECIONAMENTO. O caminho de mídia não o
-   * trata hoje — medido na `main` em 18/09 (`git grep -n redirect` vazio em
-   * `workers/media-derive-worker.ts`, `lib/automation/outbound-url.ts` e
-   * `outbound-ip.ts`; controle positivo em `lib/agent-engine/edge/egress.ts` e
-   * `lib/automation/actions/call-webhook.ts`, que usam `redirect: "manual"`).
-   * O item 3 da issue manda "continuar valendo" uma guarda que não existe aqui;
-   * a limitação está escrita no comentário do dono na #1004 e segue ABERTA.
-   */
   describe("#1004: destinos internos autorizados pela INSTALAÇÃO", () => {
     it("1. interno que ninguém listou é recusado, e o aviso diz ONDE se libera", async () => {
       comDestinosAutorizados();
@@ -559,9 +460,6 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
       expect(texto).not.toContain("transcrição de mentira");
       const corpos = corposDaCentral();
       expect(corpos.some((b) => b.includes("unsafe_url:private_host"))).toBe(true);
-      // Sem a porta escrita no aviso, quem pôs a IA na própria rede descobre a
-      // tela por tentativa e erro — que é o defeito de primeira impressão que a
-      // decisão manda fechar ("visível e fácil de acessar").
       expect(corpos.some((b) => b.includes("Internal destinations"))).toBe(true);
     });
 
@@ -577,9 +475,6 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
     });
 
     it("3. o MESMO endereço listado, escolhido por uma ORGANIZAÇÃO, é recusado", async () => {
-      // O endereço do caso 2, palavra por palavra, no lugar onde quem escolhe é
-      // o admin da empresa. A decisão 22-d: "a empresa continua sem poder
-      // apontar para dentro sozinha".
       comDestinosAutorizados("10.1.0.0/16");
       vi.stubEnv("OPENROUTER_API_KEY", "");
       bindingDaVez = { ...BINDING_COM_ENDPOINT, base_url: "http://10.1.2.7:8080/v1" };
@@ -597,9 +492,6 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
     });
 
     it("4. listado, mas com protocolo que as guardas recusam, continua recusado", async () => {
-      // Lista larga o bastante para cobrir tudo o que é IPv4 — e ainda assim o
-      // literal IPv6 não passa: a lista dispensa a recusa por endereço interno,
-      // e SÓ ela.
       comDestinosAutorizados("0.0.0.0/0");
       comTranscricaoNoEnv({ apiKey: "chave-do-servico", baseUrl: "http://[::1]:8080/v1" });
 
@@ -628,14 +520,6 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
     });
 
     it("6. interno listado, com a chave da INSTALAÇÃO numa organização, continua recusando", async () => {
-      // A lista autoriza ENDEREÇO, nunca credencial. O degrau que impede a
-      // chave que paga a conta de todas as empresas de sair para um endereço
-      // escolhido por uma delas (decisão 22-a) é independente desta lista.
-      //
-      // A origem da chave vem do resolvedor (`origemDaChave`), não mais da
-      // comparação com o `.env`. Com a origem padrão ("da organização") este
-      // caso vira uma cópia do 3 — quem recusa é a guarda de endereço — e a
-      // regra de credencial fica sem vigia.
       comDestinosAutorizados("10.1.0.0/16");
       credencial.origemDaChave = "chave_da_instalacao";
       bindingDaVez = { ...BINDING_COM_ENDPOINT, base_url: "http://10.1.2.7:8080/v1" };

@@ -1,17 +1,3 @@
-/**
- * A assinatura do ChatGPT (#1639) segue o módulo `login_codex` também onde se
- * GRAVA o provedor do agente e do onboarding.
- *
- * O Zod da versão (`lib/ai/agents/validation.ts`) é compartilhado com o browser
- * e só confere que o sistema CONHECE o provedor. A régua da instalação mora em
- * `validarEscopoDaVersao`, que toda escrita de versão já chama (rota de versões,
- * PATCH do rascunho, criação, reconciliação, ações do editor, voltar versão).
- * Aqui: a régua em si, um caminho de escrita ligado a ela (PATCH do rascunho) e
- * o passo da chave do onboarding, que grava o padrão da empresa.
- *
- * Desligado ou banco que não respondeu = recusa 422 `provedor_desligado`;
- * ligado = igual a antes.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

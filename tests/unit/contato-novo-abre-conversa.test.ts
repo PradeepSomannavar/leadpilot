@@ -1,22 +1,3 @@
-/**
- * POST /api/v1/contacts — o contato novo abre conversa, mas não pode abrir calado (#3718).
- *
- * A regra ("esta porta abre, a importação por CSV não") mora em
- * `lib/contacts/conversa-ao-criar.ts`; o que se mede AQUI é o encanamento do
- * handler unitário, que é a outra porta:
- *
- *   1. contato com telefone e WhatsApp pronto → RPC `fn_service_begin` chamada
- *      com a sessão de TELEFONE, não com a social mais antiga;
- *   2. conversa que falha (sessão torta, RPC fora) → o cadastro continua de pé
- *      e o erro SAI no log. Era o `catch {}` vazio: contato sem conversa e
- *      nenhuma linha para investigar.
- *   3. a conversa abre pelo cliente de SERVIÇO, não pelo da sessão. O
- *      `fn_service_begin` é concedido só a `service_role` (baseline); com o
- *      cliente do cookie a RPC volta 42501, e o contato nascia sem conversa
- *      com um `logger.warn` como único rastro. O falso de sessão abaixo recusa
- *      a RPC como o banco recusa — e o último caso confere essa concessão no
- *      próprio baseline, para o falso não inventar um grant que não existe.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -245,9 +226,6 @@ describe("createContactHandler — o contato novo abre a conversa (#3718)", () =
 });
 
 describe("createContactHandler pela prospecção — o cadastro não abre a conversa", () => {
-  // O defeito (#4341): a prospecção criava o contato pela porta `manual`, a conversa
-  // nascia no telefone mais antigo da org, e a própria prospecção abria a
-  // segunda no canal da campanha. Duas conversas por empresa abordada.
   it("porta prospeccao: nenhuma fn_service_begin e nenhuma leitura de sessão, e o contato é criado", async () => {
     const doServico = cliente({ sessoes: [SESSAO_QUE_DISCA] });
     const daSessao = cliente({ papel: "authenticated" });

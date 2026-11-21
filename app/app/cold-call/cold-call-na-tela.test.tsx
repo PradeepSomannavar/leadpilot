@@ -1,13 +1,3 @@
-/**
- * Três defeitos da prova pela tela do #3933 (head a46150bf1), cada um com o seu caso:
- *
- * 1. Importar a planilha NA TELA do Cold Call deixava a fila em "(0)" até recarregar: o
- *    QueryClient não refaz consulta no foco e o staleTime é de 30 s, e o ImportarLeads não
- *    avisava ninguém. Agora ele chama `onImportado`, e a tela invalida ["cold-call"].
- * 2. A lixeira "Tirar da fila" media 25×25 px no celular. Alvo de 44 px abaixo de `lg`.
- * 3. No lead que não recebe ligação, o seletor "Resultado Cold Call" seguia ativo, e o Salvar
- *    levava um 403 do servidor. Agora ele fica desabilitado e diz por quê.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";

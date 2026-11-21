@@ -1,25 +1,3 @@
-/**
- * A TELA DE SMTP NÃO DEVOLVE A SENHA AO NAVEGADOR.
- *
- * ─── A regra ────────────────────────────────────────────────────────────────
- *
- * `getSmtpConfig()` decifra a senha porque o TRANSPORTE precisa dela no servidor
- * para autenticar. A TELA não precisa: para desenhar o campo basta saber que
- * existe uma senha gravada. Então é isso, e só isso, que atravessa a fronteira —
- * a mesma disciplina de `temSegredoSalvo` em `/admin/google` e `/admin/meta`.
- *
- * ─── Por que a asserção não é "o campo está vazio" ──────────────────────────
- *
- * Porque o campo está vazio dos dois jeitos: o que a tela DESENHA e o que ela
- * RECEBE são coisas diferentes, e props de componente de cliente viajam no
- * payload do RSC quer apareçam na tela, quer não. Conferir o desenho seria medir
- * a coisa errada. Por isso a asserção varre o payload inteiro das props e
- * procura o valor.
- *
- * Sabotagem que confirma que a guarda vigia: fazer `page.tsx` passar a senha
- * como prop (sozinha ou dentro do objeto de configuração) deixa o caso ⭐
- * vermelho. Medido.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 
@@ -29,9 +7,6 @@ let usuario: { is_platform_admin: boolean; idioma: "pt-BR" } | null = null;
 let config: Record<string, unknown>;
 
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => usuario }));
-// `importOriginal` de propósito: a action de salvar importa constantes do MESMO
-// módulo, e um mock que só devolve `getSmtpConfig` apaga os outros exports
-// (issue #2804 quebrou esta tela exatamente assim, no CI).
 vi.mock("@/lib/email/config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/email/config")>()),
   getSmtpConfig: async () => config,
@@ -112,9 +87,6 @@ describe("/admin/email — o que a página entrega ao navegador", () => {
   });
 
   it("host sem remetente não conta como em vigor — meia configuração não entrega e-mail", async () => {
-    // É o mesmo corte do roteador: com `fromEmail` vazio não há remetente, e
-    // sem remetente não existe e-mail. A tela tem de dizer isso a quem preencheu
-    // pela metade, em vez de declarar sucesso.
     config = { ...config, fromEmail: "" };
 
     expect((await propsDaPagina()).transporte).toBe("nenhum");

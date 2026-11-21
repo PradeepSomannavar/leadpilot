@@ -6,20 +6,6 @@ import { ORIGEM_DO_WHATSAPP, origemDoNegocioPeloCanal } from "@/lib/channels/ori
 import { SOCIAL_NETWORKS } from "@/lib/channels/social/catalog";
 import type { SocialMessage } from "@/lib/channels/social/parser";
 
-/**
- * O NEGÓCIO DIZ POR ONDE O CLIENTE CHEGOU.
- *
- * Medido numa VPS em 2026-10-03: uma mensagem no direct do Instagram abriu a
- * conversa certa (`channel = 'instagram'`), mas o negócio nasceu com
- * `source = 'whatsapp'` e a linha do tempo dizia "Entrou pelo WhatsApp /
- * primeira mensagem recebida no WhatsApp". `garantirLeadDaConversa` assume
- * WhatsApp quando ninguém diz o canal — e a ingestão compartilhada nunca dizia.
- *
- * Três camadas, uma por `describe`: a tradução canal → origem, a ingestão
- * compartilhada que a repassa, e a ingestão das redes sociais que informa o
- * canal. Qualquer uma que falhe volta a gravar WhatsApp.
- */
-
 describe("a origem do negócio sai do canal da conversa", () => {
   it("sem canal, é WhatsApp — o caminho do QR e do número oficial", () => {
     expect(origemDoNegocioPeloCanal(undefined)).toEqual({
@@ -59,10 +45,6 @@ describe("a origem do negócio sai do canal da conversa", () => {
 });
 
 describe("o motivo do nascimento tem tradução", () => {
-  // A linha do tempo mostra o motivo por `t(item.reason)` (LeadTimeline). Sem a
-  // chave no dicionário, quem usa o CRM em espanhol ou inglês lê o motivo em
-  // português. Os motivos saem do mesmo catálogo que o código usa, então uma
-  // rede nova com atendimento reprova aqui até ganhar tradução.
   const en = JSON.parse(readFileSync("lib/i18n/traducoes/en.json", "utf8")) as Record<string, string>;
   const motivos = [
     ORIGEM_DO_WHATSAPP.motivo,

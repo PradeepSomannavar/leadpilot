@@ -1,11 +1,3 @@
-/**
- * MIGRATION 0711 — campanha com envio rápido.
- *
- * O que só o banco prova: `velocidade` é vocabulário FECHADO, toda campanha
- * que já existia fica `gradual`, e rápida só existe com modelo aprovado — a
- * rajada por um número por QR é o caminho mais curto para o banimento, e a
- * regra não pode depender de a API ter conferido.
- */
 import { describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";

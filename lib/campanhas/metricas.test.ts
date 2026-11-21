@@ -30,9 +30,6 @@ describe("taxas da campanha", () => {
   });
 
   it("quem respondeu continua contando como entregue e lido (o funil é por carimbo)", () => {
-    // 100 enviados, 90 entregues, 60 lidos, 20 responderam. Se o denominador da
-    // entrega fosse 'status', os 20 que responderam sairiam da conta e a entrega
-    // cairia justamente porque a campanha foi bem.
     const c: ContagemDaCampanha = {
       ...ZERO,
       total: 120,

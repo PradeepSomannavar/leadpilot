@@ -6,19 +6,6 @@ import { describe, expect, it } from "vitest";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 
-/**
- * O AVISO "SEM CHAVE DE IA" NÃO DOBRA A PREPOSIÇÃO.
- *
- * `app/onboarding/setup-ai/_form.tsx` monta a frase com `t("<prefixo>")` +
- * `provedorLegivel()`, e `provedorLegivel()` já começa com a preposição
- * (`t("da")` + provedor, ou `t("da inteligência escolhida na instalação")`).
- * Com o prefixo "Não achei chave de", a tela dizia "Não achei chave de da
- * Anthropic (Claude)" — e, em espanhol, "No encontré ninguna clave de de la".
- *
- * O prefixo é lido do próprio formulário, então trocar a frase lá sem ajustar
- * o dicionário (ou o contrário) cai aqui.
- */
-
 const FORM = readFileSync(join(process.cwd(), "app/onboarding/setup-ai/_form.tsx"), "utf8");
 const PREFIXO = /\{t\("([^"]+)"\)\}\s*\{provedorLegivel\(/.exec(FORM)?.[1];
 const INICIOS_DO_PROVEDOR = ["da", "from the AI chosen for the installation"];

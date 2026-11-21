@@ -4,28 +4,6 @@ import { join } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * O ROTEIRO DE ATENDIMENTO NÃO PODE PARAR A VARREDURA NEM O UPDATE (0394 —
- * revisão adversarial do #1559).
- *
- *   1. SUPERFÍCIE IMUTÁVEL. A policy de `followup_flow_pointers` era só de
- *      tenant: um VIEWER, pelo PostgREST, levava um fluxo de silêncio ativo a
- *      'atendimento'; o `trg_enrollment_superficie_coerente` passava a recusar
- *      cada inscrição e a varredura de silêncio abortava a cada tick, para todas
- *      as empresas. `trg_superficie_do_fluxo_imutavel` recusa (23514) — para
- *      quem PASSA pela RLS. Desde a 0489 (#1913) o viewer nem alcança a escrita,
- *      então a trava do gatilho é exercida pelo admin.
- *   2. ROTEIRO SÓ MANUAL. Um PATCH de gatilho levava um roteiro publicado de
- *      Manual para Silêncio. CHECK `followup_flow_pointers_roteiro_so_manual`.
- *   3. FUSÃO POR NONO DÍGITO. O bloco da 0198 no baseline roda a cada
- *      `update.sh` e reapontava `followup_enrollments` sem deduplicar o roteiro
- *      vivo: dois contatos fundidos com roteiro vivo davam 23505 e o comando
- *      inteiro falhava. O teste executa os comandos REAIS lidos do baseline.
- *
- * Arquivo próprio (e não um caso a mais em `roteiro-de-atendimento-rls-lgpd`):
- * `tests/invariants` é congelado para editar arquivo existente.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;
@@ -153,12 +131,6 @@ describe("superfície imutável e roteiro só com gatilho manual", () => {
 });
 
 describe("fusão por nono dígito com roteiro vivo nos dois contatos (update.sh)", () => {
-  /**
-   * Os comandos REAIS do baseline que tocam `followup_enrollments` na fusão: a
-   * deduplicação do follow-up (que já existia), a do roteiro vivo (0394) e o
-   * reapontamento. Só eles: os demais reapontamentos do bloco dependem das
-   * deduplicações de conversa que vêm antes, e não são o que se mede aqui.
-   */
   function comandosDoBaseline(): string {
     const texto = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
     const roteiro = texto.indexOf("-- Roteiro de atendimento vivo ('coletando', 0394): UM por contato");

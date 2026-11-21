@@ -1,30 +1,3 @@
-/**
- * A ESCRITA DE CAMPANHA É DO SERVIDOR — e este arquivo existe porque o contrário
- * passou por typecheck, lint, 56 testes unitários e pelos invariantes de RLS num
- * Postgres real, e só apareceu na TELA, em produção.
- *
- * ## O defeito, medido em 19/09/2026
- *
- * A migration 0375 concede ao papel `authenticated` apenas `SELECT` em
- * `campaigns` e `campaign_recipients` — a tela lê, só o servidor escreve. As
- * rotas de criar e editar usavam `createClient()` (a sessão do usuário, que fala
- * com o PostgREST como `authenticated`), e o banco respondia:
- *
- *     permission denied for table campaigns
- *
- * O operador via "Erro interno. Tente de novo em instantes." e nenhuma campanha
- * nascia. Nada no repositório pegava isso: os testes unitários usam mock, e os
- * invariantes de RLS exercitam POLICY (quem a linha deixa ver), não GRANT (se o
- * papel pode sequer tentar o comando).
- *
- * ## Por que a catraca é esta, e não um teste de banco
- *
- * Medir "o papel `authenticated` não tem INSERT" prenderia o GRANT, que está
- * certo e é defesa em profundidade: mesmo que uma policy afrouxe um dia, o
- * browser continua sem conseguir escrever direto. O que precisa ficar preso é o
- * outro lado — a ROTA tem de escrever como servidor, com `organization_id`
- * resolvido do papel conferido e aplicado à mão em toda consulta.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 

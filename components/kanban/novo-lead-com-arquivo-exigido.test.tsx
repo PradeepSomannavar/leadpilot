@@ -1,30 +1,3 @@
-/**
- * NOVO LEAD NUMA ETAPA QUE EXIGE UM CAMPO DE ARQUIVO (#3433).
- *
- * ─── O defeito, medido na main antes do conserto ────────────────────────────
- *
- * Com um campo do tipo "Arquivo" exigido na etapa escolhida, o diálogo "Novo
- * Lead" não tinha o que enviar: o anexo mora em `crm_lead_attachments.lead_id`,
- * e o negócio ainda não existe. A tela fazia o certo ao dizer "Os anexos ficam
- * no negócio." no lugar do uploader — e o errado ao continuar contando esse
- * campo em `faltandoNaEtapa`: o aviso "Preencha os campos obrigatórios antes de
- * continuar: <campo>" aparecia e o "Criar negócio" NUNCA chamava a API. Pela API,
- * o `POST /api/v1/leads` recusava com o mesmo 422. Não havia saída.
- *
- * ─── O que estes casos provam ───────────────────────────────────────────────
- *
- * 1. o diálogo CRIA numa etapa que exige só o arquivo, e a tela continua
- *    dizendo que o anexo entra depois (a frase honesta não foi removida);
- * 2. já não aparece o aviso de campo obrigatório sem saída — era ele que
- *    travava o botão;
- * 3. CONTROLE — com um campo de TEXTO exigido e vazio na MESMA etapa, o
- *    diálogo continua não indo à rede e continua dizendo o que falta. O
- *    afrouxamento é do arquivo, não da régua.
- *
- * Sabotagem prevista (escrita ANTES de reverter, ver ANEXO-VIEWER-SABOTAGEM.md):
- * removida a linha que pula `type === "file"` em `lib/leads/campos-exigidos.ts`,
- * caem os casos 1 e 2 (2 de 3) e o controle 3 segue verde.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

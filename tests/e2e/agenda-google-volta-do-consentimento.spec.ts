@@ -1,29 +1,3 @@
-/**
- * A VOLTA DO CONSENTIMENTO CHEGA — que é o que nunca acontecia.
- *
- * ─── O que esta spec prova, e por que ela não fala com o Google ──────────────
- *
- * O defeito medido na v1.8.0, em produção, era ANTES do Google:
- *
- *   GET /api/v1/agenda/google/callback → 401 {"code":"unauthenticated"}
- *
- * O cookie de sessão é `sameSite: "strict"`, e Strict não viaja em navegação
- * vinda de outro site. O `proxy.ts` respondia 401 antes de a rota existir, e o
- * handler relia a mesma sessão com `loadAuthUser()` — as duas camadas cegas
- * pelo mesmo motivo. **A ida sempre funcionou; a volta nunca.**
- *
- * Falar com o Google de verdade aqui provaria OUTRA coisa (a troca do código por
- * token) e exigiria segredo real no CI. O que esta spec faz é o caminho do
- * navegador de ponta a ponta contra o app real: pede o consentimento pela tela,
- * captura o `state` e o cookie de vínculo que o servidor emitiu, e volta ao
- * callback **como o Google voltaria** — sem o cookie de sessão.
- *
- * O sucesso NÃO é "conectou": é a volta ser RECONHECIDA em vez de barrada. O
- * fluxo segue até a troca do código, que falha porque o código é inventado — e
- * é justamente esse ponto de falha que prova que o pedido passou do `proxy`, do
- * `state` e do vínculo. Barrado antes, o desfecho seria 401 ou
- * `retorno_nao_verificavel`.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -57,14 +31,6 @@ async function entrar(page: import("@playwright/test").Page, creds: Creds) {
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
-/**
- * O destino que a página-ponte manda o navegador seguir.
- *
- * A volta do callback é 200 + HTML com `location.replace("…")`, e não mais um
- * 307 com header `Location` — ver o comentário em `voltar()`
- * (`app/api/v1/agenda/google/callback/route.ts`). Ler o corpo é o que mantém
- * estas asserções medindo o DESTINO em vez da forma da resposta.
- */
 async function destinoDaPonte(resposta: { text(): Promise<string> }): Promise<string> {
   const corpo = await resposta.text();
   const m = /location\.replace\((["'])(.*?)\1\)/.exec(corpo);
@@ -83,14 +49,6 @@ test.describe("a volta do consentimento do Google chega ao sistema", () => {
         "Google não completa em instalação nenhuma",
     ).not.toBe(401);
 
-    // Recusa do usuário no Google é um caminho legítimo: tem de levar de volta
-    // para a Agenda com o motivo, nunca um erro cru de API.
-    //
-    // 200 e não 307: a volta é uma PÁGINA-PONTE. O 307 daqui herdava a cadeia
-    // iniciada no Google, o cookie `SameSite=Strict` não viajava, e a pessoa
-    // caía no `/login` achando que tinha sido deslogada. O que esta asserção
-    // mede — "recusar não vira erro de API, vira volta para a Agenda com o
-    // motivo" — continua igual; mudou onde o destino é lido.
     expect(r.status()).toBe(200);
     expect(await destinoDaPonte(r)).toContain("/app/agenda?erro=conexao_cancelada");
   });
@@ -130,16 +88,6 @@ test.describe("a volta do consentimento do Google chega ao sistema", () => {
     });
 
     expect(volta.status(), "a volta foi barrada — o conserto do proxy regrediu").not.toBe(401);
-    // ⚠️ O DESTINO SAI DO CORPO, E NÃO DO HEADER `location`.
-    //
-    // A volta deixou de ser um 307: ela é uma PÁGINA-PONTE 200 que navega por
-    // `location.replace`. A mudança não é de estilo — um 307 daqui herda a
-    // cadeia iniciada no Google, o cookie `SameSite=Strict` não viaja, e a
-    // pessoa cai no `/login` achando que foi deslogada (medido em navegador
-    // em `agenda-google-volta-nao-desloga.spec.ts`).
-    //
-    // Esta spec continua medindo o que media — QUAL destino a volta escolhe —,
-    // só que lendo onde ele agora está.
     const destinoDaVolta = await destinoDaPonte(volta);
 
     // O que NÃO pode aparecer: a mensagem de "não consigo verificar quem voltou".
@@ -156,9 +104,6 @@ test.describe("a volta do consentimento do Google chega ao sistema", () => {
   test("volta SEM o vínculo é recusada — a proteção não sumiu junto com o 401", async ({
     request,
   }) => {
-    // O conserto abriu o caminho no proxy. Este caso existe para provar que
-    // abrir não é liberar: sem o cookie que a ida emitiu, a volta continua
-    // recusada — só que agora com a mensagem da Agenda, e não com 401 de API.
     const r = await request.get(`${CALLBACK}?code=x&state=forjado`, { maxRedirects: 0 });
     // 200 e não 307: página-ponte. Ver o comentário do caso acima.
     expect(r.status()).toBe(200);

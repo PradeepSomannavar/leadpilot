@@ -5,32 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 
-/**
- * O VALOR DO NEGÓCIO NO BLOCO DO CARD, DENTRO DO INBOX (issue #4546).
- *
- * O painel já mostrava o valor — em "Negócios recentes" e no negócio único —,
- * mas SEMPRE para leitura. Corrigir ou preencher exigia sair da conversa, abrir
- * o card no funil e voltar; na prática o valor ficava em branco e a previsão do
- * funil, as metas por vendedor e o Faturamento (que leem o `value_cents`
- * oficial) mentiam.
- *
- * Esta fatia acrescenta o campo logo abaixo de "Etapa do funil", gravando pelo
- * MESMO caminho do quadro (`PATCH /api/v1/leads/[id]` via `useEditLead`), com a
- * MESMA régua de moeda (`parseReaisToCents`, `lib/money.ts`) e a MESMA
- * permissão de editar o card (`agent`+, o piso que a rota de escrita exige).
- *
- * Os casos, um a um:
- *  1) o campo aparece ABAIXO de "Etapa do funil", aceita «1.234,56» e grava
- *     `value_cents: 123456` — inteiro de centavos, não float;
- *  2) quem está abaixo do piso (viewer) VÊ o valor e NÃO recebe input;
- *  3) campo vazio não apaga o valor existente em silêncio: nada é enviado;
- *  4) texto inválido também não apaga: nada é enviado e o aviso aparece.
- */
-
-// O piso de escrita do card é `agent` (`PATCH /api/v1/leads/[id]`,
-// `resolveAuthDual({ role: "agent" })`). O dublê devolve o PAPEL da organização
-// ativa, que é o que a régua `roleAtLeast` do painel resolve; `viewer` cai
-// para fora dele.
 const estado = vi.hoisted(() => ({ papel: "agent" as "agent" | "viewer" }));
 const get = vi.hoisted(() => vi.fn());
 const patch = vi.hoisted(() => vi.fn());

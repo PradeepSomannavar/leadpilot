@@ -1,11 +1,3 @@
-/**
- * PATCH /api/v1/ai/knowledge/sources/[id] com `items` num material que não é FAQ.
- *
- * `items` só tem efeito em `faq`. Para `catalogo` e `conversas` a rota já
- * recusa com 422; para `documento` (que aceita texto colado na CRIAÇÃO) ela
- * respondia 200 sem fazer nada. E a recusa vinha DEPOIS do `update` de
- * `name`/`source_metadata`: o 422 deixava o nome novo gravado.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -81,13 +73,6 @@ beforeEach(() => {
   estado.escritas = [];
 });
 
-/**
- * As escritas de MATERIAL — `api_audit_log` fora.
- *
- * O `audit` é o de verdade (não mockado) de propósito: assim os casos de recusa
- * provam que NADA foi gravado, nem a linha de auditoria. Aqui, nos controles, o
- * que interessa é a escrita do material.
- */
 const escritasDeMaterial = () => estado.escritas.filter((e) => e.tabela !== "api_audit_log");
 
 describe("PATCH de material com `items`", () => {

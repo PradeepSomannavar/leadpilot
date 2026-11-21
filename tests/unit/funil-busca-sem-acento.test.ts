@@ -1,12 +1,3 @@
-/**
- * A busca do funil ignora ACENTO (#3918, fatia 2).
- *
- * O funil filtra no CLIENTE (`applyFilters`), então não há coluna gerada para
- * consultar: a normalização é a MESMA régua da busca do inbox
- * (`lib/inbox/termo-de-busca.ts`), aplicada dos DOIS lados — termo e texto do
- * card. Antes daqui era só `.toLowerCase()`: "andreia" não achava "Andréia" e
- * "joao" não achava "João", o mesmo buraco que o #3924 fechou no inbox.
- */
 import { describe, expect, it } from "vitest";
 
 import { applyFilters } from "@/lib/kanban/filters";

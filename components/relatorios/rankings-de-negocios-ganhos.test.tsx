@@ -1,16 +1,3 @@
-/**
- * OS RANKINGS DE NEGÓCIOS GANHOS, dentro da tela de Faturamento (#4280).
- *
- * Cada caso prende uma promessa:
- *
- *   1. PERÍODO VAZIO: o bloco diz que não houve negócio ganho — não desenha
- *      tabela de zeros.
- *   2. NENHUM BOTÃO, NENHUM PERÍODO PRÓPRIO: é SÓ LEITURA, e o período é o que a
- *      tela de Faturamento entrega (`de`/`ate`). Um seletor aqui seriam dois
- *      meses na mesma página.
- *   3. SEM NÚMERO DE FATURAMENTO PRÓPRIO (doc 306): o total que vale é o da
- *      tela. Se o cartão "Faturamento do período" voltar, o caso reprova.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 

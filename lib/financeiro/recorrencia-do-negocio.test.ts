@@ -1,19 +1,3 @@
-/**
- * A RECORRÊNCIA DO NEGÓCIO (#3602, fatias 3 e 4) — o que este teste prende.
- *
- * Ganhar um negócio com `recurring_value_cents` declarado tem de virar UM molde
- * ativo em `recurring_entries`, ligado ao negócio, com o valor mensal e o dia
- * do `created_at`; perder tem de desativar o molde DAQUELE negócio. As
- * promessas, uma por `it`:
- *
- *   1. ganho com recorrência → um molde ativo, com valor, dia e vínculo;
- *   2. ganho de novo → `ja_existia`, nada é escrito;
- *   3. corrida (23505 no índice único) → `ja_existia`, nunca exceção;
- *   4. sem valor, sem conta, ou sem o módulo financeiro → `ignorado`, sem escrita;
- *   5. perda → `is_active = false` só no molde daquele negócio;
- *   6. doc 312 = A: opção desligada → nada gravado; `recurring_months` vira
- *      `ends_on`; re-ganho depois da perda reativa o MESMO molde.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -40,11 +24,6 @@ function resposta(data: unknown, error: { message: string; code?: string } | nul
   };
 }
 
-/**
- * Banco falso só com o que as funções tocam. Qualquer OUTRA tabela derruba o
- * teste na hora — um mock que aceita tudo também aprova uma consulta que não
- * deveria existir (mesmo desenho de `comanda-do-ganho.test.ts`).
- */
 function bancoFalso(
   opcoes: {
     /** `settings.financeiro.recorrencia_no_ganho` da empresa. Padrão do teste: ligada. */

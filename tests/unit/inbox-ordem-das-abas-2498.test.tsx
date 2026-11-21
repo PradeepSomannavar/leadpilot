@@ -1,27 +1,3 @@
-/**
- * A ORDEM DAS ABAS DO INBOX — só a ordem muda (#2498).
- *
- * ─── O defeito ─────────────────────────────────────────────────────────────
- *
- * "Automático" ficava FORA da faixa, no fim dela, depois de "Arquivadas" — o
- * valor que o operador mais olha era o último, atrás de dois passados. A ordem
- * pedida pela issue é a do trabalho: primeiro o que o robô conduz, depois a
- * fila de quem precisa de gente, depois o histórico.
- *
- * ─── O que este arquivo trava ──────────────────────────────────────────────
- *
- * A ordem NOVA renderizada na tela, e nada além dela. Os controles ao redor
- * são o que torna a troca inofensiva, e cada um vira caso próprio porque cada
- * um teria um sintoma silencioso se sumisse:
- *
- *   - rótulos e `value` — um valor novo nasceria `?filter=` que a rota não lê;
- *   - permissões (`visibleInboxTabs`) — reordenar filtrando de novo esconderia
- *     "Todas" de quem tem direito a vê-la;
- *   - contadores — o badge lê `counts` por CHAVE (`fila`, `automatico`, …), e
- *     a ordem nova não muda quem conta o quê;
- *   - as seis na mesma quantidade — uma aba perdida na remontagem do array não
- *     quebra nada visível para quem já estava na primeira.
- */
 import { readFileSync } from "node:fs";
 
 import { cleanup, render, screen } from "@testing-library/react";
@@ -81,11 +57,6 @@ describe("as seis abas, na ordem pedida pela #2498", () => {
   });
 
   it("os VALUES e os rótulos são os MESMOS de antes, só reordenados", () => {
-    // Pares lidos da FONTE, e não da tela: `value` é o que a rota recebe
-    // (`?filter=ai`) e nenhum deles é exposto como atributo no `TabsTrigger`.
-    // Um par trocado de rótulo nasceria um filtro que a rota não lê, e um par
-    // a mais nasceria uma aba que ninguém tem contador — por isso os 6, um por
-    // um, na ordem nova.
     const fonte = readFileSync("components/inbox/InboxFilters.tsx", "utf8");
     const pares = [...fonte.matchAll(/\{\s*value:\s*"(\w+)",\s*label:\s*"([^"]+)"\s*\}/g)].map(
       ([, value, label]) => `${value}=${label}`,

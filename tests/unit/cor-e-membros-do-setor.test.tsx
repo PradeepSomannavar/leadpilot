@@ -1,26 +1,3 @@
-/**
- * #3876 (F3) — a COR da fila e os MEMBROS dentro do card do setor.
- *
- * ─── O que este arquivo prova, e por quê ───────────────────────────────────
- *
- * A aba Setores nasceu (0801) como cadastro de nome e descrição, e o número de
- * atendentes era um contador mudo: para tirar alguém de uma fila era preciso ir
- * à aba Atendimento e editar a pessoa inteira, sem ver as outras filas dela. A
- * F3 fecha isso no lugar onde a pergunta nasce — o card do setor — e dá à fila o
- * que todo o resto do produto já tem: cor (`estiloDoChip` + `escolheAFrente`,
- * a régua da #2373), nunca cor livre e nunca frente escolhida a dedo.
- *
- * Três coisas deste arquivo não são detalhe:
- *
- *   1. SEM cor = o visual de hoje, byte a byte. O chip só existe quando há cor;
- *      setor sem cor continua sendo exatamente o card da 0801. É o critério de
- *      aceite (c), e o teste falha se alguém pintar o padrão.
- *   2. A escrita reusa `PUT /api/v1/attendants/sector/[user_id]` com a lista
- *      COMPLETA da pessoa — a rota substitui o conjunto. Mandar só o setor novo
- *      tiraria a pessoa das outras filas dela. É o critério (d).
- *   3. Módulo desligado (doc 213) = nada novo na tela e nenhuma leitura. É o
- *      critério (e).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -261,14 +238,6 @@ describe("#3876 F3 — membros dentro do card", () => {
 });
 
 describe("#3879 — duas ações seguidas sobre a mesma pessoa não se desfazem", () => {
-  /**
-   * A tela monta o PUT a partir do roster em cache, e a rota SUBSTITUI o
-   * conjunto. Medido na triagem: adicionar a Ana ao Suporte e, antes de o
-   * roster voltar, tirá-la do Comercial mandava `sector_ids: []` — a Ana saía
-   * das DUAS filas. São duas janelas, e este teste segura as duas: o PUT
-   * pendente (controles travados) e o refetch do roster depois dele (o cache
-   * já tem de carregar o conjunto que o PUT devolveu).
-   */
   it("com o PUT e o refetch segurados, a segunda ação parte do estado novo", async () => {
     const user = userEvent.setup();
     let soltarPut!: () => void;

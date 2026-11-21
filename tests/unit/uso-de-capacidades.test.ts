@@ -1,13 +1,3 @@
-/**
- * O painel de uso só vale se o SINAL estiver certo. Contagem errada o humano
- * percebe; sinal errado ele obedece — desliga a capacidade que funciona, ou
- * deixa ligada a que falha em toda tentativa.
- *
- * O que mais erra aqui não é cada caso isolado, é a PRECEDÊNCIA entre eles:
- * uma capacidade pode estar, ao mesmo tempo, desligada, falhando e usada só em
- * teste. Testar os três estados separados não prova qual vence — por isso os
- * casos abaixo ligam as condições de propósito.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -182,9 +172,6 @@ describe("o resumo do topo", () => {
 
 describe("configuração recém-feita não pede decisão nenhuma", () => {
   it("ligada há 2 minutos NÃO manda desligar", () => {
-    // O defeito que a prova com IA real expôs: o painel dizia "nunca usada nos
-    // últimos 30 dias, considere desligar" para sete capacidades ligadas dois
-    // minutos antes. A frase estava certa sobre o dado e errada sobre o mundo.
     const [linha] = montarUsoDeCapacidades({
       ligadas: ["crm_ler"],
       catalogo: CATALOGO,
@@ -238,10 +225,6 @@ describe("configuração recém-feita não pede decisão nenhuma", () => {
 });
 
 describe("capacidade que a ferramenta interna cobre no atendimento", () => {
-  // `crm_search_knowledge` sai do atendimento quando a busca interna está lá
-  // (COBERTA_PELA_NATIVA), e o uso da interna não entra nesta contagem. Mandar
-  // "considere desligar por concorrer com as outras" seria falso — e esconder a
-  // linha também: sem material de consulta publicado, é ela que conta.
   const CATALOGO_COM_COBERTA: ReadonlyArray<CapacidadeConhecida> = [
     ...CATALOGO,
     { name: "crm_search_knowledge", rotulo: "Consultar o acervo", o_que_toca: "Support", risco: "seguro" },
@@ -266,11 +249,6 @@ describe("capacidade que a ferramenta interna cobre no atendimento", () => {
     expect(linha!.recomendacao).not.toMatch(/considere desligar/);
   });
 
-  // A tela NÃO pode prometer que desligar é neutro: desligar a do retorno tira da
-  // ferramenta interna a escolha do negócio e a frase de compromisso
-  // (`defDoRetornoNativo`), e desligar a última do catálogo arma a projeção do
-  // contexto. O leigo obedece ao sinal — prometer neutralidade o empurra a mudar o
-  // agente achando que não mudou nada.
   it("⭐ nenhuma das duas promete que ligar ou desligar não muda o atendimento", () => {
     for (const nome of ["crm_search_knowledge", "crm_schedule_followup"]) {
       const r = montarComCoberta([]).find((l) => l.name === nome)!.recomendacao;

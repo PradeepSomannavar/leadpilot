@@ -1,12 +1,3 @@
-/**
- * O ANÚNCIO QUE O CONTATO CLICOU CHEGA AO PROMPT — e só ao da organização dele.
- *
- * `origem-do-contato.test.ts` mede o bloco em texto e a consulta isolada. Faltava
- * medir o caminho até o prompt: sabotado na triagem do #2984, apagar o
- * `origemBlock` da chamada a `ritualBlocks` em `buildOpeningMessage`, trocar a
- * leitura do turno por `''` ou tirar o `organization_id = $1` da consulta deixava
- * os 54 testes vizinhos verdes. Cada caso abaixo fecha uma dessas três.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { buildOrigemBlock, montarBlocoDeOrigem } from "@/lib/agent-engine/agent/abertura/origem-do-contato";

@@ -1,20 +1,3 @@
-/**
- * A cota de campos do funil não conta junto os campos do CONTATO (issue #3111).
- *
- * O defeito, medido pelo autor na 1.86: `pipelineConfigPatchSchema.fields` aceita
- * no máximo 50 campos, e desde a #2791 os campos do CONTATO são declarados no
- * MESMO array (`escopo: "contato"`) — então 20 do negócio + 20 do contato já
- * chegavam a 40 de 50 e o funil travava antes de cobrir o negócio.
- *
- * O conserto é de CONTAGEM, não de teto: a cota continua 50 e continua valendo
- * para o NEGÓCIO. Quem não conta é o campo do contato — ele não aparece no card
- * e o valor dele mora em `contacts.custom_fields`, não em `crm_leads.custom_fields`.
- *
- * Os quatro casos que o defeito exige estão nomeados abaixo: aceito no teto do
- * negócio com contato junto, recusado acima do teto com mensagem legível, o
- * contato fora da conta, e o CONTROLE de que a régua antiga do negócio segue
- * inteira.
- */
 import { describe, it, expect } from "vitest";
 
 import {

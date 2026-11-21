@@ -5,16 +5,6 @@ import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "../../l
 import type { EnrollmentRow, LeadFacts } from "../../lib/followup/node-handlers";
 import type { FlowEdge, FlowGraph, FlowNode } from "../../lib/followup/graph-schema";
 
-/**
- * Item 13 — a condição é reavaliada no INSTANTE do envio.
- *
- * A condição só era avaliada quando a inscrição estava no nó `condition`. Num
- * grafo normal — "está na etapa X?" -> espera de 48 h -> manda — o lead que saiu
- * da etapa durante a espera recebia a mensagem de qualquer jeito: a decisão
- * tinha dois dias de idade. É o caso comum, não a borda: o fluxo existe para
- * quem NÃO andou, e quem andou é quem mais não pode receber a cobrança.
- */
-
 /** Identificadores SINTÉTICOS. Fixture nunca copia id do banco — ver `tests/unit/sem-identificador-de-producao.test.ts`. */
 const ETAPA = "44444444-4444-4444-8444-444444444444";
 const OUTRA = "55555555-5555-4555-8555-555555555555";
@@ -224,12 +214,6 @@ describe("o motor nao envia quando a condicao deixou de valer", () => {
     expect(eventos.some((e) => e.event_type === "condition_revalidated")).toBe(false);
   });
 });
-
-/* ─── O que o fluxo ou o relógio mudam NÃO é reavaliado ───────────────────────
- *
- * `steps_taken` sobe a cada passo, `last_outcome` só é carregado no nó
- * `condition` (no envio é `null`) e `lead_date` é relativo ao relógio. Reavaliar
- * qualquer um deles no envio desviava envio legítimo pelo ramo do Não. */
 
 function condicaoSobre(check: Record<string, unknown>): FlowNode {
   return {

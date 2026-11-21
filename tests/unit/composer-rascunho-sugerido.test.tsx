@@ -38,11 +38,6 @@ it("prévia de resposta a contato mostra nome sem vCard bruto", () => {
   expect(screen.queryByText(/BEGIN:VCARD/)).toBeNull();
 });
 
-/**
- * O COMPOSER COM RASCUNHO SUGERIDO (issue #1611) — "nada é enviado sem o
- * clique" provado pelo dois lados: o texto JÁ está no campo quando a tela
- * monta, e o envio (inclusive o consumo) só acontece depois do clique.
- */
 const CONV = "aaaaaaaa-1111-4000-8000-000000000001";
 const DRAFT = "aaaaaaaa-2222-4000-8000-000000000001";
 

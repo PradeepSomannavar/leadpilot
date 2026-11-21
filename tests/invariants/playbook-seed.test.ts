@@ -11,18 +11,6 @@ import {
   seedPlatformPlaybook,
 } from "@/lib/agent-engine/agent/playbook-seed";
 
-/**
- * Seed da camada platform no boot do worker (fix self-host: sem ele, o 1º
- * inbound_turn de todo clone morre "ponteiro da camada plataforma ausente").
- *
- * Congela, contra o PG efêmero do test-db.sh (baseline aplicado):
- *   1. estado limpo → seed 2x = exatamente +1 versão e 1 ponteiro, e
- *      loadPlaybook PARA de lançar;
- *   2. regra dura nº 10: ponteiro existente + arquivo divergente → seed não
- *      muda NADA (nem versão nova, nem ponteiro movido);
- *   3. concorrência: 2 seeds simultâneos (2 workers subindo) = 1 seed só.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");

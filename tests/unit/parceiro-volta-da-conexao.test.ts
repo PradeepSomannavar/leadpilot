@@ -1,13 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * A volta da página de cadastro do provedor parceiro (conexão por um clique).
- *
- * A rota é PÚBLICA (o cookie Strict não vem numa navegação de outro site) e não
- * grava nada: só repassa à tela de Conexões, pela ponte same-origin, o que a
- * volta trouxe — cada valor num formato fixo, porque vai parar numa URL nossa.
- * Quem conclui é a tela autenticada, e o servidor confere estado e conta.
- */
 vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: vi.fn(async () => ({ nome: "Branding" })) }));
 
 import { GET } from "@/app/auth/partner-return/[estado]/route";

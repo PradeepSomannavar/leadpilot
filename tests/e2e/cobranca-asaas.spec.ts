@@ -1,21 +1,3 @@
-/**
- * E2E [P0] — Pix e boleto recorrentes pelo Asaas, pela tela, com receiver real
- * (spec da cobrança §6.2, §7(a), §7(b), §7(f); jornada J44). Variação CURTA da
- * cobranca-revendedor.spec.ts (Stripe): régua, suspensão, hub e checklist são os
- * mesmos nos dois provedores e já são provados lá. Aqui, só o que o Asaas muda:
- *   1. o dono escolhe Asaas na Conexão (a tela diz para que serve cada provedor) e
- *      conecta a chave do sandbox — o dialeto /v3 do dublê em 127.0.0.1:3995;
- *   2. a tela pede o CPF/CNPJ de quem paga, já preenchido com o CNPJ do cadastro,
- *      e não deixa assinar com dígito verificador errado;
- *   3. a fatura do Asaas abre numa ABA NOVA e o sistema fica na original (a fatura
- *      não devolve o cliente); "Já paguei" sem pagar NÃO é assinar;
- *   3b. um aviso com o token CERTO e corpo que jura "pago" (o token vazou) não
- *      ativa nada: o app relê e a assinatura segue em teste;
- *   4. Pix pago: o aviso chega com o token (só acorda a leitura) → "Em dia";
- *   5. cancelar: "acesso até DD/MM" é o fim do período pago, lido com includeDeleted.
- * Self-contida: o que a J43 já prova pela tela (ligar, planos, cadastro) nasce
- * pelo service role; tudo morre no `finally`, e as chaves da instalação voltam ao que eram.
- */
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 

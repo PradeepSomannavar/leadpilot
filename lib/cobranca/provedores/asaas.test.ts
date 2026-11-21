@@ -19,13 +19,6 @@ import {
   type DependenciasDoAsaas,
 } from "./asaas";
 
-/**
- * O ADAPTADOR DO ASAAS (spec da cobrança do revendedor §6.2), contra um Asaas
- * de mentira que responde na forma real da API v3 e respeita os filtros que o
- * adaptador depende (includeDeleted, status, subscription, customer). Nenhuma
- * chamada real: a prova contra o sandbox roda fora do CI.
- */
-
 const CHAVE_SANDBOX = ["$aact", "hmlg", "000ChaveDeMentiraDoSandbox00"].join("_");
 const CHAVE_PRODUCAO = ["$aact", "prod", "000ChaveDeMentiraDaProducao0"].join("_");
 const CHAVE_SEM_AMBIENTE = ["$aact", "YTU5YTE0M2M2N2I4MTliNzk0YTI5N2U5MzdjNWZmNDQ"].join("_");

@@ -1,21 +1,3 @@
-/**
- * Receitas prontas — o conteúdo do WordPress, qualquer tipo de post (R2 genérica).
- *
- * Prova:
- *   - ADICAR ESCOLHE a receita: o defeito era "adicionar" pegar a primeira da
- *     lista e criar sempre a mesma coisa (WooCommerce);
- *   - editar uma instância salva NÃO mostra a escolha de receita (a receita de
- *     uma instância salva não muda);
- *   - o MODELO "Imóveis" preenche a lista de campos e a de categorias;
- *   - dá para adicionar e remover campo (e categoria);
- *   - o PUT leva o objeto certo: prefixo, post_type, campos, categorias e o
- *     que esconder;
- *   - a chave do dado nasce do rótulo (o leigo não digita a chave).
- *
- * Os locators das linhas usam `within` dentro do grupo da linha: o rótulo
- * "Rótulo" se repete em cada linha, e um `getByLabelText("Rótulo")` na tela
- * inteira seria ambíguo.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -229,9 +211,6 @@ describe("Receitas prontas — o modelo Imóveis", () => {
   });
 
   it("aplicar o modelo com o TIPO DE POST digitado pergunta antes de trocar", async () => {
-    // O modelo "Imóveis" traz o tipo de post DELE ("imovel"). A pessoa tinha
-    // escrito o tipo do site dela: trocar em silêncio deixaria a receita
-    // apontando para um tipo de post que o site não tem.
     renderComQuery([], true);
     await adicionarReceita("wordpress");
     await act(async () => {

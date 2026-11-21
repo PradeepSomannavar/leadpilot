@@ -1,9 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// A escrita da auditoria é observada aqui porque é ELA que o painel de
-// capacidades lê: `fn_agent_tool_usage` (migration 0103) agrega por
-// `action = 'mcp.tool_called'`, lê `metadata->>'tool_name'` e conta falha por
-// `metadata->>'success' = 'false'`. Mesmo mock de `lib/mcp/audit.test.ts`.
 const auditSpy = vi.fn();
 vi.mock("@/lib/audit", () => ({ audit: (e: unknown) => auditSpy(e) }));
 
@@ -30,14 +26,6 @@ function produto(over: Record<string, unknown> = {}) {
   };
 }
 
-/**
- * `ctx.supabase` mínimo: encadeável e sempre aguardável.
- *
- * A busca pagina com `.range()`, então as páginas saem na ordem, uma por
- * chamada — é o que monta catálogo vazio, catálogo com achado e varredura
- * parcial sem banco. `count` é o `{ count: "exact" }` do select e chega junto
- * da página.
- */
 function bancoDeMentira(paginas: Array<{ linhas: unknown[]; count: number | null }>) {
   const fila = [...paginas];
   const proxima = () => {
@@ -126,9 +114,6 @@ describe("busca de produtos do agente: 'não achei' não é sucesso (#484)", () 
     expect(auditoria?.metadata.success).toBe(false);
     expect(auditoria?.metadata.desfecho).toBe("sem_resultado");
     expect(auditoria?.metadata.motivo).toBe("nao_encontrado");
-    // 3) O TERMO vai junto (#484, caminho 2): sem ele o painel conta "não achei"
-    //    por tool e não sabe QUAL termo. A chave própria (`metadata.termo`) é o
-    //    que a leitura por termo do banco lê, sem conhecer o nome do argumento.
     expect(auditoria?.metadata.termo).toBe("iphone");
     // 3b) O vazio declarado também é resposta que volta ao modelo: o tamanho é gravado.
     expect(auditoria?.metadata.result_bytes).toBe(Buffer.byteLength(JSON.stringify(resposta), "utf8"));
@@ -158,18 +143,12 @@ describe("busca de produtos do agente: 'não achei' não é sucesso (#484)", () 
     expect((resposta as { produtos: unknown[] }).produtos).toHaveLength(1);
     expect(auditoria?.metadata.success).toBe(true);
     expect(auditoria?.metadata).not.toHaveProperty("desfecho");
-    // O termo sobe MESMO quando achou: "total × falhas por termo" é o que separa
-    // "termo difícil" de "termo que não existe" (#484, caminho 2). Só nas falhas,
-    // o painel mostraria o termo sem a régua dele.
     expect(auditoria?.metadata.termo).toBe("iphone");
     // O tamanho, em bytes UTF-8, do que voltou ao modelo — e só o número.
     expect(auditoria?.metadata.result_bytes).toBe(Buffer.byteLength(JSON.stringify(resposta), "utf8"));
   });
 
   it("vazio que é RESPOSTA continua sucesso: contato sem pedidos", async () => {
-    // Controle por tool: lista vazia de pedidos é resposta legítima ("o cliente
-    // não comprou"), não falha. Só quem declara `motivoDoVazio` é afetado —
-    // marcar todo vazio de toda tool seria transformar o normal em alarme.
     const { resposta, auditoria } = await rodar(crmListContactOrders.name, [{ linhas: [], count: 0 }], {
       contact_id: "bcc12320-f555-4fef-8d90-38a0ac5950e0",
       limite: 5,

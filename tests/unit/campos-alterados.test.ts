@@ -2,11 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { camposAlterados } from "@/lib/leads/campos-alterados";
 
-/**
- * O caso que motivou o arquivo, medido na tela (sonda D20): mudei APENAS a
- * descrição e a timeline registrou "Alterou o título, a descrição, o valor, a
- * data prevista de fechamento e as tags".
- */
 const ANTES = {
   id: "abc",
   title: "Carlos — Clínica Vida",

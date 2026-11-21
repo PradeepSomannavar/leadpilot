@@ -1,19 +1,3 @@
-/**
- * #3945 (fatia 2) — O NOME DO RESPONSÁVEL HUMANO NO CARD DO FUNIL, por quadro.
- *
- * Na rota de verdade (dublê que APLICA os filtros), com o admin client trocado
- * por um que imita `fn_nomes_dos_membros` (só quem tem vínculo com a `p_org`
- * pedida ganha linha — a regra real é provada no banco por
- * `tests/invariants/nomes-dos-membros.test.ts`) e `user_organizations`.
- *
- *  1. o card do dono humano traz `owner_user_name`;
- *  2. **contagem**: 2 e 12 negócios custam as MESMAS leituras — uma chamada à
- *     função e uma aos vínculos, nunca uma por card nem por dono;
- *  3. **isolamento**: a organização pedida é a do funil, e o nome de quem só
- *     tem vínculo com OUTRA organização não aparece; e-mail nunca aparece;
- *  4. **saiu da equipe**: o nome fica e o card ganha `owner_user_removed`;
- *  5. **sem responsável** / sem service role / falha: nada quebra.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

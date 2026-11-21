@@ -2,36 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EntradaDeMensagem } from "@/lib/channels/pos-entrada";
 
-/**
- * NÚMERO SOLTO NÃO ENGOLE O ATENDIMENTO, E A NOTA NÃO O REABRE — pela ENTRADA
- * inteira (#4023).
- *
- * `pesquisa-de-satisfacao-no-encerramento.test.ts` prova a regra na função que
- * lê a nota. Este arquivo prova o que o cliente e a equipe veem: a conversa
- * foi ENCERRADA, a pergunta saiu, e o "5" do cliente já reabriu a conversa no
- * banco (`fn_service_inbound`, no INSERT da mensagem) quando chega a
- * `aplicarEfeitosPosEntrada`. O dublê devolve a conversa nesse estado: `open`,
- * revisão 8, com a demanda nova que a reabertura criou.
- *
- *   - logo depois da pergunta → vira nota, a conversa volta a ser ENCERRADA
- *     (`fn_service_status` com a revisão lida), a demanda que a nota abriu
- *     fecha (`fn_demanda_encerrar`, `nao_procede`), a nota fica na auditoria,
- *     e nada acorda (sem negócio, sem turno do agente, sem follow-up);
- *   - fora do prazo, ou depois que a equipe ou a IA voltou a falar (um menu) →
- *     é conversa: a conversa fica reaberta como sempre, o negócio nasce, o
- *     turno do agente é pedido e o follow-up anda.
- *
- * ─── SABOTAGEM ──────────────────────────────────────────────────────────────
- *   - tirar de `capturarRespostaDeSatisfacao` a leitura das mensagens enviadas
- *     depois da pergunta: o caso do menu acusa (o "5" some na nota);
- *   - tirar o `return` depois da nota em `pos-entrada.ts`: o caso da nota acusa
- *     (o agente acorda para responder a uma nota);
- *   - tirar `devolverAoEncerramentoDepoisDaNota`: o caso da nota acusa (a
- *     conversa fica aberta só com a nota);
- *   - tirar a conferência "o episódio só tem esta mensagem": o caso em que o
- *     cliente já tinha escrito antes acusa (um atendimento de verdade fecharia).
- */
-
 const audit = vi.fn<(registro: Record<string, unknown>) => Promise<void>>(async () => {});
 const garantirLeadDaConversa = vi.fn(async () => ({ criado: true, leadId: "lead-1" }) as never);
 const acelerarFollowupDoInbound = vi.fn(async () => {});

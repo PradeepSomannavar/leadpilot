@@ -1,19 +1,3 @@
-/**
- * CRIAR CONTATO ABRE CONVERSA? — a regra única, medida (#3718).
- *
- * A pergunta tinha duas respostas em dois arquivos e nenhum comentário: a
- * criação unitária abria a conversa do contato novo (num `try/catch` que nem
- * erro deixava no log), a importação por CSV não abria. O que se mede aqui:
- *
- *   1. a regra é UMA, e é a declarada (`manual` abre, `importacao_csv` não);
- *   2. a porta da importação responde ANTES de qualquer leitura — o custo de
- *      abrir conversa em planilha de 500 linhas é zero consulta por este
- *      caminho, não "meio caro";
- *   3. a porta manual abre no canal que alcança o telefone, e não no social mais
- *      antigo da organização (a pendência que o #3358 deixou marcada);
- *   4. quando a abertura falha, o erro SAI no log — antes ele era engolido por
- *      um `catch {}` vazio e o contato ficava sem conversa em silêncio.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -30,11 +14,6 @@ const CONTATO = "22222222-2222-4222-8222-222222222222";
 const CONVERSA = "33333333-3333-4333-8333-333333333333";
 const TELEFONE = "5532999990000";
 
-/**
- * As duas sessões do cenário, nomeadas pela CAPACIDADE e não pelo fornecedor
- * (doutrina de restrição de canal): uma disca o número, a outra só fala com
- * quem já escreveu.
- */
 const SESSION_QUE_DISCA = PROVIDERS_DE_TELEFONE[0];
 const SESSION_SOCIAL = PROVIDERS_DE_MENSAGEM.find(
   (p) => !(PROVIDERS_DE_TELEFONE as readonly string[]).includes(p),
@@ -42,11 +21,6 @@ const SESSION_SOCIAL = PROVIDERS_DE_MENSAGEM.find(
 
 type Linha = Record<string, unknown>;
 
-/**
- * `from(...)` encadeável que guarda predicados e só resolve no `await`, como o
- * PostgREST faz. Suporta o que `sessaoProntaParaEnvio` usa: `select`, `eq`,
- * `in`, `is`, `order`, `limit`.
- */
 function bancoDeMentira(
   sessoes: Linha[],
   opcoes: { erroDaRpc?: { code?: string; message: string } } = {},
@@ -222,9 +196,6 @@ describe("porta manual — abre, no canal que alcança o telefone", () => {
 
     await abrir("manual", banco);
 
-    // Sem `preferirTelefone` — o que o handler fazia antes deste PR — a sessão
-    // escolhida era a social, a mais antiga da organização, e a conversa de um
-    // contato COM telefone nascia num canal que não disca número nenhum.
     expect(banco.rpcs[0]?.args.p_session).toBe("sessao-que-disca");
   });
 });

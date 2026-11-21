@@ -1,11 +1,3 @@
-/**
- * O RESUMO DO SEED DE DEMONSTRAÇÃO DIZ O QUE EXISTE, COM OS NOMES DA TELA.
- *
- * Na segunda rodada, com 3 execuções e 4 inscrições no banco, o seed imprimia
- * "0 execuções no histórico" e "0 inscrições" — contava o que a rodada gravou e
- * dizia que era o estado. E mandava olhar "as abas Regras e Atividade" numa tela
- * cuja aba se chama "Automações".
- */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 

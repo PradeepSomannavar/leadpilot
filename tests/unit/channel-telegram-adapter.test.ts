@@ -2,21 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OutboundEnvelope } from "@/lib/channels/types";
 
-/**
- * ADAPTER DO BOT DO TELEGRAM — envio e tradução de formato.
- *
- * ## O que este arquivo vigia
- *
- *   1. o endereço do envio é o `chat_id` da CONVERSA, não o contato (o Telegram
- *      não expõe telefone; derivar do contato não teria de onde);
- *   2. o `externalId` devolvido é o id canônico do canal (`tg:<robô>:<chat>:<msg>`),
- *      que é o que permite casar a resposta do cliente com a mensagem citada;
- *   3. o adapter NÃO inventa sucesso: sem id da plataforma, LANÇA em vez de
- *      devolver `null` (que o chamador gravaria como `sent`);
- *   4. mídia é recusada nomeando a fatia (T2) — não sai o texto da legenda sem
- *      o anexo.
- */
-
 const enviados: { url: string; body: Record<string, unknown> }[] = [];
 let resposta: { ok: boolean; corpo: unknown; status?: number } = {
   ok: true,

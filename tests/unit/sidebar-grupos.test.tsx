@@ -1,14 +1,3 @@
-/**
- * Sidebar agrupado por objetivo. O que estes testes protegem:
- *
- *  - a hierarquia existe (o usuário reclamou de 17 itens no mesmo peso visual);
- *  - Funis é alcançável sem passar por Configurações — o achado que originou tudo;
- *  - agrupar não criou cabeçalho órfão (grupo cujos filhos a permissão filtrou);
- *  - colapsado não renderiza título nenhum: 6 rótulos em 64px seria ilegível.
- *
- * A regra de quem-vê-o-quê é do registro e está coberta em
- * `navegacao-registry.test.ts`; aqui é a superfície.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
@@ -33,9 +22,6 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/connections/ConnectionHealthDot", () => ({
   ConnectionHealthDot: () => null,
 }));
-// Os contadores leem pelo React Query; aqui não há provider, e o NÚMERO não é
-// o objeto destes casos (mora em contador-de-casos/contador-da-fila.test.tsx).
-// O dublê desenha um marcador vazio: o que se mede aqui é ONDE o Sidebar o põe.
 vi.mock("@/components/shell/ContadorDeCasos", () => ({
   ContadorDeCasos: ({ compacto }: { compacto: boolean }) => (
     <span data-testid="marcador-casos" data-compacto={String(compacto)} />
@@ -83,14 +69,6 @@ describe("Sidebar agrupado", () => {
   it("leva às Etapas do funil pelo CRM, e não por Configurações", () => {
     comoPapel("admin");
     render(<Sidebar collapsed={false} />);
-    // ⚠️ O CAMINHO MUDOU, A PROPRIEDADE NÃO. Etapas do funil saiu do menu para
-    // dentro do hub do CRM quando Tarefas virou o quinto destino do grupo e o
-    // menu passou a rolar. A porta continua sendo CRM — "Ver tudo em CRM" leva
-    // a `/app/crm`, e é lá que a tela aparece —, nunca Configurações, que é o
-    // enterro que originou toda esta reorganização.
-    //
-    // O que este teste prende é a porta EXISTIR no grupo certo do sidebar; que
-    // ela desemboca na tela é o e2e `navegacao.spec.ts` que percorre, clicando.
     const hub = screen.getByRole("link", { name: /See all in CRM/ });
     expect(hub).toHaveAttribute("href", "/app/crm");
     expect(screen.queryByRole("link", { name: "Pipeline stages" })).toBeNull();
@@ -128,30 +106,10 @@ describe("Sidebar agrupado", () => {
   it("desenterra Audit Log — e Nuvemshop ficou de fora, por escolha", () => {
     comoPapel("admin");
     render(<Sidebar collapsed={false} />);
-    // ⚠️ O CAMINHO MUDOU, A PROPRIEDADE NÃO. O que esta linha sempre prendeu é
-    // que Audit Log deixou de existir só como card enterrado em Configurações.
-    // Quando Atividades (PR #583) virou o quinto destino do grupo Análise e o
-    // menu passou a rolar em 900px, a resposta foi o hub do grupo — como o
-    // comentário de densidade do `Sidebar.tsx` já mandava. Audit Log foi para
-    // dentro dele: a porta agora é "Ver tudo em Análise", nunca Configurações.
-    //
-    // Que a porta desemboca na tela é o e2e `navegacao.spec.ts` que percorre,
-    // clicando; aqui prende-se que ela EXISTE, no grupo certo do sidebar.
-    //
-    // Canal oficial não está aqui de propósito: virou aba de Conexões no PR
-    // #105, e Conexões é a porta.
     const hubAnalise = screen.getByRole("link", { name: /See all in Analytics/ });
     expect(hubAnalise).toHaveAttribute("href", "/app/analise");
     expect(screen.queryByRole("link", { name: /Audit Log/ })).toBeNull();
 
-    // NUVEMSHOP SAIU, e esta linha é a reversão explícita de uma decisão que
-    // este mesmo teste travava: a integração tinha sido "desenterrada" para o
-    // menu justamente por não ter link nenhum. O dono do produto pediu para
-    // ocultá-la — não usa a integração —, então o que era garantia virou o
-    // contrário, e fica dito aqui para ninguém "consertar" de volta sem saber.
-    //
-    // Some do MENU, não do produto: a rota e a página seguem de pé e o ⌘K
-    // continua achando (`searchable()` filtra por papel, nunca por `sidebar`).
     expect(screen.queryByRole("link", { name: /Nuvemshop/ })).toBeNull();
   });
 
@@ -195,14 +153,6 @@ describe("Sidebar agrupado", () => {
     expect(screen.getByRole("link", { name: "Pipelines" })).not.toHaveAttribute("aria-current");
   });
 
-  /**
-   * CLASSE POR GRUPO É CONTRATO DO CSS PERSONALIZADO (#4463). O validador de
-   * /admin/marca só aceita seletor de classe, e o título do grupo só tinha `id`:
-   * não havia como dar cor a uma seção do menu. O que se prende aqui é que cada
-   * grupo desenhado (o rodapé inclusive) carrega `nav-grupo` e `nav-grupo-<id>`,
-   * aberto e recolhido, e que a classe de QUALQUER grupo do catálogo (inclusive
-   * um que nascer depois) passa no validador — um id com ponto ou espaço viraria classe inalcançável.
-   */
   it("cada grupo leva uma classe estável que o CSS personalizado alcança", () => {
     comoPapel("admin");
     const { container, unmount } = render(<Sidebar collapsed={false} />);
@@ -220,9 +170,6 @@ describe("Sidebar agrupado", () => {
     expect(
       container.querySelector(".nav-grupo-crm")?.querySelector('a[href="/app/kanban"]'),
     ).not.toBeNull();
-    // A doc ensina `.nav-grupo-crm .text-muted-foreground` porque o item da tela
-    // aberta não tem essa classe: ele tem fundo de destaque, e a cor escolhida
-    // para o fundo do menu sumiria ali (medido em 1,05:1 com `.rounded-md`).
     expect(container.querySelector('.nav-grupo [aria-current="page"]')).not.toBeNull();
     expect(container.querySelector('[aria-current="page"].text-muted-foreground')).toBeNull();
     unmount();

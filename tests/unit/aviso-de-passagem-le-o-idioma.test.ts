@@ -1,19 +1,3 @@
-/**
- * OS DOIS EMISSORES DO AVISO DE PASSAGEM LEEM O IDIOMA DA ORGANIZAÇÃO.
- *
- * `tests/unit/aviso-ao-lead.test.ts` mede a FRASE em cada idioma. Este arquivo
- * mede o ENCANAMENTO: que `avisarLeadDaEscalacao` (motor, `pg.Pool`) e
- * `avisarLeadDoCrm` (CRM, supabase-js) de fato leem `organizations.locale` e
- * mandam ao cliente a frase desse idioma — sem isto, o texto em espanhol
- * existiria e nenhum cliente o receberia.
- *
- * E a outra metade do contrato: a leitura do idioma que FALHA não cancela o
- * aviso. Idioma é enfeite comparado a avisar o cliente de que uma pessoa vem;
- * sem idioma, a frase sai em português, como antes.
- *
- * Medido numa loja em espanhol (26/09/2026): o cliente irritado recebeu "Esse
- * caso é melhor resolvido por uma pessoa…" no meio do pedido.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const corpoDoMotor = vi.hoisted(() => ({ valor: null as string | null }));
@@ -76,12 +60,6 @@ function avisaPeloMotor(pool: ReturnType<typeof poolComIdioma>) {
   );
 }
 
-/**
- * Cliente supabase-js de mentira: `organizations.locale` e, para as guardas de
- * `avisarLeadDoCrm` (a IA já falou na conversa; um aviso por 24 h —
- * `tests/unit/aviso-so-quando-a-ia-falou.test.ts`), uma fala da IA sem aviso
- * anterior: o caso em que o aviso sai, que é o que este arquivo mede.
- */
 function adminComIdioma(locale: string | null | Error) {
   return {
     from: (tabela: string) => {

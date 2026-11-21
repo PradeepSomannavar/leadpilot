@@ -175,9 +175,6 @@ describe("confirmações de comando pelo WhatsApp", () => {
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  // Payload na forma que o WAHA entrega (ver `telefone-alternativo-do-payload`):
-  // `from` opaco em `@lid` e o telefone em `_data.key.remoteJidAlt`. O
-  // `destino_jid` é o que o transporte grava — sempre `<tel>@c.us`, nunca `@lid`.
   function payloadLid(body: string, remoteJidAlt = "5531998966398@s.whatsapp.net"): WahaPayload {
     return {
       id: "false_100000000000777@lid_3A60443E83484256AF03",

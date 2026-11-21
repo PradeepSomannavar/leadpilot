@@ -1,22 +1,3 @@
-/**
- * #3084 — CPF ou e-mail repetido deixou de ser 500.
- *
- * O telefone já virava 409 `contact_exists` (fatia S1 da #852). O CPF e o
- * e-mail têm a MESMA trava única na tabela (`uniq_contacts_org_cpf` sobre
- * `(organization_id, cpf_hash)`, `uniq_contacts_org_email` sobre
- * `(organization_id, email_normalized)`), mas o 23505 dos dois caía no
- * `internal_error` e a tela mostrava "erro interno" para um simples duplicado.
- *
- * O conserto distingue os índices pelo NOME que o driver do Postgres escreve no
- * 23505 e devolve o `contact_id` de quem já tem o dado — sempre relido com o
- * filtro por `organization_id` (o id nunca vem do corpo da requisição). O
- * telefone continua decidindo pela RELEITURA, sem olhar o texto do erro, como
- * já era.
- *
- * O cliente falso abaixo simula os três índices únicos da tabela: mesmo dado
- * (CPF pelo hash, e-mail por `lower(trim(...))`, telefone pela forma canônica)
- * na MESMA organização estoura; em outra organização, passa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
@@ -446,11 +427,6 @@ describe("#3084 — PATCH com e-mail repetido vira 409 contact_exists", () => {
 });
 
 describe("#3084 — o telefone segue pelo caminho de sempre", () => {
-  // O arquivo `contato-duplicado-409.test.ts` já trava o caso do telefone (a
-  // fatia S1 da #852). Aqui só se prova que o conserto do CPF/e-mail não
-  // desviou esse caminho: ele continua decidindo pela RELEITURA, não pelo nome
-  // do índice — um 23505 que nem é de telefone ainda vira 409 porque o estado
-  // (contato vivo com o mesmo número) implica a trava.
   it("23505 sem nome de telefone, mas com contato vivo de mesmo número: 409", async () => {
     const telefone = "+5532984793302";
     const erro = await erroDe(
@@ -477,9 +453,6 @@ describe("#3084 — o telefone segue pelo caminho de sempre", () => {
 });
 
 describe("#3084 — PATCH pela tela reenvia o telefone do próprio contato", () => {
-  // O EditContactDialog manda o telefone junto com o e-mail. Se a releitura por
-  // telefone viesse primeiro, ela acharia o PRÓPRIO contato e o 409 diria
-  // "telefone" apontando para quem está sendo editado.
   it("e-mail de outro + telefone próprio: 409 de e-mail com o id do OUTRO", async () => {
     const telefone = canonicalPhoneBR("+5532984793302");
     const erro = await erroDe(

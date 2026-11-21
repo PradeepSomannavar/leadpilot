@@ -1,30 +1,3 @@
-/**
- * O ATESTADO DE ANONIMIZAÇÃO — o que o PAPEL declara, e o que ele se recusa a declarar.
- *
- * ─── O que cada caso fecha ──────────────────────────────────────────────────
- *
- * O pedido de exclusão precisa de um documento que o titular guarde: quem fez,
- * quando, de onde e um código que amarre o conjunto. O que este arquivo mede é
- * o documento DE VERDADE — o componente é chamado e os textos são colhidos da
- * árvore (`textos`, a mesma técnica de `art-15-entregue-no-pdf`) —, e não um
- * resumo do que ele deveria dizer.
- *
- * ─── Os NEGATIVOS mudaram de lado no CR do PR #3321 ─────────────────────────
- *
- * O arquivo tinha casos afirmando que o papel imprimia o titular MASCARADO
- * ("Maria Souza", `m***@exemplo.com`, `(**) ****-1234`) e a citação de lei do
- * perfil do país. O CR pediu o INVERSO em dois itens: o papel não carrega
- * identidade do titular — nem mascarada, porque é cópia nova de dado
- * reidentificável sobrevivendo ao apagamento que ele atesta (item 1) —, e não
- * cita lei, porque a citação do perfil é a do direito de ACESSO (item 2). Os
- * casos foram reescritos como asserções de AUSÊNCIA, com o valor proibido
- * escrito por extenso em `PII_DO_TITULAR`: é isso que faz a volta do dado
- * reidentificável ficar vermelha aqui.
- *
- * Os negativos que continuam valendo: (3) NÃO pode inventar um responsável
- * quando a execução foi automática; (4) NÃO pode exibir o mesmo selo para HMAC
- * (prova origem) e SHA-256 (prova só integridade).
- */
 import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -49,11 +22,6 @@ function textos(no: ReactNode): string[] {
   return [];
 }
 
-/**
- * O que a anonimização APAGOU. A fixture antiga imprimia isto no papel (nome,
- * documento e contatos mascarados); aqui os valores existem só para permitir
- * afirmar que NÃO estão no documento — nem na linha canônica do código.
- */
 const PII_DO_TITULAR = [
   "Maria Souza",
   "m***@exemplo.com",
@@ -102,9 +70,6 @@ describe("o papel declara o que o pedido precisa provar", () => {
     expect(p).toContain("Loja Exemplo LTDA");
     expect(p).toContain("12.345.678/0001-90");
     expect(p).toContain("dpo@loja.exemplo");
-    // O requerente: o protocolo é a identificação — e o papel diz que é assim
-    // de propósito, em vez de deixar a ausência de nome parecer falha de
-    // impressão.
     expect(p).toContain("11111111-2222-3333-4444-555555555555");
     expect(p).toMatch(/Protocolo #11111111/);
     expect(p).toContain("The requester is identified only by the request's reference number:");
@@ -119,9 +84,6 @@ describe("o papel declara o que o pedido precisa provar", () => {
   });
 
   it("a data e a hora saem no fuso da ORGANIZAÇÃO — no campo e na declaração", () => {
-    // 15:04:05 em UTC é 16:04:05 em Lisboa (WEST, UTC+1, até 25/10/2026). O ISO
-    // em UTC ao lado de "(Europe/Lisbon)" faria o titular ler uma hora que não
-    // é a dele.
     const d = dados({ fuso: "Europe/Lisbon" });
     const p = papel(d);
     const declaracao = textoDaDeclaracao(d);
@@ -160,9 +122,6 @@ describe("o papel declara o que o pedido precisa provar", () => {
     const p = papel(d);
     const declaracao = textoDaDeclaracao(d);
 
-    // Nem a lei, nem o artigo: a citação do perfil (`LGPD Art. 18, II` no
-    // Brasil, `RGPD art. 15.º` em Portugal) é a do direito de ACESSO e não
-    // descreve este pedido.
     for (const texto of [p, declaracao]) {
       expect(texto).not.toMatch(/LGPD|RGPD|GDPR/);
       expect(texto).not.toMatch(/art\.|artigo|Art\./i);

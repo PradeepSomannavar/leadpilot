@@ -1,30 +1,3 @@
-/**
- * A AGENDA COM A CAMADA DESLIGADA É A AGENDA DE HOJE, BYTE A BYTE (#3221).
- *
- * ─── Por que este teste existe, e o que ele NÃO é ──────────────────────────
- *
- * A camada "Datas dos negócios" acrescenta um bloco novo na tela que todo
- * mundo usa. A promessa da entrega é que ela seja OPCIONAL de verdade: quem não
- * liga não ganha nem um item, nem uma requisição, nem uma linha diferente na
- * grade. Prometer isso em prosa e não medir é como o produto já pagou caro
- * antes — a mudança que "só acrescenta" acaba mexendo no que existia.
- *
- * ─── O controle, e como ele é medido ──────────────────────────────────────
- *
- *   1. `htmlSemCamada` — a tela renderizada SEM a prop (o estado de hoje).
- *   2. `htmlDesligada` — a mesma tela com funis disponíveis e a camada
- *      desligada (o padrão).
- *   3. Tirando do segundo o bloco da camada (que é só o interruptor), os dois
- *      HTML têm de ser IGUAIS, byte a byte.
- *
- * Além disso: desligada não faz `fetch` nenhum — nem para descobrir se há algo
- * a mostrar. A busca só existe depois de a pessoa ligar a camada e escolher o
- * campo (decisão (a): nenhum campo por padrão).
- *
- * ⚠️ O que este teste NÃO prova: que a tela fica bonita, ou que a grade desenha
- * os compromissos. Ele mede UMA coisa — que a camada desligada não muda o que
- * já existia.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

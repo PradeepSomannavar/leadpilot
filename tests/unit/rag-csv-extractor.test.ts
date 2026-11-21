@@ -45,9 +45,6 @@ describe("extractCsvText", () => {
   });
 
   it("recusa binário (ex.: .xlsx renomeado para .csv) com a mensagem que ensina a exportar", () => {
-    // Bytes altos inválidos como UTF-8 (densos o bastante pra não passar por
-    // "sujeira pontual") mais um byte de controle fora de TAB/CR/LF — a mesma
-    // prova que `decodificarCsv` usa para pegar um .xlsx disfarçado de .csv.
     const binarioXlsx = Buffer.from([0xff, 0xff, 0xff, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]);
     expect(() => extractCsvText(binarioXlsx)).toThrow(/CSV UTF-8/);
   });

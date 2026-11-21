@@ -1,20 +1,3 @@
-/**
- * A PRÉVIA DO ÍCONE SÓ TROCA DEPOIS DE A ESCRITA RESPONDER (#1879).
- *
- * A spec `tests/e2e/icone-da-aba.spec.ts` falhava de vez em quando com "o toast
- * disse atualizado, mas a prévia não trocou": ela esperava o TEXTO do toast e
- * então cobrava `[data-previa-do-icone="arquivo"] img` com 5 s de teto. O toast
- * é escrito em `CampoDoIconeDaAba.tsx:88`, um passo ANTES de o corpo da resposta
- * ser lido (:89) e de o estado que pinta a prévia ser trocado (:90) — quem
- * espera o toast está esperando um sintoma, e o teto de 5 s mede o relógio do
- * runner, não o produto.
- *
- * Este teste fixa a ORDEM que a spec nova assume: com o `fetch` pendurado e,
- * depois, com o CORPO da resposta pendurado também, a prévia continua
- * "desenhado" — e só vira "arquivo" quando o corpo resolve. É a prova de que a
- * espera pelo evento (a resposta da rota) é necessária E suficiente, sem
- * aumentar teto nenhum.
- */
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";

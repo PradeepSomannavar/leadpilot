@@ -1,10 +1,3 @@
-/**
- * QA VISUAL DO LOTE 12 — AGENDA (#931/#933, #915) e CONTATOS (#907).
- *
- * Sem Google real: o que nos cabe provar é o que o CRM ENVIA (a URL de
- * autorização e seus parâmetros) e o que a TELA diz. Que o Google DESENHE o
- * seletor de contas é dedução a partir da documentação dele — fica NÃO MEDIDO.
- */
 import { test } from "./helpers/test";
 
 import {
@@ -100,7 +93,6 @@ test.describe("Lote 12 — #931/#933 a ida ao Google", () => {
   });
 });
 
-// ════════════════════════════════════════════════════════════════════════════
 test.describe("Lote 12 — #915 compromisso que cruza a borda da janela", () => {
   test.describe.configure({ timeout: 420_000 });
   let c: Creds;
@@ -201,9 +193,6 @@ test.describe("Lote 12 — #915 compromisso que cruza a borda da janela", () => 
     }
     registra(`#915 · janela PEDIDA pela tela: ${janela}`);
     registra(`#915 · corpo de /agenda/agendamentos = ${corpoRota.slice(0, 1200)}`);
-    // A promessa do fragmento: "o instante de começo nunca é anterior ao
-    // período, e o de fim nunca é posterior". Sem a janela ao lado, o corpo
-    // sozinho não diz se houve recorte — ele só mostra dois instantes.
     if (janela.includes("de=2") && corpoRota.includes("iniciaEm")) {
       const de = new Date(janela.split(" ")[0]!.slice(3));
       const ate = new Date(janela.split(" ")[1]!.slice(4));
@@ -226,7 +215,6 @@ test.describe("Lote 12 — #915 compromisso que cruza a borda da janela", () => 
   });
 });
 
-// ════════════════════════════════════════════════════════════════════════════
 test.describe("Lote 12 — #907 o nome editado vence o nome do perfil do WhatsApp", () => {
   test.describe.configure({ timeout: 420_000 });
   let c: Creds;
@@ -325,10 +313,6 @@ test.describe("Lote 12 — #907 o nome editado vence o nome do perfil do WhatsAp
     );
     await captura(page, "907-07-inbox-com-nome-escolhido");
 
-    // ── A NOTIFICAÇÃO do navegador ───────────────────────────────────────
-    // `useInboundMessageAlerts` monta o título com `nomeDoContato(row)` sobre a
-    // MESMA linha que a lista de conversas recebe. Medir a linha é medir o
-    // título; simular a permissão de notificação não acrescentaria nada.
     const resp = await page.request.get(`/api/v1/conversations?limit=50`);
     const corpo = await resp.text();
     registra(`#907 · GET /api/v1/conversations = ${resp.status()} · contém "Maria Silva" = ${corpo.includes(`Maria Silva ${S}`)} · contém "Ze do Pix" = ${corpo.includes(`Ze do Pix ${S}`)}`);

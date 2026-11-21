@@ -14,36 +14,6 @@ import { ProdutosClient } from "@/app/app/products/_client";
 import { formatCents } from "@/lib/money";
 import type { Produto } from "@/lib/schemas/produtos";
 
-/**
- * A LINHA DA LISTA DE PRODUTOS CABE NO CELULAR (#3922).
- *
- * A 375 px o `li` de cada produto media `scrollWidth` 348 contra
- * `clientWidth` 293 — 55 px a mais do que o espaço. Quem cedia era o único
- * item flexível da linha: a coluna do nome, `flex-1` com `min-w-0`, encolhia
- * até 0 px e o nome sumia. Preço e os três botões são `shrink-0`/`nowrap`,
- * então o excedente não tinha para onde ir e o «Desativar» saía cortado.
- *
- * ## A prova aqui é por CLASSE, e isso é declarado
- *
- * O jsdom não faz layout: `getBoundingClientRect` devolve zeros e `scrollWidth`
- * não reflete caixa nenhuma. Uma "medição em pixel" neste arquivo seria mentira
- * com cara de teste. O que se afirma aqui é o CONTRATO de classes que faz o
- * navegador quebrar a linha em vez de estourar:
- *
- *  1. abaixo de `md` a linha aceita quebrar (`max-md:flex-wrap`);
- *  2. as ações são um grupo próprio que desce inteiro (`max-md:w-full`) e, se
- *     nem assim couber, quebra entre si em vez de vazar (`max-md:flex-wrap`);
- *  3. a coluna do nome segue `min-w-0 flex-1` — encolhe com reticências em vez
- *     de empurrar preço e ações para fora;
- *  4. de `md` para cima as classes são EXATAMENTE as de antes: tirando os
- *     tokens `max-md:`, sobra a lista que o computador já usava. É esta a
- *     garantia de que o conserto não vira coluna única no desktop.
- *
- * A régua em pixel de verdade é `getBoundingClientRect`/`scrollWidth` numa tela
- * semeada — o modelo está em
- * `tests/e2e/contatos-em-cartao-no-celular.spec.ts`. Aqui não há navegador.
- */
-
 const TEXTOS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };
 
 function produto(over: Partial<Produto> = {}): Produto {
@@ -84,12 +54,6 @@ function tela(p: Produto, podeEditar = true) {
   );
 }
 
-/**
- * A linha do produto: o div que abre o `li`. Ancorado na estrutura, e não num
- * `data-testid` novo — o mesmo seletor enxerga a linha antes e depois do
- * conserto, então o vermelho deste arquivo é o do layout, não o de um atributo
- * que ainda não existe.
- */
 function linha(): HTMLElement {
   return screen.getByTestId("produto-IP15").firstElementChild as HTMLElement;
 }

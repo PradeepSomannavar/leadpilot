@@ -1,13 +1,3 @@
-/**
- * O ÚLTIMO ELO: `finalizeAudioSocketCall` (index.ts) leva a soma da ponte para
- * `llm_calls`. Os casos de `fio-uso-da-sessao.test.ts` provam a ponte e a linha
- * pura, mas não que o fim da ligação as grava: desligar a chamada a
- * `registrarChamadaDeIa` deixava todos verdes (medido na triagem do #2583).
- *
- * Aqui a ligação passa pelo caminho real — `handleAudioSocketConnection` monta a
- * ponte, a ponte avisa o fim (`onCallEnded`), e `finalizeAudioSocketCall` roda
- * de verdade. A ponte é um dublê só para não abrir WebSocket com a OpenAI.
- */
 import { EventEmitter } from "node:events";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,12 +1,3 @@
-/**
- * O `state` do OAuth do Google — o que impede que o retorno seja forjado, e o
- * que diz DE QUEM é a agenda que acabou de ser autorizada.
- *
- * A agenda do Google é por PESSOA (`unique (organization_id, user_id, provider,
- * account_email)`), não por organização. Sem o `user_id` assinado dentro do
- * state, o callback teria de adivinhar — e a agenda de um atendente entraria
- * como a de outro, sem erro nenhum na tela.
- */
 import { describe, expect, it } from "vitest";
 
 import { VALIDADE_DO_ESTADO_MS, emitirEstado, verificarEstado } from "@/lib/agenda/google/estado";
@@ -55,22 +46,6 @@ describe("emitirEstado / verificarEstado", () => {
     expect(verificarEstado(state, { segredo: SEGREDO, agora: AGORA })?.nonce).toBe("nonce-de-teste");
   });
 
-  // A DÍVIDA DECLARADA AQUI FOI PAGA — em outro arquivo, e é isso que importa.
-  //
-  // Este bloco teve duas versões erradas antes desta. A primeira era um teste
-  // que AFIRMAVA o defeito ("aqui ele não é queimado"), o que transforma dívida
-  // em contrato: quem consertasse faria o caso vermelhecer e o caminho barato
-  // seria consertar de volta. A segunda era um `skip` descrevendo o
-  // comportamento desejado — melhor, mas ainda no lugar errado.
-  //
-  // O lugar errado importa: a queima não é desta camada. `verificarEstado` é
-  // pura e não tem banco; quem queima é o callback, que grava o nonce em
-  // `calendar_oauth_nonces` (migration 0190) ANTES de trocar o código. A guarda
-  // real vive em `tests/unit/agenda-google-callback-route.test.ts`, com o caso
-  // do `23505` e o da ordem.
-  //
-  // O que sobra aqui é o que esta camada de fato garante: devolver o nonce, que
-  // é o que torna a queima possível.
   it("dois states do mesmo par de ids são diferentes", () => {
     const a = emitirEstado(DADOS, { segredo: SEGREDO, agora: AGORA });
     const b = emitirEstado(DADOS, { segredo: SEGREDO, agora: AGORA });
@@ -86,10 +61,6 @@ describe("emitirEstado / verificarEstado", () => {
   });
 
   it("sem segredo de verdade, RECUSA emitir em vez de fingir proteção", () => {
-    // O precedente da casa cai numa chave aleatória por processo quando o
-    // segredo falta. Numa VPS com mais de uma réplica, o state emitido por um
-    // processo não valida no outro — e o sintoma é "conectei e deu erro" de
-    // forma intermitente, sem nada no log que aponte a causa.
     expect(() => emitirEstado(DADOS, { segredo: "", agora: AGORA })).toThrow(/INTERNAL_SECRET/);
     expect(() => emitirEstado(DADOS, { segredo: "curto", agora: AGORA })).toThrow(/INTERNAL_SECRET/);
   });

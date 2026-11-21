@@ -1,16 +1,3 @@
-/**
- * CONTATO PESSOAL SAI DA OPERAÇÃO — marcar some, Pessoais acha, desmarcar volta.
- *
- * Prova PELA TELA (spec 21, fatia 3 — critérios 5 e 10 pela tela):
- * gerente marca o contato na ficha → a lista de Contatos deixa de mostrar →
- * o filtro "Pessoais" mostra com o selo → desmarcar na ficha → volta à lista
- * sem selo, com o mesmo nome (nada apagado).
- *
- * O esconderijo do inbox, o veto de envio e os 12 caminhos estão provados em
- * `tests/unit/contato-pessoal-*.test.ts` (o e2e do inbox exigiria canal
- * conectado com mensagens; aqui a superfície é a de Contatos, que é onde mora
- * o botão desmarcar). A API é conferida no meio do roteiro, como segunda régua.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";

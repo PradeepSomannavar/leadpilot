@@ -13,51 +13,6 @@ import {
   type DeclaracaoDeOrigem,
 } from "./helpers/motivos-de-parada";
 
-/**
- * TODO MOTIVO QUE A AÇÃO PODE EMITIR TEM FRASE NA TELA.
- *
- * ─── O defeito que originou esta guarda (issue #1090) ───────────────────────
- *
- * A aba Atividade traduz o `detail.reason` de cada ação por um mapa escrito à
- * mão (`MOTIVO_DA_PARADA`, em `app/app/webhooks/_components/ActivityTab.tsx`).
- * Mapa e código moram em arquivos diferentes, e nada ligava os dois: o dia em
- * que `assign_owner` passou a emitir `membro_indeterminado` (PR #1010), o mapa
- * não soube, e quem opera a automação passou a ler `membro_indeterminado` — o
- * CÓDIGO — no lugar de uma frase. Nada falhou: não havia teste para falhar.
- *
- * ─── Por que este desenho ──────────────────────────────────────────────────
- *
- * A guarda não lista motivos: ela VARRE os arquivos que os emitem e cobra o
- * mapa, chave a chave. Motivo novo entra no código → reprova aqui, no mesmo
- * commit, com arquivo e linha de quem o emitiu. É a diferença entre "vigiar a
- * lista de hoje" (que envelhece no primeiro PR) e "vigiar o código que emite".
- *
- * O que ela cobra:
- *
- *   - `detail.reason` literal (o canal principal) → precisa de frase no mapa;
- *   - `error` literal com cara de código (`user_not_in_org`) → idem: é o que o
- *     ramo de falha da tela imprime quando não há detalhe;
- *   - motivo DINÂMICO (`guarda.reason`, `acesso.motivo`, …) → precisa de uma
- *     `ORIGENS` abaixo dizendo de onde ele vem, com `porque` escrito. Quem não
- *     está declarado reprova, e declaração que o código não usa mais também —
- *     a lista só encolhe.
- *
- * O que ela NÃO cobra, e é de propósito:
- *
- *   - mensagem crua de erro (`error.message`, `result.message`, `String(err)`):
- *     por contrato é texto de gente, não código, e é isso que a tela deve
- *     mostrar. A fronteira está escrita no helper;
- *   - resultado que traz `detail.explicacao`: quem monta o desfecho já escreveu
- *     a frase (`lib/automation/desfecho-do-envio.ts`).
- *
- * ─── O que ela NÃO prova ───────────────────────────────────────────────────
- *
- * Ela compara CHAVES, não o texto renderizado: um mapa com chave e frase vazia
- * passaria — por isso o `it` de frase vazia abaixo. E ela não entra em
- * `lib/ai`/`lib/agent-engine` por conta própria: o que sai de lá chega ao mapa
- * pela origem declarada, um caso por vez, com o motivo escrito.
- */
-
 const RAIZ = join(__dirname, "..", "..");
 const TELA = "app/app/webhooks/_components/ActivityTab.tsx";
 const RAIZ_DAS_FIXTURES = "tests/fixtures/catraca-do-motivo-de-parada";
@@ -72,11 +27,6 @@ const COMO_CONSERTAR =
   "Se o motivo não deveria chegar à tela (identificador de wire), tire-o do `detail.reason`. " +
   "Confira com: pnpm test:unit tests/unit/motivo-de-parada-tem-frase.test.ts";
 
-/**
- * Motivos que chegam à tela sem passar por um literal neste diretório, um a um,
- * com o `porque` escrito. Cada `produtor` é varrido: os códigos que ele pode
- * devolver entram na cobrança como se estivessem aqui.
- */
 const ORIGENS: DeclaracaoDeOrigem[] = [
   {
     arquivo: "lib/automation/actions/send-ai-message.ts",
@@ -186,10 +136,6 @@ const ORIGENS: DeclaracaoDeOrigem[] = [
 ];
 
 describe("o mapa de frases e o código que emite os motivos não podem divergir", () => {
-  /**
-   * Uma varredura só para o `describe` inteiro: ela lê e parseia dezenas de
-   * arquivos, e repetir por `it()` seria caro sem cobrar nada a mais.
-   */
   const mapa = lerMapaDeMotivos(RAIZ, TELA);
   const varredura = varrerMotivosDeParada({ raizDoProjeto: RAIZ, raizes: AREAS_QUE_EMITEM });
   const cobranca = cobrarFrases(varredura, mapa, ORIGENS, RAIZ);
@@ -232,13 +178,6 @@ describe("o mapa de frases e o código que emite os motivos não podem divergir"
     ).toEqual([]);
   });
 
-  /**
-   * Frase no mapa não basta: o recibo (`resultadoParaRecibo`) troca por
-   * `internal_error` todo `reason`/`error` que `erroTecnicoConhecido` não
-   * reconhece, e a tela passa a mostrar "Falhou… internal_error" no lugar da
-   * frase. Foi o que aconteceu com `set_lead_date_field` (PR #3741): seis
-   * motivos com frase, nenhum em `CODIGOS_DAS_ACOES`.
-   */
   it("todo motivo com frase sobrevive ao recibo (está em CODIGOS_DAS_ACOES)", () => {
     const emitidos = [
       ...varredura.literais,

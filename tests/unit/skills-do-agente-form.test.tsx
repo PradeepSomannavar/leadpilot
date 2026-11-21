@@ -1,11 +1,3 @@
-/**
- * A SEÇÃO "QUAIS SKILLS ELE USA" DO AGENTE (frente F3, migration 9107).
- *
- * `null` = todas é o padrão e o que toda versão antiga tem. Sair do padrão
- * começa com TODAS marcadas — desmarcar a primeira caixa não pode tirar skill
- * nenhuma sozinho. E a skill marcada que deixou de existir volta à tela,
- * sinalizada, com o desmarcar a um clique.
- */
 import * as React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";

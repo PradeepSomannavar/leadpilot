@@ -1,28 +1,3 @@
-/**
- * A pré-checagem do DELETE tem de enxergar o MESMO conjunto que a FK vê —
- * e o DELETE tem de parar ANTES do banco quando esse conjunto não é vazio.
- *
- * É a #1142 em forma de teste. A régua antiga (`contarUsoPublicado`) contava só
- * a versão PUBLICADA de agente não-arquivado; a FK
- * `ai_agent_versions.credential_id ON DELETE RESTRICT` (`supabase/baseline.sql`)
- * não distingue nada disso. Resultado: a API dizia "não está em uso", o DELETE
- * batia no `23503` e a frase que saía ("Remova as versões antes") não tinha
- * saída nenhuma na UI.
- *
- * Três invariantes que os testes existentes NÃO pegam (todos usam um fake que
- * ignora os filtros, então uma `.eq("status", ...)` nova passaria em verde):
- *
- *  1. O SELECT de uso filtra SÓ `credential_id` + `organization_id` — sem
- *     status, sem `published_version_id`, sem `limit` (um limite de linha faria
- *     a pré-checagem ver um SUBCONJUNTO do que a FK vê);
- *  2. Com qualquer referência o `.delete()` nem é emitido: a API não promete o
- *     que o banco vai recusar;
- *  3. Se mesmo assim o banco recusar com `23503` (corrida), a resposta é 409
- *     `credential_in_use` — nunca 500 e nunca "Remova as versões".
- *
- * Cobrem também o caso que a régua antiga deixava passar: versão de agente
- * ARQUIVADO (arquivar não apaga versão; a FK segue travando).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -50,10 +25,6 @@ interface Registro {
   limit: number;
 }
 
-/**
- * O mesmo chain mínimo do resto da suíte, mas REGISTRANDO os filtros: é o que
- * deixa este teste ver uma `.eq("status", ...)" que os outros fakes ignoram.
- */
 function fakeAdmin(config: Record<string, Resposta>, registros: Registro[]): Fake {
   return {
     from(table: string) {
@@ -177,9 +148,6 @@ describe("a pré-checagem do DELETE enxerga o mesmo conjunto da FK", () => {
 
     const res = await invocar();
 
-    // A régua antiga filtrava pela versão publicada do agente. A FK não filtra
-    // nada: qualquer coluna a mais aqui faz a API prometer um 200 que o banco
-    // recusa com 23503.
     const uso = consultaDeUso();
     expect(uso.op).toBe("select");
     expect(Object.keys(uso.filtros).sort()).toEqual(["credential_id", "organization_id"]);

@@ -129,9 +129,6 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
     await screen.findByRole("dialog");
     fireEvent.click(screen.getByRole("button", { name: "Outreach preview" }));
     await screen.findByText(PREVIA.mensagem);
-    // A rolagem mora num `useEffect`, que roda DEPOIS do commit que pôs o texto
-    // na tela: o `findByText` pode resolver antes dele, e sob CPU disputada
-    // resolvia (verify-parte (1), run 39805397729). Esperar a rolagem, não o texto.
     await waitFor(() => {
       const rolado = rolagem.mock.contexts.find(
         (alvo) => alvo instanceof Element && alvo.textContent?.includes(PREVIA.mensagem),

@@ -1,15 +1,3 @@
-/**
- * A TRAVA DE PREÇO LÊ EURO — e não lê número pela metade.
- *
- * A trava (`guardrails/promise/engine.ts`) veta a mensagem do agente que promete
- * preço abaixo do mínimo da tabela da organização. Ela só reconhecia `R$` e
- * "reais": numa organização que cobra em euro, o agente podia escrever `1 €` e
- * nada vetava.
- *
- * O cuidado que o euro traz é o milhar por ESPAÇO (`1 497,00 €`). Um detector
- * que não o conhece leria `497,00` — mil vezes menos — e vetaria um preço
- * legítimo. Os casos abaixo cobram as duas direções.
- */
 import { describe, expect, it } from "vitest";
 
 import { decidePromise, extractPromises } from "@/lib/agent-engine/guardrails/promise/engine";

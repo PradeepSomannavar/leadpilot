@@ -11,24 +11,6 @@ import {
 } from "@/lib/agent-engine/queue/espera-de-saldo";
 import { claimJobs, enqueueJob } from "@/lib/agent-engine/queue/queue";
 
-/**
- * PROVEDOR SEM SALDO — o SQL da espera, contra o `baseline.sql` real.
- *
- * Caso de campo (24/09/2026): a conta da Anthropic ficou sem crédito das 09:48
- * às 11:02; a fila queimou as 5 tentativas de cada resposta em 2,5 minutos e um
- * cliente nunca foi respondido pela IA. O conserto (`espera-de-saldo.ts`) põe o
- * job de volta na fila SEM gastar tentativa enquanto o saldo não volta.
- *
- * O que só um Postgres de verdade prova, e é o que este arquivo prende:
- *   - que a espera não gasta tentativa: dez adiamentos seguidos com
- *     `max_attempts = 5` e o job continua `pending` — nunca `dead`;
- *   - que o job volta do claim com a marca (`last_error`) que o worker lê para
- *     saber que ele esperou;
- *   - que o aviso na Central é UM por organização e aponta a credencial;
- *   - que "já respondida" lê as colunas da conversa com o filtro de organização.
- *
- * Roda contra o Postgres efêmero do `scripts/test-db.sh`.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

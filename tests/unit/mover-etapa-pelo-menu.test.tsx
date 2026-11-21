@@ -1,13 +1,3 @@
-/**
- * "Mover para…" no menu do card — o jeito de trocar de etapa no celular, onde
- * arrastar é um toque longo que disputa com a rolagem.
- *
- * A árvore é a de verdade (quadro → coluna → card → menu); só o dnd vira
- * dublê, para o arrasto entrar pelo `onDragEnd` como nos irmãos de
- * `arrastar-le-o-updated-at-do-cache.test.tsx`. O `apiClient` também é o real:
- * o que se mede é o corpo que sai no fio e o que a tela faz com a recusa que
- * volta dele (o 422 com `details.faltando` vira `ApiError` lá dentro).
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -257,9 +247,6 @@ describe("Mover para… no menu do card", () => {
     expect(movesEnviados()).toHaveLength(0);
   });
 
-  // O negócio REABERTO volta a `open` com o `lost_reason` da perda anterior na
-  // linha (`fn_crm_lead_close_on_stage` não o limpa). Esse motivo é de outra
-  // perda: levá-lo de novo à etapa de perda tem de pedir o motivo desta.
   it("negócio reaberto com motivo da perda anterior: Perdido abre a janela em vez de reaproveitar o motivo velho", async () => {
     const reaberto = lead("l-9", "s-1", 2000, { status: "open", lost_reason: "price" });
     const user = userEvent.setup();

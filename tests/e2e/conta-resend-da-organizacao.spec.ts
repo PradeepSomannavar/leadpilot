@@ -99,9 +99,6 @@ test.afterEach(async () => {
   await encerrarFilhosDaProvaDeEmail();
 });
 
-// Um login, dois tenants próprios e todos os passos no mesmo caso:120s de teto
-// próprio (inclusive encerramento do filho), sem alterar o teto dojob ou outro teste.
-// playwright.config.ts mantém retries:0. Os120s próprios cabem nos336s medidos.
 test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas e desconecta", async ({
   page,
 }) => {
@@ -136,11 +133,6 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
   const shots: { name: string; bytes: Buffer }[] = [];
   let evidence: Record<string, unknown> | null = null;
   let lastCipher = "";
-  // `requestfinished`, não `response`: o `router.refresh()` do Conectar ainda
-  // está no ar quando o teste recarrega, e o reload o abandona sem `finished`
-  // nem `failed`. O `text()` dessa resposta nunca resolve, e o `Promise.all`
-  // do `noSecret` esperava até o teto do caso (CI de efee98916, 105 s parado).
-  // Só corpo que chegou inteiro ao navegador entra na varredura.
   page.on("requestfinished", (request) => {
     if (new URL(request.url()).pathname === "/app/settings/marca") {
       responses.push(

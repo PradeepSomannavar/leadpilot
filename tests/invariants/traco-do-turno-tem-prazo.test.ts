@@ -1,19 +1,3 @@
-/**
- * O TRAÇO DO TURNO TEM PRAZO — E O LEITOR ALCANÇA O QUE FICOU (issue #3201).
- *
- * A 0721 passou a gravar uma linha por turno em `agent_turn_traces` e nada
- * apagava: a tabela crescia desde a instalação. A 0778 traz
- * `fn_expurgar_traco_do_turno_vencido` no molde da 0587, com a JANELA DA
- * TELEMETRIA DA IA (400 / piso 100).
- *
- * O risco desta entrega não é apagar de menos, é apagar o que o leitor mostra.
- * As duas regras que impedem isso só existem no banco e são medidas aqui:
- *   • o piso mora no CORPO da função (nem a service key apaga aquém dele);
- *   • o leitor (`/api/v1/ai/turn-traces`) começa em `now() - retenção`, então
- *     nada que ele alcança está do lado de lá do corte.
- *
- * Roda em `pnpm test:db` (precisa de Postgres com o baseline aplicado).
- */
 import { randomUUID } from "node:crypto";
 
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -26,16 +10,9 @@ const CONVERSA = "07780778-0000-4000-8000-000000000003";
 
 const conta = (q: string): number => Number(lastLine(sql(q)));
 
-/**
- * Semeia um traço com a idade pedida. `previa` usa a outra chave do CHECK da
- * 0721 (`preview_run_id`): as duas formas da tabela precisam envelhecer igual.
- */
 function traco(opts: { idadeDias: number; org?: string; previa?: boolean }): string {
   const org = opts.org ?? ORG;
   const colunas = opts.previa === true ? "preview_run_id, is_dry_run" : "job_id, is_dry_run";
-  // Chave própria por linha: `agent_turn_traces_job_idx` é ÚNICO no `job_id`
-  // (0721) — dois turnos reais com o mesmo id colidiriam, como colidiriam dois
-  // `preview_run_id` iguais.
   const valores = opts.previa === true ? `'run-${randomUUID()}', true` : `'${randomUUID()}', false`;
   return lastLine(
     // Por CTE, e não `insert ... returning`: o psql imprime `INSERT 0 1` depois
@@ -130,9 +107,6 @@ describe("fn_expurgar_traco_do_turno_vencido — apaga o vencido, guarda o resto
 describe("o leitor alcança exatamente o que a poda guarda", () => {
   it("nada que o leitor mostra (janela recente) é apagado", () => {
     const agora = traco({ idadeDias: 0 });
-    // 5 dias, e não 7: a linha de "7 dias" cai do lado de fora da janela de 7
-    // dias por alguns segundos de relógio, e o caso mediria o arredondamento em
-    // vez da regra.
     const deCincoDias = traco({ idadeDias: 5 });
     const deTrintaDias = traco({ idadeDias: 30 });
 

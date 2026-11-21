@@ -9,33 +9,6 @@ import { applyReactivityEvent, type ReactivityAdminClient, type LiveEnrollmentRe
 import type { EnrollmentPatch } from "@/lib/followup/engine";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 
-/**
- * O LADO COMPORTAMENTAL da guarda de agendamento: quem agenda "para agora"
- * grava o relógio do BANCO, não o do processo.
- *
- * O lado ESTÁTICO — `tests/unit/followup-agendamento-declarado.test.ts` —
- * obriga todo módulo que escreve `next_eval_at` a se declarar, e é ele que
- * fecha a CLASSE (módulo novo derruba o teste). Este aqui prova o
- * COMPORTAMENTO dos produtores que existem hoje, contra Postgres real.
- *
- * ⚠️ O CLOCK INJETADO É ADIANTADO DE PROPÓSITO, E ISSO É O QUE IMPEDE A GUARDA
- * DE PASSAR POR VACUIDADE. Se ela apenas checasse "o valor gravado não é
- * futuro", ficaria verde numa máquina onde o desvio real entre processo e banco
- * fosse zero — e desvio zero é precisamente o que não se pode assumir de um
- * ambiente de CI. Adiantando o processo em 1 SEGUNDO contra um desvio real
- * medido de 17–34 ms, a margem é de ~30×: se o instante gravado vier do
- * processo, ele aparece obviamente no futuro e o teste cai.
- *
- * ⚠️ ELA OLHA O VALOR NO BANCO, NÃO O CÓDIGO. Por isso vale para as duas saídas
- * da migration 0147 — `default now()` no insert e `fn_agora()` no update — sem
- * saber qual foi usada. Guarda que não precisa conhecer a implementação não
- * quebra quando a implementação muda.
- *
- * ⚠️ E NÃO REPROVA QUEM AGENDA PARA O FUTURO. Espera de N minutos com o relógio
- * do processo é correta: 30 ms de desvio num intervalo de minutos não muda
- * nada. Guarda que reprova código certo é desligada pela equipe em uma semana.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -153,12 +126,6 @@ async function cenario(): Promise<{
   };
 }
 
-/**
- * Adapter espelhando o de produção — inclusive na parte que importa aqui:
- * quando `next_eval_at` vem `undefined`, a coluna é OMITIDA do INSERT e o
- * `default now()` do banco decide. Um adapter que preenchesse o campo sozinho
- * esconderia exatamente o defeito que este arquivo mede.
- */
 function gatilhoDb(): GatilhoEtapaDb {
   return {
     async carregaPointersDeEtapa(orgId) {

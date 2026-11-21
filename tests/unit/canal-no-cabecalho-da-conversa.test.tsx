@@ -1,36 +1,3 @@
-/**
- * O CANAL DA CONVERSA NAS DUAS TELAS ONDE ELE TEM DE APARECER (#2383).
- *
- * ─── O que a issue pede ────────────────────────────────────────────────────
- * "Exibir nas conversas do Inbox um identificador visual do canal associado…
- * nome amigável do canal (ex.: Peças); opcionalmente o número… A informação
- * pode aparecer como badge/rótulo na lista de conversas E também no cabeçalho
- * da conversa aberta."
- *
- * A lista já tinha o badge (PR "mostrar por onde a conversa entrou"); o que
- * faltava eram duas coisas, e é isto que este arquivo cobra:
- *
- * 1. O CABEÇALHO não dizia o canal nenhum. O logo ao lado do nome (provider)
- *    é idêntico para "Peças" e para "Vendas" — o atendente só descobria de
- *    qual número era a conversa abrindo a Central de Conexões.
- * 2. O rótulo da lista era `phone_number ?? display_name`, o inverso da tela
- *    de canais. A dona chamava o canal de "Peças" e a lista imprimia
- *    +55 17 9XXXX-XXXX — o número cru, que ela não reconhece como sendo o
- *    dela, no lugar do nome que ela escolheu.
- *
- * ─── Por que a paridade é testada pela FUNÇÃO e não por duas pinturas ──────
- * Porque as duas telas chamam `rotuloDoCanalDaConversa`; se elas renderizassem
- * strings diferentes o defeito estaria no resolvedor, e é lá que este arquivo
- * cobra. Comparar `rotuloDoCanalDaConversa(canal)` com `channelLabel(canal)` —
- * o rótulo que a página `/app/connections` imprime no card — é a mesma pergunta
- * feita uma vez, com a resposta do outro lado da tela como testemunha.
- *
- * A paridade tem um corte DECLARADO: `channelLabel` ainda cai em
- * `waha_session_name` (o `org_2dd5e6ea` que `nomeDoCanal` expulsou de propósito,
- * ver o docstring lá). Aqui esse degrau devolve `null` — expor o identificador
- * do transporte como se fosse o nome do número seria trazer de volta o defeito
- * que a outra função existe para impedir.
- */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -41,9 +8,6 @@ import { rotuloDoCanalDaConversa } from "@/lib/channels/estado";
 import { channelLabel } from "@/hooks/channels/useChannelSessions";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-// ── O cabecalho e os hooks que ele puxa. Mesmo conjunto de
-// tests/unit/inbox-header-nao-trava.test.tsx: só o badge interessa aqui, e o
-// resto (discador, atribuição, arquivamento) pertence àquele arquivo.
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({
   useClaimConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -100,16 +64,10 @@ describe("no CABEÇALHO da conversa aberta", () => {
     expect(screen.getByTitle("Came in through Peças")).toBeInTheDocument();
     // PII: com nome amigável o número não é exibido — nem aqui nem na lista.
     expect(badge.textContent).not.toContain("+193****1037");
-    // #2383 (critério 5): a fonte é a SESSÃO da conversa, não o contato. O
-    // contato aqui é "5517999"; se o rótulo saísse dele o badge diria outra
-    // coisa — e o atendente leria o número da pessoa como se fosse o canal.
     expect(badge).not.toHaveTextContent("5517999");
     // Aceite: "layout continua utilizável… com nomes de canal maiores".
     expect(badge.className).toContain("max-w-");
     expect(badge.className).toContain("truncate");
-    // O badge ACRESCENTA: o logo do provider continua na linha do nome, e é
-    // justamente a insuficiência dele (igual para Peças e Vendas) que o badge
-    // existe para cobrir.
     expect(screen.getByRole("img", { name: "WhatsApp" })).toBeInTheDocument();
   });
 
@@ -125,9 +83,6 @@ describe("no CABEÇALHO da conversa aberta", () => {
   });
 
   it("as DUAS telas calculam o rótulo pela MESMA função — uma só cadeia de regras", () => {
-    // As duas chamadas são o elo; sem elas cada tela voltaria a derivar o
-    // rótulo por conta própria, que é exatamente como a lista e o cabeçalho
-    // começariam a divergir (mesma classe do `comandoDaConversa` unificado).
     for (const arquivo of [
       "components/inbox/ConversationListItem.tsx",
       "components/inbox/ConversationHeader.tsx",
@@ -150,9 +105,6 @@ describe("o rótulo É o da página /channels", () => {
   });
 
   it("dois números do MESMO provider continuam distinguíveis pelo nome/número", () => {
-    // #2383 (critério 4): mesmas "Peças"/"Vendas" no mesmo provider. Sem nome
-    // amigável o NÚMERO é o que separa uma da outra — e o nome, quando existe,
-    // é o que o operador lê primeiro.
     const pecas = { display_name: "Peças", phone_number: "+55179991111" };
     const vendas = { display_name: "Sales", phone_number: "+55179992222" };
     const semApelido = { display_name: null, phone_number: "+55179993333" };
@@ -166,9 +118,6 @@ describe("o rótulo É o da página /channels", () => {
   });
 
   it("canal sem nome E sem número não vira badge — nem a frase repetida em toda linha", () => {
-    // `channelLabel` cai em "Número sem nome"; o resolvedor das telas de
-    // conversa devolve `null`, que é como a lista já se comportava. Sem isso
-    // a mesma palavra apareceria em toda linha e no cabeçalho de todo grupo.
     expect(rotuloDoCanalDaConversa({ display_name: null, phone_number: null })).toBeNull();
     expect(rotuloDoCanalDaConversa(null)).toBeNull();
   });

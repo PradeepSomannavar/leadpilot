@@ -1,23 +1,3 @@
-/**
- * #2426 — com um DDL na fila de `contacts`, a auditoria do `runBeforeSend` não pode
- * fechar ciclo com a transação do envio. Postgres REAL, três conexões:
- *
- *   tx do envio (pool.connect) — lê `contacts` sob o lock do número (ACCESS SHARE);
- *   DDL (cliente à parte)      — pede ACCESS EXCLUSIVE em `contacts` e entra na fila;
- *   auditoria (pool.query)     — `insert into before_send_traces`, FK para `contacts`.
- *
- * Se a auditoria sai ENQUANTO a tx está aberta, o insert espera o DDL, o DDL espera a tx e
- * a tx espera o insert — ciclo que o Postgres não detecta (uma aresta mora no Node). Em
- * produção não há `lock_timeout` e o worker pendura (#2363: 8m47s). Aqui o pool tem
- * `lock_timeout` curto para o teste terminar: com o defeito, o insert estoura, o
- * `persistTrace` engole o erro e a linha de auditoria NÃO existe.
- *
- * O #2827 tira da janela só a AUDITORIA (trace, timeline do veto, escalação de LGPD). O
- * `args.send` de produção (`sendWithLedger` → `send_ledger` e `messages`, as duas com FK
- * para `contacts`) ainda grava por OUTRA conexão com a tx aberta. O último caso imita isso
- * e está em `it.fails`: é a metade que o #2426 segue pedindo (advisory lock de SESSÃO).
- * Quando ela fechar, o `it.fails` reprova — troque por `it` e apague esta nota.
- */
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, expect, it, vi } from 'vitest';
@@ -59,9 +39,6 @@ it.each([
   await rodarComDdlNaFila(f, [...gates], sendStub, esperado);
 });
 
-// Controle positivo da catraca abaixo, `it` normal de propósito: `it.fails` é satisfeito por
-// QUALQUER falha (fixture, FK, import). Sem DDL na fila, o mesmo envio que grava o ledger
-// pelo pool TEM de completar — então o vermelho de baixo é o ciclo, não a montagem.
 it('controle positivo: sem DDL na fila, o envio que grava send_ledger pelo pool completa', async () => {
   const f = await fixture();
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -75,9 +52,6 @@ it('controle positivo: sem DDL na fila, o envio que grava send_ledger pelo pool 
   expect(n).toBe(1);
 });
 
-// #2426, a metade ABERTA: com o envio gravando o ledger pelo pool, o insert espera o DDL,
-// o DDL espera a tx e a tx espera o envio. Aqui o `lock_timeout` do pool estoura (55P03) e
-// o `runBeforeSend` lança; em produção, sem `lock_timeout`, o worker pendura.
 it.fails('caminho enviado com o envio gravando send_ledger pelo pool: metade aberta do #2426', async () => {
   const f = await fixture();
   await rodarComDdlNaFila(f, [], sendQueGravaOLedger(f), 'sent');
@@ -94,10 +68,6 @@ async function rodarComDdlNaFila(
   const observador = await pool.connect();
   let ddlPendente: Promise<unknown> | undefined;
   const connectReal = pool.connect.bind(pool);
-  // Espião: o pool devolve o cliente REAL da tx; logo depois da leitura de `contacts`
-  // (readStopFlags), um DDL entra na fila — e só seguimos quando ele está ESPERANDO a tx.
-  // O casamento tolera o `cross join lateral` da etiqueta de contato interno (#2353) entre
-  // `from contacts` e o `where`: casar só o texto colado deixava a sonda sem armar.
   const poolComDdl = Object.create(pool) as pg.Pool;
   // O pg-pool chama `this.connect(cb)` dentro do `pool.query`: com callback, delega intacto.
   poolComDdl.connect = ((cb?: unknown) => cb ? (connectReal as (x: unknown) => void)(cb) : (async () => {

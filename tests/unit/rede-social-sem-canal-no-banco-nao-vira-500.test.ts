@@ -5,45 +5,8 @@ import path from "node:path";
 import { CANAIS_DE_CONVERSA, ehCanalDeConversa } from "@/lib/channels/canais-de-conversa";
 import { SOCIAL_NETWORKS } from "@/lib/channels/social/catalog";
 
-/**
- * LIGAR UMA REDE NOVA NÃO PODE VIRAR 500 ETERNO.
- *
- * ## As duas listas que precisavam concordar, e nada as ligava
- *
- *   1. `SOCIAL_NETWORKS[].inbox` (TypeScript) — quem pode ter atendimento.
- *   2. `conversations_channel_check` (banco) — o que a coluna aceita.
- *
- * `lib/channels/zernio/ingest.ts` grava a plataforma **crua** na coluna. Marcar
- * `inbox: true` numa rede nova é UMA LINHA plausível, passa por todo o
- * TypeScript, e morre no banco com `23514`.
- *
- * O que torna isso grave não é o erro: é que o provedor **reentrega** o
- * webhook. Cada reentrega dá 500 outra vez, para sempre — com a tela de
- * Conexões mostrando a conta ligada e a conversa nunca aparecendo. Quem instalou
- * não tem como saber o que aconteceu.
- *
- * ## Onde a guarda de verdade mora
- *
- * No invariante `vocabulario-banco-x-typescript`, que compara o CHECK REAL do
- * Postgres com `CANAIS_DE_CONVERSA`. Este arquivo cobre o que aquele não pode
- * cobrir sem banco: que o símbolo é DERIVADO (e não uma terceira lista escrita à
- * mão) e que o caminho de ingestão recusa em vez de estourar.
- */
-
 const RAIZ = path.resolve(__dirname, "../..");
 
-/**
- * Tira comentários antes de casar.
- *
- * Isto não é zelo: a primeira versão deste arquivo reprovou porque o COMENTÁRIO
- * de `canais-de-conversa.ts` cita as redes por nome ao explicar o defeito. A
- * sonda leu prosa e chamou de código — a terceira vez que isso acontece hoje
- * neste PR, e a segunda em que a vítima é quem escreveu a sonda.
- *
- * O conserto certo é este, e não escrever prosa contorcida: quem mede o texto é
- * dono do cuidado de separar código de comentário. Quem escreve o comentário só
- * paga a conta.
- */
 function semComentarios(fonte: string): string {
   return fonte
     .replace(/\/\*[\s\S]*?\*\//g, "")
@@ -62,11 +25,6 @@ describe("o vocabulário do canal é derivado, não copiado", () => {
     }
   });
 
-  // `telegram` é o ÚNICO id que existe nos dois mundos: no catálogo social é a
-  // rede do PARCEIRO (inbox: false); em CANAIS_DE_CONVERSA é o bot nativo do
-  // @BotFather — outro provider, outra ingestão, outro adapter (ver o
-  // comentário de `canais-de-conversa.ts`). A colisão é de NOME no vocabulário
-  // do banco, não uma rede sem inbox virando canal de conversa.
   const HOMONIMO_DO_BOT_NATIVO = new Set(["telegram"]);
 
   it("nenhuma rede SEM inbox entrou na lista", () => {
@@ -98,9 +56,6 @@ describe("a ingestão recusa rede que o banco não conhece", () => {
   const ingest = fs.readFileSync(path.join(RAIZ, "lib/channels/zernio/ingest.ts"), "utf8");
 
   it("os DOIS pontos que gravam o canal passam pela guarda", () => {
-    // São dois ramos (conversa existente e conversa nova). Guardar só um deixa
-    // o outro estourando — e o que estoura é justamente o caminho menos
-    // exercitado, que é onde este tipo de defeito mora.
     const gravacoes = ingest.match(/\.update\(\{ channel: input\.socialMessage\.platform \}\)/g) ?? [];
     const guardas = ingest.match(/!ehCanalDeConversa\(input\.socialMessage\.platform\)/g) ?? [];
     expect(gravacoes.length).toBeGreaterThan(0);

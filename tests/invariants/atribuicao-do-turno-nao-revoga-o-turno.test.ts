@@ -1,37 +1,3 @@
-/**
- * #3926 — A ATRIBUIÇÃO PEDIDA PELO PRÓPRIO TURNO NÃO REVOGA ESSE TURNO.
- *
- * O defeito, medido em produção: agente publicado com o prompt pedindo, na mesma
- * resposta, mensagem ao cliente, mudança de etapa, `request_human_handoff` e
- * `crm_assign_conversation`. A mensagem saía e a conversa aparecia em "Minhas"
- * do atendente — mas o cartão "Por que a IA passou para você" não nascia e a
- * etapa não mudava. Causa: `fn_conversation_assign(reason='transfer')` insere em
- * `conversation_assignment_events`, o gatilho `trg_interromper_turnos_ao_assumir`
- * lê `transfer` como "uma pessoa assumiu" e marca o job do PRÓPRIO turno como
- * `failed`/`conversation_command_taken`. Dali em diante
- * `requireCurrentAutonomousTurn` (`guardServiceEffect`, a guarda que TODA
- * escrita do turno atravessa) recusa cada efeito com `service_boundary_stale`.
- *
- * A ordem do prompt não protege: as ferramentas da mesma etapa do modelo rodam
- * em paralelo, então a atribuição pode confirmar antes da passagem. Por isso
- * este arquivo reprova a CORRIDA (atribuição primeiro) e também a ordem
- * sequencial da issue (atribuição por último), para que o conserto não dependa
- * de qual delas aconteceu.
- *
- * O que ele prova, na ponta que importa:
- *   · GREEN — as três coisas do turno acontecem: etapa movida, passagem
- *     registrada em `passagens_de_atendimento` e conversa atribuída;
- *   · LADO OPOSTO — um HUMANO assumindo pela tela continua revogando o turno
- *     (a proteção não foi afrouxada), e a guarda segue recusando a escrita
- *     seguinte;
- *   · a poupança é POR JOB, não por conversa: um segundo turno vivo da mesma
- *     conversa continua sendo revogado;
- *   · sessão de pessoa NÃO consegue passar o `source_job_id` para se livrar da
- *     revogação — a função recusa (`source_job_requires_runtime_caller`).
- *
- * Roda no PostgreSQL descartável de `scripts/test-db.sh` (`pnpm test:db`), com o
- * baseline inteiro. Não mede LLM, tela nem transporte externo já iniciado.
- */
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 

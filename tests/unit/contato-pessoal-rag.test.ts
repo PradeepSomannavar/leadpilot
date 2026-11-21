@@ -5,25 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-/**
- * RAG E CONTEXTO CALAM PARA PESSOAL (spec 21, etapa 9).
- *
- * Conversa de pessoal nunca é ingerida no acervo; ao marcar, o que já foi
- * ingerido sai do alcance (`usable_for_rag=false`); o turno nunca usa pessoal
- * (guard `contact_personal`, mesma família do bloqueio); e o contexto do
- * agente carrega a marca lida na hora.
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Tirar o filtro do lote mas manter o zerar no marcar: conversa marcada
- *   DEPOIS de ingerida continua respondível (o caso "lote exclui" cai e o
- *   "marcar zera o passado" continua verde — é por isso que são dois casos).
- * - Tirar o `skip("contact_personal")`: o turno volta a rodar para pessoal.
- * - Tirar `is_personal` do payload do contexto: o caso "contexto sinaliza" cai.
- * Linha para reverter: `lib/ai/rag/ingest/conversations.ts`,
- * `workers/ai-response-worker.ts`, `lib/agent-engine/edge/crm/get-lead-context.ts`,
- * `app/api/v1/contacts/[id]/personal/route.ts`.
- */
-
 const RAIZ = process.cwd();
 const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
 const semComentarios = (src: string) =>

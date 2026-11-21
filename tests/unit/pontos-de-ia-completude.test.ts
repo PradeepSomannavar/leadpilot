@@ -1,25 +1,3 @@
-/**
- * O REGISTRO DE PONTOS DE IA E O CÓDIGO QUE CHAMA MODELO SÃO A MESMA LISTA.
- *
- * `lib/ai/pontos/registro.ts` é o que a tela de provedores oferece para o dono
- * do negócio configurar. O código é quem de fato chama modelo. São duas listas
- * que precisam concordar, e este repo já tem cicatriz do eixo: catálogo de
- * modelo vs. tabela de preço divergindo em silêncio
- * (`tests/invariants/catalogo-de-modelos.test.ts`).
- *
- * Aqui o sintoma da divergência é pior que caro — é MUDO nos dois sentidos:
- *
- *  - Ponto no código e FORA do registro: a tela não o mostra, ninguém consegue
- *    configurá-lo, e ele segue chamando o provedor default. É exatamente o
- *    estado que motivou esta frente ("pontos ocultos que usam IA e não
- *    conseguimos determinar nem configurar").
- *  - Ponto no registro e FORA do código: a tela oferece um botão que não
- *    controla nada. O operador configura, salva, e o comportamento não muda.
- *    Pior que a ausência: gasta a confiança dele numa tela que mente.
- *
- * A varredura lê o CÓDIGO-FONTE, não uma lista paralela — uma lista paralela
- * teria o mesmo problema que ela existe para pegar.
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
@@ -53,16 +31,10 @@ function purposesDoTexto(texto: string, arquivo = "source.ts"): string[] {
   };
   const visit = (node: ts.Node) => {
     if (ts.isPropertyAssignment(node) && node.name.getText(ast).replace(/["']/g, "") === "purpose") {
-      // NodeResult do follow-up é comando para fila, não ponto de chamada LLM.
-      // A distinção vem da forma discriminada retornada, nunca de uma lista
-      // de purposes ignorados (que esconderia um LLM homônimo real).
       const object = node.parent;
       const enqueueResult = ts.isObjectLiteralExpression(object) && ts.isReturnStatement(object.parent) &&
         object.properties.some(p => ts.isPropertyAssignment(p) && p.name.getText(ast) === "kind" &&
           ts.isStringLiteralLike(p.initializer) && p.initializer.text === "enqueue_turn");
-      // Ícone do manifest (`{ src, sizes, purpose: "maskable" }`, ImageResource
-      // da especificação do Web App Manifest) também não é chamada: mesma régua
-      // de forma, pelas propriedades irmãs.
       const temIrma = (nome: string) => ts.isObjectLiteralExpression(object) &&
         object.properties.some(p => ts.isPropertyAssignment(p) && p.name.getText(ast).replace(/["']/g, "") === nome);
       const iconeDoManifest = temIrma("src") && temIrma("sizes");
@@ -85,18 +57,7 @@ function purposesEmitidosNoCodigo(): Map<string, string[]> {
   return encontrados;
 }
 
-/**
- * Pontos que NÃO passam pelo seam e por isso não têm `purpose:` no código —
- * cada um com o arquivo que o emite, para a varredura poder provar que ele
- * continua existindo. Sem esta prova, apagar o chamador deixaria o ponto
- * órfão no registro sem nenhum teste reclamar.
- */
 const FORA_DO_SEAM: Record<string, { arquivo: string; marcador: string }> = {
-  // O marcador mudou de `resolveLanguageModel` para `resolverModeloDoPonto`
-  // quando estes dois passaram a honrar o painel de provedores. O teste pegou a
-  // troca, que é o comportamento pretendido: o marcador existe para que apagar
-  // o chamador reprove aqui, e trocá-lo obriga a confirmar que o ponto continua
-  // vivo — não que ele continua sendo chamado do mesmo jeito.
   sentiment_classify: {
     arquivo: "workers/ai-sentiment-worker.ts",
     marcador: "resolverModeloDoPonto",
@@ -128,15 +89,6 @@ const FORA_DO_SEAM: Record<string, { arquivo: string; marcador: string }> = {
   },
 };
 
-/**
- * `purpose` que NÃO é ponto do registro, de propósito: a chamada do Jev que
- * pergunta as tarefas sem ponto (`lib/ai/decisao/pedidos.ts`). Não há modelo
- * para escolher ali — o Jev não se escolhe por ponto, e a regra que ele
- * acompanha não usa IA —, então um ponto no registro seria o botão que não
- * controla nada que o segundo caso abaixo reprova. Quem a nomeia é outra tela:
- * IA › Execuções e o cartão do Jev, por `rotuloDaChamadaDoJev` — e o caso
- * "a chamada do Jev sem ponto" confere que ela tem nome e é de fato emitida.
- */
 const CHAMADAS_DO_JEV_SEM_PONTO: ReadonlySet<string> = new Set([
   PEDIDOS_DO_CLIENTE.purpose,
   // A conferência de campo (#2234): as perguntas são por CAMPO, não por tarefa.
@@ -163,10 +115,6 @@ describe("registro de pontos de IA × código", () => {
   });
 
   it("a varredura enxerga o código (controle positivo)", () => {
-    // Instrumento quebrado devolve zero, e zero é indistinguível de "tudo em
-    // ordem" nos dois testes abaixo — ambos passariam com a varredura morta.
-    // `agent_turn` é o ponto mais central do produto: se ele sumiu da
-    // varredura, foi a varredura que quebrou, não o código.
     expect(emitidos.size).toBeGreaterThan(10);
     expect(emitidos.get("agent_turn")).toBeDefined();
     expect(arquivosDeCodigo(["lib"]).length).toBeGreaterThan(200);
@@ -242,9 +190,6 @@ describe("forma de cada ponto", () => {
   });
 
   it("ponto fixo por arquitetura declara a razão por escrito", () => {
-    // Sem razão escrita, a tela mostra um cadeado sem explicação — e o
-    // operador conclui que o produto é limitado, em vez de entender que
-    // trocar o modelo de embedding quebraria o recall em silêncio.
     const semRazao = PONTOS_DE_IA.filter(
       (p) => p.fixo !== undefined && !naoVazio(p.fixo.razao),
     ).map((p) => p.id);
@@ -267,14 +212,8 @@ describe("capacidade exigida", () => {
   };
 
   it("os pontos que passam ToolSet ao seam exigem tools", () => {
-    // Um modelo sem tool calling escolhido para estes pontos não cria lead,
-    // não move o funil e não escala para humano — e o turno morre sem erro na
-    // tela. É o defeito que o painel precisa tornar impossível de configurar.
     expect(porId("agent_turn").exige.tools).toBe(true);
     expect(porId("operator_turn").exige.tools).toBe(true);
-    // O follow-up é o MESMO turno do agente, com as mesmas ferramentas na mão
-    // do modelo: se o ponto não exigisse, o painel deixaria escolher para ele o
-    // modelo que escreve bem e não opera o CRM.
     expect(porId("followup_turn").exige.tools).toBe(true);
   });
 

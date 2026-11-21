@@ -1,54 +1,3 @@
-/**
- * UMA MIGRATION NUNCA ENCOLHE UM VOCABULÁRIO — E ESTE É O SEGUNDO ANDAR DA MESMA LIÇÃO.
- *
- * ## O defeito, medido
- *
- * `agent_inbox_items_kind_check` não se altera: ela é DERRUBADA e RECONSTRUÍDA a
- * cada `kind` novo, sete vezes ao longo da cadeia. O contrato implícito é que
- * cada reconstrução repita a lista inteira, e nada verificava isso.
- *
- * A 0129 (`midia_nao_lida`) reconstruiu a constraint a partir de uma lista que
- * era verdade antes da 0111, e **derrubou três kinds**: `promise_unfulfilled`
- * (0111, o aviso do papel Operador), `contact_proposal_expired` (0124) e
- * `other`. Num clone que aplica migrations em ordem — o caminho documentado para
- * quem usa o Supabase CLI —, esses três valores deixam de ser aceitos pelo
- * banco.
- *
- * O modo de falha é o silencioso, que é o que torna isto caro: `insertInboxItem`
- * bate 23514, quem chama captura e emite `log.warn`
- * (`lib/agent-engine/agent/operator-turn.ts`), e a Central simplesmente para de
- * receber aquele aviso. Ninguém vê um erro; alguém deixa de ver um sinal.
- *
- * ## Por que a lição anterior não pegou este caso
- *
- * A issue #159 ensinou que reconstruir a mesma constraint em **N blocos** faz o
- * último bloco vencer e apagar os anteriores. O repo aprendeu isso e vigia o
- * `baseline.sql`, que hoje tem um bloco único e correto — é por isso que o kit
- * self-host nunca perdeu os três kinds.
- *
- * A 0129 aplicou essa lição corretamente (entrou na MESMA constraint, e o
- * comentário dela diz isso com todas as letras) e ainda assim reintroduziu o
- * defeito, porque a lição foi aprendida sobre BLOCOS e o mecanismo é sobre
- * LISTAS: reconstruir com uma lista velha tem exatamente o mesmo efeito de um
- * bloco novo. Pegar um padrão numa ocorrência dá álibi às irmãs que não se
- * parecem por fora.
- *
- * ## O que se guarda, e por que estaticamente
- *
- * A propriedade é **monotonicidade**: percorrendo as migrations em ordem de
- * timestamp, o conjunto de valores de uma constraint só cresce. É enumerável a
- * partir do repositório, então o teste ganha do hábito — a régua do
- * `navegacao-completude`, que achou telas órfãs que três varreduras manuais não
- * acharam.
- *
- * Um teste de banco não substituiria este: `pnpm test:db` aplica o
- * `baseline.sql`, não a cadeia de migrations, e é justamente por aí que o defeito
- * passou. O caminho que quebra é o do clone que atualiza.
- *
- * Remoção deliberada de vocabulário existe (depreciar um termo é legítimo) e tem
- * porta: `REMOCOES_DELIBERADAS`, com justificativa escrita — cobrada por teste,
- * porque allowlist sem razão é a dívida voltando pela porta de serviço.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -56,14 +5,6 @@ import { describe, expect, it } from "vitest";
 
 const DIR_MIGRATIONS = path.join(process.cwd(), "supabase", "migrations");
 
-/**
- * Remoções deliberadas de valor, por `<arquivo da migration>::<constraint>`.
- *
- * Vazio hoje, e isso é informação: nenhuma migration da cadeia tirou vocabulário
- * de propósito. Ao acrescentar uma entrada, escreva POR QUE o valor saiu e o que
- * acontece com as linhas que já o usam — remover valor de CHECK sem tratar o
- * dado existente faz o `update.sh` de um clone quebrar no meio.
- */
 const REMOCOES_DELIBERADAS: Record<string, { valores: string[]; porque: string }> = {
   "20260918231000_0312_aviso_de_followup_sem_agente.sql::agent_inbox_items_kind_check": {
     valores: ["aviso_de_caso_nao_entregue"],
@@ -113,13 +54,6 @@ interface Reconstrucao {
   valores: Set<string>;
 }
 
-/**
- * Tira comentário de linha SQL antes de procurar valores.
- *
- * O bloco canônico do `baseline.sql` carrega parágrafos de `--` DENTRO da lista
- * de valores; sem esta limpeza, um valor citado dentro de um comentário entraria
- * na contagem e o teste passaria a medir prosa.
- */
 function semComentarios(sql: string): string {
   return sql
     .split("\n")
@@ -130,13 +64,6 @@ function semComentarios(sql: string): string {
     .join("\n");
 }
 
-/**
- * Acha toda reconstrução da forma `add constraint X check (col in ('a','b'))`.
- *
- * A lista termina no primeiro `)` porque valor de vocabulário não contém
- * parêntese — e se um dia contiver, o parser para de achar a constraint em vez de
- * medir errado, que é a direção segura de falhar.
- */
 function reconstrucoesEm(arquivo: string, sql: string): Reconstrucao[] {
   const limpo = semComentarios(sql);
   const achados: Reconstrucao[] = [];
@@ -193,9 +120,6 @@ describe("a cadeia de migrations não encolhe vocabulário de CHECK", () => {
           );
         }
       }
-      // O acumulado é a UNIÃO, não a última lista: o estado do banco depois de
-      // aplicar tudo em ordem é o que a última reconstrução diz, mas o que
-      // queremos vigiar é o vocabulário que alguma migration já prometeu aceitar.
       acumulado.set(r.constraint, new Set([...(anterior ?? []), ...r.valores]));
     }
 
@@ -207,21 +131,6 @@ describe("a cadeia de migrations não encolhe vocabulário de CHECK", () => {
         "remoção em REMOCOES_DELIBERADAS com o porquê.\n",
     ).toEqual([]);
   });
-
-  // A ASSERÇÃO DE ESTADO (a cadeia termina igual ao baseline) VIVE EM OUTRO
-  // ARQUIVO, e isso é deliberado.
-  //
-  // `tests/unit/kind-check-migration-x-baseline.test.ts` — escrito em paralelo a
-  // este, na main, para o MESMO defeito da 0129 — já compara a última reconstrução
-  // de cada constraint com o bloco canônico do baseline, com controle positivo
-  // próprio. Duplicar aqui criaria a terceira lista que este tipo de invariante
-  // existe para matar.
-  //
-  // A divisão: lá se mede a CONSEQUÊNCIA (um clone está quebrado agora); aqui se
-  // mede o EVENTO (alguém encolheu, mesmo que outra migration repare depois). O
-  // evento importa sozinho no caso em que autor encolhe a migration E o baseline
-  // na mesma mudança: o estado bate, os dois estão errados, e só a monotonicidade
-  // contra o histórico da cadeia percebe.
 
   it("toda remoção liberada tem justificativa escrita", () => {
     for (const [chave, entrada] of Object.entries(REMOCOES_DELIBERADAS)) {

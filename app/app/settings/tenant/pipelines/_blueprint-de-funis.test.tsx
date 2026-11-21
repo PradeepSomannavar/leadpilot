@@ -1,11 +1,3 @@
-/**
- * A PORTA DO BLUEPRINT DE FUNIS (#1995): o que a tela faz com cada resposta.
- *
- * - export recusado mostra a FRASE do servidor, sem baixar nada;
- * - import mostra quantos funis entraram, quantos viraram cópia e quantos já
- *   estavam aqui — e só recarrega a lista quando algo entrou;
- * - a recusa do servidor aparece como frase no diálogo.
- */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";

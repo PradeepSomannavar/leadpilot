@@ -1,24 +1,3 @@
-/**
- * QUEM COMEÇA A RESPOSTA COM "PARAR" NÃO RECEBE "PASSEI SEU PEDIDO PARA UM ATENDENTE".
- *
- * ─── O caso, medido em produção (30/09/2026) ────────────────────────────────
- *
- * Um lead respondeu à abordagem com "Parar não é daqui". O detector de bloqueio
- * exige a palavra SOZINHA (ou uma frase inteira de descadastro), então o contato
- * não foi bloqueado; o worker de sentimento escalou como `low_sentiment`; e o
- * aviso genérico saiu, dez segundos depois:
- *
- *   "Prefiro não arriscar aqui: passei seu pedido para um atendente humano.
- *    Fica por aqui que já te respondem."
- *
- * Para quem acabou de dizer que não quer mais mensagens, isso promete atendimento
- * — o contrário do que ele pediu. O produto já tem a frase certa para essa
- * situação (`suspeita_de_opt_out`: "Entendi. Vou parar de te enviar mensagens
- * automáticas por aqui." + "Encaminhei seu pedido para uma pessoa da equipe
- * confirmar."); faltava escolhê-la quando o motivo gravado é o genérico.
- *
- * O ENVIO é dublado: o que se mede é a FRASE que saiu.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const enviar = vi.fn();
@@ -49,10 +28,6 @@ let leituraDoClienteFalha = false;
 /** Os filtros da leitura da ÚLTIMA MENSAGEM DO CLIENTE (a nova), na ordem. */
 let filtrosDaUltima: Array<[string, unknown]> = [];
 
-/**
- * Cliente supabase-js de mentira. `messages` responde as DUAS leituras: as falas
- * da IA (guarda 1 — a IA precisa ter falado) e a última mensagem do cliente.
- */
 function banco() {
   return {
     from(tabela: string) {

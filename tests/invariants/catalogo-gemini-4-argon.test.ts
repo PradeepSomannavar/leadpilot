@@ -1,14 +1,3 @@
-/**
- * O Gemini 4 Argon (migration 0703) chega a quem instala e a quem atualiza.
- *
- * Roda contra o Postgres efêmero nascido do `baseline.sql`. Fica em arquivo
- * próprio porque `catalogo-de-modelos.test.ts` é invariante congelado.
- *
- * A procedência importa pelo mesmo motivo escrito lá: `test-db.sh` aplica o
- * baseline duas vezes, e o backfill da 0068 cura um preço que faltou. Só o
- * `notes` começando com `catálogo` prova que o preço veio do apêndice — que é
- * o que a instalação fresca, de passada única, recebe.
- */
 import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";

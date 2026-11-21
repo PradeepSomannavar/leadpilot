@@ -1,27 +1,3 @@
-/**
- * O PADRÃO DO CAMPO (#2730) — a régua ÚNICA que o formulário, a API e a
- * gravação pela IA compartilham.
- *
- * A issue pede `"padrao"` + `"mensagem_padrao"` num campo personalizado, com a
- * mesma regra nos três pontos. Se cada ponto fizer sua própria conta, os três
- * divergem no dia em que a regra mudar — então a conta é UMA função pura, aqui,
- * e os três só a chamam.
- *
- * Os casos que este arquivo mede são os seis critérios da issue:
- *
- *  1. sem `padrao` o campo continua LIVRE (o valor de hoje passa byte a byte);
- *  2. valor que casa passa; valor que não casa é recusado com o MOTIVO, e a
- *     frase que o usuário vê é a DO CAMPO (`mensagem_padrao`);
- *  3. regex inválida configurada fecha a porta de forma legível — não lança,
- *     não derruba o form e NÃO vira "aceita tudo": um regex quebrado jamais é
- *     interpretado como se casasse com qualquer coisa;
- *  4. `padrao` em branco também fecha: `new RegExp("")` casa com tudo, e é
- *     exatamente o "aceita tudo silencioso" que a issue descarta;
- *  5. valor em branco continua livre — obrigatoriedade é OUTRA régua
- *     (`obrigatorio_em`, issue #1536), não a do formato;
- *  6. não é texto (objeto, lista) a porta fecha: formato de texto não se cumpre
- *     com estrutura.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -60,9 +36,6 @@ describe("validaPadraoDoCampo — sem padrão, o campo é o de sempre", () => {
   it("o exemplo da issue: `2,9` casa, `dois` e `123` não casam", () => {
     expect(validaPadraoDoCampo(IDADES, "2,9")).toEqual({ ok: true });
     expect(validaPadraoDoCampo(IDADES, "2")).toEqual({ ok: true });
-    // `1,2,3,4` CASA, e é bom saber: cada segmento tem até 2 dígitos e o `*`
-    // deixa passar quantos forem. Quem cai fora é o número de 3 dígitos, o
-    // texto e o espaço nas pontas.
     expect(validaPadraoDoCampo(IDADES, "1,2,3,4")).toEqual({ ok: true });
     expect(validaPadraoDoCampo(IDADES, "123")).toEqual({ ok: false, motivo: "fora_do_padrao" });
     expect(validaPadraoDoCampo(IDADES, "dois")).toEqual({ ok: false, motivo: "fora_do_padrao" });

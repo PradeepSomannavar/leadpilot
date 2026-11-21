@@ -4,18 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { BoardData } from "@/lib/kanban/types";
 
-/**
- * O DEEP LINK DO QUADRO: `?lead=` LEVA O CARD CERTO (issue #3004).
- *
- * O painel do Inbox ganhou o atalho "Abrir no funil" (#3004) que aponta para
- * `/app/pipelines/<id>?lead=<id>`. Este caso prende o outro lado do contrato: o
- * quadro resolve esse parâmetro para o negócio certo e o abre no ESTADO em que
- * ele está (a etapa), em vez de deixar a pessoa num quadro genérico procurando
- * o card — que era exatamente o trabalho que a issue pediu para eliminar.
- *
- * Dois negócios no quadro de propósito: com um só, "abriu algum dossiê" passaria
- * mesmo se o parâmetro fosse ignorado e o primeiro card abrisse por acaso.
- */
 const capturado = vi.hoisted(() => ({
   dossies: [] as Array<{ leadId: string; stageName: string; pipelineId: string }>,
 }));

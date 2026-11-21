@@ -70,12 +70,6 @@ describe("CSS personalizado da instalação", () => {
     expect(resultado.declaracoes).toBe(3);
   });
 
-  /**
-   * A trava da exfiltração. Quem segura o `url()` não é o filtro de funções, é
-   * a lista de propriedades: nenhuma aceita `<image>` ou `<url>`. Este caso
-   * reprova QUALQUER ampliação até alguém responder, para a propriedade nova,
-   * "ela aceita imagem ou URL?" — e atualizar a lista revisada abaixo.
-   */
   it("a lista de propriedades só cresce depois de revista contra <image> e <url>", () => {
     const LISTA_REVISADA = [
       "background-color", "border-bottom-color", "border-bottom-left-radius",

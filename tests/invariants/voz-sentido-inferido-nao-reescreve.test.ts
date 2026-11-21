@@ -1,18 +1,3 @@
-/**
- * O SENTIDO INFERIDO NÃO REESCREVE A LIGAÇÃO QUE JÁ EXISTE — contra Postgres.
- *
- * A ponte infere o sentido de um `call-status` sem `direction` pelo dono
- * (`lib/wacalls/events-bridge.ts`): com dono, feita; sem dono, recebida. Isso
- * só pode valer no INSERT. Uma ligação RECEBIDA nasce sem dono, alguém a
- * atende pelo CRM, e o `call-status` seguinte chega COM dono e ainda sem
- * `direction` — se o conflito aceitasse o inferido, toda recebida atendida
- * pelo CRM viraria "feita": o histórico mentiria o sentido, e a que terminasse
- * sem `connected` depois de ganhar dono deixaria de abrir "Chamada perdida".
- *
- * `voz-sentido-da-ligacao.test.ts` não prendia esta regra: trocar o `case`
- * do conflito por `direction = excluded.direction` passava em tudo. Arquivo
- * próprio porque aquele já está congelado pelo pre-commit.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

@@ -1,17 +1,3 @@
-/**
- * O FECHO DO NEGÓCIO CHEGA AO FINANCEIRO (#3602, fatias 3 e 4).
- *
- * `moveLeadHandler` é o escritor de etapa de tudo que NÃO é o arrasto (MCP
- * `crm_move_lead_stage`, automações, lote, IA). Este teste prende o FIO: ao
- * entrar numa etapa `is_won` com `recurring_value_cents` declarado, a função do
- * molde é chamada UMA vez com o negócio, o valor e o `created_at`; ao entrar
- * numa etapa `is_lost`, a desativação é chamada. Sem valor, sem chamada — e a
- * reordenação dentro da mesma etapa nunca chama nada.
- *
- * A regra do molde em si (valor, dia, idempotência, conta, módulo) é medida em
- * `lib/financeiro/recorrencia-do-negocio.test.ts`; aqui se mede que o handler
- * liga o fio e que uma falha do financeiro NÃO derruba o movimento.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({

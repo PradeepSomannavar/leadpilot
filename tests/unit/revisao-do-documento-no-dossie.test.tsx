@@ -5,27 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LeadDossier } from "@/components/kanban/LeadDossier";
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * A REVISÃO DO DOCUMENTO É ALCANÇÁVEL NA TELA DO CARD (#3316).
- *
- * ─── O defeito que este arquivo mede ───────────────────────────────────────
- *
- * O #3415 entregou `GET`/`POST /api/v1/leads/[id]/field-proposals` com teste de
- * rota verde e NENHUM consumidor: nenhuma tela montava o componente, então a
- * pessoa que anexava o voucher não tinha como decidir nada. O mantenedor
- * chamou isso pelo nome — "a lista/decisão foi entregue como API sem consumidor
- * na tela".
- *
- * ─── Por que este teste é o discriminante, e não o do componente ───────────
- *
- * `RevisaoDoDocumento.test.tsx` prova que o componente FUNCIONA. Se ele for
- * arrancado do dossiê — a regressão exata que fechou o #3415 —, aquele arquivo
- * continua verde. Aqui o dossiê REAL é montado (com as peças vizinhas
- * substituídas por marcadores, como no teste de ordem das seções) e o que se
- * cobra é que a proposta lida no documento chegue ao DOM DO CARD: se a linha
- * `<RevisaoDoDocumento …>` sair de `LeadDossier.tsx`, este teste fica vermelho.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
@@ -49,11 +28,6 @@ vi.mock("@/components/kanban/ContatoDoNegocio", () => ({ ContatoDoNegocio: () =>
 vi.mock("@/components/kanban/TarefasDoNegocio", () => ({ TarefasDoNegocio: () => null }));
 vi.mock("@/components/kanban/PropostasDoNegocio", () => ({ PropostasDoNegocio: () => null }));
 vi.mock("@/components/kanban/ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
-// O dossiê lê as pessoas relacionadas para decidir se a seção dos números
-// existe (#3669), e o hook é react-query; este arquivo não monta
-// `QueryClientProvider`. Lista vazia = negócio de um número só, a seção não
-// entra (ela tem teste próprio, `dossie-dos-numeros.test.tsx`). Mesmo dublê de
-// `components/kanban/LeadDossier.test.tsx`.
 vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
   chaveDosContatosRelacionados: (leadId: string | null) => ["contatos-relacionados", leadId],
   useContatosRelacionados: () => ({ data: { data: [] }, isLoading: false, isError: false }),

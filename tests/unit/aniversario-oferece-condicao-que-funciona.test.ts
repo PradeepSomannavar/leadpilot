@@ -1,46 +1,3 @@
-/**
- * A CONDIÇÃO QUE A TELA OFERECE PARA O ANIVERSÁRIO CASA DE VERDADE.
- *
- * ## O defeito de que esta cerca é irmã
- *
- * O PR #784 deixou um defeito exatamente com esta forma, consertado por
- * `tests/unit/agenda-gatilho-leva-o-tipo-real.test.ts`: o editor de regras
- * oferecia "Tipo de atendimento contém …" para os quatro gatilhos de agenda, e
- * três dos quatro emissores mandavam `nomeDoTipo: "Agendamento"` cravado. A
- * condição existia na tela, era salva, e NUNCA casava. Controle decorativo é
- * pior que controle ausente: a pessoa acredita que configurou.
- *
- * O gatilho `contact.birthday` acrescenta uma oferta da mesma forma — o
- * `RuleEditor` promete, para ele, "Tags do contato contém …" e "Nome do contato
- * contém …" (`CONTACT_FIELDS`). Esta cerca responde à pergunta que a triagem do
- * #784 obriga a fazer: *o aniversário repete o padrão?*
- *
- * ## Onde a sonda olha — no EFEITO, e pelas peças REAIS
- *
- * Não reimplementa o contexto. Roda o `buildContext` de verdade
- * (`lib/automation/engine.ts`) sobre a linha de `event_log` que o cron
- * `contact-birthdays` realmente emite, e depois passa a condição pelo
- * `evaluateConditions` de verdade (`lib/automation/conditions.ts`) — o mesmo par
- * que o motor usa em produção. Uma sonda que montasse o contexto à mão provaria
- * só que eu sei escrever um objeto.
- *
- * ## As três maneiras de o aniversário ficar decorativo
- *
- *  1. o cron emite `entity_kind` que não é `contact` → `buildContext` cai fora
- *     do ramo e `context.contact` nunca existe;
- *  2. `ENTIDADE_ESPERADA_POR_GATILHO["contact.birthday"]` diverge do que o cron
- *     emite → o motor DESCARTA o evento antes de avaliar qualquer condição;
- *  3. o campo oferecido aponta para um caminho que o contexto não tem
- *     (`contact.nome` em vez de `contact.name`, por exemplo).
- *
- * As três estão medidas. E os campos NÃO são digitados aqui: saem lidos do
- * próprio `RuleEditor.tsx`, senão a cerca mede a minha cópia deles em vez de
- * medir a tela.
- *
- * ## Comando
- *
- *     npx vitest run tests/unit/aniversario-oferece-condicao-que-funciona.test.ts
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -70,11 +27,6 @@ const LINHA_DO_CONTATO = {
   birthday_md: 914,
 };
 
-/**
- * Dublê mínimo do admin client: responde `contacts` e mais nada. Qualquer outra
- * tabela devolve `null`, então um `buildContext` que fosse buscar noutro lugar
- * apareceria como contexto vazio em vez de passar despercebido.
- */
 function cliente(linha: Record<string, unknown> | null): SupabaseClient {
   return {
     from: (tabela: string) => ({
@@ -93,14 +45,6 @@ function cliente(linha: Record<string, unknown> | null): SupabaseClient {
 
 const CRON = path.join(process.cwd(), "app/api/v1/cron/contact-birthdays/route.ts");
 
-/**
- * O `p_entity_kind` que o cron REALMENTE passa ao `emit_event`, lido da fonte.
- *
- * Digitar `"contact"` aqui mediria a minha cópia do cron, não o cron: se alguém
- * trocar o que ele emite, o dublê continuaria montando o evento certo e a cerca
- * ficaria verde sobre um sistema quebrado. Lendo, a ponta do emissor entra na
- * medição.
- */
 function entidadeQueOCronEmite(): string | null {
   const m = /p_entity_kind:\s*"([^"]+)"/.exec(readFileSync(CRON, "utf8"));
   return m === null ? null : m[1]!;
@@ -112,10 +56,6 @@ function gatilhoQueOCronEmite(): string | null {
   return m === null ? null : m[1]!;
 }
 
-/**
- * A linha que o cron `app/api/v1/cron/contact-birthdays/route.ts` emite, campo
- * por campo como ele chama `emit_event` — com o tipo e a entidade LIDOS dele.
- */
 function eventoDeAniversario(): EventRow {
   return {
     id: "11111111-0000-4000-8000-000000000001",
@@ -163,9 +103,6 @@ describe("o gatilho de aniversário não oferece condição decorativa", () => {
   });
 
   it("⭐ o cron emite o gatilho que a tela deixa escolher", () => {
-    // O outro lado do mesmo par: um cron que emitisse `contact.aniversario`
-    // produziria eventos que regra nenhuma assina — e o handler, que assina
-    // `[...TRIGGER_EVENTS]`, nem seria chamado.
     expect(
       gatilhoQueOCronEmite(),
       "o cron emite um event_type que não está entre os gatilhos oferecidos: o evento nasce e nenhum handler o assina",
@@ -184,9 +121,6 @@ describe("o gatilho de aniversário não oferece condição decorativa", () => {
   it("⭐ TODO campo oferecido para o aniversário chega a algum valor no contexto real", async () => {
     const contexto = await buildContext(cliente(LINHA_DO_CONTATO), eventoDeAniversario());
 
-    // `resolveField` é o mesmo resolvedor que o avaliador usa. Campo que não
-    // resolve devolve `undefined` — e, pelo contrato de `matches`, uma condição
-    // sobre ele é sempre falsa: decorativa.
     const mortos = camposOferecidosParaOAniversario().filter(
       (campo) => resolveField(contexto, campo) === undefined,
     );
@@ -227,9 +161,6 @@ describe("o gatilho de aniversário não oferece condição decorativa", () => {
   });
 
   it("contato apagado entre o cron e o motor não derruba a avaliação", async () => {
-    // O cron emite e o evento é consumido depois; nesse meio o contato pode ter
-    // sumido. O contrato do avaliador é "campo ausente = condição falsa, nunca
-    // erro" — a regra não roda, e ninguém explode.
     const contexto = await buildContext(cliente(null), eventoDeAniversario());
 
     expect(contexto.contact).toBeUndefined();

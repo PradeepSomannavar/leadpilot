@@ -1,8 +1,3 @@
-/**
- * O caso irmão de `promessas-evidencias-no-turno.test.ts`, em arquivo próprio
- * porque invariante existente é congelado (hook de pre-commit). As funções
- * `deps` e `kb` são cópia das de lá: a única diferença é o tipo da fonte.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { createClient } from "@supabase/supabase-js";

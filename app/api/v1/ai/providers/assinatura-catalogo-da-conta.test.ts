@@ -1,15 +1,3 @@
-/**
- * PUT/PATCH /api/v1/ai/providers com a assinatura do ChatGPT — o catálogo é o
- * DA CONTA, não o `ai_models` global (#2931).
- *
- * Os modelos da assinatura não entram em `ai_models`: antes do #2931 todo PUT
- * da assinatura saía como "modelo desconhecido" (grava, com aviso). Agora a rota
- * consulta a lista da conta conectada e reconhece o modelo que está nela.
- *
- * E a consulta é rede: ela pode falhar (401/403, timeout). Essa falha NÃO pode
- * derrubar a gravação com um 500 cru — degrada para o caminho que já existia
- * (grava, com o aviso de que não deu para verificar).
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

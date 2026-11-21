@@ -1,12 +1,3 @@
-/**
- * A FALTA DO E-MAIL DA FICHA NÃO DERRUBA A SINCRONIZAÇÃO.
- *
- * `reconcileAppointment` passou a ler `contacts.email` para o convite do
- * Google. Os invariantes montam o cliente só com `rpc` — sem `.from` — e a
- * leitura estourava ANTES de publicar o evento: o catch devolvia `"failed"`
- * e o Meet nunca nascia. Lead sem e-mail (WhatsApp) é o caso comum; stub de
- * teste sem tabela, também. Os dois devolvem null. Quem sincroniza segue.
- */
 import { describe, expect, it } from "vitest";
 
 import { emailDoContato } from "@/lib/agenda/google/sync-executor";

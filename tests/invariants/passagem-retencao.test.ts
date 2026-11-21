@@ -1,26 +1,3 @@
-/**
- * O EXPURGO DA PASSAGEM TEM PISO E TEM LIMITE — migration 0291.
- *
- * ## O que este arquivo mede que o estático não mede
- *
- * `tests/unit/retencao-todo-piso-tem-dono.test.ts` casa o par do TypeScript com
- * o TEXTO `greatest(coalesce(p_retencao_dias, 1825), 90)` dentro do corpo da
- * função no `baseline.sql`. É prova de SÍMBOLO: ela não distingue um piso que
- * está escrito de um piso que está escrito e IGNORADO — bastaria usar
- * `p_retencao_dias` cru na cláusula `where` logo abaixo para o texto continuar
- * lá e o piso não valer para nada.
- *
- * Aqui a função REAL roda contra linhas REAIS, e o que se mede é quem sobrou.
- *
- * ## A guarda que só esta tabela tem
- *
- * `fn_expurgar_passagens_vencidas` só apaga linha com `reconhecido_em is not
- * null`. Uma passagem em aberto é uma pessoa esperando resposta que ninguém
- * assumiu: apagá-la por idade seria o expurgo virando esquecedor de pendência, e
- * o único registro de que alguém ficou sem resposta sumiria junto. É a diferença
- * entre esta função e as outras cinco do cron, e por isso ela tem caso próprio —
- * com a recíproca ao lado, senão uma função que nunca apagasse nada passaria.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
@@ -96,10 +73,6 @@ describe("0291 — fn_expurgar_passagens_vencidas", () => {
   });
 
   it("PASSAGEM NÃO RECONHECIDA NUNCA É APAGADA, em nenhuma idade", () => {
-    // A guarda que só esta função tem. Dez anos de idade, o dobro da retenção
-    // pedida — e ela fica, porque ninguém assumiu aquele atendimento. Sem esta
-    // linha no `where`, o expurgo apagaria a única evidência de que alguém falou
-    // com a empresa e não recebeu resposta.
     semear(4, 3650, false);
     expect(
       valor(`select public.fn_expurgar_passagens_vencidas(90, 1000)`),
@@ -110,9 +83,6 @@ describe("0291 — fn_expurgar_passagens_vencidas", () => {
 
   it("O PISO VALE PARA QUEM CHAMA: pedir 1 dia não apaga o que tem 30", () => {
     semear(2, 30, true);
-    // 30 dias já passou de 1 e não passou de 90 — com o piso ignorado, as duas
-    // sairiam. É a única medição que distingue "o piso está escrito" de "o piso
-    // está em vigor".
     expect(
       valor(`select public.fn_expurgar_passagens_vencidas(1, 1000)`),
       "o piso de 90 dias foi ignorado — o knob do operador virou apagador de rastro recente",
@@ -121,18 +91,12 @@ describe("0291 — fn_expurgar_passagens_vencidas", () => {
   });
 
   it("o piso NÃO impede o expurgo legítimo (a recíproca)", () => {
-    // Sem este caso, uma função que nunca apagasse nada passaria nos dois
-    // anteriores. O que se quer é o piso elevando o número do operador, não o
-    // expurgo morto.
     semear(2, 120, true);
     expect(valor(`select public.fn_expurgar_passagens_vencidas(1, 1000)`)).toBe(2);
     expect(quantasRestam()).toBe(0);
   });
 
   it("o LOTE é respeitado — o cron drena em rodadas, não de uma vez", () => {
-    // Um DELETE grande num banco de cliente trava a tabela, e o tempo do lock
-    // cresce com o backlog. O laço de `app/api/v1/cron/data-retention` conta com
-    // o lote incompleto para saber que a ponta velha acabou.
     semear(5, 2000, true);
     expect(valor(`select public.fn_expurgar_passagens_vencidas(1825, 2)`)).toBe(2);
     expect(quantasRestam()).toBe(3);
@@ -142,10 +106,6 @@ describe("0291 — fn_expurgar_passagens_vencidas", () => {
   });
 
   it("`anon` e `authenticated` NÃO executam a função", () => {
-    // Função nova em `public` nasce EXPOSTA pelas DUAS origens (o
-    // `ALTER DEFAULT PRIVILEGES … TO anon` do baseline e o grant implícito a
-    // PUBLIC). Um expurgo alcançável pela anon key — que vai para o browser —
-    // seria um apagador de rastro à disposição de qualquer visitante.
     const permissoes = sql(`
       select coalesce(string_agg(grantee, ',' order by grantee), '<nenhum>')
         from information_schema.role_routine_grants

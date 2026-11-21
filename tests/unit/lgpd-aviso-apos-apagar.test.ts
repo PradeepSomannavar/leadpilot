@@ -1,22 +1,3 @@
-/**
- * O AVISO DO ART. 12.º SAI DEPOIS DE APAGAR, E NUNCA DERRUBA O PEDIDO (#2342).
- *
- * ─── A ordem é o coração, e é medida ─────────────────────────────────────────────────────────
- *
- * O passo 1 da cascata zera `contacts.email`; a norma manda avisar DEPOIS do apagamento. O
- * worker lê o endereço enquanto ele ainda existe, roda a cascata e só então chama
- * `avisarTitularAposApagamento`. Inverter a ordem produz o pior resultado possível: pedido
- * cumprido, titular sem aviso, e nenhum erro em lugar nenhum. Por isso a ordem é asserção de
- * texto aqui — o worker inteiro roda no Postgres efêmero, mas a sequência das chamadas não
- * depende de banco nenhum.
- *
- * ─── O aviso é BEST-EFFORT, e o arquivo mede que é mesmo ─────────────────────────────────────
- *
- * O que o titular tem direito é ter os dados apagados. Transporte fora do ar vira
- * `{enviado: false, motivo}` + `logger.warn`, e o pedido segue `completed` — derrubar o SLA
- * por causa de um e-mail trocaria um direito exercido por uma falha. E o endereço do titular
- * NÃO entra no log (L-08: nada de PII em log).
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -42,9 +23,6 @@ vi.mock("@/lib/branding/saida", async (orig) => ({
 }));
 vi.mock("@/lib/legal/perfil-do-pais", async (orig) => {
   const real = await orig<typeof import("@/lib/legal/perfil-do-pais")>();
-  // Portugal: é o país para quem o aviso existe (decisão de 2026-10-16). A
-  // guarda do BR mora no WORKER, e tem caso próprio em
-  // `tests/invariants/lgpd-aviso-do-artigo-12-so-fora-do-brasil.test.ts`.
   return { ...real, perfilDaOrganizacao: vi.fn(async (): Promise<PerfilDoPais> => real.perfilDoPais("PT")) };
 });
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
@@ -148,10 +126,6 @@ describe("a ordem no worker: ler o endereço ANTES de apagar, avisar DEPOIS", ()
   });
 
   it("o worker pergunta o PAÍS antes de decidir o envio — e é aqui que a guarda mora", () => {
-    // Sabotagem escrita como asserção: apagar esta linha devolve o aviso ao
-    // Brasil, e o caso do lado brasileiro
-    // (`tests/invariants/lgpd-aviso-do-artigo-12-so-fora-do-brasil.test.ts`)
-    // fica vermelho.
     expect(fonte).toContain("const avisaTitular = exclusaoForaDoBrasil(req.request_type, perfil.codigo);");
   });
 });

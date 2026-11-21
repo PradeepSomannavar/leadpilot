@@ -1,21 +1,3 @@
-/**
- * Os TRÊS caminhos que ainda olhavam só a janela de DISPARO agora tratam o
- * envio pelo TIPO (#1985, follow-up do #1984).
- *
- * O #1984 separou a janela de RESPOSTA (`channel_knobs.resposta_*`) da de
- * DISPARO (`window_*`). Coluna vazia herda a de disparo, coluna a coluna
- * (`effectiveKnobs`/`loadChannelKnobs`). O motor já decidia por tipo; três
- * consumidores seguiam lendo só `window_*`:
- *
- *   1. a rota de retenção (`app/api/v1/conversations/[id]/retention/route.ts`);
- *   2. o aviso de escalação (`lib/agent-engine/agent/aviso-de-escalacao.ts`);
- *   3. o envio de resposta aprovada (`lib/agent-engine/agent/approved-reply.ts`).
- *
- * Cada bloco prova que o caminho decide pela janela de RESPOSTA quando o envio
- * é uma resposta. Com a janela de resposta aberta (0h-24h) e a de disparo
- * fechada a 3h, o caminho tem de deixar sair / mostrar como desbloqueada a
- * resposta — nunca a tratar pela janela de disparo fechada.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,10 +14,6 @@ vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({
   recordSend: vi.fn(),
 }));
 
-// ---------------------------------------------------------------------------
-// 1. Rota de retenção — usa a janela de RESPOSTA para o "aberta agora".
-// ---------------------------------------------------------------------------
-// `orgAtivaDaApi` REAL (sobre o `orgAtivaSemPortao` mockado): é ela que decide o 403 da org suspensa.
 vi.mock("@/lib/auth/require-role", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   requireRole: vi.fn(),
@@ -128,9 +106,6 @@ describe("retenção: o 'aberta agora' usa a janela da RESPOSTA", () => {
   });
 
   it("resposta retida por outside_window FICA quando a janela de RESPOSTA fechou, mesmo com a de disparo aberta", async () => {
-    // Resposta [0-6] fecha às 11h; disparo [7-22] continua aberto. Se a rota
-    // usasse window_*, reportaria "resolvida"; como ela usa a janela de RESPOSTA,
-    // o aviso fica — prova que o discriminador é a janela de resposta, não a de disparo.
     vi.useFakeTimers({ now: new Date("2026-09-20T14:00:00Z"), toFake: ["Date"] }); // 11h em São Paulo
     const { retentions: r } = await retencoes({
       channel_knobs: {
@@ -149,10 +124,6 @@ describe("retenção: o 'aberta agora' usa a janela da RESPOSTA", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 1b. O TIPO do envio (#2112, coluna `before_send_traces.tipo_envio`) — cada
-//     veto é julgado pela janela do SEU tipo, não sempre pela de resposta.
-// ---------------------------------------------------------------------------
 describe("retenção: o tipo do envio decide qual janela avalia", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -161,9 +132,6 @@ describe("retenção: o tipo do envio decide qual janela avalia", () => {
   });
 
   it("disparo retido às 3h NÃO é resolvido pela janela de RESPOSTA aberta", async () => {
-    // Resposta 0-24 aberta às 3h; disparo 7-22 fechado. O trace sem tipo (caso
-    // de cima) some; o MESMO veto com `tipo_envio: 'disparo'` fica — era tratado
-    // como resposta e o aviso dizia "resolvida" sobre um disparo ainda preso.
     vi.useFakeTimers({ now: new Date("2026-09-20T06:00:00Z"), toFake: ["Date"] }); // 03h São Paulo
     const { retentions: r, context } = await retencoes({
       ...JANELAS,
@@ -228,9 +196,6 @@ describe("retenção: o tipo do envio decide qual janela avalia", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 2. Aviso de escalação — repassa `resposta: true` à cadeia.
-// ---------------------------------------------------------------------------
 vi.mock("@/lib/escalacao/disponibilidade", () => ({
   expectativaDeAtendimento: vi.fn(async () => ({ quem: null, frase: "" })),
 }));
@@ -272,9 +237,6 @@ describe("aviso de escalação: envia como RESPOSTA quando quem pediu escreveu",
   });
 });
 
-// ---------------------------------------------------------------------------
-// 3. Resposta aprovada — repassa `resposta: true` à cadeia.
-// ---------------------------------------------------------------------------
 vi.mock("@/lib/agent-engine/edge/crm/send-ledger", () => ({
   reconcileAcceptedSend: vi.fn(async () => false),
 }));

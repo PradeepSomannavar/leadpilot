@@ -1,14 +1,3 @@
-/**
- * A geometria do QUADRO POR PROFISSIONAL (#4186), sem DOM.
- *
- * O componente só desenha o que sai daqui; se a conta errar, a tela erra em
- * silêncio — um compromisso começa uma coluna antes, dois carros no mesmo
- * horário viram um, um horário livre aparece na coluna errada. Cada caso abaixo
- * é um desses defeitos possíveis, medido pela saída da função.
- *
- * Fuso fixo de São Paulo (UTC-3, sem horário de verão desde 2019): os instantes
- * dos casos são escritos com o offset explícito para a conta ser legível.
- */
 import { describe, expect, it } from "vitest";
 
 import {

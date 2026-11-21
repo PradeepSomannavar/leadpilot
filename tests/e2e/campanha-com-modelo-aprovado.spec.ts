@@ -1,25 +1,3 @@
-/**
- * CAMPANHA PELO NÚMERO OFICIAL, COM MODELO APROVADO (#1330, fatia 4; migration 0710).
- *
- * Pela tela, como quem opera faria: escolhe o número oficial, o campo de texto
- * dá lugar aos modelos aprovados daquele número; escolhe o modelo, diz de onde
- * sai cada variável, vê a prévia; conta o público (quem não tem o dado fica de
- * fora, com o motivo); salva, prepara a lista e confere o detalhe.
- *
- * O ENVIO de teste só roda com o servidor apontado para um dublê do provedor
- * intermediado — é ambiente do `next start`, não da spec, e por isso esse caso
- * pula no CI (o resto roda). Para rodá-lo local:
- *
- *   ZERNIO_API_BASE_URL=http://127.0.0.1:3997 ZERNIO_ACCOUNT_ID=ACC-E2E-CAMPANHA \
- *   ZERNIO_API_KEY=sk_e2e pnpm playwright test tests/e2e/campanha-com-modelo-aprovado.spec.ts
- *
- * O dublê recebe o pedido e a spec confere o que chegou: o nome e o idioma do
- * modelo, a lista de valores na ordem do contrato e a imagem do cabeçalho.
- *
- * ENVIO RÁPIDO (migration 0711): o número oficial oferece "Rápido" no ritmo; a
- * confirmação diz em quantos minutos sai; e — com o dublê — UMA rodada do cron
- * manda a lista inteira, cada um com o próprio nome, e conclui a campanha.
- */
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
@@ -67,18 +45,8 @@ const COMPONENTES = [
 const recebidos: { metodo: string; caminho: string; corpo: Record<string, unknown> | null }[] = [];
 let servidor: http.Server | null = null;
 
-/**
- * O broadcast que o dublê guarda: os telefones recebidos e o estado (migration
- * 0712). Como no provedor, os telefones só crescem: sair da lista exige apagar o
- * rascunho. `recusarOEnvio` faz o `send` recusar uma vez, com os telefones já lá.
- */
 const transmissao = { id: TRANSMISSAO, criadas: 0, telefones: [] as string[], estado: "draft", recusarOEnvio: false };
 
-/**
- * As respostas de broadcast seguem a especificação publicada do provedor e a
- * prova real de 16/10/2026 (`profileId` é objeto; o relatório traz
- * `platformIdentifier` só com dígitos).
- */
 function respostaDeBroadcast(metodo: string, caminho: string, corpo: Record<string, unknown> | null): unknown {
   if (metodo === "GET" && caminho === "/v1/accounts") {
     return { accounts: [{ _id: CONTA, profileId: { _id: "PERFIL-E2E", name: "Perfil E2E" } }] };

@@ -11,18 +11,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-/**
- * AS ROTAS DE `/api/v1/admin` DIZEM `mfa_required` A QUEM TEM FATOR E NÃO O PROVOU.
- *
- * O guarda (`requirePlatformAdmin`) pede a prova a quem tem fator cadastrado,
- * com a política da plataforma ligada ou não — a mesma regra de `mfaEmDivida`.
- * Na tela isso é o redirect ao desafio; na rota, o 403 `mfa_required` que a
- * escrita já devolvia. Leitura e escrita respondem o mesmo código, e quem não é
- * platform admin segue com `forbidden`.
- *
- * Executa as rotas REAIS com o guarda e o `redirect()` do Next reais; o que
- * varia é o que o Supabase responde sobre a pessoa e a sessão.
- */
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 // O `x-pathname` que o `proxy.ts` grava; o guarda monta dele o `next` do desafio.
 const cabecalho = vi.hoisted(() => ({ caminho: "/admin" }));
@@ -128,12 +116,6 @@ describe("os outros lados", () => {
   });
 });
 
-/**
- * Toda rota que chama o guarda dentro de um `try` traduz o que ele lança pela
- * recusa nomeada (`falhaDaEscritaDePlatformAdmin` ou `instanceof
- * EscritaDePlatformAdminNegada`). Um `catch { fail("forbidden") }` engolia o
- * `mfa_required` e devolvia `forbidden`.
- */
 describe("cerca: o catch do guarda não engole a recusa nomeada", () => {
   const GUARDAS = new Set(["requirePlatformAdmin", "requirePlatformAdminEscrita"]);
   const TRADUTORES = new Set(["falhaDaEscritaDePlatformAdmin", "EscritaDePlatformAdminNegada"]);

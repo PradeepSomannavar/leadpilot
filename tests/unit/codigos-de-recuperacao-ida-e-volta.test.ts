@@ -1,15 +1,3 @@
-/**
- * Código de recuperação, ida e volta: o que `regenerateRecoveryCodes` grava é o
- * que `useRecoveryCode` encontra quando a pessoa digita o código.
- *
- * O defeito que este arquivo vigia não está em nenhuma das duas ações sozinha:
- * está no caminho entre elas. A gravação manda o hash no corpo JSON do insert e
- * a busca manda o hash na URL do filtro — e cada uma serializa o valor do seu
- * jeito. Por isso o client aqui é o `@supabase/supabase-js` de verdade (é ele
- * quem serializa) e só a resposta do servidor é dublê: um PostgREST mínimo que
- * converte o valor recebido para `bytea` pela regra de entrada do Postgres
- * (`\x` + hex, ou formato escape) e compara BYTES, como o banco compara.
- */
 import { createHash, createHmac } from "node:crypto";
 
 import { createClient as createSupabaseJs } from "@supabase/supabase-js";
@@ -162,9 +150,6 @@ describe("código de recuperação: gerar e usar", () => {
     expect(banco.linhas.every((l) => l.used_at === null)).toBe(true);
   });
 
-  // Linhas gravadas antes desta versão — o texto JSON do Buffer, que era o que
-  // a gravação produzia, ou qualquer digest calculável sem o segredo da
-  // instalação — não passam a valer.
   it.each([
     ["o texto JSON do Buffer (o que a versão anterior gravava)", (c: string) => Buffer.from(JSON.stringify(createHash("sha256").update(c).digest()), "utf8")],
     ["o sha256 cru do código", (c: string) => createHash("sha256").update(c).digest()],

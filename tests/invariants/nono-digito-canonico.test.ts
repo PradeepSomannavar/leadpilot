@@ -1,12 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * Celular BR com e sem o nono dígito é a MESMA pessoa.
- *
- * `+553284793302` (12) e `+5532984793302` (13) — o CRM grava a forma COM o 9
- * e reencontra a grafia antiga. Fixo não ganha 9.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

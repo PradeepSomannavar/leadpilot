@@ -3,19 +3,6 @@ import { describe, expect, it } from "vitest";
 import { lerPlanilha } from "@/lib/catalogo/planilha";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-/**
- * A PLANILHA QUE A LOJA JÁ TEM VIRA CATÁLOGO.
- *
- * Ela não vem no formato que a gente gostaria: cabeçalho com acento, preço em
- * quatro grafias, linha em branco no meio, coluna a mais que ninguém pediu.
- * Nada disso é erro de quem mandou — é o arquivo real, exportado do Excel em
- * português.
- *
- * O que NÃO se aceita em silêncio é o ambíguo. Preço ilegível vira linha
- * recusada COM o valor cru na mensagem, para a pessoa achar a célula. Um chute
- * aqui vira preço errado dito a um cliente três dias depois.
- */
-
 const planilha = (...linhas: string[]) => linhas.join("\n");
 
 describe("lê o arquivo que a loja exporta", () => {
@@ -49,9 +36,6 @@ describe("lê o arquivo que a loja exporta", () => {
   });
 
   it("cada produto carrega a LINHA de onde veio", () => {
-    // Sem isso, um erro que só o banco vê (constraint, código longo demais)
-    // seria relatado sem endereço — e quem importou 300 linhas não teria como
-    // achar a célula.
     const r = lerPlanilha(planilha("nome,preco", "iPhone 15,5499", "MacBook,9999"));
 
     if ("erro" in r) throw new Error(r.erro);
@@ -68,28 +52,6 @@ describe("lê o arquivo que a loja exporta", () => {
   });
 });
 
-/**
- * NOME LONGO NÃO PODE VIRAR O CÓDIGO DE OUTRO PRODUTO.
- *
- * ─── O defeito que este bloco guarda ────────────────────────────────────────
- *
- * Sem coluna `codigo`, o nome vira a identidade do produto, cortada em 60
- * caracteres. Nome de importado é longo e difere NO FIM — e é justamente o
- * sufixo (100 ml vs 200 ml, 128 vs 256 GB) que o corte comia: os dois produtos
- * chegavam com o MESMO código, e a segunda linha era recusada como "código
- * repetido na planilha (…)" citando um código que não existe em lugar nenhum da
- * planilha. O segundo produto simplesmente não entrava no catálogo.
- *
- * O corte também rodava ANTES de colapsar os espaços: nome cujo 60º caractere é
- * espaço saía com o código TERMINADO em espaço. O índice único do banco é sobre
- * o texto exato e o Zod da tela (`lib/schemas/produtos.ts`) faz `.trim()` —
- * editar o produto pela tela mudava a identidade dele, e a reimportação seguinte
- * criava uma SEGUNDA linha do mesmo produto: a duplicata que o cabeçalho da rota
- * de import promete impedir.
- *
- * Os dois casos usam o nome do achado da triagem de propósito: encurtado, ele
- * deixa de exercitar o corte, e as travas no meio dos testes avisam disso.
- */
 describe("nome longo demais para o código não vira o código de OUTRO produto", () => {
   const IMPORTADO = "Perfume Importado Masculino Amadeirado Frasco Grande Edicao Especial";
 
@@ -125,9 +87,6 @@ describe("nome longo demais para o código não vira o código de OUTRO produto"
   });
 
   it("reimportar a mesma planilha dá o MESMO código (atualiza em vez de duplicar)", () => {
-    // Par do "não faça": uma assinatura vinda de relógio ou sorteio passaria no
-    // teste de colisão e quebraria a reimportação, que é o gesto da loja quando
-    // o preço muda.
     const linha = `${IMPORTADO} 100ml,89,90`;
     const primeira = lerPlanilha(planilha("nome,preco", linha));
     const segunda = lerPlanilha(planilha("nome,preco", linha));
@@ -190,14 +149,6 @@ describe("recusa o que não dá para ler — e diz onde", () => {
   });
 });
 
-/**
- * "IP15" E "ip15" SÃO O MESMO PRODUTO (#482, decisão do mantenedor de 22/09/2026).
- *
- * A busca do agente ignora a caixa (`normalizar()` em `lib/catalogo/busca.ts`):
- * duas linhas que só diferem nela virariam um produto com dois preços na
- * conversa. A planilha recusa a segunda — e, como a diferença não salta aos
- * olhos, a mensagem diz com qual linha ela colide e como estava escrita lá.
- */
 describe("o código não diferencia maiúsculas", () => {
   it("IP15 e ip15 na mesma planilha: a segunda linha é recusada citando a primeira", () => {
     const r = lerPlanilha(

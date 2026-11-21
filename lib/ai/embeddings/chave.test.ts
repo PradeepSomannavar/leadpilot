@@ -19,9 +19,6 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/env", () => ({ env: state.env }));
 vi.mock("@/lib/ai/gateway", () => ({ OPENROUTER_BASE_URL: "https://openrouter.ai/api/v1" }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
-// A chamada de rede do AI SDK é a única parte dublada do caminho da pergunta:
-// resolvedor, `embedText` e `buscarConhecimento` rodam de verdade no cenário
-// da família gravada, lá embaixo.
 vi.mock("ai", () => ({
   embed: async () => ({ embedding: Array.from({ length: 1536 }, () => 0.01), usage: { tokens: 1 } }),
 }));
@@ -154,9 +151,6 @@ describe("resolverChaveDeEmbedding", () => {
     });
   });
 
-  // A chave OpenRouter da organização costuma estar ali para a CONVERSA. Se ela
-  // passasse na frente da OpenAI ou do gateway da instalação, a atualização
-  // trocaria em silêncio o fornecedor de quem já indexava.
   it("OPENAI_API_KEY da instalação vence a credencial OpenRouter da organização", async () => {
     state.env.OPENAI_API_KEY = "chave-ficticia-env-openai";
     state.credentials = [credential({})];
@@ -256,17 +250,6 @@ describe("resolverChaveDeEmbedding", () => {
   });
 });
 
-/**
- * A família do modelo da base é uma ESCOLHA, não a credencial que aparece
- * primeiro na escada (revisão do #1864).
- *
- * O defeito: uma organização só com a chave do Google indexava com
- * `gemini-embedding-001` pelo degrau 7. Quando alguém cadastrava uma chave da
- * OpenAI — para a conversa, por exemplo —, o degrau 2 passava a valer, a
- * PERGUNTA saía com `text-embedding-3-small`, `fn_buscar_trechos_das_fontes`
- * filtrava pelo modelo e a busca devolvia ZERO trechos, sem erro e sem nada na
- * fila. O cenário abaixo é exatamente esse, do resolvedor até a RPC.
- */
 describe("a família da base não muda porque uma credencial apareceu ou sumiu", () => {
   const google = () =>
     credential({ id: "cred-google", provider: "google", api_key_encrypted: "chave-ficticia-google" });
@@ -386,11 +369,6 @@ describe("a família da base não muda porque uma credencial apareceu ou sumiu",
     expect(chave!.avisos).toHaveLength(1);
   });
 
-  /**
-   * Leitura que falha NÃO é "sem família" (terceira revisão do #1864). Nos dois
-   * casos a escada inteira devolveria a credencial OpenAI (degrau 2) — e uma
-   * passada do indexador com ela ativaria uma versão da outra família.
-   */
   it("a leitura de `organizations` falhou: nenhuma chave sai, nem a da outra família", async () => {
     // Escolheu o Google e a base ainda não foi indexada: só a escolha diz a família.
     state.credentials = [google(), openai()];

@@ -1,19 +1,3 @@
-/**
- * O DESPACHO DA IA QUE MORRE AVISA A CENTRAL.
- *
- * `lib/event-log/drain.ts` passou a abrir `event_dead` quando desiste de um
- * evento (#871). O outro dreno que marca `dead` em `event_log` —
- * `lib/agent-engine/edge/crm/drain.ts`, dono do `ai_agent.dispatch_requested` —
- * seguia calado depois disso, e é o evento cujo efeito perdido é a RESPOSTA ao
- * cliente. Conserto por instância deixava a classe de pé.
- *
- * Entra por `drainTick`, o ponto de uso que o worker chama, com um `pg.Pool`
- * dublê que registra o SQL e os parâmetros. O dedupe de verdade (o `where not
- * exists` contra a tabela real) não se prova com dublê: ele é medido contra
- * Postgres em `tests/invariants/evento-morto-nao-inunda-a-central.test.ts`.
- *
- *     npx vitest run tests/unit/despacho-da-ia-que-morre-avisa-a-central.test.ts
- */
 import { describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 
@@ -43,11 +27,6 @@ function evento(attempts: number) {
   };
 }
 
-/**
- * O processamento do evento falha na primeira consulta dele — o motivo exato não
- * importa para o dreno, que só conta tentativas. `avisoFalha` faz o INSERT do
- * aviso lançar, como faria uma conexão caída.
- */
 function poolQueFalha(attempts: number, opts: { avisoFalha?: boolean } = {}) {
   const chamadas: Chamada[] = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
@@ -101,12 +80,6 @@ describe("drainTick — o despacho que morre abre `event_dead` na Central", () =
     await drainTick(pool, KNOBS, log() as never);
 
     const [aviso] = avisos(chamadas);
-    // `insertInboxItem(..., 'kind_e_titulo')`: o `where not exists` casa
-    // organização + kind + título + aberto. Com `kind` sozinho, um `event_dead`
-    // de mídia aberto engolia este; com `kind_e_ref`, ou sem dedupe nenhum, cada
-    // despacho morto abriria um aviso próprio. O que isso faz contra a tabela
-    // real é medido em
-    // tests/invariants/aviso-da-ia-nao-some-atras-de-outro-evento-morto.test.ts.
     expect(aviso!.sql).toMatch(/where not exists/);
     expect(aviso!.params[7], "dedupe por kind+ref: cada morte abriria um aviso").toBe(false);
     expect(aviso!.params[8], "dedupe só por kind: o aviso de mídia aberto cala este").toBe(true);

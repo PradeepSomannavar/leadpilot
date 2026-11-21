@@ -1,14 +1,3 @@
-/**
- * O AVISO DENTRO DO APP SEGUE A REGRA DE QUEM RECEBE.
- *
- * Conversa com responsável avisa só o responsável e os administradores; sem
- * responsável, todos (regra em `lib/notifications/destinatarios-da-mensagem.ts`,
- * a mesma do push do servidor). O hook não decide sozinho — pergunta a
- * `/api/v1/conversations/[id]/aviso-de-mensagem` (o porquê está no cabeçalho
- * da rota) e só se cala com `avisar === false`. Falha da rota avisa, como antes.
- *
- * Roda com: npx vitest run tests/unit/aviso-de-mensagem-segue-o-responsavel.test.tsx
- */
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,10 +23,6 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
     return { status: "subscribed", ultimaEntrega: { current: null } };
   },
 }));
-// O dublê do client do browser existe só para GRITAR se alguém voltar a ler
-// contato por ele: `fromDoBrowser` sendo chamado é a regressão da issue. Ele
-// responde com a forma EXATA do defeito — conjunto vazio, sem erro —, então
-// quem voltar a ler por aqui reprova com "Nova mensagem" no lugar do nome.
 vi.mock("@/lib/supabase/browser", () => ({
   createClient: () => ({
     from: (tabela: string) => {

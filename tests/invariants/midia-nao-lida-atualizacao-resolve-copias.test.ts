@@ -4,19 +4,6 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * A 0527 NUMA INSTALAÇÃO QUE JÁ RODOU A CORRIDA.
- *
- * `midia-nao-lida-nao-abre-em-dobro.test.ts` mede o índice num banco que já o
- * tem. O caminho que ele não alcança é o do `update.sh`: um banco de ANTES da
- * 0527, sem o índice e com avisos `midia_nao_lida` repetidos que a corrida já
- * abriu. Ali o `create unique index` falharia com 23505 e a atualização pararia
- * no meio — quem impede é a passada `with repetidas ... update` que vem antes.
- *
- * O bloco é LIDO do `baseline.sql` pelo rótulo, e não copiado: é o texto que o
- * `update.sh` re-aplica.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

@@ -1,12 +1,3 @@
-/**
- * O telefone da conversa cai — e o atendente continua pelo outro número.
- *
- * Antes não havia por onde: a conversa é presa ao número (índice único por
- * contato e sessão) e o Transferir só trocava de atendente. Os casos prendem a
- * saída nova: a faixa aparece só com o número caído E outro conectado, abre o
- * Transferir já na aba Número, número fora do ar não é escolhível, e continuar
- * abre a conversa do outro número e a seleciona.
- */
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -26,9 +17,6 @@ vi.mock("@/hooks/inbox/useContinuarPorOutroNumero", () => ({
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [], isLoading: false }),
 }));
-// A prévia da transferência — o número (#3642) e o negócio que acompanha
-// (#4312) — só pergunta com um atendente escolhido; aqui ninguém escolhe
-// atendente, então ela não responde.
 vi.mock("@/hooks/inbox/usePreviaDaTransferencia", () => ({
   usePreviaDaTransferencia: () => ({ data: undefined, isSuccess: false }),
 }));
@@ -42,9 +30,6 @@ vi.mock("@/hooks/inbox/useTransferConversation", () => ({
 }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "eu" } }) }));
 
-// O Select do Radix não abre em jsdom (pointer capture). O teste mira a regra —
-// que opção existe, qual está desabilitada, o que sai ao escolher —, não o
-// popover; por isso ele vira uma lista de botões com o mesmo contrato.
 vi.mock("@/components/ui/select", () => {
   const Ctx = React.createContext<(v: string) => void>(() => {});
   return {

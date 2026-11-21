@@ -1,14 +1,3 @@
-/**
- * O Operador NÃO rascunha proposta — só o Conversador (medido na VPS em
- * 2026-09-27: o rascunho nascia na primeira mensagem do cliente, e quem o
- * criava era o Operador, que não lê o roteiro do agente nem a conversa).
- *
- * Três pontas, cada uma com controle positivo:
- * 1. a mão do Operador, montada pelo MESMO `pickToolsFromMcp` do runtime, não
- *    tem `crm_draft_proposal` — nem marcada, nem pelo acréscimo da chave;
- * 2. o turno do Operador monta a mão por `maoDoOperador`, e não pela lista crua;
- * 3. a tela do Operador não oferece a caixa (nem conta a salva no teto).
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

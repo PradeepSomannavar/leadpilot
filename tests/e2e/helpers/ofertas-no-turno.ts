@@ -45,9 +45,6 @@ export async function medirOfertasNoTurno(pool: pg.Pool, bruto: Entrada) {
     import("../../../lib/prospecting/context"),
     import("../../../lib/agent-engine/queue/queue"),
   ]);
-  // A credencial fixada na versão é da fixture e nasce com enfeite; cifrá-la com
-  // a chave da suíte é o que torna o turno independente das credenciais que
-  // outras specs deixam na org dividida (ver criarFixtureDeOfertas).
   const { encryptKey } = await import("../../../lib/crypto/aes_gcm");
   const envelope = encryptKey("provedor-controlado-da-prova");
   const { rowCount: cifradas } = await pool.query(

@@ -1,24 +1,3 @@
-/**
- * O FLYWHEEL NÃO PAGA O JUIZ DUAS VEZES PELO MESMO TURNO.
- *
- * `collectRecentTurns` pegava os N turnos mais recentes sem olhar se já tinham
- * veredito; o `on conflict do nothing` do INSERT descartava o resultado DEPOIS
- * de a chamada ao modelo ter sido paga. Numa instalação parada, cada rodada
- * agendada (6h por padrão) rejulgava os mesmos turnos.
- *
- * ## O que este dublê é, e o que ele não é
- *
- * Não há Postgres aqui. O pool de brinquedo responde à consulta de turnos
- * aplicando, em JS, só os predicados que o SQL ESCREVE — `not exists` de
- * veredito, a janela `make_interval`, o `distinct on (j.contact_id)` — e
- * guarda os vereditos que o INSERT grava. Tirar um predicado do SQL tira o
- * filtro correspondente daqui, e o caso que depende dele fica vermelho.
- *
- * A POSIÇÃO do `not exists` também é lida do SQL: dentro da subconsulta (antes
- * do `) t`) ele filtra ANTES do `distinct on`, fora dela, DEPOIS — e é essa
- * ordem que o caso "um turno por contato" vigia. A sintaxe da consulta contra
- * um banco de verdade NÃO é medida por este arquivo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const chamadas: Array<Record<string, unknown>> = [];

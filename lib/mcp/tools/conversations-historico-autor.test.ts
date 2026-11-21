@@ -1,41 +1,9 @@
-/**
- * #4077 — O HISTÓRICO PELO MCP DIZ QUEM DA EQUIPE ENVIOU (e a transcrição do áudio).
- *
- * ═══ O que este arquivo prende ═══
- *
- *   1. Cada mensagem devolvida por `crm_get_conversation_history` traz
- *      `sent_by_user_id` (a coluna que o handler já lia e a projeção jogava fora)
- *      e `sent_by_user_name`, quando o nome é resolvível.
- *   2. Mensagem RECEBIDA do cliente não tem autor interno: id e nome vazios —
- *      nunca o id de um "sistema".
- *   3. O nome custa UMA consulta por página (`fn_nomes_dos_membros`, que
- *      responde vínculo e nome de uma vez) e NENHUMA chamada ao GoTrue — nem por
- *      autor, nem por mensagem. 4 mensagens de 2 pessoas = 1 consulta.
- *   4. Quem não é (ou não foi) membro da organização do chamador sai sem nome —
- *      a linha de outra organização não vira nome na resposta.
- *   5. A transcrição continua atrás do escopo próprio (`messages:derived:read`,
- *      #3996): aqui ela vem com o escopo, o estado `pending` não inventa texto, e
- *      mensagem de texto não ganha campo derivado nenhum sem o escopo.
- *   6. O resto do contrato não mudou: limite e cursor passam iguais, `cursor` e
- *      `has_more` voltam, e o chamador sem `mcp:read` continua recusado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createSignedUrl = vi.fn();
 const membrosDaOrg = vi.fn();
 const getUserById = vi.fn();
 
-/**
- * Dublê do admin client. Os contadores são o critério de "sem N+1".
- *
- * `rpc("fn_nomes_dos_membros")` reproduz a REGRA DA FUNÇÃO (migration 9314), que
- * é por onde `nomesDosAtendentesCom` lê desde o #4336: só id com vínculo com a
- * organização pedida ganha linha, com o `full_name` de quem tem. É a consulta de
- * vínculo e a de nome numa só — por isso conta em `consultas.vinculo`.
- *
- * O GoTrue Admin API continua no dublê de propósito: é o caminho ANTIGO (uma
- * requisição por autor), e `consultas.nomes` tem de ficar em zero.
- */
 const consultas = { vinculo: 0, nomes: 0, storage: 0 };
 let membros: Record<string, string[]> = {};
 const NOMES: Record<string, string> = {};

@@ -1,9 +1,3 @@
-/**
- * A marca "sempre atendimento humano" (`contacts.ai_opt_out`) vale também no
- * envio do link de reunião pela IA — lida da política, não deduzida de
- * `force_human`. O caso que importa é a deriva: marca ligada com `force_human`
- * desligado por qualquer outro escritor.
- */
 import { describe, expect, it } from "vitest";
 
 import {

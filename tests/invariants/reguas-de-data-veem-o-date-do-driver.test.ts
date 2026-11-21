@@ -15,40 +15,6 @@ import {
   sitiosQueRamoamPorDate,
 } from "./reguas-de-data";
 
-/**
- * A CERCA DA CLASSE `Date` × `string` (#3849) — contra Postgres de VERDADE.
- *
- * ─── O que este arquivo mede, e por que precisa de banco ─────────────────────
- *
- * O defeito de origem (#3846): `midiaDerivavelPendente` exigia
- * `typeof quando === "string"` e respondia "nada pendente" contra o banco real,
- * porque o driver `pg` entrega `timestamptz` como `Date` (parser do OID 1184). O
- * dublê de pool dos testes de unidade devolve string, então NENHUM teste de
- * unidade podia ver. A guarda ficou inerte em produção.
- *
- * Aqui não há dublê: o caso monta uma linha `timestamptz` de verdade, mede a
- * forma em que ela chega e entrega a cada régua da lista ÚNICA
- * (`./reguas-de-data.ts`) o valor CRU — sem `toISOString()`, sem `new Date()`.
- * Passar uma string aqui seria o dublê de novo, com outro nome.
- *
- * O modo de falha da classe é MUDO: nada lança. A régua responde `null`, cai no
- * padrão, ou devolve "não vi" — e o turno, a fila, a presença ou a renovação de
- * token seguem com a decisão errada sem uma linha de erro. Só a medição contra o
- * driver vê, e é por isso que esta cerca roda em `pnpm test:db`.
- *
- * ─── O que a lista NÃO é ────────────────────────────────────────────────────
- *
- * Ela não substitui a catraca estática (`tests/unit/data-do-banco-nao-vira-texto.test.ts`),
- * que pega a FORMA `typeof`/`Date.parse` no commit. As duas se completam: a
- * catraca pega quem trata só string; esta pega quem ramifica por `Date` e não
- * está declarado, além de provar em runtime que cada régua declarada VÊ o valor
- * do driver.
- *
- * Roda com:
- *
- *     pnpm test:db tests/invariants/reguas-de-data-veem-o-date-do-driver.test.ts
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -72,10 +38,6 @@ interface LinhaDeData {
   created_at: Date;
 }
 
-/**
- * O carimbo de chegada, lido do banco pelo MESMO caminho da produção: um
- * `select` sem `::text`, sem `to_char`, sem `extract` — o driver entrega `Date`.
- */
 async function lerCarimboDeChegada(cliente: pg.Pool | pg.PoolClient = pool): Promise<LinhaDeData> {
   const { rows } = await cliente.query<LinhaDeData>(
     `select pg_typeof(created_at)::text as tipo, created_at
@@ -118,9 +80,6 @@ describe("as réguas de data do repositório veem o `Date` que o driver entrega"
        values ($1,$2,$3,$4,'ai_handling',false)`,
       [CONV, ORG, CONTACT, SESSION],
     );
-    // Áudio de entrada, sem derivação e com `media_url`: pendente por definição.
-    // `sent_at`/`created_at` recebem o ISO com milissegundo — o banco guarda o
-    // INSTANTE, e o driver devolve `Date`.
     await pool.query(
       `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
          type, direction, status, body, media_url, media_mime, media_derived_status, sent_via, sent_at, created_at)
@@ -149,10 +108,6 @@ describe("as réguas de data do repositório veem o `Date` que o driver entrega"
   it("MEDIÇÃO 1: o fuso da SESSÃO do Postgres não desloca o instante que o driver entrega", async () => {
     const cliente = await pool.connect();
     try {
-      // O bug de fuso do #3849 não é teórico: um `toISOString` aplicado sobre
-      // valor já convertido, ou um `timestamptz::text` lido como hora de
-      // parede, anda 3h em America/Sao_Paulo. A coluna guarda o INSTANTE; ler a
-      // mesma linha de uma sessão em -03 tem de devolver o MESMO epoch.
       await cliente.query("set time zone 'America/Sao_Paulo'");
       const linha = await lerCarimboDeChegada(cliente);
       expect(linha.created_at).toBeInstanceOf(Date);
@@ -232,10 +187,6 @@ describe("as réguas de data do repositório veem o `Date` que o driver entrega"
   });
 
   it("cada régua da lista ainda é declarada em `arquivo:linha` (`onde`)", () => {
-    // Renomear/remover a régua sem atualizar a lista tem de doer: o endereço é
-    // o que o RED e a revisão humana seguem. A conferência é pela DECLARAÇÃO, e
-    // não pela linha exata — exigir o número faria a cerca ficar vermelha por
-    // qualquer edição acima da função, que não tem nada a ver com data.
     const quebradas: string[] = [];
     for (const regua of REGUAS) {
       const [arquivo] = regua.onde.split(":");
@@ -249,10 +200,6 @@ describe("as réguas de data do repositório veem o `Date` que o driver entrega"
   });
 
   it("a lista cobre as réguas do invariante anterior (#3959) — duas listas não divergem", () => {
-    // O arquivo anterior é CONGELADO pela regra de `tests/invariants/README.md`
-    // ("adicione, não edite"). Ele tem a própria lista curta; a única forma de
-    // ele não virar uma segunda verdade é esta: cada nome declarado lá tem de
-    // existir aqui.
     const anterior = readFileSync(
       path.join(process.cwd(), "tests/invariants/data-do-banco-nao-vem-como-texto.test.ts"),
       "utf8",

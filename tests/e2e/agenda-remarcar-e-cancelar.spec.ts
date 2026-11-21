@@ -6,51 +6,6 @@ import { test, expect } from "./helpers/test";
 
 import { escolherDiaDesenhado, irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
 
-/**
- * REMARCAR E CANCELAR PELA TELA — as duas ações que só a IA conseguia fazer.
- *
- * ─── O defeito que esta spec fecha ───────────────────────────────────────
- *
- * `HistoricoDaAgenda` aceita `onRemarcar`/`onCancelar` desde que nasceu, com
- * `disabled={!onRemarcar}` nos botões, e `_client.tsx` montava o componente com
- * QUATRO props e nenhuma callback. Os dois botões nasciam cinzas em toda linha,
- * de toda organização, para sempre.
- *
- * E o `title` do botão cinza dizia *"Disponível quando a agenda estiver
- * conectada"* — falso, e pior que o silêncio: `PATCH`/`DELETE
- * /api/v1/agenda/agendamentos" não tocam o Google. Quem lia acreditava que
- * faltava conectar a agenda, quando faltava a fiação.
- *
- * Medido antes de consertar: `grep -rn "cancelarAgendamentoHandler|
- * alterarAgendamentoHandler" app/ components/ hooks/` → zero em `components/`,
- * zero em `hooks/`, zero em qualquer `app/app/**`. Inbox, ficha de contato e de
- * lead incluídos.
- *
- * ─── Por que a primeira asserção é sobre estar HABILITADO ────────────────
- *
- * Porque é exatamente o estado que existia. Uma spec que só testasse o fluxo
- * feliz passaria a existir DEPOIS do conserto e nunca provaria que o botão
- * deixou de ser decorativo — e controle decorativo é um defeito que esta base
- * já pagou uma vez (PR #295, cinco deles).
- */
-
-/**
- * ⚠️ SEM `APP_URL`: as navegações são RELATIVAS, e o `baseURL` do
- * `playwright.config.ts` resolve.
- *
- * Isto era `process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000"`, e o
- * fallback é o defeito: **o CI não define `PLAYWRIGHT_BASE_URL`**. Local eu
- * exportava a variável, então passava; no runner a spec batia em `:3000`, onde
- * não há nada, e as seis caíam em bloco com `ERR_CONNECTION_REFUSED` — que se
- * parece com "o servidor morreu" e é "eu bati na porta errada".
- *
- * O log mostra o formato exato: `··········FFFFFF` — dez testes passam, os seis
- * meus caem juntos, e os seguintes voltam a passar. Servidor vivo o tempo todo.
- *
- * As irmãs já faziam certo de dois jeitos: `agenda-tela-do-produto` usa caminho
- * relativo, e `agente-marca-consulta` usa `E2E_PORT ?? 3001`. Nenhuma inventa
- * 3000.
- */
 const RAIZ = path.resolve(__dirname, "../..");
 
 interface Creds {
@@ -81,14 +36,6 @@ async function entrar(page: import("@playwright/test").Page, creds: Creds): Prom
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
   await page.goto("/app/agenda");
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 20_000 });
-  // ⚠️ A SEMANA SEGUINTE, e ela é a condição de os dois casos existirem.
-  //
-  // O caso de remarcar precisa de DOIS horários livres no mesmo dia ("só havia
-  // um horário livre — o cenário não distingue remarcar de repetir"), e o dia
-  // que o painel oferecia era hoje. Medido com o motor real numa sexta: 4 vagas
-  // às 15h, 2 às 16h, ZERO das 17h em diante — e zero o sábado inteiro. Um dia
-  // inteiro da semana seguinte oferece 18, a qualquer hora e em qualquer dia da
-  // semana. Tabela em `helpers/agenda-semana-integra`.
   return irParaASemanaSeguinte(page);
 }
 
@@ -113,9 +60,6 @@ async function marcarUm(
   return rotulo;
 }
 
-// O teto padrão do Playwright é 30s, e estes dois casos fazem DUAS jornadas
-// completas cada um (login + marcar + a ação). Estourar o teto vira "timeout",
-// que é indistinguível de defeito — e foi o que aconteceu na primeira execução.
 test.describe.configure({ timeout: 120_000 });
 
 test("cancelar pela tela: o motivo é exigido, e o compromisso sai dos próximos", async ({ page }) => {
@@ -134,14 +78,6 @@ test("cancelar pela tela: o motivo é exigido, e o compromisso sai dos próximos
       "`disabled={!onCancelar}` e nenhuma callback passada",
   ).toBeEnabled({ timeout: 15_000 });
 
-  // ⚠️ A CONTAGEM É LIDA ANTES DE ABRIR A FOLHA, e isso não é estilo.
-  //
-  // O Sheet do Radix marca o resto da página com `aria-hidden` enquanto está
-  // aberto, e `getByRole` IGNORA subárvore escondida — o locator do `tab` nunca
-  // resolve. A primeira versão lia o contador com o painel aberto e estourava o
-  // teto do teste em `locator.textContent`, o que aparece como "timeout" e é
-  // indistinguível de produto quebrado. Levei duas execuções (30s e 120s) para
-  // ver que o problema não era orçamento.
   const antesCancelados = await historico.getByRole("tab", { name: /Cancelados/ }).textContent();
 
   await cancelarBotao.click();

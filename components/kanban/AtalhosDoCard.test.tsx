@@ -4,26 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AtalhosDoNegocio } from "./AtalhosDoCard";
 
-/**
- * OS ATALHOS DO CARD NA TELA (issue #3487).
- *
- * ─── O que só este arquivo prova ────────────────────────────────────────────
- *
- * `lib/leads/atalhos-do-card.test.ts` prova a régua (`atalhosParaExibir` devolve
- * ou não o href). Aqui a pergunta é outra, e é a que o navegador responde:
- * **existe `<a href>` no DOM?** É a diferença entre "o domínio recusou" e "a
- * tela não desenhou" — as duas são necessárias, e um `dangerouslySetInnerHTML`,
- * um `href` montado à mão ou um `map` que ignora a lista filtrada quebrariam
- * esta última sem tocar na primeira.
- *
- * ─── O contato é dublê, de propósito ───────────────────────────────────────
- *
- * O `useContact` faz GET em `/api/v1/contacts/{id}`. Substituí-lo isola o
- * objeto do teste (o que a faixa desenha) do transporte — que tem teste próprio
- * — e torna medível o estado que interessa: contato SEM telefone, SEM e-mail,
- * SEM documento.
- */
-
 const contato = vi.hoisted(() => ({
   atual: null as Record<string, unknown> | null,
 }));

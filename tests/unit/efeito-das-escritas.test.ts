@@ -5,20 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { criarEfeitoDasEscrituras } from "@/lib/ai/runtime/efeito-das-escritas";
 
-/**
- * O PREDICADO ÚNICO do efeito (issue #3333) — a pergunta "esta ação já produziu efeito?"
- *
- * Duas metades nesta suíte:
- *
- *  1. o COMPORTAMENTO do coletor (as três respostas e a monotonicidade do efeito);
- *  2. a FIAÇÃO — que a ponte das tools é quem RESPONDE (uma linha por saída, o mesmo desfecho
- *     do `api_audit_log`) e que o turno entrega o MESMO coletor ao gate que produz a fala.
- *
- * A fiação é lida do FONTE, como `cerca-prometer-de-ponta-a-ponta.test.ts` faz: um
- * `toHaveBeenCalled` não alcança `wrapMcpTool` sem montar Supabase, escopo, fila e catálogo
- * inteiros, e o que precisa ficar travado não é um mock — é que não exista uma SEGUNDA opinião
- * sobre "deu certo?" em lugar nenhum do caminho.
- */
 describe("o coletor do efeito", () => {
   it("começa em `nao_tentada` e só `produziu_efeito` responde `true`", () => {
     const efeitos = criarEfeitoDasEscrituras();
@@ -105,9 +91,6 @@ describe("a fiação do predicado (quem responde × quem pergunta)", () => {
   it("o gate lê o predicado, não 'a ferramenta foi chamada'", () => {
     const fonte = ler("lib/agent-engine/guardrails/before-send.ts");
     expect(fonte).toMatch(/registro\.ferramentas\.some\(\(f\) => registro\.efeitos\.produziuEfeito\(f\)\)/);
-    // O gate NÃO consulta a lista de chamadas do turno (o sinal do `agendaStallGate`): uma
-    // chamada recusada pelo escopo deixa o registro sem existir, e é esse turno que precisa
-    // mudar a fala.
     const gate = fonte.slice(fonte.indexOf("export const registroSemEfeitoGate"));
     const corpo = gate.slice(0, gate.indexOf("export const disclosureGate"));
     expect(corpo).not.toContain("toolCalledThisTurn");

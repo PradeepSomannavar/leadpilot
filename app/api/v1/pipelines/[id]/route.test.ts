@@ -79,10 +79,6 @@ describe("PATCH /api/v1/pipelines/[id]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * ⭐ `uniq_crm_pipelines_org_default` é imediato: marcar o novo antes de
-   * liberar o antigo é um 23505 cru na cara de quem só queria trocar o padrão.
-   */
   it("tornar padrão → LIBERA o anterior antes de marcar o novo", async () => {
     authOk();
     const db = makeDb({ pipelines: doisFunis() });
@@ -174,15 +170,6 @@ describe("PATCH /api/v1/pipelines/[id]", () => {
     expect((await PATCH(reqPatch({}), ctx())).status).toBe(422);
   });
 
-  /**
-   * OS ATALHOS DO CARD NÃO ENTRAM POR AQUI (issue #3487) — e a recusa é 422.
-   *
-   * A porta de escrita do `settings` do funil é UMA (`updatePipelineConfig`,
-   * validada por `pipelineConfigPatchSchema`, que recusa `javascript:`). Esta
-   * rota é `.strict()` e não conhece a chave: um cliente que tente gravar o
-   * atalho por aqui recebe 422 e **nenhuma escrita** — o que fecha a segunda
-   * porta em vez de abrir uma paralela, que é como dois caminhos divergem.
-   */
   it("tentar gravar `atalhos` por esta rota → 422 e nenhuma escrita", async () => {
     authOk();
     const db = makeDb({ pipelines: doisFunis() });
@@ -213,11 +200,6 @@ describe("PATCH /api/v1/pipelines/[id]", () => {
     { ...doisFunis()[1]!, is_archived: true },
   ];
 
-  /**
-   * #979 — a porta de volta. O funil arquivado só aceita ISTO, e sozinho no
-   * pedido: é a única escrita que o `bodySchema` novo libera num funil que
-   * sumiu da lista, e ela é o que o botão "Tirar do arquivo" manda.
-   */
   it("is_archived: false sozinho → TIRA DO ARQUIVO e emite pipeline.unarchived", async () => {
     authOk();
     const db = makeDb({ pipelines: comArquivado() });
@@ -319,10 +301,6 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * ⭐ `webhook_sources.default_pipeline_id` é `ON DELETE CASCADE`: sem esta
-   * recusa, arrumar o quadro derrubaria o formulário público do cliente.
-   */
   it("destino de fonte de webhook → 422 NOMEANDO a fonte, e nenhuma escrita", async () => {
     authOk();
     const db = makeDb({
@@ -414,11 +392,6 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * #979 — a saída da gaveta do arquivo. O `?definitivo=1` já existia e funcionava;
-   * o que faltava era ele ser ALCANÇÁVEL para um funil que está no arquivo, que é
-   * exatamente o estado em que ele nunca esteve no escopo de teste.
-   */
   it("?definitivo=1 num funil ARQUIVADO sem negócios → apaga e emite pipeline.deleted", async () => {
     authOk();
     const db = makeDb({
@@ -432,12 +405,6 @@ describe("DELETE /api/v1/pipelines/[id]", () => {
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "pipeline.deleted" }));
   });
 
-  /**
-   * #979 — a guarda NÃO afrouxa (nega, e nenhuma escrita sai), mas o CONSELHO
-   * precisa servir a quem clicou do lugar certo. O botão que provocou esta
-   * recusa está dentro da gaveta do arquivo: mandar "arquive em vez de excluir"
-   * para um funil que já está arquivado é o beco sem saída da issue.
-   */
   it("?definitivo=1 num funil ARQUIVADO com negócios → 422 que não manda arquivar de novo", async () => {
     authOk();
     const db = makeDb({

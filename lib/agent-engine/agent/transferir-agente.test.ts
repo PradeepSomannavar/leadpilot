@@ -16,37 +16,12 @@ import {
   transferirAgenteDaConversa,
 } from './transferir-agente';
 
-// O dublê do classificador existe para provar que a passagem NÃO o chama: o
-// módulo da ação não importa o classificador (asserção estrutural mais abaixo),
-// e se alguém "só confirmar a intenção" aqui dentro, este espião acusa.
 vi.mock('./intent-classifier', () => ({ classifyIntent: vi.fn() }));
 // As três leituras que o TURNO faz (roteador, agente da campanha, agente por id)
 // são as mesmas que a ação faz — dubladas aqui, com o formato de produção.
 vi.mock('./router-config', () => ({ loadActiveRouter: vi.fn() }));
 vi.mock('./agente-da-campanha', () => ({ agenteDaCampanhaDaConversa: vi.fn() }));
 vi.mock('./agent-config', () => ({ loadPublishedAgentConfigById: vi.fn() }));
-
-/**
- * A passagem EXPLÍCITA de um agente de IA para outro, no mesmo número (#3770).
- *
- * O que este arquivo mede:
- *  - com destino válido, a conversa fica com o agente X e a decisão entra em
- *    `ai_router_decisions` com desfecho `transferred` e `origem = 'acao'` —
- *    NUNCA `reclassified`, que é o desfecho do classificador;
- *  - onde o turno seguinte ignoraria a passagem (sem roteador, sticky desligado,
- *    roteador por remetente, conversa de campanha), recusa com código próprio e
- *    NADA escrito;
- *  - destino inexistente, pausado ou fora do roteador: erro claro e NADA escrito;
- *    destino membro do roteador publicado em OUTRO número: passa (o turno carrega
- *    o membro pelo id);
- *  - a ferramenta `transfer_to_agent` só existe onde a passagem vale, só oferece
- *    os outros membros e devolve recusa como resultado;
- *  - a passagem não chama classificador.
- *
- * O que ele NÃO mede: o efeito no banco real (o `update` + `insert` atômico do
- * statement). Este arquivo dubla o pool; o statement é provado pelo próprio SQL
- * (uma CTE: `update … returning` alimenta o `insert`).
- */
 
 const ORG = 'aaaaaaaa-0000-4000-8000-000000000001';
 const CONVERSA = 'aaaaaaaa-1111-4000-8000-000000000001';
@@ -314,11 +289,6 @@ describe('transferirAgenteDaConversa — a passagem que não depende do classifi
     await transferirAgenteDaConversa(p.db, ENTRADA);
 
     expect(classifyIntent).not.toHaveBeenCalled();
-    // E não pode voltar a chamar por dentro: o módulo não usa o classificador nem
-    // o resolvedor do turno (que classificaria). A asserção é sobre o
-    // arquivo-fonte de propósito — é o que impede a regressão silenciosa de
-    // alguém "só confirmar a intenção" aqui dentro. Casa USO (import/chamada),
-    // não a menção em comentário, que é como os dois aparecem hoje.
     const fonte = readFileSync(
       path.join(process.cwd(), 'lib/agent-engine/agent/transferir-agente.ts'),
       'utf8',

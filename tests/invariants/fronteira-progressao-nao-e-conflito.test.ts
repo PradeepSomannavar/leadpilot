@@ -3,25 +3,6 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedGov, GOV_ORG, GOV_SESSION, GOV_PIPELINE, GOV_STAGE } from "./gov-helpers";
 
-/**
- * PARA UM EVENTO, `absent` É PROCEDÊNCIA — PARA UM ATOR, É REIVINDICAÇÃO.
- *
- * O CAS de `fn_service_begin` recusa quem chega com uma observação que o mundo
- * já superou, e isso é proteção de CONCORRÊNCIA: dois atores que observaram
- * "não há atendimento" não podem agir os dois. Esse lado continua guardado por
- * `service-boundary.test.ts` — e o segundo caso aqui confirma que não o
- * afrouxei ao consertar o primeiro.
- *
- * Um EVENTO é outra coisa. O retrato `absent` dele diz "quando este evento foi
- * emitido não havia atendimento", e a resolução de cada evento já é idempotente
- * pelo memo `event_service_origins`. Não há corrida a arbitrar — e, sem essa
- * distinção, o caminho ORDINÁRIO morria: um lead criado e depois movido de
- * etapa gera DOIS eventos, cada um com seu retrato `absent`; resolver o
- * primeiro cria a conversa e o segundo levantava 40001, que `serviceForEvent`
- * engole como `stale_origin`. O follow-up de etapa não nascia, sem erro em
- * lugar nenhum — foi assim que `gatilho-de-etapa.spec.ts` ficou vermelho sem
- * dizer por quê.
- */
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 3,
@@ -81,13 +62,6 @@ describe("fronteira: progressão de evento não é conflito", () => {
   });
 
   it("evento emitido SEM origem (a rota do quadro) ganha o carimbo do servidor e resolve", async () => {
-    // A rota `/api/v1/leads/[id]/move` é autenticada, e `emit_event` RECUSA
-    // `service_origin` vindo de chamador autenticado (42501) — é o campo que
-    // autoriza efeito operacional. Só que ninguém o escrevia no lugar dela: o
-    // evento nascia sem origem, `fn_service_event_origin` caía no `service_stale`
-    // final e `serviceForEvent` engolia como `stale_origin`. Quem move o negócio
-    // pela IA carimba a origem no servidor e o follow-up nasce; quem move PELO
-    // QUADRO não, e o gatilho de etapa era inalcançável pela tela.
     const contact = randomUUID(),
       lead = randomUUID();
     await pool.query("insert into contacts(id,organization_id,name) values($1,$2,'Sem origem')", [
@@ -119,9 +93,6 @@ describe("fronteira: progressão de evento não é conflito", () => {
   });
 
   it("origem já presente não é sobrescrita pelo carimbo automático", async () => {
-    // Quem move pela IA já resolve a origem no servidor e a passa. O carimbo
-    // automático não pode atropelá-la: ela pode ser uma CONTINUAÇÃO, que é o que
-    // amarra o efeito ao atendimento de onde ele nasceu.
     const contact = randomUUID(),
       lead = randomUUID();
     await pool.query("insert into contacts(id,organization_id,name) values($1,$2,'Com origem')", [

@@ -1,28 +1,3 @@
-/**
- * #2448 — a primeira mensagem que o operador digita NO CELULAR nasce o lead
- * no funil padrão, no MESMO evento em que a conversa nasce.
- *
- * ═══ O defeito ═══
- *
- * `garantirLeadDaConversa` só era alcançada pela pós-entrada (`pos-entrada.ts`),
- * roda exclusivamente no caminho RECEBIDO. O `fromMe` do WAHA passa por
- * `handleOutboundFromUserPhone` — grava conversa, pausa a IA, audita — e saía
- * sem funil: a conversa aparecia no CRM e ninguém era dona dela.
- *
- * ═══ O que este arquivo mede ═══
- *
- *   1. mensagem `fromMe` genuína + `crm_pipelines.is_default` → a RPC de
- *      nascimento é chamada UMA vez, com o funil padrão, a primeira etapa e a
- *      origem do operador, e a atividade `lead_created` sai com esse motivo;
- *   2. a conversa já tem lead aberto → NENHUMA chamada nova (nada duplicado);
- *   3. eco do envio do próprio CRM → não nasce nada (a conversa não nasceu aqui);
- *   4. organização sem funil padrão → não há card e o MOTIVO fica visível;
- *   5. o caminho recebido não mudou: `handleInbound` não ganhou chamada nenhuma
- *      e o nascimento de lá continua saindo pela pós-entrada.
- *
- * Prova pelo `dispatchWahaEvent` real (admin client mockado), como os irmãos
- * `waha-ingest-atendimento-manual.test.ts` e `eco-do-envio-nao-silencia-o-bot`.
- */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -61,19 +36,9 @@ interface Cena {
   funilPadrao: boolean;
   /** O contato JÁ tem lead aberto (conversa que já existia, card já nascido). */
   leadAberto: boolean;
-  /**
-   * O contato só tem lead FECHADO (ganho/perdido): o operador manda o rastreio
-   * depois da venda. A trava de `garantirLeadDaConversa` olha só `status='open'`;
-   * quem segura este caso é a guarda do celular.
-   */
   leadFechado?: boolean;
   /** A mensagem já está gravada — eco/duplicata recusada antes de qualquer efeito. */
   jaRegistrada: boolean;
-  /**
-   * Envio NOSSO ainda em voo (linha `queued`, sem `external_id`) com o mesmo
-   * texto: o dedup não casa, quem reconhece é `ehEcoDeEnvioNosso`. Sem este
-   * caso, retirar o `if (!ehEco)` do nascimento passava com 7/7.
-   */
   ecoEmVoo?: boolean;
   rpcs: Array<{ nome: string; args: Record<string, unknown> }>;
   inserts: Record<string, Array<Record<string, unknown>>>;
@@ -92,11 +57,6 @@ function novaCena(parcial: Partial<Cena> = {}): Cena {
   };
 }
 
-/**
- * Contato SEM cadastro nenhum: é o caso da issue (número que ainda não tem
- * conversa nem lead). `first_service_at` nulo também mantém o ramo de
- * "cliente conhecido" fora do caminho — o lead entra pelo funil de entrada.
- */
 const CONTATO_NOVO = {
   is_blocked: false,
   is_personal: false,
@@ -167,10 +127,6 @@ function makeAdmin(c: Cena, opcoes: Opcoes = {}) {
         return chain;
       },
       limit: () => chain,
-      // `ehEcoDeEnvioNosso` consulta com `.is(...).in(...).gte(...)`, e a
-      // re-checagem pós-insert filtra por `neq`. Sem estes elos a cadeia
-      // estoura com "is is not a function" e o caso cai por um motivo que
-      // nada tem a ver com o que ele mede.
       is: () => chain,
       neq: () => chain,
       gte: () => chain,
@@ -178,27 +134,9 @@ function makeAdmin(c: Cena, opcoes: Opcoes = {}) {
       maybeSingle: () => Promise.resolve(resposta()),
       then: (r: (v: unknown) => unknown) =>
         Promise.resolve(
-          // A consulta de `ehEcoDeEnvioNosso` é a ÚNICA leitura de `messages` que
-          // filtra `sent_via` por lista, e é aguardada direto (o `.limit(20)`): é
-          // ela que lê o envio em voo.
-          //
-          // ⚠️ O rastro é ESSE, e não a lista de colunas do `select`: desde #3165
-          // a decisão de eco lê `external_id`/`status` na MESMA consulta, e um
-          // dublê preso à string antiga (`"id, body, type"`) responderia `null` e
-          // reprovaria este caso por um motivo que nada tem a ver com o que ele
-          // mede.
           name === "messages" && mode === "select" && decisaoDeEco && c.ecoEmVoo
             ? {
                 data: [
-                  // A linha de um envio NOSSO em voo: sem id do canal e `queued`
-                  // — os dois predicados que a guarda aplica sobre ela.
-                  //
-                  // O `type` espelha o do payload (`"text"`) porque é assim que a
-                  // guarda decide o ramo: com payload de tipo diferente de `chat`
-                  // ela cai no ramo de MÍDIA e compara os tipos das linhas, e era
-                  // por ali que este caso sempre passou. Trocar por `"chat"` aqui
-                  // moveria o caso para o ramo de corpo — outro caminho, medindo
-                  // outra coisa.
                   {
                     id: "nossa-em-voo",
                     body: envelopeFromMe.payload.body,
@@ -268,10 +206,6 @@ describe("#2448 · a conversa que começa pelo celular nasce no funil padrão", 
       p_pipeline: "funil-padrao",
       p_stage: "etapa-1",
       p_source: "whatsapp_operador",
-      // O título vem do CADASTRO (`rotuloDoContato`), nunca do `pushName` do
-      // payload — que em `fromMe` é o da loja. Contato sem nome rotula pelo
-      // número; sem número nenhum, cairia no "Novo contato pelo WhatsApp" do
-      // `rotulo` da origem.
       p_title: rotuloDoContato(CONTATO_NOVO),
       p_tags: [],
     });

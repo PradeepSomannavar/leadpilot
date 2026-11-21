@@ -2,14 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { dataDoTimestamp } from "./ingest";
 
-/**
- * O TIMESTAMP DO WEBHOOK NÃO PODE DERRUBAR A INGESTÃO.
- *
- * Medido em 2026-09-18: um payload com `timestamp` em NANOSSEGUNDOS fazia
- * `new Date(ns * 1000).toISOString()` lançar `RangeError: Invalid time value`,
- * e o webhook inteiro falhava. O WAHA manda segundos, mas o custo de tolerar as
- * três unidades é uma função pura — e falhar aqui perde a mensagem do cliente.
- */
 const AGORA = "2026-09-18T12:00:00.000Z";
 
 describe("dataDoTimestamp — tolera segundos, ms e ns", () => {

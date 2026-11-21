@@ -1,35 +1,3 @@
-/**
- * DURANTE A CHAMADA, O RODAPÉ DESCONTA O PAINEL — E A AÇÃO DELE SEGUE CLICÁVEL.
- *
- * ─── O que este arquivo prova (issue #1305) ─────────────────────────────────
- *
- * A issue é de um clique que não chega: com a chamada em andamento, o painel de
- * voz cobre o canto inferior direito da tela, e no detalhe do follow-up quem
- * está ali é o "Excluir nó", no rodapé do painel de configuração.
- *
- * Aqui, a casca de verdade (`AppShell`) e o painel de verdade
- * (`ActiveCallPanel`) são montados juntos, na mesma relação da tela real — o
- * painel é IRMÃO da casca, porque o `VoiceCallProvider` desenha os `children`
- * primeiro. O que se mede:
- *
- *   1. a peça declara o que ocupa, e é MAIOR que o rodapé que a casca tinha
- *      (é o defeito: 80px de painel dentro de uma faixa de 24px);
- *   2. a casca desconta isso no `<main>`, pela variável, e publica a reserva;
- *   3. a reserva acompanha a altura MEDIDA da peça — o painel que cresce com o
- *      aviso de mídia passa a reservar mais;
- *   4. duas peças no mesmo canto: a reserva é a MAIOR, não a soma;
- *   5. sem chamada não há faixa nenhuma, e quando a chamada termina a reserva
- *      volta a zero;
- *   6. o clique na ação do rodapé continua chegando.
- *
- * ─── O que este arquivo NÃO prova ───────────────────────────────────────────
- *
- * Geometria. O jsdom não faz layout: `getBoundingClientRect` devolve zero para
- * tudo aqui, então nenhuma asserção deste arquivo mostra o botão saindo de
- * baixo do painel — o que se prova é o NÚMERO que a tela vai descontar. Quem
- * prova o deslocamento em pixels é a medida no navegador, que fica com quem
- * mantém (a doutrina de QA Visual do repositório).
- */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,31 +7,17 @@ vi.mock("@/components/voice/VoiceCallContext", () => ({ useVoiceCall: () => sess
 vi.mock("@/hooks/contacts/useContact", () => ({ useContact: () => ({ data: undefined }) }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 
-// As peças da casca que NÃO são o assunto: barra lateral, barra de cima, barra
-// de progresso e os vigias de notificação/presença. Ficam fora para o teste
-// medir o rodapé, e não a rede delas.
 vi.mock("@/components/shell/Sidebar", () => ({ Sidebar: () => null }));
 vi.mock("@/components/shell/TopBar", () => ({ TopBar: () => null }));
 vi.mock("@/components/shell/BarraDeProgressoNavegacao", () => ({
   BarraDeProgressoNavegacao: () => null,
 }));
-// A barra de abas do celular é a SEGUNDA peça fixa do rodapé, e ela fica fora
-// aqui pelo mesmo critério das três acima: não é o assunto. Ela lê `useAuth`
-// para herdar o portão do sidebar, e montá-la exigiria um `<AuthProvider>` em
-// volta de um teste que mede geometria de rodapé.
-//
-// Isto NÃO a deixa sem cobertura — ela declara a própria ocupação e o gate
-// `tests/unit/rodape-ocupado-contrato.test.ts` cobra isso dela por arquivo, mais
-// `components/shell/BarraInferior.celular.test.tsx`, que prova a regra da tela.
 vi.mock("@/components/shell/BarraInferior", () => ({ BarraInferior: () => null }));
 vi.mock("@/hooks/atendimento/useSinalDePresenca", () => ({ useSinalDePresenca: () => {} }));
 vi.mock("@/hooks/notifications/useInboundMessageAlerts", () => ({
   useInboundMessageAlerts: () => {},
 }));
 vi.mock("@/hooks/notifications/useCrmAlerts", () => ({ useCrmAlerts: () => {} }));
-// O AppShell passou a avisar de ligação ao vivo (#677). O hook lê `useActiveOrg`
-// e `usePermission` do AuthProvider, que esta árvore de teste não monta — mesma
-// razão dos três mocks acima, e mesma forma.
 vi.mock("@/hooks/calls/useInboundCallAlerts", () => ({ useInboundCallAlerts: () => {} }));
 vi.mock("@/lib/notifications/notify_open", () => ({ useNotifyOpenFromServiceWorker: () => {} }));
 
@@ -203,13 +157,6 @@ describe("com a chamada em andamento", () => {
 
     expect(reserva()).toBeGreaterThanOrEqual(ocupacao);
     expect(variavel()).toBe(`${reserva()}px`);
-    // A ÁREA SEGURA É O TERCEIRO TERMO. O indicador de home do iOS em tela
-    // cheia ocupa ~34px do fundo e não é peça nossa — ninguém o declara. Fora
-    // do `max()` ele abria um buraco estreito: peça de 20px de alcance deixa a
-    // reserva no piso de 24px, 24 < 34, e o estilo inline vence a classe
-    // `pb-area-segura` do `<main>` — o conteúdo voltava para debaixo do
-    // indicador por causa da peça que devia protegê-lo. O porquê inteiro está
-    // no cabeçalho de `estiloDaReserva`.
     expect(rodape.getAttribute("style") ?? "").toContain(
       `max(${PISO_DO_RODAPE}px, env(safe-area-inset-bottom, 0px), var(${VARIAVEL_DA_OCUPACAO}, 0px))`,
     );
@@ -263,22 +210,6 @@ describe("com a chamada em andamento", () => {
   });
 });
 
-/**
- * A TRANSIÇÃO DE MEDIDA — o defeito da #3061, na fronteira entre o navegador e o
- * jsdom.
- *
- * Zero é ambíguo: é "não houve medição" num ambiente sem layout, e é "a peça
- * saiu de vista" quando o CSS a esconde. O hook passou a desempatar pelos sinais
- * do navegador (`getClientRects()` vazio + `display` computado — ver
- * `saiuDeVista` em `lib/ui/rodape-ocupado.tsx`).
- *
- * O jsdom dá UM desses sinais e não o outro: `getClientRects()` é vazio aqui
- * porque não há layout, e o `display` computado responde o que o estilo manda.
- * É por isso que o caso "com o CSS escondendo" pode ser provado aqui, e o caso
- * do meio (peça em vista medindo zero) não: ele só existe no navegador, e quem o
- * julga é `tests/e2e/celular-cabe-na-tela.spec.ts` — o caso que estreita e
- * alarga a MESMA página.
- */
 describe("quando a medida cai para zero", () => {
   it("com a peça escondida pelo CSS, o zero É medida: a reserva volta ao piso (#3061)", () => {
     const { reserva, painel } = montar();
@@ -292,9 +223,6 @@ describe("quando a medida cai para zero", () => {
     });
     expect(reserva()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
 
-    // Agora o CSS esconde a peça — é o que `md:hidden` faz com a barra de abas.
-    // O navegador entrega altura 0, nenhum retângulo de cliente e `display: none`:
-    // a peça saiu de vista, e a reserva tem de cair para o piso declarado.
     elemento.style.display = "none";
     medicao.mockReturnValue({ height: 0 } as DOMRect);
     act(() => {
@@ -318,10 +246,6 @@ describe("quando a medida cai para zero", () => {
     });
     expect(reserva()).toBe(PAINEL_DE_CHAMADA.distancia + 76);
 
-    // Zero SEM `display: none`: no jsdom esta é a única leitura possível (não há
-    // layout para dar o retângulo de cliente que separaria os dois casos), então
-    // a guarda de "não houve medição" tem de continuar valendo aqui — é ela que
-    // mantém de pé todos os testes de unidade que dependem do piso declarado.
     medicao.mockReturnValue({ height: 0 } as DOMRect);
     act(() => {
       for (const observador of ObservadorDeTeste.instancias) observador.disparar();
@@ -336,10 +260,6 @@ describe("sem chamada nenhuma", () => {
     expect(painel()).toBeNull();
     expect(reserva()).toBe(0);
     expect(variavel()).toBe("0px");
-    // `undefined` em `estiloDaReserva`: nenhum estilo inline, então o `p-6` da
-    // casca continua sendo o rodapé inteiro (é o que o mantenedor pediu: faixa
-    // permanente em todas as telas seria cobrar por um painel que aparece em
-    // algumas).
     expect(rodape.getAttribute("style")).toBeNull();
   });
 });

@@ -3,23 +3,6 @@ import pg from "pg";
 
 import { aggregateFollowupOutcomes } from "@/lib/followup/outcome-stats";
 
-/**
- * Task 8.2 — agregação de outcomes de follow-up por fluxo (pointer+version),
- * contra Postgres real. DESKCOMM_GOV_INVARIANTS_EDIT=1 — arquivo NOVO desta
- * sessão (tests/invariants/** congelado só pra arquivos existentes).
- *
- * Congela: (1) contadores por outcome + in_flight corretos com mix real de
- * status/outcome (incluindo cancelamento manual sem outcome e `dead`, que
- * NÃO conta como terminal — ver header de outcome-stats.ts); (2) mesmo
- * pointer com 2 versions vira 2 linhas separadas (GROUP BY pointer_id,
- * version_id); (3) conversion_rate = converted/terminal, `null` quando
- * terminal = 0 (nenhum enrollment terminou ainda); (4) isolamento cross-org —
- * a query já filtra `organization_id` no WHERE, então cada teste usa um org
- * id próprio (`nextOrgId`) em vez de `beforeEach` de limpeza global (a
- * classe de flake documentada nas Tasks 5.2/8.1 é de funções que escaneiam
- * SEM filtro de org — não é o caso aqui).
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -76,10 +59,6 @@ async function seedVersion(org: string): Promise<string> {
   return rows[0]!.id;
 }
 
-// `idx_followup_enrollments_one_live` (pointer_id, contact_id) só permite 1
-// enrollment VIVO (active/waiting_reply/paused_handoff) por par pointer+contato —
-// então cada linha ganha o SEU PRÓPRIO contato (barato, sem custar realismo do
-// teste: o agregador nem olha contact_id).
 async function seedEnrollment(params: {
   org: string;
   pointerId: string;
@@ -104,9 +83,6 @@ describe("aggregateFollowupOutcomes", () => {
     await seedOrg(orgA);
     await seedOrg(orgB);
 
-    // pointer1/v1 (Flow A): mix completo — 2 converted, 1 replied, 1 exhausted,
-    // 1 opted_out, 1 handoff, 2 in_flight (active+waiting_reply), 1 cancelamento
-    // manual (outcome null), 1 dead. total=10, terminal=7 (3 completed + 4 cancelled).
     const v1 = await seedVersion(orgA);
     const pointer1 = await seedPointer(orgA, "Flow A", v1);
     await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v1, status: "completed", outcome: "converted" });

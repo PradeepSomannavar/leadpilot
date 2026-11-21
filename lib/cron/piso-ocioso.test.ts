@@ -1,14 +1,3 @@
-/**
- * O PORTÃO DO PISO OCIOSO (#3731, parte 1) — o que ele promete, medido.
- *
- * As três promessas, uma por teste:
- *
- * 1. UMA consulta responde pelos CINCO recursos (não uma por recurso).
- * 2. CEM ticks dentro da janela continuam sendo UMA consulta — o portão não pode
- *    virar a consulta por minuto que ele veio remover.
- * 3. Leitura que falha = "tem trabalho" (a rota segue), e a falha também fica em
- *    cache: um banco quebrado não pode transformar o portão em enxurrada.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -68,11 +57,6 @@ describe("portão do piso ocioso", () => {
   });
 
   it("o sinal do replay também olha a entrada aceita que respondeu antes de processar — só dos canais dela", async () => {
-    // A entrada do número oficial responde 200 ao provedor ANTES de processar e
-    // deixa a linha `received` com a marca de aceita; se o processo morrer, quem
-    // a reprocessa é a rota `webhook-replay`, que fica DEPOIS deste portão. Sem a
-    // segunda fila no sinal, o portão diria "ocioso" com a mensagem parada no
-    // arquivo — e o provedor, que recebeu 200, não reentrega.
     const parametros: unknown[] = [];
     const query = vi.fn(async (sql: string, p?: unknown[]) => {
       parametros.push(sql, p);
@@ -85,9 +69,6 @@ describe("portão do piso ocioso", () => {
     // Sem corte de idade: a linha que passou da janela de reprocessamento ainda
     // precisa acordar o cron, que é quem a marca `dead` e avisa.
     expect(sql).not.toContain("interval '6 hours'");
-    // O filtro de canal vem por parâmetro (o nome não sai de lib/channels/): sem
-    // ele, a captação por webhook, que grava `received` com assinatura válida e
-    // nunca fecha a linha, manteria o replay rodando a cada minuto.
     expect(parametros[1]).toEqual([[...CANAIS_QUE_RESPONDEM_ANTES]]);
     expect(CANAIS_QUE_RESPONDEM_ANTES.length).toBeGreaterThan(0);
   });
@@ -158,9 +139,6 @@ describe("portão do piso ocioso", () => {
   });
 
   it("⭐ campanha ligada logo depois de um retrato vazio: a batida do minuto seguinte já roda", async () => {
-    // O crond dispara tudo no segundo 0. Retrato lido vazio em t=0, a pessoa
-    // clica "Iniciar" em t=1 s, a batida seguinte chega em t=60 s. Com o TTL de
-    // 5 min que este portão tinha, essa batida (e as três seguintes) PULAVA.
     const vazio = banco(TUDO_VAZIO);
     expect(await recursoOcioso("campanhas", 0, vazio.portao)).toBe(true);
 

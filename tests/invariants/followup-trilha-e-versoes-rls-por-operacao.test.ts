@@ -13,22 +13,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * A TRILHA E AS VERSÕES DE FOLLOW-UP TÊM RLS POR OPERAÇÃO (issue #1915, migration 0490).
- *
- * `followup_enrollment_events` (a trilha de uma inscrição) e `followup_flow_versions`
- * (as versões publicadas, base do rollback) tinham UMA policy `for all`, USING =
- * membro, sem papel mínimo: pelo PostgREST um `viewer` apagava ou reescrevia o
- * histórico. Continuação da 0489 (`followup-rls-por-operacao.test.ts`).
- *
- * A escrita agora espelha quem escreve pela SESSÃO:
- * - trilha: INSERT `manager` (as rotas de intervenção gravam o evento manual);
- *   UPDATE/DELETE sem policy — append-only para a equipe, só o motor reescreve;
- * - versões: DELETE `manager` (DELETE do fluxo); INSERT/UPDATE sem policy — a
- *   versão nasce só por `fn_publish_followup_flow_version` (definer, service_role).
- *
- * Os casos com ⭐ são os que a policy `for all` deixava passar.
- */
 const ORG_B = "cccccccc-1915-4000-8000-00000000000b";
 const CONTATO_B = "cccccccc-1915-4000-8000-0000000000cb";
 const CONTATO_A = "cccccccc-1915-4000-8000-0000000000ca";

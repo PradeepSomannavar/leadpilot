@@ -5,24 +5,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * ANONIMIZAR UM CONTATO ALCANÇA AS FICHAS FUNDIDAS NELE (migration 9243).
- *
- * A fusão guarda a ficha absorvida como lápide, com os dados originais. Aqui se
- * prova, pelos caminhos de produção (`fn_mesclar_contatos`,
- * `fn_lgpd_cascade_redact_contact`, `fn_lgpd_anonymize_contact`) e pelo bloco de
- * dados do `baseline.sql`, que ela segue a ficha que fica; e, na outra direção,
- * que ficha viva e organização vizinha não são tocadas.
- *
- * As lápides de `fundida()` são escritas à mão de propósito: a fusão atual achata
- * correntes e leva o telefone para a ficha que fica, e o que se quer medir aqui é
- * o estado que fusões antigas deixaram, em que a lápide é a única a guardar o
- * número.
- *
- * Comando:
- *     pnpm test:db tests/invariants/lgpd-alcanca-fichas-fundidas.test.ts
- */
-
 const ORG = "92430000-0000-4000-8000-00000000000a";
 const VIZINHA = "92430000-0000-4000-8000-00000000000b";
 const MEMBRO = "92430000-1111-4000-8000-000000000001";

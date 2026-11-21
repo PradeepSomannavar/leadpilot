@@ -1,38 +1,3 @@
-/**
- * O LIMIAR DE SENTIMENTO É DO AGENTE DA CONVERSA, NÃO DE UM AGENTE QUALQUER
- * (issue #486).
- *
- * ## O defeito medido
- *
- * `workers/ai-sentiment-worker.ts` lia o `sentiment_threshold` do PRIMEIRO
- * agente da organização que atende — ordenado por `is_default` e depois por
- * `created_at`. A conversa que disparou o evento não entrava na consulta em
- * lugar nenhum.
- *
- * Numa organização com um agente só isso acerta por acidente. Com dois ou mais,
- * **o limiar em vigor passa a depender da ordem de criação**: quem configura o
- * agente da assistência técnica (onde cliente irritado é o cliente normal) vê o
- * comportamento do agente da clínica (onde cliente triste é sinal de problema),
- * e não tem como descobrir o porquê pela tela.
- *
- * O mesmo erro escolhia o dono do CUSTO: `logInvocation` recebia o id do agente
- * errado, e a tela de consumo de IA atribuía a classificação a quem não a pediu.
- *
- * ## Por que os casos são estes
- *
- * O cenário tem DOIS agentes cujos limiares cercam a nota do classificador
- * (0.9 e 0.1, nota 0.5): assim "qual limiar valeu" vira um efeito observável —
- * o alerta `ai.sentiment_alert` sai ou não sai —, e não uma leitura de campo
- * interno. O agente da clínica é o primeiro pela régua ANTIGA (é `is_default` e
- * é o mais antigo), então todo caso em que a conversa é do outro agente
- * distingue os dois comportamentos.
- *
- * Dois casos são guarda de vacuidade e não distinguem nada sozinhos: a conversa
- * NA sessão da clínica (que tem de continuar escalando) e a organização de um
- * agente legado só (que tem de continuar usando o limiar dele). Eles existem
- * para reprovar um "conserto" que passe a devolver sempre o último agente ou
- * sempre o padrão do produto.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const envMock: Record<string, string> = {
@@ -98,12 +63,6 @@ interface Chamada {
   args: unknown[];
 }
 
-/**
- * Mini-Postgres de brinquedo: aplica `eq`/`is`/`in`/`order` sobre as linhas da
- * tabela. É mais caro que devolver um objeto fixo e é o que torna o teste capaz
- * de medir a CONSULTA — um dublê que devolve sempre a mesma linha aprovaria o
- * worker que nunca filtra pela conversa, que é exatamente o defeito.
- */
 function fazerAdmin(banco: Banco, rpcs: Linha[]) {
   const from = (tabela: string) => {
     const chamadas: Chamada[] = [];
@@ -345,9 +304,6 @@ describe("limiar de sentimento — o agente da conversa é quem manda (#486)", (
   });
 
   it("organização de um agente legado só continua usando o limiar dele", async () => {
-    // A instalação nova — `rag_bot` ativo, nenhuma versão publicada, nenhuma
-    // ligação com a sessão. Não há ambiguidade nenhuma a resolver aqui, e cair
-    // no padrão do produto seria trocar um defeito por uma regressão.
     const r = await rodar({ sessaoDaConversa: SESSAO_ORFA, somenteLegado: true });
 
     expect(r.alertas, "a única configuração de limiar da org deixou de valer").toHaveLength(1);
@@ -356,9 +312,6 @@ describe("limiar de sentimento — o agente da conversa é quem manda (#486)", (
   });
 
   it("conversa que não resolve agente nenhum cai no padrão do produto, nunca no do vizinho", async () => {
-    // Canal conectado depois, sem versão publicada apontando para ele: não dá
-    // para saber de quem é a conversa. O padrão é honesto; o limiar do vizinho
-    // é chute com cara de configuração.
     const r = await rodar({ sessaoDaConversa: SESSAO_ORFA });
 
     expect(
@@ -374,9 +327,6 @@ describe("limiar de sentimento — o agente da conversa é quem manda (#486)", (
 
 describe("sem nenhum agente no ar, o sentimento não roda", () => {
   it("agentes pausados: não classifica, não cobra e não dispara o aviso de 'não há atendente'", async () => {
-    // Medido numa VPS (set/2026): com os três agentes pausados e a equipe
-    // respondendo pelo celular, o handoff por sentimento mandava ao cliente
-    // "Não há atendente disponível neste instante — sua conversa entrou na fila".
     const rpcs: Linha[] = [];
     vi.mocked(createAdminClient).mockReturnValue(
       fazerAdmin(montarBanco({ sessaoDaConversa: SESSAO_CLINICA, todosPausados: true }), rpcs) as unknown as ReturnType<

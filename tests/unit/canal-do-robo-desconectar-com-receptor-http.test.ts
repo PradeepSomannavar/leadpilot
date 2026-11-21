@@ -1,16 +1,3 @@
-/**
- * DESCONECTAR O ROBÔ DE MENSAGENS (#3486) CONTRA UM RECEPTOR HTTP DE VERDADE.
- *
- * A exclusão neutra da conexão (`DELETE /api/v1/channel-sessions/[id]`) tenta
- * apagar o webhook do robô no fornecedor ANTES de girar o token do caminho —
- * senão o fornecedor seguiria entregando numa URL que virou 404. É best-effort:
- * se o fornecedor falha, a exclusão que o operador pediu segue, e a auditoria
- * registra `robo: "falhou"`.
- *
- * O handler e `desligarRoboNoFornecedor` rodam de verdade; o receptor local faz
- * o papel da Bot API (`TELEGRAM_API_BASE_URL`), e o que se afirma é o que chegou
- * pelo fio. Dublês só no banco, na cifra e na auditoria.
- */
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 

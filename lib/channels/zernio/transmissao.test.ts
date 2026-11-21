@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A transmissão pelo parceiro: o que vai em cada chamada e como o relatório
- * volta. Os corpos de resposta são os da especificação publicada e os da prova
- * real de 16/10/2026 (`cfg/172`), não inventados.
- */
-
 vi.mock("./credentials", async (orig) => ({
   ...(await orig<typeof import("./credentials")>()),
   resolveZernioCreds: vi.fn(async () => ({

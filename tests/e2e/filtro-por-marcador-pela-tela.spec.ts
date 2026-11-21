@@ -1,26 +1,3 @@
-/**
- * O FILTRO POR MARCADOR, PROVADO PELA TELA — Inbox (#1206) e funil (#1208).
- *
- * Os dois PRs consertaram o filtro para ler as DUAS caixas de marcador (a da
- * conversa e a do contato), e as provas deles foram pela rota (`page.request`)
- * e por teste unitário. Nenhuma prova clicava: marcar pelo editor, abrir o
- * seletor, ver o marcador lá e filtrar até achar. É o que o operador faz, e é
- * onde mora o defeito que só a tela mostra: o vocabulário do seletor fica em
- * cache (`staleTime` de 5 min) e só é relido se quem grava mandar reler.
- *
- * Por isso, depois de marcar, NADA aqui recarrega a página do Inbox: a
- * navegação entre as conversas é pela busca e por clique. Um `page.goto`
- * depois de marcar zeraria o cache e esconderia exatamente o defeito.
- *
- *  · Inbox: marca uma conversa pelo editor da CONVERSA e outra pelo do
- *    CONTATO; o seletor oferece os dois (a união dos vocabulários) e cada
- *    marcador filtra até a conversa certa, sem trazer a outra nem a neutra.
- *  · Funil: marca o contato em "Tags do contato" e a conversa em "Tags da
- *    conversa", no Inbox; no quadro, os DOIS marcadores aparecem no seletor e
- *    cada um filtra até o card (a conversa entrou no filtro por decisão do
- *    dono, doc 40, 19/09 — este caso dizia o contrário até então). Controle
- *    negativo: o card neutro nunca aparece filtrado.
- */
 import { randomInt, randomUUID } from "node:crypto";
 
 import { test, type Page } from "./helpers/test";
@@ -77,10 +54,6 @@ async function conversaDe(nome: string): Promise<{ contato: string; conversa: st
   return { contato, conversa };
 }
 
-/**
- * O item da conversa NA LISTA, pelo id. Pelo nome casaria também o painel da
- * conversa aberta, e o "não está na lista" daria falso vermelho.
- */
 const itemDaLista = (page: Page, conversaId: string) =>
   page.locator(`button[data-conversation-id="${conversaId}"]`);
 
@@ -141,20 +114,6 @@ test.describe("filtro por marcador, pela tela", () => {
     const b = await conversaDe(nomeContato);
     const n = await conversaDe(nomeNeutro);
 
-    // ── EXPERIMENTO (não é conserto): instrumentação, para ser revertida ──────
-    //
-    // O caso morre no clique da linha ~166 com o call log de UMA linha
-    // ("waiting for"), 300s: o locator NUNCA resolve. Duas linhas antes ele
-    // resolveu. Entre as duas só roda o `captura()`. As medições já feitas
-    // (trace do run 35465018832) descartaram a rede: ZERO chamada de API entre
-    // mono=122200 e mono=123200, e zero status >= 400 nas 157 do caso.
-    //
-    // O que falta é o instante EXATO em que a opção sai do DOM e quem a tira.
-    // Amostrar a cada 100 ms erraria uma janela de ~85 ms; um MutationObserver
-    // não erra — ele grava a remoção no momento em que ela acontece. Os
-    // `frame-snapshot` do trace NÃO servem para isso: são incrementais, e
-    // ausência neles não é medição (um deles marca o menu como fechado num
-    // instante em que ele comprovadamente estava aberto).
     const erros: string[] = [];
     page.on("console", (m) => {
       if (m.type() === "error") erros.push(`console.error :: ${m.text().slice(0, 200)}`);
@@ -169,10 +128,6 @@ test.describe("filtro por marcador, pela tela", () => {
       const w = window as unknown as { __filtro?: string[] };
       w.__filtro = [];
       const conta = () => document.querySelectorAll('[role="menuitemcheckbox"]').length;
-      // Teto: o painel da conversa re-renderiza a cada 4s (`ReplyReviewPanel`
-      // tem `refetchInterval: 4000`, e isso é da BASE, não desta branch — 72
-      // chamadas medidas no trace). Sem teto, o filme vira ruído e o log do job
-      // fica ilegível.
       const marca = (verbo: string, alvo: string) =>
         w.__filtro!.length < 400 &&
         w.__filtro!.push(
@@ -224,13 +179,6 @@ test.describe("filtro por marcador, pela tela", () => {
     });
     await expect(page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })).toBeVisible();
 
-    // ── EXPERIMENTO: o cerco ao `captura()` ───────────────────────────────────
-    // `fullPage: true` redimensiona a viewport para a ALTURA DO DOCUMENTO. Esta
-    // branch acrescenta uma seção ao painel lateral (`LeadEnrichment`, visível
-    // na screenshot da falha como "Sobre a empresa"), então a página ficou mais
-    // alta — e o resize é a única coisa que roda entre o locator resolver e o
-    // clique. Medir ANTES e DEPOIS separa "o screenshot é o gatilho" de "a
-    // opção já tinha saído antes dele", que é a bifurcação que um bit não dá.
     const olha = async (marco: string) => {
       const s = await page.evaluate(() => ({
         menu: document.querySelectorAll('[role="menu"]').length,
@@ -246,10 +194,6 @@ test.describe("filtro por marcador, pela tela", () => {
     await captura(page, "filtro-tela-01-inbox-uniao-dos-vocabularios");
     await olha("depois-do-screenshot");
 
-    // 4. O marcador do CONTATO acha a conversa dele — e só ela.
-    // Teto curto de propósito: o caso já morreu aqui por 300s uma vez, e esperar
-    // de novo custa 5 min de CI para reimprimir o mesmo timeout. O que interessa
-    // agora é o filme, despejado logo abaixo.
     try {
       await page
         .getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })
@@ -274,9 +218,6 @@ test.describe("filtro por marcador, pela tela", () => {
     await expect(itemDaLista(page, n.conversa)).toHaveCount(0);
     await captura(page, "filtro-tela-02-inbox-pelo-contato");
 
-    // 5. O marcador da CONVERSA acha a outra — e só ela.
-    // Com várias etiquetas o padrão é E na MESMA caixa: marcar a da conversa
-    // sem desmarcar a do contato zeraria a lista. Troca-se, como antes.
     await seletor.click();
     await page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true }).click();
     await page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true }).click();
@@ -287,18 +228,6 @@ test.describe("filtro por marcador, pela tela", () => {
     await captura(page, "filtro-tela-03-inbox-pela-conversa");
   });
 
-  // ── EXPERIMENTO: a ABLAÇÃO do caso acima ────────────────────────────────
-  //
-  // Idêntico ao caso A em tudo, MENOS uma linha: aqui o `captura()` NÃO roda
-  // entre o locator resolver e o clique — ele foi movido para depois. Se B
-  // passar e A falhar no MESMO run, o screenshot `fullPage` está provado como
-  // a causa, por diferença, sem depender de alguém interpretar o filme do
-  // MutationObserver. Se B falhar junto, a hipótese morre no mesmo ciclo.
-  //
-  // `fullPage: true` redimensiona a viewport para a ALTURA DO DOCUMENTO, e o
-  // Radix fecha o popover em resize. Esta branch acrescenta `LeadEnrichment`
-  // ao painel lateral — a página ficou mais alta que na base, onde o mesmo
-  // caso passa em 11,1s.
   test("ABLAÇÃO (experimento): o mesmo caso SEM o captura() antes do clique", async ({
     page,
   }) => {
@@ -312,20 +241,6 @@ test.describe("filtro por marcador, pela tela", () => {
     const b = await conversaDe(nomeContato);
     const n = await conversaDe(nomeNeutro);
 
-    // ── EXPERIMENTO (não é conserto): instrumentação, para ser revertida ──────
-    //
-    // O caso morre no clique da linha ~166 com o call log de UMA linha
-    // ("waiting for"), 300s: o locator NUNCA resolve. Duas linhas antes ele
-    // resolveu. Entre as duas só roda o `captura()`. As medições já feitas
-    // (trace do run 35465018832) descartaram a rede: ZERO chamada de API entre
-    // mono=122200 e mono=123200, e zero status >= 400 nas 157 do caso.
-    //
-    // O que falta é o instante EXATO em que a opção sai do DOM e quem a tira.
-    // Amostrar a cada 100 ms erraria uma janela de ~85 ms; um MutationObserver
-    // não erra — ele grava a remoção no momento em que ela acontece. Os
-    // `frame-snapshot` do trace NÃO servem para isso: são incrementais, e
-    // ausência neles não é medição (um deles marca o menu como fechado num
-    // instante em que ele comprovadamente estava aberto).
     const erros: string[] = [];
     page.on("console", (m) => {
       if (m.type() === "error") erros.push(`console.error :: ${m.text().slice(0, 200)}`);
@@ -340,10 +255,6 @@ test.describe("filtro por marcador, pela tela", () => {
       const w = window as unknown as { __filtro?: string[] };
       w.__filtro = [];
       const conta = () => document.querySelectorAll('[role="menuitemcheckbox"]').length;
-      // Teto: o painel da conversa re-renderiza a cada 4s (`ReplyReviewPanel`
-      // tem `refetchInterval: 4000`, e isso é da BASE, não desta branch — 72
-      // chamadas medidas no trace). Sem teto, o filme vira ruído e o log do job
-      // fica ilegível.
       const marca = (verbo: string, alvo: string) =>
         w.__filtro!.length < 400 &&
         w.__filtro!.push(
@@ -395,10 +306,6 @@ test.describe("filtro por marcador, pela tela", () => {
     });
     await expect(page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true })).toBeVisible();
 
-    // ── EXPERIMENTO: o mesmo olhar do caso A, sem o screenshot no meio ───────
-    // O caso A mede ANTES e DEPOIS do `captura()`. Aqui não há `captura()` no
-    // ponto, então há uma leitura só — e é ela que diz se a opção continua na
-    // lista quando nada redimensiona a viewport.
     const olha = async (marco: string) => {
       const s = await page.evaluate(() => ({
         menu: document.querySelectorAll('[role="menu"]').length,
@@ -413,15 +320,6 @@ test.describe("filtro por marcador, pela tela", () => {
     // ← A ABLAÇÃO: nenhuma screenshot aqui. É a ÚNICA diferença para o caso A.
     await olha("sem-screenshot-no-ponto-critico");
 
-    // 4. O marcador do CONTATO acha a conversa dele — e só ela.
-    // Teto curto de propósito: o caso já morreu aqui por 300s uma vez, e esperar
-    // de novo custa 5 min de CI para reimprimir o mesmo timeout. O que interessa
-    // agora é o filme, despejado logo abaixo.
-    // O `catch` aqui NÃO engole: ele só adia, para o filme abaixo ser despejado
-    // antes de o caso morrer. Engolir de verdade abriria o pior desfecho deste
-    // experimento — B VERDE SEM TER EXERCITADO NADA, que se lê como prova e não
-    // é. Verde de B tem de significar "o clique aconteceu", e só o re-lance no
-    // fim garante isso.
     let falhaDoClique: Error | null = null;
     try {
       await page
@@ -450,9 +348,6 @@ test.describe("filtro por marcador, pela tela", () => {
     await expect(itemDaLista(page, n.conversa)).toHaveCount(0);
     await captura(page, "ablacao-filtro-tela-02-inbox-pelo-contato");
 
-    // 5. O marcador da CONVERSA acha a outra — e só ela.
-    // Com várias etiquetas o padrão é E na MESMA caixa: marcar a da conversa
-    // sem desmarcar a do contato zeraria a lista. Troca-se, como antes.
     await seletor.click();
     await page.getByRole("menuitemcheckbox", { name: tagDoContato, exact: true }).click();
     await page.getByRole("menuitemcheckbox", { name: tagDaConversa, exact: true }).click();
@@ -530,16 +425,6 @@ test.describe("filtro por marcador, pela tela", () => {
     await expect(page.getByRole("group", { name: `Negócio: ${cardNeutro}` })).toHaveCount(0);
     await captura(page, "filtro-tela-05-quadro-filtrado-pelo-contato");
 
-    // E pelo marcador da conversa: o mesmo card, e o neutro continua fora.
-    // Com um marcador escolhido, o botão do seletor passa a se chamar
-    // "Tag: <marcador>". E o segundo marcador SOMA (E na mesma caixa), então
-    // desmarca-se o do contato antes, para trocar em vez de misturar caixas.
-    //
-    // O SERVIDOR LENTO É DE PROPÓSITO. Cada clique do filtro reescreve a URL, e
-    // a URL só muda depois do payload RSC da página. Com o filtro lido só dela,
-    // o segundo clique partia do filtro velho e "trocar" virava "somar" (o
-    // quadro vazio com "Tag: obra-… +1" do CI de 30/10: RSC de 118 ms, clique
-    // 43 ms depois). Atrasar o RSC torna a janela certa, e não sorte do CI.
     const rscDoFunil = (url: URL) =>
       url.pathname === `/app/pipelines/${funil}` && url.searchParams.has("_rsc");
     await page.route(rscDoFunil, async (rota) => {
@@ -558,9 +443,6 @@ test.describe("filtro por marcador, pela tela", () => {
       timeout: 30_000,
     });
     await expect(page.getByRole("group", { name: `Negócio: ${cardNeutro}` })).toHaveCount(0);
-    // E DEPOIS que a URL chega: sem o conserto, é aqui que o "trocar" vira
-    // "somar" — o quadro acima ainda mostrava o filtro velho. A URL só muda com
-    // o RSC respondido, então nenhuma rota atrasada fica em voo depois daqui.
     await expect(page).toHaveURL(new RegExp(`\\?tag=${soNaConversa}$`), { timeout: 30_000 });
     await page.unroute(rscDoFunil);
     await expect(page.getByRole("button", { name: `Tag: ${soNaConversa}`, exact: true })).toBeVisible();

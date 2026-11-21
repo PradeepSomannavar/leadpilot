@@ -2,35 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * A PODA DA FILA E O EXPURGO DA AUDITORIA CONTRA UM POSTGRES DE VERDADE — issue #261.
- *
- * ─── Por que invariante e não unidade ───────────────────────────────────────
- *
- * O que pode quebrar aqui é SQL, e as regras que importam só existem no banco:
- * quais status são terminais, o anti-join contra o aviso ainda aberto, o piso
- * dentro do corpo da função, a cascata das FKs e — a mais importante — o
- * privilégio de quem pode chamar. Nenhuma dessas propriedades é observável de
- * um mock. Roda contra o Postgres efêmero do `scripts/test-db.sh`, com o MESMO
- * `baseline.sql` que o kit self-host aplica.
- *
- * ─── O defeito medido ───────────────────────────────────────────────────────
- *
- *     $ grep -rn "from job_queue" lib workers app supabase scripts | grep -i delete
- *     (zero linhas)
- *
- * `job_queue` crescia desde a instalação; `api_audit_log` prometia retenção de 5
- * anos no COMMENT e não tinha expurgo nenhum. Numa instalação parada elas são as
- * candidatas naturais a estourar os 500 MB do plano free do Supabase.
- *
- * ─── O risco do conserto, que é o que este arquivo vigia ────────────────────
- *
- * Uma poda mal cortada PERDE TRABALHO. `pending` é trabalho que ainda vai sair;
- * `running` está com um worker agora. E `dead` com aviso ABERTO na Central tem
- * dono também: um humano que ainda não olhou. Um DELETE por idade que não
- * distinga essas três coisas é pior que a tabela crescendo.
- */
-
 const ORG = "26100000-0000-4000-8000-000000000001";
 const CONTATO = "26100000-0000-4000-8000-000000000002";
 
@@ -43,11 +14,6 @@ function conta(query: string): number {
   return Number(lastLine(sql(query)));
 }
 
-/**
- * `idade` em dias ANTES de agora. `status` decide o `kind` porque o CHECK
- * `job_queue_turn_needs_contact` amarra kind ⇔ contato — a poda não olha kind
- * nenhum, então usar `inbound_turn` em todos os casos é indiferente para a regra.
- */
 function enfileirar(opts: { id: string; status: string; idadeDias: number }): void {
   sql(`
     insert into job_queue (id, organization_id, contact_id, kind, payload, status, created_at)
@@ -102,9 +68,6 @@ describe("fn_podar_fila_de_jobs — apaga o terminal velho, preserva o que tem d
   });
 
   it("NÃO apaga `dead` cujo aviso na Central ainda está ABERTO", () => {
-    // O `failJob`/`reapExpiredJobs` abre `agent_inbox_items` com
-    // ref_kind='job_queue' e ref_id = job.id. Apagar o job deixaria o aviso
-    // apontando para o vazio — e quem ia investigar perde o objeto.
     enfileirar({ id: id(7), status: "dead", idadeDias: 400 });
     enfileirar({ id: id(8), status: "dead", idadeDias: 400 });
     sql(`
@@ -120,9 +83,6 @@ describe("fn_podar_fila_de_jobs — apaga o terminal velho, preserva o que tem d
   });
 
   it("o job protegido não trava a fila: o lote pula por cima dele", () => {
-    // A armadilha que este caso prende: filtrar os protegidos DEPOIS do `limit`
-    // faria um lote inteiro de protegidos devolver 0, o laço do cron pararia
-    // achando que acabou, e a poda morreria de fome com backlog atrás.
     enfileirar({ id: id(9), status: "dead", idadeDias: 500 }); // o MAIS VELHO, protegido
     sql(`
       insert into agent_inbox_items (organization_id, kind, severity, title, ref_kind, ref_id, status)
@@ -162,10 +122,6 @@ describe("fn_podar_fila_de_jobs — apaga o terminal velho, preserva o que tem d
 
     conta(`select public.fn_podar_fila_de_jobs(90, 1000)`);
 
-    // `on delete cascade` — as duas tabelas do run também crescem sem poda, então
-    // isso é parte do conserto. Os dois consumidores de send_ledger sem janela
-    // (disclosure de IA e gate LGPD de 1º toque) falham FECHADO quando a linha
-    // some: disclosure a mais e veto a mais, nunca a menos.
     expect(conta(`select count(*) from send_ledger where job_id = '${id(40)}'`)).toBe(0);
   });
 });
@@ -187,10 +143,6 @@ describe("fn_expurgar_auditoria_vencida — a retenção que a doutrina prometia
   });
 
   it("o PISO de 90 dias mora na função: nem com p_retencao_dias = 0 se apaga rastro recente", () => {
-    // É esta linha que separa "expurgo de retenção" de "porta de adulteração de
-    // auditoria". A função NÃO TEM seletor de linha — nem org, nem ator, nem
-    // ação, nem id — e o único predicado é a idade, com piso no corpo. Não
-    // existe argumento que a faça apagar a linha de ontem que incomoda.
     auditar({ id: id(52), idadeDias: 10 });
     auditar({ id: id(53), idadeDias: 400 });
     expect(conta(`select public.fn_expurgar_auditoria_vencida(0, 1000)`)).toBe(1);
@@ -206,24 +158,6 @@ describe("fn_expurgar_auditoria_vencida — a retenção que a doutrina prometia
 
 describe("append-only: por onde o expurgo pode passar, e por onde não pode", () => {
   it("NINGUÉM tem GRANT de DELETE/UPDATE/TRUNCATE em api_audit_log — nem service_role", () => {
-    // É por isso que o expurgo precisa de uma `security definer`: o admin client
-    // do produto não consegue apagar esta tabela, e é bom que não consiga.
-    //
-    // ⚠️ `TRUNCATE` ENTRA NA SONDA, e por muito tempo não entrava. Esta versão
-    // do caso perguntava só por DELETE/UPDATE, devolvia vazio, e deixava quem
-    // leu concluindo que a tabela não podia ser esvaziada — enquanto o
-    // privilégio que a esvazia INTEIRA estava concedido a anon, authenticated e
-    // service_role pelo `GRANT` enumerado do `pg_dump` (o dump também enumera
-    // outras tabelas: `grep -nE '^GRANT [A-Z,]+ ON TABLE' supabase/baseline.sql
-    // | grep -v 'GRANT ALL'`).
-    //
-    // ⚠️ ESTE CASO SÓ MEDE O SUPABASE REAL DESDE A ISSUE #887. Até ela, o
-    // prelude do `test-db.sh` reproduzia o default ACL do Supabase só para
-    // funções: `api_audit_log` nascia só com o que o dump concede, e o caso
-    // ficava verde com ou sem o revoke de UPDATE/DELETE da migration 0258.
-    // Agora a tabela nasce com o que o Supabase dá, e o caso reprova sem esse
-    // revoke. Medido tirando `update, delete` do bloco da 0258: vermelho com o
-    // prelude novo, verde com o antigo.
     const linhas = sql(`
       select coalesce(string_agg(grantee || ':' || privilege_type, ',' order by grantee), '')
         from information_schema.role_table_grants
@@ -235,10 +169,6 @@ describe("append-only: por onde o expurgo pode passar, e por onde não pode", ()
   });
 
   it("INSERT e SELECT continuam de pé (controle positivo do revoke)", () => {
-    // Sem este controle, um `revoke` largo demais — `revoke all` no lugar do
-    // `revoke truncate` — deixaria o caso acima verde e a auditoria MORTA:
-    // ninguém mais gravaria linha, e a tabela ficaria append-only no sentido
-    // mais literal possível, o de nunca receber nada.
     const privilegios = lastLine(
       sql(`
       select coalesce(string_agg(distinct privilege_type, ',' order by privilege_type), '')
@@ -252,9 +182,6 @@ describe("append-only: por onde o expurgo pode passar, e por onde não pode", ()
   });
 
   it("as duas funções não são executáveis por anon nem por authenticated", () => {
-    // As DUAS origens de EXECUTE: o grant direto do `ALTER DEFAULT PRIVILEGES
-    // ... TO anon` do baseline, e o grant a PUBLIC que o Postgres dá na criação.
-    // Tratar só uma deixa a função alcançável pela anon key, que vai ao browser.
     for (const fn of ["fn_podar_fila_de_jobs", "fn_expurgar_auditoria_vencida"]) {
       for (const papel of ["anon", "authenticated"]) {
         const pode = lastLine(

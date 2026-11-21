@@ -1,9 +1,3 @@
-/**
- * B1 da revisão do #1573: a porta de "Fluxos de atendimento" aparecia no hub de
- * IA com o módulo DESLIGADO — a página não passava `modulosLigados` ao NavHub,
- * e ausente queria dizer "não filtra". O clique dava 404. Aqui o NavHub é o de
- * verdade (o `page.test.tsx` o substitui por um dublê e não via isto).
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

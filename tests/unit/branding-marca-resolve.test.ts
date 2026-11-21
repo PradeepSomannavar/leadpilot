@@ -27,9 +27,6 @@ const codigos = (m: { motivos: readonly { codigo: string }[] }) =>
 
 describe("envelope — a forma do que se grava", () => {
   it("guarda ENTRADA e nunca saída", () => {
-    // O teste que impede o retrofit impossível: se algum dia alguém gravar os
-    // 11 stops derivados, uma correção no gerador de contraste deixa de alcançar
-    // quem já configurou — e não há como saber, depois, que a linha está velha.
     expect(Object.keys(envelopeDeSemente("#2563eb")).sort()).toEqual([
       "algo",
       "format",
@@ -51,11 +48,6 @@ describe("envelope — a forma do que se grava", () => {
   });
 
   it("aceita chave desconhecida em vez de lançar (o `.catchall`)", () => {
-    // ESTE É O TESTE DO ROLLBACK. O `update.sh` aplica o baseline ANTES de puxar
-    // a imagem e o `agent.sh` reverte só o APP_IMAGE: código velho sobre schema
-    // novo é o estado NORMAL de um rollback, não a exceção. Com `.strict()` o
-    // parse lançaria, e como o resolvedor é chamado no app/layout.tsx isso é 500
-    // em todas as telas do produto.
     const lido = esquemaDaCorDaMarca.safeParse(
       envelope({ campo_do_futuro: { qualquer: "coisa" } }),
     );
@@ -98,10 +90,6 @@ describe("resolvedor — nunca lança", () => {
   });
 
   it("distingue semente inválida de envelope malformado", () => {
-    // Os dois casos batem no MESMO caminho (`semente_hex`) e precisam sair com
-    // códigos diferentes: "o operador digitou uma cor errada" manda olhar o
-    // valor; "falta campo / tipo errado" manda olhar a gravação. Trocá-los faz o
-    // operador procurar no lugar errado.
     const semCampo = resolverMarca(
       [{ origem: "teste", cor: { algo: 1, semente_hex: "#2563eb" } }],
       REGUA,
@@ -154,9 +142,6 @@ describe("skew de versão — código de hoje sobre dado de amanhã", () => {
   });
 
   it("`format` desconhecido cai no padrão do produto, sem lançar", () => {
-    // `format` governa o significado dos campos: ler `semente_hex` de um formato
-    // que não se conhece é adivinhar, e pintar o produto inteiro com o palpite é
-    // pior que não pintar.
     const marca = resolverMarca([{ origem: "futuro", cor: envelope({ format: 99 }) }], REGUA);
     expect(marca.cor).toBeNull();
     expect(codigos(marca)).toEqual(["formato_desconhecido"]);
@@ -259,9 +244,6 @@ describe("camada do .env", () => {
 
 describe("diagnóstico não vaza identidade", () => {
   it("nenhum motivo carrega o hex da marca", () => {
-    // Mesma disciplina de `contraste.ts`: com a tabela por organização, esses
-    // motivos passam a conviver num log só, e a cor de uma empresa não tem por
-    // que aparecer no diagnóstico de outra.
     const sementes = ["#f5c518", "#808080", "#0f172a", "#dc2626"];
     for (const hex of sementes) {
       const marca = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: hex })], REGUA);
@@ -275,9 +257,6 @@ describe("diagnóstico não vaza identidade", () => {
 
 describe("memoização da derivação", () => {
   it("duas resoluções da mesma semente reusam o mesmo objeto derivado", () => {
-    // Guarda de vacuidade do cache: sem ele, o layout refaz até 21 deslocamentos
-    // × todos os pares × 2 temas em CADA requisição, para um valor que muda uma
-    // vez por deploy.
     const a = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: "#14b8a6" })], REGUA);
     const b = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: "#14b8a6" })], REGUA);
     expect(a.cor?.derivada).toBe(b.cor?.derivada);

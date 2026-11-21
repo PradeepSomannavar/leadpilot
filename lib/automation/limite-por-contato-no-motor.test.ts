@@ -1,40 +1,4 @@
 // @vitest-environment node
-/**
- * "NO MÁXIMO UMA VEZ POR CONTATO" (#2974) — o motor, medido.
- *
- * O defeito: o motor dispara TODA regra que casa em TODO evento que casa. O lead
- * que volta pelo mesmo anúncio recebe a sequência inteira outra vez — várias
- * fotos e textos repetidos na mesma conversa, que parece robô quebrado e ainda
- * aumenta o volume automático no número.
- *
- * O que este arquivo prova, caso a caso:
- *
- *   1. com a opção DESLIGADA o comportamento é o de hoje (roda sempre) — é o
- *      que impede a entrega de mexer com quem não ligou nada;
- *   2. com a opção LIGADA a primeira passagem do contato roda e a segunda NÃO
- *      roda, e a decisão fica REGISTRADA com a razão;
- *   3. um contato DIFERENTE continua rodando;
- *   4. a decisão vem do ESTADO PERSISTIDO: o que barra é a LINHA gravada com
- *      `contact_id`, e não memória do processo — o mesmo motivo faz uma linha
- *      de OUTRO contato não barrar ninguém;
- *   5. FAIL-OPEN quando o evento não tem contato resolvível: a regra segue como
- *      sempre, com `contact_id` nulo na linha;
- *   6. ⭐ DOIS DRENOS ao mesmo tempo — a corrida do ponto 1 do CR: a reserva da
- *      chave `(regra, contato)` é tomada ANTES de executar, então quem chega
- *      depois não executa e só registra o bloqueio. Sem ela, os dois drenos
- *      leem "nunca rodou" e a sequência sai duas vezes;
- *   7. ⭐ a SEGUNDA FATIA da issue: `repetir_apos_horas` — "não repetir para o
- *      mesmo contato por N horas" —, com relógio injetado e a janela medida no
- *      banco (ver o bloco próprio no fim do arquivo).
- *
- * O banco é um dublê mínimo (`from().select()/insert()/update()`, `eq`,
- * `order`, `limit`, `maybeSingle`, e o `onConflict`/`ignoreDuplicates` do
- * `insert`) que GUARDA o que o motor grava e RESPEITA a chave única da reserva —
- * é assim que a segunda passagem encontra o que a primeira deixou, e que o
- * segundo dreno perde a corrida.
- *
- *     pnpm vitest run lib/automation/limite-por-contato-no-motor.test.ts
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -60,12 +24,6 @@ registerAction({
   },
 });
 
-/**
- * A AÇÃO DA CORRIDA (#2974): a mesma coisa, mas PARADA na barreira.
- *
- * O contador é próprio e o tipo é próprio para o caso da corrida não medir as
- * outras regras do arquivo, nem as outras medirem ele.
- */
 let execucoesDaCorrida = 0;
 let barreiraDaCorrida: (() => Promise<void>) | null = null;
 registerAction({
@@ -77,23 +35,6 @@ registerAction({
   },
 });
 
-/**
- * A BARREIRA QUE FORÇA A CORRIDA — sem ela o teste mediria o escalonador do Node.
- *
- * O dreno que entra na ação fica PARADO até que (a) o SEGUNDO dreno também
- * entre na ação, ou (b) algum dos dois termine. As duas saídas são o que
- * separa os dois desenhos:
- *
- *   - com a reserva ANTES das ações, o segundo dreno NÃO executa: ele perde a
- *     chave, registra o bloqueio e TERMINA — e é a saída (b) que libera o
- *     primeiro. Uma execução só;
- *   - sem ela, o segundo dreno chega à ação igual ao primeiro — saída (a) — e os
- *     dois executam. É exatamente o vermelho que a sabotagem tem de produzir.
- *
- * Quem avisa o fim são OS DOIS drenos (não só o segundo): o vencedor da chave
- * pode ser qualquer um deles, e um aviso preso ao perdedor deixaria o teste
- * pendurado no caso em que o vencedor é o outro.
- */
 function barreiraDeDoisDrenos() {
   let entradas = 0;
   let avisarEntrada!: () => void;
@@ -138,14 +79,6 @@ function bancoFalso(tabelas: Record<string, Linha[]>) {
     let limite: number | null = null;
     let inserindo: Linha | null = null;
     let atualizando: Linha | null = null;
-    /**
-     * A CHAVE ÚNICA do `insert`, como o PostgREST a manda (#2974).
-     *
-     * `onConflict` + `ignoreDuplicates` viram `on conflict (…) do nothing`: a
-     * linha que já existe NÃO é gravada e o insert devolve LISTA VAZIA em vez de
-     * erro. Sem traduzir isso aqui, o dublê aceitaria a segunda reserva da mesma
-     * chave e o caso da corrida mediria o contrário do que promete.
-     */
     let chaveUnica: string[] | null = null;
     let ignorarDuplicada = false;
     const guardadas = () => tabelas[tabela] ?? [];
@@ -156,9 +89,6 @@ function bancoFalso(tabelas: Record<string, Linha[]>) {
           chaveUnica !== null &&
           guardadas().some((l) => chaveUnica!.every((c) => l[c] === inserindo![c]));
         if (jaExiste && ignorarDuplicada) return { data: [], error: null };
-        // `created_at` tem default `now()` no banco: sem carimbá-lo aqui, a
-        // janela do intervalo (#2974 fatia 2) não teria o que comparar na linha
-        // que o PRÓPRIO motor acabou de gravar.
         const linha = {
           id: `run-${guardadas().length + 1}`,
           created_at: new Date().toISOString(),
@@ -365,9 +295,6 @@ describe("com a opção ligada, o contato roda uma vez só", () => {
   });
 
   it("⭐ a decisão vem do ESTADO PERSISTIDO, não de memória do processo", async () => {
-    // A linha gravada com `contact_id` é o que barra: um banco que JÁ tem a
-    // execução de outro processo (worker reiniciado, outro worker, outro
-    // evento) bloqueia na primeira passagem desta execução nova.
     const { cliente, tabelas } = mundo({ uma_vez_por_contato: true }, true);
     tabelas.automation_rule_runs!.push({
       id: "run-de-antes",
@@ -448,20 +375,6 @@ describe("FAIL-OPEN quando o evento não tem contato resolvível", () => {
   });
 });
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// A CORRIDA DOS DOIS EVENTOS (o ponto 1 do CR) — medido, não argumentado.
-//
-// O motor consulta, executa as ações e só DEPOIS grava a linha do run. O laço do
-// worker e o cron drenam o `event_log` em paralelo (e numa instalação sem worker
-// o dreno roda dentro da própria requisição de captação): dois `lead.created` do
-// MESMO contato chegam aos dois drenos ao mesmo tempo, os dois leem "nunca
-// rodou", os dois executam. Cada um roda UMA regra — o defeito não está em
-// nenhuma das execuções, está entre elas.
-//
-// Os dois casos abaixo rodam os DOIS drenos em `Promise.all`, com a ação presa na
-// barreira: é o mesmo desenho da sonda do mantenedor (duas chamadas concorrentes),
-// com a diferença de que aqui a ordem não fica por conta do escalonador.
-// ═══════════════════════════════════════════════════════════════════════════════
 describe("DOIS DRENOS concorrentes do mesmo (regra, contato)", () => {
   it("⭐ a ação roda UMA vez — o segundo dreno perde a reserva e só registra o bloqueio", async () => {
     const { cliente, tabelas } = mundo({ uma_vez_por_contato: true }, true, "acao_da_corrida");
@@ -553,36 +466,10 @@ describe("contraprova sintética de texto pessoal no recibo", () => {
   });
 });
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// A SEGUNDA FATIA DO #2974 — O INTERVALO MÍNIMO POR CONTATO.
-//
-// "Não repetir para o mesmo contato por X horas" é o MESMO limite por contato
-// com outra resposta para "quando pode de novo": a de uma-vez pergunta se o
-// contato já passou por aqui ALGUMA VEZ; esta pergunta se ele passou nas
-// ÚLTIMAS N HORAS. O contador continua sendo o estado persistido
-// (`automation_rule_runs`), então a decisão sobrevive a reinício do worker.
-//
-// O RELÓGIO É INJETADO (`vi.setSystemTime` com `Date` falso, timers reais): a
-// janela é medida por `Date`, e medir 24 h de espera esperando 24 h não é teste.
-//
-// A pergunta desta fatia que o CR vai fazer: **que linha move a janela?** Só a
-// de uma execução que DE FATO aconteceu (`success`/`partial`). A linha do
-// próprio bloqueio é `failed` e não conta — se contasse, cada entrada do
-// contato rolaria a janela e o contato que volta toda hora nunca mais receberia
-// nada (o caso da issue virando "uma vez para sempre"). O caso "executa,
-// bloqueia 2 h depois, volta a executar às 25 h" prova exatamente isso.
-// ═══════════════════════════════════════════════════════════════════════════════
-
 /** O instante fixo de todos os casos desta fatia. */
 const AGORA = new Date("2026-11-06T12:00:00.000Z");
 const HORA = 60 * 60 * 1000;
 
-/**
- * Uma execução ANTERIOR desta regra para este contato, `horasAtras` horas atrás.
- *
- * `status` é parâmetro porque metade do desenho é sobre ele: só `success` e
- * `partial` movem a janela; `failed` (o próprio bloqueio) e `adiado` não.
- */
 function execucaoDeAntes(
   horasAtras: number,
   opcoes: { contactId?: string; status?: string } = {},
@@ -675,9 +562,6 @@ describe("o intervalo mínimo por contato: 'não repetir por N horas' (#2974)", 
     expect(barrada.detail).toBe("intervalo_por_contato");
     expect(regrasQueRodaram).toEqual([REGRA]);
 
-    // 25 h depois da EXECUÇÃO (23 h depois do bloqueio): se a linha do bloqueio
-    // contasse como execução, a janela teria rolado e este caso ficaria barrado
-    // para sempre — é o defeito que este passo mede.
     vi.setSystemTime(new Date(AGORA.getTime() + 25 * HORA));
     await runAutomationForEvent(cliente, leadCreated(LEAD_A));
 

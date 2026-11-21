@@ -3,18 +3,6 @@ import pg from "pg";
 
 import { GOV_CONTACT_1, GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql } from "./gov-helpers";
 
-/**
- * C4/D4/0413 — a unicidade de numeração passa a ser
- * (organization_id, ano, numero, versao), não mais (organization_id, ano,
- * numero): a v1 `enviada` e a v2 `rascunho` da mesma cadeia convivem com o
- * MESMO número enquanto a v2 não é enviada (índice
- * `crm_proposals_numero_ano_versao_org_uidx`, parcial — exclui
- * `status = 'substituida'`).
- *
- * Achado Importante da revisão C4: nenhum invariante provava esta troca
- * contra Postgres real (só `pnpm test:db`, não roda no `test:unit`).
- */
-
 const LEAD_A = "cccccccc-7777-4000-8000-000000000021";
 const LEAD_B = "cccccccc-7777-4000-8000-000000000022";
 const PROP_V1 = "cccccccc-7777-4000-8000-000000000031";
@@ -71,11 +59,6 @@ describe("numeração aceita versões da mesma cadeia (índice organization_id, 
   });
 
   it("duas linhas com a MESMA versão, mesmo numero/ano, nenhuma substituida: 23505 (a v2 não pode duplicar dentro da própria cadeia)", async () => {
-    // Achado do CI (test:db, pg15/pg17): status 'rascunho' aqui batia PRIMEIRO
-    // na trava "um rascunho por negócio" (crm_proposals_rascunho_unico_por_
-    // negocio_uidx, migration 0402) — LEAD_A já tem a PROP_V2 em rascunho do
-    // teste anterior. 'enviada' isola o que este teste quer medir: só a
-    // unicidade de (organization_id, ano, numero, versao).
     await expect(
       pool.query(`
         insert into public.crm_proposals

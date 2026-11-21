@@ -12,11 +12,6 @@ import {
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const auditMock = vi.mocked(audit);
 
-/**
- * Teste do helper de contagem/reserva da saída com db falso: registra SQL e
- * params, sem banco de verdade.
- */
-
 function dbFalso(respostas: Record<string, unknown[]> = {}) {
   const sqls: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
@@ -186,9 +181,6 @@ describe("enviarComSaidaConfiguravel", () => {
     // conferir que não houve audit e o corpo saiu intacto.
   });
 
-  // Modo da 2ª: a 2ª mensagem reservou a saída e voltou `queued`. O corpo
-  // guardado, já com o PARAR, sai depois pelo watchdog sem passar por aqui —
-  // então a contagem, a reserva e a auditoria FICAM (prova recusada do #3091).
   it("contou + envio queued → mantém a contagem e a reserva e audita", async () => {
     const agora = "2026-10-21T14:00:00.000000Z";
     const { query } = dbFalso({
@@ -295,9 +287,6 @@ describe("enviarComSaidaConfiguravel", () => {
     expect(params).toEqual(["org-a", "cand-3", agora]);
   });
 
-  // A reserva só fica se for amarrada à mensagem que leva o rodapé: sem linha
-  // amarrada (a mensagem já virou `failed`, ou o amarrar falhou), quem desfaz é
-  // esta tentativa — o gatilho do banco não teria ponteiro para seguir.
   it.each([
     ["a mensagem já falhou (nenhuma linha amarrada)", false],
     ["o amarrar lança", true],

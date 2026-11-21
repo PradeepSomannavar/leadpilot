@@ -1,31 +1,3 @@
-/**
- * OS CRITÉRIOS DE ACEITE DA #1540 NO NÍVEL DA ROTA — e a janela de 200.
- *
- * O que a parte pura não alcança: quem varre, como o evento nasce, o que a
- * trava impede e o que a regra FAZ com o evento. Aqui o código que roda é o de
- * verdade — as duas rotas do cron e o motor — e o banco é de mentira (o mesmo
- * recorte do PostgREST que `data-do-funil-avisa-a-regra-certa.test.ts` usa, com
- * `gt`/`lte` porque os dois crons da #1540 filtram por cursor e por corte).
- *
- * ─── O DEFEITO DA JANELA (item 1) ───
- *
- * `limit(200)` sem cursor varre os 200 mais ANTIGOS e para ali. Com 201
- * negócios em silêncio, os 200 mais antigos voltam a ocupar a janela a cada
- * rodada como `ja_emitido` — e o mais novo nunca recebe o evento, sem erro e
- * sem log. Os dois testes marcados com ⭐ ficam VERMELHOS sem o conserto.
- *
- * ─── OS TRÊS CASOS PEDIDOS (item 4) ───
- *
- *  (a) uma tarefa por episódio de silêncio — rota → evento → motor → `crm_tasks`,
- *       e a segunda rodada não cria a segunda tarefa;
- *  (b) a agenda ligada bloqueando — `proteger_pela_agenda` recusa o lembrete;
- *  (c) `date_field_due` rearmando quando a data muda, e NÃO rearmando no legado
- *       do event_log que foi gravado antes da #1540, sem `valor`.
- *
- * ## Comando
- *
- *     npx vitest run tests/unit/criterios-da-1540-no-nivel-da-rota.test.ts
- */
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -53,9 +25,6 @@ vi.mock("@/lib/notifications/web_push", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/notifications/web_push")>()),
   enviarPushAoUsuario: vi.fn(async () => undefined),
 }));
-// A tarefa automática passou a gravar por `lib/db` (#3715): a porta é dublada
-// sobre o MESMO `MundoFalso`, então o caminho medido continua sendo
-// rota → evento → motor → `crm_tasks` (e não um INSERT de mentira no vazio).
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   portaDaAplicacao: () => portaDoMundo(dubles.adminAtual.valor as MundoFalso),
@@ -99,12 +68,6 @@ function escaparRegex(texto: string): string {
   return texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * Um banco de mentira com a gramática que ESTAS rotas usam: igualdade, `in`,
- * `not … is`, `gt` (cursor), `lte` (corte), o `or` com wildcard do `like`,
- * lote e ordem. O `or` desonesto aqui deixaria a varredura verde sobre um
- * filtro quebrado, então ele casa de verdade.
- */
 class MundoFalso {
   readonly eventos: Linha[] = [];
   readonly consultas: Array<{ tabela: string; caminho: string; valor: unknown }> = [];
@@ -119,9 +82,6 @@ class MundoFalso {
   async rpc(nome: string, args: Linha): Promise<{ data: null; error: null }> {
     if (nome === "emit_event") {
       this.eventos.push(args);
-      // O RPC de verdade GRAVA no `event_log` — é lá que a trava mora. Sem
-      // esta linha, a rodada seguinte não enxergaria a emissão anterior e todo
-      // "só uma vez" do teste passaria por motivo falso.
       this.linhas("event_log").push({
         organization_id: args.p_organization_id,
         event_type: args.p_event_type,
@@ -253,17 +213,6 @@ class ConsultaFalsa implements PromiseLike<{ data: Linha[] | null; error: null }
 
 let mundo: MundoFalso;
 
-/**
- * A PORTA de `lib/db` sobre o MESMO `MundoFalso`.
- *
- * `lib/tarefas` não fala mais PostgREST (#3715): a tarefa e a linha da timeline
- * saem por SQL. Em vez de deixar o teste medir um banco de mentira diferente do
- * que a rota usa, esta porta traduz as DUAS formas de instrução que o módulo
- * emite hoje — `select … where id = $1 [and organization_id = $2] limit 1` e
- * `insert into … (colunas) values ($1…$n) returning id` — para as tabelas do
- * `MundoFalso`. Se o SQL mudar de forma, o caso falha aqui em vez de passar por
- * motivo falso.
- */
 function portaDoMundo(m: MundoFalso): Db {
   async function executar(sql: string, parametros: readonly unknown[]): Promise<Linha[]> {
     if (/^\s*insert into/i.test(sql)) {

@@ -1,14 +1,3 @@
-/**
- * TESTE DO FIO DO ALERTA (recusada de bloqueado).
- *
- * Prova que o `onChange` do `useInboundCallAlerts` USA `deveAvisarChamadaEntrante`:
- * linha recusada (`ended` + `contact_blocked`) não chama `entregarAviso`;
- * linha `ringing` normal chama. Precedente: `useEtapasDeGatilho.test.tsx`
- * (renderHook) e `InterfaceRefresh.test.tsx` (mock de `useRealtimeChannel`).
- *
- * SABOTAGEM: voltar o `onChange` para os dois checks antigos (sem a guarda)
- * = caso "recusada" vermelho (avisa quando não devia).
- */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 

@@ -1,14 +1,3 @@
-/**
- * PROVA DE TELA do toggle de split de mensagens na configuração do agente.
- *
- * O defeito era mudo: a coluna existia no banco e o runtime a lia, mas a tela
- * não tinha o campo — e mesmo se tivesse, o Zod `.strict()` rejeitaria o save.
- * A prova precisa fechar o ciclo do usuário: LIGA na tela → SALVA → RECARREGA →
- * continua ligado (é aqui que o bug de drift de coluna se manifesta, o campo
- * "desmarcando sozinho") → e o valor está na linha da draft no banco.
- *
- * Roda com: E2E_PORT=3000 npx tsx tests/sonda-split-na-tela.ts
- */
 
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";

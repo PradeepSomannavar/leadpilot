@@ -12,17 +12,6 @@ import {
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 
-/**
- * O GATE de "vou verificar/confirmar agenda sem checar" — a cura DETERMINÍSTICA para o
- * `AGENDA_SYSTEM_BLOCK` (instrução em texto, `inbound-turn.ts`) sozinho não bastar. Medido
- * em produção, 2026-08-29 (`openai/gpt-5.6-terra`): a instrução estava presente
- * e por último no prompt, e o modelo prometeu verificar/confirmar horário sem chamar
- * `crm_find_free_slots`/`crm_book_appointment`/`crm_reschedule_appointment` mesmo assim.
- *
- * `baseCtx` é próprio deste arquivo — mesma decisão de `gate-vazamento-interno.test.ts`
- * (sem fixture compartilhada de `GateContext`, pra um gate não herdar o contexto calibrado
- * para outro).
- */
 function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   return {
     now: new Date("2026-08-29T13:57:00Z"),
@@ -146,9 +135,6 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     expect(v.pass).toBe(true);
   });
 
-  // O padrão de "ver" é o mais largo do gate, e o gate não tem fail-safe: um falso
-  // positivo se repete até o modelo chamar a ferramenta sem precisar ou trocar a frase.
-  // Uma frase por corte — tirar qualquer um dos três do padrão reprova a linha dele.
   const armado = { active: true, ferramentas: TODAS, toolCalledThisTurn: false } as const;
 
   it.each([
@@ -171,9 +157,6 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     expect(agendaStallGate.evaluate(baseCtx({ agenda: armado, body })).pass).toBe(false);
   });
 
-  // Limites conhecidos, presos para que mexer no corte seja decisão visível e não efeito
-  // colateral. Medidos num corpus escrito (não tráfego): 10/12 promessas vetadas, 1/12 e
-  // 1/10 frases que não prometem agenda vetadas.
   it("limite conhecido: substantivo além de 25 caracteres depois do ver escapa", () => {
     const body = "Vou ver aqui no sistema quais são os horários livres.";
     expect(agendaStallGate.evaluate(baseCtx({ agenda: armado, body })).pass).toBe(true);
@@ -184,10 +167,6 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     expect(agendaStallGate.evaluate(baseCtx({ agenda: armado, body })).pass).toBe(false);
   });
 
-  // Frase EXATA do incidente original (2026-08-29, em produção) que deu origem a este
-  // gate — uma afirmação de FATO CONSUMADO, não uma promessa de checar. O
-  // AGENDA_STALL_PATTERN sozinho não cobre ("vou/estou" + verbo de checagem não aparece
-  // aqui), e passava batido mesmo com o gate armado até o AGENDA_CONFIRMED_PATTERN existir.
   it("veta confirmação categórica sem checar de verdade ('está confirmado')", () => {
     const v = agendaStallGate.evaluate(
       baseCtx({
@@ -239,9 +218,6 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     expect(v.reason).toContain("crm_find_free_slots");
     expect(v.reason).toContain("crm_book_appointment");
     expect(v.reason).toContain("crm_reschedule_appointment");
-    // Desde a #831 há agente que tem SÓ `crm_find_and_book_appointment`. O veto
-    // nomeava três ferramentas que ele pode não ter e nunca a que ele tem —
-    // mandando o modelo chamar o que não existe na lista dele.
     expect(v.reason).toContain("crm_find_and_book_appointment");
   });
 
@@ -271,11 +247,6 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
   });
 
   it("quem tem SÓ a conjunta ouve o nome da conjunta — e nunca o da avulsa nem o da remarcação", () => {
-    // Desde a #831 um dono aparando capacidades para caber no teto de 25 produz
-    // exatamente este agente. O veto nomeava uma lista FIXA para todo agente que
-    // marca, e mandava este chamar `crm_book_appointment` e
-    // `crm_reschedule_appointment`, que ele não tem: o modelo tenta, falha, e a
-    // correção vira um segundo defeito. Os DOIS ramos do veto usam a lista.
     const agenda = {
       active: true,
       ferramentas: ["crm_find_free_slots", "crm_find_and_book_appointment"],
@@ -296,10 +267,6 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
   });
 });
 
-/**
- * FIAÇÃO — mesmo padrão de `gate-vazamento-interno.test.ts`: prova que o campo chega da
- * fonte real (`send_message` em `inbound-turn.ts`), não só que o gate decide certo isolado.
- */
 const FONTE_INBOUND = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",
@@ -312,15 +279,9 @@ describe("fiação do gate — a EXECUÇÃO da ferramenta de agenda arma o sinal
     expect(i).toBeGreaterThan(-1);
     expect(j).toBeGreaterThan(i);
     const corpo = FONTE_INBOUND.slice(i, j);
-    // Desde a #831 o `send_message` não compara com uma ferramenta só: ele pergunta
-    // às duas funções de fiação, e `temFerramentaDeMarcacao` cobre também a que
-    // consulta e marca numa chamada só (`crm_find_and_book_appointment`).
     expect(corpo).toMatch(
       /active:\s*agentConfig !== null && temFerramentaDeAgenda\(agentConfig\.toolIds\)/,
     );
-    // O veto nomeia a LISTA de ferramentas do agente, não um booleano: a fiação
-    // tem de passar o que `ferramentasDeAgendaDoAgente` tira de `toolIds`, e não
-    // uma lista escrita à mão.
     expect(corpo).toMatch(
       /ferramentas:\s*agentConfig === null \? \[\] : ferramentasDeAgendaDoAgente\(agentConfig\.toolIds\)/,
     );
@@ -337,21 +298,6 @@ describe("fiação do gate — a EXECUÇÃO da ferramenta de agenda arma o sinal
   });
 });
 
-/**
- * ─── #1019: o substantivo do SERVIÇO também é substantivo de agenda ──────────
- *
- * Medido no relato: um agente com as três capacidades de agenda ligadas chamou
- * `crm_list_event_types` 7× (todas com sucesso no `api_audit_log`) e ZERO vezes
- * `crm_find_free_slots` — e o que saiu para o lead foi "vou verificar/organizar
- * seu atendimento". O gate estava armado e não vetou: o VERBO casava
- * ("verificar"), mas o substantivo não — "atendimento" não estava na lista, e é
- * justamente a palavra que este produto usa para o serviço que se agenda (o
- * rótulo da própria capacidade é "Marcar consulta ou sessão").
- *
- * Dois buracos, um por frase: o substantivo ("atendimento", "consulta",
- * "sessão") e o verbo ("organizar" — o modelo pediu para organizar, não para
- * verificar).
- */
 describe("#1019 — a promessa de agenda que o padrão deixava passar", () => {
   // O contexto do gate fala em LISTA de ferramentas desde a #831 (a main):
   // `ferramentas` e a lista exata do agente, e e ela que o veto nomeia.
@@ -405,31 +351,9 @@ describe("#1019 — a promessa de agenda que o padrão deixava passar", () => {
   });
 });
 
-/**
- * ─── #1038 (item A): o recorte ESTREITADO — a tabela medida ──────────────────
- *
- * O recorte da #1019 (substantivo do serviço com a MESMA folga de 80 chars dos
- * substantivos de agenda) vetava DEMAIS. Medido extraindo o literal do regex e
- * rodando contra nove frases: SEIS casavam no head e não casavam na main, e o que
- * elas têm em comum é o substantivo do serviço como ASSUNTO (plano, valor,
- * resultado, histórico, status, informações) — longe do verbo, sem ser seu objeto.
- *
- * As SEIS entram aqui como CONTROLE NEGATIVO: com a agenda armada e sem ferramenta
- * chamada no turno, elas têm de PASSAR. Sem esta guarda, o merge leva para a main
- * uma classe de veto indevido JÁ MEDIDA — e ela cai em dois dos nichos centrais do
- * produto (clínica: "o plano cobre a consulta"; suporte: "o status do seu pedido").
- *
- * Os controles que NÃO podem mudar ficam na mesma tabela, para o estreitamento não
- * passar do ponto: os dois CONTROLE+ continuam VETANDO (a promessa vazia segue
- * pega) e o CONTROLE- continua PASSANDO ("verificar" fora de contexto de agenda).
- */
 describe("#1038 — serviço colado ao verbo, nunca o assunto da frase", () => {
   const armado = { active: true, ferramentas: TODAS, toolCalledThisTurn: false };
 
-  /**
-   * As SEIS frases medidas — uma por caso, para o nome do teste dizer QUAL frase
-   * regrediu. No head (literal da #1019) o gate vetava todas; na main passavam.
-   */
   const CONTROLE_NEGATIVO = [
     "Vou confirmar se o plano cobre a consulta",
     "Vou verificar o valor da sessão de fisioterapia",
@@ -463,9 +387,6 @@ describe("#1038 — serviço colado ao verbo, nunca o assunto da frase", () => {
   });
 
   it("o 'colado' admite artigo e possessivo — 'o seu atendimento' casa como 'seu atendimento'", () => {
-    // Fronteira do recorte: quem mexer no padrão não pode apertá-lo a ponto de exigir
-    // o substantivo SEM determinante. A promessa do relato ("vou verificar/organizar
-    // seu atendimento") é a mesma com ou sem artigo, e é ela que continua vetada.
     for (const body of [
       "Vou verificar o seu atendimento e já te retorno.",
       "Vou organizar o atendimento dela e já te aviso.",
@@ -476,20 +397,6 @@ describe("#1038 — serviço colado ao verbo, nunca o assunto da frase", () => {
   });
 });
 
-/**
- * ─── Teste 10 do aceite (rig do salão, 2026-10-25) — o particípio ABRE a frase ───
- *
- * Medido: seis versões do prompt seguidas (v10..v15) falhando no MESMO ponto do teste 10
- * ("Quero remarcar o que marquei ontem" → "Pode confirmar as 9h"). Em todas, o turno final
- * respondeu texto com a agenda parada no dia antigo, e o gate ARMADO não vetou: o modelo
- * escrevia "Confirmado: [serviço] dia [data] às [hora]" — particípio primeiro, sem o
- * substantivo de agenda antes de "está/ficou", que é o que `AGENDA_CONFIRMED_PATTERN`
- * exige. O veto é a cura determinística do produto para exatamente este caso (o modelo
- * recebe a razão como erro de ensino e re-tenta com as ferramentas, inbound-turn.ts), e
- * ele estava escapando por ordem das palavras.
- *
- * As DUAS frases são as literalmente observadas no `messages`/`api_audit_log` do rig.
- */
 describe("teste 10 do aceite — 'Confirmado: dia/hora' abrindo a frase é afirmação consumada", () => {
   const armado = { active: true, ferramentas: TODAS, toolCalledThisTurn: false };
   const FRASES_MEDIDAS = [
@@ -530,12 +437,6 @@ describe("teste 10 do aceite — 'Confirmado: dia/hora' abrindo a frase é afirm
   });
 });
 
-/**
- * A metade "enrolação" do gate, exportada para a trava da parada do laço
- * (`agent/parada-apos-envio.ts`). É a MESMA regra, não uma cópia: as frases de
- * controle do gate respondem igual aqui, e a confirmação categórica fica de fora
- * (ela é veto do gate, não anúncio de ação seguinte).
- */
 describe("anunciaVerificacaoDeAgenda — a regra do gate, sem o estado do turno", () => {
   it.each([
     FRASE_MEDIDA_1,

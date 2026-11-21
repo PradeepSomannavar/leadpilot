@@ -1,18 +1,3 @@
-/**
- * O recibo do traço tem de dizer POR QUE o turno não falou (#2869).
- *
- * O turno adiado — cap de envio, janela horária, veto de before-send, handoff —
- * termina em `JobSettledError`, e o traço grava o `name` DESSE erro em
- * `agent_turn_traces.error_code` (`lib/agent-engine/agent/inbound-turn.ts`, o
- * `catch` que marca `status = 'aborted'`). A projeção do leitor só entrega
- * código que ela conhece; sem o literal `job_settled` na lista, todo turno
- * adiado chegava à API como `internal_error` — indistinguível de um defeito de
- * verdade.
- *
- * O par `name` do erro × literal do leitor é medido aqui pelo valor real da
- * classe, não por uma string repetida no teste: renomear o erro sem renomear o
- * leitor reprova esta guarda.
- */
 import { describe, expect, it } from "vitest";
 
 import { JobSettledError } from "@/lib/agent-engine/agent/inbound-turn";

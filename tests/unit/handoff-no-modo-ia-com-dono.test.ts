@@ -1,23 +1,3 @@
-/**
- * HANDOFF DE UMA CONVERSA NO MODO "IA COM O DONO" (#3967, fatia 1).
- *
- * A regra que este arquivo mede: quando a IA passa para humano numa conversa que
- * JÁ tem dono e está no modo ligado, a conversa NÃO vai para `pending`. `pending`
- * significa "na fila, esperando um atendente" — mandar para lá uma conversa que
- * já é de alguém é tirá-la da visão de quem a acompanha para colocá-la numa fila
- * que não é dela. Nesse modo o handoff é "a IA para e o dono assume": o dono
- * fica, o status fica, o silêncio entra.
- *
- * Os dois lados opostos ficam no mesmo arquivo, porque a mudança é uma exceção e
- * exceção sem o caso geral ao lado é exceção que virou regra:
- *   - sem modo (ou sem dono) → `pending`, exatamente como hoje.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Trocar `...(donoNoModo ? {} : { status: "pending" })` por `status: "pending"`
- *   fixo: o primeiro caso acusa.
- * - Fazer o inverso (nunca mais mandar para `pending`): o segundo e o terceiro
- *   casos acusam.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const CONV = "44444444-4444-4444-8444-444444444444";

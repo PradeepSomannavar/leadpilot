@@ -1,31 +1,3 @@
-/**
- * O PEDIDO DE PARAR DE RECEBER (E DE FALAR COM UMA PESSOA) DITO EM ÁUDIO (#2233).
- *
- * Um áudio sem legenda chega com `body` vazio, e é a transcrição que o worker
- * de mídia grava DEPOIS. Os dois caminhos que decidem sobre o pedido olhavam o
- * corpo da `message.received` — vazio —, e o que grava `is_blocked` roda na
- * ingestão, antes de existir texto nenhum. Resultado medido na issue: o
- * pedido falado não dispara regra nenhuma, e a próxima campanha alcança o
- * contato.
- *
- * Estes casos cobrem o critério de aceite da issue, ponta a ponta pelo worker
- * real (`deriveMessageMedia`, que é quem tem a transcrição na mão):
- *
- *  1. a REGRA reconhece o pedido na transcrição → aviso de parar de receber
- *     aberto, SEM `is_blocked`, mesmo com a tarefa do Jev DESLIGADA;
- *  2. a regra não reconhece → o Jev é perguntado (cascata da onda 3, só onde
- *     ela disse não) e o aviso dele abre;
- *  3. controle: "tem como parar a dor?" transcrito → nada, o caso clássico de
- *     `lib/opt-out/deteccao.ts`;
- *  4. áudio do ATENDENTE não é pedido nenhum;
- *  5. credencial ausente → ZERO linha em `llm_calls`;
- *  6. mensagem já anonimizada → a transcrição nem é gravada, e nada abre.
- *
- * E o não-regressão que a política pede: em NENHUM caso a transcrição vira
- * escrita em `contacts`, `conversations` ou `messages` — o único efeito é o
- * aviso na Central. A frase digitada continua bloqueando pela ingestão, que
- * este PR não toca (`tests/unit/pos-entrada-*.test.ts`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { decidirNoPontoMock, reagirMock } = vi.hoisted(() => ({
@@ -52,10 +24,6 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
     apiKey: "chave-de-teste",
   })),
 }));
-// O pool só serve às leituras do turno (mensagens sem resposta, quem atende o
-// número, a pessoa com o contato, as palavras de passagem): devolver linha
-// nenhuma deixa o conjunto da rajada só com a transcrição, que a cola do Jev
-// acrescenta por fora — é exatamente o que se quer medir aqui.
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({
   getRequestPool: () => ({ query: async () => ({ rows: [] }) }),
 }));
@@ -190,12 +158,6 @@ function eventRow() {
   };
 }
 
-/** Jev ligado, com a tarefa escolhida em "Avisar a equipe" (`decidindo`).
- *
- * A OUTRA tarefa é `desligada` de propósito, e não folga: sem estado gravado
- * ela herda o `modo` da onda 1 (`observacao` → `observando`), que também
- * pergunta — e aqui o que se mede é a cascata sobre UM pedido.
- */
 function jevAvisando(tarefas: Record<string, unknown>): Record<string, unknown> {
   return {
     jev: {
@@ -217,11 +179,6 @@ function jevResponde(noul: number): void {
   }));
 }
 
-/** O que NUNCA pode conter a transcrição: log, gravados na Central e custos.
- *
- * De fora vai SÓ a gravação da própria transcrição em `messages` — é o que a
- * derivação existia para fazer, e o que a LGPD cobre no seu canto (#1991).
- */
 function vazouATranscricao(transcricao: string): boolean {
   const tudo = JSON.stringify({
     inserts,

@@ -1,8 +1,3 @@
-/**
- * O segredo de um `call_webhook` DENTRO de uma opção do `ai_decide` (#1970) é
- * cifrado como o de topo — senão ia aberto para o jsonb da regra e voltava em
- * todo `select("*")` da lista de regras.
- */
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 

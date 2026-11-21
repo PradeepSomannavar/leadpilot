@@ -1,18 +1,3 @@
-/**
- * LGPD — o aviso "Lembrete aguardando definição do canal" (#2669) no export.
- *
- * O aviso nasce em `lib/agenda/aviso-de-remetente.ts` com
- * `ref_kind = REF_REMETENTE_LEMBRETE`, preso a um compromisso. O coletor o lê
- * junto dos outros avisos de compromisso (`lib/lgpd/export-collector.ts`, o
- * `.in("ref_kind", ...)` de `agent_inbox_items`), e o que vale fixar:
- *   - o do compromisso do titular vai para `appointment_notices` (o PDF lista);
- *   - o do compromisso de outro contato não vai;
- *   - `appointment_notices` é seção da equipe e não sai no `data.json`
- *     (`SECOES_DA_EQUIPE`, `lib/lgpd/copia-do-titular.ts`).
- *
- * O dublê aplica `.eq`/`.in` de verdade: voltar o filtro para
- * `.eq("ref_kind", "appointment")` derruba o primeiro caso.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/database.types";
 

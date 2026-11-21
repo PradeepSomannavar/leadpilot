@@ -1,32 +1,3 @@
-/**
- * GRUPOS DE RESPOSTAS RÁPIDAS (migration 0808, #3245) — O PAPEL, NÃO SÓ A
- * ORGANIZAÇÃO.
- *
- * O recorte do recurso é "grupo é estrutura COMPARTILHADA": qualquer membro da
- * organização LÊ (o atendente precisa ver as etapas para vincular a própria
- * resposta), e só `manager+` ESCREVE (criar, renomear, reordenar, apagar muda a
- * organização de todo mundo). Uma policy `for all` só-tenancy passaria num
- * gate de catálogo e deixaria o `agent` apagar o grupo da equipe — este arquivo
- * mede o COMPORTAMENTO com o JWT de cada papel da organização semeada.
- *
- * O que fica provado, um caso por afirmação:
- *
- *   - leitura: viewer/agent/manager/admin leem o grupo da própria organização;
- *     ninguém lê o da outra (contagem cruzada nos dois sentidos, com uma linha
- *     REAL semeada na outra organização e um controle de que ela existe);
- *   - escrita: agent e viewer NÃO criam, NÃO renomeiam e NÃO apagam; manager
- *     cria, renomeia e apaga (controle positivo — senão a policy seria um
- *     deny-all que passa por "seguro");
- *   - `anon` não tem privilégio NENHUM: select, insert, update e delete dão
- *     `permission denied` — não é RLS filtrando, é GRANT ausente;
- *   - o GRANT explícito a `authenticated` existe (o corte de 30/10, #3140
- *     tira o privilégio herdado de tabela nova em `public`; esta tabela o
- *     declara no corpo da migration);
- *   - a FK COMPOSTA recusa resposta apontando para grupo de OUTRA organização;
- *   - apagar o grupo devolve as respostas à lista plana (`on delete set null
- *     (grupo_id)`) e NÃO apaga resposta nenhuma — a compatibilidade que a issue
- *     exige: quem apaga o grupo volta a ver a lista de hoje.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {

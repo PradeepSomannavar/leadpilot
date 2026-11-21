@@ -1,25 +1,3 @@
-/**
- * O turno de CLASSIFICAR sem resposta nova do lead não conclui o passo.
- *
- * O nó "Classificar (IA)" enfileira o turno na 1ª entrada, segundos depois do
- * envio. Até o conserto, esse turno via "nenhuma inbound depois do último
- * envio", concluía com `classified: no_reply` e a ponte avançava o fluxo pela
- * saída "sem resposta" — a carência do nó (24 h, no fluxo típico) nunca corria.
- *
- * `no_reply` é decisão do MOTOR quando a carência vence
- * (`case "ai_classify"` em lib/followup/node-handlers.ts). O turno, sem o que
- * classificar, termina sem chamar o modelo e entrega à ponte só `awaiting_reply`
- * (o rastro da espera no dossiê, sem concluir o passo).
- *
- * "O que classificar" é a resposta do lead ao ENVIO DO FLUXO, mesmo que o agente
- * tenha respondido no meio — não "a inbound depois do último outbound de
- * qualquer um", que perdia a resposta nesse caso.
- *
- * A prova contra Postgres real, pelo motor inteiro, é
- * `tests/invariants/followup-classificar-espera-a-resposta.test.ts` e
- * `tests/invariants/followup-classificar-ciclo-completo.test.ts`; aqui fica o
- * ramo do handler, que roda no `verify`.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as GetLeadContext from "@/lib/agent-engine/edge/crm/get-lead-context";
@@ -136,13 +114,6 @@ describe("followup_turn purpose=classify", () => {
     );
   });
 
-  /**
-   * O caso comum numa organização com agente ativo: o lead responde ao envio do
-   * fluxo e o AGENTE responde antes de o job de classificar rodar. A regra
-   * antiga ("a última inbound depois do último outbound de qualquer um") não
-   * achava candidato e o fluxo saía por "sem resposta" com o cliente tendo
-   * respondido.
-   */
   const COM_O_AGENTE_NO_MEIO = [
     { direction: "inbound" as const, body: "oi", sent_at: "2026-09-26T09:00:00-03:00" },
     ENVIO,

@@ -1,16 +1,3 @@
-/**
- * O gate de agenda vale para quem SÓ CONSULTA, não só para quem marca.
- *
- * O defeito: `agenda.active` era literalmente "o agente tem
- * `crm_book_appointment`". Existe um arranjo legítimo e comum — clínica, salão,
- * consultório — em que essa ferramenta é negada de propósito, porque o negócio
- * quer que uma PESSOA confirme cada horário. Esse agente recebe
- * `crm_find_free_slots`, promete "vou verificar e te aviso" exatamente igual, e
- * ficava sem a única cura determinística que existe para isso.
- *
- * O sintoma é mudo: o gate passa, a mensagem sai, e ninguém sabe que a garantia
- * que o produto anuncia não estava armada naquele agente.
- */
 import { describe, expect, it } from "vitest";
 
 import { agendaStallGate, type GateContext } from "@/lib/agent-engine/guardrails/before-send";
@@ -24,24 +11,6 @@ const CONFIRMOU = "Prontinho, seu horário está confirmado para quinta!";
 /** As ferramentas de agenda do agente que só consulta. */
 const SO_CONSULTA = ["crm_find_free_slots"] as const;
 
-/**
- * Este arquivo mora em `tests/unit/` e não ao lado do gate por uma razão
- * mecânica: montar um `GateContext` exige dar um valor a `provider`, e
- * `scripts/lint-channels.ts` proíbe nomear provider dentro de `lib/` (ROOTS =
- * app, lib, components, workers). O teste irmão do MESMO gate,
- * `tests/unit/gate-agenda-stall.test.ts`, já mora aqui pelo mesmo motivo.
- *
- * `baseCtx` é próprio deste arquivo, pela mesma razão escrita em
- * `tests/unit/gate-agenda-stall.test.ts`: sem fixture compartilhada de
- * `GateContext`, para um gate não herdar o contexto calibrado para outro.
- *
- * A versão original deste helper devolvia `{ agenda, body } as Parameters<…>[0]`,
- * e o `tsc` recusava (TS2352, "neither type sufficiently overlaps"). O cast
- * escondia duas coisas ao mesmo tempo: faltavam `now`, `optedOut`, `provider` e
- * mais nove campos obrigatórios, e sobrava `body` DENTRO de `agenda`, que a
- * interface não tem. O defeito não apareceu no CI do PR porque a execução dele
- * nunca chegou a rodar — foi a medição do lote que o revelou.
- */
 function ctx(over: {
   active: boolean;
   ferramentas: readonly string[];

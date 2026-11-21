@@ -4,15 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { McpContext } from "../types";
 import { crmGetOrgMemory, crmSaveOrgMemory } from "./evolucao";
 
-/**
- * #2369 — a memória da org com prazo, vista pela ferramenta da IA.
- *
- * A leitura é o que mais importa: se `crm_get_org_memory` continuar devolvendo a
- * anotação vencida, o agente repete a programação da semana passada mesmo com a
- * coluna existindo. E "vencida" é decidida no fuso da organização, como no
- * turno — às 23h de domingo em São Paulo ainda é domingo.
- */
-
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
 interface Chamadas {

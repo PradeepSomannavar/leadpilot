@@ -3,15 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { GOV_CONTACT_1, GOV_ORG, GOV_PIPELINE, GOV_STAGE, GOV_VIEWER, seedGov, sql } from "./gov-helpers";
 import { motivoDoErro } from "./psql-transporte";
 
-/**
- * 0743 (#3286) — `lead.date_field_due` é do servidor.
- *
- * Desde a 0743 o gatilho de data do funil alcança a origem do atendimento e a
- * ação de WhatsApp envia. Quem o emite é só o cron `lead-date-field-due`, pelo
- * admin client (sem `auth.uid()`). O tipo entra na mesma lista do `emit_event`
- * que já guarda `contact.birthday` (0551) e `contact.phone_added` (0670).
- */
-
 // Contato e negócio próprios: os do seed são mexidos por outros arquivos.
 const CONTATO = "cccccccc-3333-4000-8000-000000003286";
 const NEGOCIO = "cccccccc-6666-4000-8000-000000003286";

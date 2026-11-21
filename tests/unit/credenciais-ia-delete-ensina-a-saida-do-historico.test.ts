@@ -1,20 +1,3 @@
-/**
- * A recusa do DELETE tem de ensinar a saída que EXISTE para quem tem histórico.
- *
- * O caso da issue #1142: a credencial é usada só por versões SUPERSEDED. A
- * contagem honesta (qualquer versão que referencie a chave) recusa a exclusão —
- * correto, é o que a FK `ON DELETE RESTRICT` faz —, mas a frase ensinava
- * "aponte essa versão para outra chave", e isso NÃO é possível numa versão fora
- * de rascunho: o trigger `fn_ai_agent_version_content_immutable`
- * (`supabase/baseline.sql`) recusa qualquer mudança de conteúdo, `credential_id`
- * inclusive, quando `old.status <> 'draft'`. O operador ficava sem saída
- * nenhuma: nem repontar, nem apagar, e a mensagem mandando fazer o impossível.
- *
- * O que existe para versão congelada é editar a credencial NO LUGAR (PATCH:
- * chave nova ou só o rótulo) — o id não muda, o vínculo das versões continua
- * válido. Repontar segue sendo a saída do RASCUNHO, e é isso que a frase diz
- * quando só há rascunho.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

@@ -8,24 +8,6 @@ import {
 import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
 import { camadaDaOrganizacao, resolverMarca } from "@/lib/branding/resolve";
 
-/**
- * A CAMADA DA ORGANIZAÇÃO NA PILHA — precedência, silêncio e o teto do cache.
- *
- * A pilha passa a ter três andares: organização (o cliente final), instalação (o
- * revendedor, em `platform_branding`) e `.env` (a semente e a rede de rollback).
- * O que esta suíte guarda é o comportamento das BORDAS, que é onde a precedência
- * por campo costuma virar precedência por objeto sem ninguém perceber:
- *
- *   - organização com cor válida VENCE a instalação;
- *   - organização SEM cor cai na instalação **em silêncio** — aviso no caso
- *     normal é como um operador aprende a ignorar aviso;
- *   - organização com hex INVÁLIDO cai na instalação **com motivo**, porque aí
- *     alguém digitou algo e precisa saber por que não pintou.
- *
- * Os dois últimos são o mesmo desfecho visual e comportamentos opostos — se o
- * teste medisse só a cor final, os dois passariam com a implementação errada.
- */
-
 /** A instalação (o revendedor) com marca completa — o andar de baixo dos testes. */
 const INSTALACAO = {
   app_name: "Revenda XPTO",
@@ -37,9 +19,6 @@ const AMBIENTE = { APP_NAME: "Do env", APP_ACCENT_HEX: "#123456" };
 
 describe("camadaDaOrganizacao — o que a fábrica declara e o que ela cala", () => {
   it("sem marca nenhuma, a camada não fala de nada", () => {
-    // `{ origem }` e não `{ origem, nome: null, cor: null }`: campo AUSENTE desce
-    // calado, campo presente e nulo vira `cor_ausente`. É a diferença entre "a
-    // organização não configurou" e "a organização configurou vazio".
     expect(camadaDaOrganizacao(null)).toEqual({ origem: "organizacao" });
     expect("cor" in camadaDaOrganizacao(null)).toBe(false);
   });
@@ -52,17 +31,6 @@ describe("camadaDaOrganizacao — o que a fábrica declara e o que ela cala", ()
     }
   });
 
-  /**
-   * ESTE CASO TROCOU DE AFIRMAÇÃO, E A ANTIGA ESTÁ AQUI DE PROPÓSITO.
-   *
-   * Ele congelava "NUNCA declara logo — upload é a fase seguinte", com a razão
-   * de que uma camada declarando `logoUrl: null` ensinaria a próxima pessoa a
-   * achar que o campo já existia. A fase seguinte é ESTA: `camadaDaOrganizacao`
-   * passou a declarar o logo a partir de `settings.branding.logo_path`. Apagar o
-   * caso e seguir deixaria a propriedade que sobrou — `null` é NEUTRO, não apaga
-   * a camada de baixo — sem nenhuma guarda, que é justamente o modo de falha que
-   * o caso antigo protegia por outro caminho.
-   */
   it("declara logo, e `null` continua sendo NEUTRO (não apaga a camada de baixo)", () => {
     expect("logoUrl" in camadaDaOrganizacao({ app_name: "Loja da Ana" })).toBe(true);
     expect(camadaDaOrganizacao({ app_name: "Loja da Ana" }).logoUrl).toBeNull();
@@ -114,9 +82,6 @@ describe("precedência entre os três andares", () => {
   });
 
   it("organização SEM cor cai na instalação e NÃO emite motivo", () => {
-    // Este é o caso normal de toda organização que nunca abriu a tela de marca.
-    // Um `cor_ausente` aqui acenderia aviso em todas elas, e o aviso que aparece
-    // sempre é o que ninguém lê quando importa.
     for (const settings of [
       {},
       { branding: {} },
@@ -134,11 +99,6 @@ describe("precedência entre os três andares", () => {
   });
 
   it("organização com hex INVÁLIDO cai na instalação e EMITE motivo", () => {
-    // Mesmo desfecho visual do caso acima, comportamento oposto: aqui alguém
-    // digitou algo e precisa descobrir por que não pintou — é o laço de retorno
-    // da feature. Cair na cor do REVENDEDOR (e não na do produto) também é a
-    // decisão certa: numa instalação de revendedor, trocar para a nossa cor
-    // trocaria o dono da tela.
     const marca = resolverMarcaDaOrganizacao(
       { branding: { accent_hex: "vermelho" } },
       INSTALACAO,
@@ -159,9 +119,6 @@ describe("precedência entre os três andares", () => {
   });
 
   it("com os TRÊS andares falando ao mesmo tempo, a ordem é org > instalação > env", () => {
-    // Testar caminhos não é testar a ORDEM: os casos acima exercitam um andar de
-    // cada vez, e passariam iguais com duas camadas trocadas de lugar. Este liga
-    // as três condições juntas, que é a única forma de a precedência aparecer.
     const tudo = resolverMarcaDaOrganizacao(
       { branding: { app_name: "Loja da Ana", accent_hex: "#b3261e" } },
       INSTALACAO,
@@ -180,10 +137,6 @@ describe("precedência entre os três andares", () => {
 
 describe("ler `settings.branding` sem confiar em nada", () => {
   it("jsonb que não é objeto vira `null`, sem lançar", () => {
-    // `settings` é jsonb livre: escrita manual, versão futura e migração pela
-    // metade cabem lá. Isto roda no layout que embrulha `/app` inteiro — uma
-    // exceção aqui é 500 em todas as telas do tenant, inclusive na tela onde o
-    // admin corrigiria o valor.
     for (const lixo of [null, undefined, 42, "texto", [1, 2], { branding: 42 }, { branding: "azul" }, { branding: [1] }]) {
       expect(() => marcaDaOrganizacaoDeSettings(lixo)).not.toThrow();
       expect(marcaDaOrganizacaoDeSettings(lixo), JSON.stringify(lixo) ?? "undefined").toBeNull();
@@ -210,10 +163,6 @@ describe("ler `settings.branding` sem confiar em nada", () => {
           app_name: "Loja da Ana",
           accent_hex: "#b3261e",
           logo_path: "11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.png",
-          // `logo_url` NÃO é lido nesta camada, e continua no fixture de
-          // propósito: é chave que existe no jsonb de clones antigos e a
-          // asserção de que ela é IGNORADA é a metade do caso que uma leitura
-          // "por spread" quebraria em silêncio.
           logo_url: "https://x/y.svg",
           updated_by: "u",
         },
@@ -243,9 +192,6 @@ describe("o teto do cache de derivação", () => {
   });
 
   it("a semente mais ANTIGA cai fora quando o teto estoura", () => {
-    // É esta fase que transforma "uma semente por instalação" em "uma por
-    // organização": sem poda, o `Map` cresce com o número de empresas que abrem
-    // uma tela, num processo que a VPS mantém vivo por semanas.
     const regua = reguaIsolada();
     const primeira = derivadaDe("#010101", regua);
     expect(primeira).toBeDefined();
@@ -268,10 +214,6 @@ describe("o teto do cache de derivação", () => {
   });
 
   it("a semente mais RECENTE continua no cache depois do despejo", () => {
-    // O par do caso acima: FIFO despeja a mais antiga, não esvazia o cache. Sem
-    // este, uma implementação que fizesse `porSemente.clear()` passaria igual — e
-    // aí a derivação volta a rodar por requisição, que é o custo que o cache
-    // existe para evitar.
     const regua = reguaIsolada();
     for (let i = 0; i < 64; i++) derivadaDe(hexDe(i), regua);
     const recente = derivadaDe("#fedcba", regua);

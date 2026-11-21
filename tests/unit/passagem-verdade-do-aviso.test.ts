@@ -1,29 +1,3 @@
-/**
- * "O CLIENTE JÁ FOI AVISADO" PRECISA SER VERDADE.
- *
- * ## O defeito, medido no código
- *
- * `avisarLeadDoCrm` devolvia `{ avisado: true }` sempre que `sendMessageHandler`
- * não LANÇAVA — e ele quase nunca lança. Canal em modo de teste, canal
- * arquivado, contato sem telefone e recusa do transporte viram `status='failed'`
- * DENTRO da linha da mensagem, com `error_code`, e a chamada volta normal. Canal
- * fora do ar e instalação sem transporte viram `status='queued'`.
- *
- * O desfecho: a Central afirmava "O cliente JÁ FOI avisado de que uma pessoa vai
- * assumir" para alguém que não recebeu nada. O atendente abria a conversa
- * respondendo a uma pessoa que não sabia que ele vinha — e é a primeira frase
- * dele que muda com isso.
- *
- * Do lado do motor de conversa havia o irmão do mesmo defeito, com um argumento
- * escrito: `queued` era "custódia do CRM, logo avisado". O argumento serve a quem
- * opera a fila e não serve a quem vai atender.
- *
- * ## O que este arquivo mede
- *
- * A TRADUÇÃO do desfecho, nos dois emissores. O texto do aviso tem arquivo
- * próprio (`tests/unit/aviso-ao-lead.test.ts`); misturá-los faria este reprovar
- * por mudança de redação.
- */
 import { describe, expect, it, vi } from "vitest";
 
 const enviar = vi.fn();
@@ -45,18 +19,6 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTATO = "22222222-2222-4222-8222-222222222222";
 const CONVERSA = "33333333-3333-4333-8333-333333333333";
 
-/**
- * O cliente de banco que as GUARDAS de `avisarLeadDoCrm` consultam antes de
- * escrever: "a IA já falou nesta conversa?" e "já houve aviso nas últimas
- * 24 h?" (`tests/unit/aviso-so-quando-a-ia-falou.test.ts`). Com `{} as never` a
- * pergunta lançaria `TypeError`, o catch devolveria `{avisado:false,
- * porque:"TypeError"}`, e os casos abaixo — que são sobre o DESFECHO do envio,
- * não sobre a guarda — reprovariam pelo motivo errado.
- *
- * O dublê responde "a IA já falou" (uma linha de saída da IA que não é aviso),
- * que é a precondição destes casos: eles medem o que o desfecho vira DEPOIS de
- * a guarda deixar passar.
- */
 function bancoComFalaDaIa() {
   const cadeia: Record<string, unknown> = {};
   for (const m of ["select", "eq", "order"]) cadeia[m] = () => cadeia;
@@ -129,12 +91,6 @@ describe("o desfecho do aviso sai do STATUS da mensagem, não da ausência de ex
 });
 
 describe("o motor de conversa traduz o MESMO desfecho", () => {
-  /**
-   * COMPORTAMENTO, não texto. Uma sonda que procurasse a linha do conserto no
-   * arquivo ficaria verde com um COMENTÁRIO que a citasse — a lição já paga
-   * neste épico. Aqui a cadeia de envio é dublada e o que se mede é o que a
-   * função DEVOLVE.
-   */
   async function desfechoDaCadeia(chain: unknown) {
     vi.resetModules();
     vi.doMock("@/lib/agent-engine/guardrails/before-send", () => ({

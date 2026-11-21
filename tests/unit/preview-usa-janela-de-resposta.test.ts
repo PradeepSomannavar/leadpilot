@@ -1,18 +1,3 @@
-/**
- * #2555 — a prévia ("Sugerir resposta") monta o GateContext SEM `resposta: true`,
- * e o `pacingGate` (`before-send.ts`: `resposta: ctx.pacing.resposta`) caía na
- * janela de DISPARO (`window_*`, padrão 7h-22h) em vez da de RESPOSTA
- * (`resposta_*`, 0-24): fora do horário comercial o rascunho assistido morria
- * com `error_code='outside_window'` antes de existir.
- *
- * O mesmo ponto já estava resolvido no ENVIO do rascunho aprovado
- * (`approved-reply.ts`, comentário citando #1984) — a prévia, que GERA o
- * rascunho, ficou de fora.
- *
- * O segundo bloco guarda o outro lado do mesmo arquivo: no sandbox o veto de
- * pacing segue rebaixado a aviso (`gatesDoSandbox`, preview.ts) — o conserto
- * muda QUAL janela gera o aviso, não o rebaixamento, e não acrescenta veto novo.
- */
 import type pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -36,12 +21,6 @@ const DIA = new Date('2026-10-04T15:00:00Z');
 const ORG = 'org-do-teste';
 const SESSAO = 'sessao-do-teste';
 
-/**
- * O pool do cenário da ISSUE: a conexão tem janela de RESPOSTA 0-24 gravada em
- * `channel_knobs` e a de disparo no padrão 7h-22h. As demais consultas da
- * prévia (promise, disclosure, camadas, ledger, spinning) voltam vazias e caem
- * nos defaults — o que está sob teste é a flag de pacing, não o resto da carga.
- */
 function poolComJanelasConfiguradas(): pg.Pool {
   return {
     query: vi.fn(async (sql: string) => {
@@ -143,10 +122,6 @@ describe('#2555 a prévia avalia a janela de RESPOSTA, não a de disparo', () =>
 
 describe('o sandbox segue rebaixando o veto de pacing a aviso (#2555 não mexe no rebaixamento)', () => {
   it('cap estourado: candidato + aviso no Testar; o rascunho assistido continua vetado', async () => {
-    // De DIA as duas janelas estão abertas, então o veredito abaixo é o CAP e
-    // não o horário: o teste mede o rebaixamento, não a janela. O contexto é de
-    // DISPARO (`resposta` desligado) porque, desde a 9061, a resposta não é
-    // barrada pelo teto do dia — só o que o número inicia ainda bate no cap.
     const ctx = await contextoDaPrevia(DIA);
     const estourado: GateContext = {
       ...ctx,

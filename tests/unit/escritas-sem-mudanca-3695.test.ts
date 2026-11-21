@@ -1,23 +1,3 @@
-/**
- * AS DUAS ESCRITAS QUE NÃO ESCREVIAM NADA (#3695).
- *
- * ─── O que a issue mediu numa janela ociosa ─────────────────────────────────
- *
- *   - a cada ~30 s, no Postgres: `update channel_sessions set status = … where
- *     waha_session_name = …` com ZERO linhas (274 vezes em 2h19);
- *   - 1×/min, via PostgREST: `PATCH agent_inbox_items` com a Central VAZIA —
- *     a rodada de `channel-pause-scheduler` é de um minuto e ela fechava o aviso
- *     do agendador mesmo quando não havia aviso nenhum aberto.
- *
- * Nenhuma das duas muda estado: a primeira já trazia `status is distinct from`
- * no `where` (o banco devolvia 0 linhas, mas a instrução era parseada, planejada
- * e varrida), e a segunda fechava um conjunto vazio. Cada uma custa plano,
- * varredura e entrada na trilha de escrita sem carregar informação nenhuma.
- *
- * Os dois casos aqui são de CONTAGEM: com nada a mudar, o número de escritas tem
- * de ser ZERO — e, quando há mudança de verdade, continua sendo exatamente 1.
- * Contar só "houve escrita" deixaria passar a versão antiga do defeito.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 
@@ -35,11 +15,6 @@ const cfg = {
   redriveSpacingMs: 0,
 } as never;
 
-/**
- * Pool falso: aplica a regra do `where` na lista em memória e REGISTRA cada
- * instrução. O update de 0 linhas do defeito só é distinguível de um update que
- * mudou algo pelo que o banco devolve — então o fake decide pelos dados.
- */
 function poolFalso(inicial: { id: string; status: string }[]) {
   const linhas = inicial.map((l) => ({ ...l }));
   const instrucoes: string[] = [];
@@ -102,9 +77,6 @@ describe("channel_sessions: o espelho igual ao WAHA não gera instrução", () =
   });
 
   it("a trava de corrida fica no `where`: quem mudou a linha entre a leitura e a escrita não é sobrescrito", async () => {
-    // O espelho diz STARTING, mas outra instância já gravou WORKING antes de o
-    // UPDATE chegar. A trava preserva a corrida; neste caso o fake devolve 0
-    // linhas e a rodada não conta como correção feita.
     wahaResponde([{ name: "s-1", status: "WORKING" }]);
     const banco = poolFalso([{ id: "cs-1", status: "STARTING" }]);
     const queryOriginal = banco.query.getMockImplementation()!;
@@ -139,10 +111,6 @@ describe("channel_sessions: o espelho igual ao WAHA não gera instrução", () =
   });
 });
 
-/**
- * Banco falso da Central: registra toda escrita em `agent_inbox_items` e deixa
- * o teste escolher quantos avisos ABERTOS existem.
- */
 function centralFalsa(abertos: number) {
   const escritas: Array<{ tipo: "insert" | "update"; valor: unknown }> = [];
   const leituras: string[] = [];

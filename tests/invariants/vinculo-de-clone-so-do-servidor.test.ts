@@ -5,24 +5,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql } from "./gov-helpers";
 
-/**
- * O VÍNCULO DE CLONE DO CARD SÓ É GRAVADO PELO SERVIDOR (migration 9389).
- *
- * `source_metadata.clonado_de` e `source_metadata.movido_para` ligam o card de
- * origem à continuação dele em outro funil, e a ação `create_or_move_lead`
- * reconhece a continuação por `clonado_de`. O gatilho
- * `trg_guard_vinculo_de_clone_do_lead` reserva as duas chaves ao servidor, como
- * a `meta_capi_lead_birth_v1`: a sessão (`authenticated`) não cria card com elas
- * nem muda o valor delas; o resto de `source_metadata` segue editável.
- *
- * Os casos rodam pelo papel e pelas claims que o PostgREST usa, num card do
- * PRÓPRIO agente — onde a RLS deixa escrever. Por isso o controle (b) importa:
- * ele prova que a recusa em (a) é do gatilho, não da política.
- *
- * Comando:
- *     pnpm test:db tests/invariants/vinculo-de-clone-so-do-servidor.test.ts
- */
-
 const CARD_DO_AGENTE = "93890000-0000-4000-8000-000000000001";
 const CARD_CLONADO = "93890000-0000-4000-8000-000000000002";
 const CARD_NOVO = "93890000-0000-4000-8000-000000000003";
@@ -147,9 +129,6 @@ describe("chaves de clone reservadas ao servidor (9389)", () => {
   });
 
   it("(e) o INSERT do clone, sem o vínculo, segue decidido pela policy: modo 'só os meus' recusa o card sem dono, aceita o do próprio agente", () => {
-    // É o INSERT que a rota `/clone` faz pela sessão (o vínculo entra depois,
-    // pelo serviço). O dono herdado DESCARTADO vira card sem dono — e no modo
-    // `own` a `crm_leads_insert` não deixa o agente criá-lo.
     const SEM_DONO = "93890000-0000-4000-8000-000000000004";
     const DO_AGENTE = "93890000-0000-4000-8000-000000000005";
     sql(`update public.organizations set settings = coalesce(settings, '{}'::jsonb) || '{"visibility_mode":"own"}'::jsonb

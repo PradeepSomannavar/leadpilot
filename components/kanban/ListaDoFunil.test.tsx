@@ -6,14 +6,6 @@ import { ListaDoFunil } from "./ListaDoFunil";
 import type { LeadFilters } from "@/lib/kanban/filters";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 
-/**
- * A ABA LISTA LEVA A ESCOLHA DA BARRA PARA A CONSULTA (#3172, fatia 2).
- *
- * O que se mede aqui é o lado da TELA: o que a Lista pede ao hook (e, por ele,
- * à rota) para cada escolha da barra, que filtro novo volta para a página 1, e
- * que o filtro que a Lista ainda não aplica é DITO na tela. O lado da rota está
- * em `app/api/v1/pipelines/[id]/leads/filtros.test.ts`.
- */
 const { useLeadsPaginados } = vi.hoisted(() => ({ useLeadsPaginados: vi.fn() }));
 
 vi.mock("@/hooks/kanban/useLeadsPaginados", () => ({

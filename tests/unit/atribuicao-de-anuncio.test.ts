@@ -48,10 +48,6 @@ describe("extrairAtribuicaoMeta — referral do webhook oficial", () => {
   });
 
   it("o payload com clique E anúncio guarda OS DOIS", () => {
-    // O caso comum, e o que se perdia: enquanto o id do anúncio era só o degrau
-    // de baixo do `??` do clique, ele sobrevivia apenas dentro de `bruto` — e
-    // ninguém consulta o payload cru para responder de qual anúncio o contato
-    // veio.
     const r = extrairAtribuicaoMeta({
       source_type: "ad",
       source_id: "120210000000000",
@@ -154,10 +150,6 @@ describe("extrairAtribuicaoWaha — externalAdReply do WAHA e forma legada", () 
   });
 
   it("post ORGÂNICO compartilhado não é anúncio — o mesmo filtro do irmão oficial", () => {
-    // Sem este filtro, o primeiro compartilhamento de um post carimba
-    // `meta_ads` no contato — e a guarda de primeiro toque torna isso
-    // irreversível pelo caminho normal. O extrator da API oficial já filtrava
-    // por `source_type`; este não, e a assimetria não tinha razão escrita.
     expect(
       extrairAtribuicaoWaha({
         extendedTextMessage: {
@@ -250,20 +242,6 @@ describe("estamparAtribuicaoDoContato", () => {
   });
 });
 
-/**
- * Issue #2317 — quem anuncia para LANDING PAGE COM FORMULÁRIO não tinha a
- * origem do anúncio estampada no contato. O envio do formulário manda `fbclid`,
- * `fbc`, `fbp`, `gclid`, `ad_id`, `adset_id` e `campaign_id`, e até aqui tudo
- * isso caía em `custom_fields`: o card do lead mostrava esses valores como se a
- * pessoa os tivesse preenchido, e a atribuição — que o clique-pro-WhatsApp já
- * estampa — nem existia. `lib/conversoes`, que lê a atribuição do contato, não
- * sabia de que clique veio uma venda de formulário.
- *
- * Aqui se prova a corrente INTEIRA, com o payload cru de um formulário: as
- * chaves viram reservadas (não campo do card) → a atribuição é extraída → ela é
- * gravada pela MESMA função de primeiro toque (`fn_estampar_atribuicao_de_anuncio`)
- * que o referral do clique-pro-WhatsApp usa. É o arquivo que o brief pediu.
- */
 describe("atribuição de anúncio do webhook de entrada (formulário)", () => {
   const FORMULARIO = {
     name: "Ana",
@@ -313,17 +291,11 @@ describe("atribuição de anúncio do webhook de entrada (formulário)", () => {
         p_platform: "meta_ads",
         p_metadata: expect.objectContaining({
           ad_platform: "meta_ads",
-          // A marca de que a captura foi na PÁGINA: é ela que faz a leitura
-          // entregar o lead pelo ramo SEM clique (e o transporte trocar a
-          // identidade do evento). Sem ela, o `fbclid` sairia como `ctwa_clid`.
           ad_click_source: "site",
           // O clique da Meta (fbclid) tem precedência sobre o gclid quando o
           // formulário traz os dois — ordem declarada no extrator.
           ad_source_id: "IwAR-fbclid-do-clique",
           ad_id: "120210000000000",
-          // As chaves todas sobrevivem no payload cru: o Google, os dois níveis
-          // abaixo da campanha e o id do navegador. Perder qualquer uma aqui é
-          // perder a prova de onde o dado saiu.
           ad_raw: expect.objectContaining({
             fbclid: "IwAR-fbclid-do-clique",
             fbc: "fb.1.1770000000000.IwAR-fbclid-do-clique",

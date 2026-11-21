@@ -2,27 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * AS DIVISÓRIAS DO INBOX (#2579) — a regra PURA e a alça na tela.
- *
- * Duas camadas, duas garantias:
- *
- *   1. `lib/inbox/larguras-do-inbox.ts` é quem decide o valor. Os testes de
- *      função prendem o que não pode mudar: limite próprio (lista 240–520,
- *      ficha 260–560), o piso da conversa de 420px apertando o TETO de quem
- *      está do lado, a memória separada por faixa (notebook e monitor não
- *      brigam pela mesma chave) e o passo da seta.
- *
- *   2. O layout é quem entrega isso ao atendente: duas alças com
- *      `role=separator` a partir do `md`, nenhuma no celular, `aria-valuenow`
- *      vivo, persistência no `localStorage` e duplo clique voltando ao padrão.
- *
- * O que a tela lê de navegador está medido aqui, não presumido: `innerWidth`
- * escolhe a faixa, `getBoundingClientRect` dá a largura da grade e o
- * `pointerMove` acontece de verdade sobre a janela — é o mesmo caminho que o
- * ponteiro do atendente percorre.
- */
-
 const { ORG } = vi.hoisted(() => ({ ORG: "00000000-0000-4000-8000-0000000005aa" }));
 
 const get = vi.fn(async (url?: string): Promise<unknown> => {
@@ -165,11 +144,6 @@ describe("a regra pura — limites, piso da conversa e memória por faixa", () =
   });
 
   it("com o painel recolhido a lista alcança MAIS; aberto, o teto de hoje não muda (#3046)", () => {
-    // Mesmo pedido de arrasto (bem além do teto), mesmo container. A ÚNICA
-    // diferença é o painel do contato recolhido, que chega aqui como
-    // `temFicha: false` — recolhida, a terceira coluna é o trilho de 44px, não
-    // a ficha. Esta asserção prende a REGRA; quem prova que o layout a consulta
-    // é o caso da tela, mais abaixo.
     const pedido = { lista: 900, ficha: 296, larguraContainer: 1040 };
     const aberto = resolverLarguras({ ...pedido, temFicha: true });
     const recolhido = resolverLarguras({ ...pedido, temFicha: false });

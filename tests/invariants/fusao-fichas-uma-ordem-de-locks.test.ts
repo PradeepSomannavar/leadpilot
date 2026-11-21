@@ -1,28 +1,4 @@
 // @vitest-environment node
-/**
- * A FUSÃO DE FICHAS TAMBÉM TEM UMA ORDEM DE LOCKS SÓ (issue #2884).
- *
- * A 0681 pôs `fn_mark_conversation_message` na ordem única do serviço —
- * CONTATO antes de CONVERSA —, a mesma do gatilho do contato
- * (`trg_contato_atualiza_trava_nas_conversas`, AFTER UPDATE: ele já roda com o
- * contato travado). Mas uma migration POSTERIOR, a 9043 (ficha com vários
- * telefones), reescreveu `fn_mesclar_contatos` travando na ordem INVERSA: as
- * CONVERSAS dos contatos primeiro (`for no key update`), os contatos depois
- * (`for update`, passos 2 e 3). A ordem AB-BA voltou pela porta da fusão.
- *
- * Duas sessões de verdade, no Postgres efêmero do `pnpm test:db`:
- *
- *   ⭐ o ciclo — A segura o CONTATO e, no meio, troca `force_human` (o gatilho
- *      do contato pede as CONVERSAS dele); B roda a fusão de fichas. Com a
- *      conversa antes do contato (a forma da 9043) o ciclo fecha e sai 40P01;
- *      com a ordem única (contato antes da conversa) ele não fecha e as duas
- *      transações terminam. Este caso FICA VERMELHO se a ordem voltar a ser
- *      inversa.
- *
- *   ⭐ a ordem no corpo INSTALADO — lida de `pg_proc.prosrc`, sem cronômetro:
- *      a trava de `contacts` aparece ANTES da de `conversations` no corpo que
- *      o banco tem de pé. É a régua que não depende de janela de tempo.
- */
 import { spawn } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
@@ -102,9 +78,6 @@ describe("a fusão de fichas segue a ordem única de locks (issue #2884)", () =>
   it("⭐ a passagem para humano e a fusão de fichas não fecham o ciclo (a ordem inversa dá 40P01)", async () => {
     semear();
 
-    // A segura o CONTATO com um UPDATE que NÃO mexe em force_human (para não
-    // disparar o gatilho da conversa ainda) e, no meio da janela, troca
-    // force_human — é o gatilho que pede as CONVERSAS do contato.
     const travando = psql(
       `begin;\n` +
         `update public.contacts set name = name where id = '${C1}';\n` +

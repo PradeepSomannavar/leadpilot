@@ -1,26 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
-/**
- * A PÁGINA DO MATERIAL (#3059) — o endereço que abre para LER o conteúdo.
- *
- * A lista do acervo só oferecia "Ver o que ele aprendeu" (os pedaços do índice):
- * não havia porta nenhuma para o texto legível do material, e a equipe mantinha
- * um sistema externo para consultar o que já estava guardado aqui.
- *
- * Este arquivo mede as duas metades que a página precisa cumprir:
- *
- *  1. **papel** — a MESMA régua da tela do acervo (`page.tsx:39`): quem é
- *     `manager` ou acima lê; abaixo disso vai para `/403`. Sem isso a leitura
- *     viraria uma porta lateral para o material da empresa.
- *  2. **render** — o conteúdo legível chega à tela: o texto guardado, ou os
- *     pares de pergunta e resposta com os rótulos certos.
- *
- * A leitura em si (blob, itens, índice) é medida em
- * `app/api/v1/ai/knowledge/sources/[id]/conteudo/route.test.ts` — aqui a função
- * é dublada para que o recorte seja a página, não o banco.
- */
-
 const {
   requireAuthMock,
   resolveActiveOrgMock,
@@ -73,9 +53,6 @@ async function renderizar(): Promise<string> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // O `redirect()` do Next LANÇA: a execução não segue depois dele. Um dublê que
-  // só registra a chamada deixaria a página continuar e LER o material — e o
-  // vermelho seria do dublê, não do portão de papel.
   redirectMock.mockImplementation((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   });

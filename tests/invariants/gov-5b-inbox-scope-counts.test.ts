@@ -2,23 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, sql } from "./gov-helpers";
 
-/**
- * G4-02 — Inbox com escopo: contagens por visão RLS-scoped (acceptance 1/GAP B)
- * e o "esconderijo cosmético" fechado (GAP A): um agent em modo own* que force
- * a visão 'Todas' (?filter=all → a query de listagem/contagem NÃO filtra por
- * assigned_to) continua recebendo APENAS o seu escopo — a RLS (migration 0035,
- * fn_can_view_conversation) é quem garante, não a tab escondida.
- *
- * As três contagens espelham /api/v1/conversations/counts (client user-scoped):
- *   all         = select count(*) where organization_id = X            (sem filtro)
- *   unassigned  = ... and assigned_to_user_id is null and status='open'
- *   mine        = ... and assigned_to_user_id = <caller>
- *
- * Prova central: countAs(agent, all) = escopo (own+fila) < countAs(manager, all)
- * = total da org. Se o count viesse de um client admin/service-role (que vê tudo),
- * agent == manager e este teste quebra. Org dedicada (namespace a1b2c3d4) para ser
- * determinística sob execução paralela com os outros gov-*.
- */
 const ORG = "a1b2c3d4-0000-4000-8000-000000000001";
 const AGENT = "a1b2c3d4-1111-4000-8000-000000000001";
 const OTHER_AGENT = "a1b2c3d4-1111-4000-8000-000000000002";

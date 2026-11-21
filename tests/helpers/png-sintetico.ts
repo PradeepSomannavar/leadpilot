@@ -1,25 +1,3 @@
-/**
- * PNG de verdade, escrito e lido SEM canvas — o que os testes do ajuste de logo
- * precisam para medir bytes de verdade.
- *
- * ── Por que um codec aqui dentro ──────────────────────────────────────────────
- *
- * O ajuste roda no navegador, sobre `<canvas>`; o jsdom da suíte não tem canvas
- * (o pacote `canvas` não é dependência deste repositório) e instalar um raster
- * nativo só para teste estaria fora do alcance permitido do PR. A alternativa
- * seria um motor FALSO que "devolve" um tamanho de arquivo calculado — aí o
- * teste provaria a calculadora do teste, não o recorte.
- *
- * Então este arquivo é o motor de verdade, só que sobre PNG: codifica e decodifica
- * o formato (assinatura, IHDR, IDAT, IEND, CRC-32, filtro por linha, zlib do
- * próprio Node). O que o teste afirma sobre o ARQUIVO AJUSTADO — tamanho ≤ teto,
- * dimensões da caixa útil, alfa preservado — sai de bytes lidos do PNG, não de
- * uma estimativa.
- *
- * O que ele NÃO faz: JPEG (o farejador do servidor aceita, mas o caso da issue é
- * PNG com fundo transparente) e interlace (Adam7). Os dois exigiriam bem mais
- * código para nenhum dos cenários da issue.
- */
 import { deflateSync, inflateSync } from "node:zlib";
 
 import type { Caixa, MotorDeAjuste } from "@/lib/branding/ajuste-de-logo";
@@ -70,13 +48,6 @@ function chunk(tipo: string, dados: Uint8Array): Uint8Array {
   return saida;
 }
 
-/**
- * Um PNG RGBA de 8 bits, com filtro 0 (None) em toda linha.
- *
- * `Uint8Array<ArrayBuffer>` no retorno porque o destino destes bytes é um
- * `new File([...])` (`BlobPart`), que recusa o `Uint8Array<ArrayBufferLike>`
- * genérico — ver `MotorDeAjuste` em `lib/branding/ajuste-de-logo.ts`.
- */
 export function montarPng(
   largura: number,
   altura: number,
@@ -219,13 +190,6 @@ function mulberry32(semente: number): () => number {
   };
 }
 
-/**
- * Ruído COMPRESSÍVEL: só 16 valores por canal.
- *
- * É o que dá ao arquivo um tamanho grande mas estável (~2 bytes/pixel depois do
- * deflate), para o teste poder afirmar "passou do teto" e "cabe depois do
- * recorte" sem acertar no limite por poucos KB.
- */
 export function ruidoQuantizado(
   largura: number,
   altura: number,
@@ -237,12 +201,6 @@ export function ruidoQuantizado(
   return rgba;
 }
 
-/**
- * Ruído INCOMPRESSÍVEL: byte aleatório de verdade.
- *
- * Servem pro caminho de recusa: nem reduzindo a largura até o piso, o deflate
- * não tira nada de um arquivo assim.
- */
 export function ruidoPuro(
   largura: number,
   altura: number,
@@ -292,15 +250,6 @@ function recortarEReduzir(png: PngLido, alvo: { caixa: Caixa | null; escala: num
   return saida;
 }
 
-/**
- * O motor do ajuste sobre PNG — o `<canvas>` de mentira que mede de VERDADE.
- *
- * Existe um só, compartilhado por quem precisa exercer o ajuste: a suíte de
- * `ajuste-de-logo` (a escada de tentativas) e a do campo de logo (o upload
- * passando por ele). Duas cópias do mesmo motor dariam duas noções diferentes do
- * que "recortar e reduzir" significa, e o dia em que uma mudasse a outra ficaria
- * verde medindo outra coisa.
- */
 export const motorDePngSintetico: MotorDeAjuste = {
   async inspecionar(arquivo: File) {
     const png = lerPng(new Uint8Array(await arquivo.arrayBuffer()));

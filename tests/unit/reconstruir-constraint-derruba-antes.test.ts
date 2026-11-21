@@ -1,56 +1,3 @@
-/**
- * RECRIAR UMA CONSTRAINT QUE JÁ EXISTE EXIGE DERRUBÁ-LA ANTES, NO MESMO ARQUIVO.
- *
- * ## O defeito, medido
- *
- * A 0326 (`reconciliacao_das_branches_represadas`) fez
- * `alter table agent_inbox_items add constraint agent_inbox_items_kind_check`
- * SEM `drop constraint if exists` antes — a única, das 21 reconstruções dessa
- * constraint na cadeia. O cabeçalho dela e a linha do MANIFEST afirmavam
- * "Idempotente: `drop constraint if exists` + `add constraint`": a prosa tinha o
- * drop, o SQL não.
- *
- * A constraint existe desde a 0050 (CHECK de coluna, que o Postgres batiza
- * sozinho de `<tabela>_<coluna>_check`). Então, num banco que segue a cadeia, a
- * 0326 falha com 42710 — `constraint "agent_inbox_items_kind_check" for
- * relation "agent_inbox_items" already exists` —, a aplicação PARA ali, e toda
- * migration posterior nunca roda. Reproduzido num Postgres 17 descartável; o
- * controle (o mesmo bloco com o drop na frente) passa.
- *
- * ## Por que nenhum portão viu
- *
- * - `migrations-nao-encolhem-vocabulario` e `kind-check-migration-x-baseline`
- *   comparam LISTAS de valores. A lista da 0326 estava certa; o que faltava era
- *   o comando que abre espaço para ela.
- * - `pnpm test:db` e o job `e2e` aplicam o `baseline.sql`, não a cadeia — e no
- *   baseline o bloco é drop+add. O kit self-host (install.sh / update.sh) também
- *   aplica só o baseline, e por isso nunca foi afetado.
- * - Quem é afetado é o clone que atualiza pela cadeia (`supabase db push`), que é
- *   justamente o caminho que nenhum job exercita.
- *
- * ## O que se guarda
- *
- * Percorrendo as migrations em ordem de aplicação: todo `add constraint X` em
- * que X já existe (criado por um arquivo anterior — por `add constraint`, por
- * `constraint X` dentro de um `create table`, ou pelo nome automático de um
- * CHECK de coluna) tem de estar protegido NO MESMO ARQUIVO por uma destas:
- *
- *   1. `drop constraint [if exists] X` ANTES do add;
- *   2. o add dentro de um `do $$ … exception when duplicate_object … end $$`;
- *   3. o add dentro de um `do $$` que antes pergunta ao `pg_constraint` por
- *      `conname = 'X'`.
- *
- * Medido ao escrever: 279 arquivos, 129 `add constraint`, 38 recriações de nome
- * já existente — 35 com drop, 2 com o padrão 2 (a 0308), e 1 violação, a 0326.
- * A cerca nasce sem allowlist.
- *
- * ## Limite declarado
- *
- * O nome automático é inferido só para CHECK escrito na linha da coluna dentro
- * de `create table`. Constraint criada por `alter table … add check (…)` sem
- * nome, ou por `unique`/`references` de coluna, não entra em "já existe" — um
- * add explícito depois dela não é cobrado aqui.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -79,11 +26,6 @@ const PALAVRAS_QUE_NAO_SAO_COLUNA = new Set([
   "constraint", "primary", "unique", "foreign", "check", "exclude", "like",
 ]);
 
-/**
- * `create table t (col text check (…))` cria `t_col_check`, sem que esse nome
- * apareça no SQL. Foi exatamente o caso da 0050, e sem esta inferência a
- * primeira recriação explícita de uma constraint assim passaria.
- */
 function nomesAutomaticos(sql: string): string[] {
   const nomes: string[] = [];
   for (const m of sql.matchAll(CREATE_TABLE)) {
@@ -126,10 +68,6 @@ function protegido(sql: string, nome: string, posicao: number): boolean {
   if (new RegExp(`\\bdrop\\s+constraint\\s+(?:if\\s+exists\\s+)?"?${nome}"?\\b`, "i").test(antes)) {
     return true;
   }
-  // Dentro de um `do $$`? O bloco começa no último `do $$` antes do add e
-  // termina no primeiro `end $$` depois dele. Exigir o bloco — e não o padrão
-  // em qualquer lugar do arquivo — impede que um `duplicate_object` de OUTRA
-  // constraint absolva esta.
   const abre = antes.search(/do\s+\$\$(?![\s\S]*do\s+\$\$)/i);
   const fechaAntes = antes.search(/end\s*;?\s*\$\$(?![\s\S]*end\s*;?\s*\$\$)/i);
   if (abre === -1 || fechaAntes > abre) return false;
@@ -153,9 +91,6 @@ function violacoes(cadeia: Array<{ arquivo: string; sql: string }>): Violacao[] 
         achados.push({ arquivo, constraint: nome, criadaEm });
       }
     }
-    // Registrar DEPOIS de conferir: um arquivo que cria X e em seguida recria X
-    // sem drop é outro defeito, que o próprio Postgres acusa na primeira
-    // aplicação — este teste mede a cadeia entre arquivos.
     for (const m of [...sql.matchAll(ADD), ...sql.matchAll(NOMEADA)]) {
       if (!existentes.has(m[1]!)) existentes.set(m[1]!, arquivo);
     }

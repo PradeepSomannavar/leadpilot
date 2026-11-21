@@ -1,11 +1,3 @@
-/**
- * Sonda do cenário 23 — a proposta de reativação nasce, vence e tem destino.
- *
- * O que ela cobra é o BLOCO OBRIGATÓRIO: proposta sem prazo vira card parado com
- * botão em cima, que simula atenção e adia a intervenção humana. Aqui o prazo
- * chega ao fim e a demanda NÃO morre em silêncio — sai do card, entra na
- * timeline e vira item de caixa com ação nomeada.
- */
 import { randomUUID } from "node:crypto";
 
 import { createClient } from "@supabase/supabase-js";
@@ -76,16 +68,6 @@ async function main(): Promise<void> {
     .eq("lead_id", leadId);
   console.info(`2. segunda passada · propostas criadas: ${r2.propostas} · total no negócio: ${count} (tem que ser 1)`);
 
-  // ── 3. o PRAZO vence ─────────────────────────────────────────────────────
-  // Puxa a proposta INTEIRA para o passado — o experimento é sobre o que
-  // acontece NO vencimento, não sobre esperar o relógio.
-  //
-  // ⚠️ AS DUAS DATAS ANDAM JUNTAS, e a primeira versão desta sonda mexeu só na
-  // `expires_at`: o CHECK `expires_at > proposed_at` REJEITOU o update, o
-  // supabase-js devolveu o erro sem lançar, eu não olhei — e a sonda reportou
-  // "0 vencidas, proposta ainda pendente" como se fosse defeito do worker.
-  // Instrumento que não checa o erro da PREPARAÇÃO produz laudo sobre o alvo
-  // errado; aqui a constraint estava certa e quem estava errado era o teste.
   const { error: prepErr } = await admin
     .from("crm_lead_reactivations")
     .update({

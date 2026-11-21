@@ -16,16 +16,6 @@ vi.mock("@/lib/lgpd/registrar-sem-interesse", () => ({
   desfazerSemInteresse: vi.fn(),
 }));
 
-/**
- * "Não tem interesse" pela ficha (decisão D3). A regra e os efeitos são de
- * `lib/lgpd/registrar-sem-interesse.ts` (medidos em
- * `tests/unit/sem-interesse-so-na-conversa-de-prospeccao.test.ts`); aqui se prova a porta:
- * quem pode, de que organização, e o que cada desfecho responde.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Trocar "admin" por "agent" no DELETE: o caso do desfazer acusa.
- * - Ler a organização do corpo: o caso "organização da sessão" acusa.
- */
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTATO = "22222222-2222-4222-8222-222222222222";
 const USUARIO = "44444444-4444-4444-8444-444444444444";

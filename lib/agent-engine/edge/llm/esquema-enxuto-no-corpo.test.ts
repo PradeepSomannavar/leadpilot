@@ -6,19 +6,6 @@ import { z } from "zod";
 import { llmEdgeConfigFromEnv } from "./credentials";
 import { buildStablePrefix, ESQUEMA_SEM_PADRAO_PADRAO, esquemaParaOProvedor } from "./stable-prefix";
 
-/**
- * O peso das ferramentas não estava no texto: estava no que o zod v4 gera
- * sozinho. Cada `.uuid()`/`.datetime()`/`.email()` sai com `format` E um
- * `pattern` (regex de 95 a 190 tokens) que só repete o `format`, e cada
- * ferramenta leva um `$schema` de ~15 tokens. Medido no catálogo: 9.499 de
- * 30.518 tokens.
- *
- * O conserto mora no seam (`buildStablePrefix`): `$schema` sai sempre;
- * `pattern` sai, quando há `format`, só com o knob LLM_TOOL_SCHEMA_SEM_PADRAO.
- * Este arquivo mede o CORPO que sai para a Anthropic, sem rede — o que o
- * projeto devolve não basta, porque o provedor converte o esquema de novo.
- */
-
 const RESPOSTA = {
   id: "msg_1",
   type: "message",
@@ -149,13 +136,6 @@ describe("o breakpoint de cache não mudou de lugar", () => {
   });
 });
 
-/**
- * Knob desligado = o esquema de hoje. A única diferença permitida é o `$schema`
- * da raiz (meta-anotação, sai sempre). Medido em TODA ferramenta que o motor
- * monta (catálogo, nativas e a variante do retorno), e não num esquema de
- * exemplo: um passo do enxugamento que comesse `default`, `enum` ou um nó
- * aninhado passaria nos casos acima e mudaria o que o modelo lê.
- */
 describe("knob desligado: fora o `$schema`, o esquema no fio é o que o zod gera", () => {
   it("⭐ em todas as ferramentas do catálogo e nativas", async () => {
     const { allTools } = await import("@/lib/mcp/tools");

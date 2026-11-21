@@ -1,33 +1,3 @@
-/**
- * #3363 — A EXECUÇÃO DO ROTEIRO FICA LIGADA A UM CARD EXPLÍCITO E ESTÁVEL.
- *
- * Decisão do mantenedor (27/10, PR #3492): "a execução do roteiro deve ficar
- * ligada a um card explícito e preservar esse destino até terminar. Quando
- * houver vários candidatos, será exigida escolha; editar outro card não pode
- * redirecionar uma resposta."
- *
- * O que a versão anterior fazia — e que estes testes vedam — é escolher o card
- * por `updated_at` mais recente, em CADA leitura e CADA escrita:
- *
- *   (a) vínculo estável: começar com UM card aberto, abrir/editar OUTRO no meio
- *       da execução e responder — a resposta vai para o card do início, não
- *       para o editado por último;
- *   (b) ambiguidade exige escolha: com DOIS cards abertos desde o começo, nada
- *       é fixado, nada é gravado em card nenhum, e a tela recebe a escolha
- *       pendente com os candidatos — sem default silencioso;
- *   (c) um card só: ele é o candidato, e a tela NÃO pergunta;
- *   (d) fim da execução: uma execução nova resolve de novo e NÃO herda o
- *       vínculo da anterior;
- *   (e) concorrência: duas execuções não se contaminam, e duas tentativas de
- *       fixar o MESMO enrollment não trocam o destino já fixado (primeiro vence);
- *   (f) autoria preservada: a gravação não toca em `created_by` nem inventa
- *       atividade com outro autor.
- *
- * O dublê de banco emula o CONTRATO do Postgres — inclusive `order by
- * updated_at desc` devolvendo o card editado por último —, porque é isso que
- * faz o teste valer: com o código de antes, (a) e (b) falham por comportamento,
- * não por tipo.
- */
 import { describe, expect, it } from "vitest";
 import type pg from "pg";
 
@@ -264,8 +234,6 @@ const responder = (pool: pg.Pool, estado: EstadoDeAtendimento, valor: string, me
     messageId,
     validacoes: [{ campo: "destino_viagem", valor }],
   });
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe("(a) vínculo estável: editar outro card no meio da execução não redireciona a resposta", () => {
   it("a resposta vai para o card do INÍCIO, mesmo com outro card editado depois", async () => {

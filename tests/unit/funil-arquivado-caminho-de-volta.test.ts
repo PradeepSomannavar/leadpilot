@@ -1,27 +1,3 @@
-/**
- * O funil ARQUIVADO não tinha caminho de volta (#979).
- *
- * Medido em `main@cf35c944` (1.28.0), lendo o código:
- *   - `corpo()` em `app/api/v1/pipelines/_funis.ts` faz
- *     `filter((f) => !f.is_archived)`, então a tela NUNCA recebe um arquivado e
- *     não tem o que desenhar;
- *   - o `PATCH` recusa arquivado com `409 state_conflict` para QUALQUER campo, e
- *     o `bodySchema` é `.strict()` sem `is_archived` — desarquivar não existe;
- *   - o `DELETE?definitivo=1` funciona, mas a tela nunca o manda.
- *
- * O efeito, relatado por quem usa uma instalação real: *"pena que tenho funis
- * arquivados que não consigo deletar"*. O funil fica invisível, indestrutível, e
- * ainda ocupa `uniq_crm_pipelines_org_slug` — que não é parcial em
- * `is_archived` —, então o nome dele também não pode ser reusado.
- *
- * Duas garantias aqui, e a segunda é a que sobrevive ao tempo:
- *   1. o arquivado VOLTA — aparece num campo próprio e o PATCH aceita tirá-lo do
- *      arquivo;
- *   2. ele volta SEM VAZAR: `pipelines` continua só com os vivos, porque é essa
- *      lista que alimenta os seletores de funil do produto inteiro, e foi
- *      justamente o vazamento de funil arquivado que os PRs #941 e #944
- *      consertaram em outras telas.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -132,14 +108,6 @@ describe("funil arquivado — o caminho de volta (#979)", () => {
     expect(db.escritas.filter((e) => e.table === "crm_pipelines")).toHaveLength(0);
   });
 
-  /**
-   * #2559/1 — o nome NÃO era conferido na volta. O pedido misto (desarquivar +
-   * renomear) é recusado de propósito, então este era o ÚNICO caminho em que a
-   * lista podia terminar com dois funis iguais: alguém cria outro ativo com o
-   * mesmo nome enquanto o primeiro está no arquivo, e o update simples devolve
-   * o antigo sem avisar. A recusa é 409 com o conselho — mesma família do 409
-   * do pedido misto, e sem renomeação automática.
-   */
   it("tirar do arquivo com o nome já ocupado por um ATIVO é recusado com o conselho (#2559)", async () => {
     const db = makeDb({
       pipelines: [
@@ -162,14 +130,6 @@ describe("funil arquivado — o caminho de volta (#979)", () => {
     expect(db.escritas.filter((e) => e.table === "crm_pipelines")).toHaveLength(0);
   });
 
-  /**
-   * #2559/2 — a marca `is_client_pipeline` ficava presa no funil arquivado:
-   * enquanto ele estava no arquivo o lead de cliente caía no padrão
-   * (`lib/leads/nascimento-do-lead.ts` filtra `is_archived = false` junto da
-   * marca), e ao tirar do arquivo a marca voltava sem ninguém ter escolhido.
-   * O molde é o do funil padrão, que já era recusado assim — `MarcaExclusiva`
-   * é um tipo só para as duas marcas serem a mesma regra.
-   */
   it("arquivar o funil de clientes sem outro marcado é recusado com o conselho (#2559)", async () => {
     const db = makeDb({
       pipelines: [

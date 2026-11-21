@@ -27,10 +27,6 @@ describe("normalizarLink — o que vira href", () => {
   });
 
   it("⭐ @usuario é recusado — e @loja.exemplo NÃO vira o domínio loja.exemplo", () => {
-    // O código que embarca não nomeia host de rede social, então não há como
-    // transformar handle em endereço. O perigo real não é recusar: é aceitar por
-    // engano, porque `https://@loja.exemplo` é um URL válido de host
-    // `loja.exemplo`.
     expect(normalizarLink("@loja")).toBeNull();
     expect(normalizarLink("@loja.exemplo")).toBeNull();
     expect(normalizarLink("@")).toBeNull();

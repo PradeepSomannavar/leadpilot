@@ -1,12 +1,3 @@
-/**
- * O PRÓXIMO PASSO QUE O BANCO ESCREVE CHEGA TRADUZIDO À TELA.
- *
- * `fn_service_inbound` grava em `demandas.proximo_passo` um texto fixo em
- * português quando uma mensagem nova abre uma demanda. A tela o reconhece pelo
- * valor exato e o traduz (`lib/atendimento/proximo-passo-padrao.ts`). As duas
- * pontas são texto solto — uma no SQL, outra no TypeScript —, e se uma mudar sem a
- * outra o painel volta a mostrar português numa operação em espanhol, calado.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";

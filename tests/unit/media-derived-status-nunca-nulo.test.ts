@@ -2,20 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Canais from "@/lib/channels";
 
-/**
- * #2171, item 2 — `media_derived_status` NUNCA nulo.
- *
- * O drain do turno espera a derivação da mídia até um teto de 8 minutos e
- * depois segue sem o texto. Enquanto a coluna está nula, ele espera; quando a
- * esteira decide (ou é obrigada a decidir) que NADA MAIS vai ser tentado, o
- * estado precisa ser terminal COM MOTIVO — senão "ninguém tentou" e "tentou e
- * não deu" continuam sendo o mesmo nulo, invisível para quem opera.
- *
- * Medido no código (workers/media-persist-worker.ts, antes desta mudança):
- * a falha permanente do download gravava só `metadata.media_status = "failed"`
- * e deixava `media_derived_status` nulo; o emit da derivação que falha e o
- * canal que não sabe baixar mídia de entrada faziam o mesmo.
- */
 const { updateEqMock, uploadMock, rpcMock, loggerWarnMock } = vi.hoisted(() => ({
   updateEqMock: vi.fn(),
   uploadMock: vi.fn(),
@@ -91,11 +77,6 @@ vi.mock("@/lib/messaging/media/waha-source", () => ({
   fetchWahaMedia: vi.fn(),
 }));
 
-/**
- * Adapter sem `fetchInboundMedia` (canal que não sabe baixar mídia de entrada).
- * O `getAdapter` é o real para todo o resto — só o retorno muda quando a
- * flag liga.
- */
 vi.mock("@/lib/channels", async (importOriginal) => {
   const original = await importOriginal<typeof Canais>();
   return {

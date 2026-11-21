@@ -6,20 +6,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * O turno COMPLETO chamando `send_message` VÁRIAS vezes — defeito medido em
- * produção: um lead recebeu ~8 mensagens seguidas (variações da mesma pergunta
- * de qualificação) porque nenhum gate de `before-send.ts` limita CONTAGEM por
- * turno — `pacing` só limita RITMO. O único teto era `AGENT_MAX_STEPS`
- * (genérico, conta QUALQUER tool) e o circuit breaker só conta FALHAS — um
- * `send_message` que funciona repetidamente nunca é contado por ele.
- *
- * Harness igual a `agent-send-template-turn.test.ts`: `createInboundTurnHandler`
- * real, modelo fake via `createFakeRegistry`, canal que CAPTURA em vez de
- * enviar. `sleep` é no-op — o throttle de `pacing` "espera" sem esperar de
- * verdade, então não interfere na contagem que este arquivo mede.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -70,11 +56,6 @@ const USO = {
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-/** Modelo fake que chama `send_message` `n` vezes seguidas e só então encerra com o
- * checkpoint. `rotulo` PRECISA ser único por teste: os 3 casos compartilham a mesma
- * conversa/sessão, e o gate `spinning` (mass_identical) veta corpo REPETIDO entre
- * turnos — sem o rótulo, o 2º e 3º teste mandariam os MESMOS textos do 1º e o gate
- * (corretamente) bloquearia por um motivo que não é o desta suíte. */
 function modeloQueInsisteEmMandar(n: number, rotulo: string) {
   let chamadas = 0;
   return async (opts: { prompt?: unknown }) => {

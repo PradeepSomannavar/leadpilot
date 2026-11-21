@@ -1,12 +1,3 @@
-/**
- * A ABA DE MODELOS DO PARCEIRO NOMEIA O NÚMERO.
- *
- * A frase dizia "este número" e não dizia QUAL — e foi isso que escondeu o
- * defeito de `tests/unit/modelos-seguem-o-numero.test.ts`: a conexão foi
- * reapontada para outra conta, os modelos da anterior seguiram listados, e
- * nada na tela permitia notar. Ver o número ao lado da lista transforma
- * "modelos estranhos" em "modelos de outro número".
- */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 

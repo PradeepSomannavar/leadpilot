@@ -2,18 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { createSupabaseSilenceSweepDb } from "./silence-sweep";
 
-/**
- * `loadContatosComInscricaoViva` — a query REAL contra o PostgREST (produção),
- * não o fake em memória (`silence-sweep-inscricao-viva.test.ts`) nem a cópia em
- * SQL cru do invariante (`tests/invariants/followup-silence-sweep.test.ts`).
- * Mesmo desenho de `silence-sweep-cooldown-query.test.ts`: o fake grava a
- * cadeia de chamadas em vez de filtrar (filtrar é trabalho do Postgres).
- *
- * O que se prova: a pergunta é a do índice único
- * `idx_followup_enrollments_one_live` — organização + contato, status VIVOS,
- * QUALQUER fluxo (sem filtro de pointer) — e a lista de contatos vai em lotes,
- * porque o `in(...)` viaja na URL.
- */
 function fakeAdmin(respostas: Array<Array<{ contact_id: string }>>) {
   const consultas: Array<Array<{ metodo: string; args: unknown[] }>> = [];
   const from = (tabela: string) => {

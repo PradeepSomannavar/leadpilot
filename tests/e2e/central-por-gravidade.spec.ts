@@ -1,11 +1,3 @@
-/**
- * A CENTRAL MOSTRA O MAIS GRAVE PRIMEIRO — PELA TELA.
- *
- * Antes, a fila aberta era só "mais recente primeiro": um aviso crítico de dez
- * dias atrás ficava embaixo de avisos informativos de hoje (e, passados 50,
- * sumia da tela). O unitário prova a regra na rota; esta spec prova o que o
- * dono vê: a ordem das linhas e a frase que explica essa ordem.
- */
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 

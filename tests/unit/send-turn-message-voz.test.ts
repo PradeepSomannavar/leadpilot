@@ -1,17 +1,5 @@
-/**
- * A COLA de `sendTurnMessage` com a voz — não a idempotência (já provada em
- * `resolver-caminho-de-voz.test.ts`) nem o ledger de texto (já provado em
- * `followup-send-ledger.test.ts`). Aqui: dado que `input.voz` existe, o
- * payload que chega a `sendMessageHandler` é `type:'audio'` com o path
- * resolvido, `ctx.aiVoiceDerivedText` carrega o texto original, e um
- * desfecho TERMINAL da síntese (`already_sent`/`blocked`) nunca chega a
- * tentar enviar nada.
- */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-// `vi.mock` é içado para o topo do arquivo — referenciar uma const comum
-// declarada DEPOIS dispararia "Cannot access before initialization". `vi.hoisted`
-// é o escape oficial: o que está dentro dele é içado JUNTO com o `vi.mock`.
 const { sendMessageHandlerMock, resolverCaminhoDeVozMock, registrarCustoDeVozMock } = vi.hoisted(() => ({
   sendMessageHandlerMock: vi.fn(),
   resolverCaminhoDeVozMock: vi.fn(),
@@ -40,11 +28,6 @@ vi.mock("@/lib/agent-engine/edge/crm/send-voice", () => ({
 import { sendTurnMessage, type SendMessageInput } from "@/lib/agent-engine/edge/crm/send-message";
 import { VozLedgerTerminalError } from "@/lib/agent-engine/edge/crm/send-voice";
 
-// `requireCurrentServiceBoundary` recusa QUALQUER job sem fronteira — é
-// `!expected` sozinho que dispara `StaleServiceBoundaryError`
-// (`lib/atendimento/fronteira.ts`), então todo job de produção que chega a
-// `sendTurnMessage` carrega uma. A fronteira "atual" (lida do banco) precisa
-// bater com a do payload do job para passar a checagem.
 const FRONTEIRA = {
   organization_id: "org1",
   contact_id: "contact1",
@@ -64,9 +47,6 @@ function dbComJob(payload: Record<string, unknown> = {}, kind = "agent_turn") {
         return { rows: [{ id: "ledger-key-1" }], rowCount: 1 } as never;
       }
       if (text.includes("from messages")) {
-        // Nenhuma mensagem com esta idempotency_key ainda — é o que faz
-        // `sendWithLedger` de fato chamar o `send()` (que é quem monta o
-        // payload pra `sendMessageHandler`, o que este arquivo testa).
         return { rows: [], rowCount: 0 } as never;
       }
       // A única outra query deste caminho é a leitura da fronteira atual.
@@ -98,10 +78,6 @@ beforeEach(() => {
 describe("sendTurnMessage — voz (Fase 6a)", () => {
   it("sem input.voz: comportamento de texto, resolverCaminhoDeVoz nunca é chamado", async () => {
     sendMessageHandlerMock.mockResolvedValue({ id: "msg1", status: "sent" });
-    // sendWithLedger real exigiria mockar o ledger inteiro — fora do escopo
-    // deste arquivo (ver followup-send-ledger.test.ts). Aqui só confere que o
-    // branch de voz foi CORRETAMENTE ignorado antes de chegar lá, então o erro
-    // (db sem suporte a send_ledger) é aceitável e não é o que se testa.
     const db = dbComJob();
     await sendTurnMessage(db, cfg, baseInput).catch(() => {});
     expect(resolverCaminhoDeVozMock).not.toHaveBeenCalled();
@@ -138,9 +114,6 @@ describe("sendTurnMessage — voz (Fase 6a)", () => {
     expect(payload.media_mime).toBe("audio/mpeg");
     expect(ctx.aiVoiceDerivedText).toBe("Texto original 🎉");
 
-    // sintetizouAgora:true — a chamada ao ElevenLabs de fato aconteceu agora,
-    // então o custo precisa entrar no orçamento. `jobId` incluso: achado na
-    // revisão — sem ele o rollup de custo POR EXECUÇÃO nunca via esta linha.
     expect(registrarCustoDeVozMock).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: "org1", jobId: "job1", caracteres: 20 }),
     );
@@ -214,11 +187,6 @@ describe("sendTurnMessage — voz (Fase 6a)", () => {
   });
 
   it("erro de síntese que NÃO é terminal (ex.: ElevenLabs fora do ar) NÃO derruba o turno — cai pra texto", async () => {
-    // Achado na revisão de código, antes da Fase 7: isto ERA `rejects.toThrow`
-    // — uma falha do ElevenLabs/Storage matava o turno inteiro, e o cliente
-    // não recebia resposta nenhuma. Voz é um EXTRA sobre um caminho que já
-    // funciona (doutrina de voz-do-turno.ts); o teste agora prova isso aqui
-    // também, não só na resolução de credencial.
     resolverCaminhoDeVozMock.mockRejectedValue(new Error("synthesis_503"));
     sendMessageHandlerMock.mockResolvedValue({ id: "msg1", status: "sent" });
     const db = dbComJob();

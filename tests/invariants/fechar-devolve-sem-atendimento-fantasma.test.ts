@@ -1,48 +1,3 @@
-/**
- * FECHAR COM "DEVOLVER AO AUTOMÁTICO" NÃO PODE CRIAR ATENDIMENTO FANTASMA.
- *
- * ─── O defeito, medido pelo mantenedor no CR do #3323 ───────────────────────
- *
- * A primeira versão da rota fechava a conversa e devolvia em seguida. Numa
- * conversa COM DONO HUMANO (`assigned_to_user_id` preenchido), o release de
- * `fn_conversation_assign` grava `status='open'` — e gravar `open` numa conversa
- * que acabou de virar `closed` é REABERTURA para `fn_service_stamp_status`. No
- * banco isso aparece como:
- *
- *     fechada:      status=closed  service_revision=2  service_started_at=null
- *     após release: status=open    service_revision=3  service_started_at=<agora>
- *                   eventos=[conversation.routing_requested]
- *     fim:          status=closed  service_revision=4  service_closed_at regravado
- *
- * ou seja: um atendimento fantasma (revisão +2 e início do atendimento
- * regravado), um pedido de roteamento para uma conversa encerrada, e o
- * `current_demanda_id` anulado pela reabertura e não devolvido pelo UPDATE
- * final. O `tests/unit/escalacao-retomada.test.ts` não vê nada disso porque a
- * conversa dele tem `assigned_to_user_id` NULO — o caso em que o release não
- * roda.
- *
- * ─── Por que um invariante de BANCO, e não mais um unitário ─────────────────
- *
- * Quem reabre a conversa são os GATILHOS (`trg_service_stamp_status`), e o
- * dublê não tem gatilho. Aqui o `POST` de verdade — a rota inteira, com
- * `devolverAtendimentoAoAgente` e as funções do `baseline.sql` — roda contra o
- * Postgres do harness. O que é dublê é só o TRANSPORTE: o client do Supabase,
- * que vira um tradutor para SQL (mesma ideia de
- * `webhooks-trigger-events.test.ts`), e as três guardas de sessão (suporte,
- * papel e usuário), que exigiriam cookie e JWT. Nenhuma regra de negócio é
- * substituída. O client fala como superusuário — RLS fora do caminho, que é o
- * certo para um invariante sobre ATENDIMENTO, não sobre visibilidade.
- *
- * ─── SABOTAGEM que este arquivo tem de saber pegar ──────────────────────────
- *
- * `git checkout HEAD~1 -- app/api/v1/conversations/[id]/close/route.ts` (a
- * ordem antiga: fechar primeiro, devolver depois) tem de deixar VERMELHOS os
- * quatro casos que medem a ordem — a revisão (+1 vira +3), o
- * `service_started_at`, o `current_demanda_id` e o log de transições (a
- * conversa volta a `open` depois de fechada). Os dois casos de guarda (a
- * devolução acontece e fecha; e a escolha "Manter com a equipe") seguem verdes,
- * porque nenhum dos dois depende da ordem.
- */
 import { randomUUID } from "node:crypto";
 
 import pg from "pg";
@@ -69,10 +24,6 @@ const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 4,
 });
-// O `pg` devolve `bigint` (OID 20) como STRING e o PostgREST o devolve como
-// NÚMERO — a diferença não é cosmética aqui: a rota compara a revisão lida com
-// a que o cliente mandou (`expected_revision`). Sem isto o dublê inventaria uma
-// quarta linha de defeito que o produto não tem.
 pg.types.setTypeParser(20, (valor) => (valor === null ? null : Number(valor)));
 afterAll(() => pool.end());
 
@@ -90,11 +41,6 @@ function erroDoBanco(err: unknown): { message: string; code?: string } {
   return { message: e?.message ?? "erro no banco", ...(e?.code ? { code: e.code } : {}) };
 }
 
-/**
- * O mínimo do `PostgrestQueryBuilder` que este caminho usa, preso ao pool do
- * harness: select/insert/update com eq/is/in/order/limit, `maybeSingle()` e a
- * forma thenável (`await client.from(...).update(...).eq(...)`).
- */
 class Consulta {
   private modo: "select" | "update" | "insert" = "select";
   private colunas = "*";
@@ -264,9 +210,6 @@ function clienteDoSgbd(): unknown {
   return {
     from: (tabela: string) => new Consulta(tabela),
     rpc: (nome: string, params: Record<string, unknown>) => rpcDoSgbd(nome, params),
-    // `audit()` lê a sessão para saber se há acompanhamento de suporte: sem
-    // usuário lido, nenhum metadata de suporte é anexado (é o caminho de sempre
-    // para um ator que não é sessão de cookie).
     auth: { getUser: async () => ({ data: { user: null }, error: null }) },
   };
 }
@@ -288,10 +231,6 @@ let migalhasCriadas = false;
 beforeAll(async () => {
   if (migalhasCriadas) return;
   migalhasCriadas = true;
-  // O LOG DE TRANSIÇÕES: a afirmação "nunca volta a `open` depois de fechada" só
-  // é verificável se alguém contar as transições. O gatilho é só observação —
-  // grava o status novo a cada mudança de status em QUALQUER conversa, e cada
-  // caso lê o rastro da SUA conversa.
   await pool.query(`
     create table if not exists test_db.fechar_devolve_transicoes (
       id bigserial primary key,
@@ -316,13 +255,6 @@ beforeAll(async () => {
   `);
 });
 
-/**
- * Conversa COM DONO HUMANO e atendimento em curso: contato travado por humano
- * (`force_human`), dono assumido pela MESMA função da tela (`claim`), uma
- * demanda viva em `current_demanda_id`, `service_started_at` de 10 minutos
- * atrás e revisão já carimbada. O rastro de transições da conversa é apagado no
- * fim, para o log começar no POST.
- */
 async function fixture(): Promise<Fixture> {
   const org = randomUUID();
   const atendente = randomUUID();
@@ -522,9 +454,6 @@ describe("fechar com devolução ao automático numa conversa com dono humano", 
       rastro.slice(rastro.indexOf("closed") + 1),
       "nada muda o status depois do fechamento — nem reabertura, nem re-fechamento",
     ).toEqual([]);
-    // O rastro inteiro, para quem lê o PR sabê-lo: o release move `claimed →
-    // open` ANTES do fechamento (é o que o botão "Devolver ao automático" faz
-    // hoje), e o fechamento é a última palavra.
     expect(rastro).toEqual(["open", "ai_handling", "closed"]);
   });
 

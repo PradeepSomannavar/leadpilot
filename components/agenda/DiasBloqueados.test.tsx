@@ -1,37 +1,3 @@
-/**
- * ABRIR UM DIA PELA TELA — a metade da capacidade que não tinha por onde entrar.
- *
- * `calendar_availability_exceptions.is_unavailable` sempre teve os dois
- * sentidos; a rota sempre aceitou os dois (ela audita `agenda.dia_bloqueado`
- * OU `agenda.dia_aberto`); o motor de horários livres sempre respeitou o
- * segundo — em `janelasDoDia`, uma exceção ABERTA substitui a jornada do dia —;
- * e a lista desta tela sempre soube rotulá-lo ("aberto excepcionalmente").
- *
- * Só o formulário não: ele mandava `is_unavailable: true` e `0..1440`, fixos no
- * código. Capacidade viva no banco, na rota, no motor e na listagem, sem porta
- * na interface (invariante 6 do Sistema Vivo).
- *
- * Quem paga é quem NÃO trabalha em jornada semanal fixa. Medido numa clínica
- * com atendimento em dias irregulares, cada dia numa unidade diferente: a
- * jornada fica vazia de propósito (todo dia nasce fechado) e cada data de
- * atendimento é uma exceção aberta com faixa de horário. Essa agenda não tinha
- * como ser montada pela tela — só escrevendo no banco à mão.
- *
- * As três asserções, e por que cada uma existe:
- *
- *   1. FECHAR continua fechando o dia inteiro. É o caminho que já existia, e a
- *      regressão mais cara seria um dia de férias virar meio dia.
- *   2. ABRIR manda `is_unavailable: false` COM a faixa escolhida. Sem a faixa,
- *      abrir o dia inteiro ofereceria horário de madrugada.
- *   3. Faixa invertida não chega a sair. O CHECK do banco (`end_minute >
- *      start_minute`) devolveria 422; barrar no botão troca o erro por um
- *      botão que não deixa errar.
- *   4. FECHAR SÓ ALGUMAS HORAS manda `is_unavailable: true` COM a faixa. Antes,
- *      tirar uma hora do meio do dia exigia ABRIR as duas metades (a exceção
- *      aberta substitui a jornada) — o motor sempre soube fechar um pedaço
- *      (`tests/unit/agenda-horarios-livres.test.ts`, "indisponível NO MEIO do
- *      dia"), só a tela não deixava.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -168,9 +134,6 @@ describe("Dias fora da rotina — fechar e abrir", () => {
   });
 
   it("pula o que já está cadastrado em vez de duplicar a linha", async () => {
-    // A tabela NÃO tem unicidade por data — de propósito, porque um dia pode ter
-    // duas faixas (manhã num lugar, tarde noutro). Sem esta conferência, repetir
-    // o mesmo período duas vezes dobraria cada linha em silêncio.
     jaCadastrado = [
       {
         id: "ja-existe",

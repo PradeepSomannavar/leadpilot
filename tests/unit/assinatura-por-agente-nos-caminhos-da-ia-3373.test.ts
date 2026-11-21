@@ -1,55 +1,3 @@
-/**
- * #3373 — o NOME DO AGENTE que enviou, nos DOIS caminhos que assinavam com o
- * `nome_ia`. Trabalho de @webtecnica.
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- *
- * O #3310 deu à organização o interruptor `assinatura_mensagens.por_agente`:
- * ligado, a IA assina com o nome do AGENTE QUE ENVIOU (`ai_agents.name`), com
- * `nome_ia` como reserva. A leitura mora em `app/api/v1/messages/_handler.ts:665`,
- * e ela usava `ctx.actor.id` — o id do ator.
- *
- * Só que o `id` do ator não é o agente em todos os caminhos:
- *
- * - CENÁRIO A — ação de automação "Mensagem escrita pela IA"
- *   (`lib/automation/actions/send-ai-message.ts:232`): a regra dispara, o TEXTO
- *   é do agente publicado, e o ator sai como `{ type: "webhook_source", id:
- *   <regra> }`. A leitura do nome só rodava para `type === "ai_agent"` — nem
- *   chegava a ser tentada, e a assinatura caía no `nome_ia`.
- *
- * - CENÁRIO B — a 1ª mensagem da Prospecção (`lib/prospecting/worker.ts:458`):
- *   o ator sai `{ type: "ai_agent", id: <candidato>, agent_id: <agente> }`. O
- *   tipo casava, mas o `id` é o CANDIDATO: `nomeDoAgenteDeIA` ia buscar
- *   `ai_agents` por um id que é de `prospecting_candidates`, não achava linha,
- *   e a assinatura caía no `nome_ia` de novo.
- *
- * A coluna certa é `agent_id` — a mesma que o próprio #3310 já descrevia em
- * `lib/api/handlers/types.ts`: "`agent_id` é a linha em `ai_agents`, e é a
- * única que pode ir para uma coluna com FK". O motor do turno
- * (`lib/agent-engine/edge/crm/send-message.ts:200`) continua pondo o agente no
- * `id` (sem `agent_id`), e é esse caminho que a régua `agent_id ?? id` preserva.
- *
- * ─── O que este teste prende ────────────────────────────────────────────────
- *
- * A fiação inteira, num único seam: a AÇÃO registrada executa de verdade, o
- * `sendMessageHandler` roda de verdade, e o que se mede é o TEXTO QUE SAIU ao
- * WhatsApp (o corpo do `/api/sendText`) e a LINHA que ficou gravada em
- * `messages`. O `nomeDoAgenteDeIA` é dublado com o contrato real do banco
- * (busca por id, `null` quando não acha) — porque o que está sob teste é QUAL
- * id chega lá, não a consulta (essa já tem os casos dela em
- * `assinatura-por-agente-3310.test.ts`).
- *
- * Sabotagem que este arquivo pega:
- * - a leitura voltar a usar só `ctx.actor.id` (reverter o fix): A e B assinam
- *   com `nome_ia` → os dois `it` ⭐ caem;
- * - a ação voltar a não passar o agente adiante (`agent_id` sumir do ator):
- *   A cai;
- * - `por_agente` ser ignorado (o #3310 de volta): os casos de regressão caem.
- *
- * Anti-vacuidade: os casos de regressão exigem que a linha chegue ao INSERT e
- * que o canal receba texto — sem eles, um dublê quebrado não se distinguiria do
- * defeito.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -59,11 +7,6 @@ import type * as OrigemDeAtendimento from "@/lib/atendimento/origem";
 import type { SendMessageInput } from "@/lib/schemas";
 import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
 
-// ─── O nome do agente: contrato do BANCO, não do caminho ────────────────────
-// `nomeDoAgenteDeIA(supabase, org, id)` devolve `ai_agents.name` quando o id é
-// do agente da organização e `null` quando não acha. Emular isso aqui é o que
-// faz o teste medir o caminho: com o id errado (o candidato, a regra) ele
-// devolve `null` e a assinatura cai na reserva — exatamente como o Postgres.
 vi.mock("@/lib/messaging/nome-do-agente-de-ia", () => ({
   nomeDoAgenteDeIA: vi.fn(async (_supabase: unknown, _org: unknown, agentId: string | null | undefined) =>
     agentId === "66666666-6666-4666-8666-666666666666" ? "Bia da Locação" : null,
@@ -303,10 +246,6 @@ describe("#3373 · regressão zero: o que continua exatamente como hoje", () => 
 
     expect(textoQueSaiu(fetchMock)).toBe("*Assistente Virtual*\noi");
     expect(capturas.inserts.messages!.at(-1)?.["body"]).toBe("oi");
-    // O handler passa o id adiante como sempre; quem barra o id fora do formato
-    // de uuid é o próprio `nomeDoAgenteDeIA` (provado em
-    // `assinatura-por-agente-3310.test.ts`) — e a reserva é decisão da
-    // `nomeDaAssinaturaDaIA`. Aqui se prende o pass-through e a reserva.
     expect(mockedNomeDoAgente).toHaveBeenCalledWith(expect.anything(), ORG, "handoff-orchestrator");
   });
 

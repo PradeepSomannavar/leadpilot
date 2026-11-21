@@ -1,17 +1,3 @@
-/**
- * A recusa que o modelo recebe não pode virar frase errada na cara do cliente.
- *
- * Guarda de um defeito MEDIDO com LLM real, não hipotético: com a mensagem
- * técnica (`Role 'agent' insufficient (required: 'manager')`), o `gpt-5.6-terra`
- * respondeu "SEU perfil atual é agent, e essa alteração exige permissão de
- * manager" — falso para quem lê (o papel é do assistente) e vazando vocabulário
- * interno para fora da empresa.
- *
- * O que este teste vigia é o INSUMO: se o texto que vai ao modelo voltar a
- * carregar os termos que ele repete, o defeito volta. Não dá para testar a saída
- * do modelo aqui — ela é medida no QA com IA real
- * (`tests/e2e/qa-agente-usa-as-maos.spec.ts`).
- */
 import { describe, expect, it } from "vitest";
 
 import { recusaDeCapacidadeParaOModelo } from "@/lib/mcp/recusa-para-o-modelo";
@@ -51,9 +37,6 @@ describe("recusa de capacidade — o texto que vai ao modelo", () => {
   });
 
   it("capacidade inalcançável por ACIDENTE não promete que um gestor resolve", () => {
-    // A distinção existe porque prometer "peça a um gestor" numa capacidade que
-    // ninguém deveria ter restringido manda a pessoa bater numa porta que não
-    // abre — é o BUG-02 transformado em promessa falsa ao cliente.
     const acidental = recusaDeCapacidadeParaOModelo("crm_capacidade_inexistente");
     expect(acidental).toMatch(/This is a limitation of the system's configuration, not a problem with whoever is talking to you\./i);
     expect(acidental).not.toMatch(/ofereça que alguém do time faça/i);

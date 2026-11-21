@@ -2,24 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_AGENT_B, GOV_MANAGER, countAs, seedGov, sql, writeCountAs } from "./gov-helpers";
 
-/**
- * Issue #2547 — no modo "Só os seus" (`visibility_mode = 'own'`) o Atendente
- * não conseguia criar negócio pelo "Novo Lead": o negócio nascia SEM dono, e a
- * policy `crm_leads_insert` (via `fn_can_view_lead`) recusava a linha que ele
- * não enxergaria depois de gravada.
- *
- * Decisão do mantenedor (opção A): o negócio que o Atendente cria nesse modo
- * nasce com ELE de responsável — `app/api/v1/leads/route.ts` preenche o
- * `owner_user_id`. Este arquivo mede o lado do banco dessa decisão:
- *
- *   - a regra JÁ aceita o Atendente como dono de si mesmo, sem migration;
- *   - sem dono e com dono colega a recusa continua (é o 403 explicado do #2556);
- *   - o negócio criado não vaza para o colega nem para outra organização.
- *
- * Fixtures próprias (namespace a2547…), org dedicada em 'own' para não mexer no
- * `visibility_mode` do GOV_ORG, que é compartilhado com outros arquivos.
- */
-
 const ORG = "a2547000-0000-4000-8000-000000000001";
 const PIPELINE = "a2547000-0000-4000-8000-000000000002";
 const STAGE = "a2547000-0000-4000-8000-000000000003";

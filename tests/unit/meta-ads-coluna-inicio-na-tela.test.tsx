@@ -1,13 +1,3 @@
-/**
- * A COLUNA "INÍCIO" NA TABELA DE CAMPANHAS (#3911).
- *
- * Quem compara campanhas quer saber desde quando cada uma está no ar sem abrir o
- * Gerenciador da Meta. A data já vinha na linha (`iniciadaEm`, o `start_time` da
- * plataforma); este arquivo prova que ela CHEGA à tela: no lugar combinado
- * (logo depois da Veiculação), no idioma de quem lê, no dia da CONTA de anúncios
- * (o mesmo do Gerenciador) e com "—" quando falta — nunca 01/01/1970, nunca a
- * tabela inteira caindo por uma data ilegível.
- */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -87,9 +77,6 @@ describe("coluna Início na tabela de campanhas", () => {
   });
 
   it("o dia é o da conta de anúncios, como no Gerenciador — não o do fuso de quem lê", () => {
-    // Meia-noite em São Paulo é 03:00 UTC e 22:00 da véspera em Los Angeles.
-    // Converter o instante para o fuso do navegador mostraria 09/01; a
-    // plataforma diz 10/01, e é isso que o Gerenciador mostra.
     desenhar([
       linha("Meia-noite em SP", "2024-01-10T00:00:00-0300"),
       linha("Fim do dia em Tóquio", "2024-01-10T23:59:59+0900"),

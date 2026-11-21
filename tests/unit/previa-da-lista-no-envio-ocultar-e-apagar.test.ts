@@ -1,17 +1,3 @@
-/**
- * A prévia da lista da Inbox nos três caminhos do CRM que NÃO são a ingestão
- * (issue #2742, PR #2850).
- *
- * A ingestão passou a gravar "Imagem", "Áudio"… em vez de `[image]`, `[audio]`.
- * Três lugares do CRM também montam essa prévia, e precisam andar juntos:
- *
- * - o envio pela tela (`previewFrom`), que grava a prévia da mídia enviada;
- * - ocultar/restaurar mensagem e apagar mensagem enviada, que só trocam a
- *   prévia se ela ainda for a desta mensagem (compare-and-set em
- *   `last_message_preview`). Se a régua do filtro divergir da que gravou, o
- *   filtro não acha nada, a rota responde 200 e a lista continua mostrando
- *   "Imagem" para uma mensagem ocultada ou apagada. Nenhum erro em lugar nenhum.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -155,11 +141,6 @@ describe("apagar casa a prévia que o envio pelo CRM gravou", () => {
   });
 });
 
-/**
- * #3566 — em grupo, a ingestão grava a prévia com a menção RESOLVIDA (`@Maria`),
- * e não com o identificador cru que o corpo guarda (`@75235009282237`). O filtro
- * do compare-and-set tem de usar a mesma régua, senão não acha a linha.
- */
 describe("em grupo, ocultar e restaurar casam a prévia gravada com o nome do mencionado", () => {
   const LID = "75235009282237";
   const mencoes: RemetenteDeGrupo[] = [{ name: "Maria", phone: "+5531988887777", lid: LID }];

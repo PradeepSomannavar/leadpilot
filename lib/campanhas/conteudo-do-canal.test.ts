@@ -1,8 +1,3 @@
-/**
- * O conteúdo segue o que o número aceita — nunca uma escolha solta do corpo da
- * requisição. Estes casos não tocam o banco: o banco só é lido quando há um
- * modelo para conferir (ver `modelo-da-conexao.ts`).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
@@ -84,11 +79,6 @@ describe("decidirConteudo", () => {
   });
 });
 
-/**
- * O banco da CONTA RESEND: só a tabela `organization_resend_accounts` responde.
- * Qualquer outra leitura estoura — um caso de e-mail que fosse procurar número
- * estaria medindo o caminho errado.
- */
 const CONTA_CONECTADA = { from_email: "contato@empresa.test", api_key_last4: "abcd" };
 
 function bancoDaContaResend(resposta: "conectada" | "sem_conta" | "indisponivel"): SupabaseClient {

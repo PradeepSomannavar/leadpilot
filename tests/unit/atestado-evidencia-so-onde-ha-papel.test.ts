@@ -1,17 +1,4 @@
 // @vitest-environment node
-/**
- * A EVIDÊNCIA DO ATO (quem aprovou, de qual IP) SÓ É GRAVADA ONDE VIRA PAPEL.
- *
- * A rota de aprovação é o único ponto que vê o operador e o IP dele, e grava os
- * dois em `request_payload.execucao` para o worker imprimir no atestado. Mas o
- * atestado só existe para pedido de EXCLUSÃO de organização de FORA do Brasil
- * (decisão de 2026-10-16). Gravar a evidência em toda aprovação manual deixava
- * dado de quem opera guardado — e exposto nas rotas de detalhe, que devolvem
- * `request_payload` — no Brasil e em pedido de dados, onde ninguém o lê.
- *
- * Os dois sentidos com a rota REAL e um dublê de banco: o país vem da coluna
- * `organizations.country`, lida pelo `perfilDaOrganizacao` real.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

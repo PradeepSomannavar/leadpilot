@@ -1,33 +1,3 @@
-/**
- * O LIMIAR DE SENTIMENTO TEM LEITOR NO WORKER E NENHUMA PORTA DE ENTRADA
- * (issue #2209).
- *
- * ─── O que foi medido ──────────────────────────────────────────────────────
- *
- * Numa instalação real de advocacia, a segunda mensagem de um lead — "Fui
- * bloqueado na Uber", resposta direta à pergunta de qualificação — disparou o
- * handoff `low_sentiment`. Frase sem irritação nenhuma, e no nicho relatar o
- * problema é o conteúdo normal da conversa. O contorno que funcionou em
- * conversa real foi gravar `sentiment_threshold` 0.1 direto no `config` do
- * `ai_agents`, por SQL.
- *
- * A chave já tem leitor: `workers/ai-sentiment-worker.ts` lê
- * `agentConfig["sentiment_threshold"]` e cai no `DEFAULT_SENTIMENT_THRESHOLD`
- * (0.3) quando ela não existe. O que faltava era a PORTA: `agentConfigSchema`
- * não declarava a chave, então o Zod a descartava — e um
- * `PATCH /api/v1/ai/agents/{id}` com `config.sentiment_threshold` respondia
- * 200 sem gravar nada. Tela alguma oferecia o campo.
- *
- * ─── Por que o teste cobre rota, worker e tela juntos ──────────────────────
- *
- * O defeito é uma CORRENTE: a chave só vale se sobreviver ao schema do PATCH,
- * chegar ao jsonb gravado, reler pela rota e ser a MESMA que o worker lê. Cada
- * elo sozinho passava antes do conserto (o worker lia uma chave que ninguém
- * gravava; a rota respondia 200 sem gravar). Então o caso principal faz o
- * caminho inteiro — PATCH, releitura por GET, conferência da chave — e os
- * outros casos prendem cada elo separadamente, inclusive a tela, que é a única
- * porta que uma pessoa de verdade usa.
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -80,12 +50,6 @@ function agente(config: Record<string, unknown>) {
   };
 }
 
-/**
- * Mini-Supabase: MESMA linha para `admin` (rota PATCH) e para `createClient`
- * (rota GET). O `update` escreve na linha, então a releitura mede o que de
- * verdade ficou gravado — um dublê que devolvesse o payload do request
- * aprovaria a rota que responde 200 sem gravar, que é o defeito.
- */
 function banco() {
   const enc = (patch?: Record<string, unknown>) => ({
     select: () => enc(patch),
@@ -134,10 +98,6 @@ beforeEach(() => {
 
 describe("PATCH /api/v1/ai/agents/:id — sentiment_threshold é aceito e persistido", () => {
   it("responde 200 e o valor aparece na releitura pela rota", async () => {
-    // O caso principal, caminho inteiro: o schema não pode descartar a chave,
-    // a rota tem de gravá-la no jsonb e o GET tem de devolvê-la. Antes do
-    // conserto o status era 200 e a releitura seguia sem a chave — o sintoma
-    // medido na issue (200 sem gravação).
     const res = await patch(
       { config: { sentiment_threshold: 0.1 } },
       { aceita_comandos_celular: true, temperature: 0.9 },

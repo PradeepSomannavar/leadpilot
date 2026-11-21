@@ -1,26 +1,7 @@
-/**
- * NENHUMA CHAVE DE PROVEDOR CHEGA À TELA NEM À TELEMETRIA.
- *
- * `llm_calls.error_message` é lido pela tela de Execuções, e o texto de erro de
- * um provedor às vezes ecoa o que recebeu — inclusive o cabeçalho com a chave.
- * Dois redatores se somam: `redigirMensagemDoProvedor` (segredo) e
- * `scrubMessage` (dado do titular, e também o que vai ao Sentry e ao Jev).
- *
- * A chave do Jev (`apikey_<hex>_<hex>`) não tem `sk-` nem vem sempre depois de
- * `Bearer`, então nenhum padrão antigo a pegava solta.
- *
- * Os casos de `sk-`/`AIza`/`Bearer` estão aqui porque ESCREVER o caso do Jev
- * revelou que os quatro padrões antigos nunca casaram: o arquivo tinha o byte
- * de backspace (0x08) onde devia estar `\b`, e o regex exigia um backspace
- * antes da chave. Nenhum teste os exercitava.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type * as ScrubReal from "@/lib/sentry/scrub";
 
-// O `scrubMessage` é o REAL, com um interruptor para desligá-lo: os dois
-// redatores se somam, e com os dois ligados um padrão apagado de
-// `redigirMensagemDoProvedor` passaria despercebido, porque o outro cobre.
 const scrub = vi.hoisted(() => ({ desligado: false }));
 vi.mock("@/lib/sentry/scrub", async (importOriginal) => {
   const real = await importOriginal<typeof ScrubReal>();

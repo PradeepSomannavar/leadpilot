@@ -1,38 +1,4 @@
 // @vitest-environment node
-/**
- * O HOST DA GRAPH É UM KNOB — e o receptor local PROVA, não dublê.
- *
- * ─── O que era o defeito (issue #817) ────────────────────────────────────────
- *
- * A VERSÃO da Graph tinha um lugar só desde o #862. O HOST não: `graph.facebook.com`
- * estava escrito à mão em onze linhas de seis arquivos de produção, e nenhum
- * deles podia ser apontado para outro lugar. O que isso trancava não é o dia em
- * que o host muda — é o dia em que alguém precisa que mude, que é a PROVA EM
- * TELA: sem receptor local, a jornada do canal oficial (conectar → enviar →
- * status → mídia → modelo → webhook) não tem para onde falar, e o caminho de
- * entrada continua coberto só por dublê de `fetch`.
- *
- * A doutrina de QA desta casa já diz o que prova experiência: efeito externo se
- * prova com receptor REAL, não com dublê. Um `fetch` stubado prova que o código
- * chamou o que o stub devolveu — prova o nosso lado e nada do fio. Este arquivo
- * sobe um servidor HTTP em `127.0.0.1`, aponta `META_GRAPH_BASE_URL` para ele, e
- * exige que a requisição CHEGUE, com o caminho, o método, o corpo e o token
- * certos.
- *
- * ⚠️ A GUARDA DE ENDEREÇO LOCAL CONTINUA DE PÉ. Este arquivo não é a prova em
- * tela do Playwright e não a substitui — `playwright.config.ts` continua recusando
- * `.env.e2e` que aponte para fora de `localhost`, e nenhum passo daqui contorna
- * isso. O que este arquivo mede é o que a tela sozinha não mede: que os SETE
- * caminhos de canal obedecem ao knob, e que o knob não é caminho de contornar a
- * guarda.
- *
- * ─── Os sete caminhos do canal, e por que são sete e não "o envio" ───────────
- *
- * A lista é enumerada, não recordada: cada item é um ponto que o levantamento da
- * issue mediu, e um caminho que ninguém exercita é um caminho cujo knob ninguém
- * sabe se funciona. `controle: todos os sete foram vistos` no fim é a
- * asserção que impede o arquivo de encolher em silêncio quando a main anda.
- */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -45,14 +11,6 @@ import {
   hostDaGraphDeAnuncio,
 } from "@/lib/plataformas-de-anuncio/meta/graph-base";
 
-/**
- * O "banco" que a resolução de credencial enxerga — a sessão do canal oficial com
- * o token cifrado, que é o estado de uma instalação que conectou pela tela.
- *
- * Sem isto o `send` LANÇA `meta_not_configured` antes de chegar à rede, e o
- * arquivo mediria um caminho que ele mesmo desligou. É a credencial que resolve;
- * o que este arquivo mede é para ONDE a requisição vai depois de resolvida.
- */
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (tabela: string) => {
@@ -97,11 +55,6 @@ interface Chegada {
 let server: Server;
 let base: string;
 let chegadas: Chegada[] = [];
-/**
- * O que o receptor responde. Recebe a requisição porque a JORNADA tem mais de um
- * desfecho por caminho: a validação pergunta pelo número e depois pela lista da
- * WABA, e um corpo único para as duas faria a segunda recusar.
- */
 let responder: (chegada: Chegada, res: ServerResponse) => void;
 
 beforeAll(async () => {
@@ -142,9 +95,6 @@ function aceitando(corpo: unknown) {
 beforeEach(() => {
   chegadas = [];
   responder = aceitando({ messages: [{ id: "wamid.REAL" }] });
-  // A versão DIFERENTE do default, como no `channel-adapter-meta.test.ts`: com a
-  // mesma, o teste passaria mesmo se o código ignorasse a variável e falasse a do
-  // código.
   process.env.META_GRAPH_VERSION = "v19.0";
   process.env.META_GRAPH_BASE_URL = base;
   process.env.META_ADS_GRAPH_BASE_URL = base;
@@ -231,11 +181,6 @@ describe("o portão do override é fechado, e a recusa é ABERTA", () => {
 });
 
 describe("a regra 4: em produção o http de FORA cai, o de dentro passa", () => {
-  /**
-   * Põe o processo em produção e mede o que a variável entrega de fato, com o
-   * aviso capturado. O `NODE_ENV` é stub, não atribuição: o `afterEach` do
-   * arquivo já devolve o valor da suíte com `unstubAllEnvs`.
-   */
   function emProducao(valor: string): { host: string; avisos: unknown[][] } {
     vi.stubEnv("NODE_ENV", "production");
     const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -291,9 +236,6 @@ describe("o eixo de anúncio tem o SEU knob, e ele não herda o do canal", () =>
   });
 
   it("apontar o canal NÃO leva o anúncio junto — e vice-versa", () => {
-    // A razão de existirem duas variáveis: quem aponta o canal para o receptor de
-    // prova não pode estar reportando conversão de venda para o vazio ao mesmo
-    // tempo.
     process.env.META_GRAPH_BASE_URL = base;
     delete process.env.META_ADS_GRAPH_BASE_URL;
     expect(graphBaseUrl()).toBe(`${base}/v19.0`);
@@ -395,9 +337,6 @@ describe("CONTROLE DE VACUIDADE — o receptor viu requisição, alguma", () => 
     });
     expect(saude).toMatchObject({ reachable: true, status: "WORKING" });
 
-    // 6 — sincronização de modelos (WABA). O `fetchAllTemplates` é privado; o
-    // caminho público é `syncTemplates`, que escreve no espelho — por isso o
-    // admin client precisa responder na leitura e no upsert.
     const { syncTemplates } = await import("@/lib/channels/meta/template-sync");
     responder = aceitando({ data: [] });
     const contagens = await syncTemplates({
@@ -408,16 +347,6 @@ describe("CONTROLE DE VACUIDADE — o receptor viu requisição, alguma", () => 
     });
     expect(contagens.inserted + contagens.updated + contagens.unchanged).toBe(0);
 
-    // 7 — download de mídia: o LOOKUP do `media_id` é o ponto do knob. O
-    // download dos BYTES é um contrato SEPARADO e mais apertado — a resposta da
-    // Graph nomeia o host, e a allowlist de `fetchInboundMedia` é fail-closed por
-    // sufixo de domínio da Meta (`.fbsbx.com`, `.fbcdn.net`).
-    //
-    // Por isso a `url` da resposta aqui NÃO é um host da Meta: um host que a
-    // allowlist ACEITA faria a função buscar os bytes na internet de verdade, e
-    // este arquivo sairia medindo a rede da Meta em vez do knob. Com um host fora
-    // da lista, a recusa acontece ANTES de qualquer saída — que é o comportamento
-    // que se quer ver, e é o que a casa chama de prova sem dublê.
     responder = aceitando({
       id: "987654321",
       url: "https://cdn-de-prova.example.test/attachments/987654321",
@@ -465,9 +394,6 @@ describe("CONTROLE DE VACUIDADE — o receptor viu requisição, alguma", () => 
     // ─── A CONTAGEM, que é a asserção que este bloco existe para fazer ────────
     const noReceptor = chegadas.map((c) => `${c.metodo} ${c.caminho}${c.busca}`);
 
-    // Sete caminhos do CANAL. O `validate` sozinho responde duas vezes (número e
-    // lista da WABA), e o `registrar` também (inscrição e override) — por isso o
-    // casamento é por padrão, não por igualdade.
     expect(noReceptor.some((u) => u.startsWith(`GET /v19.0/${NUMERO}?fields=display_phone_number`))).toBe(true);
     expect(noReceptor.some((u) => u.startsWith(`GET /v19.0/${WABA}/phone_numbers`))).toBe(true);
     expect(noReceptor.some((u) => u.startsWith(`POST /v19.0/${NUMERO}/messages`))).toBe(true);
@@ -487,9 +413,6 @@ describe("CONTROLE DE VACUIDADE — o receptor viu requisição, alguma", () => 
       expect(chegada.authorization).toMatch(/^Bearer /);
     }
 
-    // NENHUMA requisição foi para o host real: com o knob apontado, a Meta não
-    // aparece no receptor de outra forma. Isto é a garantia de que o arquivo não
-    // está medindo o caminho padrão com o dublê do `fetch` por cima.
     expect(noReceptor.length).toBeGreaterThanOrEqual(9);
   });
 });

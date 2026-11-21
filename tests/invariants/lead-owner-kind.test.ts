@@ -3,20 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { resolveOwnerPatch } from "@/lib/leads/owner-patch";
 
-/**
- * 0070 — invariante de posse do negócio, contra Postgres real (baseline.sql já
- * aplicado pelo scripts/test-db.sh).
- *
- * Prova as duas metades da regra:
- * 1. O banco RECUSA estado incoerente (constraint, não boa intenção): dono
- *    humano com `owner_kind='ai'`, dono agente sem agente, e — o caso que
- *    derrubava o bulk assign inteiro — gravar `owner_user_id` num lead de dono
- *    AGENTE sem zerar o agente (23514).
- * 2. O patch que sai de `resolveOwnerPatch` (o helper que create/patch/bulk/MCP
- *    usam) passa nesse mesmo banco e produz `owner_kind` coerente — inclusive na
- *    transferência agente → humano, que é onde o 23514 aparecia.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(

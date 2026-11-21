@@ -1,15 +1,3 @@
-/**
- * A LISTA DO FUNIL SE ATUALIZA NA ESCRITA (#3172, conserto da triagem do #3252).
- *
- * A página da Lista tinha chave própria (`["leads-paginados", …]`) e nenhuma
- * escrita a invalidava: o Novo Lead e as edições pela ficha aberta na Lista só
- * invalidavam `["board", pipelineId]`. O lead criado não aparecia, e a ficha
- * mostrava o valor antigo até o F5.
- *
- * O conserto pôs a página DEBAIXO da chave do quadro, e o que se observa aqui é
- * o efeito no fio: depois da escrita, um novo GET da página. Os hooks de escrita
- * são os de produção, sem dublê — é a chave que ELES invalidam que importa.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";

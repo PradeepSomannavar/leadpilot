@@ -8,19 +8,6 @@ interface RespostaBusca {
   produtos: Array<{ preco: string }>;
 }
 
-/**
- * O PREÇO QUE O AGENTE COTA AO CLIENTE — NA CONVENÇÃO DA MOEDA DA LOJA.
- *
- * `precoLegivel()` era uma SEXTA cópia de formatador de dinheiro, não
- * declarada no comentário de `lib/money.ts` que lista as cinco conhecidas — e
- * a mais grave das seis: é o texto que `crm_search_products` devolve ao
- * agente, que é quem fala com o cliente por WhatsApp. A pantalla de Produtos
- * já mostrava `$249.90` para uma loja em MXN; o agente, com `precoLegivel`,
- * continuava dizendo `MXN 249,90` — o mesmo defeito que a migration 0208
- * documenta ter corrigido, sobrevivendo no único canal que fala com o
- * cliente de verdade.
- */
-
 function ctxCom(produtos: Array<Record<string, unknown>>): McpContext {
   const query = {
     select: () => query,

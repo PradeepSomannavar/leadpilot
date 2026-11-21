@@ -1,19 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * #2210 / #2217 — a marca `handoff_tecnico` é do handoff cuja CAUSA é a mídia
- * ilegível, e só dele.
- *
- * A ferramenta `request_human_handoff` é a mesma para todos os motivos do
- * modelo, o pedido explícito do lead incluído. Olhar só a derivação do gatilho
- * marcava também o lead que escreveu "quero falar com um atendente" no mesmo
- * lote de um áudio ainda sem transcrição: o gatilho era o áudio, o motivo era o
- * pedido, e a marca devolvia a conversa ao agente quando a transcrição chegava.
- *
- * O teste dirige `applyRequestHumanHandoff` (a borda que a ferramenta chama) e
- * lê o UPDATE da conversa: o 6º parâmetro é a marca, e `{}` é "sem marca".
- */
-
 vi.mock("@/lib/atendimento/fronteira-server", () => ({ guardServiceEffect: vi.fn(async () => {}) }));
 vi.mock("@/lib/escalacao/disponibilidade", () => ({
   expectativaDeAtendimento: vi.fn(async () => ({ frase: "Uma pessoa vai responder." })),

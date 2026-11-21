@@ -1,14 +1,3 @@
-/**
- * LINK EM NOTA INTERNA DO INBOX (#4576).
- *
- * A issue pede o mesmo comportamento das mensagens nas notas internas: o texto
- * da nota é digitado pela equipe e é onde o endereço de um formulário, de um
- * boleto ou de um check-in aparece com mais frequência.
- *
- * A nota já parte o corpo por `partesDoCorpo` para realçar a menção (#2372);
- * este teste prende as duas coisas no MESMO parágrafo: a menção continua
- * realçada e só o endereço vira âncora — sem reescrever o resto do texto.
- */
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 

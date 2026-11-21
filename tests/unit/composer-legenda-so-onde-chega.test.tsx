@@ -1,22 +1,3 @@
-/**
- * O COMPOSITOR MANDA A LEGENDA SÓ COM O ANEXO QUE A LEVA (#3151).
- *
- * O teste do diálogo (`AttachmentPreviewDialog.test.tsx`) prova o CAMPO; este
- * prova as três decisões do `Composer.tsx`, que nenhum outro teste exercita —
- * o único teste de compositor com áudio (`composer-recursos-pre-prontos`) usa
- * um recurso de áudio de corpo VAZIO, e não passa por nenhum dos ramos novos.
- *
- *   (a) resposta rápida SÓ DE ÁUDIO com corpo: o texto fica no CAMPO, o diálogo
- *       abre sem "Legenda" e o áudio sai com `body` undefined.
- *   (b) fila [áudio, imagem]: o texto viaja com a IMAGEM, não com o índice 0.
- *       É o caso que fica vermelho se `indice === indiceLegenda` voltar a ser
- *       `indice === 0`.
- *   (c) fila [imagem, áudio], tirando a imagem: o que sobra não leva legenda,
- *       então o texto volta ao campo e o diálogo segue aberto com o áudio.
- *
- * O envio (`useSendMessage`) é um espião que chama o `onSuccess`, para a fila
- * andar como anda em produção (a recursão do `enviarAnexos` entra por ali).
- */
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";

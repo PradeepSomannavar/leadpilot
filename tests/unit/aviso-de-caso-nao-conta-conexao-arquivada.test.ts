@@ -1,44 +1,3 @@
-/**
- * A CHECAGEM DE "NÚMERO DA PRÓPRIA ORGANIZAÇÃO" NÃO PODE CONTAR CONEXÃO ARQUIVADA.
- *
- * ## O defeito que este arquivo vigia
- *
- * A 0292 fechou o laço robô-com-robô do aviso de caso com uma consulta a
- * `channel_sessions` da organização. Ela não pergunta se a conexão está ATIVA —
- * e uma conexão REMOVIDA continua na tabela, com `archived_at` preenchido.
- *
- * O número dela, então, segue recusado como destino do aviso. E o bloqueio é
- * DEFINITIVO, porque existe o outro lado: uma conexão que já teve agente
- * publicado não pode ser apagada (`ai_agent_versions.channel_session_id` é
- * ON DELETE RESTRICT, e o gatilho de imutabilidade recusa soltar a coluna de uma
- * versão publicada ou superseded). As duas regras fazem sentido sozinhas; juntas,
- * o número de uma conexão que já teve agente nunca mais recebe aviso. Medido numa
- * instalação de produção: a saída foi apagar o agente, as versões, os runs, os
- * rascunhos e as conversas para conseguir apagar a conexão.
- *
- * ## O que a régua mede — e o que ela NÃO mede
- *
- * Aqui se mede o TEXTO que o Postgres instala, nos DOIS artefatos que o repo
- * mantém (a cadeia de migrations, que o Supabase CLI aplica, e o apêndice do
- * `baseline.sql`, que o kit self-host aplica) — e a IGUALDADE entre eles, que é
- * o modo de falha silencioso desta casa: um bloco de apêndice NOVO com o corpo
- * novo deixaria o bloco antigo valendo para quem aplica a cadeia, porque a 0292
- * roda antes e `create or replace` de assinatura igual sobrescreve.
- *
- * **NÃO MEDIDO aqui:** o comportamento com dados. Quem prova isso é
- * `tests/invariants/aviso-de-caso-escrita.test.ts`, que roda contra Postgres de
- * verdade no job `invariants` — uma conexão arquivada deixa de bloquear e uma
- * ATIVA continua bloqueando.
- *
- * ## As mutações que este arquivo reprova
- *
- *   · tirar `and s.archived_at is null` da cadeia OU do baseline (o defeito);
- *   · deixar o baseline como estava e criar só a migration (cadeia ≠ baseline);
- *   · apagar a guarda inteira — as asserções de "a proteção continua de pé"
- *     caem junto, e é isso que separa consertar de enfraquecer;
- *   · mudar a guarda de CLIENTE (`p_confirma_contato`), que nada tem a ver com
- *     arquivamento.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -114,10 +73,6 @@ describe("a guarda de número da própria organização, nos dois artefatos", ()
   });
 
   it("cadeia e baseline instalam o MESMO corpo da função", () => {
-    // O modo de falha silencioso: assinatura igual ⇒ `create or replace`
-    // sobrescreve, e quem aplica a cadeia fica com o corpo de antes de um
-    // conserto. Comentário reescrito de um lado só é divergência de TEXTO, não de
-    // comportamento — por isso se compara o CÓDIGO, sem as linhas de `--`.
     const semComentarios = (sql: string) =>
       sql
         .split("\n")
@@ -138,9 +93,6 @@ describe("a guarda de número da própria organização, nos dois artefatos", ()
 
 describe("o conserto não enfraquece o que a guarda protegia", () => {
   it("a conexão ATIVA com o mesmo número continua recusada, nas duas grafias", () => {
-    // A proteção inteira: é o laço robô-com-robô que a 0292 fechou. Tirar o
-    // filtro de arquivamento é o conserto; tirar o telefone ou a comparação das
-    // variantes é abrir o laço de novo.
     const g = guarda(ultimaDefinicao(cadeia.at(-1)!.texto), ABRE_A_GUARDA);
     expect(g).toContain("s.phone_number is not null");
     expect(g).toContain("regexp_replace(s.phone_number, '\\D', '', 'g') = any (v_variantes)");

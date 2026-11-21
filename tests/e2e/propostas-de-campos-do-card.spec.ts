@@ -1,8 +1,3 @@
-/**
- * MCP real → fila real → revisão no dossiê. O texto extraído é controlado;
- * este teste não mede o modelo lendo PDF. Não há mock de HTTP, DOM ou banco.
- * As decisões humanas são cliques na interface canônica, com usuários reais.
- */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

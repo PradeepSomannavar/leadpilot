@@ -1,26 +1,3 @@
-/**
- * O MARCADOR DO CONTATO É NORMALIZADO NA ESCRITA — E A REGRA É UMA SÓ (issue #1224).
- *
- * Defeito: a ficha normalizava ao gravar (`trim().toLowerCase()`), e os outros
- * caminhos não. Um marcador que entrou como "VIP" pela API, pela importação de
- * CSV ou pela assistente (MCP) ficava no banco com a caixa que veio do cliente, e
- * o filtro da lista — que procura em caixa baixa (`?tag=vip` →
- * `contains("tags", ["vip"])`) — devolvia lista vazia com o chip bem visível na
- * ficha do contato. Ninguém via erro: só o contato que não aparecia.
- *
- * Conserto: `lib/contacts/tag-normalizada.ts` passa a ser o ÚNICO lugar onde a
- * regra existe (corta as pontas, minúsculas, teto de 40 caracteres, sem
- * repetição), e todos os caminhos de escrita passam por ela — API
- * (`lib/schemas/contacts.ts`), importação por CSV (`lib/contacts/csv.ts`), ficha
- * (`components/contacts/NewContactDialog.tsx` e `EditContactDialog.tsx`) e
- * `crm_manage_tags` (`lib/mcp/tools/governance.ts`, coberto em
- * `mcp-governance-tools.test.ts`).
- *
- * O que este teste mede é só o valor que sairia gravado e o valor que o filtro
- * procura: se os dois forem iguais, o contato aparece na lista. Nada aqui espiona
- * implementação — trocar a normalização de lugar não deve deixar este arquivo
- * vermelho, desde que escrita e filtro continuem na mesma regra.
- */
 import { describe, expect, it } from "vitest";
 
 import { mapLinha } from "@/lib/contacts/csv";
@@ -71,10 +48,6 @@ describe("o que a escrita grava é o que o filtro procura (#1224)", () => {
     const criado = contactCreateSchema.parse({ tags: ["VIP"] });
     const filtro = contactListQuerySchema.parse({ tag: "VIP" });
 
-    // A comparação do handler é `contains("tags", q.tag)`: é esta igualdade que
-    // faz o contato marcado como "VIP" aparecer em `?tag=vip`. O filtro virou
-    // LISTA com #1274 (para aceitar várias etiquetas), e o que tem de casar
-    // agora é a lista contra a lista — daí o `[...filtro.tag]`.
     expect(criado.tags).toEqual([...(filtro.tag ?? [])]);
   });
 });

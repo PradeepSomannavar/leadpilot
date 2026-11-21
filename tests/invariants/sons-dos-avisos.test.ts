@@ -1,8 +1,3 @@
-/**
- * O bucket dos sons dos avisos (migration 0441) existe como a lib supõe:
- * privado, com o teto e os tipos de `lib/notifications/sons-da-org.ts`, e sem
- * policy nenhuma — só o service_role lê e grava.
- */
 import { describe, expect, it } from "vitest";
 
 import { TAMANHO_MAXIMO_DO_SOM, TIPOS_DE_AUDIO_ACEITOS } from "@/lib/notifications/sons-da-org";

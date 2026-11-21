@@ -1,9 +1,3 @@
-/**
- * Duas sessões mutantes reais: produtor interno × anonimização canônica.
- * O controle inseguro mostra por que ACL/EXISTS sozinhos não são barreira de concorrência.
- * O contrato seguro usa o mutex de atendimento EXISTENTE antes do lock do job.
- * Isto não prova a fiação do produtor no #3525, que ainda precisa adotá-lo.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";

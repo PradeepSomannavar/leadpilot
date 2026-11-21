@@ -1,16 +1,3 @@
-/**
- * O CEP preenche o endereço da ficha (#3494, fatia 2).
- *
- * Antes desta fatia a ficha tinha os sete campos e NENHUM autocompletar: quem
- * recebia o CEP por telefone digitava logradouro, bairro, cidade e UF à mão —
- * e errava o bairro, que é o que o frete lê. Aqui se mede o preenchimento e,
- * principalmente, o que ele NÃO pode fazer:
- *
- *   • não sobrescreve número nem complemento (são do imóvel, não do CEP);
- *   • CEP de 7 dígitos não consulta, avisa no campo e AINDA ASSIM salva;
- *   • CEP inexistente avisa e não impede salvar — erro de preenchimento não é
- *     erro de cadastro.
- */
 import { useState } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

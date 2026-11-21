@@ -1,33 +1,3 @@
-/**
- * O CHECKPOINT DIZ QUANDO FOI ESCRITO, E O CADASTRO VAZIO NÃO É AUTORIDADE
- * (issue #510).
- *
- * ─── O defeito, medido numa conversa real ───────────────────────────────────
- *
- * O agente pediu o e-mail do cliente QUATRO vezes na mesma conversa, com o
- * cliente respondendo três. Duas causas somadas:
- *
- * 1. `CHECKPOINT_INSTRUCTION` pede "próxima ação" SEM referencial. O checkpoint
- *    é escrito no FECHO do turno — depois de a pergunta já ter saído e ANTES de
- *    a resposta chegar. Sem referencial, o modelo grava como próxima ação a
- *    pergunta que ACABOU de fazer. No turno seguinte esse texto volta como o
- *    PRIMEIRO bloco do prompt, acima do histórico — e a instrução mais recente
- *    manda repetir a pergunta que o histórico logo abaixo já responde.
- *
- * 2. `contact.email: null` chega ao contexto como fato. O modelo lê "não tem
- *    e-mail" com a autoridade de um cadastro, e essa leitura vence o histórico
- *    onde o cliente acabou de digitar o e-mail. Não há caminho de escrita: o
- *    campo NUNCA deixa de ser null, então o pedido se repete para sempre.
- *
- * ─── ⚠️ O QUE ESTE ARQUIVO NÃO PROVA ────────────────────────────────────────
- *
- * Ele vigia TEXTO, não comportamento. `toContain` sobre uma instrução é BUSCA:
- * impede a REGRESSÃO da frase, não garante que o modelo parou de repetir. A
- * prova do efeito é conversa real com o modelo em produção, e ela não cabe em
- * vitest.
- *
- * Isso está escrito aqui de propósito, para o verde não virar álibi.
- */
 import { describe, expect, it } from "vitest";
 
 import { CHECKPOINT_INSTRUCTION, ritualBlocks } from "@/lib/agent-engine/agent/inbound-turn";
@@ -77,9 +47,6 @@ describe("o bloco do checkpoint declara a precedência do histórico", () => {
     ).join("\n");
 
   it("⭐ o cabeçalho diz que o checkpoint foi escrito ANTES da última mensagem", () => {
-    // Ele volta como PRIMEIRO bloco do prompt, acima do histórico. Sem dizer
-    // quando foi escrito, ele lê como a instrução mais recente — e vence o
-    // histórico que o contradiz.
     const t = blocos();
     expect(
       /before the customer.s last message/i.test(t),
@@ -105,9 +72,6 @@ describe("o bloco do checkpoint declara a precedência do histórico", () => {
 
 describe("cadastro vazio não se apresenta como fato", () => {
   it("⭐ `email: null` no contexto vem com a ressalva de que o histórico pode ter", () => {
-    // É a segunda camada, e é ela que mata o caso medido de 4×: o campo NUNCA
-    // deixa de ser null (não há caminho de escrita), então lido como autoridade
-    // ele repete o pedido para sempre.
     const t = ritualBlocks(
       null,
       null,

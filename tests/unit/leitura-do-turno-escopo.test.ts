@@ -1,32 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A LEITURA DE CONTATO NA CONVERSA TAMBÉM FICA ESCOPADA AO CONTATO DO TURNO (#2158).
- *
- * O executor sabe quem é o contato da conversa (`contatoDoTurno`) e já usa isso
- * para impedir que a ESCRITA de um agente caia na ficha de outro cliente. A
- * LEITURA ficou fora — e no pacote `atender` são as leituras que devolvem
- * telefone e e-mail: `crm_search_contacts` é texto livre sobre a base INTEIRA da
- * organização, e `crm_get_contact` abre a ficha de qualquer uuid da empresa.
- *
- * O dano da leitura é diferente do da escrita: a escrita suja um cadastro que dá
- * para corrigir; a leitura SAI DO PRÁDIO — vai para o WhatsApp de quem está do
- * outro lado, encaminhável, sem volta. Pela LGPD os dois são incidente, mas só
- * um deles dá para desfazer.
- *
- * A asserção é sobre a CADEIA: monta a ferramenta como o turno monta
- * (`pickToolsFromMcp`) com `contatoDoTurno` presente e lê o que o handler
- * devolveu — ou a recusa que voltou ao modelo.
- *
- * O GATILHO É `contatoDoTurno`, e não o pacote: o ponto da trava recebe
- * `toolIds` achatados por versão (`ai_agent_versions.tool_ids` é snapshot — nada
- * o re-deriva), e `crm_search_contacts` serve OS DOIS pacotes (`atender` e
- * `vender`), então "qual pacote está em uso" não é distinguível ali. Quem não
- * tem contato do turno — rota HTTP, MCP externo, agente sem conversa — segue
- * exatamente como antes, e os controles no fim provam isso. O Operador NÃO está
- * nesse grupo: o turno dele também recebe `contactId` (`operator-turn.ts`).
- */
-
 vi.mock("@/app/api/v1/contacts/_handler", async (original) => ({
   ...(await original<typeof import("@/app/api/v1/contacts/_handler")>()),
   listContactsHandler: vi.fn(),
@@ -69,11 +42,6 @@ function contato(id: string, nome: string, telefone: string | null, email: strin
   };
 }
 
-/**
- * Banco de faz-de-conta para a leitura de contato: a ficha de teste não tem
- * telefone extra (Spec 31 B1). `contacts` e `contact_phones` voltam vazios, e a
- * cadeia aceita qualquer `select/eq/order` antes do `await` ou do `maybeSingle`.
- */
 function bancoSemTelefones() {
   const q: Record<string, unknown> = {};
   for (const metodo of ["select", "eq", "in", "is", "order"]) q[metodo] = () => q;

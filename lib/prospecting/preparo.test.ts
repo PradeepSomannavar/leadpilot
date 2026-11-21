@@ -1,10 +1,3 @@
-/**
- * O preparo automático (B2): verificação do site + prévia, em segundo plano,
- * FORA do bloqueio da organização, com teto por rodada e bloqueio próprio.
- *
- * Casos da ordem: B (quem entra), C (teto e prazo), D (bloqueio próprio),
- * E (falha da IA), F (auditoria).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

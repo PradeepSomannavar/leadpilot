@@ -1,19 +1,3 @@
-/**
- * O AGENTE VÊ O ANÚNCIO PELO QUAL O CONTATO VOLTOU, não só o de origem.
- *
- * O contato guarda só o primeiro anúncio (`fn_estampar_atribuicao_de_anuncio`
- * nunca reescreve). Numa loja com dois produtos, cada um com o seu anúncio de
- * clique para a conversa e o MESMO texto-padrão genérico no botão ("Qual é o
- * preço?"), quem chegou pelo anúncio do tênis e depois clicou no do ventilador
- * aparecia ao agente só com o do tênis — e o agente oferecia o produto errado a
- * quem acabou de perguntar pelo outro.
- *
- * A ingestão já grava o anúncio de cada mensagem nascida de clique
- * (`messages.metadata.anuncio`) e o painel da conversa já mostra os dois. Faltava
- * o turno do agente: `buildOrigemBlock` passa a ler o mais recente na MESMA
- * consulta do contato e `montarBlocoDeOrigem` o põe no bloco, com a regra de
- * desempate, quando é OUTRO anúncio que não o de origem.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {

@@ -11,18 +11,6 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * PUT /api/v1/ai/knowledge/provedor — OpenAI ou Google prepara a base (#1130, @vgamkt).
- *
- * O que se trava aqui:
- *  * admin, organização da sessão;
- *  * a escolha é GRAVADA em `organizations.settings.base_de_conhecimento.familia`,
- *    em merge — `settings` é jsonb compartilhado com marca, MFA e o resto;
- *  * a troca não aponta para família sem chave (422);
- *  * trocar REFAZ A BASE no mesmo pedido, e pedir o provedor que já vale não
- *    refaz nada nem audita.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));

@@ -1,10 +1,3 @@
-/**
- * LIGAR A OUVIDORIA EXIGE O MÓDULO INSTALADO (#3611, fatia 1, PR #3625).
- *
- * Sem `fn_ouvidoria_provisionar` a tabela não existe: gravar `ativa: true` seria
- * uma promessa sem efeito, e cada relato viraria erro de banco. Desligar segue
- * livre, para nenhuma empresa ficar presa com a chave ligada.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

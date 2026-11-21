@@ -1,22 +1,3 @@
-/**
- * O RODÍZIO DISTRIBUI LEAD, NÃO SÓ CONVERSA (issue #144).
- *
- * ## O buraco que este arquivo fecha
- *
- * `fn_conversation_assign` grava `conversations.assigned_to_user_id` e não toca
- * em `crm_leads.owner_user_id` — medido: a função inteira só faz `update
- * public.conversations`. Enquanto `visibility_mode` era `all` ou
- * `own_and_unassigned`, ninguém notava, porque lead sem dono aparecia para todo
- * mundo. No modo `own` — que é exatamente o que a issue #144 pede — lead sem
- * dono não aparece para NINGUÉM: o atendente receberia a conversa e abriria um
- * funil vazio. A restrição funcionaria e a fila não existiria.
- *
- * ## Por que testar as CONDIÇÕES e não só o efeito
- *
- * As três condições do UPDATE são o que separa "distribuir" de "roubar". Um
- * teste que só conferisse "o lead ficou com dono" passaria numa implementação
- * que reatribui a carteira inteira do contato a cada mensagem nova.
- */
 import { describe, expect, it } from "vitest";
 
 import { adotarLeadsDoContato } from "@/lib/routing/worker";
@@ -102,9 +83,6 @@ describe("rodízio adota o lead do contato", () => {
   });
 
   it("falha do banco não derruba a atribuição, que já aconteceu", async () => {
-    // A conversa JÁ tem dono quando esta função roda. Deixar a exceção subir
-    // faria o evento voltar para a fila e tentar atribuir de novo — troca um
-    // funil incompleto por um retry inútil.
     const { client } = clientDuble([], { message: "boom" });
     await expect(adotarLeadsDoContato(client as never, ORG, CONTATO, ATENDENTE)).resolves.toBe(0);
   });

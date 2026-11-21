@@ -1,28 +1,3 @@
-/**
- * GET /api/v1/admin/tenants/export — o inventário das instalações em CSV
- * (issue #2777), com os MESMOS filtros da listagem e sem levar para o arquivo
- * o que a anonimização jurou apagar.
- *
- * ─── O que este arquivo mede ───────────────────────────────────────────────
- *
- * 1. o envelope: BOM UTF-8 nos três primeiros bytes, `Content-Type` próprio e
- *    `Content-Disposition: attachment; filename=tenants-YYYY-MM-DD.csv` — o
- *    mesmo formato do export de auditoria, para a plataforma não ter dois;
- * 2. a equivalência: exportar com `?q=`/`?status=` devolve os MESMOS `id`s, na
- *    MESMA ordem, que a rota de listagem devolve com a mesma query. Os DOIS
- *    handlers rodam aqui contra o mesmo dublê de banco, então divergência de
- *    filtro ou de ordenação reprova o caso;
- * 3. o centro do pedido: a linha de um tenant `status=redacted` não contém o
- *    `display_name`, o `legal_name` nem o `cnpj` ORIGINAIS. O worker de LGPD
- *    só vira o `status` da organização (`workers/lgpd-redact-worker.ts`) — a
- *    tabela guarda os valores de antes —, então quem exporta é quem decide se
- *    entrega exatamente o dado que a anonimização prometeu ter apagado;
- * 4. o teto com `X-Export-Truncado`, a auditoria `platform.tenants_exported`
- *    e a recusa de quem não é platform admin.
- *
- * O dublê aplica os filtros DE VERDADE: apagar o `.or()` do `q` ou a troca de
- * `status === "onboarding"` muda o resultado de algum caso abaixo.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -103,11 +78,6 @@ function casaNoOu(expressao: string, linha: Linha): boolean {
   });
 }
 
-/**
- * Dublê do client de service role: encadeia, filtra, ORDENA por todas as chaves
- * pedidas e impõe o `.limit()` DEPOIS dos predicados — como o PostgREST, onde a
- * ordem das chamadas não decide a ordem de execução.
- */
 function dubleAdmin(tabelas: Record<string, Linha[]>) {
   function consulta(
     tabela: string,

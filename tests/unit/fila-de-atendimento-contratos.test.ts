@@ -7,21 +7,6 @@ import {
   sectorPatchSchema,
 } from "@/lib/schemas/routing";
 
-/**
- * Os CONTRATOS da fila de atendimento (migration 9062), provados sem banco.
- *
- * ─── Por que existe um teste só para o schema ──────────────────────────────
- *
- * O corpo de `PUT /attendants/sector/[user_id]` MUDOU de forma para conjunto:
- * era `{ sector_id: string | null }`, virou `{ sector_ids: string[] }`. Uma
- * rota que aceitasse os dois formatos por "compatibilidade" transformaria o
- * erro de um cliente antigo em sucesso silencioso — a pessoa continuaria sem
- * fila e ninguém veria. Aqui a régua é explícita: o formato velho é RECUSADO.
- *
- * O horário da fila usa o MESMO schema da jornada do atendente. Se um dia
- * alguém criar um `sectorScheduleSchema` paralelo, é este teste que acusa a
- * segunda régua.
- */
 describe("contratos da fila de atendimento", () => {
   const uuid = "11111111-1111-4111-8111-111111111111";
   const outro = "22222222-2222-4222-8222-222222222222";

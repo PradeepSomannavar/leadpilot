@@ -1,7 +1,3 @@
-/** Resume → executor → BeforeSend → adapter → sendTurnMessage → handler reais.
- * Só PG/REST e transporte são controlados. O seam de gates=[] isola a operação;
- * não modifica nenhuma guarda de produção nem dispensa a conferência canônica.
- */
 import type { Pool } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { tool } from "ai";

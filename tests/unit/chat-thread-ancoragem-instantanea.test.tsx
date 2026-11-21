@@ -4,20 +4,6 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Message } from "@/lib/types/messaging";
 
-/**
- * A PRIMEIRA ANCORAGEM É INSTANTÂNEA; AS SEGUINTES, SUAVES (#1590, PR #1617).
- *
- * Ao abrir uma conversa, o fio ia ao fim com `behavior: "smooth"`: quem atende
- * via o histórico antigo passando e esperava a animação antes de ler a última
- * mensagem. A regra agora é `auto` na abertura de cada conversa — inclusive a
- * que abre VAZIA e recebe o conteúdo depois (o cartão de passagem chega após a
- * primeira pintura, ver o comentário do efeito em ChatThread.tsx) — e `smooth`
- * só para o que chega depois.
- *
- * Nenhum outro teste renderiza o ChatThread de verdade, então sem este nada
- * impediria a linha de voltar a `smooth` fixo.
- */
-
 const estado = vi.hoisted(() => ({
   mensagens: [] as unknown[],
   carregando: false,
@@ -73,18 +59,6 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={qc}>{children}</QueryClientProvider>
 );
 
-/**
- * A GEOMETRIA DO FIO, QUE O JSDOM NÃO TEM.
- *
- * Os três atributos que a guarda de distância lê (`scrollHeight - scrollTop -
- * clientHeight`) valem 0 em jsdom, porque jsdom não faz layout. Com tudo em 0 a
- * guarda enxerga `0 > 120` = falso e passa — o defeito da #2515 (fio parado no
- * topo, convite em `base=1028` numa janela de 720, medido na run 37660047994)
- * fica invisível para o teste e o vermelho nunca aparece.
- *
- * Os números são os medidos naquela rodada: 308px de conteúdo acima da dobra,
- * quase 3× o teto de 120.
- */
 function comGeometriaDoFio(): () => void {
   const medidos = { scrollHeight: 1028, scrollTop: 0, clientHeight: 720 };
   const originais = {
@@ -179,22 +153,6 @@ describe("ChatThread: ancoragem ao fim", () => {
     expect(comportamentos()).toEqual(["auto"]);
   });
 
-  /**
-   * A PASSAGEM CHEGA ANTES DAS MENSAGENS (#2515).
-   *
-   * As passagens vêm de `usePassagensDaConversa`, uma consulta própria, e podem
-   * resolver ANTES da de mensagens. Aí `items.length` já é 1 enquanto
-   * `q.isLoading` ainda é verdadeiro — e o ramo do esqueleto NÃO monta
-   * `scrollerRef` nem `bottomRef`. O efeito de ancoragem marcava
-   * `jaAncorou.current = true` (havia item na tela) e chamava `scrollIntoView`
-   * sobre um `bottomRef` nulo: nada rolava, mas a abertura já estava consumida.
-   * Quando as mensagens chegam, a guarda de distância lê 308px até o fim,
-   * acha que o usuário está lendo o histórico e devolve sem rolar — o convite
-   * "Assumir e responder" fica abaixo da dobra e ninguém o vê.
-   *
-   * A geometria é a medida na run 37660047994 (`base=1028`, `janela=720`): sem
-   * ela o jsdom devolve 0 em tudo e a guarda passa em qualquer mundo.
-   */
   it("cartão de passagem antes das mensagens: o fio termina rolado até o fim", () => {
     const restaurarGeometria = comGeometriaDoFio();
     try {

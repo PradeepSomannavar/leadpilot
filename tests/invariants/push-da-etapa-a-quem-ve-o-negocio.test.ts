@@ -13,20 +13,6 @@ import {
   sql,
 } from "./gov-helpers";
 
-/**
- * O push da ETAPA QUE AVISA leva o valor a quem PODE VER o negócio — e a mais
- * ninguém (migration 9210, issue #3981).
- *
- * A régua é a da RLS de `crm_leads` (`fn_can_view_lead`), não uma cópia: os
- * casos abaixo são os mesmos de `gov-5c-lead-scope.test.ts`, agora do lado do
- * envio. O que estava errado antes não era a régua, era o CRITÉRIO da audiência
- * do valor: `visibility_mode = 'all'` — o modo da organização — em vez de "esta
- * pessoa vê este negócio". Numa carteira fechada, o gerente nunca recebia valor.
- *
- * GOV_ORG está no default `own_and_unassigned`. O negócio do AGENTE B é dele;
- * o sem dono é de todos no modo padrão.
- */
-
 const REVOGADO = "3981a0a0-1111-4000-8000-000000000001";
 const OUTRA_ORG = "3981a0a0-0000-4000-8000-000000000001";
 const LEAD_DO_B = "3981a0a0-6666-4000-8000-000000000001";
@@ -40,10 +26,6 @@ const SUB = {
   revogado: "https://push.invariant.test/3981-revogado",
 };
 
-/**
- * As inscrições de quem vê o negócio, como `endpoint:ampla` — o `ampla` é o que
- * decide se a pessoa recebe a soma do dia (gestão) ou só o valor (carteira).
- */
 function inscricoesQueVeem(org: string, lead: string): string[] {
   const out = sql(
     `select coalesce(string_agg(endpoint || ':' || ampla, ',' order by endpoint), '')
@@ -109,11 +91,6 @@ describe("push da etapa: só as inscrições de quem pode ver o negócio", () =>
     expect(inscricoesQueVeem(GOV_ORG, LEAD_INEXISTENTE)).toEqual([]);
   });
 
-  // Na MESMA transação, como o PostgREST chama: fora dela o set_config local
-  // já se desfaria sozinho e o caso passaria sem medir nada. Sem `commit` de
-  // propósito: o psql imprimiria "COMMIT" como última linha. O laço da função
-  // segue `order by user_id`: o último inscrito é o gerente, nunca o agent A
-  // que chama aqui — sem restaurar, as claims sairiam com o sub do gerente.
   it("devolve as claims de quem chamou intactas", () => {
     const out = sql(`
       begin;

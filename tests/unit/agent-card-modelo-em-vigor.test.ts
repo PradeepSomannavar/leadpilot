@@ -1,34 +1,3 @@
-/**
- * O CARTÃO DO AGENTE TEM DE MOSTRAR O MODELO QUE ESTÁ EM VIGOR.
- *
- * ─── O defeito, medido num banco de produção ────────────────────────────────
- *
- * O cartão montava a linha do modelo assim:
- *
- *     const provider = agent.model?.split("/")[0] ?? "?";
- *     …
- *     {provider} · {formatModel(agent.model)}
- *
- * O formato `provedor/modelo` só vale para o `rag_bot` legado. Todo `mcp_agent`
- * nasce com o id NU em `ai_agents.model` — `createMcpAgentAction` grava
- * `parsed.data.version.model`, que é o id como o catálogo o registra. Sem a
- * barra, `split("/")[0]` devolve o próprio modelo, e a lista renderiza:
- *
- *     claude-sonnet-4-6 · claude-sonnet-4-6
- *
- * Medido: dos 6 agentes de uma organização real, os 5 `mcp_agent` tinham o valor
- * nu e só o `rag_bot` tinha o prefixado. É errado no dia 1, em toda instalação.
- *
- * ─── E tem o defeito de baixo, que é o pior ─────────────────────────────────
- *
- * Para `mcp_agent`, `ai_agents.model` é coluna MORTA: o runtime lê
- * `ai_agent_versions.model` da versão publicada, e `fn_publish_ai_agent_version`
- * nunca sincroniza a de cima. Trocar o modelo na tela e publicar deixava o
- * cartão anunciando o modelo do cadastro para sempre. Mostrar o valor da versão
- * publicada é o que faz a lista falar do que está no ar — e é a mesma decisão
- * que `deriveAgentStatus` já tomou para o status: não sincronizar a coluna
- * morta, parar de lê-la.
- */
 import { describe, expect, it } from "vitest";
 
 import { modeloEmVigor } from "@/app/app/ai/agents/_components/AgentCard";

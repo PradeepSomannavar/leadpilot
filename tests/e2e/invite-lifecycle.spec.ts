@@ -1,22 +1,3 @@
-/**
- * E2E do ciclo de vida do CONVITE, ponta a ponta + adversarial (Playwright).
- *
- * Cobre o que a pergunta do dono pediu — convidar → aceitar → entrar → ver só o
- * permitido → agir dentro da permissão — e stressa os cantos:
- *   1. Ciclo feliz: admin convida → convidado loga e aceita → vira membership agent → cai no inbox
- *   2. Escopo pós-aceite: o agent vê inbox/kanban, é bloqueado (403) em billing/api-tokens
- *   3. Permissão pós-aceite: o agent NÃO consegue convidar (invite é admin-only → 403)
- *   4. Reuso do token: aceitar o MESMO token 2x é idempotente (sem membership duplicada)
- *   5. already_member: reconvidar quem já é membro → failed:[{reason: already_member}]
- *   6. Token expirado → "Convite inválido ou expirado"
- *   7. Token adulterado (HMAC quebrado) → idem
- *   8. Email não corresponde: logado com OUTRA conta → "Email não corresponde"
- *   9. Não autenticado → cadastro em destaque e login secundário
- *
- * Pré-req: npx tsx scripts/seed-e2e-invite.ts (o spec roda sozinho se faltar).
- * Contra o Supabase do env (local recomendado — precisa das migrations de RLS
- * 0035/0036/0042/0044 pro escopo do agent ser real).
- */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
@@ -140,9 +121,6 @@ test.describe.configure({ mode: "serial", timeout: 180_000 });
 
 test.describe("ciclo de vida do convite (ponta a ponta + adversarial)", () => {
   test.beforeAll(async ({ browser }) => {
-    // Dev (webpack) compila cada rota na 1ª visita — 40-80s cada. Aquecemos TODAS
-    // as rotas que a suíte toca aqui (orçamento grande, uma vez); com o dev
-    // persistente, os testes depois rodam rápido.
     test.setTimeout(600_000);
     await resetInvitee(); // convidado começa SEM acesso
 
@@ -245,9 +223,6 @@ test.describe("ciclo de vida do convite (ponta a ponta + adversarial)", () => {
   });
 
   test("4. reuso do token: aceitar 2x é idempotente (sem membership duplicada)", async ({ browser }) => {
-    // Token válido mintado direto: o convidado já é membro (testes anteriores), então
-    // reconvidá-lo seria — corretamente — barrado por already_member. Aqui testamos só
-    // a IDEMPOTÊNCIA do aceite em si (aceitar o mesmo token 2x não duplica membership).
     const token = signInviteToken({
       invite_id: randomUUID(),
       email: inv.invitee_email,
@@ -335,19 +310,6 @@ test.describe("ciclo de vida do convite (ponta a ponta + adversarial)", () => {
     await expect(page.getByRole("link", { name: "Already have an account? Sign in", exact: true })).toBeVisible();
   });
 
-  /**
-   * Quem é convidado e ainda NÃO tem conta.
-   *
-   * Até aqui a tela oferecia só "Fazer login", então essa pessoa criava conta
-   * pelo caminho comum — e o provisionamento, sem encontrar vínculo nenhum,
-   * abria uma organização e a tornava ADMIN dela. Ela terminava com uma empresa
-   * fantasma, um wizard que não era dela e o gate de MFA de administrador; só
-   * depois, voltando ao link dentro das 24h, entrava na empresa certa, ficando
-   * nas duas — com a organização ativa decidida por sorteio.
-   *
-   * O suíte inteiro não exercitava esse estado: o seed CRIA a conta do
-   * convidado de propósito, que é justamente o que esconde o defeito.
-   */
   test("10. sem conta → o caminho existe e leva o convite junto", async ({ page }) => {
     const valid = signInviteToken({
       invite_id: randomUUID(),
@@ -372,9 +334,6 @@ test.describe("ciclo de vida do convite (ponta a ponta + adversarial)", () => {
   });
 
   test("11. o signup com convite não pede empresa, e trava o e-mail", async ({ page }) => {
-    // Pedir "Nome da empresa" aqui seria mandar a pessoa batizar a organização
-    // de outra gente; deixar o e-mail editável levaria a preencher tudo e
-    // receber divergência no fim.
     const valid = signInviteToken({
       invite_id: randomUUID(),
       email: inv.invitee_email,
@@ -400,28 +359,14 @@ test.describe("ciclo de vida do convite (ponta a ponta + adversarial)", () => {
     });
 
     await page.goto(`/signup?invite=${encodeURIComponent(expirado)}`);
-    // `.first()`: o Next monta um `<div role="alert" id="__next-route-announcer__">`
-    // vazio em toda navegação de cliente, então `getByRole("alert")` sozinho casa
-    // DOIS elementos e o strict mode reprova — sobre uma tela que está correta.
     await expect(page.getByRole("alert").first()).toContainText(/expirou|não é mais válido/i);
     // E cai no signup COMUM só depois do aviso — nunca em silêncio.
     await expect(page.getByLabel("Company name")).toBeVisible();
   });
 
-  /**
-   * ─── A LISTA DE CONVITES na aba Membros (migration 0238) ──────────────────
-   *
-   * Até aqui o convite pendente só existia numa lista efêmera dentro do modal
-   * "Convidar membros". Estes casos provam pela tela: o convite aparece com
-   * status, o e-mail que não saiu vira aviso + link copiável, e reenviar /
-   * revogar funcionam — com a revogação barrando o token ainda dentro do prazo.
-   */
   const FRESH_EMAIL = `convite.pendente.${randomUUID().slice(0, 8)}@deskcomm.test`;
 
   test.beforeAll(async () => {
-    // Conta para o convidado do caso 16 (aceite do link revogado). Sufixo
-    // aleatório + banco fresco no CI = sem colisão; em rerun local, ignora o
-    // "já registrado".
     const { error } = await svc.auth.admin.createUser({
       email: FRESH_EMAIL,
       password: base.password,
@@ -443,12 +388,6 @@ test.describe("ciclo de vida do convite (ponta a ponta + adversarial)", () => {
     await page.goto("/app/team");
     const row = page.getByRole("row", { name: new RegExp(FRESH_EMAIL, "i") });
     await expect(row).toBeVisible();
-    // ⚠️ `exact: true`, e a razão está no endereço logo acima: o e-mail semeado
-    // CONTÉM a palavra "pendente" (`convite.pendente.<uuid>@…`). Sem `exact`, o
-    // `getByText` é substring e casa DUAS coisas na mesma linha — a célula do
-    // e-mail e o selo de status —, e o Playwright reprova por strict mode.
-    // Medido no CI em 11/09: `resolved to 2 elements`, com a célula do e-mail
-    // como a primeira. O selo diz exatamente "Pendente"; o endereço, não.
     await expect(row.getByText("Pending", { exact: true })).toBeVisible();
     // CI não configura Resend → o e-mail não sai, e a tela diz isso.
     await expect(row.getByText(/Não saiu/i)).toBeVisible();
@@ -525,23 +464,6 @@ test.describe("ciclo de vida do convite (ponta a ponta + adversarial)", () => {
     await ip.goto(new URL(linkAntes).pathname);
     await ip.getByRole("button", { name: /Aceitar convite/i }).click();
 
-    // ⚠️ ALERTA, não HEADING — e a diferença não é de estilo, é de QUEM recusa.
-    //
-    // O heading "Convite inválido ou expirado" é do SERVIDOR, e sai só quando
-    // `verifyInviteToken` devolve `null`: token adulterado ou vencido. Aqui o
-    // token está íntegro e dentro das 24h — o que o invalidou foi a LINHA
-    // (`team_invites.revoked_at`), e essa recusa acontece na server action, já
-    // com a página desenhada. Ela chega pelo `<p role="alert">` do
-    // `AcceptInviteForm`.
-    //
-    // Pedir o heading fazia o caso não poder passar nunca. Ele não chegou a
-    // reprovar antes porque, na execução anterior, o caso 13 falhou e este foi
-    // PULADO — a primeira vez que ele rodou de verdade foi a segunda.
-    // `p[role="alert"]`, e não `getByRole("alert")`: o Next injeta o PRÓPRIO
-    // anunciador de rota — `<div role="alert" aria-live="assertive"
-    // id="__next-route-announcer__">`, vazio — em toda página, e um
-    // `getByRole("alert")` casa os dois e reprova por strict mode. Medido no
-    // CI; o nosso é o `<p>` do `AcceptInviteForm`.
     await expect(
       ip.locator('p[role="alert"]'),
       "a tela não disse nada ao convidado: o aceite foi recusado em silêncio",

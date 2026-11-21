@@ -1,23 +1,3 @@
-/**
- * Spec 25, fatia R1 — receita `woocommerce` + instância + tool.
- *
- * Fluxo:
- *   1. Admin liga o módulo `banco_externo`, cadastra uma conexão mysql, adiciona
- *      a receita woocommerce, salva, recarrega e a receita continua lá.
- *   2. Um usuário `agent` da mesma organização não vê o botão de salvar
- *      (somente admin escreve).
- *   3. Pré-visualização com banco inalcançável mostra mensagem legível (não
- *      quebrar a tela).
- *
- * Não precisa de MySQL de verdade: a conexão semeada aponta para um host que não
- * existe, e a pré-visualização com banco inalcançável deve mostrar mensagem
- * legível (a spec confere isso). O que se prova aqui é a TELA: gravar, persistir
- * e o gate de papel.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/banco-externo-receitas.spec.ts
- */
 
 import { test, expect, type Page } from "./helpers/test";
 
@@ -175,9 +155,6 @@ test("pré-visualização com banco inalcançável mostra mensagem legível", as
 
   await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: ESPERA });
 
-  // Pré-visualiza (o banco é inalcançável; deve mostrar mensagem, não quebrar a tela).
-  // O caso anterior grava uma SEGUNDA instância WooCommerce (desde a R2 a mesma receita pode ter
-  // várias), então há dois "Pré-visualizar" idênticos; os dois apontam para o mesmo banco inalcançável.
   await page.getByRole("button", { name: /pré-visualizar/i }).first().click();
   await page.waitForTimeout(2_000);
 

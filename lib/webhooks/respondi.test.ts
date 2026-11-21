@@ -11,11 +11,6 @@ import {
 } from "@/lib/webhooks/respondi";
 import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
 
-/**
- * Fixture sanitizada, mesma FORMA do payload real capturado de
- * `webhook_events_log` em produção (2026-08-25) — nome/telefone/e-mail/
- * empresa trocados por dado fictício. Ver PROMPT_AUDITORIA_ORQUESTRACAO.md.
- */
 const FIXTURE = JSON.parse(
   readFileSync("tests/fixtures/webhooks/respondi-imobiliario.json", "utf8"),
 ) as RespondiPayload;
@@ -226,13 +221,6 @@ describe("buildContactConsentDenial", () => {
     expect(recusa.profiling).toEqual({ granted_at: null, source: null, version: null });
   });
 
-  /**
-   * A razão de a chave existir, escrita como asserção e não como comentário: o
-   * DEFAULT de `contacts.consent` no baseline é `{marketing: {granted_at: null,
-   * source: null, version: null}, …}`. Sem `declined_at`, a recusa fica com a
-   * MESMA forma do contato que nunca respondeu nada — e a guarda de automação
-   * não teria como separar os dois.
-   */
   it("difere do DEFAULT da coluna — que é onde mora o contato que nunca respondeu", () => {
     const defaultDaColuna = {
       marketing: { granted_at: null, source: null, version: null },
@@ -250,12 +238,6 @@ describe("buildContactConsentDenial", () => {
   });
 });
 
-/**
- * Issue #3149, ponta 1: o Respondi não tem campo nativo para o clique, então o
- * formulário de um anúncio pergunta `fbclid`/`gclid` como qualquer outra pergunta
- * — e a resposta era gravada como campo do card (`respondi_q_fbclid`), sem
- * chegar nunca à atribuição do contato.
- */
 describe("chaves de anúncio do Respondi", () => {
   const comPergunta = (titulo: string, valor: string): RespondiPayload => ({
     ...FIXTURE,

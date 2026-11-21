@@ -1,16 +1,3 @@
-/**
- * Endereço no CADASTRO do contato pessoa física (#3494, fatia 2).
- *
- * O #3670 levou os sete campos para a FICHA e deixou o cadastro sem nenhum: a
- * pessoa física nascia sem CEP/logradouro, e entrega e cobrança dependiam de
- * abrir a ficha depois — quando alguém lembrava. Aqui se mede, no corpo que
- * sai para `POST /api/v1/contacts`:
- *
- *   • o que foi digitado vai junto (e o CEP preenche logradouro/bairro/cidade/UF);
- *   • contato SEM endereço continua sendo cadastro válido — nenhum campo de
- *     endereço aparece no corpo;
- *   • CEP malformado não impede o cadastro: ele é gravado como foi digitado.
- */
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A base do OpenRouter é lida de `env` — este mock é quem decide se a variável
- * existe em cada caso. Sem ele o `.env` de quem roda o teste mandaria no
- * resultado, e o caso "sem a variável" mentiria numa máquina com
- * `OPENROUTER_BASE_URL` definida.
- */
 const envMock: Record<string, string | undefined> = {};
 vi.mock("@/lib/env", () => ({
   get env() {
@@ -19,27 +13,6 @@ import {
   validateProviderKey,
   validateTypeSafeKey,
 } from "@/lib/ai/provider-validators";
-
-/**
- * POR QUE ESTE ARQUIVO EXISTE
- *
- * O validador da OpenRouter chamava `/api/v1/models`, que é PÚBLICO: ele
- * responde 200 sem header nenhum. Qualquer string era gravada como credencial
- * validada, e a falha só aparecia no primeiro turno do agente — como
- * `runtime_error: User not found.`, mensagem que não fala de credencial.
- *
- * O caso decisivo é o último do primeiro bloco: ele prende o ENDEREÇO da
- * primeira chamada. Sem ele, alguém "simplifica" o validador de volta para uma
- * requisição só, o catálogo responde 200 para chave falsa, e os dois primeiros
- * casos aqui continuariam verdes — a família do teste que concorda com o próprio
- * defeito.
- *
- * O segundo bloco prende o MESMO endereço onde a instalação o configurou: a
- * tela de Credenciais era o último caminho que ainda batia em `openrouter.ai`
- * fixo depois de `OPENROUTER_BASE_URL` valer para o agente, para o turno do
- * worker e para a prova de crédito. Num gateway compatível, a tela dizia
- * "chave inválida" com a credencial que o agente estava usando.
- */
 
 const chamadas: string[] = [];
 
@@ -240,16 +213,7 @@ describe("gateway customizado via OPENROUTER_BASE_URL sem /key (#1376)", () => {
 });
 
 
-/**
- * O JEV (TypeSafe AI) prova a chave por `GET /v1/models`, que EXIGE credencial
- * e não gasta token. Medido contra a API real: 401 com chave falsa, 403 sem
- * chave, 200 com a real no formato `{ models: [{ name, ... }] }` — diferente do
- * `{ data: [{ id }] }` dos outros, e é por isso que o nome do campo está preso.
- */
 describe("validateTypeSafeKey", () => {
-  // O catálogo real (medido em 2026-09-23 com a chave paga) lista só os
-  // APELIDOS — a versão fixada `jev-1.13.0` não aparece aqui, embora o POST a
-  // aceite. `models_available` não serve para conferir a versão fixada.
   const CATALOGO = {
     models: [
       { name: "jev-latest", description: "x", release_date: "2026-09-01" },

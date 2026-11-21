@@ -1,10 +1,3 @@
-/**
- * G2-02 — seletor de papel por membro na página de team.
- *
- * Cobre: seleção dispara PATCH /api/v1/team/[user_id]; estado otimista
- * (role muda na UI antes da resposta) com rollback + toast em erro;
- * seletor ausente para não-admin (canManage=false).
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -147,11 +140,6 @@ describe("TeamMembersClient — seletor de papel (G2-02)", () => {
   });
 });
 
-/**
- * No celular a tabela vira cartão só por classes `max-md:` (ADR-0006, F4). O
- * jsdom não aplica media query: o que se mede aqui é o contrato das classes, e
- * a geometria a 390px fica com `tests/e2e/equipe-no-celular.spec.ts`.
- */
 describe("TeamMembersClient — cartão no celular", () => {
   it("o cabeçalho some abaixo de md e Última atividade leva o rótulo no atributo", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({

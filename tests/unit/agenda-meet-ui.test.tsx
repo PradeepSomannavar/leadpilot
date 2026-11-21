@@ -84,15 +84,6 @@ it("sent só desabilita na fronteira atual; mesmo UUID reaberto aceita novo cliq
     delivery_state: "sent",
     delivery_conversation_id: "conversation",
   };
-  // ⚠️ ESTE CASO MUDOU DE LADO, e o motivo importa.
-  //
-  // Ele cobrava `"Link já enviado"` DESABILITADO. Quem já enviou e precisa
-  // enviar de novo — o cliente apagou a conversa, trocou de número — não tinha
-  // caminho nenhum pelo produto: o botão era a única porta e estava trancada.
-  //
-  // Agora "já enviado" é o RÓTULO da ação de reenviar, e o que impede envio em
-  // dobro é a confirmação (do lado do banco, o `deliver` segue devolvendo
-  // `false` em estado `sent` — é a `resend` que passa reto).
   const view = show({ ...sent, delivery_authorization_current: true });
   const reenviar = screen.getByRole("button", { name: "Send again" });
   expect(reenviar).toBeEnabled();
@@ -110,9 +101,6 @@ it("sent só desabilita na fronteira atual; mesmo UUID reaberto aceita novo cliq
   );
 });
 it("⛔ confirmar o reenvio dispara `resend`, e não `deliver`", async () => {
-  // Rota separada de propósito: o `deliver` devolve `false` em estado `sent`, e
-  // esse `false` é a proteção contra clique duplo. Se a tela mandasse `deliver`
-  // aqui, o reenvio simplesmente NÃO aconteceria — e o botão novo seria enfeite.
   show({
     ...initial,
     state: "ready",
@@ -160,9 +148,6 @@ it("⛔ aguardando CONTINUA trancado — repetir ali empilharia pedido a caminho
   }
 });
 it("⛔ compromisso PRESENCIAL oferece mandar os dados, sem falar em link", () => {
-  // A seção inteira só existia para `google_meet`: num compromisso presencial
-  // não havia botão NENHUM, e a rota devolvia o bloco como `null`. E prometer
-  // "link" onde não há reunião online é prometer o que não existe.
   show({ ...initial, location_kind: "in_person", state: "not_requested", delivery_state: "none" });
   expect(screen.getByRole("button", { name: "Send to client" })).toBeEnabled();
   expect(screen.queryByText(/Link not requested yet/i)).not.toBeInTheDocument();

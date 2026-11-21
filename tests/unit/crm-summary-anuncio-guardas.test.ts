@@ -1,14 +1,3 @@
-/**
- * As duas guardas de `anunciosDoContato` na rota do resumo de CRM.
- *
- * `inbox-enrichment-route.test.ts` EXECUTA esse caminho, mas o dublê dele engole
- * todo filtro (`q[name] = () => q`) e nunca devolve anúncio: tirar a guarda de
- * anonimização ou o `.eq("organization_id")` da leitura de `messages` deixava a
- * suíte inteira verde (medido na triagem do #2808). Um teste de fluxo completo
- * também não pega — a redação de LGPD já zera `source_metadata` e
- * `messages.metadata` —, então a guarda é provada aqui, na unidade da rota: o
- * dublê entrega o anúncio MESMO para contato anonimizado e REGISTRA os filtros.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

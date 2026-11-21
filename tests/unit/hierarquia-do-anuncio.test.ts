@@ -2,15 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { lerHierarquiaDoAnuncio } from "@/lib/plataformas-de-anuncio/meta/hierarquia-do-anuncio";
 
-/**
- * A distinção que este arquivo existe para guardar: **cota não é ausência**.
- *
- * Um 613 significa "pergunte de novo mais tarde". Se ele virasse "este anúncio
- * não existe", o chamador gravaria um vazio permanente no cache por causa de
- * uma espera de minutos — e a ficha do contato passaria a mentir para sempre
- * sobre um anúncio que está no ar.
- */
-
 function respostaDe(status: number, corpo: unknown): Response {
   return {
     ok: status >= 200 && status < 300,
@@ -105,9 +96,6 @@ describe("as falhas, e a diferença entre elas", () => {
   });
 
   it("100 é campo inválido — bug nosso ou campo removido, não espera", async () => {
-    // É o desfecho do achado 2 de `insights.ts`: nome inválido em `fields`
-    // derruba a resposta inteira. Mandar o operador "tentar mais tarde" aqui
-    // desperdiça o dia dele — o conserto é um deploy.
     mockFetch(
       respostaDe(400, { error: { code: 100, message: "is not valid for fields param" } }),
     );

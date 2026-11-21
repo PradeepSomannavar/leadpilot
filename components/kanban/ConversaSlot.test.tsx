@@ -3,21 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A ação "Abrir conversa" no card do funil (issue #1993).
- *
- * ─── O que os três casos prendem ────────────────────────────────────────────
- *
- * 1. Conversa JÁ vinculada ao contato: o clique leva para ELA — o endpoint
- *    `open-with-contact` não é chamado, porque chamá-lo reabriria (ou pior,
- *    recriaria) uma conversa que já existe. Quem decide é o `href`.
- * 2. Lead sem conversa (o caso do webhook): o clique chama a MESMA rota que a
- *    tabela de contatos já usa, navega para a conversa que ela devolve, e fica
- *    desabilitado enquanto a rota não responde — sem ele, um duplo clique
- *    abriria duas conversas.
- * 3. Lead sem telefone: nenhum pedido sai do navegador, e o motivo fica visível
- *    na própria linha. Um botão que falha em silêncio é pior que nenhum botão.
- */
 const push = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
 
@@ -130,14 +115,6 @@ describe("Abrir conversa no card do funil (#1993)", () => {
   });
 });
 
-/**
- * A HORA da última mensagem (fatia 1 do #3945).
- *
- * O `last_message_at` chegava no payload do quadro e o card não o desenhava: a
- * prévia dizia O QUE a pessoa falou e não QUANDO. Estes casos prendem a hora no
- * card; a régua em si (hoje = hora, semana = distância, resto = data) é medida
- * em `lib/i18n/hora-curta.test.ts`, para o card não ter um segundo relógio.
- */
 describe("a hora da última mensagem no card (#3945)", () => {
   it("mostra o quando ao lado da prévia, com a data completa no title", () => {
     const { container } = render(<ConversaSlot conversa={conversa} contactId="contato-1" />);

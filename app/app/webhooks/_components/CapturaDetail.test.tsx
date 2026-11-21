@@ -1,15 +1,3 @@
-/**
- * O painel da captação: o campo que o formulário mandou ganha rótulo quando já
- * está cadastrado no funil, e pode ser cadastrado ali mesmo quando não está.
- *
- * O que estes casos trancam:
- *  1. O rótulo cadastrado substitui a chave crua — e só onde há definição.
- *  2. O cadastro acrescenta ao que JÁ existe (nunca regrava só o campo novo) e parte
- *     da leitura FRESCA do funil: outro admin pode ter cadastrado um campo há um
- *     minuto, e `updatePipelineConfig` regrava `fields` inteiro.
- *  3. Sem funil legível (quem não é manager, fonte apagada) ou com nome que a API
- *     recusaria, não se oferece um botão que sempre falharia.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
@@ -116,9 +104,6 @@ describe("campo novo", () => {
     abrir(captura({ cidade: "Goiânia" }));
     fireEvent.click(screen.getByText("Add as a lead field"));
 
-    // "cidade" sugere `text`: antes da #3095 a captação dizia "Texto" e os
-    // Funis diziam "Texto curto" para o mesmo tipo. As duas telas leem o mapa
-    // de `lib/schemas/rotulos-do-campo.ts`, e cada teste exige a mesma grafia.
     expect(screen.getByRole("combobox").textContent?.trim()).toBe("Short text");
   });
 

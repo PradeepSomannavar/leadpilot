@@ -1,26 +1,3 @@
-/**
- * O INTERRUPTOR "CLIENTES PELA AGENDA" — o que a tela promete antes de ligar.
- *
- * Ligar etiqueta de uma vez todo contato que já teve horário, religar também
- * tira a etiqueta de quem ficou sem horário que conte, e desligar depois não
- * tira a etiqueta de ninguém. Por isso a suíte protege, antes de tudo, que
- * LIGAR passa por um diálogo que diz isso — e que cancelar o diálogo não chama
- * a action. O número mostrado depois vem do CORPO da action (o que o banco
- * contou), não de uma releitura.
- *
- * ⚠️ O CORPO TEM QUATRO NÚMEROS INDEPENDENTES. A fixture anterior montava
- * `clientes = ganharam`, e foi isso que escondeu a tela afirmando "Nenhum
- * contato tinha horário marcado ainda" sobre dois clientes: religar sem nada
- * novo devolve `{ganharam: 0, clientes: 2}`, medido num banco real.
- *
- * O quarto número entrou depois, e pelo mesmo modo de falha do lado IRMÃO: uma
- * organização cujo único contato tem horário marcado, todos cancelados,
- * devolve `{ganharam: 0, clientes: 0, perderam: 0}` — e a tela dizia que
- * ninguém tinha horário. O caso estava PINADO aqui como correto
- * (`corpo({ganharam: 0, clientes: 0})`), então nenhum gate reprovava. Ele
- * continua pinado, agora com o quarto número explícito: os dois corpos são
- * diferentes e têm frases diferentes.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -120,11 +97,6 @@ describe("ClientePelaAgenda", () => {
   });
 
   it("a agenda só tem cancelamento: NÃO diz que ninguém tinha horário marcado", async () => {
-    // O corpo medido em Postgres descartável: organização cujo único contato tem
-    // horário marcado, todos cancelados →
-    // `{clientes: 0, ganharam: 0, perderam: 0, com_agendamento_que_nao_conta: 1}`.
-    // Os três primeiros números são iguais aos do caso acima; só o quarto separa
-    // "a agenda está vazia" de "a agenda só tem cancelamento".
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 0, soCancelados: 1 }));
     expect(resultado).toHaveTextContent(
       "No contact became a client: the existing appointments are canceled or marked as no-show.",

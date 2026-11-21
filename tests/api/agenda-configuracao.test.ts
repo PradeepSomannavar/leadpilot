@@ -6,13 +6,6 @@ vi.mock("@/lib/supabase/server",()=>({createClient:async()=>({rpc:deps.rpc})}));
 vi.mock("@/lib/audit",()=>({audit:deps.audit}));
 import { PATCH } from "@/app/api/v1/agenda/configuracao/route";
 const settings={confirmation_delay_minutes:10,unknown_protection_minutes:1440};
-/**
- * O que a RPC recebe NÃO é o que o cliente mandou: `pending_expires_after_minutes`
- * tem `.default(1440)` no schema, então o Zod o completa. É por isso que a rota
- * grava três campos mesmo quando o corpo trouxe dois — e é o que mantém um PATCH
- * escrito antes desta versão (uma aba aberta, por exemplo) funcionando em vez de
- * tomar 422.
- */
 const gravado={...settings,pending_expires_after_minutes:1440};
 beforeEach(()=>{vi.resetAllMocks();deps.support.mockResolvedValue(null);deps.role.mockResolvedValue({ok:true,user:{id:'human'},org:{orgId:'trusted-org'}});deps.rpc.mockResolvedValue({data:settings,error:null});});
 const request=(body:unknown=settings)=>new Request('http://localhost/api/v1/agenda/configuracao',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(body)});

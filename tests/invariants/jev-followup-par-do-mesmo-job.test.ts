@@ -5,21 +5,6 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { registrarFollowupDoJev, type EscolhaDoJev } from "@/lib/ai/decisao/followup";
 
-/**
- * O PAR DO JEV NO FOLLOW-UP SÓ SE COMPLETA PELO MESMO JOB (revisão da onda 4.1).
- *
- * `jev_observacoes` tem uma linha por (organização, tarefa, mensagem). A linha
- * que nasceu sem o lado da IA de sempre (ela falhou, ou o passo não foi
- * concluído) é completada pela repetição do MESMO job. Até o conserto,
- * QUALQUER gravação sobre a mesma mensagem a completava: um segundo passo
- * "Classificar" lendo a mesma resposta, ou o fluxo de outra inscrição do mesmo
- * contato, perguntou entre OUTRAS saídas — e a classe dele entrava contra a do
- * Jev, uma concordância (ou discordância) que não mede nada.
- *
- * Gravação de produção (`registrarFollowupDoJev`) contra Postgres real: o
- * índice único parcial e o `on conflict` só existem no banco.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

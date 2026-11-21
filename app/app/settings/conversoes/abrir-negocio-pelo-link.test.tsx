@@ -1,18 +1,4 @@
 // app/app/settings/conversoes/abrir-negocio-pelo-link.test.tsx
-/**
- * #3062 — os links de Configurações › Conversões que prometem abrir o NEGÓCIO
- * abrem o negócio.
- *
- * Os dois apontavam para a lista de funis com o `?lead=` na URL, e a lista de
- * funis não lê esse parâmetro: quem clicava caía na lista sem nenhum negócio
- * aberto. Quem resolve isso é a URL ESTÁVEL `/app/leads/<id>`, que acha o funil
- * ATUAL e redireciona para o quadro com o card aberto.
- *
- * O teste guarda as duas linhas separadamente — o `<a>` do Histórico de envios é
- * RENDERIZADO (é componente de servidor puro, renderiza no jsdom), e o da tabela
- * de pendências é renderizado pelo mesmo componente de link que a página usa
- * mais a asserção de origem, porque `page.tsx` é `async` e puxa Supabase admin.
- */
 import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it } from "vitest";

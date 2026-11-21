@@ -6,23 +6,6 @@ import type * as AgendaConsulta from "@/lib/agenda/consulta";
 import type { ResultadoDaConsulta } from "@/lib/agenda/consulta";
 import type { McpContext } from "@/lib/mcp/types";
 
-/**
- * `crm_find_free_slots` — o COMPORTAMENTO, não a declaração.
- *
- * ## Por que este arquivo existe
- *
- * Dez gates provam que esta ferramenta está bem DECLARADA: bijeção handler↔catálogo,
- * jargão de leigo, coerência category↔risco, alcance pelo papel, teto do pacote. Nenhum
- * deles prova que ela FUNCIONA quando a IA a chama — são coisas diferentes, e por um
- * tempo eu tratei a primeira como se fosse a segunda.
- *
- * ## O que é da TOOL e o que é da COLETA
- *
- * A coleta (`horariosLivresDaOrg`) tem teste próprio, de outro dono. Aqui a fronteira é
- * deliberada: este arquivo cobre a camada que a tool acrescenta — a tradução do pedido
- * do modelo em janela de tempo, os limites, e **qual das duas faces da recusa sai**.
- * Mockar a coleta não é atalho: é o que mantém as duas suítes medindo coisas diferentes.
- */
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
   marcarAgendamentoHandler: vi.fn(),
   alterarAgendamentoHandler: vi.fn(),
@@ -46,10 +29,6 @@ const {
 const handlers = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const { ApiError } = await import("@/lib/api/types");
 
-// O dublê do client existe só para satisfazer o contrato: `horariosLivresDaOrg` está
-// mockada, então nada aqui toca banco. `as never` NÃO servia — `never` não é atribuível
-// a `SupabaseClient`, e esse erro ficou ESCONDIDO atrás do erro de input enquanto o
-// primeiro parâmetro não compilava. Dois defeitos, um mascarando o outro.
 const ctx: McpContext = {
   organizationId: "org-1",
   role: "agent",
@@ -77,16 +56,9 @@ const SUCESSO: ResultadoDaConsulta = {
 };
 
 describe("crm_find_free_slots", () => {
-  // Sem isto, `mock.calls[0]` é sempre a chamada do PRIMEIRO teste que rodou — e os
-  // casos seguintes passariam a medir um argumento que não é o deles. Foi o que
-  // aconteceu ao escrever este arquivo: dois testes leram a janela de 7 dias do caso
-  // anterior e acusaram o código de estar errado.
   beforeEach(() => vi.clearAllMocks());
 
   it("o caminho PADRÃO é relativo — o modelo não sabe que dia é hoje", async () => {
-    // A lição está medida em `lib/mcp/tools/retencao.ts`: num turno real o modelo
-    // mandou a data do TREINO dele quando pedimos um instante absoluto. Por isso
-    // `dias_a_frente` existe e é o caminho que a `description` manda usar.
     respondeCom(SUCESSO);
     await crmFindFreeSlots.handler({ event_type_slug: "consulta", dias_a_frente: 7 }, ctx);
 
@@ -117,9 +89,6 @@ describe("crm_find_free_slots", () => {
       ...SUCESSO,
       fusoDaRegra: "America/Manaus",
       slots: [
-        // 21h do dia 12 em Manaus: a faixa larga o alcança, e ele é do dia
-        // ANTERIOR ao pedido. Sem o filtro pelo dia LOCAL ele vazaria para dentro
-        // de uma resposta sobre o dia 13 — a mesma troca de fuso, na outra borda.
         { inicio: new Date("2026-09-13T01:00:00.000Z"), fim: new Date("2026-09-13T01:30:00.000Z") },
         // 21h do dia 13 em Manaus: este foi o horário que o agente perdeu ao
         // consultar 00:00–23:59 UTC, que termina às 19:59 no fuso da regra.
@@ -208,9 +177,6 @@ describe("crm_find_free_slots", () => {
   });
 
   it("o pedido legítimo de dia único NÃO muda: `dia` sozinho ainda recorta naquele dia", async () => {
-    // O trade-off do fix #2889, na outra perna: `dia` sem `dias_a_frente` é o
-    // caminho de "o cliente pediu dia 13", e ele segue recortando pelo dia
-    // civil (o teste de Manaus acima é a outra perna do mesmo contrato).
     respondeCom(SUCESSO);
     const r = (await crmFindFreeSlots.handler(
       { event_type_slug: "c", dia: "2026-09-05" },
@@ -227,10 +193,6 @@ describe("crm_find_free_slots", () => {
   });
 
   it("⚠️ a recusa que sai é a do CLIENTE, nunca a do OPERADOR", async () => {
-    // DECISÃO 20, e é o teste mais importante deste arquivo. `motivoParaOperador`
-    // nomeia CAMPO e PESSOA; o modelo repassa o que recebe, e quem ouve é o paciente.
-    // Foi o defeito que gerou `lib/mcp/recusa-para-o-modelo.ts`, cujo cabeçalho conta
-    // o caso do "seu perfil atual é agent" chegando ao cliente final.
     respondeCom({
       ok: false,
       codigo: "jornada_mal_configurada",
@@ -247,10 +209,6 @@ describe("crm_find_free_slots", () => {
   });
 
   it("os dois sinais que a lista vazia esconde chegam ao MODELO", async () => {
-    // `publicou_horarios` distingue "não publiquei" de "não tenho vaga" (DECISÃO 1.1);
-    // `fuso_suposto` avisa que ninguém escolheu o fuso (DECISÃO 20.2). A IA OFERECE
-    // horário — se a marca ficasse só na tela, ela afirmaria com confiança um horário
-    // que ninguém confirmou.
     respondeCom({ ...SUCESSO, slots: [], publicouHorarios: false, fusoSuposto: true });
     const r = (await crmFindFreeSlots.handler({ event_type_slug: "c" }, ctx)) as {
       horarios: unknown[];
@@ -277,10 +235,6 @@ describe("crm_list_appointments", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("⚠️ 'não sei de quem' NÃO vira lista vazia — vira pergunta", async () => {
-    // O caso mais importante deste bloco. Lista vazia faria o modelo concluir e dizer
-    // ao cliente que ele não tem nada marcado, quando a verdade é que a chamada não
-    // tinha recorte. É o mesmo defeito da DECISÃO 1.1 num lugar novo: "não sei" e
-    // "não tem" chegando como a mesma resposta.
     vi.mocked(listaAgendamentos).mockResolvedValue({
       ok: false,
       codigo: "sem_alvo",
@@ -300,9 +254,6 @@ describe("crm_list_appointments", () => {
   });
 
   it("lead SEM compromisso devolve lista vazia — e aqui vazio é a resposta certa", async () => {
-    // Contraste com o caso acima, e é o que dá sentido a ele: quando o recorte EXISTE
-    // e não há nada, vazio é verdade. Sem este par, o teste de cima passaria mesmo se
-    // a tool recusasse tudo.
     vi.mocked(listaAgendamentos).mockResolvedValue({ ok: true, agendamentos: [] });
     const r = (await crmListAppointments.handler(
       { lead_id: "11111111-1111-4111-8111-111111111111" },
@@ -322,9 +273,6 @@ describe("crm_list_appointments", () => {
   });
 
   it("a situação vem do vocabulário do banco, não de literais inventados", async () => {
-    // Escrevi `scheduled|done|cancelled` no contrato antes de ler a fonte, e os três
-    // estavam errados. O shape usa `SITUACOES_DO_AGENDAMENTO`, então um valor fora dela
-    // é recusado pelo Zod antes de chegar ao handler.
     const shape = crmListAppointments.inputSchema;
     expect(() => shape.situacao.parse("no_show")).not.toThrow();
     expect(() => shape.situacao.parse("done")).toThrow();
@@ -336,9 +284,6 @@ describe("as escritas de agenda", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("⚠️ ApiError do handler vira RESPOSTA — exceção mataria o turno", async () => {
-    // O caso que dá nome a este bloco. Numa rota HTTP lançar é certo: o wrapper
-    // traduz em status. Numa ferramenta MCP a exceção sobe pela ponte e o assistente
-    // EMUDECE na frente do cliente, no meio de uma conversa sobre marcar consulta.
     vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockRejectedValue(
       new ApiError(409, "agenda_horario_indisponivel", undefined, "req-1", "slot tomado"),
@@ -370,9 +315,6 @@ describe("as escritas de agenda", () => {
   });
 
   it("CONTROLE: erro de INFRA sobe — a distinção é o ponto", async () => {
-    // Sem este caso, `semDerrubarOTurno` poderia engolir TUDO e o teste acima
-    // continuaria verde. Limite de negócio vira resposta; infra quebrada tem de
-    // subir, senão o worker acha que funcionou e a linha morre em silêncio.
     vi.mocked(handlers.alterarAgendamentoHandler).mockRejectedValue(new Error("conexão caiu"));
     await expect(
       crmRescheduleAppointment.handler(
@@ -437,9 +379,6 @@ describe("as escritas de agenda", () => {
   });
 
   it("a organização vem do CONTEXTO do agente, nunca do argumento", async () => {
-    // O handler recebe `organization_id` por parâmetro justamente para servir à tool,
-    // e pelo MCP o client é service-role: a RLS não filtra. Se isto vier do input, é
-    // vazamento entre organizações.
     vi.mocked(handlers.cancelarAgendamentoHandler).mockResolvedValue({ id: "a-1" });
     await crmCancelAppointment.handler(
       { appointment_id: "44444444-4444-4444-8444-444444444444", reason: "cliente pediu" },
@@ -467,16 +406,8 @@ describe('Meet no contrato do atendimento',()=>{
 });
 
 describe("guest_email nas ferramentas de marcação (#2062)", () => {
-  // `Meet no contrato` (acima) não limpa mocks — sem o beforeEach, a chamada do
-  // `crmBookAppointment` dele vazaria para o primeiro caso aqui e o contador de
-  // chamadas do handler viraria 2.
   beforeEach(() => vi.clearAllMocks());
 
-  /**
-   * Dublê com DUAS organizações, que respeita o filtro `organization_id`: é o que
-   * faz o caso "membro de outra empresa" medir alguma coisa. Uma consulta que
-   * esquecesse o filtro enxergaria a `org-2` e deixaria o e-mail dela passar.
-   */
   const MEMBROS: Record<string, Array<{ user_id: string; email: string; revoked_at: string | null }>> = {
     "org-1": [
       { user_id: "u-1", email: "Consultora@Empresa.com", revoked_at: null },

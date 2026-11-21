@@ -1,20 +1,3 @@
-/**
- * SALVAR O E-MAIL DE UM CONTATO — o defeito relatado, provado PELA TELA.
- *
- * O relato foi "não registra o número e email dele". A causa não era campo
- * faltando: `patchContactHandler` escrevia em `contacts.email_normalized`, que é
- * `GENERATED ALWAYS AS (lower(trim(email))) STORED`. O Postgres recusa qualquer
- * atribuição a coluna gerada (428C9) e **aborta o UPDATE inteiro** — então o
- * PATCH voltava 500 e nem o e-mail nem os outros campos do mesmo formulário
- * eram salvos.
- *
- * O invariante `colunas-geradas-nao-sao-escritas.test.ts` guarda a CLASSE do
- * defeito no código. Este spec guarda o que o usuário faz: abrir o contato,
- * clicar em Editar, digitar o e-mail e ver que ficou.
- *
- * Prova junto o que se perdia por tabela: o `email_normalized` continua correto
- * DEPOIS do conserto — o banco deriva a coluna sozinho, era só não escrever nela.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -68,18 +51,12 @@ test("o e-mail digitado na tela do contato fica salvo", async ({ page }) => {
     data: { display_name: NOME, source: "manual" },
   });
   expect(criado.status(), "não deu para criar o contato de teste").toBe(201);
-  // ⚠️ O corpo é `{ data: { contact: {...} } }`, não `{ data: {...} }`. Ler
-  // `data.id` devolve `undefined`, a navegação vira `/app/contacts/undefined` e
-  // a tela dá 404 — que se lê como bug do produto e é erro do teste.
   const corpo = (await criado.json()) as { data: { contact: { id: string } } };
   const contatoId = corpo.data.contact.id;
 
   await page.goto(`/app/contacts/${contatoId}`);
   await expect(page.getByText(NOME).first()).toBeVisible({ timeout: 20_000 });
 
-  // Controle: antes de salvar, o campo está vazio na ficha. Sem esta linha, um
-  // e-mail que já estivesse lá faria a asserção final passar sem que o PATCH
-  // tivesse funcionado.
   await expect(page.getByText(EMAIL)).toHaveCount(0);
 
   await page.getByRole("button", { name: /editar/i }).first().click();
@@ -101,10 +78,6 @@ test("o e-mail digitado na tela do contato fica salvo", async ({ page }) => {
   // A derivada que o código escrevia à mão: o banco a produziu sozinho.
   const lido = await page.request.get(`/api/v1/contacts/${contatoId}`);
   expect(lido.status()).toBe(200);
-  // ⚠️ O POST devolve `{data:{contact:{…}}}` e o GET devolve `{data:{…}}` — os
-  // dois contratos convivem hoje na mesma rota. Aceitar as duas formas aqui é
-  // deliberado: uniformizá-los é mudança de contrato público, e não é carona
-  // deste conserto. Registrado no handoff.
   const cru = (await lido.json()) as {
     data: { contact?: { email: string; email_normalized: string } } & {
       email?: string;
@@ -208,9 +181,6 @@ test("documento segue Portugal: CPF brasileiro não passa como NIF", async ({ pa
     await login(page);
     const dialogo = page.getByRole("dialog", { name: "New contact", exact: true });
     const documento = dialogo.getByLabel(/NIF/);
-    // O país foi gravado direto no banco, e os casos anteriores desta conta já
-    // aqueceram o snapshot da empresa no cache curto (#3696): ele chega à tela
-    // quando a entrada vence, não na recarga seguinte.
     await esperarEscritaDeFora(async () => {
       await page.goto("/app/contacts");
       await page.getByRole("button", { name: "New contact", exact: true }).click();

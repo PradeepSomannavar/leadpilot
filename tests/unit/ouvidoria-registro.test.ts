@@ -1,23 +1,3 @@
-/**
- * A OUVIDORIA REGISTRA, E O REGISTRO NÃO PASSA PELO FUNIL (#3611, fatia 1).
- *
- * Três garantias, e cada caso existe porque a sua ausência é um defeito que
- * ninguém veria na tela:
- *
- * 1. **Protocolo do SERVIDOR.** Um protocolo aceito do cliente é um número que
- *    a pessoa pode escolher — e escolher o número de outra manifestação. O
- *    caso que importa não é "sai um protocolo bonito", é o que ACONTECE quando
- *    alguém manda um: recusa, zero escrita.
- *
- * 2. **Sem card no funil.** É o controle central da issue. O dublê registra
- *    TODA escrita, então "registrar só escreve em `ouvidoria_manifestacoes`" é
- *    medido, não prometido: uma linha em `crm_leads` reprova o caso.
- *
- * 3. **Sem vazamento entre tenants.** A gravação roda com cliente de serviço (o
- *    canal não tem JWT), onde a RLS não separa nada: o predicado escrito à mão
- *    é a única cerca. O caso do contato de outra organização e o da leitura
- *    cruzada medem exatamente esse predicado — foi ele que a sabotagem removeu.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -49,10 +29,6 @@ beforeEach(() => {
   moduloLigado.mockResolvedValue(true);
 });
 
-// ---------------------------------------------------------------------------
-// 1. o protocolo
-// ---------------------------------------------------------------------------
-
 describe("gerarProtocolo — o número é do servidor", () => {
   it("segue OUV-AAAAMMDD-XXXXXXXX, com o dia em UTC", () => {
     const protocolo = gerarProtocolo(new Date("2026-10-28T23:30:00-03:00"), () =>
@@ -69,10 +45,6 @@ describe("gerarProtocolo — o número é do servidor", () => {
     expect(gerarProtocolo()).not.toBe(gerarProtocolo());
   });
 });
-
-// ---------------------------------------------------------------------------
-// 2. o registro
-// ---------------------------------------------------------------------------
 
 describe("registrarManifestacao — a linha nasce com protocolo do servidor", () => {
   it("grava a manifestação com protocolo gerado aqui, status recebida", async () => {
@@ -236,10 +208,6 @@ describe("registrarManifestacao — a linha nasce com protocolo do servidor", ()
     ).resolves.toEqual({ ok: false, erro: "erro_ao_gravar" });
   });
 });
-
-// ---------------------------------------------------------------------------
-// 3. a leitura
-// ---------------------------------------------------------------------------
 
 describe("lerManifestacao — a organização é a chave, sempre", () => {
   const MANIFESTACAO = {

@@ -2,27 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, sql, writeCountAs } from "./gov-helpers";
 
-/**
- * ISOLAMENTO DE `demandas` E `demanda_conversas` ENTRE ORGANIZAÇÕES, por JWT.
- *
- * As duas tabelas nasceram na 0136 com RLS ligada e policy de tenant, e estão em
- * `DEBITO_CONHECIDO` de `rls-completude-varredura.test.ts`: RLS ligada, nenhuma
- * prova de comportamento. A demanda carrega quem é o cliente (`contact_id`), o
- * que ele pediu (`assunto`), o que lhe foi prometido (`proximo_passo`) e o
- * desfecho — o dossiê do atendimento. As duas tabelas recebem CRUD inteiro de
- * `authenticated` pelo `ALTER DEFAULT PRIVILEGES` do baseline, então a única
- * coisa entre a organização A e o que o cliente da B pediu é a policy.
- *
- * Arquivo NOVO em vez de linha em `TABLES` de `rls-isolation.test.ts`, porque
- * `tests/invariants/` é congelado para edição. A consequência, declarada: as
- * duas tabelas seguem listadas em `DEBITO_CONHECIDO` até alguém com a
- * justificativa escrita movê-las para `PROVA_PROPRIA` citando este arquivo.
- *
- * Semeadas EXPLICITAMENTE, e não pelo efeito colateral do trigger de `messages`
- * da 0138: se o trigger mudar, o controle positivo continua medindo a RLS
- * destas tabelas em vez de virar zero por falta de linha.
- */
-
 // Namespace pela migration (0392), como manda meta-templates-rls.test.ts.
 const ORG_A = "0392aaaa-0000-4000-8000-000000000001";
 const ORG_B = "0392bbbb-0000-4000-8000-000000000002";

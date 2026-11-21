@@ -1,34 +1,3 @@
-/**
- * A RECUSA DA PROSPECÇÃO DIZ QUAL DAS DUAS FALTA — E ONDE MARCAR (issue #4118).
- *
- * ─── O defeito, medido na fonte ─────────────────────────────────────────────
- *
- * `validateConfig` (`lib/prospecting/store.ts`) cobria DUAS condições com UMA
- * frase: "Publique o agente com a ferramenta de mover negócios e acesso ao funil
- * escolhido."
- *
- *   1. `tool_ids` da versão PUBLICADA sem `crm_move_lead_stage` — na tela do
- *      agente, "Mover oportunidade de etapa";
- *   2. `pipeline_ids` da versão PUBLICADA sem o funil da campanha — na tela,
- *      "Em que negócios ele pode mexer".
- *
- * Quem ligou o pacote "Vender e mover o funil" inteiro continuou vendo a MESMA
- * frase e não tinha como saber qual das duas faltava, nem onde marcar (a
- * configuração mora em outra aba, "Organiza o sistema"), nem que o rascunho não
- * valia — a leitura é da versão publicada.
- *
- * ─── O que este arquivo vigia ───────────────────────────────────────────────
- *
- * 1. CADA CAUSA TEM FRASE PRÓPRIA, exercitada separadamente pela própria
- *    `validateConfig` (não só pela função que monta o texto): a da ferramenta
- *    nomeia "Mover oportunidade de etapa"; a do funil cita o funil PELO NOME.
- * 2. As DUAS juntas aparecem as duas — parar na primeira faria o operador
- *    publicar, tentar de novo e bater na segunda.
- * 3. O fecho fala da VERSÃO PUBLICADA — é ela que a campanha lê.
- * 4. O caminho feliz não ganha aviso nenhum, e outra organização não vê nada.
- * 5. O código de wire (`prospecting_agent_incompleto`) e `details.agent_id` vão
- *    junto: é com eles que a tela oferece o link direto do agente.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { ProspectingError } from "@/lib/prospecting/provider";
@@ -66,21 +35,10 @@ interface Cena {
   organizacao?: string;
 }
 
-/**
- * Dublê do `pg.PoolClient`: responde pelo TEXTO da consulta, como o banco faria.
- *
- * A ordem importa e é a mesma de `validateConfig`: agente publicado → funil (só
- * quando falta) → canal → roteador → etapas. Um dublê que respondesse qualquer
- * coisa esconderia justamente o defeito que este arquivo mede.
- */
 function banco(cena: Cena) {
   const consultas: { sql: string; params: unknown[] }[] = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     consultas.push({ sql, params });
-    // ANTES do ramo da versão publicada: a consulta dos membros do roteador
-    // passou a trazer o público do agente pelo MESMO select (#3722, fatia 2:
-    // `left join ai_agent_versions`), e respondida pelo ramo de baixo ela
-    // devolveria a linha do agente no lugar do membro.
     if (sql.includes("from ai_router_members")) {
       // O agente da campanha É membro do roteador: sem isto o caminho feliz para
       // numa recusa que não tem nada a ver com este teste.
@@ -159,9 +117,6 @@ describe("validateConfig — cada falta do agente tem a SUA frase", () => {
   });
 
   it("rascunho com a capacidade ligada e versão publicada antiga: continua recusando", async () => {
-    // O rascunho (que TEM a ferramenta e o funil) não é o que a campanha lê. O
-    // dublê devolve a linha publicada — sem a ferramenta — e a consulta só pode
-    // alcançar a versão publicada.
     const { db, consultas } = banco({ agente: { tool_ids: [], pipeline_ids: [] } });
     await expect(store.validateConfig(db, ORG, CONFIG as never)).rejects.toThrow(
       /published version/,

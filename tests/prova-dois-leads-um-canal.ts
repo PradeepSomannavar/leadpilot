@@ -1,22 +1,3 @@
-/**
- * MESMA ASSINATURA, DOIS LEADS — o experimento que não pode ser confundido.
- *
- * A taxa de entrega, medida em processos separados e intercalados no tempo, deu
- * 12/12 e 3/3 num lead que já existia e 0/3 num lead criado segundos antes —
- * inclusive com assinante SEM FILTRO, que deveria receber tudo. Só que isso
- * ainda são DUAS execuções: sobra a suspeita de que algo além do lead mudou.
- *
- * Aqui é uma assinatura só, sem filtro, e dois INSERTs no mesmo instante — um em
- * cada lead. Um único observador, uma única janela, uma única conexão. Se chegar
- * o do lead antigo e não chegar o do novo, a diferença é a LINHA, e não há mais
- * onde se esconder.
- *
- * O que se lê no quadro é o `lead_id` que veio dentro dele: contar quantos
- * chegaram diria "chegou 1 de 2" sem dizer QUAL, e os dois defeitos possíveis
- * têm o mesmo número.
- *
- * Run: npx tsx tests/prova-dois-leads-um-canal.ts
- */
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
@@ -53,10 +34,6 @@ async function main(): Promise<void> {
     .from("crm_leads")
     .insert({
       organization_id: ORG,
-      // O lead novo nasce no MESMO pipeline do antigo quando `MESMO_PIPELINE=1`.
-      // Os dois leads da primeira medição estavam em pipelines diferentes, e eu
-      // li a diferença como "novo vs antigo" sem ter olhado para isso. Enquanto
-      // as duas variáveis andarem juntas, a conclusão serve às duas.
       pipeline_id: process.env.MESMO_PIPELINE === "1" ? antigo.pipeline_id : PIPELINE,
       stage_id: process.env.MESMO_PIPELINE === "1" ? antigo.stage_id : STAGE,
       title: `QA-DOIS ${RUN}`,
@@ -110,12 +87,6 @@ async function main(): Promise<void> {
 
   await new Promise((r) => setTimeout(r, 9000));
 
-  // A PERGUNTA MAIS BURRA POR ÚLTIMO, e é a que eu deveria ter feito primeiro:
-  // a linha EXISTE? Um `insert` que um gatilho BEFORE suprime devolve sucesso ao
-  // cliente e não escreve nada — sem linha não há WAL, sem WAL não há realtime, e
-  // todo o meu inquérito sobre entrega estaria investigando um evento que nunca
-  // houve. Eu chequei o `error` do insert e tratei isso como prova de escrita;
-  // não é. Prova de escrita é ler de volta.
   const { data: gravadas } = await admin
     .from("crm_lead_activities")
     .select("lead_id")

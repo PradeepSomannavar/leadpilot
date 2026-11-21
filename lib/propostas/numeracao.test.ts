@@ -57,12 +57,6 @@ describe("alocarNumero", () => {
   });
 
   it("usa o ANO NO FUSO DA ORGANIZAÇÃO para chamar o contador, não o ano UTC (D8)", async () => {
-    // Instante fixo perto da virada: 2026-01-01T01:30:00Z ainda é 2025-12-31
-    // em America/Sao_Paulo (UTC-3) — o ano no fuso é 2025, não 2026.
-    // (O plano sugeria 2027-01-01T01:30Z esperando 2026 — mas 2026 é também o
-    // ano do relógio de hoje, e o código antigo (que ignora `agora`) passaria
-    // por acaso; com 2025 o teste distingue de verdade em qualquer ano.)
-    // mock organizations.timezone = "America/Sao_Paulo"
     const { admin, rpc } = mundo({ fuso: "America/Sao_Paulo" });
     const agora = new Date("2026-01-01T01:30:00Z");
     await alocarNumero(admin, { orgId: "org-1", propostaId: "prop-1", agora });

@@ -1,35 +1,3 @@
-/**
- * #374 — os guards têm de julgar o que o COMMIT introduz, não o conjunto que o
- * MERGE trouxe.
- *
- * A medição da issue (`git merge origin/main` numa branch de trabalho) é de
- * git de verdade e foi feita no shell, antes deste arquivo: o caminho
- * CONFLITUDO já passava, e o caminho LIMPO era o que ainda saía recusado — o
- * git chama `pre-merge-commit` antes de escrever o `MERGE_HEAD`, então as seis
- * referências de procedência do `freeze-invariants.sh` não tinham por onde
- * começar e a guarda falhava FECHADO sobre o que a `main` trouxe. Este arquivo
- * mede o CÁLCULO do alcance num repositório fixture montado à mão (sem um
- * `git merge` sequer): as entradas do cálculo são encenadas como o merge as
- * deixaria, e o que se mede é a decisão do guard.
- *
- * Os três casos, e por que os três juntos:
- *
- *   (a) o que a `main` já tem encenado como `A`/`M` não é autoria de quem
- *       commita — migration, invariante e `plan/features.json` trazidos pelo
- *       merge passam. Com a SABOTAGEM obrigatória: o guard de volta ao
- *       comportamento antigo (sem o sinal do outro lado) deixa o MESMO estado
- *       VERMELHO, sem o que o caso mediria "hook apagado".
- *   (b) a branch que CRIA migration com sequência já usada segue BARRADA — é a
- *       metade sem a qual o conserto seria "desligar o guard".
- *   (c) invariante novo da branch passa, e DELETAR invariante que a main tem segue
- *       barrado — o congelamento do diretório foi aposentado (fim do épico), e o que
- *       ficou é a proteção de deleção; a catraca não é bloqueio de tudo.
- *
- * Os dois guards de migration irmãos (`.agents/`, o do contribuidor, e
- * `loop/hooks/`, o do mantenedor) são medidos nos dois casos que lhes dizem
- * respeito: são cópias separadas com regras próprias, e uma delas consertada
- * não prova nada da outra.
- */
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
@@ -67,9 +35,6 @@ const temJq = (() => {
   }
 })();
 
-// isolamento de config: mesmo tripé dos testes de shell da pasta — um arquivo
-// VAZIO de verdade, porque tem runner em que git lê /dev/null e morre nele, e
-// nada aqui pode herdar `core.hooksPath` ou identidade de quem roda.
 const RAIZ = process.cwd();
 const HOME_FIXTURE = mkdtempSync(join(tmpdir(), "hooks-374-"));
 const GITCONFIG_VAZIO = join(HOME_FIXTURE, "gitconfig-vazio");
@@ -106,12 +71,6 @@ function rodar(dir: string, hook: string, env: Record<string, string> = {}): Sai
   }
 }
 
-/**
- * Um clone pequeno, sem rede e sem um `git merge` sequer: `main` tem uma
- * migration e um invariante, `origin/main` é um commit à frente que publica a
- * 0411 e REESCREVE o invariante, e `trabalho` saiu do ponto anterior com um
- * commit próprio que não encosta em nenhum dos dois.
- */
 function fixture(): { dir: string; ponta: string; base: string } {
   const dir = mkdtempSync(join(tmpdir(), "hooks-374-fx-"));
   dirAtuais.push(dir);
@@ -168,11 +127,6 @@ function trazERescreve(dir: string, caminho: string): void {
 const temMERGE_HEAD = (dir: string): boolean =>
   existsSync(join(dir, git(dir, "rev-parse", "--git-path", "MERGE_HEAD")));
 
-/**
- * SABOTAGEM: a régua da deleção desligada. `main_tem` passa a responder sempre
- * "a main não tem", que é o estado de um hook que só conta linhas de `D` sem
- * julgar contra a ponta da main — o furo que o caso D mede.
- */
 function guardSaboutado(): string {
   const fonte = readFileSync(join(RAIZ, INVARIANTES), "utf-8");
   const sabotado = fonte.replace(
@@ -219,10 +173,6 @@ describe("hooks não acusam o MERGE da main (#374)", () => {
     const { dir } = fixture();
     trazERescreve(dir, INV);
 
-    // premissa de medição: o índice traz a versão da main. Até a aposentadoria este era
-    // o falso positivo do #374 — sem `MERGE_HEAD` e sem o sinal da rota o guard falhava
-    // FECHADO sobre o que a main trouxe. Hoje não há o que julgar: `M` saiu do hook, e
-    // passa com o estado encenado, sem sinal nenhum e sem a válvula.
     expect(git(dir, "diff", "--cached", "--name-status", "--", INV)).toContain(`M\t${INV}`);
 
     expect(rodar(dir, INVARIANTES).rc).toBe(0);
@@ -248,14 +198,6 @@ describe("hooks não acusam o MERGE da main (#374)", () => {
     },
   );
 
-  /**
-   * O sinal do outro lado é FORJÁVEL: `GITHEAD_*` é variável de ambiente e
-   * `.git/MERGE_HEAD` se escreve à mão. Um commit COMUM, numa branch em dia com a
-   * main, volta o plano à versão de um ANCESTRAL da main (apaga a feature "b") e
-   * aponta o sinal para esse ancestral. Sem as condições (d) índice == ponta da
-   * main e (e) HEAD == merge-base, as duas rotas saíam 0 (medido; a do
-   * MERGE_HEAD já saía 0 na main antes do #374).
-   */
   for (const rota of ["GITHEAD_<ancestral> forjado", "MERGE_HEAD escrito à mão"]) {
     it.skipIf(!temJq)(`(d) plano voltado a um ancestral da main com ${rota} continua BARRADO`, () => {
       const { dir, ponta, base } = fixture();
@@ -323,10 +265,6 @@ describe("hooks não acusam o MERGE da main (#374)", () => {
     expect(rodar(dir, MIG_MANTENEDOR).rc).toBe(0);
   });
 
-  // A descrição saiu do MANIFEST.md para o próprio .sql (`-- manifest: ...`): o
-  // MANIFEST era o arquivo que todo PR com migration tocava, e o GitHub ignora o
-  // merge=union. O .sql é GRANDE de propósito: com `pipefail`, um `grep -q` fecha
-  // o cano antes de o `git show` terminar e a descrição presente lê como ausente.
   it("(e) descrição no cabeçalho do .sql passa SEM tocar o MANIFEST, nos dois guards", () => {
     const { dir } = fixture();
     const corpo = "select 5;\n".repeat(50_000);

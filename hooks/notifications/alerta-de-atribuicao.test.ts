@@ -1,31 +1,3 @@
-/**
- * "LEAD ATRIBUÍDO A VOCÊ" SÓ QUANDO O RESPONSÁVEL MUDA — ISSUE #3040.
- *
- * O defeito (1.84.0): cada mensagem enviada pelo vendedor num negócio do qual
- * ele JÁ é responsável gerava a notificação, uma por mensagem. O `old` do
- * UPDATE do Realtime (`postgres_changes`) traz apenas a chave primária enquanto
- * a tabela não tem `REPLICA IDENTITY FULL` — `crm_leads` não tem nenhuma no
- * baseline —, então `ownerAntes` era sempre `null` e QUALQUER UPDATE passava no
- * teste `owner !== ownerAntes`. Com o `#2958` cada resposta carimba
- * `last_activity_at`, e o carimbo virou notificação.
- *
- * A prova é pela FUNÇÃO que decide a notificação (`../aviso-de-negocio.ts`,
- * extraída do hook para ser medível sem DOM) e pelo HOOK real alimentado pelo
- * canal do Realtime — os dois níveis, porque a regra certa com o hook
- * alimentando o histórico errado continuaria notificando a cada mensagem.
- *
- * ─── A outra ponta: #3224 ───────────────────────────────────────────────────
- *
- * Sem histórico a memória calava, e o PRIMEIRO evento de um negócio — a
- * atribuição num negócio parado, a aba logo após recarregar, A→B com a
- * visibilidade padrão — justamente por isso não saía. O hook passou a
- * perguntar ao BANCO (`./eventos-do-negocio.ts` + `avisosDoBanco`), casando o
- * evento da transação com o `updated_at` do UPDATE. Os casos deles estão no
- * bloco final deste arquivo, e os da #3040 seguem intactos: histórico conhecido
- * decide sem consultar, e evento de outra transação não vira aviso.
- *
- * Roda com: npx vitest run hooks/notifications/alerta-de-atribuicao.test.ts
- */
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -260,9 +232,6 @@ describe("o hook real, alimentado pelo canal do Realtime", () => {
   });
 
   it("ganho e perdido só quando o status muda de verdade, e o primeiro evento fica quieto", () => {
-    // Primeiro evento do negócio já ganho: sem histórico, não notifica — e
-    // sem `updated_at` nesta fixture não há transação a perguntar ao banco
-    // (o caminho dele está no bloco #3224, abaixo).
     aoAtualizarNegocio(eventoUpdate(negocio({ owner_user_id: VENDEDOR, status: "won" }), { id: "lead-1" }));
     expect(entregarAvisoFalso).not.toHaveBeenCalled();
     // Update irrelevante com o status já ganho: continua quieto.
@@ -308,9 +277,6 @@ describe("o hook pergunta ao banco quando a sessão nunca viu o negócio (#3224)
 
   it("(A) negócio nunca visto: a atribuição sai pelo banco — e sai uma vez só", async () => {
     eventosDoBancoFalso.mockResolvedValue([eventoDoBanco()]);
-    // O formato medido em produção: `old` só com a PK (sem REPLICA IDENTITY
-    // FULL) e memória vazia — o primeiro UPDATE que a aba recebe já é a
-    // atribuição, e hoje isso ficava calado.
     const atribuicao = eventoUpdate(negocio({ owner_user_id: VENDEDOR, updated_at: CARIMBO }), { id: "lead-1" });
     aoAtualizarNegocio(atribuicao);
     await vi.waitFor(() => expect(entregarAvisoFalso).toHaveBeenCalledTimes(1));

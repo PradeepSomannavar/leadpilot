@@ -3,19 +3,6 @@ import { describe, expect, it } from "vitest";
 import { rodarLoopDaFila } from "@/lib/agent-engine/queue/loop";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
-/**
- * (e) O TESTE DE FIO DO RECUO DA FILA (#3878, sugestão 1) — relógio dublado.
- *
- * A conta pura está provada em `lib/agent-engine/queue/recuo.test.ts`. Aqui o
- * que se prova é o CALL SITE: o MESMO laço, com o MESMO relógio, fazendo menos
- * perguntas ao banco quando a fila está vazia e EXATAMENTE as mesmas quando há
- * trabalho agendado. Um teste só da aritmética ficaria verde com o laço
- * ignorando o teto — e é o laço que gasta a cota.
- *
- * Sem `vi.useFakeTimers`: a soneca é injetada e o tempo é o do teste (ver o
- * cabeçalho de `tests/unit/queue-loop.test.ts`).
- */
-
 const HORIZONTE_MS = 600_000;
 const BASE_MS = 2_000;
 const TETO_MS = 60_000;
@@ -25,11 +12,6 @@ function logMudo(): Logger {
   return { info: noop, warn: noop, error: noop, debug: noop } as unknown as Logger;
 }
 
-/**
- * Roda o laço por `HORIZONTE_MS` de tempo VIRTUAL. `respostaDoRelogio` recebe
- * o número da consulta (0-based) e devolve o que o banco diria: `null` = fila
- * vazia, número = ms até o próximo job.
- */
 async function bancada(opcoes: {
   respostaDoRelogio: (consulta: number) => number | null;
   tetoMs?: number | undefined;
@@ -79,9 +61,6 @@ describe("(e) laço da fila com relógio dublado — o recuo economiza consulta 
   });
 
   it("com trabalho agendado, o laço faz EXATAMENTE as mesmas consultas do ritmo de hoje", async () => {
-    // Job vencendo em 60 s: o laço acorda no vencimento limitado pelo piso, então
-    // o teto não entra — é o item 5 do pedido: o backoff só existe enquanto nada
-    // aparece.
     const semTeto = await bancada({ respostaDoRelogio: () => 60_000 });
     const comTeto = await bancada({ respostaDoRelogio: () => 60_000, tetoMs: TETO_MS });
 

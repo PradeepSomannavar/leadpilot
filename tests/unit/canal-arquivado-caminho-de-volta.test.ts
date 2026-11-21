@@ -1,26 +1,3 @@
-/**
- * O canal ARQUIVADO nos três caminhos que o religam — e o caminho de volta.
- *
- * A etapa anterior ensinou o sistema inteiro a ignorar canal arquivado: o
- * webhook descarta, o ingest não cria conversa, os seletores não oferecem e o
- * envio recusa. Só que ninguém ensinou o contrário — `grep "archived_at: null"`
- * voltava vazio no repo todo. O efeito é o pior estado possível: quem reconecta
- * escreve status, credencial e número, a tela diz "conectado", e o canal segue
- * arquivado, invisível e mudo.
- *
- * Aqui os três caminhos que resolvem uma sessão para RELIGAR são dirigidos de
- * verdade (handler real, dublê que aplica os filtros e guarda o estado), cada um
- * com o desfecho que lhe cabe:
- *   - canal oficial → RESSUSCITA (a credencial nova chegou validada);
- *   - reconectar por QR → RECUSA (subir a sessão devolveria um canal surdo, e não
- *     há o que reconectar: o aparelho já foi deslogado);
- *   - onboarding → RESSUSCITA (o nome da sessão é derivado do org e nunca muda;
- *     recusar fecharia o onboarding para sempre).
- *
- * O dublê simula também o clone que subiu o código sem a migration 0106: lá a
- * coluna não existe, e um caminho de volta que a exigisse quebraria a reconexão
- * inteira — por um motivo que nem existe naquele banco.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -83,12 +60,6 @@ interface Registro {
 
 interface DbOpts {
   sessions?: Linha[];
-  /**
-   * Clone que subiu o código sem a migration 0106. Qualquer consulta que NOMEIE
-   * `archived_at` falha — no filtro/select com o 42703 do Postgres, no corpo de
-   * uma escrita com o PGRST204 do PostgREST, que resolve as colunas do corpo
-   * contra o schema cache antes de montar o UPDATE.
-   */
   semColunaArquivada?: boolean;
   /** Erro do banco na n-ésima escrita (1-based), como o PostgREST devolveria. */
   writeError?: (n: number) => { code?: string; message: string } | null;
@@ -383,11 +354,6 @@ describe("POST /api/v1/channels/official — reconectar é ressuscitar", () => {
     expect(patchDe(db, 1)).toEqual({ meta_connection_origin: "token_manual" });
   });
 
-  /**
-   * ⭐ Um caminho de volta que EXIGISSE a coluna trocaria um defeito por outro
-   * pior: o clone sem a 0100 pararia de conectar o canal oficial — e lá nada
-   * está arquivado, então a coluna nem faria falta.
-   */
   it("clone sem a migration 0106: a conexão FUNCIONA, repetindo sem a coluna", async () => {
     authOk();
     const db = makeDb({
@@ -544,13 +510,6 @@ describe("POST /api/v1/channel-sessions/[id]/reconnect — canal excluído não 
     expect(waha.startSession).toHaveBeenCalledWith(NOME_SESSAO);
   });
 
-  /**
-   * ⭐ O canal OFICIAL não tem sessão no transporte (`waha_session_name` NULL por
-   * CHECK). O tipo aqui afirmava `string` por cast, e o `null` seguia inteiro
-   * até a URL: `POST /api/sessions/null/stop`. O erro que voltava era do
-   * transporte, então a tela culpava o serviço de WhatsApp por uma pergunta que
-   * nunca fez sentido fazer.
-   */
   it("⭐ canal OFICIAL → 422, e o transporte não é acionado com `null` no lugar do nome", async () => {
     authOk();
     const db = makeDb({ sessions: [canalOficial()] });
@@ -565,10 +524,6 @@ describe("POST /api/v1/channel-sessions/[id]/reconnect — canal excluído não 
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * O nome de 69 caracteres da 0228/0230. O WAHA recusa `name` acima de 54, e
-   * reconectar com ele pedia 400 três vezes (stop, logout, start).
-   */
   const NOME_LONGO = `org_${ORG.replaceAll("-", "")}_${CANAL.replaceAll("-", "")}`;
 
   it("⭐ nome fora do teto num canal que NUNCA pareou é curado e o transporte recebe o nome novo", () => {
@@ -591,12 +546,6 @@ describe("POST /api/v1/channel-sessions/[id]/reconnect — canal excluído não 
     expect(waha.stopSession).not.toHaveBeenCalledWith(NOME_LONGO);
   });
 
-  /**
-   * ⭐ O caso que uma guarda só por `status` perderia. Este canal PAREOU (tem
-   * `phone_number`) e está parado. O WAHA guarda a credencial em
-   * `/app/.sessions/<name>`: renomear aqui aponta o CRM para uma sessão que não
-   * existe e abandona a que existe — o número some e só volta com QR novo.
-   */
   it("⭐ canal PAREADO e parado com nome de 69: recusa, não renomeia, não toca o transporte", async () => {
     authOk();
     const db = makeDb({ sessions: [canalQr({ status: "STOPPED", waha_session_name: NOME_LONGO })] });
@@ -725,9 +674,6 @@ describe("GET /api/v1/channel-sessions/[id]/qr — o QR é o ato de religar", ()
     const { GET } = await import("@/app/api/v1/channel-sessions/[id]/qr/route");
     const res = await GET(req(), ctx());
 
-    // Ele não tem QR por natureza — e o 404 que o transporte devolveria para
-    // `null` é indistinguível de "o QR ainda não ficou pronto", que é o estado
-    // em que a tela fica insistindo.
     expect(res.status).toBe(409);
     expect(res.headers.get("x-channel-state")).toBe("no-session");
     expect(chamou).not.toHaveBeenCalled();
@@ -751,18 +697,6 @@ describe("GET /api/v1/channel-sessions/[id]/qr — o QR é o ato de religar", ()
   });
 });
 
-/**
- * ⭐ OS DOIS CAMINHOS DE VOLTA, NA MESMA RÉGUA.
- *
- * `channel.reactivated` nasceu com o texto "reconexão do canal oficial, retomada
- * do pareamento" — e por um tempo valeu só para o primeiro: o oficial auditava
- * porque o handler lembrou, o onboarding ressuscitava calado. Um caso por rota
- * não pega isso; a régua precisa ser a MESMA lista percorrida duas vezes, senão
- * o caminho que ninguém escreveu continua sendo o que ninguém cobre.
- *
- * A tabela é a fonte: caminho novo que ressuscite entra aqui, e enquanto não
- * entrar, quem apagar a auditoria de QUALQUER um dos dois vê vermelho.
- */
 describe("toda ressurreição é auditada — nenhuma nasce muda", () => {
   const CAMINHOS = [
     {
@@ -861,9 +795,6 @@ describe("reactivateChannelSession — o desarquivamento mora num lugar só", ()
     const client = await createClient();
     const r = await reactivateChannelSession(
       client,
-      // Clone sem a 0100: o chamador leu pelo fallback e não tem o estado
-      // anterior. Nada está arquivado lá, então nada ressuscita — e o evento
-      // que não descreve nada não é emitido.
       { organizationId: ORG, channelSessionId: CANAL, archivedAt: undefined },
       { status: "WORKING" },
       ator,
@@ -876,11 +807,6 @@ describe("reactivateChannelSession — o desarquivamento mora num lugar só", ()
     expect(audit).not.toHaveBeenCalled();
   });
 
-  /**
-   * ⭐ Auditoria de uma volta que o banco NEGOU seria pior que auditoria
-   * nenhuma: quem investiga um canal mudo acharia o momento em que ele "voltou"
-   * e pararia de procurar.
-   */
   it("erro que NÃO é coluna ausente sobe — não vira sucesso silencioso nem evento", async () => {
     makeDb({
       sessions: [canalQr({ archived_at: ARQUIVADO_EM })],
@@ -900,15 +826,6 @@ describe("reactivateChannelSession — o desarquivamento mora num lugar só", ()
   });
 });
 
-/**
- * A última resolução operacional que ainda enxergava canal excluído.
- *
- * O GET desta mesma rota já filtrava (a tela some com a conexão excluída), e o
- * PUT continuava aceitando gravar teto diário e knobs de anti-ban nela. O
- * desfecho não é só inútil: é configuração viva pendurada num canal que não
- * envia mais, esperando confundir quem for investigar o próximo envio que não
- * saiu — e, se o canal um dia voltar, os limites de outra época voltam com ele.
- */
 describe("PUT /api/v1/ai/pacing — knobs não se gravam em canal excluído", () => {
   const put = (corpo: Record<string, unknown>) =>
     new NextRequest("http://localhost/api/v1/ai/pacing", {
@@ -948,9 +865,6 @@ describe("metaSessionForOrg — a tela de templates não fala por um canal exclu
   it("⭐ canal oficial ARQUIVADO não é a sessão oficial da org", async () => {
     makeDb({ sessions: [canalOficial({ archived_at: ARQUIVADO_EM, meta_waba_id: WABA })] });
     const { metaSessionForOrg } = await import("@/lib/channels/meta/session");
-    // Sem isto a tela seguia nomeando a WABA do canal excluído e o botão de
-    // sincronizar continuava puxando templates dela: o token do env não foi
-    // revogado junto com o da linha, então a chamada ia mesmo.
     expect(await metaSessionForOrg(ORG)).toBeNull();
   });
 
@@ -967,19 +881,6 @@ describe("metaSessionForOrg — a tela de templates não fala por um canal exclu
   });
 });
 
-/**
- * A PORTA DE ENTRADA da plataforma, e a única das irmãs que ninguém guardava.
- *
- * `metaSessionByWebhookToken` é quem decide se uma entrega da Meta vira contato,
- * conversa e mensagem. O filtro de arquivado existe nela desde a etapa anterior —
- * e a suíte inteira (1972 casos) passava com ele apagado. Filtro sem teste é
- * filtro que o próximo "cleanup" leva, e a perda é silenciosa: mensagem entrando
- * num canal que o operador excluiu, num inbox onde ele nem consegue responder.
- *
- * A rotação do `webhook_path_token` no arquivamento mata a URL ANTIGA; o que
- * impede a URL NOVA (que está na própria linha arquivada) de funcionar é este
- * filtro, e mais nada.
- */
 describe("metaSessionByWebhookToken — a entrega da plataforma para no canal excluído", () => {
   const TOKEN = "tok-de-webhook-longo";
 

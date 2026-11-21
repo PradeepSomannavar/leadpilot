@@ -1,21 +1,3 @@
-/**
- * "ORGANIZAÇÃO OPERANTE" TEM UMA RÉGUA SÓ — `lib/organizacao/operante.ts`.
- *
- * O predicado é `status = 'active'`. Toda DECISÃO sobre operar (redirect, fail,
- * return de gate, `if` que desvia, filtro de seleção por status de org) passa
- * por `ehOperante`/`idsDeOrgsParadas`/`assertOrgOperante` ou pela função SQL
- * `fn_org_operante`. Comparar o status da org com um literal é a segunda régua
- * nascendo: foi assim que as campanhas filtravam só `'suspended'` e deixavam
- * passar a org redigida.
- *
- * Mede AST, não texto: a prosa do repositório cita `status === 'active'` em
- * comentário o tempo todo, e SQL em string (outra tabela, ex.:
- * `lib/agent-engine/agent/org-memory.ts`) não é decisão desta régua.
- *
- * Fora do escopo, de propósito: exibição (JSX, badge) e o painel da plataforma
- * (`app/admin/**`, `app/api/v1/admin/**`), que decide TRANSIÇÃO de estado — ela
- * mora em `fn_suspender_organizacao`/`fn_reativar_organizacao`.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

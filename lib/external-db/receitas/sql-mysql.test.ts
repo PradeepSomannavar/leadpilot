@@ -1,8 +1,3 @@
-/**
- * Teste unitário de `quotarIdentificadorMysql` e `escaparLikeMysql`,
- * agora num arquivo só (lib/external-db/receitas/sql-mysql.ts) para ser
- * reutilizado por todas as famílias de receitas.
- */
 import { describe, expect, it } from "vitest";
 
 import { quotarIdentificadorMysql, escaparLikeMysql } from "./sql-mysql";

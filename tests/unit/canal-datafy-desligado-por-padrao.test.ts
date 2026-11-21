@@ -19,14 +19,6 @@ import {
 } from "@/lib/channels/inbound";
 import { ingestMetaInbound } from "@/lib/channels/meta/ingest";
 
-/**
- * O CANAL DATAFY NASCE DESLIGADO (decisão do dono, doc 54, opção b).
- *
- * "Quem não liga não vê nada": nem aba, nem rota, nem webhook aceitando, nem
- * envio. A aba e a rota estão provadas no teste da rota e no `ConexoesShell`;
- * aqui fica a regra do interruptor e a ENTRADA, que é onde um canal desligado
- * mais dói se vazar — mensagem forjada chegando na caixa de quem nem usa o canal.
- */
 const ORIGINAL = process.env.DATAFY_ENABLED;
 afterEach(() => {
   if (ORIGINAL === undefined) delete process.env.DATAFY_ENABLED;

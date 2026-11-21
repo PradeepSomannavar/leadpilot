@@ -1,14 +1,4 @@
 // @vitest-environment node
-/**
- * O dialeto Asaas do dublê do e2e (tests/e2e/fixtures/provedor-de-cobranca-asaas.ts,
- * em /v3 do MESMO servidor do dublê da Stripe) e o adaptador Asaas de produção
- * falam a MESMA língua. Molde: cobranca-duble-fala-a-lingua-do-adaptador.test.ts.
- * Sem este arquivo, a spec do e2e poderia ficar verde com um dublê que aceita o
- * que o Asaas recusa, ou vermelha por uma forma inventada.
- *
- * Os eventos e as regras de data vêm da SPEC (§6.2), escritos aqui, e não do
- * adaptador: importar a lista dele faria a comparação passar sempre.
- */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 

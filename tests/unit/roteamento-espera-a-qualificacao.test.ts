@@ -1,24 +1,3 @@
-/**
- * #3966 — A FILA PODE ESPERAR A IA QUALIFICAR (regra pura + a leitura que a alimenta).
- *
- * O defeito, medido por @webtecnica no #4238: com rodízio/carga,
- * `trg_conversation_routing_requested` emite o pedido NO NASCIMENTO e
- * `decideRouting` não perguntava se havia agente de IA atendendo nem se a
- * qualificação terminou. A entrega grava `assignee_kind='user'` e o gate cala o
- * agente (`conversa_de_humano`) — a fila desligava a IA que deveria qualificar.
- *
- * A espera é OPÇÃO DO NÚMERO, desligada de fábrica, com prazo máximo (decisão do
- * dono no doc 311). Este arquivo prova, sem banco:
- *
- *   1. NOS DOIS SENTIDOS: sem a espera pedida, a decisão é a de sempre em todos
- *      os modos; com ela, rodízio e carga guardam o pedido até o prazo;
- *   2. o destino padrão do número ("direto para uma pessoa", #2331) e o modo
- *      manual NÃO esperam, com ou sem a opção;
- *   3. o prazo conta de quando a espera começou, vence, e o aviso sai uma vez;
- *   4. a leitura que responde "há IA atendendo?" usa a régua do MOTOR
- *      (`resolverAgenteDaConversa`) e falha ABERTA quando não consegue ler;
- *   5. a borda da rota aceita o prazo só dentro da faixa, e omitir não desliga.
- */
 import { describe, expect, it } from "vitest";
 
 import { decideRouting, type RoutingCandidate } from "@/lib/routing/decide";

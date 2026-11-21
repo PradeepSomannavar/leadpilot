@@ -1,35 +1,3 @@
-/**
- * A TELA CONTRA O `syncPushSubscription` DE VERDADE — SEM DUBLÊ DA INSCRIÇÃO.
- *
- * ## Por que este arquivo existe, e o que ele acrescenta ao `_client.test.tsx`
- *
- * `_client.test.tsx` dubla o `syncPushSubscription` e mede a DECISÃO da tela:
- * qual frase, e se o interruptor volta a desligar. Isso é necessário e não é
- * suficiente — dublê não prova que o caminho real DEVOLVE aquele motivo. Quem
- * mede os caminhos de retorno é `lib/notifications/push_client.test.ts`.
- *
- * Aqui não há dublê: a inscrição é a de produção, e o que se dubla é só o que
- * compõe o CENÁRIO — a permissão do navegador (`Notification`), o
- * `navigator.serviceWorker` e o `fetch`. É a medida que o mantenedor pediu
- * (issue #3164): "quando o navegador não registra o service worker, ou quando a
- * instalação não tem o par VAPID, o interruptor de Push fica ligado e nenhuma
- * notificação chega, sem aviso".
- *
- * ## O defeito, medido no caminho inteiro
- *
- * `syncPushSubscription` devolvia `ignorado` sem motivo; `_client.tsx` só
- * revertia o interruptor em `recusado`/`sem_rede`. Sem service worker e sem
- * VAPID são exatamente dois caminhos que caem no `ignorado` — e nos dois o
- * interruptor ficava ligado, sem uma palavra na tela. Ver o caso por caminho.
- *
- * ## E por que, nesses dois, o interruptor CONTINUA ligado (#3157)
- *
- * O interruptor também libera o aviso na bandeja com a aba ABERTA
- * (`lib/notifications/emit.ts`), que não depende de VAPID nem de inscrição.
- * Desligá-lo por falta de chaves mataria um aviso que funciona — a decisão
- * registrada em `page.tsx` ("O INTERRUPTOR CONTINUA LIGÁVEL DE PROPÓSITO").
- * Sem VAPID quem fala é o cartão da página; sem service worker, a frase daqui.
- */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -139,9 +107,6 @@ describe("sem inscrição, a tela diz a causa sem tirar o aviso com a aba aberta
     ).toBe(false);
   });
 
-  // ⚠️ O estado de todo primeiro deploy. Com o interruptor desligando aqui, a
-  // instalação sem chaves não conseguia manter o Push de mensagem ligado — e
-  // junto ia o aviso com a aba aberta, que funciona sem VAPID (#3157).
   it("instalação sem o par VAPID: o interruptor continua ligado e o cliente não repete o cartão da página", async () => {
     comServiceWorker(inscricaoValida());
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));

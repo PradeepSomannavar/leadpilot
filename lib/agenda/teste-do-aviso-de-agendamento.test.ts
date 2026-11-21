@@ -93,9 +93,6 @@ describe("'Enviar teste' do aviso de agendamento manda também para o grupo (iss
   });
 
   it("o jitter sorteado de novo a cada consulta não derruba o grupo: espera até liberar, sem furar o espaçamento", async () => {
-    // A regra de produção, com o rng mudando entre as consultas: a 1ª manda
-    // esperar 1.280 ms, a 2ª (já em +1.280) sorteia +1.920 e recusa de novo,
-    // a 3ª (em +1.920) libera. Com uma tentativa só, o grupo voltava "espacamento".
     const { deps, enviados, esperar } = cenario();
     const sorteios = [0.1, 0.9, 0.5];
     let ultimoEnvio: Date | null = null;

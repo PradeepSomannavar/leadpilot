@@ -2,11 +2,6 @@ import { execFile } from "node:child_process";
 
 const LIMITE_DO_STDERR = 2000;
 
-/**
- * Sem isto a falha no CI só dizia "falhou", e a causa (que o filho escreve no
- * stderr) morria com o processo. Corta pelo FIM (a mensagem final do filho fica
- * por último) e redige o que tem forma de credencial antes de ir ao log público.
- */
 export function diagnosticoDoFilho(
   erro: { code?: unknown; signal?: unknown; killed?: unknown },
   stderr: string,

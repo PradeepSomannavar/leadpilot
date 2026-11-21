@@ -1,25 +1,3 @@
-/**
- * IMPORTAR BLUEPRINT DE RESPOSTAS RÁPIDAS (migration 9091, #1995) — A FUNÇÃO NO
- * POSTGRES DE VERDADE, COM OS PAPÉIS DE VERDADE.
- *
- * `fn_importar_blueprint_de_respostas_rapidas` é `security invoker`: quem
- * decide quem grava onde é a RLS `message_templates_write`, não a função. O
- * teste da rota usa um fake da RPC e não alcança nada disso; este arquivo
- * chama a função com o JWT de cada papel, no baseline que o self-host aplica.
- *
- * O que fica provado, um caso por afirmação:
- *
- *   - manager aplica na própria organização: linhas compartilhadas, ordem do
- *     array, mídia vazia, e `created_by_user_id` = quem importou;
- *   - o item sem corpo (áudio) não grava linha;
- *   - a segunda chamada devolve `aplicado: false` e não duplica;
- *   - agent é recusado pela RLS, com zero linhas;
- *   - manager da A com `p_org` da B é recusado, com zero linhas na B;
- *   - `anon` não tem EXECUTE;
- *   - DUAS CONEXÕES simultâneas: a segunda ESPERA a trava (medido em
- *     `pg_stat_activity`), vê a organização preenchida e devolve
- *     `aplicado: false` — a organização fica com uma cópia, não duas.
- */
 import { spawn } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -188,9 +166,6 @@ describe("9091 — duas conexões ao mesmo tempo", () => {
     ).toBe(true);
 
     const segunda = sessao("blueprint-segunda", como(MANAGER, chamada(ORG_CORRIDA)));
-    // A prova de que houve disputa: a segunda está PARADA na trava consultiva
-    // enquanto a primeira não terminou — sem isto, um "aplicado=false" poderia
-    // ser só a segunda chegando depois do commit.
     expect(
       await ate(`
         select count(*) from pg_stat_activity

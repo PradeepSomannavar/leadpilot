@@ -1,15 +1,3 @@
-/**
- * POR QUE O INBOX ÀS VEZES SE RECUPERA — a investigação antes de pendurar a rede.
- *
- * Hipótese, lida no código: existe REDUNDÂNCIA CRUZADA não declarada. São DOIS
- * canais, e o de `messages` invalida `["conversations"]` além de `["messages"]`.
- * Então a lista de conversas tem DOIS caminhos para se atualizar — e o segundo
- * só existe quando há uma conversa ABERTA (`useMessagesRealtime` fica desligado
- * sem `conversationId`).
- *
- * Se for isso, "às vezes recupera" não é intermitência: é DOIS ESTADOS
- * DIFERENTES do produto sendo medidos como se fossem um.
- */
 
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -62,9 +50,6 @@ async function main(): Promise<void> {
 
   // O CAMINHO CRUZADO: uma MENSAGEM nova atualiza a LISTA DE CONVERSAS?
   const antes = (await page.locator("body").textContent())?.length ?? 0;
-  // Passa pelo MESMO escritor que o ingest usa — ver `mensagemDeSonda`. Inserir
-  // direto pularia o carimbo da conversa e a próxima medição leria, na tela, um
-  // defeito que a sonda acabou de plantar.
   const plantada = await mensagemDeSonda(admin, {
     organizationId: ORG,
     conversationId: c.id,

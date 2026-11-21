@@ -1,22 +1,3 @@
-/**
- * O RASTRO DO PÚBLICO NO TURNO (#3722) — "quem foi considerado e por que
- * ganhou/perdeu", no caminho de resolução do turno.
- *
- * A régua (`publico-do-gatilho.ts`) e a escolha (`agent-config.ts`) provam
- * QUEM atende. O que este arquivo prova é o que o operador tem na mão quando
- * pergunta "por que o agente de vendas não respondeu?": a resolução do turno
- * carrega o rastro da seleção (`rastroDoPublico`) e o registra UMA vez no log
- * do turno, com a fila inteira — cada candidato, sua posição, se declarou
- * público, e a regra que o liberou ou barrou.
- *
- * O log é o artefato: quem recebe a reclamação não abre o banco. Por isso a
- * asserção é sobre os CAMPOS do log, não sobre uma mensagem solta — um
- * `log.info('público')` sem a fila dentro passaria num teste de substring e
- * não serviria para nada.
- *
- * E o silêncio é preservado: número onde NINGUÉM declarou público não ganha
- * linha nova no log do turno (quem não usa o recurso não paga nem uma linha).
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import { resolveTurnAgent } from '@/lib/agent-engine/agent/resolve-turn-agent';
@@ -179,19 +160,6 @@ describe('rastro do público na resolução do turno (#3722)', () => {
   });
 });
 
-/* ═══════════════════════════════════════════════════════════════════════════
- * FATIA 2 (#3722) — o público do agente chega ao ROTEADOR.
- *
- * A escolha do agente do número já respeita o público desde a fatia 1. O que
- * estes casos medem é o ROTEADOR: o membro que não atende aquele contato não
- * pode nem ser OFERECIDO ao classificador (Jev e IA de sempre), o fallback
- * barrado não assume, e o agente grudado perde a vez quando deixa de ser
- * elegível.
- *
- * A régua é a MESMA (`publico-do-gatilho.ts`): aqui não há segunda cópia do
- * predicado, só a aplicação dele antes de montar a pergunta.
- * ═══════════════════════════════════════════════════════════════════════════ */
-
 /** Público com as seis listas vazias — cada caso preenche só o que mede. */
 function publicoCom(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
   return {
@@ -205,14 +173,6 @@ function publicoCom(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
   };
 }
 
-/**
- * Um membro do roteador. O `publico` é o que a versão publicada do agente
- * declarou no `trigger_config`; `null` = atende todo mundo.
- *
- * O `as RouterMember` é de propósito: no dia em que este teste nasceu (prova
- * RED) o campo ainda não existia no tipo — o teste tinha de compilar e falhar
- * por COMPORTAMENTO, não por tipo.
- */
 function membro(agentId: string, intentName: string, pub: PublicoDoAgente | null = null): RouterMember {
   return { agentId, intentName, intentDescription: intentName, examples: [], publico: pub } as RouterMember;
 }
@@ -238,11 +198,6 @@ function configCom(agentId: string, pub: PublicoDoAgente | null = null): Publish
 
 const SEM_LEAD_ABERTO: FatosDoContato = { etiquetas: [], funisAbertos: [], origem: 'whatsapp' };
 
-/**
- * O cenário do turno com roteador: o que o classificador responde, os fatos do
- * contato e as versões publicadas de cada agente. Tudo o que tocaria banco é
- * dublê — o turno real com Postgres tem os invariants.
- */
 function cenario(op: {
   router: LoadedRouter;
   verdict?: IntentVerdict | null;

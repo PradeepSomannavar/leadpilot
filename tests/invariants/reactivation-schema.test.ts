@@ -2,15 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * O que a 0082 promete, cobrado no banco que o clone recebe.
- *
- * ⚠️ CADA CASO É ISOLADO DO VIZINHO, e isso não é preciosismo: no primeiro
- * ataque, "status inválido" foi rejeitado por `decisao_datada` e NÃO por
- * `status_check` — porque um status não-pendente exige `decided_at`, e eu não
- * passei. O caso passava pelo motivo errado e o `status_check` seguia sem prova.
- * Rejeitar não é o veredito; rejeitar PELA TRAVA CERTA é.
- */
 function violacao(colunas: string, valores: string): string {
   const lead = sql(`select id from public.crm_leads limit 1`).split("\n")[0]!.trim();
   const org = sql(`select organization_id from public.crm_leads where id = '${lead}'`)
@@ -63,11 +54,6 @@ describe("0082 · proposta de reativação chega ao clone", () => {
   });
 
   it("FORA da publicação de realtime — nenhuma tela assina proposta (#3697)", () => {
-    // A 0082 publicou a tabela pela regra "mudança de estado pinta o card" — mas
-    // o card é do NEGÓCIO (`crm_leads`), e nenhuma tela abriu canal nesta. Publicada
-    // sem consumidor, cada escrita era decodificada pelo Realtime e descartada. A
-    // 9046 tirou; `tests/unit/realtime-assinatura-tem-publicacao.test.ts` guarda o
-    // outro lado (se alguém voltar a assinar, tem que republicar).
     expect(
       sql(`select count(*) from pg_publication_tables
             where pubname='supabase_realtime' and tablename='crm_lead_reactivations'`),

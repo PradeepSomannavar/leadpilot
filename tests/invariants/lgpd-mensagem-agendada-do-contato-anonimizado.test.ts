@@ -2,20 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * ANONIMIZAR UM CONTATO APAGA O TEXTO DAS MENSAGENS AGENDADAS PARA ELE — E O
- * QUE AINDA NÃO SAIU NÃO SAI MAIS.
- *
- * `mensagens_agendadas` (migration 9336, #3118) guarda o texto que a empresa
- * vai mandar para a pessoa — "Oi Maria, lembrete da sua consulta". A entrada em
- * `DIVIDA_LGPD_CONHECIDA` afirma que o gatilho da virada de `is_anonymized` a
- * protege; este arquivo é a prova de COMPORTAMENTO dessa frase.
- *
- * Três metades: o texto some; o pendente vira `cancelada` (senão o cron mandaria
- * '[redigido]' a um contato anonimizado); e o histórico do que JÁ saiu fica
- * (status e horário são a trilha da empresa, não dado da pessoa).
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;

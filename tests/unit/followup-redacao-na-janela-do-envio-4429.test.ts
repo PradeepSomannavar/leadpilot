@@ -1,37 +1,3 @@
-/**
- * A ESCOLHA DA REDAÇÃO ACONTECE ONDE A JANELA ESTÁ FRESCA — E A COLISÃO ADIA
- * (#4429, a SEGUNDA porta da issue).
- *
- * ─── As duas portas do #4429 ───────────────────────────────────────────────
- *
- * A primeira (merge #4446) deu ao passo `action`/`text` mais de uma redação e
- * uma rotação determinística. O que sobrou está escrito no próprio módulo da
- * rotação: a escolha é CEGA à janela de `outbound_copies`, e o veto do gate
- * `spinning` cai, em `followup-turn.ts`, como `skipped` — "não re-agendado".
- *
- * `skipped` aqui não é "pule este passo": a ponte (`lib/followup/turn-bridge.ts`)
- * grava `turn_skipped` e CANCELA a inscrição. O lead não recebe a mensagem e o
- * fluxo inteiro morre — com o motivo escrito, mas morto.
- *
- * ─── A decisão de contrato desta fatia, e o caso vizinho que a sustenta ────
- *
- * Quando a redação colide com a janela, o passo é ADIADO — não pulado. É o que
- * o repo já faz na recusa vizinha, `outside_window`: `rescheduleReentry` para o
- * instante da abertura, `complete({kind:'deferred'})` e o enrollment estaciona
- * devendo o envio (ver `janela-fechada-nao-mata-o-enrollment.test.ts`).
- *
- * O risco de trocar `skipped` por `deferred` é o passo que nunca fecha. Por isso
- * o adiamento é LIMITADO: três tentativas por passo. Depois delas o passo
- * encerra com o motivo, como hoje — nenhuma inscrição fica viva para sempre
- * perseguindo uma janela que só anda com outros envios.
- *
- * ─── O que este arquivo NÃO prova ──────────────────────────────────────────
- *
- * Nada com Postgres real (a janela e os knobs são dublados: é o store que os lê
- * no produto), e nada sobre a fila entregar o job re-agendado — isso é do cron,
- * não do turno. O que se mede é: QUAL texto chega à cadeia de envio, e qual
- * desfecho volta para o enrollment.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JobRow } from "@/lib/agent-engine/queue/queue";

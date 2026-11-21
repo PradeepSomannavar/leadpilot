@@ -75,12 +75,6 @@ describe("fragmento — o que o PR declara", () => {
 });
 
 describe("o número é consequência do efeito declarado", () => {
-  // A régua ESCRITA, presa por valor. Comparar `calcularBump(x)` com
-  // `BUMP_DO_IMPACTO[x]` não serve de guarda: as duas pontas derivam da mesma
-  // fonte, então inverter a tabela move as duas juntas e o teste passa —
-  // medido, sabotando `nada_mudou` para `minor` (a régua que causou o
-  // problema): aquele caso ficou VERDE. O que vigia a régua é esta tabela
-  // literal, que é a mesma de `docs/doctrine/versionamento.md`.
   it.each([
     ["nada_mudou", "patch"],
     ["capacidade_nova", "minor"],
@@ -120,9 +114,6 @@ describe("o número é consequência do efeito declarado", () => {
   });
 
   it("o conserto de um bug NÃO sobe a minor — a régua que causou o problema", () => {
-    // v1.6.0 justificou MINOR com "muda comportamento visível ao cliente
-    // final" (commit e9df4bae). Conserto muda comportamento visível por
-    // definição; sob aquela régua todo conserto era minor.
     expect(proximaVersao("1.6.0", calcularBump(["nada_mudou"]))).toBe("1.6.1");
   });
 

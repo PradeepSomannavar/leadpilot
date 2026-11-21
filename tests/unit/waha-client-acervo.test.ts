@@ -1,7 +1,3 @@
-/**
- * Leitura do acervo no cliente do WAHA (importador de histórico, #999).
- * Fixture anonimizada no formato medido no WAHA 2026.7.2 (NOWEB).
- */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { readFileSync } from "node:fs";

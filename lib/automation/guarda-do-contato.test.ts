@@ -2,12 +2,6 @@ import { describe, expect, it } from "vitest";
 import { checarGuardasDeContato } from "@/lib/automation/guarda-do-contato";
 import type { ActionCtx } from "@/lib/automation/types";
 
-/**
- * Testes puros (sem DB) do módulo compartilhado por send_whatsapp_message e
- * send_ai_message. A prova de integração via banco real fica em
- * tests/invariants/automation-send-whatsapp.test.ts (casos 6/7/8) — aqui é só
- * a lógica de decisão, isolada.
- */
 function ctxComContato(contact: unknown): ActionCtx {
   return {
     admin: {} as ActionCtx["admin"],
@@ -38,15 +32,6 @@ describe("checarGuardasDeContato", () => {
     expect(r).toEqual({ ok: false, reason: "no_phone" });
   });
 
-  /**
-   * ⚠️ OS TRÊS CASOS ABAIXO SÃO O CONTRÁRIO DO QUE A PRIMEIRA VERSÃO AFIRMAVA,
-   * e a razão está medida no cabeçalho de `guarda-do-contato.ts`: o DEFAULT da
-   * coluna `contacts.consent` já é `{marketing: {granted_at: null, …}}`, então
-   * "grant ausente" é o estado de NASCIMENTO de todo contato do produto — não
-   * um sinal de recusa. Bloquear por ele desligaria a automação de WhatsApp de
-   * toda instalação que não usa o formulário do Respondi, sem tela para
-   * conceder consentimento em lugar nenhum.
-   */
   it("sem objeto consent: PASSA — é o contato que nasceu pelo default, não uma recusa", () => {
     const r = checarGuardasDeContato(
       ctxComContato({ id: "c1", phone_number: "+5511999999999" }),
@@ -119,17 +104,6 @@ describe("checarGuardasDeContato", () => {
     expect(r).toEqual({ ok: false, reason: "no_contact" });
   });
 
-  /**
-   * Regressão pedida pelo dono do produto (simplificação do fluxo Respondi,
-   * 2026-08-26): a classificação inicial (`lib/leads/classificacao-inicial.ts`
-   * — score A/B/C/D, "desqualificado", "revisao_humana") NÃO É UMA GUARDA DE
-   * ENVIO. Quem decide se `send_whatsapp_message`/`send_ai_message` disparam é
-   * só telefone + consentimento, e este teste prova isso no nível estrutural:
-   * mesmo com um lead marcado "desqualificado" classe D no MESMO contexto que
-   * a ação recebe, a guarda passa — porque `checarGuardasDeContato` só lê
-   * `ctx.context.contact`, nunca `ctx.context.lead`. Sabotado (fazendo a
-   * função também olhar `ctx.context.lead.custom_fields`) este teste reprova.
-   */
   it("lead classificado como 'desqualificado'/classe D no mesmo contexto NÃO bloqueia — a guarda só lê ctx.context.contact, nunca ctx.context.lead", () => {
     const ctx: ActionCtx = {
       admin: {} as ActionCtx["admin"],

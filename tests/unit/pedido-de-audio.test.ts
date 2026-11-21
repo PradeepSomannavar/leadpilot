@@ -6,14 +6,6 @@ import {
   type MensagemDoHistorico,
 } from "@/lib/agent-engine/agent/pedido-de-audio";
 
-/**
- * A RÉGUA DA LEITURA (#4345) — os quatro exemplos que o autor da issue deu
- * como critério de aceite, mais os casos que separam "fala do canal" de
- * "assunto do negócio".
- *
- * Cada `it` afirma um lado; nenhum deles olha a lista de palavras por dentro —
- * o que se mede aqui é a RESPOSTA da leitura para uma frase de cliente real.
- */
 describe("lerPedidoDeAudio", () => {
   describe("pedido claro de áudio", () => {
     it("imperativo direto: 'me manda um áudio'", () => {
@@ -113,14 +105,6 @@ describe("lerPedidoDeAudio", () => {
     });
   });
 
-  /**
-   * AS NOVE FRASES DO MANTENEDOR (comentário de 12/11 05:54Z) — os dois sentidos
-   * do erro, frase por frase, com o veredito escrito ao lado.
-   *
-   * Cada caso é o contrato: nenhum pode ser afrouxado para passar. As quatro
-   * primeiras falhavam por não virar áudio, as quatro do meio por virar áudio
-   * sem pedido, e a última por não voltar ao texto.
-   */
   describe("as frases medidas pelo mantenedor (12/11)", () => {
     describe("deveria virar áudio e não virava", () => {
       it("'manda um audiozinho' ⇒ áudio (o diminutivo é o mesmo pedido)", () => {
@@ -165,10 +149,6 @@ describe("lerPedidoDeAudio", () => {
     });
   });
 
-  /**
-   * A CONVERSA, não a frase: a lista de textos do cliente, do mais antigo ao
-   * mais recente, como o turno a monta a partir do histórico que já carregou.
-   */
   describe("a conversa inteira (#4345)", () => {
     it("pedido de áudio feito duas mensagens atrás continua valendo no turno de agora", () => {
       const historico: MensagemDoHistorico[] = [

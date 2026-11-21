@@ -1,15 +1,3 @@
-/**
- * `remove_tag` sob DOIS eventos concorrentes sobre o mesmo negócio ou contato
- * (migration 9234) — o espelho de `add-tag-concorrente-nao-apaga.test.ts`.
- *
- * Dois clients `pg`, duas transações abertas: um dreno TIRA uma etiqueta e
- * segura a linha; o outro PÕE (ou tira) outra e tem de ESPERAR. Se a remoção
- * fosse feita fora do UPDATE — ler a lista no app e gravar "a lista menos as
- * pedidas" —, o segundo gravaria a foto que leu antes do commit do primeiro, e
- * a etiqueta tirada voltaria (ou a posta sumiria) sem erro nenhum.
- *
- * Roda só no CI e em `pnpm test:db` (precisa de Postgres).
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";

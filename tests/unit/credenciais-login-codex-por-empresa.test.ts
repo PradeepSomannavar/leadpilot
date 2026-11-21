@@ -1,25 +1,3 @@
-/**
- * A CONTA DE UMA EMPRESA: gravação cifrada, leitores que recusam, trava no banco.
- *
- * Cinco perguntas do PR #1672, cada uma com um caso que reprova se a linha for
- * quebrada:
- *
- *  1. A gravação marca `validated_at` (item 4) — sem isso `loadCredential`
- *     recusa a credencial que o login acabou de provar.
- *  2. O `api_key_last4` do login é o do ACCESS_TOKEN, não o fim do JSON (item 3).
- *  3. `loadCredential` recusa a linha do login: nenhum leitor genérico manda o
- *     JSON dos tokens como chave (item 9).
- *  4. `resolveOrgLlmConfig` filtra por `provider` nos DOIS caminhos, inclusive o
- *     por `credentialId` (item 9).
- *  5. A trava de renovação está NO BANCO: um `update` condicional que só um
- *     processo vence, e o módulo desligado não deixa nem renovar nem gravar
- *     (itens 7 e 8).
- *
- * Sabotagem que confirma que a guarda vigia: apagar o `.lt("updated_at", …)` da
- * trava deixa o caso 5 vermelho (dois processos renovam); tirar o `validated_at`
- * da gravação deixa o caso 1 vermelho; apagar o filtro de `provider` de uma das
- * duas queries do resolvedor deixa o caso 4 vermelho.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Precisa existir ANTES de qualquer import: `lib/env.ts` lê o processo no
@@ -105,10 +83,6 @@ describe("gravar a conta da empresa (itens 3 e 4)", () => {
     expect(String(linha.api_key_encrypted)).not.toContain("rt-9876543210");
   });
 
-  // O cadastro GENÉRICO (rota REST, onboarding) recebe texto colado. Se ele
-  // aceitasse a assinatura, o texto nasceria "validado" — a marca acima — sem
-  // login nenhum. Vale com o módulo LIGADO (o `beforeEach` o liga): a credencial
-  // só nasce pelo login, nunca por colagem.
   it("o cadastro genérico recusa a assinatura e não grava nada", async () => {
     const fake = admin();
     const r = await guardarCredencial({

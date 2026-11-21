@@ -2,21 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Duas ferramentas para a mesma coisa no mesmo turno são peso em todo passo (o
- * esquema inteiro vai junto) e uma escolha a mais para o modelo errar. Quando a
- * NATIVA do turno cobre a do catálogo (`COBERTA_PELA_NATIVA`), a do catálogo não
- * é montada — mas só quando a nativa está lá: sem ela, a capacidade some.
- *
- * Este arquivo amarra a ponta MCP (`buildMcpTurnTools`) com comportamento. A
- * LIGAÇÃO em `runAgentTurn` (inbound-turn.ts) não tem harness sem banco — a mesma
- * lacuna declarada em callback-desligado-some-do-turno-mcp.test.ts —, então o
- * último bloco é uma guarda de FONTE, no molde de send-template-wiring.test.ts:
- * prova que as três decisões estão escritas no código que roda, não que o turno
- * inteiro as executa. A prova pós-deploy é o log 'capacidades do catálogo
- * cobertas pela nativa — fora do turno'.
- */
-
 const pickToolsFromMcp = vi.fn((input: { toolIds: string[] }) =>
   Object.fromEntries(input.toolIds.map((id) => [id, {}])),
 );
@@ -98,9 +83,6 @@ describe("a do catálogo coberta pela nativa do turno não é montada", () => {
   });
 
   it("a única do catálogo coberta: a ponte ainda é chamada (vazia) e a projeção não muda", async () => {
-    // A ponte injeta as ferramentas de proposta mesmo com a lista vazia — o corte
-    // não pode trocar isso por `null`. E o turno soma as cobertas ao que conta como
-    // "do catálogo": sem isso, a projeção do contexto armaria só por causa do corte.
     const { out, entregues } = await montar(["crm_search_knowledge"], ["search_knowledge"]);
     expect(out).not.toBeNull();
     expect(entregues).toEqual([]);

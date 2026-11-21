@@ -5,46 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalogo";
 
-/**
- * UMA TOOL QUE GRAVA NO BANCO É ESCRITA, DIGA ELA O QUE DISSER.
- *
- * ## O buraco que este teste fecha
- *
- * `category` decide DUAS coisas por caminhos que parecem independentes e não são:
- *
- *  - o runtime monta o gate de escopo de funil com `ehEscrita: def.category === "write"`
- *    (`lib/ai/runtime/tools.ts:88`);
- *  - o gate de vacuidade cobra classificação em `ALVO_DE_FUNIL` varrendo
- *    `TOOL_CATALOG.filter((t) => t.category === "write")`
- *    (`tests/unit/escopo-de-funil.test.ts:268,281`).
- *
- * É o **mesmo predicado**. Uma escrita declarada `read` por engano é invisível para os
- * dois AO MESMO TEMPO — não há segunda opinião, por construção. E o desfecho é o caro:
- * o dono liga a capacidade na tela, o modelo gasta a chamada, o veredito não sai porque
- * o gate nem roda, e nada é gravado nem reclamado.
- *
- * Duas checagens com o mesmo predicado não são duas.
- *
- * ## A segunda opinião vem do COMPORTAMENTO, não da declaração
- *
- * Se o handler chama `.insert/.update/.delete/.upsert`, ele escreve — independente do
- * que a entrada de catálogo afirma. É um predicado genuinamente independente: vem do
- * corpo, não do campo. Precedente de varredura no repo:
- * `tests/unit/cron-audita-so-quando-ha-efeito.test.ts`.
- *
- * ## ⚠️ O LIMITE, escrito para não virar furo com aparência de cobertura
- *
- * Pega mutação **INLINE** no corpo do handler — que é o caso provável de quem escreve
- * tool nova. **NÃO pega a delegada**: o padrão deste repo é fachada fina
- * (`handler` chama `xHandler` de outro módulo), e ali a mutação não aparece no corpo.
- * Fechar isso exigiria seguir a cadeia de chamadas, que é outra ordem de custo.
- *
- * Escrito, é limite. Não escrito, seria furo com cara de cobertura.
- *
- * Nasce VERDE: medido em 53 definições, zero suspeitas. Instalar guarda no dia em que
- * ela já está satisfeita é o único momento barato — catraca que nasce vermelha precisa
- * congelar dívida antes de valer.
- */
 const RAIZ = process.cwd();
 const DIR = path.join(RAIZ, "lib/mcp/tools");
 
@@ -84,10 +44,6 @@ describe("tool declarada read não grava no banco", () => {
   const definicoes = definicoesDeTool();
 
   it("CONTROLE: a varredura vê todas as tools do catálogo", () => {
-    // Sem isto, um regex que parasse de casar devolveria zero definições e o teste
-    // abaixo passaria varrendo o vazio — verde por instrumento morto, indistinguível
-    // de verde por estar tudo certo. Este número já me pegou uma vez: uma janela de
-    // regex truncou uma entrada em silêncio e a contagem saiu menor que a real.
     expect(definicoes.length).toBe(TOOL_CATALOG.length);
   });
 

@@ -63,13 +63,6 @@ const conversa: ConversaParaPdf = {
   contato: { name: "José da Silva", display_name: null, phone_number: "+5511999990000" },
 };
 
-/**
- * A conversa fake de 3 mensagens — entregue EMBARALHADA de propósito: o PDF
- * promete ordem cronológica, e ordem lida do banco não é promessa de nada
- * (a rota lê do fim para o começo, é assim que o `limit` corta).
- *
- * 12:00Z/12:02Z/12:05Z = 09:00/09:02/09:05 no fuso da organização.
- */
 function mensagensDe3(): MensagemParaPdf[] {
   const base = { type: "text", media_derived_text: null, edited_at: null, revoked_at: null, metadata: {} };
   return [
@@ -110,12 +103,6 @@ const nomesDosUsuarios: Map<string, string | null> = new Map([[ATENDENTE_ID, "An
 
 type Linha = Record<string, unknown>;
 
-/**
- * Um client Supabase falso com a cadeia que a rota usa
- * (`select → eq → order/limit/maybeSingle`). As tabelas vêm em ordem de
- * escrita real, não de leitura: a rota pede DESC e `linhasDoHistorico`
- * reordena — é esse desacoplamento que o teste mede.
- */
 function clienteFalso(
   ajustar: (tabelas: Record<string, Linha[]>) => void = () => {},
   erroEm: string | null = null,

@@ -1,25 +1,3 @@
-/**
- * O DRENO NÃO PERDE EVENTO — nem por travar, nem por calar.
- *
- * Dois defeitos que se encontraram na prova de tela desta frente, e que juntos
- * apagam o material que a pessoa acabou de cadastrar:
- *
- * **1. Evento preso em `processing` não voltava.** `drainEventLog` marca a
- * linha `processing` ANTES de chamar o handler, e nada no produto a devolvia.
- * Handler que não retorna — processo derrubado, OOM, ida a serviço externo sem
- * timeout — deixava o evento preso para SEMPRE. `job_queue` tem reaper desde
- * sempre; o `event_log` não tinha. Medido: `status=processing`, `attempts=0`,
- * `consumed_by` vazio, e o material nunca preparado.
- *
- * **2. `skipped` descartava o motivo.** Ele conta como sucesso, e deve mesmo —
- * o handler decidiu que não era caso dele. Mas o `detail` era jogado fora por
- * construção, e com ele a única evidência de por que um evento não fez nada:
- * quem investigasse "cadastrei e não aconteceu nada" achava uma linha `done`
- * sem uma palavra de explicação.
- *
- * O dublê do Supabase é mínimo de propósito: o que se mede é o SQL que o dreno
- * pede, não o comportamento do PostgREST.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ env: {} }));
@@ -41,16 +19,8 @@ interface Chamada {
   filtros: Array<[string, string, unknown]>;
 }
 
-/**
- * Dublê que REGISTRA o que foi pedido. Devolve linhas só para o `select` do
- * dreno; os `update` devolvem o que o código precisa para seguir.
- */
 function dublarAdmin(
   linhas: Array<Record<string, unknown>>,
-  /**
-   * O que a Central já tem aberto do mesmo kind. `null` = nada aberto. Uma
-   * função responde pelo que o próprio dreno já inseriu nesta rodada.
-   */
   avisoAberto:
     | Record<string, unknown>
     | null
@@ -115,16 +85,10 @@ function dublarAdmin(
           return;
         }
         if (registro.op === "update") {
-          // A reclamação de órfão devolve a linha que tocou (o guarda
-          // `status = 'processing'` só falha para quem já foi reclamado por
-          // outra instância); o claim devolve a linha.
           const id = registro.filtros.find(([tipo, col]) => tipo === "eq" && col === "id")?.[2];
           resolve({ data: ehClaim || ehUpdateDeReclamacao ? [{ id: id ?? "e1" }] : [{ id: "e1" }] });
           return;
         }
-        // A Central responde pelo que ELA tem — devolver `linhas` aqui faria o
-        // dedupe enxergar um evento como se fosse aviso aberto, e o teste do
-        // aviso passaria por engano.
         if (tabela === "agent_inbox_items") {
           resolve({
             data: typeof avisoAberto === "function" ? avisoAberto(chamadas) : avisoAberto,
@@ -202,16 +166,6 @@ describe("drainEventLog — evento preso volta para a fila, e a volta conta", ()
   });
 
   it("a volta CONTA como tentativa — e a PRIMEIRA volta fica pronta para o mesmo tique", async () => {
-    // Era o laço dos 313 reinícios: o processo morria antes de o handler
-    // devolver erro, e só handler que devolve erro incrementava `attempts`. O
-    // evento voltava com `attempts=0`, era reclamado de novo, matava de novo.
-    //
-    // A contagem conserta o laço. O BACKOFF, porém, não pode entrar já aqui: o
-    // invariante `event-log-drain` caso 9 afirma que o órfão volta e é
-    // processado NO MESMO TIQUE, porque o órfão legítimo (deploy que reiniciou
-    // o worker no meio) não deve pagar espera. Por isso `next_attempt_at` é
-    // nulo na primeira volta — e nulo é elegível agora (`next_attempt_at.is.null`
-    // no filtro da seleção).
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "ok" }]);
     const { admin, chamadas } = dublarAdmin([], null, [PRESO]);
 
@@ -227,9 +181,6 @@ describe("drainEventLog — evento preso volta para a fila, e a volta conta", ()
   });
 
   it("da SEGUNDA volta em diante o backoff entra — é ele que quebra o laço do evento envenenado", async () => {
-    // O par do caso acima: sem esta asserção, trocar `primeiraVolta` por `true`
-    // (backoff nunca) passaria verde, e o evento que derruba o processo voltaria
-    // a ser o primeiro da fila de todo tique — os 313 reinícios de volta.
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "ok" }]);
     const { admin, chamadas } = dublarAdmin([], null, [{ ...PRESO, attempts: 1 }]);
 
@@ -276,10 +227,6 @@ describe("drainEventLog — evento preso volta para a fila, e a volta conta", ()
   });
 
   it("varredura desligada num tick não deixa o preso fora da fila para sempre (#3693)", async () => {
-    // O laço do worker passou a varrer `processing` no MÁXIMO 1×/min: a consulta
-    // procura linhas de 10 min atrás, e repeti-la a cada 2s era tráfego ao
-    // PostgREST sem chance de achar nada novo. O risco do atalho é o oposto —
-    // o evento preso nunca mais ser procurado. Este caso mede os dois lados.
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "ok" }]);
 
     function buscaDeProcessing(chamadas: Chamada[]) {
@@ -349,15 +296,6 @@ describe("drainEventLog — o motivo de um `skipped` sobrevive à linha", () => 
   });
 });
 
-/**
- * O EVENTO QUE MORRE AVISA ALGUÉM.
- *
- * O kind `event_dead` estava na constraint de `agent_inbox_items`, na cópia e
- * na política de destino desde a migration 0050 — e **sem um único produtor**.
- * Evento que esgotava as tentativas virava `status='dead'` e sumia. Medido numa
- * VPS em produção: quatro `media.derive_requested` mortos, cliente ouvindo "não
- * consigo ouvir áudio", ninguém do lado de cá sabendo.
- */
 describe("drainEventLog — evento morto abre aviso na Central", () => {
   const MORIBUNDO = { ...LINHA, attempts: 4 }; // a 5ª falha é a que mata
 
@@ -390,14 +328,8 @@ describe("drainEventLog — evento morto abre aviso na Central", () => {
     const corpo = String(aviso!.payload?.body);
     expect(corpo.indexOf(DETALHE_TECNICO), "o corpo sem o rótulo de detalhe técnico").toBeGreaterThan(0);
     expect(corpo.slice(corpo.indexOf(DETALHE_TECNICO))).toContain(MORIBUNDO.event_type);
-    // O corpo só pede o que a tela oferece: não existe tela de `event_log` nem
-    // botão de reprocessar. O que existe é "Marcar resolvido" — e é ele que
-    // rearma o aviso, porque o dedupe é por kind.
     expect(String(aviso!.payload?.body)).not.toMatch(/reprocess/i);
     expect(String(aviso!.payload?.body)).toContain("once the cause is fixed, mark it as resolved to be notified again.");
-    // `refs: []` é a política de `event_dead` (lib/ai/inbox-destino.ts): não há
-    // tela de `event_log`, e um ref sem destino viraria botão que não leva a
-    // lugar nenhum.
     expect(aviso!.payload).not.toHaveProperty("ref_kind");
   });
 
@@ -424,10 +356,6 @@ describe("drainEventLog — evento morto abre aviso na Central", () => {
   });
 
   it("o aviso aberto da IA que deixou de responder NÃO cala o de outro processamento", async () => {
-    // A Central deste dublê tem aberto só o `event_dead` da IA, e responde à
-    // consulta do dreno pelos FILTROS que ela trouxe: se a consulta não excluir
-    // o título da IA, ela o enxerga como "já há aviso aberto" e o de mídia some
-    // — o mesmo engolimento que calava a IA, na direção oposta.
     dispatch.mockResolvedValue([{ consumer_key: "media-derive.v1", status: "error", detail: "timeout" }]);
     const soOAvisoDaIaAberto = (feitas: Chamada[]) => {
       const consulta = [...feitas]
@@ -451,10 +379,6 @@ describe("drainEventLog — evento morto abre aviso na Central", () => {
   });
 
   it("mil eventos mortos na mesma rodada abrem UM aviso, não mil", async () => {
-    // O dublê responde "já há aviso aberto?" pelo que o PRÓPRIO dreno inseriu
-    // até ali — é o que mede a sequência de verdade (cada morte consulta depois
-    // de a anterior ter inserido), em vez de afirmar o dedupe com um aviso
-    // aberto de antemão, que é o caso de cima.
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "error", detail: "boom" }]);
     const mil = Array.from({ length: 1000 }, (_, i) => ({ ...MORIBUNDO, id: `e${i}` }));
     const { admin, chamadas } = dublarAdmin(mil, (feitas) =>

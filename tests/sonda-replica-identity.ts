@@ -1,14 +1,3 @@
-/**
- * O UPDATE em `crm_leads` chega ao canal? — teste da hipótese da replica identity.
- *
- * Com REPLICA IDENTITY DEFAULT, o `old_record` de um UPDATE carrega SÓ A CHAVE
- * PRIMÁRIA. O Realtime avalia a policy de RLS sobre o old_record também, e a
- * policy de `crm_leads` checa `organization_id` — que não está lá. O evento é
- * descartado para todo mundo, sem erro.
- *
- * INSERT não tem old_record, e é por isso que `crm_lead_activities` entrega no
- * mesmo instante em que `crm_leads` some.
- */
 
 import { chromium } from "@playwright/test";
 
@@ -33,9 +22,6 @@ async function main(): Promise<void> {
   await page.evaluate(() => {
     (window as unknown as { __ev: number }).__ev = 0;
   });
-  // O board já assina; para contar sem depender da UI, observo o refetch que o
-  // hook dispara — a marca é o próprio número de linhas mudando não serve, então
-  // uso o console do app.
   const eventos: string[] = [];
   page.on("console", (m) => {
     if (m.text().includes("[realtime]")) eventos.push(m.text());

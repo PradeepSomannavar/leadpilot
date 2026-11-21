@@ -62,9 +62,6 @@ async function main() {
   await page.waitForTimeout(2500);
   console.log(`   → ${page.url().replace(BASE, "")}`);
 
-  // MEDIÇÃO POR FERRAMENTA — nada a olho.
-  // A medição vai como STRING: o esbuild do tsx injeta helpers (__name) que não
-  // existem no contexto da página, e funções nomeadas dentro de evaluate quebram.
   const medida = await page.evaluate(`(() => {
     var txt = function (el) { return (el && el.textContent ? el.textContent : "").replace(/\\s+/g, " ").trim(); };
     var secoes = Array.prototype.slice.call(document.querySelectorAll("section"));

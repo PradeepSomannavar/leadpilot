@@ -1,22 +1,3 @@
-/**
- * #3103 — O PASSO DE IA ADIADO PELA JANELA ANTI-BAN AVISA O ENROLLMENT.
- *
- * ## O defeito
- *
- * Passo `action` sem texto fixo nem modelo (o agente escreve) enfileirado fora
- * da janela de disparo do canal: `runAgentTurn` reagendava o job para a
- * abertura e lançava `JobSettledError`, mas o enrollment não recebia o
- * `deferred`. O motor lia a espera como worker morto e o dead-man da ação
- * (~11h) marcava `dead` com `action_turn_never_completed` ANTES da abertura.
- * Medido em produção: janela 9h–18h (America/Recife), seis inscrições
- * enfileiradas às 21h02 morreram às 8h30, sem nenhum `action_deferred`.
- *
- * ## O que este arquivo prende
- *
- * 1. Fora da janela: o turno da IA NÃO roda, o job é reagendado para a
- *    abertura e o enrollment recebe `{ kind: 'deferred', until: abertura }`;
- * 2. Dentro da janela: o turno da IA roda como antes.
- */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { JobRow } from "@/lib/agent-engine/queue/queue";

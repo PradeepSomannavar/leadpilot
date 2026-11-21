@@ -5,25 +5,6 @@ import { inboundsNaoRespondidos } from "@/lib/agent-engine/agent/inbound-turn";
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import { mensagensDoClienteSemResposta } from "@/workers/ai-sentiment-worker.pedidos";
 
-/**
- * A REGRA DE HOJE, NO WORKER DO JEV, LÊ AS MESMAS MENSAGENS QUE O TURNO (2º
- * conserto da onda 3, G3).
- *
- * O turno roda a regra de hoje sobre TODAS as mensagens do cliente ainda sem
- * resposta (`inboundsNaoRespondidos` sobre o histórico de `getLeadContext`),
- * porque o dreno junta a rajada num turno só: "quero falar com um atendente"
- * seguido de "por favor, alguém de verdade" é um pedido que a regra PEGOU. O
- * worker do Jev olhava só a mensagem dele, e contava a 2ª como um pedido que a
- * regra deixou passar.
- *
- * O worker lê o conjunto por outra consulta (`mensagensDoClienteSemResposta`,
- * sem a janela do agente — ler mais só faz a regra pegar mais). Aqui, cada
- * conversa é lida pelas DUAS, no mesmo banco, e elas têm de devolver o mesmo:
- * o corte na última resposta, a mensagem vazia fora, a transcrição de um áudio
- * no lugar do corpo vazio, o que o cliente disse num atendimento já encerrado
- * fora.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -54,11 +35,6 @@ type Passo =
   /** Encerra o atendimento: a próxima mensagem do cliente abre outro. */
   | { encerrar: true };
 
-/**
- * Uma conversa nova, de um contato novo, com os passos em ordem. Cada mensagem
- * sai no relógio do banco (`clock_timestamp()`), como a entrada de verdade: é
- * o que faz a mensagem depois de um encerramento reabrir o atendimento.
- */
 async function conversaCom(passos: readonly Passo[]): Promise<{ contato: string; conversa: string }> {
   const contato = proximoId();
   const conversa = proximoId();

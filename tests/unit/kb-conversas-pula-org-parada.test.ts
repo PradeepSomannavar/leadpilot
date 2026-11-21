@@ -1,12 +1,3 @@
-/**
- * O EMBEDDING DE CONVERSAS NÃO GASTA COM ORGANIZAÇÃO PARADA.
- *
- * O cron diário ingere as conversas de toda org com agente ativo; o provedor
- * cobra por token, e quem paga é o dono da instalação. Desde a issue #2015 a
- * org parada sai pelo status EMBUTIDO no select (`organizations:organization_id(status)`),
- * decidido por `ehOperante` — nunca por uma lista de ids negada na URL, que
- * cortaria em `max_rows` sem aviso.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

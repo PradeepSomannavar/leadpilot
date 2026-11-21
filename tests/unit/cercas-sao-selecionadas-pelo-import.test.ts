@@ -2,11 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { ehCerca, selecionarCercas } from "../../vitest.cercas";
 
-// `pnpm cercas` só antecipa o vermelho se a seleção pegar as guardas que de fato
-// reprovaram PR no fim da suíte longa. As três abaixo são as medidas em
-// 18/09/2026 (runs 35341823692 e 35331913136): se alguma sair da seleção — um
-// import novo de `@/` num desses arquivos, por exemplo —, o `verify` volta a
-// descobrir o erro aos 7–12 minutos em vez de ao primeiro minuto.
 const REPROVARAM_NO_FIM_DA_SUITE = [
   "tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts",
   "tests/unit/documentacao-aponta-para-o-que-existe.test.ts",
@@ -38,9 +33,6 @@ describe("pnpm cercas — quem entra", () => {
     expect(ehCerca(`import { render } from "@testing-library/react";`)).toBe(false);
   });
 
-  // Controle da regra transitiva: lib/clipboard.test.ts importa só `node:fs` e
-  // um módulo puro do repositório, mas esse módulo chama `document.execCommand`
-  // — em `node` o teste reprova. Tem de ficar no `produto`.
   it("teste cuja cadeia usa global do browser NÃO é cerca", () => {
     expect(selecionadas).not.toContain("lib/clipboard.test.ts");
   });

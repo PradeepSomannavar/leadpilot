@@ -6,28 +6,6 @@ import type * as AgendaConsulta from "@/lib/agenda/consulta";
 import type { ResultadoDaConsulta } from "@/lib/agenda/consulta";
 import type { McpContext } from "@/lib/mcp/types";
 
-/**
- * `crm_find_and_book_appointment` — o COMPORTAMENTO da ferramenta conjunta (issue #831).
- *
- * ## O sintoma que este arquivo prende
- *
- * O cliente diz "quinta às 14h", o modelo chama `crm_find_free_slots`, recebe a lista,
- * responde "confirmei o horário" e encerra o turno — **ninguém marcou nada**. Consultar e
- * marcar são a MESMA decisão quando o cliente já disse dia E hora; separá-las em duas
- * idas ao modelo cria a chance (e a prática) de parar no meio.
- *
- * ## O que é da TOOL e o que é da COLETA
- *
- * A coleta (`horariosLivresDaOrg`) tem teste próprio, de outro dono. Aqui a fronteira é
- * deliberada — este arquivo mede o que a ferramenta acrescenta por cima dela:
- *  1. NADA é marcado sem estar livre; o instante marcado vem do SLOT, não do texto do modelo;
- *  2. o dia é respeitado (slot de outro dia não serve para a hora pedida);
- *  3. recusa (da consulta ou da marcação) volta como RESPOSTA, nunca como exceção;
- *  4. quem "consegue gravar agenda" é decidido por UMA regra (`temFerramentaDeMarcacao`),
- *     que precisa reconhecer a ferramenta conjunta — senão o agente ganha a ferramenta e
- *     recebe o bloco residente de quem só consulta;
- *  5. o bloco residente da Agenda nunca nomeia ferramenta que o agente não tem.
- */
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
   marcarAgendamentoHandler: vi.fn(),
   alterarAgendamentoHandler: vi.fn(),
@@ -58,16 +36,6 @@ const ctx: McpContext = {
 
 const CONTATO = "11111111-1111-4111-8111-111111111111";
 
-// ⚠️ O fuso da REGRA é `America/Sao_Paulo`, e os instantes estão DESLOCADOS do rótulo
-// de propósito: 17:00Z é o rótulo "14:00" local, 18:00Z é "15:00".
-//
-// Com `UTC` — como este fixture nascia — o instante do slot e a construção ingênua
-// `${dia}T${horario}:00.000Z` dão o MESMO valor, e a asserção de `starts_at` deixa de
-// distinguir "marcou o que a agenda confirmou" de "marcou a hora que o modelo digitou",
-// que é a promessa nº 1 desta ferramenta e a regressão mais cara que ela pode ter.
-// Medido: com o fixture em UTC, trocar `achado.inicio.toISOString()` pela construção
-// ingênua deixava ZERO caso vermelho; com o fixture deslocado, deixa este arquivo
-// vermelho no primeiro caso.
 const SUCESSO: ResultadoDaConsulta = {
   ok: true,
   slots: [
@@ -161,9 +129,6 @@ describe("crm_find_and_book_appointment", () => {
   });
 
   it("marcação recusada depois do horário livre volta como resposta, com o dia junto", async () => {
-    // A recusa de NEGÓCIO da marcação chega como `ApiError` (é assim que o handler
-    // recusa horário tomado na última hora). Numa ferramenta MCP exceção subiria pela
-    // ponte e o assistente EMUDECERIA no meio da conversa de agendamento.
     vi.mocked(handlers.marcarAgendamentoHandler).mockRejectedValue(
       new ApiError(409, "agenda_horario_indisponivel", undefined, "req-1", "slot tomado"),
     );
@@ -175,25 +140,16 @@ describe("crm_find_and_book_appointment", () => {
 
     expect(r.marcado).toBe(false);
     expect(r.motivo).toBe("agenda_horario_indisponivel");
-    // O turno continua e o modelo recebe também o que estava livre: é o material para
-    // não encerrar a conversa com o cliente na mão. E SEM o 14:00 que acabou de ser
-    // recusado — oferecê-lo de volta é o começo de um laço.
     const horarios = r.horarios as Array<{ inicio: string; quando: string }>;
     expect(horarios.length).toBeGreaterThan(0);
     expect(horarios.some((h) => HORA_14.test(h.quando))).toBe(false);
     expect(horarios.some((h) => /15[:h]00/.test(h.quando))).toBe(true);
 
-    // E a instrução NÃO manda consultar de novo: a lista do dia já veio nesta
-    // resposta. O texto herdado da marcação avulsa mandava chamar
-    // `crm_find_free_slots` outra vez — o laço que esta ferramenta veio desfazer.
     expect(String(r.mensagem)).not.toContain("crm_find_free_slots");
     expect(String(r.mensagem)).toContain("Offer the customer one of the options in `horarios` from this same response — don't call the lookup again.");
   });
 
   it("recusa de OUTRA natureza mantém o ensino dela — não vira 'ofereça um horário da lista'", async () => {
-    // O ensino de cada código diz o que FAZER. Tipo de atendimento desativado pede
-    // outra pergunta ao cliente; reescrever por "esse horário ficou indisponível,
-    // ofereça outro" mandaria oferecer horário de um atendimento que não se marca.
     vi.mocked(handlers.marcarAgendamentoHandler).mockRejectedValue(
       new ApiError(422, "agenda_tipo_desativado", undefined, "req-1", "tipo desativado"),
     );
@@ -231,15 +187,7 @@ describe("crm_find_and_book_appointment", () => {
     expect(String(r.mensagem)).not.toContain("desta mesma resposta");
   });
   it("agenda externa NUNCA sincronizada: o sinal chega ao modelo, e a marcação sai com ressalva", async () => {
-    // O campo existe em `ResultadoDaConsulta` desde sempre e chegava SÓ à rota
-    // REST: as duas tools publicavam `fontes_defasadas` e engoliam este, que é o
-    // mais grave. "Nunca sincronizou" significa que a lista de ocupados pode
-    // estar vazia por ninguém ter perguntado — e agora o "livre" vira gravação na
-    // mesma chamada, sem uma segunda decisão do modelo no meio.
     vi.mocked(horariosLivresDaOrg).mockResolvedValue({ ...SUCESSO, agendaExternaNuncaLida: true });
-    // Compromisso que ainda aguarda aprovação: a marcação JÁ produz mensagem
-    // própria, e é sobre ela que a ressalva precisa ACRESCENTAR — sobrescrever
-    // perderia o aviso de que ninguém confirmou ainda.
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       ...COMPROMISSO,
       status: "pending",
@@ -296,9 +244,6 @@ describe("crm_find_and_book_appointment", () => {
 
 describe("temFerramentaDeMarcacao (#831)", () => {
   it("reconhece a ferramenta CONJUNTA como 'consegue gravar agenda'", () => {
-    // Livro único da regra: é ela que escolhe o bloco residente da Agenda. Se a
-    // ferramenta conjunta não estiver aqui, o agente ganha a ferramenta mas o bloco
-    // de quem marca não é montado — e ela fica sem ensino.
     expect(temFerramentaDeMarcacao(["crm_find_and_book_appointment"])).toBe(true);
     expect(temFerramentaDeMarcacao(["crm_book_appointment"])).toBe(true);
     // Consultar NÃO é marcar.
@@ -306,12 +251,6 @@ describe("temFerramentaDeMarcacao (#831)", () => {
   });
 
   it("REMARCAR sozinho não é marcar — o portão não alarga além do que a #831 pede", () => {
-    // `crm_reschedule_appointment` grava na agenda, mas só MOVE um compromisso
-    // que já existe. Com ela dentro, o agente que tem SÓ a remarcação (e que
-    // antes recebia o bloco de só-consulta) passava a receber o bloco de quem
-    // marca, que nomeia ferramentas de marcar que ele não tem —
-    // e o docstring do bloco irmão diz, com todas as letras, que ensinar uma
-    // ferramenta ausente faz o modelo tentar chamá-la.
     expect(temFerramentaDeMarcacao(["crm_reschedule_appointment"])).toBe(false);
     expect(temFerramentaDeMarcacao(["crm_reschedule_appointment", "crm_find_free_slots"])).toBe(
       false,
@@ -337,10 +276,6 @@ describe("temFerramentaDeMarcacao (#831)", () => {
   });
 
   it("quem tem a conjunta e a consulta NÃO ouve o nome da marcação avulsa", async () => {
-    // Um dono aparando capacidades para caber no teto de 25 produz este agente. O
-    // bloco mandava chamar `crm_book_appointment` em três frases — e, depois, "a
-    // que estiver na sua lista" entre as duas, o que ainda ENSINA o nome de uma
-    // ferramenta ausente: o modelo tenta chamá-la.
     const { blocoResidenteDaAgenda } = await import("@/lib/agent-engine/agent/inbound-turn");
 
     const bloco = blocoResidenteDaAgenda(["crm_find_free_slots", "crm_find_and_book_appointment"]);
@@ -352,10 +287,6 @@ describe("temFerramentaDeMarcacao (#831)", () => {
   });
 
   it("em TODA combinação de ferramentas de agenda, o bloco só nomeia as que o agente tem", async () => {
-    // A regra inteira, e não um caso: são 4 ferramentas e 16 combinações, e cada
-    // uma é alcançável pela tela (uma caixa por capacidade no ToolPicker). Um texto
-    // novo escrito à mão com um nome fixo fica vermelho aqui na combinação que não
-    // o tem.
     const { blocoResidenteDaAgenda, temFerramentaDeMarcacao } = await import(
       "@/lib/agent-engine/agent/inbound-turn"
     );

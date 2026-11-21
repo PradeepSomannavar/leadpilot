@@ -1,16 +1,3 @@
-/**
- * Os avisos que pedem gente vão ao CELULAR, no idioma da organização.
- *
- * O som da Central só toca com o CRM aberto. Os mesmos momentos que têm som
- * (passagem para pessoa, IA sem saldo no provedor, proposta rascunhada pela IA,
- * negócio que entrou numa etapa que avisa) viram push; o resto da Central não.
- *
- * Push sem nome de cliente é a regra (ele aparece na tela bloqueada), com UMA
- * exceção que é decisão do dono do produto: o aviso de proposta rascunhada
- * espelha o cartão da tela, e o `title` da Central nomeia a proposta e a
- * contraparte. Os casos abaixo medem as duas coisas — a exceção tem de dizer o
- * que o cartão diz, e nenhum outro ramo pode reintroduzir dado de cliente.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -137,10 +124,6 @@ describe("aviso da Central → celular", () => {
       // O título é o `title` do aviso — o mesmo que o cartão da tela mostra
       // (`AvisoDePropostaEmDestaque`), que já diz de quem é o orçamento.
       title: "Proposal «Site» for Maria Souza is ready for review",
-      // E o corpo é a MESMA frase do cartão: o que fazer, não o que a Central
-      // escreveu por extenso. Antes, este aviso caía no ramo `pessoa` e saía
-      // como "A IA passou uma conversa para a equipe" — falso, e mandava quem
-      // atendia procurar uma conversa que não existe.
       body: "The AI prepared a proposal. Check it before sending.",
       // Frase fixa, sem dado de cliente: pode aparecer no modo "só quem mandou".
       corpoSemPrevia: "The AI prepared a proposal. Check it before sending.",

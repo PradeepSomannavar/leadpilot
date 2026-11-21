@@ -27,12 +27,6 @@ interface LinhaDeContato {
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-/**
- * `leadsAbertos`: ids que a consulta de `crm_leads` (status='open', funil
- * não-arquivado) devolveria. Default: deriva dos `lead_id` das propostas
- * (todo mundo "aberto"), para não quebrar os testes que não têm opinião
- * sobre isso.
- */
 function montarAdmin(
   propostas: LinhaDeProposta[],
   leadsAbertos?: string[],
@@ -240,10 +234,6 @@ describe("carregaRadarDeRisco — propostas esperando revisão (C6)", () => {
   });
 });
 
-// O Postgres honra `.order(last_activity_at asc).limit(500)`: numa org com mais
-// de 500 abertos, o negócio recém-ativo fica FORA de `rows`. Este dublê honra
-// order, limit, `status` e `in(id)`, como o banco, para provar que estar fora de
-// `rows` não tira da revisão um negócio que segue aberto.
 function montarAdminComTeto(leads: Array<{ id: string; status: string; last_activity_at: string }>) {
   const propostas = ["lead-ativo", "lead-fechado"].map((lead_id, i) => ({
     id: `prop-${i}`, lead_id, status: "rascunho", numero: null, ano: null, valid_until: null,

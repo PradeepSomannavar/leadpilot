@@ -1,18 +1,3 @@
-/**
- * O CONTRASTE "NO MODO ESCURO" MEDE O BOTÃO QUE O ESCURO PINTA.
- *
- * Com a segunda cor (#2482), o tema escuro deriva dela — mas o cartão "O texto
- * em cima dos botões" seguia lendo a derivação da cor PRINCIPAL. Medido na
- * prova em tela do #2682 (#1C261D + #D9AC62): a tela dizia 6,7:1, que é o
- * contraste do `#8a948b` que o escuro não pinta mais; o botão pintado era
- * `#e9b762`, 11,4:1. O número descrevia um bloco que não existe na tela.
- *
- * E o resto que o #2687 declarou de fora, fechado aqui: a TIRA DE TONS seguia
- * desenhando a escala da cor principal, e com a segunda cor o degrau marcado do
- * tema escuro — que pertence à escala da SEGUNDA — caía sobre ela. O segundo
- * bloco mede, no `FormularioDaMarca` real, que a tira passa a desenhar a escala
- * da mesma cor cujo degrau ela marca.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 

@@ -1,14 +1,3 @@
-/**
- * #3723 — "não medido" não é "medido e ruim".
- *
- * Numa busca real de 47 empresas, 30 saíram `site-ruim` e 2 `fora-do-ar`, e a
- * estratégia mandava o agente CITAR esses itens na primeira mensagem. Vários
- * eram falsos: site com link `wa.me` classificado `falta-tel`, 403 do firewall
- * tratado como site ruim, timeout da VPS congelado como "fora do ar".
- *
- * Cada bloco aqui reproduz um caso MEDIDO da issue. Todos falham no `main`
- * anterior ao conserto — é a prova de que o teste não passa por acidente.
- */
 import { describe, expect, it } from "vitest";
 
 import {

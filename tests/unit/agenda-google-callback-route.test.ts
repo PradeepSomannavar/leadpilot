@@ -1,15 +1,3 @@
-/**
- * A volta do consentimento do Google.
- *
- * Este arquivo é retorno de NAVEGADOR, e é isso que a maioria destes casos
- * prende: nenhum desfecho pode ser JSON nem 500. Quem clicou num botão e voltou
- * tem de ver a tela da Agenda dizendo o que houve — em português, sem citar
- * parceiro nenhum, e sem que a falha vire uma página em branco.
- *
- * O caso que mais importa não é nenhum erro: é a pessoa clicando "Cancelar" na
- * tela do Google. Isso não é falha, é alguém mudando de ideia — e tratá-lo como
- * erro enche o log e assusta quem não fez nada errado.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -36,12 +24,6 @@ process.env.GOOGLE_CALENDAR_CLIENT_SECRET = "GOCSPX-segredo";
 
 const ESCOPOS = "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly";
 
-/**
- * O nonce do último `state` emitido. O callback deixou de ler a SESSÃO (que
- * nunca chegava: o cookie é `sameSite: "strict"` e não viaja na volta do
- * Google) e passou a exigir o cookie de vínculo emitido na ida. Guardar o nonce
- * aqui é o que permite ao teste montar essa volta como o navegador a faria.
- */
 let ultimoNonce = "";
 
 function estadoValido(authSessionId?: string): string {
@@ -52,11 +34,6 @@ function estadoValido(authSessionId?: string): string {
   );
 }
 
-/**
- * @param vinculo `"casa"` (o padrão) manda o cookie que a ida emitiu; `"ausente"`
- * omite; `"de-outro"` manda um assinado sobre OUTRO nonce — que é a volta de um
- * navegador que não iniciou este fluxo.
- */
 function pedido(
   query: Record<string, string>,
   vinculo: "casa" | "ausente" | "de-outro" = "casa",
@@ -123,9 +100,6 @@ beforeEach(() => {
         return cadeia;
       },
       upsert: (linha: Record<string, unknown>, opcoes?: Record<string, unknown>) => {
-        // A rota grava DUAS tabelas: a conexão e o calendário primário. Guardar as duas
-        // separadamente é o que permite assertar que o sync deixou de nascer mudo — a
-        // `calendar_connection_calendars` não tinha UM insert em produção.
         if (tabela === "calendar_connection_calendars") {
           calendarioRecebido = linha;
           return Promise.resolve({ error: null });
@@ -155,19 +129,6 @@ async function chamar(
   return GET(pedido(query, vinculo));
 }
 
-/**
- * O destino da volta — lido do CORPO da página-ponte, e não do header.
- *
- * ⚠️ A VOLTA DEIXOU DE SER UM 307. Um redirect daqui para `/app/agenda` herda a
- * cadeia iniciada em `accounts.google.com`, o cookie `SameSite=Strict` não
- * viaja, e a pessoa cai no `/login` achando que foi deslogada — o relato do dono
- * na v1.9.0, reproduzido em navegador. Agora `voltar()` responde 200 com uma
- * página que navega por `location.replace`, disparada do NOSSO origin.
- *
- * Este helper existir é o que faz os 14 casos deste arquivo continuarem medindo
- * o que sempre mediram — QUAL destino cada caminho escolhe — sem que nenhum
- * precise saber a forma da resposta.
- */
 async function destino(res: Response): Promise<string> {
   const corpo = await res.clone().text();
   const m = /location\.replace\((["'])(.*?)\1\)/.exec(corpo);
@@ -191,14 +152,6 @@ describe("GET /api/v1/agenda/google/callback", () => {
   });
 
   it("REGISTRA O CALENDÁRIO PRIMÁRIO — sem ele a conexão existe e não sincroniza nada", async () => {
-    // O cron lê `calendar_connection_calendars` filtrando `counts_for_conflicts`. Enquanto
-    // ninguém populava essa tabela — medido: ZERO inserts em todo o código de produção —, o
-    // select devolvia vazio e o sync iterava zero calendários para sempre. A conexão ficava
-    // "healthy" e nada acontecia.
-    //
-    // Este caso assere o CONTEÚDO, não a chamada: `external_calendar_id` tem de ser o e-mail
-    // (é ele o id do calendário primário no Google) e o fuso tem de chegar à coluna em vez de
-    // morrer no metadado de auditoria.
     googleRespondendoBem();
     await chamar({ code: "o-codigo", state: estadoValido() });
 
@@ -235,19 +188,7 @@ describe("GET /api/v1/agenda/google/callback", () => {
     expect(JSON.stringify(upsertRecebido)).not.toContain("1//r");
   });
 
-  // ─── O QUE A MINHA SABOTAGEM NÃO ALCANÇAVA ───────────────────────────────
-  //
-  // A verificação independente mediu que TRÊS quebras no upsert deixavam a
-  // suíte inteira verde. Sabotagem que não alcança o mecanismo dá confiança
-  // sobre uma proteção que não existe — é pior que sabotagem que falha, porque
-  // falha é visível. Os três casos abaixo são exatamente essas três.
-
   it("o refresh_token CIFRADO chega à linha — sem ele a conexão morre em uma hora", async () => {
-    // Esta é a mais cara das três, e é a que o commit da rota de ida argumenta
-    // sem guardar: todo o raciocínio do `prompt=consent` existe para GARANTIR o
-    // refresh_token, e nada vigiava o lado que o GRAVA. Quebrando a gravação, a
-    // conexão nasce `healthy`, funciona uma hora e morre calada — o relato chega
-    // como "minha agenda parou de sincronizar", no dia seguinte, longe daqui.
     googleRespondendoBem();
     vi.mocked(encryptWebhookSecret).mockImplementation(async (_admin, texto) =>
       texto === "1//r" ? "\\xREFRESH" : "\\xACCESS",
@@ -258,16 +199,10 @@ describe("GET /api/v1/agenda/google/callback", () => {
       oauth_access_token_encrypted: "\\xACCESS",
       oauth_refresh_token_encrypted: "\\xREFRESH",
     });
-    // Controle positivo DENTRO do mesmo objeto: se o `toMatchObject` deixasse de
-    // ler o literal, esta linha cairia junto e a asserção acima não passaria por
-    // vacuidade.
     expect(upsertRecebido?.account_email).toBe("ana@clinica.com.br");
   });
 
   it("o vencimento gravado é o que o Google disse, não um palpite", async () => {
-    // `expires_in` é RELATIVO. Gravar um vencimento inventado faz o worker de
-    // renovação renovar cedo demais (caro) ou tarde demais (401 no meio de um
-    // agendamento) — e nenhum dos dois aparece como erro.
     vi.setSystemTime(new Date("2026-08-26T12:00:00.000Z"));
     vi.mocked(fetch)
       .mockResolvedValueOnce(
@@ -281,10 +216,6 @@ describe("GET /api/v1/agenda/google/callback", () => {
   });
 
   it("a chave do upsert separa PESSOAS — duas agendas não viram uma", async () => {
-    // `calendar_connections` é por pessoa. Se o `onConflict` esquecer `user_id`,
-    // o segundo atendente que conectar SOBRESCREVE a conexão do primeiro: a
-    // agenda de um passa a alimentar os horários do outro, e ninguém vê erro
-    // nenhum — os dois continuam com uma linha "healthy".
     googleRespondendoBem();
     await chamar({ code: "c", state: estadoValido() });
 
@@ -295,10 +226,6 @@ describe("GET /api/v1/agenda/google/callback", () => {
   });
 
   it("sem chave de renovação e sem uma guardada, RECUSA — conexão morta não nasce healthy", async () => {
-    // Todo o argumento do `prompt=consent` na rota de ida existe para garantir
-    // que a chave venha. Se ainda assim não vier, gravar `healthy` faz a agenda
-    // funcionar por uma hora e parar calada — o relato chega no dia seguinte,
-    // longe daqui, como "minha agenda parou de sincronizar".
     vi.mocked(fetch)
       .mockResolvedValueOnce(
         respostaHttp({ access_token: "ya29.x", expires_in: 3599, scope: ESCOPOS, token_type: "Bearer" }),
@@ -311,9 +238,6 @@ describe("GET /api/v1/agenda/google/callback", () => {
   });
 
   it("reconexão SEM chave nova preserva a guardada — omitir a coluna, nunca mandar null", async () => {
-    // `on conflict do update` só toca o que recebe. Mandar `null` apagaria a
-    // chave que faz a conexão sobreviver à primeira hora — a mesma armadilha de
-    // `fundirTokens`, um andar acima.
     linhaExistente = { oauth_refresh_token_encrypted: "\\xJAGUARDADO" };
     vi.mocked(fetch)
       .mockResolvedValueOnce(
@@ -330,10 +254,6 @@ describe("GET /api/v1/agenda/google/callback", () => {
   });
 
   it("NENHUM audit carrega token — e o audit é append-only por cinco anos", async () => {
-    // `lib/audit` insere `metadata` CRU em `api_audit_log`, sem sanitizador, e a
-    // retenção padrão é de cinco anos. O scrub do Sentry não alcança ali. Hoje a
-    // rota está certa POR HÁBITO — este caso é o mecanismo, que sobrevive à
-    // próxima pessoa.
     googleRespondendoBem();
     await chamar({ code: "c", state: estadoValido() });
     const tudo = JSON.stringify(vi.mocked(audit).mock.calls);
@@ -352,16 +272,6 @@ describe("GET /api/v1/agenda/google/callback", () => {
   });
 
   it("state de OUTRA pessoa não grava — assinatura não é identidade", async () => {
-    // Assinatura prova que o `state` foi emitido por nós; NÃO prova que quem
-    // volta é quem pediu. Sem esta checagem, quem interceptar o `state` de
-    // outra pessoa dentro dos dez minutos grava a agenda DELA apontando para a
-    // conta Google DELE — e os compromissos daquela pessoa passam a ser lidos e
-    // escritos numa agenda que não é a dela.
-    // O PORTADOR MUDOU, A PROPRIEDADE NÃO. Este caso lia a SESSÃO de outra
-    // pessoa; hoje lê o vínculo de outro navegador — que é o que resta quando o
-    // cookie de sessão não viaja (`sameSite: "strict"` na volta cross-site, o
-    // defeito que a v1.8.0 levou a produção). O que se prova continua sendo:
-    // `state` interceptado por terceiro NÃO grava conexão.
     googleRespondendoBem();
 
     const res = await chamar({ code: "c", state: estadoValido() }, "de-outro");
@@ -376,9 +286,6 @@ describe("GET /api/v1/agenda/google/callback", () => {
   });
 
   it("sem vínculo nenhum também não grava, e o destino é o MESMO", async () => {
-    // Um destino só para os dois: distinguir "não trouxe vínculo" de "trouxe o
-    // de outro navegador" na URL contaria a quem ataca se o `state` que ele tem
-    // pertence a alguém que passou por aqui.
     googleRespondendoBem();
 
     const res = await chamar({ code: "c", state: estadoValido() }, "ausente");
@@ -387,9 +294,6 @@ describe("GET /api/v1/agenda/google/callback", () => {
   });
 
   it("o mesmo state NÃO vale duas vezes — o nonce é queimado no primeiro uso", async () => {
-    // Ele é assinado e tem dez minutos de prazo; dentro deles valia quantas
-    // vezes fosse apresentado. A chave primária da tabela é o próprio nonce: a
-    // segunda tentativa viola a unicidade.
     googleRespondendoBem();
     erroDoNonce = { code: "23505", message: "duplicate key value" };
 
@@ -402,10 +306,6 @@ describe("GET /api/v1/agenda/google/callback", () => {
   });
 
   it("a queima vem ANTES da troca do código — senão o `code` é gasto à toa", async () => {
-    // O `code` do Google é de uso único. Queimar depois gastaria ele antes de
-    // descobrir que o state era repetido, e quem apresentasse o legítimo
-    // receberia "código já usado" — um erro que aponta para o Google e não para
-    // o replay.
     erroDoNonce = { code: "23505", message: "duplicate key value" };
     await chamar({ code: "c", state: estadoValido() });
     expect(fetch).not.toHaveBeenCalled();
@@ -415,14 +315,6 @@ describe("GET /api/v1/agenda/google/callback", () => {
   });
 
   it("nonce indisponível por OUTRO motivo também recusa — falhar fechado", async () => {
-    // Sem conseguir gravar não há como garantir uso único, e seguir abriria a
-    // porta justamente quando o guarda está indisponível.
-    //
-    // ⚠️ O Google é mockado AQUI de propósito, e a razão saiu de uma sabotagem:
-    // sem isto o caso passava a depender de a queima vir antes do `fetch` —
-    // mover a ordem o deixava vermelho por FALTA DE MOCK, não pelo que ele
-    // afirma. Teste tem de falhar pelo próprio motivo, senão vira testemunha de
-    // uma propriedade que não é a dele.
     googleRespondendoBem();
     erroDoNonce = { code: "08006", message: "connection failure" };
     const res = await chamar({ code: "c", state: estadoValido() });
@@ -440,9 +332,6 @@ describe("GET /api/v1/agenda/google/callback", () => {
   });
 
   it("escopo desmarcado NÃO vira conexão saudável", async () => {
-    // A tela do Google deixa desmarcar escopo por escopo. Gravar assim faria a
-    // conexão falhar só no primeiro agendamento, longe daqui, com uma mensagem
-    // que culpa o calendário.
     vi.mocked(fetch).mockResolvedValueOnce(
       respostaHttp({
         access_token: "ya29.x",

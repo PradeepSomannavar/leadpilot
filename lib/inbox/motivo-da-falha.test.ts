@@ -27,9 +27,6 @@ describe("motivoDaFalhaDaMensagem: a frase nossa aparece", () => {
   });
 });
 
-// O envio de modelo grava o código GENÉRICO do adapter e põe a causa no texto.
-// A frase genérica do canal ("confira a conexão") mentiria: em 21/09 um modelo
-// com cabeçalho de imagem virou `template_missing_values: 1` (JanelaFechadaAviso).
 describe("motivoDaFalhaDaMensagem: a recusa do modelo diz a causa", () => {
   it.each([
     ["template_missing_values: 1", "A template variable's value is missing for this contact."],
@@ -44,9 +41,6 @@ describe("motivoDaFalhaDaMensagem: a recusa do modelo diz a causa", () => {
   });
 });
 
-// O envio de modelo (`send-template-for-session.ts`) grava `<canal>_<código>: <texto
-// do provedor>` debaixo do código genérico do adapter. Na v3 isso caía na frase do
-// canal — "Confira a conexão em Conexões" —, uma instrução falsa para modelo recusado.
 describe("motivoDaFalhaDaMensagem: o prefixo do envio de modelo", () => {
   const CONEXAO = /Confira a conexão/;
 

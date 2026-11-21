@@ -1,11 +1,3 @@
-/**
- * A CONSULTA DE `loadChannelKnobs` CONTRA POSTGRES REAL.
- *
- * O caso unitário (`tests/unit/janela-no-fuso-da-organizacao.test.ts`) injeta a
- * linha pronta, com `org_timezone` já dentro — e por isso continuaria verde se
- * a consulta voltasse a ler só `channel_knobs`. Aqui não há dublê: a linha sai
- * do `left join` de verdade, sobre o schema do `baseline.sql`.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

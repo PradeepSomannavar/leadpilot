@@ -1,21 +1,3 @@
-/**
- * FICHA COM VÁRIOS TELEFONES — provado PELA TELA (Spec 31, parte B2).
- *
- * O banco (`contact_phones`, `fn_tornar_telefone_principal`, a regra "um número,
- * uma ficha") tem prova própria em `tests/invariants/`. O que este spec guarda é
- * a outra metade, que `curl` não alcança: o bloco "Telefones" da ficha deixa a
- * pessoa adicionar um segundo número com tipo e WhatsApp, tornar o extra
- * principal (e o antigo principal vira extra), remover o extra, e recebe da
- * própria API a recusa de um número que já é de outra ficha.
- *
- * Toda asserção de efeito é relida do BANCO (com a organização das credenciais
- * no filtro) e da TELA depois de `reload()`, porque a lista da ficha fica em
- * cache do React Query. Espera de rede é `waitForResponse`, não tempo fixo.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/ficha-com-varios-telefones.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -40,10 +22,6 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 
 let creds: Creds;
 
-/**
- * Sufixo único por execução: o banco de e2e é compartilhado e `phone_number` tem
- * índice único por organização. Os números são de celular (DDD 43, nono dígito).
- */
 const SUFIXO = `${Date.now()}`.slice(-8);
 /** `+55` + DDD 43 + nono dígito `9` + 8 dígitos: 13 dígitos, celular. */
 const numeroCom8 = (n: number) => `+55439${String(n % 100_000_000).padStart(8, "0")}`;
@@ -126,10 +104,6 @@ async function abrirFicha(page: Page, id: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toContainText(NOME_FICHA, { timeout: 30_000 });
 }
 
-/**
- * O bloco "Telefones" da ficha, e só ele: a ficha tem outras listas, e "Principal"
- * e "Remover" também podem aparecer fora dele.
- */
 function blocoDeTelefones(page: Page) {
   return page.locator("dt", { hasText: /^Telefones?$/ }).locator("xpath=..");
 }

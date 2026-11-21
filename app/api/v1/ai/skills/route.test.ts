@@ -6,14 +6,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fail } from "@/lib/api/wrappers";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * Task 5 (Fase 2 skills instaláveis) — GET /api/v1/ai/skills:
- *  - sem auth → repassa authz.response;
- *  - installed = pointers da org (join descrição + source manual/catalog pelo
- *    forked_from_version_id); catalog = pointers de plataforma cujo name NÃO
- *    está em installed.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 

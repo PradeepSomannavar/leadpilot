@@ -1,53 +1,3 @@
-/**
- * QUEM CONFIGURA O AVISO DE CASO, E QUEM LÊ O QUE — migration 0292.
- *
- * ## Por que este arquivo existe
- *
- * As duas tabelas ficam FORA de `rls-isolation.test.ts` (que semeia um usuário
- * `agent` e provaria o eixo errado: a policy de `config_aviso_de_caso` exige
- * `admin`, e a de `entregas_de_aviso_de_caso` exige `manager` — o controle
- * positivo falharia por ACERTO). Elas entram em `PROVA_PROPRIA` da varredura de
- * completude citando ESTE arquivo, e é ele que precisa provar os três eixos:
- *
- *   · TENANT — a organização A não lê a linha da B;
- *   · PAPEL  — dentro da MESMA organização, `agent` e `viewer` não leem a
- *     configuração; `viewer` não lê o histórico;
- *   · ESCRITA — `authenticated` não escreve em NENHUMA das duas, em papel
- *     nenhum. A única porta é `fn_definir_aviso_de_caso`.
- *
- * ## O que a configuração guarda, e por que o papel é `admin`
- *
- * O telefone de um funcionário e o vínculo com uma conexão de WhatsApp. Quem
- * troca esse número redireciona TODO aviso de atendimento da empresa — e, pior,
- * faz o número novo virar INTERNO: a partir daí tudo o que vier dele deixa de
- * virar contato, conversa e atendimento. Um `agent` que pudesse escrever ali
- * calaria um cliente com um UPDATE.
- *
- * O HISTÓRICO é `manager` porque a pergunta que ele responde — "o aviso está
- * saindo?" — é de quem opera o atendimento, e a linha não guarda texto nenhum
- * (só um resumo criptográfico) nem expõe o número para a tela.
- *
- * ## B4 — apagar a conexão NÃO pode falhar
- *
- * O caso mais fácil de errar deste schema, e o mais caro: um
- * `check (ligado = false or channel_session_id is not null)` seria a expressão
- * natural de "ligado sem canal nunca dispara", e ABORTARIA o DELETE da conexão —
- * `on delete set null` é um UPDATE, o CHECK é reavaliado na linha resultante e
- * viola. A rota de exclusão de canal devolveria 500 com mensagem de constraint,
- * sem nenhuma pista de que a causa está em outra tela. Aqui se mede o desfecho
- * certo: o DELETE passa, e a configuração fica desligada sozinha.
- *
- * ## Sabotagens previstas (§4.11 do plano)
- *
- *   · `grant insert on public.config_aviso_de_caso to authenticated` → só os
- *     casos de ESCRITA ficam vermelhos; os de leitura seguem verdes, e é essa
- *     separação que prova que os eixos são medidos por casos diferentes;
- *   · trocar `fn_role_at_least(organization_id,'admin')` por `'agent'` na policy
- *     da configuração → vermelho SÓ no caso do `agent`; o do vizinho e o do
- *     `viewer` do histórico seguem verdes;
- *   · acrescentar `check (ligado = false or channel_session_id is not null)` →
- *     vermelho SÓ no caso B4, com `23514` no DELETE da conexão.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
@@ -85,16 +35,6 @@ function valor(consulta: string): string {
   return (sql(consulta).trim().split("\n").at(-1) ?? "").trim();
 }
 
-/**
- * O booleano do psql, normalizado — e a normalização não é preguiça.
- *
- * `psql -tA` imprime `t`/`f` numa coluna `boolean` e `true`/`false` quando a
- * expressão já virou texto (`::text`, ou o retorno de `has_function_privilege`
- * pelo caminho que o `-tA` usa). Comparar contra UMA das duas formas faz o teste
- * reprovar por FORMA e não por conteúdo — foi exatamente o que esta versão fez
- * na primeira corrida contra o Postgres real: as cinco falhas eram
- * `expected 'false' to be 'f'`, com a propriedade de segurança CORRETA.
- */
 function booleano(consulta: string): boolean {
   const cru = valor(consulta);
   if (cru === "t" || cru === "true") return true;
@@ -298,9 +238,6 @@ describe("0292 — fn_definir_aviso_de_caso é a única porta, e ela confere o p
   });
 
   it("canal do VIZINHO é recusado — a FK simples sozinha deixaria passar", () => {
-    // A tabela tem FK simples para `channel_sessions` (a composta do padrão 0228
-    // anularia `organization_id` no `on delete set null`, e ele é a chave
-    // primária). Quem garante que o canal é da organização é esta checagem.
     let erro = "";
     try {
       sql(
@@ -327,10 +264,6 @@ describe("0292 — fn_definir_aviso_de_caso é a única porta, e ela confere o p
   });
 
   it("conexão ARQUIVADA não conta — o número dela volta a ser um destino válido", () => {
-    // A conexão ATIVA com aquele número continua recusada: é o laço
-    // robô-com-robô que a checagem evita, e é o controle positivo deste caso.
-    // Sem ele, "a arquivada passou" também seria satisfeito por uma checagem
-    // que tivesse sido simplesmente apagada.
     sql(`update public.channel_sessions set phone_number = '+5531966665555' where id = '${SESSAO_A}';`);
     let ativa = "";
     try {
@@ -344,9 +277,6 @@ describe("0292 — fn_definir_aviso_de_caso é a única porta, e ela confere o p
       /aviso_de_caso_numero_da_propria_org/i,
     );
 
-    // A MESMA linha, ARQUIVADA. Ela não envia nem recebe, então o laço não
-    // acontece por causa dela — e contá-la bloqueava o número PARA SEMPRE,
-    // porque a conexão que já teve agente publicado não pode ser apagada.
     sql(`update public.channel_sessions set archived_at = now() where id = '${SESSAO_A}';`);
     const arquivada = sql(
       `${comoMembro(ADMIN_A)}\nselect public.fn_definir_aviso_de_caso('${ORG_A}', null, '+5531966665555', null, true, false);`,
@@ -362,9 +292,6 @@ describe("0292 — fn_definir_aviso_de_caso é a única porta, e ela confere o p
   });
 
   it("número que JÁ É CLIENTE exige confirmação — e passa com ela", () => {
-    // Configurar o número de um cliente como interno faz as mensagens DELE
-    // pararem de chegar ao CRM. É recusa por padrão, e a tela pergunta antes de
-    // reenviar com a confirmação.
     sql(`update public.contacts set phone_number = '+5531944443333' where id = '${CONTATO_A}';`);
     let erro = "";
     try {
@@ -403,9 +330,6 @@ describe("0292 — fn_definir_aviso_de_caso é a única porta, e ela confere o p
   });
 
   it("o WhatsApp da pessoa da equipe também não pode ser um número conectado (#3803)", () => {
-    // No modo `responsavel` o número da pessoa É o destino do aviso: aceitá-lo
-    // reabriria o laço robô-com-robô pela porta nova. As duas grafias do nono
-    // dígito contam, e a recusa desfaz a transação inteira.
     sql(`update public.channel_sessions set phone_number = '+553188887777' where id = '${SESSAO_A}';`);
     const whatsappDoAdmin = () =>
       sql(
@@ -443,10 +367,6 @@ describe("0292 — fn_definir_aviso_de_caso é a única porta, e ela confere o p
   it("anon não tem EXECUTE na função", () => {
     expect(
       booleano(
-        // A assinatura é a da função VIVA: a 9078 trocou a de 7 argumentos pela
-        // de 9, e a 9094 trocou a de 9 por esta (o modelo do aviso) — perguntar
-        // por uma antiga devolveria erro de função inexistente, não um "não"
-        // honesto.
         `select has_function_privilege('anon', 'public.fn_definir_aviso_de_caso(uuid,uuid,text,text,boolean,boolean,boolean,text,jsonb,uuid)', 'EXECUTE')::text`,
       ),
       "a função nasceu exposta à anon key, que vai para o browser",
@@ -470,9 +390,6 @@ describe("0292 — B4: apagar a conexão apontada NÃO pode falhar", () => {
       "a semente não ficou ligada — o caso mediria o estado errado",
     ).toBe(true);
 
-    // ⚠️ É AQUI que um `check (ligado = false or channel_session_id is not null)`
-    // estouraria: `on delete set null` é um UPDATE, o CHECK é reavaliado e viola
-    // com `ligado = true`, abortando o DELETE INTEIRO da conexão.
     let erro = "";
     try {
       sql(`delete from public.channel_sessions where id = '${SESSAO_DESCARTAVEL}';`);
@@ -498,10 +415,6 @@ describe("0292 — as duas funções do servidor não são alcançáveis por que
     "public.fn_expurgar_avisos_de_caso_vencidos(int,int)",
   ]) {
     it(`${assinatura} é fechada para anon e authenticated`, () => {
-      // As DUAS origens de EXECUTE: o grant a `anon` do ALTER DEFAULT PRIVILEGES
-      // do baseline (que `revoke from public` não remove) e o grant implícito a
-      // PUBLIC que o Postgres dá ao criar a função (que `revoke from anon` não
-      // remove). Fechar uma só deixa a função exposta com o gate verde.
       expect(booleano(`select has_function_privilege('anon', '${assinatura}', 'EXECUTE')::text`)).toBe(
         false,
       );

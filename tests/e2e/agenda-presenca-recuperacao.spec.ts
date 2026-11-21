@@ -57,20 +57,6 @@ async function fixture() {
     status: "WORKING",
     webhook_secret_encrypted: "\\x00",
   });
-  // #2658 — o atalho inline de texto fixo obedece à janela de disparo do canal.
-  // Sem linha em `channel_knobs` vale o padrão (7h–22h de America/Sao_Paulo) e
-  // este fixture passaria a ser dependente do relógio: rodando de madrugada o
-  // envio seria ADIADO e os `expect(...).toBe(1)` deste arquivo cairiam. O
-  // fixture declara o que ele é — um número de teste que dispara a qualquer
-  // hora — e a suíte mede o que veio medir.
-  //
-  // O mesmo vale para o RITMO anti-ban (1,2 s + até 0,8 s de jitter): o drain
-  // inline conta cada envio no `pacing_ledger`, e o drain seguinte do mesmo
-  // número cai dentro do intervalo quando a tela responde rápido — é adiado com
-  // `pacing_throttle` e a corrida da :715 nunca arma. Antes do cache curto da
-  // autorização (#3712) as telas entre um drain e outro levavam mais que isso
-  // por acaso; depois dele, medido no CI, o drain da corrida passou a cair a
-  // ~0,7 s da liberação. Nenhum caso daqui mede o ritmo.
   const knobs = await db.from("channel_knobs").insert({
     organization_id: org,
     channel_session_id: session,
@@ -169,10 +155,6 @@ async function login(page: Page, email: string) {
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60000 });
 }
-// O radar só pinta as listas depois que a tela busca /api/v1/leads/at-risk, e
-// no CI essa resposta levou ~3,9 s nas duas falhas medidas (#1879), disputando o
-// servidor com os prefetches do menu. O `expect` de 5 s começava junto com a
-// busca e perdia a corrida por ~1 s. Espera-se o EVENTO (a resposta), não um prazo.
 /** O corpo de `/api/v1/leads/at-risk` que a tela vai pintar — o EVENTO da carga. */
 type RadarDaRota = {
   sem_proximo_passo: Array<{ id: string; contact_name: string | null }>;
@@ -186,10 +168,6 @@ async function abrirRadar(page: Page): Promise<RadarDaRota> {
   await page.goto("/app/radar");
   const resposta = await carregou;
   expect(resposta.status()).toBe(200);
-  // #1879 — o corpo da resposta é o evento que popula o radar: `RiskRadarList`
-  // só renderiza `radar-sem-proximo-passo` quando `data.sem_proximo_passo` chega
-  // (`app/app/radar/_components/RiskRadarList.tsx:101`). Devolvê-lo aqui deixa
-  // cada caso cobrar o PAYLOAD antes do DOM, sem teto de 5 s no caminho.
   return ((await resposta.json()) as { data: RadarDaRota }).data;
 }
 async function detail(page: Page, id: string, title: string) {
@@ -514,20 +492,6 @@ test.describe("datas do compromisso seguem idioma e fuso próprios", () => {
 test("ir para a Agenda pelo menu apaga o cliente da conversa — \"Novo agendamento\" não herda", async ({
   page,
 }) => {
-  // ⛔ O DEFEITO RELATADO (instalação real, 2026-09-12): "Novo agendamento"
-  // abria com um contato JÁ selecionado, herdado de uma abertura anterior
-  // feita a partir da conversa dele. Quem não reparasse marcaria o compromisso
-  // no nome de outra pessoa — o campo parece preenchido de propósito.
-  //
-  // ⚠️ O gesto tem de ser a NAVEGAÇÃO PELO MENU, não `page.goto`: recarregar a
-  // página remonta o componente e zeraria o estado por acidente, verdejando o
-  // teste com o defeito de pé. `/app/agenda?contato=…` e `/app/agenda` são a
-  // MESMA rota do App Router — só a query muda, e é por isso que o cliente
-  // sobrevivia.
-  //
-  // O irmão desta prova é o caso acima ("Inbox marca cliente/conversa"), que
-  // exige o contrário: fechar o painel para navegar a grade NÃO pode perder o
-  // cliente que a conversa deu. Os dois juntos são a regra inteira.
   const f = await fixture(),
     p = await person(f, "Cliente que não pode vazar");
   await inbound(f, p, "Preciso marcar uma consulta");
@@ -560,17 +524,6 @@ test("gestão configura prazos e gatilho; falta inicia uma vez e resposta interr
   await page.getByLabel("Protect from follow-up messages for silence after the end (minutes)").fill("120");
   await page.getByRole("button", { name: "Save deadlines" }).click();
   await expect(page.getByText("Deadlines saved.")).toBeVisible();
-  // `toEqual` de propósito, e não `toMatchObject`: o que esta linha vigia é que
-  // a tela de prazos escreve EXATAMENTE as chaves que escreveu, sem carregar
-  // lixo junto. Afrouxar para "contém" deixaria passar um campo escrito por
-  // engano.
-  //
-  // A terceira chave entrou pela migration 0249 (#789) e é **opcional** por
-  // decisão escrita: organização já instalada tem `settings.agenda` com duas
-  // chaves, e exigir três quebraria o PATCH vindo de uma aba aberta antes da
-  // atualização. Ausente significa "use o default" (1440), resolvido no
-  // `agendaSettingsSchema`. Por isso ela entra aqui com o valor que a tela
-  // gravou, não como chave obrigatória do schema.
   const agenda = (await db.from("organizations").select("settings").eq("id", f.org).single()).data
     ?.settings.agenda;
   expect(agenda).toEqual({
@@ -578,11 +531,6 @@ test("gestão configura prazos e gatilho; falta inicia uma vez e resposta interr
     unknown_protection_minutes: 120,
     pending_expires_after_minutes: agenda?.pending_expires_after_minutes,
   });
-  // E o valor do terceiro prazo é o DEFAULT, não um resto de outra escrita: a
-  // tela não tem campo para ele, e quem o grava é o `.default(1440)` do
-  // `agendaSettingsWriteSchema` (`lib/schemas/settings.ts:244`) ao fazer parse do
-  // que a tela enviou. Fixar o número aqui é o que separa "a chave apareceu" de
-  // "a chave apareceu com o valor certo".
   expect(agenda?.pending_expires_after_minutes).toBe(1440);
   await page.goto(`/app/ai/followups/${pointer}`);
   await page.getByTestId("trigger-config-button").click();

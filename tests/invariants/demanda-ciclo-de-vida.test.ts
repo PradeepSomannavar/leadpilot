@@ -2,39 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, lastLine, seedGov, sql } from "./gov-helpers";
 
-/**
- * A DEMANDA NASCE NA ENTRADA — passo 3 do cap. 5 (migration 0138).
- *
- * Sem este trigger, `demandas` teria só o passado derivado pela 0119 e pararia
- * de crescer: peça que só recebe é ilha pelo invariante 1 da própria doutrina,
- * e a entidade estaria correta e morta.
- *
- * Guarda o CICLO DE VIDA inteiro, não só a criação. Os quatro casos que
- * importam, e cada um protege uma decisão de desenho:
- *   1. inbound de contato sem demanda aberta ABRE   → a garantia de cobertura;
- *   2. segunda mensagem NÃO duplica                 → senão cada mensagem
- *      viraria uma demanda e o denominador do índice explodiria;
- *   3. conversa encerrada PRESERVA a demanda           → sem isso o denominador
- *      (que conta fechadas) ficaria vazio para sempre, em silêncio;
- *   4. mensagem depois do fechamento abre OUTRA     → N demandas por conversa
- *      ao longo do tempo, que é o modelo da 0119;
- *   5. outbound NÃO abre                            → só o cliente traz demanda.
- *
- * ## Os 5 casos estão PROVADOS por sabotagem
- *
- * O caso 5 ficou um tempo verde sob sabotagem, e a causa não era o teste: o
- * bloco da migration 0138 tinha sido inserido QUATRO vezes no `baseline.sql`
- * (um `str.replace` sem `count=1` sobre uma marca que aparece 4× no arquivo).
- * A sabotagem editava a primeira cópia e as três `create or replace` seguintes
- * restauravam a função. Corrigido em migration própria; com uma única
- * definição, remover o guard de `direction` reprova o caso 5 com
- * `expected 3 to be 2`.
- *
- * Fica a lição embutida: teste verde sob sabotagem pode denunciar o ARTEFATO
- * duplicado, não o teste fraco. Antes de reescrever a asserção, conte quantas
- * vezes o objeto sabotado existe.
- */
-
 const CT = "aeaf1111-0000-4000-8000-000000000001";
 const CV = "aeaf2222-0000-4000-8000-000000000001";
 
@@ -100,10 +67,6 @@ describe("demanda nasce e morre no ponto de entrada", () => {
   });
 
   it("5. mensagem NOSSA nao abre demanda — so o cliente traz demanda", () => {
-    // A demanda aberta precisa ser FECHADA antes: com uma aberta, o trigger não
-    // criaria nada de qualquer jeito e o teste passaria pela razão errada.
-    // Medido: sabotar o guard de `direction` NÃO reprovava esta asserção até
-    // esta linha existir — o teste acertava por sorte.
     sql(`update public.demandas set estado = 'resolvida', desfecho = 'resolvida',
            fechada_em = now() where contact_id = '${CT}' and fechada_em is null;`);
     expect(contaDemandas("and fechada_em is null")).toBe(0);

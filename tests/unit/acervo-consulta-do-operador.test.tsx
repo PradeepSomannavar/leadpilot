@@ -4,28 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/types";
 import type { ReactNode } from "react";
 
-/**
- * A CONSULTA AO ACERVO DO OPERADOR (#1869, fatia B1).
- *
- * A busca existe desde a F1 (`POST /api/v1/ai/knowledge/busca`), mas o
- * resultado chegava à tela sem o que faz dele uma CONSULTA e não um oráculo:
- *
- *  - o trecho saía só com o NOME do material. O operador lia "Política de
- *    troca" e não tinha por onde abrir o documento de onde a frase veio. O
- *    `knowledge_source_id` já vinha na resposta — faltava a tela usá-lo;
- *  - e o motivo do erro só passava para 409/429. A rota traduz TODO estado em
- *    frase para quem está na tela (403 de papel, 500 de leitura do acervo); o
- *    resto caía em "Não consegui consultar o acervo.", que é o mesmo que dizer
- *    nada. Pior: o genérico é indistinguível de "a base não tem" para quem lê
- *    rápido — as duas coisas pedem ações opostas.
- *
- * O LINK tem régua de papel e ela NÃO é a daqui: CONSULTAR é `agent`+, ABRIR a
- * biblioteca é `manager`+ (`/app/ai/knowledge/sources` manda o resto para /403,
- * e o GET do conteúdo cobra o mesmo). Por isso o painel decide e passa
- * `podeAbrirFonte`; este teste prende os dois lados — com e sem link — porque
- * link que termina em 403 é a promessa-e-desmentido que a tela evita.
- */
-
 const h = vi.hoisted(() => ({ post: vi.fn() }));
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post } }));
@@ -94,9 +72,6 @@ describe("consulta ao acervo pelo operador", () => {
     await waitFor(() => expect(screen.getByTestId("acervo-trechos")).toBeInTheDocument());
     expect(screen.getByText(TRECHO.content)).toBeInTheDocument();
     expect(screen.getByText(TRECHO.source_name)).toBeInTheDocument();
-    // A rota é a MESMA da IA e a organização NUNCA sai do corpo: quem a resolve
-    // é a sessão, no servidor. Mandar `organization_id` daqui seria abrir o
-    // acervo de outra empresa por um campo que o cliente controla.
     expect(h.post).toHaveBeenCalledWith("/api/v1/ai/knowledge/busca", {
       pergunta: "posso trocar depois de 20 dias?",
     });

@@ -50,11 +50,6 @@ function dependencias(): InboundTurnDeps {
   } as unknown as InboundTurnDeps;
 }
 
-/**
- * `motivoAntes` é o que a régua do banco (`fn_historico_analise_motivo_para_pular`)
- * responde antes de ler a conversa; `motivoNaEscrita`, o que ela responde dentro
- * da transação que grava, depois da chamada de IA.
- */
 function banco(
   recibo = false,
   { motivoAntes = null, motivoNaEscrita = null }: { motivoAntes?: string | null; motivoNaEscrita?: string | null } = {},

@@ -1,18 +1,3 @@
-/**
- * Catraca: identificadores de produção não voltam ao código.
- *
- * Fixtures e comentários de medição já carregaram identificadores de uma
- * operação real (um par LID/telefone do WhatsApp e o IPv4 de uma VPS). Eles
- * foram trocados por valores sintéticos — telefone `5511900000001`, LID
- * `100000000000001@lid`, IP `203.0.113.10` (faixa de documentação, RFC 5737).
- *
- * Este arquivo guarda SÓ o SHA-256 de cada valor, nunca o valor: ele varre os
- * números e IPv4 do código e reprova quando algum bate com um hash abaixo.
- * Precisa de fixture realista? Use um sintético, não copie do banco.
- *
- * Fora da varredura: `supabase/migrations/` (migration aplicada não se edita) e
- * o histórico do git.
- */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";

@@ -1,35 +1,3 @@
-/**
- * #4312 — A TRANSFERÊNCIA LEVA O QUE ANDA JUNTO: O NEGÓCIO, O NÚMERO E O FIO.
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- *
- * Três defeitos na MESMA operação, com `visibility_mode = own` e dois números
- * com política de responsáveis (#3642):
- *
- *   1. o NEGÓCIO aberto não acompanhava quando quem transfere é `agent` dono do
- *      card: o portão da 9208 exige `fn_can_view_lead` sobre o responsável
- *      ATUAL e sobre o NOVO, e em `own` o destino não é visível a quem
- *      transfere. A escrita era pulada em silêncio e o card ficava com quem
- *      saiu — sem aviso nenhum na tela;
- *   2. a conversa DEVOLVIDA não voltava ao número de origem: `fn_numero_da_
- *      transferencia` devolvia nulo quando o destino já responde pelo número
- *      atual, e a conversa ficava no número do colega enquanto o cliente
- *      continuava escrevendo no número de origem;
- *   3. o diálogo de Transferir não sabia (nem mostrava) as outras conversas do
- *      mesmo contato.
- *
- * ─── O que este arquivo prova (Postgres real, `pnpm test:db`) ───────────────
- *
- * O caminho do dono: o card vai junto. O caminho de quem NÃO é dono: o card
- * fica com a outra pessoa E a prévia que o diálogo consome diz isso, com o nome
- * de quem fica — nunca os dois silêncios. A devolução volta ao número da última
- * entrada do cliente, e os dois lados opostos que a regra não pode quebrar: a
- * última entrada no número ATUAL não move a conversa, e a transferência comum
- * continua escolhendo o número do destino pela regra da 9039.
- *
- * O item 3 (a lista no diálogo) não tem prova aqui: é tela, e o gate dele é
- * `tests/unit/transferir-lista-de-conversas-do-contato.test.tsx`.
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
@@ -94,15 +62,6 @@ function donoDoNegocio(negocio: string): string {
   );
 }
 
-/**
- * O número que a transferência ESCOLHE, pela mesma função que a rota consulta.
- *
- * Como a ROTA faz: `fn_numero_da_transferencia` é chamada pelo ADMIN client
- * (`app/api/v1/conversations/[id]/transfer/route.ts`), e o EXECUTE dela é só do
- * `service_role` desde a 9039 — a sessão de pessoa não a alcança. Medir por
- * `authenticated` provaria uma permissão que o produto não usa e esconderia o
- * veredito atrás de `permission denied`.
- */
 function numeroDaTransferencia(conversa: string, para: string): string {
   return lastLine(
     sql(`set role service_role;
@@ -110,13 +69,6 @@ function numeroDaTransferencia(conversa: string, para: string): string {
   );
 }
 
-/**
- * A prévia que o diálogo de Transferir consome: `tem_negocio|leva|dono`.
- *
- * Chamada como a ROTA faz — sessão de pessoa (o `auth.uid()` decide a
- * permissão), e não service role: a prévia existe justamente para dizer, a quem
- * NÃO é dono, que o negócio fica com outra pessoa.
- */
 function previaDoNegocio(como: string | null, conversa: string, para: string): string {
   const sessao =
     como === null
@@ -253,10 +205,6 @@ beforeAll(() => {
   conversaNova(CONV.naoDono, CT.naoDono, A, S_X);
   negocioNovo(NEG.doAdmin, CT.naoDono, ADMIN);
 
-  // Caso 3 — a devolução: a conversa NASCEU em X (o cliente falou por último
-  // ali) e depois foi transferida para Y, o número da atendente L. A mensagem é
-  // gravada antes da mudança porque o gatilho de serviço exige a sessão de
-  // origem coerente com a conversa — é o histórico que a transferência deixa.
   conversaNova(CONV.devolucao, CT.devolucao, null, S_X);
   mensagem({
     id: "eeeeeeee-8888-4000-8000-000000000001",

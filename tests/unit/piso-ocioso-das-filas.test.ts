@@ -1,25 +1,3 @@
-/**
- * AS FILAS DE MINUTO E DE 5 MINUTOS SAEM CEDO (#3731, parte 1 — segunda fatia).
- *
- * O piso ocioso do #3753/#3707 desligou as rotas de PROSPECÇÃO, CAMPANHA,
- * HISTÓRICO e AGENDA. Ficaram fora dele as rotas de FILA — soneca vencida,
- * mensagem presa, fila de redação de objeto, handoff, rodízio, saúde de canal,
- * revogação de MCP, lembrete de tarefa e de agenda —, cada uma batendo no
- * PostgREST a cada 5 minutos só para descobrir que a fila está vazia: medido em
- * 2,4 requisições/min (144/h) numa instalação parada, mais que a metade do que
- * sobrou do crontab depois do #3753.
- *
- * Cada rota, dois lados:
- *
- *   desligado → ZERO `from()`/`rpc()` ao PostgREST e o trabalho não roda;
- *   ligado    → o trabalho roda como sempre (sem este lado, "economizar" poderia
- *               ser só "desligar o cron" e o teste passaria feliz).
- *
- * O portão é o REAL (`lib/cron/piso-ocioso.ts`), semeado com `semearRetrato` —
- * mock de módulo do portão vaza entre arquivos da suíte. O TTL, a invalidação e
- * a regra de falha ("não sei" = roda) estão em `lib/cron/piso-ocioso.test.ts`;
- * aqui se mede a DECISÃO DE CADA ROTA.
- */
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -170,9 +148,6 @@ describe("⭐ o recurso que passa a ser usado volta no ciclo seguinte", () => {
     retrato({ fila_de_soneca: false });
     expect((await chamar("snooze-watcher")).body.data?.pulado).toBe("recurso_ocioso");
 
-    // O relógio anda além da janela do retrato e a conversa é sonecada fora daqui
-    // (gatilho/RPC em outro processo). A batida seguinte relê e RODA — sem nenhuma
-    // invalidação explícita, que é o caso do trabalho que nasce no banco.
     semearRetrato(todos(true), Date.now() - 1);
     const res = await chamar("snooze-watcher");
     expect(res.body.data?.pulado).toBeUndefined();

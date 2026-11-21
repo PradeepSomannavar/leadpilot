@@ -53,12 +53,6 @@ beforeEach(() => {
   );
 });
 
-/**
- * Regressão da divergência (spec 22, D1): a chave do perfil é gerenciar, a
- * cópia por canal é fundos. Quando a chave troca no provedor, reconfigurar
- * reescreve a cópia de TODOS os canais do perfil — inclusive os arquivados,
- * que podem voltar — e nenhuma sessão velha prende a faixa.
- */
 it("reescreve a cópia da chave em todos os canais do perfil, sem exceto-arquivado", async () => {
   const { db, escritas } = fakeDb();
   await configureSocialIntegration(db, org, "nova-chave-do-provedor", perfil);

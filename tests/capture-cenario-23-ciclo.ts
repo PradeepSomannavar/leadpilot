@@ -1,27 +1,3 @@
-/**
- * CENÁRIO 23 — O CICLO INTEIRO, NUMA GRAVAÇÃO.
- *
- * O contrato promete uma volta completa: o negócio esfria, o sistema propõe
- * retomar COM PRAZO, o humano aceita, o agente envia, a atividade fica
- * registrada, o estado volta ao normal e o card anda. Sete elos — e o valor está
- * em serem SETE, não em cada um funcionar sozinho. Cada elo já foi provado
- * separado por alguém; ninguém tinha percorrido a volta.
- *
- * POR QUE UMA GRAVAÇÃO E NÃO SÓ ASSERÇÕES: a promessa é de CONTINUIDADE. Sete
- * verdes em sete execuções separadas não provam que a volta fecha — provam sete
- * pedaços. O vídeo é a única forma de alguém ver a mesma tela atravessando os
- * sete estados sem corte.
- *
- * O QUE ESTE APARATO NÃO CONSEGUE PROVAR, e vai declarado antes de rodar: o elo
- * do ENVIO depende de um worker consumindo `cron_jobs`, e não há worker vivo
- * neste ambiente — há inclusive 4 `followup_turn` vencidos na fila, de aceites
- * anteriores que ninguém consumiu. Eu não subo worker: consumir fila alheia é
- * proibido e roubaria trabalho de outra sessão. Então aquele elo é BLOQUEADO com
- * a razão, nunca verde por omissão — e o que dá para provar dele é o COMPROMISSO
- * (a linha em `cron_jobs` que o aceite cria), que é coisa diferente do envio.
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-cenario-23-ciclo.ts
- */
 import { chromium, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
@@ -42,26 +18,12 @@ const RUN = randomUUID().slice(0, 6);
 const TITULO = `QA-C23 ${RUN}`;
 const VIDEO_DIR = path.join(process.cwd(), "evidence", "video-c23");
 
-/**
- * TODA CONSULTA PASSA POR AQUI, e a razão é um vermelho que eu quase reportei
- * como defeito do produto: eu ordenei `crm_lead_reactivations` por `created_at`,
- * que não existe naquela tabela. O PostgREST devolveu erro, eu li só o `data`
- * (null), e o critério anunciou "a proposta ficou (nenhuma)" — acusando o
- * servidor de não gravar uma decisão que ele tinha gravado. Consulta que falha
- * e consulta que não encontra produzem o MESMO `data`, e só o `error` separa.
- *
- * Isto conta fragilidade: se algum dia o schema mudar debaixo deste aparato, ele
- * PARA em vez de reprovar o produto por engano.
- */
 async function consulta<T>(rotulo: string, p: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T | null> {
   const { data, error } = await p;
   if (error) throw new Error(`[consulta ${rotulo}] ${error.message}`);
   return data;
 }
 
-/** O relógio do produto, não o meu: a passada do risco é a mesma que o cron
- *  dispara em produção, chamada do mesmo jeito. Mexer no estado por SQL
- *  provaria a tela e mentiria sobre a origem. */
 async function passadaDoRisco(): Promise<number> {
   const segredo = env.INTERNAL_CRON_SECRET ?? env.INTERNAL_SECRET;
   const r = await fetch(`${BASE}/api/v1/cron/risk-watcher`, {
@@ -171,9 +133,6 @@ async function main(): Promise<void> {
     // ---- E2: propõe com prazo ----------------------------------------------
     const txt2 = await textoDoCard();
     const ofereceu = /retomar contato/i.test(txt2);
-    // O PRAZO É O CRITÉRIO, não a oferta. Proposta com prazo que não mostra o
-    // prazo é a simulação de atenção que o prazo existe para evitar — e passaria
-    // num teste que só procurasse o botão.
     const mostraPrazo = /·\s*(vencendo|\d+\s*(min|h|d))\b/i.test(txt2);
     record(
       "E2.propoe-com-prazo",
@@ -213,14 +172,6 @@ async function main(): Promise<void> {
       !temBotao ? "BLOQUEADO" : undefined,
     );
 
-    // ---- E4: agente envia ---------------------------------------------------
-    // O COMPROMISSO PRECISA SOBREVIVER, não só nascer. A versão anterior lia a
-    // linha logo depois do aceite e dizia "o compromisso existe" — medição no
-    // instante zero. Varrendo o banco depois, achei SETE envios de reativação
-    // todos com `enabled=false`, sem erro registrado e sem nenhum turno de
-    // agente: o padrão da coluna é `true`, então algo os desabilitou DEPOIS. Um
-    // compromisso que nasce e é desligado em silêncio passaria no meu critério
-    // e não chegaria ao cliente.
     await new Promise((r) => setTimeout(r, 5000));
     const jobs = await consulta<{ enabled: boolean; payload?: { source?: string } }[]>(
       "cron_jobs",
@@ -292,25 +243,11 @@ async function main(): Promise<void> {
       admin.from("crm_lead_risk_states").select("bucket").eq("lead_id", leadId).limit(1),
     );
     const bucket = (estado ?? [])[0]?.bucket ?? "(sem estado)";
-    // O QUE A PASSADA LÊ PARA DECIDIR. Sem este número, "continua crítico" não
-    // distingue "a retomada não moveu o relógio do negócio" de "moveu e a regra
-    // de saída pede outra coisa" — e são defeitos diferentes.
     const leadAgora = await consulta<{ last_activity_at: string | null }[]>(
       "última atividade",
       admin.from("crm_leads").select("last_activity_at").eq("id", leadId).limit(1),
     );
     const ultima = (leadAgora ?? [])[0]?.last_activity_at ?? "(nula)";
-    // O QUE TIRA O NEGÓCIO DO RISCO É MOVIMENTO, E `reactivation_accepted` NÃO
-    // CONTA COMO MOVIMENTO — por decisão declarada no próprio gatilho, que traz
-    // uma LISTA POSITIVA ("só isto conta como alguém tocou este negócio") e
-    // manda ler o cabeçalho da migration antes de acrescentar linha nela.
-    // Aceitar é autorizar; quem quebra o silêncio é o ENVIO, que emite `ai_turn`
-    // — e `ai_turn` está na lista.
-    //
-    // Então este elo não é reprovável enquanto o envio não acontece: ele é
-    // BLOQUEADO PELA MESMA CAUSA do E4. Chamar de vermelho seria acusar o
-    // produto de não fechar um ciclo que ninguém deixou rodar até o fim — e eu
-    // quase o fiz, com o número certo e a leitura errada.
     const turnos = await consulta<{ id: string }[]>(
       "turno do agente",
       admin.from("crm_lead_activities").select("id").eq("lead_id", leadId).eq("type", "ai_turn"),
@@ -336,11 +273,6 @@ async function main(): Promise<void> {
     // ---- E7: o card anda ----------------------------------------------------
     const txt7 = await textoDoCard();
     const aindaOferece = /retomar contato/i.test(txt7);
-    // LEITURA DECLARADA: "o card anda" eu li como "o card deixa de pedir decisão
-    // e volta ao normal". Nada no caminho do aceite muda o ESTÁGIO, então exigir
-    // movimento de coluna reprovaria o produto por uma promessa que ele não faz.
-    // Se a intenção do contrato for mudança de estágio, este critério está lendo
-    // a coisa errada e eu prefiro ser corrigido a inventar o alvo.
     record(
       "E7.card-anda",
       "o card deixa de pedir decisão e volta ao normal (leitura declarada de 'anda')",

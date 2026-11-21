@@ -7,15 +7,6 @@ import {
 } from "@/lib/agent-engine/agent/inbound-turn";
 import { esquemaParaOProvedor } from "@/lib/agent-engine/edge/llm/stable-prefix";
 
-/**
- * `crm_schedule_followup` sai do turno quando o retorno nativo está nele
- * (`COBERTA_PELA_NATIVA`). Antes do corte, a nativa recebe o que só a do
- * catálogo tinha — e só para quem a tinha ligada:
- *  - a escolha do negócio (`lead_id`);
- *  - a frase que separa retorno de compromisso com hora marcada.
- * Quem nunca a teve fica com a base, sem os tokens a mais.
- */
-
 type Propriedades = { properties: Record<string, Record<string, unknown>> };
 
 describe("o retorno nativo de quem tinha a do catálogo", () => {

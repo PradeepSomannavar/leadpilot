@@ -1,20 +1,3 @@
-/**
- * ASSUMIR A CONVERSA RECÉM-ABERTA — o claim que o Inbox faz, num lugar só.
- *
- * A função nasceu do #3483: o cadastro de contato e de negócio pedem o MESMO
- * claim depois de salvar, e o bloco que morava inline no painel "Iniciar
- * conversa" virou esta função. O que estes casos prendem é o contrato que os
- * DOIS consumidores herdam:
- *
- *   - o pedido é `claim` com `expected_assignee: null` — "assuma se estiver
- *     livre". Sem ele a conversa nasce SEM dono e, em `visibility_mode = 'own'`,
- *     fica invisível ao próprio atendente que a abriu (#3479);
- *   - 409 com a conversa já sendo sua não vira aviso (a conversa fechada reabre
- *     com o dono antigo, que pode ser você);
- *   - 409 com dono alheio NOMEIA quem é: não se rouba atendimento de ninguém;
- *   - outro erro: a conversa já existe, o erro aparece e a função diz `false` —
- *     quem chama decide o que fazer (o painel não manda a primeira mensagem).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/types";

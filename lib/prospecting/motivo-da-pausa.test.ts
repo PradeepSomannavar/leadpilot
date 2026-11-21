@@ -4,15 +4,6 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 import { MOTIVO_DA_PAUSA_EM_TEXTO, mensagemDaRecusaDoCanal } from "./motivo-da-pausa";
 
-/**
- * A PAUSA DA PROSPECÇÃO FALA HUMANO (#4170).
- *
- * O caso que abriu a issue: canal em modo de teste com a lista vazia — o
- * estado de TODO canal novo — e a campanha pausa dizendo
- * `fora_da_lista_de_teste`. Aqui mede-se o texto, e o CONTROLE NEGATIVO: um
- * motivo que ninguém traduziu continua saindo cru, porque inventar explicação
- * para um motivo não medido manda a pessoa mexer no que não está quebrado.
- */
 describe("motivo da pausa da Prospecção em texto de tela", () => {
   it("fora da lista de teste: diz que o número está em modo de teste, o que a IA faz e onde liberar", () => {
     const texto = mensagemDaRecusaDoCanal("fora_da_lista_de_teste");

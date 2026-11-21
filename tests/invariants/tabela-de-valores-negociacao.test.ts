@@ -1,21 +1,3 @@
-/**
- * A TABELA DE VALORES DE NEGOCIAÇÃO — importar, conferir e não duplicar.
- *
- * Os quatro casos que a fatia 1 (issue #4612) promete, contra o Postgres de
- * verdade (o baseline aplicado pelo `scripts/test-db.sh`), porque as três
- * cercas que importam aqui são do BANCO:
- *
- *   1. a PRÉVIA não grava — nem item, nem registro de importação;
- *   2. confirmar grava 100% das linhas válidas, com partida e limite;
- *   3. linha com limite menor que a partida é recusada com motivo na leitura —
- *      e o INSERT direto, burlando a aplicação, também é recusado pela
- *      constraint `faixa_brl`;
- *   4. a mesma planilha duas vezes não duplica procedimento: a segunda devolve
- *      `repetida: true`; e o mesmo código vindo de outro arquivo conta em
- *      `ja_existe`, sem sobrescrever preço.
- *
- * O quinto caso é o isolamento: tabela de uma organização não é lida pela outra.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -43,10 +25,6 @@ const ORG = randomUUID();
 const OUTRA_ORG = randomUUID();
 let tabelaId = "";
 
-/**
- * Cabeçalho como a empresa escreve: com "R$" na coluna, "US$" na outra e a
- * linha 47 com o limite digitado ABAIXO da partida — o erro que motiva a fatia.
- */
 const PLANILHA: SheetMatrix = {
   headers: [
     "Code",

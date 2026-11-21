@@ -33,23 +33,6 @@ const REGUA: Regua = extrairRegua(CSS);
 const rampaChapada = (hex: string): Rampa =>
   Array.from({ length: 11 }, () => hex) as unknown as Rampa;
 
-/**
- * Fixture adversarial VERSIONADA. Não é amostra aleatória: cada semente foi posta aqui
- * por causar um modo de falha distinto.
- *
- *  `#0f172a`, `#1a1f36` — navy corporativa, croma baixíssimo (0,0398 e 0,0444); é onde
- *                         a ancoragem por lightness entrega outra cor ao cliente.
- *  `#f5c518`, `#f59e0b` — amarelo/âmbar: não alcançam 3:1 contra branco em NENHUM
- *                         universo, então forçam a caminhada de contraste a andar.
- *  `#ffffff`, `#000000`, `#808080`, `#fafafa` — croma zero: o caminho acromático.
- *  `#dc2626`, `#e11d48` — marca vermelha, que colide com `--color-error` sob protanopia.
- *  `#22c55e` — marca verde, que colide com `--color-success`.
- *  `#f59e0b` — marca âmbar, que colide com `--color-warning`.
- *  `#2563eb` — marca azul, que colide com `--color-info`.
- *  `#14b8a6`, `#4b0082`, `#7c3aed` — extremos de croma e de matiz, para o clamp de gamut.
- *  `#506d48` — a Sage: CONTROLE POSITIVO. Sem ela, um algoritmo que devolvesse cinza
- *              para tudo passaria em "nenhum papel abaixo do piso".
- */
 const FIXTURE = [
   "#0f172a", "#f5c518", "#ffffff", "#000000", "#808080", "#dc2626", "#22c55e", "#f59e0b",
   "#2563eb", "#14b8a6", "#4b0082", "#e11d48", "#7c3aed", "#1a1f36", "#fafafa", "#506d48",
@@ -69,9 +52,6 @@ describe("extrairRegua — os pares saem do globals.css, nunca de lista à mão"
   });
 
   it("alcança o anel de foco, que mora em @layer base e uma lista à mão perderia", () => {
-    // ESTE é o par do relato: `accent-600` contra bg dá 5,51 e passaria qualquer gate
-    // ingênuo, mas quem pinta o anel é `accent-500` — e ele dá 3,79. Uma régua que só
-    // olhasse o stop da semente deixaria o anel pousar em ~2,07 com o gate verde.
     const foco = REGUA.claro.papeis.find((p) => p.token.includes(":focus-visible"));
     expect(foco, "o anel de foco sumiu da régua").toBeDefined();
     expect(foco?.tipo).toBe("componente");
@@ -92,9 +72,6 @@ describe("extrairRegua — os pares saem do globals.css, nunca de lista à mão"
   });
 
   it("enumera o conjunto esperado de papéis e pares (guarda de vacuidade)", () => {
-    // Números medidos no globals.css @ este commit. Se a folha ganhar um papel novo e
-    // ninguém atualizar aqui, o teste reprova — que é o aviso certo: papel novo entra na
-    // conta de contraste, não fica de fora em silêncio.
     expect(REGUA.claro.papeis.map((p) => p.token).sort()).toEqual([
       "--color-accent",
       "--color-accent-fg",
@@ -155,11 +132,6 @@ describe("dicromacia — a régua de ângulo ordena INVERTIDO", () => {
   });
 
   it("a simulação de fato colapsa o eixo vermelho-verde", () => {
-    // Controle positivo da matriz. O par é construído com a MESMA lightness OKLab
-    // (L=0,60, C=0,12, h=25° e h=145°): dicromacia preserva luminosidade, então um par
-    // vermelho/verde de luminosidades diferentes continuaria distinguível pelo brilho e
-    // o teste mediria a coisa errada — foi o que aconteceu com `#c0392b`×`#27ae60`, que
-    // só cai 22% sob protanopia porque o vermelho já era mais escuro.
     const vermelho = "#bd615b";
     const verde = "#4d9351";
     const cru = deltaEOklab(vermelho, verde);
@@ -266,18 +238,8 @@ describe("derivarMarca — as 16 sementes adversariais", () => {
   });
 
   it("--color-accent-fg é calculado, e muda de lado conforme o accent", () => {
-    // ATENÇÃO à vacuidade aqui, e ela é real: nas 16 sementes o tema claro SEMPRE cai em
-    // branco e o escuro SEMPRE em preto — não porque o valor seja fixo por tema, mas
-    // porque a caminhada de contraste empurra o accent claro para longe das superfícies
-    // claras e o escuro para longe das escuras. Contar dois valores distintos no run,
-    // portanto, NÃO prova que o cálculo responde ao accent; prova só que os temas
-    // diferem. Quem prova a responsividade é o bloco abaixo, sobre a função direta.
     expect(melhorFrenteSobre("#f5c518")).toBe("#000000"); // amarelo vivo → texto preto
-    expect(melhorFrenteSobre("#0f172a")).toBe("#ffffff"); // navy → texto branco
-    // O par crítico: dois stops ADJACENTES da MESMA rampa Sage que pedem frentes
-    // opostas. `#506d48` (600) dá 5,80 com branco e 3,62 com preto; `#67885d` (500) dá
-    // 4,00 com branco e 5,25 com preto. Um valor fixo por tema erraria um dos dois — e
-    // um deslocamento de UM grau é exatamente o que a caminhada de contraste faz.
+    expect(melhorFrenteSobre("#0f172a")).toBe("#ffffff");
     expect(melhorFrenteSobre("#506d48")).toBe("#ffffff");
     expect(melhorFrenteSobre("#67885d")).toBe("#000000");
 
@@ -304,9 +266,6 @@ describe("derivarMarca — as 16 sementes adversariais", () => {
 
 describe("reconciliação — quem se move são as NOSSAS semânticas", () => {
   it("a Sage pura já nasce colidida e dispara a reconciliação (controle positivo)", () => {
-    // `--color-success` do bloco escuro é `#82a077`, a MESMA string de
-    // `--color-accent-400` (globals.css:167 e :193). Δ = 0,0°. Se o mecanismo não
-    // disparasse aqui, ele não dispararia em lugar nenhum.
     expect(REGUA.escuro.semanticas.find((s) => s.nome === "success")?.hex).toBe(
       REGUA.rampaDoProduto[4],
     );
@@ -323,9 +282,6 @@ describe("reconciliação — quem se move são as NOSSAS semânticas", () => {
   });
 
   it("devolve sinal — e não distorção — quando não há rotação que resolva", () => {
-    // O laço de retorno do invariante 7 da doutrina Sistema Vivo: a peça diz o que muda
-    // no sistema quando ela não consegue resolver. Na Sage, `success` do tema escuro é
-    // literalmente o accent; girar até 60° ou colide com o accent ou colide com `info`.
     const sage = derivarMarca("#506d48", REGUA);
     const sinais = sage.motivos.filter(
       (m) => m.codigo === "redundancia_nao_cromatica_necessaria",
@@ -407,10 +363,6 @@ describe("marca acromática — o accent do produto permanece", () => {
         separacaoDoNeutro(regua, tema.grauDoAccent, tema.accent),
       ).toBeGreaterThanOrEqual(PISO_DE_SEPARACAO_DO_NEUTRO);
     }
-    // Os números exatos, fixados: 0,0681 no claro (accent-600 × neutral-600) e 0,1994 no
-    // escuro (accent-400 × neutral-400). São eles que mostram por que o piso do briefing
-    // (8, na convenção ×100 — ou seja 0,08 aqui) não podia ser aceito sem medir: ele
-    // reprovaria o controle positivo do próprio produto no tema claro.
     expect(separacaoDoNeutro(REGUA.claro, marca.claro.grauDoAccent, marca.claro.accent)).toBeCloseTo(0.0681, 4);
     expect(separacaoDoNeutro(REGUA.escuro, marca.escuro.grauDoAccent, marca.escuro.accent)).toBeCloseTo(0.1994, 4);
     expect(separacaoDoNeutro(REGUA.claro, marca.claro.grauDoAccent, marca.claro.accent)).toBeLessThan(0.08);
@@ -422,11 +374,6 @@ describe("marca acromática — o accent do produto permanece", () => {
   });
 
   it("navy NÃO é acromática — o gatilho não decide no quarto decimal", () => {
-    // As duas navies da fixture ficam em lados OPOSTOS de `PISO_DE_CROMA` por 0,0046:
-    // `#0f172a` mede 0,039824 e `#1a1f36` mede 0,044430. Um gatilho ali decidiria no
-    // quarto decimal se a navy mais comum do mundo corporativo pinta a interface — e a
-    // resposta mudaria com um arredondamento de hex. Esta asserção fixa o straddle: é o
-    // que reprova se alguém "simplificar" reusando `PISO_DE_CROMA` como gatilho.
     expect(hexParaOklch("#0f172a").C).toBeLessThan(PISO_DE_CROMA);
     expect(hexParaOklch("#1a1f36").C).toBeGreaterThan(PISO_DE_CROMA);
     expect(Math.abs(hexParaOklch("#0f172a").C - hexParaOklch("#1a1f36").C)).toBeLessThan(0.005);
@@ -467,9 +414,6 @@ describe("ramo degradado — rampas que não têm solução", () => {
   });
 
   it("uma rampa chapada não tem contraste interno nem com deslocamento", () => {
-    // Controle positivo do ramo: o par `::selection` mede stop contra stop DENTRO da
-    // rampa. Numa rampa de cor única ele vale 1,00 em qualquer deslocamento — é a prova
-    // de que a reprova é estrutural e não um deslocamento mal escolhido.
     const escolha = escolherAccent(rampaChapada("#7f7f7f"), REGUA.claro);
     const selecao = escolha.pares.find((p) => p.papel.includes("::selection"));
     expect(selecao?.razao).toBeCloseTo(1, 6);

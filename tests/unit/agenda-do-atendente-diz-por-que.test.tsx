@@ -1,26 +1,3 @@
-/**
- * A AGENDA DO ATENDENTE PRECISA DIZER POR QUE — issue 896, itens (a) e (b).
- *
- * ─── O defeito que esta cerca fecha ──────────────────────────────────────
- *
- * O atendente abre a agenda da dona. Duas telas mentem sobre quem está na
- * frente e sobre o que falta:
- *
- * (a) O rótulo. Com a lista da equipe vazia (o `403` do item 1 da issue, que a
- *     lista de pessoas da agenda tomava em todo papel abaixo de quem lê a
- *     equipe), o painel caía num fallback fixo `{ id: "", nome: "Você" }` e
- *     escrevia "com Você" e "Você ainda não publicou seus horários" sobre a
- *     jornada de OUTRA pessoa — a dona, que não estava naquela sessão. "Você",
- *     nessa tela, é quem está logado, e mais ninguém.
- *
- * (b) O dia de folga. Um dia DENTRO da jornada sem janela publicada dizia
- *     "Nenhum horário publicado neste dia": a mesma frase de quem nunca
- *     publicou jornada nenhuma. Os dois casos pedem coisas diferentes de quem
- *     lê — um espera o próximo dia útil, o outro precisa publicar horários — e
- *     a tela tratava os dois como o mesmo nada.
- *
- *     npx vitest run tests/unit/agenda-do-atendente-diz-por-que.test.tsx
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import type { ComponentProps } from "react";
@@ -173,34 +150,12 @@ describe("(b) folga e jornada inexistente pedem coisas diferentes", () => {
   });
 
   it("a frase da folga sai LITERAL na tela — `t(variável)` escapava do guarda", () => {
-    // Achado da triagem do #1107 (item 5): o guarda de espanhol
-    // (`tests/unit/i18n-espanhol-cobre-a-tela.test.ts`) varre `t("literal")` e
-    // era CEGO para `t(mensagemDoDiaSemJanela(publicouHorarios))` — a frase
-    // ficava sem tradução com o guarda verde sobre a ausência. Na tela o texto
-    // agora é literal, e é esta a amarra que impede o literal e a função de
-    // divergirem em silêncio.
-    //
-    // O outro caso da função não tem literal no painel de propósito: só a folga
-    // alcança o bloco do encaixe (`encaixeLigado` exige jornada publicada), e
-    // "nunca publicou jornada" tem bloco próprio — este sim com o texto no
-    // dicionário ("A jornada de atendimento ainda não foi publicada").
     const tela = fonte("components/agenda/PainelDeMarcacao.tsx");
 
     expect(tela).toContain(`t(${JSON.stringify(mensagemDoDiaSemJanela(true))})`);
   });
 });
 
-/**
- * A lista de pessoas da AGENDA — issue 896, item 1 (a mesma que fazia o rótulo
- * cair em "Você": sem lista, o painel não sabe de quem é a jornada).
- *
- * O Atendente tomava 403 em `GET /api/v1/team`, que é manager+ e devolve e-mail
- * e último acesso. O conserto NÃO foi baixar o papel dessa rota — seria entregar
- * PII a quem só precisa de nome — e sim uma lista mínima, com o menor papel que
- * resolve o trabalho do atendente. Estes testes leem o fonte de propósito: o
- * defeito volta tanto por afrouxar a rota antiga quanto por a agenda voltar a
- * pedir a lista a quem não pode lê-la.
- */
 const RAIZ = process.cwd();
 
 function fonte(rel: string): string {
@@ -248,24 +203,6 @@ describe("(c) o Atendente lê a lista de pessoas da agenda", () => {
   });
 });
 
-/**
- * (d) A TELA DA AGENDA NÃO PEDE A LISTA À ROTA DA EQUIPE — E A PROSA NÃO DIZ QUE
- * PEDE.
- *
- * O comentário de 17/09 na issue #978 leu `app/app/agenda/_client.tsx:215` e
- * concluiu que abrir a Agenda como Atendente dispara toast falso de falta de
- * permissão, porque a tela chamaria `usePessoasDaAgenda()` e a lista viria de
- * `GET /api/v1/team` (`manager+`). A CHAMADA não existe mais desde o item 1 da
- * issue 896 — o hook lê `ROTA_DA_LISTA_DE_PESSOAS`, e o caso "(c)" acima já
- * vigia isso. O que sobrou foi a FRASE, e ela foi consertada junto com a opção
- * da migration 0343: um comentário que afirma um caminho extinto é o defeito de
- * novo, porque a próxima pessoa a medir o 403 vai medi-lo na prosa.
- *
- * Medido nesta rodada, no worktree da #978:
- *   grep -rn "api/v1/team" app/app/agenda/ | grep -c "apiClient\.get"   → 0
- *   grep -rn "vêm de \`/api/v1/team\`" app/                             → 0
- *   grep -rn "leitura de \`/api/v1/team\`" app/                         → 0
- */
 describe("(d) a agenda não atribui a lista de pessoas à rota da equipe", () => {
   it("a tela e a página não chamam `/api/v1/team`", () => {
     for (const arquivo of ["app/app/agenda/_client.tsx", "app/app/agenda/page.tsx"]) {

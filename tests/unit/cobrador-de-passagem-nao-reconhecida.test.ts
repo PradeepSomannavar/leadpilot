@@ -1,28 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A PASSAGEM QUE NINGUÉM ASSUMIU VOLTA A PEDIR — o segundo braço do vigia.
- *
- * ═══ O defeito, e por que ele não é do vigia de casos ═══
- *
- * O reconhecimento da passagem (migration 0293) só acontece por GESTO de quem
- * chegou: alguém assume a conversa, ou a devolve ao automático. Ninguém cobra a
- * passagem em que ninguém chegou — e dos TREZE caminhos que passam conversa para
- * uma pessoa, exatamente UM nasce de caso. O `case-stale-watcher` varre
- * `agent_cases`; ele não alcançava os outros doze nem por acidente.
- *
- * ⚠️ A população não é hipótese. Medida num CRM em produção com o mesmo desenho
- * de fila (2026-09-14, e o número está escrito no cabeçalho da própria rota):
- * **22 pedidos parados, o mais antigo há 17,6 dias, e ONZE deles eram gente
- * pedindo para falar com uma pessoa.**
- *
- * ═══ O que este arquivo prova, e o que ele deixa para o invariante ═══
- *
- * Prova a decisão do braço: quem entra na varredura, quem NÃO entra, o que
- * acontece com o aviso da Central, e que o contador para no terceiro. A RLS e o
- * gatilho de reconhecimento são de `pnpm test:db`; aqui não há banco.
- */
-
 const SEGREDO = "segredo-de-cron-do-teste";
 
 vi.mock("@/lib/env", () => ({
@@ -52,16 +29,8 @@ interface Registro {
 const banco: Banco = { agent_cases: [], agent_inbox_items: [], passagens_de_atendimento: [] };
 const registro: Registro = { inserts: [], updates: [], consultas: [] };
 
-/**
- * Dublê que APLICA os filtros. Um dublê que os ignorasse deixaria passar a
- * varredura que cobra passagem já reconhecida — e a asserção "não cobra quem já
- * foi assumido" ficaria verde sem medir nada.
- */
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    // O braço dos CASOS pergunta ao banco quem venceu (`fn_casos_parados_para_lembrar`,
-    // migration 0766); a conta da cadência é medida no invariante dela. Aqui o
-    // dublê devolve os casos em `awaiting_human` como se todos tivessem vencido.
     rpc: (nome: string) =>
       Promise.resolve(
         nome === "fn_casos_parados_para_lembrar"
@@ -165,9 +134,6 @@ beforeEach(() => {
 
 describe("o vigia cobra a passagem que ninguém assumiu", () => {
   it("passagem parada há mais de um dia vira aviso na Central, apontando para a CONVERSA", async () => {
-    // `ref_kind='conversation'` e não `contact`: o botão "Abrir conversa" da
-    // Central sai daí, e é na conversa que o cartão com o contexto mora. Um
-    // aviso que leva à ficha do contato faria a pessoa procurar o atendimento.
     banco.passagens_de_atendimento = [passagem()];
 
     const { status, body } = await rodar();
@@ -249,9 +215,6 @@ describe("o vigia cobra a passagem que ninguém assumiu", () => {
   });
 
   it("aviso RESOLVIDO sem ninguém ter assumido é REABERTO", async () => {
-    // Marcar o aviso como resolvido não é assumir a conversa. Enquanto
-    // `reconhecido_em` for nulo, há alguém esperando do outro lado — e o aviso
-    // resolvido é a única coisa que some da tela sem o problema sumir junto.
     banco.agent_inbox_items = [
       {
         id: "i1",
@@ -273,9 +236,6 @@ describe("o vigia cobra a passagem que ninguém assumiu", () => {
   });
 
   it("a rodada que não cobrou ninguém NÃO audita", async () => {
-    // Rodada vazia não é mutação. O vigia roda de hora em hora: auditar sempre
-    // grava milhares de linhas/mês numa instalação parada, numa tabela
-    // append-only sem UPDATE nem DELETE para papel nenhum.
     banco.passagens_de_atendimento = [passagem({ reconhecido_em: AGORA })];
 
     await rodar();
@@ -284,9 +244,6 @@ describe("o vigia cobra a passagem que ninguém assumiu", () => {
   });
 
   it("a rodada que cobrou AUDITA, com código próprio e a contagem", async () => {
-    // A outra direção, que não pode se perder: "parar de auditar" trocaria
-    // ruído por cegueira. Código próprio porque a pergunta é outra — caso parado
-    // é a IA esperando decisão; passagem parada é um cliente esperando resposta.
     banco.passagens_de_atendimento = [passagem()];
 
     await rodar();
@@ -299,9 +256,6 @@ describe("o vigia cobra a passagem que ninguém assumiu", () => {
   });
 
   it("o braço dos CASOS continua de pé — o segundo não substituiu o primeiro", async () => {
-    // Guarda de regressão: os dois braços vivem na mesma rota e a varredura de
-    // casos é o motivo de ela existir. Quebrá-la ao acrescentar a de passagens
-    // seria trocar um buraco por outro.
     banco.agent_cases = [
       {
         id: "c1",

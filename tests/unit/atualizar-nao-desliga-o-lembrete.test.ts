@@ -1,29 +1,3 @@
-/**
- * Atualizar o CRM não pode desligar o lembrete que o operador ligou.
- *
- * O `update.sh` re-aplica o `baseline.sql` INTEIRO a cada atualização. Qualquer
- * `update` sem guarda que ele contenha roda de novo em toda instalação, em todo
- * update — e um que sobrescreve configuração apaga a escolha de quem opera.
- *
- * Este caso existe porque isso aconteceu de verdade: a 0194 desligava
- * `reminder_enabled` em toda re-aplicação, sem erro, sem log, com a tela
- * mostrando o controle desmarcado como se ninguém o tivesse marcado.
- *
- * ═══ ⚠️ POR QUE AS ASSERÇÕES RODAM SEM COMENTÁRIOS ═══
- *
- * O comentário que descreve uma guarda é, por construção, o texto mais parecido
- * com ela. Sem tirar os comentários, esta suíte passaria com a guarda removida —
- * casando com a prosa que a explica. Já custou caro neste repo.
- *
- * ═══ ⚠️ O QUE ESTE ARQUIVO NÃO PROVA ═══
- *
- * Ele lê TEXTO, e a ordem "lê o default → grava o default" só é conferida
- * dentro do bloco. Um `set default false` num bloco ANTERIOR do baseline deixa
- * os cinco casos verdes com a correção do histórico morta (medido: 5 passed).
- * A prova do comportamento — re-aplicar o baseline inteiro e ler o banco, nos
- * dois sentidos — é `tests/invariants/atualizar-nao-desliga-o-lembrete.test.ts`,
- * no `pnpm test:db`. Este arquivo fica como sinal rápido do `verify`.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -78,9 +52,6 @@ describe("o lembrete sobrevive a um update.sh", () => {
 
 describe("nenhum outro apêndice desliga configuração em massa sem guarda", () => {
   it("não há `set reminder_enabled = false` solto em lugar nenhum do baseline", () => {
-    // Varre o arquivo TODO, não só o bloco: o defeito consertado aqui nasceu de
-    // um update que estava no lugar certo e sem guarda, e um segundo igual em
-    // outro apêndice teria o mesmo efeito.
     const inteiro = semComentarios(baseline);
     const ocorrencias = [...inteiro.matchAll(/set reminder_enabled = false/g)];
     expect(

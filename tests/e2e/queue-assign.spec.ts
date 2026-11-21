@@ -1,14 +1,3 @@
-/**
- * G5-03 — Fila visível com posição + atribuição (acceptance 4, e2e smoke).
- *
- * Fluxo: conversa entra (sem dono) → aparece na Fila com posição + "aguardando
- * há X" → o worker atribui (aqui simulado via fn_conversation_assign(reason=
- * 'routing') com service role — o cron do worker não roda no e2e local) → a
- * conversa some da Fila e aparece em "Minhas" do dono.
- *
- * Pré-requisito: scripts/seed-e2e-credentials.ts + scripts/seed-e2e-queue.ts
- * (o beforeAll re-roda o queue seed para restaurar o estado de fila).
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -62,18 +51,6 @@ test.describe("G5-03 — fila com posição + atribuição", () => {
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
     if (!creds.queue) throw new Error("queue seed block ausente em .e2e-creds.json");
 
-    // A CONVERSA PRECISA ESTAR ESCALADA PARA ESTAR NA FILA — mudou em 2026-08-31.
-    //
-    // Até a migration 0203, "na fila" era "sem dono + aberta". Só que numa org com
-    // IA no ar isso descreve TAMBÉM a conversa que o robô está atendendo agora, e
-    // era por contar essas que a Fila mostrava 83 numa instalação onde 47 já
-    // estavam sendo respondidas. Agora a Fila pergunta quem espera uma PESSOA.
-    //
-    // O cenário desta spec (posição na fila + atribuição a um atendente) pressupõe
-    // exatamente isso, então o estado tem de dizê-lo. Fica AQUI e não no
-    // `seed-e2e-queue.ts` porque aquele seed é compartilhado com
-    // `inbox-tempo-real` e `followup-queue`, que dependem do automático ATIVO —
-    // silenciar lá consertaria esta e quebraria as outras duas.
     const { error: erroSilencio } = await admin
       .from("conversations")
       .update({ bot_silenced_until: "infinity" })

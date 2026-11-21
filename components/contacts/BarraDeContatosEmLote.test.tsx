@@ -1,17 +1,3 @@
-/**
- * A barra de ações do lote da tela de Contatos (#2484, fatia F3).
- *
- * O que este teste prende:
- *
- * 1. A barra SÓ EXISTE com seleção — `quantidade === 0` não renderiza nada.
- *    Uma barra permanente acima da tabela é ruído que o olho aprende a
- *    ignorar, e ela mora justamente onde ficam as ações de risco.
- * 2. Cada ação delega o que a barra tem em mãos — a barra não sabe de ids nem
- *    de organização: ela só escolhe a ação e passa os parâmetros.
- * 3. O "Mudar responsável" escolhe o dono e devolve o `user_id` — quem monta o
- *    lote manda para a rota, que valida o dono um a um (o mesmo contrato da
- *    rota individual de carteira).
- */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

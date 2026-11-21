@@ -1,13 +1,4 @@
 // @vitest-environment node
-/**
- * A ROTA de importar com a mesma planilha duas vezes (#4612, prova do #4643).
- *
- * O invariante do banco chegava ao `repetida: true` chamando o store direto. Pela
- * rota, a segunda confirmação dos mesmos bytes caía antes, num 422 ("nenhuma
- * linha pode entrar"), porque a prévia de uma planilha já importada nunca tem
- * linha nova. Aqui o que está sob teste é a ordem das decisões da rota; leitura
- * de planilha, autenticação e banco são dublês.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const estado = vi.hoisted(() => ({

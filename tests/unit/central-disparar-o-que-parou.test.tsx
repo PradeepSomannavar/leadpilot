@@ -1,8 +1,3 @@
-/**
- * Doc 301 = B: o aviso da automação que segurou o que fala com o cliente (a IA
- * mexeu no modo assistido) traz o botão "Disparar agora" — só para quem é gestor,
- * e só enquanto o aviso está aberto.
- */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

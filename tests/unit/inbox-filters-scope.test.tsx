@@ -1,18 +1,3 @@
-/**
- * G4-02 — Inbox com escopo (acceptance 1 e 4). Prova que a visão 'Todas' é
- * ocultada para `agent` em modo own* e visível para manager/admin/viewer, e que
- * as contagens por visão são renderizadas a partir do hook RLS-scoped
- * (useConversationCounts → /api/v1/conversations/counts, client user-scoped).
- *
- * A garantia REAL de escopo (agent forçando ?filter=all não vaza) é da RLS —
- * provada em tests/invariants/gov-5b-inbox-scope-counts.test.ts (contagem sob a
- * role agent = escopo, não total da org). Aqui é a superfície de UI.
- *
- * O segundo bloco cobre o SELETOR DE NÚMERO, que ganhou comportamento quando o
- * canal excluído sumiu da listagem: o alternador some com o penúltimo número, e
- * some junto com ele o único controle capaz de desfazer um filtro que continua
- * valendo — inbox filtrado, às vezes vazio, sem nada na tela dizendo por quê.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
@@ -198,12 +183,6 @@ describe("InboxFilters — seletor de número e o filtro órfão", () => {
     expect(screen.getByLabelText(SELETOR)).toBeInTheDocument();
   });
 
-  /**
-   * ⭐ O caso que o canal excluído criou: sobrou UM número, o filtro aponta para
-   * o que sumiu. Pela regra dos "2+" o seletor sumiria levando junto o único
-   * jeito de voltar para "Todos os números" — e o inbox seguiria filtrado,
-   * possivelmente vazio, sem nada na tela explicando.
-   */
   it("filtro aponta para número que saiu da lista: o seletor FICA e nomeia o número removido", () => {
     setOrg("manager", "all");
     canaisRef.current = [canal()];
@@ -215,35 +194,17 @@ describe("InboxFilters — seletor de número e o filtro órfão", () => {
     expect(seletor).toHaveTextContent("Number removed");
   });
 
-  /**
-   * O MESMO tratamento, agora para a etiqueta.
-   *
-   * O canal já tinha: filtro apontando para algo fora da lista mantinha o seletor
-   * e nomeava o removido. A etiqueta não tinha — o seletor inteiro sumia com o
-   * filtro AINDA APLICADO, e a lista ficava num subconjunto, às vezes vazio, sem
-   * nada na tela dizendo que havia filtro nem como tirá-lo.
-   */
   it("etiqueta fora do vocabulário: o seletor FICA e oferece a etiqueta órfã", () => {
     setOrg("manager", "all");
     tagsRef.current = [];
     render(
       <InboxFilters value={{ ...VALUE, tag: "etiqueta-orfa" }} onChange={() => {}} />,
     );
-    // ⚠️ `getByLabelText` continua valendo (#1274): o seletor deixou de ser um
-    // `Select` (que era `role="combobox"`) e virou um botão de menu, mas o RÓTULO
-    // ACESSÍVEL é o mesmo — e é por ele que se procura o controle, e por ele que
-    // o dicionário de tradução o indexa.
     const seletor = screen.getByLabelText("Filter by tag");
     expect(seletor).toBeInTheDocument();
     expect(seletor).toHaveTextContent("etiqueta-orfa");
   });
 
-  /**
-   * O filtro da lista casa a caixa da CONVERSA ou a do CONTATO; o seletor tem
-   * de oferecer as duas. Cada caso abaixo vigia um lado: ler só a conversa
-   * esconde o marcador do contato (o relato do #1206), e ler só o contato
-   * esconde o que o atendente ou a IA marcou na conversa.
-   */
   it("marcador que só existe no CONTATO faz o seletor aparecer", () => {
     setOrg("manager", "all");
     tagsDoContatoRef.current = ["vip"];
@@ -276,12 +237,6 @@ describe("InboxFilters — seletor de número e o filtro órfão", () => {
     expect(seletor).not.toHaveTextContent("Number removed");
   });
 
-  /**
-   * Listagem que ainda não chegou (ou que falhou) é `undefined`, não lista vazia.
-   * Chamar de "removido" um número que talvez esteja lá é a mesma família de
-   * mentira que a tela de conexões cometia ao renderizar "primeira instalação"
-   * quando a listagem falhava.
-   */
   it("listagem ainda carregando: não afirma que o número foi removido", () => {
     setOrg("manager", "all");
     canaisRef.current = undefined;

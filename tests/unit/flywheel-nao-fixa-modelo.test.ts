@@ -1,27 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Os dois pontos do flywheel (`flywheel_judge` e `flywheel_distiller`) não podem
- * fixar id de modelo, e o veredito grava o provedor/modelo que a chamada
- * REALMENTE usou.
- *
- * Fixavam `claude-haiku-4-5`, e id de modelo só vale no vocabulário do provedor
- * que a instalação usa: numa VPS com a org apontada para OpenRouter o provedor
- * devolvia 400 `claude-haiku-4-5 is not a valid model ID` e a rodada agendada
- * morria a cada disparo — medido em produção em 2026-09-05 por @maugarciasa
- * (PR #595). Sem `model`, o ponto resolve pela cadeia normal: painel de
- * provedores, senão `organizations.settings.llm.default_model` — que a migration
- * 0096 garante existir em toda organização, por backfill e por trigger.
- *
- * ## Por que este teste exercita a função em vez de ler o fonte
- *
- * A primeira versão desta guarda lia `live.ts` com `readFileSync` e afirmava que
- * não havia linha `model:`. Presença de símbolo não é comportamento: aquela
- * versão fica verde se alguém passar o modelo por outro nome, por uma variável,
- * ou por um wrapper — e fica VERMELHA por um `model:` inofensivo em qualquer
- * outro ponto do arquivo. Aqui a chamada é observada de verdade.
- */
-
 const chamadas: Array<Record<string, unknown>> = [];
 
 vi.mock("../../lib/agent-engine/edge/llm/run-model-call", () => ({
@@ -81,9 +59,6 @@ describe("flywheel vivo", () => {
 
     await runFlywheelOnce(pool, {} as never, { limit: 1, log: LOG });
 
-    // Controle positivo: se os dois pontos não foram exercitados, a asserção de
-    // ausência abaixo seria satisfeita por um array vazio — que é o modo clássico
-    // desta guarda morrer sem avisar.
     expect(chamadas.map((c) => c.purpose)).toEqual(["flywheel_judge", "flywheel_distiller"]);
     for (const c of chamadas) {
       expect(c.model, `o ponto ${String(c.purpose)} fixou modelo`).toBeUndefined();

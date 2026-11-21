@@ -1,13 +1,3 @@
-/**
- * POST /api/v1/messages/[id]/forward — o `apiClient` carimba Idempotency-Key em
- * todo POST, então um duplo clique ou uma retentativa de rede chegam com a MESMA
- * chave. A prova é a CONTAGEM de encaminhamentos, não a igualdade das respostas
- * (devolver o recibo E encaminhar de novo passaria na igualdade).
- *
- * `comIdempotencia` roda de VERDADE sobre um banco falso de `idempotency_keys`;
- * só o `encaminharMensagem` é dublado — o caminho dele tem testes próprios
- * (`tests/unit/encaminhar-*`).
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

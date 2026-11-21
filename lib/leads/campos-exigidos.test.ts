@@ -1,21 +1,3 @@
-/**
- * A RÉGUA ÚNICA DOS CAMPOS OBRIGATÓRIOS (issue #1536).
- *
- * Prova as quatro promessas do módulo, cada uma com o seu controle:
- *
- *   1. um funil SEM `obrigatorio_em` não exige nada, em NENHUM destino
- *      (critério de aceite nº 3 — o "comporta-se como hoje");
- *   2. `etapas`/`ao_ganhar`/`ao_perder` só cobrem o próprio gatilho;
- *   3. `false` e `0` são resposta (não ausência) — sem isto um booleano
- *      exigido seria insatisfazível e um número zero cairia em "preencha";
- *   4. o motivo de ganho nasce como CASO do contrato `faltando` (chave
- *      `won_reason`), não como código paralelo.
- *
- * E o fail-open documentado de `settingsDoFunil`: settings indisponível devolve
- * `null`, que valida como "nada exigido" — a janela sem exigência é o sistema
- * de antes, derrubar a escrita por falha de LEITURA seria trocar dado incompleto
- * por operação impossível.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -92,9 +74,6 @@ describe("validaCamposExigidos — o que o funil exige", () => {
       }).faltando,
     ).toEqual([]);
 
-    // O lead continua vazio, mas a escrita TRAZ o valor (o diálogo reenvia o
-    // move com `custom_fields`): a segunda tentativa tem de passar na MESMA
-    // régua que a primeira recusou.
     expect(
       validaCamposExigidos({
         lead: { custom_fields: {} },
@@ -245,9 +224,6 @@ describe("validaCamposExigidos — o que o funil exige", () => {
     };
     const destino = { stageId: ETAPA_PROPOSTA };
 
-    // Condição fora: o campo não está na ficha, então não pode barrar a
-    // escrita — a promessa da issue é "o campo oculto não é validado como
-    // obrigatório".
     expect(
       validaCamposExigidos({
         lead: { custom_fields: { tipo_servico: "Limpeza" } },

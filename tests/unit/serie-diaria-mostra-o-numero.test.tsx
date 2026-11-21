@@ -1,17 +1,3 @@
-// O NÚMERO DE CADA DIA DA SÉRIE DE ATIVIDADES APARECE ESCRITO NO CELULAR (ADR-0006, F4).
-//
-// A série diária de `/app/activities` é uma fileira de barras. Quanto aconteceu
-// em cada dia morava só no `title` da barra — e `title` só aparece passando o
-// MOUSE. No dedo não há hover, e a altura da barra sozinha não diz se foram 3 ou
-// 30. O conserto escreve o número embaixo do dia e o esconde (`sr-only`) apenas
-// onde há hover: no computador a tela fica como era, e o leitor de tela lê o
-// número nos dois.
-//
-// Tirar o número, ou escondê-lo também no toque (`sr-only` puro), deixa vermelho.
-//
-// Na mesma tela, a linha do tempo: o link do negócio tem 44px de altura no
-// celular (`max-md:min-h-11`), e o motivo, que perdeu o `truncate` no celular,
-// quebra palavra longa (`max-md:wrap-anywhere`) em vez de alargar a tela.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";

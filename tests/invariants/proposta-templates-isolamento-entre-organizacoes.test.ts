@@ -3,13 +3,6 @@ import pg from "pg";
 
 import { GOV_LEAD, GOV_CONTACT_1, GOV_ORG, GOV_VIEWER, GOV_AGENT_A, GOV_MANAGER, countAs, writeCountAs, seedGov, sql } from "./gov-helpers";
 
-/**
- * M0 — proposal_templates guarda cópia por organização. Sem RLS provada
- * contra Postgres real, "organization_id filtra" é afirmação, não fato.
- *
- * Roda contra Postgres real via `pnpm test:db` (não roda no `test:unit`).
- */
-
 const ORG_B = "dddddddd-8888-4000-8000-000000000001";
 const USER_B = "dddddddd-8888-4000-8000-000000000002";
 const TPL_A = "eeeeeeee-8888-4000-8000-000000000011";
@@ -100,9 +93,6 @@ describe("proposal_templates — isolamento entre organizações (RLS)", () => {
   });
 
   it("template_slug sem template_version (ou vice-versa) é recusado pelo CHECK (M0/T4)", async () => {
-    // Linha cancelada: fora do índice parcial de rascunho único, sem
-    // interferir com os outros invariantes que correm em paralelo.
-    // Lead/contato da mesma org passam no trigger da 0465.
     try {
       await expect(
         pool.query(`

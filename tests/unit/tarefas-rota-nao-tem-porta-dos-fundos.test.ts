@@ -1,37 +1,3 @@
-/**
- * A ROTA DE TAREFAS NÃO TEM PORTA DOS FUNDOS.
- *
- * Este arquivo guarda o que a EXTRAÇÃO do PR #418 tirou, e por isso ele existe:
- * um teste que só exercitasse o caminho feliz ficaria verde com o fallback de
- * volta.
- *
- * ─── O que o original fazia ────────────────────────────────────────────────
- *
- * `GET`, `POST`, `PATCH` e `DELETE` capturavam `42P01`/`PGRST205` — "a tabela
- * não existe" — e passavam a ler e gravar as tarefas dentro de
- * `crm_leads.custom_fields.tasks`. Lá aquilo era rede de verdade: a tabela
- * vivia só no `baseline.sql`, sem arquivo de migration, então quem aplicasse
- * `migrations/` não a teria. Aqui a 0210 fecha a lacuna, e a mesma rede vira o
- * pior tipo de silêncio — ela transforma "o banco desta instalação está
- * desatualizado" em 200 OK, com o dado indo para um jsonb que nenhuma lista,
- * índice ou policy alcança. Um mês depois, a tarefa some e ninguém sabe por quê.
- *
- * ─── E o que ele MISTURAVA ─────────────────────────────────────────────────
- *
- * O `GET` também varria `crm_leads` procurando `agendamento_data`,
- * `agendamento_hora` e `procedimento` para sintetizar "agendamentos". Isso é
- * vocabulário de um nicho, e uma segunda verdade ao lado de
- * `calendar_appointments` (migration 0177). O caso `só toca crm_tasks` prende
- * as duas ausências de uma vez: qualquer volta a `crm_leads` reprova.
- *
- * ─── O QUE MUDOU NA #3715 ──────────────────────────────────────────────────
- *
- * A timeline do negócio deixou de ser gravada pelo emissor do Supabase: a rota
- * passa a porta de `lib/db` para `registraAtividadeDaTarefa`, e a linha vai por
- * SQL. O instrumento deste arquivo passou a ser um `Db` que ANOTA o SQL e os
- * parâmetros — o INSERT em `crm_lead_activities` continua sendo o que se mede,
- * só que agora pelo texto da instrução, e não por uma chamada de SDK.
- */
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
@@ -81,12 +47,6 @@ interface Resposta {
 /** Colunas do INSERT de `crm_lead_activities`, na ordem em que `atividade.ts` as vincula. */
 const COLUNA = { organization_id: 0, lead_id: 1, type: 3, reason: 9 } as const;
 
-/**
- * Dublê do PostgREST que ANOTA o que foi tocado.
- *
- * `tabelas` é o instrumento: sem ele, "não caiu no fallback" seria uma
- * afirmação sobre o que eu li no fonte, e não sobre o que a rota fez.
- */
 function fazerSupabase(respostas: Resposta[]) {
   const tabelas: string[] = [];
   const filtros: Array<[string, unknown]> = [];
@@ -204,10 +164,6 @@ describe("GET /api/v1/tasks", () => {
   });
 
   it("o id de um membro só ESTREITA a lista da org da sessão — nunca abre outra", async () => {
-    // O #3254 aceitava só `me`. O filtro por responsável (#3280) passou a aceitar
-    // o id de um colega: ele só estreita uma lista que viewer+ já vê inteira, e a
-    // organização continua saindo da sessão. Se o `.eq(organization_id)` sair,
-    // este caso reprova.
     const espiao = fazerSupabase([{ data: [LINHA] }]);
     const { GET } = await import("@/app/api/v1/tasks/route");
 
@@ -335,9 +291,6 @@ describe("PATCH e DELETE /api/v1/tasks/[id]", () => {
   });
 
   it("salvar de novo uma tarefa JÁ concluída não repete a linha", async () => {
-    // Sem a leitura do estado anterior, cada PATCH numa tarefa fechada escreveria
-    // "concluída" outra vez — e a timeline passaria a contar um fato que não
-    // aconteceu.
     const espiao = fazerSupabase([
       { data: { status: "done" } },
       { data: { ...LINHA, lead_id: LEAD, status: "done" } },

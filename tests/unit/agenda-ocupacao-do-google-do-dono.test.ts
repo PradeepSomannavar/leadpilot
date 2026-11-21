@@ -2,49 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/**
- * A OCUPAÇÃO DO GOOGLE NÃO DEPENDE DE QUEM PERGUNTA (#879).
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- *
- * A coleta chega ao Google Agenda por junção com `calendar_connections`
- * (`calendar_selected_external_events` → `calendar_connections!inner`), e a RLS
- * dessa tabela mostra a conexão **ao próprio dono e a `manager` para cima**.
- * Com o cliente de SESSÃO, a junção de um Atendente volta vazia: medido num
- * Postgres descartável com o `baseline.sql`, a MESMA agenda rende **1** evento
- * para o dono, **1** para o gerente e **0** para o atendente. Quem marca na
- * agenda de outra pessoa, então, confere ocupação contra uma lista sem o Google
- * dela — e aceita por cima de um compromisso pessoal que existe.
- *
- * ─── O que este arquivo prende ──────────────────────────────────────────────
- *
- * Que as duas leituras do Google saem pelas RPCs `fn_agenda_ocupacao_google_do_dono`
- * e `fn_agenda_conexoes_google_do_dono` (migration 0260) — `security definer`
- * que conferem pertencimento e filtram o dono — e que o resultado é o MESMO
- * para quem pergunta: um Atendente (cuja sessão não enxerga a conexão) e um
- * dono (que a enxerga). A ocupação é uma propriedade da AGENDA, não da
- * visibilidade de quem consulta.
- *
- * ⚠️ A primeira versão deste arquivo (PR #883) dublava `createAdminClient`: o
- * conserto lia as duas tabelas com service role dentro da coleta. Na
- * reconciliação do lote 10 a leitura virou RPC (ver o cabeçalho de
- * `lib/agenda/consulta.ts` e o da migration 0260), e o dublê passou a ter o
- * olhar da SESSÃO nas tabelas e a resposta da FUNÇÃO nas RPCs. O que o arquivo
- * prova não mudou.
- *
- * ─── O que este arquivo NÃO mede (declarado, não estimado) ──────────────────
- *
- * 1. **A RLS e a função de verdade.** Aqui dois olhares são simulados (um vê a
- *    conexão, outro não). Quem mede o banco — dono, gerente e atendente recebem
- *    o mesmo pela função; atendente 0 pela junção direta; outra organização 0;
- *    `anon` recusado; nenhum título na resposta — é
- *    `tests/invariants/agenda-ocupacao-google-do-dono.test.ts`, via `pnpm test:db`.
- * 2. **Conteúdo de evento.** O que a coleta devolve é `Slot[]` — nenhum título,
- *    nenhuma descrição. A RPC dublada devolve as cinco colunas que a função
- *    declara, e nada além.
- * 3. **O encaixe da pessoa.** A mesma coleta serve o encaixe fora da grade; o
- *    caso do Atendente pelo handler mora em `tests/unit/pessoa-marca-fora-da-grade.test.ts`.
- */
 const { horariosLivresDaOrg } = await import("@/lib/agenda/consulta");
 
 const TZ = "America/Sao_Paulo";
@@ -64,29 +21,11 @@ interface Linha {
   [coluna: string]: unknown;
 }
 
-/**
- * O valor da coluna, resolvendo CAMINHO COM PONTO — que é o que o PostgREST faz
- * na relação embutida (`calendar_connections.user_id` do `!inner`).
- *
- * ⚠️ Sem isto o dublê não acha a linha, a ocupação some e o teste "prova" que o
- * conserto não funciona — ou pior, passaria aprovando um filtro de dono que não
- * existe.
- */
 const valorDaColuna = (linha: Linha, coluna: string): unknown =>
   coluna.split(".").reduce<unknown>((acc, parte) => (acc as Linha | undefined)?.[parte], linha);
 
 type Filtro = (linha: Linha) => boolean;
 
-/**
- * Um `SupabaseClient` de mentira que FILTRA de verdade (mesmo dublê do teste da
- * exceção de data): aplica `eq/gte/lte/lt/gt` sobre linhas em memória. Um dublê
- * que ignorasse o filtro deixaria o teste passar pelo motivo errado.
- *
- * `veConexao` é o olhar da SESSÃO: `false` esconde `calendar_connections` e o
- * evento que chega pelo embed `!inner`, como a RLS faz com um Atendente. As
- * RPCs da migration 0260 NÃO dependem dele — são a resposta da função
- * `security definer`, lida da tabela inteira com os filtros do corpo SQL.
- */
 function clienteFalso(tabelas: Record<string, Linha[]>, veConexao: boolean): SupabaseClient {
   const escondidas = new Set(veConexao ? [] : ["calendar_connections", "calendar_selected_external_events"]);
   function daTabela(tabela: string) {
@@ -213,9 +152,6 @@ describe("a ocupação do Google do dono barra a marcação de quem não enxerga
 
     expect(resultado.ok).toBe(true);
     if (!resultado.ok) return;
-    // A vaga das 21:00 locais está em cima do compromisso; a das 21:30 está
-    // livre. É EXATAMENTE isso que a lista tem que dizer — nem a mais, nem a
-    // menos: `toEqual([])` esconderia a vaga seguinte ter sumido junto.
     expect(resultado.slots.map((s) => s.inicio.toISOString())).toEqual([
       "2026-09-17T00:30:00.000Z",
     ]);
@@ -256,12 +192,6 @@ describe("a ocupação do Google do dono barra a marcação de quem não enxerga
     );
   });
   it("a leitura das CONEXÕES também sai pela função: o Atendente vê a agenda do dono que nunca foi lida", async () => {
-    // A segunda RPC (`fn_agenda_conexoes_google_do_dono`) alimenta o sinal
-    // `agendaExternaNuncaLida`. Pela SESSÃO, o Atendente não enxerga a conexão:
-    // a lista viria vazia e o sinal diria "não há agenda externa" — a mesma
-    // cegueira do #879, só que no aviso em vez da ocupação. Sem este caso, voltar
-    // a leitura para `from("calendar_connections")` deixava a suíte verde
-    // (medido pelo cético do lote 10: 21 arquivos, 198 casos).
     const t = tabelas(false);
     const [conexao] = t.calendar_connections ?? [];
     expect(conexao, "o cenário precisa de uma conexão do dono").toBeDefined();

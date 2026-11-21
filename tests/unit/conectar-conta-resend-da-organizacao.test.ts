@@ -1,19 +1,3 @@
-/**
- * `conectarContaResendDaOrganizacao` (#3287, fatia da conta própria).
- *
- * O que este arquivo prova:
- *
- *   1. a chave é CIFRADA antes de gravar — o payload gravado NUNCA contém a
- *      chave em claro, e decifra de volta (critério D);
- *   2. domínio NÃO verificado na conta → recusa com o MOTIVO próprio
- *      (`dominio_nao_verificado` + o domínio), e NADA é gravado (critério E);
- *   3. a trilha de auditoria nunca leva a chave nem o endereço (critério D);
- *   4. as portas (papel, MFA) e a catraca "nada gravado = erro" seguem iguais à
- *      action da marca.
- *
- * A SDK `resend` é mockada (a verificação de domínio fala com o dupe), e a
- * chave que circula é FIXTURE — chave real de Resend nenhuma entra aqui.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {

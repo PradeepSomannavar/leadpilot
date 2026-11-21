@@ -6,30 +6,6 @@ import { describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * A ATUALIZAÇÃO NÃO REABRE PERMISSÃO QUE O CLONE JÁ TINHA FECHADO.
- *
- * O `update.sh` re-aplica o `baseline.sql` inteiro num banco que já tem o schema,
- * em autocommit. `CREATE OR REPLACE` NÃO altera ACL, então o único jeito de a
- * aplicação afrouxar permissão no meio do caminho é um `GRANT` que o apêndice só
- * revoga adiante. Eram duas funções; as linhas saíram, e este invariante existe
- * para que não voltem.
- *
- * ## O que este invariante faz, e por que é assim
- *
- * O molde deste arquivo já tem o baseline aplicado (é o estado FINAL, o do clone
- * que acabou de atualizar). Aqui: (1) fotografa quem pode executar o quê; (2)
- * aplica o baseline TRUNCADO no primeiro rótulo de apêndice — que é o update
- * interrompido no pior ponto, com todo o corpo do dump aplicado e nenhum bloco de
- * endurecimento ainda; (3) exige que ninguém tenha ganhado EXECUTE.
- *
- * O corte no fim do corpo não é arbitrário: é onde TODOS os `GRANT` do `pg_dump`
- * já rodaram e NENHUM `revoke` do apêndice rodou. Se existe reabertura no arquivo,
- * ela é visível ali.
- *
- * A régua de texto que pega a mesma coisa sem banco é
- * `tests/unit/baseline-nao-reconcede-o-que-revoga.test.ts`.
- */
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
 /** Quem executa o quê, hoje: uma linha por função de public alcançável por papel de cliente. */

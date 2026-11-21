@@ -2,28 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * A PARCELA DE HONORÁRIOS E O CAIXA DELA FALAM A MESMA MOEDA (#3379).
- *
- * `honorarios_parcelas` nasceu com `valor_cents` e sem unidade, e
- * `fn_honorarios_parcela_pagar` lançava no `financial_entries` sem `currency` —
- * coluna que tem `default 'BRL'`. Numa organização em dólar, a parcela de
- * `1,300` aparecia `R$ 1.300,00` na tela e o pagamento dela entrava no bloco
- * BRL do relatório: dois lugares, o mesmo valor errado de unidade.
- *
- * Este arquivo mede o BANCO, e não a rota: a rota já tem gate próprio
- * (`tests/unit/financeiro-cada-escrita-na-moeda-da-org.test.ts`), e a decisão de
- * modelagem — coluna própria, em vez de herdar `organizations.currency` na
- * leitura — só se prova aqui, com o módulo PROVISIONADO:
- *
- *   1. `fn_honorarios_provisionar()` cria a coluna, com `default 'BRL'`;
- *   2. parcela gravada em USD paga um lançamento em USD (e não em BRL);
- *   3. parcela antiga, sem moeda declarada, cai no default e o caixa dela segue
- *      em BRL — o backfill declarado na migration, não uma conversão silenciosa.
- *
- * O caso 3 é o que impede o conserto de "adivinhar" a moeda de quem já pagou.
- */
-
 const ORG_BRL = "b7b7b7b7-0000-4000-8000-000000000001";
 const ORG_USD = "b7b7b7b7-0000-4000-8000-000000000002";
 const GERENTE = "b7b7b7b7-1111-4000-8000-000000000001";

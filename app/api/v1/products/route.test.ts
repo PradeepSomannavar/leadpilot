@@ -16,10 +16,6 @@ let inserido: Record<string, unknown> | null = null;
 /** O org id que o `.eq()` de `organizations` recebeu — o alvo do hallazgo 4. */
 let orgIdLido: string | null = null;
 
-/**
- * Supabase de mentira com as DUAS tabelas que a rota toca: lê a moeda em
- * `organizations` e grava em `catalog_products`.
- */
 function supabaseCom(moedaDaOrg: string | null, capacidadeLigada = false) {
   return {
     from: (tabela: string) => {
@@ -77,13 +73,6 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/products — a moeda vem da organização", () => {
-  /**
-   * ⚠️ SABOTAGEM. A moeda do corpo não decide, pela mesma razão que o
-   * `organization_id` do corpo não decide (CLAUDE.md, multi-tenancy): quem
-   * escolhe unidade e escopo é a fonte confiável, nunca o cliente. Sem esta
-   * guarda, uma chamada direta à API grava um produto em USD num catálogo que
-   * a organização declarou em BRL — e o agente cota esse número ao cliente.
-   */
   it("ignora a moeda que vem no corpo", async () => {
     vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL") as never);
     const { POST } = await import("./route");
@@ -92,17 +81,9 @@ describe("POST /api/v1/products — a moeda vem da organização", () => {
 
     expect(resposta.status).toBe(201);
     expect(inserido).toMatchObject({ moeda: "BRL" });
-    // O scope também vem de fonte confiável, nunca do body — o mock não pode
-    // só provar "moeda ignorada" enquanto deixa passar um `organization_id`
-    // vazado, que é a MESMA classe de bug (CLAUDE.md, multi-tenancy).
     expect(orgIdLido).toBe(ORG_ID);
   });
 
-  /**
-   * ⚠️ TESTE DISCRIMINANTE. O caso acima sozinho passa VERDE com a moeda
-   * chumbada em 'BRL' — que é exatamente o defeito que este PR conserta. Só a
-   * organização em MXN prova que a rota foi LER a coluna.
-   */
   it("grava a moeda que a organização declarou, não o padrão", async () => {
     vi.mocked(createClient).mockResolvedValue(supabaseCom("MXN") as never);
     const { POST } = await import("./route");
@@ -114,13 +95,6 @@ describe("POST /api/v1/products — a moeda vem da organização", () => {
     expect(orgIdLido).toBe(ORG_ID);
   });
 
-  /**
-   * A leitura da organização pode falhar (linha some, RLS nega). `moedaDaOrganizacao()`
-   * escreve `MOEDA_PADRAO` ('BRL') EXPLÍCITO no insert — não é o `default` da
-   * coluna que decide, porque a rota manda um valor no corpo do insert de
-   * qualquer forma. O nome deste teste dizia o contrário antes da revisão: o
-   * `default` da coluna nunca chega a ser exercitado por este caminho.
-   */
   it("cai na moeda padrão quando a organização não responde, escrita explícita", async () => {
     vi.mocked(createClient).mockResolvedValue(supabaseCom(null) as never);
     const { POST } = await import("./route");
@@ -253,9 +227,6 @@ describe("GET /api/v1/products — o catálogo inteiro, não os 500 primeiros", 
     expect(consulta.or[0]?.split(",")).toHaveLength(4);
   });
 
-  // O banco do mock TEM produto: se a rota consultar sem filtro, `data` volta
-  // cheio. Medir só a ausência do `.or()` deixava passar justamente isso — o
-  // catálogo inteiro no seletor da proposta, que busca a cada tecla.
   it.each(["c", ", ,", "()"])(
     "termo abaixo do piso (%j) devolve lista vazia, sem ir ao banco — como a busca de contatos",
     async (termo) => {
@@ -284,11 +255,6 @@ describe("GET /api/v1/products — o catálogo inteiro, não os 500 primeiros", 
 });
 
 describe("GET /api/v1/products — página além da última", () => {
-  /**
-   * O PostgREST responde 416 `PGRST103` quando o `range` começa depois do
-   * total (medido contra o Supabase local). A contagem que a rota faz em
-   * seguida é um `head` sem linhas, que resolve direto na consulta.
-   */
   function supabaseAlemDoFim(totalAgora: number) {
     const contagem = {
       eq: () => contagem,

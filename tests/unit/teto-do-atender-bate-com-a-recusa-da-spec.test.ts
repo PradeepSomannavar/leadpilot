@@ -1,24 +1,3 @@
-/**
- * A RECUSA DA SPEC EM SEGUNDOS, NÃO EM 20 MINUTOS (issue #1692).
- *
- * ## O defeito que este teste encurta
- *
- * O caso de recusa de `tests/e2e/capacidades-do-agente.spec.ts` clica em
- * "Atender" e espera `/faltam? 1 vaga/`. A aritmética é o seed da spec (11,
- * todas FORA do pacote) somado às 17 do pacote: 28 contra o teto de 27. Quando
- * uma ferramenta nova entra em `atender` — a #1684 fez exatamente isso — a
- * recusa na tela vira "faltam 2 vagas" e quem repara é o e2e, uns 20 minutos
- * depois, longe da mudança que causou o problema.
- *
- * ## O que se guarda
- *
- * A CONTA, não os números soltos: seed da spec + pacote "atender" tem de
- * exceder o teto em EXATAMENTE uma vaga. Estourar por 2 já é outro texto na
- * tela e o caso da spec morre; caber no teto é a recusa sumir e o caso virar
- * um clique que sempre dá verde — os dois desfechos errados são comentados na
- * própria spec, com história. Ler o catálogo e o seed da spec deixa o aviso
- * acontecer no mesmo `pnpm test:unit` de sempre.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -33,12 +12,6 @@ import {
 
 const SPEC_DA_E2E = join(process.cwd(), "tests/e2e/capacidades-do-agente.spec.ts");
 
-/**
- * O seed lido do ARQUIVO, não importado: a spec roda `loadCreds()` no corpo do
- * módulo (spawna scripts de seed) e importá-la aqui levaria o e2e inteiro para
- * dentro do unitário. O contrato é o `const TOOLS_DO_SEED = [...]` — se
- * renomearem a constante, este teste reprova e a pessoa atualiza os dois juntos.
- */
 function toolsDoSeedDaSpec(): string[] {
   const texto = readFileSync(SPEC_DA_E2E, "utf8");
   const bloco = texto.match(/const TOOLS_DO_SEED = \[([\s\S]*?)\];/);
@@ -53,21 +26,7 @@ function toolsDoSeedDaSpec(): string[] {
   return [...bloco[1].matchAll(/^\s*"([^"]+)",?\s*$/gm)].map((m) => m[1]!);
 }
 
-/**
- * O catálogo COMO A TELA O VÊ, não o dado cru.
- *
- * A rota `/api/v1/mcp/tools` serve `marcavel: false` para o que é do harness
- * (`catalogo-servido.ts`), e é a lista servida que o `ToolPicker` soma: o
- * `crm_send_whatsapp_message` é crítica de "atender" no arquivo do catálogo,
- * mas o motor a descarta e a tela não a oferece — contar o dado cru daria 27 e
- * acusaria uma recusa que a tela não mostra. As outras duas metades da junção
- * já têm dono: entrada × handler em `catalogo-servido.test.ts`, e a lista de
- * harness em `capacidade-do-harness-nao-e-oferecida.test.ts`.
- */
 const CATALOGO_DA_TELA = TOOL_CATALOG.filter(
-  // A spec roda numa instalação nova, sem módulo opcional instalado: a rota
-  // tira do catálogo servido o que é de módulo desligado (`deModuloDesligado`),
-  // e as capacidades de honorários (#1578) não entram na conta da tela.
   (entrada) => !deModuloDesligado(entrada.name, []),
 ).map((entrada) => ({
   ...entrada,

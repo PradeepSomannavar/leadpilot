@@ -1,20 +1,3 @@
-/**
- * As seis capacidades do pacote `reter`, contra os handlers REAIS.
- *
- * O que estes testes guardam:
- *
- *  1. **O anti-morte funciona pela porta que o dono liga na tela.** Agendar um
- *     retorno tem de chegar ao banco e emitir atividade — a capacidade existir no
- *     catálogo e não fazer nada é o modo de falha que o gate de texto não pega.
- *
- *  2. **Recusa de negócio é RESPOSTA, não exceção.** "Já existe retorno vivo" e
- *     "essa oportunidade não existe" precisam voltar como ensino: uma exceção faz
- *     o modelo tentar de novo igual, e o turno queima passos até o teto.
- *
- *  3. **Toda escrita emite `crm_lead_activities`.** É o invariante 3 da doutrina,
- *     e é comportamental — um comentário no topo do arquivo dizendo "emite
- *     atividade" passa no typecheck e no lint com texto falso dentro.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -63,11 +46,6 @@ function novasCapturas(): Capturas {
   return { inserts: [], updates: [], rpcs: [] };
 }
 
-/**
- * Stub do client. Registra a consulta e delega a resposta ao resolver do teste —
- * mesmo desenho de `mcp-governance-tools.test.ts`, com `insert`/`single` a mais
- * porque agendar cria linha e lê de volta.
- */
 function fakeSupabase(resolve: Resolver, cap: Capturas) {
   const from = (table: string) => {
     const c: Consulta = { table, op: "select", terminal: "list", cols: "", filtros: {} };
@@ -226,19 +204,6 @@ describe("crm_schedule_followup", () => {
     expect(cap.inserts.filter((i) => i.table === "cron_jobs")).toHaveLength(0);
   });
 
-  /**
-   * ⚠️ O CAMPO OPCIONAL PREENCHIDO COM LIXO NÃO PODE MATAR A CHAMADA BOA.
-   *
-   * Achado num turno de modelo REAL: `lead_id` é opcional na assinatura, e o
-   * modelo preencheu `00000000-0000-0000-0000-000000000000` — o placeholder que
-   * ele usa para "não tenho este campo" — junto com um `contact_id` CORRETO,
-   * vindo da busca que ele mesmo acabara de fazer. A precedência antiga (lead
-   * primeiro, sempre) deixava o campo-lixo envenenar a chamada: eu recusava com
-   * "confira a capacidade de listar oportunidades" tendo em mãos tudo o que
-   * precisava para marcar o retorno.
-   *
-   * Nenhum teste com humano no comando geraria esse payload.
-   */
   it("lead_id que não existe + contact_id válido: agenda pelo cliente, não recusa", async () => {
     const cap = novasCapturas();
     const leadFantasma: Resolver = (c) => {
@@ -288,18 +253,6 @@ describe("crm_schedule_followup", () => {
     expect(res.motivo).toBe("negocio_nao_encontrado");
   });
 
-  /**
-   * ⚠️ O PRAZO RELATIVO EXISTE PORQUE O AGENTE NÃO TEM RELÓGIO.
-   *
-   * Medido em turnos com modelo real, dois modelos diferentes, mesmo cenário
-   * ("retornar daqui a três dias"): um mandou `2023-10-13` — a data do próprio
-   * treino — e o outro se RECUSOU a inventar ("qual data e horário exatos devo
-   * usar?"). Nenhum dos dois agendou. O runtime nunca diz ao agente que instante
-   * é agora, e a capacidade exigia exatamente isso.
-   *
-   * A conversão acontece AQUI, com o relógio do servidor. O que fica GRAVADO
-   * continua sendo o instante absoluto — a promessa é lida dias depois.
-   */
   it("in_hours é convertido para instante absoluto com o relógio do servidor", async () => {
     const cap = novasCapturas();
     const antes = Date.now();
@@ -346,15 +299,6 @@ describe("crm_schedule_followup", () => {
     expect(cap.inserts.filter((i) => i.table === "cron_jobs")).toHaveLength(0);
   });
 
-  /**
-   * ⚠️ A PRECEDÊNCIA FOI DECIDIDA PELA MEDIÇÃO, e ela desmentiu a intuição.
-   *
-   * A primeira versão preferia `promised_at` ("instante explícito é mais
-   * específico que prazo"). No turno real o modelo mandou os DOIS: `in_hours: 72`
-   * — a expressão fiel do que foi combinado — e um `promised_at` fabricado a
-   * partir da data de criação do contato, porque ele não sabe que dia é hoje.
-   * Preferir o campo explícito era preferir o palpite ao dado.
-   */
   it("in_hours vence promised_at quando os dois vêm — o prazo é o dado confiável", async () => {
     const cap = novasCapturas();
     const palpiteDoModelo = "2023-10-13T10:00:00Z";
@@ -419,16 +363,6 @@ describe("crm_schedule_followup", () => {
     expect(res.mensagem).toContain("ISO 8601");
   });
 
-  /**
-   * ⚠️ A RECUSA TEM DE DIZER QUE HORAS SÃO — achado num turno de modelo REAL.
-   *
-   * Pedido para marcar "daqui a três dias", o modelo mandou `2023-10-13`: a data
-   * do treino dele. A recusa antiga dizia só "a data já passou", que é verdade e
-   * é inútil — sem saber o AGORA ele repetiu a MESMA data na tentativa seguinte e
-   * o turno morreu sem agendar nada.
-   *
-   * Recusa que não devolve o que falta para corrigir não é ensino, é obstáculo.
-   */
   it("recusa de data no passado devolve o instante ATUAL, para o modelo poder corrigir", async () => {
     const cap = novasCapturas();
     const res = (await crmScheduleFollowup.handler(
@@ -697,27 +631,12 @@ describe("crm_propose_reactivation", () => {
     };
 
     expect(res.proposta_criada).toBe(true);
-    // A janela da proposta é a MESMA do esfriamento do estágio (48 h aqui). Uma
-    // proposta que vence noutro ritmo faria o negócio sumir do quadro numa
-    // cadência que ninguém configurou.
     const venceEm = new Date(res.vence_em).getTime() - Date.now();
     expect(venceEm).toBeGreaterThan(47 * 3_600_000);
     expect(venceEm).toBeLessThan(49 * 3_600_000);
   });
 });
 
-/**
- * O `reason` NÃO REPETE O RÓTULO — a guarda que faltava.
- *
- * ⚠️ ESTE BLOCO NASCEU DE UM DEFEITO QUE NENHUM TESTE PEGOU. A timeline mostra o
- * rótulo do tipo e, embaixo, o reason. Com o reason começando pela mesma frase, o
- * dossiê exibia "Retorno agendado / Retorno agendado — reconfirmar a proposta".
- * Tudo verde, e a leitura burra.
- *
- * O motivo de nenhum teste pegar é instrutivo: as asserções eram sobre
- * `toContain(motivo)` — sobre o que PRECISA estar lá. Nada dizia o que NÃO pode
- * estar. Foi preciso abrir o dossiê no navegador para ver.
- */
 describe("o texto que aparece na linha do tempo", () => {
   const semRedundancia = (rotulo: string, reason: string) =>
     !reason.toLowerCase().startsWith(rotulo.toLowerCase());
@@ -820,11 +739,6 @@ describe("crm_list_at_risk_leads", () => {
   it("não vaza negócio de outra organização — toda leitura filtra a org do contexto", async () => {
     const cap = novasCapturas();
     const filtros: Array<Record<string, unknown>> = [];
-    // Um lead COM dono-agente, estágio e contato: sem ele o radar retorna cedo e
-    // só duas das sete leituras chegam a acontecer. Medido nesta sessão — o teste
-    // anterior dizia "toda leitura" exercitando uma, e remover o filtro de org da
-    // leitura de `demandas` mantinha os 23 verdes. Cobrir uma consulta dá álibi
-    // às irmãs: a garantia é POR CONSULTA, não por função.
     const espiao: Resolver = (c) => {
       filtros.push({ table: c.table, ...c.filtros });
       if(c.table==="organizations") return {data:{settings:{}},error:null};
@@ -883,9 +797,6 @@ describe("crm_list_at_risk_leads", () => {
             contact_id: CONTATO,
             aberta_em: "2026-08-01T00:00:00Z",
             origem: "inbound",
-            // O PostgREST devolve o join como ARRAY mesmo em relação
-            // um-para-um. Se o código tratasse só o caso objeto, o nome do
-            // contato viria nulo e a lista chegaria ao agente sem quem é.
             contacts: [{ display_name: "Cliente Um" }],
           },
         ],
@@ -904,12 +815,6 @@ describe("crm_list_at_risk_leads", () => {
   });
 
   it("a promessa chega ao MODELO — a ponte monta a descrição do handler", () => {
-    // O teste acima guarda a DEFINIÇÃO; este guarda o CALL SITE. Não é zelo
-    // excessivo: medido nesta sessão, `description` também existe em
-    // `lib/mcp/tools/catalogo/*.ts` — 48 das 51 divergem da do handler — e o
-    // cabeçalho daquele arquivo diz textualmente "description fala com o
-    // modelo". Ninguém lê aquele campo. Sem este teste, alguém "conserta" o
-    // agente editando o arquivo errado e nada reprova.
     const ctx = {
       organizationId: ORG,
       role: "ai_operator",
@@ -944,9 +849,6 @@ describe("crm_list_at_risk_leads", () => {
   });
 
   it("a descrição só promete campo que o payload realmente entrega", async () => {
-    // Descrição é texto: passa no typecheck e no lint prometendo o que não
-    // existe, e o modelo age sobre a promessa. Este teste liga as duas pontas —
-    // remover o campo do payload OU inventar campo na descrição reprova.
     const cap = novasCapturas();
     const r = (await crmListAtRiskLeads.handler(
       { limit: 50, min_hours: undefined },

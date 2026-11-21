@@ -1,13 +1,3 @@
-/**
- * Ajudante da integração com MySQL de verdade.
- *
- * Cada arquivo de teste cria o próprio banco (`novoBanco`) e o apaga no fim. O
- * usuário `root` do serviço é o único que cria banco/usuário; os usuários de
- * teste (`criarUsuario`) nascem com a concessão que o caso quer medir.
- *
- * `registrar` escreve a MEDIÇÃO no resumo do job (`$GITHUB_STEP_SUMMARY`) e no
- * log: é de lá que a sessão do Claude lê o que o servidor de fato fez.
- */
 import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
 

@@ -1,20 +1,3 @@
-/**
- * GATE DO PAPEL `ai_operator` — autonomia de máquina não vira papel de gente.
- *
- * O agente publicado ganhou um papel próprio entre `agent` e `manager`, para
- * alcançar as capacidades que um atendente humano não tem (mexer na régua de
- * retorno) sem que isso dê o mesmo poder a uma PESSOA com papel de atendente.
- *
- * A propriedade que torna o desenho seguro é uma só: **`ai_operator` vive no
- * escopo do token efêmero e NUNCA em `user_organizations`.** Se alguém puder
- * atribuí-lo a uma pessoa — por convite, por seletor de time, ou afrouxando o
- * CHECK do banco —, o papel deixa de ser autonomia de agente e vira escalada de
- * privilégio silenciosa: um atendente passaria a configurar a operação sem que
- * ninguém tivesse decidido isso.
- *
- * Estes testes existem porque essa propriedade não se defende sozinha. Ela
- * depende de três arquivos concordarem, e nenhum deles reclama se divergir.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -51,13 +34,6 @@ describe("papel do agente publicado", () => {
   });
 
   it("a função de papel do banco NÃO o conhece, e está certo assim", () => {
-    // `fn_role_at_least` consulta `fn_user_role_in_org`, que lê
-    // `user_organizations`. O agente não é usuário. Se `ai_operator` aparecer
-    // ali, alguém tentou dar papel de máquina a gente pela porta do banco.
-    // A ÚLTIMA definição é a que vale no banco: o arquivo é dump + apêndice,
-    // aplicados em ordem (CLAUDE.md, item 10). O `match` parava na PRIMEIRA
-    // ocorrência do nome — e o dump grafa `"public"."fn_role_at_least"`, com
-    // aspas e maiúsculas, então a varredura é por regex e a leitura da última.
     const definicoes = [
       ...baseline.matchAll(
         /create or replace function\s+"?public"?\.\s*"?fn_role_at_least"?\s*\([\s\S]*?\$\$;/gi,

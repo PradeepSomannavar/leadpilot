@@ -1,10 +1,3 @@
-/**
- * Trocar a chave zera o veredito, e o teste da chave nova roda depois da
- * resposta. A lista não se relê sozinha para uma chave antiga trocada (o
- * "validando" sai de `created_at`), então quem relê é o diálogo. Com uma
- * releitura só, aos 3 s, um teste mais lento deixava o card — e o "Usada em"
- * do Jev — parado até recarregar a página.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

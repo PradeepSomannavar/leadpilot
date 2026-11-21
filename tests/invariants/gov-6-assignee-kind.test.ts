@@ -11,22 +11,6 @@ import {
   sql,
 } from "./gov-helpers";
 
-/**
- * Eixo 6 — G3-02: assignee_kind ('user'|'ai') + guard de membership na
- * fn_conversation_assign (migration 0032, spec 13 §3.2; forward-fix INB-06a).
- *
- * Invariantes:
- *  - CHECK de coerência: kind='user' exige dono humano; kind='ai' exige sem dono;
- *  - fn_conversation_assign mantém assignee_kind ('user' no claim/handoff,
- *    null no release) e grava evento reason='handoff';
- *  - INB-06a: rpc direto NÃO atribui a viewer nem a usuário de outra org
- *    (raise assignee_not_eligible_member DENTRO da função — probe H8);
- *  - fn_member_role_in_org NEGA anon (revoke explícito de EXECUTE — o default
- *    privilege do Supabase concede EXECUTE a anon em toda função nova de
- *    public, e o JWT anon também tem auth.uid() null; sem o revoke, a anon
- *    key pública enumeraria membership/role cross-org via RPC do PostgREST).
- */
-
 // Fixture própria (namespace eeeeeeee) — não toca nas conversas dos outros arquivos.
 const AK_CONTACT = "eeeeeeee-3333-4000-8000-000000000001";
 const AK_CONV = "eeeeeeee-4444-4000-8000-000000000001";
@@ -151,9 +135,6 @@ describe("eixo 6 — G3-02: assignee_kind + guard INB-06a", () => {
   });
 
   it("fn_member_role_in_org NEGA anon (permission denied) e segue servindo o service_role", () => {
-    // Mesma simulação do PostgREST anônimo: role anon + JWT sem `sub`
-    // (auth.uid() null — igual ao path do service_role, por isso o EXECUTE
-    // precisa ser negado no grant, não no corpo da função).
     let stderr = "";
     try {
       sql(`

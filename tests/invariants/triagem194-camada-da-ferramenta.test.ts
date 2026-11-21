@@ -6,21 +6,6 @@ import type { McpContext } from "@/lib/mcp/types";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * ARQUIVO DE TRIAGEM (PR #194) — NÃO É PARA MERGE.
- *
- * O invariante do PR mede os HANDLERS (`getLeadHandler`, `updateLeadHandler`).
- * Este arquivo mede a camada acima — a FERRAMENTA que o agente realmente
- * invoca (`crm_get_lead`, `crm_update_lead`), que é o nome que o corpo do PR
- * usa ao declarar o defeito.
- *
- * A distinção não é acadêmica: na `main` 9249e6f2 o wrapper de `crm_get_lead`
- * já tinha uma checagem de organização depois de chamar o handler
- * (`lib/mcp/tools/leads.ts`, "Defesa em profundidade — service-role bypassa
- * RLS"). Se ela bastava, o furo de LEITURA não era alcançável pelo agente, e o
- * eixo da alegação está errado — que é exatamente o modo de falha que a
- * triagem existe para separar de "o defeito não existe".
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set");
 

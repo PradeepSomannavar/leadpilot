@@ -1,17 +1,3 @@
-/**
- * É o PIPELINE ou é a PROPRIEDADE DA LINHA?
- *
- * `owner_kind='ai'` existe só no CRM Vivo (4 linhas, contra 0 em Pedidos). Se o
- * defeito for "lead com dono AGENTE", ele deixa de ser curiosidade do banco de
- * dev e passa a atingir qualquer tenant que use IA como dono — que é a
- * funcionalidade central do produto, comendo eventos em silêncio justamente nos
- * leads que a IA está cuidando.
- *
- * O desenho separa as duas explicações num passo: dono agente e dono humano DO
- * MESMO PIPELINE, alternados e AFASTADOS NO TEMPO (a descoberta é que a linha
- * envenenada mata o lote em que viaja — disparar junto mascararia o efeito nos
- * dois sentidos).
- */
 import * as fs from "node:fs";
 
 import { createClient } from "@supabase/supabase-js";

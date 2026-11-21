@@ -1,22 +1,3 @@
-/**
- * O "TESTAR AGENTE" É UMA CONVERSA (#4424).
- *
- * Hoje cada disparo testa UMA mensagem: o painel faz `setResult(null)` e a
- * requisição leva só `{ sample_message }`. Quem configura o agente não consegue
- * ver objeção, mudança de assunto nem volta ao preço, porque a segunda
- * mensagem chega ao motor sem a primeira.
- *
- * Este arquivo cobra o comportamento que a fatia 1 entrega:
- *
- *   1. o segundo POST leva os turnos anteriores (cliente e IA) no corpo;
- *   2. a tela mostra os turnos em sequência — o primeiro não some quando o
- *      segundo chega —, com as ferramentas que a IA usou em cada um;
- *   3. "Recomeçar conversa" limpa o rascunho e o painel, e o turno seguinte
- *      volta a chegar sozinho ao motor.
- *
- * O que NÃO é medido aqui: o motor, o custo e o banco. `apiClient` é dublê — o
- * alvo é o que a tela MANDA e o que ela MOSTRA.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";

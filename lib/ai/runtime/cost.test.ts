@@ -1,17 +1,3 @@
-/**
- * Custo de IA do runtime nativo (S-13.08, `lib/ai/runtime/cost.ts`).
- *
- * Issue #1931: ids do OpenRouter com ponto/variante (`anthropic/claude-haiku-4.5`,
- * sufixos `:beta`/`:free`) não casam a tabela, e o `return 0` do caminho de
- * preço desconhecido contava um modelo caro como "de graça". Este teste prova
- * os três caminhos exigidos:
- *
- *   1. id canônico casa (custo volta a ser contado);
- *   2. ponto/variante normaliza para o id canônico (custo volta a ser contado);
- *   3. custo desconhecido NÃO volta zero — volta `null`, que quem soma no teto
- *      coalesce para 0 mas quem reporta distingue de "grátis" (contrato do seam
- *      `pricing.ts` e da legacy `precoDoCatalogo`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -123,9 +109,6 @@ describe("computeCostCents — três caminhos da issue #1931", () => {
   });
 
   it("2b) o fallback acha o id no catálogo de outro provider que divide o preço", async () => {
-    // O mesmo `anthropic/claude-haiku-4-5` servido pela Requesty e pela
-    // OpenRouter divide o preço; sem o fallback por id o match ficaria à mercê
-    // do nome do provider guardado.
     vi.mocked(createAdminClient).mockReturnValue(
       adminComCatalogo([
         {
@@ -273,13 +256,6 @@ describe("computeCostCents — três caminhos da issue #1931", () => {
   });
 });
 
-/**
- * #4123 — o degrau do Haiku 5.5 (> 100 mil tokens de entrada = 5× pela chamada
- * inteira) é regra de CÁLCULO, num lugar só (`lib/ai/custo-escalonado.ts`).
- *
- * Taxa do Haiku 5.5 no catálogo de teste: 100/500 centavos por milhão — 100 mil
- * de entrada custam 10¢ e 10 mil de saída, 5¢.
- */
 describe("computeCostCents — degrau do Claude Haiku 5.5 (#4123)", () => {
   const uso = { provider: "anthropic", inputTokens: 100_000, outputTokens: 10_000 };
 

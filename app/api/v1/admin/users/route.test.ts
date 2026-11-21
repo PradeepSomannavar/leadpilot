@@ -4,16 +4,6 @@ import { NextRequest } from "next/server";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * GET /api/v1/admin/users — a listagem cross-tenant do painel de plataforma.
- *
- * Os dois defeitos que estes testes guardam:
- *  - o custo em requests ao GoTrue crescia com o número de VÍNCULOS (não com o
- *    tamanho da página): 300 vínculos = 300 requests concorrentes;
- *  - erro do GoTrue era engolido e virava lista vazia — indistinguível de banco
- *    vazio, e regressão em cima do 500 explícito que a rota dava antes.
- */
-
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdmin: vi.fn(),
@@ -197,9 +187,6 @@ describe("GET /api/v1/admin/users — custo no GoTrue", () => {
 });
 
 describe("GET /api/v1/admin/users — teto de páginas da varredura", () => {
-  // 50 é o `MAX_PAGES` da rota. Os dois casos rodam EM CIMA da fronteira, não
-  // perto dela — é lá que o off-by-one mora. Mexer no teto sem mexer aqui
-  // deixa este bloco vermelho, e isso é o certo: o número é o objeto do teste.
   const MAX_PAGES = 50;
 
   /** Diretório com MAX_PAGES páginas CHEIAS; `alvo`, se dado, vai na última. */
@@ -250,17 +237,6 @@ describe("GET /api/v1/admin/users — teto de páginas da varredura", () => {
   });
 
   it("na fronteira, a falha não afirma o tamanho do diretório — ela conta os pendentes", async () => {
-    // Este é o cenário exato em que os dois mundos são indistinguíveis: o
-    // diretório tem MAX_PAGES páginas não-vazias e o vínculo é órfão (usuário
-    // removido do Auth). A varredura para no teto sem nunca ver a página vazia
-    // que provaria o fim, então "o diretório é maior que o suportado" é uma
-    // causa NÃO medida — e era o que a mensagem afirmava.
-    //
-    // A decisão é falhar fechado na AÇÃO (503; entregar a lista como completa
-    // some com um usuário que existe) e aberto na INFORMAÇÃO: a mensagem fala
-    // do que aconteceu, e o `details` leva o dado que separa os dois mundos na
-    // mão do operador — 1 pendente num diretório grande cheira a órfão,
-    // centenas cheiram a truncamento.
     const orfao = "aaaaaaaa-0000-4000-8000-000000000009";
     const vivo = authUser("aaaaaaaa-0000-4000-8000-000000000001", 1);
     const { stub } = makeAdminStub({

@@ -1,16 +1,3 @@
-/**
- * A TRANSCRIÇÃO PELA OPENAI GRAVA CUSTO — pela duração que a própria OpenAI cobra.
- *
- * Medido em produção em out/2026: as transcrições `whisper-1` saíam todas com
- * `cost_cents` nulo, enquanto o MESMO áudio transcrito pela OpenRouter já
- * contava no gasto (`usage.cost`). O `whisper-1` é cobrado por minuto, e a
- * resposta da OpenAI traz `usage: { type: 'duration', seconds }` — o número que
- * ela cobra. Custo = segundos/60 × US$ 0,006, sem ler o binário do áudio.
- *
- * O que NÃO pode virar custo: servidor compatível que aceite o nome `whisper-1`
- * (Groq, local), modelo cobrado por token, número fora do formato. Em todos, o
- * custo continua null — e o texto volta sempre.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { apiTranscriptionProvider } from "@/lib/messaging/media/transcription";

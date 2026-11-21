@@ -1,32 +1,3 @@
-/**
- * AVISO DE ORGANIZAÇÃO JÁ CONFIGURADA NO ENVIO DAS BOAS-VINDAS (#2146).
- *
- * ─── O DEFEITO ────────────────────────────────────────────────────────────
- * `acceptWelcome` (`app/actions/onboarding/acceptWelcome.ts`) transformava
- * QUALQUER `OnboardingError` em `db_error`. A aba `/onboarding/welcome` que
- * ficou aberta depois de o onboarding terminar em OUTRA aba é recusada com
- * `org_ja_configurada` — a recusa está certa, nada é gravado —, mas a tela
- * mostrava "Falha: db_error", com o detalhe "Organização já configurada.":
- * um erro de banco que não aconteceu.
- *
- * ─── O CONSORTE ───────────────────────────────────────────────────────────
- * O `catch` de `patchOnboardingState` reconhece `org_ja_configurada` e
- * redireciona para `/app/inbox` (era para onde o onboarding levaria a pessoa
- * em seguida). Todos os OUTROS códigos seguem exatamente o de antes:
- * `db_error` com o mesmo `details`.
- *
- * ─── O QUE ESTE ARQUIVO MEDE ──────────────────────────────────────────────
- * - org já configurada → o submit SAI para `/app/inbox` e jamais devolve
- *   `db_error` (este é o caso VERMELHO sem a mudança).
- * - controle: erro de banco de verdade continua `db_error` com o mesmo
- *   `details` de hoje, sem redirect.
- * - controle: entrada inválida continua `invalid_input` com o `flatten()`
- *   do zod, sem redirect.
- *
- * O dublê do client simula o PostgREST de verdade: filtro `.is` que não bate
- * = ZERO linhas = `data: []`. Não mede o banco real (sem Docker nesta VPS;
- * o CI roda `test:db`/`test:e2e`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A organização que a aba de boas-vindas aponta. */
@@ -128,12 +99,6 @@ function clienteFalso() {
   return { from: abrir } as never;
 }
 
-/**
- * Sem `.is("onboarded_at", null)` a escrita bate na linha (é o defeito do
- * #2113); com ele, a linha NÃO bate e o PostgREST devolve `data: []` — é o
- * contrato que lê `org_ja_configurada`. `falhaDb` simula erro REAL do banco
- * (outro caminho: o `db_error` de sempre).
- */
 function montarBanco(opts: { onboardedAt: string | null; falhaDb?: string }) {
   linha = {
     id: ORG,
@@ -195,9 +160,6 @@ describe("acceptWelcome: organização já configurada não vira db_error na tel
 
     const r = await executar(formulario("Clínica Nova"));
 
-    // SEM a mudança o catch devolve { ok: false, error: "db_error",
-    // details: "Organização já configurada." } e nenhum redirect acontece —
-    // é exatamente o VERMELHO deste caso.
     expect(r).toBe("REDIRECT");
     expect(mundo.redirects).toEqual(["/app/inbox"]);
     // A recusa continua certa: nada foi gravado.

@@ -1,19 +1,3 @@
-/**
- * A RÉGUA DA OPÇÃO (#3508), na função pura.
- *
- * O que este arquivo fixa, e por quê:
- *
- *  - `select` e `multiselect` — os dois tipos que existiam ANTES da lista
- *    pesquisável e que gravavam o texto cru — passam a casar o valor com a
- *    opção. É a régua que já existia (`validarValorPesquisavel`), estendida, e
- *    não uma paralela: os casos abaixo são os mesmos que a ficha já usa.
- *  - o que NÃO casa é RECUSADO dizendo qual item — quem grava decide se vira
- *    422 (API/MCP) ou texto cru (captação).
- *  - as bordas que protegem a base existente: vazio nunca recusa, campo sem
- *    opção passa direto, tipo que não guarda opção passa direto byte a byte.
- *  - a vírgula: separa ITENS na múltipla, mas não parte um rótulo que já a
- *    contém ("Rio de Janeiro, RJ").
- */
 import { describe, expect, it } from "vitest";
 
 import { canonizarCamposDoFunil, canonizarValorDoCampo } from "@/lib/leads/campos-pesquisaveis";
@@ -81,10 +65,6 @@ describe("canonizarValorDoCampo — select", () => {
   });
 
   it("`allow_new` continua exclusivo da lista pesquisável: no `select` a lista é fechada", () => {
-    //
-    // O jsonb é dado do tenant e pode trazer a chave em qualquer tipo; num
-    // `select` ela não abre nada. Sem esta asserção, ligar a válvula num campo
-    // que a tela nem oferece criaria a sétima grafia pela porta de trás.
     const comValvula = { ...SELECT, allow_new: true };
     expect(canonizarValorDoCampo(comValvula, "Bahia")).toEqual({
       ok: false,
@@ -121,12 +101,6 @@ describe("canonizarValorDoCampo — multiselect", () => {
   });
 
   it("LIMITE declarado: rótulo COM vírgula mais um segundo item não se adivinha — recusa", () => {
-    //
-    // "Rio de Janeiro, RJ" é uma opção; "Rio de Janeiro, RJ, Minas Gerais" seria
-    // essa opção mais outra. Separar por vírgula parte o rótulo ao meio, e juntar
-    // por tentativa seria adivinhar o que a pessoa quis dizer. Recusar é o
-    // desfecho honesto: na API/MCP o 422 pede a lista; na captação o texto entra
-    // como veio. Quem manda vários itens escolhe rótulos sem vírgula.
     expect(canonizarValorDoCampo(MULTI, "rio de janeiro, rj, minas gerais")).toEqual({
       ok: false,
       motivo: "fora_da_lista",

@@ -6,16 +6,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * POST /api/v1/ai/knowledge/reindex-all — "Preparar tudo de novo" (recorte do
- * #1130, de @vgamkt).
- *
- * O que se trava aqui: o papel exigido é `manager` (o mesmo do reindexar de uma
- * fonte), a organização vem da sessão, o que não está pronto entra na fila
- * ANTES do que já está, e a mutação AUDITA — quando há material; sem material
- * nada mudou e não há auditoria.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));

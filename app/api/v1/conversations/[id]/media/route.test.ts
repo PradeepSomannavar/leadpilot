@@ -1,11 +1,3 @@
-/**
- * POST /api/v1/conversations/[id]/media — teto de escrita do Bearer (#1999).
- *
- * Esta rota está em `PUBLIC_PATHS` (o proxy não decide sobre ela) e cada
- * chamada sobe até 50 MB no bucket. O teto por token e por organização é o
- * único que existe para uma integração em laço. Molde: o teste de
- * `app/api/v1/agenda/agendamentos/route.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

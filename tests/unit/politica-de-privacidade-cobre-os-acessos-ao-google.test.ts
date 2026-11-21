@@ -5,22 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { RAIZ_DO_REPO, arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-/**
- * TODO ACESSO A DADOS DO GOOGLE TEM UMA FRASE NA POLÍTICA DE PRIVACIDADE.
- *
- * O Google recusou a verificação do app porque a política padrão
- * (`app/legal/privacy/page.tsx`) explicava a LGPD e não dizia nada sobre a conta
- * Google que o produto lê. A política de dados de usuário dos serviços de API do
- * Google exige que o texto diga, para cada acesso pedido, o que é lido e para
- * quê. Quem acrescenta um escopo novo no código e não acrescenta a frase deixa a
- * instalação de todo cliente sujeita à mesma recusa — e ninguém vê, porque o
- * código compila e a página continua abrindo.
- *
- * A cerca varre o código, descobre os escopos que ele de fato pede e exige que
- * cada um tenha o seu produto citado na seção da política. Escopo novo reprova
- * até alguém decidir, por escrito, em qual frase ele entra.
- */
-
 const POLITICA = "app/legal/privacy/page.tsx";
 
 /** Cada escopo conhecido → o rótulo que a política precisa conter por causa dele. */

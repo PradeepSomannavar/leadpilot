@@ -2,17 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { runSilenceSweep, type SilenceSweepDb } from "./silence-sweep";
 
-/**
- * O cooldown pós-conclusão (issue de produção, 2026-09-25) — versão RÁPIDA,
- * com `SilenceSweepDb` fake em memória (sem Postgres). A prova completa contra
- * banco real está em `tests/invariants/followup-silence-sweep.test.ts`
- * ("cooldown pós-conclusão"); este arquivo é o feedback rápido de CI/local.
- *
- * Sem o filtro de `emCooldown` em `runSilenceSweep`, o cron reinscreveria o
- * MESMO contato a cada tick (1×/min) assim que o enrollment anterior saísse de
- * `active`/`waiting_reply` — medido em produção: 32 disparos em ~9h para um
- * pointer com `threshold_minutes: 120`, quando o esperado era 1 a cada 2h.
- */
 function fakeDb(opts: {
   contatosEmCooldown: Set<string>;
   insert?: SilenceSweepDb["insertEnrollment"];

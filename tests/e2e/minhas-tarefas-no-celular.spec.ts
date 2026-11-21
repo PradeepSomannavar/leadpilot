@@ -1,21 +1,3 @@
-/**
- * "MINHAS TAREFAS" NO CELULAR — o endereço que o lembrete abre, provado pela tela.
- *
- * O lembrete de prazo e o push de tarefa criada levam a
- * `/app/tasks?assigned_to=me`. O que só a tela responde:
- *  · por essa URL aparecem as tarefas da pessoa, e as dos colegas não;
- *  · "Todos", no seletor Responsável, traz as dos colegas de volta;
- *  · a 390px os controles têm alvo de dedo (44px), a caixa de concluir alcança
- *    44px sem crescer o desenho, e o lápis aparece sem hover;
- *  · tocar na caixa conclui a tarefa no banco.
- *
- * As tarefas são deste spec (título com `SUFIXO`) e saem no `afterAll`: o banco
- * de e2e é compartilhado.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/minhas-tarefas-no-celular.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -180,9 +162,6 @@ test.describe("Minhas tarefas no celular — o que o lembrete abre", () => {
       () => document.body.scrollWidth - document.documentElement.clientWidth,
     );
     expect(sobra, `a página rola ${sobra}px para o lado`).toBeLessThanOrEqual(1);
-    // O body só enxerga a casca: a coluna de conteúdo tem `min-w-0` e o <main>
-    // tem `overflow-auto` (AppShell), então o que estoura na tela de Tarefas
-    // rola DENTRO do <main>. É ele o rolador que a régua precisa medir.
     const sobraNoMain = await tela.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(sobraNoMain, `o conteúdo rola ${sobraNoMain}px para o lado dentro do <main>`).toBeLessThanOrEqual(1);
 

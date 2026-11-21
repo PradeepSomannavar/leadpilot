@@ -36,14 +36,6 @@ describe("leituraDoPlano", () => {
     expect(leituraDoPlano(plano({ esperas: {} }))).toBeNull();
   });
 
-  /**
-   * A propriedade que importa: TELA E MOTOR CONCORDAM.
-   *
-   * Se a tela aceitasse um plano que o motor descarta, ela mostraria "a IA
-   * escolheu 4 horas" enquanto o follow-up espera o máximo — uma decisão que
-   * não aconteceu, na frente de quem opera. O teste compara os DOIS lados sobre
-   * a mesma entrada, em vez de afirmar o comportamento de um só.
-   */
   it.each([
     ["espera sem proposto_ms", plano({ esperas: { "wait-1": { escolhido_ms: 1, min_ms: 0, max_ms: 2, clampado: false, motivo: "x" } } })],
     ["espera sem motivo", plano({ esperas: { "wait-1": { escolhido_ms: 1, min_ms: 0, max_ms: 2, proposto_ms: 1, clampado: false } } })],

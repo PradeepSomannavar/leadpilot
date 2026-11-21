@@ -1,25 +1,3 @@
-/**
- * MODELOS PRONTOS — a porta pela qual uma clínica sai do zero.
- *
- * O que esta spec prova, pela TELA, como um dono de clínica faria:
- *
- *  1. A galeria abre pelo botão «Começar de um modelo» e mostra as quatro
- *     jornadas com o que importa para decidir: quantas mensagens, por quanto
- *     tempo, o que dispara.
- *  2. Instalar um modelo de SILÊNCIO cria o fluxo e abre o construtor, com o
- *     grafo já desenhado — o valor inteiro da feature está aqui: a pessoa não
- *     desenhou nó nenhum.
- *  3. O fluxo nasce RASCUNHO. Instalar não manda mensagem para paciente nenhum.
- *  4. O modelo de ETAPA não instala sem etapa escolhida — o botão fica travado
- *     em vez de gravar um fluxo que nunca dispararia.
- *  5. Modelo já instalado aparece marcado, para ninguém instalar duas vezes e
- *     ter dois fluxos idênticos disputando o mesmo paciente.
- *
- * ⚠️ Cada run instala com o nome do catálogo, que é único por organização. Por
- * isso o caso 2 usa o modelo de FALTA e o 5 confere a marca nele: rodar a spec
- * duas vezes no mesmo banco encontra o modelo já instalado, que é exatamente o
- * estado que o caso 5 mede.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 

@@ -1,16 +1,3 @@
-/**
- * O LEMBRETE POR MODELO APROVADO quando a janela de 24 h do cliente fechou (migration 9092).
- *
- * Num número oficial, texto livre só chega a quem escreveu nas últimas 24 h. A
- * reserva feita dias antes cai fora da janela, e o cron PULAVA o lembrete (#2595):
- * o cliente não era avisado. Com `reminder_meta_template_id` no tipo, ele sai pelo
- * modelo aprovado DAQUELE número — e qualquer modelo que não sirva (de outro
- * número, de outra organização, não aprovado, sem como preencher) mantém o
- * comportamento de antes: não envia, não carimba, avisa a equipe.
- *
- * Mesmo dublê de `lembrete-remetente-no-cron.test.ts`: caminho real do cron,
- * filtros aplicados, transporte capturado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_PROVIDER_META } from "@/lib/channels/capabilities";
 

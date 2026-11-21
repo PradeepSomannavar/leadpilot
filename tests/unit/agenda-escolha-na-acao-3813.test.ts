@@ -1,22 +1,3 @@
-/**
- * #3813 — A ESCOLHA NA AÇÃO, NÃO SÓ NA FUNÇÃO PURA.
- *
- * A decisão pura já tem o arquivo dela (`agenda-escolha-de-envio-3813.test.ts`).
- * Aqui se mede o que a issue cobra na prática: a regra com
- * `quando_ha_compromisso` não é mais adiada pelo motor (`postponeUntil`) e o
- * envio termina como PULO REGISTRADO (`skipped` + motivo) ou sai de verdade —
- * sem `AgendaDeferredError` no caminho de quem escolheu.
- *
- * ═══ O que é dublado, e por quê ═══
- *
- * `protecaoAgendaSupabase` — a LEITURA — é dublada com a proteção que o caso
- * precisa: o que está sob teste é o que o consumidor faz com o compromisso, não
- * a consulta (que tem os casos dela em `agenda-protecao-followup.test.ts` e no
- * primeiro arquivo desta dupla). A guarda (`assertAgendaEffectSupabase`) roda de
- * VERDADE, sobre a leitura dublada — é ela que precisa respeitar a escolha.
- * `checarGuardasDeContato` também roda de verdade: um contato bloqueado tem de
- * continuar bloqueado, escolha nenhuma fura o consentimento.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as OrigemDeAtendimento from "@/lib/atendimento/origem";
@@ -51,9 +32,6 @@ vi.mock("@/lib/agenda/protecao-followup", async (importOriginal) => ({
 vi.mock("@/lib/automation/desfecho-do-envio", () => ({
   reportarEnvio: (...a: unknown[]) => reportarEnvio(...a),
 }));
-// A janela do canal e o teto diário NÃO são o objeto deste arquivo: abertos,
-// eles deixam o `postponeUntil` devolver `null` quando a agenda não adia — que
-// é justamente o que se quer medir. As réguas deles têm os casos delas.
 vi.mock("@/lib/automation/janela-do-canal", () => ({
   adiarAteAJanelaAbrir: vi.fn(async () => null),
   knobsDoCanal: vi.fn(async () => null),
@@ -80,13 +58,6 @@ import "@/lib/automation/actions/send-whatsapp";
 import "@/lib/automation/actions/send-ai-message";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 
-/**
- * O motivo é literal de propósito: este arquivo mede o COMPORTAMENTO da ação
- * (a mensagem sai, o pulo é registrado), não o vocabulário — que tem os casos
- * dele no arquivo da decisão pura. Com a constante escrita aqui, o teste
- * também roda na `main` e falha pelo motivo certo (a ação adia), em vez de
- * morrer no import de um módulo que ainda não existe lá.
- */
 const MOTIVO_DO_PULO = "compromisso_na_agenda";
 
 const ORG = "11111111-1111-4111-8111-111111111111";

@@ -1,44 +1,3 @@
-/**
- * CONVITE REVOGADO NÃO DÁ ACESSO — NEM COMO MEMBRO, NEM COMO DONO DE UM TENANT.
- *
- * ## A propriedade, em uma frase
- *
- * Quem teve o convite (ou o vínculo) revogado não entra na organização E não
- * ganha uma empresa própria. As duas metades importam: recusar o vínculo e
- * deixar a pessoa cair no provisionamento normal seria trocar "entrou na
- * empresa errada" por "ganhou uma empresa só dela dentro da instalação" —
- * pior, e silencioso.
- *
- * ## Por que agora, e por que este arquivo não é de nenhum dos dois PRs
- *
- * O token de convite é um HMAC com validade: `verifyInviteToken` confere
- * assinatura e `exp`, e mais nada. Um convite revogado continua com token
- * perfeitamente válido — quem sabe que ele morreu é a linha em `team_invites`.
- *
- * O PR #682 acrescenta a política `so_convite`, que muda o SIGNIFICADO de ter
- * um convite: numa instalação fechada, o convite deixa de ser um atalho e passa
- * a ser a única porta. Isso aumenta o prêmio de um token revogado. A main, por
- * seu lado, trouxe as guardas (`aplicarConvite` lendo `revoked_at`,
- * `acessoFoiRevogado` na recuperação). Nenhum dos dois lados, sozinho, tinha
- * motivo para medir o ENCONTRO — e é o encontro que esta cerca fecha.
- *
- * ## O que foi medido antes de escrever (2026-09-14)
- *
- *  - `/auth/confirm` tinha um caso de "vínculo falhou → degrada para a tela de
- *    aceite", mas ele não afirmava o que mais importa: que `ensureTenantForUser`
- *    NÃO é chamado. O degradê estava guardado; a troca silenciosa, não.
- *  - `recoverOrganization` — a guarda `acessoFoiRevogado` entrou na main sem
- *    teste algum (`git show origin/main:app/actions/auth/recoverOrganization.test.ts`
- *    não menciona revogação em lugar nenhum).
- *
- * A terceira porta (`aplicarConvite`, onde a linha é lida) tem cerca própria em
- * `lib/auth/aplicar-convite.test.ts` — aqui o módulo precisa ser mockado para
- * medir o que a ROTA faz com a recusa dele.
- *
- * ## Comando
- *
- *     npx vitest run tests/unit/convite-revogado-nao-da-acesso.test.ts
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -84,11 +43,6 @@ function destino(res: Response): string {
   const u = new URL(res.headers.get("location") ?? "");
   return u.pathname + u.search;
 }
-
-// ───────────────────────────────────────────────────────────────────────────
-// PORTA 2 — `/auth/confirm`: o caminho de quem ainda NÃO tem conta, e que
-// justamente por isso foi o que escapou da primeira versão da guarda.
-// ───────────────────────────────────────────────────────────────────────────
 
 describe("porta 2 — /auth/confirm não transforma revogado em dono de tenant", () => {
   beforeEach(async () => {
@@ -139,11 +93,6 @@ describe("porta 2 — /auth/confirm não transforma revogado em dono de tenant",
   });
 
   it("⭐ nem numa instalação FECHADA o revogado escapa por outra saída", async () => {
-    // A política `so_convite` é avaliada DEPOIS da bifurcação do convite: quem
-    // tem token (ainda que revogado) sai antes dela. Logo a recusa do revogado
-    // não pode depender da política — tem de vir da porta 1. Este caso prende
-    // essa ordem: se alguém mover a guarda de política para antes, ou remover a
-    // checagem da porta 1, é aqui que aparece.
     const { modoDeCadastro } = await import("@/lib/auth/politica-de-cadastro");
     vi.mocked(modoDeCadastro).mockResolvedValue("so_convite" as never);
     const { aplicarConvite } = await import("@/lib/auth/aplicar-convite");
@@ -164,10 +113,6 @@ describe("porta 2 — /auth/confirm não transforma revogado em dono de tenant",
   });
 });
 
-// ───────────────────────────────────────────────────────────────────────────
-// PORTA 3 — `recoverOrganization`: a saída de emergência, que provisiona.
-// ───────────────────────────────────────────────────────────────────────────
-
 describe("porta 3 — recoverOrganization recusa quem teve o acesso revogado", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -180,9 +125,6 @@ describe("porta 3 — recoverOrganization recusa quem teve o acesso revogado", (
     vi.mocked(decidirConviteDoSignup).mockReturnValue({ tipo: "provisionar" } as never);
     const { modoDeCadastro } = await import("@/lib/auth/politica-de-cadastro");
     vi.mocked(modoDeCadastro).mockResolvedValue("aberto" as never);
-    // `clearAllMocks` zera CHAMADAS, não implementações: sem estes dois, o
-    // `mockResolvedValue` de um caso vaza para o seguinte e o arquivo mede a
-    // ordem em que os casos rodam em vez de medir o código.
     const { acessoFoiRevogado } = await import("@/lib/auth/vinculo-revogado");
     vi.mocked(acessoFoiRevogado).mockResolvedValue(false);
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
@@ -190,9 +132,6 @@ describe("porta 3 — recoverOrganization recusa quem teve o acesso revogado", (
   });
 
   it("⭐ vínculo revogado não vira tenant novo pela tela de recuperação", async () => {
-    // Sem esta guarda, revogar alguém lhe dava, na prática, um tenant próprio
-    // dentro da mesma instalação: bastava chegar sem organização e pedir a
-    // recuperação, que é uma tela pública para quem tem sessão.
     const { acessoFoiRevogado } = await import("@/lib/auth/vinculo-revogado");
     vi.mocked(acessoFoiRevogado).mockResolvedValue(true);
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
@@ -208,9 +147,6 @@ describe("porta 3 — recoverOrganization recusa quem teve o acesso revogado", (
   });
 
   it("⭐ instalação fechada também recusa a recuperação — a QUARTA porta", async () => {
-    // O #682 chama isto de "a quarta porta, que não estava no desenho original".
-    // Numa instalação `so_convite`, esta action seria a saída de emergência que
-    // reabre o que as outras três fecharam.
     const { modoDeCadastro } = await import("@/lib/auth/politica-de-cadastro");
     vi.mocked(modoDeCadastro).mockResolvedValue("so_convite" as never);
     const { ensureTenantForUser } = await import("@/lib/auth/provision");

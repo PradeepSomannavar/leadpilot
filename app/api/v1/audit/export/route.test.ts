@@ -1,17 +1,3 @@
-/**
- * GET /api/v1/audit/export — o CSV lê as 10.000 prometidas, não 1.000 caladas (#2561).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * `supabase/config.toml` tem `max_rows = 1000`: o PostgREST corta toda resposta
- * nesse teto SEM erro. O `.limit(10_000)` devolvia 1.000 linhas, e o CSV saía
- * com um décimo do que o próprio cabeçalho do arquivo promete ("up to 10k
- * rows") — sem aviso nenhum.
- *
- * ⚠️ O DUBLÊ IMPÕE O TETO EM TODA RESPOSTA (`MAX_ROWS`), como o servidor faz, e
- * registra as PÁGINAS (`range`) e a ordem. Um dublê que devolvesse as 2.500
- * linhas inteiras de um `.limit(10_000)` passaria nos dois mundos.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

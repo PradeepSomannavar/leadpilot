@@ -1,12 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Os efeitos da mensagem RECUPERADA de uma queda (Spec 32 §3): só os de "o cliente
- * respondeu". Nunca despacho do agente, demanda nova, drenagem de eventos nem
- * `message.received` no event_log. A mensagem é do passado: acordar a IA por ela
- * responderia a alguém que já foi atendido.
- */
-
 const sp = vi.hoisted(() => ({
   audit: vi.fn(async () => {}),
   garantirLead: vi.fn(async () => ({ criado: true, leadId: "lead-1" }) as never),

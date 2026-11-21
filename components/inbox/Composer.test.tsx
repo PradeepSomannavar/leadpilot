@@ -1,19 +1,3 @@
-/**
- * O curinga DIGITADO tem de interpolar como o template aplicado (#2891).
- *
- * Em 14/10/2026 o atendente digitava `{{primeiro_nome}}` à mão num contato QUE
- * TEM nome e o token saía CRU para o cliente: sem faixa de aviso, com o Enviar
- * habilitado e o `POST /api/v1/messages` levando o literal. Só o `applyTemplate`
- * (resposta rápida) interpolava — e o gate da faixa cobria apenas o contato SEM
- * nome (#2844, já mesclado). O conserto é UM: o `handleSubmit` interpola o
- * texto digitado com a MESMA fonte de contato (`contato`) que o `applyTemplate`
- * e a trava leem.
- *
- * O teste segura as duas pontas que o conserto não pode quebrar:
- *   - o que INTERPOLA (nome, primeiro_nome, fallback p/ `display_name`);
- *   - o que NÃO MEXE (chave desconhecida segue literal; contato sem nome segue
- *     barrado pela faixa do #2844).
- */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -74,12 +58,6 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-// A consulta do rascunho assistido (issue #3027) mora num hook próprio, e este
-// arquivo não monta `QueryClientProvider`: mockar aqui é o mesmo tratamento que
-// outros hooks do compositor recebem. O bloco passa a ser decidido por
-// `sugestao` (o mesmo sinal do painel), e quem prova a decisão é
-// `Composer.sugestao.test.tsx`, com o painel REAL montado sobre uma consulta
-// de verdade.
 vi.mock("@/hooks/inbox/useRascunhoAssistido", () => ({
   useRascunhoAssistido: () => ({ sugestao: undefined, invalidar: () => {} }),
 }));
@@ -119,11 +97,6 @@ vi.mock("@/lib/messaging/contact-card", () => ({
 vi.mock("@/components/inbox/composer/ReplyReviewPanel", () => ({
   ReplyReviewPanel: () => null,
 }));
-// Os dois lados da assistência viram placeholders aqui: este arquivo mede o
-// corpo que SAI do `handleSubmit`, e o `DraftReplyButton` real traria uma
-// `useMutation` (e o `QueryClient` que este arquivo não monta) para dentro da
-// medição. A decisão de qual dos dois aparece — com o painel e o botão REAIS —
-// é medida em `Composer.sugestao.test.tsx`.
 vi.mock("@/components/inbox/composer/DraftReplyButton", () => ({
   DraftReplyButton: () => null,
 }));
@@ -174,19 +147,7 @@ function renderComposer(opts?: {
   );
 }
 
-/**
- * Digita no campo e envia — pelo botão ou pelo Enter, os DOIS caminhos que
- * chamam `handleSubmit`.
- *
- * `fireEvent.change` e não `userEvent.type`: o `type` do Testing Library
- * interpreta `{{…}}` como nome de tecla especial e corrompe o curinga literal
- * (`Oi {primeiro_nome}}`). O `change` entrega o valor inteiro de uma vez, que é
- * exatamente o que o `onChange` do compositor lê.
- */
 async function enviarDigitando(texto: string, via: "botao" | "enter" = "botao") {
-  // Seletores independentes de idioma: o `aria-label` do campo e o nome do
-  // botão mudam com `useT` (Mensagem/Mensaje), e os dois idiomas têm de passar
-  // pelo MESMO caminho do compositor.
   const campo = screen.getByRole("textbox");
   fireEvent.change(campo, { target: { value: texto } });
   if (via === "botao") {
@@ -318,9 +279,6 @@ describe("o que o conserto NÃO muda (preservado, medido)", () => {
   });
 
   it("texto digitado numa conversa e enviado noutra leva o nome do contato de DESTINO", async () => {
-    // O `InboxLayout` monta o compositor com chave fixa: trocar de conversa
-    // mantém o texto no campo. A interpolação acontece no ENVIO, com o contato
-    // da conversa para onde a mensagem vai — nunca o da conversa onde se digitou.
     const { rerender } = renderComposer({ contactName: "Rafael Melgaço" });
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Oi {{primeiro_nome}}" } });
 
@@ -332,15 +290,6 @@ describe("o que o conserto NÃO muda (preservado, medido)", () => {
   });
 });
 
-/**
- * No celular a tecla de retorno do teclado virtual é a de QUEBRAR LINHA — é o
- * que o próprio WhatsApp faz, e o atendente que escreve "Oi!⏎Tudo bem?" não
- * espera ver meia mensagem sair. Quem envia, no toque, é o botão.
- *
- * O ponteiro é lido NO KEYDOWN (e não no render), para o servidor e o
- * navegador desenharem a mesma coisa. jsdom não tem `matchMedia`: o dublê
- * abaixo é a única forma de o caso existir.
- */
 describe("Enter no toque quebra linha; quem envia é o botão (F2)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -383,11 +332,6 @@ describe("Enter no toque quebra linha; quem envia é o botão (F2)", () => {
   });
 });
 
-/**
- * As medidas de verdade (px por `getComputedStyle`/`getBoundingClientRect`)
- * vivem no e2e `atender-pelo-celular.spec.ts`; jsdom não aplica CSS. Aqui fica
- * a guarda barata de que as classes que produzem essas medidas não voltaram.
- */
 describe("campo e alvos pensados para o toque (F2)", () => {
   it("o campo usa 16px abaixo do md (o iPhone não amplia a página) e 44px de altura", () => {
     renderComposer({ contactName: "Rafael Melgaço" });

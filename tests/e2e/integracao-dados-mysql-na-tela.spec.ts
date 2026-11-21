@@ -1,18 +1,3 @@
-/**
- * O MOTOR NA TELA (PostgreSQL ou MySQL) E O AVISO DO TESTE, PELA TELA.
- *
- * A jornada de quem administra a conexão: o cartão diz de qual motor ela é, o
- * aviso do último teste aparece em amarelo separado do erro, o seletor de motor
- * é travado ao editar e sugere a porta ao criar.
- *
- * O que NÃO é o caminho de produção, e por quê: a guarda de rede do conector
- * (`validarHostDeBanco`) bloqueia host privado, então o CI não cria uma conexão
- * MySQL de verdade pela tela (o servidor recusaria o host de mentira). As duas
- * conexões são semeadas no banco e o formulário novo NÃO é enviado.
- *
- * O teste devolve o estado como encontrou: as conexões semeadas são apagadas e
- * o módulo volta ao que era, então roda quantas vezes for preciso.
- */
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";

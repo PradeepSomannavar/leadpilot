@@ -1,12 +1,3 @@
-/**
- * O endereço da pessoa física (#3494) pela ficha — apagar também é escrever.
- *
- * A prova pela tela do #3670 mediu: apagar só o Complemento e salvar deixava
- * "apto 42" no banco, porque o campo vazio não ia no PATCH. Aqui se mede o
- * payload: o campo esvaziado vai como `null`, o preenchido vai com o valor, e
- * o campo que já estava vazio não aparece. E a UF longa é recusada com uma
- * frase em português, sem disparar o PATCH.
- */
 import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -23,9 +14,6 @@ vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => us
 vi.mock("@/hooks/tags/useDefinirCorDaEtiqueta", () => ({
   useDefinirCorDaEtiqueta: () => ({ definirCor: vi.fn(async () => true) }),
 }));
-/* A ficha pergunta ao vocabulário curado o que o texto digitado casaria (#3144),
-   e essa leitura é react-query. Este fixture monta o diálogo sem provider e o
-   assunto aqui é o endereço, então a leitura é dublada como em `padrao`. */
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
   useContactTagVocabulary: () => ({ data: [], isError: false }),
 }));

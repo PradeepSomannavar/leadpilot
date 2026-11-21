@@ -1,19 +1,3 @@
-/**
- * A ORDEM DOS CAMPOS DO FUNIL (#4043) — arrastar e subir/descer.
- *
- * O defeito que estes testes trancam: o editor desenhava os campos na ordem do
- * array `settings.fields` e não tinha como mudá-la. Quem quisesse "Destino"
- * antes de "Hospedagem" precisava remover e recriar o campo com a mesma chave —
- * refazendo à mão opções, `mostrar_quando`, `obrigatorio_em`, `allow_new` e
- * `multiple` (297 e 756 opções nos dois campos do relato da issue).
- *
- * O que se prova aqui: (1) o campo muda de lugar pelo arrasto E pelas setas, e a
- * ordem nova é a que vai no `fields` do patch da `updatePipelineConfig` — a
- * mesma porta de escrita do `settings`; (2) reordenar não encosta em chave nem
- * em dado, porque `crm_leads.custom_fields` é lido POR CHAVE; (3) campo novo
- * continua entrando no FIM; (4) chave repetida é RECUSADA com nome, e não
- * gravada; (5) os dois caminhos usam a MESMA `moverCampo`, que nunca trunca.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
@@ -246,10 +230,6 @@ describe("camposDoFunilPatchSchema — a lista inteira, na ordem da tela", () =>
   });
 
   it("aceita a lista vazia: remover o último campo é uma decisão legítima", () => {
-    // A lista vazia NÃO é ordem inválida — é o funil sem campo personalizado, e
-    // recusá-la tiraria da tela o único jeito de limpar os campos. O que não
-    // pode acontecer é o save MANDAR menos campos do que a tela mostra, e isso
-    // os testes acima prendem (o patch carrega os três, sempre).
     expect(camposDoFunilPatchSchema.safeParse([]).success).toBe(true);
   });
 });

@@ -2,36 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * RELATÓRIO DE ATIVIDADES — o relatório de uma organização NUNCA conta a
- * atividade de outra.
- *
- * ## Por que uma pessoa de UMA organização não é o caso interessante
- *
- * `fn_activity_report` é SECURITY INVOKER: a policy `crm_lead_activities_select`
- * já recorta o que a sessão enxerga. Para quem pertence a UMA organização, a
- * RLS sozinha zera qualquer `p_org` forjado — o filtro `organization_id = p_org`
- * dentro da função não teria trabalho nenhum, e apagá-lo passaria despercebido.
- *
- * O caso que mede o filtro é a pessoa que pertence a DUAS (`user_organizations`
- * é N:N, e prestador de serviço com duas contas é o normal do produto): a RLS
- * abre as duas organizações para ela, e a ÚNICA coisa que decide qual delas o
- * relatório soma é o `p_org` — resolvido do cookie na rota, jamais do body.
- * Sem esse filtro, "o que a equipe fez esta semana" na organização A viria com
- * o trabalho da organização B dentro, sem erro nenhum na tela.
- *
- * Por isso este arquivo semeia DUAS pessoas: uma de uma organização só (prova
- * que a RLS fecha) e uma das duas (prova que o filtro explícito fecha). Medido
- * por sabotagem: removendo `and a.organization_id = p_org` do corpo da função,
- * os casos de contagem, de tipo, de ator e de lista vermelham.
- *
- * ## E a promoção a SECURITY DEFINER
- *
- * Um `definer` "para simplificar" trocaria o recorte da RLS por uma checagem
- * paralela que pode divergir dela — e passaria a ver as duas organizações
- * SEMPRE, com o `p_org` como única defesa. O primeiro caso guarda isso.
- */
-
 const ORG_A = "d0d0d0d0-0000-4000-8000-000000000001";
 const ORG_B = "d0d0d0d0-0000-4000-8000-000000000002";
 /** Pertence só à A — mede a RLS. */

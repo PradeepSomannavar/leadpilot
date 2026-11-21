@@ -3,14 +3,6 @@ import { describe, expect, it } from "vitest";
 import { ROTULOS_DO_TIPO, rotuloDoTipo } from "@/lib/schemas/rotulos-do-campo";
 import { customFieldSchema } from "@/lib/schemas/settings";
 
-/**
- * O RÓTULO DE CADA TIPO É UM SÓ (issue #3095).
- *
- * A captação por webhook dizia "Texto", "Link" e "Sim/Não"; os Funis diziam
- * "Texto curto", "Link (URL)" e "Sim ou não". Quem cadastrava pela captação e
- * abria o campo nos Funis via dois nomes para o mesmo tipo. As duas telas leem
- * este mapa — e os testes de componente de cada uma exigem a mesma grafia.
- */
 describe("rótulos dos tipos de campo", () => {
   it("o mapa cobre TODO tipo do schema, e nenhum rótulo é o nome técnico", () => {
     const doSchema = [...customFieldSchema.shape.type.options].sort();

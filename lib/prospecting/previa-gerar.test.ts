@@ -1,8 +1,3 @@
-/**
- * `gerarPreviaDoCandidato` (B2): a morada única de "como se escreve a prévia".
- * A rota (clique) e o preparo automático (tick) chamam esta função; o par
- * rota × preparo é provado em `app/api/v1/prospecting/previa-em-par.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ generate: vi.fn() }));

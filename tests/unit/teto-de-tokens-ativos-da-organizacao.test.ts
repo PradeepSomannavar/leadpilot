@@ -1,30 +1,3 @@
-/**
- * A TRAVA ESTÁ NOS TRÊS ARTEFATOS, COM O MESMO CORPO — E O EMISSOR A ENXERGA.
- *
- * Doutrina de migrations do repo: toda mudança de schema sai em migration
- * versionada + apêndice idempotente do `baseline.sql` + linha no MANIFEST, e os
- * dois primeiros têm de dizer a MESMA coisa (é o que
- * `apendice-do-baseline-nao-diverge-da-cadeia` cobra para função existente;
- * aqui a função é NOVA, então a cópia é a minha de ponta a ponta).
- *
- * O que este arquivo garante, em ordem:
- *   1. a tripla existe (migration, apêndice, MANIFEST) e o corpo é igual;
- *   2. o predicado conta só o que está VIVO — sem `revoked_at` e não expirado —
- *      que é o que deixa a rotação legítima passar (revogar e emitir de novo);
- *   3. a comparação é `>=` no teto: com `>` o teto+1 passaria, e a issue é
- *      justamente sobre o primeiro token A MAIS;
- *   4. o erro é mensagem própria (SQLSTATE `PT409`) que diz o limite e manda
- *      revogar, e a rota devolve esse texto em 409 — não um 500 genérico;
- *   5. o limite mora SÓ no banco: nem a rota nem o catálogo de erros carregam
- *      uma cópia do número nem da frase (cópia é a segunda fonte que um gate
- *      teria de reconciliar depois).
- *
- * Os três casos de comportamento (dentro do teto passa, no teto+1 recusa,
- * revogado libera) são de POSTGRES REAL e estão em
- * `tests/invariants/teto-de-tokens-ativos-da-organizacao.test.ts` — gatilho não
- * se testa com dublê. A tradução da recusa no emissor está em
- * `tests/api/emitir-token-respeita-o-teto-da-organizacao.test.ts`.
- */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

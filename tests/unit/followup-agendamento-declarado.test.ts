@@ -3,60 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * QUEM AGENDA "PARA AGORA" TEM DE USAR O RELÓGIO DO BANCO.
- *
- * ═══ O DEFEITO QUE ESTA GUARDA EXISTE PARA IMPEDIR ═══
- *
- * `next_eval_at` era gravado com o relógio do PROCESSO (`new Date()` em Node) e
- * o claim compara com `now()` do POSTGRES. Medido: o banco fica 17–34 ms atrás.
- * O "agora" do processo ainda é FUTURO para o claim, o tick seguinte não
- * reclama, e o enrollment espera o tick DEPOIS — até 60 s, com o cron de minuto
- * em minuto. Em `reactivity.ts` isso é um minuto de silêncio depois que o lead
- * respondeu.
- *
- * ═══ POR QUE ESTA GUARDA TEM DOIS LADOS ═══
- *
- * O lado COMPORTAMENTAL (o arquivo irmão, contra Postgres real) prova que os
- * produtores de hoje gravam o instante certo. Ele cobre INSTÂNCIAS: os
- * produtores que existem. O quarto produtor, escrito daqui a um mês, não está
- * na lista dele e ele não sabe que nasceu — que foi exatamente o que aconteceu
- * quando `gatilho-etapa.ts` nasceu, no mesmo dia em que este defeito estava
- * sendo consertado, já com ele dentro.
- *
- * O lado ESTÁTICO (este arquivo) fecha a CLASSE: todo módulo que escreve
- * `next_eval_at` precisa estar declarado abaixo, dizendo se agenda para AGORA
- * (e então deve usar o relógio do banco) ou para o FUTURO (e então o relógio do
- * processo é inofensivo — 30 ms de desvio num intervalo de minutos não muda
- * nada, e reprovar isso seria falso positivo em código correto, do tipo que a
- * equipe desliga em uma semana).
- *
- * ⚠️ ISTO NÃO IMPEDE O ERRO — TORNA IMPOSSÍVEL COMETÊ-LO EM SILÊNCIO. É o mesmo
- * padrão de `tests/unit/navegacao-completude.test.ts`, que reprova tela sem
- * porta e aceita allowlist com justificativa escrita. Módulo novo que escreva
- * `next_eval_at` derruba este teste e obriga quem o escreveu a se declarar.
- *
- * ⚠️ POR QUE A LISTA É DE ESCRITORES, E NÃO DE PADRÕES SUSPEITOS. A primeira
- * versão desta guarda procurava a EXPRESSÃO do defeito (`next_eval_at:
- * clock()`), e ela achou 9 ocorrências e PERDEU 2 que eu sabia existirem — as
- * de `gatilho-etapa.ts` e `silence-sweep.ts`, onde o valor passa por uma
- * variável intermediária (`const agoraIso = clock()...`). Uma guarda assim dá a
- * sensação de classe fechada cobrindo 80%, e isso é pior que declarar cobertura
- * parcial: a próxima pessoa confia numa rede que tem buraco. Enumerar QUEM
- * escreve não tem falso-negativo por sintaxe.
- */
-
 const DIR = join(process.cwd(), "lib", "followup");
 
-/**
- * Todo módulo de `lib/followup` que escreve `next_eval_at`, e o que ele agenda.
- *
- * `agenda` = 'agora'  → precisa do relógio do BANCO (default `now()` no insert,
- *                       ou `fn_agora()` no update). Ver migration 0147.
- * `agenda` = 'futuro' → relógio do processo é aceitável: o desvio é
- *                       irrelevante diante do intervalo.
- * `agenda` = 'nenhum' → menciona a coluna sem agendar (leitura, tradução).
- */
 const ESCRITORES: Record<string, { agenda: "agora" | "futuro" | "nenhum"; nota: string }> = {
   "enroll.ts": {
     agenda: "agora",
@@ -182,10 +130,6 @@ describe("agendamento de follow-up — todo escritor de next_eval_at está decla
   });
 
   it("a dívida conhecida está NOMEADA, não escondida — quem agenda 'agora' e ainda não usa o banco", () => {
-    // Este caso não reprova a dívida: ele a CONGELA. Enquanto `turn-bridge.ts` e
-    // `node-handlers.ts` estiverem com o relógio do processo, a nota deles tem
-    // de dizer PENDENTE e quem é o dono. Consertar sem tirar o rótulo derruba
-    // aqui — que é o lembrete de fechar o registro junto com o código.
     const pendentes = Object.entries(ESCRITORES)
       .filter(([, v]) => v.agenda === "agora" && v.nota.includes("PENDENTE"))
       .map(([f]) => f)

@@ -5,11 +5,6 @@ import {
   historicoComOModeloFixado,
 } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-// O último modelo aprovado que o cliente recebeu entra no histórico mesmo de
-// fora da janela (`tests/invariants/agente-ve-o-ultimo-modelo-enviado.test.ts`
-// prova a consulta). Aqui, as duas regras puras: a cópia fixada não duplica a
-// que já está na janela, e no orçamento de tokens ela é a ÚLTIMA a cair — é dela
-// que sai o preço que o cliente está aceitando.
 const base = {
   lead_id: "l1",
   contact: { name: "x", phone: null, email: null, tags: [], is_blocked: false },

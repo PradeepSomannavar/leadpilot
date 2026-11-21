@@ -2,13 +2,6 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-/**
- * CERCA DE LIGAÇÃO — a saída da prospecção só chega ao cliente se o `send` de
- * cada caminho de envio automático usa `enviarComSaidaConfiguravel`.
- *
- * Sabotagem obrigatória: remover/desviar essa chamada deixa este teste vermelho.
- */
-
 const RAIZ = path.resolve(__dirname, "../..");
 
 function fonte(rel: string): string {

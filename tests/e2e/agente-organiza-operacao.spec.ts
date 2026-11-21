@@ -1,36 +1,3 @@
-/**
- * IA 360 W4 — o agente organiza a operação, e o humano VÊ que foi ele.
- *
- * O que este teste prova, pela tela e pelo caminho real de um cliente MCP:
- *   1. o agente cria uma etapa de funil → ela aparece no funil, marcada como
- *      mudança do assistente;
- *   2. o agente liga uma regra automática que estava pausada → a tela mostra
- *      "Ativa" **com a autoria dele**;
- *   3. a regra que o agente ligou dispara de verdade e o egress externo continua
- *      passando pelo guard anti-SSRF — provado com um receiver HTTP REAL, que
- *      recebe zero requisições.
- *
- * ⚠️ O ITEM 3 É O QUE IMPEDE ESTA WAVE DE ABRIR UM BURACO. Ligar automação é a
- * capacidade mais perigosa que o agente ganhou: a regra passa a rodar sozinha,
- * para sempre, e uma das ações possíveis manda dados para fora da empresa. Provar
- * só que "a tela mostra Ativa" deixaria em aberto a pergunta que importa — se
- * ligar POR AQUI contorna a proteção que existe quando um humano liga. Mock não
- * responderia isso: o guard roda antes do `fetch`, e um mock do `fetch` já teria
- * passado por ele.
- *
- * ⚠️ O TOKEN USA `role:manager`, E ISSO NÃO É UM ATALHO DO TESTE. As seis
- * escritas de configuração são `apenasHumano` por PARIDADE: as rotas HTTP que
- * elas espelham exigem `manager`, e nem um atendente humano configura a operação
- * pela tela. Um agente PUBLICADO (papel `agent`) não as alcança **de propósito**,
- * e o gate `tests/unit/capacidade-alcancavel-pelo-agente.test.ts` cobra que essa
- * restrição continue declarada. O que este spec exercita é o caminho de um
- * cliente MCP server-to-server com `actor:ai_agent` — real, suportado, e o único
- * por onde uma escrita de configuração chega ao banco vinda de um ator agente.
- * A autoria gravada é `ai` pelo scope `actor:ai_agent`, não pelo papel.
- *
- * Self-contido: nomes com sufixo de timestamp, e o que foi criado é removido no
- * final para reruns ficarem verdes num banco compartilhado com outras sessões.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -43,12 +10,6 @@ import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const AGENTE_PATH = path.join(process.cwd(), ".e2e-agente-mcp.json");
-/**
- * As capturas vão para `evidence/`, que é VERSIONADO — não para a pasta de
- * trabalho. `tests/unit/evidencia-citada.test.ts` reprova documento que aponta
- * para imagem fora do `git ls-files`: num projeto aberto, prova citada e não
- * entregue é uma afirmação sem lastro para quem clona.
- */
 const EVIDENCIA = path.join(process.cwd(), "evidence", "ia-360-w4");
 
 interface Creds {
@@ -87,13 +48,6 @@ const ETAPA = `Retorno do agente ${ts}`;
 const REGRA = `Regra do agente ${ts}`;
 const FONTE = `Entrada do agente ${ts}`;
 
-/**
- * Chama uma capacidade pelo MCP como um cliente externo faria.
- *
- * ⚠️ PELO HTTP, não pelo handler em processo: é o transporte que carrega o
- * Bearer, e é o Bearer que carrega `actor:ai_agent`. Chamar o handler direto
- * pularia justamente a etapa que decide a autoria que a tela vai mostrar.
- */
 async function agenteChama(
   bearer: string,
   tool: string,
@@ -116,10 +70,6 @@ async function agenteChama(
   const texto = await res.text();
   if (!res.ok) throw new Error(`MCP ${tool} → HTTP ${res.status}: ${texto.slice(0, 400)}`);
 
-  // O transporte MCP responde JSON puro OU SSE conforme o Accept negociado — e a
-  // resposta SSE abre com `event: message`, não com `data:`. Ancorar no começo
-  // do corpo (a primeira versão fazia isso) quebra justamente no caminho que o
-  // servidor de fato usa; procurar a LINHA `data:` funciona nos dois formatos.
   const linhaDeDados = texto.split("\n").find((l) => l.startsWith("data:"));
   const json = JSON.parse(linhaDeDados ? linhaDeDados.slice(5).trim() : texto);
 
@@ -129,15 +79,6 @@ async function agenteChama(
   return conteudo ? (JSON.parse(conteudo) as Record<string, unknown>) : {};
 }
 
-/**
- * O CARD inteiro a partir de um texto dentro dele.
- *
- * ⚠️ `filter({ hasText }).last()` NÃO SERVE, e isso custou uma rodada: o
- * `.last()` devolve o `<div>` MAIS INTERNO que casa — o próprio título — e a
- * asserção passa a procurar "Ativa" dentro de um elemento que só tem o nome.
- * Subir pelo ancestral com a borda do Card é o que devolve a peça que o usuário
- * enxerga como um cartão. Mesmo recurso do spec irmão de SSRF.
- */
 function cardDe(locator: Locator): Locator {
   return locator.locator(
     "xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' border-border ')][1]",
@@ -152,13 +93,6 @@ async function login(page: Page, quem: "manager"): Promise<void> {
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
-/**
- * Drena o `event_log` — o motor de automação é worker, não trigger.
- *
- * Três passadas com folga, como o spec irmão de webhooks: o `lead.created` só
- * nasce depois que o evento da captação é consumido, e o batch é de até 50
- * eventos com round-trips de banco em cada um.
- */
 async function drenar(): Promise<void> {
   for (let i = 0; i < 3; i++) {
     const res = await fetch(`${APP_URL}/api/v1/cron/event-log-drain`, {
@@ -172,10 +106,6 @@ async function drenar(): Promise<void> {
 
 test.describe("o agente organiza a operação e a tela conta quem foi", () => {
   test("cria etapa, liga automação, e o egress externo continua barrado", async ({ page }) => {
-    // O default de 30s do config é para uma jornada de tela. Este teste espera o
-    // worker de automação: são três drenagens com folga (o `lead.created` só
-    // nasce depois que a captação é consumida), mais duas navegações e um
-    // receiver HTTP. Sem isto, o vermelho seria "o relógio", não "quebrou".
     test.setTimeout(180_000);
     fs.mkdirSync(EVIDENCIA, { recursive: true });
     const agente = tokenDoAgente();
@@ -228,9 +158,6 @@ test.describe("o agente organiza a operação e a tela conta quem foi", () => {
       }
       const linhaDaEtapa = page.getByTestId(`etapa-${stageId}`);
       await expect(linhaDaEtapa).toBeVisible({ timeout: 15_000 });
-      // O nome mora num campo editável (clique para renomear), então `toContainText`
-      // olharia rótulo e placeholder e nunca veria o nome. O valor do input é o
-      // que o dono da clínica lê na coluna.
       await expect(page.getByTestId(`nome-${stageId}`)).toHaveValue(ETAPA);
       // O selo é o ponto: sem ele, o dono da clínica vê uma coluna nova no quadro
       // e não tem como saber de onde ela veio.
@@ -242,10 +169,6 @@ test.describe("o agente organiza a operação e a tela conta quem foi", () => {
         fullPage: true,
       });
 
-      // ---- 2) uma regra automática, criada por HUMANO, ligada pelo AGENTE ----
-      // A regra nasce pausada (o schema de criação nem aceita is_active) e aponta
-      // para o receiver real. Quem a escreve é o humano — de propósito: o agente
-      // não escolhe para onde a empresa manda dados.
       const criacao = await page.request.post(`${APP_URL}/api/v1/automation-rules`, {
         data: {
           name: REGRA,
@@ -303,9 +226,6 @@ test.describe("o agente organiza a operação e a tela conta quem foi", () => {
 
       await drenar();
 
-      // O receiver REAL é a testemunha. O guard anti-SSRF recusa 127.0.0.1 antes
-      // do fetch, então o correto aqui é ZERO — e é isso que prova que a
-      // capacidade nova do agente não abriu caminho por fora da proteção.
       expect(
         recebidas,
         "o guard de egress deixou passar um POST para endereço privado",
@@ -329,9 +249,6 @@ test.describe("o agente organiza a operação e a tela conta quem foi", () => {
       // sessões e um rerun tem que encontrar a casa como a deixou.
       if (ruleId) await page.request.delete(`${APP_URL}/api/v1/automation-rules/${ruleId}`);
       if (sourceId) await page.request.delete(`${APP_URL}/api/v1/webhook-sources/${sourceId}`);
-      // A etapa sai do quadro pela própria capacidade que o teste entregou —
-      // limpar por dentro do banco deixaria a operação de arquivamento sem
-      // exercício e o quadro do E2E crescendo uma coluna por rodada.
       if (stageId && funilId) {
         await agenteChama(agente.bearer, "crm_archive_stage", {
           pipeline_id: funilId,

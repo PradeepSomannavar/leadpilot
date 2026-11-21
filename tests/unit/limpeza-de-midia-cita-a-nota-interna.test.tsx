@@ -1,16 +1,3 @@
-/**
- * LIGAR A LIMPEZA CONSENTIMENTO O QUE E APAGADO DE VERDADE.
- *
- * Com o #2309 a "Limpeza automática de mídia antiga" apaga também o anexo de
- * NOTA INTERNA que venceu o prazo. O `window.confirm` de quem liga o
- * interruptor ainda só falava de "mídia de mensagem", e a frase de estado
- * falava só de "mídia das conversas" — um consentimento para ação
- * irreversível que subdeclara o que ele cobre (issue #2428).
- *
- * O teste abre a tela, liga o interruptor e lê o que o confirm devolve; depois
- * confere as três frases de estado (desligado / ligado / confirm) em pt e em
- * es, e que o catálogo en tem as chaves novas.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

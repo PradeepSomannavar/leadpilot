@@ -2,16 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { assinar, comoAnon, comoServidor, comoUsuario, criarOrg, criarPlano, erroDe, numero, resultado, uuid, valor } from "./cobranca-helpers";
 
-/**
- * O AVISO DA RÉGUA E O ITEM DA CENTRAL NASCEM JUNTOS — spec da cobrança do
- * revendedor §3.2 (garantias), §7d, D-5; migration 0601, seção E.
- *
- * "Ninguém é suspenso sem aviso final gravado há 48 h JUNTO com o item na
- * Central": o `ultimo_aviso` e o item precisam da mesma transação, ou a régua
- * suspenderia por um aviso que a empresa nunca viu. E o mesmo aviso da mesma
- * dívida ganha uma vez só: cron e sinal correndo juntos não duplicam o item.
- */
-
 const P = "c0b3a003-0000-4000-8000";
 const PLANO = uuid(P, 101);
 const ORG = uuid(P, 1);

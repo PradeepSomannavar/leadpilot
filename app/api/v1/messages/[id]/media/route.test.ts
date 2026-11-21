@@ -1,34 +1,3 @@
-/**
- * GET /api/v1/messages/{id}/media?baixar=1 — o nome original ao BAIXAR (#2613).
- *
- * O relato da issue fecha com um critério que o PR anterior deixou declarado
- * como "não verificado": *"Avaliar o fluxo de nomeação do arquivo ao baixar,
- * preservando o nome original quando disponível"*. Até aqui o cartão mostrava
- * `Relatorio_Vendas_Outubro.xlsx` mas o arquivo salvo pelo navegador chegava
- * como `{uuid}.xlsx` — o nome existia no banco e morria na última etapa.
- *
- * O que este arquivo mede, e por quê:
- *
- *  (A) `?baixar=1` + nome guardado → a URL assinada sai com `download`, que é
- *      o que faz o Storage responder `Content-Disposition: attachment` com o
- *      nome. Sem o terceiro argumento, o Storage devolve o basename canônico.
- *  (B) `?baixar=1` SEM nome guardado → a rota dá um nome com tipo, data, hora
- *      e o começo do id (`nomeParaBaixar`), e o arquivo é BAIXADO. Até
- *      09/11/2026 este item dizia o contrário ("nenhum nome é inventado"), e era
- *      por isso que a foto não tinha download: a API oficial só manda nome em
- *      documento, e sem nome o navegador abria a foto em vez de salvá-la.
- *      O que continua valendo: o rótulo da TELA não ganha nome inventado —
- *      isto é só o nome do arquivo salvo.
- *  (C) sem `?baixar=1` → a rota segue 302 como sempre: o cartão abre o PDF em
- *      aba nova, e o preview não é sequestrado pelo download.
- *  (D) janela do worker (bytes ainda não persistidos) → o proxy devolve
- *      `Content-Disposition` com `filename` (fallback ASCII) e `filename*`
- *      (RFC 5987), que é o único par que nomeia acento corretamente.
- *
- * O caminho de produção é o da rota: `createClient` → RLS → `maybeSingle`, e
- * `createAdminClient` → `storage.from(bucket).createSignedUrl`. Só o adapter
- * do canal é dublado em (D) — ele é quem busca os bytes.
- */
 import { NextRequest } from "next/server";
 import { createClient as criarClienteDoSdk } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";

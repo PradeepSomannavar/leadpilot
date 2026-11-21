@@ -7,14 +7,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fail } from "@/lib/api/wrappers";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * Épico Operação Visível (F1, Task 4) — memória geral da org:
- *  - GET sem auth repassa authz.response;
- *  - GET com org vazia retorna document null + versions/entries [];
- *  - POST publica versão incrementada + upsert do pointer + audit;
- *  - POST body inválido (content vazio) → 422 validation_failed.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));

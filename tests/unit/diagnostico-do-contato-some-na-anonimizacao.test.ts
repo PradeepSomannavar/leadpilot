@@ -11,27 +11,6 @@ import {
   lerDiagnostico,
 } from "@/lib/contacts/diagnostico-do-contato";
 
-/**
- * O DIAGNÓSTICO DA EMPRESA SOME QUANDO O CONTATO É ANONIMIZADO.
- *
- * O diagnóstico (segmento, CNPJ, texto da equipe ou da IA, oferta, autoria)
- * mora em `contacts.custom_fields`. Quem apaga isso na anonimização não é uma
- * lista de chaves: é o gatilho `trg_contacts_anonimizado_limpa_custom_fields`,
- * que troca o objeto INTEIRO por `{}` — pelos dois caminhos (a cascata e a rota
- * direta). Por isso nenhuma chave nova precisa ser "lembrada" pela LGPD.
- *
- * Esta cerca roda sem banco e guarda as duas pontas dessa conclusão:
- *   1. a ÚLTIMA definição da função do gatilho no baseline (a que o banco
- *      instala, item 10 da doutrina de migrations) zera o objeto inteiro, sem
- *      lista de chaves que um dia deixe o diagnóstico de fora;
- *   2. toda chave do diagnóstico vive DENTRO de `custom_fields` — nenhuma vira
- *      coluna própria por engano, onde o gatilho não alcançaria.
- *
- * A prova no banco de verdade é o invariante
- * `tests/invariants/lgpd-alcanca-campos-personalizados-do-contato.test.ts`
- * (roda no `pnpm test:db`), que grava um diagnóstico completo e anonimiza.
- */
-
 const RAIZ = join(__dirname, "..", "..");
 const baseline = readFileSync(join(RAIZ, "supabase", "baseline.sql"), "utf8");
 

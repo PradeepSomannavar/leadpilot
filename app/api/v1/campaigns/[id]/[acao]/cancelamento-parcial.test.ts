@@ -1,13 +1,3 @@
-/**
- * Cancelar quando o fechamento da fila falha (#4498).
- *
- * A campanha é gravada `cancelled` antes da fila. Se a gravação dos
- * destinatários falha, a resposta tem de dizer o erro (não «0 cancelados»), e
- * repetir o cancelamento tem de terminar de fechar a fila — sem isso, a
- * campanha terminal recusava a repetição com 409 e os pendentes ficavam para
- * sempre. Atravessa a rota e as ações reais, com o client Supabase real sobre
- * um PostgREST de mentira (a bancada é a da reprodução da issue).
- */
 import { createClient as criarSupabase } from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";

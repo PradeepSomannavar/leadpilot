@@ -1,16 +1,3 @@
-/**
- * FILTRO POR FUNIL NA TELA DE TAREFAS.
- *
- * ─── O pedido, de quem usa ──────────────────────────────────────────────────
- *
- * "Na tela de Tarefas tem filtro de situação e de responsável, mas faltava o de
- * funil." A tarefa não tem funil próprio: ela herda o do negócio a que está
- * presa (`crm_tasks.lead_id` → `crm_leads.pipeline_id`). O filtro precisa estar
- * NA CONSULTA — a rota corta em 500, e filtrar na tela esconderia as tarefas que
- * ficaram depois do corte — e precisa ser um join OBRIGATÓRIO no negócio: com o
- * join comum, o PostgREST devolve a tarefa de outro funil com `lead: null` em vez
- * de tirá-la da lista.
- */
 import { readFileSync } from "node:fs";
 
 import { NextRequest } from "next/server";

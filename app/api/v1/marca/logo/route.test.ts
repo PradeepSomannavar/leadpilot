@@ -8,37 +8,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * A FRONTEIRA ENTRE MARCA DA ORGANIZAÇÃO E MARCA DA INSTALAÇÃO — provada pela
- * ROTA, não só pelo texto de um E2E (issue #1272).
- *
- * ── O que aconteceu, e por que um E2E sozinho não basta ─────────────────────
- *
- * Um PR de fork mudou `route.ts` para gravar em `platform_branding` também no
- * escopo `organizacao` — o que deixa qualquer `admin` de qualquer tenant
- * repintar o `/login` da instalação inteira, e no DELETE apagar o arquivo do
- * dono do servidor. O MESMO diff inverteu a asserção de
- * `tests/e2e/marca-logo.spec.ts` para ela concordar com o bug. Uma guarda que
- * mora na mesma camada do código guardado pode ser afrouxada pelo commit que a
- * quebra, sem ninguém notar — o portão aprovou a própria quebra.
- *
- * `tests/invariants/marca-logo.test.ts` já prova que a FUNÇÃO do banco
- * (`fn_definir_logo_da_organizacao`, hoje um invólucro da
- * `fn_definir_logo_por_tema_da_organizacao`, que é a que a rota chama) recusa
- * caminho fora do escopo dela. O que
- * faltava é a metade de cima: prova de que a ROTA, para `escopo=organizacao`,
- * nem CHEGA a tocar `platform_branding` — porque o bug de origem não estava na
- * função (que segue correta), estava na ROTA decidindo chamar a coisa errada.
- *
- * ── Por que mock, e não Postgres real ────────────────────────────────────────
- *
- * A classe de regressão inteira é sobre QUAL tabela/RPC a ramificação de
- * `route.ts` chama para cada escopo — decisão em TypeScript, não em SQL. Um
- * espião no client do Supabase prova isso sem precisar de banco: mesmo padrão
- * de `app/api/v1/channels/social/route.test.ts` e outros 40 arquivos deste
- * repositório (`vi.mock` de `@/lib/auth/server` e `@/lib/supabase/admin`).
- */
-
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
   orgAtivaSemPortao: vi.fn(),
@@ -79,11 +48,6 @@ function arquivoPng(): File {
   return new File([PNG_BYTES], "logo.png", { type: "image/png" });
 }
 
-/**
- * O espião do admin client — registra toda tabela, RPC e remoção de storage
- * tocados, e simula sucesso em tudo. É ele que prova a ASSERÇÃO CENTRAL: para
- * `escopo=organizacao`, `platform_branding` nunca aparece em `fromChamadas`.
- */
 function criarAdminEspiao(logoAnteriorDaOrganizacao: string | null = null) {
   const fromChamadas: string[] = [];
   const rpcChamadas: Array<{ nome: string; args: unknown }> = [];
@@ -93,9 +57,6 @@ function criarAdminEspiao(logoAnteriorDaOrganizacao: string | null = null) {
   const client = {
     from: (tabela: string) => {
       fromChamadas.push(tabela);
-      // Sem logo anterior, `apagarAnterior()` sai antes de `podeApagar` e o
-      // `remove` nunca é chamado: qualquer asserção sobre `removeChamadas` passa
-      // em branco. O DELETE que prova o Storage precisa de um caminho gravado.
       const linha =
         tabela === "organizations" && logoAnteriorDaOrganizacao
           ? { settings: { branding: { logo_path: logoAnteriorDaOrganizacao } } }
@@ -307,11 +268,6 @@ describe("escopo=instalacao — só o dono do servidor alcança, e a organizaç�
   });
 });
 
-/**
- * O ÍCONE DA ABA (migration 0443) reusa esta rota com `peca=icone`. O que tem de
- * valer: grava SÓ `favicon_path` (nunca o logo), e só na instalação — pedido com
- * `escopo=organizacao` é recusado antes de qualquer ida ao banco ou ao storage.
- */
 describe("peca=icone — o ícone da aba grava favicon_path, e só na instalação", () => {
   it("dono do servidor sobe o ícone: grava favicon_path e não toca o logo", async () => {
     vi.mocked(loadAuthUser).mockResolvedValue(usuarioDonoDoServidor());

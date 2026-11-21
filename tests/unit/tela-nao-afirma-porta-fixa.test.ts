@@ -7,26 +7,6 @@ import { describe, expect, it } from "vitest";
 import { EXTENSION_PERMISSIONS } from "@/lib/extensions/capacidades";
 import { nomeDaPorta } from "@/lib/extensions/portas-legiveis";
 
-/**
- * NENHUMA TELA AFIRMA, EM TEXTO FIXO, QUAL PORTA UMA EXTENSÃO ABRE.
- *
- * Não é regra estética. O defeito aconteceu em QUATRO lugares ao mesmo tempo, e eu consertei o
- * primeiro achando que era o único:
- *
- *   - `InstalledExtensionCard` derivava a frase de um `includes` de uma permissão só — escondia
- *     as demais portas e dizia "não recebe acesso" para quem abre duas telas;
- *   - `ExtensionCatalog` tinha a frase LITERAL, exibida para toda extensão do catálogo,
- *     inclusive as que não abrem Tarefas — mentira na tela onde a pessoa decide;
- *   - `ExtensionGuide` e `NavHub` repetiam a literal no cabeçalho e no cartão.
- *
- * Enquanto existia uma porta só, as quatro frases eram verdade por acidente. A ADR-0003 as
- * tornou falsas de uma vez, e nenhum teste apontou, porque todos mediam outra coisa.
- *
- * A varredura é por AST, e não por heurística de texto: a primeira versão deste arquivo filtrava
- * comentários por prefixo de linha e acusou o próprio comentário acima. Literal de string é um
- * nó do TypeScript; comentário não é nó nenhum, então some sozinho.
- */
-
 const RAIZ = join(__dirname, "..", "..");
 
 const ARQUIVOS = [

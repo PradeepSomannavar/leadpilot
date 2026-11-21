@@ -1,25 +1,3 @@
-/**
- * A ROTA QUE ESCREVE O TETO — que até aqui não tinha teste NENHUM.
- *
- * `ls app/api/v1/ai/budget/` devolvia só `route.ts`, e o único hit de
- * "api/v1/ai/budget" fora dela era `scripts/qa-wave-11.ts`, que nenhum job de CI
- * invoca. Uma mudança de semântica nesta rota atravessava `verify`,
- * `invariants`, `build-and-size` e `e2e` verdes.
- *
- * É a porta pela qual uma organização passa a poder PARAR a própria IA. O que
- * este arquivo prende:
- *
- *  1. **A escada** `off → avisar → bloquear`. O salto `off → bloquear` é 422 no
- *     SERVIDOR — uma regra que só vive no componente React não é regra.
- *  2. **O piso** de US$ 1,00 para armar, resolvido sobre o estado PÓS-escrita.
- *  3. **A auditoria**, que não existia: `grep -c "lib/audit"` nesta rota devolvia
- *     0, num endpoint que mexe em dinheiro e cala o atendimento.
- *  4. **O limiar 50..99** recusado pelo Zod (422 dizendo o campo) e não pelo
- *     CHECK do banco (23514 → 500 "Erro ao atualizar orçamento.", com o rollback
- *     otimista do hook desfazendo a mudança na tela — lê-se como "o app engoliu
- *     meu clique").
- *  5. **O laço de retorno**: afrouxar fecha os avisos abertos na hora.
- */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -63,11 +41,6 @@ interface Escrita {
   payload: Record<string, unknown>;
 }
 
-/**
- * Dublê do admin client que GRAVA o que foi escrito — o teste precisa afirmar
- * sobre o payload, não só sobre o status HTTP: "devolveu 200" e "gravou a
- * carência certa" são perguntas diferentes.
- */
 function fazerAdmin(opts: {
   linha: Record<string, unknown> | null;
   itensAbertos?: number;
@@ -268,9 +241,6 @@ describe("PATCH /api/v1/ai/budget", () => {
     });
 
     it("quem JÁ está armado não consegue derrubar o teto abaixo do piso", async () => {
-      // O piso é resolvido sobre o estado PÓS-escrita: sem isso, bastaria armar
-      // hoje com teto válido e zerar o teto amanhã, num PATCH que não fala de
-      // modo nenhum.
       sessao("admin");
       const { cliente, escritas } = fazerAdmin({
         linha: {
@@ -326,9 +296,6 @@ describe("PATCH /api/v1/ai/budget", () => {
     });
 
     it('sem teto no payload, a linha nasce em 0 ("sem teto") e nunca em 5000', async () => {
-      // `DEFAULT 5000` é o valor que ninguém escolheu — é a confusão que a 0159
-      // desfez. Deixá-lo entrar pela porta de escrita a recriaria: a tela
-      // passaria a mostrar "US$ 50,00" para quem só mexeu no percentual.
       sessao("admin");
       const { cliente, escritas } = fazerAdmin({ linha: null });
       vi.mocked(createAdminClient).mockReturnValue(
@@ -475,19 +442,6 @@ describe("PATCH /api/v1/ai/budget", () => {
 });
 
 describe("o piso guarda `avisar` também — o aviso permanente e falso", () => {
-  /**
-   * O piso guardava só `bloquear`. Com isso, `avisar` + teto 0 era salvável pela
-   * tela e pela API — e não era inofensivo: a CTE `avisa` de `SQL_ORCAMENTO`
-   * dispara com `gasto >= teto * limiar / 100`, que com teto 0 é `gasto >= 0`,
-   * SEMPRE verdadeiro já na primeira chamada com gasto zero. A CTE `retrata`
-   * exigia `gasto < 0` para fechar. Resultado: um `budget_warning` permanente e
-   * falso na Central, no caminho de PRIMEIRA IMPRESSÃO — organização nova não tem
-   * linha em `ai_budgets`, o campo pré-preenche "0.00" e o radio "Me avisar"
-   * nasce habilitado.
-   *
-   * O tell estava no próprio título da opção: "Me avisar ao passar de 80% de
-   * US$ 0,00" — avisar de quê?
-   */
   it("avisar com teto 0 é 422, sem escrita e sem auditoria", async () => {
     sessao("admin");
     const { cliente, escritas } = fazerAdmin({ linha: null });
@@ -504,9 +458,6 @@ describe("o piso guarda `avisar` também — o aviso permanente e falso", () => 
   });
 
   it("avisar SEM teto no payload, em organização sem linha, também é 422", async () => {
-    // Este é o caminho exato da tela numa instalação nova: o campo pré-preenche
-    // "0.00" e o usuário só clica no radio. `tetoDepois` cai em 0 e o 422 tem de
-    // pegá-lo pelo estado PÓS-escrita, não pela presença do campo no payload.
     sessao("admin");
     const { cliente, escritas } = fazerAdmin({ linha: null });
     vi.mocked(createAdminClient).mockReturnValue(
@@ -542,9 +493,6 @@ describe("o piso guarda `avisar` também — o aviso permanente e falso", () => 
   });
 
   it("controle positivo: teto 0 com modo `off` continua aceito", async () => {
-    // "Só acompanhar sem limite" é um estado legítimo — é a opção que existe
-    // exatamente para isso. Um piso que a barrasse tiraria da pessoa a única
-    // saída honesta.
     sessao("admin");
     const { cliente, escritas } = fazerAdmin({
       linha: {
@@ -567,18 +515,6 @@ describe("o piso guarda `avisar` também — o aviso permanente e falso", () => 
 });
 
 describe("desarmar devolve a carência inteira — a coluna NÃO fica pré-gasta", () => {
-  /**
-   * `enforcement_effective_at` só era escrito ao ARMAR, e nunca limpo ao
-   * desarmar. Uma organização que armou (efetivo em T) e voltou para `off` ficava
-   * com uma data NO PASSADO e o modo desarmado: a carência pré-gasta. Qualquer
-   * escritor que pusesse `enforcement_mode='bloquear'` sem tocar na data — outro
-   * código, um caminho novo — armaria um bloqueio válido NO ATO, sem as 72h.
-   *
-   * O comentário da própria coluna diz que `null` é o estado de repouso de uma
-   * linha desarmada; depois do primeiro desarme isso deixava de valer, e nada
-   * restaurava o invariante. O teste de desarme que existia só olhava o código de
-   * auditoria, então a omissão atravessava a suíte verde.
-   */
   for (const destino of ["off", "avisar"] as const) {
     it(`bloquear → ${destino} grava enforcement_effective_at: null`, async () => {
       sessao("admin");

@@ -7,13 +7,6 @@ import { describe, expect, it } from "vitest";
 
 const RAIZ = process.cwd();
 const DOCUMENTO = join(RAIZ, "lib/ai/rag/ingest/documento.ts");
-/**
- * O worker de indexação também lança `ErroDeExtracao`. A mensagem dele não
- * passa pela rota de upload (só a reindexação a vê, e o cartão da fonte mostra
- * `last_index_error` como está, sem `t()`), então ele entra na regra de chave
- * ESTÁVEL mas não na de espanhol: exigir tradução ali seria cobrar um texto que
- * nenhuma tela traduz.
- */
 const WORKER_INDEXADOR = join(RAIZ, "workers/rag-indexer.ts");
 const ROTA_UPLOAD = join(RAIZ, "app/api/v1/ai/knowledge/sources/upload/route.ts");
 
@@ -77,14 +70,6 @@ describe("erros de extração que chegam à tela", () => {
 
   it("a rota de upload traduz a mensagem de ErroDeExtracao antes de responder", () => {
     const rota = readFileSync(ROTA_UPLOAD, "utf8");
-    // A janela é generosa de propósito. Ela existe para exigir que os dois
-    // marcadores estejam no MESMO ramo, não para medir quantas linhas cabem
-    // entre eles — e o ramo cresce: o log da causa já ocupou 209 dos 240
-    // caracteres que a versão anterior permitia, e a próxima linha (o
-    // console.error de falha de infraestrutura do #1061) o estouraria. O
-    // vermelho resultante falaria de i18n num arquivo onde ninguém mexeu em
-    // i18n. Só existe um `err instanceof ErroDeExtracao` neste arquivo, então
-    // afrouxar a distância não afrouxa o que o caso afirma.
     expect(rota).toMatch(
       /err instanceof ErroDeExtracao[\s\S]{0,800}t\(err\.message\)/,
     );

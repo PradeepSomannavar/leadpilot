@@ -8,24 +8,6 @@ import {
   idsDoContatoEGemeos,
 } from "@/lib/channels/contato-por-telefone";
 
-/**
- * A FICHA ACHADA PELO TELEFONE EXTRA (Spec 31, parte B1 — item 3 do PR B).
- *
- * A ficha guarda vários números: o principal (`contacts.phone_number`) e os
- * extras (`contact_phones`). Antes, a busca só olhava o principal — a mensagem
- * que chegava pelo segundo número abria uma ficha nova, a duplicata que a
- * junção de fichas acabou de desfazer.
- *
- * O que este arquivo prova, com um cliente em memória que registra cada filtro:
- *   - principal ainda ganha, e a resposta de quem NÃO tem extra não muda;
- *   - sem principal, o extra acha a ficha DONA (com a forma que o principal devolve);
- *   - extra de ficha fundida não conta;
- *   - a consulta aos extras leva `organization_id` (a outra organização não acha).
- *
- * O cliente é um fake de propósito: a regra é a ordem de busca e os filtros,
- * não o PostgREST. O banco de verdade fica com o `pnpm test:db` no CI.
- */
-
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "aaaaaaaa-0000-4000-8000-000000000002";
 
@@ -47,11 +29,6 @@ interface Filtro {
   valor: unknown;
 }
 
-/**
- * Cliente em memória. Aplica os filtros de verdade (eq/in/is/limit) e guarda
- * cada um em `filtros`, para o teste poder perguntar "a consulta aos extras
- * filtrou por organização?".
- */
 function fakeAdmin(banco: Banco, filtros: Filtro[] = []) {
   return {
     from(tabela: string) {
@@ -266,10 +243,3 @@ describe("gêmeos e pilhas de números", () => {
   });
 });
 
-/*
- * Sabotagem: tirar a chamada de `buscarPeloExtra` em `buscarPorVariantes` deixa
- * o caso "sem principal, o extra acha a dona" com `null` — vermelho. Trocar o
- * filtro `organization_id` da consulta aos extras por nada deixa o caso de outra
- * organização achando a ficha — vermelho. Tirar o `is("is_merged_into", null)` da
- * dona faz o caso da lápide achar a ficha fundida — vermelho.
- */

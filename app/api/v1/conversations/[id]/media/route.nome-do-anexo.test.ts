@@ -3,15 +3,6 @@
 // Multipart real (File/FormData) precisa do realm do Node — jsdom (default do
 // projeto) tem File/FormData próprios que o parser de multipart do NextRequest
 // (undici) não sabe ler. Mesmo pragma das outras rotas de upload.
-/**
- * POST /api/v1/conversations/[id]/media — o nome ORIGINAL do anexo (#4457).
- *
- * O caminho no bucket nasce `out-<uuid>.<ext>` (dois arquivos com o mesmo nome
- * não podem se sobrescrever), e o envio usava o BASENAME dele como `filename`
- * do documento: o cliente recebia `out-3f9a2b.pdf` no lugar do nome que a
- * pessoa escolheu. A rota é o único ponto que ainda vê o `File` — depois dela
- * só existe o storage_path —, então é aqui que o nome tem de ser devolvido.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NextRequest } from "next/server";

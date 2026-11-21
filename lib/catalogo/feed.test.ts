@@ -7,30 +7,6 @@ import {
   resumoDoPlano,
 } from "@/lib/catalogo/feed";
 
-/**
- * O FEED DA REVENDA VIRA PLANO DE RODADA — sem banco, sem rede, sem tela.
- *
- * ─── O que este arquivo existe para impedir ─────────────────────────────────
- *
- * O catálogo é o que o agente de IA responde ao cliente. Duas coisas dão errado
- * em silêncio quando a sincronização é feita "na mão" a cada rodada:
- *
- *  - o MESMO produto entra duas vezes (id externo repetido no feed, ou casamento
- *    por nome) e o agente passa a ter dois preços para o mesmo item;
- *  - o item que saiu do estoque CONTINUA ativo, e o agente vende o que a loja
- *    não tem mais.
- *
- * Por isso o id externo é a CHAVE, e o que sumiu do feed é DESATIVADO — nunca
- * apagado: histórico de conversa e proposta apontam para a linha do produto.
- *
- * ─── Por que o teste é puro ─────────────────────────────────────────────────
- *
- * A regra é comparação de valores (preço em centavos, fotos na ordem). Ela não
- * depende de PostgREST para ser verdadeira, e um teste que precisasse de banco
- * não rodaria em todo `pnpm test`. Quem prova a escrita é a rota, com cliente
- * de mentira (`app/api/v1/products/feed/route.test.ts`).
- */
-
 const FOTOS = [
   "https://cdn.revenda.example/fone-1.jpg",
   "https://cdn.revenda.example/fone-2.jpg",
@@ -233,11 +209,6 @@ describe("planejarFeed: o plano da rodada", () => {
     expect(resultado.plano.atualizar).toHaveLength(0);
   });
 
-  /**
-   * A TRAVA (parecer da triagem de 10/11): `[]` é JSON válido, e sem trava a
-   * rodada automática desativava o catálogo inteiro — o agente passava a dizer
-   * "não temos" para tudo, sem ninguém ter clicado em nada.
-   */
   it("feed válido e VAZIO não desativa nada", () => {
     const resultado = planejarFeed({
       conteudo: "[]",

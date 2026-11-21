@@ -9,19 +9,6 @@ import {
 import { conditionCheckSchema } from "../../lib/followup/graph-schema";
 import { comparador } from "../../lib/followup/vocabulario";
 
-/**
- * Item 14 — condição por data relativa, para o fluxo saber se o período de
- * teste terminou.
- *
- * O vocabulário de condição tinha quatro campos e nenhum falava de tempo: um
- * fluxo de "cliente em teste sem retorno" disparava por silêncio, que é outra
- * pergunta, e podia cobrar no meio do período de avaliação.
- *
- * As duas exigências escritas do dono:
- *  - o caso "o teste termina HOJE" conta como terminado;
- *  - campo ausente ou inválido IMPEDE o envio, nunca autoriza por suposição.
- */
-
 /** 15/10/2026, 23h de Brasília — em UTC já é dia 16. É o caso que separa as réguas. */
 const NOITE_DE_BRASILIA = new Date("2026-10-16T02:00:00Z");
 const MEIO_DIA = new Date("2026-10-15T15:00:00Z");
@@ -149,19 +136,9 @@ describe("o contrato da regra no grafo", () => {
   });
 
   it("ACEITA rascunho sem o campo preenchido — quem exige é o publish", () => {
-    // Achado pela prova de tela: o painel grava a cada tecla, e exigir a chave
-    // AQUI fazia aparecer um erro no instante em que a pessoa escolhia o campo
-    // de data, antes de ela poder digitar — e a regra nova nem era persistida,
-    // então o nó seguia com a regra anterior enquanto a tela mostrava a nova.
-    // Mesma doutrina de `move_lead.stage_id` e `edit_lead_tag.tags`: rascunho é
-    // estrutural, publish é semântico (`campo_de_data_ausente`).
     const { key: _key, ...semKey } = base;
     expect(conditionCheckSchema.safeParse(semKey).success).toBe(true);
     expect(conditionCheckSchema.safeParse({ ...base, key: "   " }).success).toBe(true);
-    // A chave VAZIA é o que o painel grava quando a pessoa apaga o campo (o
-    // `onChange` faz `trim()`). Com `min(1)` o rascunho reprovava, o `onChange`
-    // nunca era chamado, a tela mostrava o erro cru do zod em inglês e o nó
-    // seguia com a chave antiga — achado pela prova de tela de 17/10.
     expect(conditionCheckSchema.safeParse({ ...base, key: "" }).success).toBe(true);
   });
 

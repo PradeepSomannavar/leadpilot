@@ -13,16 +13,6 @@ import {
   naoDisparadosTemporais,
 } from "./gatilhos-de-tempo";
 
-/**
- * #1540 — os gatilhos por TEMPO.
- *
- * O que ESTE arquivo vigia é a regra do rearme: uma vez por EPISÓDIO, e a
- * âncora é o que define o episódio. É a diferença entre "cria UMA tarefa quando
- * o lead fica 7 dias sem mensagem da equipe e NÃO cria outra até haver nova
- * mensagem e novo silêncio" (critério de aceite) e a trava para sempre que o
- * `lead.date_field_due` tinha.
- */
-
 const AGORA = new Date("2026-09-25T12:00:00.000Z");
 const dias = (n: number) => new Date(AGORA.getTime() - n * 86_400_000).toISOString();
 

@@ -1,8 +1,3 @@
-/**
- * B1 (parte 2) da revisão do #1573: o seletor "Fluxo de atendimento" da
- * intenção aparecia com o módulo DESLIGADO — amarrar a um roteiro que a
- * instalação não roda.
- */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -206,11 +201,6 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
     expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/Jev decides this task, but without your AI’s response, the usual rule applies — never Jev alone\./);
   });
 
-  /**
-   * O bloco de cima lia a intenção e a confiança da IA e o agente do Jev: com a
-   * IA abaixo do mínimo, dizia "cairia no atendimento padrão em produção" com o
-   * agente do Jev logo abaixo. Decidindo, ele lê inteiro o lado que vale.
-   */
   it("decidindo: o resultado de cima é todo do Jev — a IA abaixo do mínimo não diz que cairia no padrão", () => {
     comResultado({ ...RESULTADO, confidence: 0.4, jev: { ...DO_JEV, estado: "decidindo", decide: true } });
     const resultado = screen.getByTestId("teste-resultado");
@@ -257,11 +247,6 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Financiamento");
   });
 
-  /**
-   * Observando, com a sua IA sem responder (o cenário do e2e no CI, de chave
-   * falsa): a tela dizia "vale a escolha da sua IA" logo abaixo de "Sua IA
-   * escolheu: não respondeu".
-   */
   it("observando, e a sua IA não respondeu: vale a regra de sempre, e não 'a escolha da sua IA'", () => {
     comResultado({ ...RESULTADO, intent_name: null, confidence: null, agent_id: "a9", agent_name: "Agente Reserva", jev: DO_JEV });
     const quemDecide = screen.getByTestId("teste-quem-decide").textContent;
@@ -290,11 +275,6 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
   });
 });
 
-/**
- * #2415 — o destino de funil/etapa não persistia após salvar e recarregar: o
- * SSR chegava sem pipeline_id/stage_id e o draft não reidratava quando o
- * React Query devolvia a resposta completa da API.
- */
 describe("destino do funil/etapa do roteador (#2415)", () => {
   const ROTEADOR = {
     id: "r1",
@@ -379,19 +359,6 @@ describe("destino do funil/etapa do roteador (#2415)", () => {
   });
 });
 
-/**
- * #2569 — a intenção tinha `pipeline_id`/`stage_id` gravados (o SSR do page.tsx
- * já os seleciona) e a tela abria sem o nome do funil e SEM o seletor de etapa,
- * lida como "Sem destino — só escolher o agente".
- *
- * O que o #2415 (reidratação) e o #2600 (`placeholderData`) garantiram foi o
- * DADO: `draftMembers` chega com o destino. O que faltava era o DESENHO não
- * depender de duas listas que chegam depois — antes delas o gatilho do funil
- * ficava VAZIO (Radix não tem item para o id gravado) e o seletor de etapa só
- * existia quando a resposta pesada do quadro (`/pipelines/<id>/board`, que
- * carrega leads, anexos e tarefas) chegava inteira. Numa instalação grande essa
- * resposta demora — e, se falhar, o seletor de etapa não aparece NUNCA.
- */
 describe("destino do funil/etapa já gravado, na primeira renderização (#2569)", () => {
   const ROTEADOR = {
     id: "r1",

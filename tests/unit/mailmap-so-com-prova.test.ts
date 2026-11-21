@@ -2,32 +2,6 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * O `.mailmap` diz QUEM é o autor de cada commit — e quem mexe nele está
- * atribuindo trabalho de uma pessoa a outra identidade. Errar aqui é pior que
- * não ter o arquivo: mapear a pessoa errada credita a alguém trabalho que não
- * é dele, em silêncio, e ninguém confere autoria duas vezes.
- *
- * ─── Por que este gate cobra COMENTÁRIO e não o número ─────────────────────
- *
- * A verificação óbvia seria `git log --author=Jowani | wc -l` valendo 60. Ela
- * NÃO funciona aqui: o `actions/checkout` do CI clona com `fetch-depth: 1`, o
- * histórico tem um commit, e a sonda devolveria zero por não enxergar nada —
- * passando verde exatamente quando o arquivo estivesse quebrado. Gate que não
- * distingue "está certo" de "não consegui olhar" é pior que gate nenhum.
- *
- * Então este gate guarda a REGRA, que é verificável sem histórico: toda linha
- * de mapeamento vem precedida de comentário, e o comentário nomeia a prova
- * (o PR, ou a consulta à API do GitHub que associa o commit à conta).
- *
- * **O que ele NÃO cobre, para ninguém achar que cobre:** se a prova citada é
- * verdadeira. Um comentário pode mentir. O que ele impede é o mapeamento
- * ANÔNIMO — aquele que entra sem que ninguém tenha escrito de onde tirou.
- * Para conferir o efeito de verdade, com o clone completo:
- *
- *   git log --author=Jowani --oneline | wc -l    # 60, não 1
- *   git shortlog -sne | grep -ci softia          # 0
- */
 // `process.cwd()` e não `import.meta.url`: sob o vitest o segundo resolveu
 // para `/.mailmap` — raiz do sistema —, e o `existsSync` disso é sempre falso.
 const CAMINHO = resolve(process.cwd(), ".mailmap");
@@ -72,10 +46,6 @@ describe(".mailmap — nenhuma identidade entra sem prova escrita", () => {
   });
 
   it("o comentário acima de cada mapeamento nomeia a prova (PR ou API)", () => {
-    // Ancorado no MAPEAMENTO, não em "bloco de texto que começa com `# @`":
-    // a primeira versão fatiava por esse prefixo e quebrava quando a prosa
-    // citava um handle no início de uma linha. O gate media a vizinhança do
-    // dado em vez do dado — e reprovava o arquivo por defeito próprio.
     const semProva: string[] = [];
     linhas.forEach((linha, i) => {
       if (!ehMapeamento(linha)) return;
@@ -96,13 +66,6 @@ describe(".mailmap — nenhuma identidade entra sem prova escrita", () => {
   });
 
   it("mapeamento sob bloco AGUARDANDO não entra por descuido", () => {
-    // O arquivo guarda a linha pronta, comentada, para quando a confirmação
-    // vier — e isso é um convite a descomentá-la. Medido: sem este caso,
-    // descomentar passava VERDE, porque o bloco acima cita a API (ela prova
-    // que as contas são DIFERENTES, o oposto do que o mapeamento afirmaria).
-    // O gate não sabe ler o sentido da prova; sabe ver o marcador. Tirar a
-    // linha da espera passa a exigir tirar o `AGUARDANDO` junto — ato
-    // deliberado, que é exatamente o que falta hoje.
     const presos: string[] = [];
     linhas.forEach((linha, i) => {
       if (!ehMapeamento(linha)) return;

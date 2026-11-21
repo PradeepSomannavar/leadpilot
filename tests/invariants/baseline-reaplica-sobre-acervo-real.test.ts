@@ -6,31 +6,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, lastLine, seedGov, sql } from "./gov-helpers";
 
-/**
- * RE-APLICAR O BASELINE SOBRE UM ACERVO DE VERDADE NÃO ERRA.
- *
- * O `update.sh` re-aplica o `baseline.sql` inteiro num banco que tem DADOS. O
- * modo update do `scripts/test-db.sh` re-aplica com ON_ERROR_STOP=1, mas sobre o
- * molde vazio — e erro que depende de dado não aparece em banco vazio.
- *
- * Foi assim que três criações únicas do corpo do dump passaram meses falhando
- * em produção sem nenhum gate ver: `ai_kbv_version_unique` (agente, número),
- * `ai_kbv_one_active_per_agent` e `ai_knowledge_sources_unique_per_agent`
- * (agente, tipo). As migrations 0181 e 0205 trocaram o modelo — a versão passou
- * a ser contada POR MATERIAL — e o apêndice as derruba logo adiante, mas o corpo
- * seguia tentando construí-las antes. Num agente com dois materiais, cada um com
- * a sua versão 1, o índice por agente não constrói. Medido numa VPS real
- * (5 materiais de um agente, versões 1 e 2 de cada): os três
- * `could not create unique index` em todo `update.sh` desde que ela tinha
- * materiais; e o `deadlock detected` que apagou uma policy na v1.27.3 saiu na
- * tela misturado a eles, onde ninguém o distinguiu do ruído de sempre.
- *
- * Nenhum dado estava errado — a fixture abaixo é o que o produto grava hoje. A
- * regra de texto que pega a forma do defeito é
- * `tests/unit/baseline-nao-constroi-o-que-derruba.test.ts`; esta é a prova em
- * banco de que re-aplicar sobre dado real sai limpo.
- */
-
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
 const AGENTE = "eeeeeeee-1111-4000-8000-000000000001";
@@ -87,11 +62,6 @@ beforeAll(() => {
   `);
 }, 60_000);
 
-/**
- * Tenta construir cada índice do modelo antigo sobre a fixture, cada um na sua
- * subtransação, e devolve `nome=desfecho` de todos. UMA sessão de psql e tudo
- * desfeito no fim: o banco do arquivo volta ao que era.
- */
 function construirModeloAntigo(): string {
   const tentativas = INDICES_DO_MODELO_ANTIGO.map(
     ({ nome, ddl }) => `
@@ -114,9 +84,6 @@ describe("baseline re-aplicado sobre acervo do modelo por material", () => {
   it(
     "a fixture é mesmo o que os índices do modelo antigo recusam",
     () => {
-      // Controle positivo. Sem ele, uma fixture que deixasse de violar o modelo
-      // antigo (um material só, números distintos) deixaria o caso de baixo verde
-      // com os três índices de volta no corpo — medindo um banco onde eles cabem.
       const desfechos = construirModeloAntigo();
       for (const { nome } of INDICES_DO_MODELO_ANTIGO) {
         expect(desfechos, `${nome} construiu sobre a fixture — ela não reproduz o acervo de produção`).toContain(
@@ -133,9 +100,6 @@ describe("baseline re-aplicado sobre acervo do modelo por material", () => {
       const antes = contagemDoAcervo();
       expect(antes, "fixture incompleta").toBe("2|4");
 
-      // SEM ON_ERROR_STOP, como o update.sh: o psql segue depois de cada erro, e a
-      // lista abaixo traz TODOS, não só o primeiro. Os NOTICE de "já existe,
-      // pulando" saem do caminho; erro continua sendo impresso.
       const r = spawnSync(
         "docker",
         [

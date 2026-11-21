@@ -6,44 +6,10 @@ import { describe, expect, it } from "vitest";
 
 import { RAIZ_DO_REPO, arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-/**
- * TODA SUBTELA DE CONFIGURAÇÕES TEM O CAMINHO DE VOLTA PARA O ÍNDICE.
- *
- * ─── O defeito que esta cerca existe para não repetir ──────────────────────
- *
- * `/app/settings` é um hub: entra-se nele pelo menu, e dele para Tags, Marca,
- * Notificações, Funis, Agenda… Quem caía numa subtela só saía reabrindo
- * Configurações pelo menu — nenhuma delas tinha `href="/app/settings"`. O
- * conserto é uma linha por tela, e é justamente por ser uma linha que a
- * próxima subtela esquece dela: o problema não é a tela de hoje, é a de
- * amanhã.
- *
- * Por isso a régua percorre os ARQUIVOS, não uma lista escrita à mão: tela
- * nova sob `app/app/settings/` entra na conta no dia em que é criada, e a
- * falha nomeia o arquivo que faltou.
- *
- * ─── O que ela NÃO prova ───────────────────────────────────────────────────
- *
- * Não prova que o link aparece na tela renderizada (isso é `jsdom` e um
- * `render()` por página, que nenhuma delas faz hoje) e não prova o espanhol:
- * quem cobra a tradução é `i18n-espanhol-cobre-a-tela`. O que se prova aqui é
- * que a tela USA o cabeçalho comum, que o alvo dele é o índice, e que o rótulo
- * sai do dicionário em vez de string solta no JSX.
- */
-
 const COMPONENTE = path.join(RAIZ_DO_REPO, "components", "settings", "CabecalhoDaSubTela.tsx");
 /** O índice — a tela que recebe as subtelas. Ela não se aponta para si. */
 const INDICE = "app/app/settings/page.tsx";
 
-/**
- * Rotas que NÃO são tela: continuam existindo só para não quebrar link salvo,
- * e o corpo delas é um `redirect()`. Não há cabeçalho onde caiba cabeçalho.
- *
- * Esta lista SÓ ENCOLHE. Entrada nova aqui significa "esta tela deixou de ser
- * tela", e isso é a mesma decisão que apagar o arquivo — com motivo escrito.
- * O teste abaixo cobra que cada uma continue sendo redirecionamento de fato:
- * allowlist que aceita qualquer coisa seria a cerca desligada.
- */
 const REDIRECIONAMENTOS: Record<string, string> = {
   "app/app/settings/canal-oficial/page.tsx": "conectar canal vive em Conexões",
   "app/app/settings/templates/page.tsx": "template é sub-aba do canal oficial",

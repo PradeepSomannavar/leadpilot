@@ -1,12 +1,3 @@
-/**
- * /api/v1/ai/providers — a assinatura do ChatGPT (#1639) segue o módulo `login_codex`.
- *
- * Desligado (o padrão; doc 73: nada aparece para as empresas), o painel de
- * Provedores não oferece "OpenAI pela assinatura (ChatGPT)", não mostra a linha
- * do login entre as credenciais, e nenhuma escrita (PUT do ponto, PATCH do
- * padrão) grava a assinatura. Ligado, tudo segue como antes. Banco que não
- * respondeu = desligado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

@@ -1,20 +1,3 @@
-/**
- * O lado oposto da #3971, numa rota REAL das ~95 que já gravam o `requestId`.
- *
- * A correção em `fail()` (lib/api/wrappers.ts) grava uma linha `logger.error`
- * com o ID do header quando o status é 5xx. Se ela gravasse SEMPRE, toda rota
- * que já registra a própria linha passaria a ter DUAS linhas para o mesmo
- * `requestId` — e a segunda, sem causa nem organização, não acrescenta nada.
- *
- * Esta rota é o caso real: em `contact-tags/route.ts` a falha de leitura loga
- * `logger.error(..., { requestId, orgId, cause })` e SÓ DEPOIS chama
- * `fail(..., 500, { requestId })`. O que se prova aqui:
- *
- *  - o `X-Request-Id` da resposta é o MESMO id que aparece no log (literal);
- *  - existe UMA linha com esse id, não duas;
- *  - a linha que fica é a da rota, a que tem a causa — não a genérica do
- *    `fail()`.
- */
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -1,24 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * LGPD (#1991): o media-derive-worker NUNCA pode gravar uma transcrição
- * (`messages.media_derived_text`) numa mensagem que já foi redigida pela
- * anonimização. A virada de `is_anonymized` dispara um gatilho que já rodou e
- * não alcança esta gravação; a varredura diária (passo 9 de `lib/lgpd`) só
- * conserta em D+1. A correta é fechar NA ORIGEM: uma guarda no UPDATE final.
- *
- * O cenário da issue é a CORRIDA: o worker lê a mensagem (mídia presente) →
- * o contato é anonimizado (body vira `'[mensagem anonimizada]'`, mídia zerada)
- * → o worker tenta gravar. Sem a guarda ele regravaria o texto derivado numa
- * mensagem redigida; com ela, zero linhas são casadas e nada é gravado.
- *
- * O dublê emula o PostgREST do jeito que importa: o UPDATE AVALIA os filtros
- * que o worker mandou contra o `body` atual da linha, com a semântica de NULL
- * do Postgres (`NULL <> 'x'` é NULL e não casa; `IS DISTINCT FROM` casa). Um
- * dublê que decidisse "redigida → zero linhas" sozinho passaria com qualquer
- * filtro — inclusive sem guarda nenhuma, e inclusive com um `neq` que recusa
- * toda nota de voz sem legenda (body NULL).
- */
 const downloadMock = vi.fn();
 const updateEqMock = vi.fn();
 
@@ -37,11 +18,6 @@ const messageRow = {
 let bindingDeVisao: { provider: string; model_id: string; credential_id: string | null } | null = null;
 let agenteComVideo: Record<string, unknown> | null = { id: "v1" };
 
-/**
- * Verdade do "banco": a mensagem está redigida agora? O teste vira isto no
- * MEIO do fluxo (no dublê de `deriveMediaText`), reproduzindo a corrida
- * "leu — anonimizou — grava".
- */
 let redigida: boolean;
 
 /** Os filtros (coluna, valor) que o worker pôs no UPDATE final. */
@@ -158,13 +134,6 @@ function eventRow(attempts = 0) {
   };
 }
 
-/**
- * O dublê de `deriveMediaText` — o ponto em que a anonimização acontece.
- *
- * `viraRedigida=true` reproduz a corrida da issue: o worker já leu a mensagem
- * (mídia presente) e a virada de `is_anonymized` aconteceu ANTES da gravação
- * final. O texto derivado NÃO pode ser gravado aí.
- */
 function derivarComViraRedigida() {
   vi.mocked(deriveMediaText).mockImplementation(async () => {
     redigida = true;
@@ -190,9 +159,6 @@ describe("deriveMessageMedia — LGPD: não grava transcrição em mensagem já 
   });
 
   it("nota de voz sem legenda (body NULL) é transcrita — a guarda não pode recusá-la", async () => {
-    // `NULL <> '[mensagem anonimizada]'` é NULL no Postgres: um `neq` aqui
-    // recusaria TODA nota de voz, e o worker devolveria "message_redacted"
-    // para mensagens que ninguém anonimizou.
     messageRow.body = null;
     const r = await deriveMessageMedia(eventRow());
     expect(r.status, `detail=${r.detail}`).toBe("ok");
@@ -207,9 +173,6 @@ describe("deriveMessageMedia — LGPD: não grava transcrição em mensagem já 
   });
 
   it("lê → anonimiza → grava: a transcrição NÃO é gravada (nenhum UPDATE efetivo)", async () => {
-    // A corrida exata da issue: o worker lê a mensagem com mídia, o contato é
-    // anonimizado entre a leitura e a gravação, e o UPDATE final então casa
-    // zero linhas. O worker precisa deixar de afirmar sucesso.
     derivarComViraRedigida();
 
     const r = await deriveMessageMedia(eventRow());
@@ -221,9 +184,6 @@ describe("deriveMessageMedia — LGPD: não grava transcrição em mensagem já 
   });
 
   it("lê → anonimiza → falha na última tentativa: o failed NÃO regrava o metadata que a cascata zerou", async () => {
-    // `markFailed` grava `metadata` a partir da foto lida no começo (#2189).
-    // Sem a guarda, uma anonimização no meio devolveria à linha redigida o
-    // metadata que a cascata LGPD apagou.
     vi.mocked(deriveMediaText).mockImplementation(async () => {
       redigida = true;
       throw new Error("provedor fora do ar");

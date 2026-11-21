@@ -1,10 +1,3 @@
-/**
- * Ligar ou desligar Propostas em Configurações muda o MENU (sidebar, ⌘K), que
- * vem de `activeOrg.capacidades_ligadas`, montado no layout de `/app`. O layout
- * é compartilhado e não re-renderiza numa navegação comum: sem `router.refresh()`
- * depois de salvar, quem liga não vê a porta até dar F5, e quem desliga fica
- * com um link que leva a 404.
- */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

@@ -1,11 +1,3 @@
-/**
- * Excluir a última chave apta do Jev DESLIGA o Jev — com auditoria própria.
- *
- * A chave do Jev não trava a exclusão como a de um agente (nenhuma versão aponta
- * para ela). Sem este desligamento, o cartão seguiria dizendo "ligado" sem chave
- * nenhuma, e a linha `ai.jev.desligado` que a auditoria promete para este caso
- * nunca sairia. O aceite de LGPD fica: religar com chave nova não pede de novo.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

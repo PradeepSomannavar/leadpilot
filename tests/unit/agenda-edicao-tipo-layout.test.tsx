@@ -1,11 +1,3 @@
-/**
- * O FORMULÁRIO DE EDIÇÃO NÃO MISTURA IDENTIDADE COM LEMBRETE.
- *
- * Nome, duração e quem atende vivem numa grade; cada aviso no WhatsApp é um
- * cartão próprio, com antecedência e mensagem, que se soma com um botão.
- * Esta suíte trava a separação e o "adicionar" — sem o segundo, a lista
- * dinâmica vira de novo os dois campos fixos de antes.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";

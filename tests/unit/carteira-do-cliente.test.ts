@@ -1,22 +1,3 @@
-/**
- * Issue #2591 — carteira do cliente: o contato ganha um vendedor dono.
- *
- * ─── RED-BEFORE (medido ANTES de qualquer linha de fix) ─────────────────────
- *
- * Os dois primeiros casos medem a AUSÊNCIA de hoje, que é o que a issue
- * descreve:
- *
- *   1. não há dono por contato — o `contacts` do schema não tem
- *      `carteira_user_id` (o dono só existe em `crm_leads.owner_user_id` e em
- *      `conversations.assigned_to_user_id`);
- *   2. não há aviso — nenhum consumidor de `message.received` conhece a
- *      carteira, então quem atende outro vendedor não avisa ninguém.
- *
- * Sem as três fatias do PR estes casos reprovam (rc 1); com elas passam
- * (rc 0). Os demais casos são a regra das três fatias: decisão do aviso,
- * comportamento do handler, caminho do servidor da carteira e a virada do
- * negócio novo.
- */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -24,13 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 
 const raiz = path.resolve(__dirname, "..", "..");
 
-/**
- * Especificador em VARIÁVEL de propósito: com literal, o vite resolve o import
- * na transformação e o arquivo INTEIRO cai no carregamento ("Failed to resolve
- * import"), sem rodar nenhum caso — o vermelho sairia como erro de config, não
- * como asserção. Em variável, o import falha DENTRO do caso e cada um
- * reprovando pelo que mede.
- */
 const MODULO_AVISO = "@/lib/carteira/aviso-ao-dono";
 const MODULO_NEGOCIO = "@/lib/carteira/negocio-novo";
 

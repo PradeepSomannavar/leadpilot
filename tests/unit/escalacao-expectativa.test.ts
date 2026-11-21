@@ -1,19 +1,3 @@
-/**
- * A PROMESSA AO CLIENTE NASCE DO ESTADO REAL DA EQUIPE (ACH-03).
- *
- * O defeito que este arquivo prende foi medido num turno REAL, não deduzido: o
- * agente abriu o chamado e disse ao cliente *"vou providenciar para que alguém
- * da equipe entre em contato"* — sem prazo, sem saber se havia alguém. A
- * capacidade de consultar (`crm_list_available_attendants`) existia, estava
- * ligada e foi montada no turno (o log lista as 8 tools pelo nome). O modelo
- * simplesmente não a escolheu.
- *
- * A conclusão não foi "melhorar a descrição da tool": capacidade que depende de
- * o modelo LEMBRAR não existe metade das vezes. O caminho de escalação passou a
- * consultar sozinho e a devolver a expectativa junto com a confirmação.
- *
- * O teste é sobre a FRASE, porque é ela que decide o que o cliente ouve.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -44,9 +28,6 @@ describe("a frase que o agente recebe ao escalar", () => {
   });
 
   it("conta sem ninguém configurado: o caso da VPS recém-instalada", () => {
-    // Numa instalação fresca NINGUÉM está em attendant_availability. Sem este
-    // ramo, a primeira conversa de um cliente real terminaria com o agente
-    // prometendo contato para o vazio.
     const f = fraseDeExpectativa({ disponiveis: 0, total: 0 });
     expect(f).toMatch(/this account doesn't have anyone set up to receive conversations yet\./i);
     expect(f).toMatch(/DON'T promise that someone will get in touch — say the request was recorded and the team will reply as soon as possible\./i);

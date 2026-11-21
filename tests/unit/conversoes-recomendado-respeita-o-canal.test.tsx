@@ -1,30 +1,3 @@
-/**
- * A recomendação de evento por etapa leva o CANAL em conta — o #2890.
- *
- * ─── O que acontecia antes ─────────────────────────────────────────────────
- *
- * `eventoRecomendadoParaMeta` (`lib/conversoes/regras-meta.ts`) decidia SÓ
- * pelo nome da etapa e devolvia `QualifiedLead` para etapa com "qualific",
- * "interess" ou "diagnost" no nome — sem saber se a instalação tem conexão
- * direta da Meta. Só o canal da conversa repassa eventos de etapa, e a lista
- * dele (`EVENTOS_DE_ETAPA_NO_CANAL`) não tinha `QualifiedLead`: numa instalação
- * só-com-canal, o botão "Usar o recomendado" (`_regrasMeta.tsx`) ligava a etapa
- * com um evento sem saída, e o aviso do #2839 aparecia em seguida.
- *
- * O #2890 fez a sugestão perguntar se o evento tem saída. Desde 27/10/2026 o
- * canal repassa `QualifiedLead` — o provedor passou a aceitá-lo —, e a mesma
- * pergunta agora responde "sim": etapa de qualificação recebe `QualifiedLead`
- * também sem conexão direta, e a invariante "nenhuma sugestão sem saída" segue
- * valendo.
- *
- * ─── Por que este arquivo existe ────────────────────────────────────────────
- *
- * O teste da função pura sozinho não pega o botão que liga a etapa; o
- * teste da tela sozinho não nomeia a decisão. Aqui os dois se encontram: a
- * decisão, e o que o botão faz com ela.
- *
- * Roda com: pnpm test:unit tests/unit/conversoes-recomendado-respeita-o-canal.test.tsx
- */
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

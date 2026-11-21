@@ -1,11 +1,3 @@
-/**
- * AS RESPOSTAS DA API DE CONTATOS DIZEM SÓ SE HÁ CPF.
- *
- * `cpf_hash` é coluna interna: serve à trava de único e à busca exata. O que sai
- * para quem chama a API é o sinal `cpf_available`. Atravessa as ROTAS com os
- * handlers reais; o cliente falso respeita a lista de colunas pedida, então o
- * sinal só fica certo se o handler de fato ler a coluna.
- */
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -316,9 +308,6 @@ describe("o que é interno segue funcionando", () => {
     await listar(`?search=11144477735`);
     expect(estado.servidorComparou).toHaveLength(1);
     expect(estado.buscas.join(",")).not.toContain("id.in.");
-    // "O resto" é a busca por nome. Desde a #3918 (fatia 2) ela sai pela coluna
-    // sem acento, e não mais por `name.imatch`: o que este caso prova é que a
-    // busca por nome CONTINUA quando o CPF não acha ninguém, não o operador.
     expect(estado.buscas.join(",")).toContain("busca_sem_acento.like.");
   });
 });

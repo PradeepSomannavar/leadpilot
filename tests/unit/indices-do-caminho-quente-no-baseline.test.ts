@@ -2,15 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * OS ÍNDICES DA 0585 CHEGAM A QUEM SÓ APLICA O BASELINE.
- *
- * O self-host recebe schema pelo `baseline.sql`, nunca pela cadeia. Índice que
- * mora só na migration não existe na VPS. O invariante
- * `tests/invariants/indices-do-caminho-quente.test.ts` prova, no banco, que os
- * índices existem e servem as consultas; este teste roda sem banco e acusa no
- * PR o apêndice esquecido ou divergente da migration.
- */
 const RAIZ = join(process.cwd(), "supabase");
 const MIGRATION = readFileSync(
   join(RAIZ, "migrations", "20261007131321_0585_indices_do_caminho_quente.sql"),

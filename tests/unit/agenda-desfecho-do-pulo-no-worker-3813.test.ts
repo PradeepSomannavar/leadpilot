@@ -1,27 +1,3 @@
-/**
- * #3813 — O PULO DECIDIDO PELA AGENDA VIRA `skipped` COM MOTIVO NO WORKER `pg`.
- *
- * ## O que faltava na `main`
- *
- * A leitura da escolha (`quando_ha_compromisso`) já existia — `lib/agenda/
- * escolha-no-envio.ts` —, mas só valia no caminho INLINE (`enviar-texto-fixo.ts`)
- * e nas ações de automação. O worker 24/7 do follow-up (`followup_turn`) seguia
- * no padrão `adiar`: nenhum fluxo publicado em `enviar` enviava, e um fluxo em
- * `nao_enviar` não pulava — adiava. Pior: quando o pulo acontecia lá na frente,
- * na guarda do envio, o `AgendaPuladoError` subia como FALHA do run, e o
- * dead-man lia worker morto onde houve decisão de produto.
- *
- * ## O que este arquivo prende
- *
- * 1. `nao_enviar` + compromisso vivo: o turno NÃO chama o modelo, NÃO passa pela
- *    cadeia de guardrails, NÃO envia — e conclui o passo como
- *    `{ kind: 'skipped', reason: 'compromisso_na_agenda' }`;
- * 2. `enviar`: a agenda não segura o passo (o turno segue);
- * 3. sem a chave (padrão `adiar`): comportamento de hoje, byte a byte — e sem
- *    nem uma consulta de agenda a mais;
- * 4. o TICK (`lib/followup/engine.ts`): com `nao_enviar` o motor não reagenda
- *    nem cancela o acompanhamento — ele segue, e quem registra o pulo é o envio.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
@@ -51,9 +27,6 @@ vi.mock("@/lib/agent-engine/edge/crm/get-lead-context", () => ({
   })),
 }));
 vi.mock("@/lib/agent-engine/agent/inbound-turn", () => ({
-  // Sem `importOriginal`: o módulo real arrasta a borda de banco externo
-  // (`mysql2`), ausente NESTA VPS. O que este teste mede é o desfecho do pulo,
-  // não o turno do modelo.
   runAgentTurn: rodada.runAgentTurn,
   JobSettledError: class JobSettledError extends Error {},
   ritualBlocks: vi.fn(),
@@ -99,10 +72,6 @@ const COMPROMISSO_VIVO = {
   status: "pending",
 };
 
-/**
- * Banco do handler. `escolha` é o que a configuração publicada do follow-up diz
- * (`null` = sem a chave, o que a leitura tolerante trata como `adiar`).
- */
 function fakePool(escolha: string | null) {
   const sqls: string[] = [];
   const query = vi.fn(async (sql: string): Promise<{ rows: Array<Record<string, unknown>> }> => {

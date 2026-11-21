@@ -4,13 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import { isSensitiveHeader, scrubMessage, scrubUrl, sentryScrubHooks } from "./scrub";
 
-// Issue #100. O que estes testes travam: com `tracesSampleRate: 1` e sem
-// hooks de transação/span/breadcrumb, a URL crua saía do
-// servidor do self-hoster em 6 campos (transaction, request.url, url.full,
-// http.url, url.path, http.target). As rotas de webhook por tenant têm CREDENCIAL
-// no path, e na instalação padrão esse token é a credencial inteira da rota,
-// porque a exigência de assinatura nasce desligada.
-
 const TOKEN = "wht_9f3a1c8b2e4d6a0f";
 
 describe("scrubUrl", () => {
@@ -77,14 +70,6 @@ describe("scrubMessage", () => {
   });
 
   it("a passada internacional não sobra dígito: o +55 fica com o padrão brasileiro e o estrangeiro sai inteiro", () => {
-    // Resultado EXATO de propósito: a guarda `not.toMatch(/\d{3}/)` dos testes
-    // de baixo não vê 2 dígitos sobrando, e era isso que saía — `[PHONE]21` no
-    // +55 (a passada internacional pegava o número brasileiro e parava antes do
-    // fim) e `[PHONE]8`/`[PHONE]0` no estrangeiro com último bloco longo.
-    // Voltar o último bloco a `\d{3,4}` reprova os casos +49/+91; os +55
-    // reprovam quando faltam as duas peças (o `(?!55)` E o `\d{3,}`), que era
-    // o estado do PR. O `(?!55)` sozinho não muda nenhum destes resultados: o
-    // que ele guarda é o Brasil sair igual a antes nas formas com hífen/ponto.
     expect(scrubMessage("zap +55 11 987654321 ok")).toBe("zap [PHONE] ok");
     expect(scrubMessage("zap +55 11 34567890 ok")).toBe("zap [PHONE] ok");
     expect(scrubMessage("zap +49 30 12345678 ok")).toBe("zap [PHONE] ok");
@@ -96,11 +81,6 @@ describe("scrubMessage", () => {
     expect(scrubMessage("doc 123.456.789 ok")).toBe("doc [PHONE] ok");
   });
 
-  // O mesmo texto vai ao Sentry e ao Jev, e a tela do Jev promete ao admin que
-  // o telefone sai apagado. O padrão antigo exigia o DDD colado ao número, sem
-  // parênteses: `(11) 98765-4321` e `98765-4321` — os jeitos mais comuns de
-  // escrever — saíam inteiros. O critério é o número sumir, não o rótulo: 11
-  // dígitos seguidos o padrão de CPF pega antes, e isso também serve.
   it("apaga telefone nos jeitos em que se escreve no Brasil", () => {
     for (const tel of [
       "(11) 98765-4321",
@@ -153,9 +133,6 @@ describe("scrubMessage", () => {
     expect(scrubMessage("zap11987654321 ok")).toMatch(/^zap\[(PHONE|CPF)\] ok$/);
   });
 
-  // Regressão: uma borda de letra/hífen nos padrões (posta para poupar UUID)
-  // deixava sair inteiro o número grudado justamente nos rótulos que alguém
-  // digita colado — e hexadecimal (`cpf`, `fone`, `doc`) e hífen estão entre eles.
   it("apaga CPF e telefone grudados no rótulo, inclusive por hífen", () => {
     for (const [texto, rotulo] of [
       ["cpf12345678909", "cpf"],
@@ -180,10 +157,6 @@ describe("scrubMessage", () => {
     expect(out).toContain(uuid);
   });
 
-  // Um UUID fixo passa por sorte: sem a proteção do UUID, 141 destes 5.000
-  // saíam alterados, sempre num trecho só de dígitos. Por isso milhares,
-  // gerados de forma determinística (sha256 do índice) — a mesma amostra em
-  // toda execução, e uma falha reproduzível pelo índice.
   it("não come pedaço de UUID — em milhares deles", () => {
     const alterados: string[] = [];
     for (let i = 0; i < 5000; i++) {

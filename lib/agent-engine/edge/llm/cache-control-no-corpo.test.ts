@@ -9,15 +9,6 @@ import { createDefaultRegistry, OPENROUTER_ENDPOINT } from "./providers";
 import { cacheDaCauda } from "./run-model-call";
 import { buildStablePrefix } from "./stable-prefix";
 
-/**
- * O cache da Anthropic é o maior desconto da conta (leitura a 0,1× — 0,05× no
- * Sonnet 5.5 e no Opus 5.5), e quem transforma o `cacheControl` do projeto em
- * `cache_control` no corpo é o `@ai-sdk/anthropic`. Os testes do prefixo estável
- * e da cauda medem o que o PROJETO devolve; este mede o corpo que SAI, sem rede.
- * Se uma versão do SDK parar de converter, a chamada continua funcionando e a
- * conta sobe calada — por isso o caso existe.
- */
-
 const RESPOSTA = {
   id: "msg_1",
   type: "message",
@@ -75,15 +66,6 @@ describe("o cache_control chega ao corpo do pedido", () => {
   );
 });
 
-/**
- * CLAUDE PELA OPENROUTER — os pontos de cache saem pelo corpo, e só onde devem.
- *
- * O `@ai-sdk/openai` no modo chat não converte `providerOptions.anthropic`, então
- * o prefixo estável chegava à OpenRouter sem ponto nenhum. O embrulho da fábrica
- * `openrouter` põe o `cache_control` e o `session_id` que a doc da OpenRouter
- * documenta — com OPENROUTER_PROMPT_CACHE=on, só em `anthropic/*` e só no host
- * oficial. Desligado, gateway ou outro modelo: o corpo é o do SDK puro, byte a byte.
- */
 const SISTEMA = "Você é o atendente da loja.";
 
 function prefixoComDuasFerramentas() {

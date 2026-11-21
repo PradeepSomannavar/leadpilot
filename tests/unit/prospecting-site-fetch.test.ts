@@ -94,9 +94,6 @@ describe("site-fetch", () => {
     });
 
     it("403 SEM desafio também é MEDIÇÃO BARRADA (não medido), nunca site-ruim", async () => {
-      // Era o caso B do #3723: firewall do site barra o IP de datacenter da VPS,
-      // o mesmo endereço abre com 200 de rede residencial — e a empresa ouvia
-      // "seu site responde com erro (403)".
       const v = await auditarSite("https://exemplo.com.br", AGORA, respondeCom(403), VERIFICADOR_LIBERADO, 0);
       expect(v.classe).toBe("nao-medido");
       expect(v.provisorio).toBe(true);

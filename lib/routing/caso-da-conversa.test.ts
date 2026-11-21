@@ -1,27 +1,3 @@
-/**
- * O CASO DA CONVERSA TIRA A CONVERSA DA FILA? (issue #3717)
- *
- * ## O defeito que este teste tranca
- *
- * `lib/routing/decide.ts` e `lib/routing/eligibles.ts` nunca leram
- * `agent_cases`: a elegibilidade era só
- * `conversations.status ∈ (open,pending,claimed,ai_handling) ∧ sem dono`
- * (`..._0228_...:76-81`, dentro de `fn_wake_channel_routing`). Uma conversa cujo
- * caso JÁ NÃO pede ninguém — `awaiting_lead` (a bola está com o cliente) ou um
- * caso `resolved`/`cancelled` sem entrada nova do cliente — continuava elegível
- * e era reenfileirada a cada mudança de disponibilidade de QUALQUER atendente
- * (`trg_routing_availability_changed`). O rodízio então entregava a uma pessoa
- * uma conversa em que ela não tem nada a fazer.
- *
- * ## Por que os testes olham a FRONTEIRA, e não só "não atribuiu"
- *
- * Um teste que só conferisse "conversa com caso awaiting_lead não é atribuída"
- * passaria numa implementação que para de rotear QUALQUER conversa com caso —
- * inclusive a `awaiting_human`, que é justamente a que precisa de gente. Os
- * casos abaixo cobrem os dois lados, mais a ordem das regras (o caso vence o
- * destino padrão do número, e perde para a idempotência) e o corte temporal que
- * impede um caso concluído de calar a fila para sempre.
- */
 import { describe, expect, it } from "vitest";
 
 import { motivoParaNaoRotear } from "./caso-da-conversa";
@@ -44,9 +20,6 @@ describe("motivoParaNaoRotear — de quem é a bola", () => {
   });
 
   it("awaiting_human PEDE uma pessoa: continua roteável", () => {
-    // Este é o caso que a regra não pode calar: a IA travou e a pergunta está
-    // com a equipe. Sem esta linha, o conserto viraria "caso aberto nunca chega
-    // a um humano".
     expect(motivoParaNaoRotear({ status: "awaiting_human", encerradoEm: null }, null)).toBeNull();
   });
 
@@ -65,10 +38,6 @@ describe("motivoParaNaoRotear — de quem é a bola", () => {
   });
 
   it("awaiting_lead: o cliente respondeu DEPOIS do pedido — a fila volta a valer", () => {
-    // `provide_case_update` (a saída de awaiting_lead) é ferramenta do modelo, e
-    // nenhum gatilho de agent_cases pede roteamento. Com o agente pausado, ou com
-    // um modelo que não chama a ferramenta, o caso ficaria awaiting_lead para
-    // sempre: sem este corte, a resposta do cliente nunca chegaria a ninguém.
     expect(
       motivoParaNaoRotear(
         { status: "awaiting_lead", encerradoEm: null, atualizadoEm: "2026-10-30T11:00:00Z" },
@@ -106,9 +75,6 @@ describe("motivoParaNaoRotear — de quem é a bola", () => {
   });
 
   it("cliente falou DEPOIS do encerramento: assunto novo, a fila volta a valer", () => {
-    // Sem este corte, um caso concluído ontem calaria a fila para sempre: o
-    // cliente que escreve "e o boleto?" dois dias depois nunca chegaria a
-    // ninguém.
     expect(
       motivoParaNaoRotear(
         { status: "resolved", encerradoEm: "2026-10-28T10:00:00Z" },

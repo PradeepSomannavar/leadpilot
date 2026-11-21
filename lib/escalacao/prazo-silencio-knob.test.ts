@@ -2,17 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { lerPrazoDoSilencioManualMinutos } from "@/lib/escalacao/atendimento-manual";
 
-/**
- * O PRAZO ficou CONFIGURÁVEL por empresa
- * (`organizations.settings.routing.manual_reply_silence_minutes`), e o que
- * precisa guardar não é o caminho feliz — é o fallback.
- *
- * O prazo é lido dentro da ingestão de saída do canal. Uma empresa com o valor
- * estragado no `settings` (jsonb livre, pode ter sido gravado à mão) não pode
- * ficar com a IA falando por cima de quem está atendendo à mão — que é
- * exatamente o defeito que este módulo existe para evitar. Então o teste
- * abaixo mede os valores que caem no padrão de 60 min.
- */
 const PADRAO_MIN = 60;
 
 function comValor(valor: unknown): unknown {
@@ -40,9 +29,6 @@ describe("lerPrazoDoSilencioManualMinutos — ajuste por empresa", () => {
     expect(lerPrazoDoSilencioManualMinutos(comValor(1441))).toBe(PADRAO_MIN);
   });
 
-  // ── Os casos que caem no padrão. Cada um deles, se vazasse, colocaria NaN ou
-  // um prazo absurdo em `bot_silenced_until` — e a IA passaria a falar por
-  // cima do humano.
   it.each([
     ["vazio", ""],
     ["só espaços", "   "],

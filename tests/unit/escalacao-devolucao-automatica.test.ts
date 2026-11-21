@@ -9,20 +9,6 @@ import {
   type ConversaEmHandoff,
 } from "@/lib/escalacao/devolucao-automatica";
 
-/**
- * A IA VOLTA SOZINHA DEPOIS DO PRAZO — E SÓ DEPOIS DO PRAZO, E SÓ ONDE HÁ QUEM ATENDA.
- *
- * O que este arquivo guarda, na ordem em que custou:
- *
- *   1. O relógio conta do ÚLTIMO sinal humano, não da passagem. Um atendimento
- *      de 1h30 com a pessoa respondendo a cada 20 min NÃO é interrompido.
- *   2. A pausa por resposta pelo celular (silêncio finito) não entra aqui — ela
- *      vence sozinha por conta própria. Devolver por cima seria encurtá-la.
- *   3. Sessão sem agente publicado não recebe devolução: seria tirar a conversa
- *      da fila humana para deixá-la muda.
- *   4. Organização sem prazo = IA-06 de sempre. É o padrão de quem já instalou.
- */
-
 const ORG = "22222222-2222-4222-8222-222222222222";
 const SESSAO = "33333333-3333-4333-8333-333333333333";
 const AGORA = Date.parse("2026-09-17T15:00:00Z");
@@ -69,19 +55,6 @@ describe("lerPrazoDeDevolucaoMinutos — o knob no jsonb", () => {
     expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 1440 } })).toBe(1440);
   });
 
-  /**
-   * O TETO DE 24 HORAS SAIU DESTE LEITOR (#3313, item 3).
-   *
-   * O cron só conhece o prazo por aqui: descartar 5.000 no leitor apagaria a
-   * organização da varredura SEM log, SEM auditoria e com a rodada respondendo
-   * `organizacoes: 0` — a pior falha possível, porque não parece falha. É o
-   * caso medido na issue: cotação internacional, mais de três dias de espera.
-   *
-   * ─── SABOTAGEM ────────────────────────────────────────────────────────────
-   *   - voltar `> PRAZO_MAX_MINUTOS` (24 h): os dois casos abaixo acusam com
-   *     `null`, e a prova irmã em `cron-handoff-devolucao.test.ts` (a conversa
-   *     parada há 5 dias com prazo de 5.000) acusa junto.
-   */
   it("aceita prazo longo, até 30 dias — e ainda recusa acima do teto", () => {
     expect(lerPrazoDeDevolucaoMinutos({ routing: { handoff_return_after_minutes: 5000 } })).toBe(5000);
     expect(

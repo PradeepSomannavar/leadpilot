@@ -9,15 +9,6 @@ import {
 } from "@/lib/agent-engine/edge/crm/session-reconciler";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 
-/**
- * Fase 4A-2 — watchdog de sessão (o incidente real do Carlos, congelado em teste).
- *
- * Fixture: WAHA-mock local diz WORKING; o espelho channel_sessions diz STARTING;
- * uma resposta AI está presa em `queued`. O watchdog deve (1) reconciliar o
- * espelho e (2) reenviar a mensagem — que sai `sent` COM external_id extraído
- * do shape NOWEB. Regressão aqui = lead no vácuo de novo.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -41,9 +32,6 @@ const NOWEB_ID = "3EB0WATCHDOGPROOF";
 let wahaMock: http.Server;
 let wahaPort = 0;
 const sendTextCalls: Array<{ session: string; chatId: string; text: string }> = [];
-// O que o próximo `sendText` devolve, na ordem. Fila vazia = o shape NOWEB de
-// sempre com `NOWEB_ID` — é o que os casos originais desta suíte esperam, e eles
-// não precisam saber que a fila existe.
 const proximasRespostasDoSendText: unknown[] = [];
 const startCalls: string[] = [];
 const wahaStatusByName: Record<string, string> = { [WAHA_SESSION_NAME]: "WORKING" };
@@ -131,11 +119,6 @@ beforeAll(async () => {
      on conflict (id) do nothing`,
     [QUEUED_MSG, ORG, CONV, SESSION, CONTACT],
   );
-  // redriveQueued varre TODAS as orgs (comportamento de produção). No container
-  // efêmero COMPARTILHADO com as outras suítes (ex.: automation-send-whatsapp
-  // deixa uma outbound 'ai' queued), o cenário "exatamente 1 preso" precisa
-  // garantir que a fila contém só a mensagem DESTE teste — sem isso o redrive
-  // conta as mensagens vazadas das vizinhas.
   await pool.query(
     `delete from messages where status = 'queued' and sent_via = 'ai' and organization_id <> $1`,
     [ORG],
@@ -236,31 +219,6 @@ describe("4A-2 — watchdog reconcilia o espelho e reenvia queued", () => {
   });
 });
 
-/**
- * O ECO DO PRÓPRIO REENVIO — a mensagem duplicada que "voltava".
- *
- * O envio normal (`app/api/v1/messages/_handler.ts`) apaga, logo depois que o
- * canal devolve o id, a linha que o webhook criou para o eco da mensagem que ele
- * acabou de mandar (`removerEcoDoProprioEnvio`). O reenvio do watchdog não fazia
- * isso — e é justamente o caminho das mensagens que ficaram presas numa
- * reconexão do WhatsApp. O eco chegava pelo webhook antes de o reenvio gravar o
- * id, não casava com nada e virava uma segunda linha com a mesma frase, que
- * ninguém apagava. Por depender de uma corrida, sumia e voltava.
- *
- * As linhas "do celular" abaixo simulam o que o webhook de fato grava: o
- * `handleOutboundFromUserPhone` é check-then-act, e com a linha do envio ainda
- * sem id o SELECT dele não acha nada e o INSERT passa.
- *
- * As formas do id são as de cada engine:
- *   NOWEB — o sendText devolve o id cru; o eco chega composto `true_<chat>_<id>`
- *   WEBJS — o sendText devolve o `_serialized` completo
- *
- * e o que as DUAS trilhas GRAVAM é a mesma coisa desde o #1855/#196: o eco
- * grava o `bare` em qualquer engine, e o reenvio grava o `bare` também — é a
- * MESMA string que faz o `unique (organization_id, external_id)` recusar a
- * segunda linha. Uma trilha gravando o composto enquanto a outra grava o curto
- * é exatamente o defeito: o unique fica mudo e a duplicata nasce.
- */
 describe("o reenvio não deixa o eco da própria mensagem duplicado", () => {
   // Contato da fixture tem só telefone: `chatIdOf` resolve para `@c.us`.
   const CHAT_DO_CONTATO = "5511900000002@c.us";
@@ -319,9 +277,6 @@ describe("o reenvio não deixa o eco da própria mensagem duplicado", () => {
     const id = "3EB0ECOANTESDOREENVIO";
     await inserirPresa(PRESA_NOWEB, frase);
     await inserirDoCelular(ECO_NOWEB, CONV, CONTACT, `true_${CHAT_DO_CONTATO}_${id}`, frase);
-    // CONTROLE: o dono digitou outra coisa no celular, na mesma conversa e na
-    // mesma janela. Sem ele, uma limpeza que apagasse tudo o que veio do celular
-    // passaria verde neste caso.
     await inserirDoCelular(
       DIGITADA_NO_CELULAR,
       CONV,
@@ -361,9 +316,6 @@ describe("o reenvio não deixa o eco da própria mensagem duplicado", () => {
       [CONV_2, ORG, CONTACT_2, SESSION],
     );
     await inserirPresa(PRESA_OUTRA_CONVERSA, frase);
-    // O MESMO id que o reenvio vai procurar, mas em outra conversa. O único
-    // filtro entre esta linha e o DELETE é o da conversa — apagar mensagem de
-    // outro cliente é o pior desfecho que esta limpeza poderia ter.
     await inserirDoCelular(LINHA_OUTRA_CONVERSA, CONV_2, CONTACT_2, `true_${CHAT_DO_CONTATO}_${id}`, frase);
     proximasRespostasDoSendText.push({ id: { id } });
 
@@ -377,10 +329,6 @@ describe("o reenvio não deixa o eco da própria mensagem duplicado", () => {
     const serializado = `true_${CHAT_DO_CONTATO}_3EB0WEBJSMESMOID`;
     const bare = "3EB0WEBJSMESMOID";
     await inserirPresa(PRESA_WEBJS, frase);
-    // O eco é inserido na forma que o webhook GRAVA desde o #1855 — o bare —,
-    // não o `_serialized` que o WAHA devolve no envio WEBJS. É essa forma que
-    // o carimbo do reenvio tem de encontrar, senão o unique não colide e a
-    // duplicata nasce.
     await inserirDoCelular(ECO_WEBJS, CONV, CONTACT, bare, frase);
     proximasRespostasDoSendText.push({ id: { _serialized: serializado } });
 
@@ -398,10 +346,6 @@ describe("o reenvio não deixa o eco da própria mensagem duplicado", () => {
       external_id: bare,
     });
 
-    // A ARMADILHA medida pelo dono na issue #196: o UPDATE esbarra no unique
-    // (organization_id, external_id) que o eco já ocupa, o catch trata como
-    // "erro transiente — mantida queued", e o watchdog manda a mensagem ao
-    // cliente de novo a cada tick, sem limite.
     expect(await redriveQueued(pool, watchdogCfg(), log)).toBe(0);
     expect(sendTextCalls, "o cliente recebeu a mesma mensagem de novo").toHaveLength(antes + 1);
   });

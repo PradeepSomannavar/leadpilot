@@ -1,13 +1,3 @@
-/**
- * O laço que roda os handlers do event_log dentro do worker.
- *
- * O que estes testes protegem, e por quê (medido em VPS, 2026-08-25): os
- * handlers só rodavam pelo cron `event-log-drain`, 1×/min. A cadeia
- * persist→derive de um áudio levava 103-188s — dois saltos de cron — enquanto o
- * drain do turno espera 45s pela transcrição e então responde sem ela. O agente
- * dizia "não consigo ouvir áudio" com o texto chegando ao banco meio minuto
- * depois. A transcrição em si levava 3,9s.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Logger } from '@/lib/agent-engine/obs/logger';
@@ -44,10 +34,6 @@ const knobs = {
   batchSize: 50,
 };
 const vazio: DrainSummary = { scanned: 0, done: 0, retried: 0, failed: 0, dead: 0 };
-// O dublê mantém o tipo do MOCK (`log.warn` é um `vi.fn()` que as asserções
-// interrogam); o cast para `Logger` fica no ponto em que ele CRUZA a fronteira
-// da função. `as never` apagava o objeto inteiro e derrubava o typecheck do
-// CI, que roda `-p tsconfig.typecheck.json` e inclui `tests/`.
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const logger = log as unknown as Logger;
 
@@ -70,10 +56,6 @@ describe('proximaEspera — a regra de ritmo', () => {
   });
 
   it('linha varrida mas NÃO processada conta como ocioso', () => {
-    // É o caso de concorrência com o cron: o claim otimista de drainEventLog
-    // devolve `scanned` alto e zero processado quando a outra instância chegou
-    // antes. Contar isso como trabalho faria o laço girar rápido à toa toda vez
-    // que o cron passasse.
     expect(proximaEspera({ ...vazio, scanned: 50 }, knobs)).toBe(knobs.idleIntervalMs);
   });
 
@@ -89,9 +71,6 @@ describe('proximaEspera — a regra de ritmo', () => {
   });
 
   it('tick que MEXEU em linha volta a 2s na rodada seguinte', () => {
-    // O contador mora no laço; a regra é pura. Depois de seis rodadas ociosas,
-    // um tick com trabalho zera o contador E a espera cai para o piso na hora —
-    // um evento novo não paga o recuo acumulado.
     const feitos: DrainSummary = { ...vazio, done: 1 };
 
     expect(proximaRodadaOciosa(feitos, 6)).toBe(0);
@@ -108,10 +87,6 @@ describe('proximaEspera — a regra de ritmo', () => {
   });
 
   it('contador absurdo não vira Infinity nem NaN', () => {
-    // O clamp do expoente existe para isto: um contador que estoure (bug de
-    // contagem, `Infinity`, `NaN`) não pode transformar a espera do laço num
-    // `setTimeout(Infinity)` — que o Node trata como 1ms e vira laço quente — nem
-    // num NaN.
     for (const rodadas of [Number.MAX_SAFE_INTEGER, Number.POSITIVE_INFINITY, Number.NaN, -5]) {
       const espera = proximaEspera(vazio, knobs, rodadas);
       expect(Number.isFinite(espera), `rodadas=${rodadas} produziu espera não finita`).toBe(true);
@@ -149,12 +124,6 @@ describe('runEventLogDrainLoop', () => {
   });
 
   it('varre `processing` preso no primeiro tick e no teto, não a cada tick (#3693)', async () => {
-    // A varredura procura linhas de 10 min atrás; repetir a consulta a cada 2s
-    // era tráfego puro (17,4 req/min medidos pelo @DPalmercs, 100% vazias).
-    //
-    // Piso 5ms e teto 40ms → o recuo bate no teto na 3ª rodada ociosa, e o
-    // horizonte de varredura é de 1h, então só o teto pode disparar de novo.
-    // Assim o caso mede a cadência sem esperar um minuto de verdade.
     const abort = new AbortController();
     const varreduras: Array<boolean | undefined> = [];
     drainEventLog.mockImplementation((_admin: unknown, opts: { varrerPresos?: boolean }) => {
@@ -178,14 +147,6 @@ describe('runEventLogDrainLoop', () => {
   });
 
   it('admin client indisponível DESLIGA o laço sem derrubar o worker', async () => {
-    // `@/lib/supabase/admin` importa `@/lib/env`, que faz throw no topo do
-    // módulo quando falta variável obrigatória. Num `.env` enxuto, um import
-    // estático mataria o worker INTEIRO — fila durável, cron e turnos — por
-    // causa de um laço acessório. Ele tem que se desligar sozinho e avisar.
-    //
-    // `error`, e não o `warn` de antes: era o `warn` que fazia o laço desligado
-    // parecer ruído — a #648 ficou dez dias assim, com o `/healthz` verde
-    // (#604). A prontidão publicada é o que transforma isso em sinal visível.
     createAdminClient.mockImplementation(() => {
       throw new Error('env inválido — verifique no .env: INTERNAL_SECRET');
     });
@@ -220,19 +181,6 @@ describe('runEventLogDrainLoop', () => {
   });
 });
 
-/**
- * O WAKE — a soneca do recuo sai antes quando a mídia está pendente (#3701).
- *
- * O defeito medido pelo @DPalmercs: o recuo vai a 60s, e o caminho da PRIMEIRA
- * resposta a um áudio passa pelo `event_log` (persist → derive → Whisper). Com
- * a instalação parada, o primeiro salto custava até 60s; um áudio lento (86s)
- * fazia 60+86 passar do teto de 120s do turno e a resposta voltava a ser "não
- * consegui ouvir seu áudio". O `crm/drain.ts` adia o turno nesse instante e é
- * ele quem acorda o laço — os dois rodam no mesmo processo.
- *
- * Relógio falso de verdade: os 60s destes casos são de mentira, e o número que
- * as asserções medem é QUANTOS TICKS o laço deu, não quanto tempo passou.
- */
 describe('wake — a mídia pendente corta a soneca (#3701)', () => {
   // Piso = teto = 60s: o recuo ocioso fica no teto desde a primeira rodada, que
   // é o pior caso de quem não tem atendimento (noite, fim de semana).
@@ -279,9 +227,6 @@ describe('wake — a mídia pendente corta a soneca (#3701)', () => {
   });
 
   it('o wake chega DENTRO do tick (a linha nasceu depois da consulta) e não se perde', async () => {
-    // O caso fino: o `drainEventLog` já leu o banco quando a mídia pendente
-    // apareceu. Perder este acordar custaria os 60s inteiros — é exatamente o
-    // que o pedido "não deixe pendente para sempre, mas não perca" protege.
     const abort = new AbortController();
     const sinal = criarSinalDeTrabalho();
     let ticks = 0;
@@ -332,9 +277,6 @@ describe('wake — a mídia pendente corta a soneca (#3701)', () => {
   });
 
   it('acordarLacoDeEventLog() — o caminho de produção — corta a MESMA soneca', async () => {
-    // Sem sinal injetado: o laço usa o de produção, que é o que o
-    // `crm/drain.ts` acorda por `import`. Se este caso passar, o fio entre os
-    // dois laços do worker existe de verdade.
     const abort = new AbortController();
     drainEventLog.mockResolvedValue({ ...vazio, scanned: 1 });
 

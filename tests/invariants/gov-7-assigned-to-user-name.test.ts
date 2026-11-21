@@ -2,23 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, columnExists, seedGov, sql } from "./gov-helpers";
 
-/**
- * G-0202 — `assigned_to_user_name` é escrita por `fn_conversation_assign` no
- * MESMO update que grava `assigned_to_user_id`, e zerada junto no release.
- *
- * Prova no Postgres descartável (spec da migration 0202 — o conserto do custo
- * medido em `lib/users/nome-do-atendente.ts`: 1 requisição HTTP ao GoTrue Admin
- * API por atendente único da página do Inbox). A coluna some se a migration
- * não aplicou — usamos `columnExists` para falhar com uma mensagem clara em vez
- * de um erro de SQL genérico.
- *
- * Usuário próprio (fora de `ROLE_USERS` do helper) porque nenhum dos seeds de
- * `seedGov()` tem `raw_user_meta_data.full_name` — só e-mail sintético.
- *
- * Namespace 4060/3060 (não colide com 4040/3040 do gov-4b, 4050/3050 do
- * gov-5d, nem 4444/3333 do helper).
- */
-
 const ATENDENTE_COM_NOME = "cccccccc-1160-4000-8000-000000000001";
 const NOME_ESPERADO = "Ana Invariante da Silva";
 const CONTACT = "cccccccc-3060-4000-8000-000000000001";

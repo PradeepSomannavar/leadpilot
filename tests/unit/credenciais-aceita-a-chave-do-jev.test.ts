@@ -1,11 +1,3 @@
-/**
- * POST /api/v1/ai/credentials ACEITA A CHAVE DO JEV — e continua recusando o resto.
- *
- * O Jev ficou fora de `PROVEDORES` de propósito (ele não conversa), mas a chave
- * dele se cadastra na mesma tela. Com o `z.enum` preso só em quem conversa, a
- * rota devolveria 422 e o cartão do Jev não teria onde guardar a chave — a
- * repetição exata do defeito da OpenRouter que a lista única veio fechar.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

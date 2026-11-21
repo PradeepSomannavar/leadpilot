@@ -1,27 +1,3 @@
-/**
- * O SELO DE TAREFAS DO QUADRO NÃO PODE CORTAR CALADO (#4321).
- *
- * A leitura dos NEGÓCIOS já foi paginada (#4331): o PostgREST cortava em 1.000
- * e o quadro chegava incompleto. Mas o quadro não lê só os negócios: para o
- * selo do card ele lê `crm_tasks` de todos eles — e essa leitura, como as
- * outras de apoio, ia num `.in(lead_id, lote)` SEM `.range()`. `buscaEmLotes`
- * quebra o `.in()` em lotes de 100 ids (pelo teto de URL do header), e cada
- * lote era UMA consulta: o PostgREST cortava aquele lote em 1.000 linhas, sem
- * erro. `crm_tasks` é justamente a tabela que cresce COM O FILHO — uma dúzia de
- * tarefas abertas por negócio é rotina num funil grande —, então os cards do
- * fim do lote perdiam o selo e a tela dizia "nenhuma tarefa pendente".
- *
- * As réguas deste arquivo:
- *
- *  (a) 100 negócios com 12 tarefas abertas cada (1.200 linhas, acima do
- *      `max_rows = 1000`) devolvem o selo em TODOS os 100 cards — o número que
- *      o defeito escondia é este: antes vinham 1.000 linhas e ~17 cards sem
- *      selo;
- *  (b) a leitura de `crm_tasks` passou a pedir `.range()` — provado no builder
- *      capturado, não por leitura do texto da rota;
- *  (c) o quadro pequeno continua sem aviso nenhum: `truncado` só aparece quando
- *      alguma leitura NÃO conseguiu provar o fim.
- */
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -57,9 +33,6 @@ function banco(opts: DbOpts = {}) {
 }
 
 function semearNegocios(total: number) {
-  // `status` e `position_in_stage` NÃO são decoração: a leitura do quadro filtra
-  // `.neq("status","archived")` (e o dublê, como o SQL, descarta NULL) e ordena
-  // por posição. Sem elas o quadro voltaria vazio e o teste mediria o dublê.
   return Array.from({ length: total }, (_, i) =>
     negocio(`n${String(i).padStart(4, "0")}`, "e1", {
       status: "open",
@@ -95,11 +68,6 @@ async function lerQuadro(): Promise<{
   return { status: res.status, corpo: (await res.json()) as never, headers: res.headers };
 }
 
-/**
- * Dublê que CAPTURA o builder — a mesma técnica do `route-paginacao.test.ts`,
- * e pelo mesmo motivo: um `.range()` que só existe dentro de um comentário não
- * pagina nada, e o teste tem de medir a consulta MONTADA.
- */
 function bancoQueRegistra(opts: DbOpts = {}) {
   const db = banco(opts);
   const real = db.client as unknown as {

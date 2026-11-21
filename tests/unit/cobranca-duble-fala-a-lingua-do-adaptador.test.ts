@@ -1,10 +1,4 @@
 // @vitest-environment node
-/**
- * O dublê do e2e (tests/e2e/fixtures/provedor-de-cobranca.ts) e o adaptador
- * Stripe de produção falam a MESMA língua. Sem este arquivo, a spec P0 poderia
- * ficar verde com um dublê que aceita o que a Stripe recusa, ou vermelha por uma
- * forma inventada, e o vermelho se leria como defeito da tela.
- */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 

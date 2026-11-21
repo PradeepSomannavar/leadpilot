@@ -5,42 +5,6 @@ import path from "node:path";
 import { socialMessageId } from "@/lib/channels/social/catalog";
 import { parseSocialMessage } from "@/lib/channels/social/parser";
 
-/**
- * O ECO DO NOSSO PRÓPRIO ENVIO NÃO PODE PAUSAR A IA.
- *
- * ## O risco, e por que ele é silencioso
- *
- * `lib/channels/zernio/ingest.ts` pausa a IA por 60 minutos quando chega uma
- * mensagem `outbound` de canal social — a leitura é "um humano assumiu e
- * respondeu pelo aplicativo do celular".
- *
- * Só que TODO envio nosso volta como `outbound` pelo webhook. A única coisa que
- * separa "humano assumiu" de "eco do que nós mesmos mandamos" é a mensagem casar
- * como **duplicada** pelo `unique (organization_id, external_id)` — e o ramo da
- * pausa está aninhado em `if (inseridaNaExistente !== "duplicate")`.
- *
- * Se o casamento falhar, o desfecho é cruel de diagnosticar: a IA some daquela
- * conversa por uma hora, a tela diz "alguém assumiu a mão", e quem for
- * investigar procura um humano que não existe. Pior: cada resposta da IA
- * renova o silêncio — ela responde uma vez e morre ali.
- *
- * ## O que este arquivo mede, e o que ele NÃO pode medir
- *
- * Os dois lados derivam o id de campos com nomes diferentes:
- *
- *   envio    `lib/channels/social/adapter.ts`  → `data.messageId`
- *   webhook  `lib/channels/social/parser.ts`   → `message.platformMessageId ?? message.id`
- *
- * Se o provedor devolve o MESMO valor nos dois, casam e está tudo certo. Se
- * devolve valores diferentes, não casam. **Daqui não dá para saber o que o
- * provedor faz** — por isso o sintoma não é defeito provado, é risco com
- * caminho conhecido.
- *
- * O que dá para fixar, e é o que este arquivo faz: que a nossa metade é
- * consistente. Mesmo formato, mesma função, e o campo que o webhook prefere é o
- * que o envio grava. Se alguém mexer num lado só, isto reprova.
- */
-
 const RAIZ = path.resolve(__dirname, "../..");
 const CONTA = "652f1a2b3c4d5e6f70819293";
 
@@ -57,14 +21,6 @@ function idDoEco(payload: unknown): string | null {
   return parsed?.externalId ?? null;
 }
 
-/**
- * O payload do eco, na FORMA que o schema do parser exige.
- *
- * Montei-o pela primeira vez de memória e o parser devolveu `null` — faltavam
- * `message.platform`, `message.direction` e `conversation.participantId`. Um
- * `null` ali teria passado despercebido se as asserções fossem frouxas: o teste
- * "não casou" ficaria verde pelo motivo errado, provando nada sobre ids.
- */
 function ecoDe(campos: { id?: string; platformMessageId?: string | null }) {
   return {
     event: "message.sent",
@@ -122,9 +78,6 @@ describe("a pausa da IA é a consequência, e está aninhada na proteção", () 
   const ingest = fs.readFileSync(path.join(RAIZ, "lib/channels/zernio/ingest.ts"), "utf8");
 
   it("pausar só acontece DENTRO do ramo de não-duplicada", () => {
-    // Esta é a asserção que guarda a regressão mais perigosa: soltar a chamada
-    // de pausa para fora do `if` faria TODO eco do nosso próprio envio calar a
-    // IA por 60 minutos.
     const chamada = ingest.indexOf("await pausarIaPorAtendimentoManual(");
     expect(chamada).toBeGreaterThan(-1);
     const guarda = ingest.lastIndexOf('if (inseridaNaExistente !== "duplicate") {', chamada);

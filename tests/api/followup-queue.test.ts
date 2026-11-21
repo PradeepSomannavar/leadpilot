@@ -1,9 +1,3 @@
-/**
- * Task 8.6 — a fila mostra o agente PINADO no enrollment. Prova a função pura
- * de mapeamento `enrollmentToQueueRow` (o join `ai_agents:agent_id(name)` da
- * rota vira `agent_name`), cobrindo o embed do PostgREST nos dois formatos
- * (objeto único e array de 1) + ausência de agente pinado → null.
- */
 import { describe, it, expect, vi } from "vitest";
 
 // A rota importa server-only helpers no topo; mocka-se pra o import não puxar
@@ -46,13 +40,6 @@ describe("enrollmentToQueueRow — agent_name", () => {
     expect(row.agent_name).toBeNull();
   });
 });
-
-// ---------------------------------------------------------------------------
-// A ROTA, não só a função: o aviso de reativação (`org_reativada`) manda
-// conferir em IA › Follow-ups. Se a rota deixar de selecionar `last_error` ou
-// voltar a derivar o status só de enabled/cancelled_at, o disparo único que a
-// suspensão desligou reaparece como "concluída" — o contrário do aviso.
-// ---------------------------------------------------------------------------
 
 type Linha = Record<string, unknown>;
 

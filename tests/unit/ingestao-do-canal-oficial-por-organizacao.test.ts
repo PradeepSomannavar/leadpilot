@@ -4,26 +4,6 @@ import { describe, expect, it } from "vitest";
 import { ingestMetaInbound } from "@/lib/channels/meta/ingest";
 import type { InboundMessageEvent } from "@/lib/channels/meta/webhook";
 
-/**
- * A ORGANIZAÇÃO dona de uma mensagem recebida vem do TOKEN, não do corpo.
- *
- * ─── O defeito, e por que ele não era brando (issue #236) ───────────────────
- * `sessionByPhoneNumberId` filtrava só por `meta_phone_number_id` — um valor do
- * CORPO do webhook — num client de service role, que bypassa RLS. O comentário
- * logo acima dela dizia "nunca confiamos no corpo para escolher organização
- * (regra dura de tenancy)", e a consulta fazia exatamente isso.
- *
- * Com duas organizações usando o mesmo número (configuração LEGÍTIMA: agência,
- * migração de conta entre organizações), `maybeSingle()` casa duas linhas e
- * devolve `data: null` com `error PGRST116` — medido contra
- * @supabase/postgrest-js 2.112.1. O `error` era DESCARTADO, então o desfecho era
- * `no_session`, a rota respondia **200**, e a mensagem que o cliente acabou de
- * mandar sumia para as DUAS organizações, com log e sem erro visível.
- *
- * Os casos abaixo cobram as duas metades separadas, porque elas pedem ações
- * diferentes do operador: "não achei a sessão" e "não consegui perguntar".
- */
-
 const EVENTO: InboundMessageEvent = {
   kind: "inbound_message",
   wabaId: "waba-1",
@@ -46,18 +26,6 @@ interface Consulta {
 
 type Resposta = { data: unknown; error: { code: string; message: string } | null };
 
-/**
- * Client de mentira que REGISTRA os filtros e RESPONDE EM FUNÇÃO DELES.
- *
- * Registrar em vez de só devolver dados é o ponto: o que este arquivo precisa
- * provar é POR QUAIS COLUNAS a sessão foi procurada — um stub que devolvesse a
- * linha certa passaria verde mesmo com o filtro de organização removido.
- *
- * E responder em função dos filtros é o que torna o caso do clone sem a
- * migration 0106 honesto: um banco sem a coluna recusa a consulta que a
- * FILTRA e aceita a que não filtra. Um stub que devolve o mesmo erro nas duas
- * passadas testaria um banco que não existe.
- */
 function adminFalso(responder: (filtros: Record<string, unknown>) => Resposta) {
   const consultas: Consulta[] = [];
   const from = (tabela: string) => {
@@ -117,10 +85,6 @@ describe("ingestão do canal oficial — a organização vem do token", () => {
   });
 
   it("consulta que FALHA vira `failed` com o motivo, nunca `no_session`", async () => {
-    // PGRST116 é literalmente o que o PostgREST devolve quando duas linhas casam
-    // — o desfecho da colisão que a migration 0165 passa a tornar impossível. Um
-    // clone que ainda não aplicou a trava tem de FALHAR ALTO em vez de descartar
-    // a mensagem em silêncio com HTTP 200.
     const { client, consultas } = adminFalso(() => ({
       data: null,
       error: { code: "PGRST116", message: "Results contain 2 rows, ... requires 1 row" },
@@ -132,9 +96,6 @@ describe("ingestão do canal oficial — a organização vem do token", () => {
   });
 
   it("42703 (clone sem a migration 0106) NÃO é falha: repete sem o recorte", async () => {
-    // A tolerância à coluna ausente é o caminho de quem subiu o código sem a
-    // migration de arquivamento. Tratá-la como erro derrubaria a ingestão de um
-    // clone inteiro — e é justamente o caso em que a mensagem PRECISA entrar.
     const { client, consultas } = adminFalso((filtros) =>
       "archived_at" in filtros
         ? {
@@ -148,9 +109,6 @@ describe("ingestão do canal oficial — a organização vem do token", () => {
     );
     const r = await ingestMetaInbound(client, EVENTO, { organizationId: ORG_DO_TOKEN });
     expect(r).toEqual({ status: "no_session" });
-    // Duas passadas: com o recorte (que falhou) e sem ele. A segunda mantém o
-    // filtro de organização — perder o escopo no fallback seria trocar um
-    // defeito de schema por um vazamento entre organizações.
     expect(consultas).toHaveLength(2);
     expect(consultas[1]?.filtros).toEqual({
       organization_id: ORG_DO_TOKEN,

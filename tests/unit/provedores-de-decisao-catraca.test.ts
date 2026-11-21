@@ -1,20 +1,3 @@
-/**
- * A CATRACA: O JEV TEM CHAVE, MAS NUNCA VIRA MODELO DE CONVERSA.
- *
- * O Jev (TypeSafe AI) devolve decisão tipada — nota, escolha, sim/não —, nunca
- * texto. Escolhido como cérebro do agente, como IA da empresa ou como modelo de
- * um ponto de conversa, todo turno morreria em `LlmProviderUnknownError` com a
- * tela dizendo "salvo".
- *
- * A proteção é estrutural: ele mora em `PROVEDORES_DE_DECISAO`, lista IRMÃ de
- * `PROVEDORES`, e toda superfície de conversa deriva de `PROVEDORES`. Este
- * arquivo prova as duas metades:
- *
- *  1. pelo COMPORTAMENTO — cada porta de conversa recusa `typesafe`;
- *  2. pela ESTRUTURA — só as superfícies de CHAVE pedem a união. Quem acrescentar
- *     um consumidor novo dela precisa declará-lo aqui, e a declaração é a hora
- *     de perguntar "esta tela escolhe modelo de conversa?".
- */
 import { readFileSync } from "node:fs";
 
 import { NextRequest } from "next/server";
@@ -127,19 +110,12 @@ describe("só as superfícies de CHAVE pedem a união", () => {
   const SIMBOLOS_DA_UNIAO =
     /\b(PROVEDORES_COM_CHAVE|IDS_COM_CHAVE|PROVEDORES_DE_DECISAO|IDS_DE_PROVEDOR_DE_DECISAO|ProvedorComChave|ehProvedorDeDecisao)\b/;
 
-  /**
-   * Cada linha é uma decisão escrita: este arquivo lida com CHAVE (cadastrar,
-   * validar, listar, girar) ou com o próprio Jev — nunca escolhe modelo de
-   * conversa. Arquivo novo aqui exige a mesma resposta.
-   */
   const DECLARADOS = [
     "lib/ai/pontos/provedores.ts", // onde as listas nascem
     "lib/ai/provider-validators.ts", // valida a chave de qualquer natureza
     "lib/ai/log-invocation.ts", // grava o provedor da chamada, inclusive o Jev
     "lib/ai/decisao/credencial.ts", // qual chave do Jev está em uso
-    "app/api/v1/ai/jev/route.ts", // o cartão do próprio Jev
-    // o cartão do Jev escolhe o PROVEDOR da chave que será cadastrada (OpenRouter
-    // × TypeSafe) — chave, nunca modelo de conversa
+    "app/api/v1/ai/jev/route.ts",
     "app/app/ai/providers/_components/CartaoDoJev.tsx",
     "app/api/v1/ai/credentials/route.ts", // cadastra a chave
     "hooks/ai/useCredentials.ts", // tipo da LINHA de credencial
@@ -174,12 +150,6 @@ describe("só as superfícies de CHAVE pedem a união", () => {
   });
 
   it("ninguém dá outro nome à união (o apelido escaparia da varredura)", () => {
-    // Já aconteceu: `export type Provider = ProvedorComChave` em
-    // provider-validators.ts. Quem importava `Provider` de lá levava a união sem
-    // citar nenhum símbolo acima — e `Provider` em hooks/ai/useCredentials.ts
-    // quer dizer o CONTRÁRIO (só quem conversa).
-    // Três formas: `type X = …`, `export const X = <lista>` (apelido de VALOR,
-    // que um arquivo declarado reexportaria) e `<símbolo> as X`.
     const APELIDO =
       /\btype\s+\w+(?:<[^>]*>)?\s*=[^;]*\b(?:ProvedorComChave|PROVEDORES_COM_CHAVE|IDS_COM_CHAVE|PROVEDORES_DE_DECISAO|IDS_DE_PROVEDOR_DE_DECISAO)\b|\bexport\s+(?:const|let)\s+\w+\s*(?::[^=]+)?=\s*(?:PROVEDORES_COM_CHAVE|IDS_COM_CHAVE|PROVEDORES_DE_DECISAO|IDS_DE_PROVEDOR_DE_DECISAO)\b|\b(?:ProvedorComChave|PROVEDORES_COM_CHAVE|IDS_COM_CHAVE|PROVEDORES_DE_DECISAO|IDS_DE_PROVEDOR_DE_DECISAO)\s+as\s+\w+/;
     // Controle: a régua pega as três formas, e não o `const` local de um card.
@@ -202,9 +172,6 @@ describe("só as superfícies de CHAVE pedem a união", () => {
   });
 
   it("as telas que escolhem modelo de conversa derivam de PROVEDORES", () => {
-    // O passo "Qual você contratou" grava a IA da EMPRESA INTEIRA; o seletor do
-    // agente escolhe o cérebro do atendimento. Os dois derivam da lista de
-    // quem conversa — e o gate da Server Action é o mesmo IDS_DE_PROVEDOR.
     for (const caminho of [
       "app/onboarding/setup-ai/_inteligencia.tsx",
       "app/app/ai/agents/[id]/_components/AgentForm.tsx",

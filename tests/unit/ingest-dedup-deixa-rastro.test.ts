@@ -1,18 +1,3 @@
-/**
- * Dedup na porta de entrada não pode ser invisível.
- *
- * Achado medindo turnos reais (W4): 5 mensagens do cliente produziram 4 jobs e
- * NENHUM registro de dedup. A pergunta "cadê o turno da quinta?" não tinha
- * resposta no log — e essa era a resposta.
- *
- * O `return` no `23505` está certo: reingerir duplicaria a mensagem do cliente.
- * O defeito era sair MUDO, porque aí "dedup legítimo" e "mensagem perdida por
- * outro caminho" produzem exatamente o mesmo silêncio, no lugar mais caro do
- * sistema — a porta de entrada.
- *
- * Este teste guarda as duas metades: o dedup deixa rastro, E o caminho normal
- * (mensagem nova) não polui o log. Alarme que toca sempre é alarme desligado.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -75,14 +60,6 @@ describe("dedup do ingest deixa rastro", () => {
     erro.mockRestore();
   });
 
-  /**
-   * ⚠️ Os casos acima reproduzem a DECISÃO para não subir Supabase — e isso é
-   * uma fraqueza real: se alguém tirar o log do `ingest`, eles continuam verdes
-   * guardando a cópia. Este caso ancora no fonte de verdade.
-   *
-   * Mesmo padrão do controle positivo do mint: sem ler o arquivo real, o resto
-   * do teste descreveria um mundo que deixou de existir.
-   */
   it("o INGEST de verdade não sai mudo no dedup (âncora no fonte)", () => {
     const fonte = readFileSync(
       join(process.cwd(), "lib/waha/ingest.ts"),

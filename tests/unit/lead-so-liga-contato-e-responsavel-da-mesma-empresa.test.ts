@@ -266,9 +266,6 @@ describe("a recusa do gatilho do banco (migration 0403) vira a mesma resposta, n
 });
 
 describe("a recusa da RLS de crm_leads (42501) vira 403, não 500", () => {
-  // `fn_can_view_lead` (migration 0036) devolve false para o `agent` quando o
-  // dono é null no modo 'own' (o "Novo Lead" não manda responsável) ou é um
-  // colega no 'own_and_unassigned'. O Postgres recusa a linha com 42501.
   const recusaDaRls = {
     code: "42501",
     message: 'new row violates row-level security policy for table "crm_leads"',

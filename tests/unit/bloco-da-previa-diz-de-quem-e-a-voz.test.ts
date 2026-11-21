@@ -5,37 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { blocoDoModoDePrevia } from "@/lib/agent-engine/agent/inbound-turn";
 
-/**
- * DE QUEM É A VOZ DO RASCUNHO (#3757).
- *
- * O botão **Sugerir resposta** do Inbox (`POST /api/v1/conversations/[id]/draft-reply`)
- * roda o agente publicado em prévia (`reply-drafts.ts` → `runAgentPreview` com
- * `kind: "assisted"`) e joga o texto na caixa do ATENDENTE HUMANO, que revisa e envia.
- *
- * Até esta correção as duas prévias recebiam o MESMO bloco — o de "MODO PRÉVIA",
- * escrito para o teste do agente. O prompt do agente, porém, é o de atendimento
- * automático: atender, qualificar e PASSAR A VEZ a uma pessoa. Numa conversa já
- * assumida, o modelo obedecia a esse prompt e o rascunho saía na voz do assistente
- * — "vou avisar o atendente e ele já te responde", "um especialista vai te chamar"
- * — em terceira pessoa em relação a quem ia enviar. O atendente descartava a
- * sugestão e escrevia do zero.
- *
- * O que este arquivo prende:
- *
- *   1. `assisted` diz de quem é a voz: primeira pessoa, como o atendente, sem falar
- *      como IA e sem propor passar o atendimento;
- *   2. `sandbox` (o botão "Testar" do agente) NÃO muda — o literal é o de antes,
- *      byte a byte, e é o controle do caso 1: um bloco que servisse aos dois
- *      passaria por metade destes testes sem conservar nada;
- *   3. o `system` de fato recebe o bloco do TIPO da prévia — medido no call site,
- *      porque `runAgentTurn` não é alcançável por unidade (precisa do turno
- *      inteiro) e um bloco certo que ninguém chama é indistinguível de bloco nenhum.
- *
- * O que NÃO se mede aqui: o rascunho gerado por um modelo de verdade (a frase
- * "vou avisar" some ou não com o bloco novo). Isso pede o agente falso do repo com
- * a conversa assumida, e está declarado como não medido no PR.
- */
-
 const RAIZ = process.cwd();
 const INBOUND = path.join(RAIZ, "lib/agent-engine/agent/inbound-turn.ts");
 

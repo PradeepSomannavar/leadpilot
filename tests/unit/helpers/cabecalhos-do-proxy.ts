@@ -1,12 +1,3 @@
-/**
- * Os cabeçalhos de requisição que um Server Component recebe depois do
- * `proxy.ts`, montados como o Next os monta: só os nomes listados em
- * `x-middleware-override-headers`, cada um com o valor de
- * `x-middleware-request-<nome>`. O que o proxy gravou na requisição DEPOIS do
- * `NextResponse.next` não está nessas duas listas e não chega.
- *
- * Quem chama mocka `@supabase/ssr` (o proxy valida a sessão).
- */
 export async function cabecalhosQueOProxyEntrega(
   url: string,
   doNavegador?: Record<string, string>,

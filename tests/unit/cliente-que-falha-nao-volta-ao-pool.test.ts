@@ -1,28 +1,3 @@
-/**
- * #2506 — um cliente que falha DENTRO da transação não pode voltar ao pool sem erro.
- *
- * Com o #2501 `createPool` ganhou `query_timeout` de 60s. No caminho `pool.query`
- * a consulta que estoura devolve o cliente com `release(err)` e o pg-pool o
- * descarta (`_release` com erro → `_remove`, pg-pool 3.14.0). Nos call sites que
- * fazem `pool.connect()` e controlam a transação à mão, o `finally` chamava
- * `client.release()` SEM erro — e o pg 8.23, fora do modo pipeline, rejeita a
- * promessa do timeout sem destruir o socket. O cliente voltava ao pool com a
- * transação antiga de pé e era reemprestado nela pelo próximo dono.
- *
- * O que este arquivo mede, com cliente FALSO (`query` que rejeita + `release`
- * espio), nos 6 call sites dos 5 arquivos da issue:
- *   (a) consulta que rejeita dentro da transação → `release` chamado COM erro;
- *   (b) caminho feliz → `release` chamado SEM erro (nada muda para quem não falhou);
- *   (c) o erro continua subindo — o rollback não o engole.
- *
- * Nasce VERMELHO: sem o `release(erroNaTransacao)` dos 5 arquivos, (a) reprova em
- * todos os caminhos (é a sabotagem que prova o contra-experimento).
- *
- * O QUE NÃO É MEDIDO AQUI (declarado também no PR): o reuso real de socket contra
- * Postgres de produção. Não há Postgres desta máquina — o lado "cliente com erro
- * é descartado em vez de reemprestado" é a semântica do próprio pg-pool
- * (`release(err)` → `_remove`) e a medição da issue em VPS com Postgres 17.
- */
 import type pg from 'pg';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,11 +40,6 @@ interface ClienteFalso {
   release: ReturnType<typeof vi.fn>;
 }
 
-/**
- * Cliente fake: `query` rejeita em `falhaEm` (substring minúscula do SQL — a
- * consulta que "estoura o timeout"), devolve `linhas` para o resto e `rowCount: 1`
- * por default; `release` é espio, é por ele que se mede o desfecho.
- */
 function clienteFalso(falhaEm?: string, linhas: Array<[string, unknown[]]> = []): ClienteFalso {
   return {
     query: vi.fn(async (sql: string) => {
@@ -110,10 +80,6 @@ function comandosDaTransacao(cliente: ClienteFalso): string[] {
 beforeEach(() => {
   vi.clearAllMocks();
 });
-
-// ---------------------------------------------------------------------------
-// lib/agent-engine/queue/queue.ts — claim e conclusão de job
-// ---------------------------------------------------------------------------
 
 describe('#2506 · queue.ts (claimJobs e completeJob)', () => {
   it('claimJobs: o advisory lock que rejeita solta o cliente COM erro e o erro sobe', async () => {
@@ -165,10 +131,6 @@ describe('#2506 · queue.ts (claimJobs e completeJob)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// lib/agent-engine/guardrails/before-send.ts — lock por número + envio
-// ---------------------------------------------------------------------------
-
 function argsDoTurno(pool: pg.Pool, extras: Partial<RunBeforeSendArgs> = {}): RunBeforeSendArgs {
   return {
     pool,
@@ -215,10 +177,6 @@ describe('#2506 · before-send.ts (lock por número + envio)', () => {
     liberouSemErro(cliente);
   });
 });
-
-// ---------------------------------------------------------------------------
-// lib/agent-engine/cron/scheduler.ts — transação do disparo do cron
-// ---------------------------------------------------------------------------
 
 const LOG: Logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const CFG: CronTickConfig = {
@@ -278,10 +236,6 @@ describe('#2506 · cron/scheduler.ts (fireOneDue)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// lib/agent-engine/agent/playbook-seed.ts — seed da camada platform
-// ---------------------------------------------------------------------------
-
 describe('#2506 · playbook-seed.ts (seedPlatformPlaybook)', () => {
   it('o lock que rejeita solta o cliente COM erro e o erro sobe', async () => {
     const cliente = clienteFalso('pg_advisory_xact_lock');
@@ -304,10 +258,6 @@ describe('#2506 · playbook-seed.ts (seedPlatformPlaybook)', () => {
     liberouSemErro(cliente);
   });
 });
-
-// ---------------------------------------------------------------------------
-// app/api/v1/ai/cases/[id]/reply/route.ts — transição + enqueue no mesmo commit
-// ---------------------------------------------------------------------------
 
 const ORG_ID = '22222222-2222-4222-8222-222222222222';
 const USER_ID = '11111111-1111-4111-8111-111111111111';

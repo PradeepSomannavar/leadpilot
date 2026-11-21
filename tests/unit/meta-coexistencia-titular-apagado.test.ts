@@ -1,26 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Coexistência: o contato apagado a pedido (LGPD, `fn_titular_apagado_a_pedido`)
- * NÃO volta pela agenda do app WhatsApp Business.
- *
- * O importador de histórico já pergunta à função antes de importar
- * (`lib/channels/historico/rodada.ts`). A sincronização de contatos
- * (`smb_app_state_sync` → `ingestMetaAppContactSync`) não perguntava: a
- * anonimização ZERA o telefone do cadastro (`phone_number = null`,
- * migration 0280/0370/0497), `encontrarContatoPorTelefone` não acha a ficha por
- * nenhuma variante do número, e `fn_upsert_wa_contact` — que casa contato só por
- * `phone_number`/`wa_lid` — INSERE uma ficha nova com o número e o nome da agenda.
- * O titular que pediu para ser apagado volta ao cadastro com nome.
- *
- * É o defeito que este arquivo mede. `encontrarContatoPorTelefone` devolve `null`
- * aqui de propósito: é o que ele devolve para um contato anonimizado.
- *
- * A régua é a do importador de histórico: `true` ⇒ `ignored`; erro ou resposta
- * que não é booleano ⇒ `failed` (falha fechada, não cria na dúvida).
- */
-
 const estado = vi.hoisted(() => ({
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
   apagado: { data: false, error: null } as { data: unknown; error: { message: string } | null },
@@ -86,10 +66,6 @@ const CONTATO_DA_AGENDA: AppContactSyncEvent = {
 
 const DONO = { organizationId: "org-1" } as never;
 
-/**
- * A recriação É o defeito, então esta asserção vem antes do desfecho: no
- * vermelho a mensagem diz "criou", não "devolveu outro status".
- */
 const naoCriouContato = () =>
   expect(estado.rpcs.filter((r) => r.name === "fn_upsert_wa_contact")).toEqual([]);
 

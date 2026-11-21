@@ -1,21 +1,3 @@
-/**
- * O `/healthz` DO WORKER ENXERGA O DRAIN DA IA PARADO (#2505).
- *
- * ─── O caso real ────────────────────────────────────────────────────────────
- *
- * O drain do `ai_agent.dispatch_requested` ficou DOIS DIAS esperando uma
- * consulta que nunca voltou (#2501): o `/healthz` dizia `ok`, e os eventos se
- * acumulavam com `attempts=0`. O conserto da causa foi o #2501; o que se mede
- * aqui é a VISIBILIDADE — o carimbo do último tick e o 503 depois do limite.
- *
- * ⚠️ O SERVIDOR É O DE PRODUÇÃO (`./healthz`), numa porta efêmera, e o laço é o
- * de produção (`runDrainLoop`) contra um pool de mentira. O caso ⭐ trava o tick
- * com uma promessa que NUNCA resolve — o formato exato do incidente — e prova,
- * pela porta de verdade, que a resposta vira 503 depois do limite.
- *
- * `metricsSnapshot`/`sessionHealthMetrics` são dublados: o alvo aqui é o laço,
- * e um banco fake para as duas consultas deles só acrescentaria ruído.
- */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type http from "node:http";
 import type pg from "pg";
@@ -85,9 +67,6 @@ describe("laço do drain × /healthz (#2505)", () => {
     const abort = new AbortController();
     const loop = runDrainLoop(poolOcioso(), KNOBS, log, abort.signal);
 
-    // ESPERA MAIOR QUE O LIMITE (400ms) de propósito: com o laço girando, cada
-    // volta RE-CARIMBA; se o carimbo só fosse gravado no começo, esta espera
-    // sozinha já teria virado o limite — é o que pega o esquecimento do stamp.
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     const res = await fetch(url);

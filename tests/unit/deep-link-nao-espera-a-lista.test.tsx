@@ -2,38 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O DEEP-LINK NÃO ESPERA A LISTA DE CONVERSAS.
- *
- * ## O defeito, medido no CI (run 34226618108, `e2e-parte (3)`)
- *
- * `encerramento-atendimento` abre `/app/inbox/<id>` de uma conversa **fechada**
- * e espera a Memória do contato. Conversa fechada não aparece em nenhuma aba da
- * Fila, então a busca única por id é a ÚNICA fonte do objeto — e ela só saía
- * depois de a lista assentar DUAS vezes (a `queryKey` muda quando
- * `useAutomaticoAtivo` responde, e `isLoading` volta a ser verdadeiro na chave
- * nova). O waterfall do trace, em série:
- *
- *   conversations?comando=aguardando            1091ms
- *   conversations?comando=aguardando,automatico  896ms
- *   conversations/<id>                           565ms
- *   contacts/<id>/crm-summary                 (>1034ms)
- *
- * O painel do contato começava a carregar ~4,7s depois da navegação. A tela
- * mostrava a coisa certa — o screenshot de falha já traz "Histórico encerrado" —
- * só que ~0,1–0,6s depois do prazo da asserção. Vermelho por latência, e a
- * latência era estrutural, não do teste.
- *
- * ## Por que este teste e não uma leitura do fonte
- *
- * O que precisa continuar valendo é COMPORTAMENTO: com a lista ainda no ar, a
- * conversa do deep-link já tem objeto e o painel do contato já pode carregar.
- * Um teste que procurasse `!listQ.isLoading` no arquivo aprovaria qualquer outra
- * forma de reintroduzir a espera (um `enabled` novo, um `useEffect` que segura).
- * Aqui a lista NUNCA responde: se a busca única voltar a depender dela, o
- * painel fica sem conversa e o caso reprova.
- */
-
 const { ORG, CONVERSA, OUTRA_CONVERSA, CONVERSA_ROW } = vi.hoisted(() => {
   const ORG = "00000000-0000-4000-8000-0000000000aa";
   const CONVERSA = "00000000-0000-4000-8000-0000000000cc";
@@ -64,9 +32,6 @@ const { ORG, CONVERSA, OUTRA_CONVERSA, CONVERSA_ROW } = vi.hoisted(() => {
 });
 
 const get = vi.fn(async (bruta?: string): Promise<unknown> => {
-  // `?? ""` porque sob concorrência de CPU um hook fora do escopo deste teste
-  // chegou a chamar o cliente já desmontado, sem URL. Coagir é melhor que
-  // estourar: o caso mede QUEM foi pedido, e uma chamada sem URL não é pedido.
   const url = bruta ?? "";
   if (url.startsWith("/api/v1/conversations?")) {
     // A lista NUNCA responde, de propósito: era ela que o gate esperava.
@@ -157,16 +122,6 @@ describe("deep-link para conversa fora do filtro", () => {
     await waitFor(() =>
       expect(get.mock.calls.map((c) => c[0])).toContain(`/api/v1/conversations/${CONVERSA}`),
     );
-    // O controle: a lista continua no ar — e nunca responde (o mock a deixa em
-    // voo para sempre). Sem ele, este caso passaria também num mundo em que a
-    // busca única espera — bastaria a lista ter respondido.
-    //
-    // `waitFor` desde o #2365: a Fila (aba padrão) só PEDE a lista depois de
-    // saber se a org tem automático. É o conserto do GET duplo, e ele não toca
-    // na busca única, que sai em paralelo com a pergunta do automático. O que
-    // este controle afirma segue o mesmo: existe um GET da lista, e ele nunca
-    // volta — quem separa os dois mundos é a asserção acima, que só passa
-    // porque a conversa por id saiu SEM a lista ter respondido.
     await waitFor(() =>
       expect(get.mock.calls.some((c) => (c[0] ?? "").startsWith("/api/v1/conversations?"))).toBe(
         true,

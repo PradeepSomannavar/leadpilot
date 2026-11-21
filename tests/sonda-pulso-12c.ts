@@ -1,24 +1,3 @@
-/**
- * `12.c` — a aba que AGE não pode pulsar (verificação do fix do eco local).
- *
- * Três pernas, porque duas deixavam passar verde vácuo:
- *
- *  1. o card MUDOU de coluna — contar zero pulsos num arrasto que não aconteceu
- *     não prova nada (o `@QAVivo` já tinha derivado esta);
- *  2. a própria aba NÃO teve início de animação de pulso;
- *  3. a ação produziu DUAS escritas na linha — sem isto o defeito nem é
- *     exercitado, e o verde seria sobre um caso que não ocorreu. A segunda
- *     escrita é o carimbo de `last_activity_at` da atividade `stage_changed`
- *     (Wave 3), que chega ~112ms depois e era exatamente quem fazia a aba
- *     piscar. Detectada comparando o `updated_at` que ficou no lead com o
- *     `created_at` da atividade: a segunda escrita é a única posterior a ela.
- *
- * O alvo é escolhido DENTRO do pipeline do CRM Vivo e fora do último estágio:
- * `position` empata entre pipelines, então "o primeiro estágio" global é
- * sorteio — e um estágio vazio derruba a sonda por motivo que não é o dela.
- *
- * Run: E2E_PORT=3020 npx tsx tests/sonda-pulso-12c.ts
- */
 import * as fs from "node:fs";
 
 import { chromium } from "@playwright/test";
@@ -54,10 +33,6 @@ async function main(): Promise<void> {
     .order("position", { ascending: true });
   if (!stages || stages.length < 2) throw new Error("pipeline sem estágios suficientes");
 
-  // O estágio MAIS À ESQUERDA que tenha lead, não um sorteado entre os que têm
-  // destino: coluna à direita pode nascer fora da viewport, e aí o arrasto por
-  // teclado simplesmente não acontece — a sonda estoura no `waitForResponse` e
-  // o erro não diz nada sobre o pulso. Sem `order`, o `.limit(1)` era loteria.
   const { data: candidatos } = await admin
     .from("crm_leads")
     .select("id, title, stage_id, updated_at")
@@ -123,23 +98,6 @@ async function main(): Promise<void> {
     .eq("id", lead.id)
     .maybeSingle();
 
-  // A SEGUNDA escrita é o carimbo de `last_activity_at` que o INSERT da
-  // atividade `stage_changed` dispara (`trg_update_last_activity_at` → UPDATE no
-  // lead → `trg_crm_leads_updated_at`). Ela acontece DEPOIS da atividade; a
-  // primeira (o UPDATE do próprio move) acontece ANTES. Então quem separa uma
-  // escrita de duas é o `updated_at` do lead contra o `created_at` da atividade.
-  //
-  // ⚠️ Esta sonda comparava o `updated_at` que a ROTA devolveu com o que ficou no
-  // banco. Isso deixou de medir qualquer coisa quando o #919 passou a reler o
-  // lead DEPOIS de gravar a atividade: os dois valores passaram a ser o mesmo
-  // por construção, e a sonda diria "só uma escrita" — INCONCLUSIVO — num
-  // arrasto que continua produzindo duas. Comparar contra o que o CLIENTE mandou
-  // também não serve: uma escrita só já muda o `updated_at`, então a pergunta
-  // "mudou em relação ao enviado?" responde SIM com uma escrita e com duas.
-  //
-  // O corte é o `updated_at` de ANTES do arrasto, e não o relógio deste
-  // processo: os dois relógios divergem, e a atividade é carimbada pelo
-  // Postgres.
   const { data: atividade } = await admin
     .from("crm_lead_activities")
     .select("created_at")

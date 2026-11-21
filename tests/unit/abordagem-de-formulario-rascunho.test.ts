@@ -1,13 +1,3 @@
-/**
- * O RASCUNHO GUARDADO ENTRE OS DADOS (B1). A prévia que a pessoa revisou vai
- * para o modelo como CONTEÚDO — dentro da cerca de nonce, nunca como ordem — e
- * com TETO PRÓPRIO: 1200 caracteres (uma mensagem de WhatsApp revisada cabe),
- * contra os 500 dos outros campos. Acima disso ela é descartada INTEIRA em vez
- * de truncada: rascunho cortado no meio ensina o modelo a escrever cortado.
- *
- * 500 num rascunho de 800 era o defeito silencioso: o campo existia, chegava
- * mutilado e ninguém veria — o modelo só escreveria pior.
- */
 import { describe, expect, it } from "vitest";
 import { blocoDeModo, formatarDados } from "@/lib/agent-engine/agent/abordagem-de-formulario";
 import { montarDadosDeAbordagem } from "@/lib/prospecting/estrategia-site";

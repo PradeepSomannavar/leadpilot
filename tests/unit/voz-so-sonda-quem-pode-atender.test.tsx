@@ -1,18 +1,3 @@
-/**
- * A sessão de chamada de voz mora no shell autenticado INTEIRO
- * (`app/app/layout.tsx` envolve tudo em `<VoiceCallProvider>`), então o que ela
- * faz no boot ela faz em toda tela, para todo mundo.
- *
- * O defeito medido: `GET /api/v1/voice/calls/history` pede `agent`, e um
- * acompanhamento administrativo somente-leitura é rebaixado a `viewer` por
- * `resolveActiveOrg`. Resultado — dois 403 por navegação em
- * `tests/e2e/suporte-temporario.spec.ts:190`, engolidos por um `.catch` vazio:
- * invisíveis na tela, fatais no gate.
- *
- * O que este arquivo guarda é COMPORTAMENTO, não a presença do `usePermission`:
- * ele monta o hook dentro do `AuthProvider` de verdade, com o papel de verdade,
- * e mede se a sondagem e a assinatura de realtime ACONTECERAM.
- */
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -130,9 +115,6 @@ describe("a sessão de chamada de voz só existe para quem pode atender", () => 
   });
 
   it("administrador de plataforma DENTRO de um acompanhamento não escapa pelo bypass", async () => {
-    // `usePermission` devolve `true` de saída para platform admin — mas só
-    // `!user.support`. Se essa condição sumisse, o super-admin voltaria a sondar
-    // dentro de um acompanhamento somente-leitura, que é o caso do e2e.
     const base = usuario({
       id: "33333333-3333-4333-8333-333333333333",
       organization_id: ORG,

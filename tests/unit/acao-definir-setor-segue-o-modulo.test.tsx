@@ -1,11 +1,3 @@
-/**
- * A ação "Definir o setor da conversa" (#3881) segue o módulo opcional Setores,
- * como a opção "Atendimento" do Iniciar fluxo segue o dela
- * (`acao-iniciar-fluxo-segue-o-modulo.test.tsx`): desligado na instalação — o
- * padrão, doc 213 —, nem o seletor "Adicionar ação" nem a paleta do canvas a
- * oferecem. Numa regra que JÁ a grava, a caixa continua na tela: o que está
- * salvo não some.
- */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

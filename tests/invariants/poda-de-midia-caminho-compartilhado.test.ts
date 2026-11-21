@@ -1,14 +1,3 @@
-/**
- * A poda de mídia (migration 0432) NÃO apaga arquivo que outra mensagem ainda usa.
- *
- * A foto de catálogo tem caminho FIXO por conversa e é reaproveitada a cada
- * reenvio (`lib/agent-engine/agent/fotos-do-produto.ts`): a mesma foto enviada
- * há 100 e há 10 dias é UM arquivo só. Sem a guarda, a mensagem vencida levava
- * o arquivo para a fila e a de 10 dias ficava apontando para nada.
- *
- * Arquivo à parte de `poda-de-midia.test.ts` porque `tests/invariants/**` é
- * congelado: invariante novo entra em arquivo novo.
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";

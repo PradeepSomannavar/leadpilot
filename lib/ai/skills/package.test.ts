@@ -62,9 +62,6 @@ Apresente-se e pergunte sobre a agenda.`;
     if (!out.ok) expect(out.error.code).toBe('skill_md_missing');
   });
 
-  // #4458: o formato que o ecossistema publica (blader/humanizer e a maioria das
-  // skills de frontmatter solto) NÃO traz matcher. Sem matcher a skill não entra
-  // por palavra no turno — ela só roda quando o roteiro a puxa pelo nome.
   it('#4458: SKILL.md sem matcher (formato do ecossistema) importa, com matcher vazio', () => {
     const semMatcher = `---
 name: reescreve-prosa
@@ -219,9 +216,6 @@ corpo`;
     if (out.ok) expect(out.pkg.files.map((f) => f.path)).toEqual(['assets/capa do produto.png']);
   });
 
-  // #4203: o "Download ZIP" do GitHub embrulha tudo num diretório de topo. O
-  // SKILL.md está na raiz DESSE diretório, não na raiz do zip — e o parser
-  // respondia "precisa de um arquivo SKILL.md na raiz", que era falso.
   it('pacote embrulhado num diretório de topo (humanizer-main/SKILL.md) é aceito', () => {
     const out = parseSkillPackage(
       makeZip({
@@ -232,9 +226,6 @@ corpo`;
     expect(out.ok).toBe(true);
     if (out.ok) {
       expect(out.pkg.name).toBe('frete-gratis');
-      // O caminho no manifest é o DA SKILL, não o do embrulho: a chave no
-      // Storage é {org}/{nome}/{versão}/{caminho} e não pode carregar o nome
-      // que o GitHub deu ao diretório na hora do download.
       expect(out.pkg.files.map((f) => f.path)).toEqual(['references/tabela.md']);
       expect(out.pkg.files[0]?.entry.kind).toBe('reference');
     }

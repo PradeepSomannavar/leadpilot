@@ -1,25 +1,3 @@
-/**
- * O EXPURGO DO REGISTRO DE ENTREGA TEM PISO E TEM LIMITE — migration 0292.
- *
- * ## O que este arquivo mede que o estático não mede
- *
- * `tests/unit/retencao-todo-piso-tem-dono.test.ts` casa o par do TypeScript com
- * o TEXTO `greatest(coalesce(p_retencao_dias, 180), 30)` dentro do corpo da
- * função no `baseline.sql`. É prova de SÍMBOLO: ela não distingue um piso que
- * está escrito de um piso que está escrito e IGNORADO — bastaria usar
- * `p_retencao_dias` cru na cláusula `where` logo abaixo para o texto continuar
- * lá e o piso não valer para nada.
- *
- * Aqui a função REAL roda contra linhas REAIS, e o que se mede é quem sobrou.
- *
- * ## Por que o piso desta tabela é o mais baixo dos seis (30, e não 90)
- *
- * Os 90 dias da auditoria e da passagem existem para o knob não virar apagador
- * de RASTRO LEGAL. Aqui o rastro é operacional e a linha não guarda texto
- * nenhum (só um resumo criptográfico do corpo): o que o piso protege é o
- * incidente em apuração — "por que a equipe não foi avisada na semana passada?"
- * é pergunta de dias, e um mês é o mínimo em que ela ainda se faz.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
@@ -42,13 +20,6 @@ function quantasRestam(): number {
   );
 }
 
-/**
- * Repõe a semente: N linhas com a idade pedida.
- *
- * A `unique (organization_id, case_id, destino)` obriga um DESTINO distinto por
- * linha — é a mesma chave que dá a idempotência do envio, e semear com destino
- * repetido faria `generate_series` estourar `23505` em vez de medir retenção.
- */
 function semear(quantas: number, idadeDias: number): void {
   sql(`
     delete from public.entregas_de_aviso_de_caso where organization_id = '${ORG}';
@@ -101,9 +72,6 @@ describe("0292 — fn_expurgar_avisos_de_caso_vencidos", () => {
 
   it("O PISO VALE PARA QUEM CHAMA: pedir 1 dia não apaga o que tem 10", () => {
     semear(2, 10);
-    // 10 dias já passou de 1 e não passou de 30 — com o piso ignorado, as duas
-    // sairiam. É a única medição que distingue "o piso está escrito" de "o piso
-    // está em vigor", e ela vale para QUALQUER chamador, inclusive um `psql`.
     expect(
       valor(`select public.fn_expurgar_avisos_de_caso_vencidos(1, 1000)`),
       "o piso de 30 dias foi ignorado — o knob do operador virou apagador de rastro recente",
@@ -113,9 +81,6 @@ describe("0292 — fn_expurgar_avisos_de_caso_vencidos", () => {
 
   it("O LOTE É RESPEITADO: 5 vencidas com limite 2 apagam 2", () => {
     semear(5, 400);
-    // O cron chama em lotes para o lock não ser sentido por quem está usando o
-    // sistema. Um `limit` decorativo apagaria as cinco de uma vez e o laço do
-    // cron nunca saberia — o tempo de lock cresce com o backlog.
     expect(valor(`select public.fn_expurgar_avisos_de_caso_vencidos(180, 2)`)).toBe(2);
     expect(quantasRestam()).toBe(3);
   });

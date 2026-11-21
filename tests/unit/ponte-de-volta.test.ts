@@ -4,15 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import { respostaDePonte } from "@/lib/auth/ponte-de-volta";
 
-/**
- * A PONTE DE VOLTA — o documento same-origin que fecha uma navegação de OAuth.
- *
- * O que este arquivo prende é o CONTRATO do documento, que é o que faz o cookie
- * `sameSite: "strict"` voltar a viajar: 200 sem `Location` (um 302 continuaria a
- * cadeia cross-site do provedor), destino no script, hash do CSP batendo com o
- * script entregue e nenhum valor de fora entrando como HTML.
- */
-
 function scriptDe(html: string): string {
   return html.match(/<script>(.*?)<\/script>/)![1]!;
 }
@@ -53,18 +44,12 @@ describe("a ponte de volta", () => {
     expect(html).not.toContain("<b>");
     expect(html).toContain("Marca &lt;b&gt;&amp; Cia&lt;/b&gt;");
     expect(html).toContain("Voltando &amp; voltando");
-    // Dentro do `<script>` entidade HTML NÃO é decodificada: o valor do literal é
-    // o destino cru, com as aspas fechadas pelo `JSON.stringify` e o `<` fora do
-    // `<script>` pelo escape Unicode.
     expect(scriptDe(html)).toBe(
       'window.location.replace("/app/a\\">\\u003cimg src=x onerror=1>");',
     );
   });
 
   it("destino com `</script>` não fecha o script: um só, e o hash continua valendo", async () => {
-    // O destino desta ponte vem de um `next` de URL filtrado por `safeNext`, que
-    // barra o ESQUEMA e não sanitiza o conteúdo — `</script><script>…` é caminho
-    // relativo-na-raiz válido para ele.
     const sujo = "/app/</script><script>alert(1)</script>";
     const res = respostaDePonte(sujo, "Central de Teste", "Voltando para o sistema…");
     const html = await res.text();

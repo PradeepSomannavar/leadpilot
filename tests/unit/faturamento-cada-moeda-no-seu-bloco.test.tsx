@@ -2,20 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * NO FATURAMENTO, CADA MOEDA TEM O SEU BLOCO — NUNCA UMA SOMA ENTRE MOEDAS (#1531).
- *
- * A tela escrevia todo número do relatório em "BRL" fixo. Com R$ 150,00 e
- * 200,00 € no período, os cartões diziam "R$ 350,00": um valor que não existe
- * em moeda nenhuma, com cara de verdade. Desde a migration 0444 o relatório
- * devolve os mesmos totais separados em `por_moeda`, e a tela desenha um
- * bloco por moeda.
- *
- * Dois casos daqui são VERDES também na main, de propósito: com uma moeda só
- * em real (e no período vazio), a tela tem de continuar exatamente como era.
- * Os outros quatro são o defeito, e vermelham contra o código anterior.
- */
-
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));

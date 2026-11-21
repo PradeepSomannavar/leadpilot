@@ -1,22 +1,3 @@
-/**
- * "Últimas compras" do contato (issue #3179).
- *
- * A pergunta que a seção responde é a mais comum do atendimento numa agência de
- * viagens — "para onde esse cliente já foi?" — e o produto não a respondia: era
- * preciso abrir o funil e procurar os negócios GANHOS. Estes casos fixam as
- * propriedades que fazem a seção existir sem mentir:
- *
- *  1. **Compra é negócio GANHO** (`status='won'`), em TODOS os funis, ordenada
- *     pela data do ganho. Em andamento ou perdido NÃO entra — a lista inteira
- *     mentiria se entrasse.
- *  2. **Os campos escolhidos pela organização** aparecem na linha, lidos dos
- *     campos personalizados do negócio; SEM escolha salva, o padrão (data,
- *     título, valor) — e nada de travessão no lugar de campo vazio.
- *  3. **O atalho é a ROTA ESTÁVEL** `/app/leads/<id>` (lição do #3062), nunca a
- *     URL do quadro montada à mão.
- *  4. **A seção aparece nos DOIS lugares** — painel do Inbox e ficha — e some
- *     quando o contato não tem compra ganha (nunca vira bloco vazio).
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -219,11 +200,6 @@ describe("a seção desenhada", () => {
     expect(screen.getByTestId("ultimas-compras").textContent).toMatch(/I couldn't read the purchases/);
   });
 });
-
-/* ------------------------------------------------------------------ *
- * Os DOIS pontos de montagem: painel do Inbox e ficha do contato.
- * A lista entra pelo DUBLÊ da rota (`apiClient.get`), sem subir banco.
- * ------------------------------------------------------------------ */
 
 const CONTACT_ID = "c0000000-0000-4000-8000-000000000001";
 

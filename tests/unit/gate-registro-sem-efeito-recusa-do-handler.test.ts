@@ -1,19 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-/**
- * A RÉGUA DO TRAÇO É A MESMA DO GATE `registro_sem_efeito` (#4342).
- *
- * O gate não pergunta "a chamada lançou exceção?": pergunta "esta escrita
- * PRODUZIU EFEITO?", lendo o predicado único que a ponte das tools alimenta
- * (`lib/ai/runtime/efeito-das-escritas.ts`). Então a ponte — o único ponto que
- * decide o `success` do audit — é quem tem de reconhecer a recusa
- * `{ erro, mensagem }`. Se ela não reconhece, a recusa vira `produziu_efeito` e
- * o gate libera a fala que diz "já registrei".
- *
- * Mesmo caminho para a rota MCP externa (`lib/mcp/server.ts`) e para o traço
- * (`lib/agent-engine/agent/traco-do-turno.ts`): `lib/mcp/desfecho-da-chamada.ts`.
- */
 const auditSpy = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: (e: unknown) => auditSpy(e) }));
 

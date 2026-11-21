@@ -1,21 +1,3 @@
-/**
- * #3813 — "QUANDO O CONTATO TIVER HORÁRIO MARCADO": a escolha, a decisão e a
- * guarda.
- *
- * ═══ O defeito medido na main ═══
- *
- * A proteção de agenda adia TODO envio automático de quem tem compromisso
- * `pending`/`confirmed` (`lib/agenda/protecao-followup.ts:26`), sem escolha por
- * regra nem por fluxo — e um horário daqui a três meses já segura. Este arquivo
- * prova as três respostas e, principalmente, que a PADRÃO não mudou.
- *
- * ═══ O que este arquivo NÃO dubla ═══
- *
- * `protecaoAgendaSupabase` e a guarda (`assertAgendaEffectSupabase`) rodam DE
- * VERDADE sobre um cliente falso: o que se mede é a decisão de quem consome a
- * leitura, não que uma função foi chamada. Dublar a guarda provaria só que a
- * escolha atravessa um `if`.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
@@ -51,12 +33,6 @@ const PROTECAO_ADIADA: ProtecaoAgenda = {
   reavaliar_em: "2027-01-31T12:00:00.000Z",
 };
 
-/**
- * Cliente falso do PostgREST: cada tabela devolve a página que o caso precisa.
- * A paginação por keyset de `protecaoAgendaSupabase` só termina com página
- * VAZIA (o comentário do módulo explica por que), então depois do primeiro
- * `gt(...)` a tabela responde vazia — senão a leitura gira para sempre.
- */
 function bancoFalso(opcoes: {
   compromissos?: Record<string, unknown>[];
   settings?: unknown;
@@ -104,9 +80,6 @@ function bancoFalso(opcoes: {
 
 describe("#3813 — a decisão, sem banco", () => {
   it("padrão (`adiar`) conserva o adiamento de hoje: mesmo motivo, mesmo instante", () => {
-    // Anti-regressão: é a asserção que JÁ passa na main. Se o padrão mudasse,
-    // toda regra que nunca configurou nada passaria a enviar durante o
-    // atendimento — o oposto do que a proteção existe para fazer.
     expect(decidirNoEnvio(PROTECAO_ADIADA, ESCOLHA_PADRAO)).toEqual({
       acao: "adiar",
       motivo: "agendado",

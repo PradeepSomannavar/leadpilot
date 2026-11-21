@@ -1,9 +1,3 @@
-/**
- * QA VISUAL DO LOTE 12 — ETIQUETAS (#955) e RADAR (#941, #907).
- *
- * A tela de Configurações › Tags foi para o lote SEM NINGUÉM TER CLICADO nos
- * botões uma vez (J24 do mapa de jornadas). Aqui ela é clicada.
- */
 import { test } from "./helpers/test";
 import { randomInt } from "node:crypto";
 
@@ -280,7 +274,6 @@ test.describe("Lote 12 — #955 o vocabulário de etiquetas", () => {
   });
 });
 
-// ════════════════════════════════════════════════════════════════════════════
 test.describe("Lote 12 — #941 radar sem funil arquivado e #907 o nome escolhido", () => {
   test.describe.configure({ timeout: 420_000 });
 

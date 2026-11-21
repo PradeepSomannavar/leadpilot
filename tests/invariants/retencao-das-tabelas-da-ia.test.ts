@@ -2,19 +2,6 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * A PODA DAS TABELAS APPEND-ONLY DA IA CONTRA UM POSTGRES DE VERDADE (0587).
- *
- * O risco do conserto é apagar o que ainda tem leitor. As regras que impedem
- * isso só existem no SQL — o último checkpoint de cada fronteira, o checkpoint
- * que um job vivo vai ler, o último envio de cada número, a janela do
- * anti-repetição, o piso no corpo e o privilégio de quem chama —, então só um
- * Postgres com o MESMO `baseline.sql` do kit as mede.
- *
- * Banco novo por arquivo (`tests/db/banco-limpo-por-arquivo.ts`): as funções
- * não têm seletor de organização, e é isso que deixa as contagens exatas aqui.
- */
-
 const ORG = "05870587-0000-4000-8000-000000000001";
 const CONTATO = "05870587-0000-4000-8000-000000000002";
 const CONTATO_2 = "05870587-0000-4000-8000-000000000003";

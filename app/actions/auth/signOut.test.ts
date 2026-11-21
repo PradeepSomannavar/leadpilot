@@ -1,14 +1,3 @@
-/**
- * "SAIR" DESCONECTA TODOS OS APARELHOS — E OS AVISOS VÃO JUNTO.
- *
- * `supabase.auth.signOut()` sem `scope` é `global` no auth-js: a sessão cai em
- * todos os aparelhos da pessoa. Até aqui só a inscrição de push do aparelho que
- * clicou "Sair" era apagada (pelo cliente), e um aparelho já deslogado seguia
- * recebendo push da empresa — medido pela tela na prova do #3113.
- *
- * O dublê do admin devolve as linhas no tipo de produção (`Row` de
- * `push_subscriptions`): é o formato que o código lê para auditar por organização.
- */
 import { AuthSessionMissingError, GoTrueClient, type User } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

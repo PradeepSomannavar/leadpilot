@@ -1,30 +1,3 @@
-/**
- * O RODÍZIO DO SYNC CONTINUA GIRANDO — SEM CARIMBAR A CONEXÃO (#3695).
- *
- * ─── O que este arquivo mede ────────────────────────────────────────────────
- *
- * A rodada de `agenda-google-sync` lê 25 conexões por minuto. O rodízio ERA o
- * `updated_at` da própria conexão: a rodada carimbava a coluna em toda conexão
- * do lote, sincronizando ou não, e lia `order=updated_at.asc` — o carimbo
- * empurrava a linha para o fim da fila. Numa instalação ociosa isso é um UPDATE
- * por conexão por minuto, para sempre, e o único valor que muda é o `updated_at`
- * (WAL, tupla morta, IO) — é o que a #3695 mediu em produção.
- *
- * O carimbo saiu; o rodízio NÃO podia sair junto. Então o que se prova aqui, com
- * banco de mentira e relógio injetado (nada dorme):
- *
- *   1. com mais conexões do que o lote, duas rodadas seguidas leem conjuntos
- *      DIFERENTES — o rodízio existe;
- *   2. em algumas rodadas TODA conexão foi lida — ninguém fica de fora para
- *      sempre (era o risco declarado de trocar o cursor por um critério fixo);
- *   3. quando nada é lido, NENHUMA linha de `calendar_connections` é escrita;
- *   4. quando uma agenda é lida de verdade, `last_sync_at` continua sendo
- *      gravado — a rodada não virou "nunca escreve".
- *
- * O banco falso APLICA `order`/`range`/`limit` sobre a lista, como o servidor
- * faria: um fake que devolvesse sempre o começo da lista faria os casos 1 e 2
- * passarem nos dois mundos.
- */
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -89,11 +62,6 @@ function agenda(conexaoId: string): Calendario {
   };
 }
 
-/**
- * Banco falso que respeita `order`, `range` e `limit` na tabela de conexões, e
- * registra toda escrita. `paginas` guarda os ids devolvidos por leitura, na
- * ordem das rodadas — é sobre isso que o rodízio é medido.
- */
 function dbFalso(programa: {
   conexoes: Conexao[];
   /** `null` = a contagem falhou (o PostgREST devolve `count: null`). */

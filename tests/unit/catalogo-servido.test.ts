@@ -1,19 +1,3 @@
-/**
- * A tela do humano só existe se as duas metades do catálogo se encontrarem.
- *
- * Metade A: os handlers (`lib/mcp/tools/index.ts`) — o que o servidor sabe
- * executar. Metade B: as entradas de `lib/mcp/tools/catalogo/` — o que o humano
- * lê para decidir. A rota `/api/v1/mcp/tools` junta as duas por `name`.
- *
- * Três waves paralelas estão acrescentando capacidades neste catálogo. O modo
- * de falhar mais provável não é o typecheck — é alguém declarar a entrada e
- * esquecer o handler (ou o contrário). Os dois lados falham em silêncio:
- *   - handler sem entrada  → a tela mostraria a capacidade sem rótulo;
- *   - entrada sem handler  → `tool_ids` aceita o id, o agente é publicado, e o
- *     runtime descarta a capacidade sem avisar ninguém (`pickToolsFromMcp` faz
- *     `if (!def) continue`). O humano vê a capacidade ligada na tela e ela
- *     nunca é oferecida ao modelo.
- */
 import { describe, expect, it } from "vitest";
 
 import { allTools } from "@/lib/mcp/tools";
@@ -104,22 +88,11 @@ describe("catálogo real ↔ handlers reais", () => {
   });
 
   it("toda capacidade servida tem descrição — e ela vem do HANDLER", () => {
-    // Esta guarda faltava, e a falta ficou visível em 2026-08-07: o catálogo
-    // tinha uma `description` própria que NENHUM consumidor lia (a ponte do
-    // turno monta `def.description`, do handler) e que divergia da real em 48
-    // das 51 capacidades. Ela foi removida; o campo do catálogo não existe mais.
-    //
-    // Sem este caso, esvaziar a descrição de um handler passaria calado: a tela
-    // mostraria a capacidade sem explicação técnica e o modelo receberia uma
-    // ferramenta sem contrato — dois silêncios de uma vez.
     const servidas = juntarCatalogoComHandlers(allTools, TOOL_CATALOG);
     const porNome = new Map(allTools.map((t) => [t.name, t.description]));
     expect(servidas.length, "nada servido — guarda de vacuidade").toBeGreaterThan(0);
     for (const s of servidas) {
       expect(s.description.trim().length, `${s.id} servido sem descrição`).toBeGreaterThan(0);
-      // A IDENTIDADE é o que importa: não basta ter texto, tem de ser o MESMO
-      // que chega ao modelo. Se um dia reaparecer uma cópia no catálogo e a
-      // junção passar a preferi-la, este caso reprova.
       expect(s.description, `${s.id}: a tela mostra texto diferente do que vai ao modelo`).toBe(
         porNome.get(s.id),
       );

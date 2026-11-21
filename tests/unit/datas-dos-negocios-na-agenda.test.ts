@@ -1,20 +1,3 @@
-/**
- * A CAMADA "DATAS DOS NEGÓCIOS" NA AGENDA (#3221) — a régua de quem entra em que dia.
- *
- * O que este teste protege, e por que ele é de MÓDULO PURO:
- *
- * `itensDaCamada` decide QUEM APARECE EM QUE DIA. É a promessa da issue inteira
- * ("quem embarca hoje, quem volta amanhã"), e a única prova dela não pode ser um
- * render de jsdom: a grade da Agenda é grande, e um teste de tela passaria a
- * depender de a grade inteira montar para dizer que um negócio caiu no dia certo.
- *
- * As quatro réguas cobradas pela entrega:
- *   1. negócio com data aparece no dia certo;
- *   2. negócio SEM data não aparece em dia nenhum (nem em "hoje" por engano);
- *   3. `YYYY-MM-DD` não desliza um dia para trás em `America/Sao_Paulo`;
- *   4. o rótulo diz DE QUE DATA se trata ("Embarque", "Retorno"), nunca "data do
- *      negócio" — e vem do campo do funil, não de uma const no código.
- */
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
@@ -60,9 +43,6 @@ describe("diaDoCampo — a régua de data que a Agenda herda do Calendário do f
     expect(diaDoCampo(undefined)).toBeNull();
     expect(diaDoCampo(42)).toBeNull();
     expect(diaDoCampo("2026-02-30")).toBeNull();
-    // Mês 13 não existe; e texto livre não é data. (`10/03/2026` NÃO entra aqui:
-    // o `Date` do JS o lê como 3 de outubro em MM/DD — é o fallback documentado
-    // de `diaDe` para data cheia, e não lixo.)
     expect(diaDoCampo("2026-13-01")).toBeNull();
     expect(diaDoCampo("sem data")).toBeNull();
   });
@@ -72,18 +52,6 @@ describe("diaDoCampo — a régua de data que a Agenda herda do Calendário do f
     expect(dia).toBe("2026-03-10");
   });
 
-  /**
-   * O TESTE DE FUSO — e a prova de que ele mede o fuso que diz medir.
-   *
-   * `process.env.TZ` é trocado ANTES do import dinâmico do módulo, e a primeira
-   * asserção confere que o ambiente É `America/Sao_Paulo` (offset de 180 min).
-   * Sem essa conferência, o teste passaria em qualquer máquina sem provar nada.
-   *
-   * E ele mostra o caminho ERRADO ao lado: `new Date("2026-03-10")` é meia-noite
-   * em UTC, e ali o dia local é 9. É exatamente o defeito que a camada evita ao
-   * ler o valor por pedaços — se alguém "simplificar" `diaDe` para `new Date()`,
-   * este par vira a evidência do deslize.
-   */
   it("não desliza um dia para trás em America/Sao_Paulo", async () => {
     const anterior = process.env.TZ;
     process.env.TZ = "America/Sao_Paulo";
@@ -187,11 +155,6 @@ describe("itensDaCamada — quem entra em que dia", () => {
     ]);
   });
 
-  // ─── Dias do MEIO (#3221): a regra 5 do módulo mudou nesta fatia ──────────
-  //
-  // Antes, só as DATAS declaradas pelo funil entravam. Agora o intervalo
-  // inteiro aparece, com um rótulo próprio nos dias do meio — é o que deixa a
-  // equipe ver quem está em viagem no dia 12, e não só quem embarca e volta.
   it("10 a 14, janela 01 a 31: o intervalo inteiro entra, e 11 a 13 levam o rótulo do meio", () => {
     const viagem = negocio({
       id: "viagem",

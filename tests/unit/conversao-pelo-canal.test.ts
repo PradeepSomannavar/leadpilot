@@ -1,22 +1,3 @@
-/**
- * Venda de anúncio reportada à Meta pela ponte do canal intermediado.
- *
- * Os modos de falha que este arquivo vigia:
- *   1. o 200 com `eventsFailed` lido como sucesso — a venda "enviada" que nunca chegou;
- *   2. centavos mandados como unidade — a compra de R$ 1.500 virando R$ 150.000;
- *   3. a mesma venda saindo pelos DOIS caminhos (canal e Meta direta);
- *   4. o canal passando por cima de quem já configurou a Meta direta — inclusive
- *      desligada, que é decisão de quem opera;
- *   5. uma instabilidade na leitura das conversas virando a pendência
- *      `sem_conexao` de uma venda que tem caminho;
- *   6. o evento de ETAPA da Meta (0524) parado em `sem_conexao` quando a
- *      organização só tem o canal — ou saindo com outro nome, outro instante
- *      ou um valor que o transporte direto não mandaria.
- *
- * A feature (`lib/conversoes/`) nunca pergunta QUAL provider atende a conversa:
- * pergunta pela capacidade `reportConversion` do adapter. O provider concreto
- * aparece aqui só porque é ele quem implementa a capacidade hoje.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";
@@ -383,22 +364,6 @@ describe("o handler escolhe UM caminho", () => {
 
 const ETAPA = "44444444-4444-4444-8444-444444444444";
 const CHAVE_DA_ETAPA = `MetaEtapa:${ETAPA}`;
-/**
- * ⚠️ RELATIVO, e não uma data fixa — e o porquê é uma bomba que já estourou.
- *
- * O transporte direto da Meta RECUSA evento com mais de 7 dias
- * (`lib/plataformas-de-anuncio/meta/conversions.ts`, teto da plataforma). Este
- * arquivo usava `"2026-10-06T16:32:50.000Z"`; em 13/10 a data cruzou o teto e o
- * caso do caminho direto virou vermelho na `main` **sem ninguém tocar em
- * nada** — verde no CI de 13/10 01:44Z (merge #2805) e vermelho no dia
- * seguinte. Data fixa como instante de evento é a mesma classe do `[contact]`:
- * envelhece sozinha.
- *
- * Uma hora atrás é recente para o teto, e todas as asserções que dependem do
- * instante calculam a partir DESTA constante — nada aqui afirma o valor
- * absoluto. O fixture de venda já usava data relativa (`closed_at`):
- * `new Date(Date.now() - 60_000)`.
- */
 const ENTROU_NA_ETAPA = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
 const regraDaEtapa = (metaEvent = "InitiateCheckout") => ({
@@ -521,10 +486,6 @@ describe("o evento de ETAPA da Meta também sai pelo canal", () => {
     });
   });
 
-  // Até 27/10/2026 `QualifiedLead` e `ViewContent` estavam na lista da tela
-  // (EVENTOS_DA_META) e fora da do canal: a regra ficava em
-  // `evento_fora_do_canal` e nada saía. O provedor os aceita em
-  // `POST /v1/whatsapp/conversions` (changelog de 23/10/2026; OpenAPI v1.370.0).
   it.each(["QualifiedLead", "ViewContent"] as const)(
     "⭐ %s sai pelo canal com o nome padrão, o instante da etapa e sem valor",
     async (eventoMeta) => {
@@ -551,10 +512,6 @@ describe("o evento de ETAPA da Meta também sai pelo canal", () => {
     },
   );
 
-  // A guarda do #2457 continua de pé para o nome que o canal NÃO conhece — hoje,
-  // só um retrato gravado por uma versão futura da tela. Sem ela a regra cairia
-  // em `sem_conexao` e mandaria a pessoa preencher uma conexão direta que esta
-  // instalação só-com-canal nunca vai ter.
   it("um nome que o canal não conhece (retrato gravado): pendência nomeada, sem chamar a rede", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
@@ -591,9 +548,6 @@ describe("o evento de ETAPA da Meta também sai pelo canal", () => {
   });
 });
 
-// #2457: o texto da pendência lista o que o ENVIO aceita, pelo nome da tela.
-// Escrito à mão, ele já ofereceu `Purchase` — que não é opção de etapa — e os
-// nomes da Meta em inglês, que a tela não mostra.
 describe("o texto de `evento_fora_do_canal` sai da mesma lista que o envio usa", () => {
   it("nomeia cada evento que o canal repassa pelo rótulo da tela, e não oferece a compra", () => {
     const texto = MOTIVO_LEGIVEL.evento_fora_do_canal;

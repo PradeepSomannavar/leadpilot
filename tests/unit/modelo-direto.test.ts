@@ -1,15 +1,3 @@
-/**
- * `enviarModeloDireto` — um modelo aprovado fora de qualquer conversa.
- *
- * É a metade do caminho de modelo do `sendMessageHandler` que o aviso à equipe
- * pode usar: o pré-voo da definição (`conferirDefinicao`) e a escolha do
- * transporte. A outra metade — gravar a linha em `messages` — fica de fora de
- * propósito: o aviso não é atendimento.
- *
- * Os dois ramos do transporte são os mesmos do handler: o adapter que sabe
- * falar modelo, com o contrato conferido; ou, quando ele não sabe, o envio do
- * número oficial direto, com a credencial da sessão.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const conferirDefinicao = vi.hoisted(() => vi.fn(async () => ({ name: "aviso", slots: [] })));

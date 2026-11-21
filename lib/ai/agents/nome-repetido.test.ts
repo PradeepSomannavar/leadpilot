@@ -1,11 +1,3 @@
-/**
- * A RÉGUA DO NOME REPETIDO (#3952) — o que ela aceita e o que ela RECUSA.
- *
- * A recusa certa é fácil de provar; o que quebra em produção é a recusa ERRADA:
- * um `23505` de outro índice traduzido como "nome repetido" manda a pessoa
- * trocar um nome que estava livre e esconde um defeito de verdade. Por isso os
- * casos "não é esta recusa" têm tanto peso aqui quanto o positivo.
- */
 import { describe, expect, it } from "vitest";
 
 import {

@@ -3,16 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { seedGov, GOV_MANAGER, GOV_ORG, GOV_VIEWER } from "./gov-helpers";
 
-/**
- * Vocabulário de tags (issue #852, fatia S4) — o aceite combinado no fio da issue:
- * "pnpm test:db com duas orgs (renomear em uma não toca a outra); juntar 'vip' e
- * 'VIP' deixa uma só, sem repetição no array".
- *
- * Aqui a função é chamada com a SESSÃO do usuário (`set local role authenticated`
- * + `request.jwt.claims`), nunca como `postgres`: como a de escrita é
- * `security definer`, medir como superusuário não provaria nada sobre papel.
- */
-
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 5,
@@ -103,12 +93,6 @@ describe("fatia S4 — vocabulário de tags", () => {
   });
 
   it("juntar duas etiquetas de chaves DIFERENTES não deixa a etiqueta repetida", async () => {
-    // O caso acima passa por acidente: 'vip' e 'VIP' já têm a MESMA chave
-    // canônica ANTES da substituição, então deduplicar pela entrada resolve.
-    // No `juntar` de verdade as chaves são diferentes por definição — é o que
-    // torna as duas etiquetas duas —, e elas só colidem DEPOIS da troca de nome.
-    // Medido num Postgres real com a versão anterior de `fn_tags_normalizar`:
-    // {VIP, obra} juntando 'obra' em 'VIP' devolvia {VIP, VIP}.
     await pool.query(
       "update public.crm_leads set tags = array['VIP','obra'] where organization_id = $1",
       [GOV_ORG],
@@ -125,12 +109,6 @@ describe("fatia S4 — vocabulário de tags", () => {
   });
 
   it("renomear preserva TODAS as ações da regra, não só as do tipo add_tag", async () => {
-    // O bloco (d) agrupava por (regra, TIPO de ação): o `update ... from alvo`
-    // casava uma linha por tipo e o Postgres usava uma arbitrária, truncando a
-    // regra ao subconjunto de um tipo só — em TODA organização, mesmo numa regra
-    // que nunca citou a etiqueta renomeada. Medido num Postgres real: regra com
-    // `add_tag` + `assign_owner` ficava com UMA ação, e a operação reportava
-    // "atualizada em 1 regra(s) de agente".
     const regra = "cccccccc-7777-4000-8000-000000000002";
     await pool.query(
       `insert into public.automation_rules(id,organization_id,name,trigger_event,actions)

@@ -1,24 +1,3 @@
-/**
- * O AVISO NA TELA (issue #1751) — mostra, dá link, e quem RECUSA não cria nada.
- *
- * ─── Os três casos do critério de aceite ─────────────────────────────────────
- *
- * 1. segundo negócio aberto para o MESMO contato no MESMO funil → o diálogo
- *    para no aviso com link para o que já existe, e o novo só nasce se a
- *    pessoa confirmar ("cria mesmo assim, se confirmado");
- * 2. o negócio aberto do contato está em OUTRO funil → nada de aviso, o
- *    cadastro segue direto (duplicidade é mesma pessoa + mesmo funil);
- * 3. quem recusa o aviso → NENHUMA chamada de criação. Recusar não pode nem
- *    chegar perto da rede.
- *
- * O quarto caso é o caminho sem quadro na mão (Inbox, que já recebe o
- * `contactId`): ali a confirmação prévia não existe, e quem avisa é a
- * `meta.avisos` que a API devolve — a tela mostra o link depois de criar, nunca
- * em silêncio.
- *
- * A régua de produto vem da migration 0256: um cliente PODE ter dois negócios
- * abertos, então isto é aviso, não bloqueio.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

@@ -3,57 +3,9 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * VARIÁVEL QUE O `.env.example` ENTREGA **VAZIA** NÃO PODE CAIR NO DEFAULT COM `??`.
- *
- * ═══ O defeito que esta varredura fecha (achado triando o PR #432) ═══
- *
- * `??` só cai no padrão em `null`/`undefined`. **String vazia é valor e passa.**
- * Quando o `.env.example` entrega a chave vazia — e o comentário ao lado promete
- * que "vazio usa o padrão" —, quem faz `cp .env.example .env` e não preenche
- * aquela linha recebe `""` no lugar do default.
- *
- * Medido no `zernioBaseUrl()`: com a variável **ausente**, `base` resolvia para
- * `https://zernio.com/api` e a URL era válida; com ela **presente e vazia**,
- * `base` virava `""` e `new URL("/v1/...")` estourava `Invalid URL`. Todo envio
- * pelo canal quebrava, nos dois caminhos de credencial.
- *
- * ⚠️ E repare por que nenhum gate pegou: a doutrina de QA desta casa manda testar
- * **com os envs opcionais AUSENTES**, que é o estado de um primeiro deploy. Quem
- * copia o `.env.example` não tem a variável ausente — tem ela **presente e
- * vazia**, que é um terceiro estado que ninguém exercitava.
- *
- * ═══ A regra é estreita de propósito ═══
- *
- * Só reprova quando as TRÊS valem juntas: a variável aparece no `.env.example`,
- * ela vem **vazia** lá, e o código usa `?? "<default não-vazio>"`. `?? ""` não
- * entra — ali vazio já é o valor esperado, e exigir `||` seria trocar um
- * comportamento correto por outro igual. Proibir `??` em toda leitura de env
- * acusaria dezenas de casos certos, e gate que reprova o comportamento certo é
- * desligado na terceira vez que atrapalha.
- */
 const RAIZ = path.resolve(__dirname, "../..");
 const DIRS = ["lib", "app", "workers", "scripts"];
 
-/**
- * Variáveis que `lib/env.ts` declara OBRIGATÓRIAS — elas saem da varredura.
- *
- * ⚠️ Esta exclusão nasceu de um FALSO POSITIVO do próprio gate, e o registro
- * importa. Ele acusou `lib/auth/invite-token.ts:16`
- * (`INVITE_TOKEN_SECRET ?? INTERNAL_SECRET ?? "dev-fallback"`), porque
- * `INTERNAL_SECRET` vem vazia no `.env.example`. Parecia grave: segredo de
- * assinatura virando `""`.
- *
- * Testei antes de exigir, e caiu. `lib/env.ts:30` define
- * `required = isProd ? z.string().min(1) : z.string().default("")` — em
- * produção a variável vazia **reprova na validação e o app não sobe**, com
- * mensagem própria. O caminho do `??` é inalcançável lá, e em desenvolvimento o
- * fallback declarado (`dev-fallback`) é a intenção escrita no cabeçalho do
- * arquivo: *"Production deployments MUST set one of the first two."*
- *
- * Um gate que reprovasse isso mandaria alguém consertar um defeito que não
- * existe — que é o que o passe 7 da triagem desta casa proíbe.
- */
 function obrigatoriasNoEnvTs(): Set<string> {
   const src = fs.readFileSync(path.join(RAIZ, "lib/env.ts"), "utf8");
   const obrig = new Set<string>();
@@ -111,9 +63,6 @@ describe("env vazia no .env.example não cai no default com `??`", () => {
   });
 
   it("CONTROLE: a lista de obrigatórias não engole tudo", () => {
-    // Se `obrigatoriasNoEnvTs()` casasse demais, o cruzamento ficaria vazio por
-    // exclusão e o gate viraria verde permanente — a forma mais silenciosa de
-    // um gate morrer.
     const obrig = obrigatoriasNoEnvTs();
     expect(obrig.size, "nenhuma obrigatória reconhecida — o regex de lib/env.ts parou de casar").toBeGreaterThan(3);
     expect(obrig.size, "obrigatórias demais — a exclusão está engolindo o cruzamento").toBeLessThan(60);

@@ -1,11 +1,3 @@
-/**
- * A tela do funil do agente — o que ela OFERECE e o que ela ENVIA.
- *
- * Estes testes cobrem as três decisões que só existem aqui, na tela: transformar
- * a recusa do banco em ausência de opção, mandar sempre os sete passos (com
- * `null` explícito), e reler o servidor depois de qualquer erro em vez de deixar
- * o usuário reenviar sobre um funil que mudou embaixo dele.
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -147,14 +139,6 @@ describe("motivoDaListaVazia — lista vazia sempre explica por quê", () => {
     expect(t).toContain("This pipeline only has closing and lost stages, so there's no regular stage to receive the card at this step.");
   });
 
-  /**
-   * ⭐ O LINK PRECISA CONCORDAR COM O TEXTO. `conserteNasEtapas` decide se a tela
-   * mostra «Ir para as etapas do funil»; se ela divergir do primeiro ramo de
-   * `motivoDaListaVazia`, o usuário lê "libere uma etapa aqui" e recebe um link
-   * para outra seção — ou lê "não existe etapa de fechamento" e não recebe link
-   * nenhum. As duas nascem do mesmo `serveParaOPasso` de propósito; isto é o
-   * alarme se alguém separá-las.
-   */
   it("o link para as etapas aparece exatamente quando o conserto NÃO é aqui", () => {
     const casos: Array<[LeadStage, EtapaDoFunil[]]> = [
       ["won", [ETAPAS[0]!, ETAPAS[3]!]],

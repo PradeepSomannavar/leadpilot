@@ -1,12 +1,3 @@
-/**
- * A régua do padrão do campo (#2730) no servidor tem PRAZO: a conferência que
- * não termina em `PRAZO_DA_CONFERENCIA_MS` fecha como padrão inválido, em vez
- * de segurar o processo que atende a instalação inteira.
- *
- * Sabotagem: trocar `testaComPrazo` por `re.test(texto)` deixa o primeiro caso
- * vermelho (a conferência leva segundos e devolve `false`), e tirar o
- * `testaComPrazo` de qualquer escritor do servidor deixa o último vermelho.
- */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 

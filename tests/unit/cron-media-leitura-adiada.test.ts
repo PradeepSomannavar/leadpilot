@@ -3,18 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ModuloDaLeitura from "@/lib/messaging/media/leitura-adiada";
 
-/**
- * O CRON QUE DEVOLVE A DESCRIÇÃO À FOTO ADIADA QUANDO A EMPRESA GANHA LEITOR.
- *
- * Com `MEDIA_VISION_WITHOUT_READER=defer` (o padrão), a foto de empresa sem
- * leitor fica guardada sem descrição. O dreno a reabre no turno de entrada; quem
- * lê FORA do dreno (follow-up de silêncio, rascunho, caso, REST, MCP, Meta)
- * depende desta varredura. Ela reabre só onde há leitor, e só a foto dos últimos
- * `JANELA_DO_CRON_DIAS` dias: ligar "ver as fotos" num agente não pode pagar
- * visão de meses de foto que ninguém abre. Com o knob em `always`, reabre tudo,
- * de qualquer data: a volta atrás é completa.
- */
-
 const SEGREDO = "segredo-do-cron";
 const ORG_SEM_LEITOR = "a0000000-0000-4000-8000-000000000001";
 const ORG_COM_LEITOR = "b0000000-0000-4000-8000-000000000002";

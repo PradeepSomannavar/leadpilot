@@ -5,11 +5,6 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { Message } from "@/lib/types/messaging";
 
-/**
- * Contato bloqueado (opt-out) ou pessoal: a rota de reação recusa com 403, então
- * o menu do balão não oferece reagir (#4194). Os outros gestos continuam.
- */
-
 vi.mock("@/hooks/inbox/useMessagesRealtime", () => ({
   useMessagesRealtime: () => ({
     data: { pages: [{ data: [mensagem] }] },

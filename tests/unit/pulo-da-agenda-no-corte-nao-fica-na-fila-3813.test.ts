@@ -1,13 +1,3 @@
-/**
- * O PULO DA AGENDA NO CORTE NÃO DEIXA A LINHA NA FILA (#3813).
- *
- * A linha da mensagem nasce `queued` antes do recheck de agenda do corte
- * (`checkBoundary`). Quando esse recheck pula por `nao_enviar`, o handler
- * relança `AgendaPuladoError` para quem chama registrar o pulo — mas, se a
- * linha ficasse em `queued`, o redrive do watchdog (`redriveQueued`, que lê
- * `sent_via in ('ai','automation','system') and status='queued'`) a mandaria
- * pelo canal: exatamente o que o operador escolheu NÃO mandar.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -101,10 +91,6 @@ describe("pulo por compromisso no recheck do corte", () => {
     expect(linha.error_code).toBe(MOTIVO_DO_PULO);
   });
 
-  // #3848 — o selo da Inbox diz QUAL compromisso barrou. O produtor é este ramo:
-  // o código do pulo identifica o caso, e o retrato (id + motivo medido + título
-  // do momento) viaja no MESMO UPDATE. Sabotagem: tirar a chave do `metadata`
-  // deixa este caso vermelho e a bolha sem o compromisso.
   it("o pulo leva o retrato do compromisso que barrou no mesmo UPDATE", async () => {
     const linha = await disparar([
       { id: "ap-1", organization_id: ORG, contact_id: CONTACT, title: "Avaliação inicial" },

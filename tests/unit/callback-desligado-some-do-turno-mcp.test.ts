@@ -1,16 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * `followup.callback_enabled: false` tem de tirar `crm_schedule_followup` do
- * que o turno ENTREGA ao modelo — não só da regra pura em
- * `lib/followup/callback-policy.ts`. Os testes da regra ficam verdes mesmo que
- * `buildMcpTurnTools` pare de chamá-la, e aí o controle da tela não faz nada.
- *
- * Este arquivo amarra a ponta MCP (Conversador e Operador passam por ela). A
- * ponta nativa (`schedule_followup`, em `runAgentTurn`) não tem harness sem
- * banco: fica como lacuna declarada, não coberta por grep de fonte.
- */
-
 const pickToolsFromMcp = vi.fn((input: { toolIds: string[] }) =>
   Object.fromEntries(input.toolIds.map((id) => [id, {}])),
 );
@@ -30,13 +19,6 @@ const { buildMcpTurnTools } = await import("@/lib/agent-engine/edge/crm/mcp-tool
 
 const TOOLS = ["crm_schedule_followup", "crm_list_followups", "crm_cancel_followup"];
 
-/**
- * Falso do Supabase só com o que `buildMcpTurnTools` passou a tocar: desde
- * #2147 ele lê `organizations.settings` procurando servidor MCP externo.
- * Este arquivo mede o followup, não esse servidor — então o falso devolve um
- * registro sem settings e o turno segue como antes (é o mesmo esquema do
- * mock de `@/lib/supabase/server` lá em cima).
- */
 const supabaseSemServidorExterno = {
   from: () => ({
     select: () => ({

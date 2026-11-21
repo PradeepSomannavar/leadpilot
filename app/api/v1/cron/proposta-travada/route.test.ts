@@ -9,17 +9,6 @@ interface LinhaFalsa {
   message_id?: string | null;
 }
 
-/**
- * Banco falso mínimo, mas que HONRA os filtros de verdade: o SELECT só
- * devolve linhas com `status = 'enviando'` (a sonda), e o UPDATE só toca
- * linha cujo status AINDA seja `enviando` no momento da escrita (a trava
- * atômica) — nunca as que a sonda listou. É essa diferença que prova o claim:
- * ignorar o `.eq("status","enviando")` do UPDATE faria o teste de corrida
- * (abaixo) reverter uma proposta que já tinha confirmado.
- *
- * `apósSelecionar` roda DEPOIS que a sonda já capturou seu retrato (mas antes
- * do UPDATE) — é o gancho que simula o ack chegando NO MEIO da rodada do cron.
- */
 function bancoFalso(linhas: LinhaFalsa[], apósSelecionar?: () => void, mensagens: Record<string, string> = {}) {
   const avisos: Array<{ organization_id: string }> = [];
   const admin = {

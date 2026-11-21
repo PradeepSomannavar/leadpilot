@@ -1,7 +1,3 @@
-/**
- * `last_proposal` (N7) — o desfecho da última proposta com desfecho real no
- * contexto do turno, para o agente não oferecer de novo o que já foi recusado.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getLeadContext } from './get-lead-context';
@@ -89,13 +85,6 @@ describe("getLeadContext — last_proposal (N7)", () => {
   });
 });
 
-// ─── #2729 — quem escreveu cada mensagem do grupo ────────────────────────────
-//
-// O dado mora em `messages.metadata.group_sender` desde a entrada dos grupos, e
-// o turno simplesmente não o lia: num grupo de três pessoas o modelo recebia
-// todas as falas sem autor. Aqui a régua é o MAPEAMENTO (metadata → `sender`);
-// a consulta de verdade é medida contra o banco em
-// `tests/invariants/historico-do-grupo-no-atendimento.test.ts`.
 describe("getLeadContext — remetente do grupo (#2729)", () => {
   const linha = (o: Record<string, unknown>): Record<string, unknown> => ({
     type: "text",

@@ -15,15 +15,6 @@ import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 
-/**
- * O GATE de vazamento de vocabulário interno (`docs/doctrine/separacao-fala-e-operacao.md`).
- * Puro/síncrono (`evaluate` não faz I/O), como os irmãos da cadeia.
- *
- * `baseCtx` é próprio deste arquivo — o repo não tem fixture compartilhada de
- * `GateContext`, e isso é deliberado: uma fixture comum faria um gate herdar o contexto
- * calibrado para outro, e o dia em que ela mudasse, todos os gates mudariam de teste sem
- * ninguém pedir.
- */
 function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   return {
     now: new Date("2026-08-04T12:00:00Z"),
@@ -61,10 +52,6 @@ describe("internalVocabularyGate — arma só onde há modelo para ensinar", () 
   });
 
   it("DESARMADO (campo ausente) é no-op — o default não pode calar ninguém", () => {
-    // A direção segura AQUI é o oposto da do `messaging_window`. Lá, campo esquecido
-    // produz veto visível; aqui, veto num caminho sem modelo (follow-up determinístico)
-    // é DROP SILENCIOSO — o atendimento some sem sintoma, matando por dentro o
-    // invariante 4 do sistema vivo. Ausente = passa, e o vazamento segue medido a zero.
     const v = internalVocabularyGate.evaluate(
       baseCtx({ body: "chamei crm_list_webhook_sources e não achei nada" }),
     );
@@ -84,9 +71,6 @@ describe("internalVocabularyGate — arma só onde há modelo para ensinar", () 
   });
 
   it("a razão do veto diz a SAÍDA e NOMEIA o termo, não só o problema", () => {
-    // A cadeia devolve `reason` ao modelo como erro instrutivo. Um veto que apenas nega
-    // faz o modelo tentar de novo igual, e aí o fail-safe libera um texto que ninguém
-    // melhorou — a rede vira desculpa em vez de medição.
     const v = internalVocabularyGate.evaluate(
       baseCtx({ internalVocabularyEnforced: true, body: "chamei crm_list_webhook_sources e não achei" }),
     );
@@ -96,9 +80,6 @@ describe("internalVocabularyGate — arma só onde há modelo para ensinar", () 
   });
 
   it("o detail vai ao trace SEM o termo — só contagem e categoria", () => {
-    // `detail` é logado e persistido em `before_send_traces`. Termo casado é trecho da
-    // candidata (um snake_case pode ter vindo de um dado do lead); categoria é rótulo
-    // nosso, de vocabulário fechado. A medição que a doutrina pede cabe nos dois campos.
     const v = internalVocabularyGate.evaluate(
       baseCtx({ internalVocabularyEnforced: true, body: "erro no webhook do crm_list_leads" }),
     );
@@ -115,18 +96,6 @@ describe("internalVocabularyGate — arma só onde há modelo para ensinar", () 
   });
 });
 
-/**
- * A PROPAGAÇÃO pela cadeia REAL (sem `gates:` injetado).
- *
- * Provar o gate isolado prova a decisão, não o caminho: `enforceInternalVocabulary`
- * precisa atravessar `RunBeforeSendArgs` → `GateContext` → gate → veto → trace
- * persistido. Um campo que morresse no meio deixaria todos os testes acima verdes e o
- * gate desligado em produção. O par abaixo é a guarda de vacuidade: MESMO corpo, MESMA
- * cadeia — só o flag muda, e o desfecho vira de `vetoed` para `sent`.
- *
- * Pool/cliente falsos no molde de `tests/unit/gate-pacing-capability.test.ts`: o que se
- * exercita é o runner de verdade, não um gate de mentira.
- */
 const COMERCIAL = new Date("2026-07-28T13:00:00Z"); // 10h BRT, terça — dentro da janela
 
 function chamaCadeiaReal(args: { body: string; armado: boolean }): {
@@ -175,9 +144,6 @@ describe("a cadeia REAL barra o vazamento — e só quando armada", () => {
       code: "internal_vocabulary_leak",
       detail: { leaked_count: 1, leaked_kinds: "snake_case,tool" },
     });
-    // E a medição sobrevive ao rollback do veto: escrita autônoma em before_send_traces.
-    // O pool também lê a preferência de estilo (antes de tomar conexão): o
-    // trace é a chamada de INSERT, não a primeira chamada ao pool.
     const trace = inserts.mock.calls.find((c) => /insert into before_send_traces/.test(String(c[0])));
     expect(trace, "nenhum insert em before_send_traces").toBeDefined();
     expect(trace?.[1]).toContain("internal_vocabulary_leak");
@@ -190,19 +156,6 @@ describe("a cadeia REAL barra o vazamento — e só quando armada", () => {
   });
 });
 
-/**
- * FIAÇÃO — nos dois sentidos.
- *
- * Um gate desarmado por default falha ABERTO: quem esquecer o campo perde o guarda em
- * silêncio, e nenhum teste de comportamento do gate acusaria. E o inverso é pior: se
- * alguém armá-lo no caminho determinístico, o veto vira drop silencioso de follow-up.
- *
- * `runAgentTurn` não tem seam de teste isolável sem harness pesado (o repo já registra
- * isso em `tests/invariants/case-guardrail.test.ts` para o fail-safe irmão), então a
- * asserção é sobre a FONTE — o mesmo recurso que `tests/unit/send-template-wiring.test.ts`
- * usa. É guarda de ligação, não prova de execução: o fail-safe rodando ponta-a-ponta
- * continua sem cobertura mecânica, e isso está dito, não escondido.
- */
 const FONTE_INBOUND = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",

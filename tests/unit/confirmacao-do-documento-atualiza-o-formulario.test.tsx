@@ -6,12 +6,6 @@ import userEvent from "@testing-library/user-event";
 import { LeadDossier } from "@/components/kanban/LeadDossier";
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * Confirmação e edição local compartilham o formulário real. Uma proposta
- * aceita precisa aparecer no input e no baseline do diff, sem apagar outro
- * campo que a pessoa já estava digitando. A troca de card não repete eventos.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
@@ -35,11 +29,6 @@ vi.mock("@/components/kanban/ContatoDoNegocio", () => ({ ContatoDoNegocio: () =>
 vi.mock("@/components/kanban/TarefasDoNegocio", () => ({ TarefasDoNegocio: () => null }));
 vi.mock("@/components/kanban/PropostasDoNegocio", () => ({ PropostasDoNegocio: () => null }));
 vi.mock("@/components/kanban/ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
-// O dossiê lê as pessoas relacionadas para decidir se a seção dos números
-// existe (#3669), e o hook é react-query; este arquivo não monta
-// `QueryClientProvider`. Lista vazia = negócio de um número só, a seção não
-// entra (ela tem teste próprio, `dossie-dos-numeros.test.tsx`). Mesmo dublê de
-// `components/kanban/LeadDossier.test.tsx`.
 vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
   chaveDosContatosRelacionados: (leadId: string | null) => ["contatos-relacionados", leadId],
   useContatosRelacionados: () => ({ data: { data: [] }, isLoading: false, isError: false }),

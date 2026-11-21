@@ -3,33 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { GOV_ORG, GOV_VIEWER, lastLine, seedGov, sql } from "./gov-helpers";
 import { motivoDoErro } from "./psql-transporte";
 
-/**
- * 9206 (#4018) — `lead.stage_stale` alcança a origem do atendimento.
- *
- * O gatilho "lead parado N dias na mesma etapa" é emitido por
- * `app/api/v1/cron/lead-time-triggers` com `p_entity_kind='crm_lead'` e SEM
- * `service_origin` (correto: origem é campo do SERVIDOR). O par
- * `(lead.stage_stale, crm_lead)` não estava na tabela que as duas pontas leem,
- * `fn_service_event_contact`, e o resultado medido na issue é o mesmo da #3286:
- * o evento nasce sem carimbo E `fn_service_event_origin` o recusa com
- * `service_event_origin_unsupported` (PT409, o código da recusa permanente
- * desta casa), que `serviceForEvent`
- * engole como origem obsoleta — a ação de WhatsApp da regra termina `failed`
- * com `service_boundary_stale`, sem erro em lugar nenhum.
- *
- * A migration 0743 consertou a MESMA classe para `lead.date_field_due` e
- * deixou `lead.stage_stale` nomeado como pendente. Este arquivo prova a linha
- * nova e os quatro lados opostos que a 0743 exigiu: o par que já funcionava
- * continua, o gatilho genuinamente fora da fronteira continua recusado, o
- * evento sem contato segue sem carimbo e evento de outra organização não passa
- * a ser aceito.
- *
- * O desfecho da AÇÃO inteira (`send_whatsapp_message` enviando em vez de
- * terminar `failed`/`service_boundary_stale`) mora no harness irmão,
- * `automation-send-whatsapp.test.ts`, caso 13 — aqui se mede o par, o carimbo
- * e a resolução, que é de onde o defeito nasce.
- */
-
 // Namespace próprio (eeeeeeee-): nenhum contato/conversa do seed é mexido.
 const CONTATO = "eeeeeeee-3333-4000-8000-000000000001";
 const CONVERSA = "eeeeeeee-4444-4000-8000-000000000001";
@@ -123,11 +96,6 @@ function par(tipo: string, kind: string, id: string, org = GOV_ORG): { suportado
   ) as { suportado: boolean; contact_id: string | null };
 }
 
-/**
- * SQLSTATE + mensagem de um comando que DEVE falhar — rodado num bloco que
- * captura a exceção. Sem o código, "deu erro" não distingue a recusa medida
- * (`40001`/`service_event_origin_unsupported`) de uma FK qualquer.
- */
 function erroDe(comando: string): string {
   return lastLine(
     sql(`
@@ -252,12 +220,6 @@ describe("9206 — lead.stage_stale alcança a origem (#4018)", () => {
   });
 });
 
-/**
- * O gatilho também entra na lista de eventos reservados ao servidor, ao lado de
- * `lead.date_field_due`: quem o emite é só a varredura (sem sessão), e a partir
- * daqui ele alcança a origem e manda WhatsApp de verdade — forjado por um
- * login, seria envio em nome de uma etapa que ninguém parou.
- */
 describe("9206 — lead.stage_stale é do servidor (#4018)", () => {
   it("um viewer NÃO emite lead.stage_stale — 42501 reserved_message_received", () => {
     let erro: string | null = null;

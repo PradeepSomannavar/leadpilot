@@ -10,12 +10,6 @@ import {
   LIBERACAO_INDEFINIDA,
 } from "@/lib/ai/cases/liberacao-de-casos";
 
-/**
- * O cliente falso encadeia `select/eq/is` e resolve no `await` — o mesmo
- * formato que a função usa (`await client.from(...).select(...)...`). O `is`
- * FILTRA de verdade: é ele que deixa o agente arquivado de fora, e um dublê que
- * ignora o filtro provaria o contrário do que o teste diz.
- */
 function clienteFalso(tabelas: Record<string, { data: unknown; error: { message: string } | null }>) {
   return {
     from(tabela: string) {

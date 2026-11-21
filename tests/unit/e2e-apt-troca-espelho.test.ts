@@ -1,8 +1,3 @@
-/**
- * APT lento não fica rápido repetindo a mesma fonte. Executa os passos reais
- * do workflow; o apt-get dublê lê a fonte e só instala pelo arquivo Ubuntu.
- * Nenhum sudo, apt ou diretório /etc da máquina de teste é alcançado.
- */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -106,10 +101,6 @@ if sys.argv[-1] == "ffmpeg":
     output.chmod(0o755)
 `, "/usr/bin/env python3");
   const script = passo === NORMALIZAR ? "source scripts/ci/apt-e2e-failover.sh; trocar_espelho_apt_e2e" : scriptDoPasso(passo);
-  // PATH hermético (issue #3827): symlink só dos utilitários que o passo e o
-  // failover chamam. Com `/usr/bin` inteiro no PATH, o `ffmpeg` da máquina
-  // respondia ao `if ! command -v ffmpeg` e o laço de tentativas — que é o que
-  // estas cercas afirmam — nunca rodava.
   const sistema = binariosDoSistema(path.join(raiz, "sistema"));
   const resultado = spawnSync("bash", ["-e", "-c", script], {
     cwd: RAIZ,

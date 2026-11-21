@@ -27,13 +27,6 @@ describe("menções em nota", () => {
   });
 });
 
-/**
- * A menção ESTRUTURAL (#2372) — o que o autocompletar grava.
- *
- * O que está em disputa aqui não é "formato novo": é que a notificação deixe
- * de depender do texto. `@Ana` com duas Anas na org notificava as duas; com o
- * token, o id é o da pessoa ESCOLHIDA e mais ninguém.
- */
 describe("menção estrutural", () => {
   const ana = { id: "2f9c1d80-0000-4000-8000-000000000001", email: "ana@clinica.com", full_name: "Ana Lima" };
   const outraAna = {
@@ -83,10 +76,6 @@ describe("menção estrutural", () => {
   });
 });
 
-/**
- * `embutirMencoes` — o passo que transforma o nome visível no id gravado.
- * As três garantias da docstring, uma a uma: quem quebra uma vira vermelho.
- */
 describe("embutirMencoes", () => {
   const ana = { id: "id-da-ana", nome: "Ana Lima" };
   const carlos = { id: "id-do-carlos", nome: "Carlos Dias" };
@@ -118,10 +107,6 @@ describe("embutirMencoes", () => {
   });
 
   it("nome continuado à mão: grava quem foi ESCOLHIDO e deixa o resto como texto", () => {
-    // O limite de palavra é `(?!\p{L}\p{N})`, não fim-de-nome: não dá para
-    // distinguir "@Ana Lima" + frase de "@Ana Lima" + " Silva" digitado na
-    // mão. Quando acontece, o que importa é para QUEM o aviso sai — e esse é
-    // a pessoa clicada na lista, nunca uma inferência sobre o texto.
     const saida = embutirMencoes("oi @Ana Lima Silva", [ana]);
     expect(saida).toBe("oi @[Ana Lima](mencao:id-da-ana) Silva");
     expect(textoLegivelDeMencao(saida)).toBe("oi @Ana Lima Silva");
@@ -148,14 +133,6 @@ describe("embutirMencoes", () => {
   });
 });
 
-/**
- * `podarMencoes` — a escolha apagada sai da lista antes de virar notificação
- * para a pessoa errada (#2463).
- *
- * A régua de presença tem de ser a MESMA do `embutirMencoes`: se a poda
- * aceitasse `@Ana Lima123` como ocorrência, a escolha morta voltaria a roubar
- * a ocorrência da próxima Ana na saída.
- */
 describe("podarMencoes", () => {
   const ana1 = { id: "id-ana-1", nome: "Ana Lima" };
   const ana2 = { id: "id-ana-2", nome: "Ana Lima" };
@@ -218,15 +195,6 @@ describe("podarMencoes", () => {
   });
 });
 
-/**
- * `podarMencoesDaEdicao` — a lista de menções DERIVADA do texto (#2463).
- *
- * O que a poda por presença não enxerga, e que aqui é o caso principal: duas
- * `@Ana Lima` no campo e UMA apagada. O texto continua com o rótulo, então a
- * presença deixa as duas escolhas na lista e a gravação pareia a ocorrência
- * que sobrou com a escolha da ESQUERDA — a pessoa apagada. A posição guardada
- * em cada escolha é o que diz qual das duas ficou.
- */
 describe("podarMencoesDaEdicao", () => {
   const ana1 = { id: "id-ana-1", nome: "Ana Lima" };
   const ana2 = { id: "id-ana-2", nome: "Ana Lima" };

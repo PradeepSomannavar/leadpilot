@@ -1,34 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A RECONEXÃO DE SEGUNDOS DO CANAL NÃO PODE PAUSAR A CAMPANHA (issue #3073).
- *
- * O QUE FOI MEDIDO no relato: a sessão caiu às 08:14:57 e voltou em SEGUNDOS;
- * às 08:15:00 a campanha `ef62da12` foi para `paused` com a mensagem de
- * configuração ("escolha uma conexão ativa que permita iniciar conversas..."),
- * a sessão voltou a `WORKING`, a campanha não — e o dia de envio seguinte foi
- * perdido até alguém notar.
- *
- * O CAMINHO: `sendNextCandidate` valida a configuração ANTES de qualquer envio
- * (`worker.ts:65`), e a validação do canal (`store.ts`) recusava com o MESMO
- * `status !== "WORKING"` três situações muito diferentes — canal arquivado,
- * canal sem a capability de texto livre e canal reconectando — todas no escopo
- * `campanha`, que é o escopo que o tick lê para PAUSAR a fila
- * (`worker.ts`: o `else` do `doCandidato` grava `status='paused'`).
- *
- * POR QUE O TICK, e não a função isolada: é no tick que "pausar a campanha" tem
- * consequência observável — o SQL que o caminho pediu é a prova, como em
- * `prospeccao-bolhas-com-guarda-real.test.ts`. Aqui a validação do canal NÃO é
- * dublada (o módulo de store é carregado de verdade, com só o lock e a
- * preparação de candidato substituídos): um dublê de `validateConfig` faria o
- * caso passar verde nos dois mundos e não provaria nada.
- *
- * O ESTADO TRANSITÓRIO é `STARTING` — medido, não escolhido: é o estado que a
- * linha assume no instante da queda e o que a tela rotula "Conectando…"
- * (`lib/channels/estado.ts`). `STOPPED` entra junto (o vigia religa sozinho,
- * `deveRetomarSessao`). `SCAN_QR_CODE` e `FAILED` são as ESCALADAS — alguém
- * precisa ler o QR no celular, ou o número caiu de vez — e continuam pausando.
- */
 const id = "10000000-0000-4000-8000-000000000001";
 const ESTAGIO = "10000000-0000-4000-8000-000000000002";
 const CONVERSA = id;
@@ -276,13 +247,6 @@ function paramsDa(db: Banco, trecho: string): unknown[] | null {
   return chamada?.[1] ?? null;
 }
 
-/**
- * Aplica à `campaign` o que os `update prospecting_campaigns` do tick gravaram em
- * `channel_down_since`, NA ORDEM: é o que faz a próxima rodada ler a marca que a
- * anterior deixou. A semântica é a do Postgres — `coalesce(...)` só preenche o
- * nulo, `now()` sobrescreve, `null` zera. Escrita em forma desconhecida reprova,
- * em vez de passar calada como "não mexeu".
- */
 function aplicarAsEscritasNaCampanha(db: Banco) {
   for (const [q] of db.query.mock.calls) {
     const sql = String(q);
@@ -349,11 +313,6 @@ describe("a reconexão de segundos não pausa a campanha (issue #3073)", () => {
     expect(retomarEm, "o adiamento não gravou um instante de retomada").toBeInstanceOf(Date);
     expect((retomarEm as Date).getTime()).toBeGreaterThan(Date.now());
 
-    // O ADIAMENTO NÃO REINICIA O RELÓGIO: ele grava o "desde quando" só na
-    // PRIMEIRA vez (`coalesce(channel_down_since, now())`). É o que faz o TETO
-    // medir a espera INTEIRA, e não o último tick — sem isto, um canal que
-    // alterna `STARTING`↔`STOPPED` reiniciaria a contagem a cada volta e nunca
-    // chegaria ao teto.
     const adiamento = db.query.mock.calls.find(([q]) =>
       String(q).includes("channel_down_since=coalesce(channel_down_since,now())"),
     )?.[0];
@@ -364,10 +323,6 @@ describe("a reconexão de segundos não pausa a campanha (issue #3073)", () => {
     // Nada saiu, nenhum candidato foi tentado e nenhum foi queimado: a checagem
     // do canal vem ANTES de `attempted_at`, então a lista não perdeu nada.
     expect(envios, "nenhuma bolha deveria sair com a conexão fora do ar").toHaveLength(0);
-    // A varredura de housekeeping do tick marca `failed` o candidato PRESO em
-    // `sending` — é outra SQL, e ela roda em toda rodada. O que não pode existir
-    // é a marcação do candidato DESTA campanha, que é o rastro de uma tentativa
-    // interrompida: com o canal fora do ar nada foi tentado.
     expect(
       paramsDa(db, "campaign_id=$2 and status='sending'"),
       "a rodada marcou o candidato desta campanha como falho por causa do canal",
@@ -415,13 +370,6 @@ describe("a reconexão de segundos não pausa a campanha (issue #3073)", () => {
     expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({ action: "prospecting.approach_sent" });
   });
 
-  // ── O TETO DO ADIAMENTO (issue #3073) ────────────────────────────────────────
-  // O adiamento NÃO pode ser infinito: uma sessão presa fora do `WORKING` deixava
-  // a campanha "Ativa" sem enviar e SEM aviso (o `STARTING` não gera aviso de
-  // saúde). Passado o teto — contado desde o primeiro adiamento da espera
-  // (`channel_down_since`) — a espera vira a recusa de canal DESCONECTADO e a
-  // campanha pausa, com o motivo no cartão.
-
   it("abaixo do teto: a espera segue e NÃO pausa (o teto não regride para o defeito)", async () => {
     statusDoCanal = "STARTING";
     // 5 minutos de espera — bem dentro dos 30 de `TETO_DO_ADIAMENTO_MS`.
@@ -448,12 +396,6 @@ describe("a reconexão de segundos não pausa a campanha (issue #3073)", () => {
   });
 
   it("⭐ o ciclo `STARTING`→`STOPPED`→`STARTING` ao longo de 2h: a espera ACUMULA e pausa só no teto", async () => {
-    // O relógio do TETO não é o do canal: `channel_sessions.last_status_change_at`
-    // é regravado a cada evento, então o ciclo reiniciaria a contagem a cada
-    // volta. A espera tem de ACUMULAR de um tick para o outro — por isso este
-    // caso guarda a marca entre as rodadas: o dublê aplica a semântica do SET
-    // que o tick pediu, e o tick seguinte lê o resultado. Conferir o TEXTO do
-    // SQL não prova o acúmulo; percorrer as 2h prova.
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const inicio = new Date("2026-10-22T12:00:00Z").getTime();
@@ -501,12 +443,6 @@ describe("a reconexão de segundos não pausa a campanha (issue #3073)", () => {
 });
 
 describe("a frase da ativação e da retomada é uma só (issue #3073)", () => {
-  /**
-   * A ativação (`activateCampaign`) e a retomada (`POST /api/v1/prospecting`,
-   * ação `resume`) recusam pela MESMA `validateConfig`, então a tela dos dois
-   * caminhos recebe a MESMA mensagem. A frase antiga ("o envio sai quando ela
-   * voltar") era FALSA ali: a ativação/retomada foi recusada e nada sai sozinho.
-   */
   it("`validateConfig` recusa a reconexão com a frase que vale na ativação E na retomada", async () => {
     statusDoCanal = "STARTING";
     providerDoCanal = CHANNEL_PROVIDER_WAHA;

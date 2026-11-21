@@ -1,12 +1,3 @@
-/**
- * GET /api/v1/metrics/lost — a rota do relatório "Perdas" (issues #1537, #2548).
- *
- * Sem banco: a rota é medida no que É DELA — janela, escopo manager+ e,
- * sobretudo, a leitura PAGINADA contra o teto do PostgREST. `max_rows = 1000`
- * (`supabase/config.toml`) corta um `.limit(5000)` em 1000 linhas caladas, o
- * total saía errado e o `truncado` nunca ligava. O falso abaixo impõe esse
- * teto em TODA resposta. A régua da CONTA mora em `lib/metrics/perdas.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -43,10 +34,6 @@ function usuario(): AuthUser {
 
 type Linha = Record<string, unknown>;
 
-/**
- * O mesmo falso do funil: dataset por tabela, filtros aplicados nele e TODA
- * resposta cortada em `MAX_ROWS`. `count` só vem quando a rota pede `exact`.
- */
 function fakeSupabase(dados: Record<string, Linha[]>, erroEm?: string) {
   const consultas: Array<{
     tabela: string;

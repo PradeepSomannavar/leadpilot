@@ -1,44 +1,3 @@
-/**
- * O CONTROLE "CONFIDENCE THRESHOLD" PROMETIA ESCALAR PARA HUMANO E NÃO
- * ESCALAVA NINGUÉM (issue #1660).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * A aba RAG do editor de agente oferecia um campo "Confidence threshold (0–1)"
- * com a frase "limiar abaixo do qual o agent escala para humano". Quem mexia
- * nele gravava um valor, recebia o toast de salvo, e nada mudava: o único
- * leitor de `config.confidence_threshold` era o bloco G3 de
- * `workers/ai-response-worker.ts`, que roda DEPOIS de
- * `if (!elegivelParaWorkerLegado(ctx.agent)) return ...` — e essa régua
- * devolve `false` desde `d69d708d8` (07/09), quando o worker legado foi
- * desligado por criar um evento de envio órfão. O conserto `9ad41ffd1` até
- * mexeu no bloco G3; mexeu em código morto.
- *
- * É a mesma lesão que `tests/unit/pontos-de-ia-completude.test.ts` combate no
- * painel de provedores, e as palavras do próprio repo são "botão que não
- * controla nada é pior que botão ausente": um controle que não controla gasta
- * a confiança do operador numa tela que mente.
- *
- * ─── Por que escanear o código-fonte ────────────────────────────────────────
- *
- * O defeito é uma AUSÊNCIA de consumidor, e ausência não se testa renderizando
- * a tela: o campo existia, renderizava, validava e salvava. O que faltava estava
- * espalhado por quatro arquivos (componente, schema, worker, seed), então a
- * régua é olhar o código que o produto executa e afirmar que a chave não está
- * em mais nenhum deles. A varredura mora em `helpers/varrer-codigo` e este
- * teste tem controle positivo antes de tirar conclusão de ausência — uma
- * varredura que devolve zero arquivos deixa qualquer uma destas asserções
- * verde sem ter olhado nada.
- *
- * ─── O que NÃO cobre ────────────────────────────────────────────────────────
- *
- * `supabase/baseline.sql` e as migrations continuam com `confidence_threshold`
- * no default do jsonb de `ai_agents.config`: é dado já gravado em base de
- * cliente, não o controle, e mexer ali é migration (fora do alcance da issue).
- * O Zod já descarta a chave que não conhece. (`sentiment_threshold` teve o
- * mesmo destino até o #2216, que lhe deu schema e tela porque ela TEM leitor
- * vivo — o worker de clima.)
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -86,10 +45,6 @@ describe("a varredura enxerga o código (controle do instrumento)", () => {
     // ter sido capaz de achar a presença.
     expect(`config: { ${AGULHA}: 0 }`.includes(AGULHA)).toBe(true);
 
-    // E a prova de presença tem de ser com uma chave que FICA: `rag_similarity_`
-    // `_threshold` é o vizinho de mesma safra que continua com consumidor de
-    // verdade (editor, schema, engine). Se a varredura parar de achá-la, o
-    // "nenhuma referência" lá embaixo volta a ser verde sem ter olhado nada.
     const vivas = ondeAparece(["rag", "_similarity_threshold"].join(""));
     expect(vivas, "a varredura não acha nem uma chave que está no produto").toContain(
       "components/ai/AgentEditor.tsx",
@@ -127,9 +82,6 @@ describe("o controle Confidence threshold sumiu do código que o produto executa
 describe("o que tinha de continuar, continua", () => {
 
   it("o worker legado mantém o skip que impede o envio órfão", () => {
-    // Remover o controle não pode virar religar o worker: o skip em
-    // `elegivelParaWorkerLegado()` é o que segura o evento de envio sem
-    // consumidor. Quem precisar dele de volta tem de conseguir achar o skip.
     const worker = ler(WORKER);
     expect(worker).toContain("if (!elegivelParaWorkerLegado(ctx.agent))");
     expect(worker).toContain("legacy_recovery_required");

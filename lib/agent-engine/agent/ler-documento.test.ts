@@ -1,12 +1,3 @@
-/**
- * #4133 item 2 — `ler_documento`: a ferramenta que abre o material inteiro pelo
- * id, nos TRÊS caminhos do acervo (FAQ → blob → chunks), com os desfechos de
- * ENSINO e o teto de leitura declarado.
- *
- * A prova central do pedido da issue — "uma chave só" — está no último bloco:
- * com `embedText` injetado para LANÇAR, o índice e a leitura continuam
- * funcionando. Nada no modo `leitura_direta` toca em provedor de embedding.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const embedTextFalso = vi.hoisted(() =>

@@ -2,36 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * #3090 — a caixa de entrada não pode custar por linha no RLS.
- *
- * A policy `conversations_select` chamava `fn_can_view_conversation(organization_id,
- * assigned_to_user_id)` em TODA linha candidata; aquela função é `security definer
- * set search_path = public` e refaz `fn_user_role_in_org()` até duas vezes por
- * linha, que por sua vez refaz `fn_support_context()`. Medido (Postgres 15 e 17,
- * baseline instalado, 142 conversas, um agente): contar a fila levava ~220 ms e
- * crescia com o número de conversas. Agora o escopo é resolvido em conjunto
- * (`fn_conversation_scope()`), uma vez por consulta: ~5 ms.
- *
- * Este arquivo prende as DUAS pontas do conserto:
- *
- *  1. a VISIBILIDADE é idêntica à da regra antiga — pessoa por pessoa, o que a
- *     policy devolve é o mesmo que a `fn_can_view_conversation` devolve (ela segue
- *     sendo a fonte da verdade da escada para os outros consumidores; se as duas
- *     divergirem no futuro, este teste fica vermelho);
- *  2. o CUSTO não é mais por linha — o plano não chama a função por linha e a
- *     função de escopo roda uma vez por disjunção, não uma vez por conversa.
- *
- * O segundo item é o que uma regressão de desempenho quebra: devolver a policy ao
- * estado por linha NÃO muda quem vê o quê (o item 1 continua verde) e derruba os
- * casos de plano e de tempo. Foi sabotado e conferido na triagem: a policy por
- * linha derruba os casos de plano e de tempo; o atalho mode <> own derruba os de
- * visibilidade.
- *
- * Namespace 99999999 (cada invariante tem banco próprio; followup-schema.test.ts
- * usa o mesmo prefixo sem colidir).
- */
-
 const ORG_PERF = "99999999-0000-4000-8000-000000000001"; // settings ausente (=G1-06a)
 const ORG_PADRAO = "99999999-0000-4000-8000-000000000002"; // settings {} (default)
 const ORG_ALL = "99999999-0000-4000-8000-000000000003"; // visibility_mode = 'all'
@@ -103,9 +73,6 @@ beforeAll(() => {
     on conflict (id) do nothing;
   `);
 
-  // ORG_PERF: 142 conversas (57 do agente, 71 do dono, 14 sem responsável — o
-  // padrão da instalação do relato); e 3 linhas em cada organização da matriz
-  // (1 do agente, 1 de outro, 1 sem responsável).
   sql(`
     insert into public.contacts (id, organization_id, name)
     select ('99999999-c' || lpad(o.org::text, 3, '0') || '-4000-8000-' || lpad(g.i::text, 12, '0'))::uuid,
@@ -205,10 +172,6 @@ describe("#3090 — escopo da conversa avaliado uma vez, não por linha", () => 
   });
 
   it("pina a escada em números explícitos (dono, membro, observador, forasteiro)", () => {
-    // 154 conversas seedadas: 142 na organização do relato + 3 em cada uma das 4
-    // organizações de modo. Os números abaixo não vêm da função — são a leitura
-    // da spec 13 §4 (agent = own*; viewer/manager/admin = org-wide;
-    // 'own_and_unassigned' inclui a fila sem responsável; o resto só o próprio).
     expect(contarPelaPolicy(AGENTE)).toBe(57 + 14 + 2 + 3 + 1 + 1); // 78
     expect(contarPelaPolicy(OBSERVADOR)).toBe(142 + 12); // org-wide: 154
     expect(contarPelaPolicy(GERENTE)).toBe(142 + 12);
@@ -226,12 +189,6 @@ describe("#3090 — escopo da conversa avaliado uma vez, não por linha", () => 
   });
 
   it("a função de escopo roda 3 vezes por consulta, não 154 (uma por conversa)", () => {
-    // Substitui a policy de PRODUÇÃO pela MESMA forma da migration, com uma sonda
-    // `volatile` no lugar da função (uma linha gravada por EXECUÇÃO) e mede a
-    // consulta da caixa de entrada com 154 conversas candidatas. Volatile é o caso
-    // mais difícil de propósito — o planejador não pode memoizar nem pular uma
-    // sonda volatile. Tudo dentro de uma transação: o rollback devolve a policy de
-    // produção, então este caso não altera nada do que os outros medem.
     const sonda = (forma: "por_consulta" | "por_linha"): { visiveis: number; execucoes: number } => {
       const policy =
         forma === "por_consulta"
@@ -296,10 +253,6 @@ describe("#3090 — escopo da conversa avaliado uma vez, não por linha", () => 
   });
 
   it(`conta ${CONVERSAS_DA_DOR} conversas sem pagar por linha (teto de ${TETO_MS} ms)`, () => {
-    // Antes do conserto, esta consulta levava ~220 ms e subia com o número de
-    // conversas; com o conserto, ~5 ms. O teto é generoso de propósito (o alvo é
-    // uma ordem de grandeza, não um piso de máquina): o que ele pega é a volta do
-    // custo por linha.
     const tempos = [0, 1, 2].map(() => planoDaContagem(AGENTE).execucaoMs);
     const melhor = Math.min(...tempos);
     expect(Number.isFinite(melhor)).toBe(true);

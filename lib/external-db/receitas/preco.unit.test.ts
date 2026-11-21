@@ -1,9 +1,3 @@
-/**
- * `precoNumero`: o SQL que converte texto de preço em número no MySQL.
- * O que se prova aqui é a FORMA do SQL (o MySQL de verdade roda em
- * `tests/mysql/receita-wordpress-conteudo.test.ts`): o símbolo sai ANTES do CAST e preço
- * sem dígito vira NULL, não 0.
- */
 import { describe, expect, it } from "vitest";
 
 import { precoNumero } from "./preco";
@@ -35,11 +29,6 @@ describe("precoNumero", () => {
     expect(sql).not.toMatch(/--|\/\*|#|;/);
   });
 
-  /**
-   * A ORDEM dos ramos é a régua do formato: a vírgula decimal (BR) é
-   * decidida ANTES do ponto decimal (US). Sem esta guarda, trocar os dois
-   * ramos passa — e a leitura do preço americano sai errada.
-   */
   it("o ramo de vírgula decimal vem ANTES do de ponto decimal", () => {
     const iVirgula = sql.indexOf("REGEXP ',[0-9]{1,2}$'");
     const iPonto = sql.indexOf("REGEXP '[.][0-9]{1,2}$'");
@@ -48,11 +37,6 @@ describe("precoNumero", () => {
     expect(iVirgula).toBeLessThan(iPonto);
   });
 
-  /**
-   * Cada ramo tem a SUA forma — a do decimal brasileiro tira o ponto e troca
-   * a vírgula por ponto, a do decimal americano tira a vírgula e mantém o
-   * ponto, e o resto (só milhar) tira os dois separadores.
-   */
   it("cada ramo do CASE tem a forma da sua régua (vírgula decimal, ponto decimal, só milhar)", () => {
     // (b) vírgula decimal (BR): o ponto é milhar e sai, a vírgula vira ponto.
     expect(sql).toContain(

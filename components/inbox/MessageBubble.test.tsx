@@ -1,24 +1,3 @@
-/**
- * O balão diz de quem saiu a mensagem.
- *
- * `external_device` é a resposta dada pelo WhatsApp do CELULAR (fora do CRM) —
- * antes ela chegava à bolha sem rótulo, indistinguível do que foi digitado no
- * CRM. Este teste prende cada valor de `sent_via` ao rótulo certo, mais o caso
- * que NÃO leva rótulo (mensagem recebida).
- *
- * `sent_via='user'` não diz QUAL humano digitou — só que um humano digitou. Por
- * isso "Você" depende de duas pontas: `viewerUserId` (quem lê) e
- * `sent_by_user_id` (quem enviou). Faltando qualquer uma, o rótulo é
- * "Atendente"; os casos abaixo prendem as três combinações (sou eu, é o colega,
- * não se sabe).
- *
- * Não há caso para `'automation'`: nenhum emissor grava esse valor, e o
- * componente deixou de nomeá-lo. Quem guarda essa propriedade — nas duas
- * direções — é tests/unit/rotulo-de-origem-tem-emissor.test.ts.
- *
- * Sem provider de idioma o `t()` degrada para a chave (pt-BR), então o texto
- * esperado é o português — o espanhol é coberto por i18n-espanhol-cobre-a-tela.
- */
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -81,9 +60,6 @@ describe("MessageBubble — ações sobre mensagem própria", () => {
   });
 
   it("ocultar no CRM não promete WhatsApp — a conversa pode ser do Instagram ou do Facebook", async () => {
-    // "Ocultar" aparece em todo canal (ao contrário de "Apagar para todos", que
-    // só existe onde o canal altera a mensagem enviada). O aviso dizia "continua
-    // no WhatsApp do cliente" também no direct do Instagram.
     const user = userEvent.setup();
     const onOcultar = vi.fn(async () => undefined);
     render(<MessageBubble message={msg({ direction: "inbound", sent_via: "external_device" })} onOcultar={onOcultar} />);
@@ -191,9 +167,6 @@ describe("MessageBubble — ações sobre mensagem própria", () => {
     expect(screen.getByTestId("message-bubble").className).toContain("bg-muted/60");
   });
 
-  // #4500: o servidor só manda `texto_retido` quando há corpo guardado E a
-  // empresa autorizou algum perfil. Sem o sinal, o botão não existe — senão toda
-  // instalação ganharia um botão que sempre nega e audita cada clique.
   it("apagada pelo CONTATO sem o sinal de texto retido: nenhum botão de revelar", () => {
     render(<MessageBubble message={msg({ direction: "inbound", revoked_at: "2026-09-24T11:00:00Z", body: null })} />);
     expect(screen.getByText("This message was deleted by the contact")).toBeInTheDocument();
@@ -242,11 +215,6 @@ describe("MessageBubble — rótulo de origem", () => {
   });
 
   it("automação tem rótulo próprio — o motor passou a gravar esse valor (#652)", () => {
-    // Até a #652 ninguém carimbava `'automation'` — tudo que não era pessoa saía
-    // `'ai'` —, e este caso prendia o rótulo AUSENTE: a tela não podia oferecer
-    // uma distinção que o motor não fazia. Com o carimbo em `origemDaMensagem`,
-    // o rótulo ganhou emissor e o caso inverte de lado. O par continua vigiado
-    // nas duas direções por tests/unit/rotulo-de-origem-tem-emissor.test.ts.
     render(<MessageBubble message={msg({ sent_via: "automation" })} />);
     expect(screen.getByText("Automation")).toBeInTheDocument();
   });
@@ -290,12 +258,6 @@ describe("MessageBubble — rótulo de origem", () => {
     expect(screen.getByText("You")).toBeInTheDocument();
   });
 
-  // ─── #4031: o NOME de quem da equipe enviou ────────────────────────────────
-  //
-  // O caso real: um gestor abre a conversa em que DUAS consultoras falaram e
-  // não sabe quem prometeu o quê. `sent_via='user'` só dizia "um humano, pelo
-  // CRM"; o nome agora vem no payload (`sent_by_user_name`), resolvido uma vez
-  // por página — o balão segue sem fazer consulta.
   it("#4031: mensagem do colega mostra 'Atendente · <primeiro nome>'", () => {
     render(
       <MessageBubble
@@ -461,20 +423,12 @@ describe("MessageBubble — rótulo de origem", () => {
   });
 
   it("system leva 'Sistema' — a integração respondeu, mas não foi a IA", () => {
-    // Antes este caso exigia o CONTRÁRIO ("não inventa rótulo"), e estava certo
-    // enquanto nenhuma linha gravava `system`. Desde a #866 o envio por token
-    // grava esse valor: sem o ramo, a bolha voltava a omitir a autoria de quem
-    // falou — e a tela lia como se tudo tivesse saído do CRM.
     render(<MessageBubble message={msg({ sent_via: "system" })} />);
     expect(screen.getByText("System")).toBeInTheDocument();
     expect(screen.queryByText("AI")).not.toBeInTheDocument();
   });
 
   it("em nome de (#1613) nomeia a PESSOA e a integração, em vez de 'Sistema'", () => {
-    // O token é da organização, mas quem decidiu o envio foi uma pessoa no
-    // outro sistema (#1613). Os nomes vêm GRAVADOS em
-    // `metadata.sent_on_behalf` porque o balão não faz join: sem a coluna e
-    // sem os nomes na linha, este caso não teria o que mostrar.
     render(
       <MessageBubble
         message={msg({
@@ -517,9 +471,6 @@ describe("MessageBubble — contenção de layout e quebra de palavras (#1451)",
     const p = screen.getByText(pixLongo);
     expect(p).toBeInTheDocument();
     expect(p.className).toContain("wrap-anywhere");
-    // O Tailwind 4 gera `.break-words` (overflow-wrap: break-word) DEPOIS da
-    // classe arbitrária `[overflow-wrap:anywhere]`, com a mesma especificidade:
-    // juntas, vence o break-word e a quebra forçada fica sem efeito.
     expect(p.className).not.toContain("break-words");
 
     const bolha = p.closest(".max-w-\\[75\\%\\]");
@@ -563,15 +514,6 @@ it("citação de contato compartilhado mostra o nome em vez do vCard bruto", () 
   expect(screen.queryByText(/BEGIN:VCARD/)).toBeNull();
 });
 
-/**
- * O remetente de GRUPO, acima do balão recebido.
- *
- * `metadata.group_sender` só é lido por `lerRemetenteDeGrupo`
- * (`lib/messaging/remetente-de-grupo.ts`, Task 2) — este arquivo não conhece o
- * formato bruto, só o resultado da leitura. Sem o nome de quem mandou, uma
- * conversa de grupo lida no CRM mostra toda mensagem como se fosse da mesma
- * pessoa, e é exatamente o WhatsApp que não faz essa confusão.
- */
 describe("MessageBubble — remetente de grupo", () => {
   it("mensagem de grupo mostra quem mandou acima do balão", () => {
     render(
@@ -609,11 +551,6 @@ describe("MessageBubble — remetente de grupo", () => {
   });
 });
 
-/**
- * A edição segue a mesma lei do composer no celular (F2): a tecla de retorno
- * do teclado virtual quebra linha, e quem salva é o botão. Ctrl/Cmd+Enter
- * salva sempre.
- */
 describe("MessageBubble — editar pelo toque (F2)", () => {
   it("ponteiro grosso: Enter quebra linha; Ctrl+Enter salva", async () => {
     vi.stubGlobal(
@@ -662,9 +599,6 @@ describe("MessageBubble — mensagem que falhou", () => {
     expect(document.body.textContent).not.toContain("http://servico-interno");
   });
 
-  // O tooltip do selo "Falhou" conta a MESMA frase da linha visível — antes
-  // ele mostrava o `error_message` cru. Sabotagem: pôr o `error_message` do
-  // transporte à frente da frase do código deixa este caso VERMELHO.
   it("o tooltip do 'Falhou' diz a mesma frase da linha, sem o texto cru", async () => {
     render(<MessageBubble message={msg({
       status: "failed", error_code: "channel_session_not_working",
@@ -768,14 +702,6 @@ describe("MessageBubble — mensagem que falhou", () => {
   });
 });
 
-/**
- * #3566 — MENÇÕES em grupo na bolha.
- *
- * O corpo que veio do WhatsApp fica cru no banco (`@75235009282237`); quem
- * resolve é a tela, pela lista `metadata.mentions`. O que se mede aqui é a
- * EXIBIÇÃO: nome para quem está no CRM, número para quem não está, e cada
- * ocorrência pelo próprio LID.
- */
 describe("MessageBubble — menções de grupo (#3566)", () => {
   it("menção a contato do CRM aparece com o NOME", () => {
     render(
@@ -828,12 +754,6 @@ describe("MessageBubble — menções de grupo (#3566)", () => {
   });
 });
 
-/**
- * MENSAGEM QUE SAIU POR MODELO: o balão diz qual modelo e mostra as opções que
- * o cliente recebeu. Antes, só o corpo aparecia — quem lia a conversa não sabia
- * que tinha saído por modelo, e a resposta do cliente ("Quero mudar algo")
- * ficava solta, sem a pergunta que a originou.
- */
 describe("mensagem enviada por modelo", () => {
   it("⭐ mostra o selo com o nome do modelo e os botões, na ordem", () => {
     render(

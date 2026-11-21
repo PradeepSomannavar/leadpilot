@@ -1,26 +1,3 @@
-/**
- * O MODO "IA COM O DONO" NA ROTA (#3967, fatia 1).
- *
- * O que este arquivo mede: o CONTRATO DE ESCRITA da rota. O ponto da issue é que
- * a conversa ganha a IA sem perder o dono, então o teste não olha só a resposta
- * 200 — ele olha o PAYLOAD do UPDATE:
- *
- *   - escreve `metadata.ai_com_dono` e `bot_silenced_until`, e MAIS NADA;
- *   - não toca `assigned_to_user_id`/`assignee_kind`/`assigned_at`/`status`/
- *     contadores — é a ausência de escrita que prova "a conversa não perdeu o
- *     dono nem saiu da fila";
- *   - não chama `fn_conversation_assign` (o `release`/claim da RPC) em nenhum
- *     caminho.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Acrescentar `assigned_to_user_id: null` ao UPDATE: "escreve SÓ metadata e
- *   silêncio" acusa.
- * - Trocar `bot_silenced_until: null` por `SILENCIO_DURAVEL` no ramo de ligar:
- *   "ligar limpa o silêncio" acusa (e é o que faria o gate calar a IA).
- * - Remover a recusa de conversa sem dono: o caso 409 acusa.
- * - Remover a recusa de contato travado: os três casos de trava acusam.
- * - Remover a régua de dono do ligar: "agent que NÃO é o dono" acusa.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -51,11 +28,6 @@ interface Linha {
   contacts?: { force_human: boolean | null; ai_opt_out: boolean | null; is_blocked: boolean | null } | null;
 }
 
-/**
- * Dublê do client de request. Guarda o payload do UPDATE em `escritas` — é dele
- * que saem as asserções de "só isto foi escrito". `rpc` existe para provar que a
- * rota NÃO passa por `fn_conversation_assign`.
- */
 function duble(linha: Linha | null) {
   const estado = { payload: null as Record<string, unknown> | null, rpc: [] as string[] };
   const base: Record<string, unknown> = {};

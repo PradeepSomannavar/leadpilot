@@ -1,34 +1,3 @@
-/**
- * O MOLDE DE IA DAS EMPRESAS NOVAS — a jornada inteira, pela tela (migration 9096).
- *
- * ═══ O QUE ESTA SPEC PROVA ═══
- *
- * O dono do servidor, como um leigo faria:
- *
- *  1. abre Recursos opcionais e vê que, sem molde, cada empresa nasce com o
- *     padrão do produto;
- *  2. escolhe uma empresa como molde e a tela diz o que vai ser copiado —
- *     quantas funções, quais modelos e o que fica de fora (o endereço próprio);
- *  3. cria uma empresa em Painel › Empresas › Nova, e o formulário avisa que
- *     ela vai nascer com a IA do molde;
- *  4. a página da empresa nova diz "IA copiada do molde", lida da auditoria;
- *  5. entra na empresa nova e, em Agente de IA › Provedores, vê os modelos do
- *     molde nas funções copiadas e o padrão do molde nas que herdam — e a
- *     função com endereço próprio NÃO veio.
- *
- * ═══ O QUE ESTA SPEC NÃO PROVA ═══
- *
- *  - Os outros caminhos de criação (cadastro, RPC direta, bootstrap) e as
- *    exclusões (assinatura, Jev, Google…): são do gatilho, e quem os mede
- *    contra o Postgres é `tests/invariants/molde-de-ia-empresas-novas.test.ts`.
- *  - Que a chamada de IA da empresa nova sai com a chave da instalação: o
- *    painel mostra o modelo e a origem, não faz chamada paga.
- *
- * Semeia o próprio dono (platform admin sem MFA), o molde e as funções pelo
- * service role, e apaga tudo no fim — inclusive o molde da instalação, que é
- * singleton: deixá-lo escolhido faria toda empresa criada pelas specs seguintes
- * da mesma parte nascer com a IA deste molde.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -189,18 +158,11 @@ test("escolher o molde, criar a empresa e ver a IA copiada — pela tela", async
   await expect(ia).toContainText("gpt-5-mini");
   await foto(page, "04-pagina-da-empresa");
 
-  // ── 5. Dentro da empresa nova, em Agente de IA › Provedores ─────────────
-  // O assistente de primeira configuração é de outra spec; aqui a empresa já
-  // está configurada para o painel abrir direto.
   const pronto = await db.from("organizations").update({ onboarded_at: new Date().toISOString() }).eq("id", novaId);
   if (pronto.error) throw new Error(`onboarded_at: ${pronto.error.message}`);
   await page.goto("/app");
   await page.getByTestId("tenant-switcher").click();
   await page.getByTestId(`tenant-switcher-item-${novaId}`).click();
-  // A troca é uma server action: `/app` já redireciona para o inbox, então
-  // esperar a URL não separa "a troca aconteceu" de "a troca foi atirada" — e
-  // o painel abria ainda no molde. Espera-se o seletor terminar e mostrar a
-  // empresa nova, como em `aba-e-cookie-divergentes.spec.ts`.
   const seletor = page.getByTestId("tenant-switcher");
   await expect(seletor, "a troca para a empresa nova não terminou").toBeEnabled({ timeout: 60_000 });
   await expect(seletor, "a troca para a empresa nova não pegou").toContainText(NOME_DA_NOVA, { timeout: 20_000 });

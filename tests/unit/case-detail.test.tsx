@@ -9,13 +9,6 @@ vi.mock("@/hooks/ai/useCases", async () => {
   return { ...actual, useCase: (...args: unknown[]) => useCaseMock(...args) };
 });
 
-/**
- * O chat do caso é mocado no NÍVEL DO HOOK, e o painel é renderizado de VERDADE.
- *
- * Mocar o componente esconderia a peça do único teste que monta esta árvore — e
- * é justamente aqui que mora a prova da ORDEM no DOM (abaixo). Mocar só os
- * hooks evita o `fetch` no jsdom sem apagar o que se quer medir.
- */
 vi.mock("@/hooks/ai/useCaseChat", () => ({
   useCaseChat: () => ({
     data: {
@@ -94,10 +87,6 @@ describe("CaseDetail", () => {
     render(wrap(<CaseDetail caseId="case-1" />));
     const classes = screen.getByRole("link", { name: "View conversation" }).className.split(/\s+/);
 
-    // `inline-block` dá ao link a caixa da linha (16px do text-xs), que é de onde
-    // o `::before` absoluto mede; num `inline` a caixa é a da fonte, menor.
-    // Isto confere só a CLASSE escrita; o toque a 21px (e o controle a 24px) é
-    // medido em `tests/e2e/ia-no-celular.spec.ts`, passo 8.
     expect(classes).toEqual(
       expect.arrayContaining([
         "relative",
@@ -172,18 +161,6 @@ describe("CaseDetail", () => {
   });
 
   it("a ORDEM no DOM é contrato: a decisão vem antes da conversa com a IA", () => {
-    /**
-     * Dois e2e obrigatórios acham o painel de decisão por localizador frouxo:
-     * `page.locator("textarea").first()` (escalacao-ciclo.spec.ts:194) e
-     * `getByRole("button", { name: "Enviar", exact: true })`
-     * (encerramento-atendimento.spec.ts:226,249).
-     *
-     * Se o chat subir no DOM, o `.first()` passa a pegar o campo do chat e a
-     * decisão do atendente é digitada no lugar errado — com os dois e2e
-     * vermelhos por um sintoma que não aponta para cá. Este caso é a mesma
-     * regra, medida sem browser: primeiro textarea = o da decisão, e existe
-     * exatamente UM botão "Enviar" na árvore.
-     */
     useCaseMock.mockReturnValue({ isLoading: false, data: BASE_CASE });
     const { container } = render(wrap(<CaseDetail caseId="case-1" />));
 

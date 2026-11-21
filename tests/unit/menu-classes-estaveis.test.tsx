@@ -1,16 +1,3 @@
-/**
- * O CONTRATO DE CLASSES ESTÁVEIS DO MENU LATERAL (#4463, item 2).
- *
- * O defeito medido: o grupo do menu é `<div className="space-y-1">` e o item é um
- * `<Link>` sem classe de identidade — quem personaliza por CSS não tem o que
- * mirar, e o único gancho existente (`id="nav-grupo-…"`) é recusado pelo
- * validador de `/admin/marca`, que só aceita seletor de classe.
- *
- * O conserto NÃO é renomear tudo: é declarar um contrato fechado (uma classe por
- * grupo, uma por destino, derivadas de `group.id`/`href`) e prendê-lo aqui. Este
- * arquivo é a régua: acrescentar grupo ou destino sem classe, ou mudar o nome de
- * uma classe existente, reprova.
- */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -130,9 +117,6 @@ describe("o menu desenha as classes do contrato", () => {
   });
 
   it("o grupo do rodapé fixo também carrega a sua classe, e os links dele a do destino", () => {
-    // `organizacao` não é desenhado no loop dos grupos: o Sidebar o tira da
-    // lista e o põe no rodapé, FORA da nav principal. A doc promete
-    // `nav-grupo-organizacao` nos três idiomas, então o rodapé tem de tê-la.
     comoAdmin();
     const { container } = render(<Sidebar collapsed={false} />);
 

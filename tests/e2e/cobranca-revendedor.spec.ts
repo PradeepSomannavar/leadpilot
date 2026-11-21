@@ -1,25 +1,3 @@
-/**
- * E2E [P0] — a primeira cobrança do revendedor, pela tela, com receiver real
- * (spec da cobrança §7(a)–(e), §8, §9, §12). Um caso só, porque cada passo parte
- * do estado do anterior:
- *   1. o dono liga a cobrança em /admin/sistema e acha a porta;
- *   2. conecta a Stripe em TESTE (o dublê em 127.0.0.1:3995), ajusta a régua e
- *      cria dois planos, um deles o do cadastro;
- *   3. um cliente se cadastra e nasce em teste grátis; a faixa leva ao plano;
- *      "Assinar" abre o checkout hospedado; a volta mostra a 1ª cobrança agendada;
- *   4. os avisos chegam ASSINADOS à rota real e viram só ponteiro; o forjado leva
- *      401 e deixa rastro que a Visão geral mostra;
- *   5. a 1ª cobrança paga → "Em dia"; o checklist do dono marca chave, plano,
- *      aviso e compra, e diz que falta publicar (faixa do modo de teste);
- *   6. upgrade após pagamento: cobra o proporcional e só então troca plano/preço;
- *   7. downgrade: agenda para a próxima renovação sem mudar a cobrança atual;
- *   8. atraso → aviso "venceu" com link de pagamento → aviso final → suspensão
- *      (datas RECUADAS no banco; o cron roda com o now() real);
- *   9. no hub, "Já paguei" sem pagar não reativa; pagar a fatura reativa sozinha,
- *      sem rajada, com um item de revisão.
- * Self-contida: tudo nasce pelo service role ou pela tela, e morre no `finally`.
- * As chaves da instalação voltam ao que eram.
- */
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 
@@ -315,9 +293,6 @@ test("[P0] primeira cobrança: conectar, assinar, atrasar, suspender e voltar so
     falhaDoCenario = erro;
     throw erro;
   } finally {
-    // Primeiro o que vaza para as specs seguintes do MESMO job (workers: 1, mesmo banco):
-    // as chaves da instalação (cobrança ligada, provedor apontando para o dublê) e a porta
-    // do dublê. Cada um no seu try: uma falha adiante não pode pular estes dois.
     const errosDaLimpeza: unknown[] = [];
     try {
       await restaurarChaves(foto);

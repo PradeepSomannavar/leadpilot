@@ -3,45 +3,6 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/**
- * EDITAR O TÍTULO DE UM COMPROMISSO QUE JÁ EXISTE (#3776).
- *
- * ─── O defeito, medido na main 2b7c7269d ────────────────────────────────────
- *
- * A criação com texto livre já existia (#3766), e a EDIÇÃO não: `alterarSchema`
- * na rota não tinha `title`, e a `fn_appointment_change_core` aplica `p_patch`
- * por LISTA FECHADA — sem `title`. Consertar só a rota daria 200 sem mudar
- * nada; consertar só a RPC daria 400 na porta. Este arquivo mede a segunda
- * metade: a RPC, em Postgres de verdade, com o `title` na lista.
- *
- * ─── O que ele prende, e por que cada caso existe ──────────────────────────
- *
- * 1. IDA E VOLTA: cria com título livre (insert), altera pela RPC de verdade e
- *    LÊ DE VOLTA no banco — o mesmo caminho que a grade percorre (a tela lê
- *    `calendar_appointments.title`). Um `select` que não acha o valor novo é a
- *    prova que o `200` sozinho nunca deu.
- * 2. `revision` NÃO sobe: `title` é conteúdo, como `notes`/`guest_email`, e não
- *    o COMBINADO (`starts_at`/`ends_at`/`status`). Se subisse, o CAS da tela
- *    passaria a recusar a edição seguinte de quem só mexeu no título.
- * 3. O CARIMBO DO GOOGLE sobe: `google_local_revision` incrementa quando
- *    `fn_google_projection_stamp` vê mudança de `title`, e é isso que faz o
- *    sincronizador reempurrar o evento em vez de reverter a edição local.
- * 4. VAZIO/NULO É RECUSA NOMEADA (`appointment_title_empty`), e o título
- *    anterior continua no lugar — nunca uma violação de `not null` em inglês,
- *    nunca um no-op silencioso.
- * 5. AUSENTE NÃO MEXE: `patch` sem a chave preserva o título (o `?` do jsonb
- *    distingue "não mandou" de "mandou vazio").
- * 6. O CAS SEGUE DE PÉ: patch de título com `revision` velha é `PT409`, e o
- *    título NÃO é alterado.
- *
- * ─── Baseline, não migrations ──────────────────────────────────────────────
- *
- * O `test:db` aplica SÓ `supabase/baseline.sql` (install + update). Este arquivo
- * mede o espelho do apêndice, que é o que uma instalação nova executa — e é
- * também a sabotagem honesta do PR: tirar a linha do `title` do bloco do
- * baseline deixa o caso 1 vermelho.
- */
-
 const pool = new pg.Pool({
   connectionString:
     process.env.TEST_DATABASE_URL ??

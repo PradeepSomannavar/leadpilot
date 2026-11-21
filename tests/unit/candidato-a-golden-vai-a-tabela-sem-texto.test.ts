@@ -1,29 +1,3 @@
-/**
- * O CANDIDATO AO GOLDEN SET VAI PARA A TABELA — E NÃO LEVA O TEXTO DO CLIENTE.
- *
- * Dois caminhos gravavam candidato para curadoria humana em
- * `GOLDEN_CANDIDATES_DIR` (`recordSkillMissCandidates`, o near-miss do matcher
- * de skills, e `recordStageDivergenceCandidate`, a divergência
- * classificador×modelo): um JSON no disco. Medido na issue #1695, contra uma
- * instalação fresca — no desenvolvimento a pasta fica DENTRO do repositório e o
- * arquivo sai como `??` no `git status`; em produção o JSON vai para o disco do
- * contêiner, onde nenhuma tela o lê, ele se perde a cada atualização da imagem e
- * a cascata de anonimização da LGPD alcança o banco, não o disco.
- *
- * O que este teste prova, depois da migration 0428:
- *
- *   1. a gravação é um INSERT em `public.golden_candidates` — a linha tem OS
- *      PONTEIROS (`organization_id`, `lead_id`, `job_id`) e rótulo, nunca o
- *      sinal do turno;
- *   2. nenhum dos DOIS caminhos manda texto de cliente ao banco (nem a log — o
- *      log leva só contagem/nomes, regra dura 8);
- *   3. `on conflict do nothing`: o retry de um job regrava o MESMO candidato,
- *      que era o que o "um arquivo por candidato" do tempo em disco garantia;
- *   4. o gravador NÃO lança: candidato é telemetria de curadoria e não pode
- *      derrubar o atendimento.
- *
- * O texto abaixo é INVENTADO — conversa de cliente não entra no repo.
- */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 

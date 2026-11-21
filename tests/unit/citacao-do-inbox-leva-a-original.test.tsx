@@ -4,30 +4,6 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Message } from "@/lib/types/messaging";
 
-/**
- * CLICAR NA MENSAGEM CITADA LEVA ATÉ A ORIGINAL (#4575).
- *
- * O Inbox mostra, acima da resposta, o trecho da mensagem que o cliente (ou a
- * equipe) citou — a "resposta marcada" do WhatsApp. Até aqui o trecho era um
- * bloco morto: clicar nele não fazia nada, e quem atendia tinha de rolar a
- * conversa procurando a qual mensagem a pessoa respondeu.
- *
- * A lista do fio NÃO é virtualizada: é paginação por cursor (`useMessagesRealtime`,
- * 50 por página, `hasNextPage`/`fetchNextPage` para trás). Tudo o que está
- * carregado está no DOM, com `data-message-id`. Então o gesto tem dois caminhos,
- * e este arquivo mede os dois:
- *
- *   1. a original está na tela → rola até ela e acende o destaque;
- *   2. a original ficou em página antiga → pagina para trás e só então rola;
- *   3. a original não existe mais (linha apagada de verdade / fora do teto) →
- *      aviso curto, sem quebrar;
- *   4. a original foi APAGADA mas a linha ainda existe (`revoked_at`) → continua
- *      sendo alcançável: o fio existe, o texto é que não volta.
- *
- * A `MessageBubble` aqui é a REAL: o que se mede é o gesto que o atendente faz
- * (clicar no trecho) e o que o DOM mostra depois, não uma prop repassada.
- */
-
 const estado = vi.hoisted(() => ({
   /** Páginas já carregadas, da mais nova para a mais antiga (como a rota devolve). */
   paginas: [] as { data: unknown[] }[],

@@ -1,18 +1,3 @@
-/**
- * O TRAÇO DO TURNO GRAVA DE VERDADE (issue #2869, migration 0721).
- *
- * `registrarTracoDoTurno` engole todo erro de propósito: observabilidade não
- * pode derrubar o atendimento. O preço é que um SQL quebrado não dá vermelho em
- * lugar nenhum — o turno segue, e a tabela fica vazia em silêncio. Este arquivo
- * é a medida que falta: grava num Postgres real, com um logger que REPROVA o
- * teste no primeiro `warn`.
- *
- * O caso do modelo semeia uma linha em `llm_calls` com OUTRO modelo de
- * propósito: só assim ele separa "gravou o modelo do turno" de "caiu no
- * `coalesce` com o maior modelo das chamadas do job".
- *
- * Roda só no CI e em `pnpm test:db` (precisa de Postgres).
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

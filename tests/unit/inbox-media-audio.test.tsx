@@ -83,13 +83,6 @@ describe("AudioPlayer", () => {
   });
 });
 
-/**
- * F2 (ADR-0006): o Safari do iPhone antes do 18.4 não toca ogg/opus — o
- * formato de toda nota de voz do WhatsApp. O player pergunta ao próprio
- * aparelho (`canPlayType`) e, quando a resposta é "não", o primeiro toque
- * busca a versão AAC (`?formato=aac`) e toca por `blob:` — só em memória, nada
- * em Cache Storage nem IndexedDB (D4).
- */
 describe("áudio que o aparelho não toca", () => {
   const playMock = () => window.HTMLMediaElement.prototype.play as unknown as ReturnType<typeof vi.fn>;
 
@@ -149,9 +142,6 @@ describe("áudio que o aparelho não toca", () => {
   });
 
   it("o ogg nunca chega ao <audio>, nem no primeiro commit (antes do efeito decidir)", async () => {
-    // O `waitFor` acima confere DEPOIS do efeito. Aqui a sonda é o próprio
-    // `setAttribute`: um `src` gravado por um instante já faz o WebKit baixar,
-    // falhar e guardar o erro no elemento — e o toque seguinte não destrava.
     aparelhoToca("");
     const gravados: string[] = [];
     const original = Element.prototype.setAttribute;

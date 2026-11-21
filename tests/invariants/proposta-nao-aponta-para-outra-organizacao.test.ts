@@ -2,12 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_CONTACT_1, GOV_LEAD, GOV_ORG, lastLine, seedGov, sql } from "./gov-helpers";
 
-/**
- * Uma proposta de uma organização não pode apontar para negócio, contato ou
- * conversa de outra (migration 0465). A RLS confere só o `organization_id` da
- * PRÓPRIA linha; sem o trigger, um usuário da organização vizinha gravava pela
- * API do banco uma proposta dela com o negócio desta.
- */
 const ORG_VIZINHA = "cccccccc-9999-4000-8000-000000000398";
 const CONTATO_VIZINHO = "cccccccc-9999-4000-8000-000000000399";
 

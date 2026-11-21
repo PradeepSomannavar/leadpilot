@@ -2,26 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { columnExists, indexExists, seedGov, sql, GOV_ORG } from "./gov-helpers";
 
-/**
- * A COLUNA DO CONTATO PESSOAL (spec 21, fatia 1, migration 0563).
- *
- * A marca mora em `contacts.is_personal`, coluna nova de propósito: reutilizar
- * `is_blocked` misturaria descadastro com pessoal na auditoria e nas regras
- * (spec §3.1). Quem marcou/quando fica só em auditoria + timeline, sem coluna
- * extra (spec §3.6) — por isso este arquivo cobra a coluna e o índice, e os
- * eventos novos são cobrados pelo teste da rota (`personal/route.test.ts`).
- *
- * ─── SABOTAGEM (prova no CI; cada item derruba os casos marcados) ──────────
- * - `DEFAULT true` na migration: contato nasce pessoal e a lista esvazia →
- *   caem "nasce desligado" e "contato novo nasce operacional".
- * - Tirar `'personal'` do CHECK: a saída de campanha de pessoal vira `23514` →
- *   cai "CHECK aceita personal".
- * - Tirar o `where (is_personal = true)` do índice: vira índice cheio que o
- *   filtro de pessoal não usa → cai "índice parcial".
- * Linha para reverter: `supabase/migrations/20261006030529_0563_contato_pessoal.sql`
- * (e o apêndice 0563 no fim de `supabase/baseline.sql`).
- */
-
 const CONTATO_PROVA = "dddd1111-1111-4111-8111-111111111111";
 
 describe("contato pessoal: coluna, default, índice e saída de campanha", () => {

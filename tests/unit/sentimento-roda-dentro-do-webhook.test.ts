@@ -1,13 +1,3 @@
-/**
- * O SENTIMENTO NÃO SE ADIA DENTRO DO WEBHOOK.
- *
- * Adiar o sentimento quando o dreno roda dentro do webhook de mensagem
- * (`comOrigemDeRequest`) inverte a ordem para o cliente irritado: o turno do
- * agente sai em ~8 s (INBOUND_DEBOUNCE_MS) e o sentimento só depois do
- * adiamento (15 s, ADIAMENTO_DO_DRENO_EM_REQUEST_MS). O cliente receberia a
- * resposta da IA em vez de "uma pessoa vai te atender". Recusado na revisão do
- * PR #2130; o custo do webhook sai por outro caminho (#2337).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/workers/ai-sentiment-worker", () => ({ processSentiment: vi.fn() }));

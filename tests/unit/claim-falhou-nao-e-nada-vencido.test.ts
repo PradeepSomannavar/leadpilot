@@ -1,20 +1,3 @@
-/**
- * "O claim falhou" e "nada vencido" produzem o MESMO `claimed: 0`.
- *
- * O `catch` do claim em `runFollowupTick` está certo em não lançar — derrubar o
- * worker por falha de infra pararia todos os follow-ups da instalação. O defeito
- * era ele sair **mudo**: se o claim falhar SEMPRE, o follow-up morre inteiro e o
- * sintoma é a ausência de sintoma, porque `claimed: 0` é também o estado normal
- * de um tick sem nada vencido.
- *
- * A doutrina do repo já tinha a regra escrita para o audit (`CLAUDE.md`: falha
- * de write gera alerta, não bloqueia a mutação principal). O que faltava era
- * levá-la para cá.
- *
- * Este teste guarda as DUAS metades, porque consertar uma sem a outra deixa o
- * defeito de pé: o erro tem que deixar sinal, E o tick normal não pode passar a
- * gritar (senão o alarme vira ruído e alguém o desliga).
- */
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
 import { runFollowupTick } from "@/lib/followup/engine";

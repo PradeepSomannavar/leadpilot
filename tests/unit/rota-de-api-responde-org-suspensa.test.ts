@@ -1,13 +1,3 @@
-/**
- * EMPRESA SUSPENSA NA API: 403 `org_suspended` EM JSON, NUNCA 307 PARA HTML
- * (acabamentos do PR 1, itens 6 e 23).
- *
- * Era `resolveActiveOrg` → `redirect("/account-suspended")`: o `fetch` seguia o
- * 307 e a tela recebia a página HTML como se fosse o dado. A cerca estática é
- * `api-nao-redireciona-org-suspensa.test.ts`; aqui o COMPORTAMENTO, por rotas
- * reais de formatos diferentes (JSON com `no_active_org`, JSON com
- * `forbidden_tenant`, corpo vazio).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActiveOrg, AuthUser } from "@/lib/auth/types";

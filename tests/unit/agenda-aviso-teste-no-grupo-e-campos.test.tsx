@@ -1,17 +1,3 @@
-/**
- * A TELA DO AVISO DE AGENDAMENTO — os três ajustes que o dono pediu depois da
- * prova pela tela (issue #1):
- *
- * 1. "Enviar teste" diz que foi também para o grupo, e qual grupo;
- * 2. o número sem +55 ganha um aviso que não bloqueia;
- * 3. o botão "Receber avisos" travado diz o que falta.
- *
- * As regras puras estão em `lib/agenda/rascunho-do-aviso-de-agendamento.test.ts`
- * e `lib/agenda/teste-do-aviso-de-agendamento.test.ts`; este arquivo prova a
- * fiação na tela. Os hooks são mocados; o componente é renderizado de verdade.
- *
- * Roda com: pnpm vitest run tests/unit/agenda-aviso-teste-no-grupo-e-campos.test.tsx
- */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

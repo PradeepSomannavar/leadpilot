@@ -7,54 +7,6 @@ import {
   REF_KIND_JANELA,
 } from "@/lib/agent-engine/pacing/aviso-de-janela";
 
-/**
- * O AVISO DE JANELA FECHADA TEM QUE FECHAR — CONTRA UM POSTGRES DE VERDADE.
- *
- * ─── O defeito que este arquivo existe para ter pegado ─────────────────────
- *
- * `lib/agent-engine/pacing/aviso-de-janela.ts` (commit 4912c5230, 2026-08-30)
- * resolve o aviso "as respostas da IA estão esperando a janela de envio abrir"
- * com:
- *
- *     update agent_inbox_items set status = 'resolved', resolved_at = now() ...
- *
- * `agent_inbox_items.resolved_at` NÃO EXISTIA — nem no snapshot original nem em
- * migration nenhuma depois. O commit mexeu no código e em nenhuma migration, e
- * o defeito viajou até a VPS de quem instalou (PR #569, @automatikpg-ux).
- *
- * Três propriedades tornam esse erro invisível, e são elas que decidem a FORMA
- * deste teste:
- *
- *  1. **É erro de PARSE (42703), não de linha.** O Postgres resolve o nome da
- *     coluna na análise, ANTES de olhar o `where`. Então o UPDATE estoura mesmo
- *     quando não há nenhum aviso aberto — isto é, a CADA turno atendido dentro
- *     do horário, e não só quando existe aviso. Por isso o caso "não havia nada
- *     a resolver" abaixo não é enfeite: é o caminho quente do defeito.
- *  2. **O chamador é fire-and-forget.** O `catch` engole de propósito, para que
- *     telemetria nunca derrube a resposta ao lead. Correto, e é o que faz o erro
- *     não aparecer em lugar nenhum.
- *  3. **O sintoma é o oposto do estado.** O aviso "este número está calado" fica
- *     `open` para sempre enquanto o agente responde normalmente.
- *
- * ─── Por que aqui, e não em tests/unit ─────────────────────────────────────
- *
- * `tests/unit/silencio-da-janela-deixa-rastro.test.ts` cobre as duas funções e
- * ficou VERDE o tempo todo — o dublê devolve `{rows: [], rowCount}` para
- * qualquer string, e as asserções são sobre a string do SQL
- * (`expect(sql).toContain("update agent_inbox_items")`). Ele guarda a CHAMADA,
- * nunca o EFEITO: aquele SQL jamais tocou um Postgres, e nenhum dublê sabe se a
- * coluna existe.
- *
- * O conserto por classe é este arquivo: as funções REAIS contra o Postgres
- * efêmero do `scripts/test-db.sh`, com o `supabase/baseline.sql` aplicado — o
- * mesmo arquivo que o kit self-host instala. Isso faz o teste provar as duas
- * coisas de uma vez: que o comportamento fecha o laço, e que a mudança de
- * schema chegou ao APÊNDICE do baseline (só a migration não bastaria — o
- * `update.sh` de clone não lê `migrations/`).
- *
- * A próxima coluna inventada por código morre aqui, no job obrigatório
- * `invariants`, e não em silêncio na VPS de alguém.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -97,15 +49,6 @@ async function avisosDe(org: string) {
   return rows;
 }
 
-/**
- * Conta sem LER `resolved_at`, de propósito.
- *
- * O caso de dedup não precisa da coluna, e é o CONTROLE da sabotagem desta
- * catraca: com a coluna removida do baseline, ele tem de continuar VERDE. Se
- * ele ficasse vermelho junto com os outros, a rodada não distinguiria "a coluna
- * sumiu" de "o harness não subiu" — e uma sabotagem em que tudo falha não prova
- * que o teste vigia a coisa certa.
- */
 async function contarAvisos(org: string) {
   const { rows } = await pool.query<{ n: string }>(
     `select count(*)::text as n
@@ -146,9 +89,6 @@ afterAll(async () => {
 
 describe("aviso de janela de envio fechada, contra o banco real", () => {
   it("a coluna que o motor grava EXISTE, é timestamptz e é anulável", async () => {
-    // Anulável e sem default não é detalhe estético: é o que faz o `update.sh`
-    // de um clone com linhas antigas não quebrar. Um `not null` aqui reprovaria
-    // toda linha de `agent_inbox_items` já gravada.
     const { rows } = await pool.query<{ data_type: string; is_nullable: string }>(
       `select data_type, is_nullable
          from information_schema.columns
@@ -200,12 +140,6 @@ describe("aviso de janela de envio fechada, contra o banco real", () => {
   });
 
   it("resolver SEM nada aberto não estoura — o caminho quente do defeito", async () => {
-    // Erro de coluna inexistente é 42703, levantado na ANÁLISE do comando: o
-    // Postgres nem chega ao `where`. Então o UPDATE que não casa linha nenhuma
-    // falha exatamente igual ao que casa — e é ele que roda a cada turno
-    // atendido dentro do horário, dezenas de vezes por hora, o dia inteiro.
-    // Sem este caso, uma catraca que só exercitasse o aviso ABERTO deixaria
-    // passar a versão do defeito que mais acontece.
     await expect(
       resolverAvisoDeJanela(pool, { tenantId: ORG, channelSessionId: CANAL }),
     ).resolves.toBe(0);

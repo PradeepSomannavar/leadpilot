@@ -1,41 +1,9 @@
-/**
- * ROTA QUE DEVOLVE ERRO PASSA PELO `fail()` — catraca da #3971.
- *
- * ## Por que este arquivo existe
- *
- * A correção da #3971 faz o ID que aparece na tela (`X-Request-Id`) sempre
- * existir no log: `fail()` resolve o id uma vez e grava a linha dele próprio
- * quando ninguém mais gravou. Isso vale para toda resposta que passa por
- * `fail()` — e só para essas. Uma rota nova que monte o erro à mão com
- * `NextResponse.json(..., { status: 500 })` volta a produzir exatamente o
- * defeito da issue: um id (ou nenhum) que ninguém acha no log.
- *
- * Nenhuma catraca cobria isso, e a regra escrita no cabeçalho de
- * `lib/api/wrappers.ts` ("toda rota `/api/v1/*` DEVE usar `ok()`/`fail()`")
- * estava violada em 16 arquivos quando esta foi escrita.
- *
- * ## O que a catraca faz, e o que ela NÃO faz
- *
- * Ela é estática e grosseira de propósito: procura `NextResponse.json(`,
- * `new NextResponse(` e `new Response(` cujo `status:` próximo seja 4xx/5xx.
- * Não tenta decidir se aquilo é um erro legítimo (o `qr` devolve imagem com
- * 404, o `avatar` idem) — a lista abaixo é DÍVIDA DECLARADA, não anistia:
- *
- *  - rota NOVA que devolva erro fora do `fail()` reprova;
- *  - entrada da lista que deixe de ter resposta de erro à mão também reprova
- *    (a lista não pode envelhecer: no dia em que alguém migrar o arquivo, a
- *    entrada sai junto).
- */
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 const RAIZ = join(__dirname, "..", "..");
 
-/**
- * Rotas que ainda respondem erro à mão. Quando uma delas migrar para o
- * `fail()`, apague a linha — o teste cobra isso no segundo `it`.
- */
 const AINDA_A_MAO = [
   "app/api/v1/admin/platform-admins/route.ts",
   "app/api/v1/anuncios/google/[org]/route.ts",
@@ -66,13 +34,6 @@ function rotas(dir = join(RAIZ, "app")): string[] {
   return saida;
 }
 
-/**
- * A rota monta alguma resposta de erro sem passar pelo `fail()`?
- *
- * O `status:` é procurado nos 400 caracteres seguintes à chamada do construtor
- * — o suficiente para `NextResponse.json(body, { status: 500 })` com corpo
- * inline, e curto o bastante para não pegar o `status` de outra resposta.
- */
 function respostasDeErroAMao(fonte: string): number {
   const construtor = /(NextResponse\.json|new NextResponse|new Response)\(/g;
   let total = 0;

@@ -1,11 +1,3 @@
-/**
- * #4429 — a TELA do passo de mensagem com mais de uma redação.
- *
- * A decisão de qual redação sai é do motor (`lib/followup/engine.ts`): aqui só
- * se prende que o operador consegue CADASTRAR as outras redações, que elas
- * aparecem quando o passo já as tem, e que uma caixa vazia recém-aberta não
- * vira configuração inválida (o que travaria o gravar a cada clique).
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

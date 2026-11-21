@@ -17,27 +17,6 @@ import { crmSetConversationSector } from "@/lib/mcp/tools/governance";
 import type { McpContext } from "@/lib/mcp/types";
 import { ENTIDADE_ESPERADA_POR_GATILHO, actionSchema } from "@/lib/schemas/webhooks";
 
-/**
- * #3881 — o SETOR da conversa escolhido pela IA e pela automação.
- *
- * O que este arquivo prova, um por um dos lados opostos do pedido:
- *
- *   1. a ferramenta da IA e a ação de automação GRAVAM `conversations.sector_id`
- *      (a recusa de hoje está no RED medido contra `origin/main`, no corpo do PR);
- *   2. setor inexistente é RECUSADO, e nada é gravado (nem `null`);
- *   3. setor de outra ORGANIZAÇÃO é recusado — provado pelo filtro que a régua
- *      manda para o banco, não pela FK (que só falharia como 500 opaco);
- *   4. setor definido à MÃO não é sobrescrito sem opção explícita;
- *   5. a automação não entra em laço: mudar setor não é gatilho de automação e a
- *      ação não grava evento nenhum;
- *   6. conversa ENCERRADA recusa;
- *   7. a auditoria diz quem, de qual setor para qual.
- *
- * O cliente falso HONRA os filtros `eq` (é isso que torna o caso da outra
- * organização uma prova de verdade: se a régua parar de filtrar por
- * `organization_id`, o teste acha a linha e passa a gravar).
- */
-
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn(async () => true) }));
 
@@ -312,9 +291,6 @@ describe("a régua do setor: o que ela grava e o que ela recusa", () => {
   });
 
   it("setor SEM marca (gravado antes desta fatia) conta como manual", async () => {
-    // A conversa já tinha setor e não tem a marca: a origem é DESCONHECIDA, e o
-    // desconhecido conta como escolha de pessoa — errar por preservar custa uma
-    // classificação; errar por sobrescrever apaga a escolha de alguém, calado.
     const fake = clienteFake({
       conversations: [conversa({ sector_id: SETOR_ANTIGO })],
       attendant_sectors: setores(),
@@ -458,9 +434,6 @@ describe("GREEN na borda: o caminho existe e está registrado", () => {
   });
 
   it("o catálogo descreve a ferramenta e a prende ao módulo `setores`", () => {
-    // Módulo opcional desligado ⇒ a capacidade não é oferecida (doc 213). Sem
-    // esta linha, uma instalação sem setores veria a ferramenta no catálogo e
-    // receberia 404/recusa em toda chamada.
     const entrada = TOOL_CATALOG.find((t) => t.name === "crm_set_conversation_sector");
     expect(entrada).toMatchObject({ modulo: "setores", category: "write" });
   });
@@ -540,9 +513,6 @@ describe("ferramenta da IA: crm_set_conversation_sector", () => {
   });
 
   it("a ferramenta exige papel `agent` e escopo de escrita", () => {
-    // A recusa por papel é do servidor MCP (`ensureRole`), e ela só existe se a
-    // ferramenta declarar a exigência. Sem estas duas linhas a IA de um papel
-    // menor chamaria a escrita.
     expect(crmSetConversationSector.requiresRole).toBe("agent");
     expect(crmSetConversationSector.requiresScope).toBe("mcp:write");
   });
@@ -625,9 +595,6 @@ describe("ação de automação: define_sector", () => {
   });
 
   it("mudar setor não é gatilho de automação", () => {
-    // A prova estrutural do laço: o motor só escuta os eventos deste mapa, e
-    // nenhum deles nasce de uma mudança de setor (nem existe gatilho de
-    // conversa). Sem isso, a regra que muda setor poderia redisparar a si mesma.
     const gatilhos = Object.keys(ENTIDADE_ESPERADA_POR_GATILHO);
     expect(gatilhos.filter((gatilho) => gatilho.startsWith("conversation."))).toEqual([]);
     expect(gatilhos).not.toContain("conversation.sector_changed");

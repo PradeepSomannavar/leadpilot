@@ -2,28 +2,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A MENÇÃO APAGADA NÃO PODE NOTIFICAR A PESSOA ERRADA (#2463).
- *
- * ─── O defeito, na sequência exata da issue ─────────────────────────────────
- *
- * A lista de escolhas (`mencoes`) só era zerada quando a nota era salva. Quem
- * apagava uma menção do texto mantinha a escolha na lista, e o `embutirMencoes`
- * consome em ORDEM: com duas "Ana Lima" na organização, "escolher Ana
- * (pessoa 1), apagar, escolher Ana (pessoa 2)" gravava o id da pessoa 1 — a
- * notificação ia para quem não foi mencionado, e o texto das duas é idêntico,
- * então a tela não mostra diferença nenhuma.
- *
- * ⚠️ O CASO ENTRA PELO COMPOSER DE VERDADE: abre o modo nota, digita o `@`,
- * clica na lista, apaga, escolhe de novo e envia — o que se confere é o corpo
- * que sai para `useCreateNote`, que é o que o banco grava e o que o sino lê.
- *
- * Os três casos andam juntos: sem o controle (escolher a 1ª SEM apagar), uma
- * correção que sempre preferisse a última passaria; sem o caso das duas
- * ocorrências legítimas, uma poda larga demais que derrubasse as duas também
- * passaria.
- */
-
 const { membros } = vi.hoisted(() => ({
   membros: [
     // O rótulo é o MESMO — é o que a issue mede. O que difere é o `user_id`,
@@ -82,13 +60,6 @@ async function escolherNaLista(indice: number) {
   // As duas opções têm o MESMO rótulo: quem distingue é a POSIÇÃO na lista,
   // que segue a ordem dos membros (`membros[0]` → 0001, `membros[1]` → 0002).
   fireEvent.click(within(lista).getAllByRole("option", { name: /ana lima/i })[indice]!);
-  // A escolha agenda um `requestAnimationFrame` (`escolherMencao`) que devolve
-  // o foco e a SELEÇÃO para a posição de inserção. No navegador, com gente
-  // digitando, ele sempre roda antes do próximo evento; no teste comprimido,
-  // ele pode cair DEPOIS do próximo `change` — o `onSelect` do textarea então
-  // regride o `caret`, e o clique seguinte no menu vira no-op silencioso (foi
-  // assim que este arquivo ficou dependente de carga). Drenar a frame aqui
-  // devolve a ordem real: escolhe → frame → digita.
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 }
 
@@ -169,20 +140,12 @@ describe("menção apagada não notifica a pessoa errada", () => {
     await digitar("fala com @Ana Lima e @Ana Lima sobre o orçamento");
     const enviado = await enviarNota();
 
-    // O pareamento é por POSIÇÃO: a 1ª ocorrência é da pessoa 1 (escolhida
-    // primeiro), a 2ª é da pessoa 2 — o mesmo contrato do caso "duas pessoas"
-    // de `embutirMencoes`.
     expect(enviado.body).toBe(
       "fala com @[Ana Lima](mencao:ana-lima-0001) e @[Ana Lima](mencao:ana-lima-0002) sobre o orçamento",
     );
   });
 
   it("⭐ apagar a PRIMEIRA de duas menções homônimas: a lista fica com a SEGUNDA, e é ela que recebe", async () => {
-    // O resíduo (a) da issue, o que sobrou depois da poda por presença: aqui o
-    // texto tem DUAS `@Ana Lima` legítimas e a pessoa apaga a primeira. Presença
-    // não distingue uma da outra — as duas escolhas continuam "achadas" no
-    // texto —, e o `embutirMencoes` consumia a ocorrência que sobrou com a
-    // escolha da ESQUERDA: o aviso ia para quem tinha sido apagado.
     abrirModoNota();
     await digitar("fala com @an");
     await escolherNaLista(0); // pessoa 1, na 1ª ocorrência
@@ -230,10 +193,6 @@ describe("menção apagada não notifica a pessoa errada", () => {
   });
 
   it("digitar DURANTE o envio e o envio falhar: o retry ainda leva o id da escolha", async () => {
-    // O campo segue editável enquanto a nota é salva (`isDisabled` não inclui
-    // o envio). A 1ª tecla dali poda as escolhas contra um campo que já não
-    // tem `@Ana Lima` — e o `restoreOnError` devolvia o texto SEM o id: o retry
-    // saía como texto puro e, com homônimos, avisava as duas Anas.
     abrirModoNota();
     await digitar("fala com @an");
     await escolherNaLista(0);
@@ -253,10 +212,6 @@ describe("menção apagada não notifica a pessoa errada", () => {
   });
 
   it("a nota SEGUINTE mantém a menção escolhida enquanto a anterior salvava (resíduo)", async () => {
-    // O `onSuccess` zerava a lista inteira: quem já começava a próxima nota e
-    // escolhia uma menção nela perdia a escolha quando o salvamento da anterior
-    // terminava — a próxima saía como texto puro (com homônimos, avisando os
-    // dois). O fim de um envio só pode remover as escolhas DAQUELE envio.
     abrirModoNota();
     await digitar("fala com @an");
     await escolherNaLista(0);

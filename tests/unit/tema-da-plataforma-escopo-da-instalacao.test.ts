@@ -8,39 +8,6 @@ import {
   type TemaDeExtensao,
 } from "@/lib/extensions/tema";
 
-/**
- * O TEMA DA PLATAFORMA (#3790) — o construtor de CSS no escopo da INSTALAÇÃO.
- *
- * ── O defeito que este arquivo mede ────────────────────────────────────────
- *
- * Até aqui o tema de extensão só existia dentro do `/app` de uma organização
- * que o escolheu: o marcador `[data-tema-extensao]` nasce em
- * `app/app/layout.tsx` e o CSS é escopado por `body:has([data-tema-extensao])`.
- * Login, `/admin` inteiro e organizações sem tema ficavam na paleta de fábrica
- * — medido numa 1.96.0: bordas `#e7e3da`, campos `#faf9f6`, texto em cinza
- * quente dentro do `/admin`.
- *
- * A correção tem duas metades, e as duas são medidas AQUI, no texto que sai:
- *
- *   1. ESCOPO: o bloco da instalação declara em `:root:root` (e no escuro em
- *      `:root:root[data-theme="dark"]`), nunca no escopo da organização. Se o
- *      seletor da empresa aparecesse neste CSS, o tema da plataforma voltaria a
- *      depender do marcador de uma organização — que é o defeito de origem.
- *   2. DONO DA COR: as chaves `--color-accent*` são DESCARTADAS. A cor de ação
- *      da instalação vem da tela Marca (`platform_branding`), com a resolução
- *      de contraste dela; duas fontes para o mesmo token fariam a cor depender
- *      de qual escolha foi feita por último.
- *
- * ── SABOTAGEM (escrita antes da execução) ──────────────────────────────────
- *
- *  - S1: trocar `ESCOPO_DA_INSTALACAO` por `ESCOPO_DO_TEMA_DA_ORGANIZACAO` ⇒
- *    "o bloco da instalação NÃO usa o seletor da organização" REPROVA.
- *  - S2: fazer `semAsChavesDaCorDeAcao` devolver o tema inteiro ⇒ "nenhuma
- *    chave --color-accent sobrevive" REPROVA.
- *  - S3: usar `tema` cru no lugar de `semAsChavesDaCorDeAcao(tema)` ⇒ o mesmo
- *    caso de S2 reprova, provando que a filtragem é o que segura a cor de ação.
- */
-
 const temaComAccent: TemaDeExtensao = {
   palette: "mist",
   claro: {

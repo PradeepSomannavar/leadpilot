@@ -1,29 +1,3 @@
-/**
- * O ANÚNCIO QUE TROUXE A PESSOA — provado pela tela, como quem atende lê a conversa.
- *
- * ## O pedido
- *
- * De uma operação real: "quando um cliente vem de um anúncio, que esse anúncio
- * apareça na conversa e ao lado, para saber por qual anúncio da Meta ele veio".
- * O contato já guardava o anúncio de primeiro toque (`source_metadata.ad_*`),
- * que só a ficha do contato mostrava; a mensagem nascida do clique passa a
- * guardar o SEU (`metadata.anuncio`).
- *
- * ## O que esta spec mede que o teste de componente não mede
- *
- * - que `metadata.anuncio` sobrevive à rota de mensagens até a bolha certa;
- * - que o `crm-summary` devolve o anúncio de origem e o mais recente ao painel;
- * - que a imagem CARREGA (`naturalWidth > 0`), e não só que o `<img>` existe;
- * - que os cartões cabem na coluna do painel (`boundingBox`).
- *
- * A miniatura da Meta é https e externa; a spec a serve por `page.route`, para
- * provar o carregamento sem depender da rede.
- *
- * Pré-requisitos (banco local, app buildada):
- *   pnpm exec tsx scripts/seed-e2e-credentials.ts
- *   pnpm e2e:env && pnpm e2e:build
- *   E2E_PORT=3021 pnpm exec playwright test tests/e2e/inbox-anuncio-de-origem.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";

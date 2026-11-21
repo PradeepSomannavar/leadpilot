@@ -1,16 +1,3 @@
-/**
- * A PRECEDÊNCIA — o teste que guarda a ORDEM, não os caminhos.
- *
- * Testar que cada uma das quatro origens funciona sozinha não prova nada sobre
- * qual vence quando duas aparecem juntas, e é a ordem que produz o bug caro: o
- * operador muda a configuração numa tela e o comportamento não muda, porque
- * outra origem estava vencendo em silêncio. Por isso quase todo caso abaixo
- * liga DUAS origens ao mesmo tempo e afirma quem ganhou.
- *
- * O segundo eixo é o do PR #151: modelo e credencial vêm sempre do MESMO
- * lugar. Um teste que só olhasse `modelId` passaria com a credencial errada
- * viajando junto — que foi exatamente o defeito que matou turnos em produção.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -130,9 +117,6 @@ describe("modelo e credencial vêm do MESMO lugar (PR #151)", () => {
   });
 
   it("o agente publicado leva provider e credencial junto com o modelo", () => {
-    // O defeito original: emprestava só a string do modelo, e provider e
-    // credencial continuavam no padrão da org — `gpt-5-mini` ia para o
-    // endpoint da Anthropic e o turno inteiro morria.
     const d = decidirBinding(
       entrada({ pontoId: "agent_turn", agentePublicado: agente() }),
     );
@@ -142,20 +126,12 @@ describe("modelo e credencial vêm do MESMO lugar (PR #151)", () => {
   });
 
   it("a variável de ambiente NÃO carrega credencial de outro provider", () => {
-    // O knob nasceu quando só havia um provider por instalação; ele pressupõe
-    // o padrão da org. Deixá-lo herdar credencial de um binding vizinho
-    // recriaria o cruzamento que o PR #151 consertou.
     const d = decidirBinding(entrada({ modeloDeAmbiente: "claude-haiku-4-5" }));
     expect(d.provider).toBe(PADRAO.provider);
     expect(d.credentialId).toBeNull();
   });
 
   it("binding DESLIGADO não vaza credencial para a variável de ambiente", () => {
-    // O caso acima passa com `binding: null`, então não pega uma implementação
-    // que lesse `entrada.binding?.credential_id` ao montar o ramo do env — a
-    // linha continua na entrada, só que desligada. É o cenário real de quem
-    // desliga o binding no painel e volta a depender do .env: a credencial
-    // errada viajaria com o modelo certo, que é a forma exata do PR #151.
     const d = decidirBinding(
       entrada({
         binding: binding({ is_enabled: false }),
@@ -178,12 +154,6 @@ describe("modelo e credencial vêm do MESMO lugar (PR #151)", () => {
 
 describe("a decisão explica a si mesma", () => {
   it("toda origem possível tem explicação escrita para o usuário", () => {
-    // A lista sai do FONTE, não de um array copiado aqui. Ela era fixa com
-    // quatro nomes, e uma lista fixa não sabe quando o union cresce: a origem
-    // `herdado_de_quem_chamou` nasceu depois e este gate teria ficado verde sem
-    // olhar para ela. `Record<OrigemDaEscolha, string>` obriga a ENTRADA a
-    // existir em compile time; o que só o runtime vê é se o texto está vazio —
-    // e é exatamente isso que aqui se mede, sobre TODOS os membros.
     const fonte = readFileSync(
       join(process.cwd(), "lib/ai/pontos/resolver.ts"),
       "utf-8",
@@ -260,9 +230,6 @@ describe("aviso de capacidade que não precisa de catálogo", () => {
 
 describe("o conjunto de pontos do agente publicado", () => {
   it("contém os dois turnos do agente e o preview que usa a mesma versão", () => {
-    // Preview precisa reproduzir provider/modelo/credencial da versão testada,
-    // sem permitir que o binding do painel troque o agente durante a revisão.
-    // O conjunto continua exato: outros pontos permanecem sob o painel.
     expect([...PONTOS_DO_AGENTE_PUBLICADO].sort()).toEqual([
       "agent_preview",
       "agent_turn",
@@ -299,18 +266,6 @@ describe("o conjunto de pontos do agente publicado", () => {
   });
 });
 
-/**
- * O FOLLOW-UP: o agente escrevendo sozinho, com o modelo escolhível no painel.
- *
- * É o mesmo turno de `agent_turn` (mesma versão publicada, mesmas ferramentas),
- * mas a ordem é a inversa: binding habilitado → versão publicada. Medido numa
- * instalação real, os follow-ups eram 31% do gasto do agente; um modelo barato
- * escreve bem a retomada e não opera o CRM — por isso a troca é só aqui.
- *
- * O caso que mais importa é o SEM escolha: ele tem de devolver exatamente o que
- * o turno usava antes de o ponto existir — o modelo, o provider, a credencial e
- * a ORIGEM (`agente_publicado`, que vai para `llm_calls.origem_da_escolha`).
- */
 describe("followup_turn — binding do painel, senão a versão publicada", () => {
   const seguimento = (over: Partial<LinhaDeBinding> = {}) =>
     binding({ purpose: "followup_turn", provider: "openai", credential_id: "cred-barata", model_id: "gpt-5.6-luna", ...over });

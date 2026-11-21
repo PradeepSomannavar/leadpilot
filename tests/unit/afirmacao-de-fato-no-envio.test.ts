@@ -1,22 +1,3 @@
-/**
- * A TERCEIRA CAMADA DO `before_send` (#2231) — conferir, antes do envio, as
- * afirmações de FATO da resposta contra a evidência consultada no turno.
- *
- * Os três exemplos da tabela da issue, dublados:
- *
- *  - "O check-in é a partir das 12h." (base: 14:00) → VETO em `decidindo`,
- *    com erro de ensino (contradição);
- *  - "Temos sim, piscina aquecida!" (base: sem piscina) → VETO em `decidindo`
- *    (afirmação que não está na base);
- *  - "Aceitamos pets de pequeno porte sem custo." → continua sendo pego pela
- *    F4-02, que roda ANTES (a cadeia para no primeiro veto, e esta camada nem
- *    é avaliada).
- *
- * E a restrição que não se negocia: a guarda de promessa NÃO pode passar a
- * vetar frase neutra verdadeira. "Abre às 8h" só cai se não estiver no
- * material — o prompt da F4-02 continua dizendo que "descrições de
- * horário/empresa" não são promessa, e esta camada é quem conferirá o fato.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -584,10 +565,6 @@ describe("o estado da tarefa decide se o veredito veta", () => {
 });
 
 describe("a conferência roda FORA da transação do envio (#2121)", () => {
-  // Ela grava llm_calls por OUTRA conexão do pool. Dentro da transação, com o
-  // pg_advisory_xact_lock do número na mão, fechava o mesmo ciclo de esperas
-  // que o #2121 tirou da F4-02 (#2363). Mesma régua de posição de
-  // promessa-semantica-fora-do-lock.test.ts: a ORDEM dos eventos num pool fingido.
   function poolFalso(eventos: string[]): pg.Pool {
     const client = {
       query: vi.fn(async (sql: string) => {
@@ -636,9 +613,6 @@ describe("a conferência roda FORA da transação do envio (#2121)", () => {
 });
 
 describe("#2582 — a paráfrase com o preço na evidência não pode virar vetado_sem_base", () => {
-  // O caso real da 1ª medição (v1.77.0): o agente juntou dois itens que na
-  // evidência aparecem numa linha só, separados por "·". O preço é o mesmo
-  // dos dois lados, e o Jev mesmo assim marcou `nao_esta_na_base`.
   const LOJA: readonly EvidenciaComercial[] = [
     {
       origem: "catalogo",

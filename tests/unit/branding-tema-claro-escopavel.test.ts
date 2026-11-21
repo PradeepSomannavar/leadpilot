@@ -8,12 +8,6 @@ import { GRAUS } from "@/lib/branding/rampa";
 const RAIZ = process.cwd();
 const CSS = fs.readFileSync(path.join(RAIZ, "app/globals.css"), "utf8");
 
-/**
- * Lê o bloco cujo seletor está SOZINHO na linha (`[data-theme="dark"] {`).
- *
- * Casar por `includes` pegaria `[data-theme="dark"] ::selection` e
- * `[data-theme="dark"] *` junto, e o teste compararia um bloco que não existe.
- */
 function blocoDe(seletor: string): Map<string, string> {
   const linhas = CSS.split("\n");
   const inicio = linhas.findIndex((l) => l.trim() === `${seletor} {`);
@@ -32,29 +26,14 @@ function blocoDe(seletor: string): Map<string, string> {
 const RAMPA = new Set(GRAUS.map((g) => `--color-accent-${g}`));
 
 describe("tema claro escopável em subárvore", () => {
-  // Lido DENTRO de cada caso, não no corpo do describe: `blocoDe` lança quando o
-  // bloco some, e um throw na coleta derruba o arquivo inteiro — a contagem cai
-  // e nenhuma asserção diz o que quebrou.
   it("existe — `:root` casa só o <html>", () => {
     const claro = blocoDe('[data-theme="light"]');
-    // Medido antes de escrever o bloco: `grep -c 'data-theme="light"'` = 0. Sem
-    // ele, um `<div data-theme="light">` dentro de uma página escura herda os
-    // tokens ESCUROS e renderiza uma tela que mente — que é exatamente o que o
-    // preview lado a lado da marca faz.
     expect(claro.size).toBeGreaterThan(0);
   });
 
   it("espelha EXATAMENTE o que o tema escuro sobrescreve, menos a rampa", () => {
     const claro = blocoDe('[data-theme="light"]');
     const escuro = blocoDe('[data-theme="dark"]');
-    // Custom property herdada não volta ao valor do `:root` dentro de uma
-    // subárvore (`initial`/`revert` a deixam SEM valor), então redeclarar é
-    // obrigação da linguagem. O conjunto certo é o que o escuro sobrescreve: o
-    // que só existe no `:root` é herdado sem problema.
-    //
-    // A rampa fica de fora de propósito: as 11 paradas são idênticas nos dois
-    // blocos do produto (omiti-las não muda pixel), e assim uma subárvore clara
-    // herda a rampa do <html> — a do revendedor — em vez de fixar a Sage.
     const esperado = [...escuro.keys()].filter((k) => !RAMPA.has(k)).sort();
     expect([...claro.keys()].sort()).toEqual(esperado);
     for (const k of claro.keys()) expect(RAMPA.has(k), k).toBe(false);
@@ -66,20 +45,12 @@ describe("tema claro escopável em subárvore", () => {
     // Guarda de vacuidade: um espelho VAZIO passaria no laço abaixo sem nenhuma
     // asserção, e este caso viraria verde justamente quando o bloco sumisse.
     expect(claro.size).toBeGreaterThan(0);
-    // A catraca da cópia: sem ela, mexer numa cor clara no `:root` deixa o
-    // espelho com o valor de ontem, e o preview mostra uma paleta que não
-    // existe em lugar nenhum.
     for (const [prop, valor] of claro) {
       expect(raiz.get(prop), `${prop} divergiu entre :root e [data-theme="light"]`).toBe(valor);
     }
   });
 
   it("o seletor do `:root` continua sozinho, sem lista", () => {
-    // POR QUE ESTE TESTE EXISTE: a forma óbvia seria `:root, [data-theme="light"]`
-    // num bloco só. Ela quebra `extrairRegua` (lib/branding/contraste.ts), que
-    // acha o bloco claro por IGUALDADE EXATA de seletor — e com ele vão a régua
-    // inteira e os testes de contraste. Quem "simplificar" o espelho para uma
-    // lista precisa esbarrar aqui, não descobrir depois.
     expect(CSS).toMatch(/\n:root \{/);
     expect(CSS).not.toMatch(/\n:root\s*,/);
   });
@@ -93,10 +64,6 @@ describe("tema claro escopável em subárvore", () => {
 
 describe("indicador de foco no modo de alto contraste", () => {
   it("existe um rider de forced-colors que devolve o outline", () => {
-    // WCAG 2.4.7, nível A. Medido: 0 ocorrências de `forced-colors` no repo, e
-    // 14 arquivos que matam `outline` desenhando o foco com `ring-*` — que é
-    // `box-shadow`, e o modo de alto contraste do Windows APAGA box-shadow.
-    // Nesses 14, o foco simplesmente sumia.
     const bloco = /@media \(forced-colors: active\) \{[\s\S]*?\n {2}\}/.exec(CSS)?.[0] ?? "";
     expect(bloco).toContain(":focus-visible");
     expect(bloco).toMatch(/outline:\s*2px solid Highlight\s*!important/);
@@ -104,9 +71,6 @@ describe("indicador de foco no modo de alto contraste", () => {
   });
 
   it("usa cor de sistema, não cor da paleta", () => {
-    // No forced-colors o navegador SUBSTITUI as cores do autor; só as cores de
-    // sistema (`Highlight`) sobrevivem. Um `var(--color-accent-500)` aqui seria
-    // um rider que não pinta nada.
     const bloco = /@media \(forced-colors: active\) \{[\s\S]*?\n {2}\}/.exec(CSS)?.[0] ?? "";
     expect(bloco).not.toContain("var(--");
   });

@@ -10,9 +10,6 @@ import type { AuthUser } from "@/lib/auth/types";
 vi.mock("@/lib/impersonate/support", () => ({
   requireSupportWrite: vi.fn(async () => null),
 }));
-// O stub do admin responde a uma cadeia só; a conferência de escopo fala com
-// outras duas tabelas. O que este arquivo prova é o PATCH — quem prova a
-// conferência é `tests/unit/versao-do-agente-referencias-da-org.test.ts`.
 vi.mock("@/lib/ai/agents/escopo", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/agents/escopo")>()),
   validarEscopoDaVersao: vi.fn(async () => ({ ok: true as const })),
@@ -20,12 +17,6 @@ vi.mock("@/lib/ai/agents/escopo", async (importOriginal) => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// #2052: a rota deixou de chamar `requireRole` direto e passou pelo
-// `resolveAuthDual` (sessão OU Bearer). O helper chama `createClient()` do
-// servidor no ramo de sessão, que precisa do escopo de request do Next — coisa
-// que este teste isolado não tem. O que este arquivo prova é o PATCH, não o
-// auth: quem prova o caminho aceito/recusado é
-// `tests/unit/configuracao-do-agente-por-token-aceita-e-recusa.test.ts`.
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: vi.fn(async () => ({
     ok: true,
@@ -118,9 +109,6 @@ describe("PATCH .../versions/:vid — atualização parcial", () => {
     vi.mocked(validarEscopoDaVersao).mockResolvedValue({ ok: true } as never);
   });
 
-  // O funil e o material entravam só no schema, não no objeto de escrita: a
-  // resposta era 200 e a versão seguia com a lista antiga. Integrações por
-  // token chegam aqui; a tela usa `saveAgentDraftAction`, que já gravava.
   it("grava o escopo de funil e de material, e os submete à conferência", async () => {
     const { PATCH } = await import("./route");
     const request = new NextRequest("http://localhost/api/v1/ai/agents/x/versions/y", {

@@ -1,13 +1,3 @@
-/**
- * A bifurcação que impede o convidado de virar dono de uma empresa fantasma —
- * e, do outro lado, impede que um token alheio vire porta de entrada.
- *
- * Os dois erros possíveis aqui têm custos opostos e nenhum é aceitável:
- *  - deixar passar quando não devia → alguém entra em organização que não é
- *    dele, colando um token que interceptou;
- *  - provisionar quando havia convite → o defeito de origem volta, agora com um
- *    conserto por cima dando a impressão de estar resolvido.
- */
 import { describe, expect, it } from "vitest";
 
 import { decidirConviteDoSignup } from "@/lib/auth/convite-no-signup";
@@ -63,10 +53,6 @@ describe("decidirConviteDoSignup", () => {
   });
 
   it("token de OUTRA pessoa: recusa — nunca entra na organização alheia", () => {
-    // O caso que justifica a comparação existir: `user_metadata` é gravável
-    // pelo próprio usuário, então colar aqui o token que chegou para outra
-    // pessoa é trivial. O que não é adulterável é o e-mail que o provedor de
-    // auth confirmou.
     const d = decidirConviteDoSignup({
       email: "atacante@outro.test",
       user_metadata: { invite_token: token("vitima@empresa.test") },

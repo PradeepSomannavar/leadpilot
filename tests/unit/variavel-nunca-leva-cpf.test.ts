@@ -1,26 +1,3 @@
-/**
- * NENHUMA `{{variável}}` LEVA O DOCUMENTO DO CONTATO PARA A MENSAGEM.
- *
- * A automação carrega a linha INTEIRA de `contacts` no contexto do render
- * (`select *`), e é por isso que `{{contact.<coluna>}}` funciona. A mesma porta
- * abriria `{{contact.cpf_hash}}` e `{{contact.cpf_encrypted}}` — e uma
- * mensagem de WhatsApp ou e-mail levaria o documento (ou o seu hash) para fora.
- * A guarda é `SO_DA_EQUIPE`, no resolvedor único (`lib/variaveis/resolvedor.ts`),
- * alimentada por `COLUNAS_DE_CPF_DO_CONTATO`.
- *
- * Antes do #3687 a guarda morava em `renderTemplate`; o refactor a levou para o
- * resolvedor, e a prova de que ela sobreviveu foi um caso TEMPORÁRIO, não
- * commitado. Este arquivo é a versão permanente, e cobre o que a mudança de
- * casa podia perder:
- *
- *   1. as QUATRO fontes e as QUATRO políticas de vazio — não só a automação;
- *   2. as formas que o operador (ou quem quer o dado) escreve: caixa alta,
- *      espaço, reserva `|"x"` e o modificador de data `|data` do #4339;
- *   3. as portas de entrada reais (automação e follow-up de texto);
- *   4. a LISTA: toda coluna de documento que o schema do contato tiver precisa
- *      estar em `COLUNAS_DE_CPF_DO_CONTATO` — coluna nova de documento sem
- *      entrar na guarda reprova aqui, antes de virar variável.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

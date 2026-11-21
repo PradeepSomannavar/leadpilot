@@ -1,15 +1,3 @@
-/**
- * A TELA "USO DE IA" NÃO SOMA UMA AMOSTRA, E OS RÓTULOS DIZEM O QUE MEDEM.
- *
- * A rota buscava as linhas de `llm_calls` e somava em JS. O PostgREST entrega no
- * máximo `max_rows` (1000) linhas e a ordem era ascendente: passada a milésima
- * chamada, os dias mais recentes sumiam do custo, dos tokens e da latência — e o
- * denominador da taxa de passagem para uma pessoa cortava igual. A migration
- * 0586 levou a soma para `fn_uso_de_ia`; a prova com mais de 1000 linhas num
- * Postgres de verdade é `tests/invariants/uso-de-ia-agregado-no-banco.test.ts`.
- * Aqui fica o que se mede sem banco: a rota não volta a buscar linhas, o schema
- * anda igual nos dois artefatos, e o payload diz a verdade sobre o que recebeu.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -148,10 +136,6 @@ describe("montarPayloadDeUso", () => {
   });
 
   it("a taxa de cache NÃO conta chamada que o provedor nunca guarda (#4362)", () => {
-    // O caso do relato B da issue: um turno grande cacheando bem e uma pilha de
-    // classificadores curtos. Somando TUDO, a taxa é 8,2% e a tela diz que o
-    // cache está péssimo; só nas cacheáveis ela é 50,0%. Se alguém voltar a
-    // dividir `cache_read_tokens` por `input_tokens`, este caso reprova.
     const p = montarPayloadDeUso(
       {
         ...uso,

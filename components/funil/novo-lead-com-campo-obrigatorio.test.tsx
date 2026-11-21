@@ -1,57 +1,3 @@
-/**
- * NOVO LEAD: O CAMPO QUE A ETAPA EXIGE APARECE NO PRÓPRIO FORMULÁRIO (#3038).
- *
- * ─── O defeito relatado ─────────────────────────────────────────────────────
- *
- * Com um campo personalizado marcado como obrigatório na etapa Prospecção
- * (`settings.fields[].obrigatorio_em.etapas`), clicar em "Criar negócio" no
- * formulário "Novo negócio" (`components/kanban/NewLeadDialog.tsx`) devolvia
- * "Preencha os campos obrigatórios antes de continuar: Tipo de cliente" — a
- * recusa do `createLeadHandler` (#1710, a régua da etapa em que o negócio
- * NASCE) — e NÃO havia input de "Tipo de cliente" na tela: o botão ficava em
- * "Criando…" e o lead não nascia. Não havia saída: nem preencher, nem criar.
- *
- * ─── A saída escolhida (declarada no PR) ────────────────────────────────────
- *
- * (a) EXIBIR no formulário os campos que a etapa exige. O motivo de não ser a
- * (b) "não exigir na criação": a #1710 decidiu de propósito que criar direto
- * numa etapa exigente é o MESMO gatilho do arrasto — afrouxar aqui deixaria o
- * negócio nascendo na coluna com o campo em branco, que é exatamente o estado
- * que a régua existe para impedir, e a cobrança só apareceria na escrita
- * seguinte. Com (a) a regra continua idêntica nos dois lados (arrasto, lote,
- * encerramento, MCP, import, clone) e ganhou porta de entrada: o formulário
- * monta os campos com a MESMA função do servidor (`camposExigidosNoDestino`,
- * o recorte que `validaCamposExigidos` percorre) e os manda em
- * `custom_fields` na criação.
- *
- * ─── O que estes casos provam ───────────────────────────────────────────────
- *
- * 1. campo obrigatório de TEXTO: aparece, é preenchido no formulário e a
- *    criação leva `custom_fields`;
- * 2. DOIS campos obrigatórios ao mesmo tempo: os dois aparecem; com um só
- *    preenchido a criação NÃO vai à rede (e diz o que falta), com os dois ela
- *    vai;
- * 3. campo obrigatório de SELEÇÃO: o combobox com as opções do funil e o valor
- *    canônico no payload;
- * 4. campo obrigatório de DATA: o input é `type=date` e o valor viaja;
- * 5. CONTROLE — a exigência da ETAPA continua valendo para quem move/salva o
- *    negócio (mesma régua, `destino` de escrita) e o bloco não é do funil
- *    inteiro: etapa sem exigência não ganha campo nenhum;
- * 6. o aviso antigo nunca mais aparece SEM SAÍDA: sem preencher, o diálogo não
- *    chama a API que sabidamente recusaria e a frase lista o que falta AO LADO
- *    do campo;
- * 7. a ROTA aceita os campos: `createLeadSchema` não descarta `custom_fields`
- *    em silêncio — sem isto o formulário coletaria e o servidor recusaria.
- *
- * Sabotagem (previsto × medido): revertido `NewLeadDialog.tsx` ao pré-fix
- * caem os casos 1, 2, 3, 4 e 6 — previsto 5 de 7, medido 5 de 7 — e ficam
- * verdes os dois controles (5 e 7). Revertido `lib/schemas/leads.ts` era
- * previsto só o caso 7 e a medição deu 5 (1, 2, 3, 4 e 7): o `NewLeadDialog`
- * passa o payload por `createLeadSchema.safeParse` antes de enviar, e o zod
- * DESCARTA em silêncio a chave que o schema não declara — o mesmo silêncio que
- * o defeito relatava, agora medido. O caso 6 segue verde aí porque ele não olha
- * o payload: ele prova que não houve ida à rede.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -69,10 +15,6 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }));
 
-// Polyfills que o Radix Select exige e o jsdom não tem (mesmo padrão de
-// `tests/unit/calendario-do-funil-por-campo-de-data.test.tsx` e de
-// `app/app/pipelines/[id]/trocar-funil.test.tsx`): sem eles a lista de opções
-// não abre e o campo de seleção fica impossível de exercitar.
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
@@ -138,11 +80,6 @@ function settingsCom(fields: unknown[]): Record<string, unknown> {
   return { fields };
 }
 
-/**
- * O diálogo como o funil e o Inbox o montam: `contactId` (o seletor de contato
- * não entra neste recorte) e o `settings` do funil, que é de onde saem os
- * campos exigidos da etapa.
- */
 function abrir(settings: Record<string, unknown>, stages: Stage[] = [PROSPECCAO]) {
   return render(
     <NewLeadDialog
@@ -286,9 +223,6 @@ describe("Novo negócio numa etapa que exige campo personalizado (#3038)", () =>
     await preencherTitulo(user);
     await clicarEmCriarLead(user);
 
-    // Nada de rede: a API só saberia recusar, e era isso que deixava o botão
-    // em "Criando…" — a frase "Preencha os campos obrigatórios…" sozinha, sem
-    // um único input para preencher.
     expect(criarLead).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Create deal" })).toBeTruthy();
     // O aviso continua existindo — mas agora AO LADO do campo que ele pede.

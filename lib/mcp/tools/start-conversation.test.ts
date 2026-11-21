@@ -1,12 +1,3 @@
-/**
- * crm_start_conversation_and_send — a tool compõe duas peças que já existem
- * (`openSharedContactConversation` + `sendMessageHandler`) e não deve
- * reimplementar nenhuma das duas. O teste prova a COMPOSIÇÃO: que a tool
- * passa `channel_session_id`/`contact_id`/`phone_number`/`name` para a
- * abertura de conversa, usa o `conversation_id` que ela devolveu — não um
- * `contact_id` de entrada não resolvido — para o envio, e que a chave de
- * idempotência cobre o PAR (abrir + enviar), não só o envio.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/messaging/open-shared-contact-conversation", () => ({
@@ -49,10 +40,6 @@ interface IdemState {
 function makeCtx(state: IdemState): McpContext {
   const supabase = {
     from: (table: string) => {
-      // Spec 21: a tool confere `is_personal` antes de abrir. Sem pessoal na
-      // base do teste, a consulta volta vazia e o fluxo segue igual a antes.
-      // Spec 31 B1: a busca do telefone extra lê `contact_phones`; sem extra na
-      // base do teste ela também volta vazia (`maybeSingle` com data nulo).
       if (table === "contacts" || table === "contact_phones") {
         const cadeia: Record<string, () => unknown> = {};
         for (const metodo of ["select", "eq", "in", "is", "limit"]) {
@@ -203,9 +190,6 @@ describe("crm_start_conversation_and_send", () => {
       ctx,
     );
 
-    // A abertura recebe exatamente o que o chamador mandou — inclusive o
-    // canal, que é a lacuna que esta tool fecha (o create-contact antigo
-    // escolhia sozinho).
     expect(mockedOpen).toHaveBeenCalledWith(ctx.supabase, ORG_ID, {
       channel_session_id: SESSION_ID,
       contact_id: undefined,

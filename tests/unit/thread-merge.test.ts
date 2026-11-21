@@ -30,14 +30,6 @@ describe("mergeThreadItems", () => {
   });
 });
 
-/**
- * A PASSAGEM É O TERCEIRO TIPO DE ITEM DO FIO.
- *
- * Ela não é mensagem (não foi para o cliente) e não é nota (ninguém a escreveu),
- * mas entra no fio pelo mesmo mecanismo — e a posição dela no tempo é o que faz
- * o cartão aparecer onde o olho está: logo depois da última fala do cliente, que
- * é a fala que a causou.
- */
 describe("mergeThreadItems — a passagem entra no fio", () => {
   const cartao = (id: string, criadoEm: string) => ({ id, criadoEm }) as never;
 
@@ -52,9 +44,6 @@ describe("mergeThreadItems — a passagem entra no fio", () => {
   });
 
   it("no MESMO instante da mensagem que a causou, o cartão vem DEPOIS dela", () => {
-    // A passagem é consequência da última fala: mostrá-la antes inverteria a
-    // causa na leitura de quem chega, e o empate de timestamp é o caso comum —
-    // o motor grava as duas no mesmo turno.
     const msgs = [{ id: "m1", sent_at: "2026-09-18T10:00:00Z" }] as never;
     const notes = [{ id: "n1", created_at: "2026-09-18T10:00:00Z" }] as never;
     const out = mergeThreadItems(msgs, notes, [cartao("p1", "2026-09-18T10:00:00Z")]);
@@ -69,9 +58,6 @@ describe("mergeThreadItems — a passagem entra no fio", () => {
   });
 
   it("só passagens, sem mensagem nenhuma, ainda é um fio com conteúdo", () => {
-    // O fio vazio mostra "Nenhuma mensagem nesta conversa."; se a passagem não
-    // contasse como item, uma conversa cujo histórico já foi expurgado abriria
-    // dizendo que não há nada, com um cartão de passagem existindo no banco.
     const out = mergeThreadItems([], [], [cartao("p1", "2026-09-18T10:00:00Z")]);
     expect(out).toHaveLength(1);
     expect(out[0]!.kind).toBe("passagem");

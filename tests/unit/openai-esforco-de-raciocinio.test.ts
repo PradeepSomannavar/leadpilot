@@ -1,13 +1,3 @@
-/**
- * O ESFORÇO DE RACIOCÍNIO DA OPENAI É REGULÁVEL — pelo knob e SÓ na OpenAI.
- *
- * Motivo (medido em 2026-09-24, `gpt-6-luna`, prompt de produção, tool
- * `send_message`): no padrão o modelo pensa ~250 tokens antes de um rascunho de
- * ~40 e às vezes nem chama a tool (0 de 2); com `effort=none` a chamada caiu de
- * ~5 s para ~2 s e chamou a tool 2 de 2. O campo vai no CORPO do request.
- *
- * O que estes testes medem: o corpo que SAI do processo (fetch interceptado).
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateText, type LanguageModel } from "ai";
 
@@ -57,9 +47,6 @@ describe("knob ligado: a chamada da OpenAI leva reasoning.effort", () => {
 });
 
 describe("knob em none/minimal num modelo que não aceita desligar o raciocínio", () => {
-  // Doc oficial (11/10/2026): o gpt-6.1-sol diz "`none` and `minimal` reasoning
-  // efforts are not supported"; o gpt-6-astra lista só low…max; o gpt-6-luna lista
-  // none, low…max — sem minimal. Mandar o knob como está seria 400 em toda resposta.
   it.each([
     ["gpt-6.1-sol", "none"],
     ["gpt-6-astra", "none"],

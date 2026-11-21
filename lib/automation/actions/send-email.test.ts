@@ -1,23 +1,3 @@
-/**
- * A ação `send_email` (#2726) — o e-mail como SAÍDA das regras.
- *
- * O que este arquivo prova:
- *
- *   1. o schema aceita a regra com a ação (e recusa configuração torta);
- *   2. **o caso pedido**: a automação dispara e o DESTINATÁRIO e as VARIÁVEIS
- *      já chegam resolvidos no `sendEmail` — endereço, assunto e corpo sem
- *      nenhuma marcação `{{...}}` sobrando;
- *   3. a falha do transporte vira `failed` com motivo de gente (código no
- *      `error`, mensagem crua do provedor no `detail.error`) — igual ao que
- *      `send-whatsapp.ts` faz, nunca sucesso por omissão;
- *   4. as recusas que NÃO são tentativa (sem e-mail, opt-out, configuração
- *      incompleta) saem como `skipped`/`failed` com o motivo, e o transporte
- *      nem é chamado.
- *
- * O transporte é MOCKADO de propósito: este teste mede a ação, não a Resend
- * nem o SMTP — quem escolhe o caminho é `lib/email/roteador.ts`, e já tem os
- * testes dele (`tests/unit/roteador-de-email-nao-afirma-resend-sem-resend`).
- */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A cifragem da conta Resend precisa da chave ANTES de `lib/env` carregar.
@@ -27,10 +7,6 @@ vi.hoisted(() => {
 
 vi.mock("@/lib/email/roteador", () => ({ sendEmail: vi.fn() }));
 
-// A SDK da Resend é mockada para o CAMINHO DA CONTA DA ORGANIZAÇÃO (#3287):
-// quando a ação escolhe a conta dela, quem recebe o `send` é este dupe. O
-// roteador da plataforma continua mockado acima — os dois caminhos são
-// distintos, e é isso que o critério A mede.
 const { orgSendMock } = vi.hoisted(() => ({ orgSendMock: vi.fn() }));
 vi.mock("resend", () => ({
   // `function` (não arrow) para ser CONSTRUÍVEL: a ação faz `new Resend(...)`.
@@ -87,10 +63,6 @@ interface Vinculo {
 
 const EQUIPE_ATIVA: Vinculo[] = [{ user_id: "dono-1", organization_id: "org-1", revoked_at: null }];
 
-/**
- * Dublê de `user_organizations` que APLICA os filtros pedidos sobre as linhas:
- * tirar o `.is("revoked_at", null)` da ação devolve o ex-membro, e o teste vê.
- */
 function tabelaDeVinculos(linhas: Vinculo[], falha: { message: string } | null) {
   let restantes = [...linhas];
   const consulta = {
@@ -112,10 +84,6 @@ function tabelaDeVinculos(linhas: Vinculo[], falha: { message: string } | null) 
 /** Uma linha de qualquer tabela do resumo, como o PostgREST a devolve. */
 type Linha = Record<string, unknown>;
 
-/**
- * As tabelas que o RESUMO lê (#2642), com o cenário de um negócio ganho: a
- * pontuação com o motivo e o checkpoint com o que a conversa combinou.
- */
 function tabelasDoResumo(): Record<string, Linha[]> {
   return {
     organizations: [{ id: "org-1", locale: "pt-BR" }],
@@ -163,18 +131,6 @@ interface Leitura {
   lidas: string[];
 }
 
-/**
- * `organizations` tem DUAS leituras nesta ação, e o dublê as separa pela FORMA
- * da consulta — não por um flag:
- *
- *   - `select("settings")` → o remetente da organização desta fatia (#3287);
- *   - `select("locale")`   → o idioma do resumo da equipe (`{{resumo}}`), que só
- *                            roda quando o modelo usa a variável. É ESTA que
- *                            entra em `lidas`; a de `settings` não, porque não é
- *                            resumo — e é isso que mantém honesta a asserção de
- *                            que o modelo sem `{{resumo}}` não lê tabela de
- *                            resumo nenhuma.
- */
 function tabelaDaOrganizacao(marca: Record<string, unknown> | null, leitura: Leitura | null) {
   const linha: Linha = {
     id: "org-1",
@@ -226,19 +182,10 @@ function ctx(
       },
       from: (tabela: string) => {
         if (tabela === "user_organizations") return tabelaDeVinculos(vinculos, falhaDaConsulta);
-        // A CONTA RESEND da organização (#3287, fatia da conta própria). Sem
-        // linha, a ação cai no roteador da plataforma — a invariância
-        // "sem conta = como hoje". `tabelaGenerica` aplica o `.eq` de org.
         if (tabela === "organization_resend_accounts") {
           return tabelaGenerica(contaResend === null ? [] : [contaResend]);
         }
-        // `organizations` é lida pela AÇÃO (o remetente da automação, #3287) e —
-        // só com `{{resumo}}` — pelo carregador do resumo. O dublê separa as
-        // duas pela forma da consulta; ver `tabelaDaOrganizacao`.
         if (tabela === "organizations") return tabelaDaOrganizacao(marcaDaOrganizacao, resumo);
-        // Sem `resumo`, ler qualquer outra tabela é defeito: o dublê estoura e
-        // o teste de `{{resumo}}` que não é usado vira vermelho se a ação
-        // passar a carregar o resumo sempre.
         if (resumo === null) throw new Error(`tabela inesperada: ${tabela}`);
         resumo.lidas.push(tabela);
         return tabelaGenerica(resumo.tabelas[tabela] ?? []);
@@ -268,9 +215,6 @@ const acao = () => getAction("send_email");
 beforeEach(() => {
   enviar.mockReset();
   orgSendMock.mockReset();
-  // Sucesso por PADRÃO no dublê: um teste de recusa não pode passar só porque o
-  // transporte estourou com `undefined` — se a ação chamar o envio quando não
-  // devia, a asserção de `skipped` é quem fica vermelha, não um TypeError.
   enviar.mockResolvedValue({ ok: true, id: "e-mail-padrao", via: "smtp" });
   orgSendMock.mockResolvedValue({ data: { id: "e-mail-da-org" }, error: null });
 });
@@ -557,21 +501,6 @@ describe("limite de envio por organização", () => {
   });
 });
 
-/**
- * #2642 — o destinatário "membro da equipe" e a variável `{{resumo}}`.
- *
- * É o e-mail que antes morava no `notify_team`, com o recorte do PR #2834. O
- * que este bloco cobra:
- *
- *   1. o endereço vem do ACESSO da pessoa, nunca de um campo da regra;
- *   2. o vínculo é conferido NO ENVIO — membro removido da organização não
- *      recebe (o defeito do #2794). É o teste que fica vermelho se alguém
- *      voltar a resolver o destinatário sem olhar `user_organizations`;
- *   3. `{{resumo}}` resolve com a pontuação, o motivo e o que a passagem
- *      combinou, montado no disparo;
- *   4. sem `{{resumo}}` no modelo, a ação NÃO lê as tabelas do resumo (o dublê
- *      estoura em qualquer tabela que não seja `user_organizations`).
- */
 const MEMBRO_ID = "66666666-6666-4666-8666-666666666666";
 const EQUIPE_COM_MEMBRO: Vinculo[] = [
   { user_id: MEMBRO_ID, organization_id: "org-1", revoked_at: null },
@@ -719,10 +648,6 @@ describe("send_email — a variável {{resumo}} (#2642)", () => {
     enviar.mockResolvedValue({ ok: true, id: "e-mail-simples", via: "smtp" });
     const leitura: Leitura = { tabelas: tabelasDoResumo(), lidas: [] };
 
-    // Montar o resumo custa duas consultas: quem não usa a variável não paga
-    // por elas. (Nos outros testes do bloco o `resumo` é `null`, e o dublê
-    // ESTOURA em qualquer tabela que não seja `user_organizations` — é a mesma
-    // prova, pelo lado de quem carrega demais.)
     const r = await acao()!.execute(
       ctx(contextoDoResumo(), EQUIPE_COM_MEMBRO, null, leitura, ACESSO_DO_MEMBRO),
       CONFIG_MEMBRO,
@@ -747,22 +672,6 @@ describe("send_email — a variável {{resumo}} (#2642)", () => {
   });
 });
 
-/**
- * #3287 (fatia 1) — o REMETENTE DA ORGANIZAÇÃO no e-mail da automação.
- *
- * O que este bloco prende, e é o critério de aceite da issue:
- *
- *   1. com nome de exibição e "responder para" GRAVADOS na organização, os dois
- *      chegam ao `sendEmail` — o dublê do cliente de e-mail registra `fromName`
- *      e `replyTo`, e é por eles que o teste mede;
- *   2. SEM configuração, o envio sai como sempre saiu: as duas chaves ficam
- *      AUSENTES do pedido, não `null` nem `undefined`. A diferença importa: o
- *      caminho SMTP da plataforma usa o `fromName` DELE quando ninguém passa um,
- *      e um `undefined` explícito não é a mesma coisa que a chave ausente;
- *   3. o ENDEREÇO do `From` não vem daqui — quem decide o transporte e o
- *      endereço é `lib/email/roteador.ts`, e esta ação não passa `from`. O SMTP
- *      próprio da organização é a FATIA 2 e não entra nesta fatia.
- */
 describe("send_email — o remetente da organização (#3287, fatia 1)", () => {
   /** A configuração da organização como a tela de marca a grava em `settings.branding`. */
   const COM_REMETENTE = { email_from_name: "Loja da Ana", email_reply_to: "contato@lojadaana.com" };
@@ -836,9 +745,6 @@ describe("send_email — o remetente da organização (#3287, fatia 1)", () => {
   it("leitura da organização que não volta degrada para o de hoje, e o e-mail sai", async () => {
     enviar.mockResolvedValue({ ok: true, id: "e-mail-degradado", via: "smtp" });
 
-    // Sem `organizations` no dublê (marca `null`) a leitura responde linha nula —
-    // o mesmo desfecho de "a organização não configurou nada". O caminho do erro
-    // de banco é o irmão deste caso em `lib/email/remetente-da-organizacao.ts`.
     const r = await acao()!.execute(ctx(), CONFIG);
 
     expect(r.status).toBe("success");
@@ -847,16 +753,6 @@ describe("send_email — o remetente da organização (#3287, fatia 1)", () => {
 });
 
 
-/**
- * A CONTA RESEND DA ORGANIZAÇÃO (#3287, fatia da conta própria).
- *
- * O critério (A): com a conta conectada, o e-mail da AUTOMAÇÃO sai pela conta
- * DELA (o SDK da Resend recebe o `send`), e o roteador da plataforma NÃO é
- * chamado. O critério (C) é o espelho: sem conta, é o roteador de sempre e a
- * SDK não toca nada. A B (e-mail de sistema não passa por aqui) é estrutural —
- * esta ação SÓ é o caminho da automação; convite/LGPD/recuperação seguem pelo
- * roteador e por `lib/email/resend.ts`, que este teste não altera.
- */
 describe("a conta Resend da organização na automação (#3287)", () => {
   const CHAVE_ORG = "re_org_key_1234567890";
 

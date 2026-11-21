@@ -1,27 +1,3 @@
-/**
- * A PUBLICAÇÃO EMITE `ai_agent.legal_handoff_changed` SÓ QUANDO A CHAVE MUDOU.
- *
- * Seção 5 do desenho do mantenedor (comentário 5999897516 no PR #2156). O
- * registro novo NÃO substitui `ai_agent.published` (que os call sites continuam
- * emitindo): ele fica à parte e responde "quando esta empresa desligou a chave
- * por assunto jurídico?" — por isso só emite quando o VALOR da publicação
- * difere do valor publicado antes.
- *
- * Os cinco casos:
- *
- * 1. primeira publicação (sem versão anterior) já com a chave DESLIGADA →
- *    audita, com `previous_version_id: null` (a referência é o PADRÃO da
- *    coluna, ligado);
- * 2. primeira publicação com a chave LIGADA → silêncio (não mudou nada);
- * 3. anterior ligada → nova desligada → audita com a versão anterior;
- * 4. anterior desligada → nova desligada → silêncio (publicar rascunho que não
- *    mexeu na chave não é mudança de chave);
- * 5. anterior desligada → nova ligada → audita, `enabled: true` (voltou ao
- *    padrão, e isso também é uma mudança).
- *
- * O ponto é ÚNICO (`publishAgentVersion`), então os três caminhos que
- * publicam — rota REST, salvar rascunho e reverter — passam por ele.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));

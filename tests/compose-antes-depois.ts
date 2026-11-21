@@ -1,12 +1,3 @@
-/**
- * Cenário 8 da §7 — o antes/depois do board, lado a lado numa imagem só.
- *
- * Compõe `wave-0-board-antes.png` e `wave-2-board-depois.png` numa página HTML
- * e fotografa o resultado. Sem dependência de imagem: o navegador que já está
- * no projeto é o compositor.
- *
- * Run: npx tsx tests/compose-antes-depois.ts
- */
 
 import { chromium } from "@playwright/test";
 import * as fs from "node:fs";

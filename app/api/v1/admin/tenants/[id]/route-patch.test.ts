@@ -1,11 +1,3 @@
-/**
- * PATCH /api/v1/admin/tenants/[id] — o admin da plataforma edita o cadastro.
- *
- * Arquivo separado do `route.test.ts` (que mocka `requirePlatformAdmin` inteiro
- * para o GET): aqui a guarda de escrita roda DE VERDADE, e o teste substitui só
- * o que ela consulta — a sessão, a linha de `platform_admins` e a dívida de MFA.
- * Trocar `requirePlatformAdminEscrita` por `requirePlatformAdmin` reprova.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

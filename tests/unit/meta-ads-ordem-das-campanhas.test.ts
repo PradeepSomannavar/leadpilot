@@ -12,29 +12,6 @@ import {
 } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
 import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
 
-/**
- * A ORDEM DA TABELA DE CAMPANHAS (issue #3911): mais recente em primeiro.
- *
- * ─── O defeito que este arquivo trava ───────────────────────────────────────
- *
- * A rota devolvia as linhas na ordem em que a plataforma manda — e a plataforma
- * manda das mais antigas para as mais novas. Numa conta com histórico, quem abre
- * a aba vê campanha pausada de dois anos atrás no topo e tem de rolar a lista
- * inteira para achar a que está rodando agora, que é exatamente o que ele veio
- * ver.
- *
- * ─── Por que a asserção é de ORDEM, e não de conteúdo ───────────────────────
- *
- * Conteúdo já tem teste (`meta-ads-tabela-de-campanhas`). O que faltava era a
- * sequência: os mesmos ids, na ordem errada, passavam em tudo. Por isso cada
- * caso compara a LISTA de ids — a asserção falha com a ordem da plataforma e
- * passa com a ordenação.
- *
- * Os `created_time`/`start_time` abaixo estão no formato que a Graph API devolve
- * (`2026-08-14T09:31:10+0000`), com o offset sem dois-pontos — que `Date.parse`
- * aceita e uma comparação de string ordenaria errado.
- */
-
 /** As três campanhas como a plataforma devolve: das mais antigas para as novas. */
 const CAMPANHAS_NA_ORDEM_DA_API: CampanhaCrua[] = [
   {
@@ -133,9 +110,6 @@ describe("ordem padrão: da campanha mais recente para a mais antiga", () => {
   });
 
   it("campanha sem `created_time` nenhum vai para o FIM, nunca para o topo", () => {
-    // Insight órfão (campanha apagada entre as duas chamadas) não tem cadastro,
-    // logo não tem data. Tratar `null` como 1970 a colocaria em primeiro — e a
-    // linha de que menos se sabe seria a primeira que se vê.
     const semData: LinhaDeInsightCrua = {
       campaign_id: "orfa",
       campaign_name: "Campanha apagada",
@@ -222,9 +196,6 @@ describe("as outras ordens que a tela oferece", () => {
 
 describe("a data vem do pedido de campanhas", () => {
   it("pede `created_time` e `start_time` na MESMA leitura de campanhas", async () => {
-    // Sem estes dois nomes no `fields`, a tabela volta sem data nenhuma e cai
-    // na ordem da plataforma — o defeito de novo, em silêncio. Por isso o
-    // pedido é asserção, e não detalhe de implementação.
     const urls: string[] = [];
     vi.stubGlobal(
       "fetch",

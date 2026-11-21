@@ -21,12 +21,6 @@ const SETOR = "44444444-4444-4444-8444-444444444444";
 
 type Chamada = { tabela: string; filtros: Array<[string, unknown]> };
 
-/**
- * Client de mentira: `from(tabela)` devolve um encadeável que registra os
- * filtros e resolve com `respostas[tabela]`. Os filtros importam: a filiação
- * ativa é lida por service role, e só o `.eq("organization_id", …)` à mão e o
- * `.is("revoked_at", null)` separam o que conta do que não conta.
- */
 function mockClient(respostas: Record<string, unknown[]>, chamadas: Chamada[]) {
   return {
     from: (tabela: string) => {

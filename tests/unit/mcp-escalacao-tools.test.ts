@@ -1,15 +1,3 @@
-/**
- * As seis capacidades de escalação, contra os handlers REAIS.
- *
- * Cobre o que o pacote prometia e não entregava: ver quem pode assumir, listar e
- * ler chamados, registrar, encerrar e devolver o atendimento — mais as recusas
- * (chamado fechado, conversa de outra organização).
- *
- * As transições de chamado rodam sobre `pg`: aqui o pool é um dublê que devolve
- * `rowCount`, o que prende o CONTRATO (0 linhas = recusa, nunca sucesso falso).
- * Que o `where` do statement realmente proteja o estado é coisa de Postgres de
- * verdade — está em `tests/invariants/escalacao-ciclo-humano.test.ts`.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
@@ -88,9 +76,6 @@ function fazerSupabase(resolve: Resolver) {
       }
       return Promise.resolve({ data: [{ id: CONV }], error: null });
     },
-    // O lookup de NOME (issue #1539) fala com o endpoint admin do GoTrue. O
-    // dublê responde com o full_name de `NOMES_DE_USUARIO` — é isso que faz o
-    // `nome` da linha ser aferível, e não um null silencioso do catch.
     auth: {
       admin: {
         getUserById: (id: string) =>
@@ -103,11 +88,6 @@ function fazerSupabase(resolve: Resolver) {
   };
 }
 
-/**
- * Ctx de uma PESSOA operando (token de usuário), não do agente atendendo.
- * `crm_resume_ai_attendance` recusa ator de IA por regra dura, então o caminho
- * feliz dela precisa deste ator — e o teste do bloqueio usa o ctx padrão.
- */
 function ctxDePessoa(resolve: Resolver): McpContext {
   return {
     ...fazerCtx(resolve, "manager"),
@@ -127,10 +107,6 @@ function fazerCtx(resolve: Resolver, role: McpContext["role"] = "agent"): McpCon
   } as McpContext;
 }
 
-// ---------------------------------------------------------------------------
-// registro: declaração ↔ handler
-// ---------------------------------------------------------------------------
-
 describe("as seis capacidades chegam de fato ao agregador", () => {
   const AS_SEIS = [
     crmListAvailableAttendants,
@@ -142,10 +118,6 @@ describe("as seis capacidades chegam de fato ao agregador", () => {
   ];
 
   it("cada handler tem a declaração correspondente no catálogo", async () => {
-    // `lib/mcp/tools/index.ts` tem a guarda 1:1, mas ela só roda ao IMPORTAR o
-    // agregador fora de produção — e nenhum teste do repo o importava, então a
-    // guarda nunca disparava. Handler sem declaração some da tela do humano;
-    // declaração sem handler vira tool anunciada que estoura ao ser chamada.
     const { allTools } = await import("@/lib/mcp/tools");
     const nomesDeHandler = new Set(allTools.map((t) => t.name));
     const nomesDeCatalogo = new Set(TOOL_CATALOG.map((t) => t.name));
@@ -164,9 +136,6 @@ describe("as seis capacidades chegam de fato ao agregador", () => {
   });
 
   it("só a de devolver o atendimento é crítica — as outras não pedem cerimônia à toa", () => {
-    // `critico` NUNCA entra ligada por pacote (entraPorPacote): marcar demais
-    // esvazia o pacote que o dono do negócio liga, marcar de menos liga sozinha
-    // uma capacidade que não volta atrás.
     const criticas = AS_SEIS.map((t) => TOOL_CATALOG.find((c) => c.name === t.name))
       .filter((c) => c?.risco === "critico")
       .map((c) => c!.name)
@@ -174,10 +143,6 @@ describe("as seis capacidades chegam de fato ao agregador", () => {
     expect(criticas).toEqual(["crm_close_human_case", "crm_resume_ai_attendance"]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// crm_list_available_attendants
-// ---------------------------------------------------------------------------
 
 describe("crm_list_available_attendants", () => {
   /** Ana livre (2 de 5), Bruno lotado (5 de 5), Carla sem disponibilidade configurada. */
@@ -271,14 +236,6 @@ describe("crm_list_available_attendants", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// crm_list_human_cases / crm_get_human_case
-// ---------------------------------------------------------------------------
-
-/**
- * O mesmo dublê, registrando os `in` aplicados — é por eles que se vê se a
- * leitura do agente foi recortada por conversa (ela não pode ser).
- */
 function supabaseQueRegistraIn(resolve: Resolver) {
   const ins: Array<[string, unknown]> = [];
   const from = (tabela: string) => {
@@ -335,11 +292,6 @@ describe("crm_list_human_cases", () => {
   });
 
   it("o agente NÃO perde alcance: a leitura não é recortada por conversa", async () => {
-    // A tela passou a recortar a fila pelas conversas que a RLS mostra àquele
-    // atendente. Aqui não pode: `ctx.supabase` é admin por contrato, o agente
-    // abriu esses casos e acompanha a fila inteira. Se alguém trocar o `"todas"`
-    // de `lib/mcp/tools/escalacao.ts` por um conjunto, o `in("conversation_id")`
-    // aparece e este caso fica vermelho.
     const { ins, supabase } = supabaseQueRegistraIn((q) =>
       q.tabela === "agent_cases" ? { data: [CHAMADO_ABERTO], count: 3 } : { data: [] },
     );
@@ -395,10 +347,6 @@ describe("crm_get_human_case", () => {
     ).rejects.toThrow(/case_not_found/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// crm_add_case_note / crm_close_human_case
-// ---------------------------------------------------------------------------
 
 describe("crm_add_case_note", () => {
   it("registra como agente — nunca se passa por pessoa", async () => {
@@ -470,10 +418,6 @@ describe("crm_close_human_case", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// crm_resume_ai_attendance
-// ---------------------------------------------------------------------------
-
 describe("crm_resume_ai_attendance", () => {
   it("devolve o atendimento COM o contexto do que a pessoa fez", async () => {
     const resolve: Resolver = (q) => {
@@ -533,10 +477,6 @@ describe("crm_resume_ai_attendance", () => {
   });
 
   it("é alcançável por papel — a regra é o ator, não o ranking", () => {
-    // `lib/ai/runtime/agent.ts` grava role 'agent' FIXO e `ensureRole` compara
-    // por ROLE_RANK: exigir 'manager' aqui não seria regra, seria capacidade
-    // inalcançável por qualquer agente publicado, com o modelo recebendo
-    // "Role 'agent' insufficient" e seguindo a conversa como se nada fosse.
     expect(crmResumeAiAttendance.requiresRole).toBe("agent");
     expect(crmResumeAiAttendance.requiresScope).toBe("mcp:write");
   });

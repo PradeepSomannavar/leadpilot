@@ -1,15 +1,4 @@
 // @vitest-environment node
-/**
- * Doc 301 = B: no modo ASSISTIDO, quando quem mexe é a IA, a automação não fala
- * com o cliente sozinha (`lib/automation/parada-no-assistido.ts`).
- *
- * Uma regra com as cinco ações (etiqueta + as quatro que falam com o cliente)
- * roda contra o MESMO evento em três versões do metadata: IA no assistido, IA no
- * automático e pessoa. Só a primeira segura alguma coisa — e segura exatamente
- * as quatro da lista do doc, abrindo o aviso na Central com o run.
- *
- *     pnpm vitest run tests/unit/automacao-parada-no-assistido.test.ts
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

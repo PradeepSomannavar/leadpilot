@@ -3,9 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { toolPartsAsText } from "@/lib/agent-engine/agent/prune-tool-results";
 
-// O fechamento (checkpoint) vai SEM `tools`. A fita inteira do turno traz
-// tool-call/tool-result, e a Anthropic recusa esses blocos sem tools definidas:
-// o fechamento lançaria depois de a resposta já ter saído.
 const fita: ModelMessage[] = [
   {
     role: "assistant",

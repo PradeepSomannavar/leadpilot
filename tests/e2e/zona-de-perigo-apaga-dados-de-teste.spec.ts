@@ -1,32 +1,3 @@
-/**
- * ZONA DE PERIGO — o admin zera os dados de teste da PRÓPRIA organização.
- *
- * Capacidade extraída da contribuição de @maugarciasa (PR #556).
- *
- * ─── Por que esta spec existe, e por que ela precisa de DUAS organizações ────
- *
- * A action apaga com o client de SERVICE ROLE, que bypassa RLS. Quando a RLS
- * sai de cena, quem separa uma organização da vizinha é uma linha de código —
- * o `.eq("organization_id", …)` de cada DELETE. Uma spec com UMA organização
- * ficaria verde mesmo com esse filtro removido: os dados sumiriam do mesmo
- * jeito, e a única diferença é que os do cliente ao lado também.
- *
- * Por isso o cenário tem A (que é zerada pela tela) e B (que tem de sair
- * inteira), e as duas provas de B são pela TELA — trocar de organização e ver
- * o contato e o negócio ainda lá — e pelo BANCO, contando as seis tabelas.
- *
- * ─── Por que o usuário é o `manager`, e não o `admin` ───────────────────────
- *
- * Dois motivos, os dois medidos:
- *   • ele não tem fator de MFA, então o login não depende do TOTP compartilhado
- *     que outros seeds rotacionam no meio de um run;
- *   • ele é `manager` na organização compartilhada e `admin` nas duas do
- *     fixture — o que dá de graça o caso negativo do RBAC: a MESMA pessoa, na
- *     MESMA sessão, não alcança a tela onde não administra.
- *
- * ⚠️ A spec NÃO toca na organização do `.e2e-creds.json`. Zerar a org
- * compartilhada destruiria a fixture de todo o resto do run.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -139,9 +110,6 @@ test("o admin zera os dados da sua organização pela tela — e a vizinha não 
   await page.goto("/app/inbox");
   await trocarPara(page, z.org_a_id);
 
-  // ── O dado ESTÁ na tela antes ───────────────────────────────────────────
-  // As duas metades do controle positivo. Sem elas, um "sumiu" depois não
-  // distingue "foi apagado" de "esta tela nunca mostrou isto".
   await page.goto("/app/contacts");
   await expect(page.getByText(z.org_a_contato)).toBeVisible({ timeout: 30_000 });
   await page.goto(`/app/pipelines/${z.org_a_funil_id}`);
@@ -169,17 +137,6 @@ test("o admin zera os dados da sua organização pela tela — e a vizinha não 
 
   await expect(page.getByText(/dados apagados/i)).toBeVisible({ timeout: 30_000 });
 
-  // ── A prova pela TELA: sumiu de A ───────────────────────────────────────
-  //
-  // ⚠️ `toHaveCount(0)` sozinho é sonda CEGA aqui, e isto foi medido: a lista de
-  // contatos é carregada pelo cliente, então logo depois do `goto` a contagem é
-  // zero porque nada renderizou ainda — e a asserção passa mesmo com o dado
-  // intacto no banco. (Aconteceu: na rodada de sabotagem, este par passou e quem
-  // reprovou foi a asserção da organização vizinha, três linhas abaixo.)
-  //
-  // O conserto é esperar um sinal POSITIVO de que a tela terminou de carregar
-  // — o estado vazio dos contatos, o nome da etapa no quadro — e só então
-  // afirmar a ausência.
   await page.goto("/app/contacts");
   await expect(page.getByText(/nenhum contato ainda/i)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(z.org_a_contato)).toHaveCount(0);
@@ -193,12 +150,6 @@ test("o admin zera os dados da sua organização pela tela — e a vizinha não 
   );
   await expect(page.getByText(z.org_a_lead)).toHaveCount(0);
 
-  // ── A prova pela TELA: a vizinha continua inteira ───────────────────────
-  //
-  // A volta ao Inbox NÃO é enfeite: trocar de organização estando no quadro de
-  // um funil da organização ANTIGA deixa o seletor desabilitado para sempre —
-  // o id do funil não existe na organização de destino. Medido: `toBeEnabled`
-  // estourou 60 s com o botão preso em `disabled`.
   await page.goto("/app/inbox");
   await trocarPara(page, z.org_b_id);
   await page.goto("/app/contacts");

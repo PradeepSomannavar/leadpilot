@@ -1,30 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * AS TELAS DE CREDENCIAL E DE MARCA NÃO DEVOLVEM O TEXTO DO POSTGRES (#3747).
- *
- * ─── O defeito que este arquivo prende ───────────────────────────────────────
- *
- * `updateGoogleOAuth`, `updateMetaApp` e `updateBranding` faziam, cada uma,
- * `if (error) return { ok: false, error: error.message }` — e o `_form.tsx` joga
- * isso direto no toast. O relato de suporte que abriu a issue é literalmente a
- * mensagem do Postgres: `new row for relation "platform_branding" violates check
- * constraint "platform_branding_accent_hex"`.
- *
- * ─── O que o caso ⭐ mede ────────────────────────────────────────────────────
- *
- * O caminho de erro é o MESMO (o toast continua recebendo `{ ok: false, error }`
- * para a mesma falha de banco); o que muda é o texto: a frase do campo, com o
- * cru só no `logger.error`. A prova é `JSON.stringify(resultado)` sem
- * `error.message`, `constraint`, `relation` nem `violates` — e o log com o texto
- * inteiro, que é onde alguém consegue agir.
- *
- * ─── Sabotagem que confirma que a cerca vigia ───────────────────────────────
- *
- * Trocar o `respostaParaOperador(...)` de volta por `{ ok: false, error:
- * error.message }` deixa os três casos ⭐ vermelhos.
- */
-
 const USUARIO = "22222222-2222-4222-8222-222222222222";
 const CLIENT_ID = "399470356836-r0kgrpnv5vutp8fsq263sa4kcafv9b4m.apps.googleusercontent.com";
 const SECRET = "GOCSPX-abcdEFGH1234_ijklMNOP5678-qrs";
@@ -63,10 +38,6 @@ vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
   }),
 }));
 
-/**
- * Um admin client só para as três: `upsert` devolve o erro do teste e o `select`
- * devolve a linha já configurada (o `updateMetaApp` lê antes de gravar).
- */
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({

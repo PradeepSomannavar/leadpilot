@@ -1,11 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * #4587: o gatilho "negócio criado" com filtro de funil/etiqueta conta quem o
- * filtro barrou (`summary.fora_do_filtro`, em `gatilho-lead.ts`). A prova de
- * tela do #4609 mediu o detalhe do dreno SEM esse número: o negócio barrado
- * sumia calado no `event_log.last_error`. Aqui, só a ligação do handler.
- */
 const fora = vi.hoisted(() => ({ n: 0 as number | undefined }));
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));

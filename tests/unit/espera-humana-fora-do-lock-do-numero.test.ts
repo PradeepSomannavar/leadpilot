@@ -6,38 +6,6 @@ import {
   type RunBeforeSendArgs,
 } from '@/lib/agent-engine/guardrails/before-send';
 
-/**
- * A PERGUNTA DESTE ARQUIVO (issue #654): ONDE a pausa humana do turno é paga?
- *
- * `runBeforeSend` é o dono da posse do lock do NÚMERO: ele toma conexão do pool,
- * abre transação, `select pg_advisory_xact_lock(hashtext(channelSessionId))`,
- * carrega o estado, julga a cadeia, envia e só então commita. Enquanto essa
- * transação está aberta, dois workers escrevendo no MESMO WhatsApp ficam em fila —
- * é exatamente para isso que o lock existe.
- *
- * A pausa humana ("digitando…", 1.2s–7.5s) morava DO LADO DE DENTRO desse caminho:
- * no `antesDaPrimeira` do `sendInBubbles`, que roda dentro do callback `send`, isto é,
- * já com o lock na mão. Resultado: cada turno segurava a fila do NÚMERO por até 7.5s
- * a mais; com o throttle anti-ban (0–2s, que dorme no mesmo ponto) o pior caso
- * somava até 9.5s.
- *
- * O invariante que este arquivo prende é de POSIÇÃO — por isso ele é medível sem
- * medir contenção real:
- *   a) a espera roda ANTES de o guardrail tomar conexão: quando ela acontece, não
- *      existe transação aberta nem lock em posse (nada de `connect`/`begin`/lock);
- *   b) os dois intervalos não se sobrepõem — a posse (`begin`→`commit`) fica MENOR
- *      que a própria espera, porque a espera acabou antes de a transação abrir.
- *
- * O QUE ESTE ARQUIVO NÃO MEDE (declarado no PR como não-medido): a contenção real de
- * dois atendimentos no mesmo número sob carga — isso precisa de Postgres de verdade,
- * e não há Docker nesta máquina; quem prova esse lado é o job de integração do CI.
- *
- * POR QUE ELE NASCE VERMELHO: o gancho `esperaForaDoLock` é a única coisa que paga a
- * espera fora do lock. Sem a linha que o chama dentro de `runBeforeSend`, o mock da
- * espera nunca é chamado e a primeira asserção falha — foi assim que a falha foi
- * medida antes do conserto (`pnpm vitest run tests/unit/espera-humana-fora-do-lock-do-numero.test.ts`).
- */
-
 type Eventos = string[];
 
 /** Relógio monotônico: em `Date.now()` os ms empatam e a ordem (o contrato aqui) se perde. */
@@ -147,17 +115,11 @@ describe('a pausa humana é paga FORA da posse do lock do número (#654)', () =>
     expect(conectado).toHaveBeenCalledTimes(1);
     expect(posseInicio).toBeGreaterThan(0);
     expect(posseFim).toBeGreaterThan(0);
-    // Os dois intervalos não se sobrepõem: a espera terminou antes de a transação abrir.
-    // (`<=` porque o relógio monotônico pode empatar no mesmo tick — o que o contrato
-    // proíbe é a espera terminar DEPOIS de a posse começar.)
     expect(esperaTerminouEm).toBeLessThanOrEqual(posseInicio);
     expect(posseFim - posseInicio).toBeLessThan(ESPERA_MS);
   });
 
   it('sem o gancho, nada muda para os outros chamadores do guardrail', async () => {
-    // Os outros call sites (marcação por regra, cadência/heartbeat, fecho de
-    // handoff, retomada) não têm pausa humana: gancho ausente = sem pausa, e o envio
-    // sai pelo caminho de sempre, já com a posse do lock — que é o desenho deles.
     const eventos: Eventos = [];
     const { pool } = poolFalso(eventos);
 

@@ -1,23 +1,4 @@
 // @vitest-environment node
-/**
- * A JANELA DO LOTE É O MOMENTO DA ELEGIBILIDADE, NÃO O DA MARCAÇÃO (#3044).
- *
- * O lote diário só pegava `usable_for_rag_marked_at` dentro de 24 h. Com o
- * botão de "exemplo para a IA" na lista de conversas (#3042), marcar uma
- * conversa ABERTA passou a ser o caso comum — e resolvê-la mais de 24 h depois
- * deixava o selo nela e **nenhum lote a pegava nunca**.
- *
- * Este arquivo roda o LOTE de verdade (`ingestConversationsBatch`) sobre um
- * banco falso com a semântica dos filtros do PostgREST, e fixa as duas ordens:
- *
- *   ⭐ marcada há 25 h, resolvida AGORA  → tem de entrar (é o caso da issue);
- *   ⭐ marcada AGORA, resolvida há 25 h  → continua entrando (já funcionava);
- *   - marcada há 25 h e resolvida há 25 h → fica de fora (fora da janela);
- *   - `ingested` não volta, e `open` não entra.
- *
- * Com a janela antiga (só `usable_for_rag_marked_at`), o caso ⭐ falha: a
- * conversa nunca chega ao banco de chunks.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({
@@ -59,13 +40,6 @@ type Linha = Record<string, unknown>;
 
 const horasAtras = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000).toISOString();
 
-/**
- * Banco falso com a semântica dos filtros que o PostgREST aplica na consulta do
- * lote: `eq`, `gt`, `is`, `in`, `or(termo,termo)` (cada termo é
- * `coluna.op.valor`) e `limit`. As fixtures são a única fonte de verdade; o
- * update de `rag_review_status` e os upserts de `ai_chunks` ficam visíveis no
- * estado para as asserções.
- */
 function criarBancoFalso(conversas: Linha[], mensagens: Linha[]) {
   const estado = {
     conversas: conversas.map((c) => ({ ...c })),

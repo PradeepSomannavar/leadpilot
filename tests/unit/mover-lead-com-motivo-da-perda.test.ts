@@ -1,11 +1,3 @@
-/**
- * O motor repassa o motivo da perda ao `moveLeadHandler` — e não inventa um.
- *
- * Molde: `tests/unit/mover-lead-escolhe-o-negocio-do-funil-2181.test.ts` (cliente
- * falso que aplica os filtros `eq` de verdade, `moveLeadHandler` mocado).
- * Sem motivo configurado a chave `lost_reason` nem viaja (nada de padrão
- * escondido como `no_response`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSupabaseAdminClient } from "@/lib/followup/engine";

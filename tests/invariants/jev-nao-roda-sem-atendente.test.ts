@@ -3,21 +3,6 @@ import pg from "pg";
 
 import { haQuemAtendaAOrganizacao, haQuemAtendaASessao } from "@/lib/ai/agents/quem-atende-a-sessao";
 
-/**
- * "NÃO RODA" NAS TAREFAS DE PEDIDO DO JEV (conserto 3 da onda 3, H4).
- *
- * O worker de clima só pergunta os pedidos do cliente onde há quem atenda o
- * número da conversa sem pausa (`haQuemAtendaASessao(..., { ignorarPausados:
- * true })`). O cartão do Jev pergunta o mesmo em nível de organização
- * (`haQuemAtendaAOrganizacao`): em nenhum número → as duas tarefas dizem "Não
- * roda", em vez de "Só observa" com "nenhuma mensagem" para sempre.
- *
- * Aqui, contra o Postgres do baseline: a resposta da organização é EXATAMENTE
- * "algum número dela responde sim ao portão do worker" — nos estados que a tela
- * produz (a pausa grava só `paused_at`), no roteador, no arquivado, e sem
- * enxergar outra organização.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");

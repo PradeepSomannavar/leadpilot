@@ -4,15 +4,6 @@ import { MAXIMO_DE_FOTOS, TAMANHO_MAXIMO_DA_FOTO } from "@/lib/catalogo/fotos";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * AS FOTOS DO CATÁLOGO (migration 0390) — o que o banco promete à rota.
- *
- * A rota confere tamanho, tipo e quantidade antes de gravar; estes casos provam
- * que o banco diz o MESMO número. Dois tetos diferentes fariam a rota aceitar o
- * que o Storage recusa (e a tela mostraria "erro ao subir a foto"), ou o banco
- * aceitar pelo PostgREST o que a rota recusa.
- */
-
 const ORG = "f0700390-0000-4000-8000-000000000001";
 
 describe("catalog-photos — o bucket que o produto supõe", () => {

@@ -1,30 +1,9 @@
-/**
- * #4171 — "NÃO CONSEGUI LER" NÃO É "NÃO EXISTE NADA".
- *
- * A tela de Memória da IA fazia quatro leituras na página e descartava o
- * `error` de todas: com o banco fora do ar, o selo dizia "Nenhuma versão
- * publicada ainda" e os aprendizados diziam "Nenhum aprendizado ainda" —
- * exatamente o que a tela mostra quando não há nada publicado. Quem tinha
- * memória publicada (e via os agentes usando) concluía que a tela estava vazia
- * por defeito, e o defeito é o contrário: era a LEITURA que falhava.
- *
- * Este arquivo monta a página inteira, com o banco mockado, e prova os DOIS
- * ramos, um ao lado do outro:
- *
- *   leitura falha      → aviso próprio + "Tentar de novo"; nenhum texto de vazio
- *   leitura ok e vazia → o texto de vazio de sempre, e nenhum aviso de falha
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-/**
- * O que cada leitura do banco devolve. `erroEm` é o defeito: a tabela responde
- * com erro (PostgREST indisponível, RLS, timeout), que é diferente de responder
- * "não há linha".
- */
 const banco = vi.hoisted(() => ({
   erroEm: {
     ponteiros: false,

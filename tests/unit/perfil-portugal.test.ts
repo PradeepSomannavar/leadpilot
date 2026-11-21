@@ -20,9 +20,6 @@ import { contactCreateSchemaDoPais } from "@/lib/schemas/contacts";
 
 describe("perfil de Portugal (issue #1946)", () => {
   it("Portugal está no registro E no seletor, com a lei revisada (doc 88)", () => {
-    // INVERTIDO DE PROPÓSITO no PR do doc 88: até 2026-10-05 este caso provava
-    // PT FORA da lista. A revisão da citação foi feita por IA, por delegação do
-    // dono, e registrada no cabeçalho de `lib/legal/perfil-do-pais.ts`.
     expect(Object.keys(PERFIS_DO_PAIS)).toContain("PT");
     const codigos = paisesOferecidos().map((p) => p.codigo);
     expect(codigos).toContain("BR");
@@ -86,17 +83,10 @@ describe("perfil de Portugal (issue #1946)", () => {
   });
 
   it("só Portugal declara revisão por IA — o aviso da tela fala de RGPD e NIF", () => {
-    // O aviso de `app/app/settings/tenant/_form.tsx` é texto de Portugal. Um
-    // segundo país revisado por IA mostraria esse texto errado: ele precisa do
-    // seu, e este caso reprova até lá.
     const porIa = Object.values(PERFIS_DO_PAIS)
       .filter((p) => p.lei?.revisadaPorIa)
       .map((p) => p.codigo);
     expect(porIa).toEqual(["PT"]);
-    // O Brasil não ganha chave no data.json (o `foraDoBrasil` continua
-    // devolvendo `{}`); o campo novo do PERFIL brasileiro existe desde a
-    // issue #2344 e muda só o RÓTULO que o renderizador imprime: o art. 18 da
-    // LGPD é um direito, não uma base legal.
     expect(perfilDoPais("BR").lei).toEqual({
       nome: "LGPD",
       numero: "Lei nº 13.709/2018",
@@ -107,9 +97,6 @@ describe("perfil de Portugal (issue #1946)", () => {
   });
 
   it("checksum público NÃO abre a porta da lista sem a lei revisada", () => {
-    // A regra do #1033 (decisão 25): país entra no seletor com citação revisada
-    // ou não entra. Ter documento com dígito de controlo não muda isso. Com
-    // Portugal revisado, a prova passa a usar um país sintético.
     const sintetico = {
       ...perfilDoPais("PT"),
       codigo: "QZ",

@@ -458,13 +458,7 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
     expect(channel.bodies[0]!.text).toContain(link);
     const original = (await row(f, id)).meeting_delivery;
     await detail(page, id);
-    // ⛔ ESTA LINHA ERA `"Link já enviado"` + `toBeDisabled()`, e era o defeito:
-    // o botão ficava preso PARA SEMPRE depois do primeiro envio, e quem
-    // precisava reenviar não tinha caminho nenhum pelo produto.
     await expect(meet(page).getByRole("button", { name: "Send again" })).toBeEnabled();
-    // E o destravamento NÃO abre porta para envio em dobro: o clique pede
-    // confirmação. É o que substitui, na tela, o `return false` que o banco dá
-    // ao `deliver` em estado `sent` — e é por isso que a `resend` passa reto lá.
     await meet(page).getByRole("button", { name: "Send again" }).click();
     const confirmacao = page.getByRole("dialog", { name: "Confirm resend" });
     await expect(
@@ -504,10 +498,6 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
     expect(oldJob).toHaveLength(1);
     expect(oldJob[0]).toMatchObject({ id: firstJob, organization_id: f.org, contact_id: f.contact, kind: "transactional_delivery", status: "done" });
     await page.goto(`/app/inbox/${f.conversation}`);
-    // Fechar não é mais `window.confirm()` (bloqueado em iframe, ignora o
-    // tema) — é o `AlertDialog` da casa. O botão que abre e o que confirma
-    // têm o MESMO rótulo "Fechar"; o segundo clique escopado ao
-    // `alertdialog` é o que desambigua.
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await page
       .getByRole("alertdialog")

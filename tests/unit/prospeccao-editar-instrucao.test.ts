@@ -1,24 +1,3 @@
-/**
- * EDITAR A INSTRUÇÃO E OS CRITÉRIOS DE UMA CAMPANHA JÁ INICIADA — issue #4570.
- *
- * O defeito: com a campanha pausada, a tela só oferecia "Editar ritmo" e
- * "Retomar fila". O texto que a IA lê ("O que a IA deve oferecer e como
- * iniciar"), os critérios de qualificação e as ofertas ficavam congelados no
- * `start`: para corrigir uma palavra era preciso criar outra campanha e perder
- * a lista já pesquisada.
- *
- * O que este arquivo prova, sem banco:
- *   - a ação nova entra no schema da rota com o mesmo formato fechado das irmãs
- *     e sem `.default()` nas ofertas (oferta omitida não volta para "site");
- *   - `editBriefing` só escreve com a campanha PAUSADA, só na organização da
- *     sessão, com o MESMO código de erro de `adjust_pace`/`adjust_tags` (409);
- *   - o `update` faz merge com `||` e troca só instrução, critérios e ofertas;
- *   - a auditoria recebe de que texto para que texto.
- *
- * O contexto montado a partir do texto novo (o que uma conversa NOVA lê) é
- * provado contra Postgres de verdade em
- * `tests/invariants/prospecting-editar-instrucao.test.ts`.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));

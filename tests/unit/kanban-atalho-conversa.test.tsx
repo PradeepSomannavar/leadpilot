@@ -3,27 +3,6 @@ import { readFileSync } from "node:fs";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * O atalho do quadro para o inbox, com prévia da última mensagem.
- *
- * ─── Por que atalho e não um composer no card ───────────────────────────────
- *
- * Responder de dentro do quadro exigiria uma segunda cópia do composer —
- * anexos, templates, notas, áudio. Duas cópias divergem: a correção entra numa
- * e não na outra, e o atendente aprende que "no Kanban não funciona igual".
- *
- * ─── O que os casos vigiam ──────────────────────────────────────────────────
- *
- * Metade prova que o slot SOME quando não há conversa — lead criado à mão não
- * tem contato, e um "sem mensagens" cinza em metade dos cards ocuparia a linha
- * para não dizer nada. Lead com CONTATO mas sem conversa é outro caso, e virou
- * a ação "Abrir conversa" da #1993: ele tem contrato próprio, em
- * `components/kanban/ConversaSlot.test.tsx`.
- *
- * O resto vigia o gesto: o card inteiro é arrastável e abre o dossiê ao clicar,
- * então o atalho precisa parar a propagação — senão um clique tem dois
- * destinos.
- */
 vi.mock("next/link", () => ({
   default: ({ children, href, ...rest }: { children: React.ReactNode; href: string }) => (
     <a href={href} {...rest}>
@@ -114,23 +93,11 @@ describe("o gesto não colide com o card", () => {
 
 describe("o elo que some sem barulho", () => {
   it("a rota do quadro anexa a conversa — sem isso o slot nunca tem o que mostrar", () => {
-    // O componente pode estar perfeito e nunca aparecer, porque o dado não
-    // chega. Mesma classe do filtro por `tag`: o defeito mora no arquivo que
-    // ninguém testou.
     const fonte = readFileSync("app/api/v1/pipelines/[id]/board/route.ts", "utf8");
     expect(fonte, "falta withConversas").toContain("withConversas");
     expect(fonte, "withConversas não foi chamada").toMatch(
       /leadsComConversa\s*=\s*await withConversas/,
     );
-    // Chamar e não USAR o resultado é o defeito de verdade: a função roda, o
-    // custo se paga, e a resposta sai sem a conversa. A primeira versão deste
-    // caso só olhava a chamada e o sabote passou.
-    //
-    // A resposta não sai mais direto de `withConversas`: a cadeia é
-    // withConversas → withMarcadoresDoContato → resposta. Exigir o texto
-    // `leads: leadsComConversa.leads` reprovava quem acrescentava uma etapa
-    // CERTA depois dela; o que importa é o resultado dela alimentar a próxima,
-    // e a resposta sair da última.
     expect(
       fonte,
       "o resultado de withConversas não alimenta withMarcadoresDoContato (cadeia: withConversas → withMarcadoresDoContato → resposta)",
@@ -142,11 +109,6 @@ describe("o elo que some sem barulho", () => {
   });
 
   it("contato SEM conversa sai como `null`, não ausente — senão \"Abrir conversa\" nunca aparece (#1993)", () => {
-    // O slot e o dossiê só pintam a ação com `conversa === null`; `undefined` é
-    // "ainda não carregou" e fica mudo. A primeira versão do #2207 testava o
-    // componente com `conversa={null}` direto, um valor que a rota não produzia:
-    // ela fazia `...(conversa ? { conversa } : {})` e o campo saía AUSENTE. O
-    // componente estava certo e o botão nunca aparecia no quadro de verdade.
     const fonte = readFileSync("app/api/v1/pipelines/[id]/board/route.ts", "utf8");
     const corpo = fonte.slice(fonte.indexOf("async function withConversas"));
     const daFuncao = corpo.slice(0, corpo.indexOf("\n}\n"));

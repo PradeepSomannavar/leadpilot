@@ -1,21 +1,3 @@
-/**
- * Status do WhatsApp PELO adapter (#3397).
- *
- * Este arquivo mede o caminho inteiro SEM tocar em provedor: o cliente do
- * transporte é dublê, e o adapter é o DE VERDADE (`getAdapter("waha")`). É de
- * propósito — o que a issue pede não é "o handler chama isto", é que a
- * publicação passe pelo CONTRATO do canal:
- *
- *   - o envelope que chega ao transporte é o do Status (imagem + legenda +
- *     público em JID), montado pelo adapter, não por quem publica;
- *   - quem não publica Status responde pela CAPABILITY, sem que a feature
- *     precise saber qual canal é;
- *   - canal desativado e canal fora do ar recusam ANTES do envio;
- *   - publicar para TODOS depende do acervo do histórico, e a falta dele é
- *     EXPLICADA — nunca consertada ligando o acervo por conta própria (#999);
- *   - a chave de idempotência é reservada antes do efeito: retry não publica
- *     duas vezes.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { sendStatusImage } = vi.hoisted(() => ({ sendStatusImage: vi.fn() }));
@@ -93,10 +75,6 @@ describe("publicação de Status — o caminho passa pelo adapter do canal", () 
   });
 
   it("quem publica é o MÉTODO do adapter, e o público chega NEUTRO (dígitos, não JID)", async () => {
-    // A prova de que a publicação passa pelo CONTRATO e não por uma chamada
-    // direta ao provedor: o adapter recebe o público sem dialeto nenhum. Quem
-    // vira `@c.us` é ele, uma camada abaixo — e é essa divisão que permite
-    // outro canal publicar Status sem que a feature mude uma linha.
     const adapter = getAdapter("waha");
     const original = adapter.publishStatus;
     if (!original) throw new Error("o adapter WAHA deveria implementar publishStatus");

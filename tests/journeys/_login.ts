@@ -1,23 +1,3 @@
-/**
- * Login de admin com MFA — UMA cópia, porque três não sobreviveram ao contato com
- * a realidade.
- *
- * Este helper existia copiado em `canais-baseline`, `templates-screen` e
- * `canal-oficial`. Ao consertar dois defeitos reais do laço de TOTP, o conserto
- * entrou em UMA das cópias; as outras duas seguiram quebrando — e falharam de novo
- * assim que as jornadas passaram a rodar juntas. Copiar um helper não duplica o
- * código: duplica o defeito, e divide o conserto.
- *
- * Os dois defeitos, ambos medidos com o app carregado na tela:
- *
- *   1. **Não percebia o sucesso da tentativa anterior.** Se o MFA já tinha passado,
- *      o campo de dígito não existe mais, e `click()` fica esperando até o timeout
- *      do teste inteiro. Daí o `if` de saída no topo do laço.
- *   2. **Janela de espera curta demais.** Com 10s, a validação do MFA sob carga
- *      passa do prazo, o laço re-digita num campo que já sumiu e cai no defeito 1
- *      pela outra ponta. 30s é folga para a carga, não para o TOTP — a janela do
- *      código continua sendo respeitada por `msUntilNextTotpWindow()`.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -41,15 +21,6 @@ export function lerCreds(): E2eCreds {
 
 const JA_LOGADO = /\/(app|onboarding)\//;
 
-/**
- * Último código TOTP enviado NESTE worker.
- *
- * Um código de 30s é de uso único: o GoTrue recusa o segundo envio como replay, o
- * app limpa a sessão e volta para `/login` — que é a foto que a falha produzia.
- * Isolada, cada jornada passava; em série, a segunda caía na mesma janela da
- * primeira. O sintoma ("o campo de dígito não aparece") apontava para o lugar
- * errado: o campo não aparecia porque nem estávamos mais na tela de MFA.
- */
 let ultimoCodigo: string | null = null;
 
 export async function loginAdmin(page: Page): Promise<void> {

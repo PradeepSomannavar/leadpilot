@@ -1,16 +1,3 @@
-/**
- * A regra de pacote é o que separa "o dono da clínica configurou o agente em
- * 30 segundos" de "o agente mandou WhatsApp para o cliente porque alguém
- * clicou num card".
- *
- * Dois blocos de propósito:
- *   - com catálogo de fixture, para exercitar a regra em estados que o catálogo
- *     real ainda não tem (pacote só com capacidade crítica, capacidade em dois
- *     pacotes ao mesmo tempo);
- *   - com o catálogo REAL, porque a fixture prova a função e não prova o
- *     produto. É no catálogo real que `crm_send_whatsapp_message` mora dentro
- *     de "Atender e responder".
- */
 import { describe, expect, it } from "vitest";
 
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
@@ -187,10 +174,6 @@ describe("o catálogo real — a fixture prova a função, isto prova o produto"
 
 describe("texto da contagem — o caminho que saiu do alcance do E2E", () => {
   it("pacote sem capacidade nenhuma diz isso, em vez de fingir um switch útil", () => {
-    // Este caso ERA coberto por E2E, enquanto o pacote `reter` estava vazio.
-    // Deixou de ser alcançável pela tela quando o épico preencheu os seis
-    // pacotes — e sem este teste sumiria da cobertura junto com a asserção que
-    // foi removida de lá.
     expect(textoDaContagem(0, 0)).toBe("No capability available yet for this journey.");
   });
 
@@ -200,10 +183,6 @@ describe("texto da contagem — o caminho que saiu do alcance do E2E", () => {
   });
 
   it("com uma só, substantivo E particípio ficam no singular", () => {
-    // ⚠️ Esta asserção JÁ GRAVOU a forma errada — "1 de 1 capacidade ligadas".
-    // O nome do caso prometia guardar a concordância e a asserção congelava o
-    // defeito: um teste respondendo com confiança sobre o que não mediu.
-    // Achado pelo Arquiteto (W1) conferindo o merge.
     expect(textoDaContagem(1, 1)).toBe("1 of 1 capability enabled");
     expect(textoDaContagem(1, 0)).toBe("0 of 1 capability enabled");
   });

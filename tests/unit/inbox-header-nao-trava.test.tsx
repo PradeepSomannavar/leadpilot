@@ -4,54 +4,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ConversationHeader } from "@/components/inbox/ConversationHeader";
 
-/**
- * CATRACA: o header do inbox não pode voltar a travar a largura da tela.
- *
- * ## O defeito, medido
- *
- * A barra de ações deste header era `shrink-0`. Como ela não encolhia nem
- * quebrava, o `min-content` do header inteiro era **707px** — e a coluna do
- * meio do inbox é `1fr`, que é `minmax(auto, 1fr)` e não encolhe abaixo do
- * conteúdo. Resultado: o painel de CRM ficava **311px fora da viewport em
- * 1280px**. Em uma resolução de trabalho comum, o atendente não via contexto
- * nenhum do cliente.
- *
- * ## Por que este teste é o que é (e o que ele NÃO é)
- *
- * Este teste olha CLASSE, não pixel — e isso é uma limitação declarada, não um
- * descuido: `min-content`, quebra de flex e resolução de grid são cálculo de
- * layout, e o jsdom não tem engine de layout. Medir largura aqui devolveria
- * zero em tudo e passaria feliz: verde por ausência de motor.
- *
- * A medição de verdade é `tests/sonda-inbox-cabe-na-tela.ts`, que roda num
- * browser e afere as 5 larguras. Esta catraca existe porque aquela sonda não
- * roda no CI, e a regressão específica — alguém devolver `shrink-0` à barra de
- * ações "para os botões não quebrarem" — é textual e barata de pegar.
- *
- * Se um dia o CI ganhar um passo de browser, este arquivo pode morrer em favor
- * da sonda. Enquanto isso, ele é a única coisa entre a regressão e a main.
- */
-
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({
   useClaimConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useCloseConversation", () => ({
   useCloseConversation: () => ({ mutate: vi.fn(), isPending: false }),
   useReopenConversation: () => ({ mutate: vi.fn(), isPending: false }),
-  // O header passou a importar `useArchiveConversation` do MESMO módulo (issue
-  // #923). Um dublê fechado que não acompanha a nova exportação não falha com
-  // "faltou mock": falha com "useArchiveConversation is not a function", que
-  // não fala nada do que este arquivo vigia.
   useArchiveConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useReleaseConversation", () => ({
   useReleaseConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// O nome do módulo importa: a primeira versão deste arquivo mockava
-// "useResumeAi", que NÃO EXISTE — o real é `useResumeAiAttendance`. O teste
-// passou assim mesmo (o hook verdadeiro rodou sob o provider), ou seja, o mock
-// não mockava nada e ninguém era avisado. Mock de caminho inexistente é ruído
-// que parece cobertura.
 vi.mock("@/hooks/inbox/useResumeAiAttendance", () => ({
   useResumeAiAttendance: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -84,13 +47,6 @@ function renderHeader(conv = conversation) {
   );
 }
 
-// A barra é quem segura os botões, não um índice fixo: desde o #1625 o
-// `children[1]` do header é a coluna que empilha a barra e o selo do automático.
-//
-// Desde o #3003 a âncora é o gatilho do menu ⋯, e não o rótulo "Transferir":
-// ela precisa existir em TODO estado do cabeçalho (é o que garante que nenhuma
-// ação secundária fique sem casa), enquanto os rótulos entram e saem com o
-// estado da conversa.
 function barraDeAcoes() {
   const barra = screen.getByTestId("menu-de-acoes").parentElement;
   expect(barra, "a barra de ações não renderizou").toBeTruthy();
@@ -132,9 +88,6 @@ describe("header do inbox — não trava a largura da tela", () => {
     const { container } = renderHeader();
     const header = container.firstElementChild as HTMLElement;
     const acoes = barraDeAcoes();
-    // As duas pontas: o container quebra E a barra quebra internamente. Só uma
-    // das duas não basta — sem a de dentro, a barra desce inteira e continua
-    // pedindo a largura toda.
     expect(header.className).toContain("flex-wrap");
     expect(acoes.className).toContain("flex-wrap");
     expect(acoes.className).toContain("min-w-0");
@@ -150,9 +103,6 @@ describe("header do inbox — não trava a largura da tela", () => {
   });
 
   it("com o selo do automático, nenhuma ação some e o selo não divide linha com nome nem ações (#1625)", () => {
-    // O defeito do #1625: o selo morava na linha do nome, alargava a identidade
-    // e jogava a barra inteira para baixo. O conserto recusado escondia ações
-    // num menu "Mais ações"; o aceito tira o selo das duas linhas.
     renderHeader({
       ...conversation,
       assigned_to_user_id: "u-1",
@@ -169,14 +119,6 @@ describe("header do inbox — não trava a largura da tela", () => {
     const linhaDoNome = screen.getByRole("heading", { name: "Fulana" }).parentElement as HTMLElement;
     expect(linhaDoNome.contains(selo), "o selo voltou para a linha do nome").toBe(false);
 
-    // ─── A RÉGUA MUDOU DE LUGAR, NÃO DE TAMANHO (#3003) ────────────────────
-    //
-    // Este caso dizia "as seis ações estão DENTRO da barra" e proibia um menu.
-    // Desde o #3003 a regra é a do doc de decisão 251 (03/11, opção A):
-    // "nenhuma ação some da conversa: as do dia a dia ficam à vista e o resto
-    // fica no ⋯". É o que o caso sempre quis proteger — NENHUMA AÇÃO SOME. Cada
-    // um dos seis rótulos continua alcançável no cabeçalho, e as que saíram da
-    // barra têm de estar no menu (não basta não estarem em lugar nenhum).
     const menu = abrirOMenu();
     for (const rotulo of ["Release", "Return to automatic", "Transfer", "Remind", "Close", "Archive"]) {
       expect(
@@ -201,9 +143,6 @@ describe("header do inbox — não trava a largura da tela", () => {
   });
 
   it("no celular a barra é UMA fileira que rola, não três ou quatro que comem a conversa", () => {
-    // Relato de quem atende pelo telefone: com ~390px a barra quebrava em várias
-    // fileiras e sobrava pouca altura para as mensagens. Abaixo do `md` ela não
-    // quebra — rola na horizontal — e nenhum botão encolhe até virar ilegível.
     renderHeader();
     const classes = barraDeAcoes().className.split(/\s+/);
     for (const c of ["max-md:flex-nowrap", "max-md:overflow-x-auto", "max-md:[&>*]:shrink-0"]) {
@@ -236,15 +175,6 @@ describe("header do inbox — não trava a largura da tela", () => {
 
   it('"Ver contato" existe no DOM — agora no menu ⋯, em qualquer largura', () => {
     renderHeader();
-    // Ele NÃO sai do markup, e a razão original continua valendo: abaixo de
-    // 1280px o painel lateral não existe, e esta é a única porta para o contato.
-    //
-    // O que mudou (#3003) é ONDE ele mora. Era um botão `xl:hidden` na barra,
-    // escondido por CSS a partir de 1280px para não duplicar o "Ver contato" do
-    // painel. No menu a duplicata não custa fileira nenhuma, então o item
-    // aparece em qualquer largura — e deixou de precisar de `xl:hidden`. O que
-    // este caso vigia agora é o que de fato importa: a porta existe, abre a
-    // ficha certa, e tem guia.
     const menu = abrirOMenu();
     const link = within(menu).getByText("View contact").closest("a") as HTMLElement;
     expect(link, "o link para o contato sumiu do markup").toBeTruthy();

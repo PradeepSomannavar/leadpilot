@@ -5,35 +5,6 @@ import { ingestMetaInbound } from "@/lib/channels/meta/ingest";
 import type { InboundMessageEvent } from "@/lib/channels/meta/webhook";
 import { ingestZernioInbound } from "@/lib/channels/zernio/ingest";
 
-/**
- * O CARIMBO QUE FALHA DEIXA RASTRO — nos TRÊS canais, não só no WAHA.
- *
- * `fn_mark_conversation_message` é quem move `last_message_at`,
- * `last_inbound_at`/`last_outbound_at`, a prévia, o contador de não lidas e
- * `contacts.last_activity_at`. Quando ela falha, a mensagem existe e a conversa
- * fica parada: some da ordenação da Inbox e a janela de 24h não abre.
- *
- * ═══ O defeito medido ═══════════════════════════════════════════════════════
- *
- * Os três canais chamavam a MESMA RPC e tratavam a falha de três jeitos:
- *
- *   • WAHA   — emitia `whatsapp.conversation_mark_failed`. Já tinha teste
- *              (`tests/unit/waha-carimbo-falho.test.ts`).
- *   • Zernio — `logger.warn`. Some no próximo restart do contêiner.
- *   • Meta   — **ignorava o retorno inteiro**, com um comentário acima da
- *              chamada afirmando o contrário: "o erro sobe como `failed` parcial
- *              no log do chamador em vez de sumir". Sumia.
- *
- * O canal oficial era o pior dos três justamente onde a falha dói mais, porque
- * é o único com janela de 24h.
- *
- * ⚠️ OS DOIS CASOS ENTRAM PELO CAMINHO DE PRODUÇÃO (`ingestMetaInbound` /
- * `ingestZernioInbound`), não chamando o helper compartilhado: um teste que
- * chamasse `marcarConversaComMensagem` direto provaria o helper e mentiria
- * sobre o caminho — que é exatamente o modo como a Meta passou a ter o helper
- * disponível e não o usar.
- */
-
 const estado = vi.hoisted(() => ({
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
 }));
@@ -46,11 +17,6 @@ vi.mock("@/lib/channels/pos-entrada", () => ({
   aplicarEfeitosPosEntrada: async () => undefined,
 }));
 
-/**
- * Admin que deixa tudo passar e QUEBRA só no carimbo. As RPCs de resolução
- * precisam devolver id: sem elas a ingestão desiste antes de chegar ao carimbo
- * e o caso passaria por não ter exercitado nada.
- */
 function adminQueFalhaNoCarimbo(): SupabaseClient {
   const linhaDeMensagem = {
     maybeSingle: async () => ({ data: { id: "message-1" }, error: null }),
@@ -133,9 +99,6 @@ describe("canal oficial (Meta): carimbo que falha vira registro", () => {
   });
 
   it("a PRÉVIA não entra no payload do aviso", async () => {
-    // Registro operacional não é cópia de conteúdo: o texto do cliente ficaria
-    // gravado numa segunda tabela, fora do alcance da anonimização da LGPD, que
-    // conhece `messages` e não `event_log`.
     await ingestMetaInbound(adminQueFalhaNoCarimbo(), EVENTO_META, { organizationId: "org-1" });
 
     const payload = JSON.stringify(avisosDeCarimbo()[0]!.args.p_payload);

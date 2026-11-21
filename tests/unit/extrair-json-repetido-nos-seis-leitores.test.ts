@@ -7,29 +7,6 @@ import { parseJailbreakClassification } from "../../lib/agent-engine/guardrails/
 import { parsePromiseClassification } from "../../lib/agent-engine/guardrails/promise/semantic";
 import { extrairJson } from "../../lib/onboarding/sugerir-funil";
 
-/**
- * #2124 — os SEIS leitores de JSON de modelo que ainda recortavam "do primeiro
- * `{` ao último `}`" (cinco arquivos: `followup-flow-classify.ts` tem dois).
- *
- * O recorte antigo — `indexOf("{")`/`lastIndexOf("}")` em `sugerir-funil.ts` e
- * o regex gordo `/\{[\s\S]*\}/` nos outros quatro — abre no primeiro `{` e fecha
- * no ÚLTIMO `}` do texto. Quando o modelo REPETE o objeto (prosa + cópia 1 +
- * prosa + cópia 2), esse span contém AS DUAS cópias, o `JSON.parse` lança e o
- * leitor cai no ramo de falha dele — mesmo com um JSON perfeito na primeira
- * cópia. É o defeito de produção da #2124.
- *
- * Cada leitor tem exatamente dois casos:
- *
- *  1. REPETIÇÃO — prosa + JSON repetido. As duas cópias trazem valores DIFERENTES
- *     de propósito: só assim o teste diz QUAL cópia foi lida (a primeira, a
- *     estável) em vez de apenas "algo" parseou. ESTE é o caso que fica VERMELHO
- *     sem o fix.
- *  2. SEM JSON — o controle: saída sem JSON nenhum continua caindo no ramo de
- *     falha de HOJE (null / [] / flag:false+falhou:true / "sem promessa",
- *     inclusive o warn do guardrail de promessa). ESTE é o caso que prova que a
- *     semântica de falha não mudou — os dois guardrails continuam fail-open.
- */
-
 describe("sugerir-funil — extrairJson (#2124, leitor 1 de 6)", () => {
   it("lê a PRIMEIRA cópia quando o modelo repete o objeto no meio da prosa", () => {
     const texto = [

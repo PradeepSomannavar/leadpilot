@@ -7,28 +7,6 @@ import { test, expect, type Page } from "./helpers/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
-/**
- * RESPONDER "EM CIMA" DE UMA MENSAGEM — pela tela, como o atendente faz.
- *
- * O canal intermediado aceita citação (`replyTo`, recebendo o `wamid`), e o
- * WhatsApp mostra a resposta pendurada na original. Todo o caminho novo é
- * VISUAL — escolher a mensagem, ver a faixa, cancelar, enviar — e nada disso é
- * alcançável por teste de unidade: eles provam que a função existe, não que dá
- * para clicá-la.
- *
- * ─── O que este arquivo cobre, e por que cada caso ──────────────────────────
- *
- * 1. o botão APARECE (é `opacity-0` até o hover; um `hidden` teria feito o
- *    layout pular, e um seletor que só olha o DOM passaria mesmo invisível);
- * 2. escolher mostra a faixa com o trecho citado;
- * 3. o `×` desfaz — sem saída, quem clica por engano fica preso citando;
- * 4. trocar de conversa LIMPA a citação. Este é o caso que mais importa: sem
- *    ele, a resposta sairia citando a mensagem de OUTRO cliente.
- *
- * Não cobre o que sai na rede: se o `replyTo` chegou ao provider é assunto do
- * adapter, e o teste de tela não deve fingir que mede isso.
- */
-
 interface E2ECreds {
   password: string;
   users: Record<string, { id: string; email: string; role: string }>;
@@ -38,15 +16,6 @@ const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as E2ECreds;
 const EVIDENCE = path.join(process.cwd(), "evidence");
 
-/**
- * Login simples — e por isso o usuário é o `agent`, nunca o `admin`.
- *
- * `admin` tem MFA obrigatório (doutrina de Auth), então o login dele para em
- * `/login/mfa` e este `waitForURL` nunca resolve. O repo tem um helper próprio
- * para esse caso (`helpers/login-admin.ts`), e ele existe justamente porque a
- * armadilha já pegou gente antes. As demais specs de inbox usam `agent`, que
- * tem o acesso que estes casos precisam.
- */
 async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
@@ -54,30 +23,6 @@ async function login(page: Page, email: string): Promise<void> {
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
-
-/**
- * ─── POR QUE ESTE ARQUIVO SEMEIA O PRÓPRIO DADO (issue #1318) ───────────────
- *
- * Os dois casos abaixo saíam como **skip** no CI, e verde por skip é o pior
- * estado que existe: a lista de checks fica toda em ordem e a cobertura é
- * zero. O helper antigo perguntava ao ambiente "existe alguma conversa com
- * mensagens?" e pulava quando não existia — e o ambiente do CI nunca semeou
- * nenhuma, então a feature de responder citando não era medida por ninguém.
- *
- * Pior: a pergunta era feita por APARÊNCIA (`[class*='rounded-2xl']`), então o
- * painel flutuante, que fica no DOM mesmo fechado, respondia "sim" por meses —
- * o caso não pulava, morria em 30s no hover de um elemento escondido. Tirar o
- * painel (#963) não consertou o vermelho: trocou o disfarce dele por silêncio.
- *
- * Agora o dado é DESTE arquivo: duas conversas com mensagens de entrada, na
- * organização do próprio usuário de teste, criadas no `beforeAll` e apagadas no
- * `afterAll`. Se a semeadura falhar, os casos FALHAM — trocar "skip" por "verde
- * que não mediu nada" seria a mesma doença com outro nome.
- *
- * E a bolha passa a ser achada por `data-testid="message-bubble"`: identidade,
- * não aparência. Enquanto o seletor fosse uma classe utilitária, qualquer
- * componente novo com ela voltava a mentir.
- */
 
 const credenciais = credenciaisSupabaseDeTeste();
 const db = createClient(credenciais.url, credenciais.serviceRole, {
@@ -128,13 +73,6 @@ async function conversaComMensagem(nome: string, texto: string): Promise<string>
   return conversa;
 }
 
-/**
- * Abre UMA conversa pelo id — não "a primeira da lista".
- *
- * `/app/inbox/<id>` redireciona para `/app/inbox?id=<id>`; esperar a URL final
- * é o que torna determinístico. Depender da ordem da lista faria este arquivo
- * medir a conversa que outra spec semeou primeiro.
- */
 async function abrirConversa(page: Page, conversaId: string): Promise<void> {
   await page.goto(`/app/inbox/${conversaId}`);
   await page.waitForURL(new RegExp(`/app/inbox\\?id=${conversaId}`), { timeout: 60_000 });
@@ -258,10 +196,6 @@ test.describe("responder citando", () => {
     await login(page, creds.users.agent!.email);
     await abrirConversa(page, conversas[0]!);
 
-    // Desde o #1626 responder é um item do menu da mensagem. O gatilho vive em
-    // `opacity-0` até o hover. `toBeVisible` do Playwright considera opacidade 0
-    // como visível, então o hover é o que prova de verdade que ele é alcançável
-    // — e o clique, que é clicável.
     const opcoes = bolhas(page).first().getByRole("button", { name: /Opções da mensagem/i });
     await bolhas(page).first().hover();
     await expect(opcoes).toBeVisible();
@@ -293,9 +227,6 @@ test.describe("responder citando", () => {
     await page.getByRole("menuitem", { name: /Responder a esta mensagem/i }).click();
     await expect(page.getByRole("button", { name: /Cancelar resposta/i })).toBeVisible();
 
-    // Entra em OUTRA conversa semeada — pelo id, não pela lista: "a segunda da
-    // lista" depende de quem semeou por último e faria este caso medir outra
-    // coisa em cada rodada.
     await abrirConversa(page, conversas[1]!);
 
     await expect(

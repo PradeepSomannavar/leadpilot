@@ -1,37 +1,3 @@
-/**
- * "NÃO TENHO INTERESSE" NA PROSPECÇÃO VIRA RECUSA GRAVADA — E SÓ NA PROSPECÇÃO.
- *
- * Decisão D3 do dono: quem disse que não tem interesse não volta a ser abordado. Antes
- * desta peça a frase não ficava gravada em lugar nenhum: a régua ambígua do PARAR só
- * pegava "já disse que não tenho interesse" e, mesmo assim, só escalava para humano
- * (`lib/opt-out/deteccao.ts`). A empresa que disse "não" seguia elegível para a próxima
- * campanha e para o reaproveitamento da lista.
- *
- * O que este arquivo prende, pela entrada REAL de mensagem (`aplicarEfeitosPosEntrada`):
- *
- * 1. na conversa que a prospecção abriu (`metadata.prospecting_campaign_id`), a frase
- *    grava `consent.marketing` no formato que `recusaRegistrada` lê — e, por isso, a
- *    guarda da prospecção (`contactMayBeProspected`) e a das Campanhas recusam o contato;
- * 2. a auditoria `lgpd.consent_changed` sai, sem o texto da mensagem;
- * 3. o negócio aberto da PROSPECÇÃO é encerrado como perdido, com o rótulo do funil;
- * 4. FORA da prospecção a mesma frase não grava nada;
- * 5. não toca `is_blocked`: o PARAR é outra regra, e segue sendo o único a bloquear.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Tirar a checagem de `campanhaDeProspeccaoDaConversa` em `pos-entrada.ts`: o caso
- *   "fora da prospecção" fica vermelho (a recusa é gravada no atendimento comum).
- * - Tirar a chamada `aplicarSemInteresseDaProspeccao` da entrada: os casos 1-3 ficam
- *   vermelhos.
- * - Tirar o passo "sem-interesse" de `aplicarEfeitosDaRecuperacao`: o caso da
- *   recuperação fica vermelho.
- * - Tirar o `.eq("organization_id")` da leitura da conversa: o caso da cerca fica vermelho.
- * - Fazer `dentroDaJanelaDaProspeccao` devolver sempre `true` (a marca da conversa
- *   valendo para sempre, decisão 1B): os casos "fora da janela" ficam vermelhos.
- * - Tratar o adiamento como recusa em `pos-entrada.ts` (tirar o ramo `"adiamento"`):
- *   o bloco "adiamento" fica vermelho — o negócio vai para Perdido e a tarefa não nasce.
- * - Tirar o `encerrarFollowupsDaProspeccao` do ramo do adiamento: o caso do follow-up
- *   automático fica vermelho.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EntradaDaRecuperacao, EntradaDeMensagem } from "@/lib/channels/pos-entrada";
@@ -350,9 +316,6 @@ describe("fora da conversa de prospecção", () => {
   });
 });
 
-// Frases de controle de NICHO (clínica, imobiliária): o paciente e o comprador escolhendo
-// dizem "não tenho interesse" o tempo todo. Na conversa comum nada pode ser gravado, nem
-// com a frase nua; e as que têm complemento de escolha não gravam nem na prospecção.
 const FRASES_DE_NICHO = [
   "Não tenho interesse nesse horário, tem às 15h?",
   "não tenho interesse em fazer o clareamento agora, só a limpeza",
@@ -418,9 +381,6 @@ describe("a mensagem recuperada de uma queda (aplicarEfeitosDaRecuperacao)", () 
   });
 });
 
-// ─── 1A · A JANELA (decisão do dono, 15/11, doc 360) ──────────────────────────
-// A marca da prospecção nunca sai da conversa. A frase só conta com negócio da
-// prospecção aberto ou até 30 dias depois da última abordagem.
 describe("1A · a frase só conta dentro da janela da prospecção", () => {
   function nadaAconteceu() {
     expect(cena.consent.marketing, "gravou recusa fora da janela").toBeUndefined();

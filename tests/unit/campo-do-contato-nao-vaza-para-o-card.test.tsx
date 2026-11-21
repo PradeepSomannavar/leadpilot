@@ -1,18 +1,3 @@
-/**
- * O CAMPO É DO CONTATO OU DO NEGÓCIO (issue #2791).
- *
- * A definição mora no funil (`crm_pipelines.settings.fields[]`), mas o VALOR
- * tem dois donos: campo do negócio é gravado em `crm_leads.custom_fields` e
- * aparece no card e no dossiê; campo do contato é gravado em
- * `contacts.custom_fields` e aparece só na ficha do contato. Antes desta
- * propriedade o operador via os MESMOS campos nos dois lugares, digitava num e
- * o card não lia.
- *
- * Este teste prova os dois sentidos sobre os componentes REAIS: a lista que a
- * ficha do contato recebe não traz campo do negócio, e a lista que o card
- * recebe não traz campo do contato. A fiação — qual escopo cada tela pede — é
- * lida da fonte, porque é onde a decisão foi tomada.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

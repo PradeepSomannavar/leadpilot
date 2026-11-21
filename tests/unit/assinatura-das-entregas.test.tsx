@@ -1,21 +1,3 @@
-/**
- * A TELA DIZ SE O WHATSAPP JÁ ASSINA — doc 99 do mantenedor, opção A.
- *
- * O padrão de "Exigir assinatura nas entregas do canal" continua desligado; o
- * que muda é que `/admin/sistema` passa a mostrar se as últimas entregas
- * chegaram assinadas e a sugerir ligar quando a resposta é sim.
- *
- * As duas direções que importam:
- *   - SIM só quando nada chegou sem assinatura desde a primeira assinada — se o
- *     número que não assina entregou algo depois disso, sugerir ligar o cortaria
- *     (um número que não assina e ficou quieto NÃO aparece: limite da regra);
- *   - a sugestão só aparece com o interruptor DESLIGADO e a resposta SIM.
- *
- * Sabotagem que confirma a guarda: trocar `primeiraAssinadaEm` por
- * `ultimaAssinadaEm` na comparação de `responderAssinatura` deixa o caso dos
- * dois números vermelho; tirar `!valores.exigir_assinatura_no_webhook` da
- * condição da sugestão deixa o caso do interruptor ligado vermelho.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 

@@ -1,20 +1,3 @@
-/**
- * O SEGUNDO FATOR POR NÍVEL MÍNIMO DE PAPEL (#1533) — e, junto, os dois
- * controles que impedem a mudança de virar uma mudança de comportamento.
- *
- * A regra antiga era um booleano com um ramo só: `role === "admin" &&
- * empresaExige`. O corpo da issue pede uma regra pura de TRÊS saídas —
- * `exige` (a política alcança esta pessoa), `bloqueia` (o prazo acabou, pode
- * travar a tela) e `prazoAte` (a carência, quando ainda corre) — porque
- * "preciso cadastrar" e "posso bloquear agora" deixaram de ser a mesma frase:
- * entre uma e outra existe `mfa_grace_days`.
- *
- * Os dois casos com "controle" no nome são o registro histórico de
- * `lib/auth/politica-mfa.ts:4-18`: o padrão é NÃO exigir, porque o `install.sh`
- * cria o dono como platform admin e toda instalação terminava o assistente num
- * bloqueio de tela inteira. Sem eles, um dia de pressa transforma "dar a
- * organização a opção de ir além" em "toda organização exige".
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -87,9 +70,6 @@ describe("avaliaPoliticaDeMfa — papel mínimo da organização", () => {
   });
 
   it("CONTROLE — organização sem nenhuma configuração continua NÃO exigindo", () => {
-    // É o estado de TODAS as organizações que já existem: `settings` sem
-    // `security`. Se este caso virar `true`, a onda inteira passa a exigir
-    // TOTP de todo mundo de uma vez.
     for (const role of ["admin", "manager", "agent", "viewer"] as const) {
       const r = avaliaPoliticaDeMfa({ ...SEM_CONFIG, role });
       expect(r.exige, role).toBe(false);
@@ -183,9 +163,6 @@ describe("avaliaPoliticaDeMfa — carência", () => {
   });
 
   it("a plataforma não tem carência: o platform admin bloqueia na hora", () => {
-    // `platform_admins.mfa_required` não tem `mfa_policy_changed_at` nem
-    // accepted_at — não há âncora onde pendurar uma carência, e inventar uma
-    // seria dar ao tenant o poder de adiar a exigência da plataforma.
     expect(
       avaliaPoliticaDeMfa({
         ...BASE,

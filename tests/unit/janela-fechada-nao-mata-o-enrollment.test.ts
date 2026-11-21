@@ -1,44 +1,3 @@
-/**
- * ESPERAR A JANELA ABRIR NÃO PODE SER LIDO COMO "O WORKER MORREU".
- *
- * ## O defeito, e de quem ele é
- *
- * O nó `action` tem um dead-man: se o turno de envio não fechar depois de
- * `MAX_ACTION_RECHECKS` rechecks, o motor marca o enrollment `dead` com
- * `action_turn_never_completed` e abre um aviso na Central. Ele existe para o
- * worker morto, e está certo em existir.
- *
- * O que ele não sabia distinguir é a espera LEGÍTIMA. Quando a cadeia de envio
- * recusa por `outside_window`, o turno re-agenda o job para a abertura da
- * janela e devolve "adiado" — e esse "adiado" não voltava para o enrollment:
- * `runFlowDrivenTurn` chamava `completeFollowupTurn` no caminho enviado e no
- * recusado, e no adiado não chamava ninguém. Do lado do motor, o turno
- * simplesmente nunca fechava; ele rechecava, gastava o orçamento e matava um
- * enrollment cujo envio ainda ia acontecer — com um motivo falso escrito no
- * dossiê e o aviso "Um fluxo de follow-up parou de tentar" na tela de quem
- * tinha configurado exatamente aquele horário.
- *
- * O orçamento é de TEMPO, não de tentativas (o backoff de `atrasoDoRecheck`
- * cresce até 1h), e dá ~11,25h. As esperas que a `main` já suporta passam
- * disso com folga: janela anti-ban 7h-22h com `allow_sunday=false` fecha 33h
- * de sábado a segunda, e a faixa de envio por agente (PR #1134) permite um
- * único dia da semana — 159h. Subir o teto não resolve a classe: não existe
- * número que vença uma espera que o operador configura.
- *
- * ## O conserto que este arquivo guarda, e por que são TRÊS asserções
- *
- * O turno passou a DIZER que estacionou (`{kind:'deferred', until}`), a ponte
- * passou a estacionar o enrollment nesse instante em vez de deixá-lo rechecando,
- * e o dead-man passou a contar a ociosidade DESDE a última prova de vida. Os
- * três são um conserto só, e cada bloco abaixo prende um deles: tirar qualquer
- * um, sozinho, tem de deixar este arquivo vermelho.
- *
- * ## O que este arquivo NÃO prova
- *
- * Nada com Postgres real (a ponte de produção passa por `fn_followup_apply_step`,
- * que só o `test:db` exercita), nada pela tela, e nada sobre o job re-agendado
- * chegar a enviar — isso é da fila, não do motor.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
@@ -51,10 +10,6 @@ import {
   type EnrollmentRow,
 } from "@/lib/followup/node-handlers";
 import { completeTurnForEnrollment, type TurnBridgeAdminClient } from "@/lib/followup/turn-bridge";
-
-// ---------------------------------------------------------------------------
-// Bloco 1 — o turno REPORTA o adiamento (a origem do silêncio)
-// ---------------------------------------------------------------------------
 
 const ORG = "org-1";
 const LEAD = "lead-1";
@@ -142,9 +97,6 @@ beforeAll(async () => {
 }, 60_000);
 
 beforeEach(() => {
-  // `mockClear` NÃO desfaz `mockImplementation` — sem repor a janela aberta, o
-  // veto do caso anterior vazava para o controle positivo e ele acusava um
-  // defeito que não existia.
   chain.mockReset();
   chain.mockImplementation(async () => JANELA_ABERTA as unknown as Record<string, unknown>);
   scheduleCronJob.mockClear();
@@ -196,10 +148,6 @@ describe("o turno de envio devolve o ADIAMENTO ao enrollment", () => {
     expect(entrada.result.kind).toBe("sent");
   });
 });
-
-// ---------------------------------------------------------------------------
-// Bloco 2 e 3 — a ponte estaciona, e o dead-man não gasta orçamento com espera
-// ---------------------------------------------------------------------------
 
 const GRAFO: FlowGraph = {
   nodes: [
@@ -429,11 +377,6 @@ describe("o dead-man da ação mede ociosidade, não espera", () => {
   });
 
   it("⭐ adiamentos seguidos NÃO somam contra o orçamento — cada um é prova de vida nova", async () => {
-    // O caso das duas janelas que se compõem: a faixa do agente abre, a
-    // anti-ban do canal ainda não, o job volta e adia de novo. Se cada
-    // adiamento contasse, `MAX_ACTION_RECHECKS` deles matariam um enrollment em
-    // que o worker esteve vivo o tempo inteiro — e o número de adiamentos é do
-    // operador, não nosso.
     const l = loja();
     await l.tick();
 
@@ -475,9 +418,6 @@ describe("o dead-man da ação mede ociosidade, não espera", () => {
   });
 
   it("controle: depois de um adiamento, o orçamento recomeça — e ainda assim acaba", async () => {
-    // Prova de vida não é imunidade: ela zera o contador, e a ociosidade DEPOIS
-    // dela volta a ser medida. Sem isto, "não conta adiamento" viraria "nunca
-    // morre" para quem adiou uma vez.
     const l = loja();
     await l.tick();
     await completeTurnForEnrollment(

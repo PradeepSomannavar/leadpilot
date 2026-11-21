@@ -1,26 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * As duas rotas do webhook do canal por QR — a GLOBAL (a sessão do corpo
- * resolve a organização) e a POR TOKEN (o token do caminho resolve) — e o
- * RASTRO que cada recusa deixa (issue #290).
- *
- * Até aqui só a rota global tinha teste de rota (`contrato-do-webhook-waha`),
- * e a por token, que é a de produção, só aparecia no caminho feliz do e2e. Os
- * três defeitos que este arquivo segura moram justamente na diferença entre
- * elas, ou no que as duas escreviam igual para desfechos diferentes:
- *
- *   1. a rota por token recusava, ANTES de arquivar, um campo (`session`) que
- *      ela nem usa — quem resolve ali é o token;
- *   2. a recusa do contrato gravava `received` no arquivo, a mesma palavra de
- *      um evento que deu certo;
- *   3. a recusa que acontece ANTES da autenticação saía como `error` no log,
- *      alcançável por qualquer um que conheça a URL.
- *
- * Tudo aqui é COMPORTAMENTO observado: a linha que chegou ao INSERT, o status
- * HTTP, o nível do log. Nenhum caso pergunta se um símbolo existe.
- */
-
 const SESSAO = {
   id: "sess-1",
   organization_id: "org-1",
@@ -85,10 +64,6 @@ const pedido = (corpo: unknown) =>
   }) as never;
 
 const ROTAS = [
-  // `nivelDoEstagio1` difere por rota, e a razão está no comentário de cada uma:
-  // o Caddy do kit responde 403 na rota global, então lá a recusa do estágio 1 só
-  // pode vir do WAHA (o fio mudou → `error`); a rota por token é pública, e ali
-  // qualquer um a provoca antes do gate de assinatura (→ `warn`).
   { nome: "global", nivelDoEstagio1: "error", chamar: (corpo: unknown) => postGlobal(pedido(corpo)) },
   {
     nome: "por token",
@@ -140,9 +115,6 @@ afterEach(() => {
 
 describe("item 1 — a rota por token não recusa, antes de arquivar, o que ela não usa", () => {
   it("`session` de tipo errado passa pelo estágio 1 e o corpo cru chega ao arquivo", async () => {
-    // Na rota por token a sessão do corpo não resolve nada: quem resolve é o
-    // token do caminho. Recusá-la no estágio 1 jogava fora o corpo cru antes
-    // do INSERT — a evidência que a divisão em dois estágios existe para guardar.
     const corpo = { event: "message", session: 1, payload: { id: "wamid.SESS", from: "5531@c.us" } };
 
     await postPorToken(pedido(corpo), { params: Promise.resolve({ token: TOKEN }) });
@@ -158,9 +130,6 @@ describe("item 1 — a rota por token não recusa, antes de arquivar, o que ela 
   });
 
   it("o que a sessão de tipo errado AINDA custa ali: o estágio 2 a recusa, e a linha diz isso", async () => {
-    // O contrato completo (estágio 2) continua o mesmo nas duas rotas e tipa
-    // `session`. A mudança do item 1 é só a ORDEM do prejuízo: agora o corpo
-    // fica arquivado e marcado como recusado, em vez de sumir.
     const corpo = { event: "message", session: 1, payload: { id: "wamid.SESS" } };
 
     const res = await postPorToken(pedido(corpo), { params: Promise.resolve({ token: TOKEN }) });
@@ -219,13 +188,6 @@ describe.each(ROTAS)("rota $nome", ({ chamar, nivelDoEstagio1 }) => {
       expect(linha.raw_body).toBe(JSON.stringify(corpo));
       expect(linha.status, "a recusa gravou a mesma palavra de um evento que deu certo").toBe("error");
       const mensagem = String(linha.error_message);
-      // O PREFIXO é contrato, não detalhe de formatação: a ressalva em
-      // `docs/specs/03-spec-whatsapp-waha.md` manda quem for implementar o
-      // `process-pending-webhooks` distinguir por ele o corpo que nunca vai
-      // passar do que só falhou. `contrato-do-webhook-waha.test.ts` prende o
-      // VALOR `contrato_violado` na origem; nada prendia a concatenação que
-      // chega à coluna, então trocar a mensagem por só os campos quebraria a
-      // spec sem nenhum vermelho.
       expect(mensagem, "o prefixo que a spec manda usar sumiu da linha arquivada").toMatch(
         /^contrato_violado: /,
       );
@@ -250,10 +212,6 @@ describe.each(ROTAS)("rota $nome", ({ chamar, nivelDoEstagio1 }) => {
 
   describe("item 5 — o nível do log acompanha quem pode provocá-lo", () => {
     it("recusa do estágio 1 sai no nível de quem alcança AQUELA rota", async () => {
-      // `payload.id` é conferido no estágio 1 das DUAS rotas, e o nível difere
-      // por rota: a global é barrada pelo Caddy do kit (403), então lá a recusa
-      // é sempre o fio tendo mudado e continua `error`; a rota por token é
-      // pública de propósito, e ali qualquer um provoca a recusa — logo `warn`.
       const res = await chamar({ event: "message", session: "default", payload: { id: 2 } });
 
       expect(res.status).toBe(400);

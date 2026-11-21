@@ -1,26 +1,3 @@
-/**
- * POST /api/v1/ai/knowledge/sources — o que a rota responde quando o banco
- * recusa, e o que ela faz com conteúdo que não sabe ingerir (issue #265).
- *
- * A colisão do índice único saía como `500 internal_error` — quem reportou a
- * issue não tinha como descobrir que o motivo era o material que já existia. E
- * `items`/`markdown_blob` mandados para um tipo preenchido por rotina eram
- * ACEITOS e descartados em silêncio, criando material vazio com 201.
- *
- * ## O que mudou na 0181 (e o que NÃO mudou)
- *
- * O índice que colide passou a ser por NOME
- * (`ai_knowledge_sources_nome_unico_por_org`) e não mais por
- * `(agent_id, source_type)`: o acervo é da organização, e ela pode ter cinco
- * FAQs — o que ela não pode é ter duas com o mesmo nome, porque o nome é como a
- * pessoa as distingue na tela e no seletor do assistente.
- *
- * O tipo passa a ser CANONIZADO na borda: os nomes legados (`policy`,
- * `catalog`, `conversations`) continuam aceitos de quem integrou por API e
- * chegam ao banco como `documento`, `catalogo`, `conversas`. **A invariante da
- * issue #265 sobrevive inteira**: o tipo que a pessoa pediu é o tipo que é
- * gravado — um pedido de catálogo NUNCA vira `faq`, que era o defeito.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -61,10 +38,6 @@ function sessaoOk(): void {
   });
 }
 
-/**
- * Dubla os dois clients. `erroDoInsert` só afeta a escrita em
- * `ai_knowledge_sources` — é onde a colisão do índice acontece.
- */
 function dublarBanco(opts: { agenteExiste?: boolean; erroDoInsert?: ErroDoBanco | null } = {}) {
   const { agenteExiste = true, erroDoInsert = null } = opts;
 

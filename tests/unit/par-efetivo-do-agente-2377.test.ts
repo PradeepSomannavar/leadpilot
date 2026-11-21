@@ -1,26 +1,3 @@
-/**
- * O PAR (PROVEDOR, MODELO) QUE NASCE QUANDO NINGUÉM ESCOLHEU — issue #2377.
- *
- * O corpo legado do `POST /api/v1/ai/agents` pode OMITIR `model`. Até este
- * conserto, omitir injetava `anthropic/claude-sonnet-5` escrito à mão na rota:
- * numa instalação cujo provedor efetivo é OpenAI (ou OpenRouter, ou Google), o
- * agente nascia com um id que aquele endereço não executa. O par cruzado nascia
- * na ESCRITA, ficava gravado em `ai_agent_versions` e só aparecia no turno —
- * no caminho especializado, longe da tela que mostra o provedor geral.
- *
- * Duas metades são medidas aqui, e elas têm de concordar:
- *
- *  1. a RESOLUÇÃO (`resolverParEfetivo`), pura e sem banco — os três provedores
- *     da issue × as três instalações (nova, atualização, configuração legada);
- *  2. o CALL SITE (a rota), que é quem grava: a configuração legada
- *     `{provider: 'openai', default_model: 'claude-sonnet-5'}` tem de terminar
- *     em modelo da OpenAI, e sem par sustentável a criação é RECUSADA antes de
- *     qualquer insert — nunca com um Claude silencioso.
- *
- * O log estruturado entra na conta porque a issue pede que ele identifique
- * provedor, modelo, finalidade e origem — e que NÃO exponha chave, prompt,
- * telefone ou conteúdo de conversa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -41,10 +18,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
-
-// ═══════════════════════════════════════════════════════════════════════════
-// PARTE 1 — a RESOLUÇÃO: três provedores × três instalações
-// ═══════════════════════════════════════════════════════════════════════════
 
 /** Nunca chame este leitor num teste que não seja o do degrau do catálogo. */
 const leitorProibido = async (): Promise<string | null> => {
@@ -129,9 +102,6 @@ describe("resolverParEfetivo — OpenAI", () => {
       { llmDaOrganizacao: null },
     ];
     for (const entrada of entradas) {
-      // Sem organização legível o produto cai no provedor de compatibilidade
-      // (Anthropic) — o que NÃO pode acontecer é uma instalação OpenAI resolvida
-      // como OpenAI receber um id da Anthropic.
       if (entrada.llmDaOrganizacao === null) continue;
       const r = await resolverParEfetivo({
         ...entrada,
@@ -176,9 +146,6 @@ describe("resolverParEfetivo — Anthropic", () => {
 describe("resolverParEfetivo — OpenRouter", () => {
   it("o `/` do id do agregador não troca o provedor da empresa", async () => {
     const r = await resolverParEfetivo({
-      // O id da OpenRouter carrega o fabricante do modelo — recortá-lo aqui
-      // trocaria o provedor da empresa pelo dono do id, que é o cruzamento que
-      // esta frente existe para impedir.
       llmDaOrganizacao: { provider: "openrouter", default_model: "anthropic/claude-sonnet-5" },
       lerModeloDoCatalogo: leitorProibido,
     });
@@ -219,10 +186,6 @@ describe("resolverParEfetivo — OpenRouter", () => {
   });
 });
 
-// ═══════════════════════════════════════════════════════════════════════════
-// PARTE 2 — o CALL SITE: o que a rota grava (e o que ela recusa gravar)
-// ═══════════════════════════════════════════════════════════════════════════
-
 /** Inserts capturados por tabela, na ordem em que a rota os fez. */
 let gravados: Record<string, Record<string, unknown>[]>;
 /** `organizations.settings.llm` da instalação sob teste. */
@@ -259,9 +222,6 @@ function adminFake() {
         const payload = fila[fila.length - 1] ?? {};
         return { data: { id: `${tabela}-id`, organization_id: ORG, ...payload }, error: null };
       };
-      // `escolherModeloNoCatalogo` faz `await` no FIM da cadeia (`.is(...)`), e é
-      // assim que as linhas do catálogo chegam — sem isto o leitor veria zero
-      // modelos e todo caso cairia no ramo de recusa.
       cadeia.then = (resolver: (valor: unknown) => unknown) =>
         Promise.resolve(
           tabela === "ai_models" ? { data: catalogo, error: null } : { data: null, error: null },
@@ -330,9 +290,6 @@ describe("POST /api/v1/ai/agents — o par efetivo gravado (issue #2377)", () =>
   });
 
   it("sem par sustentável a criação é RECUSADA antes de qualquer insert", async () => {
-    // O par legado é incoerente e o catálogo da OpenAI não foi lido nesta
-    // instalação: o desfecho honesto é recusar com erro claro, não gravar um id
-    // que o endereço configurado não executa.
     llmDaOrganizacao = { provider: "openai", default_model: "claude-sonnet-5" };
     catalogo = [];
 

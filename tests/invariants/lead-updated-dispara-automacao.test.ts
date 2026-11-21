@@ -1,70 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/**
- * O GATILHO "NEGÓCIO ALTERADO" DISPARA — medido contra Postgres de verdade
- * (issue #1749, precedente da 0417 com `message.failed`).
- *
- * ## O defeito que este arquivo congela
- *
- * `updateLeadHandler` (PATCH /api/v1/leads/[id]) emite `lead.updated` com
- * `payload: { fields }` desde a wave 6 — os NOMES das colunas que a edição
- * mudou. Só que o tipo estava na lista de REGISTRO da `fn_event_log_e_registro`
- * (0239): o trigger `trg_event_log_marca_registro` o fazia NASCER `done`, o
- * dreno (`status='pending'` E `event_type in (handlers)`) nunca o selecionava e
- * nenhuma regra reagia a "o valor foi preenchido", "a data prevista mudou".
- *
- * Sem a migration 9383, o PRIMEIRO caso deste arquivo reprova aqui:
- *
- *   expect(row(status)).toBe("pending")   // ← era "done"
- *
- * Esse é o RED que o PR cita. O resto do arquivo só tem valor com ele verde,
- * porque um evento que nasce `done` não é entregue a ninguém.
- *
- * ## O que ele prova, e com que peças REAIS
- *
- *   A. a edição do negócio sai pelo handler REAL (`updateLeadHandler`) com o
- *      contexto REAL de motor (`@/lib/supabase/admin` é o dublê, mas quem
- *      monta o payload é o código de produção), a linha NASCE `pending`, e o
- *      dreno REAL (`drainEventLog`) a consome e a regra dispara — o caminho
- *      inteiro, não a peça;
- *   B. alteração de OUTRO campo não dispara a regra: a condição
- *      `campo_alterado` pergunta à lista de nomes, não "se o negócio mudou";
- *   C. o payload do evento NÃO carrega valor de campo — só nomes. É o §9 do
- *      briefing (nenhuma PII nova em log/evento/reason) e a razão de a condição
- *      ter sido desenhada sobre `fields`;
- *   D. o motor só aceita `lead.updated` como gatilho porque ele está em
- *      `ENTIDADE_ESPERADA_POR_GATILHO` com `crm_lead` — o mesmo `entity_kind`
- *      que o handler grava (sem isso o evento era descartado com
- *      `entity_kind_mismatch`, sem erro nenhum);
- *   E. salvar sem mudar nada não emite o evento (nenhuma regra acorda);
- *   F. a edição carimbada `rule:<id>` (a de uma ação do motor) entra no log e
- *      NÃO dispara regra — o anti-laço que os gatilhos irmãos já usam.
- *
- * ## O que este arquivo NÃO mede
- *
- *  - VOLUME: quantas edições uma instalação grande faz por hora. O custo por
- *    evento (uma consulta de regras) não foi medido em produção;
- *  - a TELA: o `RuleEditor` é coberto por `lib/schemas/webhooks.test.ts` (o par
- *    gatilho × condição) e pelo teste de i18n, não por este harness;
- *  - o anti-laço além do carimbo `rule:` que este arquivo exercita (o
- *    `caused_by_rule` em metadata tem invariante próprio).
- *
- * ## Por que o dublê e não PostgREST
- *
- * O harness (`scripts/test-db.sh`) sobe só um Postgres cru — sem PostgREST, sem
- * HTTP. `fakeAdmin()` traduz o shape que o motor e o dreno usam
- * (`.from().select()/.update()/.insert()`, `eq/neq/in/lt/lte/gt/gte/or`,
- * `order/limit`, `maybeSingle`, `rpc`) para SQL via o mesmo `sql()` dos
- * invariantes irmãos (`tests/invariants/event-log-drain.test.ts`,
- * `webhooks-trigger-events.test.ts`). Ele não testa a tradução do PostgREST:
- * testa o comportamento contra o banco.
- *
- * Cada arquivo usa a PRÓPRIA organização (`a1749000-…`), e o dreno roda
- * ESCOPADO nela: o Postgres é compartilhado pelos invariantes, e um dreno
- * global consumiria evento de outro arquivo (e rodaria a regra dele).
- */
-
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => fakeAdmin() }));
 
 import { updateLeadHandler } from "@/app/api/v1/leads/_handler";
@@ -305,10 +241,6 @@ class FakeQuery implements PromiseLike<QResult> {
 function fakeAdmin(): SupabaseClient {
   return {
     from: (table: string) => new FakeQuery(table),
-    // O handler REAL faz `await supabase.auth.getUser().catch(...)` — um `.catch`
-    // não protege de `undefined.getUser` (TypeError síncrono). O dublê devolve
-    // "sem usuário": o caminho do autor anônimo (chave de API sem usuário) e o
-    // `atual` do resultado, sem inventar ator.
     auth: { getUser: async () => ({ data: { user: null }, error: null }) },
     rpc: (name: string, params: Record<string, unknown>): Promise<QResult> => {
       return (async () => {
@@ -423,9 +355,6 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  // Os eventos e as execuções são DESTA organização; apagar por organização é
-  // seguro aqui porque o namespace é só deste arquivo (ao contrário do irmão,
-  // que reusa a GOV_ORG).
   sql(`
     delete from public.automation_rule_runs where organization_id = ${sqlString(ORG)};
     delete from public.automation_rules where organization_id = ${sqlString(ORG)};
@@ -447,9 +376,6 @@ describe("lead.updated é gatilho de verdade (#1749)", () => {
     const evento = ultimoEventoLeadUpdated();
     expect(evento).toBeTruthy();
 
-    // ⭐ O RED do PR: antes da migration 9383 esta linha nascia `done`
-    // (fn_event_log_e_registro devolvia true para 'lead.updated') e o dreno
-    // nunca a selecionava.
     expect(
       estadoDoEvento(evento).status,
       "o lead.updated nasceu fora da fila — o tipo voltou para a lista de registro?",
@@ -538,11 +464,6 @@ describe("lead.updated é gatilho de verdade (#1749)", () => {
   });
 
   it("a edição feita por uma regra não dispara regra de novo (anti-laço `rule:`)", async () => {
-    // Toda ação do motor que escreve no negócio carimba `requestId: rule:<id>`
-    // (create-or-move-lead, send-whatsapp…), e o `updateLeadHandler` copia esse
-    // carimbo para `metadata.request_id`. É o mesmo veto que o motor já aplica
-    // aos outros gatilhos (`runAutomationForEvent`): sem ele, "data mudou →
-    // ação que mexe na data" se realimentaria sem fim.
     const execucoesAntes = execucoesDaRegra(RULE).length;
 
     await updateLeadHandler(fakeAdmin(), { ...ctx, requestId: `rule:${RULE}` }, LEAD, {

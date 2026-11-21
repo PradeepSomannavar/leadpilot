@@ -1,11 +1,3 @@
-/**
- * A varredura de silêncio e o roteiro de atendimento (revisão adversarial do
- * #1559). Com a 0394, o banco recusa (23514) enrollment de relógio num pointer
- * `atendimento`. Se um pointer desses chegasse à varredura, o insert lançaria e
- * — sem o try por pointer — o laço inteiro abortava: nenhum pointer de NENHUMA
- * empresa depois dele era varrido. Dois cortes: o carregador não devolve
- * roteiro, e um pointer que falha é logado e pulado.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 

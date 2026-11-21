@@ -4,32 +4,6 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * Gate contra a classe de defeito mais silenciosa da documentação: a afirmação
- * que envelheceu sem ninguém voltar.
- *
- * Ela tem duas formas, e as duas foram medidas neste repo em 2026-08-14:
- *
- * 1. **Ponteiro para o vazio.** `CLAUDE.md` e `AGENTS.md` mandavam procurar o job
- *    `imagens-ok` em `.github/workflows/imagens.yml` — arquivo que nunca existiu;
- *    o job vive em `publish-image.yml`. Um path citado em documento de autoridade
- *    se lê como prova, e quem o segue conclui que a coisa não existe.
- *
- * 2. **Nota de pendência que sobreviveu à pendência.** O mesmo parágrafo da
- *    doutrina de packaging mentiu DUAS vezes sobre o mesmo fato, em sentidos
- *    opostos: primeiro afirmou no presente que `imagens-ok` era obrigatório
- *    quando não era; depois, corrigido para "ainda não está", continuou dizendo
- *    isso depois da ativação — que aconteceu no mesmo dia. Ninguém volta para
- *    trocar um "ainda não" por um "já": nota de pendência é dívida com data de
- *    vencimento e sem cobrador.
- *
- * Escopo deliberado: só os documentos de AUTORIDADE — aqueles que alguém lê para
- * decidir. `docs/stories/`, `docs/handoffs/` e `docs/specs/` ficam de fora de
- * propósito: são planejamento e histórico, cheios de paths que descrevem o que
- * seria construído, e incluí-los faria o gate nascer com 384 violações e ser
- * desligado na primeira semana. Dívida congelada, defeito novo reprovado.
- */
-
 const RAIZ = path.resolve(__dirname, "../..");
 
 /** Documentos que alguém lê para DECIDIR. Ampliar esta lista é sempre bem-vindo. */
@@ -57,27 +31,10 @@ const AUTORIDADE = [
   ".agents/skills",
 ];
 
-/**
- * Um único ponteiro morto conhecido, e ele é HONESTO: o runbook cita o script e,
- * na mesma frase, declara que ele ainda não existe. Congelado com justificativa
- * em vez de silenciado — se um dia o script nascer, esta entrada sai.
- */
 const PONTEIROS_MORTOS_ACEITOS = new Set([
   "docs/runbooks/ai-credentials-rotation.md::scripts/rotate-ai-cred-aes-key.ts",
 ]);
 
-/**
- * Nomes ilustrativos: `lib/foo/bar.ts` não é ponteiro, é exemplo.
- *
- * O segmento tem que terminar ali — `(?=\/|\.|$)`. Sem essa âncora, a alternativa
- * `bar` casava o começo de `barra-do-navegador`, e `lib/branding/barra-do-navegador.ts`
- * (arquivo REAL, existe hoje) ficava invisível ao gate: se alguém o renomeasse, o
- * documento continuaria apontando para o vazio com o gate verde. Uma isenção
- * larga demais é pior que isenção nenhuma, porque parece cobertura.
- *
- * `...`, `<` e `NNNN` seguem sem âncora de propósito: são marcas de reticência e de
- * placeholder de template (`<timestamp>`, `NNNN_slug.sql`), não nomes de segmento.
- */
 const EH_PLACEHOLDER =
   /(^|\/)(?:(?:foo|bar|baz|exemplo|caminho|nome-da-nota)(?=\/|\.|$)|NNNN|\.\.\.|<)/;
 
@@ -122,9 +79,6 @@ describe("documentação — o que ela aponta existe", () => {
 
       for (const [, alvo] of texto.matchAll(LINK_RELATIVO)) {
         if (!alvo || EH_PLACEHOLDER.test(alvo)) continue;
-        // Markdown permite `%20`/`%C3%A3` no alvo (é assim que se linka um nome com
-        // espaço ou acento sem os `<>`); o disco não conhece a forma codificada.
-        // Sem decodificar, um link VÁLIDO para arquivo existente reprovava como morto.
         if (fs.existsSync(path.resolve(base, decodificar(alvo)))) continue;
         if (PONTEIROS_MORTOS_ACEITOS.has(`${doc}::${alvo}`)) continue;
         mortos.push(`${doc} → ${alvo}`);
@@ -152,9 +106,6 @@ describe("documentação — o que ela aponta existe", () => {
   });
 
   it("nenhuma nota de pendência sobre gates já ativados sobreviveu", () => {
-    // Frases LITERAIS que este repo já carregou depois de a pendência ser
-    // resolvida. Não é lista de palavras proibidas: é o registro de uma dívida
-    // que apodreceu — cada entrada aqui foi um texto real que enganou alguém.
     const FRASES_MORTAS = [
       "assim que o check entrar na branch protection",
       "imagem quebrada ainda não bloqueia merge",
@@ -164,19 +115,6 @@ describe("documentação — o que ela aponta existe", () => {
 
     const violacoes: string[] = [];
 
-    /**
-     * A isenção olha o que vem ANTES da frase, não a linha inteira.
-     *
-     * A primeira versão filtrava a linha toda com `!l.includes("dizia")`, e isso
-     * abria um buraco medido: `Nota: o \`imagens-ok\` ainda não é obrigatório, ao
-     * contrário do que a doc dizia.` passava verde — afirmação FALSA e EM VIGOR,
-     * isenta porque a palavra aparecia depois dela. Em prosa pt-br, "dizia" é
-     * palavra comum; vetar a linha por contê-la é vetar quase qualquer parágrafo.
-     *
-     * A distinção que sobrevive é posicional: quem CITA o erro passado põe a marca
-     * antes ("o arquivo dizia \`…\`"); quem AFIRMA põe a frase primeiro. 60
-     * caracteres cobrem a introdução típica sem alcançar a oração seguinte.
-     */
     const CITA = /(já disse|dizia|dizendo|afirmava|carregou|carregava|["“«])[^"“«]{0,60}$/;
 
     for (const doc of docs) {

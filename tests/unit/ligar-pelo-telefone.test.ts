@@ -5,16 +5,6 @@ import { ligarPeloTelefone } from "@/hooks/leads/useParticipantesDoNegocio";
 import { ApiError } from "@/lib/api/types";
 import type { apiClient } from "@/lib/api/client";
 
-/**
- * "+ TELEFONE" NO DOSSIÊ (#3669, fatia 1): acha ou cria o contato pelo número
- * e o liga ao negócio — com DUAS rotas que já existem e nenhuma regra nova.
- *
- * O "acha" é o 409 `contact_exists` do cadastro (#3084), que devolve o
- * `contact_id` relido pelo servidor. Se a tela buscasse o número por conta
- * própria, haveria duas réguas de telefone (formato nacional da #3301, nono
- * dígito do `canonicalPhoneBR`) para divergir — e a divergência é um contato
- * duplicado, que é exatamente o problema da issue.
- */
 const LEAD = "l-1";
 
 function api(primeira: () => Promise<unknown>) {

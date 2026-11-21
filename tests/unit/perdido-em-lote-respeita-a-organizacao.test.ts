@@ -1,23 +1,3 @@
-/**
- * F2 (#2484) — a UNIDADE POR ITEM do "perdido em lote", provada contra a rota
- * REAL de `POST /api/v1/leads/bulk` (auth e Supabase mockados).
- *
- * A barra nova (`BulkActionBar`) manda `action: "move"` com a etapa de perda do
- * funil e UM `lost_reason` para os selecionados. Duas coisas NÃO podem depender
- * de sorte nem de RLS para estarem certas:
- *
- *  1. o escopo por ORGANIZAÇÃO vem da SESSÃO (`authz.org.orgId`), nunca do
- *     corpo — a tela não manda `organization_id`, e mesmo que um corpo hostil o
- *     mande, a rota o ignora. Um ator em 2+ orgs sem esse filtro explícito
- *     toca leads que não são dele;
- *  2. o lote só mexe nos ids VISÍVEIS: um id de outra organização que entre no
- *     `lead_ids` é filtrado antes da escrita, e a função do banco recebe apenas
- *     os visíveis — a permissão/responsabilidade de CADA item é respeitada.
- *
- * ⚠️ É o caminho que a #917 já decidiu: mover para `is_lost` exige o motivo, e
- * ele entra na MESMA escrita (`p_lost_reason`). Aqui o motivo é o único de um
- * lote inteiro (é o contrato da barra), por isso a asserção leva o motivo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -97,9 +77,6 @@ function clienteStub(estado: Estado) {
         };
         return b;
       }
-      // Demais tabelas (`crm_stages`, `crm_pipelines`): a etapa de destino do
-      // lote e um settings sem conteúdo — a régua de reabertura/campos não
-      // recusa, então o teste isola o escopo por organização.
       const c = {
         select() {
           return c;

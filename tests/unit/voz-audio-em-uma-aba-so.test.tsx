@@ -1,18 +1,3 @@
-/**
- * UMA PERNA DE ÁUDIO POR LIGAÇÃO, E O PAINEL QUE SABE QUANDO ELA ACABOU.
- *
- * Medido em produção em 2026-09-15 (VPS, versão 1.27.2): o dono ligou pelo CRM
- * e atendeu no celular. Ninguém ouviu ninguém. A trilha de auditoria tinha DOIS
- * `voice.call_media_attached` com 7 ms de diferença, e havia duas assinaturas de
- * `voice_calls` do mesmo usuário abertas. O WaCalls guarda uma ponte de áudio
- * por chamada e fecha a anterior em silêncio (`setBridge`), então a ponte que
- * sobrou era a do documento que ninguém usava. Depois o celular desligou, o
- * banco registrou "ended", e o painel ficou 66 s na tela até dois cliques em
- * encerrar gravarem dois `voice.call_ended`.
- *
- * Este arquivo monta o hook de verdade, com dublês do navegador, e mede o que a
- * tela e a rede fazem em cada um desses caminhos.
- */
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -272,9 +257,6 @@ describe("só a aba do gesto abre o áudio", () => {
   });
 
   it("a tentativa superada não deixa restos: a PRÓXIMA ligação desta aba ainda abre o áudio", async () => {
-    // Uma tentativa que volta do microfone depois de a ligação acabar e se
-    // pendura nos refs (conexão já fechada em `pcRef`) faz o efeito achar que
-    // já há mídia — e a ligação seguinte, recarregada nesta aba, fica muda.
     window.sessionStorage.setItem("voz:midia", CHAMADA);
     microfoneAdiado = true;
     await montar();
@@ -291,9 +273,6 @@ describe("só a aba do gesto abre o áudio", () => {
   });
 
   it("microfone negado no clique: o painel diz que falhou e 'Tentar de novo' abre uma tentativa nova", async () => {
-    // A trava contra laço deixava o estado em `ociosa` e o painel em "Abrindo o
-    // áudio…" para sempre, sem botão — a primeira ligação de quem nunca deu
-    // permissão ao microfone.
     (navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       Object.assign(new Error("Permission denied"), { name: "NotAllowedError" }),
     );

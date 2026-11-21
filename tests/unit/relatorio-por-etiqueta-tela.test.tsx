@@ -2,26 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A ABA "POR ETIQUETA" DE RELATÓRIOS CONSUME A ROTA DO #1888 (#1891).
- *
- * A rota `GET /api/v1/reports/tags?de&ate&tz` já existia (merged no #1888) e
- * até esta PR ninguém a lia — o gestor não tinha onde ver a resposta. O que
- * este arquivo prende é exatamente a fiação nova:
- *
- *  · o PEDIDO carrega `de`, `ate` e `tz` — sem a janela a tela leria "hoje" e
- *    sem o fuso o corte seria UTC (três horas de conversa nascendo ou sumindo
- *    conforme o país de quem olha);
- *  · a TABELA desenha as linhas NA ORDEM em que a rota devolve (volume
- *    primeiro: a pergunta é "qual assunto ocupou mais");
- *  · cada etiqueta LINKA para a lista já filtrada por ela — relatório que só
- *    lista é decoratório, e o corpo da issue cobra o link;
- *  · `espera_media_segundos: null` vira "—", nunca 0: não medido não é
- *    resposta zero (a doutrina do `/metrics/atrito`);
- *  · período sem etiqueta em uso mostra o MOTIVO que a rota ditou, em vez de
- *    uma tabela de zeros fingindo relatório.
- */
-
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
@@ -112,9 +92,6 @@ describe("relatório por etiqueta na tela", () => {
     expect(linhas[0]).toHaveTextContent("vip");
     expect(linhas[1]).toHaveTextContent("duvida");
 
-    // O "e daí" da linha: da etiqueta para a lista de conversas filtrada — na
-    // aba Todas. Sem `filter=` o Inbox abre na Fila, que esconde as resolvidas
-    // e as que têm dono: a linha "vip, 8 resolvidas" levaria a uma lista vazia.
     const links = screen.getAllByTestId("link-de-etiqueta");
     expect(links[0]).toHaveAttribute("href", "/app/inbox?filter=all&tag=vip");
     expect(links[1]).toHaveAttribute("href", "/app/inbox?filter=all&tag=duvida");
@@ -163,10 +140,6 @@ describe("relatório por etiqueta na tela", () => {
   });
 
   it("no celular a linha vira cartão: cada número leva o nome da coluna, e o link da etiqueta tem 44px", async () => {
-    // ADR-0006, F4. O cabeçalho some abaixo de `md`; o nome da coluna viaja na
-    // célula (`data-rotulo`), que o CSS desenha antes do número. O jsdom não
-    // aplica media query: o que se prende é o contrato — o rótulo é o texto do
-    // cabeçalho da mesma coluna, e tudo do cartão mora atrás de `max-md:`.
     responder(COM_DADOS);
     montar();
     const tabela = await screen.findByTestId("tabela-por-etiqueta");

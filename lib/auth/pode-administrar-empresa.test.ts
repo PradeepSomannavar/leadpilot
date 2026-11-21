@@ -1,14 +1,3 @@
-/**
- * Regra única "admin de plataforma pode escrever nesta empresa?" (#1852).
- *
- * Prova: a função concentra a regra das rotas (`requireRole("admin", {
- * allowPlatformAdmin })`): super-admin de plataforma com scope `full` (#1987),
- * fora da sessão de suporte, passa; senão o papel efetivo na org tem de ser
- * `admin`. Cobre a sessão de
- * suporte (`full` → admin passa, `support_readonly` → viewer nega) e garante
- * que as server actions não reescrevem mais a checagem na mão (as três grafias
- * originais e as da main pós-#1987 sumiram de `app/actions/`).
- */
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

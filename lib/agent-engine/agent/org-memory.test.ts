@@ -9,20 +9,6 @@ function poolSeq(responses: Array<{ rows: unknown[] }>): pg.Pool {
   return { query } as unknown as pg.Pool;
 }
 
-/**
- * #2369 — o aprendizado com prazo.
- *
- * A programação semanal de um restaurante vive como entrada de memória da org e
- * entra no prefixo de TODO turno. Sem prazo, a atração de sexta continua sendo
- * verdade na terça seguinte até alguém arquivar à mão — o defeito relatado.
- *
- * Aqui se prova o recorte que o motor passa a representar:
- *  - entrada sem `valid_until` continua valendo para sempre (nada muda);
- *  - entrada vencida não entra no bloco do prompt;
- *  - "vencida" é decidida no FUSO DA ORGANIZAÇÃO, e não em UTC: às 23h de
- *    domingo em São Paulo ainda é domingo, e a programação de domingo vale.
- */
-
 const linha = (id: string, valid_until: string | null, fuso: string | null = 'America/Sao_Paulo') => ({
   id,
   title: `título ${id}`,
@@ -64,9 +50,6 @@ describe('loadOrgMemory', () => {
   });
 
   it('decide o prazo no fuso da organização, não em UTC', async () => {
-    // 02:00 UTC de 27/10 é 23:00 de 26/10 em São Paulo: a entrada que vence em
-    // 26/10 ainda vale. Em UTC ela já teria vencido — a régua errada derrubaria
-    // a programação de domingo três horas antes de domingo acabar.
     const pool = poolSeq([{ rows: [] }, { rows: [linha('vale-hoje', '2026-10-26', 'America/Sao_Paulo')] }]);
 
     const memoria = await loadOrgMemory(pool, 'org1', { agora: new Date('2026-10-27T02:00:00.000Z') });

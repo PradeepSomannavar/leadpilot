@@ -1,8 +1,3 @@
-/**
- * A credencial da sessão conectada por um clique é um PONTEIRO (migration 9093):
- * a chave da instalação é lida na hora, e trocá-la vale para todas as sessões.
- * A sessão com chave própria segue lendo a cópia cifrada dela.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ valor: vi.fn(), decifra: vi.fn() }));

@@ -3,20 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * QUEM FALOU É O RÓTULO DO REGISTRO, NUNCA O CONTEÚDO.
- *
- * O histórico e a mensagem atual chegam ao modelo com autoria vinda do banco
- * (`direction`, ou `de` na versão projetada). O texto do cliente — corpo, nome,
- * remetente, anexo — é do cliente, diga o que disser. O escape do JSON guarda a
- * estrutura; a leitura do modelo é guardada por instrução, e é ela que este
- * arquivo fixa, em quatro lugares:
- *   1. o bloco residente no `system` (serve o turno e o fechamento/checkpoint);
- *   2. as frases da abertura que davam à mensagem atual autoridade sobre o registro;
- *   3. o veto da promessa semântica, que não pode ensinar a trocar promessa por relato;
- *   4. flush e compaction, que não levam o `system`.
- * O caso legítimo ("vocês me disseram que...") segue valendo: o bloco manda CONFERIR.
- */
 import { buildOpeningMessage } from "@/lib/agent-engine/agent/abertura/ritual";
 import { CHECKPOINT_INSTRUCTION } from "@/lib/agent-engine/agent/abertura/checkpoint";
 import {

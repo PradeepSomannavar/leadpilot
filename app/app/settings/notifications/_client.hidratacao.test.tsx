@@ -1,19 +1,3 @@
-/**
- * A PERMISSÃO DO NAVEGADOR NÃO DIVERGE NA HIDRATAÇÃO — HTML DO SERVIDOR + `hydrateRoot` DE VERDADE.
- *
- * `useSyncExternalStore(assinarPermissao, getPermission, getPermission)` usava a
- * mesma função como snapshot do SERVIDOR. No servidor ela devolve
- * `"unsupported"` (não existe `Notification`), e o HTML sai com os interruptores
- * de Push `disabled`. Na hidratação o React chama o snapshot do servidor NO
- * CLIENTE — e ali ele devolvia o valor real (`"granted"`): o render da
- * hidratação divergia do HTML, e o React não corrige atributo divergente. Com a
- * permissão concedida, os seis interruptores ficavam desabilitados até a próxima
- * navegação; com a permissão negada, o parágrafo de bloqueio só existia no
- * cliente e cada carga dava o erro #418 de hidratação.
- *
- * Aqui o componente e o hook são os de produção; só a permissão do navegador
- * (`Notification`) e a rede do push são dublês.
- */
 import { act } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";

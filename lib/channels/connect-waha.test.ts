@@ -5,12 +5,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const org = "20000000-0000-4000-8000-000000000001";
 const key = "20000000-0000-4000-8000-000000000002";
 const channel = { id: key, organization_id: org, waha_session_name: "owned", status: "STARTING", archived_at: null };
-/**
- * A linha como o banco a devolve. `reservado` é o que
- * `fn_reserve_channel_connection` retorna — e ela sobrescreve `status` com
- * `STARTING` antes do `returning`, então o status que chega ao código de
- * conexão NUNCA é o status real do canal. `phone_number`, sim.
- */
 function fixture(linha: Partial<typeof channel> & { phone_number?: string | null; metadata?: Record<string, unknown> } = {}) {
   const finishes: Record<string, unknown>[] = [];
   const noBanco = { ...channel, phone_number: null as string | null, ...linha };
@@ -23,9 +17,6 @@ function fixture(linha: Partial<typeof channel> & { phone_number?: string | null
     finishes.push(args);
     return { data: { ...noBanco, waha_session_name: renomeios.at(-1) ?? nomeInicial, status: args.p_status }, error: null };
   }),
-    // Simula o WHERE de verdade: cada filtro é conferido contra `noBanco`, e a
-    // linha só é atualizada se TODOS casarem. Sem isso o teste não distingue
-    // "a guarda está no UPDATE" de "a guarda sumiu do UPDATE".
     from: vi.fn(() => {
       let casa = true;
       let pendente: Record<string, unknown> | null = null;
@@ -99,10 +90,6 @@ describe("conexão recuperável", () => {
   });
 });
 
-/**
- * O nome de 69 caracteres que a 0228/0230 gerava (`org_<32>_<32>`). É o que o
- * WAHA recusa com `400 name must be shorter than or equal to 54 characters`.
- */
 const NOME_LEGADO = `org_${org.replaceAll("-", "")}_${key.replaceAll("-", "")}`;
 
 describe("nome de sessão fora do teto do WAHA", () => {
@@ -124,10 +111,6 @@ describe("nome de sessão fora do teto do WAHA", () => {
   });
 
   it("canal PAREADO e parado NÃO é renomeado: recusa com motivo, sem tocar o transporte", async () => {
-    // O caso que a guarda por `status` sozinha perde. A reserva devolve
-    // `status: "STARTING"` mesmo para um canal que estava parado, então quem
-    // protege aqui é `phone_number` — e renomear desligaria o CRM da sessão
-    // que existe no disco do WAHA.
     const f = fixture({ waha_session_name: NOME_LEGADO, phone_number: "5511999990000", status: "STOPPED" });
     await expect(connectWahaChannel(f.db, f.db, f.transport, f.input)).rejects.toMatchObject({
       code: "connection_session_name_too_long", status: 409,
@@ -165,13 +148,6 @@ describe("nome de sessão fora do teto do WAHA", () => {
   });
 });
 
-/**
- * A decisão em memória (`podeRenomearSessaoDoWaha`) e a guarda no WHERE do
- * UPDATE são DOIS caminhos com a mesma saída — e por isso apagar um deixa os
- * testes do caminho de conectar verdes. Estes casos chamam o UPDATE direto,
- * sem passar pela decisão, que é o único jeito de a guarda do WHERE ser vigiada
- * de fato.
- */
 describe("renomearSessaoParaOTeto — a guarda também mora no WHERE", () => {
   const alvo = { id: key, organization_id: org, waha_session_name: NOME_LEGADO };
 
@@ -226,9 +202,6 @@ describe("I1: conectar/reativar ressincroniza o filtro de grupos", () => {
 
 describe("limite de números do plano", () => {
   it("⭐ o PT402 da reserva sobe CRU — a rota precisa da mensagem com o número", async () => {
-    // O gatilho de canais (spec cobrança §5) recusa de dentro de
-    // `fn_reserve_channel_connection`. Embrulhado em ChannelConnectionError, o
-    // número se perdia e a tela dizia "Não foi possível concluir a conexão".
     const f = fixture();
     const recusa = { code: "PT402", message: "limite_do_plano:canais:1" };
     vi.mocked(f.db.rpc).mockImplementationOnce((async () => ({ data: null, error: recusa })) as never);

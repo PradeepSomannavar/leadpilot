@@ -1,11 +1,3 @@
-/**
- * A rota pública que troca o `[dk1:<base64url>]` por `[ref:XXXXXX]`.
- *
- * Cada caso aqui é um modo de falha concreto do caminho de quem CLICOU: hit
- * sem UTM nenhuma, organização que não existe, captura desligada e falha ao
- * gravar o ref. Nenhum deles pode virar tela de erro nem exceção — perder a
- * atribuição é aceitável, perder o lead não.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

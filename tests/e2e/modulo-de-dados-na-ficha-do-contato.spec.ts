@@ -6,43 +6,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "./helpers/test";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
-/**
- * A ONDA 1 DA ADR-0005, PELA TELA: o que um módulo de dados guarda sobre uma pessoa aparece na
- * ficha dela, com os nomes que o AUTOR do módulo escolheu.
- *
- * Por que esta spec existe, e o que ela cobre que nenhum invariante cobre: o compilador, a rota e o
- * componente têm prova própria (banco real, contrato HTTP e render). Nenhuma delas responde a
- * pergunta do critério de aceite — "um leigo abre a ficha do paciente e VÊ o odontograma?". É o que
- * se mede aqui, dirigindo o browser.
- *
- * ─── O que esta spec NÃO cobre, de propósito ──────────────────────────────────────────────────
- *
- * A ADMISSÃO do pacote pelo catálogo (download com guarda de SSRF, parser estrito, recibo, 2FA do
- * administrador da instalação) é o caminho de `extensoes-declarativas.spec.ts`, que já o exercita de
- * ponta a ponta com um catálogo HTTP de ensaio. Repetir aquilo aqui mediria duas vezes a mesma coisa
- * e deixaria esta spec três vezes mais lenta. Aqui o módulo é SEMEADO no banco pelo mesmo caminho
- * que as fixtures das outras specs usam — artefato + instalação —, e o que se prova é a TELA.
- *
- * ─── Os dois casos, e por que o segundo é o que importa ───────────────────────────────────────
- *
- * 1. A ficha mostra o painel com o rótulo do autor e os valores, com dinheiro formatado.
- * 2. Com o módulo REMOVIDO, o painel desaparece e a ficha segue inteira. É o não-negociável 1 da
- *    doutrina de extensões medido no lugar onde ele seria furado primeiro: uma tela do núcleo que
- *    depende de um módulo de terceiro para funcionar.
- */
-
 const ESPERA = 20_000;
 const OBJETO = "marcacao";
 const ROTULO = "Odontograma";
 
-/**
- * Um publicador POR TESTE. O segundo caso reinstalava o mesmo pacote e versão do primeiro, e
- * `fn_extensions_prepare_install` recusou com `extension_version_changed` — corretamente: trocar o
- * conteúdo de uma versão já publicada é adulteração, e a instalação existe para impedir isso.
- *
- * Sufixo fixo por teste (não aleatório) para a tabela ser previsível no diagnóstico, e porque o
- * banco do e2e nasce limpo em cada rodada.
- */
 function identidade(sufixo: string) {
   const publicador = `clinicae2e${sufixo}`;
   const modulo = "odontograma";
@@ -100,20 +67,6 @@ function manifesto(id: ReturnType<typeof identidade>) {
   };
 }
 
-/**
- * Instala o módulo pelo caminho REAL do banco: as três RPCs de `fn_extensions_*`, as mesmas que a
- * rota HTTP de instalação chama.
- *
- * A primeira versão desta fixture fazia `insert` direto em `extension_artifacts` — e o banco
- * recusou, com `permission denied for table extension_artifacts`. Foi a doutrina funcionando contra
- * o meu atalho: aquelas tabelas são fechadas até para a chave de serviço, e **toda escrita do
- * framework passa por RPC que revalida ator, organização e papel** (não-negociável 3). O erro foi o
- * certo; a fixture estava errada.
- *
- * O que fica fora, de propósito: a admissão por DOWNLOAD (catálogo HTTP, guarda de SSRF, parser
- * estrito) é o caminho de `extensoes-declarativas.spec.ts`. Aqui o pacote entra pelo `finish_install`,
- * que é onde vive a mudança desta onda — ele compila as tabelas na mesma transação do recibo.
- */
 async function instalarModuloDeDados(db: SupabaseClient, orgId: string, id: ReturnType<typeof identidade>) {
   const creds = lerCreds();
   // A chave do seed é `dono` (scripts/seed-e2e-credentials.ts:84), não `owner`.
@@ -150,9 +103,6 @@ async function instalarModuloDeDados(db: SupabaseClient, orgId: string, id: Retu
   };
   const snapshot = {
     format_version: 1,
-    // A origem é esquema + HOST, sem caminho: `fn_extensions_admit_catalog` a valida com
-    // `^https?://[^/@?#[:space:]]+$`, e uma barra depois do host devolve `extension_invalid_input`.
-    // Foi o que reprovou a primeira rodada desta spec no CI.
     origin: `https://modulo-de-dados-${id.publicador}.e2e.invalid`,
     revision: 1,
     entries: [entrada],
@@ -174,9 +124,6 @@ async function instalarModuloDeDados(db: SupabaseClient, orgId: string, id: Retu
     p_publisher: id.publicador,
     p_name: id.modulo,
     p_version: "1.0.0",
-    // O nome É `p_expected_installation_revision` (confira em `supabase/baseline.sql`): o PostgREST
-    // resolve a função pelos NOMES dos parâmetros, então um nome errado não dá "argumento inválido"
-    // — dá "Could not find the function ... in the schema cache", que soa como função ausente.
     p_expected_installation_revision: null,
   });
   if (preparo.error) throw new Error(`preparar: ${preparo.error.message}`);
@@ -199,14 +146,6 @@ async function instalarModuloDeDados(db: SupabaseClient, orgId: string, id: Retu
     .single();
   if (erroContato) throw new Error(`contato: ${erroContato.message}`);
 
-  // ⚠️ O RECARREGAMENTO DO POSTGREST É ASSÍNCRONO, e isso é propriedade do produto, não da fixture.
-  // `fn_modulo_dados_compilar` termina com `pg_notify('pgrst', 'reload schema')`, mas o PostgREST
-  // recarrega quando recebe o aviso — não dentro da transação. Então existe uma janela de alguns
-  // segundos, depois de instalar, em que a tabela JÁ EXISTE no banco e a API ainda responde
-  // `Could not find the table … in the schema cache`.
-  //
-  // A fixture espera essa janela em vez de a esconder: insistir aqui é o que um cliente de verdade
-  // faria, e o teto declarado diz quanto a janela pode durar antes de isto virar defeito.
   const limite = Date.now() + 20_000;
   let erroFicha: { message: string } | null = null;
   for (;;) {
@@ -271,20 +210,6 @@ test("módulo removido: o painel sai e a ficha do contato segue inteira", async 
   const id = identidade("b");
   const { contatoId } = await instalarModuloDeDados(db, creds.org_id, id);
 
-  // Remover é LÓGICO e preserva dados (não-negociável 7): as tabelas ficam, as telas saem.
-  //
-  // ⚠️ PELA RPC REAL, e não por `update` direto. A primeira versão daqui escrevia
-  // `removed_at` na mão com a chave de serviço e o banco recusou:
-  // `permission denied for table extension_installations`. Foi a doutrina funcionando contra o meu
-  // atalho pela SEGUNDA vez nesta mesma spec — a fixture de instalação já tinha levado o mesmo
-  // "não" ao tentar um `insert` em `extension_artifacts`. As tabelas do framework são fechadas até
-  // para a chave de serviço, e TODA escrita passa por RPC que revalida ator, organização e papel
-  // (não-negociável 3).
-  //
-  // E não é só permissão: `update` à mão provaria a tela e MENTIRIA sobre a origem. A remoção real
-  // abre operação, confere a revisão vista, desliga as organizações e audita — nada disso acontece
-  // num `update`, e um painel que sumisse por causa de uma coluna crua não prova que a remoção de
-  // verdade o faz sumir. É o mesmo caminho de `removeExtension` em `lib/extensions/service.ts`.
   const { data: instalacao, error: erroLeitura } = await db
     .from("extension_installations")
     .select("id, revision")
@@ -312,9 +237,6 @@ test("módulo removido: o painel sai e a ficha do contato segue inteira", async 
     timeout: ESPERA,
   });
   await expect(page.getByText(ROTULO, { exact: true })).toHaveCount(0);
-  // ⚠️ A AUSÊNCIA DO RÓTULO NÃO BASTA: ela também seria verdade se o painel tivesse caído no
-  // estado de ERRO, que desenha outro texto. Aí o teste estaria verde sobre um painel quebrado em
-  // vez de um painel removido. Esta linha separa as duas coisas.
   await expect(page.getByText(/Não foi possível carregar/i)).toHaveCount(0);
 
   // E o dado NÃO foi apagado: remover é lógico.

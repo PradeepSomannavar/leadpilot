@@ -1,35 +1,3 @@
-/**
- * #4340 (segunda metade) — O ROTEADOR ACOMPANHA O NÚMERO NOVO.
- *
- * ─── O defeito medido ────────────────────────────────────────────────────────
- *
- * `ai_routers.channel_session_id` ancora o roteador num número. Quando os
- * agentes migram para um número novo, o roteador continua apontando para o
- * antigo — arquivado, fora de `listSelectableChannels` e, desde o #4348,
- * marcado como removido na tela. O número NOVO nasce sem roteador: o turno
- * dele cai no agente principal, sem decisão de intenção (só o rastro
- * `no_match` do #4348).
- *
- * ─── A escolha, e a régua que este arquivo prova ────────────────────────────
- *
- * A troca é uma AÇÃO do operador na tela que já denuncia o problema, e não um
- * efeito colateral de publicar uma versão do agente. Motivo: o evento "publicar
- * versão noutro número" não diz que o roteador deve seguir — um roteador tem N
- * membros e o número novo pode ser de outro telefone, de outra campanha. Só um
- * humano sabe que B substitui A. O que o sistema garante é que a mudança é
- * EXPLÍCITA, guiada e auditada:
- *
- *   - só a partir de um roteador cujo número atual está ARQUIVADO/ausente —
- *     número vivo não se move por esta porta (`numero_atual_ainda_ativo`);
- *   - só para um número da MESMA organização, vivo e SEM roteador nenhum;
- *   - a linha de `ai_routers` é atualizada (o trigger da 0085 já registra
- *     old/new) E uma linha `ai.router_channel_moved` guarda "de X para Y" com
- *     quem moveu — o mantenedor consegue explicar o que mudou;
- *   - mesmo número duas vezes = no-op idempotente, sem auditoria duplicada.
- *
- * O teste do TURNO (`roteador-acompanha-numero.test.ts`) é o outro lado: depois
- * da mudança, `loadActiveRouter` na sessão NOVA acha este roteador.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { audit } from "@/lib/audit";
@@ -59,11 +27,6 @@ interface Estado {
   erroNoUpdate?: { code?: string; message: string } | null;
 }
 
-/**
- * Dublê do PostgREST: responde os formatos de consulta que o módulo usa e
- * APLICA o UPDATE no estado — é o que permite medir "moveu de verdade", e não
- * só "a função disse que moveu".
- */
 function bancoFingido(inicial: Partial<Estado> = {}) {
   const estado: Estado = {
     router: { id: ROUTER, name: "Roteador do atendimento", channel_session_id: NUMERO_ANTIGO },

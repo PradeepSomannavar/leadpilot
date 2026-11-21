@@ -55,9 +55,6 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
   },
 }));
 vi.mock("@/lib/env", () => ({ env: {} }));
-// A LOJA é dublê inteira (é o que o worker importa). A trava `assertCanalLivre`
-// e `canalDaCampanha` moram em `canal-da-campanha.ts`, FORA deste módulo, de
-// propósito: assim o dublê não reimplementa a regra que o teste mede.
 vi.mock("@/lib/prospecting/store", () => ({
   withProspectingLock: vi.fn(),
   synchronizeSearch: vi.fn(),
@@ -126,11 +123,6 @@ const candidato = (id: string) => ({
   data: { name: "Example", socials: [] },
 });
 
-/**
- * BANCO DE MENTIRA do tick, com o suficiente para o envio rodar de ponta a
- * ponta. `contagens` é consultada pelo CANAL (é isso que o teste de teto mede),
- * e `relidas` permite simular a campanha pausada entre a seleção e a vez dela.
- */
 function banco(opts: {
   rodando: Campaign[];
   relidas?: Record<string, Campaign | null>;

@@ -1,19 +1,3 @@
-/**
- * O tique do canal OFICIAL (Cloud API) — #4316.
- *
- * `messages.status` do canal oficial é colapsado em `sent | failed` de
- * propósito (`lib/channels/meta/status-update.ts`): a entrega e a leitura
- * vivem nos carimbos `delivered_at` / `read_at`. Enquanto o tique lia só
- * `status`, a mensagem que a Meta confirmou entregue e lida ficava com um
- * risco só — "Enviada" para sempre.
- *
- * Os casos abaixo prendem a precedência (leitura > entrega > status) e os dois
- * atalhos que data nenhuma pode atropelar: `failed` ("Falhou") e a parada por
- * falta de conexão ("Não enviada — sem conexão").
- *
- * Sem provider de idioma o `t()` degrada para a chave (pt-BR), então o texto
- * esperado é o português — o espanhol é coberto por i18n-espanhol-cobre-a-tela.
- */
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 

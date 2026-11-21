@@ -1,11 +1,3 @@
-/**
- * Teste unitário dos motivos de `validarFixosDaReceita` (sem MySQL e sem rede).
- *
- * Prova o que a tela precisa: o motivo do Zod vem pelo CAMINHO INTEIRO do
- * campo que falhou ("categorias.0.taxonomia", "esconder.meta_key"), e não
- * pelo último pedaço ("taxonomia", "campo"). Com o pedaço, dois campos
- * diferentes caíam no mesmo rótulo na tela — e ninguém sabia o que corrigir.
- */
 import { describe, expect, it } from "vitest";
 
 import { ErroDeFixosInvalidos, validarFixosDaReceita } from "./instancias";

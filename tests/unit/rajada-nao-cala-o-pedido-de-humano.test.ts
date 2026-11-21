@@ -7,27 +7,6 @@ import { buildOpeningMessage, inboundsNaoRespondidos } from "@/lib/agent-engine/
 import { detectAmbiguousOptOut, detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-/**
- * A RAJADA — o dano colateral do pin, e a separação que o desfaz.
- *
- * O drain coalesce rajada: com `INBOUND_DEBOUNCE_MS` (default 8000, em
- * `lib/agent-engine/env.ts`), a segunda mensagem do cliente NÃO ganha job próprio
- * — ela entra de carona no job da primeira (`edge/crm/drain.ts`, bloco
- * "Coalescência"), e o único job que existe carrega o id da PRIMEIRA.
- *
- * Medido no `drainTick` real com um pool falso: a 2ª mensagem não emite
- * `insert into job_queue`.
- *
- * Daí as duas perguntas do turno, que o pin havia emendado numa só:
- *
- *   1. A QUE ESTE TURNO RESPONDE? À mensagem do job. É para isso que o pin
- *      existe: um registro concorrente não pode sequestrar o turno.
- *   2. O QUE O CLIENTE DISSE e ainda não foi respondido? Tudo desde a nossa
- *      última resposta. Handoff, opt-out e urgência leem daqui — um pedido de
- *      humano que chega na 2ª mensagem de uma rajada não pode ser calado, e
- *      calá-lo seria pior que o defeito que o pin veio consertar.
- */
-
 const PRIMEIRA = "oi";
 const SEGUNDA = "quero falar com uma pessoa";
 
@@ -67,10 +46,6 @@ describe("rajada coalescida: o turno responde à 1ª e OUVE a 2ª", () => {
   });
 
   it("por MENSAGEM, nunca emendado: 'PARAR' na 2ª ainda é palavra isolada", () => {
-    // `ehPalavraIsolada` (lib/opt-out/deteccao.ts) exige que a mensagem INTEIRA
-    // seja a palavra-chave. Emendar a rajada num texto só — "oi\nPARAR" — mataria
-    // a propriedade, e o opt-out deixaria de disparar. Este caso é o que impede
-    // uma "simplificação" para `pendentes.join()`.
     const rajada = [PRIMEIRA, "PARAR"];
     expect(detectAmbiguousOptOut(rajada.join("\n"))).toBe(false);
     expect(rajada.some((t) => detectAmbiguousOptOut(t))).toBe(true);

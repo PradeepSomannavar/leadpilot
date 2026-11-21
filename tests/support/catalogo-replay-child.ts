@@ -1,7 +1,3 @@
-/** Processo novo do teste: recebe só IDs da fixture, reivindica a fila real e
- * retoma com handler/BeforeSend/transporte de produção. Sem LLM nem .env.
- * A ponte Supabase é a já existente no harness, sobre o mesmo PG real.
- */
 import pg from "pg";
 import { claimJobs } from "@/lib/agent-engine/queue/queue";
 import { createInboundTurnHandler, type InboundTurnDeps } from "@/lib/agent-engine/agent/inbound-turn";
@@ -19,9 +15,6 @@ async function changeBetweenEffects(){
   else if(mode==="lease")await pool.query("update job_queue set locked_by='outro-worker',locked_at=clock_timestamp() where organization_id=$1 and id=$2",[org,jobId]);
   else if(mode==="lgpd")await pool.query("select fn_lgpd_cascade_redact_contact($1,contact_id,null) from job_queue where organization_id=$1 and id=$2",[org,jobId]);
 }
-// Só o tempo é controlado: o resultado de TODA query continua sendo o PG real.
-// A mudança vem DEPOIS do commit da primeira bolha, sem segurar contacts e
-// esperar a LGPD no sentido inverso. Isto não é bypass de nenhuma guarda.
 const executionPool=new Proxy(pool,{
   get(target,key){
     if(key==="query")return async(...args:unknown[])=>{

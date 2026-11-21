@@ -33,11 +33,6 @@ vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
 }));
 vi.mock("@/lib/prospecting/guard", () => ({
   assertProspectingDelivery: mocks.guard,
-  // A conferência LEVE entre bolhas (`guard.ts`): a guarda cheia recusa conversa
-  // com `last_outbound_at` — carimbo do NOSSO próprio envio —, então quem checa
-  // as bolhas seguintes é esta. Ela vem da mesma `@/lib/prospecting/guard`, e o
-  // cenário de verdade (guarda REAL + handler carimbando) mora em
-  // `lib/prospecting/prospeccao-bolhas-com-guarda-real.test.ts`.
   assertProspectingContinuation: mocks.continuation,
   // A leitura das marcas ANTES da vaga: aqui o contato é sempre limpo.
   vetoDoContatoAntesDaVaga: vi.fn().mockResolvedValue(null),
@@ -49,17 +44,10 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
 }));
 vi.mock("@/lib/agent-engine/pacing/engine", () => ({
   janelaDeEnvioAberta: mocks.open,
-  // A prospecção lê o portão próprio (dias + horas, 0642) — o genérico não é
-  // mais chamado neste worker. Sem estas duas chaves o import morre e TODOS os
-  // casos desta suíte falham com "not a function", não só os de janela.
   janelaDeProspeccaoAberta: mocks.prospeccaoAberta,
   decidePacing: mocks.pacing,
   proximaAberturaDaJanela: () => new Date(Date.now() + 3600000),
   proximaAberturaDaProspeccao: () => new Date(Date.now() + 3600000),
-  // O ritmo da esteira fria (`lib/prospecting/ritmo-da-esteira-fria.ts`) deriva
-  // o teto diário DESTA função em vez de manter uma tabela de degraus própria.
-  // O mock precisa dela, senão o import do worker morre antes de qualquer caso
-  // — e a falha aparece como "esperava erro X" em testes que não têm nada a ver.
   warmupCapFor: (_idade: number, degraus: Array<{ minAgeDays: number; cap: number | null }>) => {
     let cap: number | null = degraus[0]?.cap ?? null;
     for (const d of degraus) if (_idade >= d.minAgeDays) cap = d.cap;
@@ -123,25 +111,14 @@ function database(
     last_attempt: null as Date | null,
   },
   row: Record<string, unknown> = candidate,
-  // A VERSÃO PUBLICADA do agente. `split_messages`/`split_max_chars` moram em
-  // `ai_agent_versions` (é onde a tela "Estilo de resposta" grava), então a
-  // linha vem do JOIN que o worker faz — sem os campos = agente sem estilo
-  // configurado = balão único (o comportamento de antes).
   agente: Record<string, unknown> = { published_version_id: id, operation_revision: 1 },
 ) {
   return {
-    // O 2º parâmetro existe porque as queries mutantes do envio levam os params —
-    // sem ele a tupla de `mock.calls` tem comprimento 1 e `calls[i][1]` reprova o
-    // typecheck (TS2493) mesmo com o teste passando no vitest.
     query: vi.fn(async (sql: string, _params?: unknown[]) => {
       if (sql.startsWith("select daily_message_limit"))
         return { rows: [{ daily_message_limit: 50 }] };
       if (sql.includes("count(*) filter")) return { rows: [counts] };
       if (sql.startsWith("select * from prospecting_candidates")) return { rows: [row] };
-      // Aceita as DUAS formas: a da main (`select published_version_id,operation_revision
-      // from ai_agents`) e a do fix (mesmas colunas, com o JOIN em `ai_agent_versions`
-      // para trazer o estilo). É fixture de leitura — a falha que interessa é a do
-      // comportamento, não a da forma da query.
       if (/^select (a\.)?published_version_id/.test(sql)) return { rows: [agente] };
       return { rows: [] };
     }),
@@ -177,18 +154,6 @@ describe("gradual outreach", () => {
     expect(mocks.guard).toHaveBeenCalledTimes(2);
     expect(db.query.mock.calls.some(([q]) => q.includes("attempted_at=now()"))).toBe(true);
   });
-  /*
-   * A TRILHA DA ABORDAGEM FRIA (LGPD adjacente).
-   *
-   * Esta é a única linha do produto que fala PRIMEIRO com quem nunca falou com
-   * a empresa. Sem entrada em `api_audit_log`, "por que vocês me escreveram?"
-   * não tem resposta: `prospecting_candidates.status` guarda o estado ATUAL e é
-   * reescrito no passo seguinte.
-   *
-   * O par abaixo é o que impede as duas falhas opostas: não auditar o envio, e
-   * auditar rodada de cron vazia (a regra do CLAUDE.md — 43.200 linhas/mês numa
-   * instalação que não aborda ninguém).
-   */
   it("audita a abordagem que SAIU, com os ponteiros e sem PII", async () => {
     await sendNextCandidate({} as never, database() as never, {} as never, campaign);
     expect(mocks.audit).toHaveBeenCalledTimes(1);
@@ -231,9 +196,6 @@ describe("gradual outreach", () => {
   });
   it("pede o ritmo como prospecção: o gate genérico não veta o domingo que os dias próprios liberaram", async () => {
     await sendNextCandidate({} as never, database() as never, {} as never, campaign);
-    // Sem a flag, o veto de domingo do gate genérico barra a abordagem que o
-    // portão próprio deixou passar: a prospecção de domingo é reagendada para
-    // segunda, calada, mesmo com o domingo marcado na caixa da prospecção.
     expect(mocks.pacing).toHaveBeenCalledWith(expect.objectContaining({ prospeccao: true }));
   });
   it("keeps spacing across campaign switches", async () => {
@@ -341,9 +303,6 @@ describe("gradual outreach", () => {
   });
 
   it("modo second_message: os dados da 1ª mensagem não levam Auditoria, Detalhe nem Rascunho", async () => {
-    // Auditoria definitiva + prévia válida do MESMO agente: no modo da 1ª, as três
-    // chaves entram (controle); no da 2ª, a 1ª mensagem só cumprimenta e nenhuma
-    // entra — o prompt frio deixa citar a Auditoria "como o motivo do contato".
     const verificadoEm = new Date().toISOString();
     const auditado = {
       ...candidate,
@@ -390,20 +349,6 @@ describe("gradual outreach", () => {
   });
 });
 
-/*
- * A ABERTURA DA CAMPANHA TAMBÉM É "ESTILO DE RESPOSTA" (issue #2665).
- *
- * A opção "Responder em várias mensagens curtas" da tela do agente vale para o
- * turno de resposta, mas a PRIMEIRA mensagem de uma campanha de Prospecção
- * saía inteira, numa bolha só, acima do tamanho máximo configurado. Medido numa
- * VPS em produção: 79 aberturas de campanha, 79 em uma única mensagem (média
- * 265 caracteres, máximo 428), enquanto 18 de 30 turnos de resposta saíram em
- * 2+ bolhas como configurado.
- *
- * A causa: o divisor (`splitForSend`, a fonte única da decisão) só era chamado
- * no `inbound-turn.ts`. O worker da prospecção mandava o texto do modelo direto
- * para o canal.
- */
 describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", () => {
   const textoDoModelo =
     "Olá! Somos a Acme e ajudamos lojas como a de vocês a vender mais.\n\n" +
@@ -426,9 +371,6 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
 
     const corpos = mocks.send.mock.calls.map(([, , input]) => String(input?.body));
     expect(corpos.length, "a abordagem saiu em uma mensagem só").toBeGreaterThan(1);
-    // A 1ª bolha é a ÚNICA que pode passar do teto: ela leva o rodapé de saída,
-    // que não é estilo — é a saída da mensagem fria (ver worker.ts). As demais
-    // obedecem ao "Estilo de resposta" do agente.
     for (const corpo of corpos.slice(1))
       expect(
         corpo.length,
@@ -441,18 +383,12 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
     expect(somado).toContain("vender mais.");
     expect(somado).toContain("atendem hoje.");
 
-    // A SAÍDA ("responda PARAR") chega JUNTO DA PRIMEIRA bolha. Se ela viesse na
-    // última — como no head anterior —, qualquer bolha que falhasse no meio
-    // deixaria a pessoa sem caminho de volta numa mensagem fria.
     expect(corpos[0], "a saída não está na 1ª bolha").toContain("reply PARAR");
     expect(
       corpos.at(-1),
       "a saída voltou a depender da ÚLTIMA bolha — o defeito medido na revisão do PR",
     ).not.toContain("reply PARAR");
 
-    // Recibo e idempotência do candidato ficam na PRIMEIRA bolha; as demais são
-    // mensagens próprias, sem o id estável (repetir o id faria o handler
-    // devolver a linha de antes sem enviar).
     expect(mocks.send.mock.calls[0]?.[1]).toMatchObject({
       internalMessageId: "stable-message",
       prospectingDelivery: { candidateId: "candidate" },
@@ -462,10 +398,6 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
         "internalMessageId",
       );
 
-    // A GUARDA DE PRIMEIRO CONTATO vai só na PRIMEIRA bolha. Ela recusa conversa
-    // com `last_outbound_at` — carimbo que o próprio handler grava ao enviar a 1ª
-    // —, e repetida numa bolha seguinte ela pausava a campanha no primeiro
-    // contato. Entre as seguintes vale a conferência leve.
     for (const [, ctx] of mocks.send.mock.calls.slice(1))
       expect(
         ctx,
@@ -482,16 +414,6 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
     );
   });
 
-  /**
-   * A CONFIGURAÇÃO DECIDE ONDE A SAÍDA É OFERECIDA (migration 0705).
-   *
-   * `exit_offer` tem dois valores, e o worker respeita os dois: em
-   * `first_message` a saída vai junto da PRIMEIRA bolha; em `second_message` a
-   * saída é RESERVADA por `saida-configuravel.ts` (`exit_offered_at`) e servida
-   * na SEGUNDA mensagem (`context.ts` manda o agente só cumprimentar na
-   * primeira). Pôr o rodapé aqui incondicionalmente ofereceria a saída duas
-   * vezes — e na mensagem que o operador não escolheu.
-   */
   async function bolhasComExitOffer(modo: "first_message" | "second_message") {
     mocks.generate.mockResolvedValue({ ok: true, texto: textoDoModelo });
     mocks.send.mockResolvedValue({ status: "sent", id: "balao" });
@@ -614,9 +536,6 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
       "sent",
       null,
     ]);
-    // A falha não escapou como erro: o candidato é marcado e o tick SEGUE com a
-    // campanha (nada foi lançado). E a trilha registra O QUE SAIU — uma bolha de
-    // três —, porque uma mensagem foi de fato entregue.
     expect(mocks.audit).toHaveBeenCalledTimes(1);
     expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({
       action: "prospecting.approach_sent",
@@ -726,9 +645,6 @@ describe("tick da prospecção × organização parada", () => {
     const query = vi.fn(async (_sql: string, _params?: unknown[]) => ({ rows: [] }));
     await tickProspecting({ query } as never, {} as never);
     const [sql] = query.mock.calls[0]!;
-    // O portão do BLOCO COM BLOQUEIO continua só com quem roda busca/campanha. A
-    // verificação de site e a prévia (B2) saem por `prepararCandidatos`, fora do
-    // bloqueio, e as organizações só-rascunho vêm de uma SEGUNDA consulta.
     expect(sql).not.toMatch(/data->'site'/);
     expect(sql).toMatch(/status='running'/);
   });
@@ -765,9 +681,6 @@ describe("tick da prospecção × organização que para no meio do envio", () =
   });
 
   it("\"sempre atendimento humano\" (`autorizou:false`): NÃO envia, marca só a empresa e a campanha segue", async () => {
-    // `autorizarContatoParaIA` devolve `{ok:true, autorizou:false}` quando o
-    // contato tem `ai_opt_out`: o update casa 0 linhas. Só olhar `ok` mandava a
-    // abordagem a quem a operação trancou.
     const { db, rodar } = tickComEnvioQueFalha(new Error("não devia chegar ao envio"));
     // A rejeição de uso único do ajudante não pode sobrar para o caso seguinte:
     // aqui o envio NÃO deve acontecer, então ela nunca seria consumida.
@@ -891,15 +804,6 @@ describe("funil só no envio: a checagem do canal vem ANTES de criar qualquer co
   });
 });
 
-/**
- * #4170 — A PAUSA DA PROSPECÇÃO FALA HUMANO NO PONTO ONDE O MOTIVO É GRAVADO.
- *
- * O que se mede aqui é o TEXTO que vai para `prospecting_campaigns.error` e,
- * por ele, para o cartão da campanha. Só o teste da frase (no módulo do mapa)
- * não bastaria: se o worker voltar a interpolar o motivo cru, a tela volta ao
- * defeito da issue e nenhum teste ficaria vermelho. É este caso que cai na
- * sabotagem registrada em /tmp/dk-g721-sabot.log.
- */
 describe("#4170: a recusa do canal pausa a campanha com texto de gente", () => {
   const naFila = {
     id: "candidate",
@@ -958,15 +862,6 @@ describe("#4170: a recusa do canal pausa a campanha com texto de gente", () => {
   });
 });
 
-/**
- * A PROVA EM PAR DA PRÉVIA (B1, `docs/doctrine/prova-em-par.md`).
- *
- * A tela gera a prévia com a estratégia e a guarda no candidato. Se o ENVIO não
- * levar a MESMA estratégia e o MESMO rascunho, o par se rompe: a pessoa revisa
- * um texto e o tick manda outro, e nenhum dos dois lados acusa sozinho. Aqui
- * mede-se o lado da ferramenta (o worker) com o mesmo candidato que a tela
- * (caso C, `route.test.ts`) mede do outro lado.
- */
 describe("a abordagem fria leva a estratégia e a prévia guardada (par com a tela)", () => {
   const comPrevia = {
     ...candidate,
@@ -1152,9 +1047,6 @@ describe("tick × preparo automático (B2)", () => {
     expect(ordem).toContain(`preparo:${ORG_A}`);
   });
 
-  // #3887: conferir o WhatsApp é consulta em massa pelo número do cliente — módulo
-  // opcional, desligado por padrão. Desligado, o ramo (c) recebe lista vazia de
-  // canais e não seleciona organização nenhuma por telefone sem veredito.
   it("módulo conferir_whatsapp desligado: o ramo do WhatsApp recebe lista vazia; ligado, os canais capazes", async () => {
     const paramsDaSegunda = (pool: { query: { mock: { calls: unknown[][] } } }) =>
       pool.query.mock.calls.find((c) => String(c[0]).includes("'draft'"))?.[1] as unknown[] | undefined;

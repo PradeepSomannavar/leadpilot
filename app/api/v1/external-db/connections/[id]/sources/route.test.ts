@@ -1,10 +1,3 @@
-/**
- * Fontes liberadas — rotas. O que a prova precisa mostrar:
- *   - a lista e o modo só mudam por administrador, na organização DO CONTEXTO;
- *   - conexão de outra organização é 404 (nada é gravado);
- *   - lista inválida (duplicada, formato errado) é 422 e não grava;
- *   - o audit guarda CONTAGENS, nunca nomes de tabela ou de coluna.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

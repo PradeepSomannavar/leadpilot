@@ -1,21 +1,3 @@
-/**
- * QUEM ACABOU DE DIZER "NÃO TENHO INTERESSE" NA PROSPECÇÃO NÃO GANHA CARD DE VOLTA NA MESMA CONVERSA.
- *
- * A entrada de mensagem grava a recusa e encerra o negócio da prospecção ANTES de
- * `garantirLeadDaConversa` (`lib/channels/pos-entrada.ts`). Sem a guarda 1d, o card
- * encerrado renasceria na hora: não há mais negócio aberto, então o passo 2 deixaria
- * passar e o card novo nasceria no funil de entrada — o "ok, obrigado" seguinte idem.
- *
- * A trava é da janela da despedida (`JANELA_SEM_CARD_DEPOIS_DA_RECUSA_MS`), não eterna:
- * a conversa do WhatsApp é a mesma para sempre, e quem volta semanas depois para
- * comprar abre negócio como qualquer um. Fora da conversa de prospecção nada muda.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Tirar o bloco 1d de `nascimento-do-lead.ts`: o primeiro caso fica vermelho.
- * - Trocar a régua da conversa por "qualquer conversa": o segundo caso fica vermelho.
- * - Tirar a janela (voltar a `ehRecusaSemInteresse`): o caso "volta semanas depois" fica vermelho.
- * - Tirar o `.eq("organization_id")` da leitura da conversa: o caso da cerca fica vermelho.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));

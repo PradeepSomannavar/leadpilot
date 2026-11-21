@@ -1,11 +1,3 @@
-/**
- * O título do aviso de passagem na Central nasce no idioma da ORGANIZAÇÃO.
- *
- * A lista da Central mostra o título como foi gravado — nunca por t() (ver o
- * comentário em `app/app/ai/inbox/_components/AgentInboxList.tsx`). Então quem
- * grava tem de gravar traduzido. Medido numa loja em espanhol (26/09/2026): a
- * Central dizia "Atendimento automático parou — assumir a conversa".
- */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

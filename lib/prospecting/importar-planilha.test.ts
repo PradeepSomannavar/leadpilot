@@ -1,18 +1,3 @@
-/**
- * O RASCUNHO QUE NASCE DA PLANILHA — e a barreira que ele não pula.
- *
- * `importarPlanilha` é a única escrita da importação: cria a campanha (`succeeded`, origem
- * `importacao`, sem `run_id`) e grava os candidatos. O que este teste protege:
- *
- *   1. os campos da campanha, que é o que faz "a prospecção de sempre" assumir depois;
- *   2. a supressão da LGPD — uma linha suprimida não pode nem chegar ao `insert` (o gatilho do
- *      banco é a segunda barreira, não a primeira), e o mesmo vale para quem já é contato;
- *   3. as contagens que a tela mostra.
- *
- * Sem banco: o `Pool` é um dublê que responde por SQL. `test:db` não roda aqui de propósito —
- * este arquivo prova a DECISÃO do serviço; o gatilho e o `unique` por organização têm o seu
- * invariante próprio (`tests/invariants/prospeccao-planilha-isolamento-e-supressao.test.ts`).
- */
 import { describe, expect, it, vi } from "vitest";
 
 import type { CandidatoNaPlanilha } from "./importacao-previa";

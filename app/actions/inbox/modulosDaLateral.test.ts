@@ -1,22 +1,3 @@
-/**
- * A LATERAL DE CADA PESSOA: gravar e ler sem vazar para o colega (#3008).
- *
- * ─── O que a issue promete, e o que este arquivo mede ───────────────────────
- *
- *   - "salvar as preferências individualmente para cada usuário": a gravação
- *     vai para o metadata de QUEM ESTÁ LOGADO (da sessão, nunca do argumento) e
- *     NÃO toca no metadata de mais ninguém — o teste troca de sessão e lê as
- *     duas laterais;
- *   - "manter a organização nos próximos acessos": a leitura devolve o que foi
- *     gravado, normalizado pela MESMA régua da tela;
- *   - e os controles que a tela depende: sem sessão, somente-leitura, entrada
- *     inválida e falha do GoTrue não podem virar escrita silenciosa nem lista
- *     vazia.
- *
- * O dublê do `auth` é stateful (um `Map` por usuário) justamente para que "A
- * não afeta B" seja medido, e não afirmado: uma implementação que gravasse no
- * usuário errado passaria num dublê sem estado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CHAVE_DOS_MODULOS, MODULOS_DA_LATERAL, modulosPadrao } from "@/lib/inbox/modulos-da-lateral";

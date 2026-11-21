@@ -2,34 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O INSTRUMENTO E O PRÉ-VOO — os dois buracos que sobraram do canal oficial.
- *
- * ─── 1. O arquivo do corpo cru ─────────────────────────────────────────────
- *
- * `webhook_events_log` é o único lugar onde o payload original fica guardado. A
- * rota do canal por QR grava lá desde sempre; a rota genérica de canal não
- * gravava nada — zero escritores naquele caminho.
- *
- * Não é lacuna abstrata: a decisão sobre identidades opacas (`@lid`) só foi
- * possível porque esse arquivo existia em produção ("76 de 76", contados no
- * banco). O instrumento faltava justamente no canal NOVO, que é onde ainda há
- * pergunta aberta.
- *
- * ─── 2. O pré-voo da definição ─────────────────────────────────────────────
- *
- * O caminho da plataforma direta confere antes de gastar; o do canal
- * intermediado postava direto. Um parâmetro a mais virava `400` cru em vez de
- * "falta o valor {{2}}".
- *
- * ─── O que estes casos vigiam de verdade ───────────────────────────────────
- *
- * Que nenhuma das duas peças DERRUBE o que já funciona. Um arquivo que lança
- * apagaria a mensagem do cliente para guardar o log dela; um pré-voo severo
- * demais barraria envio bom numa instalação cujo espelho nunca sincronizou.
- * Em ambos, o modo de falhar importa mais que o caminho feliz.
- */
-
 let inserido: Record<string, unknown> | null = null;
 let atualizado: Record<string, unknown> | null = null;
 let erroInsert: { message: string } | null = null;
@@ -168,17 +140,6 @@ describe("a rota chama o arquivo nos dois lados", () => {
   });
 
   it("fecha em TODOS os desfechos — sucesso, recusa, exceção, assinatura inválida e outra conta", () => {
-    // Eram 3. O conserto do arquivamento (#963) passou a abrir a linha ANTES da
-    // conferência de assinatura, o que acrescentou dois desfechos que antes
-    // saíam sem arquivo nenhum: assinatura inválida e evento de outra conta.
-    // A propriedade que este caso quer ficou MAIS satisfeita; o que envelheceu
-    // foi o número guardado aqui.
-    //
-    // E 6 desde a entrada que responde antes de processar: o 503 de quando a
-    // linha não se deixa marcar como aceita fecha a linha também. A saída que
-    // responde 200 antes não fecha aqui — entrega a linha a quem fecha depois
-    // (`processarDepoisDaResposta` e o cron), vigiado em
-    // `assinatura-recusada-deixa-rastro.test.ts`.
     const fechamentos = [...ROTA.matchAll(/await fecharArquivoDoWebhook\(/g)];
     expect(fechamentos.length, "algum desfecho deixa a linha eternamente 'received'").toBe(6);
   });
@@ -228,11 +189,6 @@ describe("o pré-voo da definição", () => {
       contract_hash: "h1",
       components: [{ type: "BODY", text: "Olá {{1}}." }],
     };
-    // A chave do corpo NÃO tem prefixo — `slotKey` só prefixa header, botão e
-    // card. Errar isto do lado de quem envia faz o pré-voo recusar um envio
-    // completo, então o formato exato importa e está fixado aqui.
-    // Passar é devolver o CONTRATO conferido: o transporte lê dele a ordem dos
-    // valores (cabeçalho, corpo, botão) em vez de consultar o banco de novo.
     const contrato = await conferir({ "1": "Marcela" });
     expect(contrato?.slots.map((s) => s.key)).toEqual(["1"]);
   });

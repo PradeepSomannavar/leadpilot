@@ -1,47 +1,3 @@
-/**
- * A PODA DE NONCES DE OAUTH ACEITA OS NOMES QUE O CRON MANDA.
- *
- * ## O defeito que este gate fecha
- *
- * O PostgREST resolve sobrecarga pelo NOME do argumento, nunca pela posição. O
- * cron `app/api/v1/cron/data-retention/route.ts` drena TODAS as podas pelo mesmo
- * laço de lotes, mandando sempre `{ p_retencao_dias, p_limite }` (linha 163) — e
- * `public.fn_expurgar_nonces_de_oauth` nasceu na migration 0190 com
- * `(p_dias int, p_lote int default 500)`: mesmos dois `int`, na mesma ordem,
- * outros nomes. Para quem resolve por nome isso é OUTRA função: a chamada não
- * encontrava sobrecarga, o cron respondia `PGRST202` todos os dias, a tabela
- * `public.calendar_oauth_nonces` (a que impede reuso do `state` do login Google)
- * crescia para sempre e a varredura de anonimizações LGPD do mesmo bloco ficava
- * inalcançada, porque roda depois das podas (issue #966).
- *
- * Nada disso aparece em `typecheck`, `lint`, `build` ou `e2e` — a chamada é uma
- * STRING e o nome do parâmetro é texto dentro de um arquivo `.sql`. Um rename de
- * parâmetro é invisível para o compilador.
- *
- * ## O contrato que este teste exige
- *
- * 1. o cron fala DOIS nomes, e são `p_retencao_dias`/`p_limite`;
- * 2. as SETE podas que o mesmo laço chama declaram exatamente esses dois, na
- *    mesma ordem — foi a sétima que ficou para trás;
- * 3. a INSTALAÇÃO NOVA recebe o conserto (`supabase/baseline.sql`, que o
- *    `update.sh` reaplica) e a EXISTENTE também (migration 0364), com a MESMA
- *    assinatura nos dois caminhos;
- * 4. os dois caminhos DERRUBAM a assinatura antiga com
- *    `drop function if exists public.fn_expurgar_nonces_de_oauth(int, int)`
- *    ANTES do `create`: `create or replace` NÃO troca nome de parâmetro de
- *    entrada — o Postgres recusa com "cannot change name of input parameter" —
- *    e sem o drop a instalação que já existe continuaria com a função antiga e a
- *    issue não fecharia;
- * 5. a migration 0364 reaplica os ACLs que o drop leva junto (os da 0192).
- *
- * ## Por que aqui, em `tests/unit`, e não em `pnpm test:db`
- *
- * `test:db` precisa de Docker e de um Postgres semeado. Este teste lê os DOIS
- * lados do contrato — o que o código envia e o que o schema declara — em texto,
- * e roda em qualquer `pnpm test:unit`. O que ele não prova é o runtime: que o
- * Postgres só aceita a troca de nome com o `drop` antes é medido em `test:db`;
- * aqui o drop é exigido como TEXTO, na ordem certa.
- */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -55,11 +11,6 @@ const MIGRATION = readFileSync(
 /** Os dois nomes que o cron manda em `db.rpc(nome, { ... })`. */
 const NOMES_DO_CRON = ["p_retencao_dias", "p_limite"];
 
-/**
- * As podas drenadas pelo mesmo laço (`drenar`), na ordem do arquivo. A lista
- * cresce com o laço: toda poda nova que entra nele herda esta régua de nomes de
- * parâmetro, que é o contrato do PostgREST (resolve sobrecarga POR NOME).
- */
 const PODAS = [
   "fn_podar_fila_de_jobs",
   "fn_expurgar_auditoria_vencida",
@@ -85,12 +36,6 @@ const RE_DERRUBA = new RegExp(
   "gi",
 );
 
-/**
- * Nomes dos parâmetros declarados em cada
- * `create or replace function public.<fn>(...)` do texto, na ordem da
- * declaração. Varre parêntese a parêntese para aguentar assinatura em várias
- * linhas (é assim que este schema escreve).
- */
 function nomesDeclarados(texto: string, fn: string): string[][] {
   const achados: string[][] = [];
   for (const m of texto.matchAll(RE_CRIA(fn))) {

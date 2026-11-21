@@ -1,35 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * #2613 / PR #2619 — a INGRESSÃO do nome original do arquivo.
- *
- * O PR já LÊ `metadata.media_filename` no cartão do Inbox; o que faltava (e o
- * que o mantenedor pediu no comentário 6069003446) era ALGUÉM GRAVAR a chave na
- * entrada, que é o que este arquivo prova — nos DOIS canais.
- *
- * ─── Por que entra pelo caminho de produção ──────────────────────────────────
- *
- * WAHA: o corpo cru passa pelo estágio 1 + contrato (`lerRoteamentoWaha` +
- * `conferirContratoWaha`, o mesmo par da rota) e só depois vai para
- * `dispatchWahaEvent`. Um caso que chamasse o helper direto provaria o helper e
- * mentiria sobre o schema — que é justamente um dos dois pontos que o mantenedor
- * apontou (`wahaMediaSchema`).
- *
- * Meta: o payload passa por `parseMetaWebhook` (o parser de mídia apontado por
- * ele) e o evento resultante vai para a ingestão.
- *
- * ─── O banco falso ───────────────────────────────────────────────────────────
- *
- * `from()` devolve uma cadeia tolerante para qualquer tabela (a pós-entrada e a
- * pausa da IA escrevem em tabelas que NÃO são o que se mede aqui) e CAPTURA o
- * INSERT em `messages` — que é a única linha cujo `metadata` interessa. As RPCs
- * devolvem os ids que a ingestão exige; sem eles ela desiste antes do insert e o
- * caso passaria por não ter exercitado nada.
- *
- * Os efeitos de negócio (`pos-entrada`) e a auditoria são cortados: não são o
- * que este arquivo mede, e o mesmo corte é o que `meta-ingest-media.test.ts`
- * já faz.
- */
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/channels/pos-entrada", () => ({
   aplicarEfeitosPosEntrada: async () => undefined,
@@ -106,10 +76,6 @@ function adminFalso(): Duplo {
 
 const SESSAO = { id: "sessao-1", organization_id: "org-1" };
 
-/**
- * O MESMO par de estágios que as duas rotas de webhook do WAHA fazem:
- * roteamento (antes de arquivar) e contrato completo (depois).
- */
 function contratarWaha(corp: unknown) {
   const estagio1 = lerRoteamentoWaha(JSON.stringify(corp));
   if (!estagio1.ok) throw new Error(`estágio 1 recusou: ${estagio1.motivo}`);

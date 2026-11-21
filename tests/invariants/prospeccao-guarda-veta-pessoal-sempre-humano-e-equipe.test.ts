@@ -1,26 +1,3 @@
-/**
- * A GUARDA DA ABORDAGEM FRIA CONTRA O SCHEMA DO BASELINE.
- *
- * O teste de unidade (`lib/prospecting/guarda-veta-pessoal-sempre-humano-e-equipe.test.ts`)
- * mede a régua com um cliente falso. Aqui a guarda REAL lê o banco do
- * `baseline.sql` — o que o self-host instala —, então uma coluna com o nome
- * errado no `select` (`is_personal`, `ai_opt_out`, `tags`) ou a lista de
- * etiquetas lida do lugar errado de `organizations.settings` aparecem aqui, e
- * não no cliente falso.
- *
- * O cliente é um PostgREST mínimo sobre o `pg.Pool`: `from().select().eq()
- * .maybeSingle()` vira `select <colunas> from public.<tabela> where ...`. As
- * colunas e as tabelas vêm do código da guarda, nunca do teste — transcrevê-las
- * aqui mediria o teste contra ele mesmo.
- *
- * SABOTAGEM (prevista sem Docker; rodada na triagem da #4652 com
- * `pnpm test:db` deste arquivo, e o resultado bateu): voltar
- * `COLUNAS_DO_CONTATO` (`lib/prospecting/guard.ts`) para
- * `is_blocked,force_human,is_anonymized,source,consent` derruba os 7 casos de
- * marca — 4 da guarda cheia e 3 da leitura antes da vaga, que usa a mesma
- * constante —; os 2 controles (contato limpo e isolamento) seguem verdes.
- * 7 vermelhos de 9.
- */
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import pg from "pg";
@@ -165,9 +142,6 @@ describe("a guarda da abordagem fria lê as três marcas do banco do baseline", 
 });
 
 describe("a leitura ANTES da vaga lê as mesmas marcas do banco do baseline", () => {
-  // O worker confere as marcas antes de reservar a vaga do número; se esta
-  // leitura errasse uma coluna, ela devolveria `null` e a vetada gastaria a
-  // vaga (a guarda cheia ainda barraria o envio, mais tarde).
   it.each([
     { opcoes: { contato: { is_personal: true } }, motivo: "Contact marked as personal." },
     { opcoes: { contato: { ai_opt_out: true } }, motivo: "Contact marked as always human support." },

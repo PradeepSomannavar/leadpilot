@@ -1,43 +1,3 @@
-/**
- * OS CONTROLES DA CASCA ATENDEM O DEDO (ADR-0006, fase F4) — medido por geometria.
- *
- * Os primitivos (`Switch`, itens de menu, abas) e a casca (gaveta "Mais", busca)
- * aparecem em quase toda tela. Esta spec mede, a 390 px com toque, o que o
- * conserto promete a quem usa o celular:
- *
- * 1. o interruptor pega o toque 21 px abaixo do centro (alvo de 44 px; a caixa
- *    desenhada continua com 20) e NÃO pega a 24 px — controle de que a área
- *    deste interruptor não passa de 24 px abaixo do centro; ali o toque pode
- *    cair na célula ou no vizinho. E, numa pilha densa de interruptores (a
- *    lista de grupos tem um a cada 28 px), o de baixo NÃO rouba o toque dado
- *    21 px abaixo do centro do de cima (ver o comentário do caso);
- * 2. todo item do menu do usuário tem 44 px de altura;
- * 3. todo link e cabeçalho de grupo da gaveta "Mais" tem 44 px;
- * 4. a aba é atingível 2 px dentro da borda de cima e da de baixo. Com a fila de
- *    abas em `h-9` e `overflow-x-auto` (que força o `overflow-y` a rolar), a aba
- *    de 44 px ficava CORTADA 4 px em cima e 4 px embaixo: o
- *    `getBoundingClientRect` dizia 44 e o dedo na borda caía fora. Por isso a
- *    régua é `elementFromPoint`, e a 2 px (e não a 4, que cairia exatamente na
- *    linha do corte e não distinguiria antes de depois);
- * 5. na busca, tocar no centro de "Limpar" esvazia o campo e a busca continua
- *    aberta — antes o toque caía no X do diálogo (44 px de alvo no celular) e
- *    fechava tudo;
- * 6. CONTROLE do computador, num caso à parte (1280 px, mouse, sem toque): o
- *    item de menu continua com a altura de sempre, abaixo de 44.
- *
- * `elementFromPoint` aceita o próprio elemento ou um descendente; o PAI não
- * conta, senão a célula da tabela em volta do interruptor passaria.
- *
- * Nada é semeado: as telas usadas (Configurações › Notificações, Equipe, a casca)
- * existem para o admin de toda parte comum, e nenhum caso grava nada — o
- * interruptor é medido, não alternado, e o "Sair" do menu nunca é tocado.
- *
- * ⚠️ EMULAÇÃO, DECLARADA: Chromium de computador com `isMobile` + `hasTouch`.
- * Prova a regra da tela, não o Safari do iPhone.
- *
- * Dois logins (um por caso): o teto abaixo cobre o padrão mais a janela TOTP,
- * como pede `tests/unit/e2e-dois-logins-nao-cabem-no-teto-padrao.test.ts`.
- */
 import { mkdirSync } from "node:fs";
 import * as path from "node:path";
 
@@ -54,11 +14,6 @@ test.describe.configure({ timeout: 120_000 });
 
 const creds = lerCreds();
 
-/**
- * O que o dedo acerta na coluna do centro do alvo, `dy` px a partir do centro,
- * da borda de cima ou da de baixo. Verdadeiro só para o próprio elemento ou um
- * descendente.
- */
 async function acerta(
   page: Page,
   seletor: string,
@@ -106,27 +61,9 @@ test.describe("no celular, com o dedo", () => {
       { de: "centro", dy: 24 },
     ]);
     expect(a21, "o toque 21 px abaixo do centro do interruptor não chega nele").toBe(true);
-    // Controle: prova que a área DESTE interruptor não passa de 24 px abaixo do
-    // centro (com `-inset-4` ou maior isto viraria verdadeiro). O ponto pode
-    // cair na célula ou no vizinho de baixo; os dois contam como "não pegou".
     expect(a24, "controle: a 24 px a área deste interruptor já devia ter acabado").toBe(false);
     await page.screenshot({ path: path.join(EVIDENCIA, "01-interruptor.png") });
 
-    // 1b. PILHA DENSA. ⚠️ DESVIO DE MÉTODO, declarado: o caso acima NÃO separa o
-    //     `pointer-coarse:my-3` do erro, porque na grade de Notificações uma
-    //     linha mede ~45-48 px (pela conta: `py-3` + a linha do texto + a borda)
-    //     e o `::before` do vizinho de baixo só começa uns 23-26 px abaixo deste
-    //     centro — a 21 px o toque cai neste interruptor com ou sem a margem. A
-    //     pilha que quebrava é a da lista de grupos do WhatsApp
-    //     (`components/connections/GruposSheet.tsx`: `space-y-2` e linha de
-    //     20 px, um interruptor a cada 28 px), e ela exige canal conectado com
-    //     grupos, que a parte 7 não tem. Então o caso CLONA o interruptor real
-    //     desta tela (mesmas classes, mesmo CSS compilado) duas vezes, numa
-    //     lista com a geometria da de grupos, e mede o toque 21 px abaixo do
-    //     centro do de cima. Sem a margem, o `::before` do de baixo (pintado
-    //     depois) cobre de 6 a 50 px abaixo desse centro e ganha o toque — o
-    //     caso fica vermelho. Com a margem, o passo vira 52 px e o de baixo só
-    //     começa a 30.
     await page.locator(interruptor).evaluate((el) => {
       const ul = document.createElement("ul");
       ul.id = "pilha-densa-e2e";

@@ -4,27 +4,6 @@ import type * as NextServer from "next/server";
 
 import type * as Ingest from "@/lib/channels/zernio/ingest";
 
-/**
- * A ENTRADA DO NÚMERO OFICIAL RESPONDE ANTES DE PROCESSAR.
- *
- * Medido numa instalação real (27/10/2026): o provedor dá por falha a entrega
- * que não responde em 5 s, e 368 de 1.304 mensagens em 30 dias tiveram uma
- * tentativa vencida (p50 3,6 s e p90 4,6 s na 1ª tentativa, no pico). Agora:
- *
- *   - a rota responde 200 sem esperar a ingestão, que roda no `after()`;
- *   - se o arquivo (a caixa durável) não gravou, 503 — nunca 200;
- *   - o que o `after()` não terminar (contêiner reiniciou) o cron reprocessa
- *     UMA vez, pela mesma ingestão, sem duplicar;
- *   - linha recente, de outro canal ou não aceita, ele não toca;
- *   - a que passou da janela não é ingerida: vira `dead` com aviso;
- *   - a que passou da janela com a mensagem no CRM só fecha sem repetir nada se os
- *     efeitos rodaram; sem o marco, roda o opt-out e o resto sem acordar o agente.
- *
- * O banco é dublado EM MEMÓRIA e os filtros mordem (`eq`, `in`, `gte`, `lt`,
- * `is`, `order`, `limit`): um dublê que só registra a chamada diria "reprocessou
- * uma vez" de uma consulta que, no banco, pegaria a linha errada.
- */
-
 // ─── O banco em memória ──────────────────────────────────────────────────────
 
 type Linha = Record<string, unknown>;
@@ -153,9 +132,6 @@ vi.mock("@/lib/campanhas/resposta", () => ({
   aplicarRespostaNaCampanha: async () => ({ atribuiu: false, optOut: 0 }),
 }));
 
-// ─── O `after()` do Next: guardado, para o caso decidir QUANDO ele roda ──────
-//
-// Não rodar é exatamente o contêiner que reiniciou no meio.
 const depois = vi.hoisted(() => ({ tarefas: [] as Array<() => Promise<unknown>> }));
 vi.mock("next/server", async (orig) => ({
   ...(await orig<typeof NextServer>()),

@@ -14,20 +14,6 @@ import {
   valorIndicado,
 } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
 
-/**
- * A TABELA NÃO PODE MENTIR NEM QUEBRAR.
- *
- * Os casos aqui não são hipóteses: TODOS saem de uma sondagem real contra a
- * Graph API v22.0 em 2026-09-02, na conta `act_895609843551472`. É por isso que
- * os fixtures têm formato estranho — o formato estranho é o que a plataforma
- * manda de verdade, e cada um deles quebra uma implementação ingênua:
- *
- *  - 4 das 7 campanhas voltaram SEM `cpm`/`ctr`/`cpc` e com `results` trazendo
- *    `indicator` e nenhum `values`.
- *  - 2 campanhas diferentes têm o MESMO nome.
- *  - Campos de vídeo aparecem só onde há vídeo, e somem no resto.
- */
-
 // ─── Fixtures colhidos da API viva ──────────────────────────────────────────
 
 /** Campanha que veiculou, com vídeo. Números reais. */
@@ -57,10 +43,6 @@ const CADASTRO_AGENDA_CHEIA: LinhaDeInsightCrua = {
   video_thruplay_watched_actions: [{ action_type: "video_view", value: "7" }],
 };
 
-/**
- * Campanha SEM veiculação no período — o caso que quebra o acesso encadeado.
- * `results` tem indicador e NÃO tem `values`; `cpm`/`ctr`/`cpc` sumiram.
- */
 const SEM_VEICULACAO: LinhaDeInsightCrua = {
   campaign_id: "120251391310830350",
   campaign_name: "Engajamento: Astra Mídia",
@@ -82,10 +64,6 @@ const SEM_RESULTS: LinhaDeInsightCrua = {
   frequency: "0",
 };
 
-/**
- * As duas campanhas homônimas da conta real. Nomes idênticos, ids diferentes,
- * status diferentes.
- */
 const CAMPANHAS: CampanhaCrua[] = [
   {
     id: "120254899459370350",
@@ -117,12 +95,6 @@ const CAMPANHAS: CampanhaCrua[] = [
   },
 ];
 
-/**
- * A primeira linha, com a asserção que o `noUncheckedIndexedAccess` do
- * tsconfig exige. Um `!` aqui calaria o compilador e trocaria a falha legível
- * ("esperava ao menos uma linha") por um `TypeError` de propriedade de
- * undefined, três frames abaixo.
- */
 function primeira(linhas: LinhaDeCampanha[]): LinhaDeCampanha {
   const [linha] = linhas;
   if (!linha) throw new Error("esperava ao menos uma linha na tabela");
@@ -298,16 +270,6 @@ describe("rótulo do indicador", () => {
     expect(rotuloDoIndicador(null)).toBeNull();
   });
 });
-
-// ─── Connect rate (issue #920) ───────────────────────────────────────────────
-//
-// ⚠️ Estes fixtures NÃO vieram de sondagem, ao contrário dos de cima: na sessão
-// que escreveu esta coluna não havia token para bater na Graph API, e `actions`
-// e `inline_link_clicks` são campos NOVOS no pedido — a conta sondada em
-// 2026-09-02 nunca os devolveu. Os números são plausíveis (301 visualizações
-// sobre 430 cliques no link = 70,0%) e o que estes casos provam é a CONTA, o
-// recorte do numerador dentro de uma lista heterogênea, e o tratamento da
-// ausência. Quando a primeira leitura real chegar, é aqui que ela vira fixture.
 
 /** Só o que o Connect rate precisa, em cima da campanha que veiculou. */
 const COM_CONNECT_RATE: LinhaDeInsightCrua = {

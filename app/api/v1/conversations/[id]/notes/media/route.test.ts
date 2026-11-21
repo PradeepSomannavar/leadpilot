@@ -1,20 +1,4 @@
 // @vitest-environment node
-/**
- * POST /api/v1/conversations/[id]/notes/media — token de integração (Spec 33, R0).
- *
- * No ramo do token o cliente é a service role, que contorna a RLS: o que isola
- * as organizações é o `.eq("organization_id", …)` da consulta da conversa e o
- * prefixo `{org}/{conversa}/` do caminho no bucket `internal-media`. O banco e
- * o storage aqui são o cliente falso por organização
- * (`tests/unit/helpers/cliente-admin-falso.ts`): a conversa de A e a de B moram
- * na MESMA tabela, e uma consulta sem o filtro da organização não alcança nenhuma.
- *
- * Os mocks fazem o ramo do token falhar alto se ele tocar na sessão:
- * `createClient` e `loadAuthUser` lançam. Só o teste da sessão troca isso.
- *
- * Multipart pede ambiente `node` (a linha 1): sob jsdom o `File` global não é
- * o que o corpo da requisição devolve, e `file instanceof File` falharia.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

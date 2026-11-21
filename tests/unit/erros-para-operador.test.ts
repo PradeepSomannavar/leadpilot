@@ -7,25 +7,6 @@ import {
   type ErroDoBanco,
 } from "@/lib/erros/para-operador";
 
-/**
- * O MAPEADOR ÚNICO DO ERRO DE BANCO PARA A FRASE DO OPERADOR (#3747).
- *
- * ─── O que este arquivo prende ───────────────────────────────────────────────
- *
- * Que o texto do Postgres NUNCA sai daqui. O caso ⭐ é o relato de suporte que
- * motivou a issue: a marca recusou a cor e o toast mostrou
- * `new row for relation "platform_branding" violates check constraint
- * "platform_branding_accent_hex"` — nome de relação, de coluna e de constraint
- * para quem só queria salvar uma cor. Agora a tela diz o que fazer com a cor e
- * quem precisa do texto inteiro o encontra no `logger.error`.
- *
- * ─── Sabotagem que confirma que a cerca vigia ───────────────────────────────
- *
- * Trocar o corpo de `mensagemParaOperador` por `return erro.message ?? ""` deixa
- * o caso ⭐ vermelho nos quatro `expect(...).not.toContain` — que é exatamente a
- * regressão que a issue quer impedir.
- */
-
 /** O texto que o Postgres devolve de verdade. Nunca pode chegar à tela. */
 const CRU = {
   code: "23514",

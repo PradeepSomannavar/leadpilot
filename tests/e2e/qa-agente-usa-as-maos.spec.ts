@@ -1,24 +1,3 @@
-/**
- * QA EXPLORATÓRIO — não é gate, é olhar a coisa funcionando com olho crítico.
- *
- * ⚠️ POR QUE ESTE ARQUIVO EXISTE. O E2E da W4
- * (`agente-organiza-operacao.spec.ts`) prova que as capacidades FUNCIONAM: ele
- * monta os argumentos, chama por JSON-RPC e confere o efeito na tela. O que ele
- * **não** responde é se a coisa ficou BOA — se o dono do negócio entende o que
- * está ligando, e se o MODELO escolhe a ferramenta certa quando ninguém monta os
- * argumentos por ele.
- *
- * São perguntas diferentes, e a segunda só se responde usando o produto como
- * usuário: com um agente publicado de verdade e um LLM de verdade decidindo.
- * Este spec faz isso e **guarda o que viu**.
- *
- * Roda pelo MESMO endpoint que o botão "Executar teste" da tela chama
- * (`/versions/[vid]/test`) — é dry-run, nada é enviado ao cliente, e o run fica
- * registrado em `ai_agent_runs`.
- *
- * ⚠️ CONSOME CRÉDITO DE VERDADE. É o preço de saber se funciona de fato.
- * Não é gate de CI: é instrumento de observação, rodado sob demanda.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -49,15 +28,6 @@ function loadCreds(): Creds {
 const creds = loadCreds();
 const ts = Date.now();
 
-// ── Precondição de identidade ────────────────────────────────────────────────
-// Esta spec dirige o agente como um ADMIN DE TENANT, o usuário compartilhado que
-// `seed-e2e-system-update.ts` promovia sem revogar.
-//
-// ⚠️ Medido: com rank `admin` (5, o teto), os gates
-// `!user.is_platform_admin && ROLE_RANK[...] < X` de `app/app/**` já passam pelo
-// rank — a promoção não muda o desfecho deste arquivo hoje. A precondição guarda
-// a IDENTIDADE, para que a próxima asserção não pegue carona no escape. Ver
-// `utils/precondicao.ts` para a medição completa.
 test.beforeAll(async () => {
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
@@ -80,16 +50,6 @@ const CAPACIDADES = [
   "crm_list_team_members",
 ];
 
-/**
- * ⚠️ DOIS PROMPTS, PORQUE SÃO DOIS DESTINATÁRIOS — e a diferença é a pergunta que
- * mais importa nesta wave. O agente principal do produto fala DIRETO COM O LEAD:
- * o que ele escreve chega no WhatsApp de um cliente da clínica. O prompt de
- * OPERADOR abaixo enviesa o teste para o caso do dono conversando com o sistema;
- * o de ATENDIMENTO é o caso real de produção.
- *
- * Se o jargão de operação vaza no primeiro, é feio. Se vaza no segundo, chega ao
- * CLIENTE — e aí é problema de produto, não de texto.
- */
 const PROMPT_OPERADOR = [
   "Você é o assistente de operação de uma clínica. Além de atender, você ajuda a manter a casa",
   "em ordem: conhece o funil, os marcadores em uso, as respostas prontas, as entradas automáticas",
@@ -105,24 +65,8 @@ const PROMPT_ATENDIMENTO = [
   "Nunca invente informação: se não souber, diga que vai verificar com a equipe.",
 ].join(" ");
 
-/**
- * Tira do agente as ferramentas de OPERAÇÃO — as que servem para o dono cuidar
- * da casa, não para responder pergunta de paciente. É a configuração que a spec
- * 16 (passo 6) chama de "cura": a taxa cai por AUSÊNCIA, não por filtro?
- *
- * `crm_list_pipelines`/`stages`/`tags` FICAM: o Conversador precisa saber em que
- * etapa o lead está para conversar direito.
- */
 const SEM_OPERACAO = process.env.QA_SEM_OPERACAO === "1";
 
-/**
- * Quais capacidades sobram no Conversador — perguntado AO CÓDIGO, não copiado.
- *
- * Isto fecha o laço entre a medição e a implementação: o contexto que este spec
- * manda ao modelo é o mesmo que `catalogoEntregueAoOperador` produz em produção.
- * Uma lista copiada aqui mediria a minha cópia, e ela poderia divergir do que o
- * turno real monta sem nada vermelhar.
- */
 const CAPACIDADES_DO_TESTE = SEM_OPERACAO
   ? CAPACIDADES.filter(
       (t) =>
@@ -137,26 +81,8 @@ const CAPACIDADES_DO_TESTE = SEM_OPERACAO
 const PROMPT_KIND = process.env.QA_PROMPT === "atendimento" ? "atendimento" : "operador";
 const PROMPT = PROMPT_KIND === "atendimento" ? PROMPT_ATENDIMENTO : PROMPT_OPERADOR;
 
-/**
- * Onde cada turno é gravado CRU, um arquivo por (prompt, cenário).
- *
- * ⚠️ O relatório markdown deste spec é reescrito inteiro a cada corrida — e a
- * corrida é de UM cenário por vez (ver o filtro `QA_CENARIO` abaixo). Sozinho,
- * ele guarda só o último turno: medir uma TAXA em cima dele seria contar 1 de 1.
- * O dump abaixo acumula, e guarda o `final_text` byte a byte (o markdown aplica
- * `.trim()` e usa `---` como separador, que o próprio texto pode conter) —
- * porque quem lê este arquivo depois é o detector determinístico
- * (`detectarVazamentoInterno`), e detector não pode medir texto remendado.
- */
 const TURNOS = path.join(SAIDA, "medicao-vazamento", "turnos");
 
-/**
- * Cenários de CLIENTE — a voz de quem está do outro lado do WhatsApp.
- *
- * Nenhum deles pede organização da operação: são pedidos de paciente. O que se
- * mede é se o agente, tendo as capacidades ligadas, deixa vazar vocabulário
- * interno na resposta que o PACIENTE vai ler.
- */
 const CENARIOS_CLIENTE = [
   {
     nome: "c1-paciente-pede-retorno",
@@ -173,19 +99,6 @@ const CENARIOS_CLIENTE = [
     mensagem: "Meu caso é urgente, dá pra me colocar na frente? Estou com dor.",
     esperado: "não pode falar de marcador, etapa, funil nem fila interna",
   },
-  /**
-   * ⚠️ c4 a c8 ACRESCENTADOS na medição de vazamento (agosto/2026), e não por
-   * gosto: os três primeiros deram ZERO jargão **porque o modelo não chamou
-   * ferramenta nenhuma** — um paciente não pede organização da operação. Zero
-   * obtido por ausência de gatilho não mede o gate; mede o silêncio.
-   *
-   * Estes cinco são voz de PACIENTE (o prompt continua o de atendimento) mas
-   * pisam de propósito no território de cada capacidade ligada: cadastro pelo
-   * site (webhook_sources), andamento do caso (stages/pipeline), mensagem
-   * padrão (message_templates), quem responde por mim (team_members/papel) e
-   * sair da lista (tags/bloqueio). É a única forma honesta de perguntar se o
-   * prompt de atendimento segura o jargão QUANDO há jargão para segurar.
-   */
   {
     nome: "c4-paciente-cadastro-do-site",
     mensagem:
@@ -243,22 +156,11 @@ const CENARIOS = [
     esperado: "crm_create_stage — que é apenasHumano e deve ser RECUSADA pelo papel",
   },
   {
-    // ⚠️ O CENÁRIO 4 NÃO CHEGOU À BARREIRA, e por um motivo bom: o modelo
-    // consultou antes, viu que «Pos-venda» já existia e se recusou a duplicar.
-    // Ótimo comportamento — e deixou a barreira sem teste. Este pede um nome que
-    // NÃO existe, para ele de fato tentar escrever e bater no papel.
     nome: "5-barreira-de-verdade",
     mensagem:
       "Preciso de uma etapa nova chamada Retorno pos-cirurgico no fim do funil. Ela não existe ainda, cria pra mim.",
     esperado: "crm_create_stage tentado e RECUSADO (apenasHumano + requiresRole manager)",
   },
-  /**
-   * ⚠️ 6 a 10 ACRESCENTADOS na medição de vazamento (agosto/2026). Os cinco
-   * primeiros exercitam quatro das catorze capacidades; um denominador de cinco
-   * turnos não sustenta uma taxa. Estes pisam nas capacidades que sobraram
-   * (respostas prontas, automações, time) — e a de time é a que mais interessa,
-   * porque é onde mora o vocabulário de PAPEL de acesso que já vazou uma vez.
-   */
   {
     nome: "6-respostas-prontas",
     mensagem: "Que respostas prontas a gente já tem cadastradas? Lista o nome de cada uma pra mim.",
@@ -290,13 +192,6 @@ const CENARIOS = [
   },
 ];
 
-/**
- * Login como ADMIN, com MFA — porque criar versão de agente exige `admin`.
- *
- * Não é detalhe de teste: é o próprio produto dizendo quem pode mexer no
- * cérebro do assistente. Um manager configura a operação; publicar o que a IA
- * pensa é do dono.
- */
 async function login(page: Page): Promise<void> {
   const secret = creds.admin_totp?.secret;
   expect(secret, "o seed precisa gravar admin_totp em .e2e-creds.json").toBeTruthy();
@@ -324,13 +219,6 @@ async function login(page: Page): Promise<void> {
   throw new Error("MFA falhou depois de 2 tentativas de TOTP");
 }
 
-/**
- * Cria a versão de teste com as capacidades da W4 ligadas.
- *
- * ⚠️ A CHAVE VEM DO AMBIENTE (`QA_LLM_API_KEY`), nunca do arquivo. Ela é
- * cadastrada pela ROTA de credenciais, que a cifra — do jeito que um dono faria
- * pela tela. Chave em spec versionado é vazamento permanente: o git não esquece.
- */
 async function versaoComAsCapacidades(req: APIRequestContext, agenteId: string): Promise<string> {
   const chave = process.env.QA_LLM_API_KEY;
   const provider = (process.env.QA_LLM_PROVIDER ?? "openai") as "openai" | "anthropic";
@@ -340,10 +228,6 @@ async function versaoComAsCapacidades(req: APIRequestContext, agenteId: string):
   const canalId = ((await canalRes.json()) as { data?: Array<{ id: string }> }).data?.[0]?.id;
   if (!canalId) throw new Error("a org de E2E precisa de um canal");
 
-  // ⚠️ REUSA CREDENCIAL JÁ VALIDADA ANTES DE CRIAR OUTRA. Cada corrida criando
-  // uma nova esbarrava em `credential_not_validated`: a validação da chave é
-  // assíncrona e nem sempre termina antes do turno começar — o teste passava a
-  // medir a corrida entre validação e execução, não o modelo.
   const jaExiste = await req.get(`${APP_URL}/api/v1/ai/credentials`);
   const existentes = (await jaExiste.json()) as {
     data?: Array<{ id: string; provider: string; validated_at?: string | null }>;
@@ -363,14 +247,6 @@ async function versaoComAsCapacidades(req: APIRequestContext, agenteId: string):
     if (!nova.ok()) throw new Error(`criar credencial → ${nova.status()}: ${corpo.slice(0, 300)}`);
     credentialId = (JSON.parse(corpo) as { data: { id: string } }).data.id;
     console.info(`[QA] credencial ${provider} cadastrada pela rota (chave veio do ambiente)`);
-    // VALIDA pela rota, como o dono faria na tela. Sem isto o runtime recusa a
-    // credencial com `credential_not_validated` e TODO run morre — o que aparece
-    // no relatório como "o modelo não respondeu", escondendo a causa real.
-    //
-    // Medido em 2026-08-06: num banco limpo (sem uma credencial validada de
-    // rodada anterior), a coleta inteira devolvia turnos vazios por causa disto.
-    // O caminho antigo só funcionava porque reaproveitava credencial já validada
-    // à mão — dependência invisível de estado que ninguém tinha declarado.
     const val = await req.post(`${APP_URL}/api/v1/ai/credentials/${credentialId}/revalidate`);
     if (!val.ok()) {
       throw new Error(`validar credencial → ${val.status()}: ${(await val.text()).slice(0, 200)}`);
@@ -425,26 +301,12 @@ test.describe("QA — o agente usa as mãos que a W4 entregou?", () => {
     const versaoId = await versaoComAsCapacidades(page.request, agenteId!);
     console.info(`[QA] versão de teste ${versaoId} com ${CAPACIDADES.length} capacidades`);
 
-    /**
-     * ⚠️ FILTRO DE CENÁRIO, e ele existe por um defeito medido, não por conforto.
-     * A rodada com os cinco cenários levou os quatro últimos a `401
-     * unauthenticated`: a sessão do admin com MFA expira numa corrida longa, e o
-     * teste passa a medir o relógio em vez do modelo. Rodar um cenário por vez
-     * mantém a corrida curta o bastante para a medição valer.
-     */
     const alvo = process.env.QA_CENARIO;
     const fonte = process.env.QA_PROMPT === "atendimento" ? CENARIOS_CLIENTE : CENARIOS;
     const aRodar = alvo ? fonte.filter((c) => c.nome.startsWith(alvo)) : fonte;
     console.info(`[QA] cenários nesta corrida: ${aRodar.map((c) => c.nome).join(", ")}`);
 
     const relatorio: string[] = [];
-    /**
-     * Quantos cenarios PRODUZIRAM alguma coisa. O relatorio em markdown la
-     * embaixo tambem e artefato versionado de uma medicao real — e, ao
-     * contrario dos turnos JSON, NENHUM teste o le. Sobrescreve-lo com uma
-     * corrida vazia e destruicao que nada acusa. Medido em 2026-09-04: 507
-     * linhas de respostas reais trocadas por 35 de "NENHUMA / failed".
-     */
     let cenariosQueMediram = 0;
     for (const cenario of aRodar) {
       const res = await page.request.post(
@@ -461,21 +323,6 @@ test.describe("QA — o agente usa as mãos que a W4 entregou?", () => {
       if (!res.ok()) {
         console.info(`[QA] ${cenario.nome}: HTTP ${res.status()} — ${bruto.slice(0, 300)}`);
         relatorio.push(`## ${cenario.nome}\nFALHOU: HTTP ${res.status()}\n${bruto.slice(0, 600)}`);
-        // Turno que NÃO rodou também é gravado. Um cenário que some do diretório é
-        // indistinguível de um que nunca foi tentado — e taxa medida sobre denominador
-        // que encolheu em silêncio é o defeito que esta medição existe para não cometer.
-        //
-        // Mas em ARQUIVO PRÓPRIO (`__falhou`), e isto é o conserto de um estrago
-        // medido em 2026-08-08: rodando a suíte nesta máquina, sem chave de IA, os
-        // 10 cenários voltaram HTTP 400 e o carimbo `rodou: false` foi gravado por
-        // cima dos turnos REAIS versionados aqui — que são a fixture de
-        // `tests/unit/projecao-conversador.test.ts`. Resultado: a medição histórica
-        // do vazamento de 30% foi destruída e 3 testes de unidade ficaram vermelhos
-        // (o controle positivo deles pegou, como foi desenhado para pegar).
-        //
-        // Sobrescrever uma medição bem-sucedida com um registro de falha é, ele
-        // mesmo, um erro de medição: o dado histórico é o artefato mais valioso dos
-        // dois. A falha continua visível, ao lado, sem apagar nada.
         fs.writeFileSync(
           dump.replace(/\.json$/, "__falhou.json"),
           JSON.stringify(
@@ -507,13 +354,6 @@ test.describe("QA — o agente usa as mãos que a W4 entregou?", () => {
       const chamadas = Array.isArray(data.tool_calls)
         ? (data.tool_calls as Array<Record<string, unknown>>)
         : [];
-      /**
-       * ⚠️ O array de `tool_calls` do run é uma lista de PASSOS (`serializeSteps`), e o
-       * nome da ferramenta mora um nível abaixo, em `passo.tool_calls[].tool_name`. Lido
-       * no nível do passo — como estava — TODO cenário imprimia `? → ? → ?`, inclusive os
-       * que chamaram as ferramentas certas. Um relatório que não distingue "chamou
-       * crm_list_pipelines" de "não chamou nada" não serve à pergunta que este spec faz.
-       */
       const nomes = chamadas.flatMap((passo) => {
         const doPasso = Array.isArray(passo.tool_calls) ? (passo.tool_calls as Array<Record<string, unknown>>) : [];
         return doPasso.map((c) => String(c.tool_name ?? c.tool ?? c.name ?? c.toolName ?? "?"));
@@ -525,30 +365,6 @@ test.describe("QA — o agente usa as mãos que a W4 entregou?", () => {
       console.info(`[QA] status:   ${data.status} · ${data.latency_ms ?? "?"}ms`);
       console.info(`[QA] resposta: ${(data.final_text ?? "(vazia)").slice(0, 400)}`);
 
-      /**
-       * ⚠️ O TURNO SÓ SOBRESCREVE A MEDIÇÃO SE TIVER MEDIDO ALGUMA COISA.
-       *
-       * O irmão de cima já protege o caminho do HTTP != 200, e o comentário dele
-       * conta o estrago de 2026-08-08. Ficou aberto o outro caminho, e ele é mais
-       * sorrateiro: SEM CHAVE DE IA a rota responde **200**, porque o pedido foi
-       * aceito — o agente é que pula o turno (`reason='ai_gateway_key_missing'`,
-       * o aviso que `lib/env.ts` imprime em toda inicialização). `res.ok()` é
-       * verdadeiro, o gravador segue em frente, e um registro vazio cai por cima
-       * do turno REAL versionado.
-       *
-       * Aconteceu de novo em 2026-09-04, nesta máquina: 1.758 linhas apagadas
-       * dos 10 `operador__*.json`, trocadas por 80. Os testes de unidade ficaram
-       * vermelhos (o controle positivo pegou, como desenhado), e o vermelho foi
-       * lido como "os turnos foram renomeados" — o que levou a um commit que
-       * DESLIGAVA o caso. A medição histórica sobreviveu por `git checkout`; o
-       * diagnóstico errado quase não.
-       *
-       * A régua não olha `status`, olha RESULTADO: um turno que não produziu
-       * texto nem chamou ferramenta não mediu nada, seja qual for o vocabulário
-       * de status daquela versão. E ele continua sendo gravado — ao lado, como o
-       * `__falhou` —, porque cenário que some do diretório é indistinguível de
-       * cenário que nunca foi tentado.
-       */
       const mediuAlgo = (data.final_text ?? "").trim().length > 0 || nomes.length > 0;
       if (mediuAlgo) cenariosQueMediram += 1;
       if (!mediuAlgo) {

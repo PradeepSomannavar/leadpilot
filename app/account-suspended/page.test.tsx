@@ -196,9 +196,6 @@ describe("/account-suspended: o hub de quem está numa empresa suspensa", () => 
     await expect(montar("../admin")).rejects.toThrow(/^NEXT_REDIRECT:\/app$/);
   });
 
-  // Review Focus 2: o layout de /app manda para cá se QUALQUER das duas réguas
-  // (sessão ou leitura do banco) diz parada; o hub só devolve para /app quando
-  // AS DUAS dizem que opera. Sem isso, a divergência vira laço de 307.
   it.each([
     ["sessão diz parada, banco diz ativa", "suspended", "active"],
     ["sessão diz ativa, banco diz parada", "active", "suspended"],

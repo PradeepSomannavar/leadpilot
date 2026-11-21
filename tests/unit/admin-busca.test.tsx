@@ -1,20 +1,3 @@
-/**
- * A BUSCA (⌘K) DO PAINEL DO ADMINISTRADOR.
- *
- * O app do tenant tinha busca no topo desde sempre; o painel do administrador
- * não tinha nenhuma — 20 telas alcançáveis só por rolagem e reconhecimento
- * visual na sidebar, sendo onze delas configuração de instalação que a pessoa
- * abre de mês em mês (Marca, Credenciais, SMTP, Módulos…).
- *
- * O que este arquivo prova, e não só descreve:
- *   1. abre pelo atalho e mostra o catálogo sem digitar nada;
- *   2. acha por INTENÇÃO, não só pelo nome da tela ("smtp" → E-mail);
- *   3. ignora acento ("modulos" → Módulos);
- *   4. acha pelo nome que a pessoa conhece, não pelo rótulo interno
- *      ("chave" → Credenciais);
- *   5. respeita módulo desligado (Cobrança não aparece sem a chave `cobranca`);
- *   6. Enter navega para o destino destacado.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -54,9 +37,6 @@ function abrir(modulosLigados: readonly ("cobranca")[] = []) {
 describe("busca do painel do administrador", () => {
   it("sem digitar nada, mostra o catálogo inteiro (as telas do menu)", () => {
     abrir();
-    // Conta a partir da lista do menu, não de um número colado: tela nova de
-    // admin entra em ADMIN_DESTINATIONS (a completude cobra) e não pode
-    // reprovar este caso. Cobrança é condicional e fica de fora sem módulo.
     expect(screen.getAllByRole("option").length).toBe(destinosDoAdmin([]).length);
     expect(screen.getByRole("option", { name: /Dashboard/ })).toBeTruthy();
     expect(screen.getByRole("option", { name: /Modules/ })).toBeTruthy();
@@ -129,15 +109,6 @@ describe("busca do painel do administrador", () => {
 });
 
 describe("a casca do painel monta a busca", () => {
-  /**
-   * O elo que os casos acima NÃO guardam: eles montam a paleta direto, então
-   * apagar `<BuscaDoAdmin />` de `AdminShell.tsx` os deixaria todos verdes — e a
-   * busca sumiria da tela sem ninguém acusar. É a mesma classe de defeito que a
-   * casca já documentou sobre si mesma ("quem monta a casca é o layout").
-   *
-   * Sabotagem que confirma a guarda: trocar o `<BuscaDoAdmin />` do header por
-   * um `<span />` deixa este caso vermelho e os outros oito verdes.
-   */
   it("o botão de busca existe na barra do topo do painel", () => {
     render(
       <ThemeProvider>

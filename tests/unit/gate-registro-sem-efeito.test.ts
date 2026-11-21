@@ -9,23 +9,6 @@ import {
   type EfeitoDasEscrituras,
 } from "@/lib/ai/runtime/efeito-das-escritas";
 
-/**
- * O GATE de "já registrei seu interesse" SEM o registro existir (issue #3333).
- *
- * O defeito foi medido numa imobiliária montada do zero no ambiente de teste: o agente mostra
- * os imóveis, o cliente diz "tenho interesse nesse", e o agente responde que registrou sem
- * chamar `crm_create_lead`. Com `gpt-5.6-luna`: 4 tentativas, 3 configurações de prompt, e em
- * TODAS o texto afirmou o registro sem a ferramenta. O ensino no prompt reduz o erro; não é
- * garantia — depende do modelo.
- *
- * A prova é nos DOIS sentidos, e é o que este arquivo trava:
- *   (a) registro SEM efeito → a fala NÃO sai afirmando "já registrei";
- *   (b) registro COM efeito → a MESMA fala continua saindo.
- *
- * `baseCtx` é próprio deste arquivo — mesma decisão de `gate-agenda-stall.test.ts` (sem
- * fixture compartilhada de `GateContext`, para um gate não herdar o contexto calibrado para
- * outro).
- */
 function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   return {
     now: new Date("2026-10-26T12:00:00Z"),
@@ -149,14 +132,6 @@ describe("registroSemEfeitoGate — a fala só afirma o que existe", () => {
   });
 });
 
-/**
- * ─── CONTROLE NEGATIVO: a fala honesta e a fala que trata de outra coisa ─────
- *
- * Veto é bloqueio de envio. Estes casos têm de PASSAR com o agente armado e sem registro
- * nenhum no turno — e o primeiro deles é a PRÓPRIA correção que o veto pede (negar o registro
- * em vez de afirmá-lo). Um detector que casasse o verbo ignorando a negação vetaria a saída do
- * seu próprio ensino, em loop.
- */
 describe("registroSemEfeitoGate — o que NÃO é afirmação de registro", () => {
   const NAO_AFIRMA = [
     "Ainda não registrei seu interesse — vou passar para a equipe e te confirmo.",

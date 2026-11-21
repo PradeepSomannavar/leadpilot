@@ -1,9 +1,3 @@
-/**
- * O GET do rascunho de resposta lê as sugestões pelo helper
- * `listarSugestoesDaConversa`, com a organização de quem pediu e a conversa
- * conferida nessa organização. Aqui prova-se a LIGAÇÃO: a rota chama o helper
- * com esses três argumentos e não consulta quando a conversa é de outra org.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

@@ -175,9 +175,6 @@ describe("#3062 — o item SEM conversa abre o quadro do funil JÁ com o negóci
   });
 
   it("no celular, sem ação nenhuma a faixa de ações some em vez de sobrar vazia", async () => {
-    // A seta é `max-md:hidden`: sem "Assumir" nem compromisso a faixa não tem
-    // nada visível no celular, e com `max-md:pb-3` ela somava 12px vazios. O
-    // jsdom não calcula layout, então o teste cobra a CLASSE.
     vi.mocked(useAtRiskLeads).mockReturnValue({
       data: { ...BASE, items: [SEM_CONVERSA], total: 1 },
       isLoading: false,

@@ -1,21 +1,3 @@
-/**
- * A TRAVA DA VERSÃO PUBLICADA COBRE `proposal_ai_draft_enabled` E `inbound_debounce_ms`
- * (migration 0503, issue #2003, PR #2013 de @webtecnica).
- *
- * O teste unitário do PR lê o TEXTO da última definição do trigger no
- * baseline. Este cobra o mesmo no Postgres, com o baseline aplicado, nos dois
- * sentidos que o texto não alcança:
- *
- *  1. editar qualquer uma das duas colunas numa versão PUBLICADA é recusado,
- *     e o valor gravado não muda;
- *  2. o caminho certo — rascunho novo com o valor novo, publicado pela
- *     `fn_publish_ai_agent_version` — continua funcionando: o trigger não
- *     pode travar a troca de STATUS (a anterior vira `superseded`).
- *
- * Os valores do UPDATE são diferentes do default de propósito (default de
- * `proposal_ai_draft_enabled` é TRUE; de `inbound_debounce_ms`, NULL): um
- * UPDATE para o mesmo valor passa pelo `is distinct from` e mediria nada.
- */
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";

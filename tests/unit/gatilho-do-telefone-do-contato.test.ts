@@ -1,29 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * #2812 (SEGUNDA METADE) — O GATILHO `contact.phone_added` E A ORDEM DOS EFEITOS.
- *
- * O que este arquivo prova, e por quê:
- *
- *  1. DOIS SENTIDOS da transição. A ficha que estava SEM número e ganha um emite
- *     `contact.phone_added` UMA vez; quem JÁ tinha número (troca) e quem PERDE o
- *     número não emitem nada. Sem o segundo lado, um evento disparado em toda
- *     edição de ficha encheria a fila de automação com o que não aconteceu — e
- *     passaria no teste do primeiro lado.
- *  2. A ORDEM. O evento sai DEPOIS do UPDATE que grava o número. A regra que ele
- *     dispara lê a ficha para decidir, e `checarGuardasDeContato` mata com
- *     `no_phone` (SEM nova tentativa) quem chega sem número: emitir antes da
- *     gravação entrega à regra um contato ainda vazio, e o defeito é MUDO — a
- *     regra some sem erro, sem log e sem run.
- *  3. A REGRESSÃO do caminho antigo: contato SEM telefone continua `no_phone`, e
- *     a linha DEPOIS da gravação passa a guarda (é o que a regra do gatilho novo
- *     enxerga).
- *
- * Por que aqui e não num invariante de banco: é a lógica de DECISÃO do handler
- * (o que ele manda emitir, e em que ordem), exercitável com um client de mentira
- * — o mesmo molde de `tests/unit/contato-audit-from-to.test.ts`.
- */
-
 const auditSpy = vi.fn(async (_e: unknown) => undefined);
 vi.mock("@/lib/audit", () => ({
   audit: auditSpy,
@@ -56,19 +32,11 @@ const USUARIO = "c05e7a00-0000-4000-8000-0000000000a1";
 /** O contato como ele está no banco ANTES do PATCH. */
 let estadoAtual: Record<string, unknown>;
 
-/**
- * Client de mentira, do tamanho exato do que `patchContactHandler` usa: um SELECT
- * de pré-condição, um UPDATE com retorno, e `rpc` para o `contact.updated`.
- * `createAdminClient()` é o outro client (o `contact.phone_added`), mockado acima.
- */
 function clienteFalso(): unknown {
   return {
     from: (tabela: string) => ({
       select: () => {
         if (tabela === "contact_phones") {
-          // A recusa de apagar o principal (`primary_phone_has_extras`) consulta os
-          // extras antes do UPDATE. Este teste não tem extra: a lista vem vazia, e
-          // o PATCH segue como antes.
           const chainExtras = {
             eq: () => chainExtras,
             limit: async () => ({ data: [], error: null }),

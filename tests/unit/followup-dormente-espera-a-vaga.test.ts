@@ -1,39 +1,3 @@
-/**
- * A INSCRIÇÃO DORMENTE QUE ACORDA COM A VAGA TOMADA ADIA — E VOLTA.
- *
- * ## O defeito, medido numa instalação real (19–20/10/2026)
- *
- * 1. O fluxo A inscreve o contato e chega a uma espera `fixed` com
- *    `immune_to_reply` — a inscrição vai para `dormente`, que por construção NÃO
- *    ocupa a vaga de `idx_followup_enrollments_one_live`.
- * 2. 43 min depois a etapa muda e o fluxo B inscreve o mesmo contato. Correto:
- *    a vaga estava livre.
- * 3. No dia seguinte A acorda; o `advance` grava `status: 'active'`, o índice
- *    recusa (23505), o motor tratava como falha comum, repetia com backoff e
- *    marcava `dead` com o aviso de INCIDENTE "Um fluxo de follow-up parou de
- *    tentar … duplicate key" na Central. O contato estava bem servido por B.
- *
- * ## O que fica preso aqui
- *
- * - a dormente ADIA: continua `dormente`, volta a tentar em 1 h, sem gastar
- *   tentativa, sem mexer no `last_error` e sem item na Central;
- * - a trilha registra a espera UMA vez (a chave é a trava) e o `desde` dela é
- *   o COMEÇO da espera, não a hora do último adiamento;
- * - depois de adiar, com a vaga livre, a MESMA inscrição retoma e avança — sem
- *   repetir o evento de avanço;
- * - duas dormentes do mesmo contato no mesmo tick: uma avança, a outra adia, e
- *   nenhuma vira `cancelled` nem `dead`;
- * - depois de 7 dias esperando, a inscrição desiste COM aviso na Central;
- * - a MESMA recusa numa inscrição que já estava viva continua falha (é corrida);
- * - só o 23505 do índice de vaga vira o erro tipado.
- *
- * ## O que NÃO prova
- *
- * Nada com Postgres real: que o `fn_followup_patch` devolve o 23505 com o nome
- * do índice na mensagem foi medido no `last_error` gravado em produção, e o
- * limite de 7 dias é medido no relógio do motor — o banco só guarda a data do
- * próximo adiamento.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
@@ -106,10 +70,6 @@ function inscricaoDe(id: string, status: EnrollmentRow["status"], maxAttempts: n
   };
 }
 
-/**
- * O dublê do `AdminClient`, com o relógio e a vaga do contato no controle do
- * teste — é o que permite medir a espera que passa.
- */
 function loja(opts: {
   /** O status com que a inscrição DORME. */
   status?: EnrollmentRow["status"];

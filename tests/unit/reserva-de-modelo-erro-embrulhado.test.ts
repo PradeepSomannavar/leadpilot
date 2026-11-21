@@ -1,16 +1,3 @@
-/**
- * A reserva de modelo com o erro do jeito que o AI SDK REALMENTE lança (#4600).
- *
- * A prova de tela do #4617 mostrou o furo que os testes unitários não pegavam.
- * O `generateText` tenta de novo sozinho as falhas retentáveis (429 e 5xx) e, ao
- * desistir, lança `RetryError`, que não tem `statusCode`: o status fica em
- * `lastError`. Os testes jogavam um `APICallError` cru e passavam. No caminho
- * real, `normalizarErro` lia `null`, a reserva nunca assumia na cota nem no
- * provedor fora, e o cliente ficava sem resposta.
- *
- * Aqui o erro é montado com as classes do próprio SDK, embrulhado como ele
- * embrulha.
- */
 import { describe, expect, it } from "vitest";
 import { APICallError, RetryError } from "ai";
 

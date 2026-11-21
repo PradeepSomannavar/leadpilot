@@ -94,14 +94,6 @@ describe("decidirElegibilidade — gate 'open' (comportamento de hoje)", () => {
     expect(d.motivo).toBe("conversa_de_humano");
   });
 
-  /**
-   * O MODO EXPLÍCITO POR CONVERSA (#3967) — a IA responde SEM soltar o dono.
-   *
-   * O dono humano é veto absoluto desde a 0032, e a única volta era
-   * `devolverAtendimentoAoAgente`, que faz `release`: a conversa sai da carteira
-   * de quem estava atendendo. O modo é o estado que desliga SÓ esse veto, na
-   * conversa em que alguém o ligou, e nada mais.
-   */
   describe("modo 'IA com o dono'", () => {
     it("dono humano + modo LIGADO → a IA responde; o dono continua o mesmo", () => {
       const d = decidirElegibilidade({ ...base, modo: "open", assigneeKind: "user", iaComDono: true });
@@ -445,14 +437,6 @@ describe("#2353 · contato interno não é atendido pela IA", () => {
   });
 });
 
-/**
- * #3974 — A OPÇÃO DO FLUXO NÃO ACORDA A IA.
- *
- * O follow-up de etapa ganhou, por fluxo, a opção de sair mesmo com a conversa
- * atribuída a uma pessoa. Ela vale para o follow-up PROGRAMADO; o turno da IA
- * responde pela MESMA régua de antes. Estes casos são a trava disso: com dono
- * (e calado ou não), a elegibilidade continua negando.
- */
 describe("#3974 — conversa com dono: a IA continua barrada", () => {
   it("dono + silêncio infinito (assumir/atribuir) → conversa_silenciada", () => {
     const d = decidirElegibilidade({

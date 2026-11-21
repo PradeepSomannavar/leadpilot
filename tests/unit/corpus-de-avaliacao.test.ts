@@ -18,13 +18,6 @@ import {
 } from "@/scripts/lib/corpus-de-avaliacao";
 import { abertura, pedidosDoFechamento } from "@/scripts/lib/pedidos-de-avaliacao";
 
-/**
- * O corpus das avaliações C, F5 e G cobre o que põe cada mudança em risco, nos
- * tamanhos que os desenhos pedem — e cada sonda acerta a própria resposta de
- * referência e erra a resposta errada. Uma sonda que reprova a resposta certa
- * mediria o ruído da lista, não o formato do histórico.
- */
-
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe("tamanhos e identidade", () => {

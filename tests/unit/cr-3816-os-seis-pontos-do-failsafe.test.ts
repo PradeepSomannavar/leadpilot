@@ -12,37 +12,6 @@ import { montarResumoDoCaso } from "@/lib/escalacao/resumo-do-caso";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 
-/**
- * #3816 — OS SEIS PONTOS DO CR DO MANTENEDOR, UM `describe` POR PONTO.
- *
- * O PR #3816 fechou o #3725 (o fail-safe abria caso humano para quem só tinha
- * respondido "Não"). A revisão de 31/10 e o adendo de 02/11 aprovaram a direção
- * e pediram seis ajustes, todos decididos pelo Marcos no comentário
- * 6590316676 — este arquivo é a régua deles, item por item:
- *
- *   1. `soRetornoDeHumano` é destino válido de follow-up nos DOIS lugares: na
- *      condição do ramo do retorno (que roda com casos LIGADOS e DESLIGADOS) e
- *      no `return pass` por `agendadoNesteTurno`. Sem isso a razão nova manda o
- *      modelo chamar `schedule_followup`, ele chama, e o gate veta igual.
- *   2. A régua do fail-safe é a da issue: só deixa de abrir caso quando NENHUMA
- *      mensagem do cliente na demanda atual tem sinal de pessoa. Uma só basta.
- *   3. `atender`, `assumir` e `entrar em contato` são o vocabulário REAL do
- *      operador e contam como sinal de pessoa do lado da AÇÃO (é passagem, não
- *      promessa de retorno).
- *   4. O resumo leva a fala MAIS RECENTE do cliente primeiro e o motivo da
- *      abertura em seguida — o corte de 160 caracteres do aviso da equipe não
- *      pode mais comer justamente a última fala. O extrato completo continua no
- *      mesmo campo, para a Central.
- *   5. A frase própria do aviso entra no schema do PATCH (hoje ela é DESCARTADA
- *      e só se configura direto no banco) e na tela; a tela tem teste próprio,
- *      ao lado do componente.
- *   6. O caso novo do #3856: "Nossa equipe vai te responder em breve." cai no
- *      `if (!ctx.casesEnabled) return { pass: true }` e sai SEM nada agendado.
- *      Conserto em duas partes — padrão que case o texto real em
- *      `retorno-do-assistente.ts` E o ramo do retorno aceitando a família de
- *      retorno do léxico humano. Medido nos DOIS estados de `casesEnabled`.
- */
-
 function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   return {
     now: new Date("2026-11-02T12:00:00Z"),

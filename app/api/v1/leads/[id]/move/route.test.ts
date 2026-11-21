@@ -29,12 +29,6 @@ const DEPOIS_DO_MOVE = "2026-09-15T12:00:01.000Z";
 /** O `updated_at` depois que a atividade, pelo gatilho de `last_activity_at`, escreve no lead de novo. */
 const DEPOIS_DA_ATIVIDADE = "2026-09-15T12:00:01.500Z";
 
-/**
- * Banco falso com a cascata real: gravar a atividade (`crm_lead_activities`)
- * dispara `trg_update_last_activity_at`, que escreve em `crm_leads` e troca o
- * `updated_at` de novo. Quem relê o lead antes da atividade devolve um valor
- * que já não vale — e o próximo arrastar do mesmo card cai na OCC (issue #916).
- */
 function bancoFalso(
   settingsDoFunil: unknown = null,
   stageExtra: Record<string, unknown> = {},
@@ -149,12 +143,6 @@ describe("POST /api/v1/leads/[id]/move", () => {
     expect(corpo.data.updated_at).toBe(DEPOIS_DA_ATIVIDADE);
   });
 
-  // ── CAMPOS OBRIGATÓRIOS (issue #1536) ──────────────────────────────────────
-  //
-  // O caminho 1 dos SEIS da issue (arrasto no quadro). A promessa testada: a
-  // recusa é 422 com `details.faltando` ANTES de qualquer escrita, e o reenvio
-  // com `custom_fields` passa na MESMA régua e grava etapa + campos num
-  // UPDATE só — a janela entre dois writes é o defeito da #917.
   const CAMPOS_EXIGIDOS = {
     fields: [
       {
@@ -234,15 +222,6 @@ describe("POST /api/v1/leads/[id]/move", () => {
     expect(response.status).toBe(200);
   });
 
-  // ── A MESMA ETAPA PASSA (CR do mantenedor) ──────────────────────────────────
-  //
-  // O card já está NA coluna exigente: arrastar dentro dela é REORDENAÇÃO, não
-  // entrada. Sem a comparação destino × `lead.stage_id`, a régua respondia 422
-  // e o card ficava preso na própria coluna — ninguém conseguia mudar a posição
-  // de um card num funil que exige campo. Os dois casos abaixo partem do lead em
-  // STAGE_A e mandam STAGE_A de volta; um deles com a exigência declarada na
-  // etapa, o outro com `won_reason_required`, que é o que prendia TODO card
-  // antigo da coluna Ganho (`won_reason` nasce `null`).
   it("mesma etapa passa: reordenar dentro da coluna que exige campo não cai na régua", async () => {
     const exigenteNaOrigem = {
       fields: [
@@ -308,13 +287,6 @@ describe("POST /api/v1/leads/[id]/move", () => {
   });
 });
 
-// ── A RETOMADA COMO NOVO NEGÓCIO (issue #1538) ────────────────────────────────
-//
-// O arrasto é o caminho QUATRO dos quatro (os outros três passam pelo
-// `moveLeadHandler`, que faz a mesma pergunta com a MESMA função). Aqui se mede
-// que a recusa existe, que ela devolve o código combinado com a tela e — o que
-// separa regra de enfeite — que o MESMO cenário num funil `mesmo_registro`
-// continua reabrindo como sempre.
 describe("POST /move num funil que retoma como novo negócio", () => {
   it("encerrado → etapa aberta devolve 409 reabertura_cria_novo e NÃO mexe no card", async () => {
     const falso = bancoFalso({ reabertura: "novo_negocio" }, {}, "lost");

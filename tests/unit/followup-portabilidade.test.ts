@@ -1,10 +1,3 @@
-/**
- * Exportar/importar fluxo — as regras PURAS de `lib/followup/portabilidade.ts`.
- *
- * O que está sendo provado: o arquivo exportado volta pela importação sem perda
- * (ida e volta), e cada id de outra conta é mantido, remapeado pelo nome ou
- * esvaziado — nunca "chutado" quando o nome é ambíguo.
- */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

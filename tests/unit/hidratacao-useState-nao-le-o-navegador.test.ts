@@ -4,52 +4,9 @@ import { join, posix } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-/**
- * NENHUM `useState` DECIDE O PRIMEIRO RENDER LENDO O NAVEGADOR.
- *
- * ─── A classe, e a segunda instância viva (issue #690) ──────────────────────
- *
- * O inicializador de `useState` roda de novo na HIDRATAÇÃO — que é a primeira
- * renderização do cliente, a mesma que o React compara contra o HTML que o
- * servidor mandou. Uma função que decide a fonte por `typeof window ===
- * "undefined"` devolve o padrão no servidor e o valor real no cliente, e a
- * diferença aparece nessa comparação como hydration mismatch.
- *
- * O PR #666 consertou a instância do seletor de tema (`lib/theme.tsx`) e a
- * deixou viva em `app/app/settings/notifications/_client.tsx`, que inicializava
- * com `useState<NotifyPrefs>(() => lerPrefs())`. Não é hipótese: `lerPrefs()`
- * alcança `window.localStorage` dois níveis abaixo, em `prefsPadrao()`, então
- * o valor vai para dez `Switch` e para o `data-testid` que
- * `canalLigado("message", "push")` alimentava durante o render.
- *
- * ─── Por que a sonda segue chamada, e não só olha a expressão ───────────────
- *
- * Uma sonda que só procurasse `window` DENTRO do inicializador não pegaria o
- * defeito real: ali dentro só existe `lerPrefs()`. O texto da issue é explícito
- * — *"nenhuma guarda reprova useState que lê o navegador no inicializador"* — e
- * o que lê o navegador é a função CHAMADA. Por isso esta sonda resolve o
- * identificador: função local do mesmo arquivo, ou `import` de um módulo do
- * repositório, seguido transitivamente (com conjunto de visitados, para ciclo
- * não travar a suíte).
- *
- * ─── O que ela NÃO é ────────────────────────────────────────────────────────
- *
- * Ela não julga `new Date()` nem qualquer outra fonte de não-determinismo: a
- * classe aqui é "lê o navegador", e alargar isso para "qualquer coisa que mude
- * entre servidor e cliente" reprovaria meia dúzia de relógios de tela que já
- * existem e não são este defeito.
- *
- * Controles nas duas direções, no fim do arquivo: `hooks/ai/useDebugToggle.ts`
- * é o padrão CORRETO (inicializador determinístico, leitura no `useEffect`) e
- * precisa passar; um inicializador que chama `lerPrefs` precisa reprovar.
- */
 const RAIZ = join(__dirname, "..", "..");
 const DIRS = ["app", "components", "lib", "hooks"];
 
-/**
- * Globais que só existem no navegador. Uma leitura a qualquer um deles no
- * caminho do inicializador é a classe do defeito.
- */
 const GLOBAIS_DO_NAVEGADOR = new Set([
   "window",
   "document",
@@ -108,12 +65,6 @@ function resolverModulo(especificador: string, deArquivo: string, fontes: Map<st
 
 type Indice = (rel: string) => { funcoes: Map<string, ts.Node>; imports: Map<string, string> } | undefined;
 
-/**
- * O arquivo sob varredura pode não estar no mapa — os controles abaixo passam
- * uma fonte de fixture. Sem esta camada, `useState(() => ler())` com `ler` no
- * MESMO arquivo não resolveria, e o controle positivo passaria com a sonda
- * quebrada, que é o pior resultado possível para uma guarda.
- */
 type Busca = {
   funcoes: (arquivo: string) => Map<string, ts.Node> | undefined;
   imports: (arquivo: string) => Map<string, string> | undefined;
@@ -187,10 +138,6 @@ function buscaCom(fontes: Map<string, string>, nomeDoArquivo: string, fonte: str
   };
 }
 
-/**
- * Nomes de globais do navegador alcançáveis a partir de `no`, seguindo
- * chamadas a funções locais e a funções importadas de módulos do repositório.
- */
 function globaisAlcancados(no: ts.Node, busca: Busca, arquivo: string, visitados: Set<string>): Set<string> {
   const achados = new Set<string>();
   const visitar = (n: ts.Node, deArquivo: string): void => {
@@ -225,14 +172,6 @@ function globaisAlcancados(no: ts.Node, busca: Busca, arquivo: string, visitados
   return achados;
 }
 
-/**
- * Linhas (1-based) das chamadas a `useState` cujo inicializador — o primeiro
- * argumento, quando é função — alcança um global do navegador.
- *
- * Ancorado no AST e não em regex: a prosa deste repositório cita `useState` e
- * `window` o tempo todo, inclusive nos comentários que explicam este defeito, e
- * um regex reprovaria o arquivo por ele falar de si mesmo.
- */
 export function inicializadoresQueLeemONavegador(
   fonte: string,
   nomeDoArquivo: string,
@@ -272,13 +211,6 @@ describe("o inicializador de useState não lê o navegador", () => {
     expect(fontes.has("lib/notifications/prefs.ts")).toBe(true);
   });
 
-  // CUSTO: este caso varre o repositório inteiro, e o tempo dele crescia com o
-  // código, não com o defeito — sob a suíte inteira chegou a 16 s e estourou o
-  // `testTimeout` global de 15 s sem vermelho de verdade (medição de
-  // @FabioMundoDigital no PR #2792). A causa era parsear cada arquivo três
-  // vezes. Agora só o arquivo que contém `useState` é examinado, e o índice só
-  // parseia o que a busca alcança: 7,1 s → 1,3 s no mesmo Mac. Não suba o teto
-  // deste caso — se ele voltar a ficar lento, a varredura regrediu.
   it("nenhum arquivo de `app|components|lib|hooks` tem inicializador que lê o navegador", () => {
     const violacoes: string[] = [];
     for (const [rel, fonte] of fontes) {
@@ -297,9 +229,6 @@ describe("o inicializador de useState não lê o navegador", () => {
   });
 
   it("CONTROLE POSITIVO: a sonda reprova o padrão do defeito, inclusive através de um import", () => {
-    // `lerPrefs()` mora em outro módulo e só lá dentro toca `window`. Se a
-    // sonda não seguisse o import, este caso passaria — e o defeito real
-    // (issue #690) teria passado com ele.
     const fonte = [
       '"use client";',
       'import { useState } from "react";',
@@ -313,10 +242,6 @@ describe("o inicializador de useState não lê o navegador", () => {
   });
 
   it("CONTROLE NEGATIVO: o padrão correto do repositório passa", () => {
-    // `hooks/ai/useDebugToggle.ts` é o controle que a própria issue cita:
-    // inicializador determinístico (`defaultFor(role)`), leitura do navegador
-    // dentro do `useEffect`. Também serve de guarda contra a sonda alargar
-    // para "qualquer função chamada" e reprovar o repositório inteiro.
     const rel = "hooks/ai/useDebugToggle.ts";
     expect(inicializadoresQueLeemONavegador(fontes.get(rel)!, rel, fontes)).toEqual([]);
   });

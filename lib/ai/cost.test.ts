@@ -1,16 +1,3 @@
-/**
- * #4123 — o degrau do Claude Haiku 5.5 na rota LEGADA de custo
- * (`lib/ai/cost.ts`, a que grava `llm_calls.cost_cents` pelo `ai_pricing` e pelo
- * catálogo).
- *
- * A regra é uma só, em `lib/ai/custo-escalonado.ts`, e é a MESMA que o runtime
- * nativo aplica (`computeCostCents`, `lib/ai/runtime/cost.ts`). Este teste prova
- * as duas coisas que a divergência quebraria em silêncio:
- *
- *   1. a rota legada aplica o degrau (o custo estimado do painel é somado daqui);
- *   2. as duas rotas devolvem o MESMO número para o mesmo uso — se alguém
- *      copiar a regra para um dos lados, esta igualdade cai.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -33,11 +20,6 @@ interface ConsultaFalsa {
   then: (resolve: (valor: { data: unknown[]; error: null }) => unknown) => unknown;
 }
 
-/**
- * Cliente falso: as duas consultas de preço (a tabela `ai_pricing` e o catálogo
- * `ai_models`) devolvem o que estiver no mapa e todo encadeamento devolve a si
- * mesmo — é assim que o PostgREST se comporta para quem só espera o resultado.
- */
 function adminFalso(tabelas: Record<string, unknown[]>) {
   return {
     from: (tabela: string): ConsultaFalsa => {

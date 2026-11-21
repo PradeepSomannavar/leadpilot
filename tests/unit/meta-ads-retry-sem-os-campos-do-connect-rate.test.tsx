@@ -1,30 +1,3 @@
-/**
- * A REPETIÇÃO QUE SALVA A TELA QUANDO A PLATAFORMA RECUSA UM CAMPO NOVO.
- *
- * Na v22.0, um nome inválido em `fields` devolve erro 100 e derruba a resposta
- * INTEIRA — já aconteceu nesta rota com `video_3_sec_watched_actions` (achado 2
- * do cabeçalho de `insights.ts`). O payload de insights alimenta TODAS as
- * colunas da tabela, então o desfecho é a tela toda cair, sem nada que quem
- * opera possa fazer.
- *
- * O Connect rate (#920) acrescentou dois nomes. O contrato que este arquivo
- * trava: recusa por CAMPO INVÁLIDO ⇒ UMA repetição da mesma leitura sem os dois
- * nomes novos ⇒ a tabela carrega, a coluna fica "—" e a RECUSA DEIXA RASTRO:
- * log com o motivo cru da plataforma e ressalva visível na célula.
- *
- * O dublê é o instrumento, e o fail-first é explícito: sem a repetição, a
- * primeira resposta (erro 100) já encerra a leitura e não existe linha nenhuma
- * para a tela desenhar. Com ela, o segundo pedido não carrega `actions` nem
- * `inline_link_clicks` e a linha aparece — com "—" na décima primeira célula.
- *
- * A repetição também não pode ser SILENCIOSA: ela fecha a AÇÃO (a tela não
- * morre) e ABRE a informação — o motivo cru que a plataforma devolveu vai para
- * o log no momento da recusa, e a leitura carrega uma ressalva que a tabela
- * mostra no hover do "—". Sem os dois, número ausente e zero ficam idênticos na
- * tela, e aí a repetição troca um erro visível por um erro invisível.
- *
- * Sem Graph, sem token: tudo o que a plataforma diria está no dublê.
- */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -148,9 +121,6 @@ describe("campo inválido na leitura de insights: repetição sem os dois nomes 
 
     if (!leitura.ok) throw new Error(`esperava leitura verde, veio ${leitura.falha}`);
 
-    // O RASTRO da recusa — é ele que separa esta repetição de um silêncio: o
-    // motivo CRU da plataforma vai para o log no momento em que ela acontece, e
-    // é o que distingue "campo removido nesta versão" de "conta sem permissão".
     expect(log).toHaveBeenCalledWith(
       expect.stringContaining("repetindo sem os campos do Connect rate"),
       expect.objectContaining({ contexto: "insights", detalhe: "Invalid parameter" }),

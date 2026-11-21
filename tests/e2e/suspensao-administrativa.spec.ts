@@ -1,31 +1,3 @@
-/**
- * E2E: a suspensão que suspende, pela tela (PR 1 da cobrança do revendedor).
- *
- * Spec: `docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`,
- * §1.3, §4, §9 ("Suspenso") e §14 (PR 1). Sem chave de cobrança e sem plano:
- * é a suspensão ADMINISTRATIVA, que já existia e só tirava a pessoa da tela.
- *
- * Um caso só, porque cada passo depende do estado do anterior:
- *   1. quem só tem leitura clica em Suspender: 403 `forbidden_scope`, o erro na
- *      tela, e a empresa segue ativa;
- *   2. o dono suspende B pela tela. Job pendente e mensagem na fila viram `failed`,
- *      e o gate de elegibilidade (pelo PostgREST real) passa a negar;
- *   3. a admin de B cai no hub, abre um pedido de LGPD ali mesmo e vê a volta para C;
- *   4. `/app/inbox` volta para o hub, o token `dsk_` de B responde 403, e a volta
- *      para C, clicada, leva ao inbox de C;
- *   5. a captação por `webhooks/in/[token]` é GRAVADA, e nada responde:
- *      nenhuma `llm_calls`, nenhuma mensagem de saída;
- *   6. a atendente de B lê "Avise o administrador", sem LGPD, e "Sair" encerra a sessão;
- *   7. o dono reativa. Nada sai em rajada, e a Central mostra o item de revisão.
- *
- * Self-contida: orgs, pessoas, token, fonte e pedido de LGPD nascem pelo
- * service role com sufixo próprio e morrem no `finally`.
- *
- * NÃO prova a IA calada com um agente publicado de verdade: B não tem agente,
- * então "zero llm_calls" também valeria sem o conserto. Quem prova o veto é
- * `lib/ai/elegibilidade/gate.test.ts`, `tests/invariants/org-suspensa.test.ts`
- * e o controle do gate pelo PostgREST no passo 2.
- */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
@@ -169,9 +141,6 @@ test("suspender cala B pela tela; o hub atende quem ficou; reativar não solta r
         organizationId: orgB, conversationId: conversa, agora: new Date(), ttlMs: 86_400_000,
       });
 
-    // Controles positivos contra o PostgREST REAL (Review Focus 4): com B ativa,
-    // o token funciona e o gate não nega por org. Sem isto, o 403 e o veto lá
-    // embaixo não mediriam nada — um embed errado daria os dois sozinho.
     const antes = await request.get("/api/v1/contacts", comToken);
     expect(antes.status(), await antes.text()).toBe(200);
     expect((await gateDeB())?.motivo).not.toBe("org_nao_operante");
@@ -253,9 +222,6 @@ test("suspender cala B pela tela; o hub atende quem ficou; reativar não solta r
     const leadId = ((await captura.json()) as { data: { lead_id: string } }).data.lead_id;
     const lead = await db.from("crm_leads").select("organization_id").eq("id", leadId).single();
     expect(lead.data?.organization_id).toBe(orgB);
-    // A mensagem de WhatsApp que chega enquanto B está suspensa, pelo mesmo
-    // marcador que a ingestão grava (`fn_mark_conversation_message`). É ela que
-    // a reativação conta para o item de revisão.
     const marca = await db.rpc("fn_mark_conversation_message", {
       p_conv: conversa, p_direction: "inbound", p_preview: "Oi, tem alguém aí?", p_at: new Date().toISOString(),
     });

@@ -1,13 +1,3 @@
-/**
- * `send_message` com `produto_codigo` manda a foto do catálogo PELA CADEIA
- * `before_send` (ideia de @vgamkt, #1130; migration 0390).
- *
- * A lógica mora em `agent/fotos-do-produto.ts` e é testada lá, por
- * comportamento. O que este arquivo prende é a FIAÇÃO dentro do `execute`, que é
- * uma closure do turno sem ponto de injeção barato (mesma técnica de
- * `send-message-corpo-vazio.test.ts`): a foto só pode sair de dentro do `send`
- * que o guardrail chama — por fora, pularia opt-out, LGPD e o ritmo anti-ban.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -44,11 +34,6 @@ describe("send_message leva a foto do produto", () => {
 
   it("a foto sai de DENTRO do `send` do guardrail, com o corpo que a cadeia aprovou", () => {
     const send = corpoDoSend.slice(corpoDoSend.indexOf("send: (finalBody: string) =>"));
-    // #4129 — a MESMA cadeia agora manda o anexo, e o material da empresa ocupa
-    // o lugar das fotos (`anexoDoMaterial !== null ? [anexoDoMaterial] : …`),
-    // porque os dois disputam a legenda. O que a cerca prende continua igual: o
-    // envio da foto sai de DENTRO do `send` do guardrail, com o `finalBody`
-    // aprovado pela cadeia.
     expect(send).toMatch(/enviarComFotos\(\s*finalBody,/);
     expect(send).toContain("anexoDoMaterial !== null ? [anexoDoMaterial] : fotosDoProduto");
   });

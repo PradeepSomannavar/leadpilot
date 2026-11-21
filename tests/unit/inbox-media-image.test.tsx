@@ -67,18 +67,6 @@ describe("ImageMedia", () => {
 describe("StickerMedia", () => {
   it("renderiza skeleton enquanto carregando", () => {
     render(<StickerMedia messageId="m2" />);
-    // `[data-esqueleto]`, e não `.animate-pulse`.
-    //
-    // A classe era a da implementação, e quando ela mudou (o esqueleto passou a
-    // ser uma faixa que atravessa, em vez de um pulso de opacidade — o pulso
-    // vivia entre dois contrastes e o pior deles era quase invisível) este
-    // seletor deixou de casar com qualquer coisa. O caso de presença reprovou,
-    // que é o certo; o de AUSÊNCIA, logo abaixo, passou a valer vácuo:
-    // `not.toBeInTheDocument()` contra seletor que nunca casa passa sempre,
-    // inclusive com o esqueleto preso na tela para sempre.
-    //
-    // O atributo é contrato do primitivo (`components/ui/skeleton.tsx`); a
-    // classe é detalhe dele.
     const skeleton = document.querySelector("[data-esqueleto]");
     expect(skeleton).toBeInTheDocument();
   });
@@ -93,18 +81,6 @@ describe("StickerMedia", () => {
     render(<StickerMedia messageId="m2" />);
     const img = screen.getByAltText("Sticker");
     fireEvent.load(img);
-    // `[data-esqueleto]`, e não `.animate-pulse`.
-    //
-    // A classe era a da implementação, e quando ela mudou (o esqueleto passou a
-    // ser uma faixa que atravessa, em vez de um pulso de opacidade — o pulso
-    // vivia entre dois contrastes e o pior deles era quase invisível) este
-    // seletor deixou de casar com qualquer coisa. O caso de presença reprovou,
-    // que é o certo; o de AUSÊNCIA, logo abaixo, passou a valer vácuo:
-    // `not.toBeInTheDocument()` contra seletor que nunca casa passa sempre,
-    // inclusive com o esqueleto preso na tela para sempre.
-    //
-    // O atributo é contrato do primitivo (`components/ui/skeleton.tsx`); a
-    // classe é detalhe dele.
     const skeleton = document.querySelector("[data-esqueleto]");
     expect(skeleton).not.toBeInTheDocument();
   });
@@ -119,16 +95,6 @@ describe("StickerMedia", () => {
   });
 });
 
-/**
- * O ZOOM DO LIGHTBOX (#4149) — o clique simples continua ampliando, e um
- * segundo clique DENTRO da imagem ampliada aproxima quem precisa ler texto
- * pequeno.
- *
- * O contrato medido aqui é `img.style.transform`: a escala é escrita inline
- * (1× ↔ 2×), não como classe do Tailwind. Classe não tem valor computado no
- * jsdom, então um teste preso a `scale-[2]` passaria a medir a string da
- * implementação, e não a escala que o navegador aplica.
- */
 describe("ImageMedia — zoom da imagem ampliada", () => {
   const ALT = "Image received";
 

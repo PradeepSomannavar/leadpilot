@@ -1,16 +1,3 @@
-/**
- * A grade do banco externo começa COMPACTA e uniforme, e cresce sob demanda.
- *
- * O dono reclamou das duas pontas: (1) o valor longo não dava para ler, e (2)
- * quando as células passaram a quebrar linha, as linhas ficaram altas demais e a
- * grade ficou ruim de visualizar. O comportamento fixado aqui é o do meio:
- *
- *  - a visão inicial é truncada, com todas as colunas do mesmo tamanho;
- *  - arrastar a borda do cabeçalho alarga/estreita a coluna;
- *  - arrastar a borda inferior da linha aumenta/diminui a altura da linha
- *    (aí sim o conteúdo quebra e aparece por inteiro);
- *  - os dois ajustes ficam guardados por tabela no `localStorage`.
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

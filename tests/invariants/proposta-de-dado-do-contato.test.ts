@@ -9,18 +9,6 @@ import {
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * O QUE A IA PODE PROPOR — e, sobretudo, o que ela NÃO pode.
- *
- * `contact_field_proposals` guarda a linha; `proporDadoDoContato` decide se ela
- * chega a existir. **Recusar cedo é o trabalho principal aqui**: proposta que não
- * deveria ter nascido custa atenção humana, e atenção gasta com ruído é o que
- * transforma uma fila de confirmação num botão que todo mundo aprova sem ler.
- *
- * Roda a FUNÇÃO contra Postgres real porque cada recusa depende do estado — o
- * contato existe? está anonimizado? o valor já é o que está gravado? já há
- * proposta viva? Nenhuma dessas perguntas se responde com mock.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -100,9 +88,6 @@ describe("a proposta NASCE, e não toca o cadastro", () => {
   });
 
   it("guarda o valor ANTERIOR desde o nascimento — é o `from` da L-06", async () => {
-    // Capturado agora, e não na confirmação, para que a decisão seja tomada com
-    // os dois lados à vista — e para que continue existindo se o valor mudar
-    // entre a proposta e a decisão.
     const c = await criarContato({ email: "antigo@exemplo.com" });
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
@@ -135,9 +120,6 @@ describe("a proposta NASCE, e não toca o cadastro", () => {
 
 describe("o que a IA NÃO consegue propor", () => {
   it("contato ANONIMIZADO — L-04, exceção 'Nenhuma'", async () => {
-    // Quem exerceu o direito ao esquecimento não recebe dado de volta pela
-    // porta dos fundos. Recusado ANTES de a linha existir; o gatilho da 0123
-    // cobre o outro lado (anonimizar depois de a proposta já existir).
     const c = await criarContato({ is_anonymized: true, anonymized_at: new Date().toISOString() });
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
@@ -151,9 +133,6 @@ describe("o que a IA NÃO consegue propor", () => {
   });
 
   it("valor IGUAL ao que já está gravado — não há decisão a tomar", async () => {
-    // Sem esta recusa, o cliente repetir o próprio e-mail encheria a fila de
-    // propostas que confirmam o que já é verdade, e cada uma custaria a atenção
-    // de alguém.
     const c = await criarContato({ email: "mesmo@exemplo.com" });
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
@@ -235,9 +214,6 @@ describe("validação de forma — modesta de propósito", () => {
   });
 
   it("valida FORMA, não veracidade — e isso é declarado, não esquecido", () => {
-    // Um e-mail sintaticamente válido pode ser mentira, e nenhuma regex resolve
-    // isso. Quem resolve é a pessoa que confirma. Prometer mais aqui daria falsa
-    // segurança a quem aprova — que é o oposto do que a fila existe para fazer.
     expect(valorAceitavel("email", "presidente@planalto.gov.br")).toBe(true);
   });
 
@@ -277,9 +253,6 @@ describe("o VENCIMENTO — porque prazo que ninguém cobre é pior que prazo nen
   }
 
   it("fecha a proposta que passou do prazo, e a decisão fica DATADA", async () => {
-    // Vencer É uma decisão — a do relógio, na ausência da humana. O CHECK
-    // `decisao_datada` exige a data, e é ela que responde "quando isso saiu da
-    // tela de alguém?".
     const c = await criarContato();
     const id = await propostaVencida(c);
 
@@ -316,9 +289,6 @@ describe("o VENCIMENTO — porque prazo que ninguém cobre é pior que prazo nen
   });
 
   it("o vencimento LIBERA o campo para uma proposta nova", async () => {
-    // O índice único é parcial (`where status='pending'`), então fechar a
-    // vencida devolve o caminho: o cliente pode dizer o e-mail de novo, e a
-    // segunda tentativa não fica presa pela primeira que ninguém decidiu.
     const c = await criarContato();
     await propostaVencida(c);
     await vencePropostasDeDado(db, ORG, new Date());
@@ -333,9 +303,6 @@ describe("o VENCIMENTO — porque prazo que ninguém cobre é pior que prazo nen
   });
 
   it("abre UM aviso na Central para o lote, não um por proposta", async () => {
-    // Cinquenta avisos idênticos são o mesmo ruído que a fila existe para
-    // evitar. E o item é reusado se já houver um aberto — item que se duplica a
-    // cada tick é a praga que ele evitaria.
     await pool.query("delete from agent_inbox_items where organization_id = $1", [ORG]);
     const c1 = await criarContato();
     const c2 = await criarContato();
@@ -388,10 +355,6 @@ describe("o VENCIMENTO — porque prazo que ninguém cobre é pior que prazo nen
       `insert into contacts (organization_id, display_name, source) values ($1, 'Do Vizinho', 'manual') returning id`,
       [outra],
     );
-    // ⚠️ Nasce com prazo NO FUTURO e só depois é empurrada para trás. O trigger
-    // `fn_carimba_proposta_de_dado` sobrescreve `proposed_at := now()` no
-    // INSERT (por desenho: instantes comparados entre si vêm do mesmo relógio),
-    // então um INSERT com prazo passado viola o CHECK antes de existir.
     const { rows: p } = await pool.query<{ id: string }>(
       `insert into contact_field_proposals
          (organization_id, contact_id, campo, valor_proposto, expires_at)

@@ -2,19 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { contaDoEventoZernio, inboundPayloadBelongsToSession } from "@/lib/channels/inbound";
 
-/**
- * O WEBHOOK DO PROVEDOR INTERMEDIADO É POR ESPAÇO DE TRABALHO, NÃO POR NÚMERO.
- *
- * Medido numa instalação real (23/09/2026): um espaço com DEZ contas — dois
- * WhatsApp e Facebook/Instagram/Meta Ads de três negócios. A caixa de um número
- * recebeu mensagens enviadas por OUTRO número do mesmo espaço. A guarda de
- * conta existia só para o canal social; para o WhatsApp devolvia `true` sem
- * olhar.
- *
- * A guarda busca a conta da sessão ELA MESMA (como a social): uma guarda que
- * lesse a conta de um campo que a rota deveria trazer ficaria verde sem
- * filtrar nada no dia em que a rota não trouxesse.
- */
 const DESTA_SESSAO = "acc_sintetica_desta_sessao";
 const OUTRA_DO_ESPACO = "acc_sintetica_de_outro_numero";
 

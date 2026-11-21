@@ -1,9 +1,3 @@
-/**
- * Quem é avisado de mensagem recebida — a regra proposta e a
- * precedência atendente > dono de negócio aberto > todos.
- *
- * Roda com: npx vitest run lib/notifications/destinatarios-da-mensagem.test.ts
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -62,18 +56,9 @@ describe("destinatariosDaMensagem (regra pura)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Leitura no banco — stub PostgREST que registra os filtros de cada consulta
-// ---------------------------------------------------------------------------
-
 type Filtro = [string, string, unknown];
 type Resposta = { data: unknown; error?: { message: string } | null };
 
-/**
- * `messages` responde de forma DIFERENTE para o corpo (inbound) e para a
- * âncora do "já engajado" (outbound) — por isso a tabela pode ser uma função
- * dos filtros, e não só um objeto fixo.
- */
 function stub(tabelas: Record<string, Resposta | ((filtros: Filtro[]) => Resposta)>) {
   const consultas: Array<{ tabela: string; filtros: Filtro[] }> = [];
   const db: LeitorDeAtribuicao = {
@@ -377,9 +362,6 @@ describe("carregarDestinatariosDaMensagem — fila, plantão e IA", () => {
     expect(await carregarDestinatariosDaMensagem(db, "org-1", "conv-1")).toEqual({ tipo: "todos" });
   });
 
-  // O dreno só roda o turno onde o NÚMERO da conversa tem quem atenda
-  // (`haQuemAtendaASessao`) e a conversa passa na elegibilidade. Fora disso a IA
-  // não responde, e calar o aviso deixaria o cliente sem ninguém.
   const IA_NO_AR = {
     conversations: { data: { ...SEM_DONO, ...ELEGIVEL } },
     crm_leads: { data: [] },
@@ -458,11 +440,6 @@ describe("carregarDestinatariosDaMensagem — fila, plantão e IA", () => {
     });
   });
 
-  // O filtro "Só responder quando a mensagem falar de algo específico"
-  // (`trigger_config.filters.keyword_regex`, #2679) vale em TODA mensagem do
-  // turno automático até a ENTRADA do agente (#3240): a que não casa encerra
-  // o turno sem resposta (`inbound-turn.ts`). Se a IA não vai responder a
-  // esta mensagem, calar o aviso deixa o cliente sem ninguém (#3353).
   describe("o filtro de palavras da versão que executa (#3353)", () => {
     const COM_FILTRO = {
       ...IA_NO_AR,
@@ -510,18 +487,11 @@ describe("carregarDestinatariosDaMensagem — fila, plantão e IA", () => {
       expect(await carregarDestinatariosDaMensagem(db, "org-1", "conv-1")).toEqual({ tipo: "todos" });
     });
 
-    // O dreno ADIA o turno enquanto a mídia vira texto (`drain.ts`), e o
-    // filtro julga a transcrição. O aviso decide antes, no INSERT, com
-    // `body` nulo: ainda não há o que julgar.
     it("(cenario A) áudio ainda sem transcrição (corpo nulo): o turno vai julgar a transcrição, então avisa", async () => {
       const { db } = stub({ ...COM_FILTRO, messages: ultimaInbound(null) });
       expect(await carregarDestinatariosDaMensagem(db, "org-1", "conv-1")).toEqual({ tipo: "todos" });
     });
 
-    // A âncora do #3240: o filtro decide só a ENTRADA. Quem já falou neste
-    // atendimento segue respondendo (o turno não pula mais), então o aviso
-    // tem de continuar calado — sem isto o conserto avisaria o meio da
-    // conversa que a IA conduz, o barulho que o #3113 tirou.
     it("(cenario C) agente já respondeu no atendimento → ninguém: o aviso não dispara junto com a resposta da IA", async () => {
       const { db, consultas } = stub({
         ...COM_FILTRO,
@@ -554,12 +524,6 @@ describe("carregarDestinatariosDaMensagem — fila, plantão e IA", () => {
       expect(await carregarDestinatariosDaMensagem(db, "org-1", "conv-1")).toEqual({ tipo: "todos" });
     });
 
-    // O do pedido: a MESMA mensagem não vira dois avisos. O conserto muda só
-    // a DECISÃO — uma função pura, sem escrita e sem emissor novo. O push
-    // continua saindo do handler (dedup por evento, `consumed_by`) e o toast
-    // do app continua um por INSERT; se o conserto criasse um segundo
-    // caminho (ex.: o turno pulado avisando), a mesma mensagem avisaria
-    // duas vezes.
     it("(cenario C) decisão determinística e sem efeito colateral: mesma mensagem, mesmo destino", async () => {
       const { db, consultas } = stub({ ...COM_FILTRO, messages: ultimaInbound("sim") });
       const primeira = await carregarDestinatariosDaMensagem(db, "org-1", "conv-1");

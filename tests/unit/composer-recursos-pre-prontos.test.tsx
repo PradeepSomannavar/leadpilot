@@ -1,29 +1,3 @@
-/**
- * A BARRA DE RECURSOS USA O MESMO CAMINHO DO `/` (#2833).
- *
- * O defeito que este arquivo prende, e que foi MEDIDO no PR #2847: a barra
- * tinha um plano próprio que devolvia só o TEXTO — uma resposta rápida COM
- * IMAGEM clicada na barra perdia a imagem (o clique punha o texto no campo e
- * `payloadDeUso` levava `midias.length = 1` para lugar nenhum). A troca é de
- * CAMINHO: o clique da barra entrega o recurso ao MESMO `applyTemplate` que o
- * slash-menu (`/`) usa.
- *
- * O que cada caso prova, e por que nesta forma:
- *
- *   (a) TEXTO — o corpo interpolado cai no CAMPO, editável, e nada é enviado no
- *       clique. É o comportamento que NÃO podia mudar (99% dos recursos).
- *   (b) ÁUDIO e (d) IMAGEM — a mídia entra na FILA DE ANEXOS que já existe
- *       (`AttachmentPreviewDialog`), com prévia e a legenda do corpo. O (d) é o
- *       caso que fica VERMELHO pelo motivo certo se a mídia sumir: sem o
- *       caminho do `/`, não há diálogo nenhum, o `fetch` da rota de mídia não
- *       sai e a imagem não chega à fila.
- *   (c) o TIPO do recurso sai do CAMINHO do arquivo, nunca do `media_mime` da
- *       linha (coluna gravável pelo PostgREST) — a régua que o 🎧 da barra lê.
- *
- * Nada aqui dobra o próprio alvo: o teste clica os botões de verdade e lê o que
- * a tela mostra. O envio (`useSendMessage`) é um espião só para provar que o
- * clique NÃO envia.
- */
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,10 +8,6 @@ const getMock = vi.fn();
 const fetchMock = vi.fn();
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-/**
- * O id de cada recurso é o id da LINHA de `message_templates` — o MESMO que a
- * rota de mídia usa para baixar os bytes (`/message-templates/:id/midias/:i`).
- */
 const TEXTO_ID = "aaaaaaaa-1111-4111-8111-111111111111";
 const AUDIO_ID = "bbbbbbbb-2222-4222-8222-222222222222";
 const IMAGEM_ID = "cccccccc-3333-4333-8333-333333333333";
@@ -56,9 +26,6 @@ const RECURSOS = [
     midias: [],
   },
   {
-    // Recurso de ÁUDIO (#2833): não há coluna `tipo` — o áudio é uma entrada de
-    // `midias`, e é o CAMINHO dela (que a rota escolheu pelos bytes) que diz que
-    // este recurso é de áudio.
     id: AUDIO_ID,
     title: "Áudio preço",
     body: "",
@@ -149,9 +116,6 @@ beforeEach(() => {
   // O recolhimento da barra lembra por usuário no `localStorage` (#3282): cada
   // caso começa sem memória, senão um abriria a barra do outro.
   window.localStorage.clear();
-  // O compositor sempre monta o seletor de contato (`ContactPickerDialog`), e
-  // ele chama a lista de contatos mesmo fechado: sem uma página válida, o
-  // `getNextPageParam` estoura e leva a árvore renderizada junto.
   getMock.mockResolvedValue({ data: [], meta: { has_more: false } });
   // Só a rota de mídia do template é chamada: os BYTES de cada entrada de
   // `midias`, pela própria origem — o caminho que o `/` já usava.
@@ -164,9 +128,6 @@ beforeEach(() => {
 
 describe("a régua do tipo (ex-`ehRecursoDeAudio`, #3009)", () => {
   it("quem decide é o CAMINHO, não o `media_mime` da linha", () => {
-    // A coluna é gravável pelo PostgREST: um `.ogg` com `media_mime` mentiroso
-    // continua sendo áudio (o caminho foi gravado pelo upload), e um `.jpg`
-    // marcado como áudio continua sendo imagem.
     expect(
       lerRespostaRapidaGravada({
         body: "",
@@ -240,13 +201,6 @@ describe("Composer + recursos pré-prontos", () => {
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  /**
-   * O `/` volta a abrir depois de um recurso de MÍDIA (medido na prova de tela
-   * do #2847, passo f). Escolher marca o menu como dispensado; com mídia o campo
-   * fica vazio sem passar pelo `onChange`, e o flag ficava preso: o `/` seguinte
-   * não abria nada até o operador digitar outra coisa. Vale pela barra (campo já
-   * vazio) e pelo próprio `/`.
-   */
   it.each([
     ["pela barra", () => fireEvent.click(screen.getByRole("button", { name: /áudio preço/i }))],
     [
@@ -268,21 +222,6 @@ describe("Composer + recursos pré-prontos", () => {
     expect(within(screen.getByRole("listbox")).getByText("Boas vindas")).toBeInTheDocument();
   });
 });
-
-/* ══════════════════════════════════════════════════════════════════════════════
- * A MARCAÇÃO "Mostrar na barra do Inbox" E O RECOLHIMENTO (#3282).
- *
- * Dois critérios da issue, e cada um prende uma coisa diferente:
- *
- *   MARCAÇÃO — a resposta desmarcada SAI da barra e CONTINUA no `/`. A régua é
- *   `recursosDaBarra`, e o caso prova o que não pode passar: desmarcar não é
- *   apagar a resposta. O caso do PADRÃO (marcação AUSENTE = aparece) está junto:
- *   é ele que garante que a organização que nunca mexeu continua vendo tudo.
- *
- *   RECOLHIMENTO — recolhida a barra mostra uma linha e conta o resto em
- *   "mais (N)"; o estado ABERTO sobrevive ao recarregar PARA O MESMO USUÁRIO.
- *   O caso é pela BARRA de verdade (clique no "mais"), não só pela função pura.
- * ══════════════════════════════════════════════════════════════════════════════ */
 
 /** Oito respostas: duas a mais que a linha recolhida. */
 const MUITAS = Array.from({ length: 8 }, (_, i) => ({
@@ -388,18 +327,6 @@ describe("BarraDeRecursos — marcação e recolhimento na tela (#3282)", () => 
   });
 });
 
-/* ══════════════════════════════════════════════════════════════════════════════
- * O RASCUNHO QUE JÁ ESTÁ NO CAMPO NÃO É APAGADO POR UM CLIQUE DA BARRA (#3354).
- *
- * O clique passa pelo `applyTemplate`, que ESCREVE POR CIMA do campo
- * (`escreverNoCampo`) e, com mídia que aceita legenda, o ZERA (`setText("")`).
- * O `/` não corre esse risco: o menu só abre quando o campo inteiro é o comando
- * (`resolveSlash`), e o que ele troca é o próprio `/consulta`. A barra, sim: com
- * uma frase escrita, um clique a apagava sem aviso e sem desfazer.
- *
- * Os casos (a), (b), (d) e (f) acima clicam na barra com o campo VAZIO — por
- * isso nenhum deles via isso.
- * ══════════════════════════════════════════════════════════════════════════════ */
 describe("Composer + recursos pré-prontos: o rascunho que já está no campo (#3354)", () => {
   const RASCUNHO = "Oi Ana, já confirmo o horário com a equipe";
   const DICA_DE_SEMPRE = "Prepares in the composer — you review and send";
@@ -472,24 +399,6 @@ describe("Composer + recursos pré-prontos: o rascunho que já está no campo (#
   });
 });
 
-/* ══════════════════════════════════════════════════════════════════════════════
- * O CLIQUE INJETA — E O QUE ACONTECE DEPOIS DO CLIQUE (#2833).
- *
- * Os casos (a), (b) e (d) provam o instante do clique. Estes três prendem o que
- * a issue chama de "funcionando como um rascunho", e que nenhum caso anterior
- * olhava:
- *
- *   (e) DIGITAR POR CIMA — depois de injetado, o texto é do operador: ele
- *       edita, e o que sai no Enviar é o EDITADO, não o corpo do recurso. Sem
- *       isto, um compositor que "injetasse" e guardasse o corpo original na
- *       frente mandaria o texto do cadastro por cima do ajuste do atendente.
- *   (k) ÁUDIO CANCELADO — desistir da prévia não sobe byte nenhum e não deixa
- *       fila presa; o recurso pode ser escolhido de novo. É a metade "sem
- *       enviar" do critério, do lado de quem desiste.
- *   (l) CONTROLE — o `/` e a barra entregam a MESMA string para o mesmo
- *       contato: os dois passam pelo `payloadDeUso`. Se a barra tivesse
- *       interpolação própria, este caso seria o único a separar as duas.
- * ══════════════════════════════════════════════════════════════════════════════ */
 describe("Composer + recursos: o clique injeta, e o operador decide o resto (#2833)", () => {
   function campo() {
     return screen.getByLabelText(/Message/i) as HTMLTextAreaElement;

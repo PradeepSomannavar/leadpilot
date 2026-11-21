@@ -1,34 +1,3 @@
-/**
- * O CAMINHO INVERSO DO FUSO — "9h da manhã em São Paulo" vira QUAL instante?
- *
- * ─── Por que esta função existe ────────────────────────────────────────────
- *
- * O repo já sabia responder a metade da pergunta: `localMoment`
- * (lib/routing/eligibility) leva um instante e devolve a hora de parede num
- * fuso — é o que o roteamento usa para saber se AGORA cabe na janela do
- * atendente. A agenda precisa da direção contrária: a jornada de trabalho é
- * escrita em hora de parede ("segunda, 09:00 às 12:00"), e o motor de horários
- * livres tem que transformar isso em instantes para comparar com compromissos
- * que vivem em UTC.
- *
- * ─── Por que não é `parede - offset` ───────────────────────────────────────
- *
- * Porque o offset DEPENDE do instante, e o instante é justamente o que se quer
- * descobrir. No horário de verão o mesmo fuso vale -3 num dia e -2 no outro.
- * Resolver isso exige duas passadas: chutar com o offset de um palpite, e
- * recalcular o offset no instante encontrado.
- *
- * `date-fns-tz` resolveria — e NÃO entra: a decisão da entrega é fazer com
- * `Intl.DateTimeFormat`, que já está no runtime e já é o que o roteamento usa.
- *
- * ─── As datas deste teste não são inventadas ───────────────────────────────
- *
- * O Brasil teve horário de verão até 2019. `America/Sao_Paulo` valia GMT-3 em
- * 2018-11-03 e GMT-2 em 2018-11-05 — medido no runtime deste repo, não
- * lembrado. A virada foi na madrugada de 04/11/2018, quando 00:00 virou 01:00 e
- * a meia-noite e meia daquele dia SIMPLESMENTE NÃO EXISTIU. É o caso que quebra
- * conversão ingênua, e por isso está aqui.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -109,13 +78,6 @@ describe("virada de horário de verão", () => {
   });
 
   it("OFFSET POSITIVO: a meia-noite que não existiu não pode cair na véspera", () => {
-    // Asia/Beirut, 2018-03-25: o relógio pulou de 23:59 do dia 24 direto para
-    // 01:00 do dia 25 — aquele dia COMEÇOU à 01:00.
-    //
-    // Este é o caso que "fica o primeiro candidato" errava, e errava só aqui:
-    // o sinal do offset decide qual candidato é o mais tarde. Nas Américas
-    // (offset negativo) o primeiro já é o maior e a regra antiga acertava por
-    // acidente; em Beirute a ordem se inverte e ela devolvia o DIA ANTERIOR.
     const t = instanteDe({ ano: 2018, mes: 3, dia: 25, hora: 0, minuto: 0 }, "Asia/Beirut");
     expect(t.toISOString()).toBe("2018-03-24T22:00:00.000Z");
 

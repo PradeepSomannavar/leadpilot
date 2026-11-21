@@ -4,24 +4,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { collectExportData } from "@/lib/lgpd/export-collector";
 
-/**
- * LGPD ALCANÇA AS MENSAGENS DE GRUPO DE QUEM JÁ É CONTATO (migration 0482).
- *
- * A mensagem de grupo mora na conversa do contato PLACEHOLDER do grupo, não na do
- * titular: o autor só existe em `messages.metadata.group_sender`. Sem o casamento
- * por telefone/lid, anonimizar alguém deixava intacto tudo o que ele escreveu nos
- * grupos, e o export não entregava nada disso.
- *
- * Prova, no Postgres real, os dois lados:
- *   - o export entrega as mensagens de grupo do titular (por telefone E por lid),
- *     e não a de outro participante;
- *   - anonimizar — pelo pedido formal E pelo UPDATE do botão da ficha — redige
- *     essas mensagens, enfileira a mídia e zera a prévia do grupo, sem tocar a
- *     mensagem de outro participante.
- *
- * O participante que NÃO é contato não tem caminho, de propósito (ver a spec).
- */
-
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
@@ -239,9 +221,6 @@ describe("mensagens de grupo de quem já é contato", () => {
   });
 
   it("pelo botão da ficha: o mesmo UPDATE de fn_lgpd_anonymize_contact redige a mensagem de grupo dele", async () => {
-    // Reproduz o UPDATE da RPC (que exige sessão com MFA), como
-    // lgpd-anonimizar-pela-tela-redige-conversas.test.ts: o telefone some no
-    // MESMO comando que vira is_anonymized.
     await q(
       `update contacts set name=null, display_name='Contato Anonimizado', email=null, phone_number=null,
          is_anonymized=true, anonymized_at=now(), updated_at=now()

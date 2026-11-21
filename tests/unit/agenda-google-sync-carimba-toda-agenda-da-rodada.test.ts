@@ -21,12 +21,6 @@ vi.mock("@/lib/agenda/google/membros", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-/**
- * A #2314: com 5 agendas marcadas (4 só de bloqueio, 1 também destino), a tela
- * dizia "Ainda não sincronizada" nas 4 de bloqueio enquanto a de destino mostrava
- * carimbo — mesmo tendo sido lidas na mesma rodada. Estes casos pedem o marco da
- * PRÓPRIA leitura de cada agenda da rodada, sem carimbar quem não leu.
- */
 type Linha = {
   id: string;
   external_calendar_id: string;

@@ -1,28 +1,3 @@
-/**
- * O EFEITO da anonimização sobre a comanda, com e sem o módulo `financeiro`
- * (PR #1907, migrations 0619/0620, D8/0485).
- *
- * As cercas vizinhas medem o REGISTRO: `cascata-lgpd-nao-encolhe` vê que `sales`
- * saiu da cascata e `lgpd-redact-unificado-alcanca-pelo-catalogo` vê que a seção
- * `financeiro/sales` está declarada. Nenhuma delas olha a COLUNA depois de
- * anonimizar — e é a coluna que diz se o efeito mudou.
- *
- * A régua é a main antes do #1907: o passo 6c da cascata fazia
- *   notes = null,
- *   cancel_reason  = case when cancel_reason  is null then null else '[redigido]' end,
- *   reverse_reason = case when reverse_reason is null then null else '[redigido]' end,
- *   updated_at = now()
- * e mudar o lugar do passo (da cascata para a seção declarada) não pode mudar a
- * saída de LGPD. Por isso a seção usa os modos `colunas_redigidas` e
- * `colunas_agora` (0619), e não `colunas` nem `colunas_rotulo`.
- *
- * Sabotagens medidas (no apêndice do baseline, que é o que este banco aplica):
- *  - motivos em `colunas` (viram NULO) → vermelho: o motivo preenchido sai NULL;
- *  - motivos em `colunas_rotulo` (rótulo também sobre nulo) → vermelho: o motivo
- *    nulo ganha 'Cliente Anonimizado #…';
- *  - sem `colunas_agora` → vermelho: `updated_at` não muda;
- *  - sem a declaração da seção → vermelho: `notes` continua legível.
- */
 import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";

@@ -1,17 +1,3 @@
-/**
- * A chave que o provisionamento entrega ABRE o que promete, e a anterior
- * deixa de valer DE VERDADE — ou a auditoria não diz que deixou.
- *
- * Os dois defeitos que a revisão de segurança do #1244 achou moram aqui:
- *
- *  1. A chave nascia sem `mcp:read`/`mcp:write`, e todo consumidor de bearer
- *     `dsk_` cobra um dos dois: a organização nascia inoperável pela chave
- *     entregue para operá-la.
- *  2. A revogação da chave anterior descartava o erro da busca, descartava o
- *     retorno do UPDATE inteiro e auditava `token.revoked` incondicionalmente:
- *     com o UPDATE falhando, a chave antiga seguia aceita e o log append-only
- *     afirmava o contrário do banco.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Chamada = { tabela: string; metodo: string; args: unknown[] };
@@ -79,12 +65,6 @@ beforeEach(() => {
 });
 
 describe("a chave abre o que promete", () => {
-  // `toEqual` na lista INTEIRA, e não `arrayContaining`: o recorte é
-  // deliberado, nos DOIS sentidos. Sem `mcp:read`/`mcp:write` a chave não abre
-  // nada (todo consumidor de `dsk_` cobra um dos dois); com `role:manager` ou
-  // `role:ai_operator` acrescentado sem querer, um parceiro EXTERNO ganharia
-  // por provisionamento automático o que só deve sair de uma decisão humana na
-  // tela de Chaves de API. Os dois erros reprovam aqui.
   it("nasce com mcp:read e mcp:write, e com o papel agent — nada além", async () => {
     await rotateIntegrationApiKey(ENTRADA);
     const [insercao] = inseridas();
@@ -92,14 +72,6 @@ describe("a chave abre o que promete", () => {
     expect(scopes).toEqual(["mcp:read", "mcp:write", "role:agent", "integration:clinicfx"]);
   });
 
-  // ⚠️ A AUSÊNCIA é afirmação, e `toEqual` acima já a cobre — este caso existe
-  // para dizer POR QUÊ, e para que quem reintroduzir o escopo leia o motivo no
-  // nome do teste que ficou vermelho. `deriveActor` escolhe a espécie do ator
-  // pela presença de `actor:ai_agent`: com ele, a linha do tempo atribui à "IA"
-  // o que um sistema parceiro fez, `crm_resume_agent` (uma das 46 de
-  // `role:agent`) responde `resume_requires_person`, e o `run_id` do handoff
-  // recebe o id do TOKEN. O parceiro é uma integração — `api_token`, a variante
-  // que `lib/api/handlers/types.ts` criou para este caso.
   it("NÃO é um agente de IA: nenhum escopo `actor:` na chave da integração", async () => {
     await rotateIntegrationApiKey(ENTRADA);
     const scopes = (inseridas()[0]?.args[0] as { scopes: string[] }).scopes;

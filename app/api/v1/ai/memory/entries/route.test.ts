@@ -6,13 +6,6 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * Épico Operação Visível (F1, review T4) — POST /api/v1/ai/memory/entries:
- *  - cria entrada com organization_id do requireRole (nunca do body, mesmo se
- *    o body tentar mandar outro organization_id);
- *  - body inválido → 422 validation_failed.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));

@@ -1,20 +1,3 @@
-/**
- * Issue #669 — "Proteção de envio" abria depois de mexer nos canais sem os
- * dados (cache velho) e, quando a conexão pedida já não estava na lista, o
- * botão morria mudo.
- *
- * Prova 1 (comportamento): TODOS os caminhos que mexem nos canais — criar,
- * excluir, reconectar e o health check — passam pelo MESMO `invalidate` do
- * ConnectionsClient. Este teste dispara o funil pelo health check inicial e
- * exige, com spy no queryClient, as DUAS chaves: `channel-sessions` (a lista)
- * e `pacing-knobs` (a ficha que o painel lê). Sem a segunda, vermelho.
- *
- * Prova 2 (comportamento): com item nulo — conexão excluída em outra
- * aba/máquina, lista velha — o AntiBanSheet mostra estado visível (mensagem
- * honesta + "Tentar de novo", que invalida `pacing-knobs`, + "Fechar") em vez
- * de sumir; quando a lista volta com a conexão, o formulário hidrata.
- * Controle: com o item presente, o painel normal aparece e o aviso não.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -38,9 +21,6 @@ vi.mock("@/lib/api/client", () => ({
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-// A lista de pacing é dublada de propósito — o teste escolhe o que o painel vê
-// ("lista velha" = sem a conexão) e o funil de invalidação continua observável
-// pelo spy no queryClient, que é a asserção.
 const pacing = vi.hoisted(() => ({ lista: [] as PacingKnobsItem[], update: vi.fn() }));
 vi.mock("@/hooks/channels/usePacingKnobs", () => ({
   usePacingKnobs: () => ({ data: { items: pacing.lista } }),

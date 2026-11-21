@@ -1,11 +1,3 @@
-/**
- * Mover lead para etapa de perda exige o motivo da perda.
- *
- * Contrato (schema): `lost_reason` é opcional para não invalidar grafo antigo.
- * Publicação: destino de perda sem motivo recusa (`motivo_da_perda_ausente`);
- * motivo fora do vocabulário recusa (`motivo_da_perda_invalido`); etapa comum
- * publica sem motivo e aceita motivo mesmo assim.
- */
 import { describe, expect, it } from "vitest";
 
 import { moveLeadConfigSchema, type FlowGraph, type FlowEdge, type FlowNode } from "./graph-schema";

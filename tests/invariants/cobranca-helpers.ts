@@ -3,13 +3,6 @@ import { promisify } from "node:util";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * APOIO DOS INVARIANTES DA COBRANÇA DO REVENDEDOR (migration 0583; spec cobrança
- * do revendedor §2, §5, §12). Nasce UMA vez e completo: tests/invariants/** é
- * congelado (loop/hooks/freeze-invariants.sh), então cada invariante da PR 2 vive
- * no seu arquivo e todos importam daqui. Transporte: o de gov-helpers.ts.
- */
-
 const execFileP = promisify(execFile);
 const container = process.env.TEST_DB_CONTAINER ?? "";
 
@@ -168,11 +161,6 @@ export async function sessao(script: string): Promise<{ ok: boolean; saida: stri
   }
 }
 
-/**
- * A primeira sessão faz `primeira` e SEGURA a transação por 2 s; a segunda chega
- * 600 ms depois. Sem a trava consultiva do gatilho, as duas contam o mesmo
- * "cabe mais um" e passam juntas.
- */
 export async function corrida(primeira: string, segunda: string) {
   const a = sessao(`begin; ${primeira}; select pg_sleep(2); commit;`);
   await new Promise((r) => setTimeout(r, 600));

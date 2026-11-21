@@ -1,25 +1,3 @@
-/**
- * A CAMADA "DATAS DOS NEGÓCIOS" NA TELA (#3221) — desligada por padrão, só
- * leitura, e o rótulo diz de que data se trata.
- *
- * ─── O que está sendo cobrado ──────────────────────────────────────────────
- *
- * A agenda da agência de viagens é a de embarques e retornos, e essas datas
- * moram em campos do NEGÓCIO. A camada as mostra ao lado da grade, e as quatro
- * promessas da entrega aparecem aqui como casos:
- *
- *   1. **Desligada por padrão**: a tela abre sem item, sem seletor e SEM BUSCA
- *      nenhuma (`fetch` não é chamado) — quem não usa a camada não paga por ela.
- *   2. **Só leitura**: o item é um LINK para o negócio no funil; não há botão,
- *      campo ou gesto que escreva. Mudar a data é mudar o campo do negócio.
- *   3. **Rótulo próprio**: o chip diz "Embarque"/"Retorno" — o `label` do campo
- *      no funil —, nunca "data do negócio".
- *   4. **Dia certo**: o item cai no dia que o servidor devolveu, e o dia é
- *      impresso a partir das partes (`YYYY-MM-DD`), sem passar por UTC.
- *
- * A permissão NÃO se prova aqui: quem a decide é a RLS de `crm_leads` no
- * servidor, e o caso dela está na rota (`app/api/v1/agenda/datas-dos-negocios/route.test.ts`).
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -176,9 +154,6 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     const item = await screen.findByTestId("camada-datas-item-lead-1");
     expect(item.tagName).toBe("A");
     expect(item.getAttribute("href")).toBe("/app/pipelines/p-viagens?lead=lead-1");
-    // O item é o alvo de toque que abre o negócio: 44 px abaixo de lg (medido
-    // 25,3 px a 375 sem isto), desenho de antes de lg para cima. Catraca de
-    // classe; a geometria é da prova de tela.
     expect(item.className).toMatch(/(^|\s)min-h-11(\s|$)/);
     expect(item.className).toMatch(/(^|\s)lg:min-h-0(\s|$)/);
 
@@ -249,9 +224,6 @@ describe("Camada 'Datas dos negócios' na Agenda", () => {
     await userEvent.click(screen.getByRole("combobox", { name: "Deal date field" }));
     await userEvent.click(await screen.findByRole("option", { name: "Embarque" }));
 
-    // A chave nova NÃO cai no erro genérico ("não foi possível carregar"): ela
-    // é da mesma classe de `campo_nao_e_data` — o motivo aparece e a camada
-    // volta a pedir a escolha em vez de mostrar uma grade vazia.
     expect((await screen.findByTestId("camada-datas-erro")).textContent).toContain(
       "The period date doesn't exist on the calendar.",
     );

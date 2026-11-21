@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { decidirRegua, type AssinaturaNaRegua, type OrgNaRegua } from "./regua";
 
-/**
- * A RÉGUA (spec da cobrança do revendedor §3.2, §12): cada garantia da spec é
- * um caso. `agora` é fixo; as horas são corridas, nunca dias de calendário.
- */
 const AGORA = new Date("2026-10-10T12:00:00Z");
 const HORA = 3_600_000;
 const ha = (horas: number) => new Date(AGORA.getTime() - horas * HORA);
@@ -117,11 +113,6 @@ describe("a suspensão", () => {
 });
 
 describe("⭐ trial vencido × assinatura atrasada: a tolerância só protege quem pagou (#2753)", () => {
-  // D-5 nasceu porque boleto e Pix levam até 1 dia útil para compensar, com um
-  // fim de semana no meio. Quem nunca pagou nada não tem nada a compensar: o
-  // trial vencido recebe o aviso final no próprio fim do teste e é suspenso
-  // 48 h depois, mesmo com a tolerância configurada em 30 dias. Quem JÁ pagou
-  // continua com a tolerância de D-5 intacta.
   const fimDoTeste = ha(24 * 6);
   const trialVencido = (p: Partial<AssinaturaNaRegua> = {}) =>
     a({ estado: "trial", temProvedor: false, assinaturasVivas: 0, trialAte: fimDoTeste, relidaEm: null, ...p });

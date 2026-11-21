@@ -2,20 +2,6 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import type { ActiveOrg } from "@/lib/auth/types";
 
-/**
- * A LEITURA das fichas de um módulo de dados, pelo caminho HTTP.
- *
- * Três propriedades que não podem depender de revisão de olho:
- *
- * 1. **A organização vem da SESSÃO, nunca do pedido.** É a regra do CLAUDE.md para todo handler que
- *    usa a chave de serviço, e aqui ela é dupla: a tabela do módulo é server-only, então o filtro por
- *    organização existe só no código — não há RLS de navegador para salvar um esquecimento.
- * 2. **O nome da tabela não vem da URL.** `modulo` e `objeto` chegam do endereço; se virassem nome de
- *    tabela por concatenação, qualquer pessoa autenticada leria qualquer tabela do banco. O nome é
- *    resolvido a partir do que está INSTALADO, e o que não casa é 404.
- * 3. **Quem não é membro não lê.** O gate é o mesmo `requireRole` do resto de `/api/v1`.
- */
-
 const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
   tabelaDoObjeto: vi.fn(),
@@ -33,15 +19,6 @@ vi.mock("@/lib/modulos/dados/tabela", () => ({ tabelaDoObjeto: mocks.tabelaDoObj
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => {
-      /**
-       * A rota faz DUAS leituras na mesma tabela: a CONTAGEM de existência por organização
-       * (`select("id", { count: "exact", head: true })`) e a LISTA de fichas.
-       *
-       * O dublê as distingue pela SEMÂNTICA — `head: true` — e não por ordem de chamada. A
-       * primeira versão contava chamadas (`mock.calls.length === 0`) e se autossabotava, porque
-       * consultar o contador já o incrementava; dois casos que deviam dar 200 davam 404. Dublê que
-       * depende de ordem mede a ordem, não o comportamento.
-       */
       return {
         select: (colunas: string, opcoes?: { head?: boolean }) => {
           if (opcoes?.head) {
@@ -79,12 +56,6 @@ function consulta(linhas: unknown[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // ⚠️ TIPADO de propósito. A primeira versão deste mock devolvia `{ organization_id: ORG }`, um
-  // campo que `ActiveOrg` NÃO tem — o campo é `orgId`. O teste passava, porque o mock inventava a
-  // forma do dado, e a rota filtrava por `undefined`: o isolamento entre organizações teria ido para
-  // produção quebrado, com quatro casos verdes em cima. Quem pegou foi o `tsc` do CI.
-  //
-  // Com a anotação, inventar campo não compila mais.
   const org: ActiveOrg = { orgId: ORG, role: "viewer" } as ActiveOrg;
   mocks.requireRole.mockResolvedValue({ ok: true, org, user: { id: "u1" } });
   mocks.semFichasNaOrg.mockReturnValue(false);
@@ -131,17 +102,6 @@ describe("GET /api/v1/modulos/[modulo]/[objeto]", () => {
     expect(mocks.select).not.toHaveBeenCalled();
   });
 
-  /**
-   * AS DUAS RECUSAS SÃO INDISTINGUÍVEIS: "não instalado" e "a sua empresa não tem ficha".
-   *
-   * É contrato, não sigilo — a existência de um módulo instalado é informação da INSTALAÇÃO por
-   * desenho (ADR-0002 D3), e `GET /api/v1/extensions` já a lista para qualquer `viewer`. O que a
-   * simetria compra é um caso a menos para quem consome e um estado a menos na tela, em vez de um
-   * 200 com `rotulo` e lista vazia.
-   *
-   * O caso compara código E mensagem, não só o status: diferença em qualquer um dos dois quebra a
-   * simetria sem mudar o número.
-   */
   it("⭐ empresa SEM nenhuma ficha recebe o MESMO 404 de módulo não instalado", async () => {
     mocks.semFichasNaOrg.mockReturnValue(true);
     const r = await chamar("https://x/api/v1/modulos/odontograma/marcacao", {
@@ -166,12 +126,6 @@ describe("GET /api/v1/modulos/[modulo]/[objeto]", () => {
     expect(corpo.error?.message).toBe(corpoNaoInstalado.error?.message);
   });
 
-  /**
-   * As DUAS guardas de dentro de `semFicha()`, cada uma com o seu caso. Um cético mostrou que sem
-   * eles a sabotagem passava verde 6/6: tirar o `.eq("organization_id", …)` DA CONTAGEM e trocar
-   * `if (error) return true` por `false` não reprovavam nada. Guarda sem caso que a vigie é guarda
-   * que o próximo refactor apaga.
-   */
   it("⭐ a CONTAGEM é feita com a organização da SESSÃO — sem isso ela conta as de todo mundo", async () => {
     mocks.select.mockReturnValue(consulta([{ id: "f1" }]));
     await chamar("https://x/api/v1/modulos/odontograma/marcacao", {

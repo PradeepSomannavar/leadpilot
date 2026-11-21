@@ -1,11 +1,3 @@
-/**
- * O FUSO INICIAL DE UM FORMULÁRIO COM LISTA FECHADA.
- *
- * O cadastro de horário do atendente é um <select> com `FUSOS_OFERECIDOS`. Se o
- * fuso sugerido não estiver na lista, o <select> não tem <option> para ele e a
- * tela mostra outro fuso enquanto o estado guarda o sugerido. Por isso o inicial
- * é o da organização SÓ quando ela está entre as opções.
- */
 import { describe, expect, it } from "vitest";
 
 import { FUSO_PADRAO, FUSOS_OFERECIDOS, fusoOferecidoOuPadrao } from "@/lib/tempo/fusos";

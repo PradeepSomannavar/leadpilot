@@ -1,12 +1,3 @@
-/**
- * O ELO DO MEIO DO D11: o alerta de clima diz qual motor mediu, e o handler o
- * repassa à passagem.
- *
- * O worker grava `sentiment_engine` no alerta (`clima-da-conversa-no-worker`) e
- * o orquestrador escreve "(percebido pelo Jev)" quando o recebe
- * (`passagem-registro-e-dedup`). Sem este arquivo, apagar a linha do handler
- * que liga os dois deixaria os dois testes verdes e a marca sumida da tela.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({

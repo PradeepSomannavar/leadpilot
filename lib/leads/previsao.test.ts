@@ -1,10 +1,3 @@
-/**
- * A regra de previsão ponderada (issue #1535), medida.
- *
- * Os critérios de aceite da issue viram `it` aqui — em particular o de que
- * R$ 10 mil + € 4 mil NUNCA vira um número só, e o de que "sem data" e "sem
- * probabilidade" aparecem em vez de virarem zero silencioso.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -37,13 +30,6 @@ const leadDe = (id: string, extra: Partial<LeadDaPrevisao> = {}): LeadDaPrevisao
   ...extra,
 });
 
-/**
- * O balde esperado, com as duas parcelas declaradas.
- *
- * `unico` repete os campos planos porque é o que eles são desde a #3602 (só a
- * parcela única, por retrocompatibilidade), e `recorrente_mensal` nasce zerada:
- * um balde sem mensalidade não pode mostrar `null` nem herdar o valor único.
- */
 const balde = (moeda: string, bruto: number, ponderado: number, n: number) => ({
   moeda,
   bruto_cents: bruto,
@@ -278,9 +264,6 @@ describe("previsao — AS DUAS PARCELAS DO CONTRATO (issue #3602)", () => {
       { fonte: "etapa" },
     );
 
-    // Projetar 120.000/ano como se fosse mensal inventaria um número; somá-lo
-    // no único repetiria o defeito da issue. Ele sai à parte, ponderado pela
-    // mesma probabilidade do negócio.
     expect(r.meses[0]?.recorrente_mensal).toEqual({ bruto_cents: 0, ponderado_cents: 0 });
     expect(r.meses[0]?.unico).toEqual({ bruto_cents: 100_000, ponderado_cents: 50_000 });
     expect(r.recorrencia_nao_mensal).toEqual([

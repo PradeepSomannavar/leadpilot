@@ -4,20 +4,6 @@ import { dirname, join, sep } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
-/**
- * O ENDEREÇO DA PESSOA FÍSICA SAI NO ACESSO DO TITULAR (issue #3494).
- *
- * A anonimização apaga as colunas de endereço de `contacts`
- * (`trg_contato_anonimizado_esquece_o_endereco`); pela regra de
- * `lgpd-exporta-o-que-redige.test.ts`, o que se apaga a pedido do titular é o
- * que se entrega a pedido dele. Aqui o caminho inteiro: o coletor PEDE as
- * colunas ao banco, o `data.json` as leva, e o PDF — que é o que o titular no
- * Brasil recebe — as imprime.
- *
- * O banco falso devolve só as colunas pedidas no `select` — senão a linha
- * chegaria inteira e o teste ficaria verde mesmo com a coluna fora da consulta.
- */
-
 const ENDERECO = {
   zip_code: "80000-000",
   street: "Rua XV de Novembro",

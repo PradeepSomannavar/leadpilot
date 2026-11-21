@@ -1,33 +1,3 @@
-/**
- * NOTA DE VOZ DA IA NUM CANAL QUE NÃO A ENTREGA — Instagram/Facebook.
- *
- * ─── O defeito, do jeito que o dono viveu ───────────────────────────────────
- *
- * Instalação real, 15/11/2026: agente com "Enviar nota de voz" ligado, atendendo
- * uma DM de Instagram que chegou como áudio. O agente sintetizava mp3 e mandava
- * pelo provedor; o provedor respondia HTTP 400 em TODA tentativa ("O provedor não
- * concluiu a operação (HTTP 400)"). Texto, no mesmo canal, saía. E a fila
- * re-tentava o turno com envio `failed`, então cada volta deixava mais uma bolha
- * de áudio falhada na conversa. O dono desligou a voz do agente para contornar.
- *
- * A causa era a matriz: a rede social declarava `voiceNote: "server-convert"`
- * ("o canal converte áudio"), e a Meta não aceita mp3 (nem ogg/opus) em DM do
- * Instagram — só aac, m4a, wav e mp4. O canal passa a declarar `none`.
- *
- * ─── O que se cobra aqui ───────────────────────────────────────────────────
- *
- *  1. a matriz: as redes sociais (e o bot do Telegram, cujo adapter recusa
- *     todo envio que não seja texto) não prometem nota de voz;
- *  2. o formato: canal `none` não tem formato de síntese — `null`, não um
- *     formato "de reserva" que pagaria uma bolha falhada;
- *  3. a lista de canais da tela leva a capacidade (`enviaNotaDeVoz`);
- *  4. a tela do agente avisa, ao lado da chave de voz, que naquele canal a
- *     resposta sai em texto — e só quando a voz está ligada E o canal não fala.
- *
- * A decisão do turno (o agente não sintetiza nem consome orçamento num canal
- * `none`) está em `tests/unit/resolver-voz-do-turno.test.ts`, junto com os
- * outros casos de `resolverVozDoTurno`.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import type { SupabaseClient } from "@supabase/supabase-js";

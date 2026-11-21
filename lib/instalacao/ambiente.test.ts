@@ -1,11 +1,3 @@
-/**
- * O que a instalação já trouxe — e o que o produto NÃO pode fingir que sabe.
- *
- * Este leitor existe para o onboarding parar de perguntar o que o instalador já
- * perguntou. Errar para o lado otimista aqui é caro: dizer "chave configurada"
- * quando não há chave produz a frase mais perigosa do produto — a que tranquiliza
- * enquanto o funcionário está mudo.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -27,9 +19,6 @@ describe("lerAmbiente", () => {
   });
 
   it("o Google nunca aparece como configurado por ambiente", () => {
-    // Não é esquecimento: `resolveOrgLlmConfig` não tem ramo de fallback para
-    // google, e não existe variável dele em lugar nenhum do repo. Prometer aqui
-    // um caminho que o runtime recusa seria pior que não responder.
     const a = lerAmbiente({ GOOGLE_API_KEY: "qualquer-coisa" });
     expect(a.chavesDeProvedor.google).toBe(false);
   });
@@ -50,14 +39,7 @@ describe("lerAmbiente", () => {
     expect(a.transporteDeWhatsapp).toEqual({ apontado: false, comChave: false });
   });
 
-  // O caso do placeholder mudou de arquivo: ele precisa nomear as VARIÁVEIS do
-  // transporte, e esse nome só pode viver dentro de `lib/channels/` — ver
-  // `lib/channels/transporte.test.ts`.
-
   it("e-mail configurado é o que decide se o convite sai de verdade", () => {
-    // Falso em toda instalação pelo kit hoje: o `install.sh` não coleta essa
-    // chave. É por isso que o passo de convites precisa tratar o link manual
-    // como caminho NORMAL, e não como exceção.
     expect(lerAmbiente({}).email).toBe(false);
     expect(lerAmbiente({ RESEND_API_KEY: "re_x" }).email).toBe(true);
     // O outro transporte conta igual: quem preencheu só o SMTP tem e-mail, e

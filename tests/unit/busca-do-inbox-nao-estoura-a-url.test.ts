@@ -4,35 +4,6 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
-/**
- * A BUSCA DO INBOX NÃO PODE ESTOURAR A URL DO POSTGREST.
- *
- * ─── O defeito que este arquivo existe para impedir ──────────────────────────
- * O PR #507 fez a busca casar contatos por nome e telefone, e os ids casados
- * viajam DENTRO da querystring do GET seguinte:
- *
- *     or=(last_message_preview.ilike.*ana*,contact_id.in.(<uuid>,<uuid>,…))
- *
- * O teto escolhido foi 200 ids. Medido com o `postgrest-js` real e as
- * `SELECT_COLS` do próprio handler, 200 ids produzem **8.653 bytes** de URL — e
- * o muro do gateway é **8.192**. Kong 2.8.1, que a Supabase põe na frente do
- * PostgREST e que o stack local deste repo sobe, devolve `414 URI too long` a
- * partir de ~187 ids.
- *
- * O `error` daquela consulta é checado e vira `500 internal_error`. Ou seja:
- * buscar "ana" ou "silva" numa base de milhares de contatos — exatamente a base
- * que justifica o recurso — **derrubava o Inbox**, a tela onde o operador passa
- * o dia. Não era degradação; era a tela parando. E o mesmo handler serve a tool
- * MCP `lib/mcp/tools/conversations.ts`, então o agente recebia o mesmo 500.
- *
- * ─── Por que este teste mede BYTES e não lê a constante ──────────────────────
- * Ler `TETO_DE_CONTATOS_NA_BUSCA` e comparar com um número seria presença de
- * símbolo lida como comportamento: uma coluna nova em `SELECT_COLS`, um id em
- * formato diferente, ou um filtro a mais empurram a URL para cima sem ninguém
- * tocar na constante. Aqui a URL é **construída pelo `postgrest-js` de verdade**,
- * com as colunas lidas do fonte, e medida.
- */
-
 const RAIZ = process.cwd();
 const HANDLER = path.join(RAIZ, "app", "api", "v1", "conversations", "_handler.ts");
 
@@ -129,12 +100,6 @@ describe("a busca do Inbox não estoura a URL do PostgREST", () => {
   });
 
   it("a busca continua funcionando quando há POUCOS contatos — o par do 'não faça X'", async () => {
-    // Sem este caso, "nunca mande ids" satisfaria o teste e mataria o recurso:
-    // a busca por nome e telefone que o #507 entregou deixaria de existir.
-    // ⚠️ A URL vem PERCENT-ENCODED (`(` vira `%28`), então casar o parêntese
-    // literal reprova por engano — foi o que aconteceu na primeira versão deste
-    // caso. Decodificar antes é o que faz a sonda medir o conteúdo, não a
-    // codificação.
     const u = decodeURIComponent(await urlDaBusca(3));
     expect(u, "os ids sumiram da URL — a busca por contato deixou de acontecer").toMatch(
       /contact_id\.in\.\(.*00000000-1111/,

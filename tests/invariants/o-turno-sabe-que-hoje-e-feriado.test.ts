@@ -6,44 +6,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * O PROMPT DO TURNO DIZ QUE HOJE (OU AMANHÃ) É FERIADO NACIONAL (#3877).
- *
- * ─── O defeito que este arquivo impede ──────────────────────────────────────
- *
- * Em 02/11/2026 (Finados, feriado nacional) dois agentes desta instalação
- * disseram a clientes "atendemos hoje até as 18h", e um deles convidou a pessoa
- * a ir até a loja. A empresa estava fechada. O prompt informa o horário
- * semanal e o bloco `## Agora` informa o dia da semana — o agente aplicou o
- * expediente de segunda-feira porque era segunda-feira. Faltava o FATO de que
- * aquele dia é feriado, e nenhum lugar do contexto do turno o trazia.
- *
- * O teste unitário irmão (`tests/unit/o-turno-sabe-que-hoje-e-feriado.test.ts`)
- * prova a conta: data local, véspera, dia comum, dois fusos, país estrangeiro.
- * Ele NÃO prova que o bloco chega ao modelo — apagar a linha que o põe em
- * `openingSuffixes` o deixa inteiramente verde. Quem guarda o call site é este
- * arquivo: ele roda o handler REAL e lê o prompt que de fato saiu.
- *
- * ─── Por que 21h de 02/11, e não o meio da tarde ────────────────────────────
- *
- * `2026-11-03T00:00:00Z` é 21h de SEGUNDA-FEIRA, 02/11, em São Paulo — e já é
- * 03/11 em UTC. É o instante que separa "data local" de "data em UTC": uma
- * implementação que formatasse a data em UTC diria que hoje NÃO é feriado (e
- * que amanhã, 04/11, também não), e este arquivo reprova. O horário também
- * está dentro da janela anti-ban (7h–22h) no fuso do pacing, senão o turno
- * seria adiado antes de montar prompt nenhum e o arquivo mediria outra coisa.
- *
- * ─── A segunda organização é de Portugal ────────────────────────────────────
- *
- * Mesmo instante, `organizations.country = 'PT'`: o prompt NÃO pode carregar
- * feriado brasileiro. Uma clínica em Lisboa com o Finados no prompt prometeria
- * fechamento num dia em que abre — o mesmo defeito, ao contrário. É o caso de
- * controle do país, e ele roda o turno de verdade, não só a função pura.
- *
- * Harness copiado de `o-turno-diz-ao-modelo-que-dia-e-hoje.test.ts` (handler
- * real, modelo fake, canal que captura, `sleep` no-op), com ids próprios.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -76,14 +38,6 @@ const MSG_PT = "eeeeeeee-0000-4000-8000-0000000000d5";
 /** 21h de 02/11/2026 em São Paulo — já 03/11 em UTC. */
 const INSTANTE = new Date("2026-11-03T00:00:00Z");
 
-/**
- * 10h de 02/11 (Finados) em Lisboa — e 07h em São Paulo.
- *
- * Outro instante para a organização portuguesa por um motivo do INSTRUMENTO, não
- * do defeito: a janela anti-ban é avaliada no fuso da organização, e 00h em
- * Lisboa (o instante acima) adia o turno antes de montar prompt nenhum — o
- * arquivo mediria o reagendamento, não o feriado.
- */
 const INSTANTE_PT = new Date("2026-11-02T10:00:00Z");
 
 /** O que o turno brasileiro TEM de dizer. */

@@ -120,9 +120,6 @@ describe("listarGruposDoNumero", () => {
     });
   });
   it("grupo DESLIGADO que o número já deixou não aparece — não há nada para desligar", async () => {
-    // deps() só devolve G1/G2 no listGroups; um G3 desligado e nunca ligado não
-    // aparece no `listarLinhas` também (nenhuma linha foi criada), então este
-    // caso é o default: nada extra na lista além de G1/G2.
     const r = await listarGruposDoNumero(deps(), { organizationId: ORG, channelSessionId: SESS });
     expect(r).toHaveLength(2);
   });
@@ -193,10 +190,6 @@ describe("alternarGrupo", () => {
   });
 
   it("C1: desligar grupo já desligado, com outro grupo ligado, não mexe no filtro", async () => {
-    // G1 nunca teve linha (nunca foi ligado); G2 está ligado. Desligar G1 tem
-    // que ser um no-op para o filtro — antes do fix, a contagem TOTAL de
-    // ligados (1, de G2) casava com `ligados === 1` e derrubava o filtro,
-    // deixando G2 preso ligado no banco sem receber nada do WhatsApp.
     const d = deps({ ligados: [G2] });
     await expect(alternarGrupo(d, { ...base, groupChatId: G1, ligar: false })).resolves.toEqual({ enabled: false });
     expect(d.setGroupIntake).not.toHaveBeenCalled();
@@ -256,13 +249,6 @@ describe("alternarGrupo", () => {
   });
 });
 
-/**
- * #2729 — a chave POR GRUPO "Permitir que a IA responda neste grupo".
- *
- * Ela é uma preferência LOCAL do CRM: não mexe no filtro do WhatsApp, não
- * confirma nada com o transporte e não pode existir para um grupo que nem
- * está na inbox (sem linha ligada não há mensagem para a IA responder).
- */
 describe("definirIaDoGrupo", () => {
   const ia = { organizationId: ORG, channelSessionId: SESS, groupChatId: G1, actorUserId: "u1", requestId: "r1" };
 

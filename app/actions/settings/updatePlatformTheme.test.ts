@@ -29,25 +29,6 @@ vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
 
 import { updatePlatformTheme } from "./updatePlatformTheme";
 
-/**
- * A AÇÃO do cartão "Tema da plataforma" (#3790).
- *
- * ── O que ela precisa garantir ────────────────────────────────────────────
- *
- * A tela oferece uma lista fechada, mas o payload é do cliente. Então a ação
- * confere no BANCO que a instalação existe e traz tema válido — mesma lição das
- * guardas do CSS personalizado (`updateCustomBrandingCss`), e as MESMAS guardas
- * de papel: escrita de admin de plataforma, sem dívida de MFA, fora do
- * acompanhamento administrativo.
- *
- * "Nenhum" APAGA a linha (`voltarAoAmbiente`), em vez de gravar string vazia:
- * o estado tem de voltar a ser indistinguível de "nunca usou", e é isso que
- * mantém a promessa "sem escolha, nada muda".
- *
- * A auditoria usa `platform_branding.updated` — a mesma superfície da marca — e
- * leva só metadados: a paleta, não o CSS.
- */
-
 const ADMIN = { id: "00000000-0000-4000-8000-000000000001" };
 const INSTALACAO = "11111111-1111-4111-8111-111111111111";
 const TEMA = {

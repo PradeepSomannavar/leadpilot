@@ -1,29 +1,3 @@
-/**
- * TODO CRON RESPEITA A ORGANIZAÇÃO PARADA — OU DIZ, POR ESCRITO, POR QUE NÃO PRECISA.
- *
- * Organização parada (suspensa, redigida, arquivada — `lib/organizacao/operante.ts`)
- * não gasta nem fala. Rota nova em `app/api/v1/cron/` nasce sem saber disso, e o
- * modo de falha é mudo: nada quebra, a org suspensa só continua custando.
- *
- * A rota passa se ELA ou um módulo alcançável pelos seus imports `@/` (até
- * PROFUNDIDADE_MAXIMA saltos) USA um símbolo de FILTRO da régua — chama
- * `idsDeOrgsParadas`/`ehOperante`, ou escreve `fn_org_operante(` no SQL. O filtro
- * de várias rotas mora em `lib/`, às vezes dois níveis abaixo (followup-flow-worker
- * → silence-sweep → gate). Importar não basta, e `OrgNaoOperanteError`/
- * `assertOrgOperante` não contam: recusar na saída não é filtro. Import só de TIPO
- * não conta nem é aresta — tipo não filtra nada. E a porta de saída
- * (`app/api/v1/messages/_handler.ts`) não é aresta: ela recusa o envio, mas quem a
- * chama já abriu conversa, gastou a varredura e vai retentar na próxima rodada.
- *
- * Teto conhecido: a granularidade é o MÓDULO. Um import de qualquer função de um
- * módulo que filtra conta, ainda que a função importada não passe pelo filtro.
- *
- * As demais constam de `SEM_FILTRO` com o motivo. A lista só encolhe: entrada de
- * rota que sumiu, ou que passou a usar a régua, reprova até ser tirada.
- *
- * A rota da cobrança (PR 3a) importa a régua para o filtro da §3.2 e não entra
- * na lista.
- */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -36,12 +10,6 @@ const MODULO_DA_REGUA = "@/lib/organizacao/operante";
 const FUNCAO_SQL_DA_REGUA = "fn_org_operante(";
 /** Só estes FILTRAM. `OrgNaoOperanteError`/`assertOrgOperante` recusam na saída e não contam. */
 const SIMBOLOS_DE_FILTRO = new Set(["idsDeOrgsParadas", "ehOperante"]);
-/**
- * Saltos de import a partir da rota: no followup-flow-worker, o símbolo mais perto mora a 2
- * (silence-sweep → gate). Esse gate filtra só a VARREDURA de silêncio; o tick do motor é
- * filtrado no SQL do claim (`fn_claim_due_followup_enrollments`, migration 0501), que esta
- * cerca não enxerga — quem o prova é tests/invariants/followup-org-suspensa.test.ts.
- */
 const PROFUNDIDADE_MAXIMA = 4;
 /** Importar isto não faz a rota respeitar a org parada: assert na saída não é filtro. */
 const NAO_E_FILTRO = new Set([join(RAIZ, "app", "api", "v1", "messages", "_handler.ts")]);
@@ -165,10 +133,6 @@ function importsDe(caminho: string, ler: Ler, resolver: Resolver): string[] {
   return saida;
 }
 
-/**
- * Busca em largura pelos imports `@/` a partir da rota, até PROFUNDIDADE_MAXIMA
- * saltos. Devolve a cadeia rota → … → módulo que usa o filtro, ou null.
- */
 function caminhoAteOFiltro(entrada: string, ler: Ler, resolver: Resolver): string[] | null {
   const visitados = new Set([entrada]);
   let fronteira = [{ atual: entrada, cadeia: [entrada] }];

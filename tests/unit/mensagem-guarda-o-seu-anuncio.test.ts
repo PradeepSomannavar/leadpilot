@@ -1,28 +1,3 @@
-/**
- * A mensagem nascida de um clique em anúncio guarda o SEU anúncio.
- *
- * ─── Por quê ─────────────────────────────────────────────────────────────────
- *
- * A atribuição do contato é PRIMEIRO TOQUE — gravada uma vez, nunca reescrita.
- * Numa loja com dois produtos, cada um com o seu anúncio "Clique para o
- * WhatsApp" e o mesmo texto pré-preenchido genérico, a pessoa que chegou pelo
- * anúncio A e dias depois clicou no B não deixava rastro do B em lugar nenhum:
- * a mensagem não guardava de qual anúncio nasceu. É esse rastro que a inbox
- * mostra na bolha e no painel ao lado (ver `anuncio-visivel-na-inbox.test.tsx`).
- *
- * ─── O que se prova aqui ─────────────────────────────────────────────────────
- *
- * A INGESTÃO grava o anúncio na própria mensagem (`metadata.anuncio`), nos três
- * transportes que sabem ler o clique — sem mexer no primeiro toque do contato,
- * e sem copiar o clique (`ctwa_clid`) nem o payload cru para cada mensagem.
- * A única exceção é a âncora reservada `meta_ctwa_message_v1` (#3128): só a
- * mensagem que TROUXE o clique a leva, só a ingestão (service role) escreve,
- * e o gatilho do banco recusa quem mais tentar. É ela que liga o LeadSubmitted
- * à mensagem que o provou.
- *
- * O que NÃO se prova aqui: o INSERT contra um Postgres real — o banco aqui é
- * de mentira.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
@@ -52,11 +27,6 @@ const TEXTO_GENERICO = "Qual é o preço e vocês entregam?";
 
 // ─── A ingestão grava o anúncio na mensagem ────────────────────────────────
 
-/**
- * Admin de mentira TOLERANTE: toda cadeia do PostgREST resolve vazia, as duas
- * RPCs de resolução devolvem id, e o INSERT de `messages` é registrado — é a
- * única escrita que este bloco mede.
- */
 function adminTolerante() {
   const insertsDeMensagem: Array<Record<string, unknown>> = [];
   const rpcs: Array<{ fn: string; args: Record<string, unknown> }> = [];
@@ -142,10 +112,6 @@ describe("ingestão — a mensagem nascida de um clique guarda o SEU anúncio", 
       expect(r.status).toBe("ingested");
       const metadata = metadataGravada(insertsDeMensagem);
       expect(metadata?.anuncio).toEqual(ANUNCIO_B_NA_MENSAGEM);
-      // Compacto de propósito: o clique identifica uma pessoa, e o cru já mora
-      // no contato. Nada disso se repete em cada mensagem — o link e a imagem
-      // entram (a inbox mostra o anúncio), o clique e o resto do payload não.
-      // A âncora reservada da prova causal (#3128) é o ÚNICO lugar do clique.
       const { meta_ctwa_message_v1: ancora, ...resto } = metadata ?? {};
       expect(ancora).toEqual({ platform: "meta_ads", source_type: "ad", ctwa_clid: "ARAk_clique_B" });
       expect(JSON.stringify(resto)).not.toContain("ARAk_clique_B");

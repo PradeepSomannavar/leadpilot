@@ -1,16 +1,3 @@
-/**
- * A COLUNA CONNECT RATE NO DOM — a prova que o curl não dá.
- *
- * `meta-ads-tabela-de-campanhas.test.ts` prova a CONTA e
- * `meta-ads-connect-rate-no-pedido.test.ts` prova que os dois números chegam no
- * payload. Nenhum dos dois prova que existe uma coluna na tela: o componente
- * poderia ignorar o campo novo e a suíte ficaria verde. Este arquivo renderiza a
- * tabela de verdade e cobra o que quem usa vê — rótulo na posição certa,
- * percentual formatado como as vizinhas, e "—" onde não houve medição.
- *
- * O tradutor entra como identidade porque em pt-BR a chave do dicionário É o
- * texto — mesmo idioma do mock usado nas outras telas.
- */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -97,13 +84,6 @@ describe("Connect rate na tela", () => {
   });
 });
 
-/**
- * A COLUNA DO NOME NO CELULAR (ADR-0006, F4). A 1ª coluna é `sticky` e tinha
- * `max-w-[22rem]` (352px): a 390px ela cobria a tela inteira e os números rolavam
- * por baixo dela. Abaixo de `md` o teto cai para 9rem. O teto vai também no
- * `<span>`, porque `max-width` em célula de tabela automática não tem efeito
- * definido pelo CSS — quem segura o `truncate` é o bloco de dentro.
- */
 describe("o nome da campanha no celular", () => {
   it("a 1ª célula e o nome dentro dela param em 9rem abaixo de md e voltam a 22rem acima", () => {
     render(<TabelaDeCampanhas linhas={[linha()]} moeda="BRL" />);

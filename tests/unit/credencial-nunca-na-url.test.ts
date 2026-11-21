@@ -1,21 +1,3 @@
-/**
- * Nenhum formulário de autenticação pode mandar credencial pela URL.
- *
- * ACHADO NO USO REAL, não em teste: percorrendo o produto num navegador com os
- * chunks JavaScript respondendo 500, o clique em "Entrar" fez o submit NATIVO
- * do formulário — e o padrão do HTML é GET. A barra de endereços ficou com
- *
- *     /login?email=qa-wizard%40local.test&password=QaWizard%212026%23Real
- *
- * A senha em texto claro na URL vai para o histórico do navegador, para o log
- * de acesso do servidor e para o cabeçalho `Referer` de qualquer recurso que a
- * página carregue depois. É o mesmo motivo pelo qual a doutrina deste
- * repositório proíbe chave de API em query string.
- *
- * O `onSubmit` do React não protege: ele só existe depois que o bundle carrega,
- * e o caso perigoso é justamente quando ele não carrega. `method="post"` é uma
- * garantia do HTML, que vale antes de qualquer JavaScript.
- */
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";

@@ -1,34 +1,3 @@
-/**
- * O NÚMERO DE AVISO QUE É DE UM MEMBRO DA EQUIPE — E QUE TAMBÉM É CLIENTE (#3900).
- *
- * ─── O defeito, na voz de quem pediu ────────────────────────────────────────
- *
- * Agência de viagens: a equipe viaja pela própria agência, então o WhatsApp
- * pessoal de cada atendente é TAMBÉM um contato do CRM. No modo `responsavel`
- * o aviso sai para esse número — e, ao confirmar `aviso_numero_de_cliente`, o
- * número virava INTERNO: quando ela mesma viajava e escrevia como cliente, a
- * mensagem não virava contato, conversa nem atendimento.
- *
- * ─── O que este arquivo mede ───────────────────────────────────────────────
- *
- * 1. A REGRA: destino em `responsavel` que é o WhatsApp de um membro ATIVO não
- *    é interno. `fixo` não muda — ali o número da empresa continua interno.
- * 2. O CORTE DA INGESTÃO: mensagem comum desse número NÃO é consumida, e é
- *    isso que a deixa virar contato e conversa como a de qualquer cliente.
- * 3. O QUE NÃO PODE CAIR JUNTO: comando `RESPONDER` continua sendo resposta de
- *    caso, o eco do envio continua cortado, e cliente comum que é destino do
- *    aviso continua sem entrar.
- *
- * ─── SABOTAGEM (prova de que os casos medem o que dizem medir) ─────────────
- *
- * · `destinoDoAvisoEhDeMembroDaEquipe` devolvendo `true` sempre → o caso do
- *   cliente comum cai (a mensagem dele passaria a entrar);
- * · tirar a exceção de `consumirComResultado` → os casos de entrada caem e a
- *   mensagem da atendente volta a sumir;
- * · tirar o `&& !comando` → o caso do `RESPONDER` cai (o comando vira mensagem
- *   de cliente e o caso nunca é respondido);
- * · aceitar `direction === "outbound"` na exceção → o caso do eco cai.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -78,11 +47,6 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-/**
- * O banco, na forma mínima que as duas leituras usam: `config_aviso_de_caso`
- * pelo `maybeSingle` e `user_organizations` pelo builder aguardável (a leitura
- * é uma lista, não uma linha).
- */
 function dbDeAviso(opcoes: {
   modo?: "fixo" | "responsavel" | null;
   destino?: string;
@@ -238,9 +202,6 @@ describe("lerNumeroInternoDeAviso — o que a leitura quente carrega", () => {
   });
 
   it("a leitura continua por organização: as duas consultas filtram pela org de quem pergunta", async () => {
-    // O dublê não separa tenants sozinho: o que se mede é o FILTRO que a consulta
-    // leva. Sem o `.eq("organization_id", …)` em `user_organizations`, o membro de
-    // uma organização viraria exceção na ingestão da outra.
     const { db, leituras, filtros } = dbDeAviso({ modo: "responsavel", whatsapps: [NUMERO_DA_MEMBRO] });
     await lerNumeroInternoDeAviso(db, ORG_VIZINHA);
     expect(leituras).toEqual(["config_aviso_de_caso", "user_organizations"]);
@@ -251,9 +212,6 @@ describe("lerNumeroInternoDeAviso — o que a leitura quente carrega", () => {
   });
 
   it("falha ao ler os membros NÃO inventa a exceção: o destino segue interno", async () => {
-    // A exceção é uma AFIRMAÇÃO sobre quem é o número. Sem a leitura, ela não
-    // pode ser feita — e o desfecho é o de hoje, com o log dizendo que a
-    // exceção não pôde ser aplicada.
     const builder = {
       select: () => builder,
       eq: () => builder,
@@ -302,9 +260,6 @@ describe("ehContatoDoNumeroInterno — o cinto de segurança", () => {
 
 describe("consumirComResultado — o que a ingestão faz com a mensagem", () => {
   it("mensagem comum do número do membro NÃO é consumida: ela entra como cliente", async () => {
-    // `consumed: false` é o que devolve a mensagem ao caminho normal do
-    // ingestor, que segue para o upsert de contato e conversa. É o CORAÇÃO do
-    // #3900: hoje esta mensagem é descartada.
     const { db } = dbDeAviso({ modo: "responsavel", whatsapps: [NUMERO_DA_MEMBRO] });
     const resultado = await consumirComResultado(db, entrada("oi, preciso remarcar minha viagem"));
     expect(resultado).toEqual({ consumed: false, result: null });

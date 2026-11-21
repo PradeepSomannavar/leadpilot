@@ -1,28 +1,3 @@
-/**
- * FOTOS NO CATÁLOGO — PROVA PELA TELA (PR #1502, DoD item 12).
- *
- * Os testes de unidade provam o farejador de bytes, a conferência da nova
- * ordem e o filtro de dono. Isto prova o que um gerente de loja faz de verdade
- * no `next start` real contra o Postgres e o Storage reais do job:
- *
- *   1. cadastra um produto, abre "Fotos (0)";
- *   2. tenta subir um TEXTO com nome `.png` — a tela recusa com a mensagem de
- *      tipo, e nada entra (a rota decide pela assinatura dos bytes, não pelo
- *      nome nem pelo content-type que o navegador declarou);
- *   3. sobe duas fotos, vê a capa aparecer NA LISTA — medida pelo
- *      `naturalWidth` do bitmap, porque o bucket é privado e só a URL assinada
- *      que a página monta faz a imagem baixar;
- *   4. troca a ordem e vê a capa trocar;
- *   5. remove uma e prova que o ARQUIVO saiu do bucket, não só do array: a URL
- *      assinada dela, que baixava antes (controle positivo), deixa de baixar.
- *
- * E o par de papéis: `viewer` e `agent` veem a capa, mas não a porta de editar.
- * O controle de que o gate não "sumiu com o botão para todo mundo" é o caso do
- * gerente, que clica nele.
- *
- * Pré-requisito: `.e2e-creds.json` (o helper roda o seed se faltar). Sem WAHA,
- * Resend, Nuvemshop nem Redis.
- */
 import { mkdirSync } from "node:fs";
 import * as zlib from "node:zlib";
 

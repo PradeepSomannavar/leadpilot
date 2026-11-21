@@ -7,28 +7,6 @@ import { BLOCOS_DE_AJUDA, blocosVisiveis } from "@/lib/ajuda/hub";
 import { GRUPO_NO_RODAPE, NAV_CATALOG } from "@/lib/navigation/catalogo";
 import { destinosDaInterface } from "@/lib/navigation/interface";
 
-/**
- * A AJUDA NÃO PODE APONTAR PARA O NADA.
- *
- * Três defeitos são possíveis neste hub, e os três falham em silêncio na tela:
- *
- *  1. **Link morto.** Uma tela renomeada (`/app/kanban` → outra coisa) deixa o
- *     item apontando para um 404 — e justamente na página que existe para
- *     socorrer quem já está perdido. Aqui a rota é conferida no DISCO, então o
- *     teste pega o rename no mesmo commit que o fez.
- *
- *  2. **Texto sem espanhol.** O hub é servido por `traduzir`, que degrada para
- *     português em silêncio. Quem escolheu espanhol veria meia página em
- *     português e nada ficaria vermelho — o guarda geral de i18n
- *     (`i18n-espanhol-cobre-a-tela`) varre o JSX e resolve `t("…")` literal,
- *     mas não alcança `t(item.texto)`, que é acesso a propriedade de uma
- *     variável. Foi exatamente esse o buraco medido em v1.41.0 com o catálogo
- *     do menu.
- *
- *  3. **O bloco do instalador vazando.** `/app/settings/atualizacao` é do dono
- *     do servidor; oferecê-la a um atendente é oferecer um 403 como ajuda.
- */
-
 const RAIZ = process.cwd();
 const BASE = path.join(RAIZ, "app", "app");
 
@@ -44,10 +22,6 @@ const todosOsTextos = BLOCOS_DE_AJUDA.flatMap((bloco) => [
 
 describe("a ajuda dentro do produto", () => {
   it("tem porta no catálogo, no rodapé do menu e por último", () => {
-    // `NAV_CATALOG` é `as const`: cada membro tem um tipo literal próprio, então
-    // `sidebar` NÃO existe na união inteira. Acessar `item.sidebar` direto
-    // reprova no typecheck do CI (TS2339) — o narrowing por `in` é o que
-    // transforma "propriedade opcional em alguns membros" em leitura legal.
     const item = NAV_CATALOG.find((d) => d.href === "/app/ajuda");
     if (!item) throw new Error("o item /app/ajuda não existe em NAV_CATALOG");
 

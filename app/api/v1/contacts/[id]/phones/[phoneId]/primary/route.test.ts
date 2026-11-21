@@ -1,12 +1,3 @@
-/**
- * POST /api/v1/contacts/[id]/phones/[phoneId]/primary — "Tornar principal" (Spec 31, B2, item 6).
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ─────────────────────
- * - Trocar um dos três ids na chamada da RPC (ex.: `p_extra: id`): o caso
- *   "chama a RPC com os três ids" cai.
- * - Tratar `P0002` como 500: o caso "P0002 → 404" cai.
- * - Fazer a troca por update direto em vez da RPC: o caso da RPC cai.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

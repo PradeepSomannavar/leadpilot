@@ -1,28 +1,3 @@
-/**
- * O JEV, DA CHAVE À PRIMEIRA DECISÃO — pela tela, contra um dublê HTTP real.
- *
- * A jornada do admin que nunca ouviu falar do Jev: acha-o pela busca e pelo
- * menu, cola a chave pelo cartão, vê o teste passar, concorda com o envio aos
- * EUA, liga — e uma mensagem de cliente que chega pelo webhook do WhatsApp é
- * medida por ele. A prova de que o Jev foi chamado não é a tela: é o dublê
- * (`scripts/duble-jev-e2e.mjs`), que grava cada chamada num arquivo que esta
- * spec lê. A tela prova o resto — a linha em Execuções e o número no cartão.
- *
- * E o que o dublê recebeu prova a LGPD (D6): só a última mensagem, com
- * telefone e e-mail já apagados.
- *
- * Catracas no caminho: o Jev NÃO aparece no "Modelo padrão", no seletor do
- * ponto nem no seletor de IA do agente — ele não escreve texto, e escolhido ali
- * todo atendimento morreria. O "Qual você contratou" do onboarding não entra:
- * ele só aparece em organização sem chave nenhuma, e a desta parte tem a do
- * seed; a derivação dele de `PROVEDORES` é vigiada em
- * `tests/unit/provedores-de-decisao-catraca.test.ts`.
- *
- * Precondições: `pnpm e2e:env` (grava JEV_API_BASE_URL apontando para a porta
- * do dublê, que esta spec sobe e derruba sozinha) e o app buildado.
- *
- *   pnpm e2e:build && pnpm exec playwright test tests/e2e/jev-decisoes-rapidas.spec.ts
- */
 import { spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -188,9 +163,6 @@ test.describe("Jev — decisões rápidas, pela tela", () => {
 
     await test.step("com a chave validada e o Jev desligado, uma mensagem chega e nada sai (D6)", async () => {
       await mandarMensagemDoCliente(page, `Bom dia! ${FRASE_DE_ANTES}?`, sufixo, 1);
-      // Quem chama o Jev é o worker de clima, e ele só roda no dreno: sem esta
-      // linha a lista vazia abaixo não diria nada. O escoamento também tira da
-      // fila o que as specs anteriores da parte deixaram, antes de ligar.
       await escoarAFila(page);
       // Controle positivo: a mensagem da etapa seguinte é do mesmo cliente, na
       // mesma conversa, e o Jev a mede — o que muda entre as duas é o interruptor.

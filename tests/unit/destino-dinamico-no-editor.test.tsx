@@ -1,24 +1,3 @@
-/**
- * O DESTINO DINÂMICO (#3804) NO EDITOR DE REGRAS — a tela do modo novo da ação
- * "Atribuir a um atendente".
- *
- * O que este arquivo prova, e só isso:
- *
- *   1. a regra gravada com `{ modo: "destino", destinos, fallback }` ABRE na
- *      tela certa — os dois destinos na ordem da tentativa, o ligado marcado e o
- *      desligado não;
- *   2. o fallback em RODÍZIO usa o mesmo editor da fila do #2041 (mesmo
- *      `data-testid`, mesmo esqueleto enquanto os membros carregam) — uma fila
- *      só, um editor só;
- *   3. a caixa da automação descreve o destino pelo nome ("Responsável do
- *      negócio · Dono da carteira do contato") em vez de "Escolha o atendente",
- *      que era o que aparecia para quem abria o modo novo antes desta entrega.
- *
- * O que ele NÃO prova: que o executor escolhe a pessoa certa (isso é
- * `lib/automation/actions/assign-owner-destino.test.ts`), nem que o banco aceita
- * a configuração (é o schema + o invariante). jsdom não faz layout: largura de
- * tela se mede na tela.
- */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";

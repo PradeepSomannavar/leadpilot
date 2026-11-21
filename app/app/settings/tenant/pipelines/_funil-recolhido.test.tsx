@@ -1,23 +1,3 @@
-/**
- * CADA FUNIL RECOLHIDO, UM ABERTO POR VEZ (#4083).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * A tela «Etapas do funil» monta um card por funil, e cada card vinha com TODAS
- * as etapas editáveis e o mapeamento do assistente abertos. Com ~10 funis (o
- * caso de quem pediu, na comunidade) a página virava um rolo: para chegar ao
- * terceiro funil era preciso atravessar dois funis inteiros de formulário.
- *
- * ─── O que estes testes trancam ────────────────────────────────────────────
- *
- * Recolhido é o padrão e o nome continua à vista; abrir um RECOLHE o outro
- * (é acordeão, não N gavetas independentes); clicar de novo no mesmo FECHA (não
- * existe funil travado aberto); com um funil só a tela nasce como era antes; o
- * cabeçalho é um botão de verdade (`Enter`/`Espaço`, `aria-expanded`); e o que
- * estava editável continua editável — o teste de edição usa a `StagesSection`
- * de VERDADE, não um dublê, porque «recolher só esconde» é a promessa que
- * precisa de prova.
- */
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -34,11 +14,6 @@ vi.mock("sonner", () => ({
 vi.mock("@/app/actions/settings/updatePipelineConfig", () => ({
   updatePipelineConfig: vi.fn(async () => ({ ok: true })),
 }));
-/**
- * O MAPEAMENTO vira dublê: ele fala com a mesma rota e não é o alvo aqui — o
- * que este arquivo mede é o que o recolhimento mostra ou esconde. O resto do
- * módulo (a mensagem de erro que a seção de etapas importa) continua REAL.
- */
 const dublesDoMapeamento = vi.hoisted(() => ({ usarDeVerdade: false }));
 vi.mock("./_mapping", async () => {
   const real = await vi.importActual<typeof import("./_mapping")>("./_mapping");
@@ -149,9 +124,6 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
   it("com mais de um funil, todos nascem RECOLHIDOS — nome à vista, corpo escondido", async () => {
     montar();
 
-    // ⚠️ A LINHA DO DEFEITO: hoje (antes desta mudança) os dois funis vêm
-    // ABERTOS — o campo de nome da primeira etapa de cada um está à vista, e é
-    // isso que empurra o resto da tela para baixo. Depois, nenhum dos dois.
     await waitFor(() => expect(screen.getByTestId("nome-d-1")).toBeInTheDocument());
     expect(screen.getByTestId("nome-d-1")).not.toBeVisible();
     expect(screen.getByTestId("nome-f-1")).not.toBeVisible();
@@ -278,9 +250,6 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
 describe("a tela dos funis — o editor de vocabulário não some quando o funil recolhe", () => {
   it("o botão «Editar vocabulário e campos deste funil» continua na tela", () => {
     montar([VENDAS, LOCACAO], { podeEditarConfig: true });
-    // Ele é irmão do corpo recolhido, não filho: quem só quer editar campos não
-    // precisa abrir as etapas (e a #3176 continua valendo, com o editor montando
-    // sob demanda).
     expect(
       screen.getAllByRole("button", { name: /Edit this pipeline's vocabulary and fields/i }),
     ).toHaveLength(2);
@@ -351,9 +320,6 @@ describe("a tela dos funis — chegar por âncora leva até a seção", () => {
   /** Dá tempo de um efeito atrasado rolar, antes de afirmar que ele não rolou. */
   const assentar = () => new Promise((fim) => setTimeout(fim, 20));
 
-  // A seção de VERDADE: o `id` dela só nasce um render depois da leitura (o rascunho
-  // vem de um efeito). Um dublê com o `id` sempre presente aprovou uma rolagem que, na
-  // tela, procurava um alvo que ainda não existia.
   beforeEach(() => {
     dublesDoMapeamento.usarDeVerdade = true;
   });

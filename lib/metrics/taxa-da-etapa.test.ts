@@ -1,28 +1,3 @@
-/**
- * A taxa histórica de ganho por etapa (issue #1753) — a CONTA que a tela mostra
- * ao gestor, provada sem rota, sem banco e sem tela.
- *
- * O que estes casos prendem:
- *
- * 1. O DENOMINADOR FICA VISÍVEL: o número publicado é `total` (quantos dos
- *    encerrados passaram pela etapa), e `ganhos` vem junto — uma percentagem
- *    sem amostra é chute com cara de medida (doutrina `sistema-vivo`, §medida).
- * 2. SEM DADOS NÃO É 0%: etapa que ninguém atravessou devolve `total: 0` e
- *    `percentual: null`, nunca `0` — 0% afirmaria "já passaram 20 e nenhum
- *    fechou", que é o oposto do silêncio.
- * 3. SUGESTÃO EXIGE AMOSTRA (`MINIMO_DE_CASOS`): 7 casos não viram sugestão.
- * 4. SÓ ENCERRADOS CONTEM: o negócio cuja ÚLTIMA mudança da janela aterrissa
- *    numa etapa comum está aberto e fica de fora.
- * 5. DUAS FORMAS DE TER PASSADO: entrou na etapa (`to_stage_id`) OU nasceu
- *    nela e saiu (`de`), que é o que `nascimento-do-lead` faz — sem a segunda
- *    perna, o negócio criado já em «Proposta» nunca contaria.
- *
- * Os payloads vêm em DUAS grafias, porque os quatro escritores do repositório
- * não concordam entre si: rotas de movimento e `stage-operations` gravam
- * `from_stage_id`/`to_stage_id`, enquanto `agent-stage-sync`,
- * `handoff-stage-move` e `appointment-stage-move` gravam `de`/`para`. Ler só a
- * primeira grafia subcontaria toda mão que não é humana.
- */
 import { describe, expect, it } from "vitest";
 
 import {

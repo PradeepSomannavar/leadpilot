@@ -13,14 +13,6 @@ import { type RespostaDoRelatorioComercial } from "@/lib/relatorios/comercial";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 
-/**
- * O dublê do banco: registra CADA consulta montada, na ordem, com a tabela e os
- * filtros. É o que permite contar as consultas da tela (caso f) e provar que o
- * recorte foi para o SQL (caso do filtro).
- *
- * `then` responde o que a consulta pediu: `head` devolve só `count`; com
- * `range`, a fatia pedida (a paginação de `lerPaginado`).
- */
 interface Consulta {
   tabela: string;
   ops: string[];
@@ -235,9 +227,6 @@ describe("GET /api/v1/reports/comercial", () => {
     expect(res.status).toBe(422);
   });
 
-  // O teto é o MESMO da rota de faturamento (400 dias entre `de` e `ate`): a tela
-  // chama as duas com o mesmo período, e os rankings não podem responder erro
-  // num período em que os cartões aparecem. Antes eram 366 aqui e 400 lá.
   it("400 dias entre as datas é aceito — o mesmo teto da tela de Faturamento", async () => {
     authOk();
     makeDb([]);

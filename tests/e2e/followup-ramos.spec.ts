@@ -1,25 +1,3 @@
-/**
- * A PROVA EM TELA da queixa original, dita com as palavras de quem reclamou:
- *
- *   "Quando adicionamos várias regras, o node continua tendo só uma bolinha de
- *    saída, e não conseguimos definir qual aresta sai de qual regra."
- *
- * Não era defeito de desenho. O nó de condição dobrava N regras num único
- * booleano antes de chegar ao canvas, e a aresta só sabia dizer sim/não — não
- * existia o que gravar numa segunda bolinha. Desenhar mais pontos sem mudar o
- * contrato só teria trocado um problema por outro.
- *
- * O que este arquivo prova, clicando:
- *   1. duas regras produzem DUAS bolinhas separadas, cada uma com nome legível,
- *      mais a de "nenhuma delas";
- *   2. uma aresta sai de cada uma, para destinos diferentes, e o fluxo publica;
- *   3. dois leads com etiquetas diferentes terminam em nós diferentes — a
- *      consequência, não só a promessa da tela.
- *
- * Mede também a altura do card com 5 ramos, por ferramenta e não a olho: um nó
- * que ramifica cresce, e crescer sem limite é o jeito de transformar a correção
- * num problema novo.
- */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -31,11 +9,6 @@ import { zoomAte } from "./utils/canvas-do-fluxo";
 const CREDS_PATH = ".e2e-creds.json";
 const ARTIFACTS_DIR = "evidence/followup-vivo";
 
-/**
- * Prazo generoso porque esta máquina roda saturada por outras sessões (medido:
- * login em 15,1s). Vermelho por carga ninguém lê — e suíte que reprova por azar
- * desliga o gate inteiro.
- */
 const PRAZO = 60_000;
 
 interface Creds {
@@ -62,11 +35,6 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//, { timeout: PRAZO });
 }
 
-/**
- * Arrasta de uma saída até a entrada de outro nó. `ramo` só existe em nó que
- * ramifica — um nó de saída única tem a bolinha de sempre, sem id, e o seletor
- * por `data-handleid` não casaria com ela.
- */
 async function ligar(
   page: Page,
   origem: string,
@@ -182,17 +150,6 @@ test.describe("condição com várias regras — uma bolinha por regra", () => {
     async function preencherRegra(idx: number, nome: string, valor: string): Promise<void> {
       await painel.getByLabel(`Nome da saída ${idx + 1}`).fill(nome);
       const bloco = painel.getByTestId(`condition-check-${idx}`);
-      // ⚠️ PELO RÓTULO EM PORTUGUÊS, e não pelo valor de wire. Esta spec pedia
-      // `"tag"` e `"contains"` — os nomes internos —, e ficou 7 MINUTOS clicando
-      // num item que não existe mais. Não era ambiente: as duas frentes (ramos e
-      // vocabulário) estavam verdes separadas e vermelhas juntas, porque a
-      // segunda trocou justamente esses rótulos, que é a feature que Rafael
-      // pediu. Pedir pelo nome interno num painel cujo propósito é NÃO falar em
-      // código é o teste desmentindo o produto.
-      //
-      // E `contains` não é só outro nome: ele foi TIRADO do seletor de propósito
-      // (`oferecido: false`), por ser duplicata de `eq` para etiqueta. O que o
-      // usuário escolhe é "tem a etiqueta".
       await bloco.getByRole("combobox", { name: "Field" }).click();
       await page.getByRole("option", { name: "Contact tag", exact: true }).click();
       await bloco.getByRole("combobox", { name: "Operator" }).click();
@@ -277,9 +234,6 @@ test.describe("condição com várias regras — uma bolinha por regra", () => {
     expect(funisRes.ok(), `listar funis: ${funisRes.status()}`).toBe(true);
     const funis = ((await funisRes.json()) as { data: Array<{ id: string }> }).data;
     const funilId = funis[0]!.id;
-    // Não existe GET de etapas (só POST). Em vez de ler o funil por dentro do
-    // banco, o teste CRIA a sua própria etapa pela API pública e usa o id que
-    // ela devolve — de quebra não depende de como as etapas iniciais se chamam.
     const nomeDaEtapa = `E2E Ramos ${Date.now()}`;
     const etapaRes = await page.request.post(`/api/v1/pipelines/${funilId}/stages`, {
       data: { name: nomeDaEtapa },

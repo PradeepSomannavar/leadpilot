@@ -1,7 +1,3 @@
-/**
- * Contrato do novo degrau OpenRouter. Aqui o fetch é interceptado e os bytes
- * são sintéticos; multipart na rede e áudio OGG/Opus válido pertencem ao E2E.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ModuloDeEnv from "@/lib/env";

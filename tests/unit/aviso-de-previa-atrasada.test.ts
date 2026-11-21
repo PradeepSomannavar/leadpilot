@@ -1,22 +1,3 @@
-/**
- * O VERDE DE UM PR É DE UMA ÁRVORE QUE PODE JÁ NÃO EXISTIR.
- *
- * Em `pull_request` o CI mede a PRÉVIA do merge (base + head no instante do
- * evento), e ela não se atualiza quando a `main` anda. Medido em 18/09/2026:
- * três PRs "mergeable e verdes" tinham prévia atrasada em 29, 52 e 35 commits;
- * e o PR de release #1229 foi montado sobre uma base 5 commits velha, sem o
- * fragmento de `.changes/` que a main já tinha — a versão teria saído com um
- * conserto dentro e sem nota.
- *
- * O que este arquivo guarda é o formato do aviso, e principalmente as duas
- * decisões que o fazem servir:
- *
- *  1. ele avisa pelo CRUZAMENTO (a main andou em arquivo que o PR toca), não
- *     pelo atraso cru — com ~40 merges por dia, "atrasado em N" avisaria em
- *     todo PR e viraria ruído em uma semana;
- *  2. ele NUNCA reprova — um PR não pode ficar vermelho porque outra pessoa
- *     mesclou algo enquanto ele esperava vaga na fila.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";

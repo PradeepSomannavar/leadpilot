@@ -1,30 +1,3 @@
-/**
- * O vigia de saúde pergunta se a conexão está de pé — e uma linha de seed do
- * e2e não é conexão de ninguém (#1032).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * Os seeds do e2e gravam em `channel_sessions` e nada os remove. O cron de
- * saúde varre a tabela inteira, acha a linha, pergunta ao transporte — e, com
- * o status dela entre os que avisam (`STOPPED`, `SCAN_QR_CODE`, `FAILED`),
- * abre aviso na Central de quem opera. Resíduo de suíte vira alarme permanente
- * na tela de uma instalação de verdade; e é o alarme que ninguém lê que faz o
- * alarme verdadeiro deixar de ser lido.
- *
- * ─── Os dois caminhos, uma categoria só ─────────────────────────────────────
- *
- *   - o cron PERGUNTA (`app/api/v1/cron/channel-health/route.ts`) → aqui se
- *     prova que ele não pergunta da seed e que a conexão real continua sendo
- *     perguntada;
- *   - a faixa do topo anuncia conexão caída (`listarConexoesCaidas`, em
- *     `lib/channels/health.ts`) → aqui se prova que ela não anuncia a seed e
- *     que a conexão real CAÍDA segue anunciada.
- *
- * São casos EXECUTADOS, não lidos do fonte: o sabote `if (false)` antes do
- * `adapter.checkHealth` deixa o primeiro caso vermelho, e uma cópia da lista de
- * nomes dentro da rota também — o que o vigia usa é a lista do módulo, que o
- * outro teste da classe já prende.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,11 +16,6 @@ const duble = vi.hoisted(() => {
     perguntas: [] as string[],
   };
 
-  /**
-   * O select É aplicado: se a coluna que identifica a seed sumir da consulta,
-   * a linha volta sem ela, não é reconhecida como seed e o caso reprova — que
-   * é exatamente o defeito que uma fake que devolve a linha inteira esconderia.
-   */
   function projetar(colunas: string, linhas: Linha[]): Linha[] {
     const chaves = colunas
       .split(",")

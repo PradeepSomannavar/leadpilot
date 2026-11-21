@@ -3,17 +3,6 @@ import { randomUUID } from "node:crypto";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/**
- * #3971 — o `ID:` que a tela mostra tem de existir no log.
- *
- * Medido no app real (next build/start, 500 em /api/v1/contacts): a tela mostrava
- * o `X-Request-Id` da resposta, e ele aparecia em ZERO linhas do log; a linha de
- * erro do `fail()` tinha outro id. O `proxy.ts` gravava o próprio id na resposta,
- * e o Next só acrescenta o cabeçalho da rota quando o do middleware NÃO existe
- * (`next/dist/server/send-response.js`). Testar `fail()` sozinho não via isso:
- * aqui o proxy e a rota rodam juntos, e a resposta final é montada pela mesma
- * regra do Next.
- */
 vi.mock("@/lib/env", () => ({
   env: {
     NEXT_PUBLIC_SUPABASE_URL: "https://supabase.exemplo",

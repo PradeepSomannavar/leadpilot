@@ -1,17 +1,3 @@
-/**
- * Venda de quem veio de anúncio da Meta para a PÁGINA — e o valor lido da conversa.
- *
- * Os modos de falha que este arquivo vigia:
- *  - lead da página com UTM da Meta ganho e NADA no Histórico (o silêncio que
- *    originou a mudança);
- *  - venda orgânica (ou de outra plataforma) indo para a conta de anúncios;
- *  - evento sem clique saindo como `business_messaging`, que a Meta recusa;
- *  - valor inventado pelo modelo chegando à Meta;
- *  - o produto lido da conversa (texto livre, em clínica dado de saúde) indo
- *    para a Meta ao lado do telefone em hash;
- *  - a IA lendo a conversa de uma venda que não tem para onde ir (sem conexão
- *    com a Meta, conexão desligada, chave do canal desligada).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canalQueReportaConversao } from "@/lib/channels/conversao-pelo-canal";
@@ -191,12 +177,6 @@ describe("o envio sem clique", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  /**
-   * A RÉGUA DA IDENTIDADE MUDOU (issue #3149). No ramo sem clique o telefone era
-   * a identidade, e o lead de FORMULÁRIO sem telefone era recusado aqui — mesmo
-   * quando trazia `fbc`/`fbp`, que é o que a Meta casa. O `fbc` passou a ser
-   * identidade suficiente; a recusa continua quando não há nenhuma das três.
-   */
   it("com `fbc`/`fbp` e SEM telefone o envio passa e leva os dois identificadores", async () => {
     const spy = vi
       .spyOn(globalThis, "fetch")

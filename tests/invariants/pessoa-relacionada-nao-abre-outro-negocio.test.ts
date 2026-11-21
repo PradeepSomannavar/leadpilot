@@ -3,35 +3,6 @@ import pg from "pg";
 
 import { emitAgentActivityForContact } from "@/lib/leads/agent-activity";
 
-/**
- * A PESSOA RELACIONADA ACHA O NEGÓCIO DO CLIENTE (#3669, fatia 1; migration 9045).
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- *
- * Na venda B2B o cliente fala por vários números — o dono, o comprador, o fixo
- * da loja — e cada número é um contato com a própria conversa. A lista "Pessoas
- * relacionadas" (#3083) já ligava esses contatos ao negócio, mas a ingestão não
- * a lia: a primeira mensagem do comprador abria OUTRO card, e a ligação dele
- * não achava negócio nenhum. Numa carteira de ≈930 clientes, isso virou 36
- * cards "(2º número)" abertos à mão e 4 conversas num dia caindo em card novo.
- *
- * ─── O que se congela aqui, contra o Postgres de verdade ───────────────────
- *
- *  1. `fn_nascer_lead_da_conversa` devolve NULL para a pessoa relacionada de
- *     negócio ABERTO — e não cria linha nenhuma;
- *  2. negócio GANHO não segura ninguém: a pessoa que volta depois do fechamento
- *     é demanda nova, igual ao principal;
- *  3. o vínculo de OUTRA organização não conta (o `target_id` não é FK — um
- *     link forjado num tenant não pode calar a ingestão de outro);
- *  4. o barramento de atividades (ligação, passagem, follow-up) pousa a
- *     atividade da pessoa relacionada no negócio do cliente;
- *  5. o negócio em que o contato é PRINCIPAL vence o negócio em que ele é
- *     relacionado — quem já tinha card próprio continua como antes.
- *
- * Controle: o principal continua recebendo NULL na segunda mensagem (a regra
- * da 0256 não pode ter sido trocada pela nova), e um contato sem vínculo
- * nenhum continua ganhando card.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

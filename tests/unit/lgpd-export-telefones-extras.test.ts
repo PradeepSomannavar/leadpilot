@@ -1,23 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * O EXPORT DO TITULAR TRAZ OS TELEFONES EXTRAS (Spec 31, B1, item 8).
- *
- * Dois pedidos da LGPD, no coletor:
- *   - a ficha entrega os extras com tipo, WhatsApp, rótulo, origem, `lid` e
- *     `created_at` (o titular recebe o que a organização tem dele);
- *   - a busca de mensagens de GRUPO que o titular escreveu casa pelo número
- *     EXTRA e pelo `lid` do extra, além do principal (C18: antes só o principal).
- *
- * O banco falso devolve só as colunas pedidas no `select` e filtra as mensagens
- * pelo caminho JSON pedido — senão a busca de grupo passaria verde por acaso.
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ─────────────────────
- * - Buscar o grupo só pelo principal (tirar os extras de `telefones` e `lids`):
- *   a mensagem casada pelo número extra e a casada pelo `lid` do extra somem.
- * - Não ler os extras (`telefonesExtras` vazio): o extra some do `contact`.
- */
-
 const ORG = "org-1";
 const CONTATO = "c1";
 

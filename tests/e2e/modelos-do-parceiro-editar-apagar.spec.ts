@@ -1,29 +1,3 @@
-/**
- * MODELOS DO CANAL INTERMEDIADO: VER COMO NO WHATSAPP, EDITAR E APAGAR PELA TELA.
- *
- * Pedido de uma instalação real (25/09/2026): depois de um reajuste de preço, os
- * modelos aprovados tinham o preço velho no texto, e a tela só deixava criar —
- * editar ou apagar exigia ir à plataforma do provedor.
- *
- * Esta spec dirige a TELA como quem opera: sincroniza, abre um modelo e vê a
- * prévia no formato do WhatsApp, edita o texto partindo do aprovado, e apaga
- * com confirmação. Do outro lado há um DUBLÊ do provedor (servidor HTTP nesta
- * mesma spec) que registra o que chegou — é ele que prova que a edição e o
- * apagamento saíram, e com o quê.
- *
- * ⚠️ FORA DO CI (ver `FORA_DO_CI` em .github/workflows/e2e.yml): o servidor do
- * app precisa nascer apontado para o dublê, e isso é ambiente do `next start`,
- * não da spec. Roda local (receita inteira em
- * `.agents/skills/deskcomm-contribuir/references/receita-e2e-local.md`) com:
- *
- *   pnpm e2e:env && pnpm e2e:build
- *   ZERNIO_API_BASE_URL=http://127.0.0.1:3998 ZERNIO_ACCOUNT_ID=ACC-E2E-MODELOS \
- *   ZERNIO_API_KEY=duble pnpm exec playwright test tests/e2e/modelos-do-parceiro-editar-apagar.spec.ts
- *
- * O `next start` que o `playwright.config.ts` sobe herda essas três variáveis.
- *
- * Sem essas variáveis a spec se declara pulada, em vez de falhar por ambiente.
- */
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";

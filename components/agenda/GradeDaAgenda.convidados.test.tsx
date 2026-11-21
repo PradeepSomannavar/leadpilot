@@ -1,16 +1,3 @@
-/**
- * QUEM É CONVIDADO APARECE NO CARD DO COMPROMISSO (#4006).
- *
- * O compromisso em que a pessoa foi convidada entra na agenda dela pela mesma
- * régua do responsável (`estaNaAgendaDe`), e sem esta linha ele era
- * indistinguível de um compromisso próprio: mesmo bloco, mesma cor da trilha,
- * mesmo silêncio sobre quem mais participa. Quem marcou a reunião para quatro
- * pessoas abria a semana e não via nenhuma delas.
- *
- * O que o teste prova, em jsdom (que não faz layout): a linha existe, com os
- * nomes resolvidos pela lista de pessoas, e o rótulo acessível leva a equipe
- * mesmo no bloco curto demais para desenhar a terceira linha.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 

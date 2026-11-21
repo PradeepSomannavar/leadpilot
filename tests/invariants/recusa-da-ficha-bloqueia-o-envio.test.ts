@@ -10,16 +10,6 @@ import { buildContactConsentDenial } from "@/lib/webhooks/respondi";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * A RECUSA GRAVADA PELA FICHA BLOQUEIA O ENVIO.
- *
- * A ficha do contato grava a revogação como `{ granted: false }`; a captação, como `declined_at`. A guarda de envio da
- * automação lia só `declined_at`, e quem a empresa registrou pela ficha que disse não seguia recebendo.
- *
- * Contra Postgres real, pelo caminho inteiro: a revogação entra pelo handler da ficha (`patchContactHandler`, o merge por
- * finalidade), o motor monta o contato do contexto como monta para uma regra (`buildContext`, `select *` em `contacts`), e
- * a guarda de verdade decide. `pgComoSupabase` troca só o transporte.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

@@ -1,39 +1,3 @@
-/**
- * O ECO QUE O ENVIO CARIMBA NO MEIO DA INGESTÃO — #3165.
- *
- * ─── O defeito (achado na triagem do #3162, na main) ────────────────────────
- *
- * A mensagem `fromMe` sem id é tratada nesta ordem:
- *
- *   1. re-checagem pós-insert (`lib/waha/ingest.ts:1503`);
- *   2. `markConversation` (`lib/waha/ingest.ts:1531`);
- *   3. `ehEcoDeEnvioNosso` (`lib/waha/ingest.ts:96`, chamada em `:1558`).
- *
- * O passo 3 exigia uma linha NOSSA com `external_id` NULO. Se o envio
- * (`limparEco` + `marcarEnviada`, em `app/api/v1/messages/_handler.ts`) gravar
- * `sent` mais o id entre os passos 1 e 3, a guarda já não acha a linha sem id: o
- * eco é lido como resposta humana e a IA pausa por 1 hora. O estado final fica
- * idêntico ao relato do #3138 — uma linha só, a da IA, já com o id.
- *
- * ─── Como esta sonda prova que EXERCITA a corrida ───────────────────────────
- *
- * O dublê carimba o id em TODOS os pontos entre a re-checagem e a decisão, e não
- * num só: ele conta as leituras de `messages` que acontecem depois de o eco ser
- * gravado e deixa o envio confirmar (limparEco + marcarEnviada) exatamente
- * depois da k-ésima delas. O primeiro caso (`sonda:`) mede a janela e afirma, com
- * os retratos das leituras, que a re-checagem rodou ANTES do carimbo e que a
- * leitura da DECISÃO (a que filtra `sent_via` por lista) rodou DEPOIS — as duas
- * coisas no MESMO despacho. Sem essas asserções o verde seria acidental: uma
- * implementação que carimbasse antes da re-checagem (a corrida do #3162) passaria
- * aqui sem nunca ter exercitado a janela que este arquivo mede.
- *
- * ⚠️ O gancho NÃO pode ser o `rpc('fn_mark_conversation_message')`: o carimbo do
- * id não passa por ali, e uma sonda presa naquele ponto fica verde por acaso.
- * Ele também não pode carimbar só "na primeira leitura" — é justamente esse
- * recorte que deixa passar a releitura por id antes da guarda (duas consultas,
- * id primeiro e texto depois): o carimbo cai ENTRE as duas e a IA pausa de novo.
- * Por isso a sonda enumera a janela inteira.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
@@ -68,16 +32,6 @@ interface Leitura {
 const BARE = "3EB06FABDB312F95A4EB7B";
 const TEXTO = "Olá, Luciano! Somos da RODAÊ bikes elétricas. Teria interesse?\n1. Sim\n2. Não";
 
-/**
- * Dublê do único pedaço do banco que o desfecho depende: `messages` e a linha de
- * `bot_silenced_until` da conversa (é ela que mostra "Automático pausado").
- */
-/**
- * O que o carimbo grava na NOSSA linha. `sent` é o `marcarEnviada`; `delivered`
- * (ack 2) e `read` (ack 3) são o `handleAck` chegando logo depois do carimbo —
- * ele acha a linha pela coluna `external_id`, que passa a existir no instante
- * do carimbo. A marca 2 (o id igual) tem de valer nos três.
- */
 type Carimbo = { status: "sent" | "delivered" | "read"; ack: number };
 const CARIMBO_DO_ENVIO: Carimbo = { status: "sent", ack: 0 };
 const CARIMBOS_COM_ACK: Carimbo[] = [
@@ -111,11 +65,6 @@ function banco(opcoes: { carimbarDepoisDaLeitura?: number; carimbo?: Carimbo } =
   const carimbarDepoisDaLeitura = opcoes.carimbarDepoisDaLeitura ?? null;
   const carimbo = opcoes.carimbo ?? CARIMBO_DO_ENVIO;
 
-  /**
-   * O envio confirma: `limparEco` (apaga a linha que o webhook acabou de gravar,
-   * a `external_device`) + `marcarEnviada(true)` (`status='sent'` e o id do canal
-   * na NOSSA linha). É o par exato de `app/api/v1/messages/_handler.ts`.
-   */
   const confirmarEnvio = () => {
     envioConfirmou = true;
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -131,12 +80,6 @@ function banco(opcoes: { carimbarDepoisDaLeitura?: number; carimbo?: Carimbo } =
       return m[c] === v;
     });
 
-  /**
-   * Registra a leitura e — só DEPOIS de ela resolver, portanto antes da próxima
-   * — deixa o envio confirmar, quando é a posição pedida. `ecoInserido` marca o
-   * começo da janela: a leitura anterior (o `jaRegistrada`, antes do insert) não
-   * conta, senão a sonda mediria a corrida do #3162, que já está consertada.
-   */
   const anotarLeitura = (filtros: Filtro[]) => {
     if (!ecoInserido) return;
     leituras.push({
@@ -183,11 +126,6 @@ function banco(opcoes: { carimbarDepoisDaLeitura?: number; carimbo?: Carimbo } =
           }
           return Promise.resolve(ok({ error: null }));
         }
-        // Retrato, não referência: cada linha volta COPIADA, como o banco entrega
-        // um snapshot por statement. Sem a cópia, o carimbo que cai DEPOIS desta
-        // leitura vazaria para dentro de um resultado já resolvido — e a posição
-        // k=2 mediria um efeito que não existe em produção (onde a leitura que já
-        // respondeu não enxerga o UPDATE seguinte).
         const casadas = messages.filter((m) => casa(m, filtros)).map((m) => ({ ...m }));
         const resposta = { data: casadas, error: null };
         anotarLeitura(filtros);
@@ -264,11 +202,6 @@ const eco = (body: string, id = `true_5513996919846@c.us_${BARE}`): WahaPayload 
 const despachar = (b: ReturnType<typeof banco>, p: WahaPayload, req = "req-1") =>
   dispatchWahaEvent(b.admin as never, SESSION as never, envelope(p), req);
 
-/**
- * A janela medida na própria implementação sob teste: quantas leituras de
- * `messages` acontecem depois de o eco ser gravado. A sonda carimba o id depois
- * de CADA uma delas — as posições saem do encadeamento real, não de um chute.
- */
 async function medirJanela(): Promise<number> {
   const b = banco();
   await despachar(b, eco(TEXTO), "req-sonda");

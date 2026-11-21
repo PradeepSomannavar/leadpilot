@@ -1139,12 +1139,6 @@ describe('graph-schema', () => {
       expect(result.success).toBe(false);
     });
 
-    /**
-     * Integridade ENTRE nós e arestas (#699). Cada peça passava no schema
-     * sozinha — quem montava o grafo (o canvas, ao excluir um nó) produzia
-     * aresta órfã e ids repetidos que só quebravam longe do defeito. Aqui o
-     * contrato é de fora: rejeitar com o id a corrigir na mensagem.
-     */
     describe('integridade: aresta órfã e ids repetidos (#699)', () => {
       const noTrigger = (id: string) => ({
         id,
@@ -1274,14 +1268,6 @@ describe('graph-schema', () => {
     });
   });
 
-  /**
-   * A graph exactly as a clone has it stored in `followup_flow_versions.graph`
-   * TODAY: written by the pre-branches contract, already through `parse` once
-   * (so `combinator`, `target` and `priority` are materialised), fan-out done
-   * with `class_match` / `cond_result`. Frozen on purpose — nothing in here may
-   * be "modernised" to keep a test green; the point is that the OLD bytes still
-   * work. Published flows in the wild depend on every assertion below.
-   */
   const LEGACY_V1_GRAPH = {
     nodes: [
       { id: 't1', type: 'trigger', label: 'Start', position: { x: 0, y: 0 }, config: {} },
@@ -1410,10 +1396,6 @@ describe('graph-schema', () => {
     });
 
     it('a saída de escape se chama "Outros casos" em TODO nó que tem outras saídas', () => {
-      // "Sempre" ali afirmava que o lead sai por essa aresta além das outras. O
-      // motor só a usa quando nenhuma outra serve (`selectEdge`), e nunca manda
-      // por duas. Em nó de saída única "Sempre" continua verdade — é o caso de
-      // baixo. No modo uma-saída-por-regra o nome é "Nenhuma delas".
       const ramificados: BranchableNode[] = [
         { type: 'condition', config: { combinator: 'and', checks: [{ field: 'tag', op: 'eq', value: 'vip' }] } },
         { type: 'ai_classify', config: { classes: ['Interessado'], grace_timeout_ms: 900_000, target: 'last_reply' } },
@@ -1624,13 +1606,6 @@ describe('graph-schema', () => {
         ]);
       });
 
-      /**
-       * O contrato não inventa pt-br derivado de uma regra: quem compõe a frase é
-       * `vocabulario.ts` (`fraseDaCondicao`), que já tem um dicionário por par
-       * campo-operador. Este teste é a trava contra um SEGUNDO dicionário nascer
-       * aqui — foi o que aconteceu quando duas frentes convergiram sozinhas e o
-       * merge não acusou conflito.
-       */
       it('leaves an unnamed rule without text and hands the rule over for the vocabulary to phrase', () => {
         const semRotulo = nodeBranches(conditionNode(perCheckConfig))[1]!;
         expect(semRotulo.label).toBeNull();

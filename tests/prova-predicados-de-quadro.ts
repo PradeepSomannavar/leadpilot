@@ -1,26 +1,3 @@
-/**
- * OS TRÊS PREDICADOS, JULGADOS CONTRA OS DOIS QUADROS QUE EXISTEM.
- *
- * Eu errei o mesmo contador duas vezes: primeiro casando a SUBSTRING
- * "postgres_changes" (que conta o RECIBO de inscrição como entrega), depois
- * exigindo `"event":"postgres_changes"` (que não casa nada, porque o quadro do
- * Phoenix é um ARRAY — `[join_ref, ref, topic, event, payload]` — e não tem essa
- * chave). Cada conserto foi validado só contra o caso quebrado, onde zero era o
- * resultado esperado — e ali "consertado" e "quebrado de outro jeito" produzem a
- * MESMA observação.
- *
- * Restam duas sondas com um TERCEIRO predicado, que eu ainda não julguei:
- * `capture-wave-3-cenarios.ts` e `prova-canal-board.ts` exigem a substring MAIS
- * `"type":"INSERT|UPDATE|DELETE"`. Ele parece correto — mas "parece correto" é
- * exatamente o que eu disse das duas versões anteriores.
- *
- * Então aqui os três predicados são aplicados a TODOS os quadros de uma sessão
- * SAUDÁVEL, onde recibo e entrega acontecem os dois. A tabela resultante não
- * depende da minha leitura do protocolo: ela mostra o que cada predicado disse
- * sobre cada quadro real.
- *
- * Run: E2E_PORT=3020 npx tsx tests/prova-predicados-de-quadro.ts
- */
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
@@ -82,10 +59,6 @@ async function main(): Promise<void> {
   await admin.from("crm_leads").update({ title: lead.title }).eq("id", lead.id);
   await browser.close();
 
-  // A VERDADE DE REFERÊNCIA NÃO É NENHUM DOS PREDICADOS EM JULGAMENTO: é o
-  // marcador que eu mesmo plantei. O quadro que carrega a marca É a entrega —
-  // não porque um predicado disse, mas porque só a entrega pode conter o texto
-  // que eu escrevi no banco depois de a página já estar aberta.
   const entregaVerdadeira = quadros.filter((q) => q.includes(marca));
   const recibos = quadros.filter((q) => /phx_reply/.test(q) && /postgres_changes/.test(q));
 

@@ -1,17 +1,3 @@
-/**
- * O SEAM DO PONTO — o que liga o System One ao resto do sistema.
- *
- * Três garantias, e todas são sobre NÃO quebrar o que já funciona:
- *
- *  1. sem credencial configurada, nada sai da máquina e ninguém espera timeout;
- *  2. o destino passa pela allowlist de egress (F4-03), com o host vindo da
- *     CONFIG — host fora dela falha fechado, como todo egress do runtime;
- *  3. o resultado nunca lança: quem chama recebe `{ ok: false, motivo }` e
- *     segue pelo caminho atual.
- *
- * O que este módulo NÃO faz, de propósito: decidir por conta própria se o
- * fornecedor deve ser usado. Isso é do call site, que conhece o seu fallback.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // ── Dublês do banco e da decifragem, para `chaveDaOrganizacao` real ──────────
@@ -137,10 +123,6 @@ describe("decidirNoPonto", () => {
   });
 
   it("destino fora da allowlist falha fechado, sem lançar", async () => {
-    // O egress do runtime é fail-closed por desenho (F4-03). Aqui a allowlist é
-    // forçada a um host que não é o do fornecedor: a chamada tem de ser barrada
-    // ANTES de sair, e chegar a quem chamou como ausência de resposta — nunca
-    // como exceção que derruba o turno.
     const fetchImpl = vi.fn();
     const r = await decidirNoPonto(
       { ponto: "sentiment_classify", organizationId: "org-1", estado: "x", perguntas: PERGUNTAS },
@@ -168,12 +150,6 @@ describe("decidirNoPonto", () => {
   });
 });
 
-/**
- * O teto é UM prazo para a busca da chave e a chamada juntas. Antes ele armava
- * só em volta da chamada: com a leitura da chave lenta (o PostgREST degradado),
- * o turno esperava a leitura inteira — medido, 2,5 s de leitura davam 2,5 s de
- * turno com o roteador decidindo — e a leitura lenta nunca contava no disjuntor.
- */
 describe("decidirNoPonto — o teto cobre a busca da chave", () => {
   it("chave que não volta dentro do teto: o Jev não respondeu a tempo, sem esperar a leitura", async () => {
     const fetchImpl = vi.fn();
@@ -220,11 +196,6 @@ describe("chaveDaOrganizacao — a chave do Jev daquela empresa, e só dela", ()
   const ORG = "33333333-3333-4333-8333-333333333333";
   const PONTO_DO_CLIMA = "sentiment_classify";
 
-  /**
-   * A guarda por tarefa mora aqui, e não só no worker: um segundo chamador de
-   * `decidirNoPonto` (o agent-engine, na onda 2.1) mandaria a mensagem com a
-   * tarefa desligada.
-   */
   describe("só com a tarefa daquele ponto rodando", () => {
     const CREDENCIAL = { api_key_encrypted: "cifra", api_key_iv: "iv", api_key_tag: "tag" };
 
@@ -241,11 +212,6 @@ describe("chaveDaOrganizacao — a chave do Jev daquela empresa, e só dela", ()
       expect(banco.chamadas).not.toContainEqual(["from", "ai_provider_credentials"]);
     });
 
-    /**
-     * COM ponto, a guarda vale também para toda pergunta cuja chave é id de uma
-     * tarefa do Jev: o pedido de pessoa posto no pacote do clima (o que o
-     * cabeçalho de `./pedidos.ts` proíbe) não sai com a tarefa dele pausada.
-     */
     it("com ponto, uma pergunta de OUTRA tarefa pausada no pacote: nada sai — e com ela rodando, sai (controle)", async () => {
       const comPedido = {
         ...PERGUNTAS,
@@ -277,11 +243,6 @@ describe("chaveDaOrganizacao — a chave do Jev daquela empresa, e só dela", ()
       expect(banco.chamadas).toEqual([]);
     });
 
-    /**
-     * Sem ponto (as tarefas em cascata, `./pedidos.ts`), a chamada declara as
-     * tarefas pelas perguntas: a guarda vale para TODAS. Quem chama já tira a
-     * pergunta da tarefa pausada; aqui a conferência é de novo, e é a que vale.
-     */
     describe("sem ponto: cada pergunta é de uma tarefa, e todas precisam estar rodando", () => {
       const PEDIDOS = {
         humano: { tipo: "noul", instrucao: "pede uma pessoa?" },

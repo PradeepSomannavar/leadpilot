@@ -7,40 +7,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, seedGov } from "./gov-helpers";
 
-/**
- * A régua da Fila (`conversations.awaiting_since`, migration 0267, issue #990)
- * provada no Postgres do baseline — não no espelho em TypeScript de
- * `tests/unit/fila-nao-empurra-quem-insiste.test.ts`, cujo próprio docblock diz
- * que "quem o prova é a suíte de invariantes".
- *
- * A regra medida é a do COMENTÁRIO DA COLUNA, não a do código: "o instante da
- * mensagem do cliente mais antiga que ninguém respondeu ainda; quando não há
- * mensagem sem resposta, carrega last_inbound_at". Cada caso usa uma conversa
- * própria, para que um vermelho não arraste os seguintes.
- *
- * O backfill é lido do `supabase/baseline.sql` em disco (o bloco do apêndice da
- * 0267), e não copiado para cá: uma cópia continuaria verde com o apêndice
- * quebrado.
- *
- * O caso (f) reproduz a escrita que `app/api/v1/messages/_handler.ts` faz ao
- * enviar pelo CRM — um update direto das colunas, sem passar por
- * `fn_mark_conversation_message`. As colunas são LIDAS do handler (ver
- * `colunasDoEnvioPeloCrm`), pelo mesmo motivo do backfill: espelho copiado
- * envelhece calado, e este já envelheceu uma vez.
- */
-
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 3,
 });
 
-/**
- * UM CONTATO POR CONVERSA, e a razão é do schema: `uniq_conversations_1to1_per_contact_session`
- * só admite UMA conversa 1-a-1 por par (contato, sessão de canal). Reusar o
- * mesmo contato em todos os casos faz o segundo `insert` morrer com violação de
- * chave única — e o vermelho fala da fixture, não da regra que se quer provar.
- * Medido: com um contato só, 6 dos 7 casos caíam assim.
- */
 const contatoInicial = randomUUID();
 /** Âncora no passado (relógio do BANCO), para a fronteira de fechamento real ficar depois. */
 let base: Date;
@@ -111,17 +82,6 @@ function blocoDeBackfillDoApendice(): string {
   return baseline.slice(inicio, fim);
 }
 
-/**
- * As colunas que o envio pelo CRM grava são LIDAS de
- * `app/api/v1/messages/_handler.ts`, não copiadas para cá — pelo mesmo motivo do
- * backfill acima, e com a mesma história: a cópia ficou parada na versão
- * anterior ao commit `771fd719c` (issue #990), que passou a gravar
- * `awaiting_since`. O vermelho que isso produziu falava do espelho, e lia-se
- * como defeito do produto.
- *
- * Coluna nova no handler sem tradução aqui é ERRO, nunca omissão silenciosa:
- * espelho que ignora o que não conhece volta a ser cópia.
- */
 function colunasDoEnvioPeloCrm(): string[] {
   const fonte = readFileSync(
     path.resolve(__dirname, "../../app/api/v1/messages/_handler.ts"),
@@ -213,10 +173,6 @@ describe("awaiting_since — a espera não recomeça a cada mensagem do cliente 
     expect(iso(antes)).toBe(t(0));
     await marcar(conv, "inbound", t(12));
     const l = await linha(conv);
-    // Não reabre: a espera guardada não passa a ser a mensagem atrasada nem
-    // qualquer instante posterior à resposta. (O valor exato — o 10h00 que já
-    // estava lá, e não o last_inbound_at 10h12 que a letra do comentário da
-    // coluna pediria — fica registrado no relatório da triagem, não aqui.)
     expect(l.awaiting_since!.getTime()).toBeLessThanOrEqual(l.last_outbound_at!.getTime());
     expect(iso(l.awaiting_since)).not.toBe(t(12));
   });

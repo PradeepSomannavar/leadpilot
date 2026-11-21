@@ -1,21 +1,3 @@
-/**
- * O DRENO ESCOPADO DO WEBHOOK NÃO É DONO DO EVENTO.
- *
- * Com worker drenando o `event_log`, o webhook de mensagem roda só os gatilhos
- * que inscrevem o contato num fluxo (`lib/dev/kick-local-pipeline.ts`) — e só
- * da organização da mensagem. O resto do evento (sentimento, push, automações,
- * métrica de campanha) é do laço do worker. Três coisas precisam valer para
- * isso não perder trabalho:
- *
- *   1. a consulta filtra a organização e só os tipos dos handlers escopados;
- *   2. o evento volta a `pending` com o `consumed_by` acrescido enquanto falta
- *      handler — marcar `done` apagaria os outros consumidores;
- *   3. falha de um handler escopado NÃO conta tentativa nem empurra backoff: o
- *      worker roda o que faltou no próximo tique, e é ele quem conta.
- *
- * E a varredura de órfãos em `processing` (de TODAS as organizações) não roda
- * dentro da requisição.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ env: {} }));

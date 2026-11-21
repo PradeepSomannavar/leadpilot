@@ -1,10 +1,3 @@
-/**
- * Wave 3 (2.4) — curadoria da timeline: diff, nunca snapshot.
- *
- * O teto do orquestrador é 12 atividades por lead por dia de simulação. Quem
- * garante isso não é a UI colapsando linhas: é este filtro recusando o que não
- * muda o que alguém faria a seguir.
- */
 import { describe, it, expect } from "vitest";
 
 import { diffCheckpoint, type CheckpointContent } from "./checkpoint-diff";
@@ -123,16 +116,6 @@ describe("primeiro checkpoint", () => {
   });
 });
 
-/**
- * O teto de 12 atividades/lead/dia conta apenas `actor_kind` de MÁQUINA
- * (`ai`, `system`, `rule`). Humano e contato ficam fora.
- *
- * O teto existe para pegar patologia de máquina — "todo turno virou atividade".
- * Humano clicando não produz isso em escala, e o clique é o evento de MAIOR
- * sinal do sistema: é a única linha da timeline que contém uma DECISÃO em vez
- * de um relato. Contar decisão humana contra um teto criado para conter ruído
- * de robô faria o guarda ameaçar exatamente o que a Wave 4 produz.
- */
 describe("curadoria sob volume (o teto de 12/dia, só para ator de máquina)", () => {
   it("40 turnos que só reescrevem o resumo produzem ZERO atividades", () => {
     let anterior: CheckpointContent = vazio({ objections: ["price"], next_action: "aguardar" });

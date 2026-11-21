@@ -1,17 +1,3 @@
-/**
- * O CONVITE DO GOOGLE PARA O E-MAIL DA FICHA NÃO É RETROATIVO.
- *
- * Decisão do dono (doc 36, opção b): o convite vale só para compromisso criado
- * ou alterado DEPOIS da atualização. A primeira versão do #1123 forçava o grupo
- * `guest` também quando `compare` dizia `converged` — com `sendUpdates=all`,
- * isso é e-mail real saindo, na 1ª sincronização, para todo cliente com hora
- * marcada e e-mail na ficha. Uma clínica com 300 compromissos futuros
- * dispararia 300 convites numa tarde, sem ter pedido.
- *
- * Os casos cobrem o PAR: parado → nenhum convite; alterado → convite junto.
- * Só o primeiro lado passaria com um `return decision` cravado; só o segundo
- * passaria com o comportamento antigo. O último caso amarra o executor à regra.
- */
 import fs from "node:fs";
 import path from "node:path";
 

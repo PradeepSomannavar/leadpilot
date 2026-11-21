@@ -1,36 +1,3 @@
-/**
- * DELETE /api/v1/ai/cases/alerta — a REMOÇÃO do destinatário dos avisos (issue
- * #3338).
- *
- * ## O que este arquivo prova
- *
- * Três coisas que a tela e a regra, medidas separadamente, não provam juntas:
- *
- *   1. que a remoção APAGA a configuração de verdade — sem um E.164 fantasma e
- *      sem o `destino_jid`, que é a OUTRA porta do mesmo corte;
- *   2. que, depois dela, aquele número deixa de ser tratado como interno e a
- *      ingestão para de cortar a mensagem. A regra medida é a de
- *      `lib/escalacao/numero-interno-de-aviso.ts` (a dona dela), com o memo de
- *      30 s no meio: é ele que continuaria respondendo "é interno" se a rota
- *      esquecesse de esvaziá-lo depois de gravar;
- *   3. que remover NÃO é pausar. A decisão de pausa continua sendo a do usuário,
- *      e um número AINDA cadastrado segue interno com os avisos desligados — o
- *      comportamento que a issue pede, por escrito, para não mudar.
- *
- * ## O banco é um dublê com ESTADO
- *
- * As leituras da regra e o `DELETE` da rota olham o MESMO array de linhas. Sem
- * isso, "removi" e "a ingestão parou de cortar" seriam duas afirmações sobre
- * objetos diferentes — e as duas ficariam verdes sobre um banco que não perdeu
- * nada.
- *
- * ## O que este arquivo NÃO prova
- *
- * Que a guarda de suporte está no handler: quem a cobra por TEXTO é
- * `tests/unit/suporte-cobertura-de-efeitos.test.ts`. Aqui ela aparece uma vez
- * por comportamento, com a função mockada — apagar a chamada deixaria verde se
- * este fosse o único instrumento.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -249,9 +216,6 @@ describe("DELETE — o efeito: a configuração sai e o número volta", () => {
     const r = await DELETE(pedido());
     expect(r.status).toBe(200);
 
-    // Nada sobra da organização que removeu: nem o E.164 (que é `not null` no
-    // schema, então "zerar o campo" não é uma opção) nem o `destino_jid`, que é
-    // a outra porta do corte.
     expect(linhas.filter((l) => l.organization_id === ORG)).toEqual([]);
     expect(JSON.stringify(linhas)).not.toContain(TELEFONE);
     expect(JSON.stringify(linhas)).not.toContain(JID);
@@ -262,16 +226,10 @@ describe("DELETE — o efeito: a configuração sai e o número volta", () => {
 
   it("o número removedor volta à ingestão normal: a regra para de cortar a mensagem", async () => {
     const db = bancoFalso() as never;
-    // CONTROLE POSITIVO: antes de remover, este número É o número interno — é o
-    // que produz o "[ingest] mensagem do número interno de avisos ignorada" da
-    // issue. A leitura também deixa o memo de 30 s preenchido.
     expect(await ehNumeroInternoDeAviso(db, ORG, chatDaEquipe)).toBe(true);
 
     expect((await DELETE(pedido())).status).toBe(200);
 
-    // A MESMA pergunta, o MESMO dublê: sem destino e sem JID, não há o que
-    // reconhecer. Se a rota esquecesse de esvaziar o memo, esta linha
-    // responderia `true` com a configuração antiga em cache.
     expect(await ehNumeroInternoDeAviso(db, ORG, chatDaEquipe)).toBe(false);
     // E a vizinha, que ninguém tocou, continua interna pelo número dela.
     expect(

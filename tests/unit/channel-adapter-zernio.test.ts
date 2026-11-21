@@ -1,22 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Adapter do canal intermediado — o transporte.
- *
- * O contrato aqui não foi lido da doc: foi MEDIDO contra a API real antes de o
- * adapter existir. As formas abaixo são as respostas que ela devolveu:
- *
- *   POST /v1/inbox/conversations              → 201 { success, data:{ messageId, conversationId } }
- *   POST /v1/inbox/conversations/{id}/messages → 200 { success, data:{ messageId, conversationId } }
- *
- * O `messageId` é um **wamid da Meta**, não um id do intermediário — mesmo
- * espaço de identificador do canal oficial, então o eco do webhook casa direto.
- *
- * O que se prova: que o adapter endereça pela THREAD e não pelo telefone (a
- * diferença que morde quem copia o adapter do canal oficial), que falha alto
- * quando não há thread, e que continua sendo só um tradutor de formato.
- */
-
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 
@@ -40,10 +23,6 @@ const CREDS = {
 const WAMID = "wamid.HBgMNTk1OTkxNzMzNjg1FQIAERgSNDBFOTkzMUMxMEY4RjVERDZFAA==";
 const THREAD = "6a3580f68fcd5b3a5b946bf8";
 
-/**
- * A organização atravessa o seam de canal desde a issue #236: `sessionRef` é
- * identificador do PROVIDER e não identifica linha sozinho.
- */
 const ORG = "00000000-0000-4000-8000-000000000236";
 
 function respondeOk(status = 200) {
@@ -100,9 +79,6 @@ describe("resolveRecipient", () => {
   });
 
   it("sem telefone devolve o id OPACO — dizer null é afirmar que não dá para falar com quem acabou de escrever", () => {
-    // Medido em produção: contato do rollout novo (BSUID, sem telefone) fazia o
-    // envio parar em `missing_phone_number`. Para este canal o telefone não
-    // endereça nada — quem endereça é a thread.
     expect(
       zernioAdapter.resolveRecipient({
         isGroup: false,
@@ -214,9 +190,6 @@ describe("send — endereça pela THREAD, não pelo telefone", () => {
   });
 
   it("isConfigured é SEMPRE true — a credencial vive na sessão, e isto é síncrono", async () => {
-    // Medido em produção: olhar só o env respondia "não configurado" para toda
-    // instalação que conectou pela tela, e o handler gravava `queued` sem nunca
-    // chamar `send`. A mensagem ficava parada, sem erro, com o canal ligado.
     credsRef.current = null;
     expect(zernioAdapter.isConfigured()).toBe(true);
     credsRef.current = CREDS;
@@ -326,10 +299,6 @@ describe("erros", () => {
 });
 
 describe("sendTemplate — o contrato conferido decide onde cada valor vai", () => {
-  // docs.zernio.com/messages/create-inbox-conversation (15/10/2026): texto do
-  // cabeçalho + corpo + sufixo de link numa lista plana; imagem em headerMedia.
-  // Antes, só as chaves numéricas do corpo saíam: a imagem trocada e o valor do
-  // cabeçalho se perdiam sem aviso.
   const contrato = deriveTemplateContract({
     name: "oferta_cafeteira",
     language: "pt_BR",
@@ -395,25 +364,6 @@ describe("códigos que o handler grava", () => {
   });
 });
 
-/**
- * A MÍDIA RECEBIDA NÃO PODE LEVAR A CREDENCIAL PARA ONDE O PAYLOAD MANDAR.
- *
- * `fetchInboundMedia` busca o anexo pela URL que veio no payload do webhook, e
- * manda a API key do tenant no `Authorization`. Sem guarda, isso é pior que o
- * SSRF comum: além de fazer o servidor bater num endereço interno
- * (`169.254.169.254` é o metadado de nuvem), ele ENTREGA a credencial ao host
- * que o payload escolheu.
- *
- * O irmão WAHA resolve por construção — `lib/messaging/media/waha-source.ts`
- * descarta host e porta do payload e reconstrói sobre `WAHA_API_BASE_URL`.
- * Aqui não dá para fixar a base (o provedor pode servir mídia de outro host),
- * então vale o par que o repo já usa em `lib/automation/actions/call-webhook.ts`.
- *
- * O que estes casos guardam é COMPORTAMENTO, não a presença do import: o
- * critério é `fetch` NÃO ter sido chamado. Um guard que lance depois do fetch
- * deixaria a credencial sair na mesma e ainda assim "passaria" num teste que
- * só checasse a exceção.
- */
 describe("fetchInboundMedia não busca onde o payload mandar", () => {
   const PROIBIDAS = [
     ["metadado de nuvem", "http://169.254.169.254/latest/meta-data/"],

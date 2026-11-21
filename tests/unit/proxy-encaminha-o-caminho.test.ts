@@ -3,15 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { cabecalhosQueOProxyEntrega } from "./helpers/cabecalhos-do-proxy";
 
-/**
- * O `proxy.ts` entrega aos Server Components o caminho atual em `x-pathname` —
- * é dele que `exigirProvaDeMfa` monta o `next` do desafio. O Next só repassa os
- * cabeçalhos que existiam quando `NextResponse.next({ request })` foi criado, e
- * eles saem na resposta como `x-middleware-request-*` (listados em
- * `x-middleware-override-headers`); o resto é apagado antes de chegar à página.
- * Por isso o `NextResponse` aqui é o REAL: gravar o cabeçalho depois do `next`
- * produz um proxy que "grava" e uma página que nunca recebe.
- */
 vi.mock("@supabase/ssr", () => ({
   createServerClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u-1" } }, error: null }) },

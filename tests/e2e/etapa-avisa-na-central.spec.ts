@@ -1,25 +1,3 @@
-/**
- * A ETAPA QUE AVISA A EQUIPE NA CENTRAL, provada pela tela (migration 0440).
- *
- * Na ordem em que o dono de uma loja que vende pelo WhatsApp faria: em
- * Configurações › Funis › Etapas ele liga «Avisar a equipe na Central quando um
- * negócio entrar aqui» na etapa do pedido confirmado; um negócio entra nela; e
- * a Central mostra o aviso com o botão «Abrir negócio», que leva ao negócio.
- * Sem o nome nem o telefone do cliente no texto. E a etapa vizinha, sem a
- * marca, não avisa nada.
- *
- * ⚠️ O QUE É REAL AQUI. O produtor (`lib/leads/aviso-de-etapa.handler.ts`) é
- * event-driven: a rota de movimento emite `lead.stage_changed` no `event_log` e
- * o dreno consome. Em produção esse dreno é um cron de um minuto; a spec chama
- * a MESMA rota (`/api/v1/cron/event-log-drain`) com o segredo interno, em vez
- * de esperar o relógio (o mesmo desenho de `gatilho-de-etapa.spec.ts`).
- *
- * ⚠️ O QUE É SETUP, e por que não é pela tela: organização, usuário, funil,
- * contato e negócio são o cenário, criados pela service role no Supabase local.
- * O movimento do card usa a rota do quadro com a sessão do próprio usuário —
- * arrastar o card já tem spec própria. O que esta spec dirige pela tela é o
- * que a mudança entregou: a chave da etapa e o aviso que ela produz.
- */
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -124,12 +102,6 @@ test.afterAll(async () => {
   if (userId) await db.auth.admin.deleteUser(userId);
 });
 
-/**
- * A tela de Etapas nasce com cada funil RECOLHIDO quando a empresa tem mais de
- * um (#4083) — e esta organização tem o funil semeado no onboarding MAIS o
- * «Pedidos» criado aqui. O cabeçalho é o que abre; com um funil só ele já vem
- * aberto, e um clique cego FECHARIA, daí a checagem do `aria-expanded`.
- */
 async function abrirOFunil(page: Page, pipelineId: string): Promise<void> {
   const cabecalho = page.getByTestId(`abrir-funil-${pipelineId}`);
   if ((await cabecalho.getAttribute("aria-expanded")) === "false") {

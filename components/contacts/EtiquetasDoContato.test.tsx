@@ -1,17 +1,3 @@
-/**
- * O autocompletar de etiquetas da ficha do contato (issue #2732).
- *
- * Prova os critérios da entrega, cada um por um caso:
- *
- *   1. digitar oferece as etiquetas JÁ usadas na organização e as
- *      `canonical_tags` do funil — as duas fontes;
- *   2. gravar reusa a etiqueta EXISTENTE (caixa/acento ignorados na comparação),
- *      nunca cria uma variante de grafia;
- *   3. um texto NOVO vira etiqueta nova para quem está editando a ficha — sem
- *      trava de papel. A trava (valendo nos dois editores de `contacts.tags` e
- *      configurável) é o PR seguinte, e é lá que os casos de recusa por papel
- *      voltam a fazer sentido.
- */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

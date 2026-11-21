@@ -1,23 +1,3 @@
-/**
- * TODA ORIGEM QUE O CÓDIGO GRAVA EM `org_memory_entries.source` CABE NO CHECK.
- *
- * Diagnóstico de @vgamkt no #1130: a ferramenta MCP `crm_save_org_memory`
- * (lib/mcp/tools/evolucao.ts) gravava `source: "agent"`, e o CHECK inline da
- * 0067 só aceitava `manual` e `flywheel`. Toda chamada falhava com 23514 — e
- * nenhum gate do `verify` via, porque o compilador não enxerga o banco e o
- * invariante de vocabulário (que enxerga) roda só no `test:db`, e esta coluna
- * nem estava nele. A 0385 amplia o CHECK; este arquivo é a catraca barata,
- * estática, que roda no `verify`.
- *
- * Os gravadores são DESCOBERTOS por varredura (`.from("org_memory_entries")`
- * seguido de `.insert`/`.upsert`), não listados à mão: um gravador novo entra na
- * conta no dia em que é escrito.
- *
- * NÃO MEDIDO aqui: o banco de verdade — este arquivo lê o TEXTO do baseline.
- * A coluna ainda NÃO é par de tests/invariants/vocabulario-banco-x-typescript
- * (o pre-commit congela `tests/invariants/**`); acrescentá-la lá é o passo que
- * leva esta comparação ao Postgres aplicado.
- */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, win32 } from "node:path";
 
@@ -25,16 +5,6 @@ import { describe, expect, it } from "vitest";
 
 const RAIZ = process.cwd();
 
-/**
- * O caminho que a varredura entrega AO COMPARAR, sempre com `/`.
- *
- * `join`/`readdirSync` devolvem o caminho no dialeto do SO: no Linux é
- * `lib/mcp/tools/evolucao.ts`, no Windows é `lib\mcp\tools\evolucao.ts`. Os
- * literais deste arquivo são escritos com `/`, então o recorte cru só casa por
- * acaso no Linux — na Windows o `expect.arrayContaining` esvazia e o caso
- * reprova sem dizer por quê. Normalizar é consertar a COMPARAÇÃO, não a
- * allowlist: os literais continuam sendo o que a leitora espera ler.
- */
 function separadorPosix(relativo: string): string {
   return relativo.replaceAll("\\", "/");
 }
@@ -88,13 +58,6 @@ function origensGravadas(): Array<{ arquivo: string; valor: string }> {
 
 describe("org_memory_entries.source — o que o código grava cabe no CHECK", () => {
   it("CONTROLE DE PLATAFORMA: o recorte de caminho é o mesmo no Windows e no Linux", () => {
-    // Este caso é o que FAZ o defeito aparecer no CI do Linux. `win32.join`
-    // monta aqui o caminho no dialeto do Windows, e `join` monta o do Linux — o
-    // mesmo recorte, os dois formatos, lado a lado, sem depender da máquina em
-    // que a suíte roda. A última asserção é o NEGATIVO: sem normalizar, o
-    // recorte cru devolve `lib\mcp\tools\evolucao.ts` e não casa com o literal,
-    // que é exatamente o `expect.arrayContaining` vazio que reprovava na
-    // Windows. Se alguém tirar o `.replaceAll`, este caso fica vermelho.
     const raizWindows = "C:\\deskcomm";
     const caminhoWindows = win32.join(raizWindows, "lib", "mcp", "tools", "evolucao.ts");
     const caminhoLinux = join("/srv/deskcomm", "lib", "mcp", "tools", "evolucao.ts");

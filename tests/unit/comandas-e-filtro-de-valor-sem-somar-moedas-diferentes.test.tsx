@@ -1,19 +1,3 @@
-// COMANDAS E FILTRO DE VALOR NÃO SOMAM (NEM COMPARAM) CENTAVOS DE MOEDAS
-// DIFERENTES (#1531).
-//
-// A issue lista sete lugares onde `_cents` de moedas diferentes é tratado como
-// se fosse o mesmo número. Dois já entraram na main (#1829 no total da coluna
-// do funil, #1839 no relatório de faturamento) e os testes deles continuam aqui
-// no repositório, verdes. Este arquivo cobre o RESTO do levantamento: a lista
-// de atendimentos sem comanda e o filtro de valor do funil.
-//
-// REGRA DA ISSUE: agrupar por moeda e mostrar lado a lado. Nunca converter,
-// nunca somar entre moedas. Um total de "R$ 5.000,00 + € 5.000,00" é a resposta
-// certa; "R$ 10.000,00" é um número que não existe em moeda nenhuma.
-//
-// Os dois casos ⭐ são VERMELHOS contra o código de antes da mudança. Os dois
-// `controle` são verdes dos dois lados: é a prova de que, com uma moeda só, a
-// tela e o filtro continuam exatamente como são hoje.
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -93,9 +77,6 @@ describe("atendimentos sem comanda — o total por moeda", () => {
     ]);
     marcar("a1", "a2");
 
-    // A grafia de cada parcela é a do `formatCents` compartilhado (EUR em
-    // pt-PT: "5000,00 €") — o MESMO formatador do total da coluna que o #1829
-    // corrigiu. O que este caso trava é a ESTRUTURA: duas moedas lado a lado.
     const texto = semNbsp(botaoFaturar().textContent ?? "");
     expect(texto).toContain("R$ 5.000,00 + 5000,00 €");
     // O defeito: a soma dos dois centavos escrita em real.

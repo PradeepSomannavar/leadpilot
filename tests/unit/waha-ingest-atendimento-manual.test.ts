@@ -1,14 +1,3 @@
-/**
- * R8 — quando uma PESSOA responde o cliente pelo celular (mensagem `fromMe` que
- * NÃO é eco de um envio do CRM), a IA é pausada NESSA conversa. Silêncio COM
- * PRAZO (`bot_silenced_until = agora + PRAZO_DO_SILENCIO_MS` + rastro de
- * handoff), sem tocar em `contacts.ai_authorized_at` — a origem do lead é
- * estado separado. O prazo em si, e a renovação a cada fala humana, são
- * medidos em `lib/escalacao/atendimento-manual.test.ts`; aqui o que se prova é
- * que o caminho REAL da ingestão chega até ele.
- *
- * Prova pelo `dispatchWahaEvent` real (admin client mockado).
- */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -66,13 +55,6 @@ function makeAdmin(cap: Captura, jaRegistrada: boolean) {
       eq: () => chain,
       in: () => chain,
       limit: () => chain,
-      // `ehEcoDeEnvioNosso` (lib/waha/ingest.ts, issue #519) consulta com
-      // `.is("external_id", null).in("status", …).gte("created_at", …)`. Sem
-      // estes elos o dublê estoura com "is is not a function" e o caso cai por
-      // um motivo que nada tem a ver com o que ele mede. O `then` do fim da
-      // cadeia devolve `{ data: null }`, ou seja: NENHUM envio nosso em voo —
-      // que é o cenário deste arquivo (a mensagem é digitação humana de
-      // verdade). Quem cobre o eco é `eco-do-envio-nao-silencia-o-bot.test.ts`.
       is: () => chain,
       // A re-checagem pós-insert (corrida com o envio) filtra por `neq`. O
       // `maybeSingle` deste dublê responde pelo cenário, não pelos filtros.
@@ -148,12 +130,6 @@ describe("R8 · resposta manual pelo celular pausa a IA", () => {
     expect(cap.conversationUpdates.find((u) => u.last_handoff_reason !== undefined)).toBeUndefined();
   });
 
-  /**
-   * O canal Zernio tem o MESMO caminho de saída-por-fora-do-CRM (`insertMessage`
-   * com `direction='outbound'`). A pausa é o mesmo helper — a guarda cobra que a
-   * chamada esteja lá também, já que o fake do teste de ingestão do Zernio não
-   * exercita a leitura de `bot_silenced_until`.
-   */
   it("zernio: o caminho de saída manual também chama pausarIaPorAtendimentoManual", () => {
     const fonte = readFileSync(
       resolve(__dirname, "../../lib/channels/zernio/ingest.ts"),

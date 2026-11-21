@@ -1,21 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O BOOT SÓ SABE O QUE ESTÁ NO AMBIENTE.
- *
- * A credencial que uma organização cadastra em IA › Credenciais mora no banco e
- * só é resolvida quando o turno conhece a organização. Logo, três variáveis
- * vazias não autorizam `lib/env.ts` a concluir que o agente ficará mudo.
- *
- * Este teste prende as duas metades da regra: sem chave no ambiente o aviso é
- * informativo e não anuncia o desfecho do worker; com QUALQUER chave que o
- * produto usa no ambiente o aviso específico continua silencioso.
- *
- * `OPENAI_API_KEY` entrou nessa lista com a issue #1181: o catálogo serve o id
- * do modelo da OpenAI SEM prefixo, e a chave do ambiente passou a atender o
- * ponto pelo provedor da organização — uma instalação que responde pelo OpenAI
- * não pode ler no boot que "nenhuma chave de IA" está configurada.
- */
 const PREFIXO = "[env] No AI key";
 
 function ambienteMinimo(): void {

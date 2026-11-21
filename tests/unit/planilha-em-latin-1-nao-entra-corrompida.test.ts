@@ -6,37 +6,6 @@ import { describe, expect, it } from "vitest";
 import { lerPlanilha } from "@/lib/catalogo/planilha";
 import { decodificarCsv } from "@/lib/contacts/csv";
 
-/**
- * A PLANILHA QUE SAIU DO EXCEL EM LATIN-1 NÃO ENTRA CORROMPIDA (issue #483).
- *
- * ─── O defeito, medido no HEAD c5b45b24 ─────────────────────────────────────
- *
- * As duas rotas de importação liam o arquivo com `await file.text()`, que
- * decodifica SEMPRE como UTF-8. O Excel em português exporta cp1252 por padrão,
- * e o desfecho dependia de onde estava o acento:
- *
- *   acento nos DADOS      -> IMPORTAVA, com o nome corrompido:
- *                            nome = "A��o C�nica �"
- *   acento no CABEÇALHO   -> 422: "A planilha precisa de uma coluna de preço.
- *                            Encontrei: C�digo, Produto, Pre�o, Marca."
- *
- * O primeiro é o grave: falha ABERTA. A tela diz "N produtos importados", o
- * catálogo fica com lixo, e é esse nome que o agente lê para o cliente.
- *
- * ─── Por que o desempate é "tem U+FFFD?" e não uma detecção de charset ──────
- *
- * `TextDecoder("utf-8")` só produz U+FFFD quando o byte-stream NÃO é UTF-8
- * válido. Então a ausência de U+FFFD é prova de que UTF-8 é a leitura certa, e
- * a presença é prova de que não é. Não há adivinhação no caso comum.
- *
- * ─── O que este conserto NÃO alcança (escreva antes de alguém supor) ────────
- *
- * O mojibake da ORIGEM — "AÃ§Ã£o", que é UTF-8 já gravado como latin-1 pelo
- * sistema que gerou a planilha — é UTF-8 válido, não tem U+FFFD nenhum, e passa
- * limpo pelo desempate. Ele continua entrando. É outro defeito, com outra
- * evidência, e resolvê-lo exige heurística de plausibilidade que esta não tem.
- */
-
 const cp1252 = (texto: string) => Buffer.from(texto, "latin1");
 const bytes = (b: number[]) => Buffer.from(b);
 
@@ -83,9 +52,6 @@ describe("bytes cp1252 do Excel pt-BR", () => {
 
 describe("o que não é texto é RECUSADO, nunca adivinhado", () => {
   it("arquivo binário renomeado para .csv vira erro de arquivo", () => {
-    // Assinatura de .xlsx (PK\x03\x04) + bytes altos: o utf-8 falha, e o
-    // windows-1252 "consegue" ler qualquer byte — se ninguém olhasse o
-    // resultado, este arquivo viraria produtos de nome ilegível.
     const r = decodificarCsv(bytes([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0xe7, 0x9c, 0xff]));
 
     expect("erro" in r).toBe(true);
@@ -119,10 +85,6 @@ describe("o arquivo que já estava certo não muda", () => {
   });
 });
 
-/**
- * O guarda acima mede a FUNÇÃO. Sem este, consertar a função e deixar a rota
- * chamando `file.text()` passaria verde — que é exatamente o estado de hoje.
- */
 describe("as rotas de importação decodificam pelos BYTES", () => {
   const ROTAS = [
     "app/api/v1/products/import/route.ts",
@@ -154,23 +116,6 @@ describe("as rotas de importação decodificam pelos BYTES", () => {
 });
 
 describe("um byte ruim não condena o arquivo inteiro", () => {
-  /**
-   * ⚠️ REGRESSÃO MEDIDA depois do merge, numa varredura adversarial dos próprios
-   * merges do dia. O desempate original era `if (utf8.includes("\uFFFD"))` —
-   * decisão por ARQUIVO tomada sobre um sinal por BYTE, sem proporção.
-   *
-   * Um único byte inválido no meio de um arquivo perfeitamente UTF-8 (0x92, a
-   * aspa curva do Word, sobra comum de copiar-colar) jogava TODAS as linhas para
-   * o windows-1252. Medido com esta mesma função:
-   *
-   *   arquivo limpo          → "Ação" corretos=500  mojibake=  0
-   *   + 1 byte 0x92 no meio  → "Ação" corretos=  0  mojibake=500
-   *
-   * E o caminho anterior ao conserto (`file.text()`, UTF-8 com substituição
-   * local) era MELHOR nesse caso: corrompia UM caractere, não o arquivo. O
-   * `upsert` por `(organization_id, codigo)` ainda sobrescrevia os nomes bons
-   * que já estavam no catálogo — com `erros: []` e 200 OK.
-   */
   const cemLinhas = Array.from({ length: 100 }, (_, i) => `Ação Cônica nº ${i + 1}`).join("\n");
 
   it("UTF-8 com UM byte inválido continua sendo lido como UTF-8", () => {
@@ -201,9 +146,6 @@ describe("um byte ruim não condena o arquivo inteiro", () => {
   });
 
   it("a densidade separa as duas causas por ordens de grandeza — o porquê do número", () => {
-    // Documenta a folga que sustenta MAX_BYTES_POR_SUBSTITUICAO: se um dia as
-    // duas se aproximarem, este caso avisa antes de alguém descobrir na planilha
-    // de um cliente.
     const conta = (b: Buffer) => {
       const d = new TextDecoder("utf-8").decode(b);
       const n = (d.match(/\uFFFD/g) ?? []).length;

@@ -5,15 +5,6 @@ import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * GET /api/v1/ai/knowledge/sources — lista de fontes de RAG (tela de cliente).
- *
- * `ok()` já embrulha em `{ data }`. A rota passava `{ data: rows }`, o corpo
- * saía `{ data: { data: [...] } }`, e o hook fazia `(res.data ?? []).filter(...)`
- * sobre o envelope — TypeError. A lista só aparecia pelo SSR e nunca atualizava
- * depois de criar ou reindexar uma fonte.
- */
-
 vi.mock("@/lib/auth/server", () => ({
   mfaEmDivida: vi.fn(async () => false),
   loadAuthUser: vi.fn(),

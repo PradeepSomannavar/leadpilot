@@ -5,24 +5,6 @@ import { describe, expect, it } from "vitest";
 import { ConversationListItem } from "@/components/inbox/ConversationListItem";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-/**
- * A HORA NO CANTO DA LINHA RESPONDE À MESMA PERGUNTA QUE ORDENA A LISTA.
- *
- * Na Fila a lista sai por tempo de espera (`awaiting_since` crescente — a
- * mensagem do cliente MAIS ANTIGA sem resposta, #990), mas a hora do canto era a
- * da última mensagem de QUALQUER lado: bastava o atendente responder para aquela
- * linha mostrar "agora" sem sair do lugar. Os números ficavam fora de ordem de
- * cima para baixo — que é como uma lista certa se lê como aleatória (#464).
- *
- * O caso usa `last_inbound_at` DIFERENTE de `awaiting_since` de propósito: com os
- * dois iguais, um componente que voltasse a ler a última mensagem do cliente
- * passaria aqui — e é justamente essa troca que a #990 descreve.
- *
- * As três datas do caso ficam a ≥7 dias, no ramo `dd/MM` do formatador: `format`
- * puro, sem arredondamento e sem idioma, então o caso mede QUAL data alimenta o
- * relógio, não como o texto sai. Por isso não há locale nem provider aqui.
- */
-
 const agora = new Date();
 /** Espera medida — é ela que a Fila usa para ordenar e para numerar (#990). */
 const espera = subDays(agora, 9).toISOString();
@@ -84,10 +66,6 @@ describe("na Fila, o relógio da linha é o relógio da ordem", () => {
   });
 
   it("⭐ sem mensagem do cliente, cai no MESMO fallback da pílula de espera", () => {
-    // A pílula "Aguardando há…" usa `esperaDaConversa`
-    // (`awaiting_since ?? last_inbound_at ?? created_at`). Duas respostas para o
-    // mesmo "desde quando?", a 40px de distância, seriam a próxima divergência —
-    // então o fallback é o mesmo, e este caso o prende.
     pintar(
       { ...base, awaiting_since: null, last_inbound_at: null } as unknown as ConversationWithContact,
       1,
@@ -103,9 +81,6 @@ describe("na Fila, o relógio da linha é o relógio da ordem", () => {
 
 describe("fora da Fila, nada muda", () => {
   it("CONTROLE: sem posição na fila, a hora segue sendo a da atividade recente", () => {
-    // Sem este caso, "o relógio sempre mostra `last_inbound_at`" passaria no teste
-    // de cima — e a aba Todas, que ordena por atividade recente, ficaria com a
-    // coluna de horas fora de ordem de novo, só no sentido oposto.
     pintar(base);
     expect(screen.getByText(horaDaAtividade)).toBeInTheDocument();
     expect(screen.queryByText(horaDaEspera)).not.toBeInTheDocument();

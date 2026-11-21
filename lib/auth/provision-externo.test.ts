@@ -1,11 +1,3 @@
-/**
- * `provisionExternalTenant`: o reencontro exige o MARCADOR, e o dono é achado
- * mesmo além da primeira página de contas.
- *
- * Slug é espaço compartilhado com o cadastro pela tela. Sem o marcador, uma
- * organização criada à mão com o slug certo viraria "replay" — e a rota
- * entregaria uma chave dela a um sistema de fora.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
@@ -37,10 +29,6 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     auth: { admin: { createUser: h.createUser, listUsers: h.listUsers } },
     from: (tabela: string) => {
-      // Filtros POR CONSULTA: as duas leituras de `user_organizations` têm
-      // propósitos diferentes (o admin da org no replay; o vínculo da conta
-      // candidata a órfã) e devolvem coisas diferentes. Um estado compartilhado
-      // faria uma responder pela outra.
       const filtros: unknown[][] = [];
       const chain = {
         select: () => chain,
@@ -54,12 +42,6 @@ vi.mock("@/lib/supabase/admin", () => ({
         limit: () => chain,
         maybeSingle: async () => {
           if (tabela === "organizations") return { data: h.org, error: h.erroDaOrg };
-          // Três consultas distintas em `user_organizations`, e cada uma
-          // responde uma pergunta diferente. Separadas pelos FILTROS, que é o
-          // que as distingue no banco:
-          //   user_id + organization_id -> o replay está completo?
-          //   user_id                   -> a conta recusada é órfã?
-          //   organization_id + role    -> quem é o admin (findAdminMember)
           const porUsuario = filtros.some((f) => f[0] === "user_id");
           const porOrganizacao = filtros.some((f) => f[0] === "organization_id");
           if (porUsuario && porOrganizacao) {
@@ -208,9 +190,6 @@ describe("o dono", () => {
     expect(h.listUsers).not.toHaveBeenCalled();
   });
 
-  // ⚠️ CONTROLE NEGATIVO do conserto do retry (abaixo). Sem ele, "a repetição
-  // reaproveita a conta órfã" pode ter virado "aceita qualquer e-mail que já
-  // existe" — que é exatamente a recusa do item 8 desfeita.
   it("e-mail de PESSOA REAL que já tem conta é RECUSADO, e nada é criado (decisão do dono, 19/09)", async () => {
     // Reaproveitar fazia de uma pessoa que já usa a instalação admin de uma
     // empresa nova, sem aceite, com o nome escolhido por um sistema de fora.
@@ -252,16 +231,6 @@ describe("o dono", () => {
   });
 });
 
-/**
- * BLOQUEADOR 1: falha transitória entre a conta e a organização.
- *
- * A conta do dono nasce ANTES da organização e as duas escritas não são uma
- * transação. INSERT da organização morrendo com qualquer coisa que não seja
- * `23505` devolve 500 com a conta já criada — e a repetição do parceiro, que é
- * o caminho normal depois de um 500, batia em 409 `owner_email_ja_tem_conta`
- * para sempre, mandando "convide a pessoa pela tela da empresa" sobre uma
- * empresa que não existe.
- */
 describe("a repetição depois de uma falha transitória PROVISIONA", () => {
   it("timeout do pooler no INSERT da organização → retry provisiona a mesma conta", async () => {
     // --- 1ª chamada: a conta nasce, a organização morre no pooler.
@@ -270,9 +239,6 @@ describe("a repetição depois de uma falha transitória PROVISIONA", () => {
     const contaCriada = h.createUser.mock.calls[0]![0] as { app_metadata: unknown };
     expect(contaCriada.app_metadata).toEqual({ provisioning: MARCADOR });
 
-    // --- 2ª chamada (retry do parceiro): o GoTrue recusa o e-mail, porque a
-    // conta da 1ª chamada ficou lá. Ela está no diretório, com o marcador
-    // DESTE provisionamento e sem vínculo nenhum.
     h.erroDoInsertDaOrg = null;
     h.inseridas = [];
     h.createUser.mockResolvedValue(EMAIL_JA_EXISTE);
@@ -354,15 +320,6 @@ describe("a repetição depois de uma falha transitória PROVISIONA", () => {
   });
 });
 
-/**
- * 3º CASO, mesma familia do bloqueador 1 e com desfecho pior.
- *
- * O INSERT do vinculo morrendo por timeout deixava a organizacao criada e sem
- * admin nenhum. Na repeticao, `reencontrar()` achava a organizacao e devolvia
- * `replay: true` -- a rota respondia 200 AFIRMANDO que estava tudo certo, com
- * uma empresa que existe, aparece, e na qual ninguem entra. O proprio caminho
- * de recuperacao era o que carimbava sucesso sobre o estado incompleto.
- */
 describe("o replay so conclui sobre estado COMPLETO", () => {
   const ORG_ENCONTRADA = {
     id: "org-1",
@@ -414,9 +371,6 @@ describe("o replay so conclui sobre estado COMPLETO", () => {
   });
 
   it("vinculo REVOGADO por uma pessoa nao e ressuscitado pelo sistema de fora", async () => {
-    // `unique (user_id, organization_id)` (baseline.sql:2441): a linha existe,
-    // revogada, entao o INSERT volta 23505 e nada muda. O replay conclui, e o
-    // acesso que o administrador da empresa tirou continua tirado.
     h.org = ORG_ENCONTRADA;
     h.vinculoDoDonoNaOrg = null;
     h.erroDoInsertDoVinculo = { code: "23505", message: "duplicate key value" };

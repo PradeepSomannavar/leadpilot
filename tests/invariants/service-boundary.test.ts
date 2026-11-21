@@ -156,14 +156,6 @@ describe("transição real de atendimento", () => {
     ).rows[0];
     expect(stillWaiting.next_attempt_at).toEqual(pending[0].next_attempt_at);
 
-    // ── A LEI QUE A #3015 MUDOU ─────────────────────────────────────────────
-    // Antes, as duas entradas abaixo NÃO reabriam: o guard
-    // `if m.sent_at <= c.service_closed_at then return; end if` vinha ANTES do
-    // cálculo de `reopened`, e uma mensagem entregue atrasada (sent_at igual ou
-    // anterior ao fechamento) era descartada em silêncio — a conversa seguia
-    // encerrada COM a mensagem dentro e o Inbox não a mostrava. Agora reabrem: a
-    // ordem do CANAL decide se a atrasada entra no episódio em curso, nunca se um
-    // cliente que escreveu depois do fechamento volta a ser atendido.
     const atrasada = await inbound(conversation, "2000-01-01");
     // Com a conversa JÁ reaberta, o guard volta a valer: esta segunda atrasada
     // (sent_at igual ao fechamento) não cria episódio nenhum.
@@ -413,31 +405,6 @@ describe("transição real de atendimento", () => {
     ).toBeNull();
     await expect(insert(randomUUID())).rejects.toMatchObject({ code: "23503" });
   });
-  // ─── COLISÃO DE CONVERSAS: a fusão SEGUE, e o que não coube é ANUNCIADO ──
-  //
-  // Este caso nasceu ao contrário, e o conserto é o motivo de ele existir. A
-  // primeira versão exigia que a colisão ABORTASSE a fusão inteira, e a guarda
-  // que a atendia (`raise exception 'mescla_conversas_colidentes'`) quebrava o
-  // caminho DOMINANTE do recurso: duas duplicatas de WhatsApp chegam, por
-  // construção, pela MESMA sessão de canal — então toda fusão ordinária
-  // colidia, e "juntar duplicados" parava de funcionar para o único canal que o
-  // produto tem.
-  //
-  // O contrato que vale é o da migration 0215, já na main e travado pela spec
-  // `juntar-contatos-duplicados` (check `e2e`, obrigatório): a fusão é PARCIAL e
-  // ANUNCIADA. As mensagens passam inteiras — `messages.contact_id` não tem
-  // índice único por contato —, a conversa que bateria em
-  // `uniq_conversations_1to1_per_contact_session` fica na lápide, e a função
-  // devolve a contagem em `nao_repontado`, que a rota entrega e a tela mostra.
-  //
-  // O que a guarda TATEAVA continua sendo asserção aqui, e é a parte que não
-  // pode se perder junto com ela: a fronteira do atendimento não pode ficar
-  // partida ao meio. O checkpoint do perdedor é repontado para o vencedor, mas
-  // segue amarrado à conversa que ficou na lápide — e `latestCheckpoint`, sob a
-  // fronteira do vencedor, NÃO pode devolvê-lo. A asserção passa pela função de
-  // produção, e não por um `select` equivalente, porque o que se guarda é o
-  // CAMINHO DE LEITURA: um `select` escrito à mão continuaria verde se o filtro
-  // de fronteira sumisse do código.
   it("colisão de conversas não aborta a fusão: mensagem passa inteira, a conversa fica na lápide e é anunciada", async () => {
     const a = randomUUID(),
       b = randomUUID();

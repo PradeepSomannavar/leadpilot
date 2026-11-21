@@ -2,21 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { limitarCampos } from "@/lib/webhooks/captacao";
 
-/**
- * O TETO DE TAMANHO VALE PARA QUALQUER VALOR — não só para string.
- *
- * Quem manda o corpo do webhook de captação é o site do cliente, então o
- * tamanho não é escolha nossa. A primeira versão cortava só o ramo
- * `typeof valor === "string"` e todo o resto caía num `else` que guardava o
- * valor INTEIRO: um campo aninhado (array de carrinho, objeto de endereço,
- * qualquer JSON) entrava sem limite.
- *
- * O contrato prometido em dois lugares do próprio módulo — e usado para
- * dimensionar a retenção da tabela em `retencao-da-captacao.ts:20`, "60 campos
- * × 2.000 caracteres" — não tinha um único teste. `git grep limitarCampos --
- * tests` voltava vazio.
- */
-
 const TETO = 2000;
 const enorme = "x".repeat(TETO + 500);
 
@@ -46,9 +31,6 @@ describe("limitarCampos — o teto vale para todo valor", () => {
   });
 
   it("referência circular não derruba a captação inteira", () => {
-    // `JSON.stringify` LANÇA aqui. Sem o try/catch, uma linha de captação
-    // inteira se perderia por causa de um campo — e é do formulário estranho
-    // que quem depura mais precisa do registro.
     const circular: Record<string, unknown> = { nome: "ana" };
     circular.self = circular;
     expect(() => limitarCampos({ payload: circular })).not.toThrow();

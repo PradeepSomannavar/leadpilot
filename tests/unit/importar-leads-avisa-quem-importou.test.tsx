@@ -1,8 +1,3 @@
-/**
- * `ImportarLeads` avisa por `onImportado` quando a planilha foi aceita (#3933): a tela do Cold
- * Call precisa disso para reler a fila, porque o QueryClient não refaz consulta no foco. Recusa
- * e falha de rede NÃO avisam, e sem a prop (o quadro) nada muda.
- */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

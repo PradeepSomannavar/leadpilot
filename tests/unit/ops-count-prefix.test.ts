@@ -1,8 +1,3 @@
-/**
- * `ops:count-prefix` mede o peso de cada bloco do sistema e de cada ferramenta
- * — e imprime só NOMES e NÚMEROS. O texto de um bloco é o prompt do cliente e a
- * memória da organização: ele não pode sair num terminal de operação.
- */
 import { tool } from "ai";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";

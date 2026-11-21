@@ -1,19 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-/**
- * VOZ POR AGENTE (#4228), herdando a da organização.
- *
- * Até aqui, `resolverVozDoTurno` lia SEMPRE `organizations.settings->'voz'->>'voice_id'`:
- * oito agentes num mesmo número falavam com a mesma voz, e quem dava personas
- * diferentes (um "Leo" e uma "Helena") precisava renomear os agentes para caber
- * numa voz só.
- *
- * O contrato desta fatia: o agente PODE ter voz própria (`ai_agents.config.voz_voice_id`,
- * jsonb — mesmo lugar dos outros knobs por agente, sem coluna nova). Sem ela, a
- * resolução é a de hoje, byte a byte: mesma chave, mesmo valor, mesmo formato.
- * E a voz de um agente de OUTRA empresa nunca entra no turno deste.
- */
-
 const { resolveOrgLlmConfigMock, aplicarOrcamentoMock, chaveDaTelaMock } = vi.hoisted(() => ({
   resolveOrgLlmConfigMock: vi.fn(),
   aplicarOrcamentoMock: vi.fn(),

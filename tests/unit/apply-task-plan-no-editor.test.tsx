@@ -1,21 +1,3 @@
-/**
- * A ação `apply_task_plan` NO EDITOR DE REGRAS (#1752) — o ponto 2 da CR.
- *
- * O que este arquivo prova:
- *
- *   1. `labels.ts` nomeia a ação (sem isso, uma regra criada pela API aparece
- *      no RuleEditor com o título em branco — o defeito apontado na revisão);
- *   2. `ActionConfigForm` TEM o caso e o seletor dos planos CADASTRADOS, que
- *      busca na mesma rota que a tela Tarefas › Planos grava (a chamada é
- *      observável em `apiClient.get`);
- *   3. escolher um plano entrega o `plano_id` à regra;
- *   4. a ação registrada CHAMA o motor com aquele `plano_id` — é a perna que
- *      conecta o editor ao `aplicarPlanoDeTarefas` de `lib/tarefas/plano.ts`.
- *
- * A perna 4 já passava antes destas mudanças (o motor e a ação vieram na
- * primeira rodada do PR): é o controle que mostra que o editor novo aponta
- * para o MESMO caminho, não para uma cópia.
- */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -148,9 +130,6 @@ describe("ActionConfigForm: o seletor dos planos cadastrados", () => {
     );
     const gatilho = container.querySelector("button");
     expect(gatilho, "o seletor não renderizou gatilho").not.toBeNull();
-    // O gatilho abre pelo caminho de toque do Radix (pointerType inicial é
-    // "touch"), e o item seleciona no MESMO caminho — é o par de eventos que o
-    // jsdom consegue produzir sem mouse de verdade.
     fireEvent.click(gatilho!);
 
     const opcao = await screen.findByText("Sent proposal");

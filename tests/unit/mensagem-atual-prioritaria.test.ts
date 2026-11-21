@@ -80,15 +80,6 @@ describe("barreira contra falso aviso de mensagem vazia", () => {
     expect(claimsCurrentInboundIsEmpty(candidate, inbound)).toBe(true);
   });
 
-  /**
-   * O CORPUS MEDIDO — não é ilustração, é a prova de um defeito real.
-   *
-   * A primeira versão desta detecção aceitava `ela` como referência a "mensagem".
-   * Rodado contra estas seis frases legítimas de atendimento, o regex vetava a
-   * primeira: um pronome casa com qualquer sujeito feminino da frase, e "vazio"
-   * é palavra corrente numa agenda. Ficam aqui nomeadas para que alargar a
-   * referência de novo custe vermelho, em vez de custar um turno mudo.
-   */
   it.each([
     // ⬇️ ESTA é a que disparava. Foi ela que tirou `ela` do regex.
     "Consegui uma vaga com a Drª Mara — ela ficou com a tarde vazia na quinta.",
@@ -106,12 +97,6 @@ describe("barreira contra falso aviso de mensagem vazia", () => {
   });
 });
 
-/**
- * A função pura acima prova que a frase é RECONHECIDA. Não prova que ela é
- * BARRADA: a detecção só vale se estiver no único caminho que fala no canal.
- * Apagar o `if` de dentro de `send_message.execute` deixa os seis casos acima
- * verdes e devolve o produto ao estado em que o cliente recebe a frase falsa.
- */
 describe("a barreira está no caminho do envio, não numa função de ninguém", () => {
   const FONTE = readFileSync(
     join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
@@ -131,10 +116,6 @@ describe("a barreira está no caminho do envio, não numa função de ninguém",
   });
 
   it("o veto tem TETO — persistir solta o envio, com registro", () => {
-    // Sem teto o contador só subia, e um falso positivo teimoso calava o turno
-    // inteiro: o cliente ficava sem resposta por causa de uma frase NOSSA. O
-    // padrão da casa é `MAX_VETOS_DE_VOCABULARIO_INTERNO` — 1ª vez ensina, a 2ª
-    // decide —, e soltar sem registrar seria trocar um erro visível por um mudo.
     expect(corpoDoSend).toMatch(/falseEmptyInboundVetoCount \+= 1/);
     expect(corpoDoSend).toMatch(/falseEmptyInboundVetoCount < MAX_VETOS_DE_FALSO_VAZIO/);
     expect(corpoDoSend).toMatch(
@@ -149,14 +130,6 @@ describe("a barreira está no caminho do envio, não numa função de ninguém",
   });
 
   it("ele veta ANTES do teto de envios — recusa de conteúdo não gasta a cota do turno", () => {
-    // A ordem é o que garante "não gasta envio": um veto que rodasse depois do
-    // gate de `seq` já teria consumido a decisão de enviar do turno.
-    //
-    // ⚠️ A checagem de posição vem DEPOIS da de presença, e não é estilo: ao
-    // sabotar o conserto (apagando o `if` inteiro de `send_message.execute`) a
-    // primeira versão deste caso ficou VERDE, porque `indexOf` de algo ausente é
-    // −1 e −1 é menor que qualquer posição. Uma ordem se satisfazia pela
-    // ausência do que devia estar ordenado. Previsto 2 vermelhos, observado 1.
     const veto = corpoDoSend.indexOf("claimsCurrentInboundIsEmpty");
     const teto = corpoDoSend.indexOf("max_sends_per_turn");
     expect(veto).toBeGreaterThan(-1);

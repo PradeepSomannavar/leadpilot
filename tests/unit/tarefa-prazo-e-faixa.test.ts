@@ -1,16 +1,3 @@
-/**
- * A REGRA DE PRAZO DA TAREFA, com o relógio FIXO.
- *
- * Duas coisas que o original (PR #418) fazia e que se medem aqui:
- *
- *   1. Ele decidia a faixa com `new Date()` lido lá dentro. Um caso de "vence
- *      hoje às 23h" fica verde de manhã e vermelho à noite — teste que muda de
- *      resposta com a hora da rodada não vigia nada. Por isso `agora` é
- *      parâmetro.
- *   2. Ele lia o dia do calendário com `due_date.slice(0, 10)`, que é o dia em
- *      UTC. O caso de 31/12 às 21h em Brasília está abaixo, e ele reprova a
- *      versão antiga.
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -102,14 +89,6 @@ describe("prazo da tarefa", () => {
 });
 
 describe("o dia do calendário é o dia de QUEM OLHA", () => {
-  /**
-   * ⚠️ O FUSO É FIXADO AQUI, e sem isto o caso abaixo não mede nada.
-   *
-   * O CI roda em UTC. Em UTC, `2026-12-31T21:00` local É `2026-12-31T21:00Z`, o
-   * recorte do ISO acerta por coincidência, e o teste ficaria verde sobre o
-   * defeito que ele existe para prender. Fixar o fuso é o que torna a asserção
-   * a mesma na máquina de quem escreve e no runner.
-   */
   const fusoOriginal = process.env.TZ;
   beforeAll(() => {
     process.env.TZ = "America/Sao_Paulo";
@@ -120,9 +99,6 @@ describe("o dia do calendário é o dia de QUEM OLHA", () => {
   });
 
   it("prazo à noite não pula para o dia seguinte", () => {
-    // `2026-12-31T21:00` em Brasília é `2027-01-01T00:00Z`. Com o recorte do
-    // ISO em UTC — que era o do original — a tarefa marcada para 31 de dezembro
-    // desaparecia do mês de dezembro e reaparecia em janeiro.
     const iso = local(2026, 12, 31, 21);
     expect(diaLocalDoPrazo(iso)).toBe("2026-12-31");
     expect(diaLocalDoPrazo(iso)).not.toBe(iso.slice(0, 10));
@@ -133,15 +109,6 @@ describe("o dia do calendário é o dia de QUEM OLHA", () => {
   });
 });
 
-/**
- * #2549 — a caixa "Reabrir a tarefa" numa tarefa CANCELADA gravava `done`.
- *
- * A caixa da lista é pintada por `estaEncerrada` (cancelada = encerrada, caixa
- * marcada, rótulo "Reabrir"), mas o cliente decidia o próximo status olhando
- * só `done`. Dois códigos dizendo o que é "encerrada": o clique reabria para
- * CONCLUÍDA e a rota registrava "Tarefa concluída" na linha do tempo. A regra
- * agora é uma função pura só, e é ela que este bloco prende.
- */
 describe("alternar a caixa da lista (#2549)", () => {
   it("cancelada reabre para pendente — NUNCA para concluída", () => {
     // Previsto na `main` antiga: `cancelled` não era `done`, a condição caía no

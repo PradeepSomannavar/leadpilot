@@ -1,31 +1,4 @@
 // @vitest-environment node
-/**
- * O PRAZO DO DESLIGAMENTO COMEÇA NO SINAL (#2823).
- *
- * ─── O defeito, medido pelo autor da issue ──────────────────────────────────
- *
- * O `shutdown` do worker fazia `await Promise.all([drainLoop, eventLogLoop, …])`
- * e `await workerLoop` ANTES de armar o `graceTimer`. O prazo só começava a
- * correr DEPOIS disso — e o que corria antes ficava por fora de qualquer prazo.
- * Numa parada ociosa sem PostgREST, o laço do `event_log` preso numa chamada de
- * rede levou a parada a 19,6 s; o `SHUTDOWN_GRACE_MS` (30 s) nunca foi
- * consultado sobre esses 19,6 s.
- *
- * E havia a segunda metade: nem `docker-compose.prod.yml` nem o
- * `hostgator-setup-kit/` declaravam `stop_grace_period`, então o Docker usava o
- * PADRÃO DE 10 s e mandava SIGKILL — abaixo dos 30 s do worker, matando o
- * contêiner no meio do drain.
- *
- * ─── O que este arquivo tranca ──────────────────────────────────────────────
- *
- *   1. o relógio arma no SINAL e cobre laços, `workerLoop`, drain e `pool.end()`
- *      (unidade do módulo + ensaio de PROCESSO com SIGTERM de verdade);
- *   2. o par de números fecha: o prazo do kit é maior que o interno.
- *
- * O ensaio de processo sobe um filho com o launcher do `Dockerfile.worker`
- * (`node --import tsx`, o mesmo do #2826) importando o MESMO módulo que a
- * produção usa: o número medido não é de um probe paralelo, é do código do PR.
- */
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -51,17 +24,6 @@ afterEach(() => {
   pasta = null;
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 1. O relógio cobre cada etapa que hoje ficava FORA dele
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * O prazo tem de cobrir as TRÊS coisas que a issue nomeia. Cada etapa é um caso
- * porque hoje cada uma delas ficava fora da contagem por um motivo diferente:
- * os laços e o `workerLoop` eram aguardados ANTES de o timer existir, e o
- * `pool.end()` era aguardado DEPOIS do `Promise.race` — nem o caminho de sucesso
- * o cobria.
- */
 const ETAPAS = [
   { nome: "laço preso (o `event_log` numa chamada de rede)", pendurar: "lacos" },
   { nome: "workerLoop (claim iniciado que precisa terminar)", pendurar: "workerLoop" },
@@ -131,10 +93,6 @@ describe("o prazo é TETO, não piso (#2823)", () => {
 
 describe("o relógio arma no sinal, não depois (#2823)", () => {
   it("o efeito síncrono do sinal já roda com o prazo correndo — `aoSinal` pode bloquear sem esticar o total", async () => {
-    // `aoSinal` bloqueia 400 ms de forma SÍNCRONA (server.close() e afins podem
-    // demorar). Se o timer fosse armado DEPOIS dele, o total medido seria
-    // 400 ms + o prazo. Armado antes (abaixo de `aoSinal`), o prazo já venceu
-    // quando o bloqueio termina — e o total fica no prazo, não na soma.
     const prazoMs = 250;
     const t0 = Date.now();
     const fim = await desligarNoPrazo({
@@ -162,10 +120,6 @@ describe("o relógio arma no sinal, não depois (#2823)", () => {
   }, 15_000);
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 2. O ensaio de PROCESSO — SIGTERM de verdade, tempo medido de ponta a ponta
-// ─────────────────────────────────────────────────────────────────────────────
-
 interface Ensaio {
   code: number | null;
   signal: NodeJS.Signals | null;
@@ -174,15 +128,6 @@ interface Ensaio {
   saida: string;
 }
 
-/**
- * Sobe um filho com o launcher LIDO do `Dockerfile.worker` e o módulo REAL do
- * desligamento, espera o handshake e manda SIGTERM — como o `docker stop`.
- *
- * `ordemAtual = true` replica o comportamento de HOJE (o defeito): aguardar os
- * laços SEM prazo correndo. É contra esse desfecho que o conserto é comparado —
- * e, como não há prazo nenhum para vencer, quem mata o filho é o SIGKILL de
- * `limiteMs`, que é justamente o desfecho do `stop_grace_period` no Docker.
- */
 async function ensaioDeSigterm(prazoMs: number, ordemAtual: boolean): Promise<Ensaio> {
   const cmd = readFileSync(path.join(RAIZ, "Dockerfile.worker"), "utf8")
     .split("\n")
@@ -229,9 +174,6 @@ setInterval(() => undefined, 1000);
   const filho = spawn(
     launcher[0]!,
     [...launcher.slice(1), probe, String(prazoMs), ordemAtual ? "hoje" : "atual"],
-    // A tupla `as const` é o que faz o TypeScript escolher a sobrecarga de
-    // `stdio` POR POSIÇÃO — sem ela, `stdout` sai possivelmente nulo e o
-    // typecheck reprova o teste (mesmo que ele passe).
     { cwd: RAIZ, stdio: ["ignore", "pipe", "pipe"] as const },
   );
   let saida = "";
@@ -300,10 +242,6 @@ describe("ensaio: SIGTERM com laço preso (#2823)", () => {
   }, 30_000);
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 3. O par de números do kit fecha (#2823)
-// ─────────────────────────────────────────────────────────────────────────────
-
 /** Segundos de `stop_grace_period` do serviço `worker` do compose de produção. */
 function prazoDoKit(): { valor: string; segundos: number } {
   const linhas = readFileSync(COMPOSE, "utf8").split("\n");
@@ -369,10 +307,6 @@ describe("o kit declara `stop_grace_period` coerente com o prazo interno (#2823)
   });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 4. A LIGAÇÃO no main.ts — o relógio arma ANTES de qualquer await
-// ─────────────────────────────────────────────────────────────────────────────
-
 describe("main.ts liga o prazo no sinal (#2823)", () => {
   /** O corpo do `shutdown`, do `const shutdown = async` até o `};` que o fecha. */
   function corpoDoShutdown(): string {
@@ -387,10 +321,6 @@ describe("main.ts liga o prazo no sinal (#2823)", () => {
     const corpo = corpoDoShutdown();
     const chamada = corpo.indexOf("desligarNoPrazo(");
     expect(chamada, "o shutdown não usa o módulo do prazo").toBeGreaterThan(-1);
-    // A PARTIR do começo da LINHA da chamada: o `await` que está na própria
-    // linha (`const fim = await desligarNoPrazo({`) é o que arma o prazo, e não
-    // vale como "esperou antes". Comentário também não é código: o `await`
-    // citado num comentário explicativo não pode acusar o inocente.
     const antes = corpo
       .slice(0, corpo.lastIndexOf("\n", chamada))
       .split("\n")

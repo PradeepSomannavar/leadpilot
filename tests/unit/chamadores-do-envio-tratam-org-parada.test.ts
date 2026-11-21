@@ -1,13 +1,3 @@
-/**
- * QUEM CHAMA A PORTA DE SAÍDA SABE O QUE FAZER COM A ORGANIZAÇÃO PARADA.
- *
- * `sendMessageHandler` lança `OrgNaoOperanteError` (403 `org_suspended`,
- * `terminal`) para org suspensa, redigida ou arquivada. Quem só propaga o erro
- * está certo. Quem tem `catch` próprio que GRAVA um desfecho (pausa a campanha,
- * marca o destinatário, retenta a cada rodada) precisa distinguir a suspensão —
- * senão o efeito sobrevive à reativação. Chamador novo entra aqui com a decisão
- * escrita; os que tratam têm teste de comportamento na tarefa citada.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";

@@ -1,17 +1,3 @@
-/**
- * Bug reportado: quando um atendente manda mensagem manualmente numa conversa,
- * a IA "fica quieta" só por coincidência de timing (nenhum turno novo foi
- * disparado) — e volta a responder junto com o humano assim que o CLIENTE manda
- * a próxima mensagem, porque `isLeadInHandoff` (lib/agent-engine/agent/human-
- * handoff.ts) só olha `contacts.force_human`/`conversations.bot_silenced_until`,
- * e nenhum envio manual tocava nenhum dos dois.
- *
- * A correção: `sendMessageHandler` (`_handler.ts`) estende `bot_silenced_until`
- * para 5min à frente quando quem envia é um humano (`ctx.actor.type === "user"`)
- * — sliding window, renovada a cada mensagem. Nunca ENCURTA um silêncio maior já
- * setado (nem o 'infinity' do handoff permanente, que `isLeadInHandoff` também
- * lê — ver `lib/ai/handoff/orchestrator.ts` e `human-handoff.ts:performHumanHandoff`).
- */
 import { createServer } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -72,13 +58,6 @@ const RPC_PADRAO = {
   demanda_fechada_em: null,
 };
 
-/**
- * O dublê é o COMPARTILHADO (`tests/helpers/duble-do-handler.ts`): as tabelas
- * que o handler e os caminhos que ele chama tocam (conversations, messages,
- * contacts, channel_sessions, organizations, calendar_appointments) moram lá,
- * uma vez só. Aqui ficam só os dados por caso: a linha da conversa com o
- * silêncio sob teste e o snapshot que cada `rpc` devolve.
- */
 function dubleDo(botSilencedUntil: string | null, snapshot?: () => Record<string, unknown>) {
   const { supabase, capturas } = criarDubleDoHandler({
     conversation: conversationRow(botSilencedUntil),
@@ -240,10 +219,6 @@ it("ação de automação conserva origem durante pacing e dois envios vigentes 
     expect(generation.authorize).toHaveBeenCalledTimes(1);
     expect(hits.filter((url) => url.endsWith("/sendText"))).toHaveLength(3);
     revision = 3;
-    // O aviso com fronteira VENCIDA vem ANTES do vigente: depois de um aviso
-    // enviado, a guarda de um aviso por 24 h barraria este também, e o caso
-    // passaria a medir a guarda em vez da fronteira. Aqui a IA já falou (as
-    // respostas acima) e ainda não houve aviso — só a fronteira pode barrar.
     const antigo = await avisarLeadDoCrm(supabase, { organizationId: ORG, contactId: CONTACT, conversationId: CONV, reason: "Caso antigo", serviceBoundary: boundary });
     expect(antigo.avisado).toBe(false);
     expect(antigo.avisado ? null : antigo.porque).not.toMatch(/^(ia_nunca_falou_nesta_conversa|aviso_ja_enviado_na_janela)$/);

@@ -3,19 +3,6 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * A triagem só termina quando a versão sai.
- *
- * O procedimento de triagem parava no merge, e isso deixava o trabalho do
- * contribuidor a meio caminho: o self-hoster puxa IMAGEM PUBLICADA por número de
- * versão (`docs/doctrine/packaging.md`), então um PR que para na `main` existe
- * só no repositório — nenhuma VPS o recebe, nunca.
- *
- * Este arquivo existe porque prosa que nenhum gate lê é prosa que diverge, e a
- * própria TRIAGEM.md diz isso no passe 11: todo defeito que os gates não pegaram
- * vira gate novo. Ele não julga a qualidade do texto — vigia que as três peças
- * que mudam o comportamento de quem tria continuem lá.
- */
 const RAIZ = process.cwd();
 const TRIAGEM = fs.readFileSync(path.join(RAIZ, "triagem/TRIAGEM.md"), "utf8");
 const COMANDO = fs.readFileSync(path.join(RAIZ, ".claude/commands/triagem-de-pr.md"), "utf8");
@@ -29,9 +16,6 @@ describe("a triagem de PR carrega a disciplina de release", () => {
   });
 
   it("o fragmento é cobrado, e quem tria o escreve quando falta", () => {
-    // Cobrar como descuido um gate não documentado é proibido pelo passe 10, e
-    // contribuidor externo não conhece a regra. Por isso a instrução é escrever,
-    // não devolver.
     expect(TRIAGEM).toContain(".changes/");
     expect(TRIAGEM).toMatch(/escreva você/i);
   });

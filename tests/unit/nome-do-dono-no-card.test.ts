@@ -1,23 +1,3 @@
-/**
- * #3945 (fatia 2) — a ponta da tela: o nome que chega no payload vira o rótulo
- * do card, e o card NÃO depende de a lista de membros (`/team/assignable`) ter
- * carregado.
- *
- * O caminho do dado é payload → `buildCardInput` (`lib/kanban/card-state.ts:134`)
- * → `resolveLeadOwner` (`lib/kanban/owner.ts`) → `card.owner.name` →
- * `OwnerBadge` (`components/kanban/OwnerBadge.tsx:62`). Aqui se mede o meio:
- * com `owner_user_name` no lead, o nome aparece mesmo com `ownerNames`
- * indefinido — que é o estado de quem abre o quadro antes daquela rota
- * responder (ou de quem não pode lê-la).
- *
- * As réguas do aceite que moram nesta ponta:
- *
- *  · nome no payload VENCE o mapa do time (é o resolvido no servidor, do quadro);
- *  · `null` (olhei, não há cópia) e `undefined` (payload antigo) caem no mapa —
- *    o comportamento anterior a esta fatia, sem regressão;
- *  · sem nenhum dos dois, o nome é `null` e o `OwnerBadge` desenha "Responsável"
- *    — nunca "undefined", nunca e-mail cru.
- */
 import { describe, expect, it } from "vitest";
 
 import { buildCardInput } from "@/lib/kanban/card-state";

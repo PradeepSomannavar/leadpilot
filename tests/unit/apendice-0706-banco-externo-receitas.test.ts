@@ -1,10 +1,3 @@
-/**
- * O APÊNDICE DO BASELINE É ESPELHO EXATO DA MIGRATION 0706 — cerca, não prosa.
- *
- * O kit self-host aplica só o `baseline.sql`; a migration é a fonte da verdade
- * para quem usa o Supabase CLI. Divergência entre os dois significa que o clone
- * recebe uma versão diferente da que o repositório diz entregar.
- */
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 

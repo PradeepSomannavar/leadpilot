@@ -17,9 +17,6 @@ describe("resolveBranding", () => {
   });
 
   it("trata string vazia e só-espaços como ausência de marca", () => {
-    // `install.sh` grava a chave declarada mesmo quando o operador não responde
-    // (APP_NAME=), então "vazio" chega como string — não como undefined. Tratar
-    // isso como marca válida deixaria a interface sem nome nenhum.
     expect(resolveBranding("", "").name).toBe(DEFAULT_APP_NAME);
     expect(resolveBranding("   ", "   ").name).toBe(DEFAULT_APP_NAME);
     expect(resolveBranding("   ", "   ").logoUrl).toBeNull();
@@ -55,48 +52,22 @@ describe("guarda de white-label (self-host)", () => {
   const layoutRaiz = fs.readFileSync(path.join(RAIZ, "app/layout.tsx"), "utf8");
 
   it("não usa prefixo NEXT_PUBLIC_ para a marca", () => {
-    // POR QUE ESTE TESTE EXISTE: a convenção do Next empurra qualquer valor lido
-    // no browser para NEXT_PUBLIC_*, e alguém vai "corrigir" isso um dia. Mas
-    // NEXT_PUBLIC_* é queimada no bundle durante o `next build`, e o self-hoster
-    // roda uma imagem PRÉ-BUILDADA: a marca dele nunca apareceria. O defeito
-    // passaria em typecheck, lint e em toda a suíte, funcionaria em dev e na
-    // Vercel, e falharia apenas na VPS de quem a feature existe para servir.
     expect(branding).not.toMatch(/NEXT_PUBLIC_APP_(NAME|LOGO_URL)/);
     expect(publicEnvScript).not.toMatch(/NEXT_PUBLIC_APP_(NAME|LOGO_URL)/);
   });
 
   it("injeta a marca em runtime pelo PublicEnvScript", () => {
-    // Sem estas duas chaves no payload, os client components (Sidebar,
-    // AdminSidebar) caem no padrão e só a marca do servidor muda — a instalação
-    // ficaria com o nome do revendedor no título da aba e o nosso na sidebar.
-    //
-    // As duas liam `env.APP_NAME` / `env.APP_LOGO_URL` — o arquivo de instalação
-    // CRU — e a consequência foi medida: `platform_branding.logo_url` e
-    // `MarcaDeSaida.logoUrl` existiam sem nenhum leitor, porque o único render de
-    // logo do produto (`components/shell/Sidebar.tsx`) lê daqui. O operador
-    // salvava um valor que nada mostrava, e a tela dizia "salvo". Passam a vir da
-    // marca RESOLVIDA (banco acima, `.env` embaixo).
     expect(publicEnvScript).toMatch(/APP_NAME:\s*marca\.name/);
     expect(publicEnvScript).toMatch(/APP_LOGO_URL:\s*marca\.logoUrl/);
   });
 
   it("a marca do payload vem do resolvedor, e não do `.env` por outro nome", () => {
-    // As duas asserções de cima passariam com um `marca` montado ali mesmo a
-    // partir de `env` — o defeito voltaria com outra roupa e o gate ficaria
-    // verde. Estas duas fecham as pontas: nenhuma chave de marca sai de `env`
-    // dentro do script, e quem preenche a prop é o layout raiz, com a MESMA
-    // função que o título da aba e o CSS já usam.
     expect(publicEnvScript).not.toMatch(/APP_(NAME|LOGO_URL):\s*env\./);
     expect(layoutRaiz).toMatch(/<PublicEnvScript\s+marca=\{/);
     expect(layoutRaiz).toMatch(/marcaResolvida\(\)/);
   });
 
   it("o layout raiz resolve a marca UMA vez para os quatro consumidores", () => {
-    // Guarda de vacuidade das duas de cima: se `marcaResolvida` deixasse de ser
-    // a fonte da aba ou do CSS, o casamento de `marcaResolvida()` acima
-    // continuaria verdadeiro e mediria um resolvedor que só o script usa — que é
-    // exatamente a divergência ("aba com uma marca, barra com outra") que o
-    // cabeçalho daquela função existe para impedir.
     expect(
       layoutRaiz.match(/await marcaResolvida\(\)/g) ?? [],
       "os quatro consumidores do layout raiz são `generateMetadata` (aba), " +
@@ -108,25 +79,12 @@ describe("guarda de white-label (self-host)", () => {
   });
 
   it("os client components recebem a marca por PROP, não por fonte só-do-navegador", () => {
-    // POR QUE ESTE CASO EXISTE: a asserção `APP_NAME: marca.name` acima ficou
-    // verde enquanto o produto emitia React #418 em 7 de 7 telas de `/app/ai/*`.
-    // Ela mede o que chega ao NAVEGADOR, e o defeito era o outro lado: o SSR de
-    // um `"use client"` não tem `window`, então `branding()` lia `process.env` e
-    // renderizava `<span>` onde o cliente hidratava `<img>`.
-    //
-    // O que fecha a ponta é a marca atravessar por PROP — a mesma rota de
-    // `user`/`activeOrg`. As duas asserções são o par mínimo: o provedor existe
-    // no layout raiz E ele envolve `children` (um provedor montado ao lado, sem
-    // envolver a árvore, deixaria todo consumidor no padrão do produto).
     expect(layoutRaiz).toMatch(/<MarcaDaInstalacaoProvider\s+marca=\{/);
     expect(layoutRaiz).toMatch(/<MarcaDosClientComponents>\s*\n\s*<ThemeProvider>\{children\}/);
   });
 });
 
 describe("nome do arquivo de códigos de recuperação", () => {
-  // Este arquivo fica anos na pasta de downloads do usuário: é o artefato de
-  // marca mais duradouro que o produto entrega, e nenhuma atualização conserta
-  // o que já foi baixado. Por isso o prefixo sai da marca da instalação.
 
   it("deriva o prefixo da marca, sem acento e sem espaço", () => {
     expect(prefixoDoArquivo("Vendas Turbo")).toBe("vendas-turbo");
@@ -146,41 +104,6 @@ describe("nome do arquivo de códigos de recuperação", () => {
     expect(prefixoDoArquivo("")).toBe("crm");
   });
 });
-
-/**
- * A catraca da marca — congela o que já vaza, reprova o que vazar de novo.
- *
- * A versão anterior deste gate ficava VERDE enquanto a marca vazava, por dois
- * furos independentes, e os dois só apareceram quando alguém foi olhar:
- *
- *  1. o padrão era `/Deskcomm/` — **case-sensitive**. Passavam
- *     `support@deskcomm.com.br` (tela de conta suspensa), `suporte@deskcomm.app`
- *     (tela de cobrança) e `deskcommcrm-recovery-codes.txt` (o arquivo que o
- *     usuário baixa e guarda por anos). Endereço e nome de arquivo são
- *     minúsculos por natureza — ou seja, o gate era cego justamente na forma em
- *     que a marca de fato aparece;
- *  2. a varredura cobria só `app/` e `components/`, e só `.tsx`. Ficavam fora
- *     `lib/` inteiro (e-mail de convite, rodapé do PDF de LGPD, remetente) e
- *     todo arquivo `.ts` — inclusive `app/actions/auth/enrollMfa.ts`, que está
- *     DENTRO de `app/` e escapava pela extensão. Esse é o pior deles: o nome vai
- *     para o app autenticador e fica no celular do usuário para sempre.
- *
- * MECANISMO. A varredura é `/deskcomm/i` sobre `.ts` e `.tsx` de `app/`,
- * `components/`, `lib/` e `workers/`. Cada arquivo com ocorrência precisa de uma
- * entrada em `MARCA_CONGELADA` com categoria, motivo escrito e o conjunto EXATO
- * de marcas encontradas. Arquivo novo reprova; marca nova em arquivo já
- * congelado reprova; marca que sumiu também reprova, e a correção é apagar a
- * linha da lista — é assim que ela só encolhe.
- *
- * MARCA ≠ PROTOCOLO — a distinção que precisa estar escrita, não subentendida.
- * Boa parte das ocorrências abaixo NÃO é marca: é identificador técnico.
- * `X-Deskcomm-Signature` é contrato de fio com receptores de terceiros, o cookie
- * `sb-deskcomm-auth` é a sessão de quem já está logado. Quem "completar o
- * whitelabel" renomeando isso derruba integração de cliente em produção — em
- * silêncio, porque o receptor não erra: ele apenas deixa de reconhecer. Por isso
- * a categoria é campo obrigatório: sem ela, a lista viraria uma pilha de
- * pendências indistinguíveis e alguém trataria contrato como pendência.
- */
 
 type CategoriaDeMarca =
   /** Contrato de fio: alguém FORA deste processo casa a string por igualdade
@@ -374,55 +297,8 @@ const MARCA_CONGELADA: Record<string, EntradaDeMarca> = {
   // lista só encolhe.
 };
 
-/**
- * As raízes varridas — e a FRONTEIRA, escrita, porque foi a ausência dela que
- * deixou `hooks/` de fora até alguém ir olhar.
- *
- * O critério é UM: código que EMBARCA na imagem e cujo texto pode alcançar o
- * usuário final. Por isso entram `app/`, `components/`, `lib/`, `workers/` —
- * e `hooks/`, que tem 112 arquivos, é importada por 171 arquivos de `app` e
- * `components`, e emite `toast` direto na tela. Ficou fora só porque a lista
- * nasceu enumerando o que alguém lembrou, e enumeração sem critério não avisa
- * quando fica incompleta.
- *
- * Ficam FORA, com motivo:
- *  - `scripts/` (14 ocorrências, todas fixture de dev e prosa de log) e
- *    `tests/`: não embarcam na imagem — o `Dockerfile` copia `.next/standalone`,
- *    `.next/static` e `public/`;
- *  - `evidence/` e `loop/`: ferramental de sessão, mesma razão;
- *  - `types/`: um único `.d.ts`, sem string de runtime (medido: 0 ocorrências);
- *  - `app/design/`: é o showcase interno do design system, a única tela em que
- *    o nome do produto é o assunto da página.
- */
 const RAIZES_VARRIDAS = ["app", "components", "hooks", "lib", "workers"] as const;
 
-/**
- * Extrai as marcas de um texto, uma por ocorrência.
- *
- * Casa `deskcomm` em qualquer caixa e leva junto o identificador inteiro em volta
- * (`x-deskcomm-signature`, `support@deskcomm.com.br`), porque é o identificador —
- * não a palavra solta — que distingue contrato de fio de vazamento de marca.
- *
- * Linha que ABRE com `//`, `*` ou `/*` é comentário e não conta: comentário não
- * chega ao usuário, e contá-lo encheria a lista de entradas inertes até ninguém
- * mais ler as que importam. O teste olha só o início da linha DE PROPÓSITO —
- * procurar `//` em qualquer posição descartaria `"https://deskcomm.app"`, que é
- * exatamente um vazamento de verdade.
- */
-/**
- * As linhas de um fonte que CONTAM — a regra de comentário em um lugar só.
- *
- * Linha que ABRE com `//`, `*` ou `/*` é comentário e não conta: comentário não
- * chega ao usuário, e contá-lo encheria a lista de entradas inertes até ninguém
- * mais ler as que importam. O teste olha só o início da linha DE PROPÓSITO —
- * procurar `//` em qualquer posição descartaria `"https://deskcomm.app"`, que é
- * exatamente um vazamento de verdade.
- *
- * NÃO se reaproveita onde a fonte não é TypeScript: o comentário de HTML
- * (`<!-- -->`) atravessa linhas e o de TOML abre com `#`. A varredura de
- * `supabase/templates/*.html` e `config.toml` tem as próprias funções de
- * limpeza, logo abaixo, e o porquê está escrito lá.
- */
 function linhasQueContam(fonte: string): string[] {
   const uteis: string[] = [];
   for (const linha of fonte.split("\n")) {
@@ -433,13 +309,6 @@ function linhasQueContam(fonte: string): string[] {
   return uteis;
 }
 
-/**
- * Extrai as marcas de um texto, uma por ocorrência.
- *
- * Casa `deskcomm` em qualquer caixa e leva junto o identificador inteiro em volta
- * (`x-deskcomm-signature`, `support@deskcomm.com.br`), porque é o identificador —
- * não a palavra solta — que distingue contrato de fio de vazamento de marca.
- */
 function marcasNoTexto(fonte: string): string[] {
   const achadas: string[] = [];
   for (const linha of linhasQueContam(fonte)) {
@@ -452,59 +321,14 @@ function marcasNoTexto(fonte: string): string[] {
   return achadas.sort();
 }
 
-/**
- * Host dentro de URL. Exigir rótulo final de LETRAS (`\.[a-z]{2,}`) é o que
- * dispensa, de uma vez e sem linha de allowlist nenhuma, `http://.../`,
- * `http://localhost:3000`, `http://waha:3000` e TODO IP literal — `127.0.0.1`,
- * `10.0.0.5`, `169.254.1.1`: nenhum deles termina em TLD alfabético.
- */
 const HOST_EM_URL = /https?:\/\/([a-z0-9][a-z0-9.-]*\.[a-z]{2,})/gi;
 
-/**
- * Host NU, e só quando é o CONTEÚDO de uma string (`"meet.google.com"`).
- *
- * Fora de aspas ele é identificador, e a forma "em qualquer contexto" foi medida
- * antes de ser descartada: casa `logger.info(` (37 linhas), `auth.organization_id`
- * e `message.received` — 339 linhas e 160 "hosts" na superfície que embarca,
- * quase todos falsos. A lista de TLDs é a parte heurística desta forma, e ela é
- * explícita de propósito: um `[a-z]{2,}` genérico é o que produz os 160.
- *
- * O `(?![a-z0-9_-])` depois do TLD é carregador, e as duas metades dele vêm de
- * medição, não de gosto:
- *  - sem ele, `auth.organization_id` casa como `auth.org`;
- *  - sem o `_`, os nomes de evento de auditoria casam em bloco — medido na
- *    `main`: `onboarding.ai_configured`, `ai.org_memory_published`,
- *    `channel.ai_access_updated`, `conversation.ai_paused`,
- *    `lgpd.store_redact_received` e `env.APP_NAME` (6 falsos, todos com `_`
- *    logo depois do "TLD"). `_` não existe em nome de host, então barrá-lo não
- *    esconde host nenhum.
- */
 const HOST_NU_EM_STRING =
   /["'`](?:https?:\/\/)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com\.br|com|net|org|io|app|dev|ai|co|cloud|br|me|tv|edu|gov|info|xyz|site|online|shop|store))(?![a-z0-9_-])/gi;
 
-/**
- * Host que não é terceiro porque não resolve para ninguém: TLD reservado para
- * documentação e teste (RFC 6761) e o próprio `example.com` com os irmãos
- * (RFC 2606). `exemplo`/`ejemplo` NÃO entram aqui de propósito — `mi-gateway.ejemplo.com`
- * está no código que embarca como amostra de campo, e amostra se DECLARA
- * (categoria `AMOSTRA`), não se ignora em silêncio.
- */
 const TLDS_RESERVADOS = /\.(test|invalid|local|localhost|example)$/i;
 const EXAMPLE_RFC2606 = /(^|\.)example\.(com|net|org)$/i;
 
-/**
- * Extrai os hosts de terceiro de um texto — distintos, em minúsculas, em ordem.
- *
- * Distintos (e não uma por ocorrência, como `marcasNoTexto`) porque a lista de
- * hosts declarados é por HOST, não por arquivo: o segundo call site de um
- * endpoint já declarado não pede linha nova, e é isso que impede a catraca de
- * virar churn de allowlist a cada arquivo que passa a chamar `api.openai.com`
- * (medido: ele aparece em 5 arquivos, `graph.facebook.com` em 6).
- *
- * Duas formas, as duas medidas na calibração da #287: URL (`HOST_EM_URL`) e host
- * nu em string (`HOST_NU_EM_STRING`). A terceira — host nu em QUALQUER contexto —
- * está medida e rejeitada acima.
- */
 function hostsNoTexto(fonte: string): string[] {
   const achados = new Set<string>();
   for (const linha of linhasQueContam(fonte)) {
@@ -520,28 +344,10 @@ function hostsNoTexto(fonte: string): string[] {
   return [...achados].filter((h) => !TLDS_RESERVADOS.test(h) && !EXAMPLE_RFC2606.test(h)).sort();
 }
 
-/**
- * Os arquivos varridos de uma raiz.
- *
- * As duas opções existem porque as varreduras divergem em DOIS pontos, e cada
- * divergência tem motivo medido — não é preferência:
- *
- *  - `app/design` fica FORA da catraca de marca (lá o nome do produto é o ASSUNTO
- *    da página) e DENTRO da de host, cujo critério é outro: "embarca na imagem".
- *    `app/design` embarca. Medido: 0 hosts lá hoje, então entrar custa zero.
- *  - os `*.test.ts(x)` ficam FORA da catraca de host: fixture não embarca (o
- *    `Dockerfile` copia `.next/standalone`, `.next/static` e `public/`), e com
- *    eles dentro os hosts a declarar subiam de 21 para 61 — `localhost` em 44
- *    arquivos, `crm.exemplo.com` em 12 linhas de fixture. Allowlist de fixture
- *    afoga o sinal que a catraca existe para dar.
- */
 function arquivosVarridos(
   dir: string,
   opcoes: { comDesign?: boolean; comTeste?: boolean } = {},
 ): string[] {
-  // `comTeste` default TRUE de propósito: a catraca de marca conta os arquivos
-  // de teste (três deles estão em MARCA_CONGELADA como dívida declarada). Quem
-  // quer fixture fora — a de host — passa `comTeste: false` explicitamente.
   const comDesign = opcoes.comDesign ?? false;
   const comTeste = opcoes.comTeste ?? true;
   const alvos: string[] = [];
@@ -569,9 +375,6 @@ describe("catraca de marca hardcoded", () => {
   }
 
   it("a varredura alcança as cinco raízes — senão o resto não prova nada", () => {
-    // Guarda de vacuidade com nome. `workers/` hoje não tem NENHUMA ocorrência
-    // fora de comentário: sem esta asserção, uma varredura que nem descesse lá
-    // devolveria a mesma lista vazia e passaria como se estivesse vigiando.
     for (const [raiz, arquivos] of porRaiz) {
       expect(arquivos.length, `${raiz}/ não devolveu arquivo nenhum`).toBeGreaterThan(0);
     }
@@ -648,11 +451,6 @@ describe("catraca de marca hardcoded", () => {
   });
 
   it("a Fase 4 fechou: sobra uma dívida, e ela declara por que sobrou", () => {
-    // As três regras acima forçam a lista a ENCOLHER, mas nada impedia que ela
-    // voltasse a CRESCER: uma `DIVIDA` nova entra sem ninguém notar, porque
-    // acrescentar linha à allowlist é o caminho de menor resistência de quem
-    // está com pressa. Este caso trava o conjunto pelo NOME, não pelo tamanho —
-    // contar só o número deixaria trocar uma dívida por outra em silêncio.
     const dividas = Object.entries(MARCA_CONGELADA)
       .filter(([, e]) => e.categoria === "DIVIDA")
       .map(([arquivo]) => arquivo);
@@ -674,40 +472,12 @@ describe("catraca de marca hardcoded", () => {
   });
 });
 
-/**
- * A SEGUNDA varredura: os arquivos que o GoTrue lê, e que a primeira nunca viu.
- *
- * A catraca de cima varre `.ts`/`.tsx` de `app|components|hooks|lib|workers` —
- * o código que embarca na imagem. Ela é cega para `supabase/templates/*.html` e
- * `supabase/config.toml`, e essa cegueira tinha consequência medida: dava para
- * zerar a lista de dívidas, ver a suíte inteira verde, e o cliente do
- * revendedor continuar recebendo "Confirme seu e-mail — DeskcommCRM" no
- * PRIMEIRO e-mail que ele abre na vida.
- *
- * Estes arquivos não são renderizados por nenhum TypeScript nosso: quem os
- * renderiza é o GoTrue, um processo de terceiro. Não há resolvedor a chamar —
- * o texto é empurrado por API pelo `hostgator-setup-kit/marca-emails.sh`, que
- * substitui os `__PLACEHOLDER__`. Por isso a guarda aqui é diferente em
- * NATUREZA da de cima: lá ela cobra `branding()`; aqui ela cobra placeholder.
- *
- * ⚠️ A REGRA DE COMENTÁRIO NÃO SE REAPROVEITA. `marcasNoTexto` ignora linha que
- * ABRE com `//`, `*` ou `/*`. Comentário de HTML é `<!-- … -->`, atravessa
- * várias linhas e as linhas do meio não abrem com nada. Copiar a função sem
- * ajustar faria a marca DENTRO de um comentário contar como vazamento e a marca
- * de verdade, na mesma linha de um `-->`, passar.
- */
 describe("catraca de marca no que o GoTrue renderiza", () => {
   /** Comentário de HTML é um TRECHO, não um prefixo de linha. */
   function semComentariosHtml(fonte: string): string {
     return fonte.replace(/<!--[\s\S]*?-->/g, "");
   }
 
-  /**
-   * TOML: só linha que ABRE com `#`. Um `#` no meio da linha não é tratado como
-   * comentário DE PROPÓSITO — `#506d48` dentro de uma string seria decapitado, e
-   * uma marca depois dele sumiria. Contar demais aqui custa uma linha de
-   * allowlist; contar de menos custa a marca vazando com o gate verde.
-   */
   function semComentariosToml(fonte: string): string {
     return fonte
       .split("\n")
@@ -737,10 +507,6 @@ describe("catraca de marca no que o GoTrue renderiza", () => {
   }
 
   it("os arquivos varridos existem e os modelos têm placeholder", () => {
-    // Vacuidade em duas pontas. Se os arquivos sumissem de lugar, a varredura
-    // devolveria vazio e os casos abaixo passariam vigiando o nada; e se os
-    // modelos perdessem o `__APP_NAME__`, "sem marca" passaria a significar
-    // "sem nome nenhum no e-mail", que é outro defeito com o mesmo sintoma.
     for (const { arquivo } of ALVOS) {
       expect(fs.existsSync(path.join(RAIZ, arquivo)), `${arquivo} sumiu`).toBe(true);
     }
@@ -799,39 +565,6 @@ describe("catraca de marca no que o GoTrue renderiza", () => {
   });
 });
 
-/**
- * A TERCEIRA varredura: host de terceiro.
- *
- * A catraca acima é cega para URL sem a marca. O caso medido é o #266: um
- * `HTTP-Referer` com o domínio pessoal do contribuidor foi parar na chamada de
- * TODO self-hoster, e a varredura da época só olhava `deskcomm` — o `X-Title`
- * ficava coberto pela marca, o domínio sozinho passava verde. Host de terceiro
- * no código que embarca é a mesma falha por outro nome: o domínio de alguém
- * viaja na imagem que o cliente instala, e ninguém vê.
- *
- * Tudo aqui foi MEDIDO na `main` antes de virar régua — catraca nova se calibra
- * antes de virar catraca, senão ela nasce ruidosa e o time aprende a ignorá-la:
- *
- *  - superfície: `app|components|hooks|lib|workers`, o que o `Dockerfile` copia
- *    para a imagem (`.next/standalone`, `.next/static`, `public/`) — a MESMA da
- *    catraca de marca, mais `app/design` (embarca) e menos os `*.test.ts(x)`
- *    (fixture não embarca). 1717 arquivos.
- *  - régua crua sobre a `main`: 21 hosts, NENHUM vazamento — todos endpoint de
- *    fornecedor, painel de fornecedor, amostra de campo ou identificador de fio.
- *    Cada um está declarado abaixo com categoria e motivo, e é o julgamento
- *    deles que esta catraca passa a defender.
- *  - o que a régua NÃO pega, de propósito e com medição: host nu FORA de aspas
- *    (339 linhas e 160 "hosts" na superfície, quase todos identificador
- *    pontuado — `logger.info(`, `auth.organization_id`, `message.received`) e
- *    host com TLD fora da lista explícita de `HOST_NU_EM_STRING`. As duas são a
- *    fronteira conhecida desta catraca; a alternativa foi medida e é pior.
- *  - lista por HOST, não por arquivo: o segundo call site de um endpoint já
- *    declarado não pede linha nova (`api.openai.com` aparece em 5 arquivos,
- *    `graph.facebook.com` em 6). `FORNECEDOR` pode crescer — provider novo é
- *    provider novo. `CONSOLE`, `AMOSTRA`, `PLATAFORMA` e `PROTOCOLO` são
- *    conjunto FECHADO fixado por nome, porque é nessas que a pressa tentaria
- *    declarar um vazamento para seguir em frente.
- */
 type CategoriaDeHost =
   /** Endpoint do fornecedor: PARA ONDE o código fala. Pode crescer. */
   | "FORNECEDOR"
@@ -1146,16 +879,6 @@ const HOSTS_DECLARADOS: Record<string, EntradaDeHost> = {
     motivo:
       "sufixo do iCalUID gravado no Google Calendar do cliente (lib/agenda/google/evento.ts). Identificador de fio que reconhecemos meses depois — já congelado como PROTOCOLO pela catraca de marca.",
   },
-  // ── assinaturas de reconhecimento de site (spec 24): o código COMPARA ─────
-  // Decisão escrita (spec 24, PR da auditoria de site): domínios de terceiro
-  // que `lib/prospecting/site-classify.ts` usa para classificar o site do lead
-  // (agregador, construtor pronto, recurso do HTML). O produto NUNCA chama
-  // estes hosts e NUNCA os exibe — a tela mostra rótulos traduzidos
-  // ("WhatsApp", "Redes sociais"). Trocar pelo domínio do revendedor quebraria
-  // o reconhecimento sem esconder destino nenhum, porque dado nenhum vai para
-  // lá. Categoria própria, RECONHECIMENTO, porque não é destino (FORNECEDOR),
-  // painel (CONSOLE), amostra de tela (AMOSTRA), entrada validada
-  // (PLATAFORMA), fio gravado (PROTOCOLO) nem autoridade (AUTORIDADE).
   "api.whatsapp.com": {
     categoria: "RECONHECIMENTO",
     motivo:
@@ -1259,10 +982,6 @@ describe("catraca de host de terceiro no código que embarca", () => {
     expect(alvos.length).toBeGreaterThan(800);
     expect(alvos.filter((f) => f.endsWith(".tsx")).length).toBeGreaterThan(200);
     expect(alvos.filter((f) => /\.(test|spec)\.tsx?$/.test(f))).toEqual([]);
-    // Canário: `api.openai.com` está no código desde antes desta catraca. Se o
-    // extrator quebrar (regex, regra de comentário, forma da string), o conjunto
-    // esvazia, TODOS os casos abaixo passam e a catraca vira decoração — foi
-    // assim que a varredura antiga ficava verde enquanto o domínio vazava.
     expect(
       encontrados.has("api.openai.com"),
       "canário: o extrator parou de achar o que sempre achou",
@@ -1288,17 +1007,10 @@ describe("catraca de host de terceiro no código que embarca", () => {
     expect(hostsNoTexto('placeholder="000000000000-xxxxxxxx.apps.googleusercontent.com"')).toEqual([
       "000000000000-xxxxxxxx.apps.googleusercontent.com",
     ]);
-    // Os falsos medidos da forma "em qualquer contexto" — é por causa deles que
-    // o host nu só vale dentro de aspas, e é o `(?![a-z0-9_-])` que impede
-    // `auth.organization_id` de casar como `auth.org`.
     expect(hostsNoTexto("logger.info(evento);")).toEqual([]);
     expect(hostsNoTexto('audit("auth.organization_id", { org });')).toEqual([]);
     expect(hostsNoTexto('emit("message.received", payload);')).toEqual([]);
     expect(hostsNoTexto('localStorage.getItem("deskcomm.show_ai_citations")')).toEqual([]);
-    // Os 6 falsos que a PRIMEIRA versão da régua produziu na `main`: nomes de
-    // evento de auditoria cujo prefixo termina num "TLD" (`ai`, `org`, `app`,
-    // `store`) seguido de `_`. Nenhum deles é host, e é o `_` no lookahead que
-    // os separa de um host de verdade.
     expect(hostsNoTexto('action: "onboarding.ai_configured",')).toEqual([]);
     expect(hostsNoTexto('action: "ai.org_memory_published",')).toEqual([]);
     expect(hostsNoTexto('action: "channel.ai_access_updated",')).toEqual([]);
@@ -1373,10 +1085,6 @@ describe("catraca de host de terceiro no código que embarca", () => {
   });
 
   it("só FORNECEDOR pode crescer — o resto é conjunto fechado", () => {
-    // A pressa descreveria o vazamento como AMOSTRA (ou chamaria um domínio
-    // pessoal de CONSOLE) e seguiria em frente. Estas categorias não são
-    // destino de chamada, então crescem só por decisão explícita: a lista
-    // abaixo é fixada por NOME, e mexer nela é editar teste, no diff.
     const fechadas = Object.entries(HOSTS_DECLARADOS)
       .filter(([, entrada]) => entrada.categoria !== "FORNECEDOR")
       .map(([host]) => host)
@@ -1409,10 +1117,6 @@ describe("catraca de host de terceiro no código que embarca", () => {
       // Decisão escrita (spec 24, auditoria de site): agregador de bio-links,
       // marca agregador sem fetch — nunca chamado, nunca exibido.
       "carrd.co",
-      // Decisão escrita: o host é a CDN onde a DeepSeek publica a política de
-      // privacidade que `fonteDoPais` cita como prova do país de processamento.
-      // O produto não fala com ele — a tela monta o link da fonte e quem abre é
-      // a pessoa. CONSOLE porque é documento do fornecedor, não destino nosso.
       "cdn.deepseek.com",
       // A pessoa abre o produto ChatGPT para autenticar a conta; o CRM chama
       // apenas `api.openai.com` no fluxo SIWC.
@@ -1425,64 +1129,24 @@ describe("catraca de host de terceiro no código que embarca", () => {
       // Decisão escrita: painel de chaves do ElevenLabs, o mesmo caso dos outros
       // CONSOLE — o link "Onde pegar a chave" da tela de Credenciais.
       "elevenlabs.io",
-      // Decisão escrita (spec 24, auditoria de site): marca agregador e conta
-      // como link social no raio-X — nunca chamada, nunca exibida (a tela mostra
-      // o rótulo traduzido).
       "facebook.com",
-      // Decisão escrita (#4459): `fb.com`, `tiktok.com` e `youtube.com` entram
-      // como RECONHECIMENTO, não como FORNECEDOR — o produto NÃO fala com eles.
-      // `lib/prospecting/sinais-da-empresa.ts` lê o host da URL já coletada em
-      // `socials` (planilha importada, links do site) só para escrever o NOME da
-      // rede na 1ª mensagem; a tela e o prompt recebem o rótulo, nunca o host
-      // como destino de chamada. Mesma classe dos três vizinhos desta lista.
       "fb.com",
-      // Decisão escrita (spec 24, auditoria de site): substring `google.com/maps`
-      // comparada no HTML para detectar endereço/mapa — nunca chamada por causa
-      // desta regra, nunca exibida.
       "google.com",
-      // Decisão escrita (spec 24, auditoria de site): marca agregador e conta
-      // como link social no raio-X — nunca chamada, nunca exibida (a tela mostra
-      // o rótulo traduzido).
       "instagram.com",
       // Decisão escrita (spec 24, auditoria de site): agregador de bio-links,
       // marca agregador sem fetch — nunca chamado, nunca exibido.
       "linkbio.co",
-      // Decisão escrita (Spec 26, mapeador de links da prospecção): rede social
-      // reconhecida pelo host — nunca chamada, nunca exibida (a aba Links mostra
-      // o rótulo traduzido).
       "linkedin.com",
-      // Decisão escrita: amostra de FORMATO de valor na prévia de variável
-      // (`lib/variaveis/previa.ts`) — a quem opera vê `loja.exemplo/previa/ana`
-      // como exemplo do link que a variável entrega. O produto nunca faz
-      // requisição para ele; mesma natureza do `wa.me` da tela de Conversões.
       "loja.exemplo",
-      // Link que abre o pino que o CLIENTE mandou (`lib/messaging/localizacao.ts`).
-      // Mesma natureza do `wa.me` abaixo: o produto não fala com o host, quem
-      // abre é o celular do atendente. Crescimento escrito, como a regra pede.
       "maps.google.com",
       "meet.google.com",
-      // Decisão escrita, #2441: a origem do Jitsi aparece como EXEMPLO na
-      // mensagem do Zod de `JITSI_SERVER_URL`, no `comoLigar` do catálogo de
-      // recursos opcionais e na tradução do mesmo texto. O produto não fala
-      // com esse host (o valor real vem do `.env` em runtime); quem chega lá
-      // é quem abre o link. Crescimento escrito, como a regra pede.
       "meet.jit.si",
       "meusistema.com",
       "mi-gateway.ejemplo.com",
-      // Decisão escrita: a política de privacidade (`app/legal/privacy/page.tsx`) manda a
-      // pessoa revogar o acesso ao Google em `/permissions`, que é onde o Google exige
-      // que o texto aponte. O produto não fala com o host — quem abre o link é a pessoa
-      // — e o endereço é do Google, não nosso. Crescimento escrito, como a regra pede.
       "myaccount.google.com",
       "partners.tiendanube.com",
       "platform.deepseek.com",
       "platform.openai.com",
-      // Decisão escrita, que é o que esta lista cobra: `s.whatsapp.net` é o
-      // sufixo do JID do WhatsApp, lido em `lib/waha/resolve-contact-whatsapp-id.ts`
-      // desde antes desta régua. Não é destino de chamada (o código fala com o
-      // WAHA, não com esse host) nem texto de tela — é o identificador que o
-      // protocolo manda. Entrou aqui porque a régua nova do #914 passou a
-      // enxergá-lo, e não porque o produto ganhou host novo.
       "s.whatsapp.net",
       // Decisão escrita (spec 24, auditoria de site): assinatura de construtor
       // (Google Sites) — nunca chamada, nunca exibida.
@@ -1497,17 +1161,10 @@ describe("catraca de host de terceiro no código que embarca", () => {
       // da rede na 1ª mensagem.
       "tiktok.com",
       "tusitio.com",
-      // Exemplo de link do WhatsApp gerado pela tela de Conversões (#924). Está
-      // aqui, e não em FORNECEDOR, porque o produto NÃO fala com esse host: quem
-      // abre o link é o visitante do site. Crescimento escrito, como a regra pede.
       "wa.me",
       // Decisão escrita (spec 24, auditoria de site): assinatura de construtor
       // (WordPress.com gratuito) — nunca chamada, nunca exibida.
       "wordpress.com",
-      // Decisão escrita (#2354): a CNPD, autoridade de controlo citada na
-      // alínea f) do relatório de acesso de Portugal. Categoria própria,
-      // AUTORIDADE, porque não é painel, amostra nem plataforma: é o endereço
-      // a que a lei manda o titular ir. País novo com lei revisada traz a sua.
       "www.cnpd.pt",
       // Ver a decisão escrita em `fb.com`: mesma classe, mesmo módulo, o rótulo
       // da rede na 1ª mensagem.

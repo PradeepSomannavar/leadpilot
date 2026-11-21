@@ -3,17 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 import { assinar, comoAnon, comoServidor, comoUsuario, criarOrg, criarPlano, erroDe, uuid, valor } from "./cobranca-helpers";
 
-/**
- * QUEM A RECONCILIAÇÃO RELÊ — invariante 10 da spec da cobrança do revendedor
- * (§8, §12), migration 0601.
- *
- * `fn_cobranca_reconciliaveis()` é o predicado ÚNICO: o cron da cobrança relê
- * as linhas com `precisa_reler` (ordem `relida_em nulls first`, 50 por rodada),
- * e a Visão geral de /admin/cobranca lê `max(relida_em)` do conjunto inteiro
- * ("última leitura bem-sucedida"). Duas consultas escritas à mão divergiriam, e
- * a tela diria "saudável" sobre linhas que o cron nunca relê.
- */
-
 const P = "c0b3a002-0000-4000-8000";
 const PLANO = uuid(P, 101);
 const NUNCA_LIDA = uuid(P, 1);

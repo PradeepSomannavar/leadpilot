@@ -1,13 +1,3 @@
-/**
- * "MARCAR TODOS RESOLVIDOS" PELA TELA, COMO O OPERADOR FAZ.
- *
- * Prova três coisas que o unitário não prova, porque as três moram entre o
- * clique e o banco: que o botão está lá e é alcançável; que o lote fecha os
- * abertos DAQUELA organização e só dela; e que o título do aviso continua
- * saindo como foi gravado quando a interface está em espanhol (issue #603).
- *
- * Trabalho original de @rafaelbatistazz no PR #622.
- */
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 

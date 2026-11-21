@@ -1,12 +1,3 @@
-/**
- * O 409 DA EXCLUSÃO DE CONTATO CHEGA À TELA COM OS VÍNCULOS (issue #1925).
- *
- * O handler já lançava `details: { vinculos, por_tabela }`, mas a rota DELETE
- * serializava o erro com `fail(code, message, status, { requestId })` — sem
- * `details`. O 409 chegava ao browser sem os vínculos e a tela caía no texto
- * genérico. Um teste só do handler (`contato-delete.test.ts`) fica verde com a
- * feature morta de ponta a ponta; este atravessa a ROTA e a frase da tela.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

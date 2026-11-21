@@ -1,11 +1,3 @@
-/**
- * PATCH /api/v1/ai/credentials/:id — rotação da chave NO LUGAR.
- *
- * É o caminho que faltava: sem ele, trocar uma chave só tinha a saída
- * "excluir e recriar", e a exclusão é bloqueada pela FK quando alguma versão a
- * usa. Aqui se prova o essencial: a chave é cifrada (nunca gravada em claro),
- * a resposta não a devolve, e o rótulo colidido é tratado como no POST.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

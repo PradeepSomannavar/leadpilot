@@ -1,17 +1,3 @@
-/**
- * A barra de ações do lote da Inbox (#2484, fatia F1).
- *
- * O que este teste prende:
- *
- * 1. A barra SÓ EXISTE com seleção — `quantidade === 0` não renderiza nada.
- *    Uma barra permanente na coluna estreita da lista é ruído que o olho
- *    aprende a ignorar, e ela mora justamente onde ficam as ações de risco.
- * 2. Cada botão chama o seu handler com o que a barra tem em mãos — a barra
- *    não sabe de ids nem de organização: ela só delega.
- * 3. O "Transferir para…" passa pelo MESMO caminho das conversas individuais:
- *    escolhe o atendente e devolve `(to_user_id, reason)` para quem monta o
- *    lote — sem destino escolhido, o confirmar fica desligado.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

@@ -1,11 +1,3 @@
-/**
- * A porta da assinatura do emissor (#2066, PR #2079): `/api/v1/settings/assinatura`.
- *
- * Prova o que a rota faz com o settings: merge que preserva as outras chaves,
- * leitura que falhou não vira gravação, o nome da IA não pode carregar o que
- * quebra a linha `*Nome*\n` (asterisco, quebra de linha), e o papel mínimo.
- * A guarda de suporte é cobrada por `tests/unit/suporte-cobertura-de-efeitos.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

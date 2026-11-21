@@ -2,25 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { RETRATO_VELHO_APOS_MS, retratoDoHostVelho } from "./retrato";
 
-/**
- * #3488 — A RÉGUA DA IDADE DO RETRATO.
- *
- * `system_version` é o último retrato que o heartbeat conseguiu gravar. Com
- * `latest_version` vazio, `compare_failed` falso e `has_known_release`
- * verdadeiro ele é, ao mesmo tempo, o estado de "conferi agora" e o de "parei
- * de conferir há horas" — e era assim que a tela afirmava "É a mais recente"
- * com quatro horas de silêncio (medido em produção em 26/10).
- *
- * O número tem de respeitar dois vizinhos, e é por isso que os casos de borda
- * estão aqui e não na tela:
- *
- *   - ABAIXO dele, o silêncio é normal: o agente bate a cada 5 min, e durante
- *     uma atualização o app responde `maintenance` e o heartbeat NÃO grava (8
- *     ocorrências no log da instalação que abriu a issue). Uma régua curta
- *     piscaria "não sei" a cada atualização normal.
- *   - ACIMA dele, nenhum silêncio legítimo explica a falta de notícia — e a
- *     válvula antiga (`agent_online`, 24h) só abriria um dia depois.
- */
 describe("retratoDoHostVelho — a idade do retrato do host (#3488)", () => {
   const AGORA = new Date("2026-10-26T19:00:00.000Z");
   const haMinutos = (min: number) => new Date(AGORA.getTime() - min * 60 * 1000).toISOString();

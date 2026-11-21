@@ -1,22 +1,3 @@
-/**
- * 9094 — O AVISO À EQUIPE COM MODELO APROVADO, medido no banco que o kit aplica.
- *
- * `config_aviso_de_caso.modelo_id` aponta para `meta_templates` por uma FK
- * COMPOSTA com a organização: o banco recusa o modelo do vizinho mesmo numa
- * escrita que não passe pela função. Mas FK não sabe de conexão: sozinha, ela
- * aceitaria o modelo de outro número da mesma organização — e o envio sairia
- * com uma definição que esta conexão não tem. Quem impede é
- * `fn_definir_aviso_de_caso`, na mesma transação da escrita. Este arquivo
- * prova as duas recusas da função, a recusa da FK sem a função, o controle
- * positivo (inclusive a linha do número oficial direto, gravada SEM conexão e
- * casada pela conta), a convivência com o destino `responsavel` da 9078, a
- * limpeza com `null`, o `on delete set null (modelo_id)` e a assinatura nova
- * sem `EXECUTE` para anon.
- *
- * "Aprovado" e "uma variável só" NÃO são perguntas daqui: moram no espelho e
- * no contrato derivado (`lib/escalacao/modelo-do-aviso.ts`), e a rota as faz
- * antes do RPC — `tests/unit/aviso-por-modelo-rota.test.ts`.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";

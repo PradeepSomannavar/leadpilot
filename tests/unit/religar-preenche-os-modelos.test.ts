@@ -1,21 +1,3 @@
-/**
- * RELIGAR A CONTA NÃO PODE QUEBRAR O PUBLISH (#3371, fatia 6).
- *
- * ## O que aconteceu em produção
- *
- * Ao religar a conta pela tela, `models_available` continuava VAZIO, e o
- * primeiro "Publicar" respondia `422 model_not_found`. O ramo da assinatura em
- * `POST /api/v1/ai/credentials/:id/revalidate` devolvia a credencial sem passar
- * pela listagem que o seletor de modelos usa: a lista só aparecia quando alguém
- * abria o seletor — e publicar não abre seletor.
- *
- * ## O que este arquivo mede
- *
- * Sucesso da renovação → a listagem existente é chamada com a organização, e a
- * resposta já traz `models_available` preenchido. Falha da listagem NÃO
- * transforma a revalidação em erro: o login está bom, e um 409 aqui mandaria o
- * operador reconectar uma conta que acabou de voltar.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

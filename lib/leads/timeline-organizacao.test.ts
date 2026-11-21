@@ -5,23 +5,6 @@ import { createClient } from "@/lib/supabase/server";
 import { encodeCursor } from "@/lib/leads/timeline-query";
 import { GET } from "@/app/api/v1/leads/[id]/timeline/route";
 
-/**
- * A timeline do NEGÓCIO diz de qual EMPRESA ela está falando.
- *
- * O defeito que este arquivo prende: a rota lia `organization_id` do lead
- * (`route.ts:82-88`), montava a consulta de `crm_lead_activities` sem esse
- * valor e só o reaproveitava depois, para enfeitar a linha com o nome do ator.
- * Todos os índices da tabela começam por `organization_id`
- * (`supabase/baseline.sql:2736`, `:2740`, `:2744`), então a consulta não tinha
- * índice nenhum para usar.
- *
- * As asserções são de duas naturezas, e de propósito as duas:
- *  - FORMA — o duble registra o filtro exato que a rota mandou, então "nunca
- *    pediu" reprova (é o que separa conserto de sorte);
- *  - LINHAS — o duble responde o filtro como o PostgREST responderia, então
- *    "pediu torto" também reprova.
- */
-
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(async () => ({ idioma: "pt-BR" })) }));
 vi.mock("@/lib/users/nome-do-atendente", () => ({
@@ -37,13 +20,6 @@ const LEAD = "11111111-1111-4111-8111-111111111111";
 const IRMAO = "22222222-2222-4222-8222-222222222222";
 const CONTATO = "33333333-3333-4333-8333-333333333333";
 
-/**
- * O duble do PostgREST: interpreta a árvore booleana que a rota manda
- * (`and(...)` com `or(...)` dentro), em vez de olhar a string.
- *
- * Sem interpretar, o teste de forma passaria a exigir um texto exato — e aí
- * qualquer reordenação legítima do filtro reprovaria um conserto correto.
- */
 function separarNoTopo(expr: string): string[] {
   const partes: string[] = [];
   let profundidade = 0;
@@ -87,11 +63,6 @@ function interpretar(expr: string): Predicado {
   };
 }
 
-/**
- * O argumento de `.or()` é uma LISTA com OR implícito: `a.eq.1,b.eq.2` é o
- * mesmo que `or(a.eq.1,b.eq.2)`. Sem esta camada, o eixo do dossiê (que é uma
- * lista solta) era lido como uma condição única e o duble respondia vazio.
- */
 function interpretarListaOu(expr: string): Predicado {
   const partes = separarNoTopo(expr.trim()).map(interpretar);
   return (linha) => partes.some((p) => p(linha));
@@ -121,9 +92,6 @@ class ConsultaFalsa implements PromiseLike<{ data: Linha[]; error: null }> {
     return this;
   }
   eq(coluna: string, valor: unknown): this {
-    // Registrado no mesmo diário dos `or(...)`: o caso sem contato usa
-    // igualdade simples, e o teste da organização não pode depender de QUAL
-    // forma o eixo tomou.
     this.registro.push(`${coluna}.eq.${String(valor)}`);
     this.filtros.push((linha) => String(linha[coluna]) === String(valor));
     return this;

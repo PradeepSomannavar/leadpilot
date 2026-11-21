@@ -1,41 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * O VÍNCULO VERSÃO↔NÚMERO (#2796, fatia 1) — a tabela que diz em QUAIS números
- * uma versão de agente atende.
- *
- * ═══ O que este arquivo prova, e por que ele existe ═══
- *
- * `ai_agent_version_channels` nasce nesta fatia e entra em `TABLES`
- * (`rls-isolation.test.ts`) — o isolamento cross-org de leitura já é medido lá
- * com o usuário `agent`. Aqui ficam as cercas que o molde de `TABLES` NÃO cobre:
- *
- *   1. a policy de RLS NÃO cita `conversations`. Citar a tabela de conversas
- *      dentro de uma policy de RLS é o caminho para RECURSÃO INFINITA — cada
- *      leitura de conversa dispararia a policy, que lê conversa. O molde desta
- *      cerca vem das migrations recentes de convite/participantes (0238): a
- *      tabela é só `organization_id` + FKs, e a policy isola por
- *      `fn_user_org_ids()` sem olhar para o lado;
- *   2. o índice único é por (versão, número): a MESMA versão não declara o
- *      mesmo número duas vezes (23505), e versões diferentes PODEM declarar o
- *      mesmo número (caso legítimo — dois agentes no mesmo número);
- *   3. apagar a versão apaga o vínculo (cascade na versão), mas apagar o NÚMERO
- *      vinculado é BARRADO (`on delete restrict`) — o FK espelha o de
- *      `ai_agent_versions.channel_session_id`, e desconectar número é decisão
- *      de produto em aberto;
- *   4. `anon` não tem privilégio nenhum (a anon key vai para o browser);
- *   5. a escrita cross-org por `authenticated` é barrada pela policy;
- *   6. o gate de PAPEL: escrever o vínculo exige `admin` na organização (mesmo
- *      molde de `ai_agent_versions`, migration 0150). Tabela NOVA não pode
- *      entrar com policy `ALL` só-tenancy — `rbac-config-ia-canais.test.ts`
- *      reprova, e o par de casos (papel de baixo barrado / admin passando) é o
- *      que tira a tabela da tentação da allowlist de dívida.
- *
- * `set role authenticated` + `request.jwt.claims` — o mesmo caminho da produção.
- * Sementes com e-mails sintéticos (`@invariant.test`), zero PII (LGPD).
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -79,11 +44,6 @@ function countAs(userId: string, countQuery: string): number {
   return Number(last);
 }
 
-/**
- * Roda um DML sob `authenticated`; devolve true se a escrita passou.
- * Negativa de RLS (row-level security / permission denied) conta como BARROU —
- * é exatamente o que a cerca mede. Qualquer outro erro sobe.
- */
 function writeAs(userId: string, dml: string): boolean {
   try {
     const out = sql(`
@@ -174,10 +134,6 @@ describe("ai_agent_version_channels — cercas da fatia 1", () => {
           where relname = 'ai_agent_version_channels' and relnamespace = 'public'::regnamespace;`,
       ),
     ).toBe("true");
-    // Morre a policy `ALL` só-tenancy do primeiro desenho: ela reprovava em
-    // `rbac-config-ia-canais.test.ts` ("nenhuma tabela NOVA entra com policy
-    // ALL só-tenancy"). O par select/write é o MESMO molde da 0150 para
-    // `ai_agent_versions`.
     expect(
       Number(
         sql(
@@ -327,9 +283,6 @@ describe("ai_agent_version_channels — cercas da fatia 1", () => {
     expect(passou).toBe(false);
   });
 
-  // FK composta (organization_id, id): a checagem de FK não passa pela RLS, então
-  // só ela amarra a versão e o número à MESMA organização da linha. O admin de A
-  // passa na policy (organization_id = A); o que barra é o banco.
   it.each([
     ["o número", VERSION_A, SESS_B],
     ["a versão", VERSION_B, SESS_A],

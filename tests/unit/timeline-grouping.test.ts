@@ -47,9 +47,6 @@ describe("agrupamento da timeline", () => {
   });
 
   it("DECISÃO HUMANA nunca colapsa, nem cercada por ações do mesmo ator", () => {
-    // As únicas linhas que contêm DECISÃO e não relato. Escondê-las num bloco
-    // desfaz o que a wave 4 pagou para construir — e o pior é que o bloco
-    // ficaria com o rótulo "3 ações", contando a decisão como ação qualquer.
     const blocos = agrupaTimeline([
       item({ actor_kind: "user", performed_by_user_id: "u1", type: "lead_edited" }),
       item({ actor_kind: "user", performed_by_user_id: "u1", type: "next_action_dismissed" }),
@@ -111,14 +108,6 @@ describe("agrupamento da timeline", () => {
   });
 });
 
-/**
- * O AGRUPAMENTO GROSSO — a timeline longa.
- *
- * O caso que decidiu o desenho não é o "muro de blocos de 2": é o lead com 26
- * itens e 26 blocos, ZERO colapsáveis. Não é parede de blocos, é AUSÊNCIA DE
- * ESTRUTURA acima da linha — e quem tratar só o primeiro deixa o segundo
- * intacto, que é o mais comum dos dois.
- */
 describe("agrupaTimeline · lista longa", () => {
   const item = (i: number, dia: number, ator: string, tipo = "stage_changed"): TimelineItemView =>
     ({

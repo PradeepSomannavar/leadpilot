@@ -1,14 +1,3 @@
-/**
- * A FICHA MOSTRA DE QUAL CAMPANHA O CONTATO VEIO — E NÃO SÓ O LEITOR SABE.
- *
- * `tests/unit/origem-do-contato.test.ts` prova a precedência por campo de
- * `origemDoContato`. Ele não prova que a ficha a usa: reverter a linha
- * **Origem** para `contact.source`, ou apagar os níveis, deixava aquele
- * arquivo verde — e o único teste que renderiza a ficha usa
- * `source_metadata: {}` e não olha a origem. Este arquivo renderiza a ficha com
- * os dois caminhos de entrada que gravam campanha (link do site e clique em
- * anúncio) e com o contato que não veio de campanha nenhuma.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -77,11 +66,6 @@ let contato: Contact = BASE;
 
 const FRASE = "The platform doesn't report the placement of each ad click.";
 
-/**
- * `source` acompanha o caminho de entrada como a produção grava:
- * `fn_estampar_atribuicao_de_anuncio` faz `source = p_platform` — `site` no
- * link do site, o nome da plataforma no clique em anúncio.
- */
 function abrirFicha(sourceMetadata: Record<string, unknown>, source = BASE.source) {
   contato = { ...BASE, source, source_metadata: sourceMetadata };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

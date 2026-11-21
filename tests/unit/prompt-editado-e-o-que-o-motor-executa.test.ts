@@ -1,41 +1,3 @@
-/**
- * O PROMPT QUE A TELA SALVA É O QUE O MOTOR EXECUTA (issue #456).
- *
- * ─── O defeito, medido em c5b45b24 ──────────────────────────────────────────
- *
- * Editar o System Prompt de um agente JÁ PUBLICADO, salvar, e o texto aparece
- * atualizado na tela — enquanto o agente continua respondendo no WhatsApp com o
- * prompt anterior. Duas colunas divergem depois do Salvar:
- *
- *   ai_agents.system_prompt      -> atualizada com o texto novo
- *   ai_agent_versions.system_prompt (na linha apontada por
- *     ai_agents.published_version_id, que é a que o motor lê) -> intacta
- *
- * A causa NÃO é a hipotetizada na issue (`is_default`): é o `kind`. A cadeia:
- *
- *   page.tsx:74     if ((agent.kind ?? "rag_bot") !== "mcp_agent") -> editor legado
- *   AgentEditor:83  patch.system_prompt = current.system_prompt
- *   useAgent:65     PATCH /api/v1/ai/agents/:id
- *   route.ts:135    update.system_prompt = patch.system_prompt   (em ai_agents)
- *
- * ─── Por que a régua certa é `published_version_id`, e não `kind` ───────────
- *
- * `lib/ai/agents/no-ar.ts` já decidiu isto para o RUNTIME, e escreveu por quê:
- * `published_version_id != null` significa "no ar pela versão", e `kind` só
- * entra quando NÃO há versão publicada. A tela era o único lugar que ainda
- * perguntava `kind` primeiro — e por isso oferecia um campo que o motor ignora.
- *
- * O próprio banco já sabia: `fn_ai_agent_version_content_immutable` recusa
- * mudar conteúdo de versão publicada com "mudança de conteúdo = versão draft
- * nova; publica". A rota é que não seguia a mesma regra.
- *
- * ─── As duas metades, e por que uma sozinha não serve ───────────────────────
- *
- * A ROTA falhando fechada mata a divergência para todo chamador. Sozinha, ela
- * deixaria quem tem versão publicada sem NENHUM caminho para editar o prompt —
- * trocaria uma mentira por uma parede. Por isso a TELA passa a mandar quem tem
- * versão publicada para o editor de versões, que grava onde o motor lê.
- */
 import ts from "typescript";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -160,9 +122,6 @@ describe("PATCH /api/v1/ai/agents/:id — conteúdo de versão publicada não se
   });
 
   it("⭐ o rag_bot SEM versão publicada continua editando pelo cadastro", async () => {
-    // Antes da primeira publicação o cadastro ainda preserva o prompt a ser
-    // reconciliado. Depois dela, somente o editor de versões altera o texto
-    // executável; o worker legado não volta a responder por esta permissão.
     const r = await patch({ system_prompt: "Texto novo do atendente, com pelo menos vinte caracteres." }, agente({ published_version_id: null }));
 
     expect(r.status, JSON.stringify(r.corpo)).toBe(200);
@@ -217,17 +176,6 @@ function elementosDaPagina(fonte: string) {
   visit(ast);
   return { ast, elements, calls };
 }
-/**
- * Todo `AgentEditorClient` da página está DENTRO do ramo `agent.channel === "voice"`?
- *
- * A cerca original media a PRESENÇA do componente (proxy). A propriedade que
- * ela protege é outra: a tela tem de gravar no mesmo lugar que o motor lê
- * (issue #456). Para o agente de VOZ isso se inverte — o motor de voz não
- * passa por versão nenhuma (`getActiveVoiceAgent` lê `ai_agents.system_prompt`
- * direto, e é o caso `o motor de voz lê a coluna que o editor legado grava`
- * abaixo que amarra a exceção a esse fato). Ali o editor legado é justamente o
- * que cumpre a promessa; no caminho do WhatsApp, ele é o defeito.
- */
 function editorLegadoSoNoRamoDeVoz(fonte: string): boolean {
   const { elements } = elementosDaPagina(fonte);
   const legados = elements.filter(n => n.tagName.getText() === "AgentEditorClient");
@@ -281,25 +229,10 @@ describe("a TELA usa o editor de versões e limita recuperação ao legado não 
     expect(selector).toHaveLength(1);
     expect(selector[0]!.arguments[0]!.getText()).toBe("versions");
     expect(selector[0]!.arguments[1]!.getText()).toContain("agent.published_version_id");
-    // O editor LEGADO só pode aparecer dentro do ramo do canal de VOZ — ver
-    // `editorLegadoSoNoRamoDeVoz` abaixo, e a razão da exceção no próprio
-    // page.tsx. Fora desse ramo (que é o caminho do WhatsApp), ele continua
-    // proibido: é o defeito da issue #456.
     expect(editorLegadoSoNoRamoDeVoz(fonte)).toBe(true);
   });
 
   it("o motor de voz lê a coluna que o editor legado grava — o que sustenta a exceção", () => {
-    /*
-     * ESTE É O LAÇO DE RETORNO DA EXCEÇÃO (issue #456).
-     *
-     * O editor legado é permitido no ramo de voz porque, para voz, tela e motor
-     * leem o MESMO lugar: `getActiveVoiceAgent` busca `system_prompt` em
-     * `ai_agents`, e `workers/voice-agent/index.ts` manda esse texto para a
-     * Realtime. No dia em que a voz ganhar versão publicada — e passar a
-     * resolver por `published_version_id`, como o WhatsApp —, a exceção deixa
-     * de ser verdadeira e ESTE caso reprova: é o sinal de que o ramo de voz em
-     * `page.tsx` tem de sair e a tela passar ao editor de versões.
-     */
     const agents = readFileSync(join(process.cwd(), "lib/ai/agents.ts"), "utf8");
     const corpo = /export async function getActiveVoiceAgent[\s\S]*?\n}/.exec(agents)?.[0] ?? "";
     expect(corpo, "não achei getActiveVoiceAgent — o instrumento cegou").not.toBe("");

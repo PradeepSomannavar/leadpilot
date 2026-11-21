@@ -19,23 +19,6 @@ vi.mock("@/lib/instalacao/config", () => ({
 import { EstiloDoTemaDaPlataforma } from "@/app/tema-da-plataforma";
 import { invalidarTemaDaPlataforma } from "@/lib/extensions/tema-da-plataforma";
 
-/**
- * FIM A FIM NA BORDA DO LAYOUT (#3790): da linha em `platform_config` até o
- * `<style>` que o `<html>` de `/admin` (e do login) recebe.
- *
- * ── Por que este arquivo, se há três vizinhos ─────────────────────────────
- *
- * O construtor tem teste próprio (escopo e chaves), a leitura tem o dela (banco
- * → texto) e o componente tem o dele (com CSS, emite o nó). Nenhum deles prova
- * que as TRÊS peças estão ligadas: aqui só se dubla o banco, e o caminho
- * inteiro — `platform_config` → instalação → manifesto → `:root:root` →
- * `<style id="tema-da-plataforma">` — roda de verdade.
- *
- * É a asserção que o defeito da issue pedia: hoje (main) o `<style>` não existe
- * em tela nenhuma fora do `/app` de quem escolheu. E o outro lado, que a issue
- * exige na mesma frase: sem escolha, NÃO existe — nada muda para quem não usa.
- */
-
 const INSTALACAO = {
   id: "11111111-1111-4111-8111-111111111111",
   publisher: "acme",

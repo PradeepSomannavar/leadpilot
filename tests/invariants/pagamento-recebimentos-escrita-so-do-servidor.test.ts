@@ -1,12 +1,3 @@
-/**
- * O RECEBIMENTO DO CLIENTE FINAL SÓ É ESCRITO PELO SERVIDOR (migration 9312, #3509).
- *
- * As duas portas de escrita de `pagamento_recebimentos` são rotas do servidor:
- * o registro na conversa (confere papel e organização) e o aviso do provedor
- * (confere o segredo do recebimento e o valor). Uma terceira, pela REST com a
- * sessão do usuário, seria um "pago" que o provedor não disse — e depois o aviso
- * real cairia em "duplicado". A sessão LÊ; não escreve.
- */
 import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";

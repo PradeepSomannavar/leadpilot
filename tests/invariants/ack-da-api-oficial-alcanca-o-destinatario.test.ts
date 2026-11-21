@@ -3,39 +3,6 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * #2937 — o entregue e o lido da API OFICIAL alcançam o destinatário da campanha.
- *
- * ═══ O DEFEITO, E POR QUE ELE SÓ APARECE NO CANAL OFICIAL ═══
- *
- * `fn_campanha_sincroniza_ack` foi escrita para o canal NÃO oficial, onde cada
- * ack é uma TRANSIÇÃO de `messages.status` (`ack >= 2` grava `delivered_at` e o
- * status; `ack >= 3` idem para `read`) e o gatilho `after update of status`
- * bastava. O canal oficial não muda o status: `lib/channels/meta/status-update.ts`
- * mantém o domínio colapsado em `sent | failed` de propósito — é o que o resto
- * do produto lê — e joga a informação fina em `delivered_at` / `read_at`. Com o
- * gatilho escutando só o status e a função saindo cedo em `new.status is not
- * distinct from old.status`, o ack de entrega e leitura de uma campanha enviada
- * pela API oficial morria ali: os carimbos do destinatário ficavam nulos para
- * sempre e as taxas de entrega/leitura da campanha, zeradas.
- *
- * ═══ O QUE ESTES CASOS MEDEM (no Postgres de verdade, não lendo SQL) ═══
- *
- *  - o `update` que a Cloud API faz quando a Meta confirma entrega/leitura —
- *    `status` inalterado (`sent`) e o carimbo novo — chega ao destinatário, e o
- *    destinatário atravessa `sent → delivered → read`;
- *  - `read` sem `delivered` antes (a Meta não garante a ordem) entrega os DOIS
- *    carimbos: quem foi lido foi entregue;
- *  - o caminho do canal não oficial segue idêntico: transição de status resolve;
- *  - a falha (`status='failed'` + motivo) continua gravando código e detalhe;
- *  - e o custo: um `update` que não toca `status`, `delivered_at` nem `read_at`
- *    NÃO sincroniza nada — a lista de colunas do gatilho é a mínima do ack.
- *
- * A guarda que sustenta o último caso é o `if` de saída da função: com os três
- * fatos iguais ela devolve `new` sem escrever. O caso do `updated_at` é o que
- * prova isso — sem ele, um gatilho `after update` sem lista de colunas
- * sincronizaria a cada `update` da mensagem e o teste não sentiria.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -53,14 +20,6 @@ const SESSAO = "29370000-1111-4000-8000-000000002937";
 
 type Envio = { campanha: string; mensagem: string };
 
-/**
- * Monta o caminho inteiro de um envio de campanha: contato, conversa, campanha,
- * a mensagem (já `sent`, como a Cloud API a deixa quando a Meta ACEITA o
- * template) e o destinatário apontando para ela.
- *
- * Ids aleatórios por caso porque `campaign_recipients` tem duas unicidades por
- * campanha (contato e endereço) e cada caso aqui quer o seu destinatário limpo.
- */
 async function montarEnvio(rotulo: string): Promise<Envio> {
   const contato = randomUUID();
   const conversa = randomUUID();
@@ -128,9 +87,6 @@ beforeAll(async () => {
      values ($1, 'org-ack-2937', 'Ack 2937 LTDA', 'Ack 2937') on conflict (id) do nothing`,
     [ORG],
   );
-  // `on conflict (id)`: o arbiter é a PK — com o arbiter explícito o unique
-  // DEFERRABLE (phone_per_org) não atrapalha, e este arquivo roda num banco só
-  // seu (o setupFile recria o banco por arquivo).
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
      values ($1, $2, 'ack-2937', '\\x00'::bytea) on conflict (id) do nothing`,
@@ -155,9 +111,6 @@ describe("#2937 — o ack da campanha alcança o destinatário", () => {
     await pool.query("update messages set status = 'sent', delivered_at = now() where id = $1", [mensagem]);
 
     let destino = await destinatarioDe(campanha);
-    // ⬇ VEM VERMELHO na main: sem o conserto o destinatário fica `sent` com os
-    //   dois carimbos nulos, porque o gatilho não dispara para `delivered_at` e a
-    //   função saía no `if` do status.
     expect(destino.entregue).toBe(true);
     expect(destino.status).toBe("delivered");
 

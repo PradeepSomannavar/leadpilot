@@ -10,31 +10,12 @@ import type { Lead } from "@/lib/types/leads";
 
 import { KanbanCard } from "./KanbanCard";
 
-/**
- * #3461, item 2 — o card COMPACTO mostra os mesmos dados essenciais que o
- * confortável, e o que ele não mostra continua alcançável no dossiê.
- *
- * ─── O que este arquivo prova, e o que ele NÃO prova ────────────────────────
- *
- * Prova, olhando a ÁRVORE renderizada: o card compacto mantém título (inteiro
- * no `title`, uma linha na tela), valor, dono, tempo na etapa e a faixa do
- * agente; e tira de cima dele a última mensagem e o bloco de contato — que é a
- * decisão declarada do PR, e cujo destino (o dossiê) é conferido na FONTE, no
- * caso `o que sai do card compacto continua no dossiê`.
- *
- * NÃO prova altura em pixel: o jsdom não faz layout. A altura é medida no e2e,
- * onde há navegador de verdade.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
   useUser: () => ({ id: "u-1" }),
   useActiveOrg: () => ({ orgId: "o-1", currency: "BRL" }),
 }));
-// Os diálogos do menu de ações não fazem parte desta medida: o que se olha aqui
-// é o CORPO do card. Dublados, eles não arrastam a org, a moeda e as rotas de
-// cada um para dentro do caso.
 vi.mock("./EditLeadDialog", () => ({ EditLeadDialog: () => null }));
 vi.mock("./LoseLeadDialog", () => ({ LoseLeadDialog: () => null }));
 vi.mock("./MoveToOtherPipelineDialog", () => ({ MoveToOtherPipelineDialog: () => null }));
@@ -141,9 +122,6 @@ describe("card compacto × confortável (#3461, item 2)", () => {
     const { container } = montar(true);
     const cartao = container.querySelector('[data-densidade="compacta"]') as HTMLElement;
     expect(cartao).toBeTruthy();
-    // Título inteiro no `title` do cabeçalho (a linha visível é uma só, e o
-    // texto não some). O texto mora num `<button>` dentro do `<h3>`, por isso a
-    // asserção é no cabeçalho, não no nó que carrega o texto.
     const cabecalho = cartao.querySelector("h3");
     expect(cabecalho).toHaveTextContent(LEAD.title);
     expect(cabecalho).toHaveAttribute("title", LEAD.title);
@@ -164,9 +142,6 @@ describe("card compacto × confortável (#3461, item 2)", () => {
   it("o que sai do card compacto continua no dossiê (a decisão, lida na fonte)", () => {
     const raiz = process.cwd();
     const dossie = readFileSync(join(raiz, "components/kanban/LeadDossier.tsx"), "utf8");
-    // As duas linhas que o compacto esconde têm lugar próprio no dossiê: a
-    // última mensagem em `ConversaNoDossie`, telefone/e-mail/links em
-    // `ContatoDoNegocio`. Sem estas duas, "sai para o detalhe" seria desculpa.
     expect(dossie).toContain("ConversaNoDossie");
     expect(dossie).toContain("ContatoDoNegocio");
   });

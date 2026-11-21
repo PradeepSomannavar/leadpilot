@@ -1,20 +1,3 @@
-/**
- * EDITAR E APAGAR MODELO APROVADO PELA TELA.
- *
- * O adapter do canal intermediado sabia editar e apagar desde que entrou; a tela
- * só listava e criava, e quem opera ia à plataforma do provedor para trocar uma
- * vírgula ou tirar um modelo com o preço velho (pedido de uma instalação real,
- * 25/09/2026, depois de um reajuste de preço que exigiu modelos novos).
- *
- * O que este arquivo prende:
- * - ida e volta: o formulário preenchido a partir do modelo aprovado remonta os
- *   MESMOS componentes — editar não perde botão, link, telefone nem exemplo;
- * - apagar pergunta antes quando o modelo está em uso (follow-up ou prompt do
- *   agente), e só apaga com a confirmação;
- * - a rota: editar chama `update` e audita `template.updated`; apagar chama
- *   `remove`, tira do espelho e audita `template.deleted`; em uso responde 409
- *   com a lista.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

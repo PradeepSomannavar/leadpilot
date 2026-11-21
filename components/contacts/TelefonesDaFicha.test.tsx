@@ -1,21 +1,3 @@
-/**
- * A ficha de telefones não mente (#4242).
- *
- * O que este teste prende:
- *
- * 1. Erro da API com mensagem: a TELA mostra a frase do SERVIDOR. Ela é a única
- *    fonte que conhece o país da organização — para uma org em Portugal, quem
- *    ensina o E.164 é o servidor (`+351...`), e a frase local fixa dizia "DDD",
- *    que Portugal não tem. Trocar a frase do servidor por texto local voltaria a
- *    mentir, e é o que a sabotagem do PR derruba.
- * 2. Erro da API SEM mensagem: cai no texto local — que agora não fala em DDD e
- *    não contradiz o E.164.
- * 3. "Tornar principal" num extra COM rótulo troca direto, sem aviso de
- *    descarte: desde a 9354 o principal guarda rótulo (`contacts.phone_label`)
- *    e ele acompanha o número. Um aviso de perda que não acontece faria a
- *    pessoa cancelar sem motivo — medido na prova de tela do #4249.
- * 4. O caminho feliz de adicionar telefone continua igual.
- */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";

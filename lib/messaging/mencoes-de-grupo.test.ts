@@ -1,12 +1,3 @@
-/**
- * AS MENÇÕES DE GRUPO (#3566) — a exibição resolve, o texto cru fica.
- *
- * Cada regra de produto tem um caso aqui, e cada caso tem um jeito de ficar
- * VERMELHO: trocar a resolução por posição (o caso da ordem invertida reprova),
- * trocar por nome (o caso dos dois "João" reprova), reescrever o corpo (o caso
- * do cru reprova), resolver quem não está no CRM (o caso do desconhecido
- * reprova) e passar a tocar mensagem sem menção (o controle, byte a byte).
- */
 import { describe, expect, it } from "vitest";
 
 import { lerMencoesDeGrupo, textoComMencoesResolvidas } from "./mencoes-de-grupo";

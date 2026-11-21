@@ -1,27 +1,3 @@
-/**
- * OS DOIS CLASSIFICADORES AUXILIARES DO TURNO RODAM EM PARALELO.
- *
- * ## O que está preso aqui
- *
- * `classifyStage` (etapa do funil) e `classifyJailbreak` (anti-jailbreak) são
- * duas idas-e-voltas de LLM que o turno faz ANTES de responder ao cliente.
- * Nenhuma consome o resultado da outra. Em série, o cliente espera a SOMA das
- * duas; em `Promise.all`, só a mais lenta. A diferença é latência pura, paga em
- * todo turno de toda conversa — e ela volta sem ninguém perceber no dia em que
- * alguém, reorganizando o turno, trocar o `Promise.all` por dois `await`: o
- * comportamento visível continua certo, só mais lento.
- *
- * ## Por que por AST, e não executando o turno
- *
- * O call site mora em `executarTurnoDoAgente`, que não é exportada e precisa do
- * turno inteiro — o mesmo motivo registrado em `handoff-por-orcamento.test.ts`.
- * A propriedade é medida onde ela mora, com CONTROLE NEGATIVO obrigatório: um
- * detector quebrado deixaria este arquivo verde sem medir nada.
- *
- * A régua é estrutural e não textual: as duas chamadas precisam estar como
- * elementos do MESMO array passado a `Promise.all`. Contar `Promise.all(` no
- * texto, ou exigir que as duas apareçam "perto", aceitaria a regressão.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -29,24 +5,8 @@ import { describe, expect, it } from "vitest";
 import ts from "typescript";
 
 const INBOUND = join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts");
-/**
- * O Jev na camada anti-manipulação (`perguntarManipulacaoAoJev`) entra na lista:
- * ele é "latência adicional zero" só enquanto for elemento do MESMO array — o
- * turno espera o mais lento dos três, nunca a soma.
- */
 const CLASSIFICADORES = ["classifyStage", "classifyJailbreak", "perguntarManipulacaoAoJev"] as const;
 
-/**
- * Para cada chamada a um classificador, devolve o `Promise.all` que a contém
- * como elemento de array (direto ou por um ternário), ou `null` se ela é
- * esperada sozinha.
- *
- * Também vale a chamada guardada numa `const` que é elemento do array — é assim
- * que o turno segura a promessa do Jev para gravar o custo dele quando o teto de
- * gasto derruba o classificador de sempre (R8). A promessa já corre desde a
- * `const`, então só conta se NINGUÉM a espera antes do `Promise.all`: um
- * `await` dela antes é a mesma espera em série, com outro nome.
- */
 function paralelismoDosClassificadores(texto: string) {
   const ast = ts.createSourceFile("inbound.ts", texto, ts.ScriptTarget.Latest, true);
   const achados: Array<{ nome: string; promiseAll: ts.CallExpression | null }> = [];
@@ -64,9 +24,6 @@ function paralelismoDosClassificadores(texto: string) {
       ts.isIdentifier(node.expression) &&
       (CLASSIFICADORES as readonly string[]).includes(node.expression.text)
     ) {
-      // Sobe atravessando SÓ o que mantém a chamada como valor do elemento:
-      // parênteses e ternário. Qualquer outra coisa (um `await`, uma função)
-      // significa que a chamada não é elemento direto do array.
       let atual: ts.Node = node;
       while (
         atual.parent &&

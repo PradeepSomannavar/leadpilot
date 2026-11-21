@@ -1,29 +1,3 @@
-/**
- * A FUNÇÃO PROVISIONADORA DA ADR-0002 E OS GUARDS EM TORCA DELA — leitura do ARQUIVO, um
- * requisito por bloco (issue #1114).
- *
- * ─── Por que isto aqui e não em `tests/invariants/` ────────────────────────────────
- * Os invariantes medem o BANCO aplicado; este arquivo mede o que só o texto sabe, e é a
- * catraca barata que roda em todo `pnpm cercas` antes de custar um ciclo de Postgres:
- * tripla (migration + apêndice + MANIFEST), posição dos blocos e a forma das funções.
- * O comportamento — tabela nasce protegida, seção de módulo redige, cadeia compila sem
- * as tabelas — é de `tests/invariants/adr-0002-d7-*` e `adr-0002-d8-*`.
- *
- * ─── O estado medido na main de 28/09/2026, e por que os blocos D2–D7 nascem verdes ─
- * A issue #1114 dizia que a provisionadora "não existe". Medido na `main`, ELA EXISTE:
- *
- *   - D5 (rotinas de proteção fora do laço) — #1178 / migration 0325;
- *   - D4 (invariante das provisionadoras)  — #1178, `tests/invariants/provisionadora-de-modulo.test.ts`;
- *   - D3+D6 (instalar/reaplicar/falha alto) — #1289 / migration 0340;
- *   - D2 (a primeira provisionadora REAL)   — #1578 / migration 0480 (`fn_honorarios_provisionar`);
- *   - D8 de export (`42P01` do módulo ausente) — 0480/#1578, `lib/lgpd/export-collector.ts`.
- *
- * Ou seja: NÃO reimplementei o que já estava na `main`. Estes cinco blocos são guarda de
- * REGRESSÃO (continuam verdes sem este diff) — quem quiser vê-los ficar vermelhos tem de
- * sabotar o código de produção, e o diff da sabotagem está em cada PR que os entregou. O
- * que ESTE diff acrescenta de verdade é D8 de anonimização (seções de módulo por
- * `to_regclass`) e a prova de D7 — e é o bloco D8, logo abaixo, que fica VERMELHO sem ele.
- */
 import fs from "node:fs";
 import path from "node:path";
 
@@ -48,9 +22,6 @@ function blocoDaFuncao(sql: string, nome: string): string {
   const inicio = sql.indexOf(`create or replace function public.${nome}(`);
   if (inicio < 0) return "";
   const fim = sql.indexOf("create or replace function", inicio + 10);
-  // Quando a função é a ÚLTIMA do arquivo, `fim < 0` e o bloco vai até o fim —
-  // nunca trunca em `+8000`: a fn_financeiro_provisionar() tem corpo longo (cria
-  // as tabelas do módulo) e o revoke/grant dela fica além de 8000 chars.
   return sql.slice(inicio, fim < 0 ? sql.length : fim);
 }
 
@@ -61,9 +32,6 @@ function provisionadoras(sql: string): string[] {
   );
 }
 
-// ---------------------------------------------------------------------------
-// D2 — o schema do módulo mora numa função provisionadora fixa
-// ---------------------------------------------------------------------------
 describe("D2 — a função provisionadora é a casa do schema do módulo", () => {
   it("a varredura acha a provisionadora (sem isto os casos abaixo passariam por vazio)", () => {
     expect(provisionadoras(BASELINE).length).toBeGreaterThan(0);
@@ -90,9 +58,6 @@ describe("D2 — a função provisionadora é a casa do schema do módulo", () =
   });
 });
 
-// ---------------------------------------------------------------------------
-// D4 — sem parâmetro, execute só de service_role
-// ---------------------------------------------------------------------------
 describe("D4 — a provisionadora não recebe escolha de quem chama", () => {
   it("nenhuma provisionadora tem PARÂMETRO (nenhuma tabela, SQL ou organização vem de fora)", () => {
     expect(provisionadoras(BASELINE).length).toBeGreaterThan(0);
@@ -125,9 +90,6 @@ describe("D4 — a provisionadora não recebe escolha de quem chama", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// D5 — a função termina aplicando as proteções de tabela de organização
-// ---------------------------------------------------------------------------
 describe("D5 — a provisionadora termina na rotina de proteção", () => {
   it("o corpo chama fn_proteger_modulo_provisionado() no fim", () => {
     expect(blocoDaFuncao(BASELINE, "fn_honorarios_provisionar")).toContain(
@@ -139,9 +101,6 @@ describe("D5 — a provisionadora termina na rotina de proteção", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// D6 — reaplicar é explícito e falha alto
-// ---------------------------------------------------------------------------
 describe("D6 — reaplicar é explícito e falha alto", () => {
   it("as duas rotinas da reaplicação existem no baseline", () => {
     expect(BASELINE).toContain("create or replace function public.fn_reaplicar_modulos_instalados()");
@@ -169,9 +128,6 @@ describe("D6 — reaplicar é explícito e falha alto", () => {
     expect(j, "a conferência não é chamada ao fim do baseline").toBeGreaterThan(
       BASELINE.indexOf("create or replace function public.fn_conferir_modulos_instalados()"),
     );
-    // Comandos SEPARADOS: um bloco `do` para cada. Junto numa frase só seria uma
-    // dependência implícita entre as duas — e a conferência passaria a depender de como
-    // a outra é escrita.
     expect(i).not.toBe(j);
     expect(j).toBeGreaterThan(i);
     expect(BASELINE.split(REAPLICA).length - 1, "reaplicar chamado mais de uma vez").toBe(1);
@@ -179,9 +135,6 @@ describe("D6 — reaplicar é explícito e falha alto", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// D7 — as funções do módulo existem mesmo sem as tabelas
-// ---------------------------------------------------------------------------
 describe("D7 — a cadeia de funções do módulo não depende das tabelas", () => {
   it("a função de negócio existe nas DUAS origens (migration e baseline)", () => {
     const nome = "fn_honorarios_parcela_pagar";
@@ -190,9 +143,6 @@ describe("D7 — a cadeia de funções do módulo não depende das tabelas", () 
   });
 
   it("nenhuma função do módulo declara `%rowtype` de tabela do módulo", () => {
-    // `record` compila sem a tabela; `%rowtype` é resolvido na CRIAÇÃO da função — e com
-    // `check_function_bodies` ligado (o piso do Postgres para migration) a criação FALHA.
-    // É a regra que o invariante adr-0002-d7-* mede no banco, com o corpo real.
     const nomos = ["fn_honorarios_parcela_pagar", "fn_honorarios_provisionar"];
     for (const nome of nomos) {
       for (const origem of [MIG_0480, blocoDaFuncao(BASELINE, nome)]) {
@@ -204,9 +154,6 @@ describe("D7 — a cadeia de funções do módulo não depende das tabelas", () 
   });
 });
 
-// ---------------------------------------------------------------------------
-// D8 — LGPD/export/varreduras alcançam o módulo
-// ---------------------------------------------------------------------------
 describe("D8 — a anonimização alcança as seções de módulo declaradas", () => {
   it("a tabela do registro e a função do gatilho existem nas DUAS origens (tripla)", () => {
     for (const origem of [BASELINE, MIG_0485]) {
@@ -260,15 +207,7 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
   });
 });
 
-// ---------------------------------------------------------------------------
-// #1906 — o update.sh ANTIGO não pode enxergar regra de módulo no texto
-// ---------------------------------------------------------------------------
 describe("#1906 — regra de módulo não fica visível à conferência antiga do update.sh", () => {
-  // A regex é a da conferência de v1.39.0 a v1.63.0 (`hostgator-setup-kit/update.sh`),
-  // que lê o baseline LINHA A LINHA, sem saber o que é corpo de função. Esse script
-  // antigo é o que roda na atualização (fica no disco durante o `git checkout`), então
-  // consertá-lo não alcança quem atualiza: numa instalação sem o módulo, a regra com
-  // nome e tabela na mesma linha era cobrada e a atualização abortava com o CRM parado.
   const REGRA_DA_CONFERENCIA_ANTIGA = /create policy "?[a-zA-Z0-9_]+"? on public\.[a-zA-Z0-9_]+/;
 
   function corpoAteODelimitador(sql: string, nome: string): string {

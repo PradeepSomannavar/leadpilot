@@ -1,21 +1,6 @@
-/**
- * A identidade da proposta muda a cada escrita — inclusive com o MESMO texto.
- *
- * É o invariante que sustenta a trava de autorização da Wave 4. Se ele cair, o
- * humano aprova uma proposta e o sistema executa outra com as mesmas palavras,
- * sem nada reclamar — e se ele tiver ignorado a primeira, a segunda chega
- * indistinguível dela.
- *
- * Roda contra Postgres de verdade (baseline aplicado), porque o que está sendo
- * provado é o comportamento do UPSERT, não o do TypeScript.
- */
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-// A porta vem do harness (`TEST_DB_PORT`), não de um número escrito aqui:
-// hardcodar 54329 fazia este invariante quebrar por ECONNREFUSED quando a suíte
-// roda noutra porta — que é justamente o que se faz para não disputar o
-// ambiente com outra sessão. Erro de instrumento com cara de erro de produto.
 const PORTA = process.env.TEST_DB_PORT ?? "54329";
 const CONN =
   process.env.TEST_DB_URL ?? `postgres://postgres:postgres@127.0.0.1:${PORTA}/postgres`;
@@ -80,9 +65,6 @@ describe("identidade da próxima ação (migration 0073)", () => {
   });
 
   it("escrita de estado que NÃO toca a proposta não move a identidade", async () => {
-    // Se movesse, toda mudança de estágio ou de BANT invalidaria uma
-    // autorização humana perfeitamente válida — era o defeito de usar
-    // `updated_at`, só que com outro nome.
     const antes = await escreveEstado("enviar proposta", true);
     const depois = await escreveEstado(antes.next_action, false);
     expect(Number(depois.next_action_seq)).toBe(Number(antes.next_action_seq));

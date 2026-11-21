@@ -3,26 +3,6 @@ import { createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Coexistência: o que a empresa faz no ENDEREÇO do app WhatsApp Business chega
- * ao CRM. A Meta entrega no campo `smb_app_state_sync`, que o parser descartava
- * — o CRM ficava sem o nome que a equipe usa no celular. O formato do payload é
- * o da referência da Meta (webhooks/reference/smb_app_state_sync).
- *
- * As quatro coisas que este arquivo prova:
- *
- *   1. o payload vira evento (`smb_app_state_sync` → `app_contact_sync`);
- *   2. o evento vira CONTATO com o nome do app no campo que SÓ A EQUIPE vê
- *      (`address_book_name`), nunca em `display_name` (que o `{{nome}}` das
- *      campanhas lê) — e nada mais: nenhuma escrita em `messages`/`conversations`,
- *      nenhuma pausa de IA, nenhuma marcação de conversa (o `admin.from` de
- *      mentira explode em qualquer tabela que não seja `channel_sessions` ou um
- *      UPDATE de `contacts`, e é justamente essa a prova);
- *   3. `remove`/payload sem nome não escreve nada (`ignored: sem_nome`);
- *   4. sync de OUTRO número não vaza: sessão que não é dona do `phone_number_id`
- *      devolve `no_session` sem uma única escrita.
- */
-
 const estado = vi.hoisted(() => ({
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
   /** `null` = o número do payload não é desta organização (outro número). */
@@ -88,11 +68,6 @@ function envelopeDeSync(syncs: unknown[], phoneNumberId = "phone-1") {
   };
 }
 
-/**
- * Admin de mentira: qualquer tabela que NÃO seja `channel_sessions` explode.
- * Uma gravação de mensagem, de conversa ou de contato direto derruba o teste —
- * é assim que "não toca em nada além do cadastro" é provado, e não declarado.
- */
 function adminFalso(): SupabaseClient {
   const from = (table: string) => {
     if (table === "channel_sessions") {
@@ -123,9 +98,6 @@ function adminFalso(): SupabaseClient {
     throw new Error(`tabela inesperada: ${table}`);
   };
   const rpc = async (name: string, args: Record<string, unknown>) => {
-    // A pergunta do titular apagado tem teste próprio
-    // (`meta-coexistencia-titular-apagado`) e fica FORA de `estado.rpcs`: os
-    // casos abaixo contam as RPCs do caminho do contato.
     if (name === "fn_titular_apagado_a_pedido") return { data: false, error: null };
     estado.rpcs.push({ name, args });
     if (name === "fn_upsert_wa_contact") {
@@ -209,9 +181,6 @@ describe("parser: smb_app_state_sync vira evento de contato", () => {
         typeof parseMetaWebhook
       >[0],
     );
-    // Um `field` que não tratamos (a #1632 fala em `history`; essa parte ficou
-    // fora de escopo) continua caindo fora de propósito, como todo evento
-    // desconhecido — recusar viraria re-entrega em loop.
     const outroField = {
       object: "whatsapp_business_account",
       entry: [{ id: "waba-1", changes: [{ field: "history", value: { history: [{ id: "wamid.X" }] } }] }],

@@ -3,46 +3,6 @@ import { describe, expect, it } from "vitest";
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 import { esperaDaConversa } from "@/lib/inbox/comando-da-conversa";
 
-/**
- * QUEM INSISTE NÃO DESCE NA FILA (issue #990).
- *
- * ─── O defeito, no cenário do relator ────────────────────────────────────────
- * A escreve 10h00. B escreve 10h05. A, sem resposta, escreve de novo às 10h10.
- * A Fila mostrava B NA FRENTE de A. Não é uma lista desordenada: é a pessoa que
- * mais está tentando ser atendida sendo a última a ser atendida — e explicada
- * pelo próprio código, porque a régua era `last_inbound_at`, a ÚLTIMA mensagem
- * do cliente, e essa coluna é reescrita a cada mensagem nova
- * (`fn_mark_conversation_message`). Insistir reiniciava a própria espera.
- *
- * ─── O que este arquivo mede, e o que ele NÃO mede ──────────────────────────
- * Duas coisas, e as duas sem Docker:
- *
- *   1. a RÉGUA — `awaiting_since` (migration 0267) guarda o começo da espera e
- *      não o fim dela, no cenário acima e nos dois casos de borda que decidem a
- *      coluna (a resposta do atendente, e uma saída fora de ordem);
- *   2. a ROTA — `listConversationsHandler` devolve A antes de B nesse cenário,
- *      ordenando pelo que ela PEDE ao banco — não pelo que o teste gostaria.
- *
- * O que NÃO mede: o SQL da 0267. O `CASE` que mantém a coluna é plpgsql e exige
- * Postgres; quem o prova é a suíte de invariantes, com Docker, no CI deste repo.
- * O espelho no topo deste arquivo existe para montar o cenário com os valores
- * que a 0267 produz — se ele e o SQL divergirem, a divergência aparece como o
- * cenário deixando de reproduzir o defeito, que é o pior que pode acontecer
- * aqui: um teste que passa por não testar nada.
- *
- * ─── Como o dublê ordena ────────────────────────────────────────────────────
- * O dublê de supabase da casa REGISTRA a ordem pedida. Aqui ele também a
- * APLICA: se a rota voltar a pedir `last_inbound_at` — a régua antiga —, os
- * dados de teste ordenam por ela e A cai para trás de B. Sem isso, o teste
- * continuaria verde com a rota pedindo qualquer coluna, que é exatamente a
- * classe de defeito que a #990 é.
- */
-
-// ---------------------------------------------------------------------------
-// A régua: espelho do ramo `awaiting_since` de `fn_mark_conversation_message`
-// (migration 0267) — ver a nota acima sobre o alcance deste espelho.
-// ---------------------------------------------------------------------------
-
 interface Conversa {
   awaiting_since: string | null;
   last_inbound_at: string | null;
@@ -164,21 +124,11 @@ describe("a régua da espera é o começo dela, não o fim (migration 0267)", ()
   });
 });
 
-// ---------------------------------------------------------------------------
-// A rota: o cenário acima atravessando `listConversationsHandler`
-// ---------------------------------------------------------------------------
-
 interface OrdemPedida {
   coluna: string;
   opcoes: { ascending?: boolean; nullsFirst?: boolean } | undefined;
 }
 
-/**
- * Dublê que ordena DE VERDADE pela coluna pedida (e respeita `nullsFirst`).
- * Filtros implementados: `eq` e `in`, que são os que a aba Fila usa — os
- * demais são aceitos e ignorados de propósito, para o teste não virar um
- * simulador de PostgREST.
- */
 function fakeSupabase(linhas: Array<Record<string, unknown>>) {
   const ordensPedidas: OrdemPedida[] = [];
 

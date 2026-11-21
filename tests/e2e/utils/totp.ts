@@ -1,8 +1,3 @@
-/**
- * Minimal RFC 6238 TOTP (SHA1, 6 digits, 30s period) — test/seed use only.
- * Avoids adding an OTP dependency; secret is the base32 string Supabase
- * returns at factor enroll time.
- */
 import { createHmac } from "node:crypto";
 
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

@@ -1,24 +1,3 @@
-/**
- * O CAMINHO DE `crm_leads` MORREU PARA TODO MUNDO?
- *
- * Durante a janela da grade binária, a sonda de UPDATE em `crm_leads` deu zero
- * para os SEIS leads — inclusive os de "Pedidos", que são o meu controle
- * positivo. Descartei a rodada em vez de reportar, porque controle caído não
- * julga ninguém. Mas o zero em si é um fato que ficou solto: de manhã aquele
- * mesmo caminho entregava para "Pedidos" (3 de 3, duas vezes).
- *
- * E ISSO IMPORTA MAIS QUE O DEFEITO DE ONTEM. Se o caminho de `crm_leads` está
- * morto para todos, o board está mudo em TODOS os pipelines, e não só no do CRM
- * Vivo — o raio da explosão muda de tamanho.
- *
- * O par vai na MESMA assinatura e no MESMO instante: um UPDATE em `crm_leads` e
- * um INSERT em `crm_lead_activities`, os dois no mesmo lead de "Pedidos", com
- * dois canais sem filtro no mesmo cliente. `crm_lead_activities` é o controle
- * vivo — ele entregou 2/2 minutos atrás. Se ele chegar e o outro não, a
- * diferença é o CAMINHO, e não o ambiente, nem o momento, nem o cliente.
- *
- * Run: npx tsx tests/prova-caminho-de-leads.ts
- */
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
@@ -38,11 +17,6 @@ async function rodada(i: number, lead: { id: string; title: string }): Promise<s
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const chegou = { leads: 0, atividades: 0, leadsAuth: 0 };
-  // ASSINANTE AUTENTICADO NO MESMO INSTANTE. A hipótese em julgamento é sobre
-  // RLS avaliada no old_record de um UPDATE — e service role BYPASSA RLS, então
-  // um assinante privilegiado não pode testá-la nem para confirmar nem para
-  // negar. Medir só com ele seria responder a outra pergunta e chamar de
-  // resposta. É o papel que a hipótese nomeia que precisa estar no experimento.
   const autenticado = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
@@ -75,9 +49,6 @@ async function rodada(i: number, lead: { id: string; title: string }): Promise<s
   await new Promise((r) => setTimeout(r, 2500));
 
   const marca = `${RUN} caminho ${i}`;
-  // OS DOIS GATILHOS SÃO CONFERIDOS. Um UPDATE que não muda nada e um INSERT que
-  // um gatilho suprime devolvem sucesso e não escrevem — e aí os dois zeros
-  // seriam sobre eventos que nunca existiram, não sobre entrega.
   const up = await admin
     .from("crm_leads")
     .update({ title: `${lead.title} ${marca}` })

@@ -1,16 +1,3 @@
-/**
- * E2E: sem a chave de cobrança, nada muda (spec da cobrança do revendedor §1.2,
- * §9, §12 — `cobranca-desligada.spec.ts`).
- *
- * O self-hoster de empresa única vê o formulário de novo tenant com o rótulo
- * "Plano", o painel do tenant sem card de cobrança, /admin/sistema com o
- * interruptor DESLIGADO, a tela Billing como antes, nenhuma faixa,
- * nenhum item de admin, e "Recursos opcionais" sem a cobrança.
- *
- * Precondição medida, não suposta (Review Focus 5): a chave é da INSTALAÇÃO, e
- * uma spec anterior que falhasse antes da limpeza a deixaria ligada. Esta spec
- * a apaga e confere a ausência antes de qualquer passo.
- */
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";

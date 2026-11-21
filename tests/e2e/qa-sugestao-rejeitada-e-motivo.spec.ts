@@ -1,26 +1,3 @@
-/**
- * A SUGESTÃO REJEITADA SAI DA TELA, E A FALHA DIZ O MOTIVO — pela tela (PR #740).
- *
- * ─── As duas metades, e por que nenhuma spec cobria ───────────────────────
- *
- * 1) `ReplyReviewPanel` mostrava `drafts[0]` — a mais recente, QUALQUER que
- *    fosse o estado. Rejeitar não fecha nada, então a rejeitada continuava
- *    sendo a mais recente e o texto morto ficava na tela, com a caixa
- *    desabilitada e sem botão de fechar. `autonomia-assistida.spec.ts` percorre
- *    APROVAR; ninguém clicava em "Rejeitar".
- *
- * 2) A rota fazia `} catch {` — sem nome. Três causas viravam a mesma frase,
- *    que mandava conferir a publicação do agente mesmo quando o problema era
- *    outro. Aqui se mede a frase que a tela mostra para a causa mais comum:
- *    nenhum agente publicado atende o canal.
- *
- * ─── Ambiente ────────────────────────────────────────────────────────────
- *
- * `INTERNAL_AGENT_RUN_STUB=true` (mesmo interruptor de
- * `autonomia-assistida.spec.ts`): a geração roda o caminho REAL da rota, com o
- * provedor de LLM trocado por fixture. Sem ele o arquivo pula — ambiente
- * ausente não é defeito.
- */
 import { randomUUID } from "node:crypto";
 
 import { createClient } from "@supabase/supabase-js";
@@ -188,12 +165,6 @@ async function entrar(page: Page, f: Fixture) {
 }
 
 const painel = (page: Page) => page.locator('section[aria-label="Assistência do agente"]');
-/**
- * O MESMO gesto nas duas superfícies (issue #3027): sem rascunho, o bloco não é
- * montado e quem oferece a sugestão é o botão de ícone do compositor; com
- * rascunho, é o botão de texto do bloco. Nunca os dois — daí um localizador de
- * página servir aos dois estados.
- */
 const botaoSugerir = (page: Page) =>
   page.getByRole("button", { name: "Suggest reply", exact: true });
 
@@ -224,10 +195,6 @@ test("rejeitar tira a sugestão da tela e diz que rejeitou; sem agente publicado
     await botaoSugerir(page).click();
     const resposta = await gerada;
     expect(resposta.status(), await resposta.text()).toBe(200);
-    // 20s, e não os 5s do padrão: entre o 200 do POST e o rótulo na tela há o
-    // `invalidateQueries` do cliente e o poll de 4s do painel. Sob carga a
-    // janela estoura, e o vermelho que sai é "o ambiente estava lento", não
-    // "a tela não mostrou" — medido numa rodada em que cada caso levou 60s.
     await expect(painel(page).getByText("Suggestion to review", { exact: true })).toBeVisible({
       timeout: 20_000,
     });
@@ -237,18 +204,11 @@ test("rejeitar tira a sugestão da tela e diz que rejeitou; sem agente publicado
       fullPage: false,
     });
 
-    // ── 2) Rejeitar: a sugestão SAI, e a tela diz que saiu ─────────────────
-    //
-    // Antes do conserto a rejeitada continuava sendo `drafts[0]` e ficava na
-    // tela para sempre — caixa desabilitada, sem botão de fechar.
     await painel(page)
       .getByLabel("Feedback for the next suggestion")
       .fill("Muito formal para esta cliente.");
     await painel(page).getByRole("button", { name: "Reject", exact: true }).click();
 
-    // A confirmação vem PRIMEIRO nesta ordem de propósito: ela é um toast, que
-    // some sozinho — esperar antes por outros elementos poderia encontrá-lo já
-    // dispensado, e o vermelho seria do relógio, não da tela.
     await expect(
       page.getByText("Suggestion rejected. Your feedback will be used for the next suggestion.", {
         exact: true,
@@ -264,9 +224,6 @@ test("rejeitar tira a sugestão da tela e diz que rejeitou; sem agente publicado
       page.getByRole("button", { name: "Reject", exact: true }),
       "a sugestão rejeitada continua oferecendo os botões de decisão",
     ).toHaveCount(0);
-    // E o BLOCO INTEIRO sai com ela (issue #3027): sem rascunho, a faixa volta a
-    // ser só o botão de ícone do compositor — nada de borda, título e botão de
-    // texto ocupando 2-3 linhas do histórico o tempo todo.
     await expect(
       painel(page),
       "o bloco 'Assistência do agente' continuou ocupando a faixa sem rascunho",
@@ -288,11 +245,6 @@ test("rejeitar tira a sugestão da tela e diz que rejeitou; sem agente publicado
       fullPage: false,
     });
 
-    // ── 3) A falha diz o MOTIVO, não uma frase genérica ────────────────────
-    //
-    // Despublicar o agente é a causa mais comum do erro relatado. A frase que
-    // a tela mostra tem de nomear ESSA causa e dizer o que fazer — antes, toda
-    // falha (inclusive provedor de IA fora do ar) virava a mesma frase.
     await pool.query("update ai_agents set published_version_id=null where organization_id=$1 and id=$2", [
       f.org,
       f.agent,

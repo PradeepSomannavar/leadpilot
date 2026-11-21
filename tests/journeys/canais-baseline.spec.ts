@@ -1,21 +1,3 @@
-/**
- * JORNADA WAHA — a foto do "antes" do seam de canais (Task 0 do plano
- * `docs/superpowers/plans/2026-07-27-canais-seam-fases-0-2.md`).
- *
- * Não é teste de regressão: é INSTRUMENTO DE MEDIÇÃO. Ela vive a jornada pela
- * tela, com conta real, e grava um screenshot por parada. As Tasks 1, 4, 5 e 7
- * re-rodam este mesmo arquivo apontando `CANAIS_EVIDENCE_DIR` para outra pasta e
- * comparam com a baseline — por isso NADA aqui pode depender de estado que a
- * própria jornada não estabelece.
- *
- * Rodar:
- *   CANAIS_EVIDENCE_DIR=evidence/canais/baseline \
- *   pnpm exec playwright test --config tests/journeys/playwright.config.ts
- *
- * Pré-requisitos (o app NÃO é subido por este config):
- *   - `next build` + `next start --port 3002` já no ar;
- *   - `.e2e-creds.json` do seed-e2e-credentials + seed-e2e-radar rodados.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -24,9 +6,6 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { lerCreds, loginAdmin } from "./_login";
 
-// As demais jornadas herdam a sessão do `auth.setup.ts`. ESTA prova o login pela
-// tela, então precisa começar deslogada — herdar a sessão faria o teste passar
-// sem nunca exercitar o que ele afirma cobrir.
 test.use({ storageState: { cookies: [], origins: [] } });
 
 
@@ -49,14 +28,6 @@ function envLocal(): Record<string, string> {
   return out;
 }
 
-/**
- * A jornada mede o DIA A DIA (inbox, envio, radar), não o wizard — e com
- * `organizations.onboarded_at` nulo TODO `/app/*` devolve o usuário ao
- * onboarding. Marcar a org como onboardada é a pré-condição do instrumento, não
- * um atalho no que ele mede: o onboarding tem spec própria
- * (`tests/e2e/vps-fresh-onboarding.spec.ts`), e os specs do repo derrubam esse
- * campo entre execuções.
- */
 test.beforeAll(async () => {
   const env = envLocal();
   const svc = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -76,11 +47,6 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 
-/**
- * O admin da org de e2e é o DONO — com `organizations.onboarded_at` nulo, todo
- * `/app/*` o devolve ao wizard. Quem vive o dia a dia do inbox é o manager (sem
- * MFA), exatamente como os specs de inbox/radar do repo já fazem.
- */
 async function loginManager(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.manager!.email);
@@ -94,9 +60,6 @@ test.describe.configure({ mode: "serial" });
 test.describe("jornada WAHA — baseline do seam de canais", () => {
   test("1-2: login e a tela de conectar WhatsApp", async ({ page }) => {
     await loginAdmin(page);
-    // O screenshot logo após o MFA pega a tela EM BRANCO no meio da navegação.
-    // `networkidle` NÃO serve aqui: o app tem polling e realtime, a rede nunca
-    // fica ociosa — o sinal honesto é o primeiro heading renderizar.
     await expect(page.locator("main").first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1_500);
     await shot(page, "01-login.png");
@@ -105,9 +68,6 @@ test.describe("jornada WAHA — baseline do seam de canais", () => {
     // para `/app` — a superfície viva de conectar número é a de Conexões.
     await page.goto("/app/connections");
     await expect(page.locator("main").first()).toBeVisible({ timeout: 30_000 });
-    // O QR só nasce com WAHA no ar E sessão em SCAN_QR_CODE; sem isso a tela
-    // mostra o estado real da sessão. Os DOIS são baseline legítimo — o que não
-    // pode mudar entre as tasks é QUAL deles aparece.
     await page.waitForTimeout(5_000);
     await shot(page, "02-qr.png");
   });
@@ -127,10 +87,6 @@ test.describe("jornada WAHA — baseline do seam de canais", () => {
 
     const texto = `baseline canais ${new Date().toISOString().slice(11, 19)}`;
     await page.getByLabel("Message").fill(texto);
-    // `exact: true` não é zelo: sem ele, `name` casa por SUBSTRING e o card da
-    // lista de conversas — cujo preview mostra o texto da última mensagem —
-    // entra no match quando essa mensagem por acaso contém "enviar". O seletor
-    // frouxo funcionava só enquanto nenhum dado tinha casado por acaso.
     await page.getByRole("button", { name: "Send", exact: true }).click();
     // O que se mede é a mensagem APARECER na timeline com o estado que o
     // sistema lhe deu (enviada, falha, pendente) — não que ela chegue ao celular.

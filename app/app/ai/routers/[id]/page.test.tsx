@@ -1,14 +1,3 @@
-/**
- * #2415 — o destino de funil/etapa não persistia após salvar e recarregar:
- * o SELECT server-side do editor (o page.tsx que monta o initialState do SSR)
- * não trazia pipeline_id/stage_id. A API de detalhe já trazia; o PUT já
- * gravava; faltava a carga inicial enxergar os campos.
- *
- * #4340 (segunda metade) — o editor também recebe, do servidor, os números
- * para onde este roteador PODE ir: vivos e sem roteador nenhum. A régua é a
- * mesma da lista; aqui se prova que o SSR a aplica (e que o número já roteado
- * não vira destino).
- */
 import { describe, expect, it, vi } from "vitest";
 
 const { requireAuthMock, resolveActiveOrgMock, createClientMock, canaisMock } = vi.hoisted(() => ({
@@ -33,19 +22,11 @@ import RouterEditorPage from "./page";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const ROUTER_ID = "55555555-5555-4555-8555-555555555555";
 
-/**
- * `listSelectableChannels` já filtra `archived_at`: o número ANTIGO (s1) não
- * vem. s2 tem roteador; s3 é o único destino possível.
- */
 const CANAIS = [
   { id: "s2", display_name: "Do outro roteador", phone_number: null, status: "WORKING", provider: "evolution" },
   { id: "s3", display_name: "Livre", phone_number: null, status: "WORKING", provider: "evolution" },
 ];
 
-/**
- * PostgREST falso de UM cliente: `select` guarda as colunas, e a cadeia é
- * thenable para o `await` que o page.tsx faz na consulta da lista.
- */
 function clienteFalso(selects: Record<string, string>) {
   return {
     from(tabela: string) {

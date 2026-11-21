@@ -2,31 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * A MÍDIA QUE O CLIENTE MANDA, EM QUALQUER CANAL.
- *
- * ─── O defeito, medido em produção ──────────────────────────────────────────
- *
- *   media.persist_requested    waha 423    zernio 0
- *
- * O cliente mandava foto, áudio ou PDF pelo canal intermediado; a linha entrava
- * com `type:"image"` e SEM bytes. O atendente via "imagem" sem imagem — e como
- * ele responde à mão, era o pior defeito do canal: perda de informação do
- * cliente, irreversível quando a plataforma descarta o arquivo.
- *
- * ─── Eram TRÊS elos partidos, e um só não bastava ──────────────────────────
- *
- * 1. O ingest guardava os anexos só no `metadata` e deixava `media_url` NULO —
- *    o worker saía com "no media_url" antes de tentar.
- * 2. O ingest nunca emitia `media.persist_requested` — ninguém acordava o
- *    worker.
- * 3. O worker chamava `fetchWahaMedia` FIXO — mesmo acordado e com URL, ele
- *    baixaria pelo transporte errado.
- *
- * Consertar um dos três deixaria os outros dois calados. Por isso os casos
- * abaixo cobrem os três, e cada um tem sabote próprio.
- */
-
 const INGEST = readFileSync("lib/channels/zernio/ingest.ts", "utf8");
 const WORKER = readFileSync("workers/media-persist-worker.ts", "utf8");
 const TYPES = readFileSync("lib/channels/types.ts", "utf8");
@@ -58,10 +33,6 @@ describe("elo 2 — alguém acorda o worker", () => {
   });
 
   it("nos DOIS caminhos de inserção — thread conhecida e âncora", () => {
-    // A ingestão resolve a conversa por dois caminhos, e o primeiro é o mais
-    // comum. Emitir só no segundo deixaria a maioria das mídias sem bytes.
-    // A terceira chamada é a retomada do reprocessamento: o worker pula o que já
-    // está gravado (`already stored`), então repetir o pedido não baixa de novo.
     const chamadas = [...INGEST.matchAll(/await pedirPersistenciaDaMidia\(/g)];
     expect(chamadas.length, "faltou o pedido em um dos caminhos").toBe(3);
   });
@@ -81,9 +52,6 @@ describe("elo 2 — alguém acorda o worker", () => {
 
 describe("elo 3 — quem baixa é o CANAL, não uma função fixa", () => {
   it("o seam declara `fetchInboundMedia`, COM o escopo de tenant", () => {
-    // O `ChannelTenantScope &` não é enfeite: sem a organização, quem baixa a
-    // mídia resolve a credencial por um identificador de provider que não é
-    // único, e a issue #236 mediu esse caminho terminando na conta do `.env`.
     expect(TYPES).toMatch(/fetchInboundMedia\?\(input: ChannelTenantScope & \{/);
   });
 
@@ -92,11 +60,6 @@ describe("elo 3 — quem baixa é o CANAL, não uma função fixa", () => {
   });
 
   it("e NÃO chama mais a função de um canal só", () => {
-    // Era esta linha que fazia a mídia de qualquer outro canal virar linha sem
-    // bytes. O guarda primário é o `lint:channels`; este caso é a rede de baixo.
-    // A CHAMADA, não a menção: o comentário que explica o defeito cita o nome
-    // da função, e a primeira versão deste caso ficava vermelha por causa da
-    // própria documentação da correção.
     expect(WORKER, "o worker voltou a chamar o transporte fixo").not.toMatch(
       /await fetchWahaMedia\(|= fetchWahaMedia\(/,
     );
@@ -124,9 +87,6 @@ describe("elo 3 — quem baixa é o CANAL, não uma função fixa", () => {
 
 describe("o que cada canal faz com a URL", () => {
   it("o intermediado assina com Bearer — a URL dele é autenticada", () => {
-    // Buscá-la sem o Bearer devolve 401. `zernioMediaFetchInit` existia desde
-    // que o canal entrou e ficou sem um único chamador de produção — que é
-    // exatamente por que a mídia nunca virou bytes.
     const z = readFileSync("lib/channels/adapters/zernio.ts", "utf8");
     expect(z).toMatch(/zernioMediaFetchInit\(creds\.apiKey\)/);
   });

@@ -1,19 +1,3 @@
-/**
- * O CAMINHO 2 (LOTE) — mover N cards para uma etapa de PERDA sem motivo (#917).
- *
- * Prova, contra o Route Handler REAL de `POST /api/v1/leads/bulk` (auth e Supabase
- * mockados), que o lote é recusado como RECUSA DE NEGÓCIO (422), nomeando os
- * cards, ANTES de a função do banco ser chamada.
- *
- * ⚠️ Por que ANTES importa: `fn_mover_leads_em_lote` é UMA transação — "move
- * todos ou não move nenhum". UM card que ficaria perdido sem motivo derrubava o
- * LOTE INTEIRO com 23514, e o operador recebia 500 sem saber qual card ofendeu.
- * O duplo de banco emula exatamente essa recusa (23514 pela CHECK
- * `crm_leads_lost_reason_required`), que é o que a rota recebia sem o fix.
- *
- * Vermelho sem o fix: o RPC é chamado (o duplo devolve 23514) e o status vira 500
- * `internal_error` em vez de 422 — e o operador volta a não saber o que fazer.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -104,18 +88,11 @@ function clienteStub(estado: Estado) {
       return b;
     },
     rpc(nome: string, args: Record<string, unknown>) {
-      // SÓ a função do lote entra no registro. A rota também chama `emit_event`
-      // por card DEPOIS do movimento, e gravar todo RPC aqui fazia `rpcArgs`
-      // terminar com os argumentos do último — quem perguntasse pelo
-      // `p_lost_reason` recebia o do evento, que não tem nenhum.
       if (nome !== "fn_mover_leads_em_lote") {
         return Promise.resolve({ data: null, error: null });
       }
       estado.rpcChamado = true;
       estado.rpcArgs = { nome, ...args };
-      // A função do banco roda numa transação só: sem motivo, a CHECK recusa o
-      // lote inteiro (23514). Com motivo, ela gravou e devolveu as linhas.
-      // A CHECK só olha o card que o trigger fechou: etapa de perda SEM motivo.
       const error =
         !estado.isLostDaEtapa || estado.motivoAtual || args?.p_lost_reason ? null : RECUSA_DO_BANCO;
       return Promise.resolve(
@@ -187,9 +164,6 @@ describe("mover o lote para uma etapa de perda (#917)", () => {
       error?: { code?: string; message?: string; details?: unknown };
     };
     expect(corpo.error?.code).toBe("lost_reason_required");
-    // A recusa NOMEIA os cards — é o que distingue "um card do lote não pode" de
-    // "o lote inteiro caiu". Vive no `details` do envelope de erro (contrato de
-    // fio), e é por ele que um cliente de API sabe quais reenviar.
     const detalhe = corpo.error?.details as { lead_ids?: string[] } | undefined;
     expect(detalhe?.lead_ids).toEqual([CARD_A, CARD_B]);
     // O ponto do fix: a transação única nunca começa, então nenhum card do lote
@@ -204,20 +178,10 @@ describe("mover o lote para uma etapa de perda (#917)", () => {
 
     expect(estado.rpcChamado).toBe(true);
     expect(res.status).toBe(200);
-    // E o lote NÃO reescreve o motivo que o card já tem: `p_lost_reason` nulo é
-    // o que faz a migration 0263 deixar a coluna fora da lista do `update` — se
-    // ela entrasse, o trigger revalidaria um motivo que saiu da configuração
-    // depois de usado e o lote cairia com 22023 `lost_reason_invalid`, enquanto
-    // o arrasto do MESMO card continuaria passando.
     expect(estado.rpcArgs?.p_lost_reason).toBeNull();
   });
 
   it("com motivo no lote: o motivo vai para a função do banco, na MESMA escrita", async () => {
-    // A razão de existir da migration 0263. Sem esta asserção o `rpcArgs` era
-    // estado morto: o duplo capturava os argumentos e ninguém os olhava, então
-    // trocar o nome do parâmetro (ou deixar de passá-lo) não deixava nada
-    // vermelho — e a única prova do parâmetro seria o baseline APLICAR a função,
-    // que não é o mesmo que CHAMÁ-LA.
     sessao(estado);
     const res = await POST(pedido({ stage_id: PERDIDO_ID, lost_reason: "price" }));
 

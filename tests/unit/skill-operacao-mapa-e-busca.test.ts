@@ -1,20 +1,3 @@
-/**
- * O MAPA DA SKILL ACOMPANHA O MENU — E A BUSCA PERGUNTA NA HORA.
- *
- * A skill deskcomm-operacao ensinava só parte das telas do menu porque
- * nada comparava o menu (lib/navigation/catalogo.ts) com o mapa dela. O script
- * scripts/conferir-mapa.sh faz essa comparação e AVISA (nunca reprova); o
- * scripts/buscar.sh lista o menu e procura nele, no CHANGELOG e na skill.
- *
- * ## Os defeitos que este arquivo existe para pegar
- *
- * 1. **Menu que cresce e mapa que não acompanha.** O caso 2 é a própria
- *    sabotagem: mapa incompleto → aviso com label e href; o caso 3 prova que,
- *    sem a falta, não há aviso.
- * 2. **`--menu` que conta hub como tela.** Os hubs de NAV_GROUPS têm `href`
- *    na mesma linha (`hub: { href: ...`), nunca em linha própria de 4
- *    espaços — a mesma régua que o caso 1 mede dos dois lados.
- */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

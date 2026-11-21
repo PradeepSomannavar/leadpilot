@@ -2,25 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * OS ÍNDICES DO CAMINHO QUENTE (MIGRATION 0585) EXISTEM E SERVEM A CONSULTA QUE OS JUSTIFICA.
- *
- * Existir não basta: índice parcial só é usado quando o WHERE da consulta
- * IMPLICA o predicado dele, e um predicado escrito um pouco diferente deixa o
- * índice de pé, pagando escrita, sem servir nada. Por isso cada consulta é
- * planejada aqui com `enable_seqscan = off`: se o plano não cita o índice, o
- * Postgres não consegue usá-lo para aquela forma de consulta.
- *
- * As consultas são as do código, com literais no lugar dos parâmetros:
- * `countPriorAcceptedSends` e `ultimaInboundJaRespondida` (send_ledger), o
- * `update ... set job_id = null where job_id = $1` que o Postgres roda no
- * `on delete set null` vindo de `job_queue` (a poda diária), e os dois reapers
- * de evento preso (`edge/crm/drain.ts` e `lib/event-log/drain.ts`).
- *
- * `explain` sem `analyze` não executa nada; ainda assim tudo roda numa
- * transação desfeita, para o `set local` não vazar.
- */
-
 const INDICES: Record<string, string> = {
   event_log_processing_por_tipo_idx: "event_log",
   idx_lead_checkpoints_job_id: "lead_checkpoints",

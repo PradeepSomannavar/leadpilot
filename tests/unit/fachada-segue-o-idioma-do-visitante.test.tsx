@@ -1,16 +1,3 @@
-/**
- * A CASCA DAS TELAS DE ACESSO FALA O IDIOMA DO VISITANTE.
- *
- * As páginas do grupo `(public)` resolvem o idioma por `idiomaDoVisitante`: o do perfil, se há sessão; sem ela, o do
- * navegador (Accept-Language). A casca (`app/(public)/layout.tsx`), que entrega o idioma aos componentes do CLIENTE
- * pelo `IdiomaProvider`, olhava só o perfil — e sem sessão caía no padrão pt-BR do provider. Quem chegava ao cadastro
- * com o navegador em espanhol via o título e o rodapé em espanhol (servidor) e o formulário inteiro em português
- * (cliente): « Senha », « Força da senha », « Criar conta », « Entrar com Google ». O mesmo no login e na recuperação de
- * senha. Agora a casca chama a mesma função.
- *
- * Mede o HTML de verdade: renderiza a casca (Server Component async, por isso `renderToStaticMarkup`, como em
- * `marca-na-fachada-de-acesso`) com um componente de cliente dentro que traduz pelo provider.
- */
 import { readFileSync } from "node:fs";
 
 import { renderToStaticMarkup } from "react-dom/server";

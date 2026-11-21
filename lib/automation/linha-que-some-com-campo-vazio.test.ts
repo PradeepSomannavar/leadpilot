@@ -1,35 +1,3 @@
-/**
- * A LINHA QUE SÓ EXISTE QUANDO O CAMPO EXISTE (#4339).
- *
- * ─── O defeito, medido ─────────────────────────────────────────────────────
- *
- * A automação imprime o campo do negócio direto no corpo. Quando o campo ainda
- * não foi preenchido, o cliente recebe o RÓTULO sozinho:
- *
- *   `🔢 Apólice: {{seguro_apolice}}`  →  `🔢 Apólice: `
- *
- * A reserva (`{{campo|"texto"}}`) piora: ela põe um texto que parece pendência
- * ("segue no documento") no lugar de sumir com a linha. A saída que existia era
- * uma regra por combinação de campos preenchidos — duas linhas condicionais já
- * dão quatro regras, e a conta cresce.
- *
- * ─── A saída é ADITIVA: `{{#campo}}...{{/campo}}` ──────────────────────────
- *
- * O miolo sai quando a variável tem valor e SAI VAZIO quando não tem — e, se o
- * bloco era o conteúdo da linha, a linha inteira some com o `\n`. NADA que já
- * existe muda: texto sem `{{#` é renderizado byte a byte como antes.
- *
- * ─── O que cada conjunto prova ─────────────────────────────────────────────
- *
- *   (a) a linha do rótulo some (o corpo de duas linhas da issue, uma vazia);
- *   (b) o campo com valor continua saindo, com a data no idioma da empresa —
- *       o bloco e o `|data` (#4339) juntos, não um em vez do outro;
- *   (c) as quatro telas: automação e follow-up apagam; Inbox e campanha MANTÊM
- *       a linha, porque nelas a variável sem valor continua visível como token;
- *   (d) sintaxe errada não apaga conteúdo: `{{#campo}}` sem fechamento é texto;
- *   (e) bloco no meio da linha com texto em volta só perde o miolo — declarado;
- *   (f) e-mail: assunto e corpo passam pelo mesmo render.
- */
 import { describe, expect, it } from "vitest";
 
 import { renderizar } from "@/lib/campanhas/renderizador";

@@ -1,14 +1,3 @@
-/**
- * #4312 (defeito 3) — AS CONVERSAS DO MESMO CONTATO APARECEM NO DIÁLOGO DE TRANSFERIR.
- *
- * O contato fala por dois números; a conversa antiga fica em um deles e a nova
- * nasce no outro. Quem transfere a antiga não sabia que a nova existia — e a
- * resposta saía pela conversa errada, ou a conversa era transferida sem o fio.
- *
- * A lista fica no diálogo de Transferir, com o NÚMERO de cada conversa (é o que
- * distingue uma da outra) e um botão que abre a conversa certa. Nada de segundo
- * seletor na tela da conversa: um caminho só para a decisão.
- */
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";

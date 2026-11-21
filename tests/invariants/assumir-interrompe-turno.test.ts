@@ -1,7 +1,3 @@
-/** A função nativa de assumir invalida somente o comando autônomo daquela conversa.
- * Roda no PostgreSQL descartável de scripts/test-db.sh, com o baseline inteiro.
- * Não mede LLM, tela ou transporte externo já iniciado.
- */
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { requireCurrentAutonomousTurn } from "@/lib/atendimento/fronteira-server";

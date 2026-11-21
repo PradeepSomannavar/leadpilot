@@ -3,21 +3,6 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * BOARD ESCONDE PESSOAL, LINHA FICA (spec 21, etapa 8 — critério 4, decisão 2).
- *
- * Negócio aberto de contato pessoal não é listado no board; a linha continua
- * no banco e volta ao desmarcar. Mensagem nova de marcado não abre negócio
- * (isso é a etapa 6, coberta em `contato-pessoal-entrada.test.ts`).
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Trocar o filtro por `delete`: a volta vem vazia (critério 4 acusa — aqui,
- *   o caso "nenhum delete" cai porque o fonte passa a conter `delete`/`remove`
- *   no caminho dos leads).
- * - Tirar o filtro da leitura: o caso "board filtra" cai.
- * Linha para reverter: `app/api/v1/pipelines/[id]/board/route.ts`.
- */
-
 const RAIZ = process.cwd();
 const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
 const semComentarios = (src: string) =>

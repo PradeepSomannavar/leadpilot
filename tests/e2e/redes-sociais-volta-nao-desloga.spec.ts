@@ -5,22 +5,6 @@ import { test, expect } from "./helpers/test";
 
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 
-/**
- * VOLTAR DA AUTORIZAÇÃO DE REDE SOCIAL NÃO DESLOGA — e diz o desfecho (#1579).
- *
- * Mesmo mecanismo de `agenda-google-volta-nao-desloga.spec.ts`: o provedor
- * devolve o navegador numa navegação iniciada FORA do nosso site, e o cookie
- * de sessão `SameSite=Strict` não viaja nela. Se o destino for uma página
- * autenticada, o `proxy.ts` não vê usuário e manda para `/login`.
- *
- * A ponte `/auth/social-return` é pública e inerte: responde 200 e refaz a
- * navegação a partir do nosso próprio origin, e aí o cookie viaja. A spec segue
- * o DESFECHO — onde a pessoa parou e o que a tela disse —, não o header.
- *
- * O site "de fora" sobe em `127.0.0.1` enquanto o app roda em `localhost`: para
- * o navegador são sites diferentes (porta não conta para SameSite; host conta).
- * Porta 0: o sistema escolhe uma livre, sem colidir com outra spec.
- */
 function subirSiteDeFora(destino: string): Promise<http.Server> {
   return new Promise((resolve) => {
     const servidor = http.createServer((_req, res) => {

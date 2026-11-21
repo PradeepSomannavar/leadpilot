@@ -1,29 +1,3 @@
-/**
- * O VALOR DIGITADO NOS CINCO CHAMADORES É LIDO PELA MOEDA DA ORGANIZAÇÃO (#3367).
- *
- * ⚠️ ESTES TESTES EXISTEM PORQUE O DO PARSER NÃO PROVA O CHAMADOR.
- *
- * `lib/money.test.ts` prova que `parseReaisToCents("1,300", "USD")` devolve
- * 130000; não prova que a TELA passa a moeda — um `parseReaisToCents(valor)` sem
- * segundo argumento continuava verde lá, e é exatamente o defeito medido na
- * instalação real (#3331, continuação #3367): organização com `currency = USD`,
- * a pessoa digitava `1,300` e o sistema gravava **1,30** — cem vezes menos — em
- * item de comanda, lançamento avulso, parcela de honorários, preço padrão da
- * agenda e lançamento recorrente.
- *
- * Cada `describe` mede UM chamador pela ponta que ele próprio controla: o corpo
- * que sai para a API. Sem o conserto, todos os cinco caem para 130 — o caso
- * vermelho é `1,300` em dólar; e o de real (`1,30` → 130) fica verde antes e
- * depois, que é a outra metade do acordo: quem opera só em real não vê
- * diferença.
- *
- * A régua vem de duas pontas, e as duas são `organizations.currency`:
- *   - comandas e faturamento RECEBEM a moeda do componente pai (que a leu no
- *     servidor via `moedaDaOrganizacao`);
- *   - honorários, agenda e recorrências leem `useMoedaDaOrgAtiva()`, o leitor
- *     de sessão da mesma coluna.
- * Por isso o dublê do provider aparece só onde o hook existe.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render as renderRTL, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

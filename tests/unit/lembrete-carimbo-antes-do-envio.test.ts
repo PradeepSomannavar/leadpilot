@@ -1,15 +1,3 @@
-/**
- * O LEMBRETE DA AGENDA CARIMBA ANTES DE ENVIAR, E NÃO ENVIA SE O CARIMBO FALHA
- * (issue #2223).
- *
- * Carimbo depois do envio transformava qualquer falha no meio em REENVIO na
- * varredura seguinte (medido: a mesma mensagem às 18:35:01 e às 18:40:01).
- * Este arquivo prende o comportamento, não a posição no fonte: um teste de
- * `indexOf` fica verde se alguém tornar o `if (erroCarimbo)` inalcançável.
- *
- * Arnês: o mesmo PostgREST falso de `lembrete-pula-org-parada.test.ts`, com o
- * `update` registrado na mesma linha do tempo que o envio.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

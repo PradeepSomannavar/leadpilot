@@ -1,11 +1,3 @@
-/**
- * DELETE /api/v1/notifications/push — remove a inscrição deste aparelho e
- * audita quando removeu (sem efeito, sem auditoria).
- * PUT — a inscrição aceita só serviços de push conhecidos; o resto é 422 pelo
- * `fail()` canônico, sem gravar nada.
- *
- * Roda com: npx vitest run app/api/v1/notifications/push/route.test.ts
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

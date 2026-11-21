@@ -6,50 +6,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, lastLine, sql, writeCountAs } from "./gov-helpers";
 
-/**
- * AS TABELAS DO APÊNDICE TÊM PRIVILÉGIO EXPLÍCITO, DO TAMANHO DO USO — E CONTINUAM
- * ALCANÇÁVEIS DEPOIS DO CORTE DA SUPABASE DE 30/10/2026 (migration 9037, #3140,
- * decisão 219 = A).
- *
- * A partir de 30/10 a Supabase provisiona o default ACL de `public` revogado: tabela
- * criada sem `GRANT` próprio nasce sem privilégio para `anon`, `authenticated` e
- * `service_role`, e a Data API responde `42501`. A decisão foi NÃO reabrir o default
- * amplo (recusado no #3521 e no #3612) e conceder, por tabela e por papel, o que o uso
- * legítimo pede. `MAPA` abaixo é esse contrato; ele foi medido (ACL atual ∩ comandos
- * com policy PERMISSIVA para `authenticated`), e o cabeçalho da migration diz como.
- *
- * ## Por que um teste de `has_table_privilege` "normal" nasceria verde
- *
- * O banco deste gate tem o default ACL de um projeto Supabase de antes do corte (o
- * prelude de `scripts/test-db.sh` o instala e o corpo do baseline o reemite). Toda
- * tabela já nasce com tudo para os três papéis, então perguntar "authenticated tem
- * SELECT?" mede o mundo de hoje — verde também com a migration apagada. Por isso o
- * corte é SIMULADO (`revoke all` nas tabelas do mapa: é o ACL que uma tabela criada
- * depois de 30/10 teria), e antes de medir a cura o arquivo confere que o corte morde.
- *
- * ## O que se prova
- *
- * 1. Régua derivada do arquivo: a lista de tabelas que o apêndice cria sem `grant`
- *    próprio é o conjunto de EXCEÇÕES declaradas abaixo, nem uma a mais. Tabela nova
- *    sem `grant` reprova aqui, com o que fazer na mensagem.
- * 2. Instalação (baseline aplicado UMA vez, `ON_ERROR_STOP=1`, molde que o
- *    `test-db.sh` tira entre o install e o update) e atualização (DUAS vezes): o ACL
- *    de cada tabela do mapa é EXATAMENTE o do mapa, conferido por `aclexplode` — nada
- *    de TRUNCATE/REFERENCES/TRIGGER, nada para `anon`, nada de coluna.
- * 3. Controle negativo: depois do corte simulado, sem o bloco, `authenticated` e
- *    `service_role` não alcançam nada. Depois, o ARQUIVO da migration e o BLOCO do
- *    apêndice (extraído do baseline, não copiado) devolvem exatamente o mapa — e
- *    reaplicados continuam devolvendo.
- * 4. `anon` negado no comportamento: `set role anon` e `select` recebem `42501`.
- * 5. Isolamento entre duas organizações no mundo pós-corte: cada gerente lê, cria e
- *    altera só o que é da própria organização.
- * 6. `authenticated` nunca recebe comando que a RLS da tabela não pressupõe.
- *
- * A derivação das tabelas do apêndice (`tabelasDoApendiceSemGrantProprio`), o
- * controle negativo do corte e a conferência por `aclexplode` vêm do #3612, de
- * @webtecnica.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 const moldeUmaAplicacao = process.env.TEST_DB_TEMPLATE_UMA_APLICACAO;
 if (!container || !moldeUmaAplicacao) {
@@ -141,12 +97,6 @@ const EXCECOES: Record<string, string> = {
   loyalty_ledger: "módulo opcional: nasce dentro da provisionadora de vendas",
 };
 
-/**
- * Privilégio de `authenticated` além do que a RLS pressupõe, mantido de propósito.
- * `webhooks-rls.test.ts` mede a recusa da escrita direta em `automation_rule_runs`
- * como negação da RLS (0 linhas); tirar o privilégio troca essa negação por
- * `permission denied` e reprova aquela medição. Fica como hoje até ela ser revista.
- */
 const EXCESSO_DECLARADO: Record<string, string> = {
   automation_rule_runs:
     "webhooks-rls.test.ts mede a recusa de escrita pela RLS, não pelo privilégio",

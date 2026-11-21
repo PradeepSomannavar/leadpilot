@@ -1,13 +1,3 @@
-/**
- * #3112 — o rodízio na RODADA respeita o número pelo qual o envio SAI e o
- * intervalo do pacing desse número.
- *
- * Dois furos, os dois do mesmo desenho: a rodada guardava "um envio por número"
- * pelo número PRINCIPAL da campanha, mas o envio sai pelo número que o rodízio
- * escolheu; e o motor de pacing devolve `{ allow: true, waitMs }` quando só
- * falta o intervalo, e a rodada lia só o `allow`. Hoje o espaçamento real virava
- * "um por principal por rodada" × cadência do cron — não o throttle do número.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PACING_DEFAULTS, type PacingKnobs } from "@/lib/agent-engine/pacing/defaults";
@@ -36,9 +26,6 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
     mundo.ledger.set(sessionId, [...(mundo.ledger.get(sessionId) ?? []), quando]);
   },
 }));
-// O número oficial do teste: sem risco de banimento (quem limita é a plataforma),
-// como a capability dos canais oficiais declara. Sem nomear provider fora de
-// `lib/channels/` — a cerca `lint:channels` não deixa.
 vi.mock("@/lib/channels/capabilities", async (original) => {
   const real = await original<typeof Capabilities>();
   return {
@@ -168,11 +155,6 @@ beforeEach(() => {
 });
 
 describe("rodada: duas campanhas de principais diferentes dividindo um número vinculado", () => {
-  /**
-   * Throttle zerado de propósito: este caso mede a regra da RODADA ("um envio
-   * por número por rodada"), não o intervalo do pacing — que tem o caso dele
-   * abaixo. Com throttle, o pacing esconderia o furo da rodada.
-   */
   beforeEach(() => {
     mundo.knobs = { ...PACING_DEFAULTS, throttleMs: 0, jitterMaxMs: 0 };
   });
@@ -234,13 +216,6 @@ describe("rodada: número cujo pacing só falta o intervalo (allow com waitMs > 
 });
 
 describe("rodada: o número que falou por uma campanha é o PRINCIPAL de outra", () => {
-  /**
-   * O caso do cético da rodada 1. A é mais antiga, com o principal fora do ar, e
-   * fala pelo vinculado V. B tem V como principal e um vinculado X livre. Pôr o
-   * número que falou no mesmo conjunto do principal ocupado pulava B inteira
-   * antes do rodízio — B ficava em zero até A terminar. O número que falou sai
-   * do RODÍZIO de B, e B segue por X.
-   */
   beforeEach(() => {
     mundo.knobs = { ...PACING_DEFAULTS };
   });
@@ -281,14 +256,6 @@ describe("rodada: o número que falou por uma campanha é o PRINCIPAL de outra",
 });
 
 describe("rodada: o teto de números por rodada conta campanhas, não a união com os vinculados", () => {
-  /**
-   * O caso do cético da rodada 2. Cada campanha N tem principal pN e vinculado
-   * próprio vN, e sai pelo vN. Contar o teto pela UNIÃO de principais ocupados e
-   * números que falaram soma 2 por campanha: na 6ª o teto batia e, dali em
-   * diante, nenhuma rodada a alcançava até as mais antigas terminarem — fome que
-   * a main não tem. O teto pelos principais já limita os números que falaram:
-   * toda campanha que fala tem `ocupaONumero`, e os principais são distintos.
-   */
   const SETE = 7;
 
   function cenario(n: number, principal: (i: number) => Linha, vinculado: (i: number) => Linha) {
@@ -356,17 +323,8 @@ describe("rodada: o teto de números por rodada conta campanhas, não a união c
 });
 
 describe("rodada: a campanha RÁPIDA fala em rajada, e o número dela sai do rodízio das seguintes", () => {
-  /**
-   * A rajada manda vários envios na mesma rodada pelo mesmo número — é o ponto
-   * dela. Duas coisas têm de valer juntas: os números que ELA usa não a barram
-   * no meio (senão parava no segundo envio), e voltam no desfecho, para a
-   * campanha seguinte da rodada não falar de novo pelo mesmo número (#3112).
-   */
   beforeEach(() => {
     mundo.knobs = { ...PACING_DEFAULTS, throttleMs: 0, jitterMaxMs: 0 };
-    // Cada envio da rajada lê o relógio de verdade (`new Date()`), não o `agora`
-    // da rodada. Sem fixar só o `Date`, à noite a janela anti-ban barra a rajada
-    // e o caso reprova por horário, sem defeito nenhum (medido às 01h de Assunção).
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(AGORA);
   });
@@ -397,9 +355,6 @@ describe("rodada: a campanha RÁPIDA fala em rajada, e o número dela sai do rod
         comModelo("r-r3", "camp-r", "rui3"),
         pendente("r-g1", "camp-g", "gil"),
       ],
-      // Os dois principais fora do ar: a rápida fala pelo vinculado V. V e X são
-      // oficiais — a rajada só existe com modelo —, então o aquecimento do número
-      // por QR não barra nada aqui: quem decide é a rodada.
       campaign_channel_sessions: [
         { organization_id: "org-1", campaign_id: "camp-r", channel_session_id: "V" },
         { organization_id: "org-1", campaign_id: "camp-g", channel_session_id: vinculadoDaGradual },

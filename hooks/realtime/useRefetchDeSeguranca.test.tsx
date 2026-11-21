@@ -4,20 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useRefetchDeSeguranca } from "./useRefetchDeSeguranca";
 
-/**
- * ABA OCULTA NÃO CONFERE (issue #2235).
- *
- * O refetch de segurança roda em inbox, quadro e dossiê — as telas que ficam
- * abertas o dia inteiro. O intervalo disparava igual com a aba escondida, então
- * um inbox esquecido refazia conversas e mensagens a cada 45 s: ~160 refetches
- * por hora, cada um com payload de página, num produto que roda num Supabase
- * free (egress é cota).
- *
- * A guarda é a mesma convenção já usada por presença, voz, alertas e
- * `InterfaceRefresh`; o que a torna barata é a segunda metade — ao VOLTAR para
- * a aba, a conferência acontece NA HORA, então nada fica velho por causa da
- * pausa.
- */
 let visibilidade: DocumentVisibilityState = "visible";
 
 function definirVisibilidade(valor: DocumentVisibilityState) {

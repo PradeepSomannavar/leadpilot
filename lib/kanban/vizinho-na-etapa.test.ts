@@ -1,15 +1,3 @@
-/**
- * A função pura do #2545 — os casos que o quadro não alcança sozinho.
- *
- * O teste de integração (tests/unit/arrastar-le-o-updated-at-do-cache.test.tsx)
- * mede o `position_in_stage` que sai no POST /move. Aqui ficam as bordas da
- * conta em si, que na tela só aparecem numa combinação difícil de montar:
- * topo da coluna, empate JÁ gravado no banco, empate entre dois visíveis, cache
- * frio e `before` fora do cache.
- *
- * A régua de todas elas é uma só: o valor devolvido, passado ao `midpoint`, não
- * pode ser a posição que outro card da etapa já tem.
- */
 import { describe, expect, it } from "vitest";
 
 import { midpoint } from "./fractional-indexing";

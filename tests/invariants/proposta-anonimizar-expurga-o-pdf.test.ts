@@ -2,18 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, seedGov, sql } from "./gov-helpers";
 
-/**
- * ANONIMIZAR O CONTATO EXPURGA O PDF DA PROPOSTA (migration 0477).
- *
- * O PDF enviado ao cliente (`propostas/<org>/<proposta>.pdf`) leva o nome dele
- * impresso. A 0477 redigia `destinatario_nome`, `briefing_json` e
- * `resumo_comercial` e deixava o ARQUIVO no Storage — e o texto do documento
- * em `rendered_snapshot`/`secoes_editadas`. Anonimizar devolvia SUCESSO com o
- * documento intacto. O passo 7 da cascata não o pegava: ele só enfileira o
- * bucket `whatsapp-media`, e o PDF mora em `propostas`.
- *
- * O vizinho é o controle: a proposta de OUTRO contato não pode perder nada.
- */
 const ALVO = "cccccccc-3333-4000-8000-000000004771";
 const VIZINHO = "cccccccc-3333-4000-8000-000000004772";
 const P_ALVO = "cccccccc-9999-4000-8000-000000004771";

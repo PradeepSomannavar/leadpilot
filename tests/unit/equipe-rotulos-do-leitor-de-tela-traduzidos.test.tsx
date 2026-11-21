@@ -1,15 +1,3 @@
-/**
- * EQUIPE › ATENDENTES: O LEITOR DE TELA FALA O IDIOMA DA INSTALAÇÃO (#4563).
- *
- * Dois controles tinham o `aria-label` escrito direto em português: a lixeira
- * de cada janela do horário ("Remover janela") e a caixa do modo de roteamento
- * ("Modo de roteamento"). Na tela em espanhol eles não aparecem como texto,
- * só como nome acessível, então quem enxerga não percebe e quem usa leitor de
- * tela ouve português. O dicionário já tinha as duas frases; faltava o `t()`.
- *
- * O caso acha cada controle PELO NOME em espanhol, que é o que o leitor de tela
- * lê. O controle em português fica junto: a frase de antes não pode mudar.
- */
 import { createElement } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";

@@ -196,9 +196,6 @@ describe('validateFlowForPublish', () => {
     expect(validateFlowForPublish(g).ok).toBe(true);
   });
 
-  // Revisão do #1729: o plano B só sai com a janela de 24 h fechada, e o seletor
-  // dele só oferece modelo aprovado. Numa organização cujos canais não têm janela,
-  // exigi-lo travava o publish de "espera 1 dia -> IA escreve".
   it('does not flag long_wait_needs_template when no channel of the org has a 24h window', () => {
     const g = graph(
       [trigger('t1'), wait('w1', { mode: 'fixed', duration_ms: 90_000_000 }), actionAiMessage('a1'), end('e1')],
@@ -213,10 +210,6 @@ describe('validateFlowForPublish', () => {
   it('algumCanalExigeModeloForaDaJanela: só conta canal que EXIGE modelo e tem catálogo aprovado', () => {
     // Pela matriz de capabilities, sem nomear provider (invariante 1 da restrição de canal).
     const semJanela = PROVIDERS_DE_MENSAGEM.filter((p) => CHANNEL_CAPABILITIES[p].freeformOutsideWindow);
-    // Exigir o plano B só faz sentido em canal que fecha a janela E tem
-    // DEFINIÇÕES aprovadas para oferecer (#3109): o canal social de
-    // Instagram/Facebook fecha a janela e não tem catálogo nenhum, então exigir
-    // por causa dele reprovava o publish da organização inteira sem oferecer saída.
     const exigeModelo = PROVIDERS_DE_MENSAGEM.filter(
       (p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow && CHANNEL_CAPABILITIES[p].requiresTemplates,
     );
@@ -266,13 +259,6 @@ describe('validateFlowForPublish', () => {
     expect(validateFlowForPublish(g).ok).toBe(true);
   });
 
-  // A regression fixture for the SCC-based cycle_without_wait check: A and B
-  // form a cycle with no wait in it; C is a *separate* cycle with A that DOES
-  // have a sufficient wait. A naive "does the whole component contain a wait"
-  // check would merge A/B/C into one component (since C links back into A)
-  // and wrongly conclude the component is safe. Removing sufficient-wait
-  // nodes before computing SCCs (the actual algorithm) keeps A<->B a cycle on
-  // its own and correctly flags it.
   it('flags cycle_without_wait when a wait-free cycle shares a node with a wait-guarded one', () => {
     const g = graph(
       [trigger('t1'), condition('A'), condition('B'), wait('C', { mode: 'fixed', duration_ms: 300_000 }), end('end1')],
@@ -308,10 +294,6 @@ describe('validateFlowForPublish', () => {
   });
 
   it('also publishes 29 waits (31 boxes): the trigger and the end stopped being a step the client feels (#2896)', () => {
-    // Este fixture ERA o limite, e a troca é o conserto: 31 caixas + gatilho +
-    // fim davam 31 passos e reprovavam, embora só as esperas cheguem ao cliente.
-    // Hoje quem conta é o que ele sente (as 29 esperas), e o teto continua
-    // valendo para elas — ver o caso de 31 passos contados abaixo.
     const waitNodes: FlowNode[] = [];
     const edges: FlowEdge[] = [];
     let prev = 't1';
@@ -326,16 +308,6 @@ describe('validateFlowForPublish', () => {
     expect(validateFlowForPublish(g).ok).toBe(true);
   });
 
-  /**
-   * #2896 — o teto de passos conta o que o CLIENTE sente.
-   *
-   * A régua antiga dava o mesmo peso a TODO nó do caminho: o gatilho, a condição
-   * que decide, a tag gravada, o mover no funil e o fim valiam uma mensagem
-   * cada. Com isso a retomada de 7 toques que o reporter montou — 32 caixas em
-   * que só 14 chegam ao cliente — era recusada, e a única saída era cortar
-   * toque. Os dois lados da troca estão abaixo: o fluxo dele publica, e a
-   * cadência que ABUSA de mensagem continua reprovada.
-   */
   describe('o teto conta o que o cliente sente (#2896)', () => {
     const codigos = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
     const marcar = (id: string, tags: string[]): FlowNode => ({
@@ -386,13 +358,6 @@ describe('validateFlowForPublish', () => {
       expect(codigos(validateFlowForPublish(graph(nodes, edges)))).toEqual(['max_steps_exceeded']);
     });
 
-    /**
-     * O fluxo do reporter, caixa por caixa: gatilho, filtro de entrada, 7 ×
-     * (mensagem + condição por etapa com uma saída por regra + tag), 7 esperas,
-     * mover para Perdido e fim — 32 caixas, 14 passos que o cliente sente (as
-     * caixas internas e as arestas das regras não contam). Era esta a
-     * publicação que o publish recusava.
-     */
     it('publica a retomada de 7 toques com registro por toque (32 caixas, 14 passos)', () => {
       const QUALIFICADO = 'bbbbbbbb-2222-4222-8222-222222222222';
       const NEGOCIACAO = 'cccccccc-3333-4333-8333-333333333333';
@@ -455,11 +420,6 @@ describe('validateFlowForPublish', () => {
       expect(validateFlowForPublish(graph(nodes, edges), { etapas })).toEqual({ ok: true });
     });
 
-    /**
-     * A régua é COMPLETA: cada tipo de nó diz se conta. Um tipo novo quebra o
-     * typecheck (`Record<NodeType, boolean>`) e este teste, em vez de cair fora
-     * da conta calado — que é como o teto passou a mentir.
-     */
     it('classifica todo tipo de nó: contam mensagem, pergunta, skill e o que faz esperar', () => {
       expect(Object.keys(CONTA_NO_TETO).sort()).toEqual([...NODE_TYPES].sort());
       expect(NODE_TYPES.filter((tipo) => CONTA_NO_TETO[tipo])).toEqual([
@@ -473,19 +433,6 @@ describe('validateFlowForPublish', () => {
     });
   });
 
-  /**
-   * #2965 — o SEGUNDO teto: o do MOTOR.
-   *
-   * O teto de passos do publish conta o que o cliente SENTE (`CONTA_NO_TETO`).
-   * O relógio conta TICKS (`steps_taken`, `MAX_STEPS`) e mata a inscrição quando
-   * começa um tick acima do teto. Até aqui ninguém cruzava as duas pontas: um
-   * fluxo passava nos 30 passos sentidos, publicava, e morria no meio no motor —
-   * sem gravar as últimas caixas nem chegar ao fim (medido pelo mantenedor).
-   *
-   * Estes casos cruzam o VALIDADOR com o CUSTO no motor: o mesmo grafo passa
-   * pelas duas réguas e o veredito da publicação tem de bater com o que o motor
-   * consegue terminar.
-   */
   describe('o motor também tem teto (#2965)', () => {
     const codigos = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
     const ramo = (branchId: string): FlowEdge['condition'] => ({ type: 'branch', branch_id: branchId });
@@ -497,12 +444,6 @@ describe('validateFlowForPublish', () => {
       config: { tags: [valor] },
     });
 
-    /**
-     * O fluxo medido pelo mantenedor, caixa por caixa: `n` toques, cada um
-     * mensagem → tag → tag → espera, entre o gatilho e o fim. Ele somou 14 toques
-     * e 85 ticks — sem o `fim`, porque o motor morre antes de chegar lá; com o
-     * `fim` (que também gasta o seu tick) são 86, e os dois passam de 80.
-     */
     function toques(n: number): FlowGraph {
       const nodes: FlowNode[] = [trigger('t1')];
       const edges: FlowEdge[] = [];
@@ -565,20 +506,7 @@ describe('validateFlowForPublish', () => {
       expect(validateFlowForPublish(g, { surface: 'atendimento' })).toEqual({ ok: true });
     });
 
-    /**
-     * #2977 — o ciclo do `repeat` no teto do motor.
-     *
-     * A régua do #2965 parava na primeira aresta que entra num ciclo: nada que só
-     * se alcança DEPOIS do ciclo era somado, e o `repeat` — que dá até 20 voltas
-     * (`repeatConfigSchema`, `graph-schema.ts`) — não era multiplicado por nada.
-     * O grafo do gatilho da issue publicava e morria no motor com
-     * `cancel_reason = 'max_steps'`.
-     */
     describe('o ciclo do repeat entra no teto do motor (#2977)', () => {
-      /**
-       * O grafo do gatilho da issue: `trigger → repeat(max_count) → [mensagem →
-       * espera] → repeat → fim`, com `done` e `always` do repeat indo para o fim.
-       */
       function repeatComVoltas(maxCount: number): FlowGraph {
         return graph(
           [
@@ -599,12 +527,6 @@ describe('validateFlowForPublish', () => {
         );
       }
 
-      /**
-       * O caso do mantenedor na issue: o `repeat` de UMA volta e a cauda linear de
-       * `n` toques (a do caso do #2965) pendurada na saída `done`. São `n` toques,
-       * não 14: com o ciclo a mais, 14 toques passariam do teto de 60 nós do
-       * `flowGraphSchema` — e o ponto medido é o mesmo.
-       */
       function repeatComCauda(n: number): FlowGraph {
         const nodes: FlowNode[] = [
           trigger('t1'),
@@ -680,9 +602,6 @@ describe('validateFlowForPublish', () => {
       });
 
       it('o repeat de um ramo paralelo não leva a culpa: a recusa cita o caminho que estoura', () => {
-        // Ramo A: repeat de 3 voltas curto até o fim (19 ticks). Ramo B: a cadência
-        // de 13 toques (1 + 1 + 13 × 6 + 1 = 81 > 80). Quem estoura é B, e reduzir
-        // as voltas de A não muda nada.
         const nodes: FlowNode[] = [
           trigger('t1'),
           condition('c1'),
@@ -748,9 +667,6 @@ describe('validateFlowForPublish', () => {
         expect(g.nodes.length).toBeLessThanOrEqual(60);
         // 1 (gatilho) + 5 (a volta) + 1 (o `done`) + 13 × 6 (a cauda) + 1 (fim) = 86.
         expect(custoNoMotorDoFluxo(g).total).toBe(86);
-        // 28 passos SENTIDOS (13 × 2 da cauda + a mensagem e a espera do ciclo):
-        // o teto dos 30 não pega este fluxo. Era o motor que morria — e a régua
-        // antiga devolvia 1 para ele, porque parava na aresta que entra no ciclo.
         expect(codigos(validateFlowForPublish(g))).toEqual(['max_engine_steps_exceeded']);
       });
 
@@ -772,17 +688,7 @@ describe('validateFlowForPublish', () => {
     });
   });
 
-  // Regression for the old per-path DFS: a width-2 "diamond" DAG re-converges
-  // every layer, so the number of distinct trigger->leaf paths is 2^layers —
-  // astronomically more than the old MAX_DFS_CALLS cap could enumerate for a
-  // schema-legal 60-node graph, which silently truncated and could miss a
-  // violation. The SCC-condensation sweep is O(V+E) regardless of path count,
-  // so this must both finish fast and still catch the violator correctly.
   it('flags long_wait_needs_template in a wide reconverging DAG without blowing up', () => {
-    // 27 wait layers + the action = 28 counted steps (#2896: the trigger and
-    // the end stopped counting), so this exercises long_wait_needs_template in
-    // isolation without also crossing the (separately regression-tested)
-    // max_steps_exceeded boundary.
     const LAYERS = 27;
     const LAYER_WAIT_MS = 3_200_000; // 27 * 3.2M = 86.4M ms == 24h threshold
     const nodes: FlowNode[] = [trigger('t1')];
@@ -856,11 +762,6 @@ describe('validateFlowForPublish', () => {
   });
 });
 
-/**
- * Cobertura por ramo no modo 'per_check'. A regra é NOVA e vale só para a forma
- * nova: um nó de condição combinado continua publicando sob as mesmas exigências
- * de sempre, senão o publish passaria a reprovar fluxo que já está rodando.
- */
 describe('validateFlowForPublish — cobertura por ramo (per_check)', () => {
   const VIP = { id: 'chk_vip', label: 'Cliente VIP', field: 'tag' as const, op: 'contains' as const, value: 'vip' };
   const FRIO = { id: 'chk_frio', field: 'steps_taken' as const, op: 'gte' as const, value: 3 };
@@ -957,13 +858,6 @@ describe('validateFlowForPublish — cobertura por ramo (per_check)', () => {
   });
 });
 
-/**
- * Terceira ocorrência da mesma classe de defeito, apontada pelo DevVivo: a
- * cobertura de classes exigia aresta `class_match` por classe e para
- * `no_reply`. Num nó já migrado para ramos nomeados as arestas são `branch` —
- * então um grafo VÁLIDO era reprovado no publish, e o operador ficava sem
- * conseguir publicar sem entender por quê.
- */
 describe('validateFlowForPublish — cobertura por ramo num ai_classify migrado', () => {
   const RAMOS = [
     { id: 'br_quente', label: 'quente' },
@@ -1127,14 +1021,6 @@ describe('validateFlowForPublish — cobertura por ramo num repeat', () => {
   });
 });
 
-/**
- * Regra que não decide nada não publica. Três formas MEDIDAS de uma regra que a
- * tela deixava com cara de pronta e o motor nunca satisfaz (ou satisfaz sempre):
- * valor vazio, número de passos que não é número, e etapa que não é etapa — a
- * clínica digitava "PAGO" e o motor compara o `stage_id`. O rascunho continua
- * aceitando tudo isso (trabalho pela metade precisa salvar); quem recusa é o
- * publish, no momento em que há alguém na tela para corrigir.
- */
 describe('validateFlowForPublish — a regra precisa poder decidir', () => {
   const ETAPA_PAGO = '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b';
   const ETAPA_ARQUIVADA = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
@@ -1329,12 +1215,6 @@ describe('publish por superfície (roteiro de atendimento, #1130)', () => {
   });
 });
 
-/**
- * #2065 — os nós de ação no publish, com o contexto montado como a rota monta:
- * o banco só devolve as etapas que `idsDeEtapaCitados` pediu. Antes do conserto
- * essa função só olhava nós de condição, e todo `move_lead` lia como "etapa que
- * não existe mais" — nenhum fluxo com a caixa conseguia ser publicado.
- */
 describe('validateFlowForPublish — nós de ação (#2065)', () => {
   const ATIVA = '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b';
   const ARQUIVADA = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';

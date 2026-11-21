@@ -1,13 +1,3 @@
-/**
- * G2-04 — E2E da matriz role×recurso (spec 13 §4) com usuários seed reais.
- *
- * Papéis: agent bloqueado em /app/settings/api-tokens e /app/settings/billing;
- * admin (com MFA TOTP — secret conhecido do seed) acessa ambas; agent vê inbox
- * e kanban; viewer não consegue enviar mensagem (403 server-side).
- *
- * Pré-requisito: `npx tsx scripts/seed-e2e-credentials.ts` (o spec roda o seed
- * sozinho se .e2e-creds.json estiver ausente/incompleto).
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -40,17 +30,6 @@ function loadCreds(): E2ECreds {
 
 const creds = loadCreds();
 
-// ── Precondição de identidade ────────────────────────────────────────────────
-// Esta spec é a matriz de PAPEL do tenant, e é onde um escape de plataforma
-// faria mais estrago: uma regressão de RBAC ficaria invisível na spec que existe
-// para pegá-la.
-//
-// ⚠️ MEDIDO antes de afirmar: as duas telas do caso do admin
-// (`app/app/settings/api-tokens/page.tsx:12` e `.../billing/page.tsx:20`)
-// gateiam em `ROLE_RANK[activeOrg.role] < ROLE_RANK.admin` **sem** escape de
-// `is_platform_admin`, e `requireRole` só bypassa com `allowPlatformAdmin: true`
-// explícito. Hoje a promoção NÃO muda o desfecho deste arquivo. A precondição
-// fica porque é aqui que a próxima asserção de papel vai nascer.
 test.beforeAll(async () => {
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
@@ -133,10 +112,6 @@ test.describe("rbac role matrix (spec 13 §4)", () => {
 
     await page.goto("/app/inbox");
     await expect(page.getByText("Select a conversation", { exact: true })).toBeVisible();
-    // Baseline pré-G2-04: as abas Radix de InboxFilters apontam aria-controls
-    // para painel não renderizado (aria-valid-attr-value, defeito pré-existente
-    // fora do escopo desta feature). Excluímos só o tablist; o resto da tela
-    // segue coberto por todas as regras — sem regressão é o critério.
     await expectNoBlockingA11y(page, '[role="tablist"]');
 
     await page.goto("/app/kanban");

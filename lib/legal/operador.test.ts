@@ -1,16 +1,3 @@
-/**
- * A URL de política de privacidade do operador é o único dado de tenant que
- * sai de `/legal/*` — uma rota PÚBLICA — e ela vem de um campo que qualquer
- * admin de organização preenche na tela de Organização.
- *
- * O schema que a valida hoje (`lib/schemas/settings.ts`) usa `z.string().url()`,
- * e `url()` do zod aceita `javascript:alert(1)`: é um esquema válido de URL.
- * Renderizar isso num `<a href>` é XSS; passar para `redirect()` é
- * open-redirect. Nos dois casos a origem é um campo de texto de tenant, ou
- * seja: um admin comprometido alcança visitantes anônimos.
- *
- * Por isso a checagem não é do schema — é deste ponto, na saída.
- */
 import { describe, expect, it } from "vitest";
 
 import { urlDePoliticaSegura } from "@/lib/legal/operador";
@@ -40,9 +27,6 @@ describe("urlDePoliticaSegura", () => {
   });
 
   it("ausente, vazio ou não-texto = sem política própria (não é erro)", () => {
-    // O campo é opcional: a maioria das instalações nunca o preenche, e o
-    // documento padrão do produto atende. Tratar isso como falha faria a página
-    // quebrar para quase todo mundo.
     expect(urlDePoliticaSegura(null)).toBeNull();
     expect(urlDePoliticaSegura(undefined)).toBeNull();
     expect(urlDePoliticaSegura("   ")).toBeNull();

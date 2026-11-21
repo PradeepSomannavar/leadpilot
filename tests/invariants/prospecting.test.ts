@@ -45,9 +45,6 @@ describe("prospecting tenant boundary and durable deduplication", () => {
     expect(sql("select count(*) from prospecting_candidates")).toBe("2");
   });
   it("allows only one running campaign per NUMBER (channel) in a tenant, including concurrent commands", () => {
-    // A trava é do número, não da organização (#3896): números diferentes da
-    // mesma organização rodam juntos; o MESMO número continua recusado pelo
-    // índice único parcial — não pelo CHECK, que só exige que haja número.
     const canal1 = "40000000-0000-4000-8000-000000000011",
       canal2 = "40000000-0000-4000-8000-000000000012";
     sql(

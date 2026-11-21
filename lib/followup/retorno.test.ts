@@ -13,16 +13,6 @@ import {
 } from "./retorno";
 import { resolveJanelaDeRetorno, RETORNO_MIN_AHEAD_MS_PADRAO } from "./janela";
 
-/**
- * A REGRA do retorno, sem banco.
- *
- * O que estes testes guardam não é a fachada: é o COMPORTAMENTO que os dois
- * runtimes precisam compartilhar. Se amanhã alguém "simplificar" a validação de
- * janela do lado do Next e não do lado do motor, o mesmo horário passa a ser
- * aceito num caminho e recusado no outro — e o sintoma aparece semanas depois
- * como "o agente marcou um retorno que a tela dizia ser impossível".
- */
-
 const AGORA = new Date("2026-08-04T12:00:00Z");
 const JANELA = { minAheadMs: 30 * 60_000, maxAheadMs: 30 * 86_400_000, staggerWindowMs: 0 };
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -219,9 +209,6 @@ describe("cancelaRetorno", () => {
   });
 
   it("perder a corrida para o disparo vira ja_encerrado, nunca sucesso", async () => {
-    // O UPDATE condicional devolve 0 linhas quando o cron disparou entre a
-    // leitura e a escrita. Responder "cancelado" ali faria a tela afirmar que o
-    // cliente não vai receber a mensagem que ele JÁ recebeu.
     const espiao = fakeDb({ marcaCancelado: async () => false });
     const r = await cancelaRetorno(
       espiao.db,

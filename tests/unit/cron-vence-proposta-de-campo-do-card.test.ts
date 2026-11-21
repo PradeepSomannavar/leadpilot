@@ -1,23 +1,4 @@
 // @vitest-environment node
-/**
- * A VARREDURA QUE VENCE A PROPOSTA DO CARD EXISTE E RODA (#3316).
- *
- * ─── Por que este teste é o consumidor de expiração ────────────────────────
- *
- * No #3415, `lead_field_proposals.expires_at` era obrigatória e NINGUÉM a
- * cobrava em lote: a linha vencida ficava `pending` para sempre, continuava
- * bloqueando o índice único parcial e só sairia da tela pelo filtro de leitura
- * (que também não existia). Prazo que ninguém cobre é pior que prazo nenhum —
- * promete um limite que não existe.
- *
- * Aqui se prova o CONSUMIDOR: o cron horário que já vencia as propostas de dado
- * do contato passa a vencer as do card na MESMA varredura. O teste falha se:
- *   • a chamada a `vencePropostasDeCampo` sumir;
- *   • a segunda consulta (origs a partir de `lead_field_proposals`) sumir — a
- *     organização que só tem proposta do card deixaria de ser varrida;
- *   • a rota deixar de devolver a contagem própria (`lead_field_proposals_expired`),
- *     que é o que permite ver "a fila do card parou de vencer".
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

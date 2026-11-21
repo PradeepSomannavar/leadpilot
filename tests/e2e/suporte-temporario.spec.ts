@@ -45,11 +45,6 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
   context.on("requestfinished", request => { pendingMutations.delete(request); abandonedMutations.delete(request); });
   // Cancelamento após envio não prova que a transação no servidor terminou.
   context.on("requestfailed", request => { if (blockedBeforeSend.has(request)) pendingMutations.delete(request); else abandon(request); });
-  // Documento novo na aba mata o que o anterior tinha em voo, e o Playwright
-  // não emite requestfinished NEM requestfailed para esses pedidos: no trace do
-  // PR #2468 o POST /api/v1/attendants/presence da batida de montagem ficou sem
-  // desfecho quando a aba recarregou 80 ms depois. Esperar o evento era esperar
-  // para sempre.
   const watchDocuments = (target: Page) => target.on("domcontentloaded", () => {
    for (const request of pendingMutations) {
     if (!request.serviceWorker() && !request.isNavigationRequest() && request.frame() === target.mainFrame()) abandon(request);
@@ -249,15 +244,6 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
     }else if(request.isNavigationRequest())await route.abort("aborted");
     else await route.continue();
    })));
-   // Documento vivo segue emitindo: toda montagem dispara a batida de presença, e a
-   // sameTab recarrega sozinha ao sair do acompanhamento. Uma aba fechada com um pedido
-   // desses ainda sem desfecho reprovava a limpeza (1 em ~518). Por isso cada aba vai a
-   // about:blank, onde nada mais é emitido. A rota acima aborta navegação de documento
-   // para a recarga não disputar com esse goto, e ainda assim a disputa foi medida: o
-   // goto interrompido, resolvido com a aba de volta ao app, ou parado até o timeout.
-   // Daí o goto com prazo curto, repetido até a aba ESTAR em about:blank.
-   // O que o documento anterior tinha em voo passa a "abandonada" pelo watcher de
-   // domcontentloaded e cumpre o prazo de 10 s abaixo — a política que já valia para recarga.
    await Promise.all(contexts.flatMap(context=>context.pages()).map(async ownedPage=>{
     let lastError:unknown;
     for(let attempt=0;ownedPage.url()!=="about:blank";attempt++){
@@ -267,9 +253,6 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
    }));
    await expect.poll(()=>pendingMutations.size,{timeout:20000,
     message:"Mutações enviadas devem concluir antes de fechar contextos ou apagar fixtures"}).toBe(0);
-   // Abandonada não tem evento que prove o fim no servidor; a prova é o prazo.
-   // ponytail: prazo fixo — o handler de mutação mais lento nos traces levou 2,4 s;
-   // se algum passar de 10 s, este prazo apaga fixtures sob ele: suba o número.
    const settleMs = Math.max(0, ...[...abandonedMutations.values()].map(at => at + 10_000 - Date.now()));
    await new Promise(resolve => setTimeout(resolve, settleMs));
    const closing = await Promise.allSettled([

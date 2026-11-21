@@ -6,13 +6,6 @@ import { ModelPicker, type Provider } from "@/app/app/ai/agents/[id]/_components
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
-/**
- * A FALHA DA LISTAGEM APARECE NA TELA (#2602, #2622).
- *
- * O seletor fazia `query.data ?? []` e nunca lia o erro: com a listagem da
- * assinatura falhando, o operador via só o campo livre, e o motivo (502) ou o
- * "conecte a assinatura" (409) ficavam na aba de rede.
- */
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn() },
 }));

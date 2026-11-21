@@ -1,18 +1,3 @@
-/**
- * A migration 0580 e o apêndice dela no `baseline.sql` — o item 3 do desenho
- * (#2147) na forma que o repo cobra: três artefatos que se espelham.
- *
- * O que se guarda aqui não é o comportamento da cifragem (isso é de
- * `cadastro-do-mcp-externo-e-o-platform-admin.test.ts`, que cifra e abre de
- * verdade) — é que a mudança de schema EXISTE no arquivo que o self-host aplica
- * e na migration versionada. Sem o apêndice, a tela funcionaria no banco de
- * quem desenvolve e a organização de quem instalou não teria onde gravar a
- * chave.
- *
- * Idempotência é parte do contrato: o `update.sh` re-aplica o baseline num
- * banco existente a cada release, e um `add column` sem `if not exists` quebraria
- * alto justamente na instalação de produção.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -63,11 +48,6 @@ describe("a chave do servidor MCP externo sai do jsonb (#2147, item 3)", () => {
   });
 
   it("a 0580 se descreve NUM LUGAR SÓ: o cabeçalho, não o MANIFEST.md", () => {
-    // A cerca `manifest-x-migrations` do repo proíbe a mesma migration nos DOIS
-    // lugares: o `-- manifest:` do .sql é a fonte desde a reunião dos dois
-    // arquivos, e uma linha a mais no MANIFEST.md faria os dois divergirem um
-    // dia em silêncio. Este teste troca o "está no MANIFEST" pelo "não está nos
-    // dois" — é a mesma regra medida pelo outro lado.
     const man = readFileSync(join(MIGRACOES, "MANIFEST.md"), "utf8");
     expect(
       man,

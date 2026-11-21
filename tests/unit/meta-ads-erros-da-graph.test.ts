@@ -2,22 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { classificarErroGraph } from "@/lib/plataformas-de-anuncio/meta/insights";
 
-/**
- * CADA FALHA PEDE UMA COISA DIFERENTE DE QUEM LÊ A TELA.
- *
- * Mesma doutrina do `ResultadoDeEnvio` do eixo de conversões (invariante 2 da
- * doutrina de restrição de canal): colapsar tudo em "erro ao carregar" produz
- * dois desperdícios concretos e opostos — quem tem token expirado fica
- * recarregando, e quem esbarrou na cota vai gerar um token novo que não conserta
- * nada.
- *
- * O `campo_invalido` (código 100) merece a atenção maior porque é o único que
- * NÃO é acionável por quem opera: é bug nosso ou campo que a plataforma removeu.
- * Foi exatamente o que aconteceu com `video_3_sec_watched_actions`, válido até a
- * v21 e erro 100 na v22 — descoberto na sondagem de 2026-09-02, não na
- * documentação.
- */
-
 describe("token — alguém precisa colar um token novo", () => {
   it.each([
     [190, "OAuth access token inválido"],

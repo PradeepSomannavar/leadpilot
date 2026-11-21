@@ -1,18 +1,3 @@
-/**
- * A linha "campanhas" da matriz de suspensão (§6a), agora que a superfície
- * EXISTE (migration 0375).
- *
- * Este arquivo substitui `suspensao-campanha-nao-existe.test.ts`, que era o
- * congelamento: ele ficava vermelho no dia em que alguém criasse disparo em
- * massa, justamente para obrigar esta decisão em vez de deixar a linha
- * "coberta" num documento. O dia chegou: organização suspensa não fala com
- * ninguém, e a régua é a de `lib/organizacao/operante.ts` — prospecção ativa é
- * a última coisa que ela deveria continuar fazendo.
- *
- * Mede pelo COMPORTAMENTO (a rodada não escolhe nem PROMOVE a campanha da org
- * suspensa), não pela presença do filtro no código: um teste que procurasse a
- * string `suspended` ficaria verde com o filtro aplicado à consulta errada.
- */
 import { describe, expect, it, vi } from "vitest";
 
 const avisos = vi.hoisted(() => [] as Array<[string, Record<string, unknown>]>);
@@ -40,13 +25,6 @@ interface Chamada {
   notIn: boolean;
 }
 
-/**
- * PostgREST em memória, só o que a rodada usa. Aplica `eq`/`in`/`lte` às colunas
- * da linha e o `limit`, nesta ordem — como o banco. `organizations.status` só
- * corta quando o `select` embute `organizations` com `!inner`: sem embed (um
- * `update`), o filtro não restringe nada, que é o pior dos dois resultados
- * possíveis do PostgREST real. Tabela desconhecida devolve vazio.
- */
 function fakeAdmin(opts: { campanhas: Linha[]; erroNaBusca?: string }) {
   const chamadas: Chamada[] = [];
   const tabelas: Record<string, Linha[]> = { campaigns: opts.campanhas };

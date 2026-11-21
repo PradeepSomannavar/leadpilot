@@ -2,23 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { createSupabaseSilenceSweepDb, runSilenceSweep, type SilenceSweepDb } from "./silence-sweep";
 
-/**
- * #4311 — a leitura de conversas do silêncio saía UMA VEZ POR PONTEIRO.
- *
- * Medido em produção: 29 ponteiros ativos × ~110 conversas abertas, um tick por
- * minuto → ~1.700 requisições/hora da MESMA consulta (a mais pesada da
- * varredura: `conversations` com os embeds de `messages`, `contacts`, `sessao`
- * e `organizations(settings)`), e o egress do Supabase estourou (402 por ~14 h).
- *
- * A consulta só depende da ORGANIZAÇÃO — o corte de silêncio, o teto e os
- * segmentos são aplicados em memória. O conserto guarda as linhas num mapa
- * `orgId → linhas` e cada ponteiro continua decidindo com o seu `pointerId`,
- * o seu `agent_id` e o seu canal: nada de pular ponteiro.
- *
- * Estes testes fixam o número de REQUISIÇÕES e a IGUALDADE dos efeitos: o
- * mesmo conjunto de inscrições, com os mesmos campos, antes e depois.
- */
-
 const ORG = "org-1";
 const ORG_B = "org-2";
 const AGORA = new Date("2026-11-03T12:00:00.000Z");
@@ -33,15 +16,6 @@ const GRAFO = {
   edges: [{ id: "t1-e1", source: "t1", target: "e1", priority: 0, condition: { type: "always" } }],
 };
 
-/**
- * Admin de mentira que ROTEIA por tabela e CONTA cada `from(tabela)`.
- *
- * É a mesma borda que os outros testes de query deste diretório usam
- * (`silence-sweep-contagem-query.test.ts`): a lógica testada é a de produção,
- * `createSupabaseSilenceSweepDb`, e o dublê é só o PostgREST. Tabela sem linha
- * configurada responde vazio — é o caso de `followup_enrollments`, `cron_jobs`
- * e `messages` aqui, onde "nada" é exatamente a resposta que interessa.
- */
 function fakeAdmin(tabelas: Record<string, unknown[]>) {
   const consultas = new Map<string, number>();
   const chain = (tabela: string): unknown =>
@@ -154,9 +128,6 @@ function montarDb(pointers: unknown[], conversas: unknown[] = CONVERSAS) {
   });
   const adapter = createSupabaseSilenceSweepDb(admin);
   const efeitos: Efeito[] = [];
-  // O INSERT é a única coisa que sai do adapter: a fronteira de atendimento e a
-  // proteção da agenda não são o que este teste mede, e o efeito que interessa é
-  // o que a varredura ENTREGA ao insert (ponteiro, contato, versão, agente).
   const db: SilenceSweepDb = {
     ...adapter,
     insertEnrollment: async (input) => {
@@ -204,9 +175,6 @@ describe("#4311 — consulta de conversas: uma por organização, nunca uma por 
   });
 
   it("FORA da janela cada chamada lê o banco de agora — o contrato que o e2e mede", async () => {
-    // Regressão que o e2e pegou: com o cache preso ao adapter, a 2ª chamada
-    // recebia o retrato da 1ª — o teste do #4311 "silêncio consulta proveniência
-    // real" grava a mensagem entre as duas chamadas e via o resultado velho.
     const { admin, consultas } = fakeAdmin({ conversations: CONVERSAS });
     const db = createSupabaseSilenceSweepDb(admin);
 

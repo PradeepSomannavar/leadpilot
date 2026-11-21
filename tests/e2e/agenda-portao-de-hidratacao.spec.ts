@@ -1,22 +1,3 @@
-/**
- * A GUARDA DO PORTÃO DE HIDRATAÇÃO — prova que ele DISTINGUE, não que ele
- * espera.
- *
- * `aguardarGradeHidratada` (em `helpers/agenda-semana-integra.ts`) existe para
- * impedir que as specs de agenda leiam e cliquem no HTML que o servidor
- * desenhou, antes de o React assumir a página. Uma espera que nunca reprova é
- * decorativa: ela fica verde tanto na página viva quanto no desenho morto, e
- * ninguém percebe até o vermelho voltar com outro nome.
- *
- * Então esta spec sabota a hidratação de propósito — bloqueia os pacotes de
- * JavaScript da aplicação depois do login, deixando a Agenda exatamente como o
- * servidor a mandou — e exige que o portão REPROVE, com a mensagem dele.
- *
- * É o caso irmão do vermelho de 2026-09-20 (`agenda-google-sync.spec.ts:229`,
- * quatro rodadas com `Expected: not "2026-09-20"`): lá a leitura pré-hidratação
- * pegou a semana que o servidor calculou no fuso DELE, e a comparação do fim
- * ficou impossível de passar.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -63,9 +44,6 @@ async function entrar(page: Page, creds: Creds) {
 }
 
 test("na agenda viva, o portão passa — e sem custo perceptível", async ({ page }) => {
-  // O outro lado da guarda. Sem ele, trocar o portão por `expect(false)` deixaria
-  // o caso da sabotagem verde e ninguém veria: um portão que reprova SEMPRE
-  // também "distingue" no papel, e quebraria toda spec de agenda.
   const creds = lerCreds();
   await entrar(page, creds);
   await page.goto("/app/agenda");
@@ -86,18 +64,11 @@ test("sem o JavaScript da aplicação, o portão REPROVA em vez de medir o HTML 
 
   await page.goto("/app/agenda");
 
-  // O HTML do servidor JÁ traz as colunas — é por isso que `toBeAttached`
-  // sozinho não servia de portão. Este `expect` não é preparação: é a metade da
-  // guarda que prova que a sabotagem deixou a página no estado certo (desenhada
-  // e morta), e não simplesmente vazia.
   await expect(
     page.locator('[data-testid^="coluna-dia-"]').first(),
     "a sabotagem deixou a página SEM colunas — então o caso abaixo reprovaria por " +
       "ausência de grade, não por ausência de hidratação, e não mediria o portão",
   ).toBeAttached({ timeout: 25_000 });
 
-  // Teto curto de propósito: o que se mede aqui é a DISTINÇÃO, não a paciência.
-  // Com o teto de produção (25 s) este caso custaria meio minuto de CI para
-  // provar a mesma coisa.
   await expect(aguardarGradeHidratada(page, 4_000)).rejects.toThrow(/não hidratou/i);
 });

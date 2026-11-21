@@ -1,35 +1,3 @@
-/**
- * A TELA DA OUVIDORIA — E QUEM PODE LER (#3611, fatia 3).
- *
- * ─── O que este arquivo mede, e o que ele NÃO mede ────────────────────────
- *
- * Mede as cinco garantias do critério da fatia, uma a uma:
- *
- *   1. a lista só mostra manifestações da ORGANIZAÇÃO da sessão (controle
- *      cruzando tenants);
- *   2. papel sem permissão não vê a tela NEM a action (a régua é a mesma da
- *      leitura da fatia 1, e é reusada — não recriada);
- *   3. mudar status GRAVA AUDITORIA, com `de`, `para` e o motivo da reabertura;
- *   4. a sessão de ACOMPANHAMENTO continua barrada, e a barreira vem antes de
- *      resolver tenant;
- *   5. `concluida` não volta para `recebida` sem motivo.
- *
- * NÃO mede a RLS: aqui o cliente do Supabase é dublado. A segunda cerca
- * (`ouvidoria_manifestacoes_admin_select`, migration 9040) é de
- * `tests/invariants/ouvidoria-registro-privado.test.ts`, que exige banco. Está
- * escrito para ninguém contar duas vezes a mesma garantia.
- *
- * ─── Por que dois dublês, e não um ────────────────────────────────────────
- *
- * O dublê de FUNIL (`tests/helpers/stages-db-double.ts`) aplica os `eq`, o
- * `order`, o `range` e a contagem de verdade — é ele que deixa o caso de TENANT
- * medir o código em vez do dublê: apagar o `.eq("organization_id", …)` faz a
- * linha do vizinho aparecer, e é isso que fica vermelho. Para o caso de CONFLITO
- * ele é usado DUAS vezes, com duas bases diferentes: a leitura vê um status, a
- * escrita encontra outro, e o compare-and-set do UPDATE não casa — que é
- * exatamente o que acontece quando outra pessoa conclui a manifestação entre o
- * clique e a gravação.
- */
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -101,20 +69,6 @@ const MAN_B = {
   updated_at: "2026-10-28T13:00:00.000Z",
 };
 
-/**
- * Monta as duas bases e aponta cada cliente para a sua.
- *
- * ⚠️ `makeDb` aponta `createClient` para o ÚLTIMO dublê que criou. Como o
- * cliente de SESSÃO é quem lê, a implementação é restaurada explicitamente
- * depois — sem isso o teste mediria a base errada e o caso de conflito passaria
- * por acidente.
- *
- * ⚠️ As linhas são COPIADAS. O dublê guarda o array recebido e o UPDATE escreve
- * NO PRÓPRIO objeto; com a constante compartilhada, o caso "mudar o status"
- * deixava a manifestação de `MAN_A` com o status novo para os casos seguintes —
- * e o teste do salto passava a medir uma transição válida. Cópia por caso é o
- * que mantém cada teste contando a sua própria história.
- */
 function prepararBancos(opcoes: { leitura: DbOpts; escrita?: DbOpts }) {
   const copiar = (o: DbOpts): DbOpts => ({
     ...o,
@@ -164,10 +118,6 @@ beforeEach(() => {
   mocks.definirOuvidoria.mockResolvedValue({ ok: true });
   sessao("admin");
 });
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 1. A barreira — a mesma da fatia 1, e antes de resolver tenant
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe("a porta da ouvidoria: quem entra", () => {
   it("sem sessão: unauthenticated, sem tocar no banco", async () => {
@@ -252,10 +202,6 @@ describe("o módulo da instalação (ADR-0002)", () => {
   });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 2. A cerca de tenant — o caso que a sabotagem derruba
-// ─────────────────────────────────────────────────────────────────────────────
-
 describe("a lista só mostra a organização da sessão", () => {
   it("⭐ admin da empresa A não vê a manifestação da empresa B", async () => {
     // As duas organizações com manifestação na MESMA base: sem o predicado de
@@ -280,10 +226,6 @@ describe("a lista só mostra a organização da sessão", () => {
     if (resultado.ok) expect(resultado.pagina.manifestacoes.map((m) => m.id)).toEqual([MAN_A.id]);
   });
 });
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 3. Filtro e paginação — o pedido da URL é tratado como hostil
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe("filtro por status e página", () => {
   const linhas = [
@@ -330,10 +272,6 @@ describe("filtro por status e página", () => {
   });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 4. Mudança de status — transição, compare-and-set e TRILHA
-// ─────────────────────────────────────────────────────────────────────────────
-
 describe("mudança de status", () => {
   it("⭐ recebida → em_analise grava com organização, id e status de origem, e AUDITA", async () => {
     const { bEscrita } = prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
@@ -347,9 +285,6 @@ describe("mudança de status", () => {
       status: "em_analise",
       updated_at: expect.any(String),
     });
-    // Os TRÊS predicados: sem `organization_id` a escrita alcançaria a
-    // manifestação homônima do vizinho; sem `status` não haveria
-    // compare-and-set, e a trilha diria que Ana mudou o que já era outro estado.
     expect(bEscrita.escritas[0]!.filtros).toEqual([
       ["organization_id", ORG_ID],
       ["id", MAN_A.id],
@@ -436,9 +371,6 @@ describe("mudança de status", () => {
   });
 
   it("⭐ compare-and-set: se o status mudou entre a leitura e a escrita, é conflito (nada gravado de novo)", async () => {
-    // A leitura enxerga `em_analise`; a escrita encontra a linha já `concluida`
-    // — outra pessoa concluiu no meio. O UPDATE com `.eq("status", "em_analise")`
-    // casa zero linhas e o `single()` responde PGRST116.
     prepararBancos({
       leitura: { manifestacoes: [{ ...MAN_A, status: "em_analise" }] },
       escrita: { manifestacoes: [{ ...MAN_A, status: "concluida" }] },
@@ -497,10 +429,6 @@ describe("mudança de status", () => {
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
   });
 });
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 5. A TELA — quem vê o quê
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe("a tela da ouvidoria", () => {
   it("⭐ viewer e agent não veem a tela: redireciona em vez de mostrar lista vazia", async () => {

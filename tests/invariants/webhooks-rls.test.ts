@@ -12,17 +12,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * Webhooks + mini motor de regras (migration 0038, spec
- * docs/superpowers/specs/2026-07-17-webhooks-design.md).
- *
- * Invariantes RLS:
- *  - select org-scoped (membro da org ou platform admin) nas 3 tabelas;
- *  - write manager+ em webhook_sources/automation_rules (agent bloqueado);
- *  - automation_rule_runs é select-only p/ authenticated — escrita só via
- *    service_role (bypassa RLS), nunca pelo usuário logado.
- */
-
 // Fixture própria (namespace ffffffff) — org B só p/ provar não-vazamento.
 const WH_ORG_B = "ffffffff-0000-4000-8000-000000000002";
 const WH_MANAGER_B = "ffffffff-1111-4000-8000-000000000002";
@@ -100,9 +89,6 @@ describe("webhook_sources + automation_rules + automation_rule_runs — RLS (mig
   });
 
   it("service_role insere automation_rule_runs na org A; manager B não vê, manager A vê", () => {
-    // ponytail: sql() roda como o superuser do container (bypassa RLS), o
-    // mesmo efeito prático do service_role em produção — não há client
-    // service_role real neste harness de invariantes.
     sql(`
       insert into public.automation_rule_runs (id, organization_id, rule_id, status)
         values ('${WH_RUN}', '${GOV_ORG}', '${WH_RULE}', 'success');

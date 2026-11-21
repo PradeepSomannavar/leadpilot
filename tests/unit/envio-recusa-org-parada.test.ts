@@ -1,11 +1,3 @@
-/**
- * A PORTA DE SAÍDA RECUSA ORGANIZAÇÃO PARADA.
- *
- * `sendMessageHandler` é a saída de ~20 chamadores (tela, MCP, token,
- * automação, campanha, agente). O gate e os filtros dos crons barram antes;
- * este assert é a última porta — e é ele que fecha a corrida de quem passou
- * pelo gate um instante antes da suspensão.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";

@@ -1,23 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * CONEXÃO DO BOT: validar o token, inventar os segredos, registrar o webhook e
- * SÓ ENTÃO gravar a sessão.
- *
- * ## Os três defeitos que este arquivo existe para impedir
- *
- *   1. **sessão gravada sem webhook**: a tela mostra "conectado" e nenhuma
- *      mensagem chega — o pior desfecho, porque não há erro para procurar.
- *      Por isso o teste afirma a ORDEM: `setWebhook` antes do INSERT;
- *   2. **token vazando**: o token do @BotFather não pode aparecer na resposta,
- *      na mensagem de erro nem no `display_name`. Ele também não pode ser o
- *      `secret_token` do webhook (são segredos diferentes: um fala com o
- *      Telegram, o outro prova que o Telegram falou com a gente);
- *   3. **401 tratado como rede**: dizer "token inválido" quando o Telegram está
- *      fora do ar manda o operador caçar o problema no lugar errado — e o
- *      inverso manda-o tentar de novo para sempre com uma credencial revogada.
- */
-
 const chamadas: { metodo: string; body: Record<string, unknown>; url: string }[] = [];
 let respostaGetMe: { ok: boolean; status: number; corpo: unknown } = {
   ok: true,

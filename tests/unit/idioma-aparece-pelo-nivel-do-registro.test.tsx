@@ -7,24 +7,6 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { IDIOMAS, IDIOMA_PADRAO, normalizarIdioma, parseAcceptLanguage } from "@/lib/i18n/idiomas";
 import { REGISTRO_DE_IDIOMAS, type IdiomaRegistrado, type NivelDeIdioma } from "@/lib/i18n/registro";
 
-/**
- * UM IDIOMA SÓ APARECE QUANDO O REGISTRO DIZ QUE PODE.
- *
- * ─── O defeito que estes casos impedem ─────────────────────────────────────
- *
- * O PR #773 (chinês) acrescentava o código à lista de idiomas, e a lista
- * alimentava ao mesmo tempo o seletor do topo, a validação e o normalizador.
- * Resultado: o chinês apareceria para todo mundo no mesmo commit em que
- * entrava o primeiro caractere traduzido — o que a decisão do dono proíbe
- * ("a opção só aparece quando as telas principais estiverem traduzidas").
- *
- * O registro (`lib/i18n/registro.ts`) dá um nível a cada idioma. Estes casos
- * prendem o COMPORTAMENTO do nível em cada porta por onde um idioma chega a
- * alguém: a lista servida, o valor salvo, o cabeçalho do navegador e as duas
- * telas de Configurações. Eles leem o registro inteiro em vez de citar o
- * chinês pelo nome, para continuarem valendo no dia em que ele for promovido.
- */
-
 vi.mock("@/app/actions/settings/updateProfile", () => ({
   updateProfile: vi.fn(async () => ({ ok: true })),
 }));
@@ -32,11 +14,6 @@ vi.mock("@/app/actions/settings/updateTenant", () => ({
   updateTenant: vi.fn(async () => ({ ok: true })),
 }));
 
-/**
- * O oráculo é escrito AQUI, e não importado do registro: se o teste perguntasse
- * a `nivelApareceParaQuemUsa` quem aparece, um filtro quebrado dentro dela
- * deixaria implementação e teste errados juntos — e verdes.
- */
 const NIVEIS_QUE_APARECEM: ReadonlySet<NivelDeIdioma> = new Set(["telas_principais", "completo"]);
 const aparece = (idioma: IdiomaRegistrado) => NIVEIS_QUE_APARECEM.has(idioma.nivel);
 const VISIVEIS = REGISTRO_DE_IDIOMAS.filter(aparece);
@@ -65,9 +42,6 @@ describe("o registro de idiomas", () => {
   });
 
   it("nenhum idioma declara `telas_principais` enquanto a régua não existe", () => {
-    // O nível promete aparecer com as telas principais traduzidas, e o que são
-    // "telas principais" ainda não é medido (fatia 5 do PROG-022). Declará-lo
-    // hoje seria promover um idioma sem prova — o nível viraria decorativo.
     const semRegua = REGISTRO_DE_IDIOMAS.filter(
       (idioma: IdiomaRegistrado) => idioma.nivel === "telas_principais",
     );

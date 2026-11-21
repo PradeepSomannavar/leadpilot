@@ -3,84 +3,15 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * O QUE ESTA INSTALAÇÃO PUBLICA NA INTERNET — vigiado por máquina.
- *
- * ─── Por que este arquivo existe ─────────────────────────────────────────────
- *
- * O compose de produção sobe serviços que NÃO podem ser alcançados de fora, e a
- * única coisa que os protegia era ninguém ter escrito `ports:` no bloco errado.
- * Não havia gate nenhum: `git grep -nE "ports:" origin/main -- tests/ scripts/`
- * voltava VAZIO (controle positivo, na mesma varredura: `readFileSync.*docker-
- * compose` acha dois testes — logo a sonda enxergava o repo).
- *
- * O caso que forçou a régua foi a chamada de voz. A versão anterior daquele
- * serviço rodava um build cujo README dizia, textualmente: *"The API has no
- * authentication — anyone with HTTP access can create accounts, place calls,
- * and read history. Run it only on a trusted LAN."* Uma linha `ports:` num
- * arquivo YAML transformava isso em "qualquer um na internet pareia o WhatsApp
- * da empresa e lê o histórico de chamadas". O serviço hoje é o upstream
- * autenticado, o que é a defesa de verdade — mas a lição não é sobre um
- * serviço: é que a fronteira de rede do produto estava presa a ninguém errar
- * uma linha, e nada media isso.
- *
- * ─── As três formas de furar a fronteira, e por que as três estão aqui ───────
- *
- * `ports:` publica no host; `network_mode: host` dispensa o mapeamento e expõe
- * TUDO que o processo escutar (uma guarda só sobre `ports:` daria a sensação de
- * classe fechada com a porta dos fundos aberta — o erro que a varredura de
- * controle decorativo já pagou); e uma label `traefik.enable` fora do `app`
- * publica pelo proxy da hospedagem, sem passar por porta nenhuma.
- *
- * ─── ESCOPO ──────────────────────────────────────────────────────────────────
- *
- * `docker-compose.prod.yml`, `docker-compose.traefik.yml` e
- * `docker-compose.cloudflared.yml` — os que rodam na VPS do cliente. O
- * `docker-compose.yml` (dev) está FORA de propósito: publicar portas na máquina
- * de quem desenvolve é justamente o que ele existe para fazer.
- */
-
 const RAIZ = process.cwd();
 
 /** Os únicos serviços que podem publicar porta TCP: são o proxy reverso. */
 const PROXY = ["caddy"] as const;
 
-/**
- * Serviço que pode publicar porta **UDP**, e só UDP — a exceção tem um nome e
- * uma razão, senão vira allowlist muda.
- *
- * O áudio do WebRTC não fala HTTP. O Caddy é L7 e não repassa UDP, então não há
- * proxy que carregue a mídia: ou a porta é publicada, ou o som não sai da
- * máquina. É o único caso do produto em que isso vale.
- *
- * O que esta exceção NÃO abre: a interface HTTP de administração do serviço
- * continua só na rede interna, alcançável apenas pelo `app` e pelo `worker`.
- * Por isso a regra abaixo exige `/udp` em TODA linha e reprova qualquer TCP —
- * uma linha `"8080:8080"` colada ao lado, por hábito, exporia o painel do
- * serviço à internet, e foi exatamente esse o risco que este arquivo nasceu
- * para vigiar.
- */
-/*
- * `asterisk` (telefonia por SIP, #677, profile `telefonia`) entra pelo mesmo
- * motivo: sinalização SIP (5060) e mídia RTP não falam HTTP e o tronco do
- * provedor precisa alcançá-las de fora. A ARI dele (TCP 8088, o controle total
- * das chamadas) continua só na rede interna — e a regra de só-UDP abaixo é o
- * que reprova quem colar a 8088 ali por hábito.
- */
 const PODE_PUBLICAR_UDP = ["wacalls", "asterisk"] as const;
 
-/**
- * Serviço que pode ganhar label de roteamento. Só o `app` — é o único com uma
- * superfície HTTP feita para o público.
- */
 const ROTEAVEL = ["app"] as const;
 
-/**
- * Parser dos blocos de serviço, no molde de
- * `tests/unit/packaging-artefato-do-cliente.test.ts`. Não é um parser de YAML:
- * é o suficiente para responder "este serviço declara X?" sem trazer uma
- * dependência nova para um gate.
- */
 function lerServicos(yaml: string): Map<string, string> {
   const linhas = yaml.split("\n");
   const servicos = new Map<string, string>();
@@ -117,11 +48,6 @@ function lerServicos(yaml: string): Map<string, string> {
   return servicos;
 }
 
-/**
- * O compose CITA portas em comentário para explicá-las ("porta interna 3000",
- * "7881:7881/udp"). Sem esta limpeza o regex acusaria a prosa — e um gate que
- * acusa o inocente é desligado por quem o herdar.
- */
 function semComentarios(bloco: string): string {
   return bloco
     .split("\n")
@@ -141,9 +67,6 @@ const SERVICOS = new Map<string, Map<string, string>>(
 
 describe("a fronteira de rede do que o cliente instala", () => {
   it("o parser enxerga os serviços dos dois compose", () => {
-    // GUARDA DO INSTRUMENTO. Sem esta asserção, um parser quebrado deixaria
-    // todos os casos abaixo verdes por não terem medido nada — que é a forma
-    // mais silenciosa de um gate morrer.
     expect([...SERVICOS.get("docker-compose.prod.yml")!.keys()].sort()).toEqual(
       [
         "app",
@@ -163,9 +86,6 @@ describe("a fronteira de rede do que o cliente instala", () => {
     expect(traefik, "o override do Traefik parou de declarar serviços").toContain("app");
     expect(traefik).toContain("caddy");
 
-    // O override do Cloudflare Tunnel sobe o `cloudflared` e desliga o `caddy`.
-    // Sem esta guarda, um parser que parasse de enxergar o arquivo deixaria os
-    // casos de porta/host/label verdes por não terem medido nada.
     const cloudflared = [...SERVICOS.get("docker-compose.cloudflared.yml")!.keys()];
     expect(cloudflared, "o override do Cloudflare Tunnel parou de declarar serviços").toContain(
       "cloudflared",
@@ -185,15 +105,6 @@ describe("a fronteira de rede do que o cliente instala", () => {
         if (!/^\s{4}ports:/m.test(limpo)) continue;
 
         if ((PODE_PUBLICAR_UDP as readonly string[]).includes(nome)) {
-          // A exceção não é "pode publicar": é "pode publicar UDP". Cada linha
-          // da lista precisa terminar em `/udp`, e o mapeamento precisa ser
-          // host == contêiner — o número entra no candidato SDP que o navegador
-          // recebe, e um remap faria a mídia ir para uma porta que o host não
-          // escuta, com tudo parecendo certo nos logs.
-          // Só as linhas DENTRO do bloco `ports:` — sem este recorte o parser
-          // pegava `- wacalls-data:/data` do `volumes:` e acusava o volume de
-          // não ser UDP. E `${VAR:-7881}` precisa virar `7881` antes da
-          // comparação, senão host e contêiner nunca batem por causa do `:-`.
           const trecho = /^\s{4}ports:\s*$\n((?:\s{6}-.*\n)+)/m.exec(limpo)?.[1] ?? "";
           const linhas = [...trecho.matchAll(/^\s{6}-\s*"?([^"\n]+)"?\s*$/gm)]
             .map((m) => m[1]!.trim())
@@ -271,9 +182,6 @@ describe("a fronteira de rede do que o cliente instala", () => {
   });
 
   it("o override do Cloudflare Tunnel desliga o Caddy por profile", () => {
-    // Atrás de NAT nada publica porta: sem o profile, o Caddy tentaria subir e
-    // pegar 80/443 (e o `up -d` do compose o criaria em `Created`, falhando o
-    // bind). O mesmo truque do docker-compose.traefik.yml/npm.yml.
     const bloco = SERVICOS.get("docker-compose.cloudflared.yml")!.get("caddy");
     expect(bloco, "o serviço 'caddy' sumiu do override do Cloudflare Tunnel").toBeDefined();
     expect(
@@ -284,14 +192,6 @@ describe("a fronteira de rede do que o cliente instala", () => {
   });
 
   it("o serviço de chamada de voz nasce num profile desligado", () => {
-    // Não é sobre porta, e é a razão de o serviço ser seguro por padrão: sem
-    // profile ativo o compose NEM CRIA o contêiner. Medido com o compose
-    // v2.38.2 — `config --services` sem COMPOSE_PROFILES não lista `wacalls`;
-    // com `COMPOSE_PROFILES=voz`, lista.
-    //
-    // Sem esta asserção, alguém que apagasse a linha `profiles:` passaria nos
-    // quatro casos acima (o serviço continua sem `ports:`) e teria devolvido ao
-    // parque um contêiner a mais em toda instalação, ligado por padrão.
     const bloco = SERVICOS.get("docker-compose.prod.yml")!.get("wacalls");
     expect(bloco, "o serviço 'wacalls' sumiu do compose de produção").toBeDefined();
     expect(
@@ -303,10 +203,6 @@ describe("a fronteira de rede do que o cliente instala", () => {
   });
 
   it("app e worker não dependem de um serviço que vive em profile", () => {
-    // Armadilha medida do Compose: `depends_on` de um serviço cujo profile está
-    // inativo impede o dependente de subir. Um `depends_on: wacalls` no `app`
-    // não quebraria a chamada de voz — quebraria o CRM INTEIRO de toda
-    // instalação que não a usa, e o sintoma não aponta para a voz.
     const servicos = SERVICOS.get("docker-compose.prod.yml")!;
     const emProfile = [...servicos.entries()]
       .filter(([, b]) => /^\s{4}profiles:/m.test(semComentarios(b)))

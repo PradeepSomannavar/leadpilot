@@ -1,45 +1,3 @@
-/**
- * A GUARDA DE PRÉ-GO-LIVE DO **PRIMEIRO CONTATO**.
- *
- * ═══ Por que este arquivo existe ═══
- *
- * `send_ai_message` é a única ação que fala com quem NUNCA escreveu: ela nasce
- * de um `lead.created` (formulário, campanha, importação) e abre a conversa.
- * Todos os outros caminhos da IA decidem sobre uma conversa que já existe e
- * passam pelo gate comum de elegibilidade; este não tem conversa para o gate
- * olhar, então a checagem é a das linhas 59-80 de `send-ai-message.ts` —
- * `decidirPreGoLiveDoCanalViaSupabase`, chamada ANTES da chamada paga ao modelo
- * e ANTES de `ensureConversation`.
- *
- * A guarda foi escrita certa e nasceu **sem rede**: medido em 2026-09-06, na
- * triagem do PR #599, apagar as duas dúzias de linhas inteiras deixava
- * `pnpm test:unit` em exit=0, 685 arquivos, 7439 casos verdes. O caminho que
- * mais dói se falhar aberto era o único sem teste que acendesse.
- *
- * ═══ O que se prova aqui, e por que assim ═══
- *
- * O dublê é o CLIENTE do banco, não a função de decisão: `numeroPodeTestar`,
- * `lerNumerosDeTeste` e `decidirPreGoLiveDoCanalViaSupabase` rodam de verdade,
- * sobre a `metadata` que a RPC 0218 grava. Dublar a decisão provaria só que
- * `send-ai-message.ts` chama uma função — o que um `void` satisfaz.
- *
- * `autorizarContatoParaIA` também roda de verdade, pelo mesmo motivo: o dano
- * de furar esta guarda não é só a mensagem que sai. É o `contacts` que fica
- * carimbado como elegível, e aí a IA passa a responder um número real enquanto
- * o operador acredita que o canal está fechado ao público — o cenário que o
- * cabeçalho de `lib/ai/elegibilidade/pre-go-live.ts` nomeia. Por isso o teste
- * observa a ESCRITA no banco, não a chamada da função.
- *
- * ═══ Sabotagem medida (previsão escrita ANTES de rodar, em ambos os casos) ═══
- *
- *   apagar a guarda inteira            → previsto 4 vermelhos, observado 4
- *   movê-la para DEPOIS do modelo      → previsto 3 vermelhos, observado 3
- *
- * A segunda é a que importa: uma guarda que decide certo e chega tarde já
- * gastou o token e é invisível para quem só compara o `status` devolvido. Os
- * três casos que continuam verdes nas duas sabotagens são os de anti-vacuidade
- * — sem eles, uma ação que nunca enviasse nada satisfaria o arquivo inteiro.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
@@ -49,9 +7,6 @@ const ensureConversation = vi.fn();
 const sendMessageHandler = vi.fn();
 const espacarEnvio = vi.fn();
 
-// A chamada PAGA ao modelo. Ela ser observável é metade do teste: a guarda
-// promete parar antes do gasto, e "parou antes" só se mede vendo o gasto não
-// acontecer.
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
   gerarAbordagemDeFormulario: (...args: unknown[]) => gerarAbordagemDeFormulario(...args),
 }));
@@ -64,9 +19,6 @@ vi.mock("@/lib/automation/start-conversation", () => ({
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => sendMessageHandler(...args),
 }));
-// O espaçamento anti-banimento dorme de verdade entre dois envios da mesma
-// sessão. Nada a provar aqui, e 1,2s por caso é o tipo de lentidão que faz
-// alguém marcar a suíte como flaky.
 vi.mock("@/lib/automation/throttle", () => ({
   espacarEnvio: (...args: unknown[]) => espacarEnvio(...args),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
@@ -101,10 +53,6 @@ function canalEmTeste(numeros: string[]): Record<string, unknown> {
   };
 }
 
-/**
- * Dublê do cliente admin. Registra toda ida ao banco para o teste poder afirmar
- * o que NÃO foi escrito — que é o que a guarda promete.
- */
 function bancoFalso(canal: { metadata?: unknown; existe?: boolean; erro?: string; origemObsoleta?: boolean }) {
   const idas: EscritaNoBanco[] = [];
   const from = (tabela: string) => {
@@ -213,9 +161,6 @@ describe("send_ai_message em canal no modo de teste — número FORA da lista", 
 
 describe("send_ai_message — quem PODE receber continua recebendo", () => {
   it("número cadastrado passa, mesmo cadastrado com o nono dígito e gravado sem ele", async () => {
-    // Anti-vacuidade: sem este caso, uma ação que nunca envia nada satisfaria o
-    // bloco acima inteiro. E o nono dígito é o caso real — o operador cadastra
-    // `+55 11 99999-8888` e o WhatsApp entrega o contato com 12 dígitos.
     const { cliente } = bancoFalso({ metadata: canalEmTeste([NUMERO_DE_TESTE]) });
 
     const r = await executar(cliente, "+551199998888");
@@ -250,9 +195,6 @@ describe("send_ai_message — quem PODE receber continua recebendo", () => {
   });
 
   it("allowlist LEGADO — sem `ai_gate_mode` — não vira modo de teste por engano", async () => {
-    // O canal que já existia antes desta entrega acorda com `{ai_gate:
-    // "allowlist"}` e nada mais. Lê-lo como pré-go-live calaria a automação de
-    // toda instalação que atualizasse.
     const { cliente } = bancoFalso({ metadata: { ai_gate: "allowlist" } });
 
     const r = await executar(cliente, "+5521988887777");

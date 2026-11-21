@@ -1,16 +1,3 @@
-/**
- * PROVA DE TELA — o rótulo da capacidade `crm_list_at_risk_leads` na tela em que
- * o dono do negócio decide se liga a capacidade no agente.
- *
- * Por que isto é prova e não formalidade: o passo 4 fez a capacidade passar a
- * listar TAMBÉM as demandas sem próximo passo. Se o rótulo continuasse dizendo
- * só "quem esfriou e está sem resposta", quem configura ligaria uma coisa
- * achando que ligou outra — invariante 5 (informação com propósito) na
- * superfície de configuração, que é onde a decisão acontece.
- *
- * Uso: `npx tsx tests/sonda-capacidade-radar-tela.ts`
- * Requer o app em produção na 3100 apontando para o Supabase LOCAL.
- */
 import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
 

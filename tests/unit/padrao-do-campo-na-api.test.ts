@@ -1,22 +1,3 @@
-/**
- * A MESMA RÉGUA NO SERVIDOR (#2730) — o cliente não é garantia.
- *
- * A issue pede a validação em TRÊS pontos; este arquivo mede o ponto 2, a API:
- * `POST/PATCH /api/v1/contacts` e `POST/PATCH /api/v1/leads` recusam o valor
- * fora do `padrao` do campo com 422, a frase de erro sendo a DO CAMPO
- * (`mensagem_padrao`) — nunca "valor inválido" — e nada é gravado.
- *
- * O que também está medido aqui:
- *
- *  - campo SEM `padrao` segue aceitando qualquer coisa (o de hoje, byte a
- *    byte) — é o que impede a régua nova de virar regressão silenciosa;
- *  - regex inválida configurada fecha com mensagem legível (422
- *    `custom_field_pattern_invalid`), não 500 e não "aceita tudo";
- *  - o espanhol do `Idioma` do contexto chega na resposta, pela MESMA chave do
- *    dicionário que a tela usa.
- *
- * O Supabase é de mentira; os handlers são os de verdade.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({
@@ -64,12 +45,6 @@ const CAMPO_IDADES = {
   mensagem_padrao: "Use só números separados por vírgula, ex.: 2,9",
 };
 
-/**
- * O MESMO campo, declarado do CONTATO (#2852). A ficha do contato só renderiza
- * campos `contato` (`camposPorEscopo(..., "contato")`), e a régua filtra igual:
- * um campo sem `escopo` é do NEGÓCIO, e julgar a ficha do contato por ele seria
- * cobrar formato de um campo que a tela nem mostra.
- */
 const CAMPO_IDADES_DO_CONTATO = { ...CAMPO_IDADES, escopo: "contato" };
 
 const ctx: HandlerCtx = {
@@ -398,14 +373,6 @@ describe("PATCH /api/v1/leads/{id} — a edição também", () => {
   });
 });
 
-// ─── O CR do #2814: julgar só o que MUDOU ───────────────────────────────────
-//
-// O que o mantenedor mediu: o `EditContactDialog` manda o `custom_fields`
-// INTEIRO no PATCH (o PATCH substitui o objeto) e os dois handlers julgavam
-// todas as chaves que chegavam. Resultado: trocar só o nome numa ficha cujo
-// campo `idades` está escondido por `mostrar_quando` — e com valor fora do
-// padrão já gravado — devolvia 422 por um campo que a pessoa não tocou.
-
 /** `tem_criancas` livre: é ele que manda no `mostrar_quando` de `idades`. */
 const CAMPO_TEM_CRIANCAS = { key: "tem_criancas", label: "Tem crianças", type: "text" };
 
@@ -450,9 +417,6 @@ describe("PATCH /api/v1/contacts/{id} — julga só o que mudou (#2814)", () => 
   });
 
   it("edição pela lista de contatos: o mapa que a tela nem renderizou não recusa", async () => {
-    // `ContactsTable` abre o diálogo SEM `customFieldDefs` (#2715): o cliente não
-    // barra nada e o mapa inteiro vai ao servidor. Sem o diff, o 422 vinha por um
-    // campo que nunca apareceu na tela.
     const { cliente, updates } = bancoDeContatos([CAMPO_IDADES_DO_CONTATO], {
       gravados: { idades: "dois" },
     });
@@ -532,9 +496,6 @@ describe("as duas réguas filtram por escopo (#2852)", () => {
   });
 
   it("organização com mais de um funil: o padrão do OUTRO funil não manda no contato", async () => {
-    // O contato é um só e aparece em todos os funis; mas o campo `idades` é do
-    // CONTATO no funil padrão e do NEGÓCIO no segundo funil. Só o primeiro pode
-    // julgar a ficha do contato — antes, o padrão do segundo recusava.
     const { cliente, updates } = bancoDeContatos([{ ...CAMPO_IDADES, escopo: "contato" }], {
       gravados: {},
       outrosFunis: [[CAMPO_IDADES_DO_NEGOCIO]],

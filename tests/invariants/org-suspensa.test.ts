@@ -2,37 +2,6 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { lastLine, sql, writeCountAs } from "./gov-helpers";
 
-/**
- * A SUSPENSÃO QUE SUSPENDE (migration 0501; spec cobrança do revendedor §2.1,
- * §3.1 e §12, invariantes 2 a 4).
- *
- * Antes: suspender só tirava a pessoa da tela. A rota fazia leitura, UPDATE e
- * `event_log` sem await em três passos soltos; nada parava jobs `pending` nem
- * mensagens `queued`; e `status` era gravável pelo PostgREST por qualquer
- * platform admin — `orgs_write_platform_admin` aceita `fn_is_platform_admin()`,
- * que ignora o scope, então um `support_readonly` reativava uma suspensa.
- *
- *   inv. 2 — status, tipo, campos de suspensão e `created_by` só mudam pelo
- *            servidor; INSERT de organização pela sessão é recusado;
- *   inv. 3 — com a org suspensa, o barramento e a LGPD continuam vivos;
- *   inv. 4 — fn_suspender/fn_reativar: anti-backlog, a administrativa
- *            prevalece, idempotência, evento na mesma transação, item
- *            `org_reativada` com a contagem, resíduo de `redacted` não quebra.
- *
- * Os casos com ⭐ são os que o banco de antes deixava passar.
- *
- * ⚠️ O gatilho e a RLS recusam com o MESMO SQLSTATE (42501). Por isso cada
- * recusa confere também a MENSAGEM do gatilho — sem ela, uma recusa de RLS
- * passaria por prova do gatilho.
- *
- * Desde a 0508 (#2078) o `support_readonly` não passa nem da RLS de escrita de
- * `organizations` (`fn_is_platform_admin_full()` exige `scope = 'full'`): o
- * UPDATE dele altera 0 linhas e o gatilho nem roda. No inv. 2 o ramo
- * `support_readonly` mede isso (0 linhas + estado intacto), e é o ramo `full`
- * — que passa da RLS — que mantém o gatilho coberto. O INSERT segue recusado
- * pelo gatilho nos dois ramos: o BEFORE INSERT roda antes do WITH CHECK.
- */
-
 const ORG_A = "c0de0496-0000-4000-8000-00000000000a"; // a que é suspensa
 const ORG_B = "c0de0496-0000-4000-8000-00000000000b"; // a vizinha, sempre ativa
 const ORG_C = "c0de0496-0000-4000-8000-00000000000c"; // alvo do inv. 2

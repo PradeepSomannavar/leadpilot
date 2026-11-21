@@ -1,51 +1,3 @@
-/**
- * #4318 — A PASSAGEM EXPLÍCITA ENTRE AGENTES VALE PELO TURNO SEGUINTE.
- *
- * ─── O defeito medido ────────────────────────────────────────────────────────
- *
- * Com roteador ativo e sticky ligado, `transferir-agente` (ação) e
- * `transfer_to_agent` (ferramenta) gravavam `active_ai_agent_id`/`active_intent`
- * e nada mais. No turno seguinte o classificador rodava de novo e a regra 2 de
- * `destinoDoVeredito` devolvia `reclassified` sempre que a intenção vinha
- * diferente da gravada com confiança >= `min_confidence` — ou seja, a primeira
- * mensagem do cliente que o classificador entendesse como outro assunto
- * desfazia a passagem que uma pessoa (ou o próprio agente) tinha pedido.
- *
- * ─── O que este arquivo mede, em dois (e três) turnos de verdade ─────────────
- *
- *  - turno 1: a passagem explícita, pela AÇÃO de produção
- *    (`transferirAgenteDaConversa`), grava agente, intenção e a marca da
- *    passagem (`active_agent_transfer_at`, no mesmo instante de
- *    `active_agent_set_at`);
- *  - turno 2: mensagem do cliente que o classificador entende como OUTRO
- *    assunto, com confiança alta — quem atende é o agente PASSADO, e não o que
- *    o classificador apontou;
- *  - turno 3, depois de o agente passado atender (o turno reescreve
- *    `active_agent_set_at`, que consome a marca): o classificador volta a
- *    mandar. O roteador não vira inerte.
- *
- * As bordas que a issue nomeia, cada uma com o seu caso: conversa ARQUIVADA
- * (nada no turno lê `status` — a passagem sobrevive), agente de destino
- * DESATIVADO (saiu de `router.members`, então não há passagem a segurar: vale a
- * régua normal) e veredito de confiança BAIXA (já era sticky pela regra 2 — a
- * passagem não é o que segura, e o teste afirma isso pelo log).
- *
- * ─── O harness ───────────────────────────────────────────────────────────────
- *
- * Banco fingido com o estado da conversa e as três consultas que o caminho faz
- * (leitura do sticky, UPDATE da passagem e leitura do turno), com relógio
- * próprio: `now()` é determinístico e a cada escrita avança um segundo. É o que
- * permite afirmar a IGUALDADE dos dois carimbos (passagem pendente) e a
- * divergência deles depois do turno (passagem consumida) sem depender do relógio
- * de parede.
- *
- * O passo que CONSOME a marca é o UPDATE de aderência de `inbound-turn.ts`, que
- * não roda aqui (o harness resolve o turno, não o turno inteiro). Ele entra como
- * `persistirStickyDoTurno` — com o MESMO SQL de produção — e o arquivo confere
- * por leitura da fonte que aquele SQL continua lá: se alguém parar de reescrever
- * `active_agent_set_at` no turno, a passagem nunca seria consumida e o roteador
- * ficaria inerte; a cerca de fonte acusa.
- */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -140,11 +92,6 @@ interface Conversa {
   active_agent_transfer_at: string | null;
 }
 
-/**
- * O banco fingido: o estado da conversa, as mensagens e as decisões de
- * roteamento. `agora()` avança um segundo por escrita — o relógio determinístico
- * que deixa medir "os dois carimbos são o MESMO instante" (passagem pendente).
- */
 function bancoFingido(opcoes: { status?: string } = {}) {
   let relogio = Date.UTC(2026, 10, 12, 13, 0, 0);
   const agora = () => {
@@ -207,12 +154,6 @@ function bancoFingido(opcoes: { status?: string } = {}) {
     }),
   } as unknown as pg.Pool;
 
-  /**
-   * O passo que o TURNO REAL faz logo depois de resolver (`inbound-turn.ts`):
-   * grava o agente e a intenção escolhidos e reescreve `active_agent_set_at`.
-   * É o que consome a marca da passagem — o mesmo SQL de produção, conferido
-   * pela cerca de fonte abaixo.
-   */
   const persistirStickyDoTurno = async (agentId: string, intentName: string | null) => {
     await pool.query(
       `update conversations

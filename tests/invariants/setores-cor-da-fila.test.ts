@@ -4,18 +4,6 @@ import { Pool } from "pg";
 import { corDaFilaSchema } from "@/lib/schemas/routing";
 import { seedGov, GOV_ORG as org } from "./gov-helpers";
 
-/**
- * #3876 (F3) — a COR da fila no BANCO (migration 9084).
- *
- * O Zod recusa a cor inválida na borda; o CHECK é a segunda porta e a única que
- * vale para quem escreve fora da rota (script, psql, restauração). Este arquivo
- * prova o que o banco segura, sem passar por rota nenhuma:
- *
- *   - `#rrggbb` entra, em maiúscula e em minúscula;
- *   - `null` entra (fila sem cor é o estado de hoje, não erro);
- *   - fora do formato é `23514` (check_violation) — e o teste diz QUAL forma
- *     cada tentativa tinha, senão "recusou" não distingue a coluna do resto.
- */
 const pool = new Pool({
   // A senha do container efêmero vem do `scripts/test-db.sh`
   // (`POSTGRES_PASSWORD`); o default é o dela. A porta é a que o Docker alocou.
@@ -97,14 +85,6 @@ describe("cor da fila (9084)", () => {
     expect(porId.get(semCor)).toBeNull();
   });
 
-  /**
-   * CONCORDÂNCIA entre as duas réguas — a de TypeScript (`corDaFilaSchema`) e a
-   * do banco (o CHECK). As duas são escritas à mão, com listas de grafias
-   * diferentes por natureza (regex contra constraint), e é exatamente assim que
-   * elas divergem sem ninguém ver: o Zod aceita, o banco recusa, e o erro só
-   * aparece com dado real. Aqui a matriz é UMA, e cada grafia tem de dar o MESMO
-   * veredito dos dois lados. A falha diz qual texto divergiu.
-   */
   it("Zod e CHECK concordam, grafia por grafia", async () => {
     const matriz: Array<string | null> = [
       "#00655a",

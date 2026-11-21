@@ -3,53 +3,6 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * O PONTO DE EXTENSÃO DO CADDY — publicar OUTRO serviço no mesmo VPS sem editar
- * o Caddyfile versionado (#2724).
- *
- * ─── O defeito que esta cerca fecha ────────────────────────────────────────
- *
- * O `Caddyfile` entra no contêiner por bind mount de UM ARQUIVO, e o
- * `update.sh` troca de versão com `git checkout <tag>`. Quem quer publicar uma
- * wiki, um n8n ou uma landing page no mesmo VPS precisava editar o Caddyfile —
- * e com o arquivo alterado a atualização para em "parece haver mudanças locais
- * que divergem". Quem atualiza pela tela do CRM nem vê o motivo: a atualização
- * simplesmente trava. As alternativas eram trocar o proxy inteiro (NPM ou
- * Traefik) ou contratar outro servidor, todas desproporcionais para "só quero
- * um subdomínio a mais".
- *
- * A solução é soltar um arquivo próprio em `caddy-sites/` — pasta que o compose
- * monta em `/etc/caddy/sites` — e deixar o `import /etc/caddy/sites/*.caddy` no
- * final dos DOIS Caddyfiles publicar aquele serviço. Ninguém toca em arquivo
- * versionado, então nada trava a atualização.
- *
- * ─── Por que medir, em vez de só ter escrito ───────────────────────────────
- *
- * Três maneiras de isto ficar certo no papel e quebrado na VPS, cada uma em
- * silêncio. As três foram medidas no `caddy:2-alpine`, não deduzidas:
- *
- *  1. `import` DENTRO de um bloco `{...}` não declara site novo: o arquivo do
- *     operador é interpretado como diretiva no meio do site principal e o
- *     adaptador recusa (`unrecognized directive: base.exemplo.com.br`) — o
- *     proxy inteiro deixa de subir. Indentação não decide nada no Caddyfile,
- *     só a chave decide, por isso a régua abaixo mede PROFUNDIDADE de bloco e
- *     não a coluna em que o `import` foi escrito.
- *  2. `import` e `volumes:` do compose apontando para pastas DIFERENTES: o glob
- *     não acha nada, o Caddy só avisa `No files matching import glob pattern` e
- *     o `caddy validate` continua com exit 0 — a configuração adaptada sai
- *     IDÊNTICA à de antes, byte a byte (medido: 865 = 865). O operador solta o
- *     arquivo, o subdomínio não responde e ninguém explica. É por isso que o
- *     alvo do bind mount é a fonte da verdade da asserção de acoplamento.
- *  3. `caddy-sites/` versionado inteiro: o operador escreve no placeholder, o
- *     `git checkout` da atualização recusa o arquivo local e a trava que esta
- *     issue veio matar volta exatamente igual, por outro caminho.
- *
- * E a outra metade do critério: depois da mudança, a configuração que já
- * existia tem de adaptar para o MESMO JSON de antes (medido contra o
- * `origin/main`) — o CRM continua publicado, com as mesmas rotas e as mesmas
- * proteções.
- */
-
 const RAIZ = process.cwd();
 
 /** Onde o Caddy, DENTRO do contêiner, procura os arquivos do operador. */
@@ -61,11 +14,6 @@ const PASTA_LOCAL = "./caddy-sites";
 /** O placeholder versionado: mantém a pasta no clone e o glob preenchido. */
 const PLACEHOLDER = "caddy-sites/README.caddy";
 
-/**
- * As duas variantes do critério. `docker-compose.prod.yml` é a base das duas
- * (`_common.sh: COMPOSE="docker-compose.prod.yml"`); a single-server entra como
- * override em cima dele.
- */
 const VARIANTES = [
   { caddy: "Caddyfile", compose: "docker-compose.prod.yml" },
   { caddy: "Caddyfile.single-server", compose: "docker-compose.single-server.yml" },
@@ -79,13 +27,6 @@ function existe(rel: string): boolean {
   return fs.existsSync(path.join(RAIZ, rel));
 }
 
-/**
- * Onde o `import` está — e em que profundidade de bloco.
- *
- * Profundidade, e não indentação: no Caddyfile o que fecha escopo é a chave,
- * não a coluna. Um `import` a zero espaços dentro do `{$DOMAIN} { ... }` também
- * estaria errado, e um `import` indentado no nível de topo funciona (medido).
- */
 function medirImporte(texto: string): { numero: number; profundidade: number; ultimaApp: number; quantos: number } {
   let profundidade = 0;
   let ultimaApp = -1;
@@ -96,9 +37,6 @@ function medirImporte(texto: string): { numero: number; profundidade: number; ul
   for (let i = 0; i < linhas.length; i++) {
     const linha = linhas[i]!;
     const conteudo = linha.trim();
-    // Linha de comentário não abre nem fecha bloco — e não pode passar por
-    // import. Nos dois Caddyfiles não há chave dentro de comentário (medido),
-    // então fora isto o cotejo de chaves é exato.
     if (conteudo.startsWith("#")) continue;
     if (/^import\s+\S*\/sites\/\*\.caddy$/.test(conteudo)) {
       quantos += 1;
@@ -111,11 +49,6 @@ function medirImporte(texto: string): { numero: number; profundidade: number; ul
   return achado ?? { numero: -1, profundidade: 0, ultimaApp, quantos: 0 };
 }
 
-/**
- * O bloco de UM serviço do compose. Não é parser de YAML: é o suficiente para
- * perguntar "este serviço declara X?", no molde de
- * `tests/unit/portas-do-compose.test.ts`.
- */
 function blocoDoServico(yaml: string, nome: string): string {
   const linhas = yaml.split("\n");
   const saida: string[] = [];
@@ -138,10 +71,6 @@ function blocoDoServico(yaml: string, nome: string): string {
 
 describe("o ponto de extensão do Caddy (#2724)", () => {
   it("a sonda enxerga os quatro arquivos — sem isto nada abaixo mede nada", () => {
-    // GUARDA DE VAZUIDADE. Um caminho errado devolveria string vazia e as
-    // asserções de presença reprovariam, mas as de "não pode conter" passariam
-    // como se estivessem vigiando. Por isso o controle positivo: o texto que
-    // SABEMOS existir tem de ser achado, com o mesmo leitor dos casos abaixo.
     for (const v of VARIANTES) {
       expect(existe(v.caddy), `${v.caddy} não existe`).toBe(true);
       expect(existe(v.compose), `${v.compose} não existe`).toBe(true);
@@ -181,10 +110,6 @@ describe("o ponto de extensão do Caddy (#2724)", () => {
   });
 
   it.each(VARIANTES)("o import do $caddy aponta para o MESMO alvo do bind mount do $compose", (v) => {
-    // O acoplamento que a falha nº 2 do cabeçalho abre: dois caminhos que
-    // precisam coincidir, escritos em DOIS arquivos diferentes. Se divergirem o
-    // Caddy valida igual (exit 0), só avisa no log, e o operador fica sem
-    // subdomínio e sem explicação. A fonte da verdade é o mount.
     const bloco = blocoDoServico(ler(v.compose), "caddy");
     const mount = `${PASTA_LOCAL}:${ALVO_NO_CONTAINER}:ro`;
 
@@ -204,10 +129,6 @@ describe("o ponto de extensão do Caddy (#2724)", () => {
   });
 
   it("o .gitignore deixa o operador escrever sem virar trava de atualização", () => {
-    // A regra 3 do cabeçalho. Ignorar o diretório inteiro é o que impede o
-    // `git checkout <tag>` do update.sh de recusar a atualização por causa de
-    // um arquivo do operador — que é o MESMO sintoma da issue, pelo mesmo
-    // caminho de antes.
     const gitignore = ler(".gitignore");
 
     expect(
@@ -244,10 +165,6 @@ describe("o ponto de extensão do Caddy (#2724)", () => {
   });
 
   it.each(VARIANTES)("o caddy do $compose entra na rede própria dos serviços extras", (v) => {
-    // O serviço extra é de terceiro (wiki, n8n). Ele entra na `caddy-sites`,
-    // que só tem o Caddy, e não na `internal`, que é a dos serviços do CRM.
-    // Sem o Caddy nesta rede, o nome do serviço extra não resolve no proxy.
-    // Só a declaração de rede conta: o volume `./caddy-sites:` também cita o nome.
     expect(
       blocoDoServico(ler(v.compose), "caddy"),
       `${v.compose}: o serviço caddy não está na rede caddy-sites`,
@@ -274,10 +191,6 @@ describe("o ponto de extensão do Caddy (#2724)", () => {
   });
 
   it.each(VARIANTES)("a configuração que já existia continua de pé no $caddy", (v) => {
-    // A outra metade do critério: acrescentar não pode mudar o resultado do que
-    // já estava publicado. O que segue é o contrato de borda do produto, medido
-    // também por tests/shell/single-server-installer.test.sh (as seis prefixos
-    // do Supabase, o Studio fora) e por tests/unit/portas-do-compose.test.ts.
     const texto = ler(v.caddy);
     expect(texto, "o site principal sumiu").toContain("{$DOMAIN} {");
     expect(texto, "o gzip sumiu").toContain("encode gzip");

@@ -1,11 +1,3 @@
-/**
- * A ida do OAuth do Google: quem pode conectar, e o que a pessoa vê quando não dá.
- *
- * O que estes casos prendem é o CONTRATO DE NAVEGADOR: este endereço é aberto
- * por um clique, então nenhum desfecho pode ser JSON. Um erro em JSON deixa o
- * operador olhando para um objeto — e o defeito nem parece defeito, parece a
- * tela ter sumido.
- */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -16,9 +8,6 @@ import type { ActiveOrg, AuthUser } from "@/lib/auth/types";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined), isServiceRoleConfigured: vi.fn(() => true) }));
-// O contrato da rota é testado contra as variáveis passadas ao cenário. Sem
-// dublê, uma credencial salva no banco da máquina de quem roda a suíte vence o
-// ambiente e torna os casos "sem chave" dependentes do estado local.
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({
@@ -41,9 +30,6 @@ const usuario: AuthUser = {
   avatar_url: null,
   is_platform_admin: false,
   idioma: "en" as const,
-  // `organizations` é obrigatório em `AuthUser` e o dublê não o tinha — o
-  // typecheck da árvore integrada pegou, o vitest não pegaria nunca: esbuild
-  // apaga tipo sem conferir. É o motivo de `pnpm typecheck` não ser opcional.
   organizations: [{ organization_id: ORG, organization_name: "Clínica", role: "agent" }],
 };
 const orgAtiva: ActiveOrg = { orgId: ORG, name: "Clínica", role: "agent" };
@@ -87,16 +73,8 @@ describe("GET /api/v1/agenda/google/connect", () => {
     const destino = new URL(res.headers.get("location") ?? "");
     expect(destino.origin + destino.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
     expect(destino.searchParams.get("access_type")).toBe("offline");
-    // Os dois de uma vez: `consent` garante o refresh_token na reconexão e
-    // `select_account` mantém o seletor de contas de pé — sem ele o Google
-    // autoriza direto a conta do `login_hint`, e quem tem a agenda num e-mail
-    // diferente do login do CRM não tem como conectá-la (issue #929).
     expect(destino.searchParams.get("prompt")?.split(" ").sort()).toEqual(["consent", "select_account"]);
     expect(destino.searchParams.get("state")).toBeTruthy();
-    // Sugerir a conta evita autorizar com a conta pessoal que já estava logada
-    // no navegador e ver a agenda errada aparecer no CRM — e sugerir não fecha a
-    // porta: o seletor do Google continua sendo oferecido (assert acima), então
-    // quem tem a agenda noutro e-mail escolhe a dele ali.
     expect(destino.searchParams.get("login_hint")).toBe("ana@clinica.com.br");
   });
 
@@ -108,9 +86,6 @@ describe("GET /api/v1/agenda/google/connect", () => {
   });
 
   it("o `state` carrega a PESSOA, não só a organização", async () => {
-    // A agenda do Google é por pessoa (`unique (organization_id, user_id, …)`).
-    // Sem o user_id assinado no state, o callback teria de adivinhar de quem é
-    // a agenda que acabou de ser autorizada.
     const { GET } = await rotaComEnv(CONFIGURADO);
     const res = await GET(pedido());
     const state = new URL(res.headers.get("location") ?? "").searchParams.get("state") ?? "";
@@ -138,9 +113,6 @@ describe("GET /api/v1/agenda/google/connect", () => {
   });
 
   it("segredo de assinatura curto RECUSA, e a recusa é auditada", async () => {
-    // Com chave fraca o retorno do Google não seria verificável, e numa
-    // instalação com mais de uma réplica o state de um processo não validaria no
-    // outro — o sintoma seria "conectei e deu erro", intermitente e sem rastro.
     const { GET } = await rotaComEnv({ ...CONFIGURADO, INTERNAL_SECRET: "curto" });
     const res = await GET(pedido());
     expect(res.headers.get("location")).toBe("https://crm.exemplo/app/agenda?erro=segredo_indisponivel");

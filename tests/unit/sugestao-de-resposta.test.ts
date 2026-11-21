@@ -10,25 +10,6 @@ import {
   sugestaoParaMostrar,
 } from "@/lib/agent-engine/agent/sugestao-de-resposta";
 
-/**
- * Os dois defeitos medidos em produção em 2026-09-12, na tela de atendimento.
- *
- * **1. A sugestão rejeitada não saía da tela.** O painel mostrava a mais recente
- * sem olhar o estado. Rejeitar não fecha nada, e não há botão de fechar no
- * componente — então o texto morto ficava ali. Quando a geração seguinte também
- * falhava, a tela travava naquele estado, sem saída.
- *
- * **2. O erro não dizia nada, e o identificador não levava a lugar nenhum.** A
- * rota fazia `} catch {`, sem nome: a causa era descartada, três situações
- * diferentes viravam a mesma frase, e nada era registrado — mas a tela exibia o
- * identificador da requisição, o que faz a mensagem parecer rastreável.
- *
- * Os dois casos cobrem o CAMINHO DO ERRO, que é o que paga: a sugestão que some
- * e a causa que aparece. Cada regra tem também o seu controle no sentido oposto,
- * porque uma função que devolvesse SEMPRE `undefined` (ou sempre o genérico)
- * passaria por metade destes casos sem conservar nada.
- */
-
 type Sugestao = { id: string; status: string };
 const s = (status: string, id = "d1"): Sugestao => ({ id, status });
 
@@ -62,9 +43,6 @@ describe("qual sugestão o painel mostra", () => {
   });
 
   it("⛔ NÃO ressuscita uma sugestão antiga quando a atual é rejeitada", () => {
-    // A correção ingênua — procurar na lista a primeira que ainda sirva — faria
-    // um texto que o atendente acabou de rejeitar voltar sozinho para a tela,
-    // vindo de uma sugestão anterior. Olha só a mais recente, de propósito.
     expect(sugestaoParaMostrar([s("dismissed", "novo"), s("pending", "velho")])).toBeUndefined();
   });
 
@@ -89,9 +67,6 @@ describe("o que a tela diz quando a geração falha", () => {
   });
 
   it("causa desconhecida NÃO finge saber, e promete o registro", () => {
-    // A frase antiga mandava "conferir a publicação e a configuração do agente"
-    // mesmo quando o problema era o provedor de IA fora do ar. Mandar a pessoa
-    // mexer na configuração certa é pior que admitir que não se sabe.
     const m = motivoDaFalha(new Error("timeout do provedor"));
     expect(m.codigo).toBe("reply_unavailable");
     expect(m.acionavel).toBe(false);
@@ -127,9 +102,6 @@ describe("a rota não volta a engolir a causa", () => {
   const fonte = fs.readFileSync(ROTA, "utf8");
 
   it("⛔ nenhum `catch` sem nome — foi ele que descartou a causa", () => {
-    // A cerca é por forma porque o defeito é de forma: `} catch {` compila,
-    // passa no lint, passa no typecheck e passa na suíte. Só um leitor humano
-    // percebia — e por meses ninguém percebeu.
     expect(/catch\s*\{/.test(fonte), "há um `catch {` sem nome nesta rota").toBe(false);
   });
 
@@ -144,17 +116,6 @@ describe("a rota não volta a engolir a causa", () => {
   });
 });
 
-/**
- * A TERCEIRA REGRA (issue #2975): o CÓDIGO do veto vira a frase de quem opera.
- *
- * O rascunho guarda só o código do primeiro impedimento
- * (`ai_reply_drafts.error_code`), e o painel mostrava a MESMA frase genérica
- * para todos os vetos — de "o contato está descadastrado" a "a janela de 24h
- * fechou". Esta suíte varre o CATÁLOGO inteiro (exportado pelo módulo, para que
- * um `case` novo sem par aqui deixe de ser silencioso) e cobra o lado oposto:
- * código desconhecido ou ausente devolve `null`, que é o que mantém o texto
- * genérico na tela.
- */
 describe("o código do veto vira a causa em linguagem de quem opera", () => {
   it("todo código conhecido tem causa própria, com ação avaliada", () => {
     for (const codigo of CODIGOS_DE_VETO_CONHECIDOS) {
@@ -166,21 +127,6 @@ describe("o código do veto vira a causa em linguagem de quem opera", () => {
     }
   });
 
-  /**
-   * `causa` vai no aviso de versão barrada (doc 234), sobre uma sugestão que
-   * está sendo OFERECIDA: frase curta, sem instrução e sem ponto (a moldura põe
-   * o seu). Quem não barra versão nenhuma não tem causa — um veto novo sem ela
-   * sumiria do aviso em silêncio, por isso a lista dos sem-causa é fechada.
-   */
-
-  /**
-   * A CONFERÊNCIA DE AFIRMAÇÃO DE FATO (#2231) tem duas causas que se parecem
-   * e não são a mesma: o material CONTRADIZ o que a resposta dizia, ou o
-   * material simplesmente não apoia. Quem atende age igual nos dois casos, mas
-   * a frase não pode ser a mesma — e, até aqui, nenhum teste comparava as duas.
-   * Medido: invertendo os dois corpos em `motivoDoVeto`, os 24 casos da base
-   * seguiam verdes.
-   */
   it("⛔ a afirmação CONTRADITA e a SEM APOIO não podem trocar de frase", () => {
     const contradita = motivoDoVeto("factual_claim_contradicted")!;
     const semApoio = motivoDoVeto("factual_claim_unsupported")!;
@@ -198,11 +144,6 @@ describe("o código do veto vira a causa em linguagem de quem opera", () => {
   });
 
   it("generation_failed abre pela falha de geração e não culpa provedor nem chave", () => {
-    // Quem grava `generation_failed` é o catch de `reply-drafts.ts`: a prévia ou o
-    // LLM lançou, ou `getLeadContext` não montou o contexto. Contato bloqueado ou
-    // anonimizado é recusado ANTES, por `fn_reply_begin` (rota 422
-    // `reply_context_unavailable`, sem rascunho gravado) — por isso a frase não o
-    // nomeia como causa. E não manda conferir a chave: o motivo real fica no log.
     const texto = motivoDoVeto("generation_failed")!.texto;
     expect(texto).not.toMatch(/provedor|chave|tempo esgotado/i);
     expect(texto).toMatch(/^Suggestion generation failed, or the conversation context could not be assembled\./);
@@ -210,21 +151,11 @@ describe("o código do veto vira a causa em linguagem de quem opera", () => {
   });
 
   it("⛔ 'o agente terminou sem propor resposta' (no_candidate) não vira erro de configuração", () => {
-    // Caso real: a abordagem recebeu a saudação automática do WhatsApp Business,
-    // e o agente, certo, não respondeu. O painel dizia "Confira a configuração do
-    // agente" — fazendo uma decisão correta parecer defeito. Mas no_candidate
-    // também nasce de parada (texto solto, truncamento, passos esgotados), então
-    // o texto não pode afirmar a decisão: oferece gerar de novo.
     const motivo = motivoDoVeto("no_candidate")!;
     expect(motivo.acionavel).toBe(true);
     expect(motivo.texto).toMatch(/it finished without proposing a reply and without any obstacle along the way\./);
     expect(motivo.texto).toMatch(/If you expected one, generate it again; otherwise, there's nothing to send\./);
     expect(motivo.texto).not.toMatch(/configura|falhou|erro/i);
-    // O código é contrato do motor: é o impedimento que a prévia grava quando o
-    // agente não propôs resposta. Ele deixou de nascer no closure do turno
-    // (#3093): a decisão do desfecho saiu para o módulo puro
-    // `desfecho-da-previa.ts`, e é lá que o nome passa a valer. O motor continua
-    // sendo quem pergunta — sem a chamada, o código não chega à prévia.
     const motor = fs.readFileSync(
       path.join(__dirname, "../../lib/agent-engine/agent/inbound-turn.ts"),
       "utf8",

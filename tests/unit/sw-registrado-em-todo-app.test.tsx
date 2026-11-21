@@ -1,11 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * O SW nasce em toda tela do app, e não só depois de a pessoa permitir os
- * avisos: é ele que responde a página neutra quando a navegação cai sem rede,
- * e é a primeira abertura do app depois de um deploy que troca o SW antigo.
- */
 const registrar = vi.hoisted(() => vi.fn().mockResolvedValue(null));
 vi.mock("@/lib/notifications/service_worker", () => ({ ensureNotifyServiceWorker: registrar }));
 vi.mock("@/components/shell/Sidebar", () => ({ Sidebar: () => null }));

@@ -1,55 +1,3 @@
-/**
- * D8 DA ADR-0002 — AS VARREDURAS DE RLS, `security definer` E CASCATA DE LGPD
- * RODAM TAMBÉM COM OS MÓDULOS INSTALADOS.
- *
- * ─── O que a ADR decide e este arquivo mede ───────────────────────────────────────────────────
- * "Varreduras de RLS, `security definer` e cascata de LGPD rodam também sobre um banco de teste
- * com os módulos instalados, para que tabela provisionada não fique fora delas."
- * (ADR-0002, D8 — a terceira alínea, a que a issue #1902 deixa em aberto)
- *
- * ─── O buraco, medido ──────────────────────────────────────────────────────────────────────────
- * Cada arquivo de `tests/invariants/**` recebe um clone do MOLDE pelo setupFile
- * (`tests/db/banco-limpo-por-arquivo.ts`): baseline aplicado, módulo NENHUM instalado. E nenhum
- * dos três irmãos chama uma provisionadora. No estado em que eles rodam:
- *
- *   - `rls-completude-varredura.test.ts` percorre as tabelas COM `organization_id` que EXISTEM —
- *     `honorarios_contratos`/`honorarios_parcelas` não existem ali, então não passam nem pela
- *     régua de "RLS ligada" nem pela de "prova comportamental";
- *   - `hardening-definer-varredura.test.ts` percorre `pg_proc` — função criada NO ATO de
- *     provisionar não existe quando o irmão roda;
- *   - `lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` percorre FK para `contacts` × coluna de
- *     dado pessoal — mesma cegueira, e a cobertura dele ainda não aceita o registro 0485
- *     (`modulo_secoes_lgpd`), que é justamente por onde uma tabela de módulo fica alcançada.
- *
- * O verde desses três, hoje, é verde em banco sem módulo: instrumento vivo que não viu o alvo.
- *
- * ─── O que este arquivo faz ───────────────────────────────────────────────────────────────────
- * Provisiona TODA `fn_*_provisionar()` do catálogo no banco do arquivo (provisão de verdade,
- * como o irmão `lgpd-modulo-nao-declarado.test.ts`) e roda os MESMOS probes dos três irmãos —
- * queries copiadas literalmente — por cima desse estado, com a régua de MÓDULO acrescentada onde
- * a de núcleo não alcança:
- *
- *   1. **RLS.** A régua "toda tabela com `organization_id` tem RLS ligada" (a do irmão, sem
- *      lista nenhuma) roda de ponta a ponta com módulo instalado; a de PROVA COMPORTEMENTAL
- *      cobre as tabelas de módulo com entrada própria, apontando o arquivo que prova e
- *      recusando entrada órfã — o equivalente de `PROVA_PROPRIA`, que é lista do irmão e não
- *      admite linha nova sem mexer em arquivo congelado. E a prova comportamental roda AQUI:
- *      membro da organização A lê zero linhas da organização B por JWT em toda tabela de módulo.
- *   2. **security definer.** A regra "nenhuma definer de `public` é executável por `anon`"
- *      (vazia no irmão, continua vazia aqui) roda com módulo instalado; e a função que a
- *      provisionadora CRIA no provisionar nasce fechada para `anon` e `authenticated` — sem
- *      provisionar, ela não existe para varredura nenhuma, que é o alvo desta alínea.
- *   3. **cascata de LGPD.** O escopo do irmão (FK × dado pessoal) alcança a tabela de módulo, e
- *      a cobertura dela aceita o registro em `modulo_secoes_lgpd` — o mecanismo da D8, provado
- *      aqui ponta a ponta: declarada a seção, a mesma anonimização redige a coluna.
- *
- * ─── O módulo de MENTIRA deste arquivo ────────────────────────────────────────────────────────
- * O conjunto real (só honorários) nasce verde — ele não tem FK para `contacts`, não tem coluna
- * de dado pessoal e nasce com RLS ligada. Green sem consumidor é instrumento cego, então cada
- * grupo tem a sua sonda: uma provisionadora `sonda_*` que viola UMA regra, contada como 1/1, e
- * some no `afterEach`. A limpeza apaga também as linhas de `modulo_secoes_lgpd` das sondas — sem
- * isso a sabotagem do grupo de LGPD fica verde pelo registro deixado pelo caso anterior.
- */
 import { existsSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -65,11 +13,6 @@ function linhas(consulta: string): string[] {
     .filter((l) => l !== "");
 }
 
-/**
- * Booleano como o `psql` devolve SEM cast: `t`/`f`. Com `::text` vem `true`/`false` — os dois
- * formatos passam por aqui, porque `has_table_privilege` sem cast devolve `t` e uma comparação
- * com "true" transformaria toda recusa em falso verde.
- */
 function booleano(resultado: string): boolean {
   const t = resultado.trim().toLowerCase();
   return t === "t" || t === "true";
@@ -120,10 +63,6 @@ function executarProvisionadora(nome: string): Provisionamento {
   };
 }
 
-/**
- * Cria uma provisionadora de MENTIRA na forma que a D4 exige (sem parâmetro, `security definer`,
- * `execute` só de `service_role`) e chama — é `provisionar` + medição em um passo.
- */
 function provisionarSonda(modulo: string, corpo: string): Provisionamento {
   const nome = `fn_${modulo}_provisionar`;
   sql(`
@@ -146,13 +85,6 @@ beforeAll(() => {
   TABELAS_DE_MODULO = PROVISIONAMENTOS.flatMap((p) => p.tabelas);
 });
 
-/**
- * PROVA COMPORTEMENTAL das tabelas de módulo — o que `PROVA_PROPRIA` é para o irmão de RLS,
- * aqui declarado porque aquela lista mora em arquivo congelado e não abre linha nova.
- *
- * O formato é `<arquivo> + razão`; a razão precisa de ≥ 40 caracteres (a régua da casa) e o
- * arquivo tem de EXISTIR: exceção que aponta para teste que sumiu não prova nada.
- */
 const PROVA_DE_MODULO: Record<string, { readonly arquivo: string; readonly razao: string }> = {
   email_cadences: {
     arquivo: "tests/invariants/cadencias-consentimento-isolamento.test.ts",
@@ -211,10 +143,6 @@ const PROVA_DE_MODULO: Record<string, { readonly arquivo: string; readonly razao
       "vínculos recusa contato, tipo, profissional e compromisso de outra organização mesmo " +
       "na escrita do servidor.",
   },
-  // #1907 — as cinco tabelas da comanda, que nascem em `fn_financeiro_provisionar()`
-  // (ADR-0002 D2/D3). A prova comportamental é a MESMA da lista de leitura
-  // org-scoped de `rls-isolation.test.ts`: linha REAL semeada por organização e
-  // contagem cross-org — o vizinho vê zero —, percorrida no `for` daquele arquivo.
   sales: {
     arquivo: "tests/invariants/rls-isolation.test.ts",
     razao:
@@ -269,11 +197,6 @@ interface EstadoRls {
   readonly anonAlcanca: boolean;
 }
 
-/**
- * Toda tabela BASE de `public` com `organization_id`, com RLS e com o alcance de `anon`.
- * A query é a do irmão acrescida da coluna de privilégio — que é o `estadoDas` do molde da
- * provisionadora, a mesma grandeza medida por dois arquivos diferentes.
- */
 function inventarioRls(): EstadoRls[] {
   const out = sql(`
     select c.relname
@@ -380,13 +303,6 @@ function inventarioDefiner(): Definer[] {
     });
 }
 
-/**
- * Função NOVA (nasceu no provisionar) que ficou exposta.
- *
- * A régua de módulo é mais estrita que a do irmão e de propósito: uma função que a
- * provisionadora cria não tem call site nenhum ainda, então `anon` e `authenticated` com
- * EXECUTE são superfície morta que a D4 não aceita — só `service_role` instala módulo.
- */
 function funcoesNovasExpostas(assinaturas: readonly string[]): { assinatura: string; motivo: string }[] {
   const v: { assinatura: string; motivo: string }[] = [];
   for (const assinatura of assinaturas) {
@@ -454,14 +370,6 @@ function autorizaPorAllowlist(allowlist: Record<string, string>, chave: string):
   return typeof motivo === "string" && motivo.trim().length >= 60;
 }
 
-/**
- * As tabelas de UM provisionamento que estão no escopo da cascata e não estão cobertas.
- *
- * Cobertura = passo no corpo da cascata (o núcleo) OU seção declarada em
- * `modulo_secoes_lgpd` (o mecanismo da D8, migration 0485) OU allowlist com motivo. É esta
- * terceira leitura que o irmão não tem: ele roda sem módulo instalado, então nunca viu uma
- * tabela de módulo no escopo dele.
- */
 function violacoesLgpd(
   p: { readonly modulo: string; readonly tabelas: readonly string[] },
   allowlist: Record<string, string> = {},
@@ -512,11 +420,6 @@ begin
   as $f$ begin perform 1; end $f$;
 end`;
 
-/**
- * Cria uma `security definer` com o par de revoke que se copia de função antiga
- * (`from public, anon`) e esquece `authenticated` — que fica com o EXECUTE direto do
- * `alter default privileges` do baseline. A regra de anon não a vê; só a de módulo.
- */
 const CORPO_COM_FUNCAO_REVOGADA_SO_DE_ANON = `
 begin
   create or replace function public.fn_sonda_meio_fechada()
@@ -537,13 +440,6 @@ begin
   perform public.fn_proteger_modulo_provisionado();
 end`;
 
-/**
- * Faxina de cada caso.
- *
- * ⚠️ O `delete from modulo_secoes_lgpd` não é enfeite: a sabotagem de LGPD declara a seção num
- * caso e a retira no outro; sem apagar o registro aqui, o caso seguinte lê o que o anterior
- * deixou e a sabotagem fica VERDE pelo resíduo — a armadilha medida nesta sessão.
- */
 function limparSondas(): void {
   sql(`
     do $limpa$
@@ -719,16 +615,10 @@ describe("D8 — as varreduras de RLS, security definer e cascata de LGPD com os
         "SECURITY DEFINER executável pela anon key com o módulo instalado",
       ).toEqual([]);
 
-      // E o inventário ENXERGA a provisionadora do módulo — sem isso o verde acima seria cego.
-      // `oid::regprocedure::text` omite o schema que está no `search_path` — a mesma forma
-      // que o irmão guarda em INVENTARIO_PRIMITIVAS.
       expect(inventarioDefiner().map((f) => f.assinatura)).toContain("fn_honorarios_provisionar()");
     });
 
     it("com o módulo instalado, nenhuma função que a provisionadora do catálogo criou é executável por anon nem por authenticated", () => {
-      // A régua de módulo sobre o catálogo REAL, não só sobre as sondas. A regra de anon, acima,
-      // não basta: `revoke ... from public, anon` deixa o EXECUTE de authenticated (ver a sonda
-      // "revogada só de anon", abaixo), e o irmão roda sem módulo — não vê a função.
       expect(
         funcoesNovasExpostas(PROVISIONAMENTOS.flatMap((p) => p.funcoes)),
         "função criada no provisionar ficou executável por anon ou authenticated — revogue de " +
@@ -794,10 +684,6 @@ describe("D8 — as varreduras de RLS, security definer e cascata de LGPD com os
       expect(tabelasComDadoDePessoa()).toContain("contacts");
       expect(tabelasNaCascata()).toContain("contacts");
 
-      // Catálogo esperado explícito: a comanda mantém a seção financeiro/sales; cadências
-      // acrescenta a inscrição, que tem FK para contacts e coluna de erro livre. As duas
-      // seções de cadências são declaradas no baseline antes das tabelas existirem (D8).
-      // Uma terceira tabela no escopo continua reprovando, em vez de passar por inclusão.
       const escopoDeModulo = tabelasComDadoDePessoa().filter((t) => TABELAS_DE_MODULO.includes(t));
       expect(
         escopoDeModulo,

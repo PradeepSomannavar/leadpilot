@@ -113,27 +113,11 @@ describe("apiClient", () => {
     // `DOMException` não é `instanceof Error` no Node — checa `.name`/`.message`
     // diretamente, que é a mesma superfície que qualquer chamador consulta.
     const e = err as { name: string; message: string };
-    // O bug: `AbortController.abort()` sem argumento sintetiza um DOMException
-    // cuja MENSAGEM LITERAL é "signal is aborted without reason" — foi isso
-    // que chegou à tela como "Runtime AbortError". Trava as duas pontas: o
-    // motivo tem nome reconhecível (a mesma convenção de `TimeoutError` que o
-    // cliente HTTP da camada de canal já usa) e a mensagem genérica do
-    // navegador não aparece mais.
     expect(e.name).toBe("TimeoutError");
     expect(e.message).not.toMatch(/aborted without reason/i);
     expect(e.message).toMatch(/\d+ms/);
   }, 10_000);
 
-  /**
-   * Timeout numa ESCRITA não é "não aconteceu" — é "não sei".
-   *
-   * O servidor não cancela o trabalho quando o cliente desiste: ele termina e
-   * devolve para ninguém. Retentar executa a escrita de novo.
-   *
-   * Medido (issue #783): "Testar agente" leva ~14,5s de modelo contra um
-   * timeout padrão de 10s. Um clique virava até TRÊS execuções completas do
-   * LLM, as três pagas, nenhuma devolvida à tela.
-   */
   function abortaSempre() {
     return (_url: string, init: { signal: AbortSignal }) =>
       new Promise((_resolve, reject) => {
@@ -152,12 +136,6 @@ describe("apiClient", () => {
   it("t9b: PATCH e DELETE seguem a mesma regra", async () => {
     for (const chamar of [
       () => apiClient.patch("/x", { a: 1 }, { timeoutMs: 5 }),
-      // `delete(path, body?, opts?)` — o `body` opcional entrou no meio quando a
-      // rota de cancelar agendamento passou a exigir motivo. Escrito como
-      // `delete("/x", { timeoutMs: 5 })`, este objeto virava CORPO e o `opts`
-      // ficava vazio: o caso rodava com o prazo padrão e passava porque o
-      // padrão de então (10s) cabia no `testTimeout` de 15s — media a contagem
-      // de tentativas, nunca o prazo que dizia estar medindo.
       () => apiClient.delete("/x", undefined, { timeoutMs: 5 }),
     ]) {
       fetchMock.mockClear();
@@ -188,15 +166,6 @@ describe("apiClient", () => {
   });
 
   it("t11b: 503 com Retry-After num POST também repete, esperando o que o servidor pediu", async () => {
-    // Contrato do discador: `POST /api/v1/voice/calls` responde 503
-    // `wacalls_not_connected` + `Retry-After` quando o WaCalls diz "websocket
-    // not connected" (o erro nasce ANTES de qualquer <call> sair, então repetir
-    // é seguro). O comportamento do cliente já existia; este caso o PRENDE,
-    // para a rota não depender de um retry que alguém poderia tirar.
-    //
-    // `Retry-After: "1"`, e não "0": `parseRetryAfterSeconds` descarta zero e
-    // cai no backoff, e o caminho que honra o valor do servidor ficaria sem
-    // medida.
     vi.useFakeTimers();
     fetchMock
       .mockResolvedValueOnce(
@@ -219,23 +188,6 @@ describe("apiClient", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  /**
-   * O ORÇAMENTO DE ESPERA DA ESCRITA (o vermelho de `followup-dossie:190`).
-   *
-   * Enquanto o método mutante era retentado, uma escrita tinha 10s + backoff +
-   * 10s + backoff + 10s ≈ 30,6s de parede. Parar de repetir era certo; o que
-   * passou despercebido é que a repetição também era o PRAZO — e ele caiu para
-   * 10s em toda mutação do produto de uma vez só.
-   *
-   * Medido no trace do CI (run 34876435491): `POST …/pause` cortado em
-   * 9999,558ms com `net::ERR_ABORTED` e UMA tentativa, num job onde os testes
-   * vizinhos correram mais rápido que na `main`. Quem desistiu foi o navegador.
-   *
-   * Estes dois casos prendem os dois prazos, que são diferentes de propósito:
-   * escrever espera 30s (desistir não cancela nada no servidor — só perde a
-   * resposta), ler desiste em 10s (a tela não fica presa, e a leitura é
-   * repetida, então o orçamento dela não mudou).
-   */
   it("t12: escrita só desiste depois de 30s — aos 10s ela ainda está de pé", async () => {
     vi.useFakeTimers();
     fetchMock.mockImplementation(abortaSempre());
@@ -272,17 +224,6 @@ describe("apiClient", () => {
   });
 });
 
-/**
- * A ORGANIZAÇÃO SUMIU COM A TELA ABERTA.
- *
- * Achado por Paulo em 2026-09-10, testando pela tela: revogar o acesso de quem
- * está usando o CRM naquele instante deixava a pessoa sentada lá — menu inteiro
- * no lugar, dados falhando, um aviso vermelho em inglês. A tela de acesso
- * revogado só aparecia depois de recarregar à mão.
- *
- * Nenhum teste automático pegaria isso: o defeito vive ENTRE dois carregamentos
- * de página. Os casos abaixo travam o conserto, não o defeito.
- */
 describe("apiClient — quando a organização some debaixo da tela", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
   let reload: ReturnType<typeof vi.fn>;
@@ -320,9 +261,6 @@ describe("apiClient — quando a organização some debaixo da tela", () => {
     fetchMock.mockResolvedValue(semOrganizacao());
     const { apiClient: cliente } = await import("@/lib/api/client");
 
-    // `toBeInstanceOf(ApiError)` NÃO serve aqui: o `vi.resetModules()` acima faz
-    // o módulo importado dinamicamente carregar uma SEGUNDA cópia da classe, e
-    // a comparação de identidade falha mesmo com o erro certo.
     await expect(cliente.get("/api/v1/conversations")).rejects.toThrow(
       "No active organization.",
     );
@@ -369,12 +307,6 @@ describe("apiClient — quando a organização some debaixo da tela", () => {
   });
 });
 
-/**
- * A EMPRESA FOI SUSPENSA COM A TELA ABERTA (acabamentos do PR 1, itens 6 e 23).
- *
- * As rotas de API respondem 403 `org_suspended`; sem o cliente encaminhar, a
- * pessoa ficava com listas vazias e erros até recarregar à mão.
- */
 describe("apiClient — quando a empresa é suspensa com a tela aberta", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
   let assign: ReturnType<typeof vi.fn>;

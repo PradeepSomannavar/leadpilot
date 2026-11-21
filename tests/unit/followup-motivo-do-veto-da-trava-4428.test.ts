@@ -1,39 +1,3 @@
-/**
- * O MOTIVO DO CANCELAMENTO DIZ QUE FOI A TRAVA DE REPETIÇÃO.
- *
- * ## O defeito (#4428)
- *
- * Quando o passo `ai_message` do follow-up é vetado pela trava anti-ban
- * (`spinning`, código `mass_identical`), a inscrição era cancelada com o texto
- * genérico "O assistente concluiu este passo sem enviar uma mensagem. Revise o
- * próximo passo." Quem abre a inscrição não descobre que houve VETO — nem qual
- * trava segurou, nem quantas repetições o veto contou.
- *
- * O dado já existia em dois pontos e não se encontravam:
- *
- *   - o veto (`decideSpinning`) devolve `code: 'mass_identical'` com a contagem
- *     de repetições (`matchCount`);
- *   - a tentativa vira linha em `before_send_traces` (`vetoed_gate`,
- *     `vetoed_code`, `trace`), escrita ANTES do ledger — por isso o
- *     `send_ledger` não tem linha e o ramo `status = 'vetoed'` de
- *     `resultadoDoEnvioDoFollowup` nunca era atingido.
- *
- * ## O que este arquivo prende
- *
- * - o veto da trava chega ao motivo com a CONTAGEM que ele carrega, e o texto
- *   genérico deixa de aparecer nesse caso;
- * - a contagem viaja no TRACE do veto (`detail.matchCount`) — é o elo que
- *   liga `before-send` ao ponto que grava o motivo;
- * - as OUTRAS causas de cancelamento continuam com o texto de hoje: sem veto
- *   registrado, veto de outra trava, linha de ledger `vetoed` e veto sem
- *   contagem no trace.
- *
- * ## O que NÃO prova
- *
- * Nada com Postgres real: o dublê de pool devolve as linhas que o banco
- * devolveria. A consulta em si (colunas, `order by created_at desc limit 1`) é
- * conferida na revisão do diff, não aqui.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels";
@@ -60,11 +24,6 @@ type LinhaDoTraco = {
   trace: unknown;
 };
 
-/**
- * O pool do caminho real: a cadeia `before_send` veta ANTES de gravar no ledger,
- * então `send_ledger` volta vazio e o único rastro é `before_send_traces`.
- * `traco = null` = nenhum veto registrado para este job.
- */
 function pool(traco: LinhaDoTraco | null, statusDoLedger: string[] = []) {
   return {
     query: vi.fn(async (sql: string) => {

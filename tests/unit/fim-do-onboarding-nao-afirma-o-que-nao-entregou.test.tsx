@@ -1,16 +1,3 @@
-/**
- * O FIM DO WIZARD NÃO AFIRMA O QUE NÃO ENTREGOU.
- *
- * MEDIDO na tela (issue #1694, item 4): a última página dizia "Tudo pronto!
- * Seu funcionário já está de pé" para quem pulou o passo da IA e para quem
- * ficou com o atendente em rascunho — a promessa feita antes da pessoa
- * descobrir, no primeiro cliente, que ninguém estava respondendo.
- *
- * O que decide é `noAr` (a página lê `ai_agents.published_version_id` no
- * banco), não a contagem de pendências: publicar é o que coloca o atendente
- * no ar. Pular telefone/equipe sem pular a IA não tira ninguém do ar, e é
- * justamente o caso em que a frase antiga continuava certa.
- */
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

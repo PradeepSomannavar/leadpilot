@@ -1,34 +1,3 @@
-/**
- * O E2E AVISA ANTES DE ESTOURAR O TETO — NÃO DEPOIS.
- *
- * ## O defeito, medido
- *
- * O job `e2e-parte` tem `timeout-minutes: 30`. Quando uma parte cresce, quem
- * corta é esse teto — e ele corta em SILÊNCIO: o run fica `cancelled`, sem
- * nenhuma linha dizendo de que se tratava. No run 35160549180 a parte 1 cravou
- * os 30 min e foi cancelada com o caso 141 de 156 ainda VERDE. O sintoma que
- * chega a quem olha o run é "a rodada caiu", que se lê como infraestrutura —
- * não como "a parte cresceu demais". Foi preciso ir ao log contar caso por
- * caso para descobrir que o problema era o tamanho da parte.
- *
- * O que este arquivo guarda é o PAR: a medição (relógio do job inteiro, não só
- * o do Playwright — o preparo de ambiente custa ~9 min por parte; até o #983,
- * o `Initialize containers` dos services somava ~51 s a cada uma) e o aviso que acontece
- * ANTES do corte, nomeando o problema com o número medido.
- *
- * ## Por que ler o YAML em vez de exercitar a rodada
- *
- * Um workflow não roda em teste unitário. O que dá para prender aqui é o
- * contrato: que a medição exista, que ela cubra o custo fixo da parte, que o
- * corte antecipado venha antes do teto do job e que o erro carregue o nome do
- * problema. O resto (se o `timeout` de fato interrompe o Playwright) só uma
- * rodada real mede — dito no corpo do PR, não fingido aqui.
- *
- * ## Sabotagem
- *
- * Falha também quando o mecanismo é REMOVIDO do workflow: é o caso que mede se
- * estes testes ainda têm o que guardar (ver `guarda de vacuidade`).
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -38,11 +7,6 @@ const RAIZ = path.resolve(__dirname, "../..");
 const CAMINHO = ".github/workflows/e2e.yml";
 const workflow = readFileSync(path.join(RAIZ, CAMINHO), "utf8");
 
-/**
- * Só o job `e2e-parte`: é nele que o teto corta. O arquivo tem outros jobs com
- * `actions/checkout` (o `e2e-alcance` roda antes das partes), e um índice sobre
- * o arquivo inteiro compararia o relógio das partes com o checkout de outro job.
- */
 const JOB_PARTE = (() => {
   const inicio = workflow.indexOf("\n  e2e-parte:\n");
   if (inicio < 0) return "";
@@ -86,17 +50,11 @@ function blocoDoResumo(marcador: RegExp): string {
 
 describe("a rodada de e2e avisa antes de estourar o teto de 30 min", () => {
   it("o teto e a suíte existem (guarda de vacuidade)", () => {
-    // Sem isto, todos os casos abaixo poderiam ficar verdes vigiando um
-    // workflow que não roda suíte nenhuma ou que perdeu o teto — e o arquivo
-    // viraria peso morto que ninguém percebe.
     expect(TETO_MIN, "o job `e2e-parte` perdeu o `timeout-minutes`").not.toBeNull();
     expect(primeiroIndice(/playwright test/), "nenhum passo roda a suíte").toBeGreaterThan(-1);
   });
 
   it("o relógio começa no PRIMEIRO passo do job (mede o preparo, não só a suíte)", () => {
-    // O corte de 30 min conta a partir do job, e o preparo (Supabase, baseline,
-    // build, env) é pago por parte. Medir só o relógio do Playwright deixaria
-    // de fora justamente o custo que decidiu o estouro da parte 1.
     const marca = primeiroIndice(/T0_JOB=\$\(date/);
     const checkout = primeiroIndice(/uses: actions\/checkout/);
     expect(marca, "ninguém marca o início do job — o aviso mediria só a suíte").toBeGreaterThan(-1);
@@ -107,9 +65,6 @@ describe("a rodada de e2e avisa antes de estourar o teto de 30 min", () => {
   });
 
   it("o teto declarado é o mesmo `timeout-minutes` do job (catraca anti-deriva)", () => {
-    // Duas medidas do mesmo teto que podem divergir: o número que o aviso usa e
-    // o `timeout-minutes` que de fato cancela. Se alguém subir o teto sem mexer
-    // no aviso (ou o contrário), o vermelho abaixo tem de aparecer.
     const teto = constante("TETO_SEGUNDOS");
     expect(teto, "o aviso não declara TETO_SEGUNDOS").not.toBeNull();
     expect(
@@ -119,9 +74,6 @@ describe("a rodada de e2e avisa antes de estourar o teto de 30 min", () => {
   });
 
   it("o teto do job continua sendo o teto (não foi afrouxado)", () => {
-    // A tentação é subir `timeout-minutes` para o e2e parar de cair. O teto é o
-    // que denuncia a suíte crescendo; afrouxá-lo troca um vermelho honesto hoje
-    // por um CI mais lento todo mês, sem ninguém perceber.
     expect(TETO_MIN, "o teto do e2e foi afrouxado em vez de avisar antes dele").toBe(30);
   });
 
@@ -161,9 +113,6 @@ describe("a rodada de e2e avisa antes de estourar o teto de 30 min", () => {
   });
 
   it("o vermelho diz o nome do problema e o número medido", () => {
-    // "Process completed with exit code 124" é exatamente o erro genérico que a
-    // issue pede para não ter: quem lê o run precisa saber que a PARTE cresceu,
-    // com o número na mão.
     const erros = COMANDOS.filter(
       (l) => l.includes("::error") && /\$PARTE|\$\{PARTE\}|matrix\.parte/.test(l),
     );
@@ -190,15 +139,6 @@ describe("a rodada de e2e avisa antes de estourar o teto de 30 min", () => {
     );
   });
 
-  // ── O CORTE NÃO DIAGNOSTICA SEM OLHAR O VERMELHO ─────────────────────────
-  //
-  // Medido no #1210 (job 105739419202): o `timeout` matou a suíte antes de o
-  // Playwright imprimir o sumário, o único vestígio do caso que falhou era a
-  // linha `✘` no meio do log, e a mensagem do corte afirmava "a parte cresceu".
-  // O time saiu rebalancear a partição — e a parte estava saudável (797–933 s
-  // de suíte em quatro rodadas do mesmo dia). O que estourou o relógio foi UM
-  // caso vermelho que declara `test.setTimeout(420_000)` e, ao travar, queima
-  // 7 min sozinho.
   it("o corte por relógio conta os casos vermelhos antes de culpar o tamanho", () => {
     const corte = COMANDOS.join("\n");
     expect(
@@ -224,9 +164,6 @@ describe("a rodada de e2e avisa antes de estourar o teto de 30 min", () => {
     ).toMatch(/[Nn]enhum caso vermelho/);
   });
 
-  // `test.fail(...)` é falha ESPERADA e sai com o MESMO `✘` (medido no run
-  // 35388254053: `degradacao-silenciosa.spec.ts` imprime ✘ e o job fecha
-  // "150 passed"). Contá-la inverteria o erro — inventaria um vermelho.
   it("a contagem de vermelhos exclui as falhas declaradas como esperadas", () => {
     const corte = COMANDOS.join("\n");
     expect(corte, "a contagem não procura quem declara test.fail").toMatch(/test\\?\.fail/);

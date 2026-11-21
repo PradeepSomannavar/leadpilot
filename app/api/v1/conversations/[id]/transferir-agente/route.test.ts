@@ -12,9 +12,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { POST } from "./route";
 
-// A rota inteira depende de cinco portas externas. Todas dubladas: o que se
-// mede aqui é a DECISÃO da rota (autoriza → valida → lê visível → age), não o
-// banco nem o Supabase.
 vi.mock("@/lib/impersonate/support", () => ({
   requireSupportWrite: vi.fn(async () => null),
 }));
@@ -25,24 +22,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/agent-engine/agent/router-config", () => ({ loadActiveRouter: vi.fn() }));
 vi.mock("@/lib/agent-engine/agent/agente-da-campanha", () => ({ agenteDaCampanhaDaConversa: vi.fn() }));
 vi.mock("@/lib/agent-engine/agent/agent-config", () => ({ loadPublishedAgentConfigById: vi.fn() }));
-
-/**
- * POST /api/v1/conversations/[id]/transferir-agente — a passagem EXPLÍCITA de
- * um agente de IA para outro (#3770).
- *
- * O que este arquivo mede:
- *  - 403: sem permissão de escrita (viewer), NADA é lido e NADA é escrito — a
- *    primeira coisa que a rota faz é autorizar, antes até de validar o id;
- *  - o motivo não vem do corpo: a rota grava `pedido_do_operador`;
- *  - 200: com permissão, o sticky da conversa vira o agente de destino e a
- *    linha de `ai_router_decisions` nasce com `transferred` + `origem = 'acao'`;
- *  - 404/422/409 das recusas da ação (inclusive número sem roteador), sem
- *    escrita quando recusa.
- *
- * O que NÃO mede: o banco real (o statement atômico é provado pelo próprio SQL,
- * em `lib/agent-engine/agent/transferir-agente.test.ts`) e a policy de RLS — o
- * cliente da sessão é dublado aqui.
- */
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";

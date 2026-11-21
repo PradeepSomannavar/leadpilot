@@ -1,25 +1,3 @@
-/**
- * A CONVERSA SELECIONADA NO TEMA ESCURO — provada pela tela, com a cor medida.
- *
- * ## O defeito
- *
- * No tema escuro, a linha selecionada da lista do Inbox ficava quase branca
- * (`bg-accent-50`: os degraus da rampa `accent-*` têm o MESMO hex nos dois
- * temas) e o nome do contato, `text-text` — claro no escuro —, sumia: branco
- * sobre branco. Relatado por uma operação real com a captura de tela.
- *
- * ## O que esta spec mede que o teste de componente não mede
- *
- * O CONTRASTE de verdade: a cor computada do nome contra o fundo EFETIVO da
- * linha (o `accent-soft` do escuro é translúcido e compõe sobre os ancestrais).
- * O teste de componente (`tests/unit/selecionada-legivel-no-escuro.test.tsx`)
- * só garante a classe; esta spec garante que a classe resolve em algo legível.
- *
- * Pré-requisitos (banco local, app buildada):
- *   pnpm exec tsx scripts/seed-e2e-credentials.ts
- *   pnpm e2e:env && pnpm e2e:build
- *   E2E_PORT=3021 pnpm exec playwright test tests/e2e/inbox-selecionada-no-escuro.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -71,11 +49,6 @@ async function limpar(): Promise<void> {
   await admin.from("contacts").delete().in("id", ids);
 }
 
-/**
- * Contraste WCAG entre a cor computada do elemento e o fundo EFETIVO atrás
- * dele, e esse fundo (rgb). O fundo da selecionada é translúcido no escuro:
- * compõe as camadas dos ancestrais até a primeira opaca, de baixo para cima.
- */
 function medir(el: Element): { contraste: number; fundo: [number, number, number] } {
   const rgba = (s: string) => {
     const n = s.match(/[\d.]+/g)!.map(Number);
@@ -191,9 +164,6 @@ test.describe("Inbox — a conversa selecionada é legível no tema escuro", () 
       }
     });
     await login(page, creds.users.agent!.email, creds.password);
-    // Direto na URL final: `/app/inbox/<id>` REDIRECIONA para `?id=`, e um
-    // `evaluate` durante o redirect morre com "Execution context was destroyed"
-    // (e2e-parte 5, run 38831202800).
     await page.goto(`/app/inbox?filter=all&id=${conversaId}`);
 
     const linha = page.locator(`[data-conversation-id="${conversaId}"]`);

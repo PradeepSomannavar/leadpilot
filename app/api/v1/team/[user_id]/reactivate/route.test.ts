@@ -5,20 +5,6 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
 
-/**
- * POST /api/v1/team/[user_id]/reactivate — devolver o acesso de quem foi
- * revogado.
- *
- * ─── O defeito que esta rota fecha ──────────────────────────────────────────
- *
- * Medido numa instalação real em 2026-09-10, com uma pessoa de verdade do
- * outro lado: revogar era porta que só abria por fora. O membro sumia da lista
- * e a única volta era emitir convite novo — que o banco aceita, mas cujo
- * caminho tem três becos (o cadastro que diz "tente novamente" e nunca
- * funciona, o login que joga na tela de revogado, e a lista que não mostra
- * ninguém para reativar).
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({

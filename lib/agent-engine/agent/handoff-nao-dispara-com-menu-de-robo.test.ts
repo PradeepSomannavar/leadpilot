@@ -1,33 +1,3 @@
-/**
- * O MENU DO ROBÔ DO OUTRO LADO NÃO PASSA A CONVERSA PARA UM HUMANO (issue 3106).
- *
- * ## O defeito medido (1.86.0, duas vezes na mesma semana)
- *
- * A Prospecção abre a conversa. Segundos depois a empresa abordada responde com o
- * menu automático dela — "1 - Agendar consulta · … · 4 - Falar com um atendente".
- * O padrão determinístico de `human-handoff.ts` casa o rótulo da QUARTA OPÇÃO, o
- * turno manda ao robô "Claro! Já estou chamando alguém da equipe…", marca
- * `force_human`, joga a conversa na Fila e abre demanda. O modelo nunca vê a
- * mensagem, e cada caso vira trabalho manual de alguém.
- *
- * ## O que este arquivo prova, pela FUNÇÃO (não pelo DOM)
- *
- * A frase continua casando — `HUMAN_HANDOFF_PATTERNS` não muda, porque um pedido
- * de verdade tem de ser reconhecido sempre. O que passa a decidir a passagem é a
- * leitura do casamento: `ehRespostaDeRobo` responde se o que casou é fala de
- * automação (menu numerado, mensagem que se declara robô, ou saudação que chega
- * na janela da nossa abertura). O turno usa exatamente a expressão
- * `detectHumanHandoffRequest(texto) && !ehRespostaDeRobo(texto, historico)`, e é
- * ela que os casos abaixo exercitam — a MESMA linha que roda no turno.
- *
- * As cinco condições do desenho do autor da issue:
- *
- *   1. menu numerado do robô NÃO dispara (é o defeito);
- *   2. pedido humano de gente de verdade continua disparando;
- *   3. mensagem do robô segundos depois da nossa abertura NÃO dispara;
- *   4. conversa de Prospecção sem nenhuma fala humana NÃO dispara;
- *   5. CONTROLE — fora dessas condições a detecção determinística segue valendo.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -42,10 +12,6 @@ import {
   type MensagemDoHistorico,
 } from "@/lib/agent-engine/agent/human-handoff";
 
-/**
- * A EXPRESSÃO DO TURNO, num lugar só. Se o turno deixar de usar a guarda, este
- * arquivo fica verde à toa — por isso `fiacao` (no fim) vigia a ligação no fonte.
- */
 function pedidoDeGente(texto: string, historico: readonly MensagemDoHistorico[]): boolean {
   return detectHumanHandoffRequest(texto) && !ehRespostaDeRobo(texto, historico);
 }
@@ -94,9 +60,6 @@ function historicoDeProspeccao(textoDoRobo: string, segundosDepois: number): Men
 
 describe("1 — menu numerado do robô: NÃO dispara handoff (o defeito da issue)", () => {
   it("o rótulo '4 - Falar com um atendente' casa o padrão — e é isso que passava a conversa", () => {
-    // Controle do defeito: o detector determinístico VÊ o pedido no menu. Sem
-    // esta asserção, um verde aqui não provaria nada (poderia ser o padrão que
-    // deixou de casar, e não a guarda que passou a descontar o menu).
     expect(detectHumanHandoffRequest(MENU_DO_ROBO)).toBe(true);
     expect(ehMenuDeOpcoesNumeradas(MENU_DO_ROBO)).toBe(true);
   });
@@ -218,9 +181,6 @@ const MENU_DA_ISSUE =
   "Digite o número de acordo a opção desejada: 1-Médicos / 2-Terapias / 3-Exames / 4-Falar com um atendente";
 
 describe("CONTROLE — gente reclamando do NOSSO robô continua sendo gente", () => {
-  // As marcas olham a FORMA da mensagem; quem reclama do bot cita o bot, cita a
-  // instrução do menu e às vezes numera as próprias dúvidas. Nenhuma dessas
-  // falas se declara automação nem faz do pedido uma opção de menu.
   it.each([
     "esse assistente virtual não resolve nada, quero falar com um atendente",
     "cansei desse atendimento automático, quero falar com uma pessoa",
@@ -246,11 +206,6 @@ describe("o menu LITERAL da issue continua barrado", () => {
   });
 });
 
-/**
- * FIAÇÃO — presença antes de comportamento. Uma guarda que existe e ninguém
- * chama é o mesmo defeito de antes com mais linhas; e a prova de que ela decide
- * (e não apenas existe) são os casos acima, que usam a MESMA expressão do turno.
- */
 describe("fiação — o turno USA a guarda nos DOIS pontos de decisão", () => {
   const FONTE = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
 

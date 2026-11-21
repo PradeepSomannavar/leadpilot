@@ -1,13 +1,3 @@
-/**
- * A opção `mcp_externo_no_atendimento` (#2147, opção A) só é ligada por quem é
- * ADMIN. É ela que faz o servidor MCP externo da organização receber a
- * identidade do cliente da conversa — uma decisão de quem administra, não de
- * quem opera o dia a dia.
- *
- * O gate é o `role: "admin"` que a rota pede a `requireRole`. O mock abaixo
- * aplica o ranking de papéis de verdade: se a rota passar a pedir `manager`,
- * o caso do manager fica verde no 200 e este arquivo reprova.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

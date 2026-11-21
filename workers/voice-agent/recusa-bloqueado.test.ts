@@ -2,13 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { deveRecusarChamada, END_REASON_CONTACT_BLOCKED } from "./recusa-bloqueado";
 
-/**
- * A decisão pura "bloqueado na ligação é recusado".
- *
- * SABOTAGEM (prova no CI, sem rodar nada local):
- * - remover a checagem (`return false` sempre) = caso 1 vermelho (1 caso cai);
- * - forçar recusa sempre (`return true`) = casos 2 e 3 vermelhos (2 casos caem).
- */
 describe("deveRecusarChamada", () => {
   it("caso 1 — bloqueado (true) recusa", () => {
     expect(deveRecusarChamada(true)).toBe(true);

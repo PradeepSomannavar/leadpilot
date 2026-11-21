@@ -1,13 +1,3 @@
-/**
- * O envio de MÍDIA pelo inbox espera o servidor terminar (prova de tela do #4422).
- *
- * O servidor espera o WAHA até `TETO_DE_MIDIA_MS`. Com o prazo padrão de escrita
- * do `apiClient` (30s), o navegador desistia antes: o vídeo saía, mas a tela
- * convidava a reenviar, e o reenvio chegava em dobro ao cliente.
- *
- * Usa o `apiClient` DE VERDADE (só o `fetch` é dublê), com o relógio falso: o
- * que se mede é se a resposta lenta chega à tela, não qual opção foi passada.
- */
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";

@@ -1,17 +1,4 @@
 // @vitest-environment node
-/**
- * O PDF DE ACESSO NÃO APONTA MAIS PARA UM ARQUIVO QUE O TITULAR NÃO RECEBE
- * (issue #2341).
- *
- * A linha do documento dizia "Informado na conversa (valor no arquivo de
- * dados)", mas o `data.json` fica no Storage e o e-mail não o entrega: quem
- * lia o relatório era mandado para um arquivo que não tem. A saída escolhida
- * (uma das duas da issue) foi imprimir o valor MASCARADO no próprio
- * `lib/lgpd/pdf-renderer.tsx`.
- *
- * Este arquivo REPROVA com o texto antigo: qualquer volta a "valor no arquivo
- * de dados" derruba o primeiro teste, e o valor bruto nunca pode aparecer.
- */
 import { createRequire } from "node:module";
 import { dirname, join, sep } from "node:path";
 import { expect, it } from "vitest";

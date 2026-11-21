@@ -1,20 +1,3 @@
-/**
- * Wave 3 — cenários 10, 11 e 12 da §7.
- *
- *  10. Ação do agente → atividade nasce com ator = AGENTE e `reason` VISÍVEL.
- *  11. Uma decisão de NÃO enviar aparece na timeline. Silêncio do agente também é evento.
- *  12. O card PULSA UMA VEZ e para. Falha se ficar animando.
- *
- * Os cenários 10 e 11 dependem de superfície que o @DevVivo ainda está escrevendo
- * (blocos 2.2 a 2.4). Este arquivo FALHA ALTO dizendo exatamente o que falta, em
- * vez de passar por omissão — teste que "passa" porque a tela não existe é o pior
- * tipo de verde.
- *
- * O cenário 12 já é mensurável: com o realtime entregando, dá para amostrar o card
- * e provar que a animação acontece UMA vez e cessa.
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-wave-3-cenarios.ts
- */
 
 import { chromium, type Page } from "@playwright/test";
 import * as fs from "node:fs";
@@ -39,11 +22,6 @@ const admin = createClient(envVars.NEXT_PUBLIC_SUPABASE_URL!, envVars.SUPABASE_S
 
 const ALVO = "Marina Costa — clareamento";
 
-/**
- * Três estados, não dois. REPROVADO acusa quem construiu; BLOQUEADO acusa quem
- * planejou. Chamar de reprovado um recurso que ninguém escreveu ainda transfere
- * culpa para o lado errado e polui o placar com dívida de plano.
- */
 type Estado = "PASS" | "FALHA" | "BLOQUEADO";
 const resultados: { n: string; nome: string; estado: Estado; detalhe: string }[] = [];
 function record(n: string, nome: string, ok: boolean, detalhe: string, estado?: Estado): void {
@@ -52,12 +30,6 @@ function record(n: string, nome: string, ok: boolean, detalhe: string, estado?: 
   console.info(`${e.padEnd(9)} [cenário ${n}] ${nome} — ${detalhe}`);
 }
 
-/**
- * Avalia uma SUPERFÍCIE de timeline pelos 4 critérios do cenário 10.
- *
- * "Renderizou algum item" passaria numa tela que despeja uuid no rosto do
- * usuário — é o pior tipo de verde. Então a asserção é sobre TEXTO.
- */
 async function avaliarSuperficie(
   page: Page,
   seletor: string,
@@ -71,9 +43,6 @@ async function avaliarSuperficie(
   atorDistinguivel: boolean;
 }> {
   const dados = await page.evaluate((sel: string) => {
-    // O painel VISÍVEL, não o primeiro: a página tem dois tabpanels e o primeiro
-    // é o oculto. Ler o oculto devolve texto vazio — e aí "não há uuid" e "não há
-    // rótulo cru" passariam por AUSÊNCIA, que é o verde vácuo de novo.
     const candidatos = Array.from(document.querySelectorAll(sel)) as HTMLElement[];
     const raiz = candidatos.find((x) => x.offsetParent !== null) ?? candidatos[0] ?? document.body;
     const texto = raiz.innerText ?? "";
@@ -89,30 +58,12 @@ async function avaliarSuperficie(
     texto: dados.texto.replace(/\s+/g, " "),
     temMotivoHumano: /Movido de .+ para .+/i.test(dados.texto),
     uuidsVisiveis: [...new Set(dados.texto.match(uuid) ?? [])],
-    // QUANTO A SUPERFÍCIE ESCONDE. Toda asserção de AUSÊNCIA sobre uma tela que
-    // colapsa, trunca ou pagina é inválida por construção: a ausência observada
-    // é indistinguível da ocultação. Um uuid dentro de um bloco fechado passaria
-    // no "nenhum uuid visível" — e o verde encerraria a pergunta, que é o que
-    // torna o falso VERDE pior que o falso vermelho.
-    //
-    // Hoje esta superfície (a timeline do CONTATO) não agrupa — quem agrupa é a
-    // do dossiê. Então a contagem é zero e as asserções valem. No dia em que o
-    // agrupamento chegar aqui, ela deixa de ser zero e o critério se recusa a
-    // afirmar ausência, em vez de virar verde falso em silêncio.
     blocosColapsados: (dados.texto.match(/·\s*\d+\s+(ações|eventos|atividades)/gi) ?? []).length,
     temRotuloCru: /\b(stage_changed|ai_turn|note|lead_created)\b/.test(dados.texto),
     atorDistinguivel: dados.preenchidos > 0 || dados.comAnel > 0,
   };
 }
 
-/**
- * Conta INÍCIOS de animação no card — não presença de classe.
- *
- * A distinção é o coração do 12.d: se a classe fica no elemento, ela está
- * presente nos dois casos (um pulso ou dois), e a asserção passaria igual. O
- * evento `animationstart` só dispara quando a animação REINICIA de verdade,
- * que é exatamente o que "dois pulsos visíveis" quer dizer.
- */
 async function armarContadorDePulsos(page: Page, titulo: string): Promise<void> {
   await page.evaluate(
     ({ attr, alvo }: { attr: string; alvo: string }) => {
@@ -124,10 +75,6 @@ async function armarContadorDePulsos(page: Page, titulo: string): Promise<void> 
           const card = alvoEv?.closest?.(`[${attr}]`);
           if (card && (card.textContent ?? "").includes(alvo)) {
             (window as unknown as { __pulsos: number }).__pulsos++;
-            // No INSTANTE zero o estilo computado ainda é o base (sem sombra):
-            // o quadro do keyframe ainda não pintou. Espero DOIS quadros de
-            // animação — continua sendo de dentro da página, sem corrida com a
-            // rede, e já pega o valor interpolado.
             const nomeAnim = (ev as AnimationEvent).animationName;
             const elAnimado = alvoEv as Element;
             const paiCard = card as HTMLElement;
@@ -211,13 +158,6 @@ async function moverPorTeclado(page: Page, titulo: string): Promise<boolean> {
   return false;
 }
 
-/**
- * Amostra a assinatura visual do card ao longo do tempo.
- *
- * "Pulsa uma vez" é uma afirmação sobre a SÉRIE TEMPORAL, não sobre um instante:
- * uma foto não distingue "está pulsando agora" de "vai pulsar para sempre". Por
- * isso o detector grava a sequência de estados e conta as TRANSIÇÕES.
- */
 async function amostrarPulso(
   page: Page,
   titulo: string,
@@ -257,11 +197,6 @@ async function amostrarPulso(
   for (let i = 1; i < amostras.length; i++) {
     if (amostras[i] !== amostras[i - 1]) transicoes++;
   }
-  // "Pulsa UMA vez" não é "muda uma vez": uma transição suave, amostrada a cada
-  // 150ms, produz vários estados intermediários enquanto a cor interpola. Contar
-  // transições cruas puniria justamente a animação bem-feita.
-  // O que define "uma vez" é o número de EPISÓDIOS — quantas vezes o card SAIU
-  // do repouso. Um pulso = uma saída e um retorno, com quantos passos forem.
   const repouso = amostras[0];
   let episodios = 0;
   let dentro = false;
@@ -287,18 +222,7 @@ async function amostrarPulso(
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
 
-  // Declara de QUE arquivos esta prova depende. Obriga a escrever a cadeia
-  // causal antes de medir — e, com a árvore suja, o resultado nasce marcado
-  // como não-veredito em vez de parecer um.
-  // O sufixo era CALCULADO E DESCARTADO: a evidência desta wave nunca nasceu
-  // marcada quando a árvore estava suja, que é exatamente o que o carimbo existe
-  // para fazer. Com a árvore limpa o nome não muda — o custo é zero e a proteção
-  // volta a existir.
   const sufixoCarimbo = carimbar([
-    // O APARATO ENTRA NA PRÓPRIA LISTA — ideia do @DevVivo, e ele está certo:
-    // instrumento não commitado produz veredito irreprodutível do mesmo jeito que
-    // produto não commitado. Declarar só as dependências do produto deixa o carimbo
-    // dizer "todas limpas" enquanto a RÉGUA muda debaixo do resultado.
     "tests/capture-wave-3-cenarios.ts",
     "app/globals.css",
     "components/kanban/KanbanCard.tsx",
@@ -318,33 +242,8 @@ async function main(): Promise<void> {
   const abaA = await ctxA.newPage();
   const abaB = await ctxB.newPage();
 
-  /**
-   * DIAGNÓSTICO QUE NASCE JUNTO COM A FALHA.
-   *
-   * A entrega falhou duas vezes de forma determinística e depois voltou sozinha,
-   * sem causa. Uma falha transitória que só deixa "o evento não chegou" obriga a
-   * próxima pessoa a reabrir a caça inteira — e o estado que explicaria já não
-   * existe mais quando ela chega.
-   *
-   * Então o estado do canal da aba B é coletado SEMPRE (custa dois listeners) e
-   * impresso SÓ quando a entrega falha. É a diferença entre um registro que diz
-   * "não chegou" e um que diz QUAL ELO caiu.
-   */
   const canalB = { joins: 0, comToken: 0, papel: "(nenhum join)", quadros: 0, replies: 0 };
 
-  /**
-   * ERRO DO CLIENTE, coletado AQUI e não delegado à telemetria.
-   *
-   * O túnel do Sentry está devolvendo 429 por volume — então "não apareceu nada
-   * no Sentry" deixou de ser argumento: ausência de sinal por canal entupido tem
-   * a mesma cara de ausência de problema, e a telemetria é justamente a camada
-   * que existe para separar os dois estados.
-   *
-   * O sintoma que eu investiguei tinha a assinatura de erro silencioso no
-   * cliente — `CHANNEL_ERROR` capturado, ou exceção morrendo dentro do handler.
-   * Um coletor local não substitui a telemetria, mas garante que a evidência
-   * exista NO MOMENTO da falha, que é quando ela existe.
-   */
   const errosDoCliente: string[] = [];
   abaB.on("console", (m) => {
     if (m.type() === "error") errosDoCliente.push(`console: ${m.text().slice(0, 120)}`);
@@ -394,13 +293,6 @@ async function main(): Promise<void> {
     );
   };
 
-  /**
-   * O token do canal não pode ser cacheável: um proxy que guardasse a resposta
-   * serviria o token de um usuário para outro. Isso NÃO é provável por fora —
-   * sem sessão o middleware devolve o 401 dele, e todo teste externo mede o
-   * middleware, nunca o handler. Com sessão real, dá para ler o header que
-   * chegou na conexão — a diferença entre "está escrito no código" e "chega".
-   */
   const respostasToken: { status: number; cacheControl: string | null }[] = [];
   for (const pg of [abaA, abaB]) {
     pg.on("response", (r) => {
@@ -445,9 +337,6 @@ async function main(): Promise<void> {
   const linhaBase = await amostrarPulso(abaB, ALVO, 1500);
   console.info(`[base] estado de repouso: "${linhaBase.amostras[0]}" (${linhaBase.transicoes} transições em repouso)`);
 
-  // Onde o card está, na aba B, ANTES de mexer — para separar "o pulso não existe"
-  // de "o evento nem chegou". São diagnósticos diferentes e mandam o dev a lugares
-  // diferentes; um teste que junta os dois é pior que nenhum teste.
   const colunaAntesB = await abaB.evaluate(
     ({ attr, alvo }: { attr: string; alvo: string }) => {
       for (const c of Array.from(document.querySelectorAll(`[${attr}]`))) {
@@ -460,21 +349,12 @@ async function main(): Promise<void> {
     { attr: CARD_ATTR, alvo: ALVO },
   );
 
-  // Onde o card está na aba A antes da ação — sem isto, um arrasto que não
-  // engatou seria reportado como "o evento não chegou", mandando o dev caçar
-  // realtime quando o problema foi a AÇÃO não ter acontecido.
   const colunaAntesA = await colunaDe(abaA, ALVO);
   // Arma o contador ANTES da ação: pulso que acontece antes de eu observar é
   // pulso perdido, e eu concluiria "não pulsou".
   await armarContadorDePulsos(abaB, ALVO);
   const acaoAconteceu = await moverPorTeclado(abaA, ALVO);
   const colunaDepoisA = await colunaDe(abaA, ALVO);
-  // A TELA DA ABA QUE AGIU É O PRÓPRIO OTIMISMO. O card se move por atualização
-  // otimista ANTES de qualquer resposta; se a mutação falhar, a aba que agiu
-  // pode continuar mostrando o card no lugar novo. Ler só ela e chamar de "a
-  // ação aconteceu" é confundir intenção com efeito — e isso derrubaria toda a
-  // cadeia seguinte no lugar errado, mandando alguém caçar realtime quando a
-  // escrita nunca aconteceu.
   const { data: linhaAlvo } = await admin
     .from("crm_leads")
     .select("stage_id")
@@ -497,11 +377,6 @@ async function main(): Promise<void> {
           `acusa o realtime`,
   );
 
-  // A amostragem é o instrumento SUPERADO (ela lia a cada 150ms e não enxergava
-  // uma animação de 320ms — produziu dois vermelhos falsos). O que sobrou dela é
-  // a JANELA DE ESPERA, que é load-bearing: sem ela eu leria o contador antes do
-  // evento chegar. Mantenho a chamada pelo tempo que ela consome e uso o número
-  // só como informativo, para não fingir que uma medição descartada decide algo.
   const amostragemInformativa = await amostrarPulso(abaB, ALVO, 6000);
   const pulsosAposEvento = await lerPulsos(abaB);
   // Janela EXTRA: se novas animações começarem depois que tudo deveria ter
@@ -524,9 +399,6 @@ async function main(): Promise<void> {
     { attr: CARD_ATTR, alvo: ALVO },
   );
   const eventoChegou = !!colunaDepoisB && colunaDepoisB !== colunaAntesB;
-  // `DIAG=1` imprime o diagnóstico mesmo no caminho feliz. Diagnóstico que nunca
-  // rodou é diagnóstico não testado: no dia em que a falha voltar, descobrir que
-  // o coletor estava quebrado custaria a única janela em que o estado existia.
   const diag =
     eventoChegou && process.env.DIAG !== "1" ? "" : ` | ${await diagnosticoDoCanal()}`;
   record(
@@ -539,12 +411,6 @@ async function main(): Promise<void> {
         `não reprovado.`) + diag,
   );
 
-  // INSTRUMENTO TROCADO: amostrar a cada 150ms NÃO enxerga uma animação de 320ms
-  // — cada leitura custa uma ida e volta ao navegador, então o intervalo efetivo
-  // supera a própria animação. Medir assim produzia vermelho que era defeito do
-  // MEU instrumento, não do produto (o 12.d, que já contava inícios, mostrava o
-  // pulso funcionando na mesma rodada). `animationstart` conta exatamente o que
-  // importa: quantas vezes a animação COMEÇOU.
   const pulsou = pulsosAposEvento >= 1;
   record(
     "12",
@@ -564,18 +430,10 @@ async function main(): Promise<void> {
   );
   await shotPage(abaB, `wave-3-c12-apos-pulso${sufixoCarimbo}.png`, false);
 
-  // ---- 12.c: ação LOCAL não pulsa ------------------------------------------
-  // O card se move sob o cursor e já tem retorno próprio; pulsar aí é ruído com
-  // cara de novidade. Ajo e meço na MESMA aba.
   await armarContadorDePulsos(abaA, ALVO);
   await moverPorTeclado(abaA, ALVO);
   await abaA.waitForTimeout(3000);
   const pulsosLocais = await lerPulsos(abaA);
-  // PRÉ-CONDIÇÃO DE CAPACIDADE: "não pulsa" só significa alguma coisa se o
-  // produto SABE pulsar. Com o mecanismo morto, zero pulsos na aba local seria
-  // verdade por ausência — e no dia em que o pulso nascesse, este critério
-  // pararia de proteger justamente por já vir verde. O 12 acima é a prova de que
-  // a capacidade existe.
   record(
     "12.c",
     "ação LOCAL não pulsa (o pulso anuncia o que vem de FORA)",
@@ -621,17 +479,9 @@ async function main(): Promise<void> {
       .then(() => true)
       .catch(() => false);
     await duasMudancasRemotas((leadAlvo.data as { id: string }).id, destinos, 500);
-    // PERNA DE PIXEL: o evento nativo prova que ALGO rodou; só o pixel prova que
-    // alguém VERIA. E o A/B é DURANTE × DEPOIS, nunca durante × antes: o gatilho
-    // também muda o dado do card (coluna, ordem), então comparar com o repouso
-    // anterior teria duas variáveis e não isolaria o aviso.
     let durantePix = "";
     let depoisPix = "";
     try {
-      // Espera o overlay NASCER antes de fotografar. Disparar e fotografar em
-      // seguida perde a janela: a animação dura 320ms e o próprio screenshot
-      // consome parte disso — foi assim que eu produzi um vermelho que era do
-      // meu relógio, não do produto.
       const nasceu = await overlayNasceu;
       if (!nasceu) throw new Error("overlay não nasceu");
       durantePix = hashDoRecorte(await cardB.screenshot());
@@ -660,14 +510,6 @@ async function main(): Promise<void> {
         : `${pulsosRemotos} início(s) de animação para 2 mudanças — a segunda foi ENGOLIDA: chegou coisa de fora e a tela não disse nada`,
     );
 
-    // SEGUNDA PERNA do 12.d: o contador prova que o overlay REMONTOU, não que o
-    // usuário VIU. Com a sombra recortada pelo pai, o número sobe e a tela fica
-    // igual. Então: o aviso precisa ser desenhado PARA DENTRO (inset) e não pode
-    // ser um cobertor opaco por cima do card.
-    // O NOME da animação NÃO distingue as hipóteses: seria idêntico numa versão
-    // que não desenha nada (foi o que aconteceu com a versão de sombra inset,
-    // medida como invisível pelo próprio autor). Sinal adjacente não é prova —
-    // minha própria lei. Quem decide aqui é o pixel.
     const pixelMudou =
       durantePix !== depoisPix &&
       !durantePix.startsWith("(") &&
@@ -684,14 +526,6 @@ async function main(): Promise<void> {
     await shotPage(abaB, `wave-3-c12d-duas-chegadas${sufixoCarimbo}.png`, false);
   }
 
-  // ---- 12.rm: MOVIMENTO REDUZIDO -------------------------------------------
-  // A §5 é explícita: com prefers-reduced-motion o pulso vira mudança ESTÁTICA
-  // de fundo — "não é opcional". Duas exigências, e a segunda é a que quase todo
-  // mundo esquece: sem animação E o estado continua legível por outro meio.
-  //
-  // TRAVA CONTRA VERDE VAZIO: enquanto não existir pulso, "não animou" é
-  // trivialmente verdadeiro. Então este critério só CONTA quando o pulso existir;
-  // até lá sai como BLOQUEADO, igual ao 12.
   const ctxRM = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     reducedMotion: "reduce",
@@ -701,9 +535,6 @@ async function main(): Promise<void> {
   await gotoBoard(abaRM);
   const repousoRM = await amostrarPulso(abaRM, ALVO, 1200);
   const colunaRMAntes = await colunaDe(abaRM, ALVO);
-  // Gatilho PRÓPRIO: depender do movimento feito noutra aba tornava este
-  // critério refém do timing alheio — falhava por causa do gatilho, não do
-  // comportamento sob teste. Cada critério dispara o que precisa medir.
   await armarContadorDePulsos(abaRM, ALVO);
   const alvoRM = await admin
     .from("crm_leads")
@@ -764,10 +595,6 @@ async function main(): Promise<void> {
   // outro tenant denuncia assinatura mal filtrada mesmo sem mostrar o dado.
   const cardC = ((await abaC.locator(`[${CARD_ATTR}]`).first().textContent()) ?? "").slice(0, 40);
   const pulsoC = await amostrarPulso(abaC, cardC.trim().slice(0, 20), 3000);
-  // Mesma pré-condição do 12.c, e aqui o risco é maior: houve um dia nesta
-  // entrega em que o canal do board estava morto para TODO MUNDO. Naquele dia,
-  // "o outro tenant não pulsa" teria passado — provando isolamento a partir de
-  // um produto que não entregava nada a ninguém.
   record(
     "12-neg",
     "card do outro tenant NÃO pulsa por evento alheio",
@@ -792,11 +619,6 @@ async function main(): Promise<void> {
         : `${semNoStore.length} de ${ok200.length} resposta(s) 200 SEM no-store — cache-control recebido: "${semNoStore[0]!.cacheControl}"`,
   );
 
-  // ---- cenário 10: atividade com ator agente e reason visível ---------------
-  // A superfície é a timeline do contato. Enquanto o bloco 2.2 não entrega o
-  // ator/reason na tela, isto FALHA e diz o que falta.
-  // A timeline é do CONTATO, então o cenário 10 precisa de um lead que tenha um.
-  // Movo o card desse lead e verifico se a atividade nasce com ator e motivo.
   const alvo10 = await (async () => {
     const r = await admin
       .from("crm_leads")
@@ -830,9 +652,6 @@ async function main(): Promise<void> {
     if ((await abaTimeline.count()) > 0) {
       await abaTimeline.click();
     }
-    // Esperar o PAINEL ter conteúdo, não um tempo fixo. A timeline busca depois
-    // do clique; ler cedo devolve painel vazio e eu acusaria a tela de não
-    // renderizar o que ela só ainda não tinha buscado.
     await abaA
       .locator('[role="tabpanel"]:visible')
       .filter({ hasText: /./ })
@@ -851,9 +670,6 @@ async function main(): Promise<void> {
     ).catch(() => null);
     const sup = await avaliarSuperficie(abaA, '[role="tabpanel"]');
 
-    // PRÉ-CONDIÇÃO da superfície: sem conteúdo, os quatro critérios abaixo são
-    // INCONCLUSIVOS — "não tem uuid" e "não tem rótulo cru" seriam verdes por
-    // ausência, não por comportamento.
     const superficieTemConteudo = sup.texto.trim().length > 0;
     record(
       "10.pre",
@@ -902,9 +718,6 @@ async function main(): Promise<void> {
     await shotPage(abaA, `wave-3-c10-timeline-contato${sufixoCarimbo}.png`, false);
   }
 
-  // ---- SEGUNDA SUPERFÍCIE: o painel lateral do inbox ------------------------
-  // A mesma tabela é lida por duas telas. Provar numa só deixaria a outra livre
-  // para divergir — e foi exatamente assim que o vocabulário divergiu antes.
   const conversaId = (CREDS.lgpd as { conversation_id?: string } | undefined)?.conversation_id;
   if (!conversaId) {
     record("10-inbox", "painel do inbox: superfície avaliada", false, "sem conversa de referência no .e2e-creds.json");
@@ -924,9 +737,6 @@ async function main(): Promise<void> {
     }
 
     const painel = await avaliarSuperficie(abaA, "aside");
-    // "Tem conteúdo" NÃO basta: o texto de convite ("Selecione uma conversa…")
-    // é conteúdo e faria os critérios negativos passarem por ausência de dados.
-    // A pré-condição exige a superfície REAL, não a tela de espera.
     const ehPlaceholder = /Selecione uma conversa/i.test(painel.texto);
     const temConteudo = painel.texto.trim().length > 0 && !ehPlaceholder;
     record(
@@ -959,11 +769,6 @@ async function main(): Promise<void> {
     );
     await shotPage(abaA, `wave-3-c10-painel-inbox${sufixoCarimbo}.png`, false);
 
-    // LADO B do painel: quando a LEITURA FALHA, a tela tem de dizer que falhou —
-    // nunca "Sem leads". Erro convertido em lista vazia transforma falha técnica
-    // em afirmação sobre o negócio, e o usuário acredita.
-    // Intercepto os dois caminhos possíveis: consulta direta ao banco (hoje) e
-    // rota de servidor (depois da migração), para o gate sobreviver à mudança.
     await abaA.route(/\/rest\/v1\/crm_leads|\/api\/v1\/.*(leads|crm)/, (rota) =>
       rota.fulfill({ status: 500, contentType: "application/json", body: '{"message":"falha simulada"}' }),
     );
@@ -991,19 +796,6 @@ async function main(): Promise<void> {
     await abaA.unroute(/\/rest\/v1\/crm_leads|\/api\/v1\/.*(leads|crm)/).catch(() => null);
   }
 
-  // ---- cenário 11: a decisão de NÃO enviar aparece --------------------------
-  // Ancorado num VETO REAL já registrado na org, não num caso sintético: hoje há
-  // 21 decisões de não-enviar em `before_send_traces` (16 por promessa semântica,
-  // 3 por limite de aquecimento, 1 por contato bloqueado, 1 fora da janela) — e
-  // NENHUMA delas é visível para um humano. É o cenário 11 em números.
-  // DECISÃO DO REGENTE (opção a): o critério passa a exigir que um veto NOVO
-  // apareça — a ponte funcionando. Os 21 vetos históricos de `before_send_traces`
-  // NÃO são reescritos como atividade: publicar histórico retroativo numa trilha
-  // append-only e auditada é decisão de produto, não conveniência de fechamento
-  // de onda. Ficam como dívida NOMEADA no handoff, com query e viabilidade.
-  //
-  // O veto é criado pelo EMISSOR DE PRODUÇÃO (mesmo código de um veto real), e
-  // removido ao fim: prova não pode deixar resíduo num lead que outras sessões usam.
   const pool = new pg.Pool({ connectionString: envVars.SUPABASE_DB_URL });
   const traceId = randomUUID();
   try {

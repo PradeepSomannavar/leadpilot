@@ -1,8 +1,3 @@
-/**
- * Doc 213 (A): setores de atendimento são módulo opcional da instalação,
- * desligado por padrão. Desligado, toda rota de setor responde 404 — antes de
- * autorizar e antes de tocar no banco — e a tela da Equipe não mostra a aba.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";

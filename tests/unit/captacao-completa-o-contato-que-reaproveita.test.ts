@@ -58,11 +58,6 @@ const h = vi.hoisted(() => ({
   leads: [] as Array<Record<string, unknown>>,
   /** O que foi escrito no log — o desfecho que NÃO pode ser engolido. */
   logados: [] as Array<{ msg: string; ctx?: Record<string, unknown> }>,
-  /**
-   * Escritor concorrente: roda ENTRE a leitura e a gravação do contato. É a
-   * janela em que outro POST pode tomar o telefone, e o único jeito honesto de
-   * exercitar o `23505` da gravação sem depender de dois processos.
-   */
   aoGravar: null as null | ((valores: Record<string, unknown>) => void),
 }));
 
@@ -144,9 +139,6 @@ function resposta(
     return { data: { id: linha.id }, error: null };
   }
 
-  // UPDATE: a guarda `is(coluna, null)` do WHERE é o que impede trocar valor
-  // existente — se nenhuma linha casa, o PostgREST devolve `null` e a rota não
-  // emite evento nenhum.
   if (h.aoGravar) {
     const concorrente = h.aoGravar;
     h.aoGravar = null;
@@ -166,10 +158,6 @@ function resposta(
   return { data: { id: anterior.id }, error: null };
 }
 
-/**
- * A cadeia do PostgREST: todo método devolve a MESMA cadeia e o valor sai no
- * `await` (ou no `maybeSingle`), como no cliente de verdade.
- */
 function tabela(nome: string): unknown {
   const filtros: Array<(l: Linha) => boolean> = [];
   let tipo: "select" | "insert" | "update" = "select";
@@ -404,9 +392,6 @@ describe("o telefone que chega DEPOIS, com o mesmo e-mail", () => {
 
 describe("telefone que já é de outro contato da organização", () => {
   it("⭐ não sobrescreve ninguém, não emite evento e a captação NÃO morre", async () => {
-    // Dois contatos com históricos diferentes, e o envio traz o número de um
-    // deles com o e-mail do outro. O telefone é o identificador principal —
-    // então ele manda no VÍNCULO do card, e o contato do e-mail fica intacto.
     const doEmail = contato({ name: "Maria Teste", email: EMAIL });
     const doWhats = contato({ name: "Maria (WhatsApp)", phone_number: TELEFONE });
 
@@ -461,11 +446,6 @@ describe("o e-mail que chega depois, com o mesmo telefone", () => {
   });
 });
 
-// Contato marcado como pessoal está FORA da operação: o card dele é recusado
-// adiante (`createLeadHandler`), e a captação não pode alterar a ficha antes
-// disso. Anonimizado é titular de LGPD: formulário nenhum volta a preenchê-lo.
-// Sabotagem medida: sem `.eq("is_personal", false)` / `.eq("is_anonymized",
-// false)` no `completarDoEnvio`, os três casos abaixo ficam VERMELHOS.
 describe("contato fora da operação não é completado", () => {
   it("contato PESSOAL achado pelo e-mail não ganha o telefone, e nenhum evento sai", async () => {
     const pessoal = contato({ name: "Maria Teste", email: EMAIL, is_personal: true });

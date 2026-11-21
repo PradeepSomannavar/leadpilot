@@ -1,10 +1,3 @@
-/**
- * Dropdown digitável do endereço, com a opção de salvar.
- *
- * O que esta suíte protege: ao marcar, o endereço deixa de ser um campo solto.
- * Digitar filtra o que a clínica já usou; um texto novo oferece "salvar para
- * os próximos". Sem o POST o endereço só vive neste compromisso — e some.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

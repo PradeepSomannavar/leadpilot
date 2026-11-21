@@ -1,14 +1,3 @@
-/**
- * O limite de falhas do segundo fator vale nas DUAS actions que conferem o
- * código — `verifyMfa` (tela de login) e `updatePassword` (troca de senha numa
- * conta com verificação em duas etapas) — e as duas dividem o mesmo balde por
- * usuário.
- *
- * O limitador é o de verdade (contador em memória do processo, sem Upstash),
- * e o navegador nunca devolve o cookie `mfa_attempts`: o que barra a quarta
- * tentativa tem de ser o servidor. O que se dubla é só o Supabase (o código é
- * sempre recusado) e o que está em volta.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const estado = { verificacoes: 0 };

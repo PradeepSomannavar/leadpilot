@@ -1,7 +1,3 @@
-/**
- * crm_send_whatsapp_message passa pelo freio anti-ban do número antes de
- * enviar, e conta no ledger o envio que saiu (`ritmo-do-envio-por-token.ts`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));

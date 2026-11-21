@@ -8,11 +8,6 @@ import { installPlatformSkill } from "@/lib/ai/skills/install";
 import { fail } from "@/lib/api/wrappers";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * Task 5 — POST /api/v1/ai/skills/[name]/install: instala (fork) skill do
- * catálogo de plataforma pra org, org SEMPRE de requireRole; audit ai.skill_installed.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));

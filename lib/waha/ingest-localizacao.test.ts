@@ -13,24 +13,6 @@ import {
   type WahaPayload,
 } from "@/lib/waha/ingest";
 
-/**
- * O PINO PELO NÚMERO PAREADO.
- *
- * O dono mandou a localização pelo celular numa conversa do número pareado e
- * ela não apareceu no CRM. Medido numa instalação real em 02/11/2026: em 30
- * dias, ZERO mensagens de localização gravadas por esse transporte, contra 22
- * pelo número oficial no mesmo período. O WAHA entrega o pino
- * com `body` vazio e as coordenadas em `location` (`WALocation`) — e a guarda
- * "sem corpo nem mídia" o descartava nas duas direções, sem log.
- *
- * O que estes casos fixam:
- *   1. o pino entra como `type: "location"`, com o corpo legível de todo canal
- *      (link do mapa) e `metadata.location` — a chave que a tela desenha;
- *   2. vale para quem RECEBE (cliente mandou) e para quem ENVIA pelo celular;
- *   3. a forma do NOWEB por dentro (`_data.message.locationMessage`) também serve;
- *   4. coordenada fora da Terra não vira pino, e o resto não muda.
- */
-
 interface LinhaMessage {
   id: string;
   organization_id: string;

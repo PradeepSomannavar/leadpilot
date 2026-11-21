@@ -1,25 +1,3 @@
-/**
- * O que este teste protege, em duas frentes.
- *
- * **1. Sem gateway, o embedding não pode passar pelo gateway.**
- * O arquivo prometia esse caminho no cabeçalho desde que nasceu ("otherwise uses
- * the OpenAI provider directly") e não o tinha: passava a string
- * `openai/text-embedding-3-small` direto para `embed()`, e no AI SDK um id com
- * barra é resolvido pelo **gateway da Vercel mesmo sem chave** — entrando no
- * plano anônimo. O teto desse plano devolve `GatewayRateLimitError`, o `catch`
- * do `searchKnowledge` engole, e a busca na base volta vazia sem gravar nada.
- *
- * A asserção é sobre o TIPO do que chega em `embed({model})`: string significa
- * "deixa o gateway resolver"; objeto significa "provider explícito". É a única
- * diferença observável sem rede.
- *
- * **2. A chave vem da ORGANIZAÇÃO (0181).** Até aqui `embedText` lia só o
- * `process.env`, e o efeito era o pior possível para quem instala: cadastrar a
- * chave da OpenAI pela tela NÃO habilitava a base de conhecimento, enquanto duas
- * telas do produto prometiam que sim. Os casos abaixo cobrem os dois desfechos —
- * a chave da organização é usada, e a ausência dela vira erro TIPADO em vez de
- * uma falha genérica que a tela não sabe traduzir.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const embedSpy = vi.fn();
@@ -35,9 +13,6 @@ vi.mock("@/lib/ai/embeddings/chave", async () => {
     await vi.importActual<typeof import("@/lib/ai/embeddings/chave")>("@/lib/ai/embeddings/chave");
   return {
     ...real,
-    // Mockado porque a resposta REAL depende de banco e de `.env.local`, e este
-    // arquivo mede qual OBJETO DE MODELO chega em `embed()`. Sem isto ele só
-    // passaria em máquina com credencial — refém de algo que não usa.
     resolverChaveDeEmbedding: async () => chaveMock(),
   };
 });
@@ -143,10 +118,6 @@ describe("embedText", () => {
     expect(request.headers).toMatchObject({ authorization: "Bearer chave-ficticia-openrouter" });
   });
 
-  // #1130 (@vgamkt): a base pode ser preparada pelo Google. A pergunta-chave é a
-  // DIMENSÃO: o Gemini devolve 3072 por padrão e a coluna é `vector(1536)`. O
-  // caso mede o pedido que sai de verdade para o Google (via `doEmbed` com
-  // `fetch` dublado), não só o objeto que montamos.
   it("Google: provider explícito, 1536 dimensões pedidas ao provedor e o par documento×pergunta", async () => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({
       // Um valor só = `:embedContent`, cuja resposta é `{ embedding: { values } }`.
@@ -273,9 +244,6 @@ describe("embedTexts", () => {
     );
   });
 
-  // Estas duas são o motivo de a função existir em vez de um laço: em lote, um
-  // vetor a menos ou fora de ordem gravaria o embedding de um trecho na linha
-  // de outro, e o acervo responderia errado com nota alta.
   it("menos vetores que textos é ERRO — a ordem deixaria de casar", async () => {
     embedManySpy.mockResolvedValue({ embeddings: [vetor(0)], usage: { tokens: 1 } });
 

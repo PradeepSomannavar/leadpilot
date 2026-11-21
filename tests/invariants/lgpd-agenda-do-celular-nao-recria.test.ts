@@ -1,34 +1,3 @@
-/**
- * #3432, a SEGUNDA PORTA: a agenda do celular não pode recriar a ficha que o
- * titular pediu para anonimizar.
- *
- * ─── O defeito medido ──────────────────────────────────────────────────────
- *
- * A anonimização LGPD ZERA o telefone da ficha e apaga as linhas de
- * `contact_phones` (migration 9243). A pré-leitura da agenda do celular
- * ("Sincronizar agenda do celular", #2736, `lib/contacts/agenda-do-celular.ts`)
- * procura o número em `contacts.phone_number` e em `contact_phones` — nas duas,
- * a ficha anonimizada é invisível. Sem a pergunta da 0750, o
- * `fn_upsert_wa_contact` do lote INSERE uma ficha nova com o número e o nome da
- * agenda: o pedido do titular desfeito por um caminho lateral que roda sozinho,
- * sem ninguém clicar em nada (a agenda do aparelho sincroniza por conta própria).
- *
- * ─── O que este arquivo prova, com o banco de verdade ──────────────────────
- *
- * As duas portas rodam o CÓDIGO DE PRODUÇÃO sobre o Postgres do harness:
- *
- *   · `smb_app_state_sync` → `ingestMetaAppContactSync` (a porta fechada no
- *     #4251);
- *   · "Sincronizar agenda do celular" → `sincronizarAgendaDoCelular` com as
- *     deps reais (`criarDepsDeAgenda`), inclusive o `fn_upsert_wa_contact`.
- *
- * E as duas recebem a MESMA asserção: depois de rodar, não existe ficha viva
- * com nenhuma grafia do número — a marca de apagamento continua de pé.
- *
- * A pergunta é a mesma nas duas: a unitária `fn_titular_apagado_a_pedido` (porta
- * da coexistência) e a de lote `fn_titulares_apagados_a_pedido` (porta da
- * agenda, migration 9321). Falha fechada nas duas: sem resposta, nada é criado.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -54,10 +23,6 @@ const MEMBRO = "3432a000-1111-4000-8000-000000000001";
 const SESSAO = "3432a000-3333-4000-8000-000000000001";
 /** Como o número está GRAVADO na ficha antes da anonimização. */
 const TELEFONE = "5531988887777";
-/**
- * Como as duas portas entregam o MESMO número: a agenda do aparelho e o
- * `smb_app_state_sync` mandam só os dígitos, e a Meta pode omitir o nono.
- */
 const TELEFONE_ENTREGUE = "553188887777";
 
 const { client } = meetPgSupabase(pool);
@@ -84,10 +49,6 @@ async function fichaAnonimizadaEstaLa(): Promise<boolean> {
   return (r.rows[0] as { ok: boolean } | undefined)?.ok === true;
 }
 
-/**
- * A MESMA asserção das duas portas: o número não voltou para o cadastro, e a
- * ficha anonimizada continua lá (o que não volta é o DADO, não o histórico).
- */
 async function nenhumaFichaComONumero(): Promise<void> {
   expect(await contarFichasComONumero()).toBe(0);
   expect(await fichaAnonimizadaEstaLa()).toBe(true);

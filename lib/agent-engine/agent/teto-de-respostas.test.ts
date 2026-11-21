@@ -1,28 +1,3 @@
-/**
- * TETO DE RESPOSTAS AUTOMÁTICAS POR CONVERSA (#4590) — a trava que faltava.
- *
- * O defeito medido: dois robôs se responderam **216 vezes em uma hora** num
- * contato só, e nenhum gate barrou, porque cada resposta isolada é legítima. O
- * que faltava era uma trava de CONTAGEM por conversa numa janela.
- *
- * O que este arquivo prova, e por quê:
- *
- *  1. **N+2 respostas seguidas param na N-ésima** — a régua do produto: com o
- *     default (20 em 60 min), as N primeiras saem e as 2 seguintes são vetadas com
- *     `teto_de_respostas` e REGISTRO (trace persistido em `before_send_traces`).
- *  2. **conversa diferente não herda a contagem** — o filtro é por
- *     `conversation_id`, não por contato/número. Sem isto, um cliente com dois
- *     atendimentos pagaria pelo pingue-pongue de outro.
- *  3. **janela vencida libera de novo** — o teto é janela deslizante, não
- *     sentença: passada a hora, a conversa volta a poder responder.
- *  4. **o gate nunca lança** — leitura quebrada vira `nao_conferido` no trace e
- *     o envio segue. Trava auxiliar não derruba turno.
- *  5. **desarmado não muda nada** — follow-up, template e resposta aprovada não
- *     passam por aqui; a ausência do campo é no-op.
- *
- * Plus: pool/cliente falsos no molde de `gate-vazamento-interno.test.ts` — o que
- * se exercita é o runner de verdade (`runBeforeSend`), não o gate de mentira.
- */
 import fs from "node:fs";
 import path from "node:path";
 
@@ -71,14 +46,6 @@ function respostaDaIa(conversationId: string, sentAt: Date): LinhaDeMensagem {
   };
 }
 
-/**
- * Bancada: um "banco" com a tabela `messages` em memória.
- *
- * Ela responde a MESMA pergunta que o SQL faz (organização, conversa, outbound,
- * `sent_via = 'ai'`, `status <> 'failed'`, `sent_at >= desde`). As demais
- * consultas do runner devolvem `rows: []` — que é o "instalação sem nada
- * configurado" e é o caminho que o repo usa nos testes vizinhos da cadeia.
- */
 function bancada(opcoes: {
   linhas: LinhaDeMensagem[];
   falharContagem?: boolean;
@@ -136,11 +103,6 @@ function loggerFalso(): Logger {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as unknown as Logger;
 }
 
-/**
- * Uma tentativa de envio COM a cadeia real (sem `gates:` injetado), armada no
- * formato que o turno usa. 10h de uma terça em São Paulo: dentro de qualquer
- * janela de envio, para que só o gate deste arquivo decida o desfecho.
- */
 function tentaEnviar(
   b: ReturnType<typeof bancada>,
   input: {
@@ -320,9 +282,6 @@ describe("a janela desliza: vencida, a conversa volta a poder responder", () => 
   });
 
   it("a mesma conta quando o `min(sent_at)` chega como string ISO do PostgREST", async () => {
-    // A coluna é a MESMA; só o transporte muda (`Date` no driver `pg`, string no
-    // PostgREST/jsonb). O `nextAllowedAt` tem de ser idêntico — quem lê a data
-    // crua passa pela borda canônica, não por um `instanceof Date` local.
     const b = bancada({
       linhas: [
         respostaDaIa(CONVERSA_A, new Date(COMECO.getTime() - 50 * 60_000)),
@@ -420,13 +379,6 @@ describe("armado só onde o defeito nasce", () => {
   });
 });
 
-/**
- * FIAÇÃO — asserção sobre a FONTE, como o irmão `gate-vazamento-interno.test.ts`.
- * O turno (`runAgentTurn`) não tem seam isolável sem harness pesado; o que se
- * garante aqui é que o campo SAI do `send_message` do turno de resposta, com a
- * conversa do payload e os knobs da instalação — e que follow-up e prévia NÃO o
- * armam (lá o teto mediria a coisa errada).
- */
 const FONTE_INBOUND = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",
@@ -463,12 +415,6 @@ describe("fiação do teto no turno", () => {
   });
 });
 
-/**
- * AVISO NA CENTRAL (decisão do mantenedor no doc 355: B) — o teto não cala
- * calado. Um aviso ABERTO por conversa: o dedupe é do repositório
- * (`kind_ref_e_titulo`), e a bancada abaixo responde ao `where not exists`
- * olhando os avisos abertos que ela mesma guardou.
- */
 function centralFalsa(opcoes: { quebrada?: boolean } = {}) {
   const abertos: { org: string; kind: string; refKind: string; refId: string; title: string }[] = [];
   const consultas: { sql: string; params: unknown[] }[] = [];

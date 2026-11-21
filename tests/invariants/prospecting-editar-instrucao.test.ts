@@ -1,28 +1,3 @@
-/**
- * EDITAR A INSTRUÇÃO, OS CRITÉRIOS E AS OFERTAS DE UMA CAMPANHA PAUSADA — issue #4570.
- *
- * `tests/unit/prospeccao-editar-instrucao.test.ts` prova o formato e o texto do
- * `update`. Aqui se prova, contra Postgres de verdade, o que só uma linha
- * responde:
- *
- * 1. campanha pausada troca instrução, critérios e ofertas e MANTÉM o resto —
- *    agente, conexão, funil, base legal e ritmo. O `||` preserva por construção
- *    e o teste é o que reprova uma troca por `set config = $3`;
- * 2. DOC 358 › 1A (decisão do dono, 15/11): o texto novo vale SÓ para quem
- *    ainda não foi abordado. A conversa já aberta segue com o texto com que
- *    começou, também nos próximos turnos; a empresa abordada DEPOIS da edição
- *    conversa com o texto novo; e a prévia escrita com o texto velho não sai
- *    (descartada na edição, e vencida se o preparo a terminar durante a edição);
- * 3. o histórico JÁ trocado não é reescrito — mensagens ficam byte a byte como
- *    estavam;
- * 4. campanha rodando continua recusando com 409 (a mesma régua das irmãs), e
- *    outra organização recebe 404 — provado também no `update` cru, porque a
- *    leitura de antes pode sumir num refactor e o teste da função continuaria
- *    verde.
- *
- * Cada arquivo de invariante recebe um banco novo (`tests/db/banco-limpo-por-arquivo.ts`),
- * então os ids da fixture não colidem com nenhum outro arquivo.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -139,9 +114,6 @@ beforeAll(async () => {
       naFila.contact,
     ],
   );
-  // A fixture nasce pausada. Para provar a recusa da irmã, esta retoma — a
-  // coluna `channel_session_id` sai da config, como o `start` grava (o CHECK
-  // `prospecting_campaigns_running_tem_canal` exige o número ao retomar).
   await pool.query(
     "update prospecting_campaigns set status='running', channel_session_id=(config->>'channel_session_id')::uuid where id=$1",
     [rodando.campaign],

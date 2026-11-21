@@ -1,35 +1,3 @@
-/**
- * Envio com `on_behalf_of_user_id` pausa a IA como a resposta da TELA (#3421).
- *
- * ─── O defeito, medido na main de 25/10/2026 ───────────────────────────────
- *
- * `app/api/v1/messages/_handler.ts` só estende o carimbo `bot_silenced_until`
- * quando `ctx.actor.type === "user"`. O envio em nome de uma pessoa
- * (`on_behalf_of_user_id` — escopo `messages:on_behalf` + membership validados
- * em `app/api/v1/messages/route.ts:103-179`) chega com ator `api_token`: a
- * linha nasce `sent_via 'system'` (o vocabulário da #866, intocado) e a IA
- * seguia respondendo a conversa junto com o atendente — embora a decisão tenha
- * sido de gente da equipe, exatamente o caso em que ela DIGITA na tela.
- *
- * ─── O que aqui é medido, critério a critério ──────────────────────────────
- *
- * (A) o carimbo do envio em nome de é a MESMA string — mesmo valor, mesmo
- *     tamanho — que a resposta da tela grava no MESMO instante (relógio
- *     travado); com ele vêm (D) a duração: `now + 5min`
- *     (`HUMAN_REPLY_SILENCE_MS`, `_handler.ts:415`), finita, nunca 'infinity';
- * (B) a linha continua nascendo como sempre: `sent_via 'system'` e
- *     `sent_on_behalf_of_user_id` preenchido — sem reescrever a história;
- * (C) envio SEM `on_behalf` (automação e token puro) NÃO grava o carimbo —
- *     regressão zero medida nos dois atores que o ramo novo alcança;
- * (D) a régua é a da tela: silêncio já maior não é encurtado;
- * (E) o espelho do MOTOR (`comandoDaConversa`,
- *     `lib/inbox/comando-da-conversa.ts:216`) lê o carimbo e devolve
- *     `automaticoAtivo: true` no instante do fim — a IA volta sozinha;
- * (F) sem o ramo novo, o cenário A fica VERMELHO (é a sabotagem da PR).
- *
- * Dublê COMPARTILHADO (`tests/helpers/duble-do-handler.ts`): um dublê local é
- * o que a catraca `send-message-handler-nao-ganha-novo-duble` proíbe.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -221,9 +189,6 @@ describe("POST /api/v1/messages com on_behalf_of_user_id cala a IA (#3421)", () 
       ESPERA_DA_TELA,
     );
 
-    // No instante do fim a janela venceu (a mesma régua `> agora` do worker e do
-    // guard): o automático volta SOZINHO, sem ninguém devolver — e é este mesmo
-    // carimbo que A amarra ao do envio em nome de.
     const depois = comandoDaConversa(fatos, new Date(AGORA.getTime() + JANELA_MS));
     expect(depois.automaticoAtivo, "a IA não voltou a responder após o fim do silenciamento").toBe(
       true,

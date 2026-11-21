@@ -1,12 +1,3 @@
-/**
- * A etiqueta "Grupo" na lista de conversas.
- *
- * `conversations.is_group` já chega no `SELECT_COLS` do handler (schema
- * original) — este teste prende só a LEITURA na tela: quem abre o inbox
- * precisa distinguir uma conversa de grupo de uma individual sem abrir cada
- * uma. Props mínimas copiadas de `ConversationList.tsx`, via
- * `__fixtures__/conversa.ts`.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -35,10 +26,6 @@ describe("ConversationListItem — etiqueta de grupo", () => {
   });
 });
 
-/**
- * A bolinha no canto do avatar. A cor sai de quem está no comando, mas cor
- * sozinha não se explica — a palavra vem junto, no `title` e no nome acessível.
- */
 describe("ConversationListItem — bolinha de quem atende", () => {
   it("a bolinha do avatar diz em palavras quem está no comando", () => {
     render(
@@ -66,9 +53,6 @@ describe("ConversationListItem — bolinha de quem atende", () => {
     expect(screen.getByRole("img", { name: "Closed" })).toHaveAttribute("title", "Closed");
   });
 
-  // O caminho comum da aba de fechadas: alguém assumiu e fechou. Fechar não solta
-  // o dono (`fn_service_status`), e `comandoDaConversa` segue dizendo `humano` de
-  // propósito — mas a PALAVRA "Em atendimento" afirmaria um atendimento que acabou.
   it("conversa encerrada COM dono: a bolinha diz Encerrada, nunca Em atendimento", () => {
     render(
       <ConversationListItem
@@ -87,14 +71,6 @@ describe("ConversationListItem — bolinha de quem atende", () => {
   });
 });
 
-/**
- * A caixa de seleção do lote (#2484, fatia F1).
- *
- * Duas regras medidas aqui: a caixa SÓ existe quando a seleção está ligada —
- * sem a prop de seleção a lista é exatamente a que era —, e marcar NÃO abre a
- * conversa. O dia que os dois gestos virarem um só, ninguém mais consegue
- * marcar três conversas sem abrir as três.
- */
 describe("ConversationListItem — seleção em lote", () => {
   it("sem seleção ligada, não existe caixa nenhuma", () => {
     render(

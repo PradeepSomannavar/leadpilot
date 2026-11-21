@@ -1,41 +1,7 @@
-/**
- * A FAIXA DE CONEXÃO CAÍDA VEM DO SEAM — provado EXECUTANDO o layout.
- *
- * ─── Por que este arquivo existe ────────────────────────────────────────────
- *
- * A propriedade protegida é uma só: a faixa que o usuário vê e o aviso da
- * Central leem a MESMA lista de estados. Quem garante isso é a tela chamar
- * `listarConexoesCaidas` (`lib/channels/health.ts`) e entregar O RETORNO DELA ao
- * `<ConexaoCaidaBanner>`. Duas listas divergem com o tempo, e uma faixa que não
- * aparece para um estado que a Central considera grave ensina que a tela está
- * tranquila quando não está.
- *
- * ─── O defeito que esta cerca substitui ─────────────────────────────────────
- *
- * Até 2026-09-14 essa propriedade era vigiada por
- * `tests/unit/channel-health-aviso.test.ts` com
- * `expect(layout).toMatch(/await listarConexoesCaidas\(/)` — uma asserção sobre
- * o TEXTO-FONTE de `app/app/layout.tsx`. Uma asserção assim não vigia
- * comportamento: ela cimenta uma implementação. O PR #762 (@maugarciasa) moveu a
- * chamada para dentro de um `Promise.all` — o mesmo seam, o mesmo retorno, a
- * mesma faixa — e a guarda ficou VERMELHA sem que nada tivesse quebrado. A
- * recíproca é pior: a regex fica VERDE com a chamada dentro de um `if (false)`,
- * ou com o retorno descartado antes de chegar ao banner.
- *
- * Este arquivo invoca o Server Component `AppLayout` de verdade e mede o que
- * importa: que o seam foi chamado com o cliente admin e a organização ativa, e
- * que o array que ele devolveu é EXATAMENTE o que a faixa recebeu. Sobrevive a
- * `Promise.all`, a reordenação e a qualquer reescrita que preserve o efeito.
- */
 import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const adminClient = { marcador: "admin-client-do-teste" };
-/**
- * O cliente da SESSÃO. É ele que carrega a régua de acesso a canal: a policy de
- * `channel_sessions` só vale para o que é pedido com a identidade do usuário, e
- * por isso o layout tem de entregar ESTE ao seam (#3088).
- */
 const clienteDaSessao = { marcador: "cliente-da-sessao-do-teste" };
 const conexoesDoSeam = [
   { id: "sess-1", apelido: "Sales", status: "FAILED" },
@@ -80,11 +46,6 @@ vi.mock("@/lib/branding/organizacao", () => ({
   }),
 }));
 
-/**
- * O `admin.from("organizations")…maybeSingle()` do layout, encurtado a uma
- * organização já onboardada e ativa — qualquer outro estado dispara `redirect`,
- * e o que está sob medição aqui é o caminho normal.
- */
 Object.assign(adminClient, {
   from: () => ({
     select: () => ({
@@ -122,9 +83,6 @@ describe("a faixa de conexão caída", () => {
       caidas: unknown;
     }> | null;
     expect(faixa, "o layout não renderizou a faixa de conexão caída").not.toBeNull();
-    // Identidade, não igualdade estrutural: um `toEqual` passaria com a tela
-    // remontando a lista à mão desde que os campos coincidissem HOJE — que é
-    // exatamente a divergência que esta cerca existe para impedir.
     expect(faixa!.props.caidas).toBe(conexoesDoSeam);
   });
 
@@ -133,11 +91,6 @@ describe("a faixa de conexão caída", () => {
     await AppLayout({ children: null });
 
     expect(listarConexoesCaidas).toHaveBeenCalledTimes(1);
-    // A organização vem do seam de autenticação (cookie validado), nunca do
-    // corpo da requisição — e o cliente é o da SESSÃO, não o de serviço: é a
-    // identidade dele que faz a policy de `channel_sessions` valer. A policy
-    // nativa é por organização; este caso prende a escolha do cliente, sem
-    // afirmar uma restrição real por atendente na instalação do relato #3088.
     expect(listarConexoesCaidas).toHaveBeenCalledWith(clienteDaSessao, "org-1");
     expect(listarConexoesCaidas).not.toHaveBeenCalledWith(adminClient, "org-1");
   });

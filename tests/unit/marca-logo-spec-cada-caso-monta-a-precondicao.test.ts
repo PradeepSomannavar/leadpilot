@@ -1,30 +1,3 @@
-/**
- * CADA CASO DE `marca-logo.spec.ts` MONTA A PRÓPRIA PRECONDIÇÃO (issue #306).
- *
- * ── O defeito que este arquivo guarda ───────────────────────────────────────
- *
- * A spec do logo era `mode: "serial"` e os casos se encadeavam DE PROPÓSITO: o (2)
- * media o logo que o (1) tinha subido, o (4) começava asseverando o logo que o (3)
- * tinha subido, o (5) removia o do (3) e o (6) o que o (1) deixou. O preço foi
- * medido pelo autor da issue: **4 reprovações em 8 execuções em dois dias, em
- * casos DIFERENTES** — e o (4) reprovando na PRECONDIÇÃO ("a barra precisa entrar
- * neste caso COM logo da empresa"), derrubando PRs que não tocam marca.
- *
- * ── Por que a régua é o TEXTO da spec, e não o comportamento ────────────────
- *
- * O que se quer provar é o estado de partida de cada caso, e o único jeito de
- * observar isso por comportamento é rodar a suíte — que precisa de Supabase local
- * e build (o job `e2e`, uma vez por PR). O `test:unit` não sobe esse rig, e é
- * exatamente a mesma razão declarada em
- * `tests/unit/marca-logo-spec-ancora-a-rota.test.ts` (issue #274) para a âncora.
- * A régua possível aqui é a fonte, e o que ela cobra são PROPRIEDADES: nenhum
- * caso herda estado, a barra medida é a que o próprio caso montou, e o modo serial
- * (que pula os casos seguintes depois de um estouro e esconde qual quebrou) não
- * volta.
- *
- * ⚠️ Ela NÃO prova que a spec passa: prova que ela não voltou a depender de
- * outro caso. Execução de tela é o job `e2e`.
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -41,13 +14,6 @@ interface Caso {
   readonly corpo: string;
 }
 
-/**
- * Os casos `test("(N) …")` do arquivo, na ordem, com o corpo de cada um.
- *
- * O corpo vai até o PRÓXIMO `test.`/`test.afterAll(`, e não até o fim do arquivo:
- * o `afterAll` também sobe e remove estado, e contá-lo como parte do último caso
- * faria a checagem de "todo caso sobe o que mede" passar por causa do hook.
- */
 function casos(fonte: string): Caso[] {
   const aberturas = [...fonte.matchAll(/^ {2}test[.(]/gm)].map((m) => m.index!);
   const encontrados: Caso[] = [];
@@ -84,11 +50,6 @@ describe("marca-logo.spec.ts: cada caso monta a própria precondição", () => {
   });
 
   it("não voltou para `mode: \"serial\"`", () => {
-    // O serial ENCADEIA por contrato: um estouro faz os casos seguintes saírem como
-    // "did not run", o relatório diz que UMA coisa quebrou e esconde se as outras
-    // cinco passariam. Com cada caso montando a própria precondição, ordenar deixou
-    // de ser premissa; a ordem continua garantida por `workers: 1` e
-    // `fullyParallel: false` no `playwright.config.ts` (paralelização por arquivo).
     expect(
       SPEC,
       "a spec voltou ao modo serial: ele pula os casos seguintes depois de um estouro, " +

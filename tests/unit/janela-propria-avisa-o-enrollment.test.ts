@@ -1,17 +1,3 @@
-/**
- * A FAIXA PRÓPRIA DO FOLLOW-UP TAMBÉM AVISA O ENROLLMENT QUE ADIOU.
- *
- * O portão da faixa por agente (#1134) roda no topo do handler, ANTES de
- * `runFlowDrivenTurn`: fora da faixa ele re-agenda o job e retorna. O conserto
- * do dead-man (#1171) só enxerga a espera quando o turno devolve
- * `{kind:'deferred'}` ao enrollment — é esse evento que conta como prova de
- * vida. Um portão que re-agenda calado deixa o motor rechecando um turno que
- * ninguém fecha, e com o padrão de fábrica da faixa (sexta 18h → segunda 9h,
- * 63h) o enrollment morre em ~11h com `action_turn_never_completed`.
- *
- * Este arquivo prende o elo que liga as duas peças. Não prova nada com
- * Postgres real nem pela tela.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JobRow } from "@/lib/agent-engine/queue/queue";

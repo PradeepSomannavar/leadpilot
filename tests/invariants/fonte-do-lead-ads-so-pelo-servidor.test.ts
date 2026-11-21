@@ -1,14 +1,3 @@
-/**
- * A PÁGINA, O TOKEN E A BUSCA DO LEAD ADS SÓ MUDAM PELO SERVIDOR (migration 9320).
- *
- * O lead do formulário da Meta é roteado pela página gravada na fonte, para
- * qualquer organização da instalação. A rota da fonte confere quem pede (admin)
- * e que a página é a que o token lê; a policy `webhook_sources_manager_write`,
- * porém, deixa o manager escrever a linha inteira pela sessão. O gatilho
- * `trg_fonte_do_lead_ads_so_pelo_servidor` fecha esse caminho: pela sessão as
- * três colunas não nascem preenchidas nem mudam — nem para o admin, que passa
- * pela rota. O resto da fonte segue editável pela sessão, como sempre.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ADMIN, GOV_MANAGER, GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql, writeCountAs } from "./gov-helpers";

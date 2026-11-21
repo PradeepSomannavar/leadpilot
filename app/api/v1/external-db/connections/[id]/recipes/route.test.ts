@@ -1,11 +1,3 @@
-/**
- * Receitas de banco externo — rotas. O que a prova precisa mostrar:
- *   - a leitura (GET) e a gravação (PUT) filtram pela organização DO CONTEXTO;
- *   - conexão de outra organização é 404;
- *   - módulo desligado e papel abaixo do mínimo são barrados antes de qualquer leitura;
- *   - o audit grava só CONTAGENS (número de instâncias, quantas ativas), nunca os
- *     parâmetros de fixos (prefixo, rótulo, descrição — podem conter dado do cliente).
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,9 +32,6 @@ vi.mock("@/lib/external-db/receitas/instancias", async (importOriginal) => {
     lerReceitasDoBanco: deps.receitas,
     validarFixosDaReceita: deps.validarFixos,
     atualizarReceitasSchema: actual.atualizarReceitasSchema,
-    // A classe vai DE VERDADE: a rota faz `err instanceof ErroDeFixosInvalidos`
-    // para saber se os motivos são por campo. Sem ela no mock, o `instanceof`
-    // estoura dentro do `catch` e a rota devolve 500 em vez de 422.
     ErroDeFixosInvalidos: actual.ErroDeFixosInvalidos,
   };
 });
@@ -230,9 +219,6 @@ describe("PUT /connections/:id/recipes", () => {
   });
 
   it("fixos inválidos: o 422 traz o CAMINHO do campo em details.fieldErrors", async () => {
-    // O que `validarFixosDaReceita` lança hoje: o caminho inteiro ("esconder.
-    // meta_key"), não o último pedaço. A tela usa o caminho para mostrar o
-    // rótulo legível.
     deps.validarFixos.mockImplementation(() => {
       throw new ErroDeFixosInvalidos("wordpress-conteudo", {
         "esconder.meta_key": [

@@ -1,38 +1,3 @@
-/**
- * QUADRO DO FUNIL — AS COLUNAS VAZIAS ACOMPANHAM A ROLAGEM, E O CABEÇALHO
- * PRESO MANTÉM O CONTORNO DE CIMA (#3030).
- *
- * ─── O que só a TELA responde ──────────────────────────────────────────────
- *
- * O defeito é de geometria, e geometria não aparece em jsdom: lá `getBoundingClientRect`
- * devolve zeros. Os dois números que decidem este conserto só existem com layout de
- * verdade, num navegador com altura de viewport:
- *
- *  1. A ALTURA de cada coluna depois de rolar até o fim. Com `min-h-full` medido
- *     contra a altura VISÍVEL do quadro, a coluna vazia parava onde a tela terminava
- *     (`5.375 px` de rolagem contra a coluna comprida de `5.885 px`); a área de soltar
- *     card ia embora com ela. O conserto põe uma faixa (`items-stretch` + `min-h-full`)
- *     entre o quadro rolável e as colunas: TODAS ficam com a altura da mais comprida —
- *     o mesmo número, seja a coluna vazia ou cheia.
- *  2. A BORDA DE CIMA do cabeçalho preso. O cabeçalho é `sticky top-0`, mas a borda de
- *     cima era da COLUNA: rolando, ela saía da tela e o cabeçalho ficava solto. Agora o
- *     contorno é do próprio cabeçalho (`border-t` com `-mt-px`), então ele viaja junto.
- *
- * ─── A régua das medições ─────────────────────────────────────────────────
- *
- * Tudo é lido do DOM vivo (`getBoundingClientRect` e `getComputedStyle`), nunca da
- * classe escrita: `min-h-full` PRESENTE na coluna não prova altura nenhuma — o que
- * prova é o retângulo que o Chromium desenha. As colunas são ancoradas por
- * `data-etapa-do-quadro` (id da etapa) e o cabeçalho por `data-cabecalho-da-etapa`.
- *
- * A fixture é um funil PRÓPRIO deste spec (oito etapas; a primeira com 14 negócios,
- * as outras vazias ou com poucos) e um segundo funil de UMA etapa só — o banco de e2e
- * é compartilhado e usar o funil padrão mexeria nos cards de outras specs.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/quadro-do-funil-colunas.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -194,9 +159,6 @@ test.describe("Quadro do funil — coluna vazia acompanha a rolagem e cabeçalho
       execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    // O worker do Playwright reinicia depois de um vermelho e o `beforeAll` roda de
-    // novo com outro `SUFIXO`: sem esta limpeza os funis das execuções anteriores
-    // ficam no banco compartilhado.
     await limparFixtures();
 
     const principal = await semearFunil(NOME_PRINCIPAL, CARDS_POR_ETAPA);
@@ -324,9 +286,6 @@ test.describe("Quadro do funil — coluna vazia acompanha a rolagem e cabeçalho
     expect(colunas.length, "o funil de uma etapa desenha uma coluna").toBe(1);
 
     const visivel = await quadro(page).evaluate((el) => el.clientHeight);
-    // Com uma etapa comprida, a coluna é mais alta que a tela (não há o que
-    // esticar além dela); o que se prova aqui é que a faixa de uma coluna só
-    // não colapsa nada nem inventa altura.
     expect(colunas[0]!.altura).toBeGreaterThan(visivel);
 
     await rolarAteOFim(page);
@@ -361,14 +320,8 @@ test.describe("Quadro do funil — coluna vazia acompanha a rolagem e cabeçalho
   test("CONTROLE: o arraste continua inteiro — a rolagem automática do @hello-pangea/dnd segue viva", async ({
     page,
   }) => {
-    // O conserto NÃO cria um contêiner rolável novo (o `dnd` não suporta `Droppable`
-    // dentro de outro rolável); esta medição prova que a rolagem automática do arraste
-    // continua acontecendo com a faixa no meio. Sem o arraste, ela não testa nada.
     await abrirQuadro(page, pipelinePrincipal, TITULO(0, 1));
 
-    // O gesto parte do respiro do CARD (canto de cima, à esquerda), não do título: o
-    // título é um `<button>`, e o dnd não começa arraste em elemento interativo — com o
-    // ponteiro nele, nenhum arraste começava, com ou sem o conserto.
     const cartao = page
       .locator("[data-rfd-draggable-id]")
       .filter({ has: page.getByText(TITULO(0, 1), { exact: true }) });

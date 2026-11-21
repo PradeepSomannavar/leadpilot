@@ -8,50 +8,6 @@ import {
 } from "./retorno-segura-o-fluxo";
 import { createSupabaseSilenceSweepDb } from "./silence-sweep";
 
-/**
- * O RETORNO QUE JÁ SAIU CONTINUA SEGURANDO O FLUXO DE SILÊNCIO (issue #2907).
- *
- * ## O defeito (medido em produção, gatilho de silêncio de 40 min)
- *
- * 18:05 o lead pede retorno em 50 min → o agente agenda (`crm_schedule_followup`)
- * e promete "te escrevo às 18:55". Enquanto o retorno está AGENDADO a varredura
- * segura o contato (certo: 18:45 não inscreve). Mas às 18:56:04 o retorno SAI — e
- * a linha de `cron_jobs` deixa de ser "viva" (`enabled=false`, o disparo one-shot
- * se encerra). A varredura do minuto seguinte não vê mais retorno nenhum,
- * INSCREVE o contato (18:56:00 a inscrição nasce) e o 1º passo do fluxo de
- * silêncio sai às 18:58:05 — duas mensagens seguidas, sem o lead responder.
- *
- * ## A regra, a mesma dos dois lados
- *
- * `retorno-segura-o-fluxo.ts` já segura a inscrição que JÁ ESTAVA andando até
- * a folga do fluxo (`folgaDepoisDoRetorno`: o gatilho do próprio fluxo, nunca
- * menos que 4 h) depois do retorno. O que faltava era a
- * mesma folga valer para a inscrição NOVA: o corte de silêncio que a varredura
- * respeita passa a incluir o retorno RECÉM-EXECUTADO, lido da mesma linha de
- * `cron_jobs` que sabe quando ele saiu (`enabled=false`, `last_error` nulo — o
- * mesmo `situacaoDoRetorno` de `retorno.ts` que distingue disparado de
- * cancelado e de "não disparado").
- *
- * ## O que este arquivo prova
- *
- * A régua de produção (`createSupabaseSilenceSweepDb(...).loadContatosComRetornoVivo`,
- * sobre o PostgREST), para um fluxo de 1 h (folga de 4 h, o piso): o contato com
- * retorno disparado há 2 h entra no corte; o vivo continua entrando; o disparado
- * há 5 h sai (a folga venceu); a linha
- * desabilitada ANTES da hora (cancelada por opt-out/handoff, que o scheduler faz
- * sem `cancelled_at`) não conta como retorno saído; e a régua que o Postgres
- * recebe — `kind='at'`, `job_kind='followup_turn'`, `enabled=false`, sem
- * `cancelled_at`, sem `last_error`, sem turno de passo de fluxo, com
- * `next_run_at` na janela da folga do fluxo. E a folga em si: 40 min (o fluxo
- * da #2907) e 1 h esperam 4 h; 3 dias esperam 3 dias.
- *
- * ## O que NÃO prova
- *
- * A varredura de ponta a ponta com banco real: o espelho em SQL puro mora no
- * invariante (`tests/invariants/followup-silence-sweep.test.ts`, `test:db`), que
- * é congelado e a régua dele NÃO foi atualizada por esta fatia — declarado no PR.
- */
-
 type Linha = Record<string, unknown>;
 
 /** Fake no desenho de `silence-sweep-inscricao-viva-query.test.ts`: grava a cadeia, não filtra (filtrar é do Postgres). */
@@ -127,9 +83,6 @@ describe("o retorno já executado segura a inscrição NOVA (issue #2907)", () =
     expect(chamadas).toContainEqual({ metodo: "eq", args: ["organization_id", "org-1"] });
     expect(chamadas).toContainEqual({ metodo: "eq", args: ["kind", "at"] });
     expect(chamadas).toContainEqual({ metodo: "eq", args: ["job_kind", "followup_turn"] });
-    // `situacaoDoRetorno` (retorno.ts): disparado é `enabled=false` SEM
-    // `cancelled_at` e SEM `last_error` (o one-shot que a org parada desligou
-    // grava `last_error='org_nao_operante'`; cancelar grava `cancelled_at`).
     expect(chamadas).toContainEqual({ metodo: "eq", args: ["enabled", false] });
     expect(chamadas).toContainEqual({ metodo: "is", args: ["cancelled_at", null] });
     expect(chamadas).toContainEqual({ metodo: "is", args: ["last_error", null] });

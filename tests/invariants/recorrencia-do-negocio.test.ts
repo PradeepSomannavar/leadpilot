@@ -2,37 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, sql } from "./gov-helpers";
 
-/**
- * A RECORRÊNCIA DO NEGÓCIO NO BANCO (#3602, fatias 3 e 4) — migration 9316.
- *
- * ## O que este arquivo prende
- *
- * O código (`lib/financeiro/recorrencia-do-negocio.ts`) cria UM molde ativo por
- * negócio ganho e desativa o molde do negócio perdido. Duas dessas promessas
- * são do BANCO, não do código, e é por isso que estão aqui:
- *
- *   1. `recurring_entries.crm_lead_id` é nullable e a FK é `on delete set null`
- *      — apagar o negócio não pode apagar o molde que já explicou lançamentos
- *      pagos nem deixar a coluna apontando para o nada;
- *   2. `recurring_entries_org_lead_uidx` é ÚNICO e PARCIAL — "entrar de novo na
- *      etapa não duplica" sobrevive à corrida de dois arrastos, e molde digitado
- *      à mão (sem negócio) continua podendo repetir.
- *
- * ## Isolamento por empresa
- *
- * A função que escreve usa admin client (o agente de IA que fecha o negócio não
- * é `manager` da organização), então o isolamento NÃO vem do RLS na escrita:
- * vem do `organization_id` gravado e filtrado em toda consulta. Aqui se mede o
- * filtro na prática — o UPDATE com o `organization_id` da A não toca o molde da
- * B — e, na leitura, a policy de tenant também recorta.
- *
- * ## Por que a data de criação é fixa
- *
- * `day_of_month` sai do `created_at` do negócio; o molde da semente nasce com o
- * dia já calculado (5), e o teste do cálculo em UTC está no unit
- * (`lib/financeiro/recorrencia-do-negocio.test.ts`).
- */
-
 const ORG_A = "f2f2f2f2-0000-4000-8000-000000000001";
 const ORG_B = "f2f2f2f2-0000-4000-8000-000000000002";
 const USER_A = "f2f2f2f2-1111-4000-8000-000000000001";

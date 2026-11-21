@@ -1,31 +1,3 @@
-/**
- * A AGENDA NA LIGAÇÃO (#4221) — o que o agente de VOZ passa a poder fazer.
- *
- * O agente de texto já marcava consulta pelo MCP; a voz não tinha nenhuma
- * ferramenta de agenda. Aqui os cinco nomes são oferecidos ao modelo, a
- * escrita acontece em DOIS PASSOS (preparar → confirmar) e o que volta para o
- * modelo é TEXTO curto — nunca JSON, nunca UUID.
- *
- * Os casos:
- * (a) com `ctx.agenda`, as cinco são declaradas e a instrução entra;
- * (b) sem `ctx.agenda`, nenhuma aparece — nem a instrução;
- * (c) confirmar com código desconhecido é RECUSADO e a escrita não é chamada;
- * (d) preparar + confirmar executa a marcação e o texto não tem UUID/JSON;
- * (e) preparar de REMARCAR executa remarcar, não marcar;
- * (f) `organization_id` nos argumentos não é encaminhado (a org é a da ligação);
- * (g) confirmar SEM a pessoa ter falado depois do resumo não grava — e a
- *     ligação que termina sem resposta não grava nada;
- * (h) o fio (`index.ts`): sem `config.agenda_na_ligacao`, a ligação não recebe
- *     ferramenta de agenda nenhuma.
- *
- * SABOTAGEM:
- * - fazer `confirmar_agendamento` executar mesmo com código desconhecido
- *   (ex.: cair num preparo padrão) derruba (c);
- * - espalhar `args` cru para a agenda (`...args`) derruba (f);
- * - tirar a conferência `falasDoCliente <= falasNoPreparo` derruba (g);
- * - trocar `agent.agendaNaLigacao && contactIdDaChamada` por só o contato
- *   derruba (h).
- */
 import { EventEmitter } from "node:events";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

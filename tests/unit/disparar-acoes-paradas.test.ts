@@ -1,15 +1,4 @@
 // @vitest-environment node
-/**
- * O botão da Central que dispara o que a automação segurou no modo assistido
- * (doc 301 = B): `POST /api/v1/automation-rules/runs/[runId]/disparar`.
- *
- * Prende o contrato que importa para o cliente não receber nada em dobro nem
- * fora de hora: só as ações PARADAS daquele run saem; o aviso é a trava (o
- * segundo clique não dispara); fora da janela nada sai e o aviso reabre; regra
- * que mudou desde então não dispara a ação errada.
- *
- *     pnpm vitest run tests/unit/disparar-acoes-paradas.test.ts
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -174,9 +163,6 @@ describe("disparar o que ficou parado no assistido", () => {
   });
 
   it("nada saiu (todas as paradas falharam): o run fica na Atividade, o aviso volta a ficar aberto e a resposta é erro", async () => {
-    // Medido na prova de tela: o WhatsApp de `lead.won` falha com `internal_error`.
-    // Responder 201 e deixar o aviso resolvido sumia com a única porta para
-    // disparar de novo, sem nada ter chegado ao cliente.
     falham = ["send_whatsapp_message", "send_email"];
 
     const r = await clicar();

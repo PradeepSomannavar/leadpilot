@@ -1,18 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-/**
- * Cerca anti-regressão da #2090: os auxiliares do agente que liam JSON do
- * modelo como TEXT foram migrados para `extrairJsonDoTexto` (o parser robusto
- * que sobrevive a cerca de código, prosa e repetição que modelos OpenRouter
- * produzem). Se alguém voltar a **escrever** o parser frágil (`JSON.parse` num
- * `text.slice` entre o primeiro `{` e o último `}`) num destes arquivos, o
- * sintoma "JSON inválido / texto repetido" reaparece só em produção.
- *
- * A marca verificada é EXECUTÁVEL (`JSON.parse(text.slice…`), não textual: os
- * docstrings de origem citam `lastIndexOf('}')` em comentário e não devem ter
- * peso aqui.
- */
 const MIGRADOS: ReadonlyArray<{ caminho: string; helper: string }> = [
   { caminho: "lib/agent-engine/agent/compaction.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },
   { caminho: "lib/agent-engine/agent/abertura/checkpoint.ts", helper: "@/lib/agent-engine/texto/extrair-json-do-texto" },

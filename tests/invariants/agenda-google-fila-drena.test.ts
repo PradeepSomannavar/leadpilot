@@ -5,36 +5,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { googlePushCandidates } from "@/lib/agenda/google/candidates";
 
-/**
- * A FILA DO PUSH DRENA (#4448, segunda porta).
- *
- * O defeito medido na issue: o cron `agenda-google-push` roda a cada 5 minutos e
- * a seleção de candidatos (`lib/agenda/google/candidates.ts` sobre a view
- * `calendar_service_google_candidates`) não olhava `status` nem data. Todo
- * compromisso já publicado entrava por causa do ramo
- * `google_event_id is not null and google_conflict is null` — inclusive os que
- * já terminaram. O compromisso morto volta a cada ciclo e o lote nunca drena.
- *
- * A view é a única porta que o cron lê (o comentário do `or` em `candidates.ts`
- * diz "seleção comum do cron e da prova PostgREST": a seleção é a view). Por
- * isso o recorte mora nela e o teste mede os DOIS lados contra o banco real:
- *
- *   - a contagem que a fila tinha ANTES do recorte, com o MESMO `or` aplicado
- *     direto na tabela (o predicado da view antiga). É o controle do
- *     instrumento: sem ele, uma fila que nunca teve candidato passaria verde;
- *   - a contagem DEPOIS, pela função que o cron chama, com o cliente PostgREST
- *     traduzido para SQL — e a igualdade com a mesma consulta feita na view por
- *     SQL direto. Se os dois lados discordarem (só um com o filtro), o teste
- *     reprova pelo conjunto, não por um número redondo.
- *
- * ⚠️ AS DATAS DAS FIXTURES FICAM LONGE DA BORDA da janela (3 dias para trás ou
- * para frente, nunca "1 dia e 2 segundos"). O recorte de data é
- * `ends_at > agora - 1 dia`, com `agora` do RELÓGIO DO PROCESSO no lado TS e
- * `now()` do BANCO no lado SQL — a mesma classe de diferença que a
- * `agenda-google-recovery` documenta. Perto da borda o veredito dependeria de
- * os dois relógios concordarem na casa dos milissegundos; longe dela, não.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -63,12 +33,6 @@ const CALENDARIO = "aaaaaaaa-0300-4000-8000-000000000004";
 const O_DA_FILA =
   "(needs_google_push or (google_event_id is not null and google_conflict is null) or google_conflict->'resolution' is not null)";
 
-/**
- * O predicado da view ANTES deste conserto, sem `status` e sem data — a fila que
- * a issue mediu. Fica aqui como CONTROLE: se ele também devolvesse vazio, o
- * teste estaria medindo um banco sem candidato nenhum e passaria por motivo
- * errado.
- */
 const PREDICADO_ANTIGO = `
   from public.calendar_appointments a
  where a.organization_id = '${ORG}'
@@ -92,13 +56,6 @@ interface Caso {
   naFila: boolean;
 }
 
-/**
- * As fixtures são os casos da issue, um por linha: os oito compromissos
- * encerrados (6 `completed`, 1 `cancelled`, 1 `no_show`), o nono — saudável e
- * encerrado —, o controle de compromisso FUTURO que precisa continuar entrando e
- * as bordas do recorte novo (cancelado futuro com evento a apagar, cancelado sem
- * evento, desfecho registrado no futuro).
- */
 const CASOS: Caso[] = [
   { id: "cccccccc-0300-4000-8000-000000000001", rotulo: "completed encerrado", status: "completed", dias: -3, publicado: true, convergiu: true, naFila: false },
   { id: "cccccccc-0300-4000-8000-000000000002", rotulo: "completed encerrado", status: "completed", dias: -5, publicado: true, convergiu: true, naFila: false },
@@ -162,11 +119,6 @@ beforeAll(() => {
               ${evento}, ${carimbo}, now() - interval '1 minute');
     `);
     if (c.convergiu) {
-      // A coluna gerada que este repo tem de fato é
-      // `google_local_revision > google_synced_local_revision and google_conflict is null`
-      // (o caminho de aceite do `fn_google_appointment` grava o par). Igualar as
-      // revisões é o que significa "já convergiu" aqui — carimbar só
-      // `google_synced_at` deixaria a linha pedindo envio.
       sql(`
         update public.calendar_appointments
            set google_synced_local_revision = google_local_revision,
@@ -195,11 +147,6 @@ function idsDaViewPelaFila(): string[] {
   return saida ? saida.split("\n") : [];
 }
 
-/**
- * A ponte de testes: traduz o que `googlePushCandidates` pede para SQL e roda no
- * Postgres real. O `.or` é CONFERIDO antes da tradução (texto exato), então
- * mudar a definição da fila em `candidates.ts` sem passar por aqui reprova.
- */
 function clienteDaFila(): SupabaseClient {
   const ident = (nome: string) => {
     if (!/^[a-z_]+$/.test(nome)) throw new Error(`identificador inesperado: ${nome}`);
@@ -293,10 +240,6 @@ async function idsDaFilaDoSistema(): Promise<string[]> {
 
 describe("a fila do push drena: o que já terminou sai, o que falta fazer fica (#4448)", () => {
   it("o controle do instrumento: o predicado ANTIGO enxerga os mortos", () => {
-    // Sem este número o resto passaria num banco sem candidato nenhum. 14 = os
-    // 13 publicados (9 encerrados + 1 futuro publicado e convergido + 1
-    // cancelado futuro com evento + os 2 desfechos no futuro) + o futuro nunca
-    // publicado; o cancelado sem evento não entra.
     expect(contagemAntiga(), "o predicado antigo não mediu nada — a fixture não exercita o defeito").toBe(14);
   });
 

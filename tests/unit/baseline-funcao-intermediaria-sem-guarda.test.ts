@@ -3,40 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * FUNÇÃO INTERMEDIÁRIA NÃO ENFRAQUECE GUARDA FORTE.
- *
- * ## A classe que a `baseline-nao-constroi-o-que-derruba` deixou de fora
- *
- * O `baseline.sql` reaplica a história: a mesma função pode aparecer várias
- * vezes no apêndice, e cada definição vale até a seguinte. Se a FINAL exige uma
- * guarda forte — `fn_is_platform_admin_full` (o `scope` do JWT), que a pura
- * ignora; `fn_support_write_allowed` (o modo de suporte); ou
- * `fn_session_mfa_proven` (segundo fator) — e uma intermediária não a tem, uma
- * atualização que morra no meio deixa a versão SEM a guarda de pé até a próxima
- * passada completa. Não é o mesmo que o par criar→derrubar das policies: não há
- * como "tirar a criação", porque a intermediária é a história que os backfills
- * do próprio arquivo executam.
- *
- * ## O que foi medido, e o que foi feito
- *
- * Na `main@0c5d2154a`: **98** definições intermediárias do apêndice diferem da
- * final; **12** enfraqueciam uma guarda forte, e uma delas era corrigível:
- *
- *   · `fn_lgpd_anonymize_contact` (passo legado, 0229) usava
- *     `fn_is_platform_admin()` puro no portão — o furo da #2196. A `_full` JÁ
- *     EXISTIA antes dela (linha 337, snapshot), então a intermediária passou a
- *     usá-la: o portão antigo não existe mais em lugar nenhum do arquivo;
- *   · as outras **11** são história: a guarda nasceu DEPOIS delas
- *     (`fn_support_write_allowed`, linha 18687; `fn_session_mfa_proven`, linha
- *     21931), então referenciá-la ali seria anacrônico. Ficam declaradas, com o
- *     motivo, e a régua impede que uma NOVA apareça sem declaração.
- *
- * Fora do escopo: as 86 intermediárias restantes não mexem em guarda forte
- * (corpo, colunas, definer) — história reaplicada sem efeito de autorização. A
- * definição final de cada função continua sendo comparada com a cadeia pela
- * `apendice-do-baseline-nao-diverge-da-cadeia`.
- */
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
 const linhaDe = (sql: string, pos: number): number => sql.slice(0, pos).split("\n").length;
@@ -93,14 +59,6 @@ interface Intermediaria {
   faltando: GuardaForte[];
 }
 
-/**
- * Intermediárias do apêndice que ENFRAQUECEM guarda forte rumo à final. A chave
- * é `nome #n`, com `n` contando só as intermediárias que diferem da final —
- * posição estável por nome, nunca por linha (linha muda a cada PR).
- *
- * A inversa (intermediária com MAIS guarda que a final) não entra: uma versão
- * mais restritiva no meio do caminho não abre nada.
- */
 function intermediariasSemGuarda(sql: string): Intermediaria[] {
   const inicio = sql.search(/^-- ---- .* \(migration \d+\) ----/m);
   const porNome = new Map<string, Definicao[]>();
@@ -129,13 +87,6 @@ function intermediariasSemGuarda(sql: string): Intermediaria[] {
   return achadas.sort((a, b) => a.chave.localeCompare(b.chave));
 }
 
-/**
- * As intermediárias que ENFRAQUECEM guarda, DECLARADAS com o motivo — mesma
- * disciplina do `DIVERGENCIAS_CONHECIDAS` do manifest e do `CONCESSOES_ACEITAS`
- * da cerca irmã. Todas são história: a guarda forte nasceu depois delas, então
- * referenciá-la ali seria anacrônico. Resolveu (a guarda deixou de faltar)?
- * Remova daqui — a asserção de que as declaradas continuam existindo reprova.
- */
 const SEM_GUARDA_DECLARADAS = new Map<string, string>([
   ["fn_conversation_assign #1", "sem `fn_support_write_allowed`; a guarda nasceu depois (linha 18687)"],
   ["fn_conversation_assign #2", "sem `fn_support_write_allowed`; a guarda nasceu depois (linha 18687)"],
@@ -186,9 +137,6 @@ describe("função intermediária não enfraquece guarda forte", () => {
     // CASO VIVO: a única que perde guarda rumo à final.
     expect(achadas.map((a) => a.chave)).toEqual(["fn_enfraquece #1"]);
     expect(achadas[0]!.faltando).toEqual(["mfa"]);
-    // `fn_igual` não perde guarda (só o corpo difere); `fn_final_afrouxa` é a
-    // inversa (a final tem MENOS guarda — intermediária mais restritiva);
-    // `fn_pre_apendice` foi definida no dump, não na história reaplicada.
     expect(achadas.map((a) => a.chave)).not.toContain("fn_igual #1");
     expect(achadas.map((a) => a.chave)).not.toContain("fn_final_afrouxa #1");
     expect(achadas.map((a) => a.chave)).not.toContain("fn_pre_apendice #1");
@@ -211,9 +159,6 @@ describe("função intermediária não enfraquece guarda forte", () => {
   });
 
   it("o passo legado de fn_lgpd_anonymize_contact usa `_full` — o furo da #2196 não volta por passada interrompida", () => {
-    // Regressão nomeada: a intermediária de 0229 era o portão do #2196 (puro, sem
-    // scope). A `_full` já existia no snapshot, então ela foi corrigida — e a
-    // forma antiga não pode voltar a existir em NENHUM ponto do arquivo.
     expect(intermediariasSemGuarda(BASELINE).map((a) => a.chave)).not.toContain(
       "fn_lgpd_anonymize_contact #1",
     );

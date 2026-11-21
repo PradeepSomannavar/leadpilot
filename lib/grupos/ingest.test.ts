@@ -148,14 +148,6 @@ describe("gravarMensagemDeGrupo", () => {
     );
   });
 
-  // ── #3566 — a PRÉVIA da lista da Inbox também resolve a menção ────────────
-  //
-  // A bolha resolve `@<lid>` → `@<nome>` desde o #3591 (`textoComMencoesResolvidas`),
-  // mas a coluna que a LISTA mostra (`conversations.last_message_preview`) era
-  // montada do corpo cru: a Inbox continuava exibindo `@75235009282237` — e a
-  // busca por conteúdo da conversa (`ilike` nessa coluna) não achava o nome.
-  // O rótulo já está resolvido aqui (`rotulosDasMencoes`), antes do carimbo:
-  // não é leitura nova, é a mesma régua aplicada à prévia.
   it("#3566: prévia da lista mostra o NOME do mencionado, e o corpo continua cru", async () => {
     const d = db(ligado());
     await gravarMensagemDeGrupo(
@@ -240,14 +232,6 @@ describe("gravarMensagemDeGrupo", () => {
     expect((d.inserirMensagem.mock.calls[0]![0]!.metadata as Record<string, unknown>).group_sender).toBeUndefined();
   });
 
-  // ── #2729 — a chave POR GRUPO "Permitir que a IA responda neste grupo" ─────
-  //
-  // A régua é o `ia_responde` da linha do grupo. DESLIGADO (o default, e o
-  // estado de quem nunca mexeu em nada) mantém o comportamento de sempre: o
-  // grupo entra na inbox e a IA fica calada, sem evento nenhum pedido. Ligado,
-  // a mensagem gravada pede o turno do agente — o MESMO evento
-  // `ai_agent.dispatch_requested` da conversa individual, pelo mesmo consumidor
-  // (`lib/agent-engine/edge/crm/drain.ts`), que é quem decide se o turno roda.
   it("#2729: grupo que libera a IA ganha o pedido de turno, depois do carimbo da conversa", async () => {
     const d = db(ligado({ iaResponde: true }));
     await expect(gravarMensagemDeGrupo(d, entrada())).resolves.toBe("gravada");
@@ -290,10 +274,6 @@ describe("gravarMensagemDeGrupo", () => {
   });
 });
 
-/**
- * Banco de mentira para `criarIngestDeGrupoDb`: registra cada comando com os
- * filtros que ele citou, e deixa o teste decidir o que o INSERT devolve.
- */
 function adminDeMentira(cfg: {
   insercao?: Record<string, { data: unknown; error: unknown }>;
   leitura?: Record<string, { data: unknown; error: unknown }>;
@@ -335,10 +315,6 @@ function adminDeMentira(cfg: {
 
 const DUP = { data: null, error: { code: "23505", message: "duplicate key" } };
 
-/**
- * #3566 — o rótulo da menção, pela régua do `group_sender`: `wa_lid` primeiro,
- * `phone_number` nas duas grafias do nono dígito depois, contato fundido fora.
- */
 describe("criarIngestDeGrupoDb — rótulo das menções (#3566)", () => {
   it("resolve por wa_lid e por telefone (duas grafias), e deixa sem nome quem não achou", async () => {
     const { admin, comandos } = adminDeMentira({

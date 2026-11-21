@@ -2,26 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_CONV_AGENT_B, GOV_CONV_UNASSIGNED, GOV_ORG, seedGov, sql } from "./gov-helpers";
 
-/**
- * DESMARCAR O EXEMPLO TIRA OS TRECHOS JÁ APRENDIDOS DO RAG (#3042, migration 0688).
- *
- * Desmarcar `usable_for_rag` só impedia as ingestões FUTURAS. Os `ai_chunks`
- * já gravados da conversa seguiam alcançáveis por `retrieve_top_k_chunks`.
- *
- * O que este arquivo prova, contra o Postgres do baseline:
- *  1. o trecho da conversa desmarcada é alcançável antes e sai depois; o da
- *     conversa vizinha, na mesma fonte e organização, fica;
- *  2. a conversa precisa ser da organização passada: chamar com o id de uma
- *     conversa que não é dela não apaga nada, nem o trecho que a cita;
- *  3. a contagem real volta e a segunda chamada devolve 0 (idempotente).
- *
- * ─── SABOTAGEM (linha para reverter: migration 0688) ────────────────────────
- * - Tirar `metadata->>'conversation_id'` do `delete`: cai o caso 1 (leva a
- *   conversa vizinha).
- * - Tirar o `exists` em `conversations`: cai o caso 2.
- * - Devolver 0 fixo em vez de `row_count`: cai o caso 1 (a contagem).
- */
-
 const VETOR = `(select array_fill(0.1::real, array[1536])::vector)`;
 
 const AGENTE = "dddd3042-1111-4000-8000-000000000001";

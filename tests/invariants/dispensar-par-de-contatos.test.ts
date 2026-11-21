@@ -3,16 +3,6 @@ import pg from "pg";
 
 import { dispensarParDeContatos } from "@/lib/contacts/dispensar-par";
 
-/**
- * "NÃO SÃO A MESMA EMPRESA" NO POSTGRES REAL (Spec 31, PR A).
- *
- * A dispensa é uma linha de `merge_queue` (`discarded`, `nao_sao_a_mesma`). Estes casos
- * medem o que o helper garante contra o banco de verdade: uma linha só por par, a
- * organização da sessão como fronteira, fichas vivas apenas, e par forte recusado.
- *
- * `resolved_by_user_id` não tem FK no baseline (`merge_queue` só tem a FK da
- * organização), por isso o id de quem dispensou é um uuid fixo, sem linha em `auth.users`.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

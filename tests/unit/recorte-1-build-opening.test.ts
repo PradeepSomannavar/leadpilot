@@ -1,28 +1,3 @@
-/**
- * Recorte 1 do #636 — o recorte existe e o caminho legado continua de pé.
- *
- * ─── O que este arquivo vigia ───────────────────────────────────────────────
- *
- * 1. GREP. `buildOpening`, checkpoint e `rolling_summary` saíram de
- *    `inbound-turn.ts` para `./abertura/`, mas o arquivo do turno REEXPORTA —
- *    é por `inbound-turn` que os testes e os irmãos (follow-up, resposta de
- *    caso) buscam esses símbolos. Tirar o reexport deixa isto vermelho.
- * 2. SEM CÓPIA. O símbolo que `inbound-turn` exporta É o mesmo objeto do
- *    módulo novo (`toBe`, referência). Duas definições iguais passariam em
- *    asserção de conteúdo e mudariam comportamento em silêncio — é exatamente o
- *    que a issue proíbe ("extração sem mudança de comportamento").
- * 3. FRONTEIRA. `followup-turn.ts` e `case-reply-turn.ts` não falam de
- *    "mensagem atual" (a abertura do inbound e o veto do falso-vazio são do
- *    inbound) — aceite da issue, medido aqui na fonte.
- *
- * ─── O que ele NÃO prova ────────────────────────────────────────────────────
- *
- * Ele vigia endereço e identidade de símbolo, não texto de modelo: nada aqui
- * diz que o prompt está certo ou que o modelo obedece. O texto em si continua
- * sendo vigiado pelos testes que já existem (checkpoint-declara-o-referencial,
- * mensagem-atual-prioritaria, declaracao-do-turno e os demais) — por isso este
- * arquivo não os repete.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -62,10 +37,6 @@ describe("o grep dos testes continua achando o recorte 1 em inbound-turn", () =>
   });
 
   it("os tipos do recorte continuam exportados por inbound-turn", () => {
-    // Asserção de TIPO: `case-reply-turn`, `followup-turn` e `preview` importam
-    // `LeadCheckpointRow` de `inbound-turn`; `CheckpointContent` é exportado
-    // desde antes. Se um dos dois deixar de ser reexportado, isto não compila —
-    // quem cobra é o `pnpm typecheck`, não o runtime.
     const anterior: turno.LeadCheckpointRow | null = null;
     const conteudo: turno.CheckpointContent | null = null;
     expect(anterior).toBeNull();

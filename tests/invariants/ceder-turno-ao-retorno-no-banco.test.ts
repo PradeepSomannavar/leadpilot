@@ -5,26 +5,6 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { deveCederTurnoAoRetorno } from "@/lib/followup/ceder-turno-ao-retorno";
 
-/**
- * `deveCederTurnoAoRetorno` contra Postgres real — o SQL dos "vivos".
- *
- * A função roda no caminho quente de todo turno, e os unitários dela
- * (`lib/followup/ceder-turno-ao-retorno.test.ts`) usam um pool fingido que
- * devolve linhas prontas: o `left join messages` e a comparação
- * `e.started_at >= m.created_at` nunca chegaram a um Postgres. Um erro de
- * coluna, de join ou de tipo ali vira `false` calado pelo `catch` fail-open —
- * o agente volta a falar por cima do fluxo de retorno sem nenhum vermelho.
- *
- * Os quatro casos partem do MESMO cenário (ponteiro de retorno armado,
- * conversa sem humano, mensagem há 10 min) e mudam uma coisa só: quando a
- * inscrição nasceu, de qual ponteiro ela é, ou se o evento de inscrição já foi
- * gravado. Assim um `false` não pode vir de um retorno antecipado por cenário
- * incompleto — o caso 1, que dá `true`, é o controle dos outros.
- *
- * Cada caso tem a sua organização: o índice `idx_followup_enrollments_one_live`
- * é por (organização, contato) e a função lê todos os ponteiros da org.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

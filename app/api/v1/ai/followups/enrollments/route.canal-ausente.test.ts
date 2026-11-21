@@ -1,33 +1,3 @@
-/**
- * SEM NÚMERO CONECTADO, A INSCRIÇÃO NO FOLLOW-UP É UM ERRO TRATADO (#3923).
- *
- * ─── O defeito, como a issue o reproduziu ────────────────────────────────────
- *
- * Instalação fresca (`baseline.sql` + bootstrap-owner), nenhum canal de WhatsApp
- * pareado. Ao inscrever um contato num fluxo de follow-up, a rota devolvia
- * **500 sem corpo**. A causa não estava no banco: `fn_service_begin` levanta
- * `service_channel_not_found` (SQLSTATE `P0002`) de propósito — sem canal não há
- * onde abrir o atendimento, e a exceção é a resposta certa. Quem não tratava era
- * o caminho da inscrição: `beginServiceAtOrigin` faz `throw error`, e o `POST`
- * não convertia esse erro em resposta.
- *
- * ─── O que este arquivo mede, e por que na ROTA ──────────────────────────────
- *
- * `route.test.ts` dubla `enrollFollowupFlow`, então por lá o erro cru nem
- * existiria: o dublê nunca lança. Aqui o módulo de inscrição é o DE VERDADE,
- * com o cliente Supabase falso respondendo como o PostgREST responderia — a RPC
- * devolve `{ code: "P0002", message: "service_channel_not_found" }`. É o único
- * jeito de provar o que a issue mediu: o status e o CORPO da resposta HTTP.
- *
- * O contraste é o mesmo teste nos dois lados da correção:
- *
- *   antes  → 500, corpo vazio (`await res.text()` === "")
- *   depois → 4xx com `{ error: { code, message } }`
- *
- * O terceiro caso é o CONTROLE POSITIVO: com canal conectado a RPC devolve a
- * fronteira e a inscrição acontece — a correção não pode transformar sucesso em
- * erro.
- */
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
 }));
@@ -61,10 +31,6 @@ const GRAFO = flowGraphSchema.parse({
 type Linha = Record<string, unknown>;
 type Resposta = { data: unknown; error: unknown };
 
-/**
- * O Supabase falso. `rpc` é o que decide o caso: a RPC `fn_service_begin` é o
- * único lugar do fluxo que depende de existir canal pareado.
- */
 function banco(erroDaRpc: { code: string; message: string } | null) {
   const tabelas: Record<string, Linha[]> = {
     contacts: [{ id: CONTATO, organization_id: ORG, carteira_user_id: null }],
@@ -166,9 +132,6 @@ describe("#3923 — instalação sem número conectado", () => {
 
     // O corpo é o que a issue mediu: um 500 do Next sem handler sai VAZIO.
     expect(corpo).not.toBe("");
-    // 409 — "conflito com o estado atual": o corpo do pedido está correto, quem
-    // não está pronto é a instalação. 422 mandaria o cliente mexer no payload,
-    // que é justamente o que não resolve (a rota já usa 422 para `validation_failed`).
     expect(resposta.status).toBe(409);
 
     const { error } = JSON.parse(corpo) as { error: { code: string; message: string } };

@@ -1,21 +1,3 @@
-/**
- * O TIPO do envio decide a janela do aviso de escalação (#2112, seguimento do
- * #2031/#1985).
- *
- * `avisarLeadDaEscalacao` mandava `resposta: true` FIXO para a cadeia. É o
- * certo para o turno de inbound — o aviso responde a quem escreveu e pediu
- * pessoa — e errado para a escalação que nasce DENTRO de um follow-up: ali é
- * disparo (retomada), e a janela que vale é a de `window_*`, não a de
- * `resposta_*` (#0495). Com a janela de resposta mais estreita que a de
- * disparo, o aviso de quem pediu pessoa no meio de um disparo era vetado pelo
- * lado errado — e `before_send_traces` registrava um veto que a janela real não
- * daria.
- *
- * O que se mede aqui: qual `resposta` chega em `runBeforeSend`, por origem.
- * Os caminhos estão nos TRÊS chamadores (`inbound-turn.ts` lê
- * `eTurnoDeResposta(job)`), e o default é `resposta` de propósito: chamador que
- * não declara origem é o caminho de resposta de #1984.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const runBeforeSend = vi.hoisted(() =>

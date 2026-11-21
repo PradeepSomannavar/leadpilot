@@ -4,37 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { ConversationHeader } from "./ConversationHeader";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-/**
- * PARIDADE E GUIA DA BARRA DE AÇÕES DO CABEÇALHO (#3003).
- *
- * ─── O que este arquivo prova, e o que ele NÃO prova ─────────────────────────
- *
- * A issue pede duas coisas: (1) menu "⋯" para as ações menos usadas e (2) guia
- * curta em cada botão. As duas estão no cabeçalho. A (1) era proibida pela regra
- * "nenhuma ação de quem atende some da vista" (`#1625`, `#1627`, `#2700`); o doc
- * de decisão 251 (03/11, opção A) a trocou por "nenhuma ação some da conversa:
- * as do dia a dia ficam à vista e o resto fica no ⋯". A paridade abaixo é o que
- * garante que seguimos do lado certo dela: nenhuma ação sai da tela sem ter casa.
- *
- * ─── Por que a paridade é por CENÁRIO, e não uma lista só ────────────────────
- *
- * A barra é CONDICIONAL: "Liberar" só existe para o dono, "Reabrir" só em
- * conversa encerrada, "Arquivar" some na já arquivada. Uma lista única mediria o
- * pior caso e não veria a ação que sumiu de UM estado. Por isso cada cenário
- * declara o seu conjunto EXATO, e um caso à parte afirma que a UNIÃO dos
- * cenários cobre o inventário inteiro: é isso que pega a ação removida do
- * componente (ela deixa de aparecer em qualquer cenário, e a união encolhe).
- *
- * ─── Dublês ─────────────────────────────────────────────────────────────────
- *
- * `useAuth` e `useAutomaticoAtivo` são mutáveis: o estado do cenário decide o
- * que eles devolvem, senão não haveria como montar "com dono, automático de pé".
- * `SnoozeButton`, `DialButton` e `VideoCallButton` são componentes PRÓPRIOS e
- * ficam fora do escopo do #3003 (que é `ConversationHeader.tsx`); o dublê do
- * `SnoozeButton` preserva só o que a PARIDADE mede — que o cabeçalho continua
- * MONTANDO a ação. A guia deles é trabalho dos componentes deles.
- */
-
 const estado = vi.hoisted(() => ({
   auth: {
     user: { id: "u1", support: null } as Record<string, unknown>,
@@ -74,10 +43,6 @@ vi.mock("@/hooks/contacts/usePersonalContact", () => ({
 vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
   useAutomaticoAtivo: () => ({ data: estado.automaticoDaOrg }),
 }));
-// Desde a Spec 31 (B2) o cabeçalho consulta o número da resposta por uma query
-// (`useQuery`), e este arquivo não monta `QueryClientProvider`. Mockar o hook é o
-// tratamento que os outros dados do cabeçalho recebem aqui: sem resposta, o aviso
-// de "a resposta sai por" simplesmente não aparece.
 vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
   useEnderecoDaResposta: () => ({ data: undefined }),
 }));
@@ -98,13 +63,6 @@ vi.mock("@/components/inbox/SnoozeButton", () => ({
   SnoozeButton: () => <button type="button">Remind</button>,
 }));
 
-/**
- * O INVENTÁRIO — toda ação que a barra do cabeçalho oferece hoje.
- *
- * Ele é a régua da paridade: a união dos cenários tem de ser EXATAMENTE isto.
- * Apagar uma ação do componente encolhe a união de um cenário E desta lista (o
- * caso "a união cobre o inventário" reprova nos dois lados).
- */
 const INVENTARIO = [
   "Search this conversation",
   "Take over",
@@ -122,12 +80,6 @@ const INVENTARIO = [
   "Export conversation",
 ] as const;
 
-/**
- * Botões que a barra RENDERIZA mas que pertencem a outros componentes — a guia
- * deles não está neste arquivo e não pode ser cobrada aqui. Estão nomeados um a
- * um, de propósito: a lista é curta e qualquer botão NOVO que este arquivo
- * desenhe cai fora dela e é cobrado.
- */
 const GUIAS_DE_OUTROS_COMPONENTES = ["Remind"];
 
 const CONTATO = {
@@ -155,11 +107,6 @@ interface Cenario {
   comBusca?: boolean;
 }
 
-/**
- * O cenário que oferece MAIS ações de uma vez: é ele que ancora o caso "a guia
- * não renomeou nenhum botão" (abaixo) e precisa de nome próprio — `CENARIOS[1]`
- * é `Cenario | undefined` sob `noUncheckedIndexedAccess`.
- */
 const CENARIO_MAIS_COMPLETO: Cenario = {
   nome: "minha, com o automático calado — o estado que devolve as duas voltas",
   conversa: {
@@ -270,16 +217,6 @@ function montar(cenario: Cenario) {
   );
 }
 
-/**
- * A BARRA DE AÇÕES, ancorada no gatilho do ⋯ — nunca por índice, nunca por
- * rótulo (#3003).
- *
- * Ela era ancorada em `getByText(ancora).closest("button").parentElement`, com a
- * âncora escolhida por cenário. Isso deixou de funcionar quando as ações
- * secundárias passaram a morar no menu: "Pausar o automático" não está mais no
- * DOM com o menu fechado. A âncora nova é o gatilho do ⋯, que existe em TODO
- * estado — é justamente o que garante que nenhuma ação fique sem casa.
- */
 function barraDeAcoes(): HTMLElement {
   const barra = screen.getByTestId("menu-de-acoes").parentElement;
   expect(barra, "a barra de ações não renderizou").toBeTruthy();
@@ -298,22 +235,8 @@ async function abrirOMenu(): Promise<HTMLElement> {
   return conteudo;
 }
 
-/**
- * "Esta ação está alcançável no cabeçalho?" — na BARRA ou no MENU ⋯.
- *
- * A pergunta mudou de "está na barra?" para "está na tela?", e a paridade não
- * afrouxou: os conjuntos esperados por cenário continuam EXATOS, com a mesma
- * contagem de antes. O que saiu da barra tem de estar no menu — e o caso "o menu
- * ⋯ não é opcional" (`tests/unit/inbox-barra-enxuta-3003.test.tsx`) é quem cobra
- * que o menu exista.
- */
 function naArea(rotulo: string): boolean {
   if (screen.queryAllByText(rotulo).length > 0) return true;
-  // Ícone (a busca): o nome acessível está em `aria-label`, e ele é lido direto
-  // do DOM de propósito. Com o menu ⋯ aberto o Radix é MODAL e marca
-  // `aria-hidden` nos irmãos (`hideOthers`), então `getByRole` — que ignora a
-  // árvore escondida — não enxergaria o botão da busca. A ação está lá, e o que
-  // este arquivo mede é se ela está NA TELA.
   return Array.from(document.querySelectorAll<HTMLElement>("[aria-label]")).some(
     (el) => el.getAttribute("aria-label")?.trim() === rotulo,
   );
@@ -371,10 +294,6 @@ describe("#3003 — guia curta: todo botão da barra diz o que faz", () => {
 
         if (GUIAS_DE_OUTROS_COMPONENTES.includes(nome)) continue;
 
-        // A guia vai em `title` e NÃO em `aria-label`: o `aria-label` SUBSTITUI o
-        // nome acessível, e a catraca do mantenedor acha estes botões por
-        // `getByRole("button", { name: "Fechar" })`. Guia que renomeia o botão
-        // quebraria a régua em vez de ajudar quem está começando.
         expect(
           (el.getAttribute("title") ?? "").trim(),
           `"${nome}" não tem guia curta (#3003): quem está começando não sabe o que ele faz`,
@@ -386,9 +305,6 @@ describe("#3003 — guia curta: todo botão da barra diz o que faz", () => {
   it("a guia não renomeou nenhum botão — o nome acessível continua sendo o rótulo visível", () => {
     montar(CENARIO_MAIS_COMPLETO);
     const barra = barraDeAcoes();
-    // "Assumir" saiu desta lista porque ele deixou de ser oferecido a quem já é
-    // o dono (#3003): neste cenário a conversa é MINHA, e o botão era um no-op.
-    // O rótulo dele continua vigiado no cenário "aberta e sem dono", acima.
     for (const rotulo of ["Release", "Return to automatic", "Transfer", "Close"]) {
       const botao = within(barra).getByRole("button", { name: rotulo });
       expect(botao.textContent?.trim()).toBe(rotulo);
@@ -396,14 +312,6 @@ describe("#3003 — guia curta: todo botão da barra diz o que faz", () => {
   });
 });
 
-/**
- * A GUIA DE "LIBERAR" DIZ PARA ONDE A CONVERSA VAI — e isso depende do estado.
- *
- * `fn_conversation_assign` (dono → null) só limpa `bot_silenced_until` quando não
- * houve escalação (`last_handoff_at is null`); trava do contato, opt-out e org sem
- * automático também deixam a conversa na fila. Uma guia fixa prometendo "o
- * automático assume de novo" mentiria em todos esses estados.
- */
 describe("#3003 — a guia de Liberar não promete o automático quando ele não volta", () => {
   const VOLTA = "Releases this conversation: it's left without an owner and automatic support replies again.";
   const FILA = "Releases this conversation: it's left without an owner and goes back to the queue, waiting for an agent.";

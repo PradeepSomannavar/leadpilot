@@ -1,29 +1,3 @@
-/**
- * O SCHEMA DA FERRAMENTA TEM DOIS LADOS, E ELES PRECISAM ANDAR JUNTOS.
- *
- * ## Por que existem dois
- *
- * `AGENT_TOOL_DEFS.request_human_handoff.inputSchema` (`inbound-turn.ts`) é o
- * schema LARGO que o SDK entrega ao modelo: é ele que o modelo lê para saber o
- * que pode escrever, inclusive os `.describe()` de cada campo. Já
- * `requestHumanHandoffInputSchema` (`human-handoff.ts`) é a whitelist
- * `.strictObject()` que valida o payload de verdade, com guard de poluição de
- * protótipo por cima.
- *
- * ## O defeito que este arquivo impede
- *
- * Campo acrescentado só no LARGO: o modelo preenche, a whitelist recusa, e a
- * ferramenta devolve erro de ENSINO — a cada chamada, para sempre, num caminho
- * que ninguém exercita em teste manual porque é o modelo quem o aciona.
- * Campo acrescentado só na WHITELIST: o modelo nunca sabe que ele existe, e o
- * campo fica órfão — o mesmo defeito que `refund_mention` já é neste repositório.
- *
- * ## Por que os campos importam
- *
- * Os `.describe()` são o ÚNICO lugar onde o modelo aprende o que escrever. Um
- * campo sem descrição é um campo que ele preenche por adivinhação — e o que ele
- * escrever aqui é literalmente tudo que a pessoa que assumir a conversa vai ver.
- */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 

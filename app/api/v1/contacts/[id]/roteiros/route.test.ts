@@ -1,7 +1,3 @@
-/**
- * A ficha e o painel da conversa leem o que os roteiros coletaram por aqui.
- * Módulo desligado = a rota não existe (404) e o banco nem é consultado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -22,11 +18,6 @@ beforeEach(() => {
   deps.role.mockResolvedValue({ ok: true, user: { id: "eu", idioma: "pt-BR" }, org: { orgId: "org", role: "viewer" } });
 });
 
-/**
- * O query builder do supabase é "thenable": `await` numa cadeia sem terminal
- * resolve o resultado. O dublê imita isso — sem o `then`, quem espera a cadeia
- * recebe o próprio objeto e o teste mede a mentira do dublê.
- */
 function cadeia(resultado: unknown, filtros?: Array<[string, unknown]>) {
   const c = {
     select: () => c,
@@ -134,11 +125,6 @@ describe("GET /api/v1/contacts/:id/roteiros", () => {
   });
 });
 
-/**
- * #3363 — o que a ficha recebe para PEDIR a escolha. A decisão de produto é
- * explícita: com 2+ cards abertos não há default; com um só, ele é o vínculo e
- * não se pergunta.
- */
 describe("GET /api/v1/contacts/:id/roteiros — negócio da execução (#3363)", () => {
   const grafoNoNegocio = {
     nodes: [

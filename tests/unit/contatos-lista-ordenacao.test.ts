@@ -1,6 +1,3 @@
-/**
- * Paginação e ordenação da lista de contatos — comportamento do handler.
- */
 import { describe, expect, it } from "vitest";
 
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
@@ -91,11 +88,6 @@ describe("lista de contatos — ordenação e cursor", () => {
         limit: 25,
       },
     );
-    // ⚠️ NÃO é `isFilters[0]`: a listagem faz um `.is()` ANTES deste, para tirar
-    // a lápide de fusão (`is_merged_into is null`). Ancorar na POSIÇÃO fazia o
-    // teste medir o filtro errado no dia em que a consulta ganhou outro `.is()`
-    // — e o vermelho apontava para a paginação, que não tinha mudado. Ancorar
-    // na COLUNA sobrevive a qualquer filtro novo.
     expect(cap.isFilters.map((f) => f.col)).toContain("last_activity_at");
     expect(cap.isFilters.map((f) => f.col)).toContain("is_merged_into");
     expect(cap.ltGt[0]).toMatchObject({

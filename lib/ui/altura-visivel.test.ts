@@ -3,14 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAlturaVisivel } from "./altura-visivel";
 
-/**
- * O TECLADO DO CELULAR, MEDIDO PELO `visualViewport`.
- *
- * A régua é a MAIOR altura já vista, não `innerHeight`: no Android com
- * `interactive-widget=resizes-content` o `innerHeight` encolhe junto com o
- * teclado, e no iOS ele não muda. Comparar com o maior valor visto vale nos dois.
- */
-
 class ViewportFalso extends EventTarget {
   height = 844;
   width = 390;
@@ -73,10 +65,6 @@ describe("useAlturaVisivel", () => {
     expect(hook.result.current).toBe(false);
   });
 
-  // O ZOOM DO SAFARI. Ampliada, a área visível encolhe em px de CSS nas DUAS
-  // direções (largura e altura divididas pela escala) sem o layout mudar. A
-  // régua compara em px de TELA (`height * scale`) e só zera quando a largura
-  // do LAYOUT muda — não a do `visualViewport`, que o zoom também muda.
   it("zoom de 1,15 sem teclado não é teclado", () => {
     const { hook } = montar();
     act(() => vv.mudar({ scale: 1.15, width: 390 / 1.15, height: 844 / 1.15 }));

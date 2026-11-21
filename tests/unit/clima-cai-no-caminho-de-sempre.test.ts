@@ -1,21 +1,7 @@
-/**
- * O FALLBACK É O CONTRATO — e é isto que o prova no caminho de produção.
- *
- * `lib/ai/decisao/clima.test.ts` prova o medidor isolado. Este arquivo prova a
- * peça que interessa a quem opera uma VPS: **enquanto ninguém configurar o
- * fornecedor, o worker se comporta exatamente como antes**, e nenhuma das cinco
- * classes de falha do fornecedor muda esse desfecho.
- *
- * Sem isto, "tem fallback" seria afirmação sobre código em vez de sobre
- * comportamento — e a diferença entre as duas é o que este repo mede o tempo todo.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { medirClima } from "@/lib/ai/decisao/clima";
 
-// O disjuntor é por organização e vive no processo: sem uma organização por
-// caso, a terceira falha abriria o disjuntor e os casos seguintes nem chegariam
-// à rede — passariam pelo motivo errado.
 let seq = 0;
 const entrada = () => ({ organizationId: `org-fallback-${++seq}`, mensagem: "adorei o atendimento!" });
 
@@ -54,11 +40,6 @@ describe("o clima cai no caminho de sempre", () => {
   });
 
   it("NENHUMA falha vira zero — a falha não carrega nota nenhuma", async () => {
-    // O ponto inteiro desta frente. Um fallback que devolvesse nota 0 na falha
-    // faria o pior estrago possível AQUI: `sentiment_score` 0 é menor que
-    // qualquer limiar (default 0.3), então toda falha do fornecedor abriria um
-    // alerta de cliente irritado. O mesmo defeito que travava conversa no gate
-    // de handoff, agora ao contrário — inventando crise onde não há.
     const falhas = [
       { buscarChave: async () => null, fetchImpl: vi.fn() },
       { buscarChave: async () => "tsk_x", fetchImpl: vi.fn().mockResolvedValue(new Response("{}", { status: 529 })) },

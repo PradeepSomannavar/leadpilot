@@ -6,39 +6,6 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * TODO `onConflict` APONTA PARA UMA CONSTRAINT QUE EXISTE.
- *
- * ## O defeito que este arquivo existe para pegar
- *
- * `ingestConversationsBatch` gravava trechos com
- * `onConflict: "organization_id,kb_version_id,content_hash"`. Essa constraint
- * NUNCA existiu — a de `ai_chunks` é `ai_chunks_position_unique`
- * `(knowledge_source_id, kb_version_id, position)`. O Postgres responde
- *
- *     there is no unique or exclusion constraint matching the ON CONFLICT specification
- *
- * e o `upsert` falha. Cada falha era um `console.warn` num laço, o retorno era
- * ignorado, e a conversa era marcada como aproveitada assim mesmo — o acervo de
- * conversas anonimizadas nunca teve um único trecho, e as conversas marcadas
- * saíram da fila para sempre.
- *
- * O caminho de PRODUTO tinha o mesmo alvo errado e foi corrigido antes; o de
- * conversas ficou. Um alvo errado é indistinguível de um certo à leitura — é
- * uma string, e nenhum tipo a valida. Por isso a guarda é aqui, contra o banco.
- *
- * ## Por que a varredura é do REPO inteiro
- *
- * Consertar a instância deixaria a classe viva: qualquer `upsert` novo pode
- * nascer com o alvo errado e falhar em silêncio no primeiro conflito real — que
- * costuma acontecer em produção, não no teste. A varredura acha todos.
- *
- * O alvo é aceito quando as colunas nomeadas formam EXATAMENTE o conjunto de
- * uma constraint única (ou de um índice único) da tabela. `ON CONFLICT` do
- * Postgres casa por conjunto de colunas, não por nome, e é essa a regra
- * reproduzida aqui.
- */
-
 const RAIZ = process.cwd();
 
 /** `.upsert(<algo>, { onConflict: "a,b" })` — a tabela vem do `.from("x")` acima. */
@@ -57,21 +24,6 @@ function arquivosDoRepo(): string[] {
     .filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f));
 }
 
-/**
- * Acha o `.from("<tabela>")` mais próximo ACIMA do `onConflict`.
- *
- * Heurística, e ela precisa ser honesta sobre o que não alcança: quando não há
- * `.from()` antes na mesma janela, o uso é REPORTADO como não-resolvido em vez
- * de silenciosamente ignorado — varredura que pula o que não entende devolve
- * "nenhum problema" com a mesma cara de "está tudo certo".
- *
- * O `as <tipo>` é opcional no padrão porque o repo escreve `.from("x" as never)`
- * para tabela que ainda não está em `lib/database.types.ts` — sem ele, o
- * `push_subscriptions` do Web Push era reportado como não-resolvido, e o alvo
- * dele (`endpoint`, que É único) nunca chegava a ser conferido contra o banco.
- * A string continua tendo de ser LITERAL: `.from(variavel)` segue não-resolvido,
- * porque uma tabela que só se conhece em runtime não tem como ser conferida aqui.
- */
 function usosDe(arquivo: string): { usos: Uso[]; naoResolvidos: string[] } {
   const texto = readFileSync(join(RAIZ, arquivo), "utf8");
   const usos: Uso[] = [];
@@ -122,9 +74,6 @@ describe("onConflict × constraints reais", () => {
   const naoResolvidos = todos.flatMap((t) => t.naoResolvidos);
 
   it("a varredura ENXERGA usos — controle positivo", () => {
-    // Sem isto, um regex quebrado devolveria zero usos e o caso abaixo passaria
-    // por não medir nada. O número é um PISO, não uma contagem: ele não
-    // envelhece quando alguém acrescenta um upsert.
     expect(usos.length, "a varredura não achou nenhum onConflict — instrumento quebrado").toBeGreaterThan(10);
   });
 

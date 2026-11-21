@@ -1,26 +1,3 @@
-/**
- * O follow-up diante de um canal EXCLUÍDO — e diante de um banco que não sabe o
- * que é canal excluído.
- *
- * Duas mudanças entraram no `followup_turn` sem nenhuma guarda, e as duas mudam
- * DESFECHO de worker (o lugar onde defeito não aparece na tela, aparece em lead
- * sem resposta):
- *
- *  1. canal arquivado agora manda o job para dead-letter ANTES do turno. O envio
- *     seria recusado lá na frente de qualquer jeito, mas o turno inteiro —
- *     chamada de modelo inclusive — já teria sido pago para produzir um texto que
- *     não sai, e a fila retentaria contra o vazio.
- *  2. a coluna é lida por `to_jsonb(cs) ->> 'archived_at'`, e não por
- *     `cs.archived_at`, porque num clone que subiu o código sem a migration 0106
- *     a referência direta derruba a consulta com 42703 — ou seja, TODO follow-up
- *     da instalação, em silêncio. Um "cleanup" bem-intencionado dessa linha é
- *     exatamente o tipo de mudança que passa em revisão.
- *
- * O dublê do pool modela a regra do Postgres que sustenta a escolha: referência
- * direta a coluna inexistente é erro (42703); `to_jsonb` de uma linha sem a chave
- * devolve NULL. É por isso que a segunda garantia é comportamental, e não um
- * teste de texto: quem trocar a expressão vê a consulta explodir.
- */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type * as InboundTurnModule from "@/lib/agent-engine/agent/inbound-turn";
@@ -76,9 +53,6 @@ function fakePool(opts: PoolOpts = {}) {
   const query = vi.fn(async (sql: string): Promise<{ rows: Array<Record<string, unknown>> }> => {
     consultas.push(sql);
     if (sql.includes("d.fechada_em::text")) return { rows: [{ ...boundary, status: "open", demanda_fechada_em: null }] };
-    // Regra do Postgres: referência DIRETA a coluna inexistente é 42703. A
-    // expressão `to_jsonb(cs) ->> 'archived_at'` não referencia coluna nenhuma —
-    // lê uma chave de um json, e chave ausente é NULL.
     if (opts.semColuna === true && /\bcs\.archived_at\b/.test(sql)) {
       throw Object.assign(new Error('column cs.archived_at does not exist'), { code: "42703" });
     }
@@ -97,29 +71,6 @@ function fakePool(opts: PoolOpts = {}) {
 
 const ctx = { workerId: "w1" };
 
-/**
- * O import mora FORA do relógio do `it()`, e isso não é estilo.
- *
- * `vi.mock(..., importOriginal)` só resolve na PRIMEIRA importação do módulo. Com
- * o `await import` dentro do teste, essa primeira vez acontecia lá dentro — e o
- * transform do grafo inteiro do agent-engine (o handler puxa queue, guardrails,
- * adapter de canal, cron) era cronometrado como se fosse asserção. O gate relatou
- * vermelho em 2 de 5 execuções sob carga, sempre neste arquivo, sempre perto dos
- * 15s do `testTimeout` do `vitest.config.ts`.
- *
- * O que foi MEDIDO aqui (a contenção não foi reproduzida nesta máquina): com o
- * import dentro do teste, o primeiro `it` levava 966ms e os outros três 1ms —
- * todo o custo cobrado de um caso só. Depois da mudança, 6ms. E o experimento
- * que fecha a conta, mesma máquina e mesma carga, encolhendo o orçamento em vez
- * de esperar a lentidão: com `--testTimeout=300` a versão antiga reprova por
- * timeout e esta passa.
- *
- * O `beforeAll` declara o seu próprio orçamento porque o `hookTimeout` padrão do
- * vitest é 10s (medido: "Hook timed out in 10000ms") — MENOR que o do teste, ou
- * seja, migrar sem declarar teria apertado a régua em vez de afrouxá-la. 60s dão
- * folga sobre o custo medido sem esconder travamento: quem trava continua
- * reprovando.
- */
 let criarHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
 
 beforeAll(async () => {
@@ -151,11 +102,6 @@ describe("followup_turn — canal arquivado", () => {
     expect(runAgentTurn).toHaveBeenCalledTimes(1);
   });
 
-  /**
-   * ⭐ A guarda da tolerância. Se alguém "limpar" a expressão para
-   * `cs.archived_at`, o clone sem a migration para de rodar follow-up inteiro —
-   * e não com erro visível na tela, com job falhando num worker.
-   */
   it("clone sem a migration 0106: o follow-up roda igual, a consulta não explode", async () => {
     runAgentTurn.mockClear();
     const { pool, consultas } = fakePool({ semColuna: true });

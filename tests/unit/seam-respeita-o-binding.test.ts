@@ -1,17 +1,3 @@
-/**
- * O SEAM OBEDECE AO PAINEL — provado no ponto onde o modelo é instanciado.
- *
- * A suíte inteira (2984 testes) continuou verde depois de plugar o resolvedor
- * no seam, e isso não é boa notícia sozinha: significa que nenhum teste
- * existente exercita o caminho novo. Eles usam um `pg.Pool` fingido que não
- * responde à consulta de binding, então a leitura falha, o seam cai no padrão,
- * e o comportamento observado é o de antes. Verde por ausência, não por acerto.
- *
- * Este arquivo fecha esse buraco pelo único lugar que não mente: o argumento
- * que chega à FÁBRICA de modelo do registry. É lá que a escolha vira uma
- * chamada de verdade — asserção sobre o retorno de `runModelCall` passaria
- * mesmo se o provider instanciado fosse outro.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
@@ -26,12 +12,6 @@ interface LinhaBinding {
   is_enabled: boolean;
 }
 
-/**
- * `pg.Pool` fingido que responde às três consultas do caminho: config da org,
- * binding do ponto e o insert em `llm_calls`. Distinguir por trecho do SQL é
- * frágil de propósito — se o seam trocar a consulta, o teste quebra alto em vez
- * de silenciosamente devolver `undefined` e voltar ao caminho padrão.
- */
 function poolFalso(opts: {
   binding?: LinhaBinding | null;
   llmSettings?: Record<string, unknown>;
@@ -121,9 +101,6 @@ async function rodar(opts: Parameters<typeof poolFalso>[0] & { purpose: string; 
 
 describe("o seam usa o modelo que o painel escolheu", () => {
   it("sem binding, nada muda — segue o padrão da organização", () => {
-    // A recíproca de tudo abaixo. Sem ela, um seam que ignorasse o painel por
-    // completo passaria neste arquivo inteiro se os outros testes fossem
-    // escritos ao contrário.
     return rodar({ purpose: "stage_classifier", binding: null }).then(({ chamadas, resultado }) => {
       expect(chamadas).toHaveLength(1);
       expect(chamadas[0]).toMatchObject({ provider: "anthropic", modelId: "claude-padrao-da-org" });
@@ -143,9 +120,6 @@ describe("o seam usa o modelo que o painel escolheu", () => {
       },
     });
     expect(chamadas[0]).toMatchObject({ provider: "openai", modelId: "gpt-5-mini" });
-    // A chave tem de ser a do provider ESCOLHIDO, não a do padrão da org. É a
-    // forma exata do defeito do PR #151: modelo certo, chave do provider
-    // errado, e o turno morre com 404 no endpoint de quem não tem o modelo.
     expect(chamadas[0]?.apiKey).toBe("chave-openai");
     expect(resultado.origem).toBe("binding");
   });
@@ -182,9 +156,6 @@ describe("o seam usa o modelo que o painel escolheu", () => {
   });
 
   it("cada ponto é resolvido pelo SEU purpose", async () => {
-    // O painel promete configuração por ponto. Se o seam consultasse sem
-    // filtrar por purpose, o binding de um ponto vazaria para todos os outros
-    // — e a promessa central da tela seria falsa.
     const { pool } = poolFalso({
       binding: {
         provider: "openai",
@@ -211,17 +182,11 @@ describe("o seam usa o modelo que o painel escolheu", () => {
 
 describe("quando a tabela de bindings não responde", () => {
   it("a chamada continua, no padrão da organização", async () => {
-    // Um clone que não aplicou o baseline não tem a tabela. Derrubar o turno
-    // aqui trocaria um problema de configuração por um de disponibilidade: o
-    // cliente ficaria sem resposta no WhatsApp por causa de uma tela.
     const { chamadas } = await rodar({ purpose: "compaction", erroNoBinding: true });
     expect(chamadas[0]?.modelId).toBe("claude-padrao-da-org");
   });
 
   it("mas AVISA — a falha não pode ser silenciosa", async () => {
-    // Sem este aviso, o painel pareceria funcionar (salva, mostra a escolha) e
-    // nenhuma chamada de modelo o respeitaria — a forma exata do problema que
-    // esta frente veio resolver, recriada por ela.
     const { pool } = poolFalso({ erroNoBinding: true });
     const { registry } = registrySpiao();
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -250,22 +215,12 @@ describe("o custo é atribuído ao ponto certo", () => {
     });
     expect(inserts).toHaveLength(1);
     const params = inserts[0]!.params;
-    // O provider gravado tem de ser o do binding, não o padrão da org — senão
-    // a conta do mês atribui o gasto ao provedor errado e o painel de uso
-    // conta uma história que não aconteceu.
     expect(params).toContain("flywheel_judge");
     expect(params).toContain("openai");
     expect(params).toContain("gpt-5-mini");
   });
 });
 
-/**
- * A RESERVA DE FORMATO DO FECHAMENTO (`fecharOTurno`): depois de duas recusas no
- * modelo do ponto, a 3ª chamada tem de ir ao modelo do AGENTE. Sem a flag, o
- * binding do `checkpoint` venceria de novo e a reserva repetiria o modelo que
- * acabou de errar. A flag só existe para o fechamento: em qualquer outro ponto
- * ela seria uma porta para ignorar em silêncio a escolha do operador.
- */
 describe("a reserva de formato do fechamento passa por cima do binding do ponto — e só dele", () => {
   const BINDING_DO_CHECKPOINT: LinhaBinding = {
     provider: "openai",

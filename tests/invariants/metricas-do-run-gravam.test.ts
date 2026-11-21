@@ -5,23 +5,6 @@ import pg from "pg";
 
 import { CACHE_RATIO_METRIC, recordRunMetrics } from "@/lib/agent-engine/obs/metrics";
 
-/**
- * AS MÉTRICAS DO RUN GRAVAM — no Postgres do baseline, não num dublê.
- *
- * Medido em produção logo depois de atualizar para a 1.77: todo job concluído
- * logava `métricas do run não registradas` com
- * `column "organization_id" is of type uuid but expression is of type text`.
- * O INSERT passou a ser `select $1 … union all select $1 …`; dentro de um
- * UNION o Postgres resolve o parâmetro sem tipo como `text` antes de olhar a
- * coluna de destino — e `metrics.organization_id` é `uuid`. Sem o UNION, o tipo
- * vinha da coluna e ninguém via o problema.
- *
- * O teste de `lib/agent-engine/obs/metrics.test.ts` usa um pool de mentira: ele
- * confere o SQL montado, nunca o que o banco aceita. Por isso este mora aqui.
- * E a falha não é cosmética: o `evaluateCacheHitAlert` do worker vem DEPOIS do
- * `recordRunMetrics` no mesmo `try`, então o alerta de cache também parava.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

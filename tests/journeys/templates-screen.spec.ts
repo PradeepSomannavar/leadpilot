@@ -1,13 +1,3 @@
-/**
- * Prova pela TELA da Fase 3a Task 5 (doutrina de QA Visual: `curl` não conta).
- *
- * O que esta jornada tem que provar, e não só "a página abre":
- *   1. o operador chega na tela pelo hub de configurações, clicando;
- *   2. os parâmetros aparecem **derivados**, com o texto ao redor como rótulo —
- *      inclusive o header de mídia, que não tem `{{n}}` nenhum e é justamente o
- *      slot que a contagem ingênua não vê;
- *   3. o botão de sincronizar **faz** o que promete (fala com a Graph API real).
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -22,18 +12,9 @@ const EVIDENCE = path.join(
 );
 fs.mkdirSync(EVIDENCE, { recursive: true });
 
-/**
- * A tela de templates é admin-only, e o admin da org de e2e tem MFA. Reusa o
- * mesmo fluxo de TOTP da jornada baseline — reimplementar daria um segundo
- * login para manter em sincronia.
- */
-
 test.describe.configure({ mode: "serial" });
 
 test("o operador chega aos templates pela aba do canal oficial", async ({ page }) => {
-  // MUDOU DE LUGAR de propósito (2026-07-31): template só existe por causa do
-  // canal oficial, então vive como sub-aba dele em Conexões — não como tela solta
-  // em Configurações. O redirect da rota antiga é coberto por `conexoes-abas.spec.ts`.
   await page.goto("/app/connections?aba=oficial");
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: `${EVIDENCE}/01-hub-settings.png`, fullPage: true });
@@ -57,9 +38,6 @@ test("os parâmetros aparecem derivados, com o contexto como rótulo", async ({ 
   await expect(pedido).toContainText("3 parâmetro(s)");
   await expect(pedido).toContainText("order number is");
 
-  // O de header IMAGE tem 1 parâmetro e NENHUM `{{n}}` no template. Se a tela
-  // mostrasse "sem parâmetros" aqui, o operador montaria um envio que a Meta
-  // recusa com 132012 — e é exatamente esse o defeito que a fase cura.
   const imagem = cards.filter({ hasText: "jaspers_market_image_cta_v1" });
   await expect(imagem).toContainText("1 parâmetro(s)");
   await expect(imagem).toContainText("cabeçalho");

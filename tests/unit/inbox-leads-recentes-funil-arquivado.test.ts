@@ -3,26 +3,6 @@ import { NextRequest } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * "Leads recentes" do painel do Inbox mostrava lead de funil ARQUIVADO (issue #943).
- * Arquivar só marca `crm_pipelines.is_archived`; o lead segue `open` e a rota
- * `crm-summary` o devolvia como qualquer outro. Mesma causa do Radar (#940).
- *
- * O banco falso APLICA os filtros, inclusive o do recurso embutido
- * (`crm_pipelines.is_archived`): um dublê que os ignorasse passaria com ou sem
- * o conserto. E o filtro precisa estar NO BANCO, antes do `limit(3)`: filtrar
- * depois esvaziaria a lista de quem tem leads antigos em funil arquivado.
- *
- * ⚠️ O dublê resolve `crm_pipelines.is_archived` por CAMINHO dentro da linha,
- * com ou sem `!inner` — e o `!inner` é a metade load-bearing do conserto. No
- * PostgREST real, filtro em recurso EMBUTIDO sem `!inner` não derruba a linha-
- * pai: ele anula o embed. Sem a asserção sobre a string do `select`, apagar o
- * `!inner` devolveria o lead de funil arquivado à lista — agora com
- * `funil_nome: null`, pior que o estado de antes — e este arquivo ficaria
- * verde. Por isso o `select` é espionado. Mesmo padrão de
- * `app/api/v1/ai/evolution/route.test.ts`, que assere sobre os pares de `.eq`.
- */
-
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/users/nome-do-atendente", () => ({ nomesDosAtendentes: async () => new Map() }));
 
@@ -37,12 +17,6 @@ function valor(linha: Linha, caminho: string): unknown {
 
 function bancoFalso(tabelas: Record<string, Linha[]>) {
   const selects: string[] = [];
-  /**
-   * Sequência de chamadas POR TABELA. Uma trilha global não serviria: as três
-   * consultas da rota são montadas no mesmo `Promise.all`, uma depois da outra,
-   * então o `.eq` de `orders` cairia DEPOIS do `.limit` de `crm_leads` e a
-   * asserção de ordem falharia sem nenhum defeito no código.
-   */
   const trilhas: Record<string, string[]> = {};
   const from = (tabela: string) => {
     const trilha = (trilhas[tabela] ??= []);
@@ -102,21 +76,7 @@ describe("crm-summary: leads recentes", () => {
     ]);
     // Sem `!inner` o PostgREST real não derruba o lead: anula o embed.
     expect(banco.selects.join("|")).toContain("crm_pipelines!inner");
-    // A etapa é o dado NOVO da linha (#943) e o dublê a serve da fixture, com
-    // ou sem o embed pedido: sem esta asserção, apagar o embed da etapa do
-    // `select` deixa o arquivo verde e a tela volta a dizer só o funil.
-    // Nomeado pela FK desde a 0426: `lost_from_stage_id` é a SEGUNDA FK de
-    // `crm_leads` para `crm_stages`, e o `crm_stages(name)` sem dica vira
-    // PGRST201 no PostgREST real — a rota inteira em 500 e o painel dizendo
-    // "Não consegui ler estes dados". O dublê não modela a ambiguidade; esta
-    // asserção é quem a vigia.
     expect(banco.selects.join("|")).toContain("crm_stages!crm_leads_stage_id_fkey(name)");
-    // Filtrar NO BANCO, antes do `limit(3)`, é a metade que o comentário da
-    // rota declara — e que nenhuma asserção sobre o RESULTADO alcança, porque
-    // com dois leads os dois arranjos devolvem a mesma lista. Mover o `.eq` do
-    // funil arquivado para depois do `.limit` faria a rota pedir os 3 mais
-    // recentes e SÓ ENTÃO descartar os arquivados: quem tem lead velho em funil
-    // arquivado veria a lista encolher em vez de completar.
     const trilha = banco.trilhas.crm_leads ?? [];
     expect(trilha.lastIndexOf("eq")).toBeLessThan(trilha.indexOf("limit"));
   });

@@ -1,25 +1,3 @@
-/**
- * OS ROTEIROS DE ATENDIMENTO, PELA TELA (PR 3 do port do #1130, de @vgamkt).
- *
- * A jornada de quem opera uma instalação e liga o módulo:
- *   1. o DONO DO SERVIDOR liga "Fluxos de atendimento" em /admin/sistema;
- *   2. um GERENTE abre IA › Fluxos de atendimento, cria um roteiro pela tela
- *      (palavra-gatilho no Início, uma Pergunta de CPF e uma de lista, o Fim)
- *      e publica — e a paleta oferece SÓ as quatro caixas do roteiro;
- *   3. o cliente escreve pelo WEBHOOK do WhatsApp (o caminho de produção);
- *   4. as respostas aparecem na FICHA do contato.
- *
- * ⚠️ O que NÃO é o caminho de produção, e por quê: o job do CI não sobe o
- * worker nem tem chave de modelo. O turno do agente é reproduzido aqui chamando
- * as MESMAS funções que ele chama — `prepararRoteiroDoTurno` antes do modelo e
- * `garantirPerguntaDoRoteiro` depois do envio —, com o banco real e a chave real
- * do módulo. O validador (chamada de modelo) devolve `indefinido`, como devolve
- * numa instalação sem modelo: o que grava é a captura determinística (CPF com
- * dígito, opção de lista), que é código de produção.
- *
- * O módulo é da INSTALAÇÃO e o banco do e2e é compartilhado: o `afterAll`
- * desliga, para as specs seguintes verem a instalação como a encontraram.
- */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
@@ -139,10 +117,6 @@ async function mensagemDoCliente(page: Page, creds: CredsDoNascimento, texto: st
   return externalId;
 }
 
-/**
- * O turno do agente para a última mensagem do cliente — as funções de produção,
- * sem o modelo. Devolve o contato que o webhook resolveu para o telefone.
- */
 async function turnoDoAgente(pool: pg.Pool, externalId: string): Promise<string> {
   const { data: msg, error } = await db
     .from("messages")
@@ -245,9 +219,6 @@ test("liga o módulo, cria um roteiro pela tela, o cliente responde pelo WhatsAp
         opcoes: "CG 160, XRE 300",
       });
 
-      // Fecha o painel antes de ligar as caixas, como faz a jornada do follow-up.
-      // O canto (20,20) ficou sob o header fixo no CI #3478. Ler a área
-      // exposta evita force e conserva a ação real de fechar clicando no fundo.
       const pontoLivre = await page.locator(".react-flow__pane").evaluate((pane) => {
         const r = pane.getBoundingClientRect();
         for (const fy of [0.6, 0.8, 0.4]) for (const fx of [0.4, 0.6, 0.2, 0.8]) {

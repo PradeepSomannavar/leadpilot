@@ -1,38 +1,3 @@
-/**
- * A BUSCA DO INBOX ACHA PELO NOME E PELO TELEFONE DO CONTATO (issue #341).
- *
- * ─── O defeito, medido em c5b45b24 ──────────────────────────────────────────
- *
- * `app/api/v1/conversations/_handler.ts:146` filtrava só o corpo da mensagem:
- *
- *     if (q.search) {
- *       const s = q.search.trim().replace(/[%_]/g, (m) => `\\${m}`);
- *       query = query.ilike("last_message_preview", `%${s}%`);
- *     }
- *
- * Sonda por qualquer predicado que alcance o contato — só o keyset do cursor
- * aparece. CONTROLE POSITIVO: `grep contacts` no mesmo arquivo ACHA a linha 28,
- * onde o contato é EMBUTIDO no select. Ou seja, o contato está ali e nenhum
- * filtro casa contra ele — a ausência é real, não sonda cega.
- *
- * Pior: nem o corpo inteiro é buscado. `last_message_preview` é só a ÚLTIMA
- * mensagem da conversa, então "busca por conteúdo" já era menos do que promete.
- *
- * Para um atendente, achar a conversa pelo nome do cliente é o caso mais comum —
- * bem mais que lembrar um trecho literal de mensagem. Com milhares de contatos
- * importados, sem isso a única saída é rolar a lista.
- *
- * ─── Por que dois passos, e não um join ─────────────────────────────────────
- *
- * O PostgREST não filtra por coluna de tabela embutida sem transformar o
- * embed em `!inner`, o que mudaria a semântica da lista inteira (conversa sem
- * contato sumiria). Dois passos preservam isso: uma consulta curta em
- * `contacts` da MESMA organização devolve ids, e o predicado vira
- * `or(preview.ilike, contact_id.in.(...))`.
- *
- * O teto de ids é obrigatório, não zelo: a lista viaja na URL do PostgREST, e
- * uma busca por "a" sem limite estoura a requisição.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
@@ -43,11 +8,6 @@ interface Chamada {
   args: unknown[];
 }
 
-/**
- * Dublê que registra a cadeia POR TABELA. Registrar sem a tabela não serviria:
- * metade do conserto é a consulta NOVA em `contacts`, e um registro achatado não
- * distinguiria um `ilike` lá de um `ilike` em `conversations`.
- */
 function fakeSupabase(contatosEncontrados: Array<{ id: string }>) {
   const chamadas: Chamada[] = [];
   const client = {
@@ -95,14 +55,6 @@ describe("busca do inbox — o contato entra no predicado", () => {
   it("⭐ o nome do cliente encontra a conversa, mesmo sem aparecer em mensagem nenhuma", async () => {
     const c = await buscar("Maria", [{ id: "contato-maria" }]);
 
-    // 1ª metade: a consulta em contacts existe, é da MESMA organização, e casa
-    // pelo nome. Desde a #3918 o campo do nome é a coluna GERADA
-    // `busca_sem_acento`, que carrega `display_name`, `name` e
-    // `address_book_name` já sem acento e em minúscula — os três campos que o
-    // produto usa continuam no OR, só que do lado do banco. Que a coluna é
-    // gerada EXATAMENTE dessas três colunas é provado em
-    // `tests/invariants/busca-do-inbox-ignora-acento.test.ts`, lendo a expressão
-    // de geração no catálogo (aqui só se veria a forma da consulta).
     const nomes = args(c, "contacts", "or");
     expect(nomes, "nenhuma consulta em contacts: a busca segue cega ao nome").toContain(
       "busca_sem_acento",
@@ -160,10 +112,6 @@ describe("busca do inbox — o contato entra no predicado", () => {
   });
 
   it("sem termo de busca, contatos só é consultado para excluir pessoais", async () => {
-    // Spec 21: a lista exclui conversa de pessoal, e isso exige uma consulta
-    // curta em `contacts` (org + `is_personal` + teto) — mesmo sem busca.
-    // O que continua proibido é consulta DIRIGIDA PELA BUSCA sem termo:
-    // nenhum `or`/`ilike` de nome/telefone.
     const { client, chamadas } = fakeSupabase([]);
     await listConversationsHandler(client, ctx, { limit: 50 } as never);
     const emContatos = chamadas.filter((x) => x.tabela === "contacts");

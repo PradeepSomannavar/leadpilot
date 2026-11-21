@@ -1,21 +1,3 @@
-/**
- * #4592 — O VETO DA TRAVA APARECE NA TELA DO TESTE, COM O CÓDIGO.
- *
- * O defeito medido: quando uma verificação de envio barrava a resposta, o
- * código da trava (`case_promise_without_case`, por exemplo) só existia em
- * `impediments` na resposta da API. No painel sobrava a frase do veto — e quem
- * testa não distinguia "o agente errou a frase" de "a trava cortou uma frase que
- * o agente escreveu de propósito". Essa confusão levava a ajustar prompt por
- * causa de um veto do código.
- *
- * O que este arquivo prova: um turno com `impediments` desenha o bloco de veto
- * no CARD daquele turno, com o código da trava em destaque e a frase que separa
- * o erro do agente do corte da trava.
- *
- * O que NÃO é medido aqui: o motor (a marcação do caso simulado em
- * `lib/agent-engine/agent/preview.ts` tem teste próprio, em `preview.test.ts`)
- * nem a rota. `apiClient` é dublê — o alvo é o que a tela MOSTRA.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";

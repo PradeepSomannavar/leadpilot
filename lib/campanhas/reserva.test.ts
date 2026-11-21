@@ -1,20 +1,3 @@
-/**
- * A RESERVA NÃO MENTE — e este arquivo existe porque ela mentiu.
- *
- * ## O que aconteceu, medido em produção em 19/09/2026
- *
- * A reserva do destinatário (`pending` → `sending`) lia só o `data` do update e
- * ignorava o `error`. Quando o update falhou de verdade — violação da FK de
- * `message_id`, que o desenho original gravava ANTES de a mensagem existir —, o
- * resultado foi "zero linhas afetadas", que o chamador lia como "outro worker
- * ganhou a corrida".
- *
- * O que se via: campanha `running` para sempre, destinatário `pending` com zero
- * tentativas, e o cron respondendo `ja_reservado` a cada minuto. Nenhum erro em
- * lugar nenhum. Um erro disfarçado de concorrência é a pior espécie — ele
- * descreve um sistema saudável, e ninguém vai procurar defeito onde o relatório
- * diz que está tudo certo.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { reservarDestinatario } from "./rodada";

@@ -1,15 +1,3 @@
-/**
- * CRIAR E VINCULAR A PESSOA PELO NEGÓCIO — migration 9112.
- *
- * `fn_create_contact_for_lead` é `security invoker`: quem decide é a RLS do
- * chamador. Aqui ela é chamada de verdade, como o PostgREST chama, porque os
- * testes de rota usam mock e nenhum deles alcança a função. O que só o Postgres
- * prova: o endereço e os campos configurados atravessam o `jsonb_populate_record`,
- * o INSERT e o UPDATE são uma coisa só, e o JSON não escolhe organização nem id.
- *
- * Concorrência (duas sessões ao mesmo tempo) fica fora: este transporte é uma
- * sessão por vez. Quem cobre é o duplo clique do roteiro da prova de tela.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";

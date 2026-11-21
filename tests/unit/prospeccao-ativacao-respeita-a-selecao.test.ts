@@ -2,16 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/**
- * #1896 — a ativação RESPEITA a escolha do operador, medida pelo comportamento
- * de `activateCampaign`, não pela leitura do fonte.
- *
- * O teste irmão (`prospeccao-selecao-de-empresas.test.ts`) prova a decisão
- * pura e a presença da colagem por regex. Este roda a função de verdade
- * contra um cliente `pg` falso: o desmarcado vira `skipped` com o motivo, NÃO
- * cria contato, lead nem conversa — e o marcado segue o caminho de sempre.
- */
-
 const createContact = vi.fn();
 const createLead = vi.fn();
 const beginService = vi.fn();
@@ -143,9 +133,6 @@ describe("activateCampaign respeita a seleção do operador (#1896)", () => {
   });
 
   it("A3: config PARCIAL salva (sem agent_id) não lança nem trava a ativação", async () => {
-    // Medido na VPS: 3 rascunhos tinham config parcial (`instruction` e
-    // `qualification`, sem `agent_id`). O `parse` cru estourava ZodError antes
-    // de qualquer comparação — a campanha ficava sem como ser iniciada.
     const { pool, campanhaAtualizada } = fakePool([candidato("d", true, null)], {
       instruction: config.instruction,
       qualification: config.qualification,

@@ -2,31 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * NA AGENDA, O PAPEL DECIDE QUEM ESCREVE — E ISSO SE MEDE ESCREVENDO.
- *
- * ═══ Por que não basta o invariante que já existe ═══
- *
- * `rbac-config-ia-canais` tem a catraca "nenhuma tabela NOVA entra com policy
- * ALL só-tenancy", e ela pegou estas cinco tabelas quando nasceram. Mas aquele
- * teste é de CATÁLOGO: ele pergunta se o texto da policy contém
- * `role_at_least`. O aviso está escrito no próprio `rls-isolation.test.ts`:
- * uma policy que diga `organization_id in (...) or true` satisfaz a checagem de
- * catálogo e devolve a organização inteira. Presença de símbolo não é
- * comportamento.
- *
- * Aqui a pergunta é feita à porta que o usuário realmente tem: `set role
- * authenticated` + o JWT dele, que é como o PostgREST fala com o banco — e o
- * PostgREST é exposto ao browser por construção, URL e anon key vão no bundle.
- * `requireRole()` na rota Next não é a única porta.
- *
- * ═══ Cada caso vem em PAR ═══
- *
- * O papel de baixo é barrado E o papel de cima passa. Um arquivo só com a
- * metade negativa fica verde se a tabela sumir, se a policy negar todo mundo,
- * ou se a fixture não existir — três jeitos de "passar" sem proteger nada.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -63,17 +38,6 @@ const AGENT = "cab0c0da-1111-4000-8000-000000000002";
 const OUTRO_AGENT = "cab0c0da-1111-4000-8000-000000000003";
 const MANAGER = "cab0c0da-1111-4000-8000-000000000004";
 const ADMIN = "cab0c0da-1111-4000-8000-000000000005";
-/**
- * Uma conexão REAL, semeada pelo service_role.
- *
- * ⚠️ Ela existe por causa de um defeito que a sabotagem pegou neste próprio
- * arquivo. A primeira versão punha um uuid aleatório em `connection_id`, que é
- * FK para `calendar_connections`: o INSERT falhava por violação de chave
- * estrangeira (23503) e o caso ficava verde — pelo motivo errado. Provado
- * medindo, não deduzido: afrouxei a policy de `calendar_external_events` para
- * o admin poder escrever, e o caso NÃO vermelheceu, porque a FK barrava antes
- * de a RLS ser consultada. Com um id que existe, quem barra é a política.
- */
 const CONEXAO = "cab0c0da-2222-4000-8000-000000000001";
 
 beforeAll(() => {
@@ -176,9 +140,6 @@ describe("exceções de agenda — a de cada um é de cada um", () => {
 
 describe("o espelho do Google — escrita de ninguém, nem do admin", () => {
   it("nem o admin da organização escreve em calendar_external_events", () => {
-    // Não é excesso de zelo: esta tabela é a fonte de conflito do motor de
-    // slots. Quem conseguisse escrever aqui faria a agenda marcar em cima de
-    // compromisso real, e o sintoma apareceria no cliente, não na tela.
     const conseguiu = escreveComo(
       ADMIN,
       `insert into public.calendar_external_events

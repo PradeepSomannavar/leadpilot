@@ -1,26 +1,3 @@
-/**
- * O QUADRO DO FUNIL NÃO PODE MAIS CORTAR CALADO (#4321).
- *
- * A leitura dos negócios era UMA consulta: `select("*")`, sem `organization_id`
- * e sem `.range()`. O PostgREST corta toda resposta em `max_rows`
- * (`supabase/config.toml: max_rows = 1000`) sem devolver erro — acima de mil
- * negócios o quadro chegava com um pedaço arbitrário e a tela o apresentava como
- * se fosse o funil inteiro. Sem o filtro de organização, o índice
- * `idx_crm_leads_org_pipeline_position_id` (a ordem EXATA desta consulta, mas
- * começando por `organization_id`) também não servia para nada.
- *
- * As réguas deste arquivo:
- *
- *  (a) a consulta MONTADA carrega `organization_id` e as colunas explícitas do
- *      contrato — provado por dublê que captura o builder, e não por leitura do
- *      texto da rota: um `select("*")` dentro de um comentário não consulta nada;
- *  (b) 1.200 negócios voltam TODOS, na ordem `position_in_stage, id`;
- *  (c) o funil pequeno responde EXATAMENTE o que respondia antes — nenhum campo
- *      a mais, nenhum a menos, nenhum aviso;
- *  (d) quando o fim não pode ser provado, a resposta AVISA (`truncado` no corpo
- *      e `X-Quadro-Truncado`) em vez de fingir que veio tudo;
- *  (e) negócio de OUTRA organização não aparece no quadro.
- */
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -45,13 +22,6 @@ import {
   type LeadRow,
 } from "@/tests/helpers/stages-db-double";
 
-/**
- * Um negócio com TODAS as colunas do contrato `Lead`.
- *
- * É de propósito completo: o caso (c) compara o corpo inteiro, e uma coluna que
- * sumisse do `select` explícito apareceria aqui como campo faltando — o teste
- * não pode passar só porque a linha de teste trazia meia dúzia de campos.
- */
 function linhaCompleta(id: string, posicao: number, over: Partial<LeadRow> = {}) {
   return {
     ...negocio(id, "e1"),
@@ -113,11 +83,6 @@ async function lerQuadro(): Promise<{
   return { status: res.status, corpo: (await res.json()) as never, headers: res.headers };
 }
 
-/**
- * Dublê que CAPTURA o builder: cada método encadeado em cada `from()` fica
- * registrado com os argumentos, e a resposta é a do banco de verdade do dublê
- * (`makeDb`) — captura e comportamento no mesmo objeto.
- */
 function bancoQueRegistra(opts: DbOpts = {}) {
   const db = banco(opts);
   const real = db.client as unknown as {
@@ -142,9 +107,6 @@ function bancoQueRegistra(opts: DbOpts = {}) {
           return (...args: unknown[]) => {
             registro.chamadas.push({ metodo: String(prop), args });
             const r = (valor as (...a: unknown[]) => unknown).apply(obj, args);
-            // Os métodos do builder devolvem o PRÓPRIO builder: devolver o
-            // objeto cru tiraria o proxy do encadeamento e a captura pararia no
-            // primeiro `.eq()`.
             return r === obj ? soma : r;
           };
         },
@@ -210,9 +172,6 @@ describe("GET /board — a leitura dos negócios não corta calado (#4321)", () 
   });
 
   it("⭐ (b) 1.200 negócios voltam TODOS, na ordem position_in_stage, id", async () => {
-    // Posições repetidas de propósito: o desempate por `id` é o que torna a
-    // página seguinte determinística (sem ele, dois cards empatados podem
-    // trocar de página entre leituras e um some).
     const linhas = Array.from({ length: 1200 }, (_, i) =>
       linhaCompleta(`n${String(i).padStart(4, "0")}`, (i % 37) * 10),
     );
@@ -253,9 +212,6 @@ describe("GET /board — a leitura dos negócios não corta calado (#4321)", () 
   });
 
   it("⭐ (d) fim que não dá para provar AVISA em vez de silêncio", async () => {
-    // 5.200 > 5 páginas × 1.000: o laço esgota o teto sem alcançar o `count`.
-    // O dublê devolve `count` exato e corta cada página em `maxRows`, como o
-    // PostgREST — é o mesmo cenário do funil grande de verdade.
     const linhas = Array.from({ length: 5200 }, (_, i) =>
       linhaCompleta(`n${String(i).padStart(4, "0")}`, i),
     );

@@ -1,25 +1,4 @@
 // @vitest-environment node
-/**
- * #3876 (F3) — `color` no PATCH do setor: a GRAVAÇÃO e a RESPOSTA.
- *
- * ─── Por que a resposta é o critério, e não o `update` ─────────────────────
- *
- * A rota grava com `.update({...}).select(SELECT_COLS).maybeSingle()`: o que
- * volta na resposta é o que `SELECT_COLS` projetou. Uma coluna nova que entra no
- * `pdate` e esquece de entrar em `SELECT_COLS` é gravada no banco e volta NULA
- * na resposta — o app mostra o valor antigo, a pessoa salva de novo, e o defeito
- * parece do formulário. Por isso o dublê aqui PROJETA a linha pelas colunas
- * pedidas no `select`: se `color` sair de `SELECT_COLS`, o teste (a) reprova com
- * `undefined` em vez de passar por construção.
- *
- * ─── O 422, e não o 400 ───────────────────────────────────────────────────
- *
- * `validateRequest` (`lib/schemas/_validate.ts`) devolve **422
- * `validation_error`** para qualquer recusa de schema — é a convenção de todas as
- * rotas do repo. Esta fatia não abre exceção: a recusa da cor inválida tem de ser
- * a MESMA das outras validações, senão o cliente passa a ter dois códigos para a
- * mesma coisa.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

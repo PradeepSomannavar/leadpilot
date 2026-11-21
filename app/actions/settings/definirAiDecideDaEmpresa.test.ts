@@ -1,10 +1,3 @@
-/**
- * A gravação do interruptor POR EMPRESA do `ai_decide` (#2367).
- *
- * O que se prova: quem pode gravar (manager+), DE ONDE vem o org (da sessão,
- * nunca do argumento), que o merge do jsonb preserva o que não é desta chave
- * — nos dois níveis — e que a troca entra no audit log.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

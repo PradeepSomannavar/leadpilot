@@ -1,11 +1,3 @@
-/**
- * "NÃO ATENDER EM FERIADO NACIONAL" NA TELA DO AGENTE (#3877, doc 316 A).
- *
- * A opção mora no bloco do horário de funcionamento, ao lado das mensagens de
- * fora do horário. Vem DESLIGADA: quem liga o horário sem mexer nela grava o
- * bloco sem a chave, e a leitura do turno (`lerFechadoEmFeriadoNacional`) trata
- * ausente como desligada — o feriado continua um dia comum.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";

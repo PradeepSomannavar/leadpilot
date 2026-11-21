@@ -1,38 +1,3 @@
-/**
- * O GATILHO `lead.tag_added` COM O NEGÓCIO EM OUTRO FUNIL: A REGRA TRANSFERE (#2155).
- *
- * ═══ O defeito, medido na instalação real da issue ═══
- *
- * Três funis (Recepção = entrada, e os de produto), um agente por funil e um
- * roteador no número. A regra "Recepção → Funil X", de gatilho `lead.tag_added`
- * e ação `create_or_move_lead`, deveria levar o card ao funil do produto — e as
- * duas regras ficavam com `run_count = 0`.
- *
- * O motivo é um galho da própria ação: quando o evento TRAZ o negócio
- * (`context.lead`), `create_or_move_lead` compara `lead.pipeline_id` com o
- * funil da regra e devolve `failed / cross_pipeline_move_not_allowed` antes de
- * qualquer coisa (lib/automation/actions/create-or-move-lead.ts, ramo `if
- * (lead)`). O caminho que TRANSFERE — `transfereParaOFunil`, o mesmo da rota
- * `/clone` — só é alcançável pelo ramo POR CONTATO, que é justamente o ramo que
- * roda quando o evento NÃO traz o negócio. O desenho "a Recepção etiqueta, a
- * regra transfere" ficava sem saída no único caso em que ele existe.
- *
- * ═══ O que este arquivo vigia ═══
- *
- * A nova regra, e o escopo estreito dela: COM o negócio no evento, gatilho
- * `lead.tag_added` e funil de destino diferente, a ação TRANSFERE — clona para
- * o funil da regra (`montaPayloadDoClone`) e encerra a origem como perdida com
- * o motivo da transferência —; e o CLONE é o negócio que as ações seguintes da
- * mesma regra enxergam (`publicaNoContexto`).
- *
- * Dois controles prendem que nada ao redem mudou: negócio já no funil da regra
- * continua sendo movido de etapa (a operação comum de um funil só), e evento
- * SEM negócio continua caindo no ramo de contato de sempre. Um terceiro
- * controla o ESCOPO declarado: qualquer outro gatilho que traga o negócio
- * (`lead.stage_changed`, `lead.created`, …) segue recusando, porque a proposta
- * principal da #2155 — `pipeline_id`/`stage_id` em `ai_router_members` —
- * exige migration e não entra aqui.
- */
 import { describe, expect, it, vi } from "vitest";
 
 const spies = vi.hoisted(() => ({
@@ -319,9 +284,6 @@ describe("create_or_move_lead — o gatilho lead.tag_added transfere o negócio 
   });
 
   it("UMA transferência por evento: a 2ª regra no MESMO contexto não leva o clone de volta (A→B→A)", async () => {
-    // O motor passa o MESMO `context` a todas as regras aplicáveis de um evento
-    // (`engine.ts`), e a 1ª transferência publica o clone nele. Duas regras
-    // `lead.tag_added` opostas casando juntas = duas execuções sobre este ctx.
     limpaOsSpies();
     spies.createLeadHandler.mockResolvedValue({
       id: "clone-tag-0001",

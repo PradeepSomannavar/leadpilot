@@ -1,27 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * TETO DE CHAMADAS NO MCP (Spec 11 §7).
- *
- * ─── Por que isto existe ────────────────────────────────────────────────────
- * O `/api/mcp` expõe 63 tools atrás de um Bearer e NÃO tem teto nenhum. A
- * Spec 11 §7 especifica os três desde 2026-05-05 — 60/min por token, 600/min
- * por organização, 30/min para escrita — e o `-32004` que a §2.3 mapeia não
- * existe em lugar nenhum do repo. A capacidade de contar já existe e roda em
- * seis pontos (`lib/ai/dispatcher/rate-limit.ts`); faltava ligá-la nesta porta.
- *
- * ─── O teto de ESCRITA é o que protege o número de WhatsApp ─────────────────
- * Trinta escritas por minuto inclui `crm_send_whatsapp_message`. O canal por
- * QR (WAHA) é cliente não-oficial: o WhatsApp restringe e bane por VOLUME, e
- * bane o número, não a sessão. Um agente externo em laço sem teto não derruba
- * o servidor — derruba o número da operação, e disso não há desfazer. Por isso
- * S7 cobra que a recusa aconteça ANTES do handler, não depois.
- *
- * ─── Por que o teto por ORGANIZAÇÃO não é redundante ────────────────────────
- * `api_tokens` (baseline.sql:1259) não tem limite de quantidade: quem quer
- * mais cota emite mais token. O teto por token, sozinho, é contornável por
- * quem já está dentro — o da organização é o que fecha isso.
- */
 import { verificarTetoMcp } from "@/lib/mcp/rate-limit";
 import type { McpAuthResult } from "@/lib/mcp/auth";
 

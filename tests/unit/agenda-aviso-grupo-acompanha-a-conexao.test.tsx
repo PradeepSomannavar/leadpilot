@@ -1,18 +1,3 @@
-/**
- * A TELA DO AVISO DE AGENDAMENTO — o grupo escolhido não sobrevive à troca da
- * conexão que envia (R1 da revisão do PR #2, issue #1).
- *
- * `lib/agenda/rascunho-do-aviso-de-agendamento.test.ts` prova a REGRA
- * (`mudarRascunhoDoAviso` zera o grupo quando a conexão muda). Este arquivo
- * prova a FIAÇÃO: que o switch "usar o mesmo número do aviso de caso" passa
- * pela regra, e que o grupo que vai no PUT é o que a regra deixou. Se alguém
- * voltar o handler para `setRascunho((r) => ({ ...r, usaNumeroDoCaso: v }))`,
- * a regra continua verde e só este arquivo reprova.
- *
- * Os hooks são mocados; o componente é renderizado de verdade.
- *
- * Roda com: pnpm vitest run tests/unit/agenda-aviso-grupo-acompanha-a-conexao.test.tsx
- */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

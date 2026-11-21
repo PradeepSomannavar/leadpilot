@@ -1,28 +1,3 @@
-/**
- * RENOMEAR UMA ETIQUETA COLORIDA CONTINUA PINTADA — sem F5 (issue #2771).
- *
- * ─── O que está sendo medido ────────────────────────────────────────────────
- *
- * A cor é VOCABULÁRIO: mora numa entrada por nome (`organizations.settings.tags`)
- * e o chip pergunta "de que cor é esta etiqueta" ao mapa do provider
- * (`components/tags/CoresDasEtiquetas.tsx`, `staleTime` de 5 min). Renomear muda
- * o NOME no banco — e é aí que este teste aponta: a função de banco leva o
- * verbete de cor junto (medido na 0336, `jsonb_set` mexe só em `{tag}`), mas a
- * TELA só invalidava o mapa quando a ação era `definir_cor`. Renomear, juntar e
- * excluir deixavam o mapa com a chave ANTIGA até o cache vencer: o chip da lista,
- * o funil, os filtros e os editores do Inbox perdiam a pintura no mesmo clique —
- * era este o "renomear descolora" da issue.
- *
- * ─── Por que o teste monta painel + provider + um chip FORA do painel ────────
- *
- * O chip do painel pinta pela `cor` que ele acabou de ler do servidor
- * (`linha.cor`), então ele nunca fica cinza — e passaria mesmo com o defeito.
- * Quem sente o defeito é o chip que lê o MAPA, o mesmo que a lista de conversas
- * usa: é ele que está aqui, com o nome NOVO, antes e depois do rename.
- *
- * O banco não é medido aqui (precisa de Postgres — `pnpm test:db`); o contrato
- * de texto do SQL está em `tests/unit/tags-vocabulario.test.ts`.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
@@ -154,11 +129,6 @@ describe("renomear uma etiqueta colorida (#2771)", () => {
   });
 });
 
-/**
- * O NOME também mora em cache, não só a cor (prova de tela do #2784): sem estas
- * invalidações, voltar ao Inbox logo depois do rename mostrava "vip" cinza na
- * lista e no editor, e o filtro oferecia "vip" sem o nome novo.
- */
 describe("renomear/juntar/excluir relê todo cache que guarda o nome da etiqueta", () => {
   const chavesInvalidadas = () =>
     invalidadas.mock.calls.map(([filtro]) => JSON.stringify(filtro?.queryKey));

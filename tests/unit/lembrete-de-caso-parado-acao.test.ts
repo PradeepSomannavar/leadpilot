@@ -1,15 +1,3 @@
-/**
- * A action que grava a cadência do lembrete de caso parado (migration 0766).
- *
- * O que ela garante, e o que cada caso mede:
- *   · só quem administra grava (o `agent` recebe `forbidden_role` sem client);
- *   · a faixa é a das CHECK do banco (1..168 h, 1..10 avisos), e campo a mais
- *     é recusado — erro cru do Postgres não é resposta para a tela;
- *   · a organização da escrita é a da SESSÃO, e a mudança fica na trilha.
- *
- * O MFA é medido junto das outras actions de empresa, em
- * `acoes-da-empresa-pedem-o-codigo.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "22222222-2222-4222-8222-222222222222";

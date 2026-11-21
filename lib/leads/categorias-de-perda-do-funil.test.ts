@@ -1,18 +1,3 @@
-/**
- * AS CATEGORIAS DE PERDA DO FUNIL (#4437) — a régua que a tela de Funis, o
- * filtro do quadro e o relatório "Perdas" passam a compartilhar.
- *
- * O defeito que estes casos trancam tem duas caras, e as duas aparecem no mesmo
- * funil instalado:
- *
- *   1. a lista era do PRODUTO (Cliente, Concorrência, Mérito, Nós, Ausência),
- *      fixa no código — a organização não criava "Risco"/"Operacional" nem
- *      escondia "Mérito";
- *   2. a categoria de cada motivo era indexada pelo TEXTO dele, então renomear
- *      o motivo ("Possível fraude" → "Fraude confirmada") apagava a categoria.
- *      O caso real do "Risco" gravado à mão antes da tela existir é o controle:
- *      ele tem de sobreviver ao rename e ao primeiro save, sem migration.
- */
 import { describe, expect, it } from "vitest";
 
 import { CATEGORIAS_DE_PERDA } from "@/lib/schemas/leads";
@@ -127,13 +112,6 @@ describe("renomear o motivo carrega a categoria (#4437)", () => {
   });
 
   it("digitar letra a letra também mantém — cada tecla é um diff 1:1", () => {
-    // O mapa é anotado como `Record<string, string>` de propósito: o retorno de
-    // `categoriasQueSobrevivemAoTexto` é um record de strings, e deixar o tipo
-    // ser inferido do literal (`{ "Possível fraude": string }`) exigiria essa
-    // chave em TODA atribuição — o `tsc` do CI reprovava em TS2741 (run do head
-    // 355fb3c516, verify-parte (1)). A chave é o rótulo que o funil usa
-    // ("Possível fraude", ver `FUNIL_DA_ISSUE`); a categoria é a mesma do
-    // vínculo gravado à mão.
     let atual: Record<string, string> = { "Possível fraude": "Risk" };
     let rotulos = ["Possível fraude"];
     for (const passo of ["Possível fraud", "Possível fraude r", "Possível fraude re", "Risco alto"]) {
@@ -188,9 +166,6 @@ describe("renomear o motivo carrega a categoria (#4437)", () => {
   });
 
   it("apagar um e renomear outro no MESMO evento: a categoria vai para o renomeado", () => {
-    // Colar a lista inteira na caixa apaga "Card duplicado" e renomeia o motivo
-    // do "Risco" de uma vez — parear por posição daria a categoria ao motivo
-    // errado; a semelhança do texto ("fraude") acha o par certo.
     expect(
       categoriasQueSobrevivemAoTexto(
         ["É fornecedor", "Card duplicado", "Possível fraude"],

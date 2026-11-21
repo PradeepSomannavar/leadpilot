@@ -1,18 +1,3 @@
-/**
- * O convite amplia LEITURA e resposta, sem ampliar o controle da conversa (#2542).
- *
- * Namespace exclusivo 2542abcd: nenhum caso depende dos fixtures compartilhados.
- * Cada sonda abre uma transação e desfaz tanto a preparação quanto a escrita
- * medida. O controle positivo do dono/gestor distingue recusa do convidado de
- * uma policy que simplesmente impede toda escrita.
- *
- * INSERT em messages abaixo prova persistência sob JWT, NÃO envio ao canal.
- * Viewer continua com a leitura org-wide já distribuída e não escreve vínculos
- * de participação. Seu POST HTTP /messages depende de prova da borda: a policy
- * INSERT de messages preexistente não exige agent, e este recorte não a altera.
- * Convite/remoção/reentrada são preparados como postgres porque a tabela é
- * server-only; a autorização e a auditoria das rotas exigem prova própria.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
@@ -197,9 +182,6 @@ describe("participação não herda o controle da conversa", () => {
   });
 
   it("a convidada edita a própria resposta, mas não ganha hard delete", () => {
-    // Preparação server-side de uma mensagem já persistida. A escrita medida
-    // acontece depois de assumir o JWT da autora, em transação própria, e não
-    // chama a API nem o canal. A persistência pelo JWT tem caso próprio acima.
     const respostaPersistida = `insert into public.messages
       (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, sent_via, sent_by_user_id)

@@ -1,16 +1,3 @@
-/**
- * A PORTA DA LEITURA DA OUVIDORIA (#3611, fatia 1).
- *
- * O que este arquivo mede é a REGRA DE PAPEL — e só ela. A leitura em si
- * (predicado de organização, mapeamento da linha) é medida em
- * `tests/unit/ouvidoria-registro.test.ts`, com o mesmo dublê de banco.
- *
- * ⚠️ O caso do `agent` importa mais do que parece: `admin` é a régua escolhida
- * enquanto a configuração de perfis autorizados não existe (fatia seguinte), e
- * a "correção" natural de um vermelho aqui seria baixar a régua para `manager` —
- * exatamente a decisão que o dono do produto ainda não tomou. O caso fixa a
- * régua e diz por quê.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(), resolveActiveOrg: vi.fn() }));

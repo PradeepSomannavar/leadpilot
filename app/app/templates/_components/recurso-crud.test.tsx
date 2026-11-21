@@ -1,42 +1,3 @@
-/**
- * A TELA DO RECURSO PRÉ-PRONTO (#2833, fatia 2) — criar, editar e desativar.
- *
- * ─── O que já existia, medido antes de escrever ─────────────────────────────
- *
- * A tela NÃO nasce aqui: a categoria `respostas-rapidas`
- * (`app/app/templates/_components/TemplatesClient.tsx:187`) e o formulário
- * (`TemplateFormDialog.tsx`) já trazem as seções de texto, imagem e áudio (#3009), o campo de atalho, a
- * dica das variáveis e o interruptor "Mostrar na barra do Inbox" — tudo isso
- * entrou com o PR #2847 (`MERGED`, merge `e85fd2b5e7`) e com o #3282. O que
- * faltava era PROVA de que o caminho da TELA satisfaz os critérios da issue:
- * criar texto, criar áudio, editar o que a barra entrega, desativar sem apagar
- * a linha — e não deixar passar recurso de outra organização.
- *
- * ─── Como a prova é feita ──────────────────────────────────────────────────
- *
- * A tela roda de VERDADE (TemplatesClient + TemplateFormDialog) sobre as ROTAS
- * de verdade (`POST/GET /message-templates`, `PATCH/DELETE /message-templates/:id`)
- * e sobre um dublê stateful do PostgREST. Só duas fronteiras são dubladas: o
- * `fetch` do `apiClient` (que aqui chama o handler do App Router, em vez de
- * atravessar a rede) e o `useUploadTemplateMedia` (os bytes do arquivo não
- * interessam a esta fatia).
- *
- * A BARRA entra pela função de produto (`recursosDaBarra`) e pelo componente
- * real (`BarraDeRecursos`): é o botão por título que o operador vê no Inbox, e
- * a injeção no compositor é a fatia 1, já presa em
- * `tests/unit/composer-recursos-pre-prontos.test.tsx`.
- *
- * ─── O dublê NÃO filtra organização de propósito ──────────────────────────
- *
- * Em produção há DUAS camadas: a RLS de `message_templates` e o
- * `.eq("organization_id", org.orgId)` explícito de cada rota. Se o dublê
- * também filtrasse por organização, um PATCH sem o `.eq` continuaria devolvendo
- * 404 — mascarado pela segunda camada — e o caso de isolamento não provaria
- * nada sobre a primeira. Aqui o dublê aplica só a régua de DONO (pessoal ×
- * compartilhado); quem separa as organizações é a linha de código que o teste
- * vigia. A linha alheia da fixture é compartilhada (`owner_user_id: null`) para
- * ser gravável pelo papel `manager` caso o filtro desapareça.
- */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -70,11 +31,6 @@ vi.mock("@/hooks/auth/AuthProvider", async () => {
 });
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("") }));
 
-/**
- * O `apiClient` da tela chama os HANDLERS de verdade. O corpo do pedido é o
- * mesmo que o cliente HTTP mandaria; o retorno é o JSON da resposta, que é o
- * contrato que `apiClient.get/post/patch/delete` já promete.
- */
 vi.mock("@/lib/api/client", async () => {
   const { GET, POST } = await import("@/app/api/v1/message-templates/route");
   const { PATCH, DELETE } = await import("@/app/api/v1/message-templates/[id]/route");
@@ -199,11 +155,6 @@ function linha(id: string, ordem: number, extra: Partial<Linha> = {}): Linha {
   };
 }
 
-/**
- * O dublê do PostgREST — os mesmos `select/eq/order/limit/insert/update/delete`
- * encadeados que as rotas usam, cada `from()` abrindo uma consulta NOVA (como o
- * supabase-js: filtro de uma consulta não vaza para a seguinte).
- */
 function banco() {
   // Só a régua de DONO. A organização NÃO é filtrada aqui de propósito (ver o
   // cabeçalho): quem a separa é o `.eq("organization_id", …)` de cada rota.
@@ -220,9 +171,6 @@ function banco() {
     let colunasDeVolta = "id";
     let teto = Number.POSITIVE_INFINITY;
 
-    // Coluna jsonb (`midias`) chega ao `.eq` como TEXTO JSON — é assim que a rota
-    // de PATCH confere a lista esperada (#3009). O PostgREST compara o jsonb; o
-    // dublê compara a serialização.
     const igual = (atual: unknown, valor: unknown) =>
       typeof atual === "object" && atual !== null && typeof valor === "string"
         ? JSON.stringify(atual) === valor

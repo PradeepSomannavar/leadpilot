@@ -1,15 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * O módulo `banco_externo` desligado tira as duas ferramentas do que o turno
- * ENTREGA ao modelo — com as ferramentas REAIS do catálogo, não com dublê.
- *
- * Antes do conserto as duas entradas de `catalogo/dados-externos.ts` não
- * declaravam `modulo`, então `deModuloDesligado` nunca as escondia: com o
- * módulo desligado elas seguiam oferecidas ao agente e ao MCP externo e
- * respondiam "não foi possível abrir a conexão" (e `sem_conexao` mandava
- * cadastrar numa tela que dá 404). O padrão é o de honorários.
- */
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn().mockResolvedValue(undefined),
   isServiceRoleConfigured: () => false,

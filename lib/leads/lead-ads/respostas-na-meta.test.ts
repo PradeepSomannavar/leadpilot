@@ -1,23 +1,3 @@
-/**
- * A BUSCA DAS RESPOSTAS NA GRAPH API — o contrato da única peça desta porta que
- * usa rede (issue #3768, fatia 1-bis).
- *
- * ## O que este arquivo mede
- *
- *   1. o caminho bom: `field_data` → respostas normalizadas, na mesma forma que o
- *      parser do aviso produz;
- *   2. o token vai no CABEÇALHO e **não** na URL — a URL é o que aparece em log de
- *      proxy e em mensagem de erro, e este token lê os leads de uma página;
- *   3. toda falha é NOMEADA e nenhuma inventa dado: status HTTP, JSON ilegível,
- *      `field_data` vazio, tempo esgotado, sem token;
- *   4. o teto de tempo é passado ao `fetch` (o sinal de abort existe).
- *
- * ## Por que o `fetch` é injetado
- *
- * Dublar o `fetch` global faria o teste medir o dublê do ambiente. Injetando, o
- * que se mede é o CONTRATO desta função: que URL ela monta, que cabeçalho manda,
- * e o que ela devolve quando o outro lado não coopera.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { graphBaseUrl } from "@/lib/channels/meta/graph-base";

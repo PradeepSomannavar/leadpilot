@@ -1,6 +1,3 @@
-/**
- * O estado da conexão por um clique: só volta o que a ida assinou, íntegro e no prazo.
- */
 import { describe, expect, it } from "vitest";
 
 import {

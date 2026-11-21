@@ -1,31 +1,3 @@
-/**
- * O VENENO MATA O LOTE OU MATA A ASSINATURA?
- *
- * Duas observações que não se encaixavam. Numa rodada, escrevendo os leads de
- * "Pedidos" PRIMEIRO, os três chegaram e os do CRM Vivo não. Noutra, com a mesma
- * ordem, não chegou NADA. A diferença entre elas não era a ordem — as seis
- * escritas caíram em menos de um segundo nos dois casos, e o que muda é se elas
- * couberam no MESMO lote de leitura do WAL.
- *
- * Isso separa dois diagnósticos com consertos e gravidades diferentes:
- *   LOTE       — uma linha ruim derruba as que viajam junto, e só elas. Quem
- *                escreve longe do CRM Vivo no tempo continua recebendo.
- *   ASSINATURA — a primeira linha ruim mata o canal para sempre; tudo depois se
- *                perde, mesmo sem relação nenhuma com o CRM Vivo.
- *
- * O experimento afasta as escritas no tempo, que é a única forma de fazê-las
- * cair em lotes diferentes:
- *
- *   t=0    escreve em "Pedidos"   → chega? (assinatura sadia antes do veneno)
- *   t=6s   escreve no CRM Vivo    → não deve chegar (é o defeito conhecido)
- *   t=12s  escreve em "Pedidos"   → CHEGA?  ← é esta que decide
- *
- * Se a terceira chegar, o dano é de lote. Se sumir, a assinatura morreu no
- * caminho — e aí o board de QUALQUER pipeline para de funcionar assim que
- * alguém mexer num lead do CRM Vivo, o que é um raio muito maior.
- *
- * Run: npx tsx tests/prova-lote-ou-assinatura.ts
- */
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
@@ -74,9 +46,6 @@ async function rodada(i: number, bom: string, ruim: string): Promise<string[]> {
     if (error || (data ?? []).length === 0) throw new Error(`escrita ${etapa}: ${error?.message}`);
   };
 
-  // A SEPARAÇÃO NO TEMPO É O EXPERIMENTO. Escrever tudo junto — que é o que eu
-  // vinha fazendo — garante o mesmo lote e torna lote e assinatura
-  // indistinguíveis: os dois produzem "sumiu tudo".
   await escrever(bom, "antes");
   await new Promise((r) => setTimeout(r, 6000));
   await escrever(ruim, "veneno");

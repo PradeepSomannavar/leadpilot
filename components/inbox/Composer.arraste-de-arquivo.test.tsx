@@ -1,36 +1,3 @@
-/**
- * ARRASTAR ARQUIVO PARA DENTRO DO COMPOSITOR (#3708).
- *
- * A issue pede drag&drop para anexar em conversa de WhatsApp. O risco desta
- * fatia não é o gesto — é o SEGUNDO CAMINHO: um `drop` que chame upload próprio
- * diverge do botão no limite de tamanho, no tipo aceito, na prévia e no retry,
- * e diverge principalmente no BLOQUEIO (o botão `disabled` não impede um
- * arquivo de ser solto em cima do compositor).
- *
- * O que este arquivo segura, um por um:
- *
- *   1. o drop entrega o arquivo pela MESMA função de anexo do botão — medido
- *      pelo que chega à prévia e pelo upload que sai dela (mesmo arquivo, mesmo
- *      destino, mesma conversa);
- *   2. a conversa bloqueada até assumir (#3012) NÃO aceita drop — e o mesmo
- *      drop, na mesma tela liberada, anexa: é o CONTROLE que prova que o verde
- *      do bloqueio não é ausência de feature;
- *   3. a janela de 24h barra o drop na RESPOSTA e libera na NOTA, como barra o
- *      campo e o "+" — mesma guarda (`respostaBarrada`), não uma nova;
- *   4. `dragover` previne o default (senão o navegador abre o arquivo e a
- *      conversa se perde), inclusive com a caixa bloqueada;
- *   5. o realce da área sobrevive ao `dragleave` que dispara ao passar sobre um
- *      FILHO (contador), e some quando o ponteiro sai de fato;
- *   6. arrastar TEXTO não vira anexo, e um segundo drop não substitui em
- *      silêncio o que já está na prévia.
- *
- * Por que o "botão" aqui é um `<input type="file">` mockado: o `AttachMenu`
- * real envolve o Radix do popover, que não acrescenta nada ao caminho medido —
- * o contrato dele é `onPick(files)`, e é exatamente o que o dublê entrega. A
- * prévia também é dublê, pelo motivo oposto: ela é o PONTO DE MEDIÇÃO (o que
- * chega nela, e o que sai dela pelo `onSend` é o upload de verdade, mockado só
- * na borda de rede).
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -209,9 +176,6 @@ describe("o drop cai na MESMA função de anexo do botão", () => {
     soltar(area(), [arquivo]);
     const caminhoDoDrop = await caminhoDaPrevia();
 
-    // O que chega à prévia e o que sobe são os MESMOS nos dois gestos: um
-    // segundo caminho de upload apareceria aqui como destino, nome ou conversa
-    // diferentes — ou como uma chamada de upload a mais.
     expect(caminhoDoDrop).toEqual(caminhoDoBotao);
     expect(caminhoDoDrop.previa).toEqual({ destino: "mensagem", arquivos: ["contrato.pdf"] });
     expect(caminhoDoDrop.envio).toEqual({
@@ -272,10 +236,6 @@ describe("a conversa bloqueada não aceita drop", () => {
   });
 
   it("⭐ janela de 24h fechada barra o drop na RESPOSTA e libera na NOTA", () => {
-    // Mesma guarda do campo e do "+": `respostaBarrada`. Se o drop tivesse
-    // regra própria, ou anexaria com a janela fechada (mandando arquivo ao
-    // cliente por uma porta que o botão fecha), ou barraria a nota interna —
-    // que é justamente onde o operador registra por que a conversa esfriou.
     const resposta = renderComposer({ janelaFechada: "A janela de 24h está fechada." });
     soltar(area(), [arquivoDe("contrato.pdf")]);
     expect(screen.queryByTestId("previa")).toBeNull();

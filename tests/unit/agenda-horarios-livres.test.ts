@@ -1,28 +1,3 @@
-/**
- * O MOTOR DE HORÁRIOS LIVRES — a peça que, errada, marca consulta às 3h.
- *
- * ─── O que este arquivo protege ────────────────────────────────────────────
- *
- * Que ninguém consiga marcar em cima de compromisso existente, fora do
- * expediente, no almoço, com antecedência menor que a exigida, ou longe demais
- * no futuro. Cada uma dessas frases é um `it` aqui embaixo — se algum sumir, a
- * frase deixou de ser verdade.
- *
- * ─── `agora` é INJETADO em todos os casos, e isso não é preciosismo ────────
- *
- * Esta base já foi mordida duas vezes por teste que lê o relógio: a janela
- * anti-banimento derruba o `test:db` depois das 22h, e o CI ficou vermelho de
- * madrugada sem ninguém ter mudado uma linha. Nenhum teste deste arquivo pode
- * mudar de resultado conforme a hora em que roda — nem conforme o fuso da
- * máquina, que é por isso que as asserções leem o slot NO FUSO DA JORNADA em
- * vez de usarem `toLocaleString` do processo.
- *
- * ─── As datas ──────────────────────────────────────────────────────────────
- *
- * 2026-03-09 é uma segunda-feira; 2026-03-14, um sábado. As datas de 2018 são o
- * horário de verão brasileiro, que existiu até 2019 e que o `Intl` deste
- * runtime conhece: São Paulo era GMT-3 em 03/11/2018 e GMT-2 em 05/11/2018.
- */
 import { describe, expect, it } from "vitest";
 
 import { partesNoFuso } from "@/lib/agenda/fuso";
@@ -80,9 +55,6 @@ function oDiaDe(dataISO: string): { de: Date; ate: Date } {
 
 describe("a jornada publicada é o que abre a agenda", () => {
   it("dia sem janela publicada é ZERO horário — e não 24/7", () => {
-    // A MESMA coluna, lida com outra régua: no roteamento, `windows` vazio quer
-    // dizer "aceita a qualquer hora"; aqui quer dizer "não publiquei nada".
-    // Herdar o 24/7 do roteamento ofereceria consulta às 3 da manhã.
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [] },
       excecoes: [],
@@ -241,25 +213,6 @@ describe("os dois cortes do tempo: aviso mínimo e janela de agendamento", () =>
   });
 });
 
-/**
- * A EXCEÇÃO SUBTRAI (DECISÃO 11) — e "dia inteiro" deixou de ser caso especial.
- *
- * O schema guarda a faixa da exceção NOT NULL, com `(0, 1440)` para o dia
- * inteiro. O motivo é uma armadilha real do Postgres: numa UNIQUE, NULL não
- * colide com NULL, então dois "dia 12 bloqueado" da mesma pessoa passariam os
- * dois, em silêncio, e a tela mostraria a exceção duplicada.
- *
- * A consequência é que `is_unavailable = true` com `(600, 720)` virou
- * representável — "dia 12, das 10h às 12h, não atendo". A primeira versão deste
- * motor zerava o dia inteiro nesse caso: quem bloqueasse duas horas perderia o
- * dia. Agora a exceção indisponível SUBTRAI do que sobrou, e o dia inteiro é
- * apenas a subtração de `(0, 1440)`.
- *
- * Por que subtrair em vez de restringir: "das 12h às 14h não atendo" é o caso
- * comum — almoço estendido, reunião, compromisso pessoal. Com restrição, a
- * pessoa teria de cadastrar os pedaços que SOBRAM, e pensar ao contrário é o que
- * faz errar em tela de agenda.
- */
 describe("exceções por data — o que a jornada semanal não sabe dizer", () => {
   it("exceção que bloqueia o dia inteiro zera aquele dia, e só aquele", () => {
     const excecoes: ExcecaoDeData[] = [
@@ -363,15 +316,6 @@ describe("exceções por data — o que a jornada semanal não sabe dizer", () =
   });
 
   it("bloqueio de dia inteiro VENCE exceção disponível do mesmo dia — decidido, não acidental", () => {
-    // Levantado pelo MaestroConexoes: as duas linhas coexistem (a UNIQUE é por
-    // `start_minute`, e 0 ≠ 540), e quem as cadastrou provavelmente queria
-    // "não atendo, MENOS das 9h às 12h". A regra faz outra coisa: o disponível
-    // substitui a base, e o `(0, 1440)` subtrai tudo depois.
-    //
-    // Fica assim de propósito. Inverter a ordem consertaria este caso e
-    // quebraria o "sábado excepcional substitui", que é o caso que motivou o
-    // passo 2 — trocar um defeito por outro não é conserto. Quem tem de avisar
-    // é a TELA, ao salvar a segunda linha.
     const excecoes: ExcecaoDeData[] = [
       { data: "2026-03-09", indisponivel: false, inicioMinuto: 9 * 60, fimMinuto: 12 * 60 },
       { data: "2026-03-09", indisponivel: true, inicioMinuto: 0, fimMinuto: 1440 },
@@ -439,10 +383,6 @@ describe("exceções por data — o que a jornada semanal não sabe dizer", () =
   });
 
   it("bloqueios SOBREPOSTOS dão o mesmo resultado em qualquer ordem de cadastro", () => {
-    // Este teste já existiu com cortes DISJUNTOS, e assim ele não podia falhar:
-    // a ordem só tem como importar quando os cortes se SOBREPÕEM. Medido pelo
-    // QAVivo, na análise de cobertura. Agora eles se sobrepõem — 10h-12h e
-    // 11h-13h — e as duas ordens são comparadas uma com a outra.
     const comum = {
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
       ocupados: [],
@@ -469,9 +409,6 @@ describe("exceções por data — o que a jornada semanal não sabe dizer", () =
 
 describe("fuso horário — onde a agenda ingênua quebra", () => {
   it("a virada do horário de verão não desloca a hora de parede da jornada", () => {
-    // 04/11/2018: São Paulo entrou no horário de verão (00:00 virou 01:00).
-    // O expediente continua começando às 9h de PAREDE nos dois dias — o que
-    // muda é o instante no mundo.
     const jornada: JornadaDaAgenda = {
       timezone: SP,
       windows: [
@@ -565,15 +502,6 @@ describe("o intervalo consultado", () => {
   });
 });
 
-/**
- * OS QUATRO DEFEITOS QUE O QAVivo MEDIU — e a razão de terem passado.
- *
- * Os casos de teste que a DECISÃO 11 lista usam só múltiplos de 60 (720, 840,
- * 0, 1440, 540, 600, 660). Três dos quatro defeitos abaixo são INVISÍVEIS para
- * números assim: o deslocamento da grade não aparece quando o corte já cai
- * num ponto dela. Não foi azar — foi um conjunto de exemplos que não
- * interrogava a régua.
- */
 describe("a grade se ancora na JORNADA, não no pedaço que sobrou", () => {
   const DIA_INTEIRO: JornadaDaAgenda = {
     timezone: SP,
@@ -581,9 +509,6 @@ describe("a grade se ancora na JORNADA, não no pedaço que sobrou", () => {
   };
 
   it("bloqueio fora da grade não desloca os horários da tarde inteira", () => {
-    // Reunião das 10:30 às 11:30. A versão anterior devolvia 09:00, 11:30,
-    // 12:30… — do meio-dia em diante NENHUM horário coincidia com o que a
-    // clínica publica, e o dono nunca ligaria uma coisa à outra.
     const slots = horariosLivres({
       jornada: DIA_INTEIRO,
       excecoes: [
@@ -647,9 +572,6 @@ describe("a grade se ancora na JORNADA, não no pedaço que sobrou", () => {
 
 describe("o buffer vale contra o BLOQUEIO, não só contra o compromisso", () => {
   it("o slot que encosta no bloqueio pelo buffer não é oferecido", () => {
-    // A dentista põe 15min entre pacientes e bloqueia 12h-14h para o almoço. Um
-    // paciente às 11h a faz esterilizar até 12h15, dentro do almoço dela. Ela
-    // vai concluir que o campo de intervalo não funciona.
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
       excecoes: [
@@ -691,9 +613,6 @@ describe("o buffer vale contra o BLOQUEIO, não só contra o compromisso", () =>
   });
 
   it("buffer assimétrico protege o lado certo de cada slot", () => {
-    // Com bufferAntes ≠ bufferDepois, inflar o COMPROMISSO e inflar o SLOT
-    // deixam de ser a mesma conta. O que o campo promete é folga ANTES do meu
-    // atendimento e DEPOIS dele — então quem infla é o slot.
     const slots = horariosLivres({
       jornada: { timezone: SP, windows: [{ dow: 1, start: "09:00", end: "18:00" }] },
       excecoes: [],
@@ -715,10 +634,6 @@ describe("o buffer vale contra o BLOQUEIO, não só contra o compromisso", () =>
 
 describe("faixas sobrepostas não podem gerar o mesmo horário duas vezes", () => {
   it("duas janelas da jornada que se sobrepõem contam como uma", () => {
-    // Ninguém impede a sobreposição: o Zod valida `start < end` DENTRO de cada
-    // janela, e a tela acrescenta sem checar. Sobreposição é inofensiva para
-    // quem TESTA pertinência (o roteamento usa `.some()`, e um OR responde uma
-    // vez) e venenosa para quem GERA. A agenda é a primeira peça que gera.
     const slots = horariosLivres({
       jornada: {
         timezone: SP,
@@ -737,9 +652,6 @@ describe("faixas sobrepostas não podem gerar o mesmo horário duas vezes", () =
   });
 
   it("duas exceções disponíveis que se sobrepõem contam como uma", () => {
-    // O gesto natural de quem não tem botão de editar: cadastrar "sábado 9h-12h"
-    // e depois ACRESCENTAR "10h-13h". As duas entram — a UNIQUE é por
-    // `start_minute`, e 540 ≠ 600.
     const slots = horariosLivres({
       jornada: JORNADA_COMERCIAL,
       excecoes: [
@@ -755,9 +667,6 @@ describe("faixas sobrepostas não podem gerar o mesmo horário duas vezes", () =
   });
 
   it("a subtração NÃO conserta a sobreposição por acidente", () => {
-    // Sem a união, isto devolvia 09:00 11:00 11:00 12:00 — o 10:00 sumia nas
-    // DUAS cópias e o 11:00 seguia em dobro. Verde aqui sem a união seria verde
-    // pelo motivo errado.
     const slots = horariosLivres({
       jornada: {
         timezone: SP,
@@ -780,13 +689,6 @@ describe("faixas sobrepostas não podem gerar o mesmo horário duas vezes", () =
 
 describe("no salto do horário de verão, dois horários não podem ser o mesmo instante", () => {
   it("a hora que não existe não vira um slot duplicado", () => {
-    // Nova York, 2026-03-08: o relógio pula 02:00 → 03:00. `instanteDe` desliza
-    // a hora inexistente pelo salto (decisão de `fuso.ts`), e o slot das 02:00
-    // aterrissa no MESMO instante do das 03:00. Dois pacientes escolheriam "o
-    // seu" 03:00 e cairiam no mesmo `timestamptz`, sem erro em lugar nenhum.
-    //
-    // O Brasil não tem mais horário de verão — mas o onboarding oferece
-    // Santiago e Assunção, que têm.
     const slots = horariosLivres({
       jornada: {
         timezone: "America/New_York",
@@ -809,25 +711,6 @@ describe("no salto do horário de verão, dois horários não podem ser o mesmo 
   });
 });
 
-/**
- * `unirFaixas` MERECE TESTE PRÓPRIO — e a razão é uma medição, não estética.
- *
- * Os três casos de sobreposição que passam pelo motor **não vigiam esta
- * função**: sabotei a união sozinha e os 36 continuaram verdes, porque o dedupe
- * por instante, lá no fim, remove as duplicatas que ela deixou passar. Só
- * sabotando as DUAS ao mesmo tempo é que vermelharam. Ou seja: quem removesse
- * `unirFaixas` amanhã não veria nada acontecer.
- *
- * A rede que pega tudo é útil e fica. Mas correção-na-origem e rede-no-fim
- * precisam de testes SEPARADOS, senão uma esconde a ausência da outra. Isto é o
- * teste da origem; o do salto do horário de verão, lá em cima, é o da rede — e
- * ele é o único caso que a união não teria como consertar, porque ali as horas
- * de parede são distintas e só o INSTANTE colide.
- *
- * A função é exportada pelo pedido do QAVivo: a agenda é a primeira peça deste
- * produto que GERA horários a partir de `schedule.windows`, e quem gerar amanhã
- * herda o buraco se reimplementar inline.
- */
 describe("unirFaixas — a correção na origem, medida sem passar pelo motor", () => {
   const f = (inicio: number, fim: number): FaixaEmMinutos => ({ inicio, fim });
 

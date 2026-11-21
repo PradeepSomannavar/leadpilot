@@ -5,24 +5,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * HONORÁRIOS — UMA PARCELA ENTRA NO CAIXA UMA VEZ SÓ (#1578, migration 0480).
- *
- * `fn_honorarios_parcela_pagar` é o único caminho de pagamento: lê a parcela com
- * `for update`, lança o `financial_entries` e marca a parcela como paga, na mesma
- * transação. Este arquivo mede, no banco de verdade e com o módulo PROVISIONADO:
- *
- *   1. o segundo pagamento da mesma parcela é recusado e não lança nada;
- *   2. dois pagamentos SIMULTÂNEOS (o clique duplo) lançam UMA vez — a segunda
- *      sessão espera o lock da primeira e encontra a parcela já paga;
- *   3. a conta de OUTRA organização é recusada. A função é definer e a conta vem
- *      do corpo da requisição: sem a conferência, a FK aceitaria a conta alheia e
- *      o dinheiro desta organização apareceria no extrato de outra.
- *
- * O caso 2 é o que o FOR UPDATE compra: sem ele as duas sessões leem "pendente"
- * e cada uma lança o seu lançamento.
- */
-
 const ORG_A = "a4a4a4a4-0000-4000-8000-000000000001";
 const ORG_B = "a4a4a4a4-0000-4000-8000-000000000002";
 const GERENTE = "a4a4a4a4-1111-4000-8000-000000000001";
@@ -110,9 +92,6 @@ describe("fn_honorarios_parcela_pagar — uma parcela, um lançamento", () => {
   });
 
   it("dois pagamentos simultâneos (clique duplo) lançam UMA vez", async () => {
-    // A primeira sessão paga e SEGURA a transação aberta; a segunda chega enquanto
-    // isso e tem de esperar o lock da linha. Sem o `for update`, as duas leriam
-    // "pendente" e lançariam cada uma o seu.
     const primeira = sessao(`begin; ${COMO_GERENTE} ${pagar(PARCELA_CORRIDA, CONTA_A)} select pg_sleep(2); commit;`);
     await new Promise((r) => setTimeout(r, 600));
     const segunda = sessao(`${COMO_GERENTE} ${pagar(PARCELA_CORRIDA, CONTA_A)}`);

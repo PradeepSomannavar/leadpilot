@@ -1,26 +1,3 @@
-/**
- * O SELETOR DE ETIQUETA SOBREVIVE AO VOCABULÁRIO VOLTANDO A `undefined` (#1336),
- * COM DUBLÊS QUE RESPEITAM O `orgId` DOS HOOKS.
- *
- * O gatilho só existe enquanto `mostrarSeletorDeTag` for verdadeiro, e as DUAS
- * pernas dessa condição passaram a depender do vocabulário lembrado
- * (`vocabularioDoSeletor` + `vocabularioConhecido`), não do vocabulário em voo.
- *
- * Os dois hooks de vocabulário têm `enabled: !!orgId` e `queryKey` com o orgId
- * dentro. Os dublês abaixo reproduzem essa semântica: sem orgId, `data` é
- * `undefined`, o mesmo que o react-query devolve para consulta desabilitada ou
- * para chave nova ainda sem dado. Aqui a org nula é só o jeito de levar os DOIS
- * hooks a `undefined`. Em produção, `activeOrg` nulo troca a `key` do
- * `<Providers>` (hooks/auth/AuthProvider.tsx) e remonta a árvore, e o seletor
- * some junto com ela; a oscilação que este arquivo guarda é o vocabulário indo
- * a `undefined` SEM a org mudar (#1336, frente (a), gatilho ainda sem nome).
- *
- * O ganho sobre o irmão `inbox-filtro-de-tag-nao-desmonta`, que mocka os hooks
- * SEM olhar o `orgId`: o caso 1 reprova se o componente deixar de passar a org
- * aos hooks, e o caso 3 guarda a metade `ultimoVocabulario.length > 0` de
- * `vocabularioConhecido` — sem ela, a etiqueta órfã de um filtro aplicado some
- * do menu durante a oscilação, e não há como desmarcá-la.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -92,10 +69,6 @@ describe("seletor de etiqueta x vocabulário voltando a undefined (dublês que r
   });
 
   it("com filtro de etiqueta ÓRFÃ aplicado e vocabulário indefinido, a órfã continua no menu (dá para desfazer)", async () => {
-    // "apagada" está fora do último vocabulário (["urgente", "vip"]): o seletor
-    // fica pela primeira perna de qualquer jeito, mas a opção órfã só entra no
-    // menu enquanto o vocabulário é "conhecido". Com o vocabulário em
-    // `undefined`, quem o mantém conhecido é o `ultimoVocabulario`.
     const comFiltro: InboxFiltersValue = { ...base, tag: "apagada" };
     const { rerender } = render(<InboxFilters value={comFiltro} onChange={() => {}} />);
 

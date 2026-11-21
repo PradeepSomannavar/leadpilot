@@ -1,31 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * #2887 — `fn_mover_leads_em_lote` NÃO sobrescreve o motivo de quem JÁ estava
- * perdido, e continua movendo todo mundo.
- *
- * ═══ A MEDIÇÃO QUE A ISSUE NÃO TINHA ═══
- *
- * A issue diz, em "Não medido": "Comportamento executado. Tudo acima vem da
- * leitura do SQL". Ela é exata sobre `lost_reason = $4` — a função escrevia o
- * motivo do lote em TODOS os leads do alvo, numa escrita só, e quem já estava
- * perdido perdia o motivo original em silêncio. Estes casos rodam a função no
- * Postgres de verdade, que é onde o defeito existe:
- *
- *  - o motivo de quem já estava perdido sobrevive ao lote (o `status`, não o
- *    `lost_reason`, decide: um card REABERTO carrega o motivo da perda anterior
- *    e uma perda NOVA o substitui, como faz a `/lose`);
- *  - o card preservado CONTINUA sendo movido — o conserto é do MOTIVO, não do
- *    movimento —, e as posições seguem DISTINTAS com os dois grupos no mesmo
- *    lote (a razão de existir da 0209);
- *  - um motivo APOSENTADO (saiu da configuração do funil depois de usado)
- *    sobrevive sem revalidar: quem separa os grupos num `update` por grupo não
- *    pode tocar a coluna de quem mantém o motivo, senão
- *    `trg_validate_lost_reason_required` (que é `before update of status,
- *    lost_reason`) derruba o LOTE INTEIRO com 22023 — o mesmo defeito da #917,
- *    com outro nome.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -158,11 +133,6 @@ describe("#2887 — o lote para uma etapa de PERDA", () => {
   });
 
   it("o card que JÁ está parado na própria etapa de perda também preserva o motivo", async () => {
-    // O caso mais alcançável do produto: o negócio já está na coluna de perda, o
-    // operador o seleciona junto com os abertos e usa o botão "marcar como
-    // perdido". A etapa de origem e a de destino são a MESMA, então nem a
-    // timeline nem a auditoria do lote falam desse card — a troca do motivo era
-    // muda nos três lugares.
     const jaAlvo = await negocioPerdido("price", "Já perdido na etapa de destino");
     const aberto = await negocioAberto("Aberto no lote 4");
 
@@ -175,9 +145,6 @@ describe("#2887 — o lote para uma etapa de PERDA", () => {
   });
 
   it("o motivo APOSENTADO de quem já estava perdido sobrevive ao lote com motivo", async () => {
-    // O motivo sai da configuração do funil DEPOIS de usado: é o caso que a
-    // 0263 protege, e ele não pode virar 22023 só porque o lote traz um motivo
-    // para OUTROS cards.
     await vocabularioDoFunil(["achou_mais_perto"]);
     const jaPerdido = await negocioPerdido("achou_mais_perto", "Perdido com motivo aposentado");
     const aberto = await negocioAberto("Aberto no lote 3");

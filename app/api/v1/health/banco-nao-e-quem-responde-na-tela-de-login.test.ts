@@ -1,36 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-/**
- * GET /api/v1/health — o check do banco deixa de dizer `ok` quando quem responde
- * no lugar do PostgREST é a tela de login.
- *
- * ## A classe de defeito
- *
- * "O endereço respondeu" não é "o BANCO respondeu". Numa instalação em que o
- * endereço configurado para o Supabase cai num proxy, o ping do banco levava um
- * `307` para `/login`. O `fetch`, sozinho, SEGUE o redirect: chegava na tela de
- * login, recebia o `200` do HTML dela e o check declarava o banco de pé. O
- * `/health` dizia `ok` com o PostgREST inalcançável — e `wait_app_healthy`
- * (é ele que decide se uma atualização é mantida ou revertida) lia esse `ok`.
- *
- * ## O que este arquivo vigia
- *
- * 1. O ping do banco NÃO segue redirect — é o que faz o `3xx` chegar cru.
- * 2. O `307` vira `down`, com o destino do `Location` no detalhe.
- * 3. Um `200` que NÃO é JSON do PostgREST (a tela de login) também vira `down`.
- * 4. O `401/403` do Supabase de verdade continua `ok`: ali quem respondeu foi o
- *    banco, recusando a credencial — e um `down` aqui acusaria um banco de pé.
- *
- * ## O que o detalhe esconde, e por quê
- *
- * A rota é PÚBLICA: `target` e o texto do `error` já são redigidos para quem não
- * tem o segredo interno (ver `route.test.ts`). O destino do `Location` é o mesmo
- * tipo de endereço, então ele sai com `?verbose=1` mais o segredo — e é assim
- * que o caso 2 o lê. Redigir não pode virar apagar, e por isso o veredito
- * (`down`, HTTP 503) continua visível para o monitor anônimo.
- */
-
 const URL_DO_PROJETO = "https://projeto-do-cliente.supabase.co";
 const TELA_DE_LOGIN = "https://crm.exemplo.com.br/login";
 const SEGREDO = "segredo-interno-de-teste-com-tamanho-suficiente";
@@ -55,18 +25,6 @@ function pedido(query = "", autenticado = false): NextRequest {
   });
 }
 
-/**
- * Dublê do `fetch`: o endereço do BANCO responde o que o caso mandar, e os
- * demais serviços respondem `200` JSON (senão eles derrubariam o veredito geral
- * e o caso não provaria nada do banco).
- *
- * O dublê imita a semântica REAL do `fetch`: redirect é SEGUIDO por padrão, e um
- * `3xx` só chega cru quando a chamada pede `redirect: "manual"` — e é aí que ele
- * entrega o `200` da tela de login, exatamente como o defeito nasceu. Sem essa
- * fidelidade o dublê seria mais generoso que o `fetch`: ele devolveria o `3xx`
- * para quem não pediu `manual`, e o teste passaria a provar menos que a
- * realidade (o `307` chegaria cru de graça para o código sem o conserto).
- */
 function espiao(respostaDoBanco: () => Response): Parameters<typeof fetch>[] {
   const chamadas: Parameters<typeof fetch>[] = [];
   vi.stubGlobal("fetch", (...args: Parameters<typeof fetch>) => {
@@ -134,9 +92,6 @@ describe("GET /api/v1/health — o banco não é 'quem respondeu', é o PostgRES
 
     const opcoes = opcoesDoPingDoBanco(chamadas);
     expect(opcoes, "o ping do Supabase não chegou a sair").not.toBeNull();
-    // Sem esta linha o `fetch` SEGUE o redirect até a tela de login e o `200`
-    // do HTML dela é lido como banco de pé. É a asserção que fica vermelha
-    // quando o `redirect: "manual"` some.
     expect(opcoes?.redirect).toBe("manual");
     // O resto do ping não pode ter regredido no caminho: o schema continua indo.
     expect(cabecalhosDoPingDoBanco(chamadas)?.get("Accept-Profile")).toBe("public");
@@ -208,9 +163,6 @@ describe("GET /api/v1/health — o banco não é 'quem respondeu', é o PostgRES
 
     const { http, data } = await consultarSaude();
 
-    // A régua não pode virar "todo 200 é suspeito": uma lista vazia por RLS é o
-    // banco de pé respondendo, e é o que a sonda pede. O caso sem cabeçalho é o
-    // que a régua pelo `content-type` reprovaria sem motivo.
     expect(data.checks.supabase.status).toBe("ok");
     expect(http).toBe(200);
   });

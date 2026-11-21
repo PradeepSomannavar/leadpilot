@@ -1,15 +1,3 @@
-/**
- * VALORES E NEGOCIAÇÃO SÓ COM A EQUIPE (#2877) — a passagem antes do roteador.
- *
- * Mede o handler de verdade (`createInboundTurnHandler`) com a leitura real da
- * camada (`comercialExigeHumano`) contra um pool que responde por SQL:
- *
- *  - ligada + pedido de preço: o cliente é avisado ANTES da passagem, a passagem
- *    leva o desfecho do aviso, e o roteador nunca é chamado;
- *  - leitura que estoura: o turno cai (o job volta para a fila) e nada responde —
- *    falha de leitura não vira permissão para a IA negociar;
- *  - desligada, ou ligada sem assunto de preço: o turno segue para o roteador.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({

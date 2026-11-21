@@ -1,12 +1,3 @@
-/**
- * NOME REPETIDO NO DIÁLOGO "RENOMEAR" DA LISTA (#3952).
- *
- * `renameAgentAction` devolve `agent_name_taken` SEM `message` (quem traduz é a
- * tela). O diálogo caía no `toast.error(res.message ?? "Falha: <código>")` e a
- * pessoa lia "Falha: agent_name_taken" no canto. Este arquivo prende: a frase no
- * campo, o diálogo aberto com o nome digitado, nenhum toast — e o complemento do
- * "Salvar rascunho" existindo em es/en, porque a frase do editor é montada na tela.
- */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";

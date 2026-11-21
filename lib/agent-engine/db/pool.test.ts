@@ -1,11 +1,3 @@
-/**
- * Socket MUDO não pode pendurar quem espera a query.
- *
- * O servidor falso faz o handshake do Postgres e depois engole a query sem
- * responder nem fechar — o que o worker viu quando o Supabase reiniciou: o
- * laço do drain da IA ficou dias esperando uma query que nunca voltou. Sem o
- * teto de leitura, este teste estoura o timeout do vitest em vez de reprovar.
- */
 import net from 'node:net';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -22,7 +14,6 @@ function servidorMudo(): Promise<{ porta: number; queryChegou: Promise<void>; fe
     socket.on('data', (buf) => {
       if (!handshake) {
         handshake = true;
-        // AuthenticationOk + ReadyForQuery('I')
         socket.write(Buffer.from([0x52, 0, 0, 0, 8, 0, 0, 0, 0, 0x5a, 0, 0, 0, 5, 0x49]));
         return;
       }
@@ -68,10 +59,6 @@ describe('createPool', () => {
     }
   });
 
-  // Pool cheio é ESPERA, não erro: o before-send segura conexão durante lock,
-  // throttle e envio, e as leituras do turno contam com a fila (inbound-turn,
-  // get-lead-context). `connectionTimeoutMillis` transformaria essa espera em
-  // 'timeout exceeded when trying to connect' — por isso o pool não o usa.
   it('com o pool cheio, quem chega espera a vaga em vez de errar', async () => {
     vi.stubEnv('DB_POOL_MAX', '1');
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

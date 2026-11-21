@@ -1,14 +1,3 @@
-/**
- * AGENTE PAUSADO NÃO DEIXA LINHA NO LEDGER.
- *
- * O handler de mensagens também recusa o agente pausado, mas só roda DEPOIS de
- * `sendWithLedger` inserir a linha 'requested'. A recusa (StaleServiceBoundary)
- * não é 403, então a linha fica 'requested' para sempre, e o disjuntor de saúde
- * (`health/circuit.ts`, `total_sends`) a conta como envio: infla o denominador
- * da taxa de bloqueio. Por isso `sendTurnMessage` confere a operação pelo pg
- * antes do ledger. Nada aqui usa Postgres real: o dublê só devolve as linhas
- * que cada leitura teria.
- */
 import { describe, expect, it, vi } from "vitest";
 
 const sendMessageHandler = vi.hoisted(() => vi.fn());

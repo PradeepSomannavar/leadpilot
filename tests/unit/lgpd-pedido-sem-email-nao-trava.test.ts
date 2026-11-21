@@ -1,23 +1,3 @@
-/**
- * O PEDIDO DE DADOS SEM E-MAIL NÃO PODE TRAVAR EM "PROCESSANDO" CALADO.
- *
- * Medido na prova pela tela do #2669 (vps-teste, 11/10): sem transporte de
- * e-mail, o worker gravava `pending_review`, o CHECK do banco recusava (23514),
- * e o worker não lia o erro — auditava `lgpd.export_generated`, devolvia `ok` ao
- * dispatcher (sem retentativa) e o pedido ficava em `processing` para sempre.
- *
- * A migration 0651 faz o banco aceitar o estado (`tests/invariants/pedido-lgpd-
- * sem-email-vira-revisao-pendente.test.ts`). Este arquivo prende a OUTRA metade:
- * se o banco recusar o desfecho de novo, por qualquer razão, o worker falha
- * fechado — não audita o que não aconteceu, devolve `error` e devolve o pedido à
- * fila com o código do erro. Os casos 1 e 3 ficam vermelhos com o update de volta
- * ao fire-and-forget; o caso 2 é o controle de que o caminho bom continua bom.
- *
- * E a rota do detalhe passa a dar o link do PDF para `pending_review` — é o
- * arquivo que o operador entrega à mão (caso 4). Desde a #2341 ela dá também o
- * do `data.json`: o pacote é dois arquivos, e o caminho manual — justamente o
- * de quem não recebeu e-mail — entregava um só (casos 6 e 7).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as EmailDelivery from "@/lib/lgpd/email-delivery";
@@ -123,9 +103,6 @@ import { GET as detalhe } from "@/app/api/v1/lgpd/requests/[id]/route";
 
 const ORG = ORG_DA_SESSAO;
 const PEDIDO = "22222222-2222-4222-8222-222222222222";
-// Desde o #2897 (doc 134) o worker só exporta o evento que a rota de aprovação
-// emite, com `manually_approved` + `approved_by`. Este teste mede o pedido SEM
-// e-mail DEPOIS de aprovado, então o evento leva a marca da aprovação.
 const APROVADOR = "33333333-3333-4333-8333-333333333333";
 const evento = {
   id: 1,

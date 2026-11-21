@@ -3,14 +3,6 @@ import pg from "pg";
 
 import { completarLinksDoContato } from "@/lib/prospecting/links-do-candidato";
 
-/**
- * COMPLETAR OS LINKS DE UM CONTATO QUE JÁ EXISTE, NO POSTGRES REAL (Spec 26 §3.3).
- *
- * A instrução é UMA `update` atômica: o que a pessoa digitou vence, o que falta entra,
- * o resto do `custom_fields` é preservado, e o contato anonimizado, o mesclado e o de
- * outra organização não são tocados. Roda o helper de verdade contra o banco porque
- * o que se mede depende do estado anterior (o `custom_fields` que já está lá).
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -85,10 +77,6 @@ async function lerContato(id: string): Promise<{
 
 describe("completarLinksDoContato: o que a pessoa digitou não se perde", () => {
   it("(a) chave que a pessoa digitou é preservada; a que falta entra", async () => {
-    // SABOTAGEM (Spec 26 §6): inverta a ordem do `||` no helper
-    // (`coalesce(...) || $3::jsonb`). Com o candidato na direita, o `link_instagram` do
-    // candidato vence o que a pessoa digitou e ESTE caso fica VERMELHO, na asserção do
-    // `link_instagram`. Previsto: 1 vermelho, o desta linha.
     const digitado = "https://pessoa.example.com/perfil";
     const id = await criarContato(ORG, { custom_fields: { link_instagram: digitado } });
 
@@ -144,9 +132,6 @@ describe("completarLinksDoContato: rodada sem nada novo não escreve", () => {
   });
 
   it("(c2) link que a pessoa digitou com OUTRO valor: a rodada seguinte também não escreve", async () => {
-    // Caso que o `@> $links` do texto da spec não cobria: o valor digitado nunca bate com o
-    // do candidato, então a linha seria reescrita a cada clique. Com a checagem de chave
-    // (`?&`), o link já existe e a rodada não toca no contato.
     const id = await criarContato(ORG, {
       custom_fields: { link_instagram: "https://pessoa.example.com/perfil" },
     });

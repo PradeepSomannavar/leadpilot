@@ -1,39 +1,3 @@
-/**
- * AS ETIQUETAS DA FICHA COM A COR DA ORGANIZAÇÃO (issue #3235).
- *
- * ─── O defeito que este arquivo tranca ──────────────────────────────────────
- *
- * A ficha do contato era o único editor de `contacts.tags` fora da cor que a
- * #2718 levou ao Inbox: a lista de sugestões saía inteira em cinza tracejado
- * (quem opera não distingue `vip` azul de `fornecedor` vermelho sem abrir
- * Configurações → Tags), a etiqueta nova nascia sem tom e a que já estava no
- * contato não tinha por onde ser repintada.
- *
- * O que cada caso prova:
- *   1. a sugestão sai PINTADA com o tom do vocabulário — e continua tracejada;
- *   2. etiqueta sem cor continua saindo exatamente como antes (nada inventado);
- *   3. clicar numa sugestão abre a paleta com o tom ATUAL marcado, e escolher
- *      outro grava `definir_cor` na MESMA grafia da etiqueta;
- *   4. confirmar sem trocar o tom NÃO regrava cor (nada de escrita à toa);
- *   5. a etiqueta NOVA criada pela ficha passa pela paleta antes de entrar;
- *   6. "Sem cor" escolhido de propósito não grava cor nenhuma;
- *   7. sem permissão de vocabulário o campo é o de antes: sugere, cria direto e
- *      não mostra gatilho de cor;
- *   8. a ficha entrega a paleta ao campo quando quem edita pode mexer no
- *      vocabulário — e o POST sai com o corpo que a rota espera;
- *   9. e não entrega para quem é `agent` (a rota exigiria manager + MFA);
- *  10. o diálogo de NOVO contato deixou o campo "separadas por vírgula" e usa o
- *      MESMO seletor: a etiqueta escolhida entra no payload da criação e a cor
- *      vai para o vocabulário.
- *
- * ─── Por que o mapa de cores entra pelo PROVEDOR, e não por um dublê ────────
- *
- * A pintura depende de `GET /api/v1/tags/cores` ser lido, mapeado e chegar ao
- * chip — é o caminho inteiro que a ficha passou a usar. Dublar o contexto
- * provaria só que o dublê está ligado, então aqui o `apiClient` é mockado no
- * fio (a resposta é a FORMA da rota) e o `ProvedorDeCoresDasEtiquetas` é o de
- * verdade.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

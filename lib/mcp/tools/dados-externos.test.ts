@@ -284,10 +284,6 @@ describe("crm_query_external_data", () => {
     expect(lerTabela).not.toHaveBeenCalled();
   });
 
-  // Achado ao vivo (2026-09-19): o modelo mandava `{ coluna:"nome", operador:"contem" }`
-  // SEM `valor` para buscar "CB 250". A versão anterior descartava o filtro em
-  // silêncio e devolvia o catálogo inteiro — o turno seguia `success: true` e o
-  // agente escolhia a moto no olho, sem a busca que o cliente pediu.
   it("filtro de comparação SEM valor vira erro de ensino, nunca catálogo inteiro", async () => {
     const r = (await crmQueryExternalData.handler(
       {
@@ -321,9 +317,6 @@ describe("crm_query_external_data", () => {
     expect(lerTabela).toHaveBeenCalled();
   });
 
-  // A versão do #1130 reexecutava SEM filtro quando nada casava e entregava até
-  // 100 linhas ao modelo. Numa tabela de clientes, o CPF que não casa mostraria
-  // os registros de outras pessoas. Aqui o vazio fica vazio.
   it("filtro que não casa nada devolve vazio, nunca a tabela sem o filtro", async () => {
     // A 2ª leitura teria linha: é o registro de outra pessoa que não pode vazar.
     vi.mocked(lerTabela)
@@ -345,10 +338,6 @@ describe("crm_query_external_data", () => {
     expect(vi.mocked(lerTabela).mock.calls[0]![0].filtros).toHaveLength(1);
   });
 
-  // Tabela criada por ORM com maiúscula ("Pedido"): o modelo escreve `pedido`.
-  // A busca no catálogo compara em minúscula e ACHA; a conferência de colunas e a
-  // consulta usavam o texto do MODELO e comparavam por igualdade exata — o agente
-  // recebia "essa tabela não existe" para uma tabela que existe.
   describe("nome da tabela com maiúscula", () => {
     const PEDIDO: TabelaExterna = { ...TABELA, nome: "Pedido" };
 

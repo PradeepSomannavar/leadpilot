@@ -1,8 +1,3 @@
-/**
- * Token `dsk_` na prospecção (#1875, #2028): só configurar, pesquisar e pausar
- * passam por token (lista de permissão); iniciar e retomar campanha seguem
- * exigindo a tela, porque enviam.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -429,11 +424,6 @@ describe("POST /api/v1/prospecting completar_fichas (sessão de admin)", () => {
 
   type Chamada = { text: string; params: unknown[] };
 
-  /**
-   * Banco de mentira do lock: devolve os candidatos da campanha e diz, por contato, se o
-   * `update` escreveria (`precisam`). Registra cada SQL com os parâmetros, para o teste
-   * provar o filtro de organização pelo que foi chamado.
-   */
   function bancoDeCompletar(
     candidatos: { contact_id: string; data: object }[],
     precisam: Set<string>,
@@ -553,14 +543,6 @@ describe("POST /api/v1/prospecting completar_fichas (sessão de admin)", () => {
   });
 });
 
-/**
- * #4359 — ARQUIVAR PELA TELA (sessão), NUNCA PELO TOKEN.
- *
- * A ação em si mora na loja (`arquivarCampanha`), onde está a prova de que nada é
- * apagado e de que a campanha rodando para. Aqui só se prova o CONTRATO da rota:
- * organização vem da sessão, o id vai como veio, e a trilha diz se houve mudança
- * de estado — "alguém arquivou" sem o nome da campanha não deixa conferir depois.
- */
 describe("POST /api/v1/prospecting arquivar/desarquivar por sessão", () => {
   const ORG = "99999999-9999-4999-8999-999999999999";
   const CAMPANHA = "22222222-2222-4222-8222-222222222222";

@@ -1,10 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 
-// env.ts valida process.env no import (a cadeia run-model-call → credentials →
-// lib/crypto/aes_gcm → lib/env); o vitest roda em mode 'test' e não carrega
-// .env.local de propósito (não reproduzível entre máquinas) — stub mínimo evita
-// o throw. Nenhum teste aqui exercita a chamada de modelo de verdade (só as
-// funções puras de parse), então o stub nunca é lido de fato.
 vi.mock('@/lib/env', () => ({ env: {} }));
 
 import { parseFollowupClassification, parsePlanoDeEsperas } from './followup-flow-classify';

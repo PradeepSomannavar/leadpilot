@@ -1,29 +1,3 @@
-/**
- * CRIAR AGENTE, UM SÓ CAMINHO: o corpo legado (sem `version`) nasce
- * `kind='mcp_agent'` COM v1 em `ai_agent_versions` — nunca `rag_bot` sem
- * versão (issue #1357).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * O "Modo A" do `POST /api/v1/ai/agents` gravava `kind='rag_bot'` direto em
- * `ai_agents` (o DEFAULT da coluna), sem NENHUMA linha em
- * `ai_agent_versions`. Os dois runtimes atuais resolvem o agente pelo join
- * `ai_agent_versions v on v.id = a.published_version_id`
- * (`lib/agent-engine/agent/agent-config.ts`), então o agente recém-criado era
- * invisível para o motor — nascia mudo, e a única saída era a recuperação
- * legada da tela. Criar pela API e criar pela tela davam resultados de mundos
- * diferentes.
- *
- * ─── O que este teste prova ─────────────────────────────────────────────────
- *
- * 1. corpo legado ⇒ UM insert em `ai_agents` com `kind: "mcp_agent"` + UM
- *    insert em `ai_agent_versions` (v1 draft) com o MESMO `system_prompt` e o
- *    `model` legado repartido em `provider`/`model`;
- * 2. o formato da RESPOSTA do corpo legado não muda (a linha do agente) — quem
- *    consome 2026-04 não quebra, ganha o conserto por dentro;
- * 3. o Modo B (corpo com `version`) segue devolvendo `{ agent, version }` — a
- *    união dos dois caminhos num bloco só não mudou o contrato de nenhum.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -166,10 +140,6 @@ describe("POST /api/v1/ai/agents — Modo A (corpo legado, sem `version`)", () =
   });
 
   it("model legado sem barra cai no provedor padrão, sem inventar modelo", () => {
-    // A rota não deixa isto chegar nela (o `agentCreateSchema` recusa model
-    // fora do enum com 422), mas a ponte é compartilhada com a DUPLICAÇÃO, que
-    // lê `ai_agents.model` direto do banco — onde o valor antigo sem barra
-    // existe. Nela, sem barra = provedor padrão, nunca um modelo inventado.
     expect(
       corpoLegadoParaVersao({ system_prompt: "Prompt longo o bastante.", model: "claude-sonnet-4-6" }),
     ).toMatchObject({ provider: "anthropic", model: "claude-sonnet-4-6" });

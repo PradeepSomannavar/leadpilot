@@ -1,16 +1,3 @@
-/**
- * A ACTION QUE LIGA "GOOGLE MEET COM ACESSO ABERTO" — o que o Postgres não vê
- * (#2063, migration 0648).
- *
- * O corpo de `fn_definir_google_meet_acesso_aberto` é da própria função; aqui
- * ficam as coisas da action que nenhum banco enxerga, espelhando as duas
- * irmãs (`definirAgendaDosColegas`, `definirClientePelaAgenda`):
- *
- *   1. a organização vem da SESSÃO (`resolveActiveOrg`), nunca de argumento;
- *   2. quem não é gerente, ou está em suporte somente leitura, nem chega à RPC;
- *   3. a auditoria sai SÓ quando algo mudou, e o layout é invalidado;
- *   4. um corpo inesperado é erro — nunca sucesso silencioso.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "22222222-2222-4222-8222-222222222222";

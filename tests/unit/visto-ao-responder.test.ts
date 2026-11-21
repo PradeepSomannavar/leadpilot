@@ -1,29 +1,3 @@
-/**
- * O VISTO AZUL AO RESPONDER — issue #2981, fatia 1.
- *
- * ─── O defeito, visto de fora do CRM ───────────────────────────────────────
- *
- * O agente (ou o atendente) responde, a resposta chega, e a mensagem que o
- * cliente MANDOU continua sem o segundo traço: entregue, nunca lida. Do lado de
- * lá isso soa como "me respondeu sem ler?" — o visto é o sinal de que tem gente
- * ali, e sem ele a conversa parece de robô mesmo quando a resposta é boa. Não
- * havia uma chamada de `sendSeen` em lugar nenhum do código.
- *
- * ─── Por que o cliente e o fetch são REAIS aqui ────────────────────────────
- *
- * `globalThis.fetch` é dublado e o `WahaClient` é o de verdade, montado a partir
- * do env: o que este teste precisa afirmar é o PEDIDO que sai pela rede —
- * caminho, verbo, corpo e endereço — e que ele sai DEPOIS do envio. Um dublê do
- * cliente inteiro ficaria verde com o caminho errado (`/api/{session}/sendSeen`,
- * que é a família de presença, não a de envio) e com o `chatId` não resolvido.
- *
- * ─── As duas metades do critério ───────────────────────────────────────────
- *
- * "A marcação acontece no caminho de envio" E "a resposta continua sendo
- * enviada quando ela falha". A segunda é a que mais se perde num refactor: basta
- * alguém trocar o `try/catch` do helper por `await` cru para a resposta passar a
- * depender de um recibo de leitura.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getAdapter } from "@/lib/channels";
@@ -40,10 +14,6 @@ interface Pedido {
   body: Record<string, unknown> | null;
 }
 
-/**
- * Sobe o WAHA "configurado" e devolve o diário de pedidos, na ordem em que
- * saíram. `status`: o que responder para o `/api/sendSeen` (o resto é 200).
- */
 function stubWaha(opcoes: {
   resposta?: unknown;
   statusDoVisto?: number;
@@ -108,9 +78,6 @@ describe("o visto azul ao responder (#2981)", () => {
     expect(visto, "nenhuma marcação de leitura saiu no envio").toHaveLength(1);
     expect(visto[0]!.url).toBe(`${WAHA_BASE}/api/sendSeen`);
     expect(visto[0]!.method).toBe("POST");
-    // A sessão vai no corpo, como em `sendText` — não no caminho, como a
-    // família de presença. Sem `messageIds`: o pedido é a CONVERSA, não uma
-    // mensagem específica (só o webhook conhece esses ids).
     expect(visto[0]!.body).toEqual({ session: "default", chatId: "5531999998888@c.us" });
   });
 
@@ -197,9 +164,6 @@ describe("o visto azul ao responder (#2981)", () => {
     );
   });
 
-  // Quem chama só grava o `external_id` depois que o `send` volta, e o
-  // `message.ack` do webhook acha a linha SÓ por esse id. Um visto que segurasse
-  // o retorno abriria a janela em que o ack de "entregue" se perde.
   it("sendSeen PENDURADO não segura o send: o externalId volta sem esperar o visto", async () => {
     vi.stubEnv("WAHA_API_BASE_URL", WAHA_BASE);
     vi.stubEnv("WAHA_API_KEY", "hash123");
@@ -237,13 +201,6 @@ describe("o visto azul ao responder (#2981)", () => {
   });
 });
 
-/**
- * O contrato do MÉTODO, separado do comportamento do produto: `sendSeen` lança
- * `waha_<status>` como os vizinhos (`sendText`, `editMessage`, `setPresence`).
- * Se ele passasse a engolir por conta própria, o teste acima — que roda o
- * adapter inteiro — continuaria verde, e a decisão de falhar macio teria
- * migrado para dentro do cliente sem ninguém decidir isso.
- */
 describe("WahaClient.sendSeen", () => {
   it("status de erro vira throw `waha_<status>`", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 503 })));

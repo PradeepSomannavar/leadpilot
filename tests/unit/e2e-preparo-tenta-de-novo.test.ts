@@ -1,15 +1,3 @@
-/**
- * O PREPARO DO E2E DESISTE DE UM APT TRAVADO EM MINUTOS E TENTA DE NOVO.
- *
- * Medido em 23/10/2026 (42 runs, 281 partes): "Instalar o browser" e "Instalar
- * o ffmpeg" são bimodais — saudáveis em ≤ 53 s, travados de 653 s a 1.511 s,
- * nada no meio. Travado, o passo comia o teto de 30 min e a parte era
- * cancelada sem rodar caso nenhum. O laço e a medição moram no `e2e.yml`.
- *
- * Este teste RODA o script dos dois passos (extraído do e2e.yml, sem cópia) com
- * `timeout`, `sudo` e `pnpm` falsos no PATH. O `timeout` falso devolve 124
- * (estourou) ou 0 conforme o roteiro, e registra o que lhe pediram para rodar.
- */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -61,9 +49,6 @@ if [ "$rc" = 0 ]; then printf '#!/bin/sh\\necho " A..... aac   AAC (Advanced Aud
 exit "$rc"`,
   );
   falso("sudo", `echo "sudo $*" >> "${log}"`);
-  // PATH hermético (issue #3827): symlink só dos binários que o passo usa.
-  // Herdar `/usr/bin` inteiro deixava o `ffmpeg` da máquina responder ao
-  // `if ! command -v ffmpeg` e o laço de tentativas nunca rodava.
   const sistema = binariosDoSistema(path.join(raiz, "sistema"));
   const ambiente = {
     ...process.env,
@@ -134,10 +119,6 @@ describe("e2e.yml — o preparo não espera o espelho do apt para sempre", () =>
 
   it("a fixture é hermética: no PATH dela não mora o ffmpeg da máquina", () => {
     const r = rodar(FFMPEG, [0]);
-    // A sonda replica o que a máquina de quem roda o teste tem (aqui `ffmpeg`
-    // está em /usr/bin) e mostra que nada dela é alcançável: o único `ffmpeg`
-    // que responde é o dublê que a fixture instalou no `bin`, e `jq`/`pnpm` —
-    // que o passo não usa — não existem.
     expect(BINARIOS_DO_SISTEMA.filter((n) => ["ffmpeg", "jq", "pnpm"].includes(n))).toEqual([]);
     const sonda = spawnSync(
       "bash",

@@ -233,10 +233,6 @@ describe("processNode — action after send closed", () => {
 });
 
 describe("processNode — collect/skill (passagem no relógio)", () => {
-  // Os dois nós são do fluxo de ATENDIMENTO: quem coleta e quem ativa a skill é
-  // o executor in-turn. Aqui, no motor de relógio, eles apenas seguem pela
-  // aresta única — o teste fixa esse contrato para o dia em que alguém tentar
-  // dar semântica de coleta ao tick.
   it("collect avança pela aresta única", () => {
     const node: FlowNode = {
       id: "c1",
@@ -401,10 +397,6 @@ describe("processNode — wait (smart): o instante vem do plano de tempo do enro
     expect(result).toEqual({ kind: "wait", next_eval_at: new Date(NOW.getTime() + 1_800_000) });
   });
 
-  // "Quem decide o intervalo é o nó" só é invariante se valer também na leitura:
-  // `timing_plan` é jsonb num banco que o self-hoster administra, e uma linha
-  // adulterada (ou um bug futuro que grave sem clampar) prenderia o lead muito
-  // além do que a tela configurou, em silêncio.
   it("plano com valor ACIMA do máximo do nó é grampeado na leitura", () => {
     const result = processNode({
       node,
@@ -530,10 +522,6 @@ describe("processNode — condition", () => {
     expect(result).toMatchObject({ kind: "advance", next_node_id: "yes" });
   });
 
-  // O formulário gravou por meses o que se DIGITAVA — texto — num campo que o
-  // motor só compara como número. `gte "3"` nunca era verdadeiro e `neq "3"`
-  // sempre era: a regra aparecia pronta no card e decidia sozinha. Passos é
-  // número por natureza; o motor lê o número que a pessoa escreveu.
   it.each([
     ["gte", "3", 3, "yes"],
     ["gte", " 4 ", 3, "no"],
@@ -577,11 +565,6 @@ describe("processNode — condition", () => {
   });
 });
 
-/**
- * `branching: 'per_check'` — a queixa original do Rafael: N regras, N saídas.
- * O nó deixa de dobrar as regras num booleano e passa a rotear pelo `branch_id`
- * da regra que passou.
- */
 describe("processNode — condition com uma saída por regra", () => {
   const VIP = { id: "chk_vip", field: "tag" as const, op: "contains" as const, value: "vip" };
   const FRIO = { id: "chk_frio", field: "steps_taken" as const, op: "gte" as const, value: 3 };
@@ -818,16 +801,6 @@ describe("processNode — end", () => {
   });
 });
 
-/**
- * A IRMÃ do defeito dos ramos, achada pelo DevVivo na revisão: eu ensinei o
- * `selectEdge` a casar `branch` e usei isso SÓ no `condition`. O `ai_classify`
- * continuou resolvendo a saída por TEXTO — e num nó já migrado para ramos ele
- * não acha aresta nenhuma, cai no fallback `always` e manda todo mundo pelo
- * mesmo caminho, calado.
- *
- * O `no_reply` é o pior lugar para isso acontecer: é o caminho de quem NÃO
- * respondeu, que num follow-up é o caso mais comum.
- */
 describe("processNode — ai_classify migrado para ramos nomeados", () => {
   const RAMOS = [
     { id: "br_quente", label: "quente" },

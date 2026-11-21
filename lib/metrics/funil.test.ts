@@ -1,11 +1,3 @@
-/**
- * A conta da análise do funil (issue #1750).
- *
- * Os cinco pontos de aceite da issue, com dados fixados e sem banco:
- * conversão A→B de 75% com amostra, mediana de dias que IGNORA abertos e
- * perdidos, valor que NUNCA soma moedas diferentes, saída sem entrada na
- * janela que não infla a taxa, e vazio que explica em vez de devolver NaN.
- */
 import { describe, expect, it } from "vitest";
 
 import {

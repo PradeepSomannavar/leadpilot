@@ -1,30 +1,3 @@
-/**
- * O produto que o assistente APRESENTOU (send_message com `produto_codigo`) vira
- * etiqueta do negócio — é por ela que o fluxo de acompanhamento escolhe o
- * modelo aprovado do produto certo.
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * A condição `tag` do grafo de acompanhamento lê `crm_leads.tags`. Quem punha a
- * etiqueta era o modelo, com a ferramenta de etiquetas — quando lembrava. Não é
- * confiável nem medível. O envio com `produto_codigo` é determinístico: o código
- * resolveu um produto ativo do catálogo e o canal devolveu "enviada".
- *
- * ─── O que se prova aqui ─────────────────────────────────────────────────────
- *
- * 1. A REGRA (`etiquetarNegocioComProdutoApresentado`), contra um banco de
- *    mentira que aplica as guardas do `update`: etiqueta o único negócio aberto,
- *    em minúsculas; não duplica; não adivinha com 0 ou 2 abertos; respeita o
- *    teto; deixa evento e linha do tempo; falha do rastro não desfaz a etiqueta.
- * 2. O PORTÃO depois do envio (`etiquetarProdutoAposEnvio`), por comportamento:
- *    só `sent`/`already_sent`, nunca em prévia, e nunca lança.
- * 3. A FIAÇÃO dentro do `execute` do `send_message` — closure sem injeção
- *    barata, lida do fonte como em `send-message-manda-foto-do-produto.test.ts`:
- *    o portão é chamado DEPOIS do envio e ANTES de devolver ao modelo.
- *
- * O que NÃO se prova aqui: o SQL contra um Postgres real (`array_append`,
- * `emit_event` chamado pelo pool) — isso é do `test:db`, que não rodou.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -64,11 +37,6 @@ const negocio = (over: Partial<Negocio> = {}): Negocio => ({
   ...over,
 });
 
-/**
- * Banco de mentira com a ÚNICA tabela que importa (`crm_leads`), e o `update`
- * aplicando as mesmas três guardas do SQL real — aberto, sem a etiqueta, abaixo
- * do teto. Sem elas, "não duplica" passaria por não haver o que duplicar.
- */
 function banco(negocios: Negocio[], opts: { eventoFalha?: boolean; corridaNoUpdate?: boolean } = {}) {
   const eventos: Array<{ tipo: string; entidade: string; payload: Record<string, unknown> }> = [];
   const atividades: Array<{ lead_id: string; type: string; reason: string; payload: Record<string, unknown> }> = [];

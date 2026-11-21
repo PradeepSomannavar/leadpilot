@@ -24,9 +24,6 @@ beforeAll(() => {
   }
   // Ator tem membership também em B: o filtro explícito da org precisa continuar valendo.
 });
-/** Adapter de transporte para Postgres REAL: nenhum dublê de visibilidade.
- * SET ROLE + JWT usam as mesmas policies do PostgREST; a projeção real roda acima.
- */
 function authenticated() {
   return { from(table: string) {
     expect(["conversations", "crm_leads", "crm_pipelines"]).toContain(table);

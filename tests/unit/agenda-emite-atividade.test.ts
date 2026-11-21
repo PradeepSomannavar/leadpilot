@@ -6,74 +6,6 @@ import { ALVO_DE_VINCULO_DO_AGENDAMENTO, VINCULO_DE_AGENDAMENTO } from "@/lib/ag
 import type { ResultadoDaConsulta } from "@/lib/agenda/consulta";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-/**
- * O LAÇO DE RETORNO DA AGENDA, PROVADO NA GRAVAÇÃO — não na decisão.
- *
- * ## O defeito que esta cerca fecha
- *
- * `atividadeDaTransicao` (lib/agenda/laco.ts) decide QUAL atividade cada
- * transição emite, e `tests/unit/agenda-laco-de-retorno.test.ts` a cobre bem.
- * Só que ela é função pura: devolver `"appointment_scheduled"` não põe linha
- * nenhuma em `crm_lead_activities`. Quem grava é `fecharOLaco`, dentro do
- * handler, e até aqui nenhum teste passava por lá:
- *
- *     grep -rln "appointment_scheduled" tests/unit
- *     # antes deste arquivo: só agenda-laco-de-retorno.test.ts (função pura)
- *
- * Entre a decisão certa e a linha gravada há três coisas que podem cair sem
- * ninguém notar — o roteamento do negócio do contato, o mapeamento do autor
- * (`sync` não existe no CHECK de `actor_kind`) e o próprio INSERT. Todas falham
- * em RUNTIME, dentro de caminho fire-and-forget, e o sintoma é a timeline
- * simplesmente não contando que houve consulta marcada. Ninguém abre chamado
- * por linha que não nasceu.
- *
- * ## Onde a sonda olha
- *
- * No EFEITO, nunca na chamada: este arquivo não mocka `emitLeadActivity` nem
- * `registraFalhaDeAtividade` — ele lê o que chegou ao dublê do Supabase
- * (`banco.inserido["crm_lead_activities"]` e as chamadas de `rpc("emit_event")`).
- * Um teste que espia a função continua verde no dia em que ela para de gravar.
- *
- * ## Isto foi sabotado — os dentes são medidos, não afirmados (2026-08-27)
- *
- * Cada linha é um defeito plantado no código de produção, medido, e restaurado
- * byte a byte em seguida. As seis previsões foram escritas ANTES de rodar e as
- * seis bateram:
- *
- *   INSERT da atividade morto (tabela renomeada)          → 3: marcar, cancelar, remarcar
- *   roteamento anulado (`leadId = contactId`)             → 2: marcar, sem-negócio-avisa
- *   `actorParaAtividade` devolve `system` para `user`     → 1: marcar
- *   `rescheduled` passa a emitir `appointment_cancelled`  → 1: remarcar
- *   o ramo `!leadId` deixa de avisar                      → 1: sem-negócio-avisa
- *   `emitLeadActivity` LANÇA em vez de devolver `{ok}`    → 2: mutação-sobrevive, dívida
- *
- * ## `autorParaTimeline` NÃO decide o que é gravado — medido, não deduzido
- *
- * Quebrá-la (fazer `user` deixar de ser `user`) deixa este arquivo INTEIRO
- * verde. O `actorKind` que `fecharOLaco` passa a `emitLeadActivity` não é campo
- * de `EmitLeadActivityInput`: o `as never` da chamada silencia a propriedade
- * excedente e `buildLeadActivityRow` computa `actor_kind` de
- * `actorParaAtividade(input.actor)`, ignorando o que veio. Quem protege o CHECK
- * hoje é essa outra função — nenhum caminho dela devolve `sync`. Os casos daqui
- * asseram o `actor_kind` do EFEITO, então seguem valendo no dia em que a
- * chamada passar a ser respeitada; o que eles não fazem é provar a função que
- * o handler pensa estar usando.
- *
- * ## O que esta cerca NÃO cobre — e onde mais ninguém cobre
- *
- * `fecharOLaco` tem TRÊS emissores; este arquivo mede dois (a atividade e o
- * vínculo). O terceiro é o `event_log` de `agenda.appointment.push_to_google`:
- * sabotá-lo (`if (false && args.empurrarAoGoogle)`) não reprova nenhum caso
- * daqui. Ficar de fora é escolha — é o emissor sem consumidor declarado no
- * próprio `fecharOLaco` —, mas não estar coberto em LUGAR NENHUM não é:
- *
- *     grep -rln "push_to_google" tests   # vazio em 2026-08-27
- *
- * ## Comando
- *
- *     npx vitest run tests/unit/agenda-emite-atividade.test.ts
- */
-
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
   isServiceRoleConfigured: vi.fn(() => true),
@@ -100,14 +32,6 @@ const OUTRO_HORARIO = "2026-09-02T15:00:00.000Z";
 
 type Linha = Record<string, unknown>;
 
-/**
- * O banco do caso — fixture e sonda no mesmo objeto.
- *
- * `erroAoGravar` é o que permite provar a falha de escrita SEM mockar o
- * emissor: basta o INSERT em `crm_lead_activities` voltar com erro, que é
- * exatamente o que o Postgres faz quando a FK de `actor_agent_id` ou o CHECK de
- * `actor_kind` recusam a linha.
- */
 interface Banco {
   tipo: Linha | null;
   contato: Linha | null;
@@ -174,10 +98,6 @@ function cliente(): SupabaseClient {
     const resposta = () => ({ data: dadoDaTabela(tabela), error: null });
     cadeia.maybeSingle = async () => resposta();
     cadeia.single = async () => resposta();
-    // Leitura em LISTA de `calendar_appointments` é a ocupação que o encaixe de
-    // uma pessoa confere (`coletaOQueOcupa`) — e lista é array, nunca a linha
-    // solta que `maybeSingle` devolve. Agenda vazia: este arquivo não é sobre
-    // sobreposição (essa mora em `pessoa-marca-fora-da-grade.test.ts`).
     cadeia.then = (r: (v: unknown) => unknown) =>
       r(tabela === "calendar_appointments" ? { data: [], error: null } : resposta());
     return cadeia;
@@ -313,11 +233,6 @@ describe("a agenda grava na timeline", () => {
   });
 
   it("o TOKEN de servidor não é a IA: a agenda e a timeline dizem a MESMA autoria", async () => {
-    // O defeito da #866, medido no ponto de uso: a mesma ação saía com duas
-    // autorias. `actorParaAtividade` (lib/leads/activity-emitter.ts) sempre
-    // gravou `system` para o token; só a coluna do agendamento dizia `ai`, e a
-    // tela (`ROTULO_DO_AUTOR`) anunciava "Marcado pelo atendente de IA" para
-    // compromisso que algoritmo nenhum escreveu.
     const TOKEN_ID = "99999999-9999-4999-8999-999999999999";
     const token = { type: "api_token" as const, id: TOKEN_ID };
 
@@ -343,10 +258,6 @@ describe("a agenda grava na timeline", () => {
   });
 
   it("o compromisso PERTENCE ao negócio — sem o vínculo o dossiê não acha o que foi marcado", async () => {
-    // A atividade e o vínculo respondem perguntas diferentes: uma aparece na
-    // TIMELINE, o outro é por onde o dossiê LISTA o compromisso. Sem este caso,
-    // apagar o INSERT de `crm_lead_links` deixava o arquivo verde — metade de
-    // `fecharOLaco` estava fora da sonda.
     await marcarAgendamentoHandler(cliente(), ctx, {
       event_type_id: TIPO,
       starts_at: HORARIO,
@@ -371,9 +282,6 @@ describe("a agenda grava na timeline", () => {
   });
 
   it("marcar SEM contato não inventa atividade — o par que prova que a sonda enxerga", async () => {
-    // CONTROLE DE VACUIDADE do caso acima. Sem este par, um dublê que gravasse
-    // linha por conta própria (ou uma sonda apontada para a tabela errada)
-    // passaria nos dois lados sem ninguém perceber.
     await marcarAgendamentoHandler(cliente(), ctx, { event_type_id: TIPO, starts_at: HORARIO });
 
     expect(
@@ -433,10 +341,6 @@ describe("quando a gravação da timeline falha", () => {
   });
 
   it("o ramo SEM NEGÓCIO conta a perda — controle que prova que a sonda de aviso enxerga", async () => {
-    // CONTROLE DE VACUIDADE do caso seguinte, e o mais importante do arquivo:
-    // é a MESMA sonda (`rpc("emit_event")`) num ramo onde a contagem existe. Se
-    // ela ficasse muda aqui também, "zero avisos" abaixo seria instrumento
-    // morto em vez de achado.
     banco.negocios = [];
 
     await marcarAgendamentoHandler(cliente(), ctx, {
@@ -461,16 +365,6 @@ describe("quando a gravação da timeline falha", () => {
   });
 
   it("⚠️ DÍVIDA CONGELADA: o ramo de ERRO não conta a perda — engoliu por esquecimento", async () => {
-    // ACHADO, não conserto. `fecharOLaco` chama `registraFalhaDeAtividade`
-    // APENAS quando não há negócio para ancorar (o ramo `!leadId`). O INSERT da
-    // atividade fica em `await emitLeadActivity(...)` com o retorno
-    // `{ ok, error }` DESCARTADO — e essa função não lança, ela devolve. Então a
-    // recusa do banco não vira exceção, não vira aviso, não vira nada.
-    //
-    // Este caso congela a dívida em vez de fingir que ela não existe: ele fica
-    // VERMELHO no dia em que o handler passar a contar, e o conserto é trocar
-    // este `toHaveLength(0)` por `toHaveLength(1)` — a mesma sonda, o mesmo
-    // ramo, sem tocar em mais nada.
     banco.erroAoGravar["crm_lead_activities"] = "23503: actor_agent_id viola FK";
 
     await marcarAgendamentoHandler(cliente(), ctx, {

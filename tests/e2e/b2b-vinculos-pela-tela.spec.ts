@@ -1,35 +1,3 @@
-/**
- * Vínculos B2B pela tela (issue #3198, fatia 1).
- *
- * O defeito: com o módulo "Empresas e pessoas" ligado, dava para cadastrar
- * empresa, pessoa e contato — cada um sozinho — mas não ligar os três pela
- * tela. O lead que chega pelo WhatsApp vira contato com `person_id` nulo, e a
- * única forma de dizer "este número é da diretora da empresa X" era montar uma
- * planilha de uma linha e importar.
- *
- * Jornadas provadas:
- *   1. Módulo DESLIGADO: a ficha do contato fica exatamente como era — sem o
- *      cartão "Pessoa" e sem nenhuma chamada a `/api/v1/contacts/:id/person`.
- *   2. Módulo LIGADO, na ficha da pessoa: "Vincular contato" liga o telefone;
- *      o e-mail que só estava na ficha da pessoa vai, por "Juntar ao contato",
- *      para o contato do telefone; "Adicionar a uma empresa" liga a empresa com
- *      cargo e decisor. A ficha do
- *      contato passa a mostrar a pessoa e a empresa; a ficha da empresa mostra a
- *      pessoa; "Remover" desfaz o vínculo pessoa ↔ empresa (rota DELETE nova) e
- *      o banco confirma.
- *   3. Cadastro manual (empresa → pessoa → contato): na ficha da empresa, um nome
- *      que não existe se cria pelo botão do RODAPÉ (antes ele ficava desligado e
- *      a criação era um botão no meio do formulário); "Editar" corrige o decisor
- *      esquecido; na ficha da pessoa, um telefone novo abre "Novo contato", que
- *      grava telefone E e-mail no mesmo contato, já ligado — sem sair da tela; e
- *      a ficha da empresa mostra telefone e e-mail no grupo da pessoa.
- *   4. Lead do WhatsApp: na ficha do contato, "Ligar a uma pessoa" já abre com o
- *      nome do contato na busca e o rodapé cria a pessoa e liga o número.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/b2b-vinculos-pela-tela.spec.ts
- */
 import { mkdirSync } from "node:fs";
 
 import { createClient } from "@supabase/supabase-js";

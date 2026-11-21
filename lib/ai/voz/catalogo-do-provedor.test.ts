@@ -1,8 +1,3 @@
-/**
- * O catálogo de vozes do provedor: mapeamento do `/v1/voices`, a chamada com a
- * chave, e — o caso que mais importa — a QUEDA para a lista de ids que a
- * validação da credencial já deixou no banco (#4260).
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {

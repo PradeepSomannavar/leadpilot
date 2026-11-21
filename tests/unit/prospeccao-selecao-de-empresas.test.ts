@@ -8,37 +8,6 @@ import {
   razaoDeAbordarSelecionado,
 } from "@/lib/prospecting/schema";
 
-/**
- * PROSPECÇÃO — o operador escolhe quais empresas entram na fila (#1896).
- *
- * ## O defeito
- *
- * `activateCampaign` (`lib/prospecting/store.ts`) levava para a fila TODO
- * candidato com `status='new'`. A busca devolve o que o Google Maps traz, e boa
- * parte não serve: quota de 50 tentativas/24h gasta com quem não é público, e
- * mensagem fria para quem não devia recebê-la (risco de denúncia).
- *
- * ## O conserto
- *
- * Uma coluna `selected boolean not null default true` em `prospecting_candidates`
- * (migration 0506). O padrão é TUDO marcado — quem não mexer continua com a
- * mesma fila de antes. A ativação só aborda os marcados; os desmarcados vão para
- * `skipped` com o motivo exato (mesmo estado dos dois motivos que já existiam:
- * "Sem telefone brasileiro válido.", "Contato já existe no CRM…").
- *
- * ## Como este arquivo prova o pedido (e o que NÃO prova)
- *
- * `activateCampaign` é uma função de banco pesada (cria contato, lead, boundary
- * de serviço via `createContactHandler`/`createLeadHandler`/`beginServiceAtOrigin`,
- * valida agente/canal/funil); a suíte não tem um harness de `pg.Pool` para ela.
- * A decisão que o conserto acrescenta é PURA e mora em
- * `razaoDeAbordarSelecionado` (funcional aqui), e a sua colagem na ativação é
- * pinada por leitura do `store.ts` — o mesmo padrão de
- * `tests/unit/falha-de-um-candidato-nao-para-a-campanha.test.ts`, que também
- * lê o worker de verdade. A sabotagem (remover o gate da ativação) derruba os
- * casos que leem `store.ts`.
- */
-
 const UUID = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 

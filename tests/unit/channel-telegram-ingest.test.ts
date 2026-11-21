@@ -1,21 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * INGESTÃO DO BOT DO TELEGRAM: update → contato, conversa, mensagem.
- *
- * ## O que este arquivo vigia, e por que cada ponto importa
- *
- *   • `provider_conversation_id` = `chat.id`. Esquecer isso deixa a conversa no
- *     inbox e o operador SEM COMO RESPONDER: o Telegram não endereça por
- *     telefone, e o endereço só chega por aqui.
- *   • `conversations.channel = 'telegram'`. Sem isso o negócio nasce como
- *     WhatsApp e todo relatório por canal conta no lugar errado.
- *   • `external_id` idempotente: o Telegram REENTREGA o que não recebe 200. Um
- *     segundo INSERT igual precisa virar `duplicate`, não uma segunda mensagem.
- *   • grupo/mídia/edição: recusados ANTES de tocar no banco — o update que não
- *     interessa não pode criar contato.
- */
-
 const escritas: { tabela: string; op: string; payload?: unknown }[] = [];
 
 /** Estado que o dublê precisa morder: a sessão, o contato e a corrida do INSERT. */
@@ -36,9 +20,6 @@ const { aplicarEfeitosPosEntrada } = await import("@/lib/channels/pos-entrada");
 const { marcarConversaComMensagem } = await import("@/lib/channels/marcar-conversa");
 
 function chain(tabela: string, op: string, payload?: unknown) {
-  // A ESCRITA é registrada na construção: o `payload` do insert/update mora no
-  // primeiro elo, e os elos seguintes (`.select("id")`, `.eq(…)`) carregam
-  // argumentos que não são o que se quer afirmar.
   if (op === "insert" || op === "update") escritas.push({ tabela, op, payload });
   const proxy: Record<string, unknown> = new Proxy(
     {},

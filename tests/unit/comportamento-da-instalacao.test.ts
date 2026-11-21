@@ -1,26 +1,3 @@
-/**
- * O comportamento da INSTALAÇÃO vence o `.env`, e o `.env` é o piso.
- *
- * ─── O que estes testes provam ──────────────────────────────────────────────
- *
- * O defeito de origem (issue #1034): as chaves que decidem o comportamento de
- * quem já está rodando só existiam no `.env`, ou seja, só mudavam com SSH em
- * quem instalou. A tela de admin passa a ser a fonte, e o `.env` fica sendo o
- * que sempre foi de fato: semente e piso — quem responde quando o banco ainda
- * não falou nesta vida do processo.
- *
- * A prova que importa não é "a função devolve o valor da linha": é que os
- * LEITORES REAIS (o gate de orçamento do motor, o portão do webhook do canal,
- * os knobs do turno) sigam a instalação em vez do `.env`. Por isso os testes 7
- * e 8 chamam os módulos de produção, e não a função pura.
- *
- * ─── A degradação é a MESMA do molde ───────────────────────────────────────
- *
- * Molde: `lib/auth/politica-de-cadastro.ts`. Sem leitura boa nesta vida do
- * processo vale o piso; com uma leitura boa, o ÚLTIMO VALOR LIDO manda, mesmo
- * que a próxima leitura falhe. Nenhuma leitura lança: quem chama está no
- * caminho de responder uma conversa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { envMock } = vi.hoisted(() => ({
@@ -116,9 +93,6 @@ describe("comportamento da instalação", () => {
   });
 
   it("valor irreconhecível no banco cai no piso — e nunca em 'off'", async () => {
-    // Quem editou a coluna à mão depois de dropar a constraint. A resposta
-    // honesta é "não sei", e "não sei" para o kill switch do orçamento não
-    // pode ser o valor que DESLIGA a proteção.
     await carregarComportamento(async () => ({ ...LINHA, orcamento_de_ia: "banana" }), PISO);
 
     expect(chaveDeOrcamentoDaInstalacao("on")).toBe("on");

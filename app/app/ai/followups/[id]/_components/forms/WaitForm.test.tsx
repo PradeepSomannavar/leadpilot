@@ -1,12 +1,3 @@
-/**
- * O painel da espera: o horário (`ate_o_horario`) liga, edita e desliga — e o
- * que o painel NÃO mostra ele não apaga.
- *
- * O defeito que o segundo bloco prende: `commit` remontava a config só com os
- * campos da tela. Mudar a duração de uma espera imune (`immune_to_reply`, que
- * chega por importação ou modelo e não tem controle aqui) gravava uma espera
- * comum, e a cadência longa passava a ser cortada pela primeira resposta.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

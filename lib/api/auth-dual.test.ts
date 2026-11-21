@@ -1,19 +1,3 @@
-/**
- * `resolveAuthDual` — sessão de navegador OU token de servidor.
- *
- * O que esta suíte prova, e é o que não pode regredir:
- *
- *  1. No ramo do token, `organization_id` sai da LINHA DO TOKEN. Nunca do
- *     corpo, nunca da query. É o que impede um Bearer de uma org escrever
- *     noutra.
- *  2. Escrita exige `mcp:write`. Um token de leitura (`mcp:read`) é recusado
- *     com 403, não aceito com poderes a mais.
- *  3. Sem header `Authorization`, cai na sessão, com o mesmo gate do resto de
- *     `/api/v1/*`.
- *  4. Os caminhos novos estão em `public-paths`. Sem isso o proxy responde 401
- *     antes de qualquer uma das regras acima ser consultada, e a rota fica
- *     inalcançável por token mesmo estando correta.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -141,9 +125,6 @@ describe("resolveAuthDual", () => {
     expect(validateBearerToken).not.toHaveBeenCalled();
   });
 
-  // #1613: o gate de `messages:on_behalf` na rota lê `scopes` daqui. Se o ramo
-  // do token não os devolver, a rota recusa todo "em nome de" com 403 — e os
-  // testes da rota não veem, porque mockam `resolveAuthDual` já com `scopes`.
   it("no ramo do token, devolve os scopes e o id da linha do token", async () => {
     vi.mocked(validateBearerToken).mockResolvedValue({
       organizationId: ORG_DO_TOKEN,

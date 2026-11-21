@@ -1,27 +1,3 @@
-/**
- * Idempotência de POST — o que o helper promete, e como ele fecha a corrida.
- *
- * O caso que dá sentido ao resto: no replay o efeito **não roda de novo**.
- * Um helper que devolvesse a resposta gravada mas executasse o efeito outra
- * vez passaria numa asserção de "mesma resposta" e ainda assim duplicaria a
- * criação — por isso a asserção é no call-site do efeito, não só no retorno.
- *
- * O caso (8) era a LIMITAÇÃO DECLARADA (as duas requisições simultâneas
- * executavam as duas) e virou o guarda da decisão no sentido oposto: agora ele
- * fica vermelho se alguém reabrir a corrida. Quem mexer no helper vai ler o
- * porquê aqui e no cabeçalho de `lib/api/idempotency.ts`.
- *
- * ═══ O DUBLÊ MENTE SE NÃO IMITAR DUAS COISAS DO POSTGRES ═══
- *
- * 1. O índice único `idempotency_keys_organization_id_key_endpoint_key` NÃO
- *    filtra por `expires_at`: a segunda gravação da mesma (org, key, endpoint)
- *    leva 23505 mesmo que a linha esteja vencida. É o que faz a retomada
- *    passar pela colisão e RELER a linha, em vez de executar por cima dela.
- * 2. `request_hash` é `bytea`. O PostgREST devolve o literal `\x…`; o driver
- *    `pg` devolve `Buffer`. Um dublê que devolvesse o hex cru mediria uma
- *    coluna que não existe — e foi exatamente por isso que a comparação
- *    errada passou: ver o caso (11).
- */
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -44,31 +20,10 @@ type OpcoesDoDuble = {
   linhas?: Linha[];
   /** Se presente, a gravação falha com este erro (ex.: { code: "23505" }). */
   erroNoInsert?: { code?: string } | null;
-  /**
-   * Linhas que passam a existir no momento da colisão — simula o outro
-   * escritor que gravou entre a nossa leitura e a nossa gravação. Sem isto o
-   * caminho do 23505 só é exercitado pelo índice único do próprio dublê.
-   */
   linhasAposColisao?: Linha[];
-  /**
-   * A tomada de posse não encontra a linha (outro escritor reescreveu a linha
-   * vencida entre a leitura e a gravação): o `update` filtrado por `id` +
-   * `expires_at` devolve zero linhas.
-   */
   perdeuAPosse?: boolean;
 };
 
-/**
- * Dublê mínimo do builder do supabase-js, só com a cadeia que o helper usa:
- * `from().select().eq().eq().eq().gt().maybeSingle()`, `from().insert()`,
- * `from().update().eq()…select().maybeSingle()` e `from().update().eq()…`
- * (aguardado direto, sem `.select()`).
- *
- * Registra os filtros aplicados (`eqAplicados`, `gtAplicados`), as gravações
- * (`inseridos`, `atualizacoes`) e a ORDEM dos fatos (`eventos`) porque
- * asserção em efeito colateral isolado não prova o essencial: a reserva tem de
- * existir ANTES do efeito, e o recibo DEPOIS dele.
- */
 function duble(opcoes: OpcoesDoDuble = {}) {
   const linhas: Linha[] = [...(opcoes.linhas ?? [])];
   const eventos: string[] = [];
@@ -124,9 +79,6 @@ function duble(opcoes: OpcoesDoDuble = {}) {
       select: () => builder,
       maybeSingle: async () => {
         atualizacoes.push({ patch, filtros: [...filtros] });
-        // `.select("id")` é a forma da TOMADA DE POSSE: quem lê o retorno está
-        // perguntando "esta linha ainda era minha?" — e por isso o desfecho
-        // depende dele.
         if (opcoes.perdeuAPosse) return { data: null, error: null };
         const alvos = aplicar();
         return { data: alvos[0] ? { id: alvos[0].id } : null, error: null };
@@ -295,9 +247,6 @@ describe("comIdempotencia", () => {
   });
 
   it("(3) o MESMO recibo pelo driver `pg` (Buffer) também é replay, não conflito", async () => {
-    // Os dois transportes do repo leem a mesma coluna `bytea`: o PostgREST
-    // devolve `\x…`, o `pg` devolve os 32 bytes. Comparar com o hex cru erra
-    // os DOIS, e o erro é silencioso: todo replay vira 409 conflito.
     const bytes = Buffer.from(hashDoCorpoPadrao, "hex");
     const d = duble({ linhas: [recibo({ request_hash: bytes })] });
     const executar = vi.fn(async () => ({ resposta: { id: "DUPLICADO" }, status: 201 }));
@@ -323,9 +272,6 @@ describe("comIdempotencia", () => {
   });
 
   it("(5) filtro de validade e de tenant vão para o BANCO, não para o código depois", async () => {
-    // Sem asserção no filtro aplicado, apagar o `.gt("expires_at", …)` ou um
-    // `.eq("organization_id", …)` passaria verde — e o helper leria recibo
-    // vencido, ou de outra organização.
     const d = duble();
     await comIdempotencia(entrada(d, async () => ({ resposta: {}, status: 201 })));
 
@@ -348,9 +294,6 @@ describe("comIdempotencia", () => {
 
     expect(desfecho).toEqual({ tipo: "executou", resposta: { id: "t2" }, status: 201 });
     expect(executar).toHaveBeenCalledTimes(1);
-    // A tomada de posse grava a reserva NOVA filtrada por `id` + o
-    // `expires_at` LIDO — o bilhete que impede roubar a reserva de quem chegou
-    // entre a leitura e esta gravação.
     const posse = d.atualizacoes[0]!;
     expect(posse.patch).toEqual({
       request_hash: hashDaColuna(hashDoCorpoPadrao),
@@ -378,9 +321,6 @@ describe("comIdempotencia", () => {
   });
 
   it("(8) duas requisições SIMULTÂNEAS com a mesma chave: o efeito acontece UMA vez", async () => {
-    // Este caso era a limitação declarada (as duas executavam). Agora ele é o
-    // guarda da decisão: fica vermelho no dia em que alguém reabrir a corrida
-    // — e é aí que quem mexeu vai ler o porquê no cabeçalho do helper.
     const d = duble();
     const executar = vi.fn(async () => {
       await Promise.resolve();
@@ -398,9 +338,6 @@ describe("comIdempotencia", () => {
   });
 
   it("(9) colisão em que o outro tomou posse entre a leitura e a gravação: `em_curso`", async () => {
-    // A tomada de posse é otimista de propósito: se a linha vencida foi
-    // reescrita por outro no meio do caminho, o `update` filtrado não acha
-    // nada e o efeito NÃO roda. Executar aqui duplicaria.
     const d = duble({
       linhas: [recibo({ expires_at: RECIBO_VENCIDO })],
       perdeuAPosse: true,
@@ -436,9 +373,6 @@ describe("comIdempotencia", () => {
   });
 
   it("(12) efeito que LANÇA libera a chave: o erro propaga e a retentativa executa", async () => {
-    // O contrato de quem chama (`message-templates/route.ts`) é que falha
-    // propaga sem deixar rastro. Com a reserva viva, a retentativa com a
-    // mesma chave receberia `em_curso` por 60s de algo que já não acontece.
     const d = duble();
     const falha = new Error("Error creating template.");
 

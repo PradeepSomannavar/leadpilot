@@ -23,13 +23,6 @@ describe("prefs de notificação", () => {
     expect(window.localStorage.getItem("alerts.enabled")).toBe("1");
   });
 
-  /**
-   * Quem desligou o Push de "Nova mensagem" ANTES de cada tipo ter o seu: o
-   * código antigo gravava `message.push=false` e `alerts.enabled="0"`, e os
-   * outros tipos ficavam `true` no storage. Depois da atualização, nada pode
-   * voltar a tocar sozinho — nem a bandeja (`canalLigado` em `deliver.ts`) nem
-   * a inscrição (`algumPushLigado` em `syncPushSubscription`).
-   */
   const ANTIGO = {
     message: { in_app: true, push: false },
     lead_assigned: { in_app: true, push: true },

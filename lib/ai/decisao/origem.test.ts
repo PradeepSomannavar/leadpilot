@@ -1,25 +1,3 @@
-/**
- * O JEV POR OPENROUTER (issue #2947) — o que este arquivo prende.
- *
- * O Jev é um modelo da TypeSafe AI, e a OpenRouter também o serve. Os dois
- * caminhos NÃO são o mesmo pedido com outro endereço: a base, o NOME do modelo e
- * a credencial mudam, e duas dessas três mudanças são invisíveis até falharem em
- * produção:
- *
- *  1. O NOME. O autor da issue mediu, em 15/10/2026: a OpenRouter responde
- *     `400 Model typesafe/jev-1.13.0 does not exist` para o nome da TypeSafe, e
- *     200 com `provider: TypeSafe` para `typesafe/jev-1.13`. Mandar o nome da
- *     TypeSafe para lá é um 400 que o cliente traduz em `contrato_invalido` —
- *     quem opera lê "a pergunta é nossa e está errada" para uma chamada certa.
- *  2. A PROVA. Na TypeSafe o catálogo `/v1/models` EXIGE chave (401 sem ela). Na
- *     OpenRouter esse catálogo é PÚBLICO: 200 para qualquer string. Validar por
- *     ele gravaria qualquer coisa como "chave validada" — a mesma família de
- *     defeito que `provider-validators.test.ts` já prende para o provedor
- *     OpenRouter. Quem prova a chave lá é `/v1/key`.
- *
- * Nenhum caso aqui toca a rede: o `fetch` é sempre injetado, e o banco e a
- * decifragem são dublês (o mesmo formato de `ponto.test.ts`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A base vem de `env`; este mock decide se a variável existe, para o `.env` de

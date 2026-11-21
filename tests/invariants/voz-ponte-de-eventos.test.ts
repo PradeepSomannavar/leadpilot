@@ -1,26 +1,3 @@
-/**
- * A PONTE DE EVENTOS DA CHAMADA DE VOZ, CONTRA POSTGRES DE VERDADE.
- *
- * Quase tudo que `lib/wacalls/events-bridge.ts` faz é SQL: calar a IA enquanto
- * a ligação está de pé, devolvê-la ao desligar, abrir o aviso de perdida,
- * gravar o evento de registro, carimbar a linha do tempo do negócio. Um dublê
- * de `pg.Pool` mediria o TEXTO das consultas — que é a forma, não o desfecho —
- * e é exatamente o tipo de teste que fica verde quando o efeito muda. Aqui a
- * função REAL roda contra o container efêmero e o teste lê o ESTADO que sobrou.
- *
- * Cinco defeitos medidos no PR #628 e consertados, cada um com o seu caso:
- *
- *  1. a IA seguia respondendo por cima de uma ligação em andamento;
- *  2. o evento `voice_call.ended` nascia `pending` e nenhum handler o
- *     consumia — `lib/event-log/drain.ts` filtra por tipos declarados, então a
- *     linha ficava pendurada para sempre com cara de trabalho na fila;
- *  3. o aviso de chamada perdida apontava `ref_kind='voice_call'`, que não
- *     existe em `REFERENCIAS_DE_AVISO`, e o corpo era `Motivo: user_ended`;
- *  4. a atividade na linha do tempo dizia "Sistema" mesmo havendo alguém na
- *     linha, e uma ligação atendida não quebrava o silêncio do negócio;
- *  5. `wacalls_paired_at is distinct from now()` nunca casa falso, então cada
- *     heartbeat reescrevia a sessão e logava "sessão pareada" de novo.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -43,10 +20,6 @@ const VOZ_CONTATO = "cccccccc-3333-4000-8000-0000000000f1";
 const VOZ_CONVERSA = "cccccccc-4444-4000-8000-0000000000f1";
 const VOZ_NEGOCIO = "cccccccc-6666-4000-8000-0000000000f1";
 const SESSAO_UPSTREAM = "wacalls-sessao-de-teste";
-// Duas formas, e a diferença é o defeito que este arquivo pegou: o WhatsApp
-// manda o peer em dígitos puros, e `contacts.phone_number` guarda E.164 com
-// '+' (constraint `contacts_phone_e164_format`). Uma fixture com a mesma forma
-// nos dois lados casaria por acidente e esconderia a ponte que não normaliza.
 const TELEFONE = "5511977770000";
 const TELEFONE_E164 = `+${TELEFONE}`;
 
@@ -214,9 +187,6 @@ describe("a IA se cala enquanto a ligação está de pé", () => {
   });
 
   it("desligar NÃO apaga o silêncio que outro dono pôs", async () => {
-    // Um atendente assume a conversa no meio da ligação. Ao desligar, a ponte
-    // devolveria a voz à IA numa conversa que uma pessoa tomou para si — o
-    // atropelo que o predicado do motivo existe para impedir.
     await pool.query(
       `update public.conversations
           set bot_silenced_until = 'infinity', last_handoff_reason = 'Atendente assumiu'
@@ -261,11 +231,6 @@ describe("a IA se cala enquanto a ligação está de pé", () => {
 describe("chamada perdida vira aviso com porta, e o motivo vira frase de gente", () => {
   const PERDIDA = "chamada-de-teste-3";
 
-  // O negócio volta a esfriar ANTES deste bloco, e não é zelo: o bloco anterior
-  // ("a IA se cala") ATENDE chamadas, e ligação atendida quebra o silêncio de
-  // propósito (0079). Sem este reset, o caso do silêncio abaixo mediria o estado
-  // que o vizinho deixou em vez do efeito da chamada perdida — passaria ou
-  // falharia pela ordem dos testes, que é o pior tipo de verde.
   beforeAll(async () => {
     await pool.query(
       `update public.crm_leads set last_activity_at = now() - interval '30 days' where id = $1`,
@@ -315,9 +280,6 @@ describe("chamada perdida vira aviso com porta, e o motivo vira frase de gente",
   });
 
   it("chamada perdida NÃO quebra o silêncio do negócio", async () => {
-    // 0079: telefone que tocou sem resposta é constatação de silêncio, não
-    // interação. Carimbar `last_activity_at` aqui esfriaria o Radar de Risco
-    // por um contato com quem ninguém falou.
     const lead = await um<{ velho: boolean }>(
       `select (last_activity_at < now() - interval '20 days') as velho
          from public.crm_leads where id = $1`,
@@ -396,9 +358,6 @@ describe("ligação atendida: dono, silêncio quebrado, evento consumido", () =>
         order by created_at desc limit 1`,
       [GOV_ORG],
     );
-    // `lib/event-log/drain.ts` só enxerga tipos com handler declarado. Nascendo
-    // `pending`, esta linha ficava para sempre com cara de trabalho na fila —
-    // e `event_log` não tem poda.
     expect(ev?.status).toBe("done");
   });
 

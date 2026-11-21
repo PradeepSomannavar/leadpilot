@@ -1,40 +1,3 @@
-/**
- * CUIDAR DA EQUIPE PELO CELULAR (ADR-0006, fase F4) — medido por geometria.
- *
- * O gestor abre no celular as telas de quem cuida do time: Equipe (membros e
- * convites), a aba Atendimento (plantão e horários), os pedidos de LGPD e as
- * etiquetas. Abaixo de `md` as tabelas viram cartão só com classes `max-md:`
- * (o DOM é o do computador), e as etiquetas, que eram uma `<table>` crua dentro
- * de um `Card` com `overflow-hidden`, perdiam Renomear, Juntar e Excluir pela
- * direita, sem barra de rolagem.
- *
- * ═══ Por que "o <main> não transborda" não basta ═════════════════════════════
- *
- * `components/ui/table.tsx` embrulha toda `<Table>` num `div.overflow-auto`: a
- * tabela larga rola DENTRO dele e nunca alarga o `<main>`. A régua do `<main>`
- * fica verde com ou sem cartão. Então cada cartão tem asserção própria: o
- * `thead` com `display: none`, o invólucro da tabela sem rolagem lateral e a
- * ação com `right <= 390`. As etiquetas não usam o primitivo; ali o que prova é
- * o «Excluir» dentro da tela — e esse caso falha sem o conserto, porque o
- * `Card` corta a tabela.
- *
- * ═══ O que esta spec NÃO cobre, de propósito ═════════════════════════════════
- *
- * A área de toque do interruptor de Disponibilidade (ele desenha 20px). Ela
- * depende do `Switch` com área expandida, que é outro PR da F4; aqui só se
- * prova que o interruptor fica dentro da tela. Também não prova o Safari do
- * iPhone: é Chromium de computador com `isMobile` + `hasTouch`, EMULADO.
- *
- * ═══ Dados ═══════════════════════════════════════════════════════════════════
- *
- * Os membros são os do seed de credenciais (admin, manager, agent, viewer,
- * dono). Pelo service role semeia-se, e apaga-se no fim: um convite pendente
- * cujo e-mail não saiu (o CI não tem Resend), um pedido de LGPD já concluído
- * com vencimento antigo (a lista ordena por vencimento, então ele abre a
- * primeira página) e um contato com uma etiqueta própria. Nada de WAHA.
- *
- * Um login (admin) num caso só: ver `e2e-dois-logins-nao-cabem-no-teto-padrao`.
- */
 import { mkdirSync } from "node:fs";
 import * as path from "node:path";
 
@@ -121,9 +84,6 @@ test.describe("cuidar da equipe pelo celular", () => {
     });
   });
 
-  // Nenhuma das três tem filho semeado (o contato não ganha conversa); mesmo
-  // assim a ordem é a de filho antes de pai. Cada delete confere o `error` E a
-  // linha devolvida: `.delete()` sem linha casada não dá erro, só apaga nada.
   test.afterAll(async () => {
     const falhas: string[] = [];
     for (const [tabela, id] of [
@@ -191,14 +151,6 @@ test.describe("cuidar da equipe pelo celular", () => {
     }
     const janela = dialogo.getByTestId("janela").first();
     await expect(janela).toBeVisible();
-    // Sem a borda direita da LINHA contra a do diálogo: a linha é um flex com a
-    // largura do pai, e a caixa dela não cresce quando os filhos transbordam —
-    // aquela asserção era verde sempre. Também sem a borda de cada campo contra
-    // a do diálogo: o respiro de 24px do diálogo engolia o estouro do 2º campo.
-    // Quem acusa é o scrollWidth da linha e a lixeira, o último filho, contra a
-    // borda da própria linha. Reprodução aproximada da linha (342px, Chrome 155
-    // headless, 2026-10-23): sem `min-w-0` a linha sobra 69px e a lixeira vai a
-    // 410px de 342; com o conserto, 0 e 342.
     const caixaDaJanela = await medir(janela);
     expect(await janela.evaluate((el) => el.scrollWidth - el.clientWidth), "a linha da janela estoura").toBeLessThanOrEqual(
       1,
@@ -207,13 +159,6 @@ test.describe("cuidar da equipe pelo celular", () => {
       (await medir(janela.getByRole("button", { name: "Remove window" }))).right,
       "a lixeira passa da borda da linha da janela",
     ).toBeLessThanOrEqual(caixaDaJanela.right + 1);
-    // NÃO se mede se o horário aparece inteiro DENTRO do campo. A sonda óbvia,
-    // `scrollWidth - clientWidth` no próprio `input[type="time"]`, é morta no
-    // Chromium: medido em 2026-10-23 (Chrome 155, headless), um campo de hora
-    // com 40px de largura e 16px de respiro de cada lado — corte certo — deu
-    // scrollWidth = clientWidth = 36, enquanto o controle, um `type="text"` do
-    // mesmo tamanho com texto comprido, deu 157 contra 36. O conteúdo do campo
-    // de hora mora no shadow DOM do navegador, fora do alcance da página.
     await page.screenshot({ path: path.join(EVIDENCIA, "03-editor-de-horario.png") });
     await dialogo.getByRole("button", { name: "Cancel" }).tap();
     await expect(dialogo).toBeHidden();
@@ -228,11 +173,6 @@ test.describe("cuidar da equipe pelo celular", () => {
     await esperarAlvoNaTela(pedido.getByRole("link", { name: "View" }), "LGPD: Ver");
     await page.screenshot({ path: path.join(EVIDENCIA, "04-lgpd.png"), fullPage: true });
 
-    // ── 5. Etiquetas: o bloqueio ───────────────────────────────────────────
-    // A tabela de 3 colunas precisa de ~294px (estimativa de leitura, não
-    // medida). Com o `p-6` sem prefixo da página, o Card ficava com 308px por
-    // dentro (390 − 2×16 do <main> − 2×24 da página − 2×1 da borda): ~14px de
-    // folga. Com `md:p-6`, 356px: ~62px.
     await page.goto(`/app/settings/tags?busca=${ETIQUETA}`);
     const etiqueta = page.locator("tbody tr").filter({ hasText: ETIQUETA });
     await expect(etiqueta).toBeVisible({ timeout: 30_000 });

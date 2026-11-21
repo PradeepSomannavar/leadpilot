@@ -8,18 +8,6 @@ import {
   precoDaInstalacao,
 } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
 
-/**
- * #3034 — o preço do catálogo da instalação, lido por um Postgres DE VERDADE.
- *
- * Os testes unitários do módulo usam um dublê de `pg.Pool` que não valida SQL:
- * nem a contagem de parâmetros, nem o nome das colunas, nem o tipo de
- * `unnest(... ) with ordinality`. Na triagem, a primeira versão passava `[ids,
- * provider]` para uma consulta que só referencia `$1` — o Postgres recusa o
- * bind ("bind message supplies 2 parameters, but prepared statement requires
- * 1"), o `catch` devolvia `null` e o custo seguia nulo em TODA chamada, com os
- * 134 testes do dublê verdes. Este arquivo é a camada que o dublê não alcança:
- * o SQL do módulo contra o schema do `baseline.sql` que o self-hoster aplica.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

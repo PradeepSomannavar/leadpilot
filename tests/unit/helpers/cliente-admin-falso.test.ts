@@ -1,13 +1,4 @@
 // @vitest-environment node
-/**
- * O PRÓPRIO CLIENTE ADMIN FALSO, MEDIDO (Spec 33, fatias R).
- *
- * `cliente-admin-falso.ts` é a régua que as rotas com token usam para provar que
- * o filtro de `organization_id` existe. Uma régua torta dá verde falso em toda
- * rota que a usa, então cada regra do dublê tem aqui um caso que a nomeia: se
- * alguém afrouxar uma delas, o vermelho aparece neste arquivo e não, muito
- * depois, em produção.
- */
 import { describe, expect, it } from "vitest";
 
 import {

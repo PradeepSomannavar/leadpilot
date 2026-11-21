@@ -1,29 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * #3315 — a INGESTÃO do canal emite `contact.phone_added` quando a ficha que
- * estava SEM número ganha um.
- *
- * Dois caminhos deste arquivo preenchem o telefone de uma ficha vazia, os dois
- * com `.is("phone_number", null)` no UPDATE, e nenhum dos dois avisava:
- *
- *   A. a conversa JÁ EXISTE (a thread identifica a pessoa) e o payload traz o
- *      número — `ingestZernioInbound`, ramo de `conversaPelaThread`;
- *   B. o contato é resolvido pelo upsert (`fn_upsert_wa_contact`) e o UPDATE em
- *      TypeScript completa o que a RPC não preencheu.
- *
- * O que este arquivo prende, e por quê:
- *
- *   1. EMITE UMA VEZ por caminho, com o contato certo e o número canônico.
- *   2. NÃO emite quando a ficha JÁ tinha número — é o outro lado da transição, e
- *      sem ele um evento disparado a cada mensagem passaria no teste do lado A.
- *      O dublê precisa MORDER o filtro para medir isso: um fake que trata
- *      `.is()` como no-op devolve linha afetada nos dois casos (a lição que o
- *      arquivo vizinho `channel-ingest-zernio.test.ts` registra).
- *   3. Emite DEPOIS da gravação — a regra que o gatilho dispara lê a ficha para
- *      decidir, e `checarGuardasDeContato` mata com `no_phone` quem chega vazio.
- */
-
 const ops: { tabela: string; op: string; payload?: unknown }[] = [];
 /** A ORDEM global das escritas: o UPDATE de contacts e o emit caem aqui. */
 let ordem: string[];
@@ -56,9 +32,6 @@ function chain(tabela: string, op: string, payload?: unknown): Record<string, un
         if (prop === "then") {
           return (ok: (v: unknown) => unknown) => {
             if (tabela === "contacts" && op === "update") {
-              // Aplica os filtros contra a FICHA: `is("phone_number", null)` só
-              // casa linha se ela estiver VAZIA. Sem isto o dublê diria "emitiu"
-              // também para a ficha que já tinha número.
               const casou = filtros.every(([chave, valor]) => {
                 const [tipo, coluna] = chave.split(":");
                 if (coluna === "phone_number") {
@@ -207,9 +180,6 @@ describe("ingestão — contato resolvido pelo upsert (`fn_upsert_wa_contact`)",
   });
 
   it("ficha que já tem número NÃO emite — é o caso da RPC que preencheu (SQL)", async () => {
-    // Quando quem preenche é o `emit_event` de dentro da RPC, este UPDATE não
-    // casa linha nenhuma (`is("phone_number", null)`) e o evento NÃO sai em
-    // dobro: cada caminho emite só na transição.
     ficha = { id: "contact-2", phone_number: canonicalPhoneBR(TELEFONE) };
     await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
     expect(ganhos()).toHaveLength(0);

@@ -3,13 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { numeroTemContaNoWhatsapp } from "./resolve-contact-whatsapp-id";
 import type { WahaClient } from "./client";
 
-/**
- * `numeroTemContaNoWhatsapp` — a pergunta "este número tem WhatsApp?" que a
- * prospecção faz antes de abordar (`lib/prospecting/whatsapp.ts`, pelo
- * `numeroTemConta` do adapter). A terceira resposta é a que importa: falha
- * de transporte é `null`, NUNCA `false` — senão o servidor piscando descartaria
- * empresas que têm WhatsApp.
- */
 const cliente = (impl: (s: string, p: string) => Promise<{ numberExists: boolean }>) =>
   ({ checkContactExists: vi.fn(impl) }) as unknown as WahaClient & {
     checkContactExists: ReturnType<typeof vi.fn>;

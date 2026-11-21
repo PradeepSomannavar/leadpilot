@@ -4,22 +4,6 @@ import { getAdapter } from "@/lib/channels";
 import { resolveMetaCreds } from "@/lib/channels/meta/credentials";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * O adapter resolve a credencial POR SESSÃO (banco) com o env como fallback. Sem
- * mockar o admin client, o `fetch` stubado captura a query do Supabase em vez da
- * chamada à Graph API — foi assim que estes testes vermelharam quando a resolução
- * por sessão entrou, e o vermelho foi correto.
- */
-/**
- * O estado do "banco" que a resolução por sessão enxerga.
- *
- * - `token`   → instalação de uma organização só (quem conectou pela tela);
- * - `porOrg`  → busca filtrada por organização (#236): a chave é
- *               `organization_id|phone_number_id`, e cada tenant tem o SEU
- *               cifrado e o SEU token;
- * - `erro`    → falha de consulta (PGRST116 etc.);
- * - `decifravel: false` → a decifra devolve null (GUC da chave ausente).
- */
 const sessaoNoBanco: {
   token: string | null;
   porOrg: Record<string, { cifrado: string; token: string }> | null;
@@ -27,15 +11,6 @@ const sessaoNoBanco: {
   decifravel: boolean;
 } = { token: null, porOrg: null, erro: null, decifravel: true };
 
-/**
- * Cadeia ENCADEÁVEL, não de um nível só.
- *
- * A resolução por sessão filtra `organization_id` E o identificador E
- * `archived_at is null` (issue #236 / migration 0165), então um stub em que
- * `eq()` já devolve `maybeSingle` deixa de casar com o código real — e um mock
- * que não casa com o código testa o mock. Aqui qualquer combinação de
- * `.eq()/.is()` volta para o mesmo objeto e o terminal é `maybeSingle`.
- */
 function cadeia(filtros: Record<string, unknown>): Record<string, unknown> {
   const alvo: Record<string, unknown> = {
     maybeSingle: async () => {
@@ -83,10 +58,6 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const a = () => getAdapter("meta_cloud");
 
-/**
- * A organização atravessa o seam de canal desde a issue #236: `sessionRef` é
- * identificador do PROVIDER e não identifica linha sozinho.
- */
 const ORG = "00000000-0000-4000-8000-000000000236";
 
 /** O número do `.env` de `configurar()`: a reserva do env só vale para ele. */
@@ -95,9 +66,6 @@ const NUMERO_DO_ENV = "1103328999528818";
 function configurar() {
   vi.stubEnv("META_PHONE_NUMBER_ID", "1103328999528818");
   vi.stubEnv("META_SYSTEM_USER_TOKEN", "tok");
-  // Versão DIFERENTE do default de propósito: com o mesmo número do default, o
-  // teste passaria mesmo se o adapter ignorasse a variável e falasse a versão
-  // do código — era o que acontecia antes de a versão ter um lugar só.
   vi.stubEnv("META_GRAPH_VERSION", "v19.0");
 }
 
@@ -143,10 +111,6 @@ describe("adapter meta_cloud — endereçamento", () => {
 
 describe("adapter meta_cloud — configuração", () => {
   it("isConfigured é SEMPRE true — a credencial pode viver na sessão, e isto é síncrono", () => {
-    // O contrato anterior ("sem env → false") travava em `queued` toda
-    // instalação que conectou o número pela TELA: o pre-check respondia "não
-    // configurado" para um canal conectado e funcionando (issue #674). Quem
-    // decide é o `send`, que consulta o banco — o mesmo desenho do zernio.
     vi.stubEnv("META_PHONE_NUMBER_ID", "");
     vi.stubEnv("META_SYSTEM_USER_TOKEN", "");
     expect(a().isConfigured()).toBe(true);
@@ -155,9 +119,6 @@ describe("adapter meta_cloud — configuração", () => {
   });
 
   it("sem credencial NENHUMA o envio LANÇA meta_not_configured — e nada vai à rede", async () => {
-    // `{externalId: null}` faria o handler gravar `sent` sem id — "enviado"
-    // para algo que nunca saiu. O prefixo é o que o handler traduz para
-    // `queued` com motivo.
     vi.stubEnv("META_PHONE_NUMBER_ID", "");
     vi.stubEnv("META_SYSTEM_USER_TOKEN", "");
     const spy = vi.fn();
@@ -348,9 +309,6 @@ describe("credencial por sessão — o que destrava multi-tenant", () => {
   });
 
   it("sem token numa sessão de OUTRO número, a reserva do env não vale: meta_not_configured", async () => {
-    // O env traz o phoneNumberId DELE. Devolvê-lo aqui faria esta sessão falar
-    // pelo número e pelo token do `.env`. Para ver morder: volte `resolveMetaCreds`
-    // a `?? metaCredsFromEnv()`.
     configurar();
     sessaoNoBanco.token = null;
     const spy = vi.fn();

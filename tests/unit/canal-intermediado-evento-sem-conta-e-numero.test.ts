@@ -6,22 +6,6 @@ import type * as EntradaAceita from "@/lib/channels/entrada-aceita";
 import type * as Credenciais from "@/lib/channels/zernio/credentials";
 import type * as Saude from "@/lib/channels/health";
 
-/**
- * A ROTA do webhook do canal intermediado, ponta a ponta: o que entra e o que
- * muda o canal.
- *
- * O webhook do provedor é por espaço de trabalho, não por número. As regras
- * medidas aqui:
- *
- *   - evento com conta de outro número não é ingerido;
- *   - evento de mensagem SEM conta não é ingerido (o provedor documenta que
- *     `message.*` sempre traz a conta — ausência é anomalia);
- *   - `whatsapp.number.*` só muda o canal quando `number.phoneNumber` é o
- *     número desta sessão; sem número para comparar, fica só no arquivo.
- *
- * Cada caso negativo tem o seu controle positivo (mesmo corpo, conta/número
- * certo), para que "não ingeriu" não seja só "o dublê não sabe ingerir".
- */
 const SEGREDO = "segredo-da-sessao-longo-o-bastante";
 const CONTA_DA_SESSAO = "acc_sintetica_desta_sessao";
 const OUTRA_CONTA = "acc_sintetica_de_outro_numero";
@@ -100,10 +84,6 @@ vi.mock("@/lib/channels/health", async (orig) => ({
     return "aberto";
   }),
 }));
-// A mensagem nova responde antes de processar (`_entrada-do-canal.ts`): a
-// marca de aceita no arquivo é dublada, e o que a rota agenda no `after()` é
-// guardado aqui e rodado por `entregar` — o que se mede é a guarda de conta,
-// não o momento da ingestão (esse tem o seu arquivo).
 const depois = vi.hoisted(() => ({ tarefas: [] as Array<() => Promise<unknown>> }));
 vi.mock("next/server", async (orig) => ({
   ...(await orig<typeof NextServer>()),

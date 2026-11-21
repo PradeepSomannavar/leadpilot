@@ -2,20 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-/**
- * O PRODUTOR sempre entrega a chave — mesmo quando não há decisão nenhuma.
- *
- * `last_human_decision` é opcional no tipo por causa do hook que congela
- * `tests/invariants/**` (um campo obrigatório obrigaria a editar o fixture de
- * um invariante existente). A garantia que interessa, porém, não é o fixture
- * declarar o campo: é `getLeadContext` nunca esquecer de preenchê-lo. Se
- * esquecer, o turno segue cego e o agente repropõe o que o humano acabou de
- * negar — o defeito que o bloco 4.5 existe para matar.
- *
- * Por isso o teste assere a presença da CHAVE (`in`), não a verdade do valor:
- * `undefined` e `null` significam coisas diferentes aqui. `null` é "ninguém
- * decidiu"; ausente é "esqueceram de olhar".
- */
 interface Chamada {
   sql: string;
   params: unknown[];

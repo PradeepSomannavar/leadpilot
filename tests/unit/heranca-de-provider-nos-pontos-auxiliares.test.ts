@@ -1,39 +1,3 @@
-/**
- * O PONTO AUXILIAR HERDA O PROVIDER **E** O MODELO — ou não herda nada.
- *
- * ## O defeito, medido em produção (VPS HostGator, 2026-08-25)
- *
- * Organização com `settings.llm = {provider: 'anthropic', default_model:
- * 'claude-sonnet-4-5'}` e um agente publicado em OpenAI (`gpt-5.6-luna`). Toda
- * mensagem de WhatsApp morria assim, e o cliente nunca recebia resposta:
- *
- *     llm: chamada falhou
- *       purpose: stage_classifier   provider: openai
- *       model: claude-sonnet-4-5    origem_da_escolha: padrao_da_organizacao
- *       error: The requested model 'claude-sonnet-4-5' does not exist. (400)
- *
- * Provider de um lugar, modelo de outro. É a forma EXATA do PR #151, que
- * `aux-model-args.ts` existe para impedir — reintroduzida um degrau abaixo,
- * pelo resolvedor de precedência:
- *
- *  - `runModelCall` resolve a config da org JÁ COM o override do agente, então
- *    `padraoDaOrganizacao.provider` deixa de ser o padrão da organização e
- *    passa a ser o provider do agente;
- *  - `decidirParaOSeam` zera `modeloDeAmbiente` quando há override, apostando
- *    que o modelo viaja em `agentePublicado.model`;
- *  - mas `decidirBinding` só consome `agentePublicado` nos DOIS pontos que SÃO
- *    o agente (`agent_turn`, `operator_turn`). Nos auxiliares ele é ignorado.
- *
- * Resultado: o modelo do agente é descartado, o provider dele sobrevive, e o
- * ponto auxiliar sai com o modelo do padrão da org no endpoint do agente.
- *
- * ## Por que estes testes e não outros
- *
- * `pontos-de-ia-resolver.test.ts` já guarda a herança para `agent_turn`. O
- * buraco era a recíproca — o mesmo agente num ponto que NÃO é o agente — e é
- * ela que este arquivo fixa, nos dois níveis: a decisão pura e o argumento que
- * chega à FÁBRICA de modelo (onde a escolha vira chamada de verdade).
- */
 import { describe, expect, it, vi } from "vitest";
 import ts from "typescript";
 
@@ -65,12 +29,6 @@ const entrada = (over: Partial<EntradaDaDecisao> = {}): EntradaDaDecisao => ({
   ...over,
 });
 
-/**
- * Os pontos que recebem `llmOverride` do agente publicado em runtime
- * (`argsAux` em `inbound-turn.ts`) mais o `checkpoint`, que passa o mesmo par
- * direto. Se um ponto entrar ou sair dessa lista no motor, este array é o lugar
- * onde a mudança precisa aparecer.
- */
 const PONTOS_AUXILIARES = [
   "stage_classifier",
   "jailbreak_detect",
@@ -81,9 +39,6 @@ const PONTOS_AUXILIARES = [
   "draft_suggestion",
   "automation_ai_message",
   "prospecting_agent_setup_chat",
-  // 0281 — `lib/agent-engine/agent/conversa-do-caso.ts`, o único call site que
-  // não vem de `argsAux`: ele monta o par por conta própria a partir da persona
-  // do caso, e por isso entra aqui no mesmo commit em que entra no resolver.
   "case_chat",
 ] as const;
 
@@ -131,9 +86,6 @@ describe("o ponto auxiliar não cruza provider de um com modelo de outro", () =>
   });
 
   it("a variável de ambiente continua vencendo a herança do agente", () => {
-    // `aux-model-args.ts` só empresta o modelo do agente quando o knob está
-    // VAZIO — knob preenchido é escolha consciente do operador. O resolvedor
-    // precisa respeitar a mesma ordem, senão as duas metades da regra brigam.
     const d = decidirBinding(
       entrada({ agentePublicado: agente(), modeloDeAmbiente: "claude-haiku-4-5" }),
     );
@@ -143,10 +95,6 @@ describe("o ponto auxiliar não cruza provider de um com modelo de outro", () =>
   });
 });
 
-/**
- * O nível de baixo: a decisão pura pode estar certa e o seam ainda instanciar
- * outro modelo. O ponto de verdade é o argumento que chega à fábrica.
- */
 function poolFalso() {
   const query = vi.fn(async (sql: string) => {
     if (sql.includes("settings->'llm'")) {
@@ -209,20 +157,6 @@ describe("o seam instancia o modelo do agente, não o do padrão da org", () => 
   });
 });
 
-/**
- * A GUARDA DE CLASSE — para o próximo call site não repetir o mesmo erro.
- *
- * Consertar as instâncias que existem hoje não impede a de amanhã: `operator_turn`
- * ficou três frentes inteiras mandando o modelo do agente para o endpoint da
- * organização porque nenhum teste perguntava se ELE também passava o par junto.
- * Esta varredura pergunta, do código, em todo call site de uma vez.
- *
- * O eixo é o objeto literal passado a `runModelCall`: se ele empresta o modelo
- * do agente publicado (`model: agentConfig.…` / `agent.…`), tem de emprestar
- * `llmOverride` no MESMO objeto. Ler o objeto balanceado, e não o arquivo,
- * é o que separa `compaction` (empresta) de `flush` (não empresta) — os dois
- * moram em `compaction.ts`.
- */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -254,12 +188,6 @@ function arquivosDoMotor(dir: string): string[] {
   });
 }
 
-/**
- * O ponto herda do ROTEADOR de intenção, não do agente publicado — o provider
- * vem de `router.classifierProvider`. Ele passa no eixo do PR #151 (modelo e
- * provider juntos) e por isso está fora de `PONTOS_QUE_HERDAM_DO_AGENTE`, que
- * é o que a TELA usa para dizer de quem herdou.
- */
 const HERDAM_DE_OUTRA_FONTE = new Set(["intent_router"]);
 
 describe("nenhum call site empresta o modelo do agente sem o provider dele", () => {
@@ -310,9 +238,6 @@ describe("nenhum call site empresta o modelo do agente sem o provider dele", () 
   });
 
   it("todo ponto que recebe llmOverride está declarado, ou é herança de outra fonte", () => {
-    // O outro sentido: a lista que a TELA lê não pode ficar para trás de um
-    // call site novo, senão o painel volta a anunciar o padrão da organização
-    // num ponto que em runtime usa o modelo do agente.
     const naoDeclarados: string[] = [];
     for (const [purpose, ocorrencias] of objetosPorPurpose) {
       if (!ocorrencias.some(({ objeto }) => objeto.includes("llmOverride"))) continue;
@@ -339,9 +264,6 @@ describe("nenhum call site empresta o modelo do agente sem o provider dele", () 
   });
 
   it("o ponto do agente com escolha no painel recebe o par do agente — senão 'sem escolha' não seria a versão publicada", () => {
-    // Sem `llmOverride` no call site, o resolvedor não teria versão publicada
-    // para devolver quando o painel está vazio, e o follow-up cairia no padrão
-    // da organização — trocando de modelo sem ninguém ter escolhido nada.
     const semOPar = [...PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL].filter(
       (p) => !(objetosPorPurpose.get(p) ?? []).some(({ objeto }) => objeto.includes("llmOverride")),
     );

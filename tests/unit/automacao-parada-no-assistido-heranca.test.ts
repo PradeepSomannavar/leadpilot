@@ -12,19 +12,6 @@ import { CABECALHO_DO_ASSISTIDO } from "@/lib/automation/parada-no-assistido";
 import type { ActionCtx } from "@/lib/automation/types";
 import { ORG_ID, PIPE, etapa, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
 
-/**
- * Doc 301 = B (#4319), achados 2 e a do cético: a regra A que só MOVE o card
- * (não é segurada) rodou por causa da IA no assistido. O que ela escreve leva a
- * mesma marca, pelos dois canais por onde a marca chega a quem fala com o cliente:
- *
- *   - o metadata do `lead.stage_changed` que o handler emite (o gatilho de
- *     follow-up por etapa lê dali);
- *   - o cabeçalho da escrita em `crm_leads`, que o gatilho do banco lê em
- *     `request.headers` para marcar `lead.won`/`lead.lost` (migration 9337).
- *
- * O controle é o mesmo evento sem a marca: nenhum dos dois aparece.
- */
-
 const ORIGEM = etapa({ id: "novo", name: "New lead", position: 1000 });
 const GANHO = etapa({ id: "ganho", name: "Won", position: 3000, is_won: true });
 

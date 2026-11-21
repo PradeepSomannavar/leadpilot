@@ -5,28 +5,6 @@ import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { avisoDeEventoMorto, IA_QUE_NAO_RESPONDEU, TITULO_GENERICO } from "@/lib/event-log/aviso-de-evento-morto";
 
-/**
- * O AVISO "A IA DEIXOU DE RESPONDER" NÃO SOME ATRÁS DE OUTRO `event_dead` ABERTO.
- *
- * Os dois drenos que desistem de evento abrem o mesmo `kind`. Com o dedupe do
- * dreno do agent-engine só por `kind`, um aviso de mídia aberto na organização
- * engolia a morte do despacho da IA — medido: com um `event_dead` de mídia
- * aberto, três despachos mortos não abriam nada. É o aviso que diz que um
- * cliente ficou sem resposta, e ele nunca chegava à Central.
- *
- * O conserto é o dedupe `kind_e_titulo` (`insertInboxItem`): a IA que deixou de
- * responder é uma família própria, com no máximo um aviso aberto. SQL não se
- * prova com dublê, então este arquivo mede contra Postgres, pelo ponto de uso
- * (`drainTick`), com uma falha real — o `contact_id` do payload não existe, e o
- * `insert` em `job_queue` estoura na FK.
- *
- * Duas direções, e o que cada sabotagem derruba (medido):
- *   1. o aviso de outra família aberto não cala o da IA — com o dedupe de volta
- *      a `kind`, abre ZERO avisos da IA;
- *   2. mil mortes da IA seguem sendo UM aviso da IA — com `kind_e_titulo` sem
- *      deduplicar, abrem 1003 (e o caso 1 também cai: 3 em vez de 1).
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -96,10 +74,6 @@ async function montarOrganizacao(): Promise<Cenario> {
   return { session, conv };
 }
 
-/**
- * O `event_dead` de mídia exatamente como `lib/event-log/drain.ts` o grava:
- * mesmo texto (`avisoDeEventoMorto` sem `efeito`), `critical`, sem referência.
- */
 async function avisoDeMidiaAberto(): Promise<void> {
   const { title, body } = avisoDeEventoMorto({
     eventType: "media.derive_requested",

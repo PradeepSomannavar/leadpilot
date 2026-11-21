@@ -1,37 +1,3 @@
-/**
- * REENVIAR O LINK É UMA AÇÃO PRÓPRIA, E O `deliver` CONTINUA PROTEGIDO.
- *
- * ## O que este arquivo guarda
- *
- * O `return false` de `fn_meet_action` em estado `sent` não é uma limitação: é
- * a proteção contra clique duplo. O reenvio explícito existe porque quem já
- * enviou e precisa enviar de novo não tinha caminho pelo produto — mas ele NÃO
- * pode ser obtido afrouxando o `deliver`, senão ganha-se o reenvio e perde-se a
- * proteção no mesmo movimento. Envio em dobro para cliente é pior que
- * não-envio.
- *
- * Três asserções, e cada uma cobre um jeito diferente de o conserto virar
- * defeito:
- *
- *   1. `deliver` em estado `sent` continua devolvendo `false` — se alguém
- *      "simplificar" removendo o `p_action='deliver' and`, este caso vermelha;
- *   2. `resend` no mesmo estado PASSA, e supersede o que estava na fila em vez
- *      de somar uma segunda entrega;
- *   3. `resend` NÃO é porta lateral: os gates de papel e de MFA que valem para
- *      o `deliver` valem para ele — ação nova é o lugar clássico onde uma
- *      guarda fica para trás.
- *
- * ## O que ele NÃO prova
- *
- * Nada do lado da tela (a confirmação antes do reenvio está em
- * `tests/unit/agenda-meet-ui.test.tsx` e na spec de e2e), e nada sobre o texto
- * que chega ao cliente — o reenvio manda a mesma frase do primeiro envio, de
- * propósito.
- *
- * Recorte do PR #803, de @paulolimajr77 — o invariante é acréscimo da triagem:
- * o PR trouxe a capacidade e os testes de tela, e nenhum caso exercitava a
- * função no Postgres.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -151,10 +117,6 @@ it("⛔ `resend` no mesmo estado PASSA, e SUPERSEDE em vez de somar uma segunda 
   expect(
     await comoUsuario(GOV_AGENT_A, [f.org, f.id, f.revisao, f.pedido, "deliver", conversa]),
   ).toBe(true);
-  // Com o link pronto, o gatilho do enfileirador já põe a entrega na fila: o
-  // estado imediato é `queued`, não `waiting_for_link`. Eu tinha escrito
-  // `waiting_for_link` aqui e o Postgres me corrigiu — fica registrado porque a
-  // diferença é o que este caso mede.
   const antes = await entrega(f.id);
   expect(antes.state).toBe("queued");
   const jobAntes = (
@@ -183,9 +145,6 @@ it("⛔ `resend` no mesmo estado PASSA, e SUPERSEDE em vez de somar uma segunda 
   expect(depois.generation).not.toBe(antes.generation);
   expect(jobDepois).toBeTruthy();
   expect(jobDepois).not.toBe(jobAntes);
-  // E o job anterior não fica vivo na fila esperando a vez: quem reenvia
-  // substitui, não soma. Duas entregas pendentes para o mesmo compromisso
-  // seriam duas mensagens ao cliente.
   const anterior = (
     await pool.query("select status,last_error from job_queue where id=$1", [jobAntes])
   ).rows[0];

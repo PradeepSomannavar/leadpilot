@@ -1,19 +1,3 @@
-/**
- * O CONTRATO DA ROTA DE VOCABULÁRIO DE ETIQUETAS — executado, não lido.
- *
- * `tests/unit/tags-vocabulario.test.ts` vigia TEXTO-FONTE: os 12 casos leem o
- * `.sql`, o `route.ts` e o `catalogo.ts` com regex e conferem que certas strings
- * existem e em que ordem aparecem. Nenhum deles executa a rota, o schema ou a
- * tela — todo o COMPORTAMENTO mora no arquivo de invariante, que só roda sob
- * Docker (`pnpm test:db`).
- *
- * A medida da assimetria, feita na triagem: apagar
- * `and c.organization_id = p_org` do laço de contatos da migration 0264 — o
- * vazamento entre inquilinos clássico — deixa `tags-vocabulario.test.ts` com
- * 12 passed, ZERO vermelhos, porque nenhum dos 12 lê esse predicado. O que este
- * arquivo fecha é a parte que não precisa de banco nenhum: as bordas do schema
- * que a rota usa para recusar antes de chamar a função.
- */
 import { describe, expect, it } from "vitest";
 
 import { vocabularioDeTagsSchema } from "@/lib/schemas/tags";

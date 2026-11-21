@@ -6,17 +6,6 @@ import {
   uuid, valor, vincular,
 } from "./cobranca-helpers";
 
-/**
- * A SUSPENSÃO POR COBRANÇA E A SAÍDA DELA (migration 0583; spec §3.1, §7h).
- *   - org ativa SEM assinatura é isenta: pedido de cobrança → `org_isenta`;
- *   - reativar zera o último aviso da régua (passo 7);
- *   - reativar conta, no aviso da Central e no evento, o que a suspensão parou
- *     sem avisar ninguém (acabamento 22 da PR 1): o agendamento de disparo único
- *     que o scheduler desligou e o passo de follow-up falhado sem `turn_discarded`;
- *   - desligar a chave libera toda org suspensa por cobrança, pela MESMA porta
- *     de reativação, e não toca a administrativa.
- */
-
 const P = "c0b00007-0000-4000-8000";
 const ISENTA = uuid(P, 1);
 const PAGANTE = uuid(P, 2);

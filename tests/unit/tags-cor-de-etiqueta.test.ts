@@ -1,24 +1,3 @@
-/**
- * A PALETA E A LEITURA DA COR — medido, não escolhido a olho (issue #1271).
- *
- * ─── Por que este arquivo existe ────────────────────────────────────────────
- *
- * Três coisas aqui quebram em silêncio se ninguém medir:
- *
- *  1. **A paleta pode perder separação.** Trocar um tom por outro "mais bonito"
- *     não quebra nada visível para quem enxerga todas as cores e deixa duas
- *     etiquetas indistinguíveis para quem tem dicromacia — ~8% dos homens. A
- *     régua já existia no repo (`lib/branding/contraste.ts`), escrita para a cor
- *     da marca; esta fatia a aplica à paleta de etiquetas, e o caso abaixo é o
- *     que reprova quando alguém mexer nela.
- *  2. **O nome do tom pode se descolar da paleta.** A fileira da tela renderiza
- *     `PALETA_DE_ETIQUETAS` e rotula com `NOME_DO_TOM`; acrescentar um tom à
- *     lista sem o nome deixa um círculo mudo (o `?? tom` cobre a tela, e o nome
- *     vai embora sem ninguém ver).
- *  3. **A leitura pode divergir da escrita.** `settings.tags` é JSON editável à
- *     mão: a leitura precisa tolerar o que estiver lá (string, cor em caixa
- *     alta, forma curta) sem quebrar a tela inteira por causa de decoração.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -58,9 +37,6 @@ describe("a paleta de etiquetas", () => {
   });
 
   it("⭐ o pior par continua separável — a olho nu E sob dicromacia", () => {
-    // Escolher oito tons a olho reprova: a primeira tentativa desta fatia tinha
-    // dois vermelhos (#e54d2e e #c62a2f) separáveis sob deuteranopia e iguais
-    // para todo mundo — e verde × magenta a ΔE 0,019, três vezes abaixo do piso.
     let piorDicromacia = Infinity;
     let piorNormal = Infinity;
     for (let i = 0; i < PALETA_DE_ETIQUETAS.length; i++) {
@@ -79,9 +55,6 @@ describe("a paleta de etiquetas", () => {
   });
 
   it("todo tom aceita o texto que `melhorFrenteSobre` escolhe (WCAG AA)", () => {
-    // A cor do texto NUNCA é escolha de quem configura a etiqueta: se um tom
-    // entrar com contraste abaixo de 4,5 o chip sai ilegível e quem paga é quem
-    // atende.
     for (const tom of PALETA_DE_ETIQUETAS) {
       expect(razaoDeContraste(melhorFrenteSobre(tom), tom), tom).toBeGreaterThanOrEqual(4.5);
     }

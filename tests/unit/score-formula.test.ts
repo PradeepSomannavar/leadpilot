@@ -18,9 +18,6 @@ function sinais(over: Partial<SinaisDoLead> = {}): SinaisDoLead {
 
 describe("fórmula do score", () => {
   it("lead sem conteúdo NÃO ganha score — e o que falta é dito", () => {
-    // O cenário 17. Um lead criado à mão há cinco minutos tem estágio e tem
-    // recência, e não tem nada a dizer sobre fechar. Se vitalidade contasse
-    // para o mínimo, todo lead novo nasceria com um número.
     const r = calculaScore(sinais({ risco: "em_dia" }));
     expect(r.score).toBeNull();
     expect(r.semSinal).toBe("sem_conteudo");
@@ -35,9 +32,6 @@ describe("fórmula do score", () => {
   });
 
   it("conteúdo sem lastro citável também é recusa", () => {
-    // Sem o checkpoint, a razão viraria adjetivo e a evidência ficaria vazia —
-    // a constraint recusaria o INSERT. Melhor recusar aqui, com motivo legível.
-    // Dois sinais de propósito: com um, a recusa viria antes, pelo mínimo.
     const r = calculaScore(
       sinais({ commitments: ["fecha semana que vem", "assina hoje"], checkpointId: null }),
     );
@@ -84,9 +78,6 @@ describe("fórmula do score", () => {
   });
 
   it("a evidência aponta para o checkpoint DENTRO do fator, não numa lista à parte", () => {
-    // Fonte única (0077): manter um array de ids ao lado dos fatores criaria
-    // duas listas que podem discordar — e discordar sem sintoma, porque as duas
-    // passariam na constraint.
     const r = calculaScore(sinais({ commitments: ["ok", "beleza"], checkpointId: "ck-42" }));
     const comAncora = (r.evidence.factors ?? []).filter((f) => f.ancora);
     expect(comAncora.length).toBeGreaterThan(0);
@@ -117,9 +108,6 @@ describe("fórmula do score", () => {
   });
 
   it("a faixa devolvida é sempre GRAVÁVEL — a fórmula não pode brigar com o CHECK", () => {
-    // A mesma varredura do invariante, aqui na origem: se a fórmula produzisse
-    // um par (score, faixa) fora dos limites, o worker escreveria e o banco
-    // recusaria — erro em produção, no lead que oscila.
     const anteriores = [null, "frio", "morno", "quente"] as const;
     for (const risco of ["em_dia", "em_voo", "em_risco", "critico"] as const) {
       for (let n = 0; n <= 5; n++) {
@@ -154,16 +142,6 @@ describe("fórmula do score", () => {
 });
 
 describe("a razão é DERIVADA do cálculo, e isso é verificável", () => {
-  /**
-   * A C1 exige `reason` derivado, e o @Assistente notou que olhando o RESULTADO
-   * uma frase gerada é indistinguível de uma derivada. Este teste desfaz o
-   * empate: ele RECONSTRÓI o score a partir da frase.
-   *
-   * Se a frase citar parcela que não entrou na conta, ou omitir uma que entrou,
-   * ou trouxer número diferente do que somou, a reconstrução não fecha. Uma
-   * frase gerada por modelo passaria no olho e falharia aqui — que é
-   * exatamente a distinção que a lei precisa.
-   */
   function somaDaFrase(reason: string): number {
     // As parcelas são escritas como "+12 ..." / "−8 ..." (menos tipográfico).
     const parcelas = [...reason.matchAll(/([+−])(\d+)/g)];
@@ -188,14 +166,6 @@ describe("a razão é DERIVADA do cálculo, e isso é verificável", () => {
       sinais({ commitments: ["a", "b"], risco: "em_dia" }),
       sinais({ objections: ["x", "y"], risco: "em_risco" }),
       sinais({ commitments: ["a", "b"], objections: ["x"], qualification: { n: "1" }, risco: "em_risco" }),
-      // ⚠️ ERA `qualification` SOZINHA aqui, e o caso afirmava um score que o
-      // BANCO NUNCA ACEITOU: sem compromisso nem objeção, nenhum fator recebe
-      // âncora, e `crm_lead_scores_needs_reason` exige
-      // `evidence @? '$.factors[*].ancora'`. A função devolvia 60 e o INSERT
-      // do escritor real estourava 23514 — medido pelo caminho de produção no
-      // invariante `score-escritor-real-satisfaz-a-constraint`. O teste provava
-      // a FUNÇÃO e afirmava o SISTEMA. A recusa desse cenário está fixada no
-      // caso próprio mais abaixo.
       sinais({ objections: ["x"], qualification: { a: "1", b: "2" }, risco: "em_voo" }),
     ];
     for (const caso of casos) {
@@ -237,9 +207,6 @@ describe("os quatro deltas do contrato", () => {
     expect(um.score).toBeNull();
     expect(um.semSinal).toBe("sem_conteudo");
 
-    // DOIS sinais que o sistema INTEIRO aceita: o de compromisso carrega a
-    // âncora que a constraint exige. Antes este par era `need` + `budget`, e o
-    // score que ele produzia morria no INSERT (ver o caso da recusa abaixo).
     const dois = calculaScore(
       sinais({ commitments: ["ligar terça"], qualification: { need: "automatizar" } }),
     );
@@ -247,19 +214,6 @@ describe("os quatro deltas do contrato", () => {
   });
 
   it("só qualificação recusa com motivo, em vez de produzir score que o banco rejeita", () => {
-    // ═══ O defeito que este caso prende (CRMV5W) ═══
-    //
-    // Só os fatores de COMPROMISSO e OBJEÇÃO recebem âncora; qualificação e
-    // recência nascem sem ela — a recência de propósito ("é a AUSÊNCIA de
-    // pontos"). Um negócio cujo conteúdo é apenas BANT passava nas duas
-    // recusas, produzia score, e o escritor real estourava `23514` ao gravar:
-    // o lead ficava SEM SCORE NENHUM, com a tela vazia e a causa só no log do
-    // worker. Medido pelo caminho de produção, não por leitura.
-    //
-    // A promessa já estava escrita no cabeçalho de `calculaScore` — "melhor
-    // recusar aqui, com motivo legível, do que descobrir no INSERT". A
-    // verificação é que parava no checkpoint existir, e não em algum fator
-    // USAR a âncora dele.
     const r = calculaScore(sinais({ qualification: { need: "sim", budget: "10k", authority: "dono" } }));
     expect(r.score, "produziu score sem nenhum fator ancorado — o banco recusa esta linha").toBeNull();
     expect(r.semSinal).toBe("sem_lastro_citavel");

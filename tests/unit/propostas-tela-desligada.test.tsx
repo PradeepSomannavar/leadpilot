@@ -1,10 +1,3 @@
-/**
- * Com a capacidade "Propostas" desligada, as telas de `/app/proposals` não
- * existem para a organização: o layout chama `notFound()` antes de renderizar
- * a lista, o editor ou a tela de nova proposta. Link antigo, favorito e aviso
- * velho da Central caem na página de "não encontrado", não numa tela que
- * quebra no primeiro fetch.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -1,24 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * #3202 — a regra de ESCRITA de `channel_sessions` não pode valer para a LEITURA.
- *
- * `channel_sessions_tenant_write` era `for all`: valia também para SELECT e, combinada
- * por OR com a `channel_sessions_tenant_select`, rodava `fn_role_at_least` (→
- * `fn_user_role_in_org` → `fn_support_context`, ~4 ms) em cada linha. O embed
- * `channel_sessions` da lista da Inbox reavaliava isso por conversa: 7–10 s ou
- * `statement timeout` com ~570 conversas, ~100 ms depois da separação.
- *
- * Os dois lados que o conserto não pode mudar ficam presos aqui:
- *   1. nenhuma regra que vale para SELECT chama `fn_role_at_least` (o desempenho);
- *   2. quem lê e quem escreve continuam os mesmos: o agent da organização LÊ a
- *      conexão mas não a altera; o admin altera; a outra organização nem vê.
- *
- * Mutação conferida em 2026-10-21: recriar `channel_sessions_tenant_write` como
- * `for all` (o estado anterior) derruba o primeiro teste.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — run this suite via `pnpm test:db` (scripts/test-db.sh)");

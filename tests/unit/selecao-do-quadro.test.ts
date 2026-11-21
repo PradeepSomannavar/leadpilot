@@ -2,16 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { LEADS_POR_REQUISICAO, intervaloDaColuna, lotesDeIds } from "@/lib/kanban/selecao";
 
-/**
- * A aritmética da seleção múltipla no quadro (`lib/kanban/selecao.ts`).
- *
- * Ela é testada aqui, e não pela tela, porque os três modos de errar dela são
- * SILENCIOSOS: intervalo invertido devolve lista vazia, âncora que saiu da
- * coluna devolve `undefined` no meio do slice, e lote acima do teto da rota
- * devolve `bulk_too_large` — e os três aparecem para quem clica como "não
- * selecionou nada", que se lê como clique perdido, não como defeito.
- */
-
 describe("lotesDeIds — quebra a seleção no teto que a rota aceita", () => {
   it("mantém uma seleção pequena num lote só", () => {
     expect(lotesDeIds(["a", "b", "c"])).toEqual([["a", "b", "c"]]);

@@ -82,12 +82,6 @@ describe("mapHeader", () => {
   });
 });
 
-/**
- * Cobre TODO apelido, e não uma amostra: um apelido repetido em dois campos cai
- * em silêncio no primeiro (`mapHeader` para no primeiro que contém a célula),
- * e só uma linha por apelido denuncia isso. Os de espanhol são a promessa da
- * frase "columnas reconocidas: nombre, teléfono, email…" do diálogo de importação.
- */
 describe("mapHeader — todo apelido reconhecido cai no seu campo", () => {
   it.each([
     // pt-BR / en (o que já existia)
@@ -212,9 +206,6 @@ describe("normalizaTelefone", () => {
   it.each([
     ["+5511999998888", "+5511999998888"],
     ["+55 11 99999-8888", "+5511999998888"],
-    // ⚠️ ERA `+11999998888` — número quebrado: o `11` é DDD e estava ocupando o
-    // lugar do DDI (`+11` são os Estados Unidos). Decisão do dono, 2026-08-24:
-    // planilha sem DDI é brasileira, e a regra é a mesma da ingestão de webhook.
     ["(11) 99999-8888", "+5511999998888"],
     ["11999998888", "+5511999998888"],
     ["(11) 3333-4444", "+551133334444"],
@@ -291,13 +282,6 @@ describe("mapLinha", () => {
   });
 });
 
-/**
- * `traduzir()` real só troca a CHAVE que bate byte a byte com uma entrada do
- * dicionário; o resto degrada para o próprio texto. Um mock que traduz
- * QUALQUER string esconderia um pedaço colado FORA de `t()` que deveria estar
- * dentro (ou vice-versa) — ver o bug real corrigido em
- * `lib/catalogo/planilha.test.ts` e `lib/leads/planilha.test.ts`.
- */
 describe("mapHeader / mapLinha — mensagens de erro passam por t()", () => {
   const indices = mapHeader(["Nome", "Telefone", "Email", "Tags"]).indices;
   const DICIONARIO_FAKE: Record<string, string> = {
@@ -358,9 +342,6 @@ describe("normalizaData recusa data com forma certa e dia inexistente", () => {
   it.each(["31/02/1990", "30/02/2020", "31/04/2021", "1990-02-31", "2021-13-01"])(
     "recusa %s",
     (raw) => {
-      // Sem esta conferência a data passava por FORMATO e morria no Postgres com
-      // erro cru — a planilha inteira falhava com mensagem de banco, em vez de a
-      // LINHA falhar com "dia inválido", que é o que a tela promete.
       expect(normalizaData(raw)).toBeNull();
     },
   );

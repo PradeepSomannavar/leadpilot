@@ -1,44 +1,3 @@
-/**
- * RELATÓRIO DE ATIVIDADES — a tela nova, provada como um gestor a usaria.
- *
- * O motor (`fn_activity_report`, migration 0217) já tem invariante contra
- * Postgres real. O que nunca tinha sido feito é o que este spec faz: abrir a
- * tela pela BARRA LATERAL, ler os números, trocar o período e conferir que a
- * troca chegou ao servidor, e sair de uma linha do relatório para o negócio de
- * onde ela veio.
- *
- * ─── O que a tela precisa responder, e como se mede ────────────────────────
- *  · A PORTA existe: item "Atividades" no grupo Análise, e clicar nele leva à
- *    tela — não basta a rota responder a quem digita a URL.
- *  · Os TRÊS NÚMEROS (equipe / agentes / automático) somam o total. É a
- *    afirmação central da tela: um mês atendido pela IA e um mês atendido pela
- *    equipe têm o mesmo desfecho no funil e histórias opostas.
- *  · O FILTRO DE PERÍODO alcança o servidor. Um `<select>` que muda o rótulo e
- *    não muda a consulta é controle decorativo — e ele seria indistinguível de
- *    um que funciona se o spec só olhasse o texto do seletor. A prova é a série
- *    diária: 7 dias desenha 8 barras, 30 dias desenha 31, e as atividades de 20
- *    dias atrás só entram na conta do período maior.
- *  · Cada linha LEVA ao negócio. Relatório que só lista é decorativo.
- *
- * ─── ⚠️ O que este spec NÃO afirma, e por quê ──────────────────────────────
- * Que o item novo CABE na barra lateral. Não cabia: medido em 1280×900, logado
- * como admin, `nav.scrollHeight` = 776 contra `clientHeight` = 763 — 13 px de
- * excesso, com "Audit Log" abaixo da dobra. Removendo do DOM só o `<a>` de
- * `/app/activities` a mesma medida devolvia 763 contra 763: a barra cabia com
- * margem NENHUMA e este item era o que a estourava.
- *
- * O conserto NÃO foi raspar densidade, e sim `/app/analise` — o hub do grupo,
- * pela mesma regra que o comentário de `Sidebar.tsx` já escrevia (grupo sem hub
- * que passa de quatro telas ganha um). Evolução da IA e Audit Log saíram do
- * menu para dentro dele; Atividades ficou, e sobrou 19px de folga. Quem guarda
- * o invariante da dobra continua sendo `navegacao.spec.ts` ("nenhum grupo fica
- * fora da dobra, e em 900px o menu não rola") — duplicar a asserção aqui só
- * faria dois vermelhos para o mesmo fato.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/relatorio-de-atividades.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
@@ -110,19 +69,6 @@ async function serie(page: Page): Promise<{ barras: number; soma: number }> {
   });
 }
 
-/**
- * Troca o período e ESPERA O RESULTADO, não a rede.
- *
- * ⚠️ Esperar por `waitForResponse` aqui parece o certo e é armadilha: o
- * `useActivityReport` tem `staleTime: 30_000`, então voltar a um período já
- * visitado dentro da janela é servido do cache e NÃO gera requisição nenhuma.
- * Medido: o `escolherPeriodo(7)` do fim deste spec estourava 30 s esperando uma
- * resposta que nunca ia existir — um vermelho que acusaria o produto por um
- * acerto dele. Quem diz que a troca terminou é a série redesenhada.
- *
- * Que a consulta muda DE VERDADE é provado separadamente, pelas URLs que o teste
- * captura (`days=` pedidos) — cache não apaga o primeiro pedido de cada janela.
- */
 async function escolherPeriodo(page: Page, dias: number, barrasEsperadas: number): Promise<void> {
   await page.getByRole("combobox", { name: "Period" }).click();
   await page.getByRole("option", { name: `Últimos ${dias} dias` }).click();
@@ -171,10 +117,6 @@ async function semearAtividades(a: AtividadeSeed): Promise<void> {
       Date.now() - a.diasAtras * 86_400_000 + i * 60_000,
     ).toISOString(),
     reason: `${SUFIXO} ${a.diasAtras}d #${i + 1}`,
-    // `crm_lead_activities_ai_needs_evidence`: atividade de IA sem run/trace/
-    // llm_call é recusada pelo banco. É a regra que impede o produto de afirmar
-    // "a IA fez isto" sem ter o que mostrar — a fixture obedece em vez de
-    // contornar.
     ...(a.actorKind === "ai" ? { evidence: { run_ids: [randomUUID()] } } : {}),
   }));
   const { error } = await admin.from("crm_lead_activities").insert(linhas);
@@ -330,9 +272,6 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
       RECENTES.pessoas + RECENTES.agentes + RECENTES.automatico,
     );
 
-    // A afirmação central da tela: equipe + agentes + automático = tudo. Se
-    // esses três números não fecham, a resposta que a tela dá está errada, por
-    // mais bonito que o gráfico esteja.
     const numeroDoCartao = async (forma: string): Promise<number> => {
       const texto = await page.getByTestId(`origem-${forma}`).innerText();
       // "A equipe\n7\n70%" → o primeiro número inteiro isolado.
@@ -431,9 +370,6 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
   }) => {
     await login(page, creds.users.viewer!.email, creds.password);
 
-    // A porta aparece para viewer — o item não declara `minRole`, e o piso da
-    // rota é `viewer` de propósito: um piso mais alto esconderia da pessoa as
-    // atividades dela mesma.
     const sidebar = page.getByRole("navigation", { name: "Main navigation" });
     await expect(sidebar.getByRole("link", { name: "Activities", exact: true })).toBeVisible({
       timeout: 30_000,

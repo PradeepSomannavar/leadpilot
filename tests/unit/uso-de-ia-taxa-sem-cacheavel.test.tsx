@@ -1,12 +1,3 @@
-/**
- * O cartão "Taxa de cache" sem chamada cacheável no recorte (#4362, prova de
- * tela do #4585, item 3).
- *
- * A régua do agregado devolve `cache_hit_rate = 0` quando o denominador é zero.
- * Na tela, porém, "0%" leria como "o cache está quebrado", e esse é justamente
- * o falso alarme que o #4362 tira da tela. Com `cacheable_invocations = 0`, o
- * cartão mostra "—" e diz por quê. Com chamada cacheável, mostra a porcentagem.
- */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 

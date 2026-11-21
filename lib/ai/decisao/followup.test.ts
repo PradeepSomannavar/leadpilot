@@ -1,12 +1,3 @@
-/**
- * A RESPOSTA AO FOLLOW-UP PERGUNTADA AO JEV — a pergunta, o que sai, e o que se
- * grava.
- *
- * O banco é um dublê de `pg.Pool` aqui. Quem conclui o passo com a saída da IA
- * de sempre é o turno (`lib/agent-engine/agent/followup-turn.ts`); o caminho
- * inteiro, com Postgres real e o handler de produção, é
- * `tests/invariants/jev-followup-no-turno.test.ts`.
- */
 
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";

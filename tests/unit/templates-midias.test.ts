@@ -1,10 +1,3 @@
-/**
- * As guardas puras das imagens da resposta rápida (#2526).
- *
- * `midiaPertenceAoTemplate` é o que impede o PATCH/DELETE de apagar, por
- * service role, um arquivo que não é deste template. `conferirMidias` é o que
- * impede o PATCH de cadastrar um caminho que nenhum upload conferiu.
- */
 import { describe, expect, it } from "vitest";
 
 import { conferirMidias, midiaPertenceAoTemplate, type MidiaDeTemplate } from "@/lib/templates/midias";

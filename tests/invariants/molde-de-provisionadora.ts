@@ -1,45 +1,3 @@
-/**
- * MOLDE DE PROVISIONADORA DE MÓDULO — o que um módulo novo HERDA em vez de
- * reescrever (ADR-0002, D2/D4/D5).
- *
- * ## Como um módulo usa isto (é o arquivo inteiro que ele precisa escrever)
- *
- * ```ts
- * // tests/invariants/financeiro-provisionadora.test.ts
- * import { moldeDeProvisionadora } from "./molde-de-provisionadora";
- *
- * moldeDeProvisionadora({
- *   modulo: "financeiro",
- *   tabelas: ["sales", "sale_items", "commission_rules", "commissions", "loyalty_ledger"],
- * });
- * ```
- *
- * Isso já cobra, para `public.fn_financeiro_provisionar()`:
- *
- *   - **forma** (as três regras da D4): sem parâmetro; `execute` só de
- *     `service_role`, nas DUAS origens; corpo que não escreve em tabela de fora
- *     do módulo;
- *   - **efeito**: chamar cria exatamente as tabelas declaradas; cada uma nasce
- *     com RLS ligada, `anon` revogado, isolamento por organização e as travas do
- *     suporte; chamar de novo não muda nada; e o núcleo não é tocado.
- *
- * Um módulo cuja tabela precise de policy por papel, ou que deva ser
- * server-only, liga a RLS dentro da própria provisionadora: a rotina
- * `fn_proteger_tabelas_de_organizacao()` (migration 0325) só enxerga tabela com
- * RLS DESLIGADA, então a decisão do módulo prevalece. Nesse caso o módulo passa
- * `protecaoPropria: ["<tabela>", …]`, e o molde confere só o que continua
- * valendo (RLS ligada e `anon` sem privilégio), sem exigir a policy ampla.
- *
- * ## Por que existe um molde, e não só a varredura
- *
- * `provisionadora-de-modulo.test.ts` varre o catálogo e reprova QUALQUER
- * `fn_%_provisionar` malformada — inclusive a de um módulo que nunca escreveu
- * teste nenhum. Mas ela roda num banco onde módulo nenhum está instalado, então
- * ela só alcança a FORMA. O EFEITO — a tabela nasceu? nasceu protegida? o
- * núcleo ficou intocado? — só é observável depois de CHAMAR a provisionadora, e
- * isso pede o vocabulário do módulo (quais tabelas ele promete criar). O molde é
- * onde esse vocabulário entra, uma vez, por módulo.
- */
 import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
@@ -70,9 +28,6 @@ const SEPARADOR = "";
 
 /** Toda `fn_<algo>_provisionar` de `public`, com o que as três regras da D4 pedem. */
 export function provisionadorasDoCatalogo(): Provisionadora[] {
-  // `~ '^fn_.+_provisionar$'` e não `like 'fn\_%\_provisionar'`: em LIKE o `_`
-  // é curinga, e a versão com LIKE casaria `fnXaYprovisionar`. O erro é mudo —
-  // ele só ALARGA o conjunto, então o gate seguiria verde e ninguém veria.
   const out = sql(`
     select p.oid::regprocedure::text
            || '${SEPARADOR}' || p.proname
@@ -126,20 +81,6 @@ export function relacoesDePublic(): string[] {
     .filter((l) => l !== "");
 }
 
-/**
- * Os alvos de ESCRITA/DDL que o corpo nomeia.
- *
- * ⚠️ O que esta leitura NÃO alcança, declarado: nome de tabela montado em tempo
- * de execução (`execute format('… %I', v_nome)`) é invisível aqui. SQL dinâmico
- * com o nome LITERAL dentro da string é alcançado, porque o literal está no
- * `prosrc`. Fechar o caso computado exigiria executar a função, e isso é o lado
- * do EFEITO deste molde — que compara o núcleo antes e depois de chamar.
- *
- * `references public.organizations(id)` NÃO entra: uma tabela de módulo tem
- * chave estrangeira para o núcleo por desenho (a ADR conta 23 só no financeiro).
- * O que a D4 proíbe é a provisionadora MEXER no que não é dela, não apontar
- * para o que é do núcleo.
- */
 export function alvosDeEscritaNoCorpo(corpo: string): string[] {
   const ID = `"?([a-zA-Z_][a-zA-Z0-9_$]*)"?`;
   const PUB = `(?:"?public"?\\s*\\.\\s*)?`;
@@ -150,11 +91,6 @@ export function alvosDeEscritaNoCorpo(corpo: string): string[] {
     new RegExp(`\\btruncate\\s+(?:table\\s+)?(?:only\\s+)?${PUB}${ID}`, "gi"),
     new RegExp(`\\balter\\s+table\\s+(?:if\\s+exists\\s+)?(?:only\\s+)?${PUB}${ID}`, "gi"),
     new RegExp(`\\bdrop\\s+table\\s+(?:if\\s+exists\\s+)?${PUB}${ID}`, "gi"),
-    // `create table` também entra: um `create table if not exists
-    // public.organizations (…)` seria no-op no banco e MENTIRA no corpo — a
-    // provisionadora estaria declarando o núcleo como se fosse dela. A tabela
-    // do próprio módulo não é pega por isto: na varredura ela ainda não existe
-    // no catálogo, e no molde ela está em `tabelasDoModulo`.
     new RegExp(`\\bcreate\\s+(?:unlogged\\s+)?table\\s+(?:if\\s+not\\s+exists\\s+)?${PUB}${ID}`, "gi"),
     new RegExp(
       `\\bcreate\\s+(?:unique\\s+)?index\\s+(?:concurrently\\s+)?(?:if\\s+not\\s+exists\\s+)?\\S+\\s+on\\s+(?:only\\s+)?${PUB}${ID}`,
@@ -175,13 +111,6 @@ export function alvosDeEscritaNoCorpo(corpo: string): string[] {
   return [...achados].sort();
 }
 
-/**
- * As três regras da D4 sobre UMA provisionadora, medidas no catálogo.
- *
- * `tabelasDoModulo` é o que aquele módulo declara como SEU — fora da varredura
- * genérica (onde módulo nenhum está instalado e a lista é vazia), é o molde que
- * a informa.
- */
 export function violacoesDaForma(
   p: Provisionadora,
   tabelasDoModulo: readonly string[] = [],
@@ -199,12 +128,6 @@ export function violacoesDaForma(
     });
   }
 
-  // As DUAS origens de EXECUTE, e é por isso que o teste não é um `revoke` só:
-  //   (A) o grant DIRETO do `alter default privileges … grant all on functions to anon`
-  //       do baseline, que `revoke … from public` NÃO remove;
-  //   (B) o grant a PUBLIC que o Postgres dá a toda função ao criá-la — que
-  //       aparece como `proacl is null` (ACL padrão) ou como entrada de grantee
-  //       vazio (`=X/dono`) —, e que `revoke … from anon` NÃO remove.
   const entradas = p.acl.split(/\s+/).filter((e) => e !== "");
   const grantees = entradas.map((e) => e.split("=")[0] ?? "");
   const publicoNoAcl = grantees.some((g) => g === "");
@@ -287,11 +210,6 @@ export interface MoldeOpcoes {
   readonly modulo: string;
   /** As tabelas que a provisionadora promete criar, exatamente. */
   readonly tabelas: readonly string[];
-  /**
-   * Tabelas cujas policies o próprio módulo define (server-only, ou por papel).
-   * A rotina 0325 não as toca, porque o módulo já ligou a RLS — então aqui só se
-   * cobra RLS ligada e `anon` sem privilégio, não a policy ampla.
-   */
   readonly protecaoPropria?: readonly string[];
 }
 
@@ -358,10 +276,6 @@ function impressaoDoNucleo(excluir: readonly string[]): string {
   `);
 }
 
-/**
- * O molde. Uma chamada no topo do arquivo de teste do módulo registra a suíte
- * inteira — forma (as três regras da D4) e efeito (provisionar de verdade).
- */
 export function moldeDeProvisionadora(opcoes: MoldeOpcoes): void {
   const nome = `fn_${opcoes.modulo}_provisionar`;
   const propria = new Set((opcoes.protecaoPropria ?? []).map((t) => t.toLowerCase()));

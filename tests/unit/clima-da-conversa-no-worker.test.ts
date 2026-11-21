@@ -1,24 +1,3 @@
-/**
- * O CLIMA DA CONVERSA PELO WORKER DE VERDADE — `processSentiment`, não o medidor.
- *
- * `lib/ai/decisao/clima.test.ts` prova o medidor isolado. Aqui roda o worker
- * inteiro, com o resolvedor de modelo REAL (`resolverModeloDoPonto`) e o log
- * REAL (`logInvocation`) gravando num banco de brinquedo — as linhas de
- * `llm_calls` que a tela de Execuções lê são afirmadas como ficaram, não como o
- * worker pediu que ficassem.
- *
- * ## A chave colada pela tela (D12)
- *
- * O worker desistia logo na entrada com `isAiGatewayConfigured()`, que só olha
- * três variáveis do `.env`. A instalação cuja chave foi colada em IA ›
- * Credenciais (o `install.sh` deixa a chave opcional: "dá para cadastrar depois
- * pela tela") nunca media o clima — e, sem clima, ninguém era chamado quando o
- * cliente se irritava. O resolvedor que vem logo depois já sabia achar essa
- * chave; o portão na frente dele é que não deixava chegar lá.
- *
- * Em todos os casos o `.env` está VAZIO de chave de IA: um verde aqui só pode
- * ter vindo da credencial da organização.
- */
 import { randomUUID } from "node:crypto";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,9 +14,6 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-// O Postgres direto, que a cola dos pedidos usa para as MESMAS perguntas do
-// dreno e do turno (há quem atenda o número, a pessoa com o contato, as
-// palavras de passagem): de brinquedo, lido do mesmo banco (`fazerPool`).
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn() }));
 vi.mock("@/lib/ai/cost", () => ({ computeCost: vi.fn(async () => 1) }));
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
@@ -71,21 +47,11 @@ interface Banco {
   agent_inbox_items: Linha[];
 }
 
-/**
- * Uma organização por caso: o disjuntor do Jev é por organização e vive no
- * processo, e três falhas de casos anteriores o deixariam aberto para os seguintes.
- */
 let ORG = "";
 const MSG = "22222222-2222-4222-8222-222222222222";
 const CONV = "33333333-3333-4333-8333-333333333333";
 const CRED_ANTHROPIC = "44444444-4444-4444-8444-444444444444";
 const CRED_OPENAI = "55555555-5555-4555-8555-555555555555";
-
-// ── Banco de brinquedo: filtra, ordena, grava e conta ────────────────────────
-//
-// Mais caro que devolver objeto fixo, e é o que deixa o teste medir a CONSULTA:
-// um dublê que devolvesse sempre a mesma credencial aprovaria o worker que não
-// filtra por organização nem por provedor.
 
 interface Consulta {
   select(colunas?: string, opcoes?: { count?: string; head?: boolean }): Consulta;
@@ -107,11 +73,6 @@ interface Consulta {
 /** Os `default` do schema que os casos leem de volta (`agent_inbox_items.status`). */
 const PADROES_DO_SCHEMA: Record<string, Linha> = { agent_inbox_items: { status: "open" } };
 
-/**
- * Os índices únicos que os pedidos do cliente dizem respeitar: uma observação
- * por tarefa e mensagem (0421) e um aviso do Jev por kind e conversa (0500).
- * O insert que os viola volta 23505, como no banco.
- */
 const UNICOS: Record<string, (a: Linha, b: Linha) => boolean> = {
   jev_observacoes: (a, b) =>
     a.organization_id === b.organization_id && a.tarefa === b.tarefa && a.message_id === b.message_id,
@@ -277,26 +238,8 @@ async function drenar(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
 }
 
-/**
- * O Postgres do dreno e do turno, de brinquedo: as consultas que a cola dos
- * pedidos faz por ele, respondidas a partir do mesmo `banco`. O SQL de verdade
- * é provado contra um Postgres em
- * `tests/invariants/jev-pergunta-so-onde-o-dreno-atende.test.ts`,
- * `jev-pergunta-so-com-quem-nao-esta-pausado.test.ts` e
- * `jev-regra-da-rajada-le-o-que-o-turno-le.test.ts`.
- */
 function fazerPool(banco: Banco) {
   const de = (t: string) => (banco[t] ?? []).filter((l) => l.organization_id === ORG);
-  /**
-   * O agente EXECUTA: não arquivado, com a versão apontada publicada. Pausar
-   * pela tela NÃO limpa o ponteiro (só grava `paused_at`): o portão pedido
-   * sem os pausados — o SQL cujo CÓDIGO filtra `paused_at is null` — os tira.
-   *
-   * O dublê lê o SQL sem os comentários `--`, como o Postgres lê. Um comentário
-   * dentro do SQL do portão já citou a coluna, e `includes("paused_at")` sobre o
-   * texto inteiro respondia "sem pausados" também para o SQL do dreno: tirar
-   * `{ ignorarPausados: true }` do worker deixava estes casos verdes.
-   */
   const versaoQueExecuta = (agenteId: unknown, semPausados = false): Linha | null => {
     const a = de("ai_agents").find(
       (x) => x.id === agenteId && (x.archived_at ?? null) === null && (!semPausados || (x.paused_at ?? null) === null),
@@ -427,9 +370,6 @@ describe("D12 — o clima roda com a chave colada pela tela", () => {
     expect(banco.llm_calls[0]).toMatchObject({ provider: "openai", model: "gpt-5.4-nano", status: "ok" });
   });
 
-  // O id padrão do clima é da Anthropic. A empresa que atende pela OpenAI,
-  // sem modelo escolhido para o clima, ficava com ele mudo — e o painel dizia
-  // "Usando o padrão da organização". Agora vale o padrão dela, o par inteiro.
   it("OpenAI cadastrada em Credenciais, SEM modelo escolhido para o clima: mede com o padrão da organização", async () => {
     const { resultado, banco } = await rodar({
       settings: { llm: { provider: "openai", default_model: "gpt-5.6-terra" } },
@@ -469,13 +409,6 @@ describe("D12 — o clima roda com a chave colada pela tela", () => {
   });
 });
 
-// ── O Jev no worker ──────────────────────────────────────────────────────────
-//
-// O fornecedor é um dublê de `fetch` GLOBAL, e não uma dependência injetada:
-// o worker chama `medirClima` sem deps, então é o caminho de produção inteiro
-// (interruptor em `settings`, chave decifrada do banco, allowlist de egress,
-// disjuntor) que decide se a pergunta sai.
-
 const CRED_JEV = "66666666-6666-4666-8666-666666666666";
 const CHAVE_DO_JEV = "apikey_dubledeteste0000_0000";
 const ACEITE = { em: "2026-09-23T12:00:00.000Z", por: "77777777-7777-4777-8777-777777777777" };
@@ -489,10 +422,6 @@ interface ChamadaAoJev {
 
 let chamadasAoJev: ChamadaAoJev[] = [];
 
-/**
- * Resposta no formato real da API (medido em 23/09/2026). `modelo` é a versão
- * que o fornecedor DIZ ter respondido — pode não ser a que pedimos.
- */
 function respostaDoJev(nivel: number, modelo = "jev-1.13.0"): Response {
   return new Response(
     JSON.stringify({
@@ -541,10 +470,6 @@ const linhasDaIaDeSempre = (b: Banco) => b.llm_calls.filter((l) => l.provider !=
 const alertas = (rpcs: Linha[]) => rpcs.filter((r) => r["p_event_type"] === "ai.sentiment_alert");
 
 describe("LGPD: a nota não volta para uma mensagem anonimizada durante a medição", () => {
-  // A corrida: o worker lê a mensagem, o contato é anonimizado enquanto o
-  // modelo classifica (body vira o sentinela, metadata vira `{}`), e o UPDATE
-  // regravaria a foto antiga da metadata mais a nota. O controle do caminho
-  // vivo é o primeiro caso do D12, que afirma a nota gravada.
   it("lê → anonimiza → grava: metadata continua `{}`", async () => {
     const banco = montarBanco({
       settings: { llm: { provider: "anthropic" } },
@@ -613,13 +538,6 @@ describe("o Jev no worker de clima", () => {
     expect(alertas(rpcs)[0]!["p_payload"]).toMatchObject({ sentiment_score: 0, sentiment_engine: "jev" });
   });
 
-  /**
-   * Issue #2219, ponta 1: com o Jev decidindo, a nota vem da ESCALA de
-   * `NIVEIS_DE_CLIMA` (`score / 4`), não do `SENTIMENT_SYSTEM_PROMPT` — o
-   * prompt novo do #2216 não alcança este caminho. As duas pontas da escala,
-   * aqui no desfecho que o worker emite: o nível de RELATO (0.5) não pode
-   * escalar, o de INSATISFAÇÃO COM O ATENDIMENTO (0.25) tem de escalar.
-   */
   it("escala do Jev: relatar o problema não vira 'reclamando' — nenhuma passagem para humano", async () => {
     const nivel = NIVEIS_DE_CLIMA.findIndex((texto) => texto.includes("I got blocked on Uber"));
     expect(nivel, "a âncora de relato sumiu da escala do Jev").toBeGreaterThanOrEqual(0);
@@ -667,12 +585,6 @@ describe("o Jev no worker de clima", () => {
     expect(alertas(rpcs)[0]!["p_payload"]).toMatchObject({ sentiment_score: nota, sentiment_engine: "jev" });
   });
 
-  /**
-   * Issue #2219, ponta 2: o limiar por agente do #2216 tem de ir PARA a
-   * `messages.metadata` da decisão — é de lá que `concordancia()` e
-   * `irritadosPercebidos()` leem. Sem esta chave, um agente em 0,1 tinha a
-   * concordância dele medida contra 0,3.
-   */
   it("grava na mensagem o limiar por agente usado na decisão, e o padrão quando o agente não tem o seu", async () => {
     const cenario = jevLigado("decide");
 
@@ -935,12 +847,6 @@ describe("o aviso do Jev na Central", () => {
     expect(segunda.banco.agent_inbox_items[0]!.resolved_at).toEqual(expect.any(String));
   });
 
-  // ── A queda que "passa sozinha" e não passa ─────────────────────────────────
-  //
-  // Sem IA de linguagem, fora do ar / lento / ilegível não exigem ação, mas
-  // deixam o clima sem medição do mesmo jeito. As falhas anteriores entram pelo
-  // disjuntor com relógio no passado: é o estado que ele teria depois de uns
-  // 10 minutos de fornecedor caído, e fechado agora para a próxima tentativa.
   const foraDoAr = async () => new Response("{}", { status: 503 });
   function falhasAnteriores(n: number): void {
     const haDezMinutos = Date.now() - 10 * 60_000;
@@ -997,11 +903,6 @@ describe("o aviso do Jev na Central", () => {
 
 });
 
-// ── O Jev por tarefa (onda 2) ───────────────────────────────────────────────
-//
-// O worker lê o estado da TAREFA do clima, não mais o `modo` direto. Sem
-// `tarefas.clima` gravado, o estado é o `modo` (os casos acima provam que nada
-// mudou); com ele, o gravado manda.
 describe("o Jev por tarefa no worker de clima", () => {
   beforeEach(() => {
     chamadasAoJev = [];
@@ -1039,12 +940,6 @@ describe("o Jev por tarefa no worker de clima", () => {
     expect(resultado).toEqual({ skipped: true, reason: "ai_gateway_key_missing" });
   });
 });
-
-// ── Os pedidos do cliente ao lado do clima ───────────────────────────────────
-//
-// O worker pergunta ao Jev pelos pedidos do cliente (uma pessoa, parar de
-// receber mensagens) numa chamada PRÓPRIA, e só onde a regra de hoje disse não
-// e o turno do agente rodaria. A regra roda de verdade aqui: a frase decide.
 
 const AGENTE = "88888888-8888-4888-8888-888888888888";
 const VERSAO = "99999999-9999-4999-8999-999999999999";
@@ -1227,11 +1122,6 @@ describe("os pedidos do cliente no worker de clima", () => {
     expect(perguntasDosPedidos()).toEqual([["opt_out"]]);
   });
 
-  /**
-   * O turno pode atender com outro agente que não o do número: um membro ou o
-   * fallback do roteador, ou o agente da campanha que criou a conversa. A
-   * palavra de passagem de QUALQUER um deles conta como a regra de hoje.
-   */
   it.each([
     ["do membro do roteador do número", "gerente", "chama o gerente por favor"],
     ["do agente da campanha que criou a conversa", "dono", "quero falar com o dono"],
@@ -1270,15 +1160,9 @@ describe("os pedidos do cliente no worker de clima", () => {
     ["conversa silenciada", { conversa: { bot_silenced_until: "2999-01-01T00:00:00.000Z" }, vetoDaElegibilidade: true }],
     ["contato passado para uma pessoa", { conversa: { contacts: { force_human: true } }, vetoDaElegibilidade: true }],
     ["conversa de grupo", { conversa: { is_group: true } }],
-    // Pausar pela tela grava SÓ `paused_at`: a versão segue publicada e o
-    // ponteiro fica (`app/app/ai/agents/_actions.ts`). O dreno enfileira o
-    // turno, e ele sai na pausa antes de a regra de hoje rodar.
     ["agente pausado pela tela (a versão segue publicada)", { agente: { paused_at: "2026-09-20T00:00:00.000Z" } }],
     ["agente despublicado", { agente: { published_version_id: null } }],
     ["agente arquivado", { agente: { archived_at: "2026-09-20T00:00:00.000Z" } }],
-    // O achado da revisão: o agente ÚNICO da empresa, publicado em OUTRO número.
-    // O resolvedor do worker o elege (`unico_da_organizacao`), e o dreno pula o
-    // turno nesta conversa — a regra de hoje nem roda aqui.
     ["o único agente publicado em OUTRO número", { sessaoDoAgente: OUTRO_NUMERO }],
     ["conversa sem número", { conversa: { channel_session_id: null } }],
     // A empresa suspensa: o portão veta o turno (`org_nao_operante`), então o Jev não pergunta.
@@ -1288,20 +1172,11 @@ describe("os pedidos do cliente no worker de clima", () => {
     const cenario = jevLigado("decide");
     const { banco } = await rodar(cenario, comAgenteNoAr(cenario, over));
     expect(perguntasDosPedidos()).toEqual([]);
-    // Sem NENHUM agente no ar na empresa (o único pausado, despublicado ou
-    // arquivado), o worker inteiro sai antes do clima (#1936,
-    // `nenhum_agente_no_ar`). Com a elegibilidade vetando a conversa, também:
-    // o handoff recusaria o alerta pela mesma régua, então medir seria pagar
-    // por nada. Nos outros casos há quem atenda, e o clima segue medindo.
     const semEfeito = "agente" in over || "vetoDaElegibilidade" in over;
     expect(doClima(), "o clima mede só quando o alerta teria efeito").toHaveLength(semEfeito ? 0 : 1);
     expect(banco.jev_observacoes ?? []).toEqual([]);
   });
 
-  /**
-   * O turno vira no-op quando QUALQUER conversa do contato está com o robô
-   * calado (`isLeadInHandoff`): a elegibilidade desta conversa não vê a outra.
-   */
   it("outra conversa do MESMO contato está com uma pessoa (robô calado): os pedidos não são perguntados", async () => {
     fornecedor(respostaPorPergunta({ humano: 0.99 }));
     const cenario = jevLigado("decide");
@@ -1333,11 +1208,6 @@ describe("os pedidos do cliente no worker de clima", () => {
     expect(perguntasDosPedidos()).toEqual([["humano", "opt_out"]]);
   });
 
-  /**
-   * O roteador do número só tem quem a tela pausou: o dreno enfileira o turno
-   * (a versão segue publicada), e ele sai na pausa antes de a regra de hoje
-   * rodar. O controle é o caso de cima, com o membro no ar.
-   */
   it.each(["membro", "fallback"] as const)(
     "o %s do roteador do número pausado pela tela, e ninguém mais: os pedidos não são perguntados",
     async (papel) => {
@@ -1361,11 +1231,6 @@ describe("os pedidos do cliente no worker de clima", () => {
     },
   );
 
-  /**
-   * O modo externo (spec 14): a organização delegou o atendimento a um sistema
-   * de fora, e o dreno descarta o turno antes de tudo — a regra de hoje nunca
-   * roda, nem com um agente nativo publicado no número.
-   */
   it("organização com o atendimento delegado a um sistema de fora: os pedidos não são perguntados", async () => {
     fornecedor(respostaPorPergunta({ humano: 0.99 }));
     const c = jevLigado("decide");
@@ -1376,11 +1241,6 @@ describe("os pedidos do cliente no worker de clima", () => {
     expect(banco.jev_observacoes ?? []).toEqual([]);
   });
 
-  /**
-   * A rajada: o dreno junta as mensagens seguidas do cliente num turno só, e o
-   * turno roda a regra sobre TODAS as que seguem sem resposta. O pedido que a
-   * regra pegou na 1ª não é um que ela deixou passar na 2ª.
-   */
   it("a rajada: a regra pegou o pedido na mensagem anterior sem resposta — a pergunta de pessoa não sai nesta", async () => {
     fornecedor(respostaPorPergunta({}));
     const cenario = jevLigado("decide");
@@ -1429,12 +1289,6 @@ describe("os pedidos do cliente no worker de clima", () => {
     expect(linhasDoJev(banco).map((l) => l.purpose)).toEqual(["sentiment_classify"]);
   });
 
-  /**
-   * O dreno roda os handlers em série e segue para o próximo quando este
-   * devolve: com a chamada dos pedidos ainda no ar, ela ficaria solta (e, num
-   * processo que encerra depois de responder, perdida). O worker só devolve
-   * depois dela — aqui ela é a MAIS LENTA das duas, e nada é drenado depois.
-   */
   it("o worker só devolve depois de gravar os pedidos, mesmo com a chamada deles mais lenta que a do clima", async () => {
     fornecedor(async (init) => {
       const perguntas = (JSON.parse(String(init.body)) as { questions: object }).questions;
@@ -1452,17 +1306,6 @@ describe("os pedidos do cliente no worker de clima", () => {
     expect(banco.jev_observacoes?.map((l) => l.tarefa)).toEqual(["humano", "opt_out"]);
   });
 
-  /**
-   * "Avisar a equipe" pelo worker de verdade: o aviso sai na Central, no
-   * idioma da organização (lido aqui, no `locale` dela), na conversa — e a
-   * conversa e o contato ficam como estavam.
-   */
-
-  /**
-   * O clima da MESMA mensagem chamou uma pessoa (o alerta que passa a
-   * conversa): o pedido de pessoa não vira um segundo aviso dizendo o que o
-   * primeiro já diz. A observação fica, e o pedido de parar de receber avisa.
-   */
   it("o clima desta mensagem chamou uma pessoa: o aviso de pessoa NÃO abre; o de parar de receber abre; as observações ficam", async () => {
     fornecedor(respostaPorPergunta({ humano: 0.97, opt_out: 0.96 }, 0));
     const cenario = comPedidos({ humano: "decidindo", opt_out: "decidindo" });
@@ -1475,11 +1318,6 @@ describe("os pedidos do cliente no worker de clima", () => {
     ]);
   });
 
-  /**
-   * O retry do dreno sobre a MESMA mensagem pergunta de novo (e paga), mas não
-   * mexe no aviso: a observação volta 23505, e a primeira execução já decidiu.
-   * Quem resolveu o aviso entre as duas não o vê reabrir.
-   */
   it("o retry do dreno sobre a mesma mensagem não reabre o aviso que alguém resolveu", async () => {
     fornecedor(respostaPorPergunta({ humano: 0.97, opt_out: 0.03 }));
     const cenario = comPedidos({ humano: "decidindo" });
@@ -1493,20 +1331,6 @@ describe("os pedidos do cliente no worker de clima", () => {
     expect(banco.agent_inbox_items).toEqual([expect.objectContaining({ kind: "jev_pedido_de_humano", status: "resolved" })]);
   });
 
-  /**
-   * O aviso é gravado no fim, depois do clima — e a conversa pode ter ido para
-   * uma pessoa enquanto o Jev respondia (o turno da rajada passou, alguém
-   * assumiu). O gatilho da 0500 disparou quando o aviso ainda não existia:
-   * relida a conversa, o aviso do pedido já atendido não nasce. A mudança é
-   * feita DURANTE a chamada dos pedidos — depois de o worker ler os fatos do
-   * turno, como na corrida de verdade.
-   *
-   * O robô calado é o valor que o produto GRAVA: o silêncio durável é o
-   * literal `'infinity'`, que o supabase-js devolve como texto (e `Date.parse`
-   * lê como NaN); a pausa manual grava um instante de verdade. E assumir não
-   * impede o de parar de receber: o texto dele pede que a equipe assuma E peça
-   * o PARAR, e o gatilho da 0500 não o fecha ao assumir.
-   */
   const RECEBIDA_EM = "2026-09-26T10:00:00.000Z";
   const DAQUI_A_DUAS_HORAS = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
   it.each([

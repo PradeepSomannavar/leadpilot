@@ -1,25 +1,3 @@
-/**
- * A QUARTA PORTA DO AVISO DE RECUPERAÇÃO RECUSA CONTATO ANONIMIZADO.
- *
- * `appointment_recovery_review` nasce em quatro lugares. Três guardam
- * anonimização, e todas as três moram em SQL: o trigger `fn_meet_redact_contact`
- * resolve os avisos abertos, `fn_appointment_recover` recusa contato
- * anonimizado, e há um bloco de cura para o histórico. A quarta é o adaptador
- * TypeScript — `abrirAvisoRecuperacaoEsgotada`, no engine (PostgREST) e no
- * turn-bridge (pg) — e nascia sem nenhuma (issue #701).
- *
- * O turn-bridge já guarda dentro da própria escrita (`insert ... select ... and
- * not c.is_anonymized`, merged no #657). Aqui se prova a do engine, que é o
- * caminho em que o PostgREST não expressa `insert ... select`.
- *
- * As duas direções estão medidas, porque uma guarda que nunca deixa passar não é
- * uma guarda, é uma porta fechada: o contato anonimizado NÃO gera aviso, e o
- * contato comum gera — com o mesmo conteúdo de antes.
- *
- * `createSupabaseAdminClient` recebe o client por parâmetro exatamente para isto:
- * o dublê registra as escritas, e o que se afirma é sobre o que foi escrito (ou
- * não), não sobre a presença de um `if` no código.
- */
 import { describe, expect, it } from "vitest";
 
 import { createSupabaseAdminClient } from "@/lib/followup/engine";
@@ -42,12 +20,6 @@ interface Escrita {
   linha: Record<string, unknown>;
 }
 
-/**
- * O pedaço de PostgREST que o adaptador usa, com a resposta que o teste quer.
- *
- * `compromisso` é o que `calendar_appointments` devolve (ou `null`, quando o
- * compromisso não existe mais) e `contato` o que `contacts` devolve.
- */
 function cliente(opcoes: {
   compromisso?: { contact_id: string | null } | null;
   contato?: { is_anonymized: boolean | null } | null;
@@ -133,9 +105,6 @@ describe("a quarta porta do aviso de recuperação", () => {
 
     await abrir(alvo);
 
-    // O contato vem do compromisso, e não do enrollment: é o vínculo que a
-    // anonimização de fato percorre (`fn_meet_redact_contact` desliga o
-    // compromisso, e o `ref_id` do aviso é ele).
     expect(alvo.colunasLidas).toContain("calendar_appointments");
     expect(alvo.colunasLidas).toContain("contacts");
   });

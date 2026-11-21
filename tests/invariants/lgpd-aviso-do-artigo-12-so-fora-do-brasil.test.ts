@@ -1,30 +1,3 @@
-/**
- * O AVISO DO ART. 12.º VALE SÓ PARA ORGANIZAÇÃO FORA DO BRASIL (#2342) — os DOIS LADOS.
- *
- * ─── A decisão de produto que este arquivo prova cumprida ─────────────────────────────────────
- *
- * Decisão de 2026-10-16: os avisos novos valem só para organizações FORA do Brasil. No Brasil
- * nada muda por enquanto, porque a promessa feita quando Portugal entrou foi "o Brasil fica
- * exatamente igual" — e texto jurídico com o artigo errado chegando a titular real é pior que
- * nenhum texto. O texto brasileiro fica para uma revisão própria.
- *
- * Isso quer dizer, do lado do WORKER, que a organização brasileira segue EXATAMENTE como na main:
- * sem e-mail e sem `art12_notice` no pedido nem no registro de auditoria. Do lado da ROTA, que a
- * organização brasileira recebe a RECUSA (o produto, não um erro) ANTES de qualquer efeito: sem
- * e-mail, com o `due_at` intacto e sem `lgpd.art12_notice_sent`.
- *
- * ─── Por que o caso roda o worker e a rota DE VERDADE ────────────────────────────────────────
- *
- * Porque o alvo aqui é a DECISÃO, e decisão dublada mede o dublê. O país não vem de um mock: vem
- * da coluna `organizations.country` do banco, lida pelo mesmo `perfilDaOrganizacao` que a
- * produção usa — o `pgComoSupabase` só troca o TRANSPORTE (PostgREST→SQL), nunca a regra. O
- * worker e o handler da rota são os reais, importados, e a cascata também: os contatos são
- * anonimizados de fato pela RPC `fn_lgpd_cascade_redact_contact`.
- *
- * O que É substituído, e por quê: o transporte de e-mail (o e-mail teria de sair para medir que
- * saiu), a auth da rota (não há cookie neste banco), `audit()` (as chamadas ficam registradas
- * para a asserção) e o logger. Nenhum deles é o alvo.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { NextRequest } from "next/server";
@@ -78,9 +51,6 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import { POST as postArt12 } from "@/app/api/v1/lgpd/requests/[id]/art12/route";
 import { processLgpdRedact } from "@/workers/lgpd-redact-worker";
 
-// Namespace próprio (`0657c000-`), para não colidir com os vizinhos que rodam no
-// mesmo banco efêmero (ver `vitest.db.config.ts`: um banco por arquivo, mas o
-// molde é compartilhado).
 const ORG_BR = "0657c000-0000-4000-8000-000000000001";
 const ORG_PT = "0657c000-0000-4000-8000-000000000002";
 const CONTATO_BR = "0657c000-1111-4000-8000-000000000001";
@@ -115,11 +85,6 @@ beforeAll(async () => {
     [PEDIDO_BR, ORG_BR, CONTATO_BR, {}],
     [PEDIDO_PT, ORG_PT, CONTATO_PT, {}],
     [PEDIDO_BR_ROTA, ORG_BR, CONTATO_BR, {}],
-    // O endereço vem do PAYLOAD neste, e não do contato: o caso do worker já
-    // anonimizou o contato português (a cascata zera `contacts.email`), e é
-    // exatamente para isso que a rota tem o fallback do payload — pedido que
-    // chega de plataforma entrega o e-mail junto. O caminho do contato é o que o
-    // caso do WORKER prova logo acima.
     [PEDIDO_PT_ROTA, ORG_PT, CONTATO_PT, { email: EMAIL_PT_ROTA }],
   ] as const) {
     await pool.query(

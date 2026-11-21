@@ -1,31 +1,3 @@
-/**
- * A PORTA DO LEAD ADS — issue #3768, fatias 1 e 1-bis.
- *
- * ## O que este arquivo mede, e por quê
- *
- * A rota é o único ponto da captação que é PÚBLICO: qualquer um na internet pode
- * postar nela. Por isso o centro da prova não é "o lead entrou", é **o que acontece
- * quando a entrega não é de quem diz ser** — e o que acontece quando ela é, mas o
- * aviso chegou sem as respostas, ou de uma página que ninguém reivindica.
- *
- * As decisões da fatia 1-bis, com o caso que as prova:
- *
- *   - o `GET` de verificação responde o `hub.challenge` e 403 quando o
- *     `verify_token` não confere → "GET de verificação";
- *   - o segredo da assinatura é o do APP (`appDaMeta()`), não uma cópia por fonte,
- *     e segredo ausente RECUSA → "assinatura";
- *   - o dono do lead é a PÁGINA, e não o token do path → "roteamento por página";
- *   - aviso sem respostas: busca autenticada quando a fonte ligou a opção, e
- *     IGNORADO com motivo nomeado quando não ligou (ou a busca falhou) → "as
- *     respostas que não vieram no aviso";
- *   - entrega velha ENTRA, com a idade no rastro → "entrega atrasada".
- *
- * O banco é o dublê de `tests/helpers/banco-falso-da-cobranca.ts`: ele grava cada
- * cadeia (tabela, método, argumentos), então os casos afirmam O QUE a rota mandou,
- * e não só o status. A Graph API é dublada no módulo (`buscarRespostasDoLead`):
- * aqui não há rede, e a peça que fala com a plataforma tem prova própria em
- * `lib/leads/lead-ads/respostas-na-meta.test.ts`.
- */
 import { createHmac } from "node:crypto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -129,10 +101,6 @@ function estadoNovo(): Estado {
 
 let estado: Estado = estadoNovo();
 
-/**
- * O banco desta rota: `webhook_sources` responde por token do path e por página,
- * e as leituras de card/contato casam pelo telefone normalizado do exemplo.
- */
 function responder(cadeia: Cadeia) {
   if (cadeia.tabela === "webhook_sources") {
     if (operacao(cadeia) === "update") return {};
@@ -147,9 +115,6 @@ function responder(cadeia: Cadeia) {
     return { data: estado.fonteDaUrl };
   }
   if (cadeia.tabela === "crm_leads") {
-    // A idempotência da rota é por `external_id` (o `leadgen_id`), e não por
-    // telefone: é o índice único `uniq_crm_leads_org_source_external` que
-    // garante, e a leitura tem de casar com ele para o teste medir a mesma coisa.
     const peloLeadgen = cadeia.passos.find((p) => p.args[0] === "external_id")?.args[1];
     if (typeof peloLeadgen === "string") {
       const achado = estado.cards.find((c) => c.external_id === peloLeadgen);
@@ -394,9 +359,6 @@ describe("POST — as respostas que não vieram no aviso", () => {
     expect(resposta.ok).toBe(true);
     const json = (await resposta.json()) as { data: { leads: unknown[]; ignorados: Array<{ leadgen_id: string; motivo: string }> } };
     expect(json.data.leads).toEqual([]);
-    // `sem_field_data` e não `sem_respostas_na_meta`: a busca nem foi tentada,
-    // e a diferença é o que diz a quem opera "ligue a opção" em vez de "a
-    // plataforma não respondeu".
     expect(json.data.ignorados).toEqual([
       { leadgen_id: ESPERADO_DO_EXEMPLO.leadgenId, motivo: "sem_field_data" },
     ]);

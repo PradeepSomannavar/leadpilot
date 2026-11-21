@@ -1,60 +1,3 @@
-/**
- * "ESTE NÚMERO É USADO DESDE" ACEITA O DIA DE HOJE — EM TODA HORA DO DIA.
- *
- * Achado da varredura adversarial contra o PR #496 (já mergeado).
- *
- * ─── O defeito, medido no SHA f700f3e1 ────────────────────────────────────
- *
- * O operador não escolhe um instante: escolhe um DIA num `<input type="date">`,
- * e `AntiBanSheet` encaixa esse dia às **12h UTC** (meia-noite viraria o dia
- * anterior a oeste). A guarda do schema comparava esse encaixe com `Date.now()`
- * — um DIA contra um RELÓGIO —, e o encaixe de hoje só chega às 12:00 UTC.
- *
- * Varrendo as 24 horas com relógio falso, em `America/Sao_Paulo` (UTC−3),
- * declarando o dia que a tela mostra:
- *
- *   UTC 02:30 | BRT 23:30 | dia local=2026-09-02 | ACEITA
- *   UTC 03:00 | BRT 00:00 | dia local=2026-09-03 | RECUSA   ← começa
- *   ...
- *   UTC 11:30 | BRT 08:30 | dia local=2026-09-03 | RECUSA
- *   UTC 12:00 | BRT 09:00 | dia local=2026-09-03 | ACEITA   ← para
- *
- * Nove horas de todo dia — 00:00 às 09:00 no relógio de quem opera — em que a
- * tela oferecia hoje (o `max` do campo) e o servidor respondia 422. Pela régua
- * do dia UTC (o que aquele `max` de fato oferecia, porque ele vinha de
- * `toISOString()`), a recusa cobria as **primeiras 12 horas UTC** do dia.
- *
- * E ela derrubava a ficha INTEIRA: o schema é `.strict()` e a rota devolve 422
- * antes de gravar qualquer campo, então janela, throttle e teto diário caíam
- * junto — o mesmo desfecho que o PR #496 tinha acabado de consertar para o
- * campo em branco, pela porta ao lado.
- *
- * ─── A regra, e o PAR que ela tem de manter ───────────────────────────────
- *
- * Um dia sem fuso não tem instante: "3 de setembro" começa em UTC+14 e acaba em
- * UTC−12, 26 horas depois. O payload não carrega o fuso do navegador, então a
- * única fronteira honesta é a do planeta — recusar apenas o dia que não começou
- * em lugar NENHUM (`agora + 14h`, UTC+14 sendo o fuso mais adiantado que
- * existe).
- *
- * O par que impede "aceite tudo" de satisfazer este arquivo:
- *   • hoje é ACEITO, em qualquer hora do dia (e o passado segue aceito — é para
- *     isso que o campo existe);
- *   • um dia que ainda não começou em canto nenhum segue RECUSADO.
- *
- * ⚠️ A polaridade desta guarda é essa mesma: ela recusa o FUTURO. "Ontem
- * continua recusado" seria o par de uma guarda de agendamento; aqui ontem é o
- * caso legítimo — o número É usado desde antes de hoje —, e recusá-lo é
- * justamente o rebaixamento a 20 envios/dia que o campo existe para desfazer.
- *
- * ─── E a folga de até um dia não afrouxa proteção nenhuma ─────────────────
- *
- * Data futura não adianta o aquecimento: `idadeEmDias` faz `Math.max(0, …)`,
- * então futuro vira idade 0 — o degrau MAIS conservador (20 envios/dia). Medido
- * em `aquecimento-idade-do-numero.test.ts`. O comentário anterior da guarda
- * dizia o contrário ("ela ADIANTARIA o aquecimento") e era a justificativa de
- * um rigor que só machucava quem estava certo.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -191,9 +134,6 @@ describe("o limite do campo não pode oferecer o que o servidor recusa", () => {
   });
 
   it("a tela não volta a calcular o `max` em UTC", () => {
-    // Sem esta linha, restaurar `max={new Date().toISOString().slice(0, 10)}`
-    // não vermelha nada: os casos acima medem `diaDeHojeLocal`, não o ponto de
-    // uso. E é o ponto de uso que o operador vê.
     const sheet = readFileSync(
       join(process.cwd(), "components/connections/AntiBanSheet.tsx"),
       "utf8",

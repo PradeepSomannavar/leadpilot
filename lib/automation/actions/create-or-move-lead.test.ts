@@ -3,13 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 const originRpc = vi.hoisted(() => vi.fn(async (_fn: string, _args: unknown) => ({ data: null, error: null })));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc: originRpc }) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// `tests/helpers/stages-db-double.ts` importa `createClient`/`requireRole` de
-// verdade para poder `vi.mocked(...).mockResolvedValue(...)` — sem mockar os
-// módulos aqui, a importação real de `lib/auth/server` (via `require-role`)
-// valida env no boot e explode antes do teste rodar (mesmo padrão de
-// `app/api/v1/pipelines/[id]/stages/route.test.ts`). Este teste nem chama
-// `requireRole` — a ação recebe `HandlerCtx` já pronto — mas o mock precisa
-// existir porque o double importa o módulo de qualquer forma.
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
@@ -19,28 +12,6 @@ import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-or-move-lead";
 import type { ActionCtx } from "@/lib/automation/types";
 import { ORG_ID, PIPE, etapa, funilRow, makeDb, negocio, type StageRow } from "@/tests/helpers/stages-db-double";
-
-/**
- * Regressão pedida pelo dono do produto (2026-08-27, rascunho de
- * `automation_rule` do fluxo Respondi): a classificação inicial
- * (`lib/leads/classificacao-inicial.ts` — score A/B/C/D, "nao_avaliado",
- * "revisao_humana") NÃO PODE bloquear o ENCAMINHAMENTO do lead pela
- * automação — nem quando ele já existe (move de etapa via
- * `create_or_move_lead`), nem quando ele nasce por ela (create).
- *
- * `guarda-do-contato.test.ts` já prova o lado do ENVIO (send_whatsapp_message
- * / send_ai_message não leem classificação). Este arquivo prova o lado do
- * ROTEAMENTO: `create_or_move_lead` não lê `custom_fields.classificacao_*`
- * em NENHUM dos dois caminhos (create/move) — só `pipeline_id`/`stage_id` da
- * config da regra e `ctx.context.lead`/`ctx.context.contact`.
- *
- * Sabotagem verificada manualmente ao escrever este teste: adicionei em
- * `create-or-move-lead.ts` um `if (lead?.custom_fields?.classificacao_inicial_classe
- * === "D") return { type: "create_or_move_lead", status: "skipped", detail: {
- * reason: "classe_d" } }` antes do `moveLeadHandler` — o caso "classe D" abaixo
- * reprovou sozinho, os demais continuaram verdes. Sabotagem revertida antes
- * deste commit.
- */
 
 const ETAPA_ORIGEM = etapa({ id: "novo", name: "Novo lead — Formulário", position: 1000 });
 const ETAPA_DESTINO = etapa({ id: "triagem", name: "Triagem e classificação", position: 2000 });
@@ -106,15 +77,6 @@ describe("create_or_move_lead — pontuação/classificação nunca bloqueia o E
   });
 });
 
-// ── CAMINHO 6 dos campos obrigatórios (issue #1536) ─────────────────────────
-//
-// Esta ação delega o move ao `moveLeadHandler` e o fecho a `encerraDemanda` —
-// os dois já testados —, mas o critério pede teste POR CAMINHO: a promessa é
-// que a recusa da régua sobreviva à camada da automação (que engole erro em
-// `status: failed` em vez de 422) e o lead NÃO mude de etapa em silêncio.
-// `obrigatorio_em.etapas` é `z.string().uuid()` — um id literal seria
-// DESCARTADO por `camposDoFunil` (o parse falha e o campo some), então a etapa
-// de destino deste teste é um UUID, como na instalação de verdade.
 const ETAPA_PROPOSTA_UUID = "77777777-7777-4777-8777-777777777777";
 
 describe("create_or_move_lead — a régua de campos obrigatórios chega aqui (#1536)", () => {
@@ -150,10 +112,6 @@ describe("create_or_move_lead — a régua de campos obrigatórios chega aqui (#
       { pipeline_id: PIPE, stage_id: ETAPA_PROPOSTA_UUID },
     );
 
-    // #4297 — A automação reporta `failed` com o CÓDIGO da recusa, não com a
-    // frase: era a frase que o recibo trocava por `internal_error` (texto livre
-    // não entra no recibo — ele pode carregar nome, telefone, CPF). A frase que
-    // o operador lê agora vem do mapa da aba Atividade, por código.
     expect(resultado.status).toBe("failed");
     expect(resultado.error).toBe("required_fields_missing");
     // E a prova de que nada foi movido.
@@ -225,18 +183,6 @@ describe("create_or_move_lead — pontuação/classificação nunca bloqueia a C
   });
 });
 
-/**
- * #958 — gatilho de tag no CONTATO. Medido numa instalação real: a regra rodava
- * 9 vezes em 9 horas, sempre "Parcial" com `missing_input`, e o contato ficava
- * com leads repetidos.
- *
- * O contexto de evento de contato não tem `lead` (`lib/automation/engine.ts`).
- * Daí os dois sintomas medidos aqui:
- *   1. a ação só sabia CRIAR — o negócio que o contato já tinha no funil de
- *      destino era ignorado, e nascia outro;
- *   2. a ação seguinte da mesma regra (`assign_owner`) continuava sem lead e
- *      devolvia `skipped: missing_input`.
- */
 let ctxPublicado: ActionCtx | null = null;
 /** Mesmo contexto de gatilho de contato, guardado para inspeção depois da execução. */
 function ctxDoContatoPublicado(db: ReturnType<typeof makeDb>): ActionCtx {
@@ -316,21 +262,6 @@ describe("create_or_move_lead — gatilho de contato (#958)", () => {
   });
 });
 
-/**
- * O que o contexto publicado PRECISA carregar — e por que não pode ser um
- * objeto de três campos.
- *
- * A ação seguinte da mesma regra lê `ctx.context.lead` como "o negócio do
- * banco": `add_tag` faz `const prev = row.tags ?? []` e grava
- * `[...prev, ...added]`, e `call_webhook` projeta o objeto sobre
- * LEAD_PUBLIC_FIELDS. Publicar `{ id, pipeline_id, contact_id }` faz o merge de
- * tags virar SOBRESCRITA — o negócio perde as tags que tinha, inclusive a de
- * anúncio (`lib/leads/nascimento-do-lead.ts`) — e faz o corpo entregue ao
- * endpoint do cliente encolher, os dois em silêncio.
- *
- * Sabotagem prevista e medida: voltar `publicaNoContexto` ao objeto parcial →
- * 2 vermelhos, os dois casos abaixo.
- */
 describe("create_or_move_lead — o contexto publicado é a linha inteira", () => {
   it("move: as tags do negócio sobrevivem no contexto para a ação seguinte", async () => {
     const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }],
@@ -375,9 +306,6 @@ describe("create_or_move_lead — o contexto publicado é a linha inteira", () =
 
 describe("create_or_move_lead — não lê nenhuma chave classificacao_inicial_* do código-fonte", () => {
   it("o arquivo da ação não menciona 'classificacao' em lugar nenhum", async () => {
-    // Prova estrutural complementar à prova por comportamento acima: se algum
-    // dia alguém adicionar uma leitura de classificação aqui, este teste
-    // reprova ANTES de precisar de um cenário específico para pegar o ramo.
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
     const fonte = readFileSync(
@@ -390,26 +318,6 @@ describe("create_or_move_lead — não lê nenhuma chave classificacao_inicial_*
 });
 
 
-// ── #2769 — O GANHO NASCE A CONTINUAÇÃO NO FUNIL DE PÓS-VENDA ──────────────
-//
-// A agência trabalha com dois funis: Vendas (até fechar) e Experiência do
-// Cliente (pré-viagem, em viagem, pós-viagem). O card tem de seguir para o
-// segundo QUANDO o negócio fica ganho — e a origem tem de continuar GANHA:
-// encerrar a origem como perdida (o que `transfereParaOFunil` faz) faz a venda
-// sumir dos relatórios de vendas e comissão, que é o defeito medido na #2769.
-//
-// O que este bloco prende:
-//   1. o card NOVO nasce no funil de destino COM os dados da origem (título,
-//      descrição, contato, valor, tags, campos personalizados) — nunca em
-//      branco — e traz `source_metadata.clonado_de`, o ponteiro que liga os
-//      dois cards (gravado; nenhuma tela o mostra ainda — #2769, item 2);
-//   2. a origem não recebe UMA escrita: `status` segue `won` e a etapa de
-//      ganho continua sendo a dela;
-//   3. apontar a ação para o MESMO funil é RECUSA, não movimento — regravar o
-//      negócio que acabou de ganhar realimenta o próprio gatilho (#1528);
-//   4. a continuação é UMA por NEGÓCIO de origem: o mesmo ganho reentregue
-//      não cria um segundo card, e a 2ª venda do mesmo contato ganha o seu
-//      sem mexer no card da 1ª.
 const FUNIL_DE_VENDAS = PIPE;
 const FUNIL_DE_POS_VENDA = "66666666-4444-4444-8866-666666666666";
 const ETAPA_DE_GANHO = etapa({
@@ -513,10 +421,6 @@ describe("create_or_move_lead — lead.won cria a continuação no funil de pós
       tags: ["orcamento"],
       custom_fields: { ambiente: "cozinha" },
       source: "whatsapp",
-      // O ponteiro "continuação de" (gravado; a tela ainda não o mostra).
-      // `retomado_de_lead_id` fica NULLO de propósito: este
-      // card não é uma nova TENTATIVA do mesmo negócio, é a continuação de um
-      // negócio que JÁ ganhou (contá-lo aqui corromperia "tentativas até ganhar").
       retomado_de_lead_id: null,
       source_metadata: {
         clonado_de: { lead_id: NEGOCIO_GANHO.id, pipeline_id: FUNIL_DE_VENDAS },

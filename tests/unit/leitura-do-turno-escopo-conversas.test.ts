@@ -1,31 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * AS OUTRAS LEITURAS DO ATENDIMENTO TAMBÉM FICAM ESCOPADAS AO CONTATO DO TURNO (#2178).
- *
- * O #2175 escopou as duas leituras de CONTATO do pacote `atender`
- * (`crm_search_contacts` e `crm_get_contact`). As demais leituras que o turno
- * usa — `crm_list_conversations`, `crm_get_conversation`,
- * `crm_get_conversation_history` (atender/escalar) e `crm_list_contact_orders`
- * (vender/atender) — seguem filtrando só
- * `organization_id`: não há vazamento entre ORGANIZAÇÕES, mas um turno com o
- * cliente A alcança as conversas, as mensagens e os PEDIDOS do cliente B da
- * mesma empresa.
- *
- * A regra é a mesma que o #2175 provou e a issue #2178 reforça: o pacote não é
- * distinguível no ponto da trava (`tool_ids` é snapshot achatado por versão),
- * então o escopo amarra em `ctx.contatoDoTurno` — presente, a leitura devolve
- * só o que pertence a ele (ou recusa com motivo, no mesmo formato que
- * `negocioDaEscritaDoTurno` devolve); ausente, comportamento idêntico ao de
- * hoje. Os controles no fim provam a segunda metade. O Operador também recebe o
- * contato do turno (`operator-turn.ts` passa `contactId`), então o escopo vale
- * para ele.
- *
- * A asserção é sobre a CADEIA: monta a ferramenta como o turno monta
- * (`pickToolsFromMcp`) com `contatoDoTurno` presente e lê o que o handler
- * devolveu — ou a recusa que voltou ao modelo.
- */
-
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn().mockResolvedValue(undefined),
   isServiceRoleConfigured: () => false,
@@ -192,11 +166,6 @@ const idsDe = (r: unknown) =>
 
 beforeEach(() => {
   supabase = supabaseFalso();
-  // O duplo REPETE o contrato do handler (#2184): o `contact_id` que a
-  // ferramenta passa já sai como predicado da consulta, então a página que
-  // volta é do contato. O predicado em si — o `eq("contact_id", …)` no `WHERE`,
-  // antes do `.limit` — é medido em
-  // `tests/unit/contato-do-turno-filtra-no-banco.test.ts`.
   vi.mocked(listConversationsHandler)
     .mockReset()
     .mockImplementation(async (_s, _c, q) => {
@@ -234,19 +203,11 @@ describe("com contato do turno, a leitura de conversa só alcança o contato del
     });
   });
 
-  // O escopo mora no `WHERE` (#2184), então a página É do contato: a próxima
-  // página continua sendo dele, e cursor/`has_more` voltam a valer. Era o
-  // contrário enquanto o filtro era de página — com 10 conversas por página, a
-  // conversa mais antiga do mesmo cliente ficava invisível e o
-  // `has_more: false` dizia que não havia mais nada.
   it("crm_list_conversations mantém cursor e has_more porque a página já é do contato", async () => {
     const r = await executar(["crm_list_conversations"], {}, DA_CONVERSA);
     expect(r).toMatchObject({ cursor: "cur-2", has_more: true });
   });
 
-  // Mesma coisa com o filtro explícito: pedir o contato de OUTRO cliente não
-  // devolve a conversa dele — e nem a do contato do turno, porque o pedido é
-  // de quem não é desta conversa.
   it("crm_list_conversations com contact_id de OUTRO cliente volta vazia", async () => {
     const r = await executar(["crm_list_conversations"], { contact_id: DE_OUTRO_CLIENTE }, DA_CONVERSA);
     expect(idsDe(r)).toEqual([]);
@@ -284,10 +245,6 @@ describe("com contato do turno, a leitura de conversa só alcança o contato del
     expect(r).toMatchObject({ id: CONVERSA_DA_CONVERSA, contact_id: DA_CONVERSA });
   });
 
-  // O histórico é a leitura que mais sai do prédio: texto de ponta a ponta.
-  // A conferência de QUEM é a conversa vem ANTES de ler as mensagens — recusar
-  // depois de carregar seria deixar o dado do outro cliente entrar na memória
-  // para jogá-lo fora em seguida.
   it("crm_get_conversation_history de OUTRO cliente é recusado e as mensagens não são lidas", async () => {
     const r = await executar(
       ["crm_get_conversation_history"],
@@ -347,9 +304,6 @@ describe("com contato do turno, a leitura de conversa só alcança o contato del
   });
 });
 
-// Controle: sem contato do turno — rota HTTP, MCP externo, agente sem conversa
-// — o comportamento é o de HOJE, byte a byte. É a metade da regra que garante
-// que o escopo não é uma quebra de API para quem nunca esteve num turno.
 describe("sem contato do turno, nada muda", () => {
   it("a listagem segue alcançando as conversas da organização, com paginação", async () => {
     const r = await executar(["crm_list_conversations"], {});
@@ -376,9 +330,6 @@ describe("sem contato do turno, nada muda", () => {
   });
 });
 
-// `crm_get_conversation` com turno: uuid inexistente (o handler responde 404,
-// o mesmo de "é de outra organização") recebe a MESMA recusa da conversa de
-// outro cliente. Sem turno, o 404 segue como antes.
 describe("crm_get_conversation: o 404 não abre um estado distinto no turno", () => {
   const NAO_EXISTE = () => new ApiError(404, "not_found", undefined, "req-1", "Conversation not found.");
 

@@ -1,30 +1,3 @@
-/**
- * Dialeto Asaas do dublê de cobrança do e2e (spec da cobrança §6.2). Mora no
- * MESMO servidor do dublê da Stripe (provedor-de-cobranca.ts), em /v3, porque o
- * app tira as duas bases de UMA variável (COBRANCA_API_BASE_URL_TESTE): Stripe
- * em <base>/v1, Asaas em <base>/v3.
- *
- * Fala o subconjunto que lib/cobranca/provedores/asaas.ts usa, nas formas do
- * Asaas: JSON, valor em REAIS, datas civis "AAAA-MM-DD", listas
- * {object,hasMore,totalCount,limit,offset,data} e erro {errors:[{code,description}]}.
- * É MAIS estrito que o Asaas onde a spec é: chave fora do cabeçalho access_token,
- * User-Agent ausente ou o padrão do Node, chave de produção, CPF/CNPJ com máscara
- * ou dígito errado, billingType que não seja UNDEFINED, valor abaixo de R$ 5 e
- * PUT sem updatePendingPayments:true dão erro.
- *
- * Imita o que a spec diz que o Asaas faz e que o adaptador precisa aguentar:
- *  - a assinatura nasce ACTIVE antes de qualquer pagamento (ACTIVE não é "existe");
- *  - NA CRIAÇÃO nasce só a 1ª cobrança (medido no sandbox, com 1º vencimento hoje
- *    e a 35 dias: 1 cobrança nas duas); as seguintes nascem até 40 dias antes de
- *    vencer, depois de um pagamento (cadência de fundo NÃO medida), e `nextDueDate`
- *    fica um ciclo ALÉM do período pago (proximoVencimento NÃO é nextDueDate);
- *  - a assinatura removida some da lista sem `includeDeleted=true`;
- *  - o aviso leva só o token estático em `asaas-access-token`, sem assinatura.
- * Páginas humanas: /i/:cobranca (a invoiceUrl), com Pix e cartão de teste.
- * Controle do teste: `pagar`, `vencer`, `recusarCriacaoDeWebhook`, `contaSemDominio`,
- * `enviarAvisoForjado` (token errado) e `enviarAvisoMentiroso` (token CERTO,
- * corpo que jura "pago": o token vazou).
- */
 import { randomBytes, randomInt } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -97,11 +70,6 @@ export interface DubleAsaas {
   assinaturasDe(cliente: string): readonly AssinaturaAsaas[];
   /** true = POST /v3/webhooks recusa (conta sem permissão): o app cai no passo a passo manual. */
   recusarCriacaoDeWebhook(recusar: boolean): void;
-  /**
-   * true = a conta não cadastrou domínio: todo pedido com `callback` (POST de
-   * assinatura, PUT de cobrança) é recusado com 400, como o sandbox recusou ao
-   * autor do #3595. ponytail: o status e o `code` reais não foram medidos.
-   */
   contaSemDominio(sem: boolean): void;
   /** Paga como o pagador faria na invoiceUrl. Pix → RECEIVED; cartão → CONFIRMED. */
   pagar(cobranca: string, forma: "pix" | "cartao"): Promise<void>;
@@ -125,10 +93,6 @@ export const hojeEmSaoPaulo = (agora: Date = new Date()): string => diaCivil.for
 const somarDias = (data: string, dias: number): string =>
   new Date(Date.parse(`${data}T00:00:00Z`) + dias * DIA_MS).toISOString().slice(0, 10);
 
-/**
- * Um ciclo depois, no calendário (31/01 + 1 mês = último dia de fevereiro).
- * ponytail: a regra do Asaas para o dia 31 não foi medida; o smoke (scripts/smoke-asaas.ts) compara a do dia.
- */
 export function somarCiclo(data: string, ciclo: CicloAsaas): string {
   const [ano = 0, mes = 1, dia = 1] = data.split("-").map(Number);
   const alvo = new Date(Date.UTC(ano, mes - 1 + (ciclo === "YEARLY" ? 12 : 1), 1));

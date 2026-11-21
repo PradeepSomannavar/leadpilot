@@ -2,11 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { canonicalWahaExternalId, wahaEchoExternalIds, parseWahaMessageId } from "./message-id";
 
-/**
- * Fase 4A-3 — o external_id null nasceu de shapes de resposta do sendText que
- * o parse antigo não casava. Estes testes congelam TODOS os shapes conhecidos;
- * regressão aqui = ack do webhook volta a duplicar linha em vez de atualizar.
- */
 describe("parseWahaMessageId (4A-3)", () => {
   it("id string plana", () => {
     expect(parseWahaMessageId({ id: "3EB0ABC123" })).toBe("3EB0ABC123");
@@ -44,16 +39,6 @@ describe("parseWahaMessageId (4A-3)", () => {
   });
 });
 
-/**
- * AS FORMAS DO ECO DO NOSSO ENVIO — uma regra, dois escritores.
- *
- * O envio normal (`app/api/v1/messages/_handler.ts`, via
- * `wahaAdapter.echoExternalIds`) e o reenvio do watchdog
- * (`lib/agent-engine/edge/crm/session-reconciler.ts`) apagam o eco que o webhook
- * gravou antes de o id chegar. Os dois precisam procurar as MESMAS formas: se
- * divergirem, o eco some por um caminho e fica pelo outro — que é como a
- * duplicata "voltava".
- */
 describe("wahaEchoExternalIds", () => {
   it("NOWEB: o envio devolve o id cru e o eco chega composto — as duas formas entram", () => {
     expect(wahaEchoExternalIds("3EB0ABC123", "5511900000002@c.us")).toEqual([

@@ -1,10 +1,3 @@
-/**
- * SAIR ENCERRA O PUSH DO APARELHO ANTES DA ACTION DE SAÍDA.
- *
- * A rota DELETE da inscrição precisa do cookie de sessão, e é a action de saída
- * que o apaga — depois dela a rota responderia 401. Por isso a ordem importa,
- * e por isso a saída não pode depender do resultado do encerramento.
- */
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";

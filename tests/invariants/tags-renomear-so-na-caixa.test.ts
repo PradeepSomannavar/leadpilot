@@ -12,46 +12,6 @@ import {
   seedGov,
 } from "./gov-helpers";
 
-/**
- * RENOMEAR UMA ETIQUETA MUDANDO SÓ A CAIXA ("prospecção" -> "Prospecção") NÃO
- * PODE DEIXAR DUAS GRAFIAS NAS COLUNAS QUE O PRODUTO GUARDA EM MINÚSCULA
- * (issue #3507).
- *
- * `contacts.tags` e `conversations.tags` são minúscula por contrato — a régua
- * existe e mora em dois lugares: `normalizarTag`
- * (`lib/contacts/tag-normalizada.ts`: `trim().toLowerCase().slice(0,40)`, issue
- * #1224, migrations 0324/0335) para o contato, e `conversationTagSchema`
- * (`.trim().toLowerCase()`, `lib/schemas/messaging.ts`) para a conversa. O
- * filtro `?tag=` consulta nessa forma (`tags @> '{prospecção}'`). O renomear,
- * porém, gravava `v_destino` COMO FOI DIGITADO — do primeiro clique em diante:
- *
- *  - o contato renomeado some do filtro `?tag=prospecção`;
- *  - a próxima etiqueta aplicada pelo Inbox/ficha entra em minúscula, e a
- *    organização passa a ter as DUAS grafias nos arrays;
- *  - `fn_tags_de_conversa_em_uso` (`select distinct t`) devolve as duas, e o
- *    filtro de conversas do Inbox mostra "Prospecção" e "prospecção";
- *  - a tela de Tags agrupa por `lower()` e lista UMA linha com a contagem
- *    somada — o sistema "reconhece como uma", e o resto da tela mostra duas.
- *
- * O vocabulário (`settings.tags`) e `crm_leads.tags` aceitam caixa mista e
- * seguem com o nome DIGITADO — é o nome de exibição, não um valor de coluna
- * normalizada. Cada caso abaixo é um deles:
- *
- *  1. **Só a caixa** — o caso da issue. É o que a normalização do destino
- *     conserta; sem ela, os contatos recebem "Prospecção" e o filtro devolve 0.
- *  2. **Destino realmente diferente, em minúscula** — CONTROLE POSITIVO do
- *     caminho: a troca continua acontecendo nas três tabelas. Passa com e sem o
- *     conserto, e é o que prova que o arquivo não está medindo um renome mudo.
- *  3. **Destino realmente diferente COM maiúscula** ("Qualificado") — o mesmo
- *     defeito da issue com outra roupa: contato e conversa têm de ficar em
- *     minúscula, o negócio tem de guardar "Qualificado".
- *  4. **Destino que já existe** — renomear para um nome que já está no
- *     vocabulário continua sendo o que é hoje: junta as entradas, guarda a cor
- *     e responde `juntou: true`. Esta migration não inventa junção de etiquetas.
- *  5. **Fora do vocabulário** — a tela de Tags mostra a grafia digitada, e não
- *     a minúscula que o contato guarda (`fn_vocabulario_de_tags_pagina`).
- */
-
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 5,
@@ -164,17 +124,11 @@ describe("renomear só na caixa: prospecção -> Prospecção (issue #3507)", ()
     // (e) O negócio aceita caixa mista: recebe o nome como foi digitado.
     expect(await tagsDe("crm_leads", GOV_LEAD)).toEqual(["Prospecting"]);
 
-    // (f) A tela de Tags (que agrupa por `lower()`) mostra UMA linha, e a
-    //     contagem é a inteira: 2 contatos e 2 conversas, não metade em cada
-    //     grafia.
     const pagina = await pool.query("select public.fn_vocabulario_de_tags_pagina($1,'',0,50) as r", [GOV_ORG]);
     const linhas = (
       pagina.rows[0].r as { items: { tag: string; uso_em_contatos: number; uso_em_conversas: number }[] }
     ).items.filter((l) => l.tag.toLowerCase() === "prospecção");
     expect(linhas).toHaveLength(1);
-    // Uma linha só, e a contagem é a soma: com a caixa vazando para a coluna,
-    // os contatos ficariam fora do agrupamento por `lower()` de uma das
-    // grafias e a tela mostraria metade em cada uma.
     const [linha] = linhas;
     expect(linha?.uso_em_contatos).toBe(2);
     expect(linha?.uso_em_conversas).toBe(2);
@@ -182,9 +136,6 @@ describe("renomear só na caixa: prospecção -> Prospecção (issue #3507)", ()
   });
 
   it("CONTROLE POSITIVO: destino realmente diferente e em minúscula troca nas três tabelas", async () => {
-    // Sem este caso, um conserto que simplesmente NÃO trocasse nada passaria no
-    // caso da issue. Aqui o destino não muda de caixa: passa com e sem a
-    // normalização — é o que separa "não escreveu a caixa" de "não escreveu".
     await semear();
 
     await operar(GOV_ORG, "renomear", "prospecção", "qualificado", null);
@@ -209,10 +160,6 @@ describe("renomear só na caixa: prospecção -> Prospecção (issue #3507)", ()
   });
 
   it("fora do vocabulário, a tela de Tags mostra a grafia DIGITADA, não a minúscula do contato", async () => {
-    // Etiqueta em uso no contato e no negócio, sem entrada no vocabulário: o
-    // nome exibido vem do agrupamento por `lower()`. Depois de renomear só a
-    // caixa, o contato guarda a minúscula (contrato) e o negócio a forma
-    // digitada; a tela tem de mostrar a digitada, senão o renome "não pegou".
     await semear();
     await pool.query(
       "update public.organizations set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{tags}', '[]'::jsonb) where id = $1",
@@ -237,11 +184,6 @@ describe("renomear só na caixa: prospecção -> Prospecção (issue #3507)", ()
   });
 
   it("renomear para um nome que já existe continua juntando as entradas do vocabulário e avisando (`juntou`)", async () => {
-    // A junção de VOCABULÁRIO é comportamento da 0677 e esta migration não a
-    // toca. O contato que tinha as duas etiquetas fica com uma só, e é uma
-    // grafia só: `prospecção` e `vip` não convivem num array.
-    // A ordem importa: `semear` reescreve `settings.tags` (o vocabulário), então
-    // o vocabulário com as DUAS entradas entra DEPOIS dele.
     await semear();
     await pool.query(
       "update public.organizations set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{tags}', $2::jsonb) where id = $1",

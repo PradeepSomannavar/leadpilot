@@ -1,11 +1,3 @@
-/**
- * Task 4.2 — GET/POST /api/v1/cron/followup-flow-worker.
- *
- * Prova o contrato de auth fail-closed (mesmo padrão do routing-worker: Bearer
- * INTERNAL_CRON_SECRET|INTERNAL_SECRET) e o encadeamento pro engine
- * (`runFollowupTick`) + audit agregada por tick — sem tocar Postgres real (o
- * DB real é coberto por `tests/invariants/followup-engine.test.ts`, Task 4.1).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -78,9 +70,6 @@ describe("GET/POST /api/v1/cron/followup-flow-worker", () => {
     const body = (await res.json()) as {
       data: typeof summary & { confirmation_sweep: unknown; recursos: Record<string, boolean> };
     };
-    // `recursos` (#3694) diz se o portão deixou cada etapa rodar. Esta suíte não
-    // tem pool `pg` (o portão falha ao ler), e falha vale "tem trabalho" de
-    // propósito (fail-open): o portão nunca é o motivo de um recurso parar.
     expect(body.data).toEqual({
       ...summary,
       confirmation_sweep: { ok: true, avisos: 0 },
@@ -120,10 +109,6 @@ describe("GET/POST /api/v1/cron/followup-flow-worker", () => {
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
     expect(vi.mocked(enviarTextoFixoPendente)).not.toHaveBeenCalled();
   });
-  // Antes, erro na varredura de confirmação de presença devolvia 500 ANTES do
-  // motor: um defeito só na agenda parava o follow-up de todas as orgs. Os dois
-  // casos abaixo provam que a falha fica isolada — o motor roda, o dreno roda —
-  // e que ela NÃO some: volta na resposta, no log e na trilha.
   it.each([
     [
       "erro devolvido pelo banco",

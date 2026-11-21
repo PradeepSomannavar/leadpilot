@@ -14,26 +14,6 @@ import type { Queryable } from '@/lib/agent-engine/queue/queue';
 import type { CurrentServiceBoundary } from '@/lib/atendimento/fronteira';
 import { guardServiceTools, withServiceBoundary } from '@/lib/atendimento/fronteira-server';
 
-/**
- * A PERGUNTA DESTE ARQUIVO: quando o modelo chama `send_message` várias vezes no
- * MESMO passo, as mensagens chegam ao cliente na ordem em que ele as escreveu?
- *
- * O AI SDK inicia as chamadas de um passo na ordem do passo, mas as executa em
- * paralelo. Antes da fila, cada uma corria a cadeia `before_send` sozinha e
- * enviava quando ganhava o lock do número; a pausa humana do turno (uma só) caía
- * sobre a abertura, que saía por último. Medido em produção (v1.102.0,
- * 08/11/2026): "Boa pergunta! Pelo nome, acho que você quis dizer Enterprise"
- * chegou depois das outras duas mensagens da mesma resposta.
- *
- * As ferramentas aqui passam pelas MESMAS camadas do turno real, na mesma ordem:
- * `guardServiceTools` (posta por `runModelCall`) por fora de `emOrdemDeEscrita`
- * (posta por `inbound-turn.ts`), e o envio pelo `runBeforeSend` de verdade com
- * pool falso. A cerca no fim prende a costura ao `inbound-turn.ts`.
- *
- * O QUE ESTE ARQUIVO NÃO MEDE: um turno inteiro com o modelo de verdade e o lock
- * do Postgres sob contenção real.
- */
-
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const fronteira: CurrentServiceBoundary = {
@@ -86,11 +66,6 @@ function argsDoEnvio(pool: pg.Pool, extras: Partial<RunBeforeSendArgs>): RunBefo
   };
 }
 
-/**
- * Um turno com o desenho do `inbound-turn.ts`: teto de envios conferido no começo
- * da chamada, cadeia com duração própria, pausa humana paga uma vez por turno
- * (por quem chega primeiro) e envio sob o lock do `runBeforeSend`.
- */
 function turno(opcoes: { pausaMs?: number; cadeiaMs?: Record<string, number>; teto?: number } = {}) {
   const pool = poolFalso();
   const enviadas: string[] = [];

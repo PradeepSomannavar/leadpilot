@@ -1,31 +1,3 @@
-/**
- * QUANDO ALGUÉM ASSUME A CONVERSA, A PASSAGEM SE FECHA SOZINHA — migration 0293.
- *
- * ## O que quebra sem isto, e por que o terceiro é o pior
- *
- * A `0291` criou `reconhecido_por` / `reconhecido_em` e ninguém os escrevia.
- * Três consequências:
- *
- *   1. o cartão da conversa fica para sempre em "esperando alguém assumir";
- *   2. o aviso da Central fica para sempre `open`;
- *   3. **e como o aviso deduplica por episódio ABERTO, a PRÓXIMA passagem
- *      daquela conversa não abre aviso nenhum** — o cliente pede um atendente de
- *      novo, e ninguém é avisado. O defeito atravessa a feature inteira.
- *
- * ## Por que o gatilho mora em `conversation_assignment_events`
- *
- * Porque os CINCO caminhos que trocam o dono de uma conversa (assumir,
- * transferir, liberar, devolver, rodízio) passam por `fn_conversation_assign`,
- * que insere a linha de auditoria na MESMA transação. Um gatilho ali cobre os
- * cinco — e o sexto que alguém escrever amanhã — sem tocar em rota nenhuma.
- *
- * ## O que este arquivo mede que o estático não mede
- *
- * O gatilho DISPARANDO. Ler o `create trigger` no baseline prova que o texto
- * está lá; só o banco prova que ele roda, que a guarda de estado recusa o evento
- * incoerente, e que a segunda passagem volta a abrir aviso depois do
- * reconhecimento — que é o defeito nº 3 acima.
- */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
@@ -33,25 +5,10 @@ import { motivoDoErro, sql } from "./psql-transporte";
 const ORG = "02930003-0000-4000-8000-000000000001";
 const SESSAO = "02930003-2222-4000-8000-000000000001";
 const CONTATO = "02930003-3333-4000-8000-000000000001";
-/**
- * Um SEGUNDO contato, e a razão é uma armadilha do schema: há unique parcial
- * `(organization_id, contact_id, channel_session_id) where is_group = false` em
- * `conversations`. Duas conversas do MESMO contato no MESMO canal colidem — e,
- * com `on conflict do nothing` sem arbiter, a segunda some EM SILÊNCIO. Medido:
- * o caso da conversa vizinha reprovava com violação de FK porque a conversa
- * dela nunca tinha sido inserida.
- */
 const OUTRO_CONTATO = "02930003-3333-4000-8000-000000000002";
 const CONVERSA = "02930003-4444-4000-8000-000000000001";
 const OUTRA_CONVERSA = "02930003-4444-4000-8000-000000000002";
 const DONO = "02930003-5555-4000-8000-000000000001";
-/**
- * Um membro `viewer` da MESMA organização. Ele existe porque a função é
- * `security definer` e está liberada para `authenticated`: o que impede um
- * membro qualquer de fechar passagem alheia é a guarda de PAPEL dentro dela,
- * e guarda sem caso é promessa. A exceção declarada em
- * `hardening-definer-varredura.test.ts` cita este arquivo como prova.
- */
 const ESPECTADOR = "02930003-5555-4000-8000-000000000002";
 
 function texto(consulta: string): string {
@@ -198,11 +155,6 @@ describe("0293 — o gatilho de reconhecimento", () => {
   });
 
   it("INSERT direto com estado incoerente não marca nada", () => {
-    // A segunda camada. A `0279` já fechou o INSERT direto por `authenticated`;
-    // esta guarda fecha a INSTÂNCIA também para quem escreve com a service key:
-    // uma linha de auditoria que diga "fulano assumiu" quando a conversa não
-    // está com fulano marcaria como assumida uma passagem que ninguém assumiu, e
-    // o aviso sumiria da lista de quem precisa agir.
     sql(`
       insert into public.conversation_assignment_events
         (organization_id, conversation_id, from_user_id, to_user_id, changed_by, reason)
@@ -273,9 +225,6 @@ describe("0293 — fn_passagem_devolvida", () => {
   });
 
   it("um `viewer` da própria organização NÃO fecha a passagem", () => {
-    // A função é executável por `authenticated` de propósito (a rota de devolver
-    // ao automático usa o client de sessão). Quem separa um `agent` de um
-    // `viewer` é a guarda de papel DENTRO dela — e é este caso que a mede.
     let erro: string | null = null;
     try {
       sql(`set role authenticated;

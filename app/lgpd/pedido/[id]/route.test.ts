@@ -2,15 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { isPublicPath } from "@/lib/auth/public-paths";
 
-/**
- * A PORTA NEUTRA DO E-MAIL DE PRAZO DA LGPD (acabamento 7 do PR 1; spec da
- * cobrança §4 "LGPD: nunca bloqueada").
- *
- * O e-mail sai num momento e é clicado em outro. Link escolhido no ENVIO erra
- * quando a empresa muda de estado no meio (ativa no envio, suspensa no clique:
- * o layout de `/app` desviava ao hub sem o pedido). Esta rota não escolhe nada:
- * entrega o pedido ao hub, que decide NO CLIQUE com as duas réguas.
- */
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((destino: string) => {
     throw new Error(`NEXT_REDIRECT:${destino}`);

@@ -1,12 +1,3 @@
-/**
- * A LISTA DA CAMPANHA DE VOLTA (issue #4360) — contrato do arquivo.
- *
- * O teste que importa aqui é o de IDA E VOLTA: o CSV que a rota entrega é lido
- * pelo importador de planilha de verdade (`parseImportFile` +
- * `lerPlanilhaDeProspeccao`, os mesmos da tela "Usar minha planilha"). Um
- * dialeto próprio passaria num teste que só olhasse as colunas escritas e
- * falharia na mão de quem tentasse reusar o arquivo.
- */
 import { describe, expect, it } from "vitest";
 
 import { parseImportFile } from "@/lib/planilha/ler-arquivo";
@@ -146,15 +137,6 @@ describe("ida e volta pelo importador de planilha", () => {
   });
 });
 
-/**
- * A LISTA INTEIRA (`quem=todas`) e o que nunca sai (decisão D13).
- *
- * O caso que importa é a campanha CONCLUÍDA: todo mundo já foi abordado, então a
- * lista das não abordadas é vazia — era nela que o botão sumia. A lista inteira
- * tem de trazer as M empresas que podem sair, e nenhuma das que nunca saem:
- * quem pediu para parar (bloqueio ou recusa de marketing, pelo vínculo OU pelo
- * telefone em outra grafia), contato pessoal e quem teve os dados apagados.
- */
 describe("a lista inteira da campanha concluída", () => {
   const abordada = (nome: string, telefone: string, extra: Partial<CandidatoDaLista> = {}) =>
     linha({

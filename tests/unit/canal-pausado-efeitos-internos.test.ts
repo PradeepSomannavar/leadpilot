@@ -1,31 +1,3 @@
-/**
- * Canal PAUSADO: os efeitos INTERNOS de `message.received` (#2329) — a
- * continuação do #2318.
- *
- * O #2318 cortou a superfície: canal desativado não entra na inbox, não acorda
- * a IA e não envia. Esta issue fecha o resto — os cinco consumidores do
- * `message.received` que continuavam REAGINDO a uma mensagem de canal
- * desligado. Nenhum deles entrega mensagem ao cliente (o envio seria recusado
- * em `messages/_handler`), mas todos custam e poluem:
- *
- *  1. push no celular — `lib/notifications/push.handler.ts`;
- *  2. fluxo de follow-up — `lib/followup/reactivity.handler.ts`;
- *  3. gatilho de retorno — `lib/followup/gatilho-retorno.handler.ts`;
- *  4. regra de automação / webhook HTTP de SAÍDA — `lib/automation/engine.handler.ts`
- *     (o único que de fato vaza para fora);
- *  5. `followup_turn` agendado — `lib/agent-engine/agent/followup-turn.ts`, que
- *     queimava 5 tentativas e virava `dead` com aviso crítico (o 5º mora em
- *     `tests/unit/canal-desativado-quarentena.test.ts`, que é onde a guarda
- *     já existia).
- *
- * A régua é uma só, `canalDoEventoDesativado()`: o payload do
- * `fn_emit_message_event` já traz `channel_session_id`, então a pergunta é uma
- * ida por evento. Cada teste abaixo prende UM consumidor — quem soltar um de
- *les vê aquele teste ficar vermelho, e não a suíte inteira.
- *
- * O dublê de `channel_sessions` é o MESMO para todos: canais ligado/desligado,
- * e o caso de leitura falhada (a régua abre, como `idsDosCanaisDesativados`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
@@ -213,9 +185,6 @@ describe("consumidor 1 — push no celular", () => {
     expect(enviarPushAQuemVeAConversa).toHaveBeenCalledTimes(1);
   });
 
-  // O grupo é o irmão que a primeira passada não viu: `message.group_received`
-  // traz o MESMO payload (com `channel_session_id`) e cai em `handleGroupInbound`,
-  // não em `handleInbound`. A inbox esconde o grupo do canal pausado também.
   it("grupo em canal pausado → skipped e NENHUM push sai", async () => {
     const r = await webPushInboundHandler.handle(evento({ event_type: "message.group_received" }));
     expect(r).toMatchObject({ status: "skipped", detail: "canal_desativado" });

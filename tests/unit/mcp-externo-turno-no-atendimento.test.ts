@@ -1,37 +1,5 @@
 // @vitest-environment node
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/**
- * A LIGAÇÃO do servidor MCP externo com o TURNO QUE O ENGINE EXECUTA (#3586).
- *
- * ── Por que este arquivo, se já existem dois que cobrem o assunto ───────────
- *
- * `lib/mcp/servidor-externo/externo.test.ts` prova o caminho de CHAMADA, e
- * `tests/unit/mcp-externo-monta-pela-escolha.test.ts` prova que a escolha do
- * editor chega ao montador — os dois parando em `pickToolsFromMcp`. Mas o turno
- * de produção não chama `pickToolsFromMcp` direto: chama `buildMcpTurnTools`
- * (`inbound-turn.ts:5392` e `operator-turn.ts:486`), que resolve contato,
- * conversa, carga do servidor e só então o montador. Nada prendia essa costura:
- * apagar o `...(servidorExterno ? { servidorMcpExterno: servidorExterno } : {})`
- * de `edge/crm/mcp-tools.ts` deixaria o agente sem a ferramenta remota com a
- * suíte inteira verde — que é exatamente o sintoma relatado na issue.
- *
- * Aqui se mede pelo caminho de PRODUÇÃO, contra um servidor MCP de verdade no
- * processo (socket, cabeçalho, corpo), contando o que chega ao fio.
- *
- * ── O que cada caso prende ─────────────────────────────────────────────────
- *
- *   1. GREEN: leitura marcada + opção ligada → a ferramenta está na lista do
- *      modelo, o `tools/call` sai e a resposta entra no turno.
- *   2. OPOSTO (a): servidor fora do ar, 500 e chamada que trava → o turno
- *      CONTINUA com o catálogo compilado, sem erro cru e sem esperar o default
- *      de 15 s do cliente (o orçamento do turno é 8 s — `tempos-do-turno.ts`).
- *   3. OPOSTO (b): organização sem servidor registrado → turno idêntico ao de
- *      hoje, zero requisição.
- *   4. OPOSTO (c): servidor de OUTRA organização / contato de outra organização
- *      → nada é listado e nada é chamado.
- *
- * Roda com: pnpm vitest run tests/unit/mcp-externo-turno-no-atendimento.test.ts
- */
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,10 +9,6 @@ vi.mock("@/lib/ai/runtime/mcp_token", () => ({
   mintEphemeralToken: async () => ({ id: "7f1c2d3e-0000-4000-8000-0000000000aa" }),
   revokeEphemeralToken: async () => undefined,
 }));
-// Junta de teste do guard anti-SSRF: o stub mora em `127.0.0.1`, faixa privada
-// que o guard recusa de propósito, e `buildMcpTurnTools` não recebe `fetch` por
-// parâmetro (é o turno de produção, não o teste). Desliga-se só a CONFERÊNCIA do
-// endereço; a allowlist do host cadastrado e o `redirect: "manual"` seguem no fio.
 vi.mock("@/lib/automation/outbound-url", () => ({ assertSafeOutboundUrl: () => {} }));
 vi.mock("@/lib/automation/outbound-ip", () => ({ assertDestinoResolvidoSeguro: async () => {} }));
 
@@ -70,10 +34,6 @@ const FRASE = "Temos 3 Corollas 2021 a partir de R$ 119.900.";
 
 const CATALOGO = ["crm_search_products", "crm_list_followups"];
 
-/**
- * `normal` responde o protocolo; `500` recusa tudo; `travaNaChamada` cala no
- * `tools/call`; `travaNoHandshake` aceita a conexão e cala no `initialize`.
- */
 type Modo = "normal" | "500" | "travaNaChamada" | "travaNoHandshake";
 
 let http: Server;
@@ -159,9 +119,6 @@ beforeAll(async () => {
         res.writeHead(400).end();
         return;
       }
-      // O ERP que aceita a conexão e cala: só o `tools/call` fica sem resposta
-      // (o socket aberto é o defeito medido). O resto do handshake responde —
-      // notificação sem `id` leva corpo vazio, como no stub do `externo.test.ts`.
       if (modo === "travaNaChamada" && mensagens.some((m) => m?.method === "tools/call")) return;
       if (modo === "travaNoHandshake") return;
       const respostas = mensagens.map(responderA).filter((r) => r !== null);
@@ -189,14 +146,6 @@ afterEach(() => {
   modo = "normal";
 });
 
-/**
- * O banco do turno, tabela por tabela — o mesmo contrato que `carregar.ts` lê:
- * `organizations` (settings + colunas da chave), `contacts` e `conversations`.
- *
- * A linha do servidor é devolvida só para a organização em que ele foi
- * cadastrado: é assim que a separação por organização é medida aqui (o service
- * role não tem RLS, quem separa é o filtro).
- */
 function banco(op: {
   registrado?: boolean;
   registradoEm?: string;
@@ -323,9 +272,6 @@ describe("o turno do engine liga e chama o servidor MCP externo (#3586)", () => 
   });
 
   it("a marca de ESCRITA não vira leitura: o turno lista, mas não chama o ERP (regra de escopo do turno)", async () => {
-    // Comportamento de hoje, congelado de propósito: é o que os pedidos do fio
-    // da #3586 (escrita marcada pelo administrador durante a conversa) mudam, e
-    // mudar isso é decisão do dono. Enquanto não for, o `tools/call` é ZERO.
     const mcp = await turno({
       toolIds: [...CATALOGO, toolIdRemoto("resumo_estoque", "escrita")],
     });

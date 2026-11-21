@@ -6,26 +6,6 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * CONSENTIMENTO QUE NÃO SE PERDE, E AUDITORIA QUE DIZ O QUE MUDOU.
- *
- * Dois defeitos no mesmo handler, achados ao preparar a fila de confirmação de
- * dado do contato (spec 17 §4b) — e os dois são exigências ESCRITAS do produto:
- *
- * **L-05** nomeia as finalidades de consentimento (`marketing`, `transactional`,
- * `profiling`) num mapa em `contacts.consent`. O handler atribuía o objeto
- * INTEIRO, então gravar uma finalidade APAGAVA as outras — a base legal de um
- * envio futuro sumindo em silêncio, sem erro nenhum.
- *
- * **L-06** exige audit com `who/what/which/when/**from/to**` em toda mutação de
- * `contacts.email`, `phone_number`, `cpf` e `consent`, com exceção declarada
- * "Nenhuma". O audit gravava só os NOMES dos campos alterados: quem quisesse
- * saber qual e-mail foi substituído não tinha onde olhar. E é exatamente essa
- * pergunta que a fila de confirmação precisa responder.
- *
- * Roda a FUNÇÃO contra Postgres real (`pgComoSupabase` troca só o transporte),
- * porque o que se mede depende do estado ANTERIOR vindo do banco.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -88,10 +68,6 @@ afterAll(async () => {
 
 describe("consentimento — MERGE por finalidade, nunca substituição (L-05)", () => {
   it("gravar UMA finalidade não apaga as outras", async () => {
-    // O caso real que a fila de confirmação vai produzir: o contato já
-    // consentiu marketing; a confirmação de um dado dito na conversa grava
-    // `transactional`. Com atribuição direta, marketing sumiria — e ninguém
-    // veria, porque perda de consentimento não dá erro.
     const id = await criarContato({
       consent: { marketing: { granted: true, granted_at: "2026-01-01T00:00:00Z" } },
     });
@@ -124,10 +100,6 @@ describe("consentimento — MERGE por finalidade, nunca substituição (L-05)", 
   });
 
   it("o formato gravado é o que o export de LGPD já LÊ", async () => {
-    // `lib/lgpd/export-collector.ts` lê `{escopo: {granted, granted_at, source}}`
-    // desde antes desta mudança — o leitor existia e o escritor nunca foi
-    // escrito. Gravar em outro formato criaria um segundo lugar para a mesma
-    // verdade, e o export do titular sairia vazio sem erro.
     const id = await criarContato();
     await patchContactHandler(db, ctx(), id, {
       consent: { transactional: { granted: true, granted_at: "2026-08-06T12:00:00Z", source: "x" } },
@@ -140,18 +112,3 @@ describe("consentimento — MERGE por finalidade, nunca substituição (L-05)", 
   });
 });
 
-/**
- * ⚠️ O `from/to` da L-06 NÃO é medido aqui, e a razão é do AMBIENTE, não do
- * código: `audit()` (lib/audit/index.ts:55) cria o PRÓPRIO client admin, e o
- * `vitest.db.config.ts` aponta a URL do Supabase para uma porta inalcançável de
- * propósito. A linha de audit nunca chega a este Postgres.
- *
- * Descobri isso porque o controle positivo ("a tabela de audit RECEBE a linha")
- * reprovou junto com os outros três — ele separou "o campo não está lá" de "a
- * LINHA não está lá", e sem ele eu teria caçado o campo errado.
- *
- * A cobertura do par antes/depois vive em
- * `tests/unit/contato-audit-from-to.test.ts`, que espia a chamada de `audit()` —
- * mesmo padrão de `team-role-change.test.ts`, que é o precedente da grafia
- * `old_`/`new_` que este código segue.
- */

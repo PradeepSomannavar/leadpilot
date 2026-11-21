@@ -6,38 +6,6 @@ import { describe, expect, it } from "vitest";
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
 import { CHANNEL_PROVIDER_META, CHANNEL_PROVIDER_WAHA, capabilitiesOf } from "@/lib/channels/capabilities";
 
-/**
- * A LIGAÇÃO do `send_template` no turno do agente.
- *
- * ─── Por que este arquivo é diferente dos outros do seam ────────────────────
- * As **peças** do envio por template têm 127 casos entre `meta-render-template`,
- * `meta-build-components`, `meta-send-template`, `meta-template-binding` e companhia.
- * O que nenhum deles toca é a **ligação** dentro de `runAgentTurn`: qual tool entra no
- * prompt, o que o `execute` passa para a cadeia de guardrails, e o que chega ao canal.
- *
- * Rodar o turno de verdade até a tool exigiria um harness que **este repo não tem** — e
- * a lacuna é anterior a este trabalho, registrada em `tests/invariants/case-reply-turn.test.ts`:
- * *"não existe seam de harness pra rodar o núcleo do turno (LLM + envio) neste repo"*.
- * Os seams de injeção existem (`registry`, `channel`, `clock`, `sleep`), mas o
- * `openingContext` do turno vai ao CRM por MCP, e stubar isso é o harness que falta.
- *
- * ─── O que este guard prova, e o que NÃO prova ──────────────────────────────
- * **Prova:** que as quatro decisões abaixo estão escritas no código que roda, e que
- * removê-las produz vermelho. Cada uma quebraria **em silêncio** num refactor: o envio
- * continuaria compilando e passando nos testes das peças.
- *
- * **Não prova:** que o turno completo, com um modelo escolhendo a tool, envia.
- *
- * ATUALIZAÇÃO (2026-07-30): isso deixou de estar descoberto —
- * `tests/invariants/agent-send-template-turn.test.ts` roda o turno inteiro contra
- * Postgres real, com modelo e canal fakes. A conclusão de que faltava um harness
- * estava errada: os seams necessários já existiam, e `createFakeRegistry` estava
- * definido sem nenhum consumidor. Ver o cabeçalho daquele arquivo.
- *
- * Este guard continua valendo — ele é mais barato e falha mais perto do defeito —,
- * mas não é mais o único a cobrir a ligação.
- */
-
 const FONTE = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",
@@ -54,9 +22,6 @@ function corpoDoExecute(): string {
 
 describe("send_template — a tool só existe onde o canal a exige", () => {
   it("a decisão vem de capabilitiesOf, não de um literal de provider", () => {
-    // Invariante 1 da doutrina `docs/doctrine/restricao-de-canal.md`: nenhuma feature
-    // nomeia um provider. Um `if (provider === 'meta_cloud')` aqui passaria nos testes
-    // de hoje e quebraria no dia em que um segundo canal exigir template.
     const gate = FONTE.slice(FONTE.indexOf("delete rawTools.send_template") - 400);
     expect(gate).toMatch(/capabilitiesOf\([^)]*\)\.requiresTemplates/);
     expect(gate.slice(0, 400)).not.toMatch(/===\s*['"]meta_cloud['"]/);
@@ -78,9 +43,6 @@ describe("send_template — a tool só existe onde o canal a exige", () => {
 
 describe("send_template — o execute não pode virar rota de fuga dos guardrails", () => {
   it("o corpo RENDERIZADO passa pela cadeia before_send", () => {
-    // Sem isto, "usar template" seria a forma de escapar dos gates de conteúdo
-    // (promessa, spinning, disclosure): eles avaliariam vazio ou o nome do template,
-    // e o contato leria um texto que ninguém checou.
     const corpo = corpoDoExecute();
     expect(corpo).toMatch(/renderTemplateBody\(/);
     expect(corpo).toMatch(/runBeforeSend\(/);
@@ -88,9 +50,6 @@ describe("send_template — o execute não pode virar rota de fuga dos guardrail
   });
 
   it("declara isTemplate: true — senão o próprio gate de janela veta o template", () => {
-    // A tool existe para o caso "janela fechada". Sem esta flag o gate
-    // `messaging_window` recusaria o envio que ele mesmo instruiu a fazer, e a tool
-    // seria um beco: o modelo tentaria, levaria veto, e o turno morreria sem resposta.
     expect(corpoDoExecute()).toMatch(/isTemplate:\s*true/);
   });
 
@@ -103,20 +62,11 @@ describe("send_template — o execute não pode virar rota de fuga dos guardrail
   });
 
   it("o envio carrega o template como template, não como texto", () => {
-    // `messages.type = 'template'` + `template_name` são as colunas de CUSTO
-    // (template é cobrado por entrega) e de CONFORMIDADE (fora da janela, só template).
-    // Mandar só o corpo renderizado gravaria `type: 'text'` — compila, e mente no banco.
     const corpo = corpoDoExecute();
     expect(corpo).toMatch(/template:\s*\{\s*name:\s*template_name,\s*language,\s*values\s*\}/);
   });
 
   it("'existe' não é 'pode disparar': status não-APPROVED é recusado ANTES da Meta", () => {
-    // O buraco que este caso fecha, achado ao escrever o guard: o caminho HUMANO
-    // recusava template não-aprovado (`template-binding.ts` → "not_approved", a regra
-    // que a tela chama de *"só APPROVED pode ser disparado"*), e o caminho do AGENTE
-    // — o único que age sem humano olhando — não consultava o status. Um template
-    // PENDING ou REJECTED ia à Graph API, voltava erro genérico, e o modelo o lia
-    // como falha de infraestrutura em vez de configuração pendente.
     const corpo = corpoDoExecute();
     expect(corpo).toMatch(/isStatusSendable\(/);
     expect(corpo).toMatch(/template_nao_aprovado/);
@@ -167,9 +117,6 @@ describe("send_template — a definição que o modelo lê", () => {
   });
 
   it("a descrição diz QUANDO usar — tool sem gatilho o modelo usa na hora errada", () => {
-    // O texto é o único contrato que o modelo lê. Ele precisa amarrar o uso à recusa
-    // do `send_message`, senão o agente manda template dentro da janela (que custa
-    // dinheiro e é pior UX) ou nunca manda fora dela.
     const d = AGENT_TOOL_DEFS.send_template.description;
     expect(d).toMatch(/send_message/);
     expect(d).toMatch(/Use it ONLY when send_message was refused because the 24-hour window with the contact closed — the error message says when that's the case\./);
@@ -178,9 +125,6 @@ describe("send_template — a definição que o modelo lê", () => {
 
 describe("a regra de disparabilidade tem UM dono", () => {
   it("isStatusSendable concorda com bindingState — a regra não se bifurcou", async () => {
-    // Comportamento, não estrutura: se alguém mudar uma das duas, elas divergem e
-    // este caso cai. É o que impede o caminho do agente e o do humano de voltarem a
-    // ter opiniões diferentes sobre o que pode ser disparado.
     const { bindingState, isStatusSendable } = await import("@/lib/channels/meta/template-binding");
     const binding = { name: "t", language: "pt_BR", contractHash: "h", values: {} };
     for (const status of ["APPROVED", "PENDING", "REJECTED", "PAUSED", "DISABLED", "IN_APPEAL"]) {

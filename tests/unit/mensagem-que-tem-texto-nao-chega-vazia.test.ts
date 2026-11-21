@@ -14,33 +14,6 @@ import {
 } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
-/**
- * A LINHA DO ÁUDIO — e por que este arquivo não é o `turno-responde-a-mensagem-do-job`.
- *
- * Aquele provou que a linha canônica vem do `inbound_message_id` do job, e não da
- * última inbound do histórico. Este prova COMO essa mesma linha é LIDA. Os dois
- * defeitos são irmãos e o nome de cada um diz qual é qual:
- *
- *  • lá: o turno lia a linha ERRADA (um registro concorrente sequestrava o turno);
- *  • aqui: o turno lia a linha CERTA do jeito errado — a coluna `body` crua,
- *    enquanto o histórico logo abaixo compunha o corpo dela (`fitToBudget`).
- *
- * Áudio e foto chegam do WhatsApp sem legenda: `body` NULL, conteúdo no derivado
- * (`media_derived_text` — gravado DEPOIS, por `workers/media-derive-worker.ts`, o
- * que faz disto uma corrida) ou no marcador `[tipo]`. Lida crua, a linha canônica
- * valia `''` e o defeito saía pelos DOIS lados do turno:
- *
- *  1. a abertura anunciava "não há texto utilizável" sobre uma mensagem que TEM
- *     texto — o texto estava no histórico, na mesma abertura;
- *  2. `claimsCurrentInboundIsEmpty` devolve `false` quando o texto canônico é
- *     `''`, então a barreira do falso-vazio ficava DESARMADA exatamente quando o
- *     prompt acabara de dizer que não havia texto. O modelo repetia "sua mensagem
- *     chegou em branco" e nada o barrava.
- *
- * O caso 3 abaixo é o contrapeso: a correção não pode inventar texto. Linha sem
- * mídia e sem corpo continua valendo `''`, porque aí o vazio é a verdade.
- */
-
 const INBOUND_MESSAGE_ID = "33333333-3333-4333-8333-333333333333";
 const TRANSCRICAO = "Oi, quero remarcar minha consulta para sexta de manhã.";
 
@@ -81,9 +54,6 @@ function contextoCom(OHistorico: LeadContext["messages"]): LeadContext {
 
 describe("a linha canônica do job é lida como o histórico lê", () => {
   it("áudio transcrito chega com o TEXTO do cliente, nunca vazio", async () => {
-    // É a MESMA composição do histórico, e não uma parecida: o valor tem que ser
-    // idêntico ao que `fitToBudget` monta para esta linha, senão a abertura e o
-    // histórico voltam a discordar sobre a mesma mensagem.
     await expect(textoDoJob([LINHA_DO_AUDIO])).resolves.toBe(
       frameMediaBody("audio", null, TRANSCRICAO),
     );
@@ -122,9 +92,6 @@ describe("a abertura não anuncia mensagem vazia quando ela tem texto", () => {
   });
 
   it("e a barreira do falso-vazio fica ARMADA para barrar a frase do 'veio em branco'", async () => {
-    // Sem isto o conserto do prompt fica sozinho: o texto canônico vazio desarma
-    // a barreira que existe justamente para o modelo não repetir o resumo
-    // contaminado. As duas metades são o mesmo defeito.
     const texto = (await textoDoJob([LINHA_DO_AUDIO])) ?? "";
     expect(
       claimsCurrentInboundIsEmpty(
@@ -135,12 +102,6 @@ describe("a abertura não anuncia mensagem vazia quando ela tem texto", () => {
   });
 });
 
-/**
- * O comportamento acima prova as duas pontas lidas pelo MESMO caminho. Não prova
- * que elas PERMANECEM no mesmo caminho: uma segunda receita de corpo dentro do
- * histórico (ou uma leitura crua de volta na linha do job) passaria despercebida
- * por qualquer teste de função pura, que só vê o que recebe.
- */
 describe("fiação — histórico e linha do job compõem o corpo pela MESMA função", () => {
   const FONTE = readFileSync(
     join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
@@ -151,12 +112,6 @@ describe("fiação — histórico e linha do job compõem o corpo pela MESMA fun
     "utf8",
   );
 
-  /**
-   * O histórico recortado — mesmo padrão de recorte do
-   * `mensagem-atual-prioritaria.test.ts`, e pela mesma razão: uma receita só se
-   * prova ausente de um TRECHO. Procurá-la no arquivo inteiro acusaria a própria
-   * função que a centraliza.
-   */
   const corpoDoHistorico = (() => {
     const i = CTX.indexOf("function fitToBudget(");
     // A moldura saiu para `moldura-de-midia.ts`; o fim do trecho é a reexportação

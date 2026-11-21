@@ -1,20 +1,3 @@
-/**
- * OLHAR as telas que o épico produziu — não "testar o encanamento delas".
- *
- * Por que existe: medido em `dffa823a`, o app tem 47 telas e 24 delas não
- * aparecem em spec nenhum. Entre as descobertas estavam telas DO PRÓPRIO
- * ÉPICO — entregamos capacidades de acervo e nunca abrimos a tela de acervo,
- * fechamos o ciclo IA↔humano e a caixa onde o humano recebe o chamado não tinha
- * teste de tela.
- *
- * O que este spec cobra é o mínimo que ninguém tinha cobrado: a tela ABRE, tem
- * conteúdo legível, e não cospe erro no console. Não é sofisticado de propósito
- * — o defeito que ele caça é "tela em branco", "500 em produção" e "erro de
- * runtime que só aparece no build de produção", que é justamente o que passa
- * despercebido quando só se testa o caminho feliz com estado semeado.
- *
- * Uma tela sadia provada TAMBÉM é resultado: a captura fica versionada.
- */
 import { test, expect } from "./helpers/test";
 import fs from "node:fs";
 import path from "node:path";
@@ -47,15 +30,6 @@ test.beforeAll(async () => {
   expect(fs.existsSync(CREDS_PATH), "rode scripts/seed-e2e-credentials.ts").toBe(true);
   creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   fs.mkdirSync(EVIDENCIA, { recursive: true });
-  // ── Precondição de identidade ──────────────────────────────────────────────
-  // Este arquivo afirma ALCANCE: que estas telas abrem para uma pessoa. Alcance
-  // medido com um usuário promovido a dono do servidor seria alcance emprestado.
-  //
-  // ⚠️ Medido: as 7 rotas de `TELAS` são todas `/app/ai/*`, gateadas em
-  // `ROLE_RANK < manager` — um admin de tenant já passa por rank, e a promoção
-  // não muda o desfecho hoje. Ela mudaria no instante em que a lista ganhasse
-  // uma tela exclusiva do dono (`/app/settings/atualizacao` faz `notFound()` sem
-  // a flag), e é esse acréscimo silencioso que a precondição barra.
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
 
@@ -64,11 +38,6 @@ test.describe("as telas do épico abrem para uma pessoa", () => {
 
   test("cada tela abre, tem conteúdo e não cospe erro no console", async ({ page }) => {
     const erros: string[] = [];
-    // A URL entra no registro porque sem ela o achado é indiagnosticável: a
-    // mensagem do browser para uma requisição barrada é "Failed to load resource:
-    // the server responded with a status of 429", sem dizer QUEM respondeu. Uma
-    // reprovação assim custou uma investigação inteira no CI — o relatório não
-    // guarda trace, então a única cópia do endereço morria aqui.
     page.on("console", (m) => {
       if (m.type() !== "error") return;
       const onde = m.location().url;
@@ -106,9 +75,6 @@ test.describe("as telas do épico abrem para uma pessoa", () => {
         fullPage: true,
       });
 
-      // O que conta como quebrada: HTTP ruim, tela sem conteúdo legível, ou
-      // erro de runtime. 120 chars é baixo de propósito — uma tela vazia de
-      // verdade tem só o menu; qualquer conteúdo real passa disso com folga.
       if (status >= 400) quebradas.push(`${tela.rota} [${tela.dono}]: HTTP ${status}`);
       else if (texto.length < 120) {
         quebradas.push(`${tela.rota} [${tela.dono}]: só ${texto.length} chars — tela em branco`);

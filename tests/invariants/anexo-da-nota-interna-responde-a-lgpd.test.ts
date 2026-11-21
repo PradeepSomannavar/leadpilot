@@ -1,35 +1,7 @@
-/**
- * O ANEXO DA NOTA INTERNA (#1863, F3) nas TRÊS garras de LGPD — colunas,
- * cascata de redação e fila de purga — executando contra o Postgres de verdade.
- *
- * Por que não basta o teste unitário: `tests/unit/lgpd-exporta-o-que-redige`
- * lê o baseline e o coletor no DISCO e mostra que as duas pontas batem em
- * texto. O perigo desta F3 é outro — é o ARQUIVO. Um caminho que a cascata
- * esqueça de enfileirar não aparece em teste nenhum que leia código: ele vira
- * órfão, e o expurgo apaga com auditoria dizendo que a redação ocorreu.
- * É a falha que o RELATORIO-F3-1863.md mediu (purga diária 04:35 / ping inicial
- * do cron), e ela só aparece quando o caminho passa pelo banco.
- *
- * Casos, um por modo de falha:
- *   - a coluna de mídia existe em `conversation_notes` (a tripla da 0483);
- *   - o bucket `internal-media` existe, fechado, com o limite dos 50 MB — e o
- *     `whatsapp-media` continua onde estava;
- *   - a cascata redige o texto, ZERA o ponteiro e enfileira o arquivo com
- *     `bucket = 'internal-media'` — e NUNCA com `whatsapp-media`;
- *   - a purga enxerga órfãos do bucket novo, com o bucket certo, sem mudar o
- *     que já era enfileirado para `whatsapp-media` (0435).
- *
- * Banco próprio por arquivo de teste (issue #207): os fixtures deste arquivo
- * não conversam com os de `poda-de-midia.test.ts`.
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { GOV_CONTACT_1, GOV_CONV_UNASSIGNED, GOV_ORG, columnExists, lastLine, seedGov, sql } from "./gov-helpers";
 
-// A conversa TEM de ser do CONTATO da cascata: `fn_lgpd_cascade_redact_contact`
-// percorre `conversation_id in (select id from conversations where contact_id = …)`,
-// e `GOV_CONV_AGENT_B` é do CONTACT_2 — medido: com ela a 6d não achava linha
-// nenhuma e os três casos de redação devolviam a nota intacta.
 const CONVERSA = GOV_CONV_UNASSIGNED;
 const CONTATO = GOV_CONTACT_1;
 const ORG = GOV_ORG;
@@ -135,9 +107,6 @@ describe("anexo da nota interna — cascata de redação", () => {
     sql(`${nota(NOTA_COM_ANEXO, ANEXO, "print do erro")}${objeto("internal-media", ANEXO, 5)}`);
     sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${CONTATO}', '${PEDIDO}');`);
 
-    // O ponteiro já não existe mais; a única coisa que liga o titular àquela
-    // mídia é a fila. Se o INSERT viesse DEPOIS do UPDATE (ou fosse perdido
-    // numa falha da RPC), o arquivo continuaria lá para sempre.
     expect(
       lastLine(sql(`select count(*) from storage_redaction_queue where bucket = 'internal-media' and object_path = '${ANEXO}';`)),
     ).toBe("1");

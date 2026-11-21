@@ -1,33 +1,3 @@
-/**
- * O LEAD NÃO FICA NO VÁCUO QUANDO O ORÇAMENTO ACABA.
- *
- * ## O defeito que este arquivo fecha
- *
- * `aplicarOrcamento` recusa a chamada de LLM antes de sair byte para o provedor.
- * Até esta onda a exceção subia de `runAgentTurn` direto para o `catch` do
- * worker, e ali ia para `failJob`. Os dois efeitos, medidos no código:
- *
- *   1. do lado do CLIENTE, no WhatsApp, uma pessoa que perguntou alguma coisa e
- *      não recebeu resposta nenhuma — nem da IA, nem de gente. É o invariante 4
- *      da doutrina do Sistema Vivo quebrado pela própria proteção de custo;
- *   2. do lado de QUEM OPERA, `failJob` reagenda até `max_attempts` (5) e então
- *      insere um `job_dead` **crítico por job, sem dedup**: N conversas × 5
- *      tentativas viravam N alertas críticos "Uma tarefa do assistente falhou",
- *      afogando o único `budget_exceeded` — que é o alerta que EXPLICA.
- *
- * ## O que se prova aqui, e como
- *
- * A escolta (`comHandoffSeOrcamentoAcabar`) é exercitada de verdade, com um pool
- * falso: ela é função de módulo justamente para isso — o caminho de erro de um
- * turno de agente é caro demais para se provar só de ponta a ponta, e o que
- * precisa ser provado é pequeno e exato.
- *
- * O CALL SITE não é alcançável por unidade (`runAgentTurn` precisa do turno
- * inteiro, e `workers/agent-worker/main.ts` chama `main()` no topo do módulo, o
- * que impede importá-lo). Para esses dois, a propriedade é medida ONDE ELA MORA
- * — no texto — com controle negativo obrigatório: sem ele, um detector quebrado
- * deixaria o arquivo verde por não medir nada.
- */
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
 
@@ -54,11 +24,6 @@ const CABECALHO = join(RAIZ, "components/inbox/ConversationHeader.tsx");
 const ORG = "11111111-1111-4111-8111-111111111111";
 const LEAD = "22222222-2222-4222-8222-222222222222";
 const CONVERSA = "33333333-3333-4333-8333-333333333333";
-/**
- * O que o briefing do checkpoint produz — a montagem é PURA e determinística,
- * então o valor esperado é derivado dela, não redigitado. Redigitar faria este
- * arquivo reprovar por mudança de formatação em vez de por perda de contexto.
- */
 const RESUMO_DO_CHECKPOINT = "Commitments: enviar orçamento";
 
 function poolFalso(opts: { falhaEm?: string } = {}) {
@@ -77,15 +42,6 @@ function logFalso() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as never;
 }
 
-/**
- * O AVISO AO LEAD entra como FUNÇÃO, pelo mesmo motivo do resumo: só é
- * resolvido no caminho de erro — o caminho feliz não paga por ele.
- *
- * `avisoEspiao()` devolve o dublê para quem quiser medir SE e QUANDO ele foi
- * chamado. O TEXTO do aviso não se mede aqui: tem arquivo próprio
- * (`tests/unit/aviso-ao-lead.test.ts`), e misturá-los faria este reprovar por
- * mudança de redação.
- */
 function avisoEspiao() {
   return vi.fn(async (): Promise<DesfechoDoAviso> => ({ avisado: true }));
 }
@@ -96,12 +52,6 @@ function contexto(pool: unknown, log: unknown, avisarLead = avisoEspiao()) {
     tenantId: ORG,
     leadId: LEAD,
     conversationId: CONVERSA,
-    // FUNÇÃO, não valor: a escolta envolve o turno inteiro e abre antes de o
-    // checkpoint ter sido lido. Resolver o resumo no caminho feliz seria uma
-    // query a mais por turno para um texto que quase nunca é usado.
-    //
-    // Devolve o BRIEFING inteiro, e não só o texto, desde a onda que fez a
-    // passagem virar linha de banco: as quatro colunas da linha saem daqui.
     briefingDoCheckpoint: async () =>
       montarBriefingDaPassagem({
         checkpoint: {
@@ -197,17 +147,8 @@ describe("a escolta do orçamento", () => {
 
     await expect(comHandoffSeOrcamentoAcabar(contexto(pool, logFalso()), chamada)).rejects.toThrow();
 
-    // A callback é a ÚNICA porta para o modelo nesta função, e ela rodou uma vez
-    // (a que falhou). Gerar o resumo por LLM seria gastar exatamente o que acabou
-    // de ser recusado.
     expect(chamada).toHaveBeenCalledTimes(1);
 
-    // ⚠️ O CONTEXTO MUDOU DE CASA. Ele ia para o corpo do aviso da Central, e a
-    // rota da Central lê os avisos com o client de serviço e entrega `body` a
-    // qualquer `agent` — inclusive a quem a visibilidade de conversa não
-    // deixaria abrir aquele atendimento. Agora ele mora na LINHA da passagem,
-    // que é lida sob `fn_can_view_conversation`. A propriedade medida é a mesma
-    // ("o humano assume com o contexto acumulado"); o que mudou foi onde olhar.
     const passagem = chamadas.find((c) => c.sql.includes("insert into passagens_de_atendimento"));
     const corpo = String(passagem?.params?.find((p) => typeof p === "string" && p.includes(RESUMO_DO_HANDOFF_POR_ORCAMENTO)) ?? "");
     expect(corpo).toContain(RESUMO_DO_HANDOFF_POR_ORCAMENTO);
@@ -221,14 +162,6 @@ describe("a escolta do orçamento", () => {
   });
 
   it("o lead é AVISADO, e antes de a trava ser armada", async () => {
-    // O defeito que este caso fecha: a escolta devolvia a conversa à fila humana
-    // e silenciava a IA sem dizer nada a quem estava do outro lado. Do lado de
-    // fora, no WhatsApp, é a mesma coisa que não ter escolta nenhuma.
-    //
-    // A ORDEM é o que se mede, não só a chamada. `performHumanHandoff` grava
-    // `force_human = true`, e o gate 1 da cadeia de envio lê essa flag DIRETO da
-    // fonte a cada tentativa: avisar depois é avisar ninguém. Um conserto que
-    // invertesse a ordem ficaria verde num teste que só contasse a chamada.
     const { pool, chamadas } = poolFalso();
     const avisar = avisoEspiao();
     let avisadoNaChamada = -1;
@@ -254,9 +187,6 @@ describe("a escolta do orçamento", () => {
   });
 
   it("aviso que não chegou vira LINHA no item da Central", async () => {
-    // Falhar fechado na AÇÃO, aberto na INFORMAÇÃO: a passagem acontece de todo
-    // jeito, mas quem for assumir precisa saber que o cliente está esperando sem
-    // ter sido avisado — é o que muda a primeira frase que o atendente digita.
     const { pool, chamadas } = poolFalso();
     const avisar = vi.fn(
       async (): Promise<DesfechoDoAviso> => ({
@@ -275,9 +205,6 @@ describe("a escolta do orçamento", () => {
     const inbox = chamadas.find((c) => c.sql.includes("agent_inbox_items"));
     const corpo = String(inbox?.params?.[2] ?? "");
     expect(corpo).toMatch(/The client was NOT notified/u);
-    // ⚠️ O código TÉCNICO do gate saiu do corpo e o que entrou é a frase em
-    // português do vocabulário fechado. `outside_window` é texto para quem lê
-    // log; quem lê a Central é quem vai atender o cliente.
     expect(corpo).toContain("We're outside the hours when this channel sends messages");
     expect(corpo, "código de gate na tela de quem opera").not.toContain("messaging_window_closed");
     // E o desfecho vira DADO na linha da passagem, não só frase.
@@ -307,9 +234,6 @@ describe("a escolta do orçamento", () => {
   });
 
   it("handoff que falha deixa SUBIR o erro dele, não o de orçamento", async () => {
-    // O erro do handoff não é terminal: o job re-tenta e o handoff volta a ser
-    // tentado. Preservar o de orçamento aqui faria a fila cancelar o job com o
-    // lead ainda no vácuo — o defeito que esta escolta existe para fechar.
     const { pool } = poolFalso({ falhaEm: "set force_human = true" });
 
     await expect(
@@ -320,23 +244,6 @@ describe("a escolta do orçamento", () => {
   });
 });
 
-/**
- * ⚠️ A VERSÃO ANTERIOR DESTA SUÍTE TINHA PONTO CEGO, e o ponto cego era o
- * defeito. Ela contava `runModelCall(` no TEXTO de `inbound-turn.ts` e exigia
- * que as duas ocorrências estivessem dentro da escolta. Mas o turno faz pelo
- * menos SEIS chamadas de modelo, e quatro entram por auxiliares
- * (`classifyStage`, `maybeCompact`/flush, `classifyJailbreak`,
- * `classifyPromise`) — nenhuma delas aparece como `runModelCall(` neste arquivo.
- * O detector media o que sabia medir, o controle negativo provava que ele
- * enxergava a própria régua, e a PROPRIEDADE que o nome do caso prometia era
- * falsa com a suíte verde.
- *
- * A régua nova não tem esse eixo cego porque não conta chamadas de modelo: ela
- * afirma que o TURNO INTEIRO roda dentro da escolta. `runAgentTurn` delega a
- * `executarTurnoDoAgente`, que não é exportada — então não existe caminho para
- * o corpo do turno rodar desescoltado, e nenhum auxiliar futuro precisa ser
- * lembrado numa lista.
- */
 /** Distinguishes the authorized in-memory preview from every operational entrance. */
 function chamadasDoNucleo(texto: string) {
   const ast = ts.createSourceFile("inbound.ts", texto, ts.ScriptTarget.Latest, true);
@@ -485,10 +392,6 @@ describe("o código morto de orçamento não volta", () => {
   const alvos = RAIZES.flatMap((r) => arquivos(r));
 
   it("os três arquivos não existem", () => {
-    // Deixá-los vivos mantém armada a mina que esta feature desarma: um PR futuro
-    // que só acrescentasse o agendamento ligaria negação de serviço à distância —
-    // e `runBudgetReset` zera o contador INCONDICIONALMENTE, o que numa primeira
-    // execução no meio do mês descartaria o gasto corrente.
     expect(APAGADOS.filter((f) => existsSync(join(RAIZ, f)))).toEqual([]);
   });
 
@@ -502,10 +405,6 @@ describe("o código morto de orçamento não volta", () => {
   });
 
   it("as flags mortas não têm mais leitor de decisão", () => {
-    // `is_throttled`/`is_disabled` perderam o escritor. Um leitor sobrevivente é
-    // pior que inútil: é uma trava que ninguém mais consegue destravar pela tela.
-    // `lib/database.types.ts` é gerado do banco (as colunas continuam lá) e fica
-    // de fora — o que se mede é CÓDIGO que decide.
     const leitores = alvos.filter((f) => {
       if (f === "lib/database.types.ts") return false;
       const fonte = semComentarios(readFileSync(join(RAIZ, f), "utf8"));
@@ -521,34 +420,9 @@ describe("o código morto de orçamento não volta", () => {
   });
 });
 
-/**
- * O BOTÃO QUE O TEXTO MANDA PROCURAR TEM DE EXISTIR COM ESSE NOME.
- *
- * Achado desta revisão, e da pior classe possível: os dois textos que a pessoa lê
- * quando a IA para — o corpo do item `budget_exceeded` na Central e o resumo que
- * vai ao humano que assume — mandavam usar um botão chamado
- * "Retomar atendimento automático". Esse botão não existe. O rótulo que
- * `components/inbox/ConversationHeader.tsx` renderiza é **"Devolver ao automático"**.
- *
- * É exatamente o defeito que esta entrega existe para matar, uma camada acima: um
- * texto afirmando uma coisa sobre o produto, e o produto fazendo outra. Quem
- * seguisse a instrução procuraria na tela um botão que não está lá, com a IA
- * parada e o cliente esperando.
- *
- * A guarda lê o rótulo DO COMPONENTE — nunca uma cópia transcrita aqui. Transcrever
- * mediria a minha cópia, e ela continuaria "certa" com o botão renomeado.
- */
 describe("os textos do orçamento nomeiam botões que existem", () => {
   const fonteCabecalho = readFileSync(CABECALHO, "utf8");
 
-  /**
-   * O rótulo do botão de volta, extraído do próprio componente.
-   *
-   * Lê o ÚLTIMO `t("...")` antes de `</Button>`, não o primeiro depois do
-   * `data-testid`: o `title` do botão (tooltip com o alcance da ação, i18n
-   * também) ganhou suas próprias chamadas `t(...)` antes do texto visível, e
-   * pegar a primeira ocorrência passou a capturar o tooltip em vez do rótulo.
-   */
   function rotuloDoBotaoDeVolta(): string {
     const bloco = fonteCabecalho.slice(fonteCabecalho.indexOf('data-testid="devolver-ao-automatico"'));
     const fechamento = bloco.indexOf("</Button>");

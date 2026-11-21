@@ -1,43 +1,3 @@
-/**
- * VARREDURA das provisionadoras de módulo (ADR-0002, D4).
- *
- * ## O que a ADR decide, e o que este arquivo guarda
- *
- * Um módulo opcional com dados próprios não traz tabelas pelo `baseline.sql` —
- * traz **uma função** `public.fn_<modulo>_provisionar()`, cujo corpo é o schema
- * dele. As tabelas nascem quando o módulo é instalado na instalação (D2/D3). Uma
- * função `security definer` que CRIA TABELA é um poder novo no banco, e a D4
- * sustenta que ele não amplia nada com três propriedades — que são exatamente as
- * três regras aqui:
- *
- *   1. **sem parâmetro.** "Não há nome de tabela, SQL ou organização vindo de
- *      quem chama; o efeito é fixo e conhecido." Um parâmetro devolve a escolha
- *      do efeito a quem chama, e aí a definer É DDL arbitrária.
- *   2. **`execute` só de `service_role`** — nas DUAS origens de grant, que é a
- *      armadilha que este repo já pagou duas vezes (migrations 0108 e 0116):
- *      o grant DIRETO do `alter default privileges … to anon` do baseline, que
- *      `revoke … from public` não remove, e o grant a PUBLIC que o Postgres dá a
- *      toda função ao criá-la, que `revoke … from anon` não remove.
- *   3. **corpo que não escreve fora do módulo.** Chave estrangeira para o núcleo
- *      é esperada (a ADR conta 23 só no financeiro); MEXER no núcleo não é.
- *
- * ## Este gate NASCE VERDE, e é de propósito
- *
- * Nenhum módulo com tabelas está na `main` hoje: o conjunto que a varredura mede
- * é **vazio**. Gate que nasce vermelho não é aceitável — ele treina a ignorar
- * vermelho. Mas um invariante que só sabe passar não guarda nada, e vazio que
- * ninguém checou é indistinguível de instrumento cego. Por isso a vacuidade aqui
- * NÃO é um `length >= N` (que seria falso hoje): é um **controle positivo** —
- * cada caso abaixo cria uma provisionadora de mentira, viola a regra dele, e
- * prova que a varredura fica vermelha. O instrumento é medido a cada rodada, com
- * o conjunto real ainda vazio.
- *
- * ## O molde que um módulo herda
- *
- * `./molde-de-provisionadora` tem a suíte completa (forma + efeito) que um
- * módulo registra com uma linha. Esta varredura é a rede que pega a
- * provisionadora que nunca escreveu molde nenhum.
- */
 import { afterEach, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
@@ -57,13 +17,6 @@ begin
 end
 `;
 
-/**
- * Cria uma provisionadora de mentira. `revogar` reproduz o que uma migration
- * correta escreve; sem ele a função fica como NASCE neste banco — que é com
- * grant direto a anon, porque o prelude do harness reproduz o
- * `alter default privileges` do Supabase (é a fidelidade que faz este gate
- * medir o produto e não um Postgres cru).
- */
 function criarProvisionadora(opts: {
   nome: string;
   parametros?: string;
@@ -87,15 +40,6 @@ function criarProvisionadora(opts: {
   `);
 }
 
-/**
- * Limpa TUDO que os casos criam, numa chamada só.
- *
- * Uma chamada por sonda seria mais legível e custa caro onde importa: cada
- * `sql()` é um processo `psql` novo, e oito por caso × nove casos são 72
- * processos só de faxina — numa máquina carregada isso é a maior parte do
- * tempo do arquivo. O `drop function` aqui não enumera argumentos: varre o
- * catálogo, para alcançar tanto a sonda sem parâmetro quanto a com.
- */
 function limparSondas(): void {
   sql(`
     do $limpa$
@@ -118,22 +62,13 @@ function violacoesDoCatalogo() {
 }
 
 describe("varredura: provisionadora de módulo respeita a forma da ADR-0002 (D4)", () => {
-  // Cada caso limpa o que criou, senão o "conjunto real está limpo" abaixo
-  // mediria a sujeira do caso anterior — e passaria ou reprovaria por ordem de
-  // execução, não por defeito.
   afterEach(limparSondas);
 
   it("o conjunto real do catálogo está limpo", () => {
-    // Hoje ele é VAZIO (nenhum módulo com tabelas está na main). O caso existe
-    // para o dia em que deixar de ser: é ele que reprova a provisionadora do
-    // primeiro módulo, se ela vier torta.
     expect(violacoesDoCatalogo()).toEqual([]);
   });
 
   it("uma provisionadora bem-comportada é ENCONTRADA e não viola nada (controle de vacuidade)", () => {
-    // Sem este caso, a varredura poderia estar cega — regex que não casa,
-    // `pg_proc` que mudou de forma — e o caso acima passaria por AUSÊNCIA de
-    // dado. Aqui ela tem que ACHAR a função e, achando, aprovar.
     criarProvisionadora({ nome: "fn_sondamod_provisionar" });
     const achada = provisionadorasDoCatalogo().find((p) => p.nome === "fn_sondamod_provisionar");
     expect(achada, "a varredura não enxergou uma fn_*_provisionar que existe").toBeDefined();
@@ -205,9 +140,6 @@ describe("varredura: provisionadora de módulo respeita a forma da ADR-0002 (D4)
   });
 
   it("NÃO confunde chave estrangeira para o núcleo com escrita no núcleo (controle do controle)", () => {
-    // Sem este caso, a regra 3 poderia ser um regex guloso que reprova toda
-    // provisionadora — verde impossível, que seria "consertado" afrouxando a
-    // regra. O CORPO_LIMPO referencia `public.organizations(id)` de propósito.
     criarProvisionadora({ nome: "fn_sondamod_provisionar" });
     const achada = provisionadorasDoCatalogo().find((p) => p.nome === "fn_sondamod_provisionar");
     expect(
@@ -217,9 +149,6 @@ describe("varredura: provisionadora de módulo respeita a forma da ADR-0002 (D4)
   });
 
   it("REPROVA quem revogou de TODO MUNDO — inclusive de service_role (controle positivo)", () => {
-    // O jeito trivial de deixar as regras acima verdes é tirar o EXECUTE de
-    // todos. Isso passa nas três e quebra a instalação do módulo, que é feita
-    // pelo service_role (ADR D3).
     criarProvisionadora({ nome: "fn_sondamuda_provisionar" });
     sql(`revoke execute on function public.fn_sondamuda_provisionar() from service_role;`);
     const v = violacoesDoCatalogo().filter((x) => x.fn.includes("fn_sondamuda_provisionar"));
@@ -273,10 +202,6 @@ describe("as rotinas de proteção da D5 existem e protegem (migration 0325)", (
   });
 
   it("não toca em tabela que já decidiu a própria proteção", () => {
-    // A régua da 0325 é `not relrowsecurity`. O módulo que liga a RLS ele mesmo
-    // — porque quer policy por papel, ou server-only — fica fora do alcance
-    // dela. É o que impede a rotina de reabrir as 8 tabelas server-only e de
-    // atropelar as 66 com policy por papel que o baseline já tem.
     sql(`create table public.sonda_protecao_0325 (
            id uuid primary key default gen_random_uuid(),
            organization_id uuid not null references public.organizations(id) on delete cascade);

@@ -1,25 +1,3 @@
-/**
- * BAIXAR A LISTA DA CAMPANHA, NUM POSTGRES DE VERDADE — PR "baixar a lista
- * completa", decisão D13.
- *
- * `app/api/v1/prospecting/[id]/exportar/route.test.ts` prova a rota contra um
- * banco de mentira, que devolve as linhas prontas venha a consulta que vier.
- * Trocar `(p.suppression_salt is not null) as suprimida` por `false`, ou
- * `(v.last_inbound_at is not null) as respondeu` por `false`, ou tirar o
- * `organization_id` da 1ª metade da união com os contatos deixava os testes da
- * rota verdes. Aqui a MESMA leitura da rota (`lerListaDaCampanha`) roda sobre o
- * `baseline.sql`, e cada expressão tem uma linha que só ela decide:
- *
- * 1. a linha apagada pela cascata de LGPD (sem vínculo e com o telefone já
- *    trocado: só `suppression_salt` sobra) não sai em arquivo nenhum;
- * 2. quem respondeu sai como `respondeu`, pela conversa da abordagem;
- * 3. o contato bloqueado achado SÓ pelo telefone extra, na outra grafia do nono
- *    dígito, tira a empresa do arquivo;
- * 4. o contato bloqueado e pessoal de OUTRA organização, com o mesmo telefone
- *    (na ficha ou como extra), não tira nada da lista daqui nem aparece no
- *    resumo dela — o pool da rota passa por cima da RLS;
- * 5. a campanha de outra organização, sabendo o id, devolve lista vazia.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -162,9 +140,6 @@ beforeAll(async () => {
        values($1,$9,$10,$2,$3,$4::jsonb,$5,$6,$7,$8)`,
       [...valores, ORG_A, CAMPANHA_A],
     );
-  // A cascata de verdade: alcança o candidato SEM vínculo pelo telefone, troca
-  // os dados e semeia a supressão. Depois dela, só `suppression_salt` diz que a
-  // linha foi apagada — o contato não é mais achado pelo telefone.
   await pool.query("select public.fn_lgpd_cascade_redact_contact($1,$2,gen_random_uuid())", [
     ORG_A,
     CONTATO_APAGADO,

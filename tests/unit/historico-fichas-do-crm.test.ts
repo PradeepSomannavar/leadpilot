@@ -5,12 +5,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { fichaDoCrmParaOChat, telefonesDoChatParaFicha } from "@/lib/channels/historico/fichas-do-crm";
 
-/**
- * O casamento do escopo "só contatos do CRM" (Spec 32 §1): a conversa do canal
- * só entra se casar uma FICHA VIVA da organização. Nunca cria ficha, e erro na
- * consulta lança (falha fechada, C16).
- */
-
 type Ficha = {
   id: string;
   organization_id: string;

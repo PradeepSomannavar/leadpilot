@@ -37,11 +37,6 @@ describe('validarNomeDeFunil', () => {
   });
 
   it('dobra acento e espaço interno — "Pos  venda" é o mesmo funil que "Pós venda"', () => {
-    // Mesma decisão de produto das etapas: quem digita sem acento criaria um
-    // segundo funil que ele lê como o mesmo, e ninguém explica por que há dois.
-    // O hífen NÃO é dobrado (limite herdado de `chaveDeNome`, compartilhado com
-    // as etapas): "Pós-venda" e "Pos venda" ainda convivem. Mudar isso mexeria no
-    // comportamento das etapas, que não é escopo desta feature.
     expect(validarNomeDeFunil('Pos  venda', funis, null).ok).toBe(false);
   });
 
@@ -102,11 +97,6 @@ describe('validarArquivamento', () => {
     expect(r.ok === false && r.erro).toMatch(/«Orders» is the only active pipeline\./i);
   });
 
-  /**
-   * #2559/2 — a marca de funil de clientes era a ÚNICA que arquivava presa no
-   * funil: `is_default` já tinha esta recusa e `is_client_pipeline` não, sendo
-   * que as duas são `MarcaExclusiva`. O molde é o do padrão logo acima.
-   */
   it('recusa arquivar o funil de clientes quando nenhum outro está marcado (#2559)', () => {
     const comMarca = funis.map((f) => (f.id === 'f2' ? { ...f, is_client_pipeline: true } : f));
     const r = validarArquivamento(comMarca, 'f2', semDependencia);
@@ -119,10 +109,6 @@ describe('validarArquivamento', () => {
   });
 
   it('com OUTRO já marcado, o arquivamento segue liberado (#2559)', () => {
-    // A recusa existe para a marca não sumir no arquivo sem ninguém escolher.
-    // Com outro funil já marcado, não há decisão pendente — e o índice
-    // `uniq_crm_pipelines_org_client` impede que os dois estejam marcados na
-    // prática. Aqui só se documenta que a régua é "sem outro marcado".
     const comDois = funis.map((f) => ({ ...f, is_client_pipeline: f.id === 'f2' || f.id === 'f3' }));
     expect(validarArquivamento(comDois, 'f2', semDependencia).ok).toBe(true);
   });
@@ -162,12 +148,6 @@ describe('podeExcluirDeVez', () => {
     expect(r.ok === false && r.erro).toMatch(/Archive instead of deleting — the pipeline leaves the list and nothing is lost\./);
   });
 
-  /**
-   * #979 — o "Excluir de vez" do funil ARQUIVADO mora na gaveta do arquivo.
-   * A recusa que chega lá precisa apontar para uma saída que existe dali;
-   * mandar "arquive em vez de excluir" para quem está olhando um funil que já
-   * está arquivado é o mesmo beco sem saída de onde a issue nasceu.
-   */
   it('funil JÁ arquivado com negócios → a recusa não manda arquivar de novo', () => {
     const arquivados = funis.map((f) => (f.id === 'f2' ? { ...f, is_archived: true } : f));
     const r = podeExcluirDeVez(arquivados, 'f2', { ...semDependencia, negocios: 3 });
@@ -211,13 +191,6 @@ describe('updatesDePadrao', () => {
   });
 
   it('libera o padrão anterior mesmo ARQUIVADO — o índice não recorta arquivado', () => {
-    // ⚠️ ESTE TESTE AFIRMAVA O CONTRÁRIO, e o que ele congelava era um bug.
-    // Dizia "o índice único é parcial (where is_archived = false)"; medido em
-    // supabase/baseline.sql, `uniq_crm_pipelines_org_default` é
-    // `where (is_default = true)` e mais nada. Pular o arquivado mandava UM
-    // update onde precisava de dois, e o 23505 caía justamente na organização
-    // que arquivou o funil antigo em vez de trocar o padrão antes — o caminho
-    // mais comum de quem reorganiza o CRM.
     const arquivadoEraPadrao = [
       { id: 'fz', name: 'Velho', slug: 'velho', position: 500, is_default: true, is_archived: true },
       { ...funis[1]!, is_default: false },
@@ -234,11 +207,6 @@ describe('updatesDePadrao', () => {
 });
 
 describe('updatesDeMarcaExclusiva — funil de clientes', () => {
-  // A marca de clientes tem o MESMO índice imediato que a de padrão
-  // (`uniq_crm_pipelines_org_client`), então tem a mesma ordem obrigatória.
-  // O teste existe porque as duas marcas são o mesmo mecanismo com nomes
-  // diferentes, e o dia em que uma divergir da outra é o dia em que a tela
-  // passa a se comportar de dois jeitos no mesmo gesto.
   const comClientes: FunilEditavel[] = [
     { ...funis[0]!, is_client_pipeline: false },
     { ...funis[1]!, is_client_pipeline: true },

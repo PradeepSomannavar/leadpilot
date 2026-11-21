@@ -5,14 +5,6 @@ import { isRdStationPayload } from "@/lib/webhooks/rdstation";
 import { isRespondiPayload } from "@/lib/webhooks/respondi";
 import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
 
-/**
- * Envio real da ação "Webhook" do Elementor Pro (form-urlencoded, colchetes),
- * SANITIZADO: nome/e-mail/telefone trocados por valores fictícios; mesma
- * ESTRUTURA e mesmos NOMES DE CAMPO do envio observado em 2026-09-30.
- *
- * Note o id `Telefone` com T maiúsculo — é id livre, escolhido por quem montou o
- * formulário, e é por isso que o telefone se acha pelo TIPO (`tel`).
- */
 function envio(over: Record<string, string> = {}): Record<string, string> {
   return {
     "form[id]": "57e8a20",
@@ -184,12 +176,6 @@ describe("o defeito que este arquivo conserta", () => {
   });
 });
 
-/**
- * Issue #3149, ponta 1: o `id` do campo do Elementor é livre, então um formulário
- * montado num anúncio manda o clique como `fields[fbclid][value]`. Até aqui ele
- * virava campo personalizado do card e a atribuição do contato ficava sem o
- * clique — o caminho genérico (e só ele) lia essas chaves.
- */
 describe("chaves de anúncio do Elementor", () => {
   const elementoComAnuncio = (id: string, valor: string) =>
     envio({ [`fields[${id}][id]`]: id, [`fields[${id}][type]`]: "hidden", [`fields[${id}][value]`]: valor });

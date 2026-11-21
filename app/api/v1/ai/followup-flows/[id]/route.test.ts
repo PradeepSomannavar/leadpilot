@@ -1,8 +1,3 @@
-/**
- * PATCH de gatilho num roteiro de atendimento: o banco recusa (0394,
- * `followup_flow_pointers_roteiro_so_manual`, 23514) e a rota devolve 422 com a
- * razão legível — não um 500 com a mensagem crua do Postgres.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

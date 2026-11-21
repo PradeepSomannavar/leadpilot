@@ -11,18 +11,6 @@ const ANA = "11111111-1111-4111-8111-111111111111";
 const BRUNO = "22222222-2222-4222-8222-222222222222";
 const CAIO = "33333333-3333-4333-8333-333333333333";
 
-/**
- * EDITAR A EQUIPE DE UM COMPROMISSO QUE JÁ EXISTE (#4006).
- *
- * O PATCH distingue campo AUSENTE (não mexe) de `[]` (tira todo mundo). A tela
- * de remarcação, porém, já vai mandar `starts_at` e `guest_email` em todo
- * salvamento — se a equipe fosse junto por omissão, remarcar um compromisso
- * desconvidaria a equipe inteira, e o defeito seria mudo: o PATCH responde 200.
- *
- * Daí `equipeParaSalvar`: a lista só entra no corpo quando o conjunto MUDOU.
- * Compara como conjunto (a ordem dos chips não é a informação), devolve `[]`
- * quando a pessoa tirou todo mundo — que é edição legítima, não campo vazio.
- */
 describe("equipeParaSalvar", () => {
   it("não manda nada quando ninguém foi mexido", () => {
     expect(equipeParaSalvar([ANA, BRUNO], [ANA, BRUNO])).toBeUndefined();
@@ -62,15 +50,6 @@ describe("equipeParaSalvar", () => {
   });
 });
 
-/**
- * QUEM SAIU DA ORGANIZAÇÃO (#4006).
- *
- * O compromisso guarda o id de quem foi convidado. Se essa pessoa sai da
- * organização, a tela não a mostra mais como opção (a lista de pessoas filtra
- * os vínculos revogados) — mas o id seguia na lista enviada, e a rota respondia
- * 422 `convidado_fora_da_organizacao` a qualquer edição da equipe, sem que a
- * tela oferecesse um jeito de remover a pessoa.
- */
 describe("equipeParaSalvar — convidado que saiu da organização", () => {
   // Caio saiu: está no compromisso, não está na lista de pessoas.
   const PESSOAS = [ANA, BRUNO];

@@ -1,9 +1,3 @@
-/**
- * Excluir só existe para o tenant suspenso — e não para o suspenso por
- * COBRANÇA: excluí-lo deixaria a assinatura cobrando no provedor. O servidor
- * recusa do mesmo jeito (409 `exclusao_com_cobranca_pendente`); a tela não
- * oferece o botão e diz por quê.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

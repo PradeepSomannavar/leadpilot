@@ -1,21 +1,3 @@
-/**
- * A TELA DE VERIFICAÇÃO EM DUAS ETAPAS NÃO PODE FICAR PRESA EM "VERIFICANDO".
- *
- * `verifyMfa` fala com o GoTrue duas vezes (desafio e verificação) e ainda
- * grava a auditoria de `auth.mfa_failed` ANTES de responder — nenhuma dessas
- * chamadas tem timeout próprio. Como `startTransition` com função assíncrona só
- * sai de `isPending` quando a promessa assenta, bastava um desses passos não
- * responder para o botão ficar em "Verificando…" indefinidamente.
- *
- * E o travamento é pior do que parece: o campo de código fica `disabled`
- * enquanto pendente, então a pessoa não consegue nem tentar de novo. A única
- * saída era recarregar a página — num momento em que ela está tentando ENTRAR.
- *
- * Os casos abaixo fecham o conserto: o teto tira a tela do estado preso, o
- * caminho normal de recusa continua dizendo "código inválido", e a guarda do
- * redirecionamento segue reconhecendo o sinal do servidor — senão quem ACERTA
- * o código ficaria preso lendo "não consegui verificar".
- */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,14 +9,6 @@ vi.mock("@/app/actions/auth/verifyMfa", () => ({ verifyMfa: vi.fn() }));
 
 const { verifyMfa } = await import("@/app/actions/auth/verifyMfa");
 
-/**
- * Digita os 6 dígitos — o `onComplete` do TOTPInput dispara o envio sozinho.
- *
- * `fireEvent.change` e não manipulação crua do DOM: os campos do TOTPInput são
- * CONTROLADOS (`value={c}` vem do estado do pai), e o React substitui o setter
- * de `value` do elemento. Escrever nele direto não produz o evento que o React
- * escuta — o teste parecia digitar e nada acontecia.
- */
 function digitarCodigo(valor = "123456") {
   for (let i = 0; i < valor.length; i++) {
     const campo = screen.getByLabelText(`Digit ${i + 1}`);
@@ -89,10 +63,6 @@ describe("MfaForm — a espera tem teto", () => {
   });
 });
 
-/**
- * A guarda do redirecionamento, na função pura. O caminho dela dirigindo um
- * formulário está em `LoginForm.test.tsx`.
- */
 describe("a guarda do redirecionamento do servidor", () => {
   it("reconhece o sinal de redirect e ignora erro comum", () => {
     expect(

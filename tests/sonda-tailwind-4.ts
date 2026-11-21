@@ -1,27 +1,3 @@
-/**
- * Sonda visual da migração Tailwind 3 → 4, em ambiente fresco estilo VPS.
- *
- * Mede por ferramenta (`getComputedStyle`), nunca a olho. O que prova, em ordem
- * de risco:
- *
- *  1. Os tokens continuam resolvendo. O `@theme inline` emite, dentro de
- *     `@layer theme`, linhas auto-referentes (`--color-bg: var(--color-bg)`)
- *     porque o produto já batizava seus tokens de `--color-*`. A teoria diz que
- *     elas perdem para o `:root` sem layer; isto é a medição que confirma.
- *  2. O tema escuro ainda troca os tokens.
- *  3. As classes de opacidade sobre token (`bg-muted/40`, `border-border/60`…)
- *     agora PINTAM. No v3 elas eram descartadas em silêncio — a cor com
- *     `var()` sem `<alpha-value>` fazia o Tailwind não emitir a regra.
- *  4. `border` sem cor continua na cor de borda do produto (regra do
- *     `@layer base`), e não em `currentColor`, que é o default novo do v4.
- *
- * ⚠️ Mede só elemento REAL da página. Injetar `<div class="p-7">` por JS não
- * prova nada: a classe não estava na fonte, o scanner nunca a viu, e o zero
- * medido seria artefato da sonda — não regressão.
- *
- * Uso: com o app de pé em :3001 contra o Supabase local,
- *   set -a; . ./.env.e2e; set +a && pnpm exec tsx tests/sonda-tailwind-4.ts
- */
 import { chromium, type Page } from "@playwright/test";
 import fs from "node:fs";
 
@@ -57,9 +33,6 @@ async function tokens(page: Page) {
 /** Varre elementos REAIS da página e devolve o que o browser aplicou neles. */
 async function medidasReais(page: Page) {
   return page.evaluate((revividas) => {
-    // Sem função nomeada aqui dentro: o esbuild (via tsx) embrulha
-    // `const f = () => …` num helper `__name()` que não existe no browser, e o
-    // `page.evaluate` morre com "__name is not defined". O regex fica inline.
     const TRANSPARENTE = /^transparent$|rgba\(0,\s*0,\s*0,\s*0\)/;
     const achados: Record<string, unknown> = {};
 
@@ -85,12 +58,6 @@ async function medidasReais(page: Page) {
       };
     }
 
-    // `border` sem NENHUMA classe de cor — é o caso que depende inteiramente da
-    // regra do `@layer base`. Duas exclusões que a primeira versão desta sonda
-    // não tinha e que a faziam mentir: elemento que TAMBÉM traz `border-<cor>`
-    // (aí a cor não vem da regra base), e o elemento em foco (o `<input>`
-    // autofocado do login casa `focus-visible:border-accent-500` e media a cor
-    // do foco, não a do token).
     const semCor = [...document.querySelectorAll<HTMLElement>("*")].find((e) => {
       if (typeof e.className !== "string") return false;
       const cs = e.className.split(/\s+/);

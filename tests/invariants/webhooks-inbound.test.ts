@@ -11,23 +11,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { POST } from "@/app/api/v1/webhooks/in/[token]/route";
 import { GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql } from "./gov-helpers";
 
-/**
- * Task 6 (spec webhooks/automação 2026-07-17) — rota inbound pública
- * POST /api/v1/webhooks/in/[token].
- *
- * Mesma limitação de infra documentada em webhooks-rls.test.ts /
- * event-log-drain.test.ts / webhooks-trigger-events.test.ts: o harness sobe só
- * um Postgres cru (sem PostgREST/HTTP). `@/lib/supabase/admin` é mockado para
- * este arquivo inteiro — `createAdminClient()` (chamado pela rota, por
- * createLeadHandler E por audit(), já que isServiceRoleConfigured() é true no
- * env de teste) devolve o double abaixo, que traduz .from().select()/
- * .insert()/.update() + filtros/.order()/.limit()/.maybeSingle()/.single() e
- * .rpc('emit_event', ...) pra SQL via `sql()` (docker exec psql) — extensão do
- * double de event-log-drain.test.ts / webhooks-trigger-events.test.ts com
- * suporte a INSERT (a rota grava webhook_events_log/contacts/crm_leads e
- * audit() grava api_audit_log).
- */
-
 function sqlString(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
@@ -51,11 +34,6 @@ interface Filter {
   val: unknown;
 }
 
-/**
- * Double mínimo de um PostgrestQueryBuilder — só os métodos que a rota +
- * createLeadHandler + audit() efetivamente usam: select/insert/update, filtro
- * eq, order/limit, maybeSingle/single, e await direto (sem select final).
- */
 class FakeQuery implements PromiseLike<QResult> {
   private mode: "select" | "update" | "insert" | null = null;
   private selectCols = "*";
@@ -310,18 +288,6 @@ const RESPONDI_FIXTURE = JSON.parse(
   readFileSync("tests/fixtures/webhooks/respondi-imobiliario.json", "utf8"),
 ) as Record<string, unknown>;
 
-/**
- * Cópia funda com respondent_id, telefone e e-mail trocados.
- *
- * `respondent_id` — cada teste precisa do seu, senão o dedup por external_id
- * os confunde. `phone`/`email` — idem para o contato: `uniq_contacts_org_email`
- * (baseline.sql:2911) é tão real quanto `uniq_contacts_org_phone`, e a rota
- * reusa contato existente por telefone OU colide no INSERT por e-mail
- * repetido — dois testes que compartilham qualquer um dos dois acabam no
- * MESMO contato (ou, pior, um 23505 por e-mail que a rota só sabe
- * recuperar re-selecionando por TELEFONE — achado à parte, fora do escopo
- * deste fix). Cada `it()` usa telefone E e-mail próprios.
- */
 function respondiPayload(
   respondentId: string,
   phone: string,
@@ -419,11 +385,6 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
     expect(contactRows.length).toBe(1);
     expect(contactRows[0]!.phone_number).toBe("+5511998765432");
 
-    // entity_kind='crm_lead' é a emissão explícita de createLeadHandler (mesma
-    // convenção de moveLeadHandler/updateLeadHandler). O trigger de banco
-    // fn_emit_event_on_lead_change TAMBÉM emite lead.created no INSERT (com
-    // entity_kind='lead') — duplicação pré-existente fora do escopo desta
-    // task; filtramos por entity_kind pra não confundir os dois emissores.
     const eventRows = rows(
       `select * from public.event_log where event_type = 'lead.created' and entity_kind = 'crm_lead' and entity_id = '${leadId}'`,
     );
@@ -551,10 +512,6 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
   });
 
   it("caso 8 — só nome e e-mail: cria o contato (sem telefone) e liga o card a ele (#3719)", async () => {
-    // O bloco de contato da rota existia só dentro de `if (mapped.phone)`. Um
-    // formulário de isca — material, newsletter, e-book — mandava nome e e-mail,
-    // o card entrava no funil com `contact_id = null` e a pessoa não aparecia em
-    // Contatos.
     const email = "isca.sem.telefone@example.com";
     const res = await POST(jsonReq(TOKEN_JSON, { nome: "Isca Sem Telefone", email }), reqCtx(TOKEN_JSON));
     expect(res.status).toBe(200);
@@ -572,9 +529,6 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
   });
 
   it("caso 9 — telefone que chega DEPOIS com o mesmo e-mail: completa o contato e emite contact.phone_added (#3719)", async () => {
-    // O defeito mais caro: o INSERT colidia em `uniq_contacts_org_email`, o
-    // vencedor era achado pelo e-mail e o telefone do envio era DESCARTADO — o
-    // card ficava num contato sem número e o WhatsApp parava para esse lead.
     const email = "completa.telefone@example.com";
     const telefone = "+5511977770042";
     const preexistente = "dddddddd-8888-4000-8000-000000000001";
@@ -606,10 +560,6 @@ describe("POST /api/v1/webhooks/in/[token] (Task 6)", () => {
     expect((eventos[0]!.payload as Record<string, unknown>).phone_number).toBe(telefone);
   });
 
-  // ponytail: rate limit cai no fallback in-memory sem Upstash (sem env
-  // configurada no vitest.db.config.ts) — esse fallback já é coberto por
-  // unit test em lib/ai/dispatcher/rate-limit.ts. Provar o 429 aqui exigiria
-  // 61 chamadas sequenciais só pra exercitar um path já testado; pulado.
   it.skip("rate limit 429 após estourar a janela — coberto por unit test do fallback in-memory", () => {});
 });
 
@@ -688,10 +638,6 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     };
     // Recusa NUNCA vira concessão por omissão: `granted_at` continua null…
     expect(consent.marketing.granted_at).toBeNull();
-    // …mas o "não" precisa ser LEGÍVEL, e null sozinho não é: o DEFAULT da
-    // coluna já é `granted_at: null`, então "nunca perguntamos" e "disse não"
-    // ficavam com a mesma forma. `declined_at` é o que separa os dois, e é o
-    // que a guarda de automação lê (lib/automation/guarda-do-contato.ts).
     expect(consent.marketing.declined_at).toBeTruthy();
     expect(consent.marketing.source).toBe("webhook:respondi");
 
@@ -703,10 +649,6 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
   });
 
   it("caso 3b — quem JÁ era contato e agora recusa também fica carimbado (o ramo que o INSERT não alcança)", async () => {
-    // Primeiro envio: concede. Segundo envio, MESMO telefone: recusa.
-    // O bloco de consentimento do INSERT só roda pra contato novo — sem a
-    // reconciliação do contato existente, a recusa do segundo envio se perderia
-    // e a pessoa continuaria marcada como tendo concedido.
     const telefone = "55 15988880031";
     const email = "maria.exemplo+0031@example.com";
 
@@ -745,10 +687,6 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
   });
 
   it("caso 3c — formulário SEM a pergunta de autorização: nada é carimbado (ninguém perguntou ≠ disse não)", async () => {
-    // O mapeador devolve `granted: false` quando não acha a pergunta —
-    // leitura defensiva correta, silêncio nunca vira concessão. Mas isso NÃO
-    // é recusa: carimbar `declined_at` aqui bloquearia a automação de todo
-    // formulário do Respondi que não faz a pergunta.
     const payload = respondiPayload("resp-int-sem-legaltext-0032", "55 15988880032", "maria.exemplo+0032@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       respondent.raw_answers = (respondent.raw_answers as Array<Record<string, unknown>>).filter(
@@ -801,10 +739,6 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
   });
 
   it("caso 6 — MESMO e-mail, telefone DIFERENTE: conflito 23505 por e-mail não órfã o lead (achado do fix anterior)", async () => {
-    // Pré-semeia um contato ATIVO com um e-mail que o próximo envio vai
-    // repetir — telefone deliberadamente diferente do que o payload vai usar,
-    // pra garantir que o pré-check por telefone NÃO encontre nada e a rota
-    // realmente tente o INSERT (e bata no uniq_contacts_org_email).
     const preexistingId = "dddddddd-7777-4000-8000-000000000001";
     const sharedEmail = "colisao.email@example.com";
     sql(`
@@ -841,9 +775,6 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
       on conflict do nothing;
     `);
 
-    // Mesmo telefone do contato pré-existente, e-mail NOVO — prova que o
-    // telefone continua tendo prioridade sobre e-mail (não troca o contato
-    // reusado por um e-mail diferente).
     const payload = respondiPayload("resp-int-mesmo-telefone-0007", "55 15900000002", "email.novo.0007@example.com");
     const res = await POST(jsonReq(TOKEN_RESPONDI, payload), reqCtx(TOKEN_RESPONDI));
     expect(res.status).toBe(200);
@@ -897,15 +828,6 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     expect(contactB.email).toBe(sharedEmail);
   });
 
-  // O caso 8 acima NÃO alcança o `selectActiveByEmail`: com o mesmo telefone nas
-  // duas orgs, o INSERT da org B passa limpo (`uniq_contacts_org_phone` é POR
-  // organização) e a busca por e-mail nunca roda. Medido sabotando só o
-  // `.eq("organization_id", …)` daquele select: a suíte inteira segue verde.
-  //
-  // Guarda com ponto cego é pior que guarda ausente, porque parece cobertura.
-  // Este caso força o ramo: MESMO e-mail, telefone INÉDITO em cada org — que é
-  // exatamente quando o INSERT colide em `uniq_contacts_org_email` e o código
-  // cai na busca por e-mail para reencontrar o contato.
   it("9. o reencontro POR E-MAIL respeita a organização — o ramo que o caso 8 não alcança", async () => {
     const emailCompartilhado = "ramo.email@example.com";
 
@@ -919,10 +841,6 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
       `select * from public.crm_leads where id = '${((await resA.json()) as { data: { lead_id: string } }).data.lead_id}'`,
     )[0]!;
 
-    // Org B: MESMO e-mail, telefone DIFERENTE — o INSERT colide em
-    // uniq_contacts_org_email da PRÓPRIA org B só se já houver contato lá; aqui
-    // não há, então ele entra. O que este caso prende é que o select por e-mail
-    // não pode enxergar o contato da org A em nenhum momento.
     const resB = await POST(
       jsonReq(TOKEN_RESPONDI_B, respondiPayload("resp-int-email-b", "55 15900000010", emailCompartilhado)),
       reqCtx(TOKEN_RESPONDI_B),
@@ -939,9 +857,6 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
     const contatoB = rows(`select * from public.contacts where id = '${leadB.contact_id}'`)[0]!;
     expect(contatoB.organization_id, "o contato da org B nasceu na org errada").toBe(WHIN_ORG_B);
 
-    // A prova de que o ramo foi exercitado: um SEGUNDO envio na org B, com o
-    // mesmo e-mail e outro telefone, tem de REENCONTRAR o contato de B — e não
-    // criar um terceiro nem colidir com o da org A.
     const resB2 = await POST(
       jsonReq(TOKEN_RESPONDI_B, respondiPayload("resp-int-email-b2", "55 15900000011", emailCompartilhado)),
       reqCtx(TOKEN_RESPONDI_B),
@@ -961,16 +876,6 @@ describe("POST /api/v1/webhooks/in/[token] — Respondi (payload aninhado, achad
   });
 });
 
-/**
- * Classificação inicial (lib/leads/classificacao-inicial.ts), integrada na
- * mesma rota. `CONFIG_CLASSIFICACAO_INICIAL` está CONFIRMADO nesta suíte
- * (maxScoreConhecido: 100, bandas A≥70/B 40-69/C 1-39 — decisão de Matheus,
- * 2026-08-25) — os casos abaixo provam os 2 motivos exatos de
- * desqualificação (só bloqueio técnico/legal real), os 3 sinais de revisão
- * humana (nenhum bloqueia envio), e a classificação A/B/C/D de verdade,
- * inclusive o caso que motivou a segunda rodada da decisão: orçamento baixo
- * sozinho NÃO força D.
- */
 describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-25)", () => {
   it("caso 9 — 'Ainda não posso investir' NÃO desqualifica: vira classe D (sinal forte, lead continua no CRM)", async () => {
     const payload = respondiPayload("resp-int-classe-d-0009", "55 15988880009", "maria.exemplo+0009@example.com", (p) => {
@@ -996,18 +901,12 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
   });
 
   it("caso 9b — REGRESSÃO: faixa de orçamento baixa mas SEM a frase exata não força D — score decide (fixture: score 55 → classe B)", async () => {
-    // Este é o caso que Matheus rejeitou na primeira versão da regra: uma
-    // empresa de alto potencial que declara orçamento inicial modesto não
-    // pode despencar pra D só por causa deste UM campo.
     const payload = respondiPayload("resp-int-nao-forca-d-0009b", "55 15988880019", "maria.exemplo+0019@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       const answers = respondent.answers as Record<string, unknown>;
       answers[
         "Considerando estratégia, tecnologia, atendimento e mídia, qual faixa de investimento seria viável para sua empresa crescer?"
       ] = "Até R$ 2 mil";
-      // Coerente com a faixa viável acima — sem isto o padrão da fixture
-      // ("investe hoje" R$5-10mil > "viável" R$2mil) dispara
-      // incoerencia_investimento, que não é o que este caso testa.
       answers["Quanto sua empresa investe atualmente em marketing por mês?"] = "Até R$ 2 mil";
     });
     const res = await POST(jsonReq(TOKEN_RESPONDI, payload), reqCtx(TOKEN_RESPONDI));
@@ -1047,10 +946,6 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
   });
 
   it("caso 10b — formulário SEM a pergunta de autorização: NÃO desqualifica (ninguém perguntou ≠ disse não)", async () => {
-    // `extractConsent` devolve `granted: false` quando não acha a pergunta —
-    // leitura defensiva correta. Tratar isso como recusa desqualificaria todo
-    // lead de um formulário do Respondi que não faz a pergunta, e um formulário
-    // assim é normal (nem toda captação pede autorização no próprio form).
     const payload = respondiPayload("resp-int-sem-pergunta-0010b", "55 15988880018", "maria.exemplo+0018@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       respondent.raw_answers = (respondent.raw_answers as Array<Record<string, unknown>>).filter(
@@ -1110,9 +1005,6 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
     const payload = respondiPayload("resp-int-naoavaliado-0012", "55 15988880012", "maria.exemplo+0012@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
       delete respondent.score;
-      // Coerente com a faixa viável padrão da fixture (R$4-7mil) — sem isto o
-      // padrão ("investe hoje" R$5-10mil > "viável" R$4-7mil) dispara
-      // incoerencia_investimento, que não é o que este caso testa.
       (respondent.answers as Record<string, unknown>)["Quanto sua empresa investe atualmente em marketing por mês?"] =
         "Até R$ 2 mil";
     });
@@ -1137,9 +1029,6 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
   it("caso 13 — envio padrão da fixture (score 55): classifica como B, e a classe fica visível no lead", async () => {
     const payload = respondiPayload("resp-int-classe-b-0013", "55 15988880013", "maria.exemplo+0013@example.com", (p) => {
       const respondent = p.respondent as Record<string, unknown>;
-      // Coerente com a faixa viável padrão da fixture (R$4-7mil) — sem isto o
-      // padrão ("investe hoje" R$5-10mil > "viável" R$4-7mil) dispara
-      // incoerencia_investimento, que não é o que este caso testa.
       (respondent.answers as Record<string, unknown>)["Quanto sua empresa investe atualmente em marketing por mês?"] =
         "Até R$ 2 mil";
     });
@@ -1195,28 +1084,12 @@ describe("POST /api/v1/webhooks/in/[token] — classificação inicial (2026-08-
     expect(cf.classificacao_inicial_status).toBe("revisao_humana");
     expect(cf.classificacao_inicial_motivo).toBe("incoerencia_investimento");
 
-    // Revisão humana NÃO é gate de envio — guarda-do-contato.ts (telefone +
-    // consentimento) é quem decide isso, e não lê classificação nenhuma. A
-    // prova de que o lead segue elegível é o consentimento ter sido gravado
-    // normalmente, igual a qualquer outro envio com aceite.
     const contact = rows(`select consent from public.contacts where id = '${lead.contact_id}'`)[0]!;
     const consent = contact.consent as { marketing: { granted_at: string | null } };
     expect(consent.marketing.granted_at).not.toBeNull();
   });
 });
 
-/**
- * POST /api/v1/webhooks/in/[token] — RD Station (envelope `leads[]`, achado 2026-09-08).
- *
- * Mesma figura do bloco Respondi acima: o payload real do RD Station vem em
- * `{ leads: [ {...} ] }` e o mapeador GENÉRICO só lê chave de topo, então os
- * três campos batiam null e a rota devolvia 400 — 5 recebimentos reais
- * recusados, 0 lead (checkpoint JBA-RDSTATION-WEBHOOK-DIAGNOSTICO.txt). O
- * normalizador dedicado (`lib/webhooks/rdstation.ts`) reconhece o envelope,
- * extrai identidade dos caminhos comprovados e deriva a chave de idempotência
- * `rdstation:evt:<event_uuid>` (fallback `rdstation:lead:<id>`), que reusa o
- * índice `uniq_crm_leads_org_source_external` já existente — sem migration.
- */
 function rdStationEnvelope(opts: {
   name?: string | null;
   email?: string | null;
@@ -1328,15 +1201,8 @@ describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", (
     const leadId = ((await res.json()) as { data: { lead_id: string } }).data.lead_id;
     const lead = rows(`select * from public.crm_leads where id = '${leadId}'`)[0]!;
     expect(lead.title).toBe("Maria RD");
-    // A regra ANTIGA era "sem telefone → contato não é criado". A #3719 mudou
-    // isso: o e-mail também identifica contato, então o card nasce com vínculo
-    // mesmo quando o envio não traz número — achando o contato pelo
-    // `email_normalized` ou criando um só com e-mail.
     expect(lead.contact_id, "o card nasceu sem contato").not.toBeNull();
     const contato = rows(`select * from public.contacts where id = '${lead.contact_id}'`)[0]!;
-    // O contato pode ser o que um caso ANTERIOR desta suíte já criou para este
-    // e-mail (rd 1 manda o mesmo `maria.rd@example.com`) — o que este caso mede
-    // é o VÍNCULO que antes não existia, não o estado da ficha.
     expect(contato.email_normalized).toBe("maria.rd@example.com");
   });
 
@@ -1391,9 +1257,6 @@ describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", (
   });
 
   it("o lead nasce na moeda da ORGANIZAÇÃO, e não num real em duro", async () => {
-    // A rota mandava `currency: "BRL"` ao handler: o lead de uma organização
-    // em euro nascia em real, e o funil somava o valor com o símbolo errado.
-    // Organização própria, para o euro não vazar para os outros casos.
     const [org, pipeline, stage, fonte] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     const token = `wh-in-euro-${org.slice(0, 8)}`;
     sql(`
@@ -1416,15 +1279,6 @@ describe("POST /api/v1/webhooks/in/[token] — RD Station (envelope leads[])", (
   });
 });
 
-/**
- * POST /api/v1/webhooks/in/[token] — Elementor Pro (`fields[<id>][value]`, PR #2051).
- *
- * O Elementor manda form-urlencoded com colchetes, uma linha por propriedade de
- * cada campo, e nenhuma chave de topo se chama `nome`: o genérico devolvia 400
- * "Nenhum campo mapeável". O mapeador (`lib/webhooks/elementor.ts`) tem teste
- * próprio; este bloco guarda a ROTA — a precedência `elementorMapped ??`, que
- * um merge pode apagar sem conflito e sem nenhum outro teste reclamar.
- */
 function elementorForm(over: Record<string, string> = {}): string {
   return new URLSearchParams({
     "form[id]": "57e8a20",

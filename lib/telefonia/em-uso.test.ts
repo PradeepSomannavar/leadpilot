@@ -1,21 +1,3 @@
-/**
- * `telefoniaEmUso` — o sinal que o item de menu da #1290 usa.
- *
- * O que este arquivo vigia, e por quê:
- *
- *  - basta UMA das fontes reais de telefonia (tronco salvo, tronco da
- *    instalação, número ativo, ligação SIP registrada) — olhar só o tronco
- *    salvo escondia Chamadas de quem atende ligação de verdade;
- *  - ligação de WhatsApp (`provider = 'wacalls'`) NÃO conta: ela mora na mesma
- *    tabela, mas a tela de Chamadas lista só SIP, e contá-la daria a porta de
- *    uma tela vazia (o defeito original);
- *  - a leitura é da ORGANIZAÇÃO, por `organization_id` — linha de outra empresa
- *    não acende o menu desta;
- *  - falha fechada por fonte e nunca lança: roda no layout de `/app`.
- *
- * O banco falso aplica os filtros `eq` de verdade sobre as linhas, para que o
- * teste meça o filtro e não a chamada.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { telefoniaEmUso } from "./em-uso";

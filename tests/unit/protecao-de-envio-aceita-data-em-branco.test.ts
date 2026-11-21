@@ -1,44 +1,3 @@
-/**
- * PROTEÇÃO DE ENVIO: SALVAR COM "NÚMERO EM USO DESDE" EM BRANCO (issue #419).
- *
- * ─── O defeito, medido ─────────────────────────────────────────────────────
- *
- * `channel_knobs.number_activated_at` é a ÚNICA coluna da tabela com `not null`,
- * e ela tem `default now()`. A ficha Anti-ban trata a data como opcional: com o
- * campo vazio, `AntiBanSheet` envia `number_activated_at: null`, e o texto de
- * ajuda promete que em branco o número "é tratado como recém-criado".
- *
- * Só que `null` EXPLÍCITO não cai no default — ele o anula. Reproduzido num
- * Postgres 17 com o DDL extraído verbatim de `supabase/baseline.sql` e o payload
- * exato que a rota monta:
- *
- *   ERROR:  null value in column "number_activated_at" of relation
- *           "channel_knobs" violates not-null constraint
- *
- * O mesmo payload SEM a chave insere e a coluna nasce preenchida pelo default —
- * é este o controle positivo que diz que o culpado é a chave, não o valor.
- *
- * Quem nunca declarou a data — toda instalação nova, já que `channel_knobs`
- * nasce vazia — não conseguia ajustar a janela anti-banimento pela tela. E o
- * agravante: sem linha, o motor lê idade 0 e aplica o degrau {minAgeDays: 0,
- * cap: 20} dos PACING_DEFAULTS. O operador que tentava corrigir o teto de 20
- * envios/dia esbarrava neste erro.
- *
- * ─── A regra ───────────────────────────────────────────────────────────────
- *
- * `number_activated_at: null` significa "não estou declarando esta data", e não
- * "grave nulo": a chave sai do upsert. Em linha nova o `default now()` age
- * (idade 0 = recém-criado, exatamente o que a tela promete); em linha existente
- * a data já salva é PRESERVADA — apagar o campo não rejuvenesce o número em
- * silêncio, que é o desfecho que voltaria a rebaixá-lo a 20 envios/dia.
- *
- * ─── E o erro do banco deixa de ser mistério ───────────────────────────────
- *
- * A rota descartava `upErr` e devolvia só "Falha ao salvar os knobs." — sem o
- * nome do campo que recusou, nem na tela nem no log. Foi essa ausência que
- * transformou um `not null` num diagnóstico de horas. O motivo cru do banco vai
- * em `details`, nunca na `message` traduzida que o operador lê.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -75,13 +34,6 @@ interface Registro {
   sessao: Linha;
 }
 
-/**
- * Dublê do PostgREST que faz o que o banco REAL faz com esta tabela: recusa o
- * upsert que carrega `number_activated_at: null` e, quando a chave está
- * ausente, aplica o `default now()` em linha nova e preserva o valor em linha
- * existente. Sem isso o teste mediria só a forma da carga, e um conserto que
- * mandasse null com outro nome passaria.
- */
 function makeDb(knobsIniciais: Linha | null = null): Registro {
   const registro: Registro = {
     upserts: [],
@@ -359,9 +311,6 @@ describe("A TELA e o texto que ela promete", () => {
       join(process.cwd(), "components/connections/AntiBanSheet.tsx"),
       "utf8",
     );
-    // A promessa "em branco = recém-criado" vale para quem NUNCA declarou a
-    // data. Para quem já declarou, o campo vazio preserva — e a tela precisa
-    // dizer isso, senão ela oferece um apagamento que o código não faz.
     expect(
       /data já salva/i.test(sheet),
       "AntiBanSheet não explica que apagar o campo NÃO apaga a data já salva",

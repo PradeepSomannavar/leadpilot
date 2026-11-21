@@ -4,17 +4,6 @@ import pg from "pg";
 import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 
-/**
- * Fase 4A-1 — consumidor ÚNICO de ai_agent.dispatch_requested.
- *
- * Roda contra o Postgres efêmero do test-db.sh (baseline aplicado — inclui o
- * harness 0050) usando o CÓDIGO REAL do drain do engine. Congela:
- *   1. 1 evento → exatamente 1 job (nem zero, nem dois);
- *   2. re-drenar não duplica (evento done + dedup por source_event_id);
- *   3. o claim CAS do consumidor nativo (dispatchAgents) NÃO consegue pegar um
- *      evento que o engine já consumiu (status != pending) — mecanicamente.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -73,11 +62,6 @@ beforeAll(async () => {
     [MSG, ORG, CONV, SESSION, CONTACT],
   );
 
-  // Agente PUBLICADO para a sessão — premissa que este teste sempre teve
-  // implícita e que o drain agora cobra: sem ninguém que possa atender, ele
-  // pula o turno de propósito, para não pagar LLM com o agente desligado.
-  // Sem esta linha o teste mediria a guarda de custo, não a unicidade do
-  // consumidor, que é o que ele existe para congelar.
   await pool.query(
     `insert into ai_agents (id, organization_id, name, system_prompt)
      values ($1, $2, 'Agente Prova', 'você é um atendente') on conflict (id) do nothing`,

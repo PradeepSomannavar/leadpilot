@@ -1,15 +1,3 @@
-/**
- * A MEMÓRIA DA IA MOSTRA QUANTO PESA (frente F4).
- *
- * A memória vai inteira no prompt de todo agente, e a tela só mostrava
- * caracteres. O peso em tokens sai da MESMA conta do runtime
- * (`renderOrgMemory` sobre os aprendizados ativos e vigentes): aprendizado
- * arquivado ou vencido não entra no prompt, e por isso não pesa. O aviso só
- * informa — nada é bloqueado nem cortado.
- *
- * O limite do aviso é da ORGANIZAÇÃO (decisão do dono, 31/10): 1.500 é o
- * recomendado quando a empresa não escolheu, e quem publica a memória escolhe.
- */
 import * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";

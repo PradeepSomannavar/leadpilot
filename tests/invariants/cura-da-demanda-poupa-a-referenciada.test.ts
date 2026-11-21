@@ -1,29 +1,3 @@
-/**
- * A AUTO-CURA DA 0392 NÃO APAGA A DUPLICATA QUE JÁ É REFERÊNCIA.
- *
- * `atualizacao-nao-reduplica-demanda.test.ts` prova que o `update.sh` para de
- * duplicar e que a duplicata intocada sai. Este arquivo prova o outro limite da
- * cura (arquivo novo porque `tests/invariants/**` é congelado para edição).
- *
- * ## O defeito que ele barra (achado na revisão do PR #1516)
- *
- * A cura julgava "intocada" só pelas colunas da própria demanda. O passo 2 do
- * backfill da 0222 escolhe a vigente pelo maior `aberta_em`; a duplicata tem
- * `cv.created_at` e a 'inbound' tem o `sent_at` do WAHA (segundos, anterior ao
- * insert da conversa) — então a duplicata costuma virar `current_demanda_id`, e
- * o passo 4 carimba `messages.demanda_id` com ela. Apagá-la zera essas
- * referências (`on delete set null`): a próxima entrada abre outra demanda, e o
- * acompanhamento com fronteira nela é cancelado como vencido
- * (`fn_meet_boundary_current`).
- *
- * ## Qual caso guarda o quê
- *
- *   controle: a duplicata SEM referência ainda sai — o bloco extraído cura de
- *     fato (e o `if` que protege o install deixa o `delete` rodar). Sem ele, os
- *     casos seguintes ficariam verdes com a cura inteira desligada.
- *   vigente / mensagem / checkpoint: cada um planta UMA referência, para que
- *     cada `not exists` da cura tenha o seu caso vermelho quando some.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

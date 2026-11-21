@@ -1,39 +1,3 @@
-/**
- * `populacao-do-proximo-nnnn.test.ts` — o NNNN que oito lugares do repo dizem
- * estar livre, medido sobre a POPULAÇÃO da pergunta (#1273).
- *
- * A pergunta é sempre a mesma: **"algum lugar já USA ou RESERVOU este número?"**
- * — e a resposta honesta é sobre a main do PRODUTO (o remoto que aponta para
- * `melgarafael/DeskcommCRM`, com qualquer nome) mais os PRs ABERTOS, inclusive
- * de fork. Oito lugares respondiam sobre recortes menores, e a revisão mediu
- * cada um: a main de um fork em vez da do produto, só branches locais sem os
- * PRs abertos, cabeças já buscadas de PRs FECHADOS, o DISCO em vez da main
- * atual, e uma cópia VELHA da cabeça de um PR.
- *
- * A regra que diverge oito vezes é a assinatura de que ela precisa de UM lugar
- * só: `scripts/migration-populacao.sh`. Este arquivo é a prova de que esse
- * lugar mede a população certa — e, atrás de cada caso, a prova de que o lugar
- * ANTES (que o próprio arquivo nomeia) mediria diferente.
- *
- * ## O que é POPULAÇÃO e o que NÃO é
- *
- *   * entra: a main do produto; `refs/heads` E `refs/remotes` juntas; e o que
- *     o script de CI já soma — os PRs abertos, pela LISTA do `gh`, nunca o
- *     curinga `refs/pull/*` (que persiste depois do PR fechar);
- *   * não entra: a main de um fork (a `origin/main` de quem contribuiu), a
- *     cópia de cabeça em `refs/remotes/<remoto>/pr/<N>` (é cópia, não PR
- *     aberto), o
- *     disco (a árvore de trabalho não é fonte de nada), e a cópia VELHA de uma
- *     cabeça de PR quando a atual é outra.
- *
- * ## Medido, sem rede
- *
- * Cada caso monta um "principal" local e clones descartáveis, como os testes
- * de shell do repo (`tests/shell/*.test.sh`) — nada aqui toca o clone de quem
- * roda. O `gh` é neutralizado por `PATH`: o caminho dos PRs abertos é o do
- * script de CI e é exercitado aqui por CONTRATO (a lista que o `gh` falso
- * devolve), não por rede.
- */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -48,12 +12,6 @@ const URL_PRODUTO = "https://github.com/melgarafael/DeskcommCRM.git";
 /** O repositório do produto, como o `gh` o nomeia (`--repo`). */
 const REPO_PRODUTO = "melgarafael/DeskcommCRM";
 
-/**
- * Onde a biblioteca mora e quem a consome — cada consumidor é um dos oito
- * lugares da #1273, e a lista é escrita aqui para o gate que exige que TODO
- * consumidor exista. Um lugar novo que a consuma e não for listado é
- * encontrado pelo teste de "todo consumidor declara a população", abaixo.
- */
 const CONSUMIDORES = [
   ".agents/skills/deskcomm-contribuir/scripts/pre-voo.sh",
   ".agents/skills/deskcomm-contribuir/scripts/hooks/check-migration-triple.sh",
@@ -98,15 +56,6 @@ function repoComMigration(nnnn: string, ts = "20260901000000"): string {
   return dir;
 }
 
-/**
- * Clone de `origem` (path local) e, com `nomeDoProduto`, um remoto `nome` que
- * aponta para a URL do REPOSITÓRIO PRINCIPAL.
- *
- * A URL é o que decide (e não o nome): o fixture tem de ter a URL do GitHub
- * escrita no config, senão a biblioteca — que faz o certo — não reconhece
- * nenhum remoto como o principal e o caso mede outra coisa. O path local
- * continua no `origin`, para servir de cópia de onde o clone foi feito.
- */
 function clonar(origem: string, nomeDoProduto?: string): string {
   const dir = fs.mkdtempSync(path.join(TMP, "clone-"));
   execFileSync("git", ["clone", "-q", origem, dir], {
@@ -123,11 +72,6 @@ function clonar(origem: string, nomeDoProduto?: string): string {
   return dir;
 }
 
-/**
- * Roda um trecho bash com a biblioteca carregada, no diretório `dir`.
- * Devolve `{ stdout, rc }` — rc importa porque a ausência da main do produto
- * SAI 1, e é assim que o chamador sabe que precisa declarar.
- */
 function bashComBiblioteca(
   dir: string,
   trecho: string,
@@ -223,10 +167,6 @@ describe("a main medida é a do PRODUTO, com qualquer nome de remoto", () => {
   it("um clone cujo remoto se chama `upstream` e aponta para o principal mede a main do principal", () => {
     const principal = repoComMigration("0324");
     const clone = clonar(principal);
-    // O remoto do PRODUTO pelo nome que o mantenedor usa, apontado para o
-    // fixture local para a `upstream/main` EXISTIR de verdade. A URL do produto
-    // vai num remoto próprio: é a URL que `pop_main_do_produto` lê, e o nome
-    // `upstream` sozinho não prova nada (é o ponto do caso do insteadOf).
     git(clone, "remote", "add", "upstream", principal);
     git(
       clone,
@@ -255,9 +195,6 @@ describe("a main medida é a do PRODUTO, com qualquer nome de remoto", () => {
     expect(r.rc, "sem o principal, a função teria de inventar uma main").toBe(1);
     expect(r.stdout.trim()).toBe("");
 
-    // O mesmo estado, mas a ORIGIN é o produto (URL de GitHub, sem rede) — que
-    // é o caso REAL do fork: o `origin` é o principal e o `fork` é o segundo
-    // remoto. Aí a main do produto é `origin/main` e o fork não é confundido.
     const comGitHub = clonar(fork);
     git(
       comGitHub,
@@ -280,9 +217,6 @@ describe("a main medida é a do PRODUTO, com qualquer nome de remoto", () => {
     const fork = repoComMigration("0323");
     const clone = clonar(fork);
     git(clone, "remote", "add", "upstream", fork);
-    // O `insteadOf` faz `git remote get-url fork` devolver a URL DO PRODUTO,
-    // que é o PRODUCTO de quem usasse esse comando: quem mede a main por ele
-    // mede a errada. A biblioteca lê `git config` CRU e não cai nisso.
     git(
       clone,
       "config",
@@ -330,11 +264,6 @@ describe("a população inclui as branches REMOTAS, e deixa de fora as cópias d
   it("NNNN que só existe numa branch REMOTA entra na conta", () => {
     const principal = repoComMigration("0324");
     const clone = clonar(principal);
-    // Uma branch REMOTA que existe sem cópia local nenhuma. (O 0269 do PR
-    // aberto #965 vivia só na CÓPIA `refs/remotes/origin/pr/965`, e essa
-    // continua fora — quem o pega é o `checar`, pela lista de abertos.)
-    // Precisa de um commit próprio, senão a ref resolve para o HEAD e sai da
-    // conta por ser a branch de quem está rodando.
     git(clone, "checkout", "-q", "-b", "colega");
     escrever(clone, "supabase/migrations/20260902000000_0400_do_colega.sql", "select 1;\n");
     commitar(clone, "colega");
@@ -363,10 +292,6 @@ describe("a população inclui as branches REMOTAS, e deixa de fora as cópias d
   });
 
   it("a cópia em refs/remotes/*/pr/N NÃO entra: ela sobrevive ao fechamento do PR", () => {
-    // É a distinção que fecha a porta dos fundos: o script de CI mede os PRs
-    // ABERTOS pela LISTA do gh, e uma cópia de cabeça em refs/remotes não é
-    // "PR aberto" — no clone do mantenedor eram 965 cópias contra 43 PRs
-    // abertos (medido em 19/09/2026). Medi-las devolveria número de PR morto.
     const principal = repoComMigration("0324");
     const clone = clonar(principal);
     // Commit próprio: com a ref no HEAD, a exclusão seria a de "a branch de
@@ -426,9 +351,6 @@ describe("o NNNN sai do nome canônico, e não do slug nem da pasta", () => {
   });
 
   it("a duplicata real continua visível (o `sed` guloso a perdia)", () => {
-    // Os nomes EXATOS da reprodução da issue: o guloso pega o ÚLTIMO `_NNNN_`,
-    // que é o do SLUG, e a duplicata real de 0326 desaparece do `uniq -d`.
-    // Medido nesta máquina, com estes nomes: guloso → vazio, âncora → 0326.
     const nomes =
       "20260902000000_0326_relatorio_2024_anual.sql\n" +
       "20260905000000_0326_outro_2024.sql\n" +
@@ -494,9 +416,6 @@ describe("o que fica de fora é declarado, com o comando que cobre", () => {
 
 describe("a ausência da biblioteca degrada declarado, nunca em silêncio", () => {
   it("sem a biblioteca, o chamador que a carrega com `|| true` mantém a população antiga e DIZ", () => {
-    // É o contrato do `pre-voo.sh` e do hook: sem a biblioteca, o comportamento
-    // é o de antes + uma linha dizendo qual é. Um hook que encolhe o universo
-    // sem dizer é o defeito que a #1273 corrige.
     const dir = fs.mkdtempSync(path.join(TMP, "sem-bib-"));
     git(dir, "init", "-q", "-b", "main");
     // `--allow-empty`: um repo sem arquivo nenhum não tem o que commitar, e o

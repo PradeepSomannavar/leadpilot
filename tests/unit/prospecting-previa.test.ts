@@ -1,16 +1,3 @@
-/**
- * A PRÉVIA GUARDADA (B1): a copy que a tela gerou é gravada no candidato e
- * reusada no envio — mas ela vale só enquanto a MEDIÇÃO que a produziu valer.
- *
- * O teste mora em dois eixos, e os dois são o defeito de amanhã se ficarem de fora:
- *
- *  1. A CHAVE DA AUDITORIA. A prévia precisa saber SOBRE QUAL veredito foi
- *     escrita. Ancorar em "agora" faria a prévia nascer inválida no segundo
- *     seguinte (o timestamp derivado muda a cada leitura) — por isso derivado
- *     ancora na CLASSE, e gravado ancora na MEDIÇÃO (`verificado_em`).
- *  2. O FILTRO DE ORGANIZAÇÃO na gravação. Sem ele, um `update` por id sem
- *     filtro de tenant escreveria na prévia de OUTRA empresa.
- */
 import { describe, expect, it } from "vitest";
 import {
   chaveDaAuditoria,

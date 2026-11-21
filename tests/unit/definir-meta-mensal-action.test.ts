@@ -1,17 +1,3 @@
-/**
- * A ACTION QUE GRAVA A META MENSAL (#3025, fatia 1) — o que o Postgres não vê.
- *
- * A régua de escrita é `manager+` em TODAS as camadas que o PR declara: a porta
- * (`minRole: "manager"` em lib/navigation/catalogo.ts), a página
- * (`ROLE_RANK.manager`), o link do painel (`canCompare`) e a policy da tabela
- * (`fn_role_at_least(..., 'manager')`). Este teste prende a action à MESMA régua:
- * se ela cobrar outro papel, o gerente vê o formulário, preenche e recebe "Só
- * quem administra a empresa pode definir a meta".
- *
- *   1. gerente e admin gravam; atendente e leitor nem chegam ao banco;
- *   2. a organização vem da SESSÃO, nunca do input;
- *   3. gravar de novo o mesmo mês ATUALIZA (sem duplicar) e audita o alvo anterior.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "22222222-2222-4222-8222-222222222222";

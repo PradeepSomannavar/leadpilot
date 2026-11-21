@@ -1,21 +1,3 @@
-/**
- * RASCUNHO ASSISTIDO: ENVIO VETADO NÃO ENCERRA O TURNO.
- *
- * O #1605 fez a prévia assistida parar o loop do modelo no `send_message`, para
- * não gastar a etapa que só "encerrava". A primeira versão parava por
- * `hasToolCall('send_message')`, que no `ai` 7 olha se o último passo CHAMOU a
- * tool, não o resultado. Na prévia, um envio vetado pela cadeia before_send
- * volta ao modelo como `{ ok: false }`, sem candidato (`preview.ts`), e o turno
- * real trata esse 1º veto como ensino: o modelo reescreve. Parando ali, o
- * rascunho saía vazio (status `failed`).
- *
- * Aqui o 1º envio vaza `crm_list_leads` (veto `internal_vocabulary_leak`) e o 2º
- * é válido: o rascunho tem de sair `pending` com o 2º corpo. Com a parada por
- * "chamou send_message" este caso sai `failed` e com corpo vazio.
- *
- * Arquivo próprio, e não mais um caso em `autonomia-preview-core.test.ts`, porque
- * `tests/invariants/**` é congelado para edição (loop/hooks/freeze-invariants.sh).
- */
 import pg from "pg";
 import { createClient } from "@supabase/supabase-js";
 import { beforeAll, afterAll, it, expect } from "vitest";

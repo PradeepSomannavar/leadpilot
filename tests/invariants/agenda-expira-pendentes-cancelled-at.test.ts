@@ -1,10 +1,3 @@
-/**
- * O cron que expira pedidos pendentes não pode dar 500 contra a constraint real.
- *
- * Regressão: o UPDATE gravava `status='cancelled'` sem `cancelled_at`, e
- * `calendar_appointments_cancelamento_coerente` recusava — a rodada inteira falhava
- * e os pendentes ficavam segurando o horário para sempre.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

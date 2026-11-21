@@ -1,19 +1,3 @@
-/**
- * DOIS DRENOS NA MESMA LINHA NÃO RODAM O MESMO HANDLER DUAS VEZES.
- *
- * A intercalação que o revisor do PR #2337 reproduziu:
- *
- *   1. o laço do worker LÊ o lote (com o `consumed_by` daquele instante);
- *   2. o webhook roda o dreno escopado: reclama a mesma linha, roda o
- *      gatilho-retorno e a devolve a `pending` com o `consumed_by` acrescido;
- *   3. o worker faz o claim — passa, porque a linha está `pending` de novo;
- *   4. o despacho filtrava pelo `consumed_by` da leitura do passo 1 e rodava o
- *      gatilho outra vez: a mensagem proativa do "cliente voltou" saía em dobro.
- *
- * Drain e dispatcher REAIS; só o banco é uma tabela em memória que aplica os
- * filtros do PostgREST que o dreno usa. O mesmo vale para dois escopados
- * concorrentes (duas mensagens da mesma organização ao mesmo tempo).
- */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ env: {} }));
@@ -36,11 +20,6 @@ function filtroOr(expr: string): Filtro {
     });
 }
 
-/**
- * Fachada PostgREST sobre `tabelas`. `antesDoClaim` roda uma vez, logo antes do
- * primeiro claim (`update status=processing`) desta fachada — é onde o outro
- * dreno se intromete.
- */
 function banco(tabelas: Record<string, Linha[]>, antesDoClaim?: () => Promise<unknown>) {
   let intromissao = antesDoClaim;
   function from(tabela: string) {

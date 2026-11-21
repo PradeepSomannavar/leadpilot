@@ -1,34 +1,3 @@
-/**
- * UM NOME SÓ PARA O CARD: "NEGÓCIO" (#3811).
- *
- * ─── O defeito que este arquivo prende ─────────────────────────────────────
- *
- * O MESMO objeto tinha dois nomes na tela. O aviso de duplicidade do diálogo já
- * dizia "negócio" ("Este contato já tem um negócio aberto neste funil"), e os
- * comentários do próprio `NewLeadDialog` também — mas o diálogo de criação se
- * chamava "Novo Lead", o toast dizia "Lead criado", o botão "Criar lead" e o
- * quadro vazio "Nenhum lead nesta pipeline ainda.". Quem opera o funil lia
- * "lead" onde o produto já falava "negócio", e "pipeline" onde o menu já diz
- * "Funis".
- *
- * A issue pede UM nome, e a decisão de produto (no PR #3820) é a palavra que
- * o produto já fala em mais de cem textos: **Negócio**. "Lead" continua
- * valendo só para a PESSOA entrando (contato novo) — nada aqui renomeia
- * tabela, coluna, rota, tipo TS, `data-testid` nem chave de i18n existente.
- *
- * ─── O que este arquivo prova, e COMO ──────────────────────────────────────
- *
- *  1. o texto EXIBIDO pelo diálogo, pelo botão, pelo toast, pelo card e pelo
- *     quadro vazio sai como "negócio" — lido por RENDER (Testing Library),
- *     não por grep no arquivo;
- *  2. o texto vem da FONTE ÚNICA (`lib/i18n/dicionario.ts`): o mesmo diálogo
- *     renderizado em espanhol mostra "Nuevo negocio". Se alguém voltar a
- *     escrever o texto em duro no JSX, o português continua verde e é esta
- *     asserção que fica vermelha;
- *  3. nenhum texto PT do funil diz "pipeline" — o nome é "funil";
- *  4. a lista `TEXTOS_DO_CARD` congela o vocabulário: cada frase é chave do
- *     dicionário, tem espanhol e diz "negócio".
- */
 import { DragDropContext, Droppable } from "@hello-pangea/dnd";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -66,9 +35,6 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: () 
 vi.mock("@/hooks/kanban/useAssignableAgents", () => ({ useAssignableAgents: () => ({ data: [] }) }));
 vi.mock("@/hooks/leads/useAtRiskLeads", () => ({ useAtRiskLeads: () => ({ data: null }) }));
 vi.mock("@/hooks/leads/useReactivations", () => ({ useReactivations: () => ({ data: [] }) }));
-// Os diálogos do menu de ações não fazem parte desta medida (o que se lê aqui é
-// o RÓTULO do card e do menu): dublados, não arrastam rota, org e moeda para o
-// caso — o mesmo recorte de `KanbanCard.densidade.test.tsx`.
 vi.mock("@/components/kanban/EditLeadDialog", () => ({ EditLeadDialog: () => null }));
 vi.mock("@/components/kanban/LoseLeadDialog", () => ({ LoseLeadDialog: () => null }));
 vi.mock("@/components/kanban/MoveToOtherPipelineDialog", () => ({
@@ -127,13 +93,6 @@ const LEAD = {
   tarefas: [],
 } as unknown as Lead;
 
-/**
- * O vocabulário do card, frase por frase — é ele que a issue congela.
- *
- * A chave é o texto em português, como em todo o produto: o valor do dicionário
- * é a MESMA frase, então `traduzir(k, "pt-BR") === k` e a tela nunca escreve
- * uma frase que não esteja na fonte única.
- */
 const TEXTOS_DO_CARD = [
   "New deal",
   "Open a deal for a contact in this pipeline.",

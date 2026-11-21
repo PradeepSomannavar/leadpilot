@@ -57,11 +57,6 @@ const DESLIGADO: AvisoDeVazioDeCasos = {
 };
 
 describe("Casos — a tela vazia explica por que está vazia", () => {
-  /**
-   * RED do defeito #3975: com a chave desligada, a tela dizia apenas "Nenhum
-   * caso aberto / Quando a IA precisar de você, aparece aqui." — indistinguível
-   * de "a chave está ligada e ninguém pediu nada ainda".
-   */
   it("chave desligada: nomeia a opção, diz o motivo e leva ao cartão do agente", () => {
     filaVazia();
     render(wrap(<CaseList aviso={DESLIGADO} />));

@@ -1,14 +1,3 @@
-/**
- * O marcador de hidratação do campo de logo é CONTRATO com o e2e.
- *
- * `tests/e2e/marca-logo.spec.ts` espera `[data-campo-de-logo][data-hidratado]`
- * antes de `setInputFiles`, porque `setInputFiles` só exige o elemento anexado
- * — e o input existe no HTML do SSR antes de o React atar o `onChange`. Arquivo
- * posto nessa janela não dispara requisição nenhuma.
- *
- * Sem este teste, o atributo sumiria num refactor e o e2e voltaria a ser
- * instável com um sintoma que não fala do defeito ("esperei 15s por um toast").
- */
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

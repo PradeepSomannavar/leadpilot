@@ -1,18 +1,9 @@
-/**
- * O publish-image.yml cancela a rodada superada em pull_request E no push da
- * `main` (o `latest` superado é sobrescrito minutos depois), mas NUNCA a de uma
- * tag — é ela que publica a versão e promove `stable`. Aqui a expressão do
- * workflow é AVALIADA nos quatro eventos, não só lida.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
 const YML = readFileSync(".github/workflows/publish-image.yml", "utf-8");
 
-// O `concurrency:` mora no job (ver o cabeçalho do ci.yml). Os três jobs de
-// build usam a mesma condição — concorrencia-so-nos-jobs-pesados.test.ts cobra
-// isso —, então basta avaliar a do build-and-push.
 function campo(chave: "group" | "cancel-in-progress"): string {
   const inicio = YML.indexOf("\n  build-and-push:\n");
   const bloco = YML.slice(inicio, YML.indexOf("\n    steps:", inicio));
@@ -32,10 +23,6 @@ type Contexto = {
   head?: string;
 };
 
-// Tradutor mínimo das expressões do Actions usadas aqui (==, !=, ||, &&,
-// strings entre aspas simples, `format`). Qualquer outro token faz `new
-// Function` falhar e o teste reprovar — melhor que avaliar errado em silêncio.
-// `run_attempt` é string no Actions ('1', '2'…), e é assim que entra aqui.
 function avaliar(expr: string, c: Contexto): unknown {
   const js = expr
     .replace(/github\.event\.pull_request\.number/g, "c.pr")
@@ -90,10 +77,6 @@ describe("publish-image: cancela só o que se supera", () => {
     expect(g({ ...EVENTOS.main, arquitetura: "arm64" })).not.toBe(g(EVENTOS.main));
   });
 
-  // Reentrada — aprovação de `action_required` ou rerun, ambas tentativa ≥ 2 —
-  // vai para o grupo do SEU head e não cancela o head atual de outro commit.
-  // Medido em 22/09/2026: a aprovação do run velho do #1446 cancelou o
-  // `verify-parte` do head novo. A razão inteira está no cabeçalho do ci.yml.
   it("reentrada num PR fica no grupo do seu head; a primeira tentativa, no do PR", () => {
     const g = (c: Contexto) => interpolar(grupo, c);
     const novo = { ...EVENTOS.pr, head: "096b49930aaa" };

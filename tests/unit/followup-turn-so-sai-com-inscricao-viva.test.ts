@@ -1,32 +1,3 @@
-/**
- * O TURNO DE FLUXO SÓ SAI COM A INSCRIÇÃO VIVA.
- *
- * ## O defeito (a parte não medida da #1913)
- *
- * Apagar um fluxo pela rota (`DELETE /api/v1/ai/followups/flows/:id`) apaga a
- * inscrição (`followup_enrollments`), mas NÃO toca no turno já enfileirado
- * (`job_queue`, `kind='followup_turn'`; e o `cron_jobs` do adiamento para a
- * janela de envio, que materializa outro turno depois). O worker então reclamava
- * o turno e o caminho de envio NÃO consultava a inscrição antes do efeito: o
- * `completeTurnForEnrollment` a consulta DEPOIS do envio e, sem inscrição,
- * devolve cedo — a mensagem do fluxo apagado já teria saído, calada, com o job
- * terminando `done`.
- *
- * O caminho inline (`enviarTextoFixoPendente`, cron sem agent-worker) já
- * descarta o turno quando a inscrição sumiu/foi cancelada/está em outro nó —
- * é a MESMA régua que este arquivo cobra do worker.
- *
- * ## O que este arquivo prende
- *
- * - inscrição apagada, cancelada/pausada ou em outro nó ⇒ o turno termina SEM
- *   tocar a cadeia de envio e SEM completar o enrollment;
- * - controle: inscrição viva no MESMO nó ⇒ o envio acontece e o turno completa.
- *
- * ## O que NÃO prova
- *
- * Nada com Postgres real: a checagem é do handler, e o dublê de pool só modela
- * as linhas que o Postgres devolveria em cada cenário.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
@@ -106,10 +77,6 @@ interface Cenario {
   inscricao: { current_node_id: string; status: string } | null;
 }
 
-/**
- * Os INSERTs em `followup_enrollment_events` que o handler fez — é o rastro
- * que o #2262 cobra (a retomada só reenfileira se ele existir).
- */
 let inserts: Array<{ sql: string; params: unknown[] }> = [];
 
 function fakePool(c: Cenario) {
@@ -224,24 +191,6 @@ describe("o turno de fluxo diante da inscrição que não está mais viva", () =
   });
 });
 
-/**
- * #2262 — O DESCARTE DURANTE A PAUSA DEIXA RASTRO.
- *
- * A pausa (`paused_handoff` do handoff humano, `paused_manual` da intervenção)
- * tira a inscrição de circulação, mas ela segue VIVA no MESMO nó e tem quem a
- * retome. O turno que roda durante a pausa cai no mesmo guard da #1913 — e,
- * antes desta mudança, saía sem gravar nada: o último evento da estadia seguia
- * sendo o `turn_enqueued` daquele job.
- *
- * A retomada (`ai.handoff_resolved` em `lib/followup/reactivity.ts`) então
- * reavalia o nó e o motor lê `actionEnqueued = waitElapsed &&
- * !turnoDaAcaoDescartado(...)` como "turno ainda em voo": só recheca, não
- * enfileira, e a sequência fica parada até o dead-man marcá-la `dead` com
- * `action_turn_never_completed`.
- *
- * O outro lado da mesma moeda (a retomada de fato reenfileira com este rastro)
- * é medido em `tests/unit/turno-descartado-na-pausa-reenfileira-2262.test.ts`.
- */
 describe("#2262 — descarte durante a PAUSA grava turn_discarded; os demais desfechos continuam em silêncio", () => {
   const PARAMS_ESPERADOS = [
     ORG,

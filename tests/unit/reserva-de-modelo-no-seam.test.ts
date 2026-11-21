@@ -1,11 +1,3 @@
-/**
- * A reserva de modelo passando pelo `runModelCall` de verdade (#4600).
- *
- * Os testes da política (`reserva-de-modelo-configuravel.test.ts`) provam a
- * decisão. Este prova o seam: o principal falha por cota, a reserva assume com
- * o provedor, o modelo e o endereço DELA, e a reserva respeita a lista de
- * modelos que a empresa liberou.
- */
 import { describe, expect, it, vi } from "vitest";
 import { APICallError } from "ai";
 

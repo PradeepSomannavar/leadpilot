@@ -1,26 +1,3 @@
-/**
- * ASSUMIR A CONVERSA É UMA REGRA SÓ — e o encaminhamento também a cumpre.
- *
- * ─── O que este teste protege ───────────────────────────────────────────────
- *
- * Quando a empresa liga "a conversa fica com quem atendeu"
- * (`settings.routing.conversation_stays_with_attendant`), responder pelo Inbox
- * assume a conversa livre. O encaminhamento é resposta pelo MESMO caminho de
- * envio, e antes deste conserto ele NÃO assumia: quem encaminhava respondia ao
- * cliente e a conversa continuava livre para outro atendente — a mesma resposta
- * tendo dois desfechos diferentes conforme o botão.
- *
- * A regra virou `assumirConversaAposEnvio` (helper único) e aqui se prova as
- * duas metades:
- *
- *   (a) a REGRA: quem assume (sessão + humano + linha que não falhou) e quem
- *       NÃO assume (token, IA, `failed`, regra desligada);
- *   (b) o CHAMADOR do encaminhamento: depois de encaminhar, o claim condicional
- *       foi pedido para a conversa de DESTINO.
- *
- * A sabotagem que (b) pega: tirar a chamada do helper de
- * `lib/inbox/encaminhar-mensagem.ts` deixa (b) VERMELHO — e nada mais.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

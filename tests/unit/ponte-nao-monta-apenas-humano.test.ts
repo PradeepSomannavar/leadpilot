@@ -1,20 +1,3 @@
-/**
- * A capacidade marcada como operada por PESSOA não chega ao turno do agente.
- *
- * Achado com IA real (W1): `crm_create_stage` aparecia no painel de uso como
- * "1 tentativa, 1 falha". A capacidade estava corretamente marcada
- * `apenasHumano: true` no catálogo, mas a ponte montava a tool assim mesmo — o
- * dono ligava na tela, o modelo GASTAVA uma chamada, e só então o servidor
- * recusava por papel.
- *
- * Duas coisas erradas nisso: o modelo aprendia o limite ERRANDO (em vez de
- * simplesmente não ter a ferramenta), e o painel registrava falha onde não havia
- * defeito nenhum — poluindo justamente o número que o dono usa para decidir o
- * que desligar.
- *
- * A marca era declaração sem efeito: existia no catálogo e não era aplicada no
- * runtime. Este teste guarda o efeito, não a marca.
- */
 import { describe, expect, it } from "vitest";
 
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
@@ -46,12 +29,6 @@ function contexto() {
 
 describe("a ponte do turno respeita `apenasHumano`", () => {
   const apenasHumano = TOOL_CATALOG.filter((t) => t.apenasHumano).map((t) => t.name);
-  // Capacidade de MÓDULO opcional (ADR-0002) some do turno quando o módulo não
-  // está instalado — `contexto()` abaixo não passa `modulosLigados`, então
-  // `deModuloDesligado` trata todo `modulo:` como desligado, de propósito
-  // (mesma regra de `deModuloDesligado`/`pickToolsFromMcp`). Contar isso à
-  // parte, e não estufar o "-3" fixo, é o que mantém este teste medindo o
-  // filtro cego que ele foi escrito para pegar, e não a soma dos dois efeitos.
   const semModulo = TOOL_CATALOG.filter((t) => t.modulo).length;
 
   it("existe ao menos uma capacidade marcada (guarda de vacuidade)", () => {
@@ -86,12 +63,6 @@ describe("a ponte do turno respeita `apenasHumano`", () => {
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
     });
-    // Controle positivo: se o filtro derrubasse tudo, o teste acima passaria
-    // vacuamente e o agente ficaria sem ferramenta nenhuma. A folga conta as
-    // exclusões deliberadas que este teste monta: o handoff (toggle desligado
-    // aqui), o rascunho e o preparo da proposta (fora pela chave da versão e
-    // pela capacidade, as duas desligadas aqui), e as de módulo opcional, que
-    // nenhum módulo ligado aqui oferece.
     expect(Object.keys(montadas).length).toBeGreaterThan(
       allTools.length - apenasHumano.length - semModulo - 4,
     );

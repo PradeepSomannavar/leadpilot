@@ -5,16 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TarefasDaDemanda } from "@/components/inbox/TarefasDaDemanda";
 import type { Tarefa } from "@/lib/tarefas/tipos";
 
-/**
- * A TAREFA CRIADA DE DENTRO DA CONVERSA (#2818).
- *
- * O que este arquivo prende é o VÍNCULO e a porta: a seção consulta as tarefas
- * da DEMANDA vigente (não do contato), e a tarefa criada aqui sai presa à
- * demanda, ao contato e ao negócio ativo — sem sair da tela e sem nota de
- * texto. A ausência que o teste também cobra: sem demanda vigente, a seção não
- * desenha nada (é o caso da conversa sem atendimento aberto).
- */
-
 const EU = "u-eu";
 const DEMANDA = "d-1";
 
@@ -138,10 +128,6 @@ describe("TarefasDaDemanda — a seção do inbox", () => {
   });
 
   it("⭐ o divisor é da seção: viaja com ela e não sobra traço quando ela não existe", () => {
-    // O painel desenha demanda | tarefas | memória e separa os blocos com um
-    // traço. O traço DESTA seção mora aqui dentro, então nasce com ela e some
-    // com ela: sem demanda e sem contato não há seção, e não pode sobrar o
-    // traço órfão colado no do bloco seguinte.
     const comDemanda = render(<TarefasDaDemanda demandaId={DEMANDA} contactId="c-1" podeEditar />);
     expect(comDemanda.container.firstElementChild?.getAttribute("data-orientation")).toBe("horizontal");
     comDemanda.unmount();

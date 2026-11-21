@@ -1,10 +1,3 @@
-/**
- * O AGENDADOR NÃO DISPARA FOLLOW-UP DE ORGANIZAÇÃO PARADA.
- *
- * O cron vencido da org suspensa/redigida/arquivada avança sem enfileirar job,
- * e o one-shot se encerra. Reativar não devolve o que venceu parado: a
- * reativação é sem rajada (spec §1.3).
- */
 import { describe, expect, it, vi } from 'vitest';
 import type pg from 'pg';
 

@@ -1,20 +1,3 @@
-/**
- * W2-LINGUAGEM — a tela do construtor de follow-up não fala mais em código.
- *
- * A afirmação é dura de propósito: percorrendo o painel de configuração de
- * TODOS os tipos de nó, **nenhum valor de wire aparece no texto renderizado** e
- * **nenhum campo de texto contém um UUID**.
- *
- * A lista do que é proibido NÃO está escrita aqui. Ela é derivada do schema em
- * `tests/support/enums-do-grafo.ts` — a mesma derivação que o invariante de
- * tradução usa. Uma lista escrita à mão envelheceria calada: o `branching` do
- * contrato v2 entrou sem ninguém notar exatamente assim, e foi o que motivou a
- * derivação.
- *
- * Protocolo desta missão (`fv-briefings/PROTOCOLO-E2E.md`): NÃO rodar o seed
- * (ele rotaciona o TOTP do admin e derruba o run alheio), copiar as credenciais
- * do maestro, porta 3105, e 60s de prazo porque a máquina roda saturada.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -50,11 +33,6 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
   await page.waitForURL(/\/app\//, { timeout: PRAZO_SOB_CARGA });
 }
 
-/**
- * Palavra inteira e sem acento-surpresa. Sem a fronteira, `eq` casaria dentro
- * de "Esqueça" e o teste viraria um gerador de vermelho falso — que é como se
- * desliga um gate.
- */
 function apareceComoPalavra(texto: string, valor: string): boolean {
   return new RegExp(`(^|[^\\p{L}\\p{N}_])${valor}([^\\p{L}\\p{N}_]|$)`, "iu").test(texto);
 }
@@ -72,13 +50,6 @@ async function oQuePainelMostra(painel: Locator): Promise<{ texto: string; valor
 
 test.describe("construtor de follow-up — a tela não fala em código (W2-LINGUAGEM)", () => {
   test.use({ viewport: { width: 1600, height: 900 } });
-  /**
-   * O teto do teste precisa caber as esperas de 60s do protocolo, senão elas
-   * são decorativas: medido, a 1ª tentativa morreu em `Test timeout of
-   * 30000ms` (o default do `playwright.config.ts`) com o POST de criação AINDA
-   * EM VOO — botão em "Criando…", desabilitado. Não era o app travando, era o
-   * teste desistindo antes: só o login leva ~15s nesta máquina.
-   */
   test.describe.configure({ timeout: 240_000 });
 
   test("nenhum valor de wire e nenhum UUID aparecem no painel de nenhum tipo de nó", async ({ page }) => {
@@ -95,17 +66,6 @@ test.describe("construtor de follow-up — a tela não fala em código (W2-LINGU
 
     await login(page, c.users.manager!.email, c.password);
 
-    // ⚠️ UM MODELO DE MENSAGEM ANTES DE TUDO, e isso conserta um teste que
-    // media o ambiente. Sem NENHUM modelo na conta, `SeletorDeModelo` renderiza
-    // uma frase honesta ("Você ainda não tem modelos…") em vez do `<Select>` —
-    // e aí `#action-fallback` não existe. Localmente passava porque o banco
-    // tinha modelos deixados por outra spec; no CI, banco fresco, caía. Passar
-    // onde o dado por acaso existe é o mesmo defeito que já tirou
-    // `prova-painel-provedores` do CI uma vez.
-    //
-    // Criado ANTES de abrir o construtor de propósito: fazê-lo depois exigiria
-    // um `reload`, e o custo dele estourou o teto de 240s desta spec, que já
-    // abre seis painéis e tira seis capturas.
     const criaModelo = await page.request.post("/api/v1/message-templates", {
       data: { title: `E2E Linguagem ${Date.now()}`, body: "Hi {{nome}}, how are you?" },
     });

@@ -1,15 +1,3 @@
-/**
- * Teste unitário da receita `woocommerce-produtos` SEM MySQL de verdade.
- *
- * Prova que o SQL montado pela receita:
- *  - filtra `post_type = 'product'` e `post_status = 'publish'` (rascunho nunca entra),
- *  - compara preço com `CAST(... AS DECIMAL(10,2))` (texto → número, jamais concatenação),
- *  - valida o prefixo com regex e nunca cola valor cru no SQL.
- *
- * Estes são exatamente os defeitos que o CI mediu em `tests/mysql/receita-woocommerce.test.ts`
- * (job `mysql-integracao`, que não roda aqui). Se alguém remover o filtro de `post_status`
- * ou a comparação por preço, este teste fica vermelho antes de chegar ao CI.
- */
 import { describe, expect, it } from "vitest";
 
 import { RECEITA_WOOCOMMERCE_PRODUTOS } from "./woocommerce";
@@ -51,9 +39,6 @@ describe("receita woocommerce-produtos (unit, sem MySQL)", () => {
     expect(sql).not.toContain("instock");
     expect(sql).not.toContain("publish");
     expect(sql).not.toContain("product");
-    // Todo valor virou um placeholder `?`. A ordem dos valores espelha a ordem
-    // dos `?` no texto: primeiro o termo (coluna `termo` no SELECT), depois as
-    // quatro meta_key dos JOINs, depois as cláusulas do WHERE e por fim o LIMIT.
     expect(sql.split("?").length - 1).toBe(valores.length);
     expect(valores).toEqual([
       "camisa", // a coluna `termo`
@@ -73,13 +58,6 @@ describe("receita woocommerce-produtos (unit, sem MySQL)", () => {
     ]);
   });
 
-  /**
-   * Teste obrigatório do R-A: renderiza o SQL substituindo cada `?`, em
-   * sequência, pelo valor correspondente de `valores`. Se a ordem dos valores
-   * não casar com a ordem dos `?` no texto, a junção `mp.meta_key = ?`
-   * receberia `"product"` em vez de `"_price"` e a consulta nunca devolvesse
-   * nada (defeito real medido no CI).
-   */
   it("placeholders estão alinhados com os valores na ordem do texto (R-A)", () => {
     const { sql, valores } = RECEITA_WOOCOMMERCE_PRODUTOS.montar(
       fixos,

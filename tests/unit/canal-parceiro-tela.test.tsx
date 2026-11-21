@@ -1,20 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A tela de conectar um número por provedor parceiro.
- *
- * ─── O defeito que estes casos existem para impedir ─────────────────────────
- *
- * Conectar são DUAS pontas: a chave (nós falamos com o provedor) e o webhook (o
- * provedor fala conosco). Quem faz só a primeira **envia e nunca recebe** — e o
- * defeito aparece horas depois, como "o cliente respondeu e não chegou", sem
- * nada na tela dizendo por quê.
- *
- * Por isso o segundo passo é obrigatório na interface, e por isso metade dos
- * casos prova que ele APARECE com o que precisa ser copiado.
- */
-
 const getMock = vi.fn();
 const postMock = vi.fn();
 vi.mock("@/lib/api/client", () => ({
@@ -100,11 +86,6 @@ describe("estado inicial", () => {
     getMock.mockResolvedValue(conectado);
     render(<CanalParceiroClient />);
     const campo = await screen.findByLabelText(/API key/);
-    // O campo existe no PRIMEIRO render, antes de a leitura do estado voltar —
-    // e é só depois dela que o placeholder passa a dizer "gravada". Afirmar
-    // isso na linha seguinte ao `findByLabelText` é uma corrida: ela é ganha
-    // quase sempre, e perdida quando a máquina está carregada (medido: duas
-    // rodadas da suíte inteira, mesma árvore, desfechos diferentes).
     await waitFor(() =>
       expect(campo).toHaveAttribute("placeholder", "saved — fill in to replace it"),
     );

@@ -1,15 +1,3 @@
-/**
- * `GET /api/v1/messages/{id}/media?formato=aac` — F2 da ADR-0006.
- *
- * O Safari do iPhone (antes do 18.4) não toca ogg/opus, que é o formato de
- * toda nota de voz do WhatsApp. A rota converte NA HORA para AAC em MP4 e
- * devolve os bytes `no-store`; o aparelho toca em memória. Nada é guardado.
- *
- * O que estes casos prendem: validação depois da autorização, o teto por
- * pessoa (com os cabeçalhos que o cliente lê), só áudio convertível, o filtro
- * de organização na leitura, e que a falha do ffmpeg vira 502 com código
- * próprio — nunca um 200 com o ogg mudo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RateLimitResult } from "@/lib/ai/dispatcher/rate-limit";

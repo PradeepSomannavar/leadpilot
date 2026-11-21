@@ -1,9 +1,3 @@
-/**
- * Seguimento do #3056 — o passo de modelo cujo id não está em nenhuma lista da
- * conta (importado de outra conta, ou modelo apagado) mostrava o seletor EM
- * BRANCO. Agora mostra o placeholder e um aviso. Sem react-query nem rede: os
- * dois hooks de lista são trocados por teste.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

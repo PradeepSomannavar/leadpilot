@@ -3,12 +3,6 @@
 // Multipart real (File/FormData) precisa do realm do Node: o jsdom (default do projeto)
 // tem File/FormData próprios que o NextRequest não sabe ler — mesmo achado de
 // `app/api/v1/products/import/route.test.ts`.
-/**
- * Importar planilha de prospecção: só sessão de administrador, organização vinda da
- * autenticação (nunca do formulário), 422 com motivo para arquivo/campo ruim, audit sem o
- * nome do arquivo. O `requireRole` simulado decide pelo PAPEL que a rota pede — se a rota
- * deixasse de pedir `admin`, o caso do administrador falharia.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 
@@ -344,12 +338,6 @@ describe("POST /api/v1/prospecting/importar", () => {
   });
 });
 
-/**
- * A PRÉVIA — `previa=true` no mesmo formulário. Ela existe porque a planilha do operador não é
- * uma lista limpa: ele precisa ver, ANTES de criar campanha, quantas linhas entram e por que
- * cada uma das outras fica de fora. O contrato é este: conferir não escreve, não audita e não
- * cria campanha.
- */
 describe("POST /api/v1/prospecting/importar — prévia", () => {
   it("previa=true confere e devolve as contagens SEM importar nem auditar", async () => {
     const res = await POST(await post(formulario({ extras: { previa: "true" } })));

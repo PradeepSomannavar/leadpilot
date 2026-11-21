@@ -14,11 +14,6 @@ function csvLatin1(texto: string): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
-/**
- * Um .xlsx de verdade é um zip de XMLs. Este monta o mínimo que o leitor abre: o `workbook.xml`
- * (a ordem das abas), o `workbook.xml.rels` (a que arquivo cada aba aponta) e a aba com as
- * células. `compartilhados` vira o `sharedStrings.xml`, que é como o Excel grava texto.
- */
 function xlsx(opcoes: {
   abas: { nome: string; arquivo: string }[];
   celulas: (compartilhados: string[]) => string;
@@ -86,11 +81,6 @@ describe("parseImportFile — formato", () => {
   });
 });
 
-/**
- * OS DOIS SEPARADORES. A lista do operador vem do Excel em português (`;`) ou de uma exportação
- * de fora (`,`), com o mesmo cabeçalho — e é o mesmo arquivo depois. Um separador só na mesa
- * (o `;`) faz metade das listas chegarem como uma coluna única e o operador culpar a planilha.
- */
 describe("parseImportFile — CSV com os dois separadores", () => {
   it("ponto e vírgula (Excel em português), com acento em UTF-8", async () => {
     const r = await parseImportFile(
@@ -141,12 +131,6 @@ describe("parseImportFile — CSV com os dois separadores", () => {
   });
 });
 
-/**
- * O XLSX. O caminho real do operador é "salvei do Excel": nenhuma exportação entrega CSV, e o
- * leitor aqui é um zip de XML — o que se prova é que a PRIMEIRA aba (na ordem das abas, que não
- * é o nome do arquivo) vira cabeçalho + linhas, com texto compartilhado, célula vazia no meio e
- * telefone gravado como NÚMERO (o Excel converte 11999990000 em número sem avisar).
- */
 describe("parseImportFile — XLSX", () => {
   it("preserva a posição de linhas esparsas sem contar as lacunas no teto", async () => {
     const r = await parseImportFile(

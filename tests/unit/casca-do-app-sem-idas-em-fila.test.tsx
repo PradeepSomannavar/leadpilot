@@ -1,22 +1,3 @@
-/**
- * A CASCA DO `/app` NÃO PÕE EM FILA LEITURAS QUE NÃO DEPENDEM UMA DA OUTRA.
- *
- * Toda tela de `/app` passa por `loadAuthUser`, pela política de MFA e pelo
- * `AppLayout` antes de desenhar qualquer coisa, e cada leitura ao Supabase ali
- * custa uma ida e volta pela rede (medido numa VPS em Frankfurt com o Supabase na
- * Irlanda: 100–250 ms cada). Três delas esperavam a anterior sem precisar do
- * resultado dela:
- *
- *  - `fn_support_context` esperava `platform_admins` + `user_organizations`;
- *  - na política de MFA, `organizations` esperava `platform_admins`;
- *  - no layout, o tema de extensão esperava o lote inteiro das cinco consultas.
- *
- * Cada caso aqui SEGURA a primeira leitura (uma promessa que só resolve quando o
- * teste manda) e pergunta se a segunda já foi disparada enquanto a primeira
- * espera. Em fila, ela não foi — e o caso fica vermelho. A medida é de
- * comportamento, não de texto-fonte: sobrevive a qualquer reescrita que mantenha
- * as leituras concorrentes.
- */
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -65,10 +46,6 @@ async function escoar() {
   await new Promise((r) => setTimeout(r, 0));
 }
 
-/**
- * Um cliente PostgREST de mentira: registra cada tabela pedida e devolve uma
- * consulta encadeável. As tabelas em `seguradas` só respondem depois do portão.
- */
 function clienteFalso(opcoes: {
   pedidos: string[];
   seguradas: string[];

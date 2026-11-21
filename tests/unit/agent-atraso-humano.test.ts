@@ -25,9 +25,6 @@ function logDeTeste(): Logger & { linhas: Array<{ nivel: string; msg: string }> 
 
 describe("calcularAtrasoHumano", () => {
   it("resposta de duas palavras espera o PISO, não uma eternidade", () => {
-    // O defeito que este módulo conserta é o oposto (resposta instantânea), mas
-    // a correção não pode criar o defeito simétrico: "Oi, tudo bem?" com 8s de
-    // espera lê como travamento, não como humano.
     expect(calcularAtrasoHumano("Oi, tudo bem?")).toBe(ATRASO_MINIMO_MS);
   });
 
@@ -125,9 +122,6 @@ describe("esperarComoHumano", () => {
   });
 
   it("presença que FALHA não derruba o envio nem encurta a espera", async () => {
-    // "digitando" é decoração; a mensagem é o produto. Um WAHA fora do ar, uma
-    // sessão que não está WORKING ou um engine que não implementa presença não
-    // podem virar mensagem não entregue.
     const texto = "Claro! Vou conferir a agenda do sítio para essa data.";
     const sleep = vi.fn(async () => undefined);
     const log = logDeTeste();
@@ -185,10 +179,6 @@ describe("acenderDigitando — presença no início do turno", () => {
   });
 });
 
-/**
- * Timers de mentira: o teste avança o relógio na mão e dispara o tick, sem
- * esperar 10s de verdade e sem depender do agendador do Node.
- */
 function relogioDeTeste() {
   let agora = 0;
   let tick: (() => void) | null = null;

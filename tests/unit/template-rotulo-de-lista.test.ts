@@ -1,29 +1,3 @@
-/**
- * `{{campo}}` DE LISTA SAI COM O RÓTULO DA OPÇÃO (#3605).
- *
- * O defeito medido na 1.94: o card de um campo `searchable_select` guarda o
- * `value` canônico da opção (`paris-franca`), e o render do template devolvia
- * esse valor CRU — o cliente recebia "Sua viagem para paris-franca está
- * chegando". O texto de reserva (`{{destino|"a definir"}}`) não cobre isto: ele
- * só entra quando o valor está VAZIO.
- *
- * A régua que estes casos trancam, uma linha cada:
- *
- *   - lista simples → rótulo da opção;
- *   - múltipla escolha → rótulos unidos por ", " (o separador que o domínio já
- *     usa em `valorLegivel`, lib/leads/compras-do-contato.ts:88);
- *   - valor sem opção correspondente (opção removida da lista depois de
- *     gravada) → o VALOR, nunca vazio: apagar o dado é pior que mostrar o
- *     código;
- *   - campo que não é lista → byte a byte igual;
- *   - vazio → a reserva de sempre;
- *   - contexto sem as definições → o valor, como antes (nada quebra).
- *
- * O último bloco é a RESPOSTA RÁPIDA pelo caminho de verdade
- * (`preencherModeloDeMensagem`), porque o renderizador é um só: consertar a
- * automação e deixar a resposta rápida no código seria o mesmo defeito com
- * outro nome.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -39,12 +13,6 @@ import { preencherModeloDeMensagem } from "@/lib/operacao/modelos-de-mensagem";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 import { ORG_ID, PIPE, USER_ID, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
 
-/**
- * A chave em que o `context` carrega as definições do funil.
- *
- * Fora do alfabeto da marcação (`[\w.]`) de propósito: `{{campos-do-funil}}` não
- * é um token, então o mapa de rótulos nunca vira variável de mensagem.
- */
 const CAMPOS_DO_FUNIL_NO_CONTEXTO = "campos-do-funil";
 
 /** A lista do exemplo da issue: destinos gravados como código. */
@@ -161,9 +129,6 @@ describe("o que NÃO pode mudar", () => {
   });
 
   it("alias `{{nome}}` não é sequestrado por campo personalizado de mesmo nome", () => {
-    // O funil TEM um campo `nome`; o texto pediu o nome da PESSOA. Se o mapa de
-    // rótulos fosse aplicado por cima do alias, "Ana" viraria o rótulo de uma
-    // opção chamada "Ana" — ou o código, quando não houvesse opção.
     const campos: CustomFieldDef[] = [
       {
         key: "nome",

@@ -1,11 +1,3 @@
-/**
- * Regras NOVAS da issue #1537 — categoria do motivo de perda.
- *
- * O arquivo testado é `motivos-de-perda-do-funil.ts`, que já era a régua da
- * janela de perder; aqui está o que ele passou a responder a mais: o formato
- * `{ label, categoria }` convivendo com o texto puro, e a resolução da
- * categoria usada pelo filtro do quadro, pelo `crm_list_leads` e pelo relatório.
- */
 import { describe, it, expect } from "vitest";
 
 import {

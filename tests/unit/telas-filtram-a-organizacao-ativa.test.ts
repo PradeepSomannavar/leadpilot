@@ -4,39 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import { relativoEmBarraNormal } from "./helpers/caminho";
 
-/**
- * VARREDURA: tela de servidor que consulta tabela de inquilino filtra a
- * organização ATIVA, e não só a RLS.
- *
- * ─── Por que este arquivo existe ────────────────────────────────────────────
- * O dono do produto instalou a v1.7.0 na VPS dele, abriu a Agenda e viu SEIS
- * tipos de agendamento onde há três. Clicar em metade deles devolvia
- * "Tipo de agendamento não encontrado. ID: <uuid>".
- *
- * Não havia duplicata nenhuma no banco. Ele é admin de DUAS organizações na
- * mesma instalação, e cada uma tem exatamente um de cada tipo. A Agenda
- * consultava as três tabelas sem filtrar `organization_id`, confiando só na
- * policy — e a `fn_user_org_ids()` que as policies usam devolve TODAS as
- * organizações do usuário.
- *
- * É a distinção que este gate existe para prender:
- *   RLS  = PISO   — impede que o inquilino A veja o inquilino B.
- *   `.eq("organization_id", activeOrg.orgId)` = ESCOPO — escolhe QUAL das
- *                    organizações DELE a tela está mostrando agora.
- *
- * As duas são necessárias, e o `CLAUDE.md` já mandava a segunda, literalmente:
- * "Toda query que cruza tabelas tenant-aware filtra `organization_id`
- * explicitamente". A prosa não é um gate; este arquivo é.
- *
- * ─── Por que varrer em vez de consertar as instâncias ───────────────────────
- * Eram SETE consultas, em cinco telas que não se parecem por fora (Agenda,
- * contato, lead, funil, habilidades). A oitava chega na tela seguinte e repete.
- *
- * ─── O que a lista de tabelas NÃO é ─────────────────────────────────────────
- * Ela não é escrita à mão: sai do `baseline.sql`, que é o schema que o
- * self-hoster realmente aplica. Tabela de inquilino nova entra na varredura sem
- * ninguém lembrar de editar este arquivo.
- */
 const RAIZ = process.cwd();
 
 /** Tabelas com `organization_id`, lidas do schema que o kit aplica. */
@@ -57,24 +24,8 @@ function tabelasDeInquilino(): Set<string> {
 
 const TENANT = tabelasDeInquilino();
 
-/**
- * `.eq("organization_id", …)` e irmãos — o FILTRO, nunca a substring.
- *
- * A primeira versão desta sonda procurava a string `organization_id` na cadeia
- * inteira e deu falso verde em `app/app/contacts/[id]/page.tsx`, que tinha
- * `.select("id, organization_id")` e filtro nenhum. Nomear a coluna no select
- * não escopa nada.
- *
- * `.is("organization_id", null)` conta de propósito: é como se pede a linha de
- * PLATAFORMA (habilidade do catálogo, que não é de organização nenhuma), e isso
- * é uma decisão de escopo escrita, não uma omissão.
- */
 const FILTRO_DE_ORG = /\.(?:eq|in|is|neq|match|contains|filter)\(\s*"organization_id"/;
 
-/**
- * Consultas que a varredura aceita sem filtro de organização — cada uma com o
- * motivo escrito. Esta lista só ENCOLHE.
- */
 const JUSTIFICADAS: Record<string, string> = {
   "app/app/ai/skills/page.tsx:skill_versions":
     "Resolve por `.in('id', versionIds)`, e os ids vêm dos DOIS ponteiros logo " +
@@ -107,13 +58,6 @@ function consultas(): Consulta[] {
       const tabela = m[1] as string;
       if (!TENANT.has(tabela)) continue;
       const inicio = m.index ?? 0;
-      // A cadeia acaba no `;` OU na próxima `.from(` — o que vier primeiro.
-      //
-      // ⚠️ O `;` sozinho não basta, e isto foi MEDIDO por sabotagem: as duas
-      // consultas da Agenda vivem dentro de um `Promise.all([…])`, cujo `;` só
-      // aparece depois das DUAS. Removi o filtro de uma delas e o gate ficou
-      // verde — ele estava contando o `.eq("organization_id", …)` da vizinha.
-      // Falso verde num gate é pior que gate nenhum: ele afirma o que não mediu.
       const proximaFrom = fonte.indexOf('.from("', inicio + 1);
       const pontoEVirgula = fonte.indexOf(";", inicio);
       const candidatos = [proximaFrom, pontoEVirgula].filter((n) => n !== -1);

@@ -7,12 +7,6 @@ import {
   type ModeloDoLembrete,
 } from "./lembrete-por-modelo";
 
-/**
- * O que o lembrete sabe preencher num modelo aprovado: o corpo, por posição, com
- * primeiro nome, dia e hora, título e endereço. A leitura do contrato é a mesma
- * do pré-voo do envio (`deriveTemplateContract`) — um modelo que este arquivo
- * aceita e o envio recusa seria um lembrete carimbado que nunca chega.
- */
 const modelo = (corpo: string, extra: Partial<ModeloDoLembrete> = {}): ModeloDoLembrete => ({
   id: "m1",
   name: "lembrete_da_consulta",

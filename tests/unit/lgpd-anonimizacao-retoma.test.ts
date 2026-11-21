@@ -1,51 +1,4 @@
 import type * as SupportModule from "@/lib/impersonate/support";
-/**
- * A CASCATA DE ANONIMIZAÇÃO RETOMA DE ONDE PAROU (issue #310).
- *
- * ─── O defeito, medido em c5b45b24 ──────────────────────────────────────────
- *
- * `POST /api/v1/lgpd/anonymize` tem um early-return em `existing.is_anonymized`
- * (route.ts:75) que devolve `200 { action: "already_anonymized" }` ANTES de
- * tocar `crm_leads` (passo 2) e `crm_lead_activities` (passo 3).
- *
- * Se o passo 1 já rodou numa requisição que caiu no meio — timeout de cliente,
- * recompile do dev server, o contêiner reiniciado —, os passos 2 e 3 nunca mais
- * chegam a rodar. E não há como retomá-los: a MESMA checagem que decide "já foi
- * anonimizado" também decide "não faço mais nada". O botão da tela diz "já
- * anonimizado" e não faz nada.
- *
- * O contato fica com atividades e títulos de lead PERMANENTEMENTE não redigidos.
- * Isso é violação direta do direito do titular: a cascata promete remover PII de
- * `contacts` + `crm_leads` + `crm_lead_activities`, e entrega um terço.
- *
- * ─── Por que o conserto não é só "tirar o return" ───────────────────────────
- *
- * O passo 2 monta o título como `title.slice(0, 20) + " (anonimizado)"`. Rodar
- * de novo sobre um título JÁ redigido produziria
- * "Orçamento telhado (an (anonimizado)" e, na terceira, come o resto — o retry
- * que existe para curar estragaria. Por isso a retomada é IDEMPOTENTE: quem já
- * tem o sufixo é pulado.
- *
- * ─── A direção da falha, escolhida de propósito ─────────────────────────────
- *
- * Os passos 2 e 3 são best-effort (o erro vai para o log e não derruba). Isso
- * continua: falhar a requisição inteira porque uma lead resistiu deixaria o
- * CONTATO não anonimizado — o oposto do defeito, e pior, porque `contacts` é
- * onde mora o PII forte (nome, e-mail, telefone, CPF). O que muda é que agora
- * existe retomada, então o best-effort deixou de ser "uma chance só".
- *
- * ─── E por que a rota, sozinha, não fechava a issue ─────────────────────────
- *
- * A correção era INALCANÇÁVEL. `app/app/contacts/[id]/_client.tsx:197-208`
- * troca o botão "Anonimizar contato" por um parágrafo quando `is_anonymized` é
- * verdadeiro, e `setAnonOpen(true)` é o ÚNICO caminho para o diálogo em todo o
- * repositório: no estado exato que esta retomada conserta, **não existe botão**.
- *
- * Quem passou a alcançá-la é o cron diário de retenção (`varrerRedacoesIncompletas`),
- * porque a LGPD dá PRAZO — redact em D+15 — e um direito do titular não pode
- * depender de alguém lembrar de clicar. Os casos de varredura estão em
- * `tests/unit/lgpd-varredura-completa-a-cascata.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -69,12 +22,6 @@ interface Escritas {
 
 let escrito: Escritas;
 
-/**
- * Dublê do PostgREST com as linhas de verdade: as leads voltam do SELECT, e o
- * UPDATE de cada uma é registrado com o id. Um dublê que só contasse chamadas
- * não distinguiria "reescreveu a lead já redigida" de "pulou", que é metade do
- * conserto.
- */
 function db(
   contato: Record<string, unknown>,
   leads: Array<{ id: string; title: string | null }>,
@@ -84,10 +31,6 @@ function db(
   const cliente = {
     from: (tabela: string) => ({
       select: () => {
-        // O UPDATE só sai depois de o SELECT dizer o que existe, então o dublê
-        // devolve as linhas de VERDADE por tabela. Um dublê que devolvesse a
-        // mesma lista para todas não distinguiria "pulou a atividade já
-        // redigida" de "reescreveu", que é metade do conserto.
         const filtros: Array<[string, string | boolean]> = [];
         const q: Record<string, unknown> = {
           eq: (col: string, val: string | boolean) => {
@@ -107,10 +50,6 @@ function db(
         return q;
       },
       update: (patch: Record<string, unknown>) => {
-        // O registro acontece no `then`, não no `eq`: a cascata encadeia
-        // `.eq(org).eq(id)`, e registrar por `eq` contaria a MESMA escrita duas
-        // vezes — um dublê que mente para mais é tão ruim quanto um que mente
-        // para menos.
         let alvo = "";
         const q: Record<string, unknown> = {
           eq: (col: string, val: string) => {
@@ -215,10 +154,6 @@ describe("cascata de anonimização — retomada", () => {
     // O passo 1 NÃO se repete: reescrever `anonymized_at` apagaria a data real
     // do exercício do direito, que é o que responde ao prazo legal.
     expect(escrito.contacts, "reescreveu contacts numa retomada").toEqual([]);
-    // NÃO é `already_anonymized`: a redação pendente acabou de acontecer, e
-    // dizer "já estava anonimizado" é exatamente a frase que descreve o DEFEITO
-    // — era o que o diálogo mostrava (AnonymizeDialog.tsx:46) no único momento
-    // em que houve trabalho.
     expect(r.corpo.data.action).toBe("resumed");
   });
 
@@ -239,9 +174,6 @@ describe("cascata de anonimização — retomada", () => {
   });
 
   it("⭐ a auditoria lista as tabelas que foram REALMENTE tocadas", async () => {
-    // Era o literal ["contacts","crm_leads","crm_lead_activities"]. Numa
-    // retomada `contacts` não é tocada; e se nada faltasse, a linha afirmaria
-    // ter redigido as três tendo redigido nenhuma.
     db(
       contato({ is_anonymized: true }),
       [{ id: "lead-ja-feita", title: "Orçamento (anonimizado)" }],

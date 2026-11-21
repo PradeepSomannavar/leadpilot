@@ -1,11 +1,3 @@
-/**
- * O bloco "mover lead" pede o motivo quando o destino é etapa de perda.
- *
- * Molde: `ConditionForm.test.tsx` (mocka `../EtapasDoFluxo`, sem react-query
- * nem rede; estes testes guardam COMPORTAMENTO — o que desce no onChange).
- * As opções vêm da MESMA fonte da janela "Marcar como perdido"
- * (`opcoesDeMotivoDePerda` + `motivosDoFunil`).
- */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";

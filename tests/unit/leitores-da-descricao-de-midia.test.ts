@@ -5,22 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { LEITORES_DA_DESCRICAO } from "@/lib/messaging/media/leitura-adiada";
 
-/**
- * TODO LEITOR DA DESCRIÇÃO DE MÍDIA ESTÁ MAPEADO NO PREDICADO DA TRAVA.
- *
- * Com `MEDIA_VISION_WITHOUT_READER=defer` (o padrão), a foto de uma empresa sem
- * leitor (`haLeitorDaDescricao`) fica sem descrição até aparecer quem a leia. O
- * predicado só é neutro enquanto cobre TODO lugar que lê a descrição. Um leitor
- * novo de `media_derived_text` que não seja agente com "ver as fotos" ligado
- * (que cobre o caso, o fluxo e a inscrição dele), inscrição sem agente, token,
- * anúncio, modo external ou venda pelo canal receberia `[image]` em silêncio. Esta cerca reprova o arquivo novo até alguém dizer, em
- * `LEITORES_DA_DESCRICAO`, qual componente o cobre — ou somá-lo ao predicado.
- *
- * Leitor em SQL (função, view, coluna gerada) também conta: o `baseline.sql` é
- * varrido à parte, e hoje toda menção à coluna lá é criá-la ou zerá-la. O que a
- * cerca NÃO vê é quem lê a linha inteira sem nomear a coluna (`select *`,
- * `row_to_json(m)`).
- */
 const RAIZ = join(__dirname, "..", "..");
 const RAIZES = ["lib", "app", "workers", "components", "hooks"];
 

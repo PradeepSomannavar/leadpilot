@@ -1,30 +1,3 @@
-/**
- * MENSAGEM QUE SAIU POR MODELO — provado pela tela, como quem atende lê a conversa.
- *
- * ## O defeito
- *
- * Com a janela de 24 h fechada, só sai modelo aprovado. A conversa mostrava o
- * corpo do modelo como um texto qualquer: quem lia não sabia que tinha saído por
- * modelo, nem quais opções (botões) o cliente recebeu — e a resposta dele
- * ("Quero mudar algo") aparecia solta, sem a pergunta que a originou.
- *
- * ## Por que pela tela, e não só pelo teste de componente
- *
- * `components/inbox/MessageBubble.test.tsx` monta o `Message` à mão. Não prova
- * que `template_name` sobrevive à rota (`listMessagesHandler` → `MSG_COLS`): um
- * `select` sem a coluna devolve `undefined`, e o selo sai sem o nome, em
- * silêncio. Nem que `metadata.template_buttons` chega ao balão certo.
- *
- * O fixture grava a linha como o envio a grava (`app/api/v1/messages/_handler.ts`:
- * `type='template'`, `template_name`/`template_language` e os botões lidos do
- * espelho em `metadata.template_buttons`) — quem prova o envio gravando os botões
- * é `tests/unit/messages-handler-canal-intermediado.test.ts`.
- *
- * Pré-requisitos (banco local, app buildada):
- *   pnpm exec tsx scripts/seed-e2e-credentials.ts
- *   pnpm e2e:env && pnpm e2e:build
- *   E2E_PORT=3021 pnpm exec playwright test tests/e2e/inbox-mensagem-por-modelo.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";

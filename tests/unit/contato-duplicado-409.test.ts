@@ -1,17 +1,3 @@
-/**
- * Fatia S1 da issue #852: telefone já cadastrado deixou de ser 500.
- *
- * `POST /api/v1/contacts` normaliza o telefone e tenta o insert. O índice
- * parcial `uniq_contacts_org_phone` (organization_id, phone_number) barra o
- * número repetido com 23505 — e o handler devolvia `internal_error`, então a
- * tela nem sabia que o cadastro já existia, muito menos qual era. Agora a
- * resposta é 409 `contact_exists` com `details.contact_id`, sempre do contato
- * vivo da MESMA organização (o id nunca vem do corpo da requisição).
- *
- * O cliente falso abaixo simula o índice de verdade: mesmo telefone (comparado
- * pela forma canônica, como o Postgres compara a coluna já gravada) na mesma
- * organização estoura; em outra organização, passa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
@@ -254,10 +240,6 @@ describe("createContactHandler — telefone repetido (fatia S1 da #852)", () => 
 
     expect(out.action).toBe("created");
     expect(out.contact.id).toBe(NOVO);
-    // Caminho feliz não relê contato: a busca por telefone só existe depois do
-    // 23505 (o primeiro teste trava os filtros exatos dela). Aqui o valor da
-    // asserção é o oposto — garantir que criar contato novo não ganha consulta
-    // extra.
     expect(buscas).toEqual([]);
     expect(auditSpy).toHaveBeenCalledWith(
       expect.objectContaining({ action: "contact.created", organizationId: ORG }),
@@ -276,9 +258,6 @@ describe("createContactHandler — telefone repetido (fatia S1 da #852)", () => 
   });
 
   it("23505 cru: se existe contato vivo com o telefone, o estado já garante a trava de telefone", async () => {
-    // O Postgres nomeia UM dos índices violados; o estado (contato vivo com o
-    // mesmo telefone na mesma org) implica que a trava de telefone está lá de
-    // qualquer jeito — por isso a resposta não depende do texto do erro.
     const erro = await erroDe(
       criar(
         clienteFalso({
@@ -302,15 +281,6 @@ describe("createContactHandler — telefone repetido (fatia S1 da #852)", () => 
   });
 });
 
-/**
- * Os casos acima chamam `createContactHandler` direto, e por isso não enxergam
- * a metade do conserto que mora na rota: o `catch` de `POST` precisa repassar
- * `err.details` ao `fail()`. Sem esse repasse, o handler lança o 409 com o
- * `contact_id` e o cliente recebe `{ error: { code, message } }` — o id some
- * no caminho. Medido na revisão do PR: devolver a rota à versão da base deixava
- * verdes os 7 arquivos / 38 casos rodados. Este caso atravessa `POST` de
- * verdade e lê o corpo que a tela lê.
- */
 describe("POST /api/v1/contacts — o 409 chega inteiro ao corpo da resposta", () => {
   // A rota valida E.164; a forma canônica dele é a que o índice guarda.
   const TELEFONE_E164 = "+5532984793302";

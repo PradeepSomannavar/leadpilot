@@ -1,10 +1,3 @@
-/**
- * O cancelamento da rodada superada vive em cada job PESADO, nunca no workflow
- * nem no agregador. Medido em 18/09/2026 (#1190): com `concurrency:` no nível de
- * workflow, o agregador de `if: always()` da rodada CANCELADA ficou na fila
- * esperando vaga e segurou o grupo — a rodada nova ficou `pending` por 53 min.
- * A razão inteira está no cabeçalho do ci.yml.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -35,11 +28,6 @@ const SEM_GRUPO: Record<string, string[]> = {
   "publish-image.yml": ["imagens-ok", "promover-stable", "a-tag-veio-da-main"],
 };
 
-// Todos os jobs declarados de um workflow — o bloco `jobs:`, recortado pela
-// mesma indentação de dois espaços do `blocoDoJob` (nenhum parser YAML aqui).
-// Serve para a conta dos dois mapas fechar: hoje os 16 jobs dos quatro
-// workflows da #1159 estão nos dois lados, mas nada impedia um job NOVO de
-// nascer fora dos dois.
 function jobsDoWorkflow(texto: string): string[] {
   const marca = /^jobs:$/m.exec(texto);
   if (!marca) throw new Error("bloco jobs: não encontrado");
@@ -65,9 +53,6 @@ describe("concurrency: só nos jobs pesados", () => {
     (arq, job) => {
       const bloco = blocoDoJob(ler(arq), job);
       expect(bloco).toMatch(/^ {4}concurrency:\n {6}group: .*github\.event\.pull_request\.number \|\| github\.ref/m);
-      // Reentrada (aprovação de `action_required`, rerun) não cancela o head
-      // atual de outro commit. Medido em 22/09/2026 (#1446, #1431). A razão
-      // inteira está no cabeçalho do ci.yml.
       expect(bloco).toContain(
         "${{ github.event_name == 'pull_request' && github.run_attempt != '1' && format('-reentrada-{0}', github.event.pull_request.head.sha) || '' }}",
       );
@@ -94,11 +79,6 @@ describe("concurrency: só nos jobs pesados", () => {
     },
   );
 
-  // A conta fecha, e ela é o que faltava para a guarda valer amanhã: PESADOS e
-  // SEM_GRUPO cobrem os 16 jobs de hoje, mas nada aqui impedia um job NOVO de
-  // nascer fora dos dois — e aí ele nasce SEM grupo, sem que nenhum teste
-  // repare. É o defeito da #1159 entrando por um arquivo que ninguém leu, com
-  // os dois testes de cima continuando verdes. Falta decidir um lado só.
   it.each(Object.keys(PESADOS))("%s: todo job tem uma decisão de concurrency declarada", (arq) => {
     const decididos = [...(PESADOS[arq] ?? []), ...(SEM_GRUPO[arq] ?? [])];
     const existentes = jobsDoWorkflow(ler(arq));

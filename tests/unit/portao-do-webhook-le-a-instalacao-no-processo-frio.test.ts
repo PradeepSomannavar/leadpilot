@@ -1,28 +1,3 @@
-/**
- * O PORTÃO DO WEBHOOK SEGUE A INSTALAÇÃO DESDE O PRIMEIRO PEDIDO DO PROCESSO.
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * `authenticateWahaWebhook` decide "exigir assinatura" lendo a MEMÓRIA do
- * processo (`exigirAssinaturaNoWebhookDaInstalacao`, síncrona, `globalThis`).
- * Quem enche essa memória no Next é `carregarComportamentoDaInstalacao()` — e,
- * no PR #1058 como chegou, só a tela `/admin/sistema`, a server action que
- * salva e o card de orçamento chamavam essa função. As duas rotas de webhook
- * não chamavam.
- *
- * Consequência, a cada reinício do app (inclusive o do `update.sh`): até
- * alguém abrir uma daquelas telas, a entrada de mensagens obedecia ao `.env`,
- * e não à escolha salva na tela — nas duas direções. "Exigir" ligado pela tela
- * deixava passar entrega sem assinatura; "exigir" desligado pela tela com o
- * `.env` em `true` cortava a ingestão.
- *
- * ─── Por que o teste do PR não pegava ───────────────────────────────────────
- *
- * `lib/instalacao/comportamento.test.ts` chama `carregarComportamento(...)`
- * ANTES do portão: prova a costura leitor↔memória, não o caminho que a rota
- * percorre. Este arquivo chama o `POST` das ROTAS com a memória VAZIA — o
- * estado de um processo recém-subido — e só o banco (mockado) sabe a escolha.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { envMock, linhaDaInstalacao, leiturasDaInstalacao, leiturasDaSessao, decifragens, despachados } = vi.hoisted(() => ({

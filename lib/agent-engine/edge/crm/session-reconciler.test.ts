@@ -6,11 +6,6 @@ import { deveRetomarSessao, redriveQueued, reconcileSessions } from "./session-r
 
 afterEach(() => vi.restoreAllMocks());
 
-/**
- * A regra que decide se o watchdog RELIGA a sessão. Religar FAILED é o que o
- * vigia de saúde recusa (pode ser banimento); SCAN_QR_CODE e STARTING já têm
- * dono. Só STOPPED: credencial no disco, sessão parada depois de restart.
- */
 describe("deveRetomarSessao", () => {
   it("retoma só STOPPED", () => {
     expect(deveRetomarSessao("STOPPED")).toBe(true);
@@ -46,19 +41,6 @@ describe("redrive pré-go-live", () => {
   });
 });
 
-/**
- * O RESGATE ALCANÇA A MENSAGEM QUE A AUTOMAÇÃO DEIXOU NA FILA (#652).
- *
- * O carimbo novo só é honesto se o resgate de `queued` souber dele. O registro
- * da automação conta com este resgate quando diz que o envio ficou adiado
- * (`lib/automation/desfecho-do-envio.ts`): uma linha `'automation'` presa com o
- * canal fora ficaria `queued` para sempre enquanto a Atividade da regra diz que
- * a mensagem ainda vai sair.
- *
- * O banco falso abaixo APLICA o filtro de `sent_via` que está na consulta —
- * devolver a linha de qualquer jeito faria o teste passar nos dois mundos, e é
- * justamente o vocabulário da consulta que está sob teste.
- */
 function vocabularioDeSentVia(sql: string): string[] | null {
   const igual = /sent_via\s*=\s*'([a-z_]+)'/i.exec(sql);
   if (igual) return [igual[1]!];
@@ -216,10 +198,6 @@ describe("redrive × canal pausado (#2318)", () => {
   });
 });
 
-/**
- * Spec 31 B1: o reenvio do watchdog também responde pelo número que a pessoa
- * escreveu quando a ficha tem telefone extra. Mesma regra do envio normal, em SQL.
- */
 describe("redrive × ficha com telefone extra (Spec 31 B1)", () => {
   it.each([
     ["número que segue como extra", "+5531988887777", "5531988887777@c.us", "5531988887777@c.us"],

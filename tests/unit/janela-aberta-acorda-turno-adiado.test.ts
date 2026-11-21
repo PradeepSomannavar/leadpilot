@@ -1,16 +1,3 @@
-/**
- * O SALVAR DA JANELA SOLTA QUEM JÁ ESTAVA NA FILA (#3383).
- *
- * O cenário medido na issue: contato adiado às 22h11 para as 7h, administrador
- * muda `resposta_start_hour=0, resposta_end_hour=24` em
- * `PUT /api/v1/ai/pacing`, e NADA acontece com o job que já dormia — a mudança
- * só era vista no próximo contato. Aqui o PUT em si é provado: com a janela
- * aberta ele acorda os turnos adiados da conexão; sem mexer nos knobs, ninguém
- * é acordado.
- *
- * Harness copiado de `janela-no-fuso-da-organizacao.rotas.test.ts` (a rota é a
- * mesma), com o pool do agent-engine mockado para capturar o update.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

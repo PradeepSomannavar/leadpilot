@@ -1,18 +1,3 @@
-/**
- * A TRADUÇÃO DO CATÁLOGO — onde o preço da conta do cliente é decidido.
- *
- * Este módulo converte a resposta da OpenRouter no que o sistema guarda, e dois
- * campos dele têm consequência em dinheiro e em comportamento:
- *
- *  - **preço**: alimenta o teto de orçamento da organização. Errar para menos é
- *    um teto que não segura; errar `null` para `0` é um modelo caro entrando na
- *    conta como gratuito, erro que só aparece na fatura.
- *  - **supports_tools**: é o que impede o operador de escolher, para o ponto que
- *    cria o lead, um modelo que não sabe chamar ferramenta — o defeito que faria
- *    o agente conversar normalmente e não registrar nada no funil.
- *
- * Os casos abaixo usam o shape REAL da API, capturado em 2026-08-07.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -49,9 +34,6 @@ describe("preço → centavos por milhão de tokens", () => {
   });
 
   it("distingue GRATUITO de DESCONHECIDO", () => {
-    // O eixo que este repo já documenta em llm_calls.cost_cents: null = preço
-    // desconhecido, nunca inventar 0. Colapsar os dois faria um modelo caro
-    // entrar no somatório como gratuito.
     expect(precoParaCentavosPorMilhao("0")).toBe(0);
     expect(precoParaCentavosPorMilhao(null)).toBeNull();
     expect(precoParaCentavosPorMilhao(undefined)).toBeNull();
@@ -78,9 +60,6 @@ describe("tradução de um modelo", () => {
   });
 
   it("supports_tools vem de supported_parameters, não do nome do modelo", () => {
-    // Heurística sobre o nome erraria: há modelo "instruct" com tools e modelo
-    // com nome de topo de linha sem tools. O dado do fabricante é o único que
-    // não inventa.
     const semTools = traduzirModelo({ ...OPUS_5_FAST, supported_parameters: ["max_tokens"] });
     expect(semTools?.supports_tools).toBe(false);
     const semCampo = traduzirModelo({ ...OPUS_5_FAST, supported_parameters: null });
@@ -117,9 +96,6 @@ describe("tradução de um modelo", () => {
 
 describe("tradução do catálogo inteiro", () => {
   it("remove id duplicado da origem", () => {
-    // A origem já repetiu id no passado; com o índice único de (provider,
-    // model_id), o upsert estouraria com "cannot affect row a second time" e o
-    // cron inteiro falharia por causa de uma linha.
     const catalogo = traduzirCatalogo([
       OPUS_5_FAST,
       { ...OPUS_5_FAST, name: "Versão mais recente" },

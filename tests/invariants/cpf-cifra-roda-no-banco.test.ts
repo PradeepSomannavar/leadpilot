@@ -1,12 +1,3 @@
-/**
- * O CPF DO CONTATO, NO BANCO DE VERDADE — migration 0597 (#2522).
- *
- * Os testes de `tests/unit/cpf-cifra-nasce-no-schema.test.ts` leem o TEXTO da
- * migration e do apêndice. Este arquivo roda as funções: a cifra existe, a linha
- * com os dois campos entra, a decifra devolve o mesmo CPF, deixa rastro no
- * audit, e recusa quem não deve ler — outra organização e quem está abaixo de
- * `manager` (a mesma régua de `getContactHandler`, que só decifra para manager+).
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";

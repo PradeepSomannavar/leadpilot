@@ -1,34 +1,3 @@
-/**
- * ATUALIZAR O CRM NÃO REESCREVE OS DIAS DA PROSPECÇÃO QUE O OPERADOR ESCOLHEU —
- * provado re-aplicando o `baseline.sql` INTEIRO, que é o que o `update.sh` faz.
- *
- * ## O defeito (PR #2699, achado na triagem)
- *
- * A 0642 cria `channel_knobs.prospeccao_dias` e congela seg–sáb para quem tinha
- * `allow_sunday = false`. Na primeira versão o backfill era um `update` solto,
- * guardado só por "a linha ainda está no padrão" (`{0..6}`). Só que `{0..6}` é
- * também o que o operador grava quando marca todos os dias — então cada
- * atualização reescrevia a escolha dele de volta para seg–sáb. E quem só
- * desligava o domingo da RESPOSTA perdia o domingo da prospecção na
- * atualização seguinte: o `update.sh` re-amarrava as duas decisões que o PR
- * desamarrou. O conserto põe o backfill atrás de "a coluna ainda não existe",
- * o único momento em que `{0..6}` não pode ter vindo de uma escolha.
- *
- * Por que o baseline inteiro, e não o bloco recortado: ver
- * `atualizar-nao-desliga-o-lembrete.test.ts`, que é o mesmo defeito em outra
- * coluna (PR #847).
- *
- * ## Os dois sentidos
- *
- *   (a) instalação já atualizada, domingo da resposta desligado e todos os dias
- *       marcados na prospecção → re-aplicar → continua `{0..6}`. Pega a volta
- *       do backfill solto.
- *   (b) clone de antes da 0642 (sem a coluna), domingo desligado → re-aplicar
- *       → seg–sáb; domingo ligado → todos os dias. Pega a guarda que nunca
- *       dispara.
- *
- * Cada caso confere o próprio ponto de partida antes de re-aplicar.
- */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

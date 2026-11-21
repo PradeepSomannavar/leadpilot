@@ -1,23 +1,3 @@
-/**
- * A TELA DA CHAVE POR ASSUNTO JURÍDICO: SEGUNDO INTERRUPTOR, ABAIXO DO PRIMEIRO,
- * DESABILITADO QUANDO O DE CIMA ESTÁ DESLIGADO.
- *
- * Seção 3 do desenho do mantenedor (comentário 5999897516 no PR #2156). O cartão
- * "Passar para uma pessoa" ganha um segundo interruptor — `handoff_legal_enabled`
- * — com três amarras:
- *
- * 1. ele só existe embaixo do "Deixar o agente chamar uma pessoa...": sem a
- *    ferramenta não há descrição nenhuma para trocar, então o de baixo fica
- *    DESABILITADO quando o de cima está desligado;
- * 2. o texto diz o que acontece nos DOIS lados (rótulo + ajuda) e as duas
- *    strings têm de estar no dicionário (pt é a chave; es e en os lados);
- * 3. o valor VIAJA: é campo de `FormState` e sai em `toVersionPayload` — sem
- *    isso a pessoa liga e desliga, vê "Rascunho salvo." e nada muda (o mesmo
- *    defeito de classe que `editor-de-agente-salva-o-cadastro` vigia).
- *
- * O requerido aqui é só a parte da tela; a classe (campo em todo payload) já é
- * coberta pela cerca daquele arquivo e cai junto quando este campo sai do envio.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";

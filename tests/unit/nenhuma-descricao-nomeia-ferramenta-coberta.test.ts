@@ -11,19 +11,6 @@ import { shapeToZodObject } from "@/lib/ai/runtime/tools";
 import { allTools } from "@/lib/mcp/tools";
 import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
 
-/**
- * Uma ferramenta que sai do turno (`COBERTA_PELA_NATIVA`) não pode continuar
- * sendo CITADA pelo nome na descrição de outra: o modelo lê "a ferramenta é
- * `crm_schedule_followup`", chama uma ferramenta ausente, e a chamada vira
- * tool-call inválida — recuperável, mas gasta um passo, e é o modo de falha que
- * o turno inteiro combate. A citação vira o CONCEITO ("a de agendar retorno"),
- * que também serve a quem integra pelo MCP externo.
- *
- * Varre TODA descrição e todo `.describe` aninhado (o esquema como vai ao fio),
- * e não uma lista de ferramentas: a terceira citação foi achada fora da lista
- * (`crm_list_at_risk_leads`), e a quarta não pode nascer fora da cerca.
- */
-
 const FERRAMENTAS: ReadonlyArray<{
   nome: string;
   description: string;

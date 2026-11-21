@@ -1,9 +1,3 @@
-/**
- * O aviso do reenvio recusado lido pelo CLIENTE DE VERDADE (`apiClient`), com
- * só o `fetch` como dublê, devolvendo o corpo na forma que a rota responde
- * (`ok(message)` → `{ data: { ... } }`). Um dublê do `apiClient` que inventa a
- * forma da resposta aprovou um aviso que nunca aparecia.
- */
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";

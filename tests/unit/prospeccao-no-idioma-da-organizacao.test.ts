@@ -1,14 +1,3 @@
-/**
- * A busca da prospecção no idioma da ORGANIZAÇÃO (`lib/prospecting/idioma.ts`).
- *
- * Medido numa instalação real em espanhol em 02/11/2026: a busca ia com
- * `language: "pt-BR"` e `countryCode: "br"` fixos, e o rubro das empresas voltava
- * em português ("Concessionária", "Agente comercial de carros") — palavra que a
- * abordagem cita. O que estes casos fixam:
- *   1. organização em espanhol → a busca pede espanhol e NÃO prende o país no Brasil
- *      (quem diz onde buscar é a localização digitada);
- *   2. quem não tem idioma (ou tem um que o produto não serve) fica EXATAMENTE como antes.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/webhooks/secrets", () => ({

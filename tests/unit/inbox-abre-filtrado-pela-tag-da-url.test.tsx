@@ -2,19 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O INBOX ABRE FILTRADO PELA ETIQUETA DA URL (#1891).
- *
- * Cada linha do relatório Por etiqueta leva a `/app/inbox?filter=all&tag=X`.
- * O que este arquivo prende é a outra ponta do link:
- *
- *  · `?tag=` vira o filtro de etiqueta do pedido da lista — sem a leitura no
- *    `InboxLayout`, o link abriria a caixa inteira;
- *  · `?filter=all` abre na aba Todas, que não recorta nada: a linha conta
- *    resolvidas e conversas com dono, e a Fila (a aba padrão) esconde as duas;
- *  · sem `?tag=`, o pedido sai igual ao de antes — a leitura é aditiva.
- */
-
 const get = vi.fn(async (bruta?: string): Promise<unknown> => {
   const url = bruta ?? "";
   if (url.startsWith("/api/v1/conversations?")) return { data: [], meta: { has_more: false } };

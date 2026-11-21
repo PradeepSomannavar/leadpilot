@@ -1,11 +1,3 @@
-/**
- * Bolha que só tem caractere invisível não sai (spec 28, fatia 3).
- *
- * `trim()` não tira formatação invisível (`U+200E`, `U+200B`, `U+FEFF`…): a
- * resposta da IA feita só disso passava pela trava `corpo_vazio` e chegava ao
- * cliente em branco. A régua é uma função só (`semConteudoVisivel`), usada na
- * trava e no `splitIntoBubbles`.
- */
 import { describe, expect, it } from "vitest";
 
 import { semConteudoVisivel } from "@/lib/agent-engine/agent/conteudo-visivel";

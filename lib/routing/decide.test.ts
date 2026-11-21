@@ -3,13 +3,6 @@ import { describe, expect, it } from "vitest";
 import { decideRouting, resolverRoteamentoPorNumero, selectRoundRobin, type RoutingCandidate } from "./decide";
 import { routingConfigSchema } from "@/lib/schemas/routing";
 
-/**
- * Decisão PURA do worker de roteamento (G5-02 — AT-03). Cobre os 5 cenários do
- * acceptance na camada de lógica; a garantia transacional (trigger emite, fn
- * atribui atomicamente + idempotência DB) fica no invariante SQL
- * tests/invariants/gov-4b-routing-worker.test.ts. Clock SEMPRE injetado.
- */
-
 const NOW = new Date("2026-07-13T17:00:00Z");
 const config = routingConfigSchema.parse({ mode: "round_robin", max_retries: 5, backoff_seconds: 60 });
 
@@ -141,10 +134,6 @@ describe("modo load — roteia por menor carga (issue #1539)", () => {
   });
 
   it("cargas 3 e 1 ⇒ a conversa vai para o de carga 1 (critério de aceite)", () => {
-    // Ana tem UM e acabou de receber; Bruno tem TRÊS e nunca recebeu. O rodízio
-    // puxaria para o Bruno (nunca-atribuído tem prioridade) — o CONTRÁRIO do que
-    // o modo load decide, e é por isso que este caso discrimina de verdade:
-    // quem rotear isto por rodízio cai aqui vermelho.
     const action = decidir([cand("ana", 9000, 1), cand("bruno", null, 3)]);
     expect(action).toEqual({ kind: "assign", userId: "ana" });
   });
@@ -169,14 +158,6 @@ describe("modo load — roteia por menor carga (issue #1539)", () => {
   });
 });
 
-/**
- * Issue #2331 — regras de atendimento POR NÚMERO (canal).
- *
- * O modo de distribuição era UM só para a organização
- * (`organizations.settings.routing.mode`). Aqui ele passa a poder ser do NÚMERO,
- * e o número SEM regra própria continua com o comportamento da organização —
- * nada muda para quem já instalou.
- */
 describe("regras por número (#2331) — resolverRoteamentoPorNumero", () => {
   // A organização distribui por CARGA. Os números abaixo discordam dela de
   // propósito: é o caso "cada número faz uma coisa".
@@ -251,10 +232,6 @@ describe("regras por número (#2331) — resolverRoteamentoPorNumero", () => {
       attempts: 0,
       now: NOW,
     });
-    // Nem o rodízio nem o modo carga escolhem por ele: o destino padrão é
-    // entrega direta. O rodízio daria "ana" (nunca recebeu, desempate por id);
-    // o modo carga também daria "ana" (carga 1 < 7). Só o destino padrão dá
-    // "bruno".
     expect(action).toEqual({ kind: "assign", userId: "bruno" });
   });
 

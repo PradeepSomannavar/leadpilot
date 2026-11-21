@@ -1,24 +1,3 @@
-/**
- * A PRIMEIRA MENSAGEM USA TUDO O QUE A BUSCA ACHOU (#4459).
- *
- * ## O defeito, medido no prompt de hoje
- *
- * Para uma empresa SEM site com nota 4,9, 37 avaliações, Instagram publicado e
- * celular, o prompt recebia só `Empresa`, `Segmento`, `Endereço`,
- * `Avaliação: 4.9` (nota nua), `Redes: <url>` (URL crua) e
- * `Auditoria: Sem site próprio`. O NÚMERO de avaliações e o tipo de telefone não
- * chegavam; e a instrução do ramo frio só autorizava citar `Auditoria`. Material
- * citável, no caso mais comum de negócio local: "não tem site". A mensagem saía
- * genérica — e mensagem fria parecida em sequência é o que leva a denúncia e a
- * banimento de número.
- *
- * ## Por que a asserção é sobre o TEXTO do prompt, e não sobre o que o modelo
- * escreve
- *
- * O que o modelo devolve varia com temperatura. O que este teste fixa é o
- * MATERIAL e a REGRA que chegam até ele: se o sinal não entra na ficha, ou se a
- * instrução proíbe citá-lo, nenhuma temperatura salva a mensagem.
- */
 import { describe, expect, it } from "vitest";
 
 import { blocoDeModo, formatarDados, type OrigemDaAbordagem } from "@/lib/agent-engine/agent/abordagem-de-formulario";

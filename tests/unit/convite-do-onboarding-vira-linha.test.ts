@@ -1,41 +1,3 @@
-/**
- * O CONVITE DO ONBOARDING VIRA LINHA EM `team_invites` — E APARECE NA ABA MEMBROS.
- *
- * ─── O DEFEITO (#4055) ───────────────────────────────────────────────────────
- * Passo 6 do onboarding ("Quem trabalha com ele") → convidar
- * `atendente@exemplo.invalid` → a tela mostra o link `/team/accept-invite/…`
- * (certo: a instalação não envia e-mail) e, ao concluir, a aba **Membros** diz
- * "Nenhum convite enviado". O convite não existia para a tela de Equipe.
- *
- * A hipótese dupla da issue — escrita ou leitura — é resolvida aqui:
- *   - ESCRITA: `sendOnboardingInvites` assinava o token e mandava o e-mail, mas
- *     nunca gravava em `team_invites`. Nenhum INSERT acontecia.
- *   - LEITURA: `GET /api/v1/team/invites` filtra só por `organization_id` e
- *     deriva o status; não há filtro escondendo convite pendente.
- * Logo o defeito é de ESCRITA, e o conserto é a action usar o caminho canônico
- * (`emitirConvite`, o mesmo de `/app/team/invite`).
- *
- * ─── O QUE ESTE ARQUIVO MEDE ────────────────────────────────────────────────
- * Um dublê do PostgREST que modela `team_invites` como TABELA de verdade
- * (INSERT/UPDATE/SELECT com filtros, e o índice único parcial
- * `team_invites_um_pendente_por_email_idx` recusando dois pendentes para o mesmo
- * e-mail). A action roda com o token REAL (`lib/auth/invite-token.ts`), então o
- * `invite_id` do link é conferido contra o `id` da linha — é isso que faz
- * revogar e aceitar funcionarem depois.
- *
- * Os sete lados opostos da issue, em ordem: (a) convite pela aba Membros
- * (rota canônica) continua gravando; (b) o mesmo e-mail duas vezes RENOVA a
- * linha, sem duplicar; (c) revogar o convite do onboarding funciona; (d) aceitar
- * cria o membro (o token não é órfão); (e) outra organização não vê o convite;
- * (f) onboarding pulado não grava nada; (g) e-mail inválido continua recusado.
- *
- * ─── O QUE ESTE ARQUIVO NÃO MEDE ────────────────────────────────────────────
- * RLS de verdade (o dublê não tem policies): `tests/invariants/
- * convites-de-time-rls.test.ts` prova o isolamento por organização no Postgres.
- * E2E/browser: fica no CI (`tests/e2e/invite-lifecycle.spec.ts`).
- *
- * Comando: npx vitest run tests/unit/convite-do-onboarding-vira-linha.test.ts
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -46,11 +8,6 @@ const EMAIL = "atendente@exemplo.invalid";
 
 type Linha = Record<string, unknown>;
 
-/**
- * O banco de mentira. `estado` é `vi.hoisted` porque as fábricas de `vi.mock`
- * rodam antes do corpo deste módulo — a mesma razão pela qual as fábricas abaixo
- * não leem as consts ORG/EMAIL (TDZ); elas leem `estado`, já disponível.
- */
 const estado = vi.hoisted(() => ({
   team_invites: [] as Linha[],
   organizations: [] as Linha[],
@@ -83,9 +40,6 @@ vi.mock("@/lib/audit", () => ({
   isServiceRoleConfigured: () => estado.serviceRole,
 }));
 vi.mock("@/lib/branding/saida", () => ({
-  // `estruturaDeEmail` (a casca do e-mail) lê os neutros DESTE módulo; sem eles
-  // o envio estoura e o caso "com e-mail configurado" mediria o dublê, não a
-  // action.
   NEUTROS_DE_SAIDA: { texto: "#111111", suave: "#666666", fundo: "#f5f5f5", linha: "#dddddd" },
   marcaDaSaida: async () => ({
     nome: "Branding",
@@ -121,11 +75,6 @@ interface Consulta {
   payload: Linha | null;
 }
 
-/**
- * Dublê do client supabase-js no formato do PostgREST: encadeável e thenable.
- * `insert` respeita o índice único PARCIAL de pendentes da migration 0238 — sem
- * isso, "sem duplicata" passaria sem medir nada.
- */
 function clienteFalso() {
   const abrir = (table: string) => {
     const q: Consulta = { table, op: null, filtros: [], payload: null };

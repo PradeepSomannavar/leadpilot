@@ -1,18 +1,3 @@
-/**
- * #4133 item 1 — ÍNDICE DA BASE DE CONHECIMENTO NO CONTEXTO.
- *
- * O que este arquivo prova (e é o critério da issue):
- *
- *  1. uma linha por material, na ordem estável (nome, id), com o resumo derivado
- *     em UM lugar (FAQ → primeiro trecho → rótulo do tipo);
- *  2. isolamento por organização (material de outra org não entra nem por id);
- *  3. corte DECLARADO em orçamento pequeno: primeiro reduz o resumo, depois lista
- *     só por nome, e o rodapé conta o que ficou fora — nada desaparece em silêncio;
- *  4. cache: acerto não repete as consultas de resumo, TTL expira, `updated_at`
- *     novo invalida, lista diferente muda a chave, e o teto de entradas morde;
- *  5. medição 50/200/1.000 materiais sintéticos — tamanho do índice e sobra do
- *     orçamento (números copiados para o corpo do PR).
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { countPayloadTokens } from "@/lib/ai/estimativa-de-tokens";
@@ -48,10 +33,6 @@ interface EstadoFalso {
   consultas: string[];
 }
 
-/**
- * Pool fingido com o formato de CADA consulta do índice. A organização entra no
- * filtro — é isso que o teste de isolamento mede.
- */
 function bancoFalso(estado: EstadoFalso) {
   return {
     query: async (sql: string, params?: unknown[]) => {
@@ -344,14 +325,6 @@ describe("índice da base — cache em processo", () => {
   });
 });
 
-/**
- * A MEDIÇÃO QUE A ISSUE PEDE (50/200/1.000 documentos SINTÉTICOS).
- *
- * Cenário: nome de ~30 caracteres e resumo de uma linha (~90 caracteres) — o
- * material típico de quem cola uma política. O número que interessa é o do
- * orçamento DEFAULT do produto (600 tokens) e o "natural" (sem teto), que mostra
- * quanto acervo cabe inteiro.
- */
 describe("índice da base — medição 50 / 200 / 1.000 documentos", () => {
   function acervo(n: number): MaterialDoIndice[] {
     return Array.from({ length: n }, (_, i) => ({

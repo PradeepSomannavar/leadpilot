@@ -1,10 +1,3 @@
-/**
- * As regras do envio de conversões — as que quebram calado se ninguém vigiar.
- *
- * Cada bloco aqui existe por um modo de falha concreto, não por cobertura:
- * silêncio no kanban, venda contada duas vezes, evento velho aceito como novo, e
- * o nome do transporte vazando para dentro da feature.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";
@@ -109,9 +102,6 @@ describe("as duas portas do fechamento", () => {
   });
 
   it("reporta a venda mesmo quando o payload NÃO traz status (o caso do bulk)", async () => {
-    // `/leads/bulk` faz `.select(\"id\")` e nunca re-lê a linha, então o `status`
-    // que o `/move` publica não existe ali. Um handler que confiasse no payload
-    // funcionaria numa porta e falharia calado na outra.
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
         crm_leads: leadGanho,
@@ -190,9 +180,6 @@ describe("a mesma venda nunca é contada duas vezes", () => {
 
 describe("o que vira pendência visível na tela", () => {
   it("venda ganha sem valor não é enviada — e é registrada", async () => {
-    // `crm_leads.value_cents` é nullable e nada obriga a preenchê-lo no
-    // fechamento. Mandar 0 seria ACEITO e ensinaria ao otimizador que a venda
-    // não vale nada — pior que não mandar, porque não tem sintoma.
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
         crm_leads: { ...leadGanho, value_cents: null },
@@ -210,9 +197,6 @@ describe("o que vira pendência visível na tela", () => {
   });
 
   it("lead orgânico NÃO vira linha no livro-razão", async () => {
-    // Não havia nada a reportar. Gravar aqui encheria a tela de ruído e faria
-    // ninguém ler a lista de pendências duas vezes. O veredito ainda volta no
-    // HandlerResult, que o drain persiste no event_log.
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
         crm_leads: leadGanho,
@@ -355,9 +339,6 @@ describe("a matriz de plataformas é exaustiva", () => {
   });
 
   it("google_ads TEM transporte desde a migration 0307 — a ausência era do gclid, não do Google", async () => {
-    // Migration 0306 fechou a captura (landing page + extrator); 0307 fechou a
-    // credencial. `transporteDe("google_ads")` deixou de ser o `null`
-    // declarado — ver `lib/plataformas-de-anuncio/registry.ts`.
     expect(transporteDe("google_ads")).not.toBeNull();
 
     vi.mocked(createAdminClient).mockReturnValue(
@@ -460,11 +441,6 @@ describe("confirmação e recuperação", () => {
   );
 });
 
-/**
- * A identidade da Página / da WABA que a Meta cobra no Purchase de
- * clique-para-WhatsApp (#2098): error_subcode 2804116 recusava TODA venda
- * porque `user_data` saía só com `ctwa_clid` e `ph`.
- */
 describe("a identidade que a Meta exige em business_messaging (#2098)", () => {
   interface EventoDaMeta {
     user_data: Record<string, unknown>;

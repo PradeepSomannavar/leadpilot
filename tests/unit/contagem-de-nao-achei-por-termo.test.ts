@@ -5,26 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { termosSemResultado, type LinhaDeTermo } from "@/lib/ai/agents/uso-de-capacidades";
 
-/**
- * "NÃO ACHEI" CONTA POR TERMO, NÃO SÓ POR FERRAMENTA (#484, caminho 2).
- *
- * O caminho 1 do #484 (PR #1182) fez o vazio declarado da busca parar de ser
- * auditado como sucesso. O que faltava era o painel dizer QUAL termo não foi
- * encontrado: `fn_agent_tool_usage` (migration 0103) agrega SÓ por `tool_name`,
- * então "crm_search_products: 12 falhas" não separa "falta cadastrar um produto"
- * de "a busca erra sempre no mesmo termo".
- *
- * A cerca prende as duas pontas do SQL, porque SQL nenhum teste de TypeScript
- * exercita sem Docker (`pnpm test:db`, que roda a suíte `invariants`):
- *
- *   - ANTES: a `fn_agent_tool_usage` NÃO conhece termo — agrega por tool só;
- *   - DEPOIS: a irmã `fn_agent_tool_usage_por_termo` agrupa por (tool, termo),
- *     lendo a chave única `metadata.termo` que a tool passa a declarar.
- *
- * A leitura pura que alimenta a tela (`termosSemResultado`) é testada aqui
- * também — é o dado, não a tela: o aviso na Central (caminho 3) está fora do
- * recorte.
- */
 const RAIZ = join(__dirname, "..", "..", "supabase");
 const BASELINE = readFileSync(join(RAIZ, "baseline.sql"), "utf8");
 const CADEIA = readdirSync(join(RAIZ, "migrations"))

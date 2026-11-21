@@ -24,11 +24,6 @@ describe("bloqueioDePublicacao", () => {
     expect(bloqueioDePublicacao(pronto())).toBeNull();
   });
 
-  // ─── O defeito 1: a chave da instalação ──────────────────────────────────
-  //
-  // Este é o caso que o editor bloqueava para sempre. Não é um canto: é a
-  // escolha padrão de quem instala pelo kit e cola a chave no `.env`, que é o
-  // jeito como o produto é vendido.
   it("PUBLICA com a chave da instalação, sem nenhuma linha de credencial da org", () => {
     const motivo = bloqueioDePublicacao(
       pronto({

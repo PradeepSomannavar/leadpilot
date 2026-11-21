@@ -1,28 +1,3 @@
-/**
- * O BACKFILL 0068 NUNCA PODE GERAR DUAS LINHAS PARA O MESMO `model_id`.
- *
- * ## Por que este arquivo existe
- *
- * `ai_pricing` tem PK só em `model` (`ai_pricing_pkey`), enquanto `ai_models` é
- * único por `(provider, model_id)`. O backfill 0068 deriva `ai_pricing` de
- * `ai_models` num `insert ... select` idempotente embrulhado em `not exists`.
- * Quando o MESMO `model_id` existe sob DOIS provedores (ex.: `openrouter` e
- * `requesty`), o select devolve DUAS linhas iguais DENTRO da mesma passada — o
- * `not exists` não enxerga, porque os duplicados ainda não foram inseridos — e a
- * PK recusa com `duplicate key value violates unique constraint
- * "ai_pricing_pkey"`. Foi o bug relatado (issue): o `update.sh` para na etapa do
- * banco e o rollback `--force` falha no mesmo ponto.
- *
- * A correção é o `select distinct on (m.model_id) ... order by m.model_id,
- * m.input_price_per_million_cents asc`, que devolve UMA linha por `model_id`
- * (escolhendo deterministicamente o provedor de menor preço em caso de empate)
- * e preserva a idempotência com o `not exists` existente.
- *
- * Este teste lê o texto do `baseline.sql` e afirma que o bloco deduplica por
- * `model_id`. Ele roda na malha unitária (não exige Postgres/Docker), então pega
- * a regressão antes mesmo do `test:db` de CI; e é a CATRACA do fix: reverter o
- * bloco para `select` cru (sem `distinct on`) deixa este arquivo VERMELHO.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

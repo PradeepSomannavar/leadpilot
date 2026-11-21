@@ -1,50 +1,3 @@
-/**
- * O PAINEL DE SKILLS MOSTRA A VERSÃO NOVA DO CATÁLOGO — com dado real no banco,
- * em português e em espanhol, e o aviso SOME quando a pessoa adota (#1977).
- *
- * ─── O que este arquivo cobre e o que já estava coberto ─────────────────────
- * O estado "versão nova do catálogo" nasceu no #1927 e ganhou o comparativo no
- * #1962. Desde então existem duas provas, e as DUAS mockam o estado:
- *
- *   - `tests/unit/spec-versao-nova-catalogo.test.tsx` renderiza `SkillsClient`
- *     com `initialState` escrito à mão (#2224);
- *   - `app/api/v1/ai/skills/route.test.ts` prova o CÁLCULO de
- *     `versao_nova_catalogo` na rota GET.
- *
- * Faltava a terceira, e ela é a única que alcança o caminho inteiro: três
- * `skill_versions` de verdade no banco (duas de plataforma, uma cópia da org com
- * `forked_from_version_id`), o ponteiro de plataforma MOVIDO depois da cópia
- * instalada, o SSR de `app/app/ai/skills/page.tsx` montando o `initialState`, e
- * o "Adotar versão nova" refazendo o fork pela API. Nada disso se prova com
- * `initialState` mockado: um mock que esquecesse o `comparativo` ou o vínculo de
- * fork continuaria passando no teste de render.
- *
- * ─── As três provas da issue, nesta ordem ───────────────────────────────────
- * 1. O SEED (`scripts/seed-e2e-skill-versao-nova.ts`) semeia a skill do catálogo
- *    JÁ instalada na organização e move o ponteiro de plataforma para uma versão
- *    nova com descrição, palavras-chave e corpo diferentes.
- * 2. Quem olha a tela de longe confere o AVISO, o TÍTULO do comparativo, as
- *    palavras-chave que ENTRAM (+) e que SAEM (−) e o placar de LINHAS do
- *    procedimento — em pt-BR e depois em es, trocando o idioma pela própria tela
- *    (mesmo mecanismo de `agenda-presenca-recuperacao.spec.ts`).
- * 3. ADOTAR faz o aviso sumir — e some no BANCO, não só no cache do cliente:
- *    o `page.reload()` depois do clique é o que separa "o react-query invalidou"
- *    de "o ponteiro da organização andou".
- *
- * ─── Por que os textos do comparativo são números, não advinhados ───────────
- * O seed fixa o delta: corpo antigo de 4 linhas, novo de 5, com 3 idênticas
- * (LCS 3) → `+2 −1`; palavras-chave `agendar, remarcar, legado` →
- * `agendar, remarcar, reatendimento, lista de espera` → `+reatendimento, lista
- * de espera` e `−legado`. A spec cobra esses literais: se o comparativo passar a
- * contar errado (ou a tela passar a mostrar o diff de outro par de versões), o
- * vermelho aponta o número que mentiu.
- *
- * ─── RED ────────────────────────────────────────────────────────────────────
- * `E2E_SKILL_SEM_VERSAO_NOVA=1` faz o seed montar a cópia da organização
- * FORKADA DA VERSÃO ATUAL de plataforma — o catálogo não publicou nada depois
- * da instalação, então não há o que avisar. É a ausência exata do que se quer
- * provar, e a spec tem de reprovar no primeiro `expect` do aviso.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -84,20 +37,9 @@ interface Creds {
   skill_versao_nova?: SkillVersaoNova;
 }
 
-/**
- * Semeia SEMPRE, não só na primeira vez — o "Adotar versão nova" do fim do teste
- * move o ponteiro da organização, e a rodada seguinte herdaria um painel sem
- * aviso. O seed é idempotente e devolve o cenário ao começo.
- */
 function semear(): Creds {
   const p = path.join(RAIZ, ".e2e-creds.json");
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
-  // O binário LOCAL do tsx, e não `npx` como as specs irmãs: medido nesta VPS,
-  // `/usr/local/bin/npx` é um link para um npm que não está mais instalado, e o
-  // `spawnSync npx ENOENT` derruba a spec no primeiro passo — longe de qualquer
-  // coisa que ela queira provar. `node_modules/.bin/tsx` existe em qualquer
-  // checkout com dependências instaladas, e o `#!/usr/bin/env node` resolve no
-  // PATH do runner.
   execFileSync(path.join(RAIZ, "node_modules", ".bin", "tsx"), ["scripts/seed-e2e-skill-versao-nova.ts"], {
     stdio: "inherit",
     cwd: RAIZ,
@@ -135,10 +77,6 @@ async function trocarParaEspanhol(page: import("@playwright/test").Page): Promis
   await expect(page.getByTestId("seletor-de-idioma")).toHaveText("ES");
 }
 
-// Devolve o cenário E o idioma do `manager` mesmo quando o caso reprova no meio:
-// a troca para espanhol fica gravada no usuário compartilhado, e as specs
-// seguintes com o `manager` a herdariam. O seed é quem devolve (ver o cabeçalho
-// de `scripts/seed-e2e-skill-versao-nova.ts`).
 test.afterAll(() => {
   semear();
 });
@@ -148,10 +86,6 @@ test("o painel de Skills avisa da versão nova do catálogo em pt-BR e em es, e 
 }) => {
   const creds = semear();
   const skill = creds.skill_versao_nova as SkillVersaoNova;
-  // Contrato do seed: no cenário real a cópia instalada é a ANTIGA e o catálogo
-  // aponta para a NOVA. Os literais de palavras-chave e de placar lá embaixo só
-  // valem se este par for este — sem isto, um seed trocado de conteúdo passaria
-  // em asserção nenhuma e reprovaria em todas, com a acusação errada.
   if (skill.com_versao_nova) {
     expect(skill.descricao_copia, "o seed não instalou a cópia antiga").toBe(DESCRICAO_ANTIGA);
     expect(skill.descricao_plataforma, "o seed não publicou a versão nova").toBe(DESCRICAO_NOVA);

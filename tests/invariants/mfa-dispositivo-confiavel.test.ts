@@ -2,14 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * Migration 0747 — "confiar neste dispositivo". A confiança é uma linha de
- * `mfa_trusted_devices` amarrada ao `session_id` do JWT, e `fn_session_mfa_proven`
- * (a que as definer de agenda, resposta, roteamento etc. chamam) passa a aceitá-la.
- *
- * O caso que importa é o primeiro: se `authenticated` pudesse gravar na tabela,
- * qualquer sessão `aal1` com a senha certa se dispensaria do código sozinha.
- */
 const USUARIO = "dddddddd-0707-4000-8000-000000000001";
 const OUTRO = "dddddddd-0707-4000-8000-000000000002";
 const FATOR = "dddddddd-0707-4000-8000-0000000000f1";

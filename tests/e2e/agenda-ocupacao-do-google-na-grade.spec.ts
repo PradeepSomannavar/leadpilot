@@ -9,77 +9,13 @@ import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
 import { irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
 
-/**
- * O bloco de ocupação do Google na grade.
- *
- * ⚠️ O seletor NÃO é mais `agendamento-<id do evento>`, e a razão é de
- * contrato, não de estilo: a leitura passou a ser
- * `fn_agenda_ocupacao_google_do_dono` — o RPC que o Atendente também pode
- * chamar (#896, item 3) —, e a função devolve OCUPAÇÃO: início, fim,
- * transparência, status e o status da conexão, sem identidade do compromisso.
- * Essa lista está presa em
- * `tests/invariants/agenda-ocupacao-google-do-dono.test.ts`, que a cobra
- * coluna por coluna. Sem id do evento, o bloco se identifica na tela por dono +
- * fatia visível, e o seletor estável que sobra é a ORIGEM, que o produto já
- * carrega na célula (`data-origem="google_sync"`).
- */
 const blocoDoGoogle = (page: Page) => page.locator('[data-origem="google_sync"]');
 
-/**
- * O mesmo bloco na visão MÊS, que é outro elemento — o chip, não o card.
- *
- * O chip também se chamava pelo id do evento (`chip-mes-<id>`), e pelo mesmo
- * motivo deixou de existir: o `id` que ele carrega é DERIVADO (dono + fatia
- * visível), não o do compromisso. A saída pela ORIGEM precisou de um atributo
- * no chip — ele não a carregava, só o card da semana.
- *
- * O que NÃO serve aqui, e é o caminho tentador: apontar o chip pelo texto
- * "Ocupado". É exatamente o que o `toContainText(/ocupado/i)` logo abaixo
- * AFIRMA — selecionar por ele faria a asserção provar o próprio seletor, e o
- * rótulo poderia sumir da tela com a spec verde.
- */
 const chipDoGoogleNoMes = (page: Page) =>
   page.locator('[data-testid^="chip-mes-"][data-origem="google_sync"]');
 
-/**
- * A OCUPAÇÃO QUE VEM DO GOOGLE APARECE NA GRADE — e continua lá depois do
- * refetch.
- *
- * ─── O defeito que esta spec fecha ───────────────────────────────────────────
- *
- * `app/app/agenda/page.tsx` SEMEAVA os eventos externos na primeira pintura, e
- * `app/app/agenda/_client.tsx` os descartava assim que o GET respondia
- * (`agendamentosVivos ?? semente`) — porque
- * `GET /api/v1/agenda/agendamentos` nunca devolveu ocupação. Em visão Mês nem a
- * semente sobrevivia: o recorte muda, `naJanelaDoServidor` vira falso e o
- * fallback é `[]`.
- *
- * Consequência para quem usa: o horário ficava BLOQUEADO (o motor de slots lê
- * `calendar_external_events`) e a grade mostrava o dia VAZIO. Duas telas do
- * mesmo produto discordando sobre o mesmo horário.
- *
- * ─── Por que a semana SEGUINTE, e não a de hoje ──────────────────────────────
- *
- * A semente do servidor cobre apenas a semana da âncora. Semeando na semana
- * seguinte, o ÚNICO caminho possível para o bloco chegar à tela é a rota — o
- * que torna o caso incapaz de passar por acidente. É também o que faz este
- * arquivo REPROVAR na `main` sem o PR: lá o bloco nunca aparece.
- *
- * ─── O que cada caso mede ────────────────────────────────────────────────────
- *
- *  1. o bloco é DESENHADO (geometria por `getBoundingClientRect`, não a olho),
- *     diz "Ocupado", não vaza o título do evento, e nasce inerte;
- *  2. ele SOBREVIVE ao refetch — ida e volta de semana, e visão Mês;
- *  3. o nosso agendamento, na mesma tela, continua clicável e arrastável.
- */
-
 const RAIZ = path.resolve(__dirname, "../..");
 
-/**
- * O título do evento no Google. Ele é SEGREDO por contrato: a agenda conectada é
- * pessoal e a tela da agenda é vista pela gestão. Se esta frase aparecer no DOM,
- * o produto vazou a consulta médica de alguém para o chefe.
- */
 const TITULO_SIGILOSO = "Sessao de terapia QUARTA 15h consultorio";
 const EMAIL_DA_CONTA = "agenda-pessoal-qa@gmail.com";
 
@@ -148,13 +84,6 @@ async function conexaoDoGoogle(orgId: string, userId: string): Promise<string> {
   return (data as { id: string }).id;
 }
 
-/**
- * O instante ISO de `dia` às `hora` — calculado DENTRO do browser.
- *
- * A grade formata as colunas no fuso do BROWSER. Montar a data no Node daria um
- * dia diferente sempre que os dois relógios discordassem, e o bloco cairia na
- * coluna errada — que é indistinguível de "o bloco não apareceu".
- */
 async function instanteNoDia(page: Page, dia: string, hora: number): Promise<string> {
   return page.evaluate(
     ([d, h]) => {
@@ -200,10 +129,6 @@ test.describe("a ocupação do Google na grade da agenda", () => {
       .select("id")
       .single();
     if (error) throw new Error(`calendar_external_events: ${error.message}`);
-    // O id do evento NÃO é mais o seletor do bloco na grade (ver
-    // `blocoDoGoogle`): a leitura por função devolve ocupação, sem identidade.
-    // Ele segue medido aqui porque é ele que o domínio usa como chave do
-    // compromisso — e um insert que não devolvesse id seria outra falha.
     const eventoId = (evento as { id: string }).id;
     expect(eventoId, "o evento externo não ganhou id").toBeTruthy();
 
@@ -351,9 +276,6 @@ test.describe("a ocupação do Google na grade da agenda", () => {
       } as never)
       .select("id")
       .single();
-    // A sanidade da fixture, como nos dois casos irmãos: sem ela um insert que
-    // falhou em silêncio chega ao fim como "elemento não encontrado", que
-    // aponta para a tela em vez de apontar para o seed.
     expect((evento as { id: string } | null)?.id, "o evento externo não ganhou id").toBeTruthy();
 
     await db

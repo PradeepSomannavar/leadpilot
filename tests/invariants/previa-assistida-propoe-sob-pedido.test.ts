@@ -21,32 +21,6 @@ import { replyFixture } from "../support/autonomia-fixture";
 // O provider só reporta estes términos; "interrupted" é do SDK (ai >= 7.0.156), não do provider.
 type TerminoDoProvider = Exclude<FinishReason, "interrupted">;
 
-/**
- * PROPOSTA SOB PEDIDO — "Sugerir resposta" propõe um texto quando o turno
- * automático calaria (#3281), pelo caminho REAL das duas pontas.
- *
- * O caso medido pelo autor da issue: a clínica responde primeiro com o aviso
- * automático do WhatsApp Business, o agente cala (certo) e, mais de uma hora
- * depois, chegam escritas por uma PESSOA "Bom dia!" e "Como posso ajudar?". O
- * prompt de recepção lia as duas como robô, o turno automático terminou com
- * `messages_sent: 0` e **Sugerir resposta** devolveu o mesmo vazio: o operador
- * teve de escrever à mão — justamente no momento em que sabia mais que a regra.
- *
- * O dublê de modelo é roteirizado pela CONVERSA, não pelo índice da chamada:
- * ele cala enquanto o prompt não traz o pedido humano, e escreve quando traz.
- * Assim o MESMO cenário mede as três pontas:
- *
- * 1. ⛔ prévia assistida → proposta de texto (o rascunho do operador);
- * 2. CONTROLE: turno automático → continua em silêncio, e a instrução não chega
- *    nele (é o `preview?.kind === 'assisted'` que a prende ao rascunho);
- * 3. CONTROLE "nada a responder": conversa já respondida → prévia continua
- *    vazia, com `no_candidate`.
- *
- * Estes são controles de backend/SQL com modelo roteirizado, não a prova de
- * UI nem o par completo de `docs/doctrine/prova-em-par.md`. O botão, a revisão
- * e a aprovação têm jornada própria no harness de autonomia assistida.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -62,13 +36,6 @@ const pool = new pg.Pool({
 });
 const orgsCriadas: string[] = [];
 
-/**
- * A marca da instrução do pedido humano — o que o dublê escuta.
- *
- * Sem aspas de propósito: o dublê olha o prompt SERIALIZADO (`JSON.stringify`),
- * e uma marca com `"` viraria `\"` e nunca casaria — foi assim que a primeira
- * corrida do teste passou pelo passo novo e o dublê continuou calado.
- */
 const MARCA_DO_PEDIDO = "pediu um texto para esta conversa";
 const TEXTO_PROPOSTO = "Bom dia! Posso ajudar com o seu pedido?";
 const FECHAMENTO = JSON.stringify({
@@ -108,10 +75,6 @@ const enviar = (body: string) => ({
   warnings: [],
 });
 
-/**
- * O agente do cenário: com a regra de silêncio do prompt, ele CALA enquanto
- * ninguém disser que uma pessoa pediu o texto. É o dublê da issue.
- */
 interface CenarioDoModelo {
   textoSolto?: boolean;
   antesDoSilencio?: () => Promise<void>;
@@ -153,9 +116,6 @@ function deps(prompts: string[], cenario: CenarioDoModelo = {}): InboundTurnDeps
     llmCfg: { ...llmEdgeConfigFromEnv(ambiente), anthropicApiKey: "test-key" },
     knobs,
     log: createLogger(),
-    // Relógio REAL: as mensagens do cenário nascem com `now()`. Fixar o relógio
-    // no passado fecharia a janela de 24 h contra elas e o veto de janela
-    // mascararia o que este teste mede.
     clock: () => new Date(),
     embed: async () => ({ embedding: Array(1536).fill(0.1), promptTokens: 0, model: "stub" }),
     registry: modelo(prompts, cenario),
@@ -192,21 +152,10 @@ async function ultimoRascunho(org: string, conversation: string) {
   return rows[0];
 }
 
-/**
- * O agente do CENÁRIO é automático — o da issue respondia sozinho e um humano
- * clicou em "Sugerir resposta" na mesma conversa. Sem isto o turno automático
- * nem roda (`inbound-turn.ts`: `operationMode === 'assisted'` devolve cedo), e o
- * controle "o automático segue calado" passaria por não ter acontecido nada.
- */
 async function fixtureAutomática() {
   const f = await replyFixture(pool);
   orgsCriadas.push(f.org);
   await pool.query(`update ai_agents set operation_mode='automatic' where id=$1`, [f.agent]);
-  // O relógio é REAL (ver `deps`), então a janela de RESPOSTA do canal tem de
-  // cobrir o dia inteiro: com a padrão (7h-22h), rodar de madrugada no fuso do
-  // canal fazia o `outside_window` vetar a proposta e o teste ficar vermelho
-  // pela hora do relógio, não pelo motor. Mesmo recurso de
-  // `janela-de-resposta-no-turno.test.ts`.
   await pool.query(
     `insert into channel_knobs (organization_id, channel_session_id, resposta_start_hour, resposta_end_hour, allow_sunday)
      values ($1, $2, 0, 24, true)
@@ -458,9 +407,6 @@ describe("Sugerir resposta propõe quando o agente automático calaria (#3281)",
         await pool.query(`insert into llm_calls
           (organization_id,purpose,provider,model,cost_cents,status)
           values($1,'fixture_budget_control','anthropic','test-model',2000,'ok')`, [f.org]);
-        // O gate só bloqueia quem JÁ foi avisado neste mês (`decidirOrcamento`,
-        // regra 7: o primeiro cruzamento avisa e segue). Sem o aviso anterior,
-        // a recuperação seria exatamente esse primeiro cruzamento e passaria.
         await pool.query(`insert into agent_inbox_items
           (organization_id,kind,severity,title,body)
           values($1,'budget_warning','warn','O gasto de IA passou do aviso','fixture')`, [f.org]);

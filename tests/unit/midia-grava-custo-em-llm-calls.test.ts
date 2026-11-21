@@ -2,17 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ModuloDeTranscricao from "@/lib/messaging/media/transcription";
 
-/**
- * Visão e transcrição do worker de mídia saíam pagas e não deixavam linha em
- * `llm_calls` — a tabela que a tela de uso, Execuções e o teto de orçamento
- * leem. O que estes casos fixam: chamada que SAIU grava uma linha no ponto
- * certo, com a organização da linha do evento; chamada RECUSADA antes de sair
- * (destino interno, chave da instalação) não grava nada, porque não custou.
- *
- * Mesmo dublê de `midia-base-url-do-binding.test.ts`, mais a captura do insert
- * em `llm_calls`.
- */
-
 const downloadMock = vi.fn();
 const llmCallsInsertMock = vi.fn();
 const factoryMock = vi.fn(() => "modelo-de-mentira");
@@ -83,11 +72,6 @@ vi.mock("@/lib/messaging/media/derive", () => ({
 
 const credencial = vi.hoisted(() => ({
   origemDaChave: "credencial_da_organizacao" as "credencial_da_organizacao" | "chave_da_instalacao",
-  /**
-   * `null` = a conversa é a Anthropic de sempre e há chave OpenAI (degrau 2).
-   * Preenchido = a conversa é este modelo Google, que declara `audio`, e não há
-   * chave OpenAI nenhuma — a escada desce ao degrau 4.
-   */
   conversaGoogle: null as string | null,
   conversaOpenRouter: false,
   /** O dublê do serviço expõe `transcribeMedindo` com 0,3 centavo (30 s de whisper-1). */

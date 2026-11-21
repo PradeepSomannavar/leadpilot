@@ -1,9 +1,3 @@
-/**
- * O DISJUNTOR para de bater num fornecedor que não responde — e volta sozinho.
- *
- * O relógio é injetado (`agora`) em vez de falsificado: o que se prova é a
- * regra, e cada caso usa uma organização própria porque o estado é do processo.
- */
 import { describe, expect, it } from "vitest";
 
 import { falhasSeguidas, podeTentar, registrarFalha, registrarSucesso } from "@/lib/ai/decisao/disjuntor";
@@ -83,11 +77,6 @@ describe("disjuntor do Jev", () => {
   });
 });
 
-/**
- * POR (ORGANIZAÇÃO, TAREFA) SÓ NA PERGUNTA RECUSADA: a API derruba a chamada
- * inteira por uma pergunta malformada, e a das outras tarefas está certa. Chave,
- * crédito, limite e queda são da CONTA e param toda tarefa.
- */
 describe("disjuntor do Jev por tarefa", () => {
   const na = (organizationId: string, tarefa: string) => ({ organizationId, tarefa });
 
@@ -120,11 +109,6 @@ describe("disjuntor do Jev por tarefa", () => {
     },
   );
 
-  /**
-   * O roteador estoura o teto em todo turno, e a manipulação responde no mesmo
-   * turno. Com a demora na conta da organização, o sucesso da manipulação a
-   * zerava: medido, `podeTentar(roteador)` ficava `true` dez turnos seguidos.
-   */
   it("o sucesso de outra tarefa não zera a demora do roteador: com as tarefas alternadas, o dele abre", () => {
     const org = novaOrg();
     for (let turno = 0; turno < 3; turno++) {

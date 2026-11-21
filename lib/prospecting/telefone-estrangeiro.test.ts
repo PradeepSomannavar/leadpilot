@@ -2,24 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { normalizeProspect } from "@/lib/prospecting/schema";
 
-/**
- * Telefone estrangeiro na Prospecção — issue #3080.
- *
- * O defeito medido pelo autor, em instalação real: três buscas em Portugal
- * (20/20/19 empresas encontradas) terminaram com zero empresas abordáveis,
- * porque `normalizeProspect` descartava todo número que não fosse `+55` — e o
- * telefone original não ficava guardado em lugar nenhum. A busca é paga.
- *
- * O que estes casos fixam:
- *   1. com `+55` e 12 ou 13 dígitos, como antes;
- *   2. sem `+` e com 10 ou 11 dígitos, como antes (prefixa `55`);
- *   3. COM `+` e OUTRO código de país, entre 8 e 15 dígitos (E.164), o número
- *      passa com o `+` na frente — o país está escrito no número, nada é
- *      adivinhado;
- *   4. qualquer outra coisa continua `null`.
- *
- * Tudo pelo caminho real: entrada crua do provedor de Mapas → `normalizeProspect`.
- */
 function telefoneDe(raw: string): string | null {
   return normalizeProspect({ title: "Empresa Exemplo", placeId: "p-3080", phone: raw })?.phone ?? null;
 }

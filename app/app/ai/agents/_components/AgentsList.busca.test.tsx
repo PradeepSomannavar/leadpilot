@@ -1,16 +1,3 @@
-/**
- * A BUSCA DA LISTA DE AGENTES IGNORA ACENTO (#4165).
- *
- * O filtro era `a.name.toLowerCase().includes(query.trim().toLowerCase())`:
- * ignora caixa e não ignora acento, então quem digita `pos-venda` — o gesto de
- * quem digita rápido — fica com a lista vazia e conclui que o agente não existe.
- *
- * A régua é a de sempre (`termoSemAcento`, `lib/inbox/termo-de-busca.ts`) e vale
- * para OS DOIS lados: normalizar só o termo deixaria `"São João".includes("sao
- * joao")` falso, que é o erro clássico deste defeito.
- *
- * Prova de componente, com o termo da issue. Não houve digitação em navegador.
- */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -62,9 +49,6 @@ afterEach(cleanup);
 describe('Agentes: "pos-venda" acha o agente "Pós-venda"', () => {
   const LISTA = [
     agente("a1", "Atendimento Pós-venda"),
-    // Hífen e espaço não são a mesma coisa: a régua normaliza ACENTO, não
-    // pontuação. Este segundo agente existe para o caso em maiúsculas sem
-    // hífen, que é como muita gente escreve o nome por aí.
     agente("a2", "Pós Venda"),
     agente("a3", "Suporte técnico"),
   ];

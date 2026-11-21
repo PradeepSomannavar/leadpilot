@@ -1,20 +1,3 @@
-/**
- * OS CONTROLES NOVOS DO GATILHO DE SILÊNCIO, PELA TELA.
- *
- * Renderização e interação em jsdom, com Testing Library: abre o painel, acha os
- * dois controles novos, mexe neles e mede O QUE SAI NO PATCH — que é o que
- * decide o comportamento do motor. Nenhum acesso a produção, nenhum serviço:
- * `apiClient` é falso e `sonner` também.
- *
- * ⚠️ O QUE ISTO **NÃO** É. Não é a prova do DoD 12. jsdom não tem layout: não há
- * pixel, não há recorte, não há sobreposição, não há foco real nem rolagem — e o
- * painel deste controle JÁ teve um defeito desses (o «Salvar gatilho» caindo
- * abaixo da dobra numa tela de 720 px, o que motivou a classe de rolagem no
- * `PopoverContent`). Esse tipo de defeito só aparece num navegador de verdade,
- * medido por `getBoundingClientRect`. O que estes casos provam é o CONTRATO da
- * tela: o campo existe, tem rótulo acessível, aceita o valor e grava o que
- * prometeu.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

@@ -61,9 +61,6 @@ describe("interpolateTemplate", () => {
 });
 
 describe("identificador técnico não vira nome (regra de nomeDoContato)", () => {
-  // `display_name` de resíduo (`Contato 543134@lid`) não é nome de gente: a
-  // regra central (`lib/contacts/rotulo-do-contato.ts`) o recusa, e o template
-  // não pode mandar "Oi Contato" ao cliente.
   it("display_name técnico → mantém o literal e avisa", () => {
     const contato = { name: null, displayName: "Contato 543134@lid" };
     expect(interpolateTemplate("Oi {{primeiro_nome}}!", contato)).toBe("Oi {{primeiro_nome}}!");
@@ -98,9 +95,6 @@ describe("faltouNomeDeContato", () => {
 });
 
 describe("motivoDoCuringaLiteral (#2744)", () => {
-  // A decisão de barra/libera mora na FUNÇÃO PURA, e não só no componente: o
-  // repositório não tem `Composer.test.tsx`, e a lógica que barra o envio não
-  // pode depender de render para ser provada.
   it("curinga de nome literal sobrevivente → o motivo fixo (barra a resposta)", () => {
     expect(motivoDoCuringaLiteral("Hi {{nome}}, how are you?", { name: null })).toBe(
       MOTIVO_CURINGA_LITERAL,

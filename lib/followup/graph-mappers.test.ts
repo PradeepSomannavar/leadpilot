@@ -165,12 +165,6 @@ describe("graphsEqual", () => {
   });
 });
 
-/**
- * `sourceHandle` é derivado da condição da aresta, nunca guardado no grafo. Sem
- * isto, reabrir um fluxo salvo desenharia TODA aresta saindo da primeira
- * bolinha: o roteamento seguiria certo e só o desenho mentiria — defeito que
- * ninguém percebe a tempo, porque nada quebra.
- */
 describe("toReactFlow — de qual bolinha a aresta sai", () => {
   const GRAFO: FlowGraph = {
     nodes: [

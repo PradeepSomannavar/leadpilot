@@ -1,15 +1,3 @@
-/**
- * Prova pela TELA da Fase 5: conectar o canal oficial pelo frontend.
- *
- * O que precisa ser provado, e não só "a página abre":
- *   1. o admin chega pelo hub de configurações, clicando;
- *   2. credencial ERRADA é recusada **com o motivo da Meta** e nada é gravado —
- *      este é o caso que distingue "validar" de "aceitar e torcer";
- *   3. credencial certa conecta, e a tela mostra o que colar no painel da Meta.
- *
- * O caso 2 usa a Graph API REAL. Não há mock: o valor da tela é justamente falar
- * com a Meta antes de gravar, e mockar isso testaria o mock.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -35,15 +23,8 @@ const REAL = {
 test.describe.configure({ mode: "serial" });
 
 test("o admin chega ao canal oficial pela área de Conexões", async ({ page }) => {
-  // A tela MUDOU DE LUGAR de propósito (2026-07-31): conectar canal — por QR ou
-  // oficial — vive em Conexões, e não mais espalhado em Configurações. Este caso
-  // acompanha a decisão em vez de fossilizar o caminho antigo; o redirect da rota
-  // velha e o card-ponte do hub são cobertos por `conexoes-abas.spec.ts`.
   await page.goto("/app/connections");
 
-  // Foto ANTES da asserção: quando a aba não aparece, o artefato de erro do
-  // Playwright nem sempre traz o snapshot, e ler evidência indireta me levou a
-  // três diagnósticos errados seguidos.
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: `${EVIDENCE}/00-hub-antes-da-assercao.png`, fullPage: true });
 
@@ -74,16 +55,8 @@ test("credencial errada é RECUSADA com o motivo da Meta, e nada é gravado", as
   // 422, não 500: credencial ruim é entrada inválida, não falha nossa.
   expect(res.status()).toBe(422);
 
-  // A asserção original era `toHaveCount(0)` — ela presumia estado limpo e
-  // vermelheceu porque já existe uma conexão desta org. O que importa não é
-  // "nada conectado": é que a tentativa RUIM **não estragou a conexão boa**.
-  // Uma credencial errada não pode derrubar quem já estava enviando.
   await page.reload();
   await expect(page.getByTestId("canal-oficial-root")).toBeVisible({ timeout: 20_000 });
-  // A conexão anterior segue INTACTA: o número real continua lá e o id inventado
-  // não entrou em lugar nenhum. Não asserto "credencial guardada" aqui porque
-  // neste ponto da série ainda não houve conexão bem-sucedida — asserção que
-  // presume um estado futuro é como a anterior falhou.
   await expect(page.getByTestId("canal-conectado")).toContainText("1103328999528818");
   await expect(page.getByTestId("canal-conectado")).not.toContainText("000000000000000");
   await page.screenshot({ path: `${EVIDENCE}/02-credencial-recusada.png`, fullPage: true });

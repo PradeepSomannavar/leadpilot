@@ -1,12 +1,3 @@
-/**
- * A assinatura do emissor (#2066): o nome de quem fala em negrito acima do texto.
- *
- * A casa de regras é PURA (`lib/messaging/assinatura.ts`) — quem lê o settings
- * e resolve o nome do atendente é o handler. Este arquivo prende o formato
- * (`*Nome*\n`), o opt-in só-com-`true`, o nome configurável da IA e a regra de
- * "não assina automação". A fiação dentro do handler tem prova à parte em
- * `tests/unit/assinatura-nas-mensagens.test.ts`.
- */
 import { describe, expect, it } from "vitest";
 
 import {

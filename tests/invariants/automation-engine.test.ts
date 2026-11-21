@@ -6,22 +6,6 @@ import { registerAction } from "@/lib/automation/actions";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { GOV_CONTACT_2, GOV_CONTACT_3, GOV_LEAD, GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql, lastLine } from "./gov-helpers";
 
-/**
- * Task 8 (spec webhooks/automação 2026-07-17) — engine do motor de regras.
- *
- * Mesmo double de admin client dos harnesses irmãos (webhooks-trigger-events,
- * event-log-drain): o Postgres efêmero deste harness não tem PostgREST, então
- * `fakeAdminClient()` traduz o shape que `engine.ts` usa
- * (.from().select()/.insert()/.update() + .eq()/.order()/.maybeSingle())
- * pra SQL via `sql()` (docker exec psql).
- *
- * `automation_rules` (R1-R6) são seedadas via SQL cru (jsonb literal) — mais
- * simples que passar pelo fake client pra popular conditions/actions.
- * Eventos que resultam em INSERT em automation_rule_runs (FK event_id) usam
- * `emit_event` real via RPC; casos que retornam antes de qualquer insert
- * (anti-loop, postpone) usam um EventRow montado na mão (nenhum FK tocado).
- */
-
 function sqlString(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
@@ -41,16 +25,6 @@ class FakeQuery implements PromiseLike<QResult> {
   private selectCols = "*";
   private selectAfterMutation = false;
   private mutationData: Record<string, unknown> | null = null;
-  /**
-   * A chave única do `insert`/`upsert` (#2974).
-   *
-   * O motor reserva a chave `(regra, contato)` com
-   * `.upsert(…, { onConflict, ignoreDuplicates: true })`, que no fio é
-   * `insert … on conflict (<colunas>) do nothing` + `resolution=ignore-duplicates`.
-   * Sem traduzir as opções aqui, o harness mandaria um `insert` CRU: a chave
-   * repetida viraria violação de unicidade (erro) em vez de lista vazia, e o
-   * caminho que o motor mede com `data === null` nunca seria exercido.
-   */
   private insertOpts: { onConflict?: string; ignoreDuplicates?: boolean } | null = null;
   private filters: Array<{ col: string; val: unknown }> = [];
   private orderCol?: string;
@@ -76,11 +50,6 @@ class FakeQuery implements PromiseLike<QResult> {
     return this;
   }
 
-  /**
-   * `upsert(…, { ignoreDuplicates: true })` é o mesmo `on conflict do nothing` do
-   * insert — aqui os dois caem no mesmo caminho de propósito, porque é o mesmo
-   * SQL que o PostgREST monta.
-   */
   upsert(data: Record<string, unknown>, opts?: { onConflict?: string; ignoreDuplicates?: boolean }): this {
     this.mode = "insert";
     this.mutationData = data;
@@ -105,12 +74,6 @@ class FakeQuery implements PromiseLike<QResult> {
     return this;
   }
 
-  /**
-   * `limit` entrou com o #2974: a conferência "esta regra já rodou para este
-   * contato?" usa `.limit(1)` com LISTA (nunca `maybeSingle()`, que erra quando
-   * há mais de uma linha). Sem traduzir o `limit` aqui, o harness devolveria
-   * todas as linhas e o caso mediria outra coisa.
-   */
   limit(n: number): this {
     if (this.mode !== "select") throw new Error("limit() só é usado em select neste harness");
     this.limitN = n;
@@ -365,22 +328,6 @@ describe("runAutomationForEvent — motor de regras (Task 8)", () => {
   });
 
   it("postpone: adia o evento inteiro ANTES de qualquer ação (all-or-nothing), e a espera VIRA um run 'adiado'", async () => {
-    // ═══ Por que este caso mudou, e por que ele passava por ACIDENTE ═══
-    //
-    // Ele afirmava `runsCount()` inalterado — "zero runs" — e usava um id de
-    // evento SINTÉTICO (`00000000-…-0003`) que nunca existiu em `event_log`.
-    // Enquanto adiar não gravava nada, as duas coisas conviviam sem se tocar.
-    //
-    // Desde que o adiamento passou a ser um ESTADO (migration 0175), o motor
-    // grava um run `adiado` — e a FK `automation_rule_runs_event_id_fkey` exigia
-    // um evento que a fixture não tinha. O INSERT falhava, o log gritava
-    // ("não foi possível registrar o adiamento", visível no job `invariants`),
-    // e o caso continuava VERDE lendo zero runs. Verde pelo motivo errado: ele
-    // media a FK quebrada, não o comportamento.
-    //
-    // Agora o evento é REAL, e a asserção é a que importa — porque "não
-    // apareceu nada na Atividade" e "a automação não rodou" serem a mesma tela
-    // foi o defeito que originou esta entrega inteira.
     const okBefore = fakeOkCalls;
     const antes = runsForRule(R5).length;
     const eventId = emitRealEvent("lead.stage_changed", "crm_lead", GOV_LEAD);
@@ -431,15 +378,6 @@ describe("runAutomationForEvent — motor de regras (Task 8)", () => {
     expect(runsCount()).toBe(before);
   });
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // #2974 — "NO MÁXIMO UMA VEZ POR CONTATO", medido contra o banco de verdade.
-  //
-  // O teste de unidade (lib/automation/limite-por-contato-no-motor.test.ts) usa
-  // um dublê. Aqui a decisão passa pelo Postgres: a coluna `contact_id` existe
-  // (é a migration 0731), a FK para `contacts` vale, e a segunda passagem do
-  // contato encontra a LINHA que a primeira gravou — o estado persistido, não
-  // memória de processo.
-  // ═══════════════════════════════════════════════════════════════════════════
   it("⭐ o mesmo contato roda R7 uma vez; a segunda passagem fica registrada com a razão e não executa", async () => {
     const okAntes = limiteCalls;
     const eventA = emitRealEvent("lead.created", "crm_lead", LEAD_LIMITE_A);
@@ -461,11 +399,6 @@ describe("runAutomationForEvent — motor de regras (Task 8)", () => {
       baseRow({ id: eventB, event_type: "lead.created", entity_kind: "crm_lead", entity_id: LEAD_LIMITE_A }),
     );
 
-    // O evento não vira "nada aconteceu": a decisão fica na tabela (a asserção
-    // abaixo), e é ela que a aba Atividade mostra. O `detail: uma_vez_por_contato`
-    // do retorno só aparece quando NENHUMA regra roda no evento — aqui o R1 (que
-    // casa todo lead.created) roda junto, então o retorno é o `ok` de sempre.
-    // Quem mede o `detail` é o teste de unidade do motor.
     expect(segunda.status).toBe("ok");
     expect(limiteCalls, "a segunda mensagem do mesmo contato executou a ação").toBe(okAntes + 1);
 
@@ -496,21 +429,6 @@ describe("runAutomationForEvent — motor de regras (Task 8)", () => {
     expect(ultima.status).toBe("success");
   });
 
-  /**
-   * ⭐ O ÁRBITRO DA CORRIDA, medido no BANCO e não no motor.
-   *
-   * Duas chamadas do motor NÃO conseguem correr de verdade neste harness: o
-   * `sql()` é `execFileSync`, então cada consulta bloqueia o laço de eventos e as
-   * duas passariam uma DEPOIS da outra — um caso verde que não mede corrida
-   * nenhuma. O que se mede aqui é a peça que faz a corrida ter um vencedor: a
-   * chave única e o `on conflict … do nothing` com que o motor a toma. É o
-   * SQL exato que o PostgREST monta para
-   * `.upsert(…, { onConflict, ignoreDuplicates: true })`.
-   *
-   * Sem o índice único este caso fica VERMELHO na segunda reserva (duas linhas, e
-   * o motor executaria duas vezes): é por isso que ele é invariante, e não
-   * comentário.
-   */
   it("⭐ a reserva da chave (regra, contato) é única no banco: a segunda tentativa não grava", () => {
     // R1 não tem a opção ligada, então o motor NUNCA reserva por ela: usar R1 aqui
     // deixa o caso sem ordem — nenhum outro teste deste arquivo disputa esta chave.

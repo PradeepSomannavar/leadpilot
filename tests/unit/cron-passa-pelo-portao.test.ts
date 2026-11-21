@@ -1,54 +1,3 @@
-/**
- * A CERCA DO PORTÃO DO PISO OCIOSO: PASSO NOVO ABAIXO DELE TEM DE ESTAR DECLARADO.
- *
- * ─── O defeito, medido (issue #3773) ────────────────────────────────────────
- *
- * O portão do piso ocioso (#3731) é uma SAÍDA ANTECIPADA DA ROTA INTEIRA:
- *
- *     if (await recursoOcioso("<recurso>")) return ok({ pulado: "recurso_ocioso" });
- *
- * Tudo que está ABAIXO dessa linha roda só quando o recurso tem trabalho. Quem
- * acrescenta um passo ali — um aviso, uma promoção, um fechamento — ganha um
- * passo que NÃO roda na instalação ociosa, que é o caso comum: sem erro, sem
- * log, sem teste vermelho. O passo novo nasce desligado e ninguém fica sabendo.
- *
- * Não é hipótese. O #3650 (Spec 32) pôs três passos na `historico-import`
- * (abrir as recuperações das quedas do número, promover/cancelar as que
- * aguardam, fechar os avisos de cliente já respondido) e teve de ALARGAR o sinal
- * do portão para eles — porque estavam antes da rodada. Os mesmos três passos,
- * três linhas abaixo do `return`, teriam ficado mudos, e o sintoma apareceria
- * dias depois numa instalação que "não faz nada".
- *
- * ─── O desenho: cada rota declara os passos, o teste confere contra o arquivo ─
- *
- * Cada rota com portão carrega uma constante local
- * `PASSOS_DEPOIS_DO_PORTAO` com os passos de NÍVEL SUPERIOR que rodam depois do
- * portão, na ordem do arquivo. Este teste lê o FONTE pelo AST, acha o `if` do
- * portão, acha a função que o contém e compara, índice por índice, o que está
- * de fato abaixo do portão com o que a rota declarou. Divergiu, reprova com
- * ARQUIVO e LINHA do passo infrator — é o vermelho que o defeito não dava.
- *
- * A declaração fica na rota, e não numa tabela aqui, de propósito: é onde quem
- * acrescenta o passo está olhando. Ao preencher a lista, a pessoa lê "este passo
- * está DEPOIS do portão" e decide com essa informação à vista — em vez de
- * descobrir o problema numa instalação ociosa.
- *
- * ─── Por que AST e não regex ────────────────────────────────────────────────
- *
- * A prosa deste repositório cita `recursoOcioso(` e `return ok({ pulado: ... })`
- * o tempo todo, inclusive no cabeçalho das próprias rotas. Um regex acusaria o
- * TEXTO que descreve a regra e ficaria cego para o código que a viola — o mesmo
- * motivo que já levou `cron-audita-so-quando-ha-efeito` ao AST.
- *
- * ─── O limite, declarado ────────────────────────────────────────────────────
- *
- * A lista é do NÍVEL SUPERIOR da função. Instrução acrescentada DENTRO de um
- * bloco que já existe (o corpo do `for` da `historico-import`, o `try` da
- * `prospecting`) não muda a lista e não reprova aqui. Isso é deliberado: código
- * aninhado já só roda quando o laço/condição que o contém teve trabalho, então
- * ele não é o passo que o portão desliga — mas é um buraco conhecido, e está
- * registrado no corpo do PR (#3773) como NÃO coberto.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -61,11 +10,6 @@ const DIR_CRON = join(RAIZ, "app", "api", "v1", "cron");
 /** O nome que cada rota usa para declarar; a cerca acha a constante pelo nome. */
 const NOME_DA_DECLARACAO = "PASSOS_DEPOIS_DO_PORTAO";
 
-/**
- * As rotas que saem pelo portão hoje (#3731, e as três do #3694). Rota nova com
- * portão entra sozinha. A `followup-flow-worker` não está aqui: lá o retrato
- * desliga etapa por etapa, sem saída antecipada da rota inteira.
- */
 const ROTAS_CONHECIDAS = [
   "agenda-google-push",
   "agenda-google-sync",
@@ -113,14 +57,6 @@ const colapsar = (texto: string): string => texto.replace(/\s+/g, " ").trim();
 /** Nome que o `const`/`let` liga, com o padrão de desestruturação como ele é. */
 function textoDoVinculo(nome: ts.BindingName, arq: ts.SourceFile): string {
   if (ts.isIdentifier(nome)) return nome.text;
-  // A CHAVE da desestruturação (`{ count: totalElegiveis }` -> `count`), não o
-  // apelido local: renomear o apelido não é passo novo e não deve reprovar.
-  // Os dois padrões são tratados separadamente de propósito: em
-  // `ObjectBindingPattern` os elementos são `BindingElement` (têm
-  // `propertyName`), e em `ArrayBindingPattern` são `ArrayBindingElement`, que
-  // inclui `OmittedExpression` — e `filter` só estreita dentro de um array de
-  // tipo único. Misturar os dois num `nome.elements` faz o compilador recusar
-  // `propertyName` e `name`.
   if (ts.isObjectBindingPattern(nome)) {
     const partes = nome.elements.map((e) =>
       e.propertyName ? e.propertyName.getText(arq) : textoDoVinculo(e.name, arq),
@@ -143,11 +79,6 @@ function textoDoAlvo(expr: ts.Expression | ts.VariableDeclarationList, arq: ts.S
   return colapsar(expr.getText(arq));
 }
 
-/**
- * O rótulo do passo, derivado da FORMA do código — `const {data, error}`,
- * `if (error)`, `for (item of active)`, `try`, `return`. É o que a rota escreve
- * na declaração e o que a mensagem de erro cita; a ordem é a do arquivo.
- */
 function rotuloDoPasso(no: ts.Statement, arq: ts.SourceFile): string {
   if (ts.isVariableStatement(no)) {
     const prefixo = (no.declarationList.flags & ts.NodeFlags.Const) !== 0 ? "const" : "let";
@@ -205,10 +136,6 @@ function declaracaoDaRota(arq: ts.SourceFile): string[] | null {
   return null;
 }
 
-/**
- * Lê uma rota. Devolve `null` quando ela não tem o portão — a esmagadora maioria
- * das 47 rotas de cron; só as do piso ocioso entram na cerca.
- */
 export function lerPortao(fonte: string, arquivo: string): Leitura | null {
   const arq = ts.createSourceFile(arquivo, fonte, ts.ScriptTarget.Latest, true);
 
@@ -238,10 +165,6 @@ export function lerPortao(fonte: string, arquivo: string): Leitura | null {
   };
 }
 
-/**
- * As divergências entre o que a rota DECLARA e o que ela FAZ abaixo do portão.
- * Vazio = cerca verde. Cada mensagem começa por `arquivo:linha:` do passo.
- */
 export function divergencias({ arquivo, linhaDoPortao, declarados, passos }: Leitura): string[] {
   if (declarados === null) {
     return [
@@ -284,9 +207,6 @@ function lerDaRota(rota: string): Leitura | null {
 
 describe("portão do piso ocioso × passo abaixo dele (#3773)", () => {
   it("o instrumento enxerga as rotas e as declarações (controle positivo)", () => {
-    // Sem isto, um `readdir` vazio ou um AST que nunca casa o portão fariam o
-    // caso abaixo passar por vacuidade: "zero divergências" seria verdade e não
-    // significaria nada.
     const rotas = rotasDeCron();
     expect(rotas.length).toBeGreaterThan(20);
     const comPortao = rotas.filter((rota) => lerDaRota(rota) !== null);
@@ -357,9 +277,6 @@ describe("portão do piso ocioso × passo abaixo dele (#3773)", () => {
     });
 
     it("só o nível superior é declarado — passo DENTRO de bloco existente não entra (limite conhecido)", () => {
-      // Não é folga: o `for` já só roda quando houve linha para ela processar,
-      // então o portão não é o que desliga o que está dentro dele. O limite está
-      // registrado no cabeçalho e no corpo do PR.
       const comPassoDentroDoLaco = `
         import { recursoOcioso } from "@/lib/cron/piso-ocioso";
         const PASSOS_DEPOIS_DO_PORTAO = ["for (l of linhas)", "return"];

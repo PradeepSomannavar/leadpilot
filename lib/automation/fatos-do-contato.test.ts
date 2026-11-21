@@ -17,14 +17,6 @@ import {
 } from "./conditions";
 import { carregarFatosDoContato, LIMITE_DE_HORARIOS, STATUS_MARCADOS } from "./fatos-do-contato";
 
-/**
- * A LEITURA da condição do contato (#3814) — a fonte de verdade, o número de
- * consultas e o que acontece quando não há linha ou a leitura falha.
- *
- * O dublê GRAVA a cadeia de chamadas em vez de filtrar: filtrar é trabalho do
- * Postgres, e o que este teste precisa provar é o que se PERGUNTA — mesmo
- * desenho de `lib/followup/silence-sweep-inscricao-viva-query.test.ts`.
- */
 type Chamada = { metodo: string; args: unknown[] };
 type Consulta = { tabela: string; chamadas: Chamada[] };
 
@@ -88,9 +80,6 @@ describe("carregarFatosDoContato — a leitura do contato", () => {
     // UMA pergunta — por avaliação, nunca uma por condição ou por regra.
     expect(perguntasDaCondicao).toHaveLength(1);
     expect(perguntasDaVarredura).toHaveLength(1);
-    // A MESMA pergunta, argumento por argumento. Se alguém trocar a lista de
-    // status de um lado só, este teste cai: a condição e a varredura passariam
-    // a discordar sobre o mesmo contato.
     expect(perguntasDaCondicao[0]!.chamadas).toEqual(perguntasDaVarredura[0]!.chamadas);
 
     const chamadas = perguntasDaCondicao[0]!.chamadas;
@@ -213,9 +202,6 @@ describe("a condição do contato no vocabulário do editor e na porta da API", 
   });
 
   it("todo valor que o editor grava volta igual ao ler — o tipo pode ter `|` (#3821)", () => {
-    // Todas as combinações do controle: resposta × prazo × tipo. Os tipos com
-    // `|` são o defeito medido: `nao|7|Corte|Barba` era lido como `null`, a
-    // tela voltava o seletor para "Sim" e a porta recusava com a frase do prazo.
     const respostas = ["sim", "nao"] as const;
     const prazos = [null, 1, 7, DIAS_MAXIMOS_DA_AGENDA];
     const tipos = [

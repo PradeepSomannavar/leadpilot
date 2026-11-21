@@ -1,51 +1,3 @@
-/**
- * E2E — O CADASTRO QUANDO O PROVEDOR NÃO PEDE CONFIRMAÇÃO DE E-MAIL.
- *
- * ─── O defeito, medido pela tela ────────────────────────────────────────────
- *
- * Com "Confirm email" DESLIGADO no provedor de auth — escolha do operador da
- * instalação, e o estado de muita VPS recém-montada —, `signUp()` devolve a
- * SESSÃO junto do usuário: a pessoa já entrou. A tela, que não sabia disso,
- * mostrava assim mesmo:
- *
- *     Confirme seu e-mail
- *     Enviamos um link de confirmação para <e-mail>.
- *     Abra o e-mail e clique no link para ativar sua conta.
- *
- * E-mail nenhum foi enviado. Medido na `origin/main` @ `4d50f63f`, dirigindo
- * esta mesma jornada: o texto acima aparecia, o cookie `sb-deskcomm-auth` já
- * estava no browser, e `user_organizations` do usuário novo vinha `[]`. A saída
- * existe desde o PR #465 (`/get-started`), mas a pessoa não tem motivo nenhum
- * para descobri-la: ela foi mandada esperar. Fica parada, autenticada e sem
- * organização, até desistir.
- *
- * Achado de @KIRAzinx566, com um cliente real preso nessa tela.
- *
- * ─── Por que esta spec está FORA do CI ──────────────────────────────────────
- *
- * A precondição não é um dado que a spec possa semear: é a configuração do
- * PROVEDOR (`GOTRUE_MAILER_AUTOCONFIRM`), fixada quando o Supabase local sobe,
- * e o `supabase/config.toml` do repo declara `enable_confirmations = true` — que
- * é o que as outras specs de cadastro exercitam. Ligar o autoconfirm para esta
- * spec mudaria o provedor para a suíte inteira.
- *
- * Por isso ela vive em `FORA_DO_CI` (com o motivo escrito lá) e o gate de todo
- * dia é o par de testes de unidade, que roda no `verify`:
- *
- *   - `app/actions/auth/signUp.test.ts` — a action DIZ que a sessão veio aberta
- *   - `tests/unit/cadastro-sem-confirmacao-nao-manda-esperar-email.test.tsx`
- *     — a tela AGE sobre isso
- *
- * Esta spec é a prova pela tela de que os dois, juntos, resolvem a jornada real.
- * Para rodá-la, ligue o autoconfirm no provedor local e rode só este arquivo:
- *
- *   docker inspect supabase_auth_<projeto> --format '{{json .Config.Env}}'  # guarde
- *   # recrie o container com GOTRUE_MAILER_AUTOCONFIRM=true
- *   pnpm exec playwright test tests/e2e/cadastro-sem-confirmacao-de-email.spec.ts
- *
- * Ela CONFERE a precondição antes de medir e falha alto se não estiver de pé —
- * uma spec que se auto-pula aqui leria como "a jornada está boa".
- */
 import { randomUUID } from "node:crypto";
 
 import { test, expect } from "./helpers/test";
@@ -142,10 +94,6 @@ test("⭐ o cadastro não manda esperar um e-mail que não vai chegar", async ({
 test("⭐ quem se cadastra POR UM CONVITE vai aceitá-lo, não abrir empresa própria", async ({
   page,
 }) => {
-  // O contrapeso do caso acima. Um desvio que mandasse todo mundo para
-  // `/get-started` resolveria a jornada de cima e recriaria, um andar acima, o
-  // erro que `decidirConviteDoSignup` existe para evitar: dar organização
-  // própria a quem foi convidado para uma que já existe.
   const { data: org, error } = await svc
     .from("organizations")
     .insert({

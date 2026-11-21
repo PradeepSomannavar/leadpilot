@@ -1,9 +1,3 @@
-/**
- * #3564: motor INPROCESS real → pick → wrappers do inbound → policy → SDK MCP
- * e socket HTTP reais. Só o fornecedor e o provider do modelo são sintéticos.
- * O adaptador pgComoSupabase usa PG real, sem PostgREST/Auth/RLS/rota HTTP/UI.
- * Não executar fora do harness de banco reservado pelo mantenedor.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -82,9 +76,6 @@ beforeAll(async () => {
     return montado ? { ...montado, fetch: fornecedor!.fetch,
       ...(contatoMontado ? { contato: contatoMontado } : {}) } : null;
   });
-  // O servidor do PRÓPRIO agente (#4317): mesma decoração, mesma junta — só o
-  // transporte é sintético. Carga, leitura da linha, abertura da chave CIFRADA,
-  // descoberta e montagem são as de produção.
   vi.spyOn(cargaDoAgente, "carregarServidoresDoAgenteNoTurno").mockImplementation(
     async (db, org, agentId, ids, opcoes) =>
       carregarDoAgenteReal(db, org, agentId, ids, { ...opcoes, fetch: fornecedor!.fetch }),
@@ -254,16 +245,6 @@ describe("MCP na prévia — composição inprocess com PG real", () => {
   });
 });
 
-// ─── #4317 — o servidor MCP DO PRÓPRIO agente (migration 9095) ────────────────
-//
-// O #3575 abriu a prévia para o servidor MCP da ORGANIZAÇÃO; o do AGENTE chegava
-// ao mesmo ponto por outro laço (`servidoresDoAgente` em `lib/ai/runtime/tools`)
-// e caía em `unknown_preview_tool`. Este bloco é a prova COMPOSTA que a issue
-// pede: a fixture é uma linha real em `ai_agent_mcp_servers` com a chave
-// CIFRADA (AES-256-GCM, `cifrar("chave", …)`) aberta pela carga de produção, e
-// o caminho é o do motor INPROCESS até o socket. O que se prova: a Leitura com
-// as DUAS metades (marca do admin E `readOnlyHint` do servidor) executa; sem
-// qualquer uma delas — inclusive a Escrita — a prévia continua recusando.
 const SLUG_DO_AGENTE = "erpsint";
 const NOME_DO_MODELO = `${SLUG_DO_AGENTE}__${NOME}`;
 

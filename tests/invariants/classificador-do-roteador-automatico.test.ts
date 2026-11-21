@@ -1,35 +1,3 @@
-/**
- * O ROTEADOR NASCE EM "AUTOMÁTICO" — E A CURA NÃO APAGA ESCOLHA DE QUEM ESCOLHEU.
- *
- * O defeito medido (2026-10-02, `llm_calls` de uma instalação real): o
- * `ai_routers.config` semeava `'classifier_model', 'claude-haiku-4-5'`. Numa
- * organização configurada na **OpenRouter**, esse id entrava pelo precedência 3
- * de `decidirBinding` (modelo do call site vence o padrão da organização) e ia
- * para o endpoint da OpenRouter:
- *
- *   provider openrouter · model claude-haiku-4-5 · http_status 400
- *   error_message "claude-haiku-4-5 is not a valid model ID"
- *
- * A organização nunca escolheu Claude — o default do banco escolheu por ela. E o
- * id não existe na OpenRouter (lá é `anthropic/claude-haiku-4.5`, com ponto).
- * Três chamadas 400, o classificador calado, e todo turno caindo no fallback.
- *
- * O unitário (`tests/unit/router-config-classificador-automatico.test.ts`) mede o
- * TEXTO do schema. O que este mede é o que o self-host faz: o default no banco
- * depois de aplicar o `baseline.sql`, e a cura das linhas já semeadas.
- *
- * ⚠️ Por que isto NÃO pode ser só "o default não tem a chave": a cura por
- * `update` tem dois erros possíveis e silenciosos. `set config =
- * jsonb_build_object(...)` em vez de `config - 'classifier_model'` reescreve a
- * linha e apaga o `sticky`/`min_confidence` que a pessoa ajustou. E uma cura
- * larga demais apaga o que funcionava: o seed numa organização Anthropic (lá o
- * alias `claude-haiku-4-5` resolve, 0104) ou a escolha deliberada
- * `anthropic/claude-haiku-4-5` pela Requesty (catálogo da 0410).
- *
- * A cura testada é a do PRÓPRIO apêndice do `baseline.sql`, lida do arquivo e
- * executada — não uma cópia dela. Uma cópia continuaria verde se a guarda do
- * arquivo mudasse. O unitário garante que a migration tem o mesmo texto.
- */
 
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -46,23 +14,8 @@ const pool = new pg.Pool({
 
 /** O único id que a 0085 semeou em `ai_routers` — e que a OpenRouter rejeita. */
 const ID_SEMEADO = "claude-haiku-4-5";
-/**
- * NÃO é seed: é um modelo válido do catálogo da Requesty (0410), que a tela
- * oferece e grava com `classifier_provider = 'requesty'`. A cura não pode tocá-lo.
- */
 const HAIKU_DA_REQUESTY = "anthropic/claude-haiku-4-5";
 
-/**
- * Organização com EXATAMENTE este `settings`; `{}` = provedor efetivo Anthropic
- * (`llmSettingsSchema`).
- *
- * O `settings` vai num UPDATE depois do INSERT, e não no INSERT: o gatilho
- * `trg_seed_org_llm_defaults` (before insert) grava `llm.provider = 'anthropic'`
- * em toda organização nova sem `default_model` — medido: com o settings no
- * INSERT, a organização "na OpenRouter" nascia Anthropic e o caso da cura ficava
- * vermelho pelo motivo errado. Organização antiga (anterior ao gatilho) ou
- * editada pela API pode não ter o campo, e é esse estado que o teste precisa.
- */
 async function criarOrganizacao(settings: Record<string, unknown> = {}): Promise<string> {
   const org = randomUUID();
   await pool.query(
@@ -79,11 +32,6 @@ async function criarOrganizacao(settings: Record<string, unknown> = {}): Promise
 
 const NA_OPENROUTER = { llm: { provider: "openrouter" } };
 
-/**
- * O UPDATE da cura como o self-host o aplica: o texto do bloco da 0530 no
- * apêndice do `baseline.sql`, sem cópia. O escopo por id só existe para o teste
- * não alcançar linhas de outros arquivos da suíte — a guarda é a do arquivo.
- */
 const CURA_DO_APENDICE = (() => {
   const sql = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
   const rotulo = sql.indexOf('-- ---- classificador do roteador nasce "Automático" (migration 0530) ----');
@@ -198,9 +146,6 @@ describe("a cura alcança o seed que quebrava, e só ele", () => {
     ["provider vazio", { llm: { provider: "" } }],
     ["provider que não é texto", { llm: { provider: 5 } }],
   ])("organização Anthropic (%s): o seed funcionava e fica", async (_caso, settings) => {
-    // `llmSettingsSchema` (`credentials.ts`) cai para 'anthropic' nos quatro
-    // casos, e lá o alias `claude-haiku-4-5` resolve (0104). Tirar o seed
-    // trocaria o Haiku pelo modelo padrão da organização sem ninguém escolher.
     const roteador = await criarRoteador(await criarOrganizacao(settings), {
       classifier_model: ID_SEMEADO,
       sticky: true,

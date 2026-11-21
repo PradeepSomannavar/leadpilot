@@ -1,16 +1,3 @@
-/**
- * CADA CHAMADA DO SEAM DIZ QUANTOS PASSOS TEVE E DE QUE É FEITO O PEDIDO.
- *
- * `llm_calls` só tinha totais: o "2 passos de ~28,7 mil tokens" da investigação
- * de consumo teve de ser INFERIDO. A migration 9105 acrescenta sete colunas e
- * `runModelCall` passa a preenchê-las no INSERT — depois da resposta, fora de
- * `latency_ms`, e sem tocar no que foi ao provedor.
- *
- * Pelo SEAM inteiro, com o pool fingido e o `generateText` dublê (o mesmo molde
- * de `custo-do-provedor-personalizado-vem-do-catalogo.test.ts`). O ponto de
- * verdade são os parâmetros `$16..$22` do INSERT. As posições `$1..$15` não
- * mudam — o custo continua em `params[11]`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -127,11 +114,6 @@ describe("llm_calls grava passos e composição do pedido", () => {
     });
 
     expect(inserts).toHaveLength(1);
-    // 23 — e não 22 — desde a 9348 (#4426): `preview_run_id` entrou no FIM da
-    // lista de colunas, como `$23`. As posições `$1..$22` NÃO se moveram (é por
-    // isso que o custo continua em params[11] e os passos em params[15]); o que
-    // mudou foi só o tamanho da lista. Aqui o run é real, sem prévia: a coluna
-    // nova vai NULA e nada muda para o turno de verdade.
     expect(params).toHaveLength(23);
     expect(params[15]).toBe(2); // passos
     expect(params[16]).toBe(1000); // entrada do 1º passo, como o provedor informou

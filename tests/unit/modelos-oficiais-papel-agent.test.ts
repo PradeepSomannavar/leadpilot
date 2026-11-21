@@ -1,43 +1,3 @@
-/**
- * O SELETOR DA JANELA FECHADA NÃO NASCE VAZIO PARA QUEM ATENDE (#2328).
- *
- * ─── O defeito ───────────────────────────────────────────────────────────────
- *
- * `JanelaFechadaAviso` pede `GET /api/v1/channels/templates` e filtra o que
- * voltou por `status === "APPROVED"`. Essa rota é a ÚNICA fonte das definições
- * do canal oficial para a tela (ver `lib/channels/templates-fonte.ts`), e ela
- * pedia `requireRole("admin")` para TODOS os métodos. Um usuário convidado com
- * papel `agent` levava `403 forbidden_role`, o `useQuery` ficava sem `data`, a
- * lista filtrada virava `[]` e o seletor aparecia vazio — o operador que atende
- * não tinha por onde reabrir a conversa com a janela de 24 h fechada.
- *
- * ─── A causa medida ──────────────────────────────────────────────────────────
- *
- * Mesma conta, mesmo usuário, mesmo pedido — só o PAPEL muda. As duas saídas
- * saem literais no stdout da suíte:
- *
- *   AGENT → GET /api/v1/channels/templates → 403 {"error":{"code":"forbidden_role",…}}
- *   ADMIN → GET /api/v1/channels/templates → 200 {"data":{"templates":[…APPROVED]}}
- *
- * O gate é o `requireRole` de produção (a decisão de rank NÃO está mockada;
- * só a sessão e o Supabase é que estão, como em `rbac-matrix.test.ts`).
- *
- * ─── O que fica preso aqui ───────────────────────────────────────────────────
- *
- * 1. `agent` lê a MESMA lista que `admin` lê (200 + a definição aprovada),
- *    então o seletor do painel tem o que oferecer;
- * 2. `viewer` continua barrado — o leitor mínimo desta lista é `agent`;
- * 3. a ESCRITA continua de `admin`: sincronizar modelos (POST) e gravar o link
- *    da mídia (PATCH) escrevem na configuração do canal, e ninguém que só
- *    atende mexe nela.
- *
- * ─── Medir ───────────────────────────────────────────────────────────────────
- *
- *   pnpm exec vitest run tests/unit/modelos-oficiais-papel-agent.test.ts
- *
- * Para ver morder, volte o `requireRole("admin")` do GET em
- * `app/api/v1/channels/templates/route.ts`: o primeiro caso reprova com 403.
- */
 import { readFileSync } from "node:fs";
 
 import { NextRequest } from "next/server";
@@ -71,11 +31,6 @@ vi.mock("@/lib/channels/meta/session", () => ({
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-/**
- * O espelho local de uma conta real: definições aprovadas da Graph API +
- * uma que ainda está em revisão (a tela da janela fechada filtra por
- * `APPROVED`; lista sem filtro nenhum aqui seria um espelho de mentira).
- */
 const FIXTURE = JSON.parse(
   readFileSync("tests/fixtures/meta/message-templates.json", "utf8"),
 ) as { data: Array<{ name: string; language: string; status: string; category: string; components: unknown[] }> };

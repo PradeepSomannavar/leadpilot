@@ -1,19 +1,6 @@
 import { chromium } from "@playwright/test";
 import { BASE, login } from "./qa-helpers";
 
-/**
- * Injeta UM 401 na rota do token — o transitório que envenenava o carregamento.
- *
- * ⚠️ SEM `reload`, e a primeira versão desta sonda errava exatamente aí: recarregar
- * a página REINICIALIZA O MÓDULO e zera a memo, que é justamente o estado que o
- * defeito usa. O par saiu `authenticated` dos DOIS lados e não discriminou nada.
- *
- * O cenário real é um SEGUNDO canal no MESMO carregamento: o board leva o 401 e
- * assina anônimo de qualquer jeito (não havia token quando ele precisou); o
- * dossiê, aberto em seguida, é quem revela a diferença — com o conserto ele
- * refaz a tentativa e nasce autenticado; sem o conserto herda a memo envenenada
- * e nasce anônimo também.
- */
 async function main(): Promise<void> {
   const browser = await chromium.launch();
   const ctx = await browser.newContext();

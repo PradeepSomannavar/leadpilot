@@ -1,15 +1,3 @@
-/**
- * O FUNIL ARQUIVADO ABRE — E NÃO ESCREVE (#1298, item 1).
- *
- * O link da gaveta (`abrir-arquivado-<id>`) só é honesto se o quadro que ele
- * abre for LEITURA: o funil arquivado "não recebe negócio novo" é o que a
- * própria gaveta promete, e até aqui o endereço `/app/pipelines/<id>` de um
- * arquivado mostrava o quadro inteiro vivo — criar negócio, arrastar, menu de
- * ações, seleção em lote e dossiê. Medido renderizando a página: nada daquilo
- * olhava `is_archived`, que já vinha no payload do quadro.
- *
- * Cada `it` cai se a guarda dele for revertida.
- */
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

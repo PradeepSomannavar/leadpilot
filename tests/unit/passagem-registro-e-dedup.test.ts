@@ -1,41 +1,9 @@
-/**
- * TODA PASSAGEM VIRA UMA LINHA — E A SEGUNDA NÃO É DESCARTADA EM SILÊNCIO.
- *
- * ## Os dois defeitos que este arquivo guarda
- *
- * 1. **O registro.** Havia dois motores de passagem para humano e nenhum deles
- *    guardava o porquê, o que a IA já tinha tentado nem a fala do cliente. O
- *    motor A montava um resumo que morria no corpo do aviso da Central; o motor
- *    B abria o aviso SEM resumo nenhum. Quem assumia relia a conversa inteira, e
- *    o cliente repetia o que já tinha dito.
- * 2. **O descarte.** O aviso da Central deduplicava com `where not exists` puro.
- *    Medido: o sentimento dispara primeiro (sem contexto), o pedido explícito do
- *    cliente chega depois (com contexto) — e o segundo sumia. A informação mais
- *    rica era exatamente a que se perdia.
- *
- * ## Por que pool falso, e não banco
- *
- * Porque o que se mede aqui é **qual SQL sai e em que ordem**, e isso é caro
- * demais de provar num turno inteiro. O molde é o de
- * `tests/unit/handoff-por-orcamento.test.ts`, que já exercita a escolta do
- * orçamento assim. O que só o banco prova (RLS, cascata, o gatilho de
- * reconhecimento) tem arquivo próprio em `tests/invariants/`.
- *
- * ## O controle negativo declarado
- *
- * Remover o `registrarPassagem` do motor B derruba o caso "os dois motores
- * gravam" **e deixa o e2e verde**, porque a jornada em tela exercita o motor A.
- * É a prova de que este arquivo cobre um buraco que a tela não enxerga.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { performHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { montarBriefingDaPassagem } from "@/lib/escalacao/briefing-da-passagem";
 import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
 
-// ── O motor do CRM. Ele fala supabase-js, então o dublê é outro — e é por isso
-//    que os dois motores precisam estar no MESMO arquivo: o defeito que esta
-//    entrega fecha é justamente eles terem divergido sem ninguém medir.
 const inseridos: Array<{ tabela: string; linha: Record<string, unknown> }> = [];
 const atualizados: Array<{ tabela: string; valores: Record<string, unknown> }> = [];
 const abertoNaCentral: { valor: { id: string; body: string } | null } = { valor: null };
@@ -105,9 +73,6 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 
-// Importado DEPOIS dos `vi.mock` por clareza de leitura — o hoisting do vitest
-// os aplica de qualquer jeito, mas quem lê de cima para baixo precisa ver a
-// ordem que o módulo enxerga.
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
@@ -196,9 +161,6 @@ describe("o motor de conversa grava a passagem", () => {
   });
 
   it("o insert acontece DEPOIS de a trava do contato ser armada", async () => {
-    // Não é gosto de ordem: a linha da passagem é o REGISTRO de um efeito que já
-    // aconteceu. Gravá-la antes de o efeito existir criaria fato para uma
-    // passagem que pode nem acontecer (o update seguinte falha e o job retenta).
     const { pool, chamadas } = poolFalso();
     await performHumanHandoff(
       pool,
@@ -280,10 +242,6 @@ describe("o aviso da Central: adendo em vez de descarte", () => {
   });
 
   it("o corpo do aviso é CURTO: motivo em português e nada da conversa", async () => {
-    // A rota da Central lê os avisos com o client de serviço e entrega `body` a
-    // qualquer `agent` — inclusive a quem a visibilidade de conversa não deixaria
-    // abrir aquele atendimento. Enquanto o resumo morava ali, a Central era uma
-    // porta lateral para o texto da conversa.
     const { pool, chamadas } = poolFalso();
     await performHumanHandoff(
       pool,
@@ -339,9 +297,6 @@ describe("o motor do CRM grava a passagem", () => {
   });
 
   it("o segundo motor também vira linha — com `motor: crm` e a origem declarada", async () => {
-    // ESTE é o caso que a sabotagem "remover registrarPassagem do motor B"
-    // derruba, e que o e2e em tela NÃO derruba, porque a jornada de tela
-    // exercita o motor de conversa. É o buraco que a tela não enxerga.
     const r = await triggerHandoff({
       conversationId: CONVERSA,
       organizationId: ORG,

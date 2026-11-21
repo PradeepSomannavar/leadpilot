@@ -1,15 +1,3 @@
-/**
- * QA VISUAL DO LOTE 12 — O PAINEL DO CONTATO NO INBOX.
- *
- *  · #909 — o botão que cria o lead tem o MESMO nome do diálogo que abre
- *  · #944 — "Negócios recentes" diz Funil · Etapa, e o desfecho é Ganho/Perdido
- *           (NUNCA o vocabulário do funil, que numa clínica diria "Pago")
- *  · #946 — sugestão de tags do contato, com caixa mista e duplicata
- *  · L12.G2.1 — GET /api/v1/contact-tags responde 200 numa org com contato
- *               SEM tag e contato COM tag
- *  · L12.G2.2/G2.3 — encaixe em 400 px e no tema escuro, medido por ferramenta
- *  · #1206 — o filtro por marcador casa a caixa da conversa e a do contato
- */
 import { randomUUID } from "node:crypto";
 
 import { test } from "./helpers/test";
@@ -43,15 +31,7 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
   test.beforeAll(async () => {
     test.setTimeout(420_000);
     c = creds();
-    // Telefone é único por organização: resíduo de uma rodada anterior derruba
-    // o preparo com 23505 e a sessão mede o vizinho em vez do lote.
-    // Telefone é único por organização e o contato de uma rodada anterior fica
-    // preso por conversa/mensagem — apagar dá trabalho e pode falhar calado.
-    // O telefone leva o sufixo da rodada: cada rodada nasce com o seu.
 
-    // ── Vocabulário de tags da organização: caixa mista + duplicata ────────
-    // "VIP", "vip " e "vip" moram em contatos DIFERENTES. A sugestão tem de
-    // colapsá-los num chip só, em minúscula.
     for (const [nome, tags] of [
       [`Vizinha ${SUFIXO} A`, ["VIP"]],
       [`Vizinha ${SUFIXO} B`, ["vip "]],
@@ -100,9 +80,6 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
       sent_at: new Date().toISOString(),
     });
 
-    // ── Dois funis: um com NOME LONGO (a régua do line-clamp-2) e um ARQUIVADO
-    // O vocabulário do LONGO é o de e-commerce, que é o DEFAULT do banco:
-    // se a tela lesse a coluna, diria "Pago" onde tem de dizer "Ganho".
     funilLongoId = await insere("crm_pipelines", {
       organization_id: c.org_id,
       name: `Funil de Vendas Consultivas B2B Enterprise ${SUFIXO}`,
@@ -239,12 +216,6 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
     page,
   }) => {
     await login(page, c.users.manager!.email, c.password);
-    // ── L12.G2.1: a rota das tags responde 200, não 400 do PostgREST ───────
-    // A espera é registrada ANTES de abrir a conversa: a barra de filtros do
-    // Inbox (`InboxFilters`) pede esta rota na CARGA da página, e o editor de
-    // tags, que monta no clique, reaproveita o cache (mesma chave, 5 min de
-    // validade) sem pedir de novo. Registrada depois do clique, ela esperaria
-    // uma requisição que já aconteceu — até o timeout do describe.
     const respostaTags = page.waitForResponse((r) => r.url().includes("/api/v1/contact-tags"));
     await abreConversa(page, conversaId);
     await expect(page.getByText(`Cliente L12 ${SUFIXO}`).first()).toBeVisible({ timeout: 60_000 });
@@ -290,14 +261,6 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
     await captura(page, "946-05-tag-gravada-normalizada");
   });
 
-  /**
-   * #1206 — o filtro `?tag=` da lista casa a caixa da CONVERSA ou a do CONTATO.
-   *
-   * O teste unitário prova a FORMA do `or=`; só o PostgREST de verdade prova que
-   * o campo calculado `tags_do_contato` (migration 0323) é aceito dentro dele e
-   * que o marcador com vírgula, parêntese e chave chega inteiro. Pela rota da
-   * lista, com a sessão do navegador — a mesma chamada que o Inbox faz.
-   */
   test("#1206 — o filtro por marcador acha a conversa pelas duas caixas", async ({ page }) => {
     const soNoContato = `l12-contato-${SUFIXO}`;
     const soNaConversa = `l12-conversa-${SUFIXO}`;
@@ -353,11 +316,6 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
 
       expect(await idsDoFiltro(reservado)).toEqual([peloContato]);
 
-      // #1259 — A CONTAGEM DAS ABAS TEM DE SOBREVIVER AO MESMO FILTRO.
-      // O contador aplicava `eq("tag", …)` numa tabela que só tem `tags`:
-      // com um marcador filtrado, o Postgres devolvia 42703 e a rota virava
-      // 500 — os números das abas sumiam da tela justamente quando alguém
-      // filtrava. Contra a main de hoje este caso é 500 (controle positivo).
       const contagem = await page.request.get(
         `/api/v1/conversations/counts?tag=${encodeURIComponent(soNoContato)}`,
       );
@@ -375,7 +333,6 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
   });
 });
 
-// ════════════════════════════════════════════════════════════════════════════
 test.describe("Lote 12 — o painel em 400 px e no tema escuro", () => {
   test.describe.configure({ timeout: 420_000 });
   test.use({ viewport: { width: 400, height: 860 }, colorScheme: "dark" });

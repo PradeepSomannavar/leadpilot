@@ -3,23 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 import { assinar, chaveDeCobranca, criarOrg, criarPlano, criarUsuarios, erroDe, uuid, valor } from "./cobranca-helpers";
 
-/**
- * REVIVER UMA CONEXÃO SEM NÚMERO RESPEITA A VAGA DO PLANO (migration 9036).
- *
- * A 0809 tirou da contagem a linha morta e sem número (`FAILED`/`STOPPED`,
- * `phone_number` nulo). A vaga é conferida na criação da linha; os dois
- * caminhos que trazem uma linha morta de volta só trocam o `status`:
- *
- *   · o "Reconectar" — a rota chama `fn_vaga_ao_reviver_canal` antes de tocar
- *     o transporte;
- *   · os ramos de reuso de `fn_reserve_channel_connection` (linha de
- *     onboarding existente, recibo retomado) — a reserva chama a mesma função.
- *
- * A régua: a linha que deixou de ocupar só volta a ocupar se houver vaga. O
- * número que já é da empresa (pareado, `FAILED` inclusive) passa direto, mesmo
- * acima do teto.
- */
-
 const P = "c0b00009-0000-4000-8000";
 const org = (n: number) => uuid(P, n);
 const canal = (n: number) => uuid(P, 100 + n);

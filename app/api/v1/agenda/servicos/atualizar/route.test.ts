@@ -1,24 +1,4 @@
 // @vitest-environment node
-/**
- * POST /api/v1/agenda/servicos/atualizar — token de integração (Spec 33, R0).
- *
- * Esta rota não consulta tabela: o que isola as organizações é a organização
- * da LINHA DO TOKEN entrar em toda chamada, `p_org` em cada RPC e o segundo
- * argumento de `atualizarFontesDoServico`. A função SQL
- * `fn_calendar_service_sources_to_refresh` filtra por `k.organization_id =
- * p_org` (baseline.sql), mas nenhum teste de banco a exercita hoje com a
- * organização de outro tenant: isso NÃO é medido aqui. Aqui se prova o que a
- * rota controla: o token de B nunca faz a organização A aparecer em chamada
- * nenhuma, e a organização do corpo é recusada.
- *
- * `atualizarFontesDoServico` faz rede (sincroniza o calendário do Google,
- * quando há fonte), então é a ÚNICA função trocada por um mock; as RPCs
- * `fn_calendar_service_*` passam pelo cliente falso por organização
- * (`tests/unit/helpers/cliente-admin-falso.ts`).
- *
- * Os mocks fazem o ramo do token falhar alto se ele tocar na sessão:
- * `createClient` e `loadAuthUser` lançam. Só o teste da sessão troca isso.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

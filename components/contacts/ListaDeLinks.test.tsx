@@ -1,8 +1,3 @@
-/**
- * A lista de links do contato (apresentação): um botão por rede, com `href`
- * correto, aba nova e `rel` seguro; lista vazia não renderiza nada; e um
- * `javascript:` não vira `href`, nem quando chega direto à tela.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

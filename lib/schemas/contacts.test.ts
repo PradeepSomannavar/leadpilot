@@ -1,13 +1,3 @@
-/**
- * Tests for EPIC-05 contact schemas (Wave 1).
- *
- * Covers:
- *  - E.164 phone validator (accept/reject)
- *  - Email parsing
- *  - CPF check-digit (valid, invalid, repeated digits)
- *  - lgpdAnonymizeSchema requires justification ≥ 10 chars
- *  - contactListQuerySchema coerces `limit` and clamps boundaries
- */
 import { describe, expect, it } from "vitest";
 import {
   contactCreateSchema,
@@ -95,9 +85,6 @@ describe("contactCreateSchema", () => {
   });
 
   it("recusa campos personalizados acima de 32 KB", () => {
-    // O CHECK do banco só garante que é OBJETO. Sem teto de tamanho, um cliente
-    // da API escreveria megabytes numa coluna que a listagem de contatos traz
-    // inteira — e o custo apareceria como "a tela ficou lenta", longe da causa.
     const r = contactCreateSchema.safeParse({
       custom_fields: { observacao: "x".repeat(33_000) },
     });
@@ -116,9 +103,6 @@ describe("telefone nacional da organização brasileira (#3301)", () => {
   const criar = contactCreateSchemaDoPais(BR);
 
   it("aceita DDD + número com e sem máscara, e grava E.164 com +55", () => {
-    // A régua do brasileiro: DDD + 9 dígitos (celular) e DDD + 8 (fixo), com a
-    // máscara que as pessoas usam de fato — parêntese no DDD, traço/barra antes
-    // dos quatro últimos. O que a API grava é sempre a forma canônica.
     const digitado = {
       "(11) 99999-8888": "+5511999998888",
       "11 99999-8888": "+5511999998888",
@@ -169,9 +153,6 @@ describe("telefone nacional da organização brasileira (#3301)", () => {
   });
 
   it("recusa DDD inválido e tamanho errado, com o exemplo na mensagem", () => {
-    // DDD 09 não existe (o primeiro dígito é de 1 a 9), 9 dígitos não têm DDD, e
-    // 12 dígitos não são nem nacional nem E.164 — os três reprovam, e a frase
-    // ensina o formato com o exemplo do PERFIL, não com texto cravado.
     for (const entrada of ["09999998888", "119999888", "119999988887", "abc"]) {
       const r = criar.safeParse({ phone_number: entrada });
       expect(r.success, `aceitou ${entrada}`).toBe(false);
@@ -184,9 +165,6 @@ describe("telefone nacional da organização brasileira (#3301)", () => {
 
   it("organização de outro país segue aceitando SÓ o formato internacional completo", () => {
     const criarPT = contactCreateSchemaDoPais(PT);
-    // O nacional brasileiro não passa por lá: o DDD não diz nada a quem
-    // cadastra em Lisboa, e aceitá-lo gravaria `+5511999998888` para um número
-    // que ninguém digitou.
     for (const entrada of ["11999998888", "(11) 99999-8888", "912345678"]) {
       expect(criarPT.safeParse({ phone_number: entrada }).success, entrada).toBe(false);
     }
@@ -211,9 +189,6 @@ describe("contactPatchSchema", () => {
   });
 
   it("não materializa contact_type quando o PATCH omite o tipo", () => {
-    // O default 'cliente' é do BANCO (migration 0763): um PATCH que só troca o
-    // nome não pode mandar `contact_type: 'cliente'` e rebaixar um fornecedor
-    // em silêncio. O campo ausente fica AUSENTE.
     const parsed = contactPatchSchema.parse({ name: "Ana" });
 
     expect("contact_type" in parsed).toBe(false);
@@ -288,22 +263,6 @@ describe("lgpdAnonymizeSchema", () => {
   });
 });
 
-/**
- * CAMPOS PERSONALIZADOS CONDICIONAIS (issue #2728) — "mostrar o campo X só
- * quando o campo Y = valor".
- *
- * Duas promessas, e as duas precisam de prova:
- *
- *   1. DÁ PARA DECLARAR a condição: `customFieldSchema` a aceita. Sem isto o
- *      zod descarta a chave como desconhecida, `camposDoFunil` nem vê o
- *      `mostrar_quando` e a tela continua mostrando tudo — a feature existiria
- *      só no PR.
- *   2. ESCONDER NÃO É LIMPAR: quem decide o que aparece é a LISTA que a tela
- *      renderiza (`camposVisiveis`), nunca o objeto `custom_fields`. O valor
- *      gravado no registro sobrevive ao campo sumir da tela.
- *
- * Os operadores são os três que a issue pede: `igual`, `contem`, `maior_que`.
- */
 describe("mostrar_quando — a condição do campo (issue #2728)", () => {
   it("customFieldSchema aceita o campo declarado com condição", () => {
     const r = customFieldSchema.safeParse({

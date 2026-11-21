@@ -1,13 +1,3 @@
-/**
- * O LEMBRETE DE PRAZO DA TAREFA (#2529) — o que a rodada decide.
- *
- * `lembretesDaRodada` é puro de propósito: a regra de QUANDO um prazo pede
- * gente é exercitada de verdade, nas bordas, sem dublê de banco. O que NÃO é
- * função — o encadeamento da consulta, o recorte por organização, a ordem das
- * portas do WhatsApp — é prendido estruturalmente, lendo a fonte, no mesmo
- * estilo de `agenda-reminder/route.test.ts`: um dublê de Supabase provaria o
- * dublê, e a asserção sobre o TEXTO do caminho é o que sobrevive a refactor.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -105,9 +95,6 @@ describe("lembretesDaRodada — a vencida sem conclusão", () => {
   });
 
   it("o padrão do produto NÃO repete em vencida — quem não escolheu recebe só o aviso de antecedência", () => {
-    // A pessoa que nunca abriu a tela continua sendo avisada ANTES do prazo
-    // (`task_due` ligado por padrão), e não a cada rodada depois que ele venceu
-    // (`task_overdue` desligado por padrão): repetição é opt-in.
     const r = lembretesDaRodada(
       { membrosAtivos: EQUIPE, tarefas: [tarefa({ due_date: new Date(AGORA.getTime() - 5 * MIN).toISOString() })], preferencias: SEM_PREF, jaAvisados: NADA_VISTO },
       AGORA,
@@ -183,9 +170,6 @@ describe("lembretesDaRodada — o que nunca vira aviso", () => {
   });
 
   it("responsável sem preferência gravada cai no PADRÃO do produto, e não no silêncio", () => {
-    // Ninguém nunca abriu a tela de notificações: continua sendo avisado de
-    // prazo. Um `get` vazio não pode virar "ninguém é avisado" — seria o
-    // silêncio que esta feature veio consertar, uma camada acima.
     const r = lembretesDaRodada(
       { membrosAtivos: EQUIPE, tarefas: [tarefa({ due_date: new Date(AGORA.getTime() + 5 * MIN).toISOString() })], preferencias: SEM_PREF, jaAvisados: NADA_VISTO },
       AGORA,
@@ -198,9 +182,6 @@ describe("a rota escreve na ORGANIZAÇÃO DA TAREFA, e com o par que a trava lê
   const fonte = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("o item da Central nasce com organization_id vindo da linha da tarefa", () => {
-    // A cerca do `agenda-reminder`: sem o recorte por org, esta rota viraria a
-    // organização A avisando tarefa da B. O corte vem da LINHA, nunca de
-    // parâmetro de requisição.
     expect(fonte).toContain("organization_id: tarefa.organization_id");
     expect(fonte).not.toContain('searchParams.get("organization_id")');
   });
@@ -211,10 +192,6 @@ describe("a rota escreve na ORGANIZAÇÃO DA TAREFA, e com o par que a trava lê
   });
 
   it("a trava lê a MESMA ocasião que a escrita grava (categoria + tarefa + responsável + prazo)", () => {
-    // Sem esta asserção, trocar a chave na escrita e não na leitura faria a
-    // rodada reenviar para sempre sem erro nenhum — o defeito que a trava
-    // existe para impedir, nascendo calado. Desde a #3639 a chave é a OCASIÃO,
-    // e a conta mora numa função só (`chaveDoAviso`), usada pelos dois lados.
     expect(fonte).toContain("chaveDoAviso(");
     expect(fonte.match(/chaveDoAviso\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(fonte).toContain("para_user_id, task_reminder_due_at");
@@ -238,9 +215,6 @@ describe("a porta do WhatsApp é decidida ANTES de qualquer consulta", () => {
   const fonte = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("sem opt-in a rodada nem busca canal da organização", () => {
-    // A guarda da issue: quem não escolheu WhatsApp não gera consulta de canal,
-    // não gera consulta de contato, não abre conversa. O `if (pref.whatsapp)`
-    // é a porta, e ele vem antes de `sessaoProntaParaEnvio`.
     const optIn = fonte.indexOf("if (pref.whatsapp)");
     const canal = fonte.indexOf("sessaoProntaParaEnvio(");
     expect(optIn).toBeGreaterThan(-1);
@@ -279,10 +253,6 @@ describe("a porta do WhatsApp é decidida ANTES de qualquer consulta", () => {
 });
 
 describe("lembretesDaRodada — só quem ainda é da equipe recebe", () => {
-  // Revogar um membro não limpa `crm_tasks.assigned_to`: o responsável gravado
-  // pode ser quem já saiu. A régua é a do `send_email` (#2794) e do
-  // `assign-owner`: vínculo em `user_organizations` com `revoked_at` nulo, NA
-  // organização da tarefa.
   const vencendo = () => tarefa({ due_date: new Date(AGORA.getTime() + 5 * MIN).toISOString() });
 
   it("responsável que saiu da organização não vira aviso", () => {
@@ -306,9 +276,6 @@ describe("a varredura que alimenta a régua", () => {
   const fonte = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("tem PISO no prazo: vencida antiga não ocupa o teto da rodada", () => {
-    // Sem piso, a consulta ordenada por prazo devolve primeiro as vencidas mais
-    // antigas, e 200 delas em aberto (somadas de todas as organizações) tomam o
-    // teto inteiro: a tarefa que vence daqui a 30 minutos nunca é examinada.
     expect(fonte).toMatch(/\.gte\("due_date", piso\)/);
     expect(fonte).toMatch(/\.lte\("due_date", corte\)/);
   });
@@ -358,11 +325,6 @@ describe("o lembrete por telefone pede o canal que alcança o aparelho (#3358)",
   const fonte = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("a porta que escolhe a sessão recebe a preferência por telefone", () => {
-    // O destino DESTE envio é um TELEFONE: o número que a pessoa deixou, casado
-    // com `contacts.phone_number`. Sem a preferência, a porta devolvia a sessão
-    // WORKING mais ANTIGA da organização — e numa organização que conectou o
-    // Instagram antes do WhatsApp essa é a social, que não alcança telefone
-    // nenhum: o lembrete ia para o Instagram e era recusado pela janela de 24h.
     expect(fonte).toContain(
       "sessaoProntaParaEnvio(admin, tarefa.organization_id, { preferirTelefone: true })",
     );

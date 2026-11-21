@@ -1,7 +1,3 @@
-/**
- * O INTERRUPTOR DO JEV: ler nunca lança e falha DESLIGADO; gravar não apaga o
- * resto de `settings` e só alcança a própria organização.
- */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -151,13 +147,6 @@ describe("lerConfigDoJev — por tarefa", () => {
     ["tarefa nula", null],
   ] as const;
 
-  /**
-   * Para CADA chave, e com as outras gravadas: o valor ruim desliga só ela.
-   * Sem o `.catch` de uma chave, a config inteira cai no desligado — medido
-   * trocando o do clima por `.optional()`: este caso fica vermelho. Na segunda
-   * tarefa, as outras passam a existir e o "as outras intactas" passa a pesar
-   * sem ninguém editar o caso.
-   */
   it.each(idDaTarefaSchema.options.flatMap((id) => LIXO.map(([caso, lixo]) => [id, caso, lixo] as const)))(
     "%s com %s: só ela cai (desligada), o interruptor, o `modo` e as outras ficam de pé",
     (id, _caso, lixo) => {
@@ -230,13 +219,6 @@ describe("gravarConfigDoJev — mescla profunda de `tarefas`", () => {
     expect(jev.tarefas).toMatchObject({ clima: { estado: "desligada" } });
   });
 
-  /**
-   * Com só o clima não há par de tarefas no schema, e mesclar raso passaria em
-   * todos os casos acima: o `...atual` já devolve `tarefas` quando nenhuma é
-   * escrita. A mescla em si (`mesclar`, antes do schema) se prova aqui com uma
-   * segunda tarefa que só existe no teste — a trava do achado: trocar a cópia
-   * de `atual.tarefas` por `{}` reprova este caso.
-   */
   it("mudar uma tarefa nunca apaga outra (a mescla, com uma segunda tarefa de mentira)", () => {
     const gravada: TarefaGravada = { estado: "desligada", alterado_em: "2026-09-24T10:00:00.000Z", alterado_por: ADMIN };
     const tarefas = { clima: gravada, segunda: gravada };
@@ -248,10 +230,6 @@ describe("gravarConfigDoJev — mescla profunda de `tarefas`", () => {
     });
   });
 
-  /**
-   * O mesmo, pelo caminho inteiro (schema e banco): PULADO — não verde — até a
-   * segunda tarefa existir; aí ele passa a valer sem ninguém editá-lo.
-   */
   const pares = idDaTarefaSchema.options.flatMap((a) =>
     idDaTarefaSchema.options.filter((b) => b !== a).map((b) => [a, b] as const),
   );
@@ -297,13 +275,6 @@ describe("gravarConfigDoJev — mescla profunda de `tarefas`", () => {
   });
 });
 
-/**
- * O ROLLBACK: o `agent.sh` volta a imagem, nunca o banco. A imagem da onda 1
- * lê o que esta grava — com o schema DELA, congelado aqui como estava na
- * v1.48 (`git show aaf1b3bce:lib/ai/decisao/config.ts`). É cópia de propósito:
- * o que se prova é a convivência com o código que já está nas VPS, que não
- * muda quando este muda.
- */
 const schemaDaOnda1 = z
   .object({
     ligado: z.boolean().default(false),

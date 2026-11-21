@@ -1,28 +1,3 @@
-/**
- * PESSOA NO COMANDO NA HORA DO TURNO DO FLUXO — contra o Postgres do baseline.
- *
- * ## O defeito
- *
- * Numa instalação real (06/10/2026), a equipe assumiu à mão uma conversa que a
- * IA tinha devolvido, e uma inscrição de remarketing criada antes seguia viva,
- * com o próximo passo de IA agendado. A política de handoff do fluxo
- * (`handoff_policy`) só reagia ao EVENTO `ai.handoff_triggered`; assumir pela
- * tela não o emite, e o turno não olhava quem está no comando.
- *
- * ## O que este arquivo prende
- *
- * `aplicarPessoaNoComandoAoTurno` aplica a MESMA política na hora do turno, com
- * a régua que barra o envio (`isLeadInHandoff`: `force_human` ou IA silenciada):
- * - `pause` → o passo é ADIADO (até o silêncio vencer, no máximo 1 h) e nada é
- *   gravado: nunca `paused_handoff`, que só sai por `ai.handoff_resolved` e
- *   ficaria preso depois de Liberar ou de um silêncio que vence sozinho;
- * - `cancel` → `cancelled`, `outcome='handoff'`, motivo `pessoa_no_comando`,
- *   idempotente por ocupação do nó;
- * - `allow`, ninguém no comando, rodízio (atribui sem calar a IA) ou inscrição
- *   em outro nó → nada muda.
- *
- * Assumir e Liberar passam pela RPC de produção (`fn_conversation_assign`).
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
@@ -228,19 +203,6 @@ describe("a política de handoff do fluxo na hora do turno, com uma pessoa no co
   });
 });
 
-/**
- * #3974 — A OPÇÃO POR FLUXO "enviar mesmo com a conversa atribuída a uma pessoa".
- *
- * O que a medição da issue mostrou: 28 inscrições, 2 clientes atendidos e 7
- * canceladas com `pessoa_no_comando` já na primeira mensagem. O vendedor com a
- * conversa atribuída é o caso NORMAL, não a exceção — o follow-up existia e
- * morria aqui.
- *
- * Estes casos prendem as duas metades: desligada (padrão) o comportamento é o de
- * hoje, byte a byte; ligada, a posse da conversa deixa de derrubar o passo. O
- * que a opção NÃO vence continua preso no mesmo lugar — e a IA continua calada,
- * porque `bot_silenced_until` não é tocado por nenhum caminho daqui.
- */
 describe("#3974 — a opção por fluxo 'enviar mesmo com a conversa atribuída'", () => {
   it("RED literal: fluxo SEM a opção + conversa com dono → cancelada por pessoa_no_comando", async () => {
     const s = await cenario("cancel", "assumida", false);
@@ -310,9 +272,6 @@ describe("#3974 — a opção por fluxo 'enviar mesmo com a conversa atribuída'
     await semRastro(s);
   });
 
-  // O passo de IA não aproveita a opção: liberado, ele seguiria para um turno
-  // que o silêncio do dono veta (`runAgentTurn` sai sem enviar), o desfecho seria
-  // `skipped` e o fluxo avançaria. Sem a liberação, vale a política de sempre.
   it("opção ligada + passo de IA + pause: adia, como sem a opção — não pula o passo", async () => {
     const s = await cenario("pause", "assumida", true);
     const agora = new Date();

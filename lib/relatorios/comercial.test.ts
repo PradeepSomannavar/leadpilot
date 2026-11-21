@@ -33,14 +33,6 @@ function montar(
   });
 }
 
-/**
- * (a) FATURAMENTO = soma de `value_cents` dos negócios GANHOS DENTRO da janela.
- *
- * O caso roda com cinco negócios e só dois podem entrar na soma: um perdido e um
- * aberto dentro da janela (que NÃO são venda), um ganho fora da janela (que é
- * venda de outro mês) e um ganho com valor nulo (que soma 0 mas aparece como
- * "sem valor", não como venda de zero).
- */
 describe("(a) faturamento do período", () => {
   it("soma só o ganho dentro da janela, e valor nulo soma 0 sem virar venda de zero", () => {
     const relatorio = montar([
@@ -91,13 +83,6 @@ describe("(a) faturamento do período", () => {
   });
 });
 
-/**
- * (b) ORDEM COM DESEMPATE DETERMINÍSTICO.
- *
- * Empate em centavos e em quantidade só se resolve por chave: `a` antes de `b`,
- * `c1` antes de `c2`. Sem isso a ordem dependeria da ordem de inserção no
- * banco — e a tela mostraria "quem mais compra" diferente a cada recarga.
- */
 describe("(b) tags e clientes ordenados com desempate determinístico", () => {
   it("tags: centavos desc → negócios desc → tag asc", () => {
     const relatorio = montar([
@@ -168,10 +153,6 @@ describe("(b) tags e clientes ordenados com desempate determinístico", () => {
   });
 });
 
-/**
- * (c) PERÍODO VAZIO = ZEROS EXPLÍCITOS, e não erro nem lista que finge ser
- * relatório. O `motivo` viaja junto para a tela dizer o que houve.
- */
 describe("(c) período sem negócio ganho", () => {
   it("devolve zero explícito, listas vazias e o motivo — sem lançar", () => {
     const relatorio = montar([]);
@@ -196,11 +177,6 @@ describe("(c) período sem negócio ganho", () => {
   });
 });
 
-/**
- * A DECISÃO DO DONO (doc 306, A): os rankings moram na tela de Faturamento e NÃO
- * trazem um total próprio de "quanto vendemos". Se o campo voltar, a tela passa a
- * ter dois números de faturamento de fontes diferentes — e este caso reprova.
- */
 describe("sem um segundo número de faturamento", () => {
   it("a resposta não carrega total de vendas — só as linhas dos rankings", () => {
     const relatorio = montar([negocio({ id: "1", contact_id: "c1", tags: ["plano"] })]);
@@ -209,14 +185,6 @@ describe("sem um segundo número de faturamento", () => {
   });
 });
 
-/**
- * (d) RECORTE DE FUSO NA VIRADA DO DIA.
- *
- * O MESMO instante — 2026-09-01T02:30Z — é 31/08 23:30 em São Paulo e 01/09
- * 02:30 em UTC. Na janela de agosto de São Paulo ele é venda de AGOSTO; na de
- * setembro, de SETEMBRO. Se o recorte fosse em UTC, a venda da noite do último
- * dia do mês cairia no mês seguinte para o cliente brasileiro.
- */
 describe("(d) o dia civil é o da organização", () => {
   const instante = "2026-09-01T02:30:00.000Z";
 

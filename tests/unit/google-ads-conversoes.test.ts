@@ -1,9 +1,3 @@
-/**
- * O transporte de conversão do Google Ads — as partes puras (sem rede) e a
- * leitura de credencial (com admin fake). Cada bloco existe por um modo de
- * falha concreto: state adulterado, resposta de token sem access_token,
- * refresh_token perdido numa renovação, erro classificado errado.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -104,10 +98,6 @@ describe("fundirTokens", () => {
   });
 });
 
-// Troca o último caractere por um que com certeza é DIFERENTE. A versão anterior
-// escrevia "00" no fim — e uma em cada 256 assinaturas (hex, com nonce aleatório)
-// já termina em "00": nelas a "adulteração" não mudava nada, a verificação aceitava
-// e o caso falhava no CI de PRs sem relação com ele (medido no #1282, 19/09).
 function adulterar(state: string): string {
   const ultimo = state.slice(-1);
   return state.slice(0, -1) + (ultimo === "0" ? "1" : "0");

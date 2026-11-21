@@ -1,17 +1,3 @@
-/**
- * `conexao-pela-instalacao` — o que a conexão por um clique pede ao provedor.
- *
- * O que este arquivo prova, com o provedor DUBLADO (nada de rede):
- *   1. o perfil da organização é reaproveitado (gravado ou pelo nome) e um 409
- *      na criação converge para o perfil que já existe, sem criar outro;
- *   2. a página de conexão é a HOSPEDADA, no idioma da organização, com a tela
- *      da Meta escolhida (coexistência ou só nuvem) e a cor só quando é válida;
- *   3. a conta da volta só vale se estiver NO PERFIL, for de WhatsApp e ativa;
- *   4. o webhook da CHAVE PRÓPRIA nasce filtrado à conta, e o achado pela URL
- *      recebe o filtro em vez de virar uma segunda assinatura (o do um clique é
- *      o único da instalação: `webhook-da-instalacao.test.ts`);
- *   5. apagar converge no 404 e lança em qualquer outra falha.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./credentials", () => ({ zernioBaseUrl: () => "https://zernio.test" }));

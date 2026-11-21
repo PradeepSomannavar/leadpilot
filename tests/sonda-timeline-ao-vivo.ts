@@ -1,18 +1,3 @@
-/**
- * Wave 6, bloco 2 — a timeline ESCUTA `crm_lead_activities`.
- *
- * Antes disto não havia UM assinante da tabela no front: ela está na publicação
- * desde a 0071, então o dado chegava ao Postgres e ninguém escutava. O cenário
- * 21 ("ação do agente na outra aba entra na timeline ao vivo") não era prova de
- * nada — era implementação ausente.
- *
- * A prova usa o MESMO canal que `useLeadTimeline` assina (mesma tabela, mesmo
- * filtro por `contact_id`, mesmo token da sessão real), e a atividade nasce pelo
- * CAMINHO DE PRODUÇÃO: um PATCH na API, que emite `lead_edited`. INSERT à mão
- * provaria o canal e mentiria sobre a origem.
- *
- * Run: E2E_PORT=3020 npx tsx tests/sonda-timeline-ao-vivo.ts
- */
 import * as fs from "node:fs";
 import { execFileSync } from "node:child_process";
 
@@ -52,10 +37,6 @@ async function main(): Promise<void> {
     await login(page, "manager");
     await page.goto(`${BASE}/app/inbox`, { waitUntil: "networkidle" });
 
-    // Assina o MESMO canal do hook, com o token real da sessão (o cookie é
-    // httpOnly, então o token vem pela rota — sem ele o canal fica anônimo e a
-    // RLS filtra tudo, que foi o defeito da wave 3).
-    // `process.env` vence o `.env.local` (scripts/lib/env-de-teste.ts).
     const amb = carregarEnvLocal();
     const url = amb.NEXT_PUBLIC_SUPABASE_URL!;
     const anon = amb.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -68,10 +49,6 @@ async function main(): Promise<void> {
       const token = body.data?.access_token;
       if (!token) return "sem_token";
 
-      // Import por URL dentro do browser: o `tsc` não resolve especificador
-      // remoto (TS2307), e não deve mesmo — quem executa isto é o Chrome, não o
-      // Node. A indireção pela variável tira a string do olhar do compilador
-      // sem esconder nada de quem lê.
       const cdn = "https://esm.sh/@supabase/supabase-js@2";
       const mod = (await import(/* @vite-ignore */ cdn)) as {
         createClient: (u: string, k: string) => {

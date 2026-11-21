@@ -1,17 +1,3 @@
-/**
- * A campanha PAUSA quando a plataforma recusa o MODELO na hora do envio.
- *
- * A recusa síncrona do número oficial chega gravada como o envio de modelo a
- * escreve (`meta/send-template-for-session.ts`): `error_code` é o código genérico
- * do adapter e a causa vai no texto, `<canal>_<código>: <detalhe>`. Quem decide a
- * pausa (`codigoDaPlataforma` → `falhaDoEnvioInteiro`) não lia esse prefixo: a
- * campanha com o modelo recusado seguia tentando contato por contato — cada envio
- * a mesma recusa, e o número perdendo qualidade a cada uma.
- *
- * O dublê do envio devolve a linha `failed` exatamente como `messages/_handler.ts`
- * a grava no `catch` (`error_code: adapter.codes.sendFailed`, `error_message`: o
- * texto da exceção).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
@@ -194,9 +180,6 @@ describe("rodada: falha que é da pessoa ou passageira NÃO pausa", () => {
     expect(tabelas.campaign_recipients!.find((d) => d.id === "r-ana")!.last_error_code).toBe(codigo);
   });
 
-  // A plataforma pediu para desacelerar: não é falha da pessoa, e falhá-la a
-  // tiraria da campanha por pressa nossa. Ela volta para a fila e sai na rodada
-  // seguinte — o mesmo desfecho do 429 do parceiro (`ehLimiteDeVelocidade`).
   it("meta_130429: (#130429) Rate limit hit → a pessoa volta para a fila", async () => {
     mundo.falha = { error_code: "meta_error", error_message: "meta_130429: (#130429) Rate limit hit" };
     const { admin, tabelas } = cenario();

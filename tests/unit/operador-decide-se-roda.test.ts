@@ -3,15 +3,6 @@ import { describe, expect, it } from "vitest";
 import { decidirSeRoda } from "@/lib/agent-engine/agent/operator-turn";
 import type { DeclaracaoDoTurno } from "@/lib/agent-engine/agent/declaracao";
 
-/**
- * A regra que decide se o Operador gasta uma chamada de modelo (spec 16 §3.2).
- *
- * É aqui que a distinção construída no passo 2 — "não declarou" ≠ "declarou que
- * não havia nada" — deixa de ser filosofia e vira dinheiro na conta do
- * self-hoster. Se os dois estados fossem um só, uma das duas coisas aconteceria:
- * o Operador rodaria em todo turno vazio (custo por nada), ou pularia todo turno
- * sem declaração (promessa órfã em silêncio). Nenhuma é aceitável.
- */
 const COM_PROMESSA: DeclaracaoDoTurno = {
   intencoes: [],
   promessas: [{ o_que: "confirmo o horário até amanhã", prazo: null }],
@@ -40,9 +31,6 @@ describe("o Operador decide se roda", () => {
   });
 
   it("NÃO declarou (ausente): RODA — ninguém avaliou, e é aí que ele mais importa", () => {
-    // O caso que justifica a coluna nullable. Se `null` fosse tratado como
-    // "nada a fazer", um fechamento incompleto viraria promessa órfã sem que
-    // ninguém jamais soubesse.
     expect(decidirSeRoda({ papelLigado: true, declaracao: null }).roda).toBe(true);
   });
 
@@ -57,9 +45,6 @@ describe("o Operador decide se roda", () => {
   });
 
   it("nada_a_declarar:false com listas vazias ainda RODA — o modelo não afirmou que não havia nada", () => {
-    // Sutil e proposital: `nada_a_declarar` é uma AFIRMAÇÃO do modelo, não um
-    // derivado de listas vazias. Inferir "vazio ⇒ nada a fazer" reintroduziria
-    // pela porta dos fundos o colapso que o passo 2 evitou.
     const semAfirmar: DeclaracaoDoTurno = { intencoes: [], promessas: [], nada_a_declarar: false };
     expect(decidirSeRoda({ papelLigado: true, declaracao: semAfirmar }).roda).toBe(true);
   });

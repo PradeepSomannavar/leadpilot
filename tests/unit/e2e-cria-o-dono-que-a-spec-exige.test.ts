@@ -1,39 +1,3 @@
-/**
- * A INSTALAÇÃO FRESCA NASCE VAZIA — E A SPEC QUE A EXERCITA NÃO PODE NASCER SEM DONO.
- *
- * ## O defeito
- *
- * A `vps-fresh-onboarding` (parte 4 do e2e) é a única spec que roda numa
- * instalação de verdade fresca. O `beforeAll` dela resolve a organização do
- * DONO do bootstrap (`dono@qa.local`) para resetá-la, e para ALTO se não achar:
- * ela apaga `onboarding_state`, `ai_agents` e `channel_sessions` de quem
- * resolver, então escolher "a primeira organização" já custou o onboarding e a
- * sessão de WhatsApp de uma instalação real (medido em 2026-09-03).
- *
- * Essa precondição está escrita no cabeçalho da própria spec — "primeiro
- * usuário criado via `scripts/bootstrap-owner.ts` (como o `install.sh`)" —
- * junto de WAHA e Redis. Das três, era a única que o workflow não provia: ele
- * subia WAHA, Redis e o dublê de SaaS, esperava o WAHA responder e entregava o
- * turno ao Playwright. A parte 4 morria no `beforeAll`, antes do primeiro
- * teste, com a mensagem que a spec escreveu exatamente para este caso.
- *
- * ## Por que uma guarda estática, e não "rodar o workflow"
- *
- * É acoplamento entre TRÊS arquivos — o workflow, o gerador do `.env.e2e` e a
- * spec — e é decidível lendo os três, como o guard vizinho
- * (`e2e-workflow-honra-o-env.test.ts`) já argumenta. O outro caminho é gastar
- * um job de ~10 min de e2e (a parte 4 é a mais lenta das quatro) para descobrir
- * o que uma leitura responde.
- *
- * ## O que se guarda
- *
- * Que o passo exista, que ele valha para a parte 4, que ele venha ANTES de a
- * suíte rodar, e que as credenciais do dono continuem tendo UMA fonte — o
- * `.env.e2e`, que o job publica — CONCORDANDO com o que a spec declara. Duas
- * fontes que divergem é o defeito que já custou 8 specs em 401 neste mesmo
- * workflow; duas fontes que concordam por coincidência é o mesmo defeito com
- * data marcada.
- */
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -138,13 +102,6 @@ describe("o CI cria o dono que a spec da instalação fresca exige", () => {
   });
 
   it("o .env.e2e que o gerador escreve sobrevive ao `source` do build", () => {
-    // O build lê o arquivo com `set -a; . ./.env.e2e` (scripts/e2e-build.sh), e o
-    // passo "Publicar o .env.e2e no ambiente do job" copia as mesmas linhas —
-    // LITERAIS — para o `$GITHUB_ENV`. Só um valor sem espaço satisfaz os dois:
-    // com espaço, o `source` executa o resto como comando; com aspas, a aspa vai
-    // embora dentro do valor. Foi assim que `OWNER_ORG_NAME=Loja QA VPS` deixou o
-    // e2e vermelho nas quatro partes — este caso CARREGA o arquivo para que a
-    // próxima linha dessas não precise ser descoberta em log de CI.
     const corpo = gerador.slice(gerador.indexOf("<<EOF") + 5, gerador.indexOf("\nEOF"));
     const valores = corpo
       .split("\n")
@@ -184,11 +141,6 @@ describe("o CI cria o dono que a spec da instalação fresca exige", () => {
   });
 
   it("os comentários do heredoc não expandem nada — ele é `<<EOF` sem aspas", () => {
-    // Sem aspas no delimitador, o shell expande `$` e crase ANTES de escrever o
-    // arquivo: um `$GITHUB_ENV` cru vira o caminho do job — e, com `set -u` e a
-    // variável ausente (máquina de quem desenvolve, fora do Actions), o gerador
-    // morre em `unbound variable` e o `pnpm e2e:env` nunca escreve o arquivo.
-    // Medido nos dois lados. Comentário aqui tem de ser inerte.
     const corpo = gerador.slice(gerador.indexOf("<<EOF") + 5, gerador.indexOf("\nEOF"));
     const comentarios = corpo.split("\n").filter((l) => l.trimStart().startsWith("#"));
     expect(comentarios.length, "nenhum comentário no heredoc — o padrão envelheceu").toBeGreaterThan(

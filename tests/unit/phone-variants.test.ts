@@ -56,13 +56,6 @@ describe("phoneLookupVariants", () => {
   });
 
   it("estrangeiro com FORMATO parecido com BR não ganha variante", () => {
-    // Este caso existe porque a sabotagem "remover a checagem de +55" passou VERDE
-    // com os dois exemplos acima: os dois cairiam fora das regras de qualquer jeito,
-    // por tamanho. Ou seja, eles não provavam nada sobre a checagem de país.
-    //
-    // `123498765432` tem 12 dígitos, "34" passaria como DDD e "98765432" cai na faixa
-    // de celular — sem a checagem de país, ganharia a variante espúria +34998765432,
-    // que é o número de OUTRA pessoa em outro país.
     expect(phoneLookupVariants("123498765432")).toEqual(["+123498765432"]);
   });
 

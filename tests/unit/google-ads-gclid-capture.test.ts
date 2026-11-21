@@ -1,9 +1,3 @@
-/**
- * A captura de `gclid` do Google Ads — o par token↔gclid e o extrator que o
- * consome. Cada bloco aqui existe por um modo de falha concreto: token
- * consumido duas vezes, colisão na geração, mensagem sem token, token de
- * outra organização.
- */
 import { describe, expect, it, vi } from "vitest";
 import { lerAtribuicao } from "@/lib/conversoes/leitura-da-atribuicao";
 

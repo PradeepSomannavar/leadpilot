@@ -1,10 +1,3 @@
-/**
- * Entrar em Minhas limpa o atendente escolhido pelo gerente por QUALQUER caminho.
- *
- * O clique na aba já limpava; as setas de "Aba anterior"/"Próxima aba" não. Por
- * elas, a escolha seguia viva em Minhas com o seletor escondido, e as outras
- * abas continuavam contando só o atendente escolhido sem nada na tela dizer isso.
- */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

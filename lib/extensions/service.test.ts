@@ -5,11 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { code?: string; message?: string } | null };
 
-/**
- * PostgREST em memória: aplica os filtros que o serviço usa, na ordem em que ele os encadeia, e
- * registra cada `in` para a prova dos lotes. `limit` corta na ordem da tabela, como um `limit`
- * sem ordem faria no banco.
- */
 function fakeClient(tables: Record<string, Row[]>, rpcs: Record<string, (args: Row) => Result> = {}) {
   const inCalls: Array<{ table: string; size: number }> = [];
   return {
@@ -295,10 +290,6 @@ describe("listExtensions", () => {
 
 describe("listExtensions: removidas e conferência da plataforma", () => {
   it("uma removida antiga continua reinstalável: a busca é pelas identidades do catálogo, não pelas mais recentes", async () => {
-    // 150 removidas; a listada no catálogo é a MAIS ANTIGA e a ÚLTIMA na ordem da tabela, fora de
-    // um corte das 128 mais recentes (o PostgREST em memória corta `limit` na ordem da tabela).
-    // Sem ela na view, a tela pedia a instalação com revisão nula e o banco respondia "mudou em
-    // outra sessão" para sempre.
     const removidas = Array.from({ length: 150 }, (_, index) =>
       installationRow(artifact(`removida-${index}`), {
         revision: 3,
@@ -363,9 +354,6 @@ describe("listExtensions: removidas e conferência da plataforma", () => {
   });
 
   it("duas versões da mesma identidade em lotes diferentes não duplicam a removida", async () => {
-    // 20 identidades com duas versões cada: 40 entradas, todas as 1.0.0 antes das 1.1.0. A
-    // identidade removida tem a 1.0.0 na posição 7 e a 1.1.0 na 27: se o lote fosse por entrada
-    // (16), as duas versões cairiam em lotes diferentes e a removida sairia duas vezes.
     const entradas = ["1.0.0", "1.1.0"].flatMap((version) =>
       Array.from({ length: 20 }, (_, index) => index).map((index) => {
         const item = artifact(`dupla-${index}`, version);

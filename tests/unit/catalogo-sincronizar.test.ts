@@ -1,14 +1,3 @@
-/**
- * A DECISÃO da sincronização — onde o catálogo pode encolher sozinho.
- *
- * O risco desta peça não é errar uma linha: é apagar em massa. Três formas de
- * fazer isso, todas silenciosas para quem só olha a tela:
- *
- *  1. varrer a tabela inteira e levar junto a curadoria semeada por migration;
- *  2. acreditar numa resposta parcial da origem e depreciar o catálogo todo;
- *  3. deletar em vez de depreciar, e levar junto o preço com que a conta do mês
- *     passado foi somada.
- */
 import { describe, expect, it } from "vitest";
 
 import type { LinhaDeCatalogo } from "@/lib/ai/catalogo/openrouter";
@@ -48,9 +37,6 @@ describe("o caminho normal", () => {
   });
 
   it("ressuscita o que voltou", () => {
-    // Sem isto, uma indisponibilidade momentânea da origem enterraria
-    // permanentemente parte do catálogo, e a lista encolheria sozinha na tela
-    // sem nada explicando.
     const p = planejarSincronizacao([linha("a"), linha("c")], [existente("a"), existente("c", true)]);
     expect(p.paraRessuscitar).toEqual(["c"]);
     expect(p.paraDepreciar).toEqual([]);
@@ -96,9 +82,6 @@ describe("o piso de sanidade", () => {
   });
 
   it("a PRIMEIRA execução parte de zero e nunca é recusada", () => {
-    // O piso comparado contra zero recusaria a primeira sincronização de toda
-    // instalação nova — o catálogo nasceria vazio e o painel não teria o que
-    // oferecer no dia da instalação.
     expect(() => planejarSincronizacao([linha("a")], [])).not.toThrow();
   });
 
@@ -123,9 +106,6 @@ describe("o piso de sanidade", () => {
 
 describe("o plano nunca manda apagar", () => {
   it("não existe caminho que produza DELETE", () => {
-    // A garantia é estrutural: o plano só tem gravar/depreciar/ressuscitar. Um
-    // campo `paraApagar` que aparecesse aqui levaria junto o preço com que a
-    // conta do mês passado foi somada.
     const p = planejarSincronizacao([linha("a")], [existente("b")]);
     expect(Object.keys(p).sort()).toEqual(["paraDepreciar", "paraGravar", "paraRessuscitar"]);
   });

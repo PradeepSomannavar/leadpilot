@@ -78,9 +78,6 @@ function montarMundo(opts: MundoOpts = {}) {
       if (tabela === "crm_proposals") {
         return {
           select: () => {
-            // Reproduz o WHERE do Postgres: a linha só volta se os DOIS filtros
-            // casarem. Proposta de outra organização é `null` — e é por isso que
-            // a rota responde 404 sem nunca chegar a vê-la.
             const filtros = new Map<string, unknown>();
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const cadeia: any = {

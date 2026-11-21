@@ -1,13 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * CONVITE COM O PLANO CHEIO É RECUSADO ANTES DO E-MAIL (spec cobrança §5, D-10;
- * decisão do dono de 30/09). A frase diz a saída: remover alguém ou pedir a
- * troca de plano. A autoridade sobre o que já foi convidado segue no gatilho de
- * assentos, no aceite. Convite pendente não conta; o membro provisório do
- * handover também não — a mesma contagem do gatilho.
- */
 const h = vi.hoisted(() => ({
   role: vi.fn(),
   emitir: vi.fn(),

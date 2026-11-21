@@ -1,24 +1,3 @@
-/**
- * O instrumento da página NÃO VAZA ouvintes — e DISTINGUE o que deve distinguir.
- *
- * `instalarInstrumento` (em `tests/e2e/helpers/instrumento-da-pagina.ts`) é
- * chamado a cada teste que cuida da caixa de streaming SSR (issue #1374). Um
- * instrumento que aloca por chamada e não libera acumula ouvintes no emitter da
- * página — o próprio instrumento vira o vazamento que existe para observar.
- * Este arquivo é a régua desse contrato, em quatro frentes:
- *
- *  1. ALOCAÇÃO: um ouvinte por evento, dois no total — "por chamada" não vira
- *     pilha;
- *  2. COLETA: `pageerror` e `console` chegam com o conteúdo que a spec anexa;
- *  3. LIBERAÇÃO: depois de `encerrar()`, a superfície fica com ZERO ouvintes e
- *     eventos seguintes não contaminam a coleta — o "teste sem vazamento";
- *  4. ROBUSTEZ: `encerrar()` idempotente (o `finally` de duas camadas não
- *     estoura) e superfície sem `removeListener` não derruba o teste.
- *
- * O dublê é a própria superfície mínima (`on`/`removeListener`), emitida à mão:
- * não há navegador no `pnpm test:unit`, e a spec de Playwright é quem prova o
- * instrumento em página de verdade (lá o contrato é o mesmo, medido aqui).
- */
 import { describe, expect, it } from "vitest";
 
 import type { Page } from "@playwright/test";

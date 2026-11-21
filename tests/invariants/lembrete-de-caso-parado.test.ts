@@ -1,26 +1,3 @@
-/**
- * LEMBRETE DE CASO PARADO: UM RELÓGIO POR ESPERA E A CADÊNCIA DA ORGANIZAÇÃO
- * (migration 0766; ideia de @Atlasads no PR #2584).
- *
- * O `route.test.ts` do `case-stale-watcher` mede o que a rota faz com cada caso
- * vencido. Quem decide QUAL caso venceu é o banco — o gatilho
- * `trg_caso_marca_inicio_da_espera` e a função `fn_casos_parados_para_lembrar`
- * —, e isso só se prova no Postgres real (o efêmero do `scripts/test-db.sh`,
- * com o `baseline.sql` aplicado em install e update):
- *
- *   1. caso que nasce esperando a equipe começa a contar agora, com zero avisos;
- *   2. o aviso N vence em `espera_desde + N × intervalo` (e não antes);
- *   3. o teto, o liga/desliga e o intervalo são os da ORGANIZAÇÃO;
- *   4. o defeito do #2584: um caso já cobrado até o teto que vai ao cliente e
- *      VOLTA ganha relógio e teto novos — e `followup_attempts`, o total da vida
- *      do caso que o Índice de Atrito lê, não zera;
- *   5. a cobrança (que muda só os contadores) não move o relógio;
- *   6. o backfill da atualização começa em `now()` e herda os avisos já dados;
- *   7. a faixa da cadência é segurada pelo banco;
- *   8. a função não é alcançável pela anon key nem por quem está logado.
- *
- *   pnpm test:db tests/invariants/lembrete-de-caso-parado.test.ts
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

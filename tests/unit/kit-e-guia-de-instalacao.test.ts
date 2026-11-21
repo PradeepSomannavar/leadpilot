@@ -1,18 +1,3 @@
-/**
- * O ROTEIRO DO KIT E O GUIA DE INSTALAÇÃO CONTAM A MESMA HISTÓRIA.
- *
- * `hostgator-setup-kit/CLAUDE.md` é o que o Claude Code lê quando a pessoa
- * "joga a pasta no chat" numa VPS sem clone; `.agents/skills/deskcomm-instalar/`
- * é o guia completo, embutido no repositório para os cinco CLIs. Dois textos
- * sobre a mesma instalação envelhecem em ritmos diferentes — e foi medido: em
- * 2026-09-08 o roteiro do kit estava errado em quatro pontos (MFA obrigatório,
- * só Anthropic, sem token do Supabase, `--yes` com o .env do exemplo), enquanto
- * o `install.sh` já fazia o certo há semanas.
- *
- * Este arquivo prende (a) o ponteiro do roteiro para o guia, (b) as frases que
- * salvam instalação nos DOIS lugares, e (c) a ausência das afirmações vencidas —
- * inclusive no banner final do próprio `install.sh`, que repetia o erro do MFA.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -40,12 +25,7 @@ const FRASES_QUE_SALVAM = [
   "registro A", // o DNS que o cadeado exige
   "SUPABASE_ACCESS_TOKEN", // o caminho que configura os links dos e-mails
   "OpenRouter", // os três provedores, não só a Anthropic
-  "SENTRY_DSN=off", // telemetria com consentimento (issue #668)
-  // O `.env` do exemplo aponta para o canal móvel `stable`, e a doutrina de
-  // packaging manda a instalação de cliente ficar num NÚMERO de versão. O aviso
-  // existia nos dois textos e sumiu do roteiro do kit numa reescrita de outro
-  // assunto, sem nenhum gate ver: esta lista cobrava `SENTRY_DSN=off` e nada
-  // sobre o canal da imagem.
+  "SENTRY_DSN=off",
   "*_PULL_POLICY",
 ];
 

@@ -2,40 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 
-/**
- * A BUSCA DO INBOX IGNORA ACENTO — "Andreia" acha "Andréia" e o contrário (issue #3918).
- *
- * ─── O defeito, medido na versão 1.99.0 ──────────────────────────────────────
- * A busca do inbox mandava o termo digitado para três colunas de `contacts` com
- * `ilike`:
- *
- *     or=(display_name.ilike.*Andreia*,name.ilike.*Andreia*,…)
- *
- * `ILIKE` dobra a CAIXA, não o ACENTO: `lower('Á') = 'á'`, que não é `'a'`. Quem
- * digita "Andreia" não acha "Andréia", e o contrário também não — o atendente
- * conclui que o cliente não está no CRM. No Brasil a mesma pessoa aparece escrita
- * das duas formas, e é o atendente quem digita rápido, sem acento.
- *
- * A régua própria da listagem de contatos (`lib/contacts/busca-regex.ts`, #1835)
- * cobria o lado do TERMO para aquelas quatro colunas. A #3918 (fatia 2) aposentou
- * essa régua: Contatos, seletor e a ferramenta do agente passaram a usar esta
- * mesma coluna gerada, e agora existe UMA regra de acento no repo.
- *
- * ─── O que este arquivo mede, e o que ele NÃO mede ───────────────────────────
- * Mede a FORMA do filtro que sai do handler: a coluna alvo é a normalizada
- * (`contacts.busca_sem_acento`, gerada por `f_unaccent` no banco) e o lado do
- * TERMO sai sem acento e em minúscula. É o par que o `ilike` sozinho não faz.
- *
- * NÃO mede o casamento no Postgres — isso é `tests/invariants/
- * busca-do-inbox-ignora-acento.test.ts`, que roda contra o banco de verdade
- * (a coluna é gerada, então a prova tem de ser do banco, não do dublê).
- *
- * O controle que impede "apague o acento de tudo, inclusive dos curingas": o
- * `%` digitado continua LITERAL (`\%`), e o termo continua filtrando. Sem esse
- * par, uma normalização que devolvesse string vazia passaria em todos os casos
- * acima — e a busca devolveria a lista inteira.
- */
-
 interface Chamada {
   tabela: string;
   metodo: string;
@@ -107,9 +73,6 @@ describe("busca do inbox — o nome casa sem acento", () => {
   });
 
   it("⭐ 'Andréia' e 'andreia' produzem o MESMO filtro", async () => {
-    // A simetria é o pedido da issue: quem digita com acento acha quem está sem,
-    // e quem digita sem acha quem está com. Um par só de um lado resolveria
-    // metade dos casos — e a issue relata as duas direções.
     const comAcento = await filtroDeContatos("Andréia");
     const semAcento = await filtroDeContatos("andreia");
 
@@ -138,9 +101,6 @@ describe("busca do inbox — o nome casa sem acento", () => {
   });
 
   it("⛔ o `%` digitado continua LITERAL — não vira busca aberta", async () => {
-    // Curinga injetado em busca é o defeito que `termoSeguroParaOr` documenta e
-    // impede: `%` e `_` são metacaracteres do LIKE. A normalização de acento não
-    // pode desfazê-lo no caminho.
     const filtro = await filtroDeContatos("%");
 
     expect(filtro, "o `%` deixou de ser escapado: a busca passaria a casar tudo").toContain(

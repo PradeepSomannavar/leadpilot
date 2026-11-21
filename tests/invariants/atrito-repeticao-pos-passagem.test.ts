@@ -2,40 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_MANAGER, GOV_SESSION, lastLine, seedGov, sql } from "./gov-helpers";
 
-/**
- * O LAÇO DE RETORNO DA PASSAGEM — invariante 7 do sistema vivo (migration 0294).
- *
- * ## A pergunta que este arquivo guarda
- *
- * *Depois de a IA passar a conversa, o cliente precisou repetir o que já tinha
- * dito?* É a única medida que diz se o cartão da passagem serviu para alguma
- * coisa: se o briefing chegou a quem assumiu, a repetição cai; se não chegou,
- * ela não muda — e a feature é decoração cara.
- *
- * ## Por que aqui e não num unitário
- *
- * O número sai de uma agregação SQL que cruza `passagens_de_atendimento` com
- * `messages` duas vezes (antes e depois) e chama `fn_atrito_jaccard`. Um dublê
- * provaria que a rota chama a função; só o Postgres prova que a agregação
- * agrega — e o `tsc` não vigia nome de RPC (medido: um `rpc("fn_inexistente")`
- * passa no `--noEmit` sem uma linha de erro).
- *
- * ## A RÉGUA, que é fixa e é o que torna o número comparável
- *
- *   · limiar      = `p_repeticao_min` (0.7), o MESMO do índice de repergunta;
- *   · janela      = 24 h depois da passagem;
- *   · denominador = passagens em que o cliente VOLTOU A FALAR.
- *
- * O último item é o que impede o número bonito: contar como "não repetiu" a
- * passagem em que ninguém voltou a falar infla a medida para o lado que agrada.
- * Ausência de dado é `null` (calculado na borda, a partir do denominador zero),
- * nunca `0`.
- *
- * ⚠️ Sem crase nesta prosa nem nos comentários SQL abaixo: o bloco inteiro é um
- * template literal de JS, e uma crase dentro dele derruba o `tsc` com TS1005 —
- * lição já paga duas vezes nesta entrega.
- */
-
 const ORG_VIZ = "b1b10000-0000-4000-8000-000000000001";
 const SESSION_VIZ = "b1b10000-0000-4000-8000-0000000000ff";
 
@@ -72,10 +38,6 @@ function atritoComo(userId: string, org: string): Record<string, Record<string, 
   return JSON.parse(lastLine(out));
 }
 
-/**
- * Semeia UMA conversa com fala antes da passagem, a passagem, e (talvez) uma
- * fala depois. Tudo em texto, para a semente ser lida como a história que ela é.
- */
 function cenario(input: {
   contato: string;
   conversa: string;
@@ -185,9 +147,6 @@ beforeAll(() => {
             'requested_human', 'a narrativa da vizinha', '${PASSAGEM_EM}');
   `);
 
-  // CONTROLE DA SEMENTE: sem isto, um insert engolido por unique parcial (o
-  // defeito que custou um diagnostico errado na onda 10) faria os casos abaixo
-  // medirem uma fixture menor do que a escrita, em silencio.
   const plantadas = lastLine(
     sql(
       `select count(*) from public.passagens_de_atendimento
@@ -203,9 +162,6 @@ describe("fn_atrito_metrics — repetição depois da passagem", () => {
   const metrics = () => atritoComo(GOV_MANAGER, GOV_ORG).cliente!;
 
   it("CONTROLE DE VACUIDADE: as duas chaves existem no payload", () => {
-    // Sem isto, uma função sem as chaves devolveria `undefined` e todo
-    // `toBe(...)` abaixo falharia por motivo errado — ou, pior, um `toBeNull`
-    // passaria por ausência.
     const c = metrics();
     expect(Object.keys(c)).toContain("repeticao_pos_passagem");
     expect(Object.keys(c)).toContain("passagens_medidas");
@@ -216,10 +172,6 @@ describe("fn_atrito_metrics — repetição depois da passagem", () => {
   });
 
   it("quem voltou com OUTRO assunto não conta como repetição", () => {
-    // O falso positivo é o risco caro: acusar repetição onde a pessoa mudou de
-    // tema faria o painel dizer que o briefing não serviu quando ele serviu.
-    // Três conversas entram no denominador (repetiu, mudou, voltou tarde? não —
-    // a tardia fica FORA) e só uma no numerador.
     const c = metrics();
     expect(c.repeticao_pos_passagem).toBe(1);
     expect(c.passagens_medidas).toBe(2);
@@ -233,27 +185,17 @@ describe("fn_atrito_metrics — repetição depois da passagem", () => {
   });
 
   it("fala 30h depois está FORA da janela de 24h — a régua é fixa", () => {
-    // O cenário "voltou tarde" repete a MESMA frase do cenário que conta. Se a
-    // janela for alargada, o denominador vai a 3 e o numerador a 2 — este caso
-    // é o que denuncia.
     const c = metrics();
     expect(c.passagens_medidas).toBe(2);
     expect(c.repeticao_pos_passagem).toBe(1);
   });
 
   it("a passagem da organização VIZINHA não entra na conta desta", () => {
-    // `fn_atrito_metrics` é SECURITY INVOKER, e a policy da tabela exige
-    // organização + papel + visibilidade da conversa. Promovê-la a DEFINER
-    // "para simplificar" faria este caso vermelhar antes de virar vazamento.
     const c = metrics();
     expect(c.passagens_medidas).toBe(2);
   });
 
   it("organização sem passagem nenhuma devolve ZERO no denominador — e a borda o traduz em `—`", () => {
-    // Zero aqui é a contagem honesta; quem transforma em ausência é
-    // `razao()` em `lib/metrics/atrito.ts`, que devolve `null` para denominador
-    // zero. Os dois lados precisam existir: contar `null` no SQL impediria
-    // distinguir "ninguém repetiu" de "ninguém voltou a falar".
     const out = sql(`
       set role authenticated;
       select set_config('request.jwt.claims', '{"sub":"${GOV_MANAGER}"}', false);

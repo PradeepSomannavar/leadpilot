@@ -1,20 +1,3 @@
-/**
- * CERCA: NENHUM `<Link>` DO MENU VOLTA A PREFETCHAR A ÁRVORE INTEIRA (#3170).
- *
- * O conserto da #3170 é uma linha por link (`prefetch={false}` + prefetch por
- * intenção, em `hooks/navigation/prefetchPorIntencao.ts`). O defeito, porém,
- * volta sozinho: basta alguém escrever um `<Link href={item.href}>` novo no menu
- * — e o `<Link>` do App Router prefetcha por padrão. Um item esquecido não é um
- * item: medido nesta base, cada item visível custa um render RSC completo
- * (`proxy.ts` + `loadAuthUser` + as cinco consultas de `app/app/layout.tsx`) em
- * TODA tela de `/app`, e é essa rajada que disputa o servidor com o clique.
- *
- * A régua é dura de propósito e não olha o nome da variável: TODO `<Link>` do
- * menu tem de receber as props do hook (o espalhamento `{...algo(href)}`), ou
- * declarar `prefetch={false}` à mão. Ler o texto-fonte é a mesma técnica de
- * `i18n-espanhol-cobre-a-tela` e das cercas de navegação: o que se está
- * prendendo é a FORMA do JSX, não o resultado de um render.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

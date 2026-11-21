@@ -1,19 +1,3 @@
-/**
- * Migration 0041 — cifragem at-rest dos secrets de webhooks.
- *
- * Prova as 4 propriedades do retrofit:
- *  1. A coluna plaintext `webhook_sources.secret` NÃO existe mais;
- *     `secret_encrypted` (bytea) existe.
- *  2. Roundtrip fn_encrypt_oauth/fn_decrypt_oauth com a GUC configurada.
- *  3. Data-fix do jsonb: regra com `config.secret` plaintext (dado
- *     pré-migração) reescrita pela PRÓPRIA migration (arquivo real, aplicado
- *     de novo — idempotência inclusa) para `config.secret_enc` decifrável.
- *  4. Sem a chave (GUC vazia na sessão): o data-fix DESCARTA o plaintext
- *     (warning) em vez de mantê-lo — nunca fica secret em claro.
- *
- * Namespace de fixtures 'ffffffff-c*' (colisões entre arquivos já morderam:
- * ver webhooks-bulk-events vs gov-5).
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";

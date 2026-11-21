@@ -1,13 +1,3 @@
-/**
- * `agent_inbox_items.para_user_id` (migration 0689, doc de decisão 162) no
- * baseline que o self-host aplica — e o recorte `para_user_id is null or
- * para_user_id = <eu>` que a Central usa, contra o Postgres de verdade.
- *
- * O efeito nas ROTAS (lista, sino, "Marcar todos", resolver um) está em
- * `tests/unit/central-aviso-com-destinatario.test.ts`; aqui fica o que só o
- * banco prova: a coluna existe, é opcional (os avisos da empresa seguem
- * nulos) e some com a pessoa (`on delete cascade`).
- */
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 

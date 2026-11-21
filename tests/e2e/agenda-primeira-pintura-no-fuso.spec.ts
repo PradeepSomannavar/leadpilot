@@ -1,37 +1,3 @@
-/**
- * A PRIMEIRA PINTURA DA AGENDA — a semana que o SERVIDOR desenha, antes de a
- * página ganhar vida.
- *
- * ═══ O defeito ══════════════════════════════════════════════════════════════
- *
- * `app/app/agenda/page.tsx` calculava a semana com `startOfWeek(new Date())`,
- * no fuso do PROCESSO — UTC num contêiner. Das 21h de sábado à meia-noite em
- * São Paulo, UTC já virou domingo: quem abria a Agenda via a SEMANA SEGUINTE
- * até a hidratação corrigir, e a consulta que o servidor adianta era feita para
- * o período errado.
- *
- * ═══ Por que bloquear o JavaScript é o método, e não um truque ══════════════
- *
- * Com a página viva, o cliente conserta a semana em milissegundos e o defeito
- * fica invisível para o teste — foi exatamente assim que ele sobreviveu. Sem os
- * pacotes da aplicação, o que fica na tela é o que o SERVIDOR mandou, que é o
- * que esta spec precisa medir.
- *
- * ═══ O que cada caso discrimina ═════════════════════════════════════════════
- *
- * O caso 1 compara a semana pintada com a semana daquele fuso no MESMO instante,
- * calculada aqui. Ele reprova de verdade quando o fuso configurado e o do
- * servidor discordam sobre a semana — a janela onde o defeito vivia. Fora dela
- * ele ainda afirma que a página abre e desenha sete dias, mas não separa os dois
- * cálculos: é o preço de não poder mexer no relógio do servidor, e está escrito
- * aqui para ninguém ler o verde como mais do que ele é. Quem separa os cálculos
- * em qualquer dia é `lib/agenda/semana-semente.test.ts`, com o instante fixo.
- *
- * O caso 2 não depende de janela nenhuma: fuso inutilizável no banco tem de
- * abrir a Agenda mesmo assim. `Intl.DateTimeFormat` LANÇA com fuso inválido, e
- * `organizations.timezone` não é validado por escritor nenhum — sem a falha
- * aberta, um acento no campo de configuração vira tela branca.
- */
 import { randomUUID } from "node:crypto";
 
 import { createClient } from "@supabase/supabase-js";
@@ -159,19 +125,6 @@ test("fuso inutilizável no banco não derruba a tela — ela abre no padrão do
   await expect(page.locator('[data-testid^="coluna-dia-"]').first()).toBeAttached();
 });
 
-/**
- * O CASO QUE A DECISÃO DO DONO CRIOU (#1350, 2026-09-20): o relógio é da
- * ORGANIZAÇÃO, e o navegador de quem abre não decide nada.
- *
- * Aqui a organização está em Kiritimati (UTC+14) e o NAVEGADOR em São Paulo
- * (UTC−3): dezessete horas de diferença, então os dois quase nunca concordam
- * sobre que dia é hoje.
- *
- * ⚠️ A ASSERÇÃO NÃO REFAZ CONTA DE FUSO, de propósito: ela compara o que o
- * servidor pintou ANTES da hidratação com o que a grade desenha DEPOIS. Um
- * teste que recalculasse o fuso para conferir o fuso compartilharia o erro do
- * produto e ficaria verde junto com ele. Ou os dois lados batem, ou não batem.
- */
 test.describe("com o navegador em outro fuso que a organização", () => {
   test.use({ timezoneId: "America/Sao_Paulo" });
 

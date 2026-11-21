@@ -5,25 +5,6 @@ import { describe, expect, it } from "vitest";
 
 const RAIZ = process.cwd();
 
-/**
- * `SUPABASE_DB_ADMIN_URL` é a conexão de DDL do KIT (issue #192): num Supabase
- * próprio ela é o DONO do banco, enquanto `SUPABASE_DB_URL` é a role menor que
- * o app usa — a separação inteira existe para que o app NÃO tenha esse poder.
- *
- * O `docker-compose.prod.yml` entrega o `.env` inteiro a todo serviço com
- * `env_file: .env` (`app`, `worker` e, com telefonia, `voice-agent`). Desde o
- * #1680 (item 2 da #289) cada um deles a sobrescreve com vazio no
- * `environment:` — a chave fica no arquivo para o kit no host e não chega ao
- * processo. São duas cercas, e este arquivo vigia as duas:
- *
- * 1. nenhum código do app nomeia a chave (se a neutralização sumir, um
- *    `env.SUPABASE_DB_ADMIN_URL` escrito por engano devolveria ao processo o
- *    privilégio que a issue tirou dele — sem erro nenhum, porque funciona);
- * 2. todo serviço do compose que recebe o `.env` a neutraliza — um serviço
- *    novo com `env_file` e sem a linha voltaria a receber a credencial calado.
- *
- * Comentário não reprova build; este arquivo reprova.
- */
 const RAIZES = ["app", "components", "lib", "workers", "hooks"];
 /** O único lugar que pode nomeá-la: a declaração do contrato de ambiente. */
 const DECLARACAO = "lib/env.ts";
@@ -46,10 +27,6 @@ describe("a conexão de DDL não vaza para o código do app", () => {
   );
 
   it("a varredura alcança as cinco raízes e enxerga a chave onde ela está", () => {
-    // Vacuidade em dois eixos: uma varredura que não descesse em lugar nenhum
-    // devolveria a mesma lista vazia de infratores, e uma que descesse sem saber
-    // procurar a string também. A declaração em lib/env.ts é o controle
-    // positivo — se ela não aparecer, a sonda está cega e o resto não vale.
     for (const [raiz, arquivos] of porRaiz) {
       expect(arquivos.length, `${raiz}/ não devolveu arquivo nenhum`).toBeGreaterThan(0);
     }
@@ -61,12 +38,6 @@ describe("a conexão de DDL não vaza para o código do app", () => {
   });
 });
 
-/**
- * Parser dos blocos de serviço, no molde de `tests/unit/portas-do-compose.test.ts`.
- * Não é um parser de YAML: responde "este serviço declara X?" sem dependência
- * nova num gate. Linhas de comentário saem antes, para um `env_file` citado em
- * comentário não contar como declarado.
- */
 function lerServicos(yaml: string): Map<string, string[]> {
   const servicos = new Map<string, string[]>();
   let dentroDeServices = false;

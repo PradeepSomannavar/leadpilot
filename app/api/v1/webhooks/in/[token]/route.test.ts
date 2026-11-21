@@ -12,51 +12,6 @@ import {
   type Resposta,
 } from "@/tests/helpers/banco-falso-da-cobranca";
 
-/**
- * #3357 — O PRIMEIRO ENVIO DE UM `external_id` INÉDITO ADOTA O CARD ABERTO DO
- * CONTATO (e carimba o id nele).
- *
- * ## O defeito medido, na voz de quem o abriu
- *
- * Com a opção "Reaproveitar o card aberto do contato" ligada, o reuso existia só
- * no ramo SEM `external_id` (o portão `if (!externalId)`). O caso de quem
- * integra de verdade — o da #3101, que usa `external_id` para o 2º evento
- * atualizar o 1º (#2316) — ficava de fora:
- *
- *   1. a pessoa chega pelo WhatsApp e a IA abre o card dela no funil "Vendas";
- *   2. ela cria conta no sistema de fora; o webhook manda `external_id = <id da
- *      conta>` e o evento `trial_iniciado`. `findLeadByExternalId` não acha nada
- *      (é o 1º envio desse id) e a captação CRIA um 2º card no mesmo funil,
- *      mesmo com o contato casado e o card da conversa ABERTO;
- *   3. o evento seguinte (`trial_ativado`, mesmo id) atualiza o 2º card — o do
- *      WhatsApp fica parado. Um contato, dois cards abertos.
- *
- * ## O que este arquivo fixa
- *
- * 1. ⭐ com a opção LIGADA, o primeiro envio com id inédito ATUALIZA o card
- *    aberto do contato no funil da fonte e CARIMBA nele o `external_id` e o
- *    `webhook_source_id` — nenhum segundo card é criado;
- * 2. ⭐ o SEGUNDO envio do mesmo id casa por id (o fast-path do #2316), ACHANDO
- *    o card adotado pela leitura do carimbo — o card da conversa é
- *    `source: "whatsapp"` e a leitura de sempre (`source = "webhook"`) erra
- *    ele (#3366). O `stage` reservado é obedecido neste caminho;
- * 3. ⭐ um segundo `external_id` DISTINTO do mesmo contato cria o card do
- *    segundo id: dois ids, dois cards (#2316) — o card de um id não é adotado
- *    pelo outro, nem quando o carimbo veio de OUTRA fonte (#3366, portão 3);
- * 4. as regressões: id JÁ existente continua mandando (nem se procura card
- *    aberto), a opção (ou a coluna) desligada cria o card como hoje, e contato
- *    sem card aberto no funil da fonte cria o card como hoje;
- * 5. o carimbo é um compare-and-set: na corrida de dois primeiros envios
- *    simultâneos, o perdedor não reescreve a identidade do vencedor.
- *
- * O duplê é o `bancoFalso` das rotas vizinhas: ele grava cada cadeia do
- * PostgREST (tabela, método, argumentos), e é o que deixa o teste afirmar O QUE
- * a rota mandou ao banco — o payload do carimbo e os filtros dele —, e não só o
- * status HTTP. Neste arquivo ele filtra de verdade (#3366): um banco de mentira
- * que devolvia o card para qualquer filtro escondeu que o card adotado nunca é
- * achado pela leitura `source = "webhook"`.
- */
-
 const h = vi.hoisted(() => ({
   registrar: vi.fn(async () => undefined),
   criarLead: vi.fn(async (..._args: unknown[]) => ({ id: "lead-novo" })),
@@ -102,10 +57,6 @@ const FONTE = {
   redirect_to: null,
   is_active: true,
   authorize_ai_on_capture: false,
-  /**
-   * A opção IRMÃ (#2316) fica desligada na maioria dos casos de propósito: o
-   * reenvio não pode ser confundido com a adoção que este arquivo mede.
-   */
   update_existing_lead_on_capture: false,
   reuse_open_lead_on_capture: true,
 };
@@ -123,12 +74,6 @@ const CARD_ABERTO = {
   custom_fields: { evento: "conversa_iniciada" },
   pipeline_id: "pipe-1",
   stage_id: "stage-1",
-  /**
-   * É como o card da conversa NASCE de verdade (`ORIGEM_DO_WHATSAPP`, em
-   * `lib/channels/origem-do-negocio.ts`), e é isto que o review do #3366
-   * cobrou medir: um card `source: "whatsapp"` não é achado pela leitura
-   * `source = "webhook"` do `findLeadByExternalId` — só pelo carimbo.
-   */
   source: "whatsapp",
   /** Card sem identidade de integração: é ele o adotável (#3366, portão 3). */
   external_id: null as string | null,
@@ -147,14 +92,6 @@ interface Mundo {
 
 let m: Mundo;
 
-/**
- * As colunas que o banco de mentira SABE comparar nas buscas de card por id.
- *
- * #3366: o banco de mentira anterior devolvia o card para QUALQUER filtro de
- * `external_id` e ignorava os outros — foi isso que escondeu que o card da
- * conversa (`source: "whatsapp"`) nunca é achado pela leitura
- * `source = "webhook"`. Ele agora filtra como o PostgREST filtra.
- */
 const COLUNAS_FALSAS = new Set(["source", "webhook_source_id", "external_id"]);
 
 /** A linha fake passa quando TODOS os filtros da cadeia batem. */
@@ -171,9 +108,6 @@ function casaNosFiltros(c: Cadeia, linha: Record<string, unknown> | null): boole
 function responder(c: Cadeia): Resposta {
   if (c.tabela === "webhook_sources") return { data: m.fonte };
   if (c.tabela === "contacts") {
-    // Duas leituras de `contacts` no caminho: a busca por grafias do telefone
-    // (uma LISTA, que `escolherContatoCanonico` desempata) e o portão de titular
-    // anonimizado do reenvio (uma linha).
     const colunas = String(argumentos(c, "select")?.[0] ?? "");
     if (colunas.includes("is_anonymized")) return { data: { is_anonymized: false } };
     return { data: m.contato ? [m.contato] : [] };
@@ -277,9 +211,6 @@ describe("primeiro envio com external_id inédito adota o card aberto (#3357)", 
   });
 
   it("⭐ o SEGUNDO envio do mesmo id acha o card ADOPTADO pelo carimbo e casa por id (#3366)", async () => {
-    // O card que o primeiro envio adotou É o da conversa: `source: "whatsapp"`
-    // (como ele nasce) com o id e a fonte gravados pelo carimbo. A leitura de
-    // sempre (`source = "webhook"`) erra este card — é o achado do review.
     m.porExternalId = {
       ...CARD_ABERTO,
       external_id: "conta-3357",
@@ -296,9 +227,6 @@ describe("primeiro envio com external_id inédito adota o card aberto (#3357)", 
       "o envio de um id já existente foi procurar card aberto: o id é quem manda",
     ).toHaveLength(0);
 
-    // Duas leituras por id, nesta ordem: a de sempre (`source = "webhook"`,
-    // que ERRA este card) e a do carimbo (`webhook_source_id` desta fonte,
-    // que ACHA). Sem a segunda, o envio voltava para a procura de card aberto.
     const buscas = h.banco.cadeias.filter(
       (c) =>
         c.tabela === "crm_leads" &&
@@ -383,10 +311,6 @@ describe("regressões do caminho com external_id (#3357)", () => {
 
     const res = await enviar({ ...ENVIO_DO_TRIAL, external_id: "conta-9999" });
 
-    // O card do id A não é adotado pelo id B: cada id tem o seu card e a sua
-    // idempotência (#2316). Sem este portão o envio de B atualizava o card de A
-    // sem ser gravado nele, e o evento seguinte do id B ia atrás do card
-    // aberto mais novo do contato.
     expect(h.criarLead).toHaveBeenCalledTimes(1);
     expect((h.criarLead.mock.calls[0]?.[2] as Record<string, unknown>).external_id).toBe("conta-9999");
     expect(
@@ -452,9 +376,6 @@ describe("regressões do caminho com external_id (#3357)", () => {
 
 describe("as bordas do portão 3 (#3366)", () => {
   it("⭐ envio SEM external_id continua reusando o card aberto que já tem id — o portão é só do envio COM id (#3101)", async () => {
-    // O card do contato nasceu de uma integração (tem id), e um formulário sem
-    // id chega pela fonte com o reuso ligado. Antes do #3366 ele era reusado;
-    // o portão de "um id não adota o card de outro" não tem id a comparar aqui.
     m.cardAberto = { ...CARD_ABERTO, external_id: "conta-3357", webhook_source_id: "fonte-1" };
     const { external_id: _semId, ...semId } = ENVIO_DO_TRIAL;
 
@@ -516,19 +437,6 @@ describe("as bordas do portão 3 (#3366)", () => {
   });
 });
 
-/**
- * #3508 — a captação é o caminho que NÃO recusa o valor fora da lista do funil.
- *
- * A régua da opção (`lib/leads/opcao-do-campo-no-servidor`) recusa com 422 na
- * API e no MCP, e grava o texto cru na captação. Quem escolhe entre os dois é a
- * ROTA, por esta opção — e ela tem de ir nas TRÊS chamadas do arquivo (criação,
- * reenvio e atualização do card aberto), senão um dos caminhos vira loop de
- * retry de quem integra.
- *
- * Aqui os handlers são dublês (o arquivo mede o que a ROTA manda); o efeito da
- * opção no banco é medido em `tests/unit/campo-de-selecao-na-api.test.ts`, com
- * os handlers de verdade.
- */
 describe("captação passa `manterForaDaLista` nas três escritas (#3508)", () => {
   const ENVIO_COM_OPCAO = { nome: "Joana", telefone: "+553****3302", estado: "sao paulo" };
 

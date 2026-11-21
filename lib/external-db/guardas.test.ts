@@ -22,7 +22,7 @@ describe("ipDeBancoProibido", () => {
     "2001:db8::1",
     "::ffff:127.0.0.1",
     "::ffff:7f00:1", // IPv4-mapeado em hex — MESMO loopback que 127.0.0.1
-    "::127.0.0.1", // IPv4-compatível (legado)
+    "::127.0.0.1",
     "0:0:0:0:0:0:0:1", // loopback expandido
     "0000:0000:0000:0000:0000:0000:0000:0001", // loopback expandido
     "0:0:0:0:0:0:0:0", // :: expandido

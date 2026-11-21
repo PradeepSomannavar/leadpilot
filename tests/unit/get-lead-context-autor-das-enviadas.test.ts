@@ -1,26 +1,3 @@
-/**
- * #4580, item 1 — AS MENSAGENS ENVIADAS DO HISTÓRICO DIZEM QUEM AS ESCREVEU.
- *
- * O defeito medido: `LeadContextMessage.sender` só existia nas recebidas de grupo
- * (#2729). A resposta do agente de vendas, a do agente de suporte e a de uma
- * pessoa da equipe chegavam ao modelo como a MESMA voz ("nós"), e o agente lia o
- * que outro escreveu como se fosse dele.
- *
- * O que este arquivo prende, pela função que o turno usa (`getLeadContext`):
- *
- *   1. Três enviadas de autores diferentes (agente A, agente B, pessoa da equipe)
- *      chegam com TRÊS autores distintos, no MESMO campo `sender` do grupo e com
- *      o mesmo shape `{ name, phone }` — nada de segundo campo.
- *   2. O vocabulário é o da tela (`MessageBubble.senderLabel`): `IA · {nome}`,
- *      `Atendente · {primeiro nome}`, e o rótulo que `sent_via` garante quando não
- *      é gente nem agente.
- *   3. Recebida 1:1 continua sem `sender` (o autor é o contato da ficha), e a
- *      recebida de grupo continua com o participante — o conserto não mexe nisso.
- *   4. Registro antigo sem autor não derruba a montagem: sem o nome do agente o
- *      rótulo é `IA`; sem a coluna do autor, o campo fica ausente. Nada inventado.
- *   5. O nome da pessoa custa UMA consulta por contexto, com ids DISTINTOS — e
- *      nenhuma quando não há enviada de gente.
- */
 import { describe, expect, it } from "vitest";
 
 import { getLeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
@@ -84,9 +61,6 @@ function dbFalso(
             ],
           };
         }
-        // A consulta do histórico tem um `exists (select 1 from conversations ...)`
-        // dentro: casar por "from conversations" antes de "from messages"
-        // devolveria a conversa como se fosse mensagem.
         if (sql.includes("from messages")) return { rows: mensagens };
         if (sql.includes("select id from conversations")) return { rows: [{ id: "conv-1" }] };
         if (sql.includes("fn_nomes_dos_membros")) return { rows: nomes };

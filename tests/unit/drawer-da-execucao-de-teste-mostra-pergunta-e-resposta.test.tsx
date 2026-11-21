@@ -1,25 +1,3 @@
-/**
- * O DRAWER DA EXECUÇÃO DE TESTE MOSTRA A PERGUNTA, A RESPOSTA E AS AÇÕES (#4426).
- *
- * ─── O defeito medido ──────────────────────────────────────────────────────
- *
- * Quem testa uma versão do agente vê nascer uma linha em "Execuções", com
- * tokens, custo e latência — e, ao abrir, o drawer diz "Sem trace disponível.".
- * A pergunta e a resposta só existiam no painel de teste enquanto ele estava
- * aberto; as ações propostas ficavam em `ai_agent_runs.tool_calls` e nenhuma
- * tela as lia, porque a aba pedia a linha a `llm_calls`.
- *
- * ─── Por que este arquivo existe, se a rota já tem teste ───────────────────
- *
- * `tests/unit/execucao-do-teste-guarda-a-pergunta.test.ts` mede a ROTA (o que é
- * gravado e o que é devolvido). Aqui se mede o que a PESSOA vê: o componente
- * real, com a linha que a rota entrega. Sem este caso, "o drawer mostra" era
- * afirmação de leitura de código — e o defeito nasceu justamente entre a rota e
- * a tela.
- *
- * A linha de execução real é o controle positivo do não-vazamento: ela não tem
- * texto nem passos de teste, e o drawer continua dizendo o que dizia.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -79,14 +57,6 @@ function desenhar(linha: Record<string, unknown>) {
   );
 }
 
-/**
- * O MESMO formatador da tela: `RunDetailDrawer.tsx:83` passa os contadores por
- * `toLocaleString()` SEM locale fixo, então o separador de milhar segue o
- * locale do runtime — "1.234" no pt-BR da VPS, "1,234" no en-US do runner do
- * CI. Escrever o literal aqui foi o que fez este arquivo passar local e
- * reprovar em `verify-parte (4)`; a régua passa a ser o formatador do produto
- * (mesmo padrão de `lib/automation/actions/notify-team.test.ts`).
- */
 const formatarTokens = (n: number) => n.toLocaleString();
 
 /** A célula (`div`) que desenha o rótulo e o par de contadores. */
@@ -103,10 +73,6 @@ describe("drawer da execução de teste (#4426)", () => {
     expect(screen.getByTestId("execucao-mensagem-do-teste")).toHaveTextContent(PERGUNTA);
     expect(screen.getByTestId("execucao-resposta-da-ia")).toHaveTextContent(RESPOSTA);
 
-    // O que já existia não pode sair da tela por causa do texto novo.
-    // (o par de tokens é desenhado em dois nós — texto + " / " + texto)
-    // O valor de teste tem de DIFERIR do cru neste runtime: num locale sem
-    // agrupamento a asserção viraria identidade e passaria até sem formatação.
     expect(formatarTokens(1234), "o locale do runtime não agrupa 1234 — a régua perderia o poder de discriminar").not.toBe("1234");
     expect(celulaDeTokens()).toHaveTextContent(`${formatarTokens(1234)} / ${formatarTokens(56)}`);
     expect(screen.getByText("US$ 0.0700")).toBeInTheDocument();

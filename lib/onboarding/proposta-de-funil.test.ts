@@ -1,12 +1,3 @@
-/**
- * O quadro proposto — o que se aceita, o que se conserta e o que se recusa.
- *
- * A saída da IA chega como JSON de um modelo que ninguém controla, e o destino
- * dela é uma tabela com CHECK, dois índices únicos parciais e uma FK
- * `ON DELETE RESTRICT`. Cada caso aqui é uma dessas defesas trazida para antes
- * do banco, para que a recusa chegue ao dono da clínica em português em vez de
- * como `23505 uniq_crm_stages_pipeline_won`.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -89,10 +80,6 @@ describe("normalizar", () => {
   });
 
   it("junta as colunas que a pessoa leria como a mesma", () => {
-    // "Pós venda" e "Pos  Venda" viram duas colunas que ninguém sabe distinguir.
-    // A régua é a MESMA da tela de edição de etapas (`chaveDeNome`), de
-    // propósito: uma segunda noção de "mesmo nome" faria a sugestão propor o
-    // que a tela recusaria depois.
     const p = normalizarProposta({
       nome: "X",
       etapas: [

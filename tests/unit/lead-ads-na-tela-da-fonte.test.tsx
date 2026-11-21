@@ -1,14 +1,3 @@
-/**
- * A PORTA DO LEAD ADS NA TELA DA FONTE (issue #3768, doc 300).
- *
- * Três campos numa tela que já existe: a página, o token e a chave da busca.
- * O que cada caso guarda:
- *  - quem não administra não vê o campo do token (o PATCH cobra `admin`, e a
- *    chave é `settings.write`, o mesmo piso);
- *  - salvar manda o token de ida, com a página em branco como `null` (o servidor
- *    preenche com a página que o token lê), e o campo do token se esvazia;
- *  - a busca não liga sem token guardado.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

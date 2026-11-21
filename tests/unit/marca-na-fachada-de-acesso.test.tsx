@@ -3,38 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MarcaDeSaida } from "@/lib/branding/saida";
 
-/**
- * O LOGO NA FACHADA — as telas que existem antes de qualquer sessão.
- *
- * POR QUE ESTE ARQUIVO EXISTE: até esta onda o login renderizava só texto, e
- * `platform_branding.logo_url` não tinha um único leitor no produto. Quem
- * instala o sistema para clientes mostra a marca dele exatamente aqui — é a
- * primeira tela que o cliente do revendedor abre na vida, e a última que alguém
- * lembra de conferir.
- *
- * ── Por que renderizar o LAYOUT, e não a página ───────────────────────────────
- *
- * O `<img>` mora em `app/(public)/layout.tsx` porque são SEIS telas no grupo
- * (login, cadastro, recuperação, redefinição, MFA, códigos de recuperação) e uma
- * cópia por página divergiria na primeira vez que alguém mexesse numa só. O
- * teste segue o código: mede a casca, que é onde a decisão está.
- *
- * ── Por que `renderToStaticMarkup`, e não Testing Library ─────────────────────
- *
- * É um Server Component async: `render()` da Testing Library não sabe esperar a
- * promessa. Chamar a função e renderizar a árvore que ela devolve é o caminho
- * honesto — e mede o HTML de verdade, não a presença do símbolo `logoUrl` no
- * arquivo.
- */
-
 const marcaDaSaida = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida }));
-// A casca passou a resolver o idioma da interface (ver `IdiomaProvider` no
-// próprio layout) e por isso chama `createClient()`, que lê cookies — algo que
-// só existe dentro de uma requisição real. Fora do login quase nunca há
-// sessão, e o mock reflete exatamente isso: nenhum usuário.
-// Sem sessão, o idioma da casca vem do navegador (Accept-Language), como nas páginas: fora de uma requisição
-// real, `headers()` precisa de um dublê. Sem cabeçalho, o padrão.
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({
@@ -76,9 +46,6 @@ describe("a casca das telas de acesso", () => {
   it("sem logo, nenhuma imagem — e nunca um `src` vazio", async () => {
     const html = await fachada(MARCA);
 
-    // `<img src="">` faz o navegador pedir a própria página e desenhar o ícone
-    // de imagem quebrada no topo do login. É o estado de fábrica de TODA
-    // instalação nova, então o caminho normal não pode ter esse defeito.
     expect(html).not.toContain("<img");
     expect(html).toContain("formulário");
   });
@@ -86,9 +53,6 @@ describe("a casca das telas de acesso", () => {
   it("a fachada resolve a marca SEM organização — é o que `null` declara ali", async () => {
     await fachada(MARCA);
 
-    // `marcaDaSaida(orgId)` com um id monta a pilha da organização. Na tela de
-    // login não existe organização resolvida (ninguém entrou), e passar
-    // qualquer outra coisa aqui seria inventar um tenant para pintar a fachada.
     expect(marcaDaSaida).toHaveBeenCalledWith(null);
   });
 });

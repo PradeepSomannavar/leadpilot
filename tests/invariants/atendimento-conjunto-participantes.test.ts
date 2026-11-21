@@ -1,49 +1,7 @@
-/**
- * ATENDIMENTO CONJUNTO — O CONVIDADO VÊ A CONVERSA, E O DONO NÃO MUDA (issue
- * #2542, migration 0661).
- *
- * ## O que este arquivo prova, e por que não cabe em `rls-isolation`
- *
- * `rls-isolation.test.ts` prova o eixo TENANT (a organização A não lê a linha
- * da organização B) e `rls-completude-varredura` cobra que a tabela nova ganhe
- * uma prova de verdade. Nenhum dos dois mede o eixo que é a RAZÃO desta
- * feature existir:
- *
- *   · o CONVIDADO — um `agent` que a RLS de conversas esconde — passa a VER a
- *     conversa (e as mensagens dela) depois de convidado;
- *   · o DONO da conversa NÃO muda quando alguém entra: entrar não é assumir;
- *   · remover o participante (o `left_at`) TIRA o acesso de novo;
- *   · a linha de participação de OUTRA organização não é lida.
- *
- * As DUAS pontas de cada par importam. Só "o convidado vê" é satisfeito por uma
- * policy sem recorte nenhum; só "o colega não vê" é satisfeito por uma tabela
- * vazia. A régua é a contagem com o JWT simulado, nas duas direções.
- *
- * ## A configuração da medição
- *
- * Organização em `settings.visibility_mode = 'own'` (o modo mais estrito), com a
- * conversa ATRIBUÍDA ao atendente A. É o único modo em que o recorte por
- * atendente aparece: em `all` todo mundo lê, e em `own_and_unassigned` (o
- * default) uma conversa SEM dono é visível a todos — medir no default seria
- * medir o caso em que a policy não faz diferença, e o `or exists` de
- * participante diria nada.
- *
- * ## Sabotagem prevista
- *
- * Remover o ramo `or exists (… conversation_participants …)` de
- * `conversations_select` deixa VERMELHO só o caso "o convidado vê a conversa" (e
- * o da mensagem herdada) — o caso do colega não-participante e o do dono seguem
- * verdes, porque são medidos pela metade `fn_can_view_conversation`, que não se
- * mexe. Trocar o predicado por `true` faria o caso do colega não-participante
- * cair: a outra metade da policy não se mexe.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-// Namespace próprio (25420000-), como nos invariantes das ondas anteriores: a
-// semente é idempotente E não colide com a de outro arquivo rodando contra o
-// mesmo banco.
 const ORG_A = "25420000-0000-4000-8000-000000000001";
 const ORG_B = "25420000-0000-4000-8000-000000000002";
 /** Dono da conversa. */
@@ -58,11 +16,6 @@ const CONTATO_A = "25420000-3333-4000-8000-000000000001";
 const CONVERSA_A = "25420000-4444-4000-8000-000000000001";
 const MENSAGEM_A = "25420000-5555-4000-8000-000000000001";
 
-/**
- * O prefixo que põe a sessão no mesmo lugar em que o PostgREST põe a de um
- * usuário logado: papel `authenticated` + `request.jwt.claims` — o caminho
- * exato que `auth.uid()` e as policies de produção leem.
- */
 function comoMembro(userId: string): string {
   return `set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);`;
@@ -162,9 +115,6 @@ describe("0661 — atendimento conjunto: o convidado vê, o dono não muda", () 
   });
 
   it("o CONVIDADO vê a conversa — o ramo de participante da policy", () => {
-    // ATENDENTE_B não é o dono e a org está em 'own': sem a participação ele
-    // veria 0 (o caso abaixo prova a direção negativa). Com participação ativa,
-    // o `or exists (…)` de `conversations_select` o deixa entrar.
     expect(
       contaComoMembro(ATENDENTE_B, CONVERSAS_QUE_VEJO),
       "o convidado não vê a conversa para a qual foi convidado",
@@ -172,10 +122,6 @@ describe("0661 — atendimento conjunto: o convidado vê, o dono não muda", () 
   });
 
   it("o CONVIDADO vê as MENSAGENS da conversa (herança pela policy de conversations)", () => {
-    // `messages_select` é `exists (select 1 from conversations c where
-    // c.id = messages.conversation_id)` — a subconsulta roda sob a RLS de
-    // `conversations`, então a porta do participante alcança as mensagens sem
-    // ramo próprio. Este caso prova que a herança funciona para o convidado.
     expect(
       contaComoMembro(ATENDENTE_B, MENSAGENS_QUE_VEJO),
       "o convidado vê a conversa mas não as mensagens dela",
@@ -205,10 +151,6 @@ describe("0661 — atendimento conjunto: o convidado vê, o dono não muda", () 
   });
 
   it("membro REVOGADO com participação ativa deixa de ver a conversa", () => {
-    // A participação não sobrevive à saída da organização: o `exists` de
-    // `conversations_select` lê `conversation_participants` sob a RLS dela, que
-    // exige `fn_user_org_ids` — quem foi revogado some dali. Sem esse recorte,
-    // um ex-funcionário seguiria lendo a conversa enquanto ninguém o removesse.
     sql(`update public.user_organizations set revoked_at = now()
           where user_id = '${ATENDENTE_B}' and organization_id = '${ORG_A}';`);
     try {
@@ -257,18 +199,10 @@ describe("0661 — atendimento conjunto: o convidado vê, o dono não muda", () 
   });
 
   it("o DONO não lê a linha de participação alheia pela RLS (a tela usa o servidor)", () => {
-    // A policy de `conversation_participants` NÃO cita `conversations` (senão
-    // haveria recursão de policy): cada um vê a PRÓPRIA linha. Quem lista os
-    // participantes de uma conversa é a rota, pelo service role, com papel e
-    // organização revalidados. Este caso documenta o desenho — trocá-lo seria
-    // uma edição VISÍVEL.
     expect(contaComoMembro(ATENDENTE_A, MINHA_PARTICIPACAO)).toBe(0);
   });
 
   it("a organização VIZINHA não vê a conversa nem a participação", () => {
-    // Eixo TENANT nas duas tabelas. `CONVERSAS_QUE_VEJO` filtra ORG_A: o membro
-    // da org B não tem membership em A, então `fn_can_view_conversation` é
-    // false e o `or exists` não acha linha dele.
     expect(contaComoMembro(ATENDENTE_B_ORG, CONVERSAS_QUE_VEJO)).toBe(0);
     expect(
       contaComoMembro(ATENDENTE_B_ORG, MINHA_PARTICIPACAO),
@@ -277,9 +211,6 @@ describe("0661 — atendimento conjunto: o convidado vê, o dono não muda", () 
   });
 
   it("nenhum membro INSERE na tabela de participantes — quem escreve é o servidor", () => {
-    // O `revoke all … from authenticated`. Sem ele, qualquer membro forjaria um
-    // vínculo pelo PostgREST — e um vínculo inventado diz que alguém foi
-    // convidado para uma conversa que o dono nunca dividiu.
     for (const quem of [ATENDENTE_A, ATENDENTE_B, GESTOR]) {
       let erro: string | null = null;
       try {

@@ -13,20 +13,10 @@ const base = {
 
 describe("deriveAgentStatus", () => {
   it("mcp_agent sem versão publicada é RASCUNHO — a config dele vive na versão", () => {
-    // O defeito de origem: o agente do onboarding aparecia como "Publicado"
-    // enquanto nenhum runtime o executava. `createDefaultAgent.ts` grava
-    // `kind: "mcp_agent"`, e um mcp_agent sem ponteiro não é executável por
-    // motor nenhum — prompt, tools, funis e guardrails moram em
-    // `ai_agent_versions`. Este é o caso que aquele conserto protegia, e ele
-    // continua protegido.
     expect(deriveAgentStatus({ ...base, kind: "mcp_agent", published_version_id: null } as AgentRow)).toBe("draft");
   });
 
   it("rag_bot legado ATIVO e sem versão é RASCUNHO — precisa de publicação para voltar a atender", () => {
-    // Todos os caminhos de atendimento exigem `published_version_id`. O
-    // `is_active` legado não torna mais uma configuração sem versão executável;
-    // o badge deve orientar recuperação/publicação em vez de anunciar que o
-    // agente está no ar.
     expect(deriveAgentStatus({ ...base, is_active: true, published_version_id: null })).toBe("draft");
   });
 
@@ -39,12 +29,6 @@ describe("deriveAgentStatus", () => {
   });
 
   it("com versão publicada é PUBLICADO mesmo com is_active false — em QUALQUER kind", () => {
-    // `is_active` não decide nada quando há versão publicada: nem o
-    // agent-engine (`loadPublishedAgentConfig`) nem o dispatcher leem a coluna.
-    // O badge dizia "Pausado" para o rag_bot nessa situação — um agente que
-    // está no ar — e não oferecia saída: "Despausar" fica disabled para
-    // mcp_agent, `unpauseAgentAction` recusa com publish_required, e
-    // `fn_publish_ai_agent_version` não toca `is_active`.
     expect(
       deriveAgentStatus({ ...base, published_version_id: "v1", is_active: false } as AgentRow),
     ).toBe("published");

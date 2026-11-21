@@ -6,29 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 // o mock corta a cadeia sem tocar no que está sob teste.
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-/**
- * A REAÇÃO NÃO É MENSAGEM (#2797, fatias 1 e 2).
- *
- * Dois defeitos medidos na issue: (1) o evento `message.reaction` nem entra em
- * `WHATSAPP_HOOK_EVENTS`, então o WAHA nunca entrega; (2) quando a reação chega
- * por outro caminho ela vira linha SEM emoji e SEM alvo, e ainda carimba a
- * conversa como mensagem nova — última mensagem, janela de 24h, prévia vazia e
- * contador de não lidas por um gesto que não é fala.
- *
- * O que estas provas cobrem:
- *   - a reação vira linha `type='reaction'` LIGADA à mensagem alvo;
- *   - a direção sai do `fromMe`;
- *   - emoji vazio = remoção: apaga a anterior do MESMO autor sobre o MESMO alvo;
- *   - sem alvo no CRM: descartada, NUNCA linha cega;
- *   - a reação NÃO carimba a conversa (o carimbo é `fn_mark_conversation_message`)
- *     e NÃO roda a pós-entrada (que é o que acorda o agente);
- *   - o `message.any` que repetir o payload de reação não grava a linha cega.
- *
- * ⚠️ O teste entra pelo caminho de produção (`dispatchWahaEvent`), como os
- * irmãos `ingest-citacao`/`ingest-grupo`: chamar o handler privado provaria a
- * função e mentiria sobre o roteamento.
- */
-
 /** O que a conversa tem de carimbar — e que a reação NÃO pode chamar. */
 const carimbos = vi.hoisted(() => ({
   marcadas: [] as unknown[],
@@ -103,13 +80,6 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo
   }));
   const rpcs: Array<{ fn: string; args: Record<string, unknown> }> = [];
 
-  /**
-   * Uma cadeia de filtros POR OPERAÇÃO.
-   *
-   * Um único estado compartilhado faria os filtros do SELECT do alvo contaminar
-   * o DELETE da remoção — medido: o apagão casava zero linhas e o teste apontava
-   * o código, não o dublê.
-   */
   const cadeiaDeFiltros = () => {
     const filtros: Array<[string, unknown]> = [];
     const diferentes: Array<[string, unknown]> = [];
@@ -337,9 +307,6 @@ describe("a reação do cliente vira linha LIGADA à mensagem alvo (#2797)", () 
 
   it("alvo gravado COMPLETO (`false_<chat>_<bare>`) também é encontrado pelo sufixo", async () => {
     reset();
-    // O alvo gravado na forma COMPLETA — o `false_` que o webhook traz. Ele
-    // não está na lista de candidatos (que leva o `true_` do evento), então só
-    // o sufixo `_<cauda>` o alcança.
     const { admin, messages } = bancoDeMentira([
       { ...BOLHA_DA_IA, id: "bolha-composta", external_id: `false_${CHAT}_${ALVO_BARE}` },
     ]);
@@ -369,12 +336,6 @@ describe("a reação do cliente vira linha LIGADA à mensagem alvo (#2797)", () 
 
 describe("o transporte assina o gesto — sem a lista, nada chega (#2797)", () => {
   it("`message.reaction` está em WHATSAPP_HOOK_EVENTS (nos TRÊS composes)", () => {
-    // O elo mais silencioso de todos: o código trata o evento perfeitamente e o
-    // transporte nunca o envia. Era o defeito 1 da issue — e a mesma armadilha
-    // de `mensagem-editada-e-apagada.test.ts`, que já vigia `message.edited`.
-    //
-    // Os TRÊS composes, e não só o de desenvolvimento: foi assinar só nele que
-    // deixou a instalação real (que sobe o `.prod.yml` pelo kit) sem a reação.
     for (const arquivo of ["docker-compose.prod.yml", "docker-compose.yml", "docker-compose.local.yml"]) {
       const compose = readFileSync(arquivo, "utf8");
       const linha = compose.split("\n").find((l) => l.includes("WHATSAPP_HOOK_EVENTS")) ?? "";

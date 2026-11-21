@@ -1,14 +1,4 @@
 // @vitest-environment node
-/**
- * A agenda do aparelho no cliente do WAHA (`GET /api/contacts/all`) — #2736.
- *
- * O servidor falso abaixo mede as coisas que o contrato ESCREVE e que só a
- * chamada real cobre: os parâmetros da paginação (inclusive a ordenação fixa
- * que impede o offset de pular/repetir), o cabeçalho de auth, e o formato
- * tolerante da lista — o doc do WAHA mostra `pushname` minúsculo, mas builds
- * antigos devolvem `pushName`, e perder o nome inteiro por causa da caixa seria
- * um defeito que nenhum teste de unidade veria.
- */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -133,10 +123,6 @@ describe("listarAgendaDoAparelho", () => {
   });
 
   it("400 do store desligado sai com o status CRU — é o que a classificação lê (#4102)", async () => {
-    // O transporte responde 400 quando `noweb.store.enabled` está desligado
-    // (no CRM, "Guardar o histórico anterior à vinculação"). O cliente não
-    // interpreta — entrega `waha_contacts_all_400`, e quem sabe que 400 aqui
-    // significa "ligue a opção" é `lib/channels/agenda-do-aparelho-falha.ts`.
     resposta = { status: 400, corpo: { message: "Enable store to use this endpoint" } };
     await expect(cliente().listarAgendaDoAparelho("s1", { limit: 100, offset: 0 })).rejects.toThrow(
       "waha_contacts_all_400",

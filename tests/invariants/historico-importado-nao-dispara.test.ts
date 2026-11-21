@@ -4,35 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, seedGov } from "./gov-helpers";
 
-/**
- * A MENSAGEM DO HISTÓRICO IMPORTADO NÃO DISPARA NADA (#999).
- *
- * O importador de histórico do WhatsApp grava em `messages` conversas que
- * aconteceram meses atrás, marcadas com `metadata.historico_importado = 'true'`
- * (contrato já escrito no cabeçalho da migration 0686). Se a linha atravessar os
- * gatilhos de INSERT como mensagem recebida, o passado vira atendimento de
- * agora:
- *
- *   * `trg_demanda_abre_no_inbound` → `fn_service_inbound` REABRE a conversa
- *     encerrada e abre demanda/SLA para uma fala antiga;
- *   * `trg_messages_emit_event` → `message.received`, que acorda a IA, a push,
- *     o webhook de saída, a campanha e o follow-up — a IA RESPONDERIA gente que
- *     falou há meses;
- *   * `trg_reply_inbound_revision` → +1 na revisão de contexto.
- *
- * A cura (migration 0723) é o mesmo corte da reação (0684): a linha continua
- * gravada, só não conta como fala. E a conversa que o importador cria nasce
- * `closed`, sem dono, pela `fn_upsert_wa_conversation_importada` — sem
- * `conversation.routing_requested`.
- *
- * O controle (a mesma mensagem SEM a chave ainda emite `message.received` e
- * reabre) existe para o "não dispara" não ficar verde à toa.
- *
- * O Foco 1 (o upsert do contato dispara algo?) é MEDIÇÃO: o teste registra
- * quantas linhas de `event_log` e de `crm_leads` nascem de um contato novo por
- * `fn_upsert_wa_contact`, e cobra zero — se um dia nascer, o importador passa a
- * acordar alguém ao trazer o contato, e este arquivo é quem avisa.
- */
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 3,
@@ -71,12 +42,6 @@ async function conversaEncerrada() {
   return { contact, conversation };
 }
 
-/**
- * `sent_at` é o AGORA de propósito: `fn_service_inbound` já não reabre por
- * mensagem com `sent_at <= service_closed_at`, então uma data antiga deixaria o
- * "não reabre" verde sem o corte. O histórico importado também traz a conversa
- * de ontem — depois do encerramento —, e é esse caso que o corte tem de segurar.
- */
 async function gravar(args: {
   conversation: string;
   contact: string;

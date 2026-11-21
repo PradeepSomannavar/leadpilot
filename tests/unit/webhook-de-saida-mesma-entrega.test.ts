@@ -1,26 +1,4 @@
 // @vitest-environment node
-/**
- * O Reenviar é a MESMA entrega do disparo original (#1529) — provado pelas
- * portas reais: o motor (`runAutomationForEvent`) e o POST da rota
- * `automation-rules/runs/[runId]/resend`, falando com um receptor HTTP de
- * verdade. Só o banco é falso (um Supabase em memória que entende o recorte
- * de consultas que os dois caminhos fazem).
- *
- * O que cada caso segura:
- *  1. o motor passa a posição da ação na lista INTEIRA de `rule.actions`: o
- *     webhook que é a SEGUNDA ação da regra sai com o id da posição 1;
- *  2. o Reenviar recalcula o MESMO id (tirando a posição antes de filtrar só os
- *     webhooks), continua o Attempt de onde o original parou e aponta o run
- *     novo para o clicado em `detail.resent_from_run_id`;
- *  3. um segundo Reenviar conta as tentativas de TODOS os runs do par
- *     (regra, evento), não só as do run clicado — o Attempt não repete;
- *  4. ação removida entre o disparo e o Reenviar: a que herda a posição sai
- *     com um id NOVO, nunca com o da ação removida (que o receptor já
- *     processou e descartaria como duplicata).
- *
- * Mora em tests/unit (e não ao lado da rota) para não abrir mais uma linha na
- * catraca de marca: os nomes dos cabeçalhos aparecem aqui por extenso.
- */
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -64,10 +42,6 @@ const EVENTO = "44444444-4444-4444-8444-444444444444";
 
 type Linha = Record<string, unknown>;
 
-/**
- * Supabase em memória: `from(tabela)` filtra por `.eq`, `insert` grava e
- * devolve a linha com id, e o construtor é "thenable" como o de verdade.
- */
 function bancoFalso(tabelas: Record<string, Linha[]>): SupabaseClient {
   const cliente = {
     from(tabela: string) {

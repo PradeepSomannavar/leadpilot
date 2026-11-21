@@ -1,6 +1,3 @@
-/**
- * Desligar os alertas pelo hook encerra o push do aparelho; ligar reinscreve.
- */
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

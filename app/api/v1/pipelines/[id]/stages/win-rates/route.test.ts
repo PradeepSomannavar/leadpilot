@@ -1,16 +1,3 @@
-/**
- * A rota da taxa histórica por etapa (#1753) — o que ela LÊ e o que ela NUNCA
- * escreve.
- *
- * O dublê é o mesmo das rotas de funil (`tests/helpers/stages-db-double`),
- * estendido com `gte`/`lte`: ele aplica os filtros de verdade, então apagar o
- * `eq("organization_id", …)` da rota reprova o teste em vez de passar em
- * silêncio. As atividades são plantadas depois do `makeDb` — o dublê já tem a
- * tabela `crm_lead_activities`, que nasce vazia.
- *
- * O veredito que mais importa aqui é `db.escritas`: a proposta diz que nada
- * grava sozinho, e «a rota respondeu 200» não prova isso — as ESCRITAS provam.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -31,17 +18,6 @@ function reqGet(query = "") {
 const HOJE = Date.now();
 const DIA = 86400000;
 
-/**
- * O instante da atividade, calculado FORA do objeto.
- *
- * A cerca `performed-at-um-relogio-so` proíbe `performed_at: <relógio do
- * cliente>` — regra de PRODUÇÃO, e ela está certa: o banco é quem carimba, senão
- * a linha do tempo sai fora de ordem. Aqui é o contrário: este helper é um
- * dublê, e forjar o instante é o que ele existe para fazer (a rota recorta a
- * janela por `performed_at`, então sem data não há conta que testar). A regra
- * da cerca vale para quem ESCREVE de verdade; deixo a decisão de incluir
- * `*.test.ts` na mira dela com quem a mantém.
- */
 const instante = (diasAtras: number) => new Date(HOJE - diasAtras * DIA).toISOString();
 
 function atividade(
@@ -82,10 +58,6 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * O teste de 401 acima mocka o `requireRole` para falhar SEMPRE — passaria
-   * igual se a rota pedisse `agent`. Quem prova o papel é este.
-   */
   it("exige manager", async () => {
     authOk();
     makeDb({ stages: funil() });
@@ -157,14 +129,6 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     expect(vazia?.percentual).toBeNull();
   });
 
-  /**
-   * #2032 — a etapa ATUAL é lida por `crm_leads.stage_changed_at`, com
-   * `created_at` de reserva; `last_activity_at` nem sai da projeção da rota.
-   *
-   * O número que prova: 216 h vêm do carimbo de 9 DIAS, não dos 720 h da
-   * criação de 30. Se a conta voltar a preferir a criação (ou a última
-   * atividade), a mediana deixa de ser 144 e este teste cai junto do do módulo.
-   */
   it("tempo na etapa: stage_changed_at manda, created_at é reserva, outra org não entra", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
@@ -241,12 +205,6 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * O PostgREST corta toda resposta em `max_rows` sem erro. Com `.limit(10000)`
-   * a rota lia 1000 linhas e contava um recorte calado como se fosse o período.
-   * O 500 é a instalação com `max_rows` MENOR que a página: página curta ali não
-   * é fim, e o próximo `range` tem de partir do que chegou.
-   */
   it.each([1000, 500])("max_rows de %i não corta a conta calado", async (maxRows) => {
     authOk();
     const db = makeDb({ stages: funil(), maxRows });
@@ -274,11 +232,6 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     expect(body.data.truncado).toBe(true);
   });
 
-  /**
-   * Ganho e perda só acumulam (perder move o negócio para a etapa `is_lost`, e
-   * `crm_leads` não arquiva). Sem o recorte por etapa de espera, 1000 ganhos
-   * antigos enchiam o teto e a Proposta sumia do bloco — calada.
-   */
   it("tempo na etapa: ganho e perda acumulados não consomem o teto das etapas abertas", async () => {
     authOk();
     const db = makeDb({ stages: funil(), maxRows: 1000 });

@@ -1,17 +1,3 @@
-/**
- * O PAINEL DE LOGIN DO CODEX MUDA DE LUGAR — e a conta vira DA EMPRESA.
- *
- * A decisão do mantenedor (PR #1672) em três linhas testáveis: o interruptor
- * continua em `/admin/sistema` (instalação), o painel de conexão vai para
- * Credenciais (empresa), e lá ele só aparece com o módulo `login_codex`
- * ligado. O texto que diz "cada empresa conecta a própria conta" também é
- * frases de tela que ninguém reescreve num refactor de layout sem este teste
- * ficar vermelho.
- *
- * Sabotagem que confirma que a guarda vigia: tirar `moduloLigado` da página de
- * Credenciais deixa o caso do módulo vermelho; devolver o painel para
- * `/admin/sistema` deixa o caso da saída vermelho.
- */
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";

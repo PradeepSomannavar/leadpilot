@@ -1,29 +1,4 @@
 // @vitest-environment jsdom
-/**
- * A barra de rolagem segue o TEMA — e não um neutro fixo.
- *
- * A issue #3789: com um tema de extensão escolhido (a paleta `mist`, por
- * exemplo), a tela inteira mudava e a barra de rolagem continuava no greige da
- * paleta padrão. O motivo estava escrito em `app/globals.css`: a barra pedia
- * `--color-neutral-300` (claro) e `--color-neutral-600` (escuro), e os neutros
- * NÃO entram na allowlist do tema de extensão (`CHAVES_DE_TOKEN_DO_TEMA` em
- * `lib/extensions/tema.ts` — a lista é fechada e o `z.object(...).strict()`
- * recusa o resto). O bloco `body:has([data-tema-extensao])` sobrescreve borda,
- * superfície, texto e accent; os neutros ficam parados na paleta padrão, então
- * a barra era o ÚNICO pedaço da tela que não acompanhava o tema.
- *
- * A saída não é criar token (a allowlist é fechada e as paletas são registro
- * fechado): é a barra ler um token que o tema JÁ controla. `--color-border` é
- * declarado pelas cinco paletas de `app/design/lib/tokens.ts`, nos dois temas
- * (`surfaces.light.border` / `surfaces.dark.border`), e já muda entre claro e
- * escuro no `globals.css` — por isso o par claro/escuro sai de um `var()` só e
- * o bloco `[data-theme="dark"]` exclusivo da barra deixa de existir.
- *
- * ⚠️ ESTE TESTE É UMA CERCA, NÃO UMA PROVA de pixel: ele lê o CSS e as
- * paletas, e não pinta uma barra num navegador. O que ele impede é o caminho
- * pelo qual o defeito volta — e volta em silêncio, porque uma barra fora do
- * tom não parece erro, parece escolha de design.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -67,11 +42,6 @@ function tokensUsados(texto: string): string[] {
   return [...new Set([...texto.matchAll(/var\((--color-[a-z0-9-]+)\)/g)].map((m) => m[1]!))];
 }
 
-/**
- * Os campos de `PALETTES[].surfaces` são camelCase; o CSS usa o nome do token.
- * Um campo novo sem correspondência aqui reprova — é o lembrete de que a régua
- * das paletas e a do CSS precisam andar juntas.
- */
 const TOKEN_DA_SUPERFICIE: Record<string, string> = {
   bg: "--color-bg",
   surface: "--color-surface",
@@ -179,9 +149,6 @@ describe("o token escolhido existe onde a extensão pode declará-lo", () => {
   });
 
   it("o tom da barra não some sobre o fundo, nas cinco paletas e nos dois temas", () => {
-    // "Resolve" não basta: `--color-border` é o tom mais claro da família. Se
-    // um dia ele encostar no fundo, a barra deixa de ser vista — e o teste que
-    // só confere o nome do token não acusaria.
     for (const [nome, paleta] of Object.entries(PALETTES)) {
       for (const tema of ["light", "dark"] as const) {
         const razao = contraste(paleta.surfaces[tema].border, paleta.surfaces[tema].bg);
@@ -194,13 +161,6 @@ describe("o token escolhido existe onde a extensão pode declará-lo", () => {
   });
 });
 
-/**
- * A barra da PÁGINA não é a barra de uma área interna: o navegador a pinta com
- * o `scrollbar-color` do `<html>`, e o `<html>` não herda do `<body>`. Medido
- * na prova de tela do #3800 (mist ativo): as áreas internas seguiam a borda do
- * tema e a barra da viewport ficava no `#e7e3da`/`#33312a` da paleta padrão,
- * porque o tema só era declarado em `body:has([data-tema-extensao])`.
- */
 describe("o tema da organização alcança o `<html>`, onde mora a barra da página", () => {
   const BORDA = { claro: "#dddbd3", escuro: "#2c2b27" } as const;
 

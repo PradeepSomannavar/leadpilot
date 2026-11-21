@@ -1,12 +1,3 @@
-/**
- * A análise do site da empresa, lida pelo agente na conversa.
- *
- * A auditoria só chegava ao agente na primeira mensagem. Esta ferramenta é a
- * porta para o resto da conversa, então os testes cobram três coisas: que ela
- * devolve o que a tela mostra (inclusive a estratégia que o sistema já monta),
- * que nunca lê contato que não é o do turno, e que o texto raspado de terceiros
- * só aparece no campo que diz que é dado.
- */
 import { describe, expect, it } from "vitest";
 
 import { ROTULOS_DO_CHECKLIST, estrategiaDoCandidato } from "@/lib/prospecting/estrategia-site";
@@ -41,11 +32,6 @@ interface Builder extends PromiseLike<Resposta> {
   maybeSingle(): Promise<Resposta>;
 }
 
-/**
- * Um supabase falso que responde por tabela e anota quais tabelas foram
- * consultadas. O "anota" é o que deixa o caso "sem contato" provar que NENHUMA
- * consulta saiu.
- */
 function supabaseFalso(
   tabelas: Record<string, { linhas?: unknown[]; unico?: unknown; erro?: boolean }>,
   consultadas: string[],

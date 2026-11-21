@@ -1,12 +1,3 @@
-/**
- * Guarda de `comandoDaConversa` — a função que a tela usa para dizer quem manda.
- *
- * O que estes casos vigiam não é a aritmética: é o ESPELHO entre a tela e o
- * motor. Cada caso aqui corresponde a um gate que existe no código de produção,
- * e o teste do espelho (no fim) reprova quando o motor ganha um gate novo sem
- * que esta função aprenda a explicá-lo — que é exatamente o modo de falha que
- * fez a tela e o banco divergirem no vocabulário da timeline.
- */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -96,9 +87,6 @@ describe("comandoDaConversa — o automático está ativo?", () => {
   });
 
   it("force_human vence o silêncio local: o motivo nomeado é o do CONTATO", () => {
-    // A ordem não é estética. Devolver o atendimento limpa a trava do CONTATO
-    // inteiro; explicar o motivo MENOR faria a pessoa clicar esperando um efeito
-    // menor do que o que vai acontecer.
     const r = comandoDaConversa(
       fatos({ force_human: true, bot_silenced_until: "infinity" }),
       AGORA,
@@ -145,9 +133,6 @@ describe("comandoDaConversa — conversa encerrada", () => {
     const r = comandoDaConversa(fatos({ status }), AGORA);
     expect(r.comando).toEqual({ quem: "encerrada" });
     expect(r.automaticoAtivo).toBe(false);
-    // Encerrada não é silêncio: é ausência de assunto. Nomear um motivo aqui
-    // faria a tela oferecer "devolver ao automático" como se houvesse algo a
-    // retomar.
     expect(r.motivo).toBeNull();
   });
 
@@ -163,19 +148,11 @@ describe("comandoDaConversa — conversa encerrada", () => {
 
 describe("o que a tela NÃO pode afirmar", () => {
   it("org sem automático: conversa sem dono é 'ninguem', não 'automatico'", () => {
-    // O defeito: a versão anterior dizia "Automático atendendo" em TODA conversa
-    // sem dono, inclusive numa instalação que nunca configurou agente — afirmando
-    // que o robô cuidava de conversas que ninguém estava respondendo, na primeira
-    // impressão, que é P0.
     const r = comandoDaConversa(fatos({ automaticoDaOrg: false }), AGORA);
     expect(r.comando).toEqual({ quem: "ninguem" });
   });
 
   it("⭐ sem agente NESTE número: é fila ('aguardando'), não 'ninguem' nem 'automatico' (#4012)", () => {
-    // O caso medido em produção: a organização TEM agente, publicado em outro
-    // número (ou o canal em pré-go-live com o contato fora da lista). Ninguém
-    // vai responder esta conversa — e `ninguem` esconderia a conversa da Fila,
-    // que é onde o atendente a encontra.
     const r = comandoDaConversa(fatos({ automaticoDaConversa: false }), AGORA);
     expect(r.comando).toEqual({ quem: "aguardando" });
     expect(r.automaticoAtivo).toBe(false);
@@ -184,11 +161,6 @@ describe("o que a tela NÃO pode afirmar", () => {
   });
 
   it("organização SEM agente e número sem agente: 'ninguem' — a mesma ordem do wrapper do banco (#4012)", () => {
-    // Organização sem agente implica número sem agente, então os dois fatos
-    // chegam `false` juntos. O banco pergunta primeiro pela organização
-    // (`fn_org_tem_automatico`) e responde `ninguem`; a tela, que recalcula o
-    // comando com os dois fatos, tem de dizer o mesmo. Os dois valores estão em
-    // `comandosDaFila`: a conversa aparece na Fila de qualquer jeito.
     const r = comandoDaConversa(fatos({ automaticoDaOrg: false, automaticoDaConversa: false }), AGORA);
     expect(r.comando).toEqual({ quem: "ninguem" });
     expect(r.automaticoAtivo).toBe(false);
@@ -212,9 +184,6 @@ describe("o que a tela NÃO pode afirmar", () => {
   });
 
   it("'não sei' NÃO vira 'não há': leitura ausente mantém o comportamento anterior", () => {
-    // `undefined` é leitura em andamento ou que falhou. Traduzi-la para "não há
-    // automático" seria a mesma mentira ao contrário — e ela apareceria em toda
-    // instalação configurada, no primeiro segundo de cada carregamento.
     for (const f of [fatos(), fatos({ automaticoDaOrg: undefined })]) {
       expect(comandoDaConversa(f, AGORA).comando).toEqual({ quem: "automatico" });
     }
@@ -251,9 +220,6 @@ describe("o que a tela NÃO pode afirmar", () => {
 
 describe("travaVigente — o fato que decide o botão de volta", () => {
   it("conversa encerrada LIMPA não tem trava: o botão de devolver não deve aparecer", () => {
-    // O defeito que este caso existe para impedir: derivar o botão de
-    // `!automaticoAtivo` o faria aparecer em TODA conversa fechada, e clicá-lo
-    // reabriria uma conversa que ninguém pediu para reabrir.
     const r = comandoDaConversa(
       fatos({ status: "closed", assigned_to_user_id: ATENDENTE }),
       AGORA,
@@ -263,9 +229,6 @@ describe("travaVigente — o fato que decide o botão de volta", () => {
   });
 
   it("conversa encerrada COM trava pendurada: o botão de devolver PRECISA aparecer", () => {
-    // O beco sem saída medido: o atendente assume, fecha e some. "Liberar" só
-    // existe para o próprio dono e a rota recusa quem não é — sem esta porta,
-    // nenhum colega consegue devolver o atendimento.
     for (const f of [
       fatos({ status: "closed", assigned_to_user_id: ATENDENTE, bot_silenced_until: "infinity" }),
       fatos({ status: "archived", force_human: true }),
@@ -275,9 +238,6 @@ describe("travaVigente — o fato que decide o botão de volta", () => {
   });
 
   it("dono humano SEM trava (a conversa que o rodízio distribuiu) não tem o que devolver", () => {
-    // O rodízio atribui sem calar, de propósito. Aqui o gesto certo é pausar, não
-    // devolver — e oferecer "devolver" seria oferecer o desfazer de algo que não
-    // foi feito.
     const r = comandoDaConversa(
       fatos({ status: "claimed", assigned_to_user_id: ATENDENTE }),
       AGORA,
@@ -288,12 +248,6 @@ describe("travaVigente — o fato que decide o botão de volta", () => {
 });
 
 describe("o espelho entre a tela e o motor", () => {
-  /**
-   * Os gates que calam o automático vivem em DOIS arquivos de produção. Se um
-   * deles ganhar um gate novo, esta função passa a explicar menos do que o motor
-   * faz — e a tela vira uma afirmação falsa sobre o comportamento. Este caso não
-   * verifica a lógica: verifica que ninguém acrescentou gate sem passar por aqui.
-   */
   const RAIZ = join(__dirname, "..", "..");
 
   it("o gate do motor moderno segue lendo exatamente force_human + bot_silenced_until", () => {
@@ -323,10 +277,6 @@ describe("o espelho entre a tela e o motor", () => {
     expect(Object.keys(ROTULO_DO_COMANDO).sort()).toEqual(
       ["aguardando", "automatico", "encerrada", "humano", "ninguem"],
     );
-    // Seis desde 2026-09-24: `atendimento_pelo_celular` (C-075) entrou junto com
-    // a pausa durável por resposta no celular. O número fica escrito porque motivo
-    // novo tem de ganhar rótulo no mesmo commit — um motivo sem rótulo imprime a
-    // chave crua.
     expect(Object.keys(ROTULO_DO_MOTIVO)).toHaveLength(6);
     // "IA" no rótulo colidiria com o léxico que o produto já fixou em quatro
     // arquivos e que `handoff-por-orcamento.test.ts` usa como sabotagem-controle.
@@ -346,9 +296,6 @@ describe("o que entrou quando o banco passou a calcular o mesmo comando", () => 
   });
 
   it("mas data ilegível de verdade CONTINUA calando — falha fechada", () => {
-    // O controle do caso acima: um conserto que tratasse toda string estranha
-    // como "sem silêncio" passaria no teste anterior e abriria o automático em
-    // cima de dado que ninguém sabe ler.
     expect(comandoDaConversa(fatos({ bot_silenced_until: "banana" }), AGORA).automaticoAtivo).toBe(
       false,
     );
@@ -389,14 +336,8 @@ describe("o que entrou quando o banco passou a calcular o mesmo comando", () => 
   });
 
   it("a fila pede 'aguardando' E 'ninguem' — e 'automatico' só na janela do deploy", () => {
-    // `ninguem` é conversa que espera gente em QUALQUER organização: o banco só a
-    // nomeia assim quando não há agente no ar (issue #4012), e ela não pode sumir
-    // da Fila — trocar a mentira por um sumiço é pior que a mentira.
     expect(comandosDaFila(true)).toEqual(["aguardando", "ninguem"]);
     expect(comandosDaFila(undefined)).toEqual(["aguardando", "ninguem"]);
-    // `automatico` sobrevive à virada por um motivo com prazo: entre o deploy deste
-    // código e a migration aplicada, o banco ainda devolve `automatico` para essas
-    // conversas, e sem o valor extra a Fila de uma instalação sem IA nasceria vazia.
     expect(comandosDaFila(false)).toEqual(["aguardando", "ninguem", "automatico"]);
   });
 

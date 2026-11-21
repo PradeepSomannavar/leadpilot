@@ -1,21 +1,3 @@
-/**
- * A PORTA DE INSCRIÇÃO NO FOLLOW-UP — e o escopo de posse do Atendente (#3746).
- *
- * A issue mediu o botão "Iniciar follow-up" no painel da conversa travado em
- * `manager`+: `requireRole("manager")` no POST de `enrollments` e um
- * `roleAtLeast(..., "manager")` na tela. O Atendente é quem está na conversa e
- * quem ouve "me lembra na semana que vem" — e ele não podia inscrever ninguém.
- *
- * O que este arquivo prende, e é o recorte fechado da issue (opção 1):
- *
- *   1. `agent` cuja CONVERSA do payload está atribuída a ele → 201, e a
- *      inscrição sai pelo caminho de sempre (`enrollFollowupFlow`);
- *   2. `agent` que NÃO é dono → 403 `fora_da_posse`, e NADA é inscrito;
- *   3. `manager` → 201 sem posse nenhuma (anti-regressão do que já funcionava);
- *   4. o GET com `?contact_id=` responde `meta.pode_inscrever` com a MESMA
- *      régua — é o que a seção do painel lê para oferecer o botão, em vez de
- *      comparar papel no componente.
- */
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),

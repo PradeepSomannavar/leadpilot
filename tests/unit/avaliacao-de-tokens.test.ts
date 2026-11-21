@@ -38,12 +38,6 @@ import {
   type Validade,
 } from "@/scripts/lib/avaliacao-de-tokens";
 
-/**
- * O roteiro das avaliações C, F5 e G (docs/runbooks/avaliacoes-de-tokens.md)
- * provado SEM rede e sem banco. A avaliação paga só vale o que este relatório
- * vale: cada caso abaixo é uma das maneiras de ele aprovar o que não devia.
- */
-
 const ESQUEMA = z.object({
   id: z.string().uuid(),
   quando: z.string().datetime({ offset: true }),

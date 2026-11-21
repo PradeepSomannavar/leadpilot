@@ -1,22 +1,3 @@
-/**
- * #3363 — DESTINO DA GRAVAÇÃO DA RESPOSTA DO ROTEIRO DE ATENDIMENTO.
- *
- * Três cenários, um por critério de aceite, e a prova do quarto (os campos
- * obrigatórios da etapa do funil enxergarem o valor):
- *
- *   A — `destino: 'negocio'` grava em `crm_leads.custom_fields` e NÃO toca em
- *       `contacts.custom_fields` (o card é atualizado em memória pelo dublê, e
- *       é do card que `validaCamposExigidos` lê);
- *   B — o mesmo contato num SEGUNDO negócio é perguntado de novo: a régua "já
- *       respondido" lê o card ABERTO, não o histórico do contato (que é onde o
- *       código de hoje gravaria e por isso pulava a pergunta);
- *   C — `destino` ausente (todo grafo existente) continua lendo e gravando em
- *       `contacts.custom_fields`, byte a byte, e nem paga a leitura do card.
- *
- * A escrita é testada nos DOIS caminhos do roteiro: o leitor do VALIDADOR (várias
- * respostas por mensagem) e a captura determinística (a pergunta pendente lida
- * sozinha pelo motor).
- */
 import { describe, expect, it } from "vitest";
 import type pg from "pg";
 
@@ -82,12 +63,6 @@ function grafoDe(key: string, destino?: "contato" | "negocio"): FlowGraph {
 const roteiroDe = (key: string, destino?: "contato" | "negocio") =>
   checklist(grafoDe(key, destino));
 
-/**
- * O estado que o turno recebe. `negocio` é o VÍNCULO desta execução (#3363):
- * nos cenários de negócio ele é obrigatório — é ele que decide o card, e não
- * mais o "último editado". Nos cenários de contato ele não existe, como em todo
- * roteiro que não grava no card.
- */
 function estadoCom(
   chk: ChecklistDeAtendimento,
   valores: Record<string, string> = {},
@@ -121,12 +96,6 @@ function estadoCom(
 
 // ─── dublê de gravação ───────────────────────────────────────────────────────
 
-/**
- * Registra os SQLs e APLICA a gravação no card em memória (`card`), que é como
- * o teste prova que o valor parou em `crm_leads.custom_fields`: quem lê o card
- * depois — `validaCamposExigidos` — enxerga o que o roteiro gravou.
- * `card: null` = o contato não tem negócio aberto.
- */
 function poolGravacao(
   opts: { card: Record<string, unknown> | null; contatoAnonimizado?: boolean } = { card: {} },
 ) {
@@ -225,8 +194,6 @@ function poolLeitura(opts: {
 const carregar = (pool: pg.Pool) =>
   carregarEstadoDeAtendimento(pool, { organizationId: ORG, contactId: CONTATO });
 
-// ─────────────────────────────────────────────────────────────────────────────
-
 describe("destino no schema do nó collect (#3363)", () => {
   it("a AUSÊNCIA da chave é `contato` e não é injetada no grafo", () => {
     const r = collectConfigSchema.safeParse({ key: "cidade", label: "City" });
@@ -297,9 +264,6 @@ describe("cenário A — destino negócio grava no card e NÃO no contato", () =
   });
 
   it("sem negócio aberto o passo NÃO grava em lugar nenhum (nem no contato)", async () => {
-    // A asserção antiga esperava o `update crm_leads` sair e voltar 0 linhas —
-    // era o desenho por subconsulta. Com vínculo, "nenhum negócio aberto" é
-    // `tipo: 'nenhum'` e a gravação nem é tentada: nada muda de lugar.
     const { pool, sqls } = poolGravacao({ card: null });
     const r = await processarInboundDoFluxo(pool, {
       organizationId: ORG,

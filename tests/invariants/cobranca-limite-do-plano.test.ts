@@ -7,13 +7,6 @@ import {
   assinar, chaveDeCobranca, comoAnon, comoServidor, comoUsuario, criarOrg, criarPlano, criarUsuarios, erroDe, uuid, valor, vincular,
 } from "./cobranca-helpers";
 
-/**
- * O LIMITE DO PLANO (migration 0583; spec §2.6, §5). Nulo = sem limite: chave
- * desligada, org sem assinatura (isenta) ou plano sem teto. O plano agendado não
- * vale antes da virada paga (D-3). Os recursos aceitos são RECURSOS_DO_PLANO,
- * lidos aqui do CORPO da função no catálogo.
- */
-
 const P = "c0b00003-0000-4000-8000";
 const ORG_COM_TETO = uuid(P, 1);
 const ORG_SEM_TETO = uuid(P, 2);

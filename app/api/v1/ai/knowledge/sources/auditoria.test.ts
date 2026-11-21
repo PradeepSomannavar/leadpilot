@@ -1,13 +1,4 @@
 // @vitest-environment node
-/**
- * AS ROTAS DE MATERIAL DO ACERVO DEIXAM REGISTRO NA AUDITORIA.
- *
- * Toda mutação POST/PATCH/DELETE bem-sucedida gera uma entrada em
- * `api_audit_log` (CLAUDE.md, "Audit log"). As cinco rotas do acervo (criar,
- * enviar arquivo, editar, arquivar, reindexar) não chamavam `audit(...)`:
- * ninguém respondia "quem apagou o FAQ de trocas?". O registro leva só ids e
- * contagens no `metadata`, nunca o texto do material.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

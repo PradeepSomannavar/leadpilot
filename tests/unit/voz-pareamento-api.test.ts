@@ -1,13 +1,3 @@
-/**
- * O PAREAMENTO NÃO PASSA PELO `/pair` DO UPSTREAM — e este arquivo é a cerca.
- *
- * `POST /api/sessions` do WaCalls já inicia o pareamento por dentro. O
- * `/pair` re-pareia trocando o cliente whatsmeow SEM refazer o subsistema de
- * chamadas, que fica preso ao cliente antigo, desconectado: medido na VPS em
- * 2026-09-15, a rota chamava `createSession` e `pairSession` em sequência e
- * toda ligação morria em "websocket not connected" até reiniciar o processo.
- * O racional inteiro está em `lib/wacalls/client.ts` (`wacallsSemConexao`).
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -108,10 +98,6 @@ describe("o pareamento cria a sessão uma vez e nunca re-pareia", () => {
     const res = await parear({});
     expect(res.status).toBe(200);
     expect((await corpo(res)).data).toEqual({ channelSessionId: "canal", wacallsSessionId: "sessao-voz" });
-    // O nome é o vínculo que o relay usa para reconhecer a sessão antes do id
-    // chegar ao banco (`lib/wacalls/nome-da-sessao.ts`).
-    // O uuid inteiro: 8 caracteres colidem entre tenants e entregariam o QR
-    // de um ao outro pelo relay.
     expect(mocks.createSession).toHaveBeenCalledExactlyOnceWith(NOME);
     expect(mocks.deleteSession).not.toHaveBeenCalled();
     expect(mocks.inseridas).toHaveLength(1);
@@ -191,10 +177,6 @@ describe("o pareamento cria a sessão uma vez e nunca re-pareia", () => {
   });
 
   it("aba antiga que ainda manda prepare_only cai no fluxo normal", async () => {
-    // O campo foi embora com o passo que ele servia; a chave é descartada e o
-    // POST vira o pareamento de sempre. A resposta carrega a sessão criada —
-    // na versão anterior, `prepare_only` só registrava e deixava o pareamento
-    // para um segundo POST.
     const res = await parear({ prepare_only: true });
     expect(res.status).toBe(200);
     expect(mocks.createSession).toHaveBeenCalledTimes(1);
@@ -213,9 +195,6 @@ describe("o pareamento cria a sessão uma vez e nunca re-pareia", () => {
 
 describe("o banco pode estar atrasado — o WaCalls é perguntado antes de apagar", () => {
   it("banco diz 'não pareada', WaCalls diz 'pareada': nada é apagado, o banco é corrigido, 409", async () => {
-    // Worker reiniciando ou atrasado: a tela ofereceu "Parear" para um aparelho
-    // que a pessoa acabou de vincular. Apagar a sessão ali DESLOGA o aparelho
-    // (`Manager.Delete` chama `Logout` quando há JID).
     mocks.canal = { id: "canal", wacalls_session_id: "viva", wacalls_paired_at: null };
     mocks.listSessions.mockResolvedValue([
       noWacalls("viva", { jid: "551148633324:12@s.whatsapp.net", state: "open", paired: true }),
@@ -322,9 +301,6 @@ it("fecha a conexão com o serviço quando o navegador sai do pareamento", async
 });
 
 it("sem sessão no banco, o relay reconhece a sessão pelo nome que o broker anuncia — e só ela", async () => {
-  // Primeiro pareamento: a stream abre ANTES de a sessão existir. A versão
-  // anterior respondia 404 aqui, e a tela precisava de um passo "preparar"
-  // (que chamava /pair) só para o relay ter um id — ver o cabeçalho.
   mocks.canal = null;
   vi.stubGlobal(
     "fetch",
@@ -372,9 +348,6 @@ it("nome igual não basta quando o banco já conhece o id: as duas fontes SOMAM"
   );
   const { GET } = await import("@/app/api/v1/voice/events/route");
   const texto = await (await GET()).text();
-  // O re-pareamento apaga a sessão do banco e cria outra com o mesmo nome; o
-  // relay aberto antes disso precisa aceitar as duas — a velha pelo id, a nova
-  // pelo nome.
   expect(texto.match(/"type":"qr"/g)).toHaveLength(2);
 });
 

@@ -1,20 +1,3 @@
-/**
- * O MODELO APROVADO QUE LEVA O AVISO À EQUIPE (migration 9094) — a regra única.
- *
- * Três perguntas, e cada uma tem um modo de falha próprio:
- *
- *  - **o texto numa linha só** (`umaLinhaParaOModelo`): a plataforma recusa
- *    valor de variável com quebra de linha, tabulação ou mais de quatro espaços
- *    (erro 132018). O aviso de caso tem várias linhas — sem a conversão, todo
- *    aviso por modelo voltaria recusado. E o link não pode ser cortado: é o que
- *    leva a equipe ao caso;
- *  - **qual modelo serve** (`avaliarModeloDoAviso`): aprovado e com UMA variável
- *    de texto no corpo. Com duas, não há como repartir o aviso; com variável no
- *    cabeçalho ou no botão, ninguém teria o que pôr nela;
- *  - **o modelo é desta conexão** (`carregarModeloDoAviso`): o id aponta uma
- *    linha, mas quem vale é a definição da conexão — a de outra organização ou
- *    de outro número é recusa certa na plataforma.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 

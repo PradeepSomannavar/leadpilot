@@ -5,40 +5,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 import { WARMUP_PULADO } from "@/lib/ai/pacing-knobs";
 import { dispatchWahaEvent, type WahaEnvelope } from "@/lib/waha/ingest";
 
-/**
- * `warmup_started_at` NUNCA TEVE ESCRITOR — e sem ele `is_warmup_complete` é
- * uma constante `false` em toda instalação real (#2432).
- *
- * ─── A corrente quebrada ────────────────────────────────────────────────────
- *
- * `is_warmup_complete` é `GENERATED ALWAYS AS (warmup_completed_at IS NOT
- * NULL)`, e o único escritor de `warmup_completed_at` em produção fica em
- * `handleSessionStatus` atrás de
- *
- *     status === "WORKING" && session.warmup_started_at && !is_warmup_complete
- *
- * — cuja segunda metade só é verdadeira se alguém já tiver gravado
- * `warmup_started_at`. A spec 03 descreveu esse escritor
- * (`docs/specs/03-spec-whatsapp-waha.md:936-938`, "gravar `warmup_started_at`
- * na primeira transição para `WORKING`") e ele nunca foi implementado: quem lê
- * a coluna decide com um dado que nunca muda.
- *
- * ─── O que estes casos prendem ──────────────────────────────────────────────
- *
- * Que a PRIMEIRA `WORKING` grave o início do aquecimento; que nenhum outro
- * status grave; que o FIM siga a régua do controle de ritmo, escolhida pelo
- * mantenedor na #2432, e não "a próxima WORKING" — que chega na primeira reconexão e
- * marcaria aquecido um número de um dia; que número com idade declarada
- * suficiente ou com "pular o aquecimento" fique aquecido; e que NINGUÉM atribua
- * a coluna gerada, porque atribuir aborta o UPDATE INTEIRO, inclusive o `status`.
- *
- * O evento entra por `dispatchWahaEvent` — o mesmo roteador que a rota do
- * webhook chama — e o que se afirma é o UPDATE gravado numa
- * `channel_sessions` de mentira, com a flag derivada da mesma forma que o
- * Postgres deriva a coluna gerada. Um teste que lesse o fonte provaria o
- * texto, não o caminho.
- */
-
 /** Toda escrita que o caminho de produção fez, para conferir o payload. */
 interface Escrita {
   tabela: string;
@@ -47,11 +13,6 @@ interface Escrita {
 }
 const escritas: Escrita[] = [];
 
-/**
- * A linha de `channel_sessions`. As escritas do caminho são APLICADAS nela, e
- * `sessaoDaRota()` a devolve como a rota devolve do banco — é assim que o
- * segundo evento enxerga o que o primeiro gravou.
- */
 const linha: Record<string, unknown> = {
   id: "sess-1",
   organization_id: "org-1",
@@ -62,10 +23,6 @@ const linha: Record<string, unknown> = {
   phone_number: null,
 };
 
-/**
- * A linha de `channel_knobs` desta conexão — `null` = nunca salva na tela de
- * ritmo (idade 0 para o motor). `erroDosKnobs` simula a leitura falhando.
- */
 let knobs: Record<string, unknown> | null = null;
 let erroDosKnobs: { message: string } | null = null;
 

@@ -1,9 +1,3 @@
-/**
- * GET /api/v1/conversations/[id]/aviso-de-mensagem — o veredito do aviso
- * dentro do app, pela MESMA regra do push do servidor.
- *
- * Roda com: npx vitest run "app/api/v1/conversations/[id]/aviso-de-mensagem/route.test.ts"
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -3,10 +3,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SeletorDeCorDaEtiqueta } from "./SeletorDeCorDaEtiqueta";
 
-// Issue #2718 — o gatilho existe só para quem a rota não recusa (manager+,
-// requireRole em /api/v1/tags/vocabulario), e a escolha devolve o MESMO hex
-// da paleta do painel de Settings, pelo nome do tom.
-
 let papel = "manager";
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({

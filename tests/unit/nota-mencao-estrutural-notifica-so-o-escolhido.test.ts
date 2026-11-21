@@ -8,28 +8,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * A NOTA COM MENÇÃO ESTRUTURAL AVISA A PESSOA ESCOLHIDA, E SÓ ELA (#2372).
- *
- * ## Por que a asserção é `to_user_id`, e não "o rpc foi chamado"
- *
- * O caminho textual legado (`@Ana`) casa pelo primeiro nome: com duas Anas na
- * organização ele emite DOIS eventos, um para cada. Contar chamadas de
- * `emit_event` passaria no defeito. O que se mede é o id DENTRO do payload —
- * e o do colega, que não foi clicado, tem de estar ausente.
- *
- * ## Por que isto é VERMELHO sem a mudança
- *
- * O corpo abaixo é o que o autocompletar grava. Antes da #2372 a rota olhava
- * `tokensDeMencao(body)` para decidir se valia a pena sequer consultar a
- * tabela de membros — e num corpo `@[Ana Lima](mencao:…)` não existe UM token
- * `@algo` (o `@` é seguido de `[`). Resultado: saía sem emitir nada, sem erro
- * nenhum, sem notificação nenhuma — o silêncio mais caro que existe.
- *
- * O terceiro caso é o de controle, e ele fica verde antes e depois: nota
- * escrita à mão continua notificando pelo caminho textual de sempre.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
@@ -174,9 +152,6 @@ describe("POST /notes — menção de atendente (#2372)", () => {
   });
 
   it("id de FORA da empresa no token não gera aviso nem ida ao auth", async () => {
-    // O token é texto que o cliente manda: nada impede alguém de escrever à
-    // mão o id de um usuário de outra organização. Só quem está na membership
-    // da org da sessão pode ser avisado.
     const resposta = await criarNota("olha isso @[Intrusa](mencao:outra-org-0009)");
 
     expect(resposta.status).toBe(201);
@@ -195,9 +170,6 @@ describe("POST /notes — menção de atendente (#2372)", () => {
   });
 
   it("a menção APAGADA não deixa rastro: o corpo que chega sem ela não avisa ninguém (#2463)", async () => {
-    // O corpo que o compositor grava depois de a pessoa apagar o trecho com a
-    // menção: o token saiu junto com o texto, e não há lista paralela de quem
-    // "já tinha sido mencionado" para ressuscitar o aviso.
     await criarNota("fala com sobre o orçamento");
 
     expect(emissões).toEqual([]);

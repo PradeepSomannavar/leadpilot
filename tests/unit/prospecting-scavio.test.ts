@@ -1,23 +1,3 @@
-/**
- * #1758 — O PROVEDOR `scavio`: lugares do Google Maps pela API da Scavio.
- *
- * O que este arquivo mede, na ordem:
- *
- * 1. Organização com `settings.prospecting.provider = 'scavio'` inicia a busca
- *    SEM rede (o id codifica a busca) e ZERO chamadas a `api.apify.com`.
- * 2. `synchronizeSearch` busca as páginas na Scavio com a chave DA
- *    ORGANIZAÇÃO, e os lugares (resposta real capturada em
- *    `tests/fixtures/scavio/`) viram candidatos pelo normalizador da casa.
- * 3. Paginação: as páginas que o `limit` pede, `start` de 20 em 20, parando
- *    na página curta; lugar repetido entre páginas entra uma vez só.
- * 4. Falha na primeira página é `ProspectingError` (o worker tenta de novo);
- *    falha numa página seguinte fica com o que já veio.
- * 5. A régua da credencial é `GET /api/v1/usage`; chave recusada não é gravada.
- * 6. Chave de OUTRO provedor (a da Apify, salva antes da troca) é recusada
- *    ANTES da rede, e um run que não é da Scavio falha fechado.
- * 7. Quem não escolheu nada continua na Apify, com `users/me`.
- * 8. Lugar fechado não vira candidato.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

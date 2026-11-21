@@ -1,17 +1,3 @@
-/**
- * O QUE A TELA DESCONHECE SOBREVIVE AO SALVAR (issue #2483).
- *
- * A regra criada pela API com `trigger_config: { dias, pipeline_id, stage_id }`
- * perdia os dois filtros no primeiro "salvar" dado pela tela — o editor
- * reconstruía o objeto só com o que desenha. Sem o filtro, a varredura
- * `lead-time-triggers` passa a valer para TODOS os funis: a regra dispara onde
- * ninguém pediu, em silêncio.
- *
- * Aqui moram os casos de borda da função pura. O call site — o `onSubmit` do
- * editor de verdade, com o gesto de clicar em Salvar — é medido pelo irmão
- * `tests/unit/rule-editor-preserva-config-ao-salvar.test.tsx`: teste de função
- * pura que passasse com o editor chamando outra coisa não provaria nada.
- */
 import { describe, expect, it } from "vitest";
 
 import { configAoSalvarDaTela } from "./config-ao-salvar";
@@ -56,9 +42,6 @@ describe("a regra salva pela tela mantém o filtro que a tela não edita", () =>
   });
 
   it("a tela manda no que ela edita (par de vacuidade)", () => {
-    // Sem este caso, uma função que ignorasse `configDaTela` e devolvesse a
-    // guardada inteira passaria nos dois acima — provando o contrário do que
-    // eles querem provar.
     const saida = configAoSalvarDaTela({
       gatilhoDaRegra: GATILHO_ETAPA_PARADA,
       configDaRegra: GUARDADA_DA_ETAPA,

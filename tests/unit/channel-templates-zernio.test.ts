@@ -1,22 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Gestão das definições aprovadas — a metade que faltava.
- *
- * O repo até aqui só ESPELHAVA templates: para criar um, o operador tinha que
- * sair do CRM e entrar no painel da plataforma. Este módulo escreve.
- *
- * Os contratos abaixo foram MEDIDOS contra a API real antes de o código
- * existir, e dois deles só apareceram porque o teste foi real e não com mock:
- *
- *  1. A API DEVOLVE `type` em maiúscula (`"BODY"`) e só ACEITA em minúscula:
- *     `400 Invalid discriminator value. Expected 'header' | 'body' | …`
- *     Sem normalizar, o ciclo ler → editar → gravar falha SEMPRE.
- *  2. Um template recém-criado nasce `PENDING` e a Meta recusa editá-lo:
- *     `400 Message templates can only be edited if they have been rejected.`
- *     A regra é dela; o código propaga em vez de replicar.
- */
-
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
@@ -37,10 +20,6 @@ const CREDS = {
   source: "session" as const,
 };
 
-/**
- * A organização atravessa o seam de canal desde a issue #236: `sessionRef` é
- * identificador do PROVIDER e não identifica linha sozinho.
- */
 const ORG = "00000000-0000-4000-8000-000000000236";
 
 const responde = (payload: unknown, ok = true, status = 200) =>

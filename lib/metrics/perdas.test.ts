@@ -1,9 +1,3 @@
-/**
- * A conta do relatório "Perdas" (issue #1537).
- *
- * As duas regras que a issue cobra por teste: agrupar motivo com categoria e
- * NÃO somar moedas diferentes num total só.
- */
 import { describe, it, expect } from "vitest";
 
 import { agruparPerdas, type PerdaLinha } from "./perdas";

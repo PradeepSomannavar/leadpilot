@@ -1,11 +1,3 @@
-/**
- * O wizard não pode culpar a pessoa por uma tela que nunca lhe ofereceu.
- *
- * Em 100% das instalações pelo kit a integração de loja vem desligada. Mesmo
- * assim o indicador mostrava o passo "Loja", ele aparecia CONCLUÍDO enquanto a
- * pessoa estava no passo seguinte, e a tela final listava "Loja Nuvemshop
- * (pulado)". Três listas independentes discordando entre si.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -37,13 +29,7 @@ describe("passos visíveis", () => {
       "welcome",
       "connect-whatsapp",
       "setup-ai",
-      // O quadro de clientes vem DEPOIS de treinar: a sugestão sai da chave que
-      // a pessoa acabou de confirmar funcionando, e é o mesmo modelo que vai
-      // atender. Pedi-lo antes obrigaria a montá-lo no escuro.
       "funil",
-      // Ver o funcionário atender vem DEPOIS de treiná-lo e ANTES de chamar o
-      // time: é a prova de que ele funciona, e ela precisa acontecer enquanto a
-      // pessoa ainda está no wizard.
       "testar",
       "invite-team",
     ]);

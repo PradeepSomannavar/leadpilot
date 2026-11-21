@@ -1,16 +1,3 @@
-/**
- * MÓDULO INSTALADO — D3 e D6 da ADR-0002 (migration 0340).
- *
- * D3: instalar um módulo NA INSTÂNCIA cria as tabelas dele na hora, pelo mesmo caminho já provado
- * das extensões (recibo, chave idempotente, `applied_now`, trava da atualização do núcleo).
- * D6: a atualização reaplica cada módulo instalado e, quando um falha, o marca `suspenso` E faz o
- * kit reportar erro — as duas coisas, que num comando só seriam contraditórias.
- *
- * Nenhum módulo real está na `main`: o mecanismo é provado com uma provisionadora de mentira,
- * escrita na forma que a D4 exige (sem parâmetro, `security definer`, só `service_role`, termina
- * em `fn_proteger_modulo_provisionado()`). Cada arquivo recebe um banco recém-clonado do baseline
- * (tests/db/banco-limpo-por-arquivo.ts), então o que se mede aqui é o `baseline.sql` do self-host.
- */
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -30,10 +17,6 @@ const intruso = "e3400000-0000-4000-8000-000000000002";
 const MODULO = "sondainst";
 const TABELA = "sonda_inst_itens";
 
-/**
- * A regra de erro benigno do kit, lida do PRÓPRIO kit — não copiada. Se alguém alargar a lista em
- * `_common.sh`, este arquivo mede contra a lista nova, e não contra a que existia quando foi escrito.
- */
 const BENIGNOS = (() => {
   const fonte = readFileSync(path.join(process.cwd(), "hostgator-setup-kit/_common.sh"), "utf8");
   const achado = fonte.match(/^BASELINE_ERROS_BENIGNOS='([^']+)'/m);

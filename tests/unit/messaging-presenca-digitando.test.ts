@@ -1,13 +1,3 @@
-/**
- * O "digitando…" atravessa o MESMO caminho de resolução do envio.
- *
- * Este teste dubla só o transporte HTTP (`getWahaClient`). Tudo entre a conversa
- * e o adapter é código real: a leitura escopada por `organization_id`, o
- * `resolveSessionRef` (que sabe de que coluna sai o ref de cada provider) e o
- * `resolveRecipient` (que sabe virar contato em endereço). Dublar o meio faria o
- * teste ficar verde com uma segunda maneira, divergente, de descobrir por qual
- * número falar — que é exatamente o defeito que a doutrina de canal proíbe.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const setPresence = vi.fn(async () => undefined);
@@ -142,9 +132,6 @@ describe("sinalizarDigitando", () => {
   });
 
   it("a leitura da conversa é escopada por organization_id", async () => {
-    // Multi-tenancy (CLAUDE.md): quem usa service role filtra a organização à
-    // mão, de fonte confiável. Sem esta linha, um id de conversa vazado
-    // acenderia "digitando" no número de outro tenant.
     await sinalizarDigitando(supabaseDeTeste(), { organizationId: "org-1", conversationId: "conv-1" });
     expect(filtros.conversations).toContainEqual(["organization_id", "org-1"]);
     expect(filtros.conversations).toContainEqual(["id", "conv-1"]);
@@ -178,9 +165,6 @@ describe("sinalizarDigitando", () => {
   });
 
   it("canal que não sabe sinalizar presença é no-op", async () => {
-    // O adapter do canal intermediado não implementa `signalTyping`. Quem chama
-    // testa a presença do método — nunca pergunta QUAL provider é. (Este caso
-    // usava o canal oficial, que passou a sinalizar.)
     linha!.channel_sessions = {
       provider: "zernio",
       waha_session_name: null,
@@ -235,9 +219,6 @@ describe("sinalizarDigitando — a mensagem que se está respondendo", () => {
   });
 
   it("pega a MAIS RECENTE pela hora da mensagem, uma só, sem reação nem sistema", async () => {
-    // Crescente pegaria a primeira mensagem da conversa (a Meta recusa ler a de
-    // mais de 30 dias); sem o limite, `maybeSingle` erra em toda conversa com
-    // duas mensagens e o indicador morre calado. Reação não é mensagem a responder.
     linha!.channel_sessions = { ...SESSAO_OFICIAL };
     vi.spyOn(getAdapter("meta_cloud"), "signalTyping").mockResolvedValue(undefined);
 

@@ -1,20 +1,3 @@
-/**
- * O QUARTO IRMÃO do #916 — `updateLeadHandler`, o PATCH que o dossiê usa.
- *
- * O conserto do cliente (`useEditLead` gravando a resposta no cache do quadro)
- * só fecha o 409 de "editar e arrastar em seguida" se a RESPOSTA carregar o
- * `updated_at` final. E não carregava: o handler devolvia o retorno do UPDATE,
- * e só DEPOIS gravava a atividade `lead_edited` — que está na lista positiva de
- * `fn_update_last_activity_at` (supabase/baseline.sql). O gatilho faz
- * `update crm_leads`, que passa por `fn_set_updated_at`
- * (`new.updated_at := now()`, incondicional), numa transação POSTERIOR à do
- * UPDATE: o `updated_at` muda de novo depois de a resposta já ter sido montada.
- *
- * Resultado sem este conserto: o hook grava no cache um carimbo que a própria
- * edição invalidou, e o arrasto seguinte leva 409 do mesmo jeito — o conserto do
- * cliente vira decorativo. Os testes do quadro não enxergam isso porque o PATCH
- * é dublê lá; aqui o banco falso tem a cascata.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";

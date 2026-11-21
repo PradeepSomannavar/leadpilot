@@ -5,22 +5,6 @@ import {
   chaveDeCobranca, comoServidor, criarOrg, criarPlano, criarUsuarios, erroDe, numero, tornarPlatformAdmin, uuid, valor,
 } from "./cobranca-helpers";
 
-/**
- * ENTRADA PAGA E PLANO DO CADASTRO — migration 0679 (#2846), com a exceção do
- * doc 146 (opção B, 15/10).
- *
- * Com a cobrança ligada, `fn_trial_na_criacao_da_org`:
- *  - usa o plano escolhido no cadastro (`settings.cobranca_signup_plan_id`, que
- *    some na mesma transação) ou, sem escolha, o padrão;
- *  - plano de 0 dias de teste: a org nasce SUSPENSA por cobrança, com a entrada
- *    pendente, até o 1º pagamento confirmado (quem reativa é a régua);
- *  - sem padrão e com plano oferecido: recusa com `plano_obrigatorio`;
- *  - sem plano NENHUM (nem padrão, nem oferecido): a org nasce isenta, como
- *    antes da 0679. O espelho TS do critério é `lib/cobranca/cadastro.ts`.
- *
- * O banco é limpo por arquivo, então os únicos planos aqui são os deste arquivo.
- */
-
 const P = "c0b00660-0000-4000-8000";
 const org = (n: number) => uuid(P, n);
 const CLIENTE = uuid(P, 101);
@@ -98,9 +82,6 @@ describe("0679 — entrada paga na criação da organização", () => {
     expect(valor(`select (settings ? 'cobranca_signup_plan_id')::text from public.organizations where id = '${org(4)}';`)).toBe("false");
   });
 
-  // A escolha que deixou de valer (plano tirado do cadastro entre o cadastro e a
-  // confirmação do e-mail, ou metadata adulterada) vale como "sem escolha". Antes
-  // ela recusava, e a recuperação reenviava a mesma escolha: empresa travada.
   it("⭐ plano escolhido que não é (mais) oferecido: vale como sem escolha e a org nasce no PADRÃO, sem o campo", () => {
     comPlanos({ padrao: PADRAO, oferecidos: [PADRAO] }, () => sql(`${orgComEscolha(org(5), OFERECIDO)};`));
     expect(assinatura(org(5))).toBe(`trial|${PADRAO}|7`);

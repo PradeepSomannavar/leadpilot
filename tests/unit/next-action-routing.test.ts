@@ -39,9 +39,6 @@ describe("roteamento da próxima ação (contato → negócio)", () => {
   });
 
   it("dois negócios ambíguos: não aparece em nenhum, MAS avisa", () => {
-    // Uma ação, dois botões seria pior que nenhum botão: aprovar num executaria
-    // pelo outro. Mas recusar o palpite não pode virar silêncio — sem o aviso,
-    // a IA propõe, ninguém vê, e a demanda apodrece.
     const { porLead: mapa, ambiguas } = roteiaProximasAcoes(
       [proposta],
       [lead("L1"), lead("L2")], // mesmo last_activity_at → empate
@@ -73,9 +70,6 @@ describe("roteamento da próxima ação (contato → negócio)", () => {
   });
 
   it("a lista precisa vir da ORG, não do pipeline aberto na tela", () => {
-    // A armadilha silenciosa: com os candidatos recortados por pipeline, cada
-    // board veria UM negócio do contato e mostraria a proposta como se fosse
-    // dele — dois cards, em telas diferentes, com o mesmo botão.
     const doPipelineA = [lead("L1")];
     expect(roteiaProximasAcoes([proposta], doPipelineA).porLead.size).toBe(1); // visão recortada: roteia
 

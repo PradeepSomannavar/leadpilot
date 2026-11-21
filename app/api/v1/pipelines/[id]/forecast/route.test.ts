@@ -1,17 +1,3 @@
-/**
- * A previsão do funil conta a MENSALIDADE NOVA (issue #3602, fatia da previsão).
- *
- * A régua pura é `lib/leads/previsao.ts` e os casos de negócio moram no teste
- * dela (`lib/leads/previsao.test.ts`). Aqui o que se mede é o TRANSPORTE: a rota
- * REST e a tool MCP entregam as duas parcelas por balde — `unico` e
- * `recorrente_mensal`, os mesmos nomes de `lib/metrics/valores-do-periodo.ts` —
- * e entregam `recorrente_mensal` ZERADA (nunca `null`) numa organização sem
- * recorrência, para nenhum consumidor somar `null` com número.
- *
- * A tool é medida junto porque ela chama a MESMA `carregarPrevisao`: duas
- * respostas com vocabulários diferentes para a mesma conta divergem no primeiro
- * ajuste.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -35,21 +21,6 @@ interface Chamada {
   args: unknown[];
 }
 
-/**
- * Client falso com a cadeia do PostgREST (select/eq/order/range/maybeSingle) e
- * `then`, para o `await` da rota funcionar. O `.eq` filtra DE VERDADE: linha
- * sem o campo seria descartada, e o teste mediria o dublê em vez da rota.
- *
- * Desde a #4322 ele também se comporta como o PostgREST onde o defeito mora:
- *  - `maxRows` corta CADA resposta, sem erro nenhum (`supabase/config.toml`);
- *  - `.range()` pagina, e `select(..., { count: "exact" })` devolve o `count`
- *    do total JÁ filtrado, antes do corte — é o que o `lerPaginado` usa para
- *    provar o fim;
- *  - `.order()` ordena DE VERDADE (sem ele o pedaço seria arbitrário);
- *  - `.eq("crm_leads.pipeline_id", x)` filtra pelo EMBED `crm_leads!inner`: a
- *    linha de score carrega `crm_leads: { pipeline_id, status }` e a que não
- *    bate sai da resposta, como no `!inner`.
- */
 function clienteFake(linhasPorTabela: Record<string, Linha[]>, opcoes: { maxRows?: number } = {}) {
   const consultas: Array<{ tabela: string; colunas: string; chamadas: Chamada[] }> = [];
 

@@ -1,31 +1,3 @@
-/**
- * A ROTAÇÃO DA REDAÇÃO OLHA A JANELA DE REPETIÇÃO (#4429 — segunda metade).
- *
- * ─── O que ficou faltando na primeira metade ───────────────────────────────
- *
- * A #4446 deu ao passo de mensagem mais de uma redação e uma rotação
- * determinística (`hash(contato) + envios`, módulo n). O que ela declarou, no
- * próprio cabeçalho do módulo, que NÃO fazia: escolher a redação com a JANELA em
- * vista — a lista das últimas 20 cópias do NÚMERO (`outbound_copies`), a mesma
- * que o gate `spinning` confere — e reagendar quando nenhuma passa.
- *
- * Medido antes desta fatia (contagem, não cronômetro; Jaccard ≥ 0,8,
- * `repetitionThreshold` 2, janela 20): uma redação → 2 envios; três trocando só
- * a saudação (Jaccard 0,79–0,86) → 3; três realmente distintas (0,08–0,13) → 6.
- * Ou seja: a rotação sozinha não muda o número de envios que a trava barra — ela
- * só muda QUANTAS redações são tentadas antes de bater na parede.
- *
- * ─── O contrato desta fatia ────────────────────────────────────────────────
- *
- * 1. a ordem da vez continua sendo a da rotação (`redacoesNaOrdemDaVez`): a
- *    preferida primeiro, e as seguintes na volta;
- * 2. entre as redações, vence a de MENOR colisão com a janela — e o empate fica
- *    com a preferida da rotação, então sem pressão de janela o texto que sai é
- *    exatamente o de hoje;
- * 3. `null` quando TODAS colidem: aí não é "pule o passo", é "adie" — quem
- *    decide o adiamento é o caminho de envio, e é o que o caso vizinho
- *    (`outside_window`) já faz.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -79,10 +51,6 @@ describe("redacaoQuePassaNaJanela", () => {
   });
 
   it("⭐ escolhe a de MENOR colisão — e não a primeira que ainda passa", () => {
-    // A e B estão na janela UMA vez cada (colisão 1, abaixo do limiar 2 — as
-    // duas "passariam"); C não está. "A primeira que passa" devolveria A ou B e
-    // repetiria o texto que o número acabou de mandar; a régua da issue é a
-    // MENOR colisão, então a resposta tem de ser C, seja qual for a ordem.
     const ordem = redacoesNaOrdemDaVez([A, B, C], CONTATO, 0);
     expect(redacaoQuePassaNaJanela(ordem, janela(A, B), KNOBS)).toBe(C);
   });
@@ -104,13 +72,6 @@ describe("redacaoQuePassaNaJanela", () => {
 });
 
 describe("o número de envios que a janela aceita (a conta da issue)", () => {
-  /**
-   * A contagem que sustenta a issue, reproduzida aqui sobre a MESMA janela que o
-   * gate usa: a cada envio a janela recebe a redação que saiu e o gate reprova a
-   * próxima candidata quando ela colide duas vezes. Antes da fatia (rotação
-   * cega) o fluxo era: 1 redação → 2 envios; 3 trocando só a saudação → 3; 3
-   * distintas → 6.
-   */
   function enviosAceitos(redacoes: string[], limite = 8): string[] {
     const aceitas: string[] = [];
     let janelaAtual = janela();

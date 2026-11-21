@@ -1,17 +1,3 @@
-/**
- * `resolverEntradaDaInstalacao` — de quem é um evento que chegou pelo webhook
- * ÚNICO da instalação.
- *
- * O que este arquivo prova, com banco e segredo dublados:
- *   1. sem webhook registrado, a entrada não existe (404); assinatura que não
- *      confere é recusada ANTES de qualquer leitura do banco — o corpo não
- *      escolhe nada sem ela;
- *   2. evento com conta: a sessão de um clique ATIVA daquela conta, nunca uma de
- *      chave própria nem arquivada (filtros conferidos);
- *   3. conta desconhecida e conta em duas sessões: descartadas, sem escolher;
- *   4. evento de número sem conta: a sessão daquele número; número de ninguém,
- *      descartado; o `webhook.test` do painel, descartado.
- */
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

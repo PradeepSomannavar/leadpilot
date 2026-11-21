@@ -97,10 +97,6 @@ describe('validarMarcacao', () => {
   });
 
   it('recusa desmarcar o ganho da INSTALAÇÃO FRESCA, onde ninguém tem hint', () => {
-    // fn_seed_default_pipeline_for_org semeia "Pago" com is_won=true e
-    // agent_stage_hint=null; o backfill da 0084 só pegou o que já existia. Uma
-    // guarda chaveada no hint protegeria só bancos antigos — e o funil de toda
-    // org nova ficaria sem etapa de ganho, com /leads/[id]/win em 422.
     const fresco = [
       { ...etapas[0]!, id: 'p1', name: 'Aguardando pagamento', slug: 'aguardando_pagamento' },
       { ...etapas[0]!, id: 'p2', name: 'Pago', slug: 'pago', is_won: true, agent_stage_hint: null },
@@ -117,9 +113,6 @@ describe('validarMarcacao', () => {
 describe('updatesDeMarcacao', () => {
   it('DESMARCA a antiga antes de marcar a nova — o índice único é imediato', () => {
     const ups = updatesDeMarcacao(etapas, 'e1', { is_won: true });
-    // O passo do assistente ACOMPANHA a marcação: deixar 'won' na etapa que
-    // perdeu o is_won violaria o CHECK crm_stages_hint_coerente_com_won_lost,
-    // e apagá-lo sem repassar desligaria o agente em silêncio.
     expect(ups[0]).toEqual({ stageId: 'e3', patch: { is_won: false, agent_stage_hint: null } });
     expect(ups[1]).toEqual({ stageId: 'e1', patch: { is_won: true, agent_stage_hint: 'won' } });
     expect(ups).toHaveLength(2);
@@ -170,9 +163,6 @@ describe('validarArquivamento', () => {
   });
 
   it('recusa destino igual à própria etapa, e diz que foi por isso', () => {
-    // Só `ok:false` não mede esta regra: a etapa também não está entre as
-    // restantes, então a regra de destino inválido recusaria igual — com um
-    // texto ("recarregue a página") que manda o usuário fazer a coisa errada.
     const r = validarArquivamento(etapas, 'e2', { negocios: 3, destinoId: 'e2' });
     expect(r.ok).toBe(false);
     expect(r.ok === false && r.erro).toMatch(/The deals in «Proposal» need to go to another stage, not to itself\./);

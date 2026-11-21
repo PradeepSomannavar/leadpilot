@@ -1,41 +1,3 @@
-/**
- * A CONVERSA DE "SALVAR E INICIAR CONVERSA" NASCE NO CANAL QUE ALCANÇA O CONTATO (#3483).
- *
- * ─── O que a issue pediu, e o que já existia ─────────────────────────────────
- *
- * O pedido é o botão do cadastro salvar e já abrir a conversa. O botão está nas
- * telas (`NewContactDialog`, `NewLeadDialog`) e chama ESTA rota —
- * `POST /conversations/open-with-contact` —, que é o caminho único de criação
- * de conversa: Contatos, funil, cartão de contato, painel do Inbox e MCP passam
- * todos por aqui. Não há segunda rota, e este arquivo não cria nenhuma.
- *
- * O que faltava era o SERVIDOR honrar o canal que a tela escolheu. A tela
- * filtra (`candidatosParaConversaNova`) e desabilita o que não pode ser
- * escolhido, mas filtro de tela não é defesa: o corpo do POST carrega
- * `channel_session_id`, e até aqui a rota só perguntava se a sessão existia
- * NAQUELA organização. Um canal DESLIGADO pelo operador (`metadata.disabled`,
- * #2318) ou INATIVO (`STOPPED`, `FAILED`, `SCAN_QR_CODE`) aceitava a abertura e
- * criava a conversa vazia — exatamente a conversa que a issue manda não criar.
- *
- * ─── O segundo lado: a corrida da lista de canais ───────────────────────────
- *
- * Sem `channel_session_id` — o caminho que a tela toma quando a lista de canais
- * ainda não chegou, ou falhou — quem escolhe a sessão é `sessaoProntaParaEnvio`,
- * pela ordem de criação. Numa organização que pareou Instagram antes do
- * WhatsApp, a conversa de um contato que TEM telefone nascia no canal social,
- * que não disca número nenhum: o cadastro salvo, a conversa "aberta" e a
- * primeira mensagem recusada por um canal que nunca poderia alcançar o destino
- * (`preferirTelefone`, #3358). O contato criado à mão já pedia a preferência
- * (`lib/contacts/conversa-ao-criar.ts`); esta porta, que é a do botão, não.
- *
- * ─── O que se mede aqui, e o que NÃO se mede ─────────────────────────────────
- *
- * Dublê, não banco. Mede-se o que ESTA função decide antes de delegar: qual
- * sessão ela manda para `fn_service_begin`, e quando ela recusa antes de
- * mandar. Que o `fn_service_begin` então reaproveite a conversa existente em
- * vez de inserir outra é invariante de Postgres (índice único por organização,
- * contato e sessão) e não se prova com dublê.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
@@ -83,11 +45,6 @@ const INSTAGRAM: Linha = {
   created_at: "2026-01-01T00:00:00Z",
 };
 
-/**
- * `from(...)` encadeável, como o PostgREST: guarda predicados e só resolve no
- * `await`. Cobre o que `sessaoProntaParaEnvio` e esta função usam — `select`,
- * `eq`, `in`, `is`, `order`, `limit`, `maybeSingle`.
- */
 function bancoDeMentira(sessoes: Linha[]) {
   const rpcs: Array<{ nome: string; args: Record<string, unknown> }> = [];
   const leituras: string[] = [];
@@ -173,10 +130,6 @@ describe("abrir conversa: o canal é o que a tela escolheu, e só se ele serve (
   });
 
   it("canal DESLIGADO pelo operador é recusado ANTES de criar a conversa", async () => {
-    // `metadata.disabled` é a intenção declarada do dono do número (#2318): o
-    // canal não entra na inbox, não recebe IA e não envia. Criar a conversa nele
-    // é gravar a conversa vazia que a issue manda não existir — e ainda por cima
-    // num canal que o produto promete ignorar.
     const desligado = { ...WHATSAPP, metadata: { disabled: true } };
     const { db, rpcs } = bancoDeMentira([INSTAGRAM, desligado]);
 
@@ -192,9 +145,6 @@ describe("abrir conversa: o canal é o que a tela escolheu, e só se ele serve (
   });
 
   it("canal INATIVO escolhido é recusado ANTES de criar a conversa", async () => {
-    // Fora do ar (`STOPPED`) não há por onde a primeira mensagem sair. A tela
-    // nem oferece esse canal; quem chega aqui com ele é o corpo do POST (MCP,
-    // aba aberta desde antes de o canal cair). Quem ESCOLHEU responde por ele.
     const parado = { ...WHATSAPP, status: "STOPPED" };
     const { db, rpcs } = bancoDeMentira([INSTAGRAM, parado]);
 
@@ -224,10 +174,6 @@ describe("abrir conversa: o canal é o que a tela escolheu, e só se ele serve (
   });
 
   it("sem canal escolhido, contato COM telefone abre no canal que disca o número", async () => {
-    // A corrida real: a lista de canais não chegou, o corpo vai sem
-    // `channel_session_id`, e a sessão mais antiga da organização é a social.
-    // A conversa de um contato com telefone nascia no Instagram — o cadastro
-    // salvo e a primeira mensagem recusada pelo canal errado (#3358).
     const { db, rpcs } = bancoDeMentira([INSTAGRAM, WHATSAPP]);
 
     await openSharedContactConversation(db, ORG, {
@@ -239,11 +185,6 @@ describe("abrir conversa: o canal é o que a tela escolheu, e só se ele serve (
   });
 
   it("sem canal escolhido, o DESLIGADO mais antigo é pulado: a conversa abre no próximo que envia (#4092)", async () => {
-    // O número velho foi desligado pelo operador e o novo foi conectado depois.
-    // `sessaoProntaParaEnvio` pegava o mais antigo sem olhar `metadata.disabled`
-    // e esta função recusava a abertura (`session_unavailable` → 409 na rota,
-    // `route.ts:154`) mesmo havendo um canal pronto: o cadastro salvo não abria
-    // conversa nenhuma.
     const desligado = { ...WHATSAPP, id: "sessao-desligada", created_at: "2025-01-01T00:00:00Z", metadata: { disabled: true } };
     const { db, rpcs } = bancoDeMentira([desligado, INSTAGRAM, WHATSAPP]);
 
@@ -256,10 +197,6 @@ describe("abrir conversa: o canal é o que a tela escolheu, e só se ele serve (
   });
 
   it("sem canal escolhido e TODOS desligados: a recusa continua a de antes (409, não 404)", async () => {
-    // Desligar é intenção declarada do dono do número: a recusa é
-    // `session_unavailable` — a mesma de antes desta issue, com a mensagem que
-    // manda reativar ou escolher outro canal. `session_not_found` (404) é
-    // resposta para organização SEM canal, e dizer isso aqui esconderia a causa.
     const desligadoA = { ...WHATSAPP, id: "sessao-desligada", metadata: { disabled: true } };
     const desligadoB = { ...INSTAGRAM, id: "social-desligada", metadata: { disabled: true } };
     const { db, rpcs } = bancoDeMentira([desligadoA, desligadoB]);
@@ -272,11 +209,6 @@ describe("abrir conversa: o canal é o que a tela escolheu, e só se ele serve (
   });
 
   it("abrir de novo o MESMO contato no MESMO canal devolve a conversa existente", async () => {
-    // Não há segunda criação: esta porta nunca insere — delega ao
-    // `fn_service_begin`, que reabre a conversa que existe (índice único por
-    // organização, contato e sessão, migration 0027). Duas aberturas seguidas
-    // são duas delegações à MESMA linha, com o mesmo id de volta; nenhuma rota
-    // paralela nasce aqui.
     const { db, rpcs } = bancoDeMentira([INSTAGRAM, WHATSAPP]);
 
     const primeira = await openSharedContactConversation(db, ORG, {
@@ -302,9 +234,6 @@ describe("abrir conversa: o canal é o que a tela escolheu, e só se ele serve (
   });
 
   it("sem canal escolhido e sem telefone no pedido, a escolha continua a de sempre", async () => {
-    // Contato que veio de rede social não tem telefone a discar: a preferência
-    // seria escolher um canal que não alcança o destino dele. A ordem de criação
-    // é a resposta certa, e é a que o produto já dava.
     const { db, rpcs } = bancoDeMentira([INSTAGRAM, WHATSAPP]);
 
     await openSharedContactConversation(db, ORG, { contact_id: CONTATO });

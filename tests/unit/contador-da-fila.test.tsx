@@ -1,10 +1,3 @@
-/**
- * O número ao lado de "Inbox" no menu: quantas conversas esperam uma PESSOA.
- *
- * Medido numa loja (26/09/2026): a IA passou duas conversas para a equipe numa
- * manhã (cliente irritado, reclamação) e o dono só soube abrindo o Inbox e
- * procurando. Ele pediu para ver as transferências no menu.
- */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 

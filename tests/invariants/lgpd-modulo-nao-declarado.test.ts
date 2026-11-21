@@ -1,63 +1,3 @@
-/**
- * LGPD — MÓDULO QUE CRIA TABELA COM DADO DA PESSOA PRECISA DECLARAR A SEÇÃO
- * (ADR-0002, D8 — issue #1902, continuação do #1901).
- *
- * ─── O que o #1901 fez, e o buraco que este arquivo fecha ──────────────────
- * O #1901 (migration 0485) fez a anonimização ALCANÇAR as seções que um módulo
- * DECLARA em `modulo_secoes_lgpd`, por SQL dinâmico protegido por `to_regclass`.
- * O limite é esse "declara": um módulo instalado que cria tabela com dado da
- * pessoa ligada a `contacts` e NÃO declara a seção fica fora da anonimização, e
- * ninguém é avisado — a rota devolve SUCESSO, o SLA é marcado como cumprido e a
- * linha continua legível. É o modo de falha que a LGPD não tolera em lugar
- * nenhum.
- *
- * ─── O que este arquivo guarda ─────────────────────────────────────────────
- * Um invariante que provisiona CADA `fn_<modulo>_provisionar()` num banco
- * descartável (este arquivo ganha um clone novo do baseline pelo setupFile
- * `tests/db/banco-limpo-por-arquivo.ts`) e exige que TODA tabela nova criada
- * pelo módulo com FK para `contacts`, ou com coluna de dado pessoal, esteja em
- * `modulo_secoes_lgpd` (o mecanismo que o #1901 instalou) OU numa allowlist com
- * o motivo escrito — o MESMO desenho do catálogo de recursos opcionais (#1876):
- * o módulo novo que não se registra reprova.
- *
- * ─── Por que "provisiona de verdade" e não lê o texto do corpo ─────────────
- * A régua da casa (CLAUDE.md, migrations item 10): grepar o arquivo mede a
- * definição ERRADA; quem manda é o que o banco instala. Aqui o caminho é ainda
- * mais direto que `pg_get_functiondef`: a função é CHAMADA (`select public.
- * fn_<modulo>_provisionar()`), as tabelas nascem de verdade, e a varredura olha
- * o CATÁLOGO (`pg_class`/`pg_constraint`/`pg_attribute`) do que nasceu — FK
- * real para `contacts`, coluna real com nome de dado pessoal. Símbolo no texto
- * mostra INTENÇÃO; o catálogo mostra o que existe.
- *
- * ─── O estado real hoje: honorários, e ele passa de propósito ───────────────
- * O único módulo na `main` é honorários (migration 0480): cria
- * `honorarios_contratos` e `honorarios_parcelas`, nenhuma com FK para `contacts`
- * (referenciam `organizations`, `crm_leads` e `financial_entries`) nem coluna de
- * dado pessoal (valores, percentuais e datas do NEGÓCIO). Não precisa registrar
- * seção — decisão escrita na própria 0480. O conjunto de violações nasce VAZIO.
- * Gate que nasce verde só é aceitável com controle positivo que prove que o
- * instrumento ainda enxerga o que deve reprovar — é o que os casos `sonda_*`
- * fazem, exatamente como `provisionadora-de-modulo.test.ts` nasce com o conjunto
- * vazio e mede o instrumento a cada rodada.
- *
- * ─── SABOTAGEM prevista (medida antes de rodar) ─────────────────────────────
- * Vou criar uma provisionadora `sonda_*` de mentira (na forma que a D4 exige)
- * que cria uma tabela com FK para `contacts` E coluna `nome_livre` de texto da
- * pessoa, sem registrar a seção. O invariante, rodado sobre ela, deve ANOTAR
- * exatamente 1 violação — a daquela tabela — que é o caso que este arquivo
- * cobra com o teste "SABOTAGEM prevista". Depois "registro" a seção (equivalente
- * ao conserto) e a mesma varredura passa. Contagem: 1/1 — o previsto — e a
- * restauração é registrar a seção. A medida AQUI é o instrumento: sem ele, a
- * violação não é anotada.
- *
- * E a sabotagem do TESTE (a régua da casa: teste que não fica vermelho quando o
- * conserto sai não guarda nada) foi medida num container descartável: neutralizei
- * por um instante a leitura de `modulo_secoes_lgpd` em `estaRegistrada` (fiz a
- * função devolver "sempre registrada") e a varredura passou a anotar ZERO
- * violações — o teste "SABOTAGEM prevista" e os dois que dependem dela caíram
- * (3 vermelhos). Restaurado o conserto, verde de novo. Sem a neutralização o
- * instrumento reprova; com ela, cega — é exatamente o contrato da issue #1902.
- */
 import { afterEach, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
@@ -73,18 +13,6 @@ interface Violacao {
   readonly faltou: string;
 }
 
-/**
- * ALLOWLIST — tabela de módulo com dado da pessoa que a VARREdura enxerga e que
- * fica FORA da anonimização por decisão escrita. A mesmíssima régua do catálogo
- * de recursos opcionais (#1876): o poder de deixar de fora não é silencioso,
- * precisa de motivo. Hoje: as duas tabelas do financeiro que a régua enxerga e
- * que já tem decisão escrita no repositório (as razões dizem de onde cada uma
- * vem — nada entra aqui só porque caía na régua).
- *
- * Formato da chave: `<modulo>.<tabela>`. O motivo precisa de ≥ 60 caracteres
- * (a mesma régua de `manter` do redact-unificado, #1504): deixar de fora por
- * padrão é o mesmo defeito de não decidir.
- */
 const ALLOWLIST: Record<string, string> = {
   "cadencias.email_cadences":
     "Configuração compartilhada da sequência por organização, sem vínculo com contacts. " +
@@ -123,12 +51,6 @@ const ALLOWLIST: Record<string, string> = {
     "(RLS da 9040). Não é seção declarada porque não há o que redigir.",
 };
 
-/**
- * Tabela/coluna de MODULO entra na régua de LGPD quando:
- *   (a) tem FK DIRETA para `public.contacts`; ou
- *   (b) tem coluna cujo nome aponta dado pessoal (nome, e-mail, telefone, CPF…).
- * Medido do catálogo, nunca do texto do corpo da provisionadora.
- */
 const PII_COLUNAS_RE =
   "\\m(name|nome|apelido|sobrenome|email|telefone|phone|celular|whatsapp|cpf|cnpj|rg|cep|endereco|address|nascimento|birthdate|documento)";
 
@@ -172,10 +94,6 @@ function estaNaAllowlist(modulo: string, tabela: string): boolean {
   return typeof motivo === "string" && motivo.trim().length >= 60;
 }
 
-/**
- * Provisiona CADA `fn_<modulo>_provisionar()` do catálogo (nesta iteração)
- * e devolve, por módulo, as tabelas NOVAS que a chamada criou.
- */
 function novasTabelasPorModulo(): Map<string, string[]> {
   const porModulo = new Map<string, string[]>();
   for (const p of provisionadorasDoCatalogo()) {
@@ -263,9 +181,6 @@ describe("LGPD — módulo que cria tabela com dado da pessoa tem que declarar a
   });
 
   it("o conjunto REAL do catálogo está limpo — provisão de verdade, catálogo depois", () => {
-    // Honrarios é provisionado de verdade; as duas tabelas não caem na régua de LGPD,
-    // então não há violação. Este caso é o que reprova o PRIMEIRO módulo que criar
-    // tabela com dado da pessoa e não declarar a seção.
     expect(violacoesDoCatalogo(), "tabela de módulo real com dado da pessoa sem seção declarada").toEqual([]);
     // Controle de vacuidade: a varredura PROVISIONOU e enxergou as tabelas de honorários.
     const relacionadas = relacoesDePublic();

@@ -1,17 +1,3 @@
-/**
- * AS VARIÁVEIS DE UM MODELO APROVADO, QUANDO QUEM ENVIA É UM FLUXO.
- *
- * O passo "modelo de mensagem" só mandava modelo sem variável — uma loja com
- * dez produtos precisava de dez modelos e dez ramos. Agora o passo guarda DE
- * ONDE sai cada `{{n}}` (nome do contato, campo do negócio) e o envio resolve na
- * hora (`lib/channels/meta/variaveis-do-fluxo.ts`).
- *
- * Este arquivo prende as três pontas que não são o envio em si (esse está em
- * `fluxo-envia-modelo-aprovado.test.ts`):
- *   1. a resolução pura: o que vira valor e o que recusa o passo;
- *   2. o grafo aceita o mapa e recusa mapa mal formado;
- *   3. o motor leva o mapa do nó até o pedido de envio.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import type { TemplateContract } from "@/lib/channels/meta/template-contract";

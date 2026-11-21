@@ -1,13 +1,3 @@
-/**
- * O PARSER DO LEAD ADS — texto da Meta → dado, sem rede e sem banco.
- *
- * O primeiro caso lê `PAYLOAD_DOCUMENTADO_DA_META` verbatim: é o "payload
- * documentado" que dá sentido à fatia (o envelope de página, `field: "leadgen"`,
- * `value.leadgen_id` + `field_data[]`). Os outros medem as bordas que fazem a
- * diferença entre "não entrou porque não veio" e "não entrou porque o código
- * desistiu": resposta ausente, `leadgen_id` ausente, mudança que não é lead,
- * telefone que a régua não reconhece e nome em duas partes.
- */
 import { describe, expect, it } from "vitest";
 
 import { lerLeadsDoFormularioMeta } from "./payload";
@@ -58,17 +48,6 @@ describe("lerLeadsDoFormularioMeta", () => {
   });
 
   it("sem field_data: o parser devolve o lead ANÔNIMO — quem decide é a porta, depois da busca", () => {
-    // Mudou na fatia 1-bis, e o motivo é de desenho: o aviso real da Meta NÃO traz
-    // as respostas, então "sem field_data" deixou de ser sentença e passou a ser o
-    // caso NORMAL. Quem decide o que fazer com ele é a rota, que tenta a busca
-    // autenticada na Graph API (opção da fonte) e só então ignora o lead, com o
-    // motivo certo (`sem_field_data` ou `sem_respostas_na_meta` — medido em
-    // `app/api/v1/webhooks/meta-lead-ads/[token]/route.test.ts`).
-    //
-    // O que este caso garante é o que continua sendo do parser: o lead sai com os
-    // IDS preservados e identidade nula, e não some no meio do caminho — sem os
-    // ids não haveria nem como buscar as respostas nem como registrar qual lead
-    // foi ignorado.
     const leitura = lerLeadsDoFormularioMeta(entregaDoLeadAds({ comRespostas: false }));
     expect(leitura.ok).toBe(true);
     if (!leitura.ok) return;

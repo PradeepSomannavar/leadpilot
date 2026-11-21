@@ -2,31 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * O EXPURGO DA PROSPECÇÃO NATIVA CONTRA UM POSTGRES DE VERDADE — issue #1313.
- *
- * ─── Por que esta existe e a declaração não bastou ────────────────────────
- *
- * O primeiro PR sobre esta issue só DECLAROU prazos em `politica.ts`. A
- * revisão mediu o repo e achou o que a declaração escondia: nenhum código
- * apagava `prospecting_candidates` por idade, e a razão escrita da isenção no
- * teste de guarda ("poda pelo admin client") apontava uma poda que não
- * existia. Piso que só existe no TypeScript é decorativo — e uma razão
- * escrita que não corresponde ao código deixa o gate verde sem medir nada.
- *
- * Esta suíte é o que sobra quando a mentira sai: o banco de verdade, o
- * `baseline.sql` que o kit self-host aplica, e os 7 casos da matriz que o
- * @csy20 detalhou na própria #1313.
- *
- * ─── Os dois eixos que a issue aponta como os mais caros ──────────────────
- *
- * 1. Quem NUNCA falou com a empresa não fica para sempre (o titular nem sabe
- *    que está lá);
- * 2. o tombstone de supressão (0370) NUNCA sai — sem ele a reimportação
- *    traz de volta quem exerceu opt-out/exclusão, e alcançar de menos em
- *    expurgo LGPD é violação, não é apagamento.
- */
-
 const ORG = "26400000-0000-4000-8000-000000000001";
 const CAMP = "26400000-0000-4000-8000-000000000002";
 
@@ -103,9 +78,6 @@ describe("fn_expurgar_prospeccao_vencida — o prazo que a declaração prometia
   });
 
   it("3. o relógio conta da TENTATIVA quando houve: linha de 400d contatada ontem permanece", () => {
-    // Sem `coalesce(attempted_at, created_at)`, um candidato pesquisado há
-    // um ano e contatado ontem cairia no meio do funil — a segunda metade da
-    // matriz do csy20 ("contatado respeita o prazo") com um prazo único.
     semear({ id: id(3), idadeDias: 400, tentativaDias: 1, status: "sent" });
     expect(conta("select public.fn_expurgar_prospeccao_vencida(365, 1000)")).toBe(0);
     expect(conta(`select count(*) from prospecting_candidates where id = '${id(3)}'`)).toBe(1);
@@ -115,10 +87,6 @@ describe("fn_expurgar_prospeccao_vencida — o prazo que a declaração prometia
   });
 
   it("4. queued e sending permanecem mesmo muito velhos (trabalho vivo)", () => {
-    // A guarda é incondicional de propósito: apagar no meio de um envio é pior
-    // do que a tabela crescer. Um 'sending' de 400d é um worker morto, não
-    // envio em andamento — mas a decisão é do DONO do dado (quem retoma a
-    // fila), não do cron da madrugada.
     semear({ id: id(5), idadeDias: 400, tentativaDias: 400, status: "queued" });
     semear({ id: id(6), idadeDias: 400, tentativaDias: null, status: "sending" });
     expect(conta("select public.fn_expurgar_prospeccao_vencida(365, 1000)")).toBe(0);
@@ -140,9 +108,6 @@ describe("fn_expurgar_prospeccao_vencida — o prazo que a declaração prometia
   });
 
   it("6. depois da poda, o trigger ainda barra a reimportação da pessoa suprimida", () => {
-    // A sequência inteira da issue num caso só: expurgo roda, o dado comum
-    // sai, o tombstone fica, e a porta que a anonimização fechou continua
-    // fechada (trigger `prospecting_refuse_erased` da 0370).
     const salt = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
     sql(`
       insert into prospecting_candidates (
@@ -176,9 +141,6 @@ describe("fn_expurgar_prospeccao_vencida — o prazo que a declaração prometia
   });
 
   it("7a. o piso mora no CORPO: pedir 1 dia aplica 90, e a linha de 89d fica", () => {
-    // Um `psql` na mão passando 1 não vira apagador de rastro recente — é
-    // isto que "piso dentro do corpo" quer dizer, e é o que o teste de guarda
-    // de unidade confere no baseline; aqui é o banco que confirma.
     semear({ id: id(13), idadeDias: 89, tentativaDias: null });
     semear({ id: id(14), idadeDias: 91, tentativaDias: null });
     expect(conta("select public.fn_expurgar_prospeccao_vencida(1, 1000)")).toBe(1);
@@ -187,10 +149,6 @@ describe("fn_expurgar_prospeccao_vencida — o prazo que a declaração prometia
   });
 
   it("7b. o lote é cortado no limite: 3 vencidos com p_limite=2 devolvem 2 e sobra 1", () => {
-    // O laço do cron PARA no primeiro lote incompleto — sem esta propriedade
-    // a primeira rodada de uma instalação antiga seguraria o `curl` do cron
-    // até o timeout. É a mesma régua de `retencao-poda-em-lotes.test.ts`, mas
-    // medindo o CORPO da função em vez do mock.
     semear({ id: id(15), idadeDias: 500, tentativaDias: null });
     semear({ id: id(16), idadeDias: 501, tentativaDias: null });
     semear({ id: id(17), idadeDias: 502, tentativaDias: null });
@@ -202,10 +160,6 @@ describe("fn_expurgar_prospeccao_vencida — o prazo que a declaração prometia
 
 describe("fn_expurgar_prospeccao_vencida — o privilégio, medido", () => {
   it("anon e authenticated ficam SEM execute; service_role fica COM", () => {
-    // As DUAS origens de EXECUTE: o `ALTER DEFAULT PRIVILEGES … GRANT ALL ON
-    // FUNCTIONS TO anon` do baseline e o grant implícito a PUBLIC. Fechar uma
-    // só deixa a função exposta com o gate verde — é por isso que o revoke é
-    // duplo e este teste conta as duas.
     for (const papel of ["public", "anon", "authenticated"]) {
       expect(
         sql(

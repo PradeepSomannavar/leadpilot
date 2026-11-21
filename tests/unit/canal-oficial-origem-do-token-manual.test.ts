@@ -1,16 +1,3 @@
-/**
- * A porta manual GRAVA a origem dela — e não aceita a que o cliente mandar (#4074).
- *
- * O contrato de `lib/channels/meta/origem-da-conexao.ts` prova o vocabulário e a
- * gravação isolados. O que só a ROTA prova é a metade que importa para a
- * auditoria: `/api/v1/channels/official` é a porta do token colado à mão, então
- * ela grava `token_manual` sempre — inclusive quando o corpo do request tenta
- * dizer `embedded_signup`. Procedência que o cliente escolhe não é procedência.
- *
- * E prova o piso de rollback: banco anterior à migration 9328 recusa a coluna
- * (42703) e a conexão CONTINUA conectada — a resposta diz que a origem não foi
- * gravada, em vez de desfazer o canal.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

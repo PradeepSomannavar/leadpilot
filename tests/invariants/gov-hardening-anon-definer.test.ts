@@ -2,21 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * G4-00 — hardening (INB-07): 6 funções SECURITY DEFINER de ESCRITA NÃO podem
- * ser executáveis por `anon` (migration 0034). O ALTER DEFAULT PRIVILEGES do
- * baseline (paridade Supabase) concede EXECUTE a anon em toda função nova de
- * public, e `revoke from public` não cobre esse grant direto — sem o revoke
- * explícito o PostgREST as exporia como RPC à anon key pública.
- *
- * Prova SOB role `anon` REAL no container (set role anon + JWT vazio, o mesmo
- * shape do PostgREST anônimo) que cada função → permission denied, e que o
- * caminho service_role continua com EXECUTE (probe positivo).
- */
-
-// [nome, chamada com args dummy, assinatura regprocedure].
-// O permission denied acontece na resolução da função (antes do corpo), então
-// args dummy bastam. A assinatura exata é a que o revoke/regprocedure exige.
 const DEFINER_WRITE_FNS: ReadonlyArray<readonly [string, string, string]> = [
   [
     "fn_upsert_wa_contact",

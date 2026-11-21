@@ -1,18 +1,3 @@
-/**
- * #3603 — «quais fluxos disparam quando o negócio ENTRA nesta etapa?»
- *
- * O gatilho por etapa já existe e já arma (`trigger_config.kind='stage_change'`,
- * `lib/followup/gatilho-etapa.ts`), mas nenhuma leitura devolvia essa relação: o
- * gestor configurava o fluxo no editor e, na tela do funil, via uma etapa igual
- * às outras — sem nada dizendo que entrar ali dispara uma sequência de toques.
- * Quem suspeitava de mensagem automática não tinha onde conferir.
- *
- * Este arquivo mede a LEITURA. O motor do follow-up não é tocado: nada aqui
- * escreve, e as portas são as MESMAS que o motor usa para armar
- * (`etapaQueOPointerArma`, nó de gatilho, gate do agente), para a tela nunca
- * prometer um fluxo que não sairia. O barrado só pela falta de agente aparece,
- * marcado com `sem_agente`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -103,11 +88,6 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)", () => {
-  /**
-   * ⭐ O TESTE DA FATIA. Antes desta entrega o corpo da etapa não tinha campo
-   * nenhum sobre fluxo: `fluxos` vinha `undefined` e a tela não tinha como
-   * dizer que entrar em «Proposta» dispara um follow-up.
-   */
   it("devolve o fluxo armado na etapa A — e lista vazia na etapa B", async () => {
     authOk();
     db({ stages: etapas(), pointers: [pointer()] });
@@ -117,20 +97,9 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
     expect(porId[ETAPA_A]?.fluxos).toEqual([
       { id: FLUXO_A, name: "Retomada da proposta", sem_agente: false },
     ]);
-    // A etapa sem fluxo devolve LISTA VAZIA, não `undefined`: a tela não pode
-    // distinguir «não carregou» de «não tem nenhum» — as duas rendem a mesma
-    // frase, e uma delas é mentira.
     expect(porId[ETAPA_B]?.fluxos).toEqual([]);
   });
 
-  /**
-   * RECORTE DECLARADO: só o fluxo ATIVO (publicado) aparece.
-   *
-   * É o mesmo recorte do motor (`carregaPointersDeEtapa`): `status='active'` com
-   * `active_version_id`. Um rascunho não dispara nada, e listá-lo faria o gestor
-   * procurar mensagem que nunca saiu; o desativado é o oposto — já disparou um
-   * dia e hoje não dispara mais.
-   */
   it("rascunho e desativado NÃO aparecem; o ativo da mesma etapa aparece", async () => {
     authOk();
     db({
@@ -185,16 +154,6 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
     expect(porId[ETAPA_B]?.fluxos).toEqual([]);
   });
 
-  /**
-   * ISOLAMENTO, as duas portas que existem:
-   *   - outra ORGANIZAÇÃO (a consulta é filtrada por `organization_id`);
-   *   - outra ETAPA, de outro funil da mesma organização (a ligação é o
-   *     `stage_id` do gatilho, e ele não casa com nenhuma etapa desta resposta).
-   *
-   * O pointer da outra org aponta para a MESMA etapa A de propósito: se o filtro
-   * de tenant cair, ele aparece nesta resposta e o teste reprova por conteúdo,
-   * não por status.
-   */
   it("fluxo de outra organização e fluxo armado em etapa de outro funil não aparecem", async () => {
     authOk();
     db({
@@ -219,12 +178,6 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
     expect(porId[ETAPA_B]?.fluxos).toEqual([]);
   });
 
-  /**
-   * SEM N+1: a lista de fluxos é UMA consulta por requisição, não uma por etapa.
-   * Com quatro etapas no funil, um laço por etapa faria quatro leituras — e numa
-   * tela de configuração com funil de vinte colunas isso vira vinte idas ao
-   * banco por render.
-   */
   it("custa UMA leitura de pointers para o funil inteiro", async () => {
     authOk();
     const banco = db({
@@ -252,11 +205,6 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
     expect(banco.leituras.filter((t) => t === "ai_agent_versions")).toHaveLength(1);
   });
 
-  /**
-   * As outras portas do motor que não dependem do negócio. Cada caso é um fluxo
-   * ativo, publicado e apontado para a etapa A — o que a versão anterior desta
-   * leitura listava — e que o motor NÃO dispara (ou dispara só com agente).
-   */
   it("roteiro de atendimento não aparece", async () => {
     authOk();
     db({ stages: etapas(), pointers: [pointer({ surface: "atendimento" })] });

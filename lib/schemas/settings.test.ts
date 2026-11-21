@@ -99,16 +99,6 @@ describe("tenantSchema", () => {
     if (r.success) expect("lost_reasons_extra" in r.data).toBe(false);
   });
 
-  /**
-   * ⚠️ `currency` e OBRIGATORIA de proposito, e o contrario seria pior.
-   *
-   * Com `.default("BRL")`, qualquer salvamento que omitisse o campo — um
-   * chamador novo, um payload montado a mao — PISARIA a moeda de uma
-   * organizacao mexicana em silencio, porque a action grava a linha inteira.
-   * Sao dois chamadores conhecidos (o formulario e a propria action), os dois
-   * mandam o campo, e quem esquecer falha ALTO em vez de trocar a unidade do
-   * catalogo sem avisar.
-   */
   it("exige a moeda em vez de assumir uma", () => {
     const r = tenantSchema.safeParse({
       display_name: "Acme",
@@ -238,9 +228,6 @@ describe("pipelineConfigPatchSchema — entrada do Inbox por funil (#3011)", () 
   });
 
   it("aceita desligar sem perder a etapa escolhida", () => {
-    // A tela desliga a chave e religa depois: se desligar apagasse o
-    // `stage_id`, religar obrigaria a escolher a etapa de novo (e quem
-    // desligou achando que era temporário perderia a configuração).
     const r = pipelineConfigPatchSchema.safeParse({ entrada_do_inbox: { ativa: false } });
     expect(r.success).toBe(true);
   });
@@ -256,9 +243,6 @@ describe("pipelineConfigPatchSchema — entrada do Inbox por funil (#3011)", () 
   });
 
   it("recusa `stage_id` que não tem forma de identificador", () => {
-    // Forma não é existência: quem confere se a etapa é deste funil e está
-    // aberta é a consulta (`lib/leads/nascimento-do-lead.ts`). O que o schema
-    // recusa aqui é gravar lixo que só falharia no ingest, longe de quem salvou.
     expect(
       pipelineConfigPatchSchema.safeParse({ entrada_do_inbox: { ativa: true, stage_id: "1" } })
         .success,

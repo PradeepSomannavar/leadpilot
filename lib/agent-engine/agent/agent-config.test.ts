@@ -26,11 +26,6 @@ describe('loadPublishedAgentConfig — campos de RAG', () => {
     expect(cfg?.ragSimilarityThreshold).toBe(0.8);
   });
 
-  // 0.40 e não 0.72: o limiar foi CALIBRADO com medição na migration 0097
-  // (pergunta literal 0.849, paráfrase 0.49–0.65, irrelevante 0.27). O banco
-  // moveu o default e ESTE fallback ficou para trás — e é ele que vale, porque
-  // quem corta pelo limiar é o TypeScript, não a RPC. Com 0.72, toda paráfrase
-  // era descartada e o RAG parecia quebrado funcionando.
   it('cai nos defaults calibrados (5 / 0.40) quando config é nulo ou fora da faixa', async () => {
     const cfg = await loadPublishedAgentConfig(
       poolWith({ ...baseRow, config: { rag_top_k: 999, rag_similarity_threshold: -1 } }),
@@ -116,20 +111,6 @@ describe('loadPublishedAgentConfigById', () => {
   });
 });
 
-/**
- * PÚBLICO DO AGENTE NA SELEÇÃO (#3722) — o teste que fica VERMELHO sem o
- * conserto.
- *
- * O defeito medido pelo autor da issue: dois agentes publicados no MESMO
- * número, e a seleção pegava `limit 1` na ordem de prioridade — o segundo
- * nunca era escolhido, então não havia como dar o cliente com contrato ao
- * agente de suporte e o prospect ao de vendas.
- *
- * Aqui a seleção é exercitada com o pool fingido devolvendo as DUAS linhas na
- * ordem que o SQL devolveria. Sem a escolha por público, o primeiro (vendas)
- * vence sempre e os casos "o cliente com contrato vai para o suporte" e
- * "ninguém elegível ⇒ silêncio" reprovam.
- */
 function agentRow(id: string, trigger: unknown, extra: Record<string, unknown> = {}) {
   return {
     ...baseRow,
@@ -185,24 +166,6 @@ describe('público do agente — quem atende no mesmo número (#3722)', () => {
     expect(escolha.motivo).toBe('publico_liberou');
   });
 
-/**
- * O RASTRO da decisão do público (#3722) — "quem foi considerado, e por que
- * ganhou/perdeu".
- *
- * O motivo agregado (`publico_barrou`) diz que NINGUÉM atendeu; não diz QUAL
- * candidato barrou o contato nem QUAL item do público o barrou. Medido no caso
- * da issue: com o agente de vendas (`exclude_tags: [cliente ativo]`) e o de
- * suporte (`include_tags: [cliente ativo]`) no mesmo número, o turno do cliente
- * com contrato registrava "o suporte respondeu" e nada sobre o vendedor — quem
- * fosse investigar a reclamação "o vendedor não me respondeu" não tinha, no
- * log, nem o candidato nem a regra que o barrou.
- *
- * A régua devolve o item DECLARADO no público que decidiu (o que o admin
- * digitou na tela), e a escolha publica a fila inteira com a decisão de cada
- * candidato — inclusive quem veio depois do vencedor e por isso não chegou a
- * ser avaliado. Um teste que só olhasse `escolha.config` continuaria verde com
- * o rastro vazio.
- */
   it('nomeia o candidato barrado, a regra e o item que o barrou', async () => {
     const pool = poolDaSelecao([VENDAS, SUPORTE], { tags: ['Cliente Ativo'], funis: [] });
     const escolha = await escolherAgenteDoNumero(pool, 'org1', NUMERO, CONTATO);
@@ -374,15 +337,6 @@ describe('público do agente — quem atende no mesmo número (#3722)', () => {
   });
 });
 
-/**
- * PÚBLICO POR ORIGEM — o número que prospecta E atende quem chega sozinho.
- *
- * O caso de produção que pediu a régua: o agente da prospecção está publicado
- * no número sem público nenhum (atende todo mundo, e não pode ser tocado), e um
- * agente de atendimento entra no MESMO número com prioridade maior e
- * `exclude_sources: [prospecting]`. A resposta a uma abordagem tem de cair no
- * agente da prospecção por regra, não por um classificador de IA.
- */
 describe('público por origem — prospecção e atendimento no mesmo número', () => {
   const ATENDIMENTO = agentRow('atendimento', { filters: { exclude_sources: ['prospecting'] } }, {
     priority: 20,

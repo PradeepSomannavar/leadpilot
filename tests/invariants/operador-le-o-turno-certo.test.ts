@@ -1,34 +1,3 @@
-/**
- * O OPERADOR LÊ O CHECKPOINT DO SEU TURNO — NÃO O MAIS RECENTE DO LEAD.
- *
- * ## A corrida, e por que a ordem do enqueue não a matava
- *
- * O comentário do enfileiramento declarava que enfileirar DEPOIS de o checkpoint
- * existir mata a corrida. Mata metade: a metade "ler o checkpoint anterior". A
- * outra — ler o checkpoint POSTERIOR — ficava aberta, porque a leitura era "o mais
- * recente do lead", não "o do meu turno".
- *
- * E ela é alcançável com os defaults do produto: a fila ordena por
- * `(priority, run_after)`, o job do Operador nasce com `run_after = now()` e o
- * inbound nasce com `now() + INBOUND_DEBOUNCE_MS` (8s). Uma mensagem que chega
- * enquanto o turno corrente ainda fecha é servida antes, e o Operador N acorda
- * lendo a declaração N+1 — a mesma promessa executada duas vezes, e um aviso
- * aberto duas vezes para uma promessa só.
- *
- * ## Por que o PAR de casos, e não um
- *
- * É a classe "chave presente, chave não usada": a chave viajava no payload desde o
- * primeiro dia e era usada só como campo de log. Um caso provaria que a função
- * lê algo; o par prova que **a chave muda a resposta** — duas chamadas, mesmo
- * lead, respostas diferentes. Uma implementação que ignore a chave não consegue
- * passar nos dois.
- *
- * O segundo caso mede o CALL SITE pelo handler real: função certa chamada com a
- * chave errada é o defeito que um teste de função pura não vê.
- *
- * Bloco de UUID próprio (`0be7a70d-…`): `fileParallelism: false` compartilha o
- * contêiner e o `afterAll` do arquivo vizinho apaga a organização dele inteira.
- */
 import { createClient } from "@supabase/supabase-js";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -213,9 +182,6 @@ describe("a leitura do Operador é pela chave do turno", () => {
   });
 
   it("O CALL SITE usa a chave — o handler real age sobre o turno que o originou", async () => {
-    // Função certa chamada com a chave errada é o defeito que um teste de função
-    // pura não vê. Com `operator_tool_ids` vazio o handler não chama modelo e o
-    // efeito observável é o aviso da promessa de J1.
     await createOperatorTurnHandler(fakeDeps())(jobDoOperador(J1), pool, { workerId: "t" });
 
     const { rows } = await pool.query<{ n: string }>(

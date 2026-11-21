@@ -1,19 +1,3 @@
-/**
- * O SEED DE AUTOMAÇÕES DE DEMONSTRAÇÃO RECUSA DESTINO REMOTO SEM PEDIDO EXPLÍCITO.
- *
- * `scripts/seed-automacoes-e-followups.ts` cria regras de automação e follow-up
- * ATIVOS — que agem sozinhos quando o motor roda. A primeira versão gravava onde
- * o `.env.local` apontasse, sem nem anunciar o destino, e terminava com "✅". Num
- * checkout de trabalho o `.env.local` aponta para PRODUÇÃO
- * (`scripts/lib/env-de-teste.ts`).
- *
- * A sonda roda o SCRIPT DE VERDADE num processo filho, com ambiente limpo e
- * diretório temporário (sem `.env.local` e sem `.e2e-creds.json`), e mede três
- * saídas. Nenhuma alcança a rede: a recusa vem antes de qualquer cliente, e o
- * que passa pela porta morre no `.e2e-creds.json` ausente, que é a primeira
- * coisa do `main()`. É essa segunda saída que prova que a porta ABRE — sem ela,
- * um script que recusasse tudo deixaria o primeiro caso verde.
- */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

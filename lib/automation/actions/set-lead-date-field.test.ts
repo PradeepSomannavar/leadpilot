@@ -1,24 +1,3 @@
-/**
- * A ação `set_lead_date_field` grava o DIA do atendimento no campo de data do
- * negócio — o dia do relógio da ORGANIZAÇÃO, no card do atendimento, sem tocar
- * na vaga de "um follow-up vivo por contato" (#3727).
- *
- * ─── O que este teste morde, e por que cada caso existe ────────────────────
- *
- * 1. FUSO. `2026-03-10T02:30:00Z` é 09/03 às 23h30 em Brasília. A varredura do
- *    gatilho de data compara com `diaLocal` no fuso do tenant; gravar o dia UTC
- *    (10/03) adiaria a mensagem da manutenção em um dia — e ninguém ligaria o
- *    atraso a esta linha. É o caso que a sabotagem derruba.
- * 2. ALVO. O evento `appointment.completed` não traz o negócio no contexto, e o
- *    compromisso não tem `lead_id`: sem o degrau do card aberto do contato a
- *    ação ficaria inútil justamente no gatilho da issue.
- * 3. CAMPO. Chave que não é data do NEGÓCIO (texto, ou campo de contato) é
- *    recusada ANTES da escrita: a varredura só lê `crm_leads.custom_fields`, e
- *    gravar ali onde ela não olha é a regra que existe e nunca dispara.
- * 4. A REGRA DE UM FOLLOW-UP VIVO POR CONTATO. Esta ação não inscreve ninguém
- *    em follow-up nenhum — nada aqui cria `followup_enrollments`, e é por isso
- *    que uma espera de quatro meses não ocupa a vaga única do contato.
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ActionCtx } from "@/lib/automation/types";
 
@@ -32,14 +11,6 @@ const auditoria = vi.mocked(audit);
 
 type Resposta = { data: unknown; error: { message: string } | null };
 
-/**
- * Um dublê de Supabase que só sabe o que esta ação usa: cadeia de `select`
- * (`.eq().eq().maybeSingle()`) e `rpc`.
- *
- * `entregas` é o que cada TABELA responde — a tabela é identificada no `from` e
- * o resto da cadeia devolve o mesmo objeto, como o PostgREST. `tabelasLidas`
- * existe para provar o que a ação NÃO toca (caso 4).
- */
 function adminFalso(entregas: Record<string, Resposta | (() => Resposta)>) {
   const tabelasLidas: string[] = [];
   const rpc: Array<{ nome: string; args: Record<string, unknown> }> = [];
@@ -222,9 +193,6 @@ describe("set_lead_date_field: o dia do atendimento no campo do negócio", () =>
       CONFIG,
     );
 
-    // A espera mora no CAMPO. Nenhuma tabela de follow-up é lida ou escrita, e o
-    // único rpc é o que grava o campo — sem `followup_enrollments` não há índice
-    // único a ocupar (`idx_followup_enrollments_one_live`).
     expect(fake.tabelasLidas).not.toContain("followup_enrollments");
     expect(fake.rpc.map((c) => c.nome)).toEqual(["fn_lead_anotar_campos"]);
   });

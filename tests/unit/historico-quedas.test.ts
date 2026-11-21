@@ -1,13 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A queda do número vira importação sozinha (Spec 32, itens 2 e 4).
- *
- * O banco é uma lista em memória com o que importa para o contrato: filtros
- * de organização, índice único de `evento_de_saida_id` (23505) e a regra de
- * uma `rodando` por conexão. Cada consulta é gravada, para provar que toda
- * leitura filtra `organization_id`.
- */
 type Linha = Record<string, unknown>;
 const h = vi.hoisted(() => ({
   tabelas: {} as Record<string, Linha[]>,
@@ -178,9 +170,6 @@ describe("quedasDosEventos (Spec 32, item 2)", () => {
 
 describe("abrirRecuperacoesDasQuedas (Spec 32, item 2)", () => {
   it("o número esperado é o da SAÍDA, não o que a conexão tem depois de re-pareada com outro aparelho", async () => {
-    // A tela de Conexões regrava `channel_sessions.phone_number` quando outro aparelho
-    // é pareado. Esperar esse número compararia o aparelho novo com ele mesmo, e a
-    // trava "o número mudou" nunca dispararia no caso para o qual ela existe.
     h.tabelas.event_log = quedaPadrao();
     h.tabelas.channel_sessions = [sessao(CONEXAO, { phone_number: "5511912345678" })];
     await abrirRecuperacoesDasQuedas(admin() as never, AGORA);

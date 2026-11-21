@@ -1,14 +1,3 @@
-/**
- * O diálogo "Agendar pausa" (#2388) — o que a tela converte e o que ela mostra.
- *
- * `paredeParaInstante` decide A QUE HORAS todas as conexões param: o operador
- * digita hora de parede num `datetime-local`, e ela vira instante no fuso DA
- * ORGANIZAÇÃO. O teste de horário de verão de `agenda-de-pausa-agendada` cobre
- * a lib `instanteDe`; este cobre a conversão do diálogo — trocar o `fuso` por
- * "UTC" dentro dela deixava a suíte inteira verde (medido na triagem do #2673).
- *
- * O seletor de escopo mostrava o UUID cru da conexão; quem escolhe lê o nome.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

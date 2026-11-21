@@ -1,33 +1,3 @@
-/**
- * O AVISO DE FORA DO HORÁRIO SABE QUE HOJE É FERIADO NACIONAL (#3877, pedido 3).
- *
- * ─── O defeito medido ───────────────────────────────────────────────────────
- *
- * Em 02/11/2026 (Finados, segunda-feira, feriado nacional) dois agentes
- * disseram a clientes "atendemos hoje até as 18h". A janela semanal (seg–sex,
- * 8h–18h) não distingue feriado de dia útil: quem escreve no feriado recebia o
- * MESMO recado de um dia comum, prometendo atendimento num dia em que a
- * empresa está fechada.
- *
- * O pedido 1 (contexto do turno, `feriado-nacional.ts`) já entrega o FATO ao
- * prompt. Aqui se mede o pedido 3: o TEXTO do aviso. A chave nova
- * (`filters.business_hours.notice_feriado`) é OPCIONAL — sem ela o corpo
- * enviado é o `notice` de hoje, byte a byte.
- *
- * ─── Por que data fixa e fuso explícito ─────────────────────────────────────
- *
- * A régua de feriado é `isHolidayBR` (`lib/lgpd/holidays-br.ts`) e o fuso é o
- * da organização. Um teste com `new Date()` mediria o dia em que o CI rodou —
- * verde no ano em que o feriado cai no fim de semana, vermelho no outro. Aqui
- * o relógio é parâmetro: 02/11/2026 10:00 em `America/Sao_Paulo` (Finados) e
- * 03/11/2026 20:00 (terça, fora da janela).
- *
- * ─── As réguas duras continuam valendo no feriado ───────────────────────────
- *
- * Opt-out/`is_blocked`, titular anonimizado, dedupe por período fechado e
- * pacing são medidos AQUI, no feriado: o aviso não fura nenhuma delas para
- * "avisar que é feriado".
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -73,10 +43,6 @@ interface Cenario {
   pacing?: { liberado: boolean; motivo?: string };
 }
 
-/**
- * As portas do aviso em memória: nada de banco, nada de canal. O que importa é
- * o que SAI (`enviados`) e o motivo da decisão.
- */
 function cenario(opcoes: Cenario = {}) {
   const enviados: { body: string; chave: string }[] = [];
   const portas: PortasDoAviso = {
@@ -135,11 +101,6 @@ async function dispara(entrada: {
   return { decisao, enviados: c.enviados };
 }
 
-/**
- * Compara o corpo enviado carregando o NOME da configuração: a falha diz qual
- * texto vazou (`campo: "notice_feriado"` com o corpo do `notice` dentro), em
- * vez de só dois parágrafos diferentes.
- */
 function esperaCampo(recebido: string | undefined, campo: string, esperado: string) {
   expect({ campo, corpo: recebido }).toEqual({ campo, corpo: esperado });
 }
@@ -261,9 +222,6 @@ describe("aviso de fora do horário no feriado nacional (#3877)", () => {
   });
 
   it("o fato do dia vindo do turno vence a porta: feriado decidido ⇒ o aviso sai dentro da janela", async () => {
-    // A opção "não atender em feriado nacional" ligada: o turno já adiou o job
-    // pelo feriado e passa o MESMO fato. A porta (aqui dizendo "não") não pode
-    // discordar dele — senão o turno fica adiado e o cliente sem aviso.
     const { decisao, enviados } = await dispara({
       agora: FINADOS_10H,
       texto: NOTICE,
@@ -302,11 +260,6 @@ describe("aviso de fora do horário no feriado nacional (#3877)", () => {
   });
 });
 
-/**
- * A LEITURA da chave nova em `trigger_config` (jsonb livre) e a escolha do
- * texto. A chave é OPCIONAL: ausente, vazia, de outro tipo ou só espaços vale
- * `null` — e `null` significa "o aviso de hoje", nunca frase improvisada.
- */
 describe("notice_feriado no trigger_config (#3877)", () => {
   const config = (bh: Record<string, unknown>) => ({ filters: { business_hours: bh } });
 

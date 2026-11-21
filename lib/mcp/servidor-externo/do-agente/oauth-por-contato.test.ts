@@ -1,14 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/**
- * OAuth POR CONTATO de servidor MCP externo (migration 9095), ponta a ponta,
- * contra um stub HTTP de verdade que implementa RFC 9728 (recurso protegido),
- * RFC 8414 (metadados do AS), RFC 7591 (registro dinâmico), PKCE S256,
- * RFC 7009 (revogação) e o Streamable HTTP do MCP — no padrão do stub de ERP
- * de `../externo.test.ts`.
- *
- * Cada `describe` prova um requisito verificável do documento da feature
- * (§5 e §8): o número entre colchetes é o item.
- */
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createHash } from "node:crypto";
@@ -294,10 +284,6 @@ function carga(contato: string | undefined, conversa?: string) {
   });
 }
 
-/**
- * O navegador do contato: link curto → AS (login como `usuario`) → callback.
- * `volta` troca o que chega ao callback (o servidor do endereço, o `iss`).
- */
 async function contatoAutoriza(link: string, usuario: string, volta: { servidor?: string; iss?: string } = {}) {
   const state = link.split("/").pop()!;
   const inicio = await iniciarAutorizacao(banco.cliente as never, state);
@@ -463,9 +449,6 @@ describe("fluxo ponta a ponta: A autoriza, B recebe o próprio link [§8.2, 8.3,
 
 describe("cliente público do DCR com segredo espúrio gravado (regressão, VPS 2026-11-02)", () => {
   it("o navegador preencheu o client_secret: a troca ignora o segredo e manda o client_id no corpo", async () => {
-    // Medido na VPS: o Chrome autopreencheu o campo de senha `client_secret` com a
-    // senha do CRM; o segredo foi gravado num cliente público (DCR, auth `none`),
-    // a troca foi por Basic sem `client_id` no corpo e o AS respondeu invalid_grant.
     Object.assign(banco.tabelas.ai_agent_mcp_servers![0]!, cifrar("oauth_client_secret", "senha-do-crm-autopreenchida"));
     expect(await contatoAutoriza(await pedirLink(CONTATO_A, CONVERSA_A), "alice")).toBe("autorizado");
   });

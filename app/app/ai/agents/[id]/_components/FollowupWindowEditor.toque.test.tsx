@@ -1,23 +1,3 @@
-/**
- * OS DIAS DO FOLLOW-UP SÃO ALVO DE DEDO (#3923).
- *
- * ─── O que a issue mediu ────────────────────────────────────────────────────
- *
- * No celular, os botões de dia do `FollowupWindowEditor` — "Dom", "Seg", … —
- * tinham **26px** de altura: `text-xs` (12px de texto + 16px de entrelinha) com
- * `py-1` (8px) e 2px de borda. O piso de toque da casa é **44px** (ADR-0006),
- * e o número não foi escolhido a esmo: abaixo disso o dedo acerta o dia vizinho
- * e o follow-up passa a sair em sábado.
- *
- * ─── Por que um teste de CLASSE, e o que ele NÃO prova ──────────────────────
- *
- * A altura real depende do CSS compilado; medir aquilo aqui exigiria browser. O
- * que este arquivo prende é a REGRA: o chip carrega o piso de 44px no celular
- * (`min-h-11`) e o devolve só no desktop (`lg:min-h-0`), onde quem aciona é o
- * mouse. A régua complementar — que `min-h-11` é mesmo 44px e que os primitivos
- * obedecem — mora em `tests/unit/toque-nos-primitivos.test.tsx` e no e2e de
- * toque; aqui a pergunta é só "este controle ficou de fora?".
- */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

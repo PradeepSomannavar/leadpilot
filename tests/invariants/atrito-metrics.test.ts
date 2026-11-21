@@ -2,40 +2,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_PIPELINE, GOV_SESSION, GOV_STAGE, GOV_AGENT_A, lastLine, seedGov, sql } from "./gov-helpers";
 
-/**
- * fn_atrito_metrics — a medida do PROPÓSITO (spec 17, migration 0133).
- *
- * ## Por que isto vive num invariante de banco
- *
- * O typecheck NÃO vigia nome de RPC: medido nesta sessão com um controle
- * (`s.rpc("fn_nome_que_nao_existe_xyz")` passa no `tsc --noEmit` sem uma linha
- * de erro). Então a rota compilar não prova que a função existe, muito menos
- * que ela conta certo. Um unitário com dublê provaria que a rota chama; só o
- * Postgres prova que a agregação agrega.
- *
- * ## O que se guarda aqui
- *
- * 1. **Os números.** Cada componente tem um valor DISTINTO na fixture, para que
- *    trocar dois campos de lugar reprove em vez de passar batido.
- * 2. **O isolamento.** A função é SECURITY INVOKER de propósito. Um usuário da
- *    org A pedindo `p_org` da org B tem que receber ZERO — não os dados dela.
- *    Se alguém a promover a SECURITY DEFINER "para simplificar", este teste
- *    vermelha antes de a promoção virar vazamento entre inquilinos.
- * 3. **A ausência é null.** Janela sem demanda devolve `null` nos campos que
- *    dependem de denominador, nunca `0` — zero ali afirmaria "sem atrito" onde
- *    o certo é "não medido".
- */
-
 const VIZINHA = "aeae0000-0000-4000-8000-000000000001";
 const CONTATO_BLOQ = "aeae1111-0000-4000-8000-000000000001";
 const CONTATO_VIZ = "aeae1111-0000-4000-8000-000000000002";
-/**
- * Contato PRÓPRIO, não um do seed compartilhado. Duas razões, ambas medidas:
- * `conversations` tem unique por (org, contato, sessão) e o seed já gastou o par
- * (GOV_CONTACT_1, GOV_SESSION) — reusá-lo fazia meu insert cair no `on conflict
- * do nothing` em SILÊNCIO e a FK do caso estourar depois, longe da causa. E
- * mensagem de outra suíte na mesma conversa contaminaria turnos e envios daqui.
- */
 const CONTATO_CASO = "aeae1111-0000-4000-8000-000000000003";
 const CONV = "aeae2222-0000-4000-8000-000000000001";
 const CONV_VIZ = "aeae2222-0000-4000-8000-000000000002";
@@ -253,9 +222,6 @@ describe("fn_atrito_metrics — abandono (Fase 2)", () => {
   });
 
   it("NÃO conta a conversa em que a pessoa respondeu depois da nossa fala", () => {
-    // Controle negativo: as DUAS conversas têm last_outbound_at na janela. Sem
-    // esta asserção, um predicado que contasse toda conversa com fala nossa
-    // daria 2 e o teste acima passaria por engano.
     const m = atritoComo(GOV_AGENT_A, GOV_ORG);
     expect(Number(m.cliente!.conversas_com_fala_nossa)).toBe(2);
     expect(Number(m.cliente!.abandonos)).toBeLessThan(
@@ -288,29 +254,10 @@ describe("fn_atrito_jaccard — o detector de repergunta (Fase 3)", () => {
   });
 
   it("pergunta DIFERENTE sobre o mesmo tema fica ABAIXO — falso positivo é o risco caro", () => {
-    // "horário aos sábados" × "aos domingos" mede 0.67 na calibração. Se esta
-    // asserção quebrar, o painel passa a acusar repergunta onde não houve, e
-    // alguém vai "consertar" um agente que está certo.
     expect(jac("qual o horario de funcionamento aos sabados", "qual o horario de funcionamento aos domingos"))
       .toBeLessThan(0.7);
   });
 
-  /**
-   * OS CASOS ACIMA COMPARAM CONTRA O LITERAL `0.7` ESCRITO AQUI — não contra o
-   * limiar que a função de fato aplica. Medido na triagem pós-merge: baixar o
-   * default de `p_repeticao_min` de 0.7 para 0.5 no banco e rodar este arquivo
-   * inteiro dá **20 passed, exit 0**. A calibração estava documentada em três
-   * lugares (a migration 0135, o MANIFEST e o HANDOFF) e protegida em nenhum.
-   *
-   * A "bateria de 15 pares" citada nessa documentação **não existe como
-   * artefato executável** — é prosa, e por isso não dá para recriá-la sem
-   * inventar dado. O que dá para medir são pares reais, e é disso que os três
-   * casos abaixo são feitos.
-   *
-   * Correção de fato, para o registro: o HANDOFF cita o par de sábados×domingos
-   * como `0.67`. Medido aqui, com a frase curta, ele dá **0.600**. O número da
-   * prosa não bate com a função; o que vale é o medido.
-   */
   function limiarEmVigor(): number {
     const args = lastLine(
       sql(`select pg_get_function_arguments(oid) from pg_proc where proname = 'fn_atrito_metrics';`),
@@ -325,26 +272,12 @@ describe("fn_atrito_jaccard — o detector de repergunta (Fase 3)", () => {
   });
 
   it("o falso positivo conhecido fica abaixo do limiar EM VIGOR, não de um literal", () => {
-    // 0.600 medido. É pergunta DIFERENTE sobre o mesmo tema; contá-la como
-    // repergunta levaria alguém a "consertar" um agente que está certo, e a
-    // assimetria de custo é o que justifica 0.7. Ler o limiar da função (e não
-    // escrever 0.7 aqui) é o que faz baixar o default reprovar.
     const jaccard = jac("qual o horario aos sabados", "qual o horario aos domingos");
     expect(jaccard).toBeGreaterThan(0.5); // guarda de vacuidade: o par é mesmo parecido
     expect(jaccard).toBeLessThan(limiarEmVigor());
   });
 
   it("e a repergunta de verdade continua ACIMA do limiar em vigor (guarda de vacuidade)", () => {
-    // Sem este caso, SUBIR o limiar passaria: nada seria falso positivo porque
-    // nada seria positivo, e a métrica reportaria zero repergunta para sempre.
-    //
-    // O par importa. A primeira versão deste caso usava "qual o prazo de
-    // entrega" × "qual o prazo da entrega", que mede **1.000** — com ele, subir
-    // o limiar para 0.99 continuava passando, e a guarda era inerte. Medido:
-    // previ 2 vermelhos nessa sabotagem e observei 1.
-    //
-    // Este par mede **0.750**: é repergunta de verdade (a pessoa repetiu a mesma
-    // pergunta trocando uma palavra) e fica na faixa que o limiar pode invadir.
     expect(jac("voces parcelam a compra", "voces parcelam essa compra")).toBeGreaterThanOrEqual(
       limiarEmVigor(),
     );
@@ -360,10 +293,6 @@ describe("fn_atrito_jaccard — o detector de repergunta (Fase 3)", () => {
   });
 
   it("a limitação declarada é REAL: reformulação com outro vocabulário escapa", () => {
-    // Isto NÃO é um defeito escondido — é o limite medido da camada lexical, e
-    // está escrito no cabeçalho da 0135 e na nota que a tela exibe. O teste
-    // existe para que ninguém "conserte" o número baixando o limiar sem antes
-    // recalibrar os falsos positivos.
     expect(jac("qual o prazo de entrega", "quanto tempo demora pra chegar")).toBeLessThan(0.7);
   });
 });

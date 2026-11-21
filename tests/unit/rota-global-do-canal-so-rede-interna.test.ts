@@ -1,21 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A rota GLOBAL do webhook do canal (sem token) só atende a rede interna.
- *
- * O WAHA da stack chama `http://app:3000` pela rede do Docker; tudo que vem de
- * fora atravessa um proxy de borda (Caddy, Traefik, Nginx Proxy Manager, túnel)
- * e deve usar a rota por token. A regra mora na aplicação para valer igual em
- * qualquer modo de instalação.
- *
- * Os cabeçalhos dos casos "interna" e "Traefik" são os MEDIDOS em
- * `webhook_events_log` de uma instalação real (08/10/2026; o endereço público
- * foi trocado por um de exemplo): 82 entregas da rota global, todas com
- * `x-forwarded-for: 10.0.4.x` e `x-forwarded-proto: http` — que o próprio Next
- * preenche —, e 5 da rota por token via Traefik, com `x-real-ip`,
- * `x-forwarded-server` e `https`.
- */
-
 let clientesCriados = 0;
 const arquivados: Record<string, unknown>[] = [];
 

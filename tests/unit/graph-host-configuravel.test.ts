@@ -1,42 +1,9 @@
 // @vitest-environment node
-/**
- * O HOST DA GRAPH É CONFIGURÁVEL — E NADA VAZA PARA `graph.facebook.com` (#817).
- *
- * ─── O que este arquivo mede que o irmão não mede ────────────────────────────
- *
- * `tests/unit/host-da-graph-e-um-knob.test.ts` sobe um receptor REAL em
- * `127.0.0.1` e prova que a requisição CHEGA nele. Falta a asserção negativa, e
- * ela é a que fecha o defeito da issue: com a base apontada para um host FALSO,
- * **nenhuma** chamada pode sair para `graph.facebook.com`. Sem isso, um ponto
- * esquecido — os oito do levantamento eram oito arquivos — passaria verde no
- * receptor e continuaria falando com a Meta em produção.
- *
- * Aqui o `fetch` é substituído por um gravador: ele guarda a URL de cada
- * chamada e responde o mínimo que cada caminho consome. A prova é sobre a LISTA
- * de URLs, não sobre a resposta — é o único jeito de afirmar ausência.
- *
- * ─── Os dois lados da régua ─────────────────────────────────────────────────
- *
- * 1. Com `META_GRAPH_BASE_URL` (e `META_ADS_GRAPH_BASE_URL`) apontando para um
- *    host de mentira, TODA chamada — validação de credencial, `send` do adapter,
- *    conversão e insights de anúncio — vai para o host falso.
- * 2. SEM configuração, tudo sai idêntico ao de antes: `https://graph.facebook.com`
- *    com a versão da instalação. Quem não configurou nada não percebe mudança.
- *
- * A catraca do fim é o que impede este arquivo de envelhecer: qualquer literal
- * de URL da Graph fora dos dois módulos de base reprova a suíte, inclusive em
- * `scripts/` — que é onde o último tinha ficado.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A credencial da sessão, resolvida pelo mesmo caminho do dublê do arquivo irmão:
- * sem ela o `send` LANÇA `meta_not_configured` antes de qualquer rede, e o teste
- * mediria um caminho que ele mesmo desligou.
- */
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (tabela: string) => {
@@ -108,11 +75,6 @@ afterEach(() => {
   vi.resetModules();
 });
 
-/**
- * Nenhuma chamada pode SAIR para o host real: é a asserção que a issue pede.
- * Compara o host de cada URL gravada, e não um trecho do texto — o que se mede
- * é o destino da requisição.
- */
 function assertNadaVazou(): void {
   expect(chamadas.length).toBeGreaterThan(0);
   expect(chamadas.filter((u) => new URL(u).hostname === "graph.facebook.com")).toEqual([]);
@@ -208,11 +170,6 @@ describe("sem configuração, o comportamento é o de antes — a régua", () =>
 });
 
 describe("CATRACA: o literal só existe nos dois módulos de base", () => {
-  /**
-   * O padrão exige o host DENTRO de string de URL (`"https://…`, `'https://…`,
-   * `` `https://… ``). Comentário que cita o domínio não entra — a doutrina fala
-   * dele em prosa, e prosa não é chamada de rede.
-   */
   const LITERAL = /["'`]https:\/\/graph\.facebook\.com/;
   const PERMITIDOS = new Set([
     "lib/channels/meta/graph-base.ts",

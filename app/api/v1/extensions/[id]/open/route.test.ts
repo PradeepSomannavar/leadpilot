@@ -7,24 +7,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 
 import { POST } from "./route";
 
-/**
- * O DESTINO DO CLIQUE SAI DA CAPACIDADE PEDIDA — não de um literal.
- *
- * ─── O defeito, medido em tela ──────────────────────────────────────────────
- *
- * Esta rota devolvia `{ href: "/app/tasks" }` escrito no código. Com o schema do pedido ainda
- * preso em `tasks.open`, o furo ficava escondido atrás de uma recusa: o botão não abria NADA.
- * Consertado o schema, o furo apareceu inteiro — o clique em `inbox.open` navegava para
- * `/app/tasks`. Seis portas viravam seis botões que abrem Tarefas, que é o contrário do que o
- * perfil v2 promete.
- *
- * ─── Por que este arquivo, e não só o do vocabulário ────────────────────────
- *
- * `tests/unit/caminho-da-porta-aceita-o-vocabulario-inteiro.test.ts` prova que cada capacidade
- * é ACEITA em cada ponto. Aceitar não é resolver: a rota aceitava as seis e respondia uma. A
- * diferença só aparece em quem responde o HTTP, e é o que este arquivo exercita.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/extensions/service", () => ({ loadExtensionGuide: vi.fn() }));

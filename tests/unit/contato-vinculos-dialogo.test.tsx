@@ -1,18 +1,3 @@
-/**
- * O DIÁLOGO "EXCLUIR CONTATO?" AVISA ANTES DO CLIQUE (issue #1925).
- *
- * O #1949 fez o 409 nomear o vínculo, mas só DEPOIS que a pessoa tentava: a
- * janela de confirmação prometia uma exclusão irreversível sem dizer que a
- * Agenda ia barrar. Esta suíte cobre as duas metades que faltaram:
- *
- *  1. a pré-checagem (`GET /api/v1/contacts/[id]/vinculos`) devolve a MESMA
- *     contagem da exclusão, escopada pela organização de quem chama — o
- *     compromisso de outra organização não aparece nem como 0 para ficha
- *     alheia (404);
- *  2. o diálogo mostra a frase nomeando o vínculo, com o link para a Agenda,
- *     e continua sem aviso nenhum quando não há vínculo — caso em que a
- *     exclusão segue e sai.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextRequest } from "next/server";
@@ -89,12 +74,6 @@ const estado = vi.hoisted(() => ({
   agenda: [] as Array<Record<string, string>>,
 }));
 
-/**
- * Dublê do supabase: `contacts` responde o 404/200 da pré-checagem e
- * `calendar_appointments` aplica os `.eq()` recebidos antes de contar — é
- * exatamente o filtro `organization_id` que a rota real envia e que a prova de
- * "outra organização não enxerga" precisa exercitar.
- */
 function supabaseFalso() {
   const cadeiaDeContagem = () => {
     const filtros: Array<[string, unknown]> = [];
@@ -240,9 +219,6 @@ describe("diálogo 'Excluir contato?' — o aviso antes do clique", () => {
 
     await abrirExclusao();
 
-    // O diálogo continua dizendo o que a ação faz — ele é confirmação, não
-    // aviso. Esperar o título é o que separa "ainda não chegou a prévia" de
-    // "não havia vínculo para avisar".
     expect(await screen.findByText("Delete contact?")).toBeInTheDocument();
     expect(screen.queryByText(/This contact has/i)).toBeNull();
     expect(screen.getByText(/and the associated conversation, if any/i)).toBeInTheDocument();

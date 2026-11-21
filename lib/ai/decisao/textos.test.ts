@@ -1,11 +1,3 @@
-/**
- * O QUE O JEV DIZ A QUEM OPERA — em espanhol também, e sem jargão.
- *
- * As frases chegam à tela por `t(variável)` (Execuções) ou são traduzidas no
- * insert (Central), e o guarda de tela só enxerga `t("literal")`: sem este
- * arquivo, frase nova sai em português numa instalação em espanhol sem gate
- * nenhum reclamar.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -65,12 +57,6 @@ describe("textos do Jev para quem opera", () => {
     expect(JEV_FALHOU_AO_LADO).not.toMatch(/atendimento/i);
   });
 
-  /**
-   * O aviso de exclusão sai das tarefas que a chave serve agora (o "Usada em"),
-   * e não só da chave: com o clima pausado, ele afirmava que "o clima deixa de
-   * ser medido" — efeito que já valia — e dizia "O Jev usa esta chave" com o
-   * "Usada em" vazio.
-   */
   describe("o aviso ao excluir a chave do Jev", () => {
     const CLIMA = TAREFA_DO_CLIMA.rotulo;
     const ROTEADOR = TAREFA_DO_ROTEADOR.rotulo;

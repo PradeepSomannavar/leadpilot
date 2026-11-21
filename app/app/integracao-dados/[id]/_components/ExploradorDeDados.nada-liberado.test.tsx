@@ -1,8 +1,3 @@
-/**
- * Conexão em "só o que eu marcar" nasce com nada liberado, e o catálogo chega
- * vazio. Dizer "Este banco não tem tabelas visíveis." logo abaixo do painel que
- * lista as tabelas do banco contradizia a tela (prova pela tela do #2635).
- */
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 

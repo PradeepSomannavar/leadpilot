@@ -10,14 +10,6 @@ import { AGENT_TOOL_DEFS, buildOpeningMessage } from "@/lib/agent-engine/agent/i
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 
-/**
- * Quando uma capacidade sai do Conversador (spec 16, passo 6 — a cura).
- *
- * O gate de vazamento é rede: barra na saída e ensina. A cura é o Conversador
- * nunca ter visto o vocabulário — o modelo não repete o nome de uma ferramenta
- * que não está no contexto dele. O sinal de sucesso do passo é o vazamento
- * medido em 30% ir a zero **por ausência, não por filtro**.
- */
 describe("entrega de capacidade ao Operador", () => {
   it("papel DESLIGADO: nada sai — é o comportamento de todo self-hoster hoje", () => {
     // `operator_enabled` nasce false. Se o corte acontecesse mesmo desligado,
@@ -31,10 +23,6 @@ describe("entrega de capacidade ao Operador", () => {
   });
 
   it("papel LIGADO mas SEM o equivalente marcado: nada sai — a regra que impede o buraco", () => {
-    // Este é o caso que justifica o módulo inteiro. Ligar o Operador e esquecer
-    // de marcar `crm_move_lead_stage` tiraria o avanço do funil do Conversador
-    // sem dar a ninguém — e o funil pararia de andar em silêncio, que é o modo
-    // de falha que este épico existe para combater.
     expect(
       capacidadesEntreguesAoOperador({ operadorLigado: true, ferramentasDoOperador: [] }),
     ).toEqual([]);
@@ -85,10 +73,6 @@ describe("entrega de capacidade ao Operador", () => {
     );
 
     it("request_human_handoff fica — e não é por falta de equivalente", () => {
-      // Ela EXISTE no catálogo, mas está bloqueada na ponte (a variante do
-      // catálogo não silencia o harness). E passar a conversa para uma pessoa é
-      // decisão sobre a CONVERSA, com efeito imediato: adiá-la ao turno seguinte
-      // deixaria o assistente respondendo depois de o lead pedir um humano.
       expect(TOOL_CATALOG.map((t) => t.name)).toContain("crm_request_human_handoff");
       expect(Object.keys(EQUIVALENTE_NO_OPERADOR)).not.toContain("request_human_handoff");
     });
@@ -139,10 +123,6 @@ describe("entrega de capacidade ao Operador", () => {
     }
 
     it("com a capacidade entregue, o prompt não cita mais a ferramenta", () => {
-      // O ponto do passo 6. Remover a ferramenta e MANTER a instrução seria o
-      // pior dos dois mundos: o modelo tentaria chamar o que não existe, e o
-      // nome continuaria no contexto — que é por onde o vazamento voltou quando
-      // limparam só a descrição.
       expect(abertura(["update_lead_state"])).not.toContain("update_lead_state");
     });
 
@@ -221,9 +201,6 @@ describe("entrega de capacidade ao Operador", () => {
     });
 
     it("o toolset que sobra é EXATAMENTE o que foi medido em 10%", () => {
-      // O laço que fecha código e medição: a configuração C da re-medição tirou
-      // estas sete e mediu 1/10. Se a lista mudar sem nova medição, este caso
-      // vermelha e força re-medir em vez de presumir.
       const saem = catalogoEntregueAoOperador({
         operadorLigado: true,
         ferramentasDoOperador: CAPACIDADES_DE_OPERACAO,

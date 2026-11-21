@@ -1,16 +1,3 @@
-/**
- * #4363 — A TROCA AUTOMÁTICA DO ROTEADOR CHEGA AO AGENTE QUE RECEBE A CONVERSA.
- *
- * O defeito medido: com sticky, o cliente responde algo da intenção de outro
- * membro e a mensagem já é atendida pelo agente 2; nada no contexto dele diz que
- * a conversa foi HERDADA, então ele responde como se o atendimento começasse
- * ali (e a regra que o membro escreveu no prompt do agente 1 nunca é usada).
- *
- * Os casos abaixo cobrem as três pontas do conserto: o texto do aviso (de quem,
- * e em que idioma), a ausência dele quando NÃO houve troca (controle positivo
- * contra vacuidade) e o caminho até o prompt — porque um bloco que ninguém
- * repassa ao ritual não chega ao modelo.
- */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -78,12 +65,6 @@ describe('o aviso chega ao prompt do turno', () => {
   });
 });
 
-/**
- * A última ponta do caminho: o turno inbound precisa CALCULAR o bloco a partir
- * da resolução e REPASSÁ-LO ao `buildOpening` — sem isso, o texto existe, os
- * testes de texto passam, e o modelo nunca o vê. Mesma régua do
- * `o-agente-recebe-o-anuncio-do-contato` para o bloco de origem.
- */
 describe('o turno inbound repassa o bloco ao buildOpening', () => {
   const fonte = readFileSync(join(__dirname, 'inbound-turn.ts'), 'utf8');
 

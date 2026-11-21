@@ -1,26 +1,3 @@
-/**
- * O INSTRUMENTO do diagnóstico #2992 — parser, agregação, guarda de vacuidade e
- * a cerca de somente-leitura.
- *
- * ## Por que este arquivo NÃO testa as três categorias
- *
- * A régua que separa derivada limpa de ambígua e de legítima mora no SQL
- * (`supabase/diagnostico/demandas-derivadas-de-arquivada.sql`), e quem a mede é
- * o banco de teste — `tests/invariants/demandas-derivadas-de-arquivada.test.ts`,
- * rodando o arquivo de verdade sobre uma instalação semeada com um caso de cada.
- * Reescrever a régua aqui em TypeScript mediria a MINHA cópia: ela continuaria
- * verde com o SQL sabotado, que é o modo mais comum de um teste de régua virar
- * decoração. O que este arquivo mede é o que o SQL não pode prometer sozinho:
- *
- *  1. `conferirColunas` — sem ela, "0 demandas" e "a consulta devolveu outra
- *     coisa" imprimiriam a mesma tela. Zero só vale com a forma certa.
- *  2. `conferirSomenteLeitura` — nenhum verbo de escrita fora de comentário no
- *     termo que o script executa. É o que sustenta a promessa da issue de
- *     preservar as linhas quando o .sql for editado no futuro.
- *  3. `lerLinhas` — categoria fora das três LANÇA em vez de entrar na conta.
- *  4. `resumir`/`formatarTsv` — a contagem por categoria e por organização, que
- *     é o produto que a issue pede ("quantas por instalação").
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -172,9 +149,6 @@ describe("a cerca de somente-leitura: o termo executado não escreve", () => {
   });
 
   it("a consulta da casa trata o texto que o arquivamento escreve sozinho", () => {
-    // `fn_service_status` grava este próximo passo ao arquivar. Se o SQL o
-    // tomar por sinal de gente, todo resíduo arquivado vira "legítima" e o
-    // diagnóstico passa a recomendar zero saneamento por construção.
     const { sql } = lerConsultaDeArquivo(CONSULTA);
     expect(sql).toContain("Revisar atendimento e registrar o desfecho da demanda");
   });

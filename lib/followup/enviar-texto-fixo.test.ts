@@ -1,10 +1,3 @@
-/**
- * R1 — o envio INLINE de texto fixo do follow-up (`enviarTextoFixoPendente`, o
- * atalho "sem cron e sem agent-worker") BYPASSA `executarTurnoDoAgente`, então
- * precisa do gate de elegibilidade por conta própria. Sem isto, um fluxo de
- * follow-up com nó de texto fixo mandaria mensagem para uma conversa que o gate
- * `allowlist` barra.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sendMessageHandler = vi.fn(async (..._a: unknown[]) => ({ id: "msg-1",status:"sent" }));
@@ -44,12 +37,6 @@ const ledgerInserts: Record<string, unknown>[] = [];
 const filtrosRunAfter: { op: string; col: string; v: string }[] = [];
 const settleCalls: Record<string, unknown>[] = [];
 
-/**
- * Configuração por trás do stub `admin()` — as leituras que o atalho faz para
- * decidir se pode enviar. O padrão é "tudo aberto" (janela 0h–24h, sem faixa
- * publicada) para que os casos que não falam de horário continuem medindo só o
- * que vieram medir; os casos de janela mudam ESTE objeto.
- */
 const CONFIG = {
   /** `null` = a conversa não tem canal — não há janela do canal a consultar. */
   sessao: "sess-1" as string | null,
@@ -78,11 +65,6 @@ const CONFIG = {
   ultimoInbound: null as string | null,
   /** #2877 — `org_guardrail_layers.restricao_comercial`; `"falha"` = a leitura estoura. */
   camadaComercial: false as boolean | "falha",
-  /**
-   * #3974 — a opção por fluxo "enviar mesmo com a conversa atribuída": o flag
-   * gravado no pointer e o estado do comando (contato + conversas). O padrão é
-   * `ligada: false`, que é o caminho de quem não usa a opção.
-   */
   opcaoComDono: {
     ligada: false,
     contato: null as Record<string, unknown> | null,
@@ -134,9 +116,6 @@ function admin(revogado = false, falhaDeLeitura: Error | null = null) {
       eq: () => chain,
       lte: (col: string, v: string) => (filtrosRunAfter.push({ op: "lte", col, v }), chain),
       lt: (col: string, v: string) => (filtrosRunAfter.push({ op: "lt", col, v }), chain),
-      // `lerEstadoDoPacing` conta as linhas do dia com `.gte("sent_at", …)`.
-      // Sem este método o freio de ritmo estourava TypeError e o job caía no
-      // catch do drain — foi o que quebrou sete casos deste arquivo.
       gte: () => chain,
       in: () => chain,
       single: () => Promise.resolve({data:table==="send_ledger"?{id:"ledger-1"}:{settings:{}},error:null}),
@@ -261,9 +240,6 @@ it("falha que não é suspensão NÃO grava turn_discarded", async () => {
   expect(statusUpdates.some((s) => s.startsWith("descartado"))).toBe(false);
 });
 
-// O banco grava run_after em µs; o JS lê o relógio em ms. Job gravado com
-// run_after=now() há menos de 1 ms (ex.: ...00.000500Z com o JS em ...00.000Z)
-// está vencido, e o filtro não pode escondê-lo: o corte é o FIM do ms corrente.
 it("filtro de vencimento cobre o milissegundo corrente inteiro (run_after em µs)", async () => {
   vi.useFakeTimers({ now: new Date("2026-09-26T10:04:46.558Z"), toFake: ["Date"] });
   try {
@@ -296,16 +272,6 @@ it("falha ao consultar revogação não inventa fato nem settle", async () => {
   expect(statusUpdates).toEqual(["running"]);
 });
 
-/**
- * #2658 — o atalho inline era o ÚNICO caminho de envio do follow-up que não
- * consultava nenhuma régua de horário. Um fluxo com espera fixa + texto fixo
- * inscrito às 13h tocava às 03h: a janela de disparo do canal (8h–18h) e a
- * faixa do agente (seg–sex, 8h–18h) estavam configuradas, e as DUAS eram
- * ignoradas — nenhum `action_deferred` gravado.
- *
- * As âncoras são fixas e o fuso da org (America/Sao_Paulo) difere de UTC, então
- * a asserção de horário não é identidade: 04:00Z é 01:00 local.
- */
 describe("enviarTextoFixoPendente · janela de disparo (#2658)", () => {
   const FAIXA_SEG_A_SEX = { send_window: { start: "08:00", end: "18:00", weekdays: [1, 2, 3, 4, 5] } };
 
@@ -376,9 +342,6 @@ describe("enviarTextoFixoPendente · janela de disparo (#2658)", () => {
   it("canal aberto mas SÁBADO (faixa seg–sex) → adia para segunda, motivo da faixa", async () => {
     configurarJanelaReal();
     decidir.mockResolvedValue({ permite: true, motivo: "autorizado" });
-    // 2026-10-10 é sábado; 13:00Z = 10:00 local — dentro da janela do canal,
-    // fora da faixa do agente. A próxima abertura da faixa é segunda 08:00
-    // local = 2026-10-12T11:00Z.
     const enviados = await comRelogoEm("2026-10-10T13:00:00Z", () => enviarTextoFixoPendente(admin()));
 
     expect(enviados).toBe(0);
@@ -416,19 +379,6 @@ describe("enviarTextoFixoPendente · janela de disparo (#2658)", () => {
   });
 });
 
-/**
- * O FREIO ANTI-BAN DO TEXTO FIXO.
- *
- * O atalho inline chama `sendMessageHandler` direto e, com isso, passa por fora
- * da cadeia `before_send` — onde mora `decidePacing`. O passo de IA tinha
- * espaçamento, jitter, warm-up e teto diário; o de texto fixo não tinha nenhum
- * dos quatro, e os envios dele nem entravam no `pacing_ledger` — então o agente
- * do próprio CRM seguia achando o número folgado.
- *
- * A janela de horário fica ABERTA nestes casos (canal 0h–24h, sem faixa) de
- * propósito: o que está sob medição aqui é o ritmo, e um veto de janela
- * esconderia o resultado.
- */
 describe("enviarTextoFixoPendente · ritmo do canal", () => {
   it("envio há 200 ms: adia por pacing_throttle, não manda e não gasta tentativa", async () => {
     decidir.mockResolvedValue({ permite: true, motivo: "autorizado" });
@@ -513,20 +463,6 @@ describe("enviarTextoFixoPendente · ritmo do canal", () => {
   });
 });
 
-/**
- * #2734 — o passo de texto fixo com MÍDIA, no atalho inline. Este é um dos dois
- * caminhos que mandam o texto fixo do follow-up (o outro é `runFlowDrivenTurn`,
- * em `tests/unit/fluxo-envia-modelo-aprovado.test.ts`), e a mídia tem de valer
- * nos dois: sair como imagem com o texto de legenda, ser recusada quando não é
- * imagem nem PDF e, em canal com janela de 24 h fechada, não sair — nem a mídia,
- * nem o texto sozinho. A recusa VOLTA para o enrollment como `skipped`, como no
- * worker; fechar só o job deixava o nó em recheck até o dead-man.
- *
- * Sabotagem prevista: apagar o bloco `if (midia) { recusaDeMidiaForaDaJanela … }`
- * de `enviar-texto-fixo.ts` deixa vermelho o caso da janela fechada (o envio sai);
- * apagar o `completeTurnForEnrollment` das recusas deixa vermelhos os dois casos
- * de recusa.
- */
 describe("enviarTextoFixoPendente · mídia com legenda (#2734)", () => {
   const HORA = 3_600_000;
   // Um canal que só aceita mensagem livre dentro da janela de 24 h, pela CAPACIDADE, não pelo nome.
@@ -535,16 +471,6 @@ describe("enviarTextoFixoPendente · mídia com legenda (#2734)", () => {
     (JOB.payload as Record<string, unknown>).fixed_media_url = url;
   };
 
-  /**
-   * O CRUZAMENTO QUE O MERGE CRIOU, e que nenhum dos dois lados media sozinho.
-   *
-   * A mídia (#2734) e o freio de ritmo entraram pelo mesmo caminho e no mesmo
-   * `sendWithLedger`: o freio fica ANTES dele e a contagem DEPOIS, então a
-   * imagem tem de obedecer ao espaçamento e ao teto como o texto obedece, e
-   * tem de gastar a cota do número como qualquer outra mensagem. Sem estes
-   * dois casos, um envio de mídia poderia escapar do freio numa refatoração e
-   * nada ficaria vermelho.
-   */
   it("imagem fora do espaçamento: NÃO sai, adia por pacing_throttle e não conta no ledger", async () => {
     decidir.mockResolvedValue({ permite: true, motivo: "autorizado" });
     comMidia("https://cdn.exemplo.com/oferta.png");

@@ -1,13 +1,3 @@
-/**
- * O número que a tela mostra tem de ser o MESMO que trava a exclusão.
- *
- * Antes esta régua contava só a versão PUBLICADA de agente não arquivado — e o
- * operador via "Em uso por 0" numa credencial que o banco recusava excluir, por
- * causa das versões em rascunho e superseded que a FK `ON DELETE RESTRICT`
- * também enxerga. Contar publicadas responde "quantos agentes usam de verdade";
- * a pergunta do botão de excluir é "o banco me deixa apagar isto", e a resposta
- * é o total de `ai_agent_versions` que apontam para a credencial.
- */
 import { describe, expect, it } from "vitest";
 import { contarUsoQueBloqueia, versoesQueBloqueiam, type VersaoVinculada } from "./uso";
 

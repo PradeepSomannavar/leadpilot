@@ -1,16 +1,3 @@
-/**
- * #2658 — as DUAS réguas de horário do follow-up, no atalho inline.
- *
- * `decidirAdiamentoPorJanela` é a régua pura que `enviarTextoFixoPendente`
- * passou a consultar: a janela de DISPARO do canal (`channel_knobs`, a tela de
- * Proteção de envio) e a faixa PRÓPRIA do agente
- * (`ai_agent_versions.followup.send_window`). Aqui se mede a decisão; a
- * ligação no atalho (não envia, adia e registra o motivo) é medida em
- * `enviar-texto-fixo.test.ts`.
- *
- * As âncoras são FIXAS e o fuso da organização (America/Sao_Paulo) difere do
- * UTC, então nenhuma asserção de horário é identidade: 04:00Z é 01:00 local.
- */
 import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -101,10 +88,6 @@ describe("decidirAdiamentoPorJanela", () => {
   });
 
   it("sexta 19h → UM adiamento só, até segunda 8h; na reentrada, envia (não adia de novo)", async () => {
-    // Regressão do adiamento duplo: o canal abre sábado 08:00 e a faixa só
-    // segunda. Com as réguas avaliadas uma de cada vez, o job ia a sábado e lá
-    // era adiado DE NOVO com a mesma chave de `action_deferred` — o 23505 é
-    // engolido, a prova de vida não avança e o dead-man mata a inscrição.
     const adiamento = await decidir(entradas(), "2026-10-09T22:00:00Z");
     expect(adiamento).toEqual({
       until: new Date("2026-10-12T11:00:00Z"),
@@ -129,12 +112,6 @@ describe("decidirAdiamentoPorJanela", () => {
   });
 
   it("a faixa é lida no fuso da ORGANIZAÇÃO, não no do knob do canal", async () => {
-    // Org em São Paulo (21:00Z = 18:00 local, já FORA da faixa 8h–18h), canal
-    // com knob de fuso em Nova York (17:00 de lá, ainda DENTRO das 8h–18h de
-    // lá). Se a faixa herdasse o fuso do canal, este caso mandaria enviar às
-    // 18h de Brasília — que é exatamente o defeito da issue. A faixa reabre
-    // 08:00 de Brasília de sexta (11:00Z), mas aí são 07:00 em Nova York e o
-    // canal ainda está fechado: as duas só concordam às 08:00 de lá (12:00Z).
     const tabelas = entradas({
       channel_knobs: { ...KNOBS_8_A_18, timezone: "America/New_York" },
     });
@@ -154,10 +131,6 @@ describe("decidirAdiamentoPorJanela", () => {
     const semKnobs = entradas({ channel_knobs: null, ai_agent_versions: { followup: null } });
     // 10:00 local: dentro do padrão 7h–22h, e sem faixa → pode enviar.
     expect(await decidir(semKnobs, "2026-10-08T13:00:00Z")).toBeNull();
-    // 01:00 local: fora do padrão → adia para as 7h de hoje (10:00Z). Quem
-    // nunca abriu a tela de Proteção de envio continua protegido. Sem linha em
-    // `channel_knobs` valem os defaults do pacing, inclusive o jitter anti-ban
-    // de até 800 ms — por isso a faixa, e não o instante exato.
     const adiamento = await decidir(semKnobs, "2026-10-08T04:00:00Z");
     expect(adiamento?.reason).toBe("outside_window");
     expect(adiamento!.until.getTime()).toBeGreaterThanOrEqual(Date.parse("2026-10-08T10:00:00Z"));

@@ -1,39 +1,3 @@
-/**
- * A AgendaInterativa monta o mapa dos horários livres NO FUSO DA ORGANIZAÇÃO
- * (issue #1362 — o item que a revisão de 28/09 apontou).
- *
- * ─── O defeito ────────────────────────────────────────────────────────────
- *
- * `components/agenda/GradeDaAgenda.tsx` já desenhava no fuso da org, mas quem
- * CONSTRÓI o mapa de slots é a `AgendaInterativa`
- * (`components/agenda/AgendaInterativa.tsx:115-122`), e ali as duas chaves
- * saíam do relógio do NAVEGADOR: `format(d, "yyyy-MM-dd")` e `format(d, "HH:mm")`.
- *
- * Com um slot publicado às `13:00Z` numa org em `America/Sao_Paulo`, o bloco
- * caía na linha certa das 10:00 (a grade calcula sozinha, com `fuso`), mas o
- * rótulo do slot dizia `09:00` em `America/New_York` — a MESMA tela
- * anunciando duas horas para o mesmo compromisso. A discordância só trocou
- * de lado.
- *
- * A prova precisa do rótulo, não da posição: `horarioNaCelula` devolve o
- * objeto do mapa com o `rotulo` que ele mesmo carrega, então é ali que o fuso
- * errado chega no `aria-label` do bloco.
- *
- * ─── A prova ──────────────────────────────────────────────────────────────
- *
- * 1. O slot é um instante FIXO (`2026-09-16T13:00:00Z`), para a asserção não
- *    virar loteria.
- * 2. Com org em `America/Sao_Paulo` (UTC-3), a parede é 10:00 — e é o que o
- *    `aria-label` tem que dizer, sob QUALQUER fuso de navegador.
- * 3. A asserção de DESIGUALDADE contra o relógio do ambiente é o que faz o
- *    teste reprovar com o defeito de volta: se o mapa voltasse a ler o
- *    navegador, o rótulo seria o do ambiente e a igualdade com 10:00 morreria
- *    onde os dois fusos diferem.
- *
- * Quando o fuso do ambiente for o mesmo da org, a conversão é a IDENTIDADE e
- * o item 3 é pulado com um `expect` explícito — o teste não pode escolher
- * fuso à toa, senão reprova o código certo.
- */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -56,12 +20,6 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
   }),
 }));
 
-// O quadro por profissional (#4186) pergunta os horários de cada linha por um
-// hook próprio, chamado em toda renderização da `AgendaInterativa` (hook não
-// pode ser condicional). Ele usa `useQueries`, que exige um QueryClient — e
-// este arquivo monta o componente sem provedor, pelo mesmo motivo que já
-// substitui `useHorariosLivres` acima. Aqui a visão é "dia": o quadro não é
-// desenhado e o hook não devolve nada.
 vi.mock("@/hooks/agenda/useHorariosLivresPorPessoa", () => ({
   useHorariosLivresPorPessoa: () => ({}),
 }));

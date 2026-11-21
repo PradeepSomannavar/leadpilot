@@ -1,17 +1,3 @@
-/**
- * AS TELAS DA INSTALAÇÃO EM `/app` LEVAM AO CÓDIGO ANTES DE ABRIR (#3200).
- *
- * As ações de Extensões, do Servidor MCP externo e da Atualização do sistema
- * usam a régua ESTRITA (`regraPlatformAdmin` / `requirePlatformAdminEscrita` →
- * `mfaEmDividaEstrita`): só o código provado nesta
- * sessão vale. A casca de `/app` usa a branda, que aceita o dispositivo
- * confiável. Sem uma checagem na própria página, o dono da instalação (admin da
- * própria empresa) que entrou pelo dispositivo confiável abria a tela e recebia
- * `mfa_required` em toda ação — e entrar de novo não pedia o código.
- *
- * Executa as páginas com o `lib/auth/server` REAL (só a identidade é fixada);
- * o que varia é o que o Supabase responde sobre fatores, sessão e confiança.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createClient } from "@/lib/supabase/server";
@@ -74,10 +60,6 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/extensions/ExtensionsManager", () => ({ ExtensionsManager: () => null }));
 vi.mock("@/app/app/settings/atualizacao/_components/UpdatePanel", () => ({ UpdatePanel: () => null }));
 
-/**
- * A sessão do dono com fator cadastrado. `aal1` + `confiada` = entrou pelo
- * dispositivo confiável: `fn_session_mfa_proven` diz que sim, o token diz `aal1`.
- */
 function sessao(nivel: "aal1" | "aal2", confiada = true) {
   vi.mocked(createClient).mockResolvedValue({
     rpc: async () => ({ data: confiada, error: null }),

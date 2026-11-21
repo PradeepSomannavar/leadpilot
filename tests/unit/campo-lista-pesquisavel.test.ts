@@ -1,18 +1,3 @@
-/**
- * O CAMPO DE LISTA PESQUISÁVEL (#2521) — o tipo, a régua, a busca e a importação.
- *
- * O defeito que estes casos trancam: `text` aceita `Gramado`, `gramado` e
- * `GRAMADO` como três valores, e o filtro/relatório de "quantos negócios para
- * Maceió?" soma seis grafias. O tipo novo existe para gravar SEMPRE o valor
- * canônico da opção, recusar o que não está na lista (salvo `allow_new`) e
- * permitir carregar a base em lote.
- *
- * Os quatro critérios de sucesso da issue, um bloco cada:
- *   (a) grava/le o valor padronizado (definição round-trip + canonicalização);
- *   (b) valor fora da lista é RECUSADO (política escolhida; `allow_new` abre);
- *   (c) a busca por prefixo acha a opção certa (sem caixa/acento/espaço);
- *   (d) a importação cria as opções em lote SEM duplicar.
- */
 import { describe, expect, it } from "vitest";
 
 import { camposDoFunil } from "@/lib/leads/campos-do-funil";
@@ -201,16 +186,6 @@ describe("normalização (base de tudo)", () => {
   });
 });
 
-/**
- * (e) EXPORTAR A LISTA (sugestão 3 da issue #3176) — o par do (d) acima.
- *
- * O caso que importa não é "gera um texto": é o CICLO. O arquivo que o botão
- * baixa tem de ser um arquivo que o "Importar" aceita, e o que voltar dele tem
- * de ser a MESMA lista — com o `value` canônico (é o que os negócios já
- * gravados usam) e com os apelidos da importação. Um export que só imprime
- * rótulos quebraria a ida e volta em silêncio, e é isso que o round-trip abaixo
- * tranca.
- */
 describe("(e) o exportar CSV fecha o ciclo com a importação", () => {
   it("escreve `value,label,apelidos` com o cabeçalho que a importação pula", () => {
     const csv = exportarOpcoesCsv(DESTINOS);
@@ -240,16 +215,6 @@ describe("(e) o exportar CSV fecha o ciclo com a importação", () => {
   });
 });
 
-/**
- * (f) O MODO MÚLTIPLO DA LISTA PESQUISÁVEL (#3182).
- *
- * O defeito: um negócio "forfait" tem vários fornecedores e vários hotéis, e a
- * lista pesquisável só guardava UM valor canônico — a régua aceitava apenas
- * string e RECUSAVA array (`fora_da_lista`), então quem escolhia o segundo
- * fornecedor perdia o primeiro. O conserto é o campo declarar `multiple: true`
- * e a escrita virar uma LISTA de valores canônicos, canonicalizada ITEM A ITEM
- * pela mesma `valorCanonico` — recusando só o item que não casa sem `allow_new`.
- */
 describe("(f) o modo múltiplo grava uma LISTA de valores canônicos (#3182)", () => {
   const FORNECEDORES = customFieldSchema.parse({
     key: "fornecedores",

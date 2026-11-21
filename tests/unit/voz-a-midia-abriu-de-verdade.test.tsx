@@ -1,18 +1,3 @@
-/**
- * A falha-em-verde da chamada de voz: o cronômetro corria em silêncio.
- *
- * `voice_calls.status` diz que o WHATSAPP atendeu. Não diz nada sobre o áudio
- * chegar até este navegador — são dois transportes, e na VPS o segundo é o que
- * quebra (porta UDP não publicada, `WACALLS_PUBLIC_IP` vazio: o WaCalls anuncia
- * como candidato o IP interno do contêiner). Antes deste conserto, NADA no
- * código escutava a `RTCPeerConnection`: a troca de SDP é HTTP e funciona, então
- * o painel mostrava "0:14" correndo, sem aviso, com zero som.
- *
- * O que este arquivo guarda é COMPORTAMENTO — ele monta o hook de verdade, com
- * dublês do navegador, e mede o estado que a tela consome em cada desfecho real:
- * canal abre, áudio chega, ICE falha, prazo vence. Guardar a presença de um
- * `dc.onopen` no fonte seria guardar o call site, não o efeito.
- */
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -174,13 +159,6 @@ function linhaConectada() {
   };
 }
 
-/**
- * Deixa React e microtarefas assentarem sob timers falsos.
- *
- * `waitFor` não serve aqui: ele dorme, e o relógio é falso. `conectarMidia`
- * encadeia vários `await` (microfone, worklets, POST do SDP), então uma volta só
- * não basta — cada uma libera o próximo `await` da cadeia.
- */
 async function assentar(voltas = 10) {
   for (let i = 0; i < voltas; i++) {
     await act(async () => {
@@ -189,13 +167,6 @@ async function assentar(voltas = 10) {
   }
 }
 
-/**
- * Monta o hook, entrega uma chamada JÁ conectada e devolve o resultado.
- *
- * A marca da aba é gravada ANTES: é o caminho de quem recarregou a página no
- * meio da ligação — a aba que discou continua dona do áudio. Sem a marca, o hook
- * não abre nada de propósito (ver `tests/unit/voz-audio-em-uma-aba-so.test.tsx`).
- */
 async function emLigacao() {
   window.sessionStorage.setItem("voz:midia", CHAMADA);
   const ref = { current: null };
@@ -324,11 +295,6 @@ describe("o painel só diz que há áudio quando a mídia abriu de verdade", () 
   });
 
   it("a contabilidade do estado não engole áudio: todo quadro chega ao playback", async () => {
-    // O risco real de pendurar contabilidade no caminho do áudio é alguém
-    // "otimizar" com um early-return depois do primeiro quadro — a ligação
-    // emudeceria com o painel dizendo `com_audio`, que é a mesma falha-em-verde
-    // de volta, uma camada mais fundo. `dc.onmessage` dispara ~125x/s: ele é
-    // caminho de MÍDIA, e o estado é carona.
     await emLigacao();
     await act(async () => {
       conexao!.canal.readyState = "open";

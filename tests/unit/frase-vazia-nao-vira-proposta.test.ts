@@ -1,18 +1,3 @@
-/**
- * "RESPONDER O CLIENTE" NÃO VIRA PRÓXIMA AÇÃO DO NEGÓCIO (issue #3429).
- *
- * `update_lead_state` gravava `next_action` como o modelo escreveu, e o card do
- * quadro mostra a frase como proposta — "Propõe: Responder o cliente", com
- * Aprovar e Ignorar. A frase não diz nada a quem vende (o agente já responde a
- * cada mensagem), ocupa a faixa do card no lugar de "esfriando"/retomada/
- * probabilidade, e aprová-la move `last_activity_at` — o relógio de silêncio que
- * o radar de risco lê — sem ninguém ter feito nada pelo cliente.
- *
- * Agora a frase vazia NÃO é gravada: o resto da chamada vale (a mesma chamada
- * pode marcar avanço de estágio) e o modelo recebe o aviso na resposta da
- * ferramenta. `next_action_seq` não avança, então a proposta que a pessoa está
- * vendo no card segue sendo a mesma.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
@@ -45,12 +30,6 @@ const COM_CONTEUDO = [
   "Ligar amanhã às 10h para confirmar o endereço",
 ];
 
-/**
- * Banco de mentira: devolve a linha que o UPSERT gravaria, para o teste olhar o
- * que foi para o `insert` em vez de confiar na mensagem de retorno.
- * `$5` é o texto da proposta e `$6` é "reescreveu a proposta nesta chamada" —
- * os dois que decidem o que o card mostra.
- */
 function banco(atual: { stage: string; next_action: string | null } | null = null) {
   const upserts: unknown[][] = [];
   const db = {
@@ -111,9 +90,6 @@ describe("proximaAcaoGenerica", () => {
 
 describe("a descrição do campo ensina o modelo", () => {
   it("diz o que é próxima ação, nega a frase vazia e manda omitir o campo", () => {
-    // A recusa no servidor vale para qualquer modelo; a descrição é o que evita
-    // a chamada errada. Sem ela, o modelo continua escrevendo "Responder o
-    // cliente" e recebendo o aviso em todo turno.
     const shape = (
       AGENT_TOOL_DEFS.update_lead_state.inputSchema as unknown as {
         shape: Record<string, { description?: string }>;

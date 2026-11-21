@@ -17,27 +17,6 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import type { EnrollmentEventRef, EnrollmentRow } from "@/lib/followup/node-handlers";
 
-/**
- * Task 5.2 — reatividade (inbound acorda classify, STOP cancela tudo, handoff
- * pausa/retoma) contra Postgres real (baseline aplicado, inclui os apêndices
- * até 0057). DESVIO DELIBERADO do esboço do brief: em vez de um cursor próprio
- * em `watchdog_cursors`, reactivity pluga no dispatcher genérico de event_log
- * já existente (`lib/event-log/dispatcher.ts` — idempotência via
- * `consumed_by[]`, já em produção via `event-log-drain` a cada minuto). Este
- * arquivo prova `applyReactivityEvent` diretamente (mesmo padrão de
- * `completeTurnForEnrollment` em followup-turn-bridge.test.ts) — o handler.ts
- * fino que pluga no dispatcher não tem lógica própria pra testar.
- *
- * Congela: (1) STOP cancela TUDO que está vivo (opted_out), idempotente sob
- * re-drain — inclusive a pausa manual, que a mensagem comum não toca; (2) inbound em waiting_reply sem cancel_on_reply acorda (marker +
- * next_eval_at=now) e o PRÓPRIO tick do engine classifica em vez de rotear
- * no_reply (a corrida classify-lento documentada no HANDOFF); (3) inbound com
- * cancel_on_reply=true cancela (replied), inclusive quando a inscrição está em
- * espera fixa active; (4) handoff aberto aplica a política
- * do pointer (pause/cancel/allow); (5) O CENTERPIECE anti-Tomik: pausa por
- * handoff → fecha → retoma pra active com next_eval_at setado, nunca preso.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -54,20 +33,6 @@ afterAll(async () => {
 });
 
 // ---- pg-backed ReactivityAdminClient (test-only; prod usa createSupabaseReactivityClient) ----
-
-// A lista de estados vivos vem de PRODUÇÃO, e isso não é higiene: com uma cópia
-// aqui, este arquivo não conseguia pegar defeito nela. Medido — apliquei o
-// conserto em `reactivity.ts` e a catraca abaixo NÃO disparou, porque o adapter
-// deste teste consultava a réplica. Réplica que erra igual à original concorda
-// com ela, e concordância entre cópias parece confirmação.
-//
-// E a lista de QUAIS estados carregar vem de quem chama, como na produção. A
-// interface ganhou o terceiro parâmetro na espera longa (d83e66900: o opt-out
-// carrega também `dormente` e `coletando`), e este dublê seguiu consultando
-// `LIVE_STATUSES` fixo. Foi por isso que a catraca do `paused_manual` dizia que
-// o conserto seria "acrescentar a LIVE_STATUSES": aqui, a lista do opt-out nem
-// chegava ao banco. Medido no conserto: com o estado na lista certa, o caso do
-// STOP seguia reprovando, até este dublê respeitar o parâmetro.
 
 function reactivityDb(): ReactivityAdminClient {
   return {
@@ -379,10 +344,6 @@ beforeAll(() => {
   flowGraphSchema.parse(SIMPLE_GRAPH);
 });
 
-// Este arquivo roda `runFollowupTick` e cada `it` cria o próprio enrollment
-// (`nextOrgId()`), então limpar entre eles não tira nada de ninguém — e impede
-// que o tick daqui reclame enrollment devido de outro arquivo. Ver
-// ./followup-isolamento.ts.
 beforeEach(async () => {
   await isolarFixtureDeFollowup(pool);
 });
@@ -394,12 +355,6 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org, { isBlocked: true });
-    // Task 8.6: 1 follow-up vivo por lead ORG-WIDE (idx_followup_enrollments_one_live
-    // virou (organization_id, contact_id) na migration 0062) — um contato tem no
-    // MÁXIMO 1 enrollment vivo, não N em N fluxos. Aqui ele está num estado vivo
-    // não-trivial (paused_handoff, next_eval_at já null) pra provar que o STOP o
-    // cancela mesmo assim; um 2º enrollment já 'completed' (não-vivo, permitido
-    // pelo índice parcial) prova que o STOP não toca terminais.
     const flow1 = await seedFlow(org, SIMPLE_GRAPH, { handoffPolicy: "pause" });
     const flow2 = await seedFlow(org, SIMPLE_GRAPH);
     const live = await seedEnrollment({ org, pointerId: flow1.pointerId, versionId: flow1.versionId, contactId, currentNodeId: "w1", status: "paused_handoff" });
@@ -418,46 +373,6 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     expect(afterDone.status).toBe("completed"); // terminal intocado pelo STOP
   });
 
-  /**
-   * O caso gêmeo de `paused_manual` (migration 0145). A lista de estados é escrita à
-   * mão, e estado novo não entra nela sozinho: dos SEIS consumidores que listam
-   * estados vivos, cinco acompanharam a 0145 e este — o único que fala em nome do
-   * opt-out do lead — não. O comentário do STOP promete "cancela TUDO que está
-   * vivo, sem exceção de política", e TUDO deixou de ser verdade quando o estado
-   * novo entrou: comentário que descreve alcance envelhece junto com a lista.
-   *
-   * CONSERTADO: o caso abaixo nasceu catraca (`it.fails`, 3f812035b) e virou
-   * teste normal quando `paused_manual` entrou em `STATUS_ALCANCADOS_PELO_OPT_OUT`
-   * — a lista do opt-out, a mesma que já alcançava o dormente. NÃO em
-   * `LIVE_STATUSES`: aquela é a lista de quem REAGE ao inbound, e a pausa que uma
-   * pessoa pôs não acorda nem cancela com mensagem comum, e não é tomada pelo
-   * handoff. Os dois casos depois do STOP prendem essa metade; o do handoff é o
-   * que reprova o conserto feito pelo lado errado.
-   *
-   * O QUE CUSTA, medido em consequência e não em susto: a mensagem NÃO vaza —
-   * `stopGate` (before-send) relê `is_blocked` direto da fonte no turno e o sink
-   * veta em definitivo no 403. O que sobra é sujeira de estado: o enrollment não
-   * vira `opted_out` e OCUPA a vaga única do contato
-   * (`idx_followup_enrollments_one_live`), então um follow-up legítimo futuro
-   * morre com 23505 sem ninguém entender por quê — "esse contato nunca mais entra
-   * em follow-up e não sabemos a razão". Mais turnos enfileirados só para serem
-   * vetados, e a métrica de outcome sem contar este opt-out.
-   */
-  /**
-   * CONTROLE POSITIVO do caso abaixo, e ele é um `it` NORMAL de propósito.
-   * (Nasceu para a catraca, quando o caso era `it.fails`; segue valendo como
-   * guarda da fixture — o raciocínio abaixo é o de quando nasceu.)
-   *
-   * `it.fails` é satisfeito por QUALQUER falha — typo, import quebrado, fixture
-   * impossível. Numa árvore sem a 0145 o CHECK de `followup_enrollments` recusa
-   * `paused_manual`, o seed estoura 23514, a catraca fica VERDE por não
-   * conseguir nem montar o cenário, e ninguém vira essa pedra nunca: catraca
-   * verde pelo motivo errado é pior que caso ausente, porque parece cobertura.
-   *
-   * Pôr a asserção DENTRO da catraca não resolveria — a falha dela também
-   * satisfaria o `.fails`. Separado e alto, este caso reprova de verdade e a
-   * mensagem aponta para migration ausente em vez de defeito de reactivity.
-   */
   it("controle positivo: a fixture consegue mesmo criar um enrollment paused_manual", async () => {
     const org = nextOrgId();
     await seedOrg(org);
@@ -477,17 +392,6 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     expect(row.status).toBe("paused_manual");
   });
 
-  /**
-   * SEGUNDO controle positivo (também nascido para a catraca, e também mantido),
-   * e fecha o resíduo que o @MaestroConexoes apontou:
-   * `it.fails` também é satisfeito por EXCEÇÃO. Se `applyReactivityEvent` passar
-   * a estourar por regressão alheia, a catraca abaixo fica verde satisfeita pelo
-   * throw — pelo motivo errado, de novo, um nível acima da fixture.
-   *
-   * Este caso é `it` normal: exercita o MESMO caminho e só exige que ele
-   * complete. Regressão que derrube `applyReactivityEvent` reprova ALTO aqui,
-   * com a mensagem apontando para a exceção, enquanto a catraca seguiria muda.
-   */
   it("controle positivo: aplicar o evento de STOP com enrollment pausado não estoura", async () => {
     const org = nextOrgId();
     await seedOrg(org);
@@ -508,16 +412,6 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     expect(summary.matched).toBe(true); // completou; o QUANTO é o caso abaixo
   });
 
-  // ACOPLADO À MIGRATION 0145: o `seedEnrollment` abaixo grava
-  // `status: "paused_manual"`, que o CHECK de `followup_enrollments` só aceita
-  // depois da 0145. Cherry-pick isolado para uma árvore sem ela vira 23514 no
-  // seed, e o vermelho vai parecer defeito de reactivity em vez de migration
-  // ausente — o primeiro controle positivo acima diz qual dos dois é.
-  //
-  // Era CATRACA (`it.fails`): exigia que o defeito ainda estivesse lá. Virou teste
-  // normal no conserto, e por isso agora afirma o estado final INTEIRO — a catraca
-  // só podia ter uma asserção (o `.fails` se satisfaz com a primeira que falha) e
-  // dependia do caso irmão para o resto; um teste normal não precisa emprestar.
   it("STOP alcança também o enrollment PAUSADO MANUALMENTE — opt-out não abre exceção de estado", async () => {
     const org = nextOrgId();
     await seedOrg(org);
@@ -546,12 +440,6 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     expect(events.filter((e) => e.event_type === "reactivity_opted_out")).toHaveLength(1);
   });
 
-  // A outra metade do conserto: o STOP alcança a pausa manual, e o resto não.
-  // Mensagem comum de quem não pediu para parar — mesmo com `cancel_on_reply`
-  // ligado no fluxo — não acorda nem cancela a pausa que uma pessoa pôs: quem a
-  // retoma é quem pausou. (Este caso prende o comportamento, mas NÃO separa o
-  // conserto certo do errado: o caminho do inbound filtra por `waiting_reply` e
-  // `active`. Quem separa é o caso seguinte, do handoff — medido por sabotagem.)
   it("mensagem comum NÃO toca a pausa manual — só o opt-out a alcança", async () => {
     const org = nextOrgId();
     await seedOrg(org);
@@ -577,12 +465,6 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     expect((await getEvents(id)).filter((e) => e.event_type.startsWith("reactivity_"))).toEqual([]);
   });
 
-  // O caso que SEPARA o conserto certo do errado. `paused_manual` entra na lista do
-  // opt-out, e não em `LIVE_STATUSES`, porque a lista de vivos também é a do
-  // HANDOFF: lá, a pausa manual viraria `paused_handoff` ao abrir um atendimento
-  // humano, e o fechamento dele (`reactToHandoffClose`) a retomaria para `active` —
-  // a régua voltaria a falar sem que quem pausou tivesse retomado. Pôr o estado em
-  // `LIVE_STATUSES` passa no caso do STOP e reprova aqui.
   it("handoff aberto NÃO toma a pausa manual — ela não vira paused_handoff", async () => {
     const org = nextOrgId();
     await seedOrg(org);
@@ -656,9 +538,6 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_re
     const afterTick1 = await getEnrollment(enrollmentId);
     expect(afterTick1.status).toBe("waiting_reply");
 
-    // Simula grace ainda NÃO vencido (next_eval_at no futuro) — a diferença
-    // crucial vs a Task 5.1: o tick NÃO reclamaria isso sozinho. Reactivity
-    // que empurra next_eval_at pra agora.
     await pool.query(`update followup_enrollments set next_eval_at = now() + interval '10 minutes' where id = $1`, [
       enrollmentId,
     ]);
@@ -671,22 +550,10 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_re
     expect(new Date(afterWake.next_eval_at as string).getTime()).toBeLessThanOrEqual(Date.now() + 2_000);
     expect(afterWake.status).toBe("waiting_reply"); // reactivity não muda status, só acorda
 
-    // A asserção acima já provou o que a reactivity faz: trouxe o next_eval_at de
-    // +10min para "agora". O empurrão abaixo existe por causa de DOIS RELÓGIOS:
-    // a reactivity grava o instante com o relógio do PROCESSO (clock injetado) e
-    // o claim pergunta `next_eval_at <= now()`, o do POSTGRES. Medido nesta
-    // configuração: o `now()` do banco fica 17 a 34ms ATRÁS do processo — então
-    // "agora" gravado aqui ainda é futuro para o claim, e o tick logo em seguida
-    // não reclama nada. Em produção o efeito não existe (o tick seguinte vem um
-    // minuto depois); neste teste os dois passos são consecutivos, e era a última
-    // fonte de vermelho intermitente do arquivo.
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
     ]);
 
-    // 2º tick: reclama por causa do next_eval_at movido. SEM o wake marker,
-    // waitElapsed=true cairia em 'no_reply' (fix da Task 5.1) — descartando a
-    // resposta real. COM o marker, wokeEarly=true força reenfileirar classify.
     const tick2 = await runFollowupTick(tickDeps, { limit: 5 });
     expect(tick2.scheduled).toBe(1); // reenfileirou, NÃO avançou pra no-reply-node
     expect(jobs).toHaveLength(2);
@@ -717,12 +584,6 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_re
     expect(after.outcome).toBe("replied");
   });
 
-  // O nome anterior deste caso dizia "espera fixa", e o caminho testado não lê
-  // tipo de nó nenhum: `esperaAtiva` filtra por `status === 'active'`. O rótulo
-  // prometia menos do que o código faz, e quem lesse o teste procuraria uma
-  // condição de nó que não existe. A amplitude é deliberada — a chave na tela
-  // diz "cancelar se o lead responder", sem ressalva de nó —, e o caso irmão
-  // abaixo a prende de propósito.
   it("cancel_on_reply cancela também a inscrição active, não só a waiting_reply", async () => {
     const org = nextOrgId();
     await seedOrg(org);
@@ -760,10 +621,6 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_re
     expect(after.outcome).toBeNull();
   });
 
-  // Mensagem RECUPERADA de uma queda do número (Spec 32): é de antes da volta. Ela pode PARAR o
-  // fluxo que pede cancelamento na resposta, mas nunca acordar a espera, porque acordar faz o
-  // fluxo falar agora por causa de uma mensagem de horas ou dias atrás.
-  // Sabotagem: tirar o `semAcordar` do laço de reactToInbound faz o primeiro caso ficar vermelho.
   it("semAcordar: espera SEM cancel_on_reply não acorda (nem evento, nem next_eval_at novo)", async () => {
     const org = nextOrgId();
     await seedOrg(org);
@@ -912,11 +769,6 @@ describe("applyReactivityEvent — anti-Tomik: paused_handoff SEMPRE tem consumi
     const events = await getEvents(enrollmentId);
     expect(events.map((e) => e.event_type)).toEqual(["handoff_paused", "handoff_resumed"]);
 
-    // e o tick do engine consegue reclamar de verdade depois — não é só o
-    // campo, o claim funciona (fn_claim_due_followup_enrollments é global
-    // entre orgs, então checamos ESTA linha especificamente, não o count
-    // agregado do tick, que pode incluir due-enrollments de OUTROS testes
-    // deste arquivo — mesmo comportamento sem isolamento por org da produção).
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
     ]);
@@ -998,11 +850,6 @@ describe("completeTurnForEnrollment (turn-bridge) — respeita paused_handoff", 
     expect(paused.status).toBe("paused_handoff");
     expect(paused.current_node_id).toBe("ac1");
 
-    // O job de classify em voo finalmente completa — resultado STALE (calculado
-    // antes do humano intervir). ANTES do fix, o guard de obsolescência só
-    // excluía completed/cancelled/dead: current_node_id ainda bate ("ac1"), então
-    // isto reativaria e avançaria o enrollment por baixo do handoff. Com o fix
-    // (paused_handoff também excluído), é NO-OP.
     await completeTurnForEnrollment(pgDb, org, enrollmentId, "ac1", { kind: "classified", class: "hot" });
 
     const afterStaleComplete = await getEnrollment(enrollmentId);
@@ -1010,9 +857,6 @@ describe("completeTurnForEnrollment (turn-bridge) — respeita paused_handoff", 
     expect(afterStaleComplete.current_node_id).toBe("ac1"); // NÃO avançou pro hot-node
     expect(afterStaleComplete.next_eval_at).toBeNull(); // continua sem relógio — só o close resolve
 
-    // A conclusão stale não deixou nenhum evento 'ai_classified' — o passo
-    // nunca foi de fato aplicado (idempotency_key livre pro futuro, se algum
-    // dia o mesmo passo precisar ser reprocessado de verdade).
     const eventsWhilePaused = await getEvents(enrollmentId);
     expect(eventsWhilePaused.map((e) => e.event_type)).not.toContain("ai_classified");
 

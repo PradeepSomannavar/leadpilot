@@ -1,15 +1,3 @@
-/**
- * TESTE DO FIO: a recusa pela tela que chega NO INSTANTE do atendimento vale.
- *
- * O worker lê a linha (`ringing`), passa por várias idas ao banco (organização,
- * agente de voz, acervo) e só então grava `connected`. Se a recusa
- * (recusarChamadaSip) grava `ended`/`declined` nesse meio, o `connected` não pode
- * sobrescrevê-la: a tela já recebeu 200 e a recusa já foi auditada.
- *
- * SABOTAGEM: tirar o `.in("status", ["starting","ringing"])` do update `connected`
- * em handleAudioSocketConnection deixa este caso vermelho — a linha final vira
- * {status:"connected", end_reason:"declined"} e o socket não é fechado.
- */
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 

@@ -1,25 +1,3 @@
-/**
- * A VERSÃO DA API DO GOOGLE ADS: viva, e num lugar só.
- *
- * O transporte de conversões entrou na main com `"v17"` escrito à mão, e a v17
- * já estava desativada: toda chamada voltava 404 em HTML, lido como erro
- * permanente — cada venda virava `recusado_pela_plataforma` sem nova tentativa.
- * Nenhum teste olhava o número, porque o número não tinha dono.
- *
- * Três guardas, cada uma por um modo de falha:
- *
- * 1. **Piso da janela viva.** A mais velha ainda viva em 18/09/2026 é a v22
- *    (página de sunset do Google, citada em `versao-da-api.ts`). Voltar para
- *    abaixo disso reprova. O piso só SOBE, e sobe quando o Google desativar a
- *    v22 — é a mesma manutenção do bump.
- * 2. **Um lugar só.** Versão do Google Ads escrita fora de `versao-da-api.ts`
- *    reprova — o molde é `versao-da-graph-num-lugar-so.test.ts`.
- * 3. **Motivo legível.** O 404 da versão desativada chega em HTML; o detalhe
- *    que vai à tela não pode ser marcação.
- *
- * Ponto cego DECLARADO: a catraca lê o literal escrito no fonte. Versão
- * MONTADA (`"v" + 25`) passa — quem escreve assim está driblando de propósito.
- */
 import fs from "node:fs";
 import path from "node:path";
 

@@ -1,17 +1,3 @@
-/**
- * Conectar pela chave própria: quando o segredo do webhook é reaproveitado e quando é trocado.
- *
- * Reconectar o MESMO número ativo reaproveita o segredo, para que a assinatura
- * que já entrega continue valendo e nenhum evento se perca. Se a conta mudou,
- * ou se a conexão foi excluída, o segredo tem de ser novo. É o único jeito de
- * aposentar um segredo que ficou com alguém de fora (uma agência que
- * administrava a conta antiga, por exemplo), e é o que a tela promete ao dizer
- * "exclua a conexão e conecte de novo para gerar outro".
- *
- * O handler roda de verdade. Os dublês ficam só na borda (banco, cifra,
- * provedor), e o webhook automático é recusado para que o segredo volte na
- * resposta e possa ser comparado.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

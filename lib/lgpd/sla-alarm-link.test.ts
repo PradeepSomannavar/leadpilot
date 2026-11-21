@@ -1,15 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O LINK DO E-MAIL DE PRAZO DA LGPD LEVA AO PEDIDO, COM A EMPRESA SUSPENSA OU NÃO
- * (acabamento 7 do PR 1; spec da cobrança §4 "LGPD: nunca bloqueada").
- *
- * `/app/lgpd/requests/<id>` passa pelo layout de `/app`, que manda a empresa
- * parada para `/account-suspended` SEM o pedido — o DPO caía na lista, com o
- * prazo legal correndo. E escolher a porta no ENVIO erra quando a empresa muda
- * de estado antes do clique. O link é sempre a porta neutra `/lgpd/pedido/<id>`,
- * que decide no clique (`app/lgpd/pedido/[id]/route.ts`).
- */
 const enviado = vi.hoisted(() => ({ html: "", text: "" }));
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
 vi.mock("@/lib/email/roteador", () => ({

@@ -1,27 +1,3 @@
-/**
- * `fail()` — o ID que sai no header é o ID que existe no log (#3971).
- *
- * O aviso de erro da tela mostra `ID: <uuid>`, que é o `X-Request-Id` desta
- * função, e manda quem pede ajuda procurar esse ID no log do servidor. Até
- * aqui o ID só aparecia no log quando a ROTA resolvia gravar — e quando ela não
- * passava `requestId`, `fail()` inventava um UUID que não existia em lugar
- * nenhum.
- *
- * O que esta suíte prova:
- *
- *  1. `fail(..., 500)` SEM `requestId`: o UUID gerado sai no header E numa
- *     linha de log, o MESMO UUID (comparação literal de string).
- *  2. `fail(..., 500)` COM `requestId`: idem, com o ID do chamador.
- *  3. 4xx não gera linha: recusa esperada não enche o log.
- *  4. Rota que já grava o `requestId` antes de chamar `fail()` continua com
- *     UMA linha, não duas — o log da rota carrega mais contexto (causa, org) e
- *     é ele que fica.
- *  5. Envelope, status e corpo não mudam: a correção é no log.
- *
- * O `logger` fala por `console.error`/`console.warn` com uma linha JSON por
- * chamada (lib/logger.ts), então é daí que a asserção lê — não da
- * implementação do logger.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { logger } from "@/lib/logger";

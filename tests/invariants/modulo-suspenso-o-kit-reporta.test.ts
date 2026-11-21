@@ -1,20 +1,3 @@
-/**
- * MÓDULO SUSPENSO — o kit REPORTA (ADR-0002, D6; migration 0340).
- *
- * `modulo-instalado.test.ts` prova as funções. Este arquivo prova a PROMESSA ao operador, pelo
- * caminho do kit: o `update.sh` aplica o `baseline.sql` com `psql -q -f`, SEM `ON_ERROR_STOP`, e
- * `reaplicar_baseline` (hostgator-setup-kit/_common.sh) só acusa linha `ERROR|FATAL` que não case
- * com `BASELINE_ERROS_BENIGNOS`. Aqui:
- *
- *   - as duas linhas aplicadas são as do RODAPÉ do `baseline.sql`, lidas do arquivo — não uma
- *     cópia que poderia divergir dele;
- *   - o `psql` roda como o kit o roda (`-q -f`, sem `ON_ERROR_STOP`), com a saída de erro junto;
- *   - o filtro é o do kit, com a expressão lida do `_common.sh`.
- *
- * O que se mede: com um módulo quebrado, o filtro do kit devolve uma linha que nomeia o módulo, e a
- * marca de suspenso SOBREVIVE ao erro (dois comandos, cada um confirmado sozinho). Com o módulo
- * são, o filtro devolve vazio — sem isto, um rodapé que sempre errasse passaria aqui também.
- */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";

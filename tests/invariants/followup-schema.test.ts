@@ -4,20 +4,6 @@ import pg from "pg";
 import { sql, countAs } from "./gov-helpers";
 import { isolarFixtureDeFollowup } from "./followup-isolamento";
 
-/**
- * Task 1.2 — invariantes de schema do sistema de follow-up (migration 0054).
- *
- * Roda contra o Postgres efêmero do test-db.sh (baseline aplicado — inclui o
- * apêndice 0054). Congela:
- *   1. RLS: usuário da org A lê 0 rows da org B nas 4 tabelas followup_*;
- *   2. unique: só 1 enrollment "vivo" (active/waiting_reply/paused_handoff)
- *      por (pointer_id, contact_id) — 23505 no 2º; libera após completar o 1º;
- *   3. unique: idempotency_key duplicada no mesmo enrollment_id → 23505;
- *   4. check: enrollment 'active' sem next_eval_at → 23514;
- *   5. concorrência: fn_claim_due_followup_enrollments em 2 conexões
- *      simultâneas nunca devolve o mesmo id nas duas.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -233,16 +219,6 @@ describe("followup schema (0054) — check: active exige next_eval_at", () => {
 });
 
 describe("followup schema (0054) — fn_claim_due_followup_enrollments concorrência", () => {
-  // O claim é global e este arquivo o exercita DIRETO (sem passar pelo tick):
-  // enrollment devido deixado por outro arquivo ocuparia vaga do lote. Ver
-  // ./followup-isolamento.ts — a classe é "exercita o claim", não "roda o tick",
-  // e foi por medir a classe errada que este arquivo ficou de fora na primeira vez.
-  //
-  // DENTRO deste describe, e não no arquivo: os testes de RLS acima dependem dos
-  // enrollments que o `beforeAll` semeia, e o controle POSITIVO deles ("org A lê
-  // as próprias linhas") exige que essas linhas existam. Um beforeEach de arquivo
-  // apagaria a prova de que a consulta enxerga alguma coisa, deixando só a metade
-  // que dá zero — que passa mesmo com o banco vazio.
   beforeEach(async () => {
     await isolarFixtureDeFollowup(pool);
   });
@@ -251,16 +227,6 @@ describe("followup schema (0054) — fn_claim_due_followup_enrollments concorrê
     const { pointerId, versionId } = await seedFlow(ORG_CLAIM);
     const contactIds = await Promise.all(Array.from({ length: 5 }, () => seedContact(ORG_CLAIM)));
 
-    // fn_claim_due_followup_enrollments não filtra por org (fila global do
-    // worker) e o `beforeEach` deste describe esvazia a fila — sem isso o lote de
-    // 5 viria misturado com enrollment de outro teste.
-    //
-    // A ancoragem por `myIds` continua, mas a razão MUDOU com a migration 0146.
-    // Antes o argumento era "os meus são os mais antigos, logo entram primeiro
-    // no order by next_eval_at" — o claim passou a ser um RODÍZIO entre
-    // organizações, então ser o mais antigo não garante mais entrar no lote:
-    // um vencido de outra organização entra na frente do meu segundo. O filtro
-    // por `myIds` protege contra ambos os mundos; a limpeza é que garante o 5.
     const myIds = new Set<string>();
     for (const contactId of contactIds) {
       const { rows } = await pool.query<{ id: string }>(

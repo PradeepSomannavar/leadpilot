@@ -1,24 +1,3 @@
-/**
- * TESTE DO FIO: ligação RECEBIDA que cai antes do AudioSocket conectar não
- * fica "tocando" para sempre.
- *
- * O caminho medido em produção (2026-11-04): `handleStasisStart` grava a linha
- * `ringing` e devolve o canal ao dialplan; o AudioSocket falha ("Name does not
- * resolve"); o Asterisk destrói o canal e manda `ChannelDestroyed` com o
- * `channel.id` NATIVO. O handler procurava a linha só por esse id, e a linha
- * guardava um UUID sorteado — nunca casava, e a tela mostrava "ligação
- * chegando" a cada carregamento, dias depois.
- *
- * O teste roda os DOIS handlers reais contra uma tabela em memória que aplica
- * os filtros que o código manda (`in`/`eq`), então ele mede a correlação de
- * verdade, não um mock que aceita qualquer coisa.
- *
- * SABOTAGEM DO FIO: trocar `uuidDoAudioSocketDeEntrada(channel.id)` por
- * `randomUUID()` no `handleStasisStart`, OU trocar o
- * `.in("asterisk_channel_id", idsDaLinhaDoCanal(channelId))` por
- * `.eq("asterisk_channel_id", channelId)` no `handleChannelDestroyed` =
- * o caso da recebida fica vermelho (a linha continua `ringing`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Linha = Record<string, unknown>;

@@ -20,21 +20,6 @@ import {
 import type { Produto } from "@/lib/schemas/produtos";
 import { toast } from "sonner";
 
-/**
- * EDITAR O PRODUTO PELA TELA — a régua e o botão.
- *
- * Três coisas são o assunto aqui, e nenhuma delas é cosmética:
- *
- *  1. O PATCH é parcial: o corpo leva SÓ o que mudou. Mandar o formulário
- *     inteiro regrava `updated_at` e audita uma mutação que não houve.
- *  2. `origem` externa não se edita aqui: a próxima sincronização sobrescreve,
- *     então a tela abre somente leitura com o aviso de que o lugar de editar
- *     é a origem (fotos seguem livres — a integração não mexe nelas).
- *  3. A lista acompanha o volume: 550 produtos renderizam e o 501º se edita.
- *     O corte de 500 é da QUERY da página (parte 1 da issue #2135, PR #2138);
- *     o componente não tem teto nenhum, e é isto que este caso prova.
- */
-
 const TEXTOS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };
 
 function produto(over: Partial<Produto> = {}): Produto {

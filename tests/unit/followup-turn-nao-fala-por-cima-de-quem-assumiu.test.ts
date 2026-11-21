@@ -1,20 +1,3 @@
-/**
- * O TURNO DE FLUXO NÃO FALA POR CIMA DE QUEM ASSUMIU A CONVERSA — o cabo.
- *
- * O SQL de `aplicarPessoaNoComandoAoTurno` (quem está no comando, qual a
- * política, o adiamento e o cancelamento idempotente) é provado no banco em
- * `tests/invariants/followup-pessoa-no-comando-no-turno.test.ts`. Este arquivo
- * prova o que o handler faz com o desfecho:
- * - a checagem roda ANTES de qualquer efeito, com o contato do turno;
- * - adiada → nada sai, o job volta agendado para `ate` e o enrollment recebe o
- *   `deferred` (o mesmo da janela de envio), sem `turn_discarded`;
- * - cancelada → nada sai, sem rastro (não há retomada);
- * - `null` (ninguém no comando, ou política `allow`) → o envio segue como antes;
- * - só o passo que FALA é conferido: classificar não fala com o cliente.
- *
- * O pool é um dublê: o cancelamento é simulado mudando o status que a
- * checagem de inscrição viva lê em seguida, como o UPDATE real faria.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JobRow } from "@/lib/agent-engine/queue/queue";

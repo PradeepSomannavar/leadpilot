@@ -1,27 +1,3 @@
-/**
- * O RACIOCÍNIO DA DEEPSEEK É DESLIGÁVEL — pelo knob e SÓ na DeepSeek.
- *
- * Motivo (medido em produção, com tokens reais): a DeepSeek nasce com o
- * raciocínio LIGADO e o token de raciocínio é cobrado como SAÍDA. O turno do
- * agente gastou ~2.849 tokens de saída contra ~350 do OpenAI e levou 51 s
- * contra 29 s — o desconto de preço foi anulado pelo volume. Desligar o
- * raciocínio é um campo no CORPO do request, não no prompt nem nas tools.
- *
- * Qual campo, e por quê: são DUAS superfícies e cada uma lê um nome diferente
- * (doc oficial, "Thinking Mode › Toggle and Effort Control"):
- *
- *   - Responses API        → `{"reasoning": {"effort": "none"}}` (none desliga);
- *   - Chat Completions     → `{"thinking": {"type": "disabled"}}`.
- *
- * O SDK instalado (`createOpenAI(...)(modelId)`) fala a Responses API — o
- * primeiro teste prende essa rota para o "porquê" não envelhecer em silêncio.
- * Por isso o desligamento manda os DOIS campos: o provedor ignora sem erro o
- * que a rota não conhece, então vale em qualquer uma das duas.
- *
- * ⚠️ O que estes testes medem: o CORPO QUE SAI do processo. A confirmação de
- * que a DeepSeek honra o campo é de contrato (doc oficial) e NÃO foi medida
- * contra a API real nesta entrega (sem chave) — ver o relatório.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateText, type LanguageModel } from "ai";
 
@@ -35,11 +11,6 @@ afterEach(() => {
 /** A rota que o SDK percorre: é ela que lê `reasoning.effort`, não `thinking`. */
 const ROTA_RESPONSES_DEEPSEEK = "https://api.deepseek.com/responses";
 
-/**
- * Intercepta o `fetch` da fábrica e guarda o que SAI (url + corpo JSON). Não
- * devolve resposta: a chamada é interrompida e o erro é engolido no `disparar`
- * — o que interessa aqui é o request, não o parse da resposta.
- */
 function interceptarSaida(): { urls: string[]; corpos: Array<Record<string, unknown>> } {
   const urls: string[] = [];
   const corpos: Array<Record<string, unknown>> = [];

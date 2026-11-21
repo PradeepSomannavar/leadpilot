@@ -28,19 +28,6 @@ const OUTRA_ORG = "org-b";
 
 type Vinculo = { organization_id: string; user_id: string; revoked_at: string | null };
 
-/**
- * Builder fiel ao supabase-js no que importa aqui.
- *
- * `from` devolve a LINHA inteira (com `revoked_at`) projetada pelas colunas do
- * `select` e aplica `.eq`, `.in` e `.is` como filtros reais — assim um filtro de
- * revogação acrescentado ao código tira a Bia de fato, em vez de lançar por
- * método ausente e reprovar pelo motivo errado.
- *
- * `rpc("fn_nomes_dos_membros")` reproduz a REGRA DA FUNÇÃO (migration 9314):
- * só id com vínculo com a org pedida (`revoked_at` não filtra), o nome de
- * `raw_user_meta_data ->> 'full_name'` e o e-mail; id repetido na lista não
- * duplica a linha, e id sem vínculo não ganha linha nenhuma.
- */
 function clienteDeServico() {
   return {
     from(tabela: string) {

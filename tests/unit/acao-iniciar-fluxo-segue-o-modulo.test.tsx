@@ -1,9 +1,3 @@
-/**
- * O seletor "Tipo de fluxo" da ação Iniciar fluxo de mensagem (#2647) segue o
- * módulo opcional Fluxos de atendimento, como o QueueTab e o roteador já fazem:
- * desligado na instalação, a opção "Atendimento" não aparece — salvo numa regra
- * que já a grava, para a tela não esconder o que está salvo.
- */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

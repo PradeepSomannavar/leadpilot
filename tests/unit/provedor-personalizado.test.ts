@@ -1,19 +1,3 @@
-/**
- * O PROVEDOR PERSONALIZADO (#1642): endpoint do operador, compatível com OpenAI.
- *
- * Três coisas precisam ser verdadeiras ao mesmo tempo, e é isto que este
- * arquivo mede:
- *
- *  1. A tela OFERECE a opção (está em `PROVEDORES`, com o rótulo da issue) —
- *     e, sendo ela da lista, os testes de par já a cobram no registry, no
- *     seletor do agente e nos pontos de escrita.
- *  2. Sem ENDEREÇO nada é chamado. O provedor não tem endpoint canônico: cair
- *     no da OpenAI seria mandar a chave de um gateway privado para a OpenAI,
- *     silenciosamente. A recusa é medida nos dois caminhos (registry de
- *     produção e ensaio da aba Teste).
- *  3. O teste de CONECTIVIDADE antes de salvar diz o que falta: código certo,
- *     frase certa, e a rede só é consultada quando o endereço tem forma de URL.
- */
 import { generateText } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -24,10 +8,6 @@ import { validateCustomKey, validateProviderKey } from "@/lib/ai/provider-valida
 import { IDS_COM_CHAVE, PROVEDORES, PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
 import { fetchParaDestinoDaOrganizacao } from "@/lib/automation/destinos-internos-autorizados";
 
-// O DNS é controlado aqui: a régua de destino resolve o nome antes de a chave
-// sair, e o teste não pode depender da rede de quem roda. Nome fora do mapa
-// resolve para um IP público; os do mapa imitam um serviço do compose e um
-// nome público que passou a apontar para dentro.
 const dns = vi.hoisted(() => ({
   mapa: { db: "172.18.0.5", "virou-interno.exemplo": "10.0.0.7" } as Record<string, string>,
 }));
@@ -137,13 +117,6 @@ describe("o teste de conectividade antes de salvar", () => {
   });
 });
 
-/**
- * A URL é escolhida pelo admin de UMA empresa e quem chama é o SERVIDOR. Sem a
- * régua de destino (`motivoDaRecusaDeDestino(…, "organizacao")`, decisão 22-d),
- * numa instalação com várias empresas uma delas sondaria a rede interna
- * (loopback, metadados de nuvem, serviços do compose) pelo teste de conexão e
- * pelo turno do agente, e mandaria a chave para lá.
- */
 describe("o endereço da empresa não alcança a rede interna do servidor", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

@@ -1,20 +1,4 @@
 // @vitest-environment node
-/**
- * GET /api/v1/prospecting/:id/exportar — a lista da campanha como ARQUIVO
- * (issue #4360).
- *
- * O que este teste trava:
- *
- *   1. **Por padrão, só a lista não abordada sai.** A empresa que já recebeu
- *      mensagem não aparece nesse CSV: quem já foi abordado não volta para outra
- *      campanha (a triagem recusa com "Contato já existe no CRM"). A lista
- *      inteira é pedida com `?quem=todas` e leva a coluna `situacao`; nas duas,
- *      quem pediu para parar, contato pessoal e dados apagados não saem (D13).
- *   2. **É LEITURA.** A rota faz `select` e mais nada — nenhum contato, campanha
- *      ou candidato é criado. Exportar é devolver o que a tela mostra; gravar por
- *      baixo seria outra feature (e a origem da lista tem de ficar intacta).
- *   3. **Escopo da organização vem da sessão**, nunca da URL.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({
@@ -25,10 +9,6 @@ const deps = vi.hoisted(() => ({
 
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: deps.auth,
-  // O teto de escrita é cobrado pela cerca `rotas-bearer-aplicam-teto-de-escrita`
-  // em TODA rota com `resolveAuthDual`; aqui ele devolve "dentro da cota" para o
-  // caso medir a exportação, não o limitador. O 429 de verdade é provado em
-  // `conversations/[id]/media/route.test.ts`.
   tetoDeEscritaDoToken: vi.fn(async () => null),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => deps.pool() }));
@@ -224,13 +204,6 @@ describe("o arquivo", () => {
   });
 });
 
-/**
- * A LISTA INTEIRA (`?quem=todas`) e a contagem do menu (`?resumo=1`).
- *
- * Campanha CONCLUÍDA: todo mundo já foi abordado. O arquivo das não abordadas
- * não tem o que levar (era aí que o botão sumia); a lista inteira leva as M
- * empresas que podem sair, com a situação, e nenhuma das que nunca saem (D13).
- */
 describe("a lista inteira da campanha concluída", () => {
   const BLOQUEADO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
   const PESSOAL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2";
@@ -313,9 +286,6 @@ describe("a lista inteira da campanha concluída", () => {
     expect(sql?.params[0]).toBe(ORG);
     expect(sql?.params[1]).toEqual([BLOQUEADO]);
     expect(sql?.params[2]).toEqual(expect.arrayContaining(["+5511987650004", "+551187650004"]));
-    // As DUAS metades da união filtram a organização: este pool passa por cima
-    // da RLS, e um contato bloqueado de outra empresa com o mesmo telefone não
-    // pode tirar ninguém da lista daqui (nem aparecer no resumo dela).
     expect(sql?.sql).toMatch(/from contacts c\s+where c\.organization_id=\$1 and \(c\.id=any/);
     expect(sql?.sql).toMatch(/cp\.organization_id=\$1 and c\.organization_id=\$1/);
     expect(sql?.sql).toMatch(/join contacts c on c\.organization_id=cp\.organization_id and c\.id=cp\.contact_id/);

@@ -1,16 +1,3 @@
-/**
- * A BASE DA BOT API HONRA O CONTRATO DO `.env.example`.
- *
- * O `.env.example` entrega `TELEGRAM_API_BASE_URL=` VAZIA e promete, ao lado:
- * "Vazia = o host real". O caminho normal de quem instala é `cp .env.example
- * .env` e deixar o override como veio — ou seja, o estado que precisa funcionar
- * é **presente e vazio**, não só ausente.
- *
- * `??` não cumpre essa promessa (string vazia é valor), e um valor sem esquema
- * absoluto monta `/bot<token>/<método>` sem host — o `fetch` do Node lança
- * `TypeError: Failed to parse URL` e todo envio pelo canal quebra. Os dois casos
- * têm de cair no host real, sem exceção.
- */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { telegramApiBase } from "@/lib/channels/bot/webhook";

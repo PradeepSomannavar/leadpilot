@@ -1,9 +1,3 @@
-/**
- * O roteiro dentro do turno: chave desligada não consulta nada; começa por
- * palavra-gatilho ou pelo roteador; o turno que começa só grava o que o
- * validador leu; o log nunca leva o texto do cliente; e — no texto do turno —
- * o roteiro entra DEPOIS de tudo que silencia (achado 5 da prova do #1130).
- */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type pg from 'pg';
@@ -43,10 +37,6 @@ const GRAFO_SIM_NAO: FlowGraph = {
 
 /** #2630: o roteiro que liga pela ETAPA do funil — sem palavra-gatilho nenhuma. */
 const ETAPA = '11111111-1111-4111-8111-111111111111';
-/**
- * #3253 — a ENTRADA do card na etapa (`crm_leads.stage_changed_at`, carimbo da
- * 0071), fixa: o dublê não pode depender do relógio de quem roda a suíte.
- */
 const ENTRADA_DO_CARD = '2026-10-01T10:00:00.000Z';
 const ANTES_DA_ENTRADA = '2026-09-01T10:00:00.000Z';
 const DEPOIS_DA_ENTRADA = '2026-10-02T10:00:00.000Z';
@@ -112,10 +102,6 @@ function banco(
         : { rows: [], rowCount: 0 };
     }
     if (/select p\.id, p\.name as nome, v\.graph/.test(sql)) {
-      // #3253: o NASCIMENTO mais recente do roteiro para o contato, quando o
-      // SELECT o pede (`max(e.started_at)`). A comparação com a ENTRADA do card
-      // é de `entradaJaGasta`; tirar o subselect da consulta deixa o card parado
-      // rearmando o roteiro, e o caso novo fica VERMELHO.
       const pedeNascimento = /max\(e\.started_at\)/.test(sql);
       const nascimentos = (opts.enrollments ?? [])
         .filter((e) => e.pointer_id === 'ptr-1')
@@ -299,14 +285,6 @@ describe('prepararRoteiroDoTurno', () => {
   });
 });
 
-/**
- * #2630 — A ENTRADA POR ETAPA DO FUNIL.
- *
- * O defeito medido: um card que entra em "Proposta enviada" não dispara o
- * roteiro daquela etapa, porque as únicas entradas do turno eram o roteador e a
- * palavra-gatilho. O conserto é a terceira porta (`settings.etapas_do_funil`),
- * com a precedência preservada: roteador → palavra-gatilho → etapa.
- */
 describe('prepararRoteiroDoTurno — entrada por etapa do funil (#2630)', () => {
   const semGatilho = { body: 'oi, tudo bem?' };
 
@@ -384,10 +362,6 @@ describe('prepararRoteiroDoTurno — entrada por etapa do funil (#2630)', () => 
     expect(b.sqls.some((s) => /from crm_leads/.test(s))).toBe(false);
     expect(iniciadoCom(b, 'gatilho')).toBe(true);
   });
-
-  // ─── A ENTRADA, e não o estado (#3253, revisão do mantenedor) ──────────────
-  // Dois turnos seguidos com o card PARADO na etapa não podem reiniciar: a etapa
-  // vale uma vez por ENTRADA do card nela.
 
   it('⭐ card PARADO na etapa com a entrada já gasta: o turno seguinte NÃO recomeça', async () => {
     // O roteiro já nasceu depois da entrada (e não está vivo — venceu pelo prazo
@@ -662,10 +636,6 @@ describe('#1943 — turno descartado como resposta obsoleta não emite a pergunt
 
   it('⭐ num turno descartado, garantirPerguntaDoRoteiro NÃO manda a pergunta nem registra roteiro_pergunta_feita', async () => {
     const { roteiro, b } = await roteiroAtivoComDescarte();
-    // O `enviar` do turno é quem leva o descarte (ver `perguntaDoRoteiroPodeSair`
-    // no inbound-turn.ts): no turno obsoleto ele devolve false, então a trava
-    // "a pergunta saiu?" não envia nada e o evento não é registrado — a pergunta
-    // segue pendente para o turno da mensagem nova.
     const enviar = vi.fn(async () =>
       perguntaDoRoteiroPodeSair({ turnoDescartado: true, seq: 0, maxSendsPerTurn: 5 }),
     );

@@ -1,19 +1,3 @@
-/**
- * W-07: a janela horária cala à noite; o DOMINGO não veta por default.
- *
- * A regra mudou em 2026-08-20 (decisão do dono do produto) e a metade do
- * domingo **não tinha nenhuma guarda de comportamento**: medido antes de
- * mexer, virar `allowSunday` de `false` para `true` não deixava um único teste
- * vermelho. Um default de regra de negócio sem teste é um default que volta
- * sozinho no próximo refactor.
- *
- * O raciocínio da mudança: a janela horária é CORTESIA, não anti-banimento (a
- * distinção é o `banRisk` de `engine.ts`). Calar o domingo INTEIRO num CRM de
- * atendimento faz quem escreve no domingo só ser respondido na segunda — o
- * custo cai sobre o cliente final, não sobre o risco de bloqueio. Quem faz
- * prospecção ativa e prefere não incomodar no fim de semana desliga o knob,
- * que continua existindo e é testado aqui.
- */
 import { describe, expect, it } from "vitest";
 
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";

@@ -1,20 +1,3 @@
-/**
- * A FAIXA FECHADA NA GRADE — "Dias fora da rotina" desenhado onde se olha.
- *
- * Pedido real numa instalação em 02/11/2026: o dono fechou 14h–15h numa tarde e
- * perguntou se aquilo apareceria marcado com alguma cor na Agenda. Não aparecia: o
- * fechamento só existia na lista das configurações e na AUSÊNCIA de horários, e
- * a grade mostrava o mesmo vazio de sempre.
- *
- * O que estes casos fixam:
- *   1. a faixa cai na hora certa (posição e altura na régua de 48px/h);
- *   2. dia inteiro cobre a janela desenhada (07h–22h), recortado nela;
- *   3. um fechamento noutro fuso é RECORTADO pelas bordas do dia da grade, e um
- *      "dia todo" em Tóquio vira dois pedaços em São Paulo;
- *   4. a faixa não intercepta o ponteiro e fica ABAIXO dos cards;
- *   5. com duas pessoas, ela diz de quem é;
- *   6. a visão de mês também diz que o dia (ou a faixa) está fechado.
- */
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 

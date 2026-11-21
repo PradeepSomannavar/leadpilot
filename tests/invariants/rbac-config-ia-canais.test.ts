@@ -12,20 +12,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * Migration 0150 — a RLS isolava a organização, mas não aplicava o PAPEL.
- *
- * O `requireRole()` das rotas Next não é a única porta: o PostgREST é exposto ao
- * browser por construção (URL + anon key vão no bundle) e um usuário logado fala
- * com ele direto, com o próprio JWT. Antes desta migration, o papel mais fraco
- * do tenant reescrevia o `system_prompt` do agente — o texto que o bot fala com
- * cliente real —, derrubava o canal de WhatsApp e DELETAVA a credencial de IA.
- *
- * Cada caso vem em par: o papel de baixo é barrado E o papel de cima passa. Um
- * teste só com a metade negativa fica verde se a tabela sumir, se a policy negar
- * todo mundo, ou se a fixture não existir.
- */
-
 const AGENTE_CONFIG = "eeeeeeee-1111-4000-8000-000000000001";
 const CRED_CONFIG = "eeeeeeee-2222-4000-8000-000000000001";
 
@@ -124,9 +110,6 @@ describe("0150 — escrita de config de IA/canais exige admin", () => {
 });
 
 describe("0150 — o segredo cifrado some da superfície do browser", () => {
-  // O SELECT foi revogado POR COLUNA: as três colunas do segredo saem, as doze
-  // que a view consome ficam. Por isso o que se mede aqui é o acesso à COLUNA,
-  // não à tabela — `select count(*)` continua permitido e não prova nada.
   it("viewer NÃO lê api_key_encrypted", () => {
     expect(
       podeLer(GOV_VIEWER, `select api_key_encrypted from public.ai_provider_credentials;`),
@@ -167,17 +150,6 @@ describe("0150 — o segredo cifrado some da superfície do browser", () => {
   });
 });
 
-/**
- * Gate anti-regressão. Nasce VERDE sobre a dívida que existe hoje e vermelho no
- * próximo caso — que é o único jeito de ele viajar junto com a correção em vez
- * de virar 63 falhas que alguém ignora.
- *
- * As tabelas da lista abaixo têm policy `ALL` sem `fn_role_at_least`. A maioria
- * é escrita pelo motor com `service_role` (que bypassa RLS), e apertá-las no
- * mesmo fôlego trocaria um furo por uma parada de produção. Tirar uma daqui só
- * se pode COM o par de casos acima provando papel de baixo barrado e papel de
- * cima passando.
- */
 const DIVIDA_RBAC_CONHECIDA = new Set([
   "agent_cases", "agent_inbox_items", "ai_agent_runs",
   "ai_invocations",
@@ -192,10 +164,6 @@ const DIVIDA_RBAC_CONHECIDA = new Set([
   "meta_templates", "metrics", "nuvemshop_products", "orders", "org_memory_entries",
   "org_memory_pointers", "org_memory_versions", "organizations", "outbound_copies",
   "pacing_ledger",
-  // phone_numbers (SIP module, #677): a leitura/escrita e org-scoped, mas o
-  // segundo eixo (so agent+ resolve numero, so manager+ configura roteamento)
-  // ainda nao tem par de casos provando papel de baixo barrado. Divida
-  // herdada de antes desta varredura existir, nao introduzida agora.
   "phone_numbers", "playbook_pointers", "playbook_versions", "promise_table_pointers",
   "promise_table_versions", "reentry_knob_pointers", "reentry_knob_versions",
   "reentry_template_pointers", "reentry_template_versions", "send_ledger",
@@ -208,9 +176,6 @@ describe("0150 — a dívida de RBAC não cresce", () => {
     const corrigidas = [
       "channel_sessions", "ai_agents", "ai_agent_versions", "ai_budgets",
       "ai_routers", "ai_router_members", "ai_purpose_bindings", "ai_provider_credentials",
-      // As quatro do acervo entraram na 0181, pelo mesmo motivo e no mesmo
-      // formato: um `viewer` DELETAVA `ai_chunks` da própria organização
-      // falando direto com o PostgREST, com o JWT dele.
       "ai_knowledge_sources", "ai_knowledge_versions", "ai_chunks", "ai_faq_items",
       // A trilha e as versões de follow-up saíram da dívida na 0490 (#1915): o
       // par de casos está em followup-trilha-e-versoes-rls-por-operacao.test.ts.

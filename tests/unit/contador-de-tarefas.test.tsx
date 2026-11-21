@@ -1,23 +1,3 @@
-/**
- * O número ao lado de "Tarefas" no menu: as tarefas EM ABERTO de quem está
- * logado.
- *
- * ─── O que se prova aqui, e por quê ────────────────────────────────────────
- *
- * 1. O escopo é o do USUÁRIO da sessão — `assigned_to: "me"`, que a rota
- *    resolve pelo `authz.user.id` e nunca por um id vindo do navegador. Tarefa
- *    de outro atendente não conta.
- * 2. Só `pending` e `in_progress` contam. `done` e `cancelled` são trabalho
- *    encerrado, e o `check` do banco e o filtro `aberto` da rota dizem a mesma
- *    coisa por `SITUACOES_ABERTAS_DA_TAREFA` — a régua compartilhada.
- * 3. Zero e erro não desenham NADA (nem "0"): a regra está escrita no catálogo,
- *    ao lado do campo `contador`, e é a mesma do contador de Casos.
- * 4. A recarga é de 60 s — o mesmo intervalo do contador de Casos, porque
- *    automação cria tarefa sem gesto de ninguém nesta aba.
- * 5. O tenant sai da SESSÃO no servidor: a rota filtra `organization_id` da
- *    organização ativa mesmo que o navegador peça outra, e a RLS segura o
- *    resto. Um contador que somasse a organização errada seria vazamento mudo.
- */
 import { render, screen } from "@testing-library/react";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";

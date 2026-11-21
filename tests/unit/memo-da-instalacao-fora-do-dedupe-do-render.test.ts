@@ -1,29 +1,3 @@
-/**
- * ═══ NENHUM MEMO DA INSTALAÇÃO REAPROVEITA UMA LEITURA DE ANTES DA ESCRITA ═══
- *
- * Durante um render, o Next embrulha o `fetch` global numa deduplicação por
- * requisição (`next/dist/server/lib/dedupe-fetch.js`): o primeiro GET guarda a
- * resposta, e todo GET idêntico seguinte NA MESMA requisição recebe essa
- * resposta sem sair para a rede — a menos que leve um `signal`, o opt-out que a
- * própria fonte declara ("If we're passed a signal [...] opts out of caching").
- * O `postgrest-js` chama o `fetch` com `signal: undefined` quando ninguém chamou
- * `.abortSignal()`.
- *
- * Os memos abaixo vivem ENTRE requisições, são invalidados por quem grava, e
- * são lidos no render. Se o memo vence (ou é invalidado) no começo de um render,
- * a 1ª chamada vai ao banco e a deduplicação guarda a resposta; a escrita grava e
- * invalida no meio; a 2ª chamada do MESMO render recebe a resposta de ANTES da
- * escrita — e a guarda de geração (onde existe) a aceita, porque a geração foi
- * capturada depois da invalidação. O memo fica com o valor velho por 30 s, e
- * toda requisição seguinte nega a escrita. O caso da marca, com o histórico do
- * CI, está em `branding-memo-da-instalacao.test.ts`.
- *
- * Diferente daquele arquivo, este NÃO dubla o `createAdminClient`: a leitura
- * passa pelo cliente de verdade (`lib/supabase/admin.ts` → `supabase-js` →
- * `postgrest-js` → `fetchDoServidor`) até o `fetch` global, que é onde o Next
- * deduplica. É o que prova que o `signal` posto na consulta CHEGA ao `fetch` — o
- * dublê de cadeia do outro arquivo não alcança essa pergunta.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { invalidarMarcaDaInstalacao, marcaDaInstalacao } from "@/lib/branding/instalacao";
@@ -45,11 +19,6 @@ import { appDaMeta, invalidarAppDaMeta } from "@/lib/channels/meta/app";
 let banco: Record<string, Record<string, unknown> | null> = {};
 let idasAoBanco = 0;
 
-/**
- * UM render em andamento: a tabela da deduplicação do Next. `null` = fora de
- * render, onde o Next não deduplica (o `React.cache` que a sustenta só tem
- * escopo dentro de um render).
- */
 let render: Map<string, Response> | null = null;
 
 function responder(corpo: unknown): Response {

@@ -1,10 +1,3 @@
-/**
- * `/app/ai/runs` existe para dizer "o que aconteceu e o que fazer". Com o
- * caminho legado gravando `error_code: "erro_legado"` para QUALQUER falha, ela
- * dizia as duas coisas erradas: numa instalação real a chave da OpenRouter
- * estava sem saldo, a tela mostrou três vezes `erro_legado` sem linha de
- * conserto, e o dono foi procurar bug de código num problema de fatura.
- */
 import { describe, expect, it } from "vitest";
 
 import { codigoDoErro } from "@/lib/ai/log-invocation";

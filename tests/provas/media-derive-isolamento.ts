@@ -155,9 +155,6 @@ async function main(): Promise<void> {
     const alheia = await sessao.from("messages").select("id").eq("id", msgB).eq("organization_id", orgB);
     assert.equal(alheia.error, null);
     assert.deepEqual(alheia.data, [], "JWT próprio não pode ler a mensagem B");
-    // Spec 08: whatsapp-media é privado, lido só por signed URL/service role.
-    // Nem o objeto próprio é download direto do JWT; a autorização positiva
-    // dele é na mensagem, e o handler privilegiado é medido abaixo.
     fase = "storage-direto-jwt";
     for (const objeto of objetos) {
       const proibido = await sessao.storage.from("whatsapp-media").download(objeto);

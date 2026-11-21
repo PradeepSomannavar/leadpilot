@@ -1,12 +1,3 @@
-/**
- * A CONFERÊNCIA DE CAMPO PERSONALIZADO DO NEGÓCIO (#2234) — os quatro exemplos
- * da issue, dublados, mais a catraca por origem, o fail-open e o que NÃO vaza.
- *
- * Os quatro exemplos (imobiliária fictícia) medem o degrau 1 e o degrau 2:
- * `orcamento_max: 2000` tem de ser gravado SEM chamada nenhuma, `quartos: 2` e
- * `tipo_imovel: "apartamento"` gravados, `quartos: 1` e `bairro: "Asa Norte"`
- * devolvidos com erro de ensino — todos em `decidindo`.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -295,11 +286,6 @@ describe("fail-open — tarefa desligada, sem credencial ou provedor fora grava 
     // Sem conferência não há campo removido: a escrita recebe o pedido intacto.
     expect(resultado.custom_fields).toBeUndefined();
     expect(resultado.estado).toBe("desligada");
-    // O DEGRAU 0 (o `padrao` do campo, #2730) lê o funil ANTES de saber que a
-    // tarefa está desligada — é de propósito: o padrão é determinístico e vale
-    // no estado PADRÃO do produto, onde a conferência está desligada. O que este
-    // teste quer provar continua provado: a conversa não é lida e o Jev não é
-    // chamado.
     expect(f.lidas).toEqual(["organizations", "crm_leads", "crm_pipelines"]);
     expect(f.lidas).not.toContain("conversations");
     expect(f.lidas).not.toContain("messages");
@@ -433,9 +419,6 @@ describe("as mensagens do turno — o Conversador antes da resposta, o Operador 
     expect(await pendentes(depois)).toEqual(["procuro algo pequeno", "pra mim e meu cachorro"]);
   });
 
-  // A pergunta ao Jev leva o valor CRU ("CEP é 01310-100?"). Se a mensagem
-  // chegasse com `[CEP]` — a máscara de telemetria do #2418 —, a conferência
-  // recusaria o CEP que o cliente acabou de digitar. CPF segue mascarado.
   it("CEP e telefone com hífen chegam como o cliente digitou; CPF segue mascarado", async () => {
     expect(
       await pendentes([

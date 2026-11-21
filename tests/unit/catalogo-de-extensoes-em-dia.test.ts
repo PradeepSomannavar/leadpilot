@@ -6,19 +6,6 @@ import { describe, expect, it } from "vitest";
 
 import { checkCompatibility, parseCatalog, parseManifest } from "@/lib/extensions/manifest";
 
-/**
- * O CATÁLOGO É DERIVADO DOS PACOTES — E NINGUÉM VERIFICA UM DERIVADO QUE NÃO TEM GUARDA.
- *
- * `extensoes/catalogo.json` guarda, por pacote, o `sha256` e o `byte_length` dos bytes que o
- * host vai baixar. `validateArtifact` confere os dois no ato da instalação. Se alguém corrigir
- * uma frase de um pacote e esquecer de regerar o catálogo, nada quebra aqui: quebra na
- * instalação de um cliente, com `extension_digest_mismatch`, a um dia de distância de quem
- * fez a mudança.
- *
- * Este teste recalcula do zero e compara. Ele é a razão de o catálogo poder ser um arquivo
- * versionado em vez de um serviço.
- */
-
 const RAIZ = join(__dirname, "..", "..");
 const DIR = join(RAIZ, "extensoes", "pacotes");
 const CATALOGO = join(RAIZ, "extensoes", "catalogo.json");
@@ -81,9 +68,6 @@ describe("catálogo de extensões", () => {
     expect(url.protocol).toBe("https:");
     expect(url.username).toBe("");
     expect(url.search).toBe("");
-    // O host monta `/packages/<sha256>.json` em cima da origem, então caminho aqui quebraria
-    // o endereço do pacote. É por isso que GitHub Pages de PROJETO não serve como origem:
-    // `https://usuario.github.io/REPO` tem caminho e é recusado por parseCatalog.
     expect(url.pathname).toBe("/");
     expect(url.hash).toBe("");
   });

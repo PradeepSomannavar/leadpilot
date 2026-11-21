@@ -1,24 +1,3 @@
-/**
- * Os invariantes do módulo financeiro estão no SCHEMA, não na prosa.
- *
- * Este arquivo lê o `baseline.sql` — o arquivo que o self-hoster realmente
- * aplica — e cobra que cada invariante tenha garantia mecânica. Invariante que
- * só existe em comentário é invariante que o primeiro PR apressado desfaz sem
- * nada reprovar.
- *
- * Não substitui `pnpm test:db`, que aplica o SQL de verdade. É o que dá para
- * provar sem Postgres, e o que impede a REGRESSÃO silenciosa destas decisões.
- *
- * ═══ ⚠️ POR QUE TUDO RODA SEM COMENTÁRIOS ═══
- *
- * Medido nesta sessão: a asserção do `for update` passava **com o lock removido
- * do SQL**, porque casava com a linha `-- FOR UPDATE: duas finalizações
- * simultâneas...` que EXPLICA o lock.
- *
- * O comentário que descreve um invariante é, por construção, o texto mais
- * parecido com o invariante — então é ele que faz a asserção passar quando o
- * código some. Um teste satisfeito pela prosa que o explica não vigia nada.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -38,11 +17,6 @@ const bloco = (() => {
   return semComentarios(baseline.slice(i));
 })();
 
-/**
- * O corpo de uma função, do `create` até o `revoke` dela — ancorado na ÚLTIMA
- * definição, que é a que vale: o baseline é dump + apêndice, aplicados em ordem
- * (CLAUDE.md, item 10).
- */
 function corpoDaFuncao(nome: string): string {
   const f = bloco.slice(bloco.lastIndexOf(`create or replace function public.${nome}`));
   const fim = f.indexOf(`revoke execute on function public.${nome}`);
@@ -56,9 +30,6 @@ describe("invariante 1 — nada é apagado", () => {
   });
 
   it("o item só cai junto se a ORGANIZAÇÃO sair", () => {
-    // `on delete cascade` no `sale_id` é seguro porque a comanda nunca é
-    // apagada. Se alguém introduzir um DELETE de comanda, este par vira perda
-    // silenciosa de histórico.
     expect(bloco).toMatch(/sale_id uuid not null references public\.sales\(id\) on delete cascade/);
   });
 });

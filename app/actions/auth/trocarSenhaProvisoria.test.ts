@@ -1,16 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * #3876 (fatia 1) — a troca OBRIGATÓRIA do primeiro acesso.
- *
- * O que se prova aqui:
- * - a senha nova passa pela MESMA régua da recuperação (`resetPasswordSchema`);
- * - a action só age quando existe vínculo com `senha_provisoria = true` — quem
- *   entrou por convite não é afetado por ela;
- * - a marca é APAGADA depois da troca (senão o gate tranca a pessoa num laço),
- *   o snapshot de permissões é derrubado e a trilha registra o ato;
- * - a senha nunca aparece em audit nem em log.
- */
 /** O evento que a action grava — tipo explícito para `mock.calls` não virar tupla vazia. */
 type EventoDeAudit = {
   action: string;

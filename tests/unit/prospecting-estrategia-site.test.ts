@@ -289,15 +289,6 @@ describe("estrategia-site", () => {
   });
 });
 
-/**
- * A ESTRATÉGIA VAI PARA O AGENTE — E O AGENTE NÃO RECEBE CONTEÚDO DE TERCEIRO.
- *
- * A instrução inteira sobe para o `system` (é a instrução do operador, ver
- * `blocoDeModo`). O que o site de outra pessoa publicou — nome, endereço,
- * resumo de HTML — é CONTEÚDO e vive no `user`, dentro da cerca de nonce. Um
- * bloco de estratégia que interpolasse esse conteúdo abriria a porta de injeção
- * pela lateral: o texto do site viraria instrução de sistema.
- */
 describe("a estratégia vai para o agente sem carregar conteúdo de terceiro", () => {
   const EMPRESA = "Clínica Vitta";
   const ENDERECO = "Rua das Flores, 123 — Centro";

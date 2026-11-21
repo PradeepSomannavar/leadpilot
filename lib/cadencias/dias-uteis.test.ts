@@ -32,9 +32,7 @@ describe("avancarDiasUteis", () => {
   });
 
   it("pula feriado nacional (1º de janeiro)", () => {
-    const dez31 = new Date("2025-12-31T10:00:00.000Z"); // quarta
-    // 1 dia útil: pula 1º/jan (feriado) e o fim de semana seguinte é longe —
-    // 2026-01-01 é feriado (quinta), então cai em 2026-01-02 (sexta).
+    const dez31 = new Date("2025-12-31T10:00:00.000Z");
     const resultado = avancarDiasUteis(dez31, 1);
     expect(resultado.toISOString()).toBe("2026-01-02T10:00:00.000Z");
   });

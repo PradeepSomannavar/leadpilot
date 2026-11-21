@@ -7,22 +7,6 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * #4107 — em três rotas representativas, a resposta MONTADA À MÃO leva o
- * `X-Request-Id` da requisição, e o valor é o MESMO do registro daquela
- * requisição (o id que a rota usa no `audit`/log), não um UUID novo.
- *
- * As três cobrem os formatos que não passam por `ok()`/`fail()`:
- *
- *  1. JSON    — `GET /api/v1/health` (200 + `NextResponse.json`).
- *  2. erro    — `POST /api/v1/admin/platform-admins` (405 montado à mão).
- *  3. export  — `GET /api/v1/contacts/export` (arquivo; o id também vai ao audit).
- *
- * O que NÃO se mede aqui, de propósito: o corpo e o status de cada rota já têm
- * teste próprio (`route.test.ts` ao lado); as asserções de corpo abaixo existem
- * só para provar que o carimbo não os trocou.
- */
-
 const ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ORG_ID = "22222222-2222-4222-8222-222222222222";

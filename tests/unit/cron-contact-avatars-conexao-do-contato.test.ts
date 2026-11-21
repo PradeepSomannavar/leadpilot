@@ -1,20 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Defeito medido em produção (sem nome de cliente, sem número de PR):
- * o cron de fotos escolhia a primeira `channel_sessions` WORKING da empresa,
- * sem ordem e sem ligação com o contato. Com WhatsApp E Instagram/Facebook
- * ligados, às vezes devolvia a linha social (`waha_session_name` nulo,
- * provider `zernio_social`): o `ref` saía nulo, o cron gravava "sem foto" e
- * só revisitava o contato em 7 dias, mesmo com foto disponível no WhatsApp.
- *
- * Este arquivo prova que a foto agora vem da conexão da conversa do contato:
- * lê a conversa mais recente dele, usa a sessão dessa conversa (só se WORKING
- * e não arquivada), resolve o `sessionRef` dela e pede a foto ao adapter dela.
- * Quem tem conversa nunca cai para outra conexão da empresa. Só o contato SEM
- * conversa nenhuma usa a conexão de mensagem da empresa que sabe buscar foto.
- */
-
 const CONTATO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const CAMINHO = `${ORG}/avatars/${CONTATO}.jpg`;

@@ -1,15 +1,3 @@
-/**
- * PROVA DE TELA DO #4507 — REMARCAR SEGUE O TIPO DO COMPROMISSO, NÃO O DA GRADE.
- *
- * O defeito, medido na vps-teste: com "Atendimento" selecionado na grade (o
- * padrão, sem `?tipo=`), Remarcar uma "Aula Coletiva" (serviço, 40 min) abria
- * "Agendar Atendimento" com o campo de duração = 40 e a consulta de horários do
- * tipo errado; Confirmar mandava `duration_minutes: 40` e a rota devolvia 422
- * `agenda_duracao_do_servico` — o compromisso não mudava. A causa: `onRemarcar`
- * não levava o tipo do compromisso, e a tela decidia tudo pelo selecionado.
- *
- *     npx vitest run tests/unit/agenda-remarcar-segue-o-tipo-do-compromisso.test.tsx
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,9 +38,6 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
   useAuth: () => ({ user: { id: "u1" }, activeOrg: { id: "o1", role: "agent" } }),
-  // `NewContactDialog` (dentro da entrada da agenda) lê a organização ativa para
-  // saber o país do formulário. Sem este export o render inteiro cai no mock e
-  // NADA da lista aparece — o teste mediria a queda, não o título.
   useActiveOrg: () => ({
     id: "o1",
     orgId: "o1",
@@ -70,10 +55,6 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
 });
 
-/**
- * A FRONTEIRA COM A REDE. O `title` que interessa é o que SAI da tela — guardar
- * os argumentos é a única forma de asseverar isto sem rota nem servidor.
- */
 const corposDoPost = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 const corposDoPatch = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 
@@ -113,12 +94,6 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
   }),
 }));
 
-/**
- * `data: undefined` de propósito: `_client.tsx` faz
- * `agendamentosVivos ?? (naJanelaDoServidor ? agendamentosIniciais : [])` — um
- * array vazio aqui APAGARIA a semente, e o caso do título na tela mediria a
- * ausência que o mock criou. Sem resposta, a primeira pintura manda.
- */
 vi.mock("@/hooks/agenda/useAgendamentos", () => ({
   useAgendamentos: () => ({ data: undefined, isError: false, isLoading: false }),
 }));

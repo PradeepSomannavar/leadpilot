@@ -1,22 +1,4 @@
 // @vitest-environment node
-/**
- * O exemplo do guia de integração FUNCIONA (#1529).
- *
- * `docs/integracao/webhooks-de-saida.md` é o que um integrador copia para o
- * próprio sistema. Um exemplo que parece certo e não confere a assinatura é
- * pior que nenhum: quem copia conclui que o CRM assina errado. Por isso o bloco
- * em Node do documento é EXTRAÍDO e executado num processo node de verdade
- * contra o vetor de referência — o mesmo que o guia publica e que
- * `lib/automation/actions/call-webhook.test.ts` confere no emissor.
- *
- * A tabela da §7 do guia (o vetor que o integrador copia) é LIDA do documento e
- * comparada com o VETOR daqui, e o VETOR é recalculado pelo emissor
- * (`assinaturaComCarimbo`) e pelo HMAC do corpo: um dígito trocado no guia, ou
- * um corpo de exemplo editado só de um lado, deixa o teste vermelho.
- *
- * O bloco em Python recebe o mesmo tratamento quando há um interpretador na
- * máquina (no CI Linux há `python3`); sem ele, o caso é pulado e não conta.
- */
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";

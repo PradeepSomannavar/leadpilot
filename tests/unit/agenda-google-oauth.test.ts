@@ -1,19 +1,3 @@
-/**
- * O consentimento e o token do Google.
- *
- * Três armadilhas medidas, e as três matam a conexão em silêncio — a agenda
- * simplesmente para de sincronizar no dia seguinte, sem erro na tela:
- *
- *  1. sem `prompt=consent`, a RECONEXÃO volta sem `refresh_token`;
- *  2. a resposta da RENOVAÇÃO não repete o `refresh_token` — quem substitui o
- *     objeto inteiro apaga o que acabou de renovar;
- *  3. `expires_in` é relativo; persistido cru, dá um token que nunca vence.
- *
- * E uma quarta, que não mata conexão nenhuma: tranca quem tem a agenda num
- * e-mail diferente do login do CRM. Sem `select_account`, o `login_hint` deixa
- * de sugerir e passa a impor — o Google autoriza a conta que já estava logada
- * no navegador, sem mostrar o seletor (issue #929).
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -52,18 +36,10 @@ describe("montarUrlDeConsentimento", () => {
     // `prompt` é um CONJUNTO para o Google, não um valor: pinar a lista inteira
     // impede que tirar um dos dois passe despercebido (ver o cabeçalho).
     expect(url.searchParams.get("prompt")?.split(" ").sort()).toEqual(["consent", "select_account"]);
-    // Os asserts acima leem por `searchParams.get()`, que DECODIFICA antes de
-    // comparar — um espaço mal codificado no fio chegaria aqui já consertado, e
-    // nenhum gate veria. Este prende a forma que SAI: `URLSearchParams` serializa
-    // o espaço como `+`, e o endpoint de autorização do Google lê a query como
-    // form-urlencoded, onde `+` é espaço.
     expect(bruto).toMatch(/[?&]prompt=consent(\+|%20)select_account(&|$)/);
   });
 
   it("deixa escolher OUTRA conta — a agenda pode estar num e-mail diferente do login do CRM", () => {
-    // Issue #929: quem entra no CRM com um e-mail e tem a agenda em outro chega
-    // na tela do Google e autoriza, sem seletor, a conta que já estava logada no
-    // navegador — e a agenda errada volta para o CRM.
     const url = new URL(montarUrlDeConsentimento(APP, { state: "abc", contaSugerida: "ana@clinica.com.br" }));
     const pedidos = url.searchParams.get("prompt")?.split(" ") ?? [];
 
@@ -123,9 +99,6 @@ describe("lerRespostaDeToken", () => {
   });
 
   it("resposta sem validade declarada conta como JÁ vencida", () => {
-    // O desfecho conservador: no pior caso gastamos uma renovação a mais. O
-    // contrário — supor uma hora que ninguém prometeu — dá 401 no meio de um
-    // agendamento.
     const r = lerRespostaDeToken({ access_token: "ya29.novo" }, { agora: AGORA });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -281,9 +254,6 @@ describe("clientSecretTemFormato", () => {
   });
 
   it("⭐ recusa a colagem do JSON de credenciais — o defeito medido em produção", () => {
-    // O que o dono colou: o secret JUNTO com o resto da linha do arquivo JSON.
-    // A aspa e a vírgula é que o Google rejeitava lá na frente como
-    // `invalid_client`, longe da tela que causou o erro.
     expect(clientSecretTemFormato('GOCSPX-abcdEFGH1234_ijklMNOP5678-qrs","redirect_uris')).toBe(false);
     // As três marcas da colagem errada, isoladas.
     expect(clientSecretTemFormato('GOCSPX-tem"aspa')).toBe(false);

@@ -2,18 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-/**
- * Fidelidade do bootstrap legado, antes do baseline (Refs #887).
- *
- * Resgate do #3542, contribuição original de @webtecnica. As sondas próprias
- * do harness registram ACL direta e efetiva no schema de teste; só o recibo
- * atravessa o install/update e os moldes. Não exige ALL em tabelas finais.
- *
- * O perfil observado em imagens Supabase legadas não decide permissões de
- * projetos novos nem desfaz o fechamento do provedor (decisão219A).
- * PG15 tem sete privilégios de tabela; o ALL do PG17 inclui MAINTAIN.
- * A issue #887 já foi resolvida e lançada na 1.92; este é um reforço do harness.
- */
 const PAPEIS = ["anon", "authenticated", "service_role"] as const;
 const FAMILIAS = ["functions", "sequences", "tables"] as const;
 const PERFIL = "supabase-public-legado-all";

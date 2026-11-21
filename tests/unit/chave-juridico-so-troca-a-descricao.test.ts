@@ -1,29 +1,3 @@
-/**
- * A CHAVE POR ASSUNTO JURÍDICO TROCA SÓ A DESCRIÇÃO DA FERRAMENTA — E NADA MAIS.
- *
- * Seção 8 do desenho do mantenedor (comentário 5999897516 no PR #2156), com os
- * quatro casos que ele pediu. A chave mora em `ai_agent_versions.
- * handoff_legal_enabled` (padrão LIGADO) e age em UM sítio só: a descrição da
- * ferramenta `request_human_handoff`, que é onde o modelo lê "questão
- * jurídica/financeira sensível" e aprende que assunto jurídico é motivo de
- * passar a conversa.
- *
- * Os quatro casos:
- *
- * 1. chave LIGADA: a descrição é byte a byte a de antes — quem não mexer em
- *    nada não muda nada;
- * 2. chave DESLIGADA: a descrição sai sem "jurídica", mantém "questão financeira
- *    sensível" e ganha a frase nova dizendo que assunto jurídico é o trabalho
- *    normal deste atendimento;
- * 3. `handoff_tool_enabled` DESLIGADO: a ferramenta continua AUSENTE (a chave
- *    nova não ressuscita o que a irmã removeu);
- * 4. chave DESLIGADA + "quero falar com uma pessoa": a conversa ainda vai para
- *    uma pessoa — o pedido explícito (`detectHumanHandoffRequest`) não lê a
- *    chave (condição 4 do desenho), e `handoff_keywords` também não.
- *
- * Sabotagem medida: tirar a troca (ou a coluna do SELECT de `agent-config.ts`)
- * derruba estes casos — ver "O que medimos" no comentário do PR.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

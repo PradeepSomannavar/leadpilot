@@ -1,7 +1,3 @@
-/**
- * O dossiê nomeia quem interveio — e só nomeia membro da organização da
- * sessão, com o `full_name` e nada mais (a regra de `nomesDosAtendentes`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -92,9 +88,6 @@ function adminDaInstalacao() {
   };
   return {
     from: () => vinculos,
-    // O nome sai de UMA consulta a `fn_nomes_dos_membros` (migration 9314): a
-    // função devolve só quem tem vínculo com a org pedida, com `full_name` e
-    // e-mail — a rota é quem decide expor apenas o nome.
     rpc: async (funcao: string, args: { p_org: string; p_ids: string[] }) => {
       if (funcao !== "fn_nomes_dos_membros") return { data: null, error: { message: "rpc inesperado" } };
       const daOrg = args.p_org === ORG ? [MEMBRO, MEMBRO_SEM_NOME] : [];

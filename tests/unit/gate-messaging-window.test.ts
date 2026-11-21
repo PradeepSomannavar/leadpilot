@@ -33,9 +33,6 @@ function baseCtx(over: Partial<GateContext> = {}): GateContext {
 
 describe("gate messaging_window", () => {
   it("canal de auto-restrição registra skipped — nunca pass silencioso", () => {
-    // WAHA fala livre a qualquer hora. O gate continua NA cadeia e continua sendo
-    // avaliado; o que muda é o veredito. É a diferença entre "não regrediu" e
-    // "consigo provar que não regrediu" (invariante 4 da doutrina).
     const v = messagingWindowGate.evaluate(
       baseCtx({ provider: "waha", messagingWindow: { lastInboundAt: horasAtras(99) } }),
     );
@@ -77,9 +74,6 @@ describe("gate messaging_window", () => {
   });
 
   it("a razão do veto diz a SAÍDA, não só o problema", () => {
-    // A cadeia devolve `reason` ao modelo como erro instrutivo. Um veto que apenas
-    // nega faz o modelo tentar de novo igual — e o turno morre em silêncio, que é
-    // o oposto do invariante 4 do sistema vivo.
     const v = messagingWindowGate.evaluate(
       baseCtx({ provider: "meta_cloud", messagingWindow: { lastInboundAt: horasAtras(30) } }),
     );
@@ -119,9 +113,6 @@ describe("gate messaging_window — template é a saída, não um bypass", () =>
   });
 
   it("template NÃO desliga os outros gates — só este muda", () => {
-    // A flag vive em `messagingWindow`, não num campo global de contexto: um
-    // `ctx.isTemplate` de topo convidaria outros gates a consultá-lo, e aí
-    // template viraria bypass de opt-out e LGPD.
     const ctx = baseCtx({
       provider: "meta_cloud",
       messagingWindow: { lastInboundAt: null, isTemplate: true },

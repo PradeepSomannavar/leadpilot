@@ -1,11 +1,3 @@
-/**
- * Quem decide se alguém recebe um parabéns é `diasDeAniversarioAgora`, e ela é
- * pura de propósito: as três coisas que ela acerta (o fuso, a hora e o 29 de
- * fevereiro) são caras ou impossíveis de exercitar contra o banco.
- *
- * O 29 de fevereiro é o caso que justifica o arquivo sozinho: sem ele, esperar
- * o defeito aparecer custa quatro anos.
- */
 import { describe, expect, it } from "vitest";
 
 import { diasDeAniversarioAgora, HORA_DE_PARABENIZAR } from "./route";
@@ -31,9 +23,6 @@ describe("diasDeAniversarioAgora", () => {
   });
 
   it("o dia é o LOCAL, não o do UTC", () => {
-    // 03:00 UTC do dia 15 ainda é dia 14 em São Paulo, e é lá que são 00:00...
-    // às 12:00 UTC do dia 15 é dia 15 às 09:00. O que importa é que a virada do
-    // dia siga o relógio da organização, nunca o do servidor.
     const as9Do15 = new Date("2026-09-15T12:00:00.000Z");
     expect(diasDeAniversarioAgora(as9Do15, "America/Sao_Paulo")).toEqual([915]);
   });

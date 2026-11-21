@@ -1,36 +1,3 @@
-/**
- * O CONSUMIDOR DE `lead.won` — #1477, itens 1 e 2 da CR do PR #2220.
- *
- * Um `it` por critério da CR, e os DOIS caminhos que existem no produto:
- *
- *   (a) QUALQUER transição para `won` dispara a abertura da comanda, com a
- *       opção LIGADA — arrastar o card (`POST /leads/[id]/move`) e o botão
- *       Ganhar (`/win` → `encerraDemanda`). Os dois mudam
- *       `crm_leads.status` para `won` e ninguém dos dois escreve no
- *       financeiro: quem grava `lead.won` é o gatilho
- *       `fn_emit_event_on_lead_change` (`supabase/baseline.sql`). É por isso
- *       que o banco falso daqui EMITE a mesma linha que o gatilho emite — sem
- *       essa ponte o teste provaria o handler, não o caminho.
- *   (b) opção DESLIGADA (padrão: a chave ausente) → nada é escrito;
- *   (c) o MESMO evento entregue duas vezes (o dreno reexecuta todos os
- *       handlers da linha quando um deles falha) → UMA comanda só.
- *
- * ─── Por que a porta mora no funil e não na rota ────────────────────────────
- *
- * `settings.comanda_no_ganho`, lido POR FUNIL. A régua é
- * `docs/doctrine/extensoes.md`: o consumidor é a extensão, o barramento é o
- * ponto genérico do núcleo, e a pergunta-raiz ("se nenhuma organização
- * ativar isto, a operação comum continua inteira?") é o porquê de o PADRÃO
- * ser desligado — em loja com checkout, infoproduto ou imobiliária o valor do
- * negócio não é conta a receber, e a comanda viraria uma comanda aberta sem
- * nada a cobrar.
- *
- * ─── O que este arquivo NÃO mede ────────────────────────────────────────────
- *
- * O que `comandaDoGanho` faz com a entrada (comanda, item com o valor,
- * vínculo e a trava) — isso continua em `comanda-do-ganho.test.ts`. Aqui se
- * mede o GATILHO (o caminho), a PORTA (o opt-in) e a REPETIÇÃO (o retry).
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,11 +6,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { dispatchEvent, registerHandler, type EventRow } from "@/lib/event-log/dispatcher";
 
-/**
- * O banco que os mocks devolvem é trocado a cada teste. `vi.hoisted` porque o
- * corpo do `vi.mock` é içado para o topo do arquivo: sem isto a fábrica lê uma
- * variável ainda não inicializada e o teste morre no import, não na promessa.
- */
 const estado = vi.hoisted(() => ({ banco: null as unknown, financeiroInstalado: true }));
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => estado.banco) }));
@@ -102,13 +64,6 @@ function comparar(a: unknown, b: unknown): number {
   return String(a).localeCompare(String(b));
 }
 
-/**
- * O banco falso, com UMA particularidade que nenhum outro falso tem: gravar em
- * `crm_leads` uma etapa `is_won` emite `lead.won` NA MESMA FORMA do gatilho
- * `fn_emit_event_on_lead_change` — `{lead_id, value_cents}` e SEM ator, porque
- * o `event_log` não guarda quem fez. É a ponte que permite testar caminho,
- * port e retry com a função real dos dois botões.
- */
 function montarBanco(cenario: { funil: Row; lead?: Row; moedaOrg?: string }) {
   const tabelas: Record<string, Row[]> = {
     crm_leads: [
@@ -476,9 +431,6 @@ describe("(c) idempotência sob retry do dreno", () => {
     await fecharPeloArrasto(banco);
     await dispatchEvent(eventoDoGanho(banco), { orgParada: false });
 
-    // Reabertura de verdade: o lead volta para a etapa aberta e o gatilho
-    // emite `lead.reopened` (que ninguém aqui consome). O segundo fecho, pelo
-    // botão, é um evento NOVO — e é ele que a trava do vínculo tem de pegar.
     const lead = banco.linhas("crm_leads")[0] as Row;
     lead.stage_id = ETAPA_ABERTA;
     lead.status = "open";
@@ -492,13 +444,6 @@ describe("(c) idempotência sob retry do dreno", () => {
   });
 });
 
-/**
- * (d) O evento é PISTA, não fato. `emit_event` aceita chamador `authenticated`
- * com papel `viewer` (última definição em `supabase/baseline.sql`), e `lead.won`
- * não está na lista de tipos que ele reserva — então a linha pode chegar ao
- * barramento sem que negócio nenhum tenha sido ganho, com o valor que quem a
- * forjou quis. Estes casos montam a linha À MÃO, sem passar pelo gatilho.
- */
 describe("(d) o evento forjado não abre comanda nem dita o valor", () => {
   const OUTRA_ORG = "88888888-8888-4888-8888-888888888888";
 
@@ -570,12 +515,6 @@ describe("(d) o evento forjado não abre comanda nem dita o valor", () => {
   });
 });
 
-/**
- * (e) LGPD: o título do negócio NÃO sai do alcance do redact. Ele costuma ser o
- * nome ou o telefone do contato (a automação cria o negócio com
- * `nomeDoContato(contact) ?? phone_number`), e `fn_lgpd_cascade_redact_contact`
- * anonimiza `crm_leads.title` mas não toca `sale_items` nem `crm_lead_links`.
- */
 describe("(e) o título do negócio não é copiado para o financeiro", () => {
   it("nenhuma escrita em comanda, item ou vínculo carrega o título — o item leva o vocabulário do funil", async () => {
     const PESSOAL = "Maria Aparecida 11 98888-7777";
@@ -593,10 +532,6 @@ describe("(e) o título do negócio não é copiado para o financeiro", () => {
   });
 });
 
-/**
- * (f) Item 1 da #2475: a moeda do negócio contra a da organização, e o audit
- * da comanda que antes nascia invisível no painel.
- */
 describe("(f) moeda do negócio x moeda da organização + audit da comanda", () => {
   it("moeda diferente da da organização: a comanda é PULADA e nada vai ao financeiro", async () => {
     // Negócio em USD numa organização em BRL: abrir a comanda misturaria
@@ -623,10 +558,6 @@ describe("(f) moeda do negócio x moeda da organização + audit da comanda", ()
   });
 
   it("a armadilha do DEFAULT 'BRL': organização em EUR com lead recém-nascido não é pulada", async () => {
-    // `crm_leads.currency` tem DEFAULT 'BRL'. Uma organização em EUR cujo lead
-    // nasceu sem moeda escolhida carrega 'BRL' por conta do banco — e uma
-    // guarda ingênua (`lead.currency !== org.currency`) pularia COMPLETO o
-    // financeiro dessa organização. O 'BRL' aqui é o default, não uma escolha.
     const banco = montarBanco({
       funil: { comanda_no_ganho: true },
       lead: { currency: "BRL" },

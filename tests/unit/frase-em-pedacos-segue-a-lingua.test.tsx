@@ -1,29 +1,6 @@
-/**
- * FRASE MONTADA EM PEDAÇOS: A CONJUNÇÃO E A ORDEM VÊM DO DICIONÁRIO.
- *
- * ─── Os dois defeitos que estes casos prendem ──────────────────────────────
- *
- * 1. O editor da ação do follow-up dizia `{t("{{volta}}")} e {t("{{voltas}}")}`:
- *    o "e" era texto cru de JSX entre duas chamadas `t()`, e quem usa em
- *    espanhol lia "{{volta}} e {{voltas}}" no meio de uma frase em espanhol.
- *    O guarda do espanhol não vê uma letra solta, então o verde dele não prova
- *    nada aqui — quem prova é a tela montada com `idioma="es"`.
- * 2. "há N dias" era `t("há")` + número + unidade. Em português e em espanhol
- *    o marcador vem antes ("hace 3 días"); em inglês vem depois ("3 days ago"),
- *    e nenhuma tradução de `t("há")` sozinho conserta a ordem. Virou uma chave
- *    com lacuna, `há {tempo}`, e cada língua põe a lacuna onde precisa.
- *
- * O que NÃO pode mudar: o português sai byte a byte igual a antes, e o espanhol
- * também (`hace` já vinha antes do número).
- *
- *     pnpm vitest run tests/unit/frase-em-pedacos-segue-a-lingua.test.tsx
- */
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// O ActionForm consulta os modelos aprovados já no topo, para o mapa de
-// variáveis do passo de modelo. Esta tela não monta QueryClient — e o assunto
-// aqui é a frase, não a lista.
 vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
   useModelosAprovadosDoFluxo: () => ({ isLoading: false, isError: false, data: [] }),
 }));

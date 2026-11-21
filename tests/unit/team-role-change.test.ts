@@ -1,13 +1,3 @@
-/**
- * G2-02 — PATCH /api/v1/team/[user_id] (role change).
- *
- * Prova, contra o Route Handler REAL (auth e Supabase mockados):
- *  - último admin da org não pode ser rebaixado (409 state_conflict, sem write);
- *  - com 2 admins ativos o rebaixamento passa (200) e audita
- *    action='team.role_changed' com actor e antes/depois;
- *  - role fora do enum → 422 validation_error (Zod);
- *  - o alias /role continua roteando pela mesma lógica.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

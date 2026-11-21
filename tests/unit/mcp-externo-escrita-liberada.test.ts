@@ -1,31 +1,4 @@
 // @vitest-environment node
-/**
- * #4445 — ESCRITA de servidor MCP externo DURANTE o atendimento, com
- * autorização explícita por conexão.
- *
- * ── O que este arquivo prova, e por que cada caso existe ───────────────────
- *
- *  1. A escrita LIBERADA roda no turno: chega ao servidor de fora, volta com a
- *     confirmação e entra na trilha com desfecho `ok`. Hoje (antes desta
- *     fatia) ela morria em `escrita_sem_escopo_do_turno` — é o RED do caso.
- *  2. A lista é EXPLÍCITA: `*`, `all` e `erp_*` não são expandidos. A sabotagem
- *     que aceitar curinga reprova aqui, e o nome que ele pretendia liberar
- *     continua recusado.
- *  3. Ferramenta FORA da lista = recusa NOMEADA (`escrita_nao_liberada`, com o
- *     nome da ferramenta e o da conexão), sem byte de rede e com `negado` na
- *     trilha — nunca timeout nem "erro inesperado".
- *  4. Falha do sistema EXTERNO não derruba o atendimento: a execução resolve
- *     (não lança), o modelo recebe a instrução de não confirmar sucesso e a
- *     trilha registra `erro_externo`. Fazer a falha matar o turno reprova aqui.
- *  5. Auditoria de TODA escrita: ferramenta, conexão, conversa, argumentos
- *     RESUMIDOS e desfecho. O payload inteiro não entra.
- *  6. A LEITURA e o catálogo compilado não mudam de comportamento.
- *
- * O servidor de mentira é um MCP Streamable HTTP de verdade (socket, cabeçalho,
- * corpo) — a mesma fronteira que `externo.test.ts` usa. Nenhum caso fala com a
- * internet: o stub mora em `127.0.0.1`, que o guard anti-SSRF recusa de
- * propósito, e aqui ele é injetado só para o loopback passar.
- */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -166,10 +139,6 @@ beforeAll(async () => {
         res.writeHead(400).end();
         return;
       }
-      // ERP MUDO: a conexão fica aberta sem resposta. Quem corta é o timeout do
-      // turno (`TIMEOUT_DA_CHAMADA_NO_TURNO_MS`), que é justamente o que o
-      // caso 4 exercita. O `setTimeout` de segurança só evita socket pendurado
-      // no fim da suíte.
       if (erpMudo && mensagens.some((m) => m.method === "tools/call")) {
         setTimeout(() => {
           if (!res.writableEnded) res.writeHead(503).end();
@@ -195,11 +164,6 @@ beforeEach(() => {
   auditSpy.mockClear();
 });
 
-/**
- * O guard anti-SSRF de produção com a ÚNICA exceção que o teste precisa: o
- * stub mora em `127.0.0.1`, faixa privada recusada de propósito. Allowlist,
- * `redirect: manual` e a ordem das peças continuam as de produção.
- */
 function fetchDoStub() {
   return fetchDeSaida(base, {
     conferirUrl: (url) => {
@@ -490,10 +454,6 @@ describe("escrita liberada roda no turno e volta ao modelo", () => {
   });
 
   it("não há liberação da ORGANIZAÇÃO inteira: a chave `organizacao` não libera nenhuma conexão", async () => {
-    // Guarda do doc de decisão 347 = A. Uma lista "para toda conexão" faria o
-    // nome liberado para um sistema valer num servidor do agente que anuncia
-    // uma ferramenta homônima de OUTRO sistema. Restaurar a união em
-    // `escritasLiberadasDaConexao` reprova aqui.
     const legado = lerEscritaLiberada({ mcp_externo_escrita: { organizacao: ["erp_cancelar_reserva"] } });
     expect(escritasLiberadasDaConexao(legado, CONEXAO_COMPARTILHADA)).toEqual([]);
     expect(escritasLiberadasDaConexao(legado, "6f1c2b9e-0000-4000-8000-000000000001")).toEqual([]);

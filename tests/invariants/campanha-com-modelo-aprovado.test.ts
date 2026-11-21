@@ -1,14 +1,3 @@
-/**
- * MIGRATION 0710 — campanha com modelo aprovado.
- *
- * O que só o banco prova: `message_mode` é vocabulário FECHADO (`text` |
- * `template`) e o modelo exige nome E idioma — a plataforma identifica a
- * definição pelos dois.
- *
- * Entrega e leitura do modelo pelo oficial direto (os carimbos `delivered_at` /
- * `read_at` com `status = 'sent'`) são do #2937 e já têm prova própria em
- * `tests/invariants/ack-da-api-oficial-alcanca-o-destinatario.test.ts`.
- */
 import { describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";

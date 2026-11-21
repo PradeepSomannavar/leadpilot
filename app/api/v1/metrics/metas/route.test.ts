@@ -1,22 +1,3 @@
-/**
- * GET /api/v1/metrics/metas — a meta mensal e o progresso (issue #3025, fatia 1).
- *
- * Dados fixados, sem banco: a rota devolve o alvo da empresa no MÊS da janela
- * pedida, o REALIZADO contado naquela janela (status `won` e `closed_at` entre
- * `from` e `to`) e o derivado — percentual, quanto falta e se foi atingida.
- * Caso sem meta responde vazio explicando: nunca NaN, nunca 0 fingindo medição.
- *
- * O falso NÃO é ingênuo: ele APLICA os filtros no dataset de cada tabela
- * (`.eq`/`.gte`/`.lt`), respeita `head: true` (que é como a contagem por
- * `count: "exact"` chega sem trazer linha) e o `select` da tabela-base sem
- * contagem. É por isso que ele também mede a JANELA: um ganho fechado fora dela
- * só deixa de contar se a rota de fato filtrar `closed_at` — a sabotagem que
- * remove esse filtro tem de derrubar estes casos, e derruba.
- *
- * A organização vem do `requireRole` (cookie validado); o falso filtra por
- * `organization_id`, então uma meta cadastrada na org do vizinho NÃO aparece —
- * é o mesmo eixo que o invariante de RLS mede em banco de verdade.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -51,12 +32,6 @@ function usuario(): AuthUser {
 type Linha = Record<string, unknown>;
 type Resposta = { data: unknown; count: number | null; error: { message: string } | null };
 
-/**
- * Query builder mínimo com a régua do SERVIDOR.
- *
- * `select(colunas, { count, head })`: `head: true` devolve `data: null` e só o
- * `count`, exatamente como o PostgREST — é o caminho da contagem do realizado.
- */
 function fakeSupabase(dados: Record<string, Linha[]>, erroEm?: string) {
   const consultas: Array<{
     tabela: string;
@@ -117,10 +92,6 @@ function fakeSupabase(dados: Record<string, Linha[]>, erroEm?: string) {
         );
         return builder;
       };
-      // A partir da #3602 a rota faz uma leitura PAGINADA própria (as duas
-      // parcelas do período): `.order()` e `.range()` precisam existir aqui com
-      // a régua do servidor — `range` fatia o dataset e o `count` continua
-      // sendo o total ANTES do corte, como no PostgREST.
       builder.order = (coluna: string) => {
         registro.ordens.push(coluna);
         return builder;
@@ -155,10 +126,6 @@ function meta(id: string, parcial: Record<string, unknown>): Linha {
   };
 }
 
-/**
- * Um negócio ganho: `status` e `closed_at` são o par que define o realizado.
- * `pipeline_id` nulo = o funil não recorta (a meta da empresa conta tudo).
- */
 function lead(id: string, parcial: Record<string, unknown>): Linha {
   return {
     id,
@@ -176,11 +143,6 @@ function lead(id: string, parcial: Record<string, unknown>): Linha {
   };
 }
 
-/**
- * Fixture feliz: alvo 10, TRÊS ganhos fechados na janela — e três armadilhas
- * que só contam se a rota estiver errada: um ganho fechado em AGOSTO (fora da
- * janela), um perdido DENTRO da janela e um ganho sem `closed_at`.
- */
 function setembro(): Record<string, Linha[]> {
   return {
     crm_metas: [meta("m1", { alvo: 10 })],
@@ -347,12 +309,6 @@ describe("GET /api/v1/metrics/metas", () => {
     const corpo = (await res.json()) as { error?: { code?: string } };
     expect(corpo.error?.code).toBe("internal_error");
   });
-
-  // ─── As duas parcelas do período (fatia 2, item 1, da #3602) ──────────────
-  //
-  // O defeito medido antes do conserto: a rota devolvia só a contagem e o
-  // painel mostrava o setup como se fosse o contrato inteiro — a mensalidade
-  // nova do mês não aparecia em número nenhum.
 
   it("devolve vendido único (R$ 3.000) e recorrência nova (R$ 500/mês) SEPARADOS", async () => {
     permitido();

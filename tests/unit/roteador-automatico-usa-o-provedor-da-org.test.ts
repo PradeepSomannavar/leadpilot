@@ -1,16 +1,3 @@
-/**
- * "AUTOMÁTICO — USA O PROVEDOR DA ORGANIZAÇÃO" TEM DE SER VERDADE.
- *
- * A tela do roteador grava `classifier_model: null` quando a pessoa escolhe
- * "Automático". O loader trocava esse vazio por `claude-haiku-4-5`, e o seam
- * trata o modelo do call site como knob de ambiente (degrau 3), que vence o
- * padrão da organização (degrau 5). Numa organização só-OpenAI o resultado era
- * `openai` + `claude-haiku-4-5`: o provedor responde "modelo inexistente", TODA
- * classificação falha e toda conversa cai no fallback do roteador.
- *
- * O teste atravessa as três peças reais — loader, classificador e a decisão do
- * seam — porque o defeito só existe na junção delas.
- */
 import { describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 

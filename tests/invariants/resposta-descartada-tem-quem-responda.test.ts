@@ -8,24 +8,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * A RESPOSTA DESCARTADA TEM QUEM RESPONDA DEPOIS (#1940).
- *
- * `respostaFicouObsoleta` (lib/agent-engine/agent/turno-ja-respondido.ts) segura a
- * resposta de um turno quando o cliente escreve de novo enquanto o modelo pensa.
- * Isso só é seguro se a mensagem nova ganhar turno próprio: cliente sem resposta
- * é pior que resposta dupla. `turno-nao-responde-duas-vezes.test.ts` prova que a
- * resposta não sai; este arquivo prova que alguém responde depois — pelo caminho
- * de produção (evento `ai_agent.dispatch_requested` → drain → job `inbound_turn`),
- * não gravando a mensagem direto no banco.
- *
- * E o caso em que ninguém responderia: a mensagem reentregue com atraso chega
- * DEPOIS da leitura do turno, mas com o relógio do aparelho ANTERIOR à última
- * mensagem lida. O anti-backlog do drain ordena por esse relógio e pula o evento
- * dela como superado; se a régua descartasse a resposta por causa dela, o
- * cliente ficaria sem nenhuma.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -64,10 +46,6 @@ let enviados = 0;
 // A régua compara com `now()`, então os instantes são relativos ao relógio real.
 const haSegundos = (s: number): string => new Date(Date.now() - s * 1000).toISOString();
 
-/**
- * `em` é quando a mensagem chegou a nós (`created_at`); `sentAt` é o relógio do
- * aparelho do cliente — iguais, salvo na mensagem reentregue com atraso.
- */
 async function inbound(texto: string, em: string, sentAt = em): Promise<string> {
   const id = crypto.randomUUID();
   await pool.query(
@@ -79,16 +57,6 @@ async function inbound(texto: string, em: string, sentAt = em): Promise<string> 
   return id;
 }
 
-/**
- * O caminho de produção da mensagem até um turno: a ingestão emite
- * `ai_agent.dispatch_requested` (`pedirDespachoDoAgente`, lib/channels/pos-entrada.ts)
- * e o drain o transforma em job — ou o pula (anti-backlog, portão de capacidade).
- *
- * O portão de capacidade só enfileira com agente publicado no número. O agente
- * sai logo depois do drain: os turnos seguem pelo mesmo caminho genérico de
- * `turno-nao-responde-duas-vezes.test.ts`, e é o drain — não o agente — que
- * está sob teste aqui.
- */
 async function despacharPeloDrain(msgId: string): Promise<void> {
   const agente = crypto.randomUUID();
   const versao = crypto.randomUUID();
@@ -129,11 +97,6 @@ const USO = {
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-/**
- * Modelo fake: na 1ª chamada pede `send_message`; depois encerra. Com `chegada`,
- * a pergunta do cliente CHEGA nessa 1ª chamada — durante os 10–40 s do modelo,
- * como no caso medido — e é despachada pelo drain.
- */
 function modelo(chegada: { sentAt?: string } | null) {
   let chamadas = 0;
   return async () => {

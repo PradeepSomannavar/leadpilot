@@ -1,26 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A RECUSA DO WEBHOOK DA META DEIXA RASTRO E NÃO PEDE REENTREGA (issue #290, item 3).
- *
- * O defeito: payload fora do contrato respondia 400. A Meta reentrega tudo que não
- * recebe 2xx, em backoff — então um corpo que nunca vai melhorar virava laço por
- * horas, e reentregas assim podem suspender a WABA. O desenho é o do lado WAHA,
- * que já está na main: responder 200, arquivar o corpo cru com `status = 'error'`
- * e o motivo, e avisar na Central.
- *
- * O que estes casos observam é o COMPORTAMENTO: o status HTTP, a linha que chegou
- * ao arquivo (`webhook_events_log`) e o aviso que chegou à Central
- * (`agent_inbox_items`). Nenhum caso pergunta se um símbolo existe.
- *
- * O que NÃO pode mudar, e está aqui de propósito:
- *   - assinatura: corpo torto SEM HMAC válido continua 401 e não vira linha;
- *   - idempotência: a MESMA entrega repetida não cria segunda linha nem segundo aviso;
- *   - sucesso: payload real bem assinado continua 200 e é ingerido;
- *   - o GET de verificação continua respondendo o challenge em texto puro.
- */
-
 const SESSAO = { id: "sess-1", organizationId: "org-1", wabaId: "2434045433735175" };
 const APP_SECRET = "app-secret-de-teste";
 const VERIFY_TOKEN = "verify-token-de-teste";
@@ -45,11 +25,6 @@ vi.mock("@/lib/channels/meta/ingest", () => ({
   ingestMetaAppContactSync: async () => ({ status: "ingested" }),
 }));
 
-/**
- * O banco de mentira: guarda o que foi arquivado e o que foi avisado, e imita o
- * que o Postgres faria com a chave de idempotência — a segunda entrega com o
- * MESMO id responde `23505`, como um INSERT repetido de verdade.
- */
 const arquivados = new Map<string, Record<string, unknown>>();
 const avisos: Record<string, unknown>[] = [];
 /** Liga uma falha de escrita do arquivo (não é dedup): a resposta não pode mentir. */

@@ -2,24 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * O IDIOMA DA INTERFACE — a escolha que não mudava nada.
- *
- * ─── O que existia ─────────────────────────────────────────────────────────
- *
- * Um seletor no perfil, salvo em `user_metadata.locale`, que NINGUÉM lia.
- * Medido: nenhuma biblioteca de i18n, nenhuma pasta de tradução, nenhum
- * consumidor do campo. Escolher "English (US)" não mudava uma letra.
- *
- * É a mesma classe do rodapé que mostra uma versão que não é a que roda: o
- * operador configura, nada acontece, e ele conclui que o sistema está quebrado.
- *
- * ─── O que estes casos prendem ─────────────────────────────────────────────
- *
- * Que faltar tradução DEGRADE para português em vez de mostrar a chave; que a
- * lista de idiomas oferecida seja a mesma que o dicionário serve; e que só
- * apareça no seletor idioma que realmente muda a tela.
- */
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMAS, IDIOMA_PADRAO, normalizarIdioma, parseAcceptLanguage } from "@/lib/i18n/idiomas";
 import { NAV_DESTINATIONS, NAV_GROUPS } from "@/lib/navigation/registry";
@@ -58,9 +40,6 @@ describe("normalizar o idioma que veio do perfil", () => {
 });
 
 describe("Accept-Language de quem ainda não tem sessão", () => {
-  // As telas públicas (login, signup, convite, legal) não têm `user` pra
-  // consultar — sem isto, um visitante em espanhol via anônimo cai sempre em
-  // português, mesmo que o navegador dele diga `es` na frente da lista.
   it("acha o primeiro idioma suportado na ORDEM de preferência, não no maior q", () => {
     expect(parseAcceptLanguage("fr;q=0.9,es;q=0.8")).toBeNull();
     expect(parseAcceptLanguage("en;q=0.9,es;q=0.8")).toBe("en");
@@ -90,33 +69,7 @@ describe("os elos que somem sem barulho", () => {
     expect(readFileSync("lib/auth/server.ts", "utf8")).toMatch(
       /user\.user_metadata\?\.locale as string \| undefined/,
     );
-    // E a CADEIA: preferência da pessoa → idioma da ORGANIZAÇÃO → padrão.
-    //
-    // O elo do meio é o que costuma sumir: `organizations.locale` tinha
-    // seletor na tela, era gravado no banco e não era lido por NINGUÉM —
-    // medido por varredura, as únicas referências eram a escrita e a releitura
-    // para preencher o próprio formulário. Sem este caso, ele volta a ser
-    // decorativo no dia em que alguém "simplificar" o resolvedor.
     const servidor = readFileSync("lib/auth/server.ts", "utf8");
-    // ⚠️ ESTA CERCA FOI AFROUXADA EM 2026-09-20, e o que ela perdeu está escrito
-    // aqui para o próximo não afrouxar mais um degrau sem saber o que sobra.
-    //
-    // Era `/organizations\(display_name, locale\)/` — a lista INTEIRA, na ordem.
-    // Quando o embed ganhou `timezone` (a Agenda passou a abrir a semana no fuso
-    // de quem olha), esta cerca reprovou um ACRÉSCIMO, que é o contrário do que
-    // ela existe para vigiar.
-    //
-    //   o que ela guarda HOJE: o embed da membership traz uma coluna chamada
-    //     `locale`. Medido nos dois sentidos — tirar `locale` da consulta deixa
-    //     este caso vermelho; acrescentar coluna nova o mantém verde.
-    //   o que a versão antiga pegava a mais: só a ORDEM e a lista exata das
-    //     colunas. Nenhuma dessas duas é propriedade do produto: trocar a ordem
-    //     do `select` não muda o que chega à sessão, e a lista fechada só
-    //     produzia alarme em quem acrescentava.
-    //   o que NENHUMA das duas pega: um `locale` que venha de um embed ANINHADO
-    //     (`organizations(display_name, outra(locale))`) satisfaria o padrão sem
-    //     ser a coluna da organização. É o limite conhecido desta sonda — quem
-    //     precisar fechá-lo tem de ler o valor, não o texto do arquivo.
     expect(servidor, "a membership deixou de trazer o idioma da organização").toMatch(
       /organizations\((?=[^)]*\blocale\b)[^)]*\)/,
     );
@@ -124,23 +77,13 @@ describe("os elos que somem sem barulho", () => {
       /locale \?\? \(await localeDaOrgAtiva\(memberships\)\)/,
     );
     expect(readFileSync("lib/auth/types.ts", "utf8")).toMatch(/idioma: Idioma/);
-    // E o provider de idioma é SEPARADO do de autenticação. A primeira versão
-    // lia o idioma do `AuthProvider` e derrubou 32 casos: dezenas de testes
-    // fazem `vi.mock` daquele módulo, e um RÓTULO passou a depender de quem
-    // sabe permissão. Traduzir é apresentação.
     const layout = readFileSync("app/app/layout.tsx", "utf8");
     expect(layout).toMatch(/<IdiomaProvider locale=\{user\.idioma\}>/);
-    // E nenhuma outra tela com sessão pula a cadeia: onboarding e get-started
-    // passavam `user.locale` (só a preferência) ao provider enquanto o texto do
-    // servidor da mesma tela usava `user.idioma` — metade da tela em cada língua.
     for (const tela of ["app/onboarding/layout.tsx", "app/get-started/page.tsx"]) {
       expect(readFileSync(tela, "utf8"), `${tela} passa a preferência crua ao provider`).not.toMatch(
         /<IdiomaProvider locale=\{user\.locale\}>/,
       );
     }
-    // O IMPORT, não a palavra: o cabeçalho do arquivo EXPLICA por que não
-    // depende da autenticação, e a primeira versão deste caso ficava vermelha
-    // por causa do próprio comentário que documenta a decisão.
     expect(
       readFileSync("lib/i18n/IdiomaProvider.tsx", "utf8"),
       "o provider de idioma voltou a depender da autenticação",
@@ -148,21 +91,10 @@ describe("os elos que somem sem barulho", () => {
   });
 
   it("a validação do perfil usa a MESMA lista do dicionário", () => {
-    // Duas listas divergem: um idioma aceito no salvamento e desconhecido no
-    // dicionário cairia no padrão em silêncio, e o operador veria português
-    // depois de escolher espanhol.
     expect(readFileSync("lib/schemas/settings.ts", "utf8")).toMatch(/const LOCALES = IDIOMAS;/);
   });
 
   it("o seletor oferece só o que MUDA a tela", () => {
-    // `en-US` saiu: nunca teve tradução. Oferecer um idioma que não muda nada é
-    // prometer o que a tela não cumpre.
-    //
-    // Este caso casava `value="es">Español` no texto do formulário. A lista
-    // passou a vir do registro de idiomas, filtrada pelo nível, e quem prende o
-    // que as duas telas de Configurações OFERECEM é o render em
-    // `tests/unit/idioma-aparece-pelo-nivel-do-registro.test.tsx`. Aqui fica o
-    // que o render não vê: ninguém volta a escrever um idioma à mão.
     for (const arquivo of ["app/app/settings/profile/_form.tsx", "app/app/settings/tenant/_form.tsx"]) {
       const fonte = readFileSync(arquivo, "utf8");
       expect(fonte, `${arquivo} voltou a listar idioma à mão`).not.toMatch(

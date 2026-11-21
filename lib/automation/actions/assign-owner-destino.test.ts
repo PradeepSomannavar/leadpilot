@@ -1,22 +1,3 @@
-/**
- * #3804 — a ação `assign_owner` entregando a quem NÃO está escrito na regra:
- * "responsável do negócio" e "dono da carteira do contato", com fallback.
- *
- * O que este arquivo prova:
- *
- *   1. o executor USA a resolução pura (`lib/automation/destino-do-atribuir`)
- *      — o negócio muda de dono para a pessoa resolvida, e o detalhe diz qual
- *      elo da cadeia decidiu;
- *   2. a pessoa resolvida passa pela MESMA régua de elegibilidade do modo fixo
- *      (membro ativo, não `viewer`): quem não pode receber é recusado e a
- *      cadeia segue — nunca "atribui para o id que estava no card";
- *   3. as opções da #3514 (`contato`, `conversas`) valem para os destinos novos,
- *      pelas mesmas portas do banco;
- *   4. quando não há ninguém qualificado, o fallback configurado decide — pessoa
- *      fixa ou rodízio (o mesmo `fn_automation_rodizio_atribuir` do #2041) — e o
- *      desfecho fica na Atividade com o motivo. Regra que não atribui e segue em
- *      silêncio é o defeito que a issue pede para não existir.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import type { ActionCtx } from "@/lib/automation/types";
@@ -55,11 +36,6 @@ function membrosPadrao(): Record<string, { user_id: string; role: string }> {
   };
 }
 
-/**
- * O banco mínimo desta ação: consulta de membro (UM usuário por chamada, como a
- * ação faz), UPDATE do negócio e as três RPCs. Tudo é registrado — é o registro
- * que transforma "não fez nada" em asserção.
- */
 function bancoFalso(estado: EstadoDoBanco = {}) {
   const membros = estado.membros ?? membrosPadrao();
   const rpcs: Array<{ nome: string; args: Record<string, unknown> }> = [];

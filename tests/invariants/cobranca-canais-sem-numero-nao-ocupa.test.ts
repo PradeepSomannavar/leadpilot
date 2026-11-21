@@ -3,50 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 import { assinar, chaveDeCobranca, criarOrg, criarPlano, erroDe, uuid } from "./cobranca-helpers";
 
-/**
- * A VAGA DO PLANO É DO NÚMERO, NÃO DA LINHA (#3416).
- *
- * O que este arquivo vigia são as DUAS cópias da régua de contagem de números
- * conectados:
- *
- *   · o gatilho `public.fn_trava_canais_do_plano()` (0583), cujo `count(*)` é o
- *     que decide o PT402 — é ELE que recusa a conexão, não a tela;
- *   · o gêmeo do app, `lerUsoDaOrganizacao` (`lib/cobranca/uso.ts`), que é quem
- *     diz à tela e à troca de plano quantas vagas estão em uso.
- *
- * ─── O caminho do defeito, medido no produto ─────────────────────────────────
- *
- * Plano com "Máximo de números conectados: 1" (v1.88/1.89, WAHA NOWEB, canal
- * QR). No assistente do primeiro acesso a pessoa abre o QR e não lê com o
- * celular. O QR expira e o transporte entrega `FAILED` — a sessão fica com
- * `status = 'FAILED'` e `phone_number` NULO, porque nunca houve pareamento.
- * Essa linha, que nunca atendeu nada, ocupava a única vaga: a conexão do número
- * real seguinte era recusada com "Seu plano permite 1 número conectado", e o
- * slot ficava preso numa conexão que não existe. Quem olhava o teste grátis
- * concluía que o produto estava quebrado.
- *
- * ─── A régua que este arquivo fixa ───────────────────────────────────────────
- *
- *   · linha MORTA e SEM NÚMERO (`FAILED`/`STOPPED` com `phone_number` nulo) NÃO
- *     ocupa vaga — e também não é recusada quando a empresa já está no teto
- *     (recusar seria cobrar por uma vaga que ela não ocupa);
- *   · linha COM número ocupa, `FAILED` inclusive: número pareado é número
- *     ocupado, e a queda do transporte não devolve a vaga enquanto o número
- *     existir. É o controle que a issue exige;
- *   · `WORKING` ocupa mesmo ANTES do número ser sincronizado: o pareamento grava
- *     `phone_number` na leitura de saúde (`app/api/v1/channel-sessions/[id]/route.ts`,
- *     via `numeroObservadoDaSessao`), e "WORKING sem número" é atraso de espelho,
- *     não ausência de conexão;
- *   · conexão EM CURSO (`STARTING`/`SCAN_QR_CODE` sem número) ocupa: é a vaga
- *     RESERVADA. Sem essa metade, abrir N QRs com teto 1 e parear todos daria N
- *     números — a regra trocaria um defeito de cobrança por outro maior, porque
- *     a trava é de criação de linha e o pareamento não passa por ela.
- *
- * `tests/invariants/cobranca-canais.test.ts` continua sendo o invariante da
- * contagem em si (teto, arquivamento, provider, org, corrida); este cobre a
- * régua de QUEM ocupa.
- */
-
 const P = "c0b00008-0000-4000-8000";
 const org = (n: number) => uuid(P, n);
 const canal = (n: number) => uuid(P, 100 + n);
@@ -54,12 +10,6 @@ const PLANO_1 = uuid(P, 901);
 
 type Estado = "STARTING" | "SCAN_QR_CODE" | "WORKING" | "STOPPED" | "FAILED";
 
-/**
- * INSERT de canal, SEM `;`, com o estado e o número explícitos — é a única coisa
- * que este arquivo precisa e que `insercaoDeCanal` (congelado) não oferece. Os
- * números são distintos por construção porque `channel_sessions_phone_per_org_unique`
- * (0107) recusa o mesmo telefone duas vezes na mesma organização.
- */
 function insercaoDeCanal(
   id: string,
   orgId: string,
@@ -125,9 +75,6 @@ describe("inv. 6b — quem ocupa a vaga de número do plano (#3416)", () => {
     expect(erroDe(`${insercaoDeCanal(canal(7), org(3), { estado: "WORKING", telefone: "5511900000007" })};`))
       .toContain("PT402");
 
-    // O número só é gravado na leitura de saúde, com o transporte em WORKING. Uma
-    // conexão no ar cujo espelho ainda não sincronizou NÃO pode liberar a vaga —
-    // senão o "sem número" viraria a porta de entrada de um segundo número.
     assinar(org(4), PLANO_1);
     sql(`${insercaoDeCanal(canal(8), org(4), { estado: "WORKING", telefone: null })};`);
     expect(ocupadas(org(4))).toBe(1);
@@ -157,11 +104,6 @@ describe("inv. 6b — quem ocupa a vaga de número do plano (#3416)", () => {
     assinar(org(7), PLANO_1);
     sql(`${insercaoDeCanal(canal(16), org(7), { estado: "WORKING", telefone: "5511900000016" })};`);
     expect(erroDe(`${insercaoDeCanal(canal(17), org(7), { estado: "STARTING" })};`)).toContain("PT402");
-    // A régua é por CONTEÚDO, não por histórico: sem número e morta, não ocupa.
-    // Medido no código: nenhum caminho apaga `phone_number` sozinho —
-    // `numeroObservadoDaSessao` devolve o valor gravado quando não há observação
-    // boa, e a rota de saúde só grava número não vazio. Por isso o controle do
-    // caso 2 (FAILED com número) vale em produção; este caso fixa a régua no banco.
     sql(`update public.channel_sessions set phone_number = null, status = 'FAILED' where id = '${canal(16)}';`);
     expect(ocupadas(org(7))).toBe(0);
     expect(erroDe(`${insercaoDeCanal(canal(18), org(7), { estado: "STARTING" })};`)).toBe("");

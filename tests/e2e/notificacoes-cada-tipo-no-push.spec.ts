@@ -1,32 +1,3 @@
-/**
- * CADA AVISO DO CELULAR LIGA E DESLIGA SOZINHO — provado pela tela.
- *
- * ## O defeito que ele guarda
- *
- * Até 09/11/2026 o Push de "Nova mensagem" era o interruptor do aparelho:
- * desligá-lo encerrava a inscrição (DELETE) e travava os outros interruptores,
- * porque o servidor não sabia quais tipos cada aparelho queria. Um usuário que
- * só queria "Lead atribuído a você" recebeu 7 avisos num atendimento e não
- * tinha como ficar só com o que pediu.
- *
- * Agora a inscrição leva os tipos calados (`push_subscriptions.tipos_calados`),
- * e o aparelho só sai do push quando todos estão desligados.
- *
- * ## O que é dublê, e por quê
- *
- * O Chromium do Playwright em headless responde `denied` para
- * `Notification.permission` sempre (medido em `notificacoes-diz-o-que-falta`),
- * e a inscrição real depende do serviço de push do navegador (FCM), que não
- * existe no runner. Por isso a PERMISSÃO e o `PushManager` do navegador são
- * dublados no `addInitScript`. Todo o resto é de verdade: a tela, a rota
- * `/api/v1/notifications/push`, a sessão e o banco.
- *
- * Sem o par VAPID (o estado do CI), a inscrição para antes do PUT
- * (`sem_vapid`): aí o spec prova a TELA e a ausência do DELETE. Com o par (uma
- * máquina com VAPID no `.env.e2e`), prova também o corpo do PUT e a resposta.
- *
- * Pré-requisitos: os mesmos de `notificacoes-diz-o-que-falta.spec.ts`.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 

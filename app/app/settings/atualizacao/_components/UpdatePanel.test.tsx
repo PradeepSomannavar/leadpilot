@@ -9,15 +9,6 @@ import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import { UpdatePanel } from "./UpdatePanel";
 import type { SystemVersion } from "@/hooks/system/useSystemVersion";
 
-/**
- * O botão "Atualizar agora" morava DEPOIS do "O que muda" — com várias versões
- * acumuladas (o changelog "cumprida", medido pelo dono numa instalação
- * atrasada), quem só queria clicar precisava rolar a tela inteira antes de
- * achar o botão. Ele subiu para antes do changelog; os avisos que pesam na
- * decisão (`off_release`, `requires_attention` e o de histórico incompleto)
- * continuam antes DELE.
- */
-
 const dadosVersao = vi.hoisted(() => ({ atual: null as SystemVersion | null }));
 
 vi.mock("@/hooks/system/useSystemVersion", () => ({
@@ -97,20 +88,6 @@ describe("tela de atualização — o botão não fica atrás do changelog", () 
   });
 });
 
-/**
- * #2755 (item 3): O "SEM SMTP" APARECE NA TELA, E NÃO SÓ NO LOG.
- *
- * Até aqui o painel de atualização exibia o log do `update.sh` e mais nada.
- * Numa instalação sem SMTP, quem administrava descobria que o e-mail não saía
- * quando alguém reclamava de não ter recebido a recuperação de senha. O aviso
- * passou a ser lido pelo próprio painel, no caminho de leitura que já existe
- * (`GET /api/v1/system/version`) e com a régua da ação que sofre com isso
- * (`semSmtpNaInstalacao`) — sem campo novo de banco.
- *
- * Os DOIS lados importam: o aviso APARECE quando falta SMTP e NÃO aparece
- * quando o campo não veio (quem não é dono, ou instalação fora do servidor
- * único). Ausente é "não sei", e sobre o que não se sabe esta tela não afirma.
- */
 describe("tela de atualização — o aviso de 'sem SMTP'", () => {
   const SEM_SMTP: SystemVersion = {
     current_version: "1.0.0",
@@ -186,12 +163,6 @@ describe("tela de atualização — o aviso de 'sem SMTP'", () => {
   });
 });
 
-/**
- * O #1040: a rodada de atualização sabe que houve disputa de banco, e a tela
- * CONTA isso — em português de gente — e diz onde está o detalhe. Até aqui o
- * aviso morria só no `.update.log`, no disco da VPS, e quem apertou o botão
- * via "sucesso" sem saber que a base estava ocupada.
- */
 function rodada(overrides: Partial<NonNullable<SystemVersion["run"]>> = {}): SystemVersion {
   return {
     current_version: "1.0.0",
@@ -274,17 +245,6 @@ describe("tela de atualização — a rodada conta a disputa do banco", () => {
   });
 });
 
-/**
- * #2757 (ajuste 3): a volta que o agente fez SOZINHO aparece na tela.
- *
- * Antes disto o painel mostrava a versão mudar sem explicação — o registro da
- * volta automática ficava só no `.update-agent.log` da VPS. O aviso nomeia as
- * três coisas que o dono precisa saber: para onde voltou, a hora e o porquê, em
- * linguagem de gente (nada de `healthcheck`, código de saída ou nome de campo).
- *
- * CONTROLE: uma volta PEDIDA pela tela não é "sozinho" e não ganha o aviso — o
- * texto de sempre ("Voltei o sistema...") continua sendo o certo ali.
- */
 describe("tela de atualização — o aviso da volta automática (#2757)", () => {
   const QUANDO = "2026-10-16T17:10:00.000Z";
 
@@ -346,12 +306,6 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
   });
 
   it("⭐ a volta que TERMINOU não oferece o botão de voltar — o alvo dele já é a versão no ar", () => {
-    // #3271: com o desfecho no próprio recado, a volta que terminou bem (chega
-    // como `failed_rolled_back`) sabe que a versão anterior É a que está no ar.
-    // O botão ali aponta para essa mesma versão: clicar só derrubaria o sistema
-    // por ~2 min para reinstalar o que já roda. A frase de "está no ar agora"
-    // CONTINUA, porque neste desfecho ela tem base — quem a perde é o caso
-    // abaixo.
     renderTela(volta());
 
     expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
@@ -359,13 +313,6 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
   });
 
   it("⭐ a volta que NÃO terminou mantém o botão e para de afirmar que a versão está no ar", () => {
-    // O outro lado do mesmo campo: com `ok:false` a rota grava `failed`, e é
-    // por este ramo que a tela passa — o desfecho em que ela NÃO sabe em que
-    // versão o sistema ficou. A frase "é a que está no ar agora" some (não se
-    // sustenta) e a saída de um clique fica: é exatamente o caso em que
-    // esconder o botão tiraria a saída de quem precisa. `volta_automatica`
-    // segue verdadeiro (a volta não foi pedida pela tela) — quem decide o ramo
-    // é o status, nunca a marca de autoria.
     renderTela(volta({ status: "failed" }));
 
     expect(
@@ -376,26 +323,6 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
   });
 });
 
-/**
- * #3488 — O RETRATO VELHO NÃO FALA PELA INSTALAÇÃO.
- *
- * Medido em produção: o host parou de bater às 11h45 (DNS sem upstream), a
- * v1.90.0 saiu às 14h07 e às 16h a tela dizia "Você está na versão v1.89.0 —
- * É a mais recente. Não há nada a fazer." O retrato em `system_version` é o
- * último que o heartbeat conseguiu gravar: `latest_version` vazio,
- * `compare_failed` falso e `has_known_release` verdadeiro é, ao mesmo tempo, o
- * estado de "conferi agora" e o de "parei de conferir há horas". A única
- * válvula para dúvida era `agent_online`, e ela só abre às 24h.
- *
- * Os DOIS sentidos são o assunto — a tela não pode afirmar mais do que sabe,
- * nem menos:
- *
- *   (a) retrato VELHO não pode dizer "é a mais recente";
- *   (b) retrato FRESCO pode (o controle: sem ele, "nunca afirmar nada" também
- *       passaria, e a tela ficaria inútil);
- *   (c) retrato velho com versão nova ANUNCIADA não perde o botão — ali a
- *       informação antiga ainda basta para agir.
- */
 describe("tela de atualização — retrato velho do host (#3488)", () => {
   const ULTIMA_BATIDA = "2026-10-26T14:45:02.000Z";
 
@@ -449,9 +376,6 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
   });
 
   it("(c) CONTROLE — retrato velho com versão nova anunciada mantém o botão", () => {
-    // O que o retrato velho não sustenta é "não há nada a fazer". Que existe uma
-    // versão mais nova, ele sustenta — e esconder o botão aqui tiraria a única
-    // saída de quem está atrasado.
     renderTela({
       ...RETRATO_VELHO,
       latest_version: "1.90.0",
@@ -469,12 +393,6 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
   });
 });
 
-/**
- * `POST /api/v1/system/update` exige o código provado nesta sessão
- * (`requirePlatformAdminEscrita`). O dono que entrou pelo dispositivo confiável
- * — ou cujo código venceu com a tela aberta — recebia 403 `mfa_required` e a
- * frase "tente de novo", que não resolve: a tela leva ao desafio (#3200).
- */
 describe("tela de atualização — recusa por falta do código leva ao desafio", () => {
   const SEM_CODIGO = new ApiError(403, "mfa_required", undefined, "req-1", "Confirme o código.");
 
@@ -531,25 +449,9 @@ describe("tela de atualização — recusa por falta do código leva ao desafio"
   });
 });
 
-/**
- * #2756 — o `--force` vira CLIQUE.
- *
- * A `Saida` já mostrava o comando de saída de um estado de falha; o que faltava
- * era o botão que o executa. As quatro provas da issue, na ordem delas:
- *
- * 1. o botão aparece JUNTO do comando no estado de falha;
- * 2. o clique manda `{ force: true }` — UMA chave, sem caminho nenhum do
- *    cliente (o alvo é do SERVIDOR, e `route.test.ts` costura a outra ponta
- *    com a MESMA frase literal);
- * 3. os estados normais seguem com o "Atualizar agora" de sempre;
- * 4. os dois testes do endpoint, que já existiam, continuam verdes.
- */
 describe("tela de atualização — o botão de força (#2756)", () => {
   function falha(overrides: Partial<NonNullable<SystemVersion["run"]>> = {}): SystemVersion {
     return {
-      // Depois de uma falha o `git checkout` já tinha dado certo: o host
-      // reporta a versão ALVO, e ela É a mais recente — é este o estado que o
-      // 409 do caminho de atualizar barra e que só a força atravessa.
       current_version: "1.5.0",
       identity: {
         status: "confirmed",
@@ -614,9 +516,6 @@ describe("tela de atualização — o botão de força (#2756)", () => {
   });
 
   it("fora de release: o comando é o `--force` puro e o botão continua — é o caso em que a volta recusa", () => {
-    // `from_version` de instalação seguindo o repositório não é versão
-    // publicada: o `#2757` some (409 no servidor) e este aqui é o ÚNICO clique
-    // de saída, executando o `--force` sem `--to` que a tela mostra.
     renderTela(falha({ from_version: "dev-abc1234" }));
 
     expect(screen.getByRole("button", { name: "Force update" })).toBeInTheDocument();
@@ -625,9 +524,6 @@ describe("tela de atualização — o botão de força (#2756)", () => {
   });
 
   it("a volta que TERMINOU também ganha o força — ali o comando é a saída clicável", () => {
-    // #3271 escondeu o "Voltar" neste ramo, mas o COMANDO continua na tela de
-    // propósito ("inclusive o código, que já foi trocado"). O força é o clique
-    // daquela linha; o "Voltar" segue fora.
     renderTela(falha({ status: "failed_rolled_back", volta_automatica: true }));
 
     expect(screen.getByRole("button", { name: "Force update" })).toBeInTheDocument();

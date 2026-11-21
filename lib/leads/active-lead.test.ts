@@ -1,11 +1,3 @@
-/**
- * §3.2 — o ponteiro entre o estado cognitivo do agente (por CONTATO) e o
- * negócio do CRM (N por contato).
- *
- * A assimetria destes testes é proposital: há mais casos provando que a função
- * SE RECUSA a escolher do que provando que ela escolhe. Não-roteado é barulho
- * no log; roteado errado move o card do cliente errado.
- */
 import { describe, it, expect } from "vitest";
 
 import { resolveActiveLeadForContact, type LeadCandidate } from "./active-lead";
@@ -166,10 +158,6 @@ describe("resolveActiveLeadForContact — quando SE RECUSA a escolher", () => {
 });
 
 describe("resolveActiveLeadForContact — tenancy", () => {
-  // A função é pura e não consulta o banco: ela não tem como VERIFICAR tenancy,
-  // então o tipo obriga e a lista mistura é recusada. Uma lista de duas orgs
-  // rotearia a atividade de um tenant para o negócio de outro, e o vazamento
-  // pareceria decisão correta — a função "decidiu certo" com o que recebeu.
   it("recusa candidatos de organizações diferentes — estoura, não roteia", () => {
     expect(() =>
       resolveActiveLeadForContact(
@@ -182,9 +170,6 @@ describe("resolveActiveLeadForContact — tenancy", () => {
     ).toThrow(/candidates from 2 different organizations/);
   });
 
-  // Estourar é para BUG DE CHAMADOR. Ambiguidade de negócio dentro da mesma org
-  // continua sendo `routed: false` — a distinção importa: uma vira exceção no
-  // desenvolvimento, a outra vira linha no event_log em produção.
   it("mesma org com ambiguidade real continua devolvendo routed:false, sem estourar", () => {
     const r = resolveActiveLeadForContact(
       [

@@ -1,10 +1,3 @@
-/**
- * A capacidade que a ORGANIZAÇÃO desligou (ex.: Propostas nasce desligada) não
- * é "capacidade que não existe mais nesta versão do sistema". O primeiro agente
- * de toda organização nasce com o pacote `vender`, que traz
- * `crm_draft_proposal`; sem esta distinção, toda instalação nova via na tela do
- * agente um aviso falso, com o nome interno e um botão "Desligar".
- */
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

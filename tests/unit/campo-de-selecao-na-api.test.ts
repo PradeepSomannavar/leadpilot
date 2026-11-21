@@ -1,42 +1,5 @@
-/**
- * A MESMA RÉGUA DA OPÇÃO NOS TRÊS CAMINHOS DE ESCRITA (#3508).
- *
- * O defeito medido na issue: `validarValorPesquisavel` já casava o valor com a
- * opção, mas valia só para `searchable_select` e só a tela a chamava. A API
- * (`POST`/`PATCH /api/v1/leads`), as tools MCP (`crm_create_lead`,
- * `crm_update_lead`) e a captação por webhook gravavam o texto cru: um funil com
- * a opção "São Paulo" (`value` `sp`) nascia com `estado: "sao paulo"`, e a ficha
- * não marcava opção nenhuma.
- *
- * Este arquivo mede os TRÊS caminhos, cada um pelo seu ponto de entrada de
- * verdade:
- *
- *  1. API REST → `createLeadHandler`/`updateLeadHandler`, que são o handler das
- *     rotas `app/api/v1/leads`;
- *  2. MCP → `crmCreateLead.handler`/`crmUpdateLead.handler`, com os handlers de
- *     verdade atrás (a conferência do agente é a única peça dublada, porque ela
- *     fala com o modelo);
- *  3. captação → os mesmos handlers com as opções que a rota do webhook passa
- *     (`exigirCamposDaEtapa: false, exigirPadraoDoCampo: false,
- *     manterForaDaLista: true`). A rota em si, que só repassa essas opções, é
- *     medida em `app/api/v1/webhooks/in/[token]/route.test.ts`.
- *
- * E os CONTROLES que impedem a régua de virar regressão:
- *
- *  - campo sem opções cadastradas segue gravando o texto como veio;
- *  - valor torto JÁ gravado que não mudou não barra a edição de outro campo;
- *  - sem `manterForaDaLista`, o MESMO valor que a captação aceita é recusado —
- *    é a prova de que a exceção é da captação, e não da régua.
- *
- * O Supabase é de mentira; os handlers são os de verdade.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * As chamadas `rpc` do cliente ADMIN — é por ele que passa o merge atômico dos
- * campos (`fn_lead_anotar_campos`, migration 0502), separado do cliente que o
- * handler lê. Hoisted porque a fábrica de `vi.mock` é içada para o topo.
- */
 const h = vi.hoisted(() => ({
   rpcAdmin: [] as Array<{ fn: string; args: Record<string, unknown> }>,
 }));
@@ -64,12 +27,6 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
 vi.mock("@/lib/leads/activity-write-failure", () => ({
   registraFalhaDeAtividade: vi.fn(async () => undefined),
 }));
-/**
- * A conferência da IA (#2234) pergunta ao modelo o que o cliente disse — fora
- * do escopo desta issue e impossível de exercitar sem LLM. Dublada como
- * PASSTHROUGH de propósito: com ela devolvendo os campos intactos, o que o
- * teste mede é exatamente o que vem DEPOIS dela, a régua da opção no handler.
- */
 vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
   conferirCamposPersonalizados: vi.fn(async (_ctx: unknown, _alvo: unknown, campos: unknown) => ({
     custom_fields: campos,
@@ -207,11 +164,6 @@ async function recusa(promise: Promise<unknown>): Promise<ApiError> {
   return erro as ApiError;
 }
 
-/**
- * As chamadas ao merge atômico, entre todas as do `rpc`: a edição também emite
- * `emit_event` (auditoria/timeline), e é o `fn_lead_anotar_campos` que prova o
- * que foi gravado nos campos.
- */
 const anotacoes = () => h.rpcAdmin.filter((r) => r.fn === "fn_lead_anotar_campos");
 
 /** O `McpContext` mínimo das tools — o banco é o de mentira de cima. */

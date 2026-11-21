@@ -1,31 +1,3 @@
-/**
- * OS RESULTADOS DO COLD CALL QUE ENCERRAM O LEAD PASSAM PELO BANCO (#3941).
- *
- * ─── O defeito, medido pela tela ────────────────────────────────────────────
- *
- * "Tirar da fila" respondia 422 `lost_reason_invalid` e o lead ficava na fila. O
- * resultado `removido` encerra com o motivo "Tirado da fila", e
- * `fn_validate_lost_reason_required` só aceita motivo canônico ou listado em
- * `settings.lost_reasons` do funil, lista que o funil do Cold Call nascia sem.
- * "Não tem interesse" e "Número errado" caíam no mesmo lugar.
- *
- * ─── Por que um invariante de BANCO ─────────────────────────────────────────
- *
- * Quem recusa é o gatilho, e o dublê do unitário não tem gatilho: lá
- * `encerraDemanda` é dublado e o defeito passava verde. Aqui as DUAS rotas de
- * verdade (criar o funil e registrar o resultado), com `encerraDemanda` de
- * verdade, rodam contra o Postgres do harness. Dublê é só o transporte (o client
- * vira tradutor para SQL, como em `fechar-devolve-sem-atendimento-fantasma`),
- * as guardas de sessão, a chave do módulo e os dois registros laterais (timeline
- * e audit), que não são o assunto.
- *
- * ─── SABOTAGEM ──────────────────────────────────────────────────────────────
- *
- * Tirar `lost_reasons` do POST de `app/api/v1/cold-call/route.ts` deixa vermelho
- * "o funil nasce com os motivos". Tirar a chamada de `garanteMotivosDoColdCall`
- * de `app/api/v1/cold-call/resultado/route.ts` deixa vermelho o funil antigo
- * (422 `lost_reason_invalid` nos três resultados).
- */
 import { randomUUID } from "node:crypto";
 
 import pg from "pg";

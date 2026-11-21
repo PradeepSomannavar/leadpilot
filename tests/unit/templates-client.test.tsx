@@ -2,9 +2,6 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
-// A URL da tela. `modelo=<id>` é o link direto que a integração devolve —
-// "use o modelo X" — e sem ele quem recebe cai na lista e tem de caçar de qual
-// texto se falava.
 let busca = "";
 
 vi.mock("next/navigation", () => ({

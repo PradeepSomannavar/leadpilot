@@ -2,19 +2,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import pg from "pg";
 import { createClient } from "@supabase/supabase-js";
 
-/**
- * Wave 3b (spec 15 §4.3) — handler `case_reply_turn`, o loop de follow-up de
- * cabeça pra baixo: a RESPOSTA DO HUMANO reinjeta o turno do agente. Real
- * Postgres via TEST_DB_CONTAINER (mesmo mecanismo de human-cases.test.ts /
- * agent-config-cases.test.ts) para a resolução caso→conversa; `runAgentTurn`
- * (inbound-turn.ts) é mockado — não existe seam de harness pra rodar o núcleo
- * do turno (LLM + envio) neste repo (mesma lacuna documentada em
- * agent-config-cases.test.ts para o gating de casesEnabled). O que importa
- * verificar aqui: 1) os ids de envio resolvidos são os da CONVERSA DO CASO
- * (nunca genéricos), 2) o texto de abertura por ação, 3) os no-ops defensivos
- * nunca chamam runAgentTurn nem derrubam o worker.
- */
-
 vi.mock("@/lib/agent-engine/agent/inbound-turn", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/agent-engine/agent/inbound-turn")>();
   return { ...actual, runAgentTurn: vi.fn() };

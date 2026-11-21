@@ -1,10 +1,3 @@
-/**
- * A venda sem valor e o telefone criptografado (0436).
- *
- * Modos de falha vigiados: a venda sem valor indo como ZERO (ensina ao Google
- * que a venda não vale nada), a Meta passando a aceitar venda sem valor por
- * tabela, e o telefone saindo em claro ou sem o `+` do E.164.
- */
 import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -151,9 +144,6 @@ describe("venda sem valor no Google", () => {
     mocks.credencial.mockResolvedValue({ ok: false, motivo: "sem_conexao" });
     expect(await conversaoDeVendaHandler.handle(row)).toMatchObject({ detail: "sem_valor" });
   });
-  // A decisão da Meta sem valor espera a credencial (#2076: a conversa só é
-  // lida quando a venda tem para onde ir). O modo de valor do Google não vale
-  // para ela nem quando a credencial o traz.
   it("a Meta segue exigindo valor, mesmo com um modo de valor do Google na credencial", async () => {
     mocks.atribuicao.mockResolvedValue({
       temAtribuicao: true,

@@ -1,55 +1,3 @@
-/**
- * O SERVIDOR TEM DE ESCREVER NA MESMA VERSÃO QUE A TELA ABRIU.
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * A pergunta "qual versão o editor está editando?" tinha DUAS respostas, e elas
- * discordavam justamente no estado que o produto nomeia na tela:
- *
- *   TELA     — `escolherVersoesDaTela`, chamada em `app/app/ai/agents/[id]/page.tsx`:
- *              rascunho **VIGENTE** > publicada > última versão. Um rascunho
- *              ANTERIOR à publicada foi superado por ela: não abre, não publica.
- *   SERVIDOR — `saveAgentDraftAction`: o rascunho de MAIOR `version_number`,
- *              sem perguntar se ele ainda vale.
- *
- * Com um rascunho superado no agente (v5 draft, v6 publicada), a tela hidrata da
- * v6, a pessoa edita, clica em "Salvar rascunho" — e o servidor grava na v5. As
- * duas consequências:
- *
- *   1. O TRABALHO SOME. A v5 continua anterior à v6, então a tela recarrega e
- *      volta a mostrar a v6. O aviso verde disse "Rascunho v5 salvo." e nada
- *      mudou no que a pessoa vê — o mesmo desfecho do defeito que o PR #502
- *      consertou, por outra porta. E não há como publicar: o botão de publicar
- *      lê `props.draft`, que é nulo enquanto o rascunho for superado.
- *   2. O HISTÓRICO SE PERDE, EM SILÊNCIO. A v5 é um retrato: a tela promete
- *      "ele continua no Histórico" (`AgentForm.tsx`, `title` do badge) e o
- *      `VersionHistory` a lista. Regravá-la faz a linha v5 do histórico passar a
- *      exibir um texto que ninguém rascunhou naquele momento. Nenhum erro,
- *      nenhum aviso, e o conteúdo original não volta.
- *
- * ─── Como o estado acontece de verdade ──────────────────────────────────────
- *
- * `revertToVersionAction` (botão "Reverter", aba Histórico) clona a versão alvo
- * em draft v(max+1) e a PUBLICA na hora. Todo rascunho não publicado que já
- * existia fica, a partir daí, com número menor que o da publicada. Ou seja:
- * quem tinha trabalho em andamento e reverteu cai neste estado.
- *
- * ─── MEDIDA VENCE PALPITE ───────────────────────────────────────────────────
- *
- * Quem é a publicada se decide por `ai_agents.published_version_id` — o ponteiro
- * que o motor executa (`agent-config.ts`) —, nunca por `status = 'published'`,
- * que é palpite: o cabeçalho de `versoes-da-tela.ts` registra a medição de
- * produção em que os dois discordam num mesmo agente. O último caso
- * deste arquivo é o que separa as duas réguas.
- *
- * Pré-condição de schema (conferida em `supabase/baseline.sql`):
- *   - `ai_agent_versions.status`         text NOT NULL default 'draft'  → nunca nulo
- *   - `ai_agent_versions.version_number` integer NOT NULL               → nunca nulo
- *   - `ai_agents.published_version_id`   uuid NULL, sem default         → nulo é
- *     um valor de verdade ("não há publicada"), e é diferente de `undefined`
- *     ("o SELECT não pediu a coluna"). Por isso a régua recebe o ponteiro
- *     explicitamente, com `?? null`.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -76,12 +24,6 @@ vi.mock("@/lib/ai/agents/escopo", () => ({
 
 import { saveAgentDraftAction } from "@/app/app/ai/agents/[id]/_actions";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-// ---------------------------------------------------------------------------
-// Dublê: uma tabela de versões DE VERDADE (linhas em memória), porque o defeito
-// é sobre QUAL linha recebe a escrita. Um dublê que devolve linha fixa por
-// formato de `select` não consegue medir isso.
-// ---------------------------------------------------------------------------
 
 interface VersaoRow {
   id: string;
@@ -284,9 +226,6 @@ describe("saveAgentDraftAction — em qual versão a escrita cai", () => {
       tela.draft?.id,
       "o servidor escreveu numa versão que a tela não abre — a pessoa vê 'salvo' e nada muda",
     ).toBe(res.data!.version_id);
-    // E a v5 continua lá, intocada, para o Histórico listar. Ela deixa de ser
-    // "o rascunho superado" da tela porque quem ocupa esse lugar agora é o
-    // rascunho novo — o que a régua nomeia é sempre o mais recente.
     expect(tela.draftObsoleto).toBeNull();
     expect(versoes.find((v) => v.id === "v5")!.system_prompt).toBe(
       "trabalho antigo, parado no rascunho v5",
@@ -306,9 +245,6 @@ describe("saveAgentDraftAction — em qual versão a escrita cai", () => {
   });
 
   it("sem versão publicada (agente pausado), o rascunho existente é vigente e é regravado", async () => {
-    // `published_version_id` é NULL de verdade no schema: significa "não há
-    // publicada", não "não sei". Tratar todo rascunho como superado aqui criaria
-    // uma versão nova a cada salvamento de agente pausado.
     const versoes = [
       versao(5, "draft", "rascunho do agente pausado"),
       versao(6, "superseded", "a que atendia antes de pausar"),
@@ -321,13 +257,6 @@ describe("saveAgentDraftAction — em qual versão a escrita cai", () => {
   });
 
   it("quem decide a publicada é o PONTEIRO, não a coluna status", async () => {
-    // ⚠️ A ORDEM DAS LINHAS IMPORTA e é por isso que o dublê ordena `desc` como
-    // a consulta real: `versoes.find(v => v.status === "published")` devolve o
-    // PRIMEIRO da lista. Numa lista ascendente o palpite acertaria por acidente
-    // e este caso ficaria verde sem medir nada.
-    // Drift real: uma linha marcada `published` que o ponteiro não aponta. Pela
-    // medida (ponteiro → v6) o rascunho v7 é vigente e se regrava; pelo palpite
-    // (status → v8) ele pareceria superado e nasceria um v9 a cada salvamento.
     const versoes = [
       versao(6, "published", "a que o motor executa"),
       versao(7, "draft", "rascunho em andamento"),
@@ -339,20 +268,6 @@ describe("saveAgentDraftAction — em qual versão a escrita cai", () => {
     expect(versoes).toHaveLength(3);
   });
 });
-
-// ---------------------------------------------------------------------------
-// A CLASSE — o palpite não pode voltar por uma porta nova
-// ---------------------------------------------------------------------------
-//
-// `escolherVersoesDaTela(versoes)` — sem o segundo argumento — cai em
-// `status === "published"`, que é o palpite. O argumento é opcional por
-// história (havia UM chamador quando ele nasceu), e opcional é justamente o que
-// faz o palpite ser o DEFAULT: quem escrever o terceiro chamador amanhã erra
-// calado, e o erro é do tipo que nenhum teste de unidade do arquivo novo pega.
-//
-// Este bloco troca a regra escrita por mecanismo: todo chamador de PRODUÇÃO
-// passa o ponteiro. Não vale para `tests/`, onde omitir o argumento é o próprio
-// caso sob medição (`versoes-da-tela-do-agente.test.ts`).
 
 /** Recorta a lista de argumentos de cada chamada, equilibrando parênteses. */
 function argumentosDasChamadas(fonte: string): string[] {
@@ -376,13 +291,6 @@ function argumentosDasChamadas(fonte: string): string[] {
   return chamadas;
 }
 
-/**
- * O 2º argumento desta chamada, ou `null` se não houver.
- *
- * Corta na vírgula de nível 0 e devolve o resto sem comentários — `undefined`
- * escrito à mão satisfaz a sintaxe e cai no palpite do mesmo jeito que omitir,
- * então a guarda precisa enxergar o VALOR, não só a vírgula.
- */
 function segundoArgumento(args: string): string | null {
   let profundidade = 0;
   for (let i = 0; i < args.length; i++) {
@@ -427,9 +335,6 @@ describe("nenhum chamador de produção decide a publicada pelo palpite", () => 
     .map((p) => relative(".", p));
 
   it("a sonda enxerga alguma coisa (controle positivo)", () => {
-    // Sem isto, uma varredura que devolvesse zero arquivo — pasta renomeada,
-    // filtro de extensão que parou de casar, arquivo movido — passaria como
-    // "nenhum defeito". Ausência só vale se a sonda cobre a categoria.
     expect(arquivos.length, "a varredura não achou chamador nenhum: sonda cega").toBeGreaterThan(0);
     expect(arquivos).toContain("app/app/ai/agents/[id]/page.tsx");
     expect(arquivos).toContain("app/app/ai/agents/[id]/_actions.ts");
@@ -454,16 +359,7 @@ describe("nenhum chamador de produção decide a publicada pelo palpite", () => 
   });
 
   it("a action pede a coluna do ponteiro no SELECT que ela usa para decidir", () => {
-    // Perda silenciosa: `published_version_id` sai do `.select()` numa
-    // convergência independente, `agent.published_version_id` passa a ser
-    // `undefined`, o `?? null` o transforma em "não há publicada" — e TODO
-    // rascunho superado volta a ser regravável. Nenhum símbolo some, nenhum tipo
-    // reclama (o retorno do supabase-js é frouxo aqui) e o dublê dos outros
-    // casos devolve a linha inteira, então nada disto aparece em comportamento.
     const fonte = readFileSync(join(raiz, "app/app/ai/agents/[id]/_actions.ts"), "utf8");
-    // O arquivo tem mais de um SELECT em `ai_agents`; o que importa é o do
-    // cadastro — reconhecido por trazer `name` e `priority`, os campos que só
-    // ele pede. Casar pelo primeiro `.from("ai_agents")` mediria o do revert.
     const selects = [...fonte.matchAll(/\.from\("ai_agents"\)\s*\n\s*\.select\("([^"]+)"\)/g)].map(
       (m) => m[1]!,
     );

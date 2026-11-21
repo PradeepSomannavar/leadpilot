@@ -149,11 +149,6 @@ describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
   });
 });
 
-// Issue #2484, fatia F3 — a tabela mede a seleção múltipla do lote de contatos.
-// O que estes testes prendem: SEM as props de seleção a tabela é exatamente a
-// de sempre (nenhuma caixa nasce sozinha); COM elas, cada linha ganha caixa e a
-// cabeça marca todos os visíveis de uma vez. A barra de ações em lote mora no
-// cliente da página e tem teste próprio — aqui só se mede a seleção.
 describe("ContactsTable — seleção múltipla (#2484, F3)", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => cleanup());

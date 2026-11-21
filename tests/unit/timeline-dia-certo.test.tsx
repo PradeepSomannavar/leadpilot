@@ -1,31 +1,3 @@
-/**
- * O CABEÇALHO DO DIA DA LINHA DO TEMPO DO CONTATO SEGUE O FUSO DE QUEM LÊ (#2934).
- *
- * ─── O defeito ────────────────────────────────────────────────────────────
- *
- * `TimelineView` agrupa os itens pelo dia LOCAL do `performed_at`
- * (`format(…, "yyyy-MM-dd")` — essa parte está certa) e depois reconstruía a
- * data do cabeçalho com `new Date(chave)`. Uma chave `aaaa-mm-dd` sem hora é
- * lida como MEIA-NOITE UTC: em Brasília (UTC-3) isso é 21h do dia ANTERIOR,
- * então `isToday`, `isYesterday` e `format` caiam um dia para trás — o que
- * aconteceu hoje aparecia sob "Ontem" e o de ontem saía com a data de
- * anteontem. Vale para todo fuso a oeste de UTC.
- *
- * ─── A prova ──────────────────────────────────────────────────────────────
- *
- * 1. Fuso FIXO (`America/Sao_Paulo`) e instante FIXO (14:30 em Brasília):
- *    nenhum caso depende de que horas a suíte roda.
- * 2. Uma GUARDA mede, no ambiente do próprio teste, que a chave lida como UTC
- *    cai no dia anterior AQUI (`new Date("2026-10-14").getDate() === 13`). Num
- *    runner em UTC — o CI, por exemplo — o defeito não se manifesta; sem a
- *    guarda o verde seria de fachada e o caso não provaria nada.
- * 3. Casos de CONTROLE em UTC e a leste de UTC (Tóquio): lá a conversão é a
- *    identidade e os rótulos são os mesmos antes e depois do conserto. É o
- *    caso que protege quem nunca viu o defeito.
- *
- * O terceiro item (12/10) existe para o caminho da DATA, não só o de
- * "Hoje"/"Ontem": com o defeito ele sai como "11/10/2026".
- */
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -133,9 +105,6 @@ describe("linha do tempo do contato: o cabeçalho do dia segue o fuso de quem l�
   it("em Brasília, o que aconteceu hoje fica sob 'Hoje' (e não sob 'Ontem')", () => {
     process.env.TZ = "America/Sao_Paulo";
 
-    // GUARDA: sem isto o caso não prova nada. Se a chave lida como UTC não
-    // caísse no dia anterior AQUI, o defeito não se manifestaria e o verde
-    // seria de fachada — é o que acontece num processo rodando em UTC.
     expect(process.env.TZ).toBe("America/Sao_Paulo");
     expect(new Date("2026-10-14").getDate()).toBe(13);
 

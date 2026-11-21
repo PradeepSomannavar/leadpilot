@@ -1,33 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A MÍDIA DE CONTATO PESSOAL NÃO VAI AO PROVEDOR DE IA (#3592, spec 21).
- *
- * O contato marcado como pessoal sai da operação inteira: a conversa fecha, o
- * follow-up/campanha/prospecção param, o RAG esquece, a entrada de mensagem
- * pula os efeitos. A derivação de mídia era o único caminho que continuava
- * olhando só a mensagem — baixava o arquivo, resolvia a credencial da
- * organização e mandava o áudio/foto/vídeo/documento para um terceiro. Dois
- * custos, e o segundo não se paga com dinheiro: token da organização em
- * conteúdo que ninguém da operação vai ler, e a vida privada de alguém indo
- * parar num provedor.
- *
- * O arquivo em si continua salvo e tocável na conversa — o que não nasce é o
- * `media_derived_text`. Por isso a asserção central de cada caso PESSOAL é
- * dupla: `skipped` (terminal, o dreno do turno não fica esperando 120s) e
- * NADA de Storage, credencial ou transcrição.
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Tirar o corte de contato pessoal de `deriveMessageMedia`: caem os 4 casos
- *   por tipo e os 2 de falha de leitura (6 de 11).
- * - Trocar `=== true` por `!== false` na régua compartilhada: não muda nada
- *   aqui (a coluna chega tipada); quem cobra é `contato-pessoal-selects`.
- * - Devolver `skipped` sem gravar `media_derived_status`: cai o caso de falha
- *   ao marcar (o dreno precisa tentar de novo).
- * Linha para reverter: `workers/media-derive-worker.ts` (o corte) e
- * `lib/contacts/contato-pessoal.ts` (a régua).
- */
-
 const downloadMock = vi.fn();
 const storageFromMock = vi.fn(() => ({ download: downloadMock }));
 const updateEqMock = vi.fn();
@@ -45,14 +17,6 @@ let erroDaConversa: { message: string } | null = null;
 let erroDoContato: { message: string } | null = null;
 let erroNaAtualizacao: { message: string } | null = null;
 
-/**
- * Dublê do PostgREST que SABE em que tabela está.
- *
- * O dublê genérico (devolve a mensagem para qualquer `from`) faria a leitura de
- * `contacts` devolver a própria mensagem, `is_personal` viria `undefined` e
- * todo caso PESSOAL passaria sem exercitar o corte — o falso verde clássico
- * deste arquivo.
- */
 function linhaDa(tabela: string): { data: Linha; error: { message: string } | null } {
   switch (tabela) {
     case "messages":
@@ -264,9 +228,6 @@ describe("#3592 — mídia de contato pessoal não é transcrita, descrita nem e
   );
 
   it("conversa da mensagem não pertence a esta organização: o contato não é consultado", async () => {
-    // Sem a conversa, não há dono — e o worker NÃO presume "não é pessoal" a
-    // partir de uma leitura vazia: ele para no `error` abaixo. Este caso fixa
-    // o filtro de organização da consulta do dono.
     conversa = null;
     const resultado = await deriveMessageMedia(evento());
     // `conversations` casou zero linhas: sem `contact_id`, nada a perguntar.
@@ -284,9 +245,6 @@ describe("#3592 — mídia de contato pessoal não é transcrita, descrita nem e
 
       const resultado = await deriveMessageMedia(evento());
 
-      // Erro, não `skipped`: o dreno tenta de novo (até 5). Falhar fechada no
-      // GASTO — e não na mensagem — é o ponto: privacidade vale uma nova
-      // tentativa; mandar o áudio de alguém a um terceiro não tem desfazer.
       expect(resultado).toEqual({
         consumer_key: "media_derive_v1",
         status: "error",

@@ -23,17 +23,6 @@ describe("randomId — UUID v4 dentro E fora de secure context", () => {
     for (let i = 0; i < 50; i++) expect(randomId()).toMatch(UUID_V4);
   });
 
-  /**
-   * Régua anti-regressão: código que chega ao NAVEGADOR não pode chamar
-   * crypto.randomUUID() cru — em http://IP isso é TypeError.
-   *
-   * A versão anterior só olhava arquivos com "use client" no topo, e por isso
-   * não viu `lib/video/jitsi.ts` (#2441): um módulo de `lib/` sem o marcador,
-   * importado pelo botão de vídeo. O critério agora é o inverso: TODO arquivo
-   * de app/components/hooks/lib que chama crypto.randomUUID() é suspeito, e só
-   * escapa quem está provadamente do lado do servidor — `app/api/**` (rota não
-   * vai ao bundle) ou a lista abaixo, cada um com o motivo escrito.
-   */
   const SO_SERVIDOR: Record<string, string> = {
     "lib/random-id.ts": "é o próprio helper: só delega quando randomUUID existe",
     "lib/agent-engine/edge/crm/send-ledger.ts":

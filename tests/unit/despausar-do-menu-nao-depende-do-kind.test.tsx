@@ -1,51 +1,3 @@
-/**
- * O "DESPAUSAR" DO MENU DA LISTA NÃO PODE DEPENDER DO `kind` (issue #1141).
- *
- * ─── O que o relato dizia ───────────────────────────────────────────────────
- *
- * Em `AgentRowMenu`, o item "Despausar" nascia com
- * `disabled={isArchived || agent.kind === "mcp_agent"}` enquanto o "Pausar" logo
- * abaixo só tinha `disabled={isArchived}`. A assimetria deixa o dono pausar um
- * `mcp_agent` e ficar SEM saída pela lista: o item fica desabilitado sem aviso,
- * sem tooltip e sem explicação. E `mcp_agent` é o kind padrão dos agentes-molde
- * (`createDefaultAgent.ts` grava `kind: "mcp_agent"`) — é o caminho comum.
- *
- * ─── Por que a trava é o defeito, e não intenção de produto ─────────────────
- *
- *   1. `unpauseAgentAction` (`app/app/ai/agents/_actions.ts`) SELECIONA `kind` e
- *      nunca decide por ele: recusa só `archived_at` (`state_conflict`) e agente
- *      sem versão publicada (`publish_required`, com mensagem própria). Para um
- *      `mcp_agent` com versão publicada a ação despausa — a lista é que não
- *      deixava chegar nela.
- *   2. A página de detalhe ("Retomar automático", `AgentOperation.tsx`) não olha
- *      `kind` em momento nenhum; desabilita por `readOnly || busy ||
- *      !published_version_id`. Menu e detalhe ofereciam coisas diferentes para o
- *      MESMO agente.
- *   3. `estadoDoAgente` (`lib/ai/agents/no-ar.ts`) — a régua de status que o
- *      próprio menu usa — não lê `kind`: com versão publicada é "no_ar", com
- *      `paused_at` é "parado". Nada no domínio sustenta a condição.
- *   4. A trava entrou junto com a PRIMEIRA versão da lista (commit `3eb57cf45`,
- *      "UI Lista agentes + Credentials [wave 10]"), e a evidência mais direta
- *      está no repositório: `AgentStatusBadge.test.ts` descreve exatamente este
- *      estado como sintoma do defeito — "não oferecia saída: 'Despausar' fica
- *      disabled para mcp_agent".
- *
- * ─── Por que este teste fica vermelho sozinho ───────────────────────────────
- *
- * O caso ⭐ clica no item e cobra o EFEITO (`unpauseAgentAction` chamado com o id
- * do agente). Com a trava de kind, o Radix não dispara `onSelect` de item
- * bloqueado e a ação nunca é chamada: o caso cai sem depender de alguém conferir
- * um atributo. Os dois CONTROLES — um `rag_bot` pausado (mesmo estado, kind
- * legado) e o item bloqueado do agente ARQUIVADO — provam que o teste consegue
- * ver o item habilitado e que ele sabe reconhecer um item bloqueado; sem eles,
- * "clicou e chamou" poderia passar por acidente e "está desabilitado" poderia
- * estar medindo o nada.
- *
- * `isArchived` fica: `estadoDoAgente` faz `arquivado` vencer `paused_at`, então
- * um agente arquivado nunca alcança o ramo do "Despausar" — a condição segue no
- * código como defesa, e o menu do arquivado (que mostra "Pausar") continua
- * bloqueado, é o que o caso CONTROLE mede.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -103,11 +55,6 @@ const AGENTE = {
   updated_at: "2026-01-01T00:00:00Z",
 } as unknown as AgentRow;
 
-/**
- * Item bloqueado aos olhos do Radix: `data-disabled` + `aria-disabled="true"`.
- * Booleano explícito (e não `toBeDisabled`) porque o item é um `div[role=menuitem]`
- * — a regra que importa é a que o PRÓPRIO Radix lê antes de disparar `onSelect`.
- */
 function estaBloqueado(item: HTMLElement): boolean {
   return item.hasAttribute("data-disabled") || item.getAttribute("aria-disabled") === "true";
 }

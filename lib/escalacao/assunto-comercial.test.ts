@@ -9,9 +9,6 @@ describe("valores e negociação somente humanos", () => {
     "Quanto custa o óculos?", "Fica R$ 250,00 em 3x", "Dá para fazer em 10x?", "São 10x de 29,90",
     "Quanto vocês cobram?", "Qual o valor da consulta?", "Tem 10% off?"])
     ("não entrega condição comercial: %s", s => expect(contemAssuntoComercialRestrito(s)).toBe(true));
-  // Número sozinho não é preço. Os seis do meio entraram na triagem do #2877: data e
-  // hora com ponto, frequência de remédio, porcentagem de saúde, "cobre" e "valor
-  // nutricional" mandavam à equipe conversa de clínica e de agenda.
   it.each(["Rua das Flores, 2054", "Avenida dos Exemplos, 1317", "Sala 01",
     "(11) 4000-0000", "Abre às 8:30?", "Quero o Maps", "Falar com a unidade A", "Bom dia",
     "Tem armações?", "Segunda a sexta", "Gostei do atendimento",

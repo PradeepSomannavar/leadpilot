@@ -1,17 +1,3 @@
-/**
- * AS TELAS DO NEGÓCIO E DO CONTATO PARAM DE ESCREVER BRASIL EM DURO.
- *
- * Medido numa instalação real, em EUR e com o funil em euro: o diálogo do
- * negócio anunciava "Valor (R$)" e o do contato pedia "CPF (opcional)" com o
- * exemplo `+5511999998888`. O valor ERA gravado em euro (a moeda vem da
- * organização desde o #1435) e a API já valida o documento pelo perfil do país
- * (`contactCreateSchemaDoPais`, issue #1033) — quem estava fora do acordo era a
- * tela, que cravava os dois literais.
- *
- * O país sintético é o mesmo recurso que `pais-da-organizacao-governa-documento-
- * e-lei.test.ts` usa: o registro é mutável de propósito, para provar o mecanismo
- * sem publicar citação de lei que ninguém revisou.
- */
 import { readFileSync } from "node:fs";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -24,10 +10,6 @@ import { PERFIS_DO_PAIS, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
 const orgAtiva = vi.hoisted(() => ({ atual: null as { currency?: string | null; country?: string | null } | null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => orgAtiva.atual,
-  // O ContactTagsEditor (renderizado dentro do formulário de negócio desde o
-  // #2979) lê o papel da organização por aqui. Sem o export, o mock estoura e
-  // derruba os casos deste arquivo. `null` desliga só a opção de definir cor,
-  // que é o que o teste da moeda não exercita.
   useAuth: () => ({ activeOrg: null }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
@@ -108,9 +90,6 @@ describe("o valor do negócio usa a moeda certa — e o eco embaixo do campo tam
   });
 
   it("moeda SEM centavos: o eco usa a régua do negócio, não a das unidades menores", () => {
-    // `value_cents` guarda ×100 em qualquer moeda; `formatCents` lê unidades
-    // menores. Em guarani as duas divergem por cem, e o eco mostraria
-    // `Gs. 12.500.000` embaixo de um card que diz `Gs. 125.000`.
     orgAtiva.atual = { currency: "PYG", country: null };
     render(
       <LeadFieldsForm
@@ -225,13 +204,6 @@ describe("o documento e o exemplo de telefone seguem o país da organização", 
   });
 });
 
-/**
- * Quem prova o fio por COMPORTAMENTO é `auth-falha-alto.test.ts`
- * (`loadAuthUser → resolveActiveOrg`, com a organização e o acompanhamento
- * administrativo). Este caso cobre o degrau que nenhum dublê alcança: o dublê
- * daquele teste devolve as colunas venha o que vier no `select`, então tirá-las
- * do embed não o derrubaria — e a tela cairia no padrão em produção.
- */
 describe("a organização ativa leva moeda e país ao cliente", () => {
   it("o embed da membership pede as duas colunas", () => {
     const fonte = readFileSync("lib/auth/server.ts", "utf8");

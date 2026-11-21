@@ -1,12 +1,3 @@
-/**
- * A porta da rotação na TELA.
- *
- * O teste de rota prova que o PATCH funciona; este prova que o operador
- * alcança: o card ganha o botão de editar, ele abre com o nome atual, e
- * salvar manda a chave nova para o PATCH. E, o que é o ponto da correção, o
- * botão continua habilidoso quando a chave está EM USO — é justamente aí que
- * "excluir e recriar" estava barrado.
- */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

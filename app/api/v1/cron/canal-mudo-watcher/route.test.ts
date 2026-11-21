@@ -1,15 +1,3 @@
-/**
- * O aviso do canal mudo abre uma vez e fecha sozinho.
- *
- * Os dois casos que mais importam são os do LAÇO DE RETORNO: o aviso tem de
- * sumir quando deixa de ser verdade (o canal ganhou número, saiu do modo de
- * teste ou foi arquivado). Sem isso, a Central acumula avisos que mentem — o
- * canal já responde e a lista diz que não —, e lista que mente ninguém lê.
- *
- * O último caso guarda a régua da auditoria: rodada que não abriu nem fechou
- * nada não é mutação. Uma varredura diária que audita incondicionalmente põe
- * 365 linhas por ano dizendo que nada aconteceu.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

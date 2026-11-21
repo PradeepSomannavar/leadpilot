@@ -4,19 +4,6 @@ import type { Db } from "@/lib/db";
 
 import { conferirResponsavel } from "./responsavel";
 
-/**
- * A RÉGUA de quem pode ser responsável, agora sobre a porta SQL (#3715).
- *
- * Antes este arquivo montava a CADEIA do PostgREST (`from().select().eq()…`) e
- * conferia os filtros recebidos. A cadeia morreu com o cliente; o que a função
- * manda para o banco agora é SQL com parâmetros, e o teste passa a conferir
- * duas coisas no `Db` falso: os PARÂMETROS vinculados (organização e pessoa — o
- * isolamento entre tenants) e as cláusulas que a régua exige (`revoked_at is
- * null`, `role <> 'viewer'`). A prova contra Postgres de verdade — membro
- * aceito, viewer recusado, revogado recusado, gente de outra organização
- * recusada — vive em `tests/invariants/tarefas-piloto-pg.test.ts`, porque banco
- * de mentira nunca provou isolamento.
- */
 function bancoFalso(resposta: { linha?: unknown; erro?: Error }): {
   db: Db;
   consultas: Array<{ sql: string; parametros: readonly unknown[] }>;

@@ -1,31 +1,3 @@
-/**
- * OS RÓTULOS LEGAIS SEGUEM O PAÍS DA ORGANIZAÇÃO — nos DOIS lados (#2344).
- *
- * ─── O que estava errado ────────────────────────────────────────────────────
- *
- * Uma organização de Portugal recebia o relatório de acesso do RGPD no
- * vocabulário da LGPD brasileira: o rodapé dizia "Controlador" e "Encarregado
- * (DPO)", quando o RGPD em pt-PT chama os mesmos papéis de "responsável pelo
- * tratamento" (art. 4.º, n.º 7) e "encarregado da proteção de dados" (art.
- * 37.º). A política de privacidade da instalação fazia o mesmo, e ainda
- * imprimia "CNPJ" para o número que em Portugal é NIPC.
- *
- * No Brasil o outro lado do mesmo defeito: o rodapé rotulava a citação de
- * "Base legal", mas o art. 18 da LGPD é um DIREITO do titular — a base legal
- * fica nos arts. 7 e 11. Portugal já rotulava "Direito exercido" (doc 88).
- *
- * ─── O que cada caso prova ──────────────────────────────────────────────────
- *
- * 1. Portugal: o payload carrega os papéis do RGPD, o PDF os imprime, o
- *    `data.json` os leva, e a política cita RGPD e NIPC — sem nenhum termo
- *    brasileiro à vista;
- * 2. Brasil: o payload continua SEM as chaves novas (doc 88), o PDF continua
- *    com "Controlador" e "Encarregado (DPO)", a política continua com
- *    controlador, CNPJ e LGPD — e a citação ganha o rótulo certo de direito.
- *
- * Sem este arquivo os dois casos são VERMELHOS: o rodapé português sai com os
- * papéis brasileiros e o brasileiro continua com "Base legal".
- */
 import type { ReactElement, ReactNode } from "react";
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";

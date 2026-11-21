@@ -1,31 +1,3 @@
-/**
- * #2887 — o "perder em lote" é a MESMA perda do botão do card, POR CARD.
- *
- * Provado contra o Route Handler REAL de `POST /api/v1/leads/bulk` (auth e
- * Supabase mockados). O lote manda UM motivo para os selecionados, e a perda
- * individual (`/leads/{id}/lose`, via `encerraDemanda`) é a REFERÊNCIA:
- *
- *  1. quem JÁ estava perdido não tem o motivo trocado — a `/lose` é idempotente
- *     (`jaEstava`) e preserva o original. No lote o motivo antigo era
- *     sobrescrito em silêncio por `fn_mover_leads_em_lote` (`lost_reason = $4`,
- *     em TODOS os leads do alvo, numa escrita só);
- *  2. a linha da timeline de quem É perdido agora diz o motivo
- *     ("Perdido — <motivo>", a mesma frase da `/lose`) e a de quem JÁ estava
- *     perdido NÃO afirma uma troca que o banco não fez (#2887). O TIPO da
- *     atividade segue `stage_changed`, e é decisão declarada: ele é a fonte de
- *     `lib/metrics/taxa-da-etapa.ts` / `win-rates` (#1753), onde "aterrissar
- *     numa etapa de perda" é o que conta o negócio como encerrado;
- *  3. a auditoria é `lead.lost` POR LEAD, com o motivo, como a `/lose` — e não
- *     só o `lead.bulk_action` agregado (que continua: ele registra a OPERAÇÃO).
- *
- * ⚠️ O motivo preservado da coluna sai do banco (a função só escreve o motivo
- * de quem NÃO estava perdido — `fn_mover_leads_em_lote`, #2887). O duplo aqui
- * emula a função devolvendo a etapa de ORIGEM de cada card, que é o que a rota
- * usa para saber quem entrou na etapa de perda agora e quem só trocou de etapa
- * entre duas etapas de perda (`uniq_crm_stages_pipeline_lost` admite UMA etapa
- * de perda por funil, então o card já perdido que aparece no lote vem de outro
- * funil).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -44,9 +16,6 @@ vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
   isServiceRoleConfigured: vi.fn(() => false),
 }));
-// `stageChangeReason` fica REAL de propósito: a linha do card que já estava
-// perdido é a da TRANSIÇÃO ("Movido de X para Y"), e uma razão mockada provaria
-// só que o mock foi chamado.
 vi.mock("@/lib/leads/activity-emitter", async () => {
   const real =
     await vi.importActual<typeof import("@/lib/leads/activity-emitter")>(
@@ -254,9 +223,6 @@ describe("perder em lote (#2887) não sobrescreve o motivo de quem já estava pe
     expect(res.status).toBe(200);
 
     const atividades = vi.mocked(emitLeadActivity).mock.calls.map((c) => c[1]);
-    // O motivo dele não mudou, então a linha é a do movimento: afirmar
-    // "Perdido — <motivo do lote>" diria na timeline uma troca que o banco não
-    // fez (é o par da linha 138 do teste de banco).
     const doJaPerdido = atividades.find((a) => a.leadId === CARD_JA_PERDIDO);
     expect(doJaPerdido?.type).toBe("stage_changed");
     expect(doJaPerdido?.reason).toBe("Moved from Perdido (antigo) to Lost");

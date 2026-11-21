@@ -1,28 +1,3 @@
-/**
- * "NÃO ATENDER EM FERIADO NACIONAL" — a opção do agente, desligada de fábrica
- * (#3877, PR #4169, doc de decisão 316, alternativa A).
- *
- * O defeito que a triagem mediu no PR: o aviso só era chamado FORA da janela
- * semanal, então às 10h de Finados (segunda) nenhum aviso saía e a IA atendia
- * como num dia comum — e ligar o aviso sem adiar o turno faria o cliente
- * receber "estamos fechados" e, logo depois, a resposta da IA.
- *
- * O que estes testes fixam, nos dois sentidos:
- *
- *   - DESLIGADA (o padrão): feriado é dia comum — dentro do horário a IA
- *     atende, nada é adiado, nenhum aviso sai. É a `main` de antes da opção.
- *   - LIGADA: num feriado, quem escreve dentro do horário recebe o aviso E o
- *     turno espera a abertura do próximo dia útil. Os dois juntos.
- *   - LIGADA num dia útil comum: nada muda.
- *
- * Relógio: tudo é instante fixo. O turno recebe `clock` injetado e, por
- * garantia, o `Date` do processo também é congelado no mesmo instante — um
- * teste que dependesse do relógio real mudaria de resposta de madrugada.
- *
- * Harness do turno: o de `intervalo-entre-respostas-no-turno.test.ts` — o turno
- * segue o caminho de produção e para na primeira chamada de modelo
- * (`/config LLM/`), que é a prova de que ele NÃO foi adiado.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const espiaDoAviso = vi.hoisted(() => vi.fn());
@@ -32,9 +7,6 @@ vi.mock("@/lib/agent-engine/agent/destino-da-intencao", () => ({
   funisDeProdutoDoRoteador: vi.fn().mockResolvedValue([]),
 }));
 
-// O envio do aviso em si (pacing, canal, dedupe) é medido em
-// `aviso-fora-do-horario.test.ts`. Aqui o que importa é SE o turno o chama e
-// com que fato do dia.
 vi.mock("@/lib/agent-engine/agent/aviso-fora-do-horario", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/agent-engine/agent/aviso-fora-do-horario")>();
   return { ...real, enviaAvisoForaDoHorario: espiaDoAviso };

@@ -1,54 +1,3 @@
-/**
- * O INVENTÁRIO DE TELAS PARA DE MENTIR SOBRE SI MESMO.
- *
- * ## O defeito que fez este arquivo existir
- *
- * `docs/design-system/screen-flow/03-screen-inventory.md` afirmava, em dez
- * lugares, quantas telas tinha. **Nove desses dez números estavam errados** —
- * medido em 2026-08-14, `214f47f0`:
- *
- * | Afirmação | Medido |
- * |---|---|
- * | abertura: "Total ~70 telas" | 94 linhas numeradas |
- * | seção C: "3 telas" | 2 |
- * | seção G: "10 telas" | 11 |
- * | seção M: "15 telas" | 17 |
- * | Resumo: "~74 telas únicas" | 94 |
- * | Resumo: "P0 ~32" | 41 |
- * | Resumo: "P1 ~30" | 46 |
- * | Resumo: "P2 ~12" | 6 |
- * | Resumo: "Realtime ~22" | 27 |
- * | Resumo: "Cross-tenant 17" | 17 — o único certo, e contradizia o cabeçalho da própria seção M |
- *
- * O doc já carregava uma nota declarando que M divergia. Declarar não conserta:
- * a nota envelheceu ao lado do defeito por três meses, e os outros oito números
- * ninguém tinha contado. Número que ninguém mede sobrevive cercado de material
- * rigoroso — foi o que aconteceu aqui.
- *
- * ## O que este arquivo guarda, e o que NÃO guarda
- *
- * Guarda a **consistência interna do doc** (cabeçalho × tabela, totais ×
- * linhas) e uma **catraca que só encolhe** sobre a lista de rotas planejadas e
- * não construídas.
- *
- * NÃO guarda "toda página do disco tem linha no doc", e a ausência é a decisão
- * mais importante daqui. Esse gate criaria uma **segunda lista de telas mantida
- * à mão** — em tabela markdown lida por regex, espelhando um disco que muda toda
- * semana — no mesmo épico em que `components/admin/audit/action-codes.ts` foi
- * apagado por ser exatamente isso. O registro obrigatório por tela já existe e é
- * outro: `lib/navigation/registry.ts` + `tests/unit/navegacao-completude.test.ts`,
- * que reprova tela que existe mas em que só se chega digitando a URL. A seção
- * "Construído fora deste plano" do doc é uma **foto com data**, declarada como
- * não-vigiada no próprio doc para ninguém "completar" o gate depois.
- *
- * ## Por que o caso de vacuidade vem primeiro
- *
- * O parser lê tabela markdown com regex. Quebrado, ele devolve conjunto vazio, e
- * zero divergência sobre zero linha passa por "está tudo certo". O controle
- * positivo mora em `conferirVacuidade` (compartilhado com o script, para não
- * haver duas versões da mesma checagem) e LANÇA — as asserções abaixo só valem
- * porque ele passou.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -75,14 +24,6 @@ const reconciliacao = reconciliar(inventario, rotas);
 
 const COMANDO = "pnpm exec tsx scripts/inventario-de-telas.ts";
 
-/**
- * Quantas seções o arquivo BRUTO tem, contadas sem passar pelo parser.
- *
- * Medido por revisão adversarial: tirar o "(N telas)" do cabeçalho de UMA seção
- * a faz sumir do parser — e então o doc pode afirmar 93 sobre uma tabela de 95
- * com os seis casos VERDES. O parser só enxerga o que ele mesmo reconhece;
- * comparar com a contagem crua é o que separa "não diverge" de "parei de ler".
- */
 function secoesNoArquivoBruto(texto: string): number {
   return (texto.match(/^## [A-Z]\./gm) ?? []).length;
 }

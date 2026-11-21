@@ -1,21 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A passagem com DADOS COLETADOS — o caminho sem ferramenta do modelo.
- *
- * Um fluxo determinístico (coleta campo a campo, um por turno) encerra em
- * handoff: quem assume precisa receber os campos que já foram perguntados —
- * e receber NA PASSAGEM (lida sob `fn_can_view_conversation`), nunca no corpo
- * da Central (que a rota entrega a QUALQUER `agent`). O motivo é o canônico
- * `verificacao_manual`: o cliente não pediu uma pessoa, um fluxo coletou
- * dados e passou para verificação humana — o rótulo tem de dizer o que
- * houve, porque é a primeira frase de quem abre a conversa.
- *
- * Sem campos (ou com todos em branco), o caminho é o de antes, byte a byte:
- * nenhuma passagem é gravada — o invariant `escalacao-ciclo-humano` é
- * arquivo CONGELADO que chama `performHumanHandoff` com a assinatura antiga.
- */
-
 vi.mock("@/lib/atendimento/fronteira-server", () => ({ guardServiceEffect: vi.fn(async () => {}) }));
 vi.mock("@/lib/leads/agent-activity", () => ({
   emitAgentActivityForContact: vi.fn(async () => ({ routed: true })),

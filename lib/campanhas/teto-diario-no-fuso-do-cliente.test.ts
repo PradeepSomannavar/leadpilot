@@ -4,19 +4,6 @@ import { dayStartInTz } from "@/lib/agent-engine/pacing/engine";
 
 import { estadoDeEnvio } from "./estado-de-envio";
 
-/**
- * O teto diário da campanha conta no fuso DO CLIENTE, nunca em UTC.
- *
- * `lib/campanhas/rodada.ts` usava `setUTCHours(0,0,0,0)` para achar o início
- * do dia em `estadoDeEnvio`, enquanto todo o resto do ritmo (janela, hora
- * local) já contava no fuso do número principal. Com `America/Sao_Paulo`
- * (UTC-3), o dia UTC começa às **21h locais** — DENTRO da janela de envio de
- * 7h-22h. Uma campanha com `teto_diario` já batido voltava a enviar às 21h,
- * com uma hora de janela pela frente: na cadência de 1/min, até 60 mensagens
- * além do que o operador configurou.
- *
- * Achado por @melgarafael na triagem do PR #1392.
- */
 describe("teto diário conta no fuso do cliente", () => {
   const FUSO = "America/Sao_Paulo";
 
@@ -58,12 +45,6 @@ describe("teto diário conta no fuso do cliente", () => {
   });
 });
 
-/**
- * Os casos acima comparam as duas contas; estes passam pela função que a
- * rodada chama. Sem eles, voltar `setUTCHours` para `estadoDeEnvio` deixava o
- * arquivo verde (medido na triagem: com a linha sabotada, os três casos acima
- * seguiam passando).
- */
 describe("estadoDeEnvio conta o dia no fuso que recebe", () => {
   /** Supabase falso: conta e lê os envios a partir do corte que a função pedir em `gte`. */
   function adminComEnvios(enviosEm: string[]) {

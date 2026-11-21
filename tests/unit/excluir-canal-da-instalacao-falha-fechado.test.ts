@@ -1,17 +1,3 @@
-/**
- * Excluir um número conectado pela instalação, com o provedor fora do ar: a linha fica.
- *
- * Na conexão por um clique, o número está na conta do provedor da INSTALAÇÃO e
- * na fatura dela. Se o provedor falha ao desconectá-lo e a rota arquiva ou
- * apaga a linha assim mesmo, some o único registro de que o número continua
- * lá, e nada volta a desconectá-lo. Por isso a exclusão falha fechada, como no
- * ramo do WAHA: devolve 502 e não mexe na linha, e o operador tenta de novo.
- *
- * A outra metade é o controle: na chave própria o número é da conta da
- * organização, e a exclusão continua best-effort.
- *
- * O handler roda de verdade. Os dublês ficam no banco e no provedor.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

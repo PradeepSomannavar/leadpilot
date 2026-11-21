@@ -1,27 +1,3 @@
-/**
- * O QUADRO POR PROFISSIONAL, como visão da agenda que já existe — issue #4186.
- *
- * O #4219 fez o filtro por profissional mandar no painel, nos horários e no
- * POST. O quadro abre uma porta nova para o MESMO painel: o clique num bloco
- * livre de uma LINHA. E ali o profissional não é o isolado no filtro (com
- * "Todos", ninguém está isolado) nem o dono do tipo — é a pessoa da linha.
- *
- * Este arquivo mede o que a fatia promete:
- *
- *   1. É UMA VISÃO, NÃO UMA TELA: "Quadro" aparece no alternador ao lado de
- *      Dia/Semana/Mês e desenha uma linha por profissional, com os
- *      compromissos de cada um na linha dele.
- *   2. O FILTRO MANDA AQUI TAMBÉM: isolar a Ana deixa uma linha só.
- *   3. A LINHA MANDA NA MARCAÇÃO: clicar no bloco livre da linha da Ana abre o
- *      painel com a Ana e o POST leva `owner_user_id` da Ana — mesmo com o tipo
- *      sendo do Bruno e ninguém isolado. É o defeito que o #4219 fechou para o
- *      filtro, e que o quadro reabriria se a linha não chegasse ao painel.
- *   4. QUEM SÓ LÊ NÃO RECEBE O GESTO: sem permissão de marcar, nenhum bloco do
- *      quadro é clicável.
- *
- * Mesma costura do `_client.test.tsx`: o painel é um stub que imprime
- * `responsavel.nome` e oferece o confirmar.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -35,11 +11,6 @@ const estado = vi.hoisted(() => ({
   /** Argumento de cada render de `useHorariosLivres` — `null` = painel fechado. */
   consultas: [] as Array<Record<string, unknown> | null>,
   marcar: null as null | ((corpo: Record<string, unknown>) => void),
-  /**
-   * O que a consulta VIVA devolve. Trocar para o quadro muda a janela (de semana
-   * para o dia), e fora da janela do servidor a tela só desenha o que o hook
-   * trouxe — então aqui o hook traz a lista, como a rota traria.
-   */
   vivos: undefined as Agendamento[] | undefined,
 }));
 
@@ -298,12 +269,6 @@ describe("Quadro por profissional — uma visão da mesma agenda", () => {
   });
 });
 
-/**
- * O QUADRO SÓ APARECE COM DOIS OU MAIS PROFISSIONAIS COM AGENDA — decisão do
- * dono do produto (doc 307). Para quem atende sozinho, uma linha por pessoa é
- * a visão Dia deitada: um botão a mais que não serve para nada. A conta sai da
- * mesma lista do filtro de pessoas, e é medida nos dois sentidos.
- */
 describe("Quadro por profissional — só com dois ou mais profissionais", () => {
   it("com UM profissional, 'Quadro' não aparece no alternador — e as outras três seguem lá", () => {
     montar({ pessoas: [ANA] });

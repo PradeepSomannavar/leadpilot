@@ -1,28 +1,3 @@
-/**
- * A ASSISTÊNCIA DO AGENTE NÃO OCUPA FAIXA SEM RASCUNHO (issue #3027).
- *
- * O `ReplyReviewPanel` era montado SEMPRE acima do campo de resposta — borda,
- * título "Assistência do agente" e o botão "Sugerir resposta" —, mesmo sem
- * sugestão nenhuma. Em notebook isso tirava de 2 a 3 linhas do histórico da
- * conversa, o tempo todo, para oferecer um gesto que o compositor já tinha como
- * botão de ícone (`DraftReplyButton`).
- *
- * O que este arquivo mede é o CONTRATO da faixa:
- *   (1) sem sugestão: o bloco não é montado e sobra UM botão de ícone;
- *   (2) com sugestão (preparando / para revisar / aprovada / enviando): o bloco
- *       aparece inteiro — texto e ações — e o ícone sai de cena;
- *   (3) enviada ou descartada: o bloco sai de novo e o ícone volta;
- *   (4) nunca existem DOIS botões "Sugerir resposta" no mesmo estado;
- *   (5) o clique no ícone gera pelo mesmo POST do bloco e o bloco aparece;
- *   (6) a confirmação da rejeição sobrevive à saída do bloco (é toast).
- *
- * POR QUE AQUI, E NÃO EM `Composer.test.tsx`: aquele arquivo MOCKA o
- * `ReplyReviewPanel` como `() => null` (ele existe para medir o corpo que sai do
- * `handleSubmit`). Provar "o bloco não aparece" contra um painel que nunca
- * renderiza nada não prova nada. Aqui o `Composer`, o `ReplyReviewPanel` e o
- * `DraftReplyButton` são os REAIS — só a borda de rede (`apiClient`) e os filhos
- * irrelevantes do compositor são placeholders.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -201,10 +176,6 @@ describe("a faixa da assistência só existe com rascunho (issue #3027)", () => 
     renderComposer({ blockedReason: "Read-only follow-up" });
 
     expect(await screen.findByText("Read-only follow-up")).toBeTruthy();
-    // Antes do #3027 a consulta morava no painel, que o aviso de bloqueio nem
-    // deixava montar. Subindo para o compositor, ela não pode sair por conta
-    // própria: o suporte somente leitura recebia 403 a cada 4s
-    // (`tests/e2e/suporte-temporario.spec.ts`, `unexpectedDenials`).
     expect(deps.get).not.toHaveBeenCalled();
   });
 
@@ -214,9 +185,6 @@ describe("a faixa da assistência só existe com rascunho (issue #3027)", () => 
     renderComposer();
 
     const icone = await screen.findByLabelText("Suggest reply");
-    // O bloco NÃO existe antes do clique: se existisse, este caso passaria sem
-    // que a montagem do bloco dependesse do rascunho (foi o que a sabotagem de
-    // 21/10/2026 mostrou — com o painel montado sempre, este caso ficava verde).
     expect(bloco(), "o bloco já estava na tela antes de haver rascunho").toBeNull();
     // O rascunho nasce no servidor; a próxima leitura da consulta já o traz.
     comRascunhos([rascunho({ status: "pending", original_body: "Sugestão do agente" })]);

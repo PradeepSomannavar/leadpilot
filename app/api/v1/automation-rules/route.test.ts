@@ -12,22 +12,6 @@ vi.mock("@/lib/webhooks/secrets", () => ({
 
 import { ORG_ID, PIPE, authOk, etapa, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
 
-/**
- * #4297 — A REGRA QUE APONTA PARA A ETAPA DE PERDA SEM MOTIVO É RECUSADA NO CADASTRO.
- *
- * ─── Por que a recusa mora na ROTA, e não no schema zod ─────────────────────
- *
- * "Esta etapa fecha o negócio como perdido?" é uma pergunta ao BANCO
- * (`crm_stages.is_lost`), e o schema é puro. A rota tem o cliente e a
- * organização, então é ela que monta a pergunta com `acoesDePerdaSemMotivo`
- * (`lib/automation/motivo-da-perda-na-acao.ts`) — a MESMA função das duas
- * portas (POST e PATCH), para as duas não divergirem no primeiro ajuste.
- *
- * Deixar passar aqui é o que produziu o defeito de campo: a regra era salva e
- * falhava em TODA execução, 165 vezes na mesma passada, sem ninguém saber por
- * quê até abrir a aba Atividade.
- */
-
 const ETAPA_PERDA = "55555555-5555-4555-8555-555555555555";
 const ETAPA_COMUM = "66666666-6666-4666-8666-666666666666";
 
@@ -105,13 +89,6 @@ describe("POST /api/v1/automation-rules — etapa de perda exige motivo (#4297)"
   });
 });
 
-/**
- * O PATCH é o caminho do dia a dia: o desenho da automação salva por ele, e é
- * ele que a regra ANTIGA percorre quando alguém abre e grava de novo. A régua é
- * a mesma; o que muda é que ela só roda quando o corpo TRAZ ações (regravar o
- * nome ou ligar/desligar não pode ser barrado — a regra antiga continua
- * existindo, e falha em execução com o código real).
- */
 describe("PATCH /api/v1/automation-rules/[id] — etapa de perda exige motivo (#4297)", () => {
   const RULE_ID = "77777777-7777-4777-8777-777777777777";
 

@@ -1,28 +1,3 @@
-/**
- * #2729 — o histórico do GRUPO entra no atendimento, e cada fala chega com autor.
- *
- * Sonda do mantenedor (comentário do PR #2803, 16/10), trazida para a suíte com
- * o caso de controle 1:1 ao lado: mesma fixture, mesma função que o turno usa
- * (`getLeadContext`), só muda `is_group`.
- *
- * As duas causas medidas por ele, e o que cada caso vigia:
- *
- *   (a) a recebida de grupo ficava com `service_revision` nulo, porque
- *       `fn_service_inbound` saía cedo quando a conversa era de grupo — e a
- *       consulta do histórico exige `messages.service_revision =
- *       c.service_revision`. Sem carimbo, TODA recebida some.
- *   (b) a conversa de grupo nascia com `service_started_at` nulo
- *       (`criarConversaDoGrupo`), e `messages.sent_at >= NULL` nunca é verdade —
- *       TODA enviada some.
- *
- * Aqui os três registros (recebida, enviada, recebida) são gravados com as
- * colunas que `gravarMensagemDeGrupo` grava, DEPOIS se chama `getLeadContext`, e
- * o esperado é a lista inteira: um histórico vazio (o defeito) e um histórico
- * pela metade (só a recebida, ou só a enviada) reprovam.
- *
- * O controle 1:1 no mesmo arquivo é o que impede o teste de passar por acidente:
- * se um conserto quebrasse a conversa individual, o primeiro caso fica vermelho.
- */
 import { randomUUID } from "node:crypto";
 
 import pg from "pg";
@@ -40,10 +15,6 @@ const pool = new pg.Pool({
 const DONA = { name: "Dona", phone: "+5511999990000", lid: null };
 const CLIENTE = { name: "Client", phone: "+5511888880000", lid: null };
 
-/**
- * Uma conversa com o MESMO roteiro de mensagens, `is_group` parametrizado.
- * Devolve o histórico curado e o contexto cru (para ler o autor de cada linha).
- */
 async function cenario(isGroup: boolean) {
   const ct = randomUUID();
   const conv = randomUUID();
@@ -75,11 +46,6 @@ async function cenario(isGroup: boolean) {
         direction === "inbound" ? "delivered" : "sent",
         body,
         segundosAtras,
-        // O ingest grava `group_sender` sob DUAS condições, e a fixture segue
-        // as duas: conversa de GRUPO e mensagem RECEBIDA (o eco do celular é a
-        // operação humana). Carimbar o campo numa 1:1 seria medir uma conversa
-        // que o ingest nunca produz — e é justamente isso que o controle 1:1
-        // reprova.
         {
           raw_type: "chat",
           ...(isGroup && direction === "inbound" && remetente !== null
@@ -135,11 +101,6 @@ describe("#2729 — cada recebida do grupo chega ao modelo com quem a escreveu",
       { name: DONA.name, phone: DONA.phone },
       { name: CLIENTE.name, phone: CLIENTE.phone },
     ]);
-    // A enviada não tem PARTICIPANTE de grupo — quem falou ali não é a dona nem o
-    // cliente. Desde a #4580 ela tem AUTOR, que é outra pergunta e agora tem
-    // resposta: esta linha saiu do celular de alguém da equipe (`external_device`),
-    // e o rótulo é o mesmo da tela. O que o caso vigia continua vigiado: nenhum
-    // participante do grupo é colado numa fala que não foi dele.
     const enviada = ctx.messages.find((m) => m.direction === "outbound");
     expect(enviada).toBeDefined();
     expect(enviada!.sender).toEqual({ name: "Mobile", phone: null });

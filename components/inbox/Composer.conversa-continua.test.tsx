@@ -1,22 +1,3 @@
-/**
- * #3732 — A CAIXA DE RESPOSTA TRAVADA COM "ABRIR A CONVERSA".
- *
- * O caso medido: a conversa antiga não pôde seguir o vendedor (o contato já tem
- * conversa no número dele). Ela fica no nome do vendedor, presa num número que
- * não é dele, e o envio recebe 409. Antes, a única coisa na tela era a frase
- * genérica — sem dizer para onde ir; a pessoa ficava com o texto no campo, sem
- * saber que a conversa viva do contato está em outra conversa, no número dela.
- *
- * O que este arquivo segura:
- *
- *  1. a recusa COM destino monta a faixa, diz por qual número a conversa
- *     continua e leva o id da conversa nova — e "Abrir a conversa" chama o
- *     seletor do Inbox;
- *  2. a caixa fica TRAVADA (o campo desabilitado, o Enviar fora do ar) — o
- *     caminho é o `isDisabled` de sempre, não um segundo;
- *  3. CONTROLE: a recusa SEM destino (o detalhe não veio) não monta faixa
- *     nenhuma — a guarda do número continua respondendo como antes.
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

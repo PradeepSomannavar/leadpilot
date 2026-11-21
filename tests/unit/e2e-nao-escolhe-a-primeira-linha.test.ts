@@ -1,48 +1,3 @@
-/**
- * NENHUMA SPEC DE E2E RESOLVE UM ALVO SEM DIZER QUEM ELE É.
- *
- * ═══ O defeito que esta varredura fecha, e por que ele não era visível ═══
- *
- * `tests/e2e/vps-fresh-onboarding.spec.ts` resolvia a organização assim:
- *
- *     .from("organizations").select("...").limit(1).single()
- *
- * Sem `where`. Em seguida o `beforeAll` zerava o `onboarded_at` dela, apagava
- * os `ai_agents` e apagava as `channel_sessions`. Num banco recém-semeado isso
- * funciona por acidente — a única organização existente é a do teste. Num banco
- * com uso, a primeira é outra, e o teste apaga dados de quem não pediu nada.
- * Levantado e medido por @Elevstudio-Dev numa instalação de trabalho (PR #559),
- * onde a organização real perdeu o onboarding.
- *
- * ═══ Por que ninguém consertou antes: a frase errada no comentário ═══
- *
- * `.github/workflows/e2e.yml` dizia que, com duas organizações, "o `.single()`
- * falha" — isto é, que o modo de falha era barulho, não dano. **Não é.** Medido
- * em 2026-09-04 contra PostgREST v14.10 (a mesma versão do Supabase local do
- * projeto), com três linhas em `organizations`:
- *
- *     .select(...).limit(1).single()   →  error: null, e a PRIMEIRA linha
- *     .select(...).single()            →  PGRST116 (aí sim falha)
- *
- * O `.limit(1)` recorta o resultado ANTES da checagem de singularidade do
- * PostgREST. Quem lesse o comentário concluía que a pior consequência era um
- * teste vermelho — e essa é a razão de a classe ter sobrevivido em quatro
- * lugares. O comentário está corrigido no mesmo commit desta varredura.
- *
- * ═══ A regra, estreita de propósito ═══
- *
- * Toda cadeia `.from("<tabela tenant-aware>")` em `tests/e2e/` que **não seja
- * um insert** precisa de PELO MENOS UM filtro (`.eq`, `.in`, `.match`, `.or`,
- * `.filter`, `.is`, comparadores). Não é sobre `.limit(1)`: a instância de
- * `ai_agents` no mesmo arquivo não tinha `.limit(1)` nenhum — era um `select`
- * cru cujo `expect(length).toBe(1)` media o banco inteiro. O que define a classe
- * é a ausência de QUEM, não a forma de recortar.
- *
- * "Tenant-aware" não é lista escrita à mão: sai de `lib/database.types.ts`,
- * pelas tabelas cuja `Row` tem `organization_id`. Tabela nova entra na régua no
- * dia em que é gerada — e catálogo global (`ai_models`, `platform_branding`)
- * fica de fora sozinho, sem ninguém precisar lembrar.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -51,27 +6,8 @@ import { describe, expect, it } from "vitest";
 const RAIZ = path.resolve(__dirname, "../..");
 const DIR_E2E = path.join(RAIZ, "tests/e2e");
 
-/**
- * Dívida CONGELADA, não perdão em branco.
- *
- * Cada linha é `arquivo:tabela` com o motivo escrito. A lista só encolhe: o
- * caso final deste arquivo reprova quem a aumentar. Hoje ela está vazia — a
- * classe foi fechada nas quatro instâncias antes de a varredura entrar, porque
- * gate que nasce vermelho ensina a gente a ignorar gate.
- */
 const DIVIDA_CONGELADA: ReadonlyArray<string> = [];
 
-/**
- * A RAIZ do tenant, que a regra derivada não alcança sozinha.
- *
- * `organizations` não tem coluna `organization_id` — ela É a organização, e a
- * chave de tenant ali é o `id`. Derivar a lista só pela coluna deixava de fora
- * justamente a tabela das duas piores instâncias, e os dois primeiros casos
- * deste arquivo nasceram vermelhos por isto (medido: a varredura devolvia
- * `[ai_agents]` onde deveria devolver `[organizations, ai_agents]`, e o caso da
- * varredura ficava VERDE por cegueira). A exceção é escrita à mão e anda numa
- * direção só: mais cobertura, nunca menos.
- */
 const RAIZ_DO_TENANT = "organizations";
 
 /** Tabelas com `organization_id` — a fonte é o tipo gerado, não a memória. */
@@ -99,12 +35,6 @@ function arquivosDeE2E(): string[] {
   return saida.sort();
 }
 
-// `[^;]` JÁ casa `\n` — a alternância `(?:[^;]|\n)` que estava aqui dava DOIS
-// caminhos para o mesmo caractere, e o backtracking do quantificador preguiçoso
-// virava exponencial (CodeQL js/redos, alerta #17): com `.from("a")` seguido de N
-// quebras de linha, N=28 levava 1,9s e N=30 levava 26,5s. Sem a alternância a
-// linguagem casada é a MESMA — conferido match a match (índice + texto) nos 83
-// arquivos de tests/e2e, 75 matches idênticos — e N=200000 passa a levar 1ms.
 const RE_CADEIA = /\.from\(\s*"([a-z_]+)"\s*\)([^;]*?);/g;
 const RE_FILTRO = /\.(eq|in|match|or|filter|neq|gt|gte|lt|lte|like|ilike|contains|is)\(/;
 

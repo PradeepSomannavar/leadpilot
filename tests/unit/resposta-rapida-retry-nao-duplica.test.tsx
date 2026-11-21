@@ -1,12 +1,3 @@
-/**
- * Resposta rápida com imagem (#2526): o retry depois de uma falha parcial e a
- * remoção de imagem na prévia.
- *
- * O caso (1) nasceu como reprodução na triagem do PR #2704: num template com
- * 2 imagens, a 2ª falhava no upload e o operador clicava Enviar de novo. A 1ª
- * imagem saía DE NOVO, com a legenda — dois envios com o mesmo texto, o que a
- * issue proíbe ("falha no envio da mídia não causa duplicação do texto").
- */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";

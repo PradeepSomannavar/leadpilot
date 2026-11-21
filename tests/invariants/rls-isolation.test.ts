@@ -1,17 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * G1-02 — RLS isolation invariant.
- *
- * Runs against the ephemeral Postgres container started by scripts/test-db.sh
- * (baseline.sql already applied). Seeds 2 orgs + 1 user each, then proves that
- * a user of org A sees ZERO rows of org B in conversations / messages /
- * contacts / crm_leads under RLS, with JWT claims simulated via
- * set_config('request.jwt.claims', ...) — the same auth.uid() /
- * fn_user_org_ids() path production policies use.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -51,10 +40,6 @@ const USER_B = "bbbbbbbb-1111-4000-8000-000000000002";
 const SESS_A = "aaaaaaaa-2222-4000-8000-000000000001";
 const SESS_B = "bbbbbbbb-2222-4000-8000-000000000002";
 
-/**
- * Runs SELECTs as the `authenticated` role with the given user's JWT claims,
- * exactly how PostgREST/Supabase set them: session role + request.jwt.claims.
- */
 function countAs(userId: string, countQuery: string): number {
   const out = sql(`
     set role authenticated;
@@ -88,11 +73,6 @@ function seedOrg(org: string, user: string, sess: string, tag: string): string {
 }
 
 beforeAll(() => {
-  // O módulo financeiro INSTALADO antes de semear (#1907, item 3): as cinco
-  // tabelas da comanda saíram do `baseline.sql` e nascem na provisionadora
-  // (ADR-0002 D2/D3). Sem esta chamada as linhas de `sales`/`sale_items` do
-  // seed morrem com `relation "sales" does not exist` — e a D8 manda a
-  // varredura rodar num banco COM o módulo, não perder a cobertura.
   sql("select public.fn_financeiro_provisionar();");
   sql(seedOrg(ORG_A, USER_A, SESS_A, "a") + seedOrg(ORG_B, USER_B, SESS_B, "b"));
   // Contact → conversation → message + pipeline → stage → lead, per org.
@@ -717,22 +697,7 @@ beforeAll(() => {
   `);
 });
 
-/**
- * ⚠️ LISTA FIXA — tabela tenant-aware nova que NÃO entrar aqui passa verde sem
- * RLS. Não existe varredura genérica do tipo "toda tabela com organization_id
- * tem relrowsecurity = true"; quem cria tabela nova acrescenta a linha aqui, no
- * MESMO commit da migration.
- *
- * E conferir o catálogo (`relrowsecurity`, `pg_policy` contendo o nome da
- * função) NÃO substitui este percurso: policy que diga
- * `organization_id in (select fn_user_org_ids()) or true` satisfaz as duas
- * checagens de catálogo e devolve a org inteira do vizinho. Medido — ver o
- * cabeçalho do caso de `contact_field_proposals` abaixo.
- */
 export const TABLES = [
-  // migration 9336 (#3118, primeira parte) — a mensagem agendada na conversa. A
-  // leitura exige a conversa visível pela sessão; a semente usa v_conv, sem dono,
-  // que o agent semeado enxerga (visibility_mode padrão).
   "mensagens_agendadas",
   "conversations",
   "messages",
@@ -746,95 +711,22 @@ export const TABLES = [
   "knowledge_searches",
   // migration 0123 (spec 17 §4b) — guarda e-mail/telefone ditos na conversa.
   "contact_field_proposals",
-  // migration 0142 — a escolha de camadas de segurança da organização. Entrou aqui
-  // depois de uma auditoria medir que ela NÃO tinha prova comportamental nenhuma:
-  // o teste de schema dela conecta como `postgres` (rolbypassrls = t), e com a policy
-  // sabotada para `... or true` a suíte seguia 31/31 verde num banco em que o vizinho
-  // lia e escrevia. É o modo de falha que o aviso acima descreve, encontrado vivo.
   "org_guardrail_layers",
   "push_subscriptions",
-  // migration 0204 — o catálogo de produtos da loja. A leitura é org-scoped sem
-  // gate de papel (o `agent` semeado aqui precisa ler para atender), e a ESCRITA
-  // exige `manager` — esse segundo eixo é medido em
-  // `tests/invariants/catalogo-so-gestor-muda-preco.test.ts`, não aqui.
   "catalog_products",
-  // migration 9222 (#3587, fatia 2) — a fonte do catálogo sincronizado: a URL
-  // do feed da revenda e o mapeamento de campos. A LEITURA é org-scoped sem
-  // gate de papel (o `agent` semeado é controle positivo legítimo: a tela de
-  // catálogo mostra a fonte para quem atende); a ESCRITA exige `manager`, e
-  // esse segundo eixo NÃO é medido aqui — mesmo eixo separado de
-  // `catalog_products` acima.
   "catalog_feed_sources",
-  // migration 0210 — as tarefas do CRM. A leitura é org-scoped sem gate de papel
-  // (o `viewer` precisa ver o que o time combinou); a ESCRITA exige `agent`, e
-  // esse segundo eixo NÃO é medido aqui — o usuário semeado é `agent`, então o
-  // controle positivo passaria por acerto. Quem mede a escrita é a rota, em
-  // `tests/unit/tarefas-rota-nao-tem-porta-dos-fundos.test.ts`.
   "crm_tasks",
-  // migration 0464 — a proposta comercial. Read/write org-scoped sem gate de
-  // papel além de fn_role_at_least('agent'); o gate de ENVIO (manager) é
-  // medido na rota, não aqui (mesmo eixo separado de catalog_products acima).
   "crm_proposals",
-  // crm_proposal_items tem organization_id próprio, com trigger de
-  // consistência contra crm_proposals.organization_id. Confirmado com o
-  // insert do seed acima, que usa a mesma org nos dois lados.
   "crm_proposal_items",
   // 0227 — texto de sugestões: org + visibilidade da conversa por authenticated.
   "ai_reply_drafts",
-  // migration 0349 — credenciais do trunk SIP por organizacao. Leitura e
-  // qualquer membro da org (a tela de originar chamada precisa saber SE
-  // existe trunk configurado); a ESCRITA exige admin (mesmo nivel de
-  // ai_provider_credentials) e NAO e medida aqui.
   "voip_trunk_settings",
-  // phone_numbers (SIP module, #677): numeros (DID) que recebem ligacao.
-  // Leitura/escrita org-scoped (sem segundo eixo medido aqui -- ver a nota
-  // de DIVIDA_RBAC_CONHECIDA em rbac-config-ia-canais.test.ts).
   "phone_numbers",
-  // 0232/0235 — chamada de voz. Guarda `peer_phone` (telefone da outra ponta) e
-  // `owner_user_id` (quem atendeu): vazar a linha entrega ao vizinho com quem a
-  // organização falou, quando, por quanto tempo e por meio de quem. A policy
-  // nasceu SEM o `for all` explícito, e o comportamento casava com o nome
-  // `_all` por default do Postgres, não por declaração — a 0235 a reescreve e
-  // este é o caso que mede a reescrita pelo desfecho.
   "voice_calls",
-  // migration 0236 — o opt-in por organizacao da chamada de voz. Guarda quem
-  // aceitou o risco do segundo aparelho vinculado: vazar entre organizacoes
-  // diria a uma empresa quem, na outra, ligou a feature e quando.
   "org_voice_calls",
-  // migration 0207 — as credenciais de IA da organização. A 0150 apagou a policy
-  // de leitura por organização sem que nada acusasse, e a 0207 a restaurou; esta
-  // linha é o que passa a acusar se ela sumir de novo (issue #545). A leitura é
-  // org-scoped sem gate de papel, então o `agent` semeado serve de controle
-  // positivo. O SELECT de `authenticated` é por COLUNA, sem as colunas cifradas:
-  // a contagem abaixo usa só `organization_id` e mede o que um membro enxerga.
   "ai_provider_credentials",
-  // migration 0281 — a conversa interna da equipe com a IA sobre um caso. `body`
-  // é texto livre que descreve uma pessoa identificável do OUTRO tenant, e a
-  // leitura é o único comando que a tabela concede a `authenticated` (a escrita
-  // é do servidor). Ver a armadilha do seed, escrita ao lado da semente: o
-  // controle positivo depende de a conversa semeada estar SEM dono.
   "agent_case_chat_messages",
-  // migration 0291 — a passagem do atendimento para uma pessoa. `body` é a
-  // narrativa que a IA escreveu sobre um cliente identificável do OUTRO tenant,
-  // e `notes` guarda as palavras LITERAIS dele. Mesmo desenho da vizinha acima:
-  // leitura é o único comando concedido a `authenticated`, a escrita é do
-  // servidor, e a MESMA armadilha de seed vale aqui — o controle positivo só
-  // passa porque a conversa semeada está sem dono e o default de
-  // `visibility_mode` é `own_and_unassigned`. O eixo de visibilidade entre
-  // atendentes da MESMA organização é medido em
-  // `passagem-isolamento-e-visibilidade.test.ts`, com `visibility_mode = 'own'`.
   "passagens_de_atendimento",
-  // migrations 0350-0357 — o módulo financeiro. As dez guardam o faturamento
-  // da organização: quanto ela cobra, de quem recebeu, quem atendeu e quanto
-  // cada pessoa levou de comissão. Vazar uma linha entrega ao vizinho o preço
-  // praticado e a carteira de clientes — é o dado comercial mais sensível que
-  // este produto grava, e o único dos dois lados (dinheiro E pessoa).
-  //
-  // A LEITURA das dez é org-scoped sem gate de papel, então o `agent` semeado
-  // aqui é controle positivo legítimo. A ESCRITA tem um segundo eixo que NÃO é
-  // medido nesta lista: `manager` no catálogo (0350/0357) e `agent` na comanda
-  // (0351). Quem for medir a escrita precisa de um usuário `viewer`, que este
-  // seed não tem.
   "financial_accounts",
   "payment_methods",
   "account_plans",
@@ -845,111 +737,28 @@ export const TABLES = [
   "financial_entries",
   "loyalty_ledger",
   "recurring_entries",
-  // migration 0372 — a conexão com um PostgreSQL de OUTRO sistema (recorte do
-  // PR #1130, de @vgamkt). Vazar a linha entrega ao vizinho o host, a porta, o
-  // banco e o USUÁRIO do sistema interno dele: metade de uma credencial, e o
-  // mapa de por onde entrar. A senha em si não sai nem para o dono (as três
-  // colunas cifradas só existem na tabela-base; a tela lê a view `_safe`).
-  //
-  // Cabe neste molde porque a policy de SELECT é org-scoped SEM gate de papel
-  // — qualquer membro vê a lista, decisão do dono —, então o `agent` semeado
-  // aqui é controle positivo legítimo. A ESCRITA tem um segundo eixo que este
-  // seed NÃO mede: a policy `for all` exige `fn_role_at_least(org,'admin')`, e
-  // provar isso pediria um usuário abaixo de admin escrevendo. Fica declarado
-  // em vez de parecer coberto.
   "external_db_connections",
-  // 0772 (#3316) — a fila de proposta de campo do card lida num documento. A
-  // leitura é org-scoped + vínculo com o negócio (a policy de select cobra a FK
-  // coerente com a org); a ESCRITA (policy `for all`) cobra
-  // fn_role_at_least('agent') e é medida em
-  // `tests/unit/capacidade-alcancavel-pelo-agente.test.ts`, não aqui. O seed
-  // acima grava uma linha real nos DOIS tenants.
   "lead_field_proposals",
-  // ⚠️ `webhook_lead_captures` (migration 0174) NÃO entra nesta lista, e a
-  // ausência é deliberada: a policy dela exige `manager`, e o usuário semeado
-  // aqui é `agent` — o controle positivo falharia por ACERTO, e a "correção"
-  // natural seria afrouxar a policy para caber no molde. A prova dela vive em
-  // `tests/invariants/historico-de-captacao-rls.test.ts`, que mede as duas
-  // direções MAIS o gate de papel (o `viewer` que não lê o formulário).
-  // migrations 0374/0375 — a campanha guarda o que foi DITO à pessoa
-  // (`rendered_body`) e o endereço para onde foi. Entram aqui no MESMO commit
-  // da migration, como a nota acima exige.
   "campaign_recipients",
   "campaign_suppressions",
   "campaigns",
   "campaign_templates",
   "campaign_channel_sessions",
-  // migration 0419 (issue #1611) — o rascunho sugerido por integração. Guarda o
-  // TEXTO que um outro sistema escreveu sobre uma pessoa da conversa, antes de
-  // alguém clicar em enviar: vazar a linha entregaria ao vizinho a mensagem que
-  // a empresa ainda não mandou. A leitura é da SESSÃO do atendente (a caixa de
-  // entrada abre por `?rascunho=`), então o `agent` semeado aqui é controle
-  // positivo legítimo e a policy `for all` cobre também o UPDATE do consumo.
   "conversation_drafts",
-  // migration 0448 (metade B2B do #1621) — as cinco tabelas do módulo de
-  // empresas. Leitura org-flat; a escrita por papel (manager cria, agent
-  // edita) é medida em tests/invariants/companies-people-rls.test.ts.
   "companies",
   "people",
   "company_people",
   "import_batches",
   "import_rows",
-  // migration 0626 (#2388) — a janela de manutenção de conexões: horários e
-  // canal alvo. Leitura org-flat (o dono enxerga as próprias janelas na tela
-  // de Conexões); a escrita é do admin e do servidor, e o cron aplica pela
-  // RPC. Vazar a linha entrega ao vizinho quando o outro vai mexer nas
-  // conexões dele — e a retomada programada passaria a ser do vizinho.
   "channel_schedules",
-  // migration 0665 (#2796, fatia 1) — o vínculo versão↔número: em quais números
-  // uma versão de agente atende. A LEITURA é org-scoped pela policy `select`
-  // (fn_user_org_ids) sem gate de papel, então o `agent` semeado é controle
-  // positivo legítimo; a ESCRITA é `for all` com fn_role_at_least(admin),
-  // medida em vinculo-do-agente-ao-numero.test.ts. O número PRINCIPAL segue em
-  // ai_agent_versions.channel_session_id — esta tabela só acrescenta vínculos.
   "ai_agent_version_channels",
-  // migration 0692 (#2041) — o histórico do rodízio da ação "Atribuir a um
-  // atendente": quem recebeu cada lead e em que posição da fila. Vazar a linha
-  // entrega ao vizinho quem atende qual negócio e o ritmo de distribuição da
-  // equipe. A LEITURA é org-scoped sem gate de papel (o `agent` semeado é
-  // controle positivo legítimo); a ESCRITA não é concedida a `authenticated` —
-  // só a função `fn_automation_rodizio_atribuir`, com service_role, grava. Esse
-  // segundo eixo é medido em rodizio-da-acao-atribuir.test.ts.
   "automation_rodizio_atribuicoes",
-  // migration 0721 (#2869) — o traço do turno do agente: o que aconteceu numa
-  // execução (ferramentas chamadas, skills ativadas, custo, erro). Vazar a linha
-  // entrega ao vizinho o texto do erro e os ids das fontes de conhecimento do
-  // outro. A LEITURA é org-scoped sem gate de papel (o `agent` semeado é
-  // controle positivo legítimo: quem investiga o turno é a equipe); a ESCRITA é
-  // só do motor, e `authenticated` tem só `select` (o molde da 0692).
   "agent_turn_traces",
-  // migration 0730 (#3025, fatia 1) — a meta mensal da empresa por indicador.
-  // Vazar a linha entrega ao vizinho o alvo que a outra empresa combinou com o
-  // time e o percentual que ela persegue: é o número pelo qual o dono cobra o
-  // próprio time. A LEITURA é org-scoped sem gate de papel (a tela de
-  // Desempenho mostra a meta da empresa a qualquer membro), então o `agent`
-  // semeado aqui é controle positivo legítimo. A ESCRITA tem um segundo eixo
-  // que este seed NÃO mede: exige `manager` (a policy `for all` chama
-  // fn_role_at_least), e provar isso pediria um usuário abaixo de manager
-  // escrevendo — mesmo eixo separado de `catalog_products` e
-  // `external_db_connections`.
   "crm_metas",
   // migration 9043 — o segundo telefone da ficha (Spec 31 B1). Leitura por
   // organização; a escrita exige `agent`, o papel semeado aqui.
   "contact_phones",
-  // ⚠️ `cobranca_assinaturas` (migration 0583) NÃO entra nesta lista, pelo mesmo
-  // motivo de `webhook_lead_captures`: a leitura é só do `admin` e o usuário
-  // semeado aqui é `agent`, então o controle positivo falharia por ACERTO. A
-  // prova vive em `tests/invariants/cobranca-isolamento.test.ts`.
-  // migration 9312 (#3509, degrau 1) — o recebimento do cliente final. A
-  // leitura é org-scoped E exige o par conversa/organização. A escrita é só do
-  // servidor; quem mede isso é `pagamento-recebimentos-escrita-so-do-servidor.test.ts`.
   "pagamento_recebimentos",
-  // migration 9386 (#4612, fatia 1) — a tabela de valores de negociação e os
-  // procedimentos dela. Vazar a linha entrega ao vizinho o preço de partida E o
-  // LIMITE até onde a outra empresa aceita ir — o número que ela negocia para
-  // esconder. A LEITURA é org-scoped sem gate de papel (o `agent` semeado é
-  // controle positivo legítimo); a ESCRITA é só do servidor, e a recusa a
-  // `authenticated` é medida em `tabela-de-valores-negociacao.test.ts`.
   "tabelas_de_valores",
   "tabela_de_valores_itens",
   // ⚠️ As quatro tabelas das agências (migrations 9373–9379, #4034) NÃO entram
@@ -991,9 +800,6 @@ describe("RLS tenant isolation (fn_user_org_ids pattern)", () => {
   });
 
   it("external_db_connections: org B lê 0 linhas de org A (cross-tenant, RLS)", () => {
-    // A pergunta certa: USER_B (agent da org B) tentando ler a linha de org A
-    // na tabela-base. Sem RLS isso vazaria; com RLS é 0. Ler a própria org B
-    // com `[]` dá 0 sem RLS — não prova nada.
     const crossTenant = countAs(USER_B,
       `select count(*) from public.external_db_connections
        where organization_id = '${ORG_A}';`);

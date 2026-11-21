@@ -1,18 +1,3 @@
-/**
- * SKILLS POR AGENTE: O QUE ENTRA NA VERSÃO É CONFERIDO (frente F3, 9107).
- *
- * `skill_names` é escopo da versão como funis e materiais. Um nome que não existe
- * publicado sem erro seria a configuração MUDA de `escopo.ts`: a tela mostra a
- * marcação, o agente não tem a skill, e ninguém vê erro. Então:
- *
- *  - o schema aceita `null` (todas, o padrão) e `[]` (nenhuma), limita o tamanho
- *    e junta repetidos;
- *  - `validarEscopoDaVersao` confere os nomes contra as skills da organização E
- *    as de plataforma (que valem sem instalar);
- *  - o PATCH da API repassa o campo para a conferência e grava;
- *  - a criação canônica (`createMcpAgentDraft`, usada pela prospecção) confere
- *    também — ela não passa por `validarEscopoDaVersao`.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

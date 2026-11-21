@@ -1,26 +1,3 @@
-/**
- * A ETIQUETA DO FUNIL GRAVA NO NEGÓCIO — E SÓ NELE (#2979).
- *
- * ─── O defeito que este arquivo existe para impedir ─────────────────────────
- *
- * `crm_leads.tags` (a etiqueta do NEGÓCIO, que a automação lê por `contains`) e
- * `contacts.tags` (a etiqueta da PESSOA, marcada no Inbox e na ficha) são caixas
- * distintas, em rotas distintas. O editor do Inbox gravava em
- * `PATCH /api/v1/contacts/{id}`; trazer o MESMO editor para o funil sem trocar o
- * destino mandaria a etiqueta do negócio para o perfil do contato — e o PATCH
- * responderia 200 do mesmo jeito. É corrupção silenciosa: nenhuma tela pisca,
- * nenhum erro aparece, e a regra de automação que esperava a etiqueta no negócio
- * deixa de casar.
- *
- * Por isso o caso ⭐ mede a URL que o cliente chamou, não o texto na tela: é a
- * única asserção que distingue "gravou no lugar certo" de "gravou em algum
- * lugar". Sabotagem de referência — forçar o caminho de negócio a usar
- * `useUpdateContact` — deixa este arquivo vermelho (medido; saída no PR).
- *
- * O segundo caso é o CONTROLE na outra direção: no Inbox (sem `entityType`, o
- * padrão `contact`) a rota continua sendo a de contato, senão o conserto de um
- * lado viraria regressão do outro.
- */
 import { type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";

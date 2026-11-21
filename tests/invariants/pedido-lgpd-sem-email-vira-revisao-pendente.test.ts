@@ -1,27 +1,3 @@
-/**
- * PEDIDO DE LGPD SEM E-MAIL VIRA REVISÃO PENDENTE — E NÃO "PROCESSANDO" PARA SEMPRE (0651).
- *
- * ## O defeito (medido na prova pela tela do #2669, vps-teste, 11/10)
- *
- * Self-host sem transporte de e-mail: o `lgpd-export-worker` gravava
- * `status = 'pending_review'`, o CHECK `lgpd_requests_status_check` só aceitava
- * received/processing/completed/failed/expired, o update morria em 23514 e o
- * pedido ficava em `processing` com `result` nulo — o PDF no bucket sem ponteiro.
- *
- * ## Qual caso guarda o quê
- *
- *   1. o CHECK do banco que o self-hoster aplica ACEITA `pending_review` — o
- *      conserto em si. Vermelho com o apêndice da 0651 fora do baseline.
- *   2. e continua RECUSANDO valor fora do vocabulário — sem ele, "conserto" que
- *      apagasse o CHECK passaria no caso 1.
- *   3. o backfill, EXECUTADO do bloco do baseline numa transação revertida:
- *      os pedidos presos com prova no audit (exportação sem transporte,
- *      exportação sem endereço, redact sem pegada local, tenant com falha
- *      parcial) saem de `processing` com o `result` que o worker gravaria; o
- *      preso SEM prova e o pedido de outra organização com prova alheia ficam.
- *   4. migration e apêndice carregam o MESMO bloco: a cadeia e o kit self-host
- *      curam igual.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

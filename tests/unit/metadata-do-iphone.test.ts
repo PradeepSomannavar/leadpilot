@@ -2,11 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import type * as Instalacao from "@/lib/branding/instalacao";
 
-/**
- * O iPhone não lê o manifest para o ícone nem para o nome da tela de início:
- * lê `apple-touch-icon` e `apple-mobile-web-app-title`. Sem o título, ele usa
- * o `<title>` longo da página.
- */
 vi.mock("next/font/local", () => ({ default: () => ({ variable: "" }) }));
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("@/lib/branding/instalacao", async (original) => ({

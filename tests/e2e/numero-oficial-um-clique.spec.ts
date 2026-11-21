@@ -10,25 +10,6 @@ import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 import { loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 import { expect, test } from "./helpers/test";
 
-/**
- * O número oficial conectado com UM CLIQUE, pela conta do provedor da instalação.
- *
- * O caminho que a pessoa faz de verdade, pela tela: Conexões › Provedor parceiro
- * › «Conectar meu WhatsApp» → página de cadastro do provedor → volta ao CRM por
- * outro site (o cookie Strict não vem) → a tela conclui → conectado.
- *
- * Os eventos chegam pelo webhook ÚNICO da instalação (um para todas as
- * conexões de um clique, filtrado aos PERFIS delas). Para provar o roteamento,
- * uma SEGUNDA organização já está conectada por um clique antes do caso: a
- * conexão da primeira entra no mesmo webhook (o filtro passa a ter os dois
- * perfis), e a mensagem de cada conta cai na organização DELA. Excluir a
- * primeira desconecta o número dela e deixa o webhook entregando à segunda.
- *
- * O provedor é um dublê HTTP de verdade (porta 3996), que guarda perfis, contas
- * e assinaturas como o provedor guarda. O servidor do CRM precisa nascer com
- * `ZERNIO_API_BASE_URL` apontando para ele e com a chave da instalação
- * (`ZERNIO_PLATFORM_API_KEY`); sem isso a spec se declara pulada.
- */
 const PORTA = 3996;
 const URL_DO_DUBLE = `http://127.0.0.1:${PORTA}`;
 const CHAVE = "sk_e2e_um_clique";

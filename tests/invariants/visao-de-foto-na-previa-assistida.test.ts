@@ -1,13 +1,3 @@
-/**
- * A PRÉVIA VÊ O QUE O TURNO REAL VERIA — "ver as fotos" (migration 9108), pelo
- * caminho de produção do "Sugerir resposta": `generateReplyDraft` →
- * `runAgentPreview` → o turno real em modo prévia, com o modelo de mentira.
- *
- * A conversa tem uma foto JÁ descrita (outro leitor da empresa a pediu). O
- * agente com a opção desligada não recebe a descrição: recebe o aviso de
- * imagem não vista, como no turno do `inbound_turn`. CONTROLE: com a opção
- * ligada (o padrão) a descrição entra, como antes.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { createClient } from "@supabase/supabase-js";

@@ -3,23 +3,6 @@ import { esperarARevelacaoNasCargas, expect, test, type Page } from "./helpers/t
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 import { partesNoFuso } from "../../lib/agenda/fuso";
 
-/**
- * A PROVA NA TELA DO PRODUTO — e ela existe porque a outra estava na tela errada.
- *
- * `agenda-kit-visual.spec.ts` prova os componentes na VITRINE
- * (`/vitrine-agenda`), com dado sintético. Isso foi a decisão certa enquanto a
- * API não existia: o desenho precisava ser julgável antes de haver o que exibir.
- *
- * Mas o efeito líquido era que TUDO estava provado na tela que o cliente nunca
- * abre. Medido pelo maestro: dez dos dez itens do pedido, parciais, por essa
- * única razão. Esta spec é a outra metade — o que o dono do produto realmente vê.
- *
- * A diferença que mais importa está no primeiro caso: chegar em `/app/agenda`
- * **clicando no menu**, não por `goto`. `goto` prova que a rota responde;
- * clicar prova que a tela é ALCANÇÁVEL, que é outra coisa e é a que o usuário
- * exercita. Ter tela e ter porta são propriedades diferentes — o repo já tem um
- * gate para isso no nível do registro, e aqui ela é exercida pelo clique.
- */
 const ESPERA = 60_000;
 // O fuso que o seed grava na organização (`scripts/seed-e2e-credentials.ts`).
 // A grade desenha nele; o relógio do runner não entra na conta.
@@ -50,20 +33,10 @@ test.describe("a Agenda como o dono do produto a usa", () => {
 
     await expect(page).toHaveURL(/\/app\/agenda/, { timeout: ESPERA });
     await expect(page.getByTestId("tela-agenda")).toBeVisible();
-    // `exact` NÃO é adorno aqui, e a linha do link acima já sabia disso. Sem ele
-    // o nome casa por substring e o estado VAZIO da agenda ("Sua agenda está
-    // livre esta semana") vira um segundo heading — dois elementos, strict mode,
-    // vermelho. E o estado vazio é justamente o da INSTALAÇÃO FRESCA: esta spec
-    // passava só porque outra spec deixava agendamentos no banco antes dela.
-    // Medido nas duas direções: com 3 linhas passa, com 0 linhas falha.
     await expect(page.getByRole("heading", { name: "Appointments", exact: true })).toBeVisible();
   });
 
   test("as pessoas da equipe são REAIS — o filtro deixou de ser invisível", async () => {
-    // `FiltroDePessoas` devolve `null` com menos de duas pessoas. Enquanto a
-    // tela do produto passava lista vazia, o filtro existia, estava provado na
-    // vitrine, e NINGUÉM o via aqui. Componente provado e não montado é o mesmo
-    // que componente ausente, do ponto de vista de quem usa.
     await page.goto("/app/agenda");
     await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: ESPERA });
 
@@ -76,27 +49,11 @@ test.describe("a Agenda como o dono do produto a usa", () => {
     const quantas = await avatares.count();
     expect(quantas, "o filtro apareceu mas sem avatares").toBeGreaterThan(1);
 
-    // Cada pessoa tem trilha de cor, e trilhas diferentes entre si: a cor vem do
-    // `user_id` e não de um índice, então duas pessoas não colidem por estarem
-    // na mesma posição da lista.
     const trilhas = await avatares.evaluateAll((els) =>
       els.map((e) => (e as HTMLElement).dataset.trilha),
     );
     expect(trilhas.every((t) => t && Number(t) >= 1 && Number(t) <= 8)).toBe(true);
 
-    // ⚠️ O INTERVALO SOZINHO É PARCIALMENTE VÁCUO, e o comentário acima já
-    // AFIRMAVA o que ele não media: "trilhas diferentes entre si". Se
-    // `trilhaPadraoDoMembro` devolvesse 1 para todo mundo, o `every` acima
-    // passaria — e a agenda desenharia a equipe inteira na mesma cor, que é
-    // exatamente o que o sistema de cores existe para impedir.
-    // ⚠️ POR PESSOA, e não por ELEMENTO — minha primeira versão comparou
-    // `new Set(trilhas).size` com `trilhas.length` e reprovou dizendo "19 contra
-    // 4". Medido: a organização tem CINCO pessoas e o locator casa 19 avatares,
-    // porque a mesma pessoa aparece no filtro E em cada card da grade. Repetir a
-    // trilha ali é o comportamento CERTO — é a mesma pessoa.
-    //
-    // A propriedade que importa é: duas pessoas DIFERENTES não compartilham
-    // trilha. O `data-testid` carrega o id, então dá para parear.
     const porPessoa = await avatares.evaluateAll((els) =>
       els.map((e) => ({
         pessoa: (e as HTMLElement).dataset.testid?.replace("avatar-pessoa-", "") ?? "",
@@ -133,16 +90,6 @@ test.describe("a Agenda como o dono do produto a usa", () => {
   });
 
   test("a tela declara de onde veio o que ela mostra — e nunca de mentira", async () => {
-    // ESTE TESTE JÁ FOI UM DESLIGADOR. Ele cobrava `data-fonte="vazio-ate-a-api"`,
-    // o marcador de quando a leitura não existia. A leitura passou a existir
-    // (`_client.tsx` emite "api" / "api-sem-dado"), a dívida foi paga — e a
-    // asserção ficou, cobrando um estado que o produto já tinha superado. Só não
-    // reprovou antes porque a falha do teste anterior abortava o bloco.
-    //
-    // O que importa NÃO é o valor de ontem: é que a tela declare uma fonte REAL
-    // e jamais dado de mentira (decisão 18 — o relato de quem vê não é "tem dado
-    // de teste na tela", é "estou vendo paciente de outra clínica na minha
-    // agenda", e o time queima horas caçando um furo de RLS que não existe).
     const fonte = await page.getByTestId("tela-agenda").getAttribute("data-fonte");
     expect(fonte, "a tela precisa declarar sua fonte no DOM").not.toBeNull();
     expect(
@@ -160,9 +107,6 @@ test.describe("a Agenda como o dono do produto a usa", () => {
   });
 
   test("as três visões desenham, e a régua do agora existe — NO PRODUTO", async () => {
-    // ⚠️ Isto estava provado só em `agenda-kit-visual`, que roda contra
-    // `/vitrine-agenda` — página de demonstração com dado de mentira. A vitrine
-    // prova o DESENHO; ela não prova que a tela que o cliente abre desenha.
     await expect(page.getByTestId("grade-da-agenda")).toBeVisible({ timeout: ESPERA });
 
     const alternador = page.getByTestId("alternador-de-visao");
@@ -178,35 +122,6 @@ test.describe("a Agenda como o dono do produto a usa", () => {
       ).toHaveAttribute("aria-pressed", "true");
     }
 
-    // A régua do agora só existe quando o instante cabe na faixa desenhada.
-    // Fora dela a ausência é CORRETA, e exigir presença faria a spec ficar
-    // vermelha de madrugada — que é o defeito que este repo já pagou nos
-    // invariantes de turno.
-    //
-    // ⚠️ A FAIXA É CALCULADA COMO O COMPONENTE CALCULA, e não "7 a 21".
-    //
-    // `GradeDaAgenda.tsx` desenha quando
-    // `0 <= (hora - 7) * 60 + minuto <= (21 - 7 + 1) * 60`, ou seja até as
-    // **22:00:59** — o limite superior é `<= 900`, não `< 900`. A versão
-    // anterior desta spec comparava `hora >= 7 && hora <= 21`, e as duas réguas
-    // discordavam numa janela de UM MINUTO por dia: às 22:00 o componente ainda
-    // desenha e a spec exigia ausência.
-    //
-    // Um minuto em 1440 parece desprezível até acontecer. Aconteceu em
-    // 11/09/2026, em DOIS PRs de contribuidores diferentes, cujos `e2e`
-    // começaram às `22:00:12` e `22:00:24` — os dois ficaram vermelhos por um
-    // defeito que não era deles, num arquivo que eles não tocaram.
-    //
-    // A régua aqui passou a ser a MESMA conta do componente. Duplicar a regra
-    // continua sendo duplicação; o que muda é que agora ela duplica o que o
-    // componente faz, em vez de uma aproximação dele.
-    //
-    // ⚠️ E A HORA É LIDA NO FUSO DA ORGANIZAÇÃO, não no relógio deste processo
-    // (#1362). A grade desenha a régua em `minutosDesdeOTopo(agora, fuso)`, com
-    // o fuso da org; o runner do CI roda em UTC e a org do seed está em
-    // `America/Sao_Paulo` (`scripts/seed-e2e-credentials.ts`). Com
-    // `getHours()` aqui, as duas réguas discordavam ~6h por dia (07:00-09:59Z e
-    // 22:01-01:00Z) — o mesmo defeito do minuto das 22:00, só que 360 vezes maior.
     const agora = new Date();
     const parede = partesNoFuso(agora, FUSO_DA_ORG);
     const minutosDesdeOTopo = (parede.hora - 7) * 60 + parede.minuto;
@@ -260,17 +175,6 @@ test.describe("a Agenda como o dono do produto a usa", () => {
     await page.screenshot({ path: "evidence/calendario/tela-do-produto-celular.png", fullPage: true });
 
     const estouro = await page.evaluate(
-      // ⚠️ `body.scrollWidth`, NÃO `documentElement`. `app/globals.css` põe
-      // `overflow-x: clip` em `html` E em `body` (com `hidden` ANTES, como reserva
-      // para motor sem `clip` — Safari < 16). Sob `hidden` puro, que quebra
-      // o sticky da barra), o `scrollWidth` do `documentElement` era GRAMPEADO
-      // no `clientWidth`: a conta dava zero mesmo com um filho de 3000px.
-      // Medido com o chromium do repo, viewport 390x844, filho de 3000px —
-      // `visible` → 2610, `hidden` → 0, e `body.scrollWidth` = 3000 nos DOIS
-      // casos. A medida fica no `body` para não voltar a ser incapaz de falhar.
-      //
-      // A asserção existia e era incapaz de falhar. Trocar a medida é o conserto;
-      // o caso de sabotagem ao lado é o que prova que a nova consegue.
       () => document.body.scrollWidth - document.documentElement.clientWidth,
     );
     // Quem estoura, nomeado. Uma asserção que só diz "67" manda a próxima pessoa

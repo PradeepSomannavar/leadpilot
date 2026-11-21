@@ -1,19 +1,3 @@
-/**
- * CORTE do espaço de hipóteses do D21 — a timeline aberta não recebe a atividade
- * criada em outra aba, e restam três suspeitos: filtro, autenticação/RLS do
- * assinante, ou entrega.
- *
- * A pergunta certa não é "qual é o certo?", é "que observação teria resultado
- * DIFERENTE conforme o subconjunto?". Esta: assinar o MESMO evento por um
- * caminho que IGNORA RLS.
- *
- *   recebe  → a publicação e o filtro funcionam, e o problema é do ASSINANTE
- *             (autenticação/RLS) — dois suspeitos viram um
- *   não recebe → o problema é a montante de qualquer assinante, e o filtro do
- *             navegador está inocente
- *
- * Run: npx tsx tests/prova-canal-timeline.ts
- */
 import { createClient } from "@supabase/supabase-js";
 
 import { CREDS, carimbar } from "./qa-helpers";
@@ -82,12 +66,6 @@ async function main(): Promise<void> {
   await admin.removeChannel(canal);
 
   console.info(`\n=== quadros recebidos por assinante que IGNORA RLS: ${recebidos} ===`);
-  // ---- SEGUNDA PERNA: o MESMO evento, assinado com o token do USUÁRIO --------
-  //
-  // O assinante privilegiado recebe. Falta saber se o assinante AUTENTICADO
-  // recebe — e fazer isso fora do navegador tira a UI, o hook e o setAuth da
-  // equação. Se aqui também não chegar, o defeito é de autorização e não tem
-  // nada a ver com a tela.
   const anon = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });

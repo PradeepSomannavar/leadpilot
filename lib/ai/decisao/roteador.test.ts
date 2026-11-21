@@ -1,10 +1,3 @@
-/**
- * O ROTEADOR PERGUNTADO AO JEV — a pergunta, o que sai, e o que se grava.
- *
- * O banco é um dublê de `pg.Pool` aqui. Quem decide com a escolha dele é o
- * turno (`lib/agent-engine/agent/resolve-turn-agent.test.ts`); o caminho
- * inteiro, com Postgres real, é `tests/invariants/jev-roteador-no-turno.test.ts`.
- */
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
 
@@ -297,11 +290,6 @@ describe("o que se grava", () => {
     }
   });
 
-  /**
-   * Decidindo, a IA de sempre cobre o Jev que não respondeu. Sem esta linha, o
-   * cartão dizia zero coberturas e nenhuma falha com o Jev estourando o teto em
-   * parte das mensagens — e quem o deixou decidir não tinha como saber.
-   */
   it("decidindo, o Jev fora do ar e a IA de sempre cobrindo: uma linha de cobertura, com o motivo", async () => {
     const { pool, consultas } = poolCom(LIGADO);
     const jev = consultarJevNoRoteador(pool, entrada(novaOrg()), {
@@ -336,11 +324,6 @@ describe("o que se grava", () => {
     expect(consultas.find((c) => /^update/.test(c.sql.trim()))!.params).toEqual(["linha-da-falha", org]);
   });
 
-  /**
-   * Nada saiu para a rede — sem chave, ou o disjuntor segurou —, mas decidindo a
-   * IA de sempre cobriu do mesmo jeito. Numa queda longa eram 3 linhas e depois
-   * uma a cada 5 minutos, com centenas de mensagens cobertas sem rastro.
-   */
   const casosSemRede: Array<{ caso: string; codigo: string; chave: string | null; disjuntorAberto: boolean }> = [
     { caso: "no key", codigo: "jev_sem_credencial", chave: null, disjuntorAberto: false },
     { caso: "com o disjuntor aberto", codigo: "jev_disjuntor_aberto", chave: "tsk_x", disjuntorAberto: true },
@@ -554,15 +537,6 @@ describe("#3917 — o contexto do CRM entra na pergunta feita ao Jev", () => {
     expect(fatos).toHaveBeenCalledTimes(1);
   });
 });
-
-/* ═══════════════════════════════════════════════════════════════════════════
- * O PÚBLICO NO ROTEADOR (#3722, fatia 2) — a lista que vira a PERGUNTA.
- *
- * A pergunta do classificador é montada com `router.members`. Estes casos
- * medem o filtro que roda antes dela: o membro barrado não chega ao prompt e
- * não chega ao Jev. Quem prova o turno inteiro (fallback, grudado, silêncio) é
- * `tests/unit/publico-do-agente-rastro-no-turno.test.ts`.
- * ═══════════════════════════════════════════════════════════════════════════ */
 
 function publicoVazio(over: Partial<PublicoDoAgente> = {}): PublicoDoAgente {
   return {

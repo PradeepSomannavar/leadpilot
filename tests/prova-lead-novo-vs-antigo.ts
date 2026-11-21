@@ -1,19 +1,3 @@
-/**
- * O CONTROLE ZEROU — e um controle que zera acusa o experimento, não o produto.
- *
- * No aparato da wave 6, o assinante de SERVIÇO (que ignora RLS) não recebeu a
- * atividade do lead construído. O mesmo assinante, em `prova-canal-timeline.ts`,
- * recebe a atividade de um lead que já existia. Duas execuções, dois leads, dois
- * resultados: exatamente o formato de teste confundido que me pegou hoje de
- * manhã — a diferença pode ser o LEAD ou pode ser qualquer coisa que mudou entre
- * as duas execuções (número de canais, tempo de espera, ordem).
- *
- * Aqui os dois leads entram na MESMA FOTO: um processo, uma janela, o mesmo
- * cliente, o mesmo tempo de espera, um INSERT em cada. Se um recebe e o outro
- * não, sobrou uma variável só e ela é o lead.
- *
- * Run: npx tsx tests/prova-lead-novo-vs-antigo.ts
- */
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
@@ -82,13 +66,6 @@ async function main(): Promise<void> {
     return new Promise((r) => canal.subscribe((s) => r(s)));
   };
 
-  // O TERCEIRO ASSINANTE NÃO TEM FILTRO, e é ele que separa "a linha não foi
-  // publicada" de "a linha foi publicada e o filtro não casou". Com dois
-  // assinantes filtrados eu teria dois zeros e nenhuma forma de saber qual.
-  // BISSECÇÃO: o mesmo lead que o script vizinho RECEBE dá zero aqui, então a
-  // diferença está neste script e não no produto. `CANAIS` liga um assinante de
-  // cada vez — se o primeiro sozinho recebe e cai ao ligar o segundo, o achado é
-  // a companhia; se nem sozinho recebe, é o que este script faz ANTES de assinar.
   const quantos = Number(process.env.CANAIS ?? "3");
   const st: Record<string, string> = {
     antigo: await assinar("antigo", `lead_id=eq.${antigo.id}`, () => contagem.antigo++),

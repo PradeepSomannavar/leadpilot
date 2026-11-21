@@ -2,27 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EntradaDeMensagem } from "@/lib/channels/pos-entrada";
 
-/**
- * ENTRADA DE PESSOAL: GUARDA, MAS ESCONDE — E NÃO GERA NADA (spec 21, etapa 6).
- *
- * O inbound de contato pessoal grava contato/conversa/mensagem e o carimbo de
- * não-lida como hoje (isso acontece antes, no ingest), mas a pós-entrada não
- * gera NADA: sem negócio, sem IA (fila e resposta), sem follow-up, sem
- * campanha. Defesa dupla: a pós-entrada retorna cedo E o nascimento do lead
- * recusa com `contato_pessoal` (cobre o voice-agent, que chama direto, e
- * qualquer chamador futuro).
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Mover o corte para ANTES do `aplicarOptOut`: o caso "STOP de pessoal ainda
- *   bloqueia" cai (o `is_blocked` nunca é gravado).
- * - Tirar a recusa do nascimento: o caso "nascimento recusa pessoal" cai (e o
- *   worker de voz voltaria a criar lead de pessoal).
- * - Tirar o `return` cedo: os casos "não gera nada" caem (despacho/follow-up
- *   voltam a rodar para pessoal).
- * Linha para reverter: `lib/channels/pos-entrada.ts` (corte) e
- * `lib/leads/nascimento-do-lead.ts` (recusa).
- */
-
 const audit = vi.fn(async () => {});
 const garantirLeadDaConversa = vi.fn(
   async () => ({ criado: true, leadId: "lead-1" }) as never,

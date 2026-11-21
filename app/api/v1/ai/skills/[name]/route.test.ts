@@ -7,11 +7,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fail } from "@/lib/api/wrappers";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * Task 5 — DELETE /api/v1/ai/skills/[name]: remove SÓ o skill_pointers da org
- * (não apaga skill_versions — histórico imutável); audit ai.skill_uninstalled.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
@@ -182,10 +177,6 @@ describe("GET /api/v1/ai/skills/[name]", () => {
   });
 });
 
-/**
- * Skill instalada na org — o caso editável. `storage` entra quando o teste
- * precisa do bucket (skill de pacote: o PUT herda os arquivos lá).
- */
 function mockSkillInstalada(manifest: unknown[] = [], forkedFrom: string | null = null, storage?: unknown) {
   const stub = makeAdminGetStub({
     pointer: { version_id: "v1", updated_at: "2026-09-19T00:00:00Z" },
@@ -364,9 +355,6 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
 
   it("cópia de catálogo editada preserva o vínculo forked_from_version_id na versão nova", async () => {
     mockAuthzOk();
-    // A versão atual da cópia veio do catálogo (fork de "vplat-2"). Editar NÃO pode
-    // romper o vínculo: sem o fix, a 1ª edição grava a cópia como manual e o aviso de
-    // versão nova some pra sempre.
     mockSkillInstalada([], "vplat-2");
     vi.mocked(insertSkillVersion).mockResolvedValue({ id: "v2" } as never);
     vi.mocked(setSkillPointer).mockResolvedValue(undefined as never);

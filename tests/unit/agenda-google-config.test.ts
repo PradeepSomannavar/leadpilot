@@ -1,22 +1,3 @@
-/**
- * O app OAuth do Google desta instalação.
- *
- * O caso que estes testes existem para proteger é o do PRIMEIRO DEPLOY: uma VPS
- * recém-instalada não tem chave do Google nenhuma, e a Agenda tem de funcionar
- * inteira assim mesmo. Módulo que se recusa a abrir porque falta uma chave que o
- * operador nem sabia que existia é abandono na primeira tela.
- *
- * ⚠️ ESTES CASOS MEDEM O AMBIENTE, e agora dizem isso no nome da função que
- * chamam. `configuracaoDoGoogle()` passou a ser ASSÍNCRONA e a ler
- * `platform_google_oauth` antes do `.env` (migration 0201, banco primeiro) —
- * mantê-los apontando para ela faria cada caso puro depender de um client de
- * banco. `configuracaoDoAmbiente()` é o leitor puro e síncrono, e é ele que
- * carrega a propriedade que este arquivo existe para proteger: o piso de
- * rollback continua de pé quando o código antigo volta sobre o banco novo.
- *
- * A resolução com banco tem cerca própria em `agenda-google-credencial-do-banco`
- * (precedência, decifra que falha, e o `.env` como piso).
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORIGINAL = { ...process.env };
@@ -83,12 +64,6 @@ describe("configuracaoDoAmbiente", () => {
   });
 
   it("a URL pública vazia nem carrega o módulo — a garantia é do env.ts, não guarda daqui", async () => {
-    // Este teste começou querendo exercitar uma guarda para `NEXT_PUBLIC_APP_URL`
-    // vazia e NÃO CONSEGUIU MONTAR O CENÁRIO: `lib/env.ts` a declara `.url()`
-    // com default, então string vazia reprova na validação e o import LANÇA
-    // antes de qualquer código meu rodar. A guarda que eu tinha escrito era
-    // inalcançável e foi removida — guarda que não pode ser testada dá sensação
-    // de defesa sem defender. O que fica aqui é a prova da garantia real.
     vi.resetModules();
     process.env.NEXT_PUBLIC_APP_URL = "";
     await expect(import("@/lib/env")).rejects.toThrow(/Invalid environment variables/);
@@ -104,9 +79,6 @@ describe("configuracaoDoAmbiente", () => {
 
 describe("enderecoDeRetorno", () => {
   it("é UMA fonte só, e o consentimento e a troca do código usam ela", async () => {
-    // O Google compara o redirect_uri dos dois lados byte a byte. Duas fontes
-    // que divergem quebram com `redirect_uri_mismatch`, um erro que aponta para
-    // o Google e não para a divergência.
     const { enderecoDeRetorno, configuracaoDoAmbiente } = await importarComEnv(COMPLETO);
     expect(configuracaoDoAmbiente()?.redirectUri).toBe(enderecoDeRetorno());
   });

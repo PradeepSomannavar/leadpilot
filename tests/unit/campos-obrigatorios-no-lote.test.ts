@@ -1,16 +1,3 @@
-/**
- * O CAMINHO 2 (LOTE) dos campos obrigatórios (issue #1536) — o irmão direto de
- * `etapa-de-perda-no-lote.test.ts`, com a MESMA promessa para a régua nova.
- *
- * Contra o Route Handler REAL de `POST /api/v1/leads/bulk` (auth e Supabase
- * mockados): um card sem o campo que a etapa de destino exige derruba a
- * recusa ANTES de `fn_mover_leads_em_lote` — a função do banco é uma
- * transação só ("move todos ou não move nenhum"), então quem não passa tem de
- * ser NOMEADO, não movido em silêncio nem enterrado num 500.
- *
- * E o controle negativo: card preenchido passa e a função é chamada — sem ele,
- * o teste anterior provaria só que qualquer coisa recusa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

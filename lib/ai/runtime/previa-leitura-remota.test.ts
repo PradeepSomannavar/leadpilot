@@ -1,16 +1,3 @@
-/**
- * #4317 — as consultas dos servidores MCP DO PRÓPRIO agente (migration 9095)
- * na prévia (Testar e rascunho do modo assistido).
- *
- * O caminho medido é o de produção: `pickToolsFromMcp` monta a ferramenta
- * passando por `definirFerramentasDoServidorDoAgente` (onde as duas metades da
- * classificação são decididas) e `applyPreviewPolicy` decide se ela roda.
- * Sem a marca no OBJETO, a política recusa com `unknown_preview_tool` — a falha
- * fechado é o comportamento correto; o conserto é marcar, nunca afrouxar.
- *
- * A marca é do objeto: `tool_ids` dizendo "leitura" não basta, e uma cópia
- * (`{ ...ferramenta }`) não tem autoridade nenhuma.
- */
 import { describe, expect, it, vi } from "vitest";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -30,11 +17,6 @@ import { toolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
 const SERVIDOR_ID = "5e5e5e5e-0000-4000-8000-000000000748";
 
-/**
- * O anúncio como o servidor MCP o entrega: a fixture passa pelas ANOTAÇÕES
- * cruas e pela MESMA função que `listarFerramentasDoServidor` usa, para que a
- * captura de `somenteLeitura` seja a de produção — e não uma cópia da regra.
- */
 function anunciada(
   name: string,
   description: string,
@@ -180,9 +162,6 @@ describe("#4317 — consultas dos servidores MCP do agente na prévia", () => {
     // A ponte montou a remota namespaced e a classificou como leitura.
     expect(Object.keys(ponte)).toContain("erp__consultar_pedido");
     const politica = applyPreviewPolicy(ponte, p, gate(), () => []);
-    // Aceita = a política devolve o MESMO objeto da ponte (o da marca). Não se
-    // chama o `execute` aqui: ele abriria um socket HTTP de verdade, e o que
-    // este teste mede é a decisão da política.
     expect(politica["erp__consultar_pedido"]).toBe(ponte["erp__consultar_pedido"]);
     expect(p.result.impediments).toEqual([]);
     expect(fetchDaPrevia).not.toHaveBeenCalled();

@@ -1,26 +1,3 @@
-/**
- * CONTATOS EM CARTÃO NO CELULAR (ADR-0006, fase F3) — medido por geometria.
- *
- * Abaixo de `md`, a tabela de contatos vira um cartão por linha só com classes
- * `max-md:`: o DOM é o mesmo do computador, como no Inbox. O que esta spec mede
- * é o que isso promete a quem atende com o celular na mão:
- *
- * 1. nada rola para o lado — nem a página, nem a caixa da tabela. A tabela base
- *    (`components/ui/table.tsx`) embrulha tudo num `overflow-auto`, e a régua do
- *    `body` não enxerga rolagem interna: era ali que a tabela de 8 colunas
- *    escondia metade de si;
- * 2. o cabeçalho some e cada cartão fica dentro da tela;
- * 3. o nome e as ações têm 44 px para o dedo; a caixa de seleção desenha 16 px e
- *    ainda pega o toque 20 px além do centro;
- * 4. "Selecionar todos os contatos visíveis" faz o papel da caixa do cabeçalho,
- *    que sumiu junto com ele;
- * 5. no computador volta a ser a tabela de sempre, sem o botão.
- *
- * ⚠️ EMULAÇÃO, DECLARADA: Chromium de computador com `isMobile` + `hasTouch`.
- * Prova a regra da tela, não o Safari do iPhone.
- *
- * Um login (agent) num caso só: ver `e2e-dois-logins-nao-cabem-no-teto-padrao`.
- */
 import { randomInt } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import * as path from "node:path";

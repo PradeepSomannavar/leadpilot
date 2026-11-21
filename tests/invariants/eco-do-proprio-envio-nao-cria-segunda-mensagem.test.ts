@@ -1,31 +1,3 @@
-/**
- * #1323, parte 2 — o ECO do próprio envio social não pode virar segunda mensagem.
- *
- * O canal Zernio publica também o que SAI por ele: o envio do CRM volta no
- * webhook como `message.sent`, direction `outgoing`, com o MESMO
- * `platformMessageId` que o envio gravou em `messages.external_id`. O que
- * separa "o eco do meu envio" de "alguém respondeu por fora do CRM" é uma
- * colisão só — o unique (`organization_id`, `external_id`) de `messages`:
- *
- *   lado A (o eco)      -> o insert bate no 23505, `insertMessage` devolve
- *                          `duplicate` e o handler SAI antes de pausar a IA.
- *                          Nenhuma segunda mensagem, IA acordada.
- *   lado B (terceiro)   -> `external_id` novo entra como linha nova e a IA é
- *                          pausada por atendimento manual. A thread do B também
- *                          é inédita de propósito: a pausa incondicional para
- *                          qualquer saída está na âncora nova — no ramo de
- *                          thread já conhecida ela exige `socialMessage`.
- *
- * Este arquivo prova as duas pontas CONTRA POSTGRES DE VERDADE (não há mock de
- * banco: é a própria constraint que distingue os casos) e prova a constraint
- * por fora, com INSERT cru. O adapter Zernio é mockado pela única porta que ele
- * usa: `globalThis.fetch` — o `send` do adapter chama `fetch` DIRETO
- * (lib/channels/adapters/zernio.ts), sem passar pelos guardas de outbound, que
- * só existem no caminho de mídia. A rede aqui não é "não aconteceu": é
- * PROIBIDA — o stub lança e conta, e nenhum caso pode incrementar o contador.
- *
- * Referência de estrutura: tests/invariants/envio-nao-alcanca-conversa-de-outro-tenant.test.ts
- */
 import { createHmac } from "node:crypto";
 
 import pg from "pg";
@@ -48,12 +20,6 @@ const pool = new pg.Pool({
 
 /** O cliente que a rota monta com service_role (mesma escolha do vizinho). */
 const db = pgComoSupabase(pool);
-
-// ─── Fixtures ───────────────────────────────────────────────────────────────
-//
-// `account.id` é o mesmo do fixture do canal: o ingest compara a conta do
-// payload com o `zernio_account_id` da sessão e trata divergência como
-// `unknown_account` — o teste passaria a medir a coisa errada.
 
 const ORG = "e2000000-1323-4000-8000-000000000001";
 const SESSAO = "e2000000-1323-4000-8000-000000000002";
@@ -84,13 +50,6 @@ const CONTATO_B = "e2000000-1323-4000-8000-0000000000c1";
 const CONVERSA_B = "e2000000-1323-4000-8000-0000000000c2";
 const TELEFONE_B = "+5511990001325";
 const SAIDA_TERCEIRO = "wamid.SAIDA-DE-TERCEIRO";
-/**
- * Thread do lado B — também inédita, e por um motivo: a thread do A2 é GRAVADA
- * na conversa do A2 pelo próprio ingest (coluna `provider_conversation_id`).
- * Reaproveitar a mesma thread aqui faria a saída do B cair na conversa do A2
- * (ramo de thread conhecida) em vez da conversa do B, e o teste passaria a
- * medir outra coisa.
- */
 const THREAD_TERCEIRO = "6a76a2dc4b8fe115e5f6c3b7";
 
 /** INSERT cru contra a constraint. */
@@ -145,15 +104,6 @@ function eventoDaPlataforma(
     // é o que o ingest usa para decidir pausar a IA.
     event: "message.sent",
     account: { id: CONTA_ZERNIO },
-    // ─── Quem está do OUTRO lado da saída ───────────────────────────────────
-    //
-    // Numa mensagem de SAÍDA o `sender` somos NÓS (o payload real traz o número
-    // da empresa). Por isso `parseZernioInbound` IGNORA o sender nesse caso e lê
-    // o cliente de `conversation.participantId` — é lá que o provider entrega o
-    // telefone do participante, SEM o "+" (medido: `595985321822`). Um evento de
-    // saída sem participante não tem identidade nenhuma, e a ingestão para em
-    // `sem_identidade_utilizavel`: foi o que aconteceu com a primeira versão
-    // deste arquivo, que trazia só o `sender`.
     conversation: {
       id: String(message.conversationId),
       participantId: String(participantPhoneNumber ?? TELEFONE_A1).replace(/\D/g, ""),
@@ -164,11 +114,6 @@ function eventoDaPlataforma(
   };
 }
 
-/**
- * Entrega o payload pela porta de entrada REAL: `handleInboundWebhook` com
- * assinatura HMAC válida em `x-zernio-signature` (o `secret` chega decifrado
- * pela rota — aqui ele já é a string clara).
- */
 async function entregar(payload: unknown): Promise<Desfecho> {
   const rawBody = JSON.stringify(payload);
   const assinatura = createHmac("sha256", SEGREDO).update(rawBody, "utf8").digest("hex");
@@ -226,12 +171,6 @@ async function semearConversa(
   );
 }
 
-/**
- * A linha que o NOSSO envio já gravou — as colunas são exatamente as que
- * `insertMessage` usa (lib/channels/zernio/ingest.ts): o eco é reconhecido por
- * (`organization_id`, `external_id`), e `sent_via: 'external_device'` é a marca
- * de saída que o provider publica.
- */
 async function semearEnvioNosso(
   conversa: string,
   contato: string,
@@ -302,9 +241,6 @@ function novas(antes: string[], depois: string[]): string[] {
 
 beforeAll(async () => {
   globalThis.fetch = fetchProibido;
-  // Credencial presente de propósito: se algum caminho tentasse enviar, ele
-  // CHEGARIA no fetch (e não sairia por "canal não conectado"), bateria no stub
-  // e o contador denunciaria. Ausente, o mesmo defeito passaria despercebido.
   process.env.ZERNIO_API_KEY ??= "chave-de-teste-nunca-usada";
   process.env.ZERNIO_ACCOUNT_ID ??= CONTA_ZERNIO;
   process.env.ZERNIO_API_BASE_URL ??= "https://zernio.invalid/api";
@@ -355,9 +291,6 @@ describe("eco do próprio envio social (Zernio) — #1323 parte 2", () => {
   });
 
   it("lado A: o eco que cai na âncora nova também é absorvido, sem pausar a IA", async () => {
-    // A conversa NÃO conhece a thread do evento: o fluxo percorre a âncora nova
-    // (contato -> fn_upsert_wa_conversation -> insert) e é lá que a pausa da IA
-    // fica logo ABAIXO do teste de duplicidade. É o caso que a sabotagem derruba.
     await semearEnvioNosso(CONVERSA_A2, CONTATO_A2, ECO_A2);
 
     const pausadasAntes = await pausadas();
@@ -445,9 +378,6 @@ describe("eco do próprio envio social (Zernio) — #1323 parte 2", () => {
     );
     expect(primeira.rowCount).toBe(1);
 
-    // A constraint é DEFERRABLE INITIALLY DEFERRED: a violação é acusada no
-    // COMMIT, não no INSERT. Por isso a segunda tentativa vai numa transação
-    // explícita — e o rollback garante que nada fica pendurado.
     const cliente = await pool.connect();
     let erro: { code?: string; constraint?: string; message?: string } | null = null;
     try {
@@ -475,10 +405,6 @@ describe("eco do próprio envio social (Zernio) — #1323 parte 2", () => {
   });
 
   it("o caminho inteiro não toca a rede (adapter Zernio mockado)", () => {
-    // O `send` do adapter Zernio chama `fetch` direto (não passa pelos guardas
-    // de outbound, que só existem na mídia): substituir o global é o mock
-    // completo daquele caminho. Se o global não fosse o nosso stub, um envio de
-    // verdade sairia — por isso a identidade é conferida, e não só o contador.
     expect(globalThis.fetch).toBe(fetchProibido);
     expect(chamadasDeRede).toEqual([]);
   });

@@ -1,50 +1,3 @@
-/**
- * O ECO DO PRÓPRIO ENVIO GRAVA A MESMA STRING DE IDENTIDADE QUE O ENVIO
- * (issue #196, parte (a)).
- *
- * ─── O defeito ───────────────────────────────────────────────────────────────
- *
- * Em `handleOutboundFromUserPhone` (`lib/waha/ingest.ts`) o dedup é
- * CHECK-THEN-ACT: um `SELECT ... WHERE external_id IN (composto, bare)` e,
- * só depois, um `INSERT`. Entre as duas chamadas cabem dois RPCs — e é ali que
- * o envio (composer/IA) carimba o `external_id` da linha que nasceu `queued`.
- *
- * O SELECT, portanto, não fecha nada: ele lê o mundo de antes. Quem fecha é o
- * `unique (organization_id, external_id)` — a rede de segurança que o próprio
- * arquivo já usa no inbound (`23505` documentado em `ingest.ts`). Só que ela
- * também não fechava, porque OS DOIS LADOS GRAVAVAM FORMAS DIFERENTES do mesmo
- * id:
- *
- *     envio grava o BARE    2A1B890FB8AA87730CBC
- *     eco   grava o COMPOSTO true_250302204792918@lid_2A1B890FB8AA87730CBC
- *
- * Strings literalmente diferentes → nenhuma colisão → `23505` nunca dispara →
- * nasce a segunda linha com a mesma frase na conversa (e infla qualquer
- * métrica que conte linhas de `messages`).
- *
- * ─── O conserto medido aqui ──────────────────────────────────────────────────
- *
- * O INSERT passa a gravar `bareWaMessageId(p.id)` — a forma canônica, a mesma
- * que o envio grava e a mesma que `handleAck` e `wahaEchoExternalIds` já
- * consultam. Com isso as duas trilhas usam a MESMA string e a colisão passa a
- * existir: o `23505` dispara e o eco é recusado.
- *
- * ─── Por que este teste reprova com o código antigo ──────────────────────────
- *
- * O banco de mentira tem a ÚNICA regra de banco de que o desfecho depende — o
- * unique —, e a opção `carimbaEnvioAntesDoInsert` modela a corrida de verdade:
- * a linha do envio está `queued`/`external_id` NULL quando o SELECT do eco roda
- * (por isso ele não casa nada) e recebe o id ANTES do INSERT do eco (por isso
- * o unique pode agir). É o intervalo exato do check-then-act.
- *
- * COM o código antigo o eco insere o COMPOSTO, não colide com o BARE do envio e
- * a conversa termina com DUAS linhas → o caso reprova. Com o fix ele insere o
- * BARE, colide, recebe `23505`, e `handleOutboundFromUserPhone` devolve sem
- * criar linha → o caso passa.
- *
- * ⚠️ O teste entra pelo CAMINHO DE PRODUÇÃO (`dispatchWahaEvent`): a função do
- * caso é privada e o roteador é onde `fromMe` decide o ramo.
- */
 import { describe, expect, it, vi } from "vitest";
 
 // ingest.ts importa @/lib/audit (→ supabase/server → validação de env);
@@ -70,12 +23,6 @@ interface Duplo {
 }
 
 interface Opcoes {
-  /**
-   * Modela a corrida: quando o INSERT do eco roda, a linha do envio que estava
-   * `queued`/NULL carimba este `external_id` — o envio commitou ENTRE o SELECT
-   * e o INSERT do eco. Sem isto o cenário não é o da issue: é só um dedup que
-   * funciona porque não havia corrida.
-   */
   carimbaEnvioAntesDoInsert?: string;
 }
 
@@ -87,14 +34,6 @@ const BARE = "2A1B890FB8AA87730CBC";
 /** O MESMO id como o webhook do eco o entrega (fromMe composto). */
 const COMPOSTO = `true_250302204792918@lid_${BARE}`;
 
-/**
- * Admin de mentira com um "banco" em memória só de `messages`, que implementa
- * as DUAS regras de que o desfecho depende:
- *   1. o dedup por SELECT (leituras `eq/in/is/limit/maybeSingle`);
- *   2. o unique `messages_org_external_id_unique (organization_id, external_id)`
- *      — é ele que devolve `23505`, e é a única coisa que fecha a janela.
- * Sem a 2 o teste passaria por não haver constraint nenhuma para violar.
- */
 function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = [], opcoes: Opcoes = {}): Duplo {
   const messages: LinhaMessage[] = preexistentes.map((m, i) => ({
     id: `pre-${i + 1}`,
@@ -140,9 +79,6 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = [], opcoes
         return q;
       },
       then(ok: (v: unknown) => unknown) {
-        // A checagem de eco (`ehEcoDeEnvioNosso`) lê LISTA; o dedup lê
-        // `.maybeSingle()`. Mesmo filtro dos dois lados, para não inventar
-        // comportamento que a consulta real não tem.
         const casadas = messages.filter(
           (m) =>
             (org === null || m.organization_id === org) &&
@@ -243,14 +179,6 @@ const ENVIO_EM_VOO: Partial<LinhaMessage> = {
 
 describe("eco do próprio envio — a mesma string de identidade nas duas trilhas", () => {
   it("a janela do check-then-act: o envio carimba entre o SELECT e o INSERT e o eco não nasce", async () => {
-    // O cenário da issue #196 (a), linha por linha:
-    //   1. o envio grava a linha `queued`, `external_id` NULL;
-    //   2. o eco chega e o SELECT do dedup não acha nada (não há id ainda);
-    //   3. ENTRE o SELECT e o INSERT o envio carimba o BARE;
-    //   4. o INSERT do eco tem de ser recusado pelo unique.
-    //
-    // Com o código antigo o eco grava o COMPOSTO, o unique não enxerga colisão
-    // nenhuma e a conversa termina com duas linhas de mesma frase.
     const { admin, messages } = bancoDeMentira([ENVIO_EM_VOO], { carimbaEnvioAntesDoInsert: BARE });
 
     await dispatchWahaEvent(admin as never, SESSION as never, envelope(ECO), "req-1");
@@ -277,9 +205,6 @@ describe("eco do próprio envio — a mesma string de identidade nas duas trilha
   });
 
   it("controle: um eco de OUTRA mensagem na mesma janela continua sendo inserido", async () => {
-    // Sem este controle, um dedup que recusasse tudo passaria nos casos acima.
-    // Aqui a corrida existe, mas o id é de outra mensagem: não há colisão, e a
-    // linha tem que nascer.
     const OUTRO = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
     const { admin, messages } = bancoDeMentira([ENVIO_EM_VOO], { carimbaEnvioAntesDoInsert: BARE });
 

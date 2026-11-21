@@ -1,19 +1,3 @@
-/**
- * A UNIFICAÇÃO DA TELEMETRIA NÃO PODE CONTAR A MESMA LINHA DUAS VEZES.
- *
- * A migration 0130 fez `llm_calls` virar a única tabela de telemetria e migrou
- * `ai_invocations` para dentro dela. A rota de uso, que ANTES somava as duas,
- * passou a ler só uma.
- *
- * O perigo mora exatamente aí. Se alguém "restaurar" o bloco que somava a
- * segunda tabela — por engano, ou resolvendo um conflito de merge pelo lado
- * errado — a mesma linha entra duas vezes: o custo do mês **dobra** na tela, e
- * o teto de orçamento passa a disparar com metade do gasto real, pausando o
- * agente de um cliente que ainda tinha saldo.
- *
- * É uma falha silenciosa e cara, e nenhum teste de tipo a pega: somar duas
- * listas de linhas válidas compila perfeitamente.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -22,9 +6,6 @@ const ROTA = "app/api/v1/ai/usage/route.ts";
 const LOG = "lib/ai/log-invocation.ts";
 
 describe("a rota de uso lê UMA tabela de telemetria", () => {
-  // Desde a migration 0586 a rota não lê tabela nenhuma: pergunta a
-  // `fn_uso_de_ia`, que soma no banco. A guarda contra a dupla contagem mudou de
-  // lugar junto — agora ela mora no corpo da função.
   const corpoDaFuncao = (() => {
     const baseline = readFileSync("supabase/baseline.sql", "utf8");
     // A ÚLTIMA definição é a que o banco instala (0586 e depois 9097, no apêndice).
@@ -108,10 +89,6 @@ describe("o provedor derivado do modelo", () => {
 
 describe("o backfill é idempotente", () => {
   it("o baseline marca a linha de origem e ignora conflito", () => {
-    // O `update.sh` re-aplica o baseline INTEIRO a cada atualização do
-    // self-hoster. Sem a marca + `on conflict`, cada execução re-inseriria as
-    // mesmas linhas e o custo do mês passado cresceria sozinho — aparecendo
-    // como "a conta subiu" sem nenhuma chamada nova.
     const baseline = readFileSync("supabase/baseline.sql", "utf8");
     const bloco = baseline.slice(baseline.indexOf("insert into public.llm_calls ("));
     expect(bloco).toContain("legacy_invocation_id");

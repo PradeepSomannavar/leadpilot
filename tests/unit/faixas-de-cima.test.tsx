@@ -5,15 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FaixasDeCima, VARIAVEL_DAS_FAIXAS } from "@/components/shell/FaixasDeCima";
 
-/**
- * AS FAIXAS DE CIMA PUBLICAM A PRÓPRIA ALTURA (F2 da ADR-0006).
- *
- * O aviso de WhatsApp desconectado quebra em uma, duas ou três linhas conforme
- * o papel e a largura, então nenhuma constante descreve a altura dele. Quem
- * precisa descontá-la (a casca, a grade do Inbox, a conversa em tela cheia)
- * lê `--faixas-de-cima`, e este arquivo prende quem a escreve.
- */
-
 let altura = 0;
 let avisar: (() => void) | null = null;
 
@@ -67,9 +58,6 @@ describe("FaixasDeCima", () => {
   });
 
   it("o invólucro é quem gruda no topo: num <div> comum as faixas rolariam junto", () => {
-    // Um `sticky` só gruda dentro da caixa do PAI. Com as faixas dentro de um
-    // invólucro da mesma altura que elas, o sticky de cada uma deixa de valer —
-    // o aviso de canal caído sumiria ao rolar qualquer tela.
     const { container } = render(<FaixasDeCima><div>faixa</div></FaixasDeCima>);
     const involucro = container.firstElementChild as HTMLElement;
     expect(involucro.className).toMatch(/\bsticky\b/);
@@ -87,10 +75,6 @@ describe("quem desconta as faixas", () => {
   });
 
   it("a barra de cima e a lateral grudam ABAIXO das faixas, sem passar por baixo delas", () => {
-    // As faixas são `sticky top-0 z-50`. Com o TopBar e a Sidebar também em
-    // `top-0`, rolar uma tela longa deixava a faixa por cima da busca, do sino
-    // e do topo da barra lateral. E a Sidebar com `h-dvh` cheio fazia o
-    // documento medir tela + faixa no computador.
     const topo = readFileSync("components/shell/TopBar.tsx", "utf8");
     const lateral = readFileSync("components/shell/Sidebar.tsx", "utf8");
     expect(topo).toMatch(/<header className="sticky top-\[var\(--faixas-de-cima,0px\)\] /);

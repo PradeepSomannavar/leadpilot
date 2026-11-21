@@ -1,8 +1,3 @@
-/**
- * Encerrar pela fila um roteiro de atendimento em andamento ('coletando', 0394).
- * Antes a rota devolvia 409 "já está encerrado" — o roteiro não estava na lista
- * de vivos (revisão do PR 1 do port do #1130).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

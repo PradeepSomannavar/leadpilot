@@ -1,15 +1,3 @@
-/**
- * OS AVISOS DE SEGURANÇA, APRESENTADOS AO PUBLICAR.
- *
- * `avisosDoGatilho` já é medido em `tests/unit/followup-teto-de-repeticoes-e-avisos.test.ts`
- * — ali se prova QUAIS avisos cada configuração rende. O que falta, e é o que
- * este arquivo mede, é a APRESENTAÇÃO: o que a pessoa vê quando clica em
- * Publicar. Um aviso que o servidor calcula e a tela engole não existe.
- *
- * ⚠️ NÃO é a prova do DoD 12: jsdom não renderiza o toast da `sonner` de
- * verdade (ela é falsa aqui), então isto prova que a tela PEDE o aviso, com o
- * texto certo e o tempo certo — não que ele apareceu legível na tela.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";

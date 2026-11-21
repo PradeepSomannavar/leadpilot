@@ -3,18 +3,6 @@ import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * ABRIR O NEGÓCIO NO QUADRO DO FUNIL (issue #3004) — o atalho dentro da conversa.
- *
- * O atendente via o negócio no painel e, para olhar o card no quadro, tinha de
- * sair do Inbox, abrir o funil e procurar o card na mão. A âncora para isso JÁ
- * EXISTIA e é usada por outra porta do produto: `/app/pipelines/<id>?lead=<id>`,
- * o mesmo destino de `app/app/leads/[id]/page.tsx` e de `NewLeadDialog`.
- *
- * Nada de rota nova: o atalho só reusa o `?lead=` com o `pipeline_id` do negócio
- * ATIVO. O que este arquivo prende é o elo que uma mudança de tela pode romper
- * sem barulho: a URL que o painel monta, e o quadro lendo `?lead=`.
- */
 vi.mock("next/link", () => ({
   default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...p}>
@@ -42,9 +30,6 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// O portão de "Levar para outro funil" é `pipeline.move_card` (agent+).
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -114,13 +99,6 @@ describe("painel do contato — Abrir no funil (#3004)", () => {
   });
 });
 
-/**
- * O ELO DO OUTRO LADO: a rota do quadro lê `?lead=`.
- *
- * O painel poderia montar a URL perfeita e o quadro ignorá-la — a pessoa cairia
- * num funil qualquer, sem o card, e o atalho seria uma promessa quebrada. Este
- * caso lê o encanamento da página do funil e cobra o repasse do parâmetro.
- */
 describe("a rota do funil consome ?lead=", () => {
   it("a página repassa `?lead=` como `leadInicial` para o quadro", () => {
     const fonte = readFileSync("app/app/pipelines/[id]/_client.tsx", "utf8");

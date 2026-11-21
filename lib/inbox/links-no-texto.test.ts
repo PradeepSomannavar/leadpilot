@@ -1,18 +1,3 @@
-/**
- * A RÉGUA DOS LINKS NO TEXTO (#4576) — medida no módulo puro.
- *
- * Os casos de tela (`MessageBubble.links.test.tsx`, `NoteCard.links.test.tsx`)
- * provam o que a pessoa vê; este arquivo prova as decisões que a tela herda e
- * que são caras de errar: o que NÃO pode virar link e o que o conserto não
- * pode reformatar.
- *
- *   1. `https://…` no meio da frase          → link, texto em volta intacto;
- *   2. `www.…` sem protocolo                 → link com `https://`;
- *   3. `javascript:` (e `data:`, `file:`)    → texto, nunca link;
- *   4. texto sem endereço                    → um único pedaço, byte a byte;
- *   5. armadilhas de borda: pontuação final, parêntese balanceado, e-mail,
- *      arquivo com extensão, endereço colado a palavra.
- */
 import { describe, expect, it } from "vitest";
 
 import { hrefDoEndereco, partesComLinks } from "./links-no-texto";

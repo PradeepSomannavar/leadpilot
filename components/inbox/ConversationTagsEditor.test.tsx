@@ -5,10 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConversationTagsEditor } from "./ConversationTagsEditor";
 import { apiClient } from "@/lib/api/client";
 
-// Issue #2718 — com tom escolhido, o "+" anexa a tag NA CONVERSA e grava a
-// cor NO VOCABULÁRIO (definir_cor) com o nome canônico; sem tom, o POST não
-// acontece e o comportamento é o de antes.
-
 let papel = "manager";
 const mutateSpy = vi.fn();
 /** O vocabulário que o hook devolve — a ORDEM dele é a das sugestões (#3180). */
@@ -87,26 +83,6 @@ describe("ConversationTagsEditor — cor na criação (#2718)", () => {
   });
 });
 
-/**
- * AS SUGESTÕES FILTRAM PELO QUE SE DIGITA (#3180).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * `(vocabulary ?? []).filter((v) => !tags.includes(v)).slice(0, 8)`: as oito
- * primeiras do vocabulário, sempre as mesmas, em ordem alfabética — e o `draft`
- * não entrava no filtro. Com 73 etiquetas, digitar "carteira" não sugeria
- * `carteira-andreia`; a pessoa digitava o nome inteiro de memória e qualquer
- * diferença (acento, hífen, plural) criava uma etiqueta nova, que é exatamente
- * o que o vocabulário existe para evitar.
- *
- * ─── A régua daqui ──────────────────────────────────────────────────────────
- *
- * A chave é a MESMA da busca (`lib/contacts/etiquetas`, #2732): sem caixa, sem
- * acento, casando no MEIO da palavra. Com o campo vazio, a lista sai na ordem
- * da FONTE — que é a de USO (`uso_em_*`), não a do alfabeto. É por isso que o
- * vocabulário do caso das mais usadas está em ordem de uso e o primeiro do
- * alfabeto é o NONO: inverter para o alfabeto põe outro bloco de oito na tela.
- */
 describe("ConversationTagsEditor — sugestões filtram pelo digitado (#3180)", () => {
   beforeEach(() => {
     papel = "manager";
@@ -157,9 +133,6 @@ describe("ConversationTagsEditor — sugestões filtram pelo digitado (#3180)", 
   });
 
   it("com o campo vazio mostra as mais usadas, não as primeiras do alfabeto", async () => {
-    // Ordem de USO (a que a rota entrega): "zebra-frequente" é a mais usada da
-    // organização e "aa-primeira-do-alfabeto" é a NONA em uso. Na ordem
-    // alfabética o bloco das oito seria outro — e a mais usada nem apareceria.
     vocabularioRef.current = [
       "zebra-frequente",
       "yy-usada",
@@ -204,26 +177,6 @@ describe("ConversationTagsEditor — sugestões filtram pelo digitado (#3180)", 
   });
 });
 
-/**
- * CRIAR É A ÚLTIMA OPÇÃO, E SÓ QUANDO O TEXTO NÃO EXISTE AINDA (#3180,
- * critério 3).
- *
- * ─── O que faltava ──────────────────────────────────────────────────────────
- *
- * Filtrar pelo digitado (critério 1) e ordenar por uso (critério 2) já estavam
- * de pé; o que a tela ainda não dizia era QUAL das duas coisas o clique faz. A
- * lista oferecia só as existentes, e o Enter no campo criava uma etiqueta nova
- * com o texto cru — então quem digitava "Carteira-Andréia" de memória, com a
- * `carteira-andreia` na frente dos olhos, criava a variante que o vocabulário
- * existe para evitar.
- *
- * ─── A régua ────────────────────────────────────────────────────────────────
- *
- *  - Enter/clique com texto que CASA com uma existente (sem caixa, sem acento)
- *    aplica a EXISTENTE, com a grafia dela;
- *  - a opção "Criar «…»" é a ÚLTIMA da lista e some quando há correspondência
- *    exata — nesse caso a sugestão da etiqueta já está ali.
- */
 describe("ConversationTagsEditor — criar só o que não existe (#3180)", () => {
   beforeEach(() => {
     papel = "manager";

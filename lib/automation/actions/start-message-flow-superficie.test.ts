@@ -2,24 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActionCtx } from "@/lib/automation/types";
 
-/**
- * A ação `start_message_flow` enxerga as DUAS superfícies (#2647).
- *
- * ─── Por que dois caminhos e não um ────────────────────────────────────────
- *
- * Acompanhar o fluxo de atendimento pelo enroll de follow-up não é questão de
- * gosto: `enrollFollowupFlow` recusa superfície `atendimento`
- * (`flow_not_enrollable`, 422) e o BANCO recusaria o status `active` que ele
- * insere (`trg_enrollment_superficie_coerente`, 23514) — roteiro de atendimento
- * só existe como `coletando`, conduzido no turno do agente. Quem o começa no
- * produto (palavra-gatilho, roteador) chama `iniciarFluxoDeAtendimento`, e é
- * por ali que a automação também passa a alcançá-lo.
- *
- * A régua RETROCOMPATÍVEL: config sem `surface` é o follow-up de sempre, byte a
- * byte — toda regra já gravada continua apontando para o MESMO fluxo e o enroll
- * não muda. `surface: "atendimento"` é a única porta nova.
- */
-
 vi.mock("@/lib/followup/enroll", () => ({ enrollFollowupFlow: vi.fn() }));
 vi.mock("@/lib/followup/atendimento", () => ({ iniciarFluxoDeAtendimento: vi.fn() }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn() }));

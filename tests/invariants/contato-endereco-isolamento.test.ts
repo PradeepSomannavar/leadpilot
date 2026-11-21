@@ -11,23 +11,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * O endereço da pessoa física é da ORGANIZAÇÃO, não do banco (#3494).
- *
- * As sete colunas chegaram na migration 9041 e a RLS de `contacts` é de linha —
- * coluna nova não ganha policy própria. Isso torna a pergunta barata e
- * obrigatória: a policy cobre a coluna nova por consequência, ou o endereço é o
- * primeiro dado sensível que vaza entre empresas?
- *
- * O que se mede, com Postgres de verdade e `request.jwt.claims` como o PostgREST
- * usa (`set role authenticated`):
- *
- *   1. as sete colunas existem — o teste não passa por ausência de schema;
- *   2. o agente da organização DONA lê e altera (controle positivo: sem ele,
- *      "ninguém vê" passaria com a tabela vazia);
- *   3. o usuário de OUTRA organização não vê a linha dela nem altera o endereço;
- *   4. endereço vazio continua sendo linha válida (pessoa física sem CEP).
- */
 const ORG_B = "e9de3494-0000-4000-8000-00000000000b";
 const USER_B = "e9de3494-1111-4000-8000-00000000000b";
 

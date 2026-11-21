@@ -4,28 +4,6 @@ import { EXTENSION_CAPABILITIES, PORTA_DA_CAPACIDADE } from "@/lib/extensions/ca
 import { checkCompatibility } from "@/lib/extensions/manifest";
 import { openRequestSchema } from "@/lib/extensions/requests";
 
-/**
- * TODO PONTO DO CAMINHO ACEITA O VOCABULÁRIO INTEIRO — não só o que existia quando ele nasceu.
- *
- * ─── O defeito, que foi real e chegou ao CI ─────────────────────────────────
- *
- * A ADR-0003 ampliou as capacidades de uma para seis. O manifesto passou a aceitar as seis, o
- * mapa do host passou a resolver as seis — e `openRequestSchema`, que valida o PEDIDO HTTP do
- * clique, continuou com `z.literal("tasks.open")`.
- *
- * Efeito no produto: uma extensão com porta nova instalava, aparecia na tela, ativava — e o
- * botão dela NÃO ABRIA NADA. O servidor recusava o pedido antes de chegar ao resolvedor.
- *
- * ─── Por que nenhum teste pegou, e por que este é diferente ─────────────────
- *
- * Todos os testes exercitavam o manifesto e o mapa, e os dois estavam certos. O caminho HTTP
- * completo só era percorrido pela prova em tela — que achou, depois de sete rodadas.
- *
- * Este arquivo percorre CADA capacidade por TODOS os pontos do caminho, e é barato: roda em
- * milissegundos, no lugar onde a pessoa edita. Um ponto novo que nasça com literal em vez do
- * vocabulário reprova aqui, e não vinte minutos depois.
- */
-
 const manifestoBase = {
   format_version: 1 as const,
   profile: "declarative" as const,

@@ -1,53 +1,3 @@
-/**
- * NENHUM JOB PODE SER DESLIGADO POR UMA CONDIÇÃO — E PASSAR VERDE.
- *
- * ## O buraco medido (issue #459)
- *
- * `if:` na altura do job não faz o job FALHAR: faz ele NÃO RODAR. E job que não
- * roda vira `skipped`, que a branch protection do GitHub lê como check
- * satisfeito. Então uma linha só —
- *
- *     -    if: github.event_name == 'push'
- *     +    if: github.event_name == 'push' && false
- *
- * — desliga a cadeia inteira de release e sai VERDE nos cinco checks
- * obrigatórios. Foi o que apareceu triando o PR #458: um contribuidor de fork
- * tinha (com razão, no fork dele) desligado os jobs de release, e a adaptação
- * pegou carona no PR de volta. Mergeado, a sequência seria: merge verde na
- * `main` → `cortar-tag` pulado → nenhuma tag, nenhuma imagem, `stable` parado →
- * NINGUÉM vê erro em lugar nenhum → a descoberta é um cliente rodando
- * `update.sh` e não recebendo nada.
- *
- * ## Por que o teste que já existia não pegava
- *
- * `tests/unit/tag-so-nasce-da-main.test.ts` já tinha uma asserção sobre a
- * condição do `cortar-tag`, e ela passa com o sabotado:
- *
- *     $ node -e "console.log(/if:\s*github\.event_name == 'push'/
- *                 .test(\"    if: github.event_name == 'push' && false\"))"
- *     true
- *
- * `toMatch` é BUSCA, não igualdade — qualquer sufixo colado passa. Medido no
- * HEAD c5b45b24 com `&& false` nos três jobs: aquele arquivo saiu 10/10 verde.
- * Por isso aqui a comparação é `toBe` contra a expressão INTEIRA.
- *
- * ## O mapa cobre a pasta toda, não uma lista de suspeitos
- *
- * Todo job de `.github/workflows` declara seu gatilho em `GATILHO_ESPERADO` —
- * inclusive os que não têm `if:` nenhum, que é a maioria e é o estado seguro.
- * Job novo que não esteja aqui reprova, e job que sai daqui reprova também.
- * Uma lista de suspeitos protegeria os jobs de hoje e nenhum dos de amanhã;
- * o `skipped`-lido-como-sucesso vale para QUALQUER check obrigatório, não só
- * para os dois do `release.yml`.
- *
- * ## Não há parser YAML nas dependências
- *
- * `yaml`/`js-yaml` não estão em `dependencies` nem em `devDependencies`
- * (js-yaml só existe como transitiva do eslint, e depender de transitiva é
- * dívida) — a mesma constatação de `tests/unit/workflows-tem-permissions.test.ts`.
- * Então: recorte por indentação + CONTROLE POSITIVO. Sem o controle, um regex
- * que parou de casar devolve lista vazia e o gate fica verde vigiando nada.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -55,14 +5,6 @@ import { describe, expect, it } from "vitest";
 
 const DIR = join(process.cwd(), ".github/workflows");
 
-/**
- * O gatilho de cada job, e o que se perde quando ele não roda.
- *
- * `condicao: null` significa SEM `if:` na altura do job — o estado seguro, e o
- * que a maioria destes jobs precisa ser. Entrada nova aqui é decisão
- * consciente: o teste reprova até alguém escrevê-la, e escrever uma condição
- * que desliga um job de entrega fica visível em code review.
- */
 const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string }> = {
   // --- a cadeia que leva o conserto até a VPS ---------------------------------
   "release.yml::abrir-pr-de-release": {
@@ -86,10 +28,6 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
       "Ela é SEM `if:` de propósito — pulada, ela deixaria `build-and-push` pulado junto " +
       "e o `imagens-ok` leria `skipped` como reprovação.",
   },
-  // Em pull_request ele só construía e descartava as MESMAS quatro imagens que os
-  // dois jobs `*-sobe` já constroem — 4 builds Docker por push de PR sem medir
-  // nada a mais. A condição tira só o PR; o `imagens-ok` exige `success` dele
-  // em todo outro evento e aceita `skipped` só em pull_request.
   "publish-image.yml::build-and-push": {
     condicao: "github.event_name != 'pull_request'",
     efeito:
@@ -102,10 +40,6 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
       "Este job junta os builds nativos AMD64 e ARM64 em cada tag que o cliente puxa. " +
       "Desligá-lo deixa as tags finais sem um manifesto multi-arquitetura utilizável.",
   },
-  // A condição só é falsa em pull_request que não alcança imagem nenhuma
-  // (scripts/pr-mexe-na-imagem.sh); fora de PR o output é sempre `sim`. O
-  // `imagens-ok` aceita o `skipped` SÓ nessa combinação — medida pela matriz
-  // de desfechos em tests/unit/imagens-ok-so-aceita-pulo-declarado.test.ts.
   "publish-image.yml::imagem-do-app-sobe": {
     condicao: "needs.a-tag-veio-da-main.outputs.imagem == 'sim'",
     efeito:
@@ -113,12 +47,6 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
       "devolve o defeito que derrubou a produção: imagem publicada que morre no " +
       "`docker compose up` da VPS.",
   },
-  // A promoção do canal `stable`, que o PR #498 tirou de dentro da matriz: lá,
-  // cada uma das três imagens movia o canal sozinha ao terminar, e um `stable`
-  // podia apontar para um app novo com worker velho. Desligá-lo aqui não deixa
-  // rastro nenhum: o job vira `skipped`, as três imagens publicam, a tag sai, e
-  // o canal simplesmente NÃO ANDA — quem instala pelo default do compose fica na
-  // versão anterior sem que nada tenha ficado vermelho.
   "publish-image.yml::promover-stable": {
     condicao:
       "github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')",
@@ -129,11 +57,6 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
       "Sem `tag`, um dispatch numa branch moveria o canal. Sem o `v`, uma tag de teste o move.",
   },
 
-  // As imagens de FUNDO (#604): `deskcomm-worker` e `deskcomm-scheduler`
-  // construíam, publicavam e recebiam tag sem que job nenhum as executasse. Na
-  // #648 o resultado foi dez dias de `event_log` parado com o `/healthz` verde.
-  // Desligá-lo devolve exatamente esse buraco: a imagem publica, o canal anda,
-  // e nada prova que o laço do event_log chegou a carregar.
   "publish-image.yml::imagens-de-fundo-sobem": {
     condicao: "needs.a-tag-veio-da-main.outputs.imagem == 'sim'",
     efeito:
@@ -151,9 +74,6 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
       "protection lê como satisfeito.",
   },
 
-  // --- os outros checks obrigatórios ------------------------------------------
-  // Mesmo mecanismo, mesmo desfecho: `skipped` conta como check satisfeito.
-  // Desligar qualquer um destes faz o PR entrar sem ter sido testado.
   "ci.yml::verify-parte": {
     condicao: null,
     efeito: "São as partes da suíte (typecheck + lint + test:unit); sem elas o `verify` não tem o que ler.",
@@ -167,12 +87,6 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
       "qualquer desfecho que não seja `success`. Precisa de `always()` para ler `skipped`; " +
       "desligá-lo (`always() && false`) o torna `skipped`, que a branch protection lê como satisfeito.",
   },
-  // A matriz das duas majors roda no job `invariants-majors`; quem a branch
-  // protection exige continua sendo ESTE nome — a lista dos cinco checks
-  // (`verify, build-and-size, invariants, e2e, imagens-ok`) está na triagem do
-  // CI. Um job de matriz se chamaria `invariants-majors (15)`: a proteção
-  // passaria a esperar para sempre um check que nenhum run produz e NENHUM PR
-  // mergearia. Por isso o agregado existe — e por isso ele precisa de `always()`.
   "ci.yml::invariants": {
     condicao: "always()",
     efeito:
@@ -182,10 +96,6 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
       "check satisfeito); desligá-lo (`always() && false`) o torna `skipped` ele mesmo, e o PR " +
       "entra sem que nenhuma major do `baseline.sql` tenha sido medida.",
   },
-  // `fail-fast: false` é parte da declaração, não estilo: com o padrão (`true`), a
-  // primeira major que reprovasse CANCELARIA a outra, e o relatório diria
-  // `cancelled` em vez de medir as duas — cobertura declarada que o CI cancela é
-  // o modo de falha que a #454 fecha.
   "ci.yml::invariants-majors": {
     condicao: null,
     efeito:
@@ -218,15 +128,6 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
       "rodam e o agregador `e2e` reprova — o PORTAO dele exige `success` aqui.",
   },
   "e2e.yml::e2e-parte": {
-    // #2449: ganhou um segundo pulo deliberado. O passo inicial do `e2e-alcance`
-    // compara o `head.sha` do evento com o head ATUAL do PR pela API; sendo
-    // velho, entrega `head_velho=sim` e este job nem nasce — é o pulo que tira
-    // o run superado da fila do grupo de concorrência, onde ele cancelou as
-    // partes do head novo no #2437 (run 37491737771). O agregador `e2e` NÃO
-    // aceita esse pulo: ele REPROVA o run de head superado, com mensagem
-    // própria, porque o check daquele run está num SHA que já não é o head
-    // (vigiado por e2e-so-aceita-pulo-declarado.test.ts e por
-    // e2e-head-velho-nao-rouba-a-vaga.test.ts).
     condicao:
       "needs.e2e-alcance.outputs.e2e == 'sim' && needs.e2e-alcance.outputs.head_velho != 'sim'",
     efeito:
@@ -288,21 +189,11 @@ interface JobLido {
   condicao: string | null;
 }
 
-/**
- * Os jobs de todo workflow, com a condição de disparo de cada um.
- *
- * Recorte por indentação: dentro de `jobs:`, um job é `  nome:` (dois espaços) e
- * o `if:` DELE é o de quatro espaços. `if:` de step vive a oito, e nenhuma outra
- * chave de job chega a quatro espaços com esse nome.
- */
 function lerJobs(): JobLido[] {
   const achados: JobLido[] = [];
 
   for (const arquivo of readdirSync(DIR).filter((f) => /\.ya?ml$/.test(f)).sort()) {
     const brutas = readFileSync(join(DIR, arquivo), "utf8").split("\n");
-    // Comentário não conta em NENHUMA direção: um `#` falando de `if:` não pode
-    // satisfazer o mapa, e um `#` na coluna 0 no meio de `jobs:` não pode
-    // encerrar a varredura. Zerar a linha preserva a numeração.
     const linhas = brutas.map((l) => (l.trimStart().startsWith("#") ? "" : l));
 
     const iJobs = linhas.findIndex((l) => /^jobs:\s*$/.test(l));
@@ -326,10 +217,6 @@ function lerJobs(): JobLido[] {
       const k = corpo.findIndex((x) => /^ {4}if:/.test(x));
       let condicao: string | null = null;
       if (k !== -1) {
-        // `if:` pode ser escalar de bloco (`>-`, `|`) com a expressão nas linhas
-        // seguintes. Recolher a continuação mantém o valor inteiro visível na
-        // comparação — e faz a forma dobrada divergir do mapa em vez de casar
-        // com o prefixo dela.
         const partes = [corpo[k]!.replace(/^ {4}if:/, "")];
         for (let j = k + 1; j < corpo.length && /^ {6,}\S/.test(corpo[j]!); j++) {
           partes.push(corpo[j]!);
@@ -350,9 +237,6 @@ const legivel = (c: string | null) => (c === null ? "SEM `if:` de job" : `if: ${
 
 describe("nenhum job pode ser desligado por uma condição — `skipped` conta como verde", () => {
   it("o instrumento está vivo: enxerga os jobs, e enxerga condição onde ela existe", () => {
-    // Controle positivo. Sem ele, um recorte que parou de casar devolve lista
-    // vazia, o mapa vira "todo elemento de nada", e o gate fica verde vigiando
-    // nada — o modo de falha mais comum desta classe de teste.
     expect(jobs.length, "jobs lidos em .github/workflows").toBeGreaterThanOrEqual(10);
     expect(
       jobs.filter((j) => j.condicao !== null).map(chave).sort(),

@@ -1,41 +1,7 @@
-/**
- * ANONIMIZAR UM CONTATO APAGA O BRIEFING DA PASSAGEM DELE — migration 0291.
- *
- * ## Prova de COMPORTAMENTO, não de símbolo
- *
- * Três gates já cobram esta tabela, e nenhum mede o que este arquivo mede:
- *
- *   · `lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` a alcança SOZINHO (ela
- *     tem FK para `contacts` e as colunas `title`/`body`/`notes`/`content`) —
- *     mas mede que o passo EXISTE;
- *   · `cascata-lgpd-nao-encolhe.test.ts` guarda o NOME dela na lista;
- *   · `lgpd-exporta-o-que-redige.test.ts` cobra o bloco pareado no export.
- *
- * Um `update` com o predicado errado casa zero linhas, a função devolve SUCESSO,
- * a contagem por tabela fecha em zero e o SLA de D+15 é marcado como cumprido —
- * com o texto legível. Os três gates acima ficam verdes nesse cenário. Aqui a
- * cascata REAL roda contra uma semente REAL, e o que se mede é o depois.
- *
- * ## Por que `body` recebe o RÓTULO e não `null`
- *
- * `body` é `not null`: anulá-lo aborta o cascade INTEIRO, e cascade abortado não
- * anonimiza NADA. É a lição que `contacts.email_normalized` já custou uma vez
- * neste repo, e o molde é o de `voice_calls.peer_phone`.
- *
- * ## Por que existe um VIZINHO na semente
- *
- * Um passo com o predicado largo demais (sem `contact_id`, ou sem
- * `organization_id`) apagaria o briefing sobre OUTRAS pessoas e ficaria verde em
- * todos os casos de "o texto do titular sumiu". O vizinho é o que distingue
- * "apagou o certo" de "apagou".
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-// Namespace próprio, distinto do de `passagem-isolamento-e-visibilidade.test.ts`:
-// aquele arquivo AFIRMA que a linha dele é legível, e este anonimiza a sua.
-// Compartilhar contato faria um derrubar o outro conforme a ordem da suíte.
 const ORG = "02910001-0000-4000-8000-000000000001";
 const SESSAO = "02910001-2222-4000-8000-000000000001";
 const ALVO = "02910001-3333-4000-8000-000000000001";
@@ -111,9 +77,6 @@ beforeAll(() => {
                           where organization_id = '${ORG}' and id = '${PASSAGEM_ALVO}');
   `);
 
-  // GUARDA DE BANCO SUJO. Numa segunda rodada contra o MESMO container, o
-  // retrato "antes" já sai anonimizado e todo caso de "o texto estava legível"
-  // falharia com uma mensagem que não fala de defeito nenhum.
   const jaAnonimo = valor(`select is_anonymized from public.contacts where id = '${ALVO}';`);
   if (jaAnonimo !== "f") {
     throw new Error(
@@ -129,16 +92,9 @@ beforeAll(() => {
     vizinho: campo(PASSAGEM_VIZINHO, "body"),
   };
 
-  // A FUNÇÃO REAL, não um `update is_anonymized` à mão: o atalho seria barrado
-  // pela constraint `contacts_anonymized_locked` e, pior, provaria um caminho
-  // que a produção nunca percorre.
   retorno = valor(
     `select public.fn_lgpd_cascade_redact_contact('${ORG}', '${ALVO}', gen_random_uuid());`,
   );
-  // O rótulo NÃO é mais `substring(id, 1, 8)` (#2342): a cascata gera um sufixo
-  // OPACO e grava no contato no passo 1 — só se sabe o valor lendo a linha. O
-  // teste captura o que o banco guardou; a prova de que o defeito foi embora
-  // está no teste de `body`, logo abaixo.
   rotulo = valor(`select name from public.contacts where id = '${ALVO}';`);
 });
 
@@ -153,9 +109,6 @@ describe("0291 — a cascata de LGPD alcança a passagem para humano", () => {
   });
 
   it("a cascata CONTOU a tabela no `counts` que vai para a auditoria", () => {
-    // Passo que não existe não aparece no `counts`: a chave ausente é a prova de
-    // que o passo sumiu, e esse jsonb é o que entra no metadata de
-    // `lgpd.redact_executed` — a linha que responde ao titular.
     const contagens = JSON.parse(retorno) as {
       already_anonymized: boolean;
       counts: Record<string, number>;
@@ -168,14 +121,7 @@ describe("0291 — a cascata de LGPD alcança a passagem para humano", () => {
   });
 
   it("`body` recebe o RÓTULO — nunca `null`, porque a coluna é obrigatória", () => {
-    // Anular uma coluna `not null` aborta o cascade inteiro, e um cascade
-    // abortado não anonimiza NADA: o modo de falha é a rota devolver erro e o
-    // dado continuar legível em todas as tabelas, não só nesta.
     expect(campo(PASSAGEM_ALVO, "body")).toBe(rotulo);
-    // O rótulo tem o MESMO formato de antes (é ele que `lib/escalacao/texto-do-aviso.ts`
-    // reconhece), mas NÃO leva mais nenhum pedaço do id — com o sufixo no id,
-    // quem tem o banco casava o rótulo com a linha `contacts` e reidentificava
-    // o titular olhando (issue #2342; RGPD considerando 26, LGPD art. 12).
     expect(rotulo).toMatch(/^Cliente Anonimizado #[0-9a-f]{8}$/);
     expect(rotulo, "o rótulo ainda deriva do id do contato").not.toBe(
       `Cliente Anonimizado #${ALVO.slice(0, 8)}`,
@@ -190,9 +136,6 @@ describe("0291 — a cascata de LGPD alcança a passagem para humano", () => {
   });
 
   it("a OPERAÇÃO fica de pé — o que se apaga é o texto", () => {
-    // Apagar a linha ficaria verde nos casos acima e tiraria da organização a
-    // resposta a "quantos atendimentos a IA devolveu em março, e quanto tempo as
-    // pessoas esperaram". Motor, origem, motivo e o par do aviso são operação.
     expect(campo(PASSAGEM_ALVO, "motor")).toBe("engine");
     expect(campo(PASSAGEM_ALVO, "origem")).toBe("ferramenta_do_modelo");
     expect(campo(PASSAGEM_ALVO, "motivo_codigo")).toBe("requested_human");
@@ -204,10 +147,6 @@ describe("0291 — a cascata de LGPD alcança a passagem para humano", () => {
   });
 
   it("o motivo CRU na conversa também é zerado (`last_handoff_reason`)", () => {
-    // Ele é código de vocabulário, não texto livre — mas diz que ESTA pessoa foi
-    // escalada por irritação, por assunto jurídico ou por suspeita de opt-out. O
-    // passo entra no `update conversations` que já existia, com o mesmo
-    // predicado: mesmas linhas, metade das varreduras.
     expect(
       valor(`select coalesce(last_handoff_reason, '<null>') from public.conversations
               where organization_id = '${ORG}' and id = '${CONVERSA_ALVO}';`),
@@ -226,10 +165,6 @@ describe("0291 — a cascata de LGPD alcança a passagem para humano", () => {
   });
 
   it("rodar de novo é NO-OP: o texto continua apagado e nada estoura", () => {
-    // O cron diário chama a função outra vez para contato já anonimizado
-    // (`varrerRedacoesIncompletas`). Um passo que dependesse do valor anterior —
-    // ou que anulasse `body` — quebraria só na SEGUNDA rodada, que é a que
-    // ninguém testa à mão.
     sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${ALVO}', gen_random_uuid());`);
     expect(campo(PASSAGEM_ALVO, "body")).toBe(rotulo);
     expect(campo(PASSAGEM_ALVO, "title")).toBe("<null>");

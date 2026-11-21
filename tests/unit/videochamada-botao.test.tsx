@@ -4,26 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { VideoCallButton } from "@/components/inbox/VideoCallButton";
 
-/**
- * O BOTÃO DE VÍDEO SÓ EXISTE QUANDO A INSTALAÇÃO OFERECE VIDEOCHAMADA (#2440),
- * e o link que ele entrega precisa ser um link DE VERDADE (#2441).
- *
- * Os quatro contratos aqui vieram todos do review do #2441:
- *
- *  1. **Sem servidor, `null`** — padrão da casa (`WACALLS_API_BASE_URL`):
- *     esconde, nunca erro. Um dialog vazio seria pior que nada.
- *  2. **Nova aba, não iframe** — o `Permissions-Policy` de produção
- *     (`camera=(), microphone=(self)`) nega câmera e microfone em iframe de
- *     outra origem, e o `meet.jit.si` derruba chamada embutida em 5 minutos.
- *     Medido pelo mantenedor: `{camera:false, microphone:false}`.
- *  3. **Sala aleatória por abertura** — o formato antigo derivava a sala do
- *     UUID da conversa: o id interno saía para o cliente final e o link de uma
- *     consulta entrava na seguinte.
- *  4. **A janela de 24h é do COMPOSER, não é minha** — a rota não barra quem
- *     envia da tela (vira 131047 silencioso, #1614), então o "Enviar link"
- *     desliga com a janela fechada e o motivo fica visível.
- */
-
 const sendMock = vi.hoisted(() => vi.fn());
 const copiarMock = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/inbox/useSendMessage", () => ({
@@ -57,10 +37,6 @@ function abrirDialog() {
 }
 
 function linkDaSala(): HTMLAnchorElement {
-  // `Button asChild` = Radix Slot: os props (inclusive `data-testid`) entram no
-  // PRÓPRIO `<a>` que é filho, não num `<button>` por cima. Por isso o que o
-  // testid devolve já é a âncora — procurar um `<a>` dentro dele acha `null`
-  // e é assim que este teste começou a falhar.
   const no = screen.getByTestId("btn-abrir-sala");
   return (no.tagName === "A" ? no : no.querySelector("a")) as HTMLAnchorElement;
 }
@@ -249,9 +225,6 @@ describe("VideoCallButton", () => {
   });
 
   it("rede sem modelo aprovado (zernio_social): o texto é o do composer, não oferece modelo", async () => {
-    // O composer, nesta mesma conversa, manda aguardar o cliente: não há modelo
-    // aprovado nesta rede. O diálogo dizia "só um modelo aprovado sai daqui" —
-    // dois textos para a mesma trava, e o do vídeo mandava procurar o que não existe.
     injetaServidor("https://meet.jit.si");
     render(
       <VideoCallButton

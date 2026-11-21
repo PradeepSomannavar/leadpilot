@@ -1,27 +1,3 @@
-/**
- * O PRIMEIRO ACESSO QUE FALHOU GANHA SAÍDA — E SÓ ELE.
- *
- * ─── O beco, medido em 2005aea6 ─────────────────────────────────────────────
- *
- * `app/auth/confirm/route.ts` firma a SESSÃO e só depois provisiona. Quando o
- * provisionamento levanta, ele auditava e mandava para `/login` — com a pessoa
- * já logada e sem organização. Daí para frente todo caminho fechava:
- *
- *     /login      → `signInWithPassword.ts:110` → /app/inbox
- *     /app/inbox  → "Aceite um convite ou contate o admin"
- *     /onboarding → `layout.tsx` sem org → redirect("/login")   ← o laço
- *
- * As duas saídas oferecidas não existem para quem INSTALOU o sistema: não há
- * convite e o admin é ele. O desbloqueio pedia SQL na mão.
- *
- * ─── Por que a metade "e só ele" pesa igual ─────────────────────────────────
- *
- * Uma tela que CRIA organização a partir de uma sessão qualquer é uma porta
- * nova. Três casos existem só para prová-la fechada: quem já tem organização
- * não cria outra, quem tem convite pendente não vira dono de empresa própria, e
- * o teto por identidade entra antes da escrita. Sem eles o arquivo provaria
- * apenas que a saída existe — que é a metade fácil.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { headers } from "next/headers";
@@ -110,9 +86,6 @@ describe("recoverOrganization", () => {
   });
 
   it("⭐ quem tem convite pendente não vira dono de empresa própria", async () => {
-    // A mesma bifurcação de `app/auth/confirm/route.ts`: convidado entra na
-    // organização de quem convidou. Um token que não decodifica cai em
-    // `recusar`, que também não provisiona — falha FECHADA.
     comUsuario({ invite_token: "token-que-nao-decodifica" });
     const { recoverOrganization } = await import("./recoverOrganization");
 
@@ -196,12 +169,6 @@ describe("recoverOrganization", () => {
 });
 
 describe("o laço está cortado nos três pontos que o formavam", () => {
-  /**
-   * Guarda de CLASSE. Os casos acima provam que a SAÍDA funciona; estes provam
-   * que ela é ALCANÇÁVEL — e é a alcançabilidade que o defeito quebrava. Um
-   * conserto que devolvesse qualquer um destes três para `/login` recriaria o
-   * laço inteiro com a action nova intacta e todos os casos acima verdes.
-   */
   const PONTOS: Array<[string, string]> = [
     ["app/onboarding/layout.tsx", 'if (!activeOrg) redirect("/get-started")'],
     ["app/onboarding/page.tsx", 'if (!activeOrg) redirect("/get-started")'],
@@ -223,19 +190,7 @@ describe("o laço está cortado nos três pontos que o formavam", () => {
   });
 });
 
-/**
- * A QUARTA PORTA do modo `so_convite` (migration 0233), e a que não estava no
- * desenho — apareceu medindo quais caminhos provisionam organização.
- *
- * Esta action é a saída de emergência de quem ficou logado sem empresa. Numa
- * instalação fechada ela reabriria tudo o que as outras três fecham: bastaria
- * ter conta por qualquer via e pedir a recuperação.
- */
 describe("recoverOrganization — instalação que só aceita convidados", () => {
-  // Setup próprio: o `beforeEach` acima é do outro `describe`, e sem este as
-  // contagens de chamada vazam do caso anterior — foi o que aconteceu na
-  // primeira escrita deste bloco, e o teste passou a acusar uma chamada que era
-  // de outro caso.
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
@@ -267,9 +222,6 @@ describe("recoverOrganization — instalação que só aceita convidados", () =>
     vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
 
     const { recoverOrganization } = await import("./recoverOrganization");
-    // O caminho de sucesso NÃO retorna: ele redireciona, e o stub do
-    // `next/navigation` transforma isso em throw — é como os demais casos
-    // verdes deste arquivo distinguem "saiu pela porta" de "seguiu adiante".
     await expect(recoverOrganization("Plata Iphones")).rejects.toThrow(
       "NEXT_REDIRECT:/onboarding/welcome",
     );
@@ -278,14 +230,6 @@ describe("recoverOrganization — instalação que só aceita convidados", () =>
   });
 });
 
-/**
- * CADASTRO COM APROVAÇÃO (migration 0383, recorte do PR #714 de @betoarts).
- *
- * Esta action é a ÚNICA porta que cria o pedido: `/auth/confirm` e
- * `/auth/callback` mandam para `/get-started` em vez de provisionar. Então é
- * aqui que "a empresa nasce só na aprovação" se prova — e o controle do modo
- * `aberto` prova que, com a chave desligada, nada mudou.
- */
 describe("recoverOrganization — instalação com aprovação", () => {
   beforeEach(() => {
     vi.resetModules();

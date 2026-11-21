@@ -9,20 +9,6 @@ import {
 } from "@/lib/waha/falha-transitoria";
 import { dispatchWahaEvent, type WahaEnvelope } from "@/lib/waha/ingest";
 
-/**
- * A ingestão NÃO engole mais a falha do banco.
- *
- * Era `console.error` + `return` nos quatro pontos em que a mensagem do cliente
- * depende de uma escrita (contato, conversa, a mensagem recebida e a enviada pelo
- * celular), e a rota devolvia 200 — o WAHA riscava o evento e a mensagem sumia.
- * Medido em produção: três mensagens de cliente perdidas em 14/09/2026 num dia de
- * `statement timeout`.
- *
- * Aqui só se mede a FRONTEIRA: qual classe sai de `dispatchWahaEvent` para cada
- * tipo de erro do banco. O que a rota e o cron fazem com ela está em
- * `tests/unit/webhook-waha-pede-reentrega.test.ts`.
- */
-
 type Falha = { code: string; message: string } | null;
 
 function banco(opts: { contato?: Falha; conversa?: Falha; insert?: Falha }) {

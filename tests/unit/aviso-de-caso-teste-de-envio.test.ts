@@ -1,26 +1,3 @@
-/**
- * O BOTÃO "ENVIAR AVISO DE TESTE" — o caminho que manda de verdade.
- *
- * ## O que ele é, e o que ele deliberadamente NÃO é
- *
- * É o caminho do motor a partir do passo 8 (o canal), com um texto próprio e
- * **sem** linha em `entregas_de_aviso_de_caso`: a `unique (organization_id,
- * case_id, destino)` é por CASO, e não há caso nenhum aqui. Um teste que
- * gravasse ali ou inventaria um `case_id` (FK para `agent_cases`, que
- * reprovaria) ou queimaria o registro de um caso real.
- *
- * Mas ele **grava no `pacing_ledger`**, e isso não é zelo: a mensagem saiu de
- * verdade pelo número da organização. Não contar faria cinco conferências
- * sumirem do teto diário — que num número em aquecimento é 20 — e o 21º aviso
- * REAL do dia seria represado por uma conta que o produto não fez.
- *
- * ## Por que ele usa a configuração SALVA e não o formulário
- *
- * O que a pessoa quer saber é "o que eu acabei de salvar funciona?". Testar os
- * campos ainda não salvos provaria um caminho que não está em vigor — e a
- * primeira falha real depois disso viria de uma configuração que "tinha
- * passado no teste".
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -118,16 +95,6 @@ describe("o caminho feliz", () => {
   });
 
   it("não escreve no registro de entregas — o `db` que ele recebe só tem TRÊS leituras", async () => {
-    // ⚠️ A régua deste caso é o FIXTURE, e isso é deliberado: o `db` entregue ao
-    // módulo tem exatamente `carregaCanal`, `marcaDaOrganizacao` e
-    // `destinoEhDaPropriaOrganizacao` — as três são leituras. Se alguém
-    // acrescentar `deps.db.reivindicaEntrega(...)` ao caminho do teste, a
-    // chamada estoura aqui com "is not a function" e este caso fica vermelho.
-    //
-    // A guarda FORTE, porém, não é esta — é o `Pick<AvisoDb, …>` do tipo, que
-    // reprova no `pnpm typecheck` antes de qualquer teste rodar. Está escrito
-    // para ninguém confundir o alcance: sabotar a escrita da entrega NÃO
-    // produz um unit vermelho por si só; produz um typecheck vermelho.
     const { deps: d } = deps();
     expect(Object.keys(d.db).sort()).toEqual([
       "carregaCanal",

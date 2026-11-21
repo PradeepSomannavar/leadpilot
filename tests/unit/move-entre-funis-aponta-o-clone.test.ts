@@ -1,21 +1,3 @@
-/**
- * O SEGUNDO ponto de uso da fronteira de funil (P-01) — o `moveLeadHandler`.
- *
- * O PR que criou `POST /api/v1/leads/[id]/clone` mudou DOIS lugares: a rota
- * `/move` (que o quadro usa) e o `moveLeadHandler` de `app/api/v1/leads/_handler.ts`
- * — o caminho da IA (`lib/ai/runtime/tools.ts`), do lote (`app/api/v1/leads/bulk`)
- * e das automações (`lib/automation/actions/create-or-move-lead.ts`). Só o
- * primeiro ganhou teste; medido, `git grep pipeline_immutable` em `*.test.ts`
- * devolvia UMA ocorrência, e ela era da rota.
- *
- * O que ficava sem guarda é justamente o que o consumidor lê para saber o que
- * fazer: o `details.use` que aponta o endpoint do clone. Sem ele o agente e a
- * automação recebem "não é permitido" e nenhum caminho — que é o defeito que a
- * issue #922 descreve, com outro nome.
- *
- * Sabotagem de controle, medida: devolver `undefined` no lugar do
- * `{ use: "/api/v1/leads/{id}/clone" }` da linha 646 deixava ZERO caso vermelho.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/types";
@@ -103,9 +85,6 @@ describe("mover um negócio para etapa de OUTRO funil, pelo handler", () => {
   });
 
   it("e APONTA o caminho: o endpoint do clone vai no `details`", async () => {
-    // Sem isto a recusa é um beco: o agente e a automação leem "não é
-    // permitido" e não têm para onde ir — que é o defeito que a rota do clone
-    // veio consertar do outro lado.
     const err = await moverParaOutroFunil();
     expect(err.details).toMatchObject({ use: "/api/v1/leads/{id}/clone" });
   });

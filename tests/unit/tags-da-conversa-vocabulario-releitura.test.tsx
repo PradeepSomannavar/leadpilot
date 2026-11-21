@@ -5,15 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useUpdateConversationTags } from "@/hooks/inbox/useConversationTags";
 
-/**
- * O filtro por marcador do Inbox (`InboxFilters`) e as sugestões do editor da
- * conversa leem `["conversation-tag-vocabulary"]` com `staleTime` de 5 minutos.
- * Gravar uma tag na conversa MUDA esse vocabulário, então quem grava precisa
- * mandar relê-lo. Sem isto, o marcador recém-criado só aparecia no seletor do
- * filtro depois de recarregar a página. É o espelho do lado do contato
- * (`tags-do-contato-vocabulario-releitura.test.tsx`, #852), que já relia.
- */
-
 const patch = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ apiClient: { patch } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));

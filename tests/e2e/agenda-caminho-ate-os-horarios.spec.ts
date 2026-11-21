@@ -3,35 +3,6 @@ import * as path from "node:path";
 
 import { test, expect } from "./helpers/test";
 
-/**
- * DO AVISO ATÉ A JORNADA — o caminho que não existia.
- *
- * ═══ O defeito ═══════════════════════════════════════════════════════════════
- * A Agenda dizia, para quem nunca publicou horários:
- *
- *   "Você ainda não publicou seus horários de atendimento. Sem eles ninguém
- *    consegue marcar — nem você, nem o agente. Configure a sua disponibilidade
- *    e os horários aparecem aqui."
- *
- * E não havia link nenhum. O dono do produto procurou onde configurar, não
- * achou, e concluiu que a tela não existia.
- *
- * ⚠️ A TELA EXISTE. É a aba "Atendimento" de `/app/team`
- * (`AttendantsClient.tsx`), com editor de fuso e janelas semanais, gravando em
- * `attendant_availability.schedule` pela rota `/api/v1/attendants/availability`.
- * O que faltava era o CAMINHO — e, no destino, algo que se anunciasse como
- * "horários": a seção se chamava "Atendentes / status, carga e capacidade".
- *
- * O comentário de `lib/navigation/registry.ts` dizia "a disponibilidade ainda
- * não tem tela" — afirmação de estado VENCIDA, que fez a investigação começar
- * pelo lado errado. Prosa que mente custa mais que código faltando.
- *
- * ═══ Por que a asserção é sobre o DESTINO, e não sobre a palavra ═════════════
- * `tests/e2e/agenda-kit-visual.spec.ts` já cobrava que o aviso dissesse o
- * próximo passo, com `toContainText(/configure|disponibilidade/i)` — e o texto
- * morto passava por ela. Instrução sem caminho é acusação, e uma asserção sobre
- * PALAVRA não distingue as duas.
- */
 const RAIZ = path.resolve(__dirname, "../..");
 
 test.describe.configure({ timeout: 120_000 });
@@ -101,33 +72,6 @@ test("um endereço de aba desconhecido cai na aba padrão, não numa tela vazia"
 });
 
 
-/**
- * O SELO DE PLANTÃO DIZ A VERDADE — os três estados, pela tela.
- *
- * ═══ O defeito que este caso fecha ═══════════════════════════════════════════
- * A coluna Status lia `is_available && !isHeartbeatStale(last_heartbeat_at)`, e
- * as duas metades mentiam. O sinal de vida NUNCA era emitido por ninguém —
- * varredura do repositório inteiro, nenhum emissor —, então o selo virava
- * "Offline" ~15 min depois de qualquer clique e ficava assim para sempre. E a
- * jornada publicada, que é o que de fato decide quem atende, não entrava na
- * conta.
- *
- * Agora o selo é `estaDePlantao`: a MESMA conta do roteador, sem a capacidade.
- *
- * ═══ Por que a montagem é por API e a asserção é pela TELA ═══════════════════
- * O que mudou foi o SELO, e é ele que este caso cobra — pelo texto que a pessoa
- * lê. A jornada é montada pela rota que a própria tela usa (`PATCH
- * /api/v1/attendants/availability/<id>`, o mesmo corpo que o diálogo envia),
- * porque dirigir o editor de janelas é fricção que não prova nada a mais: o
- * diálogo não foi tocado por esta mudança.
- *
- * A chave "Disponível", sim, é clicada — ela é a entrada do estado que o selo lê.
- *
- * ═══ Sem relógio mockado ═════════════════════════════════════════════════════
- * A janela é calculada A PARTIR DE AGORA, no fuso da jornada: uma que CONTÉM
- * este instante e outra que não. Assim o caso é determinístico a qualquer hora
- * do dia, sem `clock.install()` — e exercita o mesmo `Intl` que o produto usa.
- */
 test("o selo de plantão distingue de plantão, fora do horário e desligado", async ({ page }) => {
   const creds = lerCreds();
   await entrar(page, creds);
@@ -183,10 +127,6 @@ test("o selo de plantão distingue de plantão, fora do horário e desligado", a
     "chave ligada e dentro da jornada, e o selo não diz que está de plantão",
   ).toBeVisible({ timeout: 15_000 });
 
-  // ── 3. FORA DO HORÁRIO — a chave continua LIGADA ─────────────────────────
-  // Uma janela de uma hora que não contém agora. É o estado que antes aparecia
-  // como "Offline", igualzinho a quem tinha desligado — e fazia o operador
-  // procurar defeito onde só havia jornada terminada.
   const outra = (hora + 3) % 24;
   const hh = (n: number) => String(n).padStart(2, "0");
   await publicaJornada([{ dow, start: `${hh(outra)}:00`, end: `${hh(outra)}:30` }]);

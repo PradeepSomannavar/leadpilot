@@ -1,18 +1,3 @@
-/**
- * A JANELA DE ENVIO DA AUTOMAÇÃO — o que este arquivo guarda, e por quê.
- *
- * Ele substitui os casos de `throttle.test.ts` que exercitavam
- * `withinSendWindow()` / `nextWindowStart()`, removidas junto com esta mudança.
- * Aqueles casos eram VERDES sobre um defeito: escreviam
- * `new Date("2026-07-17T10:00:00")` — sem `Z`, portanto lido no fuso do
- * processo — contra uma função que também lia `getHours()` no fuso do processo.
- * Dois erros que se cancelavam, e por isso a suíte não tinha como enxergar que
- * a janela de produção era 4h–19h de Brasília num contêiner em UTC.
- *
- * Aqui todo instante é ABSOLUTO (termina em `Z`), e o caso central prova a
- * propriedade que a régua antiga não tinha: o resultado depende do fuso do
- * TENANT, não do relógio de quem roda o código.
- */
 import { describe, it, expect, vi } from "vitest";
 
 import { knobsDoCanal, adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
@@ -33,13 +18,6 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const CANAL = "22222222-2222-4222-8222-222222222222";
 
 describe("a régua é o fuso do TENANT, não o relógio de quem roda", () => {
-  // 09:00Z é 06:00 em São Paulo (UTC-3) e 18:00 em Tóquio (UTC+9). Com a janela
-  // padrão 7h–22h, o MESMO instante tem de dar respostas OPOSTAS.
-  //
-  // É exatamente isto que uma régua lida com `new Date().getHours()` não
-  // consegue produzir: ela daria a mesma resposta para os dois, porque só
-  // conhece um relógio — o do processo. Se alguém ressuscitar aquela régua,
-  // este caso é o que reprova.
   const INSTANTE = new Date("2026-07-17T09:00:00Z");
 
   it("06h em São Paulo → fechada (adia)", async () => {
@@ -64,9 +42,6 @@ describe("a régua é o fuso do TENANT, não o relógio de quem roda", () => {
 });
 
 describe("as duas horas que a régua antiga errava, em Brasília", () => {
-  // 22:30Z = 19:30 em São Paulo. A régua antiga comparava 22 contra o fim da
-  // janela (22) e FECHAVA: o envio das 19h30 ficava represado até as 4h da
-  // manhã. Dentro de 7h–22h no fuso do tenant, ele sai na hora.
   it("19h30 de Brasília envia — antes ficava represado até as 4h", async () => {
     expect(await adiarAteAJanelaAbrir(SEM_LINHA, ORG, CANAL, new Date("2026-07-17T22:30:00Z")))
       .toBeNull();
@@ -78,12 +53,6 @@ describe("as duas horas que a régua antiga errava, em Brasília", () => {
     const quando = await adiarAteAJanelaAbrir(SEM_LINHA, ORG, CANAL, new Date("2026-07-17T08:00:00Z"));
     expect(quando).not.toBeNull();
 
-    // A próxima abertura é 7h de São Paulo do MESMO dia = 10:00Z — mais um
-    // JITTER de até `jitterMaxMs`, que não é ruído e não deve ser cravado:
-    // `proximaAberturaDaJanela` soma `jitterOf(Math.random)` de propósito.
-    // Sem ele, cem automações represadas na madrugada abririam todas às
-    // 07:00:00.000 do mesmo segundo — que é a assinatura de robô que a janela
-    // existe para evitar. Por isso a asserção é de FAIXA, não de igualdade.
     const abertura = Date.parse("2026-07-17T10:00:00.000Z");
     const t = Date.parse(quando as string);
     expect(t).toBeGreaterThanOrEqual(abertura);

@@ -1,9 +1,3 @@
-/**
- * Códigos de recuperação novos desligam o fator pela porta da recuperação
- * (`useRecoveryCode` remove os fatores). Por isso emiti-los exige o código
- * provado NESTA sessão (`aal2`): uma sessão só com a senha, ou de um
- * dispositivo confiável (#3200), recebe `mfa_required` e nada é gravado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ aal: "aal1" as "aal1" | "aal2", escritas: 0 }));

@@ -7,24 +7,6 @@ import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
 import { ConversationTagsEditor } from "@/components/inbox/ConversationTagsEditor";
 import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
 
-/**
- * A sugestão de etiqueta vai para a CAIXA DE DIÁLOGO antes de gravar (#2789).
- *
- * O nome DIGITADO já nasce colorido desde a #2718 (escolhe no gatilho 🎨, clica
- * "+"), mas a sugestão do vocabulário escapava daquele caminho: o chip chamava
- * `add(tag)` direto, com `cor` ainda `null`, e a etiqueta nascia SEM COR sem que
- * a paleta aparecesse. A queixa era "clico e vai direto, sem cor".
- *
- * Três lados, porque um sem os outros não fecha:
- *  - o CLIQUE abre o diálogo e NÃO grava ainda (se já gravasse, a cor não teria
- *    onde entrar);
- *  - CONFIRMAR grava a tag com o tom escolhido, e CANCELAR não grava nada;
- *  - para quem a rota recusaria (`agent`, manager + MFA exigidos) o clique
- *    continua DIRETO — a tela não oferece o que a escrita recusa (#2718).
- *
- * O papel vem de `estado.papel` e não do mock fixo dos testes irmãos porque os
- * dois caminhos (com e sem diálogo) precisam rodar no MESMO arquivo.
- */
 const estado = vi.hoisted(() => ({ papel: "manager" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ activeOrg: { orgId: "org-1", role: estado.papel } }),
@@ -83,9 +65,6 @@ describe("sugestão de etiqueta — caixa de diálogo antes de enviar", () => {
     const sugestao = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
     await userEvent.click(sugestao);
 
-    // O diálogo é o sinal de que o caminho foi desviado — e a gravação fica para
-    // depois da escolha da cor. Sem esta asserção o teste passaria hoje também
-    // só que pelo motivo errado (grava direto e o diálogo nunca aparece).
     expect(dialogo()).toBeTruthy();
     expect(mutate).not.toHaveBeenCalled();
   });
@@ -184,9 +163,6 @@ describe("sugestão de etiqueta — caixa de diálogo antes de enviar", () => {
   });
 
   it("cor que chega DEPOIS de o diálogo abrir não é apagada pelo Sem cor que o gerente viu", async () => {
-    // O diálogo guarda o tom que mostrou ao abrir. Comparar com o mapa ao vivo
-    // faria confirmar o "Sem cor" exibido por omissão apagar da organização uma
-    // cor que o gerente nunca viu.
     let soltarCores: (v: unknown) => void = () => {};
     get.mockImplementation((url: string) =>
       url === "/api/v1/tags/cores"

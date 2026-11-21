@@ -1,24 +1,3 @@
-/**
- * NOME REPETIDO NA TELA DE CRIAR AGENTE (#3952) — a frase no CAMPO, não no toast.
- *
- * ─── O defeito, pela tela ──────────────────────────────────────────────────
- *
- * A tela de criar agente (`/app/ai/agents/new`) não passa pela rota REST: ela
- * chama `createMcpAgentAction`. O `23505` do índice `ai_agents_name_unique`
- * chegava ali como `internal_error` e a única coisa que a pessoa via era
- * `toast.error("Erro: internal_error")` no canto — sem dizer QUAL campo estava
- * errado, e sem dizer que o conserto era trocar o nome.
- *
- * ─── O que este arquivo prende ────────────────────────────────────────────
- *
- * 1. a Action devolve `agent_name_taken` e a FRASE aparece embaixo do campo de
- *    nome (com `aria-describedby` ligado nele e `aria-invalid`), sem reload;
- * 2. nada de toast genérico para esta recusa — o texto é do campo;
- * 3. digitar no nome apaga a frase: ela descreve o nome que o banco recusou, e
- *    esse nome deixou de existir no campo;
- * 4. a frase existe nos três idiomas: `pt-BR` (chave), `es` (dicionário) e `en`
- *    (catálogo `lib/i18n/traducoes/en.json`).
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,10 +36,6 @@ vi.mock("@/app/app/ai/agents/[id]/_actions", () => ({
 import { toast } from "sonner";
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 
-/**
- * Cria o agente pela tela, com o formulário no estado mínimo válido: nome,
- * modelo e chave escolhidos (o prompt já abre com o texto padrão).
- */
 function abrirCriacao() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -94,12 +69,6 @@ function abrirCriacao() {
 /** Preenche nome + modelo e escolhe a chave, na ordem em que a pessoa faria. */
 async function preencherOFormulario(nome: string) {
   fireEvent.change(document.querySelector("#name")!, { target: { value: nome } });
-  // Com o catálogo vazio (ver `RESPOSTAS`), o seletor de modelo abre
-  // como campo livre — o caminho que o próprio componente tem para esse caso.
-  // ⚠️ O campo só vira `input` quando a consulta de modelos assenta e volta
-  // vazia (ver `RESPOSTAS`). Enquanto ela está pendente, `#model` é o
-  // BOTÃO do combobox — e `fireEvent.change` num botão não muda estado nenhum.
-  // Esperar o campo é parte de preencher a tela como uma pessoa preenche.
   const modelo = await waitFor(() => {
     const el = document.querySelector("#model");
     if (!el || el.tagName !== "INPUT") throw new Error("o campo de modelo ainda é o combobox");
@@ -117,24 +86,6 @@ async function criar() {
   await waitFor(() => expect(acoes.criar).toHaveBeenCalled());
 }
 
-/**
- * A rede da tela, respondida aqui — e não deixada ao jsdom.
- *
- * Sem isto, as três consultas que a tela dispara no mount (modelos, tools e
- * fluxos de follow-up) iam ao `fetch` real com URL relativa, falhavam, e o
- * `apiClient` as RETENTAVA com backoff e jitter aleatório (~200 ms + ~400 ms)
- * antes de `useFollowupFlows` avisar com `toast.error`. Esse toast nascia
- * ~600 ms depois do mount, numa hora sorteada — antes ou depois do clique,
- * conforme o quanto o preenchimento demorou. O teste reprovava ~2 em 10
- * rodadas medindo o relógio, não a recusa do nome.
- *
- * Respondida com listas vazias, a tela não tem falha de rede nenhuma para
- * avisar, e o seletor de modelo abre como campo livre (lista vazia).
- * URL fora destas três reprova alto no afterEach: consulta nova na tela entra
- * aqui de propósito, não por acaso. Ela é anotada e respondida com 404 em vez
- * de lançar — um throw no fetch vira "erro de rede" no apiClient, que repete
- * com espera sorteada e engole a mensagem, trazendo de volta a corrida.
- */
 const RESPOSTAS: Record<string, unknown> = {
   "/api/v1/ai/providers/anthropic/models": { data: { models: [] } },
   "/api/v1/mcp/tools": { data: { tools: [] } },

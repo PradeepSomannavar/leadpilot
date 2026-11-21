@@ -1,11 +1,3 @@
-/**
- * GET /api/v1/ai/runs — o filtro por provedor existe de verdade, e o Jev chega
- * à tela com nome de gente.
- *
- * O cabeçalho da rota prometia filtrar por provedor desde o primeiro dia, e o
- * `?provider=` era descartado: a lista voltava inteira, sem erro. O link "Ver as
- * decisões do Jev" do cartão depende deste filtro.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -120,14 +112,6 @@ describe("GET /api/v1/ai/runs", () => {
       "fornecedor-que-saiu",
     ]);
   });
-
-  /**
-   * A chamada do Jev que pergunta os pedidos do cliente não é ponto do registro
-   * (não há modelo para escolher ali): sem o nome dela, a tela mostraria
-   * `jev_pedidos`. A falha que pede ação dela não afirma consequência — nada no
-   * atendimento dependia do Jev. E o "por quê" é dela: os textos de origem do
-   * Jev falam de decidir, de comparar e da "IA de sempre", e aqui nenhum vale.
-   */
 
   it("a conferência de campo do negócio (#2234) chega com nome de gente e o porquê dela, no sucesso e na falha", async () => {
     linhas = [
@@ -261,13 +245,6 @@ describe("GET /api/v1/ai/runs", () => {
     expect(corpo.data.resumo.erros).toBe(1);
   });
 
-  /**
-   * A resposta ao follow-up (onda 4): as duas linhas que `lib/ai/decisao/followup.ts`
-   * grava — a medida e a falha que pede ação — com o nome do ponto, sem afirmar
-   * que o Jev decidiu nem a consequência de o follow-up travar (a saída foi a
-   * da IA de sempre). É a leitura que `tests/invariants/jev-followup-no-turno.test.ts`
-   * confere no banco.
-   */
   it("a linha do Jev na resposta ao follow-up diz o nome do ponto, que ele só observou, e a falha dele não trava o follow-up", async () => {
     const doFollowup = { purpose: "followup_classify", provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev_observacao" };
     linhas = [

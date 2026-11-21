@@ -1,27 +1,3 @@
-/**
- * O CASO QUE FECHA MARCA UM PRÓXIMO PASSO NA DEMANDA QUE ELE ABRIU (#2035 · Parte 2).
- *
- * A IA abre um caso de escalação por handoff; esse caso abre uma demanda
- * (`origem='handoff'`, `agent_case_id` preenchido, `estado='em_atendimento'`).
- * Quando o caso chega a `resolved`/`cancelled`, a demanda ligada ficava ABERTA
- * e SEM PRÓXIMO PASSO para sempre: presa na seção "demanda aberta sem próximo
- * passo" do Radar, sem ninguém ter por onde agir.
- *
- * O conserto NÃO fecha a demanda — fechar seria decisão de produto e a doutrina
- * é contrária (`docs/doctrine/sistema-vivo/05-unidade-de-demanda.md:77`; a 0222
- * removeu até o fecho automático por conversa). O gatilho faz o MESMO gesto que
- * `fn_service_status` faz quando a conversa vai a estado terminal: preenche o
- * próximo passo e deixa o desfecho para uma pessoa.
- *
- * É SQL sem harness local (não há Postgres no `vitest run`), então o contrato é
- * PINADO pela leitura do fonte — o mesmo padrão de
- * `tests/unit/aviso-event-dead-concorrente-abre-uma-vez.test.ts`. Se alguém
- * apagar a migration, tirar `'cancelled'` do `WHEN`, voltar a gravar
- * `estado`/`desfecho`/`fechada_em` ou soltar uma das guardas, um caso abaixo
- * fica VERMELHO na hora.
- *
- *   pnpm exec vitest run tests/unit/demanda-marca-proximo-passo-com-o-caso.test.ts
- */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -75,9 +51,6 @@ describe("a demanda do caso encerrado ganha próximo passo (fix 0505 · #2035)",
 
   it("se descreve SÓ no `-- manifest:` do próprio .sql (doutrina 02/10/2026)", () => {
     expect(migration?.sql ?? "").toMatch(/^-- manifest: .{40,}/m);
-    // Descrita nos DOIS lugares é erro do gate `manifest-x-migrations.test.ts`:
-    // a linha na tabela do MANIFEST.md conflitava entre PRs e o GitHub ignora o
-    // `merge=union`, deixando todo PR com migration CONFLICTING.
     expect(MANIFEST).not.toContain("0505_demanda_marca_proximo_passo_com_o_caso");
   });
 
@@ -94,9 +67,6 @@ describe("a demanda do caso encerrado ganha próximo passo (fix 0505 · #2035)",
     it("dispara APÓS a virada de status, quando o caso chega a resolved|cancelled", () => {
       const fn = migration?.sql ?? "";
       expect(fn).toMatch(/after update of status on public\.agent_cases/);
-      // O `WHEN` é a régua do bug: sem `'cancelled'` aqui, o caso cancelado não
-      // marca nada — a parte 2 da issue #2035 volta. Sabotagem: trocar
-      // `cancelled` por outro valor derruba este caso.
       expect(fn).toMatch(
         /old\.status is distinct from new\.status\s+and new\.status in \('resolved','cancelled'\)/,
       );
@@ -104,9 +74,6 @@ describe("a demanda do caso encerrado ganha próximo passo (fix 0505 · #2035)",
     });
 
     it("NÃO mexe no caso que é apenas escalado (problema segue em trabalho)", () => {
-      // A semântica de `escalated` (0136) mantém a demanda em atendimento; o
-      // WHEN restringe o gatilho a resolved/cancelled. Sabotagem: pôr
-      // `escalated` na cláusula `in` derruba este caso.
       const quando = /when \([^)]*new\.status in \(([^)]*)\)/i.exec(migration?.sql ?? "");
       expect(quando).not.toBeNull();
       expect(quando![1]).not.toContain("escalated");
@@ -125,10 +92,6 @@ describe("a demanda do caso encerrado ganha próximo passo (fix 0505 · #2035)",
     });
 
     it("NÃO decide o desfecho: estado, desfecho e fechada_em ficam intocados", () => {
-      // A doutrina (05-unidade-de-demanda:77) proíbe o sistema ser o único a
-      // decidir que a demanda acabou; a 0222 já tinha derrubado o fecho
-      // automático por conversa. Sabotagem: pôr `estado = ...` ou
-      // `fechada_em = clock_timestamp()` de volta derruba este caso.
       const up = trechoDoUpdate(migration?.sql ?? "");
       expect(up).not.toMatch(/\bestado\s*=/);
       expect(up).not.toMatch(/\bdesfecho\s*=/);
@@ -137,10 +100,6 @@ describe("a demanda do caso encerrado ganha próximo passo (fix 0505 · #2035)",
     });
 
     it("só escreve onde ainda não há passo e a demanda segue aberta (idempotente)", () => {
-      // Sem `proximo_passo is null` o update reescreveria o passo que alguém já
-      // marcou E dispararia o bump de `revision` do `trg_demanda_revision` à toa;
-      // sem `fechada_em is null` ele reabriria passo de demanda já encerrada.
-      // Sabotagem: tirar QUALQUER das duas guardas derruba este caso.
       const up = trechoDoUpdate(migration?.sql ?? "");
       expect(up).toMatch(/proximo_passo\s+is null/);
       expect(up).toMatch(/fechada_em\s+is null/);

@@ -1,14 +1,4 @@
 // @vitest-environment node
-/**
- * O par VAPID que o kit gera (`gerar_par_vapid`, em hostgator-setup-kit/_common.sh)
- * é aceito pela MESMA biblioteca que envia o push em produção
- * (`lib/notifications/web_push.ts`), e a pública é de fato a da privada.
- *
- * O teste de shell confere o formato byte a byte; este confere o consumidor. Um
- * par com o formato certo e as metades trocadas, ou de outra curva, passaria no
- * shell e só falharia no primeiro envio, numa VPS, em silêncio. Rodando no job
- * `verify` do CI, ele também mede o openssl do Ubuntu do runner.
- */
 import { execFileSync } from "node:child_process";
 import { createECDH } from "node:crypto";
 import path from "node:path";

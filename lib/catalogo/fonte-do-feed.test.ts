@@ -2,11 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { fonteDoFeedNaTela, urlMascarada } from "@/lib/catalogo/fonte-do-feed";
 
-/**
- * A URL DO FEED pode levar o token do sistema da revenda. Inteira só para quem
- * pode editar (`manager`+); abaixo disso a tela recebe só o host — e é o
- * SERVIDOR que mascara, então o token nem chega ao navegador de quem atende.
- */
 const LINHA = {
   url: "https://usuario:senha@loja.com.br:8443/api/estoque.json?token=SEGREDO123",
   formato: "json",

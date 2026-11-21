@@ -8,26 +8,6 @@ import {
   CONFERENCIA_DE_ENTRADA,
 } from "@/lib/ai/guardrails/lista-de-conferencia";
 
-/**
- * O painel do terceiro papel (spec 16 §3.3 e §6).
- *
- * O que estes casos guardam é POLÍTICA, não layout. O painel existe porque a
- * cadeia de conferências rodava e o dono do negócio não sabia — e a decisão de
- * produto que o acompanha é que quase nada ali é escolha dele. Um interruptor que
- * queima o número do cliente não é preferência; **oferecer** o controle já ensina
- * que é opcional.
- *
- * A divisão de trabalho com o teste irmão importa:
- * `seguranca-lista-casa-com-a-cadeia` guarda a LISTA (o que a tela mostra é o que
- * o motor roda); este guarda a POLÍTICA (o que a tela oferece como escolha).
- * Sabotagens diferentes acendem luzes diferentes, e é isso que mostra que os dois
- * medem coisas distintas em vez de um pegar carona no outro.
- */
-/**
- * O painel lê as duas camadas configuráveis por organização; sem o provider de
- * query ele estoura. O `apiClient` é dublado para o teste medir a TELA, não a
- * rede.
- */
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
     get: vi.fn(async () => ({
@@ -56,18 +36,6 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
   it("renderiza TODOS os itens da lista, na ordem — nenhum fica pelo caminho", () => {
     renderPainel();
 
-    // ⚠️ ESTE CASO NÃO GUARDA A CADEIA, e o nome anterior dizia que sim.
-    // Descoberto por sabotagem: removi uma conferência da lista pura e este caso
-    // seguiu VERDE, porque ele renderiza A PARTIR da lista e compara COM a lista
-    // — auto-referente. O que ele guarda de verdade é o componente: um `.slice()`,
-    // um filtro ou um `key` duplicado que perdesse item no caminho reprova aqui.
-    // Quem amarra a lista à cadeia que roda é
-    // `seguranca-lista-casa-com-a-cadeia.test.ts`, e essa separação é de propósito
-    // (componente não importa `pg`).
-    //
-    // A ordem é informação: a primeira que barra interrompe as seguintes. Ler o
-    // DOM na ordem em que ele foi montado é o que prova isso — comparar conjuntos
-    // passaria com a lista embaralhada.
     const itens = screen.getAllByTestId(/^item-conferencia-/);
     const nomes = itens.map((el) => el.getAttribute("data-testid")?.replace("item-conferencia-", ""));
     expect(nomes).toEqual([
@@ -77,28 +45,6 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
   });
 
   it("EXATAMENTE dois interruptores — um por camada que custa dinheiro", async () => {
-    // ⚠️ ESTE CASO JÁ AFIRMOU O CONTRÁRIO, e a mudança é deliberada. Enquanto o
-    // motor lia só o `.env`, a asserção certa era ZERO interruptores: um controle
-    // que a tela grava e o código ignora é pior que controle nenhum. Depois que a
-    // migration 0142 criou a escolha por organização e os TRÊS pontos de consumo
-    // passaram a lê-la, o interruptor deixou de ser decorativo e passou a ser
-    // devido. A ordem foi essa de propósito.
-    //
-    // Nove continuam sem controle: desligar o que respeita quem pediu para parar,
-    // ou o que impede o número do cliente de ser bloqueado, não é preferência.
-    // ⚠️ A CONTAGEM É DAS CONFERÊNCIAS, e não de todo `role="switch"` da tela.
-    // O painel passou a abrir com o cartão de ajustes de estilo (#378, PR
-    // #1139), que tem interruptor próprio — e ele NÃO é camada que custa
-    // dinheiro: é troca determinística de pontuação, sem chamada de modelo.
-    // Contar a tela inteira faria esta guarda reprovar por um interruptor que
-    // a regra dela nunca quis cobrir; afrouxar o número para três faria o
-    // contrário, deixando entrar uma camada paga nova sem ninguém olhar.
-    //
-    // A contagem de camadas PAGAS continua dois, e é ela que guarda a regra acima. A
-    // afirmação clínica é o terceiro interruptor de conferência, mas não é paga — é
-    // escolha porque só serve a saúde —, e por isso é contada à parte: assim uma camada
-    // paga nova ainda reprova aqui. A restrição comercial (#2877) é o quarto, também
-    // sem custo: é escolha porque só o negócio sabe se a IA pode falar de preço.
     const { container } = renderPainel();
     await waitFor(() =>
       expect(
@@ -125,10 +71,6 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
   });
 
   it("o interruptor reflete o que VALE hoje, não o que a organização digitou", async () => {
-    // São três estados. `promessa_semantica` sem escolha e ligada no servidor tem
-    // de aparecer LIGADA — mostrar desligado porque "a organização não escolheu"
-    // faria a pessoa ligar algo que já estava ligado e concluir que estava
-    // desligado esse tempo todo.
     renderPainel();
     await waitFor(() => {
       expect(screen.getByTestId("conferencia-semantic_promise-liga")).toHaveAttribute(
@@ -196,12 +138,6 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
   });
 
   it("as configuráveis dizem o CUSTO — é o que torna a escolha uma escolha", () => {
-    // O custo é a única razão pela qual estas duas são configuráveis e as outras
-    // dez não. Sem o número na tela, o interruptor vira preferência estética.
-    //
-    // A frase de ONDE a decisão vem tem caso próprio abaixo: ela depende do
-    // estado carregado, e misturar as duas fazia esta asserção medir o texto de
-    // "carregando…".
     renderPainel();
 
     for (const c of [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA]) {
@@ -225,10 +161,6 @@ describe("painel de segurança — o que se confere antes de enviar", () => {
   });
 
   it("a tela não fala a NOSSA língua", () => {
-    // O mesmo defeito que a spec 16 existe para matar, um nível acima: se o
-    // vocabulário interno vaza para quem CONFIGURA, ele vaza de novo para quem é
-    // atendido. E seria irônico aqui, no painel da conferência que barra
-    // justamente isso.
     const { container } = renderPainel();
     const texto = (container.textContent ?? "").toLowerCase();
     for (const jargao of ["gate", "before_send", "payload", "guardrail", "veto", "_id"]) {

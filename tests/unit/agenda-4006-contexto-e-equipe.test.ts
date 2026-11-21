@@ -1,15 +1,3 @@
-/**
- * #4006 — O QUE ENTRA NO BLOCO DO NEGÓCIO E QUEM PODE SER CONVIDADO.
- *
- * O outro arquivo (`agenda-4006-convidados-no-evento`) prova o RED/GREEN do
- * evento. Este prova as réguas que decidem o CONTEÚDO e a LISTA, que são as que
- * erram em silêncio:
- *
- *   · pessoa de OUTRA organização não vira convidada (a recusa é explícita);
- *   · e-mail inválido/vazio não vai para o Google (evento recusado inteiro);
- *   · compromisso sem negócio vinculado não inventa contexto;
- *   · contato anonimizado (LGPD) não leva nome nem telefone ao convite.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -44,12 +32,6 @@ const U_TIRADO = "a0000006-0000-4000-8000-000000000000";
 
 type Filtros = { eq: Record<string, unknown>; in: Record<string, unknown[]> };
 
-/**
- * Um Supabase de mentira com a única coisa que os leitores usam: `from(t).select()`
- * encadeado e thenable. Os filtros são APLICADOS de verdade (eq e in), porque um
- * duble que devolve tudo passaria mesmo com a query errada — e a query errada
- * aqui é cross-tenant.
- */
 function dbFalso(
   dados: Record<string, unknown[] | ((f: Filtros) => unknown[])>,
   usuarios: Record<string, { email: string | null; nome?: string | null }> = {},

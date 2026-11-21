@@ -13,21 +13,9 @@ import {
 } from "@/lib/agent-engine/agent/inbound-turn";
 import { buildHandoffSummary } from "@/lib/agent-engine/agent/human-handoff";
 
-/**
- * O contrato da fronteira FALAR/OPERAR (spec 16 §5).
- *
- * O que estes testes guardam é COMPORTAMENTO, não texto: a distinção entre "não
- * declarou" e "declarou que não havia nada", o fato de a declaração chegar ao
- * humano no handoff, e a ausência de vocabulário de sistema na instrução que o
- * Conversador lê. Trocar a redação da instrução não deve vermelhar nada aqui —
- * mas apagar a distinção de estado, sim.
- */
 describe("declaração do turno — o contrato", () => {
   describe("ausente ≠ vazia (a distinção que justifica o campo)", () => {
     it("checkpoint SEM declaração deixa o campo undefined — não inventa um objeto vazio", () => {
-      // Um `.default({})` aqui faria "o modelo esqueceu de declarar" virar
-      // "o modelo avaliou e não havia nada" — dois turnos diferentes com o
-      // mesmo registro, e o esquecimento sumiria da vista.
       const c = parseCheckpointText(
         '{"commitments":[],"objections":[],"next_action":null,"rolling_summary":"oi"}',
       );
@@ -94,9 +82,6 @@ describe("declaração do turno — o contrato", () => {
     });
 
     it("não carrega vocabulário de sistema — é o defeito que a spec 16 existe para matar", () => {
-      // Guarda a PROPRIEDADE (nenhum termo interno no texto que quem fala lê),
-      // não a redação. A lista cobre as três portas medidas: nome de tabela,
-      // nome de ferramenta e termo de arquitetura.
       const proibidos = [
         "crm_",
         "lead_state",

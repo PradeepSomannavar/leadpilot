@@ -6,25 +6,6 @@ import { describe, expect, it } from "vitest";
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
 import { contactListQuerySchema } from "@/lib/schemas/contacts";
 
-/**
- * LISTA DE CONTATOS EXCLUI PESSOAL POR PADRÃO + FILTRO "PESSOAIS"
- * (spec 21, etapa 13).
- *
- * `listContactsHandler` exclui pessoais por padrão; `?pessoais=true` lista SÓ
- * pessoais (a tela do filtro e o desmarcar). O MCP search herda o padrão, sem
- * parâmetro novo na ferramenta.
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Default invertido (`.eq("is_personal", true)` sempre): a lista de Contatos
- *   esvazia para todo mundo — o caso "padrão exclui" cai.
- * - Tirar o filtro: pessoal aparece na lista e o mesmo caso cai.
- * - `z.coerce.boolean()` no schema: `?pessoais=false` vira `true` (toda string
- *   não-vazia é truthy) — o caso do schema cai.
- * Linha para reverter: `app/api/v1/contacts/_handler.ts`,
- * `lib/schemas/contacts.ts`, `app/api/v1/contacts/route.ts`,
- * `hooks/contacts/useContactList.ts`.
- */
-
 const RAIZ = process.cwd();
 const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
 const semComentarios = (src: string) =>
@@ -63,10 +44,6 @@ function contato(id: string, pessoal: boolean) {
   };
 }
 
-/**
- * Fake que HONRA os filtros `.eq()` (não só registra): sem isso, o teste
- * provaria a chamada, não o comportamento — e o default invertido passaria.
- */
 function banco() {
   const linhas = [contato("ct-pessoal", true), contato("ct-livre", false)];
   return {

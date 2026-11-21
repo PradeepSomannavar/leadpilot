@@ -1,33 +1,3 @@
-/**
- * O ALARME AO ENCARREGADO FALA A LÍNGUA DE QUEM RECEBE, E O RODAPÉ DE FORA DO
- * BRASIL MUDA DE FIGURA QUANDO O MÊS LEGAL VENCE (issue #2347, itens 1 e 2).
- *
- * ─── Item 2: o ramo era por PAÍS, e o `lang` estava escrito em duro ─────────
- *
- * O `<html lang>` era o literal `pt-BR` e os rótulos saíam de `noBrasil`: uma
- * organização de Portugal — que fala português, mas não é o Brasil — recebia
- * `lang="pt-BR"`, e o "Acesse:" do texto sairia igual num país que não fale
- * português. Agora quem manda é a LÍNGUA do país (`PerfilDoPais.idioma`), e o
- * país continua decidindo só a LEI: as duas coisas são ortogonais.
- *
- * A prova usa um país SINTÉTICO que fala espanhol. Nenhum país do seletor fala
- * outra língua hoje, e é exatamente esse o caso que a issue manda cobrir — o
- * mecanismo tem de estar pronto ANTES de o país entrar, não depois. O perfil
- * dele é o de Portugal clonado (mesma lei revisada, RGPD), porque o que este
- * teste isola é a língua.
- *
- * ─── Item 1: 40 dias depois, o rodapé ainda prometia um prazo legal à frente ─
- *
- * O watcher reenvia o alarme todo dia enquanto o pedido não fecha. Passado o mês
- * do art. 12.º, n.º 3, dizer que o prazo interno é "mais curto que o prazo
- * legal" faz o encarregado concluir que ainda há folga — quando o prazo legal
- * também venceu. O rodapé passa a afirmar o vencimento, e o caso ANTES do mês
- * continua palavra por palavra como era.
- *
- * O Brasil não é testado aqui: `lgpd-texto-segue-o-pais` compara o alarme
- * brasileiro byte a byte com a fixture do que ele produzia antes do doc 88, e
- * é esse teste que guarda o "não mexeu".
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const enviados = vi.hoisted(() => [] as Array<{ subject: string; html: string; text: string }>);
@@ -61,11 +31,6 @@ const MARCA = {
   origens: { nome: "banco", cor: "banco" },
 } as const;
 
-/**
- * País SINTÉTICO que fala espanhol: não existe país oferecido que não fale
- * português, e é o caso que a issue manda cobrir. Clona Portugal (mesma lei
- * revisada) para isolar a LÍNGUA — o que este teste prova é o idioma, não a lei.
- */
 const SULISTAO: PerfilDoPais = {
   ...perfilDoPais("PT"),
   codigo: "SL",
@@ -158,17 +123,6 @@ describe("item 1 — o rodapé depois do mês legal vencido", () => {
     expect(depois.text).toContain(VENCEU);
   });
 
-  /**
-   * O PRAZO EM MESES ACABA NO FIM DO DIA, NÃO NA HORA DO RECEBIMENTO.
-   *
-   * O Regulamento (CEE) n.º 1182/71 conta prazo em meses até o FIM do dia que
-   * corresponde ao dia do evento inicial: pedido recebido em 20/08 às 12h tem o
-   * mês do art. 12.º, n.º 3 até o fim de 20/09 — não até as 12h de 20/09. A
-   * versão anterior somava um mês ao INSTANTE (`setUTCMonth` na mesma hora) e o
-   * alarme anunciava vencimento legal com o dia legal ainda correndo, na mesma
-   * tela em que `due_at` era lido como dia civil que vale até o fim do dia.
-   * Duas réguas para o mesmo prazo.
-   */
   it("o mês legal vale até o FIM do dia correspondente, não até a hora do recebimento", async () => {
     const recebido = "2026-08-20T12:00:00.000Z";
 
@@ -251,12 +205,6 @@ describe("item 2 — o alarme é por IDIOMA do destinatário, não por país", (
   });
 });
 
-/**
- * O nome da organização é texto de quem cadastrou. Como string de substituição
- * do `replace`, `$$`, `$&` e `$'` são PADRÕES, não caracteres: o Brasil saía
- * "Ca$h Store" e "Loja {org} Cia". E `{limiar}` no nome era trocado pelo limiar
- * quando o nome entrava antes dele. O nome tem de chegar verbatim.
- */
 describe("o nome da organização chega verbatim, com `$` e chaves", () => {
   const html = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");

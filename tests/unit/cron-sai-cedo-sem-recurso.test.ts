@@ -1,23 +1,3 @@
-/**
- * CADA ROTA DE MINUTO SAI CEDO QUANDO O RECURSO ESTÁ DESLIGADO (#3694) — e
- * volta a rodar assim que ele liga.
- *
- * Um caso por rota, dois lados cada:
- *
- *   desligado → ZERO consulta ao PostgREST (é o defeito da issue: seis
- *               consultas por minuto, todas vazias);
- *   ligado    → a rodada de verdade roda (o gate não pode calar quem tem
- *               trabalho — esse é o erro que seria pior que a consulta vazia).
- *
- * O portão é o REAL (`lib/cron/piso-ocioso.ts`), semeado com `semearRetrato` —
- * mock de módulo vaza entre arquivos da suíte. O que se mede é a decisão da
- * ROTA; o relógio, o cache e a invalidação estão em `lib/cron/piso-ocioso.test.ts`.
- *
- * `campaign-worker` e `historico-import` NÃO estão aqui: os dois ficaram com o
- * piso ocioso do #3731, que já cobria esses recursos quando este ramo foi
- * mesclado com a main. Quem mede essas duas rotas é
- * `tests/unit/piso-ocioso-dos-crons.test.ts`.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

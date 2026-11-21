@@ -114,10 +114,6 @@ describe("acao — um comentário por PR, editado, nunca repetido", () => {
 });
 
 describe("juntaPaginas — o bug que matou a primeira versão no 16º PR", () => {
-  // `gh api --paginate` com `--jq` de ARRAY emite UM ARRAY POR PÁGINA. Medido no
-  // #677 (112 comentários, 2 páginas): JSON.parse lança "Unexpected
-  // non-whitespace character after JSON at position 1". Sem try/catch por PR,
-  // isso derrubava a rodada ANTES de chegar nos PRs que motivaram o trabalho.
   it("uma página só continua funcionando", () => {
     expect(juntaPaginas<{ id: number }>('[{"id":1},{"id":2}]')).toEqual([{ id: 1 }, { id: 2 }]);
   });

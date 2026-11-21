@@ -1,32 +1,3 @@
-/**
- * O TRADUTOR DO RETORNO DO GOOGLE — e o silêncio que ele existe para acabar.
- *
- * Todo desfecho do OAuth do Google (o sucesso e as dez falhas) termina com um
- * redirect para `/app/agenda?erro=<código>` ou `?ok=agenda_conectada`. Os
- * sítios de escrita se medem assim:
- *
- *     grep -rn 'voltar("erro=\|voltarComErro("' app/api/v1/agenda/google/
- *
- * `AvisoDaConexaoGoogle` é o único leitor desse contrato no repositório, e até
- * este arquivo tinha **zero** testes:
- *
- *     grep -rln "AvisoDaConexaoGoogle\|aviso-conexao-google" tests/   # zero
- *
- * O defeito que a cerca fecha é o da metade escrita: se o mapa `DESFECHOS`
- * perder uma chave, ganhar uma frase em jargão, ou parar de desenhar a faixa,
- * a pessoa clica em "conectar", alguma coisa falha, o navegador volta para a
- * Agenda — e a tela desenha a grade de sempre, sem uma palavra. Ela conclui
- * que o clique não fez nada e tenta outra vez, no mesmo caminho quebrado.
- * Nada no produto reprova esse silêncio, porque ele é a AUSÊNCIA de um
- * elemento: não quebra build, não quebra tipo, não quebra rota.
- *
- * Por isso as três propriedades cobradas aqui são de PRODUTO, não de forma:
- * todo desfecho fala; toda faixa que fica diz o próximo passo; nenhuma frase
- * culpa quem está usando nem despeja identificador de máquina na tela de quem
- * não programa.
- *
- * Roda com: npx vitest run tests/unit/agenda-aviso-da-conexao.test.tsx
- */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -87,9 +58,6 @@ function avisouPorToast(): boolean {
 
 describe("aviso da conexão do Google — a sonda enxerga", () => {
   it("um código conhecido desenha faixa com texto de verdade", () => {
-    // CONTROLE DE VACUIDADE. Sem este caso, toda asserção de ausência abaixo
-    // ficaria verde também com o componente devolvendo `null` sempre — zero
-    // achados seria indistinguível de instrumento morto.
     abrirAgendaCom("erro=permissao_incompleta");
     const faixa = screen.getByTestId("aviso-conexao-google");
     expect(
@@ -140,10 +108,6 @@ describe("aviso da conexão do Google — todo desfecho fala", () => {
                 `passageiro: a pessoa vê a tela de sempre e conclui que o clique ` +
                 `em conectar não fez nada`,
             ).toBe(true),
-          // O aviso passageiro chega por `import()` dinâmico. O padrão de 1s do
-          // `waitFor` cronometra a lentidão da máquina como se fosse asserção:
-          // medido aqui, este arquivo já levou 49s num caso sob máquina
-          // carregada. Silêncio de verdade continua reprovando, 5s depois.
           { timeout: 5_000 },
         );
       }
@@ -174,10 +138,6 @@ describe("aviso da conexão do Google — todo desfecho fala", () => {
 });
 
 describe("aviso da conexão do Google — a frase é para quem não programa", () => {
-  // A lista abaixo é dos termos que JÁ apareceram em telas desta casa (o
-  // precedente da Nuvemshop diz "code ausente", "access token", "Verifique
-  // NUVEMSHOP_OAUTH_ENCRYPTION_KEY"). Ela prova a ausência DESSES termos, não a
-  // ausência de toda acusação possível — julgar tom não se automatiza.
   const VOCABULARIO_QUE_CULPA = [
     /\bvocê (errou|falhou|esqueceu|não deveria)/i,
     /\bculpa\b/i,
@@ -192,9 +152,6 @@ describe("aviso da conexão do Google — a frase é para quem não programa", (
     expect(faixas.length, "varredura vazia: nada foi inspecionado").toBeGreaterThan(0);
 
     for (const [codigo, faixa] of faixas) {
-      // Um único padrão pega os dois vazamentos possíveis, porque os dois têm a
-      // mesma forma: `GOOGLE_CALENDAR_CLIENT_ID` (nome de variável de ambiente)
-      // e `retorno_nao_verificavel` (o código cru da query).
       expect(
         faixa.texto,
         `«${codigo}» mostra nome de variável ou o código cru para o dono da ` +
@@ -234,14 +191,6 @@ describe("aviso da conexão do Google — cada desfecho no seu formato", () => {
   });
 
   it("um `ok` que a tela não conhece continua sendo sucesso, nunca erro", async () => {
-    // O ramo `ok ? agenda_conectada : DESCONHECIDO`. Cair no genérico de falha
-    // diria "não consegui conectar" para quem acabou de conectar.
-    //
-    // A asserção é sobre o TEXTO, não sobre o canal: medido aqui, este caminho
-    // usa `toast(...)` neutro em vez de `toast.success(...)`, porque o efeito
-    // decide pelo valor cru da query (`chave === "agenda_conectada"`) e não pelo
-    // desfecho que `lerDesfecho` já resolveu. Está reportado; prender o canal
-    // aqui congelaria a discrepância como se fosse o contrato.
     abrirAgendaCom("ok=1");
     expect(
       screen.queryByTestId("aviso-conexao-google"),
@@ -301,9 +250,6 @@ describe("aviso da conexão do Google — cada desfecho no seu formato", () => {
 });
 
 describe("aviso da conexão do Google — código que a tela não conhece", () => {
-  // `segredo_indisponivel` é escrito HOJE por
-  // app/api/v1/agenda/google/connect/route.ts e não está em `DESFECHOS`; serve
-  // aqui como fixture real do caminho de fallback.
   const DESCONHECIDO = "segredo_indisponivel";
 
   it("não desenha caixa vazia nem mostra o código cru", () => {
@@ -346,12 +292,6 @@ describe("aviso da conexão do Google — a URL não repete o aviso", () => {
   });
 
   it("...e a faixa NÃO some quando a URL é limpa", () => {
-    // O que o `useState` inicializador protege — e que só se mede encenando o
-    // que o `router.replace` faz DE VERDADE: a query some e o Next re-renderiza.
-    // O dublê de `replace` é só um espião; quem apaga o parâmetro aqui são as
-    // duas linhas abaixo. Sem elas, uma faixa derivada da query a cada render
-    // passa neste caso e some na tela da pessoa — medido: com a faixa derivada
-    // dos params, os 19 casos ficavam verdes.
     const { rerender } = abrirAgendaCom("erro=retorno_incompleto");
     expect(screen.getByTestId("aviso-conexao-google")).toBeTruthy();
 
@@ -378,17 +318,6 @@ describe("aviso da conexão do Google — a URL não repete o aviso", () => {
 });
 
 describe("aviso da conexão do Google — o contrato com quem ESCREVE o código", () => {
-  /**
-   * As rotas de OAuth e esta tela são as duas pontas de um contrato de texto.
-   * Nada no compilador liga uma à outra: acrescentar `erro=x` numa rota e
-   * esquecer a frase aqui compila, passa no lint e chega ao cliente como o
-   * genérico — que manda "tentar de novo" mesmo quando tentar de novo não pode
-   * dar certo.
-   *
-   * A dívida abaixo está CONGELADA de propósito: os dois códigos já existem nas
-   * rotas hoje e não foram consertados nesta cerca (estão reportados). O gate
-   * não nasce vermelho, e qualquer código NOVO reprova.
-   */
   const ROTAS = [
     "app/api/v1/agenda/google/callback/route.ts",
     "app/api/v1/agenda/google/connect/route.ts",
@@ -399,10 +328,6 @@ describe("aviso da conexão do Google — o contrato com quem ESCREVE o código"
     const achados = new Set<string>();
     for (const rota of ROTAS) {
       const fonte = readFileSync(resolve(process.cwd(), rota), "utf-8");
-      // #4107: a rota passou a carimbar o X-Request-Id e as saídas ganharam o
-      // segundo argumento — `voltar("erro=x", req)`. A varredura segue a FORMA
-      // atual (aceita o argumento opcional) para continuar enxergando os códigos;
-      // o controle de vacuidade abaixo é quem garante que ela não ficou cega.
       for (const [, codigo] of fonte.matchAll(/voltar\("erro=([a-z_]+)"(?:,\s*[A-Za-z_$]+)?\)/g)) achados.add(codigo!);
       for (const [, codigo] of fonte.matchAll(/voltarComErro\("([a-z_]+)"(?:,\s*[A-Za-z_$]+)?\)/g)) achados.add(codigo!);
     }
@@ -410,9 +335,6 @@ describe("aviso da conexão do Google — o contrato com quem ESCREVE o código"
   }
 
   it("a varredura das rotas enxerga os códigos escritos lá", () => {
-    // CONTROLE DE VACUIDADE do gate abaixo: se as rotas mudarem a FORMA de
-    // escrever o redirect, a varredura devolve vazio e o gate ficaria verde sem
-    // ter lido uma linha.
     const escritos = codigosEscritosPelasRotas();
     expect(escritos).toContain("permissao_incompleta");
     expect(escritos).toContain("google_nao_configurado");

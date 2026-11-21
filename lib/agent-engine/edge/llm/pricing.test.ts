@@ -5,24 +5,6 @@ import { describe, it, expect } from "vitest";
 
 import { costCents, precoDoModelo, type TokenUsage } from "./pricing";
 
-/**
- * O defeito de origem, medido numa VPS real: o agente atende em
- * `claude-sonnet-5` (o padrão do catálogo desde a migration 0101) e a tabela de
- * preços parou na geração 4. Resultado: `cost_cents` NULL em toda chamada, tela
- * Uso e orçamento em zero e teto mensal que nunca dispara — porque o budget soma
- * `coalesce(cost_cents, 0)`.
- *
- * Os dois irmãos do mesmo defeito, ambos do antigo match por `startsWith`:
- *   · `claude-opus-4` casava com `claude-opus-4-8` e cobrava US$ 15/75 (preço do
- *     Opus 4/4.1, aposentados) por um modelo de US$ 5/25 — sinal invertido: teto
- *     disparando cedo demais;
- *   · qualquer id FUTURO que apenas começasse igual (`claude-sonnet-50`) ganharia
- *     preço de outro modelo, e custo errado não-nulo é pior que custo nulo —
- *     não acende o sinal de gasto incompleto.
- *
- * Preços conferidos em 2026-09 em platform.claude.com/docs/en/about-claude/pricing.
- */
-
 const NADA: TokenUsage = {
   inputTokens: 0,
   outputTokens: 0,
@@ -30,11 +12,6 @@ const NADA: TokenUsage = {
   cacheWriteTokens: 0,
 };
 
-/**
- * Virada do preço promocional do Gemini 3.6/3.7/3.8 Flash.
- * UTC: a página do Google diz "January 1, 2027" sem fuso, e o repo grava
- * instante em ISO-8601 UTC. O instante é inclusivo do lado novo.
- */
 const ANTES_DA_VIRADA = new Date("2026-12-31T23:59:59.999Z");
 const VIRADA_2027 = new Date("2027-01-01T00:00:00.000Z");
 
@@ -118,10 +95,6 @@ describe("costCents — cada tarifa isolada, por modelo", () => {
 });
 
 describe("Gemini 3.6/3.7/3.8 Flash — a promo acaba em 2027-01-01T00:00:00Z", () => {
-  // Página ai.google.dev/gemini-api/docs/pricing, lida em 2026-10-12 (Standard):
-  // até 31/12/2026 entrada 0,75 / saída 3,75 / leitura de cache 0,075;
-  // a partir de 01/01/2027, 1,50 / 7,50 / 0,15. Gravação segue a entrada
-  // (o motor não usa cache explícito; a linha existe para não ficar stale).
   const MODELOS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash"] as const;
 
   it.each(MODELOS)("%s cobra a promo no instante anterior à virada", (model) => {
@@ -157,9 +130,6 @@ describe("Gemini 3.6/3.7/3.8 Flash — a promo acaba em 2027-01-01T00:00:00Z", (
 });
 
 describe("Gemini 4 Argon — a promo acaba em 2026-12-01T00:00:00Z", () => {
-  // Página ai.google.dev/gemini-api/docs/pricing, lida em 2026-10-19 (Standard):
-  // até 30/11/2026 entrada 2 / saída 10 / cache 0,10; a partir de 01/12/2026,
-  // 4 / 20 / 0,20. Leitura de cache = 0,05× a entrada ("95% off").
   const ANTES_DA_VIRADA_ARGON = new Date("2026-11-30T23:59:59.999Z");
   const VIRADA_ARGON = new Date("2026-12-01T00:00:00.000Z");
 
@@ -198,9 +168,6 @@ describe("Gemini 4 Argon — a promo acaba em 2026-12-01T00:00:00Z", () => {
 
 describe("costCents — o TTL do cache é o que o knob LLM_CACHE_TTL diz", () => {
   it("gravação em 5m custa 1,25× a entrada, não 2×", () => {
-    // O defeito: a tabela só tinha a tarifa de 1h e o cálculo a aplicava sempre.
-    // Com LLM_CACHE_TTL='5m' (valor aceito por lib/agent-engine/env.ts), isso
-    // superfaturava a parcela de gravação em 60%.
     expect(gravacaoDeCache("claude-sonnet-5", "5m")).toBeCloseTo(250, 6);
     expect(gravacaoDeCache("claude-sonnet-5", "1h")).toBeCloseTo(400, 6);
   });
@@ -237,9 +204,6 @@ describe("costCents — id que a tabela não conhece volta NULL", () => {
     // formato continua NULL — o recorte não inventa preço (armadilha 3).
     ["anthropic/claude-sonnet-50"],
     ["anthropic/claude-opus-4-9"],
-    // Prefixo de provider com PONTO (formato Bedrock) não é o que este seam
-    // registra em llm_calls — e vale NULL, não um chute. A barra (`anthropic/…`,
-    // OpenRouter) já é tolerada e coberta nos testes do PR #1880.
     ["anthropic.claude-sonnet-5"],
   ])("%s → null", (model) => {
     expect(costCents(model, { ...NADA, inputTokens: 1_000_000 })).toBeNull();
@@ -248,9 +212,6 @@ describe("costCents — id que a tabela não conhece volta NULL", () => {
 });
 
 describe("costCents — id com prefixo provider/ (formato OpenRouter)", () => {
-  // Issue #1880: o OpenRouter devolve o id com o prefixo `anthropic/…`, e a
-  // tabela de preços é indexada sem ele. Custo NULL em toda chamada do agente →
-  // llm_calls.cost_cents nulo → budget soma coalesce(cost_cents, 0) → teto cego.
   it.each([
     // modelo, entrada, saída, leitura de cache, gravação 5m, gravação 1h
     ["anthropic/claude-sonnet-5", 200, 1000, 20, 250, 400],
@@ -293,11 +254,6 @@ describe("costCents — id com prefixo provider/ (formato OpenRouter)", () => {
 });
 
 describe("costCents — id com PONTO no lugar do hífen (formato atual do OpenRouter)", () => {
-  // Issue #1931: o relator mediu 48 de 60 execuções de `anthropic/claude-haiku-5.5`
-  // com `cost_cents` nulo, enquanto `anthropic/claude-haiku-4-5` precificava. O
-  // recorte do prefixo (issue #1880) sozinho não bastava: a tabela indexa
-  // `claude-haiku-5-5` (hífen) e o OpenRouter publica a versão com ponto. Sem isso o
-  // custo só não ficava nulo quando o próprio OpenRouter informava `usage.cost`.
   const USO: TokenUsage = {
     inputTokens: 359_369,
     outputTokens: 4_070,

@@ -1,9 +1,3 @@
-/**
- * O TEXTO do aviso de agendamento e do resumo das 7h — o que chega ao celular
- * do dono. Cada caso mede uma linha do pedido: primeiro nome só, serviço, dia e
- * hora NO FUSO DA EMPRESA, profissional, origem, resumo em ordem com total, e
- * nenhuma marca fixa.
- */
 import { describe, expect, it } from "vitest";
 
 import {

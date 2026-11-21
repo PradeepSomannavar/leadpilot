@@ -1,19 +1,3 @@
-/**
- * Wave 5 — o score aparece no card, com o porquê (cenário 15) e o vazio honesto
- * (cenário 17).
- *
- * As armadilhas que esta sonda existe para não cair, todas levantadas ANTES do
- * código:
- *
- *  3. PRECEDÊNCIA — com proposta pendente ou esfriando, o medidor não aparece,
- *     e isso é ACERTO. A sonda AFIRMA a pré-condição antes de olhar o medidor;
- *     sem isso, um vermelho aqui mandaria alguém caçar bug num score correto.
- *  6. O PAR NA MESMA TELA — um lead COM score e um SEM, lado a lado. Sem o par,
- *     "não apareceu" é compatível com "não funciona", e o cenário 17 passaria
- *     por vácuo.
- *
- * Run: E2E_PORT=3020 npx tsx tests/sonda-score-no-card.ts
- */
 import * as fs from "node:fs";
 
 import { chromium } from "@playwright/test";
@@ -32,17 +16,6 @@ const sufixo = carimbar([
 
 const DB = carregarEnvLocal().SUPABASE_DB_URL!;
 
-/**
- * Onde a sonda anota o que tirou, ANTES de tirar.
- *
- * Repor no `finally` não sobrevive à morte do processo — e ela acontece: um
- * `| head` no terminal fecha o pipe, o SIGPIPE mata o tsx, e o estado fica
- * alterado sem ninguém saber. A execução seguinte não tem como perceber,
- * porque o banco já parece "normal" (só que sem a proposta que existia).
- *
- * Por isso a reposição é IDEMPOTENTE e roda na ENTRADA: quem morreu não repõe,
- * mas o próximo a entrar repõe por ele.
- */
 const RESIDUO = "evidence/.sonda-score-residuo.json";
 
 interface Residuo {
@@ -90,14 +63,6 @@ async function main(): Promise<void> {
   let propostaLiberada: { contact: string; org: string; texto: string } | null = null;
 
   if (!alvo) {
-    // ACHADO, não contorno: no dado real TODO lead com sinal suficiente tem
-    // proposta pendente — os dois vêm do harness, que escreve checkpoint e
-    // next_action no mesmo turno. Como o slot é um só e `awaiting` vem antes de
-    // `meter`, o medidor fica escondido justamente onde o score existe.
-    //
-    // A sonda encena o gesto que o produto espera: o humano DECIDE a proposta,
-    // o slot libera, e o score aparece. Guarda o texto e repõe no fim — não se
-    // deixa o banco diferente de como se achou.
     const { rows } = await pool.query<{
       id: string; title: string; prob: string; band: string; contact_id: string;
       organization_id: string; next_action: string;
@@ -119,9 +84,6 @@ async function main(): Promise<void> {
       `PRECEDÊNCIA: "${candidato.title}" tem proposta pendente, então o medidor está escondido ` +
         `pelo slot único. Encenando a decisão humana para liberá-lo.`,
     );
-    // ANOTA ANTES DE TIRAR: se este processo morrer agora, a execução seguinte
-    // encontra o bilhete e repõe. Anotar depois seria anotar o que talvez não
-    // tenha acontecido; anotar antes, no pior caso, repõe o que já estava lá.
     fs.writeFileSync(
       RESIDUO,
       JSON.stringify({
@@ -169,10 +131,6 @@ async function main(): Promise<void> {
 
     const card = page.locator(`[${CARD_ATTR}="${alvo.id}"]`);
     await card.waitFor({ state: "visible", timeout: 20_000 });
-    // Centraliza o alvo: o popover abre para cima quando o card está no rodapé
-    // da coluna, e a captura sai cobrindo o card VIZINHO — quem olhasse a
-    // evidência veria o painel ancorado no lugar errado. Evidência ambígua é
-    // evidência fraca.
     await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(1_000);
 

@@ -4,41 +4,6 @@ import path from "node:path";
 
 import { ProspectingError } from "@/lib/prospecting/provider";
 
-/**
- * UM CANDIDATO RUIM NÃO PARA A LISTA INTEIRA.
- *
- * ## O defeito (issue #1312)
- *
- * Qualquer exceção ao enviar para UM candidato mudava o status da CAMPANHA para
- * `paused`. Um número inválido numa lista de mil, um contato que virou bloqueado
- * entre a busca e o envio, uma instabilidade de um segundo no provedor — todos
- * paravam a campanha, e ela só voltava se alguém abrisse a tela e retomasse à
- * mão.
- *
- * É o oposto do que a casa faz em todo lugar: item ruim marca o ITEM, não a
- * fila.
- *
- * ## O critério, e por que não é uma lista de mensagens
- *
- * A separação é por NATUREZA da falha, carregada no próprio erro:
- *
- *   `campanha`  vale para TODOS os candidatos (canal desconectado, agente sem
- *               versão publicada, configuração inválida) — o próximo daria o
- *               mesmo erro, então pausar é certo;
- *   `candidato` vale só para aquele (destino incompleto, abordagem cancelada).
- *
- * Classificar por texto da mensagem seria frágil: uma frase reescrita mudaria o
- * comportamento sem ninguém perceber.
- *
- * ## O sentido do erro no desconhecido
- *
- * O padrão é `campanha` — falhar FECHADO. Um erro que ninguém classificou pode
- * ser sistêmico, e marcar o candidato e seguir faria a fila repetir a mesma
- * falha mil vezes, com mil linhas de erro e nenhuma pausa. Pausar uma campanha
- * que podia continuar custa uma retomada manual; não pausar uma que devia parar
- * custa a lista inteira.
- */
-
 const WORKER = path.resolve(__dirname, "../../lib/prospecting/worker.ts");
 
 describe("o escopo viaja no erro, não na mensagem", () => {

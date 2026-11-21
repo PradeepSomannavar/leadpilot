@@ -1,38 +1,8 @@
-/**
- * A CASCA NÃO PEDE A TELA ANTES DE ALGUÉM PEDIR — CONTAGEM DE PEDIDOS (#3170).
- *
- * O `<Link>` do App Router prefetcha sozinho TODO destino que entra na viewport,
- * e cada prefetch é um render RSC completo (`proxy.ts` + `loadAuthUser` + as
- * consultas do layout de `/app`) para devolver a casca de uma tela
- * `force-dynamic`. A parte principal da #3170 tirou esse bando do menu (37
- * pedidos `?_rsc` por tela → 4); o que sobrou de pé na casca são os dois
- * destinos que o header oferece em TODA tela de `/app`:
- *
- *   - `AlertsBell` (o sino, `<Link href="/app/ai/inbox">`), montado sempre;
- *   - `AvisoDePropostaEmDestaque` (`<Link href={destino}>`), que monta assim que
- *     o cartão de proposta nova aparece.
- *
- * Este arquivo mede PEDIDO, não milissegundo: o dublê do `next/link` reproduz a
- * metade que interessa do componente de verdade — `prefetch` diferente de
- * `false` é um pedido RSC na montagem — e o dublê do router conta o pedido por
- * intenção. O cronômetro mediria a VPS; a contagem mede o produto.
- *
- * O primeiro caso é a CALIBRAÇÃO da régua: um `<Link>` sem `prefetch={false}`
- * TEM de aparecer na contagem, senão todo "zero" abaixo seria zero de um
- * instrumento quebrado.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AgentInboxItem } from "@/hooks/ai/useAgentInbox";
 
-/**
- * O que a régua enxerga. `hoisted` porque os mocks de módulo rodam antes do
- * corpo do arquivo — um `let` aqui estaria em TDZ na primeira renderização.
- *
- * `rsc`: pedidos que saíram SÓ POR MONTAR (o prefetch automático do `<Link>`).
- * `intencao`: pedidos do `router.prefetch`, que é o caminho do ponteiro/foco.
- */
 const regua = vi.hoisted(() => ({
   rsc: [] as string[],
   intencao: [] as string[],
@@ -145,9 +115,6 @@ describe("#3170 — a casca pede o destino por intenção, não na montagem", ()
   });
 
   it("cartão de proposta: aparecer não pede o destino — o foco no link pede", () => {
-    // Primeira carga só registra ids; o cartão nasce quando chega um aviso novo.
-    // A primeira carga é uma LISTA (vazia aqui): "ainda sem resposta" não conta
-    // como carga, senão todo aviso aberto gritaria a cada F5.
     caixa.data = abertos([]);
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
     caixa.data = abertos([NOVO]);

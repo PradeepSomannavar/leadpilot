@@ -1,24 +1,3 @@
-/**
- * ESCOLHER OPENROUTER NO INSTALADOR NÃO PODE SER UMA PERGUNTA DECORATIVA.
- *
- * O `install.sh` passou a oferecer OpenRouter como PRIMEIRA opção de "qual IA
- * vai atender". A partir daí, cada lugar que só conhece anthropic/openai vira
- * um buraco na instalação que aceitou o convite — e os buracos são mudos, que é
- * o que os torna caros:
- *
- *  - `resolveOrgLlmConfig` não tinha ramo de fallback de env para openrouter:
- *    numa instalação sem `ANTHROPIC_API_KEY`, TUDO que passa pelo seam lançava
- *    `LlmNotConfiguredError`. Na derivação de mídia isso acontecia ANTES do
- *    mecanismo de aviso: 5 tentativas, `media_derived_status='failed'`, zero
- *    avisos na Central, só um `logger.error` no log do contêiner.
- *  - `modelCapabilities('openrouter', 'openai/gpt-4o')` devolvia
- *    `{image:false}`, porque a capacidade era do PROVEDOR e num roteador ela é
- *    do MODELO. O comprovante do cliente virava marcador e o aviso afirmava "o
- *    modelo openai/gpt-4o não enxerga imagens" — falso, e gravado para o
- *    operador ler.
- *  - `lib/env.ts` avisava no boot que a IA ia ficar muda por falta de chave —
- *    numa instalação em que ela não ia ficar.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -44,9 +23,6 @@ describe("a chave da OpenRouter chega ao seam", () => {
   });
 
   it("o resolvedor tem o ramo de fallback para openrouter", () => {
-    // Comportamental seria melhor, mas `resolveOrgLlmConfig` exige `pg.Pool` e
-    // decifragem AES — está coberto no invariante com Postgres real. Aqui o
-    // alvo é a existência do RAMO, que é o que faltava.
     const fonte = readFileSync("lib/agent-engine/edge/llm/credentials.ts", "utf8");
     expect(fonte).toMatch(/provider === 'openrouter' && cfg\.openrouterApiKey/);
   });
@@ -99,11 +75,6 @@ describe("o aviso de boot lê a mesma régua que a execução", () => {
 
 describe("o worker de mídia obedece ao painel", () => {
   it("lê o binding de visao_de_imagem antes de resolver o modelo", () => {
-    // O ponto é editável na tela (sem `fixo`, fora dos governados pelo agente
-    // publicado). Enquanto o worker resolvia só pela config da org, a tela
-    // aceitava a escolha, dizia "salvo", gravava a linha — e a descrição de
-    // imagem seguia no modelo padrão. É a classe de defeito que o próprio
-    // `gateway-binding.ts` declara ter vindo matar.
     const fonte = readFileSync("workers/media-derive-worker.ts", "utf8");
     expect(fonte).toMatch(/lerBindingDoPonto\(\s*admin,\s*row\.organization_id,\s*"visao_de_imagem"\s*\)/);
     expect(fonte).toContain("ai_purpose_bindings");
@@ -131,9 +102,6 @@ describe("o instalador grava o provedor escolhido no banco", () => {
   });
 
   it("e os dois gravam o MODELO do provedor escolhido, não só o provedor", () => {
-    // Trocar só o provider deixava `{openai, claude-sonnet-5}`: o gatilho semeia
-    // o par da Anthropic, e o id dela ia à OpenAI. A escolha em si é provada em
-    // `lib/ai/agents/escolher-modelo.test.ts`; aqui, que os dois a usam.
     const bootstrap = readFileSync("scripts/bootstrap-owner.ts", "utf8");
     expect(bootstrap).toMatch(/escolherModeloNoCatalogo\(admin, escolhido\)/);
     expect(bootstrap).toMatch(/default_model: modelo/);

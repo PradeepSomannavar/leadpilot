@@ -1,13 +1,3 @@
-/**
- * `crm_list_stages` devolve `description` (o critério da etapa) e `agent_stage_hint` — a ponte entre a etapa do tenant e o funil
- * do agente (new|contacted|qualifying|qualified|negotiating|won|lost).
- *
- * Sem isto o Operador via só o NOME da etapa e tinha de adivinhar quando um card entra nela.
- * `crm_stages.description` existe desde o baseline; o hint diz a que passo do agente ela corresponde.
- * `null` é estado legítimo (etapa sem equivalente no funil do agente) e NÃO pode virar
- * `undefined` — o campo some do JSON e o consumidor não distingue "sem mapeamento" de
- * "não veio".
- */
 import { describe, expect, it } from 'vitest';
 
 import { corpo } from '@/lib/leads/stage-operations';

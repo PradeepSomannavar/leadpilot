@@ -1,18 +1,3 @@
-/**
- * A RETOMADA DO CANAL NÃO ARMA UMA SEGUNDA RETOMADA.
- *
- * Num canal que ainda não entrou, `removeChannel` chama o callback do
- * `subscribe` com CLOSED de forma SÍNCRONA — medido contra o
- * `@supabase/realtime-js` 2.112.3 instalado (canal `joining` → `cb:CLOSED` antes
- * de a chamada retornar). O dublê abaixo reproduz exatamente isso.
- *
- * A retomada chamava `removeChannel(active)` com `active` ainda apontando o
- * canal velho: o CLOSED síncrono passava pela guarda `active !== novo` e armava
- * OUTRA retomada. Esse timer órfão disparava depois e derrubava o canal que já
- * tinha voltado saudável — uma janela em que o Realtime não entrega nada e
- * nenhum "reassinado" avisa a tela. O painel de chamada dependia disso para
- * saber que a ligação acabou.
- */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 

@@ -6,44 +6,6 @@ import { registerHandler, type EventRow, type HandlerResult } from "@/lib/event-
 import { drenarSozinho } from "@/lib/event-log/trava-do-dreno";
 import { GOV_ORG, seedGov, sql, lastLine } from "./gov-helpers";
 
-/**
- * UM DRENO POR VEZ — a trava de passada do `event_log` (issue #2235).
- *
- * ## O que a issue mede, e o que este arquivo mede
- *
- * `app/api/v1/cron/event-log-drain` é armado por DOIS agendadores na mesma
- * instalação: o cron do contêiner (`docker/scheduler/entrypoint.sh:59`) e o
- * crontab do host do kit (`hostgator-setup-kit/_common.sh`,
- * `setup_event_log_drain_cron`). Medido na issue: com as abas fechadas, ~62% das
- * chamadas `service_role` ao PostgREST eram na `event_log` — duas varreduras de
- * até 50 linhas por minuto onde uma bastava.
- *
- * ⚠️ HONESTIDADE SOBRE O QUE DUPLICA HOJE: o claim por linha de
- * `lib/event-log/drain.ts` já é um `update … where id = $1 and status =
- * 'pending'`, isto é, ATÔMICO. A MESMA linha não é executada duas vezes por
- * dois drenos — medido aqui no caso "cada evento uma vez", que passa antes e
- * depois do conserto. O que os dois agendadores duplicam é a PASSADA: as duas
- * varrem o mesmo lote, as duas fazem as consultas de organização, as duas
- * tentam reivindicar as mesmas linhas — e é essa passada duplicada que a trava
- * corta (e o egress da issue). A trava também fecha a classe de efeito em dobro
- * que o claim de linha não cobre: handlers com efeito colateral NÃO idempotente
- * disputados por duas passadas (a família do #880).
- *
- * Por isso a asserção que separa antes/depois é "só UMA passada trabalha": com a
- * trava, a segunda responde `pulado: "outro_dreno"` com todos os contadores
- * zerados e não toca a fila.
- *
- * ## Harness
- *
- * `scripts/test-db.sh` sobe SÓ um Postgres cru (sem PostgREST), então o
- * `SupabaseClient` é o dublê da suíte (`fakeAdminClient`, mesmo shape do
- * `tests/invariants/event-log-drain.test.ts`) traduzindo a cadeia do drain para
- * SQL via `docker exec psql`. A TRAVA, porém, é real: o teste injeta um
- * `pg.Pool` de verdade apontando para o mesmo container (porta publicada em
- * `TEST_DB_PORT`), então `pg_try_advisory_lock` roda no Postgres — é o produto,
- * não um mock de trava.
- */
-
 function sqlString(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
@@ -64,12 +26,6 @@ interface Filter {
   raw?: string;
 }
 
-/**
- * Dublê mínimo do shape que `drain.ts` usa. Copiado do invariante irmão
- * (`event-log-drain.test.ts`) de propósito: `tests/invariants/**` é suíte
- * compartilhada e o harness existente não é exportado — duplicar o dublê evita
- * mexer no arquivo alheio só para reusar dez métodos.
- */
 class FakeQuery implements PromiseLike<{ data: unknown; error: { message: string } | null }> {
   private mode: "select" | "update" | null = null;
   private selectCols = "*";
@@ -313,10 +269,6 @@ describe("event_log: um dreno por vez (trava de passada no banco)", () => {
   });
 
   it("(c) fila vazia responde o resumo normal (200), sem campo de pulo", async () => {
-    // Todos os eventos deste tipo já terminaram em `done` nos casos acima, e o
-    // registry deste arquivo só tem o handler de TIPO — então a passada varre
-    // zero linhas e devolve o resumo normal. A rota o embrulha em `ok()`, que é
-    // 200: fila vazia nunca foi nem pode virar erro para os dois crons.
     const resumo = await drenarSozinho(fakeAdminClient(), { pool });
     expect(resumo).not.toHaveProperty("pulado");
     expect(resumo).toMatchObject({ scanned: 0, done: 0, retried: 0, failed: 0, dead: 0 });

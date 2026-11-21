@@ -1,29 +1,3 @@
-/**
- * "USAR COMO EXEMPLO PARA A IA" — O BOTÃO QUE NÃO EXISTIA (#3006).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * A rota `POST /api/v1/conversations/{id}/usable-for-rag` entrou com o opt-in de
- * LGPD (L-08) e ficou SEM TELA: `git grep usable-for-rag` sobre `components/` e
- * `app/app/` não devolvia chamador nenhum. Só quem usava a API conseguia dizer
- * ao agente de qual atendimento ele deveria aprender — e o dono da operação, que
- * é quem sabe quais atendimentos foram exemplares, não usa API.
- *
- * ─── O que estes testes prendem ─────────────────────────────────────────────
- *
- *  1. O CLIQUE SAI PARA A ROTA, com o corpo que ela espera — `{ enabled: true }`
- *     para marcar, `{ enabled: false }` para desmarcar. É a asserção que a
- *     sabotagem tem de derrubar: sem o `onClick` ligado, os dois casos ficam
- *     vermelhos.
- *  2. O SELO da conversa marcada: aparece marcada, NÃO aparece desmarcada.
- *  3. A linha SEM a prop de exemplo é a linha de antes — nenhum controle novo é
- *     montado. É o que protege os outros arquivos que renderizam a linha sozinha
- *     e o que mantém a promessa de "acréscimo, não reforma".
- *
- * A navegação real (lista → linha → rota) é montada aqui com o `ConversationList`
- * de verdade: mockar a linha deixaria de fora justamente o fio que estava
- * faltando.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -80,11 +54,6 @@ function montarLinha(conversation: ConversationWithContact) {
   );
 }
 
-/**
- * A lista REAL: o `ConversationList` de verdade, com a linha de verdade dentro e
- * a mutação de verdade. É o caminho que produção percorre — é ele que precisa
- * chegar na rota.
- */
 function montarLista(conversation: ConversationWithContact, podeMarcarExemplo = true) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

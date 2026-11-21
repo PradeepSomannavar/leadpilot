@@ -1,21 +1,5 @@
 import { test, expect } from "./helpers/test";
 
-/**
- * A aba do navegador — o único pedaço da marca que aparece em TODA tela,
- * inclusive antes de existir sessão, e o único que nenhum teste vigiava.
- *
- * Antes desta spec: `grep -rn 'toHaveTitle|page.title()' tests/e2e/` devolvia
- * vazio e nenhum teste citava favicon ou `generateMetadata`. Quem mexesse no
- * `template` do título ou no `<head>` do layout não era avisado por gate
- * nenhum — num repositório que já pagou a lição de que rótulo visível é
- * contrato.
- *
- * Tudo aqui roda DESLOGADO de propósito. É o estado do comprador que acabou de
- * instalar e abriu a primeira tela: se o ícone responder 307 para o login (era
- * o comportamento antes de `/icon` entrar em PUBLIC_PATHS), a marca dele não
- * aparece exatamente na primeira impressão. E, por não precisar de login, esta
- * spec não consome do teto de 60 logins/IP/300s que a suíte compartilha.
- */
 test.describe("o ícone e o título carregam a marca da instalação", () => {
   test("o manifest usa o mesmo nome de instalação que a metadata do login", async ({ page }) => {
     await page.goto("/login");
@@ -82,21 +66,12 @@ test.describe("o ícone e o título carregam a marca da instalação", () => {
     await page.goto("/login");
     const titulo = await page.title();
 
-    // `template: "%s · ${name}"` no layout raiz: a página filha declara só
-    // "Entrar" e herda o sufixo. Um layout que perdesse o template deixaria o
-    // título como "Entrar" pelado, e ninguém notaria.
     const casou = /^Entrar · (.+)$/.exec(titulo);
     expect(casou, `título fora do formato "Entrar · <marca>": ${titulo}`).not.toBeNull();
 
     const marcaNoTitulo = casou?.[1] ?? "";
     expect(marcaNoTitulo.length).toBeGreaterThan(0);
 
-    // O título e o texto sob "Entrar" precisam refletir a mesma marca da
-    // instalação. ATENÇÃO: os dois leem hoje a MESMA pilha (`marcaDaSaida(null)`
-    // e `generateMetadata` → `marcaDaInstalacao()`), então esta asserção só
-    // prova que concordam entre si — um resolvedor quebrado deixa as duas
-    // erradas e iguais. A verdade independente (o nome digitado na tela chega
-    // ao login) está em `marca-logo.spec.ts`, "o nome trocado em /admin/marca…".
     await expect(page.getByText(marcaNoTitulo, { exact: true }).first()).toBeVisible();
   });
 });

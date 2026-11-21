@@ -26,12 +26,6 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: v
 const LEAD_ID = "l-1";
 const PIPELINE_ID = "p-origem";
 
-/**
- * O que `GET /api/v1/leads/[id]/clone` devolve depois da #3643: cada funil de
- * destino vem com as etapas NÃO arquivadas, na ordem do quadro. Ganho e perda
- * vêm marcados (`is_won`/`is_lost`) para a tela não oferecer o que ela não pode
- * receber — quem filtra é `etapasAbertasDoDestino`.
- */
 const DESTINOS = [
   {
     id: "p-destino-1",

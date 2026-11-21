@@ -1,32 +1,3 @@
-/**
- * AÇÕES EM LOTE NO QUADRO DO FUNIL — provado pela tela, com os gestos na mão.
- *
- * O motor (`fn_mover_leads_em_lote`, migration 0209) já tem invariante contra
- * Postgres real, e a aritmética da seleção (`lib/kanban/selecao.ts`) tem teste
- * de unidade. Nenhum dos dois toca o que este recurso É para quem usa: um
- * quadro onde se marca, se estende com shift, se conta e se move.
- *
- * ─── O que só a tela responde ──────────────────────────────────────────────
- *  · A caixa por card EXISTE e é achável (ela nasce `opacity-0` de propósito —
- *    medir `getComputedStyle` é a diferença entre "está lá" e "dá para ver").
- *  · A caixa da etapa tem o terceiro estado. `indeterminate` NÃO é atributo do
- *    HTML e não aparece no DOM serializado: só `el.indeterminate` responde. Um
- *    spec que checasse `checked` diria que "alguns" e "nenhum" são a mesma
- *    coisa — que é exatamente o defeito que o estado intermediário evita.
- *  · Shift+clique pega a FAIXA VISÍVEL, e não "os ids entre dois uuids".
- *  · A contagem "7/23" bate com quantas caixas estão marcadas de verdade.
- *  · Mover N de uma vez preserva a ORDEM relativa e põe todos no FIM do
- *    destino — e isso é relido depois de `reload()`, porque a promessa do
- *    recurso é sobre o que fica no banco, não sobre o que a tela desenhou.
- *
- * A fixture é um funil PRÓPRIO deste spec (duas etapas, nove cards). O banco de
- * e2e é compartilhado; usar o funil padrão faria este spec mover cards de
- * `kanban-owner-filter` e de `pipelines-gestao` sem avisar ninguém.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/lote-no-quadro-do-funil.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -80,16 +51,6 @@ async function captura(page: Page, nome: string): Promise<void> {
   await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
 }
 
-/**
- * A lista de cards de uma etapa — a área que o dnd registra como destino.
- *
- * ⚠️ NÃO ancore uma coluna por "o div que contém o nome da etapa": o `div` mais
- * interno que satisfaz isso é o CABEÇALHO, que não tem card nenhum dentro.
- * Medido: com aquele seletor a leitura da ordem devolvia lista vazia, e vazio
- * lê como "os cards não chegaram" — um vermelho que acusa o produto por um erro
- * do teste. `@hello-pangea/dnd` publica `data-rfd-droppable-id` com o id da
- * etapa, que é âncora estável e sem ambiguidade.
- */
 function listaDaEtapa(page: Page, etapaId: string): Locator {
   return page.locator(`[data-rfd-droppable-id="${etapaId}"]`);
 }
@@ -154,9 +115,6 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
       execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    // O Playwright reinicia o worker depois de um vermelho e o `beforeAll` roda
-    // de novo com outro `SUFIXO` — sem esta linha os funis de execuções
-    // anteriores ficam para trás no banco compartilhado.
     await limparFixtures();
 
     const { data: funil, error: erroFunil } = await admin
@@ -232,10 +190,6 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
       await expect(caixaDoCard(page, TITULO(i))).toHaveCount(1);
     }
 
-    // ⚠️ A caixa nasce `opacity-0` (o card tem orçamento fixo de largura e uma
-    // caixa que empurra o título faria o quadro tremer no hover). "Existe no
-    // DOM" seria verde com a caixa INALCANÇÁVEL — quem responde é a opacidade
-    // computada, antes e durante o hover.
     const primeira = caixaDoCard(page, TITULO(1));
     const opacidadeEmRepouso = await primeira.evaluate((el) =>
       Number(getComputedStyle(el).opacity),
@@ -400,9 +354,6 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
     await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
     const noBanco = await ordemNoBanco(etapaDestinoId);
-    // Desde a #3461 o lote entra no TOPO do destino (encosta acima do card
-    // ancorado) e preserva entre si a ordem em que estava no quadro: quem
-    // chega por último é quem se olha primeiro.
     expect(noBanco, "os três entraram no TOPO do destino, na ordem em que estavam").toEqual([
       TITULO(3),
       TITULO(4),
@@ -456,10 +407,6 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
     const barra = page.locator("[data-lote-selecionados]");
     await expect(barra).toBeVisible();
 
-    // `agent` PODE mover/etiquetar/excluir (piso da rota é agent+) e NÃO pode
-    // reatribuir dono (piso manager+). O controle que ele não pode usar não é
-    // oferecido — controle decorativo é pior que controle ausente, porque um
-    // 403 na cara lê como "o sistema falhou".
     await expect(
       barra.getByRole("button", { name: /respons[áa]vel/i }),
       "atribuir em lote é ≥manager, e o botão não pode aparecer para agent",
@@ -479,17 +426,6 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
     ).toBeVisible();
   });
 
-  /**
-   * O QUADRO CABE NA TELA. A página rolava com a janela: com uma etapa cheia, a
-   * barra de rolagem lateral só aparecia no pé da coluna mais comprida, e o nome
-   * da etapa sumia do alto no caminho (pedido de quem opera, 25/09/2026). Agora
-   * quem rola é o quadro, nos dois eixos, e o cabeçalho da etapa fica preso.
-   *
-   * 820×600 de propósito: com a barra lateral do app aberta, duas etapas de
-   * 20rem não cabem lado a lado, e a etapa de origem tem mais cards do que a
-   * altura do quadro — as duas rolagens existem, e o teste diz isso antes de
-   * medir (senão "a barra está à vista" passaria por não haver barra).
-   */
   test.describe("o quadro cabe na tela", () => {
     test.use({ viewport: { width: 820, height: 600 } });
 
@@ -517,9 +453,6 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
         el.scrollTop = el.scrollHeight;
       });
       const cabecalho = coluna(page, etapaOrigemId).locator("[data-cabecalho-da-etapa]");
-      // Quem entra aqui é manager: para ele o nome da etapa é o campo
-      // editável do cabeçalho (#1738), não um <h2>. É o nome que tem de
-      // ficar à vista, qualquer que seja o elemento que o carrega.
       const nomeDaEtapa = cabecalho.getByTestId("nome-etapa-quadro");
       await expect(nomeDaEtapa).toHaveValue("Source");
       await expect(nomeDaEtapa).toBeInViewport();
@@ -533,19 +466,6 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
     });
   });
 
-  /**
-   * EXCLUIR UM CARD PELO MENU, NO TOQUE (issue #910).
-   *
-   * A afirmação-título do conserto é "aparece no toque", e ela não tem prova de
-   * unidade possível: o caso de jsdom compara a STRING do `className`, e o jsdom
-   * não compila Tailwind nem avalia `@media (hover:hover)` — ele diria verde com
-   * a classe escrita errada. Quem responde é a opacidade COMPUTADA num contexto
-   * sem hover, que é o que um celular tem.
-   *
-   * Este bloco não exclui nada de propósito: ele mede alcance. A exclusão em si
-   * já é a mesma rota em lote que o teste de "mover vários" exercita, e apagar um
-   * card aqui mudaria a fixture debaixo dos testes vizinhos.
-   */
   test.describe("no toque, o menu do card é alcançável — e traz Excluir", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -554,9 +474,6 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
       await page.goto(`/app/pipelines/${pipelineId}`);
       await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
-      // ⚠️ Nenhum `hover()` antes desta leitura: num aparelho de toque o ponteiro
-      // nunca "passa por cima", e era com `opacity-0` incondicional que o menu
-      // ficava inalcançável.
       const botao = page.getByRole("button", { name: "Deal actions" }).first();
       await expect(botao).toHaveCount(1);
       const opacidade = await botao.evaluate((el) => Number(getComputedStyle(el).opacity));

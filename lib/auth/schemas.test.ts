@@ -1,15 +1,3 @@
-/**
- * Issue #4313 — o limite da senha é de 72 BYTES, não de 72 caracteres.
- *
- * O bcrypt (e o GoTrue, que o usa) só considera os primeiros 72 bytes da
- * senha. A régua importa porque acento conta 2 bytes em UTF-8 e emoji conta 4:
- * uma senha de 38 caracteres pode estourar o limite que 72 letras ASCII não
- * estouram. Por isso o caso multibyte é testado à parte — um `.max(72)` cru
- * (caracteres) passaria nele e a pessoa só descobriria no erro genérico.
- *
- * Os casos da action (recusa sem chamar o GoTrue e mapeamento do erro do
- * provedor) ficam em `app/actions/auth/updatePassword.test.ts`.
- */
 import { describe, expect, it } from "vitest";
 
 import { resetPasswordSchema } from "./schemas";

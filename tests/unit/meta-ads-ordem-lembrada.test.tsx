@@ -1,15 +1,3 @@
-/**
- * A ORDEM ESCOLHIDA NA TABELA DE CAMPANHAS FICA LEMBRADA (#4480).
- *
- * Hoje o critério mora num `useState` que nasce em `ORDEM_PADRAO`: desmontar e
- * montar de novo a tabela — o que acontece a cada troca de aba ou recarga —
- * devolve "Mais recentes" para quem prefere "Ativas primeiro".
- *
- * A memória é do NAVEGADOR (`localStorage`), como a do menu lateral e a dos
- * filtros do Inbox: é escolha de leitura, não dado do sistema. O que estes
- * casos prendem é o comportamento de ponta a ponta: sobrevive ao remonte,
- * valor inválido cai no padrão e storage que lança não quebra a tela.
- */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -106,17 +94,6 @@ describe("a ordenação escolhida é lembrada", () => {
     fireEvent.change(seletor(), { target: { value: "mais_antigas" } });
     expect(seletor().value).toBe("mais_antigas");
   });
-
-  /**
-   * As duas provas abaixo fecham o que o DOM ESCONDE.
-   *
-   * O `<select>` mente por omissão: um `value` que não casa com nenhuma
-   * `option` não fica visível — o navegador exibe a primeira, e
-   * `ordenarCampanhas` também cai no padrão. Por isso ler o valor errado no
-   * inicializador do estado, ou deixar de validar o que veio do storage, passa
-   * despercebido pelos quatro casos acima. A prova do primeiro render é de
-   * SERVIDOR (não há `useEffect` nela) e a do contrato é direta na função.
-   */
 
   it("o primeiro render é o do servidor: ORDEM_PADRAO, sem tocar o storage", () => {
     // Há uma preferência salva — e mesmo assim o HTML servido nasce no padrão.

@@ -2,17 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { sinceDoBucket } from "@/lib/leads/risk-since";
 
-/**
- * `since` responde "há quanto tempo está NESTE ESTADO", não "há quanto tempo
- * está em silêncio". A diferença decide se a coluna serve para triar.
- */
 const T0 = new Date("2026-07-01T00:00:00Z");
 const JANELA = { coldHours: 24, criticalHours: 72 };
 const horasApos = (d: Date): number => (d.getTime() - T0.getTime()) / 3_600_000;
-// O relógio da passada, bem DEPOIS de todos os cruzamentos deste arquivo.
-// `sinceDoBucket` ganhou um teto — nunca devolve instante futuro —, e estes
-// casos medem o instante do CRUZAMENTO, que é o caminho em que o teto não
-// deve tocar. Um `now` próximo os faria medir o teto em vez da regra.
 const DEPOIS = new Date("2027-07-01T00:00:00Z");
 
 describe("sinceDoBucket", () => {
@@ -39,9 +31,6 @@ describe("sinceDoBucket", () => {
   });
 
   it("janela do estágio manda — o mesmo silêncio dá `since` diferente", () => {
-    // "Sem resposta há 2 dias" é normal numa negociação de contrato e é abandono
-    // num agendamento de consulta. Se `since` ignorasse a janela, os dois
-    // negócios apareceriam com a mesma idade de estado.
     const clinica = sinceDoBucket("em_risco", T0, { coldHours: 4, criticalHours: 12 }, DEPOIS);
     const contrato = sinceDoBucket("em_risco", T0, { coldHours: 168, criticalHours: 504 }, DEPOIS);
     expect(horasApos(clinica)).toBe(4);

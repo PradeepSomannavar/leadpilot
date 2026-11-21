@@ -1,25 +1,4 @@
 // @vitest-environment node
-/**
- * O ÁUDIO DO RECURSO ENTRA POR `midias` (#2833) — o farejador, o teto e a
- * rota, exercitados pelo CAMINHO e não só pelo nome das funções.
- *
- * O que estes casos provam, e por que nesta forma:
- *
- * 1. O tipo sai da ASSINATURA dos bytes, nunca do `file.type` do multipart —
- *    que é uma string que QUEM SOBE escolhe. O caso do "mimetype mentiroso"
- *    (`audio/ogg` de verdade anunciado como `image/png`) é o que reprova um
- *    farejador que volte a ler o campo do cliente.
- * 2. O teto é do tipo JÁ farejado: 16 MB para áudio, 5 MB para imagem. O teto
- *    de imagem não serve para áudio — e o caso do limite é o que reprova uma
- *    rota que aceite acima do teto.
- * 3. A leitura do arquivo é a MESMA do `/` (`GET .../midias/:indice`, que
- *    devolve o corpo pela própria origem): a rota GET da URL assinada saiu com
- *    o caminho próprio da barra, e o recurso passou a baixar os bytes como
- *    qualquer outra mídia de resposta rápida.
- *
- * Nada aqui abre caminho paralelo de mídia: bucket, prefixo e coluna são os da
- * resposta rápida (#2526) — de propósito.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 

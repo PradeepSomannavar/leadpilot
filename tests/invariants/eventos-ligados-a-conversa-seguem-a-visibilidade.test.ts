@@ -1,14 +1,3 @@
-/**
- * 0685 — evento LIGADO a uma conversa segue a visibilidade dela, não só o de
- * `entity_kind = 'conversation'`: a nota (`conversation_note`, cujo `entity_id`
- * é o id da conversa), os eventos que trazem `payload.conversation_id`
- * (mensagem, job) — inclusive o de conversa/nota sem `entity_id` — e o aviso
- * da Central (`central.aviso_criado`) cujo `ref_kind` é `conversation`. E a
- * atribuição de conversa fora da visibilidade não toca a linha: ela é decidida
- * no WHERE do `for no key update`.
- *
- * `GOV_CONV_AGENT_B` é de `GOV_AGENT_B`; `GOV_AGENT_A`, em modo `own`, não a vê.
- */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {

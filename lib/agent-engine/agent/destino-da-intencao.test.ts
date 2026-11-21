@@ -3,17 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 
-// A transferência é o EFEITO observável: mockada aqui, e SEMPRE a mesma que a
-// automação chama — se este teste passasse com outra implementação, seria papel
-// no lugar do defeito (#2155).
 vi.mock("@/lib/leads/transfere-para-o-funil", () => ({
   COLUNAS_DA_ORIGEM: "id, pipeline_id, status, contact_id",
   transfereParaOFunil: vi.fn(async () => ({ ok: true, clone: { id: "clone-1" } })),
 }));
 
-// O card adicional (consórcio ↔ investimentos) tem o arquivo próprio
-// `destino-da-intencao-produtos.test.ts`; aqui só não pode arrastar o handler de
-// leads (e o `.env`) para dentro do teste.
 vi.mock("@/lib/leads/abre-card-adicional", () => ({
   abreCardAdicionalNoFunil: vi.fn(),
 }));
@@ -135,22 +129,6 @@ describe("aplicaDestinoDaIntencao (#2155 — o card vai para o funil da intenç�
     expect(transferir.mock.calls[0]![5]).toBeNull();
   });
 });
-
-// ─── #2297, caminho 1: a recusa da régua NÃO morre no `runLog.warn` ─────────
-//
-// Com a régua na criação, `transfereParaOFunil` LANÇA quando a etapa de destino
-// exige campo em branco: o 422 `required_fields_missing` do `createLeadHandler`
-// sobe intacto. Antes do conserto a exceção subia até o `catch` de
-// `inbound-turn.ts` — que faz certo em não derrubar a resposta ao lead, mas só
-// conseguia um `runLog.warn`: negócio de origem aberto (nada se perde) e
-// ninguém sabendo. Agora `aplicaDestinoDaIntencao` captura, devolve `recusado`
-// com o MESMO código e abre o aviso na Central apontando para o negócio de
-// origem — o único id que ele conhece e o `catch` de inbound não conhecia.
-//
-// Sabotagens que separam os desenhos: tirar o `.catch` faz o primeiro caso
-// LANÇAR (vermelho por exceção); tirar a chamada do aviso deixa os dois
-// primeiros sem item inserido. O último caso é o controle — um aviso na
-// transferência que PASSA transformaria a Central em ruído.
 
 /** Supabase com as duas superfícies: leitura de negócio E escrita de aviso. */
 function adminComAvisos(

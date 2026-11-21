@@ -2,25 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * NENHUMA TABELA FAZ O POSTGREST VER `user_organizations` <-> `organizations`
- * COMO MUITOS-PARA-MUITOS (#3219).
- *
- * O PostgREST trata como junção toda tabela cujas FKs têm as colunas dentro da
- * PK. Quando a mesma PK cobre uma FK para `organizations` E uma FK para
- * `user_organizations`, nasce uma relação falsa entre as duas, e todo embed
- * `user_organizations?select=organizations(...)` sem nome de FK passa a
- * responder 300 PGRST201. Foi o que a 0716 fez em `calendar_service_professionals`
- * e a 0717 desfez.
- *
- * O teste de presença em `tests/unit/` só lê texto: ele fica verde mesmo se
- * alguém voltar a adicionar a FK direta. Este mede o catálogo do banco que o
- * baseline produziu.
- *
- * Fora do escopo: a ambiguidade `organizations` <-> `calendar_event_types`, via
- * `calendar_service_resources` e `calendar_service_calendar_sources`.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(

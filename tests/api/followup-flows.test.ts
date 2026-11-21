@@ -1,10 +1,3 @@
-/**
- * Task 3.1 — REST API dos fluxos de follow-up (CRUD + publish/disable/rollback).
- *
- * Prova contra os Route Handlers REAIS (auth e Supabase mockados, no padrão de
- * tests/unit/leads-bulk-assign.test.ts): TDD rota a rota — draft CRUD → publish
- * inválido 422 (por node) → publish válido → rollback → disable.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
@@ -31,10 +24,6 @@ const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const OTHER_ORG_ID = "22222222-2222-4222-8222-999999999999";
 
-// ---------------------------------------------------------------------------
-// Fixture: minimal graphs (mirrors lib/followup/validate-publish.test.ts helpers)
-// ---------------------------------------------------------------------------
-
 const pos = { x: 0, y: 0 };
 function trigger(id: string): FlowNode {
   return { id, type: "trigger", label: id, position: pos, config: {} };
@@ -58,11 +47,6 @@ const INVALID_GRAPH: FlowGraph = {
   edges: [edge("edge1", "t1", "e1")],
 };
 
-// ---------------------------------------------------------------------------
-// In-memory fake Supabase client (chainable: select/insert/update/eq/order/
-// maybeSingle/single, thenable for implicit awaits after order()).
-// ---------------------------------------------------------------------------
-
 type Row = Record<string, unknown>;
 
 function makeDb(pointers: Row[], versions: Row[], stages: Row[] = [], conexoes: Row[] = [], modelos: Row[] = []) {
@@ -70,9 +54,6 @@ function makeDb(pointers: Row[], versions: Row[], stages: Row[] = [], conexoes: 
     followup_flow_pointers: pointers,
     followup_flow_versions: versions,
     followup_enrollments: [],
-    // O publish do gatilho de etapa LÊ a etapa antes de deixar publicar (etapa
-    // apagada/arquivada = fluxo `active` que nunca matricula ninguém). Sem esta
-    // tabela no mock, o caso positivo do `stage_change` não teria como existir.
     crm_stages: stages,
     // O publish lê os providers das conexões: o plano B da IA só é exigido de
     // quem tem canal com janela de 24 h (revisão do #1729).
@@ -293,10 +274,6 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-// ---------------------------------------------------------------------------
-// Draft CRUD
-// ---------------------------------------------------------------------------
-
 describe("POST /api/v1/ai/followup-flows — create draft", () => {
   it("agent (< manager) → 403 forbidden_role, sem insert", async () => {
     const db = makeDb([], []);
@@ -509,10 +486,6 @@ describe("PATCH /api/v1/ai/followup-flows/:id", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Publish
-// ---------------------------------------------------------------------------
-
 describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
   it("draft_graph null → 422 validation_failed com details.errors", async () => {
     const db = makeDb(
@@ -670,21 +643,6 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     expect(res.status).toBe(404);
   });
 
-  /**
-   * O CASO POSITIVO DO KIND QUE GANHOU MOTOR.
-   *
-   * Aqui havia uma cópia do caso de `conversation_end` que já existe logo
-   * abaixo — eu a criei ao repontar um caso obsoleto (ele afirmava que
-   * `stage_change` era recusado, e a wave do gatilho de etapa entregou o
-   * consumidor de `lead.stage_changed`). Duplicata medida por
-   * `@MaestroConexoes`, e a proposta dele é melhor que o repontamento: a
-   * propriedade "kind sem motor não publica" já está guardada no caso de baixo,
-   * e o que FALTAVA era a guarda do caminho novo.
-   *
-   * Sem ela, publicar com `stage_change` só era coberto por
-   * `tests/e2e/gatilho-de-etapa.spec.ts` — e o `e2e` não segura merge neste
-   * repo, então uma regressão passaria pelos checks obrigatórios.
-   */
   it("trigger_config.kind='stage_change' com etapa válida → publica (kind com motor)", async () => {
     const STAGE_ID = "44444444-4444-4444-8444-444444444444";
     const db = makeDb(
@@ -712,12 +670,6 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     expect(pointerRows[0]!.status).toBe("active");
   });
 
-  /**
-   * A regra de etapa do nó de condição guarda o `stage_id`, e só o banco sabe se
-   * ele existe. Antes do seletor, a tela aceitava o NOME digitado ("PAGO"), que o
-   * motor nunca casa — e o fluxo publicava com a regra morta. A rota lê as etapas
-   * citadas FILTRANDO a organização: id de etapa de outra org é etapa que não existe.
-   */
   describe("regra de etapa no nó de condição", () => {
     const STAGE_ID = "55555555-5555-4555-8555-555555555555";
     const POINTER_ID = "33333333-3333-4333-8333-333333333333";
@@ -805,16 +757,6 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     expect(body.error.code).toBe("trigger_kind_not_implemented");
   });
 
-  /**
-   * ⚠️ ESTE CASO É A DIFERENÇA ENTRE DENYLIST E ALLOWLIST, e é o que a versão
-   * anterior deixava passar. Ela recusava UM literal (`conversation_end`); um
-   * kind que ela nunca tinha visto publicava com 200 e ficava `active` sem
-   * enrollar ninguém — fluxo morto com cara de vivo.
-   *
-   * O caminho não é teórico: `trigger_config` é `jsonb` sem CHECK e o publish lê
-   * a linha CRUA (não passa pelo Zod do PATCH), então SQL à mão, clone
-   * open-source ou versão futura do produto chegam aqui com qualquer coisa.
-   */
   it("kind DESCONHECIDO pelo produto → 422 (a denylist antiga publicaria)", async () => {
     const db = makeDb(
       [
@@ -942,10 +884,6 @@ describe("POST /api/v1/ai/followup-flows/:id/publish — roteiro que encadeia (r
   });
 });
 
-// ---------------------------------------------------------------------------
-// Rollback
-// ---------------------------------------------------------------------------
-
 describe("POST /api/v1/ai/followup-flows/:id/rollback", () => {
   const P1 = "33333333-3333-4333-8333-333333333333";
   const OTHER_POINTER = "99999999-9999-4999-8999-999999999999";
@@ -1021,10 +959,6 @@ describe("POST /api/v1/ai/followup-flows/:id/rollback", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Disable
-// ---------------------------------------------------------------------------
-
 describe("POST /api/v1/ai/followup-flows/:id/disable", () => {
   it("pointer ativo → 200, status='disabled', audit emitido", async () => {
     const db = makeDb([{ id: "33333333-3333-4333-8333-333333333333", organization_id: ORG_ID, status: "active" }], []);
@@ -1089,10 +1023,6 @@ describe("DELETE /api/v1/ai/followup-flows/:id", () => {
     expect(res.status).toBe(403);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Duplicate
-// ---------------------------------------------------------------------------
 
 describe("POST /api/v1/ai/followup-flows/:id/duplicate", () => {
   const P1 = "33333333-3333-4333-8333-333333333333";

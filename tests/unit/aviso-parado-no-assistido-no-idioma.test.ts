@@ -1,11 +1,4 @@
 // @vitest-environment node
-/**
- * Os dois avisos do assistido (`lib/automation/parada-no-assistido.ts`) — a
- * automação e a sequência paradas — nascem no idioma da ORGANIZAÇÃO, como o
- * aviso de etapa: a Central mostra título e corpo como foram gravados.
- *
- *     pnpm vitest run tests/unit/aviso-parado-no-assistido-no-idioma.test.ts
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
 

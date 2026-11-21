@@ -1,9 +1,3 @@
-/**
- * Wave 2 — a precedência do slot é uma função pura, não um encadeado de `&&`
- * dentro do JSX. Se alguém reimplementar isso no componente, estes testes
- * continuam passando e o card diverge em silêncio: por isso o card CONSOME
- * daqui (ver KanbanCard.tsx) em vez de decidir sozinho.
- */
 import { describe, it, expect } from "vitest";
 
 import {
@@ -94,7 +88,7 @@ describe("resolveCardState — precedência estrita", () => {
       isCooling: true,
       nextAction: { label: "Turn on" },
     });
-    expect(Object.keys(cheio.slot)).toHaveLength(2); // { type, label }
+    expect(Object.keys(cheio.slot)).toHaveLength(2);
     expect(cheio.slot.type).toBe("awaiting");
   });
 
@@ -137,19 +131,6 @@ describe("rótulos de tempo", () => {
   });
 });
 
-/**
- * `hoursInStage` é tempo NO ESTÁGIO, e a coluna que o mede é
- * `crm_leads.stage_changed_at` (carimbada por trigger na migração 0071).
- *
- * Antes disso o card media `last_activity_at` — que é tempo SEM RESPOSTA. São
- * grandezas diferentes, e a colisão era silenciosa: bastava alguém escrever uma
- * nota na conversa para o rodapé voltar a "agora" num negócio que já estava há
- * 9 dias no mesmo estágio. É o relógio mentindo para quem mais precisava dele.
- *
- * `now` é injetado: sem ele o teste mediria a data do relógio de quem roda, e o
- * número esperado mudaria todo dia — teste que depende do dia passa hoje e
- * falha amanhã, que é o oposto de regressão.
- */
 describe("buildCardInput · o relógio da etapa", () => {
   const AGORA = new Date("2026-09-27T12:00:00.000Z");
   const HORA = 3_600_000;
@@ -220,10 +201,6 @@ describe("buildCardInput · o relógio da etapa", () => {
   });
 
   it("carimbo ausente: cai em created_at, nunca em last_activity_at", () => {
-    // A coluna tem `default now()` e backfill, então nulo é estado de dado
-    // legado, não o normal. mesmo assim, o fallback tem de ser a CRIAÇÃO do
-    // negócio: inventar "tempo na etapa" a partir da última mensagem é
-    // exatamente o defeito que esta mudança conserta, só que com sinal trocado.
     const card = buildCardInput(
       lead({
         stage_changed_at: null,
@@ -244,13 +221,6 @@ describe("buildCardInput · o relógio da etapa", () => {
   });
 });
 
-/**
- * A PROPOSTA DE RETOMADA na faixa ③ (wave 7, cenário 23).
- *
- * A precedência é o contrato: `awaiting` > `reactivation` > `cooling` > medidor.
- * Ela não é arbitrária — separa INFORMAR de PERMITIR AGIR, e mantém a regra do
- * cenário 24 (duas decisões pendentes no mesmo card é a pilha que o §5 proíbe).
- */
 describe("resolveCardState · proposta de retomada", () => {
   const base = {
     id: "l1",
@@ -287,9 +257,6 @@ describe("resolveCardState · proposta de retomada", () => {
   });
 
   it("proposta viva num negócio que NÃO está frio ainda assim aparece", () => {
-    // Acontece na janela entre o negócio reaquecer e o worker vencer a
-    // proposta: o botão continua válido, e escondê-lo deixaria uma proposta
-    // pendente sem nenhuma superfície para decidir.
     const s = resolveCardState({ ...base, isCooling: false, reactivation: proposta });
     expect(s.slot.type).toBe("reactivation");
   });

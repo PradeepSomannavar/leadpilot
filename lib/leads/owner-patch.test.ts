@@ -1,10 +1,3 @@
-/**
- * 0070 — regra de posse do negócio, fonte única de create/patch/bulk/MCP.
- *
- * A matriz inteira vive aqui porque o CHECK do banco aceita `owner_kind = null`:
- * um escritor que esquece o kind NÃO estoura, ele grava drift silencioso. Este
- * teste é o que transforma "silencioso" em "vermelho".
- */
 import { describe, it, expect } from "vitest";
 
 import { resolveOwnerPatch } from "./owner-patch";

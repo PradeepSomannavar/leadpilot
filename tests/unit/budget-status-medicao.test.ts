@@ -1,19 +1,3 @@
-/**
- * QUEM PRODUZ O NÚMERO DA TELA — e o aviso de que ele está incompleto.
- *
- * `tests/unit/budget-card-promessas.test.tsx` guarda o que o card DIZ quando
- * `gasto_incompleto` é `true`. Sozinho ele é um gate com ponto cego: um produtor
- * que devolvesse `false` para sempre deixaria a tela verde, silenciosa e errada
- * — a ressalva nunca apareceria, e nada reprovaria.
- *
- * Aqui se prende o PRODUTOR: que a pergunta feita ao banco é "há chamada DESTE
- * MÊS sem custo conhecido?" (e não outra qualquer), e que a resposta chega ao
- * contrato.
- *
- * O outro eixo — o gasto vir da régua única `fn_gasto_de_ia_do_mes`, e não da
- * coluna materializada — também está aqui, com a degradação declarada: a queda
- * para a coluna acontece, mas nunca em silêncio.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -45,11 +29,6 @@ const LINHA = {
   updated_at: "2026-08-15T00:00:00.000Z",
 };
 
-/**
- * Dublê que REGISTRA os filtros por tabela — o teste precisa afirmar sobre a
- * PERGUNTA, não só sobre o número devolvido: um contador que conte a coisa
- * errada também devolve um número.
- */
 function fazerAdmin(opts: {
   gastoDaRegua?: number | null;
   erroDaRegua?: string;
@@ -101,11 +80,6 @@ function fazerAdmin(opts: {
 
 type LinhaDeLlmCalls = Record<string, string | number | null>;
 
-/**
- * Os filtros do PostgREST com a semântica do SQL, só nas formas que a consulta
- * usa — inclusive o `NULL` que não casa com `neq` nem com `not.in`, que é onde
- * um filtro de exclusão some com linhas sem ninguém ver.
- */
 function condicao(l: LinhaDeLlmCalls, col: string, op: string, val: unknown): boolean {
   const v = l[col] ?? null;
   if (op === "is") return val === null || val === "null" ? v === null : v === val;
@@ -194,11 +168,6 @@ describe("o furo de medição é medido, não presumido", () => {
     });
 
     it("transcrição pelos serviços (degraus 1 a 3) não acende: preço próprio, sem tokens", async () => {
-      // Contá-las fazia o card dizer "o produto não sabe o preço do modelo em
-      // uso... a parada pode não acontecer" a toda organização que recebeu um
-      // áudio no mês — com o modelo do turno precificado e a parada funcionando.
-      // `padrao_openrouter` (#3382) é o degrau 3: a própria OpenRouter
-      // transcreve em `/audio/transcriptions`; neste controle não informou custo.
       for (const origem of ["servico_da_instalacao", "padrao_openai_compativel", "padrao_openrouter"]) {
         expect(
           await avisa(semCusto({ purpose: PONTO_TRANSCRICAO_DE_AUDIO, origem_da_escolha: origem })),
@@ -246,9 +215,6 @@ describe("o furo de medição é medido, não presumido", () => {
 
 describe("o número exibido é o número que decide", () => {
   it("o gasto vem da régua, não da coluna materializada", async () => {
-    // A linha traz `current_month_consumed_cents: 999_999` — o contador que soma
-    // desde a instalação. Se ele vazar para a tela, alguém arma uma proteção
-    // contra uma mentira.
     instalar({ gastoDaRegua: 1234 });
     const status = await getBudgetStatus(ORG);
     expect(status.current_month_consumed_cents).toBe(1234);
@@ -256,9 +222,6 @@ describe("o número exibido é o número que decide", () => {
   });
 
   it("régua fora do ar degrada para a coluna — e LOGA a queda", async () => {
-    // O caso concreto é o clone cujo `update.sh` (sem ON_ERROR_STOP) engoliu o
-    // apêndice e não tem a função. Um erro na tela de Uso seria pior; um número
-    // pior em silêncio também.
     instalar({ erroDaRegua: "function does not exist" });
     const status = await getBudgetStatus(ORG);
     expect(status.current_month_consumed_cents).toBe(999_999);
@@ -273,10 +236,6 @@ describe("o número exibido é o número que decide", () => {
   });
 
   it("`blocked_now` fala só do orçamento da ORG: o aviso do teto do PLANO não entra na conta", async () => {
-    // O budget_exceeded com ref_kind='plano' (cobrança) não é deste card: contá-lo
-    // mandaria o admin mexer num teto que não destrava nada, e o PATCH do
-    // orçamento devolveria blocked_now:false com a IA ainda parada pelo plano.
-    // Mesma régua do retratarAvisos da rota.
     const filtros = instalar({ itensBloqueio: 0 });
     await getBudgetStatus(ORG);
     const bloqueio = filtros["agent_inbox_items"] ?? [];

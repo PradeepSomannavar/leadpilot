@@ -1,19 +1,3 @@
-/**
- * O PAINEL DO DIA — reservas por turma, pessoas esperadas e % de confirmadas.
- *
- * Issue #4029, saída 3: uma leitura só, do dia da ORGANIZAÇÃO. O que este
- * arquivo trava, e por quê:
- *
- *  (a) "pessoas esperadas" tem RÉGUA, e ela é a soma de `service_party_size` das
- *      reservas vivas — não a soma das capacidades. Capacidade é lotação da
- *      turma e é publicada à parte; usá-la como "pessoas esperadas" diria que a
- *      clínica espera 10 pacientes numa turma em que ninguém reservou.
- *  (b) percentual de confirmadas com 0, 1 e 3 reservas — inclusive o zero, que
- *      é o caso em que a divisão seria por zero.
- *  (c) dia vazio devolve estrutura VAZIA (não `null`) e percentual explícito.
- *  (d) o dia é o da ORGANIZAÇÃO: 23h de Brasília tem de cair no dia certo, e
- *      00:30 do dia seguinte não pode cair no dia anterior.
- */
 import { describe, expect, it } from "vitest";
 
 import { resumirPainelDoDia, type ReservaDoPainel } from "./painel-do-dia";

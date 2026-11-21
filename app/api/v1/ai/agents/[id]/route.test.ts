@@ -1,14 +1,3 @@
-/**
- * RENOMEAR AGENTE PELA API — o mesmo índice da criação (#3952).
- *
- * `PATCH /api/v1/ai/agents/:id` também escreve `ai_agents.name`, então o índice
- * `ai_agents_name_unique` (`organization_id`, `name`) pode bater aqui. Antes,
- * `23505` virava `500 "Erro ao atualizar agent."`; agora é 409 com o MESMO código
- * da criação, para a tela poder marcar o campo.
- *
- * O que este arquivo também prende: `23505` de outro índice continua 500 — a
- * régua é o nome do índice, não o código (ver `lib/ai/agents/nome-repetido.ts`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

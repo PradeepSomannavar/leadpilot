@@ -1,20 +1,3 @@
-/**
- * #4006 — CONVIDADOS DA EQUIPE E CONTEXTO DO NEGÓCIO NO EVENTO DO GOOGLE.
- *
- * ⚠️ ESTE ARQUIVO É O LADO RED DA ISSUE, e por isso ele importa SÓ módulos que
- * já existiam antes do conserto (`evento.ts` e `sync-model.ts`). Rodado contra
- * `origin/main`, ele falha pelos motivos certos:
- *
- *   1. `participantesDoAgendamento` recebe `teamGuests` e IGNORA — o evento sai
- *      com a ficha e o e-mail digitado, e mais ninguém;
- *   2. `contexto_do_negocio` é propriedade desconhecida — a descrição sai só com
- *      o texto do compromisso, sem negócio/produto/telefone;
- *   3. `delta` não sabe DESconvidar quem saiu da equipe (e o hash `guest` nem
- *      enxerga a lista, então a mudança nunca dispararia PATCH).
- *
- * Se este arquivo importasse os módulos novos, o RED seria "módulo não
- * encontrado" — que não prova comportamento nenhum.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -214,12 +197,6 @@ describe("#4006 · editar o compromisso mexe em attendees sem estragar o resto",
     expect(patch.extendedProperties?.private?.deskcomm_appointment).toBe(AGENDAMENTO);
   });
 
-  /**
-   * A FORMA REAL do evento: todo evento que publicamos volta do Google com as
-   * chaves privadas de identidade. A fixture acima não as traz, e por isso
-   * `delta` passou verde enquanto lançava `ReferenceError` em produção (o
-   * prefixo das chaves não estava importado em `sync-model.ts`).
-   */
   const eventoPublicado = (privadas: Record<string, string>) =>
     ({
       ...evento,

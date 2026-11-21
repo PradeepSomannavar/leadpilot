@@ -6,17 +6,6 @@ import { carregaRadarDeRisco } from "@/lib/leads/radar-de-risco";
 /** O mesmo teto que o módulo usa: a janela que o corte de funil tem de caber. */
 const SCAN_CAP = 500;
 
-/**
- * Funil arquivado continuava no Radar de risco (issue #940): arquivar só marca
- * `crm_pipelines.is_archived`, os leads seguem `open`, e o radar lia todo lead
- * aberto da organização. A mesma função serve a tela (`/api/v1/leads/at-risk`)
- * e a ferramenta da IA (`lib/mcp/tools/retencao.ts`).
- *
- * O banco falso APLICA os filtros (`eq`, `is`, `in`, `not in`) E o `limit`: um
- * dublê que os ignorasse passaria com ou sem o conserto. O `limit` honrado é o
- * que permite provar ONDE o corte mora — ver o terceiro caso.
- */
-
 vi.mock("@/lib/agenda/protecao-followup", () => ({
   protecaoAgendaSupabase: async () => new Map(),
 }));
@@ -53,9 +42,6 @@ function bancoFalso(tabelas: Record<string, Linha[]>, registro: ChamadaIn[] = []
         return chain;
       },
       order: () => chain,
-      // HONRA o teto. Sem isto, "cortar na consulta" e "cortar em JS depois do
-      // `.limit()`" produzem a MESMA saída no dublê, e o teste não distingue as
-      // duas — que é a diferença que o comentário do módulo afirma existir.
       limit: (n: number) => ((linhas = linhas.slice(0, n)), chain),
       maybeSingle: async () => ({ data: linhas[0] ?? null, error: null }),
       then: (res: (v: unknown) => unknown) => Promise.resolve({ data: linhas, error: null }).then(res),
@@ -102,12 +88,6 @@ describe("radar de risco e funil arquivado", () => {
   });
 
   it("o corte dos leads mora na CONSULTA: arquivado não ocupa vaga na janela de 500", async () => {
-    // O LUGAR do corte, não o resultado dele. Os dois casos acima ficam verdes
-    // com o filtro em JS DEPOIS do `.limit(SCAN_CAP)` — e aí o comportamento
-    // muda para quem tem volume: 500 leads de funil arquivado enchem a janela e
-    // o único lead ativo nunca é lido. É exatamente o que
-    // `lib/leads/radar-de-risco.ts` afirma no comentário do corte, e até aqui
-    // nada media.
     const arquivadosEmMassa = Array.from({ length: SCAN_CAP }, (_, i) => ({
       id: `arq-${i}`, organization_id: ORG, status: "open", title: `Arquivado ${i}`,
       pipeline_id: "funil-arquivado", contact_id: null, owner_user_id: null, owner_kind: null,
@@ -135,10 +115,6 @@ describe("radar de risco e funil arquivado", () => {
   });
 
   it("a lista de ids das demandas viaja em lotes, não numa URL só", async () => {
-    // A consulta que resolve o funil das demandas recebia até `SCAN_CAP` uuids
-    // de uma vez, e eles vão na QUERYSTRING do PostgREST (~37 bytes cada,
-    // ~18 KB no teto). Quem corta uma linha de request longa devolve 414/400, e
-    // o radar inteiro viraria 500 para a organização com mais demandas abertas.
     const quantas = 250;
     const leadsArquivados = Array.from({ length: quantas }, (_, i) => ({
       id: `arq-${i}`, organization_id: ORG, status: "open", title: `Arquivado ${i}`,

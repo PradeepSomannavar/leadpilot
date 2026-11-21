@@ -1,10 +1,3 @@
-/**
- * O SEGUNDO consumidor da derivação. O formulário da tela e este montador leem os
- * MESMOS slots — divergir vira impossível por construção, não por disciplina.
- *
- * A fixture é o payload REAL da Graph API (WABA de teste, 2026-07-28). Mock escrito
- * por quem escreveu o montador concorda com ele por construção e não reprova nada.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -102,16 +95,10 @@ describe("buildComponents", () => {
   });
 
   it("template sem parâmetro nenhum não monta componente algum", () => {
-    // `components: []` e `components: undefined` são a mesma coisa para a Meta, mas
-    // um array com componente vazio dentro não é — montar `[{type:'body',parameters:[]}]`
-    // aqui produziria justamente o 132000 ao contrário (mandou o que não foi pedido).
     expect(buildComponents(tpl("hello_world"), {})).toEqual([]);
   });
 
   it("chave de slot endereça o SLOT, não a key — senão um card sobrescreve o outro", () => {
-    // Os dois cards do carrossel têm `key: '1'`. Se a chave de `values` fosse só a
-    // key, o segundo card sobrescreveria o primeiro EM SILÊNCIO — e a tela mostraria
-    // um campo onde existem dois. `slotKey` é a fonte única dos dois lados.
     const c = tpl("jaspers_market_media_carousel_v1");
     expect(c.slots.map((s) => s.key)).toEqual(["1", "1"]);
     expect(c.slots.map((s) => slotKey(s.address, s.key))).toEqual([
@@ -128,10 +115,6 @@ describe("buildComponents", () => {
   });
 
   it("slot de tipo que a derivação ainda não produz FALHA fechado", () => {
-    // `currency`/`date_time` existem em `SlotExpects` e a Meta os monta com objeto
-    // estruturado, não string. Enquanto a derivação não os emitir, montá-los como
-    // texto produziria 132012 — o erro que esta fase existe para matar. Fail-closed
-    // avisa quem for estender a derivação de que este montador precisa acompanhar.
     const c = tpl("jaspers_market_order_confirmation_v1");
     const forjado = {
       ...c,

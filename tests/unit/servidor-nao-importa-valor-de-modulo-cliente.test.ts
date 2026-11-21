@@ -3,19 +3,6 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * Um arquivo de ENTRADA do App Router sem "use client" (page, layout, route…)
- * roda no servidor. Se ele importa de um módulo "use client" algo que não é
- * componente — uma constante, uma função —, o que chega é uma referência de
- * cliente, não o valor: `ABAS_DA_COBRANCA.find is not a function` derrubou
- * /admin/cobranca inteira (PR 3a da cobrança). Nem o tsc nem o vitest veem a
- * fronteira; só o e2e via, e tarde. Componente (PascalCase) atravessa: é o uso
- * previsto. Hook importado aqui também é erro (hook não roda no servidor).
- *
- * O recorte são só os arquivos de entrada porque são os únicos que SEMPRE são
- * servidor: um módulo sem diretiva importado só por cliente pode usar hook à vontade.
- */
-
 const RAIZ = path.resolve(__dirname, "../..");
 const ENTRADA = /^(page|layout|template|default|not-found|route)\.tsx?$/;
 const DIRETIVA_CLIENTE = /^\s*(\/\/[^\n]*\n\s*)*["']use client["']/;

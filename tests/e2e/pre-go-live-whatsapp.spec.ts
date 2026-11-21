@@ -25,10 +25,6 @@ test("admin configura testes, remove número, confirma abertura e volta a restri
   const orgId = org!.id;
   // Esta spec cobre a configuração do canal após onboarding, não o wizard.
   expect((await admin.from("organizations").update({ onboarded_at: new Date().toISOString() }).eq("id", orgId)).error).toBeNull();
-  // Este spec passa a montar o nome com o MESMO gerador que o banco usa (#686):
-  // o que ele inserir tem de caber no que o WAHA aceita e ter o formato real,
-  // senão a prova de tela continua passando ao lado do mesmo defeito que o
-  // invariante passava. O banco recusa acima do teto antes do insert sair.
   const sessao = nomeDaSessaoNovo(orgId);
   expect(nomeDaSessaoCabeNoWaha(sessao)).toBe(true);
   expect(sessao).toMatch(/^org_[0-9a-f]{8}_[0-9a-f]{32}$/);

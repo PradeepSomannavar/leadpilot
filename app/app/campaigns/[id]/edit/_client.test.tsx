@@ -1,11 +1,4 @@
 // app/app/campaigns/[id]/edit/_client.test.tsx
-/**
- * O AVISO DO TETO NA PRÉVIA DA EDIÇÃO (#2402, #2404).
- *
- * A mesma ponta da tela de criação, com a carga real por trás: o `truncado`
- * de `buscarCandidatos` só protege o operador se a edição — que é onde uma
- * campanha grande é conferida de novo — também mostrar o recibo.
- */
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

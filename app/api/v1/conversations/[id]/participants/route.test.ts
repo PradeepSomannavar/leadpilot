@@ -28,26 +28,6 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-/**
- * /api/v1/conversations/[id]/participants (issue #2542) — a PORTA do convite e a
- * LEITURA da lista.
- *
- * O duplê do banco é dominado pelas queries da rota: `conversations`,
- * `user_organizations` (o alvo tem de ser membro ativo `agent`+) e
- * `conversation_participants` (o vínculo).
- *
- * ─── O que este arquivo mede (e o que ele NÃO mede) ────────────────────────
- *
- * Mede QUEM pode chamar (dono ou gestor no convite) e — o caso desta issue —
- * QUEM pode LER a lista. O GET lê a conversa pelo cliente de SESSÃO: a decisão é
- * a RLS de `conversations`, e por isso o duplê de sessão aplica a RLS (`visiveis`)
- * em vez de devolver tudo. O acesso do convidado à conversa, no banco de
- * verdade, é medido no invariante de banco (test:db).
- *
- * O `autoriza()` reproduz o EFEITO da porta real: o `requireRole` de produção
- * grava `authz.denied` quando nega (`lib/auth/require-role.ts`). Sem esse efeito,
- * uma rota que voltasse a passar pela porta auditada ficaria verde.
- */
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
 const CONV_A = "aaaaaaaa-1111-4000-8000-000000000001";
@@ -144,11 +124,6 @@ function clienteFake() {
   return { from: builder } as unknown as SupabaseClient;
 }
 
-/**
- * O cliente de SESSÃO — é daqui que o GET lê a conversa, então é AQUI que a RLS
- * de `conversations` vive no teste: só a conversa em `visiveis` volta. É o ponto
- * do conserto — o GET deixou de decidir por papel e passou a decidir pela RLS.
- */
 function sessaoFake() {
   function builder(tabela: string) {
     const filtros: Array<[string, unknown]> = [];
@@ -170,11 +145,6 @@ function sessaoFake() {
 }
 
 function req(url: string, metodo: string, body?: unknown) {
-  // GET/HEAD não pode levar corpo — o NextRequest rejeita antes da rota rodar.
-  // O `body` vai no literal (e não num `RequestInit` mutado em dois tempos): o
-  // `RequestInit` do DOM tem `signal?: AbortSignal | null`, que NÃO casa com o do
-  // `NextRequest` (`signal?: AbortSignal`) — anotar explicitamente reprovava o
-  // `typecheck`. Sem anotação, o literal é tipado pelo próprio construtor.
   return new NextRequest(`http://localhost${url}`, {
     method: metodo,
     headers: { "content-type": "application/json" },
@@ -195,15 +165,6 @@ function sessao(chamador = DONO, role = "agent") {
   } as never);
 }
 
-/**
- * A autorização FIEL à porta real: decide pelo RANK do papel efetivo e, quando
- * NEGA, grava `authz.denied` (`lib/auth/require-role.ts`). Sem esse efeito, uma
- * rota que voltasse a passar pela porta auditada passaria verde — é o par
- * (i)/(ii) deste arquivo que tem de cair quando a negação volta a ser gravada.
- *
- * `chamador` é quem está logado — é ele, e não o dono da conversa, que decide
- * se o caminho "dono OU gestor" passa.
- */
 function autoriza(papelEfetivo: Role = "manager", chamador = DONO) {
   vi.mocked(requireRole).mockImplementation(async (role: string) => {
     if (ROLE_RANK[papelEfetivo] >= ROLE_RANK[role as Role]) {
@@ -408,9 +369,6 @@ describe("GET /api/v1/conversations/[id]/participants — listar", () => {
   });
 
   it("(i) um agent que abre a conversa da FILA (sem dono, sem ser participante) NÃO grava authz.denied", async () => {
-    // `visibility_mode` default (`own_and_unassigned`): a RLS mostra a fila sem
-    // dono a QUALQUER agent — e ele via a conversa, mas a porta auditada recusava
-    // a lista e gravava um `authz.denied` falso a cada abertura.
     conversas = [{ id: CONV_A, organization_id: ORG_A, assigned_to_user_id: null }];
     // Nem dono, nem gestor: se a porta auditada voltar ao caminho, ela NEGA.
     autoriza("agent");
@@ -444,9 +402,6 @@ describe("GET /api/v1/conversations/[id]/participants — listar", () => {
   });
 
   it("(iii) o PARTICIPANTE convidado continua vendo a LISTA (o ramo da RLS)", async () => {
-    // A RLS de `conversations` já tem o ramo do participante (migration 0661):
-    // ele vê a conversa, então vê quem participa. O caso não pode ficar verde só
-    // porque o GET deixou de sair — aqui a lista CHEGA.
     sessao(COLEGA);
     autoriza("agent", COLEGA);
     participantes = [

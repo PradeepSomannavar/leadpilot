@@ -1,21 +1,3 @@
-/**
- * "Devolver ao automático" NÃO TIRA A CONVERSA DE OUTRO ATENDENTE (#3436).
- *
- * A rota soltava o dono (`fn_conversation_assign` com `release`), limpava o
- * silêncio e devolvia o comando ao agente para qualquer `agent` da organização,
- * sem olhar `conversations.assigned_to_user_id`. Agora: conversa com dono que
- * não é quem pediu só é devolvida por `manager` ou acima.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Tirar o ramo de recusa da rota (`if (dono && … roleAtLeast …)`): o caso
- *   "agent na conversa de OUTRO atendente" acusa (200 em vez de 403).
- * - Trocar `roleAtLeast(activeOrg.role, "manager")` por `true`: o mesmo caso
- *   acusa — é o papel que decide, não a leitura do dono sozinha.
- *
- * O que este arquivo mede: a REGRA da rota (`devolverAtendimentoAoAgente` é
- * mockada). O isolamento por organização, com a função de verdade e dois
- * tenants semeados, está em `route.isolamento.test.ts`.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,12 +26,6 @@ function sessao(role: string, idioma = "pt-BR") {
   } as Awaited<ReturnType<typeof requireRole>>);
 }
 
-/**
- * A conversa pertence a `dono` (ou a ninguém, com `null`). O dublê responde a
- * única leitura que a rota faz antes de devolver — e é de propósito que ele
- * NÃO implementa filtro: quem prova que o filtro de org existe é o teste de
- * isolamento, com a função de verdade.
- */
 function conversaDe(dono: string | null) {
   const b: Record<string, unknown> = {};
   b.select = () => b;
@@ -95,10 +71,6 @@ describe("reactivate-bot e o dono da conversa (#3436)", () => {
   });
 
   it("a recusa sai no idioma de quem pediu (espanhol), não em português", async () => {
-    // A frase da recusa mora na ROTA (API), e o guarda de i18n varre o AST das
-    // TELAS — por isso ela precisa de um caso próprio: sem a entrada em
-    // `lib/i18n/dicionario.ts`, `traduzir` degrada para o português e quem usa a
-    // interface em espanhol lê a recusa no idioma errado.
     sessao("agent", "es");
     conversaDe(COLEGA);
     const res = await chamar();

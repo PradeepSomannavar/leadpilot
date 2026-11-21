@@ -1,17 +1,3 @@
-/**
- * A ROTA DO HISTÓRICO ENTREGA O NOME DE QUEM ENVIOU (#4031).
- *
- * O balão só desenha o que recebe: ele não faz consulta. Então o lugar de
- * provar que "Atendente · Andreia" aparece de verdade é AQUI — o campo tem de
- * sair no JSON de `GET /api/v1/conversations/[id]/messages`, e a leitura do
- * nome tem de acontecer UMA vez por página.
- *
- * Mocks: o handler de mensagens (que faz a consulta RLS e a paginação, coberto
- * por `tests/invariants/messages-list-paginacao.test.ts`), a sessão e o portão
- * de organização. O enriquecimento é o código REAL — mocká-lo provaria o mock.
- * A única dependência externa substituída é o GoTrue Admin API
- * (`nomesDosAtendentes`), que o dublê troca por um mapa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

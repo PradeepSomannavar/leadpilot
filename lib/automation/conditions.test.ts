@@ -31,22 +31,11 @@ describe("evaluateConditions", () => {
   it("contains em string (case-insensitive)", () =>
     expect(evaluateConditions([{ field: "lead.custom_fields.utm_source", op: "contains", value: "INSTA" }], ctx)).toBe(true));
 
-  /**
-   * #956: em lista, `contains` exigia a tag IDÊNTICA, com caixa. Quem escreve a
-   * regra digita "Google"; a tag guardada é `google` (o editor de tags do
-   * contato no Inbox grava em minúsculas) ou `google ads`. O rótulo na tela é
-   * "contém" — e em texto ele já era "contém" sem caixa.
-   */
   const comTags = (tags: string[]) => ({ event: { added_tags: tags } });
   it("contém em lista: casa a tag de caixa diferente", () =>
     expect(
       evaluateConditions([{ field: "event.added_tags", op: "contains", value: "Google" }], comTags(["google"])),
     ).toBe(true));
-  // Os dois casos abaixo eram POSITIVOS na primeira versão do #957 ("pedaço da
-  // tag"). O dono escolheu pertinência: a regra que o operador escreveu para
-  // `Google` não passa a alcançar quem tem `Google Ads`. São o controle que
-  // separa a decisão (B) da (A) — sem eles, "casa a caixa diferente" sozinho é
-  // satisfeito pelas duas.
   it("contém em lista: NÃO casa pedaço de tag", () =>
     expect(
       evaluateConditions([{ field: "event.added_tags", op: "contains", value: "Google" }], comTags(["Google Ads"])),
@@ -82,28 +71,9 @@ describe("evaluateConditions", () => {
     ).toBe(false));
   it("campo ausente → condição falsa, não erro", () =>
     expect(evaluateConditions([{ field: "lead.ghost", op: "eq", value: "x" }], ctx)).toBe(false));
-  /**
-   * #2727 — MUDANÇA DELIBERADA. Antes: `neq` em campo AUSENTE devolvia `true`
-   * ("ausente ≠ valor"), e era o defeito medido na issue: "crianças ≠ 0"
-   * disparava para quem nem preencheu o campo. Agora `neq` exige valor presente
-   * — quem quer "não preenchido" escreve `is_empty`. Ver o bloco de semântica
-   * de campo ausente logo abaixo.
-   *
-   * A expectativa antiga (`→ true`) veio da main e é a ÚNICA contradição entre
-   * os dois lados deste merge: ela foi substituída por esta, não removida para
-   * o conflito sumir — está declarada no PR.
-   */
   it("campo ausente com neq → false (neq exige valor presente)", () =>
     expect(evaluateConditions([{ field: "lead.ghost", op: "neq", value: "x" }], ctx)).toBe(false));
 
-  /**
-   * #2973: a comparação sem caixa já existia; sem ACENTO e sem PONTUAÇÃO não.
-   * O lead escreve a mesma frase com um acento a mais ou a menos e a regra não
-   * dispara — sem erro e sem aviso —, e o operador passa a ler a automação como
-   * aleatória. Os casos abaixo prendem a forma NOVA nos dois lados (o valor da
-   * condição e o texto recebido); os controles fecham a porta para "afrouxou
-   * demais" — inclusive o `eq`, que continua comparação EXATA.
-   */
   const comTexto = (texto: string) => ({ event: { body_preview: texto } });
 
   it("contém em texto: casa com e sem acento, nos DOIS sentidos", () => {
@@ -181,11 +151,6 @@ describe("evaluateConditions", () => {
     ).toBe(false);
   });
 
-  /**
-   * Doc 161 (16/10), opção D: a pontuação vira ESPAÇO, não some. O caso que
-   * motivou a #2973 é a mensagem pronta do anúncio que o lead edita. Os casos
-   * acima passam só com o acento; este é o que prende a pontuação.
-   */
   it("contém em texto: a mensagem do anúncio casa mesmo sem a pontuação", () => {
     for (const recebido of ["ola vi o anuncio", "ola, vi o anuncio", "Olá!! Vi o anúncio."]) {
       expect(
@@ -233,16 +198,7 @@ describe("evaluateConditions", () => {
     ).toBe(false);
   });
 
-  /**
-   * #2973 — a TABELA da issue, linha por linha. A normalização já está na
-   * `main` desde o #3028; estes casos existem porque a regra do acento estava
-   * presa só pelo lado POSITIVO ("anúncio" casa "anuncio"). Sem o controle
-   * negativo, "tirar o acento" e "casar tudo" produzem o mesmo verde.
-   */
   it("contém: tirar o acento NÃO junta palavra diferente", () => {
-    // "coração" normaliza para "coracao" e "coral" continua "coral": nenhum dos
-    // dois contém o outro. Se a remoção de diacrítico escorregasse para um
-    // truncamento (ou o `contains` para um prefixo), este par ficaria verde.
     expect(
       evaluateConditions([{ field: "event.body_preview", op: "contains", value: "coral" }], comTexto("meu coração")),
     ).toBe(false);
@@ -269,9 +225,6 @@ describe("evaluateConditions", () => {
   });
 
   it("controles estritos: número, data e id NÃO passam pela grafia do contém", () => {
-    // A normalização é do `contains`/`not_contains`. Igualdade de número, data
-    // e identificador continua EXATA — quem compara `eq` com um id não pode
-    // casar outro id só porque a caixa difere, nem "5.000" casar 5000.
     const campos = {
       lead: { valor_cents: 5000 },
       event: { sent_at: "2026-10-31" },
@@ -289,11 +242,6 @@ describe("evaluateConditions", () => {
   });
 });
 
-/**
- * #2727 — a tabela de verdade dos operadores NOVOS e a semântica de campo
- * AUSENTE. Cada operador é medido nos três estados: valor presente, valor
- * vazio (string `""` / lista `[]`) e campo que NÃO existe.
- */
 describe("operadores novos (#2727)", () => {
   const contexto = {
     lead: {
@@ -367,11 +315,6 @@ describe("operadores novos (#2727)", () => {
   });
 });
 
-/**
- * #2727 — os GRUPOS `{all}` / `{any}` e a compatibilidade: a LISTA SIMPLES
- * (formato guardado antes desta mudança) tem de continuar avaliando IGUAL,
- * valendo como `all`.
- */
 describe("grupos all/any e compatibilidade (#2727)", () => {
   const ctx = { a: 1, b: 2, c: 3, va: "10", vb: "5" };
 
@@ -453,11 +396,6 @@ describe("grupos all/any e compatibilidade (#2727)", () => {
   });
 });
 
-/**
- * #2727 — a CONTAGEM que a tela de operação mostra. Contar `conditions.length`
- * devolvia 0 para `{any:[…]}` (um objeto não tem comprimento) e a tela dizia
- * "sem condições" para uma regra com duas — `lib/operacao/regras-automaticas.ts`.
- */
 describe("contarCondicoes (#2727)", () => {
   const linha = { field: "a", op: "eq" as const, value: "1" };
 

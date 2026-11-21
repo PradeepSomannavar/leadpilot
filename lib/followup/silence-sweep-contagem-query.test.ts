@@ -2,14 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { createSupabaseSilenceSweepDb } from "./silence-sweep";
 
-/**
- * `loadContagemDeInscricoes` — a query de produção do teto de repetições.
- *
- * O PostgREST devolve no máximo 1000 linhas por resposta, SEM erro. O fake
- * imita isso: aplica o `.range()` pedido e corta em 1000. Sem paginar, um lote
- * de contatos com mais de 1000 inscrições somadas era contado pela metade — e o
- * teto falhava aberto justo para quem está em laço há meses.
- */
 const MAX_ROWS = 1000;
 
 function fakeAdmin(linhas: Array<{ contact_id: string }>) {

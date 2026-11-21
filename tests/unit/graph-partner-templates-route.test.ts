@@ -3,16 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Canais from "@/lib/channels";
 
-/**
- * A rota de modelos do canal Datafy (recorte do #1130, @vgamkt): desligada por
- * padrão, com papel, corpo validado, organização da sessão e contrato derivado.
- *
- * Inclui o editar/apagar que a #1734 religou: a rota recusava os dois com 422
- * porque o DELETE desta plataforma, por nome só, levava TODAS as variantes de
- * idioma enquanto a tela apagaria uma (#1728). O alvo agora resolve o id da
- * variante por nome+idioma, e a rota passa pela mesma `executarGestao` do outro
- * parceiro — inclusive pela pergunta "onde este modelo está em uso?".
- */
 const h = vi.hoisted(() => ({
   role: vi.fn(),
   audit: vi.fn(),
@@ -32,9 +22,6 @@ vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/channels/graph-parceiro/credentials", () => ({
   canalGraphParceiroLigado: h.ligado,
-  // O binding do parceiro importa estas duas desde a #3635 (o cliente Graph
-  // virou compartilhado). O caminho deste teste passa pelo adapter dublado, então
-  // elas só precisam EXISTIR — mas `vi.mock` reprova import nomeado ausente.
   resolveGraphPartnerCreds: async () => null,
   graphPartnerGraphBase: () => "https://graph.facebook.com/v22.0",
 }));
@@ -126,11 +113,6 @@ describe("rota de modelos do canal parceiro Graph", () => {
   });
 
   it("⭐ editar e apagar miram a VARIANTE (nome + idioma) e passam pela gestão", async () => {
-    // Era 422 e a plataforma não era tocada: o DELETE desta plataforma, por
-    // nome só, apagava TODAS as variantes de idioma enquanto a tela apagaria
-    // uma (#1728). Desde a #1734 o alvo resolve o id da variante por
-    // nome+idioma antes de falar com a plataforma (#1734), e a rota usa a
-    // mesma `executarGestao` da rota do outro parceiro.
     h.espelho = [{ id: "tpl-1", name: "boas_vindas", language: "pt_BR" }];
     const alvo = { name: "boas_vindas", language: "pt_BR" };
 

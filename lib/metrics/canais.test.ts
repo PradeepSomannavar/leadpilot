@@ -1,19 +1,3 @@
-/**
- * A linha "Por canal" (issue #2390) — montagem pura + a RÉGUA da RPC.
- *
- * Duas metades, nenhuma delas abre banco:
- *
- *  - a montagem da linha (`montarLinhas`/`totalDeConversas`/`rotuloCanal`), que
- *    é o que a rota entrega e a tela pinta;
- *  - a régua da migration 0590, lida DO ARQUIVO: é ela que garante que a conta
- *    por canal é a MESMA da irmã `fn_attendant_metrics` (0037) — bot fora,
- *    `t1 <= t0` descartado e vazamento fora da média — e que o `group by` é por
- *    `channel_session_id`.
- *
- * A segunda metade é também a prova de sabotagem pedida na issue: trocar o
- * `group by c.channel_session_id` por `group by c.assigned_to_user_id` deixa
- * EXATAMENTE UM teste vermelho, e é o da contagem por canal.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

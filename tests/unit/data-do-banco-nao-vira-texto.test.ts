@@ -1,45 +1,3 @@
-/**
- * A CLASSE DO `Date` × `string` — a régua que lê coluna de data e decide por TIPO.
- *
- * O caso de origem (#3846): `midiaDerivavelPendente` respondia "nada pendente"
- * CONTRA POSTGRES DE VERDADE, porque exigia `typeof quando === "string"` e o
- * driver `pg` entrega `timestamptz` como `Date`. Os dublês de pool devolvem
- * string, então nenhum teste de unidade via — a guarda do #3841 ficou inerte em
- * produção até alguém medir com banco real (#3845/#3849).
- *
- * Aquele não era um caso isolado, era a CLASSE. Esta cerca não guarda um arquivo:
- * varre a árvore inteira e reprova a FORMA, em três decisões:
- *
- *   1. `typeof <coluna de data> === "string"` (ou `!==`) decidindo o fluxo num
- *      arquivo que consulta o driver com SQL cru (`.query(`) — é o molde exato do
- *      defeito: certo para PostgREST/`jsonb`, inerte para `pg`;
- *   2. `Date.parse(<coluna de data>)` no mesmo tipo de arquivo — a outra metade
- *      da classe: sobre um `Date` devolve `NaN`, e `NaN` não é maior nem menor
- *      que nada, então toda comparação vira `false` EM SILÊNCIO;
- *   3. e as duas saídas legítimas, que a cerca reconhece sozinha:
- *      · o arquivo trata as DUAS formas do mesmo nome (`x instanceof Date`
- *        presente) — é o conserto do #3846;
- *      · a consulta já normaliza na borda (`starts_at::text`, `to_char(...)`).
- *
- * ─── Por que lista CONGELADA, e não zero-tolerância ──────────────────────────
- *
- * Sobra um punhado de decisões por `typeof` que estão CERTAS: o valor vem de
- * `jsonb`, de payload de webhook ou de um histórico já normalizado na leitura do
- * contexto. Elas entram em `DEVIDAS` com o motivo escrito, no padrão do
- * repositório (`MIGRATIONS_QUE_NAO_RODAM`, `DIVERGENCIAS_CONGELADAS`) e com
- * cobrança nos DOIS sentidos:
- *
- *   · decisão nova fora da lista → REPROVA (é a classe voltando);
- *   · entrada cuja decisão deixou de existir → REPROVA com "dívida paga: remova a
- *     entrada" (senão a lista vira cemitério e esconde a próxima).
- *
- * ─── O que a cerca NÃO é ─────────────────────────────────────────────────────
- *
- * Não é prova de runtime: quem prova que a régua VÊ o que o driver entrega é o
- * invariante de banco (`tests/invariants/data-do-banco-nao-vem-como-texto.test.ts`,
- * `pnpm test:db`). Esta peça é a catraca estática — barata, roda em `pnpm cercas`
- * e pega o caso novo no commit, não na madrugada em produção.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
@@ -51,13 +9,6 @@ const RAIZ = process.cwd();
 /** Onde mora código de produção. `tests/` fica de fora: lá a string é o dado. */
 const DIRETORIOS = ["lib", "app", "workers", "scripts", "hooks", "components"];
 
-/**
- * Nome de coluna de data. A lista é de SUFIXOS/prefixos do schema
- * (`supabase/baseline.sql`), não de variáveis: `sent_at`, `created_at`,
- * `run_after`, `paused_until`, `expira_em`, `opened_at`… mais os nomes que o
- * repositório dá ao instante quando o alias já perdeu a coluna (`quando`,
- * `instante`, `nascimento`).
- */
 const NOME_DE_DATA =
   /(?:^|_)(?:at|on|em|ate|until|after|since)(?:_|$)|(?:^|_)(?:expira|prazo|quando|instante|nascimento|venc)|(?:^|_)(?:created|updated|sent|started|finished|opened|closed|resolved|paused|archived|deleted|scheduled|start|end)(?:_|$)/i;
 
@@ -66,11 +17,6 @@ const CONSULTA_SQL = /\.query\s*(?:<|\()/;
 
 type Achado = { arquivo: string; linha: number; nome: string; forma: "typeof" | "parse" };
 
-/**
- * A entrada congelada: uma decisão por `typeof`/`Date.parse` que está CERTA, com
- * o motivo medido. `nome` é o último pedaço da expressão (`abertura.sent_at` →
- * `sent_at`), para a entrada sobreviver a renomear a variável local.
- */
 type Devida = { arquivo: string; nome: string; motivo: string };
 
 const DEVIDAS: readonly Devida[] = [
@@ -144,11 +90,6 @@ function nomeDoAlvo(expr: ts.Expression): string | null {
   return null;
 }
 
-/**
- * O detector, puro sobre o texto — é o mesmo caminho para a árvore do repo e para
- * o caso sintético do último `it` (que prova que ele TEM dentes, sem depender de
- * o repositório continuar tendo um defeito).
- */
 export function varrer(arquivo: string, fonte: string): { achados: Achado[]; excecoes: string[] } {
   const sf = ts.createSourceFile(arquivo, fonte, ts.ScriptTarget.ES2022, true);
   const achados: Achado[] = [];

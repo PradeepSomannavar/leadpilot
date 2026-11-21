@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { diasDoRecorte, recorteDaGrade } from "./recorte-da-grade";
 
-/**
- * As datas do vermelho de 2026-09-24. Montadas em hora LOCAL (como a
- * `ancoraLocalDoDia` monta), para o teste valer em qualquer fuso de máquina.
- */
 const dia = (a: number, m: number, d: number, h = 0) => new Date(a, m - 1, d, h);
 
 describe("recorteDaGrade", () => {

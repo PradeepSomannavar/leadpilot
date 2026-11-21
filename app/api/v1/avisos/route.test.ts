@@ -11,20 +11,6 @@ import { enviarPushDaOrg } from "@/lib/notifications/web_push";
 
 import { POST } from "./route";
 
-/**
- * POST /api/v1/avisos — o aviso escrito pelo ADMIN (#1418, fatia 1).
- *
- * O que este teste protege é a diferença entre "salvei o recado" e "o recado
- * tocou o celular de alguém": a janela. Publicar cedo demais entrega antes da
- * hora combinada; publicar um aviso já expirado entrega o que não vale mais.
- * Nos dois casos o certo é gravar e NÃO empurrar.
- *
- * O agendamento é o terceiro caso, e a resposta é outra: nada publica o aviso
- * DEPOIS nesta fatia (não há cron/worker), então um `publicar_em` no futuro
- * ficaria gravado para sempre sem tocar em ninguém. Ele é RECUSADO com 400
- * antes do insert, e a mensagem diz o caminho — publicar agora ou sem data.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -141,9 +127,6 @@ describe("POST /api/v1/avisos", () => {
   });
 
   it("absorve o relógio do cliente adiantado alguns segundos e grava como agora", async () => {
-    // "Publicar agora" num navegador com skew manda um instante à frente do
-    // servidor. Isso NÃO é agendamento: entra, e o valor gravado é o relógio
-    // desta rota — a linha não nasce no futuro.
     const banco = bancoQueSalva(avisoSalvo({ publicar_em: AGORA.toISOString() }));
     vi.mocked(createAdminClient).mockReturnValue(banco as never);
 
@@ -181,9 +164,6 @@ describe("POST /api/v1/avisos", () => {
   });
 
   it("nenhum aviso aceito nasce com `publicar_em` no futuro", async () => {
-    // A varredura dos caminhos que chegam ao insert: ausente, passado e o
-    // futuro que a tolerância transforma em "agora". Em todos, o valor gravado
-    // é preenchido e <= relógio da rota — o banco não guarda um agendamento órfão.
     const casos: Array<string | undefined> = [
       undefined,
       new Date(AGORA.getTime() - HORA_MS).toISOString(),
@@ -238,12 +218,6 @@ describe("POST /api/v1/avisos", () => {
   });
 
   it("recusa em acompanhamento somente leitura, antes de gravar e de empurrar", async () => {
-    // `support_readonly` enxerga a empresa mas não escreve: o aviso sairia como
-    // push para todos em nome do cliente. A guarda de efeito vem antes do RBAC
-    // e do admin client, e é o que este caso mede (ordem, não só status).
-    // `requireSupportWrite` devolve `NextResponse<ApiError>` (é o `fail()` que a
-    // rota repassa). O dublê espelha o corpo e o status reais para o 403 testado
-    // aqui ser o mesmo objeto que a produção entrega, não um Response genérico.
     vi.mocked(requireSupportWrite).mockResolvedValue(
       NextResponse.json<ApiError>(
         { error: { code: "forbidden", message: "Acompanhamento somente leitura." } },

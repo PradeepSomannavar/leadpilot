@@ -1,15 +1,3 @@
-/**
- * BLUEPRINT DE FUNIS PELA TELA (#1995, fatia 2) — a jornada de quem leva a
- * configuração do quadro de uma organização para outra.
- *
- * Um fio só, porque é assim que se usa: em Configurações › Funis o gestor
- * exporta o arquivo, aplica-o (aqui, um funil dele com nome novo, para a prova
- * não depender do estado da organização) e vê o funil novo na lista; aplica o
- * MESMO arquivo de novo e a tela diz que ele já estava lá — nada duplicou.
- *
- * O funil criado termina arquivado pela API, então a spec roda quantas vezes
- * for preciso. Pré-requisito: seed de credenciais (rodado aqui se faltar).
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";

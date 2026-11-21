@@ -1,22 +1,3 @@
-/**
- * A leitura dos fatores de MFA falha FECHADA.
- *
- * O `listFactors()` do auth-js (2.117.x) não lança quando o `getUser()` interno
- * falha: ele DEVOLVE `{ data: null, error }`. `isMfaEnrolled()` lia só `data`,
- * respondia "não tem fator", e `mfaEmDivida()` liberava a sessão `aal1` de quem
- * TEM fator cadastrado.
- *
- * Hoje `isMfaEnrolled()` lê `user.factors` do próprio `getUser()` (a mesma ida
- * ao GoTrue que `loadAuthUser` faz), e a forma da falha é a mesma: o `getUser()`
- * DEVOLVE `{ data: { user: null }, error }`, não lança.
- *
- * O stub reproduz a forma REAL da falha — um valor devolvido, não uma promessa
- * rejeitada. `mockRejectedValue` aqui passaria mesmo sem o conserto, porque a
- * rejeição já propagava; o defeito mora justamente no erro que chega como dado.
- *
- * Arquivo próprio (e não `require-role-mfa.test.ts`) para não colidir com o PR
- * que mexe naquele arquivo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";

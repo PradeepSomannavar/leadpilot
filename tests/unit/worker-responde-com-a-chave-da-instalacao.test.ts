@@ -1,33 +1,3 @@
-/**
- * A CHAVE DA INSTALAÇÃO ATENDE O WORKER — inclusive quando só há `OPENAI_API_KEY`.
- *
- * O `install.sh` oferece OpenAI como provedor e a chave vai para
- * `OPENAI_API_KEY`; o catálogo (`ai_models`, migration 0104) serve o id do
- * modelo BARE (`gpt-5.6-terra`, o `is_default_for_provider` da OpenAI), sem
- * prefixo de rota; e o turno real monta o provedor pelo par (provider da
- * organização, chave do ambiente) em `buildModel`. É por isso que o ensaio do
- * agente e o "Sugerir resposta" respondem numa instalação assim.
- *
- * O worker de resposta automática não respondia. Ele resolvia o modelo por
- * `resolveLanguageModel`, que roteia pelo PREFIXO do id canônico
- * (`openai/gpt-5.6-terra`): id sem prefixo não acha provedor nenhum, o resolver
- * devolvia `null` e a mensagem do cliente era pulada com
- * `reason: "ai_gateway_key_missing"` — com a chave certa no `.env` (issue
- * #1181).
- *
- * O que este teste prende: com só `OPENAI_API_KEY`, o id do catálogo resolve no
- * provedor que a ORGANIZAÇÃO escolheu; o id que chega ao SDK é o do catálogo,
- * sem a rota (o prefixo é rota, não nome de modelo); sem chave nenhuma o
- * desfecho continua o mesmo; e id de outro provedor não passa a ser atendido
- * pela chave da OpenAI.
- *
- * E os DOIS CAMINHOS da escada de chave, medidos separadamente: quando a conta
- * TEM credencial utilizável quem responde é ela (`credencial_da_organizacao`);
- * quando a conta NÃO tem, quem responde é a chave da plataforma
- * (`padrao`) — inclusive quando o provedor que a organização registrou não tem
- * chave no ambiente, caso em que quem decide de quem é o id BARE é o catálogo
- * `ai_models` e não uma tentativa com qualquer chave que exista.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const envMock: Record<string, string> = {};
@@ -155,15 +125,6 @@ describe("o worker responde com a chave da instalação", () => {
   });
 
   it("id prefixado não paga a leitura do provedor da organização", async () => {
-    // O caminho da instalação padrão (chave Anthropic, sem credencial
-    // cadastrada) roda a cada evento do worker de sentimento. A única leitura
-    // de `organizations` que lhe cabe é a da procura por credencial; a do
-    // provedor só serve a id BARE e seria descartada aqui.
-    //
-    // O provedor da organização deste cenário é a ANTHROPIC, que é o que o
-    // teste descreve (chave Anthropic no ambiente). Com `openai` gravado, o par
-    // `openai + anthropic/claude-haiku-4-5` é recusado de propósito pela régua
-    // nova da issue #2377 — e este teste não é sobre a régua.
     estado.settings = { llm: { provider: "anthropic" } };
     envMock.ANTHROPIC_API_KEY = "sk-ant";
 
@@ -200,11 +161,6 @@ describe("o worker responde com a chave da instalação", () => {
   });
 
   it("conta no provedor SEM chave no ambiente: o degrau é o do MODELO no catálogo", async () => {
-    // O caso que a issue #1181 descreve e que a main ainda não respondia: o
-    // gatilho semeia `anthropic` na organização, o instalador coletou só
-    // `OPENAI_API_KEY`, e o id BARE do catálogo é da OpenAI. A rota do provedor
-    // da conta não acha chave nenhuma, o ponto pedia silêncio com
-    // `ai_gateway_key_missing` — e a chave da instalação estava lá o tempo todo.
     envMock.OPENAI_API_KEY = "sk-openai";
     estado.settings = { llm: { provider: "anthropic" } };
     estado.catalogo = { provider: "openai" };
@@ -216,9 +172,6 @@ describe("o worker responde com a chave da instalação", () => {
   });
 
   it("o catálogo não vira passe livre: id de outro provedor continua sem resposta", async () => {
-    // Controle negativo do degrau novo: a instalação tem só a chave da OpenAI,
-    // mas o id é da Anthropic — mandá-lo para o endpoint da OpenAI seria
-    // adivinhar provedor, que é exatamente o freio do PR #151.
     envMock.OPENAI_API_KEY = "sk-openai";
     estado.settings = { llm: { provider: "anthropic" } };
     estado.catalogo = { provider: "anthropic" };

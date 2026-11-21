@@ -6,26 +6,6 @@ import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
 import { buscarFeedDaUrl } from "@/lib/catalogo/feed-remoto";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * POST /api/v1/products/feed — a INTERFACE da fonte de catálogo.
- *
- * ─── O que este arquivo prova ───────────────────────────────────────────────
- *
- * `lib/catalogo/feed.test.ts` prova a REGRA (o plano). Aqui se prova o que a
- * regra não pode provar sozinha, e que é onde o defeito mora:
- *
- *  1. `dry_run` NÃO escreve — nem produto, nem fonte. Mock conta ZERO insert,
- *     update, delete e upsert;
- *  2. aplicar DESATIVA, não apaga: o UPDATE com `ativo = false` acontece e não
- *     existe DELETE em lugar nenhum;
- *  3. sem papel `manager` a rota responde 403 e não escreve nada;
- *  4. a organização vem do COOKIE: um `organization_id` no corpo é ignorado.
- *
- * O quarto é a mesma classe de bug que o teste da rota de produto avulso cobra
- * (CLAUDE.md, multi-tenancy): aceitar o escopo do corpo é escrever no catálogo
- * de outra loja com o papel de `manager` da própria.
- */
-
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 

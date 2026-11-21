@@ -1,46 +1,3 @@
-/**
- * A RESPOSTA AO FOLLOW-UP, PELO JEV — o que o admin vê no cartão, pela tela.
- *
- * A tarefa `followup` ("Ler a resposta ao follow-up") SÓ OBSERVA nesta versão, e
- * só roda onde a IA de sempre escolhe a saída de um passo "Classificar (IA)":
- * um follow-up publicado (ou uma inscrição que ainda anda numa versão) com esse
- * passo e DUAS saídas ou mais. Com uma saída só não há escolha — a IA de sempre
- * e o Jev só poderiam devolver ela, e cada resposta seria uma concordância paga
- * e vazia (`saidasCabemNaPergunta`, `lib/ai/decisao/tarefas.ts`). O cartão diz:
- *
- *  - sem esse passo: "Não roda", o porquê e a porta para Follow-ups;
- *  - com um classificar de UMA saída só: continua "Não roda" (o controle);
- *  - com um classificar de duas saídas: "Só observa", a frase de por que só
- *    observa, a concordância ainda vazia — e nunca "Deixar o Jev decidir".
- *
- * O controle de uma saída roda ANTES do de duas: é a mesma organização, no
- * mesmo estado, e a única diferença entre os dois cartões é o número de saídas.
- *
- * Os follow-ups são publicados pelo CAMINHO DE PRODUÇÃO — as rotas que o
- * construtor chama (criar, gravar o rascunho, publicar), com a sessão do admin,
- * como a `followup-dossie` (`montaCenario`). Um INSERT à mão provaria a tela e
- * mentiria sobre o validador de publicar. A chave do dublê e o "ligar" vão pela
- * API, como na `jev-roteador`; a jornada deles pela tela é a
- * `jev-decisoes-rapidas`.
- *
- * ⚠️ O BANCO É COMPARTILHADO, e a `followup-builder` (mesma parte, roda antes:
- * a ordem é por caminho) deixa publicado um classificar de DUAS saídas. Antes de
- * medir o "Não roda", esta spec desativa, pela rota de desativar, todo follow-up
- * ativo com classificar de duas saídas ou mais, e cancela, pela rota de
- * cancelar, toda inscrição viva numa versão com ele — é a pré-condição DESTA
- * spec, e não de quem rodou antes. Nenhuma spec depois dela na parte depende
- * de follow-up. Os dois que ela publica são desativados no `afterAll`.
- *
- * O e2e do CI não sobe o agent-worker: nenhuma resposta de cliente chega ao
- * Jev aqui (o caminho do turno é `tests/invariants/jev-followup-no-turno.test.ts`),
- * e a concordância é a vazia — as observações da tarefa são apagadas antes, para
- * que ela seja vazia por construção, e não por sorte.
- *
- * Precondições: `pnpm e2e:env` (JEV_API_BASE_URL apontando para a porta do
- * dublê, que esta spec sobe e derruba sozinha) e o app buildado.
- *
- *   pnpm e2e:build && pnpm exec playwright test tests/e2e/jev-followup.spec.ts
- */
 import { spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -82,21 +39,12 @@ async function ok<T>(p: PromiseLike<{ error: { message: string } | null; data?: 
   if (error) throw new Error(`${oQue}: ${error.message}`);
 }
 
-/**
- * A versão (`{ graph }`) tem o passo "Classificar (IA)" com duas saídas ou mais? É o que tira a
- * tarefa do "Não roda". ponytail: só conta as saídas; o produto também recusa
- * saída em branco ou repetida — aqui, desativar a mais não muda o que se mede.
- */
 function classificaEntreSaidas(versao: unknown): boolean {
   type Grafo = { nodes?: Array<{ type?: string; config?: { classes?: unknown } }> };
   const nos = (versao as { graph?: Grafo } | null)?.graph?.nodes;
   return (nos ?? []).some((n) => n.type === "ai_classify" && Array.isArray(n.config?.classes) && n.config.classes.length >= 2);
 }
 
-/**
- * Trigger → Classificar (IA) → um fim por saída, mais "sem resposta" e "outros
- * casos": as arestas que o validador de publicar exige (`validate-publish.ts`).
- */
 function grafoQueClassifica(saidas: readonly string[]): object {
   const P = { x: 0, y: 0 };
   return {
@@ -148,10 +96,6 @@ async function publicarFollowup(page: Page, nome: string, saidas: readonly strin
   expect(publicou.status(), `o publicar recusou: ${await publicou.text()}`).toBe(200);
 }
 
-/**
- * A pré-condição "nenhum follow-up com classificar de duas saídas": desativa os
- * ativos e cancela as inscrições vivas numa versão com ele, pelas rotas da tela.
- */
 async function semClassificarNaOrganizacao(page: Page): Promise<void> {
   const ativos = await admin
     .from("followup_flow_pointers")

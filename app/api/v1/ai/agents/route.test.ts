@@ -1,34 +1,3 @@
-/**
- * NOME REPETIDO NA MESMA ORGANIZAÇÃO — issue #3952.
- *
- * ─── O que acontecia ──────────────────────────────────────────────────────
- *
- * `POST /api/v1/ai/agents` com um nome que já existe na organização furava o
- * índice `ai_agents_name_unique` e o `23505` cru virava `500 internal_error`
- * ("Erro ao criar agent."). Quem cria pela tela vê um erro de sistema para um
- * problema de digitação; quem chama pela API não tem como distinguir "nome
- * repetido" de "banco fora do ar".
- *
- * ─── O que este arquivo prende ────────────────────────────────────────────
- *
- * 1. duplicado no MESMO índice → **409** `agent_name_taken`, com o envelope
- *    `{ error: { code, message } }` de `lib/api/wrappers.ts` e frase de gente;
- * 2. `23505` de OUTRO índice → continua **500**: tratar todo `23505` como
- *    "nome repetido" mentiria sobre o motivo e esconderia defeito de verdade;
- * 3. erro que NÃO é duplicidade (`23503`, FK) → continua **500 tratado**;
- * 4. o mesmo nome em OUTRA organização → **cria** (201). O índice é composto
- *    (`organization_id`, `name`) — medido em `supabase/baseline.sql`, e o
- *    último teste deste arquivo relê a definição para a premissa não envelhecer;
- * 5. a frase sai traduzida: `pt-BR` é a chave, `es` vem do dicionário.
- *
- * ─── Sobre o dublê do banco ───────────────────────────────────────────────
- *
- * O `admin` aqui é falso e EMULA o índice composto: a chave é
- * `organização|nome`, e o `23505` devolvido carrega a mensagem e o `details`
- * que o Postgres/PostgREST devolvem de verdade (o nome do índice vai na
- * `message`, o par no `details`). A definição real do índice não fica só na
- * emulação: o último `it` lê o `baseline.sql` e reprova se ela mudar.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -75,10 +44,6 @@ const CORPO = {
 
 type ErroDoBanco = { code: string; message: string; details?: string; hint?: string | null };
 
-/**
- * Admin falso que emula o índice composto `(organization_id, name)` de
- * `ai_agents` — e devolve, no `23505`, o mesmo texto que o banco devolve.
- */
 function bancoFake(erroForcado?: ErroDoBanco) {
   const porChave = new Map<string, string>();
   const insercoes: Array<{ tabela: string; payload: Record<string, unknown> }> = [];

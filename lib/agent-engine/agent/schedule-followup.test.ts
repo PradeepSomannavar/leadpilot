@@ -5,11 +5,6 @@ import type pg from 'pg';
 
 import { applyScheduleFollowup } from './schedule-followup';
 
-/**
- * Pool fake: roteia por conteúdo da SQL. O guard anti-empilhamento faz um SELECT
- * (`enabled = true`); a criação faz o INSERT (`insert into cron_jobs`). Cada teste
- * decide o que o SELECT devolve — com ou sem pendente.
- */
 function fakePool(pendentes: Array<{ id: string; promised_at: string | null }>): {
   db: pg.Pool;
   inserts: number;
@@ -69,15 +64,6 @@ describe('applyScheduleFollowup — guard anti-empilhamento (1 pendente por lead
   });
 });
 
-/**
- * O retorno nativo recebe o que só `crm_schedule_followup` tinha: a escolha do
- * NEGÓCIO (`lead_id`) em que a linha da timeline cai. O alvo do retorno não muda
- * — é sempre o contato do runtime; `lead_id` só escolhe ENTRE os negócios
- * principais dele, e o que não serve cai no roteamento de sempre, agendando.
- *
- * Pool fake que responde também à consulta de candidatos de
- * `emitAgentActivityForContact` e captura os dois inserts.
- */
 const ORG = 'org-1';
 const CANDIDATOS = [
   // A: principal, aberto, atividade antiga
@@ -164,9 +150,6 @@ describe('applyScheduleFollowup — lead_id escolhe o negócio da timeline', () 
     expect(await negocioDaLinha('lead-a', null)).toBe('lead-b');
   });
 
-  // Sem harness do turno sem banco (ver duplicata-nativa-some-do-turno-mcp.test.ts),
-  // a ligação é guardada pela FONTE: sem os funis, o gate acima vira "escopo vazio"
-  // e o `lead_id` é sempre ignorado — seguro, mas a escolha do negócio morre calada.
   it('a ligação no turno passa os funis do agente (guarda de fonte)', () => {
     const fonte = readFileSync('lib/agent-engine/agent/inbound-turn.ts', 'utf8');
     const i = fonte.indexOf('await applyScheduleFollowup(');

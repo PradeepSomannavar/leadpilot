@@ -10,54 +10,6 @@ import { test, expect, type Page, type Request as PedidoDeRede, type Response as
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { provarTranscricaoOpenRouter } from "./helpers/openrouter-stt-real";
 
-/**
- * ATENDER PELO CELULAR — F2 da ADR-0006, pela tela, como o atendente faz.
- *
- * Celular de 390x844 com toque (`isMobile` + `hasTouch`), login como `agent`,
- * uma conversa aberta e sem dono com mensagens bastantes para rolar. Toda
- * medida é por ferramenta (`getBoundingClientRect`, `getComputedStyle`,
- * `elementFromPoint`), nunca a olho: `toBeVisible()` passa em elemento coberto.
- *
- *   A-1  a conversa ocupa a tela inteira, cobre a barra de cima e a de abas,
- *        não estoura na horizontal por dentro, e o foco não fica na lista;
- *   A-2  os alvos têm 44px e "Assumir" abre a fileira, dentro da tela;
- *   A-3  voltar pela tela não reabre a conversa no voltar do navegador;
- *   A-4  voltar a partir de um link direto (o clique no aviso) não cresce o histórico;
- *   A-5  o gesto de voltar do sistema devolve a lista (guarda do que já funcionava);
- *   A-6  com o WhatsApp desconectado o documento cabe na tela e a faixa fica visível;
- *        numa tela longa, a barra de cima gruda abaixo da faixa;
- *   A-7  com o teclado aberto (modelo Android: a janela encolhe) o composer e o
- *        último balão continuam visíveis e a fileira de ações sai;
- *   A-8  a ficha do contato, aberta pelo "Ficha", tem os botões e o campo de
- *        etiqueta com 44px (antes `h-7`, 28px, por cima do primitivo).
- *
- * E o composer de toque (PR B da F2):
- *
- *   B-1  todo campo da conversa usa ≥ 16px (o iPhone não amplia a página);
- *   B-2  a tecla de retorno quebra linha e não envia; quem envia é o botão;
- *   B-3  os alvos do composer têm 44px, nada flutua por cima do Enviar, e o
- *        botão de emoji não aparece no toque;
- *   B-4  anexar uma imagem: a prévia cabe em 390 e o envio vira balão;
- *   B-5  áudio que o aparelho "não toca" (o `canPlayType` forçado a vazio): o
- *        toque busca `?formato=aac`, recebe MP4/AAC de verdade (`no-store`) e
- *        toca por `blob:`. O ogg é gerado pelo ffmpeg do próprio executor;
- *   B-6  com o teclado aberto o painel de sugestão sai da frente.
- *
- * O QUE ISTO NÃO PROVA — e só um aparelho prova: o teclado do iOS (que não
- * encolhe a janela; quem mede ali é o `visualViewport.offsetTop`), o gesto de
- * borda do app instalado, a área segura real do iPhone, a GRAVAÇÃO de áudio
- * (o Chromium sem microfone não grava; o que importa é o `MediaRecorder` do
- * Safari), e se o áudio convertido de fato SOA no iPhone com 1 toque ou 2 — o
- * B-5 prova o caminho até o `play()`, não o alto-falante. Ver a J49 em
- * `docs/testing/user-journey-map.md`.
- *
- * O dado é DESTE arquivo (conversa e contato criados no `beforeAll`, apagados
- * no `afterAll`); a conexão caída do A-6 nasce e morre dentro do próprio caso.
- */
-
-// Trace/vídeo são opções de worker: ficam no topo, não dentro do describe.
-// Este arquivo baixa URLs assinadas; preservamos as capturas/assertivas, mas
-// não arquivamos a rede nem vídeos (inclusive nos casos anteriores).
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, trace: "off", video: "off" });
 test.describe.configure({ timeout: 120_000 });
 
@@ -155,11 +107,6 @@ test.afterAll(async () => {
   if (canal) await db.from("channel_sessions").delete().eq("id", canal);
 });
 
-/**
- * Login do `agent` (o `admin` para no MFA) e a sonda do toque: sem
- * `pointer: coarse` nada do que a F2 liga por toque roda, e o arquivo
- * passaria sem medir. Aqui ele reprova.
- */
 async function entrar(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.agent!.email);
@@ -201,9 +148,6 @@ async function medirCamada(page: Page) {
     const faixas = parseFloat(
       getComputedStyle(document.documentElement).getPropertyValue("--faixas-de-cima") || "0",
     );
-    // A camada é `fixed`: o que estoura DENTRO dela não aumenta o
-    // `body.scrollWidth`. A medida do estouro é a da própria coluna, e a borda
-    // direita da fileira do composer (anexo, campo, enviar).
     const campo = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Mensagem"]');
     const filhosDoComposer = Array.from(campo?.parentElement?.children ?? []);
     return {
@@ -290,13 +234,6 @@ test.describe("atender pelo celular", () => {
     expect(Math.abs(assumir!.esquerda - maisAEsquerda), "Assumir não é o primeiro da fileira").toBeLessThanOrEqual(1);
   });
 
-  // A FICHA DO CONTATO, aberta pelo "Ficha" no celular. Os primitivos já têm
-  // 44px abaixo de `lg` (`Button` e `Input`), mas a ficha os sobrescrevia com
-  // `h-7` — 28px em qualquer largura, porque o `twMerge` troca o `h-11` da
-  // variante pelo `h-7` do chamador. É a ficha lateral desenhada para mouse,
-  // que no celular abre numa folha e vira alvo de dedo. O gatilho da cor da
-  // etiqueta fica de fora: ele só existe para `manager+`, e este arquivo entra
-  // como `agent`.
   test("A-8 a ficha do contato abre com alvos de 44px", async ({ page }) => {
     await entrar(page);
     await page.goto(`/app/inbox?filter=all&id=${conversa}`);
@@ -425,9 +362,6 @@ test.describe("atender pelo celular", () => {
       expect(barraDeVoltar!.y).toBeGreaterThanOrEqual(m.baseDasFaixas - 1);
       await page.screenshot({ path: path.join(EVIDENCE, "a6-conversa-com-faixa.png") });
 
-      // Numa tela longa a página rola, e a barra de cima tem de grudar ABAIXO
-      // da faixa, não por baixo dela. O espaçador simula a tela longa (Leads,
-      // Configurações) sem depender de dado: o que se mede é o `sticky`.
       await voltar(page).tap();
       await expect(linha(page)).toBeVisible();
       const topo = await faixa.evaluate((el) => {
@@ -579,9 +513,6 @@ test.describe("atender pelo celular", () => {
     expect(livre, "algo flutua por cima do botão Enviar").toBe(true);
     await page.getByLabel("Message", { exact: true }).fill("");
 
-    // A setinha "Opções da mensagem" (a porta do Responder) desenha 20px; a
-    // área de acerto no toque é de 44. A medida é `elementFromPoint` a 20px do
-    // centro nas quatro direções: a caixa do botão não enxerga o `::before`.
     const opcoes = page.getByTestId("message-bubble").first().getByRole("button", { name: "Message options" });
     await opcoes.evaluate((b) => b.scrollIntoView({ block: "center" }));
     const acerto = await opcoes.evaluate((b) => {
@@ -629,10 +560,6 @@ test.describe("atender pelo celular", () => {
   });
 
   test("B-5 áudio que o aparelho não toca vira AAC e toca por blob:", async ({ page }) => {
-    // O ogg/opus é gerado AQUI pelo ffmpeg do executor (o passo do e2e.yml
-    // instala e reprova se faltar encoder): é o formato de toda nota de voz.
-    // 20s, e não 2: o desfecho "tocando" é lido depois do play(), e um áudio
-    // curto já teria acabado e voltado a "Reproduzir".
     const ogg = execFileSync("ffmpeg", [
       "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=20",
       "-c:a", "libopus", "-f", "ogg", "pipe:1",
@@ -657,9 +584,6 @@ test.describe("atender pelo celular", () => {
       external_id: `f2-celular-${SUFIXO}-audio`,
     });
     try {
-      // O Safari antigo do iPhone diz "" para ogg; o Chromium do teste toca.
-      // Forçar a resposta é o único jeito de dirigir o caminho do iPhone aqui —
-      // e o `play()` é anotado para provar que foi chamado com o blob.
       await page.addInitScript(() => {
         const original = HTMLMediaElement.prototype.canPlayType;
         HTMLMediaElement.prototype.canPlayType = function (tipo: string) {
@@ -682,9 +606,6 @@ test.describe("atender pelo celular", () => {
       expect(r.status()).toBe(200);
       expect(r.headers()["content-type"]).toBe("audio/mp4");
       expect(r.headers()["cache-control"]).toContain("no-store");
-      // O corpo é lido por um pedido PRÓPRIO, na mesma sessão: o Chromium não
-      // guarda para o Playwright o corpo que a página consome como `blob()`, e
-      // `r.body()` voltava vazio com o player tocando os 20s (medido na prova).
       const corpo = await (await page.request.get(r.url())).body();
       // Caixa `ftyp` nos bytes 4..8: é MP4 de verdade, não o ogg devolvido.
       expect(corpo.subarray(4, 8).toString("latin1"), "a resposta não é MP4").toBe("ftyp");
@@ -692,10 +613,6 @@ test.describe("atender pelo celular", () => {
         .poll(() => page.evaluate(() => (window as unknown as { __plays: string[] }).__plays))
         .toContainEqual(expect.stringMatching(/^blob:/));
 
-      // O `__plays` anota o `src` ANTES do `play()` original: sozinho, ele
-      // passaria mesmo com o player caindo em "indisponível" porque o Chromium
-      // do executor não decodifica AAC. O relatório diz qual dos dois houve, e
-      // quando o executor declara AAC o player TEM de estar tocando.
       const aac = await page.evaluate(() =>
         document.createElement("audio").canPlayType('audio/mp4; codecs="mp4a.40.2"'),
       );
@@ -715,9 +632,6 @@ test.describe("atender pelo celular", () => {
   });
 
   test("B-6 teclado aberto: o painel de sugestão sai da frente", async ({ page }) => {
-    // O painel só é montado quando HÁ sugestão (issue #3027). O que este caso
-    // mede é a camada (teclado aberto esconde o painel), não a origem do
-    // rascunho: a leitura da sugestão devolve uma pendente, sem gerar nada.
     await page.route(`**/api/v1/conversations/${conversa}/draft-reply`, async (rota) => {
       if (rota.request().method() !== "GET") return rota.fallback();
       await rota.fulfill({

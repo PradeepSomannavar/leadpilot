@@ -1,24 +1,3 @@
-/**
- * DECISÃO 22-a NO CAMINHO DO CHAT — endereço próprio exige chave própria.
- *
- * O painel de Provedores deixa quem administra UMA empresa apontar um ponto de
- * IA para um endereço próprio (`ai_purpose_bindings.base_url`). Quando essa
- * empresa não tem credencial ativa e validada, `resolveOrgLlmConfig` cai na
- * chave do `.env` — a que paga a conta de todas as empresas do servidor. O seam
- * chamava `factory(config.apiKey, model, decisao.baseUrl)` sem olhar de quem era
- * a chave: numa revenda, a chave do revendedor saía para um endereço que um
- * cliente dele escolheu.
- *
- * O caminho da imagem já recusava isso desde a v1.29.0
- * (`tests/unit/midia-base-url-do-binding.test.ts`). Este arquivo prova o mesmo
- * corte no seam por onde passam o turno do agente, os classificadores e o
- * ensaio — no único lugar que não mente: o argumento que chega à FÁBRICA do
- * provedor. Asserção sobre o retorno de `runModelCall` passaria mesmo com a
- * chave saindo.
- *
- * O CASO e o CONTROLE diferem numa variável só — a organização ter ou não a
- * credencial —, com o mesmo endereço, o mesmo ponto e a mesma chave no `.env`.
- */
 import { describe, expect, it, vi } from "vitest";
 
 // A decifragem não é o assunto: uma linha de credencial devolvida pelo banco
@@ -45,11 +24,6 @@ interface Consulta {
   params: unknown[];
 }
 
-/**
- * `pg.Pool` fingido. Responde por trecho de SQL, como o irmão
- * `seam-respeita-o-binding.test.ts`: se o seam trocar a consulta, o teste
- * quebra alto em vez de devolver `undefined` e cair no caminho padrão.
- */
 function poolFalso(opts: {
   baseUrl: string | null;
   credentialId?: string | null;
@@ -141,15 +115,6 @@ const cfg = {
   cacheTtl: "1h" as const,
 };
 
-/**
- * O RELÓGIO É EXPLÍCITO EM TODO CASO, e isso é o assunto desde 19/09/2026.
- *
- * A recusa passou a ter DEGRAU: até `RECUSA_A_PARTIR_DE` a chamada segue com
- * aviso e data; a partir dela, recusa. Um teste que não declara o instante
- * mediria "o dia em que a suíte rodou" — verde hoje, vermelho no dia do corte,
- * sem ninguém ter mudado nada. Os casos de RECUSA abaixo passam uma data
- * DEPOIS do prazo; os de aviso, uma ANTES.
- */
 const DEPOIS_DO_PRAZO = new Date("2026-11-01T00:00:00.000Z");
 const ANTES_DO_PRAZO = new Date("2026-09-20T00:00:00.000Z");
 
@@ -284,15 +249,6 @@ describe("os controles — o que continua funcionando", () => {
   });
 });
 
-/**
- * A VIRADA DO PRAZO — a decisão (d) do dono (19/09/2026, doc 40).
- *
- * Recusar no instante da atualização obrigaria quem opera a agir ANTES de
- * atualizar, o que é major pela régua de versionamento, e major só sai quando
- * ele pedir. Então a mudança entra em dois tempos, e é ESTE arquivo que prova a
- * virada — com o relógio injetado, porque senão ela nunca é exercitada e o dia
- * do corte vira surpresa em produção.
- */
 describe("o degrau do prazo", () => {
   it("ANTES da data: a chamada SEGUE — ninguém precisa agir para atualizar", async () => {
     const { execucao, chamadas } = await chamar({

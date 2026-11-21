@@ -1,39 +1,3 @@
-/**
- * DOIS DRENOS LEEM "NÃO EXISTE" NO MESMO INSTANTE — E ABREM UM AVISO SÓ.
- *
- * Issue #880. O aviso `event_dead` da Central é deduplicado por organização, e
- * a deduplicação era uma PERGUNTA seguida de uma ESCRITA: `avisarEventoMorto`
- * (`lib/event-log/drain.ts`) consulta se já existe um aberto e só então insere.
- * O cron `event-log-drain` e o drain-loop do worker chamam `drainEventLog` ao
- * mesmo tempo, e o `insert … where not exists` de `insertInboxItem`
- * (`lib/agent-engine/db/repository.ts`) juntava as duas numa instrução só — mas
- * sem índice nenhum que sustentasse a condição. Os dois leem "não existe"
- * antes de qualquer escrita e os dois inserem: dois avisos idênticos para o
- * mesmo problema.
- *
- * O que este arquivo mede, e por que entra por aqui:
- *
- *   1. A GARANTIA ESTÁ NO BANCO. Os índices únicos desta tabela são LIDOS do
- *      SQL do repositório (migrations + baseline) e é essa leitura que decide
- *      se o dublê recusa a segunda linha. Sem a migration 0491 não há índice,
- *      o dublê aceita as duas e o caso abaixo fica vermelho — é ele que prende
- *      a corrida.
- *   2. A corrida em si, com as DUAS escritas disparadas juntas: os dois
- *      `where not exists` são avaliados contra a tabela ainda vazia (é o que o
- *      Postgres faz — cada instrução tem o seu snapshot), e só depois a linha
- *      da primeira aterra.
- *   3. O `23505` é DESFECHO NORMAL nos dois caminhos de escrita: devolve
- *      `null`, não lança, não loga erro.
- *   4. O que NÃO pode regredir: kinds diferentes em paralelo, as duas famílias
- *      do `event_dead` abertas ao mesmo tempo e a REABERTURA de um aviso
- *      resolvido (o predicado é parcial justamente para isso).
- *
- *     npx vitest run tests/unit/aviso-event-dead-concorrente-abre-uma-vez.test.ts
- *
- * O que este arquivo NÃO mede: a corrida contra o Postgres de verdade, com duas
- * transações. Isso é `tests/invariants/` (suite `pnpm test:db`), que aplica o
- * `supabase/baseline.sql` inteiro.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -54,13 +18,6 @@ const EVENTO = {
   attempts: 4,
 };
 
-// ─── O SQL DO REPOSITÓRIO É A FONTE DA GARANTIA ──────────────────────────────
-//
-// Ler os índices do próprio SQL (e não de uma lista escrita à mão) é o que faz
-// o caso 1 significar alguma coisa: se a migration sumir, some a lista, o dublê
-// deixa de recusar e o teste fica vermelho. Uma lista em mãos passaria com o
-// banco sem índice nenhum.
-
 interface IndiceUnico {
   nome: string;
   colunas: string[];
@@ -80,12 +37,6 @@ interface Linha {
   [chave: string]: unknown;
 }
 
-/**
- * O que o dreno manda de fato — `status` NÃO vem daqui, ele nasce do DEFAULT da
- * coluna, e é justamente por isso que o predicado do índice pode ser sobre ele.
- * (`Omit<Linha, "status">` não serve: `Linha` tem assinatura de índice e o
- * `Omit` devolve só ela, sem as colunas.)
- */
 interface LinhaEnviada {
   organization_id: string | null;
   kind: string;
@@ -115,11 +66,6 @@ function sqlDoBanco(): string {
 
 let CACHED_INDICES: IndiceUnico[] | null = null;
 
-/**
- * Predicado restrito a `col = 'literal'` ligados por `and` — é a forma de toda
- * condição parcial desta tabela. Cláusula que não casar cancela o índice inteiro
- * (dublê que não entende a condição não pode fingir que aplicou).
- */
 function lerCondicoes(texto: string | undefined): [string, string][] | null {
   if (texto === undefined) return [];
   const partes = texto.split(/\s+and\s+/i);
@@ -195,9 +141,6 @@ function cadeia(linhas: Linha[]): CadeiaDeLeitura {
       return q;
     },
     limit: () => q,
-    // O snapshot é AQUI, na avaliação da instrução — como no Postgres. Sem isto a
-    // segunda chamada enxergaria a linha que a primeira acabou de gravar e a
-    // corrida deixaria de existir.
     maybeSingle: () =>
       Promise.resolve({
         data:
@@ -239,12 +182,6 @@ function adminComOsIndicesDoRepositorio(linhas: Linha[] = []) {
   };
   return { admin: admin as unknown as SupabaseClient, linhas, indices };
 }
-
-// ─── DUBLÊ 2: o caminho do pg (insertInboxItem) ──────────────────────────────
-//
-// `where not exists` avaliado no COMEÇO da instrução, a linha aterrando DEPOIS:
-// é a mesma janela que o Postgres abre entre uma instrução e outra, e é ela que
-// os dois `insertInboxItem` simultâneos atravessam.
 
 function poolComOsIndicesDoRepositorio(linhas: Linha[] = []) {
   const indices = indicesUnicosDeAviso();
@@ -369,9 +306,6 @@ describe("o que o índice novo NÃO pode levar junto", () => {
   it("as duas famílias do `event_dead` continuam abertas juntas na mesma organização", async () => {
     const { admin, linhas } = adminComOsIndicesDoRepositorio();
 
-    // O da IA que deixou de responder (título fixo da família) e o de mídia —
-    // o índice só barra o MESMO título, porque (organização, kind) sozinho
-    // calaria um pelo outro (`aviso-de-evento-morto.ts`, "as duas famílias").
     linhas.push({
       organization_id: ORG,
       kind: "event_dead",
@@ -395,9 +329,6 @@ describe("o que o índice novo NÃO pode levar junto", () => {
       },
     ]);
 
-    // Se `status` estivesse na CHAVE, a linha resolvida ocuparia o slot para
-    // sempre e o `PATCH /api/v1/ai/inbox/[id]` (reabrir) morreria no segundo
-    // ciclo. No índice parcial ela sai de lá quando resolve.
     const reaberto = await insertInboxItem(
       pool,
       ORG,

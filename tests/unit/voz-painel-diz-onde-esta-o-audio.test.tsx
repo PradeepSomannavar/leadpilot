@@ -1,11 +1,3 @@
-/**
- * O PAINEL DIZ ONDE ESTÁ O ÁUDIO, E O QUE FAZER.
- *
- * O aviso "Sem áudio: o canal de voz não abriu" foi o único fio que o dono
- * tinha em 2026-09-15 — e ele apontava para rede, quando o áudio estava noutra
- * aba, e depois continuou na tela quando a conexão só tinha caído no fim. Cada
- * estado agora tem a própria frase e a própria ação.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

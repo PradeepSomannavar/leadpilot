@@ -1,8 +1,3 @@
-/**
- * Apoio das duas specs da cobrança (a do dublê e a da Stripe real): banco pelo
- * service role, login, estado, dreno do barramento e a FOTO das chaves da
- * instalação. Essas chaves são globais, e cada spec as devolve como achou.
- */
 import { randomUUID } from "node:crypto";
 
 import { createClient } from "@supabase/supabase-js";
@@ -73,11 +68,6 @@ function segredoInterno(): string {
   return segredo;
 }
 
-/**
- * Drena o barramento até a condição valer. O teto é de 150 s porque o
- * consumidor de `cobranca.sinal` adia 30 s quando houve releitura recente
- * (coalescer, spec §7c).
- */
 export async function drenarAte(request: APIRequestContext, rotulo: string, pronto: () => Promise<boolean>, tetoMs = 150_000): Promise<void> {
   const limite = Date.now() + tetoMs;
   while (!(await pronto())) {

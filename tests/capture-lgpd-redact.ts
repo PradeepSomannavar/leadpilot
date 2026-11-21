@@ -1,21 +1,3 @@
-/**
- * LGPD — prova do REDACT pelo caminho do usuário (a tela), não pelo RPC.
- *
- * Prova de banco mostra que a função roda. Prova na tela mostra que o caminho
- * que o usuário usa CHEGA até ela. São coisas diferentes, e só a segunda vale
- * como garantia de produto.
- *
- * Verifica os DOIS lados — porque um redact que apaga demais é tão errado
- * quanto um que apaga de menos:
- *
- *   DEVE SUMIR                       DEVE SOBREVIVER
- *   contato anonimizado              activity.actor_kind (fato de auditoria)
- *   mensagens: body/metadata         activity.evidence (só ids, não é PII)
- *   activity.payload/metadata        timestamps (histórico preservado)
- *   activity.reason (texto de LLM)
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-lgpd-redact.ts
- */
 
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -99,18 +81,11 @@ async function main(): Promise<void> {
 
   await page.getByRole("link", { name: "LGPD", exact: true }).click();
   await page.waitForURL(/\/app\/lgpd/, { timeout: 20_000 });
-  // O dev server compila a rota na primeira visita: esperar a TABELA existir,
-  // não o screenshot. Sem isso, a foto sai em branco e eu acusaria tela quebrada.
-  // Esperar o LINK da solicitação, não uma linha qualquer: as primeiras linhas
-  // da tabela são esqueleto de carregamento e passariam por "conteúdo pronto".
   const linkSolicitacao = page.locator(`a[href*="${L.request_id}"]`).first();
   await linkSolicitacao.waitFor({ state: "visible", timeout: 90_000 });
   console.info(`[nav] clicou em LGPD → ${page.url()} (solicitação ${L.request_id.slice(0, 8)} na lista)`);
   await shotPage(page, "lgpd-1-lista-requests.png", false);
 
-  // Abre pelo CLIQUE na linha da solicitação — o caminho do usuário.
-  // A lista mostra o titular como "ctt:<prefixo>", não pelo nome — então o alvo
-  // é o link da própria solicitação.
   const linha = linkSolicitacao;
   if ((await linha.count()) === 0) {
     const texto = (await page.locator("main").first().textContent()) ?? "";

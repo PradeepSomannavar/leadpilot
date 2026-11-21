@@ -1,22 +1,3 @@
-/**
- * A TELA "AVISO NO WHATSAPP" — o que ela mostra e o que ela recusa a oferecer.
- *
- * ## O que este arquivo prova que o teste da regra não prova
- *
- * `aviso-de-caso-estado-da-tela.test.ts` mede os CÓDIGOS. Aqui mede-se que cada
- * código vira uma frase legível na tela, que o seletor não oferece conexão que
- * não manda texto livre, que o switch fica travado quando a regra diz que não
- * dá para ligar, e que o botão de teste não aparece ativo antes de haver
- * configuração salva.
- *
- * Os dois existem separados porque apagar uma frase e apagar uma regra são
- * defeitos diferentes: o primeiro deixa a pessoa sem explicação, o segundo
- * deixa o switch ligável quando ele não devia.
- *
- * ## Os hooks são mocados; o componente é renderizado de VERDADE
- *
- * Mocar o componente esconderia a peça do único teste que monta esta árvore.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
@@ -35,11 +16,6 @@ beforeAll(() => {
 import type { EstadoDoAviso } from "@/hooks/ai/useAvisoDeCaso";
 
 const consulta = vi.fn();
-/**
- * O `salvar` é módulo, e não um `vi.fn()` novo a cada render: o que este arquivo
- * precisa medir, desde o #3935, é o CORPO que a tela manda — e um dublê que só
- * existe dentro do render é uma caixa-preta.
- */
 const salvarRegistrado = vi.fn(async (_corpo: Record<string, unknown>) => undefined);
 vi.mock("@/hooks/ai/useAvisoDeCaso", () => ({
   CHAVE_DO_AVISO: ["ai-aviso-de-caso"],
@@ -216,9 +192,6 @@ describe("os avisos de estado viram frase", () => {
           {
             codigo: "aquecimento",
             bloqueia: false,
-            // Meio-dia UTC de propósito: à meia-noite UTC esta data renderiza
-            // no DIA ANTERIOR em qualquer fuso a oeste, e o caso reprovaria por
-            // fuso da máquina — não por defeito da tela.
             dados: { enviadosHoje: 7, teto: 20, fimEm: "2026-10-12T12:00:00.000Z" },
           },
         ],
@@ -444,9 +417,6 @@ describe("a tela degrada sem mentir", () => {
 
 describe("o membro da equipe que também é cliente (#3900)", () => {
   it("o bloco da equipe diz que o número dele CONTINUA entrando no CRM", () => {
-    // A tela é o único lugar em que a pessoa vê a diferença entre "só recebe
-    // avisos" e "número interno". Sem esta frase, quem configura o modo
-    // `responsavel` lê o aviso de um membro da equipe como se fosse o plantão.
     montar(
       estado({
         config: {
@@ -473,15 +443,6 @@ describe("o membro da equipe que também é cliente (#3900)", () => {
   });
 });
 
-/**
- * #3935 — A TELA QUE NÃO MOSTROU NÃO PODE APAGAR O WHATSAPP DA EQUIPE.
- *
- * O defeito não estava no banco sozinho: quando não havia configuração salva, o
- * rascunho voltava com o mapa de números vazio, os campos nasciam em branco e o
- * corpo mandava `null` para cada membro da equipe — apagando do banco o número
- * de quem a tela nem exibiu. Estes casos medem o CORPO que sai da tela, que é
- * onde o dado se perdia.
- */
 describe("o WhatsApp da equipe quando ainda não há configuração salva (#3935)", () => {
   const ATENDENTE = "5f000000-0000-4000-8000-00000000b001";
   const NUMERO_DA_ATENDENTE = "+5531988883935";

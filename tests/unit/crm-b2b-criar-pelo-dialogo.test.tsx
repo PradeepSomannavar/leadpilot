@@ -1,16 +1,3 @@
-/**
- * Criar pelo diálogo de vínculo (issue #3198, fatia 1 — achado do teste em tela).
- *
- * O defeito: na ficha da empresa, "Adicionar pessoa" com um nome que ainda não
- * existia mostrava um botão "Criar nova pessoa: <nome>" no MEIO do formulário,
- * e o botão "Adicionar" do rodapé ficava desligado. Quem preenchia nome, cargo
- * e decisor e ia ao rodapé, como em qualquer formulário, não tinha clique.
- *
- * O contrato agora: com nada escolhido e algo digitado, o botão PRINCIPAL vira
- * "<rótulo>: <texto>" e cria; com alguém escolhido, ele volta a ligar. E na
- * ficha da pessoa, "Criar contato" só aparece quando o texto é telefone ou
- * e-mail — um nome solto não vira contato sem número.
- */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

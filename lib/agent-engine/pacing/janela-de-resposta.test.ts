@@ -1,13 +1,3 @@
-/**
- * A janela de RESPOSTA é diferente da janela de DISPARO (migration 0495).
- *
- * Responder a quem escreveu pode sair a qualquer hora; disparo, prospecção e
- * retomada de conversa parada, não. Antes da 0495 as duas coisas liam o mesmo
- * par de horas de disparo, então abrir o atendimento para 24h abria o disparo junto.
- *
- * Estes testes existem para travar a SEPARAÇÃO, não o padrão: se alguém voltar
- * a ler as horas de DISPARO no caminho da resposta, este arquivo reprova.
- */
 import { describe, expect, it } from 'vitest';
 
 import { effectiveKnobs, type ChannelKnobsRow } from '@/lib/ai/pacing-knobs';
@@ -24,14 +14,6 @@ const AS_3H = new Date('2026-09-30T03:00:00-03:00'); // meia-noite-1h em São Pa
 const AS_21H = new Date('2026-09-30T21:00:00-03:00');
 const AS_10H = new Date('2026-09-30T10:00:00-03:00');
 
-/**
- * A hora local do TENANT, não a da máquina.
- *
- * `getHours()` devolve a hora no fuso do PROCESSO — e o runner pode ser UTC
- * enquanto a janela é avaliada em São Paulo. Foi assim que este arquivo
- * "provou" que o adiado era às 12h em vez das 9h: a diferença era o fuso do
- * teste, não o do motor. Ler a hora sem o fuso mede o relógio errado.
- */
 const TZ = PACING_DEFAULTS.timezone;
 const horaNoFuso = (d: Date): number =>
   Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(d));
@@ -134,9 +116,6 @@ describe('janela de resposta separada da janela de disparo (0495)', () => {
   });
 
   it('RESPOSTA não é barrada pelo teto do dia; o espaçamento continua (9061)', () => {
-    // O teto mede quantas pessoas o número ABORDA. Segurar a resposta a quem
-    // escreveu até amanhã perde o lead e não protege o número — medido em
-    // produção. O throttle (espaçamento entre mensagens) não abre junto.
     const k = knobs({ respostaStartHour: 0, respostaEndHour: 24 });
     const d = decidePacing({
       now: AS_3H,

@@ -1,18 +1,3 @@
-/**
- * C-075 — LIGA/DESLIGA DO AGENTE PELO CELULAR (`#on`/`#off`).
- *
- * O dono digita o comando no chat do cliente (o celular dele é o número do bot):
- *   - `#off` → pausa DURÁVEL (`bot_silenced_until='infinity'`)
- *   - `#on`  → devolve o atendimento à IA (limpa as 3 travas)
- *
- * Regras que estes casos prendem:
- *   1. o cliente NUNCA dispara comando (só mensagem `fromMe`/saída);
- *   2. comando só vale quando é a mensagem INTEIRA;
- *   3. o comando NÃO pode ser confundido com o eco de um envio nosso;
- *   4. TODA mensagem — inclusive o próprio comando — continua sendo GRAVADA.
- *
- * Prova pelo `dispatchWahaEvent` real (admin client mockado).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const envMock: Record<string, string> = {

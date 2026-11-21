@@ -13,23 +13,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * Eixo 5 — Escopo de visualização/escrita no kanban/leads (spec 13 §4 linha 220;
- * fecha em G4-03). Espelho de gov-5 (conversations, G4-01) para crm_leads: o
- * "dono" do lead é owner_user_id (não assigned_to). A RLS (migration 0036) aplica
- * fn_can_view_lead no SELECT e nas policies de escrita por-role: só o role `agent`
- * é restrito por organizations.settings.visibility_mode; viewer/manager/admin
- * seguem org-wide. Cobre READ e WRITE, incl. o lead SEM dono (owner=null) nos dois
- * modos (own_and_unassigned = a fila que o agent puxa: vê E move; own = nem vê nem
- * move — espelho exato das conversas).
- *
- * Fixtures locais (namespace a5c… — exclusivo deste arquivo, paralelo aos demais
- * gov-*.test.ts). GOV_LEAD do helper NÃO é usado: gov-2-assignment muta o owner
- * dele em paralelo. Leads próprios com IDs dedicados, escrita = bump de
- * position_in_stage (o exato drag-and-drop de reordenar/mover, sem trigger de
- * stage/close). Sem PII (LGPD): títulos sintéticos.
- */
-
 const LEAD_A = "a5c01111-0000-4000-8000-000000000001"; // owner = GOV_AGENT_A
 const LEAD_B = "a5c01111-0000-4000-8000-000000000002"; // owner = GOV_AGENT_B
 const LEAD_NULL = "a5c01111-0000-4000-8000-000000000003"; // owner = null (fila), GOV_ORG

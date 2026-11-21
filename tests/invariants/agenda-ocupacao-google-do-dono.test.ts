@@ -5,33 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_AGENT_B, GOV_MANAGER, GOV_ORG, seedGov } from "./gov-helpers";
 
-/**
- * A OCUPAÇÃO DO GOOGLE DO DONO NÃO DEPENDE DE QUEM PERGUNTA (issue #879, PR #883,
- * migration 0260) — medida no Postgres, sob `set role` e JWT de verdade.
- *
- * ═══ O que os testes de unidade não alcançam ═══
- *
- * `tests/unit/agenda-ocupacao-do-google-do-dono.test.ts` e os casos do Atendente
- * em `tests/unit/pessoa-marca-fora-da-grade.test.ts` provam que a coleta pergunta
- * à FUNÇÃO e que a resposta não muda com o olhar da sessão. Mas o olhar de lá é
- * um dublê. Quem garante que a função atravessa a RLS da conexão — e SÓ ela — é
- * este arquivo:
- *
- * 1. CONTROLE do defeito: pela junção que o PostgREST fazia, o atendente lê 0 e
- *    o dono lê 1. Se a policy de `calendar_connections` mudar, este caso avisa
- *    que a premissa da função mudou junto.
- * 2. Dono, gerente e atendente recebem a MESMA ocupação pela função.
- * 3. O dono é filtro: o Google de outra pessoa da casa não entra.
- * 4. Pertencimento conferido no corpo: quem é de OUTRA organização recebe zero,
- *    mesmo passando o `p_org` certo.
- * 5. `anon` não executa (as duas origens de EXECUTE revogadas).
- * 6. O que volta é ocupação: as colunas são as cinco declaradas, e o TÍTULO do
- *    evento não aparece em lugar nenhum da resposta.
- * 7. `service_role` (a ferramenta MCP, sem JWT) continua lendo.
- *
- * Conectar como `postgres` mediria NADA: aqui é `set local role` + claims.
- */
-
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 4,

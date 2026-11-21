@@ -3,41 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { runBeforeSend, type RunBeforeSendArgs } from "@/lib/agent-engine/guardrails/before-send";
 
-/**
- * O AJUSTE DE ESTILO CHEGA AO TEXTO QUE SAI — E DEIXA RASTRO (#378, PR #1139).
- *
- * Os testes do PR mediam a função pura (`removerTravessaoLongo`) e a POSIÇÃO das
- * linhas no arquivo (`indexOf`). Nenhum rodava o `runBeforeSend`, então nada
- * provava as três coisas que o operador sente:
- *
- *   1. o corpo que chega ao canal é o reescrito — não o do modelo;
- *   2. a leitura da preferência acontece ANTES do `begin`. Dentro da transação,
- *      uma consulta que falha a deixa abortada e a PRÓXIMA morre com 25P02 —
- *      longe daqui e com outro nome;
- *   3. a reescrita entra no trace. Mudar o texto que o cliente lê sem registro
- *      é o tipo de coisa que ninguém consegue auditar depois.
- *
- * A bancada é a mesma de `espera-humana-fora-do-lock-do-numero.test.ts`: pool
- * falso que registra a ORDEM dos eventos.
- */
-
 type Eventos = string[];
 
-/**
- * Pool falso. `respostaDoEstilo` é o que a consulta de `org_guardrail_layers`
- * devolve; `falharNoEstilo` faz ela estourar, que é o caso do item 2.
- */
 function poolFalso(
   eventos: Eventos,
   opcoes: { ligado?: boolean; falharNoEstilo?: boolean } = {},
 ) {
-  // A preferência é lida pelo POOL, antes de o envio tomar conexão (a conferência
-  // de promessa começa junto, fora do lock). Responder nos dois lugares faz o
-  // teste medir a ORDEM, e não a porta por onde a consulta passou.
   const estilo = (s: string): { rows: unknown[] } | null => {
-    // Só a consulta DO ESTILO (`layer = any(...)`): a da restrição comercial
-    // (#2877) também lê esta tabela, e respondê-la com a linha do estilo ligaria
-    // a restrição por engano do dublê.
     if (!s.includes("org_guardrail_layers") || !s.includes("any(")) return null;
     eventos.push("le_estilo");
     if (opcoes.falharNoEstilo === true) throw new Error("db indisponível");
@@ -135,10 +107,6 @@ describe("o ajuste de estilo alcança o texto que sai", () => {
 
     await runBeforeSend(argsDoTurno(pool));
 
-    // A ordem é o contrato: ler depois do `begin` faz uma falha aqui abortar a
-    // transação, e a consulta seguinte morre com 25P02 dizendo outra coisa.
-    // Desde que a conferência de promessa saiu do lock, a leitura acontece
-    // antes até de tomar conexão — o corpo estilizado é o que ela classifica.
     expect(eventos.indexOf("le_estilo")).toBeGreaterThan(-1);
     expect(eventos.indexOf("le_estilo")).toBeLessThan(eventos.indexOf("connect"));
     expect(eventos.indexOf("le_estilo")).toBeLessThan(eventos.indexOf("begin"));
@@ -172,9 +140,6 @@ describe("o ajuste de estilo alcança o texto que sai", () => {
   });
 
   it("falha ao ler a preferência: o envio acontece e o trace diz que NÃO se soube perguntar", async () => {
-    // Degradar para desligado é certo — estilo não derruba atendimento. Degradar
-    // em SILÊNCIO não: "a organização desligou" e "não consegui perguntar"
-    // passariam a ter a mesma cara na auditoria.
     const eventos: Eventos = [];
     const { pool } = poolFalso(eventos, { falharNoEstilo: true });
     let enviado = "";

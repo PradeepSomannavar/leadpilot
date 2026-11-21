@@ -1,23 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * Invariantes da foto de perfil sob anonimização LGPD (migration 0099).
- *
- * Este arquivo existe porque a foto de perfil é DADO PESSOAL e o repo já perdeu
- * uma cascata de redação inteira por um defeito que um teste com RPC mockado não
- * viu — o teste conferia a própria mentira. Aqui NADA é mockado: a
- * `fn_lgpd_cascade_redact_contact` roda de verdade, no Postgres de verdade, e as
- * asserções são sobre o estado que ela deixa.
- *
- * A divisão de responsabilidade com `tests/unit/lgpd-redact-avatar.test.ts` é
- * deliberada: aqui provamos o que é do BANCO (o que a RPC faz e o que não faz, a
- * constraint que sustenta a idempotência, o escopo que o cron enxerga); lá
- * provamos o que é do APP (a ordem das operações e a remoção do objeto). O caminho
- * do app usa o client do Supabase via PostgREST, que nesta suíte aponta de
- * propósito para uma porta fechada — por isso ele não pode ser exercitado daqui.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -36,10 +19,6 @@ const REQ = "afa00000-0000-4000-8000-000000000002";
 /** Caminho no mesmo formato que o cron grava: `{org}/avatars/{contato}.jpg`. */
 const caminhoAvatar = (contatoId: string) => `${ORG}/avatars/${contatoId}.jpg`;
 
-/**
- * Cria um contato com foto. `phone_number` importa: `wa_identity` é uma coluna
- * GERADA a partir dele, e é ela que o cron usa para decidir quem varrer.
- */
 async function criarContatoComFoto(id: string, telefone: string, org = ORG): Promise<string> {
   await pool.query(
     `insert into contacts (id, organization_id, display_name, phone_number, avatar_storage_path, avatar_updated_at)
@@ -135,9 +114,6 @@ describe("foto de perfil sob anonimização LGPD", () => {
   });
 
   it("depois de anonimizado o contato sai do escopo do cron — o rosto não é rebaixado", async () => {
-    // Duas defesas independentes, e o teste cobra as duas: o filtro explícito
-    // `is_anonymized = false` do cron E `wa_identity`, que é GERADA de
-    // phone_number/source_metadata e vira NULL porque a RPC zera os dois.
     const id = "afa00000-0000-4000-8000-00000000000b";
     await criarContatoComFoto(id, "+5511900000002");
 
@@ -220,10 +196,6 @@ describe("foto de perfil sob anonimização LGPD", () => {
   });
 
   it("o índice do cron é o PARCIAL — um composto por organização não serve à varredura global", async () => {
-    // O cron varre a plataforma inteira, sem filtrar organização. Com
-    // organization_id na coluna líder o planner não percorre em ordem de
-    // avatar_updated_at e cai em seq scan + top-N sort. Este teste é o que
-    // impede alguém de "padronizar" o índice de volta.
     const { rows } = await pool.query<{ indexdef: string }>(
       `select indexdef from pg_indexes
         where schemaname = 'public' and indexname = 'idx_contacts_avatar_refresh'`,

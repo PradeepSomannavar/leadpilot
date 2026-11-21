@@ -4,22 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import { aiResponseHandler } from "@/workers/ai-response-worker.handler";
 
-/**
- * Regra dura nº 12: a IA não responde em grupo.
- *
- * #2729 mudou o enunciado sem afrouxar a guarda: agora é "a IA não responde em
- * grupo A NÃO SER que o operador tenha ligado a chave por grupo
- * `ia_responde`" — e essa chave começa DESLIGADA para todo mundo. O que este
- * arquivo protege é a estrutura da regra, nas duas camadas que precisam
- * concordar:
- *
- *   1. o evento de grupo continua sendo um evento À PARTE, para que nenhum
- *      consumidor de `message.received` (IA, follow-up, campanhas, automações)
- *      enxergue mensagem de grupo sem querer — o que é o oposto do problema
- *      original de escuta dupla (PR #96);
- *   2. o motor só deixa o grupo passar quando `ia_responde === true`, e o
- *      padrão da coluna é `false`. Nulo/ausente/qualquer coisa é não.
- */
 describe("a IA não responde em grupo (a não ser que o grupo libere)", () => {
   it("o worker de resposta não escuta o evento de grupo", () => {
     // A lista que o worker ASSINA é a autoridade; a leitura do texto abaixo

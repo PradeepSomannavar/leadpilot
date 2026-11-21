@@ -1,66 +1,3 @@
-/**
- * OS PEDIDOS DO CLIENTE, PELO JEV — pela tela e pelo caminho de produção.
- *
- * Duas tarefas novas do Jev acompanham uma REGRA sem IA: pedir para falar com
- * uma pessoa e pedir para parar de receber mensagens. O Jev só é perguntado
- * onde a regra de hoje disse NÃO (a cascata), numa chamada própria do worker de
- * clima, e só observa: o cartão conta as MENSAGENS em que ele percebeu o pedido
- * que a regra não reconheceu, e leva às conversas. A prova de que ele foi
- * perguntado — e do QUÊ — é o dublê (`scripts/duble-jev-e2e.mjs`), que grava
- * cada chamada; a resposta dele é forçada por `DUBLE_JEV_RESPOSTAS` (pessoa
- * 0,97; parar 0,02) e, só na mensagem de quem pede para sair, por
- * `DUBLE_JEV_RESPOSTAS_POR_TRECHO` (pessoa 0,02; parar 0,97).
- *
- * As mensagens chegam pelo webhook do WhatsApp (a mesma porta da
- * `jev-decisoes-rapidas`), cada uma de um cliente diferente:
- *
- *  - "PARAR": a regra de descadastro pega (e bloqueia o contato na entrada) —
- *    a pergunta de parar de receber NUNCA sai para esta mensagem;
- *  - a frase natural ("alguém de verdade, não com robô"): a regra não pega
- *    nenhum dos dois, as duas perguntas saem, o Jev percebe o pedido de pessoa,
- *    e o cartão mostra "percebeu 1 mensagem pedindo…" com o link para a
- *    conversa — que segue do jeito que estava (o Jev não passa nem bloqueia
- *    nada); antes dela, "ainda não percebeu nenhuma mensagem…" (o zero tem
- *    frase própria);
- *  - "quero falar com um atendente": a regra de pessoa pega, e a chamada sai só
- *    com a pergunta de parar de receber — a cascata vista com controle
- *    positivo na mesma mensagem, que "PARAR" não dá: com o contato bloqueado o
- *    turno nem rodaria, e nada seria perguntado de qualquer forma;
- *  - "me deixa em paz": a regra de descadastro pega como PROVÁVEL (não bloqueia
- *    o contato, mas no turno cala o agente e passa a conversa a uma pessoa), e
- *    NENHUMA das duas perguntas sai — a do clima sai (controle de que a
- *    mensagem passou pelo worker);
- *  - com o pedido de pessoa em "Avisar a equipe" (bloco 3.2), o cartão inteiro
- *    continua dizendo que o Jev observa (ele só avisa: o cliente não sente
- *    nada), e a frase natural de outro cliente abre UM aviso na Central, com
- *    "Abrir a conversa" levando a ela — e a conversa segue sem dono, sem
- *    silêncio e sem bloqueio, no mesmo estado da conversa que o Jev só observou;
- *  - com o pedido de parar de receber também em "Avisar a equipe", o pedido
- *    natural de sair ("apaguem meu telefone do cadastro", que a regra de hoje
- *    não reconhece) abre UM aviso na Central com o que a equipe pode fazer
- *    ("…peça que ele responda PARAR…", "O Jev nunca bloqueia ninguém.") — e
- *    assumir a conversa PELA TELA não o fecha: ele pede os dois passos, e só o
- *    bloqueio, o encerramento ou "Marcar resolvido" o fecham.
- *
- * O turno do agente só roda com um agente publicado no número (o portão do
- * dreno, que o worker de clima também consulta): esta spec publica um agente SÓ
- * dela no número da entrada de mensagens, pelo service role, e o apaga no fim.
- * As palavras de passagem dele são as do padrão ("falar com humano",
- * "atendente", "pessoa real"), que as frases naturais não contêm. O
- * agent-worker não sobe no CI; quem pergunta ao Jev é o worker de clima, no
- * dreno do event_log.
- *
- * O selo do cartão só pode dizer "Decide" onde o Jev decide — e a diferença
- * entre "observando" e "decidindo" só existe com a IA de sempre da empresa
- * (sem ela, o cartão fica "sozinho" antes e depois). Por isso, antes de
- * "Avisar a equipe", a spec cadastra uma IA de sempre de chave falsa, como a
- * `jev-roteador`, e a apaga no fim.
- *
- * Precondições: `pnpm e2e:env` (JEV_API_BASE_URL apontando para a porta do
- * dublê, que esta spec sobe e derruba sozinha) e o app buildado.
- *
- *   pnpm e2e:build && pnpm exec playwright test tests/e2e/jev-pedidos.spec.ts
- */
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
@@ -105,11 +42,6 @@ const FRASE_NATURAL = `Quero falar com alguém de verdade aí, não com robô ($
 const FRASE_EM_PAZ = `Me deixa em paz (${CLIENTE_EM_PAZ})`;
 const FRASE_AVISADA = `Chama alguém de verdade pra mim, por favor, não quero robô (${CLIENTE_AVISADO})`;
 const FRASE_DO_ATENDENTE = `Quero falar com um atendente (${CLIENTE_DO_ATENDENTE})`;
-/**
- * Um pedido de sair que a regra de hoje NÃO reconhece (`ehPedidoDeOptOut` e
- * `ehOptOutProvavel` dizem não — medido com as funções reais): é onde o Jev é
- * perguntado sobre parar de receber.
- */
 const FRASE_QUE_SAI = `Por favor, apaguem meu telefone do cadastro de vocês (${CLIENTE_QUE_SAI})`;
 /** O título do aviso na Central (`AVISOS_DOS_PEDIDOS.humano.titulo`), em pt-BR. */
 const TITULO_DO_AVISO = "A client seems to be asking to talk to a person";
@@ -155,10 +87,6 @@ async function ok<T>(p: PromiseLike<{ error: { message: string } | null; data?: 
   if (error) throw new Error(`${oQue}: ${error.message}`);
 }
 
-/**
- * Um agente no ar no número da entrada de mensagens: sem ele, o turno do agente
- * não rodaria, e o Jev não é perguntado (o denominador da cascata).
- */
 async function publicarUmAgenteNoNumero(sessao: string): Promise<void> {
   const { data, error } = await admin
     .from("channel_sessions")
@@ -201,10 +129,6 @@ async function publicarUmAgenteNoNumero(sessao: string): Promise<void> {
   );
 }
 
-/**
- * As observações e os avisos dos pedidos desta organização: o "1 pedido" do
- * cartão e o "UM aviso" da Central não podem herdar a rodada de antes.
- */
 async function limparOsPedidos(): Promise<void> {
   await ok(
     admin.from("jev_observacoes").delete().eq("organization_id", orgId).in("tarefa", ["humano", "opt_out"]),
@@ -231,11 +155,6 @@ async function conversaDaMensagem(corpo: string): Promise<string> {
   return (data as { conversation_id: string }).conversation_id;
 }
 
-/**
- * A mensagem passou pelo worker de clima: a pergunta do clima sobre ela chegou
- * ao dublê. O dreno roda o worker dentro do pedido, e o worker só devolve depois
- * da chamada dos pedidos — quando `drenar` volta, o que ia sair já saiu.
- */
 async function esperarOClimaSobre(page: Page, trecho: string): Promise<void> {
   await expect(async () => {
     await drenar(page);
@@ -360,9 +279,6 @@ test.describe("Jev — os pedidos do cliente, pela tela", () => {
       await mandarMensagemDoCliente(page, "PARAR", CLIENTE_QUE_PARA, 1);
       await mandarMensagemDoCliente(page, FRASE_NATURAL, CLIENTE_QUE_PEDE_PESSOA, 1);
       await esperarAPerguntaSobre(page, FRASE_NATURAL);
-      // A regra de hoje não pegou nenhum dos dois: as duas perguntas, numa
-      // chamada só e separada da do clima.
-      // (Toda chamada: um retry do dreno pergunta de novo sobre a mesma mensagem.)
       expect(dosPedidos(FRASE_NATURAL).map((q) => q.join())).toContain("humano,opt_out");
       expect(dosPedidos(FRASE_NATURAL).every((q) => q.join() === "humano,opt_out")).toBe(true);
       // Tudo o que a fila tinha, inclusive o "PARAR", já passou pelo worker.

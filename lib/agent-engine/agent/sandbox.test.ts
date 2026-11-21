@@ -1,22 +1,3 @@
-/**
- * O TESTE DO AGENTE É UMA CONVERSA (#4424).
- *
- * O "Testar agente" testava UMA mensagem por vez: cada disparo ia ao motor
- * sozinho, e não dava para ver o cliente levantar objeção, mudar de assunto ou
- * voltar ao preço. Esta fatia faz o turno novo viajar com os anteriores — sem
- * tabela nova, o rascunho vive no estado da tela e chega no corpo da requisição.
- *
- * O que este arquivo vigia:
- *
- *   1. a conversa chega ao motor NA ORDEM, com a mensagem nova por último;
- *   2. ela passa pelas MESMAS duas peneiras do turno real — a janela de
- *      mensagens da versão (`history_message_window`) e o orçamento de tokens
- *      (`history_token_window`) —, senão o teste viraria custo ilimitado;
- *   3. o corpo SEM histórico continua funcionando exatamente como antes.
- *
- * NÃO MEDIDO aqui: o modelo, as ferramentas e o custo de cada turno — o motor
- * de prévia é substituído por um dublê, porque o alvo é o recorte do contexto.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const carregarConfig = vi.hoisted(() => vi.fn());

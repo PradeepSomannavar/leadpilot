@@ -1,25 +1,3 @@
-/**
- * Pipeline EXECUTÁVEL da janela de memória (#2996, itens 4 e 5).
- *
- * Motivo: na revisão, o sabotador trocou o corte "desde a última inbound" de
- * `memoria-envio.ts` por `and true` e os 39 testes seguiram todos verdes —
- * nenhum deles executava a ponte "banco → memória → trava" com estado
- * controlado. Este arquivo fecha a lacuna em duas camadas honestas:
- *
- *  1. PIPELINE: linhas do banco fake → `corposEnviadosDesdeUltimaInbound` →
- *     `dupTrava.semear` → `dupTrava.checar` — repetição do que já saiu suprime;
- *     janela vazia (cenário pós-nova-inbound) responde; falha não bloqueia;
- *     corpo em branco nunca entra.
- *  2. CONTRATO DO SQL: o `query` capturado precisa carregar o corte da inbound,
- *     a janela temporal, o filtro de outbound e a exclusão de `failed`. É este
- *     contrato que FALHA sob a sabotagem `and true` — o teste final aplica a
- *     mutação na fonte e prova que o assert derruba.
- *
- * LIMITES, ditos: o fake NÃO interpreta SQL — a semântica de "janela vazia após
- * nova inbound" e de "failed fora da resposta" vive no WHERE, conferido por
- * contrato aqui e executado de verdade só no Postgres (CI / `test:db`). Nada
- * abaixo roda e2e nem banco real.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -66,10 +44,6 @@ describe("pipeline banco → memória → trava (comportamento de fato)", () => 
   });
 
   it("pergunta repetida APÓS nova inbound do cliente RECEBE resposta (janela vazia)", async () => {
-    // Cenário pós-corte: o cliente falou de novo → a query devolve [] (nada de
-    // outbound DEPOIS da inbound mais nova — semântica do WHERE, contrato na
-    // seção seguinte). A MESMA pergunta que o agente já respondeu antes da
-    // inbound passa pela trava agora — é a resposta legítima ao reenvio.
     const { db } = criarDbFake([]);
     const janela = await corposEnviadosDesdeUltimaInbound(db, ALVO);
     expect(janela).toEqual([]);

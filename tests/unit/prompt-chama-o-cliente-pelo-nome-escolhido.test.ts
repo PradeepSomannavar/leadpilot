@@ -3,11 +3,6 @@ import { describe, expect, it } from "vitest";
 import { renderSystemPrompt } from "@/lib/ai/render-system-prompt";
 import type { BotContext } from "@/lib/ai/types";
 
-/**
- * O `{{contact_name}}` do prompt lia só `display_name` — o nome do perfil do
- * WhatsApp. O operador corrigia o nome na ficha e o agente continuava chamando
- * o cliente pelo apelido (ou emoji) do perfil (issue #906).
- */
 function contexto(contact: BotContext["contact"]): BotContext {
   return {
     organization_id: "org-1",

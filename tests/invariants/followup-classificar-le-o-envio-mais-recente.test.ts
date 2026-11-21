@@ -16,29 +16,6 @@ import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 import { isolarFixtureDeFollowup } from "./followup-isolamento";
 import { relogioAncoradoNoBanco } from "./followup-relogio";
 
-/**
- * O CLASSIFICAR LÊ A RESPOSTA AO ENVIO MAIS RECENTE DO FLUXO — NÃO A UM ENVIO ANTIGO.
- *
- * O candidato à classificação é a resposta do lead ao envio DO FLUXO
- * (`respostaAoEnvioDoFluxo` em lib/agent-engine/agent/followup-turn.ts), e o
- * marco desse envio é o `action_sent` mais recente da inscrição
- * (`envioDoFluxoFechadoEm`, `max(created_at)`). Os arquivos irmãos
- * (`followup-classificar-espera-a-resposta`, `followup-classificar-ciclo-completo`)
- * têm UM envio só, e com um envio só `max` e `min` são o mesmo instante: trocar
- * um pelo outro passava verde (medido pela verificação cética).
- *
- * O fluxo aqui tem DOIS envios e DOIS classificar, que é o desenho comum de
- * "insistir uma vez": o lead recusa a 1ª oferta, o fluxo manda a 2ª e espera de
- * novo. Se o marco fosse o 1º envio, o 2º classificar leria a recusa antiga como
- * resposta à 2ª oferta — chamaria o modelo e sairia pela classe dela segundos
- * depois do envio, com o lead sem ter dito nada.
- *
- * Caminho de produção contra Postgres real, como nos irmãos: tick do motor com o
- * adapter pg do worker, `job_queue` com o INSERT das rotas de cron, `claimJobs`,
- * o handler real com a ponte ligada. Só o MODELO é dublê; o envio é gravado como
- * o envio o grava e concluído pela MESMA ponte que o worker chama.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -243,10 +220,6 @@ async function mensagem(c: Cenario, direcao: "inbound" | "outbound", texto: stri
 /** Folga entre mensagens: o contexto do handler trunca `sent_at` no segundo. */
 const umPouco = () => new Promise((r) => setTimeout(r, 1100));
 
-/**
- * O envio de uma ação pelo caminho do worker: o tick enfileira o turno de envio,
- * o worker o reivindica, a mensagem de saída é gravada e o passo fecha pela ponte.
- */
 async function enviar(c: Cenario, nodeId: string, texto: string, haSegundos: number): Promise<void> {
   await vencerAgora(c.enrollmentId);
   await tick();
@@ -258,10 +231,6 @@ async function enviar(c: Cenario, nodeId: string, texto: string, haSegundos: num
   await completeJob(pool, job.id, WORKER);
 }
 
-/**
- * Org + contato que já conversou, o fluxo publicado, e o enrollment levado PELO
- * MOTOR até a 1ª entrada no 1º classificar (o 1º job de classificar pendente).
- */
 async function cenario(): Promise<Cenario> {
   const org = randomUUID();
   await pool.query(
@@ -314,10 +283,6 @@ async function cenario(): Promise<Cenario> {
   return c;
 }
 
-/**
- * O lead recusa a 1ª oferta, o 1º classificar lê a recusa, e o fluxo manda a 2ª
- * oferta e entra no 2º classificar. Devolve com o 2º job de classificar pendente.
- */
 async function ateOSegundoClassificar(respostaASegunda?: string): Promise<Cenario> {
   const c = await cenario();
   await mensagem(c, "inbound", RECUSA, 0);

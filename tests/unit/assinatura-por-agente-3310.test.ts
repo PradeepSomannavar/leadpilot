@@ -1,17 +1,3 @@
-/**
- * #3310 (parte 3, separada do #3318 para decisão do dono) — a assinatura da IA
- * com mais de um agente no mesmo número. Trabalho de @webtecnica.
- *
- * Decisão do dono (doc 191, opção B): o nome do agente só vale com o
- * interruptor `por_agente` LIGADO. Desligado — o padrão, e o estado de toda
- * organização que já existia —, a IA assina com o `nome_ia` de sempre.
- *
- * Sabotagem que este arquivo pega:
- * - `linhaDeAssinatura` ignorar `porAgente` (nome do agente sempre): o bloco
- *   "interruptor DESLIGADO" cai.
- * - `configAssinatura` ligar `por_agente` com qualquer valor truthy: o caso
- *   "só o true liga" cai.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { configAssinatura, linhaDeAssinatura, nomeDaAssinaturaDaIA } from "@/lib/messaging/assinatura";

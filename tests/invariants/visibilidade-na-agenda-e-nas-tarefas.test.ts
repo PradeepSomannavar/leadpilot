@@ -12,81 +12,12 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * A AGENDA E AS TAREFAS RESPEITAM `visibility_mode` — E A OPÇÃO DA #978 MANDA.
- *
- * ═══ O defeito (issue #2902, baseline 1.80.0) ═══════════════════════════════
- *
- * `conversations` (migration 0035) e `crm_leads` (0036) já recortavam o papel
- * `agent` pelo responsável. A agenda e as tarefas ficaram de fora:
- * `calendar_appointments_select` e `crm_tasks_select` liberavam a LEITURA a
- * qualquer membro da organização, e `calendar_appointments_write` /
- * `crm_tasks_write` liberavam a ESCRITA a qualquer papel `agent`+ sem olhar o
- * responsável. O desfecho, nas palavras de quem abriu a issue: o atendente vê os
- * compromissos pessoais do dono e as tarefas de carteira da colega — e consegue
- * editar e excluir o que não é dele.
- *
- * ═══ A colisão declarada, e o lado que venceu (medido, não suposto) ═════════
- *
- * `fn_colegas_podem_mexer_na_agenda(p_org)` (migration 0343, issue #978) é uma
- * OPÇÃO POR ORGANIZAÇÃO, **ligada por ausência**: o COALESCE da chave com `true`
- * faz a chave inexistente valer como ligada. E o caminho de RPC da agenda
- * (`fn_appointment_change` → `fn_appointment_change_core`, linha do
- * `appointment_do_colega`) já consulta essa opção ANTES de recusar o compromisso
- * alheio. Sem consultá-la também nas policies, a RLS passaria a recusar o que o
- * RPC permite — a rota devolveria `internal_error` num caminho que o produto
- * declara válido.
- *
- * Por isso as QUATRO policies consultam a opção
- * (`or public.fn_colegas_podem_mexer_na_agenda(organization_id)`), e este
- * arquivo mede OS DOIS lados:
- *
- *   · chave AUSENTE ou LIGADA (o padrão, e o estado de toda organização que
- *     nunca mexeu nela) — o `agent` vê e mexe na agenda e nas tarefas da equipe
- *     da própria organização, como antes desta migration;
- *   · chave em FALSO — aí a régua por responsável da #2902 aperta: o `agent` vê e
- *     escreve só o que é dele (mais a fila, em `own_and_unassigned`).
- *
- * O `or` mora DENTRO da conjunção de pertencimento, e não é estilo:
- * `fn_colegas_podem_mexer_na_agenda` lê a configuração da organização DA LINHA e
- * não olha quem pergunta — devolveria verdadeiro para um não-membro (e até para
- * uma organização que não existe, por causa do COALESCE), e a policy passaria a
- * servir leitura entre empresas. O caso "o agent de OUTRA organização continua
- * lendo zero" fecha essa porta.
- *
- * ═══ Por que um teste de BANCO, e não um teste de rota ══════════════════════
- *
- * As duas tabelas são servidas pelo PostgREST com a anon key (que vai no bundle
- * do browser) + o JWT do usuário. `requireRole()` na rota Next não é a única
- * porta, e uma regra que exista só lá é uma regra que existe em uma das duas
- * portas. Aqui quem responde é o banco: `set role authenticated` + o
- * `request.jwt.claims` do usuário, o mesmo caminho que a produção usa.
- *
- * ═══ A escada, e o que cada caso prende ═════════════════════════════════════
- *
- * Espelho de `gov-5c` (leads) para as duas tabelas que ficaram de fora. O
- * `agent` vê/escreve o que é dele (+ o que não tem dono, no default
- * `own_and_unassigned`); `viewer`, `manager` e `admin` seguem org-wide — o
- * `viewer` LENDO tudo, e é por isso que o caso dele existe aqui: sem ele, a
- * "correção" natural de uma policy quebrada seria barrar o viewer também, e o
- * gate de escrita viraria gate de acesso (o mesmo cuidado que
- * `tests/invariants/agenda-rls.test.ts` toma).
- *
- * As fixtures são LOCAIS e por id (namespace `e2902…`, hex de propósito) —
- * nunca contagens por organização, porque os arquivos de invariante rodam em
- * paralelo e o `GOV_ORG` é compartilhado com os `gov-*.test.ts`. Os modos
- * restritivos vivem em organizações DEDICADAS (`OFF_ORG`, `OWN_ORG`), como em
- * `gov-5`.
- *
- * Sem PII (LGPD): títulos sintéticos, nenhum telefone/nome de pessoa real.
- */
-
 // ─── GOV_ORG: o default (`own_and_unassigned`) e a opção AUSENTE (ligada) ─────
 const APPT_A = "e2902001-0000-4000-8000-000000000001"; // dono = agent A
 const APPT_B = "e2902001-0000-4000-8000-000000000002"; // dono = agent B
 /** Reservado ao probe de DELETE: se a RLS falhar, ele é apagado — e mais nada. */
 const APPT_B_APAGAR = "e2902001-0000-4000-8000-000000000003";
-const APPT_NULO = "e2902001-0000-4000-8000-000000000004"; // dono = null (fila)
+const APPT_NULO = "e2902001-0000-4000-8000-000000000004";
 
 const TASK_A = "e2902002-0000-4000-8000-000000000001"; // resp. e criador = agent A
 const TASK_B = "e2902002-0000-4000-8000-000000000002"; // resp. e criador = agent B
@@ -234,10 +165,6 @@ describe("agenda — a opção da #978 ligada por ausência (o padrão): os cole
   });
 
   it("agent A NÃO vê o compromisso de OUTRA organização (o `or` não cruza empresa)", () => {
-    // A organização de lá tem a opção AUSENTE — o `fn_colegas_podem_mexer_na_agenda`
-    // devolve verdadeiro. Se o `or` não estivesse dentro da conjunção de
-    // pertencimento, este caso seria 1 e a policy estaria servindo leitura entre
-    // empresas. É o caso que prende a colocação do `or`.
     expect(
       countAs(
         GOV_AGENT_A,
@@ -256,9 +183,6 @@ describe("agenda — a opção da #978 ligada por ausência (o padrão): os cole
   });
 
   it("viewer LÊ a agenda da equipe — o gate é de escrita, não de acesso", () => {
-    // Sem este caso, uma policy que barrasse o viewer em tudo passaria no caso
-    // acima e quebraria o produto: quem tem acesso de leitura precisa ver a
-    // agenda. É o mesmo par que `agenda-rls.test.ts` prende para a conexão.
     expect(
       countAs(
         GOV_VIEWER,
@@ -562,9 +486,6 @@ describe("agenda e tarefas — organização em visibility_mode = 'own' e opçã
   });
 
   it("agent A vê a PRÓPRIA tarefa sem responsável — o criador é o que a mantém viva em 'own'", () => {
-    // Sem o `created_by` na régua, a tarefa que nasce da tela sem responsável
-    // (o estado INICIAL de `FormularioDeTarefa.tsx` é "Ninguém") ficaria
-    // invisível para quem a escreveu — e o INSERT dela seria recusado.
     expect(
       countAs(GOV_AGENT_A, `select count(*) from public.crm_tasks where id = '${TASK_DO_AUTO_OWN}';`),
     ).toBe(1);

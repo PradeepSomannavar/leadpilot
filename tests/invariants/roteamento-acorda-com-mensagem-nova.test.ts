@@ -11,41 +11,6 @@ import { routingPgSupabase } from "../support/routing-pg-supabase";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 
-/**
- * A MENSAGEM NOVA DO CLIENTE ACORDA O ROTEAMENTO DA CONVERSA SEM DONO (#3916).
- *
- * ─── O caminho que não existia ─────────────────────────────────────────────
- *
- * O pedido `conversation.routing_requested` nasce em UM lugar:
- * `trg_conversation_routing_requested` (`supabase/baseline.sql`, `after insert on
- * conversations`, `when` sem dono e `open`/`pending`). Uma conversa que JÁ existe
- * e continua sem dono não muda `status` nem `assigned_to_user_id` quando o
- * cliente escreve de novo — `fn_upsert_wa_conversation` só toca `updated_at` no
- * ramo de conflito —, e `trg_routing_assignment_changed` é
- * `after update OF assigned_to_user_id,status`: nenhum dos dois vê a mensagem.
- * Resultado: a conversa só voltava para a distribuição pelo laço de retentativa
- * do worker, que a reagenda para sempre (`lib/routing/decide.ts:128-132`).
- *
- * ─── A régua deste arquivo ─────────────────────────────────────────────────
- *
- * O pedido do INSERT da conversa é consumido ANTES do caso (o worker o teria
- * consumido: `done`), porque o que se mede aqui é o efeito da MENSAGEM. Assim a
- * primeira asserção de cada caso — zero pedido vivo — é o estado em que a
- * conversa fica sem o laço, que é exatamente o buraco que a issue descreve.
- *
- * E o que se cobra é UM pedido, não um por mensagem: o índice único parcial
- * `event_log_routing_active_unique` (`(organization_id, entity_id)` para
- * `conversation.routing_requested` em `pending`/`processing`) é quem responde
- * "cinco mensagens seguidas = um pedido".
- *
- * ─── Por que org, sessão e contatos próprios ───────────────────────────────
- *
- * `tests/invariants/channel-routing.test.ts` roda em paralelo no MESMO banco e
- * tem `beforeEach` que devolve toda conversa de `GOV_ORG` para `open` sem dono.
- * Medir "conversa com dono não emite" no seed compartilhado seria uma corrida
- * com ele. As UUIDs são fixas (namespace `eeeeeeee`) e nascem com
- * `on conflict do nothing`, então os arquivos se reencontram sem duplicar.
- */
 const ORG = "eeeeeeee-0000-4000-8000-000000000001";
 const OUTRA_ORG = "eeeeeeee-0000-4000-8000-000000000002";
 const SESSAO = "eeeeeeee-2222-4000-8000-000000000001";
@@ -120,12 +85,6 @@ beforeEach(async () => {
   await query("delete from attendant_availability where organization_id=$1", [ORG]);
 });
 
-/**
- * Conversa nova, com dono/estado controlados pelo caso, e o pedido que o INSERT
- * dela cria JÁ CONSUMIDO (`done`) — como fica depois de o worker drenar sem
- * conseguir distribuir. `pedidoInicial: "pending"` preserva o pedido vivo, que é
- * o estado do laço de retentativa.
- */
 async function conversa(
   opts: { status?: string; dono?: string | null; grupo?: boolean; pedidoInicial?: "done" | "pending" } = {},
 ) {
@@ -150,12 +109,6 @@ async function conversa(
   return { id, contact };
 }
 
-/**
- * A mensagem do cliente como o ingest a grava (`lib/channels/meta/ingest.ts:270`,
- * `lib/waha/ingest.ts`): `direction='inbound'`, `status='delivered'`, sem
- * `sent_via` (o default é `crm`). O que este arquivo mede é o GATILHO do banco,
- * então o INSERT cru é o caminho de verdade — nenhuma rota é chamada aqui.
- */
 async function clienteEscreve(
   conversation: string,
   contact: string,
@@ -286,9 +239,6 @@ describe("a mensagem nova do cliente em conversa sem dono pede roteamento (#3916
     await clienteEscreve(conversation, contact);
     expect(await vivo(conversation)).toHaveLength(1);
 
-    // Sem atendente disponível: o worker pega o evento e o reagenda — o que se
-    // prova é o CONSUMO (o contador anda e a espera é recalculada), não a
-    // atribuição.
     const adapter = routingPgSupabase(pool);
     vi.mocked(createAdminClient).mockReturnValue(adapter.client as never);
     const agora = new Date();
@@ -386,14 +336,6 @@ const modoDaOrganizacao = (mode: string) =>
     [ORG, mode],
   );
 
-/**
- * O DEFEITO QUE A REVISÃO DO #4193 APONTOU. A primeira versão do gatilho só
- * consultava `channel_routing_policies`: numa organização em modo manual (o
- * padrão de fábrica) e sem regra por número, cada mensagem recebida em conversa
- * sem dono gravava um evento que o worker fechava com `manual_mode`, sem
- * entregar. A régua certa é a do worker: destino padrão do número, ou modo
- * efetivo (número, senão organização) em rodízio ou menor carga.
- */
 describe("o gatilho só pede onde a distribuição automática vale", () => {
   afterEach(() => modoDaOrganizacao("round_robin"));
 
@@ -472,13 +414,6 @@ describe("o gatilho só pede onde a distribuição automática vale", () => {
   });
 });
 
-/**
- * O CASO QUE MOTIVOU A ENTRADA DESTE GATILHO (doc 309, A1). Desde a 9346
- * "Liberar" não pede rodízio: a conversa liberada fica sem dono e sem pedido.
- * Sem este gatilho, o cliente que escrevesse de novo esperaria a equipe mudar de
- * disponibilidade. Aqui a porta é a de produção: `fn_conversation_assign` com
- * destino nulo e `reason='release'`, a mesma da rota do botão.
- */
 describe("conversa LIBERADA volta à distribuição quando o cliente escreve de novo", () => {
   it("⭐ liberar não cria pedido; a mensagem nova do cliente cria UM", async () => {
     const { id: conversation, contact } = await conversa({ status: "claimed", dono: DONO });
@@ -512,13 +447,6 @@ describe("conversa LIBERADA volta à distribuição quando o cliente escreve de 
   });
 });
 
-/**
- * A ESPERA PELA IA (#3966, migration 9333). No número que ligou
- * `ai_wait_minutes`, o worker guarda o pedido até o prazo enquanto a IA
- * qualifica. A mensagem nova traz o pedido para agora, mas não pode furar a
- * espera nem empurrar o prazo: o `desde` mora no `metadata` do evento, que
- * `fn_request_channel_routing` não toca.
- */
 describe("número com espera pela IA: a mensagem nova não fura o prazo", () => {
   afterEach(async () => {
     await query("delete from ai_agents where organization_id=$1", [ORG]);

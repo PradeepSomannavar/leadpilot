@@ -1,21 +1,3 @@
-/**
- * A FAIXA CONSULTA OS CANAIS COM O CLIENTE DA SESSÃO.
- *
- * Executa layout e seam reais com dois clientes dublês. A assimetria das
- * respostas prova que o layout entrega a identidade da sessão ao seam e não
- * usa service_role para ler channel_sessions.
- *
- * O recorte por atendente é SIMULADO pelo array policy.linhas. A SELECT nativa
- * é por organização, com acesso de plataforma, e não contém esse vínculo.
- * Este unitário não executa uma policy nem reproduz a instalação derivada do
- * relato #3088. Se a restrição dela estiver só num patch da rota, a troca de
- * cliente não leva esse filtro ao layout.
- *
- * No cenário simulado, o controle positivo exige o próprio canal caído e o
- * controle administrativo exige os dois. Assim, esconder toda a lista também
- * reprova. As asserções protegem o payload entregue à faixa; renderização e
- * CTA por papel têm cerca em conexao-caida-banner-papel.test.tsx.
- */
 import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -29,10 +11,6 @@ const CANAL_DO_ATENDENTE = {
   status: "FAILED",
   waha_session_name: "vendas-1",
 };
-/**
- * Sem apelido configurado, de propósito: é o pior caso do vazamento, e o que a
- * faixa mostrava era exatamente isto — o NÚMERO do outro setor como rótulo.
- */
 const CANAL_DO_OUTRO_SETOR = {
   id: "sess-suporte",
   display_name: null,
@@ -43,11 +21,6 @@ const CANAL_DO_OUTRO_SETOR = {
 
 const pedidos = { sessao: [] as string[], servico: [] as string[] };
 
-/**
- * Cliente PostgREST de mentira, encadeável, que devolve as linhas da tabela.
- * `rotas["channel_sessions"]` é o que cada cliente enxerga — e é aí que os dois
- * dublês divergem.
- */
 function clienteFalso(rotas: Record<string, unknown[]>, registro: string[]) {
   return {
     from(tabela: string) {
@@ -71,11 +44,6 @@ const ORGANIZACAO = [
   { onboarded_at: "2026-01-01", status: "active", settings: null, timezone: null },
 ];
 
-/**
- * As linhas ficam num OBJETO, e não numa variável solta: o dublê guarda a
- * referência do array, e trocar o array por outro a cada caso deixaria o dublê
- * respondendo a lista antiga — um teste que passaria sem medir nada.
- */
 const policy = { linhas: [] as unknown[] };
 let papel: "agent" | "admin" = "agent";
 
@@ -83,10 +51,6 @@ const clienteDaSessao = clienteFalso(
   { channel_sessions: policy.linhas, organizations: ORGANIZACAO },
   pedidos.sessao,
 );
-/**
- * `service_role`: responde a organização INTEIRA em `channel_sessions`, como a
- * RLS atravessada responde de verdade. É o cliente do defeito.
- */
 const clienteDeServico = clienteFalso(
   { channel_sessions: [CANAL_DO_ATENDENTE, CANAL_DO_OUTRO_SETOR], organizations: ORGANIZACAO },
   pedidos.servico,
@@ -188,10 +152,6 @@ describe("a faixa de conexão caída respeita os canais do atendente", () => {
 
     const caidas = await payloadDaFaixa(ORG);
 
-    // Sem este caso, "esconder tudo" passaria como conserto. Ele mede PRESENÇA,
-    // e só isso: afirmar aqui a lista exata repetiria a ausência do caso
-    // anterior, e os dois ficariam vermelhos juntos — a sabotagem não
-    // conseguiria mostrar que este é o que distingue "filtrou" de "escondeu".
     expect(caidas!.map((c) => c.id)).toContain("sess-vendas");
     expect(caidas!.find((c) => c.id === "sess-vendas")?.apelido).toBe("Sales");
     expect(caidas!.find((c) => c.id === "sess-vendas")?.status).toBe("FAILED");
@@ -211,9 +171,6 @@ describe("a faixa de conexão caída respeita os canais do atendente", () => {
 
     await payloadDaFaixa(ORG);
 
-    // A leitura existiu, e foi pela identidade do usuário — é ela que faz a
-    // policy valer. Este caso é o que reprova a volta do `createAdminClient`
-    // mesmo que o dublê da sessão viesse a responder tudo.
     expect(pedidos.sessao).toContain("channel_sessions");
     expect(pedidos.servico).not.toContain("channel_sessions");
   });
@@ -223,9 +180,6 @@ describe("a faixa de conexão caída respeita os canais do atendente", () => {
 
     const caidas = await payloadDaFaixa(ORG);
 
-    // Payload vazio: o componente devolve `null` quando não há conexão caída
-    // (`if (caidas.length === 0) return null`), então a faixa não aparece. Some
-    // um aviso; nunca aparece um canal que a pessoa não pode ver.
     expect(caidas).toEqual([]);
   });
 });

@@ -1,24 +1,3 @@
-/**
- * O PÚBLICO DO AGENTE **NO TURNO DE VERDADE** (#3722).
- *
- * Os testes da régua (`publico-do-gatilho.test.ts`) provam a decisão e os de
- * `agent-config.test.ts` provam QUEM é escolhido. Nenhum dos dois prova a
- * LIGAÇÃO que faz o defeito da issue sumir: o turno com `config: null` por
- * causa do público termina em SILÊNCIO, em vez de cair no agente genérico —
- * que não tem público nenhum e voltaria a vender para o cliente com contrato.
- *
- * Este arquivo roda `runAgentTurn` (o caminho de produção, com a abertura real
- * e o portão no lugar em que ele mora) e mede o desfecho de cada turno:
- *
- *  - silenciado: o turno RESOLVE sem chegar ao modelo, com o motivo no log;
- *  - CONTROLE (sem o sinal): a mesma resolução sem o marcador atravessa até a
- *    primeira chamada de modelo, que para por falta de config de LLM na org
- *    (`/config LLM/`). É a prova de que quem cala é o portão do público, e não
- *    o `config: null` por acidente.
- *
- * Remover o portão de `inbound-turn.ts` deixa o primeiro caso VERMELHO — ele
- * passa a lançar `/config LLM/`, que é exatamente o genérico assumindo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -86,13 +65,6 @@ function logFalso() {
   return { info, warn: vi.fn(), error: vi.fn(), debug: vi.fn(), infoChamado: info };
 }
 
-/**
- * O turno REAL, com a resolução que a seleção devolveria.
- *
- * `silencioPeloPublico` é o que `escolherAgenteDoNumero` produz quando o
- * motivo é `publico_barrou` — e é o único sinal que separa "nenhum agente
- * atende este público" de "não há agente publicado" (que segue no genérico).
- */
 async function turno(
   pool: never,
   log: ReturnType<typeof logFalso>,
@@ -155,9 +127,6 @@ describe("turno REAL — o público que barra cala o turno (e o genérico não a
   });
 
   it("CONTROLE — sem o marcador do público, o mesmo turno cai no genérico (/config LLM/)", async () => {
-    // É o comportamento de ANTES do conserto: config null e sem o sinal ⇒ o
-    // turno segue no agente genérico. Sem esta metade, o primeiro caso
-    // passaria com o portão removido.
     await expect(turno(poolDaConversa(), logFalso(), false)).rejects.toThrow(/resolving the LLM config/);
   });
 });

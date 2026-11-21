@@ -2,20 +2,6 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Os DOIS modos do composer (#1863, F3).
- *
- * O que está em disputa aqui não é "abre o preview" — é para ONDE o arquivo
- * vai. Um anexo escolhido em "Nota interna" que caia no caminho de mensagem
- * sobe em `whatsapp-media` e chega no celular do cliente: o defeito é
- * irreversível assim que sai, não tem rollback, e um dropdown de dois botões é
- * a única coisa entre um print interno e a pessoa.
- *
- * Por isso os mocks são separados (`sendMock` × `createNoteMock`) e cada caso
- * fecha com o `not.toHaveBeenCalled()` do caminho oposto: provar que um caminho
- * foi usado NÃO prova que o outro não foi.
- */
-
 const sendMock = vi.fn();
 const createNoteMock = vi.fn();
 const uploadMock = vi.fn();
@@ -104,9 +90,6 @@ describe("Composer + modo nota interna", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
 
-    // F3 (#1863): o "+" deixou de ser exclusivo da resposta — a nota passou a
-    // aceitar anexo. O que continua sumindo é o que sairia para o cliente:
-    // rascunho sugerido (é uma mensagem) e áudio (grava mensagem).
     expect(screen.getByRole("button", { name: /Attach/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Suggest reply/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Record audio/i })).not.toBeInTheDocument();
@@ -186,12 +169,6 @@ describe("Composer + modo nota interna", () => {
     fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
     const dialog = await escolherArquivo("print.png", "image/png");
 
-    // O operador troca de modo com o diálogo aberto. No app o modal bloqueia o
-    // clique (overlay com pointer-events), então este caso é a garantia de
-    // CÓDIGO, não de tela: se o overlay mudar, o destino não acompanha o modo
-    // de agora — acompanha o modo em que o arquivo entrou. O clique vai pelo
-    // DOM porque o Radix põe o resto da tela em `aria-hidden` com o dialog
-    // aberto, e `getByRole` respeita isso.
     const botaoResponder = [...document.querySelectorAll("button")].find(
       (b) => b.textContent?.trim() === "Reply",
     );

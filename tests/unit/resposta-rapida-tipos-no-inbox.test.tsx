@@ -1,22 +1,3 @@
-/**
- * OS CONTEÚDOS NOVOS DA RESPOSTA RÁPIDA, PONTA A PONTA (#3009).
- *
- * A régua em si está em `resposta-rapida-tipos.test.ts`. Aqui ela é exercida nos
- * TRÊS lugares que a leem, com os componentes de verdade:
- *
- *   CADASTRO  `TemplateFormDialog` — texto, imagem e áudio independentes: o caso
- *             novo (texto+imagem+áudio) é ACEITO e vira `body` + `midias`; e o
- *             formulário RECUSA salvar sem conteúdo nenhum, com o motivo da
- *             régua.
- *   BARRA     `BarraDeRecursos` — o botão diz o que o clique prepara
- *             (`data-recurso-tipo`) e a resposta inválida carrega o motivo.
- *             A resposta SÓ DE TEXTO sai sem ícone, como antes — byte a byte.
- *   ENVIO     `Composer` — a resposta combinada entra na fila de anexos com
- *             prévia, o texto vira legenda do primeiro anexo que a aceita, e o
- *             envio sai por `useUploadMedia` + `useSendMessage`, o caminho de
- *             sempre (nada de transporte novo). A resposta inválida é recusada
- *             com motivo visível, sem escrever nada no campo.
- */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -97,14 +78,6 @@ const AUDIO_PATH = `${ORG}/templates/${AUDIO_ID}/${ARQUIVO_AUDIO}`;
 const IMAGEM_PATH = `${ORG}/templates/${COMBINADA_ID}/${ARQUIVO_IMAGEM}`;
 const AUDIO_COMBINADA_PATH = `${ORG}/templates/${COMBINADA_ID}/${ARQUIVO_AUDIO}`;
 
-/**
- * As quatro respostas que a barra desenha:
- *
- *   TEXTO      o caso de 99% da base — o que NÃO pode mudar de aparência.
- *   AUDIO      o recurso de áudio da #2833 (corpo vazio + uma entrada `.ogg`).
- *   COMBINADA  o caso NOVO da #3009: texto + imagem + áudio.
- *   VAZIA      sem conteúdo nenhum — o que a régua recusa.
- */
 const RECURSOS = [
   {
     id: TEXTO_ID,
@@ -182,10 +155,6 @@ beforeEach(() => {
   vi.stubGlobal("fetch", h.fetch);
 });
 
-/* ══════════════════════════════════════════════════════════════════════════════
- * CADASTRO — texto, imagem e áudio independentes
- * ══════════════════════════════════════════════════════════════════════════════ */
-
 describe("cadastro (#3009): o caso novo é aceito, o vazio é recusado com motivo", () => {
   const nomear = (titulo: string) =>
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: titulo } });
@@ -247,10 +216,6 @@ describe("cadastro (#3009): o caso novo é aceito, o vazio é recusado com motiv
   });
 });
 
-/* ══════════════════════════════════════════════════════════════════════════════
- * BARRA — o botão diz o que o clique prepara
- * ══════════════════════════════════════════════════════════════════════════════ */
-
 describe("barra do Inbox (#3009): o tipo vem da régua", () => {
   it("preserva o bloqueio do rascunho e também identifica uma resposta inválida", () => {
     const escolher = vi.fn();
@@ -311,10 +276,6 @@ describe("barra do Inbox (#3009): o tipo vem da régua", () => {
   });
 });
 
-/* ══════════════════════════════════════════════════════════════════════════════
- * ENVIO — a fila de anexos de sempre, agora com os três conteúdos
- * ══════════════════════════════════════════════════════════════════════════════ */
-
 describe("envio (#3009): combinada vai para a fila e sai pelo caminho de sempre", () => {
   it("texto+imagem+áudio: fila com os dois anexos, texto como legenda, nada enviado no clique", async () => {
     renderComposer();
@@ -322,9 +283,6 @@ describe("envio (#3009): combinada vai para a fila e sai pelo caminho de sempre"
     fireEvent.click(screen.getByRole("button", { name: /tabela e áudio/i }));
 
     const fila = await screen.findByRole("dialog");
-    // As duas mídias na fila, baixadas pela rota do template — na ordem gravada:
-    // a imagem é a capa (com prévia) e o áudio vem em seguida, como um item da
-    // fila (é um botão de remover por anexo, então dois botões = duas mídias).
     expect(within(fila).getByRole("img")).toBeInTheDocument();
     expect(within(fila).getAllByRole("button", { name: "Remove image" })).toHaveLength(2);
     expect(h.fetch).toHaveBeenCalledWith(`/api/v1/message-templates/${COMBINADA_ID}/midias/0`);

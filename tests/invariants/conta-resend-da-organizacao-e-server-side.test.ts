@@ -2,69 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * A conta Resend da organização (#3287, migration 0795) é DENY-ALL para o
- * navegador — e isto se mede, não se declara.
- *
- * ## O que a linha guarda
- *
- * `organization_resend_accounts` tem UMA linha por organização: a chave da
- * conta Resend DELA, cifrada em AES-256-GCM (`api_key_ciphertext` +
- * `api_key_iv` + `api_key_tag`, bytea), os 4 últimos caracteres da chave
- * (`api_key_last4` — o que a tela mostra para a pessoa reconhecer qual chave
- * está conectada, sem nunca devolver a chave) e o endereço de REMETENTE no
- * domínio VERIFICADO da conta (`from_email`). Com a conta conectada o e-mail
- * da automação sai pelo `from` da organização; sem conta, o roteador da
- * plataforma entrega byte a byte como sempre.
- *
- * ## Por que NÃO está em `TABLES` (rls-isolation.test.ts)
- *
- * Mesmo motivo declarado de `ad_platform_connections` (0213): a pergunta
- * daquela lista pressupõe que `authenticated` ALCANÇA a tabela e é filtrado
- * por policy. Aqui `authenticated` não alcança nada — RLS ligada, ZERO
- * policies, `revoke all` de anon/authenticated (0795). Rodar `countAs` aqui
- * devolveria `permission denied` em vez de `0`, o caso ficaria vermelho, e a
- * "correção" natural — criar policy de tenant — passaria a SERVIR pelo
- * PostgREST a tabela que guarda a chave que ESCREVE e-mail com o domínio do
- * cliente. Deny-all é MAIS restritivo que isolamento por tenant, não menos.
- * A prova dela é ESTE arquivo.
- *
- * ## Por que RLS-sem-policy não basta sozinha
- *
- * O `supabase/baseline.sql` traz `ALTER DEFAULT PRIVILEGES … GRANT ALL ON
- * TABLES TO anon` / `… TO authenticated`, e eles valem para toda tabela criada
- * DEPOIS deles — isto é, para todo apêndice novo. **Tabela nova nasce
- * concedida.** Com RLS ligada e zero policies, `anon` receberia zero linhas
- * mesmo SEM o revoke, e um teste que só contasse linhas passaria. Por isso
- * aqui se mede PRIVILÉGIO (o que sobra no dia em que alguém acrescentar uma
- * policy) **e** comportamento (`permission denied`, que distingue "a policy
- * barrou" de "o privilégio não existe") — e os dois degraus que sobram: RLS
- * ligada e zero policies.
- *
- * ## O que se mede, em uma frase
- *
- * A linha semeada numa organização NÃO é lida por `authenticated` (nem pelo
- * membro da PRÓPRIA organização, com JWT de verdade) nem por `anon` — e a
- * chave cifrada nunca sai em payload nenhum: `authenticated` é barrado até em
- * `api_key_last4`, o único texto da chave que a tabela tem, e nenhuma view
- * expõe a tabela. Quem lê o estado para a tela é o servidor, com o admin
- * client, selecionando só as colunas seguras.
- *
- * Molde: `lgpd-marca-de-apagamento.test.ts` (RLS ligada, ZERO policies,
- * anon/authenticated sem privilégio, membro com JWT authenticated recusado) e
- * o desenho deny-all de `credencial-de-anuncios-e-server-side.test.ts`.
- */
-
 /** Organização dona da conta, organização vizinha, e o membro da dona. */
 const ORG_A = "3287a000-0000-4000-8000-00000000000a";
 const ORG_B = "3287a000-0000-4000-8000-00000000000b";
 const MEMBRO_A = "3287a000-1111-4000-8000-000000000001";
 
-/**
- * A chave CRUA que a pessoa "colou". Ela NUNCA deve aparecer em nenhuma coluna
- * da linha — o que se grava é a cifra, e o last4 é a única derivação dela que
- * existe em texto.
- */
 const CHAVE_CRUA = "re_3287_chave_crua_que_nunca_pode_vazar";
 /** Os 4 últimos da chave acima — é o que a tela pode mostrar. */
 const LAST4 = "azar";
@@ -108,10 +50,6 @@ afterAll(() => {
 
 describe("a conta Resend da organização é deny-all para o navegador", () => {
   it("a tabela EXISTE no baseline — controle positivo da sonda", () => {
-    // Sem este caso, o defeito que este PR teve (migration 0769 sem apêndice no
-    // banco-molde) devolveria NENHUM para todo mundo e os casos de privilégio
-    // passariam por acidente, afirmando segurança sobre uma tabela que o kit
-    // self-host nem cria.
     const existe = sql(`
       select count(*) from information_schema.tables
        where table_schema = 'public' and table_name = 'organization_resend_accounts';
@@ -156,9 +94,6 @@ describe("a conta Resend da organização é deny-all para o navegador", () => {
   });
 
   it("nenhuma view (nem materializada) expõe a tabela — o last4 não vaza por uma porta dos fundos", () => {
-    // O desenho certo é a action ler o last4 com o admin client. Uma view
-    // security_invoker criada "só para a tela" seria uma segunda porta que
-    // este teste não veria no resto — fechada aqui, de uma vez.
     const portas = sql(`
       select (select count(*) from pg_views
                where schemaname = 'public' and definition like '%organization_resend_accounts%')
@@ -169,10 +104,6 @@ describe("a conta Resend da organização é deny-all para o navegador", () => {
   });
 
   it("o segredo gravado é CIFRA: bytea, e o único texto da chave é o last4 de 4 caracteres", () => {
-    // O contrato da GRAVAÇÃO. As três colunas do envelope são bytea opaco (não
-    // há como serializá-las como texto legível num payload JSON), e o last4 é
-    // o único lugar onde a chave aparece em derivação textual — com 4
-    // caracteres, não a chave inteira com outro nome.
     const colunas = sql(`
       select string_agg(column_name || ':' || data_type, ',' order by column_name)
         from information_schema.columns
@@ -204,9 +135,6 @@ describe("a conta Resend da organização é deny-all para o navegador", () => {
 
 describe("a linha semeada numa organização não é lida por authenticated nem por anon", () => {
   it("controle positivo: o banco tem EXATAMENTE a linha da organização dona", () => {
-    // Sem a linha, os casos de "não lê" passariam por vacuidade — afirmando
-    // isolamento sobre nada. O servidor (superusuário) a lê: 1 da dona, 0 da
-    // vizinha, 1 no total.
     expect(sql(`select count(*) from public.organization_resend_accounts;`)).toBe("1");
     expect(
       sql(`select count(*) from public.organization_resend_accounts where organization_id = '${ORG_A}';`),
@@ -217,10 +145,6 @@ describe("a linha semeada numa organização não é lida por authenticated nem 
   });
 
   it("membro da PRÓPRIA organização com JWT authenticated é BARRADO — permission denied, não zero linhas", () => {
-    // Este é o caso forte do molde lgpd-marca-de-apagamento: nem o membro da
-    // organização dona alcança a chave pelo client de sessão. A distinção
-    // importa — "zero linhas" diria que a policy filtrou; "permission denied"
-    // diz que o privilégio nem existe, que é a postura desejada.
     expect(() =>
       sql(`
         set role authenticated;
@@ -240,11 +164,6 @@ describe("a linha semeada numa organização não é lida por authenticated nem 
   });
 
   it("a chave cifrada NUNCA sai em payload: authenticated é barrado até em `api_key_last4`", () => {
-    // O contrato da tela é o SERVER ler o last4 com o admin client
-    // (`estadoDaContaResend`) e devolver SÓ ele; o client de sessão não recebe
-    // nada — nem a cifra, nem os 4 últimos. Se alguém abrir policy "só para a
-    // tela mostrar o last4", este caso reprova: a porta certa é a action, não
-    // a policy.
     for (const coluna of ["api_key_last4", "api_key_ciphertext"]) {
       expect(() =>
         sql(`
@@ -258,9 +177,6 @@ describe("a linha semeada numa organização não é lida por authenticated nem 
   });
 
   it("escrita direta por authenticated é barrada — o upsert é do servidor", () => {
-    // A action de conexão faz `upsert` com o admin client. Escrita direta pelo
-    // client de sessão seria a porta para qualquer membro trocar a chave da
-    // conta de e-mail da organização inteira.
     expect(() =>
       sql(`
         set role authenticated;

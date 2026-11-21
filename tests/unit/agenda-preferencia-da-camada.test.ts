@@ -1,31 +1,3 @@
-/**
- * A LEITURA DA ESCOLHA DA CAMADA "DATAS DOS NEGÓCIOS" (#4436, item 1).
- *
- * ─── O que está sendo medido ───────────────────────────────────────────────
- *
- * A escolha da camada passa a ser gravada por PESSOA, no `user_metadata` do
- * Supabase — o mesmo sítio de `lembretes_de_tarefa` e do perfil (idioma, fuso),
- * sem migration e visível de qualquer aparelho da pessoa. Isso torna o insumo
- * DADO ALHEIO: ele foi gravado numa sessão antiga, por uma versão anterior do
- * produto, ou aponta para um funil que foi arquivado ontem. Abrir a Agenda não
- * pode virar erro de tela por causa disso.
- *
- *   1. **Lixo volta ao padrão, campo a campo** — string, array, objeto com a
- *      chave torta, tipo errado em `ligada`: a camada abre desligada, sem
- *      lançar. É a mesma régua de `lerPreferenciaDeLembrete`.
- *   2. **Funil arquivado (ou fora do alcance de quem lê) volta ao padrão.** O
- *      funil não está na lista que o servidor resolveu — ele só oferece funil
- *      não arquivado e visível pela RLS —, então a escolha inteira cai: funil,
- *      campo e campo-fim.
- *   3. **Campo que sumiu do funil volta ao padrão DAQUELE campo**, sem levar o
- *      funil junto: a pessoa escolhe o campo de novo, no mesmo funil.
- *   4. **Id inválido não é id de funil** — nada de casar por prefixo, por
- *      índice ou por "parece igual".
- *
- * `ligada` é preservada quando só o campo/funil caiu: a pessoa QUIS a camada
- * ligada, e desligá-la por causa de um campo renomeado seria perder a intenção
- * dela. O que volta ao padrão é a escolha que não existe mais.
- */
 import { describe, expect, it } from "vitest";
 
 import {

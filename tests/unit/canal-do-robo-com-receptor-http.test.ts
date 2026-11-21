@@ -3,19 +3,6 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O ROBÔ DE MENSAGENS (#3486) CONTRA UM RECEPTOR HTTP DE VERDADE.
- *
- * Os outros testes do canal trocam `fetch` por um dublê. Este sobe um servidor
- * HTTP local no papel da Bot API (`TELEGRAM_API_BASE_URL` aponta para ele), e
- * o que se afirma é o que chegou PELO FIO: caminho com o token, corpo JSON,
- * segredo do webhook. É a prova possível sem o token de um robô real — que
- * continua pendente, e não é substituída por esta.
- *
- * Os quatro desfechos da v1: texto nos dois sentidos, segredo errado recusado,
- * grupo recusado e campanha recusada.
- */
-
 interface Recebido {
   caminho: string;
   corpo: Record<string, unknown>;

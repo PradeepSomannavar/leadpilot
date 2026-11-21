@@ -1,40 +1,3 @@
-/**
- * A ETIQUETA DE CONTATO INTERNO BARRA OS DOIS ENVIOS QUE NÃO PASSAM PELO GATE (#2353).
- *
- * O gate de elegibilidade (`lib/ai/elegibilidade/gate.ts`) barra o passo de
- * mensagem por IA de quem tem etiqueta interna, e o nascimento do card
- * (`lib/leads/nascimento-do-lead.ts`) não cria negócio — mas o caso da issue
- * passa POR BAIXO dos dois: a pessoa escreve, o card nasce, um fluxo de
- * follow-up a inscreve, e só DEPOIS alguém põe a etiqueta "interno".
- *
- * Sobravam dois caminhos onde o envio automático continuava saindo:
- *
- *   1. `isLeadInHandoff` (`lib/agent-engine/agent/human-handoff.ts`) — o guarda
- *      que o envio FIXO do follow-up e o modelo aprovado do worker leem ANTES de
- *      qualquer gate;
- *   2. `readStopFlags` (`lib/agent-engine/guardrails/before-send.ts`) — o gate
- *      `stop` da cadeia, a segunda camada do mesmo envio.
- *
- * Os dois são SQL direto contra `contacts` e liam só `force_human`, `is_personal`
- * e `ai_opt_out`: nenhum dos dois enxergava `contacts.tags` contra
- * `organizations.settings.crm.internal_contact_tags`.
- *
- * ─── Por que aqui, e não num teste de unidade ────────────────────────────────
- *
- * As duas funções REAIS rodam contra Postgres de verdade, pelo `pg.Pool` — não
- * há cópia do SQL no teste (transcrever o predicado aqui mediria o teste contra
- * ele mesmo) nem dublê que apaga a função. É por isso que este arquivo vive na
- * suíte de invariantes: ele precisa do banco do baseline.
- *
- * ─── SABOTAGEM (a catraca) ──────────────────────────────────────────────────
- *
- * · Tirar a cláusula da etiqueta de `isLeadInHandoff`: "a etiqueta interna barra
- *   o turno" cai (o guarda volta a responder false para o contato etiquetado).
- * · Tirar a cláusula de `readStopFlags`: "a etiqueta interna para o envio" cai.
- * · Trocar o motivo do veto por `contato_bloqueado` fixo: "o motivo é
- *   'contato_interno'" cai — o caso existe porque dizer "optou por sair" para
- *   quem só está na lista interna é mentir sobre o motivo.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -49,12 +12,6 @@ const pool = new pg.Pool({
   max: 2,
 });
 
-/**
- * Fixtures PRÓPRIAS (nada do `seedGov`): este arquivo escreve `settings` de
- * organização e `tags` de contato, e plantar isso nas linhas compartilhadas
- * faria os vizinhos da suíte lerem um estado que não é deles. `fileParallelism:
- * false` + banco novo por arquivo ⇒ ninguém colide, mas a lição da #207 fica.
- */
 const ORG_INTERNA = "dddddddd-2353-4000-8000-000000000101";
 const ORG_COMUM = "dddddddd-2353-4000-8000-000000000102";
 
@@ -85,10 +42,6 @@ beforeAll(async () => {
        on conflict do nothing;`,
   );
 
-  // Controle positivo do instrumento: sem isto, um pool que conectasse no banco
-  // ERRADO faria toda asserção falhar por ausência de linha em vez de por
-  // comportamento — e um pool que não conecta faria o arquivo explodir antes de
-  // medir nada.
   const { rows } = await pool.query<{ n: string }>(
     `select count(*)::text as n from public.organizations where id = $1`,
     [ORG_INTERNA],
@@ -118,9 +71,6 @@ describe("isLeadInHandoff — o guarda que o envio fixo do worker lê primeiro",
     // é a MESMA régua do gate (trim + minúscula), não uma comparação exata.
     await expect(isLeadInHandoff(pool, ORG_INTERNA, CONTATO_MISTA)).resolves.toBe(true);
 
-    // O mesmo par, pela régua em JS: as duas formas têm de concordar — se
-    // divergirem, a tela (que usa a de JS) e o worker (que usa a de SQL) passam
-    // a dizer coisas diferentes sobre o mesmo contato.
     expect(ehContatoInterno(await etiquetasDe(CONTATO_MISTA), LISTA_INTERNA)).toBe(true);
   });
 
@@ -163,9 +113,6 @@ describe("readStopFlags — o gate `stop` da cadeia before_send", () => {
   });
 
   it("o ramo do ENCONTRO (comando de um humano) segue sem a etiqueta interna", async () => {
-    // A feature promete que a conversa segue normal na Inbox, inclusive para o
-    // envio manual: a etiqueta interna NÃO pode calar o caminho do operador —
-    // mesmo desenho do `ai_opt_out`, que também só vive no outro ramo.
     await expect(readStopFlags(pool, ORG_INTERNA, CONTATO_MISTA, true)).resolves.toEqual({
       stopped: false,
       motivo: null,

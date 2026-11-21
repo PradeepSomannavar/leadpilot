@@ -1,13 +1,3 @@
-/**
- * O AVISO DA CENTRAL COM DONO (#2529, doc de decisão 162, migration 0689).
- *
- * Duas pessoas da MESMA empresa, Ana e Bruno, cada uma com o seu aviso de prazo
- * de tarefa (`para_user_id`), mais um aviso da empresa (`para_user_id` nulo) e
- * um da organização vizinha. Mede-se o que SOBRA, numa tabela em memória que
- * APLICA os predicados (`.eq` e o `.or` do PostgREST): o admin é service role e
- * bypassa RLS, então o filtro que a rota escreve é a única cerca — espiar
- * argumento provaria a chamada, não o efeito.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

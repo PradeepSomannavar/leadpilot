@@ -4,27 +4,6 @@ import { Pool } from "pg";
 import { criarPorta } from "@/lib/db";
 import { gerarOcorrencias } from "@/lib/tarefas/recorrencia";
 
-/**
- * A TAREFA QUE SE REPETE (#4595) — a idempotência, contra Postgres de verdade.
- *
- * O que este arquivo prova, e por que ele não podia ser unitário:
- *
- *   1. **rodar o gerador duas vezes no mesmo minuto cria UMA ocorrência** — e a
- *      volta é o índice único `(recurrence_source_id, due_date)`, não a boa
- *      vontade da rotina: a inserção crua de uma duplicata tem de estourar
- *      `23505`. É a mesma doutrina de `recurring_entries`, onde a competência
- *      repetida quem barra é o índice, não a checagem anterior;
- *   2. **tarefa sem recorrência nunca é gerada** — o histórico inteiro do
- *      produto é assim, e um gerador que olhasse "toda tarefa" começaria a
- *      duplicar a carteira de todo mundo no primeiro deploy;
- *   3. **série desligada não gera** — e não apaga o que já nasceu;
- *   4. **a hora é a do fuso da ORGANIZAÇÃO**: a mesma regra de 9h vira 12:00Z
- *      em `America/Sao_Paulo` e 13:00Z em `America/Manaus`. Se a conta fosse em
- *      UTC, as duas dariam 09:00Z e a ligação das 9h cairia às 6h em Brasília.
- *
- * A regra pura (dia da semana, hora, estouro de semana) tem teste próprio em
- * `lib/tarefas/recorrencia.test.ts`; aqui só o que depende do banco.
- */
 if (!process.env.TEST_DB_PORT) throw new Error("TEST_DB_PORT ausente — execute pnpm test:db");
 
 const pool = new Pool({
@@ -104,9 +83,6 @@ describe("a série de segunda às 9h", () => {
     await Promise.all([gerarOcorrencias(db, SEGUNDA_8H), gerarOcorrencias(db, SEGUNDA_8H)]);
     expect(await ocorrenciasDe(serie)).toHaveLength(1);
 
-    // A prova direta de que a trava é do BANCO: a mesma ocorrência, inserida à
-    // mão, é recusada. Sem o índice, a "checagem antes de gravar" das duas
-    // rodadas passaria e a tarefa nasceria duas vezes.
     const [existente] = await ocorrenciasDe(serie);
     const duplicata = await pool
       .query(

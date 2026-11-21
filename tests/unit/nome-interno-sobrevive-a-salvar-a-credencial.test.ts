@@ -1,17 +1,3 @@
-/**
- * O nome interno da conexão (Renomear, #2802) sobrevive a salvar a credencial de novo.
- *
- * `channel_sessions.display_name` tem dois donos em sequência: o provedor batiza a
- * conexão (nome verificado do número), e depois o operador a renomeia. Os três
- * caminhos que regravam a credencial — canal oficial, provedor parceiro e o parceiro
- * que espelha a Cloud API — gravavam o nome do provedor a cada envio, e o nome dado
- * à mão voltava ao do provedor sem aviso. O pareamento por QR já preservava
- * (`coalesce(display_name, ...)` no banco); aqui os três seguem a mesma regra.
- *
- * Handler REAL de ponta a ponta (renomear → salvar credencial → ler a linha), sobre
- * um dublê que aplica os filtros e guarda o estado. E a outra metade: a primeira
- * conexão continua recebendo o nome do provedor.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -1,23 +1,3 @@
-/**
- * UMA CONFERÊNCIA POR CORTE, NÃO DUAS — E PAUSAR CONTINUA CALANDO.
- *
- * Cada bolha do agente passa por `sendMessageHandler`, que confere a fronteira
- * de atendimento e a operação do agente em três pontos: na entrada, num corte
- * antes de escolher o transporte e no `beforeSend` do adapter, imediatamente
- * antes do POST ao canal. Dentro do escopo de execução de um job, os dois
- * cortes chamavam `guardServiceEffect()` (que relê as duas coisas pelo pg) e
- * em seguida reliam AS MESMAS pela REST: quatro idas ao banco por bolha para
- * repetir uma pergunta já respondida.
- *
- * A REST só é pulada quando o escopo carrega exatamente a mesma fronteira e a
- * mesma operação que o ctx — nunca por uma flag no ctx, que viraria atalho
- * para UI, MCP e automação. Este arquivo prende as duas metades:
- *
- *   - a economia: dentro do escopo, a REST é lida uma vez por bolha (entrada);
- *   - a segurança, que é a regressão cara: pausar o agente entre a 1ª e a 2ª
- *     bolha cala a 2ª; pausar ou trocar a fronteira entre o corte e o
- *     `beforeSend` ainda barra o POST; sem escopo, a REST confere nos 3 pontos.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -56,12 +36,6 @@ const OPERACAO: AgentOperationContext = {
   revision: "3",
 };
 
-/**
- * O banco visto pelos dois lados — REST (dublê do handler) e pg (escopo do
- * job) — lê o MESMO estado, como na produção. `pausarNaLeitura` dispara a
- * pausa logo depois da N-ésima leitura do agente por aquele lado, que é como
- * se simula o dono clicando "Pausar" entre dois pontos do envio.
- */
 function mundo() {
   const estado = { pausado: false, revisao: 1, turnoVigente: true };
   const gatilhos: {

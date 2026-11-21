@@ -160,12 +160,6 @@ describe("conditionSchema", () => {
   });
 });
 
-/**
- * #2727 — as condições de uma regra: a lista simples (formato antigo) e o grupo
- * do TOPO (`{all}` / `{any}`). Aninhar grupo em grupo NÃO entra: nenhuma tela o
- * edita e o formulário o perderia silenciosamente (o CR do #2727 escolheu
- * fechar na porta da API em vez de deixar a regra encolher ao ser salva).
- */
 describe("conditionsSchema (#2727)", () => {
   const linha = { field: "status", op: "eq", value: "won" };
 
@@ -266,9 +260,6 @@ describe("form source AI authorization configuration", () => {
   });
 });
 
-// #2041 — o rodízio na ação "Atribuir a um atendente". A forma antiga ({ user_id })
-// precisa continuar válida e sair do parse SEM `modo`: é o que está gravado nas
-// regras de quem já instalou.
 describe("assign_owner: atendente fixo ou rodízio", () => {
   const regra = (actions: unknown[]) =>
     createAutomationRuleSchema.safeParse({ name: "Rotation", trigger_event: "lead.created", actions });
@@ -321,14 +312,6 @@ describe("assign_owner: atendente fixo ou rodízio", () => {
     expect(patch.success).toBe(false);
   });
 
-  /*
-   * #3514 — as duas opções da passagem SDR → Closer. A regra que estes testes
-   * protegem é a de COMPATIBILIDADE: o payload que já está gravado em toda
-   * instalação não ganha chave nenhuma, e quem não marcou nada continua com o
-   * comportamento de antes. Por isso a asserção é de igualdade EXATA, e não de
-   * "contém": uma chave `contato: false` inventada pelo parse já seria uma
-   * mudança de contrato.
-   */
   it("a passagem para o cliente é opt-in: sem as chaves, o config sai igual ao gravado", () => {
     const r = regra([{ type: "assign_owner", config: { user_id: UUID } }]);
     expect(r.success).toBe(true);
@@ -359,9 +342,6 @@ describe("assign_owner: atendente fixo ou rodízio", () => {
   });
 });
 
-// #2974 — "no máximo uma vez por contato". O motor lê a chave com `=== true`;
-// um valor torto gravado por outra porta seria silenciosamente DESLIGADO (a tela
-// diria uma coisa e a regra faria outra), então a porta recusa.
 describe("trigger_config.uma_vez_por_contato: ligado/desligado, nunca outra coisa", () => {
   const criar = (trigger_config: Record<string, unknown>) =>
     createAutomationRuleSchema.safeParse({

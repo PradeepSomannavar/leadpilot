@@ -2,21 +2,6 @@ import { describe, it, expect, beforeAll } from "vitest";
 
 import { GOV_ORG, seedGov, sql, lastLine } from "./gov-helpers";
 
-/**
- * G6-05 (INB-13) — o agent-dispatcher gravava status inválidos no event_log.
- *
- * `event_log_status_check` (baseline) só aceita pending|processing|done|dead.
- * O dispatcher usava 'processed' (sucesso) e 'failed' (erro), que a constraint
- * REJEITA — o UPDATE falhava silenciosamente em runtime (o handler só logava
- * warn). Este invariante roda contra o Postgres cru de scripts/test-db.sh:
- *
- *  1. Prova do bug: UPDATE ... set status='processed'/'failed' VIOLA a
- *     constraint (os valores antigos do dispatcher).
- *  2. Prova do fix: o ciclo real pending→processing→done (sucesso) e
- *     pending→processing→dead (falha terminal) passa sem violação — os valores
- *     que o dispatcher passa a usar.
- */
-
 const DISPATCH_EVENT_TYPE = "ai_agent.dispatch_requested";
 
 function emitPending(): string {

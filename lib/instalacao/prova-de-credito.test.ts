@@ -1,11 +1,3 @@
-/**
- * A diferença entre "a chave existe" e "a chave funciona".
- *
- * O produto só sabia responder a primeira, e chamava isso de "Validada": o
- * validador bate no endpoint de LISTAGEM de modelos, que não consome crédito e
- * responde 200 com a conta zerada. Quem instalou, viu o selo verde e recebeu
- * erro na primeira conversa não tinha onde olhar.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { EXPLICACAO_POR_BALDE, explicacaoParaQuemInstala } from "@/lib/instalacao/explicacao-da-falha";
@@ -19,14 +11,6 @@ import { IDS_DE_PROVEDOR, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/proved
 
 describe("montarRequisicaoDeProva", () => {
   it("sabe cobrar TODOS os provedores que a lista oferece", () => {
-    // Se a lista ganhar um provedor e este módulo não souber testá-lo, o
-    // diagnóstico ficaria mudo justamente para quem escolheu o mais novo.
-    // A assinatura do ChatGPT (#1639) também não tem CHAVE a provar: quem
-    // conecta já trocou o código por tokens naquele instante, e a prova de
-    // saldo só existe para credencial que NASCEU de uma chave. `custom` nasce
-    // com o endereço na credencial: sem ele a prova não tem
-    // para onde ir, e recusar é o comportamento certo — mas a lista dos
-    // OUTROS segue medida sem endereço nenhum.
     const semProva = IDS_DE_PROVEDOR.filter(
       (id) =>
         id !== PROVEDOR_POR_ASSINATURA &&
@@ -63,10 +47,6 @@ describe("montarRequisicaoDeProva", () => {
   });
 
   it("OpenAI usa max_completion_tokens — max_tokens é recusado pelos modelos de raciocínio (o1/o3/gpt-5)", () => {
-    // Medido em produção: o modelo padrão curado para OpenAI é da família de
-    // raciocínio, e ela responde 400 "Unsupported parameter: 'max_tokens' is
-    // not supported with this model. Use 'max_completion_tokens' instead."
-    // Isso derrubava a prova de crédito no onboarding com toda chave válida.
     const openai = montarRequisicaoDeProva("openai", "k", "gpt-5.6-terra");
     expect(openai!.body).toMatchObject({ max_completion_tokens: 1 });
     expect(openai!.body).not.toHaveProperty("max_tokens");
@@ -109,18 +89,11 @@ describe("classificarResposta", () => {
   });
 
   it("o 400 de teto de saída é a prova PASSANDO: a chave foi aceita e o modelo gerou", () => {
-    // O modelo curado padrão é de raciocínio: gasta o único token pensando e este
-    // 400 já provou o que a prova queria provar (a cobrança atravessou).
-    // O corpo é o REAL do provedor, montado a partir da constante — assim o caso
-    // acompanha a frase que o módulo reconhece.
     const teto = JSON.stringify({ error: { message: `Could not finish the message because ${LIMITE_DE_SAIDA_ATINGIDO}. Please try again with higher max_tokens.`, type: "invalid_request_error", param: null, code: null } });
     expect(classificarResposta(400, teto)).toEqual({ ok: true });
   });
 
   it("e é SÓ esse 400 — o resto continua falha, com o balde certo", () => {
-    // A guarda não pode virar "qualquer 400 passa": `max_tokens` sozinho aparece
-    // em recusa de PARÂMETRO, e casar por ele daria sucesso a uma chave que não
-    // funciona.
     for (const [nome, status, corpo, esperado] of [
       ["400 outro motivo", 400, '{"error":{"message":"Unsupported parameter: \'temperature\' is not supported with this model."}}', "erro_desconhecido"],
       ["400 quase a frase", 400, '{"error":{"message":"Unsupported parameter: max_tokens is not supported with this model."}}', "erro_desconhecido"],

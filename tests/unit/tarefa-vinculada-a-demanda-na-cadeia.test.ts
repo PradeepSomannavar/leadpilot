@@ -1,24 +1,3 @@
-/**
- * A TAREFA PRESA À DEMANDA NO SCHEMA — migration e apêndice do baseline.
- *
- * Cerca estrutural (só lê o repositório): o self-host aplica SÓ o
- * `supabase/baseline.sql`, e a migration é a fonte da verdade para quem usa o
- * Supabase CLI. Divergir significa que cada público recebe um produto diferente
- * — e nenhum gate vê, porque `test:db` só aplica o baseline. Aqui o que se
- * prende é a COLUNA e o ÍNDICE do vínculo novo (#2818) nos DOIS artefatos, da
- * mesma forma que os dois precisam existir.
- *
- * ─── As três coisas medidas ───
- *
- *   1. a migration existe, se descreve (`-- manifest:`) e traz a coluna
- *      `demanda_id` como FK para `demandas` com `on delete set null` — o MESMO
- *      desfecho do `lead_id` (0210): apagar o assunto não apaga o combinado;
- *   2. o índice parcial `(demanda_id) where demanda_id is not null` — a
- *      consulta da seção do inbox é por demanda, e a maioria das tarefas não
- *      tem uma (índice parcial, não global);
- *   3. o CORPO da migration aparece IDÊNTICO no `baseline.sql` — o espelho que
- *      o `install.sh`/`update.sh` aplica.
- */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -52,9 +31,6 @@ describe("a tarefa vinculada à demanda (#2818) no schema", () => {
     const migration = readFileSync(join(RAIZ, MIGRATION), "utf8");
     const baseline = readFileSync(join(RAIZ, "supabase", "baseline.sql"), "utf8");
 
-    // O baseline recebe o corpo a partir do cabeçalho `-- ---- ... (migration
-    // NNNN) ----` (a convenção que a 0652/0654 seguem): o `-- manifest:` fica de
-    // fora. O que tem de valer é o corpo inteiro, presente sem diferença.
     const corpo = migration.slice(migration.indexOf("-- ---- a tarefa nasce presa"));
     expect(corpo.length).toBeGreaterThan(300);
     expect(

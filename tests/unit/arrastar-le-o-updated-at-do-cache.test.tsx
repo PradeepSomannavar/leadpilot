@@ -1,21 +1,3 @@
-/**
- * O PONTO DE USO do conserto do #916/#919 — o quadro, não o hook.
- *
- * Quem decide o `expected_updated_at` que vai no fio é
- * `components/kanban/KanbanBoard.tsx` (`handleDragEnd`), lendo `lead.updated_at`
- * da lista que ele mesmo renderiza. O hook só repassa o que recebeu: um teste
- * que para no `useMoveCard` fica verde com esse valor congelado na origem —
- * medido como sabotagem-controle, zero casos vermelhos.
- *
- * Este arquivo fecha a volta inteira, como o operador a faz: arrasta um card,
- * o servidor devolve a versão final, e o SEGUNDO arrasto do MESMO card manda o
- * `updated_at` que veio do primeiro — que é o que impede o 409 "modificado por
- * outro usuário".
- *
- * O arrasto entra pelo `onDragEnd` que o `DragDropContext` recebe (o dnd é
- * dublê aqui): é o mesmo `DropResult` que o gesto do mouse e o do teclado
- * produzem, sem depender de arrastar pixels no jsdom.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -55,9 +37,6 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
 vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
   useRefetchDeSeguranca: () => undefined,
 }));
-// O GET do board fica PENDENTE de propósito: a janela do #916 é justamente o
-// intervalo entre a resposta do move e o refetch do `onSettled` chegar. Um GET
-// que responde fecha essa janela e o teste passaria a medir o refetch.
 vi.mock("@/lib/api/client", () => ({
   apiClient: { post, patch, get: vi.fn(() => new Promise<never>(() => {})) },
 }));
@@ -165,19 +144,6 @@ describe("o quadro manda o updated_at do card que ele renderiza", () => {
   });
 });
 
-/**
- * OS IRMÃOS DO ARRASTO — ganhar, perder e editar (issue #916, segunda metade).
- *
- * O conserto do #919 parou no `useMoveCard`. As outras três mutações do quadro
- * recebiam o lead na resposta e a descartavam, então o 409 continuava alcançável
- * por outro gesto, e por um caminho MAIS provável que arrastar duas vezes: abrir
- * o dossiê, editar o negócio, fechar e arrastar o card. O quadro segue lendo o
- * `updated_at` de antes da edição enquanto o refetch do `onSettled` não chega.
- *
- * O teste mede o que o fio carrega, no ponto de uso — não o que o hook escreve
- * no cache: entre o `setQueryData` do hook e o `expected_updated_at` do arrasto
- * está `KanbanBoard`, que é quem escolhe de onde ler.
- */
 const DEPOIS_DA_EDICAO = "2026-09-15T12:00:02.000Z";
 
 async function quadroMontado(): Promise<void> {
@@ -185,14 +151,6 @@ async function quadroMontado(): Promise<void> {
   await waitFor(() => expect(capturado.onDragEnd).not.toBeNull());
 }
 
-/**
- * Deixa o quadro RE-RENDERIZAR antes do arrasto.
- *
- * `capturado.onDragEnd` é o callback da última renderização, e ele fecha sobre o
- * `data` daquele instante — é assim no produto também (`handleDragEnd` é um
- * `useCallback` com `[data]` nas dependências). Sem este flush o teste mediria o
- * fechamento velho e diria "não gravou" sobre um cache que gravou.
- */
 async function quadroRedesenhado(esperado: string): Promise<void> {
   await waitFor(() =>
     expect(
@@ -265,18 +223,6 @@ describe("mexer no negócio e arrastar em seguida", () => {
   });
 });
 
-/**
- * O PONTO DE USO DO #2545 — a `position_in_stage` que o arrasto grava com o
- * FILTRO ligado.
- *
- * O quadro monta o `before`/`after` a partir da lista que ele renderiza, e quem
- * monta a página passa essa lista JÁ FILTRADA (`_client.tsx`,
- * `leads={filteredLeads}`). Aqui as duas listas do produto ficam separadas de
- * propósito: o cache `["board", PIPELINE]` guarda o funil INTEIRO e o
- * `KanbanBoard` recebe só o que o filtro deixa ver. O que se afirma é a régua
- * da issue — a posição gravada não pode ser a de nenhum card da etapa,
- * escondido ou não.
- */
 const A_VISIVEL = "card-a";
 const OCULTO_B = "card-b";
 const OCULTO_C = "card-c";
@@ -303,11 +249,6 @@ function funilInteiro(leads: BoardData["leads"]): BoardData {
   };
 }
 
-/**
- * Monta o quadro COM o filtro, como a página faz: o funil inteiro vai para o
- * cache (é dele que o `after` é lido) e só os cards visíveis vão para as props
- * (é deles que o `before` e o `destination.index` são contados).
- */
 async function montarComFiltro(funil: BoardData, visiveis: BoardData["leads"]): Promise<void> {
   qc.setQueryData<BoardData>(["board", PIPELINE], funil);
   render(
@@ -338,11 +279,6 @@ function posicaoGravada(): number {
   return ultima[1].position_in_stage;
 }
 
-/**
- * A régua da issue, escrita como ela escreve: "uma posição que NENHUM outro
- * card da etapa tem". É esta asserção que o pré-fix derruba — a posição gravada
- * é justamente a do card que o filtro escondeu.
- */
 function nenhumEmpateNaEtapa(funil: BoardData, stageId: string, pos: number): void {
   const empatados = funil.leads
     .filter((l) => l.stage_id === stageId && l.position_in_stage === pos)
@@ -352,9 +288,6 @@ function nenhumEmpateNaEtapa(funil: BoardData, stageId: string, pos: number): vo
 
 describe("soltar com o filtro ligado não empata a posição com o card escondido", () => {
   it("no fim de outra etapa: grava 1500, não a 2000 do card B escondido", async () => {
-    // Etapa s-1 com A(1000, quente), B(2000) e C(3000); o filtro de tag deixa só
-    // A. Soltar D no fim da coluna visível dava midpoint(1000, null) = 2000,
-    // que é a posição do B — o empate que a issue relata.
     const funil = funilInteiro([
       card(A_VISIVEL, "s-1", 1000, ["quente"]),
       card(OCULTO_B, "s-1", 2000),

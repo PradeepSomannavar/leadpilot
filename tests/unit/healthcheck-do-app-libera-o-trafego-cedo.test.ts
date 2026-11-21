@@ -1,28 +1,3 @@
-/**
- * A checagem de saúde do app libera o tráfego CEDO depois de uma atualização,
- * sem perder a tolerância a falha e sem subir a versão mínima do Compose.
- *
- * Atrás do Traefik da hospedagem (`docker-compose.traefik.yml`), o tráfego só
- * vai a contêiner `healthy`. Com Docker 24 ou mais antigo e `interval: 30s`, o
- * app ficava pronto em ~5 s e o domínio seguia em "404 page not found" por
- * 30–45 s a cada atualização (medido numa instalação real em 24/09/2026).
- * Com Docker 25 ou mais novo a janela já era de ~5 s; o Caddy padrão do kit
- * não consulta a saúde.
- * Conserto de @jmpo (PR #3393).
- *
- * Três réguas, cada uma com o seu motivo:
- *  1. `interval` de no máximo 10 s — é a janela de 404 depois do `up -d`;
- *  2. `interval × retries` de pelo menos 150 s — a tolerância de antes
- *     (30 s × 5) para declarar o app doente; encurtá-la derrubaria o tráfego
- *     num soluço do Node;
- *  3. sem `start_interval` — o Compose 2.17 recusa o arquivo inteiro com essa
- *     chave ("Additional property start_interval is not allowed"), e o kit só
- *     exige "docker compose v2".
- *
- * Sem parser YAML de propósito: nenhum está nas dependências (ver o cabeçalho
- * de `acolhida-nao-toca-no-fork.test.ts`). O recorte é por indentação, que é
- * como o próprio arquivo é escrito.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

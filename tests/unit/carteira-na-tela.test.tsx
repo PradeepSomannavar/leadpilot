@@ -1,25 +1,3 @@
-/**
- * Issue #2591 — a TELA da carteira do cliente (a pendência declarada do #2667).
- *
- * ─── O que este arquivo mede, e por que é tela e não motor ──────────────────
- *
- * O motor do #2667 (dono por contato, aviso, negócio que nasce no dono) já está
- * na `main`. O que faltava — e a issue #2591 continua aberta por isso — é a
- * TELA: quem atende vê de quem é o cliente, o gerente troca o dono pela ficha,
- * e o contato SEM dono não quebra nada.
- *
- *   (a) a ficha mostra a carteira com o dono certo;
- *   (b) trocar o dono pela tela grava (chama a rota) e o estado reflete;
- *   (c) contato sem dono: estado vazio COM texto (não tela em branco), e a
- *       faixa do chat não aparece (não há carteira de ninguém para prometer).
- *
- * ─── RED-BEFORE ─────────────────────────────────────────────────────────────
- *
- * Antes das linhas da tela, os três casos reprovam: não existe
- * `CartaoDaCarteira`/`FaixaDaCarteira` nem `lib/carteira/tela.ts`, e o import
- * falha DENTRO do caso (o especificador dinâmico abaixo garante isso, em vez de
- * derrubar o arquivo inteiro no carregamento).
- */
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -79,14 +57,6 @@ describe("(a) a ficha mostra a carteira com o dono certo", () => {
     expect(screen.queryByTestId("carteira-salvar")).toBeNull();
   });
 
-  /**
-   * #3746 — a capacidade é do SERVIDOR, e o Atendente dono do cliente entra.
-   *
-   * Antes, este cartão comparava `role === "manager"`: dava o seletor a todo
-   * gerente e negava a todo atendente, inclusive ao dono do cliente. O caso
-   * abaixo é o defeito medido pela issue — a sessão é de Atendente, e ele VÊ o
-   * seletor porque o `GET` respondeu `pode_alterar: true` para este contato.
-   */
   it("#3746 — `agent` dono do cliente vê o seletor (o servidor disse que pode)", async () => {
     deps.carteira.mockReturnValue({ isLoading: false, data: COM_ANA });
     const u = userEvent.setup();
@@ -104,11 +74,6 @@ describe("(a) a ficha mostra a carteira com o dono certo", () => {
   });
 });
 
-/**
- * #3824 — a conversa monta o cartão DUAS vezes (painel xl, oculto mas montado,
- * e o diálogo "Ficha"). Com `id` fixo, o label do segundo apontava para o
- * select do primeiro, e o do diálogo ficava sem nome acessível.
- */
 it("#3824 — duas instâncias: cada seletor tem o PRÓPRIO nome acessível", () => {
   deps.carteira.mockReturnValue({ isLoading: false, data: COM_ANA });
   render(

@@ -6,42 +6,6 @@ import { esperarARevelacaoNasCargas, test, expect, type Page } from "./helpers/t
 
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
-/**
- * O DONO DA INSTALAÇÃO CONFIGURA O SERVIDOR DE E-MAIL PELA TELA.
- *
- * ═══ POR QUE ESTA SPEC EXISTE ═══
- *
- * Este produto é distribuído open-source: a experiência de quem instala numa VPS
- * É o produto. Até aqui, mandar e-mail exigia abrir conta num serviço externo e
- * verificar domínio lá ANTES do primeiro convite de equipe — e o caminho novo só
- * vale se a pessoa conseguir percorrê-lo pela interface, sem SSH e sem `.env`.
- * `curl` na server action provaria o backend e não provaria isso.
- *
- * ═══ O QUE ELA DIRIGE, E EM QUE ORDEM ═══
- *
- * A ordem é a de quem acabou de instalar:
- *   1. entra, e ACHA a tela pelo menu — não digitando a URL. Tela que existe e
- *      tela que é alcançável são coisas diferentes, e a versão original desta
- *      funcionalidade vivia no menu da EMPRESA, escondida por uma exceção.
- *   2. lê o estado honesto de uma instalação recém-subida: nenhum caminho de
- *      e-mail configurado, e o que isso significa na prática.
- *   3. preenche, testa e salva.
- *   4. volta à tela e encontra o que salvou — MENOS a senha, que não volta.
- *
- * ═══ O QUE ELA NÃO PROVA ═══
- *
- * Que um e-mail CHEGA. Não há servidor SMTP de verdade neste ambiente, e o botão
- * de testar conexão fala com a rede: o caso (3) exercita o caminho até a recusa,
- * que é o desfecho correto contra um host que não existe, e é o que o operador
- * vê quando erra o endereço. Entrega ponta a ponta precisa de um receiver real e
- * é outro teste.
- *
- * ⚠️ Esta spec ESCREVE a configuração de e-mail da instalação (singleton
- * `platform_smtp_settings`). Ela limpa o que subiu no `afterAll`, pela mesma
- * server action que a tela usa — e não por SQL, porque quem valida a entrada é o
- * produto.
- */
-
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const EVIDENCIA = path.join(process.cwd(), "evidence", "email-da-instalacao");
 
@@ -194,9 +158,6 @@ test.describe("o servidor de e-mail da instalação, pela tela", () => {
     await expect(page.getByTestId("smtp-from-email")).toHaveValue(SERVIDOR.remetente);
     await expect(page.getByTestId("smtp-from-name")).toHaveValue(SERVIDOR.nome);
 
-    // A senha NÃO volta preenchida, e a tela diz que existe uma guardada — as
-    // duas coisas, porque campo vazio sem explicação faria o dono achar que ela
-    // se perdeu e digitar de novo.
     await expect(page.getByTestId("smtp-password")).toHaveValue("");
     await expect(page.getByText(/já existe uma senha gravada/i)).toBeVisible();
 
@@ -204,9 +165,6 @@ test.describe("o servidor de e-mail da instalação, pela tela", () => {
     const html = await page.content();
     expect(html, "a senha do SMTP apareceu no HTML da tela").not.toContain(SERVIDOR.senha);
 
-    // O botão de testar fala com a rede: contra um host que não existe, o
-    // desfecho certo é a recusa NOMEADA — é o que o operador vê quando erra o
-    // endereço, e "não deu" o mandaria conferir quatro coisas de uma vez.
     await page.getByTestId("smtp-testar").click();
     await expect(
       page.getByText(/não foi possível falar com o servidor|recusou o usuário e a senha/i),
@@ -222,25 +180,12 @@ test.describe("o servidor de e-mail da instalação, pela tela", () => {
 
     await page.goto("/admin/email");
 
-    // O que o produto FAZ, medido: o layout de `/admin/(protected)` roda
-    // `requirePlatformAdmin()` ANTES da página, e quem não tem linha ativa em
-    // `platform_admins` é REDIRECIONADO para `/admin/forbidden`. O `notFound()`
-    // da página é o segundo cadeado (ele vale se o layout for movido) e por isso
-    // nunca chega a rodar aqui.
-    //
-    // Esta asserção pedia 404 e recebia 200 — o 200 da tela de recusa, para onde
-    // o redirect leva. Medir o STATUS da navegação final não distingue "foi
-    // barrado" de "entrou": as duas coisas são 200. Quem distingue é ONDE ele
-    // parou e o que a tela mostra.
     await expect(page).toHaveURL(/\/admin\/forbidden(\?|$)/);
     await expect(page.getByTestId("smtp-salvar")).toHaveCount(0);
   });
 });
 
 test.afterAll(async ({ browser }) => {
-  // Limpeza pela MESMA action que a tela usa. Um `update` direto no banco pularia
-  // a validação e deixaria a próxima spec medindo um estado que o produto nunca
-  // produziria.
   const page = await browser.newPage();
   esperarARevelacaoNasCargas(page);
   try {

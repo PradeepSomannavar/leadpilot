@@ -1,28 +1,3 @@
-/**
- * O BACKFILL DA 0644 EXECUTADO NUM POSTGRES COM DADOS (#1974).
- *
- * `tests/unit/copias-antigas-de-skill-reconstruem-o-vinculo.test.ts` prende a
- * LETRA do bloco e reimplementa a regra em TypeScript, mas não executa o SQL:
- * medido na triagem do #2716, tirar o filtro
- * `anterior.organization_id = v.organization_id` deixou aquele arquivo em
- * `7 passed`. Aqui o bloco é EXTRAÍDO do `supabase/baseline.sql` (o que o
- * self-hoster aplica no install e a cada `update.sh`) e EXECUTADO sobre um
- * histórico semeado, numa transação revertida, para o resto da suíte não
- * herdar as linhas.
- *
- * ## Qual caso guarda o quê
- *
- *   - edição dentro da janela [#1484, #1960) é curada: o controle positivo. Sem
- *     ele, extração quebrada deixaria todos os casos "fica nulo" verdes por vácuo;
- *   - outra organização com o mesmo nome fica nula: o filtro de organização;
- *   - reinstalação pega a origem MAIS RECENTE da linhagem;
- *   - .zip antes de 23/09 (o editor ainda não existia) e .zip depois de 30/09
- *     (o PUT já herda) ficam nulos: as duas pontas da janela;
- *   - cópia sem linhagem de catálogo fica nula;
- *   - reaplicar não muda nada (o `update.sh` re-aplica o baseline inteiro);
- *   - a trava de imutabilidade volta ligada e recusa UPDATE de conteúdo;
- *   - o conteúdo (descrição, corpo, matcher, manifest) não muda.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

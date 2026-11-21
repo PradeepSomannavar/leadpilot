@@ -1,24 +1,3 @@
-/**
- * O ENCAIXE EM FILA — oferece, segura, e passa para o próximo.
- *
- * O que este arquivo protege são os LAÇOS, que é onde a lista de espera erra
- * caro:
- *
- * 1. **A mesma vaga não pode voltar para quem acabou de recusá-la.** Soltar,
- *    chamar o próximo e SÓ DEPOIS devolver a pessoa à fila é a ordem que evita
- *    o vaivém; inverter as duas linhas produz um laço que só aparece quando
- *    alguém diz não.
- * 2. **Oferta vencida não é aceita**, mesmo com o SIM chegando — entre o prazo
- *    e a resposta, a varredura pode já ter chamado outra pessoa.
- * 3. **Nada de horário preso**: quem não pode ser avisado não recebe vaga, e o
- *    aviso que não sai solta a vaga na hora.
- * 4. **A vaga não encolhe**: o próximo enxerga o buraco original, não a duração
- *    do serviço de quem recusou.
- *
- * A porta é falsa de propósito: aqui se prova a ordem dos passos. A atomicidade
- * da oferta e a concorrência são provadas em Postgres, em
- * `tests/invariants/lista-de-espera-encaixe.test.ts`.
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {

@@ -1,66 +1,3 @@
-/**
- * A contagem do expurgo da fila de mídia (migration 0435, issue #1765).
- *
- * A 0434 (#1739) passou a expurgar, no CORPO de
- * `fn_enfileirar_midia_vencida`, a linha `deleted` da RETENÇÃO com mais de 90
- * dias. O DELETE existe, roda todo dia e é medido pelo irmão
- * `poda-de-midia-reenfileiramento-medido.test.ts` — mas a sua CONTAGEM não
- * aparecia em lugar nenhum: a função devolvia só `{vencidas, orfas}`. Duas
- * lacunas nasceiam daí, e este arquivo mede as duas:
- *
- *   1. a rodada que SÓ expurgou (as duas contagens zeradas) não auditava,
- *      porque o cron só audita `retention.sweep_run` quando
- *      `vencidas + orfas > 0` — e é exatamente a rodada em que a fila perde
- *      linhas de verdade que fica sem rastro;
- *   2. a metadata do `retention.sweep_run` não informava quantas linhas
- *      saíram da fila.
- *
- * O que este arquivo vigia, cada um por um modo de falha concreto:
- *   - `expurgadas` bate com as linhas que REALMENTE saíram da fila (valor, não
- *     presença: uma chave que devolvesse sempre 0 passaria num teste de
- *     existência);
- *   - a rodada que só expurgou devolve `vencidas` e `orfas` ZERADOS com
- *     `expurgadas > 0` — é a forma que o cron usa para decidir que houve
- *     efeito, e o fixture é feito para não ter nada a enfileirar;
- *   - a linha `deleted` de pedido LGPD NÃO entra na contagem (o motivo está no
- *     cabeçalho da 0434: é o único registro de que a mídia do titular saiu);
- *   - a segunda chamada expurga 0: a contagem é desta chamada, e uma função
- *     que contasse a fila inteira devolveria a mesma coisa para sempre.
- *
- * ## O INVARIANTE CONGELADO, E POR QUE ELE TAMBÉM FOI EDITADO
- *
- * `tests/invariants/poda-de-midia.test.ts:102`, e o irmão
- * `poda-de-midia-reenfileiramento-medido.test.ts:150` e `:176` (os três
- * CONGELADOS), comparam o retorno com `toEqual({ vencidas, orfas })`, e o
- * `toEqual` do Vitest é EXATO EM CHAVE: acrescentar `expurgadas` ao retorno os
- * tornaria VERMELHOS, e não por defeito — o objeto esperado é o shape ANTIGO,
- * não o shape errado. Foi MEDIDO (ver a seção de sabotagem no corpo do PR), não
- * suposto: sem esta edição o `pnpm test:invariants` saía != 0 com exatamente
- * estes três casos.
- *
- * A alternativa que a doutrina oferece primeiro — o conserto só em arquivo
- * NOVO, deixando os congelados como estavam — não funciona aqui, e é por isso
- * que a edição de congelado é a resposta certa e não um afrouxamento: nenhum
- * conserto no arquivo novo altera o QUE o `toEqual` congelado compara, que é o
- * retorno inteiro da função. A chave nova tem de entrar no objeto esperado de
- * cada um, ou o gate fica vermelho por uma razão que não é defeito.
- *
- * A edição é o mais estreita possível e NÃO AFROUXA NADA: os três `toEqual`
- * continuam exatos, continuam exigindo `vencidas`/`orfas` com o mesmo valor, e
- * passam a fiscalizar TAMBÉM a contagem do expurgo — que antes ninguém vigiava.
- * Trocar por `toMatchObject` (o caminho que AFROUXA) foi considerado e rejeitado:
- * aceitaria também um retorno com a chave a mais errada, que é exatamente o
- * que este arquivo novo precisa detectar. Cada valor foi conferido contra o
- * fixture do seu arquivo (nenhum dos três tem linha `deleted` de retenção com
- * mais de 90 dias, logo `expurgadas` é 0 nos três), e a justificativa está no
- * corpo do PR, com a válvula `DESKCOMM_GOV_INVARIANTS_EDIT=1` exportada.
- *
- * O último caso deste arquivo é a prova de que a lei do congelado continua
- * valendo: ele roda a MESMA sequência do `poda-de-midia.test.ts:99-103` e cobra
- * o objeto inteiro, campo novo incluído. Se alguém encolher o retorno, ele
- * apanha aqui e no congelado — os dois instrumentos cobrem a mesma lei por lados
- * que não podem cair juntos.
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
@@ -129,9 +66,6 @@ beforeEach(() => {
 
 describe("fn_enfileirar_midia_vencida — a contagem do expurgo (0435)", () => {
   it("expurgadas bate com as linhas que saíram da fila — no valor, não na presença", () => {
-    // CONTROLE POSITIVO do instrumento: sem as três linhas velhas, um
-    // `toBeGreaterThan(0)` ainda passa por uma função que devolve 1 fixo, e um
-    // `toBe(3)` sem fixture não diria nada. As duas coisas juntas dão o valor.
     sql(deletadaHa(VELHA_1, 100));
     sql(deletadaHa(VELHA_2, 120));
     sql(deletadaHa(VELHA_3, 91));
@@ -148,11 +82,6 @@ describe("fn_enfileirar_midia_vencida — a contagem do expurgo (0435)", () => {
   });
 
   it("a rodada que SÓ expurgou devolve vencidas e orfas zerados com expurgadas > 0", () => {
-    // É a forma exata que o cron consome: `vencidas + orfas == 0` e
-    // `expurgadas > 0` é a rodada que apagou linha de fila e que, antes da
-    // 0435, saía sem auditar nada. O fixture NÃO tem mensagem vencida nem
-    // órfão: a message abaixo é zerada justamente para o caso não passar por
-    // causa do enfileiramento.
     sql(`update messages set media_storage_path = null where id = '${MSG}';`);
     sql(deletadaHa(VELHA_1, 100));
     sql(deletadaHa(VELHA_2, 100));
@@ -165,11 +94,6 @@ describe("fn_enfileirar_midia_vencida — a contagem do expurgo (0435)", () => {
   });
 
   it("a linha deleted de pedido LGPD não entra na contagem — ela não é expurgada", () => {
-    // O motivo está no cabeçalho da 0434: a linha de pedido LGPD é o ÚNICO
-    // registro por objeto de que a mídia do titular saiu do bucket, porque o
-    // worker só troca o `status` e o cron `storage-redaction` não audita a
-    // remoção física. Se ela contasse, o operador veria expurgo de algo que
-    // continua lá.
     sql(deletadaHa(DA_PEDIDO_LGPD, 100, PEDIDO));
     sql(deletadaHa(VELHA_1, 100));
 
@@ -180,9 +104,6 @@ describe("fn_enfileirar_midia_vencida — a contagem do expurgo (0435)", () => {
   });
 
   it("a segunda chamada expurga 0: a contagem é desta chamada, não da fila toda", () => {
-    // Sem isto, uma função que contasse a fila inteira devolveria o mesmo
-    // número para sempre e o laço de tandas do cron (que roda a função até
-    // 10 vezes) somaria a mesma fila 10 vezes na metadata.
     sql(deletadaHa(VELHA_1, 100));
     sql(deletadaHa(VELHA_2, 100));
 
@@ -191,11 +112,6 @@ describe("fn_enfileirar_midia_vencida — a contagem do expurgo (0435)", () => {
   });
 
   it("o retorno tem os três campos, e a lei do congelado continua satisfeita", () => {
-    // A MESMA sequência do `poda-de-midia.test.ts:99-103` (enfileira uma vez,
-    // enfileira de novo e compara o retorno inteiro), com o campo novo
-    // incluído. É o contrapeso do congelado: se alguém encolher o retorno ou
-    // trocar a contagem do expurgo por uma fixa, apanha aqui e lá — os dois
-    // instrumentos cobrem a mesma lei por lados que não podem cair juntos.
     rodar(); // a primeira chamada enfileira a vencida do fixture
     const segunda = rodar();
 

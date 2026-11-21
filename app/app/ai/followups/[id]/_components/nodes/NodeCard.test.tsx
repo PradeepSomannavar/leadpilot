@@ -1,13 +1,3 @@
-/**
- * O card do nó é onde o dono do fluxo lê o que cada saída faz sem abrir nada.
- * Estes casos guardam as duas propriedades que ele perdeu na prática: o texto
- * não pode ser cortado em uma linha só (o valor da regra está no FIM da frase),
- * e uma regra que aponta para uma etapa que não existe precisa se acusar ali —
- * não só quando alguém clica em Publicar.
- *
- * A medida em pixels do corte é da spec de tela (`tests/e2e/followup-cartoes.spec.ts`);
- * aqui a propriedade é de marcação, que é o que o jsdom sabe dizer.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

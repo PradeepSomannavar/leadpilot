@@ -1,16 +1,3 @@
-/**
- * G3-04 — atribuição em massa de leads (spec 04 §6.5).
- *
- * Prova, contra o Route Handler REAL (auth e Supabase mockados):
- *  - gate ≥manager por-action: agent tentando `assign` → 403 forbidden_role,
- *    sem UPDATE nem audit agregado (move/tag/delete continuam agent+, fora daqui);
- *  - sucesso (manager): UPDATE único de owner_user_id, retorna updated_count e
- *    audita UMA entrada agregada `leads.bulk_assigned` com count + owner_user_id;
- *  - owner fora da org / não-membro / viewer → 422 invalid_owner (código estável),
- *    sem UPDATE;
- *  - desatribuir (owner_user_id null) é válido e pula a validação de membership;
- *  - limite: acima do teto (MAX_BULK=50) → 422, sem UPDATE.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

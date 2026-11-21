@@ -1,23 +1,3 @@
-/**
- * QUEM MANDA NESTA CONVERSA — provado pela tela, como o atendente faz.
- *
- * As quatro confusões relatadas ("não sei quem está no controle", "não sei se o
- * automático está ligado nem como desligar", "não há badge do atendente", "as
- * atividades não mostram a transferência") não se provam por `curl`: elas são
- * sobre o que a pessoa VÊ. Este spec dirige o browser logado e mede o que está
- * na tela em cada passo.
- *
- * A asserção mais importante não é visual, e é de propósito: depois de clicar
- * "Assumir", o spec vai ao BANCO conferir `bot_silenced_until`. Sem isso o teste
- * provaria que a tela MUDOU DE COR, não que o atendimento automático parou — e o
- * defeito que esta entrega conserta é exatamente uma tela que dizia uma coisa
- * enquanto o motor fazia outra.
- *
- * Pré-requisitos (banco local, app buildada):
- *   pnpm exec tsx scripts/seed-e2e-credentials.ts
- *   pnpm e2e:env && pnpm e2e:build
- *   E2E_PORT=3021 pnpm exec playwright test tests/e2e/inbox-quem-manda.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -80,9 +60,6 @@ test.describe("Inbox — quem manda nesta conversa", () => {
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
 
-    // Um canal qualquer da org serve: o que este spec mede não depende de
-    // provider. Se a org ainda não tem nenhum, cria um — a instalação fresca é
-    // justamente o estado que a doutrina manda testar.
     const { data: sessaoExistente } = await admin
       .from("channel_sessions")
       .select("id")
@@ -104,18 +81,6 @@ test.describe("Inbox — quem manda nesta conversa", () => {
       sessaoId = (data as { id: string }).id;
     }
 
-    // A PRECONDIÇÃO DO PASSO (1): esta org PRECISA ter automático no ar.
-    //
-    // "No ar" passou a significar VERSÃO PUBLICADA (`lib/ai/agents/no-ar.ts`):
-    // o estado `no_ar_legado` saiu, `agenteAtende` não conta mais o `rag_bot`
-    // ativo e nunca publicado, e o worker legado deixou de responder por ele —
-    // quem cuida desse agente agora é a recuperação de legado. O agente que
-    // `scripts/seed-e2e-credentials.ts` cria é exatamente esse: ativo, sem
-    // publicação. SEM esta publicação a tela escreve "Sem responsável" e
-    // ACERTA — não há automático de quem a pessoa possa assumir o comando —, e
-    // o teste morre na precondição sem nunca exercitar o handoff, que é o que
-    // ele existe para medir. Publicar aqui devolve o cenário; a asserção
-    // `/autom/i` continua exatamente como estava.
     const { data: agente } = await admin
       .from("ai_agents")
       .select("id, published_version_id")
@@ -191,34 +156,6 @@ test.describe("Inbox — quem manda nesta conversa", () => {
     if (erroConversa) throw new Error(`conversations: ${erroConversa.message}`);
     conversaId = (conversa as { id: string }).id;
 
-    // UM NEGÓCIO ABERTO, porque `crm_lead_activities.lead_id` é NOT NULL.
-    //
-    // Não é conveniência de teste: é a limitação REAL, documentada em
-    // `lib/inbox/atividade-de-comando.ts`. Conversa sem negócio não tem onde
-    // pendurar a linha da timeline, e é a MESMA limitação que a ida e a volta
-    // IA↔humano já têm. Semear o lead aqui é o que faz o passo (5) medir o
-    // caminho que existe, em vez de reprovar por uma ausência que já era conhecida.
-    //
-    // ⚠️ ONDE ELE NASCE É A REGRA DO PRODUTO, não a primeira linha que o embed
-    // devolveu. A semeadura anterior pegava `crm_stages[0]` de
-    // `crm_pipelines.select("id, crm_stages(id)")` — sem ORDER BY e sem filtro
-    // de papel. A lista do embed não tem ordem, e a org de teste é
-    // COMPARTILHADA entre as specs da mesma parte: qual etapa vem primeiro não
-    // é propriedade de nada que este arquivo controle.
-    //
-    // Na corrida que reprovou o `e2e-parte (3)`, veio a etapa de PERDA: o
-    // `trg_crm_lead_close_on_stage` gravou `status='lost'` no INSERT e o
-    // `fn_validate_lost_reason_required` levantou `22023 lost_reason_required`.
-    // O `beforeAll` morria em `crm_leads: lost_reason_required`, antes de o
-    // corpo do teste rodar (0ms, e o teste seguinte "did not run") — e nada
-    // disso tinha a ver com o comando da conversa, que é o que a spec mede.
-    //
-    // `funilDeEntrada` é a MESMA regra pela qual a conversa vira negócio
-    // (`lib/leads/nascimento-do-lead.ts`, `primeiraEtapa`): funil padrão da
-    // organização e etapa de MENOR `position` entre as não arquivadas, não
-    // ganhas e não perdidas. Semear por ela é o que faz o card nascer onde o
-    // produto o faria — e um funil mal ordenado não pode mais fazer o negócio
-    // do teste nascer fechado.
     const entrada = await funilDeEntrada(admin, creds.org_id);
     if ("erro" in entrada) {
       throw new Error(`a org de teste não tem funil de entrada com etapa aberta: ${entrada.erro}`);
@@ -241,25 +178,14 @@ test.describe("Inbox — quem manda nesta conversa", () => {
     const atendente = creds.users.agent!;
     await login(page, atendente.email, creds.password);
 
-    // -----------------------------------------------------------------
-    // (1) Estado de partida: quem manda é o automático — e a tela diz.
-    // -----------------------------------------------------------------
     await page.goto(`/app/inbox/${conversaId}`);
     const comando = page.getByTestId("comando-da-conversa");
     await expect(comando).toBeVisible({ timeout: 30_000 });
     await expect(comando).toContainText(/autom/i);
-    // O CONTROLE: sem silêncio no banco, nada de selo de pausa na tela. Sem esta
-    // asserção, o selo do passo (3) não distinguiria "apareceu agora" de "já
-    // estava lá desde o começo".
     await expect(page.getByTestId("badge-atendimento-humano")).toHaveCount(0);
     expect(await silencioNoBanco()).toBe("(null)");
     await captura(page, "1-automatico-no-comando");
 
-    // -----------------------------------------------------------------
-    // (2) A pessoa assume — pelo botão, como ela faria.
-    // -----------------------------------------------------------------
-    // Um turno executa e outro aguarda ANTES do clique. Sem esta precondição,
-    // a tela provaria só silêncio futuro, deixando o turno antigo escapar.
     const { data: fronteira, error: erroFronteira } = await admin.rpc("fn_service_boundary", {
       p_org: creds.org_id,
       p_conversation: conversaId,
@@ -300,16 +226,6 @@ test.describe("Inbox — quem manda nesta conversa", () => {
     }
     await page.getByRole("button", { name: /^Assumir$/i }).click();
 
-    // -----------------------------------------------------------------
-    // (3) A tela passa a dizer QUEM manda, e o selo explica o porquê.
-    // -----------------------------------------------------------------
-    // O NOME DE VERDADE, não o rótulo genérico.
-    //
-    // A primeira versão aceitava `/atendente|e2e/i` — e "Atendente" é exatamente o
-    // fallback que a tela usa quando o nome NÃO foi resolvido (self-host sem
-    // service role, ou lookup que falhou). Ou seja: o teste que existe para provar
-    // a reclamação nº 3 passava no estado degradado, que é o estado em que a
-    // feature não funciona. Agora ele exige o `full_name` que o seed grava…
     await expect(comando).toContainText("E2E Agent", { timeout: 30_000 });
     // …e recusa o genérico. Sem esta metade, um dia em que o nome voltasse null e
     // a tela caísse no fallback passaria despercebido.
@@ -317,12 +233,6 @@ test.describe("Inbox — quem manda nesta conversa", () => {
     await expect(page.getByTestId("badge-atendimento-humano")).toContainText(/assumiu/i);
     await captura(page, "2-pessoa-no-comando");
 
-    // -----------------------------------------------------------------
-    // (4) A PROVA QUE IMPORTA: o automático parou de verdade.
-    //
-    // Sem esta linha, tudo acima provaria que a tela mudou — não que o motor
-    // parou. `bot_silenced_until` é o gate que os três guards do motor leem.
-    // -----------------------------------------------------------------
     await expect.poll(async () => silencioNoBanco(), { timeout: 30_000 }).toMatch(/infinity/);
     await expect
       .poll(async () => comandoDosTurnos(), { timeout: 30_000 })
@@ -336,12 +246,6 @@ test.describe("Inbox — quem manda nesta conversa", () => {
         })),
       );
 
-    // -----------------------------------------------------------------
-    // (5) A troca de comando aparece na linha do tempo do painel.
-    // -----------------------------------------------------------------
-    // Sem `if`: com o negócio semeado a linha TEM de aparecer. Uma asserção
-    // condicional aqui passaria calada justamente no caso em que a feature não
-    // funciona — que é o modo de falha que esta entrega existe para acabar.
     await expect(page.getByText("Activity", { exact: true }).first()).toBeVisible({
       timeout: 30_000,
     });
@@ -352,9 +256,6 @@ test.describe("Inbox — quem manda nesta conversa", () => {
     // uma pessoa mexeu e saber QUAL pessoa.
     await expect(page.getByText(/Você\/time/).first()).toHaveCount(0);
 
-    // -----------------------------------------------------------------
-    // (6) A VOLTA existe e funciona — o interruptor tem os dois lados.
-    // -----------------------------------------------------------------
     const voltar = page.getByTestId("devolver-ao-automatico");
     await expect(voltar).toBeVisible();
     await voltar.click();
@@ -382,13 +283,6 @@ test.describe("Inbox — quem manda nesta conversa", () => {
   });
 
   test("a conversa que o automático escalou APARECE na Fila", async ({ page }) => {
-    // ESTE CASO É A ÚLTIMA PONTA DA RECLAMAÇÃO Nº 1, e ela não era de tela.
-    //
-    // `performHumanHandoff` deixa a conversa em `status='pending'` sem dono, e a
-    // definição de "fila" estava copiada em SEIS sítios que não concordavam: o
-    // trigger de roteamento do banco enfileirava `pending` (por isso o rodízio a
-    // atribuía), mas a aba, o badge e o painel do gerente pediam só `open`. A
-    // conversa que mais precisa de uma pessoa era a única invisível.
     const escalada = await admin
       .from("conversations")
       .update({

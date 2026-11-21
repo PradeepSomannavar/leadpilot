@@ -3,15 +3,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-/**
- * O CAMPO DE ETIQUETAS NA TELA DA CAMPANHA — revisão do #3468.
- *
- * O Iniciar é travado por etiqueta com problema, e o aviso que explica a trava mora no campo.
- * Enquanto o campo ficava só no modo manual, quem usava "Configurar por conversa" (o padrão)
- * recebia o botão desligado sem nenhum aviso. O construtor de agente é trocado por um botão:
- * o que importa aqui é o estado da tela depois de ele entregar o agente.
- */
-
 const AGENTE = "55555555-5555-4555-8555-555555555555";
 const CANAL = "22222222-2222-4222-8222-222222222222";
 const ETAPA = "44444444-4444-4444-8444-444444444444";

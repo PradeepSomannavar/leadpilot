@@ -1,24 +1,3 @@
-/**
- * O QUADRO DEIXA DE TRAZER OS ENCERRADOS ANTIGOS (#2995).
- *
- * O quadro do funil traz TODO negócio não arquivado — os ganhos e as perdas de
- * meses atrás inclusive — e a tela não oferecia nada para tirá-los: num funil
- * com histórico longo ele fica ilegível. A opção é POR FUNIL e mora no
- * `settings` que o funil já tem (`ocultar_encerrados_dias`), sem coluna nova e
- * sem migration.
- *
- * Estes casos exercitam a ROTA de verdade (dublê de banco que APLICA os
- * filtros) porque é a rota que monta a lista; um teste só da regra pura ficaria
- * verde com a regra nunca chamada. As réguas do aceite:
- *
- *  1. ligada em 30 dias: ganho há 40 NÃO sai, ganho há 2 SAI;
- *  2. encerrado SEM data de encerramento SAI — não se inventa encerramento;
- *  3. negócio ABERTO há 40 dias SAI sempre (por antigo que seja);
- *  4. o corte é por DATA DE ENCERRAMENTO, não por `is_active` nem por última
- *     atividade: ganho de ontem cuja última atividade é de meses atrás fica, e
- *     perda de 90 dias atrás sai;
- *  5. sem a opção (ou com `0`), o quadro traz EXATAMENTE o que trazia.
- */
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { readFileSync } from "node:fs";
@@ -39,11 +18,6 @@ const DIA = 24 * 60 * 60 * 1000;
 /** A data como o banco a devolve, sempre em ISO — `closed_at` é `timestamptz`. */
 const haDias = (dias: number) => new Date(Date.now() - dias * DIA).toISOString();
 
-/**
- * O funil de controle, com um negócio de cada régua. Os DIAS são folgados de
- * propósito quanto à fronteira: 40 × 2 contra um corte de 30, para o caso não
- * depender do relógio parado entre a montagem e a leitura.
- */
 const QUADRO = [
   negocio("ganho-40", STAGE, { status: "won", closed_at: haDias(40), position_in_stage: 10 }),
   negocio("ganho-2", STAGE, { status: "won", closed_at: haDias(2), position_in_stage: 20 }),
@@ -140,9 +114,6 @@ describe("GET /board — recorte de encerrados antigos (#2995)", () => {
 
     const { ids } = await quadroDoBoard();
 
-    // `last_activity_at`/`updated_at` velhos não são encerramento: quem decide é
-    // `closed_at`. Trocar a régua por "última atividade" tiraria do quadro o
-    // negócio fechado ontem que ninguém tocou desde o começo do ano.
     expect(ids).toContain("ganho-2-atividade-velha");
   });
 
@@ -165,29 +136,11 @@ describe("GET /board — recorte de encerrados antigos (#2995)", () => {
 });
 
 describe("GET /board — a ordem do quadro é ESTÁVEL (#3461)", () => {
-  /**
-   * Dois cards que empatam em `position_in_stage` (o lote antigo gravava a
-   * mesma posição em N linhas) saíam na ordem que o plano devolvesse — ordem
-   * que o Postgres não promete entre duas leituras. Na tela isso é o card
-   * trocando de lugar a cada render, sem ninguém arrastar.
-   *
-   * O desempate por `id` vive na TELA também (`compararNaEtapa`, coberto em
-   * `lib/kanban/entrada-na-etapa.test.ts`), mas o contrato do servidor é este:
-   * a leitura precisa PEDIR o desempate. Sem isso, o cliente recebe uma lista
-   * cuja ordem entre empatados já nasceu arbitrária, e comparador nenhum
-   * conserta — ele só reordena o que já veio.
-   *
-   * Prova o pedido, não a obediência do Postgres (`ORDER BY ... , id` é
-   * determinístico por definição).
-   */
   it("a leitura do quadro pede `id` como desempate depois da posição", () => {
     const fonte = readFileSync(
       join(process.cwd(), "app/api/v1/pipelines/[id]/board/route.ts"),
       "utf8",
     );
-    // Os COMENTÁRIOS saem antes da medida: eles citam `.order("id")` para
-    // explicar a régua, e um comentário não ordena nada. Sem esta linha, apagar
-    // a chamada de verdade deixaria o caso verde — medido na sabotagem S3.
     const codigo = fonte
       .split("\n")
       .filter((linha) => !linha.trim().startsWith("//"))

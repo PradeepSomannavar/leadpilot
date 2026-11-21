@@ -1,18 +1,3 @@
-/**
- * MODO ASSISTIDO — o inbound_turn que só gera rascunho também enfileira o Operador
- * (recorte do #3915, de @felipehenriquess).
- *
- * Antes: o agente em modo assistido saía do handler sem `operator_turn`, e o funil parava.
- *
- * O que estes casos travam:
- *   - o rascunho continua saindo E o `operator_turn` é enfileirado depois dele, com o
- *     mesmo agente que gerou o rascunho;
- *   - papel do Operador desligado → nada é enfileirado;
- *   - gate de elegibilidade fechado → nada é enfileirado (o turno nem começou);
- *   - falha ao enfileirar nunca derruba o turno.
- *
- * Harness de mocks: o de `assistido-respeita-o-gate.test.ts`, mudando só a variável em teste.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublishedAgentConfig } from '@/lib/agent-engine/agent/agent-config';
 

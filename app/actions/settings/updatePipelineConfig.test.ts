@@ -1,13 +1,3 @@
-/**
- * Marcar como Contato um campo que o gatilho por data lê (#2791, achado do
- * cético no #3051).
- *
- * A varredura `lead-date-field-due` lê `crm_leads.custom_fields`; o valor de um
- * campo do contato mora em `contacts.custom_fields`. Mudar o escopo nas
- * configurações do funil deixava a regra ligada e muda para sempre. O que se
- * prova: a gravação é recusada com o nome das regras quando há regra ATIVA do
- * gatilho por data, deste funil, lendo a chave — e passa em todo o resto.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const FUNIL = "ffffffff-0000-4000-8000-00000000000f";
@@ -197,16 +187,6 @@ describe("updatePipelineConfig — campo que vira Contato e o gatilho por data",
   });
 });
 
-/**
- * A ENTRADA DO INBOX (issue #3011, fatia 1) — o gravador.
- *
- * O zod DESCARTA chave que não está no schema: sem o campo em
- * `pipelineConfigPatchSchema`, a tela salvaria a etapa de entrada e não
- * gravaria NADA, sem erro nenhum — o defeito que o #1477 já mediu uma vez com
- * `comanda_no_ganho`. Aqui se prova que o bloco chega ao `settings` do funil,
- * que ele convive com as outras chaves e que valor inválido é recusado ANTES de
- * gravar (em vez de virar card em etapa errada no próximo ingest).
- */
 describe("updatePipelineConfig — entrada do Inbox por funil (#3011)", () => {
   const STAGE = "aaaaaaaa-1111-4111-8111-111111111111";
 
@@ -258,9 +238,6 @@ describe("updatePipelineConfig — entrada do Inbox por funil (#3011)", () => {
   });
 
   it("recusa chave ligada sem booleano — a leitura só aceita o `true` explícito", async () => {
-    // `as unknown as` porque o tipo do patch já não aceita string aqui: o que se
-    // mede é o caminho de RUNTIME (uma chamada de fora do TypeScript, um JSON de
-    // script antigo), não o que o compilador deixaria alguém escrever.
     const patch = {
       entrada_do_inbox: { ativa: "sim", stage_id: STAGE },
     } as unknown as Parameters<typeof updatePipelineConfig>[1];
@@ -272,15 +249,6 @@ describe("updatePipelineConfig — entrada do Inbox por funil (#3011)", () => {
   });
 });
 
-/**
- * O RECORTE DE ENCERRADOS ANTIGOS DO QUADRO (#2995) — a GRAVAÇÃO.
- *
- * A opção mora no `settings` que o funil já tem, e a action faz MERGE com o que
- * está no banco: é aqui que se prova que a chave nova é gravada (o payload da
- * tela sair certo e a action ignorá-la deixaria a tela mentindo) e que o
- * DESLIGAR grava `0` em vez de sumir do patch — omitir a chave manteria o
- * número antigo na linha e os cards continuariam sumindo do quadro.
- */
 describe("updatePipelineConfig — o recorte de encerrados antigos do quadro (#2995)", () => {
   it("grava os dias no settings do funil, preservando o que já estava lá", async () => {
     expect(await updatePipelineConfig(FUNIL, { ocultar_encerrados_dias: 15 })).toEqual({
@@ -316,14 +284,6 @@ describe("updatePipelineConfig — o recorte de encerrados antigos do quadro (#2
 });
 
 describe("updatePipelineConfig — atalhos do card (#3487)", () => {
-  /**
-   * A PORTA DE GRAVAÇÃO. O `url` do atalho vira `<a href>` na tela de quem
-   * atende, e o `settings` do funil é jsonb: além deste caminho, ele é escrito
-   * por script, seed e restauração de backup. O que se prova aqui é o caminho da
-   * TELA — o schema recusa, a linha NÃO é tocada, e o operador recebe
-   * `validation_failed` (o veredito da server action; a tradução para HTTP é
-   * 422 na rota PATCH do funil, coberta em `app/api/v1/pipelines/[id]/route.test.ts`).
-   */
   const LIGAR = { rotulo: "Turn on", icone: "telefone" as const, url: "tel:{{telefone}}" };
 
   it.each([
@@ -397,19 +357,6 @@ describe("updatePipelineConfig — atalhos do card (#3487)", () => {
   });
 });
 
-/**
- * A JANELA DO NEGÓCIO PERDIDO QUE VOLTA (#4076) — a GRAVAÇÃO.
- *
- * O motor já sabe reabrir o card (medido em
- * `tests/invariants/negocio-perdido-reabre.test.ts`); o que se prova aqui é que
- * a escolha da tela CHEGA ao `settings` do funil. Sem esta ponte, a opção seria
- * ligada, a tela diria "ligado", e a mensagem do contato continuaria abrindo um
- * negócio novo vazio — o defeito da issue, com um botão a mais.
- *
- * O `0` é o caso que mais importa: DESLIGAR tem de gravar o zero, e não sumir do
- * patch. Omitir a chave manteria a janela antiga na linha, e quem desmarcasse a
- * opção continuaria reabrindo card sem entender por quê.
- */
 describe("updatePipelineConfig — a janela do negócio perdido que volta (#4076)", () => {
   it("grava os dias no settings do funil, preservando o que já estava lá", async () => {
     expect(await updatePipelineConfig(FUNIL, { reabrir_perdido_dias: 30 })).toEqual({ ok: true });
@@ -432,9 +379,6 @@ describe("updatePipelineConfig — a janela do negócio perdido que volta (#4076
       ok: false,
       error: "validation_failed",
     });
-    // O teto do domínio: dez anos. Acima disso é linha editada à mão, não tela —
-    // e janela sem teto reabriria card de outra década como se a conversa
-    // tivesse continuado.
     expect(await updatePipelineConfig(FUNIL, { reabrir_perdido_dias: 3651 })).toMatchObject({
       ok: false,
       error: "validation_failed",
@@ -444,22 +388,6 @@ describe("updatePipelineConfig — a janela do negócio perdido que volta (#4076
   });
 });
 
-/**
- * A ORDEM DOS CAMPOS PERSONALIZADOS (#4043).
- *
- * A ordem que o card, o dossiê e o formulário de novo negócio mostram É a ordem
- * do array `settings.fields`, e é esta action — a ÚNICA porta de escrita do
- * `settings` — que a grava: a tela manda a lista inteira, já reordenada. A
- * alternativa (uma chave `field_order` ao lado de `fields`) poria a ordem em
- * dois lugares que divergem na primeira mudança, e o editor já mandava a lista
- * inteira antes desta issue.
- *
- * O que se prova: a ordem RECEBIDA é a gravada (nada reordena por conta
- * própria), a lista sai inteira (nada truncado), chave repetida é recusada, e as
- * duas recusas de sempre — outra organização e papel sem permissão — continuam
- * valendo para esta escrita. Reordenar não toca em dado do negócio porque
- * `crm_leads.custom_fields` é lido POR CHAVE, não por posição.
- */
 describe("updatePipelineConfig — a ordem dos campos do funil (#4043)", () => {
   const AEREO = { key: "aereo", label: "Aéreo", type: "text" as const };
   const SEGURO = { key: "seguro", label: "Seguro", type: "text" as const };

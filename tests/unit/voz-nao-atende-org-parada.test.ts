@@ -1,12 +1,3 @@
-/**
- * A VOZ NÃO ATENDE EM NOME DE ORGANIZAÇÃO PARADA.
- *
- * `workers/voice-agent/index.ts` chama `main()` ao ser importado (abre socket e
- * conecta no Asterisk), então o teste lê o fonte — o mesmo molde de
- * `prompt-editado-e-o-que-o-motor-executa.test.ts`. O que se prende é a ORDEM:
- * o status da org é lido e a conexão encerrada ANTES de montar o agente (que
- * abre a sessão paga na OpenAI).
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

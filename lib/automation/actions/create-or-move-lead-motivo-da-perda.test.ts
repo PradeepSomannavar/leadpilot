@@ -14,32 +14,6 @@ import { resultadoParaRecibo } from "@/lib/automation/resultado-para-recibo";
 import type { ActionCtx } from "@/lib/automation/types";
 import { ORG_ID, PIPE, etapa, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
 
-/**
- * #4297 — A AÇÃO MOVE PARA A ETAPA DE PERDA, COM MOTIVO, E O RECIBO DIZ A VERDADE.
- *
- * ─── O defeito medido em campo (v1.104.0) ───────────────────────────────────
- *
- * A config da ação era só `pipeline_id` + `stage_id`, então não havia onde
- * informar o motivo. O `moveLeadHandler` aplica a regra do #917
- * (`decideMotivoDaPerda`): etapa de perda sem motivo → 422
- * `lost_reason_required`. Resultado: 165 execuções `failed` numa passada de
- * `lead.stage_stale`, e — porque o `catch` da ação devolvia a FRASE do erro no
- * lugar do código — a aba Atividade mostrava `internal_error` no lugar da causa.
- *
- * ─── O que cada caso prova ──────────────────────────────────────────────────
- *
- *   (a) com motivo: o card vai para a etapa de perda e o `lost_reason` gravado
- *       é o ESCOLHIDO — pelos DOIS caminhos (negócio no evento e gatilho de
- *       contato), que são as duas chamadas do handler;
- *   (b) regra ANTIGA (sem motivo): o card NÃO se move e o recibo mostra
- *       `lost_reason_required`, não `internal_error`;
- *   (c) etapa que NÃO é de perda: nada de motivo é exigido, move como antes.
- *
- * Sabotagens medidas ao escrever este arquivo (as duas rc=1):
- *   (i)  tirar o repasse de `lost_reason` dos dois `moveLeadHandler` derruba (a);
- *   (ii) trocar `codigoDaRecusa` por `mensagemDeErro` derruba (b).
- */
-
 const ETAPA_ORIGEM = etapa({ id: "novo", name: "New lead", position: 1000 });
 const ETAPA_PERDA = etapa({ id: "perdido", name: "Lost", position: 3000, is_lost: true });
 const ETAPA_MEIO = etapa({ id: "triagem", name: "Triagem", position: 2000 });

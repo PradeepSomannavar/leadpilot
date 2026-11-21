@@ -1,6 +1,3 @@
-// #2837 / #2331 — o destino padrão do número sai junto com quem sai da equipe.
-// Arquivo próprio porque tests/invariants/** existente é congelado (freeze-invariants);
-// as fixtures são as mesmas de channel-routing.test.ts.
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 import { createAdminClient } from "@/lib/supabase/admin";

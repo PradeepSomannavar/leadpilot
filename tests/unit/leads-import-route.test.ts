@@ -1,31 +1,6 @@
 // @vitest-environment node
 // Rota de API, sem DOM. Sob jsdom, `req.formData()` lança AssertionError no Node 26 (medido:
 // 11 casos com 422); em ambiente `node` o mesmo teste passa nos Node 22 e 26.
-/**
- * A IMPORTAÇÃO DE LEADS NÃO ACEITA NADA NO ESCURO.
- *
- * Guarda o que a extração do PR #418 mudou de contrato:
- *
- *  - O funil e a etapa vêm do FORM, mas a ORGANIZAÇÃO vem da sessão. Sem isto,
- *    uma planilha podia despejar 300 negócios no funil de outro tenant.
- *  - Uma linha ruim não derruba as outras; uma ETAPA ruim derruba tudo, e a
- *    diferença é o que separa "corrija a linha 7" de "300 tentativas para dar
- *    o mesmo erro 300 vezes".
- *  - O mesmo telefone repetido vira UM contato. O original criava um contato por
- *    linha, e o produto passava a ter a duplicata que ele mesmo fabricou.
- *  - `viewer` não importa.
- *  - `stage_id` é OPCIONAL: o `ImportarLeads.tsx` real NUNCA manda esse campo
- *    (só tem seletor de FUNIL). Toda suíte anterior mandava `stage_id` no
- *    `pedido()` por padrão — verde medindo um caminho que o usuário nunca
- *    percorre, enquanto a importação de verdade morria com 422 "Escolha o
- *    funil e a etapa de destino" antes de ler uma linha sequer. O teste
- *    abaixo reproduz o form real (sem `stage_id`) e prova a resolução
- *    automática da PRIMEIRA etapa do funil.
- *  - E a primeira etapa é a primeira ABERTA: etapa de ganho ou de perda com
- *    `position` menor não pode ser escolhida, senão a planilha inteira nasce
- *    fechada (o trigger `fn_crm_lead_close_on_stage` decide isso no banco,
- *    contra o `status: "open"` que o handler grava).
- */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 
@@ -104,24 +79,6 @@ function etapa(diferente: Partial<EtapaDoFunil> & { id: string; position: number
   };
 }
 
-/**
- * Dublê de `crm_stages` que HONRA os `.eq()` — e essa é a diferença que importa.
- *
- * A versão anterior implementava `eq` como `() => elo`: o dublê ENGOLIA os
- * filtros e devolvia a etapa fixa que o teste passasse. Consequência medida:
- * apagar `.eq("organization_id", orgId)` da rota — a linha que o anti-pattern
- * nº 10 da doutrina existe para exigir — deixava a suíte inteira verde. O
- * mesmo valia para `is_won`/`is_lost`. Nenhum teste guardava a consulta;
- * todos guardavam o dublê.
- *
- * Aqui a coleção é filtrada pelos pares registrados, ordenada pela coluna que a
- * rota pediu em `order()` e cortada em `limit`. Uma etapa que o filtro deixaria
- * passar por engano é uma etapa que ESTE dublê devolve — e é assim que a
- * sabotagem de cada `.eq()` vira vermelho.
- *
- * `consultadas` existe para o caso do funil sem etapa aberta: 422 sozinho não
- * distingue "o fallback rodou e não achou" de "o fallback nunca rodou".
- */
 function fazerSupabaseComEtapas(etapas: EtapaDoFunil[]) {
   const inseridos: Record<string, unknown>[] = [];
   const consultadas: string[] = [];
@@ -167,18 +124,6 @@ function fazerSupabaseComEtapas(etapas: EtapaDoFunil[]) {
   return { inseridos, consultadas };
 }
 
-/**
- * O corpo multipart é montado NA MÃO, byte a byte — e não com `new FormData()`.
- *
- * Medido: sob o ambiente `jsdom` da suíte, passar um `FormData` do jsdom como
- * `body` de um `NextRequest` faz o undici (que é quem serializa) não reconhecer
- * o `File` do jsdom e gravá-lo como a STRING "undefined". O arquivo chega à
- * rota com 9 bytes, nome "blob" e conteúdo `undefined` — e o teste passaria a
- * medir o realm do ambiente, não a rota.
- *
- * Montar o multipart à mão remove a variável: é exatamente o que o navegador
- * põe no fio, e o `req.formData()` da rota o lê com o parser de produção.
- */
 function pedido(csv: string, campos: Record<string, string | null> = {}) {
   const B = "----deskcommTesteDeImportacao";
   const parte = (nome: string, valor: string, arquivo?: string) =>
@@ -231,10 +176,6 @@ describe("POST /api/v1/leads/import", () => {
     expect(vi.mocked(createLeadHandler).mock.calls[0]![2]).toMatchObject({ via_planilha: true });
   });
 
-  // A planilha não tem coluna de moeda, então quem decide é a organização: o
-  // handler lê `organizations.currency` quando o campo chega AUSENTE
-  // (`lead-nasce-na-moeda-da-organizacao.test.ts`). A rota mandava "BRL" em
-  // duro, e a importação de uma organização em euro gravava real.
   it("não decide a moeda: deixa para a da organização", async () => {
     fazerSupabase(null);
     const { POST } = await import("@/app/api/v1/leads/import/route");
@@ -342,11 +283,6 @@ describe("POST /api/v1/leads/import", () => {
   });
 
   it("sem stage_id e sem etapa ABERTA no funil, 422 — e o 422 é o do fallback, não o da guarda velha", async () => {
-    // ⚠️ ESTE CASO PRECISA SER DISCRIMINANTE. `status === 422` + handler não
-    // chamado é EXATAMENTE o que a guarda antiga (`if (!pipelineId || !stageId)`)
-    // também produzia — medido: sob a guarda velha este caso ficava verde,
-    // certificando o defeito que o #597 conserta. O que separa os dois mundos é
-    // a rota ter ido ao banco e a mensagem ser a do funil sem etapa aberta.
     const espiao = fazerSupabaseComEtapas([etapa({ id: "so-ganho", position: 500, is_won: true })]);
     const { POST } = await import("@/app/api/v1/leads/import/route");
 
@@ -360,9 +296,6 @@ describe("POST /api/v1/leads/import", () => {
   });
 
   it("etapa de OUTRA ORGANIZAÇÃO com position menor não é escolhida", async () => {
-    // A rota usa o client da sessão, mas o filtro por org é explícito (doutrina,
-    // anti-pattern nº 10) — e sem ele a planilha entraria no funil de outro
-    // tenant que por acaso tenha uma etapa mais acima.
     fazerSupabaseComEtapas([
       etapa({
         id: "de-outra-org",
@@ -380,9 +313,6 @@ describe("POST /api/v1/leads/import", () => {
   });
 
   it("etapa de GANHO com position menor não é escolhida — a planilha não nasce vendida", async () => {
-    // Um funil com "Pago" arrastado para a primeira coluna. Sem o filtro, o
-    // trigger `fn_crm_lead_close_on_stage` sobrescreveria o `status: "open"` do
-    // handler e todo lead importado nasceria `won`.
     fazerSupabaseComEtapas([
       etapa({ id: "pago", position: 500, is_won: true }),
       etapa({ id: ETAPA, position: 1000 }),

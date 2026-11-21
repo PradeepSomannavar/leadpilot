@@ -3,27 +3,6 @@ import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * AVISO DE STATUS DO MODELO NO CANAL OFICIAL DIRETO (#3635, fatia 3).
- *
- * ─── O buraco medido ──────────────────────────────────────────────────────
- *
- * O webhook `message_template_status_update` já chega e já atualiza
- * `meta_templates`. O que faltava era o EMPURRÃO: quem usa o canal de parceiro
- * recebe aviso na Central quando a Meta aprova, reprova ou pausa um modelo;
- * quem conecta direto pela Cloud API descobria a reprovação no disparo que não
- * saiu — com a campanha montada e o cliente esperando.
- *
- * ─── O que estes testes protegem ──────────────────────────────────────────
- *
- * O aviso não é decoração: é a única superfície onde o operador vê a decisão da
- * Meta sem abrir a tela de modelos. Então o que se prova aqui é o que se erra
- * com facilidade — texto cru da Meta vazando para a tela, aviso duplicado a
- * cada re-entrega, aviso de OUTRA conexão da mesma empresa, e o mais caro de
- * todos: o aviso derrubando o webhook (5xx ⇒ a Meta re-entrega o mesmo evento em
- * backoff por horas ⇒ auto-DDoS).
- */
-
 const ESTADO = vi.hoisted(() => ({ banco: null as unknown }));
 
 const SESSAO = { id: "sess-direto", organizationId: "org-1", wabaId: "WABA" };
@@ -46,11 +25,6 @@ import {
   desfechoDoAviso,
   motivoLegivel,
 } from "@/lib/channels/meta/aviso-do-modelo";
-
-// ---------------------------------------------------------------------------
-// Banco dublado: guarda os avisos como a tabela guardaria — e responde o dedup
-// do mesmo jeito que o PostgREST (filtros aplicados, `maybeSingle` com 0 ou 1).
-// ---------------------------------------------------------------------------
 
 interface LinhaDeAviso {
   organization_id: string;
@@ -118,10 +92,6 @@ function bancoFalso(opcoes: { falharInsert?: boolean } = {}) {
   return { admin: { from } as never, avisos, patches };
 }
 
-// ---------------------------------------------------------------------------
-// Webhook da Meta: envelope real (o parser é o de produção) + assinatura real.
-// ---------------------------------------------------------------------------
-
 interface Envelope {
   evento: string;
   nome?: string;
@@ -172,8 +142,6 @@ beforeEach(() => {
   ESTADO.banco = bancoFalso();
 });
 
-// ---------------------------------------------------------------------------
-
 describe("o texto do aviso", () => {
   it("aprovado é INFO e diz o modelo e o idioma — a Central não fala em código da Meta", () => {
     const a = avisoDoStatusDoModelo({
@@ -201,9 +169,6 @@ describe("o texto do aviso", () => {
   });
 
   it("o motivo chega em português e NUNCA o texto cru da Meta", () => {
-    // `PROMOTIONAL` na tela não ensina ninguém a corrigir o texto; a frase em
-    // português sim. O código cru fica no espelho (`rejected_reason`), para quem
-    // depurar — não na Central, que é lida por quem opera.
     const a = avisoDoStatusDoModelo({
       templateName: "promo",
       templateLanguage: "pt_BR",
@@ -367,9 +332,6 @@ describe("o aviso na Central, pelo webhook do canal oficial direto", () => {
   });
 
   it("o aviso só abre DEPOIS do espelho — espelho que falha não manda abrir tela vazia", async () => {
-    // Administrador cujo `meta_templates` recusa o update: o evento é de um
-    // modelo que este CRM não espelha, e o aviso apontaria para uma lista onde
-    // ele não aparece.
     const recusa = {
       from: (tabela: string) => {
         const q: Record<string, unknown> = {};
@@ -395,9 +357,6 @@ describe("o aviso na Central, pelo webhook do canal oficial direto", () => {
   });
 
   it("update que não casa linha NENHUMA volta sem erro — e também não abre aviso", async () => {
-    // É o que o banco devolve de verdade para um modelo que este CRM não
-    // espelha: `{ data: [], error: null }`. Olhar só o `error` abria o aviso
-    // de um modelo que a tela de Modelos não lista.
     const avisos: unknown[] = [];
     const semLinha = {
       from: (tabela: string) => {

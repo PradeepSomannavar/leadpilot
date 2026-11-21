@@ -1,7 +1,3 @@
-/**
- * A escolha do que aparece com o celular bloqueado: quem não é admin só lê;
- * o admin troca, e um erro devolve a tela ao valor que vale.
- */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -1,18 +1,3 @@
-/**
- * Sonda de QUALIDADE da tela de capacidades — não de funcionamento.
- *
- * O E2E já provou comportamento (liga o pacote, o crítico não entra, o painel
- * mostra número real). Isto aqui pergunta outra coisa: **ficou bom?** É a
- * pergunta que o teste verde não responde, e é onde eu tinha parado.
- *
- * O gatilho: no screenshot do E2E havia um widget flutuante cobrindo parte do
- * card "Atender e responder", e eu descartei como "artefato do screenshot do
- * elemento" — explicação conveniente, não medida. Aqui ela é medida com
- * `elementFromPoint`, que responde quem o usuário atinge ao clicar.
- *
- * Rode com o `next start` já de pé:
- *   E2E_PORT=3011 npx tsx tests/sonda-qualidade-capacidades.ts
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -65,9 +50,6 @@ async function main(): Promise<void> {
       { nome: "contagem (rodapé do cabeçalho)", x: r.left + 120, y: r.top + 70 },
     ];
     return pontos.map((p) => {
-      // CONTROLE POSITIVO: ponto fora da viewport faz elementFromPoint devolver
-      // null, e null lido como "coberto" produz DEFEITO onde não há defeito.
-      // Foi o que aconteceu na primeira execução desta sonda.
       const noQuadro =
         p.x >= 0 && p.y >= 0 && p.x <= window.innerWidth && p.y <= window.innerHeight;
       if (!noQuadro) return { ponto: p.nome, medivel: false, dentro: false, intruso: null };
@@ -96,10 +78,6 @@ async function main(): Promise<void> {
     }
   }
 
-  // ---- 2. CONTRASTE DOS BADGES DE RISCO (WCAG AA = 4.5:1 para texto pequeno) ----
-  // O esbuild do tsx injeta `__name` em QUALQUER função declarada aqui dentro
-  // (nomeada ou arrow atribuída) e o browser estoura com "__name is not
-  // defined". Por isso o corpo abaixo não declara função nenhuma: só expressões.
   const contrastes = await page.evaluate(() => {
     const out: Array<{ texto: string; razao: number; tamanhoPx: number }> = [];
     for (const el of document.querySelectorAll(
@@ -198,12 +176,6 @@ async function main(): Promise<void> {
   await page.goto(`${BASE}/app/ai/agents/${CREDS.capacidades.agent_id}`);
   await page.getByTestId("tool-picker").waitFor({ state: "visible", timeout: 90_000 });
 
-  // ---- 4. DÁ PARA USAR SÓ COM TECLADO? ----
-  // ARMADILHA: esta sonda loga como MANAGER, e para manager a página inteira é
-  // readOnly (RBAC pré-existente) — o switch nasce `disabled`, e controle
-  // desabilitado não recebe foco POR DEFINIÇÃO. Medir aqui responderia sobre o
-  // RBAC e seria lido como defeito de acessibilidade. Então: só vale a medição
-  // se o controle estiver habilitado; senão, declara-se não-medido.
   const teclado = await page.evaluate(() => {
     const alvo = document.querySelector('[data-testid="switch-pacote-atender"]') as HTMLButtonElement | null;
     if (!alvo) return { existe: false, habilitado: false, focavel: false };
@@ -286,9 +258,6 @@ async function main(): Promise<void> {
       corDoAvisoCritico: bloco ? getComputedStyle(bloco.querySelector("p")!).color : null,
     };
   });
-  // O sinal não é a classe `dark` no html (o app pode chavear por media query
-  // ou data-attribute): o sinal é a cor que o usuário vê. Fundo escuro = tema
-  // escuro em vigor.
   const canaisFundo = (temaEscuro.fundoDaPagina.match(/\d+/g) ?? ["255"]).map(Number);
   const fundoEscuro = canaisFundo.slice(0, 3).reduce((a, b) => a + b, 0) / 3 < 80;
   achado(
@@ -300,10 +269,6 @@ async function main(): Promise<void> {
     .getByTestId("tool-picker")
     .screenshot({ path: "evidence/ia-360-w1/w1-tema-escuro.png" });
 
-  // ---- 6. O ESTADO DE ERRO DA ABA DE USO ----
-  // Contexto NOVO: o React Query desta tela tem staleTime de 30s, e a página já
-  // foi aberta nesta aba — reusar o contexto serviria do cache e o "sem recado"
-  // seria falso positivo do instrumento, não defeito da tela.
   const ctxErro = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const pErro = await ctxErro.newPage();
   await login(pErro);
@@ -314,10 +279,6 @@ async function main(): Promise<void> {
   });
   await pErro.goto(`${BASE}/app/ai/agents/${CREDS.capacidades.agent_id}`);
   await pErro.getByRole("tab", { name: /capacidades/i }).click();
-  // `isVisible()` NÃO espera — a opção `timeout` dele não faz o locator aguardar
-  // o elemento aparecer, e a chamada devolve `false` na hora. Foi assim que esta
-  // sonda acusou "não mostra recado" numa tela que mostra o recado em 96 ms.
-  // Quem espera é `waitFor`.
   const erro = await pErro
     .getByText(/não foi possível carregar/i)
     .waitFor({ state: "visible", timeout: 20_000 })

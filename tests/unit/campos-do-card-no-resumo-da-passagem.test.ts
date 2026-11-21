@@ -1,29 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-/**
- * OS CAMPOS DO CARD NO RESUMO DA PASSAGEM (issue #4303) — a régua PURA.
- *
- * O resumo que a pessoa lê ao assumir a conversa não mostrava os campos
- * personalizados do CARD: consumo em kWh, valor da conta — o dado que decide a
- * próxima frase de quem atende — só aparecia para quem abria o negócio, com o
- * cliente esperando.
- *
- * O que este arquivo prova, caso por caso:
- *
- *   (a) TODOS DESLIGADOS → resumo IDÊNTICO ao de hoje, string inteira. É a
- *       prova negativa que protege as instalações existentes: nenhum funil
- *       antigo (jsonb sem a chave) muda um byte;
- *   (b) um campo marcado e preenchido → aparece com o RÓTULO do campo e o
- *       valor como o card mostra;
- *   (c) marcado e SEM valor → não aparece (nada de "Consumo: —");
- *   (e) mais campos marcados que o teto → o teto de hoje manda (12), sem
- *       estourar e sem mexer em `MAX_CAMPOS_COLETADOS`.
- *
- * A escolha do CARD (dois negócios abertos, nunca somar) e o recorte de
- * organização têm arquivo próprio (`handoff-resumo-do-card.test.ts`), porque
- * dependem do caminho — estes são da régua pura.
- */
-
 import { montarBriefingDaPassagem } from "@/lib/escalacao/briefing-da-passagem";
 import { camposDoCardParaResumo, camposMarcadosNoResumo } from "@/lib/leads/campos-do-resumo-da-passagem";
 

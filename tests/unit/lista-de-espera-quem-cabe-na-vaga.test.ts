@@ -1,16 +1,3 @@
-/**
- * QUEM CABE NA VAGA QUE ABRIU — e em que ordem a fila é chamada.
- *
- * A régua que este arquivo protege é a do ISSUE #3414: uma desmarcação abre um
- * horário, e quem pediu encaixe tem de ser chamado por URGÊNCIA e ORDEM DE
- * CHEGADA, mas só se o atendimento INTEIRO couber no buraco, no profissional
- * pedido, dentro da janela que a pessoa ofereceu e com antecedência suficiente
- * para ela se organizar.
- *
- * Cada caso aqui é um jeito de encaixar errado, e o jeito de encaixar errado é
- * sempre o mesmo sintoma para o cliente: o CRM oferece um horário que não dá
- * para cumprir, ele responde SIM, e alguém descobre no dia.
- */
 import { describe, expect, it } from "vitest";
 
 import type { ScheduleWindow } from "@/lib/schemas/routing";

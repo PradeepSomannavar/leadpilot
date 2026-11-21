@@ -1,34 +1,3 @@
-/**
- * O ENCAIXE PELA TELA — a porta que a regra do servidor não tinha.
- *
- * ─── O defeito que esta cerca fecha ──────────────────────────────────────
- *
- * O PR #858 ensinou o servidor a aceitar, de uma PESSOA da equipe, um horário
- * fora da grade publicada (o cliente que só pode 10:30). A QA do lote 8 provou
- * pela tela que ninguém alcançava isso: a grade só habilita horário publicado, e
- * `PainelDeMarcacao` só lista os horários da rota. A capacidade existia e só se
- * usava chamando a API com o cookie da sessão
- * (`evidence/triagem-15set-l8/858-02-painel-oferece-so-hora-cheia.png`).
- *
- * ─── O que só a montagem prova ───────────────────────────────────────────
- *
- * 1. A opção é da AGENDA DA EQUIPE, não do painel: a vitrine monta o mesmo
- *    componente com dado de mentira, e a IA não marca fora da grade. Por isso
- *    ela depende de uma prop explícita, e o primeiro caso é a AUSÊNCIA dela.
- * 2. "10:30" é hora de PAREDE no fuso que o painel exibe, e vira instante por
- *    `instanteDe` — a mesma conversão do motor. Os casos cobrem um fuso negativo
- *    perto da meia-noite (23:45 em São Paulo já é o dia seguinte em UTC) e um
- *    positivo (00:30 em Tóquio ainda é a véspera em UTC). Os instantes esperados
- *    são literais escritos à mão, não recalculados pela mesma função.
- * 3. A recusa do servidor fica NO painel, com a mensagem dele, e o que a pessoa
- *    digitou continua lá para ela corrigir.
- *
- * O relógio é injetado e nenhum caso depende do fuso do processo: os dias do
- * calendário são datas de parede, e o instante sai do `fuso` da prop. Rodado com
- * `TZ=UTC` e `TZ=America/Sao_Paulo`.
- *
- *     npx vitest run tests/unit/agenda-encaixe-no-painel.test.tsx
- */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -114,14 +83,6 @@ describe("a opção existe só onde a prop a liga", () => {
     expect(domingo).toHaveAttribute("data-disponivel", "false");
     fireEvent.click(domingo);
     expect(screen.getByTestId("hora-do-encaixe")).toBeInTheDocument();
-    // A frase antiga — "Nenhum horário publicado neste dia." — fazia a folga
-    // parecer configuração faltando, e saiu da tela no #896, item (b): quem
-    // publicou jornada e caiu num dia fora dela lê que o dia está fora dela;
-    // "nenhuma jornada publicada" é outra história (e tem texto próprio).
-    // A asserção lê a FONTE (`mensagemDoDiaSemJanela(true)`), não um literal
-    // copiado: este teste mede a POSIÇÃO do campo de encaixe, e quem cobra o
-    // texto é `agenda-do-atendente-diz-por-que.test.tsx`. O literal aqui seria
-    // só um segundo lugar para envelhecer (achado da triagem do #1107, item 4).
     expect(screen.getByTestId("encaixe")).toHaveTextContent(mensagemDoDiaSemJanela(true));
     expect(screen.queryByText("No published time slots on this day.")).toBeNull();
     // Sem horários, o campo vem ANTES da lista vazia — que estica e o jogaria
@@ -169,9 +130,6 @@ describe("a hora digitada vira o instante no fuso que o painel exibe", () => {
 
     await waitFor(() => expect(painel()).toHaveAttribute("data-tempo", "marcado"));
     expect(onConfirmar).toHaveBeenCalledTimes(1);
-    // O PRIMEIRO argumento é o instante — o objeto deste caso. O segundo é a
-    // duração (#3709), medida no próprio painel; aqui só interessa que o fuso
-    // não desloque o instante, então ela entra como "algum número".
     expect(onConfirmar).toHaveBeenCalledWith(esperado, expect.any(Number));
   });
 
@@ -235,9 +193,6 @@ describe("a recusa do servidor fica no painel", () => {
 });
 
 describe("a confirmação é levada até a vista", () => {
-  // De `lg` para cima o corpo rola e a confirmação nasce embaixo do mês, longe
-  // de onde se clicou (a coluna de horários, o "Usar"). Sem rolar até ela, o
-  // clique parece mudo — medido pela tela em 1280×800 e 1366×768.
   const original = Element.prototype.scrollIntoView;
   afterEach(() => {
     Element.prototype.scrollIntoView = original;
@@ -258,9 +213,6 @@ describe("a confirmação é levada até a vista", () => {
     const antes = rolou.mock.calls.length;
     fireEvent.click(screen.getByTestId("confirmar-marcacao"));
     await screen.findByTestId("recusa-da-marcacao");
-    // `waitFor`, e não asserção direta: a rolagem mora num efeito, que roda DEPOIS
-    // de a recusa estar no DOM. Medido: na suíte de agenda inteira (58 arquivos
-    // em paralelo) o `findBy` resolvia antes do efeito e o caso reprovava.
     await waitFor(() => expect(rolou.mock.calls.length).toBeGreaterThan(antes));
     expect(rolou.mock.contexts.at(-1)).toBe(screen.getByTestId("confirmacao"));
   });

@@ -1,21 +1,3 @@
-/**
- * #4340 (segunda metade) — O TURNO NO NÚMERO NOVO ENCONTRA O ROTEADOR.
- *
- * O defeito fechado aqui não é de tela nem de auditoria: é o turno. Com o
- * roteador preso no número antigo, a mensagem que chega no número NOVO é
- * resolvida por `resolveTurnAgent` com `router === null` — cai no agente
- * principal, sem decisão de intenção. Este teste costura as duas metades:
- *
- *   1. o operador move o roteador com a ação da tela (`moverRoteadorParaNumero`
- *      — a mesma função que o PATCH chama);
- *   2. o `loadActiveRouter` DE VERDADE (o SQL de produção) roda contra o banco
- *      com o estado que a mudança deixou;
- *   3. o `resolveTurnAgent` DE VERDADE resolve o turno da sessão nova.
- *
- * Antes da mudança, o mesmo turno na sessão nova devolve `no_router` (controle
- * negativo: prova que o teste consegue reprovar). Depois, devolve `classified`
- * com o `routerId` e o agente da intenção.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { moverRoteadorParaNumero } from "@/lib/ai/agents/mover-roteador-de-numero";

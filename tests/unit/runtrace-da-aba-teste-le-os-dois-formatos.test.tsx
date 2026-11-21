@@ -5,32 +5,6 @@ import { RunTrace } from "@/app/app/ai/agents/[id]/_components/RunTrace";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 
-/**
- * O TRACE DA ABA TESTE MOSTRA O NOME REAL DA AÇÃO PROPOSTA E OS ARGUMENTOS.
- *
- * ## O defeito que este arquivo vigia (#2550)
- *
- * O `RunTrace` conhece DOIS formatos de tool_call:
- *
- *   · a prévia do endpoint `:test` (aba Teste) entrega `{ tool, arguments }` —
- *     `lib/agent-engine/agent/preview.ts` e `TestPanel.tsx:294`;
- *   · `{ tool_name, args }` é o formato que o componente sempre leu, herdado do
- *     runtime da S-13.08 e hoje sem escritor vivo.
- *
- * O componente só conhecia o segundo: na aba Teste cada passo saía
- * `#1 (sem nome)` e, ao abrir, `Args: —`, enquanto a lista "Ações propostas"
- * logo abaixo mostrava `save_lead_note` — a mesma resposta da API desenhada
- * certa num lugar e errada no outro.
- *
- * ## O que a régua mede — e o que ela NÃO mede
- *
- * Aqui se RENDERIZA o trace com cada um dos dois formatos e se exige: nome
- * visível, `(sem nome)` ausente e os argumentos em JSON no bloco Args. O
- * segundo caso é regressão — o formato que o componente já lia continua igual.
- *
- * **NÃO MEDIDO aqui:** a rota de teste nem o serializador do runtime. Nada foi
- * normalizado em quem grava: o conserto mínimo de #2550 vive no componente.
- */
 const PROPOSTA_PREVIA = {
   tool: "save_lead_note",
   arguments: { headline: "Prefere ligação à tarde", body: "Ligar depois das 14h" },

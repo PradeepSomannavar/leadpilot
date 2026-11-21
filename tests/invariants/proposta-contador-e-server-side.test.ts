@@ -2,23 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-/**
- * `crm_proposal_counters` (migration 0466, D9) É SERVER-SIDE ONLY — E ISSO SE MEDE.
- *
- * Achado do CI (`tests/invariants/rls-completude-varredura.test.ts`): a tabela
- * não estava nem em `TABLES` (rls-isolation.test.ts) nem em `PROVA_PROPRIA`.
- *
- * Por que ela NÃO entra em `TABLES`: aquele teste pergunta "o usuário da org A
- * vê ZERO linhas da org B" — pressupõe que `authenticated` ALCANÇA a tabela e
- * é filtrado por policy. Aqui `authenticated` não alcança coisa nenhuma: RLS
- * ligada, ZERO policies, `revoke all ... from anon, authenticated` (baseline,
- * bloco da migration 0466). Rodar o molde de lá devolveria `permission
- * denied` em vez de `0`, e a "correção" natural seria criar uma policy — ou
- * seja, passar a servir pelo PostgREST o contador que decide a numeração
- * jurídica da proposta (D9: reemitir um número já é o incidente que esta
- * tabela existe para impedir).
- */
-
 const TABELA = "crm_proposal_counters";
 
 function erroSob(papel: string, comando: string): string | null {

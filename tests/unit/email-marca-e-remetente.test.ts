@@ -1,12 +1,3 @@
-/**
- * O E-MAIL SAI COM A MARCA DE QUEM HOSPEDA — remetente e corpo.
- *
- * Nenhum dos três templates de e-mail deste produto tinha teste (medido antes
- * desta fase: `grep` por `resend|invite|email-delivery` nos arquivos de teste só
- * achava a própria allowlist da catraca de marca). O resultado foi que 100% dos
- * e-mails de LGPD de todo clone diziam ter sido processados pelo DeskcommCRM, e
- * ninguém foi avisado por gate nenhum.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
@@ -63,10 +54,6 @@ describe("convite de time", () => {
   });
 
   it("o logo de quem convidou vai no topo, com dimensão em ATRIBUTO", () => {
-    // POR QUE: `MarcaDeSaida.logoUrl` era resolvido, entregue a este template e
-    // renderizado por ninguém — meia marca no e-mail que a pessoa abre ANTES de
-    // ter visto qualquer tela. A dimensão vai também no atributo porque Outlook
-    // desktop descarta `height` de style e desenharia a arte no tamanho original.
     const { html } = buildInviteEmail({
       inviterName: "Ana",
       orgName: "Clínica Bem Viver",
@@ -84,9 +71,6 @@ describe("convite de time", () => {
   });
 
   it("sem logo configurado o corpo não tem `<img>` nenhum", () => {
-    // Guarda de vacuidade do caso acima e defeito real evitado: um `<img>` com
-    // `src` vazio faz o cliente de e-mail desenhar o ícone de imagem quebrada no
-    // topo — pior que ausência, e é o estado de fábrica de toda instalação.
     expect(convite().html).not.toContain("<img");
   });
 
@@ -178,11 +162,6 @@ describe("remetente", () => {
   });
 
   it("ENDEREÇO com caractere de cabeçalho é recusado — ele virou entrada de tela na 0341", async () => {
-    // Enquanto o endereço vinha só do `.env`, mexer nele exigia SSH: quem podia
-    // já tinha o servidor. Desde a 0341 ele vem de um campo do painel, e um
-    // `\r\n` aqui emenda um cabeçalho novo no `From:` — um `Bcc:` para terceiro,
-    // por exemplo. RECUSA em vez de limpar: endereço com caractere de cabeçalho
-    // não é endereço a consertar, é endereço a não usar.
     const { fromAddress } = await import("@/lib/email/resend");
 
     expect(fromAddress("ok@x.com\r\nBcc: vitima@y.com")).toBeNull();
@@ -194,9 +173,6 @@ describe("remetente", () => {
   });
 
   it("chave configurada mas remetente vazio = NÃO CONFIGURADO, não envio quebrado", async () => {
-    // É a decisão que joga o fluxo no caminho bom que já existe: `pending_review`
-    // no worker de LGPD e o link de aceite na tela do convite. Antes, o domínio
-    // herdado fazia a Resend recusar e o operador caçava rede e contêiner.
     process.env.RESEND_API_KEY = "re_chave_valida_de_teste";
     process.env.RESEND_FROM_EMAIL = "";
     const { sendEmail, isEmailConfigured } = await import("@/lib/email/resend");
@@ -255,17 +231,6 @@ describe("remetente", () => {
   });
 });
 
-/**
- * O MESMO CONTRATO DE REMETENTE, DO OUTRO LADO — o transporte SMTP.
- *
- * Os casos da Resend acima NÃO foram substituídos, e isso é o ponto: os dois
- * caminhos convivem (decisão do dono do produto sobre o PR #714), então cada um
- * precisa do seu próprio guarda. A regra que os dois compartilham é a mesma que
- * este arquivo já defendia: sem remetente configurado não existe e-mail, e
- * NUNCA se inventa um domínio do produto.
- *
- * Crédito: @betoarts (PR #714).
- */
 describe("remetente — SMTP", () => {
   const config = {
     host: "smtp.revenda.com.br",
@@ -307,28 +272,7 @@ describe("remetente — SMTP", () => {
   });
 });
 
-/**
- * O ROTEADOR: SMTP QUANDO HÁ SMTP, RESEND QUANDO NÃO HÁ.
- *
- * Este é o caso que segura a decisão do dono do produto sobre o PR #714 — "os
- * dois caminhos convivem; quem tem Resend não mexe em nada". Sem ele, alguém
- * simplifica `lib/email/roteador.ts` para chamar só o SMTP, o `typecheck` passa,
- * o `lint` passa, os dois casos de remetente acima passam (eles testam os
- * transportes, não a escolha entre eles) — e toda instalação que hoje entrega
- * pela Resend para de mandar convite, em silêncio, na atualização seguinte.
- *
- * O que ele NÃO afirma: que há queda de um transporte para o outro quando o
- * envio FALHA. Não há, e é de propósito (o porquê está no cabeçalho do
- * roteador): a escolha é por configuração, para o mesmo convite não sair duas
- * vezes e para o erro do SMTP do operador não ficar escondido atrás de um
- * sucesso emprestado.
- */
 describe("roteador de e-mail", () => {
-  // Tipadas pelo CONTRATO (`SmtpConfig`), não pela forma que a fixture tem hoje:
-  // com `typeof BASE`, o `source: "none"` da primeira fixture virava o tipo do
-  // parâmetro e a segunda (`"environment"`) deixava de caber — `pnpm typecheck`
-  // reprovava em TS2345 nas duas chamadas. Amarrar ao tipo do módulo também faz
-  // o teste reprovar no dia em que a fixture divergir do contrato.
   const BASE: SmtpConfig = {
     host: "",
     port: 587,
@@ -346,11 +290,6 @@ describe("roteador de e-mail", () => {
     source: "environment",
   };
 
-  /**
-   * `importActual` no módulo de SMTP de propósito: só o ENVIO é substituído, e
-   * `isSmtpConfigured` continua sendo o do produto. Mockar a regra de
-   * "configurado" faria o teste medir o próprio mock.
-   */
   async function rotear(config: SmtpConfig) {
     vi.resetModules();
     const porSmtp = vi.fn(async () => ({ ok: true, id: "id-smtp" }));
@@ -396,9 +335,6 @@ describe("roteador de e-mail", () => {
   });
 
   it("host sem remetente não é SMTP configurado — e cai na Resend, não no vazio", async () => {
-    // Meia configuração é o estado real de quem preencheu a tela pela metade.
-    // Tratá-la como "tem SMTP" mandaria o envio para um transporte que devolve
-    // `not_configured` enquanto a Resend do operador estava lá, funcionando.
     const { transporte, pelaResend } = await rotear({ ...COM_SMTP, fromEmail: "" });
 
     expect(transporte).toBe("resend");
@@ -410,9 +346,6 @@ describe("roteador de e-mail", () => {
     from: process.env.RESEND_FROM_EMAIL,
   };
   afterEach(() => {
-    // Sem isto, o último caso deixaria `RESEND_*` em branco para quem rodar no
-    // mesmo worker depois — teste que suja o ambiente do vizinho vira "falha
-    // que só acontece na suíte inteira".
     for (const [chave, valor] of [
       ["RESEND_API_KEY", ORIGINAIS_DA_RESEND.key],
       ["RESEND_FROM_EMAIL", ORIGINAIS_DA_RESEND.from],
@@ -424,9 +357,6 @@ describe("roteador de e-mail", () => {
   });
 
   it("sem NENHUM dos dois, o desfecho continua sendo not_configured", async () => {
-    // É o contrato de que dependem o `pending_review` do worker de LGPD e o
-    // link de aceite na tela do convite. O roteador não pode transformá-lo em
-    // outra coisa.
     vi.resetModules();
     vi.doMock("@/lib/email/config", () => ({ getSmtpConfig: async () => BASE }));
     process.env.RESEND_API_KEY = "";

@@ -7,24 +7,6 @@ import { ApiError } from "@/lib/api/types";
 import { getConversationHandler } from "@/app/api/v1/conversations/_handler";
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 
-/**
- * ESCONDER DO INBOX (spec 21, etapa 7 — critérios 1, 2 e 3).
- *
- * Conversa de pessoal não aparece na lista, na busca (nome, telefone E prévia)
- * nem nas contagens. O link direto dá 404 e o histórico recusa junto — a
- * conversa some de tudo, com o histórico inteiro no banco para a volta.
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Tirar o `.not("contact_id", ...)` da lista mas manter o da busca: a busca
- *   por prévia acha a conversa escondida (critério 2 acusa pelo `.not`).
- * - Tirar o `.eq("is_personal", false)` da subconsulta de contatos: busca por
- *   nome/telefone volta a achar pessoal.
- * - Manter somando no counts: o badge diverge da lista (critério 3).
- * - Tirar o 404 do `getConversationHandler`: o caso "link direto dá 404" cai.
- * Linha para reverter: `app/api/v1/conversations/_handler.ts`,
- * `app/api/v1/conversations/counts/route.ts`, `app/api/v1/messages/_handler.ts`.
- */
-
 const RAIZ = process.cwd();
 const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
 const semComentarios = (src: string) =>
@@ -81,9 +63,6 @@ describe("link direto e histórico recusam (defesa em profundidade)", () => {
     };
     return { from: () => ({ select: () => q }) } as never;
   }
-  // O histórico lê em DUAS consultas planas (sem embed, sem `maybeSingle` —
-  // o dublê do invariante de paginação traduz a cadeia em SQL literal):
-  // conversa → `contact_id`, contato → `is_personal`.
   function bancoHistorico(pessoal: boolean) {
     const q: EloLeitura & {
       then(ok: (v: { data: unknown[]; error: null }) => unknown): unknown;

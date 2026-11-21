@@ -1,9 +1,3 @@
-/**
- * O defeito: duplicar um mcp_agent pela lista devolvia um agente em branco —
- * a cópia rasa levava só a linha de `ai_agents`, e tudo que define o agente
- * (prompt, ferramentas, credencial, canal, handoff, budgets, follow-up) mora em
- * `ai_agent_versions`.
- */
 import { describe, it, expect, vi } from "vitest";
 
 import { duplicateAgentWithVersion } from "./duplicate";
@@ -63,12 +57,6 @@ const VERSAO_PUBLICADA = {
   created_by: "someone",
 };
 
-/**
- * Fake mínimo do supabase-js: guarda os inserts para inspeção e IMITA o índice
- * `ai_agents_name_unique`. Sem isso o teste de duplicar duas vezes passaria no
- * fake e bateria no banco de verdade: a colisão é do par (organização, nome), e
- * é ele que este fake recusa com o 23505 que o banco devolve.
- */
 function makeDb(opts: {
   agent: unknown;
   draft?: unknown;
@@ -130,9 +118,6 @@ function makeDb(opts: {
       // A consulta de nomes é a única que NÃO termina em `single`/`maybeSingle`.
       then: (resolve: (v: unknown) => unknown) =>
         resolve({
-          // Sem o filtro de organização, a leitura devolve os nomes de TODAS —
-          // como o service role faria. É o que torna o caso "outra organização"
-          // capaz de reprovar a consulta que esquece o `.eq`.
           data: soNomes
             ? (state.organization_id === undefined
                 ? Object.values(nomes).flat()
@@ -167,9 +152,6 @@ describe("duplicateAgentWithVersion", () => {
     expect(versao!.row.tool_ids).toEqual(VERSAO_PUBLICADA.tool_ids);
     expect(versao!.row.handoff_keywords).toEqual(VERSAO_PUBLICADA.handoff_keywords);
     expect(versao!.row.cases_enabled).toBe(true);
-    // Flags por-agente que a tela edita: o teste de drift vigia o SELECT, mas
-    // quem escreve a linha nova é `versionPayloadFrom`. Coluna presente no SELECT
-    // e ausente do INSERT faz a cópia nascer com o default — o toggle "some".
     expect(versao!.row.split_messages).toBe(true);
     expect(versao!.row.split_max_chars).toBe(240);
     expect(versao!.row.followup).toEqual(VERSAO_PUBLICADA.followup);
@@ -234,9 +216,6 @@ describe("duplicateAgentWithVersion", () => {
 
     expect(res.ok).toBe(true);
 
-    // Antes (#1357): `kind: "rag_bot"` e NENHUMA linha em `ai_agent_versions` —
-    // um clone que os dois runtimes resolvem por `published_version_id` não
-    // enxergam. Duplicar clonava um mudo.
     const agente = inserts.find((i) => i.table === "ai_agents")!;
     expect(agente.row.kind).toBe("mcp_agent");
 
@@ -322,13 +301,6 @@ describe("duplicar com a assinatura do ChatGPT na origem (#2458)", () => {
   });
 });
 
-/**
- * Duplicar o MESMO agente duas vezes (#3978). O nome da cópia era literalmente
- * `${name} (cópia)`: a segunda tentativa gravava o mesmo nome da primeira,
- * batia em `ai_agents_name_unique` e a rota devolvia 500. Aqui o índice é
- * simulado (não há banco de pé no teste) — a segunda duplicação devolve
- * `agent_insert_failed` mesmo código 23505 do banco → 500 na rota.
- */
 describe("duplicar o mesmo agente mais de uma vez (#3978)", () => {
   const pedido = { orgId: ORG, agentId: "agent-1", actorUserId: ACTOR, requireVersion: true };
 

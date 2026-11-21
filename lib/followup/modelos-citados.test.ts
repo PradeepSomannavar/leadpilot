@@ -1,8 +1,3 @@
-/**
- * Seguimento do #3056 — o publish confere que o modelo de mensagem de cada passo
- * EXISTE nesta organização. Antes, um fluxo importado de outra conta (ou com o
- * modelo apagado) publicava e o motor lançava a cada envio (`followup-turn.ts`).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 

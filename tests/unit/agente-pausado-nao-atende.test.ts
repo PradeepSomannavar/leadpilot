@@ -1,35 +1,3 @@
-/**
- * PAUSAR TEM QUE CALAR — inclusive pelo caminho legado.
- *
- * ─── O defeito, medido em produção (VPS `crm.deskcomm.com.br`, 2026-08-28) ───
- *
- * O dono pausa um agente na tela. A tela passa a mostrar **Rascunho**. E ele
- * volta a responder no WhatsApp. A cadeia tem quatro elos, todos na fonte:
- *
- *   1. `pauseAgentAction` (app/app/ai/agents/_actions.ts) limpava
- *      `published_version_id` mas só desligava `is_active` quando
- *      `kind !== "mcp_agent"` — e `mcp_agent` é o que o onboarding cria
- *      (`createDefaultAgent.ts`, `kind: "mcp_agent"`, `is_active: true`).
- *      A rota REST `/api/v1/ai/agents/:id/pause` não escrevia `is_active`
- *      para kind NENHUM.
- *   2. `deriveAgentStatus` ignora `is_active` para `mcp_agent` — e está certo:
- *      quem decide "no ar" para o engine é `published_version_id`. Só que a
- *      coluna continua ligada embaixo, sem nada na tela apontando para ela.
- *   3. `workers/ai-response-worker.ts` escolhe o agente por `.eq("is_active",
- *      true)`, sem `archived_at`, sem `published_version_id` e sem `kind`.
- *   4. A trava que segura esse worker (`skip("engine_owns_reply")`) é
- *      ORG-WIDE: ela só age se existir ALGUM agente publicado na organização.
- *
- * Logo: **pausar o último agente publicado desarma a trava do elo 4 e entrega
- * o atendimento ao elo 3, que ainda enxerga o agente pausado pelo elo 1.**
- * Ele responde com o `system_prompt` da tabela `ai_agents` (o do cadastro, não
- * o da versão publicada), sem as ferramentas, os funis nem os guardrails que a
- * versão carregava.
- *
- * Este arquivo prende o COMPORTAMENTO nas duas pontas — o que o dono pausou
- * fica calado, e o que ele nunca pausou continua atendendo. Só a primeira
- * metade seria satisfeita por um worker que não responde nunca.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const envMock: Record<string, string> = {
@@ -115,16 +83,6 @@ function makeAdminStub(agente: AgenteNoBanco) {
               }
             : null;
 
-    /**
-     * O dublê precisa DIZER em que mundo está. O worker faz DUAS perguntas à
-     * mesma tabela: "quem é o agente?" e "esta org tem algum publicado?". Um
-     * Proxy que devolve a mesma linha às duas faria o worker ceder sempre
-     * (`engine_owns_reply`) e o teste ficaria verde medindo o skip errado.
-     *
-     * A discriminação é o filtro `.not("published_version_id", "is", null)` —
-     * e a resposta dela vem do MESMO estado do agente, que é o que torna o
-     * dublê fiel: um agente pausado não é publicado para nenhuma das duas.
-     */
     let consultaDePublicado = false;
     let filtraNaoArquivado = false;
     let filtraAtivo = false;
@@ -172,12 +130,6 @@ function makeAdminStub(agente: AgenteNoBanco) {
         }).then(resolve),
     };
 
-    /**
-     * O que o SELECT de agentes devolve, HONRANDO os filtros que o worker
-     * pediu. Sem isto o dublê entregaria a linha mesmo quando o worker filtrou
-     * corretamente, e os dois casos de controle (`rag_bot` desativado,
-     * arquivado) passariam pelo motivo errado — provando o dublê, não o código.
-     */
     function linhasDeAgente(): Array<Record<string, unknown>> {
       if (single === null) return [];
       if (filtraAtivo && agente.is_active !== true) return [];

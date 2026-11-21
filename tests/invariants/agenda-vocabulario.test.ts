@@ -4,36 +4,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * O VOCABULÁRIO DA AGENDA É O MESMO NO BANCO E NO TYPESCRIPT.
- *
- * ═══ Por que este arquivo existe, se já há um invariante para isso ═══
- *
- * `tests/invariants/vocabulario-banco-x-typescript.test.ts` faz exatamente esta
- * medição, para uma lista de pares {tabela, coluna, arquivo, símbolo}. O lugar
- * natural das dez colunas da agenda é lá dentro.
- *
- * Mas `tests/invariants/**` é congelado por `loop/hooks/freeze-invariants.sh`:
- * arquivo NOVO (`A`) passa, MODIFICADO (`M`) é bloqueado, e o escape é uma
- * variável de ambiente. Nos dois precedentes do repo em que ela foi usada, quem
- * commitou foi o dono do produto. Um implementador decidir sozinho desarmar o
- * guarda que existe para impedir que asserções sejam afrouxadas em silêncio é
- * exatamente o movimento que o congelamento previne — mesmo quando a intenção é
- * fortalecer, porque "eu só fortaleci" é o que diria quem afrouxou.
- *
- * Então o caminho é o do contra-precedente já usado nesta base (INBOX-004, dos
- * canais oficiais): a MESMA asserção, num arquivo novo, com o pedido do lugar
- * definitivo registrado. Quando houver autorização, estes dez pares migram para
- * a lista canônica e este arquivo morre — e ele deve morrer, porque duas listas
- * medindo a mesma coisa é a terceira lista da qual o outro invariante avisa.
- *
- * ═══ A guarda contra o instrumento quebrado ═══
- *
- * Um teste que compara duas listas vazias passa. Os dois lados são checados por
- * vacuidade ANTES da comparação: o SQL tem de devolver CHECK para todas as
- * colunas, e o TypeScript tem de render pelo menos dois valores por símbolo.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -53,14 +23,6 @@ function sql(query: string): string {
 const TIPOS = join(process.cwd(), "lib", "agenda", "tipos.ts");
 const FONTE = readFileSync(TIPOS, "utf8");
 
-/**
- * Extrai `export const X = ["a", "b"] as const;` do TypeScript.
- *
- * Aponta para o CONST e nunca para o `type` derivado: o corpo de
- * `type T = (typeof X)[number];` não tem literal nenhum, e um extrator que
- * casasse o `type` primeiro devolveria lista vazia — verde por ausência, que é
- * o modo de falha que o outro invariante documenta ter pago.
- */
 function valoresDoTypeScript(simbolo: string): string[] {
   const m = new RegExp(`export const ${simbolo}\\s*=\\s*\\[([^\\]]*)\\]\\s*as const`, "m").exec(FONTE);
   if (!m || m[1] === undefined) {
@@ -72,13 +34,6 @@ function valoresDoTypeScript(simbolo: string): string[] {
   return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1] as string);
 }
 
-/**
- * Extrai os valores de um CHECK de conjunto, direto do catálogo.
- *
- * Lê `pg_get_constraintdef`, e não o texto da migration: o que vale é o que
- * está NO BANCO depois de aplicar o baseline inteiro. Um teste que lesse o
- * arquivo .sql seria a terceira lista.
- */
 function valoresDoBanco(tabela: string, coluna: string): string[] {
   const def = sql(`
     select pg_get_constraintdef(c.oid)
@@ -110,20 +65,11 @@ function valoresDoBanco(tabela: string, coluna: string): string[] {
     throw new Error(`INSTRUMENTO: ${tabela}.${coluna} não tem CHECK de conjunto no banco.`);
   }
   if (linhas.length > 1) {
-    // O extrator se recusa a escolher, e é deliberado: duas constraints de
-    // conjunto na mesma coluna significam que a regra de negócio foi misturada
-    // com o vocabulário, e adivinhar qual é qual é como o gate passa a mentir.
     throw new Error(
       `INSTRUMENTO: ${tabela}.${coluna} tem ${linhas.length} CHECKs de conjunto. ` +
         `Deixe UM só de vocabulário e ponha a regra de negócio numa constraint separada.`,
     );
   }
-  // Duas formas, porque o Postgres RENDERIZA diferente conforme o tamanho:
-  // com 2+ valores vira `= ANY (ARRAY['a'::text, 'b'::text])`; com UM valor só
-  // vira `= 'a'::text`, sem ARRAY nenhum. Um extrator que só conhecesse a
-  // primeira forma diria "esta coluna não tem CHECK" sobre uma coluna que TEM
-  // — acusando o código por defeito do instrumento, que é o modo de falha que
-  // o invariante canônico documenta ter pago uma vez.
   return [...(linhas[0] as string).matchAll(/'([^']+)'::text/g)].map((x) => x[1] as string);
 }
 
@@ -161,10 +107,6 @@ describe("agenda — o vocabulário do banco e o do TypeScript são o mesmo", ()
 
 describe("agenda — a conexão fala a MESMA língua da integração que já existia", () => {
   it("calendar_connections.status tem exatamente o vocabulário de tenant_integrations.status", () => {
-    // A promessa escrita na migration 0176 é "mesma pergunta, mesma palavra".
-    // Sem esta asserção, a primeira pessoa a acrescentar um estado num dos dois
-    // lados cria a divergência que a decisão existia para evitar — e nada
-    // acusa, porque cada tabela sozinha continua coerente com o seu TypeScript.
     const daAgenda = valoresDoBanco("calendar_connections", "status");
     const daIntegracao = valoresDoBanco("tenant_integrations", "status");
 

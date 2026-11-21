@@ -1,19 +1,3 @@
-/**
- * GUARDA de `escolherDiaDesenhado` na virada do mês — sem servidor, sem banco.
- *
- * `cliente-pela-agenda` e `agenda-google-meet` reprovaram no run 36292363538
- * (27/09/2026 ~04h UTC) com "nenhum dia da semana desenhada (2026-10-04 …
- * 2026-10-10) está disponível no painel". O trace mostrou a causa: depois do
- * clique em `mes-seguinte` o painel pinta outubro com os horários de SETEMBRO
- * por baixo, e a janela de setembro traz o dia 1º. A espera antiga ("algum dia
- * disponível") passava nesse quadro e a varredura lia só o dia 1º.
- *
- * Esta página imita exatamente os dois estados do produto (`mes` do painel,
- * que troca no clique; `mesDoPainel` do `_client`, que troca depois e dispara a
- * consulta), com o relógio fixo no instante da falha. Com a espera antiga o
- * caso reprova com a mesma mensagem do CI; esperando um dia da SEMANA DESENHADA
- * acender, escolhe um deles.
- */
 import { test, expect } from "./helpers/test";
 
 import { escolherDiaDesenhado } from "./helpers/agenda-semana-integra";

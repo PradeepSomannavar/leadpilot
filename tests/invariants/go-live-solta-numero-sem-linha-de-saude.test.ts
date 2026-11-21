@@ -3,17 +3,6 @@ import pg from "pg";
 
 import { channelHealthTick } from "@/lib/agent-engine/health/circuit";
 
-/**
- * A transição da 0793 alcança também o número SEM linha de saúde.
- *
- * A linha de `channel_session_health` só nasce no primeiro aviso de conexão
- * (`gravarEpisodio`, em `lib/channels/health.ts`). Sem ela o número não está
- * travado — mas, no primeiro aviso depois da atualização, a linha nasce com
- * `health_released_at` nulo e o tick a trava como "número novo". Como a
- * transição roda uma vez só, um número que opera há meses ficaria com os
- * retornos parados até alguém liberar na Central — o que a opção A do doc 109
- * escolheu evitar.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

@@ -1,19 +1,3 @@
-/**
- * #2729 — num GRUPO, a IA tem de saber QUEM escreveu cada mensagem.
- *
- * Três pessoas falam na mesma conversa (a empresa, o cliente e a dona). O dado
- * já é gravado desde a entrada dos grupos (`messages.metadata.group_sender`), mas
- * não chegava ao prompt: o turno lia todas as falas como "o cliente".
- *
- * Este arquivo vigia a RENDERIZAÇÃO — o que o modelo lê, e não a consulta que
- * busca o dado (essa é medida contra o banco em
- * `tests/invariants/historico-do-grupo-no-atendimento.test.ts`). Os dois lados
- * precisam existir: buscar e não renderizar é o mesmo que não buscar.
- *
- * Todos os casos têm CONTROLE 1:1 ao lado: numa conversa individual nada muda —
- * sem `sender` no histórico, sem `remetente` na mensagem atual. Um teste que só
- * olhasse o grupo passaria com um prompt que rotula todo mundo como participante.
- */
 import { describe, expect, it } from "vitest";
 
 import { buildOpeningMessage } from "@/lib/agent-engine/agent/abertura/ritual";

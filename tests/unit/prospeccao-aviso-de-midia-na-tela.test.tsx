@@ -3,14 +3,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-/**
- * O AVISO DA MÍDIA NA TELA DA CAMPANHA (#4581, decisão do dono em 15/11, doc 358 › 2A).
- *
- * O mesmo arquivo indo para muitos números frios aumenta o risco de bloqueio do
- * WhatsApp. Quem configurou a mídia precisa ler isso na campanha, em palavras de
- * leigo, junto do teto que o envio aplica — e quem não configurou não lê nada.
- */
-
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));

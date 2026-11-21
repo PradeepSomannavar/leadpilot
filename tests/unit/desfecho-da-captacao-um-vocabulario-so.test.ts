@@ -1,49 +1,3 @@
-/**
- * O DESFECHO DA CAPTAÇÃO TEM UM VOCABULÁRIO SÓ — banco, módulo e tela.
- *
- * ─── A classe de defeito, medida no #2316 ──────────────────────────────────
- *
- * O desfecho `atualizado` nasceu no TypeScript e não no banco: o CHECK de
- * `webhook_lead_captures.outcome` (migration 0174) só aceitava
- * `criado`/`duplicado`/`recusado`, `registrarCaptacao` promete NUNCA LANÇAR, e
- * o resultado foi uma PONTE — um `23514` regravava a linha como `duplicado`
- * para ela não sumir da tela "Leads recebidos", e a tela mostrava um desfecho
- * que não era o que aconteceu. Nada acusava enquanto o PR não passava por um
- * banco de verdade.
- *
- * Três listas do MESMO fato não podem divergir, e é isso que esta cerca cobra:
- *
- *   1. o CHECK da coluna, como o banco o instala (a ÚLTIMA definição EM
- *      `supabase/baseline.sql` — o arquivo é dump + apêndice, e quem vale é o
- *      último, doutrina 10 do CLAUDE.md);
- *   2. `DESFECHOS_DA_CAPTACAO` (`lib/schemas/lead-captures.ts`), que valida o
- *      filtro da tela e é o que o `GET /lead-captures` aceita;
- *   3. o tipo `DesfechoDaCaptacao` (`lib/webhooks/captacao.ts`), que é o que a
- *      rota grava.
- *
- * A divergência que reaparecer aqui é a mesma do #2316 pela porta dos fundos:
- * um valor que a rota grava e o banco recusa. É por isso que a cerca existe, e
- * não porque texto em markdown compila.
- *
- * ─── A âncora é a TABELA, não o arquivo (#3826) ────────────────────────────
- *
- * A primeira versão procurava a ÚLTIMA grafia do CHECK no `baseline.sql`
- * INTEIRO (`lastIndexOf("check (outcome in (")`). Passou a ler o CHECK de OUTRA
- * tabela no minuto em que um apêndice no fim do arquivo declarou uma coluna
- * `outcome` com lista por `in` (#3823, `ai_router_decisions`), e reprovou um PR
- * que não mexe na captação. Definição de coluna de outra tabela nunca disse
- * nada sobre esta, então toda busca daqui tem âncora: o bloco `create table …
- * public.webhook_lead_captures (` para a forma inline e o `alter table
- * public.webhook_lead_captures … add constraint
- * webhook_lead_captures_outcome_check` para a forma explícita.
- *
- * Entre as duas quem decide continua sendo a POSIÇÃO no arquivo (a última
- * vence), porque o baseline é aplicado inteiro, em ordem.
- *
- * O `describe` do fim prova que a âncora segura: ele lê baselines SINTÉTICOS
- * num temporário — o que OUTRA tabela escreva sobre `outcome`, em qualquer das
- * duas grafias, e o que a prosa dos apêndices CITE, não muda o que a cerca lê.
- */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,15 +16,6 @@ const CRIA_A_TABELA =
 const ADICIONA_A_CONSTRAINT =
   /alter\s+table\s+(?:if\s+exists\s+)?public\.webhook_lead_captures\s+add\s+constraint\s+webhook_lead_captures_outcome_check/gi;
 
-/**
- * O baseline sem as linhas de COMENTÁRIO (`-- …`).
- *
- * O arquivo é dump + apêndice, e os apêndices vêm com manifest em prosa que CITA
- * SQL — inclusive nome de constraint e lista de valores. Citação em prosa não é
- * definição, e uma delas no fim do arquivo voltaria a mentir sobre o vocabulário
- * vigente. Corta só a linha que COMEÇA com `--` (nunca um `--` no meio da
- * linha, que pode estar dentro de um literal).
- */
 function semProsa(sql: string): string {
   return sql.replace(/^[ \t]*--.*$/gm, "");
 }
@@ -82,19 +27,6 @@ function ultimoIndice(texto: string, padrao: RegExp): number {
   return achado;
 }
 
-/**
- * A ÚLTIMA definição do CHECK de `webhook_lead_captures.outcome`, ancorada na
- * TABELA.
- *
- * Duas formas escrevem o mesmo CHECK (a tabela nasce com ele inline no dump;
- * migration posterior troca por `alter table … add constraint`), então o que
- * decide é a que aparece DEPOIS no arquivo — e ele é aplicado inteiro, em
- * ordem. Ancorar na primeira responderia sobre uma definição que o banco desfaz
- * (doutrina 10); ancorar no ARQUIVO inteiro responde sobre outra tabela (é o
- * defeito do #3826).
- *
- * @param caminho baseline a ler — os casos com baseline sintético passam o seu
- */
 function valoresDoCheck(caminho = join(RAIZ, "supabase", "baseline.sql")): string[] {
   const baseline = semProsa(readFileSync(caminho, "utf8"));
 
@@ -164,14 +96,6 @@ describe("o vocabulário do desfecho é um só (#2316, migration 0683)", () => {
   });
 });
 
-/**
- * A âncora da leitura (#3826), medida em baseline SINTÉTICO.
- *
- * Estes casos não dependem do `baseline.sql` de verdade nem de PR futuro: um
- * arquivo temporário com esta tabela e um apêndice é tudo o que a leitura vê.
- * Se a cerca voltar a cegar, o defeito aparece aqui primeiro e aponta para a
- * âncora, não para a captação.
- */
 describe("a cerca lê a tabela certa, aconteça o que acontecer no fim do arquivo (#3826)", () => {
   const pasta = mkdtempSync(join(tmpdir(), "cerca-do-desfecho-"));
 
@@ -247,9 +171,6 @@ end $$;
   });
 
   it("prosa de apêndice que CITA a constraint antiga não muda a leitura", () => {
-    // O manifest dos apêndices cita SQL o tempo todo; uma citação que grafasse
-    // a lista antiga (`criado`/`duplicado`, sem `atualizado`) no fim do arquivo
-    // seria lida como definição vigente.
     const prosa = `-- antes desta migration o CHECK era
 --     alter table public.webhook_lead_captures
 --       add constraint webhook_lead_captures_outcome_check

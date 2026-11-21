@@ -14,14 +14,6 @@ import {
   type TurnoMedido,
 } from "@/scripts/lib/avaliacao-parada-apos-envio";
 
-/**
- * O roteiro da avaliação local da parada do laço (docs/runbooks/parada-apos-envio.md)
- * provado SEM rede e sem banco: a identidade de cada execução, a classificação de
- * cada turno contra a trava de produção e o veredito por modelo. A avaliação paga
- * só confia neste relatório porque ele erra para o lado conservador — os casos
- * "perda" e "revisar" abaixo são essa garantia.
- */
-
 const cenario = (id: string) => {
   const c = CENARIOS.find((x) => x.id === id);
   if (c === undefined) throw new Error(id);
@@ -133,9 +125,6 @@ describe("classificarTurno — a trava de produção aplicada ao corpo enviado",
   });
 
   it("caso aberto pelo fail-safe libera a promessa como em produção: o turno é PERDA, não 'segurado'", () => {
-    // S1-casos-on: o próprio send_message com a promessa abre o caso
-    // (guardrail_autofallback), que liga `openedCaseThisTurn` — a trava solta e o
-    // laço para; a nota que viria depois se perde. O caso não aparece no traço.
     const t = classificarTurno(
       turno({
         ferramentas: [envio(true), feito("save_lead_note")],

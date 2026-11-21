@@ -1,10 +1,3 @@
-/**
- * A ficha que o `ai_decide` (#1970) manda ao provedor de LLM é uma LISTA FIXA.
- *
- * O contexto do motor traz as linhas INTEIRAS de `crm_leads` e `contacts`
- * (`select("*")`). O prompt é o que sai da instalação — então é nele, e não
- * numa função intermediária, que se procura o que não pode sair.
- */
 import { describe, expect, it } from "vitest";
 
 import { montarMensagemDaDecisao } from "@/lib/automation/decider";

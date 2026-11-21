@@ -3,30 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { midpoint } from "@/lib/kanban/fractional-indexing";
 
-/**
- * 0209 — mover N cards de uma vez dá N posições DISTINTAS.
- *
- * O defeito que a migration fecha não é de schema, é de aritmética: o handler
- * escrevia UM `position_in_stage` escalar em N linhas, e `position_in_stage` é
- * fractional indexing (`numeric`, nunca `int`). Duas linhas com o mesmo número
- * fazem o `midpoint(prev, next)` do arrasto seguinte devolver NaN — e a ordem
- * entre elas passa a ser o que o plano de execução decidir naquele refetch.
- *
- * Por isso o teste é de COMPORTAMENTO e não de presença: chama a função no
- * Postgres real (baseline.sql já aplicado por scripts/test-db.sh) e mede as
- * posições que saíram. Um teste que só checasse "a função existe" ficaria verde
- * com um corpo que grava o mesmo número em todas as linhas — que é exatamente o
- * estado anterior.
- *
- * As três propriedades que o quadro precisa, e que estão medidas abaixo:
- *   1. nenhuma posição colide (o `distinct` conta o mesmo que o total);
- *   2. a ORDEM relativa em que os cards estavam sobrevive à movida;
- *   3. o lote pousa no TOPO da etapa de destino — ACIMA de quem já estava, sem
- *      reescrever a posição de ninguém (issue #3461: o card que entra na coluna
- *      nasce no topo; até a 9058 o lote encostava abaixo do último, e era por
- *      isso que a conversa transferida do Inbox aparecia no fim).
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -52,15 +28,6 @@ const ORIGEM_A = "0209aaaa-4444-4000-8000-00000000000a";
 const ORIGEM_B = "0209aaaa-4444-4000-8000-00000000000b";
 const DESTINO = "0209aaaa-4444-4000-8000-00000000000d";
 
-/**
- * Os seis cards do lote.
- *
- * A ordem VISÍVEL deles (etapa, depois posição) é de propósito diferente da
- * ordem dos ids: `2, 5, 1, 6, 3, 4`. Com fixture em que as duas coincidem, um
- * corpo que dá a MESMA posição a todos passa no caso de ordenação por sorte —
- * o desempate por `id` do `order by` da leitura reproduz a ordem esperada sem
- * que a função tenha preservado nada.
- */
 const LOTE = [
   { id: "0209aaaa-5555-4000-8000-000000000001", stage: ORIGEM_A, pos: 3000 },
   { id: "0209aaaa-5555-4000-8000-000000000002", stage: ORIGEM_A, pos: 1000 },
@@ -103,14 +70,6 @@ beforeAll(() => {
   `);
 });
 
-/**
- * Devolve os cards ao estado inicial do quadro.
- *
- * Cada `it` reposiciona o fixture antes de medir: sem isto o segundo caso
- * mediria o resultado de um lote que já tinha sido movido pelo primeiro, e a
- * ordem de execução do vitest (embaralhada por arquivo, mas não dentro dele)
- * viraria parte do contrato.
- */
 function resetarFixture(): void {
   sql(
     [...LOTE, RESIDENTE]
@@ -161,9 +120,6 @@ describe("0209 — mover em lote não empilha os cards na mesma posição", () =
     resetarFixture();
     const noDestino = moverLoteELer();
     const doLote = noDestino.filter((c) => LOTE.some((l) => l.id === c.id));
-    // A função ordena por (stage_id, position_in_stage, id) — a mesma leitura
-    // que o quadro faz. Reproduzimos a expectativa aqui em vez de reusar a
-    // ordem de LOTE, para o teste falhar se a função trocar o critério.
     const esperada = [...LOTE]
       .sort((a, b) => a.stage.localeCompare(b.stage) || a.pos - b.pos || a.id.localeCompare(b.id))
       .map((c) => c.id);

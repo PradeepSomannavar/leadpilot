@@ -1,36 +1,3 @@
-/**
- * O TIPO DO CONTATO NA FICHA E NO PAINEL (issue 3005, fatia 1).
- *
- * ─── O defeito que este arquivo tranca ─────────────────────────────────────
- *
- * Todo contato era tratado como cliente: não havia onde dizer que a conversa é
- * com um fornecedor (operadora, consolidadora, seguradora), e o painel do Inbox
- * mostrava o mesmo cartão para os dois. A fatia 1 desta issue é o TIPO: o
- * seletor na ficha (`EditContactDialog`) e o selo no painel da conversa
- * (`CRMSidePanel`), os dois lendo a coluna `contacts.contact_type` (migration
- * 0763, espelhada no fim do `baseline.sql`).
- *
- * ─── Por que este arquivo roda as TELAS de verdade ─────────────────────────
- *
- * O que interessa é o FIO: o `Select` grava no formulário, o `Salvar` monta o
- * PATCH (via o `apiClient` real, com o `patch` espiado), e o selo do painel lê
- * o campo que a rota de conversas devolve. Um dublê de cada ponta provaria só
- * que os dublês estão ligados.
- *
- * O que cada caso prova:
- *   1. a ficha ABRE com o tipo da coluna ('fornecedor' aparece no gatilho, não
- *      o padrão 'cliente' — é o que distingue "abriu certo" de "sempre cliente");
- *   2. trocar para Fornecedor e salvar manda `contact_type: 'fornecedor'` no
- *      PATCH — o caminho de escrita que o invariante de banco não alcança;
- *   3. cliente salvo continua cliente: o `Select` não inverte o padrão;
- *   4. o painel mostra o selo "Fornecedor" lido da COLUNA;
- *   5. o painel NÃO mostra selo para cliente — o padrão não vira etiqueta de
- *      toda conversa (é o que separa "reflete o tipo" de "carimba todo mundo").
- *
- * A prova de banco (coluna, default, CHECK, índice, e fornecedor SEGUINDO
- * elegível ao envio) mora em `tests/invariants/contato-tipo-coluna.test.ts`,
- * que roda por `pnpm test:db` — invariante de banco não roda por `vitest run`.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -125,9 +92,6 @@ function corpoDoPatch(): Record<string, unknown> {
 }
 
 beforeEach(() => {
-  // Radix Select em jsdom: o gatilho usa captura de ponteiro e o conteúdo rola
-  // até o item — nenhum dos dois existe aqui (mesma preparação de
-  // tests/unit/inbox-filtro-de-tag-nao-desmonta.test.tsx).
   Element.prototype.hasPointerCapture = vi.fn(() => false);
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();

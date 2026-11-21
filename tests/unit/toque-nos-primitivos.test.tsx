@@ -1,27 +1,3 @@
-/**
- * OS PRIMITIVOS QUE O APP INTEIRO USA ATENDEM O DEDO (ADR-0006, fase F4).
- *
- * É uma CATRACA de classe, não prova de geometria: o jsdom não computa CSS. Quem
- * mede o alvo de 44 px de verdade é `tests/e2e/celular-toque-nos-controles.spec.ts`
- * (`elementFromPoint` a 21 px do centro do interruptor, altura dos itens de menu,
- * a aba atingível perto da borda). Este arquivo segura, no `verify`, que a classe
- * que produz esse alvo não sai do primitivo num refactor — e cada primitivo aqui
- * alcança dezenas de telas de uma vez.
- *
- * As contas, para quem for mexer:
- *  - `Switch`: `h-5` com `border-2` dá caixa de padding de 16 px, e é nela que o
- *    `::before` absoluto se ancora. `-inset-3.5` soma 14 px de cada lado: 44 px.
- *    `-inset-3` daria 40. `pointer-coarse:my-3` põe 12 px em cima e embaixo:
- *    passo de 44 px entre interruptores empilhados, e as áreas encostam sem se
- *    sobrepor (sem a margem, numa pilha a cada 28 px, o de baixo ganha o toque).
- *  - itens de menu e de seleção: `py-1.5` em volta de `text-sm` dá 32 px;
- *    `pointer-coarse:min-h-11` leva a 44 só com ponteiro grosso.
- *  - `TabsList`: `h-9` com `overflow-x-auto` (que força `overflow-y` a rolar)
- *    corta a aba de 44 px abaixo de `lg`. `max-lg:h-auto` deixa a fila crescer
- *    com a aba; de `lg` para cima continua `h-9`. Não é `h-auto lg:h-9` porque
- *    quem já passa `h-auto` (Conexões, Inbox, cobrança) perderia o `h-auto` no
- *    computador: o `tailwind-merge` derruba o `h-auto` da base e deixa o `lg:h-9`.
- */
 import { render, screen } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 

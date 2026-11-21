@@ -1,26 +1,3 @@
-/**
- * PONTO MARCADO COMO "DECISÃO RÁPIDA" TEM CHAMADOR DO JEV — e vice-versa.
- *
- * `decisaoRapida` no registro diz que o ponto tem uma pergunta para o Jev; a
- * tela oferece as TAREFAS (`TAREFAS_DO_JEV`, e todo ponto marcado tem uma —
- * `lib/ai/decisao/tarefas.test.ts`). Marcado sem chamador, é tarefa que não
- * controla nada: o dono liga o Jev, paga, e nada muda. Chamador sem marca é o
- * avesso: o Jev decide num ponto que a tela não mostra. Mesmo molde de `pontos-de-ia-completude.test.ts`, lendo o
- * CÓDIGO-FONTE de `lib/ai/decisao/`, onde mora todo chamador do Jev.
- *
- * Escrever `ponto: "x"` numa função que ninguém chama também é botão que não
- * controla nada. Por isso o módulo do chamador precisa ser IMPORTADO por alguém
- * fora de `lib/ai/decisao/` (o worker, a rota), e `decidirNoPonto` chamado de
- * qualquer outra raiz precisa de ponto marcado — senão a premissa "todo
- * chamador mora em lib/ai/decisao" seria só uma frase.
- *
- * A exceção é a chamada SEM ponto: a das tarefas que acompanham uma regra sem
- * IA (`lib/ai/decisao/pedidos.ts`). Ela não tem ponto para marcar, e o tipo de
- * `EntradaDoPonto` obriga cada pergunta dela a ser de uma tarefa do Jev, pelo
- * id — é assim que a tela (que deriva de `TAREFAS_DO_JEV`) a mostra. A cerca a
- * aceita só quando a chamada NÃO tem `ponto` nenhum, lido na árvore do código,
- * e cobra o consumidor fora da pasta como cobra o das outras.
- */
 import { readFileSync } from "node:fs";
 
 import ts from "typescript";
@@ -46,12 +23,6 @@ function chamadores(): Map<string, { arquivo: string; fonte: string }[]> {
   return mapa;
 }
 
-/**
- * Como cada `decidirNoPonto(...)` do arquivo diz o que pergunta: o `ponto`
- * literal, `null` quando a entrada não tem `ponto` (as perguntas são de tarefas
- * sem ponto — o tipo garante), ou `"?"` quando a cerca não enxerga (o ponto
- * numa variável, a entrada inteira numa variável).
- */
 function pontosDasChamadas(fonte: string): Array<string | null> {
   const arvore = ts.createSourceFile("x.ts", fonte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const achadas: Array<string | null> = [];

@@ -2,34 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 
-/**
- * O FILTRO POR MARCADOR DO INBOX PERGUNTA ÀS DUAS CAIXAS ONDE SE MARCA.
- *
- * ## O defeito que fez este arquivo existir (relatado 2026-08-17, PR #1206)
- *
- * O Inbox tem duas caixas de marcador no mesmo painel: a do CONTATO (a mesma da
- * ficha e da campanha) e a da CONVERSA (`ConversationTagsEditor`, onde a IA
- * também escreve por `crm_manage_tags`). O filtro da lista buscava só em
- * `conversations.tags`. Resultado na tela: *"adicionei a tag nele para testar e
- * ele n aparece no filtro"*. Escrever num lugar e procurar em outro não dá erro
- * nenhum — dá lista vazia, que o usuário lê como "o CRM perdeu meu marcador".
- *
- * ## Por que as duas, e não a troca
- *
- * Trocar a fonte pelo contato consertaria o relato e tiraria o filtro de quem
- * marca a conversa: o marcador continuaria editável e deixaria de ser
- * filtrável. O filtro casa `tags` (conversa) OU `tags_do_contato` — o campo
- * calculado da migration 0323, que dispensa lista de ids na URL.
- *
- * ## Por que o caso com caracteres reservados
- *
- * Marcador é texto livre. Dentro de um `or=`, `,` e `)` são gramática do
- * PostgREST, e `{`/`}` desligam o reconhecimento do literal de array. O valor
- * vai entre aspas, e o decodificador abaixo reproduz as duas camadas que o
- * servidor desfaz (`pQuotedValue` do PostgREST, depois o literal de array do
- * Postgres) para provar que o marcador chega inteiro.
- */
-
 /** Registra a cadeia do PostgREST; resolve como lista vazia no `await`. */
 function fakeSupabase() {
   const chamadas: { metodo: string; args: unknown[] }[] = [];
@@ -65,11 +37,6 @@ async function rodar(q: Record<string, unknown>) {
 const selectDe = (chamadas: { metodo: string; args: unknown[] }[]) =>
   String(chamadas.find((c) => c.metodo === "select")?.args[0] ?? "");
 
-/**
- * Desfaz o que o servidor desfaz: separa os termos do `or=` respeitando aspas,
- * tira as aspas do PostgREST (barra escapa o próximo caractere) e depois o
- * literal de array do Postgres de UM elemento entre aspas.
- */
 function termosDoOr(or: string): { campo: string; op: string; elemento: string }[] {
   const termos: string[] = [];
   let atual = "";
@@ -125,10 +92,6 @@ describe("listConversationsHandler — filtro por marcador", () => {
   });
 
   it("VÁRIAS etiquetas: o E e o OU saem em OPERADORES diferentes (#1274)", async () => {
-    // A lista é lida pelo schema; aqui o handler é chamado direto, e a régua tem
-    // de fazer a parte dela. E e OU com as MESMAS etiquetas não podem produzir o
-    // mesmo `or=` — se produzissem, o filtro de duas etiquetas existiria e o
-    // E/OU não, que é a feature pela metade.
     const e = orsDe(await rodar({ tag: ["vip", "orcamento"] }));
     const ou = orsDe(await rodar({ tag: ["vip", "orcamento"], modo: "ou" }));
     expect(e).toHaveLength(1);

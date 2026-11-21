@@ -1,35 +1,3 @@
-/**
- * TODO EVENTO-COMANDO TEM CONSUMIDOR (issue #129).
- *
- * ## O defeito que fez este arquivo existir
- *
- * `workers/ai-response-worker.ts` insere a mensagem outbound com
- * `status='sending'` e emite `message.send_requested`. **Nada consome esse
- * evento.** Nenhum handler de `lib/event-log/register-handlers.ts` o declara, e
- * o drain filtra por `event_type in (tipos declarados)` — então essas linhas
- * ficam `pending` para sempre, e a mensagem fica "enviando" para sempre na tela
- * de quem instalou.
- *
- * "Evento sem consumer" é anti-pattern nomeado no `CLAUDE.md` (nº 3) e não
- * tinha gate nenhum. Uma regra escrita que nenhuma catraca cobra é uma regra
- * que já foi violada e ninguém soube.
- *
- * ## Por que só os `*_requested`
- *
- * O `event_log` carrega duas famílias, e tratá-las igual daria falso positivo
- * em massa:
- *
- *   - **fato** (`ai.responded`, `lead.created`, `message.sent`): descrevem o que
- *     ACONTECEU. Existem para realtime da UI, auditoria e consulta. Ninguém
- *     precisa consumi-los, e exigir consumidor os transformaria em ruído.
- *   - **comando** (`*_requested`): descrevem o que alguém PEDIU que acontecesse.
- *     Sem consumidor, o pedido nunca é atendido — e o pior é que a linha fica
- *     `pending`, com cara de trabalho na fila.
- *
- * A convenção `_requested` já é a do repo (`media.persist_requested`,
- * `media.derive_requested`, `ai_agent.dispatch_requested`), então a regra é
- * mecânica e não depende de julgamento caso a caso.
- */
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,10 +8,6 @@ import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 const RAIZES = ["app", "lib", "workers"];
 const EMISSAO = /p_event_type:\s*"([a-z0-9_.]+)"/g;
 
-/**
- * Consumidores que NÃO são handlers do `event_log` — o registry não os conhece,
- * mas eles existem e o arquivo está nomeado para poder ser conferido.
- */
 const CONSUMIDORES_FORA_DO_REGISTRY: Record<string, string> = {
   "ai_agent.dispatch_requested":
     "lib/agent-engine/edge/crm/drain.ts — o agent-engine roda em processo próprio " +
@@ -53,11 +17,6 @@ const CONSUMIDORES_FORA_DO_REGISTRY: Record<string, string> = {
     "que nunca são os dois.",
 };
 
-/**
- * Comando emitido que segue SEM consumidor, com a razão e o que falta decidir.
- * Isto é dívida DECLARADA, não anistia: o teste abaixo cobra que a lista não
- * envelheça, então no dia em que alguém plugar o consumidor a entrada reprova.
- */
 const SEM_CONSUMIDOR_CONHECIDO: Record<string, string> = {
   "message.send_requested":
     "Emitido por workers/ai-response-worker.ts para um worker de despacho que " +
@@ -94,9 +53,6 @@ function tiposConsumidos(): Set<string> {
 
 describe("evento-comando (*_requested) tem consumidor", () => {
   it("a varredura acha emissões (guarda de vacuidade)", () => {
-    // Sem isto, mudar o jeito de emitir (helper novo, outro nome de parâmetro)
-    // faria a asserção principal passar por AUSÊNCIA de dado — o instrumento
-    // cego devolvendo verde, que é exatamente como o defeito original viveu.
     expect(tiposEmitidos().length).toBeGreaterThanOrEqual(20);
   });
 

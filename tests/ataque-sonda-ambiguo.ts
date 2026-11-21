@@ -1,31 +1,3 @@
-/**
- * ATAQUE à sonda `tests/sonda-ambiguo-na-caixa.ts` — a pedido do regente.
- *
- * A pergunta que ele fez foi sobre o ESCOPO da asserção, e nesse ponto a sonda
- * está certa: ela acha a linha pelo TÍTULO do item e verifica o RÓTULO do kind,
- * que são strings diferentes vindas de lugares diferentes. Se `KIND_LABEL`
- * regredir para o genérico, a sonda fica vermelha. Escopo local para propriedade
- * local é o certo, e o genérico noutro item é assunto do outro item.
- *
- * O furo é OUTRO, e é de PROCEDÊNCIA, não de escopo:
- *
- *   `select ... where kind='next_action_ambiguous' and ref_id = <contato>`
- *
- * é medido só DEPOIS de abrir o board, sem filtro de tempo e sem a leitura
- * "antes". Ele responde "existe um aviso para este contato?" — não "o board
- * acabou de criar um aviso". São perguntas diferentes, e a segunda é a que a
- * sonda afirma provar: empate real → board detecta → caixa mostra.
- *
- * Este arquivo transforma a suspeita em fato do jeito mais direto possível:
- * PLANTA um aviso à mão, sem empate nenhum e sem rodar uma linha de código de
- * produção, e então roda as QUATRO asserções da sonda contra esse estado. Se as
- * quatro passarem, o verde delas não distingue "o board detectou" de "já havia
- * um aviso ali" — e o que a sonda promete é justamente a corrente inteira.
- *
- * Não corrige nada: a sonda é do @DevVivo. Só mede.
- *
- * Run: E2E_PORT=3020 npx tsx tests/ataque-sonda-ambiguo.ts
- */
 
 import { chromium } from "@playwright/test";
 import pg from "pg";
@@ -46,9 +18,6 @@ async function main(): Promise<void> {
   let plantado: string | null = null;
 
   try {
-    // Alvo: um contato ELEGÍVEL para a sonda — tem próxima ação e UM único
-    // negócio aberto. Logo não há empate, e `resolveActiveLeadForContact` não
-    // tem por que recusar nada: o board não criaria aviso algum aqui.
     const { rows: alvos } = await pool.query<{ contact_id: string; abertos: string }>(
       `select ls.contact_id,
               (select count(*) from crm_leads x

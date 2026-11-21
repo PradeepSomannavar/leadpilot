@@ -1,14 +1,3 @@
-/**
- * O sistema precisa distinguir "o endereço configurado não existe" de "o serviço
- * caiu" — em produção as duas causas produziam a MESMA frase ("confirme que o
- * container está no ar"), e o dono passou semanas reiniciando um container com
- * `restarts=0`.
- *
- * O que estes testes guardam é a DIFERENÇA, não o texto: cada caso confronta duas
- * causas opostas e exige que as respostas divirjam. Um teste que só afirmasse
- * "ENOTFOUND devolve a string X" passaria de novo se alguém colapsasse tudo numa
- * frase só — bastaria essa frase ser X.
- */
 import { describe, expect, it } from "vitest";
 
 import {

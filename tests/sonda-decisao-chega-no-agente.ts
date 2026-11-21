@@ -1,16 +1,3 @@
-/**
- * Wave 4, bloco 4.5 — a decisão humana CHEGA no turno do agente.
- *
- * A prova não é o campo existir: é o VALOR chegar. Gravar a recusa só serve
- * para alguma coisa se o próximo turno a enxergar — do contrário é evento sem
- * consumer, e o agente repropõe exatamente o que o humano acabou de negar.
- *
- * Por isso a sonda chama `getLeadContext`, a MESMA função que monta o payload
- * entregue ao modelo, contra o banco real — e confere o payload serializado,
- * que é o que o modelo de fato lê.
- *
- * Run: npx tsx tests/sonda-decisao-chega-no-agente.ts
- */
 
 import { Pool } from "pg";
 

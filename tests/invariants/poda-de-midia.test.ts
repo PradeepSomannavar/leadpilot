@@ -1,14 +1,3 @@
-/**
- * A retenção de mídia EXECUTADA (migration 0432) — `fn_enfileirar_midia_vencida`.
- *
- * O que este arquivo vigia, cada um por um modo de falha concreto:
- *   - arquivo vencido sai e a MENSAGEM fica (texto, horário, status);
- *   - arquivo recente não sai;
- *   - órfão de conversa apagada sai, órfão recente espera a carência de 1 dia;
- *   - avatar em uso e cabeçalho de modelo (`org/templates/`) NUNCA saem;
- *   - a segunda rodada não enfileira de novo (idempotência);
- *   - anon/authenticated não executam a função.
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
@@ -99,13 +88,6 @@ describe("fn_enfileirar_midia_vencida", () => {
   it("a segunda rodada não enfileira de novo", () => {
     sql(`select public.fn_enfileirar_midia_vencida(500)`);
     const r = JSON.parse(lastLine(sql(`select public.fn_enfileirar_midia_vencida(500)::text`)));
-    // `expurgadas` entra no objeto esperado pela 0435 (#1765): a chave nova é
-    // aditiva EM VALOR, mas `toEqual` do Vitest é exato EM CHAVE, e este
-    // congelado fiscaliza o retorno INTEIRO. Dar a ele o campo novo é a menor
-    // edição que preserva o que a asserção mede — mais forte, na verdade: antes
-    // ela não vigiava a contagem do expurgo, agora vigia (é 0 aqui porque este
-    // fixture não tem linha `deleted` vencida, e é `poda-de-midia-contagem-do-
-    // expurgo.test.ts` que cobre o valor diferente de zero).
     expect(r).toEqual({ vencidas: 0, orfas: 0, expurgadas: 0 });
   });
 

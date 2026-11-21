@@ -1,23 +1,3 @@
-/**
- * #2729 — a resposta em GRUPO entra na conta de saúde do número.
- *
- * O circuito (`lib/agent-engine/health/circuit.ts`) pausa o outbound de um
- * número antes de ele queimar: block rate e response rate na janela móvel. Ele
- * atribuía `send_ledger` ao número por `conversations` — mas só `is_group =
- * false`. Com a chave do grupo ligada, a IA envia por uma conversa de GRUPO da
- * MESMA sessão, e esses envios ficavam fora das QUATRO contagens: o número podia
- * estar bloqueando em grupo e o circuito não pausava nada antes do banimento.
- *
- * A régua é o SQL, então o caso roda contra o Postgres de verdade. A fixture tem
- * os dois lados e um terceiro que NÃO pode contar:
- *
- *   · contato 1:1 do número — 2 envios (1 aceito, 1 vetado), respondeu;
- *   · contato do GRUPO, mesma sessão — 2 envios (1 aceito, 1 vetado), respondeu;
- *   · contato SEM conversa nesta sessão — 1 envio aceito: não é deste número.
- *
- * Com o grupo fora da conta o esperado cai para 2/1/1/1, e é isso que fica
- * vermelho se alguém devolver `is_group = false` às contagens.
- */
 import { randomUUID } from "node:crypto";
 
 import pg from "pg";

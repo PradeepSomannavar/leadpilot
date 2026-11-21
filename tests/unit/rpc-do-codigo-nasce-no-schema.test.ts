@@ -1,89 +1,13 @@
-/**
- * TODO `.rpc("nome")` DO CÓDIGO TEM DE NASCER NO SCHEMA VERSIONADO.
- *
- * ## O defeito que este gate fecha
- *
- * O nome da RPC é uma STRING. `typecheck`, `lint`, `test:unit`, `invariants`,
- * `build` e `e2e` passam todos com um nome que o banco não conhece — e o defeito
- * só aparece no clique, quando o PostgREST devolve `PGRST202` e o tratamento de
- * erro do chamador quase nunca previu esse código. Foi assim que a "zona de
- * perigo" de Configurações › Organização ficou com um botão que só sabia
- * responder `db_error` (issue #564, filha do #556).
- *
- * ## Por que aqui, em `tests/unit`, e não em `pnpm test:db`
- *
- * A checagem é ESTÁTICA: texto de código × arquivos `.sql` versionados. Não abre
- * conexão, não toca banco. O job `verify` do CI roda `pnpm test:unit` sem
- * Postgres nenhum — é exatamente onde um gate de nome órfão pega o PR.
- *
- * ## As duas armadilhas, medidas (não são hipótese)
- *
- * 1. COMENTÁRIO. Sem descartar comentário o gate nasce VERMELHO por falso
- *    ausente: `fn_admin_ai_budget_warning_count` aparece em
- *    `app/api/v1/admin/dashboard/kpis/route.ts:92` só como `//`, a chamada saiu
- *    no 4aa65590e e a função não existe (zero ocorrências em `supabase/` e zero
- *    em `lib/database.types.ts`). A segunda menção é comentário de bloco, já
- *    inofensiva: `fn_encrypt_oauth` em
- *    `app/api/v1/agenda/google/callback/route.ts:12` (a função EXISTE, em
- *    `supabase/baseline.sql:295`) — mas se o gate não descartasse o bloco, o
- *    nome entraria na varredura como chamada viva. Os dois casos têm controle
- *    próprio abaixo.
- * 2. IDENTIFICADOR CITADO. O `pg_dump` escreve
- *    `CREATE OR REPLACE FUNCTION "public"."fn_x"(`. Um extrator que só entenda
- *    `public.fn_x(` perde a forma citada e devolve falso ausente em massa — é a
- *    forma que o baseline usa aos montes. O extrator aqui aceita as três, e o
- *    controle abaixo ASSERTA que a forma citada continua sendo exercitada, para
- *    que uma migração futura não possa apagar a cobertura em silêncio.
- *
- * ## Fora do escopo, de propósito
- *
- * Nome passado por VARIÁVEL fica fora: `.rpc(nome, ...)` não tem literal para
- * cruzar. Hoje são 3 sítios — `app/api/v1/cron/data-retention/route.ts:128`,
- * `app/api/v1/cron/data-retention/route.ts:244` e
- * `lib/agenda/google/sync-store.ts:62`. Cobri-los exigiria análise de fluxo; o
- * gate prefere dizer o que não vê a fingir que vê. Os quatro nomes que a união
- * de `data-retention` pode passar (`fn_podar_fila_de_jobs`,
- * `fn_expurgar_auditoria_vencida`, `fn_expurgar_espelho_da_agenda`,
- * `fn_expurgar_nonces_de_oauth`) estão declarados no schema — sem buraco vivo
- * hoje, apenas sem rede.
- *
- * ## O gate não nasce vazio
- *
- * Um gate que varre e não acha nada é indistinguível de um gate quebrado. Por
- * isso: controle positivo do lado do código (dois nomes chamados de verdade),
- * controle positivo do lado do SQL (três nomes declarados de verdade), controle
- * do caso multi-linha (`.rpc(` e o nome em linhas diferentes — o formato exato
- * do sítio do #556), controle das duas armadilhas e a partição de caracteres do
- * scanner (`código | comentário | string`, todo caractere exatamente uma vez).
- */
 
 import { readdirSync, readFileSync, type Dirent } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Onde o gate olha
-// ─────────────────────────────────────────────────────────────────────────────
-
 const RAIZ = process.cwd();
-// `scripts` entra porque hoje é de graça (zero `.rpc(` lá) e amanhã não seria: um
-// script que chame uma função inexistente falha na mão de quem opera, longe de
-// qualquer gate. Medido ao integrar: `git grep -c '\.rpc(' -- scripts/` → 0.
 const DIRS_DE_CODIGO = ["app", "lib", "workers", "components", "hooks", "scripts"];
 const SUPABASE = "supabase";
 const BASELINE = "supabase/baseline.sql";
-
-// ─────────────────────────────────────────────────────────────────────────────
-// A chamada congelada: existe no código, NÃO existe no schema
-// ─────────────────────────────────────────────────────────────────────────────
-//
-// Toda entrada precisa do motivo escrito e do `arquivo:linha` do CAMINHO DE
-// DEGRADAÇÃO — o ponto onde a chamada falha e o produto segue de pé. A lista só
-// encolhe: se o nome virar função de verdade numa migração, o teste fica
-// vermelho pedindo a remoção daqui (é o `it` abaixo que faz isso) — foi o que
-// aconteceu com `encrypt_cpf` e `decrypt_cpf`, que a migration 0597 (#2522)
-// trouxe para o schema e tirou daqui.
 
 const CONGELADAS: Record<string, { degradacao: string; porque: string }> = {
   jsonb_set_last_alarm_at: {
@@ -94,10 +18,6 @@ const CONGELADAS: Record<string, { degradacao: string; porque: string }> = {
       "A chamada é opcional por desenho — o gate não força a criação dela.",
   },
 };
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Controles: nomes que a varredura TEM de ver, senão ela não vê nada
-// ─────────────────────────────────────────────────────────────────────────────
 
 const CONTROLES_NO_CODIGO = [
   "fn_user_role_in_org", // app/api/v1/contacts/_handler.ts
@@ -111,27 +31,10 @@ const CONTROLES_NO_SCHEMA = [
   "fn_expurgar_auditoria_vencida",
 ];
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Scanner: separa código, comentário e string num passe só
-// ─────────────────────────────────────────────────────────────────────────────
-//
-// Três projeções de MESMO tamanho que o original; cada caractere vive em
-// exatamente uma delas (o `it` da partição confere isso). O passe é por
-// caractere e não por linha de propósito: cortar `//` de forma ingênua decapita
-// `https://` dentro de string — há 126 linhas com `https://` nos diretórios
-// varridos hoje, e nenhuma delas tem `.rpc(` junto, mas a linha de amanhã não
-// tem essa obrigação.
-
 type Projecoes = { codigo: string; comentario: string; texto: string };
 
 type Modo = "codigo" | "linha" | "bloco" | "simples" | "dupla" | "crase" | "dolar";
 
-// `ts` entende `//`, `/* */` e as três aspas. `sql` entende `--`, `/* */`,
-// literal entre `'` (com `''` de escape) e corpo entre `$tag$…$tag$`; e NÃO
-// trata `"` como string: em SQL a aspa dupla delimita IDENTIFICADOR, e é
-// exatamente a forma que o `pg_dump` usa para declarar função
-// (`CREATE OR REPLACE FUNCTION "public"."fn_x"(`). Tratar `"` como string ali
-// apaga o nome da função e o lado do schema nasce vazio.
 type Linguagem = "ts" | "sql";
 
 function projetar(fonte: string, linguagem: Linguagem = "ts"): Projecoes {
@@ -190,10 +93,6 @@ function projetar(fonte: string, linguagem: Linguagem = "ts"): Projecoes {
       else if (c === '"') modo = "dupla";
       else if (c === "`") modo = "crase";
       if (modo !== "codigo") {
-        // O próprio delimitador pertence à string. Se ele ficasse em `codigo`,
-        // a aspa de ABERTURA de um sítio casaria com a aspa de abertura do
-        // sítio seguinte e todo o trecho entre os dois viraria "nome" — é
-        // assim que um extrator por regex nasce falso-ausente em massa.
         codigo[i] = " ";
         texto[i] = c;
       }
@@ -270,10 +169,6 @@ function projetar(fonte: string, linguagem: Linguagem = "ts"): Projecoes {
   return { codigo: codigo.join(""), comentario: comentario.join(""), texto: texto.join("") };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Coleta
-// ─────────────────────────────────────────────────────────────────────────────
-
 function listar(dir: string, extensao: RegExp): string[] {
   const achados: string[] = [];
   let entradas: Dirent[];
@@ -301,23 +196,10 @@ function linhaEm(texto: string, posicao: number): number {
 
 type Chamada = { nome: string; arquivo: string; linha: number; linhaDaChamada: number };
 
-// `.rpc(` é procurado SÓ na projeção de código: comentário e string já são
-// espaço ali, então um nome que existe apenas em comentário
-// (`fn_admin_ai_budget_warning_count` em
-// `app/api/v1/admin/dashboard/kpis/route.ts`) não entra na conta.
-//
-// O nome, porém, NÃO se lê da projeção — a projeção apaga o conteúdo da string
-// de propósito. Ele é lido do ARQUIVO, na posição para onde a projeção aponta.
-// É isso que permite `.rpc(` no fim de uma linha e o nome na seguinte (o sítio
-// do #556) sem que o extrator invente nome: quando o que vem depois de `(` não
-// é literal, a chamada é classificada como dinâmica, nunca como ausente.
 const RE_ABRE = /\.rpc\s*\(/g;
 
 const DELIMITADORES = ["'", '"', "`"];
 
-// Lê o literal que começa em `inicio` DO ARQUIVO. Devolve `null` quando não é
-// literal (variável, chamada, template com interpolação) ou quando o literal
-// não fecha: nome de RPC não atravessa linha.
 function lerLiteral(fonte: string, inicio: number): string | null {
   const delim = fonte.charAt(inicio);
   if (!DELIMITADORES.includes(delim)) return null;
@@ -364,9 +246,6 @@ function varrerCodigo(): { chamadas: Chamada[]; dinamicas: Chamada[]; cruas: num
       const inicio = m.index ?? 0;
       const linhaDaChamada = linhaEm(fonte, inicio);
 
-      // Pula espaço REAL: a posição precisa ser branca na projeção E no
-      // arquivo, senão um trecho de string/comentário (branco na projeção, com
-      // conteúdo no arquivo) seria atravessado.
       let j = inicio + m[0].length;
       for (;;) {
         while (j < fonte.length && /\s/.test(fonte.charAt(j)) && /\s/.test(codigo.charAt(j))) j += 1;
@@ -395,9 +274,6 @@ type Declaracoes = {
   foraDePublic: Set<string>;
 };
 
-// O `pg_dump` escreve (1) `"public"."fn_x"(`, (2) `public.fn_x(` e, nas
-// migrações escritas à mão, (3) `fn_x(`. As três contam. Declaração em schema
-// que NÃO é `public` fica de fora: o `.rpc()` resolve no schema exposto.
 const RE_DECLARACAO = /create\s+(?:or\s+replace\s+)?function\s+([A-Za-z0-9_".]+)\s*\(/gi;
 
 function varrerSchema(): Declaracoes {
@@ -430,10 +306,6 @@ function varrerSchema(): Declaracoes {
 
   return d;
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// O gate
-// ─────────────────────────────────────────────────────────────────────────────
 
 const { chamadas, dinamicas } = varrerCodigo();
 const schema = varrerSchema();
@@ -473,12 +345,6 @@ describe("todo `.rpc(\"nome\")` do código nasce no schema versionado", () => {
   it("armadilha (1): menção em comentário não conta como chamada — `//` e `/* */`", () => {
     const nomes = new Set(chamadas.map((c) => c.nome));
 
-    // `//` — a menção existe no arquivo e NÃO pode virar chamada.
-    //
-    // ⚠️ ÍNDICE DE LINHA, e é de propósito (dito no cabeçalho): a sonda mede que a
-    // menção está num COMENTÁRIO. Editar acima desta linha no `kpis/route.ts`
-    // desloca o índice e este caso fica vermelho pedindo a atualização — foi o que
-    // aconteceu no recorte do KPI de LGPD, que subiu a menção da 81 para a 93 (e o catch do guarda, que a desceu para a 92).
     const linha = ler("app/api/v1/admin/dashboard/kpis/route.ts").split("\n")[91] ?? "";
     expect(linha, "a menção de controle mudou de lugar — atualize este teste e o cabeçalho").toContain(
       "fn_admin_ai_budget_warning_count",

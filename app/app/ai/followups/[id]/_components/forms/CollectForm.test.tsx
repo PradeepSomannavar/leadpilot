@@ -1,17 +1,3 @@
-/**
- * #3363 — o DESTINO da gravação da resposta, na tela que edita a pergunta.
- *
- * Duas coisas precisam de prova no DOM, e nenhuma delas se vê no diff de código:
- *
- *  1. a opção EXISTE e começa no `contato` (o default de todo grafo que já tem);
- *  2. escolher o `negocio` escreve a chave no nó — e editar qualquer outro campo
- *     da pergunta não APAGA um destino já escolhido (o `commit` reconstrói o
- *     config inteiro a partir do formulário: sem a chave no candidate, a primeira
- *     edição de rótulo perderia o destino em silêncio).
- *
- * `contato` segue sendo a AUSÊNCIA da chave no JSON gravado — gravar o default
- * em cima do nó reescreveria o grafo de toda pergunta existente.
- */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it } from "vitest";

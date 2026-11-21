@@ -1,21 +1,3 @@
-/**
- * Wave 4, fechamento — o rascunho não sugere o que o vendedor acabou de recusar.
- *
- * A promessa da wave é "a recusa é sinal". O gesto seguinte de quem recusa é
- * pedir um rascunho, e o rascunho é escrito COMO O VENDEDOR, sem disclosure de
- * IA — então repropor o recusado não é só ignorar a decisão: é o sistema pôr na
- * boca dele o que ele negou, sem que o leitor tenha como saber.
- *
- * PROCEDÊNCIA (as leis que esta entrega derivou na pele):
- *  - leitura ANTES, veredito por DIFERENÇA — sem o antes, todo depois é
- *    compatível com o acaso;
- *  - alvo com `order by`, nunca `limit 1` sorteado;
- *  - limpeza por id só do que esta execução criou;
- *  - a sonda é ATACADA antes de valer: com o estado plantado à mão, sem passar
- *    pelo caminho de produção, ela tem de ficar VERMELHA.
- *
- * Run: E2E_PORT=3020 npx tsx tests/sonda-rascunho-respeita-recusa.ts
- */
 
 import { Pool } from "pg";
 
@@ -76,12 +58,6 @@ async function main(): Promise<void> {
     if (decisaoNoContexto) {
       console.info(`   contexto diz: "${decisaoNoContexto.action}" (${decisaoNoContexto.decision})`);
     }
-
-    // ⚠️ O QUE ESTA SONDA NÃO PROVA, e é deliberado: que o `system` montado
-    // carrega a instrução. Isso é `draft-reply.test.ts`, que assere o objeto
-    // efetivamente passado ao `runModelCall` e foi provado por MUTAÇÃO (tirando
-    // o bloco, dois testes ficam vermelhos). Um grep no arquivo-fonte daria a
-    // aparência de prova e mediria só que o texto existe escrito em algum lugar.
 
     // ATAQUE: o estado plantado à mão, SEM passar pelo caminho de produção.
     // Aqui a sonda TEM de ficar vermelha — se passar, ela não prova o que diz.

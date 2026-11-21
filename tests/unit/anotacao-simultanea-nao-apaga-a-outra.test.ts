@@ -1,20 +1,3 @@
-/**
- * Duas anotações ao mesmo tempo no mesmo negócio NÃO se apagam (migration 0502).
- *
- * O defeito: `updateLeadHandler` mesclava `custom_fields` no aplicativo
- * (`{ ...prev, ...novo }`, com `prev` de uma leitura anterior). Duas escritas
- * simultâneas com chaves DIFERENTES perdiam uma, em silêncio.
- *
- * Este teste REPRODUZ a corrida: uma barreira faz as duas chamadas lerem o lead
- * ANTES de qualquer uma gravar (a janela do defeito), e o banco falso modela as
- * duas formas de gravar — o `update` do PostgREST, que sobrescreve a coluna
- * inteira com o valor que recebe, e `fn_lead_anotar_campos`, que mescla sobre o
- * que existe no momento. Com o código antigo o segundo `update` pisa no primeiro.
- *
- * O que este teste NÃO prova: a espera entre transações de verdade. Isso é
- * do invariante `tests/invariants/anotacao-simultanea-nao-apaga-a-outra.test.ts`,
- * que abre duas transações num Postgres real.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { audit } from "@/lib/audit";
@@ -72,11 +55,6 @@ const ctx: HandlerCtx = {
   idioma: "en",
 };
 
-/**
- * O cliente da sessão. `barreira` segura as N primeiras LEITURAS até que todas
- * tenham chegado — cada uma leva o retrato do banco tirado no instante em que
- * chamou, ou seja, o `existing` velho do defeito.
- */
 function clienteDaSessao(barreira?: { esperar: () => Promise<void> }) {
   const lead = (customFields: Record<string, unknown>) => ({
     id: LEAD,

@@ -9,24 +9,6 @@ import {
   TAMANHO_MAXIMO_DO_CODIGO,
 } from "@/lib/leads/origem-do-site";
 
-/**
- * A ORIGEM DA PÁGINA NÃO TEM POR ONDE ENTRAR NO WHATSAPP.
- *
- * A atribuição de anúncio (`lib/leads/atribuicao-de-anuncio.ts`) grava plataforma
- * e id do anúncio a partir do `referral`/contexto de anúncio. A origem de SITE não
- * tem esse transporte: o `wa.me/<numero>?text=...` abre o WhatsApp pelo sistema
- * operacional, sem cookie, sem referrer e sem sessão — a UTM morre na página.
- *
- * O único fio que atravessa essa fronteira é o TEXTO que a pessoa manda. É por ele
- * que a página embute um código curto, e é por ele que a ingestão o reconhece.
- *
- * ─── O que este módulo NÃO faz, de propósito ────────────────────────────────
- *
- * O código chega pelo texto do cliente: qualquer pessoa pode digitar, copiar,
- * encaminhar, editar ou repetir o marcador de outra. Ele é tratado como ENTRADA
- * NÃO CONFIÁVEL — só a primeira mensagem vale, o primeiro toque nunca é
- * sobrescrito, e nada disso é autorização de nada: é rótulo de origem.
- */
 describe("o código que a página embute", () => {
   it("monta e extrai de volta, campo a campo", () => {
     const utm = {
@@ -41,9 +23,6 @@ describe("o código que a página embute", () => {
   });
 
   it("carrega os quatro níveis: campanha, conjunto, anúncio e posicionamento", () => {
-    // O que quem opera tráfego pede da ficha do contato. Antes só a campanha
-    // atravessava: conjunto, anúncio e posicionamento morriam no filtro da lista
-    // fechada, e a tela não tinha o que mostrar porque o dado nunca chegava.
     const utm = {
       utm_campaign: "black-friday",
       utm_adset: "mulheres-25-34",
@@ -95,9 +74,6 @@ describe("o que NÃO vale como origem", () => {
   it("chave fora da lista conhecida é descartada", () => {
     const codigo = montarCodigoDeOrigemDoSite({
       utm_source: "instagram",
-      // A chave fora da lista não é erro de tipo: `montarCodigoDeOrigemDoSite`
-      // recebe `Record<string, string>` e quem descarta o que não é UTM conhecida
-      // é o filtro em tempo de execução — que é o que este caso prova.
       telefone_do_cliente: "5511999999999",
     });
     const origem = extrairOrigemDaPagina(codigo);
@@ -158,24 +134,12 @@ describe("a estampagem no contato", () => {
   });
 });
 
-/**
- * CONDIÇÃO 1 DA DECISÃO DA #924: "o código tem tamanho máximo e leva só os
- * campos de campanha (utm_* e, quando houver, o identificador de clique)".
- *
- * As duas metades são medidas aqui: o TETO (um número só, valendo nos dois
- * lados) e a LISTA FECHADA (dado pessoal não atravessa, nem escrito à mão).
- */
 describe("o teto de tamanho do código", () => {
   /** Um marcador montado à mão, como o que qualquer pessoa consegue digitar. */
   const marcadorCom = (valor: string, chave = "utm_source") =>
     `[dk1:${Buffer.from(JSON.stringify({ [chave]: valor }), "utf8").toString("base64url")}]`;
 
   it("o gerador recusa o que não caberia, em vez de emitir um link que não funciona", () => {
-    // As dez chaves no teto de valor, com texto de quatro bytes por caractere.
-    // O gerador corta cada valor em 200 unidades UTF-16 antes de montar — cada
-    // 🚀 ocupa duas, então sobram 100 por chave —, e o código fica com 5535
-    // caracteres, muito acima do teto. A página recebe `null` e sabe que não há
-    // link — melhor do que um link que a ingestão ignoraria calada.
     const gigante = Object.fromEntries(
       CHAVES_DE_UTM.map((chave) => [chave, "🚀".repeat(200)]),
     );
@@ -183,9 +147,6 @@ describe("o teto de tamanho do código", () => {
   });
 
   it("o pior caso plausível CABE: as dez chaves no teto de valor", () => {
-    // 2868 caracteres de base64url — o motivo de o teto ser o número que é. Se
-    // este caso passasse a ser recusado, a página perderia link de campanha de
-    // verdade, e não de colagem aleatória.
     const noLimite = Object.fromEntries(CHAVES_DE_UTM.map((chave) => [chave, "x".repeat(200)]));
     const codigo = montarCodigoDeOrigemDoSite(noLimite);
     expect(codigo).not.toBeNull();
@@ -202,9 +163,6 @@ describe("o teto de tamanho do código", () => {
   });
 
   it("o teto vale nos DOIS lados, do mesmo número", () => {
-    // Com dois números separados, o gerador emitiria o que o parser descarta —
-    // e o defeito não apareceria em lugar nenhum, porque não há erro: só um
-    // link que nunca vira atribuição.
     const cargaDoParser = (n: number) =>
       Buffer.from(JSON.stringify({ utm_source: "x".repeat(n) }), "utf8").toString("base64url");
     expect(cargaDoParser(2233)).toHaveLength(TAMANHO_MAXIMO_DO_CODIGO);
@@ -215,9 +173,6 @@ describe("o teto de tamanho do código", () => {
 
 describe("o que o texto do cliente NÃO consegue carregar", () => {
   it("dado pessoal não atravessa, mesmo escrito à mão no marcador", () => {
-    // O marcador é texto do cliente: qualquer um digita o JSON que quiser. Quem
-    // decide o que entra é a lista fechada de chaves de campanha — o resto é
-    // descartado ANTES de virar origem, e não depois de já estar gravado.
     const carga = Buffer.from(
       JSON.stringify({
         utm_source: "instagram",
@@ -259,13 +214,6 @@ describe("o que o texto do cliente NÃO consegue carregar", () => {
   });
 });
 
-/**
- * CONDIÇÃO 2, PRIMEIRA METADE: "vale só na primeira mensagem do contato".
- *
- * A segunda metade ("nunca sobrescreve uma origem já gravada, inclusive a de
- * anúncio") é da `fn_estampar_atribuicao_de_anuncio`, no banco, e está coberta
- * em `supabase/migrations/*_0164_atribuicao_de_anuncio.sql`.
- */
 describe("a origem só vale na primeira mensagem do contato", () => {
   function bancoDeMensagens(leitura: { id: string | null; count: number | null }, erro = false) {
     const filtros: Record<string, unknown> = {};
@@ -303,14 +251,6 @@ describe("a origem só vale na primeira mensagem do contato", () => {
     sent_at: string;
   };
 
-  /**
-   * Um banco de MENTIRA com as DUAS organizações, que aplica os filtros.
-   *
-   * O outro fake só anota os `eq` — prende a FORMA da consulta. Este prende o
-   * EFEITO: sem o filtro de organização, a linha da outra organização entra no
-   * resultado e a resposta muda. Não há RLS aqui, do mesmo jeito que não há no
-   * client de admin (service role) que a função usa.
-   */
   function bancoDeDuasOrganizacoes(linhas: LinhaDeMensagem[]) {
     const filtros: Record<string, unknown> = {};
     const consulta = {
@@ -382,10 +322,6 @@ describe("a origem só vale na primeira mensagem do contato", () => {
   });
 
   it("a pergunta é sobre as mensagens de ENTRADA desta organização e deste contato, na ordem de chegada", async () => {
-    // Se a consulta não filtrasse por organização, a resposta seria sobre um
-    // contato que não é deste tenant; sem `contact_id`, a de um contato
-    // decidiria a de outro; sem `inbound`, um envio nosso contaria como
-    // primeira mensagem dele.
     const { admin, filtros, ordens } = bancoDeMensagens({ id: "msg-1", count: 1 });
     await ehAPrimeiraMensagemDoContato(admin, "org-9", "contato-9", "msg-1");
     expect(filtros).toEqual({
@@ -397,12 +333,6 @@ describe("a origem só vale na primeira mensagem do contato", () => {
   });
 
   it("mensagem de ENTRADA de outra organização não decide esta (#1108)", async () => {
-    // O `contact_id` de hoje é uuid e não colide entre tenants: este caso não
-    // encena uma colisão real, ele prende a REGRA — a consulta sai pelo client
-    // de admin, sem RLS, então o que existe fora da fronteira não pode entrar
-    // na resposta. A mensagem da outra organização é a mais antiga: sem o
-    // filtro é ela que responde, e a origem da página deste contato passaria a
-    // ser decidida por dado de outro tenant.
     const { admin, filtros } = bancoDeDuasOrganizacoes([
       {
         id: "msg-de-fora",

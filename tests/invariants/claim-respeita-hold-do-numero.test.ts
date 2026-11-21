@@ -4,12 +4,6 @@ import pg from "pg";
 import { enforceHolds } from "@/lib/agent-engine/edge/crm/session-watchdog";
 import { claimJobs, enqueueJob, faltaParaOProximoJob } from "@/lib/agent-engine/queue/queue";
 
-/**
- * Reproduz o intervalo que o tick de cinco minutos não protege: o job nasce
- * vencido quando o canal JÁ está em hold e o worker tenta reivindicá-lo antes
- * de enforceHolds. O Postgres executa o claim e o relógio de produção; não há
- * um dublê que decida a elegibilidade pelo mesmo código do teste.
- */
 if (!process.env.TEST_DB_CONTAINER) throw new Error("Rode por pnpm test:db");
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,

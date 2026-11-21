@@ -1,27 +1,4 @@
 // @vitest-environment node
-/**
- * O ATESTADO NO WORKER — a ordem, o escopo da falha, a guarda do país e o que a CÓPIA
- * GRAVADA carrega.
- *
- * ─── Por que asserção de FONTE E medição de COMPORTAMENTO no mesmo arquivo ───────────────────
- *
- * As asserções de fonte são a mesma técnica de `lgpd-aviso-apos-apagar.test.ts` para a ORDEM do
- * worker (ler o endereço ANTES da cascata, emitir DEPOIS): a ordem é o que a cascata destrói (o
- * passo 1 zera `email`, `display_name` e `phone_number`), e o que se quer travar é o CONTRATO que
- * uma refatoração descuidada quebra em silêncio. O invariante de banco
- * (`tests/invariants/lgpd-aviso-do-artigo-12-so-fora-do-brasil.test.ts`) mede o mesmo caminho com
- * Postgres, e continua sendo a prova canônica de banco.
- *
- * O COMPORTAMENTO é medido aqui, com o worker REAL e um dublê de banco, porque os itens do CR do
- * PR #3321 que mexem no documento só se provam OLHANDO O QUE FOI GRAVADO:
- *
- *   1. `avisaTitular` (a guarda do país) governa o atestado E a leitura do contato — provado nos
- *      DOIS sentidos: Portugal lê e grava o papel; o Brasil não lê contato nenhum e não grava papel.
- *   2. A cópia do Storage não carrega dado reidentificável do titular. O dublê planta a identidade
- *      que a anonimização apaga (nome, e-mail, telefone e CPF, no contato E no payload do pedido) e
- *      o caso EXTRAI O TEXTO DAS BYTES GRAVADAS. "Não contém" só vale com controle positivo na
- *      MESMA rodada: sem ele, extração morta e documento limpo são indistinguíveis.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,11 +18,6 @@ const ORG = "0657c000-0000-4000-8000-000000000009";
 const PEDIDO = "0657c000-2222-4000-8000-000000000009";
 const CONTATO = "0657c000-1111-4000-8000-000000000009";
 
-/**
- * O dublê de banco e o diário da execução. Mora em `vi.hoisted` porque as fábricas de `vi.mock`
- * são içadas acima dos imports — variável de escopo comum daria `Cannot access before
- * initialization`.
- */
 const h = vi.hoisted(() => {
   const estado = {
     /** O país que `perfilDaOrganizacao` responde: `PT` avisa (e emite), `BR` não. */
@@ -235,9 +207,6 @@ describe("a ordem no worker", () => {
   it("lê o endereço do contato ANTES da cascata — e SÓ o endereço", () => {
     expect(leitura, "o worker não lê mais o contato").toBeGreaterThan(-1);
     expect(leitura, "a leitura do contato saiu de antes da cascata").toBeLessThan(cascata);
-    // O atestado deixou de ler identidade (item 1 do CR): nome, telefone e
-    // `custom_fields` não têm mais consumidor, e ler "por via das dúvidas" seria
-    // carregar PII do titular por um caminho que não a usa.
     expect(fonte).toContain('.select("email")');
     expect(fonte).not.toContain('.select("email, display_name, phone_number, custom_fields, cpf_hash")');
   });
@@ -303,10 +272,6 @@ describe("a guarda do país governa o atestado e a leitura do contato — os DOI
     expect(h.estado.uploads).toHaveLength(1);
     expect(h.estado.uploads[0]!.bucket).toBe(BUCKET_DO_ATESTADO);
     expect(h.estado.uploads[0]!.path).toBe(`${ORG}/${PEDIDO}/atestado.pdf`);
-    // O resultado do pedido declara o papel (código + hash) e o aviso. O
-    // algoritmo NÃO é fixado aqui: sem `LGPD_SIGNING_KEY` no ambiente do teste a
-    // instalação degrada para SHA-256 (o caso que existe é o papel sair), e o
-    // caso do algoritmo é medido em `atestado-de-anonimizacao-emissao.test.ts`.
     const result = resultadoGravado();
     expect(result.atestado).toMatchObject({
       algoritmo: expect.stringMatching(/^(hmac-)?sha256$/),
@@ -345,9 +310,6 @@ describe("a cópia GRAVADA no Storage não carrega o que a anonimização apagou
     expect(h.estado.uploads).toHaveLength(1);
     const texto = await extractPdfText(h.estado.uploads[0]!.corpo);
 
-    // CONTROLE POSITIVO, na MESMA rodada: a extração funcionou e o documento é
-    // reconhecível pelo controlador. Sem isto, "não contém" não distinguiria
-    // documento limpo de extração morta.
     expect(texto).toContain(PEDIDO);
     expect(texto).toContain("Loja Exemplo LTDA");
     expect(texto.replace(/\s+/g, " ")).toContain("were ANONYMIZED in this organization's systems,");

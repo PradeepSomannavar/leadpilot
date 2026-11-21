@@ -1,26 +1,3 @@
-/**
- * A LISTAGEM DA AGENDA PELO PERÍODO — o que a porta de integração pediu na #1744.
- *
- * ## Por que este arquivo existe
- *
- * `crm_list_appointments` foi feita para a IA ACHAR um compromisso, não para um
- * calendário externo ler a semana. Faltavam quatro coisas, e nenhuma delas
- * tinha teste: o período `de`/`ate` na porta, o teto da janela, o `dia` que
- * cortava em UTC (em São Paulo o compromisso das 22h sumia da lista do próprio
- * dia) e a paginação — eram 50 itens e o fim.
- *
- * Aqui se mede a REGRA (`lib/agenda/consulta.ts`), não a tool: rota REST e
- * ferramenta MCP chamam esta mesma função, então é onde a régua é uma só. A
- * camada da tool tem teste próprio (`mcp-lista-agendamentos-periodo.test.ts`).
- *
- * ## O dublê do banco
- *
- * Chain-recorder: cada `from()` registra as chamadas daquela consulta, então o
- * teste afirma o FILTRO QUE FOI MONTADO (o instante exato do `gte`, a string do
- * cursor) em vez de apenas "não explodiu". É a única forma de prover que o dia
- * mudou de fuso — o comportamento está no valor passado ao banco, não no
- * retorno.
- */
 import { describe, expect, it } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -71,9 +48,6 @@ function db(opts: Opcoes = {}) {
       }
       return { data: null, error: null };
     };
-    // Mesmo truque dos dublês do repo: o objeto é thenable, e `await` nele
-    // resolve conforme a tabela. A execução é REGISTRADA — é assim que um
-    // teste distingue "montou a consulta" de "leu o banco".
     b.then = (ok: (v: unknown) => unknown) => {
       c.chamadas.push({ metodo: "execucao", args: [] });
       if (tabela === "crm_lead_links") {
@@ -167,9 +141,6 @@ describe("a janela de `de`/`ate` (issue #1744)", () => {
   });
 
   it("⭐ com os dois, a organização INTEIRA é listada — nenhum outro recorte é pedido", async () => {
-    // O `sem_alvo` existia justamente para impedir a varredura geral; com
-    // `de`+`ate` a varredura é o PEDIDO, e recusá-la deixaria um calendário
-    // externo sem como desenhar a semana.
     const { supabase, consultas } = db({ linhas: [] });
 
     const r = await listaAgendamentos(supabase, ORG, {
@@ -192,9 +163,6 @@ describe("a janela de `de`/`ate` (issue #1744)", () => {
 
 describe("o `dia` é do fuso da ORGANIZAÇÃO (issue #1744)", () => {
   it("⭐ 12/09 em São Paulo recorta de 03:00Z a 03:00Z — o das 22h não some mais", async () => {
-    // O defeito medido no código antigo: o corte em UTC fazia três horas do dia
-    // 11 entrarem e as três últimas do 12 caírem fora. Um compromisso às 22h de
-    // São Paulo era 01:00Z do dia seguinte — fora da lista do próprio dia.
     const { supabase, consultas } = db({ fuso: "America/Sao_Paulo", linhas: [] });
 
     const r = await listaAgendamentos(supabase, ORG, { dia: "2026-09-12", limite: 20 });
@@ -354,9 +322,6 @@ describe("o que a resposta traz para um calendário desenhar (issue #1744)", () 
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const item = r.agendamentos[0]!;
-    // O nome do contato vem do helper (`nomeDoContato`), não de string montada —
-    // e segue a ordem DELE: `name` (o que a pessoa escolheu) antes de
-    // `display_name` (o pushName do aparelho).
     expect(item.contatoNome).toBe("Maria");
     // O `id` é o que a tela usa para remarcar no tipo DO compromisso (#4507).
     expect(item.tipo).toEqual({ id: "t-1", slug: "consulta", nome: "Consultation" });

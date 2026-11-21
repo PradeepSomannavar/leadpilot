@@ -4,27 +4,6 @@ import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * A ORDEM DAS SUGESTÕES DE ETIQUETA DA CONVERSA É A DE USO (#3180).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * `GET /api/v1/conversation-tags` devolvia a união (sementes da organização +
- * o que está em uso) em ORDEM ALFABÉTICA. O editor de etiquetas da conversa
- * (`ConversationTagsEditor`) sugere as primeiras dessa lista quando o campo
- * está vazio — então eram sempre as mesmas oito do começo do alfabeto, com 73
- * etiquetas na organização. O que serve de sugestão é o que a equipe MAIS usa.
- *
- * ─── Por que o caso da amostra importa ──────────────────────────────────────
- *
- * A lista continua vindo de `fn_tags_de_conversa_em_uso` (todas as conversas,
- * teto de 200 na própria função); a leitura das conversas só ORDENA. E ela é
- * uma AMOSTRA: além do teto, ordem por `updated_at` descendente, como a rota
- * irmã `/api/v1/contact-tags` já documenta. Se essa leitura falhar, a lista
- * continua inteira (quem respondeu foi a função) e a ORDEM volta a ser
- * alfabética — o caso 2 prova as duas metades disso.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 const logWarn = vi.hoisted(() => vi.fn());
@@ -55,9 +34,6 @@ function bancoFalso(args: {
         }),
       };
     }
-    // `conversations`: só a contagem de uso. O recorte da organização é da RLS
-    // (o client é o da sessão), então o dublê não filtra — o que ele honra é o
-    // `limit`, que é o teto da amostra.
     let limite = Infinity;
     const chain = {
       select: () => chain,
@@ -117,9 +93,6 @@ describe("GET /api/v1/conversation-tags", () => {
   });
 
   it("a lista sai inteira e a contagem para no teto da amostra", async () => {
-    // A amostra tem teto (1000): as "abelha" são mil conversas recentes e as
-    // "zebra" ficam FORA do corte. Quem apagar o `.limit` faz a zebra virar a
-    // mais usada e a ordem inverte — é este caso que segura o teto.
     vi.mocked(createClient).mockResolvedValue(
       bancoFalso({
         emUso: ["abelha", "zebra"],
@@ -146,9 +119,6 @@ describe("GET /api/v1/conversation-tags", () => {
 
     const { status, body } = await chamaRota();
 
-    // A resposta existe e está completa: quem respondeu QUAIS etiquetas existem
-    // foi a função do banco. Só a ordem se perde — e a perda vai para o log em
-    // vez de virar um 500 sobre uma lista que está lá.
     expect(status).toBe(200);
     expect(body.data).toEqual(["aaa-semente", "abelha", "zebra"]);
     expect(logWarn).toHaveBeenCalledWith(

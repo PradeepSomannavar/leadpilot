@@ -2,26 +2,6 @@ import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-/**
- * Os mapas de `docs/architecture/` são FONTE, e ninguém os verificava.
- *
- * O item 13 do Definition of Done pede que "o mapa vivo reflita a peça nova com
- * ≥2 arestas". Até aqui isso era honra: os JSON não passavam por gate nenhum, e
- * os modos de falha são todos silenciosos —
- *
- *   - aresta apontando para um `id` que não existe (renomeou o node, esqueceu a
- *     aresta) → o render some com a ligação e o mapa passa a mentir por omissão,
- *     que é o jeito mais difícil de perceber;
- *   - node em `lane` inexistente → cai fora do desenho;
- *   - node ÓRFÃO, sem nenhuma aresta → é o oposto do que o DoD pede: a peça está
- *     no mapa e continua sendo ilha;
- *   - `mainPath` citando id morto → o fio condutor quebra.
- *
- * O gate é estrutural de propósito. Ele NÃO julga se o mapa descreve a realidade
- * do código — isso nenhum teste faz, e fingir que faz seria pior que não ter.
- * Ele garante que o mapa é internamente coerente, que é a parte verificável.
- */
-
 const DIR = path.join(process.cwd(), "docs", "architecture");
 
 interface Mapa {
@@ -42,12 +22,6 @@ const arquivos = fs
   .filter((f) => f.endsWith(".json"))
   .sort();
 
-/**
- * Mapas que descrevem desenho CONTRATADO e ainda não construído podem ter peças
- * sem aresta — `docs/architecture/README.md` diz isso de `crm-vivo` com todas as
- * letras ("é PLANTA, não fotografia"). A allowlist é de ÓRFÃOS apenas: os demais
- * casos valem para todos os arquivos, sem exceção.
- */
 const PLANTA_COM_ORFAOS = new Set(["crm-vivo.architecture.json"]);
 
 describe("mapas de arquitetura — coerência interna", () => {
@@ -105,10 +79,6 @@ describe("mapas de arquitetura — coerência interna", () => {
   });
 
   it("a marca própria está no mapa, e nenhuma peça dela é ilha", () => {
-    // O caso concreto do DoD 13 para o épico de marca própria. O caso genérico
-    // acima cobra ≥1 aresta; o invariante 1 do Sistema Vivo cobra ≥2 (uma de
-    // entrada e uma de saída), e essa parte nenhum gate cobrava. Sem nomear as
-    // peças, "algum mapa existe" continuaria verde com a marca inteira ausente.
     const m = JSON.parse(
       fs.readFileSync(path.join(DIR, "marca-propria.architecture.json"), "utf8"),
     ) as Mapa;
@@ -129,10 +99,6 @@ describe("mapas de arquitetura — coerência interna", () => {
         `${peca} com menos de 2 arestas — é ilha pelo invariante 1`,
       ).toBeGreaterThanOrEqual(2);
     }
-    // `pdf` está na lista de propósito: ele é a peça DESLIGADA da marca, e a
-    // tentação de "desilhá-la" ligando-a a `saida` é exatamente a decisão que o
-    // épico recusou. As duas arestas que ele tem são para o CONTROLADOR e para o
-    // titular — nenhuma delas vem do resolvedor de marca.
     const doPdf = (m.edges ?? []).filter((e) => e.from === "pdf" || e.to === "pdf");
     expect(
       doPdf.filter((e) => e.from === "saida" || e.to === "saida"),
@@ -143,13 +109,6 @@ describe("mapas de arquitetura — coerência interna", () => {
   });
 
   it("clientes pela agenda está no mapa, e nenhuma peça dela é ilha", () => {
-    // O caso concreto do DoD 13 para a migration 0262. A regra genérica acima
-    // cobra ≥1 aresta, e foi por essa fresta que o nó `auditoria` entrou com UMA
-    // só — a de entrada —, sem nenhuma saída: o invariante 1 do Sistema Vivo
-    // pede entrada E saída, e a saída é justamente o laço de retorno (quem lê a
-    // auditoria é quem desliga a regra). As listas de ≥2 deste arquivo eram
-    // fixas em `marca-propria` e no índice de atrito; `crm-vivo` não entrava em
-    // nenhuma, então nada media isto.
     const m = JSON.parse(
       fs.readFileSync(path.join(DIR, "crm-vivo.architecture.json"), "utf8"),
     ) as Mapa;
@@ -158,9 +117,6 @@ describe("mapas de arquitetura — coerência interna", () => {
     for (const peca of ["interruptorcliente", "promocaocliente", "auditoria", "telaauditoria"]) {
       expect(grau(peca), `${peca} com menos de 2 arestas — é ilha pelo invariante 1`).toBeGreaterThanOrEqual(2);
     }
-    // E a saída existe de fato: `auditoria` PARTE de alguma aresta. Só contar o
-    // grau aceitaria duas arestas de entrada, que é o mesmo defeito com outro
-    // número.
     expect(
       (m.edges ?? []).filter((e) => e.from === "auditoria").map((e) => e.to),
       "api_audit_log sem nenhuma aresta de SAÍDA: a feature registra e ninguém lê",
@@ -181,10 +137,6 @@ describe("mapas de arquitetura — coerência interna", () => {
   });
 
   it("a cobrança do revendedor está no mapa: nenhuma peça é ilha e todo espelho existe", () => {
-    // Spec §13: o mapa espelha recursos-opcionais, teto-de-orcamento,
-    // organizacoes-e-acesso e central-avisos, e traz o event_log, que não tem
-    // mapa próprio. "Espelha" só é verificável se o nó disser QUAL peça do
-    // outro mapa ele é: renomear a peça lá reprova aqui.
     type NoComEspelho = { id: string; lane: string; label: string; espelho?: string };
     const ler = (nome: string) =>
       JSON.parse(fs.readFileSync(path.join(DIR, nome), "utf8")) as {
@@ -254,9 +206,6 @@ describe("mapas de arquitetura — coerência interna", () => {
   });
 
   it("a suspensão que suspende está no mapa, e nenhuma peça dela é ilha", () => {
-    // O caso concreto do DoD 13 para a PR 1 da cobrança do revendedor. O laço
-    // de retorno é `fnReativar → itemCentral → central → fila`: é por ele que
-    // uma pessoa revisa o que chegou enquanto a IA estava calada.
     const m = JSON.parse(
       fs.readFileSync(path.join(DIR, "suspensao-de-organizacao.architecture.json"), "utf8"),
     ) as Mapa;
@@ -271,11 +220,6 @@ describe("mapas de arquitetura — coerência interna", () => {
   });
 
   it("o Jev está no mapa da escalação, com o laço de retorno", () => {
-    // O caso concreto do DoD 13 para o Jev. O genérico cobra ≥1 aresta; o
-    // invariante 7 pede o laço de retorno, e é ele que se nomeia aqui: a
-    // concordância medida em observação volta ao cartão onde o admin decide
-    // deixar o Jev decidir. Sem essa aresta, o modo observação mediria para
-    // ninguém ler.
     const m = JSON.parse(
       fs.readFileSync(path.join(DIR, "escalacao-ciclo-humano.architecture.json"), "utf8"),
     ) as Mapa;
@@ -312,9 +256,6 @@ describe("mapas de arquitetura — coerência interna", () => {
   });
 
   it("o Jev está no mapa do turno, ao lado do roteador, com o laço de retorno", () => {
-    // O roteador mora no mapa do turno (lane `router`), e é lá que o Jev dele
-    // entra (onda 2, bloco 2.2): as intenções entram nele, a escolha dele sai
-    // para o turno, e a observação volta ao cartão onde se decide deixá-lo decidir.
     const m = JSON.parse(fs.readFileSync(path.join(DIR, "agent-turn.workflow.json"), "utf8")) as Mapa;
     const arestas = m.edges ?? [];
     const grau = (id: string) => arestas.filter((e) => e.from === id || e.to === id).length;
@@ -328,23 +269,6 @@ describe("mapas de arquitetura — coerência interna", () => {
   });
 });
 
-/**
- * TODO KIND DE TURNO TEM PEÇA NO MAPA DO TURNO.
- *
- * É o gate que impede o mapa de envelhecer de novo — e ele existe porque a
- * alternativa não funciona: as duas frases erradas que este épico consertou
- * ("cadeia de 7 gates" com 10 na cadeia, "1 chamada de modelo" com 2) moravam em
- * `sublabel`, e prosa não tem catraca. Guardar a string seria guardar TEXTO.
- *
- * O que se guarda é ESTRUTURAL: um kind de turno novo — algo que o worker registra
- * como handler e a fila obriga a ter contato — é uma peça nova do runtime da IA, e
- * peça nova entra no mapa com pelo menos duas arestas, por doutrina. Foi
- * exatamente isso que não aconteceu quando `operator_turn` nasceu: o épico dos três
- * papéis criou um segundo turno de modelo e o mapa seguiu descrevendo um.
- *
- * A allowlist existe para o kind que legitimamente não é peça do mapa do turno, e
- * exige razão escrita.
- */
 describe("o mapa do turno conhece todos os turnos", () => {
   /** Kinds da fila que NÃO são turno de agente, com o motivo. */
   const NAO_SAO_TURNO: Record<string, string> = {
@@ -363,11 +287,6 @@ describe("o mapa do turno conhece todos os turnos", () => {
     const kinds = [...(m?.[1] ?? "").matchAll(/'([a-z_]+)'/g)].map((x) => x[1]!);
     expect(kinds.length).toBeGreaterThan(3);
 
-    // Olha os NÓS, não o arquivo inteiro. A primeira versão deste caso fazia
-    // `include` no texto do JSON e passava com o nó do Operador APAGADO — porque o
-    // nome do kind também aparece na prosa de um card. Um gate que aceita menção em
-    // vez de peça mede o proxy: descoberto por sabotagem, com a contagem prevista
-    // que não veio.
     const mapa = JSON.parse(
       fs.readFileSync(
         path.join(process.cwd(), "docs/architecture/agent-turn.workflow.json"),
@@ -398,15 +317,6 @@ describe("o mapa do turno conhece todos os turnos", () => {
   });
 });
 
-/**
- * TODO CHAMADOR DO GATE DE ORÇAMENTO É PEÇA DO MAPA DO TETO.
- *
- * `aplicarOrcamento` deixou de ser privado do seam para que o worker de mídia
- * recusasse com a MESMA régua — e o mapa seguiu mostrando só o turno chegando
- * nele. Quem mede o raio de uma mudança no gate pelo mapa não enxergava a visão
- * de imagem. Mesma lógica do caso dos kinds acima: o que se guarda é estrutural
- * (cada arquivo que chama o gate tem nó com aresta até ele), nunca o texto.
- */
 describe("o mapa do teto conhece todos os chamadores do gate", () => {
   const RAIZES = ["lib", "workers", "app"];
   const DEFINICAO = path.join("lib", "agent-engine", "edge", "llm", "run-model-call.ts");

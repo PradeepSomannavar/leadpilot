@@ -1,34 +1,3 @@
-/**
- * A GRADE DO ATENDENTE VÊ A OCUPAÇÃO DO GOOGLE DA DONA — PELA FUNÇÃO,
- * NÃO PELA SESSÃO. (issue #896, item 3)
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * A ocupação do Google era lida em `calendar_selected_external_events` com o
- * embed `calendar_connections!inner`, PELA SESSÃO de quem abriu a tela. A RLS
- * de `calendar_connections` só deixa ver a conexão do próprio usuário (o papel
- * não abre exceção), então para o Atendente a leitura devolvia — no melhor caso
- * — a ocupação DELE. O horário do Google da dona não existia na grade, e o
- * clique era recusado no servidor com uma frase que apontava para o lugar
- * errado: "fora dos horários que você publicou".
- *
- * O conserto é ler por `fn_agenda_ocupacao_google_do_dono` (migration 0260 —
- * `security definer`, dono por parâmetro `p_owner`), com a lista de donos vinda
- * do servidor (`donosDaAgenda()`). A RLS deixa de ser o filtro.
- *
- * ─── Como este teste reprova a volta ────────────────────────────────────────
- *
- * O cliente falso IMITA A RLS: `from("calendar_selected_external_events")`
- * devolve só as linhas da conexão de quem olha. Se a leitura voltar a passar
- * pela sessão, o compromisso da dona desaparece das duas provas de uma vez —
- * `c.froms` deixa de ser vazio e a lista de blocos perde a dona.
- *
- * ─── O que NÃO passa por aqui ───────────────────────────────────────────────
- *
- * O teste mede a LEITURA e a FRASE. Não mede banco de verdade (sem Docker nesta
- * máquina): a `fn_agenda_ocupacao_google_do_dono` é falsificada aqui, com as
- * cinco colunas que a migration declara.
- */
 import { describe, expect, it } from "vitest";
 
 import { razaoDoBloco } from "@/lib/agenda/grade-interativa";
@@ -78,22 +47,10 @@ const COMPROMISSO_DO_ATENDENTE: LinhaDaConexao = {
 
 const LINHAS = [COMPROMISSO_DA_DONA, LIVRE_DA_DONA, COMPROMISSO_DO_ATENDENTE];
 
-/**
- * Cliente falso com a RLS de `calendar_connections` NO CAMINHO DA SESSÃO.
- *
- * `from(...)` responde como a sessão responderia para `quemOlha`; `rpc(...)`
- * responde como a função `security definer` responde, para o dono que ela
- * recebeu em `p_owner`. É a diferença entre os dois caminhos que este arquivo
- * mede.
- */
 function clienteComRls(quemOlha: string) {
   const froms: string[] = [];
   const rpcs: Array<{ nome: string; args: Record<string, unknown> }> = [];
 
-  // A linha como a SESSÃO a vê, com o embed que a leitura antiga pedia. É de
-  // propósito que o embed venha preenchido: se a leitura voltar a passar por
-  // aqui, ela roda e o teste falha nas ASSERÇÕES (blocos e `froms`), não num
-  // TypeError de fixture — a prova fica limpa.
   const colunas = (linha: LinhaDaConexao) => ({
     id: `conexao:${linha.dono}:${linha.starts_at}`,
     starts_at: linha.starts_at,

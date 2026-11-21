@@ -5,29 +5,10 @@ import pg from "pg";
 import { runFollowupTick, type FollowupJobRequest, type TickDeps } from "@/lib/followup/engine";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
 import { flowGraphSchema, type FlowGraph } from "@/lib/followup/graph-schema";
-// O schema do OUTRO lado da fila. Importado só aqui, e só no teste: agent-engine
-// nunca importa followup/* (a dependência é numa direção só) — mas provar que as
-// duas metades do contrato casam exige ver as duas no mesmo lugar.
 import { followupTurnPayloadSchema } from "@/lib/agent-engine/agent/followup-turn";
 
 import { isolarFixtureDeFollowup } from "./followup-isolamento";
 import { relogioAncoradoNoBanco } from "./followup-relogio";
-
-/**
- * Task 5.1 — a ponte engine ⇄ job_queue contra Postgres real (baseline
- * aplicado). Reusa o adapter pg-puro de produção (`createPgAdminClient`,
- * lib/followup/turn-bridge.ts) — a MESMA implementação que a wiring real
- * (workers/agent-worker/main.ts) usa, então esta suíte prova o adapter de
- * verdade, não um duplicado de teste.
- *
- * Congela: (1) nó action — engine enfileira → completeTurnForEnrollment
- * conclui → enrollment avança; dupla conclusão (idempotency_key colidindo) é
- * no-op; (2) nó ai_classify — classe bate na aresta exata; classe desconhecida
- * cai no fallback 'always'; (3) grace do ai_classify vence sem turno concluído
- * ⇒ o PRÓPRIO tick do engine roteia 'no_reply' sem reenfileirar (node-handlers
- * fix desta task); (4) wait smart — completeTurnForEnrollment clampa contra o
- * grafo pinado real.
- */
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -180,9 +161,6 @@ beforeAll(() => {
   flowGraphSchema.parse(FIXED_WAIT_GRAPH);
 });
 
-// Este arquivo compara `tick.scheduled`/`jobs.length` com números exatos e roda
-// com `limit: 5`. Sem isolar, o lote pode vir inteiro de enrollments alheios —
-// ver ./followup-isolamento.ts para a medição.
 beforeEach(async () => {
   await isolarFixtureDeFollowup(pool);
 });
@@ -230,9 +208,6 @@ describe("completeTurnForEnrollment — nó action, ciclo completo", () => {
     const jobs: FollowupJobRequest[] = [];
     await runFollowupTick(makeTickDeps(jobs), { limit: 5 }); // enqueue: steps_taken 0→1
 
-    // simula outro worker já tendo concluído o MESMO passo (mesma idempotency_key
-    // `a1:1` que completeTurnForEnrollment vai tentar gravar) — corrida real entre
-    // 2 tentativas do mesmo job.
     await pool.query(
       `insert into followup_enrollment_events (organization_id, enrollment_id, node_id, event_type, payload, idempotency_key)
        values ($1, $2, 'a1', 'action_sent', '{}', 'a1:1')`,
@@ -337,11 +312,6 @@ describe("plano de tempo — acionamento decide, espera obedece", () => {
       },
     ]);
 
-    // CONTRATO entre as duas pontas. O engine emite este payload e quem o lê é o
-    // handler do worker, do outro lado da fila — e as duas metades só casam por
-    // convenção: o schema tem `.passthrough()` e `waits` é opcional, então um
-    // nome de campo divergente passa pela validação e só explode no worker, em
-    // produção. Aqui o payload REAL do engine atravessa o schema REAL do handler.
     const aceito = followupTurnPayloadSchema.parse(planJob!.payload);
     expect(aceito.purpose).toBe("plan_timing");
     expect(aceito.waits).toEqual(planJob!.payload.waits);
@@ -363,18 +333,6 @@ describe("plano de tempo — acionamento decide, espera obedece", () => {
       clampado: false,
     });
 
-    // 3. A ESPERA. É aqui que a versão anterior falhava: ela agendava max_ms
-    //    (30min) qualquer que fosse o plano — a tela oferecia adaptativo e o
-    //    motor esperava sempre o teto.
-    //
-    //    O empurrão de `next_eval_at` para o passado não é conveniência: a ponte
-    //    grava o instante com o relógio do PROCESSO e o claim compara com o
-    //    `now()` do POSTGRES. Os dois relógios não são o mesmo, e quando o do
-    //    processo está à frente por alguns milissegundos o enrollment não é
-    //    devido, o tick não o reclama, e `next_eval_at` fica valendo o instante
-    //    do passo anterior — o teste falharia por corrida de relógio, sem nada a
-    //    ver com o plano. Em produção isso é invisível (o tick seguinte vem em
-    //    um minuto); aqui os dois passos são consecutivos.
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
     ]);

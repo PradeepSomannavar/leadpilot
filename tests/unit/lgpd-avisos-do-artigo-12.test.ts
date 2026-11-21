@@ -1,32 +1,3 @@
-/**
- * OS AVISOS DO ART. 12.º DIZEM O QUE A LEI MANDA DIZER — e o motivo não é opcional.
- *
- * ─── O defeito (#2342) ───────────────────────────────────────────────────────────────────────
- *
- * A triagem mediu que a anonimização terminava em silêncio: o pedido de exclusão era
- * cumprido, o SLA marcava D+15, e o titular não recebia NADA. O art. 12.º, n.º 3 do RGPD
- * obriga a informar depois de apagar; os n.ºs 3 e 4 obrigam a informar a recusa — ou a
- * prorrogação, com o MOTIVO — no prazo de um mês.
- *
- * ─── O texto é UM só, e é o de fora do Brasil ────────────────────────────────────────────────
- *
- * Decisão de produto de 2026-10-16: os avisos novos valem só para organizações FORA do Brasil.
- * O ramo brasileiro do texto (o antigo `mensagemDoBrasil`, com a LGPD citada artigo por artigo)
- * saiu inteiro deste módulo — o texto brasileiro fica para uma revisão própria. Quem impede uma
- * organização brasileira de chegar aqui é o worker (que não chama o aviso de apagamento) e a rota
- * do art. 12.º (que recusa antes de tocar em qualquer coisa), e os dois têm caso próprio.
- *
- * ─── O que este arquivo mede ─────────────────────────────────────────────────────────────────
- *
- *   1. o prazo de um mês é contado do recebimento, e o AVISO afirma tê-lo cumprido — mas só
- *      quando cumpriu: fora do prazo a frase muda (o e-mail não mente sobre o prazo);
- *   2. recusa e prorrogação SEM motivo LANÇAM — a rota responde 422 em vez de mandar um
- *      e-mail pela metade (`MotivoObrigatorio`);
- *   3. o texto é `pt-PT`, sem LGPD, e o rótulo da linha da lei vem do PERFIL
- *      (`lei.rotuloNoDocumento`, como no e-mail de exportação), não de um "Base legal:" fixo;
- *   4. o motivo entra ESCAPADO — o e-mail é HTML e o motivo vem do operador;
- *   5. nenhum texto carrega o nome do produto: o remetente é a marca de quem OPEROU.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -166,22 +137,11 @@ describe("o e-mail de apagamento é honesto quanto ao prazo", () => {
 
 describe("o texto é o de FORA do Brasil — o ramo brasileiro saiu inteiro", () => {
   const fonte = readFileSync(join(process.cwd(), "lib", "lgpd", "avisos-do-artigo-12.ts"), "utf8");
-  /**
-   * O arquivo SEM COMENTÁRIOS.
-   *
-   * O cabeçalho do módulo ESCREVE o que saiu (nomeia o `mensagemDoBrasil` e o ramo
-   * pt-BR para quem for escrever o texto brasileiro na revisão própria), e caçar o
-   * literal na prosa reprovaria o próprio comentário que explica a decisão — a
-   * mesma armadilha que `vitest.cercas.ts` documenta. A régua é o CÓDIGO.
-   */
   const codigo = fonte
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .replace(/(^|[^:])\/\/[^\n]*/g, "$1 ");
 
   it("não existe mais `mensagemDoBrasil` nem linha `pt-BR` no módulo", () => {
-    // A decisão de 2026-10-16 tirou o texto brasileiro DESTE arquivo inteiro, e é
-    // asserção de fonte de propósito: nenhuma frase brasileira pode voltar por
-    // descuido num rebase.
     expect(codigo, "o ramo brasileiro do texto voltou").not.toContain("mensagemDoBrasil");
     expect(codigo, "há linha em pt-BR no módulo do aviso").not.toContain("pt-BR");
   });

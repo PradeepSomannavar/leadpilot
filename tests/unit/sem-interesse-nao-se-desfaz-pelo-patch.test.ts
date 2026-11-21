@@ -1,18 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A RECUSA "SEM INTERESSE" SÓ SE DESFAZ PELA PORTA DELA (decisão D3).
- *
- * O DELETE de `/api/v1/contacts/[id]/sem-interesse` exige administrador e audita
- * `recusa_desfeita`. O PATCH de contato (papel `agent`, inclusive por token de API)
- * aceita `consent` livre e faz merge por finalidade: sem a trava, mandar
- * `marketing: { granted: true }` apagava a recusa sem rastro e devolvia o contato à
- * prospecção e às Campanhas.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * Tirar o `if` da recusa em `patchContactHandler` (`app/api/v1/contacts/_handler.ts`):
- * o primeiro caso fica vermelho, e só ele.
- */
 const auditSpy = vi.fn(async (_entrada: { metadata?: Record<string, unknown> }) => undefined);
 vi.mock("@/lib/audit", () => ({
   audit: auditSpy,

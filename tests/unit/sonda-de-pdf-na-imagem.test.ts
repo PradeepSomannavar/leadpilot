@@ -47,11 +47,6 @@ async function rodarSonda(ambiente: Record<string, string>) {
   }
 }
 
-/**
- * O runtime do Turbopack, no contrato que a sonda usa (lido do arquivo real):
- * `module.exports = (sourcePath) => ({ m: (id) => módulo, c: (chunkPath) => carrega })`.
- * O formato do chunk é o "comprimido": uma corrida de ids seguida de UMA fábrica.
- */
 const RUNTIME_SINTETICO = `
 const fabricas = new Map();
 function instalar(itens) {

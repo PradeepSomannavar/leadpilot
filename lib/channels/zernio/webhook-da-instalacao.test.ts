@@ -1,21 +1,3 @@
-/**
- * `webhook-da-instalacao` — o webhook ÚNICO das conexões por um clique.
- *
- * O que este arquivo prova, com provedor, banco e `platform_config` dublados:
- *   1. a primeira conexão CRIA uma assinatura só, filtrada aos PERFIS das
- *      conexões ativas, com o segredo gerado e guardado uma vez;
- *   2. as seguintes só ATUALIZAM o filtro da mesma assinatura — nunca uma por
- *      número, nunca o segredo trocado;
- *   3. sem conexão ativa, a assinatura é DESLIGADA e nunca recebe lista vazia
- *      (no provedor, `[]` quer dizer TODOS os perfis da conta);
- *   4. segredo recém-gerado com uma assinatura antiga na mesma URL: a antiga sai
- *      (assinaria com um segredo que ninguém mais tem);
- *   5. o filtro sai da base DEPOIS de escrever: se uma conexão entrou no meio, a
- *      passada se repete;
- *   6. a remoção (sem URL) só ajusta a que existe: não cria assinatura;
- *   7. acima de 50 perfis (o teto do filtro no provedor) a assinatura fica sem
- *      filtro em vez de ser recusada.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({

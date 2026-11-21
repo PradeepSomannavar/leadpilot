@@ -17,38 +17,6 @@ vi.mock("@/components/ui/sheet", () => ({
   SheetTitle: ({ children }: { children: React.ReactNode }) => <h1>{children}</h1>,
 }));
 
-/**
- * A ANOTAÇÃO INTERNA DO COMPROMISSO APARECE PARA QUEM VAI ATENDER.
- *
- * ## O defeito que este arquivo vigia
- *
- * O assistente coleta a qualificação inteira do lead, marca a reunião e grava o
- * resumo na anotação do agendamento — coluna que a rota aceita, o handler
- * persiste e a ferramenta MCP oferece como "anotação INTERNA da equipe". Nenhuma
- * tela lia a coluna: quem ia atender chegava à reunião sem nada. O contraste
- * denunciava o buraco — no caminho da TRANSFERÊNCIA o mesmo resumo chegava, pelo
- * `reason` do handoff, e virava item visível na Central. Quanto melhor o
- * assistente trabalhava, menos o humano recebia.
- *
- * ## O que a régua mede — e o que ela NÃO mede
- *
- * Aqui se RENDERIZA o painel de detalhe com uma anotação gravada e se exige que
- * ela apareça, com o rótulo; e se renderiza sem anotação, exigindo que o bloco
- * não nasça vazio. Nada é medido por amostragem de texto: é o DOM.
- *
- * **NÃO MEDIDO aqui:** a leitura no banco. Quem a cobre é a asserção de forma do
- * `select` da rota, no fim do arquivo — o mesmo desenho de
- * `agenda-local-e-observacao-na-marcacao.test.ts`.
- *
- * ## As mutações que este arquivo reprova
- *
- *   · tirar a anotação do `select` da rota do detalhe — o defeito volta: a
- *     coluna é gravada e ninguém a lê;
- *   · apagar o bloco que a mostra no painel;
- *   · mostrar o bloco quando não há anotação (um rótulo órfão na tela);
- *   · levar a anotação para dentro de `listaAgendamentos`, que a devolveria ao
- *     assistente — que fala com o CLIENTE.
- */
 const ANOTACAO =
   "Reunião — Clalber / Cloudtracking / SaaS / De 71 a 100 mil\nDecisor: o próprio Clalber";
 

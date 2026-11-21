@@ -1,37 +1,3 @@
-/**
- * O 401 DO TURNO RENOVE, RELÊA A CREDENCIAL E REPETE COM O TOKEN NOVO (#3371, fatia 4 + #4361).
- *
- * ## O que aconteceu em produção
- *
- * `chamarComRetryUnicoEm401` existia em `lib/ai/pontos/renovacao-da-assinatura.ts`
- * desde a fiação da assinatura e **não tinha chamador de produção** — só os
- * testes dele (`tests/unit/provedor-assinatura-login-pkce.test.ts`). No cliente
- * Obralivre, o `401 · Provided authentication token is expired` apareceu em 107
- * turnos seguidos: cada turno caía na política de reserva sem NUNCA tentar
- * renovar, e a IA ficou ~26 h calada com cota sobrando.
- *
- * ## O defeito que a fatia 4 deixou passar (#4361)
- *
- * O teste antigo CONTAVA duas chamadas mas não conferia QUAL TOKEN a segunda
- * enviou. E o seam renovava no banco e repetia com o MESMO `cfgUsada` — a 2ª
- * tentativa saía com o access_token que acabou de dar 401, tanto com renovação
- * bem-sucedida quanto com `em_curso` (a trava de 30 s de outro processo em
- * `renovarComTravaDeBanco`, que a repetição imediata não esperava). Com
- * renovação RECUSADA, a repetição era mantida: um POST certo de 401 com o token
- * morto. O conserto: reler a credencial e só repetir com o token NOVO; em
- * `em_curso`, esperar o dono da trava gravar; sem token novo, desistir com o
- * motivo — sem insistir.
- *
- * ## O que este arquivo prova
- *
- *  1. `401 → renova → relê → 200`: a 1ª tentativa envia o token velho, a 2ª
- *     envia o NOVO (a fábrica dublê grava o `apiKey` de cada POST).
- *  2. `em_curso`: o turno ESPERA a renovação de quem tem a trava (releitura em
- *     tentativas) e repete com o token do vencedor — sem abrir aviso de conta.
- *  3. `em_curso` sem token novo ao fim da espera: desiste, UM POST só.
- *  4. Renovação RECUSADA: não insiste — UM POST só e o aviso na Central.
- *  5. Releitura devolvendo o MESMO token: desiste com o motivo, UM POST só.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { streamText } from "ai";
@@ -62,9 +28,6 @@ vi.mock("@/lib/ai/credenciais/login-codex", () => ({
     refresh_token: "refresh-de-teste",
     expires_at: Date.now() + 60_000,
   })),
-  // A RELEITURA da credencial depois da renovação (#4361). Default: o par já
-  // RENOVA DO — quem quiser o caminho da desistência (mesmo token) sobrescreve
-  // no próprio teste.
   lerLoginCodex: vi.fn(),
   renovarAssinaturaNoTurno: vi.fn(),
   JANELA_DA_TRAVA_MS: 30_000,
@@ -119,13 +82,6 @@ function poolDaAssinatura() {
   return { query } as never;
 }
 
-/**
- * O TOKEN que cada POST levou. A fábrica do registry recebe o `apiKey` que o
- * seam montou, e é ele que o provedor manda no `Authorization`. Registrar aqui
- * é conferir, por baixo do SDK, qual credencial cada tentativa enviou — o
- * buraco que deixou o #4361 passar era exatamente a contagem de chamadas sem
- * esta conferência.
- */
 const tokensPorTentativa: string[] = [];
 
 const registry = {
@@ -169,11 +125,6 @@ function respostaRecusada(erro: Error) {
   };
 }
 
-/**
- * O dublê do stream com um roteiro: a n-ésima chamada devolve o que o roteiro
- * manda. É o que permite "401 na primeira, 200 na segunda" sem inventar estado
- * fora do seam.
- */
 function roteiroDoProvedor(passos: Array<"ok" | "401">) {
   let indice = 0;
   const erro = erro401();
@@ -261,9 +212,6 @@ describe("401 → renova → 200: o turno é entregue com o token NOVO", () => {
 
     await rodar();
 
-    // A prova que faltava: não basta CONTAR duas chamadas — é preciso conferir
-    // qual credencial cada uma levou. Sem isto, o repeat-com-token-velho passava
-    // no teste verde e derrubava o turno na rua.
     expect(tokensPorTentativa, "cada tentativa deve sair por um POST").toHaveLength(2);
     expect(tokensPorTentativa[0], "a 1ª tentativa deve sair com o token em uso").toBe(TOKEN_VELHO);
     expect(tokensPorTentativa[1], "a 2ª tentativa repetiu o token que acabou de dar 401").toBe(TOKEN_NOVO);
@@ -280,9 +228,6 @@ describe("401 → renova → 200: o turno é entregue com o token NOVO", () => {
 
   it("⭐ releitura devolvendo o MESMO token: não insiste — UM POST só, com o motivo (#4361)", async () => {
     roteiroDoProvedor(["401", "401"]);
-    // A renovação devolveu `ok`, mas a credencial no banco continua com o mesmo
-    // access_token (a gravação não apareceu na leitura). Repetir seria o segundo
-    // POST certo de 401 que o issue manda não fazer.
     vi.mocked(lerLoginCodex).mockResolvedValue(par(TOKEN_VELHO));
 
     await expect(rodar()).rejects.toThrow("Provided authentication token is expired");
@@ -390,10 +335,6 @@ describe("renovação RECUSADA: não insiste (#4361)", () => {
     await expect(rodar()).rejects.toThrow("Provided authentication token is expired");
 
     expect(vi.mocked(renovarAssinaturaNoTurno)).toHaveBeenCalledTimes(1);
-    // A asserção mudou de 2 POSTs para 1 COM O CONSENTIMENTO DO ISSUE #4361:
-    // "se a releitura devolver o mesmo token, não insistir e devolver o erro
-    // com o motivo". Repetir com um token que a renovação ACABOU DE RECUSAR é
-    // o POST certo de 401 que o issue manda não fazer — não é afrouxamento.
     expect(vi.mocked(streamText), "insistiu depois de recusa de renovação").toHaveBeenCalledTimes(1);
     expect(tokensPorTentativa).toEqual([TOKEN_VELHO]);
     // O motivo da desistência sai no log do turno.

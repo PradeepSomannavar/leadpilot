@@ -1,27 +1,3 @@
-/**
- * POST /api/v1/message-templates — idempotência do caminho de criação.
- *
- * O que estes casos provam, e por que nesta forma:
- *
- * 1. Duas requisições idênticas (mesma chave, mesmo corpo) criam **um**
- *    template. A asserção é na CONTAGEM de inserts, não só na resposta: um
- *    caminho que devolvesse a resposta gravada e inserisse de novo passaria
- *    numa asserção de igualdade de corpo e ainda assim duplicaria dado.
- * 2. Mesma chave com corpo diferente devolve 409 `idempotency_conflict` — o
- *    código que o contrato (spec 01 §7.3) e o mapa de erros do frontend
- *    (`docs/specs/09` §8) já esperam.
- * 3. Sem a chave, o comportamento é o de antes: cria e não grava recibo. É o
- *    caso que impede o conserto degenerado de "exigir chave sempre", que
- *    quebraria todo chamador atual.
- * 4. Chave malformada é recusada antes de qualquer efeito, e sem recibo.
- * 5. O recurso de ÁUDIO nasce como linha sem texto — o conteúdo dele é o
- *    arquivo, que entra pela rota de `midias` logo depois (#2833).
- * 6. Campo de mídia no corpo da criação é IGNORADO: caminho de arquivo só
- *    entra por upload, que é quem confere os bytes.
- *
- * O helper é exercitado de verdade (não é mockado): o que se testa é a
- * integração entre a rota e ele.
- */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
@@ -78,9 +54,6 @@ function banco() {
         }),
       };
     }
-    // idempotency_keys — a mesma cadeia que o helper usa: leitura, reserva
-    // (`insert`) e recibo terminal / tomada de posse (`update`), este último
-    // aguardado direto ou por `.select().maybeSingle()`.
     const filtros: Array<[string, unknown]> = [];
     let maiorQue: [string, unknown] | null = null;
     let patch: Linha | null = null;
@@ -203,10 +176,6 @@ describe("POST /api/v1/message-templates — idempotência", () => {
   it("(5) recurso de ÁUDIO nasce como linha sem texto e sem coluna de mídia", async () => {
     const db = banco();
 
-    // O corpo do áudio é VAZIO: o conteúdo é o arquivo, que entra por
-    // `POST /message-templates/:id/midias` logo depois (o id ainda não existe
-    // neste POST). Nenhum campo de mídia nasce aqui — não há coluna para ela:
-    // o áudio é uma entrada de `midias`, e quem a grava é a rota de upload.
     const resposta = await POST(req({ title: "Áudio preço", body: "" }));
 
     expect(resposta.status).toBe(201);

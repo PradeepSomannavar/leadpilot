@@ -1,27 +1,3 @@
-/**
- * O SELETOR "QUANDO O CONTATO TIVER HORÁRIO MARCADO" NO FOLLOW-UP DO AGENTE
- * (#3813) — a perna da TELA que faltava.
- *
- * ─── O buraco medido na main ────────────────────────────────────────────────
- *
- * O contrato (`lib/agenda/escolha-no-envio.ts`) e a leitura já existiam: o
- * disparo do follow-up lê `followup.quando_ha_compromisso` ao lado de
- * `send_window` (`lib/followup/janela-de-disparo.ts`) e o schema da versão já
- * aceita a chave (`lib/ai/agents/validation.ts`). A tela de AUTOMAÇÃO tinha o
- * rádio por ação (`ActionConfigForm`). O follow-up do AGENTE não tinha onde
- * escolher — `git grep quando_ha_compromisso -- app/app/ai/agents` voltava
- * vazio. Resultado: todo fluxo de follow-up adiava, sem que o operador pudesse
- * mandar mesmo assim nem pedir o pulo registrado.
- *
- * ─── Por que pela TELA e pelo PAYLOAD SALVO ─────────────────────────────────
- *
- * Um teste do seletor isolado passaria mesmo que o formulário não levasse o
- * valor até `saveAgentDraftAction` — e a chave morreria entre o `FollowupValue`
- * e o `toVersionPayload`. Aqui se clica no rádio e em "Salvar rascunho", e o
- * que se confere é o payload que a Server Action recebe, DEPOIS de
- * `versionCreateSchema` — o mesmo zod que o servidor usa e que, sendo
- * `.strict()`, recusaria (não ignoraria) a chave.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -130,11 +106,6 @@ function abrirEditor(followup: Record<string, unknown>) {
   };
 }
 
-/**
- * "Salvar rascunho" só habilita com o formulário SUJO (`!dirty && isEdit`).
- * Uma edição qualquer no prompt basta para o payload sair — e é o que estes
- * casos precisam quando o assunto é só o que a tela MANDA, sem clique no rádio.
- */
 function sujarOPrompt() {
   fireEvent.change(
     screen.getByDisplayValue("Você é a Sofia, assistente do consultório. Atenda com acolhimento."),

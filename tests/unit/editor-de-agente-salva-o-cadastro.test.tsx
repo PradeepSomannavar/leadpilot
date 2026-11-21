@@ -1,40 +1,3 @@
-/**
- * O EDITOR DE AGENTE TEM DE SALVAR O QUE ELE DEIXA EDITAR.
- *
- * ─── O defeito, medido na fonte ─────────────────────────────────────────────
- *
- * Em `/app/ai/agents/[id]`, os campos **Nome**, **Descrição** e **Ordem de
- * preferência** aceitavam digitação, tinham validação própria e habilitavam o
- * botão "Salvar rascunho" — e o envio os descartava inteiros.
- *
- * A causa é de uma linha: em modo edição, o único construtor do envio era
- * `toVersionPayload()`, que monta as colunas de `ai_agent_versions`. Os três
- * campos moram em `ai_agents`, tabela que a server action só LIA (o SELECT de
- * sanidade) e nunca escrevia. Publicar também não os copia:
- * `fn_publish_ai_agent_version` toca `published_version_id` e `updated_at`.
- *
- * O que torna isso caro é que nada falha: a validação passa, o aviso verde diz
- * "Rascunho vN salvo." e a publicação responde sucesso. Todas as frases são
- * verdadeiras — a respeito da VERSÃO, a única coisa gravada. Numa auditoria de
- * instalação self-host: 8 `ai_agent.published`, 7 `ai_agent.version_created`,
- * ZERO `ai_agent.updated`.
- *
- * E `priority` é o desempate que o motor usa (`order by a.priority desc`, em
- * `lib/agent-engine/agent/agent-config.ts`): numa organização com dois agentes,
- * o dono não conseguia escolher qual atende o cliente.
- *
- * ─── O que cada bloco vigia ────────────────────────────────────────────────
- *
- * 1. A TELA — clicar em "Salvar rascunho" leva os três campos ao servidor.
- *    É o defeito relatado, exercitado pelo DOM: digita, clica, e se cobra o que
- *    saiu daqui.
- * 2. O SERVIDOR — a action grava em `ai_agents` filtrando a organização, e só
- *    quando algo mudou (rodada sem efeito não é mutação e não vira auditoria).
- *    Inclui a ORDEM: escopo inválido não pode deixar o nome já trocado.
- * 3. A CLASSE — todo campo do formulário sai em ALGUM payload. É a guarda
- *    contra a repetição: o próximo campo que alguém acrescentar ao estado sem
- *    acrescentar ao envio reprova aqui, e não em produção.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -84,10 +47,6 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
-
-// ---------------------------------------------------------------------------
-// 1. A TELA
-// ---------------------------------------------------------------------------
 
 const CREDENCIAIS = [
   { id: CREDENCIAL, provider: "anthropic", label: "chave da casa", is_active: true },
@@ -359,10 +318,6 @@ describe("editor de agente — ver as fotos que o cliente envia (9108)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 2. O SERVIDOR
-// ---------------------------------------------------------------------------
-
 interface Gravacoes {
   cadastro: Record<string, unknown> | null;
   filtros: Array<[string, unknown]>;
@@ -394,17 +349,6 @@ function adminDuble(agente: Record<string, unknown>) {
           },
         };
       }
-      // ai_agent_versions. As DUAS consultas da action passam por aqui e se
-      // distinguem pela FORMA de terminar: a LISTA de versões — de onde
-      // `escolherVersoesDaTela` tira o rascunho vigente — é aguardada direto,
-      // sem `.maybeSingle()`; a do maior número termina em `.maybeSingle()`.
-      // Aqui a lista é VAZIA ("nenhuma versão ainda"), o que manda a action pelo
-      // ramo da criação. Um dublê que devolvesse rascunho na lista a mandaria
-      // pelo PATCH, e este arquivo mediria o caminho errado.
-      //
-      // O `then` é obrigatório e não enfeite: sem ele o `await` da lista devolve
-      // o próprio objeto, `data` vem `undefined`, e o vazio acontece por
-      // acidente — verde que não mede nada.
       const selDe = () => {
         const sel: Record<string, unknown> = {
           eq: () => sel,
@@ -456,9 +400,6 @@ const VERSION_PAYLOAD = {
   knowledge_source_ids: [],
 };
 
-// `published_version_id` está aqui porque a action o PEDE no mesmo SELECT e o
-// usa para decidir em qual rascunho escrever. Fixture sem a coluna faz a régua
-// receber `undefined` e mediria um caminho que a produção não tem.
 const CADASTRO_ATUAL = { id: AGENTE, kind: "mcp_agent", archived_at: null, name: "Recepção", description: "atende quem chega", priority: 3, published_version_id: null };
 
 async function salvarNoServidor(cadastro: unknown, agente = CADASTRO_ATUAL) {
@@ -509,9 +450,6 @@ describe("saveAgentDraftAction — o cadastro do agente", () => {
   });
 
   it("não escreve nada quando o escopo da versão é inválido", async () => {
-    // A ordem é o ponto: se o cadastro fosse gravado antes da validação de
-    // escopo, um escopo inválido devolveria erro com o nome JÁ trocado — a
-    // lista mostrando o novo e o editor o velho.
     cena.escopo = { ok: false };
     const res = (await salvarNoServidor({
       name: "Vitória",
@@ -549,10 +487,6 @@ describe("saveAgentDraftAction — o cadastro do agente", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 3. A CLASSE — nenhum campo do formulário fica de fora do envio
-// ---------------------------------------------------------------------------
-
 describe("todo campo do formulário viaja em algum payload", () => {
   it("as chaves de FormState são cobertas pelos construtores do envio", () => {
     const fonte = readFileSync(
@@ -587,19 +521,6 @@ describe("todo campo do formulário viaja em algum payload", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 4. "Quando falar": o cliente pede (#4345)
-// ---------------------------------------------------------------------------
-
-/**
- * A quarta opção de "Quando falar" precisa existir NA TELA e sobreviver ao
- * caminho de salvar. O valor mora numa coluna de VERSÃO: seletor que mostra a
- * opção e grava outra coisa faria o dono escolher em vão — o mesmo silêncio de
- * que a #463 tratou para os campos de cadastro.
- *
- * A prova é pela tela de verdade (o gatilho do seletor renderiza o rótulo do
- * item selecionado; item inexistente cai no vazio), no idioma pt e no es.
- */
 describe("editor de agente — quando falar: o cliente pede (#4345)", () => {
   function abrirComVoz(quando: string, locale?: string) {
     acoes.salvar.mockResolvedValue({ ok: true, data: { version_id: "v2", version_number: 2 } });

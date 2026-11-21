@@ -10,12 +10,6 @@ import {
   recordRunMetrics,
 } from './metrics';
 
-/**
- * Sem estas duas métricas não há régua para "a IA demora": o que existia era a
- * soma das latências das chamadas de modelo, que não vê a fila nem o turno.
- * O banco é um dublê que só registra as consultas: o que se confere é o que o
- * worker manda gravar, e de onde vem cada instante.
- */
 function poolFalso(llmCalls: number) {
   const consultas: Array<{ sql: string; params: unknown[] }> = [];
   const pool = {
@@ -110,18 +104,6 @@ describe('recordRunMetrics: tempo de fila e duração do job', () => {
   });
 });
 
-/**
- * #4362 — o aviso de cache contava no denominador chamadas que NUNCA vão para
- * cache: o provedor só guarda prefixo a partir de 1.024 tokens de ENTRADA, e os
- * classificadores ficam abaixo disso. No relato do autor, `agent_turn` a 40,9% e
- * `checkpoint` a 0,2% (com ~3.700 tokens por chamada) arrastavam a média e o
- * aviso reabria sozinho.
- *
- * O dublê abaixo aplica o MESMO recorte que a consulta pede: se o SQL filtrou as
- * chamadas cacheáveis, soma só elas; se não filtrou — a versão com o defeito —,
- * devolve o total. Assim a falta do recorte aparece como NÚMERO errado, e não
- * como um teste que só confere o texto do SQL.
- */
 interface ChamadaFalsa {
   purpose: string;
   provider: string;
@@ -136,9 +118,6 @@ function poolComChamadas(chamadas: ChamadaFalsa[]) {
     query: async (sql: string, params: unknown[] = []) => {
       consultas.push({ sql, params });
       if (sql.includes('from llm_calls')) {
-        // Os totais são de todas as chamadas; o recorte cacheável só existe se a
-        // consulta pediu o filtro. Sem o filtro, o classificador entra na razão —
-        // é exatamente o defeito que o teste cobra.
         const cacheaveis = sql.includes(filtro)
           ? chamadas.filter((c) => c.input_tokens >= CACHEABLE_INPUT_TOKENS_MIN)
           : chamadas;
@@ -219,11 +198,6 @@ interface GrupoFalso {
   cache_read_tokens: number;
 }
 
-/**
- * Dublê do alerta: a contagem de runs vem de `metrics` (amostra mínima) e o
- * recorte vem de `llm_calls`. O `avg_ratio` das métricas antigas é 0,2 — a média
- * diluída pelo classificador, que é justamente o que não pode mais decidir o aviso.
- */
 function poolDoAlerta(runs: number, grupos: GrupoFalso[]) {
   const consultas: Array<{ sql: string; params: unknown[] }> = [];
   const inserts: unknown[][] = [];
@@ -246,12 +220,6 @@ function poolDoAlerta(runs: number, grupos: GrupoFalso[]) {
   return { pool: pool as unknown as pg.Pool, consultas, inserts };
 }
 
-/**
- * Dublê do alerta com as chamadas CRUAS: aplica o mesmo recorte que a consulta
- * pediu e agrega como o `group by purpose, provider` do SQL. Sem o filtro na
- * consulta, o classificador entra no denominador e a decisão muda — a falta da
- * régua aparece como NÚMERO errado, não como um teste que só lê o texto do SQL.
- */
 function poolDoAlertaDeChamadas(runs: number, chamadas: ChamadaFalsa[]) {
   const consultas: Array<{ sql: string; params: unknown[] }> = [];
   const inserts: unknown[][] = [];
@@ -344,10 +312,6 @@ describe('evaluateCacheHitAlert: decidido só pelas chamadas cacheáveis (#4362)
   });
 
   it('o classificador de 800 tokens não volta ao denominador: sem o filtro na consulta, o aviso dispararia', async () => {
-    // O caso do relato B da issue: 10 turnos grandes a 50% de cache (metade da
-    // entrada lida do cache) e 318 classificadores curtos que NUNCA cacheiam.
-    // Somando tudo, a razão é 25.000/304.400 = 8,2% e o aviso abre; só nas
-    // chamadas cacheáveis ela é 25.000/50.000 = 50,0% — acima do alvo.
     const chamadas: ChamadaFalsa[] = [
       ...Array.from({ length: 10 }, () => ({
         purpose: 'agent_turn',

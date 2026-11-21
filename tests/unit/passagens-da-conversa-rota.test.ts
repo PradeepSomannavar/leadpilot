@@ -6,32 +6,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 
-/**
- * A ROTA QUE ALIMENTA O CARTÃO DA PASSAGEM — e por que ela lê com o client da
- * SESSÃO.
- *
- * ═══ O que está em jogo ═══
- *
- * A linha de `passagens_de_atendimento` carrega o que a IA concluiu sobre uma
- * pessoa: o que ela quer, o que já foi tentado, as palavras dela. A policy da
- * tabela (0291) exige TRÊS condições para ler — organização, papel `agent`+ e
- * `fn_can_view_conversation`. O service role bypassa RLS: uma leitura com admin
- * aqui entregaria o briefing de um atendimento que a política de visibilidade
- * não deixa a pessoa abrir. O link já é protegido; o TEXTO só é protegido se o
- * client for o da sessão.
- *
- * É exatamente o defeito que a Central tem e que esta entrega contornou pelo
- * outro lado (o corpo do aviso ficou curto, sem conversa). Repeti-lo aqui
- * desfaria aquilo.
- *
- * ═══ O que este arquivo NÃO prova ═══
- *
- * Que a RLS funciona — isso é `tests/invariants/passagem-isolamento-e-
- * visibilidade.test.ts`, contra um Postgres de verdade. Aqui se prova que a
- * rota ENTREGA a leitura ao client que tem RLS, que é a condição de aquilo
- * valer.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -52,11 +26,6 @@ interface Espiao {
   colunas: string[];
 }
 
-/**
- * Dublê que aplica `eq`, `order` e `limit`. Ignorá-los não seria simplificação:
- * um dublê que ignora `eq` deixa passar uma rota que lê a tabela inteira e a
- * asserção de isolamento fica verde sem medir nada.
- */
 function bancoFalso(
   porTabela: Record<string, Linha[]>,
   opcoes: { erroEm?: string; espiao?: Espiao } = {},
@@ -161,9 +130,6 @@ describe("GET /api/v1/conversations/[id]/passagens", () => {
   });
 
   it("a leitura dos DADOS usa o client da sessão — o admin não toca a tabela", async () => {
-    // A policy da tabela é o que faz `visibility_mode` valer para o TEXTO.
-    // `createAdminClient` bypassa RLS; se ele aparecer aqui, o briefing de um
-    // atendimento de outra pessoa é entregue a qualquer `agent` da organização.
     const espiao: Espiao = { tabelas: [], limites: [], colunas: [] };
     vi.mocked(createClient).mockResolvedValue(
       bancoFalso(
@@ -253,9 +219,6 @@ describe("GET /api/v1/conversations/[id]/passagens", () => {
   });
 
   it("sem nome resolvido a linha ainda diz que HÁ dono — o nome é cortesia", async () => {
-    // Self-host sem service role devolve mapa vazio, por decisão declarada em
-    // `lib/users/nome-do-atendente.ts`. Cair para `reconhecido_por: null` aqui
-    // faria o cartão ler a passagem como DEVOLVIDA ao automático.
     vi.mocked(nomesDosAtendentes).mockResolvedValue(new Map());
     vi.mocked(createClient).mockResolvedValue(
       bancoFalso({

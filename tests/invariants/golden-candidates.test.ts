@@ -7,18 +7,6 @@ import {
   RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO,
 } from "@/lib/retencao/politica";
 
-/**
- * OS CANDIDATOS AO GOLDEN SET (migration 0428, issue #1695) — isolamento,
- * escrita, forma da linha, deduplicação do retry e prazo.
- *
- * Arquivo próprio pelo mesmo motivo de `jev-observacoes.test.ts`: acrescentar a
- * tabela a `TABLES` seria editar um invariante congelado. A varredura
- * `rls-completude-varredura.test.ts` aponta para cá em `PROVA_PROPRIA`.
- *
- * Conectar como `postgres` mediria NADA (rolbypassrls = t): aqui é `set role
- * authenticated` + `request.jwt.claims`, o caminho da produção.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode esta suíte via `pnpm test:db` (scripts/test-db.sh)");

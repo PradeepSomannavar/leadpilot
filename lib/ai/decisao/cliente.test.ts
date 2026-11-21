@@ -1,19 +1,3 @@
-/**
- * O CLIENTE DO SYSTEM ONE NUNCA LANÇA — e isso é o contrato, não um detalhe.
- *
- * Toda decisão que passa por aqui tem um caminho atual do lado (regex, heurística,
- * LLM). Se o cliente lançasse, cada call site precisaria lembrar de um try/catch, e
- * o primeiro que esquecesse derrubaria um turno de atendimento por causa de um
- * fornecedor em early access. Devolvendo `{ ok: false, motivo }`, o compilador
- * obriga quem chama a tratar a ausência de resposta — o fallback deixa de depender
- * de disciplina.
- *
- * O `motivo` é tipado porque ele vira `llm_calls.error_code`. E a falha carrega
- * dois eixos: `exigeAcao` (não passa sozinho — chave recusada, sem crédito,
- * pergunta ruim) e `defeitoNosso` (só a pergunta ruim). Silenciar os primeiros
- * junto com a indisponibilidade passageira transformaria uma chave revogada em
- * degradação permanente e invisível.
- */
 import { describe, expect, it, vi } from "vitest";
 
 // A base vem de `env`; este mock é quem decide se a variável existe em cada
@@ -205,10 +189,6 @@ describe("cliente do System One", () => {
   });
 
   it("corpo fora do contrato não lança e não inventa resposta", async () => {
-    // O fornecedor promete "zero type errors by construction". Isso vale para o
-    // modelo, não para a rede: um proxy, uma página de erro em HTML ou uma versão
-    // nova do contrato chegam aqui igual. Confiar na promessa é o mesmo erro de
-    // confiar em saída de LLM sem validar.
     const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(200, { answers: { clima: { type: "?" } } }));
     const r = await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
     expect(r.ok).toBe(false);

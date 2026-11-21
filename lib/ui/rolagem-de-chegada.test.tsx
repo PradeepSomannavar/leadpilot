@@ -3,11 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RolagemDeChegada } from "./rolagem-de-chegada";
 
-/**
- * O mecanismo da chegada por âncora (#4083, #3975). A medida em pixel é da prova
- * de tela; aqui fica o contrato: só rola depois da leitura de cima terminar, só
- * quando o alvo existe, uma vez, e nunca por cima de quem já rolou.
- */
 const rolagem = vi.fn();
 
 beforeEach(() => {

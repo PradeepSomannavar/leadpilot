@@ -1,45 +1,3 @@
-/**
- * A CONVERSA SEM DONO E SEM TRAVA PERTENCE A QUEM PODE RESPONDER (issue #4012).
- *
- * ─── O defeito, em uma linha ────────────────────────────────────────────────
- *
- * `fn_comando_da_conversa` (SQL) devolvia `automatico` para TODA conversa sem
- * dono e sem trava, sem perguntar se a organização tem agente no ar. O
- * TypeScript pergunta (`comandoDaConversa` com `automaticoDaOrg === false` →
- * `ninguem`, `lib/inbox/comando-da-conversa.ts:249`). Duas réguas para a mesma
- * pergunta: a Fila compensava no servidor (`comandosDaFila` pede `automatico`
- * junto com `aguardando`), mas as funções do BANCO que decidem pelo comando não
- * compensavam — `fn_definir_carteira_do_cliente` (#3642), `fn_conversa_que_continua`
- * e a adoção de `fn_conversation_assign` só passam conversas com
- * `comando_da_conversa(c) <> 'automatico'`. Numa instalação sem IA no ar, passar
- * o cliente para um vendedor não levava conversa nenhuma.
- *
- * ─── O que este arquivo mede, e por que em banco de verdade ─────────────────
- *
- * Só o Postgres responde as duas perguntas que decidem o caso: qual é o comando
- * da linha (o campo calculado, com `now()` de verdade e o bit de trava do
- * contato) e o que a carteira faz com ela. Um dublê de `.eq()` não prova nem um
- * nem outro. Por isso tudo aqui roda via `pnpm test:db` (baseline aplicado,
- * install E update, ON_ERROR_STOP=1).
- *
- * ─── A matriz, e o que cada bloco existe para impedir ───────────────────────
- *
- * - **A** é o RED literal: a MESMA conversa, comando do banco × comando do TS,
- *   numa organização sem agente. Antes do conserto o banco diz `automatico` e o
- *   TS diz `ninguem`.
- * - **B** exaure os ESTADOS DE AGENTE que decidem o fato org-wide (nenhum,
- *   nunca publicado, publicado, pausado, arquivado) — a régua da organização é
- *   `agenteAtende` (`lib/ai/agents/no-ar.ts`), e ela é quem o TS do comando usa.
- * - **C** é o LADO OPOSTO, sem o qual "virar tudo `ninguem`" passaria: com dono
- *   continua `humano`, travada continua `aguardando`, grupo continua
- *   `aguardando`, encerrada continua `encerrada`, e org COM agente publicado
- *   continua `automatico`.
- * - **D** prova o efeito que a issue nomeia: a carteira (#3642) passa a levar a
- *   conversa no caso "org sem agente" — e continua NÃO levando a que a IA
- *   atende, na org com agente publicado (o Doc 237, escolha 3-B, segue de pé).
- * - **E** prova que a Fila não perde a conversa: o filtro que o servidor manda
- *   (`comandosDaFila`) alcança a linha real.
- */
 import { describe, expect, it } from "vitest";
 
 import { agenteAtende, type FatosDoAgente } from "@/lib/ai/agents/no-ar";
@@ -68,10 +26,6 @@ const CASOS: readonly {
   { caso: "arquivado", agente: { publicado: true, pausado: false, arquivado: true }, atende: false },
 ];
 
-/**
- * Ids por caso, determinísticos e fora da faixa que os outros invariantes usam.
- * O sufixo de duas posições é o índice do caso em `CASOS`.
- */
 function ids(caso: EstadoDeAgente) {
   const n = String(CASOS.findIndex((c) => c.caso === caso) + 1).padStart(2, "0");
   const sufixo = (prefixo: string) => `aaaaaaaa-0000-4000-8000-${prefixo}${n}`;
@@ -144,12 +98,6 @@ function semear(caso: (typeof CASOS)[number]): void {
 
   if (a === null) return;
 
-  // A versão existe SEMPRE (a FK de `published_version_id` aponta para ela); quem
-  // decide se está publicada no agente é o PONTEIRO, exatamente como em produção.
-  //
-  // A ordem é agente → versão → ponteiro porque as duas FKs se cruzam: a versão
-  // aponta para o agente, e o agente aponta para a versão. Inserir a versão
-  // primeiro é recusado por `ai_agent_versions_agent_id_fkey`.
   sql(`
     insert into ai_agents (id, organization_id, name, system_prompt, paused_at, archived_at)
       values ('${i.agente}', '${i.org}', 'Agente ${caso.caso}', 'prompt',
@@ -161,13 +109,6 @@ function semear(caso: (typeof CASOS)[number]): void {
   `);
 }
 
-/**
- * O FATO ORG-WIDE do lado do TS — lido das LINHAS reais, com a MESMA função que
- * `/api/v1/ai/automatico-ativo` e `orgTemAutomatico` usam.
- *
- * Cravar `false`/`true` no teste faria o lado do TS concordar por construção e
- * não por medição — o pecado que este arquivo existe para não cometer.
- */
 function automaticoDaOrg(caso: EstadoDeAgente): boolean {
   const i = ids(caso);
   const bruto = lastLine(
@@ -291,9 +232,6 @@ describe("comando da conversa × organização sem agente no ar (#4012)", () => 
   });
 
   it("E — a Fila continua mostrando a conversa (o filtro do servidor alcança a linha)", () => {
-    // O caso que a issue mediu: org sem agente. `comandosDaFila(false)` é o que a
-    // rota manda no `?comando_da_conversa=in.(...)`; se o comando virasse um valor
-    // fora dele, a conversa sumiria da tela — trocar uma mentira por um sumiço.
     for (const caso of ["sem_agente", "publicado"] as const) {
       // Re-semeia: o bloco D mexe na carteira e atribui a conversa livre, e um
       // bloco que herda o estado de outro mede o bloco anterior, não a Fila.
@@ -301,9 +239,6 @@ describe("comando da conversa × organização sem agente no ar (#4012)", () => 
       const i = ids(caso);
       const filtro = comandosDaFila(automaticoDaOrg(caso));
       const lista = filtro.map((v) => `'${v}'`).join(",");
-      // Os ids, não a contagem: uma contagem igual por acidente (a conversa errada
-      // entrando e a certa saindo) passaria. O esperado é a travada e o grupo
-      // (`aguardando` nos dois casos) mais a livre SÓ quando ninguém a responde.
       const naFila = sql(`select c.id from conversations c
                            where c.organization_id = '${i.org}'
                              and public.comando_da_conversa(c) in (${lista})

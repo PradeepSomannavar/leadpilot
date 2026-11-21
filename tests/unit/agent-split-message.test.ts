@@ -44,9 +44,6 @@ describe("splitIntoBubbles", () => {
   });
 
   it("nunca parte um valor em reais no separador de milhar (R$ 10.990) entre bolhas", () => {
-    // Bug real em produção (2026-09-04): "R$ 10.990" virava bolha "R$ 10." + bolha
-    // "990 no cartão…" — o cliente que via só a primeira lia "R$ 10" como o
-    // preço de uma moto de R$ 10.990.
     const out = splitIntoBubbles(
       "Temos a DT3 por R$ 9.990 à vista no Pix ou R$ 10.990 no cartão em até 12x sem juros.",
       40,
@@ -65,9 +62,6 @@ describe("splitIntoBubbles", () => {
   });
 });
 
-// O parágrafo é a fronteira da bolha (medido em produção, 26/09/2026: com os
-// parágrafos juntados até o teto, a opção não tinha ajuste — teto alto virava
-// uma bolha só, teto baixo picotava o resumo do pedido no meio da linha).
 describe("splitIntoBubbles — o parágrafo é a bolha", () => {
   it("três parágrafos curtos saem em três bolhas, na ordem, mesmo cabendo numa só", () => {
     const texto = "Olá! Tudo bem? 😊\n\nSim, serve para qualquer modelo.\n\nQuer que eu reserve?";
@@ -101,11 +95,6 @@ describe("splitIntoBubbles — o parágrafo é a bolha", () => {
   });
 });
 
-// Medido em produção (26/09/2026): com a instrução antiga ("Prefira várias
-// mensagens curtas a um texto único e longo"), o modelo chamava send_message
-// várias vezes no mesmo passo — chamadas paralelas, que chegam fora de ordem.
-// A instrução tem de pedir UM envio em parágrafos, e o corte do sistema tem de
-// cumprir o que ela promete: partir nos parágrafos, em ordem.
 describe("instrucaoDeBolhas", () => {
   it("desligado não diz nada ao modelo", () => {
     expect(instrucaoDeBolhas(false)).toBe("");

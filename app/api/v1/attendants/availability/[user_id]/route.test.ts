@@ -59,9 +59,6 @@ const ctx = { params: Promise.resolve({ user_id: ATENDENTE }) };
 
 beforeEach(() => mockBanco());
 
-// A regra da jornada é a de antes dos setores: a própria pessoa OU o gerente
-// (decisão do dono em 27/10/2026, no #3485). Este arquivo guarda as três
-// pontas para que uma restrição "só o gerente" não volte calada.
 const OUTRO = "44444444-4444-4444-8444-444444444444";
 const ctxOutro = { params: Promise.resolve({ user_id: OUTRO }) };
 

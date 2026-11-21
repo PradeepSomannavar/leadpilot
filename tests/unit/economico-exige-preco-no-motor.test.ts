@@ -1,17 +1,3 @@
-/**
- * O DEGRAU ECONÔMICO NÃO TROCA PARA UM MODELO QUE O MOTOR NÃO SABE COBRAR.
- *
- * Follow-up do #2118. O catálogo (`ai_models`) tem preço de `gpt-5-mini`; a
- * tabela do motor (`precoDoModelo`) não. Uma organização que habilita
- * `gpt-5-mini` e deixa de fora luna/nano fazia o classificador trocar o
- * `gpt-5.6-terra` (cobrado) pelo `gpt-5-mini` — e o custo da chamada saía
- * null, que o teto soma como zero: a chamada sumia do orçamento.
- *
- * A regra vale em DOIS lugares, e os dois são medidos com o mesmo cenário:
- * o seam (`decidirParaOSeam`, o que roda) e a tela (`GET /api/v1/ai/providers`,
- * o que é anunciado). Se só um aplicasse, a tela anunciaria um modelo e o
- * motor rodaria outro.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";

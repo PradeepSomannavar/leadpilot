@@ -1,12 +1,3 @@
-/**
- * O AVISO DE INSTALAR SKILL NÃO MENTE SOBRE QUEM A RECEBE (frente F3, 9107).
- *
- * "Instalada — já vale para os agentes desta organização" era verdade enquanto
- * toda skill entrava em todo agente. Com skills por agente, ela fica falsa para
- * o agente que escolheu as próprias: a skill nova NÃO chega a ele, e o dono só
- * descobriria no atendimento. O aviso passa a nomear esses agentes. Sem nenhum
- * agente com lista própria, o texto é o de antes (controle).
- */
 import * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";

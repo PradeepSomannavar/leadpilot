@@ -2,14 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 
-/**
- * Falhar baixo é escolher NÃO BLOQUEAR — não é escolher NÃO CONTAR.
- *
- * O DoD afirma "100% das mutações de lead geram crm_lead_activities". Três
- * caminhos engoliam a falha em `console.error`, e log de servidor sem destino
- * não vira alerta de ninguém: a garantia podia ser silenciosamente menos que
- * 100% sem nada indicar. Estes testes provam que a perda é CONTADA.
- */
 function supabaseFalso(rpcErro: { message: string } | null = null) {
   const chamadas: Array<{ nome: string; args: Record<string, unknown> }> = [];
   return {

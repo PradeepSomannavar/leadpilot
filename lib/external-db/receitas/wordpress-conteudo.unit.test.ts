@@ -1,28 +1,3 @@
-/**
- * Teste unitário da receita `wordpress-conteudo` SEM MySQL de verdade.
- *
- * A receita é GENÉRICA (decisão do dono do produto, 21/10/2026): ela lê o
- * conteúdo de QUALQUER tipo de post de um site WordPress. O nicho entra pela
- * CONFIGURAÇÃO que o administrador preenche na tela — por isso o teste monta
- * o SQL de DOIS nichos (imóveis e veículos) e prova que o SQL não sabe a
- * diferença.
- *
- * O que o teste prova:
- *  - filtra `post_type = ?` e `post_status = 'publish'` (rascunho nunca entra);
- *  - NÃO tem junção obrigatória (todo campo é LEFT JOIN): o conteúdo sem o
- *    campo continua na lista — é o caso do imóvel só de aluguel;
- *  - coloca todo `meta_key`, todo slug de taxonomia e todo valor de filtro
- *    como VALOR (`?`), nunca como identificador no texto;
- *  - lê a CATEGORIA pelas três tabelas de termos (terms, term_taxonomy,
- *    term_relationships) — e só as libera quando há categoria mapeada;
- *  - sai com `group_concat` (um post com dois termos sai UMA vez);
- *  - filtra por categoria com `exists` (e pelo nível: filho/raiz);
- *  - a categoria casa por IGUALDADE (o termo É "venda") ou pelo PEDÇO do texto;
- *  - esconde o conteúdo cujo campo está na lista de valores a esconder;
- *  - a ORDEM dos `?` bate com a ordem dos valores;
- *  - um filtro que a instância NÃO tem é ERRO legível, nunca silêncio;
- *  - NÃO traz foto (a imagem_url é da R4).
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -345,11 +320,6 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
       expect(sql).toContain("post_status = ?");
       expect(valores).toContain("imovel");
       expect(valores).toContain("publish");
-      // Nenhuma junção obrigatória: todo campo mapeado entra por LEFT JOIN.
-      // As categorias saem por subconsulta (group_concat) com join interno;
-      // essas subconsultas saem do texto antes de conferir que sobrou só
-      // left join no nível de fora. O group_concat tem parênteses aninhados,
-      // então a remoção conta a profundidade em vez de usar regex.
       const removeSubconsultas = (s: string): string => {
         const out: string[] = [];
         let i = 0;
@@ -531,9 +501,6 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
     });
 
     it("o apelido da SAÍDA vai QUOTADO (chave reservada do MySQL não quebra a consulta)", () => {
-      // `key`, `order` e `rank` são palavras RESERVADAS do MySQL: cruas no
-      // texto, a consulta nem roda. A chave sai do rótulo que a pessoa
-      // escreveu — então ela vai quotada, como todo identificador.
       const fixosComReservadas = {
         prefixo: "wp_",
         post_type: "imovel",
@@ -643,9 +610,6 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
     });
 
     it("a chave RESERVADA da saída conta como usada (o rótulo 'Título' vira 'titulo_2')", () => {
-      // `id`, `titulo` e `link` já são colunas da saída: um dado com o mesmo
-      // nome colidiria com elas, e o servidor recusaria com um erro que a
-      // pessoa não entende. A tela tem de resolver antes.
       expect(chaveUnica("titulo", [])).toBe("titulo_2");
       expect(chaveUnica("titulo", ["titulo_2"])).toBe("titulo_3");
       expect(chaveUnica("id", [])).toBe("id_2");

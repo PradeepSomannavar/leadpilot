@@ -1,21 +1,4 @@
 // @vitest-environment node
-/**
- * DOIS EMISSORES, UMA EXPORTAÇÃO (issue #2751).
- *
- * O webhook da Nuvemshop e a aprovação emitiam `lgpd.data_request_received` cada
- * um; com dois drenos (o laço do worker e o cron) os dois eventos podem rodar em
- * PARALELO — e, antes da reivindicação, os dois exportavam: `attempts=2` e dois
- * `lgpd.export_generated` na trilha, com o PDF montado em dobro.
- *
- * Este arquivo roda o `processLgpdExport` de VERDADE com as bordas dubladas. O
- * banco falso entende os filtros que o PostgREST receberia (`eq`, `neq`,
- * `or(...is.null / lt...)`) e é o único lugar onde a "linha" muda; os dublês de
- * PDF/upload/e-mail contam cada efeito.
- *
- * O caso ⭐ é o que fica vermelho se o segundo emissor voltar a exportar: a
- * primeira execução é travada DENTRO da coleta (a janela exata da corrida) e a
- * segunda roda por inteiro nesse meio-tempo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
@@ -64,12 +47,6 @@ const PEDIDO = "22222222-2222-4222-8222-222222222222";
 
 type Pedido = Record<string, unknown>;
 
-/**
- * Banco falso com a LINHA do pedido e a semântica dos filtros que o PostgREST
- * aplica: `eq`, `neq`, `lt` e `or(termo,termo)` com `col.is.null` /
- * `col.lt.valor`. O UPDATE só toca as linhas que casam TODOS os filtros — é
- * isto que a reivindicação usa como trava.
- */
 function criarBancoFalso(iniciais: Pedido[]) {
   const pedidos = new Map<string, Pedido>(iniciais.map((p) => [p.id as string, { ...p }]));
   const efeitos = { uploads: [] as string[], rpcs: [] as string[] };

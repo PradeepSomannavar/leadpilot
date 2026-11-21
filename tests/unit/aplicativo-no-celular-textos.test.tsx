@@ -1,13 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O passo a passo da tela de instalar, renderizado com o aparelho falso.
- *
- * O WhatsApp abre links numa Custom Tab (Android) ou num SFSafariViewController
- * (iPhone), com o MESMO user agent do Chrome e do Safari, e ali não há opção de
- * instalar. A tela não tem como saber; o passo a passo diz como sair.
- */
 const registrar = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notifications/service_worker", () => ({ ensureNotifyServiceWorker: registrar }));
 

@@ -1,31 +1,3 @@
-/**
- * A BUSCA DE CONTATOS IGNORA ACENTO — PELA RÉGUA ÚNICA DA #3918 (#1835 → #3918).
- *
- * ─── O defeito, e o que mudou ────────────────────────────────────────────────
- * A listagem de contatos montava `name.imatch.*…*`, `display_name.imatch.*…*` e
- * `address_book_name.imatch.*…*`: um regex que imitava o `ILIKE`, e `ILIKE`
- * dobra a CAIXA, não o ACENTO (`lower("Á") = "á"`, que não é `"a"`). "Joao" não
- * achava "João"; "MARCIA" não achava "Márcia".
- *
- * A #1835 resolveu isso com uma régua PRÓPRIA (`lib/contacts/busca-regex.ts`,
- * classes de grafia como `[aáàâãä]`). A #3924 criou a coluna GERADA
- * `contacts.busca_sem_acento` — `lower(public.f_unaccent(display_name, name,
- * address_book_name))` — e a busca do inbox passou a usá-la. A #3918, fatia 2,
- * traz Contatos, seletor e a ferramenta do agente para a MESMA coluna e aposenta
- * a régua em regex: duas réguas de acento divergem no primeiro ajuste.
- *
- * ─── O que este teste mede, e o que ele NÃO mede ─────────────────────────────
- * Não há banco no `tests/unit`. O que se mede é o FILTRO que sai do handler e,
- * com ele, a composição do termo (normalizar → gramática do `or=` → sem acento).
- * O valor da coluna é emulado com `termoSemAcento` + um `LIKE` de verdade
- * (`padraoCasa`), que é a mesma regra dos dois lados — este arquivo prova que o
- * filtro CHEGA limpo; que o banco CASA é
- * `tests/invariants/busca-de-contatos-ignora-acento.test.ts` (`test:db`), com
- * `unaccent` e a coluna gerada de verdade.
- *
- * O `imatch` saiu: onde este arquivo fala de `like`, o PostgREST converte `*`
- * em `%` e o SQL do Postgres faz o casamento. Nada de regex.
- */
 import { describe, expect, it } from "vitest";
 
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
@@ -36,18 +8,6 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 /** O contato que a #1835 usou para medir os casos de separador. */
 const PAULO_LIMA_JR = "Paulo Lima Jr";
 
-/**
- * Cliente mínimo que mede TRÊS coisas: se o handler ABRIU uma tabela, se ele
- * EXECUTOU a cadeia (o `await` é o momento em que o supabase-js faria o fetch)
- * e o `.or()` que ele montou.
- *
- * Contar `from` e `await` separados é o que permite afirmar "NÃO CONSULTOU",
- * e não apenas "não achou": uma consulta que devolve 200 com a base inteira é
- * exatamente o defeito da linha `"a"` da issue.
- *
- * O dublê conhece todos os elos que o handler encadeia: um elo que falta não
- * vira "asserção que não passa", vira `TypeError` no meio da consulta.
- */
 function supabaseEspiao() {
   const estado = {
     aberturas: 0,
@@ -99,9 +59,6 @@ async function busca(termo: string, soContato?: string) {
     resultado,
     aberturas: estado.aberturas,
     execucoes: estado.execucoes,
-    // `filtros` pode ter mais de um `.or()`: termo com cara de telefone consulta
-    // os telefones extras ANTES do filtro principal. O que interessa é o último
-    // — a condição que a listagem executa.
     filtro: estado.filtros[estado.filtros.length - 1] ?? "",
     igualdades: estado.igualdades,
   };
@@ -111,14 +68,6 @@ function escapeRegex(ch: string): string {
   return ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * O `LIKE` do PostgREST em duas linhas declaradas.
- *
- * PostgREST traduz `*` no valor para `%` do SQL; `%` e `_` escapados com barra
- * voltada são literais (é o que `termoSeguroParaOr` faz com o que a PESSOA
- * digitou); o resto é casamento por inteiro — o `LIKE` sobre a coluna gerada,
- * que já é minúscula.
- */
 function padraoCasa(padrao: string, valor: string): boolean {
   let re = "";
   for (let i = 0; i < padrao.length; i++) {
@@ -147,13 +96,6 @@ function condicoes(filtro: string): Array<{ coluna: string; operador: Operador; 
   }));
 }
 
-/**
- * Uma condição traduzida para cá.
- *
- * Nas colunas de NOME o valor do banco é `lower(f_unaccent(...))`, então o
- * emulador aplica `termoSemAcento` antes do `LIKE`. Email e telefone são
- * comparados crus (não têm acento).
- */
 function casa(condicao: { coluna: string; padrao: string }, valor: string): boolean {
   const doBanco = condicao.coluna.startsWith("busca_sem_acento") ? termoSemAcento(valor) : valor;
   return padraoCasa(condicao.padrao, doBanco);
@@ -265,13 +207,6 @@ describe("busca de contatos: o termo é normalizado pela régua do repo (#1835, 
   });
 });
 
-/**
- * ─── O ACENTO, dos DOIS LADOS (#3918) ────────────────────────────────────────
- *
- * O defeito medido no relato: "Andreia" não achava "Andréia" e "Andréia" não
- * achava "Andreia". A simetria é o que importa: quem digita com acento e quem
- * digita sem têm de chegar ao MESMO cadastro.
- */
 describe("busca de contatos: o acento casa dos dois lados (#3918)", () => {
   it('"Andreia" acha "Andréia" — o defeito literal do relato', async () => {
     const { filtro } = await busca("Andreia");
@@ -334,9 +269,6 @@ describe("busca de contatos: o acento casa dos dois lados (#3918)", () => {
   });
 });
 
-/**
- * ─── As OUTRAS colunas do OR, e o `soContato` ─────────────────────────────────
- */
 describe("busca de contatos: as outras portas continuam de pé", () => {
   it("telefone e email seguem no OR, com as variantes de número", async () => {
     const { filtro } = await busca("3284793302");
@@ -346,10 +278,6 @@ describe("busca de contatos: as outras portas continuam de pé", () => {
   });
 
   it("a busca do agente durante a conversa NÃO olha o nome da agenda (#2439)", async () => {
-    // `busca_sem_acento` carrega display_name + name + address_book_name; com o
-    // contato do turno, casar na agenda faria a ferramenta responder ao modelo
-    // se o rótulo interno contém o termo — o mesmo vazamento que a guarda
-    // SO_DA_EQUIPE fecha no template. A coluna sem agenda é a que entra.
     const filtro = (await busca("caloteira", "22222222-2222-4222-8222-222222222222")).filtro;
     expect(filtro).not.toContain("address_book_name");
     expect(filtro).toContain("busca_sem_acento_sem_agenda.like.");

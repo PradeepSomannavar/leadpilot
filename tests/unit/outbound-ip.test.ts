@@ -13,9 +13,6 @@ vi.mock("node:dns/promises", () => {
     if (dns.erro) throw dns.erro;
     return dns.resposta;
   });
-  // O `default` é obrigatório: algum módulo da árvore importa `dns/promises`
-  // como default, e sem ele o vitest recusa o mock na COLETA — o arquivo
-  // inteiro vira "no tests", que é indistinguível de suíte vazia.
   return { lookup, default: { lookup } };
 });
 
@@ -24,12 +21,6 @@ beforeEach(() => {
   dns.erro = null;
 });
 
-/**
- * Anti-SSRF por IP resolvido (relatório de segurança da comunidade).
- *
- * O guard anterior lia o TEXTO do hostname; um domínio do atacante que resolve
- * para IP privado passava. Aqui se mede o julgamento do IP e a resolução.
- */
 describe("ipEhEspecial — faixas que um webhook nunca deve alcançar", () => {
   it.each([
     ["loopback", "127.0.0.1"],

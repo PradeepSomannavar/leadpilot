@@ -1,11 +1,3 @@
-/**
- * POST /api/v1/contacts/:id/roteiros/:enrollmentId/negocio (#3363) — a escolha
- * do card é HUMANA e PRIMEIRO-VENCE. Esta rota é a única porta em que a equipe
- * troca a "seleção pelo último card editado" por um destino explícito; o que os
- * testes guardam: nada de sobrescrever um vínculo existente (trocar o destino no
- * meio é o redirecionamento vedado) e nada de escolher card que não é daquele
- * contato ou que já está fechado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

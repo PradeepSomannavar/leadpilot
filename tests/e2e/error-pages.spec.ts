@@ -24,16 +24,6 @@ test.describe("error pages", () => {
   });
 });
 
-/**
- * Os documentos legais moram aqui, e não numa spec nova, por dois motivos: esta
- * já navega deslogada (que é a condição sob teste) e já está declarada no
- * workflow — spec nova sem entrada em `.github/workflows/e2e.yml` reprova
- * `tests/unit/e2e-cobertura-completa.test.ts` no check obrigatório.
- *
- * O que se prova: o checkbox de aceite da PRIMEIRA tela do produto linka estes
- * dois endereços, e eles respondiam 404. Um aceite obrigatório apontando para o
- * vazio é o pior defeito de confiança que uma instalação nova pode ter.
- */
 test.describe("documentos legais", () => {
   test("/legal/terms abre SEM sessão — é o que o aceite do onboarding linka", async ({ page }) => {
     const res = await page.goto("/legal/terms");

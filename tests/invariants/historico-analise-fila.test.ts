@@ -3,20 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * A análise do histórico importado (PR #4152, de @bestbill) com as três travas
- * da decisão 315 (alternativa A), medidas no Postgres do baseline:
- *
- *   1. a CONTAGEM e a estimativa existem antes da análise (`fn_previa_historico_analise`);
- *   2. o TETO por rodada vale no banco (`p_limite`), e o resto fica para a próxima;
- *   3. quem RECUSOU IA não entra, e quem tem estado MAIS NOVO que o histórico não
- *      é sobrescrito (`fn_historico_analise_motivo_para_pular`, a régua única).
- *
- * Organizações próprias, com ids aleatórios: o fixture `gov` é compartilhado
- * com outros arquivos que mexem nas marcas do contato, e esta suíte precisa
- * delas sob controle.
- */
-
 const ORG = randomUUID();
 const OUTRA_ORG = randomUUID();
 const SESSAO = randomUUID();

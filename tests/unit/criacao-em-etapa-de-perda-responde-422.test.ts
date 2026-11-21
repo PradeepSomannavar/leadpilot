@@ -60,11 +60,6 @@ const payload = {
 /** A recusa do Postgres, como ela chega pelo supabase-js. */
 type RecusaDoBanco = { code: string; message: string };
 
-/**
- * Supabase de mentira só com o que a CRIAÇÃO pergunta, e que GRAVA o erro do
- * INSERT — é o INSERT que o trigger `fn_validate_lost_reason_required`
- * recusa, e nenhum caminho antes dele sabe que a etapa é de perda.
- */
 function supabaseQueRecusaNoInsert(recusa: RecusaDoBanco | null) {
   const inseridos: Record<string, unknown>[] = [];
 

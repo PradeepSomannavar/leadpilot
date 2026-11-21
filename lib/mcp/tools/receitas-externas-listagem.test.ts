@@ -1,12 +1,3 @@
-/**
- * `crm_consultar_receita` / listar: o agente precisa ver o TIPO de cada parâmetro.
- * Registro e instâncias são os REAIS (sem dublê de receita): o defeito era o
- * agente ler `_def.typeName` (Zod 3) num projeto em Zod 4, e todo campo virava "desconhecido".
- *
- * E o caso da receita GENÉRICA de WordPress: o conjunto de filtros depende do
- * que o administrador mapeou na instância, então a listagem precisa dizer quais
- * filtros CADA instância aceita — sem isso, o agente chuta o nome do filtro.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/external-db/acesso", () => ({ abrirAcesso: vi.fn() }));

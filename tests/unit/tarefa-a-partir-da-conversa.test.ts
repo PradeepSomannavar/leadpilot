@@ -1,19 +1,3 @@
-/**
- * A TAREFA CRIADA DE DENTRO DO ATENDIMENTO (#2818).
- *
- * O que a rota precisa provar, no nível dela (não no da tela):
- *
- *   (a) criar a partir da conversa GRAVA o vínculo com a demanda — o id que
- *       veio no corpo vai para o insert e para a linha devolvida;
- *   (b) `GET ?demanda_id=` filtra SÓ as tarefas daquela demanda, e o filtro
- *       chega ao banco (não é descartado no caminho);
- *   (c) o caminho ANTIGO continua funcionando: sem `demanda_id` a tarefa nasce
- *       avulsa (ou presa só ao negócio/contato), sem inventar vínculo.
- *
- * O instrumento é um dublê do PostgREST que ANOTA o que foi tocado — o payload
- * do insert e os `.eq`. Sem ele, "gravou o vínculo" seria uma afirmação sobre o
- * que eu li no fonte, não sobre o que a rota fez.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,10 +11,6 @@ import { createClient } from "@/lib/supabase/server";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// `@/lib/db` é a PORTA do SQL: a conferência da demanda (#2818) e o INSERT da
-// timeline (#3715) não passam mais pelo cliente do Supabase. O dublê da porta
-// consome a MESMA fila de respostas do dublê do PostgREST, na ordem em que a
-// rota chama cada um — é o que mantém este arquivo legível.
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   portaDaAplicacao: vi.fn(),
@@ -71,11 +51,6 @@ interface Resposta {
   error?: { code?: string; message: string } | null;
 }
 
-/**
- * Dublê do PostgREST. `inseridas` guarda o payload de cada insert; `filtros` os
- * `.eq`. `tabelas` fica de fora de propósito — aqui o alvo é o CONTEÚDO, e o
- * "só toca crm_tasks" já é vigiado por `tarefas-rota-nao-tem-porta-dos-fundos`.
- */
 function fazerSupabase(respostas: Resposta[]) {
   const inseridas: Array<Record<string, unknown>> = [];
   const filtros: Array<[string, unknown]> = [];
@@ -217,9 +192,6 @@ describe("POST /api/v1/tasks — criar a partir da conversa (#2818)", () => {
   });
 
   it("⭐ demanda ENCERRADA é recusada com 409, e nada é gravado (#2842)", async () => {
-    // `current_demanda_id` segue apontando a demanda depois de "Encerrar demanda":
-    // a tela antiga oferecia "Nova tarefa" e a tarefa nascia presa a um atendimento
-    // que já acabou. A tela agora esconde a seção — e a rota recusa por si.
     const espiao = fazerSupabase([
       { data: { id: DEMANDA, fechada_em: "2026-10-13T18:00:00.000Z" } },
       { data: LINHA },

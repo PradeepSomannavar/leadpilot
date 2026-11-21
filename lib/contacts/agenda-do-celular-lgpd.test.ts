@@ -1,20 +1,3 @@
-/**
- * A agenda do celular e o titular apagado a pedido (LGPD) — #3432, a SEGUNDA
- * porta do defeito.
- *
- * A primeira porta (`smb_app_state_sync` → `ingestMetaAppContactSync`) foi
- * fechada perguntando `fn_titular_apagado_a_pedido` ANTES de qualquer escrita,
- * com falha fechada (`lib/channels/meta/ingest.ts`). A sincronização da agenda
- * do celular ("Sincronizar agenda do celular", #2736) chama a MESMA
- * `fn_upsert_wa_contact` sem fazer essa pergunta: a anonimização zera o telefone
- * (`phone_number = null`) e apaga `contact_phones`, então a pré-leitura não
- * acha a ficha e o upsert CRIA uma nova — com o número e o nome da agenda.
- *
- * O que este arquivo mede: a porta da agenda faz a MESMA pergunta, em LOTE (o
- * helper `perguntarTitularesApagadosNoLote`, migration 9321), e o desfecho é o
- * mesmo da porta fechada — não cria nada; na dúvida (erro ou resposta fora do
- * contrato) também não cria.
- */
 import { describe, expect, it } from "vitest";
 
 import type { ContatoDoAparelho } from "@/lib/channels";

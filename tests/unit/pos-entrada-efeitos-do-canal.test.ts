@@ -6,29 +6,6 @@ import type { EntradaDeMensagem } from "@/lib/channels/pos-entrada";
 import { acelerarFollowupDoInbound, drenarEventosDoInbound } from "@/lib/dev/kick-local-pipeline";
 import { palavraDeSaida } from "@/lib/prospecting/rodape-de-saida";
 
-/**
- * OS EFEITOS QUE TRANSFORMAM UMA MENSAGEM EM TRABALHO.
- *
- * ─── O defeito, medido em produção ──────────────────────────────────────────
- *
- *   ai_agent.dispatch_requested   QR 806   oficial 0
- *   leads a partir da conversa    QR  19   oficial 1  (em 28 conversas)
- *   contatos bloqueados por STOP           0 em 101
- *
- * Opt-out, nascimento do lead e despacho do agente moravam dentro de
- * `lib/waha/ingest.ts`. A pessoa que escrevia para o número oficial entrava no
- * CRM e parava ali: sem card no funil, sem agente, e — o pior — com o pedido de
- * "PARAR" evaporando num canal onde a plataforma cobra por mensagem e pune a
- * denúncia de spam.
- *
- * ─── Por que a maioria dos casos é sobre ORDEM ──────────────────────────────
- *
- * Os três efeitos rodam em sequência, e a sequência é regra de negócio:
- * inverter opt-out e lead faz quem pediu para sair virar card de oportunidade.
- * Uma troca de ordem não quebra tipo nem derruba nada em runtime — quebra em
- * silêncio, semanas depois. Só um teste que observe a ORDEM a segura.
- */
-
 const audit = vi.fn(async () => {});
 const garantirLeadDaConversa = vi.fn(async () => ({ criado: true, leadId: "lead-1" }) as never);
 
@@ -63,27 +40,13 @@ vi.mock("@/lib/dev/kick-local-pipeline", () => ({
 let sequencia: string[] = [];
 let updateErro: { message: string } | null = null;
 let rpcErro: { message: string } | null = null;
-/**
- * O histórico de ENTRADA de quem escreveu, do ponto de vista da guarda de
- * "primeira mensagem". O padrão é o caso honesto e mais comum: a mensagem que
- * esta ingestão está processando é a primeira do contato.
- */
 let historicoDoContato: { id: string | null; count: number } = { id: "msg-1", count: 1 };
 let historicoErro: { message: string } | null = null;
 let ultimoUpdate: Record<string, unknown> | null = null;
 let ultimaRpc: Record<string, unknown> | null = null;
 /** TODAS as chamadas de RPC, na ordem, com o NOME da função. */
 let rpcChamadas: Array<{ nome: string; args: Record<string, unknown> }> = [];
-/**
- * Os `.eq()` da leitura de `messages`, na ordem em que chegam. Sem eles, trocar
- * a organização e o contato no call site (dois `string` lado a lado, que o
- * tipo não distingue) passava verde: o fake respondia igual a qualquer filtro.
- */
 let filtrosDeMessages: Array<[string, unknown]> = [];
-/**
- * O que a tabela do ref devolve quando o UPDATE de consumo roda. `null` é o
- * ref que NÃO casa: já consumido, de outra organização, ou nunca gravado.
- */
 let refCasado: { utm: Record<string, string> } | null = null;
 let refGoogleCasado: { gclid: string; query_raw: Record<string, unknown> } | null = null;
 let filtrosDoRefGoogle: Record<string, unknown> = {};
@@ -165,11 +128,6 @@ const admin = {
         ultimoUpdate = payload;
         return cadeia(`update:${tabela}`);
       },
-      /**
-       * Só `messages` responde. As outras tabelas continuam devolvendo `null`,
-       * como antes desta guarda existir: o teste mede o passo da origem, e uma
-       * resposta inventada para as vizinhas mudaria o que os outros casos veem.
-       */
       select(_colunas: string, _opcoes?: unknown) {
         const consulta = {
           eq(coluna: string, valor: unknown) {
@@ -204,9 +162,6 @@ const admin = {
             },
           });
         }
-        // A leitura de `demandas` (#3288) filtra por `fechada_em is null` e é
-        // aguardada direto — então devolve o `then`, e registra o `.is()` para
-        // provar que só as ABERTAS são encerradas.
         if (tabela === "demandas") {
           return Object.assign(consulta, {
             is(coluna: string, valor: unknown) {
@@ -280,10 +235,6 @@ beforeEach(() => {
 
 describe("a ordem dos três efeitos", () => {
   it("opt-out acontece ANTES do nascimento do lead", async () => {
-    // Esta é a razão de o arquivo existir. `garantirLeadDaConversa` RELÊ o
-    // contato e recusa criar card para bloqueado — mas só se o bloqueio já
-    // estiver gravado. Ao contrário, quem acabou de pedir para sair vira
-    // oportunidade nova no funil, e ninguém olha um card para descobrir isso.
     let leadViuASequencia: string[] = [];
     garantirLeadDaConversa.mockImplementation(async () => {
       leadViuASequencia = [...sequencia];
@@ -320,14 +271,6 @@ describe("opt-out", () => {
   });
 
   it("a palavra que a abordagem fria PROMETE é a que bloqueia aqui — a volta do laço", async () => {
-    // A ida (a mensagem oferece a saída) mora em
-    // `prospeccao-oferece-saida-e-a-saida-funciona`. Este é o outro lado, e os
-    // dois puxam da MESMA fonte: se alguém trocar a palavra do rodapé por uma
-    // que a ingestão não reconhece, um dos dois arquivos fica vermelho.
-    //
-    // Sem esta ligação, cada metade passava sozinha e a pessoa pedia para sair
-    // sem sair — que é pior que nunca ter prometido, porque ela responde, nada
-    // acontece, e conclui que foi ignorada.
     for (const locale of ["pt-BR", "es-AR", "en-US"]) {
       ultimoUpdate = null;
       await rodar({ texto: palavraDeSaida(locale) });
@@ -339,9 +282,6 @@ describe("opt-out", () => {
   });
 
   it("NÃO bloqueia quem só escreveu uma palavra parecida", async () => {
-    // Sem as bordas `\b`, "PARARÁ" e "SAIRÁ" bloqueariam o contato — e o cliente
-    // deixaria de receber sem ter pedido nada. É o falso positivo que custa mais
-    // caro dos dois, porque some em silêncio.
     await rodar({ texto: "amanhã ele sairá do escritório e pararão as obras" });
     expect(sequencia, "bloqueou por uma palavra que só CONTÉM o termo").not.toContain(
       "update:contacts",
@@ -354,18 +294,11 @@ describe("opt-out", () => {
     "preciso sair mais cedo da consulta",
     "quero parar o tratamento por enquanto",
     "dá pra parar o sangramento em casa?",
-    // #4579 — no atendimento, "cancelar" sozinho é a resposta a um menu
-    // ("confirmar, remarcar ou cancelar?") e "cancelar a inscrição" é a
-    // matrícula do curso. Nenhuma das duas pode gravar `is_blocked` na
-    // ingestão nem marcar negócio como perdido.
     "cancelar",
     "Cancelar.",
     "quero cancelar a inscrição",
     "posso cancelar a inscrição e voltar depois?",
   ])("NÃO bloqueia quem usa a palavra falando de outra coisa: %s", async (texto) => {
-    // A palavra ISOLADA não é o sinal — a INTENÇÃO de parar de receber mensagem é.
-    // Medido numa clínica: "tem como parar a dor?" bloqueava o paciente na ingestão,
-    // antes do modelo, e todo envio seguinte era vetado. Ele sumia sem ninguém ver.
     await rodar({ texto });
     expect(sequencia, `bloqueou "${texto}", que não é pedido de descadastro`).not.toContain(
       "update:contacts",
@@ -436,9 +369,6 @@ describe("opt-out fecha o negócio aberto como perdido", () => {
       expect(entrada).toMatchObject({
         leadId,
         desfecho: "lost",
-        // Decisão do dono (doc 85, opção B): motivo próprio. "Cliente solicitou
-        // cancelamento" diria algo que o cliente não pediu — pedir silêncio não é
-        // cancelar.
         motivo: "opted_out_of_messages",
       });
       expect(entrada.motivo).not.toBe("requested_by_customer");
@@ -556,9 +486,6 @@ describe("opt-out encerra as demandas abertas do contato (#3288)", () => {
   });
 
   it("lê só as ABERTAS do contato, na organização certa", async () => {
-    // O filtro `fechada_em is null` é o que garante que demanda JÁ encerrada não
-    // é tocada: sem ele, o rpc devolveria conflito e reencerraria pela porta dos
-    // fundos algo que já tinha desfecho. Nenhum rpc a mais.
     await rodar({ texto: "PARAR" });
 
     expect(filtrosDeDemandas).toEqual(
@@ -714,21 +641,12 @@ describe("nascimento do lead", () => {
   });
 });
 
-/**
- * A fiação. Os casos acima provam que o passo compartido FAZ a coisa certa;
- * estes provam que os dois canais o CHAMAM — que é o defeito original.
- */
 describe("os dois canais usam o mesmo passo", () => {
   const ZERNIO = readFileSync("lib/channels/zernio/ingest.ts", "utf8");
   const WAHA = readFileSync("lib/waha/ingest.ts", "utf8");
   const META = readFileSync("lib/channels/meta/ingest.ts", "utf8");
 
   it("o canal intermediado chama nos DOIS caminhos de inserção", () => {
-    // A ingestão resolve a conversa por dois caminhos — thread conhecida e
-    // âncora — e o primeiro é o mais comum. Chamar só no segundo deixaria a
-    // maioria das mensagens sem nenhum dos três efeitos.
-    // A terceira chamada é a retomada do reprocessamento, provada em
-    // `channel-ingest-zernio.test.ts`.
     const chamadas = [...ZERNIO.matchAll(/await efeitosDaEntrada\(/g)];
     expect(chamadas.length, "faltou o passo em um dos caminhos").toBe(3);
   });
@@ -779,9 +697,6 @@ describe("os dois canais usam o mesmo passo", () => {
   });
 
   it("pede o turno do agente ANTES de drenar o event_log", async () => {
-    // O dreno roda handlers de outros eventos (e, sem worker, de outras
-    // organizações). Nenhum deles decide se o agente fala; cada um que vinha
-    // antes atrasava o pedido do turno.
     vi.mocked(acelerarFollowupDoInbound).mockImplementation(async () => {
       sequencia.push("acelerar-followup");
     });
@@ -801,10 +716,6 @@ describe("os dois canais usam o mesmo passo", () => {
   });
 
   it("o vocabulário do opt-out vive num lugar só", () => {
-    // O lugar mudou — de uma regex exportada daqui para o módulo de decisão
-    // `lib/opt-out/deteccao.ts` — porque o runtime tinha a própria regra e a
-    // divergência entre as duas era o defeito: a daqui, que grava o bloqueio,
-    // era a mais grosseira das duas.
     const ingestao = readFileSync("lib/channels/pos-entrada.ts", "utf8");
     expect(ingestao).toMatch(/from "@\/lib\/opt-out\/deteccao"/);
     expect(ingestao, "a ingestão voltou a ter regra própria de opt-out").not.toMatch(
@@ -814,38 +725,7 @@ describe("os dois canais usam o mesmo passo", () => {
 });
 
 
-/**
- * ─── A ORIGEM DA PÁGINA, NA CHEGADA PELO WHATSAPP (#924) ───────────────────
- *
- * Quem clica num anúncio e cai numa landing page chega ao WhatsApp com o texto
- * pré-preenchido do `wa.me`. Quem clica num anúncio que vai direto para o
- * WhatsApp chega com "Quero saber mais sobre X" -- e esse caso já tem atribuição
- * (a plataforma e o id do anúncio vêm no contexto do canal).
- *
- * A origem de SITE não tem esse transporte: o `wa.me` abre o app pelo sistema
- * operacional, sem cookie, sem referrer e sem sessão. A única coisa que
- * atravessa a fronteira é o TEXTO da primeira mensagem. Antes deste passo as
- * UTMs morriam na página, e a atribuição de quem veio do site ficava em branco.
- *
- * ─── Por que a POSIÇÃO do passo é vigiada aqui ──────────────────────────────
- *
- * O card COPIA a origem do contato no nascimento. Estampar depois do passo do
- * lead deixaria o card com a origem de sempre e o dado só no contato — que é
- * justamente onde ninguém olha. Opt-out continua em PRIMEIRO (LGPD: quem pediu
- * para sair tem de estar bloqueado antes de virar oportunidade).
- *
- * ─── O que este passo NÃO faz ────────────────────────────────────────────────
- *
- * Não sobrescreve primeiro toque (a guarda é da
- * `fn_estampar_atribuicao_de_anuncio`, no banco, e não é re-medida aqui), não
- * autoriza IA e não abre demanda. Falha para dentro, como os outros.
- */
 describe("a origem da página que veio no texto", () => {
-  /**
-   * O contrato `[dk1:<base64url(JSON)>]` escrito AQUI de forma independente, com
-   * o Buffer do Node. Se o codificador do lib divergir deste formato, este
-   * arquivo continua medindo o que importa: o que a ingestão aceita.
-   */
   const marcador = (utm: Record<string, string>) =>
     `[dk1:${Buffer.from(JSON.stringify(utm), "utf8").toString("base64url")}]`;
 
@@ -900,9 +780,6 @@ describe("a origem da página que veio no texto", () => {
   });
 
   it("na SEGUNDA mensagem do contato o código NÃO estampa", async () => {
-    // O link encaminhado adiante não é atribuição de quem o recebeu. O contato
-    // já tinha uma mensagem de entrada antes desta — então esta não é a
-    // primeira, e a origem não entra.
     historicoDoContato = { id: "msg-0", count: 2 };
     await rodar({ texto: `oi! vi voces no site ${CODIGO}`, messageId: "msg-1" });
     expect(nomesDeRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
@@ -910,10 +787,6 @@ describe("a origem da página que veio no texto", () => {
   });
 
   it("o histórico lido é o DESTE contato, nesta organização — cada uuid na sua coluna", async () => {
-    // `ehAPrimeiraMensagemDoContato(admin, organizationId, contactId, …)`: dois
-    // uuid seguidos, do mesmo tipo. Trocados no call site, a consulta procura
-    // o contato na coluna da organização, não acha nada, e a origem nunca
-    // estampa — sem erro, só silêncio (continuação da correção do #1213).
     await rodar({ texto: `oi ${CODIGO}` });
     expect(filtrosDeMessages).toContainEqual(["organization_id", ENTRADA.organizationId]);
     expect(filtrosDeMessages).toContainEqual(["contact_id", ENTRADA.contactId]);
@@ -929,9 +802,6 @@ describe("a origem da página que veio no texto", () => {
   });
 
   it("reentrega estampa só quando o contato tem UMA mensagem de entrada", async () => {
-    // Sem id de mensagem nova (reentrega) não dá para perguntar "é esta linha?".
-    // Com mais de uma mensagem no histórico, não se grava; com exatamente uma,
-    // não há dúvida de qual linha é.
     historicoDoContato = { id: "msg-1", count: 3 };
     await rodar({ texto: `oi ${CODIGO}`, messageId: null });
     expect(nomesDeRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
@@ -950,16 +820,6 @@ describe("a origem da página que veio no texto", () => {
   });
 });
 
-/**
- * O MESMO bloco de origem, pelo outro transporte: `[ref:XXXXXX]`, com as UTMs
- * guardadas no servidor quando a rota de captura recebeu o clique
- * (`app/api/v1/anuncios/meta/[org]/route.ts`).
- *
- * O que estes casos vigiam não é o casamento em si — é que o ref passa pelas
- * MESMAS guardas do `[dk1:]`, e que o clique só é CONSUMIDO quando vai virar
- * atribuição de verdade. Consumir fora da primeira mensagem queimaria o ref
- * sem estampar ninguém, e o dono do clique nunca saberia por quê.
- */
 describe("o ref curto da página que veio no texto", () => {
   const REF = "[ref:K7M2P9]";
   /** O mesmo `[dk1:]` do bloco acima, escrito aqui de forma independente. */

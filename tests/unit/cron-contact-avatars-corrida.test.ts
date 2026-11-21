@@ -1,18 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Corrida entre o cron de fotos de perfil e a anonimização LGPD.
- *
- * O cron seleciona um lote de 25 e depois faz I/O de rede por contato (consulta o
- * canal, baixa a imagem, sobe para o bucket). Uma anonimização em escopo de tenant
- * percorre centenas de contatos e leva minutos. As duas se cruzam: o contato pode
- * virar anônimo DEPOIS de entrar no lote e ANTES da gravação.
- *
- * Sem guarda, o desfecho é o pior possível para uma auditoria — o rosto de quem
- * pediu remoção volta ao bucket e o ponteiro volta ao banco, e o filtro do SELECT
- * (`is_anonymized = false`) nunca mais escolhe aquele contato para corrigir.
- */
-
 const CONTATO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const CAMINHO = `${ORG}/avatars/${CONTATO}.jpg`;
@@ -149,9 +136,6 @@ describe("cron de fotos de perfil vs. anonimização", () => {
   });
 
   it("anonimizado durante o download: não grava o ponteiro E devolve o arquivo à fila de redação", async () => {
-    // O arquivo já subiu antes de descobrirmos a corrida. Bloquear só a gravação
-    // deixaria o objeto no bucket sem ponteiro — órfão e invisível, pior que o
-    // defeito original.
     linhasAfetadas = [];
 
     const resposta = await chamar();

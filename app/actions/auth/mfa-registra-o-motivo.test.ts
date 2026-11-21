@@ -1,17 +1,3 @@
-/**
- * Issue #3161 — o motivo que o provedor devolve quando o cadastro do fator
- * (`enrollMfa`) ou a confirmação (`confirmMfaEnroll`) falham precisa ficar no
- * LOG DO SERVIDOR, no mesmo ponto em que a action devolve o erro genérico.
- *
- * O provedor aqui é um stub (listFactors/unenroll/enroll/challenge/verify). O
- * logger é o REAL (`@/lib/logger`) e a prova é a linha JSON que ele escreve no
- * `console.error` — espiar o `logger` mediria o mock, não o que a VPS mostra.
- *
- * O caso de CONTROLE (o que NÃO pode aparecer) tem segredo e código TOTP de
- * verdade no processo: um segredo em base32 vindo do cadastro que deu certo e o
- * código de 6 dígitos que chega a ser enviado ao provedor. Sem isso, "o segredo
- * não está no log" seria uma frase vazia — o segredo nunca teria existido.
- */
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 import { createClient } from "@/lib/supabase/server";
@@ -314,10 +300,6 @@ describe("o que NUNCA entra no log", () => {
 
 describe("a mensagem que a tela mostra hoje segue igual (#3156 não regride)", () => {
   it("os três erros continuam devolvendo o mesmo objeto, `message` inclusive", async () => {
-    // O modal lê `res.message ?? t(…)`. O log entra AO LADO do retorno, não no
-    // lugar dele: quem remover o `message` do retorno derruba este caso — é o
-    // contrato do qual o #3156 depende para tirar o texto cru da TELA sem
-    // perder o motivo no servidor.
     provedor({ falhaNoEnroll: erro(MOTIVO_DO_ENROLL, "mfa_factor_name_conflict") });
     expect(await enrollMfa()).toEqual({
       ok: false,

@@ -4,21 +4,6 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * A 0538 NUMA INSTALAÇÃO QUE JÁ RODOU A CORRIDA.
- *
- * `job-dead-da-conversa-nao-abre-em-dobro.test.ts` mede o índice num banco que
- * já o tem. O caminho que ele não alcança é o do `update.sh`: um banco de ANTES
- * da 0538, sem o índice e com avisos de conversa repetidos que a corrida já
- * abriu. Ali o `create unique index` falharia com 23505 e a atualização pararia
- * no meio — quem impede é a passada `with repetidas ... update` que vem antes.
- *
- * O bloco é LIDO do `baseline.sql` pelo rótulo, e não copiado: é o texto que o
- * `update.sh` re-aplica. A linha de `job_queue` com o MESMO ref_id prova que a
- * passada respeita o grão: `job_dead` de ocorrência não é resolvido nem entra no
- * índice.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

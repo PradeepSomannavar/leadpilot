@@ -1,22 +1,3 @@
-/**
- * A RECONEXÃO TEM DE PEDIR O ESCOPO QUE A OPÇÃO EXIGE (#2063).
- *
- * `meetings.space.created` só pode entrar no consentimento — é o único lugar
- * onde o Google concede um escopo. Sem ele na ida, nenhuma conexão nova tem o
- * escopo, o gate duplo do executor (`deveCriarEspacoAberto`) nunca abre e a
- * opção da tela é decorativa: foi exatamente o que a medição da triagem achou
- * (`git grep montarUrlDeConsentimento` → o chamador da agenda não passava
- * `escoposOpcionais`).
- *
- * As três posições, e o que cada uma prova:
- *
- *   LIGADA   → o escopo do Meet entra NO MESMO pedido dos escopos obrigatórios;
- *   DESLIGADA → os obrigatórios saem byte a byte como sempre (nada mudou para
- *               quem não ligou, e exigir o escopo novo derrubaria conexão
- *               existente em `scope_missing`);
- *   leitura falha → falha FECHADA: sem escopo, a mesma disciplina de
- *               `decidirEspacoAberto`, nunca uma exceção na tela de conectar.
- */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -43,11 +24,6 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-/**
- * O que a sessão devolve em `organizations.settings`. `vi.hoisted` porque o
- * factory do `vi.mock` é içado para o topo do arquivo e não pode esperar a
- * inicialização do escopo do módulo.
- */
 const estado = vi.hoisted(() => ({
   settings: undefined as unknown,
   erroDeLeitura: false,

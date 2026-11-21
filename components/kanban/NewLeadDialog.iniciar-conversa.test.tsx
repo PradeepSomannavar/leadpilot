@@ -1,23 +1,3 @@
-/**
- * "SALVAR E INICIAR CONVERSA" NO CADASTRO DE NEGÓCIO (#3483).
- *
- * ─── O que a issue pedia ────────────────────────────────────────────────────
- *
- * Ao cadastrar um negócio no funil, quem atende ficava no quadro sem caminho
- * para começar a conversa: saía, ia ao Inbox, clicava em "Iniciar conversa" e
- * procurava o contato de novo. O botão novo salva o negócio e cai na conversa
- * do CONTATO dele — pelo caminho do Inbox (`open-with-contact` + `claim`), não
- * por um segundo caminho.
- *
- * ─── O que estes casos prendem ──────────────────────────────────────────────
- *
- *  1. o botão novo cria o negócio, abre a conversa do contato vinculado, pede o
- *     `claim` e navega — nesta ordem;
- *  2. "Criar negócio" continua NÃO abrindo conversa nenhuma;
- *  3. negócio SEM contato não oferece o caminho: o botão fica desabilitado e
- *     diz por quê — a thread 1:1 é com uma pessoa, e o funil aceita lead sem
- *     nenhuma (automação e importação criam assim de propósito).
- */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

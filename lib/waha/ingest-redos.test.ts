@@ -1,29 +1,9 @@
-/**
- * Guarda do conserto de ReDoS polinomial em `parseChatId` (CodeQL
- * js/polynomial-redos, alertas #6 e #7 em lib/waha/ingest.ts:106 e :109).
- *
- * SAO DOIS TESTES COM PAPEIS DIFERENTES — nao junte nem apague um.
- *
- *  1. `nao e quadratico` e o UNICO que reprova a volta de `replace(/@.*$/, "")`.
- *     O corte do sufixo e semanticamente identico a regex; nenhum teste de
- *     comportamento a distingue: a diferenca observavel e so o tempo. Para esta
- *     classe de defeito, tempo E a correcao.
- *  2. `preserva a semantica` e o unico que reprova trocar o helper por
- *     `indexOf("@")` ou `lastIndexOf("@")` — os dois atalhos obvios, e os dois
- *     errados —, e tambem a perda dos terminadores U+2028/U+2029, cujo
- *     desaparecimento num refactor seria silencioso. Medido sobre corpus
- *     exaustivo de 37.449 strings: proposto 0 divergencias, indexOf 11.760,
- *     lastIndexOf 11.798, variante sem U+2028/U+2029 4.582.
- */
 import { describe, expect, it } from "vitest";
 
 import { parseChatId } from "@/lib/waha/ingest";
 
 describe("parseChatId nao e ReDoS polinomial", () => {
   it("nao e quadratico: chatId gigante com muitos @ resolve em tempo linear", () => {
-    // O \n e o que fazia `.*$` FALHAR e o motor reiniciar a cada `@`; sem ele a
-    // regex antiga tambem era rapida, e o teste nao provaria nada. `endsWith("@lid")`
-    // continua true, entao a guarda de sufixo NAO protege.
     const chatId = "@".repeat(64_000) + "\n" + "@lid";
 
     const t0 = performance.now();
@@ -34,18 +14,10 @@ describe("parseChatId nao e ReDoS polinomial", () => {
     // caro deixa de ser exercitado e o teste passaria por omissao.
     expect(r.kind).toBe("lid");
 
-    // 1000 ms e a regua ja praticada na casa para este mesmo tipo de guarda:
-    // tests/unit/telefone-alternativo-do-payload.test.ts:91 (funcao irma, no MESMO
-    // arquivo, contra o MESMO alerta) e lib/followup/validate-publish.test.ts:332.
-    // Reprova o revert com folga (regex medida em 2.916 ms nesta entrada) sem herdar
-    // o historico de flake por tempo que o vitest.config.ts documenta.
     expect(ms).toBeLessThan(1000);
   });
 
   it("preserva o corte de sufixo do antigo replace(/@.*$/, '') e recusa telefone inválido", () => {
-    // `.` nao casa terminador de linha e `$` (sem /m) so casa no fim da string: o `@`
-    // que a regex achava e o PRIMEIRO depois do ULTIMO terminador de linha. Nao e o
-    // primeiro `@` (indexOf) nem o ultimo (lastIndexOf).
     const casos: Array<[string, string, string | null]> = [
       ["5511999999999@c.us", "phone", "+5511999999999"],
       ["+5511999999999@c.us", "phone", "+5511999999999"],

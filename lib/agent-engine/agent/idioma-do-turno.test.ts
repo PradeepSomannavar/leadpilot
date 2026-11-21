@@ -1,15 +1,3 @@
-/**
- * O IDIOMA DO TURNO — a régua da #4260, item 1.
- *
- * O que este arquivo prova, e por que ele olha o PROMPT e não a função:
- *
- *   - com `locale = es`, o texto que o motor injeta no turno NÃO contém as
- *     frases em português medidas no item 1 e contém a versão em espanhol;
- *   - com `locale = pt-BR`, cada bloco é o texto de HOJE, byte a byte (o
- *     controle: uma tradução não pode reescrever o atendimento brasileiro);
- *   - nenhum arquivo do motor compara idioma com literal — a decisão mora em
- *     `idioma-do-turno.ts` e o dicionário responde.
- */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -51,11 +39,6 @@ const TODAS_AS_FERRAMENTAS_DE_AGENDA = [
   "crm_reschedule_appointment",
 ];
 
-/**
- * Os blocos residentes na ORDEM da montagem — a mesma sequência do call site do
- * turno (playbook+memória, guardrails, casos, agenda, prévia, diretiva). Em
- * `pt-BR` são a chave: `blocosNoIdioma` devolve a lista como está.
- */
 const BLOCOS_RESIDENTES_PT = [
   "Organization memory.",
   TRANSPARENCIA_SYSTEM_BLOCK,

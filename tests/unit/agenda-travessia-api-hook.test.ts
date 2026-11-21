@@ -1,45 +1,3 @@
-/**
- * A TRAVESSIA API → HOOK DA AGENDA — os NOMES dos campos, sob gate.
- *
- * ─── O defeito que esta cerca fecha ──────────────────────────────────────────
- *
- * `hooks/agenda/useAgendamentos.ts` declara a forma da resposta À MÃO
- * (`interface AgendamentoListado`, uma cópia) e desembrulha o envelope com
- * `as unknown as`. As duas coisas juntas apagam o compilador da travessia: se
- * `lib/agenda/consulta.ts` renomear `contatoNome`, **nada fica vermelho** — nem
- * `pnpm typecheck`, nem runtime. O hook devolve `undefined` naquele campo, a
- * grade desenha o bloco sem dizer de quem é o compromisso, e ninguém é avisado.
- *
- * Não é hipótese: `quemSeraAtendido` JÁ se perdeu uma vez nesta entrega — o
- * `contact_id` vinha no select do servidor e morria no `.map`, e como
- * `dados-de-mentira.ts` preenche o campo nos 11 cards, a tela pareceu pronta o
- * tempo todo (ver o comentário longo em `app/app/agenda/page.tsx`).
- *
- * ─── Como a cerca prende, em duas camadas ────────────────────────────────────
- *
- * (a) COMPILAÇÃO: o fixture é anotado com o `AgendamentoListado` que
- *     `lib/agenda/consulta.ts` EXPORTA — o tipo do produtor, não a cópia do
- *     consumidor. Renomear um campo lá deixa o fixture com propriedade a mais e
- *     propriedade faltando, e `pnpm typecheck` reprova. É o alarme que hoje não
- *     existe.
- * (b) RUNTIME: o mesmo fixture atravessa o `ok()` REAL (o envelope que a rota
- *     devolve) e o hook REAL. Quem "consertar" o fixture para calar o tsc sem
- *     mexer no `.map` do hook cai aqui: o campo chega `undefined`.
- *
- * Escolhi (a) em vez de varrer os dois arquivos por texto porque as duas pontas
- * importam sem subir banco — a consulta entra como `import type` (não carrega
- * `@supabase/supabase-js`) e o hook só depende de `apiClient`. Varredura de
- * texto compara nomes; isto compara TIPOS, e ainda exercita o `.map` de verdade.
- *
- * ─── Medir ───────────────────────────────────────────────────────────────────
- *
- *   cd /Users/rafaelmelgaco/wt/cal-integra
- *   npx vitest run tests/unit/agenda-travessia-api-hook.test.ts && pnpm typecheck
- *
- * Para ver a camada (a) morder, renomeie `contatoNome` em
- * `lib/agenda/consulta.ts` e rode `pnpm typecheck`. Para ver a (b), apague a
- * linha `quemSeraAtendido:` do `.map` do hook e rode o vitest.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
@@ -58,13 +16,6 @@ import { useAgendamentos } from "@/hooks/agenda/useAgendamentos";
 
 const RECORTE = { de: "2026-09-01T03:00:00.000Z", ate: "2026-09-08T03:00:00.000Z" };
 
-/**
- * O compromisso como a CONSULTA o produz.
- *
- * A anotação é a camada (a) da cerca — não é enfeite de tipagem. Trocar por
- * `satisfies`, por um literal solto ou por `as AgendamentoListado` desliga o
- * alarme de compilação e deixa só metade da cerca em pé.
- */
 const MARIA: AgendamentoListado = {
   id: "ag-1",
   titulo: "Consultation",
@@ -91,14 +42,6 @@ function novoWrapper() {
   };
 }
 
-/**
- * O único compromisso da resposta.
- *
- * `const [bloco] = lista` deixaria `bloco` possivelmente `undefined` e o tsc
- * (com `noUncheckedIndexedAccess`) cobraria um `!` em cada asserção — o `!` que
- * transformaria "a grade não recebeu nada" em erro de linha, não em falha
- * legível. Aqui a ausência falha PRIMEIRO, com a frase certa.
- */
 function unico(lista: Agendamento[]): Agendamento {
   expect(
     lista.length,
@@ -122,13 +65,6 @@ beforeEach(() => {
 
 describe("o compromisso atravessa a rota até a grade", () => {
   it("todo campo que a consulta PRODUZ e a grade desenha chega com valor", async () => {
-    // O escopo é o que atravessa: os campos que existem nas DUAS pontas.
-    // `Agendamento.origem` fica FORA de propósito, e não porque foi esquecido —
-    // `AgendamentoListado` não o carrega, então o hook o crava `"ui"`. Não é
-    // travessia perdida, é campo que nunca partiu: `calendar_appointments.source`
-    // existe no banco (migration 0177) e não entra no select da consulta. Uma
-    // asserção aqui só congelaria o `"ui"` cravado — o conserto é a consulta
-    // devolver `source`, e aí este caso ganha a linha que hoje seria mentira.
     const bloco = unico(await oQueAGradeRecebe(await corpoDaRota([MARIA])));
 
     expect(bloco.id, "sem id a grade não sabe qual bloco foi clicado, e abrir um abre outro").toBe(
@@ -191,10 +127,6 @@ describe("o compromisso atravessa a rota até a grade", () => {
 
 describe("controle de vacuidade — a sonda enxerga a divergência", () => {
   it("nome de campo divergente: o valor SOME e ninguém é avisado", async () => {
-    // Este caso É o instrumento se auto-medindo: ele encena exatamente o defeito
-    // que o cabeçalho descreve — a rota renomeia `contatoNome` — e mostra que o
-    // desfecho é silêncio. Se ele ficasse verde com o nome preservado, os casos
-    // acima estariam passando por outro caminho e não provariam nada.
     const { contatoNome, ...semONome } = MARIA;
     const corpoRenomeado = await corpoDaRota([
       { ...semONome, contato_nome: contatoNome } as unknown as AgendamentoListado,
@@ -218,10 +150,6 @@ describe("controle de vacuidade — a sonda enxerga a divergência", () => {
   });
 
   it("o corpo que os casos usam tem CONTEÚDO — não estou medindo lista vazia", async () => {
-    // O controle do controle: se `ok()` mudasse de envelope, os casos acima
-    // falhariam em `unico()` — vermelho certo, motivo errado, e alguém iria
-    // procurar o defeito no hook. Esta asserção é sobre o INSTRUMENTO, não
-    // sobre o produto, e é ela que separa os dois diagnósticos.
     const corpo = (await corpoDaRota([MARIA])) as { data?: unknown[] };
     expect(Array.isArray(corpo.data), "o wrapper `ok()` embrulha em `data` — é o que o hook lê").toBe(
       true,
@@ -232,17 +160,9 @@ describe("controle de vacuidade — a sonda enxerga a divergência", () => {
 
 describe("envelope quebrado falha ALTO, nunca vira 'nada marcado'", () => {
   it("resposta sem `data` derruba a query em vez de devolver lista vazia", async () => {
-    // Guarda o `as unknown as` do hook contra o "conserto" que parece defensivo:
-    // trocar o desembrulho por um `?? []` calaria o erro e a grade diria "nada
-    // marcado" para uma agenda cheia — a pessoa concluiria que o dia está livre.
     getSpy.mockResolvedValueOnce({ resultado: [MARIA] });
     const { result } = renderHook(() => useAgendamentos(RECORTE), { wrapper: novoWrapper() });
 
-    // Esperar ASSENTAR e só então perguntar pelo erro — não `waitFor(isError)`.
-    // Medido: com o desembrulho trocado por `?? []`, a versão anterior morria
-    // no timeout do `waitFor` com "expected false to be true" depois de 1012ms,
-    // e as duas frases abaixo — as que dizem a CONSEQUÊNCIA — nunca eram
-    // impressas. Quem quebrasse o envelope leria um vermelho mudo.
     await waitFor(() =>
       expect(
         result.current.isPending,

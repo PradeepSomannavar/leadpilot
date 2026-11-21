@@ -1,19 +1,3 @@
-/**
- * A GAVETA DE ARQUIVADOS CONFIRMA COMO O QUADRO — E TEM NOME PRÓPRIO.
- *
- * A gaveta pedia a exclusão de um funil num `Card` inline: o aviso aparecia, mas
- * o foco continuava solto na página e o leitor de tela seguia lendo a lista
- * atrás da pergunta. A exclusão de card do quadro — mesma classe de ação
- * irreversível — já usava `AlertDialog`; o padrão mais fraco era justamente o
- * que apaga um funil inteiro com as etapas dele (issue #1298, item 2). O botão
- * da gaveta declarava `aria-expanded` sem `aria-controls`: anunciava "expandido"
- * sem dizer o quê (item 3). E o erro de linha usava `erro-${funil.id}` nos dois
- * lados do arquivo — hoje as listas são disjuntas, mas um locator por id
- * resolveria para dois elementos no dia em que um funil aparecesse nos dois
- * (item 4).
- *
- * Cada `it` abaixo cai se a mudança dele for revertida.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -147,12 +131,6 @@ describe("o erro da linha", () => {
       opcoes.onError(new Error(RECUSA)),
     );
 
-    /*
-      O dia que a issue previu: o MESMO funil aparecendo na lista viva e na
-      gaveta. Com um `erro-${funil.id}` só para os dois lados, `getByTestId`
-      acha dois elementos e o teste não sabe qual erro está lendo. Aqui o
-      arquivo força esse dia para cobrar os nomes separados.
-    */
     render(
       comQuery(
         <FunisClient funis={[ARQUIVADO]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />,

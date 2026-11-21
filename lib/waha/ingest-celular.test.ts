@@ -6,25 +6,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { dispatchWahaEvent, parseChatId, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
 
-/**
- * A MENSAGEM QUE O DONO DIGITA NO CELULAR TEM QUE CHEGAR NO CRM.
- *
- * Sintoma relatado numa instalação real: o atendente responde pelo WhatsApp do
- * próprio celular e a conversa no CRM não mostra nada — sem erro em lugar
- * nenhum, porque o webhook devolve 200. As mensagens enviadas pelo composer e
- * pela IA apareciam (essas nascem no banco ANTES do webhook), o que fazia o
- * defeito parecer "às vezes some".
- *
- * ⚠️ O TESTE ENTRA PELO CAMINHO DE PRODUÇÃO (`dispatchWahaEvent`). O handler do
- * caso, `handleOutboundFromUserPhone`, é privado: chamá-lo direto provaria a
- * função e mentiria sobre o roteamento — é o roteador que os dois route
- * handlers de webhook chamam, e é onde `fromMe` decide o ramo.
- *
- * O duplo de admin implementa a ÚNICA regra de banco que o desfecho depende: o
- * unique (organization_id, external_id). Sem ela, o teste do eco passaria por
- * não ter constraint nenhuma para violar.
- */
-
 interface LinhaMessage {
   id: string;
   organization_id: string;
@@ -55,10 +36,6 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo
     let org: string | null = null;
     let externos: string[] = [];
     const filtrosExtras: Array<[string, unknown]> = [];
-    // `.neq()` APLICADO, não decorativo: a re-checagem pós-insert da ingestão
-    // (corrida com o envio, lib/waha/ingest.ts) exclui a própria linha recém-
-    // inserida por `neq("id")`. Um elo que ignorasse o filtro acharia o eco nele
-    // mesmo e mediria o caminho errado.
     const diferentes: Array<[string, unknown]> = [];
     const q = {
       neq(coluna: string, valor: unknown) {
@@ -76,11 +53,6 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo
         return q;
       },
       is(coluna: string, valor: unknown) {
-        // `.is(col, null)` = `col IS NULL`. A checagem de eco do próprio envio
-        // (`ehEcoDeEnvioNosso`, ver `lib/waha/ingest.ts`) pergunta por linhas
-        // ainda SEM `external_id`; sem este elo o dublê estoura em
-        // "is is not a function" e nove casos deste arquivo caem por um motivo
-        // que nada tem a ver com o que eles medem.
         filtrosExtras.push([coluna, valor]);
         return q;
       },
@@ -91,10 +63,6 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo
         return q;
       },
       then(ok: (v: unknown) => unknown) {
-        // A checagem de eco lê uma LISTA (sem `.maybeSingle()`). Este arquivo
-        // não mede o silêncio — quem mede é
-        // `tests/unit/eco-do-envio-nao-silencia-o-bot.test.ts` —, então aqui
-        // basta responder no formato certo.
         const casadas = messages.filter(
           (m) =>
             (org === null || m.organization_id === org) &&
@@ -142,12 +110,6 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo
         },
       }),
     }),
-    // Encadeável em qualquer profundidade/ordem (.eq().in(), .eq().eq(), ...) — o
-    // `pausarIaPorAtendimentoManual` (ver `lib/escalacao/atendimento-manual.ts`) faz `.update(...).eq("id",
-    // ...).eq("organization_id", ...)`, dois `.eq()` seguidos, diferente do `.eq().in()`
-    // que os demais updates deste arquivo já usavam. `await` num objeto plano (não-thenable)
-    // simplesmente devolve o objeto — por isso resolver como `{ error: null }` direto
-    // funciona em qualquer ponto da cadeia.
     update: () => {
       const encadeavel: { error: null; eq: () => typeof encadeavel; in: () => typeof encadeavel } = {
         error: null,
@@ -179,10 +141,6 @@ function envelope(payload: WahaPayload): WahaEnvelope {
   return { event: "message.any", session: "default", payload };
 }
 
-/**
- * Payload REAL capturado numa instalação com o engine NOWEB (o padrão do kit),
- * quando o dono digita no celular. Note o que NÃO existe aqui: `to`.
- */
 const CELULAR_NOWEB: WahaPayload = {
   id: "true_250302204792918@lid_2A1B890FB8AA87730CBC",
   from: "250302204792918@lid",
@@ -198,10 +156,6 @@ describe("mensagem digitada no celular do dono (fromMe)", () => {
     await dispatchWahaEvent(admin as never, SESSION as never, envelope(CELULAR_NOWEB), "req-1");
 
     expect(messages, "a mensagem do celular sumiu — o webhook devolveu 200 e nada foi gravado").toHaveLength(1);
-    // A forma CANÔNICA, não o id cru do payload: o eco grava o mesmo bare que o
-    // envio grava, e é por isso que o `unique (organization_id, external_id)`
-    // passa a valer como rede de segurança (issue #196). Ver
-    // `tests/unit/dedup-external-id-waha.test.ts`.
     expect(messages[0]!.external_id).toBe("2A1B890FB8AA87730CBC");
     expect(messages[0]!.direction).toBe("outbound");
     expect(messages[0]!.body).toBe("respondi por aqui mesmo");
@@ -229,24 +183,10 @@ describe("mensagem digitada no celular do dono (fromMe)", () => {
   });
 
   it("o descarte era silencioso porque chatId vazio caía na classificação de grupo", async () => {
-    // COMO ERA, e por que o defeito não deixava rastro: `p.to ?? ""` produzia ""
-    // e `parseChatId("")` não casava nenhum sufixo conhecido → devolvia `group`.
-    // O `return` executado era o do filtro de grupo, uma linha ANTES da guarda
-    // que a descrição do PR apontava. Grupo é descarte esperado, então ninguém
-    // jamais pensaria em instrumentar ali — daí o silêncio total.
-    //
-    // COMO É AGORA: string vazia é `unknown`, não `group`. A ausência de dado
-    // parou de se disfarçar de decisão de produto, e o descarte emite
-    // `whatsapp.chat_id_not_recognized`. Ver ingest-chat-desconhecido.test.ts.
     expect(parseChatId("")).toEqual({ kind: "unknown", phone: null, lid: null });
   });
 
   it("pushName de mensagem fromMe é do OPERADOR — nunca vira nome do contato", async () => {
-    // Sintoma real: dono manda msg do celular p/ cliente novo e o contato nasce
-    // na lista como "connectsmartphones" (o nome de WhatsApp da LOJA). Em
-    // payload fromMe, _data.pushName identifica o remetente — o operador — e
-    // não o destinatário; e o coalesce do fn_upsert_wa_contact congela o nome
-    // errado para sempre.
     const { admin, rpcs } = bancoDeMentira();
 
     await dispatchWahaEvent(
@@ -282,14 +222,6 @@ describe("controles — o que tem que continuar sendo descartado", () => {
   });
 
   it("id de 4 segmentos (grupo, formato documentado do WAHA) não cria contato", async () => {
-    // A doc do WAHA declara `{fromMe}_{chatId}_{messageId}[_{participant}]` — o
-    // 4º segmento existe em GRUPO. Com ele, `chatIdFromWaMessageId` devolve
-    // "…@g.us_4CC5…": lixo NÃO-nulo, que por ser não-nulo atropela o `?? p.from`.
-    //
-    // Hoje o desfecho ainda é o certo, mas por ACIDENTE: `parseChatId` joga
-    // qualquer sufixo desconhecido no balde `group`, e grupo é descartado. A
-    // segurança mora em ingest.ts, não no parser — então quem mexer no
-    // `parseChatId` quebra isto aqui, e é para isso que este caso existe.
     const { admin, messages, rpcs } = bancoDeMentira();
 
     await dispatchWahaEvent(
@@ -334,13 +266,6 @@ describe("controles — o que tem que continuar sendo descartado", () => {
 
 describe("eco do próprio envio", () => {
   it("linha já gravada com o id bare não vira segunda mensagem", async () => {
-    // O envio (composer/IA) grava `external_id` = id bare devolvido pelo WAHA
-    // NOWEB (`2A1B…`); o mesmo envio volta pelo webhook com o id COMPOSTO
-    // (`true_<chat>_2A1B…`). Aqui quem segura é a LEITURA: o SELECT cobre as
-    // duas formas e este caso é o em que o envio já commitou antes do eco
-    // chegar. O caso em que ele NÃO commitou a tempo é o da catraca
-    // `tests/unit/dedup-external-id-waha.test.ts` — é ali que só o INSERT
-    // gravando a forma canônica fecha a janela (#196).
     const { admin, messages } = bancoDeMentira([
       { organization_id: "org-1", external_id: "2A1B890FB8AA87730CBC", direction: "outbound", body: "respondi por aqui mesmo" },
     ]);
@@ -364,18 +289,6 @@ describe("eco do próprio envio", () => {
   });
 
   it("JANELA CONHECIDA: enquanto o envio está `queued` sem external_id, o eco duplica", async () => {
-    // ⚠️ Documenta um defeito conhecido, não o aprova. Se alguém fechar a
-    // janela, este caso fica vermelho — e é para ficar: o número certo passa a
-    // ser 1, e quem consertar atualiza aqui.
-    //
-    // O envio (app/api/v1/messages/_handler.ts) grava a linha ANTES de falar com
-    // o canal (status `queued`, `external_id` NULL) e só carimba o external_id
-    // num UPDATE depois que o adapter responde. O eco que chegar nesse intervalo
-    // não encontra nada para casar — nem por id completo, nem por bare.
-    //
-    // Antes do PR isso não aparecia no NOWEB porque o eco era descartado junto
-    // com as mensagens legítimas do celular. É o preço de consertar aquilo: no
-    // engine padrão do kit, esta duplicação em corrida é comportamento NOVO.
     const { admin, messages } = bancoDeMentira([
       { organization_id: "org-1", external_id: null, direction: "outbound", body: "respondi por aqui mesmo" },
     ]);
@@ -425,17 +338,6 @@ describe("precedência dos três candidatos a chat", () => {
   });
 
   it("sem `to` E com id sem chat embutido, `from` VIRA o contato — inclusive no WEBJS", async () => {
-    // ⚠️ Este caso documenta um comportamento, não o aprova.
-    //
-    // No NOWEB está certo: `from` de uma mensagem fromMe É o chat. No WEBJS
-    // seria errado — `from` é o número do operador, e o CRM criaria um contato
-    // com o próprio número da empresa.
-    //
-    // O ingest NÃO sabe qual engine falou com ele. O que impede o dano hoje é o
-    // WAHA nunca produzir a combinação (sem `to` + id bare) no WEBJS — garantia
-    // EXTERNA, não uma proteção do nosso código. Se algum dia produzir, o
-    // sintoma é contato fantasma com o número da empresa. Escrito aqui para que
-    // isso seja uma decisão consciente e não uma surpresa.
     const { admin, rpcs } = bancoDeMentira();
     await dispatchWahaEvent(
       admin as never,

@@ -6,25 +6,6 @@ import { applyFilters } from "@/lib/kanban/filters";
 import { marcadoresDoCard, cardTemMarcador } from "@/lib/kanban/marcadores-do-card";
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * O FILTRO POR MARCADOR DO FUNIL PERGUNTA ÀS DUAS CAIXAS.
- *
- * ## O defeito que fez este arquivo existir
- *
- * O produto marca em dois lugares: `crm_leads.tags` (do negócio, em "Editar
- * lead") e `contacts.tags` (da pessoa, no Inbox e na ficha — a que a campanha
- * lê). O filtro do quadro lia só o primeiro. Quem marcava o cliente e depois
- * filtrava não achava o card, e o seletor sequer oferecia o marcador novo:
- * montava a lista da mesma fonte errada. Relatado como "o filtro só mostra
- * Todas ou desqualificados" — a única etiqueta que alguém digitara num card.
- *
- * ## Por que o controle do negócio, e não só o caso do contato
- *
- * A saída fácil seria trocar `tags` por `contact_tags`. Isso consertaria o
- * relato e apagaria o filtro de quem já usa o campo do card — marcador que
- * continua editável e deixa de ser filtrável. O terceiro caso é essa catraca.
- */
-
 const base: Lead = {
   id: "lead-1",
   organization_id: "org-1",
@@ -116,10 +97,6 @@ describe("applyFilters — filtro por marcador", () => {
 });
 
 describe("os pontos de chamada — a regra só vale se quem a usa a chama", () => {
-  // `marcadoresDoCard`/`cardTemMarcador` podem estar certas e nunca rodar: o
-  // defeito original morava justamente num ponto de chamada (o filtro lia
-  // `l.tags`). Cada caso abaixo prende UM elo, para a sabotagem de um só
-  // reprovar exatamente o dele.
   it("a rota do quadro anexa os marcadores do contato e os devolve", () => {
     const fonte = readFileSync("app/api/v1/pipelines/[id]/board/route.ts", "utf8");
     expect(fonte, "withMarcadoresDoContato não é chamada na rota").toMatch(
@@ -147,10 +124,6 @@ describe("os pontos de chamada — a regra só vale se quem a usa a chama", () =
 
   it("o filtro CASA pela mesma regra", () => {
     const fonte = readFileSync("lib/kanban/filters.ts", "utf8");
-    // ⚠️ O nome da chamada mudou com #1274: o filtro passou a casar uma LISTA de
-    // marcadores (com E/OU), então o predicado virou `cardTemMarcador(lead, m)`
-    // dentro de um `every`/`some`. A régua que este arquivo vigia é a mesma — a
-    // única diferença é quantos marcadores a chamada recebe.
     expect(fonte, "applyFilters não filtra com a régua das três caixas").toContain(
       "cardTemMarcador(lead, m)",
     );

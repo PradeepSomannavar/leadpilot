@@ -3,35 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_MANAGER, GOV_ORG, GOV_VIEWER, seedGov } from "./gov-helpers";
 
-/**
- * A COR DA ETIQUETA (issue #1271, fatia S6 da #852) — medida no Postgres, não
- * lida no texto.
- *
- * O que este arquivo existe para provar, e por que cada caso é o que é:
- *
- *  1. **A cor persiste e VOLTA pela leitura.** Gravar e não devolver deixaria a
- *     tela salvando cor nenhuma com o banco "certo": a leitura é a mesma função
- *     que o painel chama ao abrir a página.
- *  2. **Hex inválido não escreve NADA.** A validação da rota (`lib/schemas/tags`)
- *     cobre o caminho da tela; a função é `security definer` e alcançável por
- *     RPC, então a segunda camada precisa ter dente própria. "Não escreveu" se
- *     mede comparando o `settings` ANTES e DEPOIS — erro sem escrita é o que
- *     separa uma recusa de uma escrita parcial.
- *  3. **`viewer` é recusado antes de qualquer escrita** — o portão de papel vale
- *     para a ação nova também.
- *  4. **A cor de uma organização não aparece na outra.** A ação mexe em
- *     `organizations.settings`, que é a tabela do TENANT: um `where` esquecido
- *     aqui pintaria a etiqueta de todo mundo.
- *  5. **`null` limpa**, e a etiqueta continua no vocabulário (limpar cor não é
- *     excluir etiqueta).
- *  6. **Dar cor é curar**: a etiqueta que só existia em uso ganha entrada no
- *     vocabulário curado, e a leitura passa a devolvê-la como `no_vocabulario`.
- *
- * Mesmo harness do arquivo irmão (`tests/invariants/tags-vocabulario.test.ts`):
- * a função é chamada com a SESSÃO do usuário, nunca como `postgres`, porque
- * medir definer como superusuário não provaria nada sobre papel.
- */
-
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 5,
@@ -85,13 +56,6 @@ async function limparVocabulario(org: string) {
   );
 }
 
-/** A leitura que o painel usa, com a sessão do gerente.
- *
- * ⚠️ `select * from fn(...)`, e não `select fn(...) as t`: a função devolve
- * `returns table (...)`, e uma SRF no alvo do SELECT vira UMA coluna com o
- * composto — não uma linha por etiqueta. Medido: com o alias, `linha.t` chegava
- * como o texto `(vip,0,0,0,0,,t)` e todo `find` por tag dava `undefined`.
- */
 async function ler(org: string) {
   const r = await actor(GOV_MANAGER, "select * from public.fn_vocabulario_de_tags($1)", [org]);
   return r.rows as { tag: string; cor: string | null; no_vocabulario: boolean }[];
@@ -178,17 +142,11 @@ describe("fatia S6 — a cor da etiqueta", () => {
     await operar(GOV_ORG, "definir_cor", "reclamacao", null, "#e54d2e");
 
     expect(await vocabulario(GOV_ORG)).toEqual([{ tag: "reclamacao", cor: "#e54d2e" }]);
-    // O `where o.id = p_org` da função é o que separa os tenants: pedir a
-    // organização de outro (mesmo sendo gerente da SUA) não devolve nada — a
-    // leitura é `security invoker` e a RLS de `organizations` recorta junto.
     expect(await vocabulario(ORG_B)).toEqual([]);
     expect(await ler(ORG_B)).toEqual([]);
   });
 
   it("renomear PRESERVA a cor escolhida", async () => {
-    // O `jsonb_set` do rename mexe só em `{tag}` desde a 0264, e a cor mora no
-    // mesmo objeto: um `to_jsonb(v_destino)` no lugar do `jsonb_set` apagaria o
-    // metadado em silêncio — a etiqueta voltaria cinza depois de arrumada.
     await limparVocabulario(GOV_ORG);
     await operar(GOV_ORG, "definir_cor", "promo", null, "#ab4aba");
     await operar(GOV_ORG, "renomear", "promo", "Promoção", null);
@@ -206,13 +164,6 @@ describe("fatia S6 — a cor da etiqueta", () => {
   });
 
   it("`settings.tags` malformado (escalar) não derruba a operação — e a escrita conserta o dado", async () => {
-    // `settings` é jsonb livre: nada no banco impede um `tags` que não é lista.
-    // A LEITURA já tolerava (`case when jsonb_typeof(...) = 'array'`); a ESCRITA
-    // não — o `jsonb_array_elements` levantava `cannot extract elements from a
-    // scalar` e derrubava a TELA INTEIRA (renomear E cor) numa organização que
-    // só tinha o campo torto. A recusa é medida pela MENSAGEM, porque o defeito
-    // era erro genérico de runtime, não regra de negócio: nada a renomear é
-    // vocabulário vazio, e vocabulário vazio tem resposta própria.
     await limparVocabulario(GOV_ORG);
     await pool.query(
       "update public.organizations set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{tags}', '\"vip\"'::jsonb) where id = $1",
@@ -227,19 +178,11 @@ describe("fatia S6 — a cor da etiqueta", () => {
     // e a cor, que também passa pelo mesmo `v_antes`, funciona e CONSERTA:
     // o vocabulário sai daqui como lista de verdade, com a entrada nova.
     const r = await operar(GOV_ORG, "definir_cor", "reclamacao", null, "#e54d2e");
-    // O contrato da função é `alterou` (não existe `ok` no retorno — a tela usa
-    // `alterou` para dizer se algo mudou). Aqui o `true` também prova que a
-    // guarda não só evitou o erro: a escrita ACONTECEU e consertou o dado.
     expect((r.rows[0].r as { alterou: boolean }).alterou).toBe(true);
     expect(await vocabulario(GOV_ORG)).toEqual([{ tag: "reclamacao", cor: "#e54d2e" }]);
   });
 
   it("existe UMA assinatura só da função — a antiga fica para trás", async () => {
-    // O motivo declarado da PR: com DUAS sobrecargas no catálogo, o PostgREST
-    // resolve a chamada pela assinatura ANTIGA (4 argumentos, sem `p_cor`) e a
-    // cor nunca chega ao banco — a tela diz "salvo" e a etiqueta continua cinza.
-    // O teste mede o catálogo, não o caminho feliz: `install` (baseline) e
-    // `update` (migrations) precisam chegar no mesmo estado.
     const r = await pool.query(
       "select p.oid::regprocedure::text as assinatura from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'fn_vocabulario_de_tags_operar'",
     );

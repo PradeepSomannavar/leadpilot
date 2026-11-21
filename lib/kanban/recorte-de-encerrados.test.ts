@@ -1,11 +1,3 @@
-/**
- * A RÉGUA DO RECORTE DE ENCERRADOS ANTIGOS DO QUADRO (#2995), medida sem banco.
- *
- * A rota do quadro também é exercitada (com dublê de banco) em
- * `app/api/v1/pipelines/[id]/board/route.test.ts`: lá se prova que o recorte
- * CHEGA ao quadro; aqui, as bordas que um caso de rota não alcança — chave
- * torta no settings, data ilegível, o dia exato do corte.
- */
 import { describe, expect, it } from "vitest";
 
 import {

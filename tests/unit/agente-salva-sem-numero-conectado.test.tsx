@@ -1,34 +1,3 @@
-/**
- * O AGENTE SE CONFIGURA ANTES DE HAVER WHATSAPP — e publica com a chave do `.env`.
- *
- * ─── Os dois defeitos, medidos numa VPS de cliente ──────────────────────────
- *
- * Instalação de uma clínica, recém-instalada pelo kit: `channel_sessions` com
- * ZERO linhas (o aparelho seria pareado no dia seguinte), `ai_provider_credentials`
- * com ZERO linhas (a chave da Anthropic está no `.env`, como o instalador pede).
- * O dono escreveu 4.000 caracteres de prompt para a atendente do consultório e
- * não conseguiu guardar UM. Resultado no banco: `ai_agents` com o nome e o
- * prompt antigos, `ai_agent_versions` vazia.
- *
- * **1. Sem número, não salvava.** `channel_session_id` era exigido pela régua de
- * campo do formulário — a mesma que habilita "Salvar rascunho" —, e o seletor de
- * número abria vazio, porque não existe número nenhum numa instalação nova.
- * Escolher por onde o agente atende é requisito para ATENDER; rascunhar quem ele
- * é não depende de aparelho pareado. (Coluna anulável: migration 0239.)
- *
- * **2. Com a chave da instalação, não publicava.** A régua do botão "Publicar"
- * pedia uma LINHA em `ai_provider_credentials`, e "a chave desta instalação" não
- * é linha: é `credential_id: null`. O botão ficava desabilitado para sempre,
- * pedindo para escolher a chave que a pessoa tinha acabado de escolher — no caso
- * mais comum do produto, que é justamente quem cola a chave no `.env`.
- *
- * ─── Por que pela TELA, e não só pela função pura ───────────────────────────
- *
- * Porque os dois defeitos eram da tela: o servidor aceitava os dois casos. A
- * régua de publicação tem teste próprio em
- * `lib/ai/agents/bloqueio-de-publicacao.test.ts`; aqui se cobra o que a pessoa
- * VÊ — botão clicável, aviso que ensina, e o que sai no envio.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -75,11 +44,6 @@ const AGENTE_ROW = {
   updated_at: "2026-01-01T00:00:00Z",
 };
 
-/**
- * O rascunho de quem ainda não tem número: `channel_session_id` nulo e
- * `credential_id` nulo (= a chave da instalação). É o estado que o produto
- * produz numa instalação fresca, e o que esta suíte existe para exercitar.
- */
 const RASCUNHO = {
   id: "v1",
   organization_id: ORG,
@@ -150,9 +114,6 @@ describe("editor do agente sem número conectado", () => {
 
   it("deixa SALVAR o rascunho mesmo sem nenhum número conectado", async () => {
     const { botaoSalvar } = abrirEditor();
-    // A pessoa mexe no prompt — é o que ela veio fazer. O campo é localizado
-    // pelo conteúdo porque a Textarea do prompt não tem `id` (ver o comentário
-    // do `maxLength` em AgentForm.tsx).
     fireEvent.change(screen.getByDisplayValue(RASCUNHO.system_prompt), {
       target: { value: "Você é a Sofia. Nunca fale de preço; convide para a avaliação." },
     });
@@ -166,9 +127,6 @@ describe("editor do agente sem número conectado", () => {
     await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
 
     const enviado = acoes.salvar.mock.calls[0]?.[1] as Record<string, unknown>;
-    // "" na tela é `null` no contrato da versão — e `null` é o que o Zod aceita
-    // desde a 0239. String vazia seria recusada e o salvamento voltaria como
-    // "Validação falhou.".
     expect(enviado).toHaveProperty("channel_session_id", null);
     expect(versionCreateSchema.safeParse(enviado).success, "o servidor recusaria este envio").toBe(
       true,

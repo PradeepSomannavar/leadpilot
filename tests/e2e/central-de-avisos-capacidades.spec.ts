@@ -1,28 +1,3 @@
-/**
- * O AVISO DE CAPACIDADES AUSENTES APARECE NA CENTRAL — PELA TELA (ACH-04).
- *
- * O conserto do ACH-04 tem duas metades. A primeira (a colisão do prefixo do
- * token efêmero) e a segunda (o aviso nascer em vez de virar log) já têm catraca
- * contra Postgres real em `tests/invariants/capacidades-ausentes.test.ts`.
- *
- * Falta a que importa para o dono do negócio: **ele consegue ver?** O defeito
- * original era exatamente esse — o código afirmava "o humano vê o log", e o log
- * sai no stdout de um contêiner de VPS que ninguém abre. Provar o INSERT e parar
- * ali seria repetir o erro numa camada acima: registro que existe no banco e não
- * chega à tela é a mesma falha-em-verde com outra roupa.
- *
- * ⚠️ O QUE ESTE SPEC NÃO EXERCITA, dito antes que alguém precise perguntar: o
- * GATILHO. A falha do mint era garantida em toda retentativa e foi consertada;
- * reproduzi-la aqui exigiria desfazer o conserto. O item é criado pelo EMISSOR
- * REAL (`avisarCapacidadesAusentes`, a mesma função que o `catch` do turno
- * chama) via `scripts/seed-e2e-capacidades-ausentes.ts` — não por INSERT à mão.
- * O que fica coberto aqui é emissor → banco → tela.
- *
- * Pré-requisitos:
- *   pnpm exec tsx scripts/seed-e2e-credentials.ts
- *   pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capacidades-ausentes.ts
- *   pnpm build && E2E_PORT=3021 pnpm exec playwright test tests/e2e/central-de-avisos-capacidades.spec.ts
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -62,9 +37,6 @@ test.describe("Central de avisos — o atendimento que saiu sem as ferramentas",
       timeout: 30_000,
     });
 
-    // (1) O RÓTULO. Diz o que aconteceu com o CLIENTE, não o que quebrou por
-    // dentro — `kindLabel` cai em "Aviso do assistente" para kind desconhecido,
-    // então este texto também prova que o kind chegou ao mapa de tradução.
     const aviso = page.getByText("A conversation ended without the tools you turned on").first();
     await expect(
       aviso,

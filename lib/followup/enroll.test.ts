@@ -108,9 +108,6 @@ describe("enrollFollowupFlow", () => {
   });
 
   it("inscrição invalida o retrato do piso ocioso — quem inscreve espera o fluxo começar agora (#3694)", async () => {
-    // O cron do follow-up pula o tick quando não há inscrição vencida, e o
-    // retrato vale 30 s. Se a inscrição não avisasse, o contato recém-inscrito
-    // ficaria parado no nó trigger até a janela vencer.
     esquecerRetrato();
     let leituras = 0;
     const db = {
@@ -166,9 +163,6 @@ describe("enrollFollowupFlow", () => {
   });
 
   it("#3923 — instalação SEM canal pareado devolve erro tratado, não uma exceção crua", async () => {
-    // `fn_service_begin` levanta `service_channel_not_found` (P0002) quando a
-    // organização não tem sessão de canal. Antes, o `throw` de
-    // `beginServiceAtOrigin` subia até a rota e virava 500 SEM CORPO.
     const base = fakeDb({
       id: POINTER,
       organization_id: ORG,

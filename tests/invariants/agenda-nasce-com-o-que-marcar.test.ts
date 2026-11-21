@@ -2,24 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * INSTALAÇÃO FRESCA TEM O QUE MARCAR — E O QUE O DONO EDITOU NÃO É SOBRESCRITO.
- *
- * O defeito não dava erro: sem nenhum `calendar_event_types`, a Agenda abre numa
- * semana em branco e não há o que clicar. Grade vazia é indistinguível de
- * "ninguém marcou hoje", e é assim que um P0 passa por comportamento normal.
- *
- * As três metades importam, e a terceira é a que quase ninguém escreve:
- *
- *  1. organização NOVA nasce com o piso — é o trigger;
- *  2. organização que JÁ existia recebe o piso — é o backfill, e sem ele todo
- *     clone instalado continuaria vazio;
- *  3. o que o dono EDITOU sobrevive à re-aplicação. O `update.sh` roda o
- *     `baseline.sql` inteiro a cada atualização; um `on conflict do update`
- *     sobrescreveria o tipo renomeado a cada versão do produto, em silêncio.
- *     Sem este caso, trocar `do nothing` por `do update` passa despercebido.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;
@@ -52,13 +34,6 @@ describe("a agenda nasce com o que marcar", () => {
   });
 
   it("os tipos semeados são VÁLIDOS contra o CHECK de categoria", () => {
-    // Um seed com literal fora dos 10 valores daria 23514 no install do clone.
-    //
-    // ⚠️ A primeira versão deste caso contava só as INVÁLIDAS, e passou verde na
-    // sabotagem — porque sem seed nenhum não há linha nenhuma, e "zero
-    // inválidas" sobre zero linhas é verdade vazia. Previ 5 vermelhos e vieram
-    // 4; a divergência para MENOS foi o que denunciou. Agora conta as VÁLIDAS e
-    // exige as três: o vácuo deixa de ser resposta aceitável.
     const validas = sql(`select count(*) from public.calendar_event_types
                           where organization_id = '${ORG_NOVA}'
                             and category in ('consulta','procedimento','retorno','visita',

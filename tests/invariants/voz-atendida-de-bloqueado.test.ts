@@ -1,20 +1,3 @@
-/**
- * PONTE WACALLS: a ligação ATENDIDA de um contato bloqueado fica na timeline.
- *
- * Irmão de `voz-recusa-bloqueado.test.ts`, que prova o outro lado: a PERDIDA
- * de bloqueado não abre aviso nem carimba a timeline (recusar é
- * não-interação). Quando alguém da equipe atende, a conversa aconteceu — ela
- * entra no histórico do negócio como qualquer outra. Continua sem aviso na
- * Central, porque aviso é só para quem NÃO foi atendido.
- *
- * Arquivo próprio, e não um terceiro caso no irmão: `tests/invariants/**` é
- * congelado pelo pre-commit, e acrescentar cobertura não é motivo para abrir a
- * válvula. Fixtures próprias (sufixo ...0003) para não depender da ordem.
- *
- * SABOTAGEM: voltar a guarda da atividade em `handleCallEnded` para
- * `row.contact_id && !bloqueado` (cala a timeline de TODO bloqueado) = este
- * caso vermelho.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

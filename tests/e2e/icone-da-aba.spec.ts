@@ -1,34 +1,3 @@
-/**
- * O ÍCONE DA ABA SUBIDO PELA TELA CHEGA À ABA — e remover devolve o desenhado.
- *
- * ═══ POR QUE ESTA SPEC EXISTE ═══
- *
- * O PR #1826 (@Draven9) tornou o favicon configurável em `/admin/marca`
- * (`CampoDoIconeDaAba`, `peca=icone` na rota do logo, `favicon_path` da migration
- * 0443). Os testes de unidade provam a rota e a conversão caminho → URL; nenhum
- * deles prova a cadeia que o dono do servidor percorre: escolher o arquivo, ver a
- * prévia, e a aba do `/login` de QUEM NÃO ENTROU passar a mostrar esse arquivo.
- * `icone-da-marca.spec.ts` cobre só o caminho sem arquivo (`/icon`).
- *
- * ═══ O QUE SE MEDE, NA ORDEM ═══
- *
- *   1. Precondição: sem ícone subido, o `/login` tem UM `<link rel=icon>`, e ele
- *      aponta para `/icon`. Um só: o layout declara `icons`, e o Next só antepõe
- *      o ícone de arquivo (`app/icon.tsx`) quando `icons` NÃO foi declarado.
- *   2. O dono sobe um PNG pela tela: toast de sucesso e prévia com o arquivo.
- *   3. Numa sessão NOVA e deslogada, o `/login` tem UM link, apontando para o
- *      arquivo no bucket público — e o GET nele devolve os MESMOS bytes subidos
- *      (é o navegador quem baixa; bucket privado ou URL errada aparecem aqui).
- *   4. "Remover ícone" devolve o `/login` ao `/icon`.
- *
- * ═══ VIZINHANÇA NO CI ═══
- *
- * Esta spec ESCREVE a marca da instalação. Ela não pode dividir parte com
- * `icone-da-marca.spec.ts` (que supõe o `/icon`) nem com `marca-logo.spec.ts`
- * (mesmo teto de 10 trocas por usuário a cada 5 min na rota). A restauração é
- * pela ROTA, nunca por SQL: quem invalida o memo da marca da instalação é o
- * código do produto (`invalidarMarcaDaInstalacao`).
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -106,11 +75,6 @@ test.describe("o ícone da aba subido em /admin/marca chega à aba", () => {
 
     let gravado = false;
     try {
-      // A hidratação, e não a visibilidade: o input existe no HTML do SSR antes
-      // de o React atar o `onChange` (ver `subir()` em marca-logo.spec.ts). O
-      // campo do ícone não tem marcador próprio, mas é irmão do campo de logo da
-      // instalação no MESMO cartão de `FormularioDaMarca`, sem Suspense entre os
-      // dois — hidratam no mesmo commit.
       await expect(
         page.locator("[data-campo-de-logo='instalacao'][data-hidratado]"),
         "o formulário de marca não hidratou — pôr o arquivo agora não dispara nada",
@@ -120,24 +84,7 @@ test.describe("o ícone da aba subido em /admin/marca chega à aba", () => {
         "desenhado",
       );
 
-      // (2) Subir pela tela. `gravado` antes do arquivo: se a subida entrar e o
-      // toast não, a limpeza do `finally` ainda precisa rodar (DELETE sem ícone
-      // gravado é inócuo).
       gravado = true;
-      // (2.0) O EVENTO da escrita, pedido ANTES do clique (#1879).
-      //
-      // A espera antiga era o TEXTO do toast: `enviar()` em
-      // `components/branding/CampoDoIconeDaAba.tsx` chama `toast.success` na
-      // linha 88 e só DEPOIS lê o corpo da resposta (:89) e troca o estado que
-      // pinta a prévia (:90) — e ainda agenda o `router.refresh()` (:91). O
-      // toast prova que a rota respondeu; não prova que a tela já reflete. Com
-      // 5 s de teto nessa asserção, um commit lento do React (ou a transição do
-      // refresh em cima) estourava o relógio e o rerun passava: era espera por
-      // sintoma, não pelo evento que troca a tela.
-      //
-      // Aqui a resposta da rota é esperada sem teto curto (o teto do caso é de
-      // 120 s, por causa do TOTP), e a prévia passa a ser cobrada contra a URL
-      // que a PRÓPRIA rota devolveu no corpo — o valor que o componente usa.
       const escrita = page.waitForResponse(
         (r) =>
           new URL(r.url()).pathname === "/api/v1/marca/logo" &&
@@ -176,10 +123,6 @@ test.describe("o ícone da aba subido em /admin/marca chega à aba", () => {
         "o bucket serviu bytes diferentes dos que a tela subiu",
       ).toBe(true);
 
-      // (4) Remover pela tela devolve o desenhado.
-      // Mesmo defeito de espera do lado da remoção: o toast de `remover()` sai
-      // antes de o estado da prévia voltar (:109 e :110-111). A resposta do
-      // DELETE é o evento; o registro vem antes do clique.
       const remocao = page.waitForResponse(
         (r) =>
           new URL(r.url()).pathname === "/api/v1/marca/logo" &&

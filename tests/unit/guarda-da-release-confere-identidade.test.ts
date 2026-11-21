@@ -5,58 +5,6 @@ import { join } from "node:path";
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-/**
- * A GUARDA DA RELEASE CONFERE IDENTIDADE, E NÃO NOME — issue #478.
- *
- * ═══ O defeito ══════════════════════════════════════════════════════════════
- *
- * A guarda perguntava ao git quem escreveu o commit:
- *
- *     [ "$(git log -1 --format=%an "$sha")" = "deskcomm-release[bot]" ]
- *
- * `%an` é NOME DE AUTOR — campo de texto que quem commita escolhe, e que
- *       git -c user.name='deskcomm-release[bot]' commit
- * devolve exatamente como pedido. Pior: a string procurada é LITERAL no próprio
- * release.yml (o `git config user.name` do ato 1), então a guarda comparava o
- * commit com uma constante escrita no repositório que ela vigia. Nome não é
- * identidade, e constante no repositório não é prova.
- *
- * ═══ A medida (2026-09-18, nesta `main`) ════════════════════════════════════
- *
- *   commit    o que o git diz (%an)   o que a API diz do PR de origem
- *   3a4df3cb  deskcomm-release[bot]   deskcommcrm-release[bot], Bot, PR #1160, head release/1.34.0, melgarafael/DeskcommCRM
- *   577c46e9  deskcomm-release[bot]   deskcommcrm-release[bot], Bot, PR #1136, head release/1.33.0, melgarafael/DeskcommCRM
- *   d73c32cc  Rafael Melgaço          deskcommopp4s-cmd,       User, PR #1112, head fix/EPIC-13-credencial-editavel, deskcommopp4s-cmd/deskcomm-fixes
- *
- * O nome no git NEM é o login da identidade: `%an` é um rótulo. A identidade é
- * `user.login` + `user.type` + `head.ref`/`head.repo`, que o commit não escolhe.
- * (Nem adianta trocar por assinatura: os cortes reais daqui dão `%G? = N`.)
- *
- * ═══ O que a guarda passa a aceitar ═════════════════════════════════════════
- *
- * Duas provas, as duas de fora do git — a issue #478 pede a primeira e cita a
- * segunda como alternativa:
- *
- *   1. o PR de origem foi aberto pelo bot do App que este workflow usa
- *      (`<app-slug>[bot]`, tipo `Bot`);
- *   2. o head do PR é `release/*` do PRÓPRIO repositório de cima, que é o
- *      caminho que o ato 1 abre. Fork não conta: quem não tem escrita no
- *      repositório de cima não cria branch lá nem mergeia um PR dele.
- *
- * ═══ Por que aqui roda o bash do workflow, com um `gh` de mentira ══════════
- *
- * O bloco `run:` é EXTRAÍDO do release.yml e executado: o que está sob teste é
- * o arquivo que o CI usa, não uma reescrita em TS que envelhece sozinha. A
- * pergunta à API entra por um stub no PATH (`montarStub`), porque teste que
- * fala com a rede mede o humor da rede — e no CI o `gh` existe e está
- * autenticado, o que tornaria o resultado dependente de qual repositório é.
- *
- * ⚠️ O caso central é a FORJA: commit com o nome de autor do App, PR de outra
- * pessoa. A guarda antiga aceitava isso. A nova tem de reprovar — e o teste
- * CONFERE o `%an` do commit forjado ANTES de esperar a recusa, senão a recusa
- * poderia estar passando só porque não havia forja nenhuma ali.
- */
-
 const RAIZ = process.cwd();
 
 /** O nome de autor que o ato 1 do release.yml grava: literal, e por isso forjável. */
@@ -119,17 +67,6 @@ function git(args: string[], opts: { autor?: string } = {}): string {
   return execFileSync("git", args, { cwd: repo, encoding: "utf8", env }).trim();
 }
 
-/**
- * O `gh` de mentira, no PATH antes do de verdade.
- *
- * A guarda agora pergunta à API quem abriu o PR de origem deste commit — e num
- * teste essa pergunta não pode sair para a rede: o resultado dependeria do que
- * a internet diz no minuto do run. Este stub ignora os argumentos e imprime o
- * que a API responderia; quem escolhe a resposta é o caso, em `GH_RESPOSTA`.
- *
- * Sem ele, todo caso daqui morreria no passo que recusa por falta de prova — e
- * a suíte passaria a medir outra coisa que não a guarda.
- */
 function montarStub(dir: string) {
   const caminho = join(dir, "gh");
   writeFileSync(
@@ -159,11 +96,6 @@ function commit(mensagem: string, autor = "Alguém do time"): string {
   return git(["rev-parse", "HEAD"]);
 }
 
-/**
- * Um repositório novo por caso, com o git configurado como a máquina que roda
- * o gate o configura — inclusive `diff.renames=false`, que é o estado que
- * obriga a guarda a pedir `--find-renames` na mão.
- */
 function novoRepo() {
   if (repo) rmSync(repo, { recursive: true, force: true });
   repo = mkdtempSync(join(tmpdir(), "guarda-identidade-"));
@@ -178,12 +110,6 @@ function novoRepo() {
   commit("chore: raiz");
 }
 
-/**
- * Monta um commit com a FORMA de um corte: um branch que apaga fragmentos
- * declarados, escreve a seção no CHANGELOG e mergeia com `--no-ff` — o merge
- * que o App faz. O nome do autor e o nome do branch são escolhidos pelo caso,
- * porque são justamente o que está em julgamento.
- */
 function corteDeMentira(nomeDoBranch: string, autor: string): string {
   fragmento("a.md");
   fragmento("b.md");
@@ -207,23 +133,9 @@ interface Resultado {
   saida: string;
 }
 
-/**
- * Roda a guarda de VERDADE, como se `HEAD` fosse `sha`, com a API respondendo
- * `resposta`.
- *
- * Devolve o status em vez de deixar a exceção subir: `expect(...).toThrow()`
- * sozinho é VÁCUO — qualquer coisa que derrube o bash satisfaria o caso, e a
- * recusa passaria a valer pelo motivo errado. Aqui o `status` é afirmado, e a
- * saída é lida.
- */
 function rodarGuarda(sha: string, respostaDaApi: string, opts: { apiFalha?: boolean } = {}): Resultado {
   const original = bashDaGuarda();
 
-  // A versão vem do CHANGELOG por um script de TS que não existe no repo
-  // sintético; ela é irrelevante aqui e fica num número sem tag, para não sair
-  // pelo primeiro `if`. `[^\n]*` e não `.*$`: com `$` e a flag `m`, um `\r` de
-  // fim de linha faz a âncora não casar, a substituição vira NO-OP SILENCIOSA,
-  // e o script tenta rodar `pnpm exec tsx` no repositório temporário.
   const script = original
     .replace(/^[ \t]*versao=\$\([^\n]*\)[ \t\r]*$/m, 'versao="999.999.999"')
     .replace(/HEAD\^2/g, `${sha}^2`)
@@ -283,14 +195,8 @@ afterAll(() => {
 
 describe("a guarda confere IDENTIDADE pelo PR de origem, não pelo nome do autor", () => {
   it("A FORJA: nome de autor do App num PR de gente REPROVA — e a guarda antiga aceitava", () => {
-    // A forma exata da #478. O commit é idêntico a um corte por fora: apaga os
-    // fragmentos, escreve a seção, mergeia com --no-ff. Só o PR de origem não é
-    // do App — e é a única coisa que não dá para forjar de dentro do commit.
     const forjado = corteDeMentira("chore/limpeza-de-fragmentos", NOME_DE_AUTOR_QUE_O_APP_GRAVA);
 
-    // A forja é REAL: a string que a guarda antiga procurava está nos dois
-    // commits que ela podia olhar. Sem esta linha, a recusa abaixo poderia
-    // estar passando por não haver forja nenhuma ali.
     expect(git(["log", "-1", "--format=%an", forjado])).toBe(NOME_DE_AUTOR_QUE_O_APP_GRAVA);
     expect(
       git(["log", "-1", "--format=%an", `${forjado}^2`]),
@@ -343,10 +249,6 @@ describe("a alternativa que a issue cita: head `release/*` do repositório de ci
 
 describe("a borda do --diff-filter=D: renomear fragmento não é consumir fragmento", () => {
   it("fragmento RENOMEADO não conta como removido, e a guarda não corta tag por isso", () => {
-    // A guarda roda com o git DESTA máquina. Com `diff.renames=false` (o que
-    // `novoRepo` configura), o git sem a flag põe o caminho ANTIGO na lista de
-    // removidos: um rename passaria a contar como \"fragmento consumido\" sem
-    // ninguém ter consumido nada. As duas medidas abaixo são a borda inteira.
     fragmento("a.md");
     commit("feat: um fragmento declarado");
     git(["mv", ".changes/a.md", ".changes/za.md"]);

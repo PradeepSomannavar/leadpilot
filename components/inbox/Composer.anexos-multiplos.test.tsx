@@ -1,17 +1,3 @@
-/**
- * #4364 — vários anexos pelo botão "+" caem na MESMA fila da prévia.
- *
- * O conserto do menu não pode inventar um segundo caminho de envio: o pedido é
- * que o "+" entregue a LISTA na função que o arraste já usa (`escolherArquivos`),
- * com prévia, limite de tamanho e retry iguais. O dublê da prévia é o ponto de
- * medição: o que chega nela é a fila que o compositor montou, e o `onSend` dela
- * é o `enviarAnexos` de verdade — o upload sai por aqui, um arquivo por vez,
- * na ordem da escolha.
- *
- * Diferente de `Composer.arraste-de-arquivo.test.tsx`, o `AttachMenu` aqui é o
- * REAL (com os inputs e o popover): o defeito morava nele, e um dublê do menu
- * provaria o compositor contra o contrato que o teste escreveu.
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

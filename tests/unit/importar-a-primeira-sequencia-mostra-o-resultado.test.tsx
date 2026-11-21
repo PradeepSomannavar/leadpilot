@@ -1,16 +1,3 @@
-/**
- * A PRIMEIRA SEQUÊNCIA IMPORTADA MOSTRA O RESULTADO.
- *
- * A janela de importação mostra, depois de importar, o que resolver antes de publicar e o link
- * « Abrir o fluxo » (o teste do próprio diálogo cobra isso). Na tela de verdade, com a lista VAZIA,
- * o resultado sumia: ao importar, a lista passa de 0 para 1 sequência, e a `FlowsList` desenhava os
- * diálogos num ramo diferente para cada caso — dentro da <div> da lista num, ao lado do cartão vazio
- * no outro. O React remontava o diálogo e perdia o estado; a pessoa via só o toast. Medido pela tela,
- * importando um arquivo cujo gatilho aponta para uma etapa que a conta não tem.
- *
- * O que se cobra: importar com a lista vazia e redesenhar a tela com a lista já com a sequência — o
- * que o servidor faz em seguida — mantém o resultado e o link na tela.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

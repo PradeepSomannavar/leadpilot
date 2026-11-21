@@ -1,51 +1,7 @@
-/**
- * A ESCOLHA DA ORGANIZAÇÃO TEM DE ALCANÇAR OS DOIS CHAMADORES — E SÓ UM DELES.
- *
- * ## O defeito que este arquivo existe para não deixar voltar
- *
- * O PR #346 unificou dois caminhos de envio sem LLM numa função só
- * (`sendFixedOutbound`), e escreveu no cabeçalho dela a razão de um deles:
- * texto de fluxo é do operador e não passa pela classificação semântica de
- * promessa, porque ela exige LLM e barrava o 1º outbound de captação sem BYOK.
- *
- * A razão está certa — para aquele chamador. O outro, a re-entrada
- * determinística por TEMPLATE, passava pela camada na `main` sempre que a
- * organização a ligava, pelo motivo escrito lá: "a re-entrada determinística
- * passa pela MESMA cadeia, então tem de honrar a MESMA preferência. Ler só no
- * inbound deixaria a camada ligada num caminho e desligada no outro, para a
- * mesma organização."
- *
- * Ao juntar os dois, a razão do primeiro passou a valer para o segundo em
- * silêncio. Medido no merge: `promiseSemantic`, `camadaLigada` e
- * `lerCamadasDaOrg` sumiram do arquivo (2/2/2 na base do PR → 0/0/0 no PR).
- *
- * ## Por que este teste, se já existe `camada-lida-no-motor.test.ts`
- *
- * Porque aquele mede TEXTO — ele mesmo declara isso no cabeçalho. Medido: com
- * o conserto aplicado e o chamador do template sabotado para `false`, ele
- * continua **3/3 verde**. Ele guarda que o knob é CITADO no arquivo; não guarda
- * QUAL chamador o recebe, que é exatamente onde o defeito mora.
- *
- * Este aqui guarda comportamento: dubla `runBeforeSend` e pergunta se
- * `classifyPromiseSemantic` chegou nele. E guarda os DOIS lados — porque um
- * teste que só exigisse a presença empurraria alguém a ligar a camada também no
- * texto de fluxo, desfazendo a decisão que o PR tomou com razão.
- *
- * A escolha da ORG entra ligada e o knob do ambiente entra DESLIGADO de
- * propósito: assim o verde só é possível se a preferência da organização tiver
- * viajado até a cadeia. Com os dois ligados, o teste passaria pelo motivo errado.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JobRow } from "@/lib/agent-engine/queue/queue";
 
-// O parâmetro é DECLARADO para que `mock.calls[0][0]` exista para o typechecker:
-// sem ele o vitest infere a tupla vazia e o `pnpm typecheck` reprova o arquivo.
-// `outcome` com `kind`, e não `{}`: a cadeia real SEMPRE devolve um desfecho
-// nomeado, e quem chama passou a decidir por ele (`sent`/`deferred`/`skipped`).
-// Um dublê sem `kind` fazia o chamador cair fora do switch e devolver
-// `undefined` — um estado que a produção não tem, e que mascarava justamente o
-// desfecho que este teste não exercita.
 const runBeforeSend = vi.fn(async (_args: Record<string, unknown>) => ({
   status: "sent",
   outcome: { kind: "sent" },
@@ -191,9 +147,6 @@ describe("camada semântica no envio fixo — a escolha da organização alcanç
   });
 
   it("controle positivo: a cadeia foi mesmo exercitada, com corpo e destino", async () => {
-    // Sem isto, um refactor que deixasse de chamar `runBeforeSend` faria as três
-    // asserções acima passarem por vacuidade — o `false` de instrumento morto é
-    // idêntico ao `false` de camada desligada.
     const { pool } = fakePool(true);
     await criarHandler(deps())(job({ mode: "template" }), pool, ctx);
 

@@ -2,15 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { clientePelaAgendaLigado } from "@/lib/schemas/settings";
 
-/**
- * A régua TypeScript de "a regra cliente pela agenda está ligada?".
- *
- * Tem de ser IDÊNTICA à do banco — `settings->'crm'->'cliente_pela_agenda' =
- * 'true'::jsonb` em `fn_marcar_contato_como_cliente` (migration 0262): só o
- * booleano `true` liga. Se a tela aceitasse a string `"true"`, mostraria o selo
- * "Cliente" de uma regra que o trigger não aplica — e a data exibida estaria
- * congelada. E nunca lança: o layout de `/app` chama isto a cada render.
- */
 describe("clientePelaAgendaLigado", () => {
   it.each([
     ["settings ausente", undefined],

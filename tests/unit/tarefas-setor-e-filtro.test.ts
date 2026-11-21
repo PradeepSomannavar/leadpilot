@@ -1,15 +1,3 @@
-/**
- * FILTRO POR SETOR NA TELA DE TAREFAS (#4630).
- *
- * A tarefa não tem setor próprio: ela é do setor de quem a tem
- * (`crm_tasks.assigned_to` → `attendant_sector_members.user_id`). O filtro
- * precisa estar NA CONSULTA — a rota corta em 500, e filtrar na tela
- * esconderia as tarefas que ficaram depois do corte.
- *
- * Setores é módulo opcional, desligado por padrão (doc 213,
- * `lib/instalacao/modulos.ts`). Desligado, o filtro não existe: a rota
- * responde 404 como as rotas de setor, e a tela nem pergunta pelos setores.
- */
 import { readFileSync } from "node:fs";
 
 import { NextRequest } from "next/server";

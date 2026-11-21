@@ -1,15 +1,3 @@
-/**
- * PONTE WACALLS: chamada perdida de contato PESSOAL (spec 21) não abre aviso
- * na Central nem carimba a timeline — a linha continua gravada.
- *
- * Irmão de `voz-recusa-bloqueado.test.ts` (que tem o controle do contato
- * normal, provando que o mesmo caminho ABRE aviso e carimba): a função REAL
- * (`despacharEventoWacalls`) contra o Postgres efêmero, lendo o estado que
- * sobrou.
- *
- * SABOTAGEM: voltar a consulta de `contatoEstaBloqueado` para
- * `select is_blocked` (sem `or is_personal`) = este caso vermelho.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

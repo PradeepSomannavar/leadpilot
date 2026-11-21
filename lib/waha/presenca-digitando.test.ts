@@ -1,17 +1,3 @@
-/**
- * O CONTRATO DE PRESENÇA, PROVADO CONTRA UM RECEIVER DE VERDADE.
- *
- * Mock não serve aqui: o que este teste precisa afirmar é o formato EXATO do
- * pedido que sai pela rede (método, caminho, cabeçalho, corpo). Um dublê que
- * devolve `{ok:true}` fica verde com o caminho errado, o verbo errado e o corpo
- * errado — e a falha só apareceria na VPS do cliente, como um "digitando…" que
- * nunca acende e que ninguém liga a este código, porque a chamada falha macio.
- *
- * Contrato de origem (docs do WAHA, seção Presence):
- *   POST /api/{session}/presence   body: { chatId, presence }
- *   presence ∈ online | offline | typing | recording | paused
- *   `typing` e `paused` exigem `chatId`; `online`/`offline` não o levam.
- */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 

@@ -5,15 +5,6 @@ import { googleTransport, GoogleHttpError } from "@/lib/agenda/google/transport"
 import { classificarErroDoGoogle } from "@/lib/agenda/google/erros";
 import { mensagemDaRecusaDePublicacao } from "@/lib/agenda/google/sync-executor";
 
-/**
- * A recusa do Google na PUBLICAÇÃO volta a dizer o motivo (#950).
- *
- * O que se mede aqui é a frase que o caminho de publicação PERSISTE
- * (`google_sync_error`) quando o Google recusa uma escrita. Ela precisa dizer o
- * motivo que o Google mandou — e continuar não dizendo nada do corpo humano da
- * resposta (nome, e-mail de convidado, trecho de descrição): o motivo é o
- * identificador (`errors[].reason`), nunca o texto livre.
- */
 let server: Server;
 let base: string;
 let respond: (res: ServerResponse) => void;

@@ -1,10 +1,3 @@
-/**
- * Aceite dirigido do lote #3475 contra uma bancada já compilada e semeada.
- * Não inicia app/banco, não lê .env e não semeia atores ou eventos de passo.
- * Fontes: followup-dossie.spec.ts, encerramento-atendimento.spec.ts,
- * e2e-followup-journey-helpers.ts e hooks/notifications/useInboundMessageAlerts.ts.
- * O contrato de fixtures e os limites estão no .md ao lado.
- */
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -591,11 +584,6 @@ class Prova {
     this.bolhaInvisivel();
   }
 
-  /**
-   * Porta pendente de bancada: API comum/MCP não atravessa esta guarda.
-   * É necessário observar um inbound_turn real chamando send_message com Cf
-   * e recebendo corpo_vazio. Não substitua por ausência de outbound no sandbox.
-   */
   bolhaInvisivel(): void {
     this.check("Bolha invisível não medida: subprova invisibleAgentTool permanece not_run; ACKs não implicam aceite dessa guarda.");
   }

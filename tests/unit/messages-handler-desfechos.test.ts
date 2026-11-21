@@ -1,18 +1,3 @@
-/**
- * Task 4a do seam de canais — rede de caracterização do caminho de envio.
- *
- * Fixa os 6 desfechos que `sendMessageHandler` produz DEPOIS de inserir a linha
- * (`_handler.ts:219-318`), escrita contra o código ATUAL, antes de qualquer
- * refactor. As Tasks 4b–4d trocam `getWahaClient`/`resolveWahaChatId`/`sendMedia`
- * por `ChannelAdapter` — por isso aqui se asserta o **estado final da linha de
- * mensagem**, nunca a sequência de chamadas internas: teste que asserta chamada
- * travaria exatamente o refactor que ele deveria proteger.
- *
- * Fake próprio de propósito: `tests/invariants/automation-send-whatsapp.test.ts`
- * é o único outro teste que exercita este handler, mas arrasta `gov-helpers` e
- * exige Postgres real — e a pasta `tests/invariants/` está fora do `test:unit` e
- * do CI. Duplicar scaffolding é o preço de uma rede que gateia PR em segundos.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { sendMessageHandler } from '@/app/api/v1/messages/_handler';
@@ -84,13 +69,6 @@ function conversationRow(shape: ConversationShape = {}): Row {
   };
 }
 
-/**
- * O dublê é o COMPARTILHADO (`tests/helpers/duble-do-handler.ts`): tabela a
- * tabela, encadeável sem limite, registrando patch, filtro e insert. O que este
- * arquivo injeta POR CASO — a linha da conversa, o espelho do template, o
- * metadata do canal e o banco sem a migration 0106 — vira opção do helper, não
- * um sexto fake de `supabase.from()`.
- */
 function dubleDo(
   conversation: Row,
   templateRow: Row | null = null,
@@ -193,10 +171,6 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  // Os desfechos 4 e 5 gravam a MESMA linha final. O que os separa é o efeito
-  // externo — por qual endpoint a mensagem saiu. Isso não é "sequência de
-  // chamadas internas": é o que de fato deixa o processo, e o refactor das
-  // Tasks 4b–4d tem que preservá-lo (o adapter WAHA fala com o mesmo WAHA).
   it('4. com media_storage_path: sent + external_id + ack 0, pelo endpoint de mídia', async () => {
     wahaConfigured(true);
     const fetchMock = vi.fn(async (..._args: unknown[]) => Response.json({ id: { _serialized: 'MEDIA1' } }));
@@ -217,13 +191,6 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
     );
   });
 
-  // Achado ao investigar "proposta manda PDF e o cliente não recebe nada
-  // anexado": `input.media_url` — o caminho que a proposta usa para despachar o
-  // PDF já assinado no bucket — nunca foi ligado ao dispatcher. Antes deste
-  // teste, um envio com `media_url` (sem `media_storage_path`) caía no branch de
-  // texto puro e ia para `/api/sendText` com corpo vazio — sem nenhum arquivo.
-  // Testa exatamente esse input, contra o texto puro logo abaixo, para os dois
-  // nunca convergirem de novo por acidente.
   it('4b. com media_url (sem media_storage_path): sent + external_id, pelo endpoint de arquivo', async () => {
     wahaConfigured(true);
     const fetchMock = vi.fn(async (..._args: unknown[]) => Response.json({ id: { _serialized: 'FILE1' } }));
@@ -245,9 +212,6 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
     expect(body.file?.url).toBe(URL_ASSINADA_DO_PROPRIO_STORAGE);
   });
 
-  // SSRF: quem baixa a `media_url` é o gateway, de dentro da rede do servidor,
-  // e ela chega também pela API pública e pelo MCP. Endereço interno é recusado
-  // ANTES de a linha existir — nenhuma mensagem gravada, nada sai pela rede.
   it.each([
     ['metadata da nuvem', 'http://169.254.169.254/latest/meta-data/'],
     ['serviço do compose por IP', 'http://172.18.0.5:6379/'],
@@ -278,10 +242,6 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
     expect(msg.error_code).toBeNull();
     const sendText = fetchMock.mock.calls.find(([url]) => String(url) === `${WAHA_BASE}/api/sendText`);
     expect(sendText, 'sendText não foi chamado').toBeTruthy();
-    // Task 7: a sessão que chega ao fio sai de `resolveSessionRef` (que escolhe a
-    // COLUNA conforme o provider), não mais de um acesso direto à coluna do
-    // provider legado. Sem esta linha, um resolvedor que devolva a coluna errada
-    // manda `session: undefined` e a rede inteira continua verde — medido.
     const body = JSON.parse(String((sendText![1] as RequestInit).body)) as {
       session: string;
     };
@@ -300,9 +260,6 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
     expect(msg.external_id).toBeNull();
   });
 
-  // Task 7: o fallback de `error_message` quando o throw NÃO é um `Error`. O
-  // valor vai para o banco, então trocá-lo é mudança de comportamento — ele saiu
-  // do literal no handler para `adapter.codes`, com o mesmo texto.
   it('6c. throw que não é Error: error_message vem de adapter.codes.unknownError', async () => {
     wahaConfigured(true);
     vi.stubGlobal(
@@ -319,16 +276,6 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
     expect(msg.error_message).toBe('waha_unknown');
   });
 
-  // Task 6: o canal sai do banco (`channel_sessions.provider`, migration 0087) e
-  // não de um literal. Esta é a sabotagem que reprova o retorno do `getAdapter("waha")`
-  // fixo: com o literal de volta, a sessão enviaria pelo canal errado e o teste ficaria
-  // vermelho por não ter lançado.
-  //
-  // ⚠️ Este caso usava `meta_cloud` como "provider sem adapter". Na Fase 3b o adapter
-  // da Meta nasceu, e ele deixou de servir — a rede pegou a mudança, que é o trabalho
-  // dela. Trocado por um provider que NÃO existe: o que se testa aqui é o fail-closed,
-  // não qual canal está pronto. Amarrar o caso a um canal específico o faria expirar de
-  // novo na próxima fase.
   it('7. o canal vem da sessão: provider desconhecido falha fechado, não cai em nenhum canal', async () => {
     wahaConfigured(true);
     const fetchMock = vi.fn();
@@ -345,9 +292,6 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
   });
 
   it('7b. sessão meta_cloud agora RESOLVE adapter — a Fase 3b o criou', async () => {
-    // O par com o caso 7 é o que dá sentido aos dois: um prova que provider
-    // desconhecido não vaza para canal nenhum; este prova que o canal oficial
-    // deixou de ser desconhecido.
     wahaConfigured(true);
     vi.stubEnv('META_PHONE_NUMBER_ID', '1103328999528818');
     vi.stubEnv('META_SYSTEM_USER_TOKEN', 'tok');
@@ -385,9 +329,6 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  // A ORDEM entre os desfechos é comportamento, não detalhe: se o pre-check de
-  // configuração descer para depois da resolução do destinatário, uma instalação
-  // sem WAHA passa a marcar a mensagem como `failed` em vez de deixá-la em fila.
   it('ordem: sem WAHA E sem telefone → waha_not_configured, nunca missing_phone_number', async () => {
     wahaConfigured(false);
     vi.stubGlobal('fetch', vi.fn());
@@ -467,12 +408,6 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  /**
-   * ⭐ A promessa do `comment on column` de 0100 ("não é mais elegível para envio")
-   * virando comportamento. `failed` e não `queued` porque fila implica "sai depois",
-   * e por este canal não sai nunca: o número já foi deslogado no transporte, e o
-   * ledger do agente lê `queued` como algo a reconciliar mais tarde.
-   */
   it('8. canal ARQUIVADO: failed/channel_archived, nada sai pela rede', async () => {
     wahaConfigured(true);
     const fetchMock = vi.fn();
@@ -489,13 +424,6 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  /**
-   * ⭐ Este é O caminho de saída do sistema (UI, automação, MCP e agente passam
-   * por aqui). Num clone que subiu o CÓDIGO sem aplicar a migration 0106 — cenário
-   * medido neste projeto —, pedir `archived_at` direto derrubaria TODO envio com
-   * 42703. Sem a coluna nada está arquivado, então repetir sem ela é o resultado
-   * exato, não um paliativo.
-   */
   it('9. banco sem a coluna archived_at (migration não aplicada): o envio segue normalmente', async () => {
     wahaConfigured(true);
     const fetchMock = vi.fn(async (..._args: unknown[]) => Response.json({ key: { id: 'TEXT9' } }));
@@ -512,24 +440,6 @@ describe('sendMessageHandler — os 6 desfechos do envio', () => {
   });
 });
 
-/**
- * TOKEN DE SERVIDOR NO PONTO DE USO (#848).
- *
- * `lib/mcp/auth-ator.test.ts` guarda a FUNÇÃO: `deriveActor` devolve
- * `api_token`. Não guarda o que o handler faz com isso. Medido na triagem: trocar
- * `=== "user"` por `!== "ai_agent"` nas duas linhas do handler deixa os 6 casos
- * daquele arquivo verdes — e a única falha que sobra na suíte relacionada vem do
- * `webhook_source` do caso de gate acima, por acidente. Uma regressão que reabra
- * só o token (`=== "user" || === "api_token"`) não derrubava nada.
- *
- * O ator vem de `deriveActor`, e não de um literal: é o que `resolveAuthDual` e
- * o servidor MCP entregam ao handler para um token sem escopo de agente. Assim a
- * função e o ponto de uso ficam presos no mesmo caso.
- *
- * `sent_via` do token PASSOU a ser asserido — e é a prova fail-first do fix: o
- * caso abaixo nasceu VERMELHO contra o código de antes (a linha gravava `"ai"`,
- * contra o próprio argumento deste arquivo) e é ele que a #866 faz passar.
- */
 describe('sendMessageHandler — token de servidor (api_token) no ponto de uso', () => {
   const TOKEN_ID = '77777777-7777-4777-8777-777777777777';
   const tokenDeServidor = deriveActor(['mcp:write'], TOKEN_ID);
@@ -572,15 +482,6 @@ describe('sendMessageHandler — token de servidor (api_token) no ponto de uso',
   });
 
   it('grava sent_via = "system": a integração não é a IA', async () => {
-    // A coluna tem CHECK de conjunto e `system` está nele desde sempre — e
-    // nenhuma linha de app/, lib/ ou workers/ o gravava: o ternário do handler
-    // dizia `ai` para tudo que não fosse pessoa. Com isso, o envio de uma
-    // integração entrava na leitura de "quanto a IA falou" (`supabase/baseline.sql`:
-    // `por_ia = count(*) filter (where m.sent_via = 'ai')`) e recebia o mesmo
-    // álibi de eco que a ingestão só concede a envio NASCIDO aqui.
-    //
-    // O valor medido é o da LINHA, não o da decisão: quem grava errado é o
-    // INSERT, e é ele que a tela do inbox lê depois.
     wahaConfigured(false);
     vi.stubGlobal('fetch', vi.fn());
 
@@ -597,12 +498,6 @@ describe('sendMessageHandler — token de servidor (api_token) no ponto de uso',
   });
 });
 
-// #4129 — o material da empresa não tem porta própria: o corpo que o turno do
-// agente monta (`corpoDoEnvio`) entra AQUI, e os vetos daqui valem para ele. O
-// par abaixo prova as duas metades com o mesmo corpo: o contato que bloqueou
-// não recebe nada, e o que não bloqueou recebe o documento pela URL assinada
-// do Storage (nunca o arquivo inline), com o nome da empresa e o `material_id`
-// gravado na linha — que é o que o freio de reenvio conta depois.
 describe('sendMessageHandler — o material da empresa pelo mesmo caminho de mídia', () => {
   const MATERIAL = '66666666-6666-4666-8666-666666666666';
   const CAMINHO = `${ORG}/${CONV}/material-77777777-7777-4777-8777-777777777777.pdf`;

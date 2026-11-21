@@ -1,32 +1,3 @@
-/**
- * A BUSCA E OS FILTROS DA INBOX DIZEM A VERDADE — PELA TELA.
- *
- * ## Por que esta spec existe
- *
- * Os oito consertos deste PR têm teste de unidade e de invariante, e nenhum deles
- * alcança o que o operador vive: o defeito principal era a tela AFIRMAR um estado
- * que o servidor não tinha. Medido numa instalação real, com duas conversas
- * existindo e "Não lidos" ligado, a tela dizia:
- *
- *     "Sem conversas por aqui — quando chegarem mensagens, elas aparecem aqui"
- *
- * Sem erro, sem aviso. E ligar o botão não gerava requisição nenhuma — provado
- * com controle positivo (trocar de aba, na mesma sessão, gerava).
- *
- * ## O caso que NENHUM teste unitário cobre, e por isso ele abre a lista
- *
- * Digitar UMA letra na busca não pode fazer erro aparecer na tela. O piso de dois
- * caracteres vive no schema (a rota recusa), e o hook trata falha com
- * `showApiError` — que aparece para quem está digitando. A guarda que impede o
- * pedido mora no `InboxLayout`, e o arnês que renderiza esse componente mocka o
- * `InboxFilters`, então não há como digitar nele. Esta spec é o ÚNICO gate dessa
- * guarda: sem ela, tirar a guarda passa verde em tudo.
- *
- * ## O que ela prova, e sempre pelo caminho do ERRO
- *
- * O caminho feliz é o que teste manual já cobre. O que paga é provocar a falha:
- * uma letra só, espaço duplo, termo inexistente, filtro que zera a lista.
- */
 import { expect, test } from "./helpers/test";
 
 import { esperarCacheCurtoVencer, esperarEscritaDeFora } from "./helpers/cache-curto";
@@ -34,19 +5,6 @@ import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 
 const CAMPO_DE_BUSCA = "Search conversations";
 
-/**
- * ⏱️ 60s, e o número saiu de MEDIÇÃO — não de chute.
- *
- * O `beforeEach` loga com MFA, e o helper de login espera a próxima janela do
- * TOTP quando o código anterior já foi usado: até 30 segundos parados antes de a
- * tela fazer qualquer coisa. O teto padrão do Playwright são 30s e ele mede o
- * teste INTEIRO, login incluso — então a espera do relógio consome a prova.
- *
- * No CI de 2026-09-13 as durações foram 4.1s · 29.7s · 29.7s · 30.7s✘ · 6.3s ·
- * 22.1s · 30.8s✘ · 6.6s. Os dois vermelhos estouraram o teto com a asserção mal
- * tendo começado, e o mesmo caso passou em 6.3s quando a janela do TOTP caiu a
- * favor. Não é o produto: é o relógio.
- */
 test.describe.configure({ timeout: 60_000 });
 
 test.beforeEach(async ({ page }) => {
@@ -148,24 +106,10 @@ test("trocar de aba logo após digitar NÃO volta à aba anterior", async ({ pag
 });
 
 test('a aba "Fechadas" mostra número', async ({ page }) => {
-  // Ela existia sem contador nenhum. Num inbox antigo é o número que diz o
-  // tamanho do arquivo, e a ausência fazia a aba parecer um lugar vazio.
-  //
-  // ⚠️ O badge NÃO mostra zero, e isso é deliberado — vale para todas as abas,
-  // senão cada aba vazia carregaria um zero. Então o teste precisa criar a sua
-  // conversa fechada: torcer para o ambiente ter uma é o que fazia este caso
-  // reprovar um produto correto em banco fresco.
-  //
-  // E ele CRIA a sua em vez de fechar uma existente. Este Supabase é
-  // compartilhado entre frentes; fechar conversa alheia muda o mundo de outra
-  // spec, e o estrago apareceria longe daqui.
   const aberta = await page.request.post("/api/v1/conversations/open-with-contact", {
     data: { phone_number: `+5511${Date.now().toString().slice(-9)}`, name: "Arquivo do teste" },
   });
   expect(aberta.ok(), await aberta.text()).toBe(true);
-  // `open-with-contact` devolve `{ conversation_id, contact_id }` — NAO um `id`.
-  // Supor `id` produzia `invalid input syntax for type uuid: "undefined"`, e o
-  // erro chegava como 500 do banco, longe da causa. Medido no CI em 2026-09-13.
   const { data: conversa } = await aberta.json();
 
   const fechada = await page.request.patch(`/api/v1/conversations/${conversa.conversation_id}`, {
@@ -228,9 +172,6 @@ test("número e Não lidos sobrevivem à recarga e permanecem na sua organizaç�
         if (!reserva) canais.push({ org, id, nome });
       }
     }
-    // Os vínculos foram gravados direto no banco depois do login do `beforeEach`,
-    // e o snapshot de vínculos desta conta já está no cache curto (#3696): as
-    // organizações novas aparecem no seletor quando a entrada vence.
     await esperarEscritaDeFora(async () => {
       await page.reload();
       await page.getByTestId("tenant-switcher").click({ timeout: 3_000 });

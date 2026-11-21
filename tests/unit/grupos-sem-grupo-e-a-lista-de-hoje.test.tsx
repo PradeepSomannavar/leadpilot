@@ -1,29 +1,3 @@
-/**
- * "SEM GRUPO É A LISTA DE HOJE" (#3245) — O CONTROLE BYTE A BYTE.
- *
- * A issue é explícita: o agrupamento é OPCIONAL, e quem nunca criar grupo tem de
- * continuar vendo a lista de sempre. "De sempre" aqui não é uma impressão: é o
- * `outerHTML` do componente que existia ANTES desta mudança, capturado em
- * `tests/fixtures/*-antes-dos-grupos.html` a partir do arquivo do `HEAD`
- * (`tests/fixtures/nota.md` conta como). O teste renderiza o componente de
- * hoje com `grupos` vazio e compara BYTE A BYTE.
- *
- * ─── A única normalização, e por que ela é honesta ─────────────────────────
- *
- * `@hello-pangea/dnd` gera contadores de contexto (`_r_0_`, `_r_n_`) a cada
- * montagem — dois renders do MESMO componente divergem neles. A comparação
- * troca esses contadores por `_r_X_` dos DOIS lados: continua comparando cada
- * atributo, cada classe e cada nó de texto, e deixa de medir o número que o
- * React sorteia.
- *
- * ─── O outro lado da régua ─────────────────────────────────────────────────
- *
- * Os casos de grupo provam que o recurso FUNCIONA quando existe: seções na
- * ordem dos grupos, "Sem grupo" no fim (só quando há resposta sem grupo), grupo
- * vazio visível (é onde a pessoa vai soltar a primeira resposta) e o arrasto
- * com uma lista por seção. Sem eles, o teste de compatibilidade passaria com um
- * componente que ignora `grupos` por completo.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -112,13 +86,6 @@ describe("#3245 — sem grupo, a lista é a de HOJE (byte a byte)", () => {
       <BarraDeRecursos recursos={RECURSOS as never} grupos={[]} onEscolher={() => {}} />,
     );
     const barra = container.querySelector('[data-testid="barra-de-recursos"]')!;
-    // O CONTEÚDO (ordem, rótulo, `title`, `data-recurso-*`) é o de antes, byte a
-    // byte. O que o #3875 mudou de propósito foi a CLASSE do contêiner: ele
-    // deixou de quebrar linha (`flex-wrap`) para virar uma linha com rolagem
-    // lateral, e a fixture guarda o `outerHTML` inteiro do contêiner antigo —
-    // congelar a classe dela aqui seria congelar justamente o defeito que a
-    // issue manda consertar. A classe nova é prendida em
-    // `barra-de-respostas-em-uma-linha.test.tsx`.
     const botoes = [...barra.querySelectorAll("button")];
     expect(botoes.map((button) => button.getAttribute("data-recurso-id"))).toEqual([
       "1",

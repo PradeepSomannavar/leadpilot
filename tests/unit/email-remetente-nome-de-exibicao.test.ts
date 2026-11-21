@@ -1,13 +1,3 @@
-/**
- * O NOME DE EXIBIÇÃO DO REMETENTE É SÓ NOME — nos dois transportes.
- *
- * Na RFC 5322 vírgula, dois-pontos, parênteses, colchetes, ponto e `@` dentro
- * do nome mudam a leitura do `From:`. O nome vem de campo de tela, e nomes
- * reais de empresa têm esses caracteres ("Silva, Lima Advogados").
- *
- * A medição é o nodemailer REAL (o mesmo do `lib/email/smtp.ts`), não um dublê:
- * o que vale é o `From:` que sai no fio e o remetente do envelope.
- */
 import addressparser from "nodemailer/lib/addressparser";
 import nodemailer from "nodemailer";
 import { describe, expect, it } from "vitest";

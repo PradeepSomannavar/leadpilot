@@ -1,13 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * ZERO MÓDULOS LIGADOS É ESTADO DE PRIMEIRA CLASSE (adaptação do #4536, #4376).
- *
- * Com `MODULO_REVISAO_POR_KM` ausente (o padrão), as duas portas que o núcleo
- * chama têm de custar o que custavam na `main`: a do card não pode ler nada a
- * mais, e a do roteiro (o caminho quente do WhatsApp) não pode tocar no pool
- * `pg` a mais. Aqui o portão é dublê controlável, e cada ida ao banco é contada.
- */
 const portao = vi.hoisted(() => ({
   ligada: vi.fn(async () => false),
   ligadaComMemo: vi.fn(async () => false),

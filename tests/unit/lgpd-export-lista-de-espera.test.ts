@@ -1,15 +1,3 @@
-/**
- * A LISTA DE ESPERA É REDIGIDA NA ANONIMIZAÇÃO — E POR ISSO ENTRA NO ACESSO.
- *
- * O módulo de lista de espera declara `observacoes` em `modulo_secoes_lgpd`, e a
- * anonimização a apaga. A outra ponta da mesma regra é este export: o texto que
- * a casa apaga a pedido do titular tem de sair quando ele pede acesso (Art. 18 II).
- *
- * `tests/unit/lgpd-exporta-o-que-redige.test.ts` cobra o PAR de tabelas lendo o
- * código-fonte — ele passa com um `.from("calendar_waitlist")` morto. Este
- * arquivo prova o comportamento: a linha do titular sai, a de outro contato e a
- * de outra organização não, e quem nunca pediu encaixe não ganha a chave.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({ admin: vi.fn() }));
@@ -35,9 +23,6 @@ let consultadas: string[];
 /** O erro que a leitura de `calendar_waitlist` devolve neste caso. */
 let erroDaTabela: { code: string; message: string } | null = null;
 
-/** Banco falso que aplica `eq` como o Postgres e projeta as colunas pedidas.
- *  Método do client que o coletor chame e este duble não conheça (`.or`, `.is`)
- *  passa sem filtrar — o `eq` de `organization_id`/`contact_id` já separa. */
 function consulta(tabela: string): unknown {
   const alvo = new ReadQuery(tabela);
   const q: unknown = new Proxy(alvo, {

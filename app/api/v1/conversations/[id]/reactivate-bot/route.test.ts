@@ -16,17 +16,6 @@ vi.mock("@/lib/escalacao/retomada", () => ({ devolverAtendimentoAoAgente: vi.fn(
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONVERSA = "44444444-4444-4444-8444-444444444444";
 
-/**
- * "Devolver ao automático" num contato "sempre atendimento humano" (#2379).
- * `retomada.ts` recusa ANTES de qualquer escrita; a rota não pode responder
- * "Atendimento devolvido, mas…", que afirma uma devolução que não aconteceu.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Tirar o ramo `contato_sempre_humano`: o caso do 409 acusa (cai no 500
- *   "Atendimento devolvido…").
- * - Tirar o ramo `contact_state_unreadable`: o caso "nada foi alterado" acusa.
- */
-
 const chamar = () =>
   POST(new NextRequest(`http://localhost/api/v1/conversations/${CONVERSA}/reactivate-bot`, { method: "POST" }), {
     params: Promise.resolve({ id: CONVERSA }),

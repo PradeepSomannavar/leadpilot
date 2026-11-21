@@ -3,9 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { toolPartsAsText } from "@/lib/agent-engine/agent/prune-tool-results";
 
-// The checkpoint call runs without `tools`. Thinking blocks are signed against the conversation they were
-// produced in (system + tools + prefix), so replaying them there fails with
-// "Invalid signature in thinking block ... bound to a different conversation".
 const fita = [
   { role: "user", content: "hi, how much is it?" },
   {

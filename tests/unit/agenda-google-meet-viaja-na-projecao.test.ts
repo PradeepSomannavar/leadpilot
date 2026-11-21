@@ -1,25 +1,3 @@
-/**
- * O LINK DO ESPAÇO ABERTO VIAJA PELA PROJEÇÃO; O DO CALENDAR NÃO (#2063).
- *
- * `localDoEvento` é o único lugar que decide o campo `location` do evento do
- * Google — é ele que o `delta` compara e que um PATCH posterior publica. As
- * duas regras da main continuam valendo neste arquivo, e é este o contrato que
- * o review de 08/10 pediu de volta:
- *
- *   1. o link do Meet do Calendar nasce DEPOIS da publicação e NÃO entra na
- *      projeção. Se entrasse, a projeção de TODO compromisso com Meet já
- *      publicado mudaria na primeira passada do cron, cada um viraria
- *      `publish` e sairia um PATCH `sendUpdates=all` para os convidados —
- *      inclusive compromissos passados e com a opção desligada;
- *   2. o link do espaço ABERTO (#2063, `spaces.create` com `accessType: OPEN`)
- *      entra, e SÓ ele, pelo marcador `meet_aberto`. Com o marcador o link É o
- *      local, mesma régua do `video_link`; sem ele sobra `location_details`,
- *      como sempre.
- *
- * O marcador não é coluna nova: o executor o resolve de um registro que já
- * existe (`google_base_projection.local.location`, o hash do `location`
- * publicado) — ver `espacoAbertoPublicado` em `sync-executor.ts`.
- */
 import { describe, expect, it } from "vitest";
 
 import {

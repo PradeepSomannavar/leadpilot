@@ -11,39 +11,6 @@ import "@/lib/automation/actions/register-all";
 import { runAutomationForEvent } from "@/lib/automation/engine";
 import { GOV_ADMIN, GOV_ORG, seedGov, sql, lastLine } from "./gov-helpers";
 
-/**
- * "NÃO ENVIAR" NÃO ENVIA QUANDO OUTRA REGRA DO MESMO GATILHO ESPERA A AGENDA.
- *
- * A escolha `quando_ha_compromisso` (#3813/#3818) vive no passo de envio. Com
- * duas regras no mesmo gatilho — uma `nao_enviar`, outra no padrão `adiar` —, a
- * pré-checagem do motor era tudo-ou-nada: o adiamento da segunda segurava o
- * EVENTO inteiro, e a `nao_enviar` só era avaliada na volta, quando o
- * compromisso já tinha passado (ou o operador o concluíra). A agenda respondia
- * "sem compromisso", a decisão virava `enviar`, e a regra que dizia "não envie"
- * enviava. Com UMA regra só ela pulava na hora (`compromisso_na_agenda`).
- *
- * O conserto (lib/automation/engine.ts) mantém o tudo-ou-nada e CONGELA a
- * decisão de pular: na pré-checagem, a `nao_enviar` que a agenda faria pular é
- * anotada na linha de espera (`pular_por_agenda`); na volta ela pula sem reler
- * a agenda. Adiar só uma parte das regras foi tentado e recusado: a pronta
- * mudava o estado (etiqueta, etapa) e a adiada era julgada sobre ele (F).
- *
- *   A  — duas regras, reavaliação nos `retry_at` que o próprio motor devolve;
- *   A2 — duas regras, operador conclui o compromisso (`fn_appointment_change`);
- *   A3 — A com a ordem invertida: a `adiar` vem antes, e a `nao_enviar` ainda
- *        é consultada depois do adiamento;
- *   C  — controle: só a `nao_enviar`, pula na hora;
- *   D  — controle: só a `adiar`, espera e envia depois (o comportamento de sempre);
- *   E  — `enviar` ao lado de `adiar`: espera junto e sai uma vez só;
- *   F  — `adiar` com condição "sem a etiqueta atendido" ao lado de uma `add_tag
- *        atendido`: as duas são julgadas sobre o estado do gatilho, como na main.
- *
- * Double de admin client copiado de `automation-send-whatsapp.test.ts` (o
- * Postgres efêmero não tem PostgREST), com `gt`/`gte` e jsonb de objetos. Cada
- * cenário usa o PRÓPRIO número: `espacarEnvio` guarda o último envio por sessão
- * em `Date.now()`, e o relógio falso de um cenário faria o seguinte dormir.
- */
-
 function sqlString(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
@@ -58,21 +25,6 @@ function sqlLiteral(v: unknown): string {
   return sqlString(String(v));
 }
 
-/**
- * O dublê do client admin fala com o Postgres por UMA conexão `pg`, e não pelo
- * `sql()` do gov-helpers. Cada `sql()` é um `docker exec … psql` — um processo
- * novo por consulta —, e o motor faz ~88 idas ao banco por caso: medido
- * isolado, 5 vezes numa máquina de 8 núcleos sem outra carga, os casos A, A3 e
- * E ficavam entre 20 e 32 s com teto de 30 s, e o E estourou o teto sozinho em
- * 1 das 5. Com esta conexão, o mais lento fica em ~5 s.
- *
- * A conexão é a do `TEST_DB_PORT`, a mesma que os invariantes com `pg` já usam.
- * A saída é a do psql: cada leitura devolve o `json_agg` como TEXTO e o dublê
- * faz o `JSON.parse`, como antes, então o motor recebe os mesmos objetos. Uma
- * conexão só, como o `execFileSync` era: as chamadas saem uma depois da outra,
- * na ordem em que o motor as faz. As preparações e as asserções do teste
- * seguem no `sql()`.
- */
 const conexao = new pg.Client({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
 });
@@ -103,19 +55,6 @@ const EMBED_TABLE: Record<string, string> = {
   channel_session_id: "channel_sessions",
 };
 
-/**
- * Double mínimo de um PostgrestQueryBuilder: select (com embed PostgREST-style
- * `alias:fk_col(cols)`) / insert / update, eq/in/gt, order/limit, maybeSingle/single.
- *
- * `gt` entrou com a fatia #3286: a leitura de compromissos
- * (`protecaoAgendaSupabase`) pagina por KEYSET (`.order("id").limit(500)` +
- * `.gt("id", after)`) para não confiar no `max_rows` do PostgREST, e o dublê
- * não conhecia o método — a página não-vazia chamava `query.gt` inexistente, o
- * `catch` da produção devolvia `leitura_indisponivel` e a ação terminava
- * `failed` por um motivo que não era o do teste. Só apareceu quando um caso
- * passou a rodar a ação com compromisso SEMEADO no banco (nenhum caso anterior
- * chegava à segunda página).
- */
 class FakeQuery implements PromiseLike<QResult> {
   private mode: "select" | "update" | "insert" | null = null;
   private selectCols = "*";
@@ -459,11 +398,6 @@ function runs(regraId: string, eventoId: string): Run[] {
       where rule_id = '${regraId}' and event_id = '${eventoId}' order by created_at`,
   ) as never;
 }
-/**
- * Os runs de EXECUÇÃO — tudo menos a linha de espera que o motor grava ao adiar
- * (`registrarAdiamento`). Não é `status !== 'adiado'`: uma execução cuja
- * mensagem ficou na fila (sem WhatsApp configurado) também fecha `adiado`.
- */
 const execucoes = (r: Run[]) => r.filter((x) => x.actions_result[0]?.detail?.reason !== "fora_da_janela_de_envio");
 
 async function voltarNasHoras(ev: string): Promise<string> {

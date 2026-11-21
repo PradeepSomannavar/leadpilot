@@ -1,12 +1,3 @@
-/**
- * Conexões: um lugar só para conectar canal.
- *
- * O defeito que esta jornada trava: conectar por QR ficava em `/app/connections`,
- * conectar o número OFICIAL ficava em Configurações, e os templates numa terceira
- * tela. O usuário precisava saber de antemão que "conectar meu WhatsApp" tinha
- * resposta diferente dependendo de QUAL WhatsApp — que é conhecimento sobre o nosso
- * código, não sobre o negócio dele.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -63,9 +54,6 @@ test("quem tinha o link antigo salvo não cai em 404", async ({ page }) => {
 });
 
 test("o card em Configurações leva ao MESMO lugar, não a um segundo", async ({ page }) => {
-  // O defeito era ter dois destinos para a mesma pergunta. Se este caso falhar
-  // porque o card sumiu, tudo bem; se falhar porque ele leva a outra tela, o
-  // problema voltou.
   await page.goto("/app/settings");
   const card = page.getByRole("link", { name: /Canal oficial/i });
   await expect(card).toBeVisible();

@@ -3,18 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { GOV_LEAD, GOV_MANAGER, GOV_ORG, GOV_VIEWER, seedGov, sql } from "./gov-helpers";
 import { motivoDoErro } from "./psql-transporte";
 
-/**
- * Os eventos de desfecho e de responsável do negócio nascem do próprio negócio.
- *
- * `lead.won`, `lead.lost`, `lead.reopened` e `lead.assigned` têm UMA fonte: o
- * gatilho `fn_emit_event_on_lead_change`, quando `crm_leads.status` ou o
- * responsável muda de fato. Os consumidores produzem efeito real (push,
- * webhooks de saída, conversão para anúncios). `emit_event` e `fn_log_event`
- * têm grant para `authenticated`, então a reserva tem de valer para a sessão —
- * e, ao mesmo tempo, o gatilho roda DENTRO da sessão de quem moveu o card
- * (`auth.uid()` segue preenchido), então a reserva não pode calá-lo.
- */
-
 const RESERVADOS = ["lead.won", "lead.lost", "lead.reopened", "lead.assigned"] as const;
 
 function comoSessao(usuario: string, corpo: string): string {
@@ -102,12 +90,6 @@ describe("eventos de desfecho do negócio são do gatilho do negócio", () => {
   });
 });
 
-/**
- * Doc 301 = B (#4319, migration 9337): a IA no modo ASSISTIDO escreve com o
- * cabeçalho `x-actor-operation-mode: assisted`, e o gatilho o lê em
- * `request.headers` (onde o PostgREST o põe). O desfecho leva a marca, e o motor
- * de automação segura o que fala com o cliente. Sem o cabeçalho, nada muda.
- */
 describe("o desfecho leva a marca do modo assistido quando a escrita a traz", () => {
   function ganhaCom(cabecalhos: string | null): string {
     return sql(

@@ -1,38 +1,3 @@
-/**
- * #3534 — CONTATO DA EQUIPE É ATENDIDO E MEDIDO; NÃO É PASSADO POR CLIMA.
- *
- * ─── O relato ───────────────────────────────────────────────────────────────
- *
- * Um sócio testa o agente pelo próprio número e cobra por texto ("por que você
- * não respondeu meus áudios? E se fosse um cliente?"). O prompt do agente manda
- * falar com ele como colega, e isso funciona NO TURNO. O medidor de clima roda
- * ANTES, não sabe quem é da equipe, lê a cobrança como cliente irritado e:
- *
- *   1. emite `ai.sentiment_alert` → `triggerHandoff('low_sentiment')`;
- *   2. a conversa vira `status='pending'`, `bot_silenced_until='infinity'`;
- *   3. o dono da empresa recebe "já acionei o time", sendo ele o time.
- *
- * ─── O que este arquivo prende ──────────────────────────────────────────────
- *
- * A régua de "quem é equipe" é a que o mantenedor escolheu no #3534: uma lista
- * SEPARADA em `organizations.settings.crm.team_contact_tags`, lida por
- * `lib/contacts/tags-da-equipe.ts` com a MESMA normalização das etiquetas
- * internas (`normalizarTags`). Ela significa "continua sendo atendido, sem
- * repasse automático" — o oposto do `internal_contact_tags`, que veta a IA.
- *
- * Medido com as funções de produção, cada uma no seu caminho:
- *
- *   - `processSentiment`  → mede e registra, NÃO emite alerta (não paga handoff);
- *   - `triggerHandoff`    → recusa `low_sentiment`, então NÃO silencia a conversa
- *                           (é o dano que dói mais: `bot_silenced_until`);
- *   - `decidirElegibilidade` → a etiqueta não veta nem autoriza: o contato da
- *                           equipe segue a régua do canal (preso em
- *                           `equipe-nao-e-silenciada-pelo-clima.test.ts`).
- *
- * O CONTROLE está em todos os três: o MESMO texto, na MESMA organização, num
- * telefone sem a etiqueta, continua sendo medido, passado e silenciado. Sem ele,
- * "não passa" se provaria com um medidor que não mede ninguém.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const envMock: Record<string, string> = {
@@ -116,10 +81,6 @@ function fazerAdmin(banco: Record<string, Linha[]>, rpcs: Linha[], updates: Linh
   };
 }
 
-/**
- * Um telefone só. A ÚNICA coisa que muda entre os dois casos é a etiqueta do
- * contato — mesmo texto, mesma organização, mesmas listas, mesma versão.
- */
 function cenario(tagsDoContato: string[]) {
   const msg = "22222222-2222-4222-8222-222222222222";
   const conv = "33333333-3333-4333-8333-333333333333";

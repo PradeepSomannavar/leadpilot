@@ -1,31 +1,4 @@
 // @vitest-environment node
-/**
- * O CAMPO DE ARQUIVO DO NEGÓCIO: a LISTA e o MOVE — guarda das issues #3431 e #3433.
- *
- * Os dois consertos estão na `main` desde a v1.91.0, e a maior parte da cobertura
- * já mora em três arquivos — este COMPLETA, não repete:
- *
- * - `app/api/v1/leads/[id]/attachments/route.viewer.test.ts` — papel: viewer lê a
- *   lista e a mídia; POST e DELETE seguem exigindo agent.
- * - `tests/unit/lead-attachments.test.ts` — isolamento da MÍDIA e do DELETE entre
- *   organizações, caminho fora do prefixo, chave que não é campo de arquivo, upload
- *   válido.
- * - `tests/unit/criacao-na-etapa-que-exige-arquivo.test.ts` — a régua pura
- *   (`semAnexosAinda`) e a criação na etapa que exige arquivo.
- *
- * O que só este arquivo cobre:
- *
- * A7  ISOLAMENTO da LISTA — lead de outra organização: 404, não 200 e não 403
- * R2  ISOLAMENTO da LISTA — linha de OUTRA organização com o mesmo `lead_id` fica fora
- * R1  a lista respeita o `field_key` pedido — dois campos, um pedido, um arquivo
- * R3  POST sem arquivo é 422, e nada vai ao Storage
- * R4  POST com formato fora da lista aceita é 415 (PDF e imagem, só)
- * C1  o MOVE pela ROTA para a etapa que exige arquivo, sem anexo: 422, nada gravado
- * C2  o MOVE pela ROTA com o anexo no negócio: 200 e a etapa muda
- *
- * A7 e R2 só valem porque o dublê `consulta` APLICA os `eq`/`in`: sem isso, uma
- * rota que esquecesse o `organization_id` passaria aqui por construção.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";

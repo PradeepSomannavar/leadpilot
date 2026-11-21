@@ -1,13 +1,3 @@
-/**
- * A régua do "é o banco?" — e, principalmente, os casos em que ela tem de DIZER
- * que não sabe (#4020).
- *
- * O custo de um falso positivo é o defeito que a issue descreve de novo, só que
- * com o sinal trocado: em vez de mandar a pessoa conferir credencial por causa
- * de um timeout de banco, a tela diria "é o banco" para um 401 do provedor ou
- * para um `fetch failed` que ninguém sabe de quem é. Por isso metade dos casos
- * abaixo é de recusa.
- */
 import { describe, expect, it } from "vitest";
 
 import { ehFalhaDoBanco } from "./falha-do-banco";
@@ -45,9 +35,6 @@ describe("ehFalhaDoBanco", () => {
   });
 
   it("NÃO acusa banco em erro de rede ambíguo — o mesmo código aparece no provedor", () => {
-    // `ECONNREFUSED`/`ETIMEDOUT`/`fetch failed` são a marca de QUALQUER vizinho
-    // fora do ar, inclusive o provedor de IA. Dizer "banco" aqui seria trocar
-    // uma acusação errada por outra.
     for (const code of ["ECONNREFUSED", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN"]) {
       expect(
         ehFalhaDoBanco(Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:5432"), { code })),

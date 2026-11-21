@@ -5,21 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-/**
- * ORG SUSPENSA SÓ PASSA NAS ROTAS DE LGPD E DE COBRANÇA
- * (spec docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §4 item 21).
- *
- * `requireRole({ permiteOrgSuspensa: true })` é a única porta de uma org parada
- * para a API de sessão. Pelo AST (comentário não conta):
- *  1. a chave só aparece em `app/api/v1/lgpd/**`, `app/api/v1/cobranca/**` e nos
- *     dois arquivos do MCP abaixo;
- *  2. TODA chamada de `requireRole(` em `app/api/v1/lgpd/**` a passa — LGPD
- *     nunca é bloqueada, nem para quem teve a conta suspensa;
- *  3. o `/api/mcp` a passa ao validar o token, e a ferramenta de privacidade a
- *     declara (decisão do dono, 30/09: a privacidade do MCP fica liberada para a
- *     empresa suspensa). Quem recusa as DEMAIS ferramentas é `lib/mcp/server.ts`,
- *     provado em `tests/unit/mcp-org-suspensa-so-a-lgpd.test.ts`.
- */
 const MCP_ROTA = "app/api/mcp/route.ts";
 const MCP_PRIVACIDADE = "lib/mcp/tools/privacidade.ts";
 const PREFIXOS_PERMITIDOS = ["app/api/v1/lgpd/", "app/api/v1/cobranca/", MCP_ROTA, MCP_PRIVACIDADE] as const;

@@ -1,26 +1,3 @@
-/**
- * A MENSAGEM QUE ESPERAVA A CONEXÃO VOLTAR NÃO FICA PARADA EM SILÊNCIO.
- *
- * ─── O defeito, medido numa instalação real ─────────────────────────────────
- *
- * A conexão oficial ficou fora por cinco minutos; as duas mensagens que o
- * operador mandou nesse intervalo foram para `queued` e, quando a conexão
- * voltou, ninguém as reintentou: o resgate do agent-engine fala um transporte
- * só, e mensagem de PESSOA não tem resgate nenhum. `queued` não parece erro —
- * parece "indo" —, então nada na tela dizia que elas nunca sairiam.
- *
- * `recoverStuckMessages` passa a abrir um aviso na Central quando há outbound
- * `queued` vencida numa conexão que JÁ VOLTOU a WORKING. Não marca falha (no canal
- * por QR `queued` tem dono, e falhá-la perderia mensagem que ia sair) e não reenvia
- * (reenviar é decisão de quem escreveu).
- *
- * ─── O que este arquivo ganhou na triagem do #3907 ──────────────────────────
- *
- * A linha segue `queued` depois de resolvido o aviso, e nada a tira dali. Sem teto
- * de idade nem memória do aviso anterior, o crítico voltava a cada rodada e nunca
- * morria. O portão real desta regra é medido contra o Postgres em
- * `tests/invariants/piso-ocioso-retrato.test.ts`.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -59,10 +36,6 @@ function esperando(over: Record<string, unknown> = {}) {
   };
 }
 
-/**
- * Dublê da fatia que a regra usa: a busca de `sending` (vazia, o caso comum),
- * a busca de `queued`, a checagem de aviso já aberto e o insert do aviso.
- */
 function clientDuble(
   emFila: Record<string, unknown>[],
   opts: { ultimoAviso?: { status: string; created_at: string } | null; erroNoAviso?: boolean } = {},

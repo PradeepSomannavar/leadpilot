@@ -3,31 +3,6 @@ import pg from "pg";
 
 import { AVISO_DO_JEV } from "@/lib/ai/decisao/textos";
 
-/**
- * OS AVISOS DA CENTRAL CUJA CHAVE É O TÍTULO NÃO ABREM EM DOBRO.
- *
- * Quatro escritores de `kind='other'` deduplicam por (organização, título) com
- * PERGUNTA e ESCRITA separadas — o aviso do Jev (`lib/ai/decisao/aviso.ts`), o
- * saldo (`espera-de-saldo.ts`), a recusa por endereço sem chave da empresa
- * (`run-model-call.ts`) e o laço do event-log (`aviso-do-laco.ts`). Eles rodam
- * concorrentes: o worker roda jobs em PARALELO, e o aviso do Jev é aberto por
- * dois drenos. A nota do próprio `aviso.ts` já pedia este índice ("Fecha de vez
- * só com índice único parcial (org, título) em `kind='other' and status='open'`)
- * — a migration 0539 o entrega.
- *
- * Este arquivo mede contra Postgres porque SQL não se prova com dublê. Cada
- * direção sozinha passaria por um motivo errado:
- *
- *   1. o aviso do Jev (sem ref própria) ⇒ uma linha aberta, e a segunda leva
- *      `23505` — o desfecho que o escritor trata como "já havia aviso";
- *   2. o de saldo, com a credencial de IA como ref: a chave é o TÍTULO, então
- *      DUAS credenciais diferentes não abrem dois avisos na mesma organização;
- *   3. controle do discriminador: avisos de grão PRÓPRIO (`lead`, `agent_case`)
- *      convivem abertos com o MESMO título — o índice não os recusa;
- *   4. a trava é POR ORGANIZAÇÃO; e
- *   5. resolvido o aviso, o próximo abre outro — dedupe não é "nunca mais".
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

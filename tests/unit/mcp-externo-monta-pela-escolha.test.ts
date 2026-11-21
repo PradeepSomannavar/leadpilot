@@ -1,22 +1,4 @@
 // @vitest-environment node
-/**
- * A ESCOLHA DO EDITOR CHEGA AO TURNO (#3586) — do `tool_ids` ao montador.
- *
- * ─── O que este arquivo prova, e por que ele existe separado do teste de tela
- *
- * O cartão do editor (`ServidorExternoNoAtendimento.test.tsx`) prova que marcar
- * grava `mcp_externo:*` no `tool_ids`. Isso, sozinho, não prova nada para o
- * cliente da #3586: o defeito dele era o agente SEM a ferramenta no turno. Aqui
- * se conta as ferramentas que o montador devolve — a MESMA função do turno
- * (`pickToolsFromMcp`) — com o `tool_ids` que o editor grava.
- *
- * A conta é a régua: o catálogo compilado do mesmo `tool_ids` sem as remotas, e
- * depois com elas. Marcar três tem de dar exatamente TRÊS ferramentas a mais;
- * marcar duas, duas; sem servidor registrado, nenhuma — porque a flag do
- * servidor e a escolha no `tool_ids` são duas condições, não uma.
- *
- * Roda com: pnpm vitest run tests/unit/mcp-externo-monta-pela-escolha.test.ts
- */
 import { describe, expect, it, vi } from "vitest";
 
 // A auditoria só atrapalharia o arranjo (o recuso é devolvido ao modelo).
@@ -221,9 +203,6 @@ describe("o seletor de capacidades não apaga a escolha remota (#3586)", () => {
   ];
 
   it("ligar um pacote preserva o id do servidor externo", () => {
-    // O `ligarPacote` devolvia só nomes do catálogo: um clique num pacote
-    // apagava a escolha do ERP em silêncio, e o agente ficava sem a ferramenta
-    // de novo — o defeito da issue por outro caminho.
     const remota = toolIdRemoto("buscar_carros", "leitura");
     const depois = ligarPacote(["crm_search_products", remota], catalogo, "atender");
     expect(depois).toContain(remota);
@@ -231,10 +210,6 @@ describe("o seletor de capacidades não apaga a escolha remota (#3586)", () => {
   });
 
   it("a remota conta no teto nas duas direções: vagas restantes e vaga exigida pelo pacote", () => {
-    // 26 nativas fora do pacote + 1 remota = teto cheio. O pacote `atender`
-    // traz 1 automática e 1 crítica (reservada): 27 + 2 = 29. Se a remota
-    // sumisse da conta (ligarPacote a descartando, ou o seletor a filtrando),
-    // daria 28 — e o seletor deixaria ligar uma capacidade além do zod.
     const nativas: CapacidadeSelecionavel[] = Array.from({ length: 26 }, (_, i) => ({
       name: `nativa_${i}`,
       risco: "seguro",

@@ -1,14 +1,3 @@
-/**
- * RUNNER SEM DNS REPETE O PREPARO, EM VEZ DE REPROVAR NA PRIMEIRA TENTATIVA.
- *
- * Medido em 11/11/2026 (runs 43014074395, 43023280678, 43027136525): o apt
- * devolvia `Temporary failure resolving` e fechava com `W: Some index files
- * failed to download`, que `recuperar_apt_e2e` lia como download do browser
- * e recusava repetir. O log abaixo é o do run 43014074395, parte 1, encurtado.
- *
- * Chama a função direto, com `sudo` e `sleep` falsos no PATH hermético: nada
- * dorme de verdade e nenhum processo da máquina de teste é alcançado.
- */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

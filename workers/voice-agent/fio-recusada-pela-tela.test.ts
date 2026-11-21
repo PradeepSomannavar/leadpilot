@@ -1,14 +1,3 @@
-/**
- * TESTE DO FIO: ligação SIP recusada pela tela não é atendida pela IA.
- *
- * A recusa (`lib/voip/recusar-chamada-sip.ts`) só grava a linha `ended`: o app
- * não fala com o Asterisk. Quem derruba o canal é este worker, quando o
- * AudioSocket conecta e encontra a linha encerrada. Sem a guarda, a IA abria a
- * sessão paga e regravava a linha como `connected` — a recusa virava atendimento.
- *
- * SABOTAGEM DO FIO: remover o bloco `if (callRow.status === "ended")` em
- * `handleAudioSocketConnection` = o caso "recusada" fica vermelho.
- */
 import { EventEmitter } from "node:events";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";

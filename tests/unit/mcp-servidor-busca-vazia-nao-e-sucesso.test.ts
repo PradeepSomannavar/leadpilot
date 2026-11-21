@@ -3,11 +3,6 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-/**
- * O servidor MCP PÚBLICO aplica a mesma regra do ingresso do agente (#484):
- * vazio declarado pela tool (`motivoDoVazio`) é auditado com `success: false`.
- * Antes, a mesma busca sem achado era `false` pelo agente e `true` por aqui.
- */
 const auditSpy = vi.fn();
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: (e: unknown) => auditSpy(e) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));

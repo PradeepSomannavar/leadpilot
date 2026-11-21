@@ -1,19 +1,3 @@
-/**
- * `agenda-da-voz.ts` — a PONTE entre a ligação e as tools de agenda do texto.
- *
- * Aqui não há dublê de fala: o que se prova é o ENCANAMENTO. As cinco
- * operações chamam o `handler` de verdade de `lib/mcp/tools/agendamento.ts`
- * (dublado só no módulo, para não tocar banco), e o `McpContext` que chega
- * nelas carrega a organização e o contato DA LIGAÇÃO.
- *
- * (d) preparar+confirmar executa `crm_book_appointment`;
- * (e) preparo de REMARCAR executa `crm_reschedule_appointment`, não book;
- * (f) `organization_id` nos argumentos não muda a organização usada — ela é
- *     a da ligação, e o campo nem chega ao handler.
- *
- * SABOTAGEM: trocar `organizationId: entrada.organizationId` por
- * `args.organization_id` (ou espalhar os args no input do handler) derruba (f).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const chamadas = vi.hoisted(() => ({
@@ -351,11 +335,6 @@ describe("(h) a escrita deixa rastro do agente de voz e da ligação", () => {
 });
 
 describe("(i) a régua do texto", () => {
-  // No texto, a agenda passa por `tool_ids` da versão + `deModuloDesligado` +
-  // `deCapacidadeDesligada` (`lib/ai/runtime/tools.ts`). Hoje nenhuma das cinco
-  // declara módulo nem capacidade, então só a escolha do dono decide — e na voz
-  // essa escolha é `config.agenda_na_ligacao`. Se uma delas ganhar `modulo` ou
-  // `capacidade`, este caso reprova: a voz passa a ter de filtrar igual.
   it("as ferramentas que a voz usa não dependem de módulo nem de capacidade da organização", async () => {
     const { catalogEntry } = await import("@/lib/mcp/tools/catalogo");
     for (const nome of [

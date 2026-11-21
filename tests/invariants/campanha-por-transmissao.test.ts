@@ -1,12 +1,3 @@
-/**
- * MIGRATION 0712 — campanha por transmissão (broadcast) do provedor.
- *
- * O que só o banco prova: `transmissao` entra no vocabulário fechado de
- * `velocidade`, continua presa a modelo aprovado pelo CHECK da 0711, e o id da
- * transmissão é ÚNICO por organização — é por ele que o eco de cada mensagem
- * volta à campanha, e dois ecos apontando para duas campanhas misturariam os
- * relatórios.
- */
 import { describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";

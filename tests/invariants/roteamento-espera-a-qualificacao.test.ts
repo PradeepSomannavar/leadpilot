@@ -1,38 +1,3 @@
-/**
- * #3966 — A CONVERSA PODE ESPERAR A IA QUALIFICAR: OPÇÃO DO NÚMERO, COM PRAZO.
- *
- * ─── O defeito, medido por @webtecnica no #4238 ─────────────────────────────
- *
- * A conversa nova pede roteamento no INSERT (`trg_conversation_routing_requested`)
- * e o worker a entregava em menos de 1 min. A atribuição grava
- * `assignee_kind='user'` e o gate cala a IA (`conversa_de_humano`): a fila
- * desligava o agente que deveria qualificar, e o lead ficava sem atendimento.
- *
- * ─── A forma que entrou (decisão do dono, doc 311, alternativa A) ───────────
- *
- * O mecanismo é o do #4238 — a passagem para humano (`last_handoff_at`) traz a
- * conversa de volta à fila UMA vez. Mas é OPÇÃO DO NÚMERO
- * (`channel_routing_policies.ai_wait_minutes`), DESLIGADA de fábrica, e tem
- * PRAZO: venceu sem a IA passar, a conversa entra na distribuição e a Central
- * avisa.
- *
- * ─── O que este arquivo prova, em Postgres real ─────────────────────────────
- *
- * DESLIGADA (o padrão) — igual à main, nos dois lados:
- *   1. com agente publicado no número, o worker distribui no NASCIMENTO;
- *   2. a passagem para humano NÃO emite pedido de roteamento.
- *
- * LIGADA:
- *   3. o worker não distribui e o pedido fica GUARDADO até o prazo (não morre
- *      consumido, não volta à varredura a cada minuto);
- *   4. a passagem para humano traz o MESMO pedido para agora, uma vez, e ele
- *      distribui; conversa com dono não pede nada;
- *   5. vencido o prazo sem passagem, a conversa é distribuída e a Central
- *      recebe UM aviso — que não se repete nas tentativas seguintes;
- *   6. o destino padrão do número não espera;
- *   7. a porta da opção recusa quem não é gestor, prazo fora da faixa e número
- *      sem regra própria.
- */
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -133,11 +98,6 @@ const donoDaConversa = async () =>
       .rows[0] as { assigned_to_user_id: string | null }
   ).assigned_to_user_id;
 
-/**
- * `daquiA` adianta o relógio do worker. O padrão são 5 s de folga: o pedido
- * trazido para "agora" recebe o `now()` do BANCO, e um relógio do teste um
- * instante atrás dele deixaria o pedido fora da varredura sem motivo.
- */
 const rodarWorker = async (daquiAMs = 5_000) => {
   const adapter = routingPgSupabase(pool);
   vi.mocked(createAdminClient).mockReturnValue(adapter.client as never);

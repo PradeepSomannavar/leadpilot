@@ -48,17 +48,6 @@ it('debounce 0 desliga a coalescência: job imediato e nenhuma consulta', async 
   expect(chamadas).toHaveLength(0);
 });
 
-/**
- * A lição do #830 fica presa na consulta: job em HOLD não recebe carona.
- *
- * `enforceHolds` (session-watchdog.ts) marca hold com `run_after = 'infinity'`,
- * que É maior que `now()` — então a consulta sem a exclusão devolve um job que
- * nunca vai rodar, e toda mensagem nova do contato coagula nele para sempre
- * (medido em produção: 6 mensagens em 7h, zero resposta).
- *
- * O pool falso abaixo faz o papel do banco: devolve o job em hold SE a consulta
- * não o excluir. Tirar o predicado do SQL deixa este teste vermelho.
- */
 it('job em hold não recebe carona — a consulta precisa excluir held_run_after', async () => {
   const chamadas: string[] = [];
   const pool = poolFalso((sql) => (sql.includes('held_run_after') ? [] : [{ id: 'job-em-hold' }]), chamadas);

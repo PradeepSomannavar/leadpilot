@@ -10,30 +10,6 @@ import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
 
 import { POST } from "./route";
 
-/**
- * POST /api/v1/conversations/open-with-contact — a conversa que "Iniciar
- * conversa" abre nasce de QUEM CLICOU (#3479).
- *
- * ═══ O que esta rota deixava passar ═══
- *
- * Ela garante a conversa (cria pelo `fn_service_begin`, que INSERTA com
- * `assigned_to_user_id` nulo, ou reabre a fechada) e devolvia o id. O diálogo do
- * Inbox pedia o `claim` logo depois; a tabela de Contatos, o quadro do funil e o
- * cartão de contato NÃO pediam. Com `visibility_mode = 'own'` a conversa sem dono
- * é invisível a Atendente nenhum, então essas telas abriam um Inbox vazio — e o
- * diálogo do Inbox traduzia o mesmo estado em "está com outro atendente", sobre
- * uma conversa sem dono.
- *
- * ═══ O que se mede aqui, e o que NÃO se mede ═══
- *
- * Dublê, não banco: o que a rota DECIDE (pedir o claim, para quem, em que modo de
- * identidade) é o que este arquivo vigia. Que o banco então deixe a assinatura
- * acontecer é invariante de Postgres de verdade:
- * `tests/invariants/assumir-conversa-livre-no-modo-own.test.ts`. Os dois lados
- * são necessários — a rota certa sobre um RPC que recusa continua quebrada, e o
- * RPC certo que a rota não chama também.
- */
-
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";
 const CONV = "aaaaaaaa-1111-4000-8000-000000000001";
@@ -139,9 +115,6 @@ describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
   });
 
   it("o cliente é o da SESSÃO, nunca o admin que abriu a conversa", async () => {
-    // Quem assume é quem clicou: o `changed_by` de
-    // `conversation_assignment_events` é `auth.uid()`, e pelo admin ele seria
-    // nulo — o registro perderia o autor exatamente no caminho do #3479.
     const { cliente, rpcs } = clienteFake({ data: [CONVERSA_DA_ORG], error: null });
     mResolve.mockResolvedValue(authzDeSessao(cliente));
 
@@ -184,9 +157,6 @@ describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
   });
 
   it("canal escolhido desligado/fora do ar recusa com o motivo, sem criar e sem assumir", async () => {
-    // #3483: a recusa nasce ANTES do `fn_service_begin` (é o que o dublê
-    // representa aqui), então não há conversa para assumir nem para navegar —
-    // e o corpo precisa dizer POR QUE, não devolver 200 com a tela parada.
     const { cliente, rpcs } = clienteFake({ data: [CONVERSA_DA_ORG], error: null });
     mResolve.mockResolvedValue(authzDeSessao(cliente));
     mAbrir.mockRejectedValue(new Error("session_unavailable"));

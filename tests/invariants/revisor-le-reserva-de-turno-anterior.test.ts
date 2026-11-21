@@ -20,13 +20,6 @@ import {
   MAXIMO_DE_RESERVAS_NA_REVISAO,
 } from "@/lib/ai/runtime/recibos-de-agendamento";
 
-/**
- * A RESERVA DE TURNO ANTERIOR CHEGA AO REVISOR, E SÓ A DESTE CONTATO (#3205).
- *
- * A leitura usa o `pool` do motor, que ignora RLS. Por isso o escopo é medido
- * nas linhas que um Postgres real devolve, não no texto do SQL. O modelo é um
- * dublê: prova transporte e escopo, não o veredito de um modelo real.
- */
 const pool = new pg.Pool({
   host: "127.0.0.1",
   port: Number(process.env.TEST_DB_PORT ?? 54329),

@@ -1,27 +1,3 @@
-/**
- * QUEM CONFIGURA O AVISO DE AGENDAMENTO, E QUEM LÊ O QUE — migration 0753.
- *
- * O mesmo desenho e os mesmos três eixos de `aviso-de-caso-escrita.test.ts`,
- * pela mesma razão: as duas tabelas ficam fora de `rls-isolation.test.ts` (a
- * policy da configuração exige `admin` e a do histórico `manager`), e entram
- * em `PROVA_PROPRIA` da varredura de completude citando ESTE arquivo.
- *
- *   · TENANT — a organização A não lê a linha da B;
- *   · PAPEL  — `agent` e `viewer` não leem a configuração; `viewer` não lê o
- *     histórico;
- *   · ESCRITA — `authenticated` não escreve em nenhuma das duas. A única porta
- *     é `fn_definir_aviso_de_agendamento`.
- *
- * E o que é próprio deste aviso: "usar o número do aviso de caso" só é aceito
- * quando o aviso de caso existe, e com número próprio valem as mesmas recusas
- * do aviso de caso (conexão do vizinho, número da própria organização, número
- * que já é cliente).
- *
- * Sabotagens previstas: `grant insert ... to authenticated` deixa vermelhos só
- * os casos de escrita; trocar `'admin'` por `'agent'` na policy da
- * configuração deixa vermelho só o caso do `agent`; tirar a checagem de
- * `config_aviso_de_caso` da RPC deixa vermelho só o caso "sem aviso de caso".
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";

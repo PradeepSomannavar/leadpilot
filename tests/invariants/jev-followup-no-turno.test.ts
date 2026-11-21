@@ -17,26 +17,6 @@ import { criarOrigemDeFollowup } from "./followup-service-origin";
 import { isolarFixtureDeFollowup } from "./followup-isolamento";
 import { relogioAncoradoNoBanco } from "./followup-relogio";
 
-/**
- * O JEV NO PASSO "CLASSIFICAR (IA)" DO FOLLOW-UP, PELO CAMINHO DE PRODUÇÃO (onda 4.1).
- *
- * O emissor é o de produção: o tick do motor com o adapter pg do worker, a fila
- * `job_queue` com o INSERT das rotas de cron, o `claimJobs` do worker e o handler
- * `createFollowupTurnHandler` com a ponte ligada como em
- * `workers/agent-worker/main.ts` — Postgres real, com o estado da tarefa em
- * `organizations.settings` e as linhas em `jev_observacoes` e `llm_calls`. A IA
- * de sempre é o registry dublê; o Jev é um `fetch` dublê injetado por `deps.jev`.
- *
- * O que se prova aqui e o unitário (`lib/ai/decisao/followup.test.ts`) não
- * alcança: a resposta que o turno escolhe e o id dela em `messages`, a
- * leitura do estado pelo `pg.Pool`, a gravação que termina DEPOIS de o passo ser
- * concluído, o índice único que segura o retry, e o fluxo andando pela saída da
- * IA de sempre com o Jev discordando.
- *
- * Cada caso tem a sua organização: o disjuntor do Jev é por organização e vive
- * no processo.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -268,12 +248,6 @@ interface Cenario {
   enrollmentId: string;
 }
 
-/**
- * Org com o Jev em `settings`, contato que já conversou, o fluxo publicado e o
- * enrollment levado PELO MOTOR até o classificar — como em
- * `followup-classificar-espera-a-resposta`. Ao voltar, a última mensagem da
- * conversa é o NOSSO envio.
- */
 async function cenarioAteOClassificar(settings: unknown): Promise<Cenario> {
   const org = randomUUID();
   await pool.query(
@@ -373,10 +347,6 @@ describe("o grafo e a leitura do cartão", () => {
   });
 
   it("a FK que a rota do cartão nomeia para embutir a versão ativa existe com esse nome", async () => {
-    // `followup_flow_versions!followup_flow_pointers_active_version_id_fkey(graph)`
-    // (app/api/v1/ai/jev/route.ts e a página de Credenciais): há DUAS FKs entre
-    // as tabelas (a versão aponta o ponteiro também), e sem o nome o PostgREST
-    // recusa o embed por ambiguidade.
     const { rows } = await pool.query(
       `select conrelid::regclass::text as tabela, confrelid::regclass::text as alvo
          from pg_constraint where conname = 'followup_flow_pointers_active_version_id_fkey'`,

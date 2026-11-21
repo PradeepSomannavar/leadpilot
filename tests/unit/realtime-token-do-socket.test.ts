@@ -2,51 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * QUEM DIZ AO SOCKET DO REALTIME QUAL É O TOKEN — e por que este teste existe.
- *
- * ─── O defeito, relatado olhando a tela ─────────────────────────────────────
- *
- * "Recebemos mensagem e só reflete no inbox se atualizarmos a página."
- *
- * ─── O mecanismo, medido no socket (não inferido) ───────────────────────────
- *
- * O cookie de sessão é httpOnly, então o supabase-js do browser não enxerga a
- * sessão. A callback `accessToken` PADRÃO do SupabaseClient, nesse caso,
- * termina em `?? this.supabaseKey`: o socket assina com a ANON KEY. Canal
- * anônimo responde SUBSCRIBED e a RLS filtra do outro lado — ele nunca entrega
- * nada, em silêncio.
- *
- * O repo já corrigia isto com `supabase.realtime.setAuth(token)` antes de
- * assinar. ⚠️ ISSO PAROU DE FUNCIONAR NUM BUMP DE DEPENDÊNCIA, sem uma linha
- * nossa mudar: a partir do realtime-js 2.112.x a callback vence o token
- * manual. A própria biblioteca documenta:
- *
- *   "the callback is the source of truth: the client remains in callback mode
- *    and continues to refresh from it on heartbeat, even after a
- *    bootstrap/override `setAuth(token)` call"
- *
- * Medição do join, com dois canais no mesmo socket (o que o inbox faz — lista
- * e conversa aberta): o primeiro levava o JWT do usuário, o segundo levava
- * `{"iss":"supabase-demo","role":"anon"}`. Zero entregas.
- *
- * ─── Por que os testes anteriores ficaram verdes ────────────────────────────
- *
- * Eles exercitavam `authenticateRealtime` contra um cliente FAKE
- * (`{ realtime: { setAuth: vi.fn() } }`) e afirmavam `setAuth` foi CHAMADO. O
- * que quebrou foi o EFEITO de chamá-lo. Um teste que guarda a chamada em vez
- * do comportamento não vermelhece quando o comportamento morre — foi o que
- * aconteceu, e é a razão de este arquivo cobrar a CALLBACK INSTALADA, que é o
- * que o socket realmente consulta.
- */
-
-/**
- * ⚠️ SEM COMENTÁRIOS, e não é capricho: a primeira versão deste teste procurava
- * `.setAuth(` no arquivo inteiro e casava com a PROSA que explica por que o
- * `setAuth` saiu. Ele reprovava o conserto por causa do texto que documenta o
- * conserto. Um teste que não distingue código de comentário mede a coisa
- * errada — e aqui mediria ao contrário.
- */
 function soCodigo(fonte: string): string {
   return fonte.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
 }
@@ -55,10 +10,6 @@ const FONTE = soCodigo(readFileSync("lib/supabase/browser.ts", "utf8"));
 
 describe("o token que o socket do Realtime usa", () => {
   it("a callback permanece fonte da renovação e o bootstrap usa a mesma fonte", () => {
-    // `realtime: { accessToken }` é o que sobrescreve a callback padrão (o
-    // SupabaseClient faz `{...defaults, ...settings.realtime}`). Passar
-    // `accessToken` no nível do CLIENT seria outra coisa — transformaria
-    // `supabase.auth` num Proxy que lança, quebrando o AuthProvider.
     expect(FONTE, "a callback `accessToken` do realtime sumiu do client").toMatch(
       /realtime:\s*\{\s*accessToken:/,
     );
@@ -129,9 +80,6 @@ describe("a callback do token", () => {
   });
 
   it("401 recusa sem token anônimo, e a PRÓXIMA tentativa refaz a requisição", async () => {
-    // Falha não se guarda. Um 401 transitório (sessão estabelecendo, cookie em
-    // renovação) condenaria todos os canais criados depois se a promessa
-    // ficasse memoizada — foi um defeito real deste caminho, na versão anterior.
     const cb = await callbackInstalada();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 401 }));
     await expect(cb()).rejects.toThrow("Real-time token unavailable");
@@ -165,10 +113,6 @@ describe("a callback do token", () => {
   });
 
   it("token com prazo é reusado; token perto de vencer é renovado", async () => {
-    // O socket chama esta callback a CADA HEARTBEAT (~30s). Sem cache seriam
-    // ~2 requisições/min por aba para um token que vale uma hora. Com cache
-    // eterno, o inbox aberto por mais de uma hora perderia o tempo real — que
-    // é a bomba-relógio que a versão com `setAuth` tinha.
     const cb = await callbackInstalada();
     const daquiAUmaHora = Math.floor(Date.now() / 1000) + 3600;
     const primeiro = vi.fn().mockResolvedValue({

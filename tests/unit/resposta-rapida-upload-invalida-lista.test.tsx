@@ -1,11 +1,3 @@
-/**
- * Upload de imagem da resposta rápida (#2526) invalida `["message-templates"]`.
- *
- * Na prova pela tela do PR #2704, editar um template subindo imagem deixou a
- * lista em "Imagens 4" (eram 5 no banco) até recarregar: o caminho de edição
- * invalidava ANTES dos uploads. A invalidação mora no hook, que os dois
- * caminhos (criar e editar) usam.
- */
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";

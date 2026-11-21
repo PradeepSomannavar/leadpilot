@@ -1,36 +1,3 @@
-/**
- * O FILTRO POR VÁRIAS ETIQUETAS — E/OU NAS TRÊS LISTAS, SEM QUEBRAR O `?tag=` (#1274)
- *
- * ─── O que este arquivo afirma, e por que cada afirmação é diferente ───────
- *
- * A feature é pequena e o defeito possível é silencioso. Um filtro que não
- * filtra devolve uma lista *plausível*: o operador lê "nenhuma conversa" ou
- * "quase todas" e não tem como saber que a escolha dele foi ignorada. Por isso
- * nada aqui é testado pelo resultado visível na tela, e sim pelo TEXTO que sai
- * para o PostgREST — é o único lugar onde E e OU são distinguíveis sem banco.
- *
- * Os cinco blocos:
- *
- * 1. **A régua** (E/OU, o caso de uma etiqueta, o controle negativo de vazio).
- * 2. **O schema e a rota** (a repetição na URL sobrevive até o handler).
- * 3. **A não-regressão do `?tag=` singular**, byte a byte.
- * 4. **O funil**, que filtra no cliente e por isso não tem `cs`/`ov` para
- *    delegar — a semântica é reimplementada e precisa bater.
- * 5. **O handler**, que é quem monta o texto que vai ao PostgREST: a expressão
- *    do E e a do OU, nas DUAS rotas que filtram no servidor (conversas e
- *    contatos).
- *
- * ─── A semântica, e por que ela é a que é ──────────────────────────────────
- *
- * - **E** = a caixa tem TODAS as escolhidas (`cs` com a lista inteira). As DUAS
- *   caixas (conversa e contato) continuam em OU, que é a régua que a migration
- *   0323 fixou.
- * - **OU** = qualquer uma das escolhidas, em qualquer das duas caixas (`ov`).
- *
- * "vip na conversa E orçamento no contato" (misturando caixas) NÃO é aceito, e
- * é decisão de produto registrada na issue — não um furo. O caso está escrito
- * aqui para que ninguém o "conserte" achando que é bug.
- */
 import { describe, expect, it } from "vitest";
 
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
@@ -87,19 +54,12 @@ describe("a régua do filtro por várias etiquetas", () => {
   });
 
   it("cada elemento da lista vai entre ASPAS — sem elas seria um marcador só", () => {
-    // `{vip,orcamento}` é um literal de UM elemento cujo nome é "vip,orcamento".
-    // O filtro casaria conversas com uma etiqueta chamada assim, que ninguém
-    // escreveu, e a lista de duas jamais casaria nada. Esta é a diferença entre
-    // uma lista e uma palavra, e ela é um caractere só.
     const valor = listaDeValoresParaOr(["vip", "orcamento"]);
     // O que o PostgREST desescapifica é o literal `{"vip","orcamento"}`.
     expect(valor.replace(/\\\\/g, "")).toBe('"{\\"vip\\",\\"orcamento\\"}"');
   });
 
   it("a lista de UM é byte a byte o valor único — é o que segura o `?tag=` antigo", () => {
-    // Sem este caso, a forma de um item teria aspas internas diferentes da
-    // singular, e o `?tag=vip` casaria um literal diferente do de sempre — lista
-    // quase inteira, sem erro.
     expect(listaDeValoresParaOr(["vip"])).toBe(arrayDeUmValorParaOr("vip"));
   });
 
@@ -124,16 +84,8 @@ describe("a régua do filtro por várias etiquetas", () => {
   });
 
   it("CONTROLE NEGATIVO: lista vazia, ou só vazios/repetidos, não filtra NADA", () => {
-    // Sem este caso, uma implementação que sempre emitisse um `or=` passaria nos
-    // de cima e a contagem/lista passaria a MENTIR para baixo: em vez de devolver
-    // tudo (o que "sem filtro" significa), devolveria nada — e a tela pintaria
-    // "nenhuma conversa" com o filtro desligado.
     expect(orsDe([])).toEqual([]);
     expect(orsDe(["", "   "])).toEqual([]);
-    // ⚠️ Repetido NAO e lista vazia: `["vip","vip","vip"]` reduz a UMA
-    // etiqueta, e uma etiqueta e o filtro de sempre — nao `[]`. O que se fixa
-    // aqui e que nao ha `or=` para uma lista que nao sobrou nada, e o caso de
-    // uma so ja esta coberto pela comparacao byte a byte do singular.
     expect(orsDe(["vip", "vip", "vip"])).toEqual(orsDe(["vip"]));
     expect(marcadoresEscolhidos([undefined, null, "  "])).toEqual([]);
     // E o predicado puro também devolve vazio — ninguém deve conseguir escrever
@@ -143,12 +95,6 @@ describe("a régua do filtro por várias etiquetas", () => {
   });
 
   it("a lista escolhida sai sem vazio, sem repetido, na ordem da primeira aparição", () => {
-    // ⚠️ O que esta função NÃO faz: mexer na CAIXA. `VIP` e `vip` são dois
-    // marcadores diferentes para ela, e é a normalização do schema
-    // (`conversationTagSchema`, minúsculo) que os junta antes. Se esta função
-    // também normalizasse, teríamos DUAS regras de caixa no mesmo caminho, e a
-    // segunda sempre diverge da primeira — que é o defeito que o arquivo de
-    // regra existe para evitar.
     expect(marcadoresEscolhidos(["vip", "", "  ", "orcamento", "vip", " VIP "])).toEqual([
       "vip",
       "orcamento",
@@ -165,9 +111,6 @@ describe("a régua do filtro por várias etiquetas", () => {
   });
 
   it("marcador com vírgula, chave e aspas chega inteiro nos DOIS modos", () => {
-    // O mesmo cuidado do valor único (`inbox-filtro-de-tag-le-as-duas-caixas`),
-    // estendido à lista: o `,` DENTRO do nome de um marcador não pode ter virado
-    // o separador da lista, e é por isso que o escape é por item.
     const marcador = 'a,b{c}"d\\e';
     const valor = listaDeValoresParaOr([marcador, "outra"]);
     // Um ESCAPE por caractere perigoso e, por baixo, DOIS elementos: a vírgula do
@@ -185,18 +128,11 @@ describe("a régua do filtro por várias etiquetas", () => {
 
 describe("o `?tag=` singular continua byte a byte o de antes", () => {
   it("UMA etiqueta pelo caminho plural é IDÊNTICA ao caminho singular", () => {
-    // Este é o teste que impede a regressão SILENCIOSA: um `cs` de lista de um
-    // item e o `cs` de valor único casam a mesma conversa, então trocar a forma
-    // não quebraria a lista — só a deixaria de filtrar, e nenhum teste de
-    // contagem notaria.
     const singular = consultaQueRegistra();
     aplicarMarcador(singular.consulta, "vip");
     const plural = consultaQueRegistra();
     aplicarMarcadores(plural.consulta, ["vip"]);
     expect(plural.ors).toEqual(singular.ors);
-    // O literal é escrito a partir da PRÓPRIA função singular, e não copiado à
-    // mão: um literal escrito à mão diverge da regra no primeiro ajuste de escape
-    // que ela ganhe, e o teste passa a proteger a cópia, não o comportamento.
     const valor = arrayDeUmValorParaOr("vip");
     expect(plural.ors).toEqual([
       `tags.cs.${valor},tags_do_contato.cs.${valor}`,
@@ -204,9 +140,6 @@ describe("o `?tag=` singular continua byte a byte o de antes", () => {
   });
 
   it("o modo não muda NADA com uma etiqueta só — nem E nem OU", () => {
-    // `?tag=vip&modo=ou` é um link que o produto aceita, e ele tem de filtrar
-    // como `?tag=vip`. Se o modo alterasse o caso de um item, a mesma
-    // configuração teria dois resultados, e o operador não teria como saber qual.
     for (const modo of ["e", "ou"] as const) {
       expect(orsDe(["vip"], modo)).toEqual(
         orsDe(["vip"]),
@@ -321,21 +254,12 @@ describe("o funil: E e OU dão listas DIFERENTES", () => {
   });
 
   it("CONTROLE NEGATIVO: sem etiquetas escolhidas, o funil não filtra por etiqueta", () => {
-    // Um `every` sobre lista vazia é `true` (vacuoso) e um `some` sobre lista
-    // vazia é `false` (nada casa). O primeiro é o que o "sem filtro" quer; o
-    // segundo esconderia o quadro inteiro. Aqui se fixa que lista vazia NÃO
-    // filha nada.
     expect(applyFilters(leia, {})).toHaveLength(4);
     expect(applyFilters(leia, { tag: [] })).toHaveLength(4);
     expect(applyFilters(leia, { tag: [], tagMode: "ou" })).toHaveLength(4);
   });
 
   it("E do funil NÃO aceita mistura de caixas — é o caso que a issue deixa pendente", () => {
-    // O E do servidor é `tags.cs.{a,b}` OU `tags_do_contato.cs.{a,b}`: as duas
-    // etiquetas DENTRO de uma caixa. "vip na conversa E orçamento no negócio" é a
-    // mistura que a #1274 registra como decisão de produto e que o servidor não
-    // expressa — aceitar no funil e recusar no servidor faria o MESMO filtro
-    // devolver listas diferentes nas duas telas, sem erro em nenhuma.
     const misturado = lead("g", { tags: ["vip"], contact_tags: ["orcamento"] });
     expect(applyFilters([misturado], { tag: ["vip", "orcamento"], tagMode: "e" })).toHaveLength(0);
     // No OU a mesma mistura passa: é "qualquer uma em qualquer caixa".
@@ -382,11 +306,6 @@ describe("o deep-link do funil leva as várias etiquetas e volta", () => {
 
 // ══════════════════════════════════════════════════════ 5. O HANDLER
 
-/**
- * Um builder do supabase que registra cada chamada — o mesmo desenho de
- * `inbox-filtro-de-tag-le-as-duas-caixas`, porque quem filtra no servidor só
- * revela a semântica pelo TEXTO que manda ao PostgREST.
- */
 function supabaseQueRegistra() {
   const chamadas: { metodo: string; args: unknown[] }[] = [];
   const proxy: Record<string, unknown> = new Proxy(
@@ -416,11 +335,6 @@ const ctxDoHandler = {
 const orsDaConsulta = (chamadas: { metodo: string; args: unknown[] }[]): string[] =>
   chamadas.filter((c) => c.metodo === "or").map((c) => String(c.args[0]));
 
-/**
- * Os textos EXATOS que as duas rotas têm de mandar. Estão escritos à mão de
- * propósito: derivá-los de `predicadoDeVariasEtiquetas` protegeria a função
- * contra si mesma, e é justamente a função que a sabotagem troca.
- */
 const OR_DE_E = String.raw`tags.cs."{\"vip\",\"orcamento\"}",tags_do_contato.cs."{\"vip\",\"orcamento\"}"`;
 const OR_DE_OU = String.raw`tags.ov."{\"vip\",\"orcamento\"}",tags_do_contato.ov."{\"vip\",\"orcamento\"}"`;
 const OR_SINGULAR = String.raw`tags.cs."{\"vip\"}",tags_do_contato.cs."{\"vip\"}"`;

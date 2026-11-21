@@ -1,13 +1,3 @@
-/**
- * Os quatro estados do botão **Ver texto retido** (#4500).
- *
- * O ponto do teste é o que o NAVEGADOR recebe: no caso sem permissão, a
- * resposta do servidor não carrega o texto — a tela não pode mostrar o que não
- * chegou, e o mock abaixo devolve exatamente o que a rota devolveria (o corpo do
- * erro, sem conteúdo).
- *
- * Texto fictício, sempre: nenhum conteúdo real de cliente entra em teste.
- */
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

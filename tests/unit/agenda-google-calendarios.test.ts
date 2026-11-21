@@ -1,12 +1,3 @@
-/**
- * De quem é a agenda que acabou de ser autorizada, e em que fuso ela vive.
- *
- * As duas respostas saem da MESMA chamada, e as duas são obrigatórias por razões
- * diferentes: o e-mail é parte da chave única de `calendar_connections` (sem ele
- * não há como distinguir "reconectou a mesma conta" de "plugou uma segunda"), e
- * o fuso é o que a leitura de evento de dia inteiro exige, porque esse tipo de
- * evento chega do Google sem fuso nenhum.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contaDaAgendaPrimaria } from "@/lib/agenda/google/calendarios";
@@ -52,9 +43,6 @@ describe("contaDaAgendaPrimaria", () => {
   });
 
   it("erro do Google volta CRU, para quem classifica poder lê-lo", async () => {
-    // O corpo cru (`{ error: { code, errors[] } }`) é exatamente a forma que o
-    // classificador aprendeu a ler depois da revisão fria. Passar só o status
-    // perderia o motivo.
     const corpoCru = {
       error: { code: 403, message: "insufficient", errors: [{ reason: "insufficientPermissions" }] },
     };

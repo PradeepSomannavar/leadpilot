@@ -1,20 +1,3 @@
-/**
- * Servidores MCP por agente e OAuth por contato (migration 9095), medidos no
- * banco que o `baseline.sql` instala:
- *
- * 1. As TRÊS tabelas guardam segredo de terceiro (chave, `client_secret`,
- *    tokens do contato, `code_verifier`) e são server-side only: RLS ligada,
- *    nenhuma policy e privilégio NENHUM para `anon` e `authenticated` — o
- *    PostgREST responde `permission denied`, nem zero linhas. Um membro da
- *    própria organização X não lê, e muito menos um da Y [§5.2].
- * 2. O encerramento da conversa só AGENDA a revogação (`revogar_apos` = agora +
- *    retenção), sem HTTP; reabrir não agenda; credencial de outro contato ou de
- *    outra organização não é tocada.
- * 3. Anonimizar o contato apaga os pedidos pendentes e as credenciais já
- *    revogadas, e agenda a revogação imediata; excluir o contato leva tudo em
- *    cascata (a revogação no terceiro, antes, é da rota de exclusão).
- * 4. As funções dos gatilhos não são executáveis por `anon`/`authenticated`.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";

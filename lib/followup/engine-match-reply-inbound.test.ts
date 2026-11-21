@@ -1,10 +1,3 @@
-/**
- * Produção: o follow-up mandou o menu, o lead respondeu "1", e a mensagem
- * seguinte ficou presa. O `wait_started` ocupou `${nó}:${passo}` e o update
- * que incrementa `steps_taken` não pegou; o tick da resposta tenta
- * `node_advanced` com a mesma chave e era descartado. O `inbound_woke` ainda
- * regrava `updated_at`, então o piso do inbound escondia o "1".
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "./engine";
@@ -112,9 +105,6 @@ describe("match_reply — resposta do lead após wait_started na mesma chave", (
   });
 
   it("espera recém-estacionada + inbound_woke sem texto desta pergunta não dispara ALWAYS nem no_reply", async () => {
-    // Produção: o "." não casou 1/2/3, o ALWAYS reenviou o menu, o kick
-    // acordou a espera nova com a mesma mensagem, e occupancy+ALWAYS
-    // despejou três menus + o timeout no mesmo request.
     const passos: Array<Record<string, unknown>> = [];
     const chaves = new Set(["match_reply-1:6", "match_reply-1:6:wake"]);
     const eventos: EnrollmentEventRef[] = [

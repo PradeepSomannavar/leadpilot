@@ -3,16 +3,6 @@ import { describe, expect, it } from "vitest";
 import { costCents, gravacaoDeUmaHora } from "./pricing";
 import { usosCrusDosPassos } from "./run-model-call";
 
-/**
- * A GRAVAÇÃO DE CACHE COBRADA PELO TTL DE VERDADE.
- *
- * Medido contra a fatura da Anthropic (01–17/10/2026, uma organização, Sonnet 5
- * como agente): entrada, leitura de cache e saída batiam no centavo, e a
- * gravação de cache saía US$ 30,50 no CRM contra US$ 21,38 na fatura — o custo
- * cobrava toda gravação a 1 hora (US$ 4/MTok), e ~80% dela foi de 5 minutos
- * (US$ 2,50/MTok). No mês, o CRM dizia US$ 62,82 e a fatura, US$ 54,13.
- */
-
 const SONNET_5 = "claude-sonnet-5";
 
 describe("costCents com a divisão da gravação por TTL", () => {

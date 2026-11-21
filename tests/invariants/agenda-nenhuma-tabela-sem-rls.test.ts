@@ -2,32 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * NENHUMA TABELA TENANT-AWARE FICA SEM RLS — e a lista sai do CATÁLOGO.
- *
- * ═══ O defeito que este arquivo fecha, e ele estava documentado ═══
- *
- * `rls-isolation.test.ts` avisa, no próprio corpo:
- *
- *   ⚠️ LISTA FIXA — tabela tenant-aware nova que NÃO entrar aqui passa verde
- *   sem RLS. Não existe varredura genérica do tipo "toda tabela com
- *   organization_id tem relrowsecurity = true".
- *
- * E eu reproduzi o mesmo defeito em `agenda-rls.test.ts`: escrevi as seis
- * tabelas da agenda à mão. Uma sétima entraria sem ninguém provar o isolamento
- * dela, e o arquivo continuaria verde — verde por não medir.
- *
- * ═══ Comportamento e completude são dois eixos ═══
- *
- * A distinção é do @DevVivo, e ela é o que separa este arquivo daquele. Aquele
- * prova COMPORTAMENTO: que o agent da org A lê zero linhas da org B, com
- * fixture e JWT. Este prova COMPLETUDE: que nenhuma tabela ficou de fora. Teste
- * de comportamento não cobre completude por mais casos que tenha, e o inverso
- * também vale — por isso os dois existem, e não um substituindo o outro.
- *
- * A lista aqui é DERIVADA do catálogo. Não há o que esquecer de acrescentar.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -77,9 +51,6 @@ describe("completude: nenhuma tabela tenant-aware sem RLS", () => {
   });
 
   it("toda tabela com organization_id tem ao menos UMA policy", () => {
-    // RLS ligada sem policy nenhuma nega tudo para `authenticated` — o que é uma
-    // decisão legítima (`watchdog_cursors` faz isso), mas nunca por acidente.
-    // Aqui só entram tabelas de agenda, onde a ausência seria acidente.
     const sem = linhas(`
       select c.relname
         from pg_class c

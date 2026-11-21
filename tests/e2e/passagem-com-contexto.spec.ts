@@ -1,46 +1,3 @@
-/**
- * "POR QUE A IA PASSOU PARA VOCÊ" — a passagem chega com contexto (DoD 12, P0).
- *
- * ═══ O problema que esta tela resolve ═══
- *
- * Antes, quando a IA desistia, quem assumia recebia uma conversa muda: um
- * atendimento na fila, sem saber o que o cliente queria, o que a IA já tinha
- * tentado nem se o cliente foi avisado de que alguém viria. O atendente
- * recomeçava do zero e o cliente repetia tudo — que é o momento em que ele
- * conclui que o robô não serve.
- *
- * ═══ O que esta spec prova, pela tela ═══
- *
- * 1. **O cartão está no fio da conversa**, onde o olho já está antes de o dedo
- *    digitar, e traz as quatro respostas: o motivo EM PORTUGUÊS, o que o
- *    cliente quer, o que a IA já tentou e se o cliente foi avisado.
- * 2. **Vocabulário de banco não chega à tela.** `requested_human` é uma
- *    constraint, não uma frase.
- * 3. **A fala do cliente aparece como CITAÇÃO**, separada da conclusão da IA —
- *    é a mitigação de injeção pelo histórico levada para o pixel.
- * 4. **A Central aponta para a conversa**, com o gesto "Abrir conversa", e o
- *    corpo do aviso NÃO repete o briefing (projeção curta: o aviso remete, o
- *    cartão conta).
- * 5. **Assumir muda o estado do cartão.** Depois de "Assumir e responder" o
- *    cartão deixa de convidar e passa a dizer quem assumiu — e o aviso sai dos
- *    abertos da Central sozinho, por gatilho, sem ninguém apertar nada.
- * 6. **Layout e ausência de jargão medidos por ferramenta.**
- *
- * ═══ O que é real no cenário ═══
- *
- * O cartão é montado por `montarBriefingDaPassagem` e gravado por
- * `performHumanHandoff` → `registrarPassagem` — as MESMAS funções do motor
- * (`scripts/seed-e2e-escalacao.ts`, bloco `semearPassagemComContexto`). O que o
- * seed encurta é só o gatilho: a decisão do modelo de chamar
- * `request_human_handoff`, que exigiria provedor e canal de verdade para
- * produzir exatamente a mesma declaração que o cenário escreve.
- *
- * ⚠️ **NÃO provado aqui, e está no mapa de jornadas:** o caminho em que o
- * próprio modelo decide passar (a ferramenta), e a passagem por
- * `suspected_optout` — que é a única que NÃO pode oferecer "Assumir e
- * responder". As duas são guardadas por `tests/unit/` sobre
- * `montarCartoesDaPassagem`.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -98,23 +55,6 @@ async function captura(page: Page, nome: string): Promise<void> {
   await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
 }
 
-/**
- * DEVOLVE O EPISÓDIO AO ESTADO "ALGUÉM PRECISA ASSUMIR".
- *
- * O passo 6 desta spec ASSUME a conversa — de propósito, é o que se prova. O
- * efeito disso é permanente: a passagem fica reconhecida, o aviso da Central
- * fecha por gatilho e a conversa ganha dono. Sem desfazer, **a segunda execução
- * reprova na primeira asserção** ("estado esperado `aberta`, recebido
- * `reconhecida`") e o vermelho fala do produto quando o que houve foi a corrida
- * anterior. Medido: passou sozinha, reprovou ao rodar junto das vizinhas.
- *
- * Chamada no `beforeAll` **e** no `afterAll`: o `afterAll` é cortesia com quem
- * vem depois, o `beforeAll` é a garantia — ele cobre a corrida que morreu no
- * meio e não chegou a limpar nada.
- *
- * Restaura FIXTURE, não regra: nenhuma linha aqui reimplementa o que o produto
- * faz — ela só rebobina as três marcas que o gesto deixou.
- */
 async function devolverEpisodioAoInicio(): Promise<void> {
   const cenario = creds.passagem;
   if (!cenario) return;
@@ -171,9 +111,6 @@ test.describe("a passagem para humano chega com contexto", () => {
       "o motivo é a primeira pergunta de quem assume",
     ).toHaveText(cenario.motivo_frase);
 
-    // `.first()` porque o rótulo da seção e o corpo do resumo (que narra "Por
-    // que a IA passou…") carregam o mesmo trecho — sem ele o localizador vira
-    // *strict mode violation* e o vermelho fala de sintaxe, não do produto.
     await expect(cartao.getByText("The client wants").first()).toBeVisible();
     await expect(
       cartao,
@@ -198,9 +135,6 @@ test.describe("a passagem para humano chega com contexto", () => {
       "a palavra do cliente sai entre aspas para não se confundir com a conclusão da IA",
     ).toBe(true);
 
-    // E se o cliente foi avisado. Neste cenário o motor não mandou aviso ao
-    // lead, então a tela diz o estado que existe — a ausência da seção seria
-    // "não sei" disfarçado de "está tudo bem".
     const aviso = cartao.getByTestId("passagem-aviso-ao-cliente");
     if ((await aviso.count()) > 0) {
       await expect(aviso).toContainText(/O cliente (já foi avisado|NÃO foi avisado)/);
@@ -230,11 +164,6 @@ test.describe("a passagem para humano chega com contexto", () => {
           ? {
               visivel: b.offsetParent !== null,
               altura: Math.round(b.getBoundingClientRect().height),
-              // ⚠️ `offsetParent` não responde "dá para ver". O cartão mora
-              // dentro do fio, que ROLA: um cartão alto empurra o convite para
-              // baixo da dobra do fio, e o botão fica montado, clicável por
-              // programa e invisível para quem chegou. Só o retângulo contra a
-              // janela distingue os dois.
               topo: Math.round(b.getBoundingClientRect().top),
               base: Math.round(b.getBoundingClientRect().bottom),
               fonte: getComputedStyle(b).fontFamily,
@@ -259,9 +188,6 @@ test.describe("a passagem para humano chega com contexto", () => {
     expect(m.botao!.visivel).toBe(true);
     expect(m.botao!.altura).toBeGreaterThanOrEqual(28);
     expect(m.botao!.fonte).toMatch(/Atkinson/i);
-    // O convite tem de estar DENTRO da janela quando a pessoa chega. O fio rola
-    // sozinho para o fim, e a passagem cala a IA — então o cartão é quase sempre
-    // o último evento. Se este par sair da janela, o gesto existe e ninguém o vê.
     expect(
       m.botao!.topo,
       `"Assumir e responder" acima da janela (topo=${m.botao!.topo})`,
@@ -292,13 +218,6 @@ test.describe("a passagem para humano chega com contexto", () => {
 
     // ─── 5. a Central aponta para a conversa ──────────────────────────────
     await page.goto("/app/ai/inbox");
-    // O link é localizado pelo DESTINO, nunca por posição. No CI a parte do e2e
-    // divide o banco com outras specs, e a Central mostra os avisos delas também
-    // — com o MESMO texto "Abrir conversa". `.first()` pegava o aviso de outra
-    // spec (medido no CI: href de outra conversa, com 87 casos verdes em volta),
-    // e aqui passava só porque a bancada local tinha um aviso só. Casar pelo
-    // `href` é o que prova a afirmação desta etapa: a Central aponta para ESTA
-    // conversa, e não para "alguma".
     const abrir = page
       .locator(`a[href*="/app/inbox/${cenario.conversation_id}"]`)
       .filter({ hasText: "Open conversation" });

@@ -110,11 +110,6 @@ describe('preview policy shares gates and contains side effects', () => {
     expect(p.result.impediments[0]?.code).toBe('unknown_preview_tool');
   });
   it('runs only the remote MCP tool pickToolsFromMcp classified as read', async () => {
-    // O catálogo de um servidor MCP externo (#2147) chega ao turno pelo nome que o
-    // servidor anuncia; sem isto a prévia — que é também o rascunho do modo
-    // assistido — recusava `buscar_produtos` como `unknown_preview_tool`.
-    // A marca é do OBJETO: o `tool_ids` dizer "leitura" não basta (o servidor pode
-    // não ter declarado readOnlyHint), e um nome nativo não vira leitura remota.
     const p = preview(),
       leitura = vi.fn().mockResolvedValue({ itens: [] }),
       semHint = vi.fn(),
@@ -192,19 +187,6 @@ it('uses only supplied in-memory sample contact in sandbox', () => {
   expect(context.context.contact.phone).toBe('+5511999999999');
 });
 
-/**
- * #4592 — no Testar, `open_human_case` é PROPOSTA (nada é gravado), mas a trava
- * `case_promise_without_case` lia `openedCaseThisTurn: false` FIXO no contexto
- * montado por `previewGateContext`. Resultado: a mesma frase que passa em
- * produção era vetada no teste, e quem afina o prompt corrigia um problema que
- * não existe. Aqui a chamada com payload válido conta para a trava SEM gravar
- * nada, e o status devolvido ao modelo continua `proposal_only`.
- *
- * O contexto do gate é montado ANTES da chamada (como na prévia real, em que
- * `previewGateContext` roda antes das ferramentas), então o verde deste teste
- * prova que a marcação é lida VIVA na hora do `send_message` — não no valor
- * congelado na montagem.
- */
 describe('prévia: open_human_case chamado conta como caso aberto para a trava (#4592)', () => {
   /** A família de frase do issue ("aguarde um pouquinho por aqui") que a trava detém. */
   const fraseDeEspera = 'Vou verificar com a equipe e já te retorno, aguarde um pouquinho por aqui.';
@@ -295,10 +277,6 @@ describe('proteção comercial: ferramenta e prévia concordam', () => {
   });
 });
 
-/**
- * Notas na prévia (frente F1): inteiras enquanto cabem no teto inline — a string
- * de sempre —, e no índice do turno real acima dele, com o corpo pelo id.
- */
 describe('notas da prévia: teto inline e índice', () => {
   const longa = (i: number) => ({
     id: `n${i}`,

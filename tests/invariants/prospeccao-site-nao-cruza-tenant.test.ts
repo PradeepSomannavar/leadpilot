@@ -7,19 +7,6 @@ import { crmGetProspectingSiteAudit } from "@/lib/mcp/tools/prospeccao-site";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * A ANÁLISE DO SITE DE UMA ORGANIZAÇÃO NÃO CHEGA AO AGENTE DE OUTRA.
- *
- * A ferramenta roda com service role (ctx.supabase), que ignora RLS. O que a
- * segura é o filtro `organization_id` em toda consulta. Este caso monta duas
- * organizações, cada uma com um candidato auditado, e prova que a consulta da
- * organização A, mesmo recebendo o contato da B no `contatoDoTurno`, não devolve
- * a auditoria da B.
- *
- * O contato do turno é contexto de confiança, então "forjar" aqui é o pior caso
- * que o próprio teste aceita: o filtro de organização tem de segurar sozinho.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

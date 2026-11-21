@@ -231,9 +231,6 @@ describe('skillsDoAgente (skills por agente, 9107)', () => {
     ]);
   });
 
-  // O nó `skill` do roteiro de atendimento é a exceção declarada na tela do agente:
-  // a skill que ele nomeia chega mesmo fora da lista. Sem isto, restringir a lista
-  // calaria em silêncio o passo do roteiro que depende dela.
   it('roteiro puxa skill de FORA da lista do agente', () => {
     const doAgente = skillsDoAgente(todas, ['visita']);
     const casadas = matchSkills(doAgente, 'quero uma visita').matched;

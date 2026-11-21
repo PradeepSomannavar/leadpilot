@@ -2,21 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as PkceDaAssinatura from "@/lib/ai/pontos/pkce-da-assinatura";
 
-/**
- * O `state` DO LOGIN POR ASSINATURA É CONFERIDO ANTES DA TROCA (#1672, triagem).
- *
- * A tela de Credenciais emite um `state` assinado (`emitirEstado`: HMAC com
- * `INTERNAL_SECRET`, empresa + pessoa, 10 min). A action só troca o `code` do
- * endereço colado quando o `state` desse endereço é um que ESTA instalação
- * emitiu, para ESTA pessoa, NESTA empresa. O ataque que isto fecha é o login
- * CSRF: um admin induzido a colar o retorno de login de OUTRA conta ligaria à
- * empresa uma conta ChatGPT alheia — e o agente passaria a falar por ela.
- *
- * Sabotagem que confirma a guarda: tirar a comparação de empresa/pessoa (ou a
- * verificação inteira) deixa os casos "outra pessoa", "outra empresa" e
- * "outra instalação" vermelhos, porque a troca passa a ser chamada.
- */
-
 const { SEGREDO, ORG, PESSOA } = vi.hoisted(() => ({
   SEGREDO: "segredo-de-teste-com-mais-de-16-caracteres",
   ORG: "org-da-sessao",
@@ -158,21 +143,6 @@ describe("conectarLoginCodex confere o state antes de trocar o código", () => {
   });
 });
 
-/**
- * OS RAMOS NOVOS DE SEGURANÇA DO SIGN IN WITH CHATGPT (#2456, doc 112 opção A).
- *
- * O `state` acima prova QUEM abriu o link. Estes casos provam o que o retorno
- * traz: que a identidade foi assinada pela OpenAI PARA ESTE cliente (issuer e
- * audience), que é a resposta DESTA tentativa (nonce do state), que o plano
- * foi autorizado (escopos), que o client_id é o registrado, e que a conta
- * ligada à empresa não é trocada em silêncio por outra.
- *
- * Em todos os recusados, nada é gravado. Sabotagens que confirmam (uma por
- * vez): tirar `audience` do `jwtVerify`; tirar a comparação do nonce; tirar
- * qualquer um dos dois `includes` de escopo; tirar a comparação de
- * `retorno.clientId`; tirar a guarda de `conta_diferente` — cada uma deixa
- * vermelho o caso de mesmo nome.
- */
 function estadoComCliente(authSessionId: string): string {
   return emitirEstado(
     { organizationId: ORG, userId: PESSOA, authSessionId },
@@ -288,14 +258,6 @@ describe("conectarLoginCodex confere a identidade, o plano e o cliente devolvido
   });
 });
 
-/**
- * O RETORNO VALE UMA VEZ SÓ (#2456, terceira passada).
- *
- * O `state` assinado vale 10 minutos, e sem queimar o nonce o mesmo retorno
- * era aceito de novo dentro desse prazo. Sabotagem que confirma: tirar o
- * `insert` em `calendar_oauth_nonces` (ou ignorar o erro dele) deixa os dois
- * casos abaixo vermelhos, porque a segunda troca passa a ser chamada.
- */
 describe("conectarLoginCodex queima o nonce do state antes da troca", () => {
   it("o MESMO retorno colado de novo é recusado, sem chamar a OpenAI uma segunda vez", async () => {
     const colado = retorno("code-bom", estadoPara(ORG, PESSOA));

@@ -10,37 +10,6 @@ import { isPointerEnabledForAutomaticTrigger, noDeGatilhoDoGrafo, type FollowupG
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 
-/**
- * Task 8.1 — gatilho de silêncio (varredura TIME-DRIVEN no cron) contra
- * Postgres real. DESKCOMM_GOV_INVARIANTS_EDIT=1 — arquivo NOVO desta sessão
- * (tests/invariants/** está congelado pro resto, não para arquivos próprios).
- *
- * Congela: (1) pointer silence habilitado no gate + contato silêncio >
- * threshold → exatamente 1 enrollment nascendo no nó trigger; rodar a
- * varredura DE NOVO não duplica (unique-live, `idx_followup_enrollments_one_live`);
- * (2) o MESMO cenário mas SEM nenhum agente: grafo só de texto enrolla com
- * `agent_id` nulo; grafo que pede IA é gate-out;
- * (3) contato silencioso HÁ MENOS que o threshold → não enrolla (boundary);
- * silêncio EXATAMENTE igual ao threshold → enrolla (`<=`, não `<`);
- * (4) `isPointerEnabledForAutomaticTrigger` contra `ai_agent_versions` REAL
- * (não o fake hand-rolled de agent-followup-gate.test.ts): publicado+
- * habilitado+pointer-membro → true; rascunho (não publicado) → false;
- * enabled=false → false; pointer de OUTRA org → false (reviewer Minor #2 da
- * Task 7.2 — a task que primeiro CONSOME o gate é quem prova a query real);
- * (5) redução anti-spam (review pós-approval, o gap coberto agora): contato
- * com 2 conversas (1 velha silenciosa + 1 recente dentro do threshold) NÃO
- * enrolla — prova que a redução pega o `last_inbound_at` MAIS RECENTE por
- * contato, não a 1ª conversa velha encontrada; contato cuja única conversa
- * nunca recebeu inbound (`last_inbound_at is null`) também NÃO enrolla —
- * "nunca conversou" ≠ "está em silêncio", sem mass-enroll de contato novo.
- *
- * (1b) cooldown pós-conclusão (issue de produção, 2026-09-25): um enrollment
- * deste MESMO pointer que terminou há menos que `threshold_minutes` barra
- * reinscrição, mesmo com o contato continuando silencioso (o cutoff de
- * silêncio sozinho reinscreveria a cada tick do cron); terminado há mais que
- * `threshold_minutes`, reinscreve normalmente.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -56,49 +25,12 @@ afterAll(async () => {
   await pool.end();
 });
 
-// `loadActiveSilencePointers` é GLOBAL (cross-org, mesmo desenho de
-// `fn_claim_due_followup_enrollments`) — um pointer kind='silence' de um `it`
-// anterior (status='active' pra sempre, nada o desativa) seria re-escaneado
-// pelo `it` seguinte e contaminaria pointers_scanned/pointers_gated_out (mesma
-// classe de flake já resolvida em followup-engine.test.ts, Task 5.2 fix 2).
-// Escopo do delete: só kind='silence' — não toca pointers de OUTROS arquivos
-// (reactivity/engine/turn-bridge nunca usam kind='silence'). Cascade:
-// `followup_enrollments.pointer_id` tem ON DELETE CASCADE (migration 0054).
 beforeEach(async () => {
   await pool.query(`delete from followup_flow_pointers where trigger_config->>'kind' = 'silence'`);
 });
 
 // ---- pg-backed SilenceSweepDb (test-only; prod usa createSupabaseSilenceSweepDb) ----
 
-/**
- * O SEGUNDO IMPLEMENTADOR DE `SilenceSweepDb` — e o primeiro é
- * `createSupabaseSilenceSweepDb`, em `lib/followup/silence-sweep.ts`.
- *
- * A LÓGICA testada aqui é a real: este arquivo importa e chama
- * `runSilenceSweep`. O que é dublê é a BORDA de acesso a dados — a produção
- * fala com o PostgREST e o `test:db` sobe só o Postgres, então cada método
- * abaixo traduz a consulta de lá para SQL. Dois implementadores do mesmo
- * contrato, e eles têm de concordar.
- *
- * ⚠️ Eles JÁ divergiram, e o custo apareceu no PR #420 (@automatikpg-ux): a
- * produção ganhou `.not("status","in", …)` para não cobrar quem um humano já
- * encerrou, e esta cópia ficou sem o filtro. Os dois casos que aquele PR
- * escreveu para provar a intenção reprovaram medindo A CÓPIA, não o original.
- *
- * ═══ O que a constante compartilhada garante, e o que NÃO garante ═══
- *
- * O filtro abaixo é montado a partir de `CONVERSATION_TERMINAL_STATUSES`, a
- * mesma que a produção usa — e não de `'closed','archived'` escrito à mão. A
- * diferença não é cosmética: acrescentar um status terminal passa a mudar os
- * DOIS lados no mesmo commit, sem ninguém precisar lembrar deste arquivo.
- *
- * Isso prende o **valor**. Não prende a **forma**: um `.eq()` novo na produção
- * que este SQL não tenha continua invisível daqui. Esse eixo é dívida
- * declarada, com item de plano próprio — a pergunta dele é "como fazer os dois
- * adaptadores passarem pela mesma bateria de contrato", e não cabe num PR de
- * contribuidor. Escrever o escopo é o que impede esta cerca de anestesiar quem
- * vier depois achando que ela cobre tudo.
- */
 function silenceSweepDb(): SilenceSweepDb {
   return {
     async loadActiveSilencePointers(): Promise<SilencePointer[]> {
@@ -175,9 +107,6 @@ function silenceSweepDb(): SilenceSweepDb {
       );
       return new Set(rows.map((r) => r.contact_id));
     },
-    // Mesma régua de `createSupabaseSilenceSweepDb`: inscrição ENCERRADA deste
-    // fluxo (o mais tardio entre `completed_at` e `updated_at` é o fim) e a
-    // última mensagem do contato.
     async loadEncerramentosDoFluxo(orgId, pointerId, contactIds) {
       const { rows } = await pool.query<{ contact_id: string; fim: Date; ultima: Date | null }>(
         `select e.contact_id,
@@ -353,9 +282,6 @@ async function seedConversationComStatus(
   return rows[0]!.id;
 }
 
-/** Mesmo que `seedConversation`, mas com `last_inbound_at` EXATO (ISO), não relativo a `now()`
- *  do Postgres — necessário pro teste de boundary exato (evita drift entre `now()` do DB e o
- *  `clock()` injetado no sweep, que roda em JS). */
 async function seedConversationAt(org: string, contactId: string, atIso: string): Promise<string> {
   const sessionId = await seedChannelSession(org);
   const { rows } = await pool.query<{ id: string }>(
@@ -499,9 +425,6 @@ describe("runSilenceSweep — cooldown pós-conclusão (não reinscreve a cada t
     const contactId = await seedContact(org);
     await seedConversation(org, contactId, 200); // bem além do threshold — o gatilho de silêncio sozinho enrollaria
 
-    // Simula o enrollment que a varredura ANTERIOR já criou e concluiu — a
-    // mensagem de nudge já saiu há 3 minutos, não há 2 horas. `updated_at`
-    // gravado igual a `completed_at`, como o motor real faz (engine.ts:301-302).
     await pool.query(
       `insert into followup_enrollments
          (organization_id, pointer_id, version_id, contact_id, current_node_id, status,
@@ -544,9 +467,6 @@ describe("runSilenceSweep — cooldown pós-conclusão (não reinscreve a cada t
   });
 
   it("fluxo LENTO (started_at fora da janela, mas TERMINOU agora) → ainda em cooldown pelo fim, não pelo início", async () => {
-    // Reproduz o achado da revisão: um nó `wait` do grafo aceita até 90 dias
-    // (graph-schema.ts). Se o cooldown olhasse `started_at`, este caso voltaria
-    // a reinscrever na hora — o mesmo defeito que esta PR existe para consertar.
     const org = nextOrgId();
     await seedOrg(org);
     const thresholdMinutes = 120;
@@ -572,9 +492,6 @@ describe("runSilenceSweep — cooldown pós-conclusão (não reinscreve a cada t
   });
 
   it("enrollment AINDA VIVO (status active) não conta como cooldown — segue sendo skipped_existing pelo índice único", async () => {
-    // Se o cooldown enxergasse status vivos, este contato contaria como
-    // `skipped_cooldown` em vez de `skipped_existing` — trocando o que os dois
-    // contadores medem sem nenhuma mudança de comportamento real.
     const org = nextOrgId();
     await seedOrg(org);
     const { pointerId, versionId } = await seedSilenceFlow(org, { thresholdMinutes: 30 });
@@ -839,29 +756,8 @@ describe("runSilenceSweep — pina o agent_id do agente que arma o pointer (Task
 
 // ---- 7. Task 8.6: exclusividade 1-follow-up-vivo-por-lead ORG-WIDE ------
 
-/**
- * Os status que ocupam a vaga do VIVO — copiados do baseline, nunca digitados
- * de memória. Três lugares deste arquivo dependem deles, e cada um por um
- * motivo diferente; o cabeçalho de `setOneLiveIndex` conta a história.
- */
 const ONE_LIVE_STATUSES = "'active','waiting_reply','paused_handoff','paused_manual'";
 
-/**
- * Quantos follow-ups VIVOS este contato tem.
- *
- * ⚠️ TERCEIRA CATEGORIA, e ela não é nenhuma das outras duas deste arquivo:
- * aqui não se restaura estado nem se reproduz história — faz-se uma PERGUNTA
- * sobre o estado atual. Por isso o predicado tem de ser o do produto HOJE, e
- * `paused_manual` entra: um enrollment pausado por uma pessoa ocupa a vaga do
- * vivo (é o que o índice garante desde a 0145), então uma contagem que o ignora
- * responde MENOS do que a realidade.
- *
- * Achado por `@QAVivo` na varredura do arquivo, e classificado por ele. Estava
- * LATENTE — medido: nenhuma asserção de hoje muda com a correção (16 verdes
- * antes, 16 depois). Consertado mesmo assim porque a armadilha estava armada: o
- * primeiro caso de pausa manual escrito aqui passaria por SORTE, que é
- * exatamente o defeito que esta wave já pagou uma vez.
- */
 async function countLiveForContact(org: string, contactId: string): Promise<number> {
   const { rows } = await pool.query<{ n: string }>(
     `select count(*) as n from followup_enrollments
@@ -874,29 +770,6 @@ async function countLiveForContact(org: string, contactId: string): Promise<numb
 
 const ONE_LIVE = "idx_followup_enrollments_one_live";
 
-/**
- * ⚠️ O PREDICADO É COPIADO DO BASELINE, NÃO DIGITADO DE MEMÓRIA.
- *
- * Este helper dropa e recria um índice do schema no banco COMPARTILHADO pelos
- * invariantes — e o `finally` que "restaura o estado do baseline" restaurava uma
- * versão CONGELADA no tempo: `('active','waiting_reply','paused_handoff')`, de
- * antes de a 0145 acrescentar `paused_manual`. Depois que este arquivo rodava, o
- * banco ficava com um índice que o baseline não tem mais, e o próximo teste a
- * depender dele reprovava — determinística e rapidamente (27ms, falha de
- * asserção, não timeout), o que fez a suíte parecer instável por carga.
- *
- * Medido: rodando só `followup-silence-sweep` + `followup-intervencao`, o caso
- * "pausado ocupa a vaga do contato na ORGANIZAÇÃO" reprova; isolado, passa. É o
- * `IA360-FLAKY` com assinatura. Os papéis, porque a diferença ensina: `@QAVivo`
- * CARACTERIZOU o fenômeno (determinístico, 36ms, não timeout) e REFUTOU a
- * primeira atribuição — a de que o índice da 0145 explicava tudo, que não
- * sobrevivia ao "isolado passa". Refutar uma causa errada é barato e uma medição
- * basta; achar a certa custou seguir a pista dele ("o culpado está na
- * vizinhança") até o par de arquivos.
- *
- * A lição que a constante carrega: quem recria objeto de schema num banco
- * compartilhado assume a dívida de acompanhar TODA migration futura que o toque.
- */
 async function setOneLiveIndex(columns: string): Promise<void> {
   await pool.query(`drop index if exists ${ONE_LIVE}`);
   await pool.query(
@@ -916,10 +789,6 @@ describe("runSilenceSweep — 1 follow-up vivo por lead ORG-WIDE (Task 8.6, furo
     const contactId = await seedContact(org);
     await seedConversation(org, contactId, 90); // silencioso p/ os dois
 
-    // Este caso mede o ÍNDICE: o pré-filtro de inscrição viva da varredura fica
-    // desligado aqui, senão ele mesmo pularia o 2º fluxo e o RED (o spam do
-    // índice antigo) nunca apareceria. O índice é a garantia; o pré-filtro é
-    // economia — e tem caso próprio logo abaixo.
     const deps = {
       db: { ...silenceSweepDb(), loadContatosComInscricaoViva: async () => new Set<string>() },
       gateDb: pgGateDb(),
@@ -1038,14 +907,6 @@ describe("dedup 0062 — >1 enrollment vivo pro mesmo (org,contact) vira 1 vivo 
         [org, flowB.pointerId, flowB.versionId, contactId],
       );
 
-      // A DEDUP exata da migration 0062 (window function genérica, sem ids hardcoded).
-      //
-      // ⚠️ ESTE PREDICADO NÃO ACOMPANHA A 0145, E É DE PROPÓSITO. Ele não
-      // restaura estado: REPRODUZ o que a 0062 fazia, e a 0062 não conhecia
-      // `paused_manual`. Acrescentar o status aqui mudaria o que a réplica
-      // replica — o oposto de consertar. O predicado que PRECISA acompanhar as
-      // migrations é o de `setOneLiveIndex`, lá em cima, porque aquele devolve o
-      // banco compartilhado ao estado do baseline.
       await pool.query(
         `with ranked as (
            select id, row_number() over (

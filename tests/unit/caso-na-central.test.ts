@@ -1,12 +1,3 @@
-/**
- * O caso aberto aparece na Central NA HORA e sai quando fecha.
- *
- * Medido numa loja que vende pelo WhatsApp: a IA abriu o caso "cliente pergunta
- * a transportadora" e ele só existia na tela de Casos — o sino não mostrava
- * nada, e a cobrança da Central (`case-stale-watcher`) só chega depois de 24
- * horas. O aviso nasce com texto genérico (o título do caso fala do cliente, e
- * ficaria fora da anonimização de LGPD) e aponta para o caso.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));

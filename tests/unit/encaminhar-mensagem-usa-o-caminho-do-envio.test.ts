@@ -1,45 +1,8 @@
-/**
- * ENCAMINHAR USA O MESMO CAMINHO DE ENVIO DO INBOX (#2835).
- *
- * ─── O que este teste protege ────────────────────────────────────────────────
- *
- * A issue pede um botão de "encaminhar" e diz que "o transporte do canal já
- * disponibiliza".
- * O risco não é o botão: é alguém abrir um SEGUNDO caminho de envio (um
- * `sendForward` falando com o transporte) em vez de reusar o primeiro. No dia
- * em que um dos dois ganhasse um guard — janela de 24h, canal desativado,
- * assinatura do emissor —, o outro enviaria por fora da regra, e nada ficaria
- * vermelho: a mensagem simplesmente sairia.
- *
- * Por isso o que se cobra aqui é COMPORTAMENTO do caminho, não forma:
- *
- *   (a) o encaminhamento leva o conteúdo para a conversa ESCOLHIDA passando
- *       pelo `sendMessageHandler` — o mesmo handler de `POST /api/v1/messages`;
- *   (b) a mensagem de ORIGEM não é tocada (o encaminhamento só a lê);
- *   (c) um destino sem canal válido recusa ALTO, com motivo — nunca em
- *       silêncio.
- *
- * `sendMessageHandler` é dublado (o disparo real do transporte não é o que se
- * mede aqui), e o banco é um fake local estreito: só as três tabelas que o
- * caminho lê (`messages`, `conversations`, `channel_sessions`). O fake registra
- * toda escrita, e é o registro que prova (b) — a origem não vira linha nova nem
- * sofre `update`.
- *
- * ⚠️ O que ESTE dublê não alcança, e por isso tem arquivo próprio: a guarda
- * anti-SSRF mora DENTRO de `sendMessageHandler`, então um handler dublado nunca
- * a executa. Foi essa cegueira que deixou passar o defeito da mídia recebida
- * (`http://localhost:3000/api/files/...` recusada como `unsafe_url`). Quem mede
- * a mídia no caminho REAL é `encaminhar-midia-chega-como-objeto.test.ts`.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-// O handler de envio REAL é substituído por um espião: mede-se que ele FOI
-// chamado (o caminho), não o que o transporte faria depois. `vi.hoisted` existe
-// porque `vi.mock` sobe para o topo do arquivo e não enxergaria um `const`
-// declarado abaixo dele.
 const { enviado } = vi.hoisted(() => ({ enviado: vi.fn() }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: enviado,
@@ -80,11 +43,6 @@ interface Cenario {
   sessao?: Record<string, unknown> | null;
 }
 
-/**
- * Fake estreito e com MEMÓRIA DE ESCRITA. `escritas` é o que prova (b): se o
- * caminho de encaminhamento tentar `insert`/`update`/`delete` na origem, o
- * teste vê. Um fake que só responde leitura não teria como provar isso.
- */
 function fakeSupabase(cenario: Cenario) {
   const escritas: Array<{ tabela: string; operacao: string }> = [];
   const linhas: Record<string, unknown> = {
@@ -238,11 +196,6 @@ describe("encaminhar mensagem — mesmo caminho de envio do Inbox", () => {
 });
 
 describe("motivoParaNaoEncaminhar — a régua da origem", () => {
-  // Mídia só no NOSSO Storage era motivo de recusa até o conserto do #2835: o
-  // objeto agora é COPIADO para a pasta do destino e enviado por
-  // `media_storage_path` (prova no caminho real em
-  // `tests/unit/encaminhar-midia-chega-como-objeto.test.ts`). Deixou de ser
-  // impedimento — e este caso existe para que voltar a recusá-la fique vermelho.
   it("mídia só no Storage, sem URL e sem texto, NÃO tem impedimento", () => {
     const motivo = motivoParaNaoEncaminhar({
       ...origemValida({ body: null, media_url: null }),

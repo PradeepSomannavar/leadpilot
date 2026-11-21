@@ -1,22 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * PROPRIEDADE: a mensagem para a equipe não leva NENHUM texto livre da conversa
- * (#2642, decisão do dono no doc 176, opção A).
- *
- * Todo campo de texto livre que a IA escreve a partir da conversa é preenchido
- * com um MARCADOR único — título, descrição, motivo do ganho, tags, campos
- * personalizados, motivo e evidência da pontuação, o checkpoint inteiro
- * (resumo, compromissos, objeções, próxima ação, declaração). O teste dirige as DUAS saídas reais — o corpo que `notify_team`
- * entrega ao transporte e o `{{resumo}}` que `send_email` entrega ao roteador —
- * e afirma que nenhum marcador aparece, que os dados de forma fixa e o atalho
- * aparecem, e que toda linha do texto tem um rótulo conhecido. A última
- * asserção é a que pega o campo NOVO de amanhã: uma linha que ninguém listou
- * aqui reprova, mesmo sem marcador.
- *
- * Só transporte, ritmo do canal e roteador de e-mail são dublês; montagem,
- * leitura e saneamento são o código de produção.
- */
 const transporte = vi.hoisted(() => {
   // O atalho só sai com endereço PÚBLICO; o padrão `localhost` não gera link.
   process.env.NEXT_PUBLIC_APP_URL = "https://crm.acme.com.br";

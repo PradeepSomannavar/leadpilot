@@ -2,44 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/types";
 
-/**
- * AS LEITURAS QUE O #2182 DEIXOU DE FORA TAMBÉM FICAM ESCOPADAS AO TURNO (#2184).
- *
- * ─── O que ficou medido na issue ────────────────────────────────────────────
- * O `git grep contatoDoTurno -- lib` no head `b2914ccab` não alcançava três
- * ferramentas do pacote Atender:
- *
- *   - `crm_list_privacy_requests` (`lib/mcp/tools/privacidade.ts`) — a lista de
- *     pedidos LGPD da organização inteira, inclusive pedido de EXCLUSÃO de outro
- *     cliente, que é justamente o dado que manda "não insista com esta pessoa";
- *   - `crm_get_honorarios_contrato` e `crm_list_honorarios_parcelas`
- *     (`lib/mcp/tools/honorarios.ts`) — valor, percentual e repasse, que são
- *     contrato de um CASO (`lead_id` → `crm_leads`), e o caso tem dono em
- *     `crm_leads.contact_id`.
- *
- * E o item 3: com contato do turno, `crm_get_conversation_history` de um uuid
- * inexistente passou a responder `404` — dois estados distintos para o mesmo
- * "não é seu para ler".
- *
- * ─── A regra que os quatro casos cobrem ─────────────────────────────────────
- * LEITURA DE OBJETO (contrato, parcelas, histórico): só acontece quando o
- * objeto é provavelmente DO contato do turno. Não provado — não existe, é de
- * outra organização, é de outro contato, ou o caso nem tem contato ligado — a
- * resposta é a MESMA recusa `fora_da_conversa`, byte a byte. Um uuid não vira
- * oráculo de existência.
- *
- * LEITURA DE LISTA (pedidos de privacidade): escopo é FILTRO, na mesma regra
- * das conversas do #2182 — sem `contact_id` pedido, a consulta pergunta só
- * pelo contato do turno; o pedido EXPLÍCITO de outro cliente é que é recusado.
- *
- * Sem contato do turno — rota HTTP, MCP externo, agente sem conversa — nada
- * muda, e os controles no fim provam.
- *
- * A asserção é sobre a CADEIA: monta a ferramenta como o turno monta
- * (`pickToolsFromMcp`) com `contatoDoTurno` presente e lê o que o handler
- * devolveu — ou a recusa que voltou ao modelo.
- */
-
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn().mockResolvedValue(undefined),
   isServiceRoleConfigured: () => false,
@@ -78,10 +40,6 @@ interface Consulta {
   filtros: Record<string, unknown>;
 }
 
-/**
- * Dublê do supabase que grava o que foi consultado e devolve por tabela —
- * o mesmo padrão de `leitura-do-turno-escopo-conversas.test.ts`.
- */
 function supabaseFalso(respostas: Record<string, unknown>) {
   const consultas: Consulta[] = [];
   const from = (tabela: string) => {
@@ -130,10 +88,6 @@ function montar(toolIds: string[], contatoDoTurno?: string) {
     },
     supabase,
     pipelineIds: [FUNIL],
-    // As duas ferramentas de honorários declaram `modulo: "honorarios"` no
-    // catálogo: com o módulo desligado elas nem chegam ao modelo. Ligar aqui é
-    // montar o turno numa instalação que tem o módulo — que é o caso que a
-    // issue descreve.
     modulosLigados: ["honorarios"],
     handoffToolEnabled: false,
     handoffSignal: { triggered: false },
@@ -162,10 +116,6 @@ beforeEach(() => {
   } as never);
   vi.mocked(auditMcpToolCall).mockReset().mockResolvedValue(undefined);
 });
-
-// ---------------------------------------------------------------------------
-// item 1 — as três ferramentas que não liam `contatoDoTurno`
-// ---------------------------------------------------------------------------
 
 describe("crm_list_privacy_requests: os pedidos LGPD seguem o contato do turno", () => {
   const PEDIDO_DE_B = { id: "lgpd-1", contact_id: DE_OUTRO_CLIENTE, request_type: "redact" };
@@ -313,10 +263,6 @@ describe("crm_list_honorarios_parcelas: a parcela é do contrato, o contrato é 
   });
 });
 
-// ---------------------------------------------------------------------------
-// item 3 — o `404` do histórico não pode virar oráculo de existência
-// ---------------------------------------------------------------------------
-
 describe("crm_get_conversation_history: o 404 não abre dois estados distintos", () => {
   const NAOMEXISTE = new ApiError(404, "not_found", undefined, "req-1", "Conversation not found.");
 
@@ -370,9 +316,6 @@ describe("crm_get_conversation_history: o 404 não abre dois estados distintos",
   });
 
   it("CONTROLE: sem contato do turno, o uuid inexistente continua respondendo lista vazia", async () => {
-    // O contrato do handler não muda: quem não tem contato do turno (rota HTTP,
-    // MCP externo) não passa pela conferência, e `listMessagesHandler` devolve
-    // a página vazia de sempre.
     supabase = supabaseFalso({});
     const r = await executar(["crm_get_conversation_history"], { conversation_id: INEXISTENTE });
     expect(getConversationHandler).not.toHaveBeenCalled();

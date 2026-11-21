@@ -12,26 +12,6 @@ import { acessoFoiRevogado } from "@/lib/auth/vinculo-revogado";
 import { reconhecerDispositivoConfiavel } from "@/lib/auth/dispositivo-confiavel";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * GET /auth/callback — a volta da entrada com Google (issue #1388).
- *
- * O defeito que este arquivo existe para não deixar voltar: a volta do OAuth é
- * o ÚNICO ponto em que "entrar" e "criar conta" chegam juntos, sem e-mail no
- * meio para dizer qual é qual. Tratar todo mundo como cadastro novo tranca do
- * lado de fora quem já é de casa numa instalação `so_convite`; tratar todo mundo
- * como entrada abre organização para quem chegou sem convite. A bifurcação é o
- * VÍNCULO, e é ela que estes casos prendem.
- *
- * O SEGUNDO defeito deste arquivo é a ENTREGA (issue #1646): o destino final não
- * bastava. A falha fecha em `/login`, tela pública, e um 302 para lá funciona; o
- * SUCESSO vai para tela que exige sessão, e ali o 302 final continua a cadeia de
- * navegação começada em `accounts.google.com` — o cookie de sessão é
- * `sameSite: "strict"` e não viaja num initiator cross-site, então o `proxy.ts`
- * manda para `/login?next=%2Fapp` com a sessão já criada. Por isso os destinos
- * autenticados saem pela PONTE same-origin (`respostaDePonte`), e é isso que os
- * casos do fim do arquivo prendem.
- */
-
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/dispositivo-confiavel", () => ({ reconhecerDispositivoConfiavel: vi.fn(async () => false) }));
 vi.mock("@/lib/auth/aplicar-convite", () => ({ aplicarConvite: vi.fn() }));
@@ -81,14 +61,6 @@ function requisicao(qs: string) {
   return new NextRequest(`http://localhost:3000/auth/callback?${qs}`);
 }
 
-/**
- * O destino prometido pela resposta, sem o host — é o que o teste realmente
- * afirma. São DUAS entregas, e as duas aparecem aqui de propósito: as telas
- * públicas continuam saindo por `Location` (302), e a volta autenticada sai pela
- * PONTE, que leva o destino no script. Quem prende a ponte contra o 302 é a
- * asserção explícita de `location` nula — o destino sozinho não distingue as
- * duas, porque é o mesmo.
- */
 async function destino(res: Response): Promise<string> {
   const location = res.headers.get("location");
   if (location) {
@@ -271,9 +243,6 @@ describe("GET /auth/callback", () => {
 
     const res = await GET(requisicao("code=abc"));
 
-    // `vinculoAtivo` não distingue "nunca pertenceu" de "teve o acesso
-    // retirado" — e é essa diferença que impede a revogação de virar
-    // organização nova com `role: "admin"`.
     expect(await destino(res)).toBe("/login?error=acesso_revogado");
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
     expect(vi.mocked(aplicarConvite)).not.toHaveBeenCalled();
@@ -330,15 +299,6 @@ describe("GET /auth/callback", () => {
     expect(await destino(res)).toBe("/login?error=entrada_com_google_cancelada");
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
-
-  // ─── #1646: a volta para tela AUTENTICADA sai pela PONTE, nunca por 302 ─────
-  //
-  // Um 302 daqui para `/app` continua a cadeia de navegação que começou em
-  // `accounts.google.com`; o cookie de sessão é `sameSite: "strict"` e não viaja
-  // num initiator cross-site. O `proxy.ts` não enxerga sessão e manda para
-  // `/login?next=%2Fapp` — com a sessão JÁ criada. O que estes casos prendem é a
-  // ENTREGA (documento same-origin com 200), não o destino: o destino é o mesmo
-  // nos dois defeitos, e é por isso que a asserção de `location` nula importa.
 
   const CENARIOS_AUTENTICADOS: Array<[string, () => void, string]> = [
     [
@@ -417,10 +377,6 @@ describe("GET /auth/callback", () => {
   });
 
   it("`next` com `</script>` não quebra a ponte: um script só, e o valor sai escapado", async () => {
-    // `safeNext` filtra o ESQUEMA, não sanitiza o conteúdo: `/app/</script>…` é
-    // caminho relativo-na-raiz válido, e o destino dele chega a esta rota vindo
-    // da URL. Sem escapar o `<`, o navegador fecharia o `<script>` da ponte no
-    // meio do valor e o resto viraria script executável.
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
     vi.mocked(vinculoAtivo).mockResolvedValue("org-existente");
     const sujo = "/app/</script><script>alert(1)</script>";
@@ -432,16 +388,6 @@ describe("GET /auth/callback", () => {
     expect(html.match(/<script>/g)).toHaveLength(1);
     expect(html).not.toContain("</script><script>");
   });
-
-  // ─── #4335: o PEDIDO do código também é tela que EXIGE sessão ─────────────
-  //
-  // `/login/mfa` lê a sessão com `getUser()` e, sem usuário, devolve para
-  // `/login`. O 302 que o ramo de TOTP usava continuava a cadeia de navegação
-  // começada em `accounts.google.com`: o cookie de sessão é `sameSite: "strict"`
-  // e não viaja nesse salto, a tela não achava ninguém e a pessoa nunca via o
-  // pedido do código. É a MESMA classe da #1646 e o MESMO conserto — a ponte
-  // same-origin —, e o que estes casos prendem é a ENTREGA (200, sem
-  // `Location`), porque o destino é idêntico nos dois defeitos.
 
   it("TOTP verificado sem dispositivo confiável: a ponte leva ao pedido do código, com factor e next preservados", async () => {
     const { GET } = await comSupabase({
@@ -499,12 +445,6 @@ describe("GET /auth/callback", () => {
   );
 
   it("as recusas continuam 302 para a tela de login, com o cliente de jar Strict de sempre", async () => {
-    // A ponte é só do SUCESSO. O caminho de falha termina em tela pública, onde
-    // o 302 funciona e o cookie de sessão não é necessário — e o endurecimento
-    // NÃO foi revertido: quem troca o `code` por sessão continua sendo o
-    // `createClient` de `lib/supabase/server.ts` (jar Strict; o `lax` é só o
-    // verificador de PKCE da IDA, cercado em
-    // `tests/unit/entrada-com-google-verificador-viaja.test.ts`).
     const { GET } = await comSupabase({
       troca: { data: null, error: { message: "PKCE code verifier not found in storage" } },
     });

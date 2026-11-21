@@ -6,27 +6,6 @@ import { test, expect, type Page } from "./helpers/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
-/**
- * UM FLUXO PUBLICADO ABRE COMO ESTÁ NO AR — não em branco.
- *
- * ═══ O defeito ══════════════════════════════════════════════════════════════
- *
- * O canvas lê `followup_flow_pointers.draft_graph`. Quando a versão nasce POR
- * FORA do construtor (publicação por script, restauração de backup, importação
- * de outra instalação), o ponteiro ganha `active_version_id` e NUNCA ganha
- * rascunho. O motor executa o fluxo; a tela desenha nada.
- *
- * ⚠️ E o estrago não para em "a tela está vazia": `savedGraph` também nascia
- * vazio, então arrastar um nó e salvar trocaria o rascunho por quase-nada — e o
- * "Publicar" seguinte trocaria o fluxo do AR por esse quase-nada.
- *
- * ═══ O que esta spec mede, pela tela ════════════════════════════════════════
- *
- * Semeia exatamente esse estado — versão publicada com três nós, `draft_graph`
- * NULL — e abre o construtor como um gestor faria. Os três nós têm de estar
- * desenhados. Na `main` sem o PR o canvas vem vazio.
- */
-
 const RAIZ = path.resolve(__dirname, "../..");
 const NOME_DO_FLUXO = "Fluxo publicado por fora (QA visual)";
 
@@ -83,10 +62,6 @@ test("o fluxo publicado por fora do construtor abre com os nós que estão no ar
   ) as Creds;
   const db = admin();
 
-  // ─── O ESTADO QUE O DEFEITO EXIGE ────────────────────────────────────────
-  // Ponteiro com versão ativa e SEM rascunho. A ordem importa: o ponteiro nasce
-  // primeiro (a versão referencia `pointer_id`), a versão depois, e o ponteiro
-  // recebe `active_version_id` no fim.
   await db
     .from("followup_flow_pointers")
     .delete()

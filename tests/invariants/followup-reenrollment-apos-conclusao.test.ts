@@ -13,64 +13,6 @@ import {
 } from "@/lib/followup/gatilho-etapa";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 
-/**
- * CONGELA O COMPORTAMENTO ATUAL: não há período de carência entre um follow-up
- * que TERMINOU e o próximo do mesmo contato.
- *
- * ⚠️ ESTE TESTE EXISTE PARA FICAR VERMELHO UM DIA, E ISSO É O PONTO. Hoje ele
- * passa. Quando alguém adicionar um cooldown, ele reprova — e a pessoa é
- * obrigada a mudar ou apagar este arquivo, o que transforma a mudança de
- * comportamento numa DECISÃO escrita em vez de um efeito colateral que ninguém
- * percebe. Congelar o que existe é o único jeito de um comportamento aceito hoje
- * não virar acidente amanhã.
- *
- * ⚠️ ISTO NÃO É UM BUG TOLERADO, e quem achar este arquivo daqui a seis meses
- * precisa ler isto antes de "consertar": é a mesma propriedade que
- * `lib/followup/silence-sweep.ts` já documenta no próprio cabeçalho — "um
- * contato que COMPLETOU ou foi cancelado pode ser re-enrollado na varredura
- * seguinte se continuar silencioso; aceitável no MVP, sem cooldown table". O
- * gatilho de etapa herda a mesma regra, de propósito: duas políticas de
- * re-entrada para o mesmo motor seriam duas verdades sobre quando um contato
- * pode voltar à fila.
- *
- * ⚠️ O QUE O CONSERTO DO EMISSOR MUDOU AQUI FOI A PROBABILIDADE, NÃO A REGRA.
- * Antes de `agent-stage-sync` passar a emitir `lead.stage_changed`, só movimento
- * humano (ou de MCP/automação) armava este gatilho. Agora movimento do
- * assistente também arma — e o assistente move mais que gente. A janela de
- * re-entrada é a mesma; ela apenas passa a ser alcançada com mais frequência.
- * Se um dia isso incomodar em produção, o dado vem de lá, não de um chute aqui.
- *
- * O que NÃO é congelado por este arquivo, e continua garantido pelo índice
- * `idx_followup_enrollments_one_live` (org-wide, parcial nos status VIVOS —
- * `active`, `waiting_reply`, `paused_handoff` e, desde a migration 0145,
- * `paused_manual`): enquanto o enrollment está vivo, nenhum segundo nasce. Não
- * há laço — o risco é de frequência, não de recursão.
- *
- * ═══ QUAL LINHA UM COOLDOWN QUEBRA, E O PONTO CEGO QUE SOBRA ═══
- *
- * A linha é uma só, e está marcada abaixo: `expect(depois.enrolled).toBe(1)`.
- * Ela reprova se o cooldown for escrito onde a decisão mora
- * (`aplicaGatilhoDeEtapa`) ou onde o banco decide (uma constraint/índice que
- * passe a cobrir `completed` — aí o insert devolve 23505 e `enrolled` cai a 0).
- *
- * ⚠️ O PONTO CEGO, declarado porque congelamento que se acha completo é pior
- * que congelamento nenhum: este arquivo exercita `aplicaGatilhoDeEtapa` contra
- * um `GatilhoEtapaDb` de teste, escrito em `pg` puro. Um cooldown enfiado
- * DENTRO do adapter de produção (`createSupabaseGatilhoEtapaDb.insereEnrollment`,
- * por exemplo com um `where not exists (... completed_at > now() - interval)`)
- * passaria verde por aqui e mudaria o comportamento em produção — porque o
- * adapter de produção não é o objeto sob teste.
- *
- * Isso não é um defeito a contornar com mais mock: é uma fronteira, e a
- * conclusão que ela impõe é de projeto. **Cooldown é uma DECISÃO sobre quem
- * entra na fila, e decisão pertence a `aplicaGatilhoDeEtapa`, não ao adapter.**
- * O adapter existe para traduzir chamadas em SQL; quando ele começa a decidir
- * quem entra, a regra fica invisível para todo teste que não sobe Supabase — e
- * é assim que uma política de produto vira detalhe de infraestrutura que
- * ninguém encontra. Quem for implementar carência: implemente na decisão, e
- * este arquivo vai reprovar como deve.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -82,29 +24,10 @@ const pool = new pg.Pool({
   max: 4,
 });
 
-/**
- * QUEM SUJA, LIMPA — os pointers que ESTE arquivo criou, e nada além disso.
- * Mesma doutrina (e mesmo racional) de `followup-gatilho-etapa.test.ts`: um
- * enrollment devido deixado aqui entra no `runFollowupTick` do arquivo seguinte
- * e contamina os agregados dele, e quem reprova não é quem sujou.
- *
- * Complementa, e não substitui, a defesa de entrada de quem consome: o
- * `afterAll` não roda se o processo morrer no meio, e a defesa de entrada não
- * protege contra um arquivo novo cujo autor esqueceu de se defender. As duas
- * falham em cenários diferentes, e é por isso que as duas existem.
- *
- * Pelos ids criados aqui, nunca por critério largo: num banco compartilhado por
- * dezenas de arquivos, `delete` amplo apaga a fixture de outro no meio do run
- * dele — o mesmo problema com o sinal trocado.
- */
 const pointersCriados: string[] = [];
 
 afterAll(async () => {
   if (pointersCriados.length > 0) {
-    // Dois números pelo mesmo motivo do arquivo irmão: DEVIDO rouba vaga do
-    // lote de quem roda depois; VIVO não-devido não rouba, mas ocupa o índice
-    // único org-wide e pode barrar o insert de outro arquivo no mesmo contato.
-    // Zero nos dois é limpeza decorativa, e aí a obrigação é dizer.
     const { rows } = await pool.query<{ devidos: string; totais: string }>(
       `select
          count(*) filter (
@@ -123,9 +46,6 @@ afterAll(async () => {
     );
     await pool.query(`delete from followup_flow_pointers where id = any($1::uuid[])`, [pointersCriados]);
 
-    // A segunda metade: "a sujeira existe" e "a limpeza a remove" são
-    // afirmações diferentes, e só a segunda justifica este afterAll. Zero aqui
-    // é o que autoriza dizer que este arquivo não vaza.
     const { rows: sobrou } = await pool.query<{ devidos: string; totais: string }>(
       `select
          count(*) filter (
@@ -196,10 +116,6 @@ function gatilhoDb(): GatilhoEtapaDb {
     async insereEnrollment(input) {
       try {
         const { rows } = await pool.query<{ id: string }>(
-          // ⚠️ ESPELHA O ADAPTER DE PRODUÇÃO: quando `next_eval_at` vem
-          // ausente, a coluna é OMITIDA e o `default now()` do banco decide
-          // (migration 0147). Um adapter de teste que preenchesse o campo
-          // sozinho esconderia o defeito de relógio que a guarda mede.
           input.next_eval_at === undefined || input.next_eval_at === null
             ? `insert into followup_enrollments
                  (organization_id, pointer_id, version_id, contact_id, current_node_id, status, agent_id)
@@ -389,19 +305,9 @@ describe("re-entrada na fila depois que o follow-up terminou (comportamento cong
       [org, contactId],
     );
 
-    // 2ª entrada: o MESMO contato volta à fila no próximo movimento qualificante.
-    //
-    // ⚠️ ESTA É A LINHA. Se você chegou aqui porque ela ficou vermelha, alguém
-    // adicionou carência entre um follow-up que terminou e o próximo — leia o
-    // cabeçalho antes de "consertar" o teste: o comportamento congelado aqui é
-    // deliberado, e mudá-lo é uma decisão de produto, não um ajuste de teste.
     const depois = await aplicaGatilhoDeEtapa(deps(), eventoDeEtapa(org, leadId, etapaOrigem, etapaDestino));
     expect(depois.enrolled).toBe(1);
 
-    // `started_at`, e não `created_at`: esta tabela não tem `created_at` — o
-    // relógio dela é `started_at`/`completed_at`/`updated_at`. Ordenar pela
-    // coluna errada não devolve ordem errada, devolve ERRO, e foi assim que este
-    // teste reprovou na primeira execução mesmo com o congelamento funcionando.
     const { rows: finais } = await pool.query<{ status: string }>(
       `select status from followup_enrollments where pointer_id = $1 and contact_id = $2 order by started_at`,
       [pointerId, contactId],

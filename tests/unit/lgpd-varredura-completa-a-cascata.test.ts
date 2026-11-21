@@ -1,33 +1,3 @@
-/**
- * A CASCATA INTERROMPIDA SE COMPLETA SOZINHA — issue #310, o segundo tempo.
- *
- * ─── O que a rota, sozinha, não resolvia ────────────────────────────────────
- *
- * `POST /api/v1/lgpd/anonymize` aprendeu a retomar uma cascata que parou no
- * meio. Só que a retomada era INALCANÇÁVEL: `app/app/contacts/[id]/_client.tsx`
- * troca o botão "Anonimizar contato" por um parágrafo quando `is_anonymized` é
- * verdadeiro, e `setAnonOpen(true)` é o ÚNICO caminho para o diálogo em todo o
- * repositório. No estado exato que a correção conserta — contato marcado como
- * anonimizado, leads e atividades ainda com PII — **não existe botão**.
- *
- * E o remédio não podia ser "põe um botão de volta": a LGPD dá PRAZO (redact em
- * D+15), e um direito do titular não deveria depender de alguém lembrar de
- * clicar num contato específico, um a um, sabendo quais procurar.
- *
- * Quem conserta é o varredor diário de retenção. Este arquivo mede as duas
- * propriedades que o tornam seguro rodar todo dia, para sempre:
- *
- *   1. ele COMPLETA o que faltou (senão o resíduo é permanente);
- *   2. ele é IDEMPOTENTE — a segunda passada não escreve nada. Sem isso o
- *      remédio seria pior que a doença: o passo 2 corta o título em 20
- *      caracteres antes do sufixo, então reescrever comeria um pedaço por dia
- *      até não sobrar título; e o passo 3, que reescrevia todas as atividades
- *      incondicionalmente, gravaria para sempre sobre dado já correto, com a
- *      auditoria registrando "efeito" em toda rodada.
- *
- * A régua é a REGRA (o laço, a guarda do sufixo, o filtro de organização). O que
- * o Postgres de fato aceita está fora daqui, como em `retencao-poda-em-lotes`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -58,11 +28,6 @@ let bancoDoCron: { cliente: ClienteDaCascata } | null = null;
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
     const cascata = bancoDoCron?.cliente as unknown as { from: (t: string) => unknown };
-    // A DÉCIMA poda (issue #1686) também chama `from`, e pela MESMA regra do
-    // `rpc` logo acima: o que este arquivo mede é a varredura, e o poda não
-    // pode cair junto quando a cascata explode — é exatamente a asserção do
-    // caso ⭐ lá embaixo. Por isso `conversation_drafts` tem superfície própria
-    // aqui, sem passar por `bancoDoCron.cliente` (a que o caso faz explodir).
     const rascunhosVazios = () => {
       const q: Record<string, unknown> = {
         lt: () => q,
@@ -113,14 +78,6 @@ interface Escrita {
   alvos: string[];
 }
 
-/**
- * Um PostgREST de mentira com linhas de VERDADE, e que APLICA o UPDATE.
- *
- * Aplicar importa: sem isso, "rodar duas vezes não escreve na segunda" passaria
- * por vacuidade — a segunda passada leria o mesmo estado sujo da primeira e o
- * teste não distinguiria idempotência de dublê amnésico. É exatamente o modo de
- * falha que a guarda do sufixo existe para impedir.
- */
 function banco(linhas: Linha[]) {
   const escritas: Escrita[] = [];
 
@@ -154,9 +111,6 @@ function banco(linhas: Linha[]) {
             const atual = (l as unknown as Record<string, unknown>)[col];
             if (atual === null || atual === undefined) return false;
           }
-          // O `.in()` da cascata vem em DUAS colunas — `id` no UPDATE das
-          // atividades, `contact_id` na detecção em bloco. Um dublê que
-          // ignorasse a coluna casaria as duas na errada e daria verde falso.
           if (dentro) {
             const [col, vals] = dentro;
             const valor = (l as unknown as Record<string, string | undefined>)[col];
@@ -205,9 +159,6 @@ function banco(linhas: Linha[]) {
               return Promise.resolve({ error: null }).then(r);
             }
             if (modo === "delete") {
-              // A décima poda apaga MESMO: sem remover da lista, "rodar duas
-              // vezes" mediria dublê amnésico em vez de idempotência — a
-              // segunda passada devolveria as mesmas linhas.
               for (const alvo of achadas) {
                 const i = linhas.indexOf(alvo);
                 if (i >= 0) linhas.splice(i, 1);
@@ -328,10 +279,6 @@ describe("varredura: a retomada acontece sem ninguém clicar", () => {
   });
 
   it("⭐ o teto limita o CONSERTO, não a leitura — e o resto é alcançado na rodada seguinte", async () => {
-    // A versão anterior tinha um teto só, aplicado como `limit` na consulta de
-    // contatos: toda rodada examinava os MESMOS primeiros N. Uma vez limpos,
-    // o cron rodava para sempre sem NUNCA alcançar o contato N+1 — starvation
-    // silenciosa, num prazo legal, com a trilha dizendo que tudo correu bem.
     const linhas: Linha[] = [];
     for (let i = 0; i < 5; i += 1) {
       linhas.push(contatoAnonimizado(String(i)));
@@ -428,10 +375,6 @@ describe("a unidade que as duas bocas compartilham", () => {
   });
 
   it("⭐ o legado da IA é redigido junto com leads/atividades (#1957)", async () => {
-    // A cascata fechava a ficha do contato mas deixava a MEMÓRIA do agente, os
-    // ARGUMENTOS das ferramentas, o ESTADO da lead e a IDENTIDADE SOCIAL com PII.
-    // Aqui os quatro entram de uma vez, com um contato sem resíduo de lead para
-    // provar que a varredura atinge essas fontes mesmo quando o resto já estava.
     alvo = banco([
       contatoAnonimizado(),
       { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:a", title: `Ok${SUFIXO_ANONIMIZADO}` },
@@ -499,9 +442,6 @@ describe("a unidade que as duas bocas compartilham", () => {
   });
 
   it("⭐ tool_calls redigido guarda QUAIS ferramentas rodaram e apaga o que a pessoa disse (#1957)", async () => {
-    // A forma real (lib/ai/runtime/serialize.ts): passos com o texto do modelo e
-    // chamadas com argumentos e resultado. Apagar tudo apagaria também a trilha
-    // de quais ferramentas o agente usou — que não identifica ninguém.
     alvo = banco([
       contatoAnonimizado(),
       {
@@ -535,10 +475,6 @@ describe("a unidade que as duas bocas compartilham", () => {
   });
 
   it("⭐ run com tool_calls vazio de nascença não é reescrita (#1957)", async () => {
-    // `ai_agent_runs.tool_calls` é `not null default '[]'`: uma run que nunca
-    // chamou ferramenta nasce com `[]`. O marcador de redação NÃO é o vácuo
-    // (senão reescreveria para sempre), é o array-sentinela — aqui provamos
-    // que o `[]` legítimo passa intocado.
     alvo = banco([
       contatoAnonimizado(),
       { id: "lead_notes:1", organization_id: ORG, contact_id: "contacts:a", headline: "x", body: "y" },
@@ -552,9 +488,6 @@ describe("a unidade que as duas bocas compartilham", () => {
 });
 
 describe("a transcrição da mídia sai junto (0497, triagem do #1988)", () => {
-  // O banco redige o body da mensagem na virada de is_anonymized; a transcrição
-  // (`media_derived_text`) ficava. A varredura é quem alcança a que o
-  // `media-derive-worker` grava DEPOIS da anonimização — nenhum gatilho dispara ali.
   const audio = (sufixo: string, over: Partial<Linha> = {}): Linha => ({
     id: `messages:${sufixo}`,
     organization_id: ORG,
@@ -628,12 +561,6 @@ describe("o laço de retorno: a varredura deixa rastro por contato", () => {
   });
 
   it("⭐ o cron completa a cascata e audita NA ORG do contato, não numa linha global", async () => {
-    // Esta é a resposta ao DoD 13: a peça aparece em `/app/audit`, que lista as
-    // linhas de `api_audit_log` e filtra por `action` digitada — conferido em
-    // `app/app/audit/_client.tsx`, que é campo livre e não uma lista fechada, ou
-    // seja, a linha aparece sem ninguém cadastrar nada. Uma linha
-    // `retention.sweep_run` global não responderia ao titular, e é a auditoria
-    // que responde a ele: por isso a org e o contato vão na linha.
     const b = banco([
       contatoAnonimizado(),
       { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:a", title: "Orçamento com PII" },
@@ -658,11 +585,6 @@ describe("o laço de retorno: a varredura deixa rastro por contato", () => {
   });
 
   it("⭐ rodada sem resíduo NÃO audita — cron que resmunga é o defeito que a poda existe para não ser", async () => {
-    // A outra direção do mesmo invariante que `cron-audita-so-quando-ha-efeito`
-    // vigia: 365 linhas/ano numa instalação que não tem nada a corrigir.
-    // A atividade já redigida entra de propósito: sem ela este caso não
-    // discrimina o passo 3. Medido — com o filtro de resíduo das atividades
-    // removido, ele passava, e a sabotagem reprovava 4 casos em vez de 5.
     bancoDoCron = banco([
       contatoAnonimizado(),
       { id: "crm_leads:1", organization_id: ORG, contact_id: "contacts:a", title: `Feita${SUFIXO_ANONIMIZADO}` },
@@ -682,10 +604,6 @@ describe("a varredura não derruba a poda junto com ela", () => {
   }
 
   it("⭐ varredura que EXPLODE não faz o cron auditar a poda como falha", async () => {
-    // Sem um try próprio, uma exceção aqui cairia no catch do handler: o cron
-    // responderia 500 e gravaria `retention.sweep_run { falhou: true }` num dia
-    // em que o expurgo do audit funcionou — a trilha passaria a mentir sobre a
-    // peça que ela existe para vigiar.
     auditou.mockClear();
     bancoDoCron = {
       cliente: {

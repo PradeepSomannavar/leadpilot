@@ -1,17 +1,3 @@
-/**
- * A VERIFICAÇÃO EM DUAS ETAPAS DEIXOU DE SER OBRIGATÓRIA — e a regra tem que
- * valer nos DOIS sentidos.
- *
- * O gate era `isPlatformAdmin || role === "admin"`, sem opção, e o `install.sh`
- * cria o dono da instalação como platform admin. Medido percorrendo o wizard: o
- * botão "Começar a usar" entregava o dono num bloqueador de tela cheia pedindo
- * um aplicativo autenticador — um sétimo passo que a barra de progresso nunca
- * anunciou, na hora em que ele finalmente ia ver o produto funcionando.
- *
- * ⚠️ ORGANIZAÇÃO PRÓPRIA, e aqui isso não é preferência: o caso do meio LIGA a
- * exigência. Fazer isso na organização compartilhada do seed deixaria todas as
- * specs seguintes presas no bloqueador.
- */
 import { randomUUID } from "node:crypto";
 
 import { test, expect, type Page } from "./helpers/test";
@@ -92,11 +78,6 @@ test.describe("a verificação em duas etapas é escolha, não imposição", () 
   });
 
   test("e a tela de Segurança oferece LIGAR — antes isso era inalcançável", async ({ page }) => {
-    // O único ponto de cadastro do produto era o próprio bloqueador. Sem um
-    // botão aqui, tornar o cadastro opcional deixaria a verificação
-    // impossível de ativar para quem quisesse usá-la — a tela dizia "Faça login
-    // novamente para iniciar o enrolamento", que com o gate desligado nunca
-    // aconteceria.
     await entrar(page);
     await page.waitForURL(/\/app\//, { timeout: 30_000 });
     await page.goto("/app/settings/security");
@@ -117,17 +98,10 @@ test.describe("a verificação em duas etapas é escolha, não imposição", () 
     await page.waitForURL(/\/app\//, { timeout: 30_000 });
     await page.goto("/app/settings/security");
 
-    // A caixa única virou seletor de nível mínimo + carência (#1533): o valor
-    // gravado são as três chaves novas, e `mfa_required` continua sendo escrito
-    // junto para a leitura legada continuar verdadeira.
     await page.locator("#mfa-papel-minimo").selectOption("admin");
     await page.getByRole("button", { name: /^salvar$/i }).click();
     await page.waitForLoadState("networkidle");
 
-    // A escrita é por service role com a organização resolvida da sessão: a
-    // única policy de escrita em `organizations` é a de platform admin, então
-    // pelo client de sessão o UPDATE casaria ZERO linhas e devolveria sucesso —
-    // a tela diria "salvo" sobre nada.
     const { data: org } = await svc
       .from("organizations")
       .select("settings")

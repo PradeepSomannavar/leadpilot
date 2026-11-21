@@ -3,20 +3,6 @@ import pg from "pg";
 
 import { loadPublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
 
-/**
- * Um agente PAUSADO não pode sequestrar o número de quem está no ar.
- *
- * Medido em produção (2026-10-05): sete agentes publicados no mesmo número, a
- * "Vitória" pausada com prioridade 1000 e a "Lia" no ar com prioridade 1. A
- * escolha por número pegava o primeiro por prioridade SEM olhar a pausa, o
- * turno saía no `pausedAt` e o cliente ficava sem resposta — com um agente
- * ativo publicado no mesmo número.
- *
- * O caso "todos pausados" é a outra metade e é a que já passava: ali o pausado
- * TEM de continuar vindo, porque `null` significa "responde o genérico" — e
- * pausar o único agente do número o faria voltar a responder.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

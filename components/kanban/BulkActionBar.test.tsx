@@ -26,9 +26,6 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: () 
 vi.mock("@/hooks/kanban/useBulkAction", () => ({
   useBulkAction: () => ({ mutate: bulkMutate, mutateAsync: bulkMutateAsync, isPending: false }),
 }));
-// F2 (#2484): o diálogo de motivo do card, reusado pela barra, exige estes dois.
-// Os motivos vêm do FUNIL (é o que a tela tem de mostrar) e a mutação individual
-// fica de fora — no lote quem escreve é o `mutateAsync` acima.
 vi.mock("@/hooks/kanban/useMotivosDePerdaDoFunil", () => ({
   useMotivosDePerdaDoFunil: () => ["preço alto", "prazo curto"],
 }));
@@ -196,9 +193,6 @@ describe("BulkActionBar — o card é o NEGÓCIO do funil (#3811)", () => {
 });
 
 describe('Funil: "promocao" sugere a etiqueta "Promoção"', () => {
-  // #4166: a sugestão em lote filtrava `tag.toLowerCase().includes(tagInput...)`
-  // nos dois lados crus. Quem digita sem acento não via a etiqueta existente e
-  // criava uma duplicada — "Promoção" e "promocao" passavam a conviver.
   it("sem acento, a etiqueta existente continua sugerida", async () => {
     get.mockResolvedValue({ data: [] });
     const user = userEvent.setup();

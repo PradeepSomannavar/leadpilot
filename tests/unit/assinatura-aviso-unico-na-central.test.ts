@@ -1,25 +1,3 @@
-/**
- * A CONTA DESCONECTADA VIRA **UM** AVISO NA CENTRAL — E ELE FECHA SOZINHO
- * (#3371, fatia 2).
- *
- * ## O que aconteceu em produção
- *
- * Cliente Obralivre: 107 turnos seguidos com `401 · Provided authentication token
- * is expired`, ~26 h sem a IA responder, cota sobrando — e a Central de avisos
- * VAZIA. O único vestígio era `llm_calls`, que ninguém abre para descobrir que o
- * problema é um login vencido.
- *
- * ## As duas metades que este arquivo mede
- *
- *  1. UM por incidente: 107 turnos não podem virar 107 avisos. Depois do
- *     primeiro, cada turno ATUALIZA o mesmo item — e a Central tem UM.
- *  2. Fecha sozinho quando o login volta: aviso que só sai no clique de alguém
- *     vira lista que ninguém lê (mesmo padrão do `canal-pausado` do #2389).
- *
- * E o recorte que impede o alarme falso: recusa que NÃO é de login (`recusa ===
- * null`) não anuncia conta desconectada — reconectar não conserta uma falha de
- * rede, e o aviso mandaria o operador mexer na conta certa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

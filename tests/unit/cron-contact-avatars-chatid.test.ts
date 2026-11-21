@@ -1,21 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Qual endereço o cron de fotos pede ao canal.
- *
- * `wa_identity` é GERADA com o telefone antes do lid (migration 0122). Num número
- * BR cujo `wa_id` não tem o nono dígito — comum em linhas antigas — derivar o
- * chatId dela produz `55AA9BBBBCCCC@c.us`, endereço que não existe no WhatsApp:
- * o provider responde `profilePictureURL: null`, o cron carimba "sem foto" e o
- * avatar nunca aparece. Medido numa instalação real: `check-exists` do WAHA
- * devolvia `{"numberExists":true,"chatId":"55AABBBBCCCC@c.us"}` (12 dígitos)
- * para um contato cujo `wa_identity` dizia 13, e o `@lid` do mesmo contato
- * devolvia a foto na hora.
- *
- * `wa_lid` não deriva de telefone, por isso vem primeiro — a MESMA ordem de
- * `resolveWahaChatId` (lib/waha/send.ts) e de `chatIdOf` (session-reconciler).
- */
-
 const CONTATO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const LID = "142704667287623";

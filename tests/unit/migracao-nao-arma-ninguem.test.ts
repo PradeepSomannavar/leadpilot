@@ -1,45 +1,3 @@
-/**
- * A MIGRATION 0159 NÃO ARMA NINGUÉM — E ISSO É PROPRIEDADE DO TEXTO, NÃO PROMESSA.
- *
- * ## O que está em jogo
- *
- * A 0159 liga o teto da tela (`ai_budgets.monthly_limit_cents`) ao gate que
- * recusa chamadas de LLM. Aquela coluna tem `DEFAULT 5000` e os dois backfills do
- * `baseline.sql` criam linha para **toda** organização em todo `install.sh` e todo
- * `update.sh` — então "escolhi US$ 50" é indistinguível de "nunca abri a tela".
- * Uma única linha de SQL que escrevesse `enforcement_mode = 'bloquear'` fora do
- * bloco de resgate calaria o WhatsApp de todo negócio que atualizasse, sem
- * ninguém ter pedido, numa VPS onde não há para quem ligar.
- *
- * A barreira é o `DEFAULT 'off'` do `ALTER` e a ausência de UPDATE. Ausência não
- * se vê lendo o diff de quem já está convencido de que ela existe — e é
- * exatamente o tipo de propriedade que some numa "simplificação" futura, sem
- * nenhum gate ficando vermelho.
- *
- * ## Por que estático, e não em Postgres
- *
- * Um invariante de banco mede o ESTADO depois de aplicar tudo. Ele pega o caso
- * "o default virou 'bloquear'", mas não distingue "esta migration não escreve"
- * de "esta migration escreve e algo depois desfaz". A regra que quero fixar é
- * sobre o ARQUIVO: o único bloco autorizado a escrever `'bloquear'` é o resgate
- * B->A, rotulado e delimitado. É onde a regra mora, então é onde ela é medida —
- * a mesma escolha de `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
- *
- * E é deliberado que a propriedade central seja conferível **sem banco**: quem
- * revisa o PR não precisa de Docker para saber que ninguém é estrangulado.
- *
- * ## O terceiro detector, e a família de falha que ele fecha
- *
- * `(c)` proíbe qualquer `alter column monthly_limit_cents`. Esta migration não
- * faz nenhum, e o motivo está medido: um desenho concorrente punha
- * `update ... set monthly_limit_cents = null` dentro de um `do $$` e deixava o
- * `alter column ... drop not null` **depois** do bloco. Em instalação fresca
- * (`organizations` vazia) o UPDATE casava 0 linhas e o CI ficava verde; em clone
- * instalado ele estourava não-nulo, o `do $$` inteiro caía (é UM statement), o
- * `update.sh` — que roda **sem** `ON_ERROR_STOP` — engolia o erro e terminava com
- * exit 0, deixando a coluna nova **inexistente** e o release seguinte derrubando
- * toda chamada de IA com 42703. Um `drop not null` futuro reabre essa porta.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -56,14 +14,6 @@ const ROTULO = "-- ---- o teto de IA que vincula (migration 0159) ----";
 const RESGATE_INICIO = "-- >>> RESGATE B->A: INICIO <<<";
 const RESGATE_FIM = "-- >>> RESGATE B->A: FIM <<<";
 
-/**
- * Substitui cada comentário `--` por espaços do MESMO comprimento.
- *
- * Apagá-los mudaria os offsets, e os offsets são o que liga uma ocorrência ao
- * bloco do resgate. Sem neutralizar os comentários, a prosa que EXPLICA a regra
- * ("o único bloco que escreve `enforcement_mode = 'bloquear'`…") seria acusada
- * como violação — o instrumento reprovando o arquivo por ele falar de si mesmo.
- */
 function semComentarios(texto: string): string {
   return texto.replace(/--[^\n]*/g, (m) => " ".repeat(m.length));
 }
@@ -73,12 +23,6 @@ function linhaDe(texto: string, offset: number): number {
   return texto.slice(0, offset).split("\n").length;
 }
 
-/**
- * O bloco compartilhado: do rótulo até o próximo cabeçalho `-- ---- ` ou o fim.
- *
- * Devolve `null` quando o rótulo sumiu — e não string vazia, que passaria por
- * todos os detectores como "nada a acusar".
- */
 function blocoDoTeto(texto: string): string | null {
   const inicio = texto.indexOf(ROTULO);
   if (inicio === -1) return null;
@@ -106,27 +50,6 @@ function foraDoResgate(texto: string, offset: number): boolean {
   return offset < faixa[0] || offset >= faixa[1];
 }
 
-/**
- * (a) `enforcement_mode` recebendo qualquer coisa que não seja `'off'`.
- *
- * São DUAS formas de um valor entrar na coluna, e uma só não cobre a outra:
- *
- *   * `ATRIBUICAO` — `set enforcement_mode = 'bloquear'`, o UPDATE;
- *   * `DEFAULT_DA_COLUNA` — `add column … enforcement_mode text not null default
- *     'bloquear'`, que arma TODA linha existente de uma vez, sem UPDATE nenhum.
- *     É a forma mais perigosa das duas, porque não se parece com uma escrita.
- *
- * A primeira versão desta função tentou as duas num regex só
- * (`enforcement_mode\s*(?:=|default)`) e o controle negativo do DEFAULT reprovou:
- * entre o nome da coluna e a palavra `default` vem ` text not null `, que `\s*`
- * não atravessa. O detector estava cego justamente para o caminho que arma todo
- * mundo — e as asserções sobre os arquivos reais ficariam verdes.
- *
- * `[^;']*` no meio impede o casamento de atravessar o fim do statement ou entrar
- * numa string, então `check (enforcement_mode in ('off', …))` e
- * `comment on column …enforcement_mode is '…'` não casam. `<> 'bloquear'` também
- * não: depois do nome vem `<`, nunca `=`.
- */
 const ATRIBUICAO = /enforcement_mode\s*=\s*'([a-z_]+)'/gi;
 const DEFAULT_DA_COLUNA = /enforcement_mode\b[^;']*\bdefault\s+'([a-z_]+)'/gi;
 
@@ -200,9 +123,6 @@ describe("0159 — a migration não arma ninguém", () => {
     });
 
     it("o resgate REALMENTE arma alguém (controle positivo)", () => {
-      // Sem isto a propriedade "só o resgate arma" seria satisfeita por um
-      // arquivo que não arma ninguém em lugar nenhum — verde por ausência de
-      // dado, que é o modo de falha desta família de teste.
       for (const { nome, texto } of ARQUIVOS) {
         const faixa = faixaDoResgate(texto);
         expect(faixa, nome).not.toBeNull();
@@ -259,9 +179,6 @@ describe("0159 — a migration não arma ninguém", () => {
   }
 
   describe("controle negativo — o detector enxerga a violação quando ela existe", () => {
-    // Sem estes casos, um regex quebrado deixaria TODAS as asserções acima verdes.
-    // Contados como DELTA sobre o arquivo real: se um dia o arquivo estiver de
-    // fato violando, quem fica vermelho são os casos acima, não estes.
     it("(a) acusa um UPDATE que arma todo mundo", () => {
       const sabotado = `${migration}\nupdate public.ai_budgets set enforcement_mode = 'bloquear';\n`;
       expect(armaAlguem(sabotado).length - armaAlguem(migration).length).toBe(1);

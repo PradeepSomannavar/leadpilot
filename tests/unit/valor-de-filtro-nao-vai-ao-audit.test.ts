@@ -2,16 +2,6 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O valor de filtro de uma consulta ao banco externo é dado do cliente (CPF,
- * telefone, nome) e não pode chegar a `api_audit_log`.
- *
- * `crm_query_external_data` declara `redigirParaAuditoria`, mas a declaração só
- * vale se os DOIS ingressos a aplicarem: o turno do agente
- * (`lib/ai/runtime/tools.ts`) e o servidor MCP público (`lib/mcp/server.ts`).
- * O teste da tool sozinha não pega um ingresso que audite `args` crus — este
- * pega, porque roda a tool real pelos dois caminhos e lê o que foi auditado.
- */
 const auditSpy = vi.fn();
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: (e: unknown) => auditSpy(e) }));
 

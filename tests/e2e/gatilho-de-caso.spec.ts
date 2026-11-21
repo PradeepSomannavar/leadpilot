@@ -1,29 +1,3 @@
-/**
- * O GATILHO DE CASO ABERTO, provado pela tela — e o laço fechando.
- *
- * O que esta spec prova, na ordem em que um dono de clínica faria: ele arma o
- * follow-up escolhendo "Agente pediu ajuda" no seletor, publica, e depois o
- * agente abre um caso. O follow-up aparece sozinho na aba Fila. Quando alguém
- * resolve o caso, ele sai da fila sozinho — sem ninguém apertar nada.
- *
- * ⚠️ AS DUAS METADES SÃO A MESMA FEATURE. Provar só a abertura seria provar meio
- * mecanismo: um follow-up nascido de caso e nunca cancelado cobra o cliente
- * sobre um problema já resolvido, e o caso de referência fechou em SEIS
- * SEGUNDOS. Por isso o passo 6 desta spec não é extra — é o que impede a feature
- * de ser um defeito.
- *
- * ⚠️ O QUE É REAL AQUI. O produtor é event-driven: um trigger Postgres (0148)
- * emite `ai.case_opened`/`ai.case_closed` no `event_log`, e o dreno consome. Em
- * produção o dreno é um cron de um minuto; a spec chama a MESMA rota com o
- * segredo interno em vez de esperar o relógio. Mecanismo de produção acionado à
- * mão, não atalho que pula o mecanismo.
- *
- * ⚠️ POR QUE ABRIR O CASO NÃO É PELA TELA. Não existe rota de criação de caso —
- * `app/api/v1/ai/cases` só expõe leitura e resposta. Quem abre é o agente,
- * dentro do turno, o que exigiria modelo e WAHA no CI. O helper insere na
- * tabela, e o INSERT passa pelo MESMO trigger que o turno do agente dispararia:
- * o caminho ATÉ o gatilho é encurtado, o gatilho não.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -62,17 +36,6 @@ function loadCreds(): Creds {
 
 let creds = loadCreds();
 
-// ── Precondição de identidade ────────────────────────────────────────────────
-// Esta spec dirige o produto como ADMIN DE TENANT (`creds.users.admin`), o
-// usuário compartilhado por 10 arquivos — e que `seed-e2e-system-update.ts`
-// promovia a dono do servidor sem revogar, num banco que o job `e2e` não reseta
-// entre as duas partes.
-//
-// ⚠️ Medido, e a diferença importa: com rank `admin` (5, o teto), a promoção NÃO
-// muda a navegação nem os gates `!is_platform_admin && ROLE_RANK < X` — muda só
-// as superfícies exclusivas do dono. Nenhuma asserção deste arquivo abre uma
-// delas hoje. A precondição existe para que a primeira que abrir não passe
-// medindo o escape. O raciocínio inteiro está em `utils/precondicao.ts`.
 test.beforeAll(async () => {
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
@@ -129,10 +92,6 @@ async function drena(page: Page, secret: string): Promise<void> {
     headers: { authorization: `Bearer ${secret}` },
   });
   expect(r.status(), "o dreno tem que responder 200").toBe(200);
-  // O 200 diz que o dreno RODOU, não que os handlers deram certo: `consumed_by`
-  // só acumula quem terminou ok, e handler que estourou vira `failed` com o
-  // motivo em `last_error`. Sem cobrar isto, um erro de INSERT vira "timeout" e
-  // a mensagem acusa o motor.
   const resumo = ((await r.json()) as { data: { failed: number; dead: number } }).data;
   expect(resumo.failed + resumo.dead, "nenhum handler pode ter falhado no dreno").toBe(0);
 }
@@ -143,9 +102,6 @@ test.describe("gatilho de caso aberto", () => {
       execFileSync("npx", ["tsx", "scripts/seed-e2e-followup-agent.ts"], { stdio: "inherit" });
       creds = loadCreds();
     }
-    // O seed cria a credential SEM `validated_at` e a sessão em 'STARTING'; o
-    // publish do agente EXIGE os dois. Explícito aqui em vez de herdado do run
-    // de outra spec — num ambiente fresco isso daria 422 acusando o gate.
     execFileSync("npx", ["tsx", "scripts/e2e-followup-journey-helpers.ts", "prepare-agent-fixtures"], {
       stdio: "inherit",
     });
@@ -193,9 +149,6 @@ test.describe("gatilho de caso aberto", () => {
       await painel.getByRole("combobox").first().click();
       await page.getByRole("option", { name: "Agent asked for help", exact: true }).click({ timeout: ESPERA });
 
-      // A tela tem que EXPLICAR o que o gatilho faz, e avisar do risco de duas
-      // vozes. Se algum dia essa orientação sumir, é esta linha que reprova —
-      // o aviso é a defesa principal contra o agente e o fluxo falarem juntos.
       await expect(painel.getByText(/Comece o fluxo por uma espera/i)).toBeVisible({ timeout: ESPERA });
 
       await page.screenshot({ path: path.join(ARTIFACTS_DIR, "caso-01-gatilho-armado.png"), fullPage: true });
@@ -264,13 +217,6 @@ test.describe("gatilho de caso aberto", () => {
       await expect(linha).toHaveCount(1, { timeout: ESPERA });
       await page.screenshot({ path: path.join(ARTIFACTS_DIR, "caso-03-fila-com-o-followup.png"), fullPage: true });
 
-      // ---- 6. O LAÇO FECHA: resolver o caso cancela o follow-up ----
-      //
-      // ⚠️ A LINHA NÃO SOME DA FILA, E ISSO É O CERTO. A primeira versão desta
-      // spec cobrava desaparecimento e reprovou — mas o mecanismo estava certo e
-      // a asserção errada: a fila mostra TODOS os status com um selo, porque
-      // linha que evapora não deixa o operador saber o que houve. O que muda é
-      // o ESTADO, e é ele que esta spec cobra.
       helper("fechar-caso", caso.caseId);
       await expect
         .poll(
@@ -295,11 +241,6 @@ test.describe("gatilho de caso aberto", () => {
 
       await page.reload();
       await page.getByRole("tab", { name: "Queue" }).click();
-      // ⚠️ BUSCAR, E NÃO CONFIAR NA PRIMEIRA PÁGINA. Cancelar zera o
-      // `next_eval_at`, e a linha afunda na ordenação da fila — numa conta com
-      // dezenas de follow-ups ela sai da primeira página. Medido: a asserção sem
-      // busca reprovou com 0 linhas num banco com 52 enrollments, sendo que a
-      // API devolvia a linha corretamente. É também o que o operador faria.
       await page.getByLabel("Search contact").fill(cenario.contactName);
       const linhaCancelada = page.getByTestId("queue-row").filter({ hasText: cenario.contactName });
       await expect(linhaCancelada).toHaveCount(1, { timeout: ESPERA });

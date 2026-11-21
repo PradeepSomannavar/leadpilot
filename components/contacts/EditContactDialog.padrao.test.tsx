@@ -1,12 +1,3 @@
-/**
- * O ÚLTIMO PORTÃO DO FORMULÁRIO (#2730) — o submit não manda valor torto.
- *
- * O `CustomFieldsEditor` já avisa conforme se digita; este arquivo mede o que
- * acontece quando mesmo assim o botão "Salvar" é apertado: a MESMA régua do
- * servidor roda no `onSubmit`, a mensagem que aparece é a DO CAMPO
- * (`mensagem_padrao`) e o payload NÃO sai — o `mutateAsync` do PATCH não é
- * chamado. E o outro lado: valor dentro do padrão grava como sempre.
- */
 import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -21,17 +12,9 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => useUpdate }));
-/* O escritor da cor também é react-query (`useQueryClient`) e este fixture monta
-   o diálogo sem provider nenhum — então ele é dublado aqui, como o
-   `useUpdateContact` acima. O `useActiveOrg` sem `role` já deixa a paleta fora
-   do campo, que é o que estes casos medem. */
 vi.mock("@/hooks/tags/useDefinirCorDaEtiqueta", () => ({
   useDefinirCorDaEtiqueta: () => ({ definirCor: vi.fn(async () => true) }),
 }));
-/* A leitura de sugestões de etiqueta também é react-query, e passou a acontecer
-   DENTRO do diálogo com a #3144 (a ficha pergunta ao vocabulário curado o que o
-   texto digitado casaria). Dublada pelo mesmo motivo da cor acima: este fixture
-   monta o diálogo sem provider, e aqui o assunto é o padrão dos campos. */
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
   useContactTagVocabulary: () => ({ data: [], isError: false }),
 }));
@@ -138,14 +121,6 @@ describe("o submit recusa o valor fora do padrão", () => {
     expect(avisos).toContain("Invalid pattern configured for this field:");
   });
 });
-
-// ─── O CR do #2814: o portão julga o que MUDOU, não o mapa que veio ────────
-//
-// O `CustomFieldsEditor` devolve o `custom_fields` INTEIRO a cada tecla: o
-// campo escondido por `mostrar_quando` viaja no objeto com o valor que já
-// estava gravado. Julgando o mapa inteiro, trocar SÓ O NOME devolvia o erro de
-// `idades` e o `mutateAsync` nem era chamado — o defeito que o mantenedor
-// mediu (`VISIVEL_NA_TELA=false`, `MUTATE_CALLS=0`).
 
 /** `idades` só aparece quando `tem_criancas = "sim"` (issue #2728). */
 const IDADES_ESCONDIDO = {

@@ -9,9 +9,6 @@ import { createClient } from "@/lib/supabase/server";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-// O clone e o `movido_para` são gravados pelo cliente de SERVIÇO (migration
-// 9389): ele fala com o MESMO banco falso, para os testes lerem o que as duas
-// escritas deixaram. `db` é lido na chamada, não na fábrica do mock.
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     rpc: async () => ({ error: null }),
@@ -60,10 +57,6 @@ const S2_LOST = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 type Row = Record<string, unknown>;
 
-/**
- * Fake mínimo do client Supabase: só o que os caminhos exercitados usam —
- * select/eq/order/limit + maybeSingle/single, insert e update com filtros.
- */
 function fakeDb(seed: Record<string, Row[]>) {
   const tables = seed;
 
@@ -355,10 +348,6 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(origem.status).toBe("lost");
     expect(origem.stage_id).toBe(S1_LOST);
     expect(origem.pipeline_id).toBe(P1);
-    // O motivo é o da TRANSFERÊNCIA, não `other`: trocar de funil não é perda
-    // comercial, e `other` fazia a origem contar como perdida nos painéis.
-    // `moved_to_another_pipeline` é canônico no trigger (migration 0266) e as
-    // duas métricas o excluem — é o motivo que a decisão da #992 pediu.
     expect(origem.lost_reason).toBe("moved_to_another_pipeline");
     expect((origem.source_metadata as Row).movido_para).toMatchObject({
       lead_id: clone.id,
@@ -368,10 +357,6 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect((origem.source_metadata as Row).canal).toBe("whatsapp");
   });
 
-  /**
-   * Sessão = o banco falso com um espião nas escritas de `crm_leads`. `recusaInsert`
-   * faz o INSERT responder como a policy `crm_leads_insert` responde quando recusa.
-   */
   function sessaoEspiada(recusaInsert = false) {
     const sessao = db.client as unknown as {
       from: (t: string) => Record<string, (linha: Row) => unknown>;
@@ -470,11 +455,6 @@ describe("POST /api/v1/leads/[id]/clone", () => {
   });
 
   it("cada lado conta a troca na LINHA DO TEMPO — e a origem não diz 'Perdido — other'", async () => {
-    // `source_metadata` guarda os ponteiros, mas nenhuma tela o lê: a linha do
-    // tempo do dossiê vem de `crm_lead_activities`. Sem estas duas linhas, o
-    // negócio novo aparecia no funil de destino sem história nenhuma, e a origem
-    // dizia "Demanda encerrada — Perdido — other" para um negócio que não se
-    // perdeu: quem abrisse o card leria uma perda que não aconteceu.
     const { POST } = await import("./route");
 
     const response = await POST(cloneRequest({ pipeline_id: P2 }), params);
@@ -513,9 +493,6 @@ describe("POST /api/v1/leads/[id]/clone", () => {
   });
 
   it("motivo fora do vocabulário do funil: 422 e NENHUMA escrita", async () => {
-    // A recusa vinha do trigger, no encerramento da ORIGEM — que roda DEPOIS de o
-    // clone já existir. O operador recebia 500 com o negócio duplicado no destino
-    // e a origem ainda aberta; a pergunta agora é feita antes da primeira escrita.
     const antes = (db.tables.crm_leads ?? []).length;
     const { POST } = await import("./route");
 
@@ -634,10 +611,6 @@ describe("POST /api/v1/leads/[id]/clone", () => {
   });
 
   it("recusa ANTES de criar o clone quando o funil de origem não tem etapa de perda", async () => {
-    // A recusa de `encerraDemanda` (422 `pipeline_no_lost_stage`) acontecia
-    // DEPOIS da criação: o operador lia "nada mudou" com o negócio já duplicado
-    // no destino. A pergunta passa a ser feita antes, e o que se prova aqui é o
-    // ESTADO — nenhum clone no banco —, não só o código do erro.
     db = fakeDb({
       ...seed(),
       crm_stages: (seed().crm_stages ?? []).filter((row) => row.id !== S1_LOST),
@@ -655,12 +628,6 @@ describe("POST /api/v1/leads/[id]/clone", () => {
   });
 
   it("o clone leva os campos personalizados INTEIROS, inclusive os que o destino não declara", async () => {
-    // `custom_fields` não é só o que a tela do funil mostra: a automação entrega
-    // o jsonb cru à IA (lib/automation/dados-do-formulario.ts) e ao webhook de
-    // saída (lib/automation/actions/call-webhook.ts). O formulário que caiu num
-    // campo nunca declarado é o caso COMUM — e o funil de destino sem campo
-    // declarado nenhum é o caso comum também. Filtrar pelo destino apagava do
-    // negócio novo tudo o que o assistente sabia do cliente.
     const base = seed();
     const origem = (base.crm_leads ?? [])[0];
     if (!origem) throw new Error("o teste espera um crm_leads semeado neste ponto");
@@ -686,9 +653,6 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     });
   });
   it("a etapa de destino do clone passa pela régua de campos exigidos", async () => {
-    // O clone NASCE numa etapa do funil de destino, e entrar nela é o mesmo
-    // gatilho do arrasto. Sem a pergunta, a troca de funil aterrissava numa
-    // etapa exigente com o campo em branco — e o negócio já estava lá.
     const base = seed();
     db = fakeDb({
       ...base,
@@ -730,11 +694,6 @@ describe("POST /api/v1/leads/[id]/clone", () => {
   });
 
   it("o campo de ARQUIVO exigido no destino não trava o clone (#2829)", async () => {
-    // O clone CRIA o negócio no destino, e o anexo mora em
-    // `crm_lead_attachments.lead_id` — só pode ser enviado DEPOIS que o negócio
-    // existe. Cobrar o arquivo na pré-checagem recusava a troca de funil para
-    // sempre (422 sem caminho de saída), e a #3433 já tinha fixado a regra: a
-    // criação não cobra documento, a primeira entrada é que cobra.
     const base = seed();
     db = fakeDb({
       ...base,
@@ -769,9 +728,6 @@ describe("POST /api/v1/leads/[id]/clone", () => {
   });
 
   it("o clone passa quando o campo exigido já vem preenchido da origem", async () => {
-    // O mesmo funil exigente, e o mesmo destino: o que muda é o VALOR. O
-    // controle negativo fica vazio sem ele — sem este caso, um gate que
-    // recusasse TODA troca de funil passaria no teste de cima.
     const base = seed();
     const origem = (base.crm_leads ?? [])[0];
     if (!origem) throw new Error("o teste espera um crm_leads semeado neste ponto");

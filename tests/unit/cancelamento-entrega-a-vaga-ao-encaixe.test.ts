@@ -1,23 +1,3 @@
-/**
- * O ENCAIXE ESTÁ LIGADO — não só escrito.
- *
- * Os testes de decisão provam a régua e os de porta provam a linha gravada. Falta
- * a metade que nenhum deles vê: o produto CHAMAR o encaixe nos dois momentos em
- * que ele existe.
- *
- * - Quando um compromisso é desmarcado (`cancelarAgendamentoHandler`), a vaga
- *   tem de ser oferecida na hora. Sem a chamada, tudo o que este PR traz é
- *   código morto e o horário continua indo para o lixo.
- * - Quando a vaga segurada é CONFIRMADA (`alterarAgendamentoHandler`), a
- *   inscrição tem de sair da fila — senão a pessoa segue "esperando" um horário
- *   que já é dela.
- * - Quando a rodada de cron passa (`agenda-expira-pendentes`), a oferta vencida
- *   tem de soltar o horário — a mesma lei do pedido que ninguém confirmou.
- *
- * É invariante de FONTE, como `playbook-cita-a-ferramenta.test.ts`: o que se
- * protege aqui é o fio, e o fio só se perde em refatoração de arquivo — o tipo
- * não acusa uma chamada apagada, e o teste de unidade do módulo continua verde.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -57,9 +37,6 @@ describe("o cancelamento entrega a vaga", () => {
   });
 
   it("o encaixe não derruba a resposta do cancelamento", () => {
-    // O módulo já não lança; o `await` (em vez de `void`) é o que garante que a
-    // rota só responde depois de a oferta existir. Se virar `void`, o teste
-    // abaixo continua verde mas o de cima não — por isso a asserção explícita.
     const corpo = corpoDaFuncao(handler, "export async function cancelarAgendamentoHandler");
     expect(corpo).toMatch(/await aposVagaLiberada\(/);
   });

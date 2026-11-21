@@ -1,12 +1,3 @@
-/**
- * Receitas prontas — tela de instâncias de receita de banco externo.
- * Prova contra os 5 defeitos de produto:
- *   1. Adicionar aparece na lista (não só em rascunho).
- *   2. Salvar envia a LISTA INTEIRA (existentes + nova), não apaga as outras.
- *   3. Adicionar ESCOLHE a receita (não cria sempre a primeira da lista).
- *   4. Pré-visualização envia parâmetros de busca, nunca o objeto fixos.
- *   5. Labels ligados aos inputs (htmlFor/id) — getByLabelText acha o campo.
- */
 import type { z } from "zod";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, fireEvent } from "@testing-library/react";

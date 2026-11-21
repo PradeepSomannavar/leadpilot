@@ -42,18 +42,12 @@ function banco(opcoes: {
   cifraIndisponivel?: boolean;
 } = {}) {
   const tentativas: Record<string, unknown>[] = [];
-  // `encrypt_cpf` (migration 0597) devolve o ciphertext; sem ele,
-  // `camposCpfParaGravar` grava a linha SEM CPF. `cifraIndisponivel` encena o
-  // banco em que a RPC ainda não existe ou a chave não foi semeada (#2522).
   const rpc = vi.fn(async (nome: string) => {
     if (nome !== "encrypt_cpf") return { error: null };
     if (opcoes.cifraIndisponivel) return { error: { message: "encrypt_cpf RPC unavailable" } };
     return { data: new Uint8Array([1, 2, 3]), error: null };
   });
   const from = vi.fn((tabela: string) => {
-    // A régua do documento vem do PAÍS da organização (issue #1033): a rota lê a
-    // organização UMA vez, na entrada. O dublê libera só essa leitura e segue
-    // fechando a porta para qualquer outra tabela.
     if (tabela === "organizations") {
       return {
         select: vi.fn().mockReturnThis(),
@@ -290,12 +284,6 @@ describe("POST /api/v1/contacts/import — identificadores depois da mesclagem",
 });
 
 describe("POST /api/v1/contacts/import — a planilha segue o PAÍS da organização (issue #1033)", () => {
-  /**
-   * País sintético, e não um país de verdade: a issue #1033 proíbe publicar
-   * citação de lei não revisada, e o registro é mutável justamente para o teste
-   * provar o mecanismo sem publicar nada. Nada aqui é oferecido ao operador
-   * (`paisesOferecidos` exige `revisada`), que é o ponto.
-   */
   const PERFIL_DO_XISTAO: PerfilDoPais = {
     codigo: "XI",
     nome: "Xistão",
@@ -349,9 +337,6 @@ describe("POST /api/v1/contacts/import — a planilha segue o PAÍS da organiza�
 
     expect(status).toBe(200);
     expect(corpo.data).toEqual({ total_linhas: 1, imported: 1, skipped_duplicates: 0, errors: [] });
-    // O documento não é gravado em claro: o que prova o valor (e a normalização
-    // do país) é o hash — `hashCpf("123456789XI000")`, com o valor já em
-    // maiúsculas e sem o que não é dígito nem letra.
     expect(db.tentativas[0]).toMatchObject({ cpf_hash: hashCpf("123456789XI000") });
     expect(db.rpc).toHaveBeenCalledWith("emit_event", expect.objectContaining({
       p_payload: expect.objectContaining({ has_cpf: true }),
@@ -425,24 +410,6 @@ describe("POST /api/v1/contacts/import — o CPF grava os DOIS campos ou nenhum 
   });
 });
 
-/**
- * #3718 — CRIAR CONTATO ABRE CONVERSA? ESTA PORTA NÃO, E ISSO É REGRA.
- *
- * A criação unitária (`POST /api/v1/contacts`) abre a conversa do contato novo.
- * A importação em lote não abre — a decisão é uma só e mora em
- * `lib/contacts/conversa-ao-criar.ts`, consultada aqui com a porta
- * `importacao_csv`. O que se mede: a consulta acontece e responde ANTES de
- * qualquer leitura, então a planilha cheia custa ZERO por este caminho. Se
- * alguém "consertar" a importação abrindo conversa para todos, este teste cai —
- * e cai junto o `expect(tabela).toBe("contacts")` do banco falso, que não
- * conhece `channel_sessions` de propósito.
- *
- * O preço que a regra evita, para ficar registrado no teste que o protege: até
- * 500 linhas por arquivo (`CSV_MAX_DATA_ROWS`), cada uma custaria 1–2 SELECT em
- * `channel_sessions` + RPC `fn_service_begin` (lock, leituras e INSERT em
- * `conversations`) — ~2.500 statements e 500 conversas `open` na caixa de
- * entrada.
- */
 describe("POST /api/v1/contacts/import — não abre conversa para o lote (#3718)", () => {
   it("contato importado com telefone: nenhuma leitura de sessão e nenhuma abertura de conversa", async () => {
     const db = banco();

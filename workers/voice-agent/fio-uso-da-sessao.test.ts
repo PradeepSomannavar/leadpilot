@@ -1,9 +1,3 @@
-/**
- * O FIO: a ponte de voz soma o `usage` de cada `response.done` da OpenAI
- * Realtime e guarda o handshake recusado — é o que `finalizeAudioSocketCall`
- * (index.ts) grava em `llm_calls`. Função pura testada sozinha não prova que a
- * ponte a chama.
- */
 import { EventEmitter } from "node:events";
 
 import { afterEach, describe, expect, it, vi } from "vitest";

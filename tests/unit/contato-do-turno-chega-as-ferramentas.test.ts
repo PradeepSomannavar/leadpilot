@@ -1,29 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O contato do turno (`contatoDoTurno`) tem de chegar às ferramentas nos DOIS
- * montadores do agente: o do motor (`buildMcpTurnTools`) e o do runtime antigo
- * (`runAgent`). É por ele que as leituras do turno ficam no cliente da conversa
- * — a consulta ao banco externo inclusive (`crm_query_external_data` só aplica o
- * filtro da coluna do cliente quando ele está presente). Os testes do handler
- * passam o contexto na mão e ficam verdes mesmo que um montador pare de
- * repassá-lo; este arquivo amarra o repasse.
- *
- * Daqui até o handler o caminho é `pickToolsFromMcp` (`lib/ai/runtime/tools.ts`),
- * vigiado por `leitura-do-turno-escopo*.test.ts`.
- */
-
 const pickToolsFromMcp = vi.fn((_input: Record<string, unknown>): Record<string, unknown> => {
   throw new Error("parou_na_montagem");
 });
 
-/**
- * Grava os argumentos da carga do servidor MCP externo (#2147, item 8): a
- * ESCOLHA (b) é que o CONTATO chegue aqui — turno com conversa, sem a opção
- * `mcp_externo_no_atendimento` do agente, não carrega servidor remoto nenhum,
- * e repassar o contato (e a opção, só quando ligada) é a única forma de isso
- * valer para os DOIS montadores (Conversador e Operador).
- */
 const carregarServidorMcpExternoDoTurno = vi.fn(async (..._argumentos: unknown[]) => null);
 
 vi.mock("@/lib/ai/runtime/tools", () => ({ pickToolsFromMcp }));
@@ -42,13 +22,6 @@ vi.mock("@/lib/ai/credentials", () => ({
   CredentialUnavailableError: class extends Error {},
   loadCredential: vi.fn(async () => ({ apiKey: "chave", baseUrl: null })),
 }));
-/**
- * O montador do motor carrega o servidor MCP externo LÁ DENTRO (o próprio dele
- * é quem lê `organizations.settings`), e este teste passa `{}` como supabase de
- * propósito: sem o mock, `carregarServidorMcpExternoDoTurno` estoura
- * `supabase.from is not a function` antes de qualquer asserção sobre o contato.
- * Devolver `null` mantém o recado da função: sem registro, não há chave nova.
- */
 vi.mock("@/lib/mcp/servidor-externo/carregar", () => ({ carregarServidorMcpExternoDoTurno }));
 const finalizeRun = vi.fn(async (_args: Record<string, unknown>) => {});
 vi.mock("@/lib/ai/runtime/finalize", () => ({ finalizeRun, sendFinalResponse: vi.fn() }));
@@ -90,11 +63,6 @@ function opcoesDaCarga() {
   return carregarServidorMcpExternoDoTurno.mock.calls.at(-1)![3] as Record<string, unknown> | undefined;
 }
 
-/**
- * O 3º argumento: o `tool_ids` do agente. É por ele que a carga decide se abre
- * rede (item 7) — um montador que deixasse de repassá-lo descobriria o servidor
- * de todo agente, com ou sem escolha remota.
- */
 function toolIdsDaCarga() {
   expect(carregarServidorMcpExternoDoTurno, "o servidor externo nem foi consultado").toHaveBeenCalled();
   return carregarServidorMcpExternoDoTurno.mock.calls.at(-1)![2];

@@ -3,15 +3,6 @@ import pg from "pg";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * O ADAPTADOR NEGA `is` — `.not(col, "is", null)`, medido antes de medir.
- *
- * Nasceu pela cascata de LGPD (0497): `completarRedacaoDoContato` só apaga a
- * transcrição da mensagem que AINDA a tem. Um `not(is)` que não filtrasse
- * traria (e reescreveria) a tabela inteira, e a idempotência da varredura
- * seria de mentira. Arquivo próprio porque `pg-como-supabase.test.ts` está sob
- * o congelamento de `tests/invariants/**`; a régua é a mesma de lá.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

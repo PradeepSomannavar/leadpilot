@@ -8,25 +8,6 @@ import { conferirDemanda } from "@/lib/tarefas/demanda";
 import { aplicarPlanoDeTarefas } from "@/lib/tarefas/plano";
 import { conferirResponsavel } from "@/lib/tarefas/responsavel";
 
-/**
- * F1 do #3715 — `lib/tarefas` FALANDO SQL DIRETO, contra Postgres de verdade.
- *
- * O que este arquivo prova, e por que ele não podia ser unitário:
- *
- *   1. as funções migradas gravam e leem o que prometem (tarefa, atividade,
- *      marca de plano, demanda encerrada, régua de responsável);
- *   2. a ORDEM e o PRAZO RELATIVO do plano continuam os mesmos, e reaplicar não
- *      duplica — a idempotência depende de ler a marca gravada em jsonb, coisa
- *      que banco falso nenhum prova;
- *   3. **ISOLAMENTO ENTRE ORGANIZAÇÕES**: com o filtro agora escrito à mão (o
- *      pool não passa por RLS), a organização A não LÊ nem ESCREVE tarefa,
- *      negócio ou demanda da B. É o critério de saída do plano (#3715 §3.3) e
- *      a única razão pela qual esta suíte existe separada da unitária.
- *
- * `audit` e o push são mockados de propósito: eles são efeitos EXTERNOS ao
- * caminho sob teste (fila de eventos e web push), e batê-los de verdade faria
- * o teste medir a rede em vez do SQL.
- */
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/notifications/web_push", () => ({
   enviarPushAoUsuario: vi.fn(async () => undefined),
@@ -468,14 +449,6 @@ describe("conferirResponsavel — a régua da equipe, sobre SQL", () => {
   });
 });
 
-/**
- * ═══ O CRITÉRIO DE SAÍDA DA FASE (#3715 §3.3) ═══
- *
- * Com o PostgREST, quem segurava o tenant era a RLS + o `.eq("organization_id")`.
- * Com SQL direto no pool (que NÃO passa por RLS), o filtro é só o que está
- * escrito — e é por isso que a prova abaixo existe: a query errada tem de
- * devolver ZERO linhas, e a escrita com id alheio tem de ser recusada.
- */
 describe("isolamento entre organizações com a query nova", () => {
   it("⭐ a organização A não LÊ a tarefa da B (nem a do próprio negócio da B)", async () => {
     const criadaNaB = await criarTarefaInterna(db, {
@@ -540,11 +513,6 @@ describe("isolamento entre organizações com a query nova", () => {
   });
 
   it("registrar atividade com negócio de outra organização não é alcançável pela régua da tarefa", async () => {
-    // `registraAtividadeDaTarefa` não confere tenant sozinha — ela grava o que
-    // recebe, como antes. O que a torna segura é o chamador: as duas portas
-    // (tela e automática) só chegam aqui com uma tarefa que JÁ foi lida com o
-    // filtro de organização. Este caso prende o contrato: o negócio da B, com
-    // a organização da A, não aparece na leitura da A.
     const leadDaB = await db.queryOne<{ id: string }>(
       `select id from crm_leads where id = $1 and organization_id = $2`,
       [LEAD_B, ORG_A],

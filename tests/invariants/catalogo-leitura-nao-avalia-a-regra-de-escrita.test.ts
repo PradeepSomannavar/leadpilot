@@ -1,25 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * A LEITURA DO CATÁLOGO NÃO PAGA A REGRA DE ESCRITA (migration 0553).
- *
- * `catalog_products_write` era `for all`, e `for all` vale também para SELECT:
- * o Postgres junta as permissivas por OR, e o plano avaliava
- * `fn_role_at_least(organization_id, 'manager')` — `security definer`, que não
- * se expande na consulta — em CADA linha da organização, antes do filtro da
- * busca. Medido em pg15 com 579 produtos, como `authenticated`: 1.204 ms a
- * contagem, ~2 ms por produto. A tela de Produtos estourava o
- * `statement_timeout` de 8 s e mostrava "Algo deu errado" — foi o e2e do #2138
- * (`catalogo-busca-no-catalogo-inteiro.spec.ts`, @valterhjr) que pegou.
- *
- * A prova é o PLANO da leitura, como `authenticated`: tempo é ruído de máquina,
- * o plano não. Com o `for all` de volta, o filtro cita a função e o caso reprova
- * (sabotado antes do commit: 2 vermelhos, os dois primeiros casos).
- *
- * Conectar como `postgres` mediria NADA (rolbypassrls = t).
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(

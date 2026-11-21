@@ -1,36 +1,3 @@
-/**
- * #3876 (fatia 1) — a senha provisória é do VÍNCULO, nasce falsa e não se
- * desarma pela mão de quem precisa trocá-la.
- *
- * Roda contra Postgres real porque as três afirmações são de banco, não de
- * código:
- *
- *   1. `user_organizations.senha_provisoria` existe, é `boolean not null` e o
- *      default é `false`. É esse default que preserva TODO o passado — inclusive
- *      cada vínculo criado por convite, que é o fluxo que continua valendo. Se
- *      alguém trocasse o default para `true`, a base inteira acordaria trancada
- *      na tela de troca de senha, e nenhum teste de componente pegaria isso.
- *
- *   2. Vínculo inserido sem a coluna (o INSERT do convite e o de toda rotina
- *      antiga) nasce `false`: o convidado não deve nada.
- *
- *   3. **O gate não se desarma por baixo.** O `authenticated` com a identidade
- *      da pessoa NÃO consegue escrever `senha_provisoria = false` no próprio
- *      vínculo: a policy `user_orgs_update` exige admin na organização. Sem
- *      isso, bastaria um PATCH no PostgREST com o token da sessão para destravar
- *      `/api/v1` inteiro.
- *
- *   4. **Nem o admin da organização escreve a marca** (migration 9381). A policy
- *      deixa o admin reescrever o vínculo, e a obrigação vale para a PESSOA:
- *      sem o gatilho `trg_senha_provisoria_so_pelo_servidor`, o admin de uma
- *      empresa forçaria a troca de senha de quem também está em outra empresa,
- *      ou desligaria a marca de quem ele criou. Quem liga a marca é a rota de
- *      criação e quem desliga é a troca de senha — os dois com service role,
- *      que é o controle positivo abaixo.
- *
- * O controle do admin editando OUTRA coluna prova que o gatilho recusa só a
- * marca, não o vínculo inteiro.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_AGENT_B, GOV_ADMIN, GOV_ORG, seedGov, sql, writeCountAs } from "./gov-helpers";

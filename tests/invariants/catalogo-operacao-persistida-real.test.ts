@@ -1,7 +1,3 @@
-/** Produtor/claim/handler/BeforeSend reais, PG real e receptor HTTP WAHA local.
- * Reusa a ponte PG do harness: não afirma testar HTTP PostgREST nem browser.
- * O replay acontece em PROCESSO NOVO, sem receber a operação por argumento.
- */
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
@@ -57,15 +53,6 @@ async function fixture(){
 type Fixture=Awaited<ReturnType<typeof fixture>>;
 function input(f:Fixture){return{organizationId:f.org,contactId:f.contact,jobId:f.job.id,claim:claimOfJob(f.job)!,agentOperation:f.operation,sendsAlreadyCounted:0,maxSendsPerTurn:10,orderedProductCodes:["A","B"]};}
 async function persisted(f:Fixture){return(await pool.query<JobRow>("select *,locked_at::text claim_acquired_at from job_queue where organization_id=$1 and id=$2",[f.org,f.job.id])).rows[0]!;}
-// O UPDATE cru roda como SERVIDOR (service_role), e não mais como a sessão de
-// quem usa o sistema: desde a migration 9243 (#4240) o gatilho
-// `trg_contacts_fusao_e_anonimizacao_so_pelo_servidor` recusa com 42501 a
-// sessão que tenta virar `is_anonymized`, antes de a barreira de concorrência
-// ser consultada. O que estes casos medem é a barreira (40001
-// `contact_redaction_busy`, a espera no mutex e o snapshot limpo), e ela vale
-// para o servidor também — mesma troca que
-// `fila-snapshot-e-lgpd-concorrencia.test.ts` recebeu no #4240 (doc 298, item 1).
-// A recusa da sessão tem caso próprio naquele arquivo.
 async function directAnonymize(client:pg.PoolClient,f:Fixture){
   await client.query("begin;set local role service_role;set local statement_timeout='5s'");
   await client.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({role:"service_role"})]);
@@ -173,9 +160,6 @@ describe("estado original de catálogo no banco real",()=>{
 });
 
 describe("pausar e despausar no meio da sequência",()=>{
-  // Despausar soma 1 a operation_revision (trg_reply_agent_revision). A retomada
-  // aceita a revisão nova SÓ quando nada além de paused_at mudou e a capacidade
-  // segue ligada; qualquer outra mudança de operação continua invalidando.
   async function pausadoNoMeio(f:Fixture,apresentacaoLigada=true){
     if(apresentacaoLigada)await pool.query("update organizations set settings=coalesce(settings,'{}'::jsonb)||'{\"catalogo\":{\"apresentacao\":true}}'::jsonb where id=$1",[f.org]);
     await resolveAndSnapshotCatalogPresentation(pool,input(f));
@@ -217,10 +201,6 @@ describe("pausar e despausar no meio da sequência",()=>{
 });
 
 describe("três clientes seguidos pedem o mesmo produto",()=>{
-  // Mesmo número, mesmo texto fixo: o gate de spinning (repetitionThreshold 2
-  // em SPINNING_DEFAULTS) veta a 3ª cópia. O gate segue armado; o que muda é a
-  // disposição: terminal na hora, snapshot limpo, job vivo para o modelo
-  // responder, em vez de 5 tentativas até job_dead sem nada sair.
   async function outroCliente(f:Fixture,telefone:string):Promise<Fixture>{
     const contact=randomUUID();
     await pool.query("insert into contacts(id,organization_id,name,display_name,phone_number,source) values($1,$2,'Titular sintético','Titular sintético',$3,'whatsapp')",[contact,f.org,telefone]);

@@ -19,31 +19,6 @@ import {
 
 import { nomeiaProvider } from "../../scripts/lint-channels.pattern";
 
-/**
- * O MODELO NEUTRO DE FORNECEDOR PARA REDES SOCIAIS (issue #1320).
- *
- * O que este arquivo prova, e por que cada parte existe:
- *
- *   1. **O Instagram é declarado PELO MODELO** — não por uma constante de
- *      fornecedor. É a condição de o #965 voltar.
- *   2. **A conexão direta não existe, e o modelo DIZ isso** — a lacuna vira
- *      expressão (`portaDisponivel`), não comentário.
- *   3. **Uma conexão sem credencial falha dizendo o que falta** — e nunca finge
- *      sucesso, nem antes (`isConfigured`) nem depois (`send`).
- *   4. **CONTROLE: os canais que já existiam continuam declarados e verdes** —
- *      o modelo entra sem tirar nada do ar.
- *
- * O que ele NÃO prova: que a conexão direta com o Instagram funcione. Ela não
- * existe — é o recorte declarado do PR, e a prova de que não existe está em (2).
- */
-
-/**
- * O erro que o envio lançou — e, se ele NÃO lançou, um erro que reprova o teste.
- *
- * Existe porque "não lançou" é justamente o defeito que se procura: um helper
- * que devolvesse `undefined` no caminho feliz esconderia a asserção seguinte
- * (`erro.message`) e o teste passaria a medir nada.
- */
 async function recusaDe(promessa: Promise<unknown>): Promise<Error> {
   try {
     await promessa;
@@ -132,9 +107,6 @@ describe("CONTROLE: os canais que já existiam continuam declarados", () => {
   });
 
   it("o vocabulário de canal da conversa não mudou", () => {
-    // `telegram` entrou pelo #3440 (o bot do @BotFather é canal de conversa,
-    // diferente do Telegram do catálogo social, que segue `inbox: false`): é a
-    // mudança que o PR faz de propósito, e a fotografia acompanha.
     expect([...CANAIS_DE_CONVERSA]).toEqual(["whatsapp", "telegram", "instagram", "facebook"]);
   });
 
@@ -188,9 +160,6 @@ describe("o adapter de uma porta sem credencial falha dizendo o que falta", () =
     await expect(adapter.send(ENVELOPE)).rejects.toThrow(
       "Instagram: the account's credential (access token) is missing to send through partner connection. Reconnect the account in Social networks.",
     );
-    // A prova de que não finge sucesso: o transporte não foi chamado uma vez
-    // sequer. `{externalId: null}` seria o outro jeito de mentir — "não tentei"
-    // gravado igual a "tentei e não voltou id".
     expect(enviados).toHaveLength(0);
   });
 
@@ -230,12 +199,6 @@ describe("o adapter de uma porta sem credencial falha dizendo o que falta", () =
     expect(adapter.codes.notConfigured).toBe("porta_sem_credencial");
   });
 
-  /**
-   * `isConfigured() === false` faz `app/api/v1/messages/_handler.ts` deixar a
-   * mensagem em `queued` e NUNCA chamar `send` — o defeito que `adapters/zernio.ts`
-   * documenta. Este teste existe para que ninguém "conserte" a honestidade do
-   * adapter reintroduzindo a fila eterna.
-   */
   it("`isConfigured` responde `true` mesmo sem credencial: quem desiste é o send", async () => {
     const adapter = adaptadorDaPorta({
       plataforma: "instagram",

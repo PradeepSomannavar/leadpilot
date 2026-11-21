@@ -1,27 +1,3 @@
-/**
- * O WIZARD TEM PORTA DE SAÍDA — para quem tem outra organização, e só.
- *
- * ─── O defeito que esta cerca fecha ──────────────────────────────────────
- *
- * `app/app/layout.tsx` manda para `/onboarding` toda organização ativa sem
- * `onboarded_at`, e o layout de `/app` sai da árvore junto com o
- * `TenantSwitcher`. Quem trocou de organização pelo seletor do topo caía num
- * wizard de seis passos com três controles na tela — "Termos de Uso",
- * "Política de Privacidade" e um "Continuar" desabilitado — e nenhuma saída.
- * Medido no snapshot de uma falha do CI, não deduzido.
- *
- * ─── O que este arquivo prova, e o que fica para a spec em tela ──────────
- *
- * Aqui: as três formas do controle (nenhuma outra organização, uma, várias) e o
- * fato de que ele NAVEGA depois de trocar. A navegação é o detalhe que mais
- * facilmente se perde numa refatoração e falha em silêncio: `setActiveOrg`
- * muda o cookie, então sem a navegação completa a
- * pessoa continua olhando o wizard da organização que acabou de deixar — a tela
- * fica idêntica, e o clique parece não ter feito nada.
- *
- * A jornada inteira (trocar, cair no wizard, voltar) é da
- * `tests/e2e/troca-de-organizacao-tem-volta.spec.ts`, que dirige o browser.
- */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, describe, expect, it, vi, beforeEach } from "vitest";
@@ -54,9 +30,6 @@ beforeEach(() => {
 
 describe("a saída do wizard", () => {
   it("não existe para quem só tem esta organização", () => {
-    // Quem instalou o sistema e está configurando a própria empresa não tem
-    // para onde voltar — oferecer o controle prometeria uma ação vazia, que é
-    // o anti-pattern de controle decorativo desta base.
     render(<OutrasOrganizacoes outras={[]} />);
     expect(screen.queryByTestId("sair-do-onboarding")).toBeNull();
   });
@@ -79,9 +52,6 @@ describe("a saída do wizard", () => {
   });
 
   it("com várias, vira menu — e cada organização é um destino", async () => {
-    // ⚠️ `userEvent` e não `fireEvent.click`: o menu do Radix abre no PONTEIRO,
-    // não no clique sintético. Com `fireEvent` o gatilho fica `data-state=
-    // "closed"` e o caso reprovaria por causa da ferramenta, acusando o produto.
     const user = userEvent.setup();
     render(
       <OutrasOrganizacoes

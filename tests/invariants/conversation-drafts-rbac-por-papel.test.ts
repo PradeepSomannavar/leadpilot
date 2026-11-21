@@ -1,26 +1,3 @@
-/**
- * RASCUNHO SUGERIDO (migration 0419, #1611) — O PAPEL, NÃO SÓ A ORGANIZAÇÃO.
- *
- * O gate `0150` de `rbac-config-ia-canais.test.ts` lê o CATÁLOGO: ele reprova a
- * policy `for all` só-tenancy, mas fica verde com qualquer policy que cite
- * `fn_role_at_least` — inclusive uma que não barra nada. Este arquivo mede o
- * COMPORTAMENTO, como `authenticated` com o JWT de cada papel da organização
- * semeada por `seedGov()`:
- *
- * - `viewer` não lê, não cria e não consome (ele não envia; o texto escrito PARA
- *   o cliente não é dele);
- * - `agent`/`manager`/`admin` leem (controle positivo — senão a caixa de entrada
- *   quebra);
- * - `agent` cria pela sessão, mas não grava `created_by_api_token_id` (a origem
- *   de token é só do service role);
- * - o UPDATE da sessão só CONSOME: não edita o corpo, não consome em nome de
- *   outro, e não consome duas vezes;
- * - DELETE não tem caminho de sessão (quem apaga é o trigger definer da LGPD).
- *
- * A conversa usada é `GOV_CONV_UNASSIGNED`: sem dono, visível ao `agent` no
- * `visibility_mode` padrão (`own_and_unassigned`). Atribuí-la a outra pessoa
- * deixa os controles positivos do `agent` vermelhos por ACERTO.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {

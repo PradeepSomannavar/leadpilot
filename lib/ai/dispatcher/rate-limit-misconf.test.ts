@@ -1,30 +1,3 @@
-/**
- * O TETO POR CONTA NÃO PODE MORRER QUANDO O REDIS RECUSA SÓ ESCRITA.
- *
- * ## Por que este arquivo existe (issue #185)
- *
- * `checkRateLimit` e `peekRateLimit` discordavam sobre ONDE o contador mora. O
- * primeiro cai para a memória quando a **escrita** falha; o segundo só caía se a
- * **leitura** lançasse. Existe um estado real em que o Redis recusa escrita e
- * atende leitura — `MISCONF`, quando a persistência falha (disco cheio, permissão
- * do `/data`, cota estourada). É o caso que @vagnerdearaujo relatou no Docker
- * Desktop do Windows, e não é exclusivo dele: qualquer disco cheio produz o mesmo.
- *
- * Nesse estado o `incr` caía para a memória, o `get` respondia 200 com a chave
- * ausente, e o peek devolvia **0** com o contador real vivo na memória.
- *
- * O que morria era o teto por CONTA de `lib/auth/rate-limit.ts` — o único que
- * barra força bruta distribuída por muitos IPs, e que o comentário de lá declara
- * "NÃO configurável" exatamente por ser o último recurso. Ele parava de barrar
- * **em silêncio**: sem exceção, sem log de erro, sem tela diferente.
- *
- * ## O caso perigoso é o PARCIAL, não o Redis fora
- *
- * Com o Redis totalmente inalcançável as duas trilhas caem juntas para a memória
- * e o teto sobrevive por processo. Por isso o primeiro teste aqui é o do MISCONF,
- * e o segundo é o controle que prova que a suíte distingue os dois estados: um
- * teste que só cobrisse "Redis fora" passaria com o defeito dentro.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Redis que ACEITA leitura e RECUSA escrita — o estado MISCONF. */
@@ -100,9 +73,6 @@ describe("peekRateLimit sob Redis que recusa escrita (MISCONF)", () => {
       await checkRateLimit("auth:login:id:vitima", TETO, 300);
     }
 
-    // Medido contra a pilha real (@upstash/redis -> serverless-redis-http ->
-    // redis:7-alpine com o /data sem permissão), teto 5: MISCONF dava
-    // [false x10] e o Redis saudável, [false x5, true x5].
     expect(bloqueios).toEqual([false, false, false, false, false, true, true, true, true, true]);
   });
 
@@ -117,9 +87,6 @@ describe("peekRateLimit sob Redis que recusa escrita (MISCONF)", () => {
       await checkRateLimit("auth:login:id:controle", TETO, 300);
     }
 
-    // Este caso passava ANTES do conserto. Ele está aqui para que ninguém
-    // credite ao conserto uma proteção que já existia — e para que um futuro
-    // refactor que quebre o caminho "Redis fora" seja pego.
     expect(bloqueios).toEqual([false, false, false, false, false, true, true, true, true, true]);
   });
 });

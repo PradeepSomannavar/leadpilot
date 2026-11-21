@@ -1,29 +1,3 @@
-/**
- * O PRÉ-FILTRO DO COMANDO — a tela pede menos linhas, o resultado não muda.
- *
- * ## O que este teste vigia
- *
- * `comando_da_conversa` é função `stable security definer`
- * (`supabase/baseline.sql:51746-51765`), então o Postgres a avalia LINHA A LINHA
- * antes do `LIMIT`: a lista da Fila e as duas contagens pagam a função em todo o
- * histórico fechado da organização, ainda que a função só devolva `aguardando` ou
- * `automatico` para conversa SEM DONO e com status fora de
- * `('closed','archived','resolved')` (`fn_comando_da_conversa`, baseline:42674-42699).
- *
- * O conserto é pedir isso como filtro ao banco — e o risco do conserto é o óbvio:
- * um filtro a mais no `WHERE` pode MUDAR a resposta. Por isso as duas provas aqui:
- *
- *   1. **equivalência** (caso d): o conjunto que passa por `pré-filtro + função` é
- *      idêntico ao que passa pela função sozinha, numa base que tem conversa
- *      fechada, arquivada, resolvida, com dono e sem dono;
- *   2. **estreiteza** (caso d, segunda metade): o pré-filtro RECUSA toda linha que
- *      a função jamais classificaria como `aguardando`/`automatico` — sem esta
- *      metade, apagar `resolved` da lista continuaria "equivalente" (seria só um
- *      filtro mais frouxo) e ninguém veria o desperdício voltar.
- *
- * E o caso (c) é o que impede o oposto: comando vazio ou fora do conjunto NÃO
- * ganha filtro nenhum — a consulta é byte a byte a de hoje.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -38,13 +12,6 @@ import {
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 import { listConversationsQuerySchema } from "@/lib/schemas";
 
-/**
- * Um builder de mentira que ANOTA cada predicado pedido, na ordem.
- *
- * É a mesma forma que o PostgREST devolve (`.is`, `.not`, `.in`, `.eq` encadeiam
- * sobre a própria consulta), então o que passa por aqui é o que a rota pediria ao
- * banco — sem subir banco.
- */
 class ConsultaFalsa {
   readonly pedidos: string[] = [];
 
@@ -73,14 +40,6 @@ class ConsultaFalsa {
 const SEM_DONO = "is(assigned_to_user_id,null)";
 const NAO_ENCERRADAS = "not(status,in,(closed,archived,resolved))";
 
-/**
- * Os três pontos que pedem `comando_da_conversa` ao banco, e o pedido exato.
- *
- * O gate é textual porque o defeito seria textual também: um dos três ficar sem o
- * pré-filtro (ou recebê-lo com outro comando) é exatamente como a lista e o badge
- * passariam a divergir — a classe que os testes de espelho do inbox vigiam desde
- * a #923.
- */
 function fonte(caminho: string): string {
   return readFileSync(join(__dirname, "..", "..", caminho), "utf8");
 }
@@ -107,11 +66,6 @@ const TRES_PONTOS = [
 
 describe("o pré-filtro do comando", () => {
   it("a lista de status é a MESMA de fn_comando_da_conversa — com `resolved`", () => {
-    // `CONVERSATION_TERMINAL_STATUSES` responde outra pergunta (o que o
-    // `exclude_finished` esconde) e NÃO tem `resolved` (medido em
-    // lib/schemas/messaging.ts). Copiar de lá daria um pré-filtro que deixa
-    // passar conversa resolvida — o desperdício continuaria e a aba Fila
-    // passaria a pagar a função para elas de novo.
     expect(preFiltroDoComando(["aguardando"])?.statusEncerrados).toEqual([
       "closed",
       "archived",
@@ -119,9 +73,6 @@ describe("o pré-filtro do comando", () => {
     ]);
   });
 
-  // `ninguem` (#4012) é o `automatico` rebaixado quando a organização não tem
-  // agente no ar: sem dono e aberta, como os outros dois. O par
-  // `aguardando`+`ninguem` é o que a Fila pede (`comandosDaFila`).
   it.each([
     [["aguardando"]],
     [["automatico"]],
@@ -182,12 +133,6 @@ describe("o pré-filtro do comando", () => {
   });
 });
 
-/**
- * A ROTA DE VERDADE: `listConversationsHandler` com um client de mentira que
- * anota o que ela pede ao banco (mesma técnica de
- * `painel-de-atendimento.test.ts`). É aqui que "o ponto 1 recebe o pré-filtro"
- * deixa de ser casamento de texto e passa a ser o `WHERE` montado pela rota.
- */
 async function chamadasDaLista(comando: "aguardando" | "automatico" | "humano") {
   const chamadas: Array<{ metodo: string; args: unknown[] }> = [];
   const client = {
@@ -244,14 +189,6 @@ describe("(a/b) a lista pede o pré-filtro — e só com o comando certo", () =>
   });
 });
 
-/**
- * O DUBLE DO BANCO: a base fixa e as duas regras rodando sobre ela.
- *
- * `comandoDaConversa` é o espelho TS da função SQL (casado por
- * `tests/invariants/comando-da-conversa-espelha-o-ts.test.ts`), então usá-la aqui
- * é rodar a MESMA pergunta que o Postgres faria — a diferença entre os dois
- * conjuntos é exatamente o que o pré-filtro poderia estragar.
- */
 type LinhaDeConversa = FatosDoComando & { id: string };
 
 const AGORA = new Date("2026-11-06T12:00:00.000Z");
@@ -323,10 +260,6 @@ describe("(d) pré-filtro + função == só a função", () => {
   });
 
   it("o pré-filtro RECUSA exatamente dono-nulo-e-aberto que sobra", () => {
-    // A outra metade da prova: aqui mora o `resolved`. Sem ele nesta lista, a
-    // conversa resolvida e sem dono voltaria a ser avaliada pela função — e é
-    // este `toEqual` que fica vermelho, não a equivalência (que seguiria válida,
-    // porque um filtro mais frouxo devolve o mesmo conjunto).
     const recusadas = BASE.filter((l) => !passaNoPreFiltro(l, ["aguardando"])).map((l) => l.id);
 
     expect(recusadas.sort()).toEqual([

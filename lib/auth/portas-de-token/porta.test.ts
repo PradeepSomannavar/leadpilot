@@ -1,13 +1,4 @@
 // @vitest-environment node
-/**
- * `portaDeToken` — a expressão que deixa uma rota de token passar pelo proxy
- * (Spec 33, fatias R).
- *
- * "Público" em `PUBLIC_PATHS` quer dizer "o proxy não decide": uma porta larga
- * demais torna pública, de carona, a rota irmã que segue só de sessão. Cada
- * regra de `porta.ts` que estreita a expressão tem aqui um caso que a nomeia, e
- * cada regra que RECUSA um modelo tem o caso que mostra a recusa.
- */
 import { describe, expect, it } from "vitest";
 
 import {

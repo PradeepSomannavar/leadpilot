@@ -3,16 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { GOV_CONTACT_1, GOV_ORG, GOV_VIEWER, seedGov, sql } from "./gov-helpers";
 import { motivoDoErro } from "./psql-transporte";
 
-/**
- * 0551 (#2330) — `contact.birthday` é do servidor.
- *
- * Desde a 0551 o aniversário alcança a origem do atendimento e a ação de
- * WhatsApp envia de verdade. Quem o emite é só o cron `contact-birthdays`, pelo
- * admin client (sem `auth.uid()`). `emit_event` tem grant para `authenticated`:
- * sem a reserva, qualquer viewer dispararia o envio para qualquer contato da
- * organização com `emit_event('contact.birthday', ...)`.
- */
-
 function comoViewer(tipo: string): string {
   return `
     begin;

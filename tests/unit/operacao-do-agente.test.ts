@@ -1,23 +1,3 @@
-/**
- * As garantias das operações que o agente de IA passou a alcançar (épico IA 360,
- * W4). Cada teste aqui existe por uma falha CONCRETA que a operação evita.
- *
- * Três famílias, e nenhuma delas é sobre "o CRUD funciona":
- *
- * 1. **Tenancy sob service-role.** As tools recebem o cliente ADMIN, que bypassa
- *    RLS. A rota REST equivalente é protegida de graça pela policy; a tool não é.
- *    O que separa os tenants aqui é o `eq("organization_id", …)` escrito à mão —
- *    e um teste que só exercitasse a rota nunca veria isso faltar.
- *
- * 2. **O que NÃO sai.** O retorno de uma tool entra no contexto de um modelo de
- *    linguagem e pode ser repetido numa conversa com um cliente. Segredo de
- *    entrada automática, URL de destino de regra, e-mail de atendente e o que a
- *    pessoa digitou num formulário não têm o que fazer lá.
- *
- * 3. **Autoria.** Toda escrita de configuração grava QUEM mexeu, e a espécie tem
- *    que seguir o ator de verdade — senão a tela mostra "alterado por você/time"
- *    para uma regra que o assistente ligou, que é pior do que não mostrar nada.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -70,10 +50,6 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-// ---------------------------------------------------------------------------
-// 1. tenancy sob service-role
-// ---------------------------------------------------------------------------
-
 describe("criar entrada automática de contatos — tenancy sob service-role", () => {
   const ENTRADA = {
     name: "Formulário do site",
@@ -91,10 +67,6 @@ describe("criar entrada automática de contatos — tenancy sob service-role", (
   });
 
   it("⭐ funil de OUTRA organização → recusa e NENHUMA escrita", async () => {
-    // O funil EXISTE — só que noutro tenant. A FK do banco não conhece
-    // organização: sem o filtro explícito, a entrada nasceria despejando os
-    // contatos desta empresa no funil de outra. O veredito não é o código do
-    // erro, é a lista de escritas que não saiu.
     const db = makeDb({
       pipelineOrg: OUTRA_ORG,
       stages: [etapa({ id: "e1", name: "New", organization_id: OUTRA_ORG })],
@@ -166,9 +138,6 @@ describe("criar entrada automática de contatos — tenancy sob service-role", (
 });
 
 describe("religar pelo MCP passa pela mesma recusa do gatilho por data (#2791)", () => {
-  // `crm_set_automation_rule_active` não passa pelo PATCH da rota. Sem a guarda
-  // aqui, uma regra antiga apontada para um campo do CONTATO voltaria ligada e
-  // muda: a varredura lê o negócio.
   const funil = funilRow({
     id: PIPE,
     name: "Ateliê",
@@ -209,10 +178,6 @@ describe("religar pelo MCP passa pela mesma recusa do gatilho por data (#2791)",
     expect(db2.escritas.filter((e) => e.table === "automation_rules")).toHaveLength(1);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 2. o que NÃO sai para o contexto do modelo
-// ---------------------------------------------------------------------------
 
 describe("o que a leitura NÃO devolve", () => {
   it("entrada automática sai com has_secret, nunca com o segredo", async () => {
@@ -347,10 +312,6 @@ describe("o que a leitura NÃO devolve", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// 3. autoria — a espécie segue o ator de verdade
-// ---------------------------------------------------------------------------
-
 describe("autoria da mudança de configuração", () => {
   const REGRA = [
     { id: "r1", organization_id: ORG_ID, name: "Boas-vindas", is_active: false, actions: [], conditions: [] },
@@ -395,10 +356,6 @@ describe("autoria da mudança de configuração", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// preencher resposta pronta — a lacuna é devolvida, não escondida
-// ---------------------------------------------------------------------------
-
 describe("preencher resposta pronta", () => {
   function comModelo(corpo: string, contato?: Record<string, unknown>) {
     const db = makeDb();
@@ -424,9 +381,6 @@ describe("preencher resposta pronta", () => {
   });
 
   it("⭐ sem o dado, denuncia a lacuna em vez de entregar a frase quebrada", async () => {
-    // `renderTemplate` troca marcação sem valor por string vazia — o texto SAI
-    // parecendo pronto ("Olá , tudo bem?"). Sem a lista de lacunas, quem chama
-    // não tem como saber que aquilo não pode ser mandado ao cliente.
     const db = comModelo("Olá {{nome}}, tudo bem?");
     const r = await preencherModeloDeMensagem(deps(db), { templateId: "t1" });
 
@@ -445,10 +399,6 @@ describe("preencher resposta pronta", () => {
     expect(erro.status).toBe(404);
   });
 });
-
-// ---------------------------------------------------------------------------
-// marcadores — a lista que evita a quarta variação de "urgente"
-// ---------------------------------------------------------------------------
 
 describe("listar marcadores", () => {
   it("junta o vocabulário oficial com o que está em uso, os mais usados primeiro", async () => {

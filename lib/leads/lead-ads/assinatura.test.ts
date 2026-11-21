@@ -1,16 +1,3 @@
-/**
- * A ASSINATURA E A IDADE DO SINAL (issue #3768, fatia 1-bis).
- *
- * Dois contratos, um arquivo puro:
- *
- *   1. a assinatura HMAC-SHA256 sobre o corpo CRU, em falha fechada — ausente,
- *      inválida e segredo ausente têm nomes distintos, porque quem depura precisa
- *      saber qual dos três foi;
- *   2. a IDADE do sinal, que virou CARIMBO e deixou de ser porteiro. É o caso
- *      central desta fatia: a plataforma reentrega por horas, e recusar uma
- *      reentrega assinada perdia o lead de vez. O 401 ficou reservado ao que não
- *      tem conserto.
- */
 import { createHmac } from "node:crypto";
 
 import { describe, expect, it } from "vitest";

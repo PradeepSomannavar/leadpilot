@@ -7,23 +7,6 @@ import { createClient } from "@supabase/supabase-js";
 import { carregarEnvLocal, destinoEhLocal } from "../../scripts/lib/env-de-teste";
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 
-/**
- * PROSPECÇÃO A PARTIR DA PRÓPRIA PLANILHA (spec 30).
- *
- * Quem tem a lista de empresas (feira, associação, planilha antiga) sobe um .csv e ela vira
- * uma campanha em rascunho, SEM busca paga e SEM chave de provedor. O que esta spec prova
- * PELA TELA, com valores exatos:
- *
- * 1. a aba "Usar minha planilha" funciona com a instalação sem chave de busca configurada;
- * 2. um CSV de 5 linhas (3 válidas, 1 sem telefone, 1 telefone repetido) mostra o resumo
- *    "3 entraram" e as duas recusadas com o número da linha como a planilha mostra;
- * 3. a campanha nova aparece com o rótulo "Planilha" e as 3 empresas na lista.
- *
- * Pré-requisitos (banco local do baseline, app buildada, SEM chave de provedor):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/prospeccao-por-planilha.spec.ts
- */
-
 const env = carregarEnvLocal();
 const URL_SUPABASE = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const admin = createClient(URL_SUPABASE, env.SUPABASE_SERVICE_ROLE_KEY ?? "", {
@@ -121,15 +104,6 @@ test.describe("Prospecção a partir da própria planilha (spec 30)", () => {
       page.getByText("Linha 6: Telefone repetido na planilha. (linha 2)", { exact: true }),
     ).toBeVisible();
 
-    // 3. a campanha nova, com o rótulo "Planilha" e as 3 empresas na lista.
-    //
-    // O nome aparece DUAS vezes na tela, e as duas são legítimas — não é duplicata
-    // de UI: o `h2` é o título do painel da campanha (`_client.tsx`) e o `h3` é o
-    // cabeçalho do resumo do agente (`_agent-summary.tsx`), que nasce com o nome da
-    // campanha como padrão (`_create-agent.tsx`: `draft.name || campaign.name`).
-    // Um `getByRole("heading", { name })` cru casa os dois e cai em strict mode
-    // violation. O alvo desta asserção é o título do PAINEL, então o nível 2 é o
-    // escopo certo: diz QUAL heading, em vez de esconder a duplicação com `.first()`.
     await expect(
       page.getByRole("heading", { level: 2, name: NOME_CAMPANHA, exact: true }),
     ).toBeVisible();

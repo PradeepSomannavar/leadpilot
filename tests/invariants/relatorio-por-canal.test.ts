@@ -2,20 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * Relatório por canal (issue #2390, migration 0590) contra o Postgres REAL do
- * baseline — o que os testes de `lib/metrics/canais.test.ts` e da rota não
- * alcançam: lá a RPC é lida como texto ou mockada.
- *
- * `fn_channel_metrics` é SECURITY INVOKER: quem separa organização e atendente
- * é a RLS de `conversations`/`messages`, não o `p_org`. Então o que se prova
- * aqui é o que um `p_org` forjado NÃO alcança, e que a régua é a da irmã
- * `fn_attendant_metrics` (bot fora, vazamento fora da média).
- *
- * Namespace c2390… (exclusivo deste arquivo). Sem PII: e-mails @invariant.test.
- * Timestamps LITERAIS fixos para agregações determinísticas.
- */
-
 const ORG = "c2390000-0000-4000-8000-000000000001";
 const ORG_2 = "c2390000-0000-4000-8000-000000000002";
 const AGENT_A = "c2390000-1111-4000-8000-000000000001";

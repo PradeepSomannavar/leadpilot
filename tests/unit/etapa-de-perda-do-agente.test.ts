@@ -1,26 +1,3 @@
-/**
- * O CAMINHO 3 (IA) — a etapa de PERDA sem motivo (issue #917).
- *
- * O agente pensa em sete passos fixos (`lead_state.stage`) e o card do tenant
- * anda junto, traduzido por `crm_stages.agent_stage_hint`. O defeito: quando a
- * etapa de destino é de PERDA, `trg_crm_lead_close_on_stage` fecha o negócio e a
- * CHECK `crm_leads_lost_reason_required` recusa a linha — o UPDATE voltava como
- * `falha_de_escrita`, o worker abria um item de INCIDENTE ("o UPDATE do card
- * falhou") e o funil do agente ficava avançado enquanto o do cliente não.
- *
- * A regra do produto é outra, e é esta que os casos abaixo prendem:
- *  - a IA NÃO escreve `lost_reason` (o trigger recusa motivo fora do vocabulário
- *    do funil, 22023 `lost_reason_invalid` — e inventar uma causa no funil do
- *    cliente seria pior que não mover);
- *  - o card NÃO se move (nada é escrito: nem etapa, nem timeline);
- *  - o não-movimento é recusa de NEGÓCIO, com item de inbox acionável — não
- *    warn silencioso (o dono ficaria sem saber por que o card parou) e não
- *    incidente (nada quebrou).
- *
- * Vermelho sem o fix: o resolvedor devolvia `{ move: true }` para a etapa de
- * perda (o espelho tentava o UPDATE) e o motivo chegava ao worker como
- * `falha_de_escrita` — os três casos abaixo falham nesse estado.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -47,9 +24,6 @@ describe("o resolvedor do agente e a etapa de perda (#917)", () => {
       "lost",
       "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     );
-    // O `stageName` entrou neste retorno com a issue #3148: o aviso da Central
-    // passou a nomear a etapa do FUNIL do dono ("Perdido"), e o resolvedor é quem
-    // sabe o nome (`alvo.name`) — antes ele só existia no caminho de sucesso.
     expect(destino).toEqual({
       move: false,
       motivo: "perda_sem_motivo",
@@ -126,23 +100,6 @@ describe("o espelho do funil traduz o não-movimento em AÇÃO para o humano (#9
   });
 });
 
-/**
- * O NEGÓCIO REABERTO QUE CONSERVA O MOTIVO ANTIGO.
- *
- * `fn_crm_lead_close_on_stage` devolve `status = 'open'` quando o card sai da
- * etapa de perda e NÃO limpa `lost_reason` (supabase/baseline.sql). O agente só
- * trabalha negócio ABERTO (`resolveActiveLeadForContact`) e só há UMA etapa de
- * perda por funil (`uniq_crm_stages_pipeline_lost`), então o único negócio com
- * motivo gravado que ele pode levar à etapa de perda é exatamente este: o que já
- * foi perdido uma vez, voltou, e agora se perde DE NOVO.
- *
- * Mover seria fechar a perda nova com a causa da perda velha — "preço", gravado
- * meses atrás — sem ninguém ter afirmado nada sobre esta. É o que o aviso da
- * Central diz que o assistente não faz ("o assistente não inventa uma"), por
- * outra porta. O caso passa por `sincronizaEstagioDoAgente`, que é quem lê a
- * linha do banco: prender só o resolvedor deixaria verde quem voltasse a
- * repassar o `lost_reason` lido.
- */
 describe("o negócio reaberto que conserva o motivo antigo (#917)", () => {
   const LEAD_REABERTO = {
     id: "lead-reaberto",

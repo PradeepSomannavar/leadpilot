@@ -1,16 +1,3 @@
-/**
- * Runtime real do "Testar agente" (issue #71).
- *
- * O preview usa o mesmo core e as mesmas dependências de um turno normal. Este
- * teste fixa o contrato de falha desse caminho: o run guarda um checkpoint
- * útil e a pessoa recebe orientação legível, sem detalhes internos do provider.
- *
- * #4020 — e a orientação tem de ser a CERTA: o mesmo `catch` respondia
- * "confira modelo, credencial e materiais" para um timeout de banco, e duas
- * instalações recriaram credencial e reindexaram a base por causa disso. Os
- * casos daqui fixam os dois lados (banco fala de banco; provedor/modelo segue
- * com a frase de hoje) e, principalmente, o que NÃO pode ser acusado.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -26,12 +13,6 @@ import { logger } from "@/lib/logger";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// #2052: a rota deixou de chamar `requireRole` direto e passou pelo
-// `resolveAuthDual` (sessão OU Bearer), que chama `createClient()` do servidor
-// no ramo de sessão — escopo de request do Next, que este teste isolado não
-// tem. O que este arquivo prova é o `/test`, não o auth: o caminho aceito/
-// recusado por token está em
-// `tests/unit/configuracao-do-agente-por-token-aceita-e-recusa.test.ts`.
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: vi.fn(async () => ({
     ok: true,
@@ -266,24 +247,11 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
       message: "We couldn't run the test. Check the agent's model, credential and materials.",
     });
     expect(body.error?.message).not.toContain("AI_GATEWAY_API_KEY");
-    // ⚠️ `failed`, não `"error"`. Este teste cobrava `"error"` — e passava,
-    // porque o mock do Supabase não tem o CHECK que o Postgres tem. No banco de
-    // verdade o update era rejeitado com 23514 e o erro descartado, então o
-    // teste verde e a produção quebrada conviviam. O vocabulário da coluna está
-    // agora sob `tests/unit/teste-do-agente-usa-status-que-a-coluna-aceita.test.ts`,
-    // que lê o CHECK do `baseline.sql` em vez de confiar num mock.
     expect(atualizacoes).toContainEqual(expect.objectContaining({
       status: "failed",
       error_code: "preview_failed",
     }));
   });
-
-  // ─── #4020: a falha é CLASSIFICADA, e a tela diz a causa certa ─────────────
-  //
-  // A régua dos casos abaixo: banco fala de banco; provedor e modelo seguem com
-  // a frase de hoje; o que não se prova não é acusado de nada. As duas frases
-  // são diferentes no texto E no código estável, para a tela e o suporte não
-  // precisarem adivinhar qual das duas causas aconteceu.
 
   const FRASE_GENERICA =
     "We couldn't run the test. Check the agent's model, credential and materials.";
@@ -316,9 +284,6 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
     const { status, error } = await chamarTeste();
 
     expect(status).toBe(502);
-    // O status NÃO pode ser um dos que `lib/api/client.ts` repete sozinho
-    // (RETRYABLE_STATUSES): a rota não é idempotente, e cada repetição criaria
-    // um run e rodaria o turno inteiro do agente de novo.
     expect([429, 503]).not.toContain(status);
     expect(error?.code).toBe("preview_banco_indisponivel");
     expect(error?.message).toContain("the database didn't respond (unavailable or timed out).");
@@ -350,9 +315,6 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
     }));
   });
 
-  // LADO OPOSTO (a): erro do PROVEDOR não vira problema de banco. 401/403/404
-  // do provedor são resposta dele, não silêncio do banco — e continuam dizendo
-  // o que diziam, porque a orientação (conferir modelo e credencial) está certa.
   it("401 do provedor não vira banco: segue com a frase de modelo e credencial", async () => {
     const log = espiarLog();
     const doProvedor = Object.assign(new Error("401 Unauthorized: invalid api key"), {
@@ -423,9 +385,6 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
     );
   });
 
-  // #4424 — as ferramentas do turno vão à tela, e o `erro` do coletor é texto
-  // livre (`erro.message`). Ele chega pelo vocabulário FECHADO do leitor do
-  // traço: o cru fica no traço gravado, a tela recebe o código.
   it("#4424: erro de ferramenta chega à tela como código, nunca o texto cru", async () => {
     const cru = "connect ECONNREFUSED — postgres://crm:segredo@db.interno:5432/crm";
     vi.mocked(testAgentVersion).mockResolvedValueOnce({
@@ -458,14 +417,6 @@ describe("POST .../versions/:vid/test — core compartilhado", () => {
     ]);
   });
 
-  // #2237 — a config que o Testar usa (prompt, modelo, ferramentas e os
-  // materiais de `knowledge_source_ids`) o runtime do preview recarrega por
-  // versionId (`loadAgentVersionConfig`). O SELECT desta rota era uma SÉTIMA
-  // cópia manual da lista de colunas, fora de
-  // `tests/unit/agent-version-columns-drift.test.ts`, e envelheceu sem ninguém
-  // ler: faltava `knowledge_source_ids`. A rota lê só o que usa — existência e
-  // canal —, então não há cópia para envelhecer. Se alguém voltar a pôr a lista
-  // de config aqui, este caso reprova antes de ela divergir de novo.
   it("lê da versão só o que usa — a config vem do runtime, não de uma cópia aqui", async () => {
     const { POST } = await import("./route");
     const req = new NextRequest("http://localhost/x", {

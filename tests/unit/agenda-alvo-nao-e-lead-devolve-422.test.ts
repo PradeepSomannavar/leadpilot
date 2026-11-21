@@ -1,42 +1,3 @@
-/**
- * A ROTA DA AGENDA NÃO CHAMA DE FALHA DO SERVIDOR O ERRO DE QUEM CHAMA (issue #540).
- *
- * ─── O que estava lá (medido em 60079eb5) ───────────────────────────────────
- *
- *     app/api/v1/agenda/agendamentos/route.ts:182-189
- *       if (!resultado.ok) {
- *         return fail(
- *           resultado.codigo === "sem_alvo" ? "agenda_listagem_sem_recorte" : "internal_error",
- *           t(resultado.motivoParaOperador),
- *           resultado.codigo === "sem_alvo" ? 422 : 500,
- *           { requestId },
- *         );
- *       }
- *
- * O ternário conhece DUAS recusas. Com o #526, `lib/agenda/consulta.ts` passou a
- * emitir uma terceira — `alvo_nao_e_lead` — e ela cai no `else` do mapa: vira
- * HTTP 500 `internal_error`.
- *
- * Só que `alvo_nao_e_lead` é erro de QUEM CHAMA: o parâmetro `lead_id` veio
- * preenchido com o id de um CONTATO (a troca de parâmetros medida em #509), o
- * servidor está inteiro, e a requisição é que não é processável. 500 diz a um
- * cliente server-to-server que a culpa é nossa — e acorda o Sentry por consulta
- * malformada, que é ruído puro.
- *
- * ─── E a guarda do #526 não alcançava a rota (classe 6-bis) ─────────────────
- *
- * Os casos de `agenda-nao-mente-sobre-id-de-contato.test.ts` exercitam
- * `listaAgendamentos` direto, sem passar por nenhuma rota. A biblioteca estava
- * certa e a rota continuava publicando 500: um teste de biblioteca não prova a
- * camada que serializa o erro. Este arquivo atravessa o `GET` DE VERDADE, com a
- * biblioteca REAL no meio, e é por isso que ele fica vermelho quando qualquer
- * um dos dois lados é sabotado:
- *
- *   - sabotado `lib/agenda/consulta.ts` (a recusa volta a ser `ok([])`), o caso
- *     ⭐ recebe 200 — o defeito de #509 de volta, agora visível na rota;
- *   - sabotada a rota (o mapa vira `internal_error`/500 para tudo), o caso ⭐
- *     recebe 500 em vez de 422.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -63,12 +24,6 @@ const usuario: AuthUser = {
 };
 const orgAtiva: ActiveOrg = { orgId: ORG, name: "Clínica", role: "agent" };
 
-/**
- * Dublê do Supabase que distingue as tabelas — sem ele não dá para separar
- * "lead de verdade sem nada marcado" (200, lista vazia) de "isto nem é lead"
- * (422), que é a distinção inteira desta issue. Mesmo desenho de
- * `agenda-nao-mente-sobre-id-de-contato.test.ts`.
- */
 function db(opts: { ehLead: boolean; vinculos?: string[]; falhaAoConsultarVinculo?: string }) {
   const q = (tabela: string) => {
     const enc: Record<string, unknown> = {};

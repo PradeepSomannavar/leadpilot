@@ -1,13 +1,3 @@
-/**
- * O formulário "pessoa com contato" (página da empresa e 2º passo do "Nova empresa").
- * O que importa provar, pela tela:
- *   1. gravou (201) → avisa quem chamou (`onSalvo`) e manda o corpo certo à rota da empresa;
- *   2. recusa de validação → a tela mostra a frase do CAMPO (`issues[0].message`),
- *      não o "Dados inválidos." genérico;
- *   3. recusa sem detalhe (409) → mostra a mensagem do servidor e NÃO chama `onSalvo`;
- *   4. o botão secundário ("Pular por agora" / "Cancelar") não grava nada;
- *   5. sem nome o Salvar fica desligado.
- */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

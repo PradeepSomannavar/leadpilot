@@ -1,28 +1,3 @@
-/**
- * CONVITE REVOGADO NÃO VIRA VÍNCULO — a porta onde a LINHA é consultada.
- *
- * ## Por que esta cerca existe
- *
- * Revogar um convite é um ato de segurança: alguém que ia entrar não vai mais.
- * O token, porém, continua na caixa de e-mail da pessoa, e ele é um HMAC com
- * validade — `verifyInviteToken` confere ASSINATURA e `exp`, e mais nada
- * (`lib/auth/invite-token.ts`). Nenhuma verificação de token sabe que o convite
- * morreu: quem sabe é a linha em `team_invites`.
- *
- * Esta casa já pagou uma vez por isso. O cabeçalho do módulo conta: a checagem
- * nasceu no BOTÃO de aceite (PR #664), e quem chegasse pelo OUTRO caminho —
- * confirmar o e-mail — passava por cima dela. Era o caminho de quem ainda não
- * tem conta, ou seja, o caso comum.
- *
- * Medido em 2026-09-14: o módulo não tinha arquivo de teste nenhum. É a peça de
- * que a segurança de `/auth/confirm` inteiramente depende — a cerca de lá
- * (`tests/unit/convite-revogado-nao-da-acesso.test.ts`) precisa mockar este
- * módulo para medir o degradê, então só este arquivo prova que a recusa existe.
- *
- * ## Comando
- *
- *     npx vitest run lib/auth/aplicar-convite.test.ts
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
@@ -50,10 +25,6 @@ vi.mock("@/lib/supabase/cookie-secure", () => ({ cookieSecure: () => false }));
 /** A RPC que efetiva o vínculo — o ato que um revogado não pode alcançar. */
 const rpcDoAceite = vi.fn(async () => ({ data: { id: "m1", changed: true }, error: null }));
 
-/**
- * Dublê do admin client. `select` devolve a linha de `team_invites` pedida;
- * `update` (o fechamento do convite) aceita e não diz nada.
- */
 function adminComConvite(linha: { revoked_at: string | null } | null) {
   const cadeiaDeUpdate = () => {
     const c: Record<string, unknown> = {};
@@ -109,17 +80,10 @@ describe("aplicarConvite consulta a LINHA, não só o token", () => {
   });
 
   it("convite SEM linha segue o fluxo — emitido antes da migration 0238", async () => {
-    // Congela a decisão que o cabeçalho do módulo documenta: ausência de linha
-    // NÃO é revogação. Sem este caso, alguém "endureceria" a guarda para
-    // `!linha || linha.revoked_at` e quebraria todo convite antigo, numa
-    // instalação que não tem como reemitir o que já foi enviado.
     expect((await aplicar(null)).ok).toBe(true);
   });
 
   it("a recusa da própria função do banco (42501) também não é vínculo", async () => {
-    // Segunda linha de defesa: mesmo que a linha diga que o convite vive, a
-    // `fn_accept_team_invite` recusa quem foi revogado DEPOIS da emissão. O
-    // código 42501 é recusa de política, e não pode virar 500.
     const { createAdminClient } = await import("@/lib/supabase/admin");
     const admin = adminComConvite({ revoked_at: null });
     admin.rpc = vi.fn(async () => ({ data: null, error: { code: "42501" } })) as never;
@@ -133,9 +97,6 @@ describe("aplicarConvite consulta a LINHA, não só o token", () => {
   });
 
   it("⭐ PT402 do gatilho de assentos vira limite_do_plano — não é 'convite vencido' nem 500", async () => {
-    // Spec da cobrança §5 e decisão D-10: a trava de verdade do limite de
-    // pessoas é no ACEITE. Sem este ramo, quem aceita lia "o convite pode ter
-    // vencido" e pedia um link novo — que falharia igual.
     const { createAdminClient } = await import("@/lib/supabase/admin");
     const admin = adminComConvite({ revoked_at: null });
     admin.rpc = vi.fn(async () => ({

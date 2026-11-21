@@ -1,7 +1,3 @@
-/**
- * O diálogo pedia "Provider / Label / API key" e nada mais. Quem nunca abriu
- * conta num provedor não sabia qual escolher nem onde a chave mora.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -128,12 +124,6 @@ describe("AddCredentialDialog — ajuda ao escolher", () => {
   });
 });
 
-/**
- * (#2952) Com a credencial da assinatura validada, o formulário ainda exigia
- * uma chave que NÃO existe para esse provedor — a conta se conecta pelo login
- * (PKCE). O vazio passa a ser aceito SÓ ali; nos demais provedores a chave
- * continua sendo cobrada com o mesmo rigor de antes.
- */
 describe("AddCredentialDialog — a chave no provedor da assinatura (#2952)", () => {
   const MENSAGEM_DA_ASSINATURA =
     "The ChatGPT account isn't registered by pasting a key: it connects through the login button in AI › Credentials.";

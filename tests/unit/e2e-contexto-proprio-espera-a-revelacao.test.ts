@@ -1,49 +1,3 @@
-/**
- * Toda spec que cria contexto PRÓPRIO de navegador (`browser.newContext()`, e
- * não o `context` do fixture) registra a espera da revelação nesse contexto —
- * ou diz, no ponto, por que não precisa.
- *
- * ═══ Por que só o fixture não basta ═══════════════════════════════════════════
- *
- * `tests/e2e/helpers/test.ts` registra `esperarARevelacaoNasCargas` no `context`
- * e na `page` do fixture. Quem abre contexto por fora — outra sessão, outro
- * papel, uma aba antiga, um visitante sem sessão — passa longe desse registro e
- * volta a ler o documento no meio da revelação do streaming SSR: por algumas
- * centenas de milissegundos existem as DUAS cópias do boundary e o
- * `getByTestId` reprova por strict mode ("resolved to 2 elements"). É a família
- * de vermelho intermitente da #1374, da #4130 e do PR #4136 — reprova em PR que
- * nem toca a tela da spec.
- *
- * O remédio é uma linha por contexto:
- *
- *     const ctxB = await browser.newContext();
- *     ctxB.on("page", esperarARevelacaoNasCargas);
- *
- * ═══ A dispensa ══════════════════════════════════════════════════════════════
- *
- * Contexto que nunca abre página do app (`anonimo.request.get(...)`, só API) não
- * tem evento `page` para esperar; contexto criado com `javaScriptEnabled: false`
- * nunca revela a caixa, porque quem revela é o JS — esperar ali estouraria o
- * teto de 15 s. Nesses dois casos o registro seria ruído (ou mentira), e o
- * combinado é declarar no ponto, numa linha:
- *
- *     // dispensa-da-espera: <por quê>
- *
- * ═══ O limite desta varredura ════════════════════════════════════════════════
- *
- * Ela lê TEXTO, não executa a spec. Cobre `newContext` de contexto de
- * navegador e `browser.newPage()` — que cria um contexto IMPLÍCITO, igualmente
- * fora do fixture, e cujo registro é na própria página:
- * `esperarARevelacaoNasCargas(page)`. Não cobre contexto criado dentro de
- * helper de outro arquivo — o registro ali é do helper, e é o helper que a
- * leitura teria de seguir.
- *
- * O `browser.newPage()` ficou de fora até o PR #4454: as duas specs da Agenda
- * que o usam (`agenda-tela-do-produto`, `agenda-conectar-google`) reprovaram
- * nele por "resolved to 2 elements" — a segunda `tela-agenda` dentro de
- * `<div hidden id="S:1">` — num PR que só deixou as respostas da API mais
- * rápidas e, com isso, a corrida mais frequente.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -79,11 +33,6 @@ function escapar(nome: string): string {
   return nome.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * Os contextos próprios de uma spec. Função pura sobre o TEXTO do arquivo:
- * é o que o caso de sonda exercita com fontes sintéticas, e o que a varredura
- * roda contra `tests/e2e/*.spec.ts`.
- */
 export function contextosProprios(fonte: string): ContextoProprio[] {
   const linhas = fonte.split("\n");
   const achados: ContextoProprio[] = [];

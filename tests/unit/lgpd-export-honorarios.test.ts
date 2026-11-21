@@ -1,10 +1,3 @@
-/**
- * ADR-0002 D8 (achado da revisão do PR #1578): todo módulo com dados declara a
- * sua seção de export, mesmo sem estar na cascata de redação — honorários não
- * tem texto livre sobre a pessoa (é parâmetro financeiro e calendário), então
- * `tests/unit/lgpd-exporta-o-que-redige.test.ts` (que deriva a lista do que se
- * REDIGE) nunca cobriria esta lacuna. Este arquivo prova a seção diretamente.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({ admin: vi.fn() }));
@@ -168,9 +161,6 @@ describe("LGPD: honorários no pedido de acesso (ADR-0002 D8)", () => {
     const payload = await collectExportData(request);
     expect(payload.honorarios_contratos).toEqual([]);
     expect(payload.honorarios_parcelas).toEqual([]);
-    // 42P01 aqui é o estado ESPERADO (módulo não instalado), não uma falha de
-    // leitura — logar isso como warn a cada export poluiria o sinal de quem
-    // vigia o log procurando defeito de verdade.
     expect(logger.warn).not.toHaveBeenCalled();
   });
 

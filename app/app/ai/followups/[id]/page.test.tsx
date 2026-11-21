@@ -1,17 +1,3 @@
-/**
- * #3974 — o editor reabre com a opção "Enviar com a conversa atribuída" como
- * ela está NO BANCO.
- *
- * O defeito, medido pela tela (prova do #4053): a página montava o
- * `initialData` com uma lista de colunas própria, sem `send_when_assigned`. O
- * `useFollowupFlow` não refaz a leitura por cima do `initialData`, então o
- * switch reabria DESLIGADO com o banco LIGADO — e o primeiro clique em
- * "desligar" mandava `true`.
- *
- * O dublê do banco PROJETA as colunas pedidas no `select`: coluna que a página
- * não pede não chega, como no PostgREST. Um dublê que devolvesse a linha
- * inteira passaria com a página quebrada.
- */
 import { render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";

@@ -16,16 +16,6 @@ import {
   type ExtensionManifest,
 } from "./manifest";
 
-/**
- * Os cards de um manifesto DECLARATIVO — que sempre os tem. `crm_cards` virou opcional quando o
- * perfil `data` entrou (um módulo de dados não contribui card), e as fixturas daqui são todas
- * declarativas. Um helper que FALHA ALTO é melhor que `?? []`, que transformaria fixture quebrada em
- * lista vazia e num teste verde sobre nada; e melhor que `!`, que é escape de tipo.
- *
- * O retorno é TIPADO (`CardsDeclarados`). A primeira versão devolvia `unknown[]`, e aí cada card
- * virava `{}` — o `tsc` passou a reclamar de `.action`, `.id` e `.title` em vez de reclamar do
- * opcional. Helper com tipo frouxo troca um erro de tipo por outro.
- */
 type CardsDeclarados = NonNullable<ExtensionManifest["contributions"]["crm_cards"]>;
 
 function cardsDeclarados(manifesto: {
@@ -284,9 +274,6 @@ describe("manifesto declarativo", () => {
     expect(checkCompatibility({ ...manifest, host_api: { min: 3, max: 4 } }).reason).toBe(
       "host_api_unsupported",
     );
-    // ADR-0003, D4: o host passou a 2, e a janela do manifesto é FECHADA — quem declarou
-    // atender só até 1 disse até onde garantia, e deixa de ser atendido. É comportamento
-    // desejado, não regressão; o que a gestão não pode fazer é deixar isso mudo na tela.
     expect(checkCompatibility({ ...manifest, host_api: { min: 1, max: 1 } }).reason).toBe(
       "host_api_unsupported",
     );

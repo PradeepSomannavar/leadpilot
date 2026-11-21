@@ -236,13 +236,6 @@ describe("moverLeadParaEtapaDeAgendamento", () => {
 
 /* ── A RÉGUA DE CAMPOS OBRIGATÓRIOS NO AGENDAMENTO (CR do mantenedor, #1536) ─ */
 
-/**
- * Marcar um horário também grava `stage_id`: sem a pergunta aqui, a agenda
- * seria a porta de trás da exigência declarada no funil. Mesmo desenho do
- * arrasto — não move, devolve o motivo e o que falta em `detalhe`. A etapa de
- * destino é UUID porque `obrigatorio_em.etapas` é `z.string().uuid()` e
- * `camposDoFunil` descarta o campo quando o id não passa do parse.
- */
 describe("moverLeadParaEtapaDeAgendamento e a régua de campos obrigatórios", () => {
   beforeEach(() => vi.mocked(emitLeadActivity).mockClear());
 

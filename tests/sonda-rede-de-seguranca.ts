@@ -1,14 +1,3 @@
-/**
- * A REDE DE SEGURANÇA, provada matando a entrega.
- *
- * O cenário é o defeito do dia: o canal está vivo (SUBSCRIBED) e não entrega
- * nada. Hoje o board fica congelado num passado que parece presente — nem
- * voltar para a aba conserta.
- *
- * Como se mata a entrega SEM mexer no código sob teste: bloqueando o WebSocket
- * do lado do navegador. O canal nunca recebe evento, e o resto da página segue
- * igual — que é exatamente a condição real.
- */
 import { randomUUID } from "node:crypto";
 
 import { chromium } from "@playwright/test";
@@ -26,10 +15,6 @@ const PIPE = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69";
 
 /** O lead que esta rodada criou — lido pelo `finally` lá embaixo. */
 let leadCriado: string | null = null;
-/** O browser aberto. Sem fechá-lo no `finally`, uma sonda que morre no meio
- *  NÃO ENCERRA: o Playwright segura o event loop e o processo pendura para
- *  sempre. Medido — a sabotagem que provou a limpeza travou 7 minutos até o
- *  timeout externo matá-la. */
 let browserAberto: import("@playwright/test").Browser | null = null;
 
 async function main(): Promise<void> {
@@ -41,17 +26,6 @@ async function main(): Promise<void> {
 
   const MATAR = process.env.ENTREGA !== "viva";
   console.info(MATAR ? "modo: ENTREGA MORTA" : "modo: ENTREGA VIVA (controle)");
-  // MATA A ENTREGA com a ferramenta que existe para isso: `routeWebSocket`
-  // intercepta o WS de verdade. As duas tentativas anteriores foram descartadas
-  // e o motivo importa:
-  //   `page.route`        → intercepta HTTP e NÃO WebSocket. O canal entregou
-  //                         normalmente e o "curou" era o realtime funcionando.
-  //   `throw` no construtor → derrubava a página com Runtime Error do Next, o
-  //                         que é OUTRA condição: app quebrado, não canal mudo.
-  //   stub artesanal      → o socket seguia `subscribed`, então nem estava
-  //                         sendo usado — eu media um canal vivo achando que
-  //                         estava morto.
-  // O defeito real é um canal que CONECTA e não entrega; é isso que se simula.
   if (MATAR) {
     await page.routeWebSocket(/realtime/, (ws) => {
       // Não conecta ao servidor: o handshake do cliente completa e nada chega.
@@ -81,10 +55,6 @@ async function main(): Promise<void> {
     title: `rede de seguranca ${new Date().toISOString().slice(11, 19)}`,
     position_in_stage: 1,
   });
-  // O log DIZ A CONDIÇÃO QUE REALMENTE VALEU. A frase era fixa em "ENTREGA
-  // MORTA" e a rodada de controle a imprimia igual — instrumento descrevendo
-  // errado o que fez. Quem lesse o log do controle leria "websocket bloqueado"
-  // sobre a rodada cuja razão de existir é o websocket estar aberto.
   console.info(
     MATAR
       ? "· lead criado com a ENTREGA MORTA (websocket bloqueado)"
@@ -110,18 +80,6 @@ async function main(): Promise<void> {
 
   await browser.close();
 }
-/**
- * A LIMPEZA RODA MESMO QUANDO A SONDA MORRE NO MEIO.
- *
- * Estava no fim do caminho feliz — e sonda de UI morre no meio o tempo todo
- * (locator que não resolve, timeout, página que não hidrata). Cada uma dessas
- * mortes deixava um lead no board do CRM Vivo: cinco tinham se acumulado, e eu
- * só os vi porque APARECERAM na screenshot de uma evidência que eu estava
- * tirando para outra coisa.
- *
- * Limpeza no caminho feliz não é limpeza: ela roda exatamente quando não fez
- * falta, e falta exatamente quando teria feito.
- */
 void main()
   .catch((e) => {
     console.error(e);

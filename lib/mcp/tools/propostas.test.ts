@@ -806,13 +806,6 @@ describe("crm_draft_proposal", () => {
     expect(mundo.propostaCriada).toBeNull();
   });
 
-  /**
-   * Foto cuja leitura TERMINOU sem texto (adiada por falta de leitor, contato
-   * pessoal, vídeo desligado) ou figurinha não é "transcrição pendente": nada
-   * está sendo transcrito, e a ferramenta mentia isso para sempre — o cliente MCP
-   * repetia a chamada sem fim. A frase de confirmação continua obrigatória e
-   * conferida nos textos: só a recusa falsa sai.
-   */
   const loteComFoto = (statusDaFoto: string | null): MensagemMock[] => [
     {
       organization_id: "22222222-2222-4222-8222-222222222222",
@@ -922,15 +915,6 @@ describe("crm_draft_proposal", () => {
   });
 });
 
-/**
- * O PRAZO QUE O CLIENTE FALOU CHEGA AO CAMPO "Prazo (dias úteis)".
- *
- * O editor abria vazio mesmo com a IA tendo perguntado o prazo e ouvido a
- * resposta: `briefing.nucleo.prazo` é o que a conversa sabe, e nada o levava
- * até a coluna. A régua é estreita de propósito — número por extenso, na
- * faixa que o schema aceita, e NADA quando a frase não traz número. Campo de
- * prazo inventado aparece no documento assinado.
- */
 describe("crm_draft_proposal — prazo do briefing", () => {
   beforeEach(() => {
     vi.clearAllMocks();

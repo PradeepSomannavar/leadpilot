@@ -1,17 +1,3 @@
-/**
- * Prova de fio a fio: WAHA assinado -> mensagem -> clique atomico ->
- * message.received -> dreno -> Graph local -> ledger por clique.
- * O receptor confirma somente o comportamento do CRM;
- * HTTP 200 sintético não é aceite nem atribuição pela Meta.
- *
- * Precondições do runner: baseline aplicado, seeds de credenciais e nascimento,
- * META_ADS_GRAPH_BASE_URL=http://127.0.0.1:3995 e
- * WAHA_WEBHOOK_REQUIRE_SIGNATURE=true no processo do Playwright/next start.
- * O gerador de .env.e2e não define essas duas chaves. playwright.config.ts
- * publica o arquivo em process.env e passa webServer.env; uma chave presente
- * no arquivo venceria a variável do runner só no servidor. O workflow deve
- * recusar essa colisão antes de iniciar Playwright.
- */
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -688,12 +674,6 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
     expect(body.data[0]).not.toHaveProperty("custom_data");
     expect(body).not.toHaveProperty("test_event_code");
 
-    // O coletor e a projeção reais leem o mesmo Supabase deste fio; nenhuma
-    // resposta de consulta é dublada para preencher o arquivo de acesso.
-    // A instalação fresca não instala honorários. Guarda a resposta BRUTA
-    // desse transporte antes da coleta: uma mensagem traduzida não prova o code.
-    // Tabela opcional ausente não integra Database (core): só esta sonda usa
-    // o SDK real sem esse generic, preservando as consultas core tipadas.
     const honorarios = await createClient(url, serviceRole, {
       auth: { autoRefreshToken: false, persistSession: false },
     }).from("honorarios_contratos").select("id")
@@ -732,13 +712,6 @@ test.describe("LeadSubmitted causal pelo webhook WAHA", () => {
     const chave = page.getByRole("switch", { name: "Send LeadSubmitted to Meta for each CTWA click" });
     await expect(chave).toBeChecked();
     await page.getByRole("link", { name: "Submission history", exact: true }).click();
-    // Mesmo defeito, dois consertos (#1374, #884): o locator escopado no <main>
-    // é o da main e fica — ao trocar de aba pelo link, a resposta em streaming
-    // pode deixar por um instante uma cópia ESCONDIDA da seção fora do <main>, e
-    // sem o escopo o strict mode acha duas seções. A espera da revelação e a
-    // contagem continuam porque não são conserto duplicado: a contagem é o que
-    // prova UMA cópia no <main> (e não um `.first()`); se a tela voltar a montar
-    // dois painéis de verdade, ela reprova.
     await esperarARevelacao(page);
     const historico = page.getByRole("main").getByTestId("historico-de-cliques-ctwa");
     await expect(historico).toHaveCount(1);

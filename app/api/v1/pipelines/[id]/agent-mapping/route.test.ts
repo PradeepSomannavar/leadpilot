@@ -8,19 +8,6 @@ import { createClient } from "@/lib/supabase/server";
 import type { AuthUser } from "@/lib/auth/types";
 import { grafoDeFluxo } from "@/tests/helpers/stages-db-double";
 
-/**
- * Task 2 — GET/PUT /api/v1/pipelines/[id]/agent-mapping.
- *
- * O banco aqui é um dublê que APLICA os filtros `eq`, a lista de colunas do
- * `select()` e o `order()` de verdade. Um stub que devolve linha fixa faria o
- * teste de outra organização passar mesmo com o `eq("organization_id", …)`
- * apagado da rota — mediria o dublê, não o handler; e um `order()` no-op deixaria
- * "apagar o `.order` da rota" verde enquanto o funil aparece embaralhado na tela.
- * Ele também registra CADA update com seus filtros e com marcas de início/fim,
- * porque duas garantias desta task são sobre a emissão em si: "nenhum UPDATE
- * quando é 404" e "um de cada vez, em sequência".
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
@@ -197,13 +184,6 @@ function mapa(over: Record<string, string | null> = {}): Record<string, string |
   };
 }
 
-/**
- * Funil de trabalho: uma etapa livre, uma ocupada, ganho e perda já mapeados.
- *
- * DE PROPÓSITO fora da ordem de `position` — se a tabela já viesse ordenada, o
- * `.order("position")` da rota poderia sumir com a suíte verde e a tela mostraria
- * as etapas embaralhadas.
- */
 function funil(): StageRow[] {
   return [
     etapa({ id: "e3", name: "Closed", position: 3, is_won: true, agent_stage_hint: "won" }),
@@ -262,14 +242,7 @@ describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
       };
     };
 
-    // Duas coisas de uma vez, e as duas são contrato de tela: a ORDEM é a do
-    // funil (a fixture chega embaralhada), e a etapa arquivada não pode ser
-    // oferecida — o board não a mostra e o índice único do banco a ignora, então
-    // escolhê-la seria um mapeamento invisível.
     expect(body.data.etapas.map((e) => e.id)).toEqual(["e1", "e2", "e3", "e4"]);
-    // A autoria viaja junto (migration 0101) e é `null` na fixture, que é o
-    // estado honesto de uma etapa anterior à coluna. Fica no `toEqual` exato de
-    // propósito: é o que impede a projeção de crescer sem ninguém decidir.
     expect(body.data.etapas[0]).toEqual({
       id: "e1",
       name: "New",
@@ -281,15 +254,9 @@ describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
       // Migration 0440: a tela de etapas lê daqui a chave «avisar na Central».
       // Ausente na fixture = etapa anterior à coluna = desligada.
       avisar_na_central: false,
-      // #1532: a janela de esfriando acompanha a mesma leitura — sem ela, a
-      // tela de etapas nasceria sempre com o campo vazio e gravaria por cima
-      // da configuração. Ausente na fixture = etapa sem janela = null.
       expected_duration_hours: null,
       last_change_actor_kind: null,
       last_change_at: null,
-      // #3603: a lista de fluxos armados por etapa viaja na MESMA leitura — a
-      // tela de etapas lê daqui e não abre uma segunda lista de etapas para
-      // saber dos gatilhos. Sem pointer na fixture = nenhum fluxo = lista vazia.
       fluxos: [],
     });
 
@@ -304,12 +271,6 @@ describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
     expect(body.data.mapeamento.qualifying).toBeNull();
   });
 
-  /**
-   * #3603 — a tela de etapas lê DESTA rota (é a leitura única do funil), então é
-   * aqui que a lista read-only precisa chegar. Se o campo só existisse no GET das
-   * etapas, a tela teria de abrir uma segunda lista de etapas — exatamente a
-   * segunda régua que `hooks/pipelines/useStages.ts` recusa.
-   */
   it("traz os fluxos armados por etapa, com o mesmo recorte do motor", async () => {
     authOk();
     const ETAPA_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -370,10 +331,6 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     expect(db.updates).toEqual([]);
   });
 
-  /**
-   * O 403 acima mocka o `requireRole` para falhar SEMPRE — passaria igual se a
-   * escrita pedisse `agent`. Quem prova o papel da escrita é este.
-   */
   it("exige manager para escrever", async () => {
     authOk();
     makeDb({ stages: funil() });
@@ -382,11 +339,6 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  /**
-   * ⭐ O teste que mais importa. O pipeline EXISTE — só que noutra organização.
-   * Um handler que responde 404 depois de gravar é pior que um que responde 200,
-   * então o veredito não é o status: é a lista de updates emitidos.
-   */
   it("pipeline de outra organização → 404 e NENHUM UPDATE emitido", async () => {
     authOk();
     const db = makeDb({
@@ -456,12 +408,6 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     expect(body.data.mapeamento).toEqual(mapa({ new: "e1", won: "e3", lost: "e4" }));
   });
 
-  /**
-   * #3603 — a resposta do PUT SUBSTITUI o cache da tela (ver `useAgentMapping`).
-   * Se só o GET trouxesse os fluxos, salvar o mapeamento apagaria a linha dos
-   * gatilhos até o próximo recarregamento — e a tela passaria a esconder
-   * justamente o que ela existe para mostrar.
-   */
   it("a resposta do PUT também traz os fluxos armados por etapa", async () => {
     authOk();
     const ETAPA_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -552,11 +498,6 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     expect(body.error.message).not.toContain("e1");
   });
 
-  /**
-   * Alcançável se `is_won`/`is_lost` mudarem entre a leitura e a gravação. Raro,
-   * mas o texto do Postgres não pode ser o que o dono da clínica lê — é a mesma
-   * mensagem que a camada pura existe para evitar.
-   */
   it("23514 do CHECK → 409 em português, sem texto do Postgres", async () => {
     authOk();
     makeDb({

@@ -1,8 +1,3 @@
-/**
- * Fundação 9020 em PostgreSQL real. Não usa dublê de autorização/SQL.
- * A suíte não prova a integração futura do #3525 nem entrega WhatsApp.
- * As tentativas negativas rodam com ROLLBACK, inclusive se a base as permitir.
- */
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -68,16 +63,10 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await workerPool.end();
-  // O setup canônico recria o banco por arquivo. Não remover jobs isoladamente:
-  // os controles positivos criam drafts com FK legítima para approved_reply.
-  // A role é global ao cluster, portanto seus grants são descartados aqui.
   try { await pool.query(`drop owned by "${workerRole}"; drop role "${workerRole}"`); }
   finally { await pool.end(); }
 });
 
-// Predicado CAS real de identidade/lease, medido aqui em ordem sequencial.
-// A concorrência com LGPD exige também fn_service_lock ANTES do lock do job
-// (fila-snapshot-e-lgpd-concorrencia). A fiação do runtime pertence ao #3525.
 const freeze = `update public.job_queue j set catalog_presentation_snapshot=$5::jsonb
   where j.id=$1 and j.organization_id=$2 and j.kind='inbound_turn' and j.status='running'
     and j.locked_by=$3 and j.locked_at=$4::timestamptz and j.catalog_presentation_snapshot is null

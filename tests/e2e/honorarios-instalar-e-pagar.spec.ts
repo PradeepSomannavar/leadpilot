@@ -1,24 +1,3 @@
-/**
- * HONORÁRIOS PELA TELA: O DONO INSTALA O MÓDULO E O ESCRITÓRIO REGISTRA UM PAGAMENTO.
- *
- * O módulo de honorários (#1578, de @nsbastosconsultoria) é o primeiro no formato da
- * ADR-0002: as tabelas só nascem quando o administrador da instalação instala. A
- * condição do dono do produto para ele entrar (docs de decisão 61 e 66) é o teste
- * prático numa instalação nova — e o banco deste e2e é o `baseline.sql` aplicado do
- * zero, sem o módulo.
- *
- * O caminho, como um leigo faria:
- *   1. o dono do servidor acha "Módulos" no menu do painel e instala Honorários;
- *   2. a porta aparece em Análise e leva à tela;
- *   3. cria uma conta no caixa, um contrato de valor fixo e uma parcela;
- *   4. clica DUAS VEZES em "Pagar" — o clique duplo que pagava em dobro;
- *   5. o caixa tem UM lançamento daquela parcela, na conta escolhida.
- *
- * ⚠️ Instalar é da INSTALAÇÃO e não se desfaz: as specs que rodam depois desta,
- * na mesma parte, veem o menu com a porta nova. A ordem de execução não segue a
- * lista do workflow; na primeira rodada verde (job 108983924934) ela foi a 39ª
- * de 77 e a parte inteira passou.
- */
 import { expect, test } from "./helpers/test";
 
 import { lerCreds, loginComoDono } from "./helpers/login-admin";

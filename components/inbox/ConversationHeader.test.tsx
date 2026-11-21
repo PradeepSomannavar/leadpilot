@@ -6,14 +6,6 @@ import { ConversationHeader } from "./ConversationHeader";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 import type { EnderecoDaResposta } from "@/hooks/inbox/useEnderecoDaResposta";
 
-/**
- * "Fechar" e "Arquivar" usavam `window.confirm()` — mesmo defeito documentado
- * em `app/app/tasks/_components/ListaDeTarefas.tsx`: bloqueado em iframe,
- * ignora o tema, não passa por `t()`. Agora usam o `AlertDialog` da casa
- * (docs/doctrine/destrutivo-pede-confirmacao.md): o botão só ABRE o diálogo,
- * a mutação só dispara no clique de DENTRO dele.
- */
-
 const closeMutate = vi.hoisted(() => vi.fn());
 const arquivarMutate = vi.hoisted(() => vi.fn());
 const startCall = vi.hoisted(() => vi.fn());
@@ -45,9 +37,6 @@ vi.mock("@/hooks/inbox/usePauseAiAttendance", () => ({
 vi.mock("@/hooks/inbox/useIaComDono", () => ({
   useIaComDono: () => ({ mutate: iaComDonoMutate, isPending: false }),
 }));
-// Spec 21, etapa 15: o cabeçalho chama os hooks de pessoal em toda
-// renderização (antes dos early returns) — sem este mock, o `useMutation` real
-// exigiria QueryClientProvider e o teste inteiro caía.
 vi.mock("@/hooks/contacts/usePersonalContact", () => ({
   useMarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
   useUnmarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
@@ -114,11 +103,6 @@ function conversa(status: string): ConversationWithContact {
   } as unknown as ConversationWithContact;
 }
 
-/**
- * Abre o menu ⋯ (#3003): "Chamar", "Arquivar" e "Marcar como pessoal" deixaram a
- * barra e moram nele. Radix abre no `pointerdown`, então o clique do userEvent
- * seria um caminho diferente do real — o `fireEvent` é o mesmo gesto da tela.
- */
 async function abrirOMenu(): Promise<HTMLElement> {
   fireEvent.pointerDown(screen.getByTestId("menu-de-acoes"), {
     button: 0,
@@ -196,16 +180,6 @@ describe("ConversationHeader — 'IA com o dono' (#3967)", () => {
   });
 });
 
-/**
- * O BOTÃO "ASSUMIR" NUNCA SOME (#3012).
- *
- * Ele é a SAÍDA da regra que trava a caixa de mensagem até alguém assumir: se
- * ele desaparecesse em algum estado, a conversa ficaria sem caminho de volta. O
- * cabeçalho não conhece a preferência da organização de propósito — quem lê a
- * opção é o compositor —, então estes casos medem o que não pode depender dela:
- * o botão existe e funciona com a conversa SEM dono, e continua existindo com a
- * conversa já assumida por outra pessoa (onde ele é o gesto de reatribuir).
- */
 describe("ConversationHeader — 'Assumir' é a saída da trava (#3012)", () => {
   it("aparece e assume numa conversa SEM dono", async () => {
     const user = userEvent.setup();
@@ -356,21 +330,6 @@ describe("ConversationHeader — busca dentro da conversa (#1793)", () => {
   });
 });
 
-/**
- * FECHAR UMA CONVERSA DE CONTATO COM A EQUIPE — A PERGUNTA QUE FALTAVA (#3313).
- *
- * A trava de humano mora no CONTATO (`contacts.force_human`), não na conversa:
- * fechar não a soltava, e a próxima mensagem daquele cliente, dias depois, era
- * pulada pela IA sem ninguém perceber. O diálogo de fechamento passa a
- * perguntar, com «Devolver ao automático ao fechar» MARCADO por padrão.
- *
- * ─── SABOTAGEM ──────────────────────────────────────────────────────────────
- *   - pôr a pergunta em toda conversa: o caso "sem a trava" acusa (a escolha
- *     apareceria onde não há trava nenhuma para soltar);
- *   - inverter o padrão (nascer marcado em "manter"): o primeiro caso acusa;
- *   - mandar a chave sempre: o caso "sem a trava" acusa, porque o corpo
- *     ganharia um `devolver_ao_automatico: false` que ninguém pediu.
- */
 describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)", () => {
   function comTrava(force_human: boolean, status = "open"): ConversationWithContact {
     const atual = conversa(status);
@@ -462,11 +421,6 @@ describe("ConversationHeader — fechar conversa de contato com a equipe (#3313)
   });
 });
 
-/**
- * A linha só existe com as três condições juntas: a ficha tem telefone extra, o
- * canal responde pela última mensagem recebida e a rota devolveu um número.
- * Fora disso a resposta sai pelo principal, que o cabeçalho já mostra.
- */
 describe("ConversationHeader — por qual número a resposta sai (Spec 31, B2)", () => {
   function comTelefone(): ConversationWithContact {
     const atual = conversa("open");

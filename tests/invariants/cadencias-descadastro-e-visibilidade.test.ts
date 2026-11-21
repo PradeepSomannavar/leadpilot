@@ -1,13 +1,3 @@
-/**
- * Cadências (migration 9251): o descadastro vale pelo ENDEREÇO (hash por
- * organização) e pelo contato, e sobrevive ao negócio, à cadência e ao contato
- * apagados, à troca de e-mail e à fusão; o link resolve pelo destinatário do
- * envio; as rotas de inscrição e retirada só alcançam o
- * negócio que a sessão enxerga; e a leitura das inscrições e dos eventos segue
- * a visibilidade do negócio. Postgres real: as rotas rodam de verdade, com o
- * client da sessão como `authenticated` + JWT (a RLS decide) e o admin como
- * service_role.
- */
 import type { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/v1/cadencias/[id]/inscricoes/route";

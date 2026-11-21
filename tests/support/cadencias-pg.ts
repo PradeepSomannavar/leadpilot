@@ -33,9 +33,6 @@ export async function esperarBarreira(b: ReturnType<typeof barreira>) {
   finally { if (timer) clearTimeout(timer); }
 }
 
-/** Client da SESSÃO de um usuário: cada consulta roda como `authenticated` com o
- * JWT dele, então a RLS decide como no PostgREST. Use uma conexão só para isto:
- * a transação por consulta não pode se intercalar com outra no mesmo client. */
 export function sessaoEmConexao(client: pg.Client, userId: () => string) {
   const transporte = { query: async (sql: string, valores: unknown[] = []) => {
     await client.query("begin");
@@ -50,9 +47,6 @@ export function sessaoEmConexao(client: pg.Client, userId: () => string) {
   return pgComoSupabase(transporte as unknown as pg.Pool);
 }
 
-/** Destinatário de um envio da inscrição, na forma que a reserva grava; devolve o
- * id, que é o que o link de descadastro carrega. Para quando o caso não passa
- * pela reserva (inscrição já concluída, empresa desligada). */
 export function sqlDestinatarioDaInscricao(inscricao: string): string {
   return `with d as (insert into public.email_cadence_recipients(organization_id,email_hash,contact_id,enrollment_id)
     select e.organization_id, public.fn_cadencia_hash_do_email(e.organization_id, c.email), e.contact_id, e.id

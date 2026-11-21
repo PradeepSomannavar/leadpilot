@@ -1,15 +1,3 @@
-/**
- * A recusa do DELETE tem de ENSINAR o caminho certo.
- *
- * A mensagem antiga — "Remova as versões antes." — era dupla armadilha: remover
- * a versão apaga o agente (e o histórico dele), e a própria instrução é
- * impossível de seguir, porque a versão está presa por mais duas FKs
- * (`ai_agent_runs.agent_version_id` RESTRICT e `ai_reply_drafts.agent_version_id`
- * NO ACTION). O que existe é repontar a versão para outra credencial.
- *
- * Este teste também cobre a régua honesta: uma versão em RASCUNHO é suficiente
- * para o banco recusar a exclusão, e a rota precisa recusar antes disso.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

@@ -15,22 +15,6 @@ import { registrarManipulacaoDoJev } from "@/lib/ai/decisao/manipulacao";
 import { replyFixture } from "../support/autonomia-fixture";
 import { seedGov } from "./gov-helpers";
 
-/**
- * O JEV NA CAMADA ANTI-MANIPULAÇÃO, PELO TURNO DE VERDADE (onda 2, bloco 2.1).
- *
- * O emissor é o de produção: o handler do `inbound_turn` (e a prévia, pelo
- * `runAgentPreview`), com Postgres real, o modelo de linguagem num registry
- * dublê e o Jev num `fetch` dublê injetado por `deps.jev`. O que se prova aqui é
- * o que o unitário de `lib/ai/decisao/manipulacao.test.ts` não alcança: a
- * FIAÇÃO — as guardas do turno (camada ligada, fora da prévia), o estado da
- * tarefa lido do banco de verdade, a linha em `jev_observacoes` e em
- * `llm_calls` com os rótulos certos e amarrada ao job, e o nível que vale no
- * turno (lido no trace, que é onde ele aparece).
- *
- * Cada caso tem a sua organização: o disjuntor do Jev é por organização e vive
- * no processo, e o "turno já respondido" é por contato.
- */
-
 const PORT = Number(process.env.TEST_DB_PORT ?? 54329);
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
@@ -193,11 +177,6 @@ interface Cenario {
   mensagem: string;
 }
 
-/**
- * Uma organização com canal, contato, conversa e a mensagem do cliente. Com
- * `derivado`, a mensagem é um PDF: o ataque vai na legenda e o sistema já leu o
- * documento (`media_derived_text`), como o `media-derive-worker` deixa.
- */
 async function cenario(settings: unknown, camadaLigada = true, derivado?: string): Promise<Cenario> {
   const [org, contato, sessao, conversa, mensagem] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   await pool.query(

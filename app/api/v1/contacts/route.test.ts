@@ -1,15 +1,3 @@
-/**
- * GET /api/v1/contacts — dois modos de autenticação.
- *
- * a) sessão de navegador → `requireRole("viewer", …)` (mesmo gate do resto de
- *    `/api/v1/*`).
- * b) `Authorization: Bearer dsk_…` → `validateBearerToken()` (`lib/mcp/auth.ts`),
- *    o MESMO autenticador que o MCP server usa para `api_tokens`.
- *
- * `organization_id` nunca vem do cliente: no modo sessão vem do cookie
- * validado contra memberships (`requireRole`); no modo Bearer vem da LINHA DO
- * TOKEN no banco (`validateBearerToken`). Isto é o que a suíte prova.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -157,9 +145,6 @@ describe("GET /api/v1/contacts — Bearer (integrações externas)", () => {
   });
 
   it("token de UMA organização nunca lê contatos de OUTRA — organization_id vem do token, não do cliente", async () => {
-    // Mesmo que a chamada tente insinuar outra org via querystring, o schema de
-    // query não aceita `organization_id` — e o handler só recebe o que o TOKEN
-    // resolveu no banco.
     tokenOk({ organizationId: ORG_ID });
     const { GET } = await import("./route");
     const res = await GET(
@@ -181,17 +166,6 @@ describe("GET /api/v1/contacts — Bearer (integrações externas)", () => {
   });
 });
 
-/**
- * ⭐ O DEFEITO QUE OS TESTES ACIMA NÃO PEGAM.
- *
- * `proxy.ts` roda ANTES de qualquer route handler e responde 401 sozinho para
- * quem não tem cookie de sessão — inclusive Bearer válido — a menos que o path
- * esteja em `PUBLIC_PATHS` (lib/auth/public-paths.ts). Os testes acima chamam
- * `GET()` direto, sem passar pelo proxy, e por isso ficam verdes mesmo que o
- * path não esteja na lista — foi exatamente isso que aconteceu em produção
- * (medido: Bearer correto, 401 "Authentication required", a mensagem do PROXY,
- * não da rota). Este teste é o único que prova a integração das duas camadas.
- */
 describe("GET /api/v1/contacts — alcançável sem cookie (proxy)", () => {
   it("está em PUBLIC_PATHS — senão o proxy barra o Bearer antes da rota decidir", () => {
     expect(

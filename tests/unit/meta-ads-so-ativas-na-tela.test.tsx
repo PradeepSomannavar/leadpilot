@@ -1,13 +1,3 @@
-/**
- * A CAIXA "SÓ ATIVAS" NA TELA (#4412).
- *
- * Prova que o filtro chega à tabela desenhada: desmarcado mostra tudo, marcado
- * deixa só `status === "ACTIVE"` sem mexer na ordem do seletor, e quando o
- * filtro esvazia a tabela aparece a frase do filtro — não a de conta vazia.
- *
- * Sem rede e sem i18n: `useT` é o dublê identidade, então o rótulo na tela é a
- * própria chave em português.
- */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

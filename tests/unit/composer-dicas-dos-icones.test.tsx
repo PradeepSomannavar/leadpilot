@@ -1,13 +1,3 @@
-/**
- * #3268 — a dica dos TRÊS ícones da linha de ações do compositor.
- *
- * O #3296 entregou as dicas do "+" (anexos) e do emoji; este arquivo fecha o
- * terceiro ("Sugerir resposta") e prova o contrato nos TRÊS de uma vez, pela
- * TELA e não pela leitura do fonte: passar o mouse mostra o balão com o rótulo
- * DAQUELE ícone, o foco por TECLADO também o mostra, e sair (ou perder o foco)
- * o esconde. Assim, tirar o `Tooltip` de qualquer um dos três gatilhos deixa o
- * caso daquele ícone vermelho.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -46,13 +36,6 @@ const wrap = (ui: React.ReactNode) => (
   <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>
 );
 
-/**
- * O jsdom não calcula layout: todo `getBoundingClientRect` devolve um retângulo
- * de 0×0. O Radix mede a "área de graça" entre o gatilho e o balão para saber
- * quando o ponteiro saiu de vez — com tudo zerado a dica não fecha nunca. Aqui
- * o teste entrega o retângulo que o navegador daria, e só então o movimento de
- * sair do ícone tem geometria para ser medido.
- */
 function darLayout(el: Element, r: { top: number; left: number; width: number; height: number }) {
   vi.spyOn(el as HTMLElement, "getBoundingClientRect").mockReturnValue({
     x: r.left,
@@ -113,10 +96,6 @@ describe.each(ICONES)("dica do ícone de $nome (#3268)", ({ rotulo, dica, alheia
     expect(balao).not.toHaveTextContent(alheia);
     darLayout(balao, { top: 50, left: 90, width: 64, height: 40 });
 
-    // Sair do ícone: o ponteiro continua andando para FORA do gatilho e do
-    // balão. O Radix mantém a dica viva por uma "área de graça" entre os dois
-    // (para quem vai do botão ao texto) e só a fecha no `pointermove` seguinte
-    // — é esse movimento que o navegador faz sozinho e que aqui é declarado.
     await user.pointer({ target: document.body, coords: { clientX: 600, clientY: 600 } });
     await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
   });

@@ -6,19 +6,6 @@ import { FunisDoAgente } from "@/app/app/ai/agents/[id]/_components/FunisDoAgent
 import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
 import { NAV_DESTINATIONS, NAV_GROUPS } from "@/lib/navigation/registry";
 
-/**
- * A TELA ONDE SE MARCA EM QUE FUNIS O ASSISTENTE MEXE (spec 17 passo 3).
- *
- * O que esta tela precisa dizer, e que a medição mostrou ser necessário:
- *
- *  1. **o estado vazio é NOMEADO** — nenhum funil marcado é o default e é falha
- *     fechada, mas quem liga o papel e não marca nada concluiria que quebrou;
- *  2. **o funil de ENTRADA fora da marcação é AVISADO** — é o caso silencioso:
- *     o sistema cria um card por conversa todo dia num funil que o assistente é
- *     proibido de tocar, enquanto ele conversa normalmente;
- *  3. **nenhum jargão** — o dono de uma clínica lê esta tela.
- */
-
 function funil(id: string, name: string, is_default = false): FunilDaResposta {
   return { id, name, slug: name.toLowerCase(), description: null, position: 1, is_default, is_client_pipeline: false };
 }
@@ -70,9 +57,6 @@ describe("o que a tela EXPLICA", () => {
   });
 
   it("AVISA quando o funil de entrada ficou de fora — o caso silencioso", () => {
-    // O sistema cria um card por conversa nova no funil padrão (passo 1). Se ele
-    // não estiver marcado, os cards se acumulam num lugar que o assistente não
-    // pode organizar — e nada nisso dá erro.
     render(<FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} />);
     const aviso = screen.getByTestId("agente-entrada-de-fora");
     expect(aviso.textContent).toContain("Orders");
@@ -142,10 +126,6 @@ describe("a lacuna de tradução (passo 4)", () => {
   });
 
   it("o aviso aponta o caminho que EXISTE no menu, e leva até ele", () => {
-    // O texto dizia "Configurações › Funis" — um lugar que o menu não tem: a
-    // tela das etapas mora no CRM, atrás de "Ver tudo em CRM". O caminho é
-    // conferido contra o catálogo da navegação, para não divergir de novo
-    // quando alguém renomear o menu.
     const etapas = NAV_DESTINATIONS.find((d) => d.href === "/app/settings/tenant/pipelines");
     const grupo = NAV_GROUPS.find((g) => g.id === etapas?.group);
     expect(etapas && grupo?.hub).toBeTruthy();
@@ -159,9 +139,6 @@ describe("a lacuna de tradução (passo 4)", () => {
   });
 
   it("funil NÃO marcado com a mesma lacuna fica quieto", () => {
-    // Fora do escopo a lacuna não custa nada: ninguém prometeu que o assistente
-    // organizaria aquele funil. Mostrá-la ali seria cobrar configuração que não
-    // foi pedida — e é assim que um aviso vira ruído.
     render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} cobertura={MUDO} />);
     expect(screen.queryByTestId(`funil-mudo-${ANDREA.id}`)).toBeNull();
     expect(screen.queryByTestId("agente-funis-mudos")).toBeNull();

@@ -5,27 +5,6 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * ARQUIVO DE TRIAGEM (PR #194) — NÃO É PARA MERGE.
- *
- * O que ele protege: a alegação do corpo do PR de que existiam TRÊS defeitos
- * vivos de escrita em coluna gerada, cada um com um efeito de usuário
- * diferente. Nenhum dos três tinha, na `main` 9249e6f2, teste que medisse
- * COMPORTAMENTO — o gate que o PR traz
- * (`colunas-geradas-nao-sao-escritas.test.ts`) varre TEXTO do fonte, e texto
- * não é comportamento.
- *
- * Por que merece catraca: `GENERATED ALWAYS ... STORED` faz o Postgres recusar
- * a INSTRUÇÃO INTEIRA (SQLSTATE 428C9). O campo que se perde não é o gerado —
- * é o UPDATE todo. Os três caminhos aqui chamam o CÓDIGO DE PRODUÇÃO
- * (`patchContactHandler`, a rota POST de anonimização, `dispatchWahaEvent`),
- * nunca SQL escrito à mão: SQL à mão prova que o banco se defende, e o que
- * está em disputa é o que o código manda.
- *
- * As duas bordas de autenticação da rota de LGPD são as ÚNICAS coisas
- * substituídas (`createClient` e `requireRole`). O corpo da rota — a cascata,
- * a ordem, o objeto do UPDATE — é o de produção.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set");
@@ -47,11 +26,6 @@ const requestDbPool = new pg.Pool({
 });
 let requestUser = USUARIO;
 
-/**
- * A rota de LGPD é um Route Handler: ela busca o client dela sozinha. Trocamos
- * SÓ o transporte (o mesmo `pgComoSupabase` dos demais) e o `getUser`, que é
- * borda de autenticação e não tem nada a ver com o defeito medido.
- */
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
     const actor = requestUser;
@@ -134,9 +108,6 @@ afterAll(async () => {
 
 describe("o instrumento", () => {
   it("as colunas geradas que este arquivo supõe EXISTEM no banco medido", async () => {
-    // Sem isto, um banco sem as colunas geradas faria todos os casos abaixo
-    // passarem verdes por ausência de causa — e o relatório diria "não
-    // reproduz" onde o certo seria "não medi".
     const { rows } = await pool.query<{ chave: string }>(
       `select table_name || '.' || column_name as chave
          from information_schema.columns
@@ -286,9 +257,6 @@ describe("defeito 4 — fim do warm-up", () => {
       "select status, is_warmup_complete from channel_sessions where id = $1",
       [sessionId],
     );
-    // O `status` é o dado que o produto mostra. Ele não tem nada a ver com
-    // warm-up — e é ele que a instrução abortada levava junto, em silêncio:
-    // `handleSessionStatus` não checa o erro do UPDATE.
     expect(rows[0]!.status, "o espelho do canal congelou no estado antigo").toBe("WORKING");
     expect(rows[0]!.is_warmup_complete, "o aquecimento não foi marcado como concluído").toBe(true);
   });

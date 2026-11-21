@@ -1,45 +1,3 @@
-/**
- * #3143 — O TURNO ADIADO PELA JANELA DO AGENTE NÃO GRAVA A DECISÃO DUAS VEZES.
- *
- * ─── O defeito medido ────────────────────────────────────────────────────────
- *
- * Com o #2696 a checagem de horário de funcionamento do agente
- * (`msAteAJanelaAbrir`) desceu para DEPOIS de o roteador ter rodado
- * (`resolveConversationTurn`), da gravação em `ai_router_decisions` e de
- * `aplicaDestinoDaIntencao`. Num turno que chega com o horário do agente fechado
- * e a janela de envio do número aberta — 19h para um agente 8h-18h — o turno é
- * REAGENDADO depois de tudo isso.
- *
- * Reagendar não cria turno novo: `rescheduleJob` devolve a MESMA linha de
- * `job_queue` para 'pending' (sem consumir `attempts`), e a reexecução roda com
- * o mesmo `job_id`. O roteador roda de novo e, sem o conserto, o job termina com
- * DUAS linhas em `ai_router_decisions`, além de `aplicaDestinoDaIntencao` ter
- * rodado duas vezes (a segunda devolveria `ja_no_destino`/`destino_ocupado`).
- *
- * ─── O conserto, e a saída escolhida ─────────────────────────────────────────
- *
- * (b) REUSAR na reexecução a decisão já gravada: a guarda pergunta se ESTE job
- * já tem decisão em `ai_router_decisions` e, se tiver, não grava de novo nem
- * reaplica o destino do card. A outra saída da issue — não gravar quando o turno
- * vai ser adiado — exigiria ler a janela do agente antes do roteador, e é
- * justamente essa a ordem que o #2696 fixou (pedido de atendente e opt-out vêm
- * ANTES da janela): o turno que encerra em handoff com o agente fechado não é
- * adiado, e ali a decisão TEM de ser gravada.
- *
- * ─── O harness ───────────────────────────────────────────────────────────────
- *
- * Duas passagens do MESMO job no MESMO banco fingido — é o que a fila faz. O
- * banco guarda as linhas de `ai_router_decisions` inseridas, então a segunda
- * passagem enxerga o que a primeira gravou, e o relógio injetado escolhe o
- * horário de cada passagem (19h e 8h; 23h e 12h; 15h). O resto do turno segue o
- * caminho de produção e para na primeira chamada de modelo, que morre por falta
- * de config de LLM na org (`/config LLM/`) — o mesmo ponto de parada de
- * `tests/unit/filtro-de-palavra-chave-no-turno.test.ts`.
- *
- * A régua do card (`aplicaDestinoDaIntencao`) é dublada — não há CRM aqui — mas
- * continua sendo UM contador por passagem: é ele que prova o "não roda duas
- * vezes" do turno reagendado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const espias = vi.hoisted(() => ({
@@ -154,13 +112,6 @@ interface Consulta {
   params: unknown[];
 }
 
-/**
- * O banco fingido com o formato de CADA consulta que o turno faz — e, no meio
- * dele, a ÚNICA tabela que este arquivo mede: `ai_router_decisions`. Ela guarda
- * as linhas inseridas para que a passagem seguinte enxergue o que a anterior
- * gravou, exatamente como o Postgres de produção faz entre as duas execuções do
- * mesmo job.
- */
 function bancoFingido() {
   const decisoes: unknown[][] = [];
   const consultas: Consulta[] = [];

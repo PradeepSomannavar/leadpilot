@@ -1,32 +1,3 @@
-/**
- * A PARTE 4 DO E2E TEM DE FALAR COM OS SERVIÇOS QUE ELA MESMA SOBE.
- *
- * ## Os defeitos
- *
- * A parte 4 (`vps-fresh-onboarding`) sobe WAHA, redis e serverless-redis-http
- * (hoje por `docker run` no passo "Subir WAHA e o par Redis da VPS fresca";
- * no run citado, como `services:` do job) e publica as URLs deles no passo
- * "Ligar a VPS fresca". No run 35124188017 três coisas estavam erradas ao mesmo tempo, e
- * NENHUMA dizia o próprio nome:
- *
- * 1. **O app falava com outras portas.** O passo anexava
- *    `WAHA_API_BASE_URL=…:3000` ao `$GITHUB_ENV`, mas o servidor recebe o
- *    ambiente pelo `webServer.env` do `playwright.config.ts`, que é o ARQUIVO
- *    `.env.e2e` — e ali, em colisão, vence o arquivo (`…:3999`, porta vazia).
- *    O contêiner do WAHA registrou duas requisições no job inteiro, nenhuma do
- *    app; o QR nunca apareceu.
- * 2. **A espera pelo Redis falhava aberto.** O laço terminava sem `exit 1`, e
- *    a sonda nunca teria passado: sem `Content-Type: application/json` o
- *    serverless-redis-http responde 400 (medido contra o digest do compose).
- * 3. **O WAHA rodava WEBJS**, e `compatibleSession()` recusa qualquer engine
- *    que não seja NOWEB.
- *
- * O item 1 é uma classe, não uma instância: toda chave nova que o gerador do
- * `.env.e2e` escrever e o passo da parte 4 sobrepuser repete o defeito. Por
- * isso o caso dele EXECUTA o trecho do passo contra as linhas reais do gerador
- * e lê o resultado como o `playwright.config.ts` lê — em vez de procurar a
- * forma de um comando.
- */
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -175,9 +146,6 @@ describe("a parte 4 do e2e fala com os serviços que ela sobe", () => {
     const trecho = secao(PASSO, "# 3. A cadeia de Redis", "# 4. Alguns scripts");
     const { PATH } = pathComShims();
 
-    // O contrato medido contra o digest do compose: sem `application/json`, 400.
-    // Conta os PONGs: "o passo seguiu" sozinho também é o que uma espera que
-    // falha aberto faz, e aí este caso passaria sem a sonda nunca ter acertado.
     let pongs = 0;
     const srh = http.createServer((req, res) => {
       const json = (req.headers["content-type"] ?? "").startsWith("application/json");
@@ -233,9 +201,6 @@ describe("a parte 4 do e2e fala com os serviços que ela sobe", () => {
   });
 
   it("os contêineres sobem SÓ na parte 4 — nada de `services:` no job da matriz", () => {
-    // `services:` é chave do JOB: sobe nas quatro pernas. Custou ~51 s de
-    // "Initialize containers" a cada parte que não usa nenhum deles (run
-    // 35124188017), com as partes a ~2 min do teto de 30.
     const job = workflow.slice(workflow.indexOf("\n  e2e-parte:"), workflow.indexOf("\n    steps:", workflow.indexOf("\n  e2e-parte:")));
     expect(job, "o recorte do job e2e-parte saiu vazio — este caso virou peso morto").toContain("timeout-minutes");
     expect(job, "`services:` voltou ao job: os contêineres da parte 4 sobem nas quatro pernas").not.toMatch(/^ {4}services:/m);

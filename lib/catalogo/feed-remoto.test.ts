@@ -1,12 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A BUSCA DO FEED passa pela guarda de saída do webhook (`assertSafeOutboundUrl`
- * + `assertDestinoResolvidoSeguro`) ANTES de cada requisição — inclusive a de
- * cada salto de redirecionamento, que é onde o endereço interno chega depois de
- * a primeira URL ter passado. O DNS é substituído: o que se mede aqui é a ORDEM
- * (guarda antes do `fetch`), não a resolução.
- */
 vi.mock("@/lib/automation/outbound-ip", () => ({
   assertDestinoResolvidoSeguro: vi.fn(async (host: string) => {
     if (host === "interno.example") throw new Error("unsafe_url:private_ip");

@@ -1,12 +1,3 @@
-/**
- * A marca "mencionado" da lista de conversas (#2372).
- *
- * O sino e o push já avisam quem foi citado numa nota interna; o que faltava era
- * a lista de conversas dizer ONDE está o recado. Esta é a régua da marca: some
- * ao abrir a conversa, não duplica, e a identidade do snapshot só muda quando a
- * marca muda (é o que o `useSyncExternalStore` da tela usa para não re-renderizar
- * a lista inteira a cada tecla).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

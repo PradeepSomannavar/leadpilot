@@ -1,22 +1,3 @@
-/**
- * UMA CHAVE, UMA TELA — e quem decide é o catálogo, não a tela.
- *
- * O DEC-009 mudou o LUGAR da chave do serviço externo de e-mail: ela saía de
- * "Credenciais" (`/admin/configuracao`) e passou a morar em "E-mail"
- * (`/admin/email`), ao lado do servidor próprio, porque "como o meu servidor
- * manda e-mail" é um assunto só e estava dividido em duas telas.
- *
- * Mudança de lugar tem um modo de falhar próprio, e é silencioso: a chave
- * aparecer nas DUAS. Duas telas escrevendo na mesma linha do banco, cada uma com
- * o seu formulário, é como nasce a divergência que ninguém percebe — uma ganha
- * a correção seguinte e a outra fica mostrando ao operador uma verdade que já
- * mudou.
- *
- * A defesa é estrutural: cada tela filtra pelo campo `telaDona` do catálogo, e
- * nenhuma delas cita nome de chave. Enquanto for assim, "aparecer em duas" não
- * é um descuido possível — seria preciso escrever a chave numa tela à mão, que
- * é exatamente o que o segundo caso proíbe.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -35,9 +16,6 @@ describe("uma chave da instalação mora numa tela só", () => {
     }
     expect(porChave.get("RESEND_API_KEY")).toBe("email");
     expect(porChave.get("RESEND_FROM_EMAIL")).toBe("email");
-    // O contato de suporte NÃO foi junto: ele não é sobre como o e-mail sai, é
-    // sobre a quem o usuário escreve. Sem este caso, "mover o grupo e-mail
-    // inteiro" passaria por conserto.
     expect(porChave.get("SUPPORT_EMAIL")).toBe("credenciais");
   });
 

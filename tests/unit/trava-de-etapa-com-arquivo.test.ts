@@ -1,27 +1,3 @@
-/**
- * A TRAVA DE ETAPA DO CAMPO DE ARQUIVO (#2829, fatia 2).
- *
- * ─── O que esta fatia promete ──────────────────────────────────────────────
- *
- * A fatia 1 desenhou o campo `file` no card e passou a contar os anexos por
- * negócio. Aqui a contagem vira REGRA: entrar numa etapa que exige documento
- * sem ter documento é recusa — e a recusa nomeia o campo, senão a pessoa não
- * sabe o que anexar.
- *
- * O lugar da régua é `lib/leads/campos-exigidos.ts` (a MESMA função dos outros
- * cinco caminhos de escrita, #1536) e a fonte da verdade do que está anexado é
- * `camposComAnexo()`, que lê `crm_lead_attachments` — nunca `custom_fields`
- * (issue #3229). Um `custom_fields` forjado com a chave do campo não pode
- * satisfazer a exigência: só a linha de anexo satisfaz. É o caso 3 abaixo.
- *
- * ─── Os controles valem tanto quanto o caso feliz ──────────────────────────
- *
- * Uma trava que barra demais é pior que a ausência dela: o card fica preso na
- * própria coluna e não há o que fazer na tela. Por isso o arquivo só barra
- * onde o funil declarou `obrigatorio_em` (casos 4 e 6), a régua de TEXTO não
- * foi afrouxada (caso 5) e a CRIAÇÃO continua sem cobrar o documento (#3433,
- * caso 7) — o anexo é do negócio, que na criação ainda não existe.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -68,15 +44,6 @@ interface BancoFalso {
   leiturasDeAnexo: number;
 }
 
-/**
- * Banco falso do caminho do arrasto: funil (`settings`), etapa de destino,
- * lead e — o que esta fatia acrescenta — a tabela de ANEXOS.
- *
- * A tabela de anexos é respondida pela corrente (é assim que o client do
- * Supabase se comporta: `select().eq().eq()` é aguardável) e devolve o que o
- * cenário declarou. Qualquer outra tabela é erro: um caminho novo que passe a
- * consultar algo aqui precisa aparecer.
- */
 function bancoFalso(
   settings: unknown = null,
   opcoes: {
@@ -232,9 +199,6 @@ describe("POST /api/v1/leads/[id]/move — a etapa que exige arquivo", () => {
   });
 
   it("anexo em OUTRO campo não satisfaz: a chave do arquivo é a do campo exigido", async () => {
-    // O negócio tem documento, só não é o que esta etapa pede. Contar "quantos
-    // anexos o card tem" em vez de "quais campos têm anexo" liberaria o move
-    // sem o voucher — e o funil é por CAMPO (é o recorte da fatia 1).
     const falso = bancoFalso(
       { fields: [VOUCHER] },
       { anexos: [{ field_key: "comprovante" }, { field_key: "contrato" }] },
@@ -266,9 +230,6 @@ describe("POST /api/v1/leads/[id]/move — a etapa que exige arquivo", () => {
   });
 
   it("campo de arquivo que a etapa de destino NÃO exige não bloqueia (controle)", async () => {
-    // `obrigatorio_em` aponta para OUTRA etapa: no caminho A → B o documento é
-    // opcional, e um funil que só quer o arquivo na emissão não pode travar a
-    // entrada em Cotação.
     const falso = bancoFalso({
       fields: [{ ...VOUCHER, obrigatorio_em: { etapas: [STAGE_A] } }],
     });
@@ -338,24 +299,9 @@ describe("POST /api/v1/leads/[id]/move — a etapa que exige arquivo", () => {
   });
 });
 
-/**
- * A CRIAÇÃO NÃO COBRA O ARQUIVO (#3433) — e a fatia 2 não pode quebrar isso.
- *
- * A retomada CRIA o negócio: o anexo mora em `crm_lead_attachments.lead_id` e
- * só pode ser enviado depois que ele existe. Uma pré-checagem mais dura que o
- * escritor (`createLeadHandler`, que passa `semAnexosAinda`) responderia 422
- * para sempre — a etapa exigente viraria inalcançável por esse caminho, que é
- * exatamente a impossibilidade que a #3433 fechou.
- */
 describe("a retomada entra na etapa que exige arquivo (criação, #3433)", () => {
   const ORIGEM = "77777777-7777-4777-8777-777777777777";
   const ETAPA = "88888888-8888-4888-8888-888888888888";
-  /**
-   * Sentinela de FRONTEIRA: o banco falso responde só até a régua de campos.
-   * Chegar aqui significa que a régua aprovou a retomada e o fluxo entrou na
-   * criação (`createLeadHandler`) — o que este arquivo prova é que a recusa não
-   * é mais a do campo de arquivo. A criação em si tem teste próprio.
-   */
   const CHEGOU_NA_CRIACAO = "chegou-na-criacao";
 
   function bancoDaRetomada(settings: unknown) {

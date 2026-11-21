@@ -1,17 +1,4 @@
 // @vitest-environment node
-/**
- * POST /api/v1/contacts/import/agenda (#2736) — a fronteira da rota.
- *
- * O serviço (`lib/contacts/agenda-do-celular.ts`) tem os testes dele com
- * dublês; aqui se prova o que é da ROTA: quem pode pedir, o que é recusado
- * ANTES de falar com o aparelho (body malformado, canal de outro tenant, canal
- * sem método de agenda, número desconectado) e o envelope que a tela lê.
- *
- * `@/lib/channels` é dublado aqui — resolveSessionRef e getAdapter — porque o
- * contrato do seam (a coluna do identificador, o adapter que implementa
- * `listPhonebook`) é testado lá; o que importa nesta fronteira é o que a rota
- * FAZ com as duas respostas, inclusive quando o adapter lança.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -155,9 +142,6 @@ describe("POST /api/v1/contacts/import/agenda", () => {
   });
 
   it("canal sem o método de agenda é 409, antes de gastar uma chamada no aparelho", async () => {
-    // O adapter existe mas não implementa `listPhonebook` — é a pergunta
-    // "este canal tem agenda?" respondida pela presença do método, sem uma
-    // linha aqui dizendo qual é o provider.
     vi.mocked(getAdapter).mockReturnValue({} as never);
     const r = await POST(requisicao({ channel_session_id: CANAL }));
     expect(r.status).toBe(409);
@@ -248,18 +232,6 @@ describe("POST /api/v1/contacts/import/agenda", () => {
     expect(body.error.message).not.toContain("503");
   });
 
-  /**
-   * O DANO DO #4102: a leitura da agenda falha com um status do transporte que
-   * quer dizer "o store da sessão está desligado" (a opção "Guardar o histórico
-   * anterior à vinculação"), e o `catch` desta rota tratava TODO erro como "o
-   * WhatsApp não respondeu". Quem estava conectado lia que o número não
-   * respondia — e ficava travado sem saber que faltava ligar uma chave da
-   * própria tela de conexões.
-   *
-   * A classificação do status (400 → store, timeout → relógio, 401/403 →
-   * sessão, 5xx → servidor) é de `lib/channels/agenda-do-aparelho-falha.ts`,
-   * com teste próprio lá; aqui se mede o que a ROTA faz com cada motivo.
-   */
   it("acervo desligado diz que a opção 'Guardar o histórico' está desligada — e onde ligá-la", async () => {
     vi.mocked(sincronizarAgendaDoCelular).mockRejectedValue(
       new FalhaDaAgendaDoAparelho("acervo_desligado", "transporte_recusou_a_agenda"),

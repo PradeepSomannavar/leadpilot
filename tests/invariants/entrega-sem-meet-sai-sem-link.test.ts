@@ -1,27 +1,3 @@
-/**
- * O COMPROMISSO SEM MEET SAI DE VERDADE, E SAI SEM LINK.
- *
- * ## Por que este arquivo existe
- *
- * Sabotei o worker — devolvi a exigência de link para todo compromisso — e
- * **nenhum teste caiu**: 51 casos verdes. O worker é quem bloqueia a entrega
- * antes de mandar (`settle("blocked:channel")`), e essa decisão não tinha vigia.
- * Previ 0 e escrevi antes que, se desse 0, seria lacuna minha. Deu 0.
- *
- * Os outros arquivos desta fatia provam as DECISÕES (gatilho, porteiro, texto).
- * Este prova o CAMINHO: o handler real, a fila real, o canal real, e a mensagem
- * que chega do outro lado — que é onde o cliente está.
- *
- * ## As duas direções
- *
- *   1. presencial sem link nenhum → a mensagem SAI, e não fala de link;
- *   2. com Meet e link pronto → a mensagem SAI com o link.
- *
- * A segunda não é decoração: sem ela, um worker que apagasse o link de todo
- * mundo passaria na primeira.
- *
- * Recorte do PR #803, de @paulolimajr77 — o arquivo é acréscimo da triagem.
- */
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import pg from "pg";
@@ -150,9 +126,6 @@ async function entregar(f: Awaited<ReturnType<typeof cenario>>): Promise<string[
       log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
       sleep: async () => {},
     } as never);
-    // ⚠️ `locked_at::text`: o porteiro compara o instante por igualdade exata, e
-    // o `Date` do driver trunca os microssegundos do `timestamptz`. Com `Date`,
-    // a entrega é recusada por RELÓGIO e não por regra — medido.
     const job = (
       await pool.query(
         "update job_queue set status='running',locked_by='meet-worker',locked_at=clock_timestamp(),attempts=attempts+1 where id=$1 returning *,locked_at::text claim_acquired_at",

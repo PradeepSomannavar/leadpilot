@@ -1,10 +1,3 @@
-/**
- * B2 da revisão do #1573: a tela mandava `flow_pointer_id` no PUT dos membros
- * do roteador, o Zod o descartava, e o INSERT nem tinha a coluna — o vínculo
- * intenção → roteiro nunca era gravado. Aqui a ROTA roda de verdade (schema +
- * gravador), nos dois caminhos (Postgres e HTTP), com o banco de mentira só
- * respondendo às consultas.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

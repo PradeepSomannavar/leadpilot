@@ -1,11 +1,3 @@
-/**
- * A IDEMPOTÊNCIA DA SÍNTESE — provada sem Postgres de verdade.
- *
- * `LedgerStore` é um dublê em memória que se comporta como `pgSendLedger`
- * frente a `resolverChaveDoLedger` (create → 23505 → find → talvez rotate),
- * porque é exatamente esse comportamento que `resolverCaminhoDeVoz` depende
- * de estar correto.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/ai/voz/sintetizar", () => ({
@@ -92,9 +84,6 @@ describe("resolverCaminhoDeVoz", () => {
   });
 
   it("retry de uma nota de voz em opus (.ogg): reusa com a etiqueta do opus, não audio/mpeg", async () => {
-    // Era `audio/mpeg` fixo no reuso — certo só enquanto toda voz era mp3. No
-    // canal oficial, um retry com a etiqueta errada faria a plataforma recusar
-    // a mídia que a primeira tentativa tinha acertado.
     vi.mocked(sintetizarVoz).mockClear();
     const store = storeEmMemoria({ status: "requested", media_storage_path: "org1/conv1/voz-agente-job1-1.ogg" });
     const r = await resolverCaminhoDeVoz({

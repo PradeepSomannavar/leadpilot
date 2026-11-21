@@ -1,18 +1,3 @@
-/**
- * GET/PUT /api/v1/ai/cases/alerta e POST /api/v1/ai/cases/alerta/teste.
- *
- * ## O que este arquivo prova, e o que ele NÃO prova
- *
- * Prova o que a rota faz com a resposta do banco: que cada exceção do RPC vira
- * uma frase e um código próprios, que a auditoria sai com o número MASCARADO, e
- * que a pergunta do "número que já é cliente" chega à tela como pergunta (422 +
- * código) em vez de virar erro genérico.
- *
- * **Não** prova a guarda de suporte. Quem a cobra é
- * `tests/unit/suporte-cobertura-de-efeitos.test.ts`, que varre o TEXTO de todo
- * handler mutante — e é ele o instrumento, porque aqui a função está mockada e
- * apagá-la da rota deixaria estes casos verdes.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -138,9 +123,6 @@ describe("GET — o estado da tela", () => {
     const r = await GET(new NextRequest("http://localhost/api/v1/ai/cases/alerta"));
     expect(r.status).toBe(200);
     const corpo = (await r.json()) as { data: typeof ESTADO_VAZIO };
-    // Alertas, conexões, entregas e laço saem JUNTOS: duas consultas
-    // independentes deixariam a tela dizendo "nenhuma conexão" com o seletor
-    // cheio.
     expect(Object.keys(corpo.data).sort()).toEqual([
       "avisos",
       "conexoes",
@@ -182,10 +164,6 @@ describe("PUT — salvar a configuração", () => {
   });
 
   it("a chave `whatsapp` AUSENTE atravessa o corpo intacta (#3935)", async () => {
-    // O contrato do banco lê a chave ausente como "a tela não falou deste
-    // membro" (não mexe) e o `null` como "apague". Se a rota completasse a
-    // ausência com `null` — que é o que o `zod` faria sem o `.optional()` —, a
-    // tela que não exibiu a equipe voltaria a apagar o número de todo mundo.
     const MEMBRO = "44444444-4444-4444-8444-444444444444";
     const { rpc } = clienteDeSessao({});
     await PUT(
@@ -232,9 +210,6 @@ describe("PUT — salvar a configuração", () => {
   });
 
   it("a auditoria diz QUAL regra autorizou o destino (#3900)", async () => {
-    // `api_audit_log` é append-only: "a pessoa confirmou" e "o número é da
-    // equipe, então não vira interno" precisam ser distinguíveis anos depois,
-    // senão ninguém entende por que uma atendente continuou chegando ao CRM.
     const ler = () =>
       (vi.mocked(audit).mock.calls[0]![0] as { metadata: Record<string, unknown> }).metadata;
 

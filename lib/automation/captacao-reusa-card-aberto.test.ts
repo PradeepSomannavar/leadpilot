@@ -98,10 +98,6 @@ const FONTE = {
 /** Quem NUNCA ligou a opção — o padrão da coluna (migration 0722). */
 const FONTE_DESLIGADA = { ...FONTE, reuse_open_lead_on_capture: false };
 
-/**
- * O card ABERTO do mesmo contato no MESMO funil — o do follow-up em andamento,
- * com valor já corrigido à mão, que não pode ser sobrescrito por reenvio.
- */
 const CARD_ABERTO = {
   id: "lead-aberto",
   contact_id: "contato-1",

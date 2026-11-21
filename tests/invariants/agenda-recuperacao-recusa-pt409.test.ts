@@ -3,17 +3,6 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GOV_AGENT_A, GOV_ORG, GOV_SESSION, seedGov } from "./gov-helpers";
 
-/**
- * A recuperação de falta sobrevive à troca de `service_stale` de 40001 para PT409 (#2805).
- *
- * `fn_appointment_recover` chama `fn_service_event_origin` dentro de um bloco que
- * transforma a recusa em recibo 'stale' + aviso na Central. O bloco capturava só
- * `serialization_failure` (40001); com a 0654 a recusa sai `PT409` e escapava dele:
- * sem recibo, sem aviso, e o evento ia para dead depois de 5 tentativas.
- *
- * Arquivo próprio porque `agenda-presenca-recuperacao.test.ts` é congelado pelo
- * pre-commit; os auxiliares abaixo são o recorte mínimo dos de lá.
- */
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 3,

@@ -1,24 +1,3 @@
-/**
- * A MÍDIA ENCAMINHADA CHEGA COMO OBJETO — E A GUARDA ANTI-SSRF É QUEM PROVA.
- *
- * ─── Por que este arquivo NÃO dubla o handler ───────────────────────────────
- *
- * O teste anterior do encaminhamento dubla `sendMessageHandler`, e foi por isso
- * que ele não viu o defeito: a guarda anti-SSRF do envio mora DENTRO do handler
- * (`app/api/v1/messages/_handler.ts`), então um handler dublado nunca a executa.
- * O encaminhamento de uma imagem recebida passava verde no teste e devolvia 422
- * `unsafe_media_url` para a pessoa — com o texto técnico "media_url recusada".
- *
- * Aqui o handler é o REAL, com o dublê de banco compartilhado, e o que se mede é
- * o que o provedor recebe: a mídia do encaminhamento sai por
- * `media_storage_path` (o objeto COPIADO para a pasta da conversa de destino,
- * assinado pelo Storage), nunca pela `media_url` crua que o WAHA mandou.
- *
- * A sabotagem que este teste pega, e que foi rodada à mão: devolver o envio pela
- * `media_url` crua (sem `media_storage_path`) faz a guarda real recusar
- * `http://localhost:3000/api/files/default/ABC.jpg` com `unsafe_url:https_required`
- * — 422 `unsafe_media_url`, e o teste fica VERMELHO pelo motivo certo.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";

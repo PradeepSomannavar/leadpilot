@@ -1,15 +1,3 @@
-/**
- * Receitas prontas — o ramo de ERRO da tela.
- *
- * Living System, item 1: nunca silêncio. Quando a query falha, a tela deve
- * mostrar uma mensagem legível com botão "Tentar de novo", e "Carregando…"
- * deve sumir.
- *
- * E o 422 da gravação: a rota devolve `details.fieldErrors` com o CAMINHO do
- * campo que falhou ("esconder.meta_key", "esconder.valores"), e a tela mostra
- * o RÓTULO legível desse caminho ("Campo a esconder", "Valores a esconder") —
- * nunca o caminho cru, que não diz nada para quem opera.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { act, render, screen, fireEvent } from "@testing-library/react";

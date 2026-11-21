@@ -10,23 +10,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * "VER AS FOTOS QUE O CLIENTE ENVIA", POR AGENTE (migration 9108), sobre o
- * baseline instalado e pelo turno real (handler de `inbound_turn`).
- *
- *  1. A coluna nasce `true` e NOT NULL: toda versão que existe segue vendo foto.
- *     O loader do motor a lê — sem a coluna, todo turno falharia com 42703.
- *  2. A versão PUBLICADA não muda a opção: sem a linha no trigger
- *     `fn_ai_agent_version_content_immutable`, a service key ligaria a visão de
- *     um agente no ar sem versão nova e sem trilha.
- *  3. No turno, o agente com a opção DESLIGADA não recebe a descrição da foto
- *     — que existe, porque outro agente da empresa a pediu — e sim o aviso de
- *     imagem não vista, no histórico e na linha que o turno responde. Nem a
- *     IMAGEM NATIVA vai ao modelo (`multimodal_input` vem ligado, e é o caminho
- *     principal pelo qual o agente vê a foto). O controle é o mesmo turno com a
- *     opção ligada, que lê a descrição e recebe a imagem.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

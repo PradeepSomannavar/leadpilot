@@ -2,10 +2,6 @@ import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  // `null` (e não `{ code: "", message: "" }`) porque a rota checa `if (error)`:
-  // um objeto vazio é truthy e viraria 500 "não consegui registrar o pedido"
-  // em TODO caminho de sucesso — o mock antigo só passava porque nenhum caso
-  // original chegava ao insert.
   insertError: null as { code: string; message: string } | null,
   audit: vi.fn(),
   insertRow: vi.fn(),
@@ -13,13 +9,6 @@ const mocks = vi.hoisted(() => ({
     user: { id: "owner" },
     platformAdmin: { user_id: "owner", scope: "full", mfa_required: false },
   })),
-  /**
-   * Fila de respostas por tabela: cada `maybeSingle()` consome a próxima da
-   * fila; esgotada, vale o padrão (system_version com 1.0.0 → 1.1.0; o resto,
-   * sem linha). Preciso de fila — e não de "a última chamada" — porque a volta
-   * (#2757) consulta `system_update_runs` DUAS vezes na mesma requisição: o
-   * último run (o alvo) e o run em andamento (a cerca).
-   */
   respostas: {} as Record<
     string,
     Array<{ data: unknown; error: { code: string; message: string } | null }>
@@ -127,15 +116,6 @@ it("support_readonly não dispara atualização: 403 forbidden_scope, nada grava
   expect(mocks.audit).not.toHaveBeenCalled();
 });
 
-// ── O pedido de volta (#2757) ──────────────────────────────────────────────
-//
-// O botão "Voltar para a versão anterior" manda o MESMO pedido que a tela já
-// mostrava em forma de comando — e o alvo é a versão de onde a última
-// tentativa SAIU (`from_version` do último run), nunca a última release:
-// instalar a publicada seria reinstalar a release que acabou de quebrar.
-// O `--force` é assunto do agente do host (é ele que tem o git na mão);
-// aqui só se registra a ordem, como em todo pedido.
-
 function reqDeVolta() {
   return new NextRequest("http://localhost/api/v1/system/update", {
     method: "POST",
@@ -156,9 +136,6 @@ it("registra a volta com alvo na versão de onde se saiu, e não na última publ
   const res = await POST(reqDeVolta());
   expect(res.status).toBe(200);
   const body = await res.json();
-  // O run pedido é uma volta para 1.0.0 — enquanto o ambiente está em
-  // 1.1.0, que é a release publicada. Se o alvo viesse do ambiente, a tela
-  // mostraria um "voltar" que reinstalaria a release ruim.
   expect(body.data.to_version).toBe("v1.0.0");
   expect(body.data.run_id).toBe("run-novo");
   expect(mocks.audit).toHaveBeenCalledWith(
@@ -174,10 +151,6 @@ it("registra a volta com alvo na versão de onde se saiu, e não na última publ
 });
 
 it("uma volta também serve quando o sistema está em dia — a recusa 'você já está na mais recente' é só do caminho de atualizar", async () => {
-  // O caso que a tela encontra depois de uma volta do agente: o sistema já
-  // voltou para a versão antiga (current = from = 1.0.0) e o dono quer
-  // completar a volta no CÓDIGO. Um `latest === current` barrando tudo
-  // transformaria este botão em 409 perpétuo.
   mocks.respostas.system_version = [
     { data: { current_version: "1.1.0", latest_version: "1.1.0" }, error: null },
   ];
@@ -196,9 +169,6 @@ it("recusa a volta quando o último run não é uma falha — sucesso não tem o
 });
 
 it("recusa a volta quando a versão de onde se saiu não é publicada — e aponta o plano B", async () => {
-  // Instalação fora de release não tem imagem publicada com esse nome para
-  // puxar para trás: `update.sh --to <marca de dev>` terminaria em "não
-  // consegui puxar". A saída é o comando de refazer, que a tela mantém.
   comRuns({ id: "run-dev", status: "failed", from_version: "dev-abc1234" });
   const res = await POST(reqDeVolta());
   expect(res.status).toBe(409);
@@ -224,9 +194,6 @@ it("a volta também obedece a cerca de atualização em andamento", async () => 
 });
 
 it("o caminho de atualizar continua registrando o pedido antigo sem corpo", async () => {
-  // O clique antigo da tela manda `{}` (e versões mais antigas, corpo nenhum):
-  // recusar corpo malformado aqui quebraria o "Atualizar agora" para consertar
-  // o "Voltar".
   const res = await POST(
     new NextRequest("http://localhost/api/v1/system/update", { method: "POST" }),
   );
@@ -243,25 +210,10 @@ it("o caminho de atualizar continua registrando o pedido antigo sem corpo", asyn
       }),
     }),
   );
-  // O caminho de SEMPRE não pode ganhar nem log nem metadado de força: são
-  // três pedidos nesta rota (`{}`, `{rollback:true}`, `{force:true}`) e os dois
-  // últimos têm de continuar distinguíveis depois, na auditoria.
   const metadataDoDeSempre = mocks.audit.mock.calls[0]?.[0]?.metadata as Record<string, unknown>;
   expect(metadataDoDeSempre).not.toHaveProperty("force");
   expect(logger.info).not.toHaveBeenCalled();
 });
-
-// ── O clique de força (#2756) ──────────────────────────────────────────────
-//
-// O botão "Forçar atualização" manda `{ force: true }` — UMA chave, sem
-// caminho nenhum. O SERVIDOR deriva o comando a partir do mesmo run de falha
-// que a tela leu para montar `<Comando>`, e as duas pontas se costuram pela
-// MESMA frase literal (`comandoDeVolta`, em `UpdatePanel.test.tsx`).
-//
-// É força que atravessa o 409 "você já está na versão mais recente": depois de
-// uma falha o `git checkout` já tinha dado certo e `current` coincide com
-// `latest`. Sem `--force` o `update.sh` responderia a mesma coisa e sairia
-// com 0 — o falso sucesso que mantinha o botão desligado.
 
 function reqDeForca() {
   return new NextRequest("http://localhost/api/v1/system/update", {
@@ -300,9 +252,6 @@ it("registra a força com o alvo derivado do run de falha — e loga o comando q
 });
 
 it("a força atravessa o 409 'você já está na versão mais recente' — é o estado que ela existe para sair", async () => {
-  // Depois da falha o host reporta a versão ALVO, e ela é a mais recente: o
-  // caminho de atualizar recusaria aqui, e é exatamente o clique que não pode
-  // ser recusado.
   hostComForca(true, "1.1.0", "1.1.0");
   comRuns({ id: "run-quebrado", status: "failed_rolled_back", from_version: "1.0.0" });
   const res = await POST(reqDeForca());
@@ -312,9 +261,6 @@ it("a força atravessa o 409 'você já está na versão mais recente' — é o 
 
 it("força fora de release: sem `--to` derivado, com o `--force` puro no log", async () => {
   hostComForca();
-  // `from_version` de instalação seguindo o repositório não tem imagem
-  // publicada com esse nome para puxar. O comando da tela é o `--force` puro,
-  // e o alvo do run cai no `latest` — que é o que o `update.sh` resolveria sozinho.
   comRuns({ id: "run-dev", status: "failed", from_version: "dev-abc1234" });
   const res = await POST(reqDeForca());
   expect(res.status).toBe(200);

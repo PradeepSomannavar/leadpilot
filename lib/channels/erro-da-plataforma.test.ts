@@ -1,8 +1,3 @@
-/**
- * A falha de envio pelo número oficial chega em três formatos, e os três têm de
- * dar o MESMO código — é por ele que a campanha decide se segue para a próxima
- * pessoa ou se para inteira (modelo pausado, número restringido, pagamento).
- */
 import { describe, expect, it } from "vitest";
 
 import { motivoDaFalhaDaMensagem } from "@/lib/inbox/motivo-da-falha";

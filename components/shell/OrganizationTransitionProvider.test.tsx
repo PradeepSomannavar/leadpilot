@@ -1,11 +1,3 @@
-/**
- * Aba que estava recarregando quando outra aba trocou o acompanhamento de suporte.
- *
- * O aviso entre abas é o evento `storage`, e ele só chega a documento que já
- * registrou o listener. No e2e (run 37556998653), a `sameTab` começou a recarregar
- * ~400 ms antes de a aba principal gravar o aviso do `end()` e só rodou os efeitos
- * ~230 ms depois dele: perdeu o aviso e ficou na organização do suporte (#2471).
- */
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AVISO, OrganizationTransitionProvider } from "./OrganizationTransitionProvider";
@@ -47,12 +39,6 @@ describe("aviso de troca de acompanhamento dado antes da hidratação", () => {
     expect(screen.queryByTestId("organization-transition")).toBeNull();
   });
 
-  // A aba que GRAVA o aviso navega logo em seguida (`window.location.assign`), então o
-  // documento novo dela nasce com o contexto novo. Só que o início dele fica a frações
-  // de milissegundo do carimbo, e `Date.now() - performance.now()` (ms inteiro contra
-  // relógio monotônico) não separa os dois: no CI a inbox se recarregou sozinha depois
-  // de "Sair do acompanhamento" e abortou a navegação seguinte (runs 37559681226 e
-  // 37566458017, #1879). Aqui o relógio diz "aviso posterior", e a aba não pode cair nele.
   it("aviso gravado por esta mesma aba: não recarrega, mesmo que o relógio diga posterior", () => {
     notifySupportTransition();
     montar();
@@ -80,21 +66,7 @@ describe("aviso de troca de acompanhamento dado antes da hidratação", () => {
   });
 });
 
-// ─── A aba vizinha: a recarga do evento `storage` abre um documento só ───────
-//
-// No trace do run 38125887558 (#2800), a aba vizinha carregou DUAS vezes
-// depois de sair do acompanhamento (19.565 e 20.186): a recarga disparada
-// pelo evento `storage` abria um documento que, sem carimbo próprio, caía na
-// comparação de relógio e recarregava de novo. `Date.now()` em ms inteiro não
-// separa o início do documento do carimbo — a margem medida foi de −0,2 a
-// 0,00 ms —, o mesmo limite que o #1879 contornou para a aba que grava o
-// aviso via sessionStorage. A vizinha não tinha esse carimbo.
 describe("aba vizinha: a recarga do evento storage abre um documento só", () => {
-  // A produtora do aviso é OUTRA aba. Em jsdom há uma única sessionStorage
-  // compartilhada, então o carimbo que a produtora grava para si (#1879) não
-  // é reproduzível aqui: a visão da vizinha é modelada gravando só o
-  // localStorage, que é o que atravessa abas. A sessionStorage dela fica sem
-  // o carimbo, como no trace.
   it("o documento aberto pela recarga do evento não recarrega uma segunda vez", () => {
     const documentoA = montar();
     const agora = Date.now();

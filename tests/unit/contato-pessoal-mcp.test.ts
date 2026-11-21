@@ -16,34 +16,6 @@ import { crmGetConversation, crmGetConversationHistory } from "@/lib/mcp/tools/c
 import { crmGetLead } from "@/lib/mcp/tools/leads";
 import { crmStartConversationAndSend } from "@/lib/mcp/tools/start-conversation";
 
-/**
- * MCP: LEITURA EXCLUI, ESCRITA RECUSA (spec 21, etapa 12).
- *
- * Leitura (lista, busca, ficha, histórico) não devolve pessoal; escrita
- * (criar lead, mover, retomar, enviar, abrir conversa) recusa pessoal.
- * `crm_send_whatsapp_message` herda a recusa do `sendMessageHandler` (etapa
- * 11); `crm_start_conversation_and_send` recusa ANTES de abrir, para não
- * nascer conversa vazia; `crm_propose_contact_field` NÃO muda (D9).
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Tirar a recusa do `crm_get_contact`: a ficha de pessoal abre e o caso
- *   "ficha recusa" cai (vaza telefone/e-mail ao assistente externo).
- * - Tirar o diagnóstico de 404 da conversa/histórico/lead: o modelo recebe
- *   "não encontrado" para o que existe e o caso do motivo cai.
- * - Tirar o `.not("contact_id", ...)` do `listLeadsHandler`: o negócio de
- *   pessoal volta à lista e o caso da lista cai.
- * - Tirar a checagem de `openSharedContactConversation`: a rota
- *   `open-with-contact` volta a abrir conversa para pessoal.
- * - Tirar a pré-checagem do `crm_start_conversation_and_send`: nasce conversa
- *   vazia antes do `send` recusar.
- * Linha para reverter: `lib/mcp/tools/contacts.ts`,
- * `lib/mcp/tools/conversations.ts`, `lib/mcp/tools/leads.ts`,
- * `lib/mcp/tools/start-conversation.ts`, `app/api/v1/leads/_handler.ts`,
- * `lib/messaging/open-shared-contact-conversation.ts`,
- * `app/api/v1/conversations/open-with-contact/route.ts`,
- * `app/api/v1/calls/route.ts`, `app/api/v1/voice/calls/history/route.ts`.
- */
-
 const RAIZ = process.cwd();
 const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
 const semComentarios = (src: string) =>

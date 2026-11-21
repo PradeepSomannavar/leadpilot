@@ -1,33 +1,3 @@
-/**
- * O AVISO SÓ AFIRMA O QUE ALGUMA LINHA DE CÓDIGO APUROU.
- *
- * ## O defeito
- *
- * `avisarPromessasEmAberto` disparava por `promessas.length > 0` — a contagem de
- * promessas que o **Conversador** declarou — e o texto que chegava à Central
- * dizia "o sistema ainda não registrou o cumprimento". Nenhuma linha olhava o que
- * o Operador tinha feito: o retorno de `runModelCall` era descartado. O aviso
- * nascia inclusive quando o papel acabara de agendar o retorno, e inclusive
- * quando nenhuma chamada de modelo aconteceu.
- *
- * Era a única coisa que a feature mostrava ao dono do negócio, e era uma
- * afirmação sem apuração. Alarme que dispara sempre não informa — treina a
- * ignorar o alarme que importa.
- *
- * ## O que se apura, e o que continua não se sabendo
- *
- * `apuraDonoDaPromessa` responde **"alguém ficou responsável?"**, que é o que o
- * sistema consegue medir. Não responde "foi cumprida?" — agendar um retorno não
- * é cumprir, e nenhuma frase do produto pode dizer que foi.
- *
- * ## Por que testes PUROS aqui
- *
- * A decisão inteira cabe em quatro entradas. Exercitá-la com Postgres e modelo
- * mediria a fiação; o que pode quebrar é a REGRA — e a parte da regra que se
- * perde primeiro num refactor é a **precedência**, que só aparece quando duas
- * condições verdadeiras disputam. Por isso há caso para cada caminho E caso para
- * cada disputa. Cobrir N caminhos não prova a ordem entre eles.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -52,9 +22,6 @@ describe("apuraDonoDaPromessa — quem ficou responsável", () => {
   });
 
   it("caso esperando uma pessoa assume a promessa — a pergunta já está com a equipe", () => {
-    // Medido em produção: o Conversador abriu o caso "Cliente pregunta
-    // transportadora del envío" e, 17 minutos depois, a Central acusava a MESMA
-    // pergunta como promessa sem dono.
     expect(apuraDonoDaPromessa({ ...RODOU_COM_MAO, temCasoAberto: true })).toEqual({
       assumida: true,
       por: "caso_aberto",
@@ -69,9 +36,6 @@ describe("apuraDonoDaPromessa — quem ficou responsável", () => {
   });
 
   it("ORDEM: ferramenta E retorno juntos — vence a ferramenta deste turno", () => {
-    // Cobrir os dois caminhos separados não prova a precedência entre eles. Foi
-    // ESTE turno que agiu; creditar ao retorno pré-existente contaria a história
-    // errada para quem for auditar depois.
     expect(
       apuraDonoDaPromessa({
         ...RODOU_COM_MAO,
@@ -95,10 +59,6 @@ describe("apuraDonoDaPromessa — quem ficou responsável", () => {
   });
 
   it("ORDEM: rodou SEM capacidade marcada — vence `operador_sem_ferramentas`", () => {
-    // A distinção não é cosmética: muda a AÇÃO que o aviso pede. Sem capacidade,
-    // o dono precisa marcar na tela do assistente; com capacidade e sem ação, ele
-    // precisa decidir sobre este cliente. Colapsar as duas dá um aviso que manda
-    // a pessoa para o lugar errado.
     expect(apuraDonoDaPromessa({ ...RODOU_COM_MAO, operadorTemFerramentas: false })).toEqual({
       assumida: false,
       porque: "operador_sem_ferramentas",
@@ -114,9 +74,6 @@ describe("apuraDonoDaPromessa — quem ficou responsável", () => {
 
 describe("nomesDasFerramentasChamadas — de onde se lê a ação", () => {
   it("conta chamada do PRIMEIRO passo — o caso que `result.toolCalls` perderia", () => {
-    // No AI SDK, `toolCalls` do topo é o do ÚLTIMO passo. Um turno que agiu no
-    // passo 1 e encerrou no 2 contaria zero, e zero aqui vira "ninguém assumiu":
-    // o alarme falso voltaria pela porta de trás, com aparência de medição.
     const saida = {
       result: {
         steps: [
@@ -151,20 +108,6 @@ describe("nomesDasFerramentasChamadas — de onde se lê a ação", () => {
   });
 });
 
-/**
- * A FIAÇÃO, não a regra.
- *
- * `apuraDonoDaPromessa` — a regra pura — já tinha rede: os casos acima cobrem
- * cada braço. O que NÃO tinha era o fio que a alimenta. Medido em 6e057379:
- * trocar `temRetornoVivo: retorno !== null` por `temRetornoVivo: false` em
- * `apurarComRetorno` deixava a suíte unitária INTEIRA verde — 3516 casos,
- * exit 0 — e restaurava, palavra por palavra, o comportamento que o PR diz ter
- * matado: a Central acusando "ninguém cumpriu ainda" quem acabou de agendar.
- *
- * É a mesma classe que este PR já tinha aprendido nas camadas do guardrail
- * ("nada guardava a FIAÇÃO"), e que não foi aplicada aqui — no conserto mais
- * central dele.
- */
 describe("apurarComRetorno — o fio entre a busca e a regra", () => {
   const entrada = {
     ferramentasChamadas: [] as readonly string[],
@@ -184,11 +127,6 @@ describe("apurarComRetorno — o fio entre a busca e a regra", () => {
     });
   });
 
-  /**
-   * Guarda de vacuidade: sem retorno o resultado TEM de mudar. Se os dois
-   * dessem o mesmo, o de cima passaria por acidente e o fio poderia estar
-   * cortado do mesmo jeito.
-   */
   it("SEM retorno no banco, o desfecho é outro — a sonda distingue", async () => {
     const dono = await apurarComRetorno({} as never, "org", "lead", 1, entrada, async () => null, semCaso);
     expect(dono).not.toEqual({ assumida: true, por: "retorno_agendado" });

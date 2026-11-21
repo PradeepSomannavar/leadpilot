@@ -1,41 +1,3 @@
-/**
- * A REPARTIÇÃO DO HISTÓRICO — as quatro abas, e a fronteira que decide cada uma.
- *
- * ─── O defeito que esta cerca fecha ──────────────────────────────────────
- *
- * `separar()` (`components/agenda/HistoricoDaAgenda.tsx`) é quem decide, para
- * TODA linha do histórico, em qual das quatro abas ela aparece — e não tinha um
- * caso sequer. Medido antes de escrever:
- *
- *     grep -rn "HistoricoDaAgenda" tests/   # 1 ocorrência, e é PROSA:
- *                                           # o cabeçalho de tests/e2e/agenda-remarcar-e-cancelar.spec.ts
- *     grep -rln "separar" tests/unit/       # zero
- *
- * A função tem três desvios em quatro linhas (cancelado, pendente, e o instante
- * contra `agora`) e cada um deles erra CALADO: nenhuma exceção, nenhum log,
- * nenhuma tela em branco — a linha simplesmente aparece na aba errada, e a aba
- * errada é uma resposta com cara de certa. Os dois modos que doem:
- *
- *   • um CANCELADO exibido em "Próximos" faz quem atende reservar um horário
- *     que não vai acontecer, e o paciente que cancelou é esperado;
- *   • um compromisso que sai de "Próximos" cedo demais some da lista de quem
- *     abre a tela de manhã — e ninguém sente falta do que não está lá.
- *
- * ─── Por que pelo componente, e não pela função ──────────────────────────
- *
- * `separar()` NÃO é exportada — é `function separar(...)` de módulo. Testá-la
- * exigiria exportá-la, e exportar símbolo só para o teste alcançar é mudar
- * produção para acomodar a cerca. Então a prova é pela tela, que é onde a
- * decisão aparece de qualquer forma: cada aba publica o seu `contador-<aba>`
- * (os quatro visíveis ao mesmo tempo) e a aba aberta publica `linha-<id>`. É o
- * mesmo caminho do molde de `tests/unit/agenda-cartao-conexao-google.test.tsx`.
- *
- * ─── O relógio é INJETADO ────────────────────────────────────────────────
- *
- * `agora` é prop, e todo instante aqui é derivado de `AGORA`, uma constante.
- * Nada de `new Date()`: esta base já pagou o preço de invariante que passava de
- * manhã e reprovava de madrugada.
- */
 import { fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -53,11 +15,6 @@ function instante(minutosDeDiferenca: number): string {
   return new Date(AGORA.getTime() + minutosDeDiferenca * 60_000).toISOString();
 }
 
-/**
- * O tipo de retorno é anotado de propósito: campo obrigatório novo em
- * `Agendamento` reprova aqui no `pnpm typecheck`, e não em runtime na cara de
- * quem for rodar a suíte depois.
- */
 function ag(
   id: string,
   comecaEmMinutos: number,
@@ -92,11 +49,6 @@ function contador(aba: AbaDoHistorico): number {
   return Number(screen.getByTestId(`contador-${aba}`).textContent);
 }
 
-/**
- * Os ids que a pessoa VÊ naquela aba — abre a aba antes, porque só a ativa
- * desenha lista. Ler o contador não bastaria: contador diz QUANTOS, e o defeito
- * que importa é o QUAL (o cancelado que aparece entre os próximos).
- */
 function idsNaAba(aba: AbaDoHistorico): string[] {
   fireEvent.click(screen.getByTestId(`aba-${aba}`));
   return Array.from(document.querySelectorAll("[data-testid^='linha-']")).map((el) =>
@@ -106,11 +58,6 @@ function idsNaAba(aba: AbaDoHistorico): string[] {
 
 describe("histórico da agenda — a repartição nas quatro abas", () => {
   it("controle de vacuidade: a vitrine inteira cai nas abas, e nada se perde no caminho", () => {
-    // Esta sonda enxerga? A vitrine (`dados-de-mentira.ts`) tem os quatro
-    // estados de propósito, e não fui eu que a montei. Se a repartição parasse
-    // de rodar — render que estoura, testid renomeado, aba que não abre — todos
-    // os casos abaixo virariam "zero achados", que é indistinguível de
-    // instrumento morto.
     montar(AGENDAMENTOS, ANCORA);
 
     const soma = contador("proximos") + contador("aguardando") + contador("passados") + contador("cancelados");
@@ -150,11 +97,6 @@ describe("histórico da agenda — a repartição nas quatro abas", () => {
   });
 
   it("no instante EXATO do início ainda é Próximos — quem abre às 14h37 a consulta das 14h37 tem que vê-la", () => {
-    // O empate. `isBefore(comeca, agora)` é falso quando os dois são o mesmo
-    // instante, e é a resposta certa: o intervalo é [começa, termina), a mesma
-    // convenção de `lib/agenda/horarios-livres.ts` ("um compromisso que termina
-    // 09:00 não impede o slot que começa 09:00"). Trocar por `<=` mandaria o
-    // compromisso para Passados no segundo em que ele começa.
     montar([ag("comeca-agora", 0)]);
 
     expect(
@@ -179,9 +121,6 @@ describe("histórico da agenda — a repartição nas quatro abas", () => {
   });
 
   it("...e cancelado no PASSADO também não vira Passados", () => {
-    // O outro lado do mesmo desvio: `cancelled` vence o relógio nas DUAS
-    // direções. Sem este caso, um `if` que só desviasse o cancelado futuro
-    // passaria no caso acima.
     montar([ag("cancelado-ontem", -24 * 60, { situacao: "cancelled" })]);
 
     expect(
@@ -210,10 +149,6 @@ describe("histórico da agenda — a repartição nas quatro abas", () => {
   });
 
   it("o desfecho já registrado continua em Passados — é lá que a decisão 17 lê a situação", () => {
-    // `completed` e `no_show` não são desvio nenhum: caem pela regra do relógio.
-    // Este caso prende isso porque é de Passados que saem os botões
-    // "Realizado"/"Faltou", e um desfecho que caísse noutra aba deixaria os dois
-    // sem lugar na tela.
     montar([ag("realizado", -300, { situacao: "completed" }), ag("faltou", -240, { situacao: "no_show" })]);
 
     expect(
@@ -259,29 +194,6 @@ describe("histórico da agenda — a repartição nas quatro abas", () => {
     expect(screen.getByTestId("linha-so-futuro")).toBeTruthy();
   });
 
-  /**
-   * O RELÓGIO QUE AVANÇA — buraco MEDIDO, não hipótese.
-   *
-   * `grupos` é `useMemo(..., [agendamentos, agora])`. Tirando `agora` da lista
-   * de dependências, os dez casos acima seguem VERDES: cada um monta o
-   * componente do zero, e memo nenhum tem como estar velho no primeiro render.
-   * Medido assim, com o alvo sabotado:
-   *
-   *     perl -pi -e 's/\), \[agendamentos, agora\]\);/), [agendamentos]);/' \
-   *       components/agenda/HistoricoDaAgenda.tsx
-   *     npx vitest run tests/unit/agenda-separar-historico.test.tsx
-   *     # antes deste caso: 10 passed | 1 expected fail — verde de ponta a ponta
-   *
-   * E é alcançável de verdade: `app/app/agenda/_client.tsx` passa
-   * `agora={new Date()}`, instante novo a cada render. Com a dependência
-   * faltando, a repartição congela no instante em que `agendamentos` mudou pela
-   * última vez — e a consulta das 15h fica em "Próximos" às 15h30, prometendo
-   * na tela um horário que já passou.
-   *
-   * A MESMA referência de array nas duas renderizações é o que dá o resultado:
-   * lista nova mudaria `agendamentos` e faria o memo recalcular mesmo quebrado,
-   * escondendo o defeito.
-   */
   it("o relógio avança e a linha muda de aba — sem remontar a tela", () => {
     const linhas = [ag("as-15h", 23)];
     const { rerender } = montar(linhas);
@@ -308,19 +220,6 @@ describe("histórico da agenda — a repartição nas quatro abas", () => {
     expect(contador("proximos"), "e ela não pode ficar contada nos dois lados").toBe(0);
   });
 
-  /**
-   * CONTROLE POSITIVO da catraca abaixo, e é um `it` NORMAL de propósito.
-   *
-   * `it.fails` é satisfeito por QUALQUER falha — import quebrado, testid
-   * renomeado, render que estoura. Se a montagem parar de funcionar, a catraca
-   * fica verde por não conseguir nem desenhar o cenário, e ninguém vira essa
-   * pedra nunca: catraca verde pelo motivo errado é pior que caso ausente,
-   * porque parece cobertura.
-   *
-   * Este caso exercita o MESMO cenário e só exige que ele apareça em ALGUMA
-   * aba. Regressão de montagem reprova ALTO aqui, apontando para a montagem,
-   * enquanto a catraca seguiria muda.
-   */
   it("controle positivo: o compromisso EM ANDAMENTO é desenhado em alguma aba", () => {
     montar([ag("em-andamento", -5, { duracao: 30 })]);
 
@@ -328,32 +227,6 @@ describe("histórico da agenda — a repartição nas quatro abas", () => {
     expect(soma, "se ele não está em aba nenhuma, a catraca abaixo é ruído").toBe(1);
   });
 
-  /**
-   * CATRACA — defeito medido, não teste desligado.
-   *
-   * `separar()` decide "passado" por `isBefore(comeca, agora)`, e só olha o
-   * COMEÇO. Uma consulta que começou às 14h32, dura 30 minutos e está
-   * ACONTECENDO às 14h37 é classificada como passada. Consequências, as duas
-   * na mesma linha:
-   *
-   *   1. ela some de "Próximos" no minuto em que começa — quem abre a tela
-   *      durante o atendimento não vê o que está em curso;
-   *   2. ela aparece em "Passados" oferecendo "Realizado" e "Faltou" (decisão
-   *      17) enquanto a pessoa ainda está na sala: o produto pergunta se
-   *      aconteceu antes de ter acontecido, e "Faltou" clicado ali é falta
-   *      registrada em cima de quem compareceu.
-   *
-   * O resto da casa já trata o compromisso como ocupado até `termina` — a
-   * consulta de sobreposição de `lib/agenda/consulta.ts` filtra por
-   * `starts_at < ate AND ends_at > de`. Aqui `termina` não é lido.
-   *
-   * UMA asserção só, e é deliberado: `it.fails` é satisfeito pela PRIMEIRA que
-   * falha, então asserção extra seria letra morta enquanto o defeito existir, e
-   * estrearia sem cobertura no dia do conserto.
-   *
-   * No dia em que a fronteira passar a olhar `termina`, este caso REPROVA por
-   * ter passado, e quem consertar é obrigado a vir tirar o `.fails`.
-   */
   it.fails("o compromisso EM ANDAMENTO ainda é Próximos — começou, mas não terminou", () => {
     montar([ag("em-andamento", -5, { duracao: 30 })]);
 

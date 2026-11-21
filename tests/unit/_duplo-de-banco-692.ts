@@ -1,16 +1,3 @@
-/**
- * DUPLO DE BANCO para os testes da #4023 (satisfação).
- *
- * Um `SupabaseClient` de mentira que guarda LINHAS de verdade em memória — é o
- * que permite provar o pedido e a nota em vez de só conferir que uma função foi
- * chamada. Cobre apenas o subconjunto que a fatia usa: `select/insert/update`
- * com `eq`, `gt`, `order`, `limit`, `maybeSingle` e `rpc` — e, fora da tabela
- * do pedido, só o que a pesquisa lê: o contato (os portões do envio) e as
- * mensagens ENVIADAS depois da pergunta (a conversa seguiu?).
- *
- * Não é genérico de propósito: um duplo genérico acabaria reimplementando
- * PostgREST, e o que se quer medir aqui é o comportamento do NOSSO código.
- */
 
 type Filtros = Record<string, unknown>;
 

@@ -1,49 +1,4 @@
-/**
- * A LINHA DE `llm_calls` DIZ O PROVEDOR EFETIVO — não a adivinha pelo id (#3098).
- *
- * ## O defeito, medido pelo autor (1.86.0)
- *
- * O ponto `sentiment_classify` estava ligado a um provedor `custom` (Groq,
- * `qwen/qwen3.8-27b`). O log do worker confirmava o par inteiro —
- * `provider: custom`, `origem_da_configuracao: binding` — e a linha em
- * `llm_calls` saía com `provider = 'openrouter'`: o caminho não entregava o
- * provedor ao log, e `providerDoModelo()` trata qualquer id COM BARRA como
- * OpenRouter. A divisão de custo por provedor ficava errada, e a instalação
- * parecia usar um provedor que a empresa tinha decidido não usar.
- *
- * ## O que este arquivo prova, e por quê assim
- *
- * O caminho é o de PRODUÇÃO: o binding sai do resolvedor REAL
- * (`resolverModeloDoPonto`, com o provedor do painel), atravessa a função de log
- * e é afirmado na LINHA que o banco de brinquedo recebeu — não no que o
- * chamador pediu que fosse gravado. O id de modelo é o da instalação real
- * (`qwen/qwen3.8-27b`), que é justamente o que faz o palpite errar.
- *
- * Os quatro casos do critério, na ordem:
- *
- *  1. binding `custom` com id COM BARRA → grava `custom` (é o defeito);
- *  2. binding `openrouter` → continua gravando `openrouter` (quem de fato usa
- *     OpenRouter não pode ser quebrado pelo conserto);
- *  3. sem provedor informado → o palpite por barra PERMANECE (controle de
- *     compatibilidade, e é ele que dá sentido aos dois primeiros: sem o
- *     controle, um `provedorDaChamada` que devolvesse a constante `custom`
- *     passaria nos dois e estaria mentindo em todo o resto);
- *  4. o ponto de visão de imagem, que escreve pela MESMA régua — o
- *     `purpose` dele (`visao_de_imagem`) não cabe em `logInvocation`
- *     (`InvocationKind` espelha o CHECK de `ai_invocations`), então a linha
- *     sai pelo escritor irmão, e os dois agora importam a régua de lá.
- *
- * E um quinto, que fecha o ramo sem binding: quando quem atende é a chave do
- * `.env` (origem `padrao`), o provedor configurado na organização não é o
- * executor, e a resolução devolve `provider` vazio para o palpite decidir.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-// ── Dublês ───────────────────────────────────────────────────────────────────
-//
-// O resolvedor real lê `ai_purpose_bindings` e decifra a credencial; o log
-// grava em `llm_calls`. Uma linha por tabela consultada, e as linhas gravadas
-// ficam guardadas para as asserções.
 
 const bindings = vi.hoisted(() => ({ linha: null as Record<string, unknown> | null }));
 const credenciais = vi.hoisted(() => ({ linha: null as Record<string, unknown> | null }));
@@ -108,13 +63,6 @@ async function drenar(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
 }
 
-/**
- * O binding do PAINEL para um ponto, e o resolvedor REAL por cima dele.
- *
- * O `base_url` é o mesmo do provedor personalizado (compatível com a OpenAI) —
- * sem ele o degrau do binding não tem para onde ir e a resolução cai no padrão,
- * o que faria os casos abaixo medirem o caminho errado.
- */
 async function comBinding(
   purpose: string,
   provider: string,
@@ -205,9 +153,6 @@ describe("o provedor efetivo do binding vence o palpite por barra (#3098)", () =
   });
 
   it("sem provedor informado, o palpite por barra PERMANECE (controle de compatibilidade)", async () => {
-    // O caminho de quem não sabe o provedor (chamador antigo, coluna vazia) não
-    // muda de comportamento: quem usa OpenRouter de verdade não pode perder a
-    // atribuição por causa deste conserto.
     logInvocation({
       organization_id: ORG,
       agent_id: null,
@@ -227,9 +172,6 @@ describe("o provedor efetivo do binding vence o palpite por barra (#3098)", () =
       provider: "openrouter",
       model: MODELO_DA_OPENROUTER,
     });
-    // A régua inteira, no caso em que ninguém informa: `null`, `undefined` e
-    // string vazia caem no palpite — e o id sem barra e sem fabricante segue
-    // `desconhecido` (lacuna declarada, nunca um chute).
     expect(provedorDaChamada(undefined, MODELO_DA_OPENROUTER)).toBe("openrouter");
     expect(provedorDaChamada(null, MODELO_DA_OPENROUTER)).toBe("openrouter");
     expect(provedorDaChamada("   ", MODELO_DA_OPENROUTER)).toBe("openrouter");
@@ -239,10 +181,6 @@ describe("o provedor efetivo do binding vence o palpite por barra (#3098)", () =
   });
 
   it("o ponto de visão de imagem: o binding dele também grava o provedor efetivo", async () => {
-    // `visao_de_imagem` escreve pelo escritor irmão (`registrarChamadaDeIa`),
-    // porque o `purpose` dele não cabe em `logInvocation`. Os dois passam a
-    // compartilhar a régua — é o que impede o ponto de mídia de voltar a ser
-    // atribuído à OpenRouter por causa da barra no id do modelo.
     const resolvido = await comBinding("visao_de_imagem", "custom", MODELO_DO_GROQ);
 
     expect(resolvido?.origem, "o binding do painel não atendeu a visão").toBe("binding");
@@ -271,11 +209,6 @@ describe("o provedor efetivo do binding vence o palpite por barra (#3098)", () =
   });
 
   it("sem binding nem credencial da organização, quem atende é a chave da instalação: o provedor configurado NÃO vai para a linha", async () => {
-    // A organização escolheu `openrouter` no painel, mas não cadastrou chave
-    // validada; a instalação só tem a `ANTHROPIC_API_KEY` do install.sh. Quem
-    // decide o destino é o ambiente (`resolveLanguageModel`), e o destino é a
-    // Anthropic direta. Gravar `openrouter` aqui seria o sintoma da #3098 por
-    // outro caminho.
     organizacao.linha = { settings: { llm: { provider: "openrouter" } } };
     credenciais.linha = null;
     envDaInstalacao.ANTHROPIC_API_KEY = "sk-ant-da-instalacao";

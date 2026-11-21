@@ -1,10 +1,3 @@
-/**
- * GET/POST /api/v1/honorarios/contratos — módulo opcional de advocacia (ADR-0002).
- *
- * Ler exige `viewer`; criar exige `manager` (mesma RLS da migration 0480: dinheiro não é coisa
- * que `agent` configure). Um 42P01 (tabela ausente — módulo não instalado) vira uma mensagem
- * clara, nunca um 500 cru.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

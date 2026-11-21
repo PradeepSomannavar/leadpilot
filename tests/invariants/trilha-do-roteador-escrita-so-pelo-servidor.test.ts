@@ -13,16 +13,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * A TRILHA DAS DECISÕES DO ROTEADOR É ESCRITA SÓ PELO SERVIDOR (migration 9064, #3770).
- *
- * `ai_router_decisions` tinha uma policy `for all` por organização desde a 0085.
- * Com as colunas de quem pediu a passagem (`solicitado_por`, `origem`, `motivo`),
- * a escrita fica com o motor — o turno e a ação gravam pela conexão direta — e os
- * membros só leem (o painel de evolução lê pela sessão).
- *
- * Os casos com ⭐ são os que a policy `for all` deixava passar.
- */
 const ORG_B = "cccccccc-3823-4000-8000-00000000000b";
 const DECISAO = "cccccccc-3823-4000-8000-000000000001";
 const DECISAO_B = "cccccccc-3823-4000-8000-00000000000c";

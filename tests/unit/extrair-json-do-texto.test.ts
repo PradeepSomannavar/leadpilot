@@ -4,19 +4,6 @@ import { parseIntentVerdict } from "@/lib/agent-engine/agent/intent-classifier";
 import type { RouterMember } from "@/lib/agent-engine/agent/router-config";
 import { extrairJsonDoTexto } from "@/lib/agent-engine/texto/extrair-json-do-texto";
 
-/**
- * Issue #2090 — "OpenRouter: respostas estruturadas (JSON) falham ou repetem
- * texto". O seam de modelo NÃO envia `response_format`: os auxiliares do agente
- * pedem JSON no PROMPT e parseiam o texto de volta. A fragilidade está no
- * parser (slice `indexOf('{')`→`lastIndexOf('}')`), que quebra com as formas
- * que modelos roteados por OpenRouter produzem (cerca de código, objeto no
- * meio de prosa e — principalmente — REPETIÇÃO do JSON).
- *
- * Estes casos eram a falha relatada: o slice antigo pegava do primeiro `{` ao
- * ÚLTIMO `}` (a segunda cópia), o parse apanhava dois objetos e a leitura
- * "JSON inválido em 7 de 11 checagens" era o veredito `null`/throw.
- */
-
 const MEMBROS: RouterMember[] = [
   { intentName: "vendas", intentDescription: "quer comprar", agentId: "a-1", examples: [] },
   { intentName: "suporte", intentDescription: "precisa de ajuda", agentId: "a-2", examples: [] },
@@ -92,9 +79,6 @@ describe("extrairJsonDoTexto — tolera as formas que modelos OpenRouter produze
     expect(extrairJsonDoTexto(texto)).toEqual({ resumo: "cliente mandou ```codigo``` aqui" });
   });
 
-  // Falhar fechado: um objeto INTERNO de uma saída quebrada passa no schema do
-  // checkpoint (todos os campos têm default) e gravaria um checkpoint vazio,
-  // apagando o resumo acumulado. Null faz o fechamento pedir correção.
   it("JSON truncado com um objeto interno já fechado devolve null, não o objeto interno", () => {
     const texto =
       '{"commitments":["enviar proposta"],"objections":[],"next_action":"aguardar","rolling_summary":"resumo","declaracao":{"nada_a_declarar":true}';

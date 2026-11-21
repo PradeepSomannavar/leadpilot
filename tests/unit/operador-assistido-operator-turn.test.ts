@@ -1,18 +1,3 @@
-/**
- * O `operator_turn` roda com agente em modo assistido (recorte do #3915, de @felipehenriquess).
- *
- * Antes: o handler saía em silêncio quando o agente estava em modo assistido, e no
- * assistido ninguém movia etapa, campo, tag ou nota.
- *
- * Handoff humano NÃO entra neste recorte: o Operador continua barrado ali (controle abaixo).
- *
- * O que NÃO mudou (e tem controle aqui): agente PAUSADO continua barrando, papel
- * DESLIGADO continua sem rodar, e o Operador só recebe as ferramentas dele
- * (`operator_tool_ids`) — sem `send_message`, então nunca fala com o lead.
- *
- * E no assistido a lista dele perde, em código, toda ferramenta que faz algo sair
- * (`saiSemAprovacao`, em entrega-de-capacidade.ts), mesmo marcada na tela.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublishedAgentConfig } from '@/lib/agent-engine/agent/agent-config';
 
@@ -49,10 +34,6 @@ const deps = { log, llmCfg: {}, crmCfg: {}, knobs: {} } as unknown as InboundTur
 
 const FERRAMENTAS = ['crm_move_lead_stage', 'crm_update_lead', 'crm_manage_tags', 'crm_list_stages'];
 
-/**
- * Configuração ADVERSA: a lista do Operador é configurável, e nada impede alguém de
- * marcar nela ferramenta que faz algo SAIR. No assistido nenhuma pode chegar à mão.
- */
 const REMOTA_DE_LEITURA = 'mcp_externo:leitura:buscar_pedido';
 const DE_SAIDA = [
   'crm_start_conversation_and_send',

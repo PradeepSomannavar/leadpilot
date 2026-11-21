@@ -1,24 +1,3 @@
-/**
- * O dry-run prepara a mídia COMO O ENVIO REAL (#2490).
- *
- * O defeito: o Testar avaliava só o texto, e a resposta saía "válida" mesmo
- * quando a foto não era encontrada, copiada ou preparada — o operador descobria
- * no atendimento real. O conserto é de FIÇÃO, não de reimplementação: o `send_message`
- * da prévia chama a MESMA `prepararFotosDoProduto` do caminho de produção
- * (injetada pelo turno), com a MESMA cópia por service role; só o destino muda —
- * a pasta `dry-run` da organização, porque anexo em conversa seria efeito no cliente.
- *
- * E a proibição de efeito externo continua intacta: nenhum cenário aqui chama
- * canal de entrega nem roda o executor original do `send_message` — a mensagem
- * não sai.
- *
- * Sabotagem medida (remover o bloco de mídia de `preview.ts`):
- * **7 vermelhos de 8** — sucesso, pasta de teste, sem-fotos, código inexistente,
- * cópia falhada, sem produto_codigo (a asserção do registro `midia`) e sem preparador;
- * verde só a fiação por fonte, que lê `inbound-turn.ts`. Previsão escrita antes da
- * rodada: 6 — o caso "sem produto_codigo" entrou porque também afirma que o registro
- * `midia` existe. Restaurado por `git checkout HEAD --` com árvore limpa.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -96,10 +75,6 @@ const definition = () =>
     execute: vi.fn(async () => ({ ok: true })),
   });
 
-/**
- * O cenario do teste: a prévia com a `prepararFotosDoProduto` REAL enfiada nela,
- * do jeito que `inbound-turn.ts` faz no caminho de produção.
- */
 function cenario(
   db: never,
   opts: { copiar?: (origem: string, destino: string) => Promise<boolean>; semPreparador?: boolean } = {},
@@ -257,9 +232,6 @@ describe("dry-run prepara a mídia do produto como o envio real (#2490)", () => 
   });
 
   it("fia a prévia ao caminho de produção: o turno injeta prepararFotosDoProduto", () => {
-    // A chamada real mora no fecho do turno (sem ponto de injeção barato), mesma
-    // técnica de `send-message-manda-foto-do-produto.test.ts`: sem esta linha o
-    // teste acima passaria com um injetor de mentira e nada provaria.
     const fonte = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
     const inicio = fonte.indexOf("applyPreviewPolicy(");
     const fim = fonte.indexOf(": rawTools;", inicio);

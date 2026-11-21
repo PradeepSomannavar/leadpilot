@@ -1,30 +1,3 @@
-/**
- * O APP NO CELULAR, PELA TELA (ADR-0006, fase F1).
- *
- * O que esta bateria mede, e por que cada caso existe:
- *
- * 1. o manifest e os ícones que o Android e o iPhone pedem existem ANTES do
- *    login, nos tamanhos declarados — medidos no cabeçalho do PNG;
- * 2. o service worker nasce em todo /app sem a pessoa ter permitido avisos —
- *    é ele que responde quando a rede cai;
- * 3. navegação sem rede cai numa página neutra (sem dado nenhum do app) e o
- *    "Tentar de novo" devolve o app quando a rede volta;
- * 4. a tela de instalar diz o passo certo para cada aparelho, e em endereço
- *    sem conexão segura diz que NÃO há app, sem botão que não funciona;
- * 5. medidas por ferramenta: nada estoura a largura, o botão tem 44 px e o
- *    dedo no centro dele acerta ele mesmo;
- * 6. a tela tem porta: chega-se a ela a partir de Notificações.
- *
- * ⚠️ O QUE É EMULAÇÃO, DECLARADO. O CI roda Chromium de computador. Os
- * aparelhos são simulados pelo user agent; o pedido de instalação do Android é
- * um evento sintético; "sem https" e "aberto pelo ícone do iPhone" são
- * propriedades redefinidas antes de a página carregar. Isso prova a REGRA da
- * tela, não o aparelho: a prova em Android e iPhone reais é critério da ADR e
- * mora em `evidence/<data>-f1/`, fora do alcance do CI.
- *
- * O resto da suíte roda com service worker BLOQUEADO (`playwright.config.ts`);
- * esta spec libera, porque o SW é o assunto.
- */
 import { mkdirSync } from "node:fs";
 import * as path from "node:path";
 
@@ -69,11 +42,6 @@ test.beforeAll(async ({ browser }, testInfo) => {
   await contexto.close();
 });
 
-/**
- * A régua de `celular-cabe-na-tela.spec.ts`: o `body` contra a janela OU o
- * `<main>` contra a própria caixa. Desde 2026-10-23 o `<main>` entra porque ele
- * tem `overflow-auto` — o que estoura rola dentro dele e o `body` nunca vê.
- */
 async function estouroHorizontal(page: Page): Promise<number> {
   return page.evaluate(() => {
     const principal = document.querySelector<HTMLElement>("main");
@@ -146,9 +114,6 @@ test("3. sem rede, a navegação cai na página neutra e volta com a rede", asyn
 test.describe("Android", () => {
   test.use({ userAgent: ANDROID });
 
-  // A página é instalável (manifest + SW + localhost): um pedido VERDADEIRO do
-  // Chromium mudaria o 4a para "botão" sem aviso. Só o evento sintético do 4b
-  // (que não é `isTrusted`) chega ao app.
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       window.addEventListener(

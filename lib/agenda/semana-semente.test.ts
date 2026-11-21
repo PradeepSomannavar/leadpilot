@@ -1,7 +1,3 @@
-/**
- * A borda que este teste prende é a que derrubou o CI quatro vezes em
- * 2026-09-20 — e ela vira uma linha porque o instante é parâmetro.
- */
 import { describe, expect, it } from "vitest";
 
 import { ancoraLocalDoDia, diaDeHojeNoFuso, semanaSemente } from "./semana-semente";
@@ -11,11 +7,6 @@ const SP = "America/Sao_Paulo";
 
 describe("a semana que a agenda abre", () => {
   it("no sábado à noite em São Paulo, é a semana do SÁBADO — mesmo com UTC já em domingo", () => {
-    // 2026-09-20T00:30Z: UTC já é DOMINGO, São Paulo ainda é sábado, 21:30. É a
-    // janela real em que o CI ficou vermelho — o job rodou às 00:23–00:45Z.
-    // ⚠️ A primeira versão deste caso usava 23:54Z, o horário em que a RODADA foi
-    // criada; ali UTC ainda é sábado e as duas réguas concordam. O controle
-    // abaixo pegou o engano: o caso teria passado medindo nada.
     const { de } = semanaSemente(new Date("2026-09-20T00:30:00Z"), SP);
     expect(diaLocalISO(de, SP)).toBe("2026-09-13");
   });
@@ -41,18 +32,11 @@ describe("a semana que a agenda abre", () => {
   });
 
   it("a semana começa à MEIA-NOITE local, não à meia-noite de UTC", () => {
-    // Sem isto, um `startOfWeek` em UTC passaria nos casos acima por acidente:
-    // o dia bateria e a hora não, e o compromisso das 21h de sábado cairia fora
-    // da janela que o servidor adianta.
     const { de } = semanaSemente(new Date("2026-09-16T15:00:00Z"), SP);
     expect(de.toISOString()).toBe("2026-09-13T03:00:00.000Z"); // 00:00 em SP (GMT-3)
   });
 
   it("atravessa a virada do horário de verão sem perder nem inventar hora", () => {
-    // Sydney adianta o relógio às 2h de domingo 2026-10-04, então a semana que
-    // COMEÇA nele tem 167 horas (medido: 04/10 00:00 → 11/10 00:00 = 167 h).
-    // ⚠️ A primeira versão escolheu a semana ANTERIOR, que termina na virada e
-    // tem 168 — o teste não teria exercitado a borda. O vermelho me corrigiu.
     const fuso = "Australia/Sydney";
     const { de, ate } = semanaSemente(new Date("2026-10-06T12:00:00Z"), fuso);
     expect(diaLocalISO(de, fuso)).toBe("2026-10-04");

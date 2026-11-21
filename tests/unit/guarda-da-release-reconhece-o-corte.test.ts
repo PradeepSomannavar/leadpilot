@@ -5,58 +5,8 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/**
- * A GUARDA DA RELEASE, MEDIDA CONTRA A FORMA DO CORTE.
- *
- * ═══ O defeito que este teste existe para não ter de novo ═══════════════════
- *
- * A v1.11.1 foi anunciada no CHANGELOG e NUNCA virou tag (issue #472). Sem tag:
- * sem release, sem as três imagens, sem `stable` — nenhuma VPS a recebeu. E o
- * workflow saiu `success`: ele apenas decidiu não cortar.
- *
- * A guarda antiga reconhecia um corte por "o diretório `.changes/` ficou
- * vazio". No run 33494815423 ela viu `antes=4 depois=1` e desistiu — porque o
- * PR #460 mergeou ENTRE o corte e o merge da release, deixando o fragmento
- * dele vivo. Merge comum correndo em paralelo com a release é o estado normal
- * de um repo vivo, não uma anomalia.
- *
- * ═══ Por que este teste EXECUTA o bash do workflow ══════════════════════════
- *
- * Reescrever a regra em TypeScript criaria a segunda verdade sobre o que é um
- * corte, e a segunda envelhece sozinha: alguém ajusta o YAML, o espelho de TS
- * segue verde, e o gate passa a medir uma regra que não roda em lugar nenhum.
- * Aqui o bloco `run:` é EXTRAÍDO do `.github/workflows/release.yml` e
- * executado — o que está sob teste é o arquivo que o CI usa.
- *
- * ═══ Por que repositório SINTÉTICO, e não os commits reais ══════════════════
- *
- * A primeira versão deste teste julgava SHAs desta `main` — inclusive o
- * `f6f91377` que falhou de verdade. Era evidência melhor de ler e PIOR de
- * confiar: o checkout do CI é raso, e lá o teste devolvia
- *
- *     fatal: bad revision '1e3c724f^'
- *
- * em todos os casos. Um gate que só mede na máquina de quem o escreveu é pior
- * que gate nenhum, porque parece cobertura.
- *
- * O repositório abaixo REPRODUZ a forma do #472 em vez de depender de ela ter
- * acontecido: dois fragmentos, um branch de release que os apaga, um PR
- * concorrente que acrescenta um terceiro no meio, e o merge com dois pais. Roda
- * igual em qualquer clone, raso ou completo.
- *
- * ⚠️ Desde a issue #478 a guarda NÃO olha o nome do autor do commit: ela
- * pergunta à API quem abriu o PR de origem. O `gh` daqui é um stub no PATH (ver
- * `montarStub`) e a resposta da API é escolhida por caso — sem ele, todo caso
- * morreria no passo que recusa por falta de prova.
- */
-
 const RAIZ = process.cwd();
 
-/**
- * O nome de autor que o ato 1 do release.yml grava no git: literal, e por isso
- * forjável. A guarda antiga procurava exatamente esta string; a nova confere a
- * identidade pelo PR de origem.
- */
 const BOT = "deskcomm-release[bot]";
 
 /** O login com que a API apresenta o App — o e-mail do corte real confirma o slug. */
@@ -68,13 +18,6 @@ function linhaDaApi(login: string, tipo: string, ref: string, repo: string, nume
   return [login, tipo, ref, repo, String(numero)].join("\t");
 }
 
-/**
- * As duas respostas REAIS medidas em 2026-09-18 nesta `main`, com o head
- * ajustado para os branches do repositório sintético:
- *
- *   corte do App  3a4df3cb  PR #1160  deskcommcrm-release[bot] (Bot)  head release/1.34.0 deste repositório
- *   PR de gente   d73c32cc  PR #1112  deskcommopp4s-cmd (User)       head fix/EPIC-13-… de um fork
- */
 const RESPOSTA_DO_APP = linhaDaApi(LOGIN_DO_APP, "Bot", "release/9.9.9", REPO_DE_CIMA, 1160);
 const RESPOSTA_DE_GENTE = linhaDaApi(
   "deskcommopp4s-cmd",
@@ -105,15 +48,6 @@ function bashDaGuarda(): string {
 let repo: string;
 let stub: string;
 
-/**
- * O `gh` de mentira, no PATH antes do de verdade.
- *
- * A guarda pergunta à API quem abriu o PR de origem do commit — e num teste
- * essa pergunta não pode sair para a rede: o resultado dependeria do que a
- * internet diz no minuto do run, e no CI o `gh` existe e está autenticado. Este
- * stub imprime o que a API responderia; quem escolhe a resposta é o caso, em
- * `GH_RESPOSTA`.
- */
 function montarStub(dir: string) {
   const caminho = join(dir, "gh");
   writeFileSync(
@@ -150,24 +84,9 @@ function commit(mensagem: string, autor = "Alguém do time") {
   return git(["rev-parse", "HEAD"]);
 }
 
-/**
- * Roda a guarda como se `HEAD` fosse `sha`, dentro do repositório sintético.
- *
- * `HEAD^2` primeiro, depois `HEAD^`, depois `HEAD`: a ordem importa, senão
- * `HEAD^2` viraria `<sha>^2` só pela metade.
- */
 function decisaoPara(sha: string, respostaDaApi: string = RESPOSTA_DO_APP): string {
   const original = bashDaGuarda();
 
-  // A versão vem do CHANGELOG por um script de TS que não existe no repo
-  // sintético; ela é irrelevante aqui e fica num número sem tag, para não sair
-  // pelo primeiro `if`.
-  //
-  // ⚠️ `[^\n]*` e não `.*$`: com `$` e a flag `m`, um `\r` de fim de linha faz
-  // a âncora não casar, a substituição vira NO-OP SILENCIOSA, e o script tenta
-  // rodar `pnpm exec tsx` dentro do repositório temporário — que não tem
-  // `scripts/`. O sintoma é um `Command failed` sem explicação, e foi assim que
-  // este teste passou na minha máquina e reprovou no CI.
   const script = original
     .replace(/^[ \t]*versao=\$\([^\n]*\)[ \t\r]*$/m, 'versao="999.999.999"')
     .replace(/HEAD\^2/g, `${sha}^2`)
@@ -178,19 +97,6 @@ function decisaoPara(sha: string, respostaDaApi: string = RESPOSTA_DO_APP): stri
   expect(script, "a linha `versao=$(...)` não foi substituída — o script rodaria o cortar-release de verdade")
     .not.toMatch(/cortar-release\.ts/);
 
-  // ⚠️ `GITHUB_OUTPUT` vai para um ARQUIVO, não para `/dev/stdout`.
-  //
-  // Isto foi o que reprovou este teste no CI enquanto ele passava aqui, e a
-  // causa não era nenhuma das duas que eu e o Maestro supusemos (fim de linha,
-  // interação entre testes). O stderr, quando finalmente chegou ao log, disse
-  // em uma linha:
-  //
-  //     bash: line 109: /dev/stdout: No such device or address
-  //
-  // No runner, o stdout do processo é um pipe capturado pelo `execFileSync`, e
-  // `>> /dev/stdout` falha. No macOS funciona. O passo do workflow escreve no
-  // arquivo que o GitHub dá — então o teste faz o mesmo, que é também o que o
-  // ambiente real faz.
   const saidaDoGithub = join(repo, `.github-output-${process.pid}`);
   writeFileSync(saidaDoGithub, "");
 
@@ -214,9 +120,6 @@ function decisaoPara(sha: string, respostaDaApi: string = RESPOSTA_DO_APP): stri
     const escrito = readFileSync(saidaDoGithub, "utf8");
     return /cortar=(\w+)/.exec(`${escrito}\n${saida}`)?.[1] ?? "(nenhuma decisão)";
   } catch (err) {
-    // `execFileSync` joga fora o stderr na mensagem padrão, e sem ele o CI
-    // devolve só "Command failed: bash -c set -euo pipefail". Diagnóstico que
-    // não chega ao log é diagnóstico que não existe.
     const e = err as { stderr?: Buffer | string; stdout?: Buffer | string; status?: number };
     const detalhe = [
       `exit=${e.status ?? "?"}`,
@@ -227,16 +130,6 @@ function decisaoPara(sha: string, respostaDaApi: string = RESPOSTA_DO_APP): stri
   }
 }
 
-/**
- * Roda a guarda esperando que ela RECUSE, e devolve o que ela disse.
- *
- * ⚠️ Existe porque `expect(...).toThrow()` sozinho é VÁCUO: qualquer coisa que
- * derrube o bash faz o caso passar. Foi exatamente o que aconteceu por dois
- * runs seguidos — o `/dev/stdout` matava o script antes de a guarda decidir, e
- * os casos de recusa passavam pelo motivo errado enquanto os de decisão
- * falhavam. Um teste que aceita qualquer falha não distingue a guarda
- * funcionando da guarda quebrada.
- */
 function recusaPara(sha: string, respostaDaApi: string = RESPOSTA_DO_APP): { status: number; saida: string } {
   try {
     decisaoPara(sha, respostaDaApi);
@@ -326,21 +219,6 @@ describe("a guarda reconhece o corte pela forma dele", () => {
 });
 
 describe("o que SOBRA da release também decide — e foi um cético que achou isto", () => {
-  /**
-   * A guarda antiga garantia, sem dizer, uma segunda propriedade: `depois==0`
-   * significava que a versão anunciada dá conta de TUDO que estava pendente na
-   * main. Trocar "esvaziou" por "removeu" abre mão disso — e há um caso em que
-   * abrir mão FAZ DANO.
-   *
-   * O caso: um PR com `impacto: exige_acao` mergeia durante a janela da
-   * release. A tag sai, `stable` passa a apontar para uma main que EXIGE ação
-   * do operador, e a seção do CHANGELOG que ele lê antes de rodar o `update.sh`
-   * diz que nada mudou. O aviso fica na gaveta e o contêiner não sobe.
-   *
-   * Eu tinha escrito no PR que a guarda nova era "mais forte, não mais fraca".
-   * Era falso nesta dimensão, e quem mostrou foi um cético que eu mesmo pus
-   * para tentar quebrá-la.
-   */
   it("RECUSA ALTO quando sobra fragmento que exige ação do operador", () => {
     git(["checkout", "-q", "main"]);
     fragmento("e-obrigatorio.md", "exige_acao");
@@ -383,10 +261,6 @@ describe("o que SOBRA da release também decide — e foi um cético que achou i
 
 describe("a guarda recusa ALTO, e não em silêncio, quem apaga fragmento sem ser o App", () => {
   it("apagar fragmento à mão, num PR que não é do App, derruba o passo", () => {
-    // A forja que a guarda antiga DEIXAVA passar: escrever a seção no CHANGELOG
-    // e esvaziar o diretório criava a tag. Hoje não basta apagar nem basta
-    // assinar: quem responde é a API, sobre o PR de origem (issue #478) — o
-    // nome de autor deste commit é de gente, e a guarda nem o menciona.
     git(["checkout", "-q", "main"]);
     rmSync(join(repo, ".changes/c.md"));
     writeFileSync(join(repo, "CHANGELOG.md"), "# Changelog\n\n## [999.999.999]\n");

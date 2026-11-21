@@ -1,30 +1,3 @@
-/**
- * AS ABAS DA INBOX MOSTRAM QUEM MANDA — PELA TELA.
- *
- * ## O defeito, medido na VPS de um usuário em 2026-08-30
- *
- * As abas descreviam quem estava no comando lendo `conversations.status`, coluna
- * que o motor de IA nunca consulta:
- *
- *     aba "IA"   (?status=ai_handling)              ->  2 conversas
- *     aba "Fila" (sem dono + status open|pending)   -> 83 conversas
- *     o motor realmente atenderia                   -> 49 conversas
- *
- * O dono abria a Inbox, via 83 pessoas "aguardando atendente" e concluía que
- * tinha uma montanha de trabalho parado — quando 47 daquelas estavam sendo
- * respondidas pelo robô naquele instante. E a aba que deveria mostrar o robô
- * trabalhando ficava vazia, sugerindo que a IA tinha parado.
- *
- * ## Por que uma spec de tela, e não só o invariante
- *
- * `tests/invariants/comando-da-conversa-espelha-o-ts.test.ts` prova que o banco e
- * o TypeScript concordam sobre o COMANDO. Nada nele prova que a ABA pede o
- * filtro certo, que o hook o serializa na query string, que a rota o aceita e
- * que a lista renderiza o resultado. Entre a regra e a linha na tela há um
- * `tabToFilter`, um `qs.set`, um Zod e um `.in()` — e o `qs.set` esquecido é
- * exatamente o defeito que passa por todo gate de tipo: a aba pediria filtro
- * nenhum e mostraria a lista inteira, parecendo funcionar.
- */
 import { expect, test } from "./helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -65,18 +38,6 @@ async function limpar(orgId: string) {
   await admin.from("channel_sessions").delete().eq("id", SESSAO);
 }
 
-/**
- * A ORG tem automático no ar? A spec MEDE em vez de supor.
- *
- * `comandosDaFila` cruza este fato: numa org COM automático a Fila é só
- * `aguardando`; numa org SEM, `automatico` também está esperando gente (senão a
- * Fila de uma instalação recém-instalada nasceria vazia com clientes sem
- * resposta). As duas são o comportamento CERTO — o que muda é o que a aba mostra.
- *
- * E o fato é volátil aqui: a org de teste é compartilhada, e specs vizinhas da
- * mesma parte mexem em agentes. Uma spec que assumisse "tem automático" passaria
- * ou falharia conforme a ORDEM de execução, que é a definição de teste instável.
- */
 async function orgTemAutomaticoNoAr(orgId: string): Promise<boolean> {
   const { data } = await admin
     .from("ai_agents")
@@ -154,10 +115,6 @@ test.describe("Inbox: as abas perguntam quem manda", () => {
 
     const temAutomatico = await orgTemAutomaticoNoAr(orgId);
 
-    // ── FILA: quem realmente precisa de gente.
-    // `tab`, não `button`: as abas são `TabsTrigger` do shadcn. E o nome vem por
-    // REGEX porque o contador entra no nome acessível ("Fila 36") — `exact` aqui
-    // nunca casaria. Mesmo idioma da spec irmã `inbox-quem-manda.spec.ts`.
     await page.getByRole("tab", { name: /Fila/i }).first().click();
     // A escalada está na Fila nos DOIS casos — é o que não depende do fato.
     await expect(page.getByText(ESPERANDO).first()).toBeVisible({ timeout: 15_000 });
@@ -172,11 +129,6 @@ test.describe("Inbox: as abas perguntam quem manda", () => {
       await expect(page.getByText(ROBO).first()).toBeVisible({ timeout: 15_000 });
     }
 
-    // ── AUTOMÁTICO: a outra direção, e ela é a que impede um 'conserto' que
-    // simplesmente esvazie a Fila.
-    // ESTA é a asserção que não depende de nada: a aba do automático pede
-    // exatamente `comando=automatico` nos dois casos, então a separação aqui vale
-    // sempre — e é ela que impede um "conserto" que simplesmente esvazie a Fila.
     await page.getByRole("tab", { name: /Autom/i }).first().click();
     await expect(page.getByText(ROBO).first()).toBeVisible({ timeout: 15_000 });
     await expect(

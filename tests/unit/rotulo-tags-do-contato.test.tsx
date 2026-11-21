@@ -4,13 +4,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 
-/**
- * O botão que abre as tags DO CONTATO dizia só "Tag" (#852, item 4), enquanto o
- * mesmo painel tem a seção "Tags da conversa" logo abaixo. Quem atende não sabia
- * em qual dos dois estava mexendo — relatado por quem usa. O rótulo é a única
- * coisa que distingue os dois lugares na tela.
- */
-
 const CONTACT = "c0000000-0000-4000-8000-000000000001";
 
 const conversation = {

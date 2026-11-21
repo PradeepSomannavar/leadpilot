@@ -1,12 +1,3 @@
-/**
- * E2E — jornada completa de recuperação de senha (usuário real, browser real):
- *
- * 1. conta existente (seed via GoTrue admin API + provisionamento direto)
- * 2. /login → "Esqueci minha senha" → pede o link
- * 3. abre o e-mail (Mailpit) e clica no link → /login/reset
- * 4. define a senha nova → volta ao login com banner de sucesso
- * 5. prova: senha ANTIGA falha, senha NOVA entra
- */
 import { test, expect } from "./helpers/test";
 import { createClient } from "@supabase/supabase-js";
 

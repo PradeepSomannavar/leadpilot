@@ -3,15 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolverHierarquiaDoContato } from "@/lib/plataformas-de-anuncio/hierarquia-do-contato";
 
-/**
- * A pergunta que este arquivo responde: QUANDO se gasta cota.
- *
- * A conta opera no degrau mais baixo da plataforma, e um anúncio que presta
- * gera centenas de contatos. Cada decisão aqui — servir do cache, reperguntar,
- * ou devolver o vencido — é a diferença entre a feature durar o dia ou a cota
- * acabar antes do almoço.
- */
-
 const { leitura, credencial } = vi.hoisted(() => ({
   leitura: vi.fn(),
   credencial: vi.fn(),
@@ -172,9 +163,6 @@ describe("quando não há nada guardado", () => {
 
     expect(r?.campaignName).toBe("Leads Setembro");
     expect(upserts).toHaveLength(1);
-    // O id do anúncio é da PLATAFORMA: duas organizações podem alcançar a mesma
-    // conta, e ler sem a organização mostraria, na ficha de uma, o nome que a
-    // outra deu ao anúncio.
     expect(filtros.organization_id).toBe(ORG);
   });
 

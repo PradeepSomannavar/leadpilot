@@ -1,27 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * `fn_mover_leads_em_lote` COM o motivo da perda (migration 0263, issue #917).
- *
- * ═══ POR QUE ISTO PRECISA DE POSTGRES DE VERDADE ═══
- *
- * O `p_lost_reason` é a razão de existir da 0263, e nenhum teste o chamava:
- * `grep -rln "fn_mover_leads_em_lote" tests/` devolvia VAZIO antes deste
- * arquivo. O job `invariants` provava só que o baseline APLICA a função nova —
- * aplicar não é chamar, e a função tem um corpo que só o Postgres executa:
- *
- *  - `execute format(...) using` com CINCO valores, num texto que, no caminho
- *    SEM motivo, referencia apenas `$1,$2,$3,$5`. Nenhum duplo em JavaScript
- *    exercita um placeholder que sobra;
- *  - a coluna `lost_reason` entra na lista do `update` SÓ quando há motivo —
- *    e é isso que evita revalidar, por `trg_validate_lost_reason_required`, um
- *    motivo que saiu da configuração do funil depois de usado;
- *  - a recusa que o operador via como 500 vem da CHECK
- *    `crm_leads_lost_reason_required` (23514), disparada pelo fechamento que
- *    `trg_crm_lead_close_on_stage` faz — uma cascata de dois gatilhos e uma
- *    constraint, que só existe no banco.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -121,9 +100,6 @@ describe("o lote para uma etapa de PERDA", () => {
     for (const linha of rows) {
       expect(linha.status).toBe("lost");
       expect(linha.lost_reason).toBe("price");
-      // Fechado na mesma escrita — se o motivo entrasse numa segunda, entre as
-      // duas o negócio estaria `lost` sem motivo, que é o estado que a CHECK
-      // existe para impedir.
       expect(linha.closed_at).not.toBeNull();
     }
   });
@@ -156,9 +132,6 @@ describe("o lote para uma etapa de PERDA", () => {
 
 describe("o lote para uma etapa COMUM", () => {
   it("sem motivo, move normalmente — o caminho em que `$4` sobra no texto do format", async () => {
-    // Este é o lote de todo dia: nenhum motivo, e o `execute format(...) using`
-    // passa cinco valores para um texto que usa quatro. Se o placeholder que
-    // sobra derrubasse a função, TODO movimento em lote do produto estouraria.
     const ids = await doisNegociosAbertos();
     const r = await moverEmLote(ids, etapaComum, null);
     expect(r.rows).toBe(2);
@@ -176,15 +149,6 @@ describe("o lote para uma etapa COMUM", () => {
   });
 
   it("o motivo APOSENTADO do card não é revalidado quando o lote não manda motivo", async () => {
-    // A medição que o cabeçalho da 0263 afirma, feita aqui: um card cujo motivo
-    // saiu da configuração do funil DEPOIS de usado continua podendo ser movido
-    // em lote — porque `p_lost_reason` nulo deixa a coluna FORA da lista do
-    // `update`, e `trg_validate_lost_reason_required` (que é `before update of
-    // status, lost_reason`) não chega a disparar.
-    //
-    // Sem a coluna condicional, este lote falharia com 22023 enquanto o arrasto
-    // do MESMO card, que não toca a coluna, continuaria passando — dois caminhos
-    // respondendo diferente para o mesmo card, que é o defeito da #917.
     const vocabulario = async (motivos: string[]) =>
       pool.query(
         `update crm_pipelines set settings = jsonb_set(coalesce(settings, '{}'::jsonb),
@@ -205,11 +169,6 @@ describe("o lote para uma etapa COMUM", () => {
     );
     expect(rows.map((l) => l.lost_reason)).toEqual(["achou_mais_perto", "achou_mais_perto"]);
 
-    // CONTROLE: um lote MANDANDO o motivo aposentado é recusado. Sem este caso,
-    // o anterior ficaria verde mesmo se o trigger nunca validasse nada. Os
-    // negócios são ABERTOS de propósito: desde a 0674 (#2887) quem JÁ estava
-    // perdido não recebe o motivo do lote, então mandá-lo aos `ids` acima não
-    // passa mais pelo trigger.
     const abertos = await doisNegociosAbertos();
     await expect(moverEmLote(abertos, etapaDePerda, "achou_mais_perto")).rejects.toMatchObject({
       code: "22023",

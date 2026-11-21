@@ -5,12 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import { useConversationsRealtime } from "@/hooks/inbox/useConversationsRealtime";
 import { useMessagesRealtime } from "@/hooks/inbox/useMessagesRealtime";
 
-/**
- * O refetch de segurança põe a `queryKey` nas dependências do `useCallback`
- * que alimenta o `setInterval`. Uma chave recriada a cada render reinicia o
- * intervalo a cada render, e numa tela que redesenha a verificação nunca roda
- * (#1527). O teste lê a chave que o hook entrega ao refetch em dois renders.
- */
 const chaves: (readonly unknown[])[] = [];
 vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
   useRefetchDeSeguranca: ({ queryKey }: { queryKey: readonly unknown[] }) => {

@@ -6,11 +6,6 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
 import type { ExportPayload, ProposalRow } from "@/lib/lgpd/export-collector";
 
-/**
- * O relatório que o titular RECEBE é o PDF — o `data.json` fica no bucket.
- * A proposta comercial entrou no JSON (#1832) e não aparecia no PDF: o titular
- * pedia acesso e lia um relatório sem nenhuma das propostas que recebeu.
- */
 function payload(proposals: ProposalRow[] | undefined): ExportPayload {
   return {
     request_id: "3f2a9c10-0000-4000-8000-000000000001",

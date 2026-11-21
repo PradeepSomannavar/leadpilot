@@ -5,13 +5,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { TarefasClient } from "./TarefasClient";
 
-/**
- * "MINHAS TAREFAS" — o que o lembrete abre (`/app/tasks?assigned_to=me`).
- *
- * O `useTasks` é o de verdade e só o `fetch` é dublê: o que se prova é a URL
- * que sai da tela, porque é ela que decide quais tarefas a rota devolve.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useUser: () => ({ id: "u-eu" }) }));
@@ -104,9 +97,6 @@ describe("TarefasClient — seletor Funil", () => {
 
     await userEvent.click(screen.getByRole("combobox", { name: "Pipeline" }));
     await userEvent.click(await screen.findByRole("option", { name: "All pipelines" }));
-    // A busca sem filtro já está em cache (a primeira da tela, 10 s de validade): a tela volta a
-    // ela sem pedir de novo. O que se prova é o seletor de volta em "Todos os funis" e que a tela
-    // NÃO pediu mais nenhuma busca com funil depois da escolha.
     await waitFor(() =>
       expect(screen.getByRole("combobox", { name: "Pipeline" }).textContent).toContain("All pipelines"),
     );
@@ -172,14 +162,6 @@ describe("TarefasClient — o calendário não prende o celular", () => {
 });
 
 describe("TarefasClient — o quadro também não prende o celular", () => {
-  /**
-   * As colunas do quadro têm 320 px: a 390 px elas não cabem, e a régua é a
-   * MESMA `md` que esconde o seletor de modo. Escolhido no tablet deitado e
-   * girado para o celular, o quadro não pode ficar preso na tela sem o botão
-   * que volta — quem responde no celular fica com a lista, montada por baixo.
-   * Este caso é o par do calendário logo acima: os dois modos entraram juntos e
-   * saem juntos.
-   */
   it("no modo quadro, a lista continua montada para abaixo de md e o quadro só vale de md para cima", async () => {
     renderTela(false);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
@@ -197,9 +179,6 @@ describe("TarefasClient — o quadro também não prende o celular", () => {
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
     await userEvent.click(screen.getByRole("button", { name: "Board" }));
 
-    // O teto menor é o que impede um quadro com a base inteira de derrubar a
-    // aba; se o modo quadro voltasse a desenhar a lista carregada pela tela,
-    // esta URL não sairia.
     await waitFor(() =>
       expect(urls().some((u) => u.includes("limite=200"))).toBe(true),
     );

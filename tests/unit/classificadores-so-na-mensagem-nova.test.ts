@@ -1,17 +1,3 @@
-/**
- * O TURNO SÓ PAGA CLASSIFICADOR QUANDO HÁ O QUE CLASSIFICAR — E PAGA MENOS.
- *
- * Três propriedades:
- *
- *  1. `classificadoresDoTurno`: estágio e manipulação só no turno da mensagem
- *     NOVA (ou na prévia); estágio só com `update_lead_state` no conversador;
- *     manipulação nunca sobre mensagem vazia.
- *  2. A FIAÇÃO: o `Promise.all` do turno consulta essa decisão — sem isto a
- *     função pura passaria verde enquanto o turno continuava pagando.
- *  3. `buildClassifierMessage`: o classificador de estágio lê texto corrido
- *     das últimas mensagens + resumo + proposta, sem telefone, e-mail, ids nem
- *     carimbos — o que antes ia como `JSON.stringify(context)` inteiro.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

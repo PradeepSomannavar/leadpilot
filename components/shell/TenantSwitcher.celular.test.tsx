@@ -1,16 +1,3 @@
-/**
- * No celular o seletor de organização é só o ícone.
- *
- * Por que isto tem teste: medido numa instalação real em 360px, com o nome
- * escrito o botão ocupava 153px e o cabeçalho tinha 14 sobreposições — a pior de
- * 96px, o nome da organização por baixo do campo de busca. Hambúrguer + nome +
- * busca + sino + avatar não cabem em 360px.
- *
- * jsdom não faz layout, então o teste prova a REGRA (quem carrega a classe que
- * esconde abaixo de `md`) e o que não pode se perder junto: o nome ainda tem que
- * chegar a quem usa leitor de tela. A prova de pixel é a medição por
- * `getBoundingClientRect` registrada no PR.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -45,9 +32,6 @@ describe("seletor de organização no celular", () => {
   });
 
   it("o nome NÃO se perde para quem usa leitor de tela", () => {
-    // Esconder por `hidden` tira do fluxo E da árvore de acessibilidade. Sem o
-    // aria-label o botão viraria um ícone mudo — conserto de layout que quebra
-    // acessibilidade não é conserto.
     render(<TenantSwitcher />);
     expect(screen.getByTestId("tenant-switcher").getAttribute("aria-label")).toContain(
       "Studio Mariana Castro",

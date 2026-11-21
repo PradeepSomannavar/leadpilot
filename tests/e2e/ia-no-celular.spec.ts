@@ -1,45 +1,3 @@
-/**
- * ACOMPANHAR A IA PELO CELULAR (ADR-0006, fase F4) — medido por geometria.
- *
- * O gestor, com o celular na mão, precisa pausar um agente, abrir o aviso da
- * Central, ver as execuções e a fila de follow-up, e mexer no construtor de
- * fluxo. O que esta spec mede, a 390px com toque emulado:
- *
- * 1. Agentes: o ⋯ do cartão tem 44px (o `size-8` sem prefixo o deixava em 32).
- * 2. Tela do agente: o seletor de operação ocupa a linha e não empurra a tela
- *    para o lado; «Pausar automático» fica na tela e pausa de verdade.
- * 3. Execuções: a tabela vira cartão. A tabela base embrulha tudo num
- *    `overflow-auto`, então "o <main> não transborda" NÃO prova o cartão — cada
- *    cartão tem a sua asserção: cabeçalho `display:none`, a caixa da tabela sem
- *    rolagem lateral, «Detalhes» dentro da tela e o rótulo do custo escrito.
- *    As execuções são semeadas em `llm_calls` (com `agent_id`), que é o que a
- *    rota `GET /api/v1/ai/agents/:id/runs` lê — NÃO em `ai_agent_runs`, que a
- *    aba deixou de ler (ver o cabeçalho da rota).
- * 4. Central de avisos: o link do destino tem 44px de altura.
- * 5. O que o agente sabe: com um material, os dois botões cabem na tela.
- * 6. Fila de follow-up: o cartão cabe e «Cancelar» fica na tela.
- * 7. Construtor: tocar num passo abre o painel ACIMA da barra de abas, e os
- *    botões de zoom têm 44px (a folha da lib declara 26px).
- * 8. Caso: «Ver conversa» tem 44px de alvo e o dedo cai nele — medido pela
- *    caixa do `::before`, e não por um ponto a 1px da borda dela (ver o
- *    comentário do passo: a régua antiga media a rolagem).
- *
- * As alças de ligação do construtor NÃO ganharam área maior, e por isso não há
- * caso para elas: ficam dentro do viewport com zoom (44px de CSS viram 22px a
- * 50%), e uma área para fora do nó cobriria o vão entre dois passos, onde passa
- * a aresta que o toque seleciona. Está no comentário de `app/globals.css`.
- *
- * Organização PRÓPRIA (admin), semeada pelo service role e apagada no fim: as
- * specs da parte 7 dividem o banco, e esta não toca o agente padrão de ninguém.
- * Nada aqui depende de WAHA: a sessão de canal existe só porque a versão do
- * agente exige uma.
- *
- * ⚠️ EMULAÇÃO, DECLARADA: Chromium de computador com `isMobile` + `hasTouch`.
- * Prova a regra da tela, não o Safari do iPhone.
- *
- * Um login, num caso só: ver `e2e-dois-logins-nao-cabem-no-teto-padrao`.
- * Parte 7 do CI. Tempo PREVISTO (não medido): uns 90s no job.
- */
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import * as path from "node:path";
@@ -92,23 +50,8 @@ async function rolagemDoMain(page: Page): Promise<number> {
   return page.locator("main").evaluate((m) => m.scrollWidth - m.clientWidth);
 }
 
-/**
- * Mede a CAIXA declarada do alvo de toque (o texto mais o halo do `::before`), o
- * recorte que a contém e os pontos que o dedo alcança.
- *
- * `deslocamento` rola o recorte em N px antes de medir (negativo sobe o
- * conteúdo). A rolagem e a medida acontecem em tarefas diferentes — a escrita
- * volta numa chamada, a leitura vem na seguinte — e é isso que faz a régua ver
- * a posição NOVA: `getBoundingClientRect` logo depois de um `scrollTop` escrito
- * já força o layout, mas quem escreve e mede na mesma tarefa acaba comparando
- * com o que estava lá antes.
- */
 function medirRecorteDoAlvo(link: Locator, deslocamento = 0) {
   return link.evaluate((el, d) => {
-    // O recorte do alvo: o PRIMEIRO ancestral que rola. Na tela do caso é o
-    // painel do `CaseDetail` (`overflow-y-auto`, o que embrulha o cabeçalho e o
-    // link), não o `<main>` — o `<main>` não rola aqui, e medir por ele mediria
-    // a página inteira em vez do painel que corta.
     let pane: HTMLElement | null = el.parentElement;
     while (pane !== null) {
       const o = getComputedStyle(pane).overflowY;
@@ -302,14 +245,6 @@ async function semear() {
 
 test.beforeAll(semear);
 
-/**
- * Filhos antes dos pais, à mão: `conversations` tem FK RESTRICT para `contacts` e
- * `channel_sessions`, e `ai_agent_versions` para `channel_sessions` — deixar
- * tudo para a cascata da organização é apostar na ordem em que o Postgres
- * dispara as cascatas. Cada passo confere o `error` E quantas linhas saíram; as
- * falhas se acumulam (um filho preso não impede de tentar o resto) e a limpeza
- * termina com `throw` se qualquer coisa ficou para trás.
- */
 test.afterAll(async () => {
   const falhas: string[] = [];
   const passos: Array<[tabela: string, coluna: string, valor: string]> = [
@@ -443,9 +378,6 @@ test("[P1] o gestor pausa o agente, abre o aviso e acompanha a IA pelo celular",
     await page.goto(`/app/ai/followups/${semente.ponteiro}`);
     await expect(page.locator(".react-flow")).toBeVisible({ timeout: 60_000 });
 
-    // A lib dá 26px; a regra de ponteiro grosso, 44. Zoom e encaixe ficam livres
-    // (o centro cai no próprio botão). O cadeado de interação, o de baixo, segue
-    // sob o «Adicionar nó» flutuante como já ficava antes: não é alvo daqui.
     for (const classe of ["zoomin", "zoomout", "fitview"]) {
       const botao = page.locator(`.react-flow__controls-${classe}`);
       // No meio da tela: na borda de baixo quem recebe o toque seria a barra de abas.
@@ -476,61 +408,8 @@ test("[P1] o gestor pausa o agente, abre o aviso e acompanha a IA pelo celular",
     await page.goto(`/app/ai/cases?caso=${semente.caso}`);
     const link = page.getByRole("link", { name: "View conversation" });
     await expect(link).toBeVisible({ timeout: 30_000 });
-    // RÉGUA: a GEOMETRIA do alvo, não um ponto a 1px da borda dele.
-    //
-    // A régua anterior cravava `elementFromPoint` a 21px do centro de uma área
-    // declarada de ±22px — 1px antes da borda. Medido em 2026-11-01: o MESMO
-    // tree deu resultados OPOSTOS em duas execuções (41311223139 vermelho em
-    // 20m22s, 41313181514 verde), com a altura declarada do `::before` em 44px
-    // nos dois. A captura do job vermelho mostra o porquê: o container do caso
-    // estava rolado ~40px, o TOPO do link ficava fora do recorte do painel
-    // (só a metade de baixo das letras do «Ver conversa» aparecia) e o ponto a
-    // 21px acima do centro não existia para o dedo — o `elementFromPoint`
-    // devolvia a barra do app. Recorte não é layout: a caixa continua 44px.
-    // Ou seja, a régua media uma posição de rolagem, não o alvo.
-    //
-    // Duas coisas consertam isso, e cada uma tem o seu papel:
-    //  - o estado é posto no lugar e o teste CONFERE que a caixa do alvo está
-    //    inteira dentro do recorte — sem isso, mede-se o recorte;
-    //  - o alvo é lido como CAIXA: 16px da caixa `inline-block` do `text-xs` +
-    //    2×14px do `-inset-3.5` = 44px. Isso é aritmética de layout; o toque é
-    //    provado 4px DENTRO da borda declarada e o controle 4px FORA, longe o
-    //    bastante da borda para o arredondamento de subpixel não decidir.
-    // A altura do `::before` também é o que prova o `inline-block`: num link
-    // `inline` a caixa é a da fonte (~14,5px) e a área não chega a 44px.
-    //
-    // 14/11/2026 — o "pôr o estado no lugar" NÃO pode ser `scrollIntoView`.
-    // Medido no job `e2e-parte (7)` do #4613 (head `6626d28e9`) e repetido no
-    // #4530, que não toca em mensagens, com a MESMA frase e os MESMOS números:
-    //
-    //   o alvo não está inteiro no recorte (topo da caixa 114px, topo do recorte 128px)
-    //
-    // 114 é 128 menos 14. O painel do `CaseDetail` estava rolado exatamente os
-    // 40px do nome e do telefone do contato (24 + 16), com o TEXTO do link
-    // encostado na borda de cima do recorte — 128px é o topo do painel, logo
-    // abaixo do «Voltar aos casos» — e o halo do `::before` inteiro do lado de
-    // fora. `scrollIntoView({ block: "nearest" })` só promete a caixa do
-    // ELEMENTO (16px): ele para assim que o texto aparece e não tem como saber
-    // que o alvo declarado é 28px mais alto. Quem rola o painel por conta
-    // própria é o chat do caso (`useThreadAutoScroll` leva o sentinela do fim
-    // para a tela e arrasta os ancestrais junto), então o estado de chegada
-    // depende de quem chegou primeiro — a régua herdava essa corrida.
-    //
-    // O estado agora é posto pela conta da CAIXA, não pela do elemento: mede-se
-    // a caixa e o recorte, `ajusteDeRolagem` diz quanto rolar (a mesma conta da
-    // asserção, em `tests/e2e/helpers/recorte-do-alvo.ts`, provada em
-    // `tests/unit/recorte-do-alvo.test.ts`) e mede-se de novo. A asserção de
-    // recorte CONTINUA valendo: aumentar a folga para esconder o problema
-    // reprova na unidade.
-    //
-    // A folga é 8px porque os controles andam 4px ALÉM da borda da caixa: um
-    // controle que cai fora do recorte não prova nada sobre a borda do alvo —
-    // ele some no `elementFromPoint` e o `false` dele vira sorte.
     const RESPIRO_NO_RECORTE = 8;
     let m = await medirRecorteDoAlvo(link);
-    // Até três passadas: uma rolagem suave do chat do caso pode estar em voo
-    // quando a medida começa. Medir de novo depois de cada ajuste é o que faz a
-    // régua ver o painel, e não a corrida.
     for (let passada = 0; passada < 3 && m.rolavel; passada += 1) {
       const ajuste = ajusteDeRolagem(m.caixa, m.porto, RESPIRO_NO_RECORTE);
       if (ajuste === 0) break;

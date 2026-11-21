@@ -5,34 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-/**
- * BLOCO CARTEIRA NO PAINEL DO CONTATO DO INBOX (issue #3026).
- *
- * ─── O que a issue mede, e por que é no PAINEL ──────────────────────────────
- *
- * A carteira do cliente (#2591) só aparecia no Inbox como FAIXA DE AVISO, e só
- * quando o dono era OUTRA pessoa. Quem atende mora no Inbox: para pôr o cliente
- * na própria carteira (ou na de um colega) era preciso sair da conversa, abrir
- * o contato e voltar. Este arquivo prende o que a issue pede, caso a caso:
- *
- *   1. o bloco Carteira existe no painel e mostra o RESPONSÁVEL (nome) — o
- *      mesmo `CartaoDaCarteira` da ficha, não um segundo componente;
- *   2. sem dono, o bloco mostra o estado vazio do cartão — e NÃO inventamos
- *      "sem dono" quando a leitura FALHOU (é o defeito que o #2591 pagou na
- *      ficha; aqui ele não pode voltar pela porta do Inbox);
- *   3. com permissão (`manager`+), definir/trocar grava pela MESMA porta da
- *      ficha — a URL do `PATCH` é a mesma `/api/v1/contacts/[id]/carteira`, nada
- *      de rota nova;
- *   4. CONTROLE: a tela não oferece o que o servidor recusaria — o `agent` de
- *      FORA do cliente não vê o seletor (`pode_alterar: false` no GET), e o
- *      `viewer` não vê o bloco. O Atendente DONO do cliente VÊ (o #3746 liberou
- *      a escrita para ele), e quem decide é o servidor, não o papel lido aqui.
- *
- * O `CartaoDaCarteira` é o componente REAL neste arquivo: é exatamente o reuso
- * que a issue pede ("com o mesmo componente da ficha"), então um dublê aqui
- * mediria o dublê, não a entrega.
- */
-
 const ORG = "00000000-0000-4000-8000-0000000005aa";
 const CONTATO = "c0000000-0000-4000-8000-000000000001";
 const CONVERSA = "cv-1";
@@ -118,17 +90,8 @@ const resumo = {
 /** Os membros vêm da MESMA lista da ficha (`/team/assignable`). */
 const MEMBROS = { data: [{ user_id: MARIA, role: "agent", full_name: "Maria Vendas" }] };
 
-/**
- * A carteira do contato, como o servidor devolve. `falhaDeLeitura` força uma
- * FALHA de leitura: é o caso que não pode virar "sem dono".
- */
 let donoNaCarteira: string | null = MARIA;
 let falhaDeLeitura = false;
-/**
- * O `pode_alterar` do GET (#3746) — a capacidade que o cartão lê. `true` por
- * padrão porque a maioria dos casos aqui mede outra coisa; quem mede a
- * capacidade passa `false` (Atendente de fora do cliente).
- */
 let possoAlterar = true;
 
 cenario.get.mockImplementation(async (url?: string) => {
@@ -241,14 +204,6 @@ describe("#3026 — definir a carteira pela MESMA porta da ficha", () => {
     expect(within(secao).queryByTestId("carteira-salvar")).toBeNull();
   });
 
-  /**
-   * #3746 — o Atendente DONO do cliente muda a carteira pela conversa.
-   *
-   * É o que a issue pede: o bloco já aparecia para ele, mas o seletor não, e
-   * quem atendia precisava sair da conversa e pedir a um gerente. Aqui a sessão
-   * é de `agent` e o servidor respondeu `pode_alterar: true` — o seletor aparece
-   * e grava pela MESMA porta da ficha.
-   */
   it("#3746 — 'agent' dono do cliente vê o seletor e grava pela mesma porta", async () => {
     cenario.papel = "agent";
     possoAlterar = true;

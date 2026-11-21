@@ -1,26 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A ROTA DO WEBHOOK LÊ A CREDENCIAL DO BANCO — E O `.env` CONTINUA SENDO O PISO.
- *
- * ─── O que a issue #850 mediu, na ordem em que aparece ───────────────────────
- *
- * 1. `GET .../meta/<token>` só olhava `META_WEBHOOK_VERIFY_TOKEN`: numa
- *    instalação que não a tem no `.env` o botão "Verificar e salvar" do painel
- *    da Meta nunca conclui, e a tela do CRM não diz o que fazer.
- * 2. `POST` só olhava `META_APP_SECRET`: com a verificação passando, TODA
- *    mensagem recebida morria em `401 invalid_signature` — o número enviava e
- *    não recebia, sem erro em lugar nenhum.
- *
- * ─── Por que um teste de ROTA, se a resolução tem arquivo próprio ────────────
- * `app-da-meta-credencial-do-banco.test.ts` prova a precedência e a
- * não-mistura. Ele NÃO prova que a rota pergunta para o resolvedor: passar a
- * segredo do `.env` direto para o HMAC continuaria verde ali. Aqui o que se
- * mede é o desfecho que a Meta enxerga — status e corpo — com a credencial
- * disponível nas DUAS fontes possíveis.
- */
-
 const SESSAO = { id: "sess-1", organizationId: "org-1", wabaId: "2434045433735175" };
 const SEGREDO_DO_BANCO = "segredo-do-banco-de-teste";
 const TOKEN_DO_BANCO = "token-do-banco-de-teste";

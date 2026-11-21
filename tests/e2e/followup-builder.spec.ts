@@ -1,12 +1,3 @@
-/**
- * Task 6.1 — página + lista de fluxos de follow-up.
- *
- * Critério de aceite (1): logado como MANAGER, navega pra /app/ai/followups →
- * clica "Novo fluxo" → digita um nome → o fluxo aparece na lista com badge
- * "Rascunho". Task 6.2 estende este spec com o editor visual (grafo).
- *
- * Cada run usa um nome com timestamp único, então não colide entre execuções.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -45,17 +36,6 @@ function loadCreds(): Creds {
 
 let creds = loadCreds();
 
-// ── Precondição de identidade ────────────────────────────────────────────────
-// Esta spec dirige o produto como ADMIN DE TENANT (`creds.users.admin`), o
-// usuário compartilhado por 10 arquivos — e que `seed-e2e-system-update.ts`
-// promovia a dono do servidor sem revogar, num banco que o job `e2e` não reseta
-// entre as duas partes.
-//
-// ⚠️ Medido, e a diferença importa: com rank `admin` (5, o teto), a promoção NÃO
-// muda a navegação nem os gates `!is_platform_admin && ROLE_RANK < X` — muda só
-// as superfícies exclusivas do dono. Nenhuma asserção deste arquivo abre uma
-// delas hoje. A precondição existe para que a primeira que abrir não passe
-// medindo o escape. O raciocínio inteiro está em `utils/precondicao.ts`.
 test.beforeAll(async () => {
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
@@ -68,12 +48,6 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-/**
- * Login com MFA TOTP (mesmo padrão de rbac-roles.spec.ts). Necessário pro
- * admin: o editor de agente (`AgentForm.tsx`) passa `readOnly` quando
- * `role<admin` (page.tsx §RBAC — manager só VÊ o formulário, não salva), e a
- * Task 7.2 precisa salvar o rascunho.
- */
 async function loginWithTotp(page: Page, email: string, secret: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
@@ -160,14 +134,6 @@ test.describe("followup flows — lista + criação (Task 6.1)", () => {
   });
 
   test("viewer não vê o botão de criar fluxo (RBAC)", async ({ page }) => {
-    // Achado ao rodar a suíte completa desta task: este teste ficou
-    // desatualizado pela Task 7.1 (commit 6546271, já na main deste worktree
-    // antes desta sessão) — o gate de PÁGINA que redirecionava viewer pra
-    // /403 foi deliberadamente relaxado (viewer é dono da aba "Fila"; só
-    // "Fluxos" exige manager+ via `canWrite` DENTRO da aba, não mais na
-    // rota). A asserção velha (`waitForURL(/\/403/)`) nunca mais bate —
-    // corrigida aqui pra refletir o RBAC atual: a página carrega, mas o
-    // botão "Novo fluxo" não aparece pro viewer.
     await login(page, creds.users.viewer!.email);
     await page.goto("/app/ai/followups");
     await expect(page.getByRole("heading", { name: "Follow-ups" })).toBeVisible();
@@ -175,20 +141,12 @@ test.describe("followup flows — lista + criação (Task 6.1)", () => {
   });
 });
 
-/**
- * Drags from a node's source handle to another node's target handle.
- * `steps` on the 2nd move gives React Flow's connection-line drag enough
- * intermediate pointermove events to register the gesture reliably.
- */
 async function connectHandles(
   page: Page,
   sourceNodeId: string,
   targetNodeId: string,
   sourceHandleId?: string,
 ): Promise<void> {
-  // Um nó que ramifica tem AGORA uma bolinha por saída, então `.source` sozinho
-  // casa várias e o modo estrito do Playwright recusa. Quem arrasta de um nó
-  // desses diz de qual saída — que é exatamente o ponto da funcionalidade.
   const sourceSel = sourceHandleId
     ? `.react-flow__node[data-id="${sourceNodeId}"] .react-flow__handle.source[data-handleid="${sourceHandleId}"]`
     : `.react-flow__node[data-id="${sourceNodeId}"] .react-flow__handle.source`;
@@ -229,9 +187,6 @@ async function nodeIdsByPrefix(page: Page, prefix: string): Promise<string[]> {
 }
 
 test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
-  // Canvas grande: com 4+ nós o fitView inicial pode chegar a zoom 2x (maxZoom
-  // default) — um viewport pequeno deixa nós fora da área visível, e
-  // coordenadas de handle fora do viewport quebram os drags de conexão.
   test.use({ viewport: { width: 1600, height: 900 } });
 
   test("manager cria um fluxo, clica na linha e o canvas React Flow abre", async ({ page }) => {
@@ -433,12 +388,6 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
     });
   });
 
-  /**
-   * MANDATORY acceptance sequence (Task 6.2 wave gate): build the graph,
-   * publish it INCOMPLETE first (errors anchored to the offending nodes, not
-   * a generic banner), fix it, publish for real, reload and prove the graph
-   * persisted identically, and confirm Rollback is disabled with 1 version.
-   */
   test("fluxo completo: montar, publicar incompleto (422 ancorado), corrigir, publicar, recarregar, rollback desabilitado", async ({
     page,
   }) => {
@@ -527,13 +476,7 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
     await expect(page.locator(`[data-testid="node-error-${waitId}"]`)).toHaveCount(0);
     await page.screenshot({ path: "test-results/followup-6.2-07-published.png", fullPage: true });
 
-    // Normalize the viewport (pan/zoom drifted from the manual connect drags)
-    // so the before/after position comparison isn't comparing two arbitrary
-    // transforms — both sides fit the same 4 nodes to the same container.
     await page.locator(".react-flow__controls-fitview").click();
-    // fitView's viewport transform settles on the next animation frame(s) —
-    // under load (full suite run) reading positions immediately can catch a
-    // mid-transition frame. Wait for it to settle before the "before" capture.
     await page.waitForTimeout(400);
 
     const positionsBefore: Record<string, { x: number; y: number; width: number; height: number }> =
@@ -605,9 +548,6 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
     await page.locator('[data-testid^="node-card-end-"]').click();
     await expect(page.getByTestId("delete-selection")).toHaveText("Delete node");
     await page.getByTestId("delete-selection").click();
-    // O #749 pôs uma confirmação entre o clique e o apagamento, e ela é o
-    // comportamento certo: apagar nó é destrutivo e não dá para desfazer. A
-    // spec passa a fazer o que a pessoa faz — confirma.
     await expect(page.getByRole("alertdialog")).toBeVisible();
     await expect(page.getByRole("alertdialog")).toContainText("Delete this node?");
     // O nó SEGUE na tela enquanto a pergunta está aberta: é isto que separa
@@ -627,11 +567,6 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
     await connectHandles(page, triggerId, endId);
     await expect(page.locator(".react-flow__edge")).toHaveCount(1);
 
-    // A grade da paleta (220px) é mais estreita que o card (224px): trigger e
-    // end nascem na mesma linha e a etiqueta da aresta senta debaixo do
-    // destino (`node-card-end-4` no CI). Organizar empilha em coluna e deixa
-    // o rótulo no vão — o mesmo gesto que o operador faria. O pane click
-    // fecha o painel do nó que o connectHandles pode ter deixado aberto.
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
     await page.getByTestId("auto-fit-flow").click();
     await page.waitForTimeout(400);
@@ -650,17 +585,6 @@ test.describe("followup flow builder — canvas visual (Task 6.2)", () => {
 test.describe("followup flow builder — editor de condição de aresta / ai_classify (Task 6.3)", () => {
   test.use({ viewport: { width: 1600, height: 900 } });
 
-  /**
-   * The palette's default add-position grid (`addNodeAt` in FlowCanvas) lays
-   * nodes out in same-height rows 220px apart — narrower than a card's own
-   * 224px width, and blind to each card's Top/Bottom handle orientation. For
-   * a >4-node branching graph that produces overlapping cards and looping
-   * bezier edges whose label sits under a neighboring card. Dragging each
-   * node (by its header, away from the Top/Bottom handles) to an explicit,
-   * handle-respecting position — sources above targets, siblings apart on X —
-   * is what a real user would do before wiring a non-trivial flow; this
-   * mirrors that instead of fighting the demo grid.
-   */
   async function moveNodeTo(
     page: Page,
     nodeId: string,
@@ -680,13 +604,6 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
     await page.waitForTimeout(150);
   }
 
-  /**
-   * Clicks an edge's own condition-label background rect (always present —
-   * every edge renders a label from Task 6.3's `edgesForRender`, defaulting to
-   * "Sempre" num nó de saída única e "Outros casos" num nó ramificado) — a
-   * precise, always-solid hit target, instead of guessing where
-   * on the curved path the bounding-box center lands.
-   */
   async function clickEdge(page: Page, edgeId: string): Promise<void> {
     await page.locator(`[data-testid="rf__edge-${edgeId}"] .react-flow__edge-textbg`).click();
   }
@@ -699,15 +616,6 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
     await page.getByRole("option", { name: optionLabel, exact: true }).click();
   }
 
-  /**
-   * MANDATORY acceptance (Task 6.3 wave gate): the SAME graph shape — trigger
-   * → ai_classify(2 classes) → 2 actions → 2 ends — genuinely fails publish
-   * while every classify-outgoing edge is still the hardcoded `always` from
-   * Task 6.2 (`missing_class_edge`/`missing_no_reply_edge`, anchored to the
-   * classify node), and genuinely succeeds once the new EdgeConfigPanel is
-   * used to set `class_match`/`always` per edge. That flip is the whole point
-   * of this task: the editor is what unblocks ai_classify in the canvas.
-   */
   test("ai_classify só publica depois de configurar class_match/no_reply/always nas arestas de saída", async ({
     page,
   }) => {
@@ -724,11 +632,6 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
     await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/);
     await expect(page.locator(".react-flow")).toBeVisible();
 
-    // 1. Build: trigger, ai_classify, 2x action, 2x end. Two ends are required, not
-    // decorative: a classify node needs 4 distinct outgoing edges (positivo, objecao,
-    // no_reply, always-fallback) and React Flow's own `addEdge` refuses a 2nd edge
-    // between the same (source, target, handle) pair — no_reply and the always
-    // fallback can't both point at a single "end" node.
     await page.getByTestId("palette-add-trigger").click();
     await page.getByTestId("palette-add-ai_classify").click();
     await page.getByTestId("palette-add-action").click();
@@ -748,10 +651,6 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
       throw new Error("node ids ausentes");
     }
 
-    // `fitView` re-fits (and can hit its 2x maxZoom) every time a newly-added node
-    // finishes its first measurement — settle it to a known, stable zoom BEFORE doing
-    // any screen-space math below, or the 6 sequential palette adds keep moving the
-    // goalposts mid-repositioning (see the 6.2 canvas test for the same caveat).
     await zoomAte(page, 0.7);
     await page.waitForTimeout(300);
 
@@ -794,11 +693,7 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
 
     // 4. Connect the graph. Order fixes each edge's deterministic id (edge-1..edge-7 —
     // FlowCanvas assigns ids from a monotonic counter in connection order).
-    await connectHandles(page, triggerId, classifyId); // edge-1: trigger -> classify
-    // Todas as 4 saem da bolinha "nenhuma delas" de propósito: é o que reproduz o
-    // estado `always` em todas as arestas do classify que a checagem negativa
-    // abaixo exige. Arrastando da bolinha de cada classe a aresta já nasceria
-    // certa — e aí não haveria 422 para o editor de aresta consertar.
+    await connectHandles(page, triggerId, classifyId);
     await connectHandles(page, classifyId, action1Id, "else"); // edge-2: classify -> action1
     await connectHandles(page, classifyId, action2Id, "else"); // edge-3: classify -> action2
     await connectHandles(page, classifyId, end1Id, "else"); // edge-4: classify -> end1 (will become no_reply)
@@ -808,9 +703,6 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
     await expect(page.locator(".react-flow__edge")).toHaveCount(7);
     await page.screenshot({ path: "test-results/followup-6.3-01-built.png", fullPage: true });
 
-    // 5. NEGATIVE CHECK — publish with every classify-outgoing edge still `always` (the
-    // Task 6.2 state, before this task's editor existed). It must fail: `ai_classify`
-    // has no `class_match` edge for either declared class and no `no_reply` edge.
     await page.getByTestId("publish-button").click();
     await expect(page.getByText(/reprovado na validação/i)).toBeVisible();
     await expect(page.locator(`[data-testid="node-error-${classifyId}"]`)).toBeVisible();
@@ -867,26 +759,9 @@ test.describe("followup flow builder — editor de condição de aresta / ai_cla
   });
 });
 
-/**
- * Task 7.2 — seletor de fluxo no editor do agente.
- *
- * Setup 100% via API (não UI): publica um fluxo mínimo trigger→end como
- * admin (mesmo padrão de followup-queue.spec.ts), cria um mcp_agent + v1
- * draft via `POST /api/v1/ai/agents` usando as fixtures de credential/canal
- * seedadas por scripts/seed-e2e-followup-agent.ts (não existe rota pública
- * pra credential validada nem fixture pronta no repo — grep confirmou).
- * Login como ADMIN (não manager, como o brief original sugeria): o gate de
- * `page.tsx` deixa manager VER o formulário mas `readOnly=true` — só admin
- * salva (achado ao ler o RBAC real antes de escrever o teste).
- */
 test.describe("followup flow selector no editor do agente (Task 7.2)", () => {
   test.beforeAll(() => {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-followup-agent.ts"], { stdio: "inherit" });
-    // O seed ESCREVE em .e2e-creds.json, e `creds` foi lido no carregamento do
-    // módulo — sem reler, o objeto em memória nunca vê o bloco que o seed
-    // acabou de gravar. Foi por isto que esta spec ficou fora do CI: a mensagem
-    // "o seed não grava X" descrevia o sintoma, e o seed gravava certo desde
-    // sempre. Mesmo idioma de queue-assign.spec.ts, que passa por isso.
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   });
 
@@ -1053,29 +928,8 @@ test.describe("followup flow builder — controle de gatilho na PublishBar (Task
         fullPage: true,
       });
 
-      // Só o que tem motor de enrollment é oferecido. Eram 2 até a frente de
-      // gatilhos entregar o produtor de `stage_change`
-      // (`lib/followup/gatilho-etapa.ts`), e viraram 4 com `case_opened`
-      // (`lib/followup/gatilho-caso.ts`), e 5 com `webhook` — a ação de automação
-      // `start_message_flow` chama `enrollFollowupFlow`, o MESMO caminho do POST
-      // de enrollments, e o publish passou a aceitá-lo em `KINDS_COM_MOTOR`.
-      // `conversation_end` continua fora, porque continua sem produtor — e o
-      // publish o recusa.
-      //
-      // ⚠️ A LISTA, E NÃO A CONTAGEM. Este bloco cobrava `toHaveCount(3)`, e o
-      // gatilho novo o derrubou — uma spec alheia vermelha por uma mudança que
-      // ninguém pediu ali. Contagem também diz menos do que parece: ela reprova
-      // igual se alguém TROCAR um kind por outro, e passa se o conjunto certo
-      // aparecer pelo motivo errado. Cobrar o conjunto nomeado pega as duas
-      // coisas — e é o que o operador de fato vê.
       const kindSelect = panel.getByRole("combobox");
       await kindSelect.click();
-      // `appointment_no_show` entrou com motor completo, verificado ponta a ponta:
-      // `fn_appointment_change` (migration 0224) emite `appointment.outcome_confirmed`
-      // quando a equipe confirma a falta; `lib/followup/gatilho-presenca.handler.ts`
-      // consome — e está REGISTRADO em `lib/event-log/register-handlers.ts`, que é
-      // onde "tem consumidor" deixa de ser promessa; ele chama `fn_appointment_recover`,
-      // que insere em `followup_enrollments`. O publish já o aceita em `KINDS_COM_MOTOR`.
       const OFERECIDOS = [
         "Manual",
         "Silence",
@@ -1130,21 +984,12 @@ test.describe("followup flow builder — controle de gatilho na PublishBar (Task
       expect(persisted.trigger_config.kind).toBe("silence");
       expect(persisted.trigger_config.params?.threshold_minutes).toBe(45);
     } finally {
-      // O fluxo nunca foi publicado (fica em 'draft') — nenhum enrollment
-      // possível daqui. Desativa mesmo assim (doutrina da task: qualquer
-      // fluxo criado pelo spec sai desativado, sem depender de estar 'active').
       await page.request.post(`/api/v1/ai/followup-flows/${flow.id}/disable`, { data: {} });
     }
   });
 });
 
 test.describe("followup flow builder — espera só termina em horário comercial", () => {
-  /**
-   * O horário da espera (`wait.ate_o_horario`) pela tela, como quem monta o
-   * fluxo: liga, escolhe dias e horas, salva, recarrega — e muda a duração DEPOIS,
-   * que é o clique que apagava os campos sem controle no painel. A prova final é
-   * a API: o rascunho gravado tem o horário inteiro.
-   */
   test("liga o horário na espera, salva, recarrega e muda a duração sem perder o horário", async ({ page }) => {
     await login(page, creds.users.manager!.email);
     const evidencia = path.join(process.cwd(), "evidence", "espera-so-em-horario-comercial");

@@ -1,22 +1,3 @@
-/**
- * O DOSSIÊ DO FOLLOW-UP, DIRIGIDO PELA TELA (W1-FILA).
- *
- * O que esta spec prova, na ordem em que um operador faria:
- *
- *   1. a fila leva ao dossiê pelo CLIQUE no nome do contato;
- *   2. a história do motor aparece TRADUZIDA — "Seguiu em frente", "Começou a
- *      esperar" —, e não `node_advanced` / `wait-1` na cara de quem lê;
- *   3. pausar, adiar, retomar e pular acontecem pelo clique, e cada um deles
- *      volta para a linha do tempo com autor humano;
- *   4. a intervenção aparece na TIMELINE DO NEGÓCIO, no kanban — é o que faz o
- *      próximo atendente saber que uma pessoa segurou o fluxo.
- *
- * ⚠️ OS EVENTOS DO MOTOR SÃO REAIS. O setup não escreve `followup_enrollment_events`
- * na mão: ele publica um fluxo de verdade, cria o enrollment pela API e chama o
- * cron `followup-flow-worker`, que é o MESMO caminho que roda em produção. Um
- * INSERT à mão provaria que a tela sabe desenhar uma linha inventada, não que
- * ela sabe ler o que o motor escreve.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -35,18 +16,6 @@ interface Creds {
   users: Record<string, { email: string }>;
 }
 
-/**
- * O seam do plano de tempo, e por que ele NÃO é um INSERT à mão.
- *
- * O plano nasce de uma chamada de modelo, e este ambiente não tem chave de IA
- * (o `.env.e2e` é placeholder). Em vez de escrever `timing_plan` no banco — o
- * que provaria só que a tela sabe desenhar um jsonb inventado —, a spec chama
- * `completeTurnForEnrollment` com o resultado CONTROLADO: exatamente a função
- * que o worker 24/7 chamaria depois do modelo responder. O clamp, a gravação e
- * o `proposto_ms` são os de produção.
- *
- * Mesmo seam já usado por `followup-journey.spec.ts`, pelo mesmo motivo.
- */
 function concluiTurno(orgId: string, enrollmentId: string, nodeId: string, resultado: unknown): void {
   execFileSync(
     "npx",
@@ -107,13 +76,6 @@ interface Cenario {
   pipelineId: string;
 }
 
-/**
- * Fluxo real publicado + contato + negócio + enrollment, tudo pela API pública.
- *
- * O grafo padrão tem uma ESPERA no meio de propósito: é o nó em que o enrollment fica
- * parado com relógio no futuro, que é a condição de "adiar" e de "pular" — e é
- * onde o `timing_plan`, quando existir, apareceria.
- */
 async function montaCenario(page: Page, tag: string, grafo?: object): Promise<Cenario> {
   const stamp = Date.now();
   const flowName = `E2E Dossiê ${tag} ${stamp}`;
@@ -148,10 +110,6 @@ async function montaCenario(page: Page, tag: string, grafo?: object): Promise<Ce
   const { data: contactResult } = (await contactRes.json()) as ApiOk<{ contact: { id: string } }>;
   const contactId = contactResult.contact.id;
 
-  // O NEGÓCIO é o que dá âncora para a timeline: sem ele a intervenção não teria
-  // onde aparecer, e a prova do passo 7 mediria a ausência de uma peça de setup.
-  // Funil PADRÃO, e não o primeiro da lista: é o que o kanban abre, e o card
-  // precisa estar onde a spec vai procurá-lo.
   const funilRes = await page.request.get("/api/v1/pipelines/default");
   expect(funilRes.status()).toBe(200);
   const { data: funil } = (await funilRes.json()) as ApiOk<{
@@ -207,9 +165,6 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
     await page.goto("/app/ai/followups");
     await page.getByRole("tab", { name: "Queue" }).click();
     await page.getByLabel("Search contact").fill(cenario.contactName);
-    // Espera a RESPOSTA da fila, não um relógio: o debounce é de 250ms e o
-    // servidor sob carga leva mais que o timeout padrão de 5s do expect —
-    // asserção que expira antes da resposta chegar mede a máquina, não a tela.
     await page.waitForResponse(
       (r) => r.url().includes("/api/v1/ai/followups/queue") && r.url().includes("q=") && r.status() === 200,
       { timeout: 60_000 },
@@ -275,9 +230,6 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
     await expect(timeline).toContainText("Step skipped by a team member");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "04-pulado.png"), fullPage: true });
 
-    // --- 7. a intervenção existe FORA do follow-up: no negócio ---
-    // É o que o próximo atendente vê no card, e o que impede o agente de
-    // reagendar o que uma pessoa acabou de segurar.
     await page.goto(`/app/pipelines/${cenario.pipelineId}`);
     const card = page.getByRole("group", { name: `Negócio: ${cenario.contactName}` });
     await expect(card).toBeVisible({ timeout: 30_000 });
@@ -385,10 +337,6 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
     await expect(bloco).toContainText("o cliente pediu para retomar semana que vem");
     await expect(bloco).toContainText("seu limite: de 10 minutos a 12 horas");
 
-    // A tela pegou dois defeitos de tradução que nenhum unitário pegaria: o
-    // evento do plano caía no fallback ("código: timing_plan_decidido") e o
-    // turno de PLANEJAMENTO se anunciava como "escrever a mensagem". Os dois
-    // ficam vigiados aqui, onde apareceram.
     const historia = page.getByTestId("dossie-timeline");
     await expect(historia).toContainText("The agent decided how long to wait at each step");
     await expect(historia).toContainText("Asked the agent to plan the wait times");
@@ -426,9 +374,6 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
       ],
     });
 
-    // O motor anda pelo cron até onde o passo pede. Outros enrollments do banco
-    // de dev disputam o `limit` do claim; sem conferir, o seam seguinte seria
-    // no-op calado num nó que o enrollment ainda não alcançou.
     const ondeEsta = () => helper(["get-enrollment", cenario.enrollmentId]) as { current_node_id: string; status: string };
     async function tickAte(chegou: (e: { current_node_id: string; status: string }) => boolean, rotulo: string): Promise<void> {
       for (let i = 0; i < 8 && !chegou(ondeEsta()); i++) await rodaTickDoMotor(page);

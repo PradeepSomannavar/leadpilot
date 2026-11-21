@@ -1,38 +1,3 @@
-/**
- * WAVE 5 na TELA — cenários 15 e 17 do briefing.
- *
- * Aparato NOVO, não adaptação do de banco. Lá a pergunta é "o Postgres recusa?";
- * aqui é "o número aparece, o porquê está a um gesto, e o lead sem sinal não
- * inventa nada" — e as armadilhas são outras.
- *
- * ARMADO ANTES DA IMPLEMENTAÇÃO, de propósito: teste escrito depois herda as
- * suposições do código que ele deveria interrogar. Na wave 4 foi assim que o
- * aparato pegou mais coisa.
- *
- * AS SEIS ARMADILHAS QUE ESTE ARQUIVO EXISTE PARA NÃO CAIR:
- *
- *  (a) PRECEDÊNCIA. A faixa ③ é um slot com ordem estrita: awaiting > cooling >
- *      meter. Um alvo com próxima ação pendente ou esfriando mostraria a linha
- *      certa do estado errado, e eu reprovaria o produto por um ACERTO dele. Por
- *      isso o alvo nasce sem `next_action` e com atividade fresca — e a
- *      pré-condição é ASSERTADA, não presumida.
- *  (b) ZERO ≠ AUSENTE. Score 0 é sinal legítimo ("não vai fechar"); score nulo é
- *      "não sei". Os dois erros clássicos são de uma linha: `score || "—"` mata o
- *      zero, `score ?? 0` inventa score. Só um caso com 0 e outro com nulo, na
- *      mesma tela, separa os dois.
- *  (c) A FAIXA É LIDA, NÃO DERIVADA. Se a UI recalcular a faixa a partir do
- *      número, a histerese morre na exibição — o card voltaria a piscar mesmo com
- *      a caminhada correta no banco. Gravo faixa que DIFERE da régua crua, dentro
- *      da tolerância do CHECK, e exijo a persistida na tela.
- *  (d) O PAR NA MESMA CAPTURA. "Lead sem sinal não mostra score" precisa do lead
- *      COM score ao lado, senão a ausência é indistinguível de tela quebrada.
- *  (e) EVIDÊNCIA É ATÉ TRÊS, NUNCA COTA. Exigir exatamente três empurra alguém a
- *      inventar lastro para preencher. Gravo DUAS e exijo duas.
- *  (f) HOVER TEM EQUIVALENTE. Quem usa toque não tem hover. Os dois gatilhos são
- *      testados, e têm de revelar o MESMO conteúdo.
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-wave-5-tela.ts
- */
 
 import { chromium, type Locator, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -65,23 +30,12 @@ function record(n: string, nome: string, ok: boolean, detalhe: string, estado?: 
   console.info(`${e.padEnd(9)} [${n}] ${nome} — ${detalhe}`);
 }
 
-// ---------------------------------------------------------------------------
-// Os alvos
-// ---------------------------------------------------------------------------
-
 interface Alvo {
   chave: string;
   leadId: string;
   titulo: string;
 }
 
-/**
- * Três leads irmãos, iguais em tudo menos no score — que é a variável do teste.
- *
- * Iguais importa: se o lead com score também tivesse outro dono, outro valor e
- * outro estágio, qualquer diferença na tela teria três explicações possíveis e
- * nenhuma conclusão. Aqui só o score varia.
- */
 async function montarAlvos(): Promise<Record<string, Alvo>> {
   const spec = [
     { chave: "COM", rotulo: "com score 72 e faixa morno persistida" },
@@ -117,10 +71,6 @@ async function montarAlvos(): Promise<Record<string, Alvo>> {
     alvos[s.chave] = { chave: s.chave, leadId: (data as { id: string }).id, titulo };
   }
 
-  // As evidências apontam para atividades REAIS. Custou um falso vermelho: com
-  // uuid inventado a tela dizia "Sem evidências registradas" — e estava CERTA,
-  // porque ela resolve a referência. Lastro que não resolve não é lastro, e um
-  // teste que finge lastro mede a si mesmo.
   const evidencias: string[] = [];
   for (const texto of [
     "Cliente confirmou o orçamento por telefone",
@@ -143,9 +93,6 @@ async function montarAlvos(): Promise<Record<string, Alvo>> {
     evidencias.push((data as { id: string }).id);
   }
 
-  // COM: faixa "morno" com score 72. A régua CRUA diria "quente" (>=70); o CHECK
-  // aceita morno até 75. É o par que separa "a UI leu a faixa" de "a UI derivou
-  // a faixa do número" — armadilha (c). Duas evidências, não três: (e).
   await pool.query(
     `insert into crm_lead_scores (lead_id, organization_id, ai_probability, ai_probability_reason,
                                   ai_probability_evidence, ai_probability_at, ai_probability_band)
@@ -153,9 +100,6 @@ async function montarAlvos(): Promise<Record<string, Alvo>> {
     [
       alvos.COM!.leadId,
       ORG,
-      // A trípice unificou os vocabulários: a âncora vive DENTRO do factor. Não
-      // existe mais lastro que o banco aceite e a tela não leia — era esse o
-      // defeito, e o conserto o tornou impossível de escrever.
       JSON.stringify({
         factors: evidencias.map((id, i) => ({
           pontos: [20, 15][i] ?? 10,
@@ -177,10 +121,6 @@ async function montarAlvos(): Promise<Record<string, Alvo>> {
       }),
     ],
   );
-  // AMBOS: mesma evidência dos ids MAIS a chave `factors`, que é a única que o
-  // board lê hoje. Existe para separar "a tela não sabe mostrar evidência" de
-  // "a tela lê uma chave e o banco exige outra" — sem este par, o vermelho do
-  // COM não distinguiria as duas explicações.
   await pool.query(
     `insert into crm_lead_scores (lead_id, organization_id, ai_probability, ai_probability_reason,
                                   ai_probability_evidence, ai_probability_at, ai_probability_band)
@@ -214,10 +154,6 @@ async function limpar(): Promise<number> {
   return ids.length;
 }
 
-// ---------------------------------------------------------------------------
-// Leitura de tela
-// ---------------------------------------------------------------------------
-
 /** A faixa ③ do card, com a geometria confirmando que peguei a div certa. */
 async function faixaDoAgente(card: Locator): Promise<{ el: Locator; texto: string }> {
   const el = card.locator(":scope > div").nth(1);
@@ -241,10 +177,6 @@ async function reveladoPor(
 ): Promise<string> {
   const medidor = card.locator("[class*='rounded-full'], [role='meter']").first();
   const alvo = (await medidor.count()) > 0 ? medidor : card;
-  // Sai de cima do alvo anterior e ESPERA a camada sumir antes de abrir a
-  // próxima. Sem isto, medir o segundo card devolvia "nada": o tooltip antigo
-  // ainda fechando e o novo sem abrir — e eu concluiria "não revela" sobre um
-  // componente que revela.
   await page.mouse.move(0, 0);
   await page
     .waitForFunction(
@@ -264,15 +196,9 @@ async function reveladoPor(
   return [...new Set(camadas.map((t) => t.replace(/\s+/g, " ").trim()))].join(" | ");
 }
 
-// ---------------------------------------------------------------------------
-
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
   const sufixo = carimbar([
-    // O APARATO ENTRA NA PRÓPRIA LISTA — ideia do @DevVivo, e ele está certo:
-    // instrumento não commitado produz veredito irreprodutível do mesmo jeito que
-    // produto não commitado. Declarar só as dependências do produto deixa o carimbo
-    // dizer "todas limpas" enquanto a RÉGUA muda debaixo do resultado.
     "tests/capture-wave-5-tela.ts",
     "components/kanban/KanbanCard.tsx",
     "lib/kanban/card-state.ts",
@@ -379,15 +305,6 @@ async function main(): Promise<void> {
       exibe ? undefined : "BLOQUEADO",
     );
 
-    // O critério se chamava "mostra as evidências que existem" e não assertava
-    // isso — nome que promete mais do que a asserção cobre é a §7.48 outra vez,
-    // agora no rótulo. Separado, e com o PAR que distingue as causas.
-    //
-    // O PAR MUDOU DE SENTIDO quando a trípice entrou. Ele nasceu para separar
-    // "a tela não sabe mostrar evidência" de "a tela lê outra chave" — e a
-    // segunda hipótese deixou de existir: agora a âncora vive DENTRO do factor,
-    // e não há lastro que o banco aceite e a tela não leia. O par vira uma
-    // cerca: se alguém reintroduzir a divergência, ele volta a acusar.
     const semLastro = /Sem evidências registradas/i.test(porHover);
     const { card: cardAmbos } = await cardLocator(page, alvos.AMBOS!.titulo);
     const faixaAmbos = await faixaDoAgente(cardAmbos);

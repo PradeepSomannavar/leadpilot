@@ -1,29 +1,3 @@
-/**
- * A MÁQUINA DE DECISÃO DO AVISO — relógio, banco e transporte falsos.
- *
- * ## As três propriedades que este arquivo guarda, e o que cada uma custa
- *
- * **1. NENHUM desfecho é `error`.** `lib/event-log/drain.ts` incrementa
- * `attempts` quando um handler devolve `error` e, na 5ª, MATA o evento e abre um
- * aviso de evento morto na Central. Um handler que devolvesse `error` porque
- * "não há configuração de aviso" faria TODO caso aberto de TODA organização sem
- * aviso — que é a instalação típica — virar cinco tentativas e um evento morto.
- * Os três e2e que exigem `failed + dead === 0` ficariam vermelhos, e a Central
- * de quem nunca ligou o aviso encheria de lixo.
- *
- * **2. O handler NUNCA DORME.** Espaçamento e teto diário viram `retry_at`, que
- * é o que o motor de eventos já sabe fazer. Um `setTimeout` aqui seguraria o
- * dreno inteiro: são 50 linhas por tick, e uma espera de 1,2 s por aviso
- * atrasaria todo mundo atrás dele. O teste mede a AUSÊNCIA de `setTimeout`,
- * porque "não dorme" é fácil de escrever e fácil de perder.
- *
- * **3. A JANELA DE HORÁRIO NÃO SE APLICA — decisão do dono.** O espaçamento e a
- * contagem no `pacing_ledger` continuam valendo; a espera pela janela 7h-22h,
- * não. A janela protege o CLIENTE de receber mensagem fora de hora; a equipe é
- * interna e pediu para ser avisada NA HORA. Um caso que abre às 23h é
- * exatamente o que mais precisa de aviso, e represá-lo até as 7h entrega um
- * aviso sobre algo que já tem oito horas de espera.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -245,14 +219,6 @@ describe("aviso ao suporte — nenhum desfecho é `error`", () => {
 
 describe("aviso ao suporte — o que impede o envio", () => {
   it("o destino voltou a ser um número da organização → NÃO envia, e fica registrado", async () => {
-    // A guarda de "número da própria organização" roda ao DEFINIR o aviso. Uma
-    // conexão arquivada deixa de contar, então o número dela pode virar destino
-    // — e se a conexão for REATIVADA depois, nenhuma checagem volta a rodar. O
-    // aviso sairia para um número atendido por um agente DESTA organização: o
-    // laço robô-com-robô que a guarda existe para evitar.
-    //
-    // Este caso mede o desfecho: a mensagem NÃO sai e a recusa fica gravada na
-    // entrega, visível na tela e na Central — não é um silêncio.
     const { deps, estado } = monta({ destinoEhDaPropriaOrg: true });
     const r = await aplicaAvisoDeCaso(deps, evento());
 
@@ -612,9 +578,6 @@ describe("aviso ao suporte — o laço fecha no fechamento do caso", () => {
 });
 
 describe("aviso ao suporte — RESPONDER/PERGUNTAR só para o número da empresa (#3803)", () => {
-  // O comando só é reconhecido quando chega do número interno de aviso
-  // (`resposta-whatsapp-ao-caso.ts`). O celular do vendedor não é esse número:
-  // ensinar o comando a ele faria a resposta entrar no CRM como mensagem comum.
   const VENDEDOR = "88888888-8888-4888-8888-888888888888";
   const CELULAR_DO_VENDEDOR = "+5531988881111";
 

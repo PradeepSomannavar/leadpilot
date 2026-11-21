@@ -17,25 +17,6 @@ import {
   type ConversaEntregueAoRodizio,
 } from "@/lib/escalacao/devolucao-ao-rodizio";
 
-/**
- * A CONVERSA QUE O RODÍZIO ENTREGOU E NINGUÉM RESPONDEU VOLTA PARA A FILA — E A
- * PESSOA FICA FORA DELA POR 24 H.
- *
- * O que este arquivo guarda, na ordem em que custou:
- *
- *   1. Desligado (`null`) nada muda: organização sem o prazo não tem candidata
- *      nenhuma — o comportamento de quem já instalou.
- *   2. Só a conversa cujo ÚLTIMO evento de atribuição veio do RODÍZIO
- *      (`reason = 'routing'`) entra. Quem assumiu à mão, quem foi transferido e
- *      quem foi liberado ficam de fora: não foi o rodízio que entregou.
- *   3. O relógio conta da ENTREGA, e basta UMA mensagem humana depois dela para
- *      cancelar a devolução — `user` (inbox) ou `external_device` (celular).
- *   4. A EXCLUSÃO DE 24 H é o que faz a devolução servir: sem ela o rodízio
- *      reentregaria a mesma conversa à mesma pessoa no tick seguinte.
- *      `filtrarCandidatosExcluidos` é o corte, e é ele que o rodízio chama.
- *   5. Duas devoluções e a conversa sai do ciclo.
- */
-
 const ORG = "22222222-2222-4222-8222-222222222222";
 const PESSOA_A = "11111111-1111-4111-8111-111111111111";
 const PESSOA_B = "99999999-9999-4999-8999-999999999999";
@@ -149,11 +130,6 @@ describe("avaliarEntregaAoRodizio — quem vence, e por quê", () => {
     });
   });
 
-  /**
-   * A TRAVA DAS 3 HORAS (promessa da #2985). Ligar o prazo numa instalação que
-   * já roda não pode devolver de uma vez o estoque de conversas entregues em
-   * dias anteriores — só o plantão de agora.
-   */
   it("só entra entrega das últimas 3 horas: estoque antigo fica fora por 'entrega_antiga'", () => {
     // Dentro da janela (2 h 59), passado o prazo de 60: devolve.
     expect(avaliarEntregaAoRodizio(conversa({ entregueEm: min(179) }), selecao(60))).toEqual({

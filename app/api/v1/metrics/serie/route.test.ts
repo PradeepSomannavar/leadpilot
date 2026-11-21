@@ -1,15 +1,3 @@
-/**
- * GET /api/v1/metrics/serie — as guardas da borda (issue #3024, fatia 1).
- *
- * A conta mora em `lib/metrics/serie-temporal.test.ts`; aqui fica o que só a
- * rota pode furar: o piso de papel, a organização que vem do cookie e NUNCA da
- * query, a validação que recusa (422) em vez de adivinhar, o teto de leitura
- * que liga `truncado`, e o fuso da organização chegando à conta.
- *
- * O falso é o mesmo de `funil/route.test.ts`: aplica os filtros no dataset,
- * corta toda resposta em `max_rows = 1000` como o PostgREST e só devolve
- * `count` quando a rota pede `exact`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

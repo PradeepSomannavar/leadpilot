@@ -1,16 +1,3 @@
-/**
- * Dublê de banco das rotas de FUNIL e de ETAPA (`app/api/v1/pipelines/**`).
- *
- * Ele APLICA os filtros `eq`/`neq`, a projeção do `select()`, o `order()` e o
- * `count`/`head` de verdade. Um stub de linha fixa deixaria "etapa de outra
- * organização → 404" passar mesmo com o `eq("organization_id", …)` apagado da
- * rota: mediria o dublê, não o handler.
- *
- * Ele também registra CADA escrita (update e insert) com seus filtros e com
- * marcas de início/fim, porque três garantias desta task são sobre a emissão em
- * si: "nenhuma escrita quando é 404", "desmarcar antes de marcar" e "mover os
- * negócios antes de arquivar a etapa".
- */
 import { expect, vi } from "vitest";
 
 import { createClient } from "@/lib/supabase/server";
@@ -34,27 +21,11 @@ export interface StageRow {
   agent_stage_hint: string | null;
   pipeline_id: string;
   organization_id: string;
-  /**
-   * Janela de "esfriando" em horas (issue #1532). `null` = etapa anterior à
-   * configuração, o estado que o radar trata como padrão de 24 h.
-   */
   expected_duration_hours: number | null;
-  /**
-   * Chance de fechamento calibrada pela tela de Funis (#2999) e o aviso de
-   * equipe da etapa. Opcionais no dublê porque a etapa anterior a essas colunas
-   * (migration 0426/0440) é `null`/desligada — e é o estado que o caso de
-   * "campo vazio depois de salvar" precisa distinguir de "coluna não lida".
-   */
   win_probability?: number | null;
   avisar_na_central?: boolean;
 }
 
-/**
- * Grafo publicável de follow-up (#3603) — o mínimo que passa no `flowGraphSchema`.
- * `gatilho: false` tira o nó de gatilho (o motor não arma); `pedeIA: true` põe uma
- * mensagem de IA (o motor só arma se algum agente publicado com follow-up ligado
- * tiver o fluxo).
- */
 export function grafoDeFluxo({ gatilho = true, pedeIA = false }: { gatilho?: boolean; pedeIA?: boolean } = {}) {
   const pos = { x: 0, y: 0 };
   const nodes: Array<Record<string, unknown>> = [];
@@ -89,49 +60,17 @@ export interface LeadRow {
   pipeline_id: string;
   organization_id: string;
   contact_id: string | null;
-  /**
-   * #2032 — a rota `win-rates` lê estes DOIS para medir a etapa ATUAL:
-   * `stage_changed_at` é o carimbo da 0071 e `created_at` é a reserva dele.
-   * Opcional aqui porque a maioria dos testes não mede tempo de etapa.
-   */
   stage_changed_at?: string | null;
   created_at?: string;
-  /**
-   * #2995 — as três colunas do RECORTE DE ENCERRADOS ANTIGOS do quadro, que a
-   * rota do board lê de uma vez com o `select("*")`: `status` e `closed_at`
-   * decidem o recorte e `position_in_stage` é a ordem da leitura. Opcionais
-   * porque a maioria dos testes não fala de negócio encerrado — e declaradas
-   * aqui, e não num `as` no arquivo de teste, para o caso que monta um ganho
-   * velho continuar medindo o handler em vez do dublê.
-   */
   status?: "open" | "won" | "lost" | "archived";
   closed_at?: string | null;
   position_in_stage?: number;
-  /**
-   * #2995 — as duas colunas de ATIVIDADE, que o recorte NÃO pode usar: o corte é
-   * por data de encerramento. O caso do ganho de dois dias com atividade de
-   * meses atrás só mede o corte certo se as duas existirem para serem
-   * ignoradas — por isso moram aqui, e não num `as` no teste.
-   */
   last_activity_at?: string | null;
   updated_at?: string | null;
-  /**
-   * As colunas que o PREENCHIMENTO de modelo de mensagem lê (#3605):
-   * `custom_fields` é de onde sai o valor de `{{campo}}`, e `pipeline_id` é o
-   * que diz QUAL lista traduz o código gravado em rótulo. `title`/valor/moeda
-   * entram junto porque é o mesmo `select` do negócio. Opcionais: a maioria dos
-   * testes do quadro não fala de mensagem.
-   */
   title?: string;
   value_cents?: number;
   currency?: string;
   custom_fields?: Record<string, unknown> | null;
-  /**
-   * Fatia 1 do #3945 — as colunas do DONO e da recorrência, que o card desenha e
-   * a rota do quadro entrega no `select("*")`. Declaradas aqui (e não num `as`
-   * no teste) para o caso do payload medir o handler: sem elas, o dublê apagaria
-   * justamente os campos cuja entrega o teste prova.
-   */
   owner_kind?: "user" | "ai" | null;
   owner_user_id?: string | null;
   owner_agent_id?: string | null;
@@ -160,11 +99,6 @@ export interface PipelineRow {
   description: string | null;
   position: number;
   is_default: boolean;
-  /**
-   * Marca de funil de clientes (migration 0262). Opcional: sem ela a linha é
-   * "não marcado", que é o estado de fábrica — e é o que a #2559 usa para provar
-   * que ARQUIVAR o funil marcado é recusado.
-   */
   is_client_pipeline?: boolean;
   is_archived: boolean;
   organization_id: string;
@@ -203,105 +137,37 @@ export interface DbOpts {
   webhookSources?: Array<Record<string, unknown>>;
   /** Automações — `actions` é jsonb cru, sem FK para o funil. */
   automationRules?: Array<Record<string, unknown>>;
-  /**
-   * Contatos — `createLeadHandler`/`updateLeadHandler` recusam com 404 o
-   * `contact_id` que não for da organização, então quem cria lead com contato
-   * precisa declarar que ele existe e de quem é.
-   */
   contacts?: Array<Record<string, unknown>>;
-  /**
-   * Conversas — a última mensagem do card sai delas (fatia 1 do #3945): a rota
-   * do quadro lê `last_message_preview`/`last_message_at` por contato. Sem esta
-   * fonte, o caso do card mediria um quadro em que ninguém nunca escreveu.
-   */
   conversations?: Array<Record<string, unknown>>;
   /** Erro do banco na n-ésima escrita (1-based), como o PostgREST devolveria. */
   writeError?: (n: number, table: string) => { code: string; message: string } | null;
   /** Erro do banco numa LEITURA, decidido pela tabela e pelos filtros `eq` dela. */
   readError?: (table: string, filtros: Array<[string, unknown]>) => { code: string; message: string } | null;
-  /**
-   * Fluxos de follow-up da org (issue #3603) — é deles que sai a lista read-only
-   * de «quais fluxos disparam ao entrar nesta etapa». O `trigger_config` vai
-   * cru, como no banco: quem decide se ele arma alguma coisa é o código da rota,
-   * não o dublê.
-   */
   pointers?: Array<Record<string, unknown>>;
   /** `followup_flow_versions` — o grafo da versão ativa decide se há nó de gatilho e se o fluxo pede IA. */
   flowVersions?: Array<Record<string, unknown>>;
   /** `ai_agent_versions` — o `followup` da versão publicada diz quais fluxos o agente arma. */
   agentVersions?: Array<Record<string, unknown>>;
-  /**
-   * O `max_rows` do PostgREST (1000 em `supabase/config.toml`): corta TODA
-   * leitura nesse tamanho, sem erro, por maior que seja o `.limit`/`.range`.
-   * Ausente = sem corte, que é o que os testes que não falam de volume querem.
-   */
   maxRows?: number;
-  /**
-   * A sessão do cookie (#2995). Ausente = a sessão de sempre (`USER_ID`);
-   * `null` = sem sessão, que é o 401 do quadro.
-   */
   user?: { id: string } | null;
-  /**
-   * As manifestações da ouvidoria (#3611) e o `settings` jsonb de cada
-   * organização. Tabelas de fora do funil entram por aqui para os testes do
-   * módulo medirem o próprio código sem um segundo dublê — dois dublês da mesma
-   * tabela divergem no primeiro ajuste.
-   */
   manifestacoes?: Linha[];
   organizationSettings?: Record<string, unknown> | null;
-  /**
-   * As CONVERSAS (#3611, fatia 2): `channel` decide se o canal é o do fluxo e
-   * `metadata` é onde o rascunho da manifestação mora. Sem elas, o dublê devolve
-   * conversa inexistente — que é o caso de "a ingestão não sabe de quem é a
-   * mensagem", e não o caso comum.
-   */
   conversas?: Linha[];
-  /**
-   * `crm_tasks` — o selo de tarefas do card do quadro (#4321). É a tabela que
-   * cresce COM O FILHO (uma dúzia de tarefas por negócio), então é ela que
-   * mede se a leitura por lote prova o próprio fim em vez de aceitar o corte
-   * de `max_rows`.
-   */
   tasks?: Linha[];
-  /**
-   * `crm_lead_attachments` — o anexo dos campos `file` do funil (#2829), lido
-   * pelo mesmo caminho das tarefas e pelo mesmo motivo.
-   */
   attachments?: Linha[];
 }
 
 type Linha = Record<string, unknown>;
 
 export interface Registro {
-  /**
-   * O MESMO dublê que `createClient` devolve, exposto para injeção direta.
-   *
-   * As operações de `lib/operacao/` e `lib/leads/stage-operations.ts` recebem o
-   * cliente por parâmetro (é o que permite a rota usar o client do usuário e a
-   * tool usar o service-role). Sem esta saída, testá-las exigiria um segundo
-   * dublê — e dois dublês da mesma tabela divergem no primeiro ajuste, que é
-   * exatamente o defeito que a extração da regra existe para evitar.
-   */
   client: {
     from: (table: string) => unknown;
     rpc: (nome: string, args: unknown) => Promise<unknown>;
-    /**
-     * Sessão do cookie (#2995): a rota do QUADRO confere `supabase.auth.getUser()`
-     * antes de ler qualquer coisa. Sem este ramo, o teste do quadro morreria num
-     * TypeError do dublê (`auth` não existe) e mediria o dublê, não o handler.
-     */
     auth: { getUser: () => Promise<{ data: { user: { id: string } | null }; error: null }> };
   };
   escritas: Escrita[];
   eventos: string[];
   rpcs: Array<{ nome: string; args: unknown }>;
-  /**
-   * As tabelas LIDAS, na ordem — uma entrada por consulta emitida.
-   *
-   * Existe para medir N+1: a lista de fluxos por etapa (#3603) tem de custar UMA
-   * consulta por requisição, não uma por etapa. Contar `createClient().from`
-   * fora daqui mediria o dublê, não o handler.
-   */
   leituras: string[];
   /** As tabelas DEPOIS das escritas — é aqui que se confere que os negócios andaram. */
   tabelas: {
@@ -323,25 +189,12 @@ export interface Registro {
   };
 }
 
-/**
- * Uma cláusula de `.or(...)` — o OU do PostgREST (`owner_user_id.is.null,
- * owner_user_id.eq.<uuid>`).
- */
 interface Clausula {
   coluna: string;
   op: "is" | "eq" | "neq";
   valor: unknown;
 }
 
-/**
- * Lê a expressão do `.or()`, ou LANÇA.
- *
- * ⚠️ LANÇAR É O PONTO. Um dublê que engole a cláusula que não entende devolve a
- * linha que o filtro existia para excluir e o teste mede o dublê, não o código:
- * foi assim que um vazamento de tenant passaria verde. Só as três formas que o
- * repo usa estão implementadas (`.is.`, `.eq.`, `.neq.`); qualquer outra coisa
- * para aqui, alto.
- */
 function clausulasDoOu(expressao: string): Clausula[] {
   return expressao.split(",").map((bruta) => {
     const [coluna, op, ...resto] = bruta.trim().split(".");
@@ -384,10 +237,6 @@ export function makeDb(opts: DbOpts = {}): Registro {
       webhook_sources: (opts.webhookSources ?? []) as Linha[],
       automation_rules: (opts.automationRules ?? []) as Linha[],
       contacts: (opts.contacts ?? []) as Linha[],
-      // UMA tabela, duas portas de entrada: `conversations` (a última mensagem
-      // do card, #3945) e `conversas` (o canal e o `metadata` da ouvidoria,
-      // #3611, fatia 2). Cada PR declarou a sua chave e o merge deixou duas
-      // propriedades com o mesmo nome — a segunda apagava a primeira.
       conversations: [...(opts.conversations ?? []), ...(opts.conversas ?? [])] as Linha[],
       followup_flow_pointers: (opts.pointers ?? []) as Linha[],
       followup_flow_versions: (opts.flowVersions ?? []) as Linha[],
@@ -406,20 +255,7 @@ export function makeDb(opts: DbOpts = {}): Registro {
 
   function builder(table: string) {
     const filtros: Array<[string, unknown]> = [];
-    /**
-     * `.gte(col, valor)` / `.lte(col, valor)` — recorte por DATA, o que a taxa
-     * histórica por etapa (#1753) usa para dizer de QUAL período é o número.
-     * Sem estes dois, a rota cairia num TypeError do dublê e o teste mediria o
-     * dublê em vez do handler. A comparação é de string: o `performed_at` do
-     * Postgres é ISO-8601 em UTC, e ISO ordena lexicograficamente.
-     */
     const intervalos: Array<{ coluna: string; op: "gte" | "lte"; valor: string }> = [];
-    /**
-     * Os `.not(...)` encadeados — o caso real é o `next_action IS NOT NULL` da
-     * leitura de `lead_state` no quadro. Ausente do dublê até a fatia 1 do
-     * #3945: sem ela, medir o payload com lead que TEM contato estourava no
-     * dublê antes de chegar ao card.
-     */
     const exclusoes: Array<{ coluna: string; op: "is" | "eq"; valor: unknown }> = [];
     const pertinencias: Array<[string, unknown[]]> = [];
     const negacoes: Array<[string, unknown]> = [];
@@ -427,14 +263,6 @@ export function makeDb(opts: DbOpts = {}): Registro {
     let patch: Record<string, unknown> | null = null;
     let nova: Record<string, unknown> | Record<string, unknown>[] | null = null;
     let colunas: string[] | null = null;
-    /**
-     * Os `.order()` encadeados, na ordem em que a rota os emitiu.
-     *
-     * ACUMULA, não sobrescreve: é o comportamento do PostgREST, e é o que o
-     * desempate `.order("position_in_stage").order("id")` da lista do funil
-     * (#3172) significa. Guardando só o último, o dublê mediria uma consulta
-     * que ordena apenas por `id` — e o teste do desempate mediria o dublê.
-     */
     const ordens: Array<{ coluna: string; desc: boolean }> = [];
     let contar = false;
     let head = false;
@@ -476,15 +304,6 @@ export function makeDb(opts: DbOpts = {}): Registro {
           }),
         );
 
-    /**
-     * Compara uma coluna de duas linhas como o Postgres compararia.
-     *
-     * Número com número compara como número (é a ordem do quadro, e a de
-     * `position`); o resto compara como texto — é assim que `id` (uuid/texto)
-     * ordena, e é o que o desempate `.order("id")` da lista do funil precisa
-     * para a página ser determinística. `null`/`undefined` viram string vazia,
-     * que é "primeiro" como o `NULLS FIRST` do PostgREST sem `ascending: false`.
-     */
     const compararColuna = (a: Linha, b: Linha, coluna: string): number => {
       const va = a[coluna];
       const vb = b[coluna];
@@ -494,13 +313,6 @@ export function makeDb(opts: DbOpts = {}): Registro {
       return sa < sb ? -1 : sa > sb ? 1 : 0;
     };
 
-    /**
-     * Ordena, corta e projeta como o PostgREST faria.
-     *
-     * `tabela(coluna)` no select é um EMBED: o PostgREST devolve a chave
-     * `tabela`, não a string inteira. Projetar pelo literal deixaria o join
-     * sempre `undefined` — e um teste sobre o nome da regra mediria o dublê.
-     */
     const lidos = () => {
       let rows = [...casam()];
       if (ordens.length > 0) {
@@ -514,13 +326,6 @@ export function makeDb(opts: DbOpts = {}): Registro {
       }
       if (teto !== null) rows = rows.slice(desde, desde + teto);
       if (opts.maxRows !== undefined) rows = rows.slice(0, opts.maxRows);
-      // `select("*")` (usado por `app/api/v1/leads/_handler.ts`) é o CURINGA do
-      // PostgREST — a linha inteira, não uma coluna literal chamada "*". Sem
-      // este ramo, o projetor abaixo tratava "*" como nome de coluna e devolvia
-      // `{"*": undefined}`: toda leitura virava linha vazia, e quem chama
-      // (`moveLeadHandler`) lia `lead.organization_id === undefined` e
-      // respondia 404 "Lead não encontrado" mesmo com o lead presente na
-      // tabela — media o dublê, não o handler.
       if (!colunas || colunas.length === 1 && colunas[0] === "*") return rows;
       const chaves = colunas.map((c) => /^(\w+)\(/.exec(c)?.[1] ?? c);
       return rows.map((r) => Object.fromEntries(chaves.map((c) => [c, r[c]])));
@@ -551,11 +356,6 @@ export function makeDb(opts: DbOpts = {}): Registro {
     }
 
     async function run(): Promise<{ data: unknown; error: unknown; count: number | null }> {
-      // ⚠️ O DELETE NÃO CASCATEIA AQUI, e é deliberado. No banco,
-      // `webhook_sources.default_pipeline_id` é `ON DELETE CASCADE` — simular
-      // isso faria o dublê provar o Postgres em vez da rota. O que a rota deve
-      // garantir é NUNCA chegar ao delete com dependente vivo, e é isso que os
-      // testes medem: a escrita que não sai.
       if (apagar) {
         const alvos = casam();
         const r = await escreve("delete", {}, () => {
@@ -573,16 +373,9 @@ export function makeDb(opts: DbOpts = {}): Registro {
         return r.error ? r : { ...r, data: alvos.map((l) => ({ ...l })) };
       }
       if (nova) {
-        // `insert` aceita linha OU array — a rota de arquivamento grava as
-        // atividades num ÚNICO insert multi-linha, e um dublê que só entende
-        // linha solta esconderia justamente isso.
         const linhas = (Array.isArray(nova) ? nova : [nova]).map((l, k) => ({
           id: `novo-${nEscrita + 1}-${k}`,
           ...l,
-          // O PostgREST devolve a linha COMO O BANCO a guardou: `created_at` tem
-          // `default now()` em toda tabela do repo e quem lê a linha recém-inserida
-          // espera o campo. Sem este default o teste da manifestação (#3611)
-          // receberia `created_at: undefined` e mediria o dublê, não o serviço.
           created_at: l.created_at ?? new Date().toISOString(),
         }));
         const r = await escreve("insert", nova, () => {
@@ -590,10 +383,6 @@ export function makeDb(opts: DbOpts = {}): Registro {
         });
         return r.error ? r : { ...r, data: linhas };
       }
-      // `head: true` NÃO traz linhas; `count` sozinho traz linhas E contagem —
-      // é assim que o PostgREST responde, e a diferença não é acadêmica: o dublê
-      // devolvendo `data: null` para `select(..., { count })` fez a emissão de
-      // atividades do arquivamento sumir com a suíte verde.
       const erroDeLeitura = opts.readError?.(table, filtros) ?? null;
       if (erroDeLeitura) return { data: null, error: erroDeLeitura, count: null };
       registro.leituras.push(table);
@@ -639,24 +428,10 @@ export function makeDb(opts: DbOpts = {}): Registro {
         pertinencias.push([c, vs]);
         return b;
       },
-      /**
-       * `.or(expr)` — o caso real do repo é o "compartilhado OU próprio" da
-       * leitura de modelos de mensagem (`owner_user_id.is.null,owner_user_id.eq.<id>`),
-       * que é a policy da tabela repetida em SQL. Um `.or()` ignorado devolveria
-       * a linha pessoal de OUTRA pessoa e o teste do vazamento mediria o dublê.
-       */
       or: (expressao: string) => {
         disjuncoes.push(clausulasDoOu(expressao));
         return b;
       },
-      /**
-       * `.neq(col, v)` — filtro de DESIGUALDADE.
-       *
-       * O dublê nasceu aplicando só `eq`. A #992 trouxe o primeiro uso real de
-       * `neq` (a busca pelo negócio aberto do contato em OUTRO funil): sem este
-       * ramo, a chamada estourava e a ação devolvia `failed` — o teste media o
-       * dublê, não o código.
-       */
       neq: (c: string, v: unknown) => {
         negacoes.push([c, v]);
         return b;
@@ -708,9 +483,6 @@ export function makeDb(opts: DbOpts = {}): Registro {
     return b;
   }
 
-  // `rpc` só existe para o aviso de atividade perdida (`emit_event`): sem ele, a
-  // rota estouraria no caminho de falha e o teste mediria um TypeError em vez do
-  // comportamento ("o arquivamento não é desfeito por causa do rastro").
   const rpc = async (nome: string, args: unknown) => {
     registro.rpcs.push({ nome, args });
     return { data: null, error: null };
@@ -728,18 +500,6 @@ export function makeDb(opts: DbOpts = {}): Registro {
   return registro;
 }
 
-/**
- * O patch esperado, mais a autoria que TODA escrita em `crm_stages` carrega.
- *
- * ⚠️ EXISTE PARA O `toEqual` CONTINUAR EXATO. Trocar os `toEqual` por
- * `objectContaining` seria a saída fácil e mataria a garantia que estes testes
- * dão desde o começo: nenhum campo A MAIS na escrita. Aqui a autoria é declarada
- * — some do patch e o teste reprova, aparece uma coluna nova sem ninguém pedir e
- * o teste reprova também.
- *
- * `last_change_at` é `any(String)` porque é o relógio: fixá-lo mediria o
- * `Date.now()`, não a operação.
- */
 export function comAutoria(
   patch: Record<string, unknown>,
   quem: EspecieDeAutor = "user",
@@ -764,13 +524,6 @@ export function authOk(role: "manager" | "admin" = "manager"): void {
   });
 }
 
-/**
- * Funil de trabalho: duas etapas comuns, uma de ganho e uma de perda.
- *
- * DE PROPÓSITO fora da ordem de `position` — se a tabela já viesse ordenada, o
- * `.order("position")` da rota poderia sumir com a suíte verde enquanto a tela
- * mostra as etapas embaralhadas (e a etapa nova nasceria no meio do funil).
- */
 export function funil(): StageRow[] {
   return [
     etapa({ id: "e3", name: "Pago", slug: "pago", position: 3000, is_won: true }),

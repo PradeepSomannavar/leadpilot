@@ -9,20 +9,6 @@ import {
 
 import { sql } from "./psql-transporte";
 
-/**
- * O TETO DE IA DO PLANO CONTRA O POSTGRES DE VERDADE (spec cobrança §5).
- *
- * O gate do engine lê o teto por `SQL_TETO_DO_PLANO` pelo pool `pg`, e o dublê
- * dos testes unitários devolve a linha que o teste quiser. Um erro de SQL aqui
- * vira "teto indisponível": a chamada SEGUE, sem teto, em silêncio — o dublê
- * nunca veria. Só o Postgres real diz se o statement roda.
- *
- * E a retratação: a CTE `retrata` de `SQL_ORCAMENTO` roda a cada chamada com
- * orçamento ligado e fechava TODO `budget_exceeded` aberto. Sem o filtro de
- * `ref_kind`, ela fecharia o item do PLANO na chamada seguinte de uma org que
- * também usa chave própria. O item legado sem `ref_kind` (gravado antes de o
- * insert ter referência) continua sendo fechado por ela.
- */
 const ORG = "c0de0510-7e70-4000-8000-0000000000a1"; // assinatura com plano de teto 1000
 const ORG_B = "c0de0510-7e70-4000-8000-0000000000b2"; // sem ai_budgets: a retrata do orçamento dispara
 const PLANO = "c0de0510-7e70-4000-8000-0000000000c3";
@@ -107,10 +93,6 @@ describe("o teto de IA do plano no Postgres real", () => {
     expect(abertos(ORG, "plano")).toBe(1);
   });
 
-  // LAÇO DE RETORNO quando o teto SOME: a empresa ficou isenta (DELETE da
-  // assinatura) ou o plano perdeu o teto. O gate devolve 'sem_teto' e a IA volta
-  // a responder; o aviso "As conversas foram para a equipe" não pode ficar aceso
-  // afirmando uma parada que não existe mais — a régua do SQL_ORCAMENTO.
   it("⭐ empresa sem teto (isenta): o item do plano fecha na chamada seguinte", () => {
     ligarCobranca(true);
     abrirItem(ORG_B, "plano");
@@ -119,9 +101,6 @@ describe("o teto de IA do plano no Postgres real", () => {
   });
 
   it("⭐ desligar a cobrança fecha o aviso do plano de TODA empresa", () => {
-    // Com a cobrança desligada o gate nem lê o teto (memo de módulos), então
-    // quem fecha é o ato de desligar: fn_cobranca_liberar_suspensoes, a mesma
-    // função que solta as empresas suspensas por cobrança.
     ligarCobranca(true);
     // O caso "gasto no teto" acima deixa o item de ORG aberto (um por org, 0583 G).
     if (abertos(ORG, "plano") === 0) abrirItem(ORG, "plano");
@@ -133,9 +112,6 @@ describe("o teto de IA do plano no Postgres real", () => {
   });
 
   it("⭐ a retrata do orçamento da org fecha o item dela e o legado, NUNCA o do plano", () => {
-    // O item do orçamento e o legado sem ref_kind são a MESMA família no
-    // índice da 0540 (um aberto por org; o do plano tem o seu, 0583 seção G):
-    // os dois não ficam abertos juntos, então cada um é medido numa rodada.
     abrirItem(ORG_B, "plano");
     abrirItem(ORG_B, null);
     rodarOrcamento(ORG_B);

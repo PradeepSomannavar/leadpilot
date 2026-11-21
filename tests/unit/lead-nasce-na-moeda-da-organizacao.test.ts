@@ -46,10 +46,6 @@ const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const ETAPA = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
-/**
- * Supabase de mentira, encadeável, que responde por TABELA. Guarda o objeto
- * inserido em `crm_leads` — é ele que a asserção lê.
- */
 function supabaseCom(moedaDaOrg: string | null) {
   const inseridos: Record<string, unknown>[] = [];
 
@@ -152,9 +148,6 @@ describe("createLeadHandler — moeda", () => {
   });
 
   it("organização sem linha legível degrada para o padrão, sem derrubar a criação", async () => {
-    // `moedaDaOrganizacao` cai em `MOEDA_PADRAO` e deixa rastro (console.error
-    // + Sentry) em vez de lançar. Criar lead não pode morrer porque a leitura de
-    // um campo de configuração falhou.
     const { cliente, inseridos } = supabaseCom(null);
     const silenciado = vi.spyOn(console, "error").mockImplementation(() => {});
 

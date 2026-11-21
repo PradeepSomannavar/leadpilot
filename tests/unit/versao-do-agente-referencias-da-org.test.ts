@@ -1,23 +1,9 @@
-/**
- * A VERSÃO DO AGENTE SÓ REFERENCIA CREDENCIAL E CANAL DA PRÓPRIA ORGANIZAÇÃO.
- *
- * `credential_id` e `channel_session_id` têm FK simples no banco: ela confere
- * que a linha existe, não que é da mesma organização da versão. Quem escreve a
- * versão usa o client admin (sem RLS), então a conferência é do código — e mora
- * num ponto só, `validarEscopoDaVersao`, chamado por todo escritor.
- *
- * As duas direções são cobradas: da própria organização passa; de outra é
- * recusado com a MESMA resposta de "não existe".
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-// O PATCH autentica por `resolveAuthDual`; o ramo sessão (sem Bearer) chama
-// `requireRole` — mockado acima — e abre o client de cookie, que fora de um
-// request do Next lança. Nenhum escritor testado aqui lê por ele.
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));

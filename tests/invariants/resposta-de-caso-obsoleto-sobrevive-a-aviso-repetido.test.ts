@@ -6,24 +6,6 @@ import pg from "pg";
 import { registrarRespostaDeCasoObsoleto } from "@/lib/atendimento/aviso-caso-obsoleto";
 import { GOV_AGENT_A, GOV_ORG, GOV_SESSION, seedGov } from "./gov-helpers";
 
-/**
- * A RESPOSTA REGISTRADA NÃO SE PERDE QUANDO O AVISO JÁ ESTÁ ABERTO.
- *
- * `registrarRespostaDeCasoObsoleto` roda numa transação explícita: resolve o
- * caso e insere o aviso de conversa no MESMO commit. Desde a 0538 esse aviso
- * tem índice único parcial — e um `23505` DENTRO da transação a deixa em estado
- * abortado: o catch do `insertInboxItem` devolve `null`, mas o `commit` seguinte
- * viraria ROLLBACK silencioso, e a resposta que o humano acabou de registrar
- * sumiria. Quem impede é o savepoint em volta do aviso.
- *
- * Este arquivo reproduz a corrida de propósito, sem sorte de timing: um segundo
- * escritor (o worker, no caso real) insere o mesmo aviso e SEGURA o commit; a
- * rota chega no índice e espera (o `insert` não enxerga a linha não commitada,
- * então não é a guarda que a barra — é o índice); o commit do outro sai; a rota
- * recebe o `23505`. Sem o savepoint, o caso ficaria `awaiting_human` e o evento
- * humano não existiria; com ele, a resolução commita e sobra UM aviso aberto.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

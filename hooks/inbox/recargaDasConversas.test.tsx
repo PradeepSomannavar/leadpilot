@@ -1,16 +1,3 @@
-/**
- * A rajada de eventos do realtime não pode cancelar a busca da lista.
- *
- * Uma mensagem que chega produz vários eventos; cada um invalidava a lista,
- * cancelando a busca anterior (no trace do CI, 5 GET em 5ms). Isto mede o
- * agrupamento, não a causa da falha intermitente do e2e
- * `encerramento-atendimento` — o controle aprovado tem a mesma rajada.
- *
- * SABOTAGEM: voltar o `onChange` de `useConversationsRealtime` para
- * `qc.invalidateQueries({ queryKey: ["conversations"] })` = os três casos
- * vermelhos (5 buscas em vez de 1; busca em voo cancelada; conversa aberta
- * nunca recarregada).
- */
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";

@@ -1,29 +1,3 @@
-/**
- * QUÃO LARGA É A EXPLOSÃO, EM SEGUNDOS?
- *
- * Já está medido que uma escrita no pipeline doente derruba as linhas que viajam
- * no MESMO lote de leitura do WAL, e que a assinatura sobrevive. Falta o número
- * que transforma isso em taxa: quanto tempo, em torno da escrita envenenada, uma
- * escrita saudável precisa evitar para sobreviver?
- *
- * Com essa largura e com a frequência de escrita do pipeline doente, dá para
- * estimar QUANTO do produto perde evento em silêncio — que é a diferença entre
- * "um funil está mudo" e "o produto perde eventos, sem aviso, o tempo todo".
- *
- * DESENHO: para cada distância Δ, uma escrita ENVENENADA e, Δ depois, uma
- * escrita SAUDÁVEL. A saudável chega?
- *
- *   Δ pequeno  → mesmo lote → deve sumir
- *   Δ grande   → lotes diferentes → deve chegar
- *   a virada é a largura procurada.
- *
- * CONTROLE POSITIVO POR TENTATIVA, e sem ele nada aqui vale: antes do veneno,
- * uma escrita saudável que TEM de chegar. Se ela não chegar, aquela tentativa
- * não mede largura nenhuma — o canal já não entregava — e é descartada em vez de
- * virar "sumiu, logo estava dentro do lote".
- *
- * Run: npx tsx tests/prova-largura-do-lote.ts
- */
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 

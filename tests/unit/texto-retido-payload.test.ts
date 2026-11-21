@@ -5,29 +5,6 @@ import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { Message } from "@/lib/types/messaging";
 
-/**
- * O CORPO DA APAGADA PELO CONTATO NÃO VIAJA NA CONVERSA (#4500).
- *
- * ─── O defeito medido, e é o RED desta entrega ─────────────────────────────
- *
- * `MSG_COLS` inclui `body` e o handler não filtrava nada: a mensagem que o
- * contato apagou chegava inteira no JSON de
- * `GET /api/v1/conversations/[id]/messages` — e de lá também no histórico lido
- * pelo MCP, com service role. O balão escondia (`textoDaApagadaApareceNaInbox`),
- * o payload entregava. Esconder na tela não é o mesmo que não entregar.
- *
- * ─── O que passa a valer ───────────────────────────────────────────────────
- *
- *   • apagada pelo CONTATO  → `body: null`, `media_derived_text: null` e,
- *     SÓ se a organização autorizou algum perfil, `texto_retido: true` (o sinal
- *     que liga o botão, sem conteúdo);
- *   • apagada pelo ATENDENTE → corpo intacto (a régua do balão não muda);
- *   • mensagem viva          → intacta.
- *
- * O duplo é mínimo e em memória: o alvo aqui é o PAYLOAD, não a paginação (que
- * tem invariante própria, contra Postgres de verdade).
- */
-
 const CONV = "conv-1";
 const CTX = {
   organization_id: "org-1",

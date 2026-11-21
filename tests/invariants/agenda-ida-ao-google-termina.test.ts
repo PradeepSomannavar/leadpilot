@@ -2,15 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/** A coluna gerada seleciona intenção publicável, sem comparar dois relógios.
- * Migration0225 mantém a prova de entrada/saída/edição e o carimbo legado.
- * O aceite agora captura a revisão local; retry não inventa uma edição nova.
- * O defeito histórico era um filtro PostgREST que comparava coluna com string
- * literal; dublês o aceitavam. O filtro novo é exercitado pelo PostgREST na
- * jornada agenda-google-sync, além das provas de coluna abaixo.
- * Claims/CAS/HTTP reais estão em agenda-google-reconciliacao.test.ts.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -69,9 +60,6 @@ beforeAll(() => {
 
 describe("needs_google_push: quem entra na fila do Google", () => {
   it("a coluna derivada existe e é GERADA (ninguém a escreve à mão)", () => {
-    // Controle do instrumento: sem isto, uma coluna comum de mesmo nome faria
-    // todos os casos abaixo passarem por motivo errado — ela seria só um
-    // booleano que o teste mesmo preenche.
     const gerada = sql(`
       select is_generated from information_schema.columns
        where table_schema = 'public' and table_name = 'calendar_appointments'
@@ -87,10 +75,6 @@ describe("needs_google_push: quem entra na fila do Google", () => {
   });
 
   it("depois de sincronizar, a linha SAI da fila", () => {
-    // ⚠️ O CARIMBO VAI COM UM INSTANTE DO PASSADO, e isso reproduz o cenário legado em que
-    // o worker mandava: `new Date().toISOString()` do Node é calculado antes de a
-    // requisição sair, então chega ao banco já velho. Um teste que escrevesse
-    // `now()` aqui mediria um mundo que não existe e ficaria verde sem o trigger.
     const id = "bbbbbbbb-0200-4000-8000-000000000002";
     marcar(id, "2030-03-11 14:00:00-03");
     sql(`
@@ -109,9 +93,6 @@ describe("needs_google_push: quem entra na fila do Google", () => {
   });
 
   it("o carimbo é do BANCO, não de quem escreveu", () => {
-    // A propriedade estrutural, dita diretamente: o valor gravado é descartado e
-    // trocado pelo `now()` da transação. É o que faz o caso acima valer para
-    // qualquer escritor futuro, não só para este worker.
     const id = "bbbbbbbb-0200-4000-8000-000000000003";
     marcar(id, "2030-03-12 14:00:00-03");
     sql(`

@@ -107,11 +107,6 @@ describe("executeStartMessageFlow", () => {
   });
 });
 
-/**
- * `replace_live_flow`: o contato só tem UMA inscrição viva. Sem a opção, a regra
- * perde para o fluxo que chegou antes — medido em produção: o formulário de
- * pedido não confirmava a quem estava no remarketing.
- */
 describe("executeStartMessageFlow — replace_live_flow", () => {
   const OUTRO = "22222222-2222-4222-8222-222222222222";
   const CONFLITO = { ok: false as const, code: "conflict", message: "já ativo", status: 409 };

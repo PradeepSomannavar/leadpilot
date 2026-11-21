@@ -2,15 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * Migration 0762 — decifrar o CPF (`decrypt_cpf`) pelo poder de PLATAFORMA, fora
- * do papel na organização do contato, segue a régua da `fn_is_platform_admin_full`
- * (0757): `scope = 'full'` e, para quem tem fator verificado, o código provado
- * NESTA sessão (`aal2`). Sem fator cadastrado nada muda.
- *
- * O que NÃO pode mudar: o membro manager+ da organização do contato lê como
- * antes — ali quem autoriza é o papel, e o fator dele não entra na conta.
- */
 const PLAT = "dddddddd-0762-4000-8000-000000000001";
 const PLAT_SEM_FATOR = "dddddddd-0762-4000-8000-000000000002";
 const SUPORTE = "dddddddd-0762-4000-8000-000000000003";

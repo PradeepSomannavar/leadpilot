@@ -2,30 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CONVERSAS_IGNORADAS, WahaClient } from "@/lib/waha/client";
 
-/**
- * O CRM PAGAVA POR CONVERSA QUE ELE MESMO DESCARTA.
- *
- * ─── Medido no banco de produção, 20/08/2026 ────────────────────────────────
- *
- * Todo evento do WAHA é arquivado inteiro. Separando os de mensagem por origem:
- *
- *   estados / difusão ......... 23.010 ... 271 MB
- *   grupos .................... 17.970 .... 89 MB
- *   canais / newsletter ........ 1.818 .... 16 MB
- *   conversa 1-a-1 ............. 4.739 .... 19 MB   ← o negócio
- *
- * 376 dos 395 MB eram conversa que o CRM recebe, grava inteira e joga fora —
- * `handleInbound` já ignora tudo que não é 1-a-1. O gasto acontecia ANTES da
- * decisão: na rede, na CPU do contêiner e no arquivo.
- *
- * ─── Por que a convergência importa mais que a criação ──────────────────────
- *
- * `POST /api/sessions` devolve 422 quando a sessão já existe, e nesse caminho a
- * config NÃO é aplicada. Foi exatamente assim que a sessão de produção ficou
- * sem o filtro: ela nasceu antes desta mudança e nenhum código voltaria para
- * ajustá-la. Sem o PUT, esta economia só valeria para instalação nova.
- */
-
 const fetchOriginal = globalThis.fetch;
 let chamadas: { url: string; metodo: string; corpo: unknown }[] = [];
 
@@ -88,10 +64,6 @@ describe("sessão que JÁ existe é corrigida — sem levar a config junto", () 
   const WEBHOOKS = [{ url: "https://crm/webhook", events: ["message.any"] }];
 
   it("o PUT PRESERVA os webhooks — sem isso o canal fica mudo", async () => {
-    // A doc do WAHA: o PUT "updates a session with a FULL new configuration".
-    // Mandar só `ignore` SUBSTITUI a config e leva o bloco `webhooks` junto —
-    // sessão conectada, de pé, sem entregar uma mensagem. A pior forma de
-    // falhar, porque nada fica vermelho.
     const vistos = comSessao({ webhooks: WEBHOOKS });
     await new WahaClient("http://w", "k").startSession("s1");
     const put = vistos.find((v) => v.metodo === "PUT");

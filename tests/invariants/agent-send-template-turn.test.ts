@@ -6,33 +6,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * O turno COMPLETO enviando template — o que `send-template-wiring.test.ts` declarava
- * como descoberto.
- *
- * ─── A estimativa errada que este arquivo desfaz ────────────────────────────
- * Eu havia declarado que provar isto exigiria "um harness que este repo não tem",
- * citando `case-reply-turn.test.ts`: *"não existe seam de harness pra rodar o núcleo
- * do turno (LLM + envio)"*. A frase era verdadeira quando escrita; a conclusão que
- * tirei dela, não.
- *
- * O que me fez errar: presumi que `openingContext` saía para o CRM por MCP. Ele não
- * sai — `getLeadContext` recebe o cfg como **`_cfg`**, com underscore, e lê o
- * Postgres direto. Os únicos usos do cliente Supabase no turno são
- * `read_skill_reference` (só se o modelo chamar a tool) e o enquadramento de mídia
- * (só se houver mídia). Nenhum dos dois entra num turno de texto.
- *
- * Com isso, os quatro seams que já existiam bastam: `registry` (modelo fake, via
- * `createFakeRegistry` — que estava definido e **sem nenhum consumidor**), `channel`
- * (adapter que captura em vez de enviar), `clock` e `sleep`.
- *
- * ─── O que só este arquivo prova ────────────────────────────────────────────
- * O guard de forma prova que `isTemplate: true` está escrito no código. Aqui a
- * mensagem inbound tem **30 horas** — a janela de 24h está fechada de verdade — e o
- * gate `messaging_window` **deixa passar**. É a diferença entre "a flag está lá" e
- * "a flag faz o que promete".
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -76,12 +49,6 @@ let m: Modules;
 let ultimoResultadoDeTool: unknown = null;
 let enviados: EnvioCapturado[] = [];
 
-/**
- * O fechamento do turno pede um JSON de checkpoint (`checkpointContentSchema`), e o
- * `parseCheckpointText` rejeita qualquer coisa sem `{...}` — o run então re-tenta pela
- * fila. Um modelo fake que só devolve prosa faz o turno **enviar e não fechar**, e foi
- * exatamente assim que a primeira versão deste arquivo passou no envio e falhou no fim.
- */
 const CHECKPOINT = JSON.stringify({
   commitments: [],
   objections: [],
@@ -94,12 +61,6 @@ const USO = {
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-/**
- * Modelo fake que chama `send_template` UMA vez e depois encerra.
- *
- * A segunda chamada captura o `toolResult` que o SDK devolveu — sem isso, "o modelo
- * recebeu o erro" seria suposição: o turno terminaria igual tendo ou não recebido.
- */
 function modeloQueChamaTemplate(input: Record<string, unknown>) {
   let chamou = false;
   return async (opts: { prompt?: unknown }) => {
@@ -195,10 +156,6 @@ async function rodaTurno(
   });
   const [claimed] = await m.queue.claimJobs(pool, { workerId: "tpl", maxConcurrency: 1 });
   expect(claimed?.id).toBe(job.id);
-  // O CONTRATO DO WORKER (`runJob` de main.ts): sucesso → completeJob, falha → failJob.
-  // Sem isso o job fica 'running' e, com `maxConcurrency: 1`, o claim do teste SEGUINTE
-  // não pega nada — foi assim que os quatro casos posteriores a este falharam com
-  // "expected undefined", por um motivo que não era o deles.
   try {
     await handler(claimed!, pool, { workerId: "tpl" });
     await m.queue.completeJob(pool, claimed!.id, "tpl");
@@ -329,9 +286,6 @@ describe("turno completo — send_template com a janela de 24h FECHADA", () => {
   });
 
   it("o gate messaging_window DEIXA passar — é a flag fazendo efeito, não só existindo", async () => {
-    // O guard de forma prova que `isTemplate: true` está escrito. Este caso prova que
-    // ele funciona: o inbound tem 30 horas, a janela está fechada, e o envio sai.
-    // Se a flag deixasse de ser passada, o gate vetaria e `enviados` ficaria vazio.
     const erro = await rodaTurno(
       montaHandler(
         modeloQueChamaTemplate({ template_name: "retomada", language: "pt_BR", values: { "1": "Bia" } }),
@@ -378,22 +332,12 @@ describe("turno completo — send_template com a janela de 24h FECHADA", () => {
 
 describe("turno completo — canal WAHA não ganha a ferramenta", () => {
   it("o modelo TENTA usar a ferramenta e ela não está lá — nenhum template é montado", async () => {
-    // O contraste que fecha o seam: mesma org, mesmo contato, mesma janela fechada —
-    // só o provider muda.
-    //
-    // O modelo aqui TENTA chamar `send_template` de propósito. A primeira versão deste
-    // caso usava um modelo que só falava texto — e passaria idêntica se a tool
-    // estivesse presente, porque ninguém a chamaria. Teste que não distingue os dois
-    // mundos não prova nada sobre o gate.
     const erro = await rodaTurno(
       montaHandler(
         modeloQueChamaTemplate({ template_name: "retomada", language: "pt_BR", values: { "1": "Ana" } }),
       ),
       ALVO_WAHA,
     );
-    // O turno pode fechar ou falhar — o que NÃO pode é sair template por um canal que
-    // não os usa. O `erro` não é asserido: prender o desfecho a uma forma de falha do
-    // SDK seria testar o SDK.
     void erro;
     expect(enviados.every((e) => e.template === undefined)).toBe(true);
   });

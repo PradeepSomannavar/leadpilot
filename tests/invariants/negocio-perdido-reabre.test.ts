@@ -5,37 +5,6 @@ import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * O NEGÓCIO PERDIDO DE MINUTOS ATRÁS NÃO VIRA CARD VAZIO (#4076).
- *
- * ═══ O DEFEITO, COMO O AUTOR DA ISSUE MEDIU ═══
- *
- * `garantirLeadDaConversa` só olhava "existe algum negócio ABERTO?". Com o
- * último marcado perdido minutos antes, a resposta era não — e nascia um card
- * novo, em "Contato Inicial", SEM descrição, SEM os campos e SEM o motivo da
- * perda, que ficavam no card perdido. Na operação dele: **5 de 7 negócios
- * perdidos em 9 dias geraram um card novo em até 85 minutos**, e em 3 de 4
- * contatos o gatilho era só a mensagem de despedida ("obrigado, qualquer coisa
- * eu chamo"). Dois cards do mesmo contato, e o histórico comercial no fantasma.
- *
- * ═══ O QUE ESTE ARQUIVO CONGELA ═══
- *
- * Com `settings.reabrir_perdido_dias` no funil e o perdido DENTRO da janela, a
- * mensagem REABRE O MESMO card: mesmo `id`, `status` de volta a `open`, etapa de
- * origem, descrição/campos/motivo intactos, UM card só. Os oito lados opostos
- * da issue estão aqui, um `it` cada: opção desligada (= hoje), fora da janela,
- * sem nenhum negócio, dois perdidos (reabre o mais recente), outra organização,
- * sem laço de automação, motivo preservado com registro de quem reabriu, e dono
- * intacto.
- *
- * ═══ POR QUE INVARIANTE DE BANCO ═══
- *
- * Quem devolve o `status` é o GATILHO `fn_crm_lead_close_on_stage` (P-02: ele é
- * o único escritor de `status`), e é ele também que zera `lost_from_stage_id` e
- * `closed_at` ao reabrir. Uma reescrita em mock provaria que a função chama
- * `update`, não que o card volta a `open` — e o defeito desta issue é
- * exatamente um card no estado errado.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -137,11 +106,6 @@ interface PerdidoDeTeste {
   dono?: string;
 }
 
-/**
- * O card PERDIDO, gravado direto — é o estado em que o produto o deixa depois
- * de "marcar como perdido". `status` e `closed_at` aqui são escrita da fixture;
- * quem os escreve no produto é o gatilho de etapa.
- */
 async function criarPerdido(p: PerdidoDeTeste): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into crm_leads
@@ -234,9 +198,6 @@ beforeAll(async () => {
 
   await configurar(funilReabre, { reabrir_perdido_dias: 30 });
   await configurar(funilVizinho, { reabrir_perdido_dias: 30 });
-  // `novo_negocio` é a decisão explícita deste funil sobre "encerrado que
-  // volta" (#1538): nova tentativa, com a perda anterior registrada. Ela vence
-  // a janela — as duas respondem a MESMA pergunta, e não podem valer juntas.
   await configurar(funilRetomaNovo, { reabrir_perdido_dias: 30, reabertura: "novo_negocio" });
   // ORG_PADRAO não recebe nada: é o funil de todo mundo hoje.
 });
@@ -259,9 +220,6 @@ describe("#4076 · o perdido de minutos atrás volta a ser o MESMO card", () => 
 
     const r = await mensagemChegou(ORG_REABRE, contato, "Cliente Que Voltou");
 
-    // O estado lido ANTES da asserção, e na mensagem dela: quando isto falha, o
-    // que se quer ver é o defeito inteiro (ids, status, descrição) — não um
-    // "expected true to be false" que obriga a rodar de novo para investigar.
     const cards = await cardsDoContato(contato);
     expect(
       r.criado,
@@ -387,9 +345,6 @@ describe("#4076 · o perdido de minutos atrás volta a ser o MESMO card", () => 
 
     expect(r.criado).toBe(false);
     if (r.criado) return;
-    // A REGRA: o card que volta é o ÚLTIMO que morreu — é o que a mensagem de
-    // hoje está respondendo. Reabrir os dois seria fundir histórico, e a issue
-    // proíbe fundir.
     expect(r.leadId, "o mais recente, e não o mais antigo").toBe(recente);
     const cards = await cardsDoContato(contato);
     expect(cards, "um card aberto só").toHaveLength(2);
@@ -477,18 +432,12 @@ describe("#4076 · o perdido de minutos atrás volta a ser o MESMO card", () => 
     });
     expect(at.payload.perdido_em).toBeTruthy();
 
-    // NADA NASCEU: zero `lead.created` para este negócio. Um evento de criação
-    // por reabertura inflaria a contagem de cards do funil — que é justamente o
-    // número que a issue relata estar sujo.
     const { rows: nascidos } = await pool.query<{ event_type: string }>(
       `select event_type from event_log where entity_id = $1 and event_type = 'lead.created'`,
       [perdidoId],
     );
     expect(nascidos, "a reabertura não é criação").toHaveLength(0);
 
-    // E o desfecho é UM evento, o que o GATILHO de status emite (o mesmo que o
-    // "retomar" manual emite hoje): `lead.reopened`. Uma vez, não uma por
-    // mensagem — é a contagem que impede o laço de automação.
     const { rows: reabertos } = await pool.query<{ event_type: string }>(
       `select event_type from event_log
         where entity_kind = 'lead' and entity_id = $1 and event_type = 'lead.reopened'`,
@@ -529,9 +478,6 @@ describe("#4076 · o perdido de minutos atrás volta a ser o MESMO card", () => 
         where entity_kind = 'lead' and entity_id = $1 and event_type = 'lead.reopened'`,
       [perdidoId],
     );
-    // UMA reabertura para três mensagens. É esta contagem que impede o laço:
-    // reabrir a cada mensagem faria o funil emitir `lead.reopened` (e disparar
-    // o que estiver pendurado nele) a cada mensagem do cliente.
     expect(reabertos).toHaveLength(1);
   });
 
@@ -593,9 +539,6 @@ describe("#4076 · o perdido de minutos atrás volta a ser o MESMO card", () => 
 
     const r = await mensagemChegou(ORG_RETOMA_NOVO, contato, "Cliente Do Funil De Retomada");
 
-    // Ligar as duas opções seria pedir "reabra o mesmo" e "não reabra o mesmo"
-    // ao mesmo tempo; a escolha explícita do funil sobre encerrados é a que
-    // vale, e ela já tem tela e documentação (#1538).
     expect(r.criado).toBe(true);
     expect(await cardsDoContato(contato)).toHaveLength(2);
   });

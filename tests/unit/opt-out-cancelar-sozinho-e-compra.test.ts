@@ -1,33 +1,3 @@
-/**
- * #4579 — `cancelar` SOZINHO, "cancelar a inscrição" e "não quero receber o
- * boleto" gravavam `is_blocked` na INGESTÃO de um curso que atende pelo
- * WhatsApp.
- *
- * O vocabulário do aluno é o da compra: matrícula, inscrição, boleto, pix,
- * plano. Medido com as funções reais na `main` (1.110.0): as dez frases do
- * bloco "antes" abaixo devolviam `ehPedidoDeOptOut === true`. O bloqueio é
- * gravado ANTES do modelo (`lib/channels/pos-entrada.ts`), então o contato
- * sumia da conversa em silêncio, os negócios abertos viravam perdidos com
- * `opted_out_of_messages` e nenhum aviso ia à Central.
- *
- * ─── As três decisões, cada uma com o seu lado negativo ─────────────────────
- *
- * 1. `cancelar` sai de `PALAVRAS_DE_OPT_OUT`. No canal, a palavra solta é quase
- *    sempre a RESPOSTA a uma pergunta que a ofereceu ("confirmar, remarcar ou
- *    cancelar?") ou um botão com esse rótulo. NÃO vai para as ambíguas: o
- *    ambíguo manda ao cliente "vou parar de te enviar mensagens", promessa
- *    falsa para quem só respondeu a um menu. Cai em NADA.
- * 2. "cancelar a inscrição" SEM objeto vai para `FRASES_AMBIGUAS_DE_OPT_OUT`,
- *    o espelho da decisão da #2886 para `assinatura`: escala para um humano e
- *    não bloqueia. COM objeto de comunicação ("cancelar a inscrição das
- *    mensagens") continua bloqueando na hora.
- * 3. "não quero receber o boleto/o pix/o material" ganha o lookahead de objeto
- *    de compra que "parar de mandar o pedido" já tinha. Sem objeto ("não quero
- *    receber mais nada") segue bloqueando.
- *
- * O controle negativo que a issue exige está no primeiro `describe`: "quero
- * cancelar o pedido anterior" é a COMPRA, e não pode descadastrar ninguém.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -87,11 +57,6 @@ describe("#4579 — antes: as frases que gravavam `is_blocked` na ingestão", ()
   });
 });
 
-/**
- * O CONTROLE NEGATIVO obrigatório da issue: uma frase legítima de venda não
- * pode virar cancelamento. "quero cancelar o pedido anterior" já não bloqueava
- * na `main`; este bloco existe para que o conserto de cima não a leve junto.
- */
 describe("#4579 — controle negativo: pedido de venda não descadastra", () => {
   it("`quero cancelar o pedido anterior` não descadastra ninguém", () => {
     expect(ehPedidoDeOptOut("quero cancelar o pedido anterior")).toBe(false);
@@ -126,9 +91,6 @@ describe("#4579 — o pedido de saída de verdade segue bloqueando", () => {
       "não quero receber propaganda",
       "não quero mais receber nada de vocês",
       "não quero receber ligação, só whatsapp",
-      // "envios" é o disparo em português (a lista de objetos é compartilhada
-      // com o espanhol, onde é a remessa), e "material promocional" é a
-      // própria propaganda: nenhum dos dois é forma de pagamento.
       "não quero receber mais envios",
       "não quero receber os envios de vocês",
       "não quero mais receber os envios",

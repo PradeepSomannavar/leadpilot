@@ -1,8 +1,3 @@
-/**
- * Resgate da regressão apontada por @Draven9 em 78664086f / a01ad94e8 (#3571).
- * O client PostgREST é real; só o transporte é uma bancada em memória, que
- * aplica filtros, ordem, cursor e max_rows a cada consulta. Não prova banco.
- */
 import { createClient as criarSupabase } from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";

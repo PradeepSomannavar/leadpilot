@@ -1,28 +1,9 @@
-/**
- * Wave 1 — prova do caminho de ATRIBUIÇÃO EM MASSA sobre lead de dono AGENTE.
- *
- * Este é o caso que, antes do helper `resolveOwnerPatch`, quebrava de dois
- * jeitos: mandar só `owner_user_id` sobre um lead de dono agente viola
- * `crm_leads_owner_kind_coherence` (23514) e **derruba o lote inteiro**; e um
- * lead que ganha dono sem `owner_kind` vira drift silencioso.
- *
- * Prova na tela: selecionar o card do agente, atribuir a um humano pelo lote,
- * e verificar que a operação conclui e o card troca de dono. Ao fim, devolve o
- * lead ao agente rodando o seed — o fixture sai como entrou.
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-wave-1-bulk.ts
- */
 
 import { chromium } from "@playwright/test";
 
 import { cardLocator, gotoBoard, login, shotPage } from "./qa-helpers";
 
 const LEAD_AGENTE = "Rogério Paiva — avaliação inicial";
-/**
- * O menu de LOTE só oferece "Eu" e "Remover responsável" — nem outros humanos,
- * nem agentes. Então o alvo é "Eu", que é o próprio manager logado. Isso ainda
- * exercita o caminho que quebrava: humano sobre lead de dono AGENTE.
- */
 const ITEM_MENU = "Me";
 const HUMANO = "E2E Manager";
 

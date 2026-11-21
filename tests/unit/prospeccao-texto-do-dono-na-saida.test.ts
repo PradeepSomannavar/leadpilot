@@ -25,31 +25,6 @@ function registroAuditado(indice: number): RegistroAuditado | undefined {
   return (auditMock.mock.calls as unknown as Array<[RegistroAuditado]>)[indice]?.[0];
 }
 
-/**
- * O TEXTO DA SAÍDA É DO DONO DA CAMPANHA — E CONTINUA DETERMINÍSTICO (#4370).
- *
- * ## O pedido, medido no código de hoje
- *
- * A frase de saída era fixa (`rodapeDeSaida`): quem monta campanha em tom de
- * conversa via uma frase com cara de disparo em massa no fim da abordagem. O
- * dono passa a poder escrever o texto dele em `config.texto_da_saida`, e as
- * quatro garantias do rodapé continuam valendo:
- *
- *   1. o texto vem da CONFIGURAÇÃO, nunca do modelo — mesma redação em todos os
- *      envios, auditável;
- *   2. contém a palavra que `lib/opt-out/deteccao.ts` reconhece (PARAR em
- *      pt-BR, BAJA em espanhol) — sem ela a tela RECUSA, porque "é só me
- *      avisar" não é detectado e a pessoa pediria para sair sem sair;
- *   3. vazio = a frase padrão de hoje, BYTE POR BYTE (quem não mexer não vê
- *      diferença);
- *   4. a reserva da saída (`exit_offered_at`) acontece no MESMO envio de antes —
- *      o que muda é a redação, não a garantia de que a saída existe.
- *
- * O controle positivo está aqui de propósito: (3) é o comportamento antigo que
- * NÃO pode mudar. Um teste que só olhasse o texto novo passaria com o padrão
- * quebrado.
- */
-
 const RAIZ = path.resolve(__dirname, "../..");
 
 /** A frase de hoje, escrita por extenso: é o contrato do item 3. */
@@ -224,9 +199,6 @@ describe("(4) a reserva da saída continua acontecendo no MESMO envio de antes",
     // O corpo que o canal transmite tem o texto do dono.
     expect(enviar.mock.calls[0]?.[0]).toContain(TEXTO_DO_DONO);
 
-    // A reserva é amarrada à mensagem que leva ESSE texto ($4): com o padrão no
-    // lugar, o `strpos` não acharia a saída e o envio seria desfeito — a saída
-    // voltaria a ser oferecida e o texto do dono sumiria do caminho.
     const amarrar = sqls.find(({ sql }) => sql.includes("exit_offer_message_id = alvo.id"));
     expect(amarrar, "o envio que reserva tem de amarrar a saída à mensagem").toBeDefined();
     expect(amarrar!.params[3]).toBe(TEXTO_DO_DONO);

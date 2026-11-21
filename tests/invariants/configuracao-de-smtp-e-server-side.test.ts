@@ -1,31 +1,3 @@
-/**
- * `platform_smtp_settings` É SERVER-SIDE ONLY — E ISSO SE MEDE, NÃO SE DECLARA.
- *
- * ## O que se pagaria
- *
- * A tabela guarda a senha do servidor SMTP da instalação, cifrada. Quem tem
- * acesso a essa credencial tem a capacidade de emitir e-mails em nome de todo
- * o domínio e da organização.
- *
- * O `supabase/baseline.sql` traz `ALTER DEFAULT PRIVILEGES ... GRANT ALL ON
- * TABLES TO anon` e `... TO authenticated`, e eles valem para toda tabela criada
- * DEPOIS deles — isto é, para todo apêndice novo. **Tabela nova nasce
- * concedida.**
- *
- * ## Por que RLS-sem-policy NÃO basta sozinha
- *
- * Com RLS ligada e zero policies, `anon` e `authenticated` recebem ZERO LINHAS —
- * parece seguro, e um teste que contasse linhas passaria mesmo SEM o revoke.
- * Por isso este arquivo mede **privilégio** (o que sobra no dia em que alguém
- * acrescentar "só uma policy de leitura") **e** comportamento (`permission
- * denied`, que é o que distingue "a policy barrou" de "o privilégio não existe").
- *
- * Irmão declarado de `tests/invariants/app-da-meta-e-server-side.test.ts` e
- * `tests/invariants/credencial-do-google-e-server-side.test.ts`, que são o
- * molde — inclusive na razão de a tabela não entrar em `rls-isolation.test.ts`:
- * ela não é tenant-aware e não deve ser (não tem `organization_id`, então
- * também não entra na varredura de completude). A credencial é da INSTALAÇÃO.
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
@@ -42,14 +14,6 @@ function erroSob(papel: string, comando: string): string | null {
   }
 }
 
-/**
- * Afirma que o Postgres RECUSOU o comando por privilégio.
- *
- * O modo de falha interessante é `erroSob` devolver `null`: o comando PASSOU.
- * Com RLS ligada e o grant de volta, `anon` recebe zero linhas SEM erro — e uma
- * asserção `toContain` sobre `null` reprova com uma mensagem que não diz nada
- * sobre a tabela ter ficado exposta.
- */
 function esperaBarrado(papel: string, comando: string): void {
   const erro = erroSob(papel, comando);
   expect(erro, `\`${papel}\` executou "${comando}" SEM erro — a tabela está exposta`).not.toBeNull();
@@ -67,9 +31,6 @@ function privilegiosDe(papel: string): string {
 }
 
 beforeAll(() => {
-  // Banco compartilhado entre os arquivos desta suíte (`fileParallelism: false`).
-  // Partir de estado conhecido é o que impede um caso de passar por causa de uma
-  // fixture de rodada anterior.
   sql(`delete from public.${TABELA};`);
 
   // A CHAVE MESTRA DE CIFRA, sem a qual `fn_encrypt_oauth` levanta. O banco
@@ -96,10 +57,6 @@ describe("o PostgREST não serve a configuração de SMTP da instalação", () =
   });
 
   it("`service_role` CONTINUA com privilégio — controle positivo da sonda", () => {
-    // Sem este caso, uma sonda medindo errado (nome de tabela trocado, schema
-    // errado) devolveria NENHUM para todo mundo e os dois casos de cima
-    // passariam por acidente. E é o privilégio que a server action usa: se ele
-    // sumir, a credencial deixa de ser gravável.
     const privilegios = privilegiosDe("service_role");
     expect(privilegios).toContain("SELECT");
     expect(privilegios).toContain("INSERT");

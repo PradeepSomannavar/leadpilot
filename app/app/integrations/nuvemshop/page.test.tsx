@@ -1,21 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
-/**
- * A TELA DA NUVEMSHOP DIZ ONDE OS PRODUTOS FICAM (#4357).
- *
- * O catálogo da Nuvemshop NÃO entra em CRM › Produtos: ele é indexado na base
- * de conhecimento do agente, na fonte "Catálogo de produtos"
- * (`workers/rag-indexer.ts:672`). CRM › Produtos lê `catalog_products`, que só
- * recebe cadastro manual ou planilha (`app/api/v1/products/route.ts:12-14`).
- *
- * A tela prometia "Sincroniza pedidos, produtos e clientes" e mandava a pessoa
- * procurar num lugar onde o produto nunca chega — ela concluiu que a
- * sincronização não funcionava. Este arquivo cobra a promessa CORRETA nos dois
- * idiomas servidos, e o controle positivo: organização que nunca conectou
- * Nuvemshop continua vendo a tela normal, sem o cartão do catálogo.
- */
-
 const {
   loadAuthUserMock,
   resolveActiveOrgMock,

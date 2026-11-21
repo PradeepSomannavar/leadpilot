@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PushPayload } from "./push_payload";
 
-// `state.vapidPronto` é mutável de propósito: os testes de grupo abaixo
-// precisam de VAPID "pronto" (senão o handler nem chega na ramificação), e o
-// teste original precisa dele "ausente" — um só `vi.mock` por módulo por
-// arquivo, então a alternância é por flag, não por uma segunda chamada.
 const state = { vapidPronto: false };
 vi.mock("@/lib/notifications/vapid", () => ({
   vapidPronto: () => state.vapidPronto,
@@ -38,12 +34,6 @@ vi.mock("@/lib/branding/saida", () => ({
   marcaDaSaida: async () => ({ nome: "Branding" }),
 }));
 vi.mock("./web_push", () => ({
-  // Referências indiretas de propósito: o factory do `vi.mock` é hoisted
-  // acima das declarações `const` deste arquivo, então gravar o mock
-  // diretamente como valor (`enviarPushDaOrg: enviarPushDaOrgMock`) estoura
-  // "Cannot access before initialization". Fechos lazy (chamados só quando o
-  // handler de fato invoca) resolvem — mesmo padrão de
-  // `tests/unit/media-persist-worker.test.ts`.
   enviarPushDaOrg: (organizationId: string, payload: PushPayload) => enviarPushDaOrgMock(organizationId, payload),
   enviarPushAoUsuario: (organizationId: string, userId: string | null, payload: PushPayload) =>
     enviarPushAoUsuarioMock(organizationId, userId, payload),
@@ -55,17 +45,7 @@ vi.mock("./web_push", () => ({
   ) => enviarPushAQuemVeAConversaMock(organizationId, conversationId, payload, soUsuarios),
 }));
 
-// A rota 1:1 (`handleInbound`) usa o admin client para buscar nome/avatar em
-// `contacts`. A rota de grupo NUNCA deveria — é exatamente o que os testes
-// abaixo travam. O client em si a rota de grupo pede (a régua do canal
-// desativado, #2329, lê `channel_sessions`), então a trava é `from("contacts")`,
-// não `createAdminClient`.
 const fromMock = vi.fn();
-/**
- * Leitura sem linha, para qualquer tabela. O handler lê `organizations` (o
- * idioma e o fuso dos títulos) antes de montar o push: sem locale, o título
- * sai no padrão (pt-BR). Cada teste que precisa de uma linha troca isto.
- */
 function semLinha() {
   const q: Record<string, unknown> = {};
   Object.assign(q, {
@@ -278,9 +258,6 @@ describe("webPushInboundHandler", () => {
     });
   });
 
-  // A régua de quem vê é `fn_push_inscricoes_que_veem_a_conversa` (invariante
-  // `push-so-a-quem-ve-a-conversa`: em 'own', o agent não vê a conversa sem dono).
-  // Aqui o mock responde por ela: só QUEM_VE tem inscrição que vê a conversa.
   describe("menção (user.mentioned) — só se o mencionado pode ver a conversa", () => {
     const QUEM_VE = "user-que-ve";
     beforeEach(() => {

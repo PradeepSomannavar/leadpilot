@@ -1,53 +1,3 @@
-/**
- * #4340 — NÚMERO SEM ROTEADOR NÃO É UM TURNO INVISÍVEL.
- *
- * ─── O defeito medido ────────────────────────────────────────────────────────
- *
- * Quando o agente de IA muda de número de WhatsApp, o roteador fica preso ao
- * número antigo (arquivado, exibido como "Número removido", e ainda marcado
- * ativo). O número novo NÃO ganha roteador. Toda conversa que chega nele é
- * resolvida por `resolveTurnAgent` com `router === null`: o agente publicado do
- * número atende (o "agente principal"), e a resolução volta com
- * `outcome: 'no_router'` e `routerId: null`.
- *
- * O turno, então, cai no `if (routed.routerId !== null)` que grava
- * `ai_router_decisions` — e não grava nada. Resultado em produção: 43 turnos no
- * número do Atendimento, nenhum no do Agendamento, e nenhuma linha no painel
- * dizendo "este número não tem roteador". O cliente reclamou de um problema que
- * o banco não registrava.
- *
- * ─── O contrato desta fatia ──────────────────────────────────────────────────
- *
- * (a) número SEM roteador, com agente publicado (o principal): UMA linha por
- *     turno em `ai_router_decisions` com `outcome = 'no_match'` e
- *     `router_id = null` — e o turno CONTINUA saindo no agente principal
- *     (comportamento de hoje preservado: a linha é telemetria, não desvio).
- * (b) dois turnos na mesma conversa (jobs diferentes) = uma linha por turno,
- *     não duas; a reexecução do MESMO job (reagendamento) reusa a linha.
- * (c) conversa SEM `channel_session_id`: nada é gravado. Sem número não há
- *     "número sem roteador" a apontar — inventar decisão sujaria a telemetria.
- *
- * ─── Por que `no_match` e não um valor novo ──────────────────────────────────
- *
- * O CHECK de `ai_router_decisions.outcome` (baseline, apêndice da 9064) aceita
- * EXATAMENTE classified, sticky, reclassified, fallback, no_match,
- * classifier_failed e transferred. Um valor novo exigiria migration, e esta
- * fatia não tem migration. `no_match` é o desfecho honesto — não houve
- * roteador para casar — e o discriminador de "número sem roteador" é
- * `router_id is null`: todo `no_match` de um roteador DE VERDADE carrega o
- * `router_id` dele, porque aquele caminho só grava com roteador carregado.
- * (`origem` não serve: o CHECK aceita só 'classificador' e 'acao', baseline
- * 73681; e `motivo` só os três motivos de transferência, baseline 73692.)
- *
- * ─── O harness ───────────────────────────────────────────────────────────────
- *
- * `runAgentTurn` de verdade, com o mesmo banco fingido de
- * `roteador-nao-grava-duas-vezes.test.ts`: ele guarda as linhas inseridas em
- * `ai_router_decisions` e responde à guarda do job (`select 1 ... job_id = $2`)
- * com o que já foi gravado. O resto do turno segue o caminho de produção e para
- * na primeira chamada de modelo, que morre por falta de config de LLM
- * (`/config LLM/`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const espias = vi.hoisted(() => ({
@@ -146,12 +96,6 @@ interface Consulta {
   params: unknown[];
 }
 
-/**
- * Banco fingido com o formato de cada consulta do turno. A ÚNICA tabela que
- * este arquivo mede é `ai_router_decisions`: as linhas inseridas ficam
- * guardadas para que a guarda de "este job já decidiu" enxergue o que a
- * passagem anterior gravou, como o Postgres faria.
- */
 function bancoFingido() {
   const decisoes: unknown[][] = [];
   const consultas: Consulta[] = [];

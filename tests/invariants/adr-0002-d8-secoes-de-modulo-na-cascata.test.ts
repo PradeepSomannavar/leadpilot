@@ -1,38 +1,3 @@
-/**
- * D8 DA ADR-0002 — A ANONIMIZAÇÃO ALCANÇA AS SEÇÕES DE MÓDULO, E PULA O MÓDULO AUSENTE.
- *
- * ─── O que a ADR decide e este arquivo mede ───────────────────────────────────────────────────
- * "Anonimização e retenção alcançam as tabelas do módulo por SQL dinâmico protegido por
- * `to_regclass`: onde o módulo não está instalado, pulam sem erro. Uma cascata que citasse a
- * tabela pelo nome abortaria a anonimização inteira em toda instalação sem o módulo — medido."
- * (ADR-0002, D8)
- *
- * A cascata `fn_lgpd_cascade_redact_contact` é a função única do NÚCLEO e continua sendo —
- * ela cresce a cada tabela nova do núcleo (0119 → 0482) e é lida por dois invariantes que
- * cobram exatamente isso. O que ela NÃO pode dar é isto: um módulo opcional só existe em
- * algumas instalações, e um passo escrito com o nome da tabela de um módulo não instalado
- * abortaria a anonimização INTEIRA ali — a rota devolveria erro, o SLA pararia, e o pedido do
- * titular ficaria sem resposta. Por isso a D8 pede um mecanismo declarado: o módulo registra
- * as suas seções (migration 0485, `modulo_secoes_lgpd`) e a anonimização as alcança por SQL
- * dinâmico, resolvendo cada tabela com `to_regclass` antes de tocar em qualquer coisa.
- *
- * ─── Os quatro lados que este arquivo cobre ───────────────────────────────────────────────────
- *   1. AUSENTE — seção declarada para tabela que não existe: a anonimização PASSA, sem erro.
- *      É o núcleo da D8 e é o que uma cascata nomeada por tabela não consegue dar.
- *   2. PRESENTE — seção declarada para tabela que existe: as colunas da PESSOA são redigidas,
- *      e SÓ as linhas do contato que está sendo anonimizado (o vizinho fica inteiro).
- *   3. DECLARAÇÃO ERRADA — coluna que não existe: ERRO ALTO (`modulo_secao_invalida`), nunca
- *      redação pela metade com sucesso devolvido. Silenciar aqui seria entregar anonimização
- *      COM SUCESSO com a pessoa legível, que é o modo de falha que a LGPD não tolera.
- *   4. SUPERFÍCIE — o registro é escrito só por quem aplica o schema, e o gatilho não é
- *      executável nem por `anon` nem por `authenticated` (D4, mesma régua da provisionadora).
- *
- * ─── O módulo de MENTIRA deste arquivo ────────────────────────────────────────────────────────
- * O baseline declara duas seções de cadências mesmo antes de instalar as tabelas; o
- * mecanismo as pula por to_regclass. Honorários continua sem texto livre sobre a pessoa e
- * sem seção própria. O caso inicial cobra esse catálogo exato. As sondas abaixo continuam
- * medindo ausência, redação seletiva e erro alto, sem substituir as declarações reais.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
@@ -48,12 +13,6 @@ const VIZINHO = "7a5f0011-2222-4000-8000-000000000003";
 /** Anonimizado com a seção QUEBRADA declarada — tem de falhar alto. */
 const ERROU = "7a5f0011-2222-4000-8000-000000000004";
 
-/**
- * O rótulo NÃO é mais `substring(id, 1, 8)` (issue #2342): a cascata gera um sufixo OPACO
- * e o grava no contato no passo 1, e o gatilho de seções reusa este MESMO valor. O teste
- * lê o que o banco guardou — a prova de que o sufixo não é mais o id está em
- * `tests/invariants/lgpd-rotulo-opaco-e-external-id.test.ts`.
- */
 function rotuloDe(contactId: string): string {
   return sql(`select name from public.contacts where id = '${contactId}';`).trim().split("\n").at(-1) ?? "";
 }
@@ -125,9 +84,6 @@ describe("D8 — a anonimização alcança as seções de módulo declaradas", (
              where c.relname = 'contacts' and t.tgname = 'trg_lgpd_secoes_de_modulo'
                and not t.tgisinternal;`),
     ).toBe("1");
-    // O catálogo é exato: novas declarações não passam sem revisão. Honorários mantém
-    // a ausência de seções que a migration 0480 decidiu; cadências declara as duas seções
-    // antes de provisionar tabelas, para o mesmo baseline servir módulo ausente e instalado.
     expect(sql(`select coalesce(string_agg(modulo || '/' || tabela, '|' order by modulo, tabela), '')
       from public.modulo_secoes_lgpd;`)).toBe("cadencias/email_cadence_enrollments|cadencias/email_cadence_events");
     expect(sql(`select count(*) from public.modulo_secoes_lgpd where modulo = 'honorarios';`)).toBe("0");

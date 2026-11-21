@@ -1,19 +1,3 @@
-/**
- * O anexo da nota interna obedece ao MESMO interruptor e à MESMA pausa LGPD da
- * mídia de conversa — `fn_enfileirar_midia_vencida`, passo 2c (0572, #1887).
- *
- * Decisão do mantenedor no PR #2309 (opção A): o anexo de nota segue a mesma
- * regra da mídia de conversa — mesmo prazo, mesmo interruptor
- * `media_retention_enforced` e mesma pausa por pedido LGPD em andamento (0557,
- * PR #2180). Sem isto, o anexo de nota seria a ÚNICA coisa apagada numa
- * organização que desligou a limpeza, e um pedido LGPD aberto não o seguraria.
- *
- * Cada caso tem controle positivo (o mesmo fixture SAI quando a trava solta):
- * sem ele, uma função que não faz nada passaria nos "o arquivo fica".
- *
- * Arquivo separado de `retencao-do-anexo-da-nota-por-idade.test.ts` porque
- * `tests/invariants/**` é congelado: invariante novo entra, existente não muda.
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { GOV_CONV_UNASSIGNED, GOV_ORG, lastLine, seedGov, sql } from "./gov-helpers";

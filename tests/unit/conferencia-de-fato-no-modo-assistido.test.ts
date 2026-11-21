@@ -1,35 +1,3 @@
-/**
- * #2923 — A CONFERÊNCIA DE FATO NO MODO ASSISTIDO.
- *
- * O sintoma medido pelo relator: 533 rascunhos gerados e ZERO linhas de
- * `afirmacao_de_fato` em `jev_observacoes`. A causa: o conferidor era criado e
- * repassado num só lugar (o envio do turno automático), e os dois caminhos do
- * modo assistido — a PRÉVIA e a RESPOSTA APROVADA — não o recebiam.
- *
- * O que estas provas fixam:
- *
- *  1. Na PRÉVIA, o veredito ATRAVESSA até o `evaluateBeforeSend` (a camada 6.3
- *     deixa de ser decorativa no trace) e a observação VAI para
- *     `jev_observacoes` com o par em ABERTO (`rotulo_atual` nulo) e o ponteiro
- *     do rascunho (`job_id`) — o dado que faltava para o cartão calibrar.
- *  2. Em "só observa" — o único estado desta versão, ver `soObserva` em
- *     `lib/ai/decisao/tarefas.ts` — isso GRAVA e NÃO IMPEDE, como a issue pede
- *     ("em só observa, grava a observação e não impede"): a resposta continua na
- *     tela de quem revisa.
- *  3. Quando a conferência tem estado para decidir, o `contradiz` VETA: na prévia
- *     do rascunho é IMPEDIMENTO visível na tela (como os outros vetos da prévia);
- *     no sandbox ("Testar") é AVISO, como o embargo de pacing (`gatesDoSandbox`).
- *  4. Na RESPOSTA APROVADA não se confere de novo — o texto já foi revisado por
- *     uma pessoa. Só se FECHA o par que a prévia deixou: o `rotulo_atual` de quem
- *     saiu de verdade, para a concordância do cartão do Jev contar o modo
- *     assistido.
- *
- * O estado "para decidir" é montado com um conferidor de DUBLÊ porque o
- * `estadoEfetivoDaTarefa` desta versão não deixa a tarefa chegar a `decidindo`
- * (`soObserva`): o que estas provas exercitam é a FIAÇÃO, que é o que a issue
- * conserta — o gate está armado, e o dia em que o "decidir" for ligado ele já
- * encontra o veredito no contexto.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -250,9 +218,6 @@ async function previaComConferidor(
     undefined,
     undefined,
     conferir,
-    // #4129 — o slot do `prepararMaterial` é o ÚLTIMO (depois do conferidor e da
-    // procedência da imagem, que a main já chamava por posição). Aqui não há
-    // `material_id` na chamada, então o slot fica vazio de propósito.
     undefined,
     undefined,
   );
@@ -311,9 +276,6 @@ describe("PRÉVIA do modo assistido #2923", () => {
   });
 
   it("o veredito ATRAVESSA até o evaluateBeforeSend (o trace o denuncia)", async () => {
-    // Sem a fiação o contexto da prévia chega sem `factualClaim` e a camada 6.3
-    // passa como `pass` — indistinguível de "não avaliada". Com ela, o motivo da
-    // não-conferência aparece no trace, que é o mesmo sinal que a produção usa.
     const { p } = await previaComConferidor(
       "assisted",
       conferidorCom({ estado: "nao_conferida", veredito: "nao_conferido", motivo: "sem_evidencia" }),
@@ -329,9 +291,6 @@ describe("PRÉVIA do modo assistido #2923", () => {
     const { p, retorno } = await previaComConferidor("assisted", conferidorCom({}));
 
     expect(p.result.impediments.map((i) => i.code)).toEqual(["factual_claim_contradicted"]);
-    // O veto vence o candidato: na tela isso é o rascunho não sair — VISÍVEL, e
-    // não o silêncio de antes (a camada nem era avaliada). Sem candidato não há
-    // trace; o que a tela mostra é o próprio impedimento.
     expect(p.result.candidates).toEqual([]);
     expect(p.result.impediments[0]!.message).toMatch(/Don't send this claim:/i);
     // O erro de ensino volta AO MODELO com a frase (é ele que reescreve).
@@ -393,9 +352,6 @@ describe("RESPOSTA APROVADA #2923", () => {
 
     const escrita = f.atualizadas.find((a) => a.tabela === "jev_observacoes");
     expect(escrita?.valores).toEqual({ rotulo_atual: "enviado" });
-    // O filtro inteiro: a empresa, a tarefa, o rascunho E o "ainda sem par" —
-    // a aprovação de um rascunho não pode fechar a linha de outro, nem reescrever
-    // uma que já saiu (retry do job).
     expect(escrita?.filtros).toEqual([
       ["organization_id", ORG],
       ["tarefa", TAREFA_DA_AFIRMACAO_DE_FATO.id],
@@ -413,9 +369,6 @@ describe("RESPOSTA APROVADA #2923", () => {
     );
     // A fiação existe: o registro sai pelo client de admin, como em inbound-turn.
     expect(fonte).toContain("registrarEnvioDaRespostaAprovada(createAdminClient()");
-    // E NÃO confere de novo: nenhum conferidor entra no `runBeforeSend` daqui —
-    // o texto já foi revisado por uma pessoa, e vetá-lo devolveria ao modelo um
-    // texto que não é dele.
     expect(fonte).not.toContain("conferirAfirmacoes");
   });
 });

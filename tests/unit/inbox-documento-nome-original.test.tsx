@@ -9,18 +9,6 @@ import {
   nomeOriginalDoDocumento,
 } from "@/components/inbox/media/media-utils";
 
-/**
- * #2613 — o Inbox mostrava só a extensão (`XLSX`) do documento recebido.
- *
- * Duas metades, medidas separadamente:
- *
- *   1. Com nome no payload, o cartão mostra o NOME.
- *   2. SEM nome (anexo antigo, canal que não manda `filename`), o cartão diz
- *      `Documento XLSX` — a extensão identificada como extensão, nunca sozinha
- *      no lugar do nome. É o fallback que a issue pede nas palavras dela
- *      ("apresentar um fallback claro (por exemplo, `Documento XLSX`)"), e a
- *      diferença importa: `XLSX` sozinho se lê como título do arquivo.
- */
 describe("mediaFileLabel com nome original", () => {
   it("prefere o nome do payload à extensão", () => {
     expect(
@@ -210,12 +198,6 @@ describe("DocumentCard", () => {
   });
 });
 
-/**
- * O outro critério de aceite da issue, que o PR anterior deixou declarado como
- * "não verificado": o nome ao BAIXAR. O link de download pede `?baixar=1` para
- * a rota poder nomear o arquivo com o nome original; a rota só o usa quando
- * conhece o nome (ver `app/api/v1/messages/[id]/media/route.test.ts`).
- */
 describe("DocumentCard — download com nome original", () => {
   it("tem um link de download separado que pede o arquivo pelo nome", () => {
     render(

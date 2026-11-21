@@ -1,11 +1,3 @@
-/**
- * Emitir códigos de recuperação — regenerar, ou cadastrar um fator novo, que
- * também os emite — exige o fator provado NESTA sessão (`aal2` exato).
- *
- * Ter fator cadastrado é política de cadastro; provar o fator é política de
- * sessão. As três ações conferiam só a primeira. O provedor e a sessão são
- * dublês: `nivel` é o `currentLevel` da sessão, `fatores` o que o provedor lista.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createClient } from "@/lib/supabase/server";

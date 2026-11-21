@@ -1,24 +1,3 @@
-/**
- * 0508 — platform admin `support_readonly` não escreve pelo PostgREST (#2000).
- *
- * A policy `orgs_write_platform_admin` usava `fn_is_platform_admin()`, que ignora
- * o scope do JWT (~:325-333). Um platform admin com `scope = 'support_readonly'`
- * alterava colunas de exibição e `settings` de organizations com o próprio JWT.
- *
- * O conserto troca as policies de ESCRITA para `fn_is_platform_admin_full()`
- * (idêntica à atual, mas exigindo `scope = 'full'`), mantendo a leitura
- * (FOR SELECT) com `fn_is_platform_admin()` — `support_readonly` segue lendo,
- * só não escreve.
- *
- * Invariante medido em Postgres REAL:
- *   · JWT `support_readonly` → 0 linhas alteradas em organizations;
- *   · JWT `full` → continua escrevendo (controle positivo);
- *   · `support_readonly` continua LENDO a organização (a leitura não foi tocada).
- *
- * Previsão escrita antes de rodar (sabotagem): se o fix for revertido e as
- * policies voltarem a usar `fn_is_platform_admin()`, o caso "support_readonly"
- * devolve 1 em vez de 0 (o bug reabre) — os casos "0" ficam vermelhos.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, seedGov, sql, writeCountAs } from "./gov-helpers";
@@ -91,27 +70,6 @@ describe("0508 — support_readonly não escreve em organizations pelo PostgREST
     expect(countAs(FULL, `select count(*) from public.organizations where id = '${ORG}';`)).toBe(1);
   });
 });
-
-/* ======================================================================== *
- * 0529 — fatia 1 da #2115: as policies de ESCRITA criadas nos APÊNDICES.
- *
- * A 0508 consertou o trecho do DUMP; as policies deste recorte ficaram com
- * `fn_is_platform_admin()`, que ignora o scope do JWT. Medição refeita na
- * `main@47c03e678` (última definição por tabela.nome): 47 policies de escrita
- * com a função pura, exatamente a lista do issue.
- *
- * O invariante mede em Postgres REAL, nas duas direções:
- *   · CATÁLOGO: as 11 expressões vivas em `pg_policies` usam `_full` e não a
- *     pura — é o que o banco tem, não o texto do arquivo;
- *   · COMPORTAMENTO: como `support_readonly`, 0 linhas em cada escrita; como
- *     `full`, as mesmas escritas passam (controle positivo);
- *   · LEITURA: `support_readonly` segue LENDO (`team_invites`, `messages` e
- *     `channel_sessions`), que é o que a troca não podia derrubar (#2078).
- *
- * Previsão escrita antes de rodar (sabotagem): revertidas as 11 policies para
- * `fn_is_platform_admin()`, o caso de catálogo acusa as 11 e todo caso "0"
- * devolve 1 — vermelho. A leitura continua verde: a sabotagem não a toca.
- * ======================================================================== */
 
 const ORG_0529 = "cccccccc-2115-4000-8000-000000000001";
 const FULL_0529 = "cccccccc-2115-4000-8000-000000000100";
@@ -206,9 +164,6 @@ describe("0529 — support_readonly não escreve na fatia 1 do #2115", () => {
   });
 
   it("support_readonly continua LENDO team_invites, messages e channel_sessions", () => {
-    // A troca é nas policies de ESCRITA; a leitura tem policy SELECT própria e
-    // não foi tocada. Sem esta guarda, um conserto que reescrevesse a escrita
-    // sobre a única policy de leitura derrubaria o modo de observação.
     expect(countAs(READONLY_0529, `select count(*) from public.team_invites where id = '${INVITE_0529}';`)).toBe(1);
     expect(countAs(READONLY_0529, `select count(*) from public.messages where id = '${MSG_0529}';`)).toBe(1);
     expect(countAs(READONLY_0529, `select count(*) from public.channel_sessions where id = '${SESSION_0529}';`)).toBe(1);
@@ -230,9 +185,6 @@ describe("0529 — support_readonly não escreve na fatia 1 do #2115", () => {
   });
 
   it("messages: INSERT negado por RLS como support_readonly; o full passa da RLS e para na trigger", () => {
-    // Inbound é reservado (`message.received`) e o full não é membro da org: o
-    // insert dele nunca completa. O que se prova é que ele PASSA da RLS
-    // (WITH CHECK) e para na trigger AFTER INSERT `trg_messages_emit_event`.
     const linha = (id: string, body: string) =>
       `insert into public.messages (id, organization_id, conversation_id, channel_session_id, contact_id, type, direction, body) values ('${id}', '${ORG_0529}', '${CONV_0529}', '${SESSION_0529}', '${CONTACT_0529}', 'text', 'inbound', '${body}')`;
     expect(writeCountAs(READONLY_0529, linha("cccccccc-2115-4000-8000-0000000000c1", "sonda readonly"))).toBe(0);
@@ -284,31 +236,6 @@ describe("0529 — support_readonly não escreve na fatia 1 do #2115", () => {
     expect(writeCountAs(FULL_0529, linha("cccccccc-2115-4000-8000-0000000000f2", "sonda-full-2115"))).toBe(1);
   });
 });
-
-/* ======================================================================== *
- * 0533 — fatia 2 da #2115: as 36 restantes (prioridade 5).
- *
- * Medição na main@17c4b81b8 (pós-#2193): 36 policies de escrita com a função
- * pura — 29 trocas diretas de topo, 6 policies internas do módulo honorários
- * (o corpo de `fn_honorarios_provisionar` é redefinido; as duas SELECT dele
- * seguem com a função pura) e o único par da lista, em `recurring_entries`
- * (a única das 47 sem SELECT própria).
- *
- * COBERTURA: o catálogo mede as 36 expressões vivas (`pg_policies`), o par é
- * medido em COMPORTAMENTO — leitura de pé, `support_readonly` com 0 linhas,
- * `full` escrevendo — e a última asserção é a conta GLOBAL: nenhuma policy de
- * escrita em `public` volta a citar a função pura, nem por definição nova, nem
- * pelo caminho dinâmico (os laços `format()` de 0350/0351 usavam a pura; ver
- * `platform-admin-full-so-escreve-dinamicas.test.ts`).
- *
- * As 35 trocas diretas não ganham sonda tabela a tabela: o mecanismo é o mesmo
- * que a fatia 1 mede em cinco delas, e o catálogo é o que prova a expressão de
- * cada uma.
- *
- * Previsão escrita antes de rodar (sabotagem): de volta à função pura, o
- * catálogo acusa as 36, a conta global acusa as mesmas e o comportamento do par
- * devolve 1/0 — vermelho.
- * ======================================================================== */
 
 const ORG_0533 = "cccccccc-2115-4000-8000-000000000201";
 const FULL_0533 = "cccccccc-2115-4000-8000-000000000210";
@@ -412,10 +339,6 @@ describe("0533 — support_readonly não escreve na fatia 2 do #2115 (prioridade
   });
 
   it("CONTA GLOBAL: nenhuma policy de escrita em public cita a função pura", () => {
-    // Fecha a superfície inteira da #2115: as 47 do texto + qualquer definição
-    // nova. As dinâmicas do baseline (`tenant_isolation_%s_all` e
-    // `support_write_*`) não usam a função pura; se uma futura passar a usar,
-    // este caso fica vermelho antes de o defeito chegar a um clone.
     const n = sql(`
       select count(*) from pg_policies
        where schemaname = 'public'

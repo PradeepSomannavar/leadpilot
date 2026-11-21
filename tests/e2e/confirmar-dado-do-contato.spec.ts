@@ -1,15 +1,3 @@
-/**
- * O DADO QUE O CLIENTE DISSE, CONFIRMADO POR UMA PESSOA — pela TELA (§4b).
- *
- * A jornada inteira: a IA propõe (pela mesma função que a ferramenta MCP usa),
- * a pessoa abre a ficha do contato, **vê o que o cliente escreveu**, e decide.
- *
- * O que este spec guarda e nenhum teste de banco guardaria:
- *  1. a pendência APARECE, e com o trecho da conversa à vista;
- *  2. confirmar GRAVA na ficha — o dado que a IA nunca gravou sozinha;
- *  3. descartar tira da tela SEM gravar;
- *  4. decidida uma vez, a seção some — não fica botão para o que já acabou.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -110,9 +98,6 @@ test.describe("o dado que o cliente disse espera confirmação", () => {
     // um ato de fé, e o botão ficaria mais fácil de clicar do que de conferir.
     await expect(page.getByText(`pode anotar meu email: ${email}`)).toBeVisible();
 
-    // Controle: o e-mail AINDA NÃO está na ficha. Sem esta linha, a asserção
-    // final passaria mesmo que a IA tivesse gravado sozinha — que é justamente
-    // o que a fila existe para impedir.
     const fichaAntes = await page.request.get(`/api/v1/contacts/${contatoId}`);
     const antes = (await fichaAntes.json()) as { data: { email?: string | null } };
     expect(antes.data.email, "a IA não pode ter gravado").toBeFalsy();
@@ -124,13 +109,6 @@ test.describe("o dado que o cliente disse espera confirmação", () => {
       timeout: 20_000,
     });
 
-    // ⚠️ O e-mail é procurado NO CABEÇALHO da ficha, não na página inteira.
-    //
-    // A primeira versão fazia `getByText(email)` solto e passava SEM o dado ter
-    // chegado à ficha: o trecho da conversa contém o próprio e-mail
-    // ("pode anotar meu email: X"), então o localizador casava com a citação da
-    // proposta. Falso verde — e só apareceu ao OLHAR a screenshot, que mostrava
-    // o campo EMAIL vazio enquanto o teste dizia verde.
     await expect(
       page.locator("header").getByText(email),
       "o e-mail confirmado tem de aparecer na FICHA, não só na citação",

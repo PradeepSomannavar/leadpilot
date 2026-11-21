@@ -1,10 +1,3 @@
-/**
- * A gravação do que aparece com a tela bloqueada (settings.notificacoes).
- *
- * O que se prova: só admin grava, o org vem da sessão, o merge do jsonb
- * preserva o resto, a troca audita com anterior/novo, e regravar o mesmo valor
- * não escreve nem audita.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

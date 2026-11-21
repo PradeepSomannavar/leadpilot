@@ -7,16 +7,6 @@ vi.mock("@/lib/channels/meta/credentials", () => ({ resolveMetaCreds: vi.fn() })
 import { resolveMetaCreds } from "@/lib/channels/meta/credentials";
 import { sendTemplateForSession } from "@/lib/channels/meta/send-template-for-session";
 
-/**
- * Template `parameter_format = NAMED` pelo caminho do Inbox e da API REST
- * (#2659): os dois chegam por `sendTemplateForSession`, que lia o espelho SEM
- * `parameter_format` — o contrato era derivado como POSITIONAL e a Meta
- * respondia `meta_100: Parameter name is missing or empty`.
- *
- * Duplo espelho, os dois lados medidos: (1) o que PEDIMOS ao espelho (a lista
- * de colunas tem de incluir `parameter_format`) e (2) o que SAI para o
- * provedor (cada parâmetro textual carrega `parameter_name`).
- */
 const COMPONENTES_NAMED = [
   { type: "HEADER", format: "TEXT", text: "Olá {{primeiro_nome}}" },
   { type: "BODY", text: "Seu pedido {{pedido_id}} saiu." },

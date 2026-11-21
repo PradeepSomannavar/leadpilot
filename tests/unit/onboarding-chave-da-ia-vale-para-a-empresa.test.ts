@@ -1,33 +1,3 @@
-/**
- * A IA QUE A PESSOA ESCOLHE NO PASSO DA CHAVE PASSA A VALER PARA A EMPRESA.
- *
- * ─── A DECISÃO, E POR QUE ELA MORA AQUI ────────────────────────────────────
- *
- * Decisão do dono do produto sobre a #1007: quem escolhe um provedor no
- * onboarding e cola a chave dele está respondendo "qual inteligência artificial
- * vai atender seus clientes" — e a resposta vale para a ORGANIZAÇÃO INTEIRA
- * (`organizations.settings.llm`), não só para o atendente que nasce ali.
- *
- * O passo que grava isso é `salvarChaveDaIa` (`app/actions/onboarding/chaveDaIa.ts`),
- * porque é nele que a escolha é feita. Sem essa gravação o produto mentia duas
- * vezes, e as duas aparecem na issue: o atendente nascia em rascunho pedindo
- * chave de um provedor que ninguém escolheu, e a prova de crédito da própria
- * tela (`_inteligencia.tsx`, via `lib/instalacao/retrato.ts`) procurava a chave
- * no provedor da EMPRESA — sobre uma chave que funcionava.
- *
- * ─── O QUE ESTE ARQUIVO MEDE, E O QUE ELE NÃO MEDE ─────────────────────────
- *
- * Mede a ESCRITA: o par provedor+modelo gravado, no lugar certo do jsonb, pelo
- * client certo, com o `organization_id` da sessão — e o comportamento honesto
- * quando o par não pode ser formado (catálogo vazio), que é o estado de uma
- * instalação nova.
- *
- * Não mede a credencial: `guardarCredencial` é substituída por um dublê porque
- * o miolo dela (cifrar, gravar, auditar, validar a chave no provedor) tem
- * cobertura própria e a validação faz uma chamada de REDE real — que é justa-
- * mente o que não pode entrar aqui. O que está sob teste é a orquestração do
- * passo, não a cifra.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 interface Consulta {
@@ -61,16 +31,6 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "QA", role: "admin" })),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso() }));
-/**
- * ⚠️ O CLIENT DE SESSÃO NÃO ENTRA, E AQUI ISSO É MEDIDO EM VEZ DE COMENTADO.
- *
- * A única policy de escrita de `organizations` é `orgs_write_platform_admin`:
- * um UPDATE pelo client do usuário casa ZERO linhas para o admin do próprio
- * tenant e o PostgREST devolve SUCESSO — o passo diria "gravado" sem nada
- * gravado. Um dublê que simplesmente não fosse usado não guardaria nada; este
- * LANÇA, então trocar a implementação para o client de sessão deixa o teste
- * vermelho no lugar de deixá-lo verde por vacuidade.
- */
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () => {
     throw new Error(
@@ -137,9 +97,6 @@ function montarBanco(mundo: Mundo = {}) {
     if (c.table === "ai_models") {
       const provider = String(c.filtros.provider ?? "");
       const modelId = modelos[provider];
-      // Consciente do filtro, de propósito: um dublê que devolvesse o MESMO
-      // modelo para qualquer provedor faria um par emprestado pela metade
-      // passar verde — que é o defeito que este arquivo existe para pegar.
       return {
         data: modelId
           ? [
@@ -194,20 +151,12 @@ beforeEach(() => {
 
 describe("onboarding: a IA escolhida no passo da chave vale para a empresa inteira", () => {
   it("#1007: colar a chave da OpenAI grava o PAR — provedor e o modelo do catálogo DELE", async () => {
-    // O defeito de origem: a escolha ficava só na credencial, e a empresa
-    // continuava com o `anthropic` semeado pelo gatilho do banco. Todo ponto de
-    // IA sem escolha própria seguia o padrão da empresa — inclusive a prova de
-    // crédito da tela, que procurava chave da Anthropic sobre uma chave da
-    // OpenAI que funcionava.
     montarBanco({ modelosPorProvedor: { anthropic: "claude-sonnet-5", openai: "gpt-5-mini" } });
 
     const r = await salvarChaveDaIa(formulario());
 
     expect(r.ok).toBe(true);
     expect(escritas).toHaveLength(1);
-    // ⚠️ O PAR, não só o provedor. `{ provider: "openai" }` sozinho deixaria o
-    // `default_model` da Anthropic no lugar — um id que o endpoint da OpenAI não
-    // conhece, e o atendente responderia texto plausível sem criar negócio.
     expect(escritas[0]!.settings.llm).toEqual({
       provider: "openai",
       default_model: "gpt-5-mini",
@@ -216,9 +165,6 @@ describe("onboarding: a IA escolhida no passo da chave vale para a empresa intei
   });
 
   it("o modelo sai do catálogo do provedor escolhido, não do que já estava no settings", async () => {
-    // O gatilho `fn_seed_org_llm_defaults` semeia o curado da Anthropic. Quem
-    // "aproveitasse" esse `default_model` mandaria `claude-sonnet-5` ao endpoint
-    // da OpenAI — o par emprestado pela metade que o corpo do PR já descrevia.
     montarBanco({
       settings: { llm: { provider: "anthropic", default_model: "claude-sonnet-5" } },
       modelosPorProvedor: { anthropic: "claude-sonnet-5", openai: "gpt-5-mini" },
@@ -232,11 +178,6 @@ describe("onboarding: a IA escolhida no passo da chave vale para a empresa intei
   });
 
   it("não sobrescreve o resto do settings nem o resto do llm — é MERGE nos dois níveis", async () => {
-    // `settings` é jsonb compartilhado: marca, política de MFA e o estado do
-    // wizard moram no mesmo objeto, e `params`/`enabled_models` dentro de `llm`
-    // são lidos pelo turno (`lib/agent-engine/edge/llm/credentials.ts`). Um
-    // update ingênuo apaga tudo isso em silêncio, e o sintoma aparece dias
-    // depois, longe daqui.
     montarBanco({
       settings: {
         branding: { accent_hex: "#112233" },
@@ -267,10 +208,6 @@ describe("onboarding: a IA escolhida no passo da chave vale para a empresa intei
   });
 
   it("grava na organização da SESSÃO: o `organization_id` do corpo é ignorado", async () => {
-    // O client é o admin (service role) e passa por cima da RLS: o `.eq("id", …)`
-    // é a ÚNICA cerca entre "mudei a IA da minha empresa" e "mudei a de toda
-    // instalação". O id vem de `requireOnboardingCtx` (cookie de sessão), nunca
-    // do formulário — que é justamente por onde ele chegaria de outra empresa.
     montarBanco({ modelosPorProvedor: { anthropic: "claude-sonnet-5", openai: "gpt-5-mini" } });
 
     await salvarChaveDaIa(formulario({ organization_id: OUTRA_ORG, org_id: OUTRA_ORG }));
@@ -280,11 +217,6 @@ describe("onboarding: a IA escolhida no passo da chave vale para a empresa intei
   });
 
   it("catálogo do provedor escolhido VAZIO: não troca o provedor pela metade — e a tela diz por quê", async () => {
-    // O estado de uma instalação nova: a OpenRouter chega com ZERO linhas até o
-    // cron do catálogo rodar. Gravar `provider: "openrouter"` sem modelo (ou
-    // inventar um id) entregaria o pior desfecho do produto. A chave fica salva
-    // — o passo não vira erro por causa do padrão da empresa — e a pessoa
-    // recebe o motivo, em vez de achar que a IA da empresa mudou.
     montarBanco({ modelosPorProvedor: { anthropic: "claude-sonnet-5" } });
 
     const r = await salvarChaveDaIa(formulario({ provider: "openrouter" }));
@@ -299,9 +231,6 @@ describe("onboarding: a IA escolhida no passo da chave vale para a empresa intei
   });
 
   it("falha nossa ao gravar: a chave segue salva e a tela recebe o aviso, não o silêncio", async () => {
-    // Zero linhas no PostgREST volta como SUCESSO. Sem a conferência, o passo
-    // diria "gravado" para uma escrita que não aconteceu — a falha-em-verde que
-    // este repo trata como o pior defeito.
     montarBanco({
       modelosPorProvedor: { anthropic: "claude-sonnet-5", openai: "gpt-5-mini" },
       escritaCasaZeroLinhas: true,
@@ -315,9 +244,6 @@ describe("onboarding: a IA escolhida no passo da chave vale para a empresa intei
   });
 
   it("a chave do Jev NÃO vira a IA da empresa: ele decide, não conversa", async () => {
-    // O passo responde "qual IA vai atender seus clientes" e grava o padrão da
-    // empresa inteira. O Jev tem chave, mas não escreve: aceito aqui, todo
-    // ponto sem escolha própria passaria a pedir texto a quem só devolve nota.
     montarBanco();
 
     const r = await salvarChaveDaIa(formulario({ provider: "typesafe", api_key: "apikey_de_teste_1234567" }));

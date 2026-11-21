@@ -1,41 +1,7 @@
-/**
- * ANONIMIZAR UM CONTATO APAGA O QUE A EQUIPE PERGUNTOU À IA SOBRE ELE — 0281.
- *
- * ## Prova de COMPORTAMENTO, não de símbolo
- *
- * `lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` passa a cobrar esta tabela
- * sozinho (ela tem FK para `contacts` e coluna `body`), e
- * `cascata-lgpd-nao-encolhe.test.ts` guarda o NOME dela na lista da cascata. Os
- * dois medem que o passo EXISTE. Nenhum mede que ele FUNCIONA — um `update`
- * com o predicado errado casa zero linhas, a função devolve sucesso, a contagem
- * por tabela fecha em zero e o SLA de D+15 é marcado como cumprido com o texto
- * legível. É o modo de falha que o épico inteiro existe para fechar, e ele é
- * mudo dos dois lados.
- *
- * Aqui a cascata REAL roda contra uma semente REAL, e o que se mede é o depois.
- *
- * ## Por que a idempotência tem caso próprio
- *
- * `app/api/v1/cron/data-retention` roda `varrerRedacoesIncompletas` TODO DIA, e
- * ela chama esta mesma função de novo para contato já anonimizado. Se o passo
- * não filtrasse `redacted_at is null`, o carimbo de QUANDO o texto foi apagado
- * seria reescrito a cada rodada — e a resposta a "quando cumprimos o pedido
- * dele?" passaria a ser "hoje", para sempre, em qualquer auditoria.
- *
- * ## Por que existe um VIZINHO na semente
- *
- * Um passo com o predicado largo demais (sem `contact_id`, ou sem
- * `organization_id`) apagaria a deliberação sobre OUTRAS pessoas e ficaria verde
- * em todos os casos de "o texto do titular sumiu". O vizinho é o que distingue
- * "apagou o certo" de "apagou".
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-// Namespace próprio, distinto do de `conversa-do-caso-visibilidade.test.ts`:
-// aquele arquivo AFIRMA que a linha dele é legível, e este anonimiza a sua.
-// Compartilhar contato faria um derrubar o outro conforme a ordem da suíte.
 const ORG = "02810001-0000-4000-8000-000000000001";
 const SESSAO = "02810001-2222-4000-8000-000000000001";
 const ALVO = "02810001-3333-4000-8000-000000000001";
@@ -103,9 +69,6 @@ beforeAll(() => {
                           where organization_id = '${ORG}' and turn_id = '${TURNO_ALVO}');
   `);
 
-  // GUARDA DE BANCO SUJO. Numa segunda rodada contra o MESMO container, o
-  // retrato "antes" já sai anonimizado e todo caso de "o texto estava legível"
-  // falharia com uma mensagem que não fala de defeito nenhum.
   const jaAnonimo = valor(`select is_anonymized from public.contacts where id = '${ALVO}';`);
   if (jaAnonimo !== "f") {
     throw new Error(
@@ -123,9 +86,6 @@ beforeAll(() => {
     vizinho: campo(TURNO_VIZINHO, "body"),
   };
 
-  // A FUNÇÃO REAL, não um `update is_anonymized` à mão: o atalho seria barrado
-  // pela constraint `contacts_anonymized_locked` e, pior, provaria um caminho
-  // que a produção nunca percorre.
   retorno = valor(
     `select public.fn_lgpd_cascade_redact_contact('${ORG}', '${ALVO}', gen_random_uuid());`,
   );
@@ -142,9 +102,6 @@ describe("0281 — a cascata de LGPD alcança a conversa do caso", () => {
   });
 
   it("a cascata CONTOU a tabela no `counts` que vai para a auditoria", () => {
-    // Passo que não existe não aparece no `counts`: a chave ausente é a prova
-    // de que o passo sumiu, e esse jsonb é o que entra no metadata de
-    // `lgpd.redact_executed` — a linha que responde ao titular.
     const contagens = JSON.parse(retorno) as {
       already_anonymized: boolean;
       counts: Record<string, number>;
@@ -184,9 +141,6 @@ describe("0281 — a cascata de LGPD alcança a conversa do caso", () => {
   });
 
   it("rodar de novo é NO-OP: o carimbo não se mexe", () => {
-    // O cron diário chama a função outra vez para contato já anonimizado. Sem o
-    // `redacted_at is null` no `where`, a resposta a "quando cumprimos o pedido
-    // dele?" passaria a ser "hoje", todo dia, em qualquer auditoria.
     sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${ALVO}', gen_random_uuid());`);
     expect(campo(TURNO_ALVO, "redacted_at")).toBe(carimboDaPrimeiraRodada);
   });

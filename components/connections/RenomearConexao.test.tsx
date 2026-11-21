@@ -13,10 +13,6 @@ beforeEach(() => {
 });
 
 describe("RenomearConexao", () => {
-  // #2892: depois de digitar outro nome e clicar Cancelar, o diálogo reabria
-  // com o texto DESCARTADO (o `name` só era reposto quando `currentName`
-  // mudava). Digitou 95 "X", cancelou, reabriu: o campo veio com 80 "X" — o
-  // limite do maxLength — em vez do nome atual.
   it("depois de digitar e cancelar, reabrir mostra o nome atual, não o texto descartado", () => {
     render(
       <RenomearConexao channelId="c1" currentName="Support" onSaved={() => {}} />,
@@ -26,9 +22,6 @@ describe("RenomearConexao", () => {
     const campo = screen.getByLabelText("Internal name");
     expect(campo).toHaveValue("Support");
 
-    // O navegador corta no maxLength={80} — foi com esses 80 "X" que o
-    // mantenedor viu o diálogo reabrir. O jsdom não aplica maxLength no
-    // fireEvent.change, então o teste aplica o mesmo corte que a tela aplica.
     const digitado = "X".repeat(95).slice(0, 80);
     fireEvent.change(campo, { target: { value: digitado } });
     expect(campo).toHaveValue(digitado);

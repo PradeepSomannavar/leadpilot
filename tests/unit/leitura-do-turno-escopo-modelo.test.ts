@@ -1,18 +1,3 @@
-/**
- * O PREENCHIMENTO DE RESPOSTA PRONTA DURANTE UM TURNO — o texto montado é do
- * contato desta conversa, e de mais ninguém.
- *
- * `crm_render_message_template` lê o contato e o negócio para trocar as
- * marcações (`{{nome}}`, `{{contact.phone_number}}`, `{{lead.title}}`). Com o
- * contato do turno na mão (`ctx.contatoDoTurno`, contexto de confiança), o que
- * vale:
- *
- * - `contact_id` de outro contato → `fora_da_conversa`;
- * - `lead_id` cujo `crm_leads.contact_id` não é o do turno → a MESMA recusa,
- *   inclusive para negócio inexistente (resposta idêntica, sem distinguir);
- * - nada informado → o contato do turno;
- * - fora do turno (integrador, pessoa) → como antes.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));

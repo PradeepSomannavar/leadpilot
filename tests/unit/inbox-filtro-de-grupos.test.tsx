@@ -1,13 +1,3 @@
-/**
- * #2103 — o clique em "Grupos" manda `is_group=true`, e o VAZIO explica o que falta.
- *
- * Primeiro elo medido: a tela monta a URL da listagem com `is_group=true`.
- * Segundo: com a lista vazia, o operador só ouve "Nenhuma conversa com esses
- * filtros" — sem dizer que um grupo precisa estar LIGADO em Conexões › Grupos
- * antes de haver qualquer conversa de grupo para listar (spec: "Só entram os
- * grupos escolhidos. O padrão é desligado"). O segundo caso é o vermelho do
- * #2103: some quando o aviso entrar.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";

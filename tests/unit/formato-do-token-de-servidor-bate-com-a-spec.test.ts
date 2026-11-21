@@ -1,28 +1,3 @@
-/**
- * O FORMATO DO TOKEN DE SERVIDOR É UM SÓ — código, emissão e spec dizendo a mesma coisa.
- *
- * A Spec 01 e a Spec 11 declaravam `tok_` (com ambiente dentro do prefixo) e o
- * código exigia `dsk_`: dois enunciados do formato para uma credencial só, e a
- * spec é o que alguém abre para IMPLEMENTAR a emissão — quem seguisse o
- * documento criaria um token que `lib/mcp/auth.ts` recusa (issue #1129).
- *
- * Este teste prende as três pontas juntas:
- *
- *   1. a VALIDAÇÃO só aceita o prefixo implementado (`dsk_`) e recusa o outro
- *      como `malformed`, antes de tocar o banco;
- *   2. a EMISSÃO monta `dsk_<8 hex>_<segredo base64url>`, cujos 12 primeiros
- *      caracteres são o `prefix` que a UI mostra;
- *   3. as SPECS declaram `dsk_` e já não declaram `tok_` — é a cerca que
- *      impede que a divergência volte pelo outro lado.
- *
- * O prefixo não carrega ambiente (`tok_live_...`): o esquema nunca chegou ao
- * código e o produto não tem ambiente por token — a separação é por
- * organização, e o estado vive em `revoked_at`/`expires_at`. O motivo está
- * escrito na própria Spec 01 (§2.4), como a issue pede.
- *
- * Comando:
- *     npx vitest run tests/unit/formato-do-token-de-servidor-bate-com-a-spec.test.ts
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

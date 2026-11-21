@@ -1,19 +1,4 @@
 // @vitest-environment node
-/**
- * O TESTAR LÊ A BASE EM LEITURA DIRETA COMO A PRODUÇÃO LÊ (#4572).
- *
- * No modo `leitura_direta` (#4133) o agente lê o material inteiro pelo id com
- * `ler_documento`. A política da prévia só deixava passar inteiras as leituras
- * da lista `nativeRead`, e essa ferramenta não estava lá nem no catálogo: caía
- * no fim e voltava `unknown_preview_tool`. O Testar dizia "preciso verificar"
- * sobre o que o WhatsApp real lia e respondia, e quem afinava o agente pela
- * prévia media outro sistema.
- *
- * O que se prende: nos dois tipos de prévia, a chamada chega na leitura
- * ORIGINAL com os mesmos argumentos, o retorno dela volta ao modelo, e nenhum
- * impedimento aparece. O controle é uma escrita (`save_lead_note`), que segue
- * virando proposta sem executar: liberar a leitura não abriu a porta da escrita.
- */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 

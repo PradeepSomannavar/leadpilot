@@ -1,43 +1,3 @@
-/**
- * A TELA QUE NÃO MOSTROU NÃO PODE APAGAR O WHATSAPP DA EQUIPE (#3935).
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- *
- * `config_aviso_de_caso` tem uma linha por organização, e o `PUT` da tela
- * reescreve os números da equipe na MESMA transação. Quando não existia
- * configuração salva, o rascunho da tela voltava com o mapa de números vazio
- * (`AvisoNoWhatsApp.tsx`, ramo `!estado.config`), os campos apareciam em branco
- * e o corpo mandava a lista COMPLETA da equipe com `whatsapp: null` para todo
- * mundo. A função lia `v_item ->> 'whatsapp'`, que devolve SQL NULL tanto para
- * "a chave não existe" quanto para "a chave vale null", e gravava
- * `whatsapp_e164 = null` nos dois casos.
- *
- * Sequência da issue, sem nada de laboratório: configurar o aviso, remover a
- * configuração (`DELETE`), abrir a tela de novo e salvar. Quem tinha cadastrado
- * o próprio WhatsApp precisava cadastrar outra vez, e ninguém era avisado.
- *
- * ─── A régua que este arquivo fixa ─────────────────────────────────────────
- *
- * · chave `whatsapp` AUSENTE no elemento = a tela não falou deste membro →
- *   NÃO MEXE. É o que torna o salvamento seguro quando a tela não exibiu a
- *   pessoa (leitura da equipe que falhou, rascunho antigo, lista parcial);
- * · `whatsapp: null` = AFIRMAÇÃO de vazio → APAGA. O gesto de limpar o número
- *   que a pessoa viu continua funcionando — a correção não pode transformar
- *   "não dá para limpar" em regra;
- * · `p_responsaveis` nulo (o corpo nem trouxe a equipe) → não mexe;
- * · lista VAZIA → não mexe. De propósito NÃO é "apaga todos": a leitura da
- *   equipe é falha ABERTA em `lib/escalacao/tela-do-aviso.ts` (quando o
- *   `select` erra, a tela recebe a equipe vazia e `equipe_indisponivel`), e
- *   uma lista vazia que apagasse transformaria um erro de leitura em perda
- *   de dado da equipe inteira.
- *
- * ─── Sabotagem ─────────────────────────────────────────────────────────────
- *
- * · trocar `if not (v_item ? 'whatsapp')` por um `coalesce` no valor → o
- *   primeiro caso cai (chave ausente volta a apagar);
- * · aceitar `p_responsaveis = '[]'` como "apaga todos" → o quarto caso cai;
- * · só gravar quando o número não é nulo → o caso do número novo cai.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
@@ -59,11 +19,6 @@ function comoAdmin(): string {
     select set_config('request.jwt.claims', '{"sub":"${ADMIN}"}', false);`;
 }
 
-/**
- * A chamada da tela, com os dez parâmetros. `responsaveis` entra como texto
- * jsonb, e um `string` cru é aceito para os casos que precisam de `null` ou de
- * uma lista vazia explícita.
- */
 function define(responsaveis: string): string {
   return sql(
     `${comoAdmin()}
@@ -126,9 +81,6 @@ describe("3935 — o WhatsApp da equipe sobrevive ao salvamento que não o mostr
     // 2. a pessoa REMOVE a configuração (o `DELETE` da tela #3338);
     sql(`delete from public.config_aviso_de_caso where organization_id = '${ORG}';`);
 
-    // 3. abre a tela de novo e salva SEM os números (rascunho que não carregou
-    //    a equipe não manda a chave `whatsapp`). Antes desta entrega o corpo
-    //    mandava `null` para todos e o número virava nulo aqui.
     define(`'[{"user_id":"${ATENDENTE}"}]'::jsonb`);
 
     expect(

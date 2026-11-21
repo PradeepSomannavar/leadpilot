@@ -15,10 +15,6 @@ describe("eco local do pulso", () => {
   beforeEach(() => limparEcosLocais());
 
   it("suprime TODAS as escritas da mesma ação, não só a primeira", () => {
-    // O defeito do 12.c: arrastar um card produz duas escritas na linha —
-    // `stage_id` na rota, e `last_activity_at` quando a atividade
-    // `stage_changed` entra, três consultas depois. A versão que consumia a
-    // marca gastava-a na primeira, e a aba que agiu pulsava na segunda.
     marcarEcoLocal(LEAD, T0);
     expect(ehEcoLocal(LEAD, T0 + 60)).toBe(true);
     expect(ehEcoLocal(LEAD, T0 + 172)).toBe(true);
@@ -73,9 +69,6 @@ describe("ações sobrepostas no mesmo lead", () => {
   beforeEach(() => limparEcosLocais());
 
   it("o onSettled da primeira NÃO libera a marca com a segunda em voo", () => {
-    // Reposicionar o mesmo card duas vezes seguidas. Sem contador, a marca
-    // seria liberada aqui e os eventos da segunda ação pulsariam na própria
-    // aba — o mesmo defeito do 12.c, só que intermitente e por timing.
     marcarEcoLocal(LEAD, T0); // arrasto A
     marcarEcoLocal(LEAD, T0 + 300); // arrasto B, com A ainda em voo
     liberarEcoLocal(LEAD, T0 + 800); // A assenta; B continua
@@ -90,9 +83,6 @@ describe("ações sobrepostas no mesmo lead", () => {
   });
 
   it("a linha do tempo comum (B assenta logo após A) já funcionaria sem contador", () => {
-    // Documenta ONDE a sobrescrita basta sozinha: `marcarEcoLocal` zera
-    // `assentada`, o que REABRE a janela. Este caso passa nos dois desenhos —
-    // é o teste ao lado (B demorando) que separa um do outro.
     marcarEcoLocal(LEAD, T0);
     marcarEcoLocal(LEAD, T0 + 200);
     liberarEcoLocal(LEAD, T0 + 300);
@@ -101,9 +91,6 @@ describe("ações sobrepostas no mesmo lead", () => {
   });
 
   it("A assenta e B PENDURA: a marca vale pelo fallback de B, não pela folga de A", () => {
-    // Caso residual sem o contador: `assentada` seria carimbada por A e a marca
-    // venceria em A+1s, com B ainda em voo. Com contador, `emVoo > 0` mantém o
-    // fallback da ação mais recente.
     marcarEcoLocal(LEAD, T0);
     marcarEcoLocal(LEAD, T0 + 200);
     liberarEcoLocal(LEAD, T0 + 300); // A assenta; B nunca assenta

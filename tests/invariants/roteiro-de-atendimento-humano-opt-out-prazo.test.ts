@@ -2,21 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * O ROTEIRO DE ATENDIMENTO ENCERRA COM HUMANO, NO OPT-OUT E NO PRAZO
- * (migration 0397 — PR 2 do port do #1130, achados 9 e 5 da prova prática).
- *
- *   1. `force_human` virando true (qualquer escritor: passagem do motor,
- *      ferramenta de handoff, orquestrador, teto de orçamento) encerra o
- *      roteiro vivo do contato, com evento `roteiro_cancelado` (humano_assumiu).
- *   2. `is_blocked` virando true (opt-out) idem (opt_out).
- *   3. A pausa CURTA por resposta manual pelo celular (`bot_silenced_until` com
- *      prazo) NÃO encerra — o roteiro volta com a IA.
- *   4. `fn_encerrar_roteiros_vencidos` encerra o 'coletando' sem mensagem lida
- *      além do prazo do grafo (padrão 72 h), com evento `roteiro_expirado`; não
- *      toca o que está dentro do prazo; e ninguém de fora do service_role a chama.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;

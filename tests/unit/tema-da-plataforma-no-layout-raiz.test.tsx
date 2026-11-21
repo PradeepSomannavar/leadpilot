@@ -13,27 +13,6 @@ vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
 
 import { EstiloDoTemaDaPlataforma } from "@/app/tema-da-plataforma";
 
-/**
- * O `<style>` DO TEMA DA PLATAFORMA NO LAYOUT RAIZ (#3790).
- *
- * ── Por que este teste existe ──────────────────────────────────────────────
- *
- * O defeito da issue não é o construtor de CSS (esse já existia, com teste):
- * é que o bloco NUNCA chegava ao `<html>` fora do `/app`. Então o que se mede
- * aqui é a PRESENÇA e a AUSÊNCIA do nó que fica no `<head>` de toda tela —
- * `/admin` inclusive, que é a tela do relato.
- *
- *   - com tema escolhido ⇒ existe `<style id="tema-da-plataforma">` dentro do
- *     `<html>`, e o texto traz o escopo da instalação (`:root:root`);
- *   - sem escolha ⇒ NENHUM nó, nenhum byte. É o caso comum, e é a promessa da
- *     issue: "nada muda para quem não usa".
- *   - `?sem_css=1` ⇒ a leitura é chamada com a folha desligada.
- *
- * O que este arquivo NÃO prova: que o Next emite o nó em produção — isso só o
- * e2e/`next build` prova. Aqui o que se prova é a decisão do componente: com
- * CSS, emite dentro do documento; sem, não emite nada.
- */
-
 const CSS_DO_TEMA = `:root:root {
   --color-bg: #f6f6f4;
 }

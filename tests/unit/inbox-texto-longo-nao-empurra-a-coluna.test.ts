@@ -1,33 +1,3 @@
-/**
- * TEXTO LONGO SEM QUEBRA NÃO PODE EMPURRAR A COLUNA DO INBOX.
- *
- * O #1802 relata scroll horizontal (`Shift + Scroll`) no inbox. A primeira
- * leva do conserto (`f7b1ef4`, v1.46.0) protegeu a coluna DA CONVERSA e a
- * bolha; a segunda (`8e6220a`) trocou `break-words` por `wrap-anywhere`
- * porque o Tailwind 4.3.3 gera as duas regras com a mesma especificidade e a
- * quebra forçada ficava sem efeito.
- *
- * Este teste prende as DUAS camadas que aquele par de commits deixou de fora.
- * O mecanismo é o mesmo nos dois casos, e é ele que explica por que a linha da
- * mensagem continuava larga mesmo com `min-w-0`:
- *
- *   1. **CSS**: `overflow-wrap: break-word` quebra a linha na PINTURA mas NÃO
- *      reduz o min-content do elemento; `anywhere` reduz. Num contexto de
- *      grid/flex o min-content é o que define o tamanho mínimo do item — é
- *      por isso que `whitespace-pre-wrap` sem `wrap-anywhere` deixa um fato
- *      de "Memória do contato" com uma URL de 200 caracteres largar a coluna.
- *
- *   2. **GRID**: a coluna do CRM é uma trilha FIXA
- *      (`xl:grid-cols-[272px_1fr_296px]`, 320px no 2xl), e o `<aside>` do
- *      painel tem `overflow-y-auto`: o fato sem quebra abria rolagem
- *      horizontal DENTRO do painel, não na página. O `min-w-0` no wrapper da
- *      coluna é defesa uniforme com a coluna da conversa (`f7b1ef4`), não a
- *      causa do defeito.
- *
- * Régua 3 é a que captura o defeito reportado pelo autor do #1802: ele aponta
- * o container da MENSAGEM, que é o elemento mais largo visivelmente — mas o
- * que o deixa largo é o ancestral, e é o ancestral que este teste vigia.
- */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -114,11 +84,6 @@ describe("inbox — texto longo não empurra a coluna (#1802)", () => {
     // Coluna da conversa — protegida pelo f7b1ef4, é a que o #1802 aponta.
     expect(fonte).toMatch(/h-full min-h-0 min-w-0 flex-col md:flex/);
 
-    // Coluna do CRM, trilha fixa do grid: min-w-0 como defesa uniforme com a
-    // coluna da conversa (o transbordo do fato ficava dentro do painel).
-    // O wrapper da coluna é o único <div> com `xl:block` no arquivo: é ele que
-    // o grid conta como item da terceira track. (O outro render do painel é o
-    // Sheet do celular, que não participa do grid.)
     const coluna = fonte.split("\n").find((l) => l.includes("xl:block"));
     expect(coluna, "não achei a coluna do CRM no layout").toBeDefined();
     expect(coluna, "a coluna do CRM (a última do grid) precisa de min-w-0").toContain("min-w-0");

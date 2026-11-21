@@ -1,15 +1,3 @@
-/**
- * AS REGRAS DO AGRUPAMENTO (#3245) — a régua pura, sem DOM.
- *
- * `secoesDeRespostas` decide DUAS coisas que a tela e o Inbox não podem decidir
- * cada um do seu jeito: (1) se há agrupamento (sem grupo, `null` = lista plana
- * de hoje) e (2) em que ordem as seções aparecem. `filtrarRespostas` decide a
- * terceira: a busca do atendente ATRAVESSA os grupos.
- *
- * Os casos de borda são os que a tela não tem como provar sozinha: grupo que a
- * lista não conhece (vínculo velho), empate de `ordem` (dois grupos criados no
- * mesmo instante) e busca vazia (o menu abre mostrando tudo, como antes).
- */
 import { describe, expect, it } from "vitest";
 
 import { filtrarRespostas } from "@/components/inbox/composer/TemplateMenu";
@@ -129,30 +117,6 @@ describe("#3245 — a busca do atendente ATRAVESSA os grupos", () => {
   });
 });
 
-/**
- * A BUSCA DAS RESPOSTAS RÁPIDAS IGNORA ACENTO (#4070) — nos três campos, nos
- * dois sentidos.
- *
- * ─── O defeito, medido na tela ──────────────────────────────────────────────
- *
- * Quem digitava `/orcamento` não achava a resposta "Orçamento": o filtro fazia
- * `title.toLowerCase().includes(q)`, e `'orçamento'.includes('orcamento')` é
- * falso — acento é OUTRA letra para `includes`, e `toLowerCase` só resolve
- * caixa. O atendente digitando rápido concluía que a resposta não existia.
- *
- * ─── O que este bloco prende, além dos dois sentidos ────────────────────────
- *
- * - o ATALHO (`shortcut`, o `/preco` de sempre) e o NOME DO GRUPO também são
- *   comparados sem acento, porque é por eles que boa parte das pessoas busca;
- * - o TÍTULO EXIBIDO continua o do cadastro, com acento — a correção é na
- *   comparação, nunca no texto que a tela mostra;
- * - consulta vazia devolve a lista inteira na ordem, termo que não casa devolve
- *   vazio, e o filtro não reordena nem fatia.
- *
- * A regra é a do repo — `termoSemAcento` (`lib/inbox/termo-de-busca.ts`), a
- * mesma dos outros dois pontos da família (#4071 e #4072) e a que o banco
- * espelha em `f_unaccent` — e não um `normalize("NFD")` novo neste arquivo.
- */
 describe("#4070 — a busca das respostas rápidas ignora acento", () => {
   const COM_ACENTO = [
     // a1 tem o ACENTO só no TÍTULO (sem atalho): é o caso que a issue relata.
@@ -171,9 +135,6 @@ describe("#4070 — a busca das respostas rápidas ignora acento", () => {
   it("⭐ '/orcamento' acha a resposta 'Orçamento' — e o título exibido mantém o acento", () => {
     const achados = filtrarRespostas(COM_ACENTO, "orcamento", GRUPOS_ACENTO);
 
-    // No RED, só a2 (título sem acento) aparecia: o título "Orçamento" da a1
-    // não casa com `orcamento` por `includes`. Aqui o que importa é que a1 está
-    // lá — e que o texto que a tela mostra continua sendo o do cadastro.
     expect(achados.map((r) => r.id)).toContain("a1");
     expect(achados.find((r) => r.id === "a1")!.title).toBe("Orçamento");
   });

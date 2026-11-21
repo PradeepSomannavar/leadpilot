@@ -1,28 +1,3 @@
-/**
- * A FRASE DO AVISO DE PASSAGEM TEM CAMPO NA TELA (#3725, ponto 5 do CR do #3816).
- *
- * ─── O defeito que este arquivo guarda ─────────────────────────────────────
- *
- * O runtime já lia `ai_agents.config.aviso_de_handoff` (#3725), mas nada
- * escrevia: o `agentConfigPatchSchema` DESCARTAVA a chave no PATCH e não havia
- * campo no editor. A configuração só existia para quem editasse o jsonb no
- * banco — e "schema sem tela" é promessa que ninguém configura.
- *
- * ─── O que cada caso cobra ─────────────────────────────────────────────────
- *
- *  1. o campo mostra a frase que já está gravada (quem abre a tela vê o que o
- *     cliente lê hoje, não um vazio que sugere padrão);
- *  2. salvar manda a chave certa no `config` do PATCH — o MESMO caminho dos
- *     outros cartões do editor (`apiClient.patch('/api/v1/ai/agents/:id')`);
- *  3. esvaziar o campo GRAVA `null`, que é como se volta ao padrão do produto —
- *     mandar `""` faria a leitura recusar e a frase antiga continuar valendo;
- *  4. frase acima do teto do aviso não é enviada (a tela avisa em vez de deixar
- *     o servidor recusar depois do "salvo com sucesso");
- *  5. o cartão está MONTADO no `AgentForm` — um componente perfeito que ninguém
- *     renderiza é o mesmo defeito de novo.
- *
- * `t` devolve a chave: o texto lido aqui é o português que a tela mostra.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

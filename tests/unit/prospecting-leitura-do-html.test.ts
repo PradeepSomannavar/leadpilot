@@ -1,12 +1,3 @@
-/**
- * A leitura do HTML do site da prospecção tem custo proporcional ao tamanho da
- * página, e devolve o MESMO que a leitura anterior.
- *
- * `antigo` abaixo é a cópia literal das expressões que `lib/prospecting/leitura-do-html.ts`
- * substituiu. Elas só rodam aqui sobre entrada pequena (sorteada) ou páginas
- * normais — nunca sobre as páginas grandes do bloco de tempo, onde levavam de
- * segundos a minutos (medição no commit).
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -111,7 +102,6 @@ function montarChecklistAntigo(html: string): RaioXDoSite {
     falta: presente.filter(([, ok]) => !ok).map(([nome]) => nome),
   };
 }
-// ─────────────────────────────────────────────────────────────────────────────
 
 const AGORA = "2026-10-10T12:00:00.000Z";
 const LIBERADO: VerificadorDeHost = async () => {};

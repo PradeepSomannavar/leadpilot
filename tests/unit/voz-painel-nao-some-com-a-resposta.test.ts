@@ -1,11 +1,3 @@
-/**
- * A RESPOSTA DO "CHAMAR" NÃO PODE ESCONDER O PAINEL DE QUEM DISCOU.
- *
- * A ponte grava a ligação ~200 ms antes de `POST /voice/calls` responder, e o
- * Realtime entrega essa linha — com `owner_user_id` — primeiro. O hook trocava
- * a linha inteira pela resposta; enquanto a resposta não trazia o dono, o
- * painel decidia "não é minha" e sumia, com o botão de desligar junto.
- */
 import { describe, expect, it } from "vitest";
 
 import { mesclarRespostaDaChamada, type VoiceCallRow } from "@/hooks/voice/useVoiceCallSession";

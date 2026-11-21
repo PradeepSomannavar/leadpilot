@@ -2,11 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { origemDoContato } from "@/lib/leads/origem-do-contato";
 
-/**
- * A regra que este arquivo guarda é de PRECEDÊNCIA, não de leitura: os dois
- * caminhos de entrada gravam a mesma coisa com nomes diferentes no mesmo jsonb,
- * e uma tela que lesse só um dos dois mostraria metade dos contatos vazia.
- */
 describe("os quatro níveis da origem", () => {
   it("lê o caminho do site, que grava UTM crua", () => {
     const r = origemDoContato(
@@ -87,9 +82,6 @@ describe("o posicionamento que não existe no clique-para-WhatsApp", () => {
   });
 
   it("origem de SITE sem posicionamento não é o mesmo caso", () => {
-    // Ali o dado existe na origem — quem montou o link é que não usou a macro.
-    // Dizer "a plataforma não fornece" seria mentira, e mandaria o operador
-    // parar de procurar onde ele deveria procurar.
     const r = origemDoContato({ ad_platform: "site", utm_campaign: "promo" }, "whatsapp");
     expect(r.semPosicionamentoDeAnuncio).toBe(false);
   });

@@ -1,8 +1,3 @@
-/**
- * /admin/cobranca da PR 3a (spec da cobrança §7a, §9): a Visão geral ensina o
- * próximo passo, a Conexão testa a chave e pede confirmação para publicar, e a
- * Régua mostra a linha do tempo que a empresa vai viver.
- */
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

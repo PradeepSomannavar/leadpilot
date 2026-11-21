@@ -5,15 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useUpdateContact } from "@/hooks/contacts/useUpdateContact";
 
-/**
- * A sugestão de tags do contato (#852, item 1) lê `["contact-tag-vocabulary"]`
- * com `staleTime` de 5 minutos. Gravar uma tag MUDA esse vocabulário — é a
- * escrita que o alimenta —, então quem grava precisa mandar relê-lo. Sem isto,
- * a tag criada digitando só virava sugestão para os outros contatos até cinco
- * minutos depois, e o chip recém-aplicado sumia da tela pelo filtro local do
- * componente, não porque a lista tivesse sido relida.
- */
-
 const patch = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ apiClient: { patch } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));

@@ -2,28 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * O ROTEIRO DE ATENDIMENTO NO BANCO (migration 0394, port do #1130 de @vgamkt).
- *
- * O roteiro não tem tabela própria: a execução é `followup_enrollments` com
- * status 'coletando', a trilha é `followup_enrollment_events` (sem o valor) e a
- * resposta mora em `contacts.custom_fields`. Este invariante prova, num
- * Postgres com o `baseline.sql` aplicado, o que a escolha promete:
- *
- *   1. ISOLAMENTO — o admin da empresa B não lê o roteiro, a trilha nem as
- *      respostas da A (e o da A lê: controle positivo); o roteador da B não
- *      aponta roteiro da A (FK composta).
- *   2. VAGA PRÓPRIA — um roteiro 'coletando' por contato, e ele NÃO ocupa a
- *      vaga do follow-up (bloqueio 3 da prova prática: quem parava no meio do
- *      roteiro nunca recebia a retomada).
- *   3. SUPERFÍCIE E STATUS COERENTES — roteiro só como 'coletando'/terminal;
- *      'coletando' só em roteiro (`trg_enrollment_superficie_coerente`).
- *   4. LGPD NOS DOIS CAMINHOS — pela tela (o UPDATE que `fn_lgpd_anonymize_contact`
- *      faz; a RPC exige sessão com MFA, como no invariante da 0391) e pelo
- *      pedido formal (`fn_lgpd_cascade_redact_contact`): as respostas somem, o
- *      roteiro vivo é encerrado, e a trilha não carrega o que foi respondido.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;

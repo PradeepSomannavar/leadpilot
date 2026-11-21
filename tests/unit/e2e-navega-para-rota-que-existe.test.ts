@@ -3,48 +3,11 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * SPEC QUE NAVEGA PARA UMA ROTA INEXISTENTE FALHA COMO SE A TELA ESTIVESSE QUEBRADA.
- *
- * Custo medido (PR #1265, job `e2e-parte (1)`): a spec do canal mudo apontava
- * para `/app/settings/connections` — Conexões não mora sob Configurações, a
- * rota é `/app/connections`. O Playwright pousou no 404 do produto e esperou
- * 60 segundos por um elemento que jamais apareceria; o veredito que chegou ao
- * log foi "element(s) not found", que se lê como defeito da FEATURE. Só o
- * `error-context.md` do artefato contava a verdade ("404 — Página não
- * encontrada"), e chegar nele custou 18 minutos de e2e mais o download do
- * artefato da rodada.
- *
- * Este gate é o mesmo achado em segundos, no `verify`: a URL literal de todo
- * `goto` de `tests/e2e/` tem que resolver para algo que o App Router serve.
- *
- * ── O que ele NÃO promete ───────────────────────────────────────────────────
- * Ele lê caminho ESTÁTICO. Um `${id}` no meio da URL casa com qualquer segmento
- * dinâmico (`[id]`), sem conferir qual — o gate responde "esta forma de URL tem
- * dono", nunca "este id existe". E ele não enxerga redirecionamento: rota que
- * existe só para mandar o usuário embora (`/app/settings/canal-oficial`) passa,
- * porque ela existe mesmo.
- */
-
 const DIR_E2E = "tests/e2e";
 const DIR_APP = "app";
 
-/**
- * O segmento-curinga que substitui cada `${…}` da URL.
- *
- * `*` porque ele não é caractere de segmento de rota nem aparece nas URLs que
- * as specs escrevem: qualquer colisão seria visível, ao contrário de um
- * sentinela invisível como o caractere nulo, que entraria no arquivo como byte nulo e
- * faria o próprio fonte virar binário para o `grep`.
- */
 const CURINGA = "*";
 
-/**
- * Caminhos que uma spec visita DE PROPÓSITO sabendo que não existem — o teste é
- * exatamente sobre o que o produto faz com eles. A lista só encolhe, e cada
- * linha carrega o motivo: sem ele, ela vira o lugar onde se esconde o erro que
- * este arquivo existe para pegar.
- */
 const AUSENCIA_DELIBERADA = new Map<string, string>([
   ["/404", "error-pages.spec.ts: prova a página de não-encontrado do produto."],
   [
@@ -53,13 +16,6 @@ const AUSENCIA_DELIBERADA = new Map<string, string>([
   ],
 ]);
 
-/**
- * Tudo que o App Router SERVE por GET, já sem os grupos `(x)`.
- *
- * `route.ts` entra junto com `page.tsx` porque o browser também navega para
- * handler: `/auth/confirm` é o link do e-mail de recuperação, e ele responde
- * com um redirecionamento. Exigir `page.tsx` reprovaria uma spec correta.
- */
 function rotasServidas(): string[][] {
   const achadas: string[][] = [];
   const andar = (dir: string, segmentos: string[]): void => {
@@ -134,9 +90,6 @@ describe("toda navegação de spec e2e aponta para uma rota que existe", () => {
   const navegacoes = navegacoesDasSpecs();
 
   it("acha as rotas e as navegações — sonda vazia mediria nada", () => {
-    // Variância zero num conjunto que deveria variar é assinatura de sonda
-    // morta: sem este caso, um `readdirSync` apontado para o lugar errado
-    // deixaria o arquivo inteiro verde por não ter o que reprovar.
     expect(rotas.length).toBeGreaterThan(50);
     expect(navegacoes.length).toBeGreaterThan(50);
   });

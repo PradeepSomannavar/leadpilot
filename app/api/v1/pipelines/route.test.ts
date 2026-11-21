@@ -134,11 +134,6 @@ describe("POST /api/v1/pipelines", () => {
     );
   });
 
-  /**
-   * ⭐ A COMPENSAÇÃO. São duas escritas sem transação: se as etapas falharem, o
-   * funil não pode ficar de pé vazio — seria um quadro sem coluna, e o usuário
-   * não teria como saber que aquilo nasceu quebrado.
-   */
   it("etapas falham → o funil recém-criado é APAGADO e a resposta é de erro", async () => {
     authOk();
     const db = makeDb({
@@ -178,19 +173,6 @@ describe("POST /api/v1/pipelines", () => {
   });
 });
 
-/**
- * ⭐ ISOLAMENTO ENTRE ORGANIZAÇÕES NA LISTAGEM DE FUNIS.
- *
- * Achado em QA de tela, não por leitura: o manager da `e2e-test-org`, com ela
- * ativa, abriu a lista e recebeu como PRIMEIRO item um funil da segunda
- * organização de que ele também é membro. A RLS autoriza as duas (ele é membro
- * das duas); quem devia recortar para a org ATIVA era a rota, e o
- * `ctx.organization_id` chegava ao handler sem ser usado.
- *
- * O caso só existe para quem tem mais de uma organização — por isso passou: os
- * testes anteriores usavam um usuário de uma org só, e a RLS mascarava a falta
- * do filtro. É o cenário do produto multi-tenant, não um canto.
- */
 describe("GET /api/v1/pipelines — org ativa", () => {
   it("não devolve funil de OUTRA organização do mesmo usuário", async () => {
     authOk();

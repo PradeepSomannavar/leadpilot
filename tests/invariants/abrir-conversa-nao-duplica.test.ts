@@ -2,35 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * #3483 — "Salvar e iniciar conversa" NÃO pode abrir uma segunda conversa.
- *
- * ═══ O que se mede aqui, e por que com Postgres de verdade ═══
- *
- * O botão do cadastro de contato e de negócio abre a conversa pela porta única
- * do Inbox (`openSharedContactConversation` → `fn_service_begin`). Quem clica
- * duas vezes — o gesto natural de quem está ansioso pelo cadastro novo — ou
- * volta ao mesmo contato dias depois não pode ganhar duas threads: a conversa
- * É o thread com aquele contato naquele número, e duas linhas abertas seriam
- * dois atendimentos para a mesma pessoa.
- *
- * O dublê de `lib/messaging/open-shared-contact-conversation.test.ts` prova que
- * a função delega UMA vez, com a mesma chave, e não insere nada por conta
- * própria. O que ele não pode provar é o desfecho no banco: que essa chave
- * devolve a mesma linha em vez de estourar o índice único ou criar outra. Essa
- * é a pergunta deste arquivo.
- *
- * ═══ Os dois lados ═══
- *
- * - o caso ⭐: duas aberturas no mesmo contato e canal → um id, uma linha;
- * - o controle: contato fechado reabre em vez de duplicar (é o que impede o
- *   23505 de matar o envio automatizado para sempre — o índice é único por
- *   contato e sessão SEM filtro de status);
- * - o controle negativo: OUTRA sessão é OUTRA conversa. Sem ele, um
- *   `fn_service_begin` que ignorasse `p_session` passaria nos casos ⭐ e de
- *   reabertura, e o teste ficaria verde escondendo o defeito oposto.
- */
-
 const ORG = "c3483000-0000-4000-8000-000000000001";
 const SESSAO = "c3483000-2222-4000-8000-000000000001";
 const SESSAO_B = "c3483000-2222-4000-8000-000000000002";

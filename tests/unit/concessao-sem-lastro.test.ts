@@ -27,12 +27,6 @@ import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 
-/**
- * Condição comercial que só aparece do lado do cliente não sai como condição da
- * empresa. A regra pergunta QUEM escreveu o valor primeiro — pela `direction` da
- * mensagem, nunca pelo texto — e olha VALOR (preço, parcelas, percentual) e TERMO de
- * concessão (aprovação, liberação, gratuidade…) numa frase que o apresenta como condição.
- */
 const MATERIAL =
   "Loja de móveis planejados. Para Campinas o frete é R$ 150. Pagamento em até 10x sem juros.";
 
@@ -744,10 +738,6 @@ describe("a cadeia REAL — o mesmo corpo, só o campo muda", () => {
   });
 });
 
-/**
- * FIAÇÃO pela fonte, no molde de `gate-vazamento-interno.test.ts`: o turno não tem
- * seam isolável. É guarda de ligação, não prova de execução.
- */
 const ler = (f: string): string => fs.readFileSync(path.join(process.cwd(), f), "utf8");
 const FONTE_INBOUND = ler("lib/agent-engine/agent/inbound-turn.ts");
 

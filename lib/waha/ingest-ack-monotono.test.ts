@@ -1,17 +1,3 @@
-/**
- * O aviso de entrega do WhatsApp só faz o status andar para a frente (spec 28,
- * fatias 1 e 2).
- *
- * O defeito medido em produção (26/10/2026): avisos antigos reenviados numa
- * reconexão sobrescreviam o status — lida voltava a "entregue", entregue voltava
- * a "enviada" — e um aviso de erro (`ack = -1`) devolvia a mensagem a "enviando",
- * que cinco minutos depois virava o alerta "não chegou ao cliente".
- *
- * Os testes passam pelo ponto de entrada real (`dispatchWahaEvent`, evento
- * `message.ack`) com um banco de dublê que aplica os filtros de verdade: a
- * condição de avanço e os `is null` das horas são lidos do próprio UPDATE, então
- * tirar a linha do conserto deixa o teste vermelho.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
@@ -49,11 +35,6 @@ const EXTERNO = "3EB0AAA";
 const T1 = "2026-10-20T10:00:00.000Z";
 const T2 = "2026-10-20T10:01:00.000Z";
 
-/**
- * Dublê de `messages` com o mínimo do builder que o ingest usa: `update`,
- * `select`, `eq`, `in`, `is`. A escrita aplica-se às linhas que casam TODOS os
- * filtros no momento do `await` — o que é a semântica do UPDATE condicional.
- */
 function banco(linhas: Linha[]) {
   const emitidos: Emitido[] = [];
 
@@ -187,9 +168,6 @@ describe("aviso positivo nunca faz o status voltar (fatia 1)", () => {
 });
 
 describe("entrega confirmada recupera uma falha anterior", () => {
-  // A main já recuperava failed quando o aparelho confirmava a entrega. A
-  // versão inicial desta fatia congelava o erro oposto: manter failed com ACK
-  // 2/3 permite oferecer reenvio de algo que chegou. ACK 0/1 não confirma isso.
   it.each(["send_timeout", "ack_error"])("%s + ack 2 e 3 → entregue e lida", async (errorCode) => {
     const filas = [linha({ status: "failed", ack: -1, error_code: errorCode })];
     const { admin } = banco(filas);

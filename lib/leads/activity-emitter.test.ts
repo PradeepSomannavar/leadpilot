@@ -1,11 +1,3 @@
-/**
- * Wave 3 (CORE 2) — o emissor único do barramento.
- *
- * O que estes testes protegem: a regra de lastro do banco (0071) tem de ser
- * respeitada ANTES do INSERT. Se o emissor mandar `actor_kind='ai'` sem
- * run_id/trace_id, a constraint recusa e a atividade some — e some em silêncio,
- * porque emitir é fire-and-forget de propósito.
- */
 import { describe, it, expect, vi } from "vitest";
 
 import {
@@ -55,18 +47,6 @@ describe("actorParaAtividade", () => {
     });
   });
 
-  /**
-   * ⚠️ ESTE É O CASO QUE CUSTOU A ATIVIDADE INTEIRA.
-   *
-   * O runtime nativo põe o id do RUN em `actor.id` (é o que correlaciona a
-   * chamada de tool com o turno no audit), e `actor_agent_id` tem FK para
-   * `ai_agents`. Enquanto o emissor lia `id`, todo write tool chamado pelo agente
-   * configurado na tela derrubava o INSERT na FK: a mutação acontecia, a timeline
-   * não registrava, e a perda só aparecia em `event_log`.
-   *
-   * A polaridade certa é perder a AUTORIA, não a LINHA: sem `agent_id`, entra
-   * como sistema.
-   */
   it("id de RUN em `id` NÃO vira actor_agent_id — perde a autoria, não a linha", () => {
     expect(
       actorParaAtividade({ type: "ai_agent", id: "run-abc", role: "agent" }),
@@ -143,10 +123,6 @@ describe("emitLeadActivity", () => {
     expect(inserts[0]).toMatchObject({ actor_kind: "ai" });
   });
 
-  // A ramificação que a PRODUÇÃO usa: depois da 0072, o turno do agente grava
-  // `llm_call_ids` (antes punha id de `llm_calls` dentro de `run_ids`, que
-  // apontava para a tabela errada). Era a única das três formas de lastro sem
-  // teste — justamente a que o único escritor real exercita.
   it("llm_call_ids sozinho já sustenta a autoria da IA (o lastro do turno)", async () => {
     const { client, inserts } = supabaseFake();
     await emitLeadActivity(client, {

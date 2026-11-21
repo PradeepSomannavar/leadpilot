@@ -1,40 +1,3 @@
-/**
- * O ANIVERSÁRIO AVISA N DIAS ANTES — E NÃO AVISA DUAS VEZES (issue #3726).
- *
- * ─── O defeito que este arquivo prende ──────────────────────────────────────
- *
- * O gatilho `contact.birthday` só sabia disparar no próprio dia, às 9h locais.
- * Clínica e salão avisam no começo do mês que o benefício vale o mês inteiro,
- * para a cliente ter tempo de marcar — e não havia caminho automático. A #3726
- * oferecia três saídas; a escolhida foi o campo `dias_antecedencia` no gatilho
- * que já existe (0 = no dia, como hoje), com a mesma trava de um disparo por
- * contato por ano.
- *
- * ─── As quatro maneiras de o campo novo nascer morto ────────────────────────
- *
- *  1. a tela grava o N e a varredura o ignora → o campo é decorativo, e o
- *     operador espera um aviso que nunca sai;
- *  2. a conta é feita em HORAS em vez de dias de calendário → erra na virada de
- *     horário de verão e erra feio em 29/02 (e ninguém reporta, porque só
- *     aparece uma vez por ano);
- *  3. a trava continua sendo a janela de 26h do dia → a rodada seguinte, no dia
- *     seguinte, manda de novo (o N>0 nunca foi exercitado);
- *  4. duas regras com N diferentes acordam juntas → quem nasceu hoje recebe
- *     também o "faltam 10 dias" que já passou.
- *
- * ─── O que é cópia e o que é medição ────────────────────────────────────────
- *
- * O mundo é de mentira (nenhum Postgres, nenhum PostgREST) e o código que corre
- * por cima dele é o de verdade: a rota do cron, o leitor da configuração e a
- * conta de calendário. O `p_entity_kind` e o `p_event_type` NÃO são digitados
- * aqui — saem lidos do fonte da rota, como em
- * `tests/unit/aniversario-oferece-condicao-que-funciona.test.ts`, porque um
- * dublê que montasse o evento à mão mediria a minha cópia do emissor.
- *
- * ## Comando
- *
- *     npx vitest run tests/unit/aniversario-com-antecedencia.test.ts
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -82,10 +45,6 @@ function valorNoCaminho(linha: Linha, caminho: string): unknown {
     if (atual === null || typeof atual !== "object") return undefined;
     atual = (atual as Linha)[parte];
   }
-  // `->>` devolve TEXTO: o número gravado no payload (`ano_do_aniversario`)
-  // volta como "2026", e é com isso que o `.eq` compara. Um dublê que
-  // devolvesse o número cru faria a trava anual parecer quebrada — ou pior,
-  // faria uma trava quebrada parecer certa.
   if (partes.length > 1 && typeof atual === "number") return String(atual);
   return atual;
 }
@@ -103,9 +62,6 @@ class MundoFalso {
   async rpc(nome: string, args: Linha): Promise<{ data: null; error: null }> {
     if (nome === "emit_event") {
       this.eventos.push(args);
-      // O `emit_event` de verdade grava a linha no `event_log`; sem esta cópia
-      // uma segunda rodada não veria a primeira, e o teste da trava anual
-      // passaria por vacuidade.
       this.linhas("event_log").push({
         organization_id: args.p_organization_id,
         event_type: args.p_event_type,

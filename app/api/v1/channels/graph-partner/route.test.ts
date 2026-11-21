@@ -33,10 +33,6 @@ vi.mock("@/lib/channels/graph-parceiro/validate-credentials", () => ({
 
 import { GET, PATCH, POST } from "./route";
 
-/**
- * A rota do canal parceiro que espelha a Cloud API (recorte do #1130).
- * Canal OPCIONAL da instalação: desligado, nenhuma das três responde.
- */
 const URL_ = "https://crm.test/api/v1/channels/graph-partner";
 const req = (method: string, body?: unknown) =>
   new NextRequest(URL_, { method, body: body === undefined ? undefined : JSON.stringify(body) });

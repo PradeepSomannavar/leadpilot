@@ -5,59 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { GOV_ORG, seedGov, sql } from "./gov-helpers";
 
-/**
- * O PEDIDO QUE CHEGA DE UMA PLATAFORMA SEM CONECTOR PRÓPRIO ENTRA POR UMA ORIGEM GENÉRICA.
- *
- * Issue #2442: a loja da instalação vende pelo site em **Tray**, que não tem
- * integração nativa no CRM. Os pedidos entram em `orders` por uma ponte própria
- * (fora do produto) com o contato ligado pelo telefone — e batiam em
- * `orders_external_provider_check`, que só aceitava `nuvemshop`, `vtex` e
- * `shopify`. Gravar exigia alterar a restrição NA INSTALAÇÃO, e o risco apontado
- * pela issue é o da atualização no meio do caminho: uma migration futura que
- * recriasse a restrição com uma lista sem `tray` falharia nas linhas já gravadas.
- *
- * A escolha da issue é a opção 2 (a que o autor prefere): **uma origem genérica**
- * — `external` — para pedidos que chegam por integração própria, com o NOME da
- * plataforma no `payload`. Assim a mesma entrada serve Tray, Loja Integrada,
- * WooCommerce e o que vier, sem a lista crescer a cada caso.
- *
- * O que este arquivo cobre, e por que cada perna:
- *
- * 1. **a gravação genérica passa** — é o defeito: sem o alargamento, o INSERT
- *    recebe `23514` e a ponte perde o pedido em silêncio;
- * 2. **os três conectores nativos seguem aceitos** — o alargamento não pode
- *    mexer no que já funcionava (a ponte da Nuvemshop faz UPSERT nessa lista);
- * 3. **a cerca continua de pé** — valor fora do vocabulário ainda é barrado e a
- *    recusa nomeia a constraint. Sem esta perna, um apagão da restrição também
- *    deixaria o caso 1 verde, e o teste não provaria alargamento, só ausência de
- *    guarda;
- * 4. **a lista vigente tem os quatro valores** — a régua de escopo declarada,
- *    lida do próprio banco (`pg_get_constraintdef`), não de memória;
- * 5. **o clone da própria issue atualiza** — a instalação que alargou a lista à
- *    mão e gravou pedidos 'tray' re-aplica o bloco do `baseline.sql` (o que o
- *    update.sh faz) e termina COM a guarda e com a linha convertida. Sem o
- *    backfill, o bloco falharia e o update repetiria o erro a cada vez,
- *    mantendo a restrição que havia, sem nunca aceitar 'external';
- * 6. **falhar não deixa a tabela sem guarda** — drop, conversão e add formam um
- *    bloco DO só. Numa colisão forjada da conversão, o bloco inteiro é desfeito
- *    e a restrição de antes continua lá, sem linha convertida pela metade.
- *
- * A plataforma fica no `payload` e NÃO no `external_provider`: o único que
- * precisava de nome era quem lê o pedido (o agente, pela ferramenta
- * `crm_list_contact_orders`, e o PDF da LGPD, que imprime o valor da coluna).
- *
- * ─── SABOTAGEM (prova no CI) ────────────────────────────────────────────────
- * Sem o apêndice da migration no `baseline.sql` (é ele que o kit self-host
- * aplica, install E update): cai "a origem genérica grava" e "a lista vigente é
- * a de quatro" — 2 vermelhos de 4, os dois previstos; as pernas 2 e 3 continuam
- * verdes porque a restrição antiga não mexe no que já passava.
- * Com os três comandos soltos no lugar do bloco DO (o head 9b5507382): cai só a
- * perna 6, com "expected '' to contain 'tray'" — a falha deixou a tabela sem
- * restrição nenhuma.
- * Linha para reverter: bloco `orders_external_provider_check` no fim de
- * `supabase/baseline.sql` (e `supabase/migrations/<timestamp>_..._2442.sql`).
- */
-
 /** `sql` usa `ON_ERROR_STOP=1`: o `23514` derruba a sessão, e o texto volta aqui. */
 function recusaDe(script: string): string {
   try {

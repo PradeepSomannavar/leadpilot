@@ -6,24 +6,6 @@ import { describe, expect, it } from "vitest";
 import { BasesDoAgente } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
 import type { MaterialDoAcervo } from "@/app/app/ai/agents/[id]/_components/BasesDoAgente";
 
-/**
- * MATERIAL ARQUIVADO E MESMO ASSIM MARCADO (issue #774).
- *
- * Furar isto TRAVA o agente: o id arquivado continua em
- * `knowledge_source_ids`, o salvar recusa a versão com "Um dos materiais
- * marcados não existe mais, ou foi arquivado" e o dono não tem onde desmarcar —
- * a seção recebia o acervo já filtrado por `is_active` e o id marcado não tinha
- * caixinha nenhuma. O vínculo material-agente NÃO pode impedir o arquivamento;
- * quem arquiva está certo. Por isso:
- *
- *  - arquivado E marcado APARECE, com selo e com o desmarcar a um clique;
- *  - arquivado E NÃO marcado continua fora da lista;
- *  - arquivado não conta como material do assistente em nenhum aviso.
- *
- * A coluna `is_active` só chega para quem está marcado e fora da lista viva (a
- * página busca por `.in("id", ...)` nesse caso); por isso AUSENTE é material
- * vivo, nunca arquivado.
- */
 function material(parcial: Partial<MaterialDoAcervo> & { id: string }): MaterialDoAcervo {
   return {
     name: parcial.id,

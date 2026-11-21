@@ -5,18 +5,6 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-/**
- * ─── O fio do nome do anexo até o `adapter.send` (#4457) ─────────────────────
- *
- * A decisão de qual nome viaja mora em `nomeDoAnexoParaEnviar` (testada por
- * comportamento em `lib/messaging/media/nome-de-arquivo.test.ts`), mas o
- * handler de envio não tem bancada: `sendMessageHandler` exige conversa,
- * sessão de canal, contato e quota reais, e nenhum teste deste repositório o
- * executa de ponta a ponta. O defeito original era exatamente UMA linha dele —
- * `input.media_storage_path.split("/").pop()` como `filename` do documento — e
- * é essa linha que não pode voltar. Esta cerca lê a fonte e falha se o fio for
- * desfeito, sem fingir que é um teste de integração.
- */
 const CAMINHO = "app/api/v1/messages/_handler.ts";
 const fonte = ts.createSourceFile(
   CAMINHO,

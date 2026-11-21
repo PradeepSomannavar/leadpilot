@@ -1,15 +1,3 @@
-/**
- * Onde a tela pergunta pelo VALOR da condição — e onde ela não deve perguntar.
- *
- * `esta vazio`/`esta preenchido` perguntam pelo campo, não por um texto
- * (`OPERADORES_SEM_VALOR`, #2727). Estes casos trancam os dois lugares em que o
- * desenho ainda pedia o valor, medidos na prova pela tela do PR #2858:
- *  1. o painel da caixa de condições desenhava o campo de valor;
- *  2. a frase da caixa montava o trecho `“valor”` — « Nome do lead está vazio “” ».
- *
- * A régua é o CAMPO e a FRASE do componente de verdade: se o campo voltar, o
- * caso fica vermelho pelo motivo certo (o valor reaparece), e não por markup.
- */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 

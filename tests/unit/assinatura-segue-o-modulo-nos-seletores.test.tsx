@@ -1,11 +1,3 @@
-/**
- * A assinatura do ChatGPT (#1639) só aparece no seletor de provedor do editor
- * do agente com o módulo `login_codex` ligado; no passo "O cérebro dele" do
- * onboarding, que pede chave colada, ela não aparece nunca.
- *
- * Quem decide é o SERVIDOR (`idsDosProvedoresOferecidos`), e a tela só desenha
- * a lista que recebe. Sem a lista, a tela fica sem a assinatura (falha fechada).
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

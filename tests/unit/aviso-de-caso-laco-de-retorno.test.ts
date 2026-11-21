@@ -1,12 +1,3 @@
-/**
- * O LAÇO DE RETORNO DO AVISO (invariante 7 do Sistema Vivo).
- *
- * O caso que este arquivo existe para travar é o do VIÉS: medir o grupo avisado
- * a partir de `enviado_em` e o grupo não-avisado a partir de `opened_at` faz o
- * aviso parecer melhor do que é, por construção, e nenhum teste de renderização
- * pegaria isso. Aqui a régua é a mesma nos dois lados, e há um caso que reprova
- * se ela deixar de ser.
- */
 import { describe, expect, it } from "vitest";
 
 import { medirLacoDoAviso, type CasoParaOLaco } from "@/lib/escalacao/laco-do-aviso";
@@ -51,9 +42,6 @@ describe("a mediana", () => {
 
 describe("a régua é a MESMA nos dois grupos", () => {
   it("o grupo avisado conta de `opened_at`, não de `enviado_em`", () => {
-    // O aviso demorou 30 min para sair e a pessoa agiu 10 min depois disso.
-    // Medido de `enviado_em` daria 10; medido de `opened_at` dá 40 — e 40 é o
-    // que o CLIENTE esperou, que é a pergunta.
     const laco = medirLacoDoAviso([
       caso({ caseId: "a", avisoSaiuEm: T(30), primeiraAcaoHumanaEm: T(40) }),
     ]);

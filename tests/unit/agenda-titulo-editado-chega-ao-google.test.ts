@@ -10,29 +10,6 @@ import {
   remoteProjection,
 } from "@/lib/agenda/google/sync-model";
 
-/**
- * O TÍTULO EDITADO AQUI CHEGA AO GOOGLE — e não é revertido na sincronização
- * seguinte (#3776).
- *
- * ─── O risco que este arquivo prende ───────────────────────────────────────
- *
- * `title` é um dos quatro grupos de hash do sincronizador
- * (`lib/agenda/google/sync-model.ts`). Se a edição não mexesse no hash, o
- * evento remoto seguiria com o nome antigo e a reconciliação classificaria o
- * compromisso como `converged` — a edição local sumiria sem erro nenhum, e o
- * usuário veria o título "voltar sozinho". O outro extremo também é ruim: sem
- * o `delta` do grupo `title`, a decisão diria `publish` e o PATCH sairia sem
- * `summary`, escrevendo um ACK que não muda o evento.
- *
- * ─── Por que ele mora no unit e não no invariant ───────────────────────────
- *
- * A projeção é TypeScript puro: `fn_google_projection_stamp` (baseline) já põe
- * `new.title` na lista do que marca `google_local_revision`, e isso é medido no
- * case de banco (`tests/invariants/titulo-do-compromisso-edicao.test.ts`). Aqui
- * se mede a metade de cá — a que transforma a linha em hash, compara e monta o
- * PATCH.
- */
-
 const AGENDAMENTO: AgendamentoParaGoogle & { guest_email: string | null } = {
   id: "a1",
   organization_id: "o1",

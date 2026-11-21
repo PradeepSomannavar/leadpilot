@@ -4,27 +4,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { dispatchWahaEvent, parseChatId, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
 
-/**
- * UM CHAT QUE NÃO SABEMOS LER TEM QUE APARECER EM ALGUM LUGAR.
- *
- * `parseChatId` jogava QUALQUER sufixo desconhecido no balde `group`, e o ingest
- * descarta grupo — então "não sei ler isto" virava "descarta calado", que é a
- * mesma família do defeito do PR #108 (a mensagem do celular sumia sem erro,
- * webhook devolvendo 200). O WhatsApp já tem `@newsletter` e `@broadcast` em
- * produção; o próximo formato reproduz o sintoma inteiro.
- *
- * A correção separa as duas coisas: grupo é descarte ESPERADO (silencioso, por
- * doutrina); desconhecido é descarte que precisa deixar rastro.
- *
- * ⚠️ O RISCO DE INTRODUZIR ALGO PIOR mora no upsert de contato, e é por isso que
- * o caso de vazamento existe aqui. `fn_upsert_wa_contact` NÃO valida `p_kind`, e
- * `contacts.wa_identity` é coluna GERADA que só vira `phone:`/`lid:` — qualquer
- * outro kind produz `wa_identity` NULL. Como o `on conflict` da RPC é
- * `(organization_id, wa_identity) WHERE wa_identity is not null`, uma linha NULL
- * nunca conflita: cada webhook criaria um CONTATO ÓRFÃO NOVO. É exatamente o
- * anti-pattern que a migration 0027 veio matar.
- */
-
 interface Duplo {
   admin: unknown;
   rpcs: Array<{ fn: string; args: Record<string, unknown> }>;
@@ -125,9 +104,6 @@ describe("o chat não reconhecido deixa rastro", () => {
   });
 
   it("registra o SUFIXO, não o identificador do contato", async () => {
-    // O que responde "que formato novo é este?" é o sufixo. O identificador
-    // inteiro é dado de uma pessoa e não tem propósito no log operacional —
-    // mesma doutrina de whatsapp.conversation_mark_failed, que não copia o texto.
     const { admin, rpcs } = bancoDeMentira();
 
     await dispatchWahaEvent(admin as never, SESSION as never, inbound("11111111111@newsletter"), "req-1");
@@ -142,9 +118,6 @@ describe("o chat não reconhecido deixa rastro", () => {
   });
 
   it("grupo continua descartado EM SILÊNCIO — descarte esperado não vira ruído", async () => {
-    // O controle que impede o teste de passar por acidente: se o aviso saísse em
-    // todo descarte, as asserções acima passariam sem provar nada sobre o
-    // desconhecido. Grupo é skip por doutrina (CLAUDE.md), não anomalia.
     const { admin, rpcs } = bancoDeMentira();
 
     await dispatchWahaEvent(admin as never, SESSION as never, inbound("120363000000000000@g.us"), "req-1");
@@ -158,10 +131,6 @@ describe("o chat não reconhecido deixa rastro", () => {
 
 describe("o chat não reconhecido NÃO vira contato", () => {
   it("nunca chama fn_upsert_wa_contact com kind fora de phone|lid", async () => {
-    // Esta é a asserção que impede a correção de introduzir algo pior que o
-    // defeito. `wa_identity` é gerada e fica NULL para qualquer outro kind; como
-    // o `on conflict` da RPC exige `wa_identity is not null`, a linha nunca
-    // conflita e NASCE UM CONTATO NOVO A CADA WEBHOOK.
     const { admin, rpcs, messages } = bancoDeMentira();
 
     for (const chat of ["11111111111@newsletter", "status@broadcast", "120363000000000000@g.us", "0@s.whatsapp.net", "0@c.us"]) {

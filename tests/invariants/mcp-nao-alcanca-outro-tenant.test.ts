@@ -11,31 +11,6 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * O AGENTE DE UMA ORGANIZAÇÃO NÃO ALCANÇA O NEGÓCIO DE OUTRA.
- *
- * ═══ POR QUE ESTE ARQUIVO EXISTE ═══
- *
- * O servidor MCP injeta `createAdminClient()` — service-role, que **bypassa
- * RLS** (lib/mcp/server.ts:39). O anti-pattern 10 do CLAUDE.md é exatamente
- * isto: "Service role bypassa RLS — handlers que usam admin client DEVEM
- * filtrar `organization_id` manualmente".
- *
- * As mesmas funções são chamadas por DOIS caminhos com garantias opostas:
- *
- *  - pela **rota HTTP**, com client de sessão — a RLS protege sozinha;
- *  - pelas **ferramentas do agente**, com service-role — **nada protege** além
- *    do filtro que o handler escrever à mão.
- *
- * Ler o código não basta para saber quais estão cobertos: contar menções de
- * `organization_id` num handler devolve 5 para uma função que não o usa em
- * filtro nenhum. Por isso aqui se mede COMPORTAMENTO — dois tenants de
- * verdade, e a tentativa de alcançar o lead do vizinho.
- *
- * `pgComoSupabase` conecta como `postgres`, então NÃO há RLS neste teste. É
- * deliberado: é assim que o service-role vê o banco, e é o cenário que precisa
- * ser barrado pelo próprio handler.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -134,16 +109,7 @@ describe("o negócio da outra organização", () => {
   });
 
   it("a listagem RODA — sem isto, o caso abaixo passa com uma lista vazia por ERRO", async () => {
-    // ⚠️ Controle positivo, e ele já pegou um falso verde MEU: a primeira versão
-    // deste arquivo envolvia a chamada em `.catch(() => null)` e lia
-    // `?.data ?? []`. Qualquer exceção — inclusive um método que o adaptador não
-    // tem — virava lista vazia, e "não contém o lead da vítima" passava sem que
-    // a listagem tivesse rodado. Aqui ela roda SEM rede: se estourar, o teste
-    // morre dizendo isso, em vez de mentir verde.
     const r = await listLeadsHandler(db, ctxDoAgenteDeA(), {} as never);
-    // ⚠️ O campo é `leads`, não `data` — e ler o nome errado era a SEGUNDA
-    // metade do falso verde: `?.data ?? []` devolvia lista vazia mesmo quando a
-    // listagem trazia o negócio da vítima. Duas camadas de mentira num caso só.
     expect(Array.isArray(r.leads), "a listagem precisa devolver uma lista").toBe(true);
 
     // E precisa haver O QUE listar na org do agente: uma lista vazia porque a

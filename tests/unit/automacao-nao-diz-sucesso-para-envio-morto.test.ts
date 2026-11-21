@@ -1,31 +1,3 @@
-/**
- * A AUTOMAÇÃO NÃO PODE CARIMBAR "SUCESSO" NUMA MENSAGEM QUE NÃO SAIU.
- *
- * ═══ O defeito, medido antes do conserto ═══
- *
- * `sendMessageHandler` não lança quando o envio falha: ele marca a LINHA da
- * mensagem (`status='failed'` + `error_code`) ou a deixa em `queued`, e devolve
- * a mensagem normalmente — porque quem o chama pela tela é o Inbox, que
- * renderiza a bolha com o estado dela.
- *
- * A ação da automação só olhava se houve exceção. Reproduzido neste repo com
- * WAHA fora do ar e a regra ligada exatamente como a tela a monta:
- *
- *     automation_rule_runs.status = 'success'   ← ✓ verde na aba Atividade
- *     messages.status             = 'failed'
- *     messages.error_code         = 'waha_error'
- *
- * O cliente não recebeu nada e a tela disse que deu certo. Tela que afirma
- * sucesso é pior que tela silenciosa: quem a lê para de procurar.
- *
- * ═══ O que este arquivo vigia ═══
- *
- * A tradução PURA de estado-da-mensagem → desfecho-do-run. É onde a decisão
- * mora, e é o que precisa continuar valendo para as DUAS ações de envio
- * (`send_whatsapp_message` e `send_ai_message`) — o último caso abaixo é o que
- * reprova se alguém escrever uma terceira ação de envio traduzindo por conta
- * própria.
- */
 import { describe, expect, it } from "vitest";
 
 import { desfechoDoEnvio } from "@/lib/automation/desfecho-do-envio";
@@ -137,20 +109,6 @@ describe("as duas ações de envio usam o MESMO tradutor", () => {
     const culpadas: string[] = [];
     for (const arquivo of acoes) {
       const src = readFileSync(join(dir, arquivo), "utf8");
-      // Quem chama o handler de envio TEM que passar o RETORNO dele pelo
-      // tradutor. Uma ação que chame `sendMessageHandler` e monte o resultado à
-      // mão está replantando o defeito.
-      //
-      // A checagem é pela CHAMADA (`reportarEnvio(`), não pela menção do nome:
-      // medido por sabotagem, a versão anterior — `src.includes("reportarEnvio")`
-      // — passava VERDE com o desfecho montado à mão e um `void reportarEnvio;`
-      // sobrando no arquivo, que é exatamente a forma que um refactor
-      // apressado deixaria.
-      //
-      // PONTO CEGO DECLARADO: chamar `reportarEnvio(...)` e ignorar o retorno
-      // ainda engana esta varredura. Fechar isso exigiria AST, e o custo não se
-      // paga aqui — os casos de comportamento acima é que provam a tradução; a
-      // varredura existe para pegar a ação NOVA que nasce sem ela.
       if (/\bsendMessageHandler\s*\(/.test(src) && !/\breportarEnvio\s*\(/.test(src)) {
         culpadas.push(arquivo);
       }
@@ -159,29 +117,6 @@ describe("as duas ações de envio usam o MESMO tradutor", () => {
   });
 });
 
-/**
- * O AGREGADOR — o andar de cima do mesmo defeito.
- *
- * `desfechoDoEnvio` (acima) passou a devolver `postponed` honestamente. Mas quem
- * escreve `automation_rule_runs.status` é o motor, e ele fazia:
- *
- *     const failed = results.filter(r => r.status === "failed").length;
- *     const status = failed === 0 ? "success" : …
- *
- * Uma ação `postponed` conta ZERO falhas → o run vira **"Sucesso"** verde na
- * tela, para uma mensagem que ficou em `queued` e não chegou ao cliente. Ou
- * seja: o defeito que esta entrega veio matar, ressuscitado um nível acima,
- * porque o conserto foi por instância e não por classe.
- *
- * Achado em revisão adversarial — os casos de comportamento acima passavam
- * todos, e nenhum deles olhava para a agregação. Este bloco é a rede que
- * faltava.
- *
- * A regra vive dentro de `runAutomationForEvent`, que exige banco e event_log;
- * o que se testa aqui é a REGRA, extraída como a função pura que o motor aplica.
- * Se alguém mudar o motor sem mudar esta função, o `it` final reprova — ele
- * compara os dois lendo o fonte.
- */
 describe("o agregador do run também diz a verdade", () => {
   /** Espelha a regra do motor. Mantida em sincronia pelo caso final deste bloco. */
   function statusDoRun(statuses: string[]): string {
@@ -219,9 +154,6 @@ describe("o agregador do run também diz a verdade", () => {
   });
 
   it("pular não é adiar: uma ação `skipped` não segura o run em adiado", () => {
-    // `skipped` é desfecho TERMINAL (contato bloqueado, sem telefone) — nada
-    // vai chegar depois. Tratá-lo como adiado prometeria uma mensagem que não
-    // existe.
     expect(statusDoRun(["success", "skipped"])).toBe("success");
   });
 
@@ -239,24 +171,6 @@ describe("o agregador do run também diz a verdade", () => {
   });
 
   it("o SEGUNDO agregador — o do reenvio manual — só pode usar o ternário antigo enquanto nada que ele executa souber adiar", async () => {
-    // ═══ Por que este caso existe ═══
-    //
-    // `automation-rules/runs/[runId]/resend` tem um agregador PRÓPRIO, com o
-    // ternário que o motor abandonou:
-    //
-    //     const status = failed === 0 ? "success" : …
-    //
-    // Ele está correto HOJE, e por um motivo que não está escrito nele: a rota
-    // filtra `action.type === "call_webhook"`, e `call_webhook` só devolve
-    // `success` ou `failed` — não tem `postponeUntil`, não sabe adiar. Nenhum
-    // `postponed` alcança aquele ternário.
-    //
-    // É uma correção por COINCIDÊNCIA, não por desenho. No dia em que alguém
-    // permitir reenviar um envio de WhatsApp — a ação óbvia a querer reenviar —
-    // a rota grava "Sucesso" para uma mensagem parada em `queued`, que é
-    // exatamente o defeito que esta entrega veio matar, ressuscitado pela porta
-    // do lado. Este caso liga as duas condições para que uma não possa mudar
-    // sozinha.
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const rota = readFileSync(
@@ -280,9 +194,6 @@ describe("o agregador do run também diz a verdade", () => {
     };
     for (const tipo of tipos) {
       const arquivo = ARQUIVO_DA_ACAO[tipo];
-      // `throw` e não `expect(...).toBeDefined()`: além de estreitar o tipo, um
-      // tipo de ação que este teste não conhece precisa PARAR a varredura — se
-      // ela seguisse, o caso passaria sem ter olhado a ação nova.
       if (arquivo === undefined) {
         throw new Error(`a rota executa "${tipo}", que este teste não mapeia — acrescente-o a ARQUIVO_DA_ACAO`);
       }

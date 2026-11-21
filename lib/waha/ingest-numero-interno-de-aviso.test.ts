@@ -1,38 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-// `ingest.ts` importa `@/lib/audit` (→ `supabase/server` → validação de env);
-// o mock corta a cadeia sem tocar no que está sob teste. Mesma montagem de
-// `ingest-celular.test.ts`.
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { dispatchWahaEvent, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
 import { limparCacheDoNumeroInterno } from "@/lib/escalacao/numero-interno-de-aviso";
-
-/**
- * O ECO DO AVISO DE CASO NÃO VIRA CONTATO NEM CONVERSA — EM NENHUM MODO.
- *
- * O aviso sai por TRANSPORTE DIRETO (`criarTransporteDoAviso`), fora do
- * `sendMessageHandler`: ele não nasce como linha em `messages`, e por isso o
- * dedup de eco não o reconhece como nosso. Quem o barra é o corte de
- * `ehNumeroInternoDeAviso`, que precisa rodar ANTES de `upsertContact` — é o
- * INSERT da conversa que dispara o pedido de rodízio pelo banco, então cortar
- * depois já teria criado o "cliente" que na verdade é o plantão.
- *
- * ⚠️ O TESTE ENTRA PELO CAMINHO DE PRODUÇÃO (`dispatchWahaEvent`), não pela
- * função privada: o defeito desta rodada estava no ROTEAMENTO de qual
- * identidade o corte recebe, e chamar `handleOutboundFromUserPhone` direto
- * esconderia exatamente isso.
- *
- * ⚠️ O CASO `@lid` É O QUE FALHAVA. Em modo privacidade o chat chega como
- * `250302204792918@lid` e `parseChatId` devolve `phone: null` — o número
- * cadastrado em `config_aviso_de_caso.telefone_destino` só aparece em
- * `_data.key.remoteJidAlt`. O caminho de ENTRADA já passava
- * `identidadeDoRemetente(p, parsed)`, que injeta esse telefone; o de SAÍDA
- * passava `parsed` cru, e o corte só casava pelo `destino_jid` — que é gravado
- * DEPOIS do envio (`registraJidDoAviso`). Resultado: o primeiro aviso de uma
- * instalação em modo privacidade criava contato e conversa com o número da
- * equipe, rotulados "Celular" (`sent_via: external_device`).
- */
 
 const ORG = "org-1";
 const SESSAO = "sessao-1";
@@ -45,11 +16,6 @@ interface Duplo {
   inserts: Array<{ tabela: string; linha: Record<string, unknown> }>;
 }
 
-/**
- * Admin de mentira com o mínimo que o desfecho depende: as duas tabelas de
- * configuração (a resposta do corte sai delas) e o registro das RPCs de
- * escrita. `config: null` = organização que nunca ligou o aviso.
- */
 function bancoDeMentira(
   config: { telefone_destino: string | null; destino_jid: string | null } | null,
 ): Duplo {

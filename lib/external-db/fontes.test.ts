@@ -151,9 +151,6 @@ describe("teto de bytes (espelha o CHECK do banco)", () => {
   });
 
   it("tamanhoComoJsonb mede como o jsonb: espaço depois de cada ':' e ','", () => {
-    // `[{"schema":"a","tabela":"b","colunas":null,"descricao":""}]` (59 bytes
-    // pelo JSON.stringify) vira `[{"schema": "a", ... }]` (66 bytes) no
-    // `jsonb::text` do Postgres: 4 ':' + 3 ',' = 7 espaços a mais.
     expect(tamanhoComoJsonb([{ schema: "a", tabela: "b", colunas: null, descricao: "" }])).toBe(66);
     expect(Buffer.byteLength(JSON.stringify([{ schema: "a", tabela: "b", colunas: null, descricao: "" }]), "utf8")).toBe(59);
   });
@@ -179,9 +176,6 @@ describe("teto de bytes (espelha o CHECK do banco)", () => {
   });
 
   it("mede como o jsonb, não como o JSON.stringify", () => {
-    // 200 fontes × 200 colunas de "aaa": cada ':' e ',' estrutural ganha um
-    // espaço no `jsonb::text` (~41 mil bytes a mais). O ingênuo passa, o
-    // banco cortaria — o Zod tem de recusar.
     const lista = Array.from({ length: 200 }, (_, i) => fonteCheia(i, Array(200).fill("aaa")));
     const ingenua = Buffer.byteLength(JSON.stringify(lista), "utf8");
     expect(ingenua).toBeLessThanOrEqual(MAX_BYTES_DAS_FONTES);
@@ -190,9 +184,6 @@ describe("teto de bytes (espelha o CHECK do banco)", () => {
   });
 
   it("conta bytes, não caracteres: caracteres passam, bytes estouram", () => {
-    // "é" tem 1 caractere e 2 bytes: 100 fontes × 22 colunas de 64 "é" cabem
-    // com folga em 240000 caracteres (153091), mas passam com folga de 280000
-    // bytes (296790). Medido por cálculo avulso, não por estimativa.
     const lista = Array.from({ length: 100 }, (_, i) => fonteCheia(i, Array(22).fill("é".repeat(64))));
     expect(JSON.stringify(lista).length).toBeLessThanOrEqual(240000);
     expect(tamanhoComoJsonb(lista)).toBeGreaterThanOrEqual(280000);

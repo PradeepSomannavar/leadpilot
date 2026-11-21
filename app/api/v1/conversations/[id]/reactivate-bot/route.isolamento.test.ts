@@ -1,29 +1,3 @@
-/**
- * reactivate-bot — ISOLAMENTO POR ORGANIZAÇÃO (#3436).
- *
- * Diferente de `route.dono.test.ts` (que mede a REGRA da rota com a função
- * mockada), aqui roda a rota REAL e a função REAL (`devolverAtendimentoAoAgente`)
- * sobre um dublê que só devolve a linha quando TODOS os filtros batem —
- * `organization_id` inclusive. Dois tenants semeados:
- *
- *   - o `agent` do tenant B chama a rota com a conversa do tenant A → 404, e a
- *     conversa do A continua exatamente como estava (dono, `assignee_kind`,
- *     silêncio) e nenhuma RPC de atribuição é chamada;
- *   - o `agent` do tenant A na própria conversa → 200, com a devolução escrita
- *     de verdade (é o CONTROLE: sem ele, um teste que sempre devolve 404
- *     passaria por "isolamento").
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * Apagar `.eq("organization_id", organizationId)` da leitura da conversa em
- * `lib/escalacao/retomada.ts` (o primeiro `select` de `conversations`) deixa o
- * caso cross-tenant VERMELHO: o dublê passa a devolver a conversa do A e a rota
- * responde 409 ("Alguém assumiu esta conversa agora") em vez de 404, além de
- * chamar `fn_conversation_assign` com o id da conversa de outro tenant.
- *
- * O que este arquivo NÃO mede: RLS (não há Postgres aqui) e a atomicidade da
- * `fn_conversation_assign` — o dublê reproduz o contrato dela (casa `id` E
- * `organization_id`; sem linha, retorna vazio sem erro).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,12 +44,6 @@ interface Estado {
   reciboVazio?: boolean;
 }
 
-/**
- * Dublê com PREDICADO (molde das rotas irmãs: `transfer/route.test.ts`): a linha
- * só aparece quando TODO filtro bate, `organization_id` inclusive. `thenable`
- * porque a função escreve tanto por `.maybeSingle()` quanto por `await builder`
- * direto (ex.: `restaurarTrava`).
- */
 function clienteFalso(estado: Estado) {
   function builder(tabela: string) {
     const filtros: Array<(l: Linha) => boolean> = [];

@@ -2,61 +2,11 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A FILA DO INBOX CONSULTA UMA VEZ — a resposta do `automatico-ativo` não pode
- * gerar uma segunda chave (nem um segundo GET em série).
- *
- * ─── O defeito, medido no trace do #2360 (run 37340942770) ───────────────────
- *
- *   conversations?comando=aguardando            1091ms
- *   conversations?comando=aguardando,automatico  896ms
- *
- * Os dois pedidos são a MESMA lista. O primeiro sai porque `comandosDaFila` trata
- * `undefined` ("não sei se a org tem automático") como "assume que há" — e com o
- * automático DESLIGADO na org a resposta troca a chave para
- * `aguardando,automatico`, o react-query abre uma query NOVA e a primeira
- * resposta é DESCARTADA. Custo para quem usa: ~1 s de esqueleto a cada carga do
- * inbox, pagando duas voltas de rede por uma lista.
- *
- * ─── O conserto medido aqui ────────────────────────────────────────────────
- *
- * A chave é ESTABILIZADA antes de consultar: a Fila (aba `unassigned`) só dispara
- * o GET depois de o fato org-wide responder, então sai UMA requisição — com o
- * `comando` definitivo. As abas que não dependem do fato (Todas, Minhas,
- * Fechadas, Automático) seguem consultando na hora, como antes.
- *
- * ─── Por que estes três casos ──────────────────────────────────────────────
- *
- *   1. org SEM automático → antes do conserto são 2 GET; depois, 1. É este que
- *      reprova sem o gate (e o `expect(listas()).toHaveLength(0)` do começo
- *      reprova já no primeiro GET, que é o descartado);
- *   2. aba que NÃO depende do fato → a lista não pode passar a esperar: o gate
- *      é da Fila, não do inbox inteiro (controle contra "segurar tudo");
- *   3. org COM automático → o filtro efetivo não mudava antes e não pode mudar
- *      agora: a Fila continua pedindo só `aguardando`, sem `automatico` de
- *      carona.
- *
- * O trabalho é no encontro do hook com o layout, então os dois são REAIS — só os
- * vizinhos (realtime, toast, linhas, cabeçalho) são dublês.
- *
- * SABOTAGEM (medida antes do conserto, com este arquivo já no repositório):
- * consultar a Fila sem esperar o fato da org — `useConversationsRealtime(filters,
- * orgId)` sem o terceiro argumento, ou soltar o `enabled` do hook — reproduz
- * 1 failed | 2 passed: o caso 1 reprova JÁ na primeira asserção, com
- * "a Fila consultou antes de saber se a org tem automático: expected length 0,
- * got 1" (o GET que a resposta do `automatico-ativo` descarta).
- */
-
 const { ORG, AUTOMATICO } = vi.hoisted(() => ({
   ORG: "00000000-0000-4000-8000-0000000000aa",
   AUTOMATICO: "/api/v1/ai/automatico-ativo",
 }));
 
-/**
- * CADA GET FICA EM BOLSA — o teste decide quando a resposta chega. Sem isso não
- * há como afirmar "a lista ainda não foi pedida" nem "só uma vez": a ordem das
- * respostas é justamente o defeito.
- */
 const chamadas = vi.hoisted(
   () =>
     [] as {
@@ -130,10 +80,6 @@ function listas() {
   return chamadas.filter((c) => c.url.startsWith("/api/v1/conversations?"));
 }
 
-/**
- * A única busca da lista — afirma a contagem antes de devolvê-la, e sem `[0]`
- * solto: o typecheck do repositório é estrito (`noUncheckedIndexedAccess`).
- */
 function unicaLista() {
   const buscas = listas();
   expect(buscas).toHaveLength(1);

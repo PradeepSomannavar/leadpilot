@@ -1,16 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * LANÇAMENTO E RECORRÊNCIA SÃO ESCRITOS NA MOEDA DA PRÓPRIA LINHA (#1531).
- *
- * `financial_entries.currency` e `recurring_entries.currency` existem desde que
- * o módulo financeiro nasceu, mas as duas listas escreviam todo valor em "BRL"
- * fixo: um lançamento de 50,00 € aparecia como R$ 50,00 — outro número, com o
- * mesmo ar de certo. A linha em real é VERDE também no código anterior, de
- * propósito: ela é a prova de que quem opera só em real não vê diferença.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { ListaDeLancamentos, type Lancamento } from "@/app/app/faturamento/_lancamentos";

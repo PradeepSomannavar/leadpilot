@@ -359,23 +359,6 @@ describe("presença e recuperação transacionais", () => {
       [rec.enrollment_id],
     );
 
-    // ⚠️ DOIS TICKS, e não é folga: o motor avança UM nó por rodada.
-    //
-    // O primeiro tick tira o enrollment do gatilho e o deixa PARADO no nó
-    // `end` (`current_node_id='end'`, ainda `status='active'`); é o SEGUNDO que
-    // EXECUTA o `end` e conclui com `outcome='exhausted'`, que é o que dispara
-    // o aviso. Em produção o cron roda a cada minuto e isso é invisível.
-    //
-    // Medido, porque a primeira versão deste teste tinha um tick só e o
-    // diagnóstico foi para o lugar errado — a suspeita (minha e do autor) era
-    // de que `fn_claim_due_followup_enrollments` estivesse falhando, já que
-    // `claimed: 0` é indistinguível de "nada vencido". Sondei a função direto:
-    //
-    //   SONDA-CLAIM-OK  {"n":1}
-    //   SONDA-TICK      {"claimed":1,"advanced":1,"scheduled":0,"failed":0}
-    //   SONDA-POS       {"status":"active","current_node_id":"end"}
-    //
-    // O claim funcionava o tempo todo. Faltava uma rodada.
     for (let rodada = 0; rodada < 2; rodada += 1) {
       await pool.query(
         "update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1 and status = 'active'",
@@ -685,9 +668,6 @@ describe("presença e recuperação transacionais", () => {
       await c.query("select set_config('request.jwt.claims',$1,true)", [
         JSON.stringify({ sub: GOV_AGENT_A, role: "authenticated" }),
       ]);
-      // Desde a 0490 (#1915) a trilha não tem policy de DELETE para a sessão: a
-      // RLS esconde a linha antes do gatilho, e o DELETE apaga ZERO em vez de
-      // levantar 42501. A contagem explícita é a recusa — "não lançou" não é.
       const apagou = await c.query(
         "delete from followup_enrollment_events where enrollment_id=$1 and idempotency_key='t:2'",
         [enr],
@@ -761,20 +741,6 @@ describe("presença e recuperação transacionais", () => {
     });
   });
   it("contato ANONIMIZADO não ganha aviso — a régua termina calada", async () => {
-    // ═══ POR QUE ESTE CASO EXISTE ═══
-    //
-    // A cascata de LGPD **não cancela** `followup_enrollments`. Então um contato
-    // anonimizado com régua em curso chega ao fim dela DEPOIS da redação, e a
-    // porta do aviso reabriria um item apontando para o compromisso que a
-    // anonimização tinha desligado.
-    //
-    // As outras três portas para `appointment_recovery_review` já guardam isso
-    // (`fn_appointment_recover` recusa contato anonimizado,
-    // `fn_meet_redact_contact` resolve os abertos, e há um bloco de cura no
-    // baseline). Esta era a quarta e nascia sem — e nenhum invariante cobrava a
-    // guarda de quem escreve o `kind` pelo TypeScript. Por isso ela mora DENTRO
-    // do `insert ... select` em `turn-bridge.ts`, e não num `if` antes dele:
-    // no `select`, quem mudar a consulta tem de apagar a linha de propósito.
     await stopFlows();
     const v = (
       await pool.query(
@@ -820,9 +786,6 @@ describe("presença e recuperação transacionais", () => {
       [a.contact],
     );
 
-    // CONTROLE POSITIVO: o enrollment continua vivo depois da anonimização.
-    // Sem isto, "nenhum aviso" poderia ser porque a régua já tinha morrido — e
-    // o teste passaria sem medir a guarda.
     expect(
       (await pool.query("select status from followup_enrollments where id = $1", [rec.enrollment_id])).rows[0].status,
       "a cascata de LGPD passou a cancelar o enrollment — se isso mudou de propósito, este caso perdeu o objeto",

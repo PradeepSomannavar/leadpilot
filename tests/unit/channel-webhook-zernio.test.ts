@@ -1,17 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-/**
- * Entrada do canal intermediado.
- *
- * Este é o módulo que DESTRAVA o envio: o `conversationId` do provider não se
- * deriva do contato — ele o inventa e o entrega aqui. Sem lê-lo e gravá-lo,
- * responder dentro da janela de 24h fica impossível.
- *
- * Metade dos casos abaixo prova o que o parser tem que RECUSAR. Um webhook que
- * aceita o que não devia escreve lixo no banco de quem instalou, e ninguém
- * descobre até a conversa errada aparecer no inbox.
- */
 import { extrairAtribuicaoMeta } from "@/lib/channels/atribuicao-de-anuncio-oficial";
 import {
   parseZernioInbound,
@@ -108,11 +97,6 @@ describe("parse — o que ACEITA", () => {
 });
 
 describe("mensagem de SAÍDA — enviada de fora do CRM", () => {
-  // A primeira versão descartava tudo que era `outgoing` para não duplicar os
-  // envios do próprio CRM. O efeito colateral: mensagem mandada do celular do
-  // operador, ou por outra plataforma na mesma conta, NUNCA aparecia — e o
-  // histórico do cliente ficava pela metade sem nada avisando. A duplicação já
-  // estava resolvida pelo unique de `external_id`.
   const saida = (extra: Record<string, unknown> = {}) =>
     payload(
       {
@@ -223,10 +207,6 @@ describe("clique em anúncio (Clique para o WhatsApp)", () => {
 });
 
 describe("pino de localização — as coordenadas vêm no webhook", () => {
-  // A FORMA medida em 27/10/2026 no log de entregas do provedor (30 dias, 50
-  // pinos): `metadata.location` no nível do EVENTO, ao lado do `referral`, com
-  // `latitude`/`longitude` numéricos — 43 só com eles, 7 também com `name` e
-  // `address`. Valores públicos aqui, nunca o pino de um cliente.
   const pino = (location: unknown, texto = "📍 Location") =>
     payload({ metadata: { location } }, { text: texto });
 

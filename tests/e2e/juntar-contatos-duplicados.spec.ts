@@ -1,41 +1,3 @@
-/**
- * JUNTAR CONTATOS DUPLICADOS — provado PELA TELA, e com o rigor que a
- * irreversibilidade cobra.
- *
- * O motor (`fn_mesclar_contatos`, migration 0215) já tem invariante contra
- * Postgres real. O que este spec guarda é a outra metade, que `curl` não
- * alcança: a porta existe na tela de contatos, o operador escolhe QUEM FICA com
- * os dois cadastros na frente, a fusão só acontece depois de uma confirmação
- * explícita, as mensagens das DUAS pontas ficam com o vencedor, o perdedor some
- * da lista — e quem não é gerente não consegue fundir.
- *
- * ─── A metade que este spec trava PORQUE ela surpreende ────────────────────
- * A CONVERSA do perdedor NÃO acompanha as mensagens dela.
- * `uniq_conversations_1to1_per_contact_session` é único por (org, contato,
- * sessão), e duas duplicatas de WhatsApp chegam pela MESMA sessão — repontar
- * colidiria, então a conversa fica na lápide e a função reporta em
- * `nao_repontado`. É comportamento previsto pela migration 0215, mas é o
- * caminho dominante do recurso, não um canto raro. O spec trava as duas
- * coisas: o desfecho e o fato de que o produto o ANUNCIA com o número.
- *
- * ─── Por que a confirmação é asserção de teste, e não detalhe de estilo ─────
- * A fusão não tem desfazer. O produto já trata como irreversível a EXCLUSÃO de
- * um contato (`ContactsTable` abre um `AlertDialog` "Excluir contato?"), que é
- * a ação menos grave das duas — a exclusão some com um cadastro, a fusão
- * reescreve o histórico de dois. Um clique único que funde e pronto seria a
- * única ação sem retorno do produto sem porteiro. Medido nesta sessão: antes do
- * conserto, um clique em "Juntar" mesclava direto.
- *
- * ─── O que se mede, e como ─────────────────────────────────────────────────
- * Contagem de linhas no BANCO antes/depois (conversas, mensagens, negócios),
- * `el.checked` do rádio, texto lido do DOM, `document.scrollWidth` para o
- * transbordo — nunca "parece certo". Toast é sinal de intenção, não de
- * persistência: toda asserção de efeito é relida depois de `reload()`.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/juntar-contatos-duplicados.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -62,18 +24,7 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 
 let creds: Creds;
 
-/**
- * Sufixo único por execução. O banco de e2e é COMPARTILHADO entre frentes e
- * `contacts.phone_number` tem índice único parcial por organização — dois runs
- * com o mesmo número colidiriam no INSERT, e o vermelho leria como bug de tela.
- */
 const SUFIXO = `${Date.now()}`.slice(-7);
-/**
- * As duas grafias do MESMO celular: 12 dígitos (como o `wa_id` do inbound às
- * vezes chega) e 13 (como o brasileiro digita). Strings distintas para o
- * Postgres — por isso o índice único não as barra — e a mesma pessoa para
- * `canonicalPhoneBR`, que é o que a detecção usa.
- */
 const LOCAL_8 = `9${SUFIXO}`; // 8 dígitos, faixa de celular (começa em 9)
 const TELEFONE_12 = `+5531${LOCAL_8}`; // 55 + 31 + 8 = 12
 const TELEFONE_13 = `+55319${LOCAL_8}`; // 55 + 31 + 9 + 8 = 13
@@ -81,12 +32,6 @@ const TELEFONE_13 = `+55319${LOCAL_8}`; // 55 + 31 + 9 + 8 = 13
 const NOME_PRINCIPAL = `Duplicado Fica ${SUFIXO}`;
 const NOME_ABSORVIDO = `Duplicado Absorvido ${SUFIXO}`;
 
-/*
- * O PAR PARECIDO (spec 31, PR A): dois nomes que dividem palavras raras, sem
- * nenhum telefone ou e-mail em comum. Não entra no grupo forte; aparece em
- * "Parecidos — confira". Os nomes são os do caso da spec, sem sufixo: a limpeza
- * acha a fixture pelo nome exato.
- */
 const NOME_SORRISO_A = "Clínica Exemplo Sorriso";
 const NOME_SORRISO_B = "Exemplo Sorriso Clínica Dental";
 // Telefones diferentes, para o par NÃO cair no grupo forte de "mesmo telefone".
@@ -98,9 +43,6 @@ let idAbsorvido = "";
 let idSorrisoA = "";
 let idSorrisoB = "";
 let sessaoId = "";
-// Uma sessão de canal a mais: as duas conversas do par parecido não podem
-// dividir a sessão, senão a fusão deixa uma na lápide (ver o bloco do teste de
-// fusão, mais abaixo). Aqui queremos o caminho limpo: as duas conversas migram.
 let sessaoB = "";
 
 async function login(page: Page, email: string, senha: string): Promise<void> {
@@ -116,16 +58,6 @@ async function captura(page: Page, nome: string): Promise<void> {
   await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
 }
 
-/**
- * O cartão do grupo deste run, dentro do diálogo.
- *
- * ⚠️ Ancorar só pelos dois NOMES não serve: o `div` mais interno que contém os
- * dois é a GRADE dos dois cadastros, e o motivo ("Agrupados por: …") e o botão
- * "Juntar" ficam FORA dela — irmãos, não descendentes. Medido: com aquele
- * seletor, `getByRole("button", { name: /juntar/ })` devolvia zero e um teste
- * de permissão passou por AUSÊNCIA do botão, que é um verde pelo motivo errado.
- * Ancorar no nome + no botão pega o cartão inteiro.
- */
 function grupoDoRun(page: Page, dialogo: Locator): Locator {
   return dialogo
     .locator("div")
@@ -144,12 +76,6 @@ async function contarPor(tabela: string, coluna: string, contatoId: string): Pro
   return count ?? 0;
 }
 
-/**
- * `messages.contact_id` é NOT NULL e aponta DIRETO para o contato — não é
- * derivado da conversa. Contar por ele mede o que a fusão precisa repontar:
- * uma fusão que movesse só a conversa deixaria as mensagens penduradas na
- * lápide, e a tela do contato vencedor abriria vazia.
- */
 async function contarMensagensDoContato(contatoId: string): Promise<number> {
   return contarPor("messages", "contact_id", contatoId);
 }
@@ -204,16 +130,6 @@ async function criarConversaCom(
   return conversaId;
 }
 
-/**
- * Apaga a fixture deste spec — TODA ela, por prefixo de nome, e não só os ids
- * desta execução.
- *
- * O Playwright REINICIA o processo do worker depois de um teste vermelho, e o
- * módulo é reavaliado: `SUFIXO` muda, o `beforeAll` roda de novo e cria um
- * segundo par. Medido nesta sessão: uma rodada com 3 vermelhos deixou 3 pares
- * de contatos no banco compartilhado, porque o `afterAll` do worker morto nunca
- * rodou. Limpar por prefixo recolhe o que ficou para trás.
- */
 async function limparFixtures(): Promise<void> {
   const { data } = await admin
     .from("contacts")
@@ -234,9 +150,6 @@ async function limparFixtures(): Promise<void> {
   ];
   if (ids.length === 0) return;
 
-  // Dispensas gravadas pelo teste "Não são a mesma empresa" apontam para os ids
-  // desta fixture. Sem apagá-las, a próxima rodada veria um par "já dispensado"
-  // com ids que não existem mais.
   await admin.from("merge_queue").delete().eq("organization_id", creds.org_id).overlaps("candidates", ids);
 
   const { data: conversas } = await admin.from("conversations").select("id").in("contact_id", ids);
@@ -252,13 +165,6 @@ async function limparFixtures(): Promise<void> {
   await admin.from("contacts").delete().in("id", ids);
 }
 
-/**
- * Liga ou desliga a SUGESTÃO DE DUPLICADO PELO NOME nesta organização (#4138).
- *
- * Ela nasce desligada em toda organização — este spec é o do par parecido, então
- * liga a opção no `beforeAll` e devolve o estado anterior no `afterAll`, para não
- * deixar a organização do e2e com uma configuração que outro spec não esperava.
- */
 async function ligarSugestaoPorNome(ligada: boolean): Promise<void> {
   const { data, error } = await admin
     .from("organizations")
@@ -343,9 +249,6 @@ test.describe("Contatos duplicados — juntar pela tela", () => {
     await criarConversaCom(idSorrisoA, 1, sessaoId);
     await criarConversaCom(idSorrisoB, 1, sessaoB);
 
-    // `last_activity_at` decide o `principal_sugerido`. Deixar o vencedor com a
-    // atividade mais recente torna a sugestão determinística — o spec ainda
-    // exerce a TROCA do rádio, que é o ponto do controle explícito.
     await admin
       .from("contacts")
       .update({ last_activity_at: new Date().toISOString() })
@@ -500,12 +403,6 @@ test.describe("Contatos duplicados — juntar pela tela", () => {
     const grupo = grupoDoRun(page, dialogo);
     const juntar = grupo.getByRole("button", { name: /^juntar$/i });
 
-    // Duas saídas aceitáveis, e o spec mede QUAL delas: ou o controle não é
-    // oferecido a quem não pode, ou ele é oferecido e recusa com um 403 legível.
-    //
-    // Anotar o caminho não é enfeite: um `if` que nunca entra deixa o teste
-    // verde por AUSÊNCIA, e um seletor errado produz exatamente essa ausência —
-    // foi o que aconteceu na primeira rodada deste arquivo.
     const oferecido = await juntar.count();
     // eslint-disable-next-line no-console
     console.log(`[quem-nao-pode] botão "Juntar" oferecido ao agent: ${oferecido}`);
@@ -565,12 +462,6 @@ test.describe("Contatos duplicados — juntar pela tela", () => {
     expect(filas ?? []).toHaveLength(1);
     expect((filas ?? [])[0]).toMatchObject({ status: "discarded", reason: "nao_sao_a_mesma" });
 
-    // Recarrega a PÁGINA e reabre: a tela guarda a lista em cache, então só fechar e
-    // reabrir a janela não pede nada ao servidor. Com o recarregamento, o par fora
-    // prova que a dispensa ficou gravada, e não que a tela lembrou dela.
-    // A espera pela resposta vem ANTES do clique: depois do recarregamento não há
-    // cache, então o GET sai de verdade — e conferir "nenhum nome" antes de ele
-    // chegar passaria sem medir nada (a lista ainda carregando também tem zero).
     await page.reload();
     const listaRelida = page.waitForResponse(
       (r) => r.url().includes("/api/v1/contacts/duplicates") && r.request().method() === "GET",
@@ -682,11 +573,6 @@ test.describe("Contatos duplicados — juntar pela tela", () => {
     const r = await resposta;
     expect(r.status(), "manager pode fundir").toBe(200);
 
-    // ── DEPOIS, no BANCO. Toast não é persistência. ────────────────────────
-    //
-    // MENSAGEM é o que não pode se perder, e é o que a fusão move inteiro:
-    // `messages.contact_id` não tem índice único por contato, então as três
-    // linhas do perdedor passam para o vencedor sem colidir.
     const msgsDepois = await contarMensagensDoContato(idPrincipal);
     expect(msgsDepois, "nenhuma mensagem se perdeu na fusão").toBe(
       msgsAntesPrincipal + msgsAntesAbsorvido,
@@ -696,18 +582,6 @@ test.describe("Contatos duplicados — juntar pela tela", () => {
       "a lápide não segura mais mensagem nenhuma",
     ).toBe(0);
 
-    // ⚠️ CONVERSA é OUTRA HISTÓRIA, e este bloco existe para que ela não passe
-    // despercebida. `uniq_conversations_1to1_per_contact_session` é único por
-    // (org, contato, sessão de canal) — e duas duplicatas de WhatsApp chegam,
-    // por construção, pela MESMA sessão. Repontar a conversa do perdedor
-    // colidiria com a que o vencedor já tem, então ela FICA na lápide.
-    //
-    // Medido nesta fixture: `repontado` = {messages.contact_id: 3,
-    // demandas.contact_id: 1}, `nao_repontado` = {conversations.contact_id: 1}.
-    // Não é acidente nem bug de tela: é o desfecho previsto pela função, e o
-    // caminho DOMINANTE do recurso (a duplicata nasce do mesmo número no mesmo
-    // canal). Este spec trava o que o produto entrega hoje E trava que ele DIZ
-    // isso — silêncio aqui leria como "juntou tudo".
     const corpoDaResposta = (await r.json()) as {
       data: { repontado: Record<string, number>; nao_repontado: Record<string, number> };
     };
@@ -725,9 +599,6 @@ test.describe("Contatos duplicados — juntar pela tela", () => {
       conversasAntesPrincipal,
     );
 
-    // O PARCIAL TEM VOZ: o operador é avisado de quantas linhas ficaram para
-    // trás, com o número. Uma fusão parcial anunciada como "pronto" esconderia
-    // exatamente o caso em que alguém precisa olhar.
     const avisos = await page.locator("[data-sonner-toast]").allInnerTexts();
     expect(
       avisos.join(" | "),

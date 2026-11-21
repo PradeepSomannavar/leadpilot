@@ -34,13 +34,6 @@ interface LinhaDoBanco {
   quando_enviar?: string | null;
 }
 
-/**
- * Banco de mentira com as duas consultas do preparo, roteadas pelo SQL.
- *
- * A separação não é conveniência: a query de HISTÓRICO é o freio, e um teste que
- * a devolvesse junto com a do material provaria o caminho feliz sem provar
- * nenhum dos quatro casos de reenvio.
- */
 function banco(
   material: LinhaDoBanco | null,
   historico: { nas_ultimas_24h: number | string; ultimo: Date | string | null } = {

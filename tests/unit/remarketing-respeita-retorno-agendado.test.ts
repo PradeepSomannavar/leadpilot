@@ -1,29 +1,3 @@
-/**
- * O FLUXO DE SILÊNCIO NÃO FALA POR CIMA DE UM RETORNO AGENDADO.
- *
- * ## O defeito (medido numa instalação real, 25/09/2026)
- *
- * A cliente avisou que só compraria no dia 30, quando recebe o salário. O agente
- * agendou o retorno (`schedule_followup`) e respondeu "te escrevo no dia 30, sem
- * pressa". Uma hora depois o fluxo de silêncio a inscreveu de novo e mandou
- * pedido de dados; estavam na fila a oferta que ela já tinha aceitado (dia
- * seguinte) e a "última oportunidade" (dia 28). Nada ligava o retorno ao fluxo.
- *
- * ## O que este arquivo prende
- *
- * - a varredura de silêncio não inscreve quem tem retorno VIVO nem quem tem um
- *   retorno que ACABOU DE SAIR (issue #2907 — a régua real, não um Set de mão),
- *   e inscreve os demais;
- * - a inscrição que já andava fica SEGURADA até a data que a regra devolve, com
- *   um evento legível no dossiê — sem enfileirar o envio;
- * - controle: sem retorno, o mesmo passo enfileira o envio.
- *
- * ## O que NÃO prova
- *
- * As consultas reais (`retorno-segura-o-fluxo.ts` sobre o PostgREST) — a régua da
- * consulta foi conferida contra um banco de produção ao escrever o conserto, e o
- * espelho em SQL puro mora no invariante da varredura (`test:db`).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
@@ -41,11 +15,6 @@ import { createSupabaseSilenceSweepDb, runSilenceSweep, type SilenceSweepDb } fr
 const AGORA = new Date("2026-09-25T15:00:00.000Z");
 const RETORNO = "2026-09-30T12:00:00.000Z";
 
-/**
- * Fake do PostgREST que responde `cron_jobs` por consulta — a régua real do
- * `createSupabaseSilenceSweepDb` roda em cima dele (o fake grava a cadeia e
- * devolve as linhas dadas; filtrar é trabalho do Postgres).
- */
 function adminDeCronJobs(respostas: Array<Array<Record<string, unknown>>>) {
   let consultas = 0;
   const chain: Record<string, unknown> = new Proxy(
@@ -116,12 +85,6 @@ describe("varredura de silêncio", () => {
   });
 
   it("⭐ #2907: retorno JÁ EXECUTADO há 2 h também segura — a varredura não inscreve por cima", async () => {
-    // A régua REAL (o adapter de produção sobre o PostgREST), e não um Set de mão:
-    // o disparo one-shot deixa `enabled=false`, sem `cancelled_at`, sem
-    // `last_error` e com `next_run_at` onde o retorno saiu. Antes do conserto a
-    // varredura via este contato como simplesmente silencioso e o inscrevia no
-    // minuto seguinte — medido em produção: retorno às 18:56:04, inscrição às
-    // 18:56:00, "Follow-up 1" às 18:58:05.
     const { admin } = adminDeCronJobs([
       [], // nenhum retorno agendado (vivo)
       [{ contact_id: "contato-com-retorno", next_run_at: new Date(Date.now() - 2 * 3_600_000).toISOString() }],

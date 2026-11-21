@@ -1,32 +1,3 @@
-/**
- * O ENCAMINHAMENTO NÃO DUPLICA NO SEGUNDO CLIQUE, E O TOAST DIZ A VERDADE.
- *
- * ─── O que se mediu na tela, e o que este teste trava ───────────────────────
- *
- * Dois defeitos do MESMO hook, vistos operando de verdade:
- *
- *  1. **Duplo clique encaminhava duas vezes.** O mesmo POST voltava 201 duas
- *     vezes, com 10 ms de diferença, e nasciam duas linhas com o mesmo
- *     `forwarded_from_message_id` (e duas bolhas no destino). A causa é a chave
- *     de idempotência: `apiClient.post` SORTEIA uma chave nova quando nenhuma
- *     vem (`lib/api/client.ts`), então o `comIdempotencia` da rota nunca via a
- *     repetição. O `disabled={isPending}` da tela não cobre isso — o estado de
- *     pendência só pinta o botão DEPOIS do segundo clique.
- *
- *  2. **O toast dizia "Mensagem encaminhada." quando o envio falhou.** Sem canal
- *     conectado, toda resposta do forward voltou 201 com `status: "failed"` e
- *     `error_code: "waha_error"` — e a tela dava sucesso verde e fechava o
- *     diálogo. Não é do ambiente de quem testou: canal caído, sessão expirada
- *     ou número banido produzem a mesma resposta.
- *
- * O caminho é o REAL: o hook de produção, com `apiClient` mockado só no fio
- * (o que sairia na rede está nas chaves e nos argumentos das chamadas).
- *
- * A sabotagem que o caso do duplo clique pega: tirar a chave estável do hook
- * (voltar a chamar `post` sem `idempotencyKey`) deixa o 1º caso VERMELHO. A que
- * o caso da falha pega: devolver o toast de sucesso para `status: "failed"`
- * deixa o 5º VERMELHO.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -171,11 +142,6 @@ describe("encaminhar: o toast diz a verdade sobre o desfecho", () => {
     );
   });
 
-  // Revisão deliberada do #2835 ("o motivo gravado pelo envio vence o código do
-  // adaptador"): o texto gravado pode ser o cru do transporte, com endereço
-  // interno. Agora a frase NOSSA do código vence o texto gravado — e a de canal
-  // excluído, na conversa, não fala de automação. O texto gravado só aparece
-  // quando nenhuma frase conhece o código (ver `lib/inbox/motivo-da-falha.ts`).
   it("a frase nossa do código vence o texto gravado, sem falar de automação", async () => {
     post.mockResolvedValueOnce({
       data: {

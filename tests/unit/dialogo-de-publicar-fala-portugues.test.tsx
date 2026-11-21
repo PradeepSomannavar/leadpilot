@@ -1,13 +1,3 @@
-/**
- * O DIÁLOGO "PUBLICAR V?" FALA PORTUGUÊS, NÃO JARGÃO DE MANUAL.
- *
- * MEDIDO na tela (issue #1694, item 3): a caixa dizia
- * "A versão atual (nenhuma) será marcada como **superseded**", "**Provider:**
- * openai" e "Prompt: **+65 chars**" — inglês e id cru para o dono da clínica.
- *
- * Este teste guarda as três frases novas E as três que sumiram: o vermelho
- * abaixo é o jargão voltando à tela.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

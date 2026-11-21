@@ -1,21 +1,3 @@
-/**
- * O MESMO CASO NÃO VIRA DOIS AVISOS NO CELULAR DA EQUIPE.
- *
- * Três forças empurram para a duplicata, e nenhuma delas é hipotética:
- *
- *   1. o dreno do `event_log` REENTREGA a mesma linha em retry;
- *   2. há TRÊS drenos em processos diferentes (cron, worker, e o atalho de
- *      desenvolvimento dentro da requisição) lendo a mesma fila;
- *   3. o handler faz uma chamada de rede no meio — e um processo que morra
- *      entre o envio e a gravação do `enviado` deixa a linha `pendente` com a
- *      mensagem já no celular de alguém.
- *
- * A defesa são os dois índices parciais da migration 9240 (`..._abertura_unica`
- * e `..._atualizacao_unica`, que somam o `update_event_id`): o handler
- * REIVINDICA a entrega ANTES de tocar a rede, e o `23505` é o sinal de que
- * outro processo chegou primeiro. Mandar duas vezes é pior que mandar tarde —
- * a equipe aprende a ignorar um canal que repete.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -172,9 +154,6 @@ describe("idempotência do aviso", () => {
   });
 
   it("crash entre o transporte e o `enviado`: a rodada seguinte NÃO reenvia enquanto a reivindicação é recente", async () => {
-    // Este é o caso que justifica a janela dos 2 minutos. A linha ficou
-    // `pendente` com a mensagem JÁ no celular de alguém; reenviar é o desfecho
-    // caro, esperar é o barato.
     const { deps, enviados } = monta(
       entrega({ updated_at: new Date(AGORA.getTime() - 30_000).toISOString() }),
     );
@@ -207,9 +186,6 @@ describe("idempotência do aviso", () => {
   });
 
   it("entrega com mais de 24 h vira `cancelado: expirou` — e a Central diz", async () => {
-    // O aviso de um caso de ontem chega hoje como ruído: a equipe já viu o caso
-    // na tela, ou o cliente já foi embora. O que precisa aparecer é que ele NÃO
-    // saiu, e isso é o item na Central.
     const { deps, enviados, patches, central } = monta(
       entrega({
         created_at: new Date(AGORA.getTime() - VALIDADE_DA_ENTREGA_MS - 1000).toISOString(),

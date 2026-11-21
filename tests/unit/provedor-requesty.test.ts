@@ -1,18 +1,3 @@
-/**
- * A REQUESTY É PROVEDOR DE PRIMEIRA CLASSE, e é ROTEADOR.
- *
- * Mesmo formato de `provedor-deepseek.test.ts`: `provedores-x-registry.test.ts`
- * casa a lista com o registry genérico, e ESTE arquivo prende o caso concreto.
- * A diferença para a DeepSeek é que a Requesty revende modelos de vários
- * fabricantes, como a OpenRouter, e por isso atravessa também os pontos que só
- * roteador atravessa:
- *
- *  - ESCRITA: `versionCreateSchema` e as portas que derivam de
- *    `IDS_DE_PROVEDOR` aceitam provider=requesty.
- *  - EXECUÇÃO: o registry de produção e o runtime de ensaio instanciam a
- *    Requesty como OpenAI-compatível, em Chat Completions.
- *  - ROTEADOR: a capacidade sai do prefixo do fabricante no id.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ehRoteador, modelCapabilities } from "@/lib/agent-engine/edge/llm/capabilities";

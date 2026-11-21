@@ -16,27 +16,6 @@ import {
   ruidoQuantizado,
 } from "../helpers/png-sintetico";
 
-/**
- * O AJUSTE DO LOGO NO NAVEGADOR — o caso da issue #1655 medido em bytes.
- *
- * A pessoa tem um PNG de 1536×1024 com o logo ocupando só o meio; o servidor
- * recusa por passar de 512 KB e ela trava na tela. O que este arquivo mede:
- *
- *   1. arquivo DENTRO do teto passa reto — byte a byte, sem decodificar nada;
- *   2. o recorte da margem transparente entrega o arquivo ≤512 KB com as
- *      dimensões EXATAS da caixa útil e o alfa intacto;
- *   3. quando o recorte não basta, a largura cai até caber (e para no piso);
- *   4. quando nem no piso cabe, `recusar` sobe — não se submete arquivo que o
- *      servidor vai rejeitar, e a mensagem continua sendo a de sempre;
- *   5. sem decodificador no ambiente, o original vai ao servidor — que é quem
- *      decide, como antes.
- *
- * O motor injetado aqui é um PNG de verdade (`tests/helpers/png-sintetico.ts`):
- * o teste lê o ARQUIVO QUE SAIU, não uma estimativa de tamanho. O que não se
- * prova aqui é o `<canvas>` em si — o jsdom da suíte não tem um, e o caso (5) é
- * exatamente o caminho em que isso não pode quebrar o upload.
- */
-
 const LIMITE = TAMANHO_MAXIMO_DO_LOGO;
 
 // O motor de PNG e a caixa útil vêm de `tests/helpers/png-sintetico.ts` — o mesmo
@@ -131,10 +110,6 @@ describe("ajustarLogo — cortar e reduzir ANTES de deixar o teto de 512 KB deci
   });
 
   it("quando o recorte não basta, reduz a largura até caber — e para no piso", async () => {
-    // Sem margem para cortar (JPEG-like: alfa opaco em todo pixel), o ajuste só
-    // tem a escada de larguras. Medido nesta árvore, com o PNG do helper:
-    //   800×533 → 832.932 bytes (não cabe) · 640×427 → 534.154 (não cabe)
-    //   512×341 → 341.661 bytes (cabe) — e 512 é o PISO da escada.
     const original = arquivoDe(
       "tela-cheia.png",
       montarPng(1536, 1024, opaco(ruidoQuantizado(1536, 1024, 0x1656))),

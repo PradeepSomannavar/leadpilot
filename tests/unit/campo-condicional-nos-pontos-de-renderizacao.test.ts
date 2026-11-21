@@ -3,20 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * A FIAÇÃO DOS QUATRO PONTOS QUE RENDERIZAM CAMPOS PERSONALIZADOS (#2728).
- *
- * O filtro mora num lugar só — `CustomFieldsEditor`, o renderizador único que
- * os quatro pontos compartilham — e é ISSO que esta suíte protege: o dia em que
- * alguém renderizar `fieldDefs` direto num deles (um `fields.map` novo), o
- * campo condicional volta a aparecer e nenhum teste de DOM do editor percebe,
- * porque o editor continua filtrando os campos que passam por ele.
- *
- * O segundo fio é a PRESERVAÇÃO DO DADO: os três editores entregam o objeto de
- * valores INTEIRO ao editor (`value={...}`), então o que está escondido segue
- * dentro do estado — e vai para o save. Um deles montando `value` só com os
- * campos visíveis apagaria o dado gravado toda vez que a condição mudasse.
- */
 const EDITORES = [
   "components/contacts/EditContactDialog.tsx",
   "components/inbox/CRMSidePanel.tsx",

@@ -1,25 +1,3 @@
-/**
- * LGPD Art. 18 II — a exportação do titular deve trazer a transcrição da mídia.
- *
- * ═══ O defeito que este arquivo fecha ═══
- *
- * O export (`data.json` + `report.pdf`) nunca leva o binário da mídia: a
- * mensagem diz só que TEM mídia (`has_media`). O `media-derive-worker`
- * (migration 0497) guarda o que a IA TRANSCREVEU/extraiu de cada mídia em
- * `messages.media_derived_text` — e a anonimização o APAGA quando o titular
- * pede eliminação (#1989). No Art. 18 II vale a mesma régua do resto do
- * coletor: o que se apaga a pedido dele é o que se entrega a pedido dele. O
- * export lia de `messages` sem `media_derived_text`, então quem pedia acesso
- * não recebia o texto que a organização efetivamente leu do áudio/imagem dele.
- *
- * ═══ Onde mora o resto da prova ═══
- *
- * Aqui o foco é o PAYLOAD — que é literalmente o `data.json` gerado pelo
- * worker (`JSON.stringify(data, null, 2)`), nos dois caminhos que leem
- * `messages`: as do titular e as de grupo que ele escreveu. A linha do PDF é
- * provada em `lgpd-pdf-transcricao.test.ts`; a máscara da prévia da
- * solicitação, em `lgpd-preview-mascara-transcricao.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({ admin: vi.fn() }));

@@ -1,15 +1,3 @@
-/**
- * A COMISSÃO DO ITEM VAI PARA QUEM ATENDEU, NÃO PARA QUEM APERTOU O BOTÃO.
- *
- * `fn_finalizar_comanda` gera comissão para todo `sale_items` com
- * `attendant_user_id`. Quem atendeu um agendamento está em
- * `calendar_appointments.owner_user_id` ("o ATENDENTE dono", no schema). Quem
- * fatura em lote, ou abre a comanda no balcão a partir do agendamento, costuma
- * ser outra pessoa (a recepção). Gravar o operador como atendente do item dava
- * a ele a comissão do serviço que outro prestou.
- *
- * O instrumento é a linha que a rota manda para `sale_items`.
- */
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 

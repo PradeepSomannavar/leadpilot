@@ -3,13 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { claimJobs, faltaParaOProximoJob } from "@/lib/agent-engine/queue/queue";
 
-/**
- * Guarda do contrato entre o claim e o relógio, sem fingir que o dublê executa
- * SQL. A semântica por canal/motivo roda contra Postgres no invariante irmão.
- * Se apenas o claim filtrar holds, o job continua vencido e sem as marcas que
- * permitem à liberação espaçar o retorno. O claim precisa reter, e o relógio
- * pode então dormir: a fila já guardou o horário original em `held_run_after`.
- */
 async function consultas(): Promise<{ claim: string; relogio: string }> {
   const chamadas: string[] = [];
   const client = {

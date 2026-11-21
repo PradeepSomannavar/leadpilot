@@ -1,21 +1,3 @@
-/**
- * A FICHA MOSTRA OS TELEFONES EXTRAS (Spec 31, B1, item 3; tela de B2, item 7).
- *
- * Com extra, o bloco "Telefones" lista o principal e cada extra com tipo,
- * WhatsApp, rótulo e, quando veio de uma junção de fichas, a origem. Sem extra,
- * a linha "Telefone" segue como hoje, com o tipo ao lado do número. Quem tem
- * papel `agent` ou acima vê as ações de editar; quem só lê, não.
- *
- * Mesmo molde de `ficha-mostra-a-origem-da-campanha.test.tsx`: a ficha renderiza
- * com um contato controlado pelo teste, e o controle de vacuidade garante que o
- * título apareceu antes de se afirmar a ausência de qualquer coisa.
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ─────────────────────
- * - Tirar o `BlocoDeTelefones` (a ficha volta a mostrar só o principal): o caso
- *   "mostra o extra" cai.
- * - Trocar o rótulo de origem `fusao` por nada: o caso "veio da junção" cai.
- * - Editar o bloco (B2): os casos de papel e de "Tornar principal" abaixo caem.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";

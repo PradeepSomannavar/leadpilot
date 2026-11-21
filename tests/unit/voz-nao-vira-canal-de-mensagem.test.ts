@@ -1,27 +1,3 @@
-/**
- * A LINHA DE CHAMADA DE VOZ NÃO PODE SER ESCOLHIDA PARA MANDAR RECADO.
- *
- * `channel_sessions` deixou de ser só a tabela dos transportes de texto quando a
- * migration 0232 pôs `'wacalls'` no CHECK de `provider`. Dezenas de leituras
- * daquela tabela dizem "canal" e querem dizer "canal de mensagem" — e nenhuma
- * delas filtra provider. Uma organização que pareia voz passa a ter, na mesma
- * tabela, uma linha `WORKING`, sem `waha_session_name` e sem telefone.
- *
- * Os dois pontos medidos aqui são os que produzem EFEITO errado, não só tela
- * feia:
- *
- *   - `listSelectableChannels` é a fonte única dos seletores de "Número
- *     conectado" e alimenta `lib/ai/agents/first-publication.ts`, que amarra o
- *     primeiro agente publicado a `canais[0]` — o mais ANTIGO. Numa organização
- *     que pareou voz antes de conectar o WhatsApp, o primeiro agente nascia
- *     preso a um canal que nunca recebe mensagem.
- *   - `sessaoProntaParaEnvio` escolhe por onde uma automação envia. Com
- *     `.limit(1)` e sem provider, ela podia devolver a linha de voz e a
- *     automação "enviava" texto por um canal sem transporte de texto.
- *
- * O teste dirige as funções contra um banco de mentira que APLICA os filtros —
- * medir a query devolvida seria medir a forma, não o desfecho.
- */
 import { describe, expect, it } from "vitest";
 
 import { listSelectableChannels } from "@/lib/channels/selectable";
@@ -29,11 +5,6 @@ import { sessaoProntaParaEnvio } from "@/lib/automation/start-conversation";
 
 type Linha = Record<string, unknown>;
 
-/**
- * Um `from(...)` encadeável que guarda predicados e só resolve no `await` —
- * como o PostgREST faz. Suporta o que estas duas funções usam: `eq`, `is`,
- * `in`, `order`, `limit`, `select`.
- */
 function bancoDeMentira(linhas: Linha[]) {
   const chamadas: string[] = [];
   const construir = () => {
@@ -111,9 +82,6 @@ describe("o seletor de canais não oferece a linha de chamada de voz", () => {
   });
 
   it("organização que SÓ pareou voz não tem canal nenhum a oferecer", async () => {
-    // "Nenhum" é a resposta honesta: quem chama devolve `no_channel` e o retrato
-    // da instalação conta zero, em vez de anunciar um canal conectado que não
-    // recebe mensagem.
     const { db } = bancoDeMentira([VOZ]);
     expect(await listSelectableChannels(db, "org")).toEqual([]);
   });

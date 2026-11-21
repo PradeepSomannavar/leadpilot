@@ -1,20 +1,3 @@
-/**
- * AVISO À EQUIPE PELO NÚMERO OFICIAL, COM MODELO APROVADO (migration 9094) — pela tela.
- *
- * O caso que esta spec prova é o de quem só tem o número oficial estável: antes,
- * a tela "Aviso no WhatsApp" nem oferecia esse número, e o aviso à equipe nunca
- * saía. Agora ele aparece no seletor marcado "só modelo aprovado", a tela pede o
- * modelo (e mostra o texto que vai sair), salva, e o teste passa da barreira do
- * canal — a recusa que sobra é a do ambiente (o endereço público desta bancada),
- * a mesma de qualquer conexão.
- *
- * E o modelo que deixa de servir (voltou para revisão na plataforma) trava o
- * aviso com uma frase que diz o que fazer.
- *
- * Os dados são sintéticos: uma conexão oficial semeada pelo service role, sem
- * rede nenhuma — o teste é recusado ANTES do transporte, então nenhum provedor
- * é chamado e não há dublê a subir.
- */
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -147,13 +130,6 @@ test.describe("aviso à equipe pelo número oficial", () => {
     await expect(page.getByTestId("alerta-oficial_sem_modelo")).toHaveCount(0);
     await captura(page, "20-salvo");
 
-    // ─── 4. o teste passa da barreira do canal ──────────────────────────────
-    //
-    // Antes, a recusa era "só envia mensagens aprovadas". Agora o modelo leva o
-    // aviso, e o que recusa é o ambiente desta bancada (sem endereço público),
-    // o mesmo de qualquer conexão — antes de qualquer chamada ao provedor.
-    // A frase vem do TOAST da resposta, e não do bloco de alertas (que diz a
-    // mesma coisa com outras palavras e está sempre na tela nesta bancada).
     await page.getByRole("button", { name: /Enviar aviso de teste/ }).click();
     const resposta = page.locator("[data-sonner-toast]").last();
     await expect(resposta).toBeVisible({ timeout: ESPERA });

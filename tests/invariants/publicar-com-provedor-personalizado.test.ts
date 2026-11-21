@@ -1,17 +1,3 @@
-/**
- * AGENTE COM O PROVEDOR PERSONALIZADO PUBLICA — PELO QUE O PRÓPRIO ENDPOINT DEVOLVEU.
- *
- * A 0413 trouxe o "Provedor personalizado (compatível com OpenAI)", mas a
- * `fn_publish_ai_agent_version` conferia o modelo só no catálogo GLOBAL
- * `ai_models`, onde nada escreve linha `custom`. Medido numa VPS real: a
- * credencial validada, o rascunho com um modelo que o endpoint devolveu em
- * `/models`, e todo "Publicar" respondendo `model_not_found`.
- *
- * A 0418 confere, para `custom`, a lista gravada na credencial da versão
- * (`models_available`). Este arquivo cobra no banco de verdade os dois
- * sentidos: o modelo da lista PUBLICA; o que está fora dela, ou a versão
- * `custom` sem credencial própria, continua RECUSADO.
- */
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { beforeAll, afterAll, it, expect } from "vitest";
@@ -28,11 +14,6 @@ afterAll(() => pool.end());
 
 const MODELO_DO_ENDPOINT = "qwen3:14b";
 
-/**
- * Um agente sem versão publicada, o canal conectado e UM rascunho `custom`.
- * `comCredencial=false` é a versão sem chave própria — que para um endpoint de
- * empresa não tem plataforma que a substitua.
- */
 async function rascunhoCustom(modelo: string, comCredencial = true) {
   const f = await replyFixture(pool);
   await pool.query("update ai_agents set published_version_id=null where id=$1", [f.agent]);

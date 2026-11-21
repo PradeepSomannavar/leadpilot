@@ -2,10 +2,6 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import { WacallsClient, wacallsFriendlyError, wacallsSemConexao } from "./client";
 
-/**
- * O corpo EXATO que o WaCalls devolveu na VPS em 2026-09-15 11:10 UTC, 60 s
- * depois de "sessão pareada" — copiado do log do app, não reconstruído.
- */
 const SOCKET_CAIDO = new Error(
   'wacalls_500: {"error":"usync devices: failed to send usync query: websocket not connected"}\n',
 );

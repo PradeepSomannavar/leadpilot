@@ -1,12 +1,4 @@
 // @vitest-environment node
-/**
- * A MÁSCARA DA INGESTÃO TEM O BRASIL POR BAIXO DE QUALQUER PAÍS (doc 88).
- *
- * Uma organização que troca de BR para PT continua tendo cliente brasileiro na
- * conversa. Com só os padrões de Portugal, `CPF 123.456.789-09` e
- * `CEP 01310-100` passavam intactos para o índice do RAG — a própria troca de
- * país desligava a máscara que existia antes dela.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

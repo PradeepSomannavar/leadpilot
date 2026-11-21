@@ -1,32 +1,3 @@
-/**
- * SALVAR A PROTEÇÃO DE ENVIO NÃO PODE CONGELAR O PADRÃO DO DIA — PELA TELA.
- *
- * ─── Por que esta spec existe, e por que um teste unitário não bastava ─────
- *
- * O defeito que ela vigia deixou uma instalação real MUDA por um dia inteiro:
- * `channel_knobs.allow_sunday = false`, gravado sem que ninguém tivesse
- * escolhido desligar o domingo. A ficha semeava o Switch com o default vigente
- * e o `handleSave` mandava o booleano cru — então salvar aquela ficha por
- * QUALQUER outro motivo congelava o padrão do dia como override permanente.
- * Quando o produto virou o default para `true`, a instalação não foi junto.
- *
- * `tests/unit/anti-ban-nao-congela-o-padrao.test.ts` já cobre a regra pura, e
- * tem até uma cerca que lê o `AntiBanSheet.tsx` atrás da chamada. Mas cerca de
- * texto morre no dia em que o componente for reescrito, renomeado ou extraído
- * para um hook — e ela nunca provou o que importa: que o valor que sai da TELA
- * e chega ao BANCO é `null`. Entre a função e a linha do banco há um formulário,
- * um mutation, uma rota e um Zod; nenhum deles é exercitado por unitário.
- *
- * Esta spec fecha o vão medindo as duas pontas: o estado da linha ANTES, o
- * clique real no botão de salvar, e o estado da linha DEPOIS.
- *
- * ─── As duas direções, e por que as duas precisam estar aqui ──────────────
- *
- * Um "conserto" que devolvesse `null` sempre também passaria no primeiro caso —
- * e tornaria o Switch decorativo, que é um defeito PIOR: a tela ofereceria um
- * controle que o motor ignora. Por isso o segundo caso desliga o domingo de
- * verdade e cobra o `false` explícito no banco.
- */
 import { expect, test, type Page } from "./helpers/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -71,15 +42,6 @@ async function lerAllowSunday(sessionId: string): Promise<boolean | null | undef
   return data === null ? undefined : (data as { allow_sunday: boolean | null }).allow_sunday;
 }
 
-/**
- * Abre a ficha do canal da fixture e **prova qual ficha abriu**.
- *
- * A org de teste é compartilhada e pode ter outros canais; escolher o cartão
- * certo por posição seria uma aposta silenciosa. O `SheetTitle` é
- * `Proteção de envio — {label}`, então a asserção do título transforma um
- * clique no cartão errado — que passaria despercebido e mediria o knob de outro
- * canal — em falha ruidosa e imediata.
- */
 async function abrirFicha(page: Page): Promise<void> {
   await expect(page.getByText(CANAL).first()).toBeVisible({ timeout: 20_000 });
   const cartao = page
@@ -94,14 +56,6 @@ async function abrirFicha(page: Page): Promise<void> {
   ).toBeVisible({ timeout: 10_000 });
 }
 
-// Dois logins neste arquivo NÃO cabem no orçamento padrão de 30 s do
-// `playwright.config.ts`. `loginComoAdmin` guarda o último código TOTP e, quando
-// o segundo login cai na MESMA janela de 30 s, espera a próxima para não repetir
-// código (anti-replay do servidor) — medido no run 35538638028: 23,39 s de espera
-// num teto de 30 s, sobrando ~4 s para o teste inteiro. O aviso `Proteção de envio
-// atualizada.` estava VISÍVEL na tela no instante da morte: faltou relógio, não
-// comportamento. É a convenção de toda spec desta casa que loga (104 delas
-// declaram o próprio teto).
 test.describe.configure({ timeout: 120_000 });
 
 test.describe("Proteção de envio: o Switch sabe dizer 'não mexi'", () => {

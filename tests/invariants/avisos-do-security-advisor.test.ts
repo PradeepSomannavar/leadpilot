@@ -2,21 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * Os dois avisos do Security Advisor do Supabase que a migration 0521 fecha
- * (PR #2125, @usebeehub). Sem este arquivo, nada impede a volta deles:
- *
- *   - `function_search_path_mutable`: um `create or replace function` sem
- *     `set search_path` APAGA o `alter function ... set search_path` anterior.
- *     Basta um apêndice novo redefinir uma das 7 funções para o aviso voltar,
- *     em silêncio, em toda instalação que roda o `update.sh`.
- *   - `fn_resolve_inbound_number` é definer ESTÁVEL, então a varredura de
- *     `hardening-definer-varredura.test.ts` (que vigia só as voláteis) não a
- *     alcança — e foi assim que o EXECUTE de `authenticated` passou.
- *
- * A consulta segue a regra do lint 0011 do Supabase (splinter): função de
- * `public` que não pertence a extensão e não tem `search_path` em `proconfig`.
- */
 function semSearchPath(): string[] {
   const out = sql(`
     select p.oid::regprocedure::text

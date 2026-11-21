@@ -1,22 +1,3 @@
-/**
- * A PARCELA DE HONORÁRIOS SE EXIBE NA MOEDA DELA (#3379).
- *
- * A tabela de `app/app/honorarios/_parcelas.tsx` escrevia
- * `formatCents(p.valor_cents, "BRL")` — moeda fixa no código. Numa organização
- * em USD a parcela gravada como 130000 centavos aparecia `R$ 1.300,00`: o número
- * certo com o rótulo de outra unidade, que é o pior dos dois mundos porque
- * parece certo.
- *
- * ─── Por que o dublê é o TRANSPORTE, e não a prop ──────────────────────────
- *
- * O alvo é o que chega ao olho a partir do que a API devolve. Dublar o
- * componente ou injetar a linha por prop provaria só que ele obedece ao campo
- * inventado pelo teste. Aqui `apiClient` (a borda HTTP) devolve duas parcelas —
- * uma em USD, uma em BRL — e a asserção é sobre o texto da linha.
- *
- * O caso em BRL é VERDE antes e depois, de propósito: é a prova de que quem só
- * opera em real não vê diferença.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";

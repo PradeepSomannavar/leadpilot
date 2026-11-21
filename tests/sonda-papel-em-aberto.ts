@@ -1,27 +1,3 @@
-/**
- * QUAL PAPEL O SERVIDOR REGISTRA PARA A MINHA ASSINATURA?
- *
- * O @DevVivo descobriu que a sonda Node dele registrava a assinatura como ANON
- * mesmo depois de `realtime.setAuth(token)`, com o canal respondendo SUBSCRIBED.
- * Se a minha perna "autenticada" fez o mesmo, eu não testei autenticado — e ela
- * era uma das pernas de uma refutação minha.
- *
- * Eu não consigo consultar `realtime.subscription` (permission denied), e ela só
- * tem linha enquanto o socket está ABERTO: quando o processo morre, some. Então
- * o dado não se pega depois — precisa de alguém consultando ENQUANTO isto roda.
- *
- * ESTE PROCESSO SEGURA DUAS ASSINATURAS ABERTAS LADO A LADO:
- *   receita-A — a minha: `setAuth(token)` e `subscribe()`
- *   receita-B — a dele:  `connect()`, espera o handshake, `setAuth` de novo, e
- *               SÓ ENTÃO `subscribe()`
- *
- * Duas na mesma consulta respondem duas perguntas de uma vez: se a minha era
- * anônima, e se a receita dele resolve. Separadas em dois processos, a diferença
- * poderia ser o momento — e eu já perdi um dia inteiro para diferenças que eram
- * o momento.
- *
- * Run: MINUTOS=10 npx tsx tests/sonda-papel-em-aberto.ts
- */
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 
@@ -60,10 +36,6 @@ async function main(): Promise<void> {
   // ---- receita B: a do @DevVivo -------------------------------------------
   const b = await entrar();
   b.cli.realtime.connect();
-  // A ESPERA É A RECEITA. Sem o handshake concluído, o `setAuth` anterior é o
-  // que vale no join — e é aí que a assinatura nasce anônima com o canal
-  // dizendo SUBSCRIBED, que é o modo de falha mais traiçoeiro que eu vi hoje:
-  // o estado reportado é do CLIENTE, não do que o servidor registrou.
   await new Promise((r) => setTimeout(r, 2000));
   b.cli.realtime.setAuth(b.token);
   const canalB = b.cli.channel(`papel-receita-B-${RUN}`).on(

@@ -1,17 +1,3 @@
-/**
- * A TELA DO CADASTRO NÃO PODE MANDAR ESPERAR UM E-MAIL QUE NÃO VAI CHEGAR.
- *
- * Par do `app/actions/auth/signUp.test.ts`: lá se guarda que a action DIZ que a
- * sessão veio aberta; aqui, que a tela AGE sobre isso. Separados de propósito —
- * a action podia devolver `sessao_ativa` certinho e o formulário continuar
- * mostrando "confirme seu e-mail", que era exatamente o defeito medido, e um
- * teste só do lado da action ficaria verde com a pessoa presa do mesmo jeito.
- *
- * Medido na `origin/main` @ `4d50f63f` com `GOTRUE_MAILER_AUTOCONFIRM=true`: a
- * tela dizia "Enviamos um link de confirmação para …" enquanto o cookie de
- * sessão já estava no browser e o usuário não tinha organização nenhuma.
- * Achado de @KIRAzinx566, com um cliente real travado nessa tela.
- */
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -28,10 +14,6 @@ vi.mock("@/app/actions/auth/signUp", () => ({ signUp: (...a: unknown[]) => signU
 
 async function preencherEEnviar(comEmpresa = true) {
   const user = userEvent.setup();
-  // Os dois caminhos pedem campos DIFERENTES: quem abre empresa informa o nome
-  // DELA; quem chega por convite informa o nome DE SI — sem isso a pessoa
-  // entrava na equipe sem nome e aparecia como um pedaço de identificador para
-  // os colegas (medido em produção em 2026-09-10).
   if (comEmpresa) await user.type(screen.getByLabelText(/Company name/i), "Plata Iphones");
   else await user.type(screen.getByLabelText(/Your name/i), "Convidada da Silva");
   await user.type(screen.getByLabelText(/^Email$/i), "dono@plata.test");
@@ -57,10 +39,6 @@ describe("cadastro quando o provedor já abriu a sessão", () => {
   });
 
   it("⭐ sessão já aberta COM convite: vai aceitar o convite, não abrir empresa", async () => {
-    // Dar organização própria a quem foi convidado é o erro que
-    // `decidirConviteDoSignup` existe para evitar. Um desvio que mandasse todo
-    // mundo para `/get-started` ficaria verde no caso acima e recriaria esse
-    // erro aqui.
     signUp.mockResolvedValue({ ok: true, sessao_ativa: true });
     render(<SignupForm convite={{ token: "tok-123", email: "convidado@plata.test" }} />);
     await preencherEEnviar(false);

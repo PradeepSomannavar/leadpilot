@@ -1,27 +1,3 @@
-/**
- * O AVISO APARECE COMO FOI GRAVADO; O QUE É NOSSO CONTINUA TRADUZIDO.
- *
- * ## O defeito (issue #603), achado por @rafaelbatistazz no PR #622
- *
- * `AgentInboxList` renderizava `{t(item.title)}` e `{t(item.body)}`.
- * `agent_inbox_items.title/body` são LINHAS: o runtime as escreve no instante
- * do evento, recheadas com dado de gente — nome do cliente, número do WhatsApp,
- * motivo do handoff, o nome que o operador cadastrou. Passar isso pelo
- * dicionário é o mesmo erro que o PR #600 corrigiu na Agenda: na maioria das
- * vezes não traduz nada (a chave é a frase inteira e nunca casa) e, quando
- * casa, troca a palavra que a pessoa cadastrou por outra que ela não consegue
- * procurar.
- *
- * ## Por que renderizar, e não varrer o AST
- *
- * A varredura estática guardaria a CHAMADA (`t(` aplicado a `item.title`), e a
- * chamada tem mil disfarces: `t(item.title ?? "")`, `t(String(item.title))`,
- * um helper `rotulo(item)` que traduz lá dentro. O que importa é o texto que
- * chega ao olho. Aqui o `t` de mentira PREFIXA tudo que passa por ele; então o
- * título sem prefixo é prova de que não passou, e o rótulo COM prefixo é prova
- * de que a tela continua traduzida — o par do "não faça X", sem o qual arrancar
- * `t()` da tela inteira satisfaria este arquivo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
@@ -144,9 +120,6 @@ describe("Central de avisos: resolver todos de uma vez", () => {
   });
 
   it("lote que falha deixa rastro na tela e não afirma que fechou nada", () => {
-    // O laço de retorno (invariante 7 do Sistema Vivo): o lote pode falhar
-    // depois de resolver PARTE dos avisos. Sem esta mensagem o clique some sem
-    // efeito visível e a pessoa clica de novo achando que não pegou.
     vi.mocked(useResolveAllInboxItems).mockReturnValue({
       mutate: resolverTodos,
       isPending: false,

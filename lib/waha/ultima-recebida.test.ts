@@ -7,11 +7,6 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn, info: vi.fn(), erro
 import { resolveWahaChatId } from "./send";
 import { chatIdDaUltimaRecebida, chatIndividualDaMensagem } from "./ultima-recebida";
 
-/**
- * O dublê do Supabase guarda as respostas por tabela e anota cada filtro. A
- * cadeia é "thenable": o `await` no fim de `.limit(1)` resolve a resposta da
- * tabela, do mesmo jeito que o cliente real faz.
- */
 let respostas: Record<string, { data: unknown; error: unknown }>;
 let filtros: Record<string, string[]>;
 let consultadas: string[];
@@ -166,11 +161,6 @@ describe("chatIdDaUltimaRecebida — o número tem de seguir na ficha", () => {
     phone_number,
   });
 
-  /**
-   * Dublê que FILTRA as linhas pelos `.eq()`, em vez de só anotá-los: tirar o filtro de
-   * organização muda o resultado. `rlsOrg` faz o papel da RLS do cliente de sessão; o
-   * cliente administrador não tem RLS e só conta com o filtro explícito.
-   */
   function cliente(
     tabelas: { contacts?: Linha[]; contact_phones?: Linha[]; messages?: Linha[] },
     opcoes: { rlsOrg?: string; erroEm?: string } = {},

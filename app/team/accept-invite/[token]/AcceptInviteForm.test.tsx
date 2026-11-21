@@ -7,10 +7,6 @@ import { acceptInviteAction } from "@/app/actions/team/acceptInvite";
 
 import { AcceptInviteForm } from "./AcceptInviteForm";
 
-/**
- * O limite de pessoas do plano não pode aparecer como "seu convite venceu":
- * quem lê isso pede um link novo, e o link novo falha pelo mesmo motivo.
- */
 const ROTULOS = {
   token: "tok",
   label: "Accept invitation",

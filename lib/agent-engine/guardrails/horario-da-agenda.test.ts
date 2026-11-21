@@ -134,9 +134,6 @@ describe('leitura do resultado das tools', () => {
     expect(marcouComSucesso('erro')).toBe(false);
   });
 
-  // O formato de `crm_find_and_book_appointment` com o horário pedido OCUPADO
-  // (`lib/mcp/tools/agendamento.ts`, `motivo: 'horario_indisponivel'`): nada marcado, a
-  // lista do dia, e a ordem de oferecer uma das opções. Oferecê-la não é horário sem fonte.
   it('find_and_book ocupado: oferecer um item da `horarios` devolvida passa', () => {
     const resultado = {
       horarios: [

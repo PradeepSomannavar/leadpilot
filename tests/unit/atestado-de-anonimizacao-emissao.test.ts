@@ -1,25 +1,4 @@
 // @vitest-environment node
-/**
- * A EMISSÃO DO ATESTADO — o papel sai, e sai GRAVADO onde a rota vai buscá-lo.
- *
- * ─── O que este arquivo mede, e por que não é tautológico ───────────────────
- *
- * O teste de conteúdo (`atestado-de-anonimizacao.test.tsx`) prova o TEXTO; este
- * prova que o caminho de I/O produz um PDF de verdade — e um arquivo que começa
- * com `%PDF` e passa de mil bytes não é o mesmo que uma string vazia gravada
- * com sucesso. Renderizador que devolvesse Buffer vazio faria o outro teste
- * passar inteiro.
- *
- * O TERCEIRO caso lê as BYTES GRAVADAS (o PDF extraído com o mesmo extrator do
- * RAG): é a prova de que a cópia do Storage é identificável pelo protocolo — e
- * de que não leva citação de lei (item 2 do CR do PR #3321), medida no arquivo,
- * não na árvore de elementos.
- *
- * O caso do Storage que recusa existe porque a decisão do worker é engolir a
- * falha: se `emitirAtestadoDeAnonimizacao` não LANÇASSE nesse caminho, o worker
- * não teria como saber que não saiu nada, e `result.atestado` afirmaria um
- * documento que não existe.
- */
 import { describe, expect, it } from "vitest";
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
@@ -87,9 +66,6 @@ describe("a emissão do atestado", () => {
     expect(gravados).toHaveLength(1);
     expect(gravados[0]!.bucket).toBe(BUCKET_DO_ATESTADO);
     expect(gravados[0]!.path).toBe("org-1/11111111-2222-3333-4444-555555555555/atestado.pdf");
-    // O contrato de `fn_arquivos_da_organizacao` (`name like org || '/%'`): sem a
-    // org no PRIMEIRO pedaço, a exclusão da organização não alcança o atestado e
-    // ele sobra no Storage depois que a empresa saiu.
     expect(gravados[0]!.path.startsWith(`${dados().organization_id}/`)).toBe(true);
     // `upsert` é o que torna a retomada do pedido idempotente em vez de encher o
     // bucket de `atestado(1).pdf`.

@@ -1,20 +1,3 @@
-/**
- * `connect.ts` — a credencial da sessão (própria OU ponteiro para a instalação),
- * o webhook registrado pela instalação e o que a exclusão desfaz no provedor.
- *
- * O que este arquivo prova, com banco e provedor dublados:
- *   1. gravar pela instalação deixa a chave própria NULA e o ponteiro ligado
- *      (o CHECK da 9093 recusaria as duas juntas), e o update é filtrado pela
- *      organização;
- *   2. o webhook recusado pelo provedor não desfaz a conexão: devolve `null`;
- *   3. excluir a conexão por um clique tira o perfil do webhook ÚNICO da
- *      instalação (sem apagá-lo: ele entrega as outras conexões) e desconecta o
- *      número da conta da instalação; uma assinatura que não é a compartilhada,
- *      se houver, sai. A por chave própria só apaga o webhook que a rota
- *      registrou, e o webhook colado à mão não é tocado;
- *   4. a conexão por um clique entra no webhook da instalação e grava o id da
- *      assinatura compartilhada na sessão; recusa do provedor não desfaz nada.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({

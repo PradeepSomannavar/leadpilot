@@ -1,33 +1,3 @@
-/**
- * SEM SMTP, O PAINEL DO ADMIN AVISA — E COM SMTP, NÃO.
- *
- * ─── O defeito (#2755, item 3) ──────────────────────────────────────────────
- *
- * Numa instalação sem SMTP, quem administra só descobria isso lendo o log do
- * `update.sh` — e o log é a última tela que alguém abre. Faltava o sinal
- * PERSISTENTE no painel: em qualquer tela do admin, "esta instalação não manda
- * e-mail", com a porta da remediação (`/admin/email`).
- *
- * ─── O que se guarda ────────────────────────────────────────────────────────
- *
- *   - sem SMTP a casca do admin mostra o aviso, e o aviso aponta `/admin/email`;
- *   - COM SMTP (linha da tela, host E remetente) o aviso NÃO aparece — o
- *     CONTROLE, e o defeito simétrico: um aviso exibido a quem já configurou
- *     ensina a ignorá-lo;
- *   - host SEM remetente não é SMTP usável (mesma régua do kit e do #2767);
- *   - o banco que FALHA não vira "sem SMTP": um soluço dele não é falta de
- *     configuração, e o aviso não aparece.
- *
- * O `lerSmtp` roda DE VERDADE — o dublê está no cliente do banco, na forma que
- * ele responde (`{ data, error }`, ou lançando), não na função que decide; é o
- * mesmo recorte de `esqueci-a-senha-sem-smtp-diz-o-motivo.test.ts`.
- *
- * A casca sob teste é a casca de verdade (`AdminShell`), não uma maquete dela:
- * o aviso tem de estar DENTRO do denominador comum a todas as telas de
- * `/admin`, e é isto que o teste mede.
- *
- * Confira com: pnpm vitest run tests/unit/admin-avisa-sem-smtp.test.tsx
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
@@ -74,9 +44,6 @@ vi.mock("@/lib/supabase/admin", () => ({
     }),
   }),
 }));
-// A Resend é lida por `valorDaInstalacao`, que cai no `env` já parseado na
-// importação — `vi.stubEnv` não a alcança. O dublê fica na pergunta "a Resend
-// entrega?", e a composição que decide a tarja (`instalacaoSemSmtp`) roda real.
 vi.mock("@/lib/email/resend", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   isEmailConfigured: async () => estado.resend,

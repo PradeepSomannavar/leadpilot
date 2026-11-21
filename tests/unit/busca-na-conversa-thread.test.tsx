@@ -4,14 +4,6 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Message } from "@/lib/types/messaging";
 
-/**
- * BUSCA DENTRO DA CONVERSA, NAS MENSAGENS JÁ CARREGADAS (extraída do PR #1793).
- *
- * O termo filtra o que está na tela — nunca vai ao servidor — e marca a bolha
- * inteira que bate. Aqui a `MessageBubble` é a REAL: o que se mede é a marca que
- * o atendente vê (`data-search-match` + o anel), não uma prop repassada.
- */
-
 const estado = vi.hoisted(() => ({ mensagens: [] as unknown[] }));
 const get = vi.hoisted(() => vi.fn());
 

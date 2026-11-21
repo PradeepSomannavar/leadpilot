@@ -1,27 +1,3 @@
-/**
- * Cadastro de material de conhecimento pela tela.
- *
- * ## O que este arquivo vigiava (issue #265) e continua vigiando
- *
- * O diálogo antigo mandava `tipo === "policy" ? "policy" : "faq"`: quem clicava
- * em "Configurar Catálogo" criava uma fonte `faq`, colidia com o índice único e
- * recebia um 500 genérico. O remendo — mentir o tipo no envio — era consequência
- * de um defeito maior: o diálogo NUNCA deveria ter sido oferecido a "Catálogo" e
- * "Conversas", que são preenchidos por rotina. Controle decorativo.
- *
- * A invariante sobrevive à reescrita da 0181: **o tipo que a pessoa escolheu é o
- * tipo que chega na API, e a tela só oferece controle onde há ação por trás.**
- * O que mudou é a forma — quatro slots presos ao agente padrão viraram uma
- * biblioteca da organização com escolha de tipo.
- *
- * ## O que este arquivo passou a vigiar
- *
- * A falta de chave de embedding é DITA antes do cadastro. Era o silêncio mais
- * caro do fluxo: numa instalação sem `OPENAI_API_KEY` — o estado de todo
- * primeiro deploy, já que o campo do instalador é pulável com Enter — a tela
- * prometia "a indexação começa em instantes", o material subia, e nada
- * acontecia nunca.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
@@ -232,11 +208,6 @@ describe("KnowledgeSourceCard — só oferece controle onde existe ação", () =
   }
 
   it('"documento" NÃO oferece editar conteúdo — não há pergunta/resposta para editar', () => {
-    // `documento` é `arquivo_ou_texto`: aceita texto colado, mas o que ele
-    // guarda é texto CORRIDO. A pergunta certa não é "aceita colar?", e sim
-    // "guarda pergunta e resposta?". Antes, o botão aparecia aqui e abria o
-    // editor de FAQ VAZIO — um controle que promete conteúdo que o material
-    // não tem, e o pior desfecho de um botão chamado "editar".
     render(
       <KnowledgeSourceCard
         source={material({ source_type: "documento", name: "Exchange policy" })}
@@ -405,9 +376,6 @@ describe("ChaveDeConhecimento — quem prepara a base", () => {
     await waitFor(() => expect(recarregar).toHaveBeenCalled());
   });
 
-  // Revisão do #1864: a chave da família da base sumiu. Outra chave cadastrada
-  // não assume calada — a tela diz qual família ficou sem chave e oferece a
-  // troca explícita, que refaz a base.
   it("a chave da família da base sumiu: a tela diz qual, e a troca é explícita", () => {
     render(
       <ChaveDeConhecimento

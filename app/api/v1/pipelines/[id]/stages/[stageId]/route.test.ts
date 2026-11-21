@@ -57,10 +57,6 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * O 403 acima mocka o `requireRole` para falhar SEMPRE — passaria igual se a
-   * edição pedisse `agent`. Quem prova o papel da escrita é este.
-   */
   it("exige manager", async () => {
     authOk();
     makeDb({ stages: funil() });
@@ -69,11 +65,6 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  /**
-   * ⭐ O teste que mais importa. A etapa EXISTE e o id é o certo — só que ela é
-   * de outra organização. O dublê aplica o `eq("organization_id", …)` de
-   * verdade, então apagar esse filtro da rota faz este teste ficar vermelho.
-   */
   it("etapa de outra organização → 404 e NENHUMA escrita", async () => {
     authOk();
     const db = makeDb({
@@ -100,11 +91,6 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * Mesma organização, OUTRO funil. Sem o `eq("pipeline_id", …)` na leitura, a
-   * etapa entraria na lista e o UPDATE (que filtra por funil) casaria zero
-   * linhas: 200 alegre e nada gravado — pior do que o 404.
-   */
   it("etapa de outro funil da mesma organização → 404 e NENHUMA escrita", async () => {
     authOk();
     const db = makeDb({
@@ -120,14 +106,6 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * ⭐ `lerFunil` devolve as arquivadas de propósito (elas ocupam slug e
-   * disputam nome), e `uniq_crm_stages_pipeline_won` é PARCIAL — marcar uma
-   * arquivada como ganho PASSA pelo índice, libera a etapa de ganho de verdade e
-   * deixa o funil com o ganho numa coluna fora do quadro, que é justamente onde
-   * `/leads/[id]/win` (que não filtra arquivada) mandaria o negócio fechado.
-   * Aba desatualizada basta: B abre o funil, A arquiva a etapa, B a marca.
-   */
   it("marcar uma etapa ARQUIVADA como ganho → 409 e NENHUMA escrita", async () => {
     authOk();
     const db = makeDb({
@@ -248,12 +226,6 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * ⭐ `uniq_crm_stages_pipeline_won` é imediato: marcar «Proposta» antes de
-   * liberar «Pago» é 23505 cru na cara do usuário. As marcas de início/fim do
-   * dublê têm folga real — em paralelo os dois `start` sairiam antes do
-   * primeiro `end`.
-   */
   it("mover a marcação de ganho → dois updates em SEQUÊNCIA, desmarcando primeiro", async () => {
     authOk();
     const stages = funil().map((e) =>
@@ -360,9 +332,6 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     const res = await PATCH(reqPatch({ name: "Closed", is_won: true }), ctx());
 
     expect(res.status).toBe(200);
-    // Um terceiro UPDATE no mesmo alvo seria uma segunda ida ao banco sem
-    // motivo — e, entre ela e a marcação, uma janela em que o funil está sem
-    // etapa de ganho gravada.
     expect(db.escritas.map((e) => [e.filtros.find(([c]) => c === "id")?.[1], e.patch])).toEqual([
       ["e3", comAutoria({ is_won: false })],
       ["e2", comAutoria({ is_won: true, name: "Closed" })],
@@ -465,22 +434,12 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     // ⭐ E o MESMO 2 chega em `details`, como número. É o que a tela usa para
     // perguntar "para onde vão os 2 negócios?" sem extrair dígito de frase.
     expect(body.error.details?.negocios).toBe(2);
-    // ⭐ E a rota diz QUAL regra recusou. É isso que a tela troca por uma
-    // pergunta; sem o campo ela re-derivaria o motivo e engoliria qualquer
-    // recusa nova sobre uma etapa comum com negócios.
     expect(body.error.details?.precisa_destino).toBe(true);
     expect(db.escritas).toEqual([]);
   });
 
-  /**
-   * ⭐ A ordem inversa deixaria negócio apontando para coluna arquivada se a
-   * segunda escrita falhasse.
-   */
   it("com destino → move os negócios ANTES de arquivar a etapa", async () => {
     authOk();
-    // `l3` mora em «Cancelado» e é o detector de dano: sem o `eq("stage_id")` no
-    // UPDATE, ele também seria teleportado para o destino — e o teste que só
-    // olha a forma da query não veria diferença nenhuma.
     const db = makeDb({
       stages: funil(),
       leads: [negocio("l1", "e2"), negocio("l2", "e2"), negocio("l3", "e4")],
@@ -518,11 +477,6 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas[1]?.filtros).toContainEqual(["id", "e2"]);
   });
 
-  /**
-   * O card mudou de coluna: a linha do tempo dele tem que dizer por quê. O
-   * `api_audit_log` registra a ação de configuração, mas nenhuma tela de lead o
-   * lê — sem isto o cliente vê o card noutro lugar e a timeline não explica nada.
-   */
   it("com destino → grava a atividade de cada negócio movido, num ÚNICO insert", async () => {
     authOk();
     const db = makeDb({
@@ -551,11 +505,6 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(linhas[0]!.reason).toBe("Moved from Proposal to New (a etapa «Proposal» foi arquivada)");
   });
 
-  /**
-   * Falha BAIXO: os cards JÁ se moveram, e a operação não pode ser desfeita por
-   * causa do rastro — mas falhar baixo é escolher não bloquear, não escolher não
-   * contar. O aviso vai para `event_log`.
-   */
   it("falha ao gravar as atividades → 200 mesmo assim, com o aviso em event_log", async () => {
     authOk();
     const db = makeDb({
@@ -650,10 +599,6 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     );
   });
 
-  /**
-   * Se o move dos negócios falha, a etapa NÃO pode ser arquivada: é o inverso
-   * exato do defeito que a ordem protege.
-   */
   it("falha ao mover os negócios → 500 e a etapa continua no quadro", async () => {
     authOk();
     const db = makeDb({
@@ -669,9 +614,6 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas.map((e) => e.table)).toEqual(["crm_leads"]);
     expect(db.tabelas.crm_stages.find((e) => e.id === "e2")?.is_archived).toBe(false);
 
-    // A frase é escrita para leigo — o texto do banco vai em `details`, nunca
-    // colado nela. Sem esta metade, `${error.message}` no meio da mensagem
-    // passa despercebido.
     const body = (await res.json()) as { error: { message: string; details: { erro: string } } };
     expect(body.error.message).toContain("«Proposta»");
     expect(body.error.message).not.toContain("connection failure");
@@ -679,19 +621,6 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
   });
 });
 
-/**
- * O CICLO QUE A TELA FAZ: salvar e recarregar (#2999).
- *
- * A tela de Funis › Etapas não usa o corpo do PATCH como cache: depois de
- * salvar ela RELÊ (`useStages` invalida `chaveDoFunil`). Então o defeito da
- * issue só aparece no ciclo inteiro — o PATCH grava, o GET devolve. Um teste
- * que olhasse só a escrita passaria com a leitura sem `win_probability`, e o
- * campo voltaria vazio na tela.
- *
- * É também o que prova a metade de cá do aceite: o corpo do PATCH tem de
- * carregar os dois campos, senão o cache que a tela usa (`agent-mapping`)
- * receberia uma etapa sem eles no caminho de quem reaproveita a resposta.
- */
 describe("ciclo salvar → recarregar a etapa (#2999)", () => {
   const urlDoFunil = `http://localhost/api/v1/pipelines/${PIPE}/stages`;
   const ctxDoFunil = { params: Promise.resolve({ id: PIPE }) };

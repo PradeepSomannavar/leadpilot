@@ -1,9 +1,3 @@
-/**
- * A jornada do Jev pela tela, em passos que as duas specs dele repetem:
- * `jev-decisoes-rapidas` (contra o dublê, no CI) e `jev-chave-real` (contra a
- * TypeSafe AI de verdade, fora do CI). O que muda entre elas é para onde o
- * servidor manda a pergunta, não o que a pessoa faz na tela.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -21,11 +15,6 @@ interface CredsDoJev {
   nascimento?: { webhook_token: string; session_name: string };
 }
 
-/**
- * A organização do admin e a porta de entrada de mensagens (a mesma da
- * `conversa-vira-lead`). Lida DEPOIS do login: o login pode re-semear o
- * `.e2e-creds.json` inteiro e levar junto o bloco `nascimento`.
- */
 export function credsDoJev(): { orgId: string; webhookToken: string; sessao: string } {
   let c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as CredsDoJev;
   if (!c.nascimento?.webhook_token) {
@@ -35,11 +24,6 @@ export function credsDoJev(): { orgId: string; webhookToken: string; sessao: str
   return { orgId: c.org_id, webhookToken: c.nascimento!.webhook_token, sessao: c.nascimento!.session_name };
 }
 
-/**
- * Devolve a organização ao estado de quem nunca ouviu falar do Jev: sem a chave
- * dele e sem `settings.jev`. Roda antes (uma rodada que caiu no meio deixa o
- * Jev ligado) e depois (as specs seguintes da parte usam o mesmo banco).
- */
 export async function limparOJev(orgId: string): Promise<void> {
   const { url, serviceRole } = credenciaisSupabaseDeTeste();
   const admin = createClient(url, serviceRole, { auth: { persistSession: false } });
@@ -67,13 +51,6 @@ export async function abrirOCartao(page: Page): Promise<Locator> {
   return cartao;
 }
 
-/**
- * Espera o cartão chegar a um dos estados RELENDO a página. Só serve onde o
- * cartão não tem como saber sozinho — a chave cadastrada pela API, fora da tela.
- * Logo depois de um clique, NUNCA: o `goto` aborta o pedido que o clique
- * disparou, e o cartão fica no estado de antes para sempre (medido: o POST da
- * chave saiu com status -1 e o cartão ficou em "sem_chave").
- */
 export async function esperarEstado(page: Page, estados: string[], timeout = 30_000): Promise<string> {
   let atual = "";
   await expect(async () => {
@@ -84,10 +61,6 @@ export async function esperarEstado(page: Page, estados: string[], timeout = 30_
   return atual;
 }
 
-/**
- * Espera o cartão mudar SEM recarregar, como a pessoa vê: depois de um clique
- * ele se relê sozinho. Uma recarga aqui provaria a rota, não a tela.
- */
 export async function esperarNoCartao(page: Page, estados: string[], timeout = 30_000): Promise<string> {
   const cartao = page.getByTestId("cartao-do-jev");
   await expect(cartao).toHaveAttribute("data-estado", new RegExp(`^(${estados.join("|")})$`), { timeout });
@@ -103,11 +76,6 @@ export async function clicarEEsperarAMudanca(page: Page, botao: Locator): Promis
   expect(resposta.status(), "a mudança do Jev foi recusada pelo servidor").toBe(200);
 }
 
-/**
- * Liga com o aceite de LGPD e deixa o Jev DECIDINDO. Em observação a IA de
- * sempre decide — e, no ambiente de teste, a chave dela é falsa. A escolha de
- * deixar o Jev decidir é o passo que a pessoa dá depois de comparar.
- */
 export async function ligarOJev(page: Page): Promise<string> {
   const cartao = await abrirOCartao(page);
   await expect(cartao).toHaveAttribute("data-estado", "pronto");
@@ -119,14 +87,7 @@ export async function ligarOJev(page: Page): Promise<string> {
 
   const estado = await esperarNoCartao(page, ["observando", "decidindo", "sozinho"]);
   if (estado !== "observando") return estado;
-  // O laço de retorno da observação (o mapa vivo o nomeia): o cartão mostra a
-  // concordância antes de a pessoa deixar o Jev decidir. Aqui a IA de sempre
-  // tem chave falsa, então o bloco diz que ainda não há comparação — o que se
-  // prova é que ele está na tela, no estado em que a decisão é tomada.
   await expect(cartao.getByTestId("jev-concordancia")).toBeVisible();
-  // O botão DO CLIMA: cada tarefa tem o seu, e a manipulação, nova, também
-  // começa observando (R7) — no cartão inteiro seriam dois. Ele só abre a
-  // confirmação, que diz o efeito da tarefa; quem muda é o botão do diálogo.
   await cartao.getByTestId("jev-tarefa-clima").getByRole("button", { name: "Let Jev decide" }).click();
   const dialogo = page.getByRole("alertdialog");
   await expect(dialogo).toHaveAttribute("data-tarefa", "clima");
@@ -144,15 +105,6 @@ export async function mensagensMedidas(page: Page): Promise<number> {
   return n;
 }
 
-/**
- * Uma mensagem de cliente pelo CAMINHO DE PRODUÇÃO — a rota que o WAHA chama.
- * O insert em `messages` dispara o `message.received` que acorda o worker de
- * clima; um insert à mão provaria a tela e mentiria sobre a origem.
- *
- * O `sufixo` escolhe o cliente (a mesma conversa); a `ordem` distingue as
- * mensagens dele — o id é a chave de idempotência do webhook, e repeti-lo
- * faria a segunda mensagem ser descartada como duplicata.
- */
 export async function mandarMensagemDoCliente(
   page: Page,
   texto: string,
@@ -177,11 +129,6 @@ export async function mandarMensagemDoCliente(
   expect(r.status(), "o webhook precisa ACEITAR — 4xx aqui e o resto mede o vazio").toBe(200);
 }
 
-/**
- * Roda o dreno do event_log uma vez. Só o 200 é cobrado: o dreno leva junto o
- * que as specs anteriores da parte deixaram na fila, e a falha de um handler
- * alheio não diz nada sobre o Jev. Quem prova o Jev é a chamada que chegou.
- */
 export async function drenar(page: Page): Promise<number> {
   const r = await page.request.post("/api/v1/cron/event-log-drain", {
     headers: { authorization: `Bearer ${SEGREDO_DO_DRENO}` },
@@ -190,14 +137,6 @@ export async function drenar(page: Page): Promise<number> {
   return ((await r.json()) as { data: { scanned: number } }).data.scanned;
 }
 
-/**
- * Escoa a fila ANTES de ligar o Jev. As specs anteriores da parte usam a mesma
- * organização, e uma mensagem delas ainda na fila seria medida pelo Jev junto
- * com a nossa. O teto de voltas é o que impede um evento que volta sempre de
- * prender a spec aqui — e estourá-lo REPROVA: a prova "o Jev desligado não
- * manda nada" é uma lista vazia, e medida antes de a fila escoar ela afirmaria
- * o vazio sem ter olhado.
- */
 export async function escoarAFila(page: Page): Promise<void> {
   for (let volta = 0; volta < 20; volta++) {
     if ((await drenar(page)) === 0) return;

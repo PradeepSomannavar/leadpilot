@@ -10,13 +10,6 @@ import {
   type AgendamentoDaLista,
 } from "@/lib/agendamento-mensagem/lista";
 
-/**
- * Na hora do envio, quem agendou ainda é da equipe? (#3118, doc 314, pendência 3)
- *
- * O dublê responde como `user_organizations` responderia: a linha do vínculo
- * ATIVO (`revoked_at` nulo) ou nada. E registra os filtros pedidos, para o teste
- * provar que a consulta pede o vínculo ativo DESTA organização e DESTA pessoa.
- */
 function adminCom(vinculo: { role: string } | null, erro: { message: string } | null = null) {
   const filtros: string[] = [];
   const consulta = {
@@ -65,18 +58,6 @@ describe("autorAindaTemAcesso", () => {
   });
 });
 
-/**
- * "EXIBIR TODOS" — a lista de envios de TODOS os clientes (segunda parte da
- * #3118) segue a MESMA régua de escopo da linha acima: a visibilidade é a da
- * CONVERSA, decidida pela RLS, não a de quem agendou.
- *
- * O dublê abaixo responde como a policy `mensagens_agendadas_select` responde
- * numa sessão de gestor: devolve a linha cuja conversa está no conjunto visível
- * e esconde a das outras. Quem só enxerga o que a sessão entrega é a própria
- * consulta — por isso o único jeito de a linha "de fora" aparecer no teste é a
- * consulta furar o escopo (cliente de admin, lista de conversas montada em
- * código, filtro por autor que traga o mundo).
- */
 type LinhaCrua = AgendamentoDaLista & { organization_id: string; created_by_user_id: string | null };
 
 const OUTRO_ATENDENTE = "u-outro";

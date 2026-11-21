@@ -1,14 +1,3 @@
-/**
- * A MÍDIA DA ABORDAGEM PRECISA SER UM ARQUIVO DESTA ORGANIZAÇÃO (#4581).
- *
- * O worker assina a URL do arquivo com a service role (`prepararMidiaDaAbordagem`),
- * que lê QUALQUER caminho do bucket. A única coisa entre a configuração da
- * campanha e o arquivo de outro cliente é a conferência de posse em
- * `validateConfig` — que roda no `start` e de novo em cada rodada do worker.
- *
- * Perder essa linha não quebra nenhum outro teste: o schema confere tipo e
- * tamanho, não dono. Este arquivo é a guarda dela.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { ProspectingError } from "@/lib/prospecting/provider";

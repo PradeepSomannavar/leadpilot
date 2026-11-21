@@ -28,34 +28,6 @@ import {
   variaveisDe,
 } from "@/lib/variaveis/catalogo";
 
-/**
- * O CATÁLOGO SÓ VALE SE DESCREVER O QUE EXISTE — e é isto que este arquivo prova.
- *
- * A tentação de um catálogo único é escrever o vocabulário que se GOSTARIA de
- * ter. Aí ele fica bonito e mentiroso: a tela oferece `{{saudacao}}` numa
- * automação, onde o token sai como string VAZIA na mensagem do cliente. Por isso
- * cada fonte de verdade do produto é lida e conferida contra o catálogo:
- *
- *   - Inbox            · `lib/inbox/template-vars.ts`
- *   - Campanha         · `lib/campanhas/renderizador.ts`
- *   - Automação        · `lib/automation/template.ts`
- *   - Fluxo (Meta)     · `lib/channels/meta/variaveis-do-fluxo.ts`
- *   - Seletor da tela  · `components/variaveis/SeletorDeVariavel.tsx`
- *
- * ATÉ #3687 a conferência era de LISTA: cada tela tinha a sua (`VARIAVEIS_DE_NOME`
- * no Inbox, `VARIAVEIS_DA_CAMPANHA` na campanha, `TEMPLATE_VARS` no seletor) e
- * este arquivo comparava lista com lista. As listas não existem mais: as quatro
- * telas passaram a chamar o MESMO resolvedor (`lib/variaveis/resolvedor.ts`) com
- * a MESMA fonte do catálogo. Então a conferência passou a ser de COMPORTAMENTO —
- * para cada entrada do catálogo, a tela resolve (ou não) exatamente o que o
- * catálogo promete. É mais forte que a comparação de listas: pega o item que
- * está catalogado e morreu no motor.
- *
- * Proposta e os campos criados pela organização não têm lista fechada: ficam
- * declarados em `VOCABULARIOS_ABERTOS`, e o teste prova a declaração em vez de
- * fingir paridade.
- */
-
 const RAIZ = join(__dirname, "..", "..");
 const CATALOGO = join(RAIZ, "lib", "variaveis", "catalogo.ts");
 const INBOX = "lib/inbox/template-vars.ts";
@@ -86,10 +58,6 @@ const ORIGENS_DO_FLUXO = [
   ...fonte(FLUXO).matchAll(/kind:\s*z\.literal\("([a-z_]+)"\)/g),
 ].map((m) => m[1] as string);
 
-/**
- * As telas que oferecem variável (#3687). Todas importam o MESMO seletor e dizem
- * qual é a fonte — nenhuma mantém lista própria de vocabulário.
- */
 const TELAS_COM_SELETOR: { arquivo: string; fonte: string }[] = [
   { arquivo: SELETOR, fonte: "automacao" },
   { arquivo: "app/app/ai/followups/[id]/_components/forms/ActionForm.tsx", fonte: "automacao" },
@@ -119,11 +87,6 @@ const CONTEXTO = {
   lead: { title: "Negocio X", custom_fields: { gancho: "cf-negocio" } },
 };
 
-/**
- * Um token de exemplo por linha do catálogo. A igualdade de chaves (teste da
- * forma) obriga quem acrescentar uma linha a escolher um exemplo aqui — sem
- * isso, o `lacunas` e o `sentido` abaixo passariam a conferir menos sem avisar.
- */
 const TOKEN_DE_EXEMPLO: Record<string, string> = {
   nome: "{{nome}}",
   primeiro_nome: "{{primeiro_nome}}",
@@ -200,9 +163,6 @@ describe("o catálogo descreve o que a automação faz, variável por variável"
 
 describe("toda variável que uma fonte conhece está no catálogo", () => {
   it(`Inbox (${INBOX}): resolve o catálogo inteiro de lá e nada além`, () => {
-    // Sem lista própria no fonte, a conferência é de COMPORTAMENTO: o que o
-    // catálogo dá ao Inbox resolve; o que ele NÃO dá continua literal, que é o
-    // que a resposta rápida faz com token de outra tela.
     for (const nome of variaveisDe("inbox")) {
       const token = TOKEN_DE_EXEMPLO[nome]!;
       expect(
@@ -324,10 +284,6 @@ describe("toda variável que uma fonte conhece está no catálogo", () => {
   });
 
   it("as telas usam o MESMO seletor, com a fonte certa — e nenhuma lista própria", () => {
-    // Antes de #3687 cada tela tinha a sua lista (três botões fixos na
-    // automação, `VARIAVEIS_DE_NOME` no Inbox, `VARIAVEIS_DA_CAMPANHA` na
-    // campanha). O que este teste impede é a lista VOLTAR: se alguém escrever
-    // um array de variáveis dentro de uma tela, ele reprova aqui.
     for (const { arquivo, fonte: fonteDaTela } of TELAS_COM_SELETOR) {
       const texto = fonte(arquivo);
       expect(texto, `${arquivo} não importa o seletor único`).toMatch(
@@ -434,9 +390,6 @@ describe("a divergência entre as fontes não fica escondida", () => {
     expect(declarada, "lead.* tem mais de um sentido e não está declarado").toBeDefined();
     expect(Object.keys(declarada!.sentidoPorFonte).sort()).toEqual(["automacao", "campanha", "fluxo"]);
 
-    // Mesmo token, dois valores: a coluna do card na automação, o campo
-    // personalizado na campanha. Quem copia o texto de uma tela para outra
-    // recebe o dado errado (ou nada).
     expect(renderTemplate("{{lead.title}}", CONTEXTO)).toBe("Negocio X");
     expect(renderizar("{{lead.title}}", VALORES, QUANDO).texto).toBe("Maria");
     expect(renderizar("{{lead.title}}", { nome: "Ana" }, QUANDO).faltando).toEqual(["lead.title"]);

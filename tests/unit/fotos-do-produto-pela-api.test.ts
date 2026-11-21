@@ -1,30 +1,3 @@
-/**
- * A FOTO DO PRODUTO PELA API — `fotos` no POST e no PATCH (#3587, fatia 1).
- *
- * ─── O defeito, medido ─────────────────────────────────────────────────────
- *
- * `lib/schemas/produtos.ts` fechava o `produtoCreateSchema` em `imagem_url`, sem
- * a chave `fotos`. Como o `produtoPatchSchema` é este schema `.partial()` e o
- * Zod DESCARTA chave desconhecida, um corpo com `fotos` era ignorado em
- * silêncio: `POST /api/v1/products` devolvia 201 sem foto nenhuma e
- * `PATCH /api/v1/products/:id` devolvia 201 (ou 422 "Nada para alterar") sem
- * tocar nas fotos. Para quem integra por n8n ou script, silêncio é pior que
- * erro — a integração "funciona" e o agente apresenta o produto sem foto.
- *
- * ─── Por que o instrumento é o PAYLOAD, e não a resposta ───────────────────
- *
- * A resposta devolve a linha que o PostgREST gravou; o que decide se a foto
- * entrou é o que a rota MANDA para o banco (`fotos` = caminhos no bucket, na
- * ordem da capa). O teste espia o payload do insert/update — uma rota que
- * devolva 201 sem gravar `fotos` reprova aqui, em vez de passar.
- *
- * ─── O que este arquivo NÃO mede ───────────────────────────────────────────
- *
- * O download em si (bytes, tamanho, tipo, SSRF) é do `guardarFotosPorUrl`, que
- * a planilha já usa; aqui ele é dublado para medir o CONTRATO da API (ordem,
- * limite, recusa inteira, substituição no PATCH). O caminho real
- * fio→download→bucket está em `fotos-por-url-no-cadastro-do-produto.test.ts`.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

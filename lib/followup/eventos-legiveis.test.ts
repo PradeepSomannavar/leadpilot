@@ -139,10 +139,6 @@ describe("descreveEvento", () => {
   });
 
   it("adiar por janela fechada é lido como ESPERA, não como defeito — e com a data", () => {
-    // Sem esta linha, o passo mais longo do dossiê (horas, às vezes dias) cai no
-    // `default` e aparece como "código: action_deferred". Quem abre o dossiê para
-    // entender por que o cliente não recebeu lê defeito onde houve obediência ao
-    // horário que ele mesmo configurou.
     const r = descreveEvento(
       evento({
         node_id: "action-1",

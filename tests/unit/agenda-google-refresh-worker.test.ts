@@ -1,16 +1,3 @@
-/**
- * O anti-morte da agenda conectada — a rodada que impede o token de vencer.
- *
- * Este arquivo é o único worker de refresh de OAuth deste repo: medido antes de
- * escrever, `tenant_integrations` carrega colunas de refresh desde sempre com
- * ZERO leitores, porque o token da Nuvemshop não expira. O do Google expira em
- * cerca de uma hora — sem esta rodada a agenda conectada morre no fim do
- * primeiro dia útil, calada.
- *
- * As duas propriedades que mais importam aqui não aparecem no caminho feliz:
- * a rodada não pode APAGAR a chave de renovação ao gravar, e não pode desistir
- * das outras conexões quando uma falha.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { audit } from "@/lib/audit";
@@ -22,11 +9,6 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: vi.fn(async () => "1//refresh-guardado"),
 }));
 
-// ⚠️ `import` é IÇADO: atribuir `process.env` no corpo do arquivo acontece
-// DEPOIS de `@/lib/env` já ter lido o ambiente. O worker então enxergava a
-// instalação como "sem app OAuth" e devolvia zero em tudo — sete casos
-// vermelhos por defeito do instrumento, não do código. A carga vai por import
-// dinâmico, com o ambiente montado antes.
 const AMBIENTE = {
   GOOGLE_CALENDAR_CLIENT_ID: "123.apps.googleusercontent.com",
   GOOGLE_CALENDAR_CLIENT_SECRET: "GOCSPX-segredo",
@@ -111,13 +93,6 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("renovarAgendasDoGoogle", () => {
   it("QUEM SAIU DA EMPRESA para de ter a agenda renovada", async () => {
-    // O token do Google continua válido depois da revogação — ele não sabe nada de RH.
-    // Sem este filtro, a agenda PESSOAL de um ex-funcionário segue sendo lida para dentro
-    // da empresa da qual ele saiu, indefinidamente. Medido antes de existir: `team/` não
-    // mencionava `calendar_connections` uma vez sequer, contra `revoked_at` em 35 arquivos.
-    //
-    // O corte é no CONSUMO e não só na rota de revogar: quem sair por outro caminho — SQL
-    // de suporte, migração, uma segunda rota amanhã — também para de ser sincronizado.
     linhas = [conexao()];
     vinculos = [{ organization_id: "org-1", user_id: "user-1", revoked_at: "2026-08-01T00:00:00.000Z" }];
 
@@ -156,9 +131,6 @@ describe("renovarAgendasDoGoogle", () => {
   });
 
   it("NUNCA escreve na coluna do refresh — é ela que faz a conexão sobreviver", async () => {
-    // A resposta da renovação vem SEM `refresh_token`. Se a rodada gravasse o
-    // que chegou, apagaria a chave que acabou de renovar e a conexão morreria na
-    // hora seguinte — parecendo que a renovação funcionou.
     linhas = [conexao()];
     vi.mocked(fetch).mockResolvedValue(respostaHttp({ access_token: "ya29.novo", expires_in: 3599 }));
 
@@ -209,9 +181,6 @@ describe("renovarAgendasDoGoogle", () => {
   });
 
   it("cifra indisponível NÃO rebaixa a conexão — o problema é do servidor", async () => {
-    // Marcar `token_expired` aqui mandaria a pessoa reconectar uma agenda que
-    // está boa: o que falhou foi a chave de cifra da instalação, não a
-    // autorização dela.
     linhas = [conexao()];
     vi.mocked(decryptWebhookSecret).mockResolvedValue(null);
 
@@ -253,25 +222,6 @@ describe("renovarAgendasDoGoogle", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  // ⚠️ A METADE DO LAÇO DE RETORNO QUE AINDA NÃO EXISTE — e a guarda dela se
-  // ARMA SOZINHA, em vez de ser um `skip` esperando alguém lembrar.
-  //
-  // Hoje a rodada marca `token_expired` e escreve o motivo: o banco muda e a
-  // tela pode ler, mas ninguém é AVISADO. O invariante 7 pede que a falha
-  // apareça onde o humano olha, e o lugar disso aqui é `agent_inbox_items` —
-  // que ainda não tem `kind` de agenda. Acrescentá-lo é schema, e está com o
-  // Maestro (frente 5), que o inclui na migration dele.
-  //
-  // A versão anterior disto era um `it.skip` de corpo VAZIO. Ele não
-  // vermelheceria nunca: um `skip` sem asserção é marcador, não mecanismo — e o
-  // Maestro planejava usá-lo como verificação de que o encaixe funcionou, o que
-  // não teria funcionado. É a mesma classe que esta entrega vem caçando o dia
-  // todo: a coisa que PARECE gate e não é.
-  //
-  // O caso abaixo lê o `baseline.sql` e decide sozinho: enquanto o kind não
-  // existir, ele registra a dívida; no instante em que a migration do Maestro
-  // entrar, ele passa a EXIGIR que o worker escreva o aviso — e fica vermelho
-  // até alguém ligar a escrita. Ninguém precisa lembrar de flipar nada.
   it("quando o `kind` existir no banco, o worker TEM de abrir o aviso na Central", async () => {
     const { readFileSync } = await import("node:fs");
     const path = await import("node:path");
@@ -284,9 +234,6 @@ describe("renovarAgendasDoGoogle", () => {
     const kindNoBanco = baseline.includes("'agenda_google_desconectada'");
     const workerEscreve = rota.includes("agent_inbox_items");
 
-    // Controle: o leitor está vivo? `midia_nao_lida` é um kind que existe há
-    // muito, e sem esta linha um `readFileSync` apontando para o lugar errado
-    // devolveria "kind não existe" para sempre e a dívida nunca cobraria.
     expect(baseline.includes("'midia_nao_lida'")).toBe(true);
 
     if (!kindNoBanco) {

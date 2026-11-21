@@ -1,34 +1,3 @@
-/**
- * O CAMINHO LEGADO TAMBÉM PARA DE GASTAR SEM TETO.
- *
- * ## O defeito medido
- *
- * `workers/ai-response-worker.ts` é o pipeline pré-engine: ele responde a
- * organização que tem agente ativo mas NÃO publicou versão nenhuma — isto é, a
- * instalação nova, a da primeira impressão. Ele é vivo, ao contrário do que o
- * desenho da onda 7 concluiu: a cadeia `docker/scheduler/entrypoint.sh` →
- * `app/api/v1/cron/event-log-drain` → `lib/event-log/register-handlers.ts` →
- * `workers/ai-response-worker.handler.ts` é contínua.
- *
- * O guard de orçamento dele lia `ai_budgets.is_throttled` / `is_disabled` —
- * flags cujo ÚNICO escritor era um cron que nunca teve agendador e que esta
- * onda apagou. Guard decorativo: este caminho gastava sem teto nenhum enquanto a
- * tela do cliente prometia um.
- *
- * ## O que este arquivo prova, e por que assim
- *
- * Contra o worker REAL (admin client, gateway e SDK dublês), pelo call site — a
- * decisão não é reimplementada aqui, ela vem de `decidirOrcamento`, a mesma
- * função pura que o engine executa. O que se mede é a LIGAÇÃO: que o guard lê o
- * estado certo, executa o veredito em vez de reinventá-lo, deixa rastro na
- * Central e — o que mais importa num produto self-host — que erra para o lado
- * que NÃO estrangula.
- *
- * O caso que carrega o arquivo é o da CONDIÇÃO 6: com o gasto acima do teto e
- * nenhum aviso no mês, a resposta ainda SAI e o aviso é aberto. Sem ele, o
- * primeiro sintoma que o cliente veria da proteção que acabou de ligar seria o
- * WhatsApp mudo.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -112,14 +81,6 @@ interface Operacao {
   row: Record<string, unknown>;
 }
 
-/**
- * Stub do admin client suficiente para o pipeline CHEGAR ao guard de orçamento —
- * conversa livre, mensagem inbound, agente ativo com KB, e nenhuma versão
- * publicada (senão o worker cede ao engine e o guard nunca roda).
- *
- * `avisosNoMes` / `itensAbertos` são as duas contagens que o guard faz em
- * `agent_inbox_items`; elas se distinguem pelo filtro, não pela ordem.
- */
 function makeAdminStub(
   contagens: { avisosNoMes: number; itensAbertos: number; tetoDoPlano?: number | null },
   corpoInbound: string = INBOUND_BODY,
@@ -162,10 +123,6 @@ function makeAdminStub(
                 active_kb_version_id: "99999999-9999-4999-8999-999999999999",
                 is_active: true,
                 is_default: true,
-                // O banco tem `kind` NOT NULL DEFAULT 'rag_bot' e os dois ponteiros:
-                // sem eles o dublê descreveria uma linha que não existe, e a régua
-                // de `lib/ai/agents/no-ar.ts` — que falha FECHADA quando o select
-                // não trouxe `kind` — recusaria o agente pelo motivo errado.
                 kind: "rag_bot",
                 published_version_id: null,
                 archived_at: null,
@@ -217,9 +174,6 @@ function makeAdminStub(
                     created_at: new Date().toISOString(),
                   },
                 ]
-              // A seleção de agente do worker legado é uma LISTA (ele filtra os
-              // candidatos pela régua de `lib/ai/agents/no-ar.ts` em vez de cortar
-              // com `.limit(1)` antes de saber quem serve). O dublê acompanha.
               : table === "ai_agents"
                 ? (single ? [single] : [])
                 : [],
@@ -285,19 +239,6 @@ function montar(
   return { operacoes, tabelasConsultadas, rpcs };
 }
 
-/**
- * Os itens da Central que são DESTE assunto.
- *
- * ⚠️ A versão anterior filtrava só por TABELA, e o nome mentia: qualquer item de
- * qualquer assunto entrava na conta. O defeito ficou visível quando
- * `triggerHandoff` passou a abrir o seu próprio item (`kind='handoff'`) — três
- * casos deste arquivo vermelharam sem que nada de orçamento tivesse mudado.
- * Régua que mede o vizinho reprova por motivo alheio.
- *
- * O `kind` só existe no INSERT (o UPDATE do retrato carrega `{status}` e a
- * identidade está no filtro, não na linha), então o corte é: item da Central que
- * NÃO declara um kind de outro assunto.
- */
 const KINDS_DE_OUTROS_ASSUNTOS = new Set(["handoff", "qr_rescan", "job_dead", "event_dead"]);
 const itensDeOrcamento = (operacoes: Operacao[]) =>
   operacoes.filter(
@@ -330,12 +271,6 @@ describe("recuperação substitui a resposta legada em qualquer estado de orçam
 
 describe("a ORDEM do veto — o teto de gasto não cala a triagem determinística", () => {
   it("um lead que PEDE um humano é atendido mesmo com o teto estourado", async () => {
-    // O veto morava dentro de `buildContext`, e `processMessageReceived` faz
-    // `return` no primeiro skip: com o teto armado, G1 ("quero falar com um
-    // atendente"), G4 legal e G4 stage nunca rodavam. Um pedido explícito de
-    // humano virava SILÊNCIO. Pedido de humano e menção legal são
-    // determinísticos e custam ZERO token — um teto de GASTO não tem o que
-    // dizer sobre eles.
     const { operacoes } = montar(
       {},
       { avisosNoMes: 1, itensAbertos: 0 },

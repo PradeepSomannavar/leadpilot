@@ -1,11 +1,3 @@
-/**
- * O CEP no MESMO cliente HTTP do CNPJ (#3494, fatia 2).
- *
- * O que se mede aqui é o contrato que a rota depende: a URL (`/cep/v1/...`), o
- * `User-Agent` explícito que a borda da BrasilAPI exige — o mesmo motivo já
- * documentado no CNPJ — e as famílias de erro que a tela distingue (CEP que não
- * existe × serviço fora do ar × CEP malformado, que nem sai para a rede).
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { createBrasilApiClient } from "@/lib/brasil-api/client";

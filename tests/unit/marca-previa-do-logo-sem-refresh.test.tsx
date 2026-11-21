@@ -1,50 +1,3 @@
-/**
- * A PRÉVIA DO LOGO NÃO DEPENDE DO `router.refresh()` CHEGAR.
- *
- * ── O defeito que este arquivo guarda ───────────────────────────────────────
- *
- * `CampoDeLogo` sobe o arquivo por `fetch`, mostra "Logo atualizado" e pedia ao
- * `router.refresh()` que trouxesse o render novo com a prévia. O refresh é uma
- * requisição RSC solta, sem retentativa e sem ninguém esperando por ela — e
- * nesta base ela perde a corrida contra a rajada de prefetch da barra lateral.
- *
- * MEDIDO no trace do run 31888655412 (caso (1) de `tests/e2e/marca-logo.spec.ts`,
- * `trace: retain-on-failure`), na ordem em que os eventos saíram:
- *
- *   14:18:45.983  POST /api/v1/marca/logo           200  {"data":{"logo_url":"…/platform/4f9c…png"}}
- *   14:18:46.497  GET  /admin/marca?_rsc=3gU9L6A6…  net::ERR_ABORTED   bodySize=-1
- *   14:18:47.07 → 14:19:01   NADA na rede. Nenhuma retentativa.
- *
- * Que o aborto é fato de transporte, e não como o Playwright grava todo stream
- * RSC, está calibrado no mesmo arquivo: 25 respostas `_rsc=` do mesmo trace
- * gravaram corpo (`/admin/audit?_rsc=OOqhuDY82…`, 14:18:46.773, bodySize=1030 —
- * 276ms DEPOIS do refresh abortado, mesmo servidor, mesma janela).
- *
- * O resultado na tela: a prévia continuou mostrando o nome em texto e a seção
- * "De onde vem cada coisa" continuou dizendo "padrão do sistema", logo abaixo de
- * um toast dizendo que o logo foi atualizado. Para quem instala numa VPS, é a
- * primeira impressão do produto contradizendo a si mesma.
- *
- * ── Por que o teste dubla o refresh como NO-OP ──────────────────────────────
- *
- * Um refresh abortado é, do ponto de vista do componente, um refresh que nunca
- * repõe as props. É exatamente isso que `refreshMock` faz: é chamado e não muda
- * nada. Se a prévia aparecer assim, ela não depende mais dele — que é a
- * propriedade, e não "o teste é rápido".
- *
- * O caso (3) existe para o conserto não passar do ponto: quando o servidor DE
- * FATO traz novidade (navegação, refresh que chegou, outra aba), quem manda
- * volta a ser a prop. Um estado local grudento esconderia o servidor — trocaria
- * um defeito por outro, e este arquivo ficaria verde nos dois.
- *
- * ⚠️ E o (3) rerenderiza com `{ url: null }` — objeto NOVO, valor IGUAL ao de
- * antes — porque é exatamente esse o caso que a primeira versão deste conserto
- * errava. Com `logoDaCamada: string | null`, identidade É igualdade: um render
- * novo dizendo `null` para uma camada que já estava `null` não se distinguia de
- * render nenhum, e a prévia ficava grudada no que o cliente tinha escrito. O
- * teste pegou; foi por isso que a prop virou objeto. Se alguém "simplificar" o
- * tipo de volta para a string, é este caso que fica vermelho.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 
@@ -133,9 +86,6 @@ describe("a prévia do logo não espera o router.refresh()", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Remove$/i }));
 
-    // `logo_url: null` é "esta camada ficou sem logo próprio", e não "a resposta
-    // não trouxe o campo": a prévia tem de CAIR no herdado, não continuar no que
-    // acabou de ser apagado.
     await waitFor(() => expect(previaClara()!.getAttribute("src")).toBe(URL_HERDADA));
     expect(screen.queryByRole("button", { name: /^Remove$/i })).toBeNull();
   });
@@ -173,9 +123,6 @@ describe("a prévia do logo não espera o router.refresh()", () => {
 
     escolherArquivo();
 
-    // A seção "De onde vem cada coisa" é irmã deste componente e continua vindo
-    // do servidor: parar de chamar o refresh consertaria a prévia e deixaria
-    // aquela seção mentindo até a próxima navegação.
     await waitFor(() => expect(refreshMock).toHaveBeenCalledTimes(1));
   });
 });

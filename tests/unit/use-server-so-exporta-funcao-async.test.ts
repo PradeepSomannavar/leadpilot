@@ -1,22 +1,3 @@
-/**
- * ARQUIVO "use server" SÓ EXPORTA FUNÇÃO ASYNC.
- *
- * O Next recusa, no `next start`, o módulo de Server Actions que exporta outra
- * coisa: "A 'use server' file can only export async functions, found object".
- * E recusa o MÓDULO INTEIRO — todas as actions do arquivo param de responder.
- *
- * Foi o que a prova pela tela achou no #2809: `updateTaskReminderPrefs.ts`
- * exportava a schema Zod ao lado das duas actions. typecheck, lint, test:unit e
- * o CI inteiro ficaram verdes — nenhum deles carrega o módulo pelo runtime de
- * Server Actions —, e na tela a preferência nunca gravava, sem erro nenhum.
- *
- * O conserto de cada caso é mover o valor para um módulo comum (sem a diretiva)
- * e importar de lá. Tipo (`export type`, `export interface`) pode ficar: some
- * na compilação.
- *
- * Ancorado no AST, não em regex: a prosa do repositório cita "use server" e
- * `export const` em comentário o tempo todo.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 

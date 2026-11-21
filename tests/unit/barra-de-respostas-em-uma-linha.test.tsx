@@ -1,27 +1,3 @@
-/**
- * A BARRA DE RESPOSTAS RÁPIDAS EM UMA LINHA, COM OS GRUPOS EM POPUP (#3875).
- *
- * O defeito medido na issue: a barra do Inbox empilha. Ela é `flex-wrap`, então
- * cada resposta rápida a mais vira MAIS UMA LINHA acima do campo de digitação —
- * numa agência com dezenas de respostas e três grupos, a seção come várias linhas
- * e come a altura da conversa. E os grupos não são "atalhos": são um cabeçalho
- * seguido de TODOS os botões do grupo, despejados na mesma área vertical.
- *
- * O contrato que este arquivo prende:
- *
- *   ESTÁTICO   uma linha só (`flex-nowrap` + rolagem lateral), itens que não
- *              encolhem (`shrink-0`) e nenhum teto de largura — em tela grande
- *              não há carrossel apertado, há a barra inteira cabendo.
- *   GRUPO      gatilho de popup (`aria-haspopup="dialog"`), com as respostas do
- *              grupo SÓ dentro do painel — a barra não as despeja.
- *   TECLADO    abre com Enter, `Escape` fecha, o foco volta para o gatilho.
- *   LADO OP.   resposta sem grupo continua a UM clique; grupo vazio não vira
- *              gatilho nenhum (popup vazio é popup quebrado).
- *
- * jsdom NÃO mede layout: aqui não há pixel, só estrutura e classe — a altura em
- * pixel é medida em navegador de verdade (Chromium desta VPS) e está no corpo do
- * PR, com os números antes/depois e o método declarado.
- */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

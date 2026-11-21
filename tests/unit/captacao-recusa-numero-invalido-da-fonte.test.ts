@@ -1,16 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Pergunta numérica configurada na fonte (#2553): a captação converte a
- * resposta antes de criar o negócio. "R$ 1.250,00" vira o número 1250 no campo
- * personalizado; uma resposta que não é número é recusada com 422, sem lead, e
- * o motivo `campo_numerico_invalido` fica na tela "Leads recebidos".
- *
- * O controle (resposta válida) prova que o portão abre: sem ele, um 422 em tudo
- * também passaria no caso da recusa.
- */
-
 const h = vi.hoisted(() => ({
   registrar: vi.fn(async () => undefined),
   criarLead: vi.fn(),

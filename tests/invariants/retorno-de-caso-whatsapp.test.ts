@@ -330,14 +330,6 @@ it("isolamento, alteração do destino e nova fronteira impedem reaproveitamento
   expect(await current(e)).toBeNull();
 });
 
-/**
- * A fronteira decide o aviso, o comando e o que o modelo lê, nunca se a resposta do
- * cliente fica no caso. Cada cenário vence a fronteira de um jeito e cobra as MESMAS
- * consequências: o caso continua achável no turno sem o pedido antigo, a resposta é
- * gravada e marcada, o caso volta a esperar a equipe, o aviso não sai e o WhatsApp
- * não comanda mais este ciclo (na main o comando da abertura era aceito aqui; agora
- * só a tela responde).
- */
 async function cobraFronteiraVencida() {
   const caso = await getCaseAwaitingLead(pool, org, conv);
   expect(caso).toMatchObject({ id: caseId, eventId: askId, title: "Choose", ask: null });

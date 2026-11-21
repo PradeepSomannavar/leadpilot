@@ -3,26 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fail } from "@/lib/api/wrappers";
 
-/**
- * A PORTA DA CARTEIRA (#3026, herdada do #2591) — as DUAS pontas do gate.
- *
- * O bloco Carteira do painel do Inbox não tem regra própria de permissão: ele
- * chama a MESMA porta da ficha (`PATCH /api/v1/contacts/[id]/carteira`), e a
- * régua de escrita é a do servidor. Este arquivo mede o lado que a tela não
- * pode provar sozinha:
- *
- *   1. a rota COBRA `agent`+ de papel (o `requireRole` é a régua, não o
- *      `ROLE_RANK` da tela);
- *   2. com a autorização NEGADA, a rota devolve a própria recusa (403) e não
- *      toca no banco — nada de gravar antes de decidir;
- *   3. com `manager`, a gravação sai pela função do banco
- *      (`fn_definir_carteira_do_cliente`) — a mesma porta que a ficha usa, sem
- *      segunda regra;
- *   4. (#3746) com `agent`, a POSSE decide: o dono da conversa e o dono da
- *      carteira gravam (200); o Atendente que não é dono de nada leva 403 e
- *      NADA muda. `manager` continua passando — anti-regressão.
- */
-
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   rpc: vi.fn(),
@@ -32,11 +12,6 @@ const mocks = vi.hoisted(() => ({
   conversas: vi.fn(),
   /** A linha do tempo da conversa (`registrarTrocaDeComando`). */
   atividade: vi.fn(),
-  /**
-   * A leitura da régua de posse (#3746): a carteira do contato e o vínculo do
-   * dono. Servidas por TABELA — a régua lê `contacts`, o #3732 lê
-   * `conversations`, e o `qualificado` lê `user_organizations`.
-   */
   contatoAdmin: vi.fn(),
   vinculo: vi.fn(),
 }));
@@ -80,11 +55,6 @@ function contatoAtual(carteira: string | null = null) {
   return chain;
 }
 
-/**
- * A leitura da CARTEIRA pela régua de posse (#3746). A rota lê o contato com a
- * sessão para o audit e de novo com o cliente admin para decidir a posse — este
- * dublê é o segundo, e é por ele que "o contato já está na carteira dele" passa.
- */
 function contatoDoAdmin(carteira: string | null = null) {
   const chain = {
     select: () => chain,
@@ -107,11 +77,6 @@ function vinculoQueConta() {
   return chain;
 }
 
-/**
- * A leitura das conversas do contato (#3732). A rota lê a foto ANTES da RPC e
- * outra DEPOIS, e compara — aqui a lista é uma fila: cada chamada consome a
- * próxima foto. Sem fila configurada, o contato não tem conversa nenhuma.
- */
 function conversasFalsas(linhas: Array<Record<string, unknown>> = []) {
   const chain: Record<string, unknown> = {};
   chain.select = () => chain;
@@ -185,14 +150,6 @@ describe("#3026 — a porta da carteira: quem não é agent+ não grava", () => 
   });
 });
 
-/**
- * #3732 — o número que a troca de carteira mudou entra na linha do tempo.
- *
- * A `fn_definir_carteira_do_cliente` passa as conversas abertas pela
- * `fn_conversation_assign`, e o número vai junto. A auditoria do contato conta a
- * troca de dono, não que o cliente passou a ser atendido por outro WhatsApp: quem
- * olha o histórico da conversa não sabia por que as respostas mudaram de número.
- */
 describe("#3732 — a carteira registra o número que mudou", () => {
   it("⭐ a conversa que trocou de número ganha a linha \"Continua pelo número de {nome}\"", async () => {
     mocks.conversas
@@ -241,19 +198,6 @@ describe("#3732 — a carteira registra o número que mudou", () => {
   });
 });
 
-/**
- * #3746 — O ATENDENTE MUDA A CARTEIRA DO CLIENTE QUE É DELE.
- *
- * A issue mediu duas funções do dia a dia travadas em `manager`+. A carteira é
- * uma delas, e a correção não é "baixar o piso e liberar geral": é liberar com
- * ESCOPO DE POSSE. Os casos abaixo são o escopo, um por um:
- *
- *   • `agent` dono da CONVERSA → 200, e a gravação sai pela função do banco;
- *   • `agent` com o CONTATO na carteira dele → 200;
- *   • `agent` que não é dono de nada → 403 `fora_da_posse` e NADA muda
- *     (nem RPC, nem audit, nem linha do tempo);
- *   • `manager` → 200, mesmo sem posse nenhuma (anti-regressão explícita).
- */
 describe("#3746 — a carteira do cliente que o Atendente já atende", () => {
   /** Uma sessão de Atendente, que é o caso novo da issue. */
   function comoAtendente() {
@@ -358,14 +302,6 @@ describe("#3746 — a carteira do cliente que o Atendente já atende", () => {
   });
 });
 
-/**
- * #3746 — O GET DIZ SE A TELA PODE OFERECER O SELETOR.
- *
- * A tela não compara papel (#3746, requisito 2): ela lê `pode_alterar`, que o
- * servidor responde com a MESMA régua do PATCH. Estes casos prendem as duas
- * respostas que importam — e o `true` do Atendente dono é o que faz o seletor
- * aparecer para ele.
- */
 describe("#3746 — o cartão sabe se pode mudar (#pode_alterar)", () => {
   it("`agent` dono do cliente recebe `pode_alterar: true`", async () => {
     mocks.auth.mockResolvedValue({

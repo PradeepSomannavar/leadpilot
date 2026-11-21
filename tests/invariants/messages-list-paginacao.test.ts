@@ -6,41 +6,6 @@ import { ApiError } from "@/lib/api/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { sql } from "./gov-helpers";
 
-/**
- * Paginação de `listMessagesHandler` — o contrato de leitura da thread.
- *
- * POR QUE ESTE ARQUIVO EXISTE: `/api/v1/conversations/[id]/messages` é API
- * versionada com auth dual (cookie e Bearer), consumida também pela tool MCP
- * `crm_get_conversation_history`, e até aqui não tinha NENHUM teste. A direção
- * da consulta é a única coisa que decide se o atendente vê o que o cliente
- * acabou de escrever: com `ascending: true` a primeira página trazia as `limit`
- * mensagens mais ANTIGAS, e numa conversa maior que o limite as novas ficavam
- * atrás do cursor — invisíveis. Sem teste, esse comportamento volta no próximo
- * refactor sem ninguém perceber.
- *
- * O QUE DISCRIMINA: `main` (asc) e a correção (desc) são dois esquemas de
- * paginação internamente consistentes — a maioria das propriedades óbvias passa
- * nos DOIS. Só duas ficam vermelhas sem a correção, e estão marcadas
- * `[DISCRIMINA]` abaixo: "a primeira página traz as mais recentes" e "o cursor
- * anda para o passado". As demais são regressão (defendem o que já valia:
- * ordem de saída, cobertura sem buraco, has_more, cursor inválido, isolamento).
- * Um teste que passa nos dois estados não prova correção nenhuma — por isso a
- * distinção está escrita, e não subentendida.
- *
- * LIMITAÇÃO DECLARADA (mesma de event-log-drain.test.ts e
- * webhooks-trigger-events.test.ts): o harness sobe só um Postgres cru, sem
- * PostgREST. `FakeQuery` traduz a cadeia supabase-js em SQL e roda no container
- * via `docker exec psql`. Logo a string `.or()` do cursor é interpretada pelo
- * NOSSO parser, não pelo parser real do PostgREST. Para não testar apenas a
- * fidelidade da tradução, cada asserção de conteúdo é conferida contra um
- * ORÁCULO independente — a página esperada é calculada por um `sql()` escrito à
- * mão, não pelo duplo.
- */
-
-// ---------------------------------------------------------------------------
-// duplo mínimo do PostgrestQueryBuilder — só o que listMessagesHandler usa
-// ---------------------------------------------------------------------------
-
 function sqlString(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
@@ -64,14 +29,6 @@ function splitTopLevel(s: string): string[] {
   return out;
 }
 
-/**
- * Traduz um nó PostgREST em SQL. Só os dois formatos que o cursor emite:
- * `and(a,b)` e `col.op.valor`.
- *
- * O split é nos DOIS PRIMEIROS pontos, não em todos: o valor é um timestamp
- * ISO-8601 (`2026-08-03T16:14:00.000Z`) e contém ponto — um `split(".")` ingênuo
- * o partiria ao meio e o teste passaria a comparar lixo.
- */
 function orNodeToSql(node: string): string {
   const n = node.trim();
   if (n.startsWith("and(") && n.endsWith(")")) {
@@ -96,10 +53,6 @@ class FakeQuery implements PromiseLike<Res> {
   private cols = "*";
   private eqs: Array<{ col: string; val: unknown }> = [];
   private ors: string[] = [];
-  // ACUMULA os order: o handler encadeia .order("sent_at").order("id") e o
-  // desempate por id é o que segura a borda da página quando há sent_at igual.
-  // Guardar um só (como fazem os outros duplos do repo) apagaria o desempate
-  // em silêncio e a asserção de borda viraria placebo.
   private orders: Array<{ col: string; asc: boolean }> = [];
   private limitN?: number;
 
@@ -161,10 +114,6 @@ function fakeAdminClient(): SupabaseClient {
   return { from: (t: string) => new FakeQuery(t) } as unknown as SupabaseClient;
 }
 
-// ---------------------------------------------------------------------------
-// fixture — namespace próprio (aaaabbbb-) para não colidir com os irmãos
-// ---------------------------------------------------------------------------
-
 const ORG = "aaaabbbb-1111-4000-8000-000000000001";
 const ORG_VIZINHA = "aaaabbbb-1111-4000-8000-0000000000ff";
 const CONTACT = "aaaabbbb-2222-4000-8000-000000000001";
@@ -183,11 +132,6 @@ const LIMIT = 50;
 const EMPATADAS = 4;
 const BASE_MS = Date.parse("2026-08-03T16:00:00.000Z");
 
-/**
- * id decrescente enquanto sent_at cresce: se o handler ordenasse pela coluna
- * errada (só id, ou id antes de sent_at), a página sairia diferente. Com id
- * alinhado a sent_at o teste não conseguiria distinguir as duas hipóteses.
- */
 function msgId(i: number): string {
   return `aaaabbbb-6666-4000-8000-${String(TOTAL - i).padStart(12, "0")}`;
 }
@@ -211,9 +155,6 @@ const ctx: HandlerCtx = {
 beforeAll(() => {
   const linhas = Array.from({ length: TOTAL }, (_, i) =>
     `('${msgId(i)}','${ORG}','${CONV}','${SESSION}','${CONTACT}','text',` +
-    // NUNCA status='queued' + sent_via='ai': agent-watchdog.test.ts varre
-    // exatamente essa combinação no banco COMPARTILHADO da suíte e apagaria
-    // estas linhas no meio do arquivo.
     `'${i % 2 === 0 ? "inbound" : "outbound"}','${i % 2 === 0 ? "received" : "sent"}',` +
     `'${i % 2 === 0 ? "crm" : "user"}','${corpo(i)}','${sentAt(i)}')`,
   ).join(",\n      ");
@@ -280,9 +221,6 @@ describe("listMessagesHandler — paginação da thread", () => {
     expect(r.messages).toHaveLength(LIMIT);
     expect(r.has_more).toBe(true);
 
-    // A mais recente da conversa TEM que estar na primeira página — é o que o
-    // atendente abre. Com `ascending: true` esta linha fica vermelha: a página
-    // vinha com msg-01..msg-50 e a mais nova ficava atrás do cursor.
     const corpos = r.messages.map((m) => m.body);
     expect(corpos).toContain(corpo(TOTAL - 1));
     expect(corpos).not.toContain(corpo(0));
@@ -302,9 +240,6 @@ describe("listMessagesHandler — paginação da thread", () => {
 
     expect(p2.messages.length).toBeGreaterThan(0);
 
-    // Toda mensagem da página 2 é ANTERIOR (ou igual no instante, com id menor)
-    // à mais antiga da página 1. Com o cursor `gt.` da main, a página 2 andaria
-    // para o futuro e esta comparação inverte.
     const maisAntigaP1 = p1.messages[0]!;
     for (const m of p2.messages) {
       expect(Date.parse(m.sent_at)).toBeLessThanOrEqual(Date.parse(maisAntigaP1.sent_at));
@@ -403,18 +338,6 @@ describe("listMessagesHandler — paginação da thread", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// rajada no mesmo segundo — a ordem de CHEGADA decide, não o id sorteado
-// ---------------------------------------------------------------------------
-
-/**
- * O caso medido numa instalação real em 09/11/2026: o cliente mandou Foto 1, 2
- * e 3 pela API oficial da Meta, que carimba `timestamp` em SEGUNDOS, e o CRM as
- * mostrou 3-2-1. As três tinham o mesmo `sent_at`, e o desempate era o `id`
- * (`uuid_generate_v4()`, sorteado). Aqui os ids nascem em ordem INVERSA à da
- * chegada, de propósito: sem o desempate por `created_at`, a resposta sai
- * Foto 3-2-1 e os dois casos abaixo ficam vermelhos.
- */
 const CONV_RAJADA = "aaaabbbb-4444-4000-8000-0000000000aa";
 const CONTACT_RAJADA = "aaaabbbb-2222-4000-8000-0000000000aa";
 const RAJADA_SENT = "2026-11-09T17:14:30.000Z";

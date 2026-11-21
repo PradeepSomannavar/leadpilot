@@ -3,29 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { carregaRadarDeRisco } from "@/lib/leads/radar-de-risco";
 
-/**
- * O RADAR CHAMA A PESSOA PELO NOME QUE ALGUÉM ESCOLHEU.
- *
- * A issue #906 converteu oito pontos para `nomeDoContato`, e SETE deles ficaram
- * sem teste de comportamento: dava para revertê-los um a um sem nada ficar
- * vermelho. Medido no HEAD do lote: com `radar-de-risco.ts` devolvido a
- * `display_name ?? name`, a suíte inteira (`pnpm test:unit`, 920 arquivos)
- * continuou nos mesmos 3 vermelhos do baseline — ZERO novos.
- *
- * Este arquivo fecha o buraco nas DUAS leituras do radar, que são caminhos
- * independentes e quebram separado:
- *
- *  - o pool de leads frios, que resolve o nome por uma consulta em lote a
- *    `contacts` e um `Map` (`nameByContact`);
- *  - as demandas sem próximo passo, que resolvem pelo embed do PostgREST.
- *
- * Um teste só, em um dos dois, deixaria o outro revertível em silêncio — que é
- * exatamente o defeito que este arquivo existe para não repetir.
- *
- * O banco falso APLICA os filtros: um dublê que os ignorasse passaria com ou sem
- * o conserto.
- */
-
 vi.mock("@/lib/agenda/protecao-followup", () => ({
   protecaoAgendaSupabase: async () => new Map(),
 }));
@@ -101,9 +78,6 @@ describe("o radar de risco chama o contato pelo nome escolhido", () => {
   });
 
   it("identificador técnico não vira nome de gente em nenhuma das duas leituras", async () => {
-    // `Contato 543134@lid` esteve na tela do atendente da produção. O radar é
-    // lido pela IA (lib/mcp/tools/retencao.ts) além da tela: um rótulo de
-    // máquina aqui vira vocabulário de máquina na fala com o cliente.
     const residuo = { id: "c2", name: null, display_name: "Contato 543134@lid" };
     const radar = await carregaRadarDeRisco(banco(residuo), { organizationId: ORG, now: AGORA });
     expect(radar.items.map((l) => l.contact_name)).toEqual([null]);

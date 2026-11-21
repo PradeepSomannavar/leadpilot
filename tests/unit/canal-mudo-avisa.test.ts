@@ -8,18 +8,6 @@ import {
   type CanalParaAvaliar,
 } from "@/lib/channels/canal-mudo";
 
-/**
- * A REGRA DO CANAL MUDO (doc 11, decisão B do dono).
- *
- * O canal em modo de teste sem número autorizado não responde a ninguém — e
- * esse é o estado que, esquecido, faz quem instalou concluir que o produto está
- * quebrado: as mensagens chegam, o Inbox enche, e a IA nunca fala.
- *
- * Os casos abaixo prendem as duas pontas: QUANDO avisar e QUANDO o aviso deixa
- * de valer sozinho. A segunda é a que costuma faltar — aviso que só some no
- * clique de alguém vira lista que ninguém lê.
- */
-
 const AGORA = new Date("2026-09-19T12:00:00.000Z");
 const haDias = (n: number): string =>
   new Date(AGORA.getTime() - n * 86_400_000).toISOString();
@@ -94,9 +82,6 @@ describe("quando o aviso deixa de valer — o laço de retorno", () => {
   });
 
   it("resolver vence a espera: canal novo que JÁ tem número não fica pendente", () => {
-    // A ordem importa. Se a checagem de tempo viesse antes, um canal que ganhou
-    // número no primeiro dia continuaria com o aviso aberto até completar os
-    // dias — e o aviso já não era verdade.
     const d = avaliarCanal(
       canal({
         last_status_change_at: haDias(0),

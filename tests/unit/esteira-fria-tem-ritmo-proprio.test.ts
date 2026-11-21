@@ -10,32 +10,6 @@ import {
   tetoDiarioDaEsteiraFria,
 } from "@/lib/prospecting/ritmo-da-esteira-fria";
 
-/**
- * A ESTEIRA FRIA NÃO PODE USAR O RITMO DA ESTEIRA DE RESPOSTA.
- *
- * ## As duas metades, e QUAL delas falhava antes deste conserto
- *
- * (a régua: num teste que cobre duas pontas, diga qual falha hoje — se nenhuma
- * falha, o teste não vigia defeito nenhum)
- *
- *   1. TETO DIÁRIO — falhava. O worker usava só `daily_limit` da campanha e um
- *      teto global de 50, e o warm-up do motor da casa começa em **20 no
- *      primeiro dia**. Um número conectado hoje podia disparar 20 PRIMEIRAS
- *      abordagens hoje.
- *   2. JITTER — falhava. `next_send_at = now() + N minutos`, exato, sempre o
- *      mesmo número de milissegundos. Cadência perfeitamente regular é
- *      assinatura de robô, e é o padrão que a detecção de automação procura.
- *
- * As duas estavam abertas; nenhuma passava "de graça".
- *
- * ## Por que o número é derivado, e não escolhido
- *
- * A doutrina já fixa a proporção entre as esteiras no eixo do TEMPO (resposta
- * 1,2s, campanha 5s ≈ 4×). Este módulo aplica a mesma proporção ao eixo do
- * VOLUME. Uma tabela nova de degraus seria um segundo lugar para ajustar, e
- * quem ajustasse os knobs do canal não saberia dela.
- */
-
 const RAIZ = path.resolve(__dirname, "../..");
 
 describe("o teto diário da esteira fria", () => {
@@ -82,10 +56,6 @@ describe("o intervalo entre abordagens varia", () => {
 
   it("soma jitter ao intervalo — a cadência exata é assinatura de robô", () => {
     const semJitter = agora.getTime() + 5 * 60_000;
-    // `Math.random` devolve [0,1), então o topo PRÁTICO é 0,999… — e a fórmula
-    // da casa (`floor(rng * (max+1))`) chega exatamente a `jitterMaxMs` ali.
-    // Passar `() => 1` testaria um valor que o rng real nunca produz, e foi o
-    // que eu fiz na primeira versão: o teste reprovou o código certo.
     const comMaximo = proximoEnvioDaEsteiraFria(agora, 5, PACING_DEFAULTS, () => 0.999999);
     expect(comMaximo.getTime()).toBe(semJitter + PACING_DEFAULTS.jitterMaxMs);
 

@@ -1,29 +1,3 @@
-/**
- * #1648 — O MODO ASSISTIDO TAMBÉM OUVE AS DETERMINÍSTICAS.
- *
- * O ramo assistido devolvia ANTES das detecções de STOP/opt-out e de pedido de
- * humano. Na prática, com o agente em `operation_mode = 'assisted'`:
- *
- *   1. "SAIR" / "pare de me mandar mensagem" não registrava nada — o bot
- *      seguia elegível e os follow-ups agendados continuavam vivos (risco de
- *      LGPD: o pedido de parar esperava uma aprovação de rascunho que podia
- *      nunca vir);
- *   2. "quero falar com uma pessoa" virava só um rascunho, sem item de handoff
- *      na Central;
- *   3. um `followup_turn` de agente assistido caía no `return` genérico e sumia
- *      — sem envio, sem rascunho e sem aviso.
- *
- * Os três casos daqui são RED antes do fix e GREEN depois (a sabotagem é
- * reverter `lib/agent-engine/agent/inbound-turn.ts` e re-rodar). O controle
- * positivo (#4) é o que impede o "verde por ausência": sem ele, matar o modo
- * assistido inteiro deixaria os vermelhos todos verdes.
- *
- * O HARNESS é o mesmo de `assistido-respeita-o-gate.test.ts`, de propósito:
- * mudar só a variável em teste. As detecções são dirigidas pelo CAMINHO DE
- * PRODUÇÃO (`createInboundTurnHandler` para inbound, `runAgentTurn` para o
- * follow-up) e não pela função auxiliar, porque o defeito é de ORDENÇÃO e uma
- * função testada sozinha não prova ordem nenhuma.
- */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
@@ -48,9 +22,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/agent-engine/agent/router-config', () => ({ loadActiveRouter: mocks.router }));
 vi.mock('@/lib/agent-engine/agent/intent-classifier', () => ({ classifyIntent: mocks.classify }));
-// O spread do original É obrigatório aqui: o ramo assistido agora usa
-// `matchesHandoffKeyword` DESTE módulo. Mock de módulo inteiro sem ele deixava
-// a chamada virar `undefined is not a function` no meio do turno.
 vi.mock('@/lib/agent-engine/agent/agent-config', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   loadPublishedAgentConfigById: mocks.byId,
@@ -109,9 +80,6 @@ vi.mock('@/lib/agent-engine/pacing/aviso-de-janela', () => ({
   resolverAvisoDeJanela: vi.fn(async () => 0),
   avisarJanelaFechada: vi.fn(),
 }));
-// O turno AUTOMÁTICO lê o playbook antes de chegar nas detecções; sem este
-// dublê ele morre em "ponteiro da camada plataforma ausente" e o caso #1713 do
-// caminho automático mediria uma exceção em vez do título do aviso.
 vi.mock('@/lib/agent-engine/agent/playbook', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   loadPlaybook: vi.fn(async () => ({ prompt: 'playbook' })),
@@ -184,9 +152,6 @@ function pool() {
   mocks.conversationAgent.mockResolvedValue(assistido);
   return {
     query: vi.fn(async (sql: string) => {
-      // Devolve o formato da QUERY, não um row genérico: `latestCheckpoint` lê
-      // `select * from lead_checkpoints` e um row de conversa viraria um
-      // checkpoint sem `rolling_summary` (TypeError em quem monta o briefing).
       if (typeof sql === 'string' && sql.includes('lead_checkpoints')) return { rows: [] };
       return { rows: [{ active_ai_agent_id: null, active_intent: null, body: 'oi' }] };
     }),
@@ -267,9 +232,6 @@ describe('modo assistido: as detecções determinísticas rodam antes do rascunh
     expect(mocks.draft).not.toHaveBeenCalled();
   });
 
-  // (2b) A PALAVRA-CHAVE CONFIGURADA na tela (`matchesHandoffKeyword`) — o caso
-  // que a issue nomeia literalmente: o agente assistido tem keyword e o card
-  // não recebia item nenhum.
   it('palavra-chave de handoff configurada → passagem, não só rascunho', async () => {
     mocks.leadContext.mockResolvedValue(
       contexto([{ direction: 'inbound', body: 'abre um chamado no suporte pra mim' }]),
@@ -281,10 +243,6 @@ describe('modo assistido: as detecções determinísticas rodam antes do rascunh
     expect(mocks.draft).not.toHaveBeenCalled();
   });
 
-  // (1, plano B) CONTEXTO NÃO LIDO: a detecção cai na mensagem fixada no job, e
-  // sem o contexto não há `lgpd` — com ele nulo o gate de LGPD passa direto e um
-  // contato anonimizado receberia o aviso. O aviso tem de sair pelo emissor que
-  // lê o contato do banco.
   it('STOP com o CRM fora → aviso lendo o contato do banco, e a passagem acontece', async () => {
     mocks.leadContext.mockResolvedValue({ ok: false, error: { code: 'crm_unavailable' } });
     const p = pool();
@@ -373,14 +331,6 @@ describe('modo assistido: as detecções determinísticas rodam antes do rascunh
   });
 });
 
-/**
- * FIAÇÃO — a ordem é o defeito, e ordem não se prova chamando a função isolada.
- *
- * O mesmo argumento de `rajada-nao-cala-o-pedido-de-humano.test.ts`: presença
- * antes de qualquer coisa. Um `return` movido para cima do detection re-abre o
- * buraco LGPD e os testes de comportamento acima continuariam verdes só se o
- * rascunho fosse gerado — aqui é a POSIÇÃO que se vigia.
- */
 describe('fiação — a detecção vem ANTES do desvio para o rascunho', () => {
   const FONTE = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
 
@@ -408,28 +358,6 @@ describe('fiação — a detecção vem ANTES do desvio para o rascunho', () => 
   });
 });
 
-/**
- * #1713 — O AVISO DE SUSPEITA DE OPT-OUT NÃO MANDA A EQUIPE FAZER O QUE NÃO EXISTE.
- *
- * Quando o cliente pede para parar com uma frase AMBÍGUA ("me deixa em paz"), o
- * turno para de responder e abre um item na Central. O título desse item dizia
- * "Suspeita de opt-out" e, em seguida, mandava CONFIRMAR, no CRM, O BLOQUEIO DO
- * CONTATO.
- *
- * E não existe caminho no produto para uma pessoa bloquear um contato: o único
- * escritor de `contacts.is_blocked` é o STOP da ingestão (`lib/channels/pos-entrada.ts`),
- * e a ficha do contato só oferece **Desbloquear**. O aviso mandava procurar um
- * botão que não está na tela — com a IA calada e o cliente esperando.
- *
- * O botão de bloquear contato é a DEC-013, declarada FORA desta fatia. Até ela
- * existir, o título descreve só a ação que existe: assumir a conversa e pedir ao
- * cliente a palavra que a regra reconhece (STOP/PARAR/SAIR sozinha).
- *
- * OS DOIS PONTOS são medidos por COMPORTAMENTO, e não por leitura do fonte — o
- * caminho assistido pelo handler de produção, o automático por `runAgentTurn`, que
- * é a porta do turno operacional e o que `executarTurnoDoAgente` roda. Um teste que
- * só procurasse a string no arquivo ficaria verde com o desvio morto.
- */
 describe('o aviso de suspeita de opt-out só descreve a ação que existe (#1713)', () => {
   /** O que o `performHumanHandoff` recebeu — o item da Central nasce daqui. */
   function opcoesDoHandoff(): {
@@ -459,9 +387,6 @@ describe('o aviso de suspeita de opt-out só descreve a ação que existe (#1713
     );
   });
 
-  // PONTO 2 — o caminho AUTOMÁTICO (dentro de `executarTurnoDoAgente`). A mesma
-  // frase, e a distância entre os dois pontos é de ~780 linhas: divergir não é
-  // hipótese, é o modo como isto apodrece.
   it('caminho AUTOMÁTICO: o mesmo título, com o mesmo resto de handoff', async () => {
     const automatico = {
       agentId: 'A',
@@ -505,25 +430,9 @@ describe('o aviso de suspeita de opt-out só descreve a ação que existe (#1713
     );
   });
 
-  /**
-   * A FRASE ANTIGA NÃO SOBRA NA ÁRVORE.
-   *
-   * Os dois casos acima medem os dois pontos que existem HOJE. Este mede a
-   * varredura: um terceiro ponto de handoff (ou uma cópia do texto no corpo de um
-   * aviso, num comentário de tela, num teste antigo) reintroduziria a promessa
-   * pela porta dos fundos. A constante sozinha não impede ninguém de redigitar.
-   */
   describe('a promessa que o produto não cumpre não sobrou em lugar nenhum', () => {
     const RAIZ = process.cwd();
     const RAIZES = ['app', 'components', 'hooks', 'lib', 'workers'] as const;
-    /**
-     * O miolo do título antigo — a parte que mandava fazer o que não dá.
-     *
-     * Em REGEX, e de propósito: escrita inteira e literal, ela seria a última
-     * ocorrência da frase na árvore, e quem a procurasse com `git grep -F`
-     * encontraria a própria guarda em vez de uma promessa viva. Assim a busca
-     * pela frase crua não acha nada além deste padrão.
-     */
     const PROIBIDO = /confirmar\s+bloqueio\s+do\s+contato/iu;
 
     function arquivos(dir: string): string[] {
@@ -545,9 +454,6 @@ describe('o aviso de suspeita de opt-out só descreve a ação que existe (#1713
     });
 
     it('controle negativo: a varredura enxerga a frase quando ela existe', () => {
-      // Sabotagem do DETECTOR, em memória: sem este caso, um detector quebrado
-      // deixaria o verde acima por não medir nada. A frase é REMONTADA aqui (e
-      // não escrita inteira) pelo mesmo motivo do padrão acima.
       const restaurado = `inboxTitle: 'Suspeita de opt-out — ${['confirmar', 'bloqueio', 'do', 'contato'].join(' ')} no CRM',`;
       expect(PROIBIDO.test(restaurado)).toBe(true);
       // E o detector NÃO acusa o que está vivo hoje.

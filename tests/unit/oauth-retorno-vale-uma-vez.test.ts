@@ -1,13 +1,3 @@
-/**
- * O retorno do OAuth vale UMA vez — nos dois callbacks que não queimavam o
- * nonce do `state` (Google Ads e Nuvemshop). O irmão da Agenda já queimava
- * (`app/api/v1/agenda/google/callback/route.ts`); aqui a régua é a mesma: o
- * mesmo `state` apresentado de novo, dentro do prazo, é recusado ANTES de
- * qualquer troca de código.
- *
- * A tabela de nonces é simulada respeitando a chave primária (`23505` na
- * segunda inserção do mesmo nonce), que é o que o Postgres faz de verdade.
- */
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";

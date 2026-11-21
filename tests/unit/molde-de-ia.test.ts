@@ -1,22 +1,3 @@
-/**
- * O MOLDE DE IA DAS EMPRESAS NOVAS — a regra do que se copia (migration 9096).
- *
- * Três coisas, e cada uma pega um defeito diferente:
- *
- *  1. a regra pura (`lib/ai/molde-de-ia.ts`) que a tela usa para mostrar o que
- *     vai ser copiado: endpoint próprio e provedor sem chave da instalação
- *     ficam de fora;
- *  2. a lista de provedores copiáveis é EXATAMENTE a dos que têm chave da
- *     instalação (`lerAmbiente`). Se alguém der chave de instalação a um
- *     provedor novo e não o puser aqui, ele deixa de ser copiado (o lado
- *     seguro, mas a tela mentiria); se puser aqui um provedor SEM chave da
- *     instalação, a empresa nova nasce com uma função que falha na primeira
- *     chamada;
- *  3. o gatilho do banco escreve os mesmos provedores — lido na ÚLTIMA
- *     definição de cada função no `baseline.sql` (CLAUDE.md, item 10: quem vale
- *     é a última, e `find` mediria a errada). O comportamento contra o
- *     Postgres de verdade é de `tests/invariants/molde-de-ia-empresas-novas.test.ts`.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 

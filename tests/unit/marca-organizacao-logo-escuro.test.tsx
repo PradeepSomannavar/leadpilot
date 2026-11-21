@@ -1,14 +1,3 @@
-/**
- * A PRÉVIA ESCURA E O "REMOVER LOGO ESCURO" DA MARCA DA ORGANIZAÇÃO USAM O LOGO
- * ESCURO GRAVADO.
- *
- * Com os dois logos da organização salvos, a camada da organização que o
- * formulário monta recebia o `logo_path` mas não o `logo_dark_path`. Como um
- * logo próprio encerra a herança do par (`resolverMarca`), a prévia "Aparência
- * escura" caía no logo claro e "Remover logo escuro" sumia — enquanto a barra
- * lateral, que resolve a pilha completa, mostrava o escuro certo. O formulário
- * da instalação (`/admin/marca`) nunca teve o problema porque passa os dois.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 

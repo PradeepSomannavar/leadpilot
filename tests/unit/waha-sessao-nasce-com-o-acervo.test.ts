@@ -2,43 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CONVERSAS_IGNORADAS, WahaClient } from "@/lib/waha/client";
 
-/**
- * A SESSÃO NASCIA SEM O ACERVO — e o histórico do número não tinha por onde chegar.
- *
- * ─── O que se mediu (issue #999) ────────────────────────────────────────────
- *
- * Numa instalação real, um número vinculado pelo CRM produziu 3 conversas no
- * inbox e um `store.sqlite3` de 1 MB; a mesma vinculação com o acervo pedido
- * trouxe 825 conversas e 57 MB. O que chegava era só o que acontecia depois da
- * vinculação: o passado do número ficava no aparelho.
- *
- * ─── Por que o teste olha o CORPO ENVIADO ───────────────────────────────────
- *
- * `store` não é campo nosso: é um pedido ao canal, e a única prova de que o
- * pedido foi feito é o corpo que sai de `lib/waha/client.ts` na criação da
- * sessão. O padrão da engine é `store { enabled: false, fullSync: false }` e
- * não existe variável de ambiente que o mude — quem não pede, não tem. Por
- * isso `fullSync` está na asserção junto: ligar só `enabled` deixaria o
- * passado de fora, o mesmo defeito com outra roupa.
- *
- * ─── Desligado por padrão: a decisão do mantenedor está no teste também ─────
- *
- * A #999 reabriu com a decisão "desligado por padrão, com opção por conexão"
- * (comentário do mantenedor na issue). Então o teste tem DUAS asserções de
- * corpo, e não uma: com a opção ligada o `noweb.store` tem de estar lá (é o
- * defeito do título), e sem ela o corpo tem de continuar sendo o de sempre —
- * sem esta, o conserto viraria ligar o acervo de todo mundo, que é
- * exatamente o que o #1000 fez e o #1021 desfez.
- *
- * ─── A CLASSE: ligar depois não pode apagar o resto da config ───────────────
- *
- * `convergirConfigDaSessao` faz PUT, e o PUT de sessão do canal "updates a
- * session with a FULL new configuration" — troca a config inteira. Gravar o
- * acervo em cima disso tem de preservar filtro e `webhooks`, e desligar tem de
- * fazer o mesmo caminho. Um PUT que reescrevesse a config a partir do que ele
- * mesmo quer derrubaria o webhook e deixaria a sessão de pé sem entregar
- * mensagem nenhuma — a pior forma de falhar, porque nada fica vermelho.
- */
 interface Chamada {
   metodo: string;
   caminho: string;
@@ -53,11 +16,6 @@ interface SessaoDoDuble {
   config: Record<string, unknown> | null;
 }
 
-/**
- * Dublê do canal que guarda o que recebeu. Sem estado, o encadeamento
- * criação → verificação → start de uma sessão existente não teria como ser
- * exercitado: o GET devolveria sempre a mesma coisa e o PUT não teria efeito.
- */
 function instrumentarWaha(inicial: SessaoDoDuble | null) {
   let sessao = inicial;
   const chamadas: Chamada[] = [];
@@ -159,9 +117,6 @@ describe("a criação da sessão do WhatsApp", () => {
 
 describe("ligar (e desligar) depois, sem desconectar", () => {
   it("a convergência grava o store na sessão que já existe e preserva o resto da config", async () => {
-    // Sessão já pareada, filtro já correto, SEM acervo: é todo número que o
-    // operador quer ligar depois. O filtro certo não pode ser desculpa para não
-    // fazer o PUT — é justamente o caso em que ele precisa acontecer.
     const { chamadas } = instrumentarWaha({
       name: "s1",
       status: "WORKING",
@@ -248,11 +203,6 @@ describe("ligar (e desligar) depois, sem desconectar", () => {
 });
 
 describe("sem a opção, o store fica como o canal o encontrou", () => {
-  // A reconexão de quem NÃO tem `metadata.guardar_historico` chama startSession
-  // sem a opção. A sessão pode ter o store ligado por fora — o repórter da #999
-  // mediu assim, a janela do #1000 criou assim, o painel do canal liga assim. A
-  // doc do NOWEB: "Do not change the values after you scanned QR, it can lead
-  // to the loss of the chat history". Ausente não é `false`: só a tela desliga.
   it("store ligado por fora + reconexão sem a opção = nenhum PUT", async () => {
     const { chamadas } = instrumentarWaha({
       name: "s1",

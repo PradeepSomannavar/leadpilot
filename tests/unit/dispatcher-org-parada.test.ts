@@ -1,18 +1,3 @@
-/**
- * ORGANIZAÇÃO PARADA NÃO GASTA NEM FALA — pelo barramento de eventos.
- *
- * Todo consumidor do `event_log` declara o que faz quando a organização do
- * evento não está operante (`lib/organizacao/operante.ts`):
- *
- *   "roda" — escrita interna, LGPD ou entrada: segue normal;
- *   "pula" — custa dinheiro ou sai para fora: vira `skipped` com
- *            `org_nao_operante`, entra em `consumed_by` e NÃO volta na
- *            reativação (reativação é sem rajada, spec §1.3).
- *
- * O campo é obrigatório no tipo: handler novo sem classificação não compila.
- * A lista literal abaixo é a segunda metade — ela reprova quem registrar um
- * handler sem passar por aqui.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -72,9 +57,6 @@ const RODA: EventHandler[] = [
   // #2591 — tarefa interna para o dono da carteira: escrita no próprio banco,
   // sem rede, roda com a organização parada (mesma régua do aviso de etapa).
   avisoAoDonoDaCarteira,
-  // Saiu da etapa: desagenda o toque que ela armou. Escrita interna, sem rede —
-  // e o lado SEGURO de uma organização parada (toque armado voltaria em rajada
-  // na reativação, fora de contexto).
   followupSaidaDaEtapaHandler,
 ];
 
@@ -229,10 +211,6 @@ describe("drainEventLog lê o status das orgs do lote", () => {
     expect(resumo.pulados).toContain(`${EVENTO_DE_TESTE}/${PREFIXO_DE_TESTE}-pula: org_nao_operante`);
   });
 
-  // Controle do lado que mais pesa. Medido por sabotagem: inverter a régua
-  // (`!ehOperante`) já deixa o caso acima vermelho; o que passava com a suíte
-  // verde era tratar TODA org como parada (`ehOperante(o.status) && false`), que
-  // calaria a IA e as automações de todas as empresas ativas. Só este caso pega.
   it("org operante: o handler 'pula' roda e o evento fecha done com a chave em consumed_by, sem org_nao_operante", async () => {
     handlePula.mockClear();
     const { admin, updates } = dublarAdmin({ linhas: [linha()], orgs: [{ id: "org-1", status: "active" }] });

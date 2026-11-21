@@ -1,13 +1,3 @@
-/**
- * PUT /api/v1/ai/cases/alerta e POST /teste com o MODELO APROVADO (migration 9094).
- *
- * A rota faz a pergunta que o banco não faz — o modelo está aprovado e tem uma
- * variável só? — ANTES do RPC, que só confere organização e conexão. Recusa
- * aqui não toca o banco nem audita: nada foi salvo.
- *
- * E o teste da tela usa o modelo SALVO, para provar o caminho que o aviso real
- * vai usar.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

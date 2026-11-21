@@ -2,26 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_CONTACT_1, GOV_CONTACT_2, GOV_ORG, lastLine, seedGov, sql } from "./gov-helpers";
 
-/**
- * Issue #1248 — `public.fn_estampar_atribuicao_de_anuncio` é `security definer` e o
- * único limite era o `p_contact` que o CHAMADOR mandava: o `where` não filtrava
- * `organization_id`, então uma chamada de `service_role` com o contato de OUTRA
- * organização estampava o anúncio lá dentro — escrita cross-tenant por um caminho
- * que a RLS não vê, porque roda como definer.
- *
- * A migration 0344 exige a organização (`p_org`) e o `where` casa
- * `organization_id = p_org`. Este invariante prova as quatro coisas que fazem a
- * barreira valer:
- *
- *  1. a assinatura antiga de TRÊS argumentos NÃO existe mais no catálogo (sem
- *     isto, a chamada de três chaves resolveria na versão sem filtro);
- *  2. CONTROLE POSITIVO — com a organização CERTA, `service_role` estampa (se
- *     este caso ficar vermelho, o ingest de canal parou de gravar atribuição);
- *  3. a chamada com a organização ERRADA não escreve no contato da outra
- *     organização (zero linhas, sem erro levantado);
- *  4. o privilégio segue fechado: só `service_role` executa.
- */
-
 /** Organização de OUTRA barba — o tenant de quem tenta escrever no contato alheio. */
 const ORG_VIZINHA = "cccccccc-9999-4000-8000-000000000001";
 
@@ -51,10 +31,6 @@ beforeAll(() => {
       values ('${ORG_VIZINHA}', 'gov-inv-vizinha', 'Gov Invariant Vizinha', 'Gov Vizinha')
       on conflict do nothing;
   `);
-  // Reset determinístico: a suíte roda repetidas vezes sobre o MESMO banco, e a
-  // guarda de primeiro-toque (`ad_platform is null`) faria a segunda rodada não
-  // escrever nada — o teste passaria pelo motivo errado. `source` volta ao
-  // DEFAULT da coluna, e não a null: `contacts.source` é `not null default 'manual'`.
   sql(`
     update public.contacts
        set source = 'manual',

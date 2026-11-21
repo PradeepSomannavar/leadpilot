@@ -1,28 +1,3 @@
-/**
- * O SELO "CONSULTADO POR" MENTIA PARA O ACERVO INTEIRO (issue #2236).
- *
- * ## O defeito
- *
- * `app/app/ai/knowledge/sources/page.tsx` fazia
- * `.select("..., ai_agent_versions!inner(id, knowledge_source_ids)")` a partir
- * de `ai_agents`. Existem DUAS FK entre as duas tabelas —
- * `ai_agent_versions_agent_id_fkey` (as versões do agente) e
- * `ai_agents_published_version_id_fkey` (a publicada) — e `!inner` não diz
- * QUAL: o PostgREST responde PGRST201 ("more than one relationship was found").
- *
- * A página desestruturava só `{ data }`, então o erro foi para o lixo junto com
- * o resultado, `agentesRaw` virou `[]` e TODO material apareceu com
- * "Consultado por: nenhum assistente ainda" — inclusive os que os agentes
- * publicados leem em conversa real pelo WhatsApp.
- *
- * ## Por que três casos, e não um
- *
- * Só testar o mapping passaria com o embed ambíguo de volta (o mapping não
- * consulta nada); só testar o SELECT passaria com o `error` engolido de novo.
- * O trio prende as duas metades do defeito: a FK nomeada, o erro que deixa
- * rastro com a CAUSA, e a página que continua usando este construtor em vez de
- * embutir a tabela sozinha.
- */
 import fs from "node:fs";
 import path from "node:path";
 

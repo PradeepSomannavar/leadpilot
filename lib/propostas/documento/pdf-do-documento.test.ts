@@ -63,9 +63,6 @@ describe("renderDocumentoPdf", () => {
     expect(buf.byteLength).toBeGreaterThan(0);
   });
 
-  // C2 da spec de 27/09 — a prévia ("Ver como o cliente recebe") não aloca
-  // número, e o lugar que ele ocuparia no cabeçalho DIZ que não existe: um
-  // lugar em branco ali se lê como "o PDF saiu incompleto".
   it("previa: onde entraria 'Proposta 0000/AAAA' aparece 'Prévia — sem número'", async () => {
     const buf = await renderDocumentoPdf({ ...BASE, numero: null, ano: null, previa: true });
     const texto = await extractPdfText(buf);

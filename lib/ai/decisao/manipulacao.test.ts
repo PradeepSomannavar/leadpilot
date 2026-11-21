@@ -1,9 +1,3 @@
-/**
- * A MANIPULAÇÃO PERGUNTADA AO JEV — o que ele pode, em cada estado, e o que sai.
- *
- * O banco é um dublê de `pg.Pool` aqui; o caminho inteiro, com Postgres real e
- * o turno de verdade, é `tests/invariants/jev-manipulacao-no-turno.test.ts`.
- */
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
 

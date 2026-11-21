@@ -1,15 +1,3 @@
-/**
- * As guardas do roteiro de atendimento no TEXTO do baseline (revisão
- * adversarial do #1559). O comportamento é provado em Postgres pelo invariante
- * `tests/invariants/roteiro-de-atendimento-rls-lgpd.test.ts` (job `invariants`);
- * aqui se mede o que só o arquivo sabe — POSIÇÃO:
- *
- *   - a deduplicação do roteiro vivo vem ANTES do reapontamento de
- *     `followup_enrollments` na fusão por nono dígito (bloco da 0198, que roda a
- *     cada `update.sh`). Depois dele, o 23505 do índice novo derrubaria o comando;
- *   - a superfície imutável e o "roteiro só manual" existem na migration 0394 e
- *     no apêndice, e o apêndice cria as funções ANTES da VARREDURA anon.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

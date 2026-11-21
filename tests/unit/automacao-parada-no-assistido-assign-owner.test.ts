@@ -5,25 +5,10 @@ import "@/lib/automation/actions/assign-owner";
 import { CABECALHO_DO_ASSISTIDO } from "@/lib/automation/parada-no-assistido";
 import type { ActionCtx } from "@/lib/automation/types";
 
-/**
- * Doc 301 = B (#4319), o caminho do `assign_owner`: a regra A (disparada pela IA
- * no assistido) troca o dono, e o GATILHO do banco emite `lead.assigned` — que é
- * gatilho escolhível na tela. O gatilho só vê a marca pelo cabeçalho da
- * requisição; sem ele, a regra B em `lead.assigned` mandava WhatsApp sem
- * aprovação. A ação escreve o dono por DOIS caminhos (UPDATE direto no modo
- * fixo, `fn_automation_rodizio_atribuir` no rodízio): os dois levam a marca.
- *
- * O controle é o mesmo evento sem a marca: nenhum cabeçalho.
- */
-
 const PESSOA = "11111111-1111-4111-8111-111111111111";
 
 type Escrita = { alvo: string; cabecalhos?: Record<string, string> };
 
-/**
- * Builder encadeável e "thenable", como o do PostgREST, que anota o cabeçalho.
- * A escrita conta a partir do `update` (tabela) ou da criação (RPC).
- */
 function builder(alvo: string, escritas: Escrita[], resposta: { data: unknown; error: null }) {
   const registro: Escrita = { alvo };
   if (alvo.startsWith("rpc:")) escritas.push(registro);

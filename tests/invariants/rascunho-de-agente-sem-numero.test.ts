@@ -1,23 +1,3 @@
-/**
- * O RASCUNHO DE AGENTE PODE NASCER SEM NÚMERO — E CONTINUA SEM PODER ATENDER.
- *
- * A migration 0239 tirou o `not null` de `ai_agent_versions.channel_session_id`
- * porque numa instalação nova não existe UMA linha em `channel_sessions` (o
- * aparelho é pareado outro dia, com o celular na mão) e o editor exigia o número
- * para SALVAR — o dono escrevia o prompt do atendente e não conseguia guardá-lo.
- *
- * Afrouxar uma restrição é a mudança de schema mais fácil de fazer e a mais fácil
- * de fazer errado: a pergunta que fica é se o que a restrição PROTEGIA continua
- * protegido por outra coisa. A prosa da migration afirma que sim, e nomeia quem
- * protege — `fn_publish_ai_agent_version`, que procura o canal por
- * `where s.id = v_version.channel_session_id` e levanta `channel_session_not_found`
- * quando não acha linha (um id nulo não acha nenhuma).
- *
- * Este arquivo cobra essa afirmação no banco de verdade, nos dois sentidos: o
- * nulo ENTRA como rascunho, o nulo NÃO PUBLICA, e escolher o número depois
- * publica a MESMA versão — o rascunho sem número é um estado de espera, não um
- * beco sem saída.
- */
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { beforeAll, afterAll, it, expect } from "vitest";
@@ -32,18 +12,11 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-/**
- * Um agente sem nenhuma versão publicada e com UM rascunho cujo número está em
- * branco — o retrato de quem acabou de instalar e ainda não pareou o WhatsApp.
- */
 async function rascunhoSemNumero() {
   const f = await replyFixture(pool);
   await pool.query("update ai_agents set published_version_id=null where id=$1", [f.agent]);
   await pool.query("delete from ai_agent_versions where agent_id=$1", [f.agent]);
 
-  // O modelo sai do catálogo do próprio baseline: publicar confere
-  // `ai_models`, e um id inventado reprovaria por `model_not_found` — um verde
-  // (ou um vermelho) que não fala do número.
   const modelo = (
     await pool.query(
       "select model_id from ai_models where provider='anthropic' and deprecated_at is null order by model_id limit 1",

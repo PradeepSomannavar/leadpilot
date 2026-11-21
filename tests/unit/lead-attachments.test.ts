@@ -1,16 +1,4 @@
 // @vitest-environment node
-/**
- * ANEXOS DE NEGÓCIO (#3229) — as rotas e a cascata rodando de verdade, com o
- * banco e o Storage falsificados.
- *
- * O falso APLICA os filtros (`eq`/`in`): uma rota que esqueça o
- * `organization_id` acha a linha do vizinho aqui, como acharia com o cliente
- * admin em produção. Por isso os casos de outra organização reprovam quem tirar
- * o filtro, em vez de passarem por construção.
- *
- * O que é do BANCO (RLS da tabela, a poda de órfãos) está em
- * `tests/invariants/anexo-de-lead-isolamento-e-poda.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";

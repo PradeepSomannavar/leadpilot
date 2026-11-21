@@ -1,24 +1,3 @@
-/**
- * A CONVERSA VIRA LEAD — provado PELA TELA (spec 17 passo 1, DoD 12).
- *
- * O invariante `tests/invariants/nascimento-do-lead.test.ts` prova a REGRA.
- * Ele não prova o que interessa a quem instalou numa VPS: **que o card aparece
- * no quadro**. Uma peça pode estar correta e invisível — e invisível, para o
- * dono do negócio, é igual a inexistente (invariante 3 do sistema vivo).
- *
- * A mensagem entra pelo CAMINHO DE PRODUÇÃO: `POST /api/v1/webhooks/waha/[token]`,
- * a mesma rota que o WAHA chama. Sem header de assinatura — que é como o WAHA
- * Core real chega (`lib/waha/webhook-auth.ts`). Nada de `insert` direto em
- * `crm_leads`: insert à mão mente sobre a origem e provaria só que a tela sabe
- * desenhar uma linha que alguém pôs no banco.
- *
- * Cobre:
- *  1. mensagem nova de contato desconhecido ⇒ card no funil de entrada, com o
- *     nome de quem escreveu;
- *  2. a timeline explica de onde ele veio ("Entrou no funil" + "primeira mensagem
- *     recebida no WhatsApp");
- *  3. a segunda mensagem do MESMO contato não abre um segundo card.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -52,12 +31,6 @@ function lerCreds(): Creds {
 
 const creds = lerCreds();
 
-/**
- * Telefone único por execução. O banco de e2e é COMPARTILHADO entre frentes: um
- * número fixo faria a segunda rodada cair em "já existe lead aberto" e o teste
- * reprovaria por sujeira de fixture, não por defeito — e pior, poderia PASSAR
- * pelo motivo errado ao reencontrar o card da rodada anterior.
- */
 const sufixo = String(process.pid).padStart(6, "0").slice(-6);
 const TELEFONE = `55319${sufixo}`;
 const NOME = `Cliente Nascimento ${sufixo}`;
@@ -118,10 +91,6 @@ test.describe("a conversa vira lead", () => {
 
     await page.getByText(NOME, { exact: false }).first().click();
 
-    // "Entrou no funil" é o rótulo de `lead_created`; o CANAL vem no motivo,
-    // tirado de `conversations.channel` (`lib/channels/origem-do-negocio.ts`).
-    // Card que aparece sem explicação é como se perde a confiança num
-    // automatismo — o dono não sabe se foi ele, a IA, ou um erro.
     await expect(page.getByText(/entrou no funil/i).first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/primeira mensagem recebida no whatsapp/i).first()).toBeVisible();
   });

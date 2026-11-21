@@ -1,31 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-/**
- * A ASSINATURA ÓRFÃ SAI ANTES DO ARQUIVAMENTO (issue #2364).
- *
- * ## O defeito medido
- *
- * `connectSocialInbox` cria a assinatura no Zernio e SÓ DEPOIS grava
- * `metadata.social_webhook_id`. Uma gravação que falha deixa o canal `FAILED`
- * com a assinatura viva lá fora e nenhuma referência a ela aqui.
- *
- * `disconnectSocialAccount` então não apagava nada: arquivava a linha,
- * rotacionava o `webhook_path_token` — e a assinatura continuava entregando
- * evento numa URL que acabou de virar 404. Para sempre, sem erro do nosso lado:
- * o operador via o canal "desconectado" e o provedor seguia reenviando.
- *
- * ## O que este arquivo prova
- *
- * 1. Com o id AUSENTE, a assinatura é achada pela URL do canal e apagada ANTES
- *    do patch de arquivamento — e o canal sai pelo mesmo caminho das demais
- *    (STOPPED + `archived_at` + aviso de saúde fechado).
- * 2. Com o id PRESENTE nada muda: o caminho normal nem consulta a lista de
- *    assinaturas.
- * 3. A assinatura de OUTRO token não é tocada — casa-se pelo token desta linha.
- * 4. Provedor fora do ar segura a desconexão, sem arquivar pela metade: dá para
- *    tentar de novo (a mesma doutrina de "chamadas de provedor antes do DB").
- */
-
 const h = vi.hoisted(() => ({ fetch: vi.fn(), health: vi.fn(), warn: vi.fn() }));
 vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: async () => "provider-key",
@@ -203,9 +177,6 @@ it("provedor fora do ar segura a desconexão — nada é arquivado pela metade",
 });
 
 it("canal órfão (conta fora do perfil) sem id: o Excluir da tela também apaga a assinatura pela URL", async () => {
-  // PR #2417: a linha de "Canais sem conta no perfil" sai pela ação disconnect.
-  // A conta dela já não é listada pelo provedor — e mesmo assim a assinatura,
-  // que é por chave e não por conta, tem de sair antes do arquivamento.
   provedor([{ _id: "wh-orfao", url: `https://instalacao.example.com/api/v1/webhooks/channel/${token}` }]);
   const fora = "d".repeat(24);
   const { db, updates } = fakeDb([{ ...canalOrfao, zernio_account_id: fora }]);
@@ -224,9 +195,6 @@ it("canal órfão (conta fora do perfil) sem id: o Excluir da tela também apaga
 });
 
 it("`social_webhook_id` vazio não vira DELETE por id: reconcilia pela URL, como o DELETE da Central", async () => {
-  // PR #2424: o desconectar e o `apagarAssinaturaSocial` tinham cópias da regra
-  // "id ou URL", e esta aceitava `""` — o DELETE saía com `webhookId=` vazio e a
-  // assinatura de verdade ficava viva. Agora as duas passam pela mesma regra.
   provedor([{ _id: "wh-orfao", url: `https://instalacao.example.com/api/v1/webhooks/channel/${token}` }]);
   const { db, updates } = fakeDb([{ ...canalOrfao, metadata: { social_webhook_id: "" } }]);
 

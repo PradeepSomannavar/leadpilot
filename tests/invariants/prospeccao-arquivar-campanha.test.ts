@@ -1,15 +1,3 @@
-/**
- * ARQUIVAR E DESARQUIVAR UMA CAMPANHA, NUM POSTGRES DE VERDADE — #4359 / #4430.
- *
- * `tests/unit/prospeccao-arquivar-campanha.test.ts` prova o texto dos `update` contra
- * um banco de mentira, que só aplica o que ele próprio imita. Aqui se prova o que só
- * o jsonb de verdade responde:
- *
- * 1. o rascunho que NÃO tinha configuração volta a `null` ao desarquivar — não a
- *    `{}`, que a tela tomaria por configuração gravada (perdendo os padrões);
- * 2. a campanha com configuração volta exatamente igual, e a rodando fica pausada;
- * 3. outra organização, sabendo o id, não alcança a campanha.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

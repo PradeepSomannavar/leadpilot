@@ -1,17 +1,3 @@
-/**
- * A coluna que guarda o CNPJ tem de aceitar o formato que a rota aceita (#3495).
- *
- * O cadastro já recusava DV errado e o `normalizeCnpj` já chamava `isValidCnpj`
- * (veio com o #3515 pela importação), mas quem aceitava o CNPJ alfanumérico era
- * só a cobrança: `companies.normalized_cnpj` nasceu com
- * `check (normalized_cnpj ~ '^\d{14}$')` e a rota de empresa, por consequência,
- * recusava o documento que a Receita emite desde 2026. A régua de código e a de
- * banco têm de dizer a MESMA coisa — quando divergem, um documento válido morre
- * no INSERT com 500 em vez de mensagem.
- *
- * Este teste lê o schema como texto (é o que a instalação aplica), não declara a
- * régua à mão: quem for mudar o formato muda a migration e o espelho juntos.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -28,12 +14,6 @@ function checksDoCnpjNormalizado(arquivo: string): string[] {
 }
 
 describe("o schema aceita o CNPJ alfanumérico da Receita (#3495)", () => {
-  /**
-   * O BASELINE é a instalação nova (é o arquivo inteiro que `install.sh`
-   * aplica): nele não pode sobrar régua de dígito. A 0448 não entra nesta
-   * conta — migration antiga é história e não se reescreve; quem cura banco
-   * instalado antes é a 9056, logo abaixo.
-   */
   it("o baseline não guarda CHECK de 14 DÍGITOS em normalized_cnpj", () => {
     const checks = checksDoCnpjNormalizado("supabase/baseline.sql");
     expect(checks.length).toBeGreaterThan(0);

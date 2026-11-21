@@ -1,22 +1,3 @@
-/**
- * AJUSTAR O RITMO DE UMA CAMPANHA PAUSADA, NUM POSTGRES DE VERDADE — issue #2095.
- *
- * `tests/unit/prospeccao-ajustar-ritmo.test.ts` prova o formato aceito e o texto do
- * `update`. Aqui se prova o que só uma linha de verdade responde:
- *
- * 1. a campanha pausada troca o limite e o intervalo e MANTÉM tudo o mais —
- *    conexão, agente, funil, base legal, instrução. O `||` entre jsonb preserva as
- *    outras chaves por construção, e este caso é o que reprova uma troca por
- *    `set config = $3`;
- * 2. outra organização, mesmo sabendo o id da campanha, não a alcança — e a prova
- *    é feita nos DOIS níveis: pela função (que lê antes de escrever) e pelo
- *    `update` cru (que é onde a organização precisa estar, porque a leitura de
- *    antes pode ser apagada num refactor e o teste da função continuaria verde);
- * 3. campanha rodando e campanha em rascunho não são tocadas.
- *
- * Cada arquivo de invariante recebe um banco novo (`tests/db/banco-limpo-por-arquivo.ts`),
- * então os ids abaixo não colidem com nenhum outro arquivo.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

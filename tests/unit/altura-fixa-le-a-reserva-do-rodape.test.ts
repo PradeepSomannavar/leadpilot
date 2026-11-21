@@ -1,27 +1,3 @@
-/**
- * QUEM TEM ALTURA FIXA LÊ A RESERVA DO RODAPÉ — NÃO A CHUTA.
- *
- * O rodapé virou contrato (`lib/ui/rodape-ocupado.tsx`): a casca aplica
- * `padding-bottom: max(PISO, var(--rodape-ocupado))`, e o número cresce quando
- * uma peça fixa se registra. Uma tela que calcula a própria altura descontando
- * `var(--space-N)` está afirmando que o rodapé é FIXO — e ele não é mais.
- *
- * O preço de errar isso já foi pago duas vezes na mesma tela:
- *
- *   1. o `pb-20` escrito à mão na casca reservava o rodapé em TODA rota,
- *      inclusive no Inbox, onde o atalho que ele reservava nem monta. O grid
- *      descontava 48px, o `<main>` gastava 104px, e sobravam 56px de rolagem
- *      morta com o campo de envio abaixo da dobra.
- *   2. depois do contrato, o mesmo grid continuava descontando `2*var(--space-6)`
- *      — certo enquanto nenhuma peça se registra, e errado no instante em que
- *      uma aparece. Com o painel de chamada de voz aberto (16+64=80px), a
- *      reserva vira 80, o `<main>` gasta 104, e os mesmos 56px voltam.
- *
- * Este arquivo substitui `inbox-flutuante-nao-cobre-a-acao.test.ts`, que cobrava
- * a CONTA daquele momento (`reserva >= ocupação`, lendo um `pb-N` literal). A
- * conta morreu junto com o `pb-N`; a propriedade é que sobrevive — e ela pega a
- * PRÓXIMA tela de altura fixa, não só esta.
- */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
@@ -50,10 +26,6 @@ function alturasDeTelaCheia(): { arquivo: string; expressao: string }[] {
   for (const pasta of PASTAS) {
     for (const caminho of arquivos(resolve(RAIZ, pasta))) {
       const fonte = readFileSync(caminho, "utf8");
-      // Regex não fecha parêntese aninhado: `max(var(a),var(b))` tem três
-      // níveis, e um `[^)]*` trunca a expressão no primeiro `)`. Truncada, ela
-      // perde justamente o `--rodape-ocupado` do fim e o teste acusa quem está
-      // CERTO. Conta-se parêntese.
       for (const inicio of [...fonte.matchAll(/calc\(100dvh/g)].map((m) => m.index!)) {
         let profundidade = 0;
         let fim = inicio;

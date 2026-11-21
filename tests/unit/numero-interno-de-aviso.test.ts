@@ -1,32 +1,3 @@
-/**
- * O NÚMERO QUE RECEBE OS AVISOS É INTERNO — nada que venha dele vira atendimento.
- *
- * ## O que acontece sem o corte
- *
- * A equipe responde "ok" ao aviso. Essa mensagem entra pelo webhook como
- * qualquer outra e, na ordem em que os efeitos rodam hoje, vira: um CONTATO com
- * o número do plantão, uma CONVERSA, uma linha em `messages`, um pedido de
- * rodízio (o trigger dispara no INSERT da conversa), possivelmente um CARD no
- * funil, e um despacho do agente — a IA passa a conversar com o próprio
- * suporte. Um "cancelar" digitado ali chega a bloquear o "contato", que é a
- * equipe.
- *
- * ## As três decisões que este arquivo guarda
- *
- * **1. As DUAS grafias do nono dígito.** O suporte cadastrado com 9 e registrado
- * sem (ou o contrário) é a causa número um de "configurei e as mensagens
- * sumiram" — só que aqui o sintoma é o inverso: o corte não pega, e o número do
- * plantão vira lead.
- *
- * **2. O ramo do identificador opaco.** Quem está em modo privacidade chega sem
- * telefone nenhum, com um identificador que o canal inventa. Sem casar por ele,
- * o corte falha justamente para esse destinatário — e ele é comum em celular
- * corporativo.
- *
- * **3. A leitura IGNORA `ligado`.** Número configurado é interno mesmo com o
- * aviso pausado. Do contrário, pausar o aviso numa sexta transformaria o número
- * do suporte em lead na segunda — e ninguém ligaria uma coisa à outra.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -82,9 +53,6 @@ describe("ehOChatDoAviso — a regra pura", () => {
   });
 
   it("sem JID gravado, o identificador opaco NÃO casa — e isso é o buraco declarado", () => {
-    // O JID só é conhecido depois do PRIMEIRO aviso enviado. Antes disso, uma
-    // resposta de quem está em modo privacidade passa. É por isso que o handler
-    // grava `destino_jid` no sucesso do envio, e não em outro momento.
     expect(
       ehOChatDoAviso({ kind: "lid", phone: null, lid: "224466" }, { destino: "+5531998966398", jid: null }),
     ).toBe(false);
@@ -115,9 +83,6 @@ describe("ehOChatDoAviso — a regra pura", () => {
 
 describe("lerNumeroInternoDeAviso — a leitura quente", () => {
   it("A LEITURA IGNORA `ligado`: número configurado é interno mesmo com o aviso pausado", async () => {
-    // Se a leitura filtrasse por `ligado`, pausar o aviso transformaria o número
-    // do suporte em lead na semana seguinte — e ninguém ligaria uma coisa à
-    // outra. A consulta NÃO pergunta pelo campo, e é isso que este caso mede.
     const { db } = fakeDb({ telefone_destino: "+5531998966398", destino_jid: null, ligado: false });
     const cfg = await lerNumeroInternoDeAviso(db, ORG);
     expect(cfg.destino).toBe("+5531998966398");
@@ -175,9 +140,6 @@ describe("lerNumeroInternoDeAviso — a leitura quente", () => {
   });
 
   it("falha de leitura NÃO vira `é interno` — o desfecho seguro é a mensagem passar", async () => {
-    // Falhar fechado aqui significaria DESCARTAR mensagem de cliente sempre que
-    // o banco engasgasse. A mensagem que passa indevidamente vira um contato a
-    // mais; a mensagem descartada some para sempre.
     const builder = {
       select: () => builder,
       eq: () => builder,

@@ -22,14 +22,6 @@ function usuario(orgs: Array<{ id: string; senha_provisoria?: boolean }>): Pick<
   };
 }
 
-/**
- * O sinal do primeiro acesso (#3876) na camada pura.
- *
- * O caso que MAIS importa aqui é o do CONVIDADO: quem entrou pelo fluxo antigo
- * não deve nada a ninguém, e a única coisa que separa os dois mundos é a coluna
- * do vínculo. Um `undefined` que virasse "obrigado" trancaria toda a base
- * existente na tela de troca de senha.
- */
 describe("senhaProvisoriaPendente", () => {
   it("convidado (sem a marca) não é obrigado a trocar", () => {
     expect(senhaProvisoriaPendente(usuario([{ id: ORG_A }]))).toBe(false);

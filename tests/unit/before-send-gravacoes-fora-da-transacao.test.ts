@@ -1,31 +1,3 @@
-/**
- * #2426 — nenhuma escrita com FK para `contacts` sai por OUTRA conexão enquanto a
- * transação de `runBeforeSend` está aberta.
- *
- * O #2121 tirou o classificador semântico de promessa de dentro da transação, encerrando a
- * aresta principal do ciclo medido no #2363 (`idle in transaction` por 8m47s, worker parado,
- * ~10 min de 503). Mas outras gravações ainda saíam pelo `args.pool` — OUTRA conexão — enquanto
- * a tx aberta segurava `contacts` (readStopFlags) sob o `pg_advisory_xact_lock` do número. Com um
- * DDL pendente em `contacts`, essas gravações enfileiravam atrás dele: o insert esperava o DDL,
- * o DDL esperava a tx e a tx esperava o insert — um ciclo que o Postgres não detecta porque uma
- * das arestas mora no Node. `before_send_traces` (persistTrace) é uma dessas arestas.
- *
- * A régua que este arquivo vira mecanismo: o `runBeforeSend` NÃO pode emitir nenhum `insert`/
- * `update`/`delete` pelo pool enquanto a transação do cliente está aberta (entre `begin` e
- * `commit`/`rollback`). As escritas duráveis (trace, timeline do veto, escalação LGPD) passaram
- * a acontecer DEPOIS do commit/rollback — autônomas no pool, sobrevivem ao rollback por natureza.
- *
- * Nasce VERMELHO: antes do conserto, `persistTrace` gravava `before_send_traces` pelo pool
- * DURANTE a tx (caminho enviado), e no veto as três escritas duráveis (trace + timeline +
- * escalação LGPD) rodavam antes do rollback. A sabotagem (reverter só o before-send.ts) reprova
- * os 3 casos daqui.
- *
- * O QUE NÃO É MEDIDO AQUI (declarado também no PR): o `args.send` continua DENTRO da tx, sob o
- * advisory lock do número (serialização anti-ban). O `send_ledger` e a `messages`, gravados pelo
- * handler noutra conexão/Supabase dentro do `send`, seguem sendo uma aresta possível de ciclo —
- * fechá-la exige o advisory lock de SESSÃO proposto no próprio #2426, que precisa de prova com 2
- * conexões (job `invariants`) e não cabe nesta fatia.
- */
 import type pg from 'pg';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,11 +12,6 @@ interface EstadoTransacao {
   aberta: boolean;
 }
 
-/**
- * Cliente fake que espia o ciclo da transação: `begin` abre, `commit`/`rollback` fecham.
- * As leituras sob o lock devolvem linhas vazias — todos os loaders têm default para vazio
- * (o caminho feliz do #2506 já prova que `runBeforeSend` completa assim).
- */
 function clienteComTransacao(): { cliente: pg.PoolClient; estado: EstadoTransacao } {
   const estado: EstadoTransacao = { aberta: false };
   const cliente = {
@@ -59,11 +26,6 @@ function clienteComTransacao(): { cliente: pg.PoolClient; estado: EstadoTransaca
   return { cliente: cliente as unknown as pg.PoolClient, estado };
 }
 
-/**
- * Pool fake (a "outra conexão"). Toda escrita (`insert`/`update`/`delete`) é registrada; se ela
- * acontece com a transação ABERTA, entra em `violacoes` — é exatamente a aresta do #2426. O insert
- * em `before_send_traces` devolve um `id` para o caminho do veto exercitar a timeline.
- */
 function poolAuditoriado(
   cliente: pg.PoolClient,
   estado: EstadoTransacao,

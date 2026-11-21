@@ -1,19 +1,3 @@
-/**
- * A CAMPANHA DE PROSPECÇÃO GRAVA AS ETIQUETAS DO CONTATO ANTES DE ABORDAR — spec 27, fatia 1.
- *
- * O defeito: a skill que entra pela etiqueta do contato não encontrava etiqueta nenhuma na
- * primeira resposta, porque a campanha nunca a gravava. Agora a configuração pode trazer
- * `contact_tags`, e `criarPegadaDoCandidato` põe essas etiquetas no contato pela MESMA junção
- * atômica da ação `add_tag` antes de a empresa seguir para o envio.
- *
- * O que este arquivo prova, sem banco:
- *   - a configuração: ausente = a mesma saída de hoje; presente = normalizada e até 5;
- *   - a junção roda com o contato NOVO e com o REAPROVEITADO, e não roda sem a lista;
- *   - o evento `contact.tag_added` só sai quando alguma etiqueta é nova;
- *   - falha da junção não derruba a abordagem (aviso no log, empresa segue na fila);
- *   - `adjust_tags` só mexe em campanha pausada e audita de quanto para quanto;
- *   - a ação nova entra no schema da rota com o mesmo fechamento de `adjust_pace`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
@@ -293,14 +277,6 @@ describe("criarPegadaDoCandidato põe as etiquetas no contato antes do envio", (
   });
 });
 
-/**
- * #4586 — o CARD que a campanha cria nasce com as etiquetas do ramo.
- *
- * A condição "Etiqueta do contato" do follow-up lê `crm_leads.tags` (a etiqueta do CARD), e a
- * campanha só gravava as etiquetas do nicho no CONTATO. Resultado: o par oferecido pela própria
- * tela, montado com o nicho da campanha, nunca casava. A saída é a da issue — a campanha também
- * etiqueta o card —, sem tocar no motor nem no significado de `crm_leads.tags`.
- */
 describe("o card da campanha nasce com as etiquetas do ramo (#4586)", () => {
   const JUNCAO = "fn_contato_adicionar_etiquetas";
 

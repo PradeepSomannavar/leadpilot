@@ -66,9 +66,6 @@ describe("montarPrevia — o que entra e o que fica de fora", () => {
   });
 
   it("quem pediu exclusão (LGPD) sai como LGPD mesmo sendo contato do CRM", () => {
-    // A ordem das perguntas é o contrato: um titular suprimido que também tem ficha no CRM
-    // aparece como "excluído a pedido do titular", nunca como duplicata. Trocar o motivo
-    // esconde a supressão de quem precisa vê-la.
     const previa = montarPrevia(
       { candidatos: [candidato(2, FONE_A)], erros: [] },
       { contatos: new Set([FONE_A]), suprimidos: new Set([FONE_A]) },

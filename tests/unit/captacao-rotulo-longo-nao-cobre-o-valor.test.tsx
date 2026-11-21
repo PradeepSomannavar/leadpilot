@@ -1,38 +1,3 @@
-/**
- * CATRACA: o RÓTULO do detalhe da captação quebra DENTRO da própria célula.
- *
- * ## O defeito (#3014), medido no arquivo
- *
- * No painel que abre ao clicar numa linha de "Webhooks › Entrada › fonte ›
- * histórico", cada par rótulo/valor é um `grid-cols-[minmax(0,7rem)_1fr]`: a
- * primeira trilha tem TETO de 7rem (`app/app/webhooks/_components/CapturaDetail.tsx`,
- * componente `Linha`). O `<dd>` já trazia `min-w-0 break-words`; o `<dt>` não
- * tinha regra de quebra nenhuma.
- *
- * Um rótulo que é UMA palavra sem espaço — a chave crua que o formulário mandou
- * (`disposto_investir_1500_reais_por_mes_em_trafego`) ou uma chave UUID de
- * pergunta — não tem onde quebrar. Os glifos vazam da caixa de 7rem e são
- * PINTADOS por cima do valor ao lado: rótulo e valor ficam ilegíveis os dois.
- *
- * ## Por que a régua é sobre CLASSE, e o que ela vigia
- *
- * O jsdom não tem motor de layout: `getComputedStyle` devolve vazio e medir
- * largura aqui daria zero em tudo, verde por ausência de motor. O que dá para
- * prender — e é o que regride — é a REGRA de quebra do `<dt>`, textual. Mesma
- * limitação declarada de `inbox-header-nao-trava.test.tsx`.
- *
- * Duas coisas a régua exige, e a segunda é a que o #3014 cita no contrato:
- *
- *  1. O `<dt>` carrega uma quebra forçada (o par que o `<dd>` já tinha).
- *  2. A quebra é `wrap-anywhere` (ou `break-all`), NÃO `overflow-hidden` nem
- *     `truncate`: cortar o rótulo o torna ilegível — o pedido é que ele caiba
- *     quebrando, continuando legível.
- *
- * E o caso de controle: com rótulo curto a classe é EXATAMENTE a mesma. Ela é
- * estática, não condicional — o conserto não pode depender do tamanho do texto
- * nem empurrar a coluna; o rótulo curto continua numa linha só, na trilha de
- * 7rem de sempre.
- */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
@@ -46,9 +11,6 @@ vi.mock("@/app/actions/settings/updatePipelineConfig", () => ({
   updatePipelineConfig: vi.fn(async () => ({ ok: true })),
 }));
 
-// Sem fonte/funil legível, `useCampoDoFunilDaCaptacao` fica `pronto: false`: a
-// tela mostra a CHAVE crua como rótulo e não oferece "Cadastrar como campo do
-// lead". É o caso do #3014 — a chave longa que o formulário mandou.
 vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
   useWebhookSources: () => ({ data: { data: [] } }),
   usePipelines: () => ({
@@ -129,9 +91,6 @@ describe("detalhe da captação — rótulo longo não cobre o valor (#3014)", (
       dt.className,
       "sem quebra no <dt>, a palavra de 40+ caracteres vaza da trilha de 7rem e é pintada por cima do valor",
     ).toMatch(QUEBRA_FORCADA);
-    // `break-words` (overflow-wrap: break-word) NÃO reduz o min-content: numa
-    // trilha de teto fixo o rótulo ainda pede a largura toda. Só `anywhere`
-    // (ou `break-all`) encolhe o mínimo e faz o texto cair dentro da célula.
     expect(
       dt.className,
       "quebra fraca: `overflow-wrap: break-word` quebra na pintura mas não reduz o min-content",
@@ -157,9 +116,6 @@ describe("detalhe da captação — rótulo longo não cobre o valor (#3014)", (
     const dtLongo = dtDoRotulo(ROTULO_LONGO);
     const dtCurto = dtDoRotulo("Name");
 
-    // Estática, não "depende do tamanho": o rótulo curto recebe EXATAMENTE a
-    // mesma classe. Se alguém tornar a quebra condicional ao comprimento, o
-    // rótulo curto muda de classe e este caso reprova.
     expect(
       dtCurto.className,
       "a quebra do rótulo virou condicional ao tamanho do texto — o rótulo curto perdeu a regra",

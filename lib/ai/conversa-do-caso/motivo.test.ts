@@ -11,9 +11,6 @@ import { motivoDaConversaDoCaso } from "./motivo";
 
 describe("motivoDaConversaDoCaso", () => {
   it("sem provedor de IA: o código e a frase dizem ONDE configurar", () => {
-    // É o caso da instalação FRESCA. Sem esta tradução, a tela mostra a frase
-    // genérica e ninguém descobre que falta a chave — e este erro nem chega a
-    // `llm_calls`, então a tela de Execuções também não conta.
     const m = motivoDaConversaDoCaso(new LlmNotConfiguredError());
     expect(m.codigo).toBe("llm_not_configured");
     expect(m.texto).toContain("AI › Providers");
@@ -49,9 +46,6 @@ describe("motivoDaConversaDoCaso", () => {
   });
 
   it("o que NÃO é Error também cai no genérico, sem estourar", () => {
-    // O `catch` recebe `unknown`. Um `instanceof` sobre `undefined` não lança,
-    // mas um acesso a `.name` lançaria — e uma tradução que estoura troca uma
-    // falha nomeada por um 500 sem nome.
     expect(motivoDaConversaDoCaso(undefined).codigo).toBe("case_chat_unavailable");
     expect(motivoDaConversaDoCaso("boom").codigo).toBe("case_chat_unavailable");
   });

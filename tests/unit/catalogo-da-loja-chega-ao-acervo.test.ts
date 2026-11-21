@@ -16,23 +16,6 @@ function arquivosTs(dir: string): string[] {
   return achados;
 }
 
-/**
- * TRÊS DESENCONTROS EM SÉRIE, E CADA UM ZERAVA O RESULTADO SOZINHO.
- *
- * Medido numa instalação real: integração `healthy`, 8 webhooks assinados,
- * 879 produtos na loja, ZERO no acervo do agente. O modo de falha é mudo —
- * conexão saudável, auditoria limpa, nenhum erro em lugar nenhum.
- *
- * 1. o webhook de produto emitia um nome que ninguém escutava;
- * 2. o indexador procurava a loja por um status que o CHECK da tabela nem
- *    aceita, então nunca achava credencial;
- * 3. a carga inicial não existia: sem `product_id` a função devolvia `[]`.
- *
- * São cercas de FORMA (leem o fonte), e não de comportamento: o caminho real
- * atravessa webhook assinado, fila, worker e API externa. Uma cerca que lê o
- * código não prova que o catálogo chega, mas prova que nenhum dos três voltou —
- * e os três voltam calados, que é o que os torna perigosos.
- */
 describe("o catálogo da loja chega ao acervo", () => {
   it("⭐ o webhook de produto emite o evento que o indexador escuta", () => {
     const webhook = ler("app/api/v1/webhooks/nuvemshop/[event]/route.ts");
@@ -91,17 +74,9 @@ describe("o catálogo da loja chega ao acervo", () => {
     const worker = ler("workers/rag-indexer.ts");
     expect(worker).toContain('return { fonte: null, motivo: "evento_sem_product_id" }');
   });
-  /**
-   * As três cercas abaixo nasceram de uma revisão que achou DOIS P0 com os
-   * testes anteriores no verde. É o motivo de elas existirem: cerca que lê
-   * string no arquivo não alcança comportamento.
-   */
 
   it("⭐ a credencial é decifrada com o argumento que a função tem", () => {
     const worker = ler("workers/rag-indexer.ts");
-    // `fn_decrypt_oauth(ciphertext bytea)` — um argumento. Pedia-se
-    // `p_organization_id`/`p_integration_id`, que não existem em assinatura
-    // nenhuma: a credencial voltava nula e o catálogo ficava vazio em silêncio.
     expect(worker).toContain('rpc("fn_decrypt_oauth", {');
     expect(worker).toContain("ciphertext: cifrado");
     // `p_integration_id:` com dois-pontos é sintaxe de objeto: o comentário
@@ -111,15 +86,6 @@ describe("o catálogo da loja chega ao acervo", () => {
     expect(worker).toContain("oauth_access_token_encrypted");
   });
 
-  // Esta cerca já nasceu mentindo uma vez: dizia "em workers/" e lia UM
-  // arquivo. Agora varre o diretório inteiro — e a varredura de verdade achou
-  // 11 ocorrências onde um `grep` de uma linha mostrava 6, porque em metade
-  // delas o `as never` cai na linha seguinte ao nome da RPC.
-  //
-  // O `rag-indexer` tem de ficar em ZERO. As outras 11 são dívida anterior a
-  // esta PR (`ai-response`, `ai-sentiment`, `lgpd-export`, `lgpd-redact`,
-  // `media-persist`); o teto existe para que não apareça a décima segunda, e
-  // é `<=` para que consertar as antigas não reprove ninguém.
   it("⭐ nenhum `rpc(... as never)` NOVO em workers/ — foi ele que escondeu o bug do compilador", () => {
     const padrao = /rpc\(\s*"[^"]+"\s*as never/g;
     const contagem = arquivosTs("workers").map(
@@ -133,9 +99,6 @@ describe("o catálogo da loja chega ao acervo", () => {
     expect(total, `herdados: ${onde.join(", ")}`).toBeLessThanOrEqual(11);
   });
 
-  // O `as never` escondeu o compilador, mas o erro em si era no NOME do
-  // argumento: a função decifra por `ciphertext` e a chamada mandava
-  // `p_organization_id`/`p_integration_id`. Isso vale no repo todo.
   it("⭐ `fn_decrypt_oauth` é sempre chamada com `ciphertext`", () => {
     // só CHAMADAS: `fn_decrypt_oauth` também aparece em comentário.
     const chamada = /rpc\(\s*"fn_decrypt_oauth"[\s\S]{0,200}/g;
@@ -149,12 +112,6 @@ describe("o catálogo da loja chega ao acervo", () => {
     }
   });
 
-  // A versão criada é ATIVADA e desliga a anterior, e a busca só enxerga a
-  // ativa: publicar uma versão com um produto apagaria a loja do acervo.
-  //
-  // A primeira versão desta cerca procurava a grafia do bug e passava verde
-  // quando o mesmo bug voltava escrito de outro jeito. Agora mede a FORMA:
-  // não existe caminho que leve um produto avulso à indexação.
   it("⭐ o catálogo indexado é SEMPRE a loja inteira — não há caminho para um produto só", () => {
     const worker = ler("workers/rag-indexer.ts");
 
@@ -177,10 +134,6 @@ describe("o catálogo da loja chega ao acervo", () => {
 
   it("⭐ listagem incompleta FALHA em vez de publicar catálogo pela metade", () => {
     const worker = ler("workers/rag-indexer.ts");
-    // Página que falha sobe erro (o drain reagenda); teto atingido com página
-    // cheia também. O que não pode é truncado virar versão ativa: o
-    // `content_hash` do truncado faz a carga seguinte ser pulada por
-    // "sem_mudanca", e aí ninguém mais percebe.
     expect(worker).toContain("incomplete catalog: page ${pagina} failed (");
     expect(worker).toContain("catalog larger than this load's cap:");
     expect(worker).not.toMatch(/console\.warn\([^)]*página do catálogo falhou[\s\S]{0,200}break;/);

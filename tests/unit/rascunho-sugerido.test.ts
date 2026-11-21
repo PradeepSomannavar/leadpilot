@@ -11,21 +11,6 @@ import {
   urlDoRascunho,
 } from "@/lib/inbox/rascunho-sugerido";
 
-/**
- * O RASCUNHO SUGERIDO POR INTEGRAÇÃO (issue #1611) — as regras, com um banco
- * de mentira que MODELA O PREDICADO.
- *
- * O dublê devolve a linha SE (e só se) os filtros casarem com ela. É o que
- * torna contável a sabotagem: se `criarRascunho` deixar de filtrar por
- * `organization_id`, a conversa do vizinho casa e o caso cross-tenant fica
- * vermelho — não é um mock que devolve o que o teste quer ouvir.
- *
- * Medido: 16 casos. Sabotagem prevista (2 vermelhos): tirar o `.eq(
- * "organization_id")` da conferência da conversa derruba "não cria rascunho em
- * conversa de outra organização"; tirar o `.is("consumed_at", null)` do consumo
- * derruba "segundo clique não conta dois usos".
- */
-
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
 const CONV_A = "aaaaaaaa-1111-4000-8000-000000000001";
@@ -148,9 +133,6 @@ describe("criarRascunho — a porta da integração", () => {
       source: "erp",
       created_by_api_token_id: "token-1",
     });
-    // A criação NUNCA toca em consumo: a coluna nasce vazia no banco (default),
-    // e o payload do INSERT não a nomeia — é o que impede "criado" virar
-    // "já usado" por acidente.
     expect(drafts[0]).not.toHaveProperty("consumed_at");
     expect(drafts[0]).not.toHaveProperty("consumed_by_user_id");
   });

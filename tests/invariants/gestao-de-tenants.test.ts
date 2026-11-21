@@ -1,17 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * Gestão de tenants pelo admin da plataforma (migration 0614).
- *
- * O que só o Postgres consegue provar, porque mora em função SECURITY DEFINER
- * e cascata de FK:
- *
- * EXCLUIR É COMPLETO. `fn_excluir_organizacao` apaga a organização inteira
- *    numa transação, inclusive o caso que derrubava um `delete` avulso (lead com
- *    dono IA → `event_log` apontando para a org já apagada), guarda a lápide na
- *    auditoria e diz quais logins ficaram sem organização.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -159,9 +148,6 @@ describe("fn_excluir_organizacao", () => {
     );
   });
 
-  // A trilha que a org deixa: duas linhas de auditoria dela, como as que a
-  // LGPD exige guardar. A FK `organization_id` é SET NULL — elas sobrevivem e
-  // perdem a org; a lápide guarda o que DELIMITA essa trilha.
   beforeAll(async () => {
     await pool.query(
       `insert into api_audit_log (organization_id, actor_user_id, action, resource_type, resource_id, created_at)
@@ -321,9 +307,6 @@ describe("fn_arquivos_da_organizacao", () => {
     ).rejects.toThrow(/permission denied/i);
   });
 
-  // O PostgREST corta resposta de função em `max_rows` (1000) sem erro: a
-  // função pagina por cursor (bucket, nome), e a exclusão repete até a página
-  // curta. Aqui: o cursor percorre tudo uma vez só, e o teto não passa de 1000.
   it("pagina por cursor (bucket, nome): todo arquivo da org uma vez, nenhum de outra, teto de 1000", async () => {
     await pool.query(
       `insert into storage.buckets (id, name) values ('gt-a', 'gt-a'), ('gt-b', 'gt-b') on conflict (id) do nothing`,

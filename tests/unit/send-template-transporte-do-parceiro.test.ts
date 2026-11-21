@@ -7,11 +7,6 @@ vi.mock("@/lib/channels/meta/credentials", () => ({ resolveMetaCreds: vi.fn() })
 import { resolveMetaCreds } from "@/lib/channels/meta/credentials";
 import { sendTemplateForSession } from "@/lib/channels/meta/send-template-for-session";
 
-/**
- * Modelo pelo canal parceiro Graph-compatível (recorte do #1130): com transporte
- * explícito, sai pelo host e token do PARCEIRO — nunca pela credencial da Meta —
- * e confere a definição da conexão dona dela.
- */
 const LINHA = {
   name: "boas_vindas",
   language: "pt_BR",

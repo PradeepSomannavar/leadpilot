@@ -7,45 +7,6 @@ import { test, expect, type Locator, type Page } from "./helpers/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
-/**
- * REENVIAR UMA MENSAGEM QUE FALHOU — F2 da ADR-0006, pelo celular, como o atendente faz.
- *
- * Celular de 390x844 com toque, login como `agent`, uma conversa só deste
- * arquivo. Medidas por ferramenta (`getBoundingClientRect`, `elementFromPoint`).
- *
- *   C-1  a bolha que falhou diz o motivo em frase legível (sem código do canal,
- *        sem endereço) e "Tentar de novo" tem 44px e cabe na tela;
- *   C-2  tocar em "Tentar de novo" muda a MESMA bolha (a contagem não muda) para
- *        "Não enviada — sem conexão" (e não "Aguardando conexão": ninguém
- *        reenvia a mensagem do atendente sozinho quando o número volta); o
- *        botão continua lá, e como nada saiu a bolha mantém o lugar no fio;
- *   C-3  no caso em que a mensagem pode ter chegado, o toque abre a confirmação;
- *        "Cancelar" mantém "Falhou" e "Enviar de novo" reenvia;
- *   C-4  mensagem da IA que falhou mostra o motivo e não tem botão.
- *
- * ─── De onde vem cada falha, e o que é feito à mão ───────────────────────────
- *
- * C-1/C-2: pelo EMISSOR DE PRODUÇÃO. O canal da conversa nasce desativado
- * (`metadata.disabled`), o agente envia pelo composer e o handler grava
- * `failed/channel_disabled`. Para reenviar, o canal é reativado pelo service
- * role, mas em `STARTING` (fora de WORKING, e fora dos status que acendem a
- * faixa de conexão caída): o reenvio passa pelas guardas e o handler deixa a
- * linha `queued` com motivo, que a tela mostra como "Não enviada — sem conexão".
- *
- * C-3: o `sending` é posto À MÃO (o handler nunca grava `sending`, e o CI não
- * tem canal de verdade): uma linha outbound do agente é inserida em `sending`
- * com `created_at` de 10 min atrás. Daí em diante é produção: o cron
- * `recover-stuck-messages`, chamado com o segredo interno como o scheduler
- * chama, grava `failed/send_timeout`. O aviso que o cron abre na Central é
- * apagado no fim (é da conversa deste arquivo).
- *
- * C-4: a linha da IA é inserida à mão; o que se mede é só a tela não oferecer
- * reenvio humano para ela.
- *
- * O QUE ISTO NÃO PROVA: que o canal de verdade entrega o reenvio (o CI não tem
- * WhatsApp). Ver a J50 em `docs/testing/user-journey-map.md`.
- */
-
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 test.describe.configure({ mode: "serial", timeout: 120_000 });
 

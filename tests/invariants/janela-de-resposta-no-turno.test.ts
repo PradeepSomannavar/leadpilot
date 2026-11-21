@@ -6,20 +6,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * A JANELA DE RESPOSTA (0495) CHEGA AO TURNO DE VERDADE.
- *
- * `lib/agent-engine/pacing/janela-de-resposta.test.ts` prova o motor puro; este
- * arquivo prova a FIAÇÃO: handler real, knobs lidos do banco por
- * `loadChannelKnobs`, relógio injetado às 3h. Com `resposta_*` = 0/24 o turno
- * de quem escreveu corre; com as colunas vazias ele herda a janela de disparo
- * e é adiado. Se o turno deixar de passar `resposta` (ou a leitura deixar de
- * trazer as colunas), o primeiro caso reprova.
- *
- * Harness copiado de `janela-usa-o-relogio-injetado.test.ts` (invariantes são
- * congelados: arquivo novo, nunca editar o vizinho), com ids próprios.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -71,12 +57,6 @@ const USO = {
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-/**
- * Modelo fake que manda UMA mensagem e encerra. `rotulo` é único por caso: os
- * dois compartilham a mesma conversa, e o gate `spinning` veta corpo repetido
- * entre turnos — sem o rótulo, o segundo caso seria bloqueado por um motivo
- * que não é o deste arquivo.
- */
 function modeloQueManda(rotulo: string) {
   let mandou = false;
   return async () => {

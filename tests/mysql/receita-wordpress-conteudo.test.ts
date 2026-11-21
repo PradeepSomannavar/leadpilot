@@ -1,30 +1,3 @@
-/**
- * Spec 25, item 8 — integração da receita `wordpress-conteudo` contra um MySQL
- * 8 de verdade (job `mysql-integracao`, NÃO roda aqui).
- *
- * O seed tem DOIS nichos, porque a receita é GENÉRICA (decisão do dono do
- * produto, 21/10/2026):
- *
- *  - uma IMOBILIÁRIA pequena, no formato REAL de um site WordPress: bairro e
- *    cidade são CATEGORIAS (taxonomia hierárquica `localizacao`: Sorocaba ›
- *    Centro, Campolim, Jardim; Votorantim › Centro) — não campos; `tipo_imovel`
- *    (Casa, Apartamento) e `finalidade` (Venda, Aluguel) também são categorias
- *    — mais um termo "Venda e Aluguel", o que um site usa para o imóvel que
- *    serve para os dois; o preço, o aluguel, os quartos e a situação são
- *    CAMPOS (meta_key); há imóvel só de ALUGUEL (sem preço de venda) e imóvel
- *    VENDIDO; e os imóveis existem nos DOIS formatos: ACF (meta + par
- *    `_campo`) e JetEngine no modo padrão (meta simples, outro `post_type`);
- *
- *  - uma LOJA DE VEÍCULOS, no MESMO site, com outro `post_type`: 4 carros, um
- *    vendido, um rascunho, e a MARCA como categoria.
- *
- * Cada caso obrigatório prova uma das quatro causas de a receita devolver
- * ZERO imóveis num cadastro realista:
- *  1. bairro só em categoria;
- *  2. preço é obrigatório na receita antiga — imóvel só de aluguel sumia;
- *  3. a situação não era filtrada — imóvel vendido era oferecido;
- *  4. tipo e finalidade não eram lidos.
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { criarDialetoDeLeitura, FonteNaoLiberadaError } from "@/lib/external-db/dialeto";
@@ -49,9 +22,6 @@ function extrairLinhas<T = unknown>(resultado: unknown): T[] {
 
 async function criarTabelasWP(root: Root, banco: string): Promise<void> {
   const q = (sql: string) => root.query(sql);
-  // O collation é o do WordPress real (utf8mb4_unicode_520_ci) em TODAS as
-  // tabelas: um collation diferente entre elas faria o MySQL recusar a
-  // comparação de string.
   await q(`
     create table \`${banco}\`.\`${WP_PREFIXO}posts\` (
       ID bigint unsigned not null auto_increment,
@@ -115,11 +85,6 @@ const TERMOS: { nome: string; slug: string; taxonomia: string; pai?: string }[] 
   { nome: "Gasolina", slug: "gasolina", taxonomia: "combustivel" },
 ];
 
-/**
- * Os imóveis. `metas` é o que o site grava; `termos` são os slugs das
- * categorias; `acf` = escreve o par `_campo` (formato ACF) em vez da linha
- * simples (formato JetEngine no modo padrão).
- */
 const IMOVEIS: {
   titulo: string;
   postType?: string;
@@ -238,9 +203,6 @@ const IMOVEIS: {
     termos: ["sorocaba-centro", "sorocaba", "casa", "venda"],
   },
   {
-    // O imóvel com o termo "Venda e Aluguel" (e só ele): a finalidade "venda"
-    // e a finalidade "aluguel" NÃO podem trazê-lo — o termo não é nenhum dos
-    // dois. Com o filtro por pedaço de texto, ele vinha nos dois.
     titulo: "Loja Mista",
     acf: true,
     metas: { codigo: "IM-014", preco: "380000", quartos: "1", area: "55", status_imovel: "disponivel" },
@@ -255,13 +217,6 @@ const IMOVEIS: {
   },
 ];
 
-/**
- * Os VEÍCULOS — o mesmo site, outro tipo de post.
- *
- * O Toyota é de 2023 e roda 10.000 km: ele passaria em QUALQUER filtro de ano
- * ou de quilometragem, e só não aparece porque está VENDIDO. O Chevrolet é
- * novo e não aparece porque é rascunho.
- */
 const VEICULOS: {
   titulo: string;
   status?: string;
@@ -476,9 +431,6 @@ describe("receita wordpress-conteudo contra MySQL 8 de verdade", () => {
   });
 
   it("a chave que é PALAVRA RESERVADA do MySQL sai na consulta (o 'key' de verdade)", async () => {
-    // `key` é palavra reservada do MySQL: como apelido cru, a consulta nem
-    // roda (erro de sintaxe). O apelido da saída vai quotado — e o dado
-    // chamado "key" volta na linha, com o nome "key".
     const fixosComKey = {
       ...FIXOS_IMOVEIS,
       campos: [
@@ -713,9 +665,6 @@ describe("receita wordpress-conteudo contra MySQL 8 de verdade", () => {
     });
 
     it("a configuração de imóveis não acha veículo (o tipo de post manda)", async () => {
-      // Sem filtro que a configuração de imóveis não tem: ela só lê o
-      // tipo de post "imovel", então nenhum veículo aparece — mas os
-      // imóveis aparecem, e a lista não é vazia.
       const linhas = await consultar({}, 20);
       const titulosVeiculos = VEICULOS.map((v) => v.titulo);
       for (const linha of linhas) {

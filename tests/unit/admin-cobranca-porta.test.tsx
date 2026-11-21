@@ -1,8 +1,3 @@
-/**
- * A PORTA DE /admin/cobranca (spec da cobrança §9, §13): a entrada do menu do
- * admin só existe com a chave ligada — desligada, o menu do dono segue igual.
- * A presença do href no menu é vigiada por `admin-navegacao-completude`.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

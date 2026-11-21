@@ -1,28 +1,3 @@
-/**
- * O AVISO DE PARAR DE RECEBER NÃO SOME AO ASSUMIR (migration 0500, parte 3 —
- * o conserto 3 da onda 3 do Jev).
- *
- * O aviso de parar de receber manda a equipe fazer DOIS passos: assumir a
- * conversa (o assistente para de responder) e pedir ao cliente que responda
- * PARAR — que é o que de fato bloqueia o contato (`lib/ai/decisao/pedidos.ts`,
- * `AVISOS_DOS_PEDIDOS.opt_out`). Fechá-lo no primeiro passo sumia com o
- * lembrete de um pedido de descadastro (um direito do titular) antes do passo
- * que o atende: se ninguém pedisse o PARAR, o contato seguia recebendo
- * campanha e follow-up, e já não havia nada aberto na Central.
- *
- * Então, pelo gatilho `trg_fechar_avisos_do_jev_da_conversa`:
- *  - assumir (o `fn_conversation_assign` que o "Assumir" da tela chama) e a
- *    passagem a uma pessoa fecham SÓ o de falar com uma pessoa;
- *  - a conversa encerrada fecha os dois;
- *  - o contato bloqueado segue fechando o de parar de receber (o outro gatilho).
- *
- * O caso irmão de `tests/invariants/jev-aviso-na-central.test.ts` ("uma pessoa
- * assume a conversa…") esperava `jev_parar_de_receber=resolved+fim` depois de
- * assumir, e os dois eram mutuamente exclusivos. Ele passou a esperar `open`
- * junto com esta decisão (commit 1bb2823b8), com a razão da válvula escrita:
- * aquele arquivo nasceu neste mesmo PR e não é invariante congelado da main.
- * Os dois agora dizem a mesma coisa.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_CONV_CLAIM, GOV_CONV_UNASSIGNED, GOV_ORG, seedGov, sql } from "./gov-helpers";

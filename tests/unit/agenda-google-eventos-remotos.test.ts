@@ -1,11 +1,3 @@
-/**
- * A listagem de eventos — e o que se perde nela é HORÁRIO.
- *
- * Paginação foi apontada como buraco na revisão fria, e a consequência é
- * específica: quem lê só a primeira página perde os eventos do FIM da lista, e o
- * que se perde vira horário oferecido em cima de compromisso real. É o mesmo
- * desfecho da DECISÃO 3.2 por outra porta.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listarEventos, JANELA_INICIAL_DIAS } from "@/lib/agenda/google/eventos-remotos";
@@ -105,12 +97,6 @@ describe("listarEventos", () => {
     if (!r.ok) return;
     expect(r.pagina.truncada).toBe(true);
     expect(r.pagina.syncToken).toBeNull();
-    // ⚠️ E a asserção que DISCRIMINA: sem ela, este caso passa igual quando a
-    // paginação está inteiramente quebrada — `pageToken` continua preenchido
-    // depois da primeira página, então `truncada` e `syncToken` valem o mesmo.
-    // Medido: com o laço trocado por `while (false)`, as duas linhas acima
-    // seguem verdes. Contar as chamadas é o que separa "parou pelo teto" de
-    // "nunca iterou".
     expect(vi.mocked(fetch).mock.calls.length).toBe(20);
   });
 

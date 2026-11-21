@@ -1,18 +1,3 @@
-/**
- * AS TAREFAS DO CONTATO NO PAINEL DA CONVERSA (#4630) — o custo da seção.
- *
- * Com o #4630, a seção de tarefas do painel deixou de existir só com demanda
- * vigente: ela aparece em TODA conversa com contato. Isso é uma busca a mais
- * por conversa aberta, e o que este arquivo segura é o tamanho dessa conta:
- *
- *   - é UMA busca, filtrada pelo contato (a organização a rota tira da sessão,
- *     ver `tarefas-setor-e-filtro.test.ts`);
- *   - ela não se repete a cada render do painel (a mesma chave de consulta);
- *   - conversa sem contato (e sem demanda) não busca nada.
- *
- * Aqui o `useTasks` é o de verdade, com o `fetch` espionado: um dublê do hook
- * não veria uma segunda busca.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";

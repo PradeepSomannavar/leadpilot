@@ -1,18 +1,3 @@
-/**
- * O TEXTO DO AVISO — o que ele DIZ e, sobretudo, o que ele NUNCA diz.
- *
- * O aviso sai por WhatsApp para o número da equipe de suporte, que é um número
- * como outro qualquer: ele pode ser lido no metrô, encaminhado sem pensar,
- * recuperado de um aparelho perdido. Por isso a decisão do dono é "detalhes sem
- * dado sensível" — tipo, título, PRIMEIRO nome, o que a pessoa precisa, por que
- * a IA travou, e o link. Nunca telefone, nunca CPF, nunca trecho de mensagem.
- *
- * Os casos de AUSÊNCIA (`não leva telefone`, `não leva CPF`) valem tanto quanto
- * os de presença: o `title`/`summary`/`blocker` são escritos pelo MODELO a
- * partir do que o lead disse, e um lead que digitou o próprio CPF no meio da
- * frase o veria reaparecer aqui. `sanitizarTextoDoLead` é o que impede isso —
- * e ela é a mesma função que a onda seguinte aplica ao briefing da passagem.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -49,9 +34,6 @@ describe("sanitizarTextoDoLead", () => {
   });
 
   it("remove controles, INCLUSIVE U+2028/U+2029, e colapsa quebras de linha", () => {
-    // Os dois separadores Unicode entram por ESCAPE, nunca como caractere cru: eles
-    // terminam linha em JS, e um arquivo com o caractere literal já quebrou script
-    // neste projeto. Escrever `\u2028` é o que mantém o teste legível e o fonte são.
     expect(sanitizarTextoDoLead("linha\u2028dois\u2029tres\n\nquatro\u0007", 200)).toBe(
       "linha dois tres quatro",
     );
@@ -80,9 +62,6 @@ describe("primeiroNome", () => {
   });
 
   it("preserva o rótulo de contato anonimizado sem reidentificar ninguém", () => {
-    // `Cliente Anonimizado #0b1f7a2e` tem espaço: cortar no primeiro token
-    // devolveria "Cliente", que é pior — some a informação de que a pessoa
-    // pediu para ser esquecida.
     expect(primeiroNome("Cliente Anonimizado #0b1f7a2e")).toBe("Cliente Anonimizado #0b1f7a2e");
   });
 

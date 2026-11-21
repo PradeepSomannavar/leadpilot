@@ -10,26 +10,6 @@ import { textoDoAviso, type MotivoDoAviso } from "@/lib/escalacao/aviso-ao-lead"
 import { lerFraseDoAvisoConfigurada } from "@/lib/escalacao/frase-do-aviso-configurada";
 import { MENSAGENS_NO_RESUMO, montarResumoDoCaso } from "@/lib/escalacao/resumo-do-caso";
 
-/**
- * Issue #3725 — os TRÊS pontos, medidos.
- *
- * (a) FALSO POSITIVO — o fail-safe de `case_promise_without_case` abria caso
- *     humano (e o cliente lia "passei seu pedido para um atendente humano")
- *     quando o cliente só havia respondido "Não" a uma pergunta de horário. A
- *     promessa que disparava era de RETOMADA ("nossa equipe te responde outro
- *     dia"), não de passagem. A régua agora exige pedido explícito do cliente
- *     OU promessa explícita de envolver alguém agora.
- *
- * (b) SUMMARY — o caso nascia com `summary = body`, a mensagem que a IA tentou
- *     enviar. Quem abria a Central via uma fala solta do robô, sem o que o
- *     cliente havia dito. Agora o resumo vem da conversa, alternando papéis.
- *
- * (c) TEXTO — a frase padrão do motivo genérico era "Prefiro não arriscar aqui:
- *     passei seu pedido para um atendente humano." Ela sai do default (curto e
- *     humano no lugar) e passa a ser sobrescrevível pela configuração que o
- *     agente JÁ tem: `ai_agents.config.aviso_de_handoff`, sem migration.
- */
-
 const CONVERSA_DO_NAO = [
   { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
   { direction: "inbound", body: "No" },

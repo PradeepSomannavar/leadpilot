@@ -5,26 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-/**
- * O AUDIT LOG É SÓ-INCLUSÃO PARA TODO PAPEL QUE NÃO SEJA O DONO — migration 0525.
- *
- * A 0258 revogou UPDATE, DELETE e TRUNCATE de `api_audit_log` numa lista fixa
- * (public, anon, authenticated, service_role) e o invariante dela
- * (`audit-log-sob-o-default-acl-do-supabase`) mede só esses quatro. O papel que
- * o guia do self-host manda criar — `agent_worker`, com DML em todas as tabelas
- * de `public` — ficava fora da lista e fora da sonda.
- *
- * Dois caminhos, as duas pontas medidas aqui:
- *
- * 1. a RECEITA do guia, LIDA de `docs/deploy-selfhost/README.md` — o texto que o
- *    operador copia, não uma cópia dele;
- * 2. a instalação que já seguiu a receita antiga e só roda o `update.sh`: o bloco
- *    da 0525, LIDO do `supabase/baseline.sql` pelo rótulo, tem de curá-la com
- *    qualquer nome de papel.
- *
- * Cada ponta tem controle: sem o revoke, a simulação reproduz o privilégio.
- */
-
 const RAIZ = process.cwd();
 const BASELINE = readFileSync(join(RAIZ, "supabase", "baseline.sql"), "utf8");
 const GUIA = readFileSync(join(RAIZ, "docs", "deploy-selfhost", "README.md"), "utf8");

@@ -2,16 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { runSilenceSweep, type SilenceSweepDb } from "./silence-sweep";
 
-/**
- * Quem JÁ tem follow-up vivo não é tentado de novo a cada minuto.
- *
- * Medido numa instalação real (02/10/2026): 86 contatos parados na espera
- * longa de um remarketing eram tentados a cada tick, em dois fluxos, e cada
- * tentativa ia até o INSERT que o índice único `idx_followup_enrollments_one_live`
- * recusa — ~124 mil recusas por dia, 100.854 erros 23505 no log de 24 h e um
- * 409 por tentativa no gateway, num banco já sem folga de CPU. O contador não
- * muda (`skipped_existing`); some a tentativa.
- */
 function fakeDb(opts: { vivos: Set<string>; insert: SilenceSweepDb["insertEnrollment"] }): SilenceSweepDb {
   return {
     loadActiveSilencePointers: async () => [

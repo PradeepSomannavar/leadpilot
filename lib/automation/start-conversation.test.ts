@@ -1,32 +1,9 @@
-/**
- * O DESTINO POR TELEFONE NÃO SAI PELO CANAL SOCIAL (#3358).
- *
- * `sessaoProntaParaEnvio` escolhia, sozinha, a sessão de MENSAGEM `WORKING` mais
- * antiga da organização (`order created_at asc limit 1`, sem preferência de
- * provider). Numa organização que conectou Instagram/Facebook antes de
- * conectar o WhatsApp — caso comum e MEDIDO na issue — a escolhida era a social.
- * O cron do lembrete de tarefa entrega essa sessão a `ensureConversation` e o
- * envio vai para uma conversa de Instagram: o destino é um TELEFONE, e a rede
- * social não tem telefone (o contato de lá é outro endereço). O envio falha com
- * a janela de 24h fechada, ou seja, o lembrete não chega.
- *
- * O que se mede aqui é o DESFECHO — QUAL sessão sai, e de que provider ela é —,
- * não a forma da consulta. O banco de mentira APLICA os filtros (`eq`, `in`,
- * `is`, `order`, `limit`), como o PostgREST faz.
- */
 import { describe, expect, it } from "vitest";
 
 import { PROVIDERS_DE_MENSAGEM, PROVIDERS_DE_TELEFONE } from "@/lib/channels/capabilities";
 
 import { escolherSessaoParaEnvio, sessaoProntaParaEnvio } from "./start-conversation";
 
-/**
- * As duas listas vêm da CAPACIDADE (`lib/channels/capabilities.ts`), e não de um
- * nome escrito aqui: o invariante 1 da doutrina de restrição de canal proíbe
- * nomear provider fora de `lib/channels/`, e nomear no teste seria a mesma fuga
- * por outra porta. O que este arquivo mede é o DESFECHO — QUAL sessão sai, e se
- * ela alcança um aparelho —, nunca a grafia do provider.
- */
 const PROVIDERS_QUE_ALCANCAM_APARELHO: readonly string[] = PROVIDERS_DE_TELEFONE;
 
 /** Um provider de MENSAGEM que ALCANÇA aparelho: o canal do destino por telefone. */
@@ -134,10 +111,6 @@ describe("destino por TELEFONE escolhe o canal que alcança o aparelho (#3358)",
   });
 
   it("organização que SÓ tem social: a escolha continua a de hoje — a mais antiga WORKING", async () => {
-    // Sem sessão de WhatsApp na organização não há para onde preferir: a regra
-    // de sempre (a mais antiga entre as de mensagem) é a resposta, e um lembrete
-    // por telefone continua saindo — errado do mesmo jeito que já saía, mas o
-    // comportamento não muda por conta desta issue.
     const soSocial = [SOCIAL, FACEBOOK];
     const sessaoEntregueAoEnsureConversation = await sessaoProntaParaEnvio(
       bancoDeMentira(soSocial),
@@ -152,11 +125,6 @@ describe("destino por TELEFONE escolhe o canal que alcança o aparelho (#3358)",
   });
 
   it("WhatsApp fora do ar ainda ganha da social WORKING quando o destino é telefone", async () => {
-    // A preferência é do PROVIDER, e não do degrau de vivacidade: um canal
-    // social `WORKING` continua sem alcançar telefone nenhum. Preferi-lo aqui
-    // não seria escolher o melhor dos dois — seria escolher o único que não
-    // pode funcionar, e o dono do número leria "confira a conexão" sem que
-    // houvesse conexão alguma a conferir.
     const comWhatsappForaDoAr = [SOCIAL, { ...WHATSAPP, status: "STOPPED" }];
     const sessaoEntregueAoEnsureConversation = await sessaoProntaParaEnvio(
       bancoDeMentira(comWhatsappForaDoAr),
@@ -183,9 +151,6 @@ describe("destino por TELEFONE escolhe o canal que alcança o aparelho (#3358)",
   });
 
   it("quem NÃO pede a preferência continua escolhendo pela ordem de criação", async () => {
-    // A porta é a mesma para o create de contato (`contacts/_handler.ts`), o
-    // MCP e a conversa compartilhada — e eles ainda não pedem a preferência. Eles
-    // seguem recebendo o MESMO resultado de antes desta issue.
     const cenário = [SOCIAL, WHATSAPP];
 
     expect(await sessaoProntaParaEnvio(bancoDeMentira(cenário), "org-1")).toBe("instagram");
@@ -193,20 +158,6 @@ describe("destino por TELEFONE escolhe o canal que alcança o aparelho (#3358)",
   });
 });
 
-/**
- * CANAL DESLIGADO NUNCA É ESCOLHIDO (#4092).
- *
- * `metadata.disabled` é a intenção declarada do dono do número (#2318): o canal
- * não entra na inbox, não acorda a IA, não envia. A escolha da sessão não
- * conhecia essa chave — pegava a `WORKING` mais antiga e pronto. Numa
- * organização em que o número velho foi desligado e um novo foi conectado
- * depois, TODA abertura sem canal escolhido (cadastro salvo, ferramenta de IA,
- * lembrete de tarefa) caía no desligado e a abertura era recusada com 409,
- * mesmo havendo outro canal pronto.
- *
- * A régua de "pode enviar" é a do resto do produto, e não uma terceira:
- * `canalDesativado` (`lib/channels/desativado.ts`), leitura estrita de `=== true`.
- */
 describe("abrir sem canal escolhido pula os canais DESLIGADOS (#4092)", () => {
   /** O canal que o operador desligou, e que é o MAIS ANTIGO da org. */
   const DESLIGADO: Linha = {
@@ -231,9 +182,6 @@ describe("abrir sem canal escolhido pula os canais DESLIGADOS (#4092)", () => {
   });
 
   it("`disabled: false` NÃO desliga: a leitura é a estrita (`=== true`), a mesma do produto", async () => {
-    // Um `!metadata.disabled` (ou `metadata.disabled == true`) trataria `false`,
-    // `"false"` e ausência de formas diferentes. A régua única é
-    // `canalDesativado`: só o booleano `true` desliga.
     const explícito = { ...DESLIGADO, metadata: { disabled: false } };
     const cenário = [explícito, WHATSAPP];
 
@@ -250,9 +198,6 @@ describe("abrir sem canal escolhido pula os canais DESLIGADOS (#4092)", () => {
   });
 
   it("sem nenhum WORKING, a última alternativa continua a não arquivada (degradação intacta)", async () => {
-    // Comportamento de antes desta issue, preservado de propósito: travar a
-    // abertura por causa da saúde do transporte trocaria um defeito por outro.
-    // O que NÃO volta é o desligado — ele sai da lista em todos os degraus.
     const parado = { ...WHATSAPP, id: "parado", status: "STOPPED", created_at: "2025-06-01T00:00:00Z" };
     const cenário = [DESLIGADO, parado];
 
@@ -275,9 +220,6 @@ describe("abrir sem canal escolhido pula os canais DESLIGADOS (#4092)", () => {
   });
 
   it("destino por TELEFONE: o desligado é pulado e a preferência continua vencendo a social mais nova", async () => {
-    // A preferência é do PROVIDER (#3358): o próximo canal que DISCA é o
-    // escolhido, mesmo que a social esteja mais nova. O pulo do desligado não
-    // pode custar essa ordem.
     const socialNova = { ...SOCIAL, id: "social-nova", created_at: "2026-07-01T00:00:00Z" };
     const cenário = [DESLIGADO, socialNova, WHATSAPP];
 
@@ -287,10 +229,6 @@ describe("abrir sem canal escolhido pula os canais DESLIGADOS (#4092)", () => {
   });
 
   it("a escolha diz POR QUE não há sessão: `todosDesligados` separa 'desligaram todos' de 'não há canal'", async () => {
-    // Quem recusa precisa do motivo: com canais desligados a resposta é a de
-    // antes (`session_unavailable` → 409, "reative a conexão"); sem canal
-    // nenhum continua `session_not_found` (404). Sem essa distinção o
-    // conserto trocaria o código da recusa.
     const semNada = await escolherSessaoParaEnvio(bancoDeMentira([]), "org-1");
     expect(semNada).toEqual({ id: null, todosDesligados: false });
 

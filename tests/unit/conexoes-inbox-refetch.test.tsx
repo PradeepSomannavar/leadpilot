@@ -2,31 +2,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A LISTA DO INBOX NÃO VOLTA AO SKELETON NUM REFETCH (#2366).
- *
- * ─── O defeito, medido ───────────────────────────────────────────────────────
- * No trace do #2360 (run 37340942770) a lista busca `comando=aguardando`,
- * recebe 200 — e quando `/ai/automatico-ativo` responde, `comandosDaFila`
- * troca a chave para `aguardando,automatico`. O react-query abre uma query
- * NOVA sem dado, `isLoading` volta a ser verdadeiro, a primeira resposta é
- * DESCARTADA e a tela cai no skeleton (`ConversationList.tsx`) enquanto um
- * segundo GET sai ~2 s depois. Custo: 1 a 3 s de tela vazia a cada carga do
- * inbox.
- *
- * Os três casos do critério, e por que cada um é um teste:
- *   1. primeira carga → skeleton (CONTROLE: sem ele, "não piscar" seria
- *      trivialmente verde);
- *   2. a chave muda com dado na tela → a lista anterior segue lá, sem
- *      skeleton, e a resposta nova entra por cima (é este que reprova sem o
- *      `placeholderData` do hook);
- *   3. refetch que FALHA com dado na tela → a lista é preservada, o erro não
- *      a substitui (reprova sem a guarda do `isError` no componente).
- *
- * O hook e o componente são os REAIS: só os vizinhos (realtime, toast, linhas
- * da lista) são dublês — o defeito mora justamente no encontro dos dois.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
@@ -49,11 +24,6 @@ vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
 }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-/**
- * CADA GET FICA EM BOLSA na fila — o teste decide quando a resposta chega, e é
- * isso que permite afirmar "a lista antiga está na tela ENQUANTO a nova busca
- * voa", que é o estado em que o defeito aparece.
- */
 const chamadas = vi.hoisted(
   () =>
     [] as {
@@ -246,13 +216,6 @@ describe("a lista do inbox não volta ao skeleton num refetch (#2366)", () => {
   });
 });
 
-/**
- * O OUTRO LADO DO MESMO CONSERTO: a lista anterior só fica na tela quando a
- * troca de chave é o `automatico-ativo` respondendo. Trocar de aba ou de busca
- * é pedir OUTRA lista — mostrar a anterior enquanto a nova carrega põe na tela
- * linhas que não são da aba, clicáveis e (na Fila) numeradas como se fossem.
- * Os dois casos reprovam com `placeholderData: keepPreviousData` puro.
- */
 describe("troca de aba ou de busca NÃO reaproveita a lista anterior (#2366)", () => {
   it("Todas → Fila: enquanto a Fila carrega, volta o skeleton e as linhas de Todas saem", async () => {
     const { pintar } = montar({});

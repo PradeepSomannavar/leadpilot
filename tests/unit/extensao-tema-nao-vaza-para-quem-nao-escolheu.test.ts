@@ -11,29 +11,6 @@ import {
   type TemaDeExtensao,
 } from "@/lib/extensions/tema";
 
-/**
- * O GANCHO de tema (issue #1095) nasce com a condição do DONO:
- *
- *   > uma extensão declarativa v1 pode contribuir um TEMA (tokens de cor) sem
- *   > quebrar nenhuma tela de quem NÃO escolheu o tema.
- *
- * Ela é medida aqui em duas pontas:
- *
- *  1. QUEM NÃO ESCOLHEU não muda NADA — `cssDaExtensaoDeTema(null)` devolve
- *     `{ css: null }` (o estado default é o comportamento atual idêntico), o
- *     `temaAplicavel` devolve `null` sem candidato e o escopo que emite NÃO
- *     casa sem o marcador `[data-tema-extensao]`.
- *  2. QUEM ESCOLHEU recebe os tokens — o mesmo `cssDaExtensaoDeTema(tema)`
- *     devolve um bloco escopado por `[data-tema-extensao]` com as chaves.
- *
- * SABOTAGEM medida (N/M = 2/2, escrita antes da execução):
- *  - S1: apagar o atalho `if (tema === null) return { css: null, motivos }` de
- *    `cssDaExtensaoDeTema` ⇒ o teste "não escolheu ⇒ css null" deve REPROVAR.
- *  - S2: remover `[data-tema-extensao]` de `ESCOPO_DO_TEMA_DA_ORGANIZACAO` ⇒ o
- *    teste "o bloco é escopado pelo marcador" deve REPROVAR (se o bloco não for
- *    escopado, quem não tem o marcador continuaria pintado — a fuga da régua).
- */
-
 const temaMinimo: TemaDeExtensao = {
   palette: "mist",
   claro: { "--color-bg": "#f6f6f4", "--color-accent-600": "#33475b" },
@@ -96,9 +73,6 @@ describe("gancho de tema — a condição do DONO", () => {
   it("escolher um tema aplica os tokens num bloco escopado pelo marcador", () => {
     const saida = cssDaExtensaoDeTema(temaMinimo);
     expect(saida.css).not.toBeNull();
-    // O bloco carrega SÓ dentro do `body:has([data-tema-extensao])` — onde o
-    // marcador existe, logo só quem escolheu. E leva os tokens mesmo no tema
-    // escuro, casado pelo mesmo marcador.
     expect(saida.css).toContain("body:has([data-tema-extensao])");
     expect(saida.css).toContain("[data-theme=\"dark\"] body:has([data-tema-extensao])");
     expect(saida.css).toContain("--color-bg: #f6f6f4");

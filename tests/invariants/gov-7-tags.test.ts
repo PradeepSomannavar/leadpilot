@@ -10,13 +10,6 @@ import {
   GOV_CONV_AGENT_B,
 } from "./gov-helpers";
 
-/**
- * Eixo 7 — Tags (spec 13 §1; fase que fecha: G3).
- * docs/specs/13-spec-governanca-atendimento.md — dor: "origem/categoria/
- * etiquetas ausentes ou não-filtráveis". Padrão do repo: tags text[] + GIN
- * (CLAUDE.md §Modelagem); alvo conversations.tags na spec 13 §3.
- */
-
 beforeAll(() => {
   seedGov();
 });

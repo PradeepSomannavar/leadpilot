@@ -1,27 +1,3 @@
-/**
- * J20.12 — O FOLLOW-UP AUTOMÁTICO RESPEITA O GATE.
- *
- * Num canal com o gate LIGADO (`channel_sessions.metadata.ai_gate='allowlist'`),
- * a varredura de silêncio (`lib/followup/silence-sweep.ts`, dentro do cron
- * `followup-flow-worker`) só inscreve um contato silencioso se ele estiver
- * AUTORIZADO — `loadSilentContactIds` pula `gateAllowlist && !autorizado`. Um
- * cliente atual que nunca passou por origem elegível NÃO é enrolado: a IA não
- * "enrola" quem ela não deveria atender.
- *
- * O que este spec prova, e por qual observável:
- *   - contato silencioso AUTORIZADO      → nasce linha em `followup_enrollments`
- *   - contato silencioso NÃO autorizado  → NENHUM enrollment (mesmo silêncio, mesmo canal)
- *
- * Tudo pela API REAL depois do login (mesmo caminho de produção que
- * followup-journey.spec.ts): cria o fluxo, publica, vincula a um agente
- * publicado com follow-up habilitado, e roda o cron de verdade.
- *
- * Pré-requisitos (banco local estilo VPS, app buildada):
- *   npx tsx scripts/seed-e2e-credentials.ts
- *   npx tsx scripts/seed-e2e-elegibilidade.ts
- *   pnpm e2e:env && pnpm e2e:build
- *   E2E_PORT=3001 pnpm exec playwright test tests/e2e/j20-elegibilidade-followup.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -151,9 +127,6 @@ test.describe("J20.12 — o follow-up automático respeita o gate", () => {
     try {
       await login(page, creds.users.manager!.email);
 
-      // (1) Fluxo de silêncio publicado (API real) + agente publicado que o ARMA.
-      // O agente é SETUP via helper (o `POST /api/v1/ai/agents` exige role
-      // `admin`/MFA; o que está sob teste é a varredura, não a criação do agente).
       pointerId = await publicarFluxoDeSilencio(page);
       agentId = helper<{ agentId: string }>("publish-agent", pointerId).agentId;
 

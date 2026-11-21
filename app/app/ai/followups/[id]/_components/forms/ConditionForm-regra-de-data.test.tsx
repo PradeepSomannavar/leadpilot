@@ -1,13 +1,3 @@
-/**
- * A REGRA DE DATA NO PAINEL DA CONDIÇÃO, PELA TELA.
- *
- * Escolhe o campo novo no seletor, confere que as DUAS entradas aparecem (qual
- * campo do negócio, e quantos dias), preenche e mede o que o painel entrega ao
- * `onChange` — que é exatamente o que vai para o `graph` publicado.
- *
- * ⚠️ NÃO é a prova do DoD 12: jsdom não tem layout, então nada aqui fala de
- * pixel, recorte ou sobreposição. Prova o contrato da tela, não a aparência.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -167,11 +157,6 @@ describe("o que o painel GRAVA no grafo", () => {
   });
 
   it("APAGAR o nome do campo grava a chave vazia, sem erro cru na tela", async () => {
-    // Achado pela prova de tela de 17/10: com `key` exigindo 1 caractere no
-    // schema do rascunho, apagar o campo reprovava o `safeParse`, o `onChange`
-    // nunca era chamado (o nó seguia com «fim_teste») e a tela mostrava
-    // «Too small: expected string to have >=1 characters». Quem recusa a regra
-    // sem campo é o publish (`campo_de_data_ausente`), não o rascunho.
     const user = userEvent.setup();
     const { onChange } = montar([
       { field: "lead_date", op: "passou_ha", value: 0, key: "fim_teste" },

@@ -2,20 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * A NOTA INTERNA PUBLICA — E O DELETE DELA CHEGA NO CANAL FILTRADO (#1863, F1).
- *
- * Duas condições, e as duas são necessárias: a tabela estar na publicação
- * `supabase_realtime` (0478) e o registro antigo carregar a linha inteira, senão
- * o `filter: conversation_id=eq.<id>` de `hooks/inbox/useConversationNotes.ts:43`
- * não casa no DELETE (9247). As duas falham do mesmo jeito: o canal responde
- * `SUBSCRIBED` e a tela simplesmente não muda — sem erro em lugar nenhum.
- *
- * A primeira asserção existe para a segunda não medir o vácuo: publicação
- * inexistente devolveria lista vazia e, num catálogo sem `conversation_notes`,
- * `relreplident` voltaria nulo com o teste passando por ausência de dado.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;
@@ -63,9 +49,6 @@ describe("a nota interna no realtime", () => {
   });
 
   it("a telemetria continua fora da publicação (o gate não foi afrouxado)", () => {
-    // Controle negativo: se alguém "consertasse" publicando o schema inteiro,
-    // este caso reprova — `crm_lead_scores` é recálculo, não mudança de estado
-    // que deva pintar card (bloco da 9046).
     expect(publicadas()).not.toContain("crm_lead_scores");
   });
 });

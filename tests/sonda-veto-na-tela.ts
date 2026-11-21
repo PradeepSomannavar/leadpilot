@@ -1,25 +1,3 @@
-/**
- * Sonda do orquestrador — cenário 11: a decisão de NÃO enviar aparece na tela?
- *
- * O cenário mistura duas coisas, e elas têm provas diferentes:
- *   A DECISÃO de vetar  -> já provada pelo invariante (veto-activity.test.ts),
- *                          que roda o código real contra Postgres real.
- *   A EXIBIÇÃO do veto  -> nunca provada, porque NUNCA houve um veto neste
- *                          banco: zero linhas `send_vetoed`.
- *
- * Por isso a sonda chama `emitVetoActivity`, **o emissor de produção**, com um
- * pool real: a linha nasce do mesmo código que nasceria num veto de verdade.
- * Escrever a linha com INSERT à mão provaria a tela e mentiria sobre a origem.
- *
- * ⚠️ E POR ISSO ELA PRECISA LIMPAR O QUE ESCREVEU. Achado do @MaestroConexoes:
- * a primeira versão deixava a linha para sempre, num lead REAL que três sessões
- * usam — dizendo "Não enviei: limite de ritmo atingido" para um envio que nunca
- * foi tentado. Contaminação pior que a de uma sonda comum: esta foi **feita para
- * ser vista**, então apareceria em qualquer print futuro daquele contato. O
- * `traceId` é único por execução e serve de gancho exato para desfazer.
- *
- * Run: E2E_PORT=3020 npx tsx tests/sonda-veto-na-tela.ts
- */
 import { randomUUID } from "node:crypto";
 
 import { chromium } from "@playwright/test";
@@ -31,12 +9,6 @@ import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
 
 const env = carregarEnvLocal();
 
-/**
- * A org sai do arquivo que o seed gera, NÃO de um literal. Cravar o UUID faria
- * a sonda só funcionar neste banco — e o projeto é aberto: quem clonasse
- * receberia "sem lead aberto" sem entender por quê. É a mesma proibição que a
- * doutrina de migrations já faz ("não hardcode IDs do seu tenant").
- */
 const ORG = CREDS.org_id as string;
 
 async function main(): Promise<void> {
@@ -45,9 +17,6 @@ async function main(): Promise<void> {
   let emitiu = false;
 
   try {
-    // Contato que TEM negócio aberto — senão o veto cai em `activity_unrouted`
-    // (o comportamento correto quando não há onde pendurar) e não haveria linha
-    // na timeline para olhar. O alvo é o caso roteado.
     const { rows } = await pool.query(
       `select l.organization_id, l.contact_id, l.id as lead_id
          from crm_leads l
@@ -105,9 +74,6 @@ async function main(): Promise<void> {
     console.info(`sem UUID visível: ${semUuid ? "SIM" : "NÃO"}`);
     console.info(`print: ${EVIDENCE}/wave-3-c11-veto-na-tela.png`);
 
-    // `comMotivo` ENTRA na decisão. Antes ele era impresso e ignorado: a sonda
-    // podia dizer "motivo legível: NÃO" e sair com código zero — um verde que
-    // não cobria o que parecia cobrir.
     if (!(rotulado && comMotivo && semUuid)) process.exitCode = 1;
   } finally {
     if (emitiu) {

@@ -7,28 +7,6 @@ import {
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 
-/**
- * Wave 4 (spec 15 §10.2) — o GATE do requisito mais importante do épico: a
- * invariante sagrada é "o lead NUNCA recebe uma mensagem que promete envolver
- * um humano sem que exista um caso aberto correspondente". `casePromiseGate` é
- * a garantia DURA (3ª camada, before-send); estes testes exercitam a lógica do
- * gate EXAUSTIVAMENTE, puro/síncrono (sem DB — `evaluate` não faz I/O).
- *
- * A orquestração fail-safe (1º veto = erro-de-ensino; 2º veto = auto-abre-caso
- * + re-roda a cadeia) vive em `runAgentTurn` (inbound-turn.ts), dentro do
- * `execute` de `send_message` — a MESMA função monolítica que
- * `agent-config-cases.test.ts` (Wave 3a) já documentou como "não tem seam de
- * teste isolável sem harness pesado (não existe inbound-turn.test.ts no
- * repo)". Sem seam novo para isolar (mockar `runBeforeSend`/`openCase` exigiria
- * ou reestruturar `runAgentTurn` para injetá-los, ou reproduzir o harness
- * inteiro — fora do escopo desta wave); a prova ponta-a-ponta do fail-safe
- * fica para o E2E da Wave 6, como o precedente já estabeleceu. O que NÃO pode
- * faltar — e este arquivo prova — é a invariante do GATE em si: ela é o que
- * torna o fail-safe necessário E o que garante que, uma vez o caso aberto
- * (por qualquer caminho: tool do agente OU auto-abre do fail-safe), o envio
- * finalmente passa.
- */
-
 function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   return {
     now: new Date("2026-07-23T12:00:00Z"),

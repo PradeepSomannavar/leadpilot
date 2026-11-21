@@ -1,28 +1,3 @@
-/**
- * #923 — ARQUIVAR CONVERSA (e não excluir).
- *
- * Prova, contra o Route Handler REAL de `PATCH /api/v1/conversations/[id]`
- * (auth, Supabase e auditoria mockados):
- *
- *  - arquivar (`status: "archived"`) chega ao banco pela MESMA porta de tudo
- *    que mexe em estado de atendimento — `fn_service_status`, com lock
- *    otimista — e deixa evento PRÓPRIO, `conversation.archived`;
- *  - fechar continua auditando `conversation.closed` (o ternário de auditoria
- *    ganhou um ramo; não trocou o que já existia);
- *  - a revisão esperada viaja para a RPC (`p_expected`): é ela que transforma
- *    "clique em tela velha" em 409, e não em arquivamento silencioso;
- *  - 40001 da RPC → 409 e NENHUM evento: a auditoria só existe para o que
- *    aconteceu de verdade;
- *  - quem não tem escrita de suporte (`requireSupportWrite`) não chega a
- *    chamar a RPC nem a auditar;
- *  - `resolved`/`excluida` NÃO são graváveis pela API (422): o vocabulário
- *    terminal é fechado de propósito — é o que impede alguém "resolver" uma
- *    conversa por fora do motor, ou apagar uma em vez de arquivar.
- *
- * O que este teste NÃO cobre (e por isso está dito, não subentendido):
- * o efeito da RPC no Postgres, e o trigger `trg_*` que carimba
- * `service_closed_at`. Isso vive em `tests/e2e/` e exige Docker.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -260,9 +235,6 @@ describe("PATCH /conversations/[id] — arquivar (#923)", () => {
     const res = await POST(
       new NextRequest(`http://localhost/api/v1/conversations/${CONV_ID}/close`, {
         method: "POST",
-        // #3323: a rota confere a revisão LIDA antes de escrever (revisão diferente da lida
-        // sai 409 sem chegar à RPC). Para exercitar o PT409 da RPC — alguém mexeu entre a
-        // leitura e o UPDATE —, o cliente manda a revisão que a leitura devolveu.
         body: JSON.stringify({ expected_revision: CONV_ROW.service_revision }),
         headers: { "content-type": "application/json" },
       }),

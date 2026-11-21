@@ -1,24 +1,3 @@
-/**
- * #3109 — a conta com WhatsApp por QR **e** Instagram/Facebook conectados não
- * conseguia publicar um fluxo que só roda no WhatsApp.
- *
- * O caminho 2 do relato, que é o que este arquivo prova: com o plano B tirado de
- * um passo de IA depois de ≥24 h de espera, o publish recusava com
- * `long_wait_needs_template` — porque `algumCanalExigeModeloForaDaJanela` olhava
- * TODAS as conexões da organização e o canal social fecha a janela de 24 h
- * (`freeformOutsideWindow: false`). Só que esse canal não tem catálogo de modelo
- * aprovado nenhum (`requiresTemplates: false`): não existe aprovado para
- * oferecer, então a exigência não tinha como ser cumprida em configuração
- * nenhuma — nem com plano B (caminho 1, `modelo_inexistente`), nem sem ele.
- *
- * A régua nova conta só conexão que EXIGE modelo fora da janela **e** tem
- * catálogo aprovado para oferecer. O canal social deixa de exigir o plano B para
- * a organização inteira; quem tem catálogo continua exigindo.
- *
- * Dublês puros: nada de banco, nada de stack. As conexões da conta vêm da matriz
- * de `lib/channels/capabilities` — o teste não nomeia provider (invariante 1 da
- * doutrina de restrição de canal), ele lê capacidades.
- */
 import { describe, it, expect } from 'vitest';
 import { algumCanalExigeModeloForaDaJanela, validateFlowForPublish } from './validate-publish';
 import {
@@ -71,20 +50,10 @@ function graph(nodes: FlowNode[]): FlowGraph {
   return { nodes, edges: nodes.slice(0, -1).map((n, i) => edge(n.id, nodes[i + 1]!.id)) };
 }
 
-/**
- * O grafo do relato: dois passos de IA, cada um alcançado por 24 h de espera —
- * "mensagens por IA após esperas de 24 h ou mais". Sem plano B nos dois.
- */
 function fluxoDoRelato(): FlowGraph {
   return graph([trigger('t'), wait24h('w1'), iaSemPlanoB('a1'), wait24h('w2'), iaSemPlanoB('a2'), end('e')]);
 }
 
-/**
- * A régua que estava na `main` quando a issue foi aberta, copiada aqui de
- * propósito: é com ELA que este arquivo declara o ANTES, medido. A sabotagem
- * devolve exatamente esta expressão ao arquivo de produção — se este espelho
- * divergir da função de produção, o teste para de provar o que diz provar.
- */
 const regraAntiga = (providers: readonly (string | null)[]): boolean =>
   providers.some((p) => transportaMensagem(p) && !capabilitiesOf(p as ChannelProvider).freeformOutsideWindow);
 
@@ -150,9 +119,6 @@ describe('#3109 — publish numa conta de WhatsApp por QR + canal social (janela
   });
 
   it('CONTROLE: canal com janela e SEM modelo aprovado não exige plano B — e não se inventa aprovado nenhum', () => {
-    // Sem catálogo não há o que escolher: a lista do seletor é vazia de verdade
-    // (`modelosQueOFluxoEnvia` só devolve `meta_templates` que disparam). Exigir o
-    // plano B aqui seria exigir um modelo que a conta não tem como oferecer.
     for (const p of CANAIS_SEM_CATALOGO) {
       expect(algumCanalExigeModeloForaDaJanela([p])).toBe(false);
       expect(algumCanalExigeModeloForaDaJanela([...CANAIS_SEM_JANELA, p])).toBe(false);
@@ -160,12 +126,6 @@ describe('#3109 — publish numa conta de WhatsApp por QR + canal social (janela
   });
 
   it('o caminho 1 do relato segue recusado: plano B que não é modelo aprovado do canal', () => {
-    // O que a issue manteve no passo de IA foi um TEXTO PRONTO
-    // (`message_templates`) como plano B. Ele existe na conta, mas não é modelo
-    // aprovado de canal — e o motor só procura o plano B em `meta_templates`.
-    // Mantido recusado de propósito: é referência morta, e é a recusa que diz
-    // isso em vez de publicar um plano B que nunca sairia. A saída é tirar o
-    // plano B, e AÍ o publish passa (caso DEPOIS, acima).
     const doRelato = graph([trigger('t'), wait24h('w1'), iaComPlanoB('a1', TEMPLATE_ID), end('e')]);
     const r = validateFlowForPublish(doRelato, {
       exigeModeloForaDaJanela: algumCanalExigeModeloForaDaJanela(CONTA_DO_RELATO),

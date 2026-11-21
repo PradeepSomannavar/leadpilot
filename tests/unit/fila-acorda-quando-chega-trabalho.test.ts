@@ -1,26 +1,3 @@
-/**
- * A fila ACORDA quando chega trabalho (#3688) — a prova que o revisor pediu.
- *
- * O defeito, medido pelo @melgarafael com relógio falso e `dormir` de verdade:
- * com o recuo exponencial da fila vazia (#3688), a instalação parada dorme até o
- * teto de 60 s. Um inbound que chega NO MEIO dessa soneca vira job no mesmo
- * worker (o `runDrainLoop` o enfileira), mas o laço da fila só o via quando a
- * soneca terminava. Atraso do claim DEPOIS do vencimento do debounce:
- *
- *   chegada 125 s depois da fila esvaziar ....... 49,25 s
- *   chegada 330 s depois da fila esvaziar ....... 24,25 s
- *
- * Este arquivo reproduz ESSES DOIS NÚMEROS no controle (`sem wake`) e mostra
- * zero nos dois com o wake ligado — a mesma conta, o mesmo recuo, a mesma
- * chegada; a única diferença é o `acordar()` que o drain dispara ao enfileirar.
- *
- * POR QUE UM RELÓGIO VIRTUAL, e não `vi.useFakeTimers()`: os fake timers do
- * vitest não fakeiam o `setTimeout` de `node:timers/promises`, que é quem dorme
- * no worker (medido neste repo, e é o motivo de o laço receber a soneca injetada
- * em vez de chamar `sleep` direto). Aqui o tempo é uma fila de timers que o
- * teste move à mão: cada soneca registra quando COMEÇOU e quanto PEDIU, então
- * "a soneca foi cortada" é uma afirmação sobre números, não sobre espera real.
- */
 import { describe, expect, it } from "vitest";
 
 import type { Logger } from "@/lib/agent-engine/obs/logger";
@@ -41,14 +18,6 @@ interface SonecaRegistrada {
   inicio: number;
 }
 
-/**
- * O mundo de mentira: relógio virtual, uma fila de jobs com `run_after` em
- * instantes virtuais, e a soneca DE VERDADE (`criarSonecaDaFila`) por cima de um
- * `dormirCru` que agenda no relógio virtual em vez de esperar.
- *
- * A semântica do `relogio` é a da consulta real (`faltaParaOProximoJob`):
- * milissegundos até o próximo job claimável, ou `null` com a fila vazia.
- */
 function montarMundo() {
   const estado = {
     agora: 0,
@@ -124,11 +93,6 @@ function montarMundo() {
   };
 }
 
-/**
- * O roteiro do mantenedor, numa função: fila esvazia em t=0, o laço recua até o
- * teto de 60 s, o inbound chega `chegada` ms depois e vence `DEBOUNCE_MS` depois
- * disso. Devolve o atraso do claim DEPOIS do vencimento.
- */
 async function roteiro(chegada: number, comWake: boolean): Promise<number> {
   const mundo = montarMundo();
   const laco = mundo.rodar();
@@ -149,11 +113,6 @@ async function roteiro(chegada: number, comWake: boolean): Promise<number> {
 
 describe("a fila acorda quando chega trabalho (#3688)", () => {
   it("controle SEM wake: reproduz a tabela do mantenedor (49,25 s e 24,25 s)", async () => {
-    // Este é o teste que dá sentido ao de baixo: se ele deixar de reproduzir a
-    // tabela, o harness deixou de modelar o defeito e o verde do wake não prova
-    // nada. O recuo sozinho já produz os dois números — chegada 125 s cai no
-    // meio de uma soneca que acaba aos 182,25 s (49,25 s de atraso); aos 330 s,
-    // a soneca acaba aos 362,25 s (24,25 s).
     expect(await roteiro(125_000, false)).toBe(49_250);
     expect(await roteiro(330_000, false)).toBe(24_250);
   });
@@ -191,10 +150,6 @@ describe("a fila acorda quando chega trabalho (#3688)", () => {
   });
 
   it("wake sem ninguém dormindo é CONSUMIDO — a soneca seguinte dorme inteira", async () => {
-    // O ponto que o revisor cobra: guardar o wake "pendente" faria a próxima
-    // soneca nascer cortada, e o laço voltaria ao ritmo curto de antes da #3688
-    // (a economia de egress evaporaria). Aqui: dois wakes com o laço acordado e
-    // a soneca seguinte continua pedindo o teto e cumprindo-o.
     const pedidas: number[] = [];
     const concluir: (() => void)[] = [];
     const soneca = criarSonecaDaFila({
@@ -251,10 +206,6 @@ describe("a fila acorda quando chega trabalho (#3688)", () => {
   });
 
   it("wake que chega DURANTE o claim não deixa a volta dormir", async () => {
-    // A janela que sobraria: o drain enfileira enquanto o laço consulta ou
-    // claima, quando não há soneca para cortar. Sem a conferência de geração, a
-    // volta dormiria (aqui, o retry de 250 ms do boot virando o piso de 2 s) com
-    // o job já enfileirado — o mesmo defeito com probabilidade menor.
     const pedidas: number[] = [];
     const relogio = async (): Promise<number | null> => 8_000;
     let claims = 0;
@@ -281,11 +232,6 @@ describe("a fila acorda quando chega trabalho (#3688)", () => {
       log: logSpy(),
     });
 
-    // O discriminador é `pedidas`. Sem a conferência, a rodada que viu o wake
-    // ainda dormiria os 250 ms calculados antes dele (o retry do boot) e só
-    // depois consultaria o relógio: [250, 2_000], com o job esperando esses
-    // 250 ms. Com ela, a rodada não dorme e a seguinte já pede a espera do job
-    // recém-enfileirado.
     expect(pedidas).toEqual([2_000]);
     // A segunda rodada consultou o relógio (os 8 s do debounce) e por isso não
     // claima: trabalho agendado à frente não se pega agora.
@@ -334,10 +280,6 @@ describe("o desligamento continua imediato (#2823)", () => {
   });
 
   it("wake antes do abort não deixa rejeição órfã (o perdedor da corrida)", async () => {
-    // Soneca cortada pelo wake e abortada logo depois é o caminho NORMAL do
-    // shutdown. Sem o `catch` na promessa da dormida, o `sleep` rejeitaria
-    // sozinho e o Node 22 derrubaria o processo por `unhandledRejection` — que
-    // o vitest também acusaria.
     const controle = new AbortController();
     const soneca = criarSonecaDaFila({ signal: controle.signal });
     const dormida = soneca.dormir(60_000);

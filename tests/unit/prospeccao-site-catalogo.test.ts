@@ -1,12 +1,3 @@
-/**
- * A análise do site no catálogo: existe, é só leitura, e não entra sozinha.
- *
- * O ponto que este arquivo guarda é o de não-ligar-sozinho. Agente já publicado
- * tem `tool_ids` gravado por versão, e só a pessoa, marcando na tela, acrescenta
- * a ferramenta. Por isso a prova aqui é de QUEM ENTRA NO PACOTE DE PARTIDA: o
- * agente que nasce no onboarding não a recebe, e a jornada `atender` (que o
- * teste da recusa da spec mede exata) continua do mesmo tamanho.
- */
 import { describe, expect, it } from "vitest";
 
 import { allTools } from "@/lib/mcp/tools";

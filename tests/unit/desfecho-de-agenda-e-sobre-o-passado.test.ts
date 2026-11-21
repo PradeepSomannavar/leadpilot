@@ -4,44 +4,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 
-/**
- * NÃO SE REGISTRA O DESFECHO DE UM COMPROMISSO QUE AINDA NÃO ACONTECEU.
- *
- * ─── O buraco, e por que ele deixou de ser barato ──────────────────────────
- *
- * `alterarAgendamentoHandler` aceitava `completed` e `no_show` em qualquer
- * compromisso vivo. Nada comparava `starts_at` com o relógio — medido: a
- * palavra `now` não aparecia em nenhuma guarda de status do arquivo.
- *
- * Enquanto só gente escrevia isso pela tela o buraco custava pouco, porque os
- * botões "Realizado" e "Faltou" moram no histórico e ninguém rola até um
- * compromisso de terça que vem para clicar em "faltou". Deixou de custar pouco
- * quando `crm_set_appointment_outcome` pôs a mesma escrita na mão de um modelo,
- * que não escolhe por onde clicou — escolhe por texto, a partir de uma conversa
- * onde o paciente disse "não vou poder ir amanhã".
- *
- * ─── O dano do `no_show` prematuro é físico, não é registro errado ─────────
- *
- * `no_show` está em `LIBERAM_O_HORARIO` (`lib/agenda/ocupados.ts`): registrar
- * falta DEVOLVE ao pool um horário que a pessoa ainda espera. Outro paciente
- * marca em cima, e os dois chegam na mesma hora — e o primeiro tinha razão.
- *
- * `completed` prematuro faz outro estrago: grava `appointment_completed` na
- * timeline e some com os botões da tela, tirando de quem atendeu a chance de
- * registrar o que de fato aconteceu.
- *
- * ─── Onde a guarda mora, e por que não é na ferramenta ─────────────────────
- *
- * No HANDLER. A regra não é sobre quem chama: marcar como realizado o que não
- * começou é errado pela tela, pela API e pela IA. Uma guarda na ferramenta
- * deixaria a rota `PATCH` aberta com a mesma aparência de protegida.
- *
- * ─── O relógio deste arquivo ───────────────────────────────────────────────
- *
- * Os instantes são RELATIVOS a `Date.now()` — "daqui a um dia", "ontem" —, e não
- * datas fixas. Uma data fixa vira passado sozinha com o calendário, e o caso do
- * futuro deixaria de medir o futuro sem ninguém tocar em nada.
- */
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
   return { ...real, horariosLivresDaOrg: vi.fn() };
@@ -140,9 +102,6 @@ describe("desfecho de compromisso futuro é recusado", () => {
   });
 
   it("CONFIRMAR um compromisso futuro segue liberado — é o caso normal", async () => {
-    // A guarda é sobre DESFECHO, não sobre status. Confirmar antes da hora é
-    // exatamente o que se espera de quem combinou com o cliente; se a guarda
-    // pegasse `confirmed` junto, ela quebraria o fluxo que veio destravar.
     const amanha = new Date(Date.now() + DIA).toISOString();
 
     await alterarAgendamentoHandler(clienteCom(amanha, "pending"), ctx, {

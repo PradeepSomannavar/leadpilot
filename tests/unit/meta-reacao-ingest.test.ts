@@ -1,17 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A INGESTÃO DA REAÇÃO do canal oficial (#2797, fatias 1 e 2).
- *
- * O evento chega pronto do normalizador (`tests/unit/meta-reacao.test.ts`);
- * aqui se prova o que a ingestão FAZ com ele: grava a linha `type='reaction'`
- * ligada à mensagem alvo, apaga a anterior do mesmo autor quando o emoji vem
- * vazio, descarta quando não há alvo — e, sob tudo isso, NÃO carimba a
- * conversa: sem `fn_mark_conversation_message` não há `last_message_at`,
- * janela de 24h, prévia nem contador de não lidas.
- */
-
 const rastros = vi.hoisted(() => ({
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
   inserts: [] as Array<Record<string, unknown>>,
@@ -57,12 +46,6 @@ function porCaminho(linha: Record<string, unknown>, caminho: string): unknown {
   return atual;
 }
 
-/**
- * O ALVO, na grafia da Cloud API: a mensagem que foi reagida, já gravada pelo
- * caminho normal. `adminFalso` recebe as linhas PRÉ-EXISTENTES — o alvo quase
- * sempre vem junto de uma reação antiga, porque é sobre ela que a remoção
- * trabalha (regra do canal: apagar SÓ a do mesmo autor).
- */
 const ALVO: Partial<Linha> = { id: ALVO_ID, external_id: "wamid.ALVO" };
 
 function adminFalso(linhas: Array<Partial<Linha>>): SupabaseClient {
@@ -75,12 +58,6 @@ function adminFalso(linhas: Array<Partial<Linha>>): SupabaseClient {
     ...m,
   }));
 
-  /**
-   * Uma cadeia de filtros POR OPERAÇÃO: se o SELECT do alvo e o DELETE da
-   * remoção dividissem o mesmo estado, o filtro do alvo (`external_id in
-   * [...]`) contaminaria o apagão e ele casaria ZERO linhas — o teste apontaria
-   * o código em vez do dublê.
-   */
   const cadeiaDeFiltros = () => {
     const filtros: Array<[string, unknown]> = [];
     const casam = () =>
@@ -147,9 +124,6 @@ function adminFalso(linhas: Array<Partial<Linha>>): SupabaseClient {
             },
           }),
         }),
-        // `await ....delete().eq(...)` sem `.select()` (é assim que a remoção
-        // roda): o dublê executa no `then`, quando os filtros já estão todos
-        // empilhados — e é ali que o rastro vai para o teste ler.
         delete: () => {
           const cadeia = cadeiaDeFiltros();
           const encadeavel = {

@@ -1,22 +1,3 @@
-/**
- * MARCAR, DESMARCAR E EXCLUIR EMPRESAS DEPOIS DE INICIADA — num Postgres de verdade.
- *
- * A fila de uma campanha pausada passa a aceitar escolha do operador. O que só uma linha
- * de verdade responde:
- *
- * 1. desmarcar tira da fila só quem está `queued`, e o envio (que só pega `queued`) não a
- *    alcança mais; quem já teve tentativa (`sent`, `failed`, `sending`) não muda;
- * 2. marcar de novo devolve só quem o OPERADOR tirou — nunca quem o produto recusou (sem
- *    telefone, já era contato) —, e, no modo `on_start`, só quem já tem conversa;
- * 3. outra organização, mesmo sabendo os ids, não alcança nada, nos DOIS níveis (a função e o
- *    SQL cru, porque a leitura de antes pode sumir num refactor e o teste da função
- *    continuaria verde);
- * 4. excluir as desmarcadas apaga SÓ a linha da busca de quem o operador tirou e que nunca
- *    virou registro do CRM, e preserva a linha-tomba (`suppression_salt`) de quem exerceu
- *    opt-out ou exclusão, que é o que o gatilho de reimportação consulta.
- *
- * Cada arquivo de invariante recebe um banco novo (`tests/db/banco-limpo-por-arquivo.ts`).
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

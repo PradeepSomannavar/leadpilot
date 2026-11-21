@@ -5,24 +5,6 @@ import {
   BEFORE_SEND_GATES,
 } from "@/lib/agent-engine/guardrails/before-send";
 
-/**
- * A trava de forma da cadeia `before_send` — o guarda que o cabeçalho do próprio
- * módulo já descrevia como existente.
- *
- * Ele afirma: *"mudar a ordem sem bumpar a versão quebra o CI — deixá-la mutável
- * em disco seria um footgun"*. **Não quebrava.** Medido em 2026-07-28:
- * `grep -rl "BEFORE_SEND_CHAIN_VERSION" --include="*.ts" .` devolvia apenas o
- * arquivo de definição. Nem a constante nem `BEFORE_SEND_GATES` eram referenciadas
- * por teste nenhum — a ordem que o cabeçalho chama de "invariante de segurança
- * (regra dura nº 2)" não era verificada por nada.
- *
- * Comentário é afirmação de terceiro, não evidência. Este arquivo é a frase virando
- * mecanismo.
- *
- * ⚠️ Ao MUDAR a cadeia de propósito (acrescentar gate, reordenar), este teste deve
- * vermelhar primeiro — é o sinal de que a mudança foi vista, não presumida. Atualize
- * `ORDEM_ESPERADA` e a versão **no mesmo commit** da mudança, nunca antes.
- */
 const ORDEM_ESPERADA = [
   "stop",
   "lgpd",
@@ -56,18 +38,11 @@ describe("forma da cadeia before_send", () => {
   });
 
   it("os dois gates de 'posso falar agora?' ficam lado a lado", () => {
-    // pacing (auto-restrição: o canal me BANE) e messaging_window
-    // (hetero-restrição: a plataforma me PROÍBE) são irmãos com física
-    // invertida. Separá-los na cadeia esconderia o parentesco de quem lê.
     const nomes = BEFORE_SEND_GATES.map((g) => g.name);
     expect(nomes.indexOf("messaging_window")).toBe(nomes.indexOf("pacing") + 1);
   });
 
   it("o teto de respostas por conversa roda depois da janela e antes do spinning (#4590)", () => {
-    // A janela da plataforma decide se o envio é permitido; o teto por conversa
-    // conta quantas respostas ESTE atendimento já teve; o spinning julga a cópia
-    // contra o histórico do NÚMERO. Nesta ordem, o gate mais barato (um count por
-    // conversa, já lido sob o lock) barra antes do que carrega a janela de cópias.
     const nomes = BEFORE_SEND_GATES.map((g) => g.name);
     expect(nomes.indexOf("teto_de_respostas")).toBe(nomes.indexOf("messaging_window") + 1);
     expect(nomes.indexOf("teto_de_respostas")).toBeLessThan(nomes.indexOf("spinning"));
@@ -79,17 +54,11 @@ describe("forma da cadeia before_send", () => {
   });
 
   it("a versão acompanha a lista: mudou a cadeia, bumpa a versão", () => {
-    // O par (tamanho, versão) é o que amarra os dois. Acrescentar um gate sem
-    // bumpar deixa o trace de auditoria mentindo sobre qual cadeia rodou — e o
-    // trace é justamente a prova que as Fases 0–2 usam para dizer "não regrediu".
     expect(BEFORE_SEND_GATES).toHaveLength(18);
     expect(BEFORE_SEND_CHAIN_VERSION).toBe(14);
   });
 
   it("internal_vocabulary roda ANTES do disclosure — inspeciona o texto do modelo, não o emendado", () => {
-    // O disclosureGate pode EMENDAR o corpo (`amendBody`, modo inject). Se o gate de
-    // vocabulário rodasse depois, ele julgaria um texto que o runtime costurou com o
-    // template do tenant — e devolveria ao modelo a culpa por uma frase que não é dele.
     const nomes = BEFORE_SEND_GATES.map((g) => g.name);
     expect(nomes.indexOf("internal_vocabulary")).toBeLessThan(nomes.indexOf("disclosure"));
     expect(nomes.indexOf("internal_vocabulary")).toBe(nomes.indexOf("case_promise") + 1);

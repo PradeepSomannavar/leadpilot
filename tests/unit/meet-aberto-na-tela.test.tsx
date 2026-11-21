@@ -1,22 +1,3 @@
-/**
- * A OPÇÃO EXISTE NA TELA, GRAVA, E O AVISO FICA AO LADO DELA (#2063).
- *
- * O mantenedor mediu no head do PR: `git grep "google_meet_acesso_aberto|
- * AVISO_MEET_ABERTO"` em `app/` e `components/` dava ZERO — a camada pura
- * (oauth + transporte + schema) estava pronta e a parte visível não existia.
- * Estes casos são a prova do contrário, e os dois defeitos que cada um fecha:
- *
- *   1. opção na tela E GRAVA — o interruptor chama a action com o valor novo e
- *      o estado novo vem do CORPO da resposta, nunca do clique. Uma opção que
- *      só renderiza (sem gravar) é o defeito que o PR estava denunciando;
- *   2. o AVISO DE RISCO está no MESMO `<section>` do interruptor — ao lado,
- *      não em outra tela nem num diálogo. É a única troca de segurança por
- *      conveniência desta tela, e o risco se diz onde ele se liga.
- *
- * O terceiro caso é controle: sem permissão o interruptor não mexe, e a frase
- * aparece — ele é verde com e sem a mudança, e existe para que o vermelho do
- * primeiro não passe por acaso.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -92,9 +73,6 @@ describe("a opção 'Google Meet com acesso aberto' na tela de configurações",
   });
 
   it("a opção está LIGADA na tela de Configurações › Tipos de agendamento", () => {
-    // Renderizar o componente sozinho provaria uma tela que ninguém monta.
-    // Aqui se mede a costura: o cartão entra no `_client` da tela e a página
-    // lê a chave do banco e manda para ele — é esta linha que sumiu do PR.
     const client = readFileSync(
       join(__dirname, "..", "..", "app", "app", "settings", "tenant", "agenda", "_client.tsx"),
       "utf8",

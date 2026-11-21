@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type pg from 'pg';
 
-// search-knowledge importa lib/ai/embed → lib/env, que valida env no import.
-// O CI roda sem .env; o teste injeta seu próprio `embed`, então mockar env
-// evita a validação real (mesmo padrão de dispatcher-external-mode.test.ts).
 vi.mock('@/lib/env', () => ({ env: {} }));
 
 import { citationsFromHits, searchKnowledge } from './search-knowledge';
@@ -23,9 +20,6 @@ describe('searchKnowledge', () => {
       { embed },
     );
     expect(out).toEqual({ ok: true, results: [hit] });
-    // `ponto` viaja junto desde a 0181: é dele que sai QUAL binding de chave
-    // vale. Sem o campo, indexar e consultar poderiam usar chaves diferentes
-    // sem ninguém conseguir dizer qual.
     expect(embed).toHaveBeenCalledWith('frete', {
       organizationId: 'org1',
       ponto: 'embedding_consultar',
@@ -112,18 +106,8 @@ describe('searchKnowledge', () => {
     const registro = queries.find((q) => q.sql.includes('knowledge_searches'));
     expect(registro, 'a busca não foi registrada').toBeDefined();
     expect(registro!.params[0]).toBe('org-1');
-    // Este é o teste que sustenta a tabela inteira: 0 hits E 0.703 de melhor
-    // candidato. Se o top_score vier null aqui, o painel não consegue distinguir
-    // "a base não tem" de "o limiar cortou" — e a Task 1 vira peso morto.
     expect(registro!.params).toContain(0.703);
     expect(registro!.params).toContain(0.72);
-    // Posicional: pega a troca `threshold` ↔ piso `-1`, que o `toContain` acima
-    // sozinho não pega se os dois valores sobrarem em posições erradas. Gravar
-    // -1 em `threshold` faria TODA busca parecer acima do limiar e zeraria o
-    // "quase acertou" do painel para sempre.
-    // As seis primeiras posições são o contrato antigo, preservado de propósito:
-    // parâmetro novo entra no FIM. As duas últimas são os materiais consultados
-    // e o assistente que perguntou (0181).
     expect(registro!.params).toEqual(['org-1', 'job-9', 'kb-1', 0, 0.703, 0.72, [], null]);
   });
 
@@ -201,10 +185,6 @@ describe('searchKnowledge', () => {
       query: async (sql: string, params: unknown[] = []) => {
         queries.push({ sql, params });
         if (sql.includes('retrieve_top_k_chunks')) {
-          // KB pequena (chunks <= topK) com UM chunk defeituoso: sem o filtro, o
-          // NaN contamina o Math.max e TODA busca dessa base grava top_score
-          // null — o painel cego justamente na KB nova, que é a primeira
-          // impressão do produto.
           return {
             rows: [
               { chunk_id: 'c1', knowledge_source_id: null, content: 'bom', similarity: 0.91, metadata: null },
@@ -264,9 +244,6 @@ describe('citationsFromHits', () => {
   });
 });
 
-// #1130 (@vgamkt): a base pode ser preparada pelo Google. A busca compara só com
-// trechos do MESMO modelo que calculou a pergunta — senão, depois de trocar o
-// provedor, vetores de mapas diferentes seriam comparados e a nota mentiria.
 describe('searchKnowledge — o modelo da pergunta decide com quais trechos comparar', () => {
   it('materiais: o modelo que embedou a pergunta vai à RPC como filtro', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [hit] });

@@ -1,16 +1,3 @@
-/**
- * #3804 — a resolução do DESTINO da ação `assign_owner` quando ele não está
- * escrito na regra ("responsável do negócio", "dono da carteira do contato").
- *
- * A função é PURA e é o contrato que a #3803 vai reusar (o aviso no WhatsApp
- * para o responsável): recebe (negócio, contato, configuração) e devolve
- * (user_id, motivo). Cada caso aqui é uma linha da cadeia de decisão, e o
- * `motivo` é o que a Atividade registra — sem ele, a regra entrega o negócio a
- * alguém e ninguém sabe por quê.
- *
- * O que este arquivo NÃO prova (e o teste da ação prova): que o executor usa a
- * resolução, e que o banco aceita a configuração.
- */
 import { describe, expect, it } from "vitest";
 
 import {

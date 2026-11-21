@@ -1,16 +1,3 @@
-/**
- * A tela de detalhe da empresa finalmente PROMETE o que a issue #1937 pedia:
- * editar e excluir — e os dois caminhos são verificados onde o defeito mora.
- *
- *  1. Editar: o PATCH sai com os campos revisados e com o CNPJ intacto (a issue
- *     relata o CNPJ voltando sem máscara depois de uma falha de enriquecimento;
- *     aqui garantimos que a edição devolve `33.547.054/0001-20`, não dígitos).
- *  2. Exclusão recusada (409, FK dependente): o MOTIVO vem do servidor e nada
- *     navega — a tela não troca o aviso por "excluído".
- *  3. Exclusão aceita: volta pra listagem.
- *
- * Papel: `manager` no AuthProvider falso, que é o piso de DELETE /companies/:id.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 

@@ -1,36 +1,7 @@
-/**
- * O SELETOR DA AGENDA NO EDITOR DE REGRAS (#3813) — a perna da TELA.
- *
- * O motor já está inteiro na main: `lib/agenda/escolha-no-envio.ts` define a
- * chave `quando_ha_compromisso` com três valores (`adiar` padrão, `enviar`,
- * `nao_enviar`) e os consumidores a respeitam (`send-whatsapp`,
- * `send-ai-message`, o follow-up e o worker `pg`). O que faltava era o
- * CONTROLE: sem ele a escolha só existia para quem editasse o JSON da regra
- * pela API, e o operador da clínica continuava com o adiamento all-or-nothing
- * que a issue descreve.
- *
- * ⚠️ ENTRA PELO EDITOR REAL (`RuleEditor`), não pelo formulário isolado: monta
- * a gaveta com a regra que a API gravou, clica no rádio e em "Salvar
- * alterações", e confere o payload que a mutação recebe — depois do
- * `createAutomationRuleSchema`, que é o que o `onSubmit` entrega. Um teste do
- * `ActionConfigForm` sozinho passaria mesmo que o editor descartasse o passo.
- *
- * A escolha mora no `config` do PASSO que envia (`send_whatsapp_message` /
- * `send_ai_message`), e não no `trigger_config`: é de lá que
- * `lerEscolhaNoEnvio(config)` a lê no disparo (`lib/automation/actions/
- * send-whatsapp.ts:24`). Gravá-la no gatilho seria uma tela que promete o que
- * o motor não obedece.
- *
- * Os ganchos de dados são dublados (não há servidor aqui); o resto é o
- * componente de produção, incluindo o schema e o Radix do Sheet.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-// jsdom não implementa captura de ponteiro; o gatilho do Select do Radix lê
-// `hasPointerCapture` antes de abrir — sem isto, abrir morre em TypeError
-// (mesmo remédio de `rule-editor-preserva-config-ao-salvar.test.tsx`).
 beforeAll(() => {
   const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>;
   proto.hasPointerCapture ??= () => false;
@@ -90,11 +61,6 @@ const AVISO = "Delay and send after the appointment";
 const ENVIAR = "Send anyway";
 const NAO_ENVIAR = "Don't send";
 
-/**
- * Paciente saiu do procedimento e o retorno já está marcado para 14 dias
- * depois — o caso 1 da issue. A regra tem UMA ação de WhatsApp e o
- * `trigger_config` vazio: nada de agenda foi configurado nela até hoje.
- */
 const REGRA_DO_POS: AutomationRuleRow = {
   id: "regra-1",
   organization_id: "org-1",
@@ -189,10 +155,6 @@ describe("o passo de envio oferece a escolha da agenda", () => {
   });
 
   it("⭐ voltar para `adiar` não deixa a chave no config (o padrão é a ausência dela)", async () => {
-    // O editor só grava o que a pessoa ESCOLHEU. `adiar` é o padrão da leitura
-    // tolerante (`lerEscolhaNoEnvio`), então a chave some — foi assim que a
-    // regra estava antes de alguém abrir a gaveta, e é o que mantém o payload
-    // byte a byte igual ao de uma regra de antes desta entrega.
     montar(REGRA_DO_POS);
 
     escolher(NAO_ENVIAR);

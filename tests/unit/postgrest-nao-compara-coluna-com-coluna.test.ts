@@ -2,36 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * VARREDURA: filtro do PostgREST não compara coluna com COLUNA.
- *
- * ─── O defeito que gerou este arquivo ────────────────────────────────────────
- * `app/api/v1/cron/agenda-google-push/route.ts` pedia os pendentes assim:
- *
- *   .or("google_synced_at.is.null,updated_at.gt.google_synced_at")
- *
- * O lado DIREITO de um operador do PostgREST é sempre VALOR LITERAL. Ele tentou
- * converter a string "google_synced_at" em `timestamptz`, não conseguiu, e
- * recusou a consulta INTEIRA:
- *
- *   invalid input syntax for type timestamp with time zone: "google_synced_at"
- *
- * Em produção isso era um `warn` a cada 5 minutos desde o deploy da v1.7.0, com
- * ZERO compromissos empurrados. A ida ao Google nunca aconteceu.
- *
- * ─── Por que uma varredura, e não só o conserto ──────────────────────────────
- * O erro não é de digitação: é de MODELO MENTAL. Quem escreveu leu o filtro como
- * SQL, onde `updated_at > google_synced_at` é a coisa mais natural do mundo. O
- * mesmo engano cabe em qualquer tabela com duas colunas comparáveis — `sent_at`
- * vs `read_at`, `expires_at` vs `created_at` —, e nada no tipo do cliente avisa.
- *
- * ─── Por que a lista de colunas vem do schema ────────────────────────────────
- * A sonda não procura "coisa que parece nome de coluna": ela pergunta ao
- * `baseline.sql` quais colunas a TABELA DAQUELA CONSULTA tem. É o que separa
- * `.gt("starts_at", "2030-01-01")` — literal legítimo — de
- * `.gt("updated_at", "google_synced_at")`, que é o defeito. Sem esse recorte, a
- * varredura acusaria toda data em string e ninguém a manteria.
- */
 const RAIZ = process.cwd();
 
 /** Colunas por tabela, lidas do schema que o self-hoster realmente aplica. */
@@ -78,20 +48,6 @@ function arquivosTs(dir: string): string[] {
   });
 }
 
-/**
- * Apaga o CONTEÚDO das linhas de comentário, preservando as quebras.
- *
- * ⚠️ Isto não é higiene: sem ele, o gate reprova quem DOCUMENTA o defeito. O
- * conserto do worker deixou escrito `⚠️ NÃO volte a .or("…gt.google_synced_at")`
- * logo acima do filtro novo, e a primeira versão desta varredura acusou esse
- * comentário como se fosse a consulta. Um gate que proíbe explicar o erro que
- * ele previne ensina a apagar a explicação.
- *
- * Só linha INTEIRA de comentário, e o conteúdo vira espaço em vez de sumir: a
- * numeração de linha do achado tem de continuar apontando para o lugar certo.
- * Comentário no fim de uma linha de código fica — arrancá-lo exigiria distinguir
- * `//` de dentro de uma string (`"https://…"`), e o remédio seria pior.
- */
 function semComentarios(fonte: string): string {
   return fonte
     .split("\n")
@@ -105,14 +61,6 @@ interface Achado {
   filtro: string;
 }
 
-/**
- * Procura, dentro da cadeia de cada `.from("tabela")`, um filtro cujo lado
- * direito seja o nome de uma coluna DESSA tabela.
- *
- * Duas formas, porque o cliente aceita as duas:
- *   `.gt("updated_at", "google_synced_at")`  — argumentos separados
- *   `.or("updated_at.gt.google_synced_at")`  — string composta
- */
 function achados(): Achado[] {
   const out: Achado[] = [];
   const separados = new RegExp(`\\.(?:${OPERADORES})\\(\\s*"([a-z_]+)"\\s*,\\s*"([a-z_]+)"\\s*\\)`, "g");
@@ -161,9 +109,6 @@ describe("PostgREST: o lado direito de um filtro é valor, nunca coluna", () => 
   });
 
   it("a sonda reconhece o defeito exato da v1.7.0", () => {
-    // Amostra fixa, para o instrumento não depender de o defeito existir no
-    // código: quando ele for consertado (é), o caso acima do arquivo ficaria sem
-    // controle positivo nenhum.
     const cols = COLUNAS.get("calendar_appointments") as Set<string>;
     const composto = new RegExp(`([a-z_]+)\\.(?:${OPERADORES})\\.([a-z_]+)`);
     const m = composto.exec("google_synced_at.is.null,updated_at.gt.google_synced_at");

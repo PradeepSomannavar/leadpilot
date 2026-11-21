@@ -1,29 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A CONFIGURAÇÃO DO FUNIL NÃO DEVOLVE O ERRO DO POSTGRES PARA O TOAST (#3747).
- *
- * ─── O defeito que este arquivo prende ───────────────────────────────────────
- *
- * `updatePipelineConfig` tinha DOIS vazamentos, não um: o da issue (`:123`, a
- * gravação) e o da LEITURA logo acima — `if (readErr) return { ok: false,
- * error: readErr.message }`. O segundo é o mais provável de aparecer para quem
- * opera: é o que sai quando a sessão perde o grant ou a linha está travada, e
- * chegava ao toast como `permission denied for table crm_pipelines`.
- *
- * ─── O que os casos ⭐ medem ─────────────────────────────────────────────────
- *
- * Mesmo caminho de erro (a tela continua recebendo `{ ok: false, error }` — o
- * formulário não muda), mesmo toast, texto do mapeador; o cru inteiro no
- * `logger.error`. `JSON.stringify(resultado)` sem `error.message`, `constraint`,
- * `relation` nem `violates`.
- *
- * ─── Sabotagem que confirma que a cerca vigia ───────────────────────────────
- *
- * Devolver `{ ok: false, error: readErr.message }` (ou `error.message`) em
- * qualquer um dos dois pontos deixa o caso correspondente vermelho.
- */
-
 const ORG = "33333333-3333-4333-8333-333333333333";
 const PIPELINE = "ffffffff-0000-4000-8000-00000000000f";
 

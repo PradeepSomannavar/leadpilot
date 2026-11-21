@@ -156,7 +156,7 @@ describe('installPlatformSkill', () => {
         rows: [
           { id: 'org-ver-1', organization_id: ORG, name: 'frete-gratis', description: 'd', body: 'b', matcher: { any_keywords: ['frete'] }, created_at: new Date() },
         ],
-      }, // insertSkillVersion (org)
+      },
       { rowCount: 1 }, // setSkillPointer
     ]);
 

@@ -34,9 +34,6 @@ const opts = { stageName: "Proposal", ownerNames: new Map<string, string | null>
 
 describe("o score no card", () => {
   it("score 0 RENDERIZA zero — não vira ausência", () => {
-    // `probability || …` é o erro de uma linha que some com o zero legítimo.
-    // Zero é "calculei e deu zero", e é uma informação forte: some da tela
-    // justamente o lead que a conta diz que não fecha.
     const card = buildCardInput(
       lead({
         score: { probability: 0, reason: "−24 3 objeções em aberto, limitado a 0", band: "frio", factors: [], at: null },
@@ -59,14 +56,6 @@ describe("o score no card", () => {
   });
 
   it("A UI MOSTRA A FAIXA PERSISTIDA, não a que a régua crua daria", () => {
-    // Prova DISCRIMINANTE, não promessa: 67 pela régua crua seria "morno"
-    // (limiar de quente é 70), mas a faixa gravada é "quente" — legítima, é a
-    // histerese segurando enquanto o lead desce, e o CHECK do banco aceita
-    // (piso de quente = 65).
-    //
-    // Se a UI derivasse a faixa do número, este teste ficaria vermelho. Como
-    // ela lê a coluna, fica verde. Sem este caso, "a UI lê a coluna" seria
-    // afirmação sobre código, não sobre comportamento.
     const card = buildCardInput(
       lead({
         score: { probability: 67, reason: "…", band: "quente", factors: [], at: null },

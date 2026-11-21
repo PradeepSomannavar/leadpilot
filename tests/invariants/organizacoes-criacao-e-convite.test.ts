@@ -59,18 +59,6 @@ describe("organização criada leva acesso e convite seguro", () => {
         raise exception 'legacy restored revocation'; exception when insufficient_privilege then null; end;
     end $$;`));
 
-  /**
-   * O CRIADOR PROVISÓRIO SAI NA ENTREGA (migration 0237).
-   *
-   * ⚠️ SEGUNDA TENTATIVA. A primeira deduzia a entrega de "existe outro admin
-   * aceito" e, em produção, expulsou o dono do servidor da PRÓPRIA empresa —
-   * uma organização que ele abriu para si e onde depois deu `admin` a um sócio.
-   *
-   * Agora a marca é GRAVADA na criação (`provisional_until_handover`), e só
-   * quando o tenant é de outra pessoa. O caso que quebrou virou o primeiro
-   * teste desta série, e ele é de SOBREVIVÊNCIA: prova que ninguém que não
-   * devia sair, saiu.
-   */
   it("SOBREVIVÊNCIA: organização própria com um SEGUNDO admin não perde o dono", () => prove(`
     do $$ declare org uuid; begin
       -- Exatamente a forma da empresa que quebrou: criada pela própria pessoa

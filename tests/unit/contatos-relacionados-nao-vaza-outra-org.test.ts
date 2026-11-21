@@ -1,33 +1,4 @@
 // @vitest-environment node
-/**
- * O LINK FORJADO DE OUTRA ORGANIZAÇÃO NÃO VIRA PESSOA DO NEGÓCIO (#1506 F1).
- *
- * A rota `GET /api/v1/leads/[id]/contatos-relacionados` é a primeira leitora de
- * `crm_lead_links.target_kind='contact'` que o produto já teve — o schema, a RLS,
- * a fusão e a cascata LGPD prevêem o vínculo, e ninguém lia. Três garantias da
- * aceitação da issue, cada uma com a sabotagem que a prova:
- *
- *  1. DEFESA ALÉM DA RLS. `target_id` não é FK para `contacts` (é o preço do
- *     ponteiro polimórfico), então um link do tenant A pode apontar para o id de
- *     um contato do tenant B. Aqui o dublê devolve os DOIS contatos — é
- *     exatamente o mundo em que a RLS não está no caminho — e só a checagem de
- *     `organization_id` da rota derruba o de fora. Apague aquela linha e este
- *     teste fica vermelho com 2 itens em vez de 1.
- *  2. LÁPIDE APARECE PELO VENCEDOR. `is_merged_into` é o mapa que a fusão já
- *     reponta no baseline; quem lê tem que subir a cadeia, senão a tela exibe o
- *     contato que a fusão aposentou. A cadeia é resolvida ANTES da checagem de
- *     org, então o vencedor é quem passa por ela.
- *  3. ANONIMIZADO APARECE COMO ANONIMIZADO. A cascata LGPD já redigiu nome e
- *     telefone; a rota não mente sobre o estado e devolve o flag para a tela.
- *
- * Mais o que a consulta promete: só `target_kind='contact'` E
- * `link_kind='related'` entram (os escritores existentes gravam `appointment` e
- * `conversation`), o lead de outra org é 404 e sessão ausente é 401.
- *
- * Os FILTROS do dublê são honrados, não engolidos: um `.eq()` que a rota apaga
- * muda o resultado daqui. Dublê que devolve a lista fixa guardaria a rota que
- * não filtra nada.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,9 +11,6 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(async () => ({ idioma: "pt-BR" })),
 }));
-// As duas portas da ESCRITA: a guarda de efeito do suporte e o papel mínimo.
-// Nenhuma das duas é o que este arquivo julga — o que ele julga é a defesa de
-// organização do alvo.
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 // A trilha de auditoria: toda escrita bem-sucedida grava uma linha, e só ela.
@@ -90,22 +58,6 @@ function link(target_id: string, extra: Partial<Record<string, unknown>> = {}): 
   };
 }
 
-/**
- * Dublê de PostgREST que HONRA os filtros — a diferença que importa aqui.
- *
- * `eq` e `in` são registrados e aplicados; `maybeSingle` devolve a primeira
- * linha filtrada e o próprio elo é então-ável (`await`), como faz o
- * supabase-js — e resolve `{ data, error }`, NÃO a lista crua: quem lê é
- * `const { data } = await …`, e uma lista nua deixaria `data` indefinido em
- * silêncio. Sem essa disciplina, apagar `.eq("target_kind", "contact")` da
- * rota continuaria verde.
- *
- * Desde a #3083 o dublê também ESCREVE: `upsert` grava na tabela em memória
- * (respeitando a identidade do índice único) e `delete` apaga as linhas que os
- * filtros alcançam, devolvendo-as em `data` como o `.delete().select()` do
- * PostgREST. Sem isso o teste do escritor provaria só o status HTTP — e
- * "o POST respondeu 201 e não gravou nada" passaria verde.
- */
 function montarBanco<T extends Record<string, Linha[]>>(
   tabelas: T,
   sessao: { id: string } | null = { id: "usuario-1" },
@@ -409,10 +361,6 @@ describe("POST/DELETE contatos-relacionados — o escritor da #3083 F1", () => {
     const banco = montarBanco({
       crm_leads: [{ id: LEAD, organization_id: ORG_A, contact_id: null }],
       crm_lead_links: [],
-      // O contato existe, mas é do tenant B: a RLS do `crm_lead_links` não
-      // alcança esta linha (ela só confere a org do NEGÓCIO, que é a do
-      // caller), porque `target_id` não é FK. Quem derruba é a checagem do
-      // alvo — sabote-a e este teste fica vermelho nas duas asserções.
       contacts: [contato(DE_OUTRA_ORG, ORG_B, { name: "João de Outra Empresa" })],
     });
 
@@ -445,9 +393,6 @@ describe("POST/DELETE contatos-relacionados — o escritor da #3083 F1", () => {
     expect(((await corpo(resposta)).data as unknown as { removido: boolean }).removido).toBe(
       true,
     );
-    // Só o vínculo DESTE negócio na org do caller saiu. O do outro negócio
-    // sobrevive pelo `lead_id`; o de mesmo `lead_id` em outra org sobrevive
-    // pelo filtro de organização explícito — apague-o e este teste cai.
     expect(banco.crm_lead_links).toHaveLength(2);
     expect(banco.crm_lead_links).toEqual([
       expect.objectContaining({ lead_id: LEAD_DE_LA }),
@@ -554,12 +499,6 @@ describe("POST/DELETE contatos-relacionados — o escritor da #3083 F1", () => {
   });
 });
 
-/**
- * #3669 F1 — o NÚMERO e a CONVERSA de cada pessoa. Com o comprador e o fixo da
- * loja na mesma lista, o número é o que distingue um do outro, e a conversa é o
- * atalho. Os campos são AUSENTES quando não há valor: é por isso que as
- * asserções acima, escritas antes deles, seguem valendo sem mudança.
- */
 describe("GET contatos-relacionados — o número e a conversa (#3669 F1)", () => {
   it("⭐ devolve o telefone e a conversa MAIS RECENTE da pessoa, só da própria organização", async () => {
     montarBanco({

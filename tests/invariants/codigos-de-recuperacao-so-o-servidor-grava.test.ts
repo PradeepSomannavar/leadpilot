@@ -3,16 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { GOV_VIEWER, seedGov, sql } from "./gov-helpers";
 import { motivoDoErro } from "./psql-transporte";
 
-/**
- * 0755 — a tabela de códigos de recuperação é lida e gravada só pelo servidor.
- *
- * As três ações que escrevem em `user_recovery_codes` usam o client de serviço,
- * depois das checagens de sessão de cada uma. Pelo PostgREST, com a anon key ou
- * com o JWT do próprio usuário (em qualquer nível de sessão), a tabela não
- * aceita nada. O controle positivo é o caminho do app: `service_role` troca o
- * conjunto (delete + insert) e marca um código como usado.
- */
-
 const HASH = `'\\x${"ab".repeat(32)}'::bytea`;
 
 /** Roda `dml` com o papel e as claims dadas; devolve null se passou, ou o erro. */

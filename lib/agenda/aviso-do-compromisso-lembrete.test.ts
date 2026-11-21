@@ -1,47 +1,3 @@
-/**
- * O LEMBRETE DE VÉSPERA QUE NASCE VENCIDO (#2223) — a regra, sem banco.
- *
- * O caso medido na issue: o agente marca reunião às 18:30 para as 16h do dia
- * seguinte (21h30 de antecedência) e o lembrete de 1440 min sai às 18:35:01 —
- * um minuto depois de confirmar — e DE NOVO, idêntico, às 18:40:01. Com reunião
- * a mais de 24h não há disparo imediato; o que muda é só isto: a hora do degrau
- * (16:00 de HOJE) já tinha passado quando a reunião foi marcada.
- *
- * Duas regras diferentes saem daí, e este arquivo prende as duas:
- *
- * 1. **Degrau cuja hora passou ANTES da marcação nunca sai.** Não é atraso de
- *    cron — a ocasião de avisar "na véspera" nunca existiu. A régua é
- *    `created_at`, e é ela que `vencidoNaMarcacao` compara.
- * 2. **Uma saída por degrau, mesmo com duas varreduras.** A rota grava
- *    `reminder_sent_offsets_minutes` entre uma varredura e a seguinte, e é o
- *    conjunto gravado que `varredura()` abaixo replica — a prova de que a
- *    segunda rodada não repete a primeira.
- *
- * A regra 3 (issue #2230) é a mesma pergunta com outra régua: **remarcar
- * reposiciona o instante da marcação.** `created_at` não acompanha o horário
- * movido, então a reunião criada 3 dias antes e remarcada às 18:30 para as 16h
- * do dia seguinte mantinha a véspera "vencida desde 16:00 de HOJE" e saía na
- * varredura das 18:35 — a mesma medição da #2223 com a remarcação no meio. O
- * gatilho `trg_starts_at_marked_at` (migration 0536) grava
- * `starts_at_marked_at` a cada mudança de `starts_at`, e `degrausPendentes`
- * prefere ele a `criadoEm`.
- *
- * A regra 4 (issue #2243) fecha o OUTRO lado da remarcação: **remarcar para
- * mais longe REARMA o degrau cujo horário novo passou do último carimbo.**
- * A lista `reminder_sent_offsets_minutes` gravava "saiu" sem data — a véspera
- * da data antiga suprimia a da data nova para sempre, e o cliente ficava sem
- * lembrete algum. `varredura()` passa a replicar também o `reminder_sent_at`
- * do carimbo (`enviadoEm`, gravado junto com a lista, antes do envio), que é
- * contra o que `degrausPendentes` desarma a ocasião que ainda não saiu. Sem
- * `enviadoEm` (controle) a data nova nunca ganha lembrete: é o defeito.
- *
- * O controle de 60 min entra de propósito no mesmo arquivo: o conserto não pode
- * apagar o lembrete que funciona (a regressão silenciosa seria pior que o defeito).
- *
- * A função mora na rota do cron porque é A rota quem decide enviar — o mesmo
- * desenho de `app/api/v1/cron/agenda-reminder/route.test.ts`, que a exercita
- * sem banco; aqui o foco é a sequência de varreduras.
- */
 import { describe, expect, it } from "vitest";
 
 import { degrausPendentes } from "@/app/api/v1/cron/agenda-reminder/route";
@@ -53,20 +9,11 @@ interface LinhaDeTeste {
   comeca: string;
   /** `created_at` — quando a reunião ORIGINALMENTE foi marcada. */
   criadoEm?: string | null;
-  /**
-   * `starts_at_marked_at` — quando o horário ATUAL foi gravado na remarcação
-   * (#2230). `null`/ausente = nunca remarcada, e aí vale `criadoEm`.
-   */
   remarcadoEm?: string | null;
   principal: number;
   extras?: number[] | null;
 }
 
-/**
- * Uma varredura do cron: devolve o que sairia e grava o carimbo, exatamente
- * como a rota faz entre uma rodada e a seguinte — é o estado que a segunda
- * varredura lê.
- */
 function varredura(
   estado: { enviados: number[] | null; enviadoEm?: string | null },
   linha: LinhaDeTeste,
@@ -83,9 +30,6 @@ function varredura(
     enviadoEm: estado.enviadoEm ? d(estado.enviadoEm) : null,
   });
   estado.enviados = [...new Set([...(estado.enviados ?? []), ...pendentes])];
-  // A rota grava `reminder_sent_at` no MESMO carimbo da lista, antes do envio
-  // (#2226) — os dois juntos ou nenhum, como no banco. Só havendo o que
-  // carimbar, como na rota (`ainda_nao` corta antes).
   if (pendentes.length > 0) estado.enviadoEm = agora;
   return pendentes;
 }
@@ -121,9 +65,6 @@ describe("o lembrete de véspera (1440 min) e a marcação (#2223)", () => {
   });
 
   it("duas varreduras dão UMA única saída — o degrau legítimo não repete", () => {
-    // Marcada em 02/10 08:00, com a véspera em 03/10 16:00: a hora nasceu
-    // DEPOIS da marcação, então o degrau está armado e sai na primeira
-    // varredura depois das 16:00 — e só nela.
     const estado = { enviados: null as number[] | null };
     const linha: LinhaDeTeste = {
       comeca: "2026-10-04T16:00:00.000Z",
@@ -197,9 +138,6 @@ describe("o lembrete de véspera (1440 min) e a marcação (#2223)", () => {
 
 describe("remarcação reposiciona a régua (#2230)", () => {
   it("criada 3 dias antes, remarcada às 18:30 para as 16h do dia seguinte: a varredura das 18:35 NÃO manda a véspera", () => {
-    // O caso medido na issue. A hora da véspera NOVA é 16:00 de hoje, que já
-    // passou quando o agente gravou o novo horário — a ocasião de avisar "na
-    // véspera" desta data nunca existiu.
     const linha: LinhaDeTeste = {
       comeca: "2026-10-04T16:00:00.000Z",
       criadoEm: "2026-09-30T18:30:00.000Z",
@@ -239,9 +177,6 @@ describe("remarcação reposiciona a régua (#2230)", () => {
   });
 
   it("remarcação para CURTO prazo mata a véspera que a marcação original deixaria sair", () => {
-    // Criada 01/10 para 05/10 16h — véspera armada para 04/10 16h. Remarcada
-    // em 03/10 às 18:35 para as 21:30 do mesmo dia: a hora da véspera NOVA é
-    // 02/10 21:30, anterior à remarcação.
     const linha: LinhaDeTeste = {
       comeca: "2026-10-03T21:30:00.000Z",
       criadoEm: "2026-10-01T10:00:00.000Z",
@@ -257,9 +192,6 @@ describe("remarcação reposiciona a régua (#2230)", () => {
   });
 
   it("o atraso legítimo de cron continua saindo depois de uma remarcação anterior à hora do degrau", () => {
-    // Cron parado: a véspera venceu às 16:00 de 03/10 e a varredura só roda às
-    // 18:20. A remarcação de 02/10 não muda nada — a hora do degrau nasceu
-    // DEPOIS dela, e apagá-la em silêncio seria o defeito oposto.
     const linha: LinhaDeTeste = {
       comeca: "2026-10-04T16:00:00.000Z",
       criadoEm: "2026-09-28T09:00:00.000Z",
@@ -397,19 +329,12 @@ describe("os outros lados do rearma (#2243, triagem do #2249)", () => {
   };
 
   it("linha legada (remarcada antes da 0536, starts_at_marked_at NULL) não rearma — igual à main", () => {
-    // Remarcada em 05/10 09:00 para 06/10 08:00, mas a coluna não registrou: a
-    // véspera nova (05/10 08:00) já tinha passado na remarcação, e sem a régua
-    // dela o #2239 não vê isso. Rearmar soltaria um "véspera" 23h antes da
-    // reunião, minutos depois da remarcação — a classe da #2223.
     const estado = vespera();
     const legada = { ...base, comeca: "2026-10-06T08:00:00.000Z" };
     expect(varredura(estado, legada, "2026-10-05T09:05:00.000Z")).toEqual([]);
   });
 
   it("lista do backfill da 0254 com o principal reduzido depois não rearma — igual à main", () => {
-    // A 0254 gravou `[principal ATUAL]` (60) em linha cujo lembrete saiu pelo
-    // principal antigo (1440): o 60 nunca saiu de verdade, e o carimbo não é
-    // dele. Sem remarcação, nada a rearmar.
     const estado = { enviados: [60] as number[] | null, enviadoEm: "2026-10-03T16:05:00.000Z" };
     const linha = { ...base, principal: 60 };
     expect(varredura(estado, linha, "2026-10-04T15:05:00.000Z")).toEqual([]);
@@ -425,9 +350,6 @@ describe("os outros lados do rearma (#2243, triagem do #2249)", () => {
   });
 
   it("mesmo horário no dia seguinte gera a véspera da data nova — o envio sai minutos DEPOIS do alvo", () => {
-    // A véspera saiu às 16:05 (o cron roda a cada 5 min); a nova (04/10 16:00)
-    // fica a 23h55 do carimbo. Uma régua de intervalo CHEIO a recusaria e a
-    // remarcação mais comum voltaria ao silêncio da #2243.
     const estado = vespera();
     const amanha = { ...base, comeca: "2026-10-05T16:00:00.000Z", remarcadoEm: "2026-10-03T18:00:00.000Z" };
     expect(varredura(estado, amanha, "2026-10-04T16:05:00.000Z")).toEqual([1440]);
@@ -443,9 +365,6 @@ describe("os outros lados do rearma (#2243, triagem do #2249)", () => {
   });
 
   it("rearmado mas já vencido na remarcação continua descartado (#2239, linhas com starts_at_marked_at)", () => {
-    // Remarcada em 04/10 18:00 para 05/10 17:00: a véspera nova (04/10 17:00)
-    // está a mais de um dia do carimbo — o rearme a libera —, mas já tinha
-    // passado quando o horário foi marcado. Quem a segura é o #2239.
     const estado = vespera();
     const longe = { ...base, comeca: "2026-10-05T17:00:00.000Z", remarcadoEm: "2026-10-04T18:00:00.000Z" };
     expect(varredura(estado, longe, "2026-10-04T18:05:00.000Z")).toEqual([]);

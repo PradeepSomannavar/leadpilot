@@ -1,47 +1,3 @@
-/**
- * AVISO NO WHATSAPP — a tela que uma instalação NOVA encontra (DoD 12, P0).
- *
- * Esta é a primeira impressão de quem acaba de subir o produto numa VPS e vai
- * ligar o recurso que avisa a equipe quando a IA trava. Ela é `[P0]` por isso:
- * o que esta tela diz (ou deixa de dizer) decide se a pessoa configura ou
- * desiste.
- *
- * ═══ O que esta spec prova ═══
- *
- * 1. **A tela é de quem administra.** Um `manager` não a alcança — ela escolhe
- *    um número conectado e manda dado de cliente para um celular.
- * 2. **Ela declara o estado EFETIVO antes do formulário.** Numa instalação sem
- *    endereço público o produto RECUSA ligar o aviso, diz por quê em português
- *    e deixa o interruptor travado. Configuração aceita que nunca entrega nada
- *    é o pior desfecho possível aqui.
- * 3. **Ela não mente sobre o que o teste faz.** O botão avisa, antes do clique,
- *    que manda mensagem de verdade e conta no limite diário do número.
- * 4. **A recusa é honesta ponta a ponta.** Com o aviso configurado e um caso
- *    aberto de verdade, o dreno do `event_log` NÃO inventa um envio: a entrega
- *    nasce recusada com o motivo, e a tela mostra a linha dizendo isso.
- * 5. **Layout e vocabulário medidos por ferramenta**, nunca a olho.
- *
- * ═══ O que esta spec NÃO prova, e onde isso é provado ═══
- *
- * **O envio de verdade.** `lib/escalacao/aviso-de-teste.ts:116` e
- * `lib/escalacao/aviso-ao-suporte.ts:425` recusam quando
- * `urlPublicaUsavel(env.NEXT_PUBLIC_APP_URL)` é falso, e
- * `scripts/gerar-env-e2e.sh` grava `NEXT_PUBLIC_APP_URL=http://localhost:$E2E_PORT`
- * — ou seja, **no CI o produto nunca envia, por construção**. Quem prova o
- * envio é `tests/e2e/aviso-de-caso-chega-no-whatsapp.spec.ts`, que está em
- * `FORA_DO_CI` com o motivo escrito e cuja prova local está em
- * `evidence/casos-vivos/aviso/`.
- *
- * Isto não é um buraco disfarçado: a recusa É o comportamento de uma instalação
- * nova, e o passo 4 a cobra de verdade em vez de pular o assunto.
- *
- * ═══ Higiene de estado compartilhado ═══
- *
- * `config_aviso_de_caso` tem `organization_id` como CHAVE PRIMÁRIA e toda a
- * suíte divide uma organização. A configuração que esta spec grava é APAGADA no
- * fim — deixá-la de pé faria `central-de-avisos-capacidades` (mesma parte) ver
- * itens que não espera. **Ordem de arquivo não é contrato.**
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -96,18 +52,6 @@ async function loginSimples(page: Page, email: string): Promise<void> {
   throw new Error(`login de ${email} falhou nas 4 tentativas — última: ${ultimo}`);
 }
 
-/**
- * O admin do cenário tem verificação em duas etapas (é como o seed o cria).
- *
- * ⚠️ **A SEGUNDA TENTATIVA RECARREGA A PÁGINA, e não é zelo.** Enquanto o
- * código está sendo conferido, os seis campos ficam `disabled` **com os dígitos
- * da tentativa anterior dentro**. Um laço que só clicasse de novo ficaria
- * batendo num campo desabilitado até o teste estourar — medido: a spec morreu
- * em `locator.click` depois de 5 minutos, com o log do servidor mostrando a
- * causa real (`canceling statement due to statement timeout` ao resolver as
- * permissões, isto é, o banco engasgado). Recarregar devolve o formulário
- * limpo e habilitado, que é o que a pessoa faria.
- */
 async function loginComTotp(page: Page, email: string, secret: string): Promise<void> {
   await preencheLogin(page, email);
   await page.waitForURL(/\/login\/mfa/, { timeout: ESPERA });
@@ -158,11 +102,6 @@ test.describe("aviso de caso no WhatsApp", () => {
     // ─── 1. a tela é de quem administra ───────────────────────────────────
     await loginSimples(page, creds.users.manager!.email);
     await page.goto("/app/ai/cases/avisos");
-    // ⚠️ `toHaveURL` e NÃO `waitForURL(/\/403|\/app\//)`. O endereço da tela já
-    // contém `/app/`, então aquele padrão casa com a URL de PARTIDA e a espera
-    // volta antes do redirecionamento — a asserção seguinte então mede a página
-    // errada e acusa o produto de deixar entrar quem ele barrou. Medido: a
-    // primeira versão desta spec reprovou exatamente assim, com o gate correto.
     await expect(
       page,
       "um manager não pode abrir a tela que escolhe o número e manda dado de cliente",
@@ -179,12 +118,6 @@ test.describe("aviso de caso no WhatsApp", () => {
     });
     await captura(page, "20-tela-do-aviso");
 
-    // ─── 3. o estado EFETIVO vem ANTES do formulário ──────────────────────
-    //
-    // `sem_endereco_publico` é o único alerta que esta spec cobra porque é o
-    // único que depende SÓ do ambiente (`NEXT_PUBLIC_APP_URL`), e não do que
-    // as specs vizinhas fizeram com canais e agentes desta organização. Cobrar
-    // a lista inteira seria cobrar a ordem de execução da suíte.
     const alerta = page.getByTestId("alerta-sem_endereco_publico");
     await expect(
       alerta,
@@ -252,9 +185,6 @@ test.describe("aviso de caso no WhatsApp", () => {
     await expect(respostaWhatsApp).toHaveAttribute("aria-checked", "true");
     await captura(page, "35-resposta-pelo-whatsapp-habilitada");
 
-    // ─── 8. o teste RECUSA, e diz o motivo em português ───────────────────
-    //
-    // Nada de "não deu certo": a frase nomeia o que falta e quem resolve.
     await page.getByRole("button", { name: /Enviar aviso de teste/ }).click();
     await expect(
       page.getByText(/endereço público do sistema ainda não foi configurado/i).first(),
@@ -318,42 +248,12 @@ test.describe("aviso de caso no WhatsApp", () => {
     ])
       expect(texto, `jargão "${proibido}" visível na tela`).not.toContain(proibido);
 
-    // ─── 11. A RECUSA É HONESTA PONTA A PONTA ─────────────────────────────
-    //
-    // Com o aviso ligado no banco (o interruptor está travado na tela, e é POR
-    // ISSO que aqui a chave é virada por fora: o que se prova neste passo é o
-    // MOTOR, não o formulário), um caso aberto de verdade dispara o evento e o
-    // dreno o consome. O produto não pode "dar certo" com um link que não abre.
     const ligou = await admin
       .from("config_aviso_de_caso")
       .update({ ligado: true })
       .eq("organization_id", creds.org_id);
     expect(ligou.error?.message ?? null, "não consegui ligar o aviso no banco").toBeNull();
 
-    /**
-     * O canal precisa estar NO AR para que a recusa medida seja a que esta
-     * spec é sobre.
-     *
-     * A ordem das guardas em `lib/escalacao/aviso-ao-suporte.ts` é canal (8) →
-     * endereço público (9). Com a sessão do cenário em `STARTING`, o motor para
-     * antes e devolve `canal_desconectado` com `retry` — o que também é honesto,
-     * mas responde outra pergunta. Medido: sem esta linha a entrega nasce
-     * `pendente/canal_desconectado` e a spec acusaria o endereço de não ter sido
-     * cobrado, quando o produto nunca chegou lá.
-     */
-    /**
-     * ⚠️ O canal que precisa estar no ar é O QUE A CONFIGURAÇÃO APONTA, e não
-     * "o primeiro da organização".
-     *
-     * Medido no CI (run 35351866228): a suíte da parte 2 roda dezenas de specs
-     * na MESMA organização, e mais de uma conexão existe quando esta spec
-     * chega. O `.limit(1)` pegava uma sessão qualquer, a configuração apontava
-     * para outra, e o motor parava na guarda de canal — a entrega nascia
-     * `pendente/canal_desconectado` e a spec acusava o endereço público de não
-     * ter sido cobrado, quando o produto nunca chegou lá. Localmente, com uma
-     * conexão só, as duas eram a mesma e o teste passava: o defeito só aparece
-     * onde há vizinhos.
-     */
     const { data: configuracao } = await admin
       .from("config_aviso_de_caso")
       .select("channel_session_id")

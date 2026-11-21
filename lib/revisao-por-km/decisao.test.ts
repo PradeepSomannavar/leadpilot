@@ -4,12 +4,6 @@ import { armarProximaRevisao, mexeuNaQuilometragem } from "@/lib/revisao-por-km/
 import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
 import { configuracaoDeRevisaoPorKm, somarDias } from "@/lib/revisao-por-km/conta";
 
-/**
- * A ARMAÇÃO do aviso (#4376): a projeção vira ESCRITA no campo de data do
- * negócio, pelo caminho que já existe — e a data gravada é alcançável pelo
- * gatilho `lead.date_field_due`, no dia em que faltarem N dias.
- */
-
 const CAMPOS_DO_FUNIL = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
   { key: "km_atual", label: "Km atual", type: "number" },

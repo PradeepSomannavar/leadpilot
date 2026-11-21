@@ -1,34 +1,3 @@
-/**
- * O MODO DE CONHECIMENTO ESCOLHIDO NA TELA É O QUE O RUNTIME LÊ (#4358).
- *
- * ─── O defeito medido ──────────────────────────────────────────────────────
- *
- * `knowledge_mode` existe desde a 1.104.0 (`lib/ai/guardrails-schema.ts:188`) e
- * o motor sabe usá-lo (`lib/agent-engine/agent/modo-de-conhecimento.ts`), mas a
- * tela do agente não tinha seletor nenhum: a única forma de sair de `busca` era
- * editar o JSON da configuração. E o texto da seção prometia mais do que o modo
- * `busca` faz — "Ele procura ali antes de responder, em vez de improvisar" —
- * quando naquele modo quem decide chamar `search_knowledge` é o MODELO, a cada
- * mensagem (`lib/agent-engine/agent/inbound-turn.ts`, sem `toolChoice`). Quem
- * leu o texto acreditou que a busca era garantida; ela não é.
- *
- * ─── O que cada caso cobra ─────────────────────────────────────────────────
- *
- *  1. o modo que está no banco aparece SELECIONADO na tela (leitura do atual,
- *     não só o default do produto);
- *  2. trocar o seletor grava `ai_agents.config.knowledge_mode` pela MESMA rota
- *     das outras guardas (PATCH do agente), com o valor escolhido;
- *  3. o corpo desse PATCH passa pelo schema da borda e o LEITOR DO RUNTIME
- *     devolve `leitura_direta` — a prova de que a tela e o motor falam o mesmo
- *     vocabulário, e não de que a tela desenha um `<select>` bonito;
- *  4. quando o PATCH falha, a tela VOLTA ao valor gravado e avisa — nunca fica
- *     dizendo um modo que o banco não tem;
- *  5. o texto da seção diz que quem decide consultar é o modelo (modo `busca`)
- *     e o que a leitura direta faz de fato; a promessa antiga não volta;
- *  6. controle positivo: material marcado continua indo pelo formulário, sem
- *     PATCH nenhum, e agente NOVO (sem id) não mostra seletor porque não há
- *     config para gravar ainda.
- */
 import { useState } from "react";
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -61,10 +30,6 @@ const POLITICA: MaterialDoAcervo = {
   last_index_status: "ready",
 };
 
-/**
- * Bancada no molde do `AgentForm`: materiais controlados (é a versão que
- * salva) e o modo vindo de `agent.config`, que é quem grava por PATCH.
- */
 function Bancada({
   modoInicial = "busca",
   novo = false,

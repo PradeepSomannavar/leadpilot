@@ -1,20 +1,3 @@
-/**
- * O EDITOR DE SEQUÊNCIA E AS AUTOMAÇÕES NO IDIOMA DE QUEM USA.
- *
- * Três classes de português em todo idioma, medidas no espanhol:
- *
- * - **Texto escrito cru, fora de `t()`:** o placeholder e o botão da regra de resposta, o rótulo acessível da
- *   comparação, o placeholder da etapa e o rótulo dos segmentos do gatilho; nas ações das automações, os exemplos dos
- *   campos, o « — desconectado » da lista de números e o rótulo do segredo.
- * - **Rótulo que a tela passa por `t(rotulo)` mas que não era chave:** sem chave, `t()` devolve o português — o modo
- *   « Texto fixo » da mensagem, os tipos de resposta da pergunta, os nomes de blocos na paleta.
- * - **Valor que É chave mas era desenhado sem `t()`:** os botões de variável da mensagem ({v.label}).
- *
- * E o cartão do e-mail no designer de automação, que não tinha caso no resumo da ação e dizia « send_email » em todo
- * idioma, o português também.
- *
- * Em português, a tela sai como antes (salvo o cartão do e-mail).
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -76,25 +59,6 @@ describe("os rótulos que a tela passava por t() sem serem chave", () => {
   });
 });
 
-/**
- * ─── O DELTA (#3687) — declarado, não escondido ────────────────────────────
- *
- * Até o #3687, `ActionConfigForm` desenhava três botões inline na mensagem da
- * ação: `Nome`, `Telefone` e `Título do lead` — uma lista local, uma por tela.
- * O PR trocou isso DE PROPÓSITO pelo seletor compartilhado: um botão
- * « Inserir variável » que abre a lista do catálogo (`SeletorDeVariavel`),
- * porque a lista local era justamente o defeito que a issue #3687 mediu (a
- * mesma variável existia numa tela e faltava na outra).
- *
- * O TRABALHO É O MESMO, A FORMA MUDOU: escolher a variável e inserir o token no
- * texto. O que este bloco passa a cobrar é o seletor — a lista abre, o item do
- * catálogo está lá com o token e com o rótulo no idioma de quem usa, e clicar
- * insere o token no corpo. As três variáveis antigas continuam alcançáveis:
- * `{{nome}}` e `{{telefone}}` são itens do catálogo e `{{lead.title}}` é item
- * extra da automação. O curinga `{{lead.*}}` NÃO é item de inserir: a marcação
- * não casa com `*` e o token iria literal para o cliente — ele aparece como dica
- * de como escrever o caminho.
- */
 const ABRIR_SELETOR = { es: "Insertar variable", pt: "Insert variable" } as const;
 
 /** O item da lista: o nome acessível concatena o token e o rótulo do catálogo. */
@@ -170,19 +134,6 @@ describe("as ações de uma automação", () => {
   });
 });
 
-/**
- * ─── A BUSCA DO SELETOR IGNORA ACENTO (#4481) ──────────────────────────────
- *
- * O filtro do seletor comparava `.toLowerCase()` com `.toLowerCase()`: dobra a
- * caixa, não o acento. `lower('Á')` continua `'á'`, que não é `'a'` — então só
- * casava com acento e grafia idênticos, nos dois sentidos. Em português isso é
- * o caso comum: a chave nasce sem acento (`saudacao`) e o rótulo nasce com ele
- * (« como está no cadastro »), e o atendente digita das duas formas.
- *
- * A regra é a mesma do resto do repo (`termoSemAcento`), e o teste cobra as
- * duas direções no MESMO caso: sem acento achando o acentuado e com acento
- * achando o sem acento.
- */
 describe("a busca do seletor de variável", () => {
   it("digitar sem acento acha o item acentuado, e digitar com acento acha o item sem acento", async () => {
     const user = userEvent.setup();

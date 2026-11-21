@@ -1,25 +1,3 @@
-/**
- * A PREVISÃO DO FUNIL NÃO PODE MAIS CORTAR CALADO (#4322).
- *
- * `carregarPrevisao` lia os negócios abertos do funil SEM `.range()` e os scores
- * da organização INTEIRA sem filtro de funil e sem `.order()`. O PostgREST corta
- * toda resposta em `max_rows` (`supabase/config.toml: max_rows = 1000`) sem
- * devolver erro: acima de mil negócios abertos a previsão somava um pedaço
- * arbitrário e a tela a apresentava como a carteira inteira — o mesmo defeito do
- * quadro do funil (#4321, consertado no #4331 com `lerPaginado`).
- *
- * As réguas deste arquivo:
- *
- *  (a) a leitura dos negócios é paginada, filtra a organização e ordena por
- *      `id` (ordem estável entre as páginas, imune a card arrastado);
- *  (b) 1.200 negócios abertos voltam TODOS na soma, e o corpo não ganha campo;
- *  (c) com a fonte `ia_quando_houver`, a leitura dos scores é do FUNIL (embed
- *      `crm_leads!inner`), da organização, ordenada por `lead_id` e paginada —
- *      mais de mil scores do funil entram todos, e os de OUTRO funil não gastam
- *      páginas nem acusam corte falso;
- *  (d) quando o fim não pode ser provado, a resposta AVISA (`truncado` no corpo
- *      e `X-Previsao-Truncada`) em vez de fingir que veio tudo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -42,12 +20,6 @@ interface Chamada {
   args: unknown[];
 }
 
-/**
- * Dublê do PostgREST onde o defeito mora: `maxRows` corta CADA resposta sem
- * erro; `.range()` pagina; `select(..., { count: "exact" })` devolve o total JÁ
- * filtrado (antes do corte); `.order()` ordena de verdade; e `.eq("a.b", x)`
- * filtra pelo embed `a` da linha, como o `!inner`. Toda chamada fica registrada.
- */
 function banco(linhasPorTabela: Record<string, Linha[]>, maxRows = 1000) {
   const consultas: Array<{ tabela: string; chamadas: Chamada[] }> = [];
 

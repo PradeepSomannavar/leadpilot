@@ -1,9 +1,3 @@
-// RENOMEAR A ETAPA NO CABEÇALHO DO QUADRO (extraído do #1738).
-//
-// O corte de papel é da ROTA (`requireRole("manager")`); a tela só não oferece
-// o campo a quem a rota recusaria. O que este arquivo guarda é o contrato do
-// campo: salva ao confirmar, com o texto aparado, e nunca salva o que não mudou
-// nem o que foi cancelado com Escape.
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

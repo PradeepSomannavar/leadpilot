@@ -7,16 +7,6 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { GOV_ORG, seedGov, sql, lastLine } from "./gov-helpers";
 
-/**
- * Ação `start_message_flow` contra Postgres real: o primeiro enroll cria a
- * inscrição viva; o segundo esbarra em `idx_followup_enrollments_one_live`
- * (23505) e a ação falha de forma explícita.
- *
- * Mesmo double de admin client dos harnesses irmãos (sem PostgREST no
- * Postgres efêmero). Unique violation precisa virar `error.code = "23505"`
- * — é o que `enrollFollowupFlow` traduz em `conflict`.
- */
-
 function sqlString(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }

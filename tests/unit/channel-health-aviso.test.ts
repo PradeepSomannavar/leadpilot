@@ -2,24 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-/**
- * A conexão caiu — e alguém precisa SABER.
- *
- * ─── O defeito, medido em produção ──────────────────────────────────────────
- *
- * A sessão saiu de `WORKING` às 13:19. O webhook chegou, a coluna foi
- * atualizada, e ninguém foi avisado. O dono descobriu horas depois, ao estranhar
- * que nenhum cliente escrevia e ir olhar por conta própria. Não havia bug: havia
- * um estado correto guardado onde ninguém passa.
- *
- * ─── O que estes casos prendem ──────────────────────────────────────────────
- *
- * Que o aviso saia; que saia UMA vez por episódio (uma Central que repete é uma
- * Central que ninguém lê); que FECHE quando a conexão volta (aviso que não fecha
- * ensina que a Central mostra coisa velha); e que fechar o de uma conexão não
- * apague o de outra que segue caída — o erro mais fácil de cometer aqui, porque
- * filtrar por organização parece certo até haver dois números ligados.
- */
 import {
   DETALHE_CREDENCIAL_RECUSADA,
   STATUS_QUE_AVISAM,
@@ -60,9 +42,6 @@ describe("quando avisar", () => {
   });
 
   it("STOPPED entra na lista — parada e quebrada se sentem igual", () => {
-    // A constante original do watchdog só previa SCAN_QR_CODE e FAILED. Para
-    // quem atende, uma sessão parada é indistinguível de uma quebrada: em ambas
-    // ninguém recebe mensagem, que é a única coisa que ele sente.
     expect([...STATUS_QUE_AVISAM]).toContain("STOPPED");
   });
 
@@ -77,12 +56,6 @@ describe("quando avisar", () => {
   });
 
   it("credencial RECUSADA é crítica, e diz que o QR não resolve", () => {
-    // O irmão do caso acima, e o que ele custou: os dois entram por
-    // `reachable: false`, mas pedem ações opostas. Numa VPS real a chave do
-    // WAHA foi trocada por uma segunda cópia do repo; tudo parou; e por TRÊS
-    // DIAS a Central mostrou só o `warn` de "não foi possível verificar" — a
-    // frase de uma oscilação passageira. Quem lê "conexão caída" corre atrás do
-    // QR, e o QR não conserta chave errada.
     const a = avisoDaConexao(
       { reachable: false, status: null, detail: DETALHE_CREDENCIAL_RECUSADA },
       "Sales",
@@ -91,9 +64,6 @@ describe("quando avisar", () => {
     expect(a?.episodio).toBe("CREDENCIAL_RECUSADA");
     expect(a?.title).toContain("Sales");
     expect(a?.body).toMatch(/Scanning the QR won't fix it:/i);
-    // Episódio PRÓPRIO: se dividisse "UNREACHABLE" com o caso acima, a troca de
-    // um pelo outro não abriria aviso nenhum — o dedup por episódio veria o
-    // mesmo valor e ficaria calado justamente na piora.
     const oscilacao = avisoDaConexao(
       { reachable: false, status: null, detail: "ECONNREFUSED" },
       "Sales",
@@ -106,8 +76,6 @@ describe("quando avisar", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-
 interface Op {
   tabela: string;
   op: string;
@@ -116,11 +84,6 @@ interface Op {
 }
 const ops: Op[] = [];
 let escalado: string | null = null;
-/**
- * Avisos ABERTOS que o dublê enxerga para esta sessão — é este `select` que
- * decide se há o que fechar quando a conexão é removida (#1023). Vazio é o canal
- * virgem, que é o caso mais comum de exclusão e o que exige ZERO escrita.
- */
 let abertos: string[] = [];
 
 function chain(tabela: string, op: string, payload?: unknown): Record<string, unknown> {
@@ -228,13 +191,6 @@ describe("avisar uma vez, e fechar quando volta", () => {
 
 describe("os elos que somem sem barulho", () => {
   it("o webhook de status AVISA de verdade — não é o texto, é o efeito", async () => {
-    // Este é o defeito original, exatamente: `handleSessionStatus` atualizava
-    // `channel_sessions.status` e terminava.
-    //
-    // A primeira versão deste caso lia o FONTE procurando a chamada — e passou
-    // verde com o sabote `if (false) await sincronizarSaudeDaConexao(...)`.
-    // Regex sobre texto não prova alcançabilidade; só executar prova. Aqui o
-    // evento entra pelo roteador real e o que se afirma é o aviso GRAVADO.
     const { dispatchWahaEvent } = await import("@/lib/waha/ingest");
     ops.length = 0;
     escalado = null;
@@ -255,9 +211,6 @@ describe("os elos que somem sem barulho", () => {
     // Só o webhook não basta: quando o transporte morre, ele para de mandar
     // evento, e "nenhum evento" fica idêntico a "tudo bem".
     const cron = readFileSync("app/api/v1/cron/channel-health/route.ts", "utf8");
-    // A CHAMADA, não a menção: a primeira versão deste caso aceitava o arquivo
-    // que só testava `if (!adapter.checkHealth)` e nunca perguntava nada —
-    // sobreviveu ao sabote de trocar a pergunta por um literal.
     expect(cron).toMatch(
       /await adapter\.checkHealth\(\{[\s\S]{0,120}?\bsessionRef\b[\s\S]{0,40}?\}\)/,
     );
@@ -279,24 +232,6 @@ describe("os elos que somem sem barulho", () => {
   });
 
   it("a tela não monta o select de canais à mão", () => {
-    // Duas listas divergem com o tempo, e uma faixa que não aparece para um
-    // estado que a Central considera grave ensina que a tela está tranquila
-    // quando não está. Quem impede a divergência é a tela PERGUNTAR ao seam.
-    //
-    // Que ela pergunta, e que entrega o retorno à faixa, quem prova é
-    // `tests/unit/faixa-de-conexao-caida-vem-do-seam.test.tsx`, EXECUTANDO o
-    // layout. Aqui ficou só a metade que não tem como ser executada: a AUSÊNCIA
-    // de uma segunda consulta. Até 2026-09-14 este caso também afirmava
-    // `toMatch(/await listarConexoesCaidas\(/)` sobre o texto-fonte — e uma
-    // asserção de texto não vigia comportamento, ela cimenta uma
-    // implementação: ficou vermelha quando a chamada entrou num `Promise.all`
-    // (PR #762), com o mesmo seam, o mesmo retorno e a mesma faixa; e ficaria
-    // verde com a chamada dentro de um `if (false)`.
-    //
-    // A negativa continua aqui porque é sobre o que NÃO existe no arquivo:
-    // nenhuma execução prova ausência, e foi uma consulta montada à mão que
-    // deixou três seletores oferecendo canal arquivado (invariante
-    // `canais-selecionaveis`).
     const layout = readFileSync("app/app/layout.tsx", "utf8");
     expect(layout, "tela montando o select de canais à mão").not.toMatch(
       /from\(\s*["'`]channel_sessions/,
@@ -311,17 +246,6 @@ describe("os elos que somem sem barulho", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// A conexão REMOVIDA — o episódio não fica sem emissor (#1023)
-// ---------------------------------------------------------------------------
-
-/**
- * O único caminho que fechava um episódio era a própria sessão voltar
- * (`sincronizarSaudeDaConexao` pelo `session.status`). Arquivar/excluir tira
- * esse emissor para sempre: a sessão sai do WAHA, o webhook passa a recusar
- * evento do canal arquivado, e o crítico fica aberto sobre uma linha que a tela
- * já não carrega. A remoção é do usuário — o aviso tem de sair junto.
- */
 describe("a conexão removida fecha o próprio episódio (#1023)", () => {
   it("⭐ aviso aberto → resolvido, e o episódio da linha de saúde volta a null", async () => {
     abertos = ["i1"];
@@ -357,9 +281,6 @@ describe("a conexão removida fecha o próprio episódio (#1023)", () => {
   });
 
   it("NÃO cria linha de saúde — no delete ela já caiu junto com a sessão", async () => {
-    // `channel_session_health.channel_session_id` é `on delete cascade`: um
-    // upsert aqui morreria com violação de FK e derrubaria uma exclusão que o
-    // operador já pediu e que já aconteceu.
     abertos = ["i1"];
     escalado = "FAILED";
 

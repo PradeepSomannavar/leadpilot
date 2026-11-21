@@ -16,11 +16,6 @@ const USER = "44444444-0000-4000-8000-000000000004";
 const PUB_VERSION = "55555555-0000-4000-8000-000000000005";
 const NEW_VERSION = "66666666-0000-4000-8000-000000000006";
 
-/**
- * Stub encadeável mínimo do PostgREST: cada `from(tabela)` consome a próxima
- * resposta programada daquela tabela (FIFO) — o teste declara o cenário como
- * dados, o código real percorre a cadeia .select().eq()...
- */
 function stubAdmin(script: Record<string, unknown[]>): SupabaseClient {
   const queues = new Map(Object.entries(script).map(([k, v]) => [k, [...v]]));
   const from = (table: string) => {

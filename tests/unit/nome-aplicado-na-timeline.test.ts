@@ -3,16 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as NomeInformado from "@/lib/contacts/nome-informado";
 import type * as TelefoneAplicado from "@/lib/contacts/telefone-aplicado";
 
-/**
- * O NOME QUE ENTROU SOZINHO DEIXA LINHA NA TIMELINE (#3784), como o telefone (#2593).
- *
- * A auditoria `contact.field_auto_applied` só aparece em `/app/audit`, restrita
- * a gerentes e fora da ficha; quem atende lê a timeline do contato.
- *
- * SABOTAGEM: tirar a chamada de `registrarNomeAplicadoNaTimeline` do ramo
- * `nome.aplicado` em `lib/mcp/tools/contacts.ts` — o primeiro caso cai.
- */
-
 const { audit, registrarNomeInformado, origemConfiavelDoNome, emitLeadActivity, registrarNomeAplicadoNaTimeline } =
   vi.hoisted(() => ({
     audit: vi.fn(async (_entrada: unknown) => undefined),

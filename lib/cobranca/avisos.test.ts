@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { diaEMes, textoDoAviso } from "./avisos";
 
-/**
- * As frases da régua (spec §7d). A data sai no FUSO da empresa: formatada em
- * UTC, "venceu em 05/10" viraria 06/10 para quem venceu às 23 h em São Paulo.
- */
 const MEIA_NOITE_E_MEIA_UTC = new Date("2026-10-06T02:30:00Z");
 const SP = "America/Sao_Paulo";
 

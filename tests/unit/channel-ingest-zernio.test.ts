@@ -1,35 +1,8 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Ingestão: webhook → contato, conversa, mensagem.
- *
- * O que este módulo existe para gravar é `provider_conversation_id`. Uma
- * ingestão que salva a mensagem e esquece a thread deixa o inbox mostrando a
- * conversa e o operador SEM CONSEGUIR RESPONDER — porque o endereço deste canal
- * não se deriva do contato, e é só aqui que ele chega.
- *
- * Metade dos casos prova o que a ingestão RECUSA. Um webhook que aceita o que
- * não devia escreve lixo no banco de quem instalou, e ninguém descobre até a
- * conversa errada aparecer no inbox.
- */
-
 const ops: { tabela: string; op: string; payload?: unknown }[] = [];
 
-/**
- * O estado da linha que o dublê representa, para que os filtros MORDAM.
- *
- * A primeira versão deste fake tratava `.eq()`/`.neq()` como no-op e só
- * registrava a chamada. Isso deixou passar um defeito real: o update da thread
- * tinha um `.neq("provider_conversation_id", …)` que, numa conversa nova (coluna
- * NULL), nunca casa — porque em SQL `NULL <> 'valor'` é NULL, não TRUE. O teste
- * afirmava que o update foi CHAMADO com o payload certo, e não que ele tivesse
- * alcançado alguma linha. Em produção o webhook respondia "ingested" e a coluna
- * ficava nula.
- *
- * Agora o dublê aplica os filtros contra este estado e registra o que a linha
- * FICOU. Um teste só vale o que o dublê se recusa a fingir.
- */
 let linhaConversa: Record<string, unknown> = { provider_conversation_id: null };
 let rpcResposta: Record<string, unknown> = {
   fn_upsert_wa_contact: "contact-1",
@@ -54,9 +27,6 @@ function chain(tabela: string, op: string, payload?: unknown): Record<string, un
     {
       get(_t, prop) {
         if (prop === "maybeSingle" || prop === "single") {
-          // A busca pela THREAD é um `select` em conversations; o insert de
-          // mensagem também termina em maybeSingle. Separar por tabela+op é o
-          // que impede o dublê de responder a pergunta errada.
           if (tabela === "conversations" && op === "select") {
             return async () =>
               payload === "last_inbound_at"
@@ -76,17 +46,10 @@ function chain(tabela: string, op: string, payload?: unknown): Record<string, un
             insertErro ? { data: null, error: insertErro } : { data: { id: "msg-1" }, error: null };
         }
         if (prop === "then") {
-          // O efeito acontece AQUI, no await — depois de TODOS os filtros da
-          // cadeia terem sido aplicados. Fazê-lo a cada elo (como a primeira
-          // versão fazia) grava antes de o `.neq()` sequer ser avaliado, e o
-          // dublê volta a mentir exatamente sobre o que precisa vigiar.
           return (ok: (v: unknown) => unknown) => {
             if (tabela === "conversations" && op === "update" && casa && payload) {
               Object.assign(linhaConversa, payload as Record<string, unknown>);
             }
-            // Devolve as linhas AFETADAS, não `null` fixo: quem chama lê o
-            // tamanho para saber se a gravação valeu, e um dublê que sempre diz
-            // "nenhuma" faz um caminho correto parecer quebrado.
             return ok({ data: casa ? [{ id: "row-1" }] : [], error: null });
           };
         }
@@ -210,9 +173,6 @@ describe("o que a ingestão GRAVA", () => {
   });
 
   it("atualiza a thread quando o provider abre uma NOVA para o mesmo contato", async () => {
-    // Aconteceu de verdade no canal por QR: reconectar abriu threads novas e
-    // partiu o histórico de 12 contatos. Guardar a mais recente é o que mantém
-    // a resposta indo para onde a pessoa escreveu.
     linhaConversa = { provider_conversation_id: "thread-antiga" };
     await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
     expect(linhaConversa.provider_conversation_id).toBe("6a76a2dc4b8fe115e5f6c300");
@@ -262,9 +222,6 @@ describe("o que a ingestão GRAVA", () => {
   });
 
   it("grava o TELEFONE mesmo quando a âncora é o id opaco", async () => {
-    // O payload traz os dois. Descartar o telefone deixou o contato sem número:
-    // o envio parou em `missing_phone_number` e a tela não tinha o que mostrar
-    // ao atendente.
     await ingestZernioInbound(admin, {
       ...ENTRADA,
       payload: evento({ sender: { phoneNumber: "+595991733685", businessScopedUserId: "PY.853", name: "M" } }),
@@ -285,11 +242,6 @@ describe("o que a ingestão GRAVA", () => {
 });
 
 describe("o pino do WhatsApp — as coordenadas vêm no próprio webhook", () => {
-  // Medido em 24/09/2026: o evento chegava com `text: "📍 Location"` e nada mais,
-  // e a ingestão buscava as coordenadas na API DENTRO da requisição do webhook.
-  // Medido de novo em 27/10/2026 no log de entregas do provedor (30 dias): os 50
-  // pinos chegaram com `metadata.location`, e 29 das 129 entregas de pino tinham
-  // vencido o limite de 5 s. A API saiu do caminho da requisição.
   const pinoDoWebhook = (location: Record<string, unknown>, texto = "📍 Location", id = "wamid.PINO") => ({
     ...evento({ text: texto, platformMessageId: id }),
     metadata: { location },
@@ -402,10 +354,6 @@ describe("o que a ingestão RECUSA", () => {
 
 describe("a THREAD é a prova de identidade", () => {
   it("conversa já associada à thread REUSA o contato — não cria um segundo", async () => {
-    // O defeito que apareceu em produção: a entrada traz o BSUID (âncora
-    // preferida) e a saída só traz o telefone do participante. Resolver pela
-    // âncora criava DOIS contatos e DUAS conversas para a mesma pessoa, ambas
-    // apontando para a mesma thread do provider.
     conversaExistente = { id: "conv-existente", contact_id: "contato-existente" };
     const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
 
@@ -766,9 +714,6 @@ describe("a entrada do seam — o que a rota chama", () => {
 
 describe("o carimbo da conversa — o elo que faltava", () => {
   it("marca a conversa com a mensagem que chegou", async () => {
-    // Faltava. Medido em produção: conversa com cinco mensagens do cliente e
-    // `last_inbound_at` NULL. Os outros dois canais fazem esta chamada; este
-    // ingest a omitia.
     ops.length = 0;
     await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
     const carimbo = ops.find((o) => o.op === "fn_mark_conversation_message");

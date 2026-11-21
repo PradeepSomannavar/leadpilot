@@ -1,26 +1,3 @@
-/**
- * #3810 — ENCERRAR SEM AVISAR O CLIENTE, CONTRA POSTGRES DE VERDADE.
- *
- * O unitário (`tests/unit/caso-encerrado-sem-aviso.test.ts`) prova a ROTA: que
- * ela não chama `enqueueJob`/handoff/aviso e que manda a nota certa. O que só o
- * banco de verdade responde é o resto, e é onde o defeito mora:
- *
- *   1. `agent_cases.status` vira `cancelled` — e não `resolved`, que fingiria
- *      que alguém concluiu algo.
- *   2. A NOTA existe em `agent_case_events`, com `actor_kind='human'` e o
- *      `actor_user_id` de quem decidiu. `'user'` (o vocabulário do issue) NÃO
- *      passa no CHECK de `actor_kind` — aqui isso é medido no banco, não
- *      deduzido do texto da migration.
- *   3. **ZERO job**: nada em `job_queue` para a conversa. É o ponto do issue —
- *      um `case_reply_turn` enfileirado faria a IA falar com o cliente que a
- *      pessoa decidiu não avisar.
- *   4. Os avisos do sino do caso (`agent_inbox_items.ref_id`) saem de `open` — e
- *      os de OUTRO caso não são tocados (controle positivo do instrumento).
- *
- * A função chamada é a MESMA que a rota usa (`encerrarChamadoPelaPessoa`), sobre
- * um `pg.Pool` apontado ao container efêmero — não uma cópia do SQL escrita aqui,
- * que mediria o teste contra ele mesmo.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -31,12 +8,6 @@ import { GOV_AGENT_A, GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
 /** Fixtures PRÓPRIAS: este arquivo mexe em `agent_inbox_items` e em `job_queue`. */
 const SEM_AVISO_CONTATO = "cccccccc-3333-4000-8000-0000000000b1";
 const SEM_AVISO_CONVERSA = "cccccccc-4444-4000-8000-0000000000b1";
-/**
- * O caso VIZINHO mora em outra conversa DE OUTRO CONTATO: `abrirChamadoLimpo`
- * apaga os casos da conversa principal (o vizinho não pode morar nela) e
- * `conversations_unique_per_contact_session` (baseline.sql:2203) impede uma
- * segunda conversa do mesmo contato no mesmo canal.
- */
 const SEM_AVISO_CONTATO_VIZINHO = "cccccccc-3333-4000-8000-0000000000b2";
 const SEM_AVISO_CONVERSA_VIZINHA = "cccccccc-4444-4000-8000-0000000000b2";
 const SEM_AVISO_CASO_VIZINHO = "cccccccc-7777-4000-8000-0000000000b1";

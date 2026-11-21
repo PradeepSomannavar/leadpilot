@@ -1,28 +1,4 @@
 import { apiClient } from "@/lib/api/client";
-/**
- * ERRO DE LEITURA NÃO É LISTA VAZIA.
- *
- * ═══ O defeito, medido em produção (2026-09-16) ═════════════════════════════
- *
- * A tela de Tipos de agendamento mostrava "Nenhum tipo de agendamento ainda"
- * enquanto o banco tinha QUATRO tipos ativos — e, ao tentar criar um deles, a
- * API respondia "Já existe um tipo com o nome Retirada de pedido". As duas
- * telas discordavam e nenhuma parecia quebrada.
- *
- * A causa: a página de servidor fazia `const [{ data: tipos }] = await
- * Promise.all([...])` e DESCARTAVA o `error`. A consulta pedia
- * `reminder_extra_offsets_minutes`, coluna que aquela instalação não tinha
- * (migration 0254 nunca aplicada), o PostgREST recusava a consulta inteira,
- * `data` vinha `null` — e `null` era desenhado como "não existe nada".
- *
- * ═══ Por que testar o COMPONENTE, e não a página ════════════════════════════
- *
- * O `page.tsx` é Server Component com `requireAuth`/Supabase: testá-lo aqui
- * exigiria simular a sessão inteira e mediria o mock. O que precisa estar
- * travado é a REGRA DE DESENHO — três estados distintos —, e ela vive no
- * cliente. A ponte (a página passar `erroDeLeitura`) é cobrada no último caso
- * deste arquivo, por leitura do fonte, porque é uma linha que some sem doer.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -52,9 +28,6 @@ const TIPO: TipoRow = {
   reminder_enabled: false,
   reminder_minutes_before: 60,
   reminder_extra_offsets_minutes: [],
-  // Campos que a v1.41.0 acrescentou a `TipoRow`. A fixture os declara porque o
-  // tipo é do OFICIAL: teste privado que constrói literal de tipo oficial
-  // envelhece a cada release que soma campo — é colisão por TIPO, não por linha.
   reminder_body: null,
   reminder_bodies: null,
   default_price_cents: null,
@@ -149,11 +122,6 @@ describe("canal dos lembretes pela tela", () => {
   });
 });
 
-/**
- * O MODELO APROVADO PARA FORA DA JANELA DE 24 H (migration 9092). Mesmo desenho
- * do canal acima: a escolha chega ao PATCH, "nenhum" volta a `null`, e falha de
- * leitura trava o seletor sem apagar o que estava guardado.
- */
 describe("modelo do lembrete fora da janela, pela tela", () => {
   const MODELOS = [{ id: "modelo-a", nome: "lembrete_da_consulta (pt_BR) · Clínica" }];
 

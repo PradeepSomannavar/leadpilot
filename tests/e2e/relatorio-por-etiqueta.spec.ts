@@ -1,29 +1,3 @@
-/**
- * RELATÓRIO POR ETIQUETA — a aba nova de Relatórios (#1891, PR #2285), PELA TELA.
- *
- * O PR trouxe teste de unidade da tabela e do `?tag=` do Inbox, cada um com o
- * vizinho mockado. Nenhum deles prova o que o gestor vive: abrir a aba, ler o
- * número da etiqueta e clicar nela até as conversas. É o que este spec faz.
- *
- * ─── O caso que o link antigo escondia ─────────────────────────────────────
- * A linha conta TODA conversa da etiqueta no período — aberta, com dono ou
- * resolvida. O Inbox abre por padrão na Fila, que esconde as duas últimas; por
- * isso o link leva `filter=all`. A semente tem uma de cada, e a prova exige as
- * três na lista. O CONTROLE (link sem `filter=all`) mostra que a resolvida e a
- * com dono somem na Fila: sem ele, este spec passaria também num produto que
- * nunca precisou do `filter=all`.
- *
- * ─── Semente pelo caminho de produção ──────────────────────────────────────
- * Contato e conversa nascem por `POST /conversations/open-with-contact` (o
- * mesmo do cartão de contato do Inbox), o dono por `POST /claim`, e etiqueta e
- * encerramento por `PATCH /conversations/:id` — tudo na sessão do gestor
- * logado. A sessão de canal é a do seed de passo (`seed-e2e-followup-agent`),
- * que roda em toda parte `!= 4`. Só a LIMPEZA usa service role.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/relatorio-por-etiqueta.spec.ts
- */
 import { randomInt } from "node:crypto";
 
 import { test, type Page } from "./helpers/test";
@@ -147,9 +121,6 @@ test.describe("Relatórios › Por etiqueta, pela tela (#1891)", () => {
     await expect(itemDaLista(page, controle), "a sem etiqueta fica fora").toHaveCount(0);
     await captura(page, "relatorio-por-etiqueta-02-inbox-todas");
 
-    // ── CONTROLE: o link sem `filter=all` (o Inbox abre na Fila). ──────────
-    // Espera a lista DA FILA (é ela que pede `comando=`) e filtrada chegar
-    // antes de contar zero; sem isso o zero mediria a tela ainda carregando.
     const listaDaFila = page.waitForResponse(
       (r) =>
         r.url().includes("/api/v1/conversations?") &&

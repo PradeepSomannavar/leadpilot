@@ -88,25 +88,6 @@ describe("ContactTagsEditor — cor na criação (#2718)", () => {
   });
 });
 
-/**
- * AS SUGESTÕES FILTRAM PELO QUE SE DIGITA (#3180).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * As sugestões eram as oito primeiras do vocabulário em ordem alfabética, e o
- * `draft` não entrava no filtro. Com 73 etiquetas, digitar "carteira" não
- * sugeria `carteira-andreia`; a pessoa digitava o nome inteiro de memória e
- * qualquer diferença (acento, hífen, plural) criava uma etiqueta nova — o que o
- * vocabulário existe para evitar, na conversa e no contato/negócio.
- *
- * ─── A régua daqui ──────────────────────────────────────────────────────────
- *
- * A chave é a MESMA da busca (`lib/contacts/etiquetas`, #2732): sem caixa, sem
- * acento, casando no MEIO da palavra. Com o campo vazio, a lista sai na ordem
- * da FONTE — a de USO (`uso_em_contatos`, `uso_em_leads`) —, não a do alfabeto:
- * o vocabulário do caso das mais usadas está em ordem de uso, e o primeiro do
- * alfabeto é justamente o NONO.
- */
 describe("ContactTagsEditor — sugestões filtram pelo digitado (#3180)", () => {
   beforeEach(() => {
     papel = "manager";
@@ -157,9 +138,6 @@ describe("ContactTagsEditor — sugestões filtram pelo digitado (#3180)", () =>
   });
 
   it("com o campo vazio mostra as mais usadas, não as primeiras do alfabeto", async () => {
-    // Ordem de USO (a que a rota entrega): "zebra-frequente" é a mais usada da
-    // organização e "aa-primeira-do-alfabeto" é a NONA em uso. Na ordem
-    // alfabética o bloco das oito seria outro — e a mais usada nem apareceria.
     vocabularioRef.current = [
       "zebra-frequente",
       "yy-usada",
@@ -204,15 +182,6 @@ describe("ContactTagsEditor — sugestões filtram pelo digitado (#3180)", () =>
   });
 });
 
-/**
- * CRIAR É A ÚLTIMA OPÇÃO, E SÓ QUANDO O TEXTO NÃO EXISTE AINDA (#3180,
- * critério 3) — o espelho do editor da conversa no CONTATO/NEGÓCIO.
- *
- * A duplicação que a issue descreve nasce exatamente aqui: com
- * `carteira-andreia` na lista, quem digita "Carteira-Andréia" de memória e
- * aperta Enter criava a variante. A régua é a mesma dos dois editores, e é a
- * da ficha do contato (`etiquetaParaGravar`, #2732): a EXISTENTE vence.
- */
 describe("ContactTagsEditor — criar só o que não existe (#3180)", () => {
   beforeEach(() => {
     papel = "manager";

@@ -1,38 +1,3 @@
-/**
- * O CARIMBO DE ORIGEM DA LINHA — quem enviou diz quem enviou (issue #652).
- *
- * ─── O defeito, medido na main de 17/09/2026 ─────────────────────────────────
- *
- * `app/api/v1/messages/_handler.ts` gravava `sent_via` com uma pergunta só:
- *
- *     sent_via: ctx.actor.type !== "user" ? "ai" : "user"
- *
- * Tudo que não era pessoa saía `'ai'` — inclusive o que a AUTOMAÇÃO envia. As
- * ações de regra (`lib/automation/actions/send-whatsapp.ts`), o texto fixo do
- * follow-up (`lib/followup/enviar-texto-fixo.ts`) e o lembrete de agenda
- * (`app/api/v1/cron/agenda-reminder/route.ts`) chamam este handler com
- * `actor: { type: "webhook_source" }`, então um template FIXO — sem IA nenhuma
- * no caminho — aparecia no balão como "IA" para o dono da conversa.
- *
- * A decisão do mantenedor (comentário de 16/09/2026 na #652) é categoria
- * própria: "mensagem que não foi escrita nem por pessoa nem pela IA ganha
- * categoria própria". O valor escolhido aqui é `'automation'` — o mesmo que o
- * CHECK de `messages.sent_via` já aceita (`supabase/baseline.sql`) e que o
- * union de `lib/types/messaging.ts` declara.
- *
- * ─── Por que o teste olha a LINHA GRAVADA e não a função ─────────────────────
- *
- * O que a tela lê é a coluna. Um teste que chamasse a função de decisão
- * continuaria verde num handler que a ignorasse — e é exatamente onde o defeito
- * morava: a decisão existia (`!== "user"`), só respondia à pergunta errada.
- * Aqui o fake é o banco: o INSERT passa por ele e é o valor persistido que a
- * asserção lê.
- *
- * O banco falso é o COMPARTILHADO (`tests/helpers/duble-do-handler.ts`), e não
- * um `makeSupabase` local: um dublê por arquivo mede o dublê, não o handler — e
- * a catraca `tests/unit/send-message-handler-nao-ganha-novo-duble.test.ts`
- * existe justamente porque a lista de legados só encolhe.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -73,12 +38,6 @@ function wahaRespondendo() {
   );
 }
 
-/**
- * O dublê compartilhado, com a conversa que o caminho de envio lê.
- *
- * `channel_sessions.metadata` vazio = canal aberto: o gate de pré-go-live não
- * bloqueia quando o ator não é pessoa, que é o caso dos dois primeiros testes.
- */
 function duble() {
   return criarDubleDoHandler({
     conversation: {

@@ -1,51 +1,3 @@
-/**
- * REGISTRO NÃO FICA `pending` (issue #753).
- *
- * ## O defeito que fez este arquivo existir
- *
- * O irmão deste arquivo (`evento-comando-tem-consumidor.test.ts`) cobra
- * consumidor para os `*_requested` e diz, no cabeçalho dele, que evento-FATO
- * "existe para realtime da UI, auditoria e consulta. Ninguém precisa
- * consumi-los". Isso está certo — e é metade do problema.
- *
- * O fato não precisa de consumidor, mas nasce `pending` do mesmo jeito:
- * `event_log.status` tem `DEFAULT 'pending'` e `emit_event` não escolhe status.
- * E quem DRENA filtra por tipo — `lib/event-log/drain.ts` seleciona
- * `status='pending'` **E** `event_type in (tipos com handler registrado)`; o
- * drain do agent-engine filtra `event_type='ai_agent.dispatch_requested'`.
- * Nenhum dos dois olha um tipo-fato: a linha nasce `pending` e morre `pending`.
- *
- * Na instalação da issue isso deu 626 linhas, 8 tipos, `consumed_by` vazio em
- * todas. A linha fica indistinguível de fila entupida para quem olha o painel —
- * e é invisível para quem deveria limpá-la, porque "na fila" e "sem dono" são o
- * mesmo estado no banco.
- *
- * ## O que este arquivo mede
- *
- *   (1) todo tipo emitido que não seja comando (`*_requested`) e não tenha
- *       consumidor está declarado como REGISTRO em `fn_event_log_e_registro`
- *       (migration 0239) — é essa lista que faz a linha nascer `done`;
- *   (2) a lista de registro não engole comando nem tipo consumido: fechar um
- *       consumido deixaria o handler no registry sem nunca rodar;
- *   (3) as listas declaradas aqui não envelhecem (tipo que deixou de ser
- *       emitido, emissor dinâmico que sumiu, namespace que fechou).
- *
- * A lista fica exaustiva por cobrança, não por promessa: é a asserção (1) que
- * aponta o tipo novo quando alguém emite sem consumidor.
- *
- * ## Por que lê também o SQL, e não só o TypeScript
- *
- * O irmão varre `p_event_type:` em `app/`, `lib/` e `workers/`. Metade dos
- * órfãos da issue nasce do outro lado:
- *
- *   - em SQL (`fn_log_event(<org>, 'tipo')` e o `CASE` que alimenta `v_event`
- *     em `fn_emit_message_event`, no baseline), e
- *   - em parâmetro que não é literal (`eventType`, `eventLogType`,
- *     `target.event`), que nenhum regex de literal alcança.
- *
- * Este arquivo varre os dois lados e DECLARA o que não é literal. É o
- * complemento do irmão, não uma cópia dele.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -70,17 +22,6 @@ const EMISSAO_SQL_CRU = /insert\s+into\s+event_log\b[\s\S]{0,300}?values\s*\(\s*
 const SQL_FN_LOG = /fn_log_event\s*\(\s*[^,()]+,\s*'([a-z0-9_.]+)'/g;
 /** SQL: `insert into event_log(…) values (<org>, 'tipo'` — tipo sempre na 2ª posição. */
 const SQL_INSERT = /insert\s+into\s+(?:public\.)?event_log\b[\s\S]{0,400}?values\s*\(\s*[^,()]+,\s*'([a-z0-9_.]+)'/g;
-/**
- * SQL: `emit_event('tipo', …)` e `emit_event(p_event_type := 'tipo', …)` — a forma
- * que as funções `plpgsql` usam, posicional ou nomeada.
- *
- * Faltava, e o buraco foi pago: a migration 0264 (PR #955) emitia
- * `contact.tags_changed`, `lead.tags_changed` e `conversation.tags_changed` UMA
- * VEZ POR LINHA alterada, nenhum dos três com consumidor, e este arquivo ficou
- * verde — os regexes de SQL acima só conheciam `fn_log_event` e o `insert` cru.
- * O nomeado é casado em qualquer posição dos argumentos, porque `:=` permite
- * qualquer ordem.
- */
 const SQL_EMIT_POSICIONAL = /emit_event\s*\(\s*'([a-z0-9_.]+)'/g;
 const SQL_EMIT_NOMEADO = /p_event_type\s*:=\s*'([a-z0-9_.]+)'/g;
 /** A definição da lista: `fn_event_log_e_registro(…) … array[ … ]`. */
@@ -88,11 +29,6 @@ const DEF_REGISTRO = new RegExp(
   String.raw`fn_event_log_e_registro\s*\([\s\S]{0,400}?array\[([\s\S]*?)\]`,
 );
 
-/**
- * Consumidores que NÃO são handlers do `event_log`. Mesma lista (e mesma razão)
- * do arquivo irmão: o registry não os conhece porque eles leem o `event_log`
- * direto, de outro processo.
- */
 const CONSUMIDORES_FORA_DO_REGISTRY: Record<string, string> = {
   "ai_agent.dispatch_requested":
     "lib/agent-engine/edge/crm/drain.ts — o agent-engine roda em processo próprio " +
@@ -104,14 +40,6 @@ const CONSUMIDORES_FORA_DO_REGISTRY: Record<string, string> = {
     "`/api/v1/cron/routing-worker` e drena este tipo direto do event_log (migration 0040).",
 };
 
-/**
- * Emissões cujo TIPO não é literal no ponto da emissão: ou o SQL monta o valor
- * numa variável, ou o TS escolhe o tipo em runtime. Nenhum regex de literal as
- * acha — e é por isso que elas entram na conta por DECLARAÇÃO.
- *
- * `onde` é conferido pelo teste: o dia em que a emissão sumir daqui, a entrada
- * reprova em vez de mentir que aquilo ainda é emitido.
- */
 const EMISSOES_DINAMICAS: Record<string, { onde: string[]; porque: string }> = {
   "message.sending": {
     onde: ["supabase/baseline.sql"],
@@ -145,13 +73,6 @@ const EMISSOES_DINAMICAS: Record<string, { onde: string[]; porque: string }> = {
   },
 };
 
-/**
- * Tipo que já nasce `done` na ORIGEM, sem passar pela lista: quem emite escolhe
- * o status porque sabe que não há consumidor. É o precedente que a migration
- * 0239 generaliza, e a razão de estes tipos não precisarem aparecer em
- * `fn_event_log_e_registro` — o insert deles já fecha a linha em `done`, então a
- * lista não teria o que fazer. O teste cobra que continuem nascendo assim.
- */
 const NASCE_DONE_NA_ORIGEM: Record<string, { onde: string[]; porque: string }> = {
   "agent.operator_turn": {
     onde: ["lib/agent-engine/agent/operator-turn.ts"],
@@ -167,12 +88,6 @@ const NASCE_DONE_NA_ORIGEM: Record<string, { onde: string[]; porque: string }> =
   },
 };
 
-/**
- * Emissores cujo tipo é escolhido por DADO, não por código: nenhuma lista fixa
- * os alcança. Ficam declarados como dívida — a linha deles segue `pending` — e o
- * teste cobra que o emissor continue existindo, para a dívida não virar
- * esquecimento. Fechar isto é decidir o vocabulário, não escrever SQL.
- */
 const NAMESPACE_ABERTO: Record<string, { onde: string; expressao: string }> = {
   "nuvemshop.<evento>": {
     onde: "app/api/v1/webhooks/nuvemshop/[event]/route.ts",
@@ -241,18 +156,6 @@ function tiposConsumidos(): Set<string> {
   return new Set([...doRegistry, ...Object.keys(CONSUMIDORES_FORA_DO_REGISTRY)]);
 }
 
-/**
- * A lista que o banco usa para fechar o registro no nascimento.
- *
- * A ÚLTIMA definição, e não a união de todas: `fn_event_log_e_registro` é
- * `create or replace`, então o que vale é a última escrita em ordem de
- * aplicação — o baseline (o replay do schema, lido primeiro) e depois as
- * migrations em ordem alfabética. União só era equivalente enquanto todas as
- * definições eram idênticas, e a migration 0417 tirou `message.failed` da
- * lista (ele ganhou consumidor na #1614) sem poder apagar a 0239, que já
- * rodou em toda instalação existente. Ler a 0239 aqui acusaria um tipo como
- * "nascendo `done`" quando o banco já nem o conhece.
- */
 function tiposDeRegistro(): Set<string> {
   let vigente = new Set<string>();
   for (const f of arquivosSql()) {
@@ -264,15 +167,6 @@ function tiposDeRegistro(): Set<string> {
   return vigente;
 }
 
-/**
- * O detector, isolado das fontes para poder ter controle negativo: um tipo
- * emitido, sem consumidor e fora da lista de registro é órfão — e órfão aqui
- * significa linha `pending` para sempre.
- *
- * `nascidosDone` sai da conta porque esses já fecham a própria linha na origem:
- * não é dívida, é outro caminho para o mesmo desfecho (e o teste cobra que
- * continuem sendo inseridos com `status='done'`).
- */
 function orfaos(
   emitidos: Iterable<string>,
   consumidos: Set<string>,
@@ -287,17 +181,6 @@ function orfaos(
     .sort();
 }
 
-/**
- * Escapa TODOS os metacaracteres de regex, não só o ponto.
- *
- * A versão anterior era `tipo.replace(/\./g, "\\.")`, e o CodeQL a marcou como
- * `js/incomplete-sanitization` (high): ela não escapa a própria barra invertida.
- * Aqui `tipo` vem de uma constante literal deste arquivo, então não há entrada
- * hostil e a severidade não se traduz em risco — mas o defeito **prático** é
- * outro e é real: no dia em que um tipo de evento nascer com `+`, `(` ou `?` no
- * nome, o regex passa a casar outra coisa, e um teste de cerca que casa outra
- * coisa é pior que teste nenhum — ele fica verde afirmando o que não mediu.
- */
 function escaparParaRegex(texto: string): string {
   return texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -305,10 +188,6 @@ function escaparParaRegex(texto: string): string {
 describe("evento-fato (registro) não fica `pending`", () => {
   describe("guardas de vacuidade (sem elas, verde por não medir nada)", () => {
     it("a varredura acha emissões nos dois lados", () => {
-      // O irmão guarda `>= 20` só do lado TS. Aqui o piso é mais alto porque a
-      // varredura inclui SQL: um regex que parasse de casar (`p_event_type` com
-      // outro nome, `fn_log_event` com assinatura nova) devolveria poucos tipos
-      // e as asserções abaixo ficariam verdes por ausência de dado.
       expect(tiposEmitidos().size).toBeGreaterThanOrEqual(30);
     });
 
@@ -372,19 +251,12 @@ describe("evento-fato (registro) não fica `pending`", () => {
   });
 
   it("o baseline tem a MESMA lista que a última migration", () => {
-    // `tiposDeRegistro()` lê a ÚLTIMA definição, que é sempre uma migration —
-    // e quem instala ou atualiza aplica só o baseline. Tirar um tipo da lista
-    // só na migration (0417, 0534) deixaria o self-host com o tipo dentro: a
-    // linha nasceria `done` e a regra nunca rodaria lá, com este arquivo verde.
     const m = DEF_REGISTRO.exec(semComentarios(readFileSync(BASELINE, "utf8")));
     const doBaseline = new Set([...(m?.[1] ?? "").matchAll(/'([a-z0-9_.]+)'/g)].map((x) => x[1]!));
     expect([...doBaseline].sort()).toEqual([...tiposDeRegistro()].sort());
   });
 
   it("o backfill e o trigger estão nos DOIS caminhos de schema", () => {
-    // A lista sozinha não conserta nada: quem faz a linha nascer `done` é o
-    // trigger, e quem conserta o estoque é o backfill. Sem isto, um PR que
-    // declarasse a lista "para o teste parar de reclamar" passaria.
     const comTrigger = arquivosSql().filter((f) => {
       const texto = readFileSync(f, "utf8");
       return texto.includes("trg_event_log_marca_registro") && texto.includes("fn_event_log_e_registro");
@@ -415,10 +287,6 @@ describe("evento-fato (registro) não fica `pending`", () => {
 
     it("os tipos que nascem `done` na origem continuam nascendo assim", () => {
       for (const [tipo, { onde, porque }] of Object.entries(NASCE_DONE_NA_ORIGEM)) {
-        // Não basta a string existir no arquivo: o insert tem de continuar
-        // escrevendo `'done'` NO MESMO statement. Sem `done`, o tipo vira
-        // exatamente o defeito da issue — linha `pending` sem dono — e a
-        // declaração aqui passaria a ser uma anistia.
         const achado = onde.some((f) =>
           new RegExp(
             `insert\\s+into\\s+event_log[\\s\\S]{0,300}?'${escaparParaRegex(tipo)}'[\\s\\S]{0,120}?'done'`,
@@ -462,9 +330,6 @@ describe("evento-fato (registro) não fica `pending`", () => {
     });
 
     it("a extração da lista distingue lista ausente de lista vazia", () => {
-      // Sem esta distinção, um regex que parasse de casar devolveria conjunto
-      // vazio e a asserção principal passaria com a lista INTEIRA acusada de
-      // órfã — ou, pior, ninguém saberia qual dos dois aconteceu.
       const semDefinicao = "create or replace function public.fn_outra() returns boolean as $$ select true; $$;";
       expect(DEF_REGISTRO.exec(semComentarios(semDefinicao))).toBeNull();
       const comDefinicao =

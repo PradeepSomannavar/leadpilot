@@ -1,30 +1,3 @@
-/**
- * A REGRA QUE DIZ, NA TELA DO AGENTE, POR QUE A IA NÃO RESPONDE (#3976).
- *
- * Todo canal nasce em modo de teste com a lista vazia e, com a lista vazia, o
- * gate descarta QUALQUER contato. A tela do agente mostrava número, telefone e
- * estado da conexão — e nada sobre isso: a pessoa publicava, mandava mensagem
- * do próprio celular, não recebia resposta e ia procurar o defeito onde estava
- * tudo certo.
- *
- * ─── O que cada caso cobra ──────────────────────────────────────────────────
- *
- *  1. lista vazia → o aviso que manda cadastrar quem vai testar;
- *  2. lista com o número de quem testa → NADA (não se manda cadastrar o que já
- *     está lá, e o nono dígito não pode fazer o mesmo número parecer dois);
- *  3. lista com outro número → o aviso que diz QUAL número está fora;
- *  4. canal aberto → nada (nenhum aviso em produção);
- *  5. `allowlist` legado (autorização por origem) → nada: não é modo de teste, e
- *     a frase mandaria a pessoa para o lugar errado;
- *  6. estado não medido (leitura falhou / contagem nula) → nada. Indefinido não
- *     acusa — a mesma régua do #3975. "Não deu para ler" não é diagnóstico;
- *  7. número sem DDI → nada: comparar `99999-8888` com uma lista E.164 acusaria
- *     um número que pode estar autorizado.
- *
- * A FRASE de cada estado é do teste da tela
- * (`tests/unit/agente-avisa-modo-de-teste.test.tsx`): apagar a regra e apagar o
- * texto são defeitos diferentes.
- */
 import { describe, expect, it } from "vitest";
 
 import { decidirAvisoDoModoDeTeste } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
@@ -83,9 +56,6 @@ describe("decidirAvisoDoModoDeTeste", () => {
   });
 
   it("a mesma pessoa com o nono dígito a menos continua autorizada", () => {
-    // `phoneLookupVariants` cobre as duas grafias: mandar cadastrar de novo um
-    // número que já está lá é o aviso errado, e ele ensina a mexer no que não
-    // está quebrado.
     expect(
       decidirAvisoDoModoDeTeste({
         acesso: CANAL_COM_DOIS,

@@ -1,14 +1,3 @@
-/**
- * O HORÁRIO COMERCIAL DO GATILHO NASCE NO FUSO DA ORGANIZAÇÃO.
- *
- * Ao ligar "Só atender em horário de funcionamento", o editor cria o bloco
- * `business_hours` com um fuso. Ele era sempre `America/Sao_Paulo`: uma clínica
- * na Cidade do México configurava 08:00–20:00 e o agente passava a atender no
- * horário de São Paulo, sem nada na tela que mostrasse a diferença.
- *
- * Agora nasce no fuso da organização, e só cai em São Paulo quando ela não tem
- * um (`organizationTimezone` ausente).
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";

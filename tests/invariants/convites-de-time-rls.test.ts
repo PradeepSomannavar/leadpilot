@@ -1,31 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * OS CONVITES DE TIME NÃO VAZAM ENTRE ORGANIZAÇÕES — NEM PARA DENTRO DA PRÓPRIA.
- *
- * ═══ Por que um arquivo próprio, e não uma linha em rls-isolation.test.ts ═══
- *
- * O mesmo motivo de `historico-de-captacao-rls.test.ts`: aquele molde semeia um
- * usuário `agent` por organização, e `team_invites_select` (migration 0238)
- * exige `manager`. O controle positivo — "lê ≥1 linha própria" — falharia por
- * acerto, e a "correção" natural seria afrouxar a policy para o padrão org-flat.
- *
- * ═══ O que este arquivo prova ═══
- *
- * `team_invites.email` é o e-mail de alguém que ainda nem entrou no sistema. A
- * tabela nasce com CRUD inteiro para `authenticated` (o `ALTER DEFAULT
- * PRIVILEGES` do baseline), então a única coisa entre um `viewer` do tenant A e
- * o e-mail convidado pelo tenant B são as duas policies. As asserções:
- *   - manager de A lê os convites de A e ZERO de B (isolamento);
- *   - sem filtro de org, o total que A vê é exatamente o de A (sem porta dos fundos);
- *   - viewer e agent de A leem ZERO — o gate de papel de `team_invites_select`;
- *   - manager de A NÃO consegue revogar (write exige admin); admin de A consegue.
- *
- * `set role authenticated` + `request.jwt.claims` — o mesmo caminho da produção.
- * Conectar como `postgres` mediria nada (rolbypassrls = t).
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -165,13 +140,6 @@ describe("team_invites — isolamento e gate de papel", () => {
     ).toBeGreaterThan(0);
   });
 
-  /**
-   * O índice único PARCIAL da migration 0238 é o que impede a aba Membros de
-   * listar dois pendentes para a mesma pessoa — e é o que faz o recônvite
-   * RENOVAR a linha em vez de inserir outra. Medido aqui porque a garantia é do
-   * banco: o caminho de aplicação (`emitirConvite`) lê o pendente antes de
-   * escrever, e essa leitura não sobrevive a duas requisições simultâneas.
-   */
   describe("índice único de pendentes (uma linha por e-mail e organização)", () => {
     const EMAIL = "duplicado@invariant.test";
 

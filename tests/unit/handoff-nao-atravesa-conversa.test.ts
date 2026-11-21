@@ -4,29 +4,6 @@ import { describe, expect, it } from "vitest";
 import { isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
 
-/**
- * #4146 — O HANDOFF DE UMA CONVERSA NÃO PODE CALAR OUTRA (nem outro número).
- *
- * O defeito medido em produção: o `exists` de `isLeadInHandoff` lia
- * `bot_silenced_until` de QUALQUER conversa do contato — sem olhar status nem a
- * conversa do turno. O cliente falava com um humano na conversa A (que depois
- * era ARQUIVADA) e, ao escrever no número B, o agente ficava mudo para sempre:
- * `'infinity'` não vence nunca, e nenhum humano havia assumido B.
- *
- * ─── O que este arquivo vigia, e o que ele NÃO vigia ─────────────────────────
- *
- * A suíte de unidade não tem Postgres. O dublê abaixo responde pelo que a
- * CONSULTA PEDE — ele lê o texto e os parâmetros que a produção mandou e aplica
- * os filtros que estão lá. É de propósito: tirar `status not in (...)` ou o
- * escopo por conversa do SQL deixa estes casos VERMELHOS, porque o dublê deixa
- * de filtrar. O que ele não prova é a semântica do Postgres (índice, plano,
- * fuso do `now()`); isso fica com os invariantes `escalacao-ciclo-humano` e
- * `operador-nao-pisa-no-humano`, que rodam as funções REAIS contra o baseline.
- *
- * A reprodução é de DUBLÊ com duas conversas — não de tráfego real de dois
- * números WhatsApp (não há dois números nesta bancada).
- */
-
 interface ConversaDeTeste {
   id: string;
   /** 'open' | 'ai_handling' | 'pending' | 'claimed' | 'closed' | 'archived' */
@@ -57,14 +34,6 @@ const silencioVivo = (valor: string | null): boolean => {
   return new Date(valor).getTime() > AGORA.getTime();
 };
 
-/**
- * O dublê de `pg.Pool` — responde pela CONSULTA, não por uma cópia da regra.
- *
- * Duas cláusulas mudam a resposta, e as duas são lidas do texto enviado:
- *   · `status not in (...)` → conversa terminal deixa de contar;
- *   · `v.id = $3`           → o silêncio só vale para a conversa do `$3`.
- * Contato (`force_human`, `ai_opt_out`) é global e nunca depende da conversa.
- */
 function poolDaGuarda(contato: ContatoDeTeste) {
   const consultas: { sql: string; params: unknown[] }[] = [];
 
@@ -222,9 +191,6 @@ describe("#4146 — isLeadInHandoff por conversa", () => {
   });
 
   it("a consulta deriva os status terminais de CONVERSATION_TERMINAL_STATUSES", async () => {
-    // Sem literal novo: quem acrescentar um status terminal à fonte única vê
-    // esta guarda acompanhar sem edição. CONTROLE do caso acima — se o filtro
-    // desaparecer do SQL, a sabotagem abaixo denuncia (o dublê deixa de filtrar).
     expect([...CONVERSATION_TERMINAL_STATUSES]).toEqual(["closed", "archived"]);
 
     const { db, consultas } = poolDaGuarda(contatoLimpo([]));

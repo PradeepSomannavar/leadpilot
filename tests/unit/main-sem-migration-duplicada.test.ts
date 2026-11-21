@@ -1,17 +1,3 @@
-/**
- * FORA DE `pull_request`, a guarda por diff é INERTE — e é ali que a duplicata
- * aparece.
- *
- * O verde de um PR é uma foto do passado: medido em 19/09/2026, o #965 estava
- * verde com prévia de 1039 commits atrás e CINCO números já tomados na `main`.
- * Se uma duplicata escapar (prévia velha, merge fora do fluxo, administrador que
- * ignora o check), a `main` tem de reprovar na hora — em vez de a descoberta ser
- * o `supabase db push` de um self-hoster.
- *
- * O passo do `verify-parte` faz essa varredura de árvore no push. Aqui ele é
- * EXECUTADO contra repositórios descartáveis — mesmo método de
- * `tests/shell/colisao-de-migration.test.sh`, que não toca no clone de ninguém.
- */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,9 +21,6 @@ const PASSO = (() => {
 })();
 
 /** Um repositório descartável com N migrations, mais as extras pedidas. */
-// Os repositórios descartáveis são apagados no fim: este arquivo roda no projeto
-// `cercas`, o primeiro passo da parte 4 do verify (da 1 até 22/09/2026, da 3 até 08/10/2026), e lixo em /tmp não é dele
-// deixar (achado 10 da revisão do #1268).
 const CRIADOS: string[] = [];
 afterAll(() => {
   for (const dir of CRIADOS) rmSync(dir, { recursive: true, force: true });

@@ -1,21 +1,3 @@
-/**
- * O executor próprio (infra/executor-proprio/) só pode rodar trabalho NOSSO.
- *
- * O repositório é público. Num `pull_request` de fork o GitHub roda o workflow
- * da branch do fork, então quem abre o PR pode reescrever `runs-on:` e mirar a
- * nossa máquina. Duas camadas, e este arquivo vigia as duas:
- *
- *   1. A GUARDA na máquina (so-o-que-e-nosso.sh, gravada na imagem): é a que
- *      vale contra fork. Ela é EXECUTADA aqui contra payloads de cada origem.
- *   2. O ROTEAMENTO nos nossos workflows: decide para quem não o edita. Só os
- *      jobs pesados vão para a máquina, e a publicação na `main` nunca vai —
- *      imagem que o parque instala se constrói nas máquinas do GitHub.
- *
- * Desde 12/11/2026 há um SEGUNDO executor, os runners da VPS (`deskcomm-vps`),
- * e ele recebe só a matriz `invariants-majors`. O roteamento dele é vigiado
- * aqui com a mesma régua; a guarda de entrada é o mesmo so-o-que-e-nosso.sh,
- * instalado no `.env` de cada runner (fora do repositório).
- */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,9 +14,6 @@ function guarda(evento: string, payload: unknown, repo = REPO, ator = "melgarafa
   writeFileSync(caminho, typeof payload === "string" ? payload : JSON.stringify(payload));
   try {
     execFileSync("bash", [GUARDA], {
-      // Herda o ambiente (ProcessEnv exige NODE_ENV) e SOBRESCREVE as quatro que a
-      // guarda lê — no CI elas existem e descreveriam o job de verdade (num PR do
-      // dependabot, GITHUB_ACTOR já viria `dependabot[bot]`).
       env: { ...process.env, GITHUB_REPOSITORY: repo, GITHUB_EVENT_NAME: evento, GITHUB_EVENT_PATH: caminho, GITHUB_ACTOR: ator },
       stdio: "pipe",
     });

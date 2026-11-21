@@ -1,37 +1,3 @@
-/**
- * O TURNO DO PROVEDOR PERSONALIZADO GRAVA CUSTO — pelo catálogo da instalação (#3013).
- *
- * ═══ O defeito medido pelo dono ════════════════════════════════════════════════
- *
- * Provedor PERSONALIZADO apontando para o Groq, modelo `openai/gpt-oss-120b` no
- * propósito `checkpoint`: 180 chamadas (e 256 de `openai/gpt-oss-20b`) com
- * `llm_calls.cost_cents` NULO, de 12/10 a 16/10, enquanto o Haiku 5.5 do mesmo
- * turno gravava custo. A tabela estática do seam não conhece gpt-oss
- * (`grep -c gpt-oss` = 0) e o `null` não avisava ninguém — a tela de Uso somava
- * `coalesce(cost_cents, 0)` e a chamada paga não aparecia em lugar nenhum.
- *
- * ═══ O que este arquivo prova, pelo SEAM inteiro ═══════════════════════════════
- *
- * Não por leitura de módulo: por `runModelCall` com o pool fingido e a fábrica de
- * provedor espiã — o MESMO molde de `seam-respeita-o-binding.test.ts` e
- * `seam-endereco-da-empresa-exige-chave-da-empresa.test.ts`. O ponto de verdade é
- * o `cost_cents` que chega ao INSERT de `llm_calls`, que é a coluna da issue.
- *
- *  1. 🔴 com a linha de preço no banco (`ai_models`/`ai_pricing`), a chamada do
- *     provedor personalizado grava custo CALCULADO, em centavo fracionado;
- *  2. controle negativo: id em tabela nenhuma continua gravando `null` — e agora
- *     com aviso no log, uma vez por (provedor, modelo);
- *  3. recíproca: modelo que o motor JÁ sabe cobrar não consulta o banco e grava o
- *     mesmo número de antes — o caminho novo só existe atrás do `null`.
- *
- * ═══ Sobre os números ═════════════════════════════════════════════════════════
- *
- * 15/60 centavos por milhão são os da linha `openai/gpt-oss-120b` que o dono
- * MEDIU na instalação dele (a issue cita) — aqui eles são o DUBLÊ do banco de
- * quem instalou, não um preço que o repo declara: o preço do Groq não foi
- * conferido na fonte oficial, e chutá-lo seria trocar um nulo honesto por um
- * número errado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A decifragem não é o assunto: a linha de credencial devolvida pelo banco vira
@@ -67,11 +33,6 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const MODELO = "openai/gpt-oss-120b";
 const ENDERECO_DO_GROQ = "https://api.groq.com/openai/v1";
 
-/**
- * O relógio é EXPLÍCITO: o endereço próprio da organização tem prazo
- * (`RECUSA_A_PARTIR_DE`), e um teste que não declara o instante mediria "o dia em
- * que a suíte rodou". Aqui a data é muito antes do corte — o assunto é o CUSTO.
- */
 const ANTES_DO_PRAZO = new Date("2026-09-20T00:00:00.000Z");
 
 interface LinhaDePreco {
@@ -91,11 +52,6 @@ const PRECO_DO_GPT_OSS: LinhaDePreco = {
   origem: "catalogo",
 };
 
-/**
- * `pg.Pool` fingido. Cada ramo é identificado por trecho de SQL, de propósito: se
- * o seam trocar a consulta, o teste quebra alto em vez de devolver `undefined` e
- * cair no caminho padrão. A consulta de preço é reconhecida pelo nome do CTE.
- */
 function poolFalso(linhasDePreco: LinhaDePreco[] = [], opts: { precoFalha?: boolean } = {}) {
   const inserts: unknown[][] = [];
   const consultas: string[] = [];

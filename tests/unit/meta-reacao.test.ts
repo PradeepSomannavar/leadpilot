@@ -1,28 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * A REAÇÃO NO CANAL OFICIAL (#2797, fatia 1).
- *
- * A Cloud API entrega a reação DENTRO de `messages[]`, com `type: "reaction"` e
- * o par `reaction.{message_id,emoji}`. O normalizador a tratava como mensagem
- * qualquer: o payload virava `inbound_message` sem emoji e sem alvo, a
- * ingestão gravava uma linha cega em `messages`, e o carimbo da conversa
- * movia última mensagem e abria a janela de 24h por um gesto que não é fala.
- *
- * O que estas provas cobrem:
- *   - o normalizador lê `reaction.emoji` e `reaction.message_id` e produz um
- *     evento PRÓPRIO (`kind: "reaction"`), não uma mensagem;
- *   - o usuário que REMOVE a reação vem sem `emoji` — o evento continua
- *     nascendo (é a remoção que apaga a anterior);
- *   - reação sem `message_id` não vira evento algum (nunca linha cega);
- *   - a rota manda o evento para a ingestão de reação, e NUNCA para a de
- *     mensagem recebida (que é a que carimba a conversa).
- *
- * ⚠️ A ingestão real é provada em `meta-reacao-ingest.test.ts`; aqui ela está
- * mockada de propósito, para que o que se prova seja o roteamento.
- */
-
 const SESSAO = { id: "sess-1", organizationId: "org-1", wabaId: "2434045433735175" };
 const APP_SECRET = "app-secret-de-teste";
 

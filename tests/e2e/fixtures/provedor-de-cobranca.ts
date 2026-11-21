@@ -1,21 +1,3 @@
-/**
- * Dublê do provedor de cobrança para o e2e. Fala o subconjunto da API da
- * Stripe que `lib/cobranca/provedores/stripe.ts` usa (spec da cobrança §6.1).
- * ASSINA os avisos de verdade (Stripe-Signature, HMAC-SHA256 com o whsec que ele
- * mesmo entregou no POST /v1/webhook_endpoints) e os manda à rota real do app.
- *
- * Formas: as da API 2025-03-31.basil em diante. A fatura aponta a assinatura em
- * `parent.subscription_details.subscription`, e o fim do período mora no ITEM
- * da assinatura. Requisição com Stripe-Version anterior é recusada: um verde
- * contra formas de outra versão provaria o dublê, não o adaptador. O dublê é
- * MAIS estrito que a Stripe onde a spec é: POST sem Idempotency-Key,
- * `invoice.created`, portal com troca de plano, chave em query e trial_end com
- * menos de 48 h dão 400.
- *
- * Páginas humanas: /checkout/:id, /fatura/:id (o "Pagar agora") e /portal/:cliente.
- * Controle do teste: `cobrarAgora`, `atrasar` e `enviarAvisoForjado`.
- * O dialeto Asaas mora em /v3 e /i/:cobranca do MESMO servidor (provedor-de-cobranca-asaas.ts).
- */
 import { createHmac, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";

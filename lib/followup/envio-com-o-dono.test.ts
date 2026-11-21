@@ -1,17 +1,3 @@
-/**
- * A RÉGUA da opção por fluxo "enviar mesmo com a conversa atribuída" (#3974).
- *
- * A decisão pura (`opcaoLiberaEnvio`) é uma só; este arquivo a prende junto dos
- * dois leitores `supabase-js` do atalho inline (o `pg` do worker é provado
- * contra o Postgres do baseline, em `tests/invariants/`). O que se mede aqui é a
- * fronteira da exceção:
- *
- *   • posse (conversa aberta com `assigned_to_user_id`) libera;
- *   • `force_human`, opt-out de IA, contato bloqueado e etiqueta interna NÃO;
- *   • silêncio sem dono (5 min da resposta pela tela, pausa manual) NÃO;
- *   • conversa encerrada não conta como posse viva;
- *   • opção desligada (ou ilegível) NUNCA libera — o comportamento de hoje.
- */
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 

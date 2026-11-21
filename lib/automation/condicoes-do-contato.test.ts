@@ -2,17 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { evaluateConditions } from "./conditions";
 
-/**
- * AS DUAS CONDIÇÕES DO CONTATO — o que elas respondem (#3814).
- *
- * Este arquivo é só de SEMÂNTICA: os fatos entram prontos, como o motor os
- * entrega (`carregarFatosDoContato`), e o que se prova é a resposta da regra.
- * A leitura em si — a consulta, a fonte de verdade e a ausência de N+1 — mora
- * em `fatos-do-contato.test.ts`.
- *
- * Os tipos são locais de propósito: é este arquivo que roda na `origin/main`
- * para provar o vermelho, e lá o tipo `FatosDoContato` ainda não existe.
- */
 type Horario = { starts_at: string; tipo: string | null };
 type Fatos = {
   agora: string;

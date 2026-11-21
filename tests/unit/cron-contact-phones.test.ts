@@ -2,25 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O cron que descobre o telefone por trás da identidade opaca.
- *
- * ─── O que ele resolve ──────────────────────────────────────────────────────
- *
- * O WhatsApp identifica quem escreve por um id opaco. Medido numa instalação
- * real: 52 de 54 contatos sem telefone. ESCREVER continua funcionando (o canal
- * endereça pelo id), e é por isso que o defeito passa despercebido — nada
- * quebra, só falta. O atendente abre a conversa e não sabe para quem fala.
- *
- * ─── As duas regras que este arquivo existe para prender ────────────────────
- *
- * 1. Contato ANONIMIZADO nunca é tocado. Sem isso o cron reintroduziria,
- *    sozinho e a cada 30 minutos, o dado pessoal que um pedido LGPD acabara de
- *    apagar. É a regra mais cara de descobrir tarde.
- * 2. Carimba MESMO sem resposta. Sem isso os mesmos primeiros N voltam em toda
- *    rodada, para sempre, e a fila nunca gira.
- */
-
 const ops: { tabela: string; op: string; payload?: unknown; filtros: [string, unknown][] }[] = [];
 let contatos: Record<string, unknown>[] = [];
 let sessao: Record<string, unknown> | null = null;
@@ -46,9 +27,6 @@ function chain(tabela: string, op: string, payload?: unknown): Record<string, un
             );
         }
         if (prop === "maybeSingle") {
-          // A sessão chega EMBUTIDA na conversa do contato — é assim que o
-          // vínculo certo se resolve. A primeira versão do cron sorteava uma
-          // sessão qualquer da org e, com dois canais, pegava a errada.
           return async () => ({
             data: sessao ? { channel_sessions: sessao } : null,
             error: null,
@@ -72,11 +50,6 @@ vi.mock("@/lib/supabase/admin", () => ({
       select: () => chain(tabela, "select"),
       update: (payload: unknown) => chain(tabela, "update", payload),
     }),
-    // (#3315) o cron passou a emitir `contact.phone_added` quando a varredura
-    // preenche a ficha vazia: o dublê precisa do `rpc` — sem ele a rota estoura
-    // `admin.rpc is not a function` e o arquivo inteiro cai por um motivo que
-    // não tem nada a ver com o que ele vigia. A emissão em si é coberta em
-    // `tests/unit/contacts/telefone-ganho-no-cron.test.ts`.
     rpc: async (nome: string, args: Record<string, unknown>) => {
       if (nome === "emit_event") emissoes.push(args);
       return { data: "evt-1", error: null };
@@ -196,9 +169,6 @@ describe("escopo da varredura", () => {
   });
 
   it("usa a sessão DA CONVERSA do contato, não uma qualquer da org", async () => {
-    // Medido em produção: com dois canais ligados, sortear "a primeira sessão
-    // WORKING" pegou a errada e os 40 do lote caíram em "sem canal" — eles são
-    // de um canal, a sorteada era do outro, que nem sabe traduzir.
     await chamar();
     const busca = ops.find((o) => o.tabela === "conversations");
     expect(busca, "não buscou pela conversa do contato").toBeTruthy();
@@ -218,9 +188,6 @@ describe("escopo da varredura", () => {
 
 describe("o encanamento", () => {
   it("não nomeia o provider — pede as colunas ao seam", () => {
-    // A primeira versão selecionava a coluna do canal pelo nome e o
-    // `lint:channels` reprovou: um cron que sabe QUAL canal é vira o
-    // `if (provider === ...)` que a doutrina existe para impedir.
     const fonte = readFileSync("app/api/v1/cron/contact-phones/route.ts", "utf8");
     expect(fonte).toContain("CHANNEL_SESSION_REF_COLUMNS");
     expect(fonte).toContain("resolveSessionRef");

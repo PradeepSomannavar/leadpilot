@@ -1,9 +1,3 @@
-/**
- * Seguimento do #3056 — a lista de problemas do arquivo recusado sai no idioma
- * de quem importa, com o caminho até o campo. Antes saía em inglês do Zod
- * («Invalid UUID»). O arquivo inválido é recusado antes de qualquer leitura do
- * banco, então os clients nem são chamados.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";

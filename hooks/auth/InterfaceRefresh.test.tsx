@@ -91,10 +91,6 @@ it("foco cobre evento perdido, suporte não assina nem consulta preferência de 
   expect(fetcher).not.toHaveBeenCalled();
 });
 it("#2335 — a sessão mudou em outra aba: AVISA, sem refresh silencioso nem recarga sozinha", async () => {
-  // Mesmo cookie, duas abas: alguém trocou para "b" no seletor da outra aba,
-  // então o servidor já responde por "b" enquanto ESTA aba continua com a prop
-  // "a" (props fixas durante a vida do documento). A linha 50 da main só agia
-  // quando os dois eram IGUAIS — a divergência passava em branco.
   fetcher.mockResolvedValue({
     ok: true,
     json: async () => ({
@@ -114,9 +110,6 @@ it("#2335 — a sessão mudou em outra aba: AVISA, sem refresh silencioso nem re
   expect(mensagem).toContain("(A → B)");
   expect(opcoes.id).toBe("org-divergente");
   expect(opcoes.action.label).toBe("Reload");
-  // Recarregar aqui apagaria o formulário em edição (#2313): nada de refresh
-  // RSC mandando dados da outra organização para dentro desta tela, e nada de
-  // location.reload()/assign() sem o pedido de quem está na tela.
   expect(mocks.refresh).not.toHaveBeenCalled();
   expect(mocks.toast).not.toHaveBeenCalled();
   expect(mocks.recarregar).not.toHaveBeenCalled();

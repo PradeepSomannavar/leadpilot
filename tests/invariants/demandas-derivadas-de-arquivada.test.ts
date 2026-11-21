@@ -1,52 +1,3 @@
-/**
- * DIAGNÓSTICO #2992 — as três categorias classificam corretamente numa
- * instalação que aplicou o backfill ANTES do #2825.
- *
- * ## O que este arquivo mede, e por que aqui
- *
- * A issue pede medir antes de propor código. O instrumento da medida é
- * `supabase/diagnostico/demandas-derivadas-de-arquivada.sql`, e o único jeito de
- * saber que ele separa resíduo de demanda legítima é executá-lo, num banco com
- * as três situações de verdade. Reescrever a régua em TypeScript mediria a minha
- * cópia — ela ficaria verde com o SQL sabotado. Então: o bloco é EXTRAÍDO do
- * `baseline.sql` (com UMA linha declarada removida, a do #2825) e o arquivo .sql
- * é LIDO do disco e rodado como está.
- *
- * ## A semente é a instalação antiga, não uma linha escrita à mão
- *
- * `blocoAntesDo2825()` tira do apêndice a guarda `where cv.status <> 'archived'`
- * que o #2825 acrescentou. É literalmente o backfill que rodou em quem
- * atualizou antes do conserto, e por isso a "derivada limpa" do caso 1 nasce do
- * backfill de verdade — não de um `insert` que eu inventei. As conversas são
- * arquivadas por `fn_service_status`, o mesmo comando da porta de API.
- *
- * ## Os casos
- *
- *  1. **derivada limpa** — conversa única, arquivada, intocada: a assinatura do
- *     R2 (`aberta_em` = `conversations.created_at`, `estado` 'aberta', desfecho
- *     e `fechada_em` nulos). É o resíduo que a issue descreve.
- *  2. **ambígua, dois canais** — a mesma demanda com dois vínculos, dois canais,
- *     os dois arquivados: o caso "compartilhada entre canais" da #2822. Apagar
- *     deixaria dois canais sem demanda.
- *  3. **ambígua, card** — `current_demanda_id` aponta para ela. A armadilha
- *     medida: arquivar grava sozinho o próximo passo
- *     `'Revisar atendimento e registrar o desfecho da demanda'`, e um
- *     diagnóstico que tomasse esse texto por trabalho de gente promoveria TODO
- *     resíduo arquivado a legítima — um relatório que sempre recomenda zero.
- *  4. **legítima, próximo passo de gente** — alguém escreveu outro próximo
- *     passo depois do backfill.
- *  5. **legítima, sem vínculo** — vínculo apagado: a consulta não classifica o
- *     que não consegue explicar.
- *  6. **fora do universo** — conversa reaberta depois do backfill: a demanda tem
- *     canal vivo, então não é resíduo e não entra na conta (nem no total).
- *
- * ## Somente-leitura, provado pelo banco
- *
- * A consulta roda dentro de `begin transaction read only`: se um dia ela ganhar
- * um `update`/`delete`, o Postgres recusa e este arquivo fica vermelho. Além
- * disso, um retrato (contagem, ids, estado, desfecho, `fechada_em` e vínculos)
- * é tirado antes e depois — nenhuma linha pode mudar.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -70,14 +21,6 @@ const GUARDA_DO_2825 = "where cv.status <> 'archived'";
 /** O que `fn_service_status` grava sozinho ao arquivar (baseline, bloco da 0222). */
 const PROXIMO_PASSO_DO_ARQUIVAMENTO = "Revisar atendimento e registrar o desfecho da demanda";
 
-/**
- * O backfill como ele rodava em quem atualizou ANTES do #2825: o bloco do
- * apêndice, com a guarda do conserto substituída por `where true`.
- *
- * Sem a conferência da guarda, um baseline futuro que mudasse a linha faria este
- * seed deixar de reproduzir a instalação antiga EM SILÊNCIO — e o arquivo ficaria
- * verde medindo um cenário que não existe no campo.
- */
 function blocoAntesDo2825(): string {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
   const inicio = baseline.indexOf(MARCADOR_INICIO);
@@ -135,12 +78,6 @@ const COLUNAS = [
   "tarefas",
 ] as const;
 
-/**
- * Id da demanda derivada ligada a UMA conversa. Determinístico por conversa, ao
- * contrário de "a demanda do contato": durante a montagem da semente o contato
- * ambíguo tem duas, e escolher por contato pegaria a primeira que o banco
- * devolvesse.
- */
 function demandaDerivadaDe(conversa: string): string {
   const saida = sql(`
     select d.id
@@ -165,11 +102,6 @@ const DEMANDA: Record<string, string> = {
   viva: "",
 };
 
-/**
- * Roda a consulta DENTRO de transação somente-leitura e devolve as linhas já
- * validadas pelo módulo de leitura. `-tA` imprime uma linha por registro com
- * `|`; as tags de comando (`BEGIN`/`COMMIT`) são descartadas pela forma.
- */
 function medir() {
   const consulta = readFileSync(join(process.cwd(), CONSULTA), "utf8");
   const saida = sql(`
@@ -190,14 +122,6 @@ function medir() {
   return { linhas: lerLinhas(cruas as ReadonlyArray<Record<string, unknown>>), cruas };
 }
 
-/**
- * Só as linhas das demandas que ESTE arquivo semeou. O backfill antigo roda com
- * `where true` sobre o banco inteiro, e a consulta também: contar sobre o banco
- * faria o total depender do que mais existe nele (o molde, ou outro arquivo que
- * divida o banco) — e não do que a semente montou. A derivada da conversa
- * reaberta está no conjunto de propósito: quem a deixa de fora é a CONSULTA, não
- * este filtro.
- */
 function daSemente<T extends { readonly demanda_id: string }>(linhas: readonly T[]): T[] {
   const semeadas = new Set(Object.values(DEMANDA));
   return linhas.filter((l) => semeadas.has(l.demanda_id));
@@ -331,9 +255,6 @@ describe("o diagnóstico separa resíduo de demanda legítima numa instalação 
     expect(derivadas).toBe("6");
     const arquivadas = sql(`select count(*) from public.conversations
       where id in (${lista(CONVERSAS)}) and status = 'archived';`).trim();
-    // Sete conversas semeadas; a do caso 6 foi reaberta de propósito. Se o
-    // arquivamento tivesse falhado em qualquer uma, o universo encolheria e as
-    // contagens de categoria passariam a medir outra coisa.
     expect(arquivadas).toBe("6");
     expect(
       sql(`select proximo_passo from public.demandas where contact_id = '${CT_CARD}';`).trim(),
@@ -415,9 +336,6 @@ describe("o diagnóstico separa resíduo de demanda legítima numa instalação 
     const depois = retrato();
     expect(linhas.length).toBeGreaterThan(0);
     expect(depois, "o diagnóstico escreveu no banco").toBe(antes);
-    // Nenhum desfecho inventado: a constraint `demandas_desfecho_coerente` exige
-    // desfecho junto de fechada_em, e escolher um para estas linhas afirmaria o
-    // que não aconteceu (#2992).
     expect(
       sql(`select count(*) from public.demandas
             where contact_id in (${lista(CONTATOS)}) and (desfecho is not null or fechada_em is not null);`).trim(),

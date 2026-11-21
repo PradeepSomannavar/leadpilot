@@ -1,22 +1,3 @@
-/**
- * #3876 (metade "filas visíveis") — a fila vira FILTRO da lista, CONTAGEM por
- * fila e COR no seletor do Inbox.
- *
- * ─── O que foi medido antes desta fatia ─────────────────────────────────────
- *
- * `GET /api/v1/conversations` não aceitava `sector`, e nenhum controle da tela
- * pedia fila: a coluna `conversations.sector_id` existia desde a 9062, a cor
- * desde a 9084, e a tela não lia nenhuma das duas. Por isso os casos abaixo
- * atravessam a cadeia inteira, na ordem em que ela rompe em silêncio:
- *
- *   schema (aceita) → rota (lê da URL) → handler (filtra no WHERE) →
- *   hook (serializa) → contagem (conta a fila escolhida E cada fila).
- *
- * A rotura em QUALQUER elo é invisível para o typecheck — é literalmente o
- * defeito que `rota-le-todo-filtro-do-schema` já pegou duas vezes (`tag`,
- * `comando`). Aqui ele é medido elo por elo, e o elo do desenho (a cor no
- * seletor) é medido em DOM de verdade.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -153,9 +134,6 @@ describe("#3876 — o seletor mostra a fila com a cor dela", () => {
   });
 
   it("organização sem filas NÃO desenha o seletor (módulo Setores desligado ou sem fila)", async () => {
-    // A página só passa lista quando o módulo está ligado e há fila; ausente é
-    // o caso de quem não usa Setores — e um controle que abre lista vazia é
-    // ruído na coluna de 280 px.
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>

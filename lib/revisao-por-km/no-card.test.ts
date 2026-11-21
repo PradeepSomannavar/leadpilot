@@ -10,15 +10,6 @@ vi.mock("@/lib/revisao-por-km/modulo", () => ({
 import { armarProximaRevisaoNoCard } from "@/lib/revisao-por-km/no-card";
 import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
 
-/**
- * A PORTA DO CARD (#4376): o PATCH do negócio (tela, API, MCP, webhook de
- * entrada) grava o km e a data prevista é armada na mesma passada — no fuso da
- * ORGANIZAÇÃO, com a função do banco que já grava `custom_fields`.
- *
- * O caso que discrimina: 01/04/2026 às 01h UTC ainda é 31/03 em São Paulo. Um
- * "hoje" do servidor projetaria um dia a mais e o aviso sairia no dia errado.
- */
-
 const CAMPOS_DO_FUNIL = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
   { key: "km_atual", label: "Km atual", type: "number" },

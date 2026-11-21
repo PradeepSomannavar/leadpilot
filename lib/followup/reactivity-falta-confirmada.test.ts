@@ -1,27 +1,3 @@
-/**
- * O MOTOR NO GATILHO «FALTA CONFIRMADA PELA EQUIPE» (#3400).
- *
- * ## Por que o default deste kind é `true`, e não `false`
- *
- * `cancel_on_reply` nasce desligado para todo gatilho, e isso está certo: quem
- * montou o fluxo escolheu. Em `appointment_no_show` não há escolha a fazer — o
- * interruptor da tela nasce LIGADO e travado, porque a sequência de falta só
- * existe para o silêncio de quem não compareceu (doutrina dos modelos de
- * clínica: quem marca consulta é o atendimento, que tem a agenda na mão).
- *
- * A tela mentia: mostrava ligado e gravava sem o campo. Persistir no próximo
- * salvamento consertaria só o futuro — todo fluxo já salvo pela tela antiga
- * continuaria roteando por cima do paciente que acabou de responder, que é
- * exatamente o efeito relatado. Por isso a garantia mora AQUI, onde o
- * comportamento é decidido: ausente nesse kind significa `true`.
- *
- * O que NÃO se abre mão: um `false` DECLARADO (API, importação, portabilidade)
- * continua respeitado. Default não é sequestro de configuração.
- *
- * O que este arquivo não prova: qual caminho de código gravou o
- * `trigger_config`. Isso é a tela, medida em
- * `app/app/ai/followups/[id]/_components/TriggerConfigControl-falta.test.tsx`.
- */
 
 import { describe, expect, it } from "vitest";
 

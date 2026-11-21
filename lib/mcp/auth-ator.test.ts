@@ -1,17 +1,3 @@
-/**
- * Quem um token de servidor É, para o resto do sistema.
- *
- * Esta função decide duas coisas que não se parecem uma com a outra:
- *
- *   - o que vai para colunas `…_by_user_id`, que têm FK para `auth.users`;
- *   - se o gate `pre_go_live` do canal se aplica (ele é pulado para pessoas,
- *     porque envio humano não responde pelo modo de teste da IA).
- *
- * Enquanto o token comum era `type: "user"`, as duas saíam erradas ao mesmo
- * tempo: todo INSERT por token morria na FK (medido: 500 em
- * `POST /api/v1/messages`) e uma integração atravessava o modo de teste do
- * canal. Nenhuma das duas aparece como erro de tipo.
- */
 import { describe, expect, it } from "vitest";
 
 import { deriveActor } from "./auth";
@@ -70,10 +56,6 @@ describe("o papel do token", () => {
     return "role" in ator ? ator.role : undefined;
   };
 
-  // A tela grava os escopos na ordem dos cliques: gerente clicado antes de
-  // administrador deixava `role:manager` primeiro, o primeiro encontrado
-  // vencia, e configurar o agente (#2052) fechava em 403. As duas ordens
-  // existem em banco, então as duas têm de valer admin.
   it("gerente clicado ANTES de administrador: vale o administrador", () => {
     expect(papel(["mcp:read", "role:manager", "role:admin", "config:write"])).toBe("admin");
   });

@@ -1,19 +1,3 @@
-/**
- * Central de Conexões — a aba OCULTA não pergunta o status da sessão (refs #2821).
- *
- * O diálogo de pareamento pergunta o estado da sessão a cada 3 s enquanto o
- * fluxo de conexão está em andamento — é o que faz o QR aparecer e o
- * "conectado" chegar sozinho. Com a aba escondida o tick continuava saindo:
- * cada um é uma consulta ao transporte, numa tela em que ninguém está
- * escaneando nada. A guarda é a convenção da casa, a mesma do refetch de
- * segurança (`hooks/realtime/useRefetchDeSeguranca.ts`, PR #2821); a
- * atualização da interface (`hooks/auth/InterfaceRefresh.tsx`) também pula o
- * trabalho de rede com a aba oculta.
- *
- * O que este arquivo prova, sem mudar a cadência de 3 s: com a aba visível o
- * refetch continua correndo (o fluxo precisa acompanhar o pareamento), com a
- * aba oculta ele para, e volta a correr quando a aba retorna.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -87,12 +71,6 @@ function wrap(ui: React.ReactNode) {
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
 }
 
-/**
- * Quantas vezes o status da sessão foi consultado. A URL EXATA é a do refetch
- * do diálogo: os filhos da tela (acervo, acesso de IA, pareamento, renomear)
- * batem em URLs com sufixo, e o health check inicial consulta a mesma URL uma
- * vez só — por isso a linha de base é tirada DEPOIS dele.
- */
 function consultasDeSessao(): number {
   return getMock.mock.calls.filter(([url]) => url === `/api/v1/channel-sessions/${A}`).length;
 }

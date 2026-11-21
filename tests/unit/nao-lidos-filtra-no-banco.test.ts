@@ -2,23 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 
-/**
- * O FILTRO DE "NÃO LIDOS" TEM DE ACONTECER NO BANCO, NÃO NA PÁGINA.
- *
- * ─── O defeito, medido na tela de uma instalação real ────────────────────────
- * `onlyUnread` nasceu como estado de componente e virava um predicado aplicado
- * em memória sobre a página JÁ TRUNCADA em 50 linhas. Ligar o botão não gerava
- * requisição nenhuma — provado com controle positivo (trocar de aba, na mesma
- * sessão, gerava). Com as 50 primeiras conversas lidas, a tela afirmava "Sem
- * conversas por aqui" e nem desenhava o "Carregar mais", porque o estado vazio
- * retornava antes dele. Não havia erro, não havia aviso: havia uma tela mentindo.
- *
- * ─── Por que ele é UNIT e não vive em tests/invariants/ ──────────────────────
- * O que estava errado não era o SQL — era o handler nunca ter emitido predicado
- * nenhum. Este arquivo mede exatamente isso, e roda sem Docker. O invariante de
- * banco provaria a semântica do `>`, que nunca esteve em dúvida.
- */
-
 interface Chamada {
   tabela: string;
   metodo: string;
@@ -81,10 +64,6 @@ describe("o filtro de não lidos vira predicado de consulta", () => {
   });
 
   it("⛔ o predicado COMPÕE sobre a consulta que já filtra a organização", async () => {
-    // Este handler usa o admin client, que passa por cima da RLS: o filtro manual
-    // de organização é a ÚNICA barreira. Se alguém "otimizar" abrindo uma consulta
-    // nova só para os não lidos, ela nasce sem barreira nenhuma e devolve conversa
-    // de OUTRO CLIENTE. Vendemos tenants — isto não é severidade alta, é o fim.
     const c = await listar({ unread: true });
     const orgs = emConversas(c, "eq").map((x) => x.args.join(":"));
     expect(orgs).toContain("organization_id:org-1");

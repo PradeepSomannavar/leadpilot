@@ -1,15 +1,3 @@
-/**
- * A espera longa que sobrevive ao contato falar.
- *
- * Cada caso aqui defende uma peça de um mecanismo que só funciona inteiro: o
- * campo no nó (`immune_to_reply`), o piso de 24h que impede apontá-lo para o
- * próprio pé, e a projeção em `dormente` — que é o que tira a inscrição do
- * alcance da reatividade e libera o slot único anti-spam.
- *
- * O caso mais importante do arquivo é o de NÃO-REGRESSÃO: um `wait` sem a flag
- * tem de devolver exatamente o que devolvia antes. A feature inteira é invisível
- * para quem não a liga, e é isso que a torna segura de subir.
- */
 
 import { describe, expect, it } from "vitest";
 
@@ -66,9 +54,6 @@ describe("waitConfigSchema — immune_to_reply", () => {
   });
 
   it("recusa a imunidade na espera adaptativa", () => {
-    // `smart` é "a IA escolhe dentro de uma faixa"; faixa adaptativa com
-    // imunidade é combinação que ninguém pediu. Quem recusa é o `strictObject`
-    // do membro — de graça, sem código nosso.
     const r = waitConfigSchema.safeParse({
       mode: "smart",
       min_ms: 300_000,
@@ -122,9 +107,6 @@ describe("processNode — wait imune projeta `dormente`", () => {
   });
 
   it("ao vencer, avança como qualquer espera — quem acorda é o relógio", () => {
-    // O dormente não tem despertador próprio: volta pelo mesmo claim, cai aqui
-    // com `waitElapsed`, e segue. Um segundo agendador seria o `cron_jobs`
-    // paralelo que esta entrega existe para dispensar.
     const r = processNode({
       node: noWait(true),
       edges: [arestaSempre],
@@ -172,9 +154,6 @@ describe("validatePublish — immune_wait_too_short", () => {
   }
 
   it("recusa imunidade em espera curta", () => {
-    // Uma espera imune de dez minutos prende um lead no meio da conversa: ele
-    // responde, e nada encurta a espera — que é o que a imunidade promete, e o
-    // oposto do que se quer num intervalo curto.
     const r = validateFlowForPublish(grafo(600_000, true));
     expect(codigos(r)).toContain("immune_wait_too_short");
   });
@@ -190,12 +169,6 @@ describe("validatePublish — immune_wait_too_short", () => {
   });
 
   it("a regra do template continua valendo por cima da imune", () => {
-    // `long_wait_needs_template` é a que torna o toque de 28 dias entregável
-    // (janela de 24h do WhatsApp). A imunidade não a substitui nem a relaxa.
-    //
-    // Ela morde o nó de AÇÃO em `ai_message` sem `fallback_template_id` alcançado
-    // por ≥24h de espera — texto fixo não tem fallback a exigir. Por isso este
-    // caso troca a ação do grafo, em vez de reusar a de texto dos outros.
     const g = grafo(VINTE_E_OITO_DIAS, true) as unknown as {
       nodes: Array<{ id: string; config: Record<string, unknown> }>;
     };

@@ -5,24 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-/**
- * ROTA DE API NÃO REDIRECIONA A EMPRESA SUSPENSA: RESPONDE 403 `org_suspended`
- * (spec docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §4;
- * acabamentos do PR 1, itens 6 e 23).
- *
- * `resolveActiveOrg` faz `redirect("/account-suspended")` — certo para página,
- * errado para rota de API: o `fetch` segue o 307 e entrega o HTML da página à
- * tela como se fosse o dado. A rota usa `orgAtivaDaApi` (lib/auth/require-role.ts),
- * que responde o mesmo 403 JSON de `requireRole`, e o cliente
- * (lib/api/client.ts) leva a janela ao hub.
- *
- * Duas direções, pelo AST (comentário não conta):
- *  1. `resolveActiveOrg` não aparece em `app/api/**`;
- *  2. `orgAtivaSemPortao` — a org SEM o portão — só aparece em `app/api/**`
- *     onde ver a org parada é o objetivo. Sem esta direção, o conserto "óbvio"
- *     de quem topar com o 307 seria trocar pela variante sem portão e abrir a
- *     rota para a empresa suspensa.
- */
 const SEM_PORTAO_PERMITIDO = new Map<string, string>([
   [
     "app/api/v1/admin/tenants/[id]/impersonate/route.ts",
@@ -57,10 +39,6 @@ const acusar = (nome: string, pular: (arquivo: string) => boolean = () => false)
 describe("rota de API não redireciona org suspensa (a CLASSE)", () => {
   it("o instrumento enxerga o terreno (controle positivo)", () => {
     expect(API.length).toBeGreaterThan(100);
-    // Basta enxergar o identificador: um piso perto da contagem do dia (era
-    // 20, exatamente o que a main tinha) reprovava quem troca `orgAtivaDaApi`
-    // pelo portão mais forte, `requireRole` — medido no #2456, na rota de
-    // modelos. Quem diz se as rotas estão certas são os dois casos abaixo.
     expect(API.filter((f) => usosDoIdentificador(f.fonte, f.arquivo, "orgAtivaDaApi").length > 0).length)
       .toBeGreaterThan(0);
   });

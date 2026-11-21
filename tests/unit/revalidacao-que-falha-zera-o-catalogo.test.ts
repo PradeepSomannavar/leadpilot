@@ -1,25 +1,3 @@
-/**
- * POST /api/v1/ai/credentials/:id/revalidate — quando a revalidação FALHA, o
- * catálogo de modelos é zerado.
- *
- * ─── O defeito que este arquivo guarda ────────────────────────────────────
- *
- * O ramo de falha gravava `validated_at: null` e `validation_error`, e deixava
- * `models_available` como estava. A lista fica da validação ANTERIOR, e a tela
- * a mostra: `CredentialCard.tsx` desenha `credential.models_available?.length`
- * ao lado da mensagem de erro. Quem olha vê "Falha na validação" e, embaixo,
- * uma contagem de modelos — uma credencial que deixou de ser confiável com
- * cara de credencial pronta.
- *
- * Recorte do PR #714, de @betoarts. O commit dele não trouxe teste; este
- * arquivo é da triagem, e existe porque a diferença no diff é de uma linha e o
- * efeito dela só aparece na segunda revalidação.
- *
- * ─── Por que o caso de SUCESSO está aqui ──────────────────────────────────
- *
- * Sem ele, zerar sempre passaria: a guarda ficaria verde com o defeito oposto,
- * que é pior (o usuário perde o catálogo de uma credencial que FUNCIONA).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

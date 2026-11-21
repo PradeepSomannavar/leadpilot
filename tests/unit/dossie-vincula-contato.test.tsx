@@ -1,29 +1,3 @@
-/**
- * VINCULAR UM CONTATO A UM NEGÓCIO QUE JÁ EXISTE (#852, fatia S3).
- *
- * ─── O DEFEITO QUE ESTE ARQUIVO PRENDE ──────────────────────────────────────
- *
- * O dossiê mostrava, para negócio sem contato, um parágrafo passivo — "Este
- * negócio não tem contato vinculado." — e nada mais. Quem entrava pelo funil e
- * criava o negócio sem contato (ou cujo contato foi apagado depois) não tinha
- * NENHUM caminho de tela para consertar: a ficha só sabia LER o vínculo.
- *
- * O backend nunca foi o obstáculo: `updateLeadSchema` já aceita `contact_id`
- * (`lib/schemas/leads.ts`) e `updateLeadHandler` já grava o campo
- * (`app/api/v1/leads/_handler.ts`). O que faltava era a tela.
- *
- * ─── O QUE ESTE ARQUIVO PROVA, E O QUE NÃO PROVA ────────────────────────────
- *
- * O PATCH aqui é o de VERDADE: `useEditLead` não é dublado, e o `apiClient` é —
- * então a asserção `api.patch("/api/v1/leads/l-1", { contact_id: "c-2" })` é a
- * requisição que sai do navegador, não o argumento de um dublê. Dublar o hook
- * deixaria passar justamente o defeito que importa: um `contact_id` montado no
- * lugar errado do corpo, ou um PATCH em outra rota.
- *
- * O que NÃO é provado aqui: o handler do servidor (o campo já era aceito antes
- * desta fatia) e a busca de contatos por telefone (é a rota de contatos que já
- * existe; aqui só se confere que a MESMA fonte é usada, com o termo digitado).
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -43,9 +17,6 @@ vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError }));
 vi.mock("@/hooks/contacts/useContact", () => ({ useContact }));
 vi.mock("@/hooks/contacts/useContactList", () => ({ useContactList }));
-// A CHAVE vem do módulo REAL: é ela que prende a leitura e a escrita ao mesmo
-// `queryKey`. Escrever a chave à mão aqui deixaria o teste feliz com uma chave
-// que a tela não usa — o defeito de "salvei e não mudou nada".
 type ModuloDeRelacionados = {
   chaveDosContatosRelacionados: (leadId: string | null) => readonly string[];
 };
@@ -200,9 +171,6 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
     await waitFor(() =>
       expect(screen.queryByText("This deal has no linked contact.")).toBeNull(),
     );
-    // O nome tem de estar na FICHA, não na lista do seletor — a lista também
-    // escreve "João Souza", e aceitar qualquer ocorrência provaria só que a
-    // busca devolveu alguém.
     const ficha = screen.getByTestId("contato-do-negocio");
     expect(within(ficha).getByText("João Souza")).toBeInTheDocument();
     expect(within(ficha).getByText("+551****7777")).toBeInTheDocument();
@@ -259,9 +227,6 @@ describe("dossiê — vincular contato a um negócio que já existe (#852)", () 
   });
 
   it("contato que não carrega ainda pode ser desvinculado — é quando mais precisa", async () => {
-    // Contato apagado, fundido ou fora do alcance: a ficha não abre, e o
-    // vínculo quebrado continua pendurado no negócio. Sem o botão aqui, o
-    // conserto dependeria do banco.
     useContact.mockReturnValue({ data: undefined, isLoading: false, isError: true });
     montar({ contactId: "c-1" });
     api.patch.mockResolvedValue({ data: { id: "l-1", contact_id: null } });

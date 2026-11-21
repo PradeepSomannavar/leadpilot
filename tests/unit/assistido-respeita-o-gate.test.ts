@@ -1,21 +1,3 @@
-/**
- * O rascunho do modo ASSISTIDO respeita as mesmas travas do automático.
- *
- * O drain (`lib/agent-engine/edge/crm/drain.ts`) desliga o gate de
- * elegibilidade antes de enfileirar quando a org tem agente assistido publicado
- * no canal (`canAssist`). Isso é deliberado — o rascunho é o produto do modo —
- * mas deixava o turno como ÚNICO responsável pela checagem, e o ramo assistido
- * de `createInboundTurnHandler` devolvia ANTES de `runAgentTurn`, onde as
- * guardas moram.
- *
- * O gate não é só o pré-go-live: na mesma consulta ele lê `contacts.force_human`,
- * `conversations.assignee_kind` (dono humano) e `bot_silenced_until`
- * (`lib/ai/elegibilidade/consulta-pg.ts`). Sem estas guardas, uma conversa que
- * uma PESSOA assumiu continuava recebendo rascunho do robô.
- *
- * O harness de mocks é o mesmo de `autonomia-routing-selection.test.ts`, de
- * propósito: mudar só a variável em teste.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublishedAgentConfig } from '@/lib/agent-engine/agent/agent-config';
 
@@ -25,9 +7,6 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/agent-engine/agent/router-config', () => ({ loadActiveRouter: mocks.router }));
 vi.mock('@/lib/agent-engine/agent/intent-classifier', () => ({ classifyIntent: mocks.classify }));
-// O spread do original É obrigatório: o ramo assistido agora roda as detecções
-// determinísticas (#1648) e usa `matchesHandoffKeyword` DESTE módulo — mock de
-// módulo inteiro sem ele transformava a chamada em TypeError no meio do turno.
 vi.mock('@/lib/agent-engine/agent/agent-config', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   loadPublishedAgentConfigById: mocks.byId, loadPublishedAgentConfig: mocks.bySession,
@@ -97,9 +76,6 @@ beforeEach(() => {
 });
 
 describe('o assistido não rascunha em conversa que já tem dono', () => {
-  // Um caso por MOTIVO real que a mesma consulta devolve: dono humano,
-  // `force_human` e silêncio do bot. São ramos distintos da regra pura, e
-  // testar só um deixaria os outros dois sem guarda.
   it.each(['dono_humano', 'force_human', 'bot_silenciado'] as const)(
     'gate diz não (%s) → nenhum rascunho é gerado',
     async motivo => {

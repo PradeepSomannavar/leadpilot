@@ -4,28 +4,6 @@ import { GET } from "@/app/api/v1/cron/risk-watcher/route";
 import type { EstadoCalculado } from "@/lib/leads/risk-seed";
 import { observaTravessias } from "@/lib/leads/risk-worker";
 
-/**
- * UMA GRAVAÇÃO RUIM CUSTA UMA LINHA — e a falha chega a quem lê o cron.
- *
- * O observador de risco lançava na primeira gravação recusada, e o `catch` da
- * rota engolia a organização inteira: as demais travessias nem eram avaliadas,
- * e o vencimento de reativações daquela org também não rodava. O conserto
- * (recorte do #803) troca o `throw` por `continue` + contagem.
- *
- * Os testes de `sinceDoBucket` guardam a CAUSA (o `since` no futuro). Este
- * guarda a AMPLIFICAÇÃO, que é o que continua valendo para qualquer recusa
- * futura que não seja essa — e guarda as duas pontas juntas:
- *
- *   1. a linha seguinte à recusada é gravada (o laço não para);
- *   2. a recusa é CONTADA e aparece na resposta do cron. Trocar "para e grita"
- *      por "não faz e cala" seria pior que o defeito: antes a org aparecia em
- *      `organizations_com_erro`; depois do `continue` ela sai de lá, e só o
- *      campo `gravacoes_falhas` ocupa o lugar dela.
- *
- * A linha recusada vem PRIMEIRO de propósito: com o `throw` de volta, a
- * segunda nunca seria gravada — é a ordem que faz o teste distinguir.
- */
-
 const ORG = "00000000-0000-4000-8000-000000000001";
 const AGORA = new Date("2026-09-12T22:00:00Z");
 const RECUSA = 'new row for relation "crm_lead_risk_states" violates check constraint "crm_lead_risk_states_since_no_passado"';
@@ -44,9 +22,6 @@ vi.mock("@/lib/leads/risk-seed", () => ({
   calculaBucketsAtuais: async () => estados,
 }));
 
-// `em_voo` vindo de "sem estado gravado" é travessia SILENCIOSA (ver `narra`):
-// nenhuma linha de timeline, nenhuma proposta. Os dublês abaixo existem só para
-// o módulo carregar; se o caminho os alcançar, o teste mediu outra coisa.
 vi.mock("@/lib/leads/reactivation", () => ({
   propoeReativacao: async () => {
     throw new Error("travessia silenciosa não propõe reativação");
@@ -57,11 +32,6 @@ vi.mock("@/lib/leads/reactivation", () => ({
 let recusarLead: string | null = null;
 let gravados: string[] = [];
 
-/**
- * Dublê mínimo do client: só a fatia que a rota e o observador usam. Tabela não
- * modelada estoura, para o teste não passar por engano num caminho que ele não
- * representa.
- */
 function adminDuble() {
   return {
     from(tabela: string) {

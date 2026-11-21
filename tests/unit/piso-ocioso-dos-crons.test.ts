@@ -1,18 +1,3 @@
-/**
- * O PISO OCIOSO, ROTA POR ROTA (#3731, parte 1) — a saída antecipada e o
- * caminho normal, na mesma régua.
- *
- * Para cada uma das cinco rotas que ganharam o portão:
- *
- * - recurso DESLIGADO (fila vazia): responde `pulado: recurso_ocioso`, NÃO chama
- *   o trabalho e — o ponto do defeito — NÃO faz uma única requisição ao
- *   Supabase (`from`/`rpc` do cliente admin, contados no dublê);
- * - recurso LIGADO: o trabalho roda como sempre. Sem este lado, "economizar"
- *   poderia ser só "desligar o cron", e o teste passaria feliz.
- *
- * O portão em si (quantas consultas, quando vence, o que faz na falha) tem teste
- * próprio em lib/cron/piso-ocioso.test.ts.
- */
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -124,11 +109,6 @@ const CASOS: Caso[] = [
     provaDoCaminhoNormal: () => h.candidatos.mock.calls.length,
   },
   {
-    // #3878: a ÚLTIMA rota de minuto a minuto sem saída barata. Cada batida
-    // fazia duas leituras de `event_log` (a varredura de `processing` preso e a
-    // de `pending`) mesmo ociosa — e `event_log` é o endpoint nº 1 do egress no
-    // relato. O trabalho é dublado; o caminho normal é provado pela LEITURA da
-    // fila, que é exatamente o que o portão economiza.
     rota: "routing-worker",
     trabalho: () => h.routing.mock.calls.length,
     // O trabalho é dublado: `runRoutingWorker` É a fronteira do PostgREST, então
@@ -157,9 +137,6 @@ beforeEach(() => {
   esquecerRetrato();
 });
 
-// O retrato é estado de módulo: deixar um semeado para trás mudaria a próxima
-// rota da suíte (a saída antecipada é silenciosa, então o estrago apareceria
-// como um teste alheio "sem fazer nada").
 afterEach(() => {
   esquecerRetrato();
 });
@@ -188,9 +165,6 @@ describe.each(CASOS)("cron $rota", ({ rota, trabalho, exigeBanco, provaDoCaminho
 
 describe("cron agenda-google-push: o portão é o da rota, não o da conexão saudável", () => {
   it("sem conexão saudável, mas com compromisso a empurrar: o push RODA", async () => {
-    // A rota não filtra o status da conexão: o compromisso de uma conexão que
-    // precisa de atenção ainda passa pelo executor e recebe o aviso "Confira a
-    // conexão". Um portão por `healthy` o deixaria pendente sem aviso.
     semearRetrato({ ...TODOS_DESLIGADOS, agenda_google_push: true });
     const res = await chamar("agenda-google-push");
 

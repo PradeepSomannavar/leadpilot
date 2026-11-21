@@ -1,10 +1,3 @@
-/**
- * O diálogo chamava `rename.mutate` só com `onSuccess`. Quando o PATCH falhava
- * (nome já usado, rede), a tela não dizia nada: o botão voltava do "Salvando…"
- * e o usuário clicava de novo achando que o clique não pegou.
- *
- * O teste guarda o COMPORTAMENTO — o erro aparece e o nome digitado sobrevive.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

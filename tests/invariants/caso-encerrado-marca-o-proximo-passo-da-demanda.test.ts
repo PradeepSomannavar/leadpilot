@@ -1,39 +1,3 @@
-/**
- * O CASO ENCERRADO MARCA O PRÓXIMO PASSO DA DEMANDA — E SÓ DA SUA (#2294).
- *
- * A migration 0505 (`trg_demanda_marca_proximo_passo_com_o_caso`) já está na
- * `main`, e o irmão `tests/unit/demanda-marca-proximo-passo-com-o-caso.test.ts`
- * lê o FONTE: ele reprova quem mexe na migration, mas não prova que o gatilho
- * DISPARA, que a guarda SEGURA o passo de alguém, nem que o filtro de tenant
- * vale. Este arquivo é a outra metade — cada caso escreve no Postgres real
- * (o efêmero do `scripts/test-db.sh`, com o `baseline.sql` aplicado em modo
- * install E update) e lê de volta.
- *
- * ## Os 5 pontos do corpo da issue, um por caso
- *
- *   1. `resolved` e `cancelled` preenchem `proximo_passo` da demanda que o
- *      caso abriu — e nada mais: `estado`, `desfecho` e `fechada_em` ficam como
- *      estavam (a doutrina proíbe o sistema decidir que a demanda acabou);
- *   2. a SEGUNDA mudança de status não reescreve um `proximo_passo` já
- *      preenchido — é este caso que fica vermelho sob sabotagem;
- *   3. `escalated` (não terminal) não tem efeito algum;
- *   4. demanda de OUTRA organização com o mesmo `agent_case_id` não é tocada;
- *   5. sabotagem: tirar `and proximo_passo is null` do `where` do gatilho
- *      deixa o caso 2 vermelho (provado no gate, restaurado byte a byte).
- *
- * ## Por que o caso 2 não pode ser o caso 1
- *
- * O gatilho grava UMA constante. Se o caso 2 só repetisse "o texto do gatilho
- * está lá", sabotar a guarda mudaria o `where` para... casar a mesma linha e
- * gravar a MESMA constante, e o teste continuaria verde — sabotagem que não
- * derruba nada não prova nada. É por isso que o caso 2 dá à demanda um passo
- * de PESSOA entre as duas mudanças de status: com a guarda, o `update` casa
- * ZERO linhas (e a `revision` da demanda nem sobe, porque `trg_demanda_revision`
- * só existe para linha atualizada); sem ela, o passo da pessoa vira a constante
- * do sistema e o caso cai com o valor literal na mensagem.
- *
- *   pnpm test:db tests/invariants/caso-encerrado-marca-o-proximo-passo-da-demanda.test.ts
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
@@ -77,11 +41,6 @@ function valor(demanda: string, coluna: string): string {
   return linha;
 }
 
-/**
- * Transição de status do caso, contando as linhas — uma troca que não casa
- * nenhuma linha derruba o teste aqui, com a razão escrita, em vez de aparecer
- * depois como "o gatilho não agiu" (quando o que não aconteceu foi a troca).
- */
 function trocarStatus(caso: string, de: string, para: string): void {
   const saida = sql(`
     with w as (

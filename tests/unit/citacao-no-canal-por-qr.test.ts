@@ -1,31 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A CITAÇÃO EXISTIA EM TODA PARTE, MENOS ONDE ELA SAI.
- *
- * ─── O defeito, visto por quem usa ──────────────────────────────────────────
- *
- * O caminho estava inteiro: a tela deixa escolher a mensagem, o handler resolve
- * o `external_id` da citada, o banco guarda `reply_to_message_id`, e a bolha
- * aparece pendurada na original. No CRM.
- *
- * No WhatsApp do cliente chegava mensagem SOLTA. O adapter do canal por QR
- * simplesmente não lia `envelope.replyToExternalId` — o campo existia no
- * envelope, o canal intermediado já o usava, e este ignorava.
- *
- * É o pior formato de defeito deste produto: a tela promete, nada fica
- * vermelho, e quem descobre é o atendente quando o cliente responde sem
- * entender do que se fala.
- *
- * ─── O formato do id é onde isto falharia em silêncio ──────────────────────
- *
- * `reply_to` quer o id COMPLETO (`{fromMe}_{chatId}_{bareId}`). O WAHA é
- * assimétrico (ver `bareWaMessageId`): a resposta de envio devolve o cru, o
- * webhook devolve o completo. Medido numa instalação real: as 1.734 mensagens
- * de ENTRADA têm o completo — e citar o que o CLIENTE disse é o caso que
- * importa.
- */
-
 const fetchOriginal = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = fetchOriginal;
@@ -74,19 +48,6 @@ describe("o canal por QR manda a citação", () => {
 });
 
 describe("o adapter repassa o que o envelope traz", () => {
-  /**
-   * ⚠️ O CLIENTE É DUBLADO, e não montado a partir de env.
-   *
-   * A primeira versão usava `vi.stubEnv` para dar `WAHA_BASE_URL` e
-   * `WAHA_API_KEY` ao `getWahaClient()`. Passava na minha máquina e FALHOU no
-   * CI — porque `lib/env.ts` parseia `process.env` uma vez, no carregamento do
-   * módulo, e o stub chega depois. Sem env, `getWahaClient()` devolve `null`, o
-   * adapter sai por cima e nenhum corpo é capturado.
-   *
-   * Ou seja: o teste dizia "a citação chega" porque a MINHA máquina tinha as
-   * credenciais. Teste que depende do ambiente de quem roda não prova nada — e
-   * este mentia para o lado pior, o verde.
-   */
   it("`replyToExternalId` chega ao corpo do envio", async () => {
     const chamadas: unknown[][] = [];
     vi.doMock("@/lib/waha/client", async (orig) => ({
@@ -116,12 +77,6 @@ describe("o adapter repassa o que o envelope traz", () => {
     vi.resetModules();
   });
 
-  /**
-   * O que fica gravado BARE é só o que é nosso (`fromMe`): o envio do CRM e,
-   * desde o #1855, o eco do que o dono digitou no celular. O WAHA quer o id
-   * completo; mandar o bare citaria nada. O adapter completa pela mesma regra de
-   * editar e apagar (`true_<chat>_<bare>`). Efeito contra um WAHA real NÃO medido.
-   */
   it.each([
     ["composto passa intacto", CITADA, CITADA],
     ["bare vira o id completo do nosso lado", "3EB0NOSSO", "true_595@c.us_3EB0NOSSO"],

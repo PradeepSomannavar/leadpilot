@@ -1,37 +1,9 @@
-/**
- * O CADASTRO PRECISA DIZER QUANDO NÃO VAI EXISTIR E-MAIL PARA CLICAR.
- *
- * ─── O defeito, medido pela tela ────────────────────────────────────────────
- *
- * Provedor de auth com "Confirm email" DESLIGADO faz `signUp()` devolver uma
- * SESSÃO junto do usuário: a pessoa já entrou. Como a action devolvia só
- * `{ ok: true }`, a tela mostrava "Enviamos um link de confirmação para … abra
- * o e-mail e clique no link para ativar sua conta" — uma instrução impossível
- * de cumprir, porque e-mail nenhum foi enviado.
- *
- * Medido na `origin/main` @ `4d50f63f`, com `GOTRUE_MAILER_AUTOCONFIRM=true`,
- * dirigindo a tela: o texto acima aparecia, o cookie de sessão `sb-deskcomm-auth`
- * estava no browser, e `user_organizations` do usuário novo vinha `[]`. A pessoa
- * ficava esperando para sempre, autenticada e sem organização, sem motivo para
- * descobrir que a saída existe. Achado de @KIRAzinx566, com cliente real preso.
- *
- * ─── O que este arquivo guarda ──────────────────────────────────────────────
- *
- * Que `sessao_ativa` reflita a SESSÃO que o provedor devolveu — nos dois
- * sentidos. Guardar só o caso "com sessão" deixaria verde um `sessao_ativa: true`
- * constante, que mandaria para `/get-started` quem de fato precisa confirmar o
- * e-mail: pessoa sem sessão nenhuma, que cairia no `requireAuth()` e voltaria
- * para o login sem nunca ler que um e-mail a espera.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
 
-// O client admin que `criarContaDeConvite` usa quando o GoTrue está com o
-// cadastro público fechado (#1653). Hoisted porque o factory do `vi.mock` roda
-// antes das declarações deste arquivo.
 const admin = vi.hoisted(() => ({ createUser: vi.fn(), deleteUser: vi.fn(), from: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: vi.fn(() => ({
@@ -131,14 +103,6 @@ describe("signUp — a tela precisa saber se a sessão já veio aberta", () => {
   });
 });
 
-/**
- * A COBRANÇA LIGADA E O PLANO DO CADASTRO (#2846, doc 146 opção B).
- *
- * A action recusa ANTES do GoTrue o que o gatilho `fn_trial_na_criacao_da_org`
- * recusaria depois — senão a conta nasceria sem organização. O critério é o do
- * gatilho: sem escolha, vale o padrão; sem padrão e com plano oferecido, recusa;
- * sem plano NENHUM, passa e a empresa nasce isenta.
- */
 describe("signUp — o plano do cadastro com a cobrança ligada", () => {
   const OFERECIDO = "11111111-1111-4111-8111-111111111111";
   const PADRAO = "22222222-2222-4222-8222-222222222222";
@@ -232,12 +196,6 @@ describe("signUp — o plano do cadastro com a cobrança ligada", () => {
   });
 });
 
-/**
- * A instalação em `so_convite` (migration 0233).
- *
- * A tela de `/signup` também recusa, mas a tela é adulterável e esta action é
- * chamável direto — sem os casos abaixo, o modo fechado seria decoração.
- */
 describe("signUp — instalação que só aceita convidados", () => {
   beforeEach(() => {
     vi.resetModules();
@@ -256,16 +214,10 @@ describe("signUp — instalação que só aceita convidados", () => {
     const res = await signUp(entrada());
 
     expect(res).toEqual({ ok: false, error: "somente_convite" });
-    // A parte que importa: a recusa acontece ANTES do provedor. Se a conta
-    // nascesse e só o provisionamento fosse barrado depois, a instalação
-    // acumularia contas órfãs de quem nunca poderia entrar.
     expect(signUpDoProvedor).not.toHaveBeenCalled();
   });
 
   it("CONTROLE — com convite VÁLIDO, o modo fechado não atrapalha", async () => {
-    // Sem este caso, uma recusa que ignorasse o convite passaria — e o modo
-    // fechado trancaria justamente quem ele existe para deixar entrar. É o
-    // mesmo erro que a regra de nginx cometeu na instalação real.
     const { signInviteToken, INVITE_TTL_SECONDS } = await import("@/lib/auth/invite-token");
     const dados = entrada();
     const token = signInviteToken({
@@ -283,10 +235,6 @@ describe("signUp — instalação que só aceita convidados", () => {
     const { signUp } = await import("./signUp");
     const res = await signUp(
       {
-        // `full_name` passou a ser exigido de quem entra por CONVITE (a main de
-        // hoje): quem é convidado pula o onboarding e ficava sem nome para
-        // sempre. Este caso é sobre a política de cadastro, não sobre o nome —
-        // o campo entra para o payload ser o que a action aceita hoje.
         full_name: "Convidada da Silva",
         email: dados.email,
         password: dados.password,
@@ -300,15 +248,6 @@ describe("signUp — instalação que só aceita convidados", () => {
   });
 });
 
-/**
- * O GoTrue com `disable_signup` LIGADO — a trava que fecha `POST /auth/v1/signup`
- * para quem tem a anon key do navegador, e que por isso fecha também o convite.
- *
- * É o cenário da issue #1653: instalação em `so_convite` que sincronizou o
- * `GOTRUE_DISABLE_SIGNUP` do próprio Supabase. Sem os casos abaixo, o convite
- * morreria junto com o buraco — `supabase.auth.signUp()` é exatamente o
- * endpoint recusado, e o defeito viraria "ninguém entra".
- */
 describe("signUp — convite com o cadastro público do GoTrue fechado (#1653)", () => {
   const resend = vi.fn();
 

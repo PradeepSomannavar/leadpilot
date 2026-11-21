@@ -1,19 +1,3 @@
-/**
- * Invariante de COBERTURA do vocabulário: nenhum valor de wire do follow-up
- * chega à tela sem tradução.
- *
- * A lista de valores é DERIVADA, nunca copiada: os que existem em runtime saem
- * do próprio schema Zod (`graph-schema.ts`, `api-schemas.ts`); os dois que são
- * união de tipos puros — `EnrollmentStatus` e `EnrollmentOutcome` — saem do
- * texto de `node-handlers.ts`, lido com o parser do TypeScript. Cópia à mão
- * envelhece calada: quem acrescentasse um operador veria o teste verde e a tela
- * mostrando `between` para o dono da clínica.
- *
- * Um extrator quebrado devolve lista vazia, e lista vazia passa em "todo item
- * tem tradução". Por isso cada derivação tem controle de vacuidade, e os dois
- * tipos puros ainda são conferidos contra uma fonte INDEPENDENTE (o enum de
- * `endConfigSchema`, que o motor devolve como desfecho).
- */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -107,19 +91,11 @@ const RAMIFICACAO_NO_SCHEMA = valoresDoEnum(zod(conditionConfigSchema).shape.bra
 
 // ─── derivação: uniões de tipo puro em node-handlers.ts ──────────────────
 
-// `import.meta.url` sob jsdom não é `file://` — o caminho sai da raiz do
-// projeto (o vitest roda com o cwd nela) e é conferido na hora, para que um
-// arquivo movido reprove alto em vez de derivar lista vazia.
 const NODE_HANDLERS = join(process.cwd(), "lib/followup/node-handlers.ts");
 if (!existsSync(NODE_HANDLERS)) {
   throw new Error(`node-handlers.ts não está em ${NODE_HANDLERS} (cwd=${process.cwd()}) — derivação impossível`);
 }
 
-/**
- * Membros de `export type X = "a" | "b"`. Levanta — em vez de devolver vazio —
- * quando o alias some, muda de forma ou deixa de ser união de literais: um
- * extrator mudo devolveria `[]` e o teste passaria sem ter medido nada.
- */
 function literaisDaUniao(arquivo: string, nome: string): string[] {
   const fonte = ts.createSourceFile(arquivo, readFileSync(arquivo, "utf8"), ts.ScriptTarget.Latest, true);
   let achado: string[] | null = null;
@@ -139,21 +115,7 @@ const SITUACOES_NO_TIPO = literaisDaUniao(NODE_HANDLERS, "EnrollmentStatus");
 const DESFECHOS_NO_TIPO = literaisDaUniao(NODE_HANDLERS, "EnrollmentOutcome");
 
 
-/**
- * Todo par (valor de wire -> texto que o usuário lê) EXPORTADO pelo módulo, e
- * todo mapa, colhidos dos exports em vez de listados aqui.
- *
- * A lista escrita à mão que isto substitui já estava incompleta no dia em que
- * foi escrita: `MODOS_DE_RAMIFICACAO` e `RAMOS_RESERVADOS` entraram no
- * dicionário e nenhuma varredura os alcançou. É o mesmo ponto cego que a regra
- * do underscore tinha, um nível acima — a guarda cobria o que alguém lembrou de
- * inscrever nela.
- */
 function mapasExportados(): Array<[string, Record<string, unknown>]> {
-  // Sem predicado de tipo: `Object.entries` de um módulo devolve a UNIÃO dos
-  // tipos exportados, e estreitar essa união para `Record<string, unknown>` não
-  // compila (as chaves literais de cada mapa não são atribuíveis a `string`
-  // genérico). Coletar e converter por entrada é o que o TypeScript aceita.
   const mapas: Array<[string, Record<string, unknown>]> = [];
   for (const [nome, valor] of Object.entries(vocabulario) as Array<[string, unknown]>) {
     if (typeof valor === "object" && valor !== null && !Array.isArray(valor)) {
@@ -202,11 +164,6 @@ describe("o instrumento está vivo", () => {
   });
 
   it("o extrator de tipo bate com uma fonte independente do próprio arquivo", () => {
-    // `processNode` devolve o `outcome` do nó final como desfecho do
-    // acompanhamento (caso "end"), então todo resultado do `endConfigSchema`
-    // que não seja 'custom' TEM de ser membro de EnrollmentOutcome. As duas
-    // listas saem de lugares diferentes (Zod x parser de tipo): se o extrator
-    // devolvesse lixo, esta igualdade não fecharia por acaso.
     const doNoFinal = RESULTADOS_NO_SCHEMA.filter((r) => r !== "custom");
     expect(doNoFinal.length).toBeGreaterThan(0);
     for (const resultado of doNoFinal) {
@@ -262,13 +219,6 @@ describe("todo valor de wire tem tradução", () => {
 });
 
 describe("vocabulário NOVO não entra escondido", () => {
-  /**
-   * O caso que motivou este bloco: o contrato v2 acrescentou `branching`
-   * (`combined`/`per_check`) ao nó de condição, e a suíte continuou verde
-   * porque ela conferia os valores das listas que EU tinha enumerado. Aqui a
-   * pergunta é outra — existe algum `z.enum` no grafo que nenhum mapa do
-   * dicionário cobre? — e ela não depende de eu lembrar da lista.
-   */
   const TODOS_OS_MAPAS: Array<Record<string, unknown>> = [
     ...mapasExportados().map(([, mapa]) => mapa),
     Object.fromEntries(OPERADORES_NO_SCHEMA.map((op) => [op, true])),
@@ -298,17 +248,9 @@ describe("vocabulário NOVO não entra escondido", () => {
 });
 
 describe("a tradução não é o valor cru disfarçado", () => {
-  /**
-   * Só os valores com `_`: `manual`, `custom` e `tag` são palavras legítimas em
-   * português e coincidir com o wire ali não é vazamento. `waiting_reply` num
-   * rótulo, é.
-   */
   const rotulosPorValor: Array<[string, string]> = rotulosExportados();
 
   it("a colheita de rótulos alcança todos os mapas do módulo", () => {
-    // Controle: colher dos exports só vale se a colheita for gorda. Um filtro
-    // quebrado devolveria pouca coisa e as varreduras abaixo passariam por
-    // omissão — que é exatamente como a lista à mão falhava.
     expect(rotulosPorValor.length).toBeGreaterThan(30);
     for (const esperado of ["Stopped due to a failure", "One exit for each rule", "Converted", "Contact tag"]) {
       expect(
@@ -333,20 +275,12 @@ describe("a tradução não é o valor cru disfarçado", () => {
     }
   });
 
-  /**
-   * Coincidências legítimas: palavras que o português usa e que por acaso são
-   * iguais ao valor de wire. Cada entrada precisa de razão escrita, senão a
-   * allowlist vira o lugar onde os vazamentos vão morar.
-   */
   const COINCIDENCIAS_ACEITAS = new Map([
     ["manual", "'Manual' é o português de manual, e é o texto que TriggerConfigControl já mostra e o e2e seleciona."],
     ["contains", "'Contains' is the natural English operator label and is also the wire value."],
   ]);
 
   it("nenhum rótulo É o valor de wire, mesmo sem underscore", () => {
-    // A regra do `_` acima não pega `gte`, `eq` nem `and` — exatamente os
-    // comparadores de que o Rafael reclamou. E os rótulos dos COMPARADORES não
-    // estavam em varredura nenhuma até aqui: eles não moram num Record simples.
     const tudo: Array<[string, string]> = [
       ...rotulosPorValor,
       ...(CAMPOS_NO_SCHEMA as CampoDaCondicao[]).flatMap((campo) =>
@@ -407,9 +341,6 @@ describe("etiqueta é pertinência, não igualdade", () => {
 
 describe("o ramo em frase — o registro do dossiê", () => {
   it("os quatro reservados têm frase, e o no_reply mantém o texto que a Fila já escrevia", () => {
-    // O risco do v2 é silencioso: `no_reply` deixa de chegar como `class_match`
-    // e vira `branch_id`, então a linha que o tratava fica órfã e a frase vira
-    // o identificador — sem exceção nenhuma. Este caso é o que reprova nisso.
     expect(fraseDoRamo(NO_REPLY_BRANCH_ID)).toBe("when nobody replies");
     for (const ramo of RESERVED_BRANCH_IDS) {
       expect(fraseDoRamo(ramo), `ramo reservado '${ramo}' sem frase`).toBeTruthy();
@@ -426,9 +357,6 @@ describe("o ramo em frase — o registro do dossiê", () => {
   });
 
   it("an unnamed rule becomes the full condition, with lowercase continuation", () => {
-    // Sem isto sairia "quando O contato tem…" — maiúscula no meio da frase, que
-    // ninguém revisa e todo mundo lê. E jamais o id: `regra-2` na tela é o
-    // defeito que este módulo existe para impedir.
     expect(fraseDaRegraSemNome("tag", "eq", "vip")).toBe("when the contact has the tag “vip”");
     expect(fraseDaRegraSemNome("steps_taken", "gte", 3)).toBe("when the flow has taken at least 3 steps");
   });
@@ -528,11 +456,6 @@ describe("rótulos sob contrato de e2e", () => {
 describe("o desfecho fala a língua de quem opera o dossiê (#2014)", () => {
 
   it("o desfecho esgotado lê 'Encerrado sem conversão', e o nó final segue 'Esgotado'", () => {
-    // A issue nomeia as duas palavras de propósito: a que o OPERADOR vê no fim do
-    // acompanhamento (DESFECHOS) é frase; a que o DONO DO FLUXO escolhe no construtor
-    // (RESULTADOS_DO_FIM) é contrato do e2e e não muda aqui.
-    // "sem conversão", não "sem resposta": o nó Fim nasce com `exhausted`, então
-    // o dado não garante que o contato ficou calado (ver o comentário de DESFECHOS).
     expect(DESFECHOS.exhausted).toBe("Ended without conversion");
     expect(RESULTADOS_DO_FIM.exhausted).toBe("Exhausted");
   });

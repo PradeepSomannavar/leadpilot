@@ -1,21 +1,3 @@
-/**
- * O AGENTE VÊ O ÚLTIMO MODELO APROVADO QUE O CLIENTE RECEBEU — mesmo de outro atendimento.
- *
- * Medido numa instalação real: o fluxo de acompanhamento mandou o modelo
- * aprovado com uma oferta (preço com desconto); o cliente respondeu "Sim, quero"
- * no botão OITO dias depois, com o atendimento anterior já fechado. A resposta
- * abriu um atendimento novo, o histórico do agente começa em
- * `service_started_at`, e o modelo ficou de fora: o agente confirmou o preço
- * cheio e se apresentou de novo. O cliente não respondeu mais.
- *
- * O que este arquivo prova, num Postgres com o baseline:
- *   1. o modelo de antes do atendimento entra no contexto, antes da resposta;
- *   2. o diálogo antigo que NÃO é modelo continua fora (o isolamento do
- *      atendimento segue valendo para todo o resto);
- *   3. modelo de mais de 30 dias não entra;
- *   4. o modelo que já está na janela não aparece duas vezes; fora das últimas
- *      N mensagens, volta no começo.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

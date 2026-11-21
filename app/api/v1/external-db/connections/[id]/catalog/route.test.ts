@@ -1,10 +1,3 @@
-/**
- * Catálogo completo — rota do administrador. O que a prova precisa mostrar:
- *   - só o administrador chega ao banco de origem (com a organização DO CONTEXTO);
- *   - a leitura vai AO VIVO (chave de taxa própria) e é auditada com CONTAGENS;
- *   - conexão de outra organização é 404;
- *   - fora do ar vira 502, não exceção.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

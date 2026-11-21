@@ -3,23 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { GOV_ADMIN, GOV_ORG, seedGov, sql } from "./gov-helpers";
 import { motivoDoErro } from "./psql-transporte";
 
-/**
- * 9093: a ligação do canal com o provedor parceiro é gravada só pelo servidor.
- *
- * `zernio_credencial_da_instalacao`, `zernio_account_id`, `zernio_profile_id` e
- * `zernio_webhook_id` decidem com que chave e por qual conta a instalação fala
- * com o provedor, e a chave da instalação alcança todos os números da conta
- * dela. `channel_sessions` tem GRANT ALL para `authenticated`, e as policies
- * deixam o admin da organização inserir e alterar a própria linha direto pela
- * API do banco. Sem o gatilho da 9093, esse admin escreveria "use a chave da
- * instalação com a conta X" sem que o servidor tivesse conectado X.
- *
- * As recusas vêm acompanhadas de controles. O MESMO admin altera outra coluna
- * da MESMA linha, e o service role grava as colunas travadas. Sem isso, um
- * 42501 vindo de outro lugar (RLS, suporte somente leitura) seria lido como
- * prova de que a trava funciona.
- */
-
 const RECUSA = "canal_ligacao_ao_provedor_e_do_servidor";
 /** Outra organização, criada na transação, para o caso de trocar a linha de dona. */
 const OUTRA_ORG = "cccccccc-9093-4000-8000-0000000000aa";
@@ -202,14 +185,6 @@ describe("9093: o servidor (service role) grava a ligação", () => {
     ).toContain("LINHAS:1");
   });
 });
-
-// ─── 9104: a credencial do número oficial também é do servidor ──────────────
-//
-// `meta_token_encrypted`, `meta_phone_number_id` e `meta_waba_id` dizem com que
-// número e com que token a instalação fala com a Meta pela organização. Quem as
-// grava é a rota do servidor (conexão e exclusão do canal oficial), pelo
-// service role. A linha nasce arquivada para não esbarrar no índice único de
-// número ativo nem no limite de canais do plano, que não são o que se mede.
 
 const CANAL_OFICIAL = "cccccccc-9104-4000-8000-000000000001";
 

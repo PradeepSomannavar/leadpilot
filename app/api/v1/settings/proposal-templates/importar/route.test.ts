@@ -33,10 +33,6 @@ vi.mock("@/lib/ai/skills/db", () => ({ getSkillsPool: mocks.getSkillsPool }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   llmEdgeConfigFromEnv: mocks.llmEdgeConfigFromEnv,
 }));
-// O import real de run-model-call puxa o SDK `ai`, que instala um segundo
-// realm de File/Blob e quebra `instanceof File` no jsdom (a rota devolve 400
-// "Nenhum arquivo foi enviado"). A rota só usa daqui as 3 classes de erro,
-// então o mock as recria — o `instanceof` da rota e o do teste usam a mesma.
 const errosLlm = vi.hoisted(() => {
   class LlmBudgetExceededError extends Error {}
   class LlmProviderUnknownError extends Error {}

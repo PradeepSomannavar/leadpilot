@@ -7,32 +7,6 @@ import { NextRequest } from "next/server";
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * MOVER O NEGÓCIO DE ETAPA SEM SAIR DA CONVERSA.
- *
- * Medido numa loja que vende pelo WhatsApp (26/09/2026): o cliente confirmava o
- * pedido na conversa e, para passar o negócio a "Pedido confirmado", quem
- * atendia tinha de sair do Inbox, abrir o quadro, achar o card e arrastá-lo. O
- * painel mostrava "Funil · Etapa" e não deixava mudar.
- *
- * O que estes casos guardam, e por que cada um:
- *
- *  1. **A rota devolve a etapa atual e as etapas ATIVAS, na ordem do quadro.**
- *     Sem `stage_id` o seletor não sabe onde o negócio está; com etapa
- *     arquivada na lista, a tela ofereceria um destino que o quadro não mostra.
- *     O dublê serve o embed da fixture com ou sem o `select` pedi-lo, então a
- *     string do `select` é espionada — senão apagar o embed deixaria isto verde.
- *  2. **O seletor move pelo MESMO caminho do "Mover para…" do quadro**
- *     (`/api/v1/leads/bulk`, ação `move`): é ele que grava atividade, evento e
- *     auditoria. Um PATCH direto no lead moveria o card sem nada disso, e a
- *     etapa que avisa na Central deixaria de avisar quando movida pela conversa.
- *  3. **Etapa de perda é oferecida, mas não move direto** — ela pede motivo, então
- *     abre o `LoseLeadDialog` do quadro, com os motivos do funil que a rota
- *     devolve (o quadro não está em cache aqui). Mover direto seria perder sem
- *     motivo (issue #2871).
- *  4. **Resposta antiga (sem as etapas) não desenha seletor vazio.**
- */
-
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/users/nome-do-atendente", () => ({ nomesDosAtendentes: async () => new Map() }));
 

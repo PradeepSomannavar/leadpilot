@@ -1,11 +1,3 @@
-/**
- * A FORMA do aviso de compromisso (#1612) — a função pura, sem banco.
- *
- * A prova de que o laço USA isto mora em
- * `tests/unit/agenda-aviso-de-compromisso.test.ts`; aqui é o contrato do
- * objeto: quais chaves existem sempre, o que vira `null`, e por que o
- * responsável não tem chave nenhuma.
- */
 import { describe, expect, it } from "vitest";
 
 import { payloadDoAviso } from "./aviso-do-compromisso";
@@ -54,9 +46,6 @@ describe("payloadDoAviso", () => {
   });
 
   it("o endereço escrito e o link da reunião nunca entram no evento", () => {
-    // O objeto vai para `event_log.payload`, que nenhuma anonimização alcança:
-    // o redact anula as duas colunas no compromisso (0184), e uma cópia aqui
-    // sobreviveria a ele. Quem as põe no webhook é o `call_webhook`, da linha.
     const linha = {
       location_kind: "in_person",
       location_details: "Sala 2 — Rua das Flores, 100",

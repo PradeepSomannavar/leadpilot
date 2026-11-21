@@ -3,25 +3,6 @@ import pg from "pg";
 
 import { enqueueJob } from "@/lib/agent-engine/queue/queue";
 
-/**
- * O schema do turno do Operador (spec 16 §3.2, migration 0111).
- *
- * Por que um invariante de banco e não um teste de unidade: o que pode quebrar
- * aqui não é lógica, é CONSTRAINT — e constraint só existe no Postgres. São dois
- * CHECKs, e o segundo é o que morre calado:
- *
- *   1. `job_queue_kind_check` — o kind novo é aceito;
- *   2. `job_queue_turn_needs_contact` — coerência kind ⇔ contato.
- *
- * Esquecer o (2) é o modo de falha realista: o kind passa a existir, o código
- * compila, os testes de unidade passam, e TODO insert de `operator_turn` viola a
- * constraint em produção. O Operador simplesmente nunca roda, e o self-hoster vê
- * um agente que conversa e não registra nada — sem erro na tela.
- *
- * Roda contra o Postgres efêmero do `scripts/test-db.sh`, com o `baseline.sql`
- * aplicado: é o MESMO arquivo que o kit self-host instala, então este teste
- * também prova que a mudança chegou ao apêndice, não só às migrations.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -70,9 +51,6 @@ describe("schema do turno do Operador", () => {
   });
 
   it("REJEITA 'operator_turn' sem contato — operar sem saber sobre quem é sem sentido", async () => {
-    // Este caso é o que guarda o CHECK de coerência nos DOIS sentidos. Sem ele,
-    // alguém "consertaria" o insert removendo o contact_id e o job passaria a
-    // nascer órfão.
     await expect(
       pool.query(
         `insert into job_queue (organization_id, contact_id, kind, payload) values ($1, null, 'operator_turn', '{}')`,
@@ -82,9 +60,6 @@ describe("schema do turno do Operador", () => {
   });
 
   it("dedup por source_event_id: o mesmo turno do Conversador não gera dois Operadores", async () => {
-    // O runtime usa o job_id do turno como chave. Um retry da fila re-executa o
-    // fim do turno; sem dedup, cada retry enfileiraria mais um Operador e o lead
-    // levaria N vezes a mesma ação.
     const fonte = "0be7a70a-0000-4000-8000-00000000000f";
     const a = await enqueueJob(pool, ORG, {
       leadId: CONTACT,

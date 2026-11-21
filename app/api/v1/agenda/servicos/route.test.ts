@@ -6,13 +6,6 @@ import { rpcDoServico } from "@/lib/agenda/servicos/escrita";
 
 import { POST } from "./route";
 
-/**
- * Doc 283 (A): o LUGAR da agenda (mesa, camarote, quadra — #4029) é o módulo
- * `reservas_de_lugar`, desligado de fábrica. Desligado, criar ou converter um
- * recurso em lugar responde 404 ANTES de chegar ao banco; o recurso comum
- * (exigência com unidades) segue como sempre, com o módulo ligado ou não.
- */
-
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: vi.fn(async () => ({ ok: true, organizationId: "org-1", actor: { type: "user", id: "u-1" }, idioma: "pt-BR", apiTokenId: null })),

@@ -49,9 +49,6 @@ vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => lei
 // Grupo nunca deriva (Task 8, controller A): a IA não serve grupos, e a
 // derivação (visão/transcrição paga) não pode ser pedida para eles.
 const conversationRow = { is_group: false };
-// Fixture de erro (fix round 1, ruling do controller): leitura de
-// `conversations.is_group` que falha — o worker precisa fechar FECHADO
-// (não deriva) em vez de assumir `is_group: false` por omissão.
 let conversationReadError: { message: string } | null = null;
 let sessionReadError: { message: string } | null = null;
 let sessionExists = true;
@@ -63,12 +60,6 @@ vi.mock("@/lib/logger", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    // Três consultas agora, cada uma com um encadeamento diferente: a mensagem
-    // casa por `id` + `organization_id` (dois `eq`), a SESSÃO casa só por `id`
-    // (um `eq`), a CONVERSA casa por `id` + `organization_id` (dois `eq`,
-    // igual à mensagem). O dublê responde pela TABELA porque, sem isso, a
-    // consulta da sessão receberia a linha da mensagem — e o worker cairia em
-    // "canal sem mídia" achando que a sessão não existe.
     from: (tabela: string) => ({
       select: () => {
         if (tabela === "conversations") {
@@ -111,14 +102,6 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-/**
- * A sessão que o worker resolve para escolher QUEM baixa.
- *
- * `provider: "waha"` mantém este arquivo exercitando o mesmo caminho de sempre —
- * o que muda é que agora ele passa pelo adapter em vez de chamar o transporte
- * fixo. Se o dublê não existisse, o worker sairia em "canal sem mídia" e todos
- * os casos abaixo passariam por AUSÊNCIA.
- */
 const sessionRow = {
   provider: "waha",
   waha_session_name: "default",
@@ -360,16 +343,6 @@ describe("persistMessageMedia", () => {
   });
 });
 
-/**
- * FOTO SÓ PASSA PELA VISÃO QUANDO ALGUÉM DA EMPRESA VAI LER A DESCRIÇÃO.
- *
- * Com `MEDIA_VISION_WITHOUT_READER=defer` (o padrão), a foto de uma empresa sem
- * NENHUM leitor (agente com "ver as fotos" ligado, inscrição sem agente, token,
- * anúncio, modo external, venda pelo canal) é guardada e fica `skipped` com a
- * marca `derivacao_adiada` — o dreno e o cron a reabrem quando aparecer quem
- * leia. Os controles reprovam a trava que alcança demais: só foto, a válvula
- * `always` desliga, e toda dúvida DERIVA.
- */
 describe("foto só com leitor (MEDIA_VISION_WITHOUT_READER)", () => {
   const pediuDerivacao = () =>
     rpcMock.mock.calls.some(

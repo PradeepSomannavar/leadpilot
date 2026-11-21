@@ -12,10 +12,6 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-/** No molde de `ai-access/route.test.ts`: a irmã que esta rota copia.
- * A linha não tem nome de sessão: a escolha é gravada e a resposta diz
- * `aplicado: false` (vale na próxima reconexão) — a conversa com o canal é
- * oportunista e não é o que esta rota prova. */
 const org = "11111111-1111-4111-8111-111111111111";
 const canal = "22222222-2222-4222-8222-222222222222";
 const filters: Record<string, unknown> = {};

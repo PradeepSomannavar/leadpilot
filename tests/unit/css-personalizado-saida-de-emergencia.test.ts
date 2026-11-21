@@ -3,13 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CABECALHO_SEM_CSS } from "@/lib/branding/sem-css-personalizado";
 
-/**
- * `?sem_css=1` é a saída de quem se trancou fora com o próprio CSS
- * personalizado (docs/white-label.md). O `proxy.ts` traduz o parâmetro num
- * cabeçalho da REQUISIÇÃO; o Next só repassa aos Server Components os
- * cabeçalhos copiados por `NextResponse.next({ request })`, e eles saem na
- * resposta como `x-middleware-request-*`. É isso que se mede aqui.
- */
 vi.mock("@/lib/env", () => ({
   env: {
     NEXT_PUBLIC_SUPABASE_URL: "https://supabase.exemplo",

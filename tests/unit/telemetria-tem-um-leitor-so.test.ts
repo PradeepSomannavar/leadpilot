@@ -1,30 +1,3 @@
-/**
- * `ai_invocations` NÃO TEM MAIS ESCRITOR — LOGO, NÃO PODE TER LEITOR DE CONSUMO.
- *
- * A migration 0130 unificou a telemetria de IA em `llm_calls` e deixou
- * `ai_invocations` como histórico. `lib/ai/log-invocation.ts` passou a gravar
- * na tabela nova; nada escreve mais na antiga.
- *
- * O PR que fez isso migrou a tela do tenant (`/api/v1/ai/usage`) e esqueceu as
- * DUAS do painel de plataforma. Elas continuaram somando `ai_invocations` — que
- * a partir da migração só encolhe. O número congela e, passada a janela de 30
- * dias, vira ZERO consumo para todo tenant com o dinheiro saindo. É palavra por
- * palavra o sintoma que a 0130 existe para matar ("a tela mostrava ZERO custo
- * enquanto o dinheiro saía"), reintroduzido na tela do outro lado.
- *
- * ## Por que um gate de classe, e não um caso por rota
- *
- * O guard que existia (`usage-nao-conta-em-dobro.test.ts`) olha DUAS rotas
- * nomeadas. Um leitor novo — ou uma rota que já existia e ninguém lembrou —
- * passa por ele sem encostar. Aqui a varredura é do repositório inteiro, com
- * allowlist explícita: quem tiver razão para ler a tabela histórica escreve a
- * razão nesta lista, e a lista é a documentação de quem sobrou.
- *
- * Isto continua sendo uma sonda TEXTUAL, e uma paráfrase (`.from(TABELA)` com a
- * tabela numa constante) a driblaria. É o teto do que dá para medir sem banco;
- * o que não dá para deixar acontecer de novo é a classe inteira passar
- * despercebida.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -32,10 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-/**
- * Quem PODE mencionar `ai_invocations`, e por quê. Uma entrada aqui é uma
- * decisão consciente — não um "deixa passar".
- */
 const PERMITIDOS: Record<string, string> = {
   "lib/database.types.ts": "tipos gerados do schema; a tabela ainda existe como histórico",
   "lib/ai/log-invocation.ts": "o docblock explica a migração de tabela; o insert é em llm_calls",

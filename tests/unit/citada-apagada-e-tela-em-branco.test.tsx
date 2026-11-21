@@ -5,15 +5,6 @@ import { colunasDoCelular } from "@/components/inbox/InboxLayout";
 import { MessageBubble } from "@/components/inbox/MessageBubble";
 import type { Message } from "@/lib/types/messaging";
 
-/**
- * DOIS DEFEITOS DA CITAÇÃO, achados medindo o PR #305 antes do merge.
- *
- * Este arquivo prova COMPORTAMENTO — renderiza e lê o que apareceu na tela.
- * O irmão `responder-citando-no-toque.test.ts` casa CLASSES no fonte, e é
- * honesto sobre o que isso não prova; aqui a pergunta é outra e tem resposta
- * observável, então a resposta é observada.
- */
-
 function msg(over: Partial<Message> = {}): Message {
   return {
     id: "m1",
@@ -48,15 +39,6 @@ function msg(over: Partial<Message> = {}): Message {
 }
 
 describe("a citação de uma mensagem APAGADA não devolve o texto", () => {
-  /**
-   * O "apagar para todos" some com o texto da bolha original — a própria
-   * `MessageBubble` já fazia isso, com o motivo escrito ali: "mostrá-lo seria
-   * expor justamente o que o cliente pediu para tirar do ar".
-   *
-   * A citação é o MESMO texto, num segundo lugar da tela. Sem tratar o caso, o
-   * cliente apagava e o conteúdo continuava legível dentro de cada resposta que
-   * o tivesse citado — a proteção valia num lugar e não no outro.
-   */
   it("mostra o aviso no lugar do conteúdo", () => {
     render(
       <MessageBubble
@@ -93,19 +75,6 @@ describe("a citação de uma mensagem APAGADA não devolve o texto", () => {
   });
 });
 
-/**
- * A TELA EM BRANCO DO CELULAR.
- *
- * A regra é invariante, não gosto: abaixo do `md` cabe UMA coluna, e uma tem de
- * aparecer. "Nenhuma das duas" é o defeito, e ele existia porque as duas
- * decidiam por dados diferentes — a lista pelo id, a conversa pelo objeto já
- * carregado. Este bloco cobre os dois estados possíveis, não um caso feliz.
- */
-/**
- * O que o navegador aplica abaixo do `md`: as classes sem prefixo e as com
- * `max-md:` (sem o prefixo); as demais variantes não valem. `invisible` conta
- * como escondida — é como a lista sai da frente sem perder a rolagem.
- */
 function visivelNoCelular(classes: string): boolean {
   const abaixoDoMd = classes
     .split(/\s+/)
@@ -146,9 +115,6 @@ describe("no celular sempre há exatamente UMA coluna na tela", () => {
   });
 
   it("escolhida a conversa, ela vira camada de tela cheia acima das barras e abaixo das faixas", () => {
-    // z-45: acima da barra de abas (z-40) e do TopBar (z-20), abaixo das
-    // faixas de cima e dos portais Radix (z-50). O topo desconta as faixas —
-    // o aviso de canal caído é o único sinal de que nada entra nem sai.
     const { conversa } = colunasDoCelular(true);
     const classes = conversa.split(/\s+/);
     expect(classes).toContain("max-md:fixed");

@@ -2,20 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_CONTACT_1, GOV_CONV_UNASSIGNED, GOV_ORG, seedGov, sql } from "./gov-helpers";
 
-/**
- * O FILTRO DE ORGANIZAÇÃO DA REMOÇÃO DE TRECHOS DO RAG (#2394, migration 0564).
- *
- * Complementa `pessoal-remove-trechos-do-rag.test.ts`. Lá, o trecho da outra
- * organização aponta para uma conversa que não existe, e por isso nenhum
- * `delete` o alcança, nem com `c.organization_id=p_org` removido. Aqui, o
- * trecho da outra organização tem no metadata o id de uma conversa DESTA
- * organização (a do contato 1). Só o filtro de organização o protege.
- *
- * ─── SABOTAGEM (linha para reverter: migration 0564 / apêndice do baseline) ──
- * - `delete` sem `c.organization_id=p_org`: a função apaga o trecho da outra
- *   organização (devolve 2 em vez de 1) e o retriever dela fica vazio.
- */
-
 const VETOR = `(select array_fill(0.1::real, array[1536])::vector)`;
 
 const AGENTE = "dddd3333-1111-4000-8000-000000000003";

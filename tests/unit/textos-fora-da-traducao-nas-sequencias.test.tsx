@@ -1,15 +1,3 @@
-/**
- * TEXTOS QUE AS TELAS DE SEQUÊNCIA ESCREVIAM CRUS, FORA DE t().
- *
- * Saíam em português em todo idioma: o diálogo de criar fluxo (« Nome », « Cancelar », « Criando… », « Criar fluxo »),
- * o de excluir (« Excluindo… », « Excluir », o nome entre aspas), o cartão da lista (« publicada », « Handoff ») e os
- * modelos prontos (a jornada e a duração: « acompanha por 12 dias ») e a aba « Fila » da página. A cerca do espanhol
- * não os via: ela acusa texto com marca de português (acento, palavra típica), e nenhum destes tem.
- *
- * Em espanhol cada um sai traduzido; em português, byte a byte como antes — com UMA exceção (#3104): no cartão, a
- * política de handoff saía como o valor cru do banco (`pause`), em inglês também na tela em português, e agora sai
- * « Pausar » nos dois idiomas. O valor gravado não muda.
- */
 import { readFileSync } from "node:fs";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

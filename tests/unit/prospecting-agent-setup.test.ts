@@ -341,9 +341,6 @@ describe("model and router prerequisites", () => {
     const db = { query: vi.fn().mockResolvedValue({ rows: [] }) } as unknown as pg.PoolClient;
     await expect(resolveSetupModel(db, org, null, () => true)).rejects.toThrow("Set up a valid AI key");
   });
-  // #2458: o modelo escolhido aqui é GRAVADO na versão. Um agente publicado com a
-  // assinatura do ChatGPT, com o módulo desligado, é pulado — e a escolha segue
-  // para a próxima credencial utilizável, em vez de recriar a assinatura.
   it("skips a provider the installation does not offer and keeps choosing", async () => {
     mocks.platform.mockReturnValue(null);
     const db = {

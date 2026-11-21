@@ -1,26 +1,3 @@
-/**
- * O CRON PÕE O TRAÇO DO TURNO NA PODA — COM A MESMA JANELA DA TELEMETRIA (9021).
- *
- * A 0721 gravou o traço e a tabela não aparecia em poda nenhuma (#3201, fatia 2
- * da #2869). O que este arquivo mede, no lado do TypeScript:
- *
- *   1. o cron drena `fn_expurgar_traco_do_turno_vencido` pelo MESMO laço das
- *      irmãs, com o prazo vindo do knob da telemetria da IA — a issue deixa
- *      aberta "janela própria ou a da telemetria?" e a resposta é a segunda, sem
- *      variável nova;
- *   2. rodada que só apagou traço ainda deixa rastro (`houveEfeito`);
- *   3. o corpo do SQL que roda no clone (baseline) é LITERALMENTE o da migration
- *      — quem instala pelo Supabase CLI e quem instala pelo kit não podem podar
- *      com regras diferentes;
- *   4. o padrão e o piso do SQL são os MESMOS números de
- *      `lib/retencao/politica.ts`: um deles mudando sozinho é a divergência que
- *      o comentário das irmãs avisa para não acontecer.
- *
- * O comportamento contra um Postgres de verdade (o piso, o lote, o leitor
- * alcançando o que ficou) está em
- * `tests/invariants/traco-do-turno-tem-prazo.test.ts`, porque é o banco que o
- * aplica.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

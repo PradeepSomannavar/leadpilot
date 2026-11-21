@@ -1,16 +1,3 @@
-/**
- * O APÊNDICE DO BASELINE É ESPELHO EXATO DA MIGRATION 0729 — cerca, não prosa.
- *
- * O kit self-host aplica só o `baseline.sql` (`install.sh` em banco novo,
- * `update.sh` em banco existente); a migration é a fonte da verdade para quem
- * usa o Supabase CLI. Divergência entre os dois significa que o clone recebe uma
- * versão diferente da que o repositório diz entregar — e aqui a divergência
- * seria de SQL: a coluna `ordem` e o backfill que preserva a ordem da tela.
- *
- * A catraca genérica é `manifest-x-migrations.test.ts`: ela cobra que a migration
- * esteja descrita no cabeçalho `-- manifest:`. Esta aqui cobra o OUTRO lado da
- * tripla — que o texto que o clone aplica seja o mesmo texto que o CLI aplica.
- */
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 

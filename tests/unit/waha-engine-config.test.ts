@@ -1,10 +1,3 @@
-/**
- * Régua anti-regressão: os compose files DEVEM configurar a engine do WAHA via
- * `WHATSAPP_DEFAULT_ENGINE` (o nome que o WAHA lê) — NUNCA `WAHA_DEFAULT_ENGINE`,
- * que não existe no WAHA e cai silenciosamente no default WEBJS (engine com
- * browser que trava/corrompe a sessão quando o WhatsApp Web atualiza — bug
- * clássico #1386/refreshQR/detached Frame). O self-host tem que nascer em NOWEB.
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -32,13 +25,6 @@ describe("WAHA engine config (self-host)", () => {
     });
 
     it(`${file}: retoma sessões STOPPED depois de restart do container`, () => {
-      // Default do WAHA é False: o volume guarda a credencial, mas a sessão
-      // não sobe. Sem esta linha o número "está conectado" no disco e mudo
-      // na prática até alguém abrir o front e clicar Reconectar.
-      // Aceita as duas formas, como a irmã da engine logo acima: o literal e a
-      // interpolação com default. Quem administra a VPS precisa conseguir
-      // desligar pelo `.env` sem editar o compose — editar arquivo do repo à
-      // mão é o que o `update.sh` desfaz no próximo `git checkout`.
       expect(content).toMatch(
         /WHATSAPP_RESTART_ALL_SESSIONS:\s*"(\$\{WHATSAPP_RESTART_ALL_SESSIONS:-True\}|True)"/,
       );

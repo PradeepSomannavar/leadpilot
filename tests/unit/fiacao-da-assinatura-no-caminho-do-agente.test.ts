@@ -1,32 +1,3 @@
-/**
- * A FIAÇÃO DA ASSINATURA NO CAMINHO DO AGENTE (#1639, parte 2 pedida no PR #1672).
- *
- * Antes desta fatia, três módulos existiam e NADA os chamava: `lerLoginCodex`,
- * a política de queda (`reserva-da-assinatura`) e a janela de renovação
- * (`renovarSeProxima`). Este arquivo prova que a fiação existe, em quatro
- * perguntas — e cada uma delas tem um caso que fica VERMELHO se a ligação for
- * cortada:
- *
- *  1. A TELA OFERECE e o RUNTIME EXECUTA o mesmo id (`IDS_DE_PROVEDOR` ×
- *     registry × `buildModel`), e ninguém cadastra "chave" neste provedor.
- *  2. `resolveOrgLlmConfig` usa a assinatura quando ela está utilizável, CAI na
- *     chave `openai` da empresa quando não está, e termina no ERRO ANTIGO
- *     (`LlmNotConfiguredError`) quando não existe nenhuma das duas.
- *  3. A renovação automática passa por `renovarComTravaDeBanco` com
- *     `userId: null` — a trilha de auditoria, sem inventar usuário — e não
- *     renova fora da janela.
- *  4. No `runModelCall`, uma chamada da assinatura que falha (429/401/5xx)
- *     é REFEITA na reserva e a linha gravada conta o provedor que respondeu;
- *     sem reserva, o erro ORIGINAL sobe como sempre. E o 400 que na verdade é
- *     cota estourada ("Subscription Sharing usage limit", #3371) também cai —
- *     o status sozinho não decide mais sozinho.
- *
- * Sabotagens que confirman que as guarda vigiam (previsão escrita antes de
- * rodar): apagar o ramo da assinatura em `resolveOrgLlmConfig` deixa o caso 2a
- * vermelho; trocar `userId: null` por `"sistema"` em
- * `lerLoginCodexRenovandoSeProxima` deixa o caso 3a vermelho; apagar o
- * `catch` da queda em `runModelCall` deixa o caso 4a vermelho.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Precisa existir ANTES de qualquer import: `lib/env.ts` lê o processo no
@@ -76,9 +47,6 @@ vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   moduloLigado: vi.fn(async () => estado.modulo),
 }));
-// A renovação automática fala com o provedor pelo caminho de troca de
-// refresh_token. Aqui ele é falso de propósito: o teste mede QUEM RENOVA e COM
-// QUEM, não o protocolo (que é assunto de `pkce-da-assinatura`).
 vi.mock("@/lib/ai/pontos/pkce-da-assinatura", async (orig) => {
   const real = (await orig()) as Record<string, unknown>;
   return {
@@ -129,11 +97,6 @@ function linhaDaReserva() {
   };
 }
 
-/**
- * O pool fake do resolvedor: responde a query de configuração e à de
- * credenciais, e devolve TODAS as SQLs capturadas para o teste conferir qual
- * caminho foi andado.
- */
 function poolDaOrg(opts: { credenciais?: unknown[]; provider?: string } = {}) {
   const sqls: string[] = [];
   const query = vi.fn(async (sql: string) => {
@@ -190,9 +153,6 @@ function poolDoSeam(provider: string) {
   return { pool: { query } as never, inserts };
 }
 
-// A fábrica de ENSAIO que o próprio módulo de providers exporta: devolve
-// `ok` com usage contado. Um `MockLanguageModelV3` SEM `doGenerate` responde
-// "Not implemented" — e a queda nunca chegaria a acontecer.
 const fabricasOk = createFakeRegistry(undefined, { text: "ok da reserva" });
 const registroOk = fabricasOk.anthropic;
 
@@ -383,12 +343,6 @@ describe("4. a queda no runModelCall: a reserva responde e o log conta quem", ()
   });
 
   it("a assinatura falha com 400 de cota estourada e a chamada cai na reserva (#3371)", async () => {
-    // O incidente de 23/10/2026: o ChatGPT por assinatura devolve HTTP 400 com
-    // "The ChatGPT user has reached their Subscription Sharing usage limit".
-    // A linha de login é OBRIGATÓRIA aqui: sem ela a resolução inicial já cai
-    // na reserva (credentials.ts) e a fábrica da assinatura nem fala — o caso
-    // passaria por vacuidade, com e sem o fix. Com a linha, a falha acontece NA
-    // assinatura e é a política de queda que decide o resto.
     (estado.fake as FakeSupabase).linha = linhaDoLogin(); // assinatura utilizável
     const { pool } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
     const erroDeCota = () =>
@@ -440,20 +394,6 @@ describe("4. a queda no runModelCall: a reserva responde e o log conta quem", ()
   });
 });
 
-/**
- * 5. A QUEDA NÃO PODE APAGAR O ERRO DA ASSINATURA (#4610).
- *
- * Sequência do incidente: a assinatura do ChatGPT cai (401) e a chamada vai
- * para a reserva; a reserva também falha (chave `openai` inválida). A linha de
- * `llm_calls` gravava SÓ o erro da reserva, e o aviso da queda dizia apenas que
- * a chamada caiu — sem status nem mensagem. Quem investigou leu "chave de API
- * inválida" e trocou a chave errada; a IA ficou muda por seis horas.
- *
- * O que este bloco prova: com as duas falhas, o registro carrega as DUAS, com
- * o lado nomeado; o log estruturado leva o erro da assinatura em campo próprio
- * (status + mensagem); sem queda, o registro continua sendo o de sempre; e
- * nenhuma das duas mensagens vaza chave — o redator é o mesmo de antes.
- */
 describe("5. a queda guarda o erro ORIGINAL da assinatura ao lado do erro da reserva", () => {
   const cfgComReserva = { cacheTtl: "1h", ["openai" + "ApiKey"]: CHAVE_SENTINELA } as never;
   const cfgSemReserva = { cacheTtl: "1h" } as never;

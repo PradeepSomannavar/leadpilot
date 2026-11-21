@@ -1,14 +1,3 @@
-/**
- * FILTRO POR RESPONSÁVEL NA TELA DE TAREFAS.
- *
- * ─── O pedido, de quem usa ──────────────────────────────────────────────────
- *
- * "Quando a gente clica em Tarefas aparecem todas as tarefas por ordem
- * cronológica, mas não dá para separar só as do Aires e só as da Mariana. Fica
- * tudo misturado." A rota não aceitava filtro de responsável e a tela não tinha
- * o seletor — e filtrar só na tela não serviria: a rota corta em 500, então "as
- * minhas" que ficassem depois do corte sumiriam sem aviso.
- */
 import { readFileSync } from "node:fs";
 
 import { NextRequest } from "next/server";

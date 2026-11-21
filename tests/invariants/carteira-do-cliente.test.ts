@@ -1,34 +1,3 @@
-/**
- * #2591 — Carteira do cliente no BANCO: dono por contato, escrita do servidor e
- * negócio novo que nasce com o dono (sem quebrar o rodízio).
- *
- * Este arquivo é a prova do lado que `tests/unit/carteira-do-cliente.test.ts`
- * não alcança: a migration 0622 (apêndice do baseline, aplicada pelo
- * `scripts/test-db.sh`).
- *
- * ─── O que se mede, e por quê ───────────────────────────────────────────────
- *
- * 1. A coluna existe E a SESSÃO não grava: a policy de escrita de `contacts` é
- *    `tenant_isolation_contacts_write`, FOR ALL cega a papel (é por isso que a
- *    issue dizia que um Atendente se põe como dono pela REST). Se o gatilho
- *    42501 não estiver lá, esta prova falha com a gravação passando.
- * 2. A porta cobra `manager`+ OU `agent` com POSSE (#3746: contato já na
- *    carteira dele, ou conversa do contato atribuída a ele com o contato SEM
- *    dono); dono `viewer`/revogado não conta. `agent` sem posse é recusado, e a
- *    conversa NÃO tira o cliente da carteira de um colega — é o que impede o
- *    Atendente do rodízio de se pôr como dono do cliente do outro.
- *    A troca das duas conferências antigas ("atendente → carteira_permissao_negada")
- *    por estes casos foi autorizada pelo dono no doc 250 (escolhas 1-B e 3-A),
- *    com a condição de este arquivo ganhar o caso "carteira de A, conversa com
- *    B (atendente) → recusa".
- * 3. O negócio novo SEM dono nasce com o dono do contato — e o que já veio com
- *    dono não muda, e sem carteira nada muda (é o rodízio de sempre).
- * 4. Dono que virou `viewer` ou que saiu da equipe deixa de contar (regra 5).
- * 5. Definir carteira adota, na mesma transação, os negócios abertos SEM dono.
- *
- * Organização própria (namespace `eeeeeeee-`) para não encostar em
- * `GOV_ORG` dos gov-*.test.ts, que rodam em paralelo no mesmo banco.
- */
 import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -64,10 +33,6 @@ function recusaGravacao(userId: string, dml: string): string {
   }
 }
 
-/**
- * Chama a RPC como a rota chama: `service_role` (o único com EXECUTE), com o
- * ator explícito; devolve o stderr quando a função recusa.
- */
 function chamaRpc(userId: string, dono: string, contato: string): string {
   try {
     sql(`
@@ -181,10 +146,6 @@ describe("carteira do cliente (#2591) — dono por contato, aviso e negócio nov
     expect(columnExists("contacts", "carteira_origem")).toBe(true);
     expect(columnExists("contacts", "carteira_definida_em")).toBe(true);
 
-    // O defeito da issue: a policy de escrita de contacts é cega a papel.
-    // Sem o gatilho 42501, o Atendente grava a própria carteira e leva o
-    // negócio seguinte. O stderr tem de ser o DO GATILHO, não RLS (RLS aqui
-    // deixa passar: membership-only).
     const aoAtualizar = recusaGravacao(
       AGENTE_A,
       `update public.contacts set carteira_user_id = '${AGENTE_A}' where id = '${CONTATO_DA_CARTEIRA}'`,
@@ -209,18 +170,10 @@ describe("carteira do cliente (#2591) — dono por contato, aviso e negócio nov
   });
 
   it("#3746 — o Atendente define a carteira COM posse; sem posse, recusa", () => {
-    // (a) SEM posse: nem conversa atribuída a ele, nem o contato na carteira
-    // dele. A recusa é a da POSSE — e é ela que impede o Atendente de se pôr
-    // como dono do cliente do colega e levar o negócio seguinte (o defeito do
-    // #2591 que a porta existe para fechar).
     const semPosse = chamaRpc(AGENTE_A, AGENTE_A, CONTATO_SEM_CARTEIRA);
     expect(semPosse).toContain("carteira_fora_da_posse");
     expect(donoDe(CONTATO_SEM_CARTEIRA)).toBe("NULL");
 
-    // (b) POSSE pela CONVERSA: a conversa deste contato está atribuída a ele,
-    // então ele muda a carteira — inclusive a de um cliente que ainda não é
-    // dele no papel do contato. É o caso do Atendente que atende e descobre
-    // que o cliente é de outro.
     sql(`
       update public.contacts
          set carteira_user_id = null, carteira_origem = null, carteira_definida_em = null
@@ -243,13 +196,6 @@ describe("carteira do cliente (#2591) — dono por contato, aviso e negócio nov
     expect(chamaRpc(AGENTE_B, AGENTE_A, CONTATO_SEM_CARTEIRA)).toBe("");
     expect(donoDe(CONTATO_SEM_CARTEIRA)).toBe(AGENTE_A);
 
-    // (c2) Doc 250, escolha 1-B — o caso que a autorização do 3-A exige: o
-    // cliente está na carteira de A e a conversa está atribuída a B (atendente).
-    // A conversa NÃO dá a B o direito de tirar o cliente da carteira de A: isso
-    // segue sendo do gerente (a regra do #2591 — o rodízio não leva a venda de
-    // quem atende o cliente). Recusa, e o dono continua A.
-    // A troca de (c) levou a conversa aberta para A (#3642); ela volta para B,
-    // que é o Atendente do rodízio deste caso.
     sql(`update public.conversations set assigned_to_user_id = '${AGENTE_B}' where id = '${CONVERSA}';`);
     const carteiraDeOutro = chamaRpc(AGENTE_B, AGENTE_B, CONTATO_SEM_CARTEIRA);
     expect(carteiraDeOutro).toContain("carteira_permissao_negada");

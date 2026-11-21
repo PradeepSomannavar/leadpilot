@@ -1,19 +1,3 @@
-/**
- * TESTE DO FIO (obrigatório, além da função pura).
- *
- * Prova que `handleStasisStart` (workers/voice-agent/index.ts) USA
- * `deveRecusarChamada`, com dublês para `hangupChannel`, `continueDialplan`
- * e `garantirLeadDaConversa`:
- * - bloqueado → `hangupChannel` UMA vez, `continueDialplan` e
- *   `garantirLeadDaConversa` NUNCA;
- * - não bloqueado → fluxo idêntico ao de hoje;
- * - falha ao resolver o contato → segue + log (fail-open).
- *
- * SABOTAGEM DO FIO (prova no CI, sem rodar nada local): remover a chamada a
- * `deveRecusarChamada` dentro do worker (manter a função pura existindo mas
- * sem uso) = caso "bloqueado" vermelho (`hangupChannel` nunca chamado,
- * `continueDialplan` chamado).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const fakes = vi.hoisted(() => ({

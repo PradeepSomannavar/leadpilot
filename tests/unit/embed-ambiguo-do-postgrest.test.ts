@@ -1,32 +1,3 @@
-/**
- * EMBED DE POSTGREST PARA TABELA COM MAIS DE UMA FK PRECISA DE DICA.
- *
- * ─── O defeito que isto fecha, e por que nenhum teste de unidade o pegou ────
- *
- * `extension_installations` tem DUAS chaves estrangeiras para
- * `extension_artifacts` — `artifact_id` e `previous_artifact_id` (a segunda
- * chegou depois, por `add column`). Com duas, o PostgREST não consegue decidir
- * por qual embutir e recusa a consulta inteira (`PGRST201`, "more than one
- * relationship was found").
- *
- * As duas leituras da onda 1 escreviam o embed SEM dica
- * (`extension_artifacts!inner(manifest)`), e as duas falham fechado por projeto:
- * `paineisDaEntidade` devolve `[]` e `tabelaDoObjeto` devolve `null`. O produto
- * ficava assim: módulo instalado, tabela criada, ficha gravada — e a tela do
- * contato em branco, sem erro em lugar nenhum.
- *
- * Os quatro testes da rota estavam VERDES porque o cliente Supabase era dublê: o
- * mock aceita qualquer string de `select`, e a ambiguidade só existe no
- * PostgREST de verdade. É a mesma armadilha do mock que inventa a forma do dado,
- * um nível acima — aqui o dublê inventa a FORMA DO SCHEMA.
- *
- * ─── Por que uma varredura de código, e não um invariante de banco ─────────
- *
- * O `pnpm test:db` sobe Postgres puro, sem PostgREST: nada lá emite a consulta
- * que falha. Quem pega de verdade é o e2e (e pegou). Esta varredura é a catraca
- * baratae — ela lê o baseline para saber quantas FKs existem, então ela se
- * atualiza sozinha quando o schema mudar, e reprova o embed sem dica no código.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -54,20 +25,6 @@ function fksEntre(origem: string, destino: string): string[] {
   return [...inline, ...alters].map((m) => m[1]!);
 }
 
-/**
- * Um embed sem dica, nas DUAS formas que o PostgREST aceita:
- *
- *   - `extension_artifacts(manifest)`        — a forma NUA
- *   - `extension_artifacts!inner(manifest)`  — `!inner` é modificador de JOIN, não dica
- *
- * A primeira versão desta catraca só olhava a forma com `!`, e um cético mostrou que
- * a sabotagem passava verde: trocar `!artifact_id!inner(` por `(` deixava o embed
- * igualmente ambíguo e a cerca calada. Cerca que não pega a forma mais simples do
- * defeito é cerca que dá falsa segurança.
- *
- * A dica legítima é o nome da COLUNA (`!artifact_id`), e por isso o padrão exige que,
- * depois do `!`, venha algo que NÃO seja apenas um modificador de join.
- */
 const SEM_DICA = /extension_artifacts(?:!(?:inner|left))?\s*\(/;
 
 describe("embed de PostgREST para tabela com várias FKs", () => {
@@ -89,9 +46,6 @@ describe("embed de PostgREST para tabela com várias FKs", () => {
         }
       }
     }
-    // A forma certa é a DICA DE COLUNA — `extension_artifacts!artifact_id(...)` —
-    // e não o nome da constraint, que é gerado pelo Postgres e pode divergir num
-    // clone que criou a tabela por outro caminho.
     expect(culpados).toEqual([]);
   });
 });

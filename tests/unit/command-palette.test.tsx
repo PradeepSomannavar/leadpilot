@@ -1,11 +1,3 @@
-/**
- * ⌘K. Até aqui a barra "Buscar…" do topo era um `console.info` com o comentário
- * "UI not yet implemented" — a única saída de emergência para quem não achava
- * uma tela era uma promessa vazia.
- *
- * v1 busca só NAVEGAÇÃO. Contato, conversa e lead são outra fonte de dados e
- * outra feature.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

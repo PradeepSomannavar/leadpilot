@@ -1,16 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O VIGIA DE SAÚDE GRAVA O DEFEITO DO NÚMERO DE PÉ — pela rota, não pela fonte.
- *
- * Achado pelo sabotador deste conserto: o caso anterior conferia o cron com
- * expressões regulares, e uma guarda desligando a escrita do motivo
- * (`if (motivo !== undefined && …falso…)`) passava verde — as expressões
- * continuavam casando. Aqui a rota do cron roda de verdade, com a sonda do
- * provedor dublada na rede, e o que se mede é o UPDATE que chega ao banco e o
- * idioma com que o aviso é pedido.
- */
-
 const SEGREDO = "segredo-do-vigia-do-defeito";
 
 vi.mock("@/lib/env", () => ({

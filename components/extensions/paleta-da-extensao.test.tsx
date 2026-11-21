@@ -1,27 +1,3 @@
-/**
- * A PALETA DA EXTENSÃO NA TELA, E O QUE O SALVAMENTO NÃO PODE APAGAR (issue #3792).
- *
- * ─── Os dois defeitos, medidos aqui ─────────────────────────────────────────
- *
- *   1. O tema de uma extensão só vale quando `configuration.theme` é igual à
- *      paleta que o manifesto declara (`temaAplicavel`, `lib/extensions/tema.ts`),
- *      e NENHUMA tela oferecia esse campo: só a API (`PUT /api/v1/extensions/
- *      :id/configuration` com `theme`) ligava o tema. O cartão da extensão
- *      instalada passa a oferecer a paleta do MANIFESTO — não uma lista fixa:
- *      o campo nasce de `theme_palette`, e a extensão que não declara tema não
- *      ganha campo nenhum.
- *   2. O save da tela montava o corpo a partir dos dois campos que ela edita.
- *      Como a rota substitui a configuração inteira, ajustar "Densidade dos
- *      cards" e salvar APAGAVA o tema ligado pela API — e o tema da organização
- *      sumia sem aviso.
- *
- * ─── O que este arquivo prova ──────────────────────────────────────────────
- *
- * O corpo REAL do `PUT` (a rota de configuração), capturado do `fetch`: o tema
- * sobrevive ao salvamento da densidade; escolher a paleta grava `theme`;
- * escolher "Nenhuma" tira a chave; a extensão sem tema no manifesto não recebe
- * o campo e o corpo dela não inventa `theme`.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -236,10 +212,6 @@ describe("paleta da extensão no cartão (issue #3792)", () => {
   });
 
   it("paleta gravada que o manifesto atual não declara não é apagada ao salvar a densidade", async () => {
-    // O pacote trocou de tema (ou perdeu o tema) depois que a organização escolheu
-    // `plum` pela API: o gancho não aplica mais nada e o campo mostra "Nenhuma" — que
-    // é o que a tela pinta hoje —, mas o valor gravado NÃO pode sumir por causa de um
-    // salvamento que só mexeu na densidade.
     const corpo = await salvarCartao(
       installation({
         configuration: { density: "comfortable", show_description: true, theme: "plum" },

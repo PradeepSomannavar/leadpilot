@@ -2,26 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { rascunhoDoFluxo } from "@/lib/followup/rascunho";
 
-/**
- * FLUXO PUBLICADO NÃO ABRE VAZIO NO CONSTRUTOR.
- *
- * ═══ O defeito, medido numa instalação real ═════════════════════════════════
- *
- * Um fluxo de 23 nós PUBLICADO e ATIVO abria vazio na tela. A versão ativa
- * estava lá, o motor a estava usando para conversar com clientes, e o canvas
- * desenhava nada — porque ele lê `draft_graph`, e `draft_graph` era NULL.
- *
- * Acontece sempre que a versão nasce por fora do construtor: publicação por
- * script, restauração de backup, importação de outra instalação. O ponteiro
- * ganha `active_version_id` e nunca ganha rascunho.
- *
- * ⚠️ E O ESTRAGO NÃO PARA EM "A TELA ESTÁ VAZIA". No `FlowCanvas`, o mesmo
- * `?? EMPTY_GRAPH` alimentava `savedGraph`. Bastava arrastar um nó e salvar
- * para o rascunho virar quase-nada, e o "Publicar" seguinte trocaria o fluxo
- * que está NO AR por esse quase-nada. A tela oferecia publicar por cima de um
- * fluxo que ela não conseguia mostrar.
- */
-
 const GRAFO_NO_AR = {
   nodes: [
     { id: "t1", type: "trigger", label: "Conversa esfriou", position: { x: 0, y: 0 }, config: {} },
@@ -80,9 +60,6 @@ describe("o rascunho que a tela desenha", () => {
   });
 
   it("a busca da versão é filtrada por ORGANIZAÇÃO, não só por id", () => {
-    // `active_version_id` vem de uma linha que a RLS já filtrou, mas a consulta
-    // seguinte é nova: sem o filtro de org, um id vazado leria o fluxo de outro
-    // tenant. Regra dura nº 10 do CLAUDE.md — o filtro é programático, sempre.
     const visto: Record<string, string>[] = [];
     return rascunhoDoFluxo(
       supabaseFake({ graph: GRAFO_NO_AR }, (f) => visto.push({ ...f })),
@@ -94,10 +71,6 @@ describe("o rascunho que a tela desenha", () => {
   });
 
   it("falha ao ler a versão degrada para branco, e não explode a tela", () => {
-    // ⚠️ O dublê aceita QUALQUER número de `.eq()`, de propósito. A primeira
-    // versão encadeava exatamente dois, e aí ele reprovava junto com o caso do
-    // filtro de organização quando um `.eq` era removido — dois vermelhos, um
-    // defeito só. Teste que quebra pela FORMA do dublê não mede o que promete.
     const chain: Record<string, unknown> = {};
     chain.select = () => chain;
     chain.eq = () => chain;
@@ -109,30 +82,6 @@ describe("o rascunho que a tela desenha", () => {
   });
 });
 
-/**
- * ═══ A REGRA ESTÁ GUARDADA; A FIAÇÃO NÃO ESTAVA ═════════════════════════════
- *
- * ⚠️ Achado por revisão adversarial deste PR, e reproduzido: removendo a fiação
- * dos DOIS call sites — o import, o `const draft_graph = await rascunhoDoFluxo(…)`
- * e a linha `draft_graph,` do objeto — mas deixando `lib/followup/rascunho.ts`
- * intacto, o defeito volta INTEIRO (o GET devolve `draft_graph: null` e a tela
- * abre em branco sobre o fluxo que está no ar) e a suíte fica 100% verde: 617
- * arquivos, 6812 casos, zero falhas.
- *
- * Os casos acima exercitam só a função pura com um dublê de PostgREST. O único
- * teste que importa a rota monta a linha com `active_version_id: null`, ou seja,
- * nunca entra no ramo novo. E os e2e de follow-up gravam `draft_graph` por PATCH
- * antes de abrir o construtor, então o estado "rascunho nulo com versão ativa"
- * não ocorre lá.
- *
- * O risco não é teórico: o conserto mora numa LINHA SOLTA dentro de um object
- * literal em cada arquivo — a forma exata que um revert ou uma resolução de
- * merge derruba sem ninguém ver. E o que se perde junto é a proteção contra
- * salvar-por-cima, que este PR descreve como o dano maior.
- *
- * Varredura de fonte, no padrão de `provedores-x-registry.test.ts`: não prova
- * comportamento — prova que a fiação continua lá, que é o que some.
- */
 describe("os dois lugares que abriam a tela continuam perguntando ao rascunho", () => {
   const ler = async (p: string) => (await import("node:fs")).readFileSync(p, "utf8");
 

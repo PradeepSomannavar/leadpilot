@@ -1,17 +1,3 @@
-/**
- * Primeiro pareamento: navegador real, banco do baseline e servidor HTTP que
- * exige Bearer. O QR é sintético; este teste não vincula aparelho nem liga.
- * Uma segunda instância do app habilita voz só nesta jornada, preservando o
- * ambiente sem voz de voz-desligada-por-padrao.spec.ts.
- *
- * O upstream falso imita o WaCalls de verdade no ponto que importa: o
- * `POST /api/sessions` anuncia a sessão (`session-list`, com `name`) e emite o
- * primeiro QR ANTES de responder o id — é exatamente a janela em que a versão
- * anterior perdia o QR, e o motivo de o relay reconhecer a sessão pelo nome.
- * `POST /api/sessions/{sid}/pair` responde 405 de propósito: chamá-lo é o
- * defeito que deixava o discador preso a um cliente morto (ver
- * `lib/wacalls/client.ts`), e um pareamento que passe por ele tem de falhar aqui.
- */
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createServer, type ServerResponse } from "node:http";

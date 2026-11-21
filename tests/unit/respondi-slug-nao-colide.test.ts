@@ -2,23 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { isRespondiPayload, mapRespondiPayload } from "@/lib/webhooks/respondi";
 
-/**
- * "NUNCA DESCARTADAS" TEM DE SER VERDADE — inclusive para pergunta longa.
- *
- * O módulo promete, em `respondi.ts:196`, que pergunta sem alias conhecido é
- * "NUNCA descartada … entra sob uma chave derivada do próprio texto, pra
- * sobreviver a uma pergunta nova adicionada no Respondi sem exigir deploy".
- *
- * O slug cortava em 60 caracteres sem mais nada. Duas perguntas longas com os
- * mesmos 60 primeiros caracteres colidiam no `Record` e a última sobrescrevia a
- * primeira — sem erro, sem log, sem sinal na tela. A promessa e o código
- * discordavam, e quem paga é quem acrescenta duas perguntas parecidas no
- * formulário meses depois.
- *
- * Era LATENTE quando foi medido: as 15 perguntas do formulário real têm alias e
- * nenhuma chega ao slug. Este arquivo existe para que continue latente.
- */
-
 /** Um payload Respondi mínimo, com as respostas que o caso precisa. */
 function payload(answers: Record<string, string>) {
   const p = {
@@ -31,12 +14,6 @@ function payload(answers: Record<string, string>) {
   return p as Parameters<typeof mapRespondiPayload>[0];
 }
 
-/**
- * Só as chaves que o slug gerou. Elas vão para `custom_fields` — `source_metadata`
- * recebe apenas as `utm_*` (ver o `if` em `respondi.ts:235`). Minha primeira
- * versão olhava o campo errado e devolvia `[]`: instrumento quebrado devolvendo
- * zero, que passa por "nada errado" se ninguém tiver um controle.
- */
 function chavesDeSlug(m: { custom_fields?: Record<string, unknown> }): string[] {
   return Object.keys(m.custom_fields ?? {}).filter((k) => k.startsWith("respondi_q_"));
 }

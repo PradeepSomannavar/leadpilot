@@ -1,21 +1,3 @@
-/**
- * A REGRA QUE DIZ, NA TELA, QUANDO O AVISO NÃO VAI DISPARAR.
- *
- * ## Por que isto é um módulo puro e não um punhado de `if` no componente
- *
- * São doze estados, e o modo de falha deles é MUDO: uma tela que não diz "seu
- * número só manda mensagem aprovada" aceita a configuração, fica verde, e o
- * aviso simplesmente nunca chega. O invariante 6 do Sistema Vivo — *"a
- * configuração mostra o estado efetivo, não só o que foi digitado"* — só é
- * mecânico se a regra for testável sem React, sem banco e sem rota.
- *
- * ## O que este arquivo NÃO prova
- *
- * Que a FRASE de cada código aparece na tela. Isso é do teste do componente
- * (`aviso-de-caso-tela.test.tsx`), e a razão de estarem separados é que apagar
- * uma frase e apagar uma regra são defeitos diferentes: o primeiro deixa a
- * pessoa sem explicação, o segundo deixa o switch ligável quando não devia.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -65,9 +47,6 @@ const codigos = (f: FatosDaTelaDeAviso) => avisosDaTela(f).map((a) => a.codigo);
 describe("o telefone de aviso", () => {
   it("aceita só E.164 — a MESMA forma do CHECK do banco", () => {
     expect(telefoneDeAvisoValido("+5531998966398")).toBe(true);
-    // Sem `+`, com zero no DDI, curto demais e longo demais: os quatro jeitos de
-    // o RPC devolver `aviso_de_caso_telefone_invalido` depois de a pessoa ter
-    // preenchido a tela inteira.
     expect(telefoneDeAvisoValido("5531998966398")).toBe(false);
     expect(telefoneDeAvisoValido("+0531998966398")).toBe(false);
     expect(telefoneDeAvisoValido("+5531999")).toBe(false);
@@ -226,10 +205,6 @@ describe("os estados que bloqueiam", () => {
   });
 
   it("a conexão ARQUIVADA some da lista e conta a mesma frase", () => {
-    // O outro jeito de a conexão sumir: a coluna ainda aponta para a linha, mas
-    // `listSelectableChannels` filtra `archived_at` e ela não chega aqui.
-    // Tratar só o `null` deixava este caso mudo — switch travado, seletor vazio,
-    // e nada na tela dizendo por quê.
     const f = fatos();
     const lista = avisosDaTela({ ...f, conexoes: [] });
     expect(lista.map((a) => a.codigo)).toContain("conexao_removida");

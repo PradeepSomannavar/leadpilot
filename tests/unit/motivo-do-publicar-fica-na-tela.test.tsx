@@ -1,30 +1,3 @@
-/**
- * O MOTIVO DO "PUBLICAR" DESABILITADO TEM DE ESTAR NA TELA.
- *
- * ─── O que o relato dizia ───────────────────────────────────────────────────
- *
- * No editor do agente, quando "Publicar" está desabilitado, o motivo existia só
- * no `title` do span que envolve o botão: aparecia com o ponteiro parado em
- * cima. Em tela de toque não existe hover — o motivo simplesmente não aparecia
- * —, e um botão desabilitado nem entra na ordem do Tab, então quem navega de
- * teclado também ficava sem saber o que falta para o agente entrar no ar.
- *
- * ─── Por que este teste fica vermelho sozinho ───────────────────────────────
- *
- * `getByText` casa TEXTO renderizado; atributo não conta. Se o motivo voltar a
- * morar só no `title`, estas asserções não acham nada e o teste cai — sem
- * depender de alguém lembrar de conferir a tela.
- *
- * A segunda asserção de cada caso é a mais dura: o texto NA TELA tem de ser o
- * MESMO que o componente calculou para o `title`. Assim o teste não fixa uma
- * redação por motivo (o dia em que a frase melhorar, ele continua valendo) e
- * ainda reprova uma tela que invente um motivo genérico e deixe o verdadeiro
- * escondido no hover.
- *
- * A régua de QUAL motivo bloqueia é de `lib/ai/agents/bloqueio-de-publicacao.ts`
- * (com teste puro próprio); aqui só se prova que a frase CHEGA à tela e que o
- * botão aponta para ela.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -102,10 +75,6 @@ function versao(n: number, status: string) {
   };
 }
 
-/**
- * O estado do relato: agente com versão publicada e NENHUM rascunho — o botão
- * fica desabilitado com "Sem rascunho para publicar.".
- */
 function renderizarEditorComPublicacaoBloqueada(locale?: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const editor = (
@@ -142,9 +111,6 @@ describe("o motivo do Publicar bloqueado fica na tela", () => {
     const botao = renderizarEditorComPublicacaoBloqueada();
     const motivo = motivoDoTitulo(botao);
 
-    // `getByText` só enxerga nós de texto: com o motivo de volta no `title`,
-    // esta linha lança "Unable to find an element with the text" — é o vermelho
-    // que o relato pede.
     const naTela = screen.getByText(motivo);
     expect(naTela).toBeVisible();
     expect(motivo).toBe("No draft to publish.");

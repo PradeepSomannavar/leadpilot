@@ -1,14 +1,3 @@
-/**
- * O EXPERIMENTO DECISIVO: três eventos, um canal, uma janela.
- *
- *   UPDATE em crm_leads ................ testa a hipótese da replica identity
- *   INSERT de atividade em lead de PEDIDOS ..... controle POSITIVO (sabe-se que chega)
- *   INSERT de atividade em lead de CRM VIVO .... o defeito que o QAVivo mediu
- *
- * Os dois INSERTs são idênticos em tudo menos o PIPELINE do lead, e correm no
- * mesmo canal, no mesmo instante, com o mesmo token. Se um chega e o outro não,
- * a diferença está no dado — e nada mais pode explicar.
- */
 import * as fs from "node:fs";
 
 import { createClient } from "@supabase/supabase-js";
@@ -25,15 +14,6 @@ const PIPE = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69"; // CRM Vivo — Clínica
 const PEDIDOS = "48c02b4a-0ca1-4bca-8ef0-206b6d240d23"; // mesma org, outro pipeline
 
 async function main(): Promise<void> {
-  // ⚠️ O TOKEN VAI NA CRIAÇÃO DO CLIENTE, não num `setAuth` depois.
-  //
-  // A primeira versão fazia login, chamava `realtime.setAuth(token)` e assinava.
-  // O canal respondia SUBSCRIBED e a assinatura era registrada como ANON —
-  // conferido em `realtime.subscription`. Três rodadas mediram um canal sem
-  // permissão nenhuma e devolveram "nada chega", que eu quase reportei como
-  // defeito do produto. É o MESMO defeito que consertei no hook, cometido por
-  // mim no instrumento: o socket assina com o papel que tinha no instante do
-  // subscribe, e autenticar depois não volta atrás.
   const user = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false },
   });
@@ -77,18 +57,8 @@ async function main(): Promise<void> {
       if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") reject(new Error(status));
     });
   });
-  // ⚠️ SUBSCRIBED é o ACK do canal, NÃO a garantia de que o servidor já
-  // registrou os filtros de postgres_changes. Com 2s, a mesma sonda deu 1 evento
-  // numa rodada e 0 na seguinte — instabilidade que viraria veredito falso em
-  // qualquer direção. 6s e repetição são o que tornam o resultado legível.
   await new Promise((r) => setTimeout(r, 6000));
 
-  // ⚠️ `escolherAlvo` e não `limit 1`, e isto é a lição de hoje mecanizada: a
-  // primeira versão pegava um lead SEM ORDEM e, por sorte, um saudável. O
-  // resultado "2/2, tudo chega" parecia CONTRADIZER a medição do QAVivo e não
-  // contradizia nada — media outro lead. Alvo sorteado não discorda de ninguém,
-  // só parece. O helper recusa lista vazia, ordena e LOGA qual de quantos foi
-  // escolhido, para o "por sorte um saudável" não voltar a acontecer calado.
   const pega = async (pipe: string) => {
     const { data } = await admin
       .from("crm_leads").select("id, organization_id, title").eq("pipeline_id", pipe);

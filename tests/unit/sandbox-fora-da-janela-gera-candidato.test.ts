@@ -1,8 +1,3 @@
-/**
- * Regressão: o sandbox permite inspecionar um candidato fora da janela de envio,
- * mas a prévia assistida e a política real continuam vetando o envio.
- * Ferramentas de escrita não são executadas por esta política de preview.
- */
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -173,9 +168,6 @@ describe("sandbox fora da janela de envio", () => {
   });
 
   it("gate de conteúdo segue vetando à noite — e agora chega a ser avaliado", async () => {
-    // Antes do conserto, à noite o veto de horário vinha primeiro e o de
-    // vocabulário interno nem era avaliado: quem testava via "fora da janela" e
-    // não sabia que a resposta vazava termo do sistema.
     const p = previa("sandbox");
     const tools = applyPreviewPolicy(
       { send_message: definicao(vi.fn()) },

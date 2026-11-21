@@ -1,30 +1,3 @@
-/**
- * A COR DA MARCA NO TEMA ESCURO — o par, do jeito que o logo já era (#2482).
- *
- * A issue mediu, com `derivarMarca` e a régua do `app/globals.css`, que uma
- * semente só força UM dos dois temas a um tom que a marca não usa:
- *
- *   | semente       | botão claro  | botão escuro                 |
- *   | `#1c261d`     | `#1c261d`    | `#8a948b` (fora da paleta)   |
- *   | `#d9ac62`     | `#655131`    | `#e9b762`                    |
- *
- * Este arquivo cobre os quatro critérios de aceite da issue:
- *
- *   1. SEM a segunda cor, o CSS é o de hoje — os dois casos da tabela acima
- *      são a régua: `#1c261d` no claro e `#8a948b` no escuro, que é
- *      EXATAMENTE o que a issue mediu antes do campo existir.
- *   2. COM as duas, o claro sai `#1c261d` e o escuro sai o tom derivado da
- *      segunda semente (`#d9ac62` ou o mais próximo que passe no piso — o
- *      valor sai da MESMA `derivarMarca`, nunca de uma literal aqui).
- *   3. A segunda cor serializa pelo mesmo caminho do `css.ts`, que é quem
- *      aplica a allowlist de forma de valor (um CSS `null` reprova aqui).
- *   4. Os DOIS escopos (instalação e organização) nos DOIS temas.
- *
- * A comparação é por BLOCO, e não pelo CSS inteiro: os dois blocos declaram o
- * mesmo conjunto de tokens (doutrina de `lib/branding/css.ts`), então o teste
- * também confere que a segunda semente não acrescenta nem remove token — ela
- * só muda o VALOR declarado no bloco escuro.
- */
 
 import { describe, expect, it } from "vitest";
 
@@ -148,19 +121,6 @@ describe("cor da marca no tema escuro (#2482)", () => {
   });
 });
 
-/**
- * "O que o sistema ajustou" com as DUAS cores — o critério 2 da issue pela
- * lista de motivos, que é o que a tela traduz, e não pelo CSS.
- *
- * Cada semente só fala do tema que pinta: a segunda não diz nada do claro, e a
- * principal deixa de falar do escuro. Sem o filtro, `#1c261d` + `#d9ac62`
- * avisava "parecida com erro e sucesso" (o erro vinha do claro da âmbar, que
- * nunca pinta; o sucesso, do escuro do verde, que deixou de pintar), e
- * `#7a5cd6` + `#333333` dizia que a cor PRINCIPAL "fica reservada ao logo".
- *
- * A distância vai nula de propósito: ela só decide a frase do `accent_deslocado`,
- * e o que este bloco vigia é QUAIS motivos entram, não como cada um é dito.
- */
 describe("o que o sistema ajustou, com as duas cores (#2482)", () => {
   const sigla = (camada: CamadaDeMarca) =>
     resolverMarca([camada], REGUA_DO_PRODUTO).motivos.map((m) => `${m.codigo}|${m.tema}|${m.alvo}`);

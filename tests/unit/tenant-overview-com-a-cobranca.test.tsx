@@ -1,9 +1,3 @@
-/**
- * Spec da cobrança §9 (D-2): com a chave desligada, o badge "Plano" do
- * TenantOverview segue igual; ligada, ele some — o card Cobrança mostra o plano
- * de cobrança e "Rótulo antigo: X". Dois "Plano" diferentes na mesma tela
- * confundiam o dono.
- */
 import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 

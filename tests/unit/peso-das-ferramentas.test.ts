@@ -14,27 +14,6 @@ import {
 import { shapeToZodObject } from "@/lib/ai/runtime/tools";
 import { allTools } from "@/lib/mcp/tools";
 
-/**
- * CERCA DE PESO POR FERRAMENTA.
- *
- * Toda ferramenta do agente vai INTEIRA em todo passo do turno (nome, descrição e
- * esquema), e o peso cresce calado: uma frase a mais numa descrição, um `.uuid()`
- * que traz 100 tokens de regex. Medido em 2026-10-31: o catálogo pesava 30.518
- * tokens, e um terço era `pattern` e `$schema` gerados pelo zod.
- *
- * A régua é o que vai no fio: o esquema passa por `esquemaParaOProvedor` com o
- * default ÚNICO do knob (`ESQUEMA_SEM_PADRAO_PADRAO`, importado, nunca literal),
- * e conta com o tokenizer o200k_base (gpt-tokenizer, já dependência). Não é o
- * tokenizer de todo provedor — é uma régua estável para comparar consigo mesma.
- *
- * Reprova quando:
- *  - uma ferramenta não tem teto, ou um teto não tem ferramenta;
- *  - uma ferramenta passa do teto — suba o teto E reescreva o motivo;
- *  - uma ferramenta fica abaixo de 90% do teto — CATRACA: desça o teto no mesmo PR
- *    (é o que obriga a baixar os tetos no PR que virar o default do knob);
- *  - a soma passa de TETO_TOTAL.
- */
-
 const BASE = "linha de base, medida quando a cerca nasceu (2026-10-31)";
 
 const TETO: Readonly<Record<string, { tokens: number; motivo: string }>> = {
@@ -101,9 +80,6 @@ const TETO: Readonly<Record<string, { tokens: number; motivo: string }>> = {
   "crm_retomar_lead": { tokens: 394, motivo: BASE },
   "crm_propose_lead_fields_from_document": { tokens: 583, motivo: BASE },
   "crm_send_whatsapp_message": { tokens: 281, motivo: BASE },
-  // #4129 — capacidade de WIRE que envia o material da empresa como documento.
-  // O peso é quase todo a descrição: é ela que ensina o integrador que o
-  // arquivo NÃO é lido nem resumido. Medido na criação (2026-11-06), sem gordura.
   "crm_send_material": { tokens: 407, motivo: "material da empresa no caminho de mídia (#4129), medida na criação (2026-11-06)" },
   "crm_publish_whatsapp_status": { tokens: 464, motivo: "ferramenta nova do módulo opcional status_whatsapp (#3463), medida na criação (2026-11-10); só é oferecida com o módulo ligado" },
   "crm_start_conversation_and_send": { tokens: 593, motivo: BASE },
@@ -134,9 +110,6 @@ const TETO: Readonly<Record<string, { tokens: number; motivo: string }>> = {
   "save_lead_note": { tokens: 229, motivo: BASE },
   "get_lead_note": { tokens: 99, motivo: BASE },
   "search_knowledge": { tokens: 131, motivo: BASE },
-  // #4133: nasceu com o modo `leitura_direta` (índice no contexto + leitura do
-  // documento pelo id). Entra no lugar da busca quando o agente escolhe o modo;
-  // o teto é o da primeira medição, sem gordura.
   "ler_documento": { tokens: 142, motivo: "ferramenta nova do modo leitura_direta (#4133), medida na criação (2026-11-06)" },
   "request_human_handoff": { tokens: 510, motivo: BASE },
   "read_skill_reference": { tokens: 154, motivo: BASE },
@@ -146,17 +119,6 @@ const TETO: Readonly<Record<string, { tokens: number; motivo: string }>> = {
   "schedule_followup (com negócio)": { tokens: 314, motivo: BASE },
 };
 
-// 29952 até 2026-11-05; +142 com `ler_documento` (#4133), que só é montada no
-// modo `leitura_direta` — nunca junto de `search_knowledge`; +54 com `imagem_url`
-// no `send_message` (Spec 25 R4, #3276); +464 com `crm_publish_whatsapp_status`
-// (#3463), que só entra no catálogo com o módulo `status_whatsapp` ligado; +37 na
-// descrição de `crm_get_conversation_history`, que passou a dizer o AUTOR da
-// mensagem (#4077).
-// +638 com o material da empresa (#4129): 231 do `send_message` (o `material_id`
-// e a sua descrição) e 407 da capacidade de wire `crm_send_material`, que entra
-// no catálogo lido pelo integrador.
-// O total é MEDIDO no merge com a main (31362 = 30724 medidos nela + 638 deste
-// PR, remedido em 2026-11-14), não somado à mão.
 const TETO_TOTAL = 31362;
 
 const VARIANTE = "schedule_followup (com negócio)";

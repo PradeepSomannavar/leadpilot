@@ -4,16 +4,6 @@ import { NextRequest } from "next/server";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * GET /api/v1/admin/platform-admins — leitura da tabela que decide quem manda
- * na instalação inteira.
- *
- * A rota resolve e-mail pelo GoTrue. O SDK devolve AuthRetryableFetchError SEM
- * lançar em 504/500/socket fechado; tratar qualquer erro como "usuário não
- * existe" publicava uma lista de admins sem e-mail nenhum como se fosse o
- * estado real. Só 404/user_not_found é ausência de verdade (grant órfão).
- */
-
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdmin: vi.fn(),

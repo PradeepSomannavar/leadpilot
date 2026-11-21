@@ -1,18 +1,3 @@
-/**
- * STOP E PEDIDO DE HUMANO VENCEM A RESTRIÇÃO COMERCIAL (#3270, defeito 1).
- *
- * A passagem comercial (`escalarComercialAntesDoModelo`) roda no handler, antes
- * de escolher o agente — e as detecções determinísticas de opt-out e de pedido
- * de humano moram depois dela. Uma mensagem mista ("quanto custa? para de me
- * mandar mensagem") caía no desvio comercial: o cliente recebia o aviso de
- * "valores com a equipe" e o turno voltava SEM registrar o opt-out (LGPD).
- *
- * Mede o handler de verdade, com a leitura REAL da camada (`comercialExigeHumano`
- * contra um pool que responde por SQL) e o agente ASSISTIDO — o caminho em que a
- * detecção determinística roda no próprio handler, logo depois do roteador.
- * O controle (mensagem só comercial → passagem comercial) é o que impede o
- * verde por ausência: prova que a restrição está LIGADA neste harness.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublishedAgentConfig } from '@/lib/agent-engine/agent/agent-config';
 

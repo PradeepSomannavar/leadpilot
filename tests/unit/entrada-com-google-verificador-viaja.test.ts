@@ -1,27 +1,3 @@
-/**
- * O VERIFICADOR DE PKCE DA ENTRADA COM GOOGLE PRECISA VIAJAR DE VOLTA.
- *
- * ─── O defeito que este arquivo existe para não deixar voltar ────────────────
- *
- * `signInWithOAuth` (auth-js, com `flowType: "pkce"` que o `@supabase/ssr`
- * força) sorteia um verificador e o GRAVA EM COOKIE, usando as `cookieOptions`
- * do cliente que fez a chamada. O cliente do produto é `sameSite: "strict"`.
- *
- * A volta do Google é navegação vinda de outro site — `accounts.google.com` →
- * GoTrue → `/auth/callback` — e o navegador NÃO manda cookie `Strict` numa
- * dessas. Resultado medido na issue #1388, ao dirigir o `/authorize` na mão e
- * preparar o cookie por fora: `PKCE code verifier not found in storage`, e o
- * fluxo nunca completa.
- *
- * ─── Por que um teste, e não um comentário ──────────────────────────────────
- *
- * Consertar a INSTÂNCIA é trocar o `sameSite` de um cliente. O defeito volta
- * sozinho na próxima vez que alguém "limpar" o cliente de OAuth, ou apontar a
- * action para o `createClient` de sempre — o typecheck passa, a tela renderiza,
- * e o erro só aparece no fim de um consentimento real, que nenhuma suíte local
- * exercita. É a mesma classe que `tests/unit/callback-oauth-alcancavel.test.ts`
- * guarda para os callbacks de integração.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -70,18 +46,6 @@ describe("o verificador de PKCE da entrada com Google viaja de volta", () => {
   });
 
   it("os destinos que EXIGEM sessão saem pela ponte, nunca por 302 — e o cookie segue Strict", () => {
-    // ─── O defeito que este caso existe para não deixar voltar (issue #1646) ──
-    //
-    // A falha fecha em `/login`, tela pública: um 302 para lá funciona. O SUCESSO
-    // vai para tela que exige sessão, e ali o 302 é o defeito — ele continua a
-    // cadeia de navegação começada em `accounts.google.com`, o cookie de sessão é
-    // `sameSite: "strict"` e não viaja num initiator cross-site. O `proxy.ts` manda
-    // para `/login?next=%2Fapp` com a sessão já criada: o login não falhou, pareceu.
-    //
-    // Consertar a INSTÂNCIA é trocar uma das cinco saídas. A sexta nasce com o
-    // defeito de novo, e nenhum teste que só olhe o DESTINO a pega — o destino não
-    // muda; muda quem inicia a navegação. Por isso a varredura é do CÓDIGO: o que
-    // sobra em `redirectTo` só pode ser tela pública.
     const saidasPorRedirect = [
       ...FONTE_DO_CALLBACK.matchAll(/return\s+redirectTo\(([^;]*?)\);/gs),
     ].map((m) => m[1]!);
@@ -99,9 +63,6 @@ describe("o verificador de PKCE da entrada com Google viaja de volta", () => {
       ).toMatch(/\/(login|team\/accept-invite)/);
     }
 
-    // O sucesso entra pela ponte — e a ponte NÃO pode ter vindo acompanhada de
-    // cookie mais permissivo: o que fica frouxo nesta volta é só o verificador de
-    // PKCE da IDA (caso acima), nunca o cookie de sessão.
     expect(FONTE_DO_CALLBACK).toMatch(/paraTelaAutenticada\(safeNext\(next, "\/app"\)\)/);
     expect(FONTE_DO_CALLBACK).toMatch(/respostaDePonte\(/);
     expect(

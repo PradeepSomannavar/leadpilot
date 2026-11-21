@@ -1,31 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A GUARDA DA ABORDAGEM FRIA VETA FICHA PESSOAL, "SEMPRE HUMANO" E ETIQUETA
- * INTERNA OU DA EQUIPE — E A CAMPANHA SEGUE.
- *
- * Três brechas na `main` antes deste conserto:
- *
- *   (a) `contactMayBeProspected` não conferia `is_personal`, `ai_opt_out` nem as
- *       etiquetas, e a guarda nem as pedia no `select`. Para as etiquetas
- *       interna e da equipe, isso chegava ao cliente: a mensagem saía;
- *   (b) o worker só olhava `ok` de `autorizarContatoParaIA`, que devolve
- *       `{ok:true, autorizou:false}` com `ai_opt_out` (o caso mora em
- *       `tests/unit/prospecting-worker.test.ts`);
- *   (c) a ficha pessoal só era barrada pelo 403 do handler de mensagens, que
- *       não é `ProspectingError` e PAUSARIA a campanha como "Falha inesperada".
- *
- * (b) e (c) são defesa em profundidade, não defeito que o produto alcançava:
- * quem liga o "sempre humano" grava `force_human` junto
- * (`contacts/[id]/always-human/route.ts`), e a guarda antiga já o vetava (com
- * pausa); marcar a ficha como pessoal tira os candidatos `new`/`queued` da fila
- * (`contacts/[id]/personal/route.ts`). Os estados de (b) e (c) abaixo são
- * fabricados para provar a guarda nova sozinha.
- *
- * Aqui a guarda é a REAL, e o cliente falso devolve SÓ as colunas que a guarda
- * pediu no `select` — como a REST faz. Sem isso, um `select` que esquece a
- * coluna passaria no teste e falharia no produto.
- */
 const id = "10000000-0000-4000-8000-000000000001";
 const CONVERSA = id;
 
@@ -324,9 +298,6 @@ describe("a guarda da abordagem fria veta as três marcas, no escopo do candidat
   });
 
   it("bolha seguinte de quem respondeu E ficou bloqueado: o motivo é o da conversa, não o do contato", async () => {
-    // Quem responde "PARAR" no meio fica bloqueado E com `last_inbound_at`. A
-    // continuação confere a conversa ANTES do contato, e a tela mostra "a
-    // pessoa respondeu", não "Contato bloqueado.". Os dois ramos são do candidato.
     estado.contato = { ...CONTATO_LIMPO, is_blocked: true };
     estado.conversation.last_inbound_at = new Date().toISOString();
     const erro = await assertProspectingContinuation(clienteDoSupa() as never, ctx).catch(
@@ -398,9 +369,6 @@ describe("pelo tick: a empresa vetada fica `failed` com o motivo e a campanha se
     expect(falhou?.[1]?.[2]).toBe(m.motivo);
   });
 
-  // O veto não pausa mais, então a fila segue; se ele viesse DEPOIS da reserva,
-  // cada vetada gastaria uma vaga do teto diário e do aquecimento do número,
-  // mais um intervalo inteiro, sem mandar nada.
   it.each(MARCAS)("$caso: a vetada não gasta a vaga do número nem o intervalo", async (m) => {
     estado.contato = { ...CONTATO_LIMPO, ...m.contato };
     estado.settings = m.settings ?? {};

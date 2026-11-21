@@ -1,17 +1,3 @@
-/**
- * QUEM APLICA A REGRA NO BANCO (issue #2389) — e as três pontas do laço.
- *
- * O que este arquivo cobre além da regra pura:
- *
- *  1. pausar ABRE um item `canal_pausado` apontando para o canal;
- *  2. pausar de novo com o item aberto ATUALIZA — e não insere um segundo
- *     (um canal pausado = um item);
- *  3. retomar RESOLVE o mesmo item, sem clique, com `reativado` no corpo;
- *  4. a linha do canal JÁ NÃO EXISTIR (exclusão) com o item aberto resolve com
- *     `canal_arquivado` — o caso do #1023, em que o emissor some;
- *  5. falha de leitura devolve `falhou` e NUNCA lança: esta chamada é lateral a
- *     uma operação que o operador já pediu.
- */
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -35,12 +21,6 @@ interface Item {
   ref_id?: string | null;
 }
 
-/**
- * Um Supabase falso, só com o que o módulo usa.
- *
- * O builder é PromiseLike, como o de verdade: `await ...update().eq().eq()`
- * executa na hora. É isso que deixa o teste determinístico sem rede.
- */
 function banco(estado: {
   linha: Record<string, unknown> | null;
   itens: Item[];

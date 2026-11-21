@@ -1,15 +1,3 @@
-/**
- * O DUBLÊ DO JEV OBEDECE A `DUBLE_JEV_RESPOSTAS` — e só nas perguntas que ele nomeia.
- *
- * A spec do CI prova discordância e cascata forçando a resposta de UMA pergunta
- * (`scripts/duble-jev-e2e.mjs`). Se o mapa fosse ignorado, a spec provaria o
- * padrão achando que provou a discordância; se ele vazasse para as outras
- * perguntas, a de controle mudaria junto. Mapa ilegível derruba o dublê na
- * subida, em vez de seguir com o padrão em silêncio.
- *
- * Processo de verdade, como na spec: o dublê é um servidor, e importá-lo aqui
- * o subiria dentro do vitest.
- */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -115,12 +103,6 @@ describe("dublê do Jev: DUBLE_JEV_RESPOSTAS", () => {
   );
 });
 
-/**
- * Uma spec com duas mensagens que pedem coisas diferentes (a de falar com uma
- * pessoa e a de parar de receber, em `tests/e2e/jev-pedidos.spec.ts`) precisa
- * que o dublê responda cada uma: o mapa por trecho vale só na chamada cuja
- * mensagem o contém, e por cima do mapa geral.
- */
 describe("dublê do Jev: DUBLE_JEV_RESPOSTAS_POR_TRECHO", () => {
   const ALTO = { type: "choice", choice: "high", confidence: 0.9, probabilities: { none: 0.1, high: 0.9 } };
   const NENHUM = { type: "choice", choice: "none", confidence: 0.9, probabilities: { none: 0.9, high: 0.1 } };

@@ -8,33 +8,6 @@ import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 import type * as Fronteira from "@/lib/atendimento/fronteira-server";
 
-/**
- * O FOLLOW-UP CHAMA O MODELO PELO PRÓPRIO PONTO — e a resposta ao cliente não.
- *
- * ─── Por que o ponto existe ─────────────────────────────────────────────────
- *
- * O mesmo turno do agente roda em dois kinds de job: `inbound_turn` (responde
- * quem escreveu, operando o CRM) e `followup_turn` (retoma quem parou de
- * responder). Medido numa instalação real (30/09–02/10/2026), os follow-ups
- * eram 31% do gasto do agente; um modelo barato escreve bem a retomada e não
- * opera o CRM. O ponto `followup_turn` deixa o painel trocar o modelo SÓ ali.
- *
- * ─── O que este arquivo guarda que os unitários não guardam ────────────────
- *
- * `tests/unit/modelo-do-follow-up.test.ts` prova o seam com o `purpose` já
- * escolhido. Quem ESCOLHE o `purpose` é `executarTurnoDoAgente`, pelo `kind` do
- * job — e trocar aquela linha de volta para `'agent_turn'` deixaria todos os
- * unitários verdes. Aqui rodam os handlers REAIS dos dois kinds (modelo dublê,
- * canal que captura), com agente publicado e binding no banco de verdade, e a
- * prova é lida de `llm_calls` — a mesma tabela que a tela de Execuções e a
- * consulta de custo por `purpose` leem.
- *
- * Harness de `o-turno-diz-ao-modelo-que-dia-e-hoje.test.ts`, com agente
- * publicado no número (o modelo da versão é o que "sem escolha" tem de manter)
- * e o caminho de retorno combinado do follow-up (`schedule_followup`, sem
- * enrollment) — o turno é o MESMO núcleo do passo de IA dos fluxos.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

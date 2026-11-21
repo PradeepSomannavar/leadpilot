@@ -22,13 +22,6 @@ interface Espiao {
   tabelas: string[];
 }
 
-/**
- * Encadeamento do query builder do Supabase: tudo devolve `this`, o await resolve.
- *
- * `head: true` devolve `data: null` + `count`, como o PostgREST de verdade. Sem
- * isso o fake entregaria as linhas nas duas formas e um `data.length` passaria
- * por uma contagem — o teste concordaria com o defeito em vez de medi-lo.
- */
 function fakeDb(
   porTabela: Record<string, unknown[]> = {},
   erros: Record<string, string> = {},
@@ -124,18 +117,11 @@ describe('GET /api/v1/ai/evolution', () => {
 
     expect(espiao.gte.every(([, v]) => v === '2026-07-01T00:00:00.000Z')).toBe(true);
     expect(espiao.lte.every(([, v]) => v === '2026-07-03T23:59:59.999Z')).toBe(true);
-    // Contra TODAS as consultas menos `crm_stages` (estado atual do funil, não
-    // evento do período). Comparar `gte.length` com `lte.length` NÃO serviria:
-    // some o par inteiro de uma leitura e a igualdade continua verdadeira — que é
-    // justamente o defeito "leitura sem janela nenhuma".
     expect(espiao.gte.length).toBe(espiao.tabelas.length - 1);
     expect(espiao.lte.length).toBe(espiao.tabelas.length - 1);
   });
 
   it('soma as DUAS fontes de handoff — os dois runtimes registram em lugares diferentes', async () => {
-    // O agent-engine (canônico) grava agent_inbox_items(kind=handoff) e não toca
-    // no event_log; o runtime nativo antigo só emite event_log. Ler um só devolve
-    // "0% de handoff" para o tenant inteiro do outro.
     fakeDb({
       messages: [{}, {}, {}, {}, {}, {}, {}, {}],
       agent_inbox_items: [{}, {}],

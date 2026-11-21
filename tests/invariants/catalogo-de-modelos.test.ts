@@ -1,16 +1,3 @@
-/**
- * O CATÁLOGO QUE A TELA OFERECE E O PREÇO QUE A CONTA USA SÃO A MESMA LISTA.
- *
- * `ai_models` é o que o dono do negócio escolhe na tela. `ai_pricing` é o que o
- * orçamento usa para somar o gasto. São duas tabelas, e é o eixo que este repo
- * já errou várias vezes: duas listas que precisam concordar, vivendo separadas,
- * divergindo em silêncio. O sintoma aqui é caro e mudo — o cliente escolhe um
- * modelo e o gasto dele é somado com o preço de outro, ou não é somado, e o teto
- * de orçamento nunca dispara.
- *
- * Roda contra o Postgres efêmero nascido do `baseline.sql` — é o catálogo que o
- * self-hoster recebe de fato, não o do banco de dev de alguém.
- */
 import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
@@ -48,9 +35,6 @@ function modelosDoCatalogo(): LinhaDeModelo[] {
 
 describe("catálogo de modelos", () => {
   it("não vem vazio (guarda de vacuidade)", () => {
-    // Sem isto, um baseline que deixasse de semear o catálogo passaria em todas
-    // as asserções abaixo por ausência de dado — e a tela do cliente ficaria sem
-    // nenhum modelo para escolher, com o CI verde.
     expect(modelosDoCatalogo().length).toBeGreaterThan(0);
   });
 
@@ -98,25 +82,6 @@ describe("catálogo de modelos", () => {
     expect(out.trim(), `divergência de preço entre ai_models e ai_pricing:\n${out}`).toBe("");
   });
 
-  /**
-   * ⚠️ ESTE CASO FOI REESCRITO DEPOIS DE UMA SABOTAGEM QUE ELE NÃO PEGOU.
-   *
-   * A versão ingênua era `left join ai_pricing ... where p.model is null`.
-   * Removi de propósito a linha de preço de um modelo do apêndice e ela passou
-   * VERDE. Motivo: `scripts/test-db.sh` aplica o baseline DUAS vezes (install e
-   * update), e o backfill da 0068 — que deriva `ai_pricing` de `ai_models` e é
-   * auto-curativo de propósito — preenche a falta na segunda passada. O teste
-   * não estava errado; ele estava medindo um estado que o harness já curou.
-   *
-   * O risco real é a instalação FRESCA, de passada única: ali o modelo fica sem
-   * preço até alguém rodar um update, e nesse intervalo `computeCost()` devolve
-   * null (até 31/10/2026, um 0 sem log) e o teto de `ai_budgets` nunca dispara — exatamente o bug que a
-   * 0068 existe para consertar.
-   *
-   * O que sobrevive ao harness é a PROCEDÊNCIA do preço: se a linha veio do
-   * apêndice, `notes` diz o catálogo; se veio da cura automática, diz
-   * `backfill 0068`. Preço curado é preço que faltou.
-   */
   it("o preço dos modelos do catálogo vem do catálogo, não da cura automática", () => {
     const out = sql(
       `select m.model_id || ' (preço veio de: ' || coalesce(p.notes, '(sem linha)') || ')'
@@ -142,11 +107,6 @@ describe("catálogo de modelos", () => {
   });
 
   it("a geração corrente dos três provedores está no catálogo", () => {
-    // Ids VERIFICADOS no provedor (GET /v1/models) para Anthropic e OpenAI — os
-    // Claude 5.5 e os GPT-6 só na documentação oficial (ver os cabeçalhos da
-    // 0675 e da 0646). Este
-    // caso é o que reprova quando o catálogo envelhece: sem ele, "o padrão é o
-    // melhor disponível" vira uma frase que ninguém mede.
     const ids = new Set(modelosDoCatalogo().map((m) => m.model_id));
     for (const esperado of [
       "claude-opus-5",

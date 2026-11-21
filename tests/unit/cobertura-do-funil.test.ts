@@ -2,14 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { coberturaDoFunil, PASSOS_QUE_PRECISAM_DE_ETAPA } from "@/lib/leads/agent-mapping";
 
-/**
- * QUANTO DE UM FUNIL O ASSISTENTE SABE PERCORRER (spec 17 passo 4).
- *
- * Medido na produção: 6 de 36 etapas traduzidas, e três funis com ZERO. Neles o
- * assistente não sabe para onde mover — e a única forma de descobrir era entrar
- * funil por funil na tela de configuração.
- */
-
 const etapa = (name: string, hint: string | null, extra: Partial<{ is_won: boolean; is_lost: boolean }> = {}) => ({
   id: `id-${name}`,
   name,
@@ -27,9 +19,6 @@ describe("cobertura", () => {
   });
 
   it("funil parcialmente traduzido NÃO é mudo — a diferença importa", () => {
-    // Com 3 de 5 o assistente percorre em parte; com 0 ele não move nada,
-    // nunca. Só o segundo merece alarme, e distinguir os dois é o que evita o
-    // alarme constante que se aprende a ignorar.
     const c = coberturaDoFunil([
       etapa("New", "new"),
       etapa("Contatado", "contacted"),
@@ -48,9 +37,6 @@ describe("cobertura", () => {
   });
 
   it("ganho e perda NÃO entram na conta", () => {
-    // Têm coluna própria no funil (`is_won`/`is_lost`) e o produto já sabe
-    // encontrá-las sem tradução. Cobrá-las inflaria a lacuna com uma pendência
-    // que não existe — e uma barra que nunca chega a 100% se aprende a ignorar.
     expect([...PASSOS_QUE_PRECISAM_DE_ETAPA]).not.toContain("won");
     expect([...PASSOS_QUE_PRECISAM_DE_ETAPA]).not.toContain("lost");
 

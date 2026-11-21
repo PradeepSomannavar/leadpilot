@@ -4,30 +4,6 @@ import pg from "pg";
 import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 
-/**
- * O PORTÃO DE CUSTO TEM QUE MEDIR QUEM EXECUTA, NÃO QUEM EXISTE.
- *
- * `drain.ts` decide, antes de enfileirar o turno, se há alguém capaz de
- * atender aquela sessão — e pula o evento quando não há, para que "pausei o
- * agente" signifique "parou de gastar". A pergunta tem dois braços:
- * `tem_agente` (versão publicada para a sessão) e `tem_roteador`.
- *
- * O braço do roteador media EXISTÊNCIA DE LINHA: `fallback_agent_id is not
- * null` ou `exists (select 1 from ai_router_members ...)`. Nenhuma das duas
- * sobrevive à pergunta certa, porque pausar um agente **não apaga a linha de
- * membro nem zera o `fallback_agent_id`** — só limpa `published_version_id`.
- *
- * Resultado, com todos os agentes de um roteador pausados: o portão abria, a
- * organização pagava o classificador de intenção e o turno inteiro por
- * mensagem recebida, e ninguém publicado atendia — a resposta saía pelo
- * caminho genérico. É o mesmo desperdício que o braço `tem_agente` já barrava,
- * entrando pela outra porta.
- *
- * Este arquivo congela o portão nas DUAS direções. Só a metade que fecha
- * seria satisfeita por um portão que nunca abre — e um portão que nunca abre
- * é a IA muda, que é pior que o gasto.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -87,22 +63,12 @@ async function montarCenario(nome: string): Promise<Cenario> {
   return { session, conv, msg };
 }
 
-/**
- * Cria um agente. `publicado: false` reproduz EXATAMENTE o que a pausa deixa
- * no banco — a versão existe e virou `superseded`, e `published_version_id`
- * ficou nulo. Criar o agente sem versão nenhuma seria um estado mais fácil, e
- * o portão poderia passar por um motivo que a pausa real não produz.
- */
 async function criarAgente(
   sessionId: string,
   opts: { publicado: boolean; nome: string },
 ): Promise<string> {
   const agent = proximoId();
   const version = proximoId();
-  // O nome vem de fora porque `ai_agents_name_unique` é por organização, e
-  // todos os cenários deste arquivo dividem a mesma org: um literal fixo aqui
-  // faz o segundo insert morrer em 23505 e o caso nunca chega a exercitar o
-  // portão — ele fica vermelho por erro de fixture, que lê como defeito.
   await pool.query(
     `insert into ai_agents (id, organization_id, name, system_prompt, kind)
      values ($1, $2, $3, 'você é um atendente', 'mcp_agent')`,
@@ -209,9 +175,6 @@ describe("portão de capacidade do drain — mede quem EXECUTA", () => {
   it("roteador ativo com MEMBRO publicado: o turno é enfileirado", async () => {
     const c = await montarCenario("membro-publicado");
     const membro = await criarAgente(c.session, { publicado: true, nome: "membro-publicado" });
-    // O membro é publicado, mas a versão dele aponta para ESTA sessão, o que
-    // também faria `tem_agente` passar. Um router cujo membro é publicado é o
-    // caso que tem de abrir o portão de qualquer um dos dois braços.
     await criarRouter(c.session, { membro });
 
     expect(await drenaEGeraJob(c)).toBe(true);
@@ -234,9 +197,6 @@ describe("portão de capacidade do drain — mede quem EXECUTA", () => {
   });
 
   it("agente ARQUIVADO com versão publicada: nada é enfileirado", async () => {
-    // Arquivar não supersede a versão (medido em `_actions.ts`), então o
-    // `v.status='published'` sozinho não basta — o `archived_at is null` do
-    // portão é que segura.
     const c = await montarCenario("arquivado");
     const agente = await criarAgente(c.session, { publicado: true, nome: "arquivado" });
     await pool.query(`update ai_agents set archived_at = now() where id = $1`, [agente]);

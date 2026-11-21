@@ -1,31 +1,3 @@
-/**
- * TODO CONTROLE QUE A TELA GRAVA TEM DE SER APLICADO PELO MOTOR.
- *
- * ─── O defeito que este arquivo existe para impedir ─────────────────────────
- *
- * A tela do agente oferece "Tamanho máximo desse histórico" e grava
- * `ai_agent_versions.history_token_window` (default 8.000). O turno carregava a
- * coluna, montava `historyTokenWindow` na config… e passava ao contexto o valor
- * de `LEAD_CONTEXT_MAX_TOKENS` — uma env com default 1.000 que sequer aparece no
- * `.env.example`. Quem configurava 8.000 recebia 1.000, e nada dizia isso.
- *
- * O campo ficou assim desde o commit que trouxe a leitura da versão publicada:
- * metade dela era lida, metade não. Ninguém percebeu porque a coluna ESTAVA no
- * SELECT — e "está no SELECT" é o proxy errado. É por isso que a régua aqui é
- * outra: cada campo carregado precisa ter ao menos um CONSUMIDOR fora do próprio
- * mapeamento.
- *
- * ─── Por que estático, e qual a fraqueza ────────────────────────────────────
- *
- * A propriedade é enumerável a partir do repositório, e o comportamento só
- * apareceria num turno real com modelo e fila — a mesma régua de
- * `camada-lida-no-motor.test.ts` e `navegacao-completude.test.ts`.
- *
- * A fraqueza, declarada: isto mede TEXTO. Um consumidor que leia o campo por um
- * caminho que o padrão abaixo não conhece passaria batido. Por isso existe o
- * controle positivo — instrumento que não acha nada devolve verde igual a
- * instrumento que não achou problema.
- */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -35,10 +7,6 @@ import { describe, expect, it } from "vitest";
 const RAIZ = process.cwd();
 const CONFIG = path.join("lib", "agent-engine", "agent", "agent-config.ts");
 
-/**
- * Campos carregados de propósito SEM consumidor de comportamento. Cada entrada
- * é uma dívida declarada — e a lista só encolhe.
- */
 const SEM_CONSUMIDOR_ACEITO: Readonly<Record<string, string>> = {
   // Nome só para o log do turno: não muda o que o agente faz nem o que o
   // cliente recebe. Sai daqui no dia em que virar comportamento.
@@ -93,9 +61,6 @@ describe("knobs da versão publicada", () => {
   });
 
   it("a janela de tokens do histórico vem da versão, não da instalação", () => {
-    // O caso concreto que originou o arquivo. Explícito porque o teste genérico
-    // acima ficaria verde com um uso qualquer do campo em outro lugar — e o que
-    // importa é este ponto, o que monta o contexto do turno.
     const turno = readFileSync(
       path.join(RAIZ, "lib", "agent-engine", "agent", "inbound-turn.ts"),
       "utf8",

@@ -2,57 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * REDACT UNIFICADO: TODA TABELA COM FK PARA `contacts` TEM UMA DECISÃO ESCRITA
- * — issue #1504 (acompanhamento do #1501).
- *
- * ─── O defeito que este arquivo existe para impedir ────────────────────────
- *
- * Havia DUAS redações com conjuntos diferentes: o pedido formal passava por
- * `fn_lgpd_cascade_redact_contact`, e o botão da ficha reescrevia o CONTATO e
- * mais nada. O #1501 consertou o sintoma pelo gatilho; esta entrega conserta a
- * causa — o portão do botão passa a CHAMAR a cascata canônica (migration 0414),
- * e os dois caminhos terminam na mesma função.
- *
- * Mas "a função certa existe" não é cobertura: é a mesma falha muda de sempre.
- * Anonimizar devolve SUCESSO, a contagem fecha, o SLA D+15 é marcado como
- * cumprido, e a linha continua legível. Por isso o escopo aqui é derivado do
- * CATÁLOGO (`pg_constraint`), nunca de uma lista escrita à mão: tabela nova com
- * FK para o contato que aparecer amanhã REPROVA aqui, sem que ninguém precise
- * lembrar de acrescentá-la a lista nenhuma.
- *
- * ─── Decisão por tabela, e por que ela é o artefato ─────────────────────────
- *
- * A issue pede que cada tabela tenha decisão de REDIGIR ou MANTER, escrita no
- * próprio invariante — `orders` e `sales`, por exemplo, podem ter obrigação
- * fiscal de guarda. A decisão é o contrato; a asserção é que o BANCO cumpre o
- * que o contrato diz:
- *
- *   redigir + cascata  → a função única (lida de `pg_get_functiondef`) tem o
- *                        comando da tabela no corpo;
- *   redigir + gatilho  → alguma função de gatilho INSTALADA em `contacts`
- *                        (lida de `pg_trigger` + `pg_get_functiondef`) tem o
- *                        comando — o mesmo desenho da 0391: a virada de
- *                        `is_anonymized` é a porta por onde os DOIS caminhos e
- *                        qualquer um que venha passam;
- *   redigir + secao    → a tabela está declarada em `modulo_secoes_lgpd` (D8,
- *                        migration 0485) para o módulo que a criou, com o
- *                        gatilho `trg_lgpd_secoes_de_modulo` de pé: SQL DINÂMICO
- *                        que alcança onde o módulo está instalado e PULA, sem
- *                        erro, onde não está — o que uma cascata nomeada não
- *                        dá. É o caminho da comanda desde o #1907/0620: `sales`
- *                        saiu do corpo da função única porque, sem o módulo, o
- *                        passo nomeado abortava a ANONIMIZAÇÃO INTEIRA
- *                        (`relation "sales" does not exist`, CI do #1907).
- *   manter             → razão escrita, e a tabela fica FORA da cascata (se
- *                        entrar, a decisão virou mentira e o teste reprova).
- *
- * A cobertura das 11 tabelas da issue é medida À PARTE, porque várias delas
- * (`agent_cases`, `agent_case_events`, `agent_inbox_items`,
- * `entregas_de_aviso_de_caso`) não têm FK DIRETA para `contacts` — chegam pela
- * conversa e pelo caso — e o catálogo de FKs não as enxerga.
- */
-
 /** Colunas/decisões são texto; o catálogo é o banco que manda. */
 function lista(script: string): string[] {
   return sql(script)
@@ -87,22 +36,12 @@ function tabelasNaCascata(): string[] {
   `);
 }
 
-/**
- * Tabelas declaradas em `modulo_secoes_lgpd` — o mecanismo da D8 (migration
- * 0485): o registro que o módulo escreve na sua provisionadora/migration e que
- * `trg_lgpd_secoes_de_modulo` consome com SQL dinâmico protegido por
- * `to_regclass`. `sales` está aqui desde o #1907/0620.
- */
 function tabelasDeclaradasEmSeccao(): string[] {
   return lista(`
     select tabela from public.modulo_secoes_lgpd order by tabela;
   `);
 }
 
-/**
- * Tabelas alcançadas pela virada de `is_anonymized`: gatilho NÃO interno
- * instalado em `contacts`, cuja função tem o comando. Desativado não conta.
- */
 function tabelasEmGatilhosDoContato(): string[] {
   return lista(`
     select distinct m[1]
@@ -139,12 +78,6 @@ type Decisao =
   | { decidida: "redigir"; caminho: "cascata" | "gatilho" | "secao"; razao: string }
   | { decidida: "manter"; razao: string };
 
-/**
- * As 34 tabelas com FK para `contacts` na main de 25/09/2026, cada uma com a
- * SUA decisão. Tabela do catálogo que não estiver aqui reprova (é nova, e
- * ninguém decidiu o que fazer com ela); entrada que nomear tabela que não
- * existe mais também reprova (dívida morta cobre o futuro por acidente).
- */
 const DECISOES: Record<string, Decisao> = {
   // ── redigir na função única ───────────────────────────────────────────────
   contacts: {
@@ -395,16 +328,6 @@ const DEZ_E_UM = [
   "entregas_de_aviso_de_caso",
 ];
 
-/**
- * O módulo financeiro INSTALADO antes de medir — #1907, item 3.
- *
- * As cinco tabelas da comanda saíram do `baseline.sql` e nascem na
- * provisionadora (ADR-0002 D2/D3): num banco sem o módulo elas não existem, o
- * catálogo de FKs não as enxerga e as decisões escritas de `sales` e
- * `loyalty_ledger` viram "dívida morta" — o teste reprovaria por o BANCO estar
- * incompleto, não por a decisão estar errada. A D8 manda esta varredura rodar
- * sobre um banco COM o módulo, e não perder cobertura.
- */
 beforeAll(() => {
   sql("select public.fn_financeiro_provisionar();");
   sql("select public.fn_ouvidoria_provisionar();");

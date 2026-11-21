@@ -2,9 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { describe, expect, it } from "vitest";
 
-// scripts/pr-mexe-no-piso-do-postgres.sh decide se a matriz do `invariants-majors`
-// leva a major de PISO (pg15). Errar para "nao" deixa entrar mudança de schema
-// sem prova de que o baseline sobe na menor major que dizemos suportar (#454).
 const SCRIPT = "scripts/pr-mexe-no-piso-do-postgres.sh";
 
 function responde(caminhos: string[]): string {

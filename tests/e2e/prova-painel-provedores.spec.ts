@@ -1,19 +1,3 @@
-/**
- * A PROVA PELA TELA das quatro frentes de provedores de IA.
- *
- * Dirige o browser como um operador faria: entra, abre o painel, troca o modelo
- * de um ponto, e confere que a troca VALEU — no banco, que é onde o runtime vai
- * ler. Chamada de API não prova UX, e asserção sobre a resposta do PUT não prova
- * que a configuração passou a valer.
- *
- * Os quatro eixos, um por bloco:
- *  - F0/F1: o painel mostra os pontos agrupados, explica cada um e diz a ORIGEM
- *    da escolha;
- *  - F1: trocar o modelo grava, e o valor gravado é o que a tela passa a exibir;
- *  - F3: a OpenRouter aparece como opção e seus modelos estão no seletor;
- *  - F1/F3: a catraca recusa modelo sem ferramentas no ponto que cria o lead;
- *  - F2: a tela de execuções abre e responde "está tudo bem?".
- */
 import { createClient } from "@supabase/supabase-js";
 
 import { expect, test } from "./helpers/test";
@@ -24,33 +8,8 @@ import { FONTE_MODELS_DEV, sincronizarModelosNativos } from "@/lib/ai/catalogo/m
 
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 
-/**
- * Entra como ADMIN, com MFA — e não é detalhe de teste.
- *
- * Só admin edita provedores, e admin exige 2FA neste produto. A primeira versão
- * deste arquivo logava como `manager` para escapar do MFA e os testes de edição
- * falhavam com "o seletor não existe": a tela mostra o painel a um manager, mas
- * não os controles. Ou seja, o caminho que o teste precisa exercitar é
- * exatamente o que passa pelo 2FA — trocar o papel para simplificar o teste
- * teria provado uma tela que ninguém usa para configurar nada.
- */
 let creds: CredsE2E;
 
-/**
- * 90s por caso, e o motivo é o MFA — não lentidão da tela.
- *
- * Cada teste refaz o login no `beforeEach`, e o TOTP tem janela de 30 segundos:
- * dois logins dentro da mesma janela apresentam o MESMO código, que o GoTrue
- * recusa como reutilização. O helper trata isso esperando a janela virar
- * (`login-admin.ts:91`) — e essa espera cabe dentro do timeout padrão de 30s do
- * Playwright, comendo-o inteiro. O sintoma não é honesto: quem falha é o
- * primeiro `page.click` depois do login, e a mensagem fala do botão.
- *
- * Medido: rodando isolada (`-g F3`), a spec passa em 15s; na suíte, o terceiro
- * caso estourava sempre. Com o painel medido por instrumento — abrir cada grupo
- * com 424 modelos no catálogo custa 60–105ms —, não há o que otimizar na tela: o
- * custo é a janela do segundo fator.
- */
 test.describe.configure({ timeout: 90_000 });
 
 test.beforeAll(() => {
@@ -66,13 +25,6 @@ test("F0/F1 — o painel abre agrupado, explica os pontos e diz a origem", async
   await page.waitForSelector('[data-testid="painel-de-provedores"]', { timeout: 30_000 });
 
   await expect(page.getByRole("heading", { name: "AI providers" })).toBeVisible();
-  // A frase de abertura conta ao operador a dimensão do que ele controla — e o
-  // número vem do REGISTRO, não cravado aqui.
-  //
-  // Estava `"23 lugares"` literal, e apodreceu no primeiro ponto de IA novo: a
-  // tela passou a dizer 24 (a verdade) e a spec reprovou o produto por estar
-  // certo. Afirmação de estado envelhece; a mesma lista que a tela conta é a
-  // que este teste conta, então elas não podem divergir.
   await expect(page.locator('[data-testid="painel-de-provedores"]')).toContainText(
     `${PONTOS_DE_IA.length} lugares`,
   );
@@ -217,12 +169,6 @@ test("F1 — trocar o modelo GRAVA, e a tela passa a mostrar o novo", async ({ p
   // A confirmação é o mínimo; o que importa vem depois.
   await expect(page.getByText(/agora usa|não sabe usar/i).first()).toBeVisible({ timeout: 15_000 });
 
-  // A PROVA: navegar de novo e ver o valor vindo do banco, pela mesma resolução
-  // que o runtime usa. Asserção no toast provaria só que o clique aconteceu.
-  //
-  // `page.goto` e não `page.reload()`: o reload devolvia
-  // `net::ERR_ABORTED; maybe frame was detached` nesta máquina — instabilidade
-  // do harness que aparecia como falha da tela.
   await page.goto("/app/ai/providers");
   await page.waitForSelector('[data-testid="painel-de-provedores"]');
   await page.click('[data-testid="avancado-entender"]');
@@ -258,25 +204,12 @@ test("F2 — a tela de execuções abre e responde 'está tudo bem?'", async ({ 
 });
 
 test("as duas telas têm porta na navegação — pelo hub de IA", async ({ page }) => {
-  // Tela alcançável só por URL digitada é tela que não existe para o operador.
-  //
-  // A porta é o HUB, não a sidebar: pô-las na sidebar estourou a dobra em 900px
-  // (pego pelo e2e `navegacao.spec.ts` no CI, e é o mesmo eixo do
-  // `feedback_agrupar_cria_overflow` — agrupar o menu o faz crescer). Elas
-  // seguem o padrão das outras nove telas do grupo, todas alcançáveis daqui.
   await page.goto("/app/ai");
   await expect(page.getByRole("link", { name: /Provedores/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Execuções/ })).toBeVisible();
 });
 
 test("instalação sem agente publicado: os dois pontos principais são EDITÁVEIS", async ({ page }) => {
-  // A PRECONDIÇÃO é montada aqui, e não herdada da ordem da suíte. Outras specs
-  // publicam agente nesta mesma org e não despublicam (`inbox-quem-manda` publica
-  // o default de propósito). Na parte 6 nenhuma delas rodava antes deste caso;
-  // levado para a parte 3, ele ficou vermelho (run 39774289053) sem defeito no
-  // produto. Arquivar — e não zerar `published_version_id` — porque devolver a
-  // publicação dispara `trg_agent_legacy_published`, que abre aviso na Central;
-  // `archived_at` só move a revisão. A rota ignora arquivado, como o resolvedor.
   const env = carregarEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -299,12 +232,6 @@ test("instalação sem agente publicado: os dois pontos principais são EDITÁVE
     if (error) throw new Error(`arquivar publicados: ${error.message}`);
   }
   try {
-    // O estado de quem acabou de instalar: nenhuma versão de agente publicada.
-    // Antes deste caso, o painel mostrava `agent_turn` e `operator_turn` sem
-    // seletor, com a frase "usa o modelo definido na versão publicada do agente"
-    // e um link para configurar num lugar vazio — a primeira tela da feature,
-    // travada no primeiro uso. `mandadoPeloAgente` era incondicional; agora
-    // depende de existir publicação, que é a mesma condição do resolvedor.
     const semPublicado = await page.evaluate(async () => {
       const r = await fetch("/api/v1/ai/providers");
       const j = await r.json();
@@ -335,11 +262,6 @@ test("instalação sem agente publicado: os dois pontos principais são EDITÁVE
 });
 
 test("o follow-up tem modelo próprio — está em 'Atender o cliente', aceita escolha e a escolha GRAVA", async ({ page }) => {
-  // O ponto `followup_turn`: as mensagens que o agente manda sozinho quando o
-  // cliente para de responder. Mesmo turno do agente (por isso exige
-  // ferramentas), mas o modelo pode ser outro — é o único ponto do agente que
-  // o painel deixa trocar. Sem escolha, vale o da versão publicada; esta
-  // instalação de teste não tem agente publicado, então vale o padrão.
   await page.goto("/app/ai/providers");
   await page.waitForSelector('[data-testid="painel-de-provedores"]');
   await page.click('[data-testid="avancado-atender"]');

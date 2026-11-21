@@ -6,26 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SourceDetail } from "@/app/app/webhooks/_components/SourceDetail";
 import type { WebhookSourceRow } from "@/hooks/webhooks/useWebhookSources";
 
-/**
- * A ASSINATURA DA FONTE SE CONFIGURA PELA TELA, E O SEGREDO APARECE UMA VEZ SÓ.
- *
- * O backend aceitava `PATCH { secret }` desde a migration 0041, mas nenhuma
- * tela mandava o campo: toda fonte criada pela interface nascia sem assinatura,
- * e só o `path_token` da URL protegia a captação — um endereço que vaza em
- * log de proxy, histórico de navegador e print de tela.
- *
- * O que cada caso guarda:
- *  - o valor SAI do navegador (o PATCH leva hex de 64 caracteres) e NUNCA volta:
- *    a tela só reexibe `has_secret`;
- *  - o plaintext não encosta em toast — toast sobrevive à troca de tela;
- *  - o botão de teste, que manda POST SEM assinatura, não é oferecido quando a
- *    assinatura está ligada: dali ele levaria 401 e leria como fonte quebrada;
- *  - o gate é `webhooks.manage`, a MESMA chave que `requireRole("manager")` da
- *    rota cobra. O dublê recebe a chave, e não só devolve booleano: sem isso,
- *    trocar a chave por qualquer outra deixaria a suíte verde (o
- *    `ACTION_MIN_ROLE` é `Record<string, Role>`, então nem o typecheck acusa).
- */
-
 const patch = vi.hoisted(() => vi.fn());
 const get = vi.hoisted(() => vi.fn());
 const toastSuccess = vi.hoisted(() => vi.fn());
@@ -82,12 +62,6 @@ function renderPainel(fonte: Partial<WebhookSourceRow> = {}) {
   );
 }
 
-/**
- * O hex de 64 caracteres que a tela mandou no corpo do PATCH.
- *
- * Lê a PRIMEIRA chamada: todo caso aqui dispara um PATCH só. Um caso futuro que
- * dispare dois leria o primeiro em silêncio — se precisar, receba o índice.
- */
 function segredoEnviado(): string {
   const corpo = patch.mock.calls[0]?.[1] as { secret?: string } | undefined;
   return corpo?.secret ?? "";
@@ -186,12 +160,6 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     expect(screen.getByRole("button", { name: "Change secret" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove secret" })).toBeTruthy();
     expect(screen.queryByText("Save it now. It won't be shown again.")).toBeNull();
-    // Nenhum hex de 64 caracteres em lugar nenhum da tela — a leitura da API
-    // devolve `has_secret`, nunca o valor, e a tela não inventa um.
-    //
-    // Pelo `document.body`, e não pelo `container` do render: o Sheet do Radix
-    // é portal, e o `container` volta VAZIO. Um `not.toMatch` contra o vazio
-    // passa sempre — foi o que esta asserção media antes de olharem para ela.
     expect(document.body.textContent ?? "").not.toMatch(/[0-9a-f]{64}/);
     expect(document.body.textContent).toContain("Signature (HMAC)");
   });
@@ -245,12 +213,6 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
   });
 
   it("⭐ PATCH que falha não mente: a tela continua no estado de antes", async () => {
-    // O caso que a instalação self-host encontra de verdade: a rota devolve 422
-    // `encryption_unavailable` quando a chave de cifra não está ativa. O
-    // `onSuccess` não roda, então nada pode ter mudado na tela — e, acima de
-    // tudo, nenhum valor pode aparecer: um segredo exibido como se tivesse sido
-    // gravado faria o integrador configurar o outro lado com um valor que o
-    // servidor não conhece.
     patch.mockRejectedValue(new Error("encryption_unavailable"));
     const user = userEvent.setup();
     renderPainel({ has_secret: false });

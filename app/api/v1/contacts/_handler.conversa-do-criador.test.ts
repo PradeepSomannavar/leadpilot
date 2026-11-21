@@ -1,31 +1,4 @@
 // @vitest-environment node
-/**
- * #3479 — A CONVERSA QUE O CADASTRO ABRE NASCE DE QUEM CADASTROU.
- *
- * ─── O defeito, do lado do cadastro ────────────────────────────────────────
- *
- * `abrirConversaDoContatoNovo` (lib/contacts/conversa-ao-criar.ts) manda o
- * `fn_service_begin` criar a conversa do contato novo. Essa RPC INSERTA com
- * `assigned_to_user_id` NULO. Em `visibility_mode = 'own'`,
- * `fn_can_view_conversation(org, null)` responde "não vejo" (0035), então a
- * conversa que o próprio Atendente acabou de criar não aparece para ele: o
- * Inbox fica vazio, o ícone dos Contatos "pisca", e o diálogo traduz o 409 em
- * "está com outro atendente" — sobre uma conversa de ninguém.
- *
- * O fluxo de ABRIR já dá dono (`open-with-contact` → claim). O de CRIAR não
- * dava, e é a assimetria que esta issue mede: o negócio criado pelo "Novo
- * Lead" nasce do Atendente (#2547); a conversa criada junto com o contato
- * nascia de ninguém.
- *
- * ─── O que se prova aqui, e o que NÃO se prova ─────────────────────────────
- *
- * Aqui se prova a DECISÃO e o EFEITO do lado da rota: quem vira dono, quem
- * nunca vira, e o que acontece quando a conversa já tinha dono. A visibilidade
- * em si é do banco e já é vigiada onde ela mora
- * (`tests/invariants/assumir-conversa-livre-no-modo-own.test.ts`,
- * `tests/invariants/gov-5-visibility-scope.test.ts`) — um dublê não deve fingir
- * que prova RLS.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,9 +8,6 @@ const mantido = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => mantido.db }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => mantido.db }));
-// A entrada automática no funil (#3603) também lê `organizations` dentro de
-// `ensureConversation`. Aqui a pergunta é a leitura do MODO de visibilidade;
-// a entrada tem a prova dela em `tests/unit/conversa-nova-entra-no-funil.test.ts`.
 vi.mock("@/lib/leads/entrada-automatica-no-funil", () => ({
   abrirNegocioDaConversaNova: async () => ({ criado: false, motivo: "nao_configurado" }),
 }));
@@ -86,11 +56,6 @@ function bancoDeMentira(cenario: Cenario = {}) {
     updated_at: "2026-11-05T00:00:00Z",
   };
 
-  /**
-   * `lista` é como o PostgREST responde a um `select` sem `single()` — o que a
-   * RELEITURA por telefone do 23505 usa. Devolver o objeto solto ali fazia o
-   * dublê explodir em `candidatos.filter`, e o 409 nunca era medido.
-   */
   const resultado = (
     tabela: string,
     filtros: Array<[string, unknown]>,

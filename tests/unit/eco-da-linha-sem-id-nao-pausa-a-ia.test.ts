@@ -1,63 +1,3 @@
-/**
- * #3138 — O ECO DA NOSSA PRÓPRIA MENSAGEM NÃO PODE PAUSAR A IA QUANDO A LINHA
- * DO ENVIO FICOU `sent` SEM O ID DO CANAL.
- *
- * Defeito relatado (v1.86.0, WAHA NOWEB, contato @lid): a IA responde
- * (`messages.sent_via = ai`), o eco volta pelo webhook 4 s depois e o app pausa
- * a IA por 1 h — `[atendimento-manual] IA pausada — pessoa respondeu pelo
- * canal`, `bot_silenced_until = +1h` — seguido de linha duplicada e de
- * `waha.ingest: lead nao criado a partir do celular`. Ninguém digitou nada no
- * aparelho.
- *
- * ─── Onde a régua estava cega (medido na main, com arquivo:linha) ───────────
- *
- *   lib/waha/ingest.ts:1393   dedup por `external_id` — a régua por ID, a
- *                             primeira e a mais forte: se QUALQUER linha já tem
- *                             o id do evento, o eco sai antes da decisão;
- *   lib/waha/ingest.ts:1558   `ehEcoDeEnvioNosso` — a segunda régua, para a
- *                             janela em que a linha do envio AINDA NÃO tem o
- *                             id. Era ela que exigia
- *                             `status in ('queued','sending')`;
- *   lib/waha/ingest.ts:1596   `pausarIaPorAtendimentoManual` — a pausa.
- *
- * A linha NOSSA `sent` + `external_id null` não é acidente: é desfecho escrito
- * de propósito em dois caminhos nossos, os dois com o comentário do "saiu e
- * fica `sent` sem o id":
- *
- *   app/api/v1/messages/_handler.ts:1254-1257   o eco venceu o unique duas
- *     vezes; "a mensagem SAIU e fica `sent` sem o id — nunca `queued`, que é
- *     pedir para ser reenviada";
- *   lib/agent-engine/edge/crm/session-reconciler.ts:471-479   o watchdog
- *     reenviou, o eco já ocupava o id (`markRedriveSent` devolve true), o
- *     `removeRedriveEcho` apaga a linha do eco e o `stampExternalIdAfterEcho`
- *     é BLINDADO — se ele falhar, a linha NOSSA fica `sent` sem id e a do eco
- *     já não existe.
- *
- * Com a linha do eco apagada (é o trabalho declarado das duas limpezas) e a
- * nossa sem id, uma REENTREGA do mesmo eco — o WAHA reentrega, e `message` e
- * `message.any` chegam os dois pelo mesmo roteador — não tem nada para casar:
- * o dedup não acha id, a re-checagem pós-insert exige uma linha NOSSA com o
- * id, e a régua da janela recusava a linha porque o status já dizia `sent`. O
- * eco do nosso próprio envio era lido como "uma pessoa respondeu pelo canal".
- *
- * ─── O que este arquivo prova, pelo caminho REAL (`dispatchWahaEvent`) ──────
- *
- *   1. ⭐ linha NOSSA que SAIU (`sent`) sem o id + eco com o MESMO texto do
- *      envio -> a IA NÃO é pausada (nenhuma escrita de `bot_silenced_until`,
- *      nenhum log de pausa). VERMELHO antes do conserto: o `status='sent'` era
- *      recusado na régua da janela;
- *   2. CONTROLE: mesma linha, texto DIFERENTE (digitação de verdade no
- *      aparelho) -> a IA É pausada, com o log e o rastro de sempre;
- *   3. CONTROLE: nenhuma linha nossa -> qualquer mensagem do celular pausa;
- *   4. catraca do ID: a linha NOSSA já com o id do canal -> não pausa e não
- *      duplica (a régua por ID, que já rodava antes do conserto — este caso
- *      fica verde nos dois mundos, e é ele que prova que o conserto não
- *      substituiu a régua por ID).
- *
- * A régua do conserto não é texto: o sinal é o ESTADO DA LINHA (saiu para o
- * canal e ainda não tem o id do canal), e a comparação de corpo que já existia
- * não foi ampliada — quem digitar outra frase continua pausando a IA (caso 2).
- */
 import { describe, expect, it, vi } from "vitest";
 
 const logs: Array<{ nivel: string; mensagem: string }> = [];
@@ -120,13 +60,6 @@ interface Linha {
 
 type Filtro = [string, unknown, "eq" | "in" | "neq" | "is" | "gte"];
 
-/**
- * Dublê HONESTO: aplica os filtros de verdade (`eq`/`in`/`neq`/`is`/`gte`), e
- * inclusive o filtro de `status` — é justamente ele que separa o mundo com o
- * defeito do mundo consertado. Um dublê que respondesse pelo cenário (como o de
- * `waha-ingest-atendimento-manual.test.ts` faz, de propósito lá) deixaria este
- * arquivo verde pelos dois lados e não provaria nada.
- */
 function banco(linhas: Linha[]) {
   const messages: Linha[] = linhas.map((l) => ({ ...l }));
   const conversa: Record<string, unknown> = { id: CONVERSA, organization_id: ORG, bot_silenced_until: null };
@@ -256,9 +189,6 @@ function banco(linhas: Linha[]) {
       };
     }
 
-    // Qualquer outra tabela: vazia. `crm_leads` responde uma linha para o
-    // controle exercitar o mesmo desfecho do relato ("lead nao criado a partir
-    // do celular"), que só roda no ramo que NÃO é eco.
     const vazio = (): { data: unknown; error: null } =>
       nome === "crm_leads" ? { data: { id: "lead-1" }, error: null } : { data: null, error: null };
     const generico: Record<string, unknown> = {
@@ -378,9 +308,6 @@ describe("#3138 — eco da linha que saiu sem id do canal", () => {
   });
 
   it("catraca do ID: a linha NOSSA já com o id do canal não pausa e não duplica", async () => {
-    // A régua por ID (dédup em `lib/waha/ingest.ts:1393`) roda ANTES de qualquer
-    // decisão sobre a IA. Este caso é verde com e sem o conserto — é ele que
-    // prova que o conserto não trocou a régua por ID por outra coisa.
     const { admin, conversa, messages } = banco([envioQueSaiuSemId({ external_id: BARE })]);
 
     await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-3138-4");

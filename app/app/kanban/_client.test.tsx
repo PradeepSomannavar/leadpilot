@@ -30,10 +30,6 @@ const funil = (id: string): FunilDaLista => ({
   is_default: false,
 });
 
-/**
- * A conta do `i - 2` é a única lógica não-óbvia da tela, e ela erra em silêncio:
- * um funil que "sobe" e não sai do lugar parece lentidão, não bug.
- */
 describe("vizinhoAoMover", () => {
   const lista = [funil("a"), funil("b"), funil("c"), funil("d")];
 
@@ -54,20 +50,11 @@ describe("vizinhoAoMover", () => {
   });
 
   it("não inventa vizinho fora da lista", () => {
-    // A tela desabilita as setas nas pontas; se um dia deixar de desabilitar,
-    // isto vira `depois_de: null` (topo) em vez de um id inexistente que a rota
-    // recusaria com 422.
     expect(vizinhoAoMover(lista, 0, "subir")).toBeNull();
     expect(vizinhoAoMover(lista, 3, "descer")).toBeNull();
   });
 });
 
-/**
- * #979 — a gaveta do arquivo: as DUAS saídas de um funil arquivado, alcançáveis
- * pela tela. Arquivar era via de mão única; o que se mede aqui é que a porta de
- * volta e a exclusão definitiva (o `?definitivo=1` que a rota já aceitava) estão
- * ao alcance do clique, na ordem certa — nada dispara sem confirmação.
- */
 describe("gaveta do arquivo (#979)", () => {
   const vivo: FunilDaLista = {
     id: "f-vivo",

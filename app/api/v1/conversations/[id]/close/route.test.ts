@@ -20,36 +20,6 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-/**
- * FECHAR COM A ESCOLHA DE DEVOLVER AO AUTOMÁTICO (#3313, item 1).
- *
- * A trava de humano mora no CONTATO (`contacts.force_human`), não na conversa:
- * fechar a conversa não a soltava, e a próxima mensagem daquele cliente, dias
- * depois, era pulada pela IA sem ninguém perceber. A rota passa a aceitar a
- * escolha do diálogo de fechamento e, quando ela é "devolver", chama
- * `devolverAtendimentoAoAgente` — a MESMA função do botão da tela e do cron.
- *
- * ─── O QUE ESTE ARQUIVO PRENDE ──────────────────────────────────────────────
- *
- *   - sem a chave no corpo, a regra NÃO é chamada: fechar continua sendo só
- *     fechar (é o caso de toda conversa sem contato travado e de todo cliente
- *     antigo da API);
- *   - `false` (="Manter com a equipe") também não chama nada — a trava fica;
- *   - `true` (o padrão MARCADO) chama a regra com a conversa, a org e o ator
- *     humano certos, e a conversa encerra do mesmo jeito;
- *   - `contato_sempre_humano` (marca «sempre atendimento humano») NÃO vira erro
- *     na tela: a conversa fechou e o que muda é a resposta, que conta que a
- *     trava continua — sem log de erro, porque é recusa esperada;
- *   - falha de banco na devolução também não derruba o fechamento, mas fica no
- *     log (é defeito, não recusa).
- *
- * ─── SABOTAGEM ──────────────────────────────────────────────────────────────
- *   - tirar a chamada da regra: os casos de `true` acusam (nada é chamado, e o
- *     corpo sai sem `devolucao`);
- *   - chamar a regra sempre, ignorando a chave: os casos de corpo sem chave e o
- *     de `false` acusam.
- */
-
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONVERSA = "44444444-4444-4444-8444-444444444444";
 const ATENDENTE = "22222222-2222-4222-8222-222222222222";
@@ -60,9 +30,6 @@ const CONVERSA_FECHADA = {
   organization_id: ORG,
   status: "closed",
   service_revision: 7,
-  // A main passou a exigir controle da conversa antes de qualquer escrita
-  // (`exigirControleDaConversa`): sem dono, o `fn_can_view_conversation` abaixo
-  // responde que este atendente pode encerrar.
   assigned_to_user_id: null,
 };
 
@@ -194,18 +161,6 @@ describe("close — 'Devolver ao automático ao fechar' (o padrão marcado)", ()
   });
 });
 
-/**
- * A MESMA REGRA DE DONO DO BOTÃO "Devolver ao automático" (#3436).
- *
- * `reactivate-bot` só devolve conversa de outro atendente pela mão de um
- * `manager` ou acima, e passa o dono lido como `expectedAssignee`. Fechar com
- * "devolver" marcado é o mesmo gesto por outra porta: sem a regra aqui, o
- * agente que não pode clicar o botão conseguiria o mesmo efeito fechando.
- *
- * SABOTAGEM: tirar a guarda de dono da rota faz o primeiro caso acusar (a regra
- * é chamada e a devolução sai `ok: true`); tirar o `expectedAssignee` faz o
- * segundo acusar.
- */
 describe("close — devolver ao fechar segue a regra de dono do botão", () => {
   function conversaDoColega(papel: "agent" | "manager") {
     vi.mocked(requireRole).mockResolvedValue({

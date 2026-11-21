@@ -1,23 +1,3 @@
-/**
- * Spec 25, item 8 — integração da receita `woocommerce-produtos` contra um
- * MySQL 8 de verdade (job `mysql-integracao`, NÃO roda aqui).
- *
- * Copia o DDL do WordPress 6.x (tabelas `wp_posts` e `wp_postmeta`, colunas
- * `ID`, `post_title`, `post_type`, `post_status`, `guid` e metas `meta_key` /
- * `meta_value` em `wp_postmeta`). Versão de referência: WordPress 6.7, schema
- * de `wp_posts` / `wp_postmeta` do core (arquivo `wp-admin/includes/upgrade.php`
- * e `wp-includes/upgrade.php` do WP 6.x — colunas e nomes de coluna estáveis
- * há várias versões).
- *
- * Semeia 4 produtos:
- *  1. rascunho (post_status = 'draft') — nunca deve aparecer
- *  2. publicado sem estoque (stock_status = 'outofstock')
- *  3. publicado, preço 49,90, estoque ok
- *  4. publicado, preço 120,00, estoque ok
- *
- * Casos: busca por título, preco_max, so_em_estoque, limite, rascunho invisível,
- * fonte_nao_liberada em modo `list`, prefixo `loja_`.
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { criarDialetoDeLeitura, FonteNaoLiberadaError } from "@/lib/external-db/dialeto";

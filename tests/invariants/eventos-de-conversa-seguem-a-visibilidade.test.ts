@@ -1,19 +1,3 @@
-/**
- * 0685 — o registro de eventos (`event_log`) acompanha a visibilidade da conversa.
- *
- * Evento ligado a uma conversa só é legível pela sessão de quem pode abrir a
- * conversa (`fn_can_view_conversation`, mesmo molde de `conversation_notes`).
- * A conversa do evento é resolvida pelo `entity_id` (`conversation`/
- * `conversation_note`), por `payload.conversation_id`, ou pelo `ref_id` do
- * aviso da Central (`payload.ref_kind = 'conversation'`). Valor SEM forma de
- * uuid não restringe (segue o pertencimento à organização); uuid que não aponta
- * para conversa da organização fica oculto ao atendente. Workers leem com a
- * service role e não passam aqui. Os casos de nota, payload e aviso estão em
- * `eventos-ligados-a-conversa-seguem-a-visibilidade.test.ts`.
- *
- * `GOV_CONV_AGENT_B` é de `GOV_AGENT_B`; `GOV_AGENT_A` é do mesmo papel e da
- * mesma organização, e só não a enxerga porque não é o dono (modo `own`).
- */
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {

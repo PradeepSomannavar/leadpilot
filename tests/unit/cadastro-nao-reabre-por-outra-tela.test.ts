@@ -1,14 +1,3 @@
-/**
- * Salvar OUTRA configuração da instalação não reabre o cadastro.
- *
- * `platform_settings` é singleton: o comportamento da instalação, o molde de IA
- * e os destinos internos gravam na mesma linha 1 que guarda `signup_mode`
- * (#4244). Quando a linha
- * ainda não existia, a primeira dessas gravações a criava com o default da
- * coluna (`'aberto'`), e linha presente vence o `SIGNUP_MODE` do `.env` —
- * medido em produção em 2026-11-03: `SIGNUP_MODE=so_convite` e `/signup`
- * aberto. O banco abaixo reproduz o default da coluna e o `on conflict`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { envMock, banco } = vi.hoisted(() => ({

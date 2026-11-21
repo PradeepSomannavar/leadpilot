@@ -1,21 +1,3 @@
-/**
- * #3659 — a etiqueta que o nó `edit_lead_tag` de um follow-up aplica tem de
- * chegar às regras `lead.tag_added` / `contact.tag_added`.
- *
- * O nó reusa a ação `add_tag` do motor de automação. Antes, ele passava
- * `ruleId: "followup:<enrollment>"`, a ação gravava esse id em
- * `metadata.caused_by_rule`, e o anti-laço de `runAutomationForEvent`
- * descartava o evento como se fosse regra disparando regra.
- *
- * Os dois lados são medidos aqui, com o MESMO motor:
- *  - o evento do follow-up passa pelo anti-laço (chega a buscar regras);
- *  - o evento de uma REGRA continua barrado (o anti-laço regra → regra segue).
- *
- * Laço regra → follow-up → tag → regra: não é infinito. A `add_tag` não emite
- * evento quando nada entrou (etiqueta já presente), e a inscrição viva no mesmo
- * fluxo recusa outra (23505 em `start_message_flow`). É a mesma classe do nó
- * `move_lead`, cujo `lead.stage_changed` já dispara regras.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/atendimento/origem-automacao", () => ({

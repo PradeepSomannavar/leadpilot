@@ -8,41 +8,6 @@ import * as path from "node:path";
 
 import { test, expect } from "./helpers/test";
 
-/**
- * TIPOS DE AGENDAMENTO PELA TELA — o que se pode marcar, e por quem.
- *
- * ─── O buraco que esta spec fecha ────────────────────────────────────────
- *
- * `calendar_event_types` tem DEZ categorias no CHECK, duração, buffers,
- * antecedência mínima, janela de agendamento e local — e não havia como criar ou
- * editar um tipo por lugar nenhum: nem rota, nem tela. Toda organização recebia
- * três tipos semeados e ficava com eles para sempre.
- *
- * ─── E o laço com o P0 ───────────────────────────────────────────────────
- *
- * Os três tipos semeados nasciam SEM `default_owner_user_id`, e sem responsável
- * `lib/agenda/consulta.ts` devolve `sem_responsavel` — a tela de marcar não
- * oferece horário nenhum, sem dizer por quê. O último caso desta spec fecha o
- * laço: um tipo criado COM responsável aparece na tela de marcar.
- */
-
-/**
- * ⚠️ SEM `APP_URL`: as navegações são RELATIVAS, e o `baseURL` do
- * `playwright.config.ts` resolve.
- *
- * Isto era `process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000"`, e o
- * fallback é o defeito: **o CI não define `PLAYWRIGHT_BASE_URL`**. Local eu
- * exportava a variável, então passava; no runner a spec batia em `:3000`, onde
- * não há nada, e as seis caíam em bloco com `ERR_CONNECTION_REFUSED` — que se
- * parece com "o servidor morreu" e é "eu bati na porta errada".
- *
- * O log mostra o formato exato: `··········FFFFFF` — dez testes passam, os seis
- * meus caem juntos, e os seguintes voltam a passar. Servidor vivo o tempo todo.
- *
- * As irmãs já faziam certo de dois jeitos: `agenda-tela-do-produto` usa caminho
- * relativo, e `agente-marca-consulta` usa `E2E_PORT ?? 3001`. Nenhuma inventa
- * 3000.
- */
 const RAIZ = path.resolve(__dirname, "../..");
 
 // Duas jornadas completas por caso (login + navegação + formulário).
@@ -82,14 +47,6 @@ test("chego nos tipos CLICANDO no menu, e a lista mostra o que existe", async ({
   const creds = lerCreds();
   await entrar(page, creds);
 
-  // Pela porta, não pela URL: ter tela e ser alcançável são coisas diferentes, e
-  // o CI reprova tela em que só se chega digitando o endereço.
-  //
-  // ⚠️ A porta é o HUB, não a barra lateral. O grupo "organizacao" tem
-  // `hub: { href: "/app/settings", label: "Configurações" }`, e as onze telas
-  // dele se alcançam por ali — nenhuma aparece direto na lateral. Minha primeira
-  // versão procurou na lateral e reprovou dizendo "não tem porta na navegação":
-  // tinha, era outra. O caminho do teste é o caminho de quem usa.
   await page.goto("/app/settings");
   const item = page.getByRole("link", { name: /Tipos de agendamento/ }).first();
   await expect(item, "a tela não aparece no hub de Configurações").toBeVisible({ timeout: 20_000 });
@@ -151,25 +108,6 @@ test("crio um tipo COM responsável, e ele passa a ser marcável na Agenda", asy
 test("o tipo NASCE com responsável — e quem escolhe 'Definir depois' recebe a saída", async ({
   page,
 }) => {
-  /**
-   * AS DUAS METADES DO D6, num caso só, porque uma sem a outra não resolve.
-   *
-   * O que o usuário via: criou "Call Estratégica" e a lista respondeu
-   * "sem responsável — não aparece para marcar". Ele não tinha deixado de
-   * preencher nada — o rascunho da TELA nascia com `default_owner_user_id: ""`,
-   * o POST omitia o campo, e a tela passava a acusar o estado que ela mesma
-   * produziu. Sem responsável, `lib/agenda/consulta.ts` responde
-   * `sem_responsavel` e a tela de marcar não oferece horário nenhum.
-   *
-   * A migration 0195 não alcança este caso por construção: o trigger dela roda
-   * `after insert on user_organizations`, no PRIMEIRO membro ativo. Dispara
-   * quando entra MEMBRO, nunca quando entra TIPO.
-   *
-   * O aviso continua existindo — deixar um tipo sem dono é escolha legítima de
-   * quem opera — mas agora ele é a PORTA para resolver, em vez de um texto
-   * inerte. Acusar sem oferecer caminho é o mesmo defeito do aviso da Agenda que
-   * não levava aos horários, repetido em outra tela do mesmo produto.
-   */
   const creds = lerCreds();
   await entrar(page, creds);
   await page.goto("/app/settings/tenant/agenda");
@@ -191,9 +129,6 @@ test("o tipo NASCE com responsável — e quem escolhe 'Definir depois' recebe a
     "criei um tipo sem mexer no seletor e ele nasceu órfão — é exatamente o defeito D6",
   ).toHaveCount(0);
 
-  // ── O seletor NOMEIA GENTE ────────────────────────────────────────────────
-  // Ele oferecia `0c4f9a1e · admin`: escolher responsável entre fragmentos de
-  // UUID não é escolha, é adivinhação.
   await linhaComDono.getByRole("button", { name: "Edit" }).click();
   const seletor = page.getByTestId(/^editar-dono-/).first();
   await expect(seletor).toBeVisible({ timeout: 15_000 });
@@ -244,20 +179,6 @@ test("o tipo NASCE com responsável — e quem escolhe 'Definir depois' recebe a
 });
 
 test("desativar tira o tipo da tela de marcar, e reativar o traz de volta", async ({ page }) => {
-  /**
-   * ⚠️ ESTE CASO JÁ EXISTIA E CONFERIA O BOTÃO "Reativar" SÓ COM `toBeVisible`.
-   *
-   * Foi exatamente assim que ele sobreviveu morto. O botão mandava
-   * `PATCH /api/v1/agenda/tipos` com `{ id, is_active: true }`; o
-   * `alterarSchema` daquela rota é `criarSchema.partial()`, onde `is_active` não
-   * existe, e Zod descarta chave desconhecida em silêncio — o corpo chegava
-   * vazio e a resposta era 422 "Nenhum campo para alterar.". Nunca funcionou uma
-   * vez, desde que a tela nasceu.
-   *
-   * Ver que o controle está DESENHADO não é ver que ele ABRE. O caso agora
-   * clica, e cobra o efeito nos dois lugares: o rótulo "desativado" sai da lista
-   * e o tipo volta a ser oferecido em /app/agenda.
-   */
   const creds = lerCreds();
   await entrar(page, creds);
   await page.goto("/app/settings/tenant/agenda");
@@ -294,11 +215,6 @@ test("desativar tira o tipo da tela de marcar, e reativar o traz de volta", asyn
     "tipo desativado continua oferecido para marcar",
   ).toHaveCount(0);
 
-  // ─── A VOLTA ────────────────────────────────────────────────────────────
-  //
-  // Sem esta metade, desativar é uma porta que só abre para um lado: o nome
-  // continua ocupado pelo tipo desligado (o slug é único), então quem errou o
-  // clique não consegue nem recriar com o mesmo nome.
   await page.goto("/app/settings/tenant/agenda");
   await expect(page.getByTestId("tipos-de-agendamento-config")).toBeVisible({ timeout: 20_000 });
   await linha.getByRole("button", { name: "Reactivate" }).click();
@@ -323,19 +239,6 @@ test("desativar tira o tipo da tela de marcar, e reativar o traz de volta", asyn
 });
 
 test("ligo o aviso do compromisso pela tela, e ele fica ligado", async ({ page }) => {
-  /**
-   * O OUTRO MEIO DO PAR — o caso que faltava para a entrega do lembrete existir.
-   *
-   * O cron `agenda-reminder` lê `reminder_enabled` e `reminder_minutes_before`
-   * desde que nasceu, e nenhum dos dois estava em rota ou tela: a varredura
-   * devolvia zero linhas em toda instalação e não havia como mudar isso.
-   * Configuração sem superfície é capacidade morta (invariante 6 do Sistema
-   * Vivo), e é por AQUI — a tela — que se prova que deixou de ser.
-   *
-   * O caso vive nesta spec, e não num arquivo novo, porque é a MESMA tela e o
-   * mesmo login: um arquivo à parte custaria mais uma sessão num job que já
-   * vive perto do teto de logins por IP, sem cobrir nada a mais.
-   */
   const creds = lerCreds();
   await entrar(page, creds);
   await page.goto("/app/settings/tenant/agenda");

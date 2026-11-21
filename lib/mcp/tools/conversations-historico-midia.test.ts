@@ -1,8 +1,3 @@
-/**
- * `crm_get_conversation_history` devolve, para mensagens com mídia, um link temporário do arquivo
- * guardado (e o estado: ready / pending). Quem consome pela API (ex.: um sistema externo que
- * transcreve áudio) não consegue usar o `media_url` interno do gateway.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createSignedUrl = vi.fn();

@@ -1,13 +1,3 @@
-/**
- * O caso que só apareceu no uso real.
- *
- * Percorrendo o wizard num ambiente com o catálogo da OpenRouter sincronizado
- * (400 modelos, 333 com ferramentas), o agente ficou em rascunho e a tela disse
- * que a instalação "ainda não baixou a lista de modelos". A lista estava lá. O
- * que faltava era `is_default_for_provider`, que o cron de sincronização não
- * escreve — então esperar a atualização diária, que era o conselho da tela,
- * nunca resolveria.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -45,9 +35,6 @@ describe("escolherModeloDoProvedor", () => {
   });
 
   it("NUNCA escolhe modelo sem ferramentas, por mais barato que seja", () => {
-    // Modelo sem tool calling não dá erro: responde texto plausível e nada
-    // chega ao funil. É o pior desfecho do produto, e sai de graça se a regra
-    // for só "o mais barato".
     const escolha = escolherModeloDoProvedor([
       { model_id: "gratis/sem-tools", supports_tools: false, input_price_per_million_cents: 0, output_price_per_million_cents: 0 },
       comTools("pago/com-tools", 300, 300),
@@ -90,10 +77,6 @@ describe("escolherModeloDoProvedor", () => {
   });
 
   it("NÃO escolhe o degrau gratuito quando existe um pago que serve", () => {
-    // MEDIDO no uso real: a regra do menor preço escolheu
-    // `cohere/north-mini-code:free` — gratuito e de programação — para atender
-    // os pacientes de uma clínica. Preço zero é limite de requisição, não
-    // barganha.
     const escolha = escolherModeloDoProvedor([
       { ...comTools("gratis/limitado", 0, 0) },
       comTools("pago/barato", 15, 30),
@@ -121,11 +104,6 @@ describe("escolherModeloDoProvedor", () => {
   });
 });
 
-/**
- * A leitura que o `bootstrap-owner.ts` e o conserto na leitura do par usam: o
- * script do instalador não é importável (roda `main()` ao carregar), então o
- * que se prova aqui é a peça que decide o `default_model` que ele grava.
- */
 describe("escolherModeloNoCatalogo", () => {
   function dubleDoAdmin(resposta: { data: unknown; error: unknown }) {
     const filtros: Array<[string, string, unknown]> = [];

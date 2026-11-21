@@ -7,37 +7,6 @@ import { describe, expect, it } from "vitest";
 import { AuditFiltersAdmin } from "@/components/admin/audit/AuditFiltersAdmin";
 import { AUDIT_ACTIONS, type AuditAction } from "@/lib/audit/actions";
 
-/**
- * O FILTRO DO PAINEL DE AUDITORIA É DERIVADO DO VOCABULÁRIO — NÃO UMA CÓPIA.
- *
- * ─── O que existia, medido ──────────────────────────────────────────────────
- *
- * Duas listas mantidas à mão: o union `AuditAction` (`lib/audit/actions.ts`) e
- * `ACTION_CODES` (`components/admin/audit/action-codes.ts`), o segundo com o
- * comentário "keep in sync manually". Medido no SHA 66924aad: **209 códigos no
- * union, 89 no painel, 120 emitidos e não-filtráveis** (o inverso, 0). Havia uma
- * catraca — `tests/unit/audit-listas-nao-divergem-mais.test.ts` — que congelava
- * os 120 e impedia a dívida de CRESCER. Ela foi apagada junto com a cópia: gate
- * que guarda uma classe extinta é ruído que a próxima pessoa tenta entender.
- *
- * Agora `AUDIT_ACTIONS` é um array (fonte única em runtime), `AuditAction` é
- * `(typeof AUDIT_ACTIONS)[number]`, e o painel mapeia o array. Não há como
- * divergir: não há segunda lista.
- *
- * ─── O que este arquivo guarda ──────────────────────────────────────────────
- *
- * Não a sincronia (essa deixou de ser possível de quebrar), e sim as quatro
- * formas de RESSUSCITAR a cópia — que é o defeito de verdade:
- *
- *  1. a lista foi mesmo lida (sem isto, um import quebrado deixaria tudo verde);
- *  2. ninguém recriou um arquivo-cópia sob `components/admin/audit/`;
- *  3. o painel não redigitou os códigos dentro de si mesmo;
- *  4. `lib/audit/actions.ts` continua sem `import` — é o que torna barato um
- *     componente `"use client"` importá-lo;
- *  5. e a prova positiva: o popover renderiza EXATAMENTE o vocabulário, de modo
- *     que um código novo no array aparece na tela sem ninguém lembrar de nada.
- */
-
 const RAIZ = process.cwd();
 
 function leia(relativo: string): string {
@@ -57,23 +26,7 @@ const FORMA_DE_CODIGO = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/;
 
 const VOCABULARIO = new Set<string>(AUDIT_ACTIONS);
 
-/**
- * A guarda que o TYPECHECK faz, e que nenhum caso de runtime faria.
- *
- * O tipo `AuditAction` agora DERIVA de `AUDIT_ACTIONS` — e a única coisa que o
- * segura é o `as const` no fim do array. Medido por uma revisão adversarial:
- * removendo essas duas palavras, `tsc --noEmit` sai **0** e os 5 casos deste
- * arquivo passam **verdes**, enquanto o tipo silenciosamente vira `string[]` e
- * ~200 call sites deixam de ser verificados.
- *
- * Antes da derivação isso era irredutível (o union era literal). Agora um
- * `pnpm format`, um "vou tipar isso direito" (`: string[]`) ou um refactor
- * desligam a garantia sem acender nada. Esta linha acende.
- */
 type NaoDegradouParaString<T> = string extends T ? never : true;
-// A regex cobre `export … from` porque re-export arrasta o módulo inteiro
-// para o mesmo grafo — medido: um `export { env } from "@/lib/env"` passava
-// batido pela versão que só olhava `import`/`require`.
 const _tipoNaoDegradou: NaoDegradouParaString<AuditAction> = true;
 void _tipoNaoDegradou;
 
@@ -97,10 +50,6 @@ describe("audit: a lista do painel é derivada do vocabulário", () => {
       .readdirSync(dir)
       .filter((f) => f.endsWith(".ts") || f.endsWith(".tsx"));
 
-    // Sem esta linha, uma varredura que achasse 0 arquivos (diretório renomeado,
-    // glob quebrado) passaria — e "não achei cópia" ficaria indistinguível de
-    // "não olhei". A regra é da CLASSE, não do nome `action-codes.ts`: recriar a
-    // cópia sob qualquer outro nome é o mesmo defeito.
     expect(arquivos.length, "varredura não achou arquivo nenhum em components/admin/audit").toBeGreaterThan(0);
 
     const copias = arquivos
@@ -171,9 +120,6 @@ describe("audit: a lista do painel é derivada do vocabulário", () => {
     const busca = within(painel).getByPlaceholderText("Search...");
     fireEvent.change(busca, { target: { value: "followup" } });
 
-    // Esperado calculado do vocabulário, nunca fixado num literal: fixar 15 aqui
-    // faria este caso reprovar no dia em que alguém acrescentasse um follow-up —
-    // castigando exatamente o comportamento que a derivação existe para permitir.
     const esperado = AUDIT_ACTIONS.filter((a) => a.includes("followup"));
     expect(esperado.length, "vocabulário sem nenhum código de follow-up — caso virou vacuidade").toBeGreaterThan(5);
     expect(new Set(opcoes())).toEqual(new Set(esperado));

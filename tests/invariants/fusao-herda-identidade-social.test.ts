@@ -1,20 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * `fn_mesclar_contatos` herda o `social_identity` do contato que sai (#1455, PR #1596).
- *
- * O teste irmão `tests/unit/fusao-de-contato-herda-a-identidade-social.test.ts`
- * lê o TEXTO da função; este a EXECUTA. A prova que importa é o reencontro: a
- * mesma consulta de `upsertSocialContact` (lib/channels/zernio/ingest.ts) tem
- * de achar o vencedor depois da fusão — sem a herança ela não acha ninguém vivo
- * e a próxima DM refaz a duplicata que a fusão acabou de desfazer.
- *
- * A guarda do "terceiro contato vivo" não ganha caso: com o índice parcial
- * `contacts_org_social_identity_unique`, um perdedor vivo e um terceiro vivo não
- * podem ter a mesma identidade antes da fusão, então o ramo é defensivo — o
- * mesmo desenho das guardas de e-mail, telefone e `waha_lid`.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

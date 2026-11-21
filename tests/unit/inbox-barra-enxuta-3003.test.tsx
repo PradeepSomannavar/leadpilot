@@ -5,53 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import { ConversationHeader } from "@/components/inbox/ConversationHeader";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-/**
- * A BARRA DO CABEÇALHO FICA ENXUTA — E NENHUMA AÇÃO SOME (#3003).
- *
- * ─── O que este arquivo mede ────────────────────────────────────────────────
- *
- * A issue pede duas coisas: guias curtas em cada botão (entregue no #3041) e um
- * menu "⋯" para as ações menos usadas. Este arquivo é a régua da segunda.
- *
- * Ele CONTA. A barra que a `main` entregava oferecia **12 controles** de uma vez
- * em qualquer conversa de fila — assumir, liberar, devolver, pausar, transferir,
- * lembrar, fechar, arquivar, marcar pessoal, ver contato, chamar, vídeo —, e a
- * pergunta "o que acontece se eu clicar aqui?" não tinha resposta na tela. A
- * barra enxuta oferece as ações de TODO atendimento (responder, transferir,
- * encerrar) e manda o resto para o menu, **com ícone, nome e a mesma guia de
- * uma linha**.
- *
- * ─── Por que ele reprova de DOIS lados, e não de um ─────────────────────────
- *
- * Um teste que só contasse "o menu tem N itens" passaria com uma ação apagada do
- * componente — a conta fecharia por baixo. Por isso a asserção é de CONJUNTO
- * EXATO, cenário por cenário: a união `barra ∪ menu` tem de ser exatamente o
- * inventário daquele estado. Ação que some do componente encolhe a união e
- * reprova; ação que some da barra sem entrar no menu reprova na mesma linha; e
- * ação que fica nos DOIS lugares (duplicada) também, porque o conjunto é exato.
- *
- * ─── A regra de produto que este arquivo substitui ──────────────────────────
- *
- * `tests/unit/inbox-header-nao-trava.test.tsx` afirma, desde o #1625, que as
- * ações continuam TODAS na barra e que um botão "Mais ações" **não pode
- * existir** — regra escrita depois de o dono recusar um menu "Mais" (#1625,
- * #1627) e de o #2700 ser fechado sem merge por levá-la ao celular. O #3003 é a
- * terceira vez que o pedido volta, agora com o dono da issue descrevendo o custo
- * na operação (atendente novo clicando em "encerrar" querendo "adiar"), e a
- * posse foi sinalizada na issue antes de codar. A catraca daquele arquivo
- * deixou de ser "tudo na barra" e passou a ser "nada fora da vista": a ação pode
- * morar no menu, e o menu é OBRIGATÓRIO. Ver o caso "o menu não é opcional".
- *
- * ─── Dublês ─────────────────────────────────────────────────────────────────
- *
- * Todos são de FRONTEIRA (rede, sessão, configuração da instalação), nenhum é do
- * cabeçalho: `DialButton`, `VideoCallButton` e `ParticipantesDaConversa` rodam
- * DE VERDADE, porque é justamente deles que vêm quatro das ações que mudaram de
- * lugar — dublar o componente provaria só que o mock foi chamado. O que se
- * dubla é o que ele lê de fora: o status da sessão de voz, o servidor de vídeo da
- * instalação e as duas listas da API.
- */
-
 const estado = vi.hoisted(() => ({
   auth: { user: { id: "u1", support: null, is_platform_admin: true } } as Record<string, unknown>,
   automaticoDaOrg: true as boolean | undefined,
@@ -93,18 +46,12 @@ vi.mock("@/hooks/inbox/useSnoozeConversation", () => ({
 vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
   useAutomaticoAtivo: () => ({ data: estado.automaticoDaOrg }),
 }));
-// Voz: a instalação pareou o canal. Sem isto o `DialButton` devolve `null` e
-// "Chamar" nem entra em cena — o que é o comportamento certo, e é medido no
-// último caso deste arquivo.
 vi.mock("@/hooks/voice/useVoiceSessionStatus", () => ({
   useVoiceSessionStatus: () => ({ data: { configured: true, paired: true } }),
 }));
 vi.mock("@/components/voice/VoiceCallContext", () => ({
   useVoiceCall: () => ({ call: null, startCall: vi.fn() }),
 }));
-// Dublê de CONFIGURAÇÃO, não de componente: é o `JITSI_SERVER_URL` da instalação
-// que decide se o item de vídeo existe. Os três nomes abaixo são os únicos que
-// `VideoCallButton` importa de lá.
 vi.mock("@/lib/video/jitsi", () => ({
   servidorDeVideo: () => estado.servidorDeVideo,
   novaSala: () => "sala-de-teste",
@@ -127,17 +74,6 @@ vi.mock("@/components/inbox/ReassignDialog", () => ({ ReassignDialog: () => null
 vi.mock("@/components/inbox/JanelaSelo", () => ({ JanelaSelo: () => null }));
 vi.mock("@/components/inbox/ChannelLogo", () => ({ ChannelLogo: () => null }));
 
-/**
- * O INVENTÁRIO — cada ação do cabeçalho, com o `data-testid` que a identifica e
- * o lugar que ela passou a ocupar.
- *
- * Os `data-testid` que já existiam na `main` (`devolver-ao-automatico`,
- * `pausar-o-automatico`, `marcar-pessoal`, `desmarcar-pessoal`,
- * `convidar-participante`, `btn-videochamada`) foram PRESERVADOS: são contrato
- * de e2e (`escalacao-ciclo`, `contato-pessoal-sai-da-operacao`). Os que faltavam
- * foram criados com o prefixo `acao-` — sem eles não há como contar ação nenhuma
- * sem depender de rótulo traduzido.
- */
 const ACOES = [
   { id: "buscar-na-conversa", rotulo: "Search this conversation" },
   { id: "acao-assumir", rotulo: "Take over" },
@@ -278,9 +214,6 @@ const PESSOAL: Cenario = {
 const CENARIOS = [FILA, MINHA_TRAVADA, COM_DONO_AUTO_DE_PE, ENCERRADA, PESSOAL];
 
 function montar(cenario: Cenario, abrirMenu = true) {
-  // `activeOrg` existe porque `ReservarServicoNaConversa` exige papel de
-  // atendente — é o mesmo gate da rota, e sem ele o item de agenda nem entra em
-  // cena. O dublê devolve o MESMO formato do provider real.
   estado.auth = cenario.auth ?? {
     user: { id: "u1", support: null, is_platform_admin: true },
     activeOrg: { orgId: "org-1", role: "manager" },
@@ -377,10 +310,6 @@ describe("#3003 — a barra enxuta: as ações do dia a dia ficam, o resto vai p
   }
 
   it("a união dos cenários cobre o INVENTÁRIO inteiro — é aqui que a ação removida do componente reprova", () => {
-    // Sem este caso, apagar `acao-chamar` do componente deixaria os três
-    // cenários verdes: cada um só confere o próprio conjunto, e o conjunto
-    // esperado de cada um é escrito à mão. A união é conferida contra a LISTA
-    // DE AÇÕES, que é a régua independente do código.
     const vistas = new Set<string>();
     for (const cenario of CENARIOS) {
       for (const id of [...cenario.visiveis, ...cenario.noMenu]) vistas.add(id);
@@ -393,13 +322,6 @@ describe("#3003 — a barra enxuta: as ações do dia a dia ficam, o resto vai p
   });
 
   it("o menu ⋯ não é opcional: sem ele, toda ação secundária desaparece da tela", async () => {
-    // A catraca do #1625 afirmava o contrário — que um menu não podia existir.
-    // Desde o #3003 a regra é a inversa: as ações secundárias SÓ podem estar
-    // aqui, então o menu tem de existir em qualquer conversa, inclusive na que
-    // não tem contato (onde "Ver contato" some, mas as outras não).
-    // SEM abrir o menu: com ele aberto, o Radix é MODAL e marca `aria-hidden`
-    // nos irmãos (`hideOthers`), então `getByRole` não acharia o próprio gatilho
-    // — e a asserção passaria por ausência, não por acerto.
     montar(FILA, false);
     const gatilho = screen.getByTestId("menu-de-acoes");
     expect(gatilho, "o cabeçalho não tem o menu ⋯ — as ações secundárias não têm para onde ir").toBeTruthy();
@@ -430,9 +352,6 @@ describe("#3003 — cada item do menu tem ícone, nome e uma guia que diz o EFEI
           `"${nome}" está no menu sem ícone — a issue pede ícone e nome`,
         ).not.toBeNull();
 
-        // GUIA: uma linha, no `title`, dizendo a CONSEQUÊNCIA. A régua é a mesma
-        // do #3041 na barra, e ela não pode ser o rótulo repetido — um `title`
-        // igual ao nome não responde "o que acontece se eu clicar aqui?".
         const guia = (item.getAttribute("title") ?? "").trim();
         expect(guia, `"${nome}" não tem guia curta no menu (#3003)`).not.toBe("");
         expect(guia, `a guia de "${nome}" repete o rótulo em vez de dizer o efeito`).not.toBe(nome.trim());
@@ -490,11 +409,6 @@ describe("#3003 — o menu respeita as MESMAS condições da barra", () => {
 
 describe("#3003 — a folha aberta pelo ⋯ não deixa o menu preso aberto", () => {
   it("Reservar serviço: ao fechar a folha, o ⋯ está fechado e a página não fica aria-hidden", async () => {
-    // Medido na tela (vps-teste): a folha era FILHA do item do menu, o item
-    // segurava o menu aberto com `preventDefault`, e ao fechar a folha o ⋯
-    // continuava aberto — gatilho `aria-expanded=true` e o resto da página sob
-    // `aria-hidden`. O desenho certo é o do convite: o item só levanta a
-    // bandeira, a folha mora fora do menu.
     const fetchDublado = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(

@@ -5,15 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 
-/**
- * As tags do NEGÓCIO aparecem na conversa, só para ler.
- *
- * O defeito: um fluxo de acompanhamento ou uma automação pode decidir pela tag
- * do NEGÓCIO (a condição de etiqueta lê `crm_leads.tags`). Quem atendia abria a
- * conversa, via "Tags do contato" e "Tags da conversa" vazias e concluía que a
- * tag não existia — ela só aparecia no dossiê do quadro.
- */
-
 const CONTACT = "c0000000-0000-4000-8000-000000000001";
 
 const conversation = {

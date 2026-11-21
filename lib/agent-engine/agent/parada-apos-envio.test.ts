@@ -9,16 +9,6 @@ import {
   envioAnunciaAcaoSeguinte,
 } from "./parada-apos-envio";
 
-/**
- * A PARADA DO LAÇO DEPOIS DO ENVIO FINAL DECLARADO — o predicado puro.
- *
- * O que ele protege é o valor do turno: o laço só para quando parar não perde
- * nada que o modelo ainda faria. Os casos "NÃO PARA" são a metade que importa —
- * em especial a TRAVA, que segura o envio que anuncia uma ação ainda não feita
- * mesmo quando o modelo o marcou como final (com `cases_enabled=false`, que é o
- * padrão do clone, essa promessa passa pela cadeia `before_send`).
- */
-
 interface Chamada {
   toolName: string;
   input: Record<string, unknown>;
@@ -214,11 +204,6 @@ describe("envioAnunciaAcaoSeguinte — a regra de liberação do casePromiseGate
   });
 });
 
-/**
- * GUARDA DE CONTRATO DO SDK (não é RED): o predicado só funciona se o `stopWhen`
- * do AI SDK entregar `{ steps }` com `toolResults[i].input`. Roda o `generateText`
- * de verdade, com o modelo fake do repo e o predicado de produção.
- */
 describe("contrato do AI SDK — stopWhen recebe os steps com input e output", () => {
   const USO = {
     inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },

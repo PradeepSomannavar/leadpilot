@@ -76,9 +76,6 @@ describe("o desfecho atualizado chega ao banco pelo caminho direto (#2316)", () 
   });
 
   it("violação de CHECK (23514) também não vira segunda linha nem exception", async () => {
-    // Estado que só existe se o `update.sh` de um clone ficou para trás: o
-    // vocabulário do TypeScript é mais novo que o do banco. A linha não pode
-    // sumir, e a captação não pode derrubar o webhook por causa do histórico.
     h.erro = {
       code: "23514",
       message:

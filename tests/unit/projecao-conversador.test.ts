@@ -12,21 +12,6 @@ import {
 import { detectarVazamentoInterno } from "@/lib/agent-engine/guardrails/vazamento-interno";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-/**
- * A projeção (spec 16 §4) — a camada que fecha a TERCEIRA porta de vazamento.
- *
- * ═══ POR QUE ESTE ARQUIVO LÊ `evidence/` ═══
- *
- * Os payloads abaixo não foram inventados por quem escreveu o teste: são os
- * turnos REAIS de `gpt-5.6-terra` da medição de 2026-08-05, versionados em
- * `evidence/ia-360-w4/medicao-vazamento/turnos/`. Fixture inventada mede a
- * imaginação de quem a escreveu — e a imaginação de quem escreve a defesa é
- * justamente a que já falhou, senão o defeito não teria acontecido.
- *
- * Se os arquivos sumirem, os casos que dependem deles FALHAM em vez de sumirem
- * em silêncio (ver `carregarTurno`): um teste que se auto-desliga quando perde o
- * insumo é pior que teste nenhum, porque continua reportando verde.
- */
 const DIR_TURNOS = path.join(
   process.cwd(),
   "evidence/ia-360-w4/medicao-vazamento/turnos",
@@ -138,10 +123,6 @@ describe("projeção — o que o Conversador pode ver", () => {
     });
 
     it("a FALA do cliente passa intacta, mesmo carregando palavra de sistema", () => {
-      // Regressão do bug que quase entrou: aplicar a tradução de erro ao corpo
-      // reescreveria o cliente. "Meu site tem um webhook quebrado" é frase
-      // legítima de quem vende integração; traduzi-la faria o agente responder
-      // a uma pergunta que ninguém fez.
       const comJargao: LeadContext = {
         ...cru,
         messages: [{ direction: "inbound", body: "meu webhook parou de funcionar", sent_at: "2026-08-05T10:00:00Z" }],
@@ -210,12 +191,6 @@ describe("projeção — o que o Conversador pode ver", () => {
     });
 
     it("o CONTEÚDO da base de conhecimento sobrevive intacto, mesmo falando 'webhook'", () => {
-      // Regressão de um bug que entrou e foi pego pela sabotagem: a tradução
-      // era aplicada a TODA string. O detector considera "webhook" vazamento
-      // (com razão, na SAÍDA), e a FAQ de qualquer empresa que venda integração
-      // fala webhook — o RAG do tenant viraria "não consegui concluir essa
-      // verificação" linha após linha. Filtro de texto do sistema não pode
-      // pisar em texto de terceiro.
       const trecho = "Para integrar, configure o webhook no painel e informe a URL de callback.";
       const p = projetarRetornoDeTool({ ok: true, results: [{ content: trecho, similarity: 0.9 }] }) as {
         results: Array<{ content: string }>;

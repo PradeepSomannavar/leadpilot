@@ -5,38 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-/**
- * ESCRITA DE PLATFORM ADMIN EXIGE SCOPE `full` — PELO MECANISMO, EM `app/**` INTEIRO
- * (spec docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §4,
- * "Scope support_readonly").
- *
- * `requirePlatformAdmin()` devolvia o scope e ninguém o impunha: um
- * `support_readonly` suspendia, reativava, resolvia incidente e disparava
- * atualização do servidor. Três regras, pelo AST (comentário não conta):
- *  A. handler exportado POST|PATCH|PUT|DELETE que chama `requirePlatformAdmin(`
- *     ou lê `.is_platform_admin` — no corpo ou numa função do MESMO arquivo que
- *     ele chama — precisa chamar `requirePlatformAdminEscrita(`;
- *  B. arquivo `"use server"` não importa `requirePlatformAdmin`, e, se lê
- *     `.is_platform_admin` (o atalho "platform admin pula o papel do tenant"),
- *     chama `escreveComoPlatformAdmin(` ou `requirePlatformAdminEscrita(`;
- *  C. `allowPlatformAdmin: "leitura"` só dentro de handler `GET` exportado;
- *  D. arquivo `"use server"` não chama `requirePlatformAdminEscrita(` direto:
- *     passa por `escritaDeAdminOuRecusa(`, que devolve a recusa como
- *     `{ok:false, error}`. O throw cru subia ao error boundary e a tela não
- *     dizia "somente leitura" nem "confirme a verificação em duas etapas".
- * O handler é visto como `export function`, `export const X = …` (alias ou
- * chamada) e `export { h as X }`; função local passada como argumento de
- * chamada (`comX(handle)`) é seguida.
- * Limite conhecido: helper IMPORTADO de outro arquivo não é seguido (nem o
- * re-export `export { X } from "./outro"`).
- */
 const METODOS_DE_ESCRITA = new Set(["POST", "PATCH", "PUT", "DELETE"]);
-/**
- * O atalho de papel que já cobra o scope. `podeAdministrarEmpresa` é importado
- * (o limite acima o deixaria cego), então ele entra pelo nome — e o caso
- * "o atalho importado passa por escreveComoPlatformAdmin" prova, lendo o
- * arquivo dele, que o nome não é um salvo-conduto.
- */
 const ATALHOS_COM_SCOPE = new Set(["escreveComoPlatformAdmin", "podeAdministrarEmpresa"]);
 
 /** Allowlist que SÓ ENCOLHE. Chave `arquivo#regra:alvo`; valor = porquê (≥ 20 caracteres). */

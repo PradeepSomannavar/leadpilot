@@ -1,10 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O canal do robô é módulo opcional da instalação (doc 216, A): desligado, a
- * rota responde 404 antes de ler o corpo ou o banco. Ligado, ela segue o fluxo.
- */
 const h = vi.hoisted(() => ({
   ligado: false,
   modulosPerguntados: [] as string[],

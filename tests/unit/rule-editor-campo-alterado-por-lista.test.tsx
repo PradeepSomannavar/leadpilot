@@ -1,11 +1,3 @@
-/**
- * A condição "foi alterado" (#1749) escolhe o campo numa LISTA — medido no
- * editor real.
- *
- * Antes, a linha abria uma caixa de texto livre e quem montava a regra tinha de
- * saber escrever `expected_close_date`; um nome errado era salvo e a regra
- * nunca disparava. O teste entra pelo `RuleEditor` de produção.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

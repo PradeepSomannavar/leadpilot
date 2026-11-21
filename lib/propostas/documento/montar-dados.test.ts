@@ -101,14 +101,6 @@ describe("montarDadosDoDocumento — aprovação (D2 da spec de 26/09)", () => {
   });
 });
 
-/**
- * #4533 — o modelo lê os campos do negócio.
- *
- * O funil declara o TIPO de cada campo; é ele que decide o formato (moeda,
- * dd/mm/aaaa, Sim/Não, rótulo da opção). O valor de `currency` é gravado em
- * UNIDADES da moeda (`lib/leads/campo-de-moeda.ts`), por isso 250000 sai
- * "R$ 250.000,00" — ler como centavo mostraria cem vezes menos.
- */
 const FUNIL_DO_NEGOCIO = {
   fields: [
     { key: "endereco_do_imovel", label: "Endereço do imóvel", type: "text" },

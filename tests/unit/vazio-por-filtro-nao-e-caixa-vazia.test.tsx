@@ -5,22 +5,6 @@ import { cleanup } from "@testing-library/react";
 import { filtrosAuxiliaresAtivos } from "@/lib/inbox/filtros-ativos";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
-/**
- * LISTA VAZIA POR FILTRO NÃO É CAIXA VAZIA.
- *
- * ─── O defeito, medido na tela de uma instalação real ────────────────────────
- * Com duas conversas EXISTINDO e "Não lidos" ligado, a tela dizia:
- *
- *     "Sem conversas por aqui — quando chegarem mensagens, elas aparecem aqui"
- *
- * Verdade quando a caixa está vazia; mentira quando um filtro escondeu tudo. E o
- * `return` do vazio vinha ANTES do bloco do "Carregar mais", então o operador
- * ficava sem como alcançar a página seguinte: um beco sem saída.
- *
- * Os dois casos que importam são o do texto e o do botão — e eles quebram por
- * motivos diferentes, então são testes diferentes.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
@@ -31,9 +15,6 @@ vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
 vi.mock("@/components/inbox/ConversationListItem", () => ({
   ConversationListItem: () => null,
 }));
-// A lista passou a ler o cliente de queries (#3006: a mutação de "exemplo para
-// a IA" mora nela, uma vez só). Sem um provider, `useQueryClient()` estoura
-// "No QueryClient set" antes de qualquer asserção deste arquivo.
 vi.mock("@/hooks/inbox/useMarcarComoExemplo", () => ({
   useMarcarComoExemplo: () => ({ alternar: () => undefined, salvando: false }),
 }));

@@ -2,46 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, lastLine, sql } from "./gov-helpers";
 
-/**
- * #3479 — no modo "Só os seus", o Atendente que cadastra um contato novo não
- * consegue iniciar a conversa.
- *
- * ═══ O defeito, como a instalação o viu ═══
- *
- * Com `visibility_mode = 'own'`, o Atendente cadastra o contato com telefone, a
- * tela chama "Iniciar conversa" e ouve **"A conversa neste número está com
- * outro atendente"** — sobre uma conversa que não tem dono nenhum. O Inbox não
- * a mostra, e o contorno é um gerente transferi-la à mão.
- *
- * ═══ A causa, e onde ela mora ═══
- *
- * Três peças verdadeiras que juntas produzem a mentira:
- *
- *   1. `fn_service_begin` (o INSERT que nasce do cadastro do contato e de
- *      `open-with-contact`) cria a conversa com `assigned_to_user_id` NULO;
- *   2. em `own`, `fn_can_view_conversation(org, null)` responde "não vejo" — é
- *      o que mantém a fila sem dono fora do Inbox de quem só quer os seus
- *      (decisão da 0035), e está certo;
- *   3. a guarda da 0685 no WHERE de `fn_conversation_assign` faz conversa fora
- *      da visibilidade de quem chama responder como INEXISTENTE (zero linhas) —
- *      e o `claim` é exatamente a operação que daria dono à conversa.
- *
- * A dependência circular: a conversa só fica visível depois de assumida, e só
- * era assumível se visível. A rota `claim` traduz as zero linhas em 409, e a
- * tela traduz o 409 em "está com outro atendente".
- *
- * ═══ O que este arquivo vigia ═══
- *
- * O caso 1 é o vermelho da issue: assumir conversa SEM dono no modo `own`. Os
- * casos 2 a 6 são os CONTROLES — a exceção da 0776 tem de ser estreita, e cada
- * um deles é uma porta que ela NÃO pode abrir: conversa de colega, transferência
- * para terceiro, release, organização alheia e o caminho do service role.
- *
- * Sem o caso 1 este arquivo fica verde sobre o produto quebrado; sem os
- * controles, ele fica verde sobre um produto que entrega conversa de colega a
- * quem não a enxerga. Os dois lados são o teste.
- */
-
 const ORG = "b3479000-0000-4000-8000-000000000001";
 const OUTRA_ORG = "b3479000-0000-4000-8000-000000000002";
 const AGENTE_A = "b3479000-1111-4000-8000-000000000001";
@@ -121,10 +81,6 @@ beforeAll(() => {
       on conflict do nothing;
   `);
 
-  // O caminho REAL do defeito: a conversa nasce do `fn_service_begin`, que é o
-  // INSERT de `contacts.create` e de `open-with-contact`. Escrever a conversa
-  // com um `insert` daqui deixaria de fora a peça 1 da causa — e um teste que
-  // fabrica o dado com o valor que ele quer medir não mede nada.
   CONVERSA_LIVRE = idDe(
     `select public.fn_service_begin('${ORG}'::uuid, '${CONTATO_LIVRE}'::uuid, '${SESSAO}'::uuid)`,
   );
@@ -152,9 +108,6 @@ describe("#3479 — assumir conversa sem dono no modo \"Só os seus\"", () => {
   });
 
   it("controle: o modo 'Só os seus' continua escondendo a conversa sem dono do Atendente", () => {
-    // O escopo da LEITURA não muda nesta issue — só a assinatura. Se este caso
-    // ficar vermelho, alguém abriu a fila sem dono no Inbox de quem só quer os
-    // seus, que é o contrato do modo (0035) e não o que a #3479 pede.
     expect(countAs(AGENTE_A, `select count(*) from public.conversations where id = '${CONVERSA_LIVRE}'`)).toBe(0);
   });
 
@@ -173,9 +126,6 @@ describe("#3479 — assumir conversa sem dono no modo \"Só os seus\"", () => {
   });
 
   it("a exceção não vira TRANSFERÊNCIA: dono novo de terceiro continua zero linhas", () => {
-    // A conversa de controle está SEM dono. O que a 0776 permite é assumi-la
-    // PARA SI; dar a mesma conversa a outra pessoa continua sendo operação de
-    // quem enxerga a conversa (e o Atendente em `own` não a enxerga).
     expect(donoDe(CONVERSA_DE_CONTROLE)).toBe("NULL");
     expect(assignComo(AGENTE_A, `'${AGENTE_B}'::uuid, 'transfer'`, CONVERSA_DE_CONTROLE)).toBe(0);
     expect(donoDe(CONVERSA_DE_CONTROLE)).toBe("NULL");
@@ -193,9 +143,6 @@ describe("#3479 — assumir conversa sem dono no modo \"Só os seus\"", () => {
   });
 
   it("controle: o service role (worker, roteamento) assume conversa livre como antes", () => {
-    // Independente do caso ⭐: a conversa é DEIXADA sem dono aqui, de propósito.
-    // Um controle que herdasse o dono do caso anterior mediria aquele caso de
-    // novo — e, com o fix revertido, ficaria vermelho pelo motivo errado.
     const livre = idDe(
       `select public.fn_service_begin('${ORG}'::uuid, '${CONTATO_LIVRE}'::uuid, '${SESSAO}'::uuid)`,
     );

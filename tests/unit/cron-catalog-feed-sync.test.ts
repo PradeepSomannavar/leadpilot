@@ -3,22 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as PisoOcioso from "@/lib/cron/piso-ocioso";
 
-/**
- * O CRON `catalog-feed-sync` — o portão vem ANTES de qualquer leitura.
- *
- * ─── O defeito que este arquivo existe para impedir ─────────────────────────
- *
- * Instalação sem revenda com feed é o caso NORMAL: a maioria não tem fonte
- * nenhuma. Uma batida a cada 2 h que só descobre isso DEPOIS de consultar o
- * PostgREST é exatamente o custo que o #3731 mediu (piso ocioso): requisição
- * vazia, cota do Supabase consumida, nada feito.
- *
- * A ordem é o que se cobra aqui, e não só "o portão foi chamado": um `if` que
- * rodasse depois da leitura economizaria zero. O registro de ordem é feito pelo
- * PRÓPRIO mock do portão e pelo cliente falso — quem chegar primeiro escreve
- * primeiro.
- */
-
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
 const estado = vi.hoisted(() => ({
@@ -68,11 +52,6 @@ vi.mock("@/lib/instalacao/modulos", () => ({
   moduloLigado: vi.fn(async (_db: unknown, modulo: string) => modulo === "catalogo_por_feed" && estado.moduloLigado),
 }));
 
-/**
- * O portão REAL é substituído por um que REGISTRA a ordem — é o único jeito de
- * provar "antes de qualquer leitura": o portão de verdade consulta o pool `pg`,
- * não o PostgREST, e a ordem entre os dois não apareceria no cliente falso.
- */
 vi.mock("@/lib/cron/piso-ocioso", async (importOriginal) => {
   const original = await importOriginal<typeof PisoOcioso>();
   return {
@@ -203,15 +182,6 @@ describe("GET /api/v1/cron/catalog-feed-sync — a rodada", () => {
   });
 });
 
-/**
- * O MÓDULO DESLIGADO, no ponto de execução (doc 322, A).
- *
- * O caso que importa não é "instalação sem fonte" (o portão já cobre): é a
- * empresa que CADASTROU o feed e depois o dono do servidor desligou o módulo. A
- * fonte continua `ativo = true` na tabela, o portão do piso ocioso diz "em uso",
- * e a única coisa entre a batida e a internet é a chave conferida dentro de
- * `sincronizarFontes`. Por isso o teste chama a FUNÇÃO, e não só a rota.
- */
 describe("catalog-feed-sync — módulo `catalogo_por_feed` desligado", () => {
   const fonteCadastrada = {
     id: "f-1",

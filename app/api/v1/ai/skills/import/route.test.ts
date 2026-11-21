@@ -17,14 +17,6 @@ import { importSkillPackage } from "@/lib/ai/skills/install";
 import { fail } from "@/lib/api/wrappers";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * Task 5 — POST /api/v1/ai/skills/import (multipart .zip):
- *  - zip válido → chama importSkillPackage com org SEMPRE de requireRole (nunca
- *    do form) e responde { name, version_id } sem double-nest; audit ai.skill_imported;
- *  - zip inválido (parseSkillPackage falha) → 422 com o code do parser, sem
- *    chegar a chamar importSkillPackage.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));

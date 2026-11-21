@@ -1,18 +1,3 @@
-/**
- * A BARRA DE ABAS DO CELULAR — a regra, não o pixel.
- *
- * jsdom não faz layout: ele não sabe que a tela tem 360px nem onde a barra
- * desenha. Então aqui se prova o que decide o comportamento — qual classe
- * esconde acima de `md`, quantas vagas existem, e de onde saem as abas — e a
- * prova de geometria fica com `tests/e2e/celular-cabe-na-tela.spec.ts`, que mede
- * por `getBoundingClientRect` num browser de verdade. É o mesmo arranjo de
- * `components/shell/TenantSwitcher.celular.test.tsx`.
- *
- * O caso que mais importa é o terceiro: a barra NÃO pode ter régua própria de
- * permissão. Ela projeta `sidebarGroups()` — a mesma função do sidebar e da
- * gaveta —, e por isso `sidebarGroups` entra aqui DE VERDADE, sem mock. Mockar
- * a projeção deixaria o caso verde provando a minha fiação e não a herança.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -66,9 +51,6 @@ describe("a barra de abas do celular", () => {
     estado.role = "admin";
     montar();
     const barra = screen.getByRole("navigation", { name: "Quick navigation" });
-    // `md:hidden` é o MESMO corte do `hidden md:block` da barra lateral no
-    // `AppShell`. Se os dois divergirem, existe uma largura com duas navegações
-    // na tela ou com nenhuma.
     expect(barra.className).toContain("md:hidden");
   });
 
@@ -101,9 +83,6 @@ describe("a barra de abas do celular", () => {
   });
 
   it("declara a ocupação do rodapé encostada na borda, e não um `bottom` próprio", () => {
-    // `distancia: 0` é o que faz dela barra de abas e não painel flutuante; e o
-    // número vem do contrato (`lib/ui/rodape-ocupado.tsx`), que é quem a casca
-    // desconta. Duas medidas para a mesma faixa foi o defeito da #1305.
     expect(BARRA_INFERIOR.distancia).toBe(0);
     expect(BARRA_INFERIOR.dono).toBe("components/shell/BarraInferior.tsx");
     montar();
@@ -112,16 +91,6 @@ describe("a barra de abas do celular", () => {
   });
 
   it("NÃO declara piso de altura — senão o desktop reserva rodapé para uma barra invisível", () => {
-    // O contrato normalmente pede um piso em `altura`, para a reserva valer antes
-    // de o navegador medir. Aqui piso é defeito: quem esconde esta barra acima de
-    // `md` é CSS, então no laptop ela está no DOM com `display: none`. Como
-    // `ocupacaoDaPeca` é `distancia + max(altura, medida)`, um piso de 56 faria o
-    // `<main>` do desktop — e o Inbox e o quadro do funil, que leem a mesma
-    // variável — perderem 56px por uma barra que não está na tela.
-    //
-    // Com zero, quem decide é a medição, e `getBoundingClientRect()` devolve 0
-    // para elemento escondido. Este caso existe para que "otimizar" o piso de
-    // volta reprove.
     expect(BARRA_INFERIOR.altura).toBe(0);
   });
 

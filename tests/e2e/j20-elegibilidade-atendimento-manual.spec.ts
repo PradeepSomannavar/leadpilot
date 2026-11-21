@@ -1,30 +1,3 @@
-/**
- * J20.18 — EU RESPONDO O CLIENTE À MÃO PELO WHATSAPP, E A IA PARA.
- *
- * Numa conversa que o gate autorizou (o lead veio de uma origem elegível), o
- * dono pega o celular e responde o cliente direto no WhatsApp. Essa mensagem
- * entra pelo webhook do provider (`fromMe=true`, sem passar pelo composer do
- * CRM). A IA tem de PARAR nessa conversa — silêncio COM PRAZO
- * (`bot_silenced_until = agora + PRAZO_DO_SILENCIO_MS` + rastro de handoff) —
- * SEM apagar `contacts.ai_authorized_at`: a origem do lead é estado separado da
- * pausa. O prazo vence sozinho, e a volta antecipada é pela tela ("devolver ao
- * automático").
- *
- * O que este spec prova, e por qual observável:
- *   - o webhook `fromMe=true` genuíno pausa a IA        → `conversations.bot_silenced_until`
- *   - o silêncio tem PRAZO, não é 'infinity'            → o instante gravado é finito e futuro
- *   - cada nova fala humana RENOVA o prazo              → `bot_silenced_until` e `last_handoff_at` avançam
- *   - a tela DIZ que uma pessoa assumiu                  → badge de atendimento humano
- *   - a autorização do lead SOBREVIVE à pausa            → `contacts.ai_authorized_at`
- *   - "devolver ao automático" solta a trava            → `bot_silenced_until` volta a null
- *     …e a autorização CONTINUA lá                        → `contacts.ai_authorized_at`
- *
- * Pré-requisitos (banco local estilo VPS, app buildada):
- *   npx tsx scripts/seed-e2e-credentials.ts
- *   npx tsx scripts/seed-e2e-elegibilidade.ts
- *   pnpm e2e:env && pnpm e2e:build
- *   E2E_PORT=3001 pnpm exec playwright test tests/e2e/j20-elegibilidade-atendimento-manual.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -122,9 +95,6 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
     let contactId = "";
 
     try {
-      // ---------------------------------------------------------------------
-      // (1) O cliente manda uma mensagem — a ingestão real cria contato+conversa.
-      // ---------------------------------------------------------------------
       expect(
         await postWaha({
           event: "message",
@@ -154,9 +124,6 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
       const conversationId = conv.id;
       expect(conv.bot_silenced_until, "estado de partida: sem silêncio").toBeNull();
 
-      // ---------------------------------------------------------------------
-      // (2) O dono responde pelo celular — webhook fromMe=true, sem composer.
-      // ---------------------------------------------------------------------
       expect(
         await postWaha({
           event: "message.any",
@@ -172,9 +139,6 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
         }),
       ).toBe(200);
 
-      // ---------------------------------------------------------------------
-      // (3) A PROVA QUE IMPORTA: a IA parou de verdade nesta conversa.
-      // ---------------------------------------------------------------------
       await expect
         .poll(
           () =>
@@ -192,10 +156,6 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
       expect(String(depoisDaPausa.last_handoff_reason)).toMatch(/manual/i);
       expect(depoisDaPausa.last_handoff_at).not.toBeNull();
 
-      // O SILÊNCIO TEM PRAZO — não é 'infinity'. Decisão do dono do produto:
-      // ninguém clicou em "assumir", então nada aqui pode calar a IA para
-      // sempre. O instante gravado é finito, está no futuro, e não passa do
-      // prazo (com folga para o tempo de trânsito do webhook).
       expect(String(depoisDaPausa.bot_silenced_until)).not.toMatch(/infinity/i);
       const venceEm = new Date(String(depoisDaPausa.bot_silenced_until)).getTime();
       expect(Number.isFinite(venceEm), "bot_silenced_until tem de ser um instante real").toBe(true);
@@ -212,14 +172,6 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
         "a resposta manual NÃO pode apagar ai_authorized_at — é estado separado",
       ).not.toBeNull();
 
-      // ---------------------------------------------------------------------
-      // (4) RENOVAÇÃO: a 2ª mensagem do celular empurra o prazo para frente.
-      //
-      // É o que "com prazo" significa na prática. Sem renovar, o relógio
-      // contaria da PRIMEIRA fala e a IA voltaria a falar no meio de um
-      // atendimento humano em curso — exatamente quando há uma pessoa na
-      // conversa, que é o pior instante possível.
-      // ---------------------------------------------------------------------
       const handoffAntes = depoisDaPausa.last_handoff_at;
       const venciaAntes = venceEm;
       expect(
@@ -257,9 +209,6 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
         "o vencimento conta a partir da ÚLTIMA fala humana, não da primeira",
       ).toBeGreaterThan(venciaAntes);
 
-      // ---------------------------------------------------------------------
-      // (5) A tela DIZ que uma pessoa assumiu, e oferece a volta.
-      // ---------------------------------------------------------------------
       await login(page, creds.users.agent!.email);
       await page.goto(`${APP_URL}/app/inbox/${conversationId}`);
       await expect(
@@ -270,9 +219,6 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
       await expect(devolver).toBeVisible();
       await captura(page, "18-ia-pausada-por-resposta-manual");
 
-      // ---------------------------------------------------------------------
-      // (6) A volta: solta a trava — e a autorização CONTINUA lá.
-      // ---------------------------------------------------------------------
       await devolver.click();
       await expect
         .poll(

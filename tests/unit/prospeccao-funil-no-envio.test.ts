@@ -1,26 +1,3 @@
-/**
- * QUANDO A EMPRESA ENTRA NO FUNIL — `funnel_entry: "on_start" | "on_send"`.
- *
- * ## O defeito que isto conserta
- *
- * Ao iniciar uma campanha, o sistema criava contato, negócio e conversa para a fila
- * INTEIRA. Medido numa campanha real: 47 empresas esperando, todas na etapa de entrada
- * do funil há dois dias sem uma mensagem enviada — o funil dizia "Abordado" de quem
- * ninguém tinha abordado, e desmarcar uma empresa já enfileirada exigiria apagar
- * negócio e contato (e o produto nem tem função de apagar negócio).
- *
- * No modo `on_send`, cada empresa nasce no CRM só na vez de ser abordada.
- *
- * ## O que este arquivo guarda
- *
- * 1. o PADRÃO continua `on_start`: configuração gravada antes da chave existir se
- *    comporta como sempre, e é isso que permite atualizar sem editar nada;
- * 2. no `on_send`, iniciar NÃO chama nenhum cadastro; no `on_start`, chama;
- * 3. as duas triagens (escolha do operador, telefone, contato que já existe) valem
- *    nos DOIS modos — a contagem da fila tem de ser honesta desde o primeiro minuto;
- * 4. a preparação é idempotente (execução interrompida não duplica contato nem negócio);
- * 5. o erro de UMA empresa é dela (4xx marca só ela); falha de infraestrutura sobe.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ contato: vi.fn(), negocio: vi.fn(), fronteira: vi.fn() }));
@@ -237,9 +214,6 @@ describe("triarCandidato", () => {
   });
 
   it("`contact_id` preenchido não é passe livre: se o telefone acha OUTRO contato, pula", async () => {
-    // A candidata já carrega um contato (o da pegada desta campanha), mas o
-    // telefone agora pertence a um atendimento alheio. Antes bastava o
-    // `contact_id` vir preenchido para seguir para a abordagem fria.
     const { db } = bancoFalso({ contatosConhecidos: [{ id: "alheio" }] });
     expect(
       await triarCandidato(db, ORG, CAMPANHA, candidato(1, { contact_id: CONTATO })),
@@ -370,10 +344,6 @@ describe("criarPegadaDoCandidato", () => {
     });
   });
 
-  // A organização que já tem campo de CONTATO `segmento` (aqui, com padrão de lista
-  // fechada): o createContactHandler conferiria a categoria do Maps contra esse padrão e
-  // recusaria com 422, e a campanha não abordaria ninguém. O segmento fica de fora; os
-  // links seguem.
   it("⭐ organização com campo de contato `segmento` próprio: a categoria não é copiada", async () => {
     const { db } = bancoFalso();
     const settings = {
@@ -541,29 +511,6 @@ describe("prepararCandidatoNoEnvio: os casos de borda que o revisor cego apontou
   });
 });
 
-/**
- * ═══ O NEGÓCIO QUE A CAMPANHA ABRE: A REGRA DE `lead.created` RODA (#3072) ═══
- *
- * O defeito medido: a Prospecção abria o negócio carimbando `rule:<id da campanha>`
- * no `HandlerCtx` (`lib/prospecting/store.ts`), o `createLeadHandler` propagava isso
- * para `metadata.request_id` do `lead.created`, e o motor — que lê esse prefixo como
- * marca de LAÇO DE REGRA (`lib/automation/engine.ts`) — pulava o evento com
- * `detail: "caused_by_rule"`. Nenhuma regra de "negócio criado" rodava para a empresa
- * abordada: a etiqueta de separação do lead frio, o roteamento e a exclusão de
- * follow-up nunca aconteciam.
- *
- * Aqui a cadeia é a de produção, com UMA exceção (o PostgREST/banco): o
- * `criarPegadaDoCandidato` REAL monta o ctx do negócio, o `createLeadHandler` (mock
- * do módulo já existente neste arquivo) é quem recebe o ctx — o que se captura dele é
- * exatamente o `requestId` que ele grava em `metadata.request_id` no `emit_event`
- * (`app/api/v1/leads/_handler.ts`) —, e o evento montado com esse metadata entra no
- * `runAutomationForEvent` REAL, com uma regra `lead.created` ativa e a ação `add_tag`
- * de verdade. O que prova que a ação rodou NÃO é um mock dela: é a linha gravada em
- * `automation_rule_runs`, o `run_count` da regra e o `emit_event` do `lead.tag_added`.
- *
- * Os dois CONTROLES ficam no mesmo lugar de propósito: a correção não pode abrir a
- * porta do laço regra→regra (profundidade 1 — `.specs/features/crm-automacao-fluxos/spec.md`).
- */
 type Chamada = { table: string; data: Record<string, unknown> };
 function adminDoMotor(opcoes: { regras: unknown[]; negocio: Record<string, unknown> | null }) {
   const registro: { inserts: Chamada[]; updates: Chamada[]; rpcs: { fn: string; args: Record<string, unknown> }[] } = {
@@ -678,9 +625,6 @@ describe("o negócio que a campanha abre: a regra de `lead.created` RODA (#3072)
     });
     const resultado = await runAutomationForEvent(motor.admin, eventoDoNegocio(metadata));
 
-    // ⚠️ A asserção que morre se o defeito voltar: antes da correção este evento
-    // saía `{ status: "skipped", detail: "caused_by_rule" }` — a regra de
-    // "negócio criado" era pulada para TODO negócio aberto pela campanha.
     expect(resultado.detail).not.toBe("caused_by_rule");
     expect(resultado).toEqual({ consumer_key: AUTOMATION_CONSUMER_KEY, status: "ok" });
 

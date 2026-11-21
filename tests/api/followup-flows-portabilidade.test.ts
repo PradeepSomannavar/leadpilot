@@ -1,12 +1,3 @@
-/**
- * Exportar/importar fluxo — as ROTAS reais (`[id]/export` e `import`), com auth
- * e Supabase simulados no padrão de `tests/api/followup-flows.test.ts`.
- *
- * O que só a rota prova: papel exigido, isolamento por organização (exportar o
- * fluxo de outra conta = 404; o remapeamento nunca casa com a etapa de outra
- * conta), o fluxo importado nascer `draft` sem versão, nome livre, auditoria e
- * a recusa de arquivo inválido COM a lista de problemas.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 import { randomUUID } from "node:crypto";
@@ -373,9 +364,6 @@ describe("POST /api/v1/ai/followup-flows/import", () => {
 
   it("tarefa de um COLEGA fica com ele: membros são lidos fora da RLS do gerente", async () => {
     const COLEGA = "55555555-5555-4555-8555-555555555555";
-    // Pela sessão de um gerente, a RLS de `user_organizations` só devolve a
-    // própria linha — o colega não aparece. O client admin (filtrado pela org)
-    // aparece. Se a rota lesse pela sessão, a tarefa viraria «dono do lead».
     const sessao = makeDb({});
     const admin = makeDb({
       user_organizations: [

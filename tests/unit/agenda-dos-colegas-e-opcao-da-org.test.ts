@@ -3,30 +3,6 @@ import { expect, it } from "vitest";
 import { recusaMudancaNaAgendaAlheia } from "@/app/api/v1/agenda/agendamentos/_handler";
 import { colegasPodemMexerNaAgendaLigado } from "@/lib/schemas/settings";
 
-/**
- * A MATRIZ DA OPÇÃO "ATENDENTES PODEM MEXER NA AGENDA DOS COLEGAS" (issue #978).
- *
- * `recusaMudancaNaAgendaAlheia` é a régua SEM I/O — a mesma que a mudança
- * (alterar/cancelar) e a criação chamam depois de ler a opção no banco. Fixar a
- * matriz inteira aqui é o que impede a divergência clássica: a mudança recusar e
- * a criação aceitar, ou o contrário.
- *
- * ─── As duas posições da opção ───────────────────────────────────────────────
- *
- *   LIGADA    — o padrão, e o estado de quem já instalou (a chave nem existe no
- *               jsonb): ninguém é recusado por dono. Nada mudou para eles.
- *   DESLIGADA — só o dono mexe, e Gerente/Administrador seguem mexendo em tudo.
- *
- * ─── Os papéis, e o que a decisão diz de cada um ─────────────────────────────
- *
- *   `agent`   recusado quando o compromisso é de outra pessoa.
- *   `viewer`  recusado pelo mesmo motivo (o piso `agent` da rota é outra
- *             camada, e quem o cobra é `requireRole`).
- *   `manager` nunca recusado por esta regra.
- *   `admin`   idem.
- *   IA/token  idem: não são "um atendente" e não têm agenda própria.
- */
-
 const OUTRO = "00000000-0000-4000-8000-0000000000bb";
 
 it("opção LIGADA (o padrão) não recusa ninguém por dono", () => {
@@ -81,9 +57,6 @@ it("opção DESLIGADA: IA e integração não são recortadas por dono (escopo d
 });
 
 it("opção DESLIGADA: compromisso sem dono fica com quem manda", () => {
-  // `ehDono` é falso para todo mundo quando `owner_user_id` é nulo: o Atendente
-  // não mexe (não é a agenda dele), o Gerente resolve. É o lado conservador da
-  // mesma frase, e é o que o banco também faz (`is distinct from auth.uid()`).
   expect(recusaMudancaNaAgendaAlheia({ type: "user", id: OUTRO, role: "agent" }, false, false)).toBe(
     true,
   );
@@ -92,15 +65,6 @@ it("opção DESLIGADA: compromisso sem dono fica com quem manda", () => {
   ).toBe(false);
 });
 
-/**
- * A RÉGUA DO TYPESCRIPT É A MESMA DO BANCO.
- *
- * O banco desliga por `(settings->'colegas_podem_mexer_na_agenda') is distinct
- * from 'false'::jsonb`; a tela desliga por esta função. Se as duas divergissem,
- * a tela mostraria ligada uma regra que o banco aplica desligada — ou o
- * contrário, e é pior: o operador desliga, a tela diz "desligado", e o Atendente
- * continua mexendo na agenda dos colegas.
- */
 it("a régua da tela: só o `false` booleano explícito desliga", () => {
   expect(colegasPodemMexerNaAgendaLigado({}), "chave ausente = o padrão").toBe(true);
   expect(colegasPodemMexerNaAgendaLigado({ colegas_podem_mexer_na_agenda: true })).toBe(true);
@@ -115,10 +79,6 @@ it("a régua da tela: só o `false` booleano explícito desliga", () => {
 });
 
 it("a opção não mora em settings.agenda, e é de propósito", () => {
-  // `fn_agenda_settings` SUBSTITUI `settings.agenda` inteiro e recusa chave que
-  // não conheça: uma chave nossa ali seria recusada por ele e apagada na
-  // primeira vez que um Gerente salvasse os prazos. `settings.agenda` ligado não
-  // pode, portanto, mexer nesta regra.
   expect(colegasPodemMexerNaAgendaLigado({ agenda: { atraso_de_confirmacao: 10 } })).toBe(true);
   expect(
     colegasPodemMexerNaAgendaLigado({

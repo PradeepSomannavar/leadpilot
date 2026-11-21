@@ -2,69 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * VARREDURA de `security definer` no schema public (issue #128).
- *
- * ## O defeito que fez este arquivo existir
- *
- * `baseline.sql` tem, por paridade com o Supabase:
- *
- *     ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
- *       GRANT ALL ON FUNCTIONS TO anon;      (e a irmã, TO authenticated)
- *
- * Ele vale para toda função criada DEPOIS dele — ou seja, para **todo apêndice
- * novo**, que por construção nasce no fim do arquivo — e concede um grant
- * DIRETO, que `revoke all ... from public` não remove. Copiar as duas linhas
- * padrão de uma função antiga, que é o que qualquer pessoa faz, produz função
- * exposta. O produto é self-host e o kit aplica SÓ o baseline: uma migration
- * com os revokes certos não protege ninguém se o apêndice não os repetir.
- *
- * ## Por que uma varredura, e não mais uma lista
- *
- * O gate anterior (`gov-hardening-anon-definer.test.ts`) prova o revoke numa
- * lista FIXA de 6 funções. Ele continua valendo — prova o `permission denied`
- * sob role anon real, que é evidência de comportamento, mais forte do que ler
- * catálogo. Mas lista fixa não cobre função nova: no dia em que este arquivo
- * foi escrito, **8 das 25** definer de public tinham EXECUTE para anon e os
- * seis gates obrigatórios estavam verdes. Entre elas
- * `fn_publish_ai_agent_version`, que ESCREVE e recebe o org por argumento sem
- * checar membership.
- *
- * ## As duas regras, e por que são duas
- *
- * `anon` e `authenticated` correm riscos diferentes, então uma regra só não
- * serve — e fundi-las esconderia qual das duas está de fato vigiada:
- *
- *   - **anon**: nenhuma definer de public executável. Sem exceção. É a anon key
- *     que vai para o browser; qualquer definer aqui é RPC pública do PostgREST.
- *   - **authenticated**: definer **volátil** (a que pode escrever) só continua
- *     executável se houver call site com a sessão do usuário. Sem isso, o grant
- *     é superfície morta que permite escrita cross-tenant — usuário logado no
- *     tenant A chamando a função com o org do tenant B.
- *
- * Definer **estável** (só lê) não entra na segunda regra de propósito: os
- * helpers de RLS (`fn_user_org_ids`, `fn_can_view_lead`, …) são avaliados
- * dentro das policies com o papel de quem consulta, então `authenticated`
- * PRECISA de EXECUTE neles. Proibi-los quebraria toda leitura logada.
- */
-
 /** Uma exceção só existe com razão escrita — entrada sem razão é dívida muda. */
 interface Excecao {
   readonly fn: string;
   readonly razao: string;
 }
 
-/**
- * Vazia, e é para continuar assim. Se você precisa expor uma definer à anon,
- * o caminho é uma função `security invoker` com policy — não uma exceção aqui.
- */
 const ANON_PERMITIDO: readonly Excecao[] = [];
 
-/**
- * Definer volátil que `authenticated` PRECISA chamar, com o call site nomeado.
- * Cada uma foi verificada em `app/`, `lib/` e `workers/`: só entra quem é
- * chamada com o client de sessão do usuário, nunca com o de service role.
- */
 const AUTHENTICATED_PERMITIDO: readonly Excecao[] = [
   {
     fn: "encrypt_cpf(text)",
@@ -417,11 +362,6 @@ function inventario(): Definer[] {
 
 describe("varredura: SECURITY DEFINER de public não fica exposta", () => {
   it("o inventário não vem vazio (guarda de vacuidade)", () => {
-    // Sem isto, um `pg_proc` que deixasse de casar (schema renomeado, coluna
-    // trocada de nome numa versão futura) faria as asserções abaixo passarem
-    // por AUSÊNCIA de dado — instrumento cego devolvendo verde. O número é o
-    // medido em 2026-08-05; a asserção é de ordem de grandeza, não de igualdade,
-    // para não virar um contador que reprova a cada função nova.
     expect(inventario().length).toBeGreaterThanOrEqual(20);
   });
 
@@ -456,10 +396,6 @@ describe("varredura: SECURITY DEFINER de public não fica exposta", () => {
   });
 
   it("as exceções declaradas ainda existem e ainda são exceção", () => {
-    // Duas mortes possíveis desta lista, e cada uma engana de um jeito:
-    // entrada de função que sumiu vira ruído que ninguém ousa apagar; entrada
-    // de função que JÁ foi revogada mente dizendo "isto é aceito" sobre algo
-    // que já está resolvido.
     const inv = inventario();
     const porAssinatura = new Map(inv.map((f) => [f.assinatura, f]));
 

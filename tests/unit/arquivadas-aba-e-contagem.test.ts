@@ -1,23 +1,3 @@
-/**
- * #923 — a aba "Arquivadas" existe, conta e não se mistura com "Fechadas".
- *
- * Arquiva-se para GUARDAR: a conversa sai da fila viva e vai para a pasta do
- * histórico. Isso exige três coisas acertadas ao mesmo tempo, e é o
- * desencontro entre elas que produz o defeito clássico — botão que arquiva,
- * aba que não mostra, badge que soma o que ninguém acha:
- *
- *  1. o filtro da aba (`tabToFilter`) pede `status: "archived"` — e NÃO a lista
- *     de status terminais (se pedisse, a aba mostraria também as fechadas);
- *  2. a aba está declarada na navegação (`FILTER_TABS` + `InboxFilters`) com
- *     badge lendo a contagem `archived`;
- *  3. a contagem existe na rota `counts`, filtrando `status = 'archived'`
- *     separadamente de `status = 'closed'`.
- *
- * Este arquivo é de FONTE, de propósito: o comportamento do `PATCH` (RPC +
- * auditoria) está provado em `arquivar-conversa.test.ts`, contra o handler real.
- * Montar o `InboxLayout` aqui exigiria jsdom + fetch mockado sem medir nada que
- * já não esteja medido — o que falta de verdade é o e2e (`tests/e2e/`, Docker).
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -29,9 +9,6 @@ import { traduzir } from "@/lib/i18n/dicionario";
 const raiz = process.cwd();
 const fonte = (rel: string) => readFileSync(join(raiz, rel), "utf8");
 
-/**
- * Bloco de um `case` de switch: do rótulo até o próximo `case`/fim do bloco.
- */
 function blocoDoCase(arquivo: string, rotulo: string): string {
   const texto = fonte(arquivo);
   const inicio = texto.indexOf(`case "${rotulo}":`);
@@ -46,22 +23,12 @@ const semComentarios = (codigo: string) =>
   codigo.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 
 describe("aba Arquivadas — filtro da lista", () => {
-  // Estes dois casos eram medidos por TEXTO-FONTE do bloco do `case`, com a
-  // função exportada ao lado. Isso falha nos dois sentidos: mover a decisão para
-  // fora do `switch` deixando o literal no bloco mantinha o teste verde com a
-  // aba quebrada, e trocar o `switch` por um mapa reprovaria um refactor certo.
-  // `tabToFilter` é exportada — então a pergunta se faz a ela.
   it('pede exatamente status "archived"', () => {
     expect(tabToFilter("archived")).toEqual({ status: "archived" });
   });
 
   it("não pede a lista de status terminais (senão a aba mostra as fechadas)", () => {
     const filtro = tabToFilter("archived") as Record<string, unknown>;
-    // Se a aba passasse a pedir a lista terminal, `status` viria como ARRAY
-    // (`["closed","archived",...]`) — é essa a forma que precisa não aparecer.
-    // O controle positivo é da SONDA, não de outra aba: medi que "Fechadas"
-    // também devolve string (`{ status: "closed" }`), então usá-la como
-    // contraste provaria o contrário do que eu quis dizer.
     expect(Array.isArray(["closed", "archived"])).toBe(true);
     expect(Array.isArray(filtro.status)).toBe(false);
     expect(filtro.status).toBe("archived");
@@ -71,9 +38,6 @@ describe("aba Arquivadas — filtro da lista", () => {
     const layout = fonte("components/inbox/InboxLayout.tsx");
     const inicio = layout.indexOf("const FILTER_TABS");
     expect(inicio, "FILTER_TABS não encontrado").toBeGreaterThan(-1);
-    // O primeiro `[` depois do nome NÃO é o do array: a anotação de tipo é
-    // `InboxTab[]`, cujo `[]` vem antes do `=` e fechava o recorte vazio. Por
-    // isso o array é lido depois do `=`.
     const igual = layout.indexOf("=", inicio);
     const abre = layout.indexOf("[", igual);
     const fecha = layout.indexOf("]", abre);

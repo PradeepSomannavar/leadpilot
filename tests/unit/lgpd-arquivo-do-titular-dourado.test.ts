@@ -1,35 +1,3 @@
-/**
- * GUARDA DOURADA DO `data.json` DO TITULAR — a saída de
- * `partesDoArquivoDoTitular` não pode mudar um byte sem decisão do dono.
- *
- * Alcance, dito sem inflar: o que se executa aqui é a função de produção
- * `partesDoArquivoDoTitular`. O embrulho em `Buffer` que o worker faz
- * (`workers/lgpd-export-worker.ts`, o `Readable.from` do upload) NÃO é
- * executado — `arquivoComoOWorkerSobe` é um espelho dele. Para o espelho não
- * envelhecer calado, o último caso confere no TEXTO do worker que o laço ainda
- * é o mesmo (`yield Buffer.from(pedaco, "utf-8")` sobre
- * `partesDoArquivoDoTitular(data, perfil.codigo)`). É conferência de fonte, não
- * de execução: um worker que embrulhe igual com outra grafia reprova aqui e
- * pede que se atualize o espelho junto.
- *
- * Por que existe: o #2651 trocou a montagem do arquivo (cópia profunda +
- * `JSON.stringify(copia, null, 2)`) pela escrita em partes
- * (`partesDoArquivoDoTitular`). A triagem provou igualdade byte a byte contra a
- * versão anterior, mas o teste do PR compara a função nova com ela mesma — se
- * as duas derivarem juntas, ele segue verde. A saída LGPD inalterada é
- * doutrina e não pode depender de quem lembra: aqui o esperado é um valor
- * FIXO, gerado pela versão anterior ao #2651.
- *
- * De onde veio o dourado: `git show ca4c1cddb:lib/lgpd/copia-do-titular.ts`
- * (primeiro pai do merge 314a10d8a, #2651), com
- * `JSON.stringify(copiaDoTitular(corpus, pais), null, 2)` sobre o MESMO corpus
- * abaixo.
- *
- * Regenerar SÓ com decisão do dono registrada (mudar o que o titular recebe é
- * decisão de produto e de lei, não de refactor): edite o corpus ou a regra,
- * recalcule com a versão que o dono aprovou e cite a decisão no commit. Se este
- * teste ficou vermelho num refactor, o defeito é do refactor.
- */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,11 +5,6 @@ import { describe, expect, it } from "vitest";
 import { partesDoArquivoDoTitular } from "@/lib/lgpd/copia-do-titular";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 
-/**
- * ESPELHO do embrulho do worker (`workers/lgpd-export-worker.ts`, upload do
- * `data.json`): cada parte vira um Buffer UTF-8. Não é o worker — o último caso
- * deste arquivo confere que o worker ainda faz exatamente isto.
- */
 async function arquivoComoOWorkerSobe(data: ExportPayload, pais: string): Promise<Buffer> {
   const pedacos: Buffer[] = [];
   for await (const pedaco of partesDoArquivoDoTitular(data, pais)) pedacos.push(Buffer.from(pedaco, "utf-8"));

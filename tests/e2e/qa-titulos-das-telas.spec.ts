@@ -1,29 +1,3 @@
-/**
- * A ABA DIZ O NOME DA TELA — as 17 páginas de `/app/*` que caíam no default.
- *
- * ─── O defeito, e por que ele sobreviveu ──────────────────────────────────
- *
- * `app/layout.tsx` declara `title.default` (o nome da marca MAIS a descrição
- * inteira da landing) e `title.template` (`%s · <marca>`). Página que não
- * declara `metadata.title` não cai no template: ela herda o **default**. Então
- * 17 telas do produto abriam a aba com a frase de venda inteira, e quem tem
- * cinco abas abertas não distingue uma da outra.
- *
- * Ninguém pegou porque título de aba não quebra nada e não aparece em
- * screenshot de teste. É preciso LER `document.title` por ferramenta — que é o
- * que este arquivo faz (`page.title()`), em vez de olhar a tela.
- *
- * ─── O que se cobra aqui ──────────────────────────────────────────────────
- *
- * Três propriedades, três modos de falha:
- *
- * 1. **Nome próprio**: cada rota abre com o título curto que ela declara.
- * 2. **Não é o default**: a descrição da landing não aparece em título nenhum —
- *    é a assinatura exata do defeito.
- * 3. **Distinguíveis**: 17 rotas, 17 títulos diferentes. Sem isto, duas telas
- *    poderiam declarar o mesmo nome e o teste passaria pelas duas primeiras
- *    propriedades enquanto a aba continua sem servir para escolher.
- */
 import { expect, test } from "./helpers/test";
 
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
@@ -51,9 +25,6 @@ const TELAS: ReadonlyArray<readonly [string, string]> = [
   ["/app/analise", "Analytics"],
   ["/app/products", "Products"],
   ["/app/connections", "Connections"],
-  // A tela do aviso de caso (onda 8). Entra aqui porque a lista é FIXA: rota
-  // fora dela nunca é medida, e uma tela sem `metadata.title` herda o título
-  // default do layout, que é a frase de venda inteira da landing.
   ["/app/ai/cases/avisos", "WhatsApp alert"],
 ];
 
@@ -65,9 +36,6 @@ test("as telas do app dizem o próprio nome na aba, e nenhuma cai no título da 
   const lidos: Array<{ rota: string; titulo: string }> = [];
   for (const [rota, nome] of TELAS) {
     await page.goto(rota, { waitUntil: "domcontentloaded" });
-    // `page.title()` lê o DOM depois da hidratação do App Router — e é
-    // FERRAMENTA, não olho: um título que "parece certo" na captura de tela
-    // pode ser o default truncado pela largura da aba.
     const titulo = await page.title();
     lidos.push({ rota, titulo });
 

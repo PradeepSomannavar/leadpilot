@@ -1,11 +1,3 @@
-/**
- * O aviso de mensagem nova identificando o canal (#4094, saída 2).
- *
- * O que se prova aqui é o OBJETO que chega ao `sonner`: qual ícone, qual faixa,
- * e — o mais importante — que o toast genérico (lead, menção, exportação)
- * continua sem nada disso. O canal também aparece em TEXTO (`sr-only`), porque
- * cor sozinha não serve a quem é daltônico nem a leitor de tela.
- */
 import { type ReactElement, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -11,20 +11,6 @@ import {
 import { aplicarRespostaNaCampanha } from "@/lib/campanhas/resposta";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
-/**
- * OS 12 CAMINHOS CALAM PARA PESSOAL (spec 21, etapa 10 — critério 6).
- *
- * Cada caminho que reage a mensagem nova ignora pessoal (`skipped`, sem
- * efeito). Caminhos 11 (MCP) e 12 (ligação) são da fatia 3; o caminho 2
- * (realtime do inbox) é consequência da etapa 7 — a invalidação chega e a
- * lista filtrada não mostra nada.
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Ligar qualquer efeito de volta: o caso daquele caminho cai (a spec pede
- *   literalmente isso — um caso por caminho).
- * Linha para reverter: o arquivo citado em cada `describe`.
- */
-
 const RAIZ = process.cwd();
 const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
 const semComentarios = (src: string) =>

@@ -1,36 +1,3 @@
-/**
- * BOAS-VINDAS NÃO RENOMEIAM ORGANIZAÇÃO JÁ CONFIGURADA (#2113).
- *
- * ─── O DEFEITO ────────────────────────────────────────────────────────────
- * `patchOnboardingState` (`app/actions/onboarding/_shared.ts`) fazia
- * `update(...).eq("id", orgId)` SEM condição sobre `onboarded_at`. Uma aba
- * `/onboarding/welcome` aberta antes de o onboarding terminar (por exemplo,
- * concluído em OUTRA aba) ainda regravava `display_name` e
- * `onboarding_state` depois que a organização já estava configurada — o
- * nome que a pessoa deu no wizard sumia e o estado do onboarding voltava
- * atrás.
- *
- * ─── O CONSORTE ───────────────────────────────────────────────────────────
- * A cadeia do update ganhou `.is("onboarded_at", null)` (grava só em org que
- * ainda está no wizard) e `.select("id")` (PostgREST devolve as linhas
- * afetadas). ZERO linhas → `OnboardingError("org_ja_configurada",
- * "Organização já configurada.")` e nada é gravado.
- *
- * ─── O QUE ESTE ARQUIVO MEDE ─────────────────────────────────────────────
- * - Org com `onboarded_at` preenchido: a escrita LANÇA `org_ja_configurada`
- *   e `display_name`/`onboarding_state` ficam intactos (o caso que fica
- *   VERMELHO sem a guarda).
- * - Controle: org com `onboarded_at` nulo segue gravando normalmente.
- * - O mesmo caminho visto pela action `acceptWelcome`: o submit de uma aba
- *   antiga recebe recusa e NÃO escreve. O mapeamento do erro é o da própria
- *   action; o #2146 trocou esse mapeamento por um redirect para
- *   `/app/inbox` (o caso abaixo), medido em
- *   `tests/unit/onboarding-aviso-org-ja-configurada.test.ts`.
- *
- * O dublê do client simula o PostgREST de verdade: filtro `.is` que não bate
- * = ZERO linhas = `data: []`. Não mede o banco real (sem Docker nesta VPS;
- * o CI roda `test:db`/`test:e2e`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A organização que a aba de boas-vindas aponta. */
@@ -133,11 +100,6 @@ function clienteFalso() {
   return { from: abrir } as never;
 }
 
-/**
- * Sem `.is("onboarded_at", null)` a escrita bate na linha (é o defeito);
- * com ele, a linha NÃO bate e o PostgREST devolve `data: []` — é o contrato
- * que a guarda lê.
- */
 function montarBanco(opts: { onboardedAt: string | null }) {
   linha = {
     id: ORG,
@@ -240,10 +202,6 @@ describe("patchOnboardingState: organização já configurada não é regravada"
   });
 
   it("sem soNoWizard (os outros passos) a org configurada segue gravando, como antes do #2113", async () => {
-    // A guarda é das boas-vindas. Os passos de IA, convites e quadro chamam
-    // `patchOnboardingState` DEPOIS de o efeito já ter acontecido (agente
-    // publicado, e-mail enviado); recusar aqui deixaria esse efeito sem
-    // estado, auditoria nem evento.
     montarBanco({ onboardedAt: "2026-01-01T00:00:00.000Z" });
 
     await patchOnboardingState(ORG, { teste: { skipped: true } });
@@ -257,9 +215,6 @@ describe("patchOnboardingState: organização já configurada não é regravada"
 
     const r = await executar(formulario("Clínica Nova"));
 
-    // A RECUSA é o essencial deste teste do #2113: nada é gravado. Como a
-    // action resolve (#2146) o submit sai para a caixa de entrada em vez de
-    // devolver `db_error` — o código de recusa foi o defeito do #2146.
     expect(r).toBe("REDIRECT");
     expect(mundo.redirects).toEqual(["/app/inbox"]);
     expect(linha.display_name).toBe("Nome Antigo");

@@ -37,9 +37,6 @@ describe("Composer + anexos", () => {
     sendMock.mockClear();
   });
 
-  // #3268: a dica do ícone de anexos. O caso mede o CONTRATO pela tela — hover
-  // no botão, papel `tooltip` no DOM e o texto do rótulo — e não a leitura do
-  // fonte, para que tirar o Tooltip do gatilho deixe o caso vermelho.
   it("passar o mouse no ícone de anexos mostra a dica com o rótulo daquele ícone", async () => {
     const user = userEvent.setup();
     renderComposer();
@@ -57,12 +54,6 @@ describe("Composer + anexos", () => {
   it("a dica não acrescenta caixa na linha de ações (mesma altura)", () => {
     renderComposer();
     const botao = screen.getByRole("button", { name: /Attach/i });
-    // jsdom não calcula layout: o que dá para afirmar é o que DECIDE a altura —
-    // (1) o botão segue filho DIRETO da linha (`flex items-end gap-2`), ou seja,
-    // Provider/Tooltip/Trigger não inseriram nó nenhum na fileira; (2) a classe
-    // do botão é a MESMA de um Button size="icon" sem Tooltip — comparada
-    // inteira, e não por um pedaço como "h-9", que segue presente quando alguém
-    // força um tamanho fixo e tira o alvo de 44px do toque.
     expect(botao.parentElement?.className).toContain("items-end");
     const { getByRole } = render(
       <Button type="button" size="icon" variant="ghost" className="shrink-0" aria-label="referência" />,

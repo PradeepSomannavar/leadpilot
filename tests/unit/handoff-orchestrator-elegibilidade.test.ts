@@ -1,10 +1,3 @@
-/**
- * R1 — `triggerHandoff` (o caminho de handoff do CRM: worker de sentimento,
- * tool MCP, worker legado) só passa bot→humano uma conversa que a IA PODERIA
- * estar atendendo agora. Numa conversa que o gate `allowlist` barra — cliente
- * antigo irritado dispara `low_sentiment` —, disparar mandaria "um humano vai te
- * atender" e mexeria no estado de uma conversa que nunca foi da IA.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const CONV = "44444444-4444-4444-8444-444444444444";

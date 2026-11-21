@@ -1,10 +1,3 @@
-/**
- * A regra de "caixa órfã" da spec `buffer-ssr-caixa-orfa` (issue #1374), vigiada
- * no `verify`. Os scripts abaixo são o trecho do documento REAL servido para
- * `/app/settings/atendimento` sem JavaScript no run 36015154699 (PR #1600):
- * `S:0` drenada por `$RC`, `S:1` drenada por `$RS`. A primeira versão da sonda
- * só conhecia `$RC` e acusou `S:1` como órfã num documento correto.
- */
 import { describe, expect, it } from "vitest";
 
 import { caixasSemRevelador } from "../e2e/helpers/caixa-ssr";

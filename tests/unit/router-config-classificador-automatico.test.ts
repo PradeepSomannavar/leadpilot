@@ -1,31 +1,3 @@
-/**
- * O CLASSIFICADOR DO ROTEADOR NASCE "AUTOMÁTICO" — E NUNCA COM ID FIXO.
- *
- * `ai_routers.config` semeava `'classifier_model', 'claude-haiku-4-5'`, um id do
- * ANTHROPIC num produto multi-provedor. Medido numa instalação real com a
- * organização na OpenRouter (2026-10-02, `llm_calls`):
- *
- *   provider openrouter · model claude-haiku-4-5 · http_status 400
- *   error_message "claude-haiku-4-5 is not a valid model ID"
- *   origem_da_escolha "variavel_de_ambiente"
- *
- * O id fixo entra pelo PRECEDÊNCIA 3 de `decidirBinding`
- * (`lib/ai/pontos/resolver.ts`): modelo do call site vence o padrão da
- * organização. `classifyIntent` só passa `model` quando o roteador tem um
- * (`intent-classifier.ts:154`), então o default do banco decidia o modelo de uma
- * organização que nunca tinha escolhido Claude — e mandava o id para o endpoint
- * da OpenRouter, onde `claude-haiku-4-5` não existe (lá é
- * `anthropic/claude-haiku-4.5`, com PONTO). Três chamadas 400, o classificador
- * calado, e TODO turno caindo no fallback do roteador.
- *
- * `loadActiveRouter` já tratava `classifier_model` ausente como `null`
- * ("Automático") desde antes desta migration — o que faltava era o DEFAULT não
- * semear a chave. Por isso o gate é sobre o SCHEMA, e o leitor aparece aqui
- * como o contrato que o default tem de cumprir.
- *
- * A régua vale para TODO o schema versionado: o defeito está no default de
- * `create table ai_routers`, que `baseline.sql` e a 0085 compartilham.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -36,24 +8,8 @@ import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 
 import type pg from "pg";
 
-/**
- * O id que a OpenRouter não tem. O catálogo público
- * (`GET https://openrouter.ai/api/v1/models`, 464 ids, conferido em 2026-10-02)
- * tem `anthropic/claude-haiku-4.5` — ponto entre 4 e 5. A forma com traço é a do
- * Anthropic nativo, o que faz o default passar despercebido em revisão de
- * catálogo feita contra o proveedor errado.
- */
 const ID_INVALIDO_NA_OPENROUTER = "claude-haiku-4-5";
 
-/**
- * Onde o default de `ai_routers.config` é corrigido: a 0530 e o apêndice do
- * baseline — os dois arquivos que o self-host aplica.
- *
- * A migration 0085 NÃO entra aqui, e é de propósito: ela é o dump histórico que
- * semeou o id, é considerada aplicada e não pode ser editada (a correção é sempre
- * uma migration nova). O que vale medir é o default que FICA valendo depois de
- * aplicar tudo, e é isso que `defaultVigente` devolve.
- */
 const ARQUIVOS_DO_DEFAULT = [
   join(process.cwd(), "supabase", "baseline.sql"),
   join(
@@ -64,15 +20,6 @@ const ARQUIVOS_DO_DEFAULT = [
   ),
 ];
 
-/**
- * O default que VALE depois de aplicar o arquivo inteiro.
- *
- * `baseline.sql` é dump + apêndice: o `create table` do dump ainda traz o id
- * antigo (e deve continuar trazendo — ele é o estado histórico), e o apêndice da
- * 0530 no fim o substitui. Ler o arquivo com `includes` responderia "o arquivo
- * menciona"; o que vale é a ÚLTIMA definição, a mesma regra de
- * `pg_get_functiondef` para função.
- */
 function defaultVigente(sql: string): string | null {
   const todos = [
     ...sql.matchAll(
@@ -87,10 +34,6 @@ function defaultVigente(sql: string): string | null {
   return ultima[1] ?? null;
 }
 
-/**
- * Um `pg.Pool` dublê que devolve cada lote de linhas na ordem em que a consulta
- * chega — o mesmo formato de `poolSeq` em `router-config.test.ts`.
- */
 function poolCom(lotes: Array<Array<Record<string, unknown>>>): pg.Pool {
   const query = vi.fn();
   for (const linhas of lotes) query.mockResolvedValueOnce({ rows: linhas });
@@ -108,9 +51,6 @@ describe("ai_routers.config — o default efetivo não semeia id de classificado
   });
 
   it.each(ARQUIVOS_DO_DEFAULT)("%s: o default que VALE não traz classifier_model", (arquivo) => {
-    // Esta é a régua do defeito: o que o self-host aplica tem de deixar o
-    // roteador em "Automático". Ler o arquivo inteiro acusaria o `create table`
-    // do dump — que é histórico e não pode ser editado.
     expect(defaultVigente(readFileSync(arquivo, "utf8"))).not.toContain("classifier_model");
   });
 
@@ -185,9 +125,6 @@ describe("loadActiveRouter — o contrato que o default tem de cumprir", () => {
   });
 
   it("modelo escolhido de propósito continua valendo", async () => {
-    // A cura da migration é estreita e o leitor é o mesmo: quem escolheu um
-    // modelo continua com ele. Nem aqui o leitor pode "limpar tudo que é
-    // Claude" — no Anthropic nativo o alias `claude-haiku-4-5` resolve (0104).
     const router = await loadActiveRouter(
       poolCom([
         [{ id: "r1", name: "X", config: { classifier_model: "anthropic/claude-sonnet-5", classifier_provider: "anthropic" }, fallback_agent_id: null }],
@@ -202,13 +139,6 @@ describe("loadActiveRouter — o contrato que o default tem de cumprir", () => {
 });
 
 describe("classifyIntent — o que o roteador em 'Automático' manda ao seam", () => {
-  /**
-   * O outro lado da corrente. O `llm_calls` que provou o defeito tem
-   * `origem_da_escolha "variavel_de_ambiente"`, e esse ramo de
-   * `decidirBinding` só é alcançado quando o call site manda `model`. A
-   * pergunta que este teste faz é a que decide o 400: com o roteador em
-   * "Automático", o classificador manda modelo?
-   */
   it("não manda model nenhum quando o roteador está em 'Automático'", async () => {
     const runModelCall = vi.fn().mockResolvedValue({
       result: { text: JSON.stringify({ intentName: 'vendas', confidence: 0.9 }) },
@@ -245,10 +175,6 @@ describe("classifyIntent — o que o roteador em 'Automático' manda ao seam", (
     );
 
     const call = runModelCall.mock.calls[0]![2] as Record<string, unknown>;
-    // Sem `model`, o seam resolve pelo painel de provedores ou pelo padrão da
-    // organização — os dois caminhos que funcionam. Com `model`, ele vira
-    // `variavel_de_ambiente` e vence o padrão da org: é assim que o id do
-    // Anthropic foi para o endpoint da OpenRouter.
     expect(call).not.toHaveProperty('model');
     expect(call.purpose).toBe('intent_router');
   });

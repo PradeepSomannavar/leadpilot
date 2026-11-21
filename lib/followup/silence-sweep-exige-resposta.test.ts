@@ -2,22 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { runSilenceSweep, type SilencePointer, type SilenceSweepDb } from "./silence-sweep";
 
-/**
- * `exige_resposta_da_equipe` — a dívida da equipe não é silêncio do cliente.
- *
- * O limiar mede há quanto tempo o CLIENTE não escreve, e mensagem nossa não
- * zera esse relógio. Sem este knob, o contato que escreveu e NÃO FOI ATENDIDO é
- * o silencioso mais perfeito que existe: na instalação do relato eram 147
- * conversas sem dono, média de 5 dias de espera, que receberiam "ainda tem
- * interesse?" de um fluxo de 180 min.
- *
- * O que estes casos prendem, nas duas direções:
- *  - LIGADO barra quem não foi respondido e deixa passar quem foi;
- *  - DESLIGADO (o default) não consulta nada e mantém o comportamento de antes
- *    byte a byte — é o que preserva fluxo publicado de outras instalações;
- *  - LIGADO com adapter sem o método falha FECHADA (não inscreve ninguém), em
- *    vez de ler a ausência como "todos respondidos".
- */
 function fakeDb(opts: {
   semResposta?: Set<string>;
   exige?: boolean;

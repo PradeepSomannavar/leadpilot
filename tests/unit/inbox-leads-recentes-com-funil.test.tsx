@@ -4,12 +4,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 
-/**
- * "Leads recentes" não dizia DE ONDE era cada lead (issue #943). Caso real: o
- * contato tinha dois leads "Felipe", em funis diferentes, e a tela mostrava as
- * duas linhas iguais — "open · —". O operador não tinha como saber qual era qual.
- */
-
 const CONTACT = "c0000000-0000-4000-8000-000000000001";
 
 const conversation = {
@@ -83,12 +77,6 @@ describe("painel do inbox — leads recentes dizem funil, etapa e status traduzi
     expect(`${um.textContent}${dois.textContent}`).not.toMatch(/\b(open|won)\b/);
   });
 
-  /**
-   * `truncate` corta numa linha e o corte some pela DIREITA — a metade perdida
-   * é sempre a ETAPA, que é o dado novo. Isto guarda o MECANISMO (a classe e o
-   * `title`), não o pixel: jsdom não faz layout, então a largura em que a
-   * segunda linha estoura continua por medir numa spec de tela.
-   */
   it("nome longo de funil não engole a etapa: duas linhas e o inteiro no title", async () => {
     const longo = "Funil de Vendas Consultivas B2B";
     get.mockResolvedValue(resposta([
@@ -105,18 +93,6 @@ describe("painel do inbox — leads recentes dizem funil, etapa e status traduzi
     expect(linha?.className).not.toContain("truncate");
   });
 
-  /**
-   * O desfecho NÃO sai de `crm_pipelines.vocabulary` — e a razão é o que essa
-   * coluna guarda numa instalação de verdade, não gosto. O DEFAULT dela é o de
-   * e-commerce (`won: Pago`, `lost: Cancelado`, supabase/baseline.sql), e nada
-   * no caminho normal a reescreve: o onboarding troca as ETAPAS pelo quadro do
-   * ramo (`fn_aplicar_quadro_do_onboarding` só atualiza nome e slug do funil), e
-   * `POST /api/v1/pipelines` não a preenche. Uma clínica recém-instalada tem
-   * "Consulta marcada" como etapa de ganho e "Pago" na coluna.
-   *
-   * A fixture traz o vocabulário EXATAMENTE como o banco o entregaria a essa
-   * clínica. Ler dele faria o painel dizer "Pago" sobre uma consulta.
-   */
   it("clínica com o vocabulário que a coluna herda do e-commerce lê 'Ganho', não 'Pago'", async () => {
     const herdado = { lead: "Client", deal: "Pedido", won: "Pago", lost: "Canceled" };
     get.mockResolvedValue(resposta([

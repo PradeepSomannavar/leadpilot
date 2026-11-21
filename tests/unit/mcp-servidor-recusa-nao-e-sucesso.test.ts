@@ -3,16 +3,6 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-/**
- * PELA ROTA MCP EXTERNA, RECUSA SEM EFEITO NÃO É `success: true` (#4343).
- *
- * Medido na prova do #3328: `crm_create_lead` recusou com `sem_destino` pela
- * rota MCP real, nenhum negócio nasceu, e a linha de `api_audit_log` gravou
- * `success: true`. A trilha afirmava uma mutação que não aconteceu.
- *
- * O caminho comum é o mesmo do ingresso do agente: `lib/mcp/desfecho-da-chamada.ts`.
- * A auditoria passa a gravar `success: false` com o CÓDIGO da recusa.
- */
 const auditSpy = vi.fn();
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: (e: unknown) => auditSpy(e) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));

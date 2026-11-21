@@ -188,13 +188,6 @@ describe("completeTurnForEnrollment — 'classified' (ai_classify)", () => {
     );
   });
 
-  /**
-   * Nó já migrado para ramos nomeados: a aresta referencia o id ESTÁVEL do ramo,
-   * não o texto da classe. Resolver por texto aqui não acha aresta nenhuma e cai
-   * no fallback — o lead classificado como "quente" iria para o mesmo lugar de
-   * quem não foi classificado, sem erro nenhum aparecer. Renomear a classe passa
-   * a ser seguro exatamente porque a aresta não depende do nome.
-   */
   it("nó com ramos nomeados: a classe conhecida vai pelo RAMO dela, não pelo fallback", async () => {
     const grafoV2: FlowGraph = {
       nodes: [
@@ -405,21 +398,6 @@ it("adapter PG preserva provenance e leitor de inbound filtra a conversa solicit
   expect(values[2]).toBe("conv-1");
 });
 
-/**
- * A CHAVE DO ADIAMENTO DISTINGUE A DECISÃO, NÃO O JOB.
- *
- * `fn_followup_inline_settle` faz `update ... where id=p_id`: o job re-agendado
- * é a MESMA linha, com o MESMO id. Enquanto a chave era
- * `${nó}:${passo}:adiado:${jobId}`, dois adiamentos do mesmo job no mesmo passo
- * colidiam — e a colisão não custava só uma linha no dossiê:
- * `fn_followup_apply_step` roda o patch ANTES do insert do evento, então o
- * 23505 abortava a função e DESFAZIA o `next_eval_at`; o caminho sem
- * `applyEnrollmentStep` o perdia por outra via (`if (!inserted) return` antes do
- * `updateEnrollment`).
- *
- * A sequência real é janela → ritmo: a janela de disparo adia até a abertura e,
- * na abertura, o teto diário do número adia até a virada do dia.
- */
 describe("adiamento: janela e depois ritmo, no MESMO job", () => {
   const ABERTURA = new Date("2026-07-23T11:00:00.000Z");
   const VIRADA = new Date("2026-07-24T03:00:00.000Z");

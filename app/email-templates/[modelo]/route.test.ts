@@ -3,12 +3,6 @@ import { NextRequest } from "next/server";
 
 import { marcaDaSaida } from "@/lib/branding/saida";
 
-/**
- * A rota que o GoTrue busca. Três coisas não podem regredir: ela só conhece os
- * dois modelos, devolve HTML de verdade, e nunca derruba o envio do e-mail por
- * causa de marca — `marcaDaSaida` degrada, e a rota confia nisso.
- */
-
 vi.mock("@/lib/branding/saida", async () => {
   const real = await vi.importActual<typeof import("@/lib/branding/saida")>(
     "@/lib/branding/saida",

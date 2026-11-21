@@ -18,21 +18,6 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
     expect(kindLabel("kind_novo_do_engine")).toBe("Assistant alert");
   });
 
-  /**
-   * A versão anterior deste teste se chamava "cobre todos os kinds do check
-   * constraint" e comparava contra uma **cópia congelada** do CHECK da 0050.
-   * Três migrations depois (`followup_dead`, `snooze_expired`,
-   * `next_action_ambiguous`) a lista nunca cresceu: o teste continuou verde
-   * afirmando cobrir uma fonte da verdade que já não lia. Um teste que copia
-   * aquilo que deveria conferir só verifica a si mesmo.
-   *
-   * A cobertura agora é mecânica e mora em dois lugares que NÃO envelhecem:
-   *   compilador → `satisfies Record<InboxKind, string>` em agent-inbox-copy.ts
-   *                (kind no tipo sem rótulo = erro de build)
-   *   Postgres   → tests/invariants/vocabulario-banco-x-typescript.test.ts
-   *                (CHECK do banco × InboxKind, contra banco real)
-   * Aqui fica só o que nenhum dos dois vê: se o rótulo é texto útil.
-   */
   it("todo rótulo é frase em pt-BR, não o identificador cru", () => {
     const chaves = Object.keys(KIND_LABEL);
     expect(chaves.length).toBeGreaterThan(0);
@@ -45,21 +30,9 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
   });
 
   it("o item ambíguo se anuncia pelo que pede, não pelo genérico", () => {
-    // Regressão direta: este kind nasceu na 0073 e chegou à tela caindo no
-    // "Aviso do assistente" — genérico num item cuja razão de existir é pedir
-    // uma escolha. O teste falha se alguém remover o rótulo.
     expect(kindLabel("next_action_ambiguous")).not.toBe("Assistant alert");
     expect(kindLabel("next_action_ambiguous")).toContain("Next action with no deal defined — needs your choice");
   });
-
-  /**
-   * O rótulo é o título do aviso na Central, e lá ele passa por `t()`
-   * (`kindLabel(item.kind, t)` em AgentInboxList). Sem entrada `es` no
-   * dicionário, quem usa a interface em espanhol lê o título em português — e
-   * o guarda das telas não vê, porque o texto mora num mapa fora do JSX.
-   * Os dois avisos de tarefa (#2529) nasceram assim. A lista abaixo é o que já
-   * estava sem `es` antes desta cerca: ela só encolhe.
-   */
 
   it("severidades têm rótulo leigo", () => {
     expect(SEVERITY_LABEL.info).toBe("informational");
@@ -68,14 +41,6 @@ describe("agent-inbox-copy — rótulos leigos dos avisos do runtime", () => {
   });
 });
 
-/**
- * A REGRA DE ESCRITA DESTE AVISO: ele nunca afirma cumprimento.
- *
- * O texto anterior dizia "o sistema ainda não registrou o cumprimento" — um
- * veredito que nenhuma linha de código apurava, no único item que a feature dos
- * três papéis mostra ao dono do negócio. O que se apura é se alguém ficou
- * RESPONSÁVEL; se foi cumprida, o sistema não sabe.
- */
 describe("copyDaPromessaSemDono — o aviso só afirma o que foi apurado", () => {
   const MOTIVOS: PromessaSemDono[] = [
     "operador_sem_ferramentas",
@@ -109,9 +74,6 @@ describe("copyDaPromessaSemDono — o aviso só afirma o que foi apurado", () =>
   });
 
   it("com capacidade e sem ação, NÃO manda configurar nada — manda decidir", () => {
-    // As duas variantes existem justamente para separar as ações. Se o texto do
-    // "não agiu" mandasse marcar capacidades, metade das pessoas iria mexer na
-    // configuração por um problema que não é de configuração.
     const { body } = copyDaPromessaSemDono(1, "operador_nao_agiu");
     expect(body).not.toContain("mark what it can do");
     expect(body).toContain("Open the conversation, check what was agreed, and decide who'll do it.");
@@ -123,9 +85,6 @@ describe("copyDaPromessaSemDono — o aviso só afirma o que foi apurado", () =>
   });
 
   it("nenhum texto carrega vocabulário interno", () => {
-    // Quem lê é dono de clínica. O nome do motivo é chave de código e não pode
-    // vazar para a tela — é o mesmo defeito que a spec dos três papéis existe
-    // para matar, um nível acima.
     for (const porque of MOTIVOS) {
       const { title, body } = copyDaPromessaSemDono(2, porque);
       const texto = `${title} ${body}`;

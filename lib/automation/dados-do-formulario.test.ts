@@ -6,11 +6,6 @@ import type { ActionCtx } from "@/lib/automation/types";
 const ORG = "00000000-0000-4000-8000-000000000001";
 const PIPELINE = "00000000-0000-4000-8000-0000000000aa";
 
-/**
- * Dublê do cliente admin: cada tabela devolve a linha combinada e o encadeamento
- * (`eq`, `order`, `limit`) é indiferente — o que se mede é o que a função FAZ com
- * o que o banco devolve, e que `organization_id` foi filtrado.
- */
 function adminFalso(
   tabelas: Record<string, unknown>,
   filtros: Array<[string, string, unknown]> = [],

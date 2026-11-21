@@ -251,10 +251,6 @@ test("captura Google: configure pela tela, recarregue e leve wbraid ao link do W
       path: testInfo.outputPath("conversoes-captura-google.png"),
       fullPage: true,
     });
-    // O Playwright só chama o handler para a PRIMEIRA URL de uma cadeia de
-    // redirect: um route em wa.me não pega o salto do 302 e o navegador ia ao
-    // WhatsApp real. Intercepta o endereço de captura, executa o endpoint de
-    // verdade sem seguir o redirect e lê o destino pelo Location.
     let destino = "";
     await page.route(
       (url) => url.href.startsWith(`${link}?`),
@@ -271,9 +267,6 @@ test("captura Google: configure pela tela, recarregue e leve wbraid ao link do W
     // Cinto: nenhuma execução do CI abre o WhatsApp real.
     await page.context().route("https://wa.me/**", (route) => route.abort());
     const snippet = await page.getByTestId("script-do-site").locator("code").innerText();
-    // Um documento criado só com route.fulfill não tem endereço de rede real:
-    // o Chromium pode impedir que ele carregue o script no loopback do app.
-    // Duas origens HTTP reais exercitam a instalação externa sem dispensar CORS.
     site = createServer((_req, res) => {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(

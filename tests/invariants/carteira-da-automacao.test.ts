@@ -1,36 +1,3 @@
-/**
- * #3514 — a porteira da carteira quando quem chama é o SISTEMA.
- *
- * A passagem SDR → Closer move o negócio, o cliente e a conversa. O negócio já
- * era da ação; a conversa usa `fn_conversation_assign` sem mudança nenhuma; a
- * carteira precisava de uma porta e ela é a MESMA (`fn_definir_carteira_do_cliente`,
- * migration 9057 / apêndice do baseline) — com a regra que faltava: **quem não
- * tem ator é o sistema, e o sistema se identifica pela origem `automacao`.**
- *
- * Este arquivo prova as quatro pontas dessa bicondicional, porque errar
- * qualquer uma delas reabre um buraco fechado na 0622:
- *
- *   1. ator nulo + `automacao`  → grava (é a automação), e adota os negócios
- *      abertos sem dono na mesma transação;
- *   2. ator nulo + origem humana → `carteira_sem_ator` (42501): nada de gravar
- *      sem dizer quem foi;
- *   3. ator humano + `automacao` → `carteira_origem_invalida` (22023): a origem
- *      do sistema não é rótulo que uma pessoa escolhe para o próprio ato;
- *   4. a régua do DONO não afrouxa para a automação: `viewer` e revogado
- *      continuam recusados (`carteira_dono_invalido`), e contato de outra
- *      organização continua não sendo alcançável.
- *
- * 5. a passagem das CONVERSAS (`fn_passar_conversas_do_contato`, 9057): só as
- *    abertas que estão com OUTRA pessoa, a contagem é a das linhas que a
- *    atribuição gravou, é tudo ou nada, e só o service_role a executa. Com a
- *    carteira junto (#3642), toda conversa aberta com gente vai para o novo dono.
- *
- * Organização própria (namespace `35653565-`) para não encostar em `GOV_ORG`,
- * na `eeeeeeee-` da irmã `carteira-do-cliente.test.ts` nem na `ffffffff-` de
- * `o-numero-segue-o-vendedor`, `gov-5-visibility-scope` e `webhooks-rls`, que
- * rodam em paralelo no mesmo banco (esta suíte nasceu na `ffffffff-` e o
- * `afterAll` dela apagava a organização das outras).
- */
 import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -59,11 +26,6 @@ const CONVERSA_DO_CLOSER = "35653565-4444-4000-8000-000000000005";
 const AGENTE = "35653565-6666-4000-8000-000000000001";
 const VERSAO_DO_AGENTE = "35653565-6666-4000-8000-000000000002";
 
-/**
- * Chama a RPC como o MOTOR chama: `service_role`, sem ator humano, com a
- * origem declarada. Devolve o stderr quando a função recusa (psql com
- * ON_ERROR_STOP=1 aborta o script e o erro vem por aí).
- */
 function chamaSemAtor(contato: string, dono: string, origem: string): string {
   try {
     sql(`

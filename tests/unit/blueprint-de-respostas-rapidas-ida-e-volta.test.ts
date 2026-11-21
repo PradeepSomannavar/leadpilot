@@ -1,24 +1,3 @@
-/**
- * O ROUND-TRIP do blueprint de respostas rápidas (issue #1995): exporta de uma
- * organização, importa em outra, e a segunda passa a mostrar a MESMA operação.
- *
- * ─── Por que nas ROTAS, e não só na função pura ─────────────────────────────
- *
- * Serializar e desserializar em memória provaria só que o `JSON.stringify` do
- * Node funciona. O que se quer provar é o caminho inteiro — o que a rota de
- * export LÊ (só as compartilhadas, na ordem da tela, sem mídia), o arquivo que
- * ela escreve, o que a rota de import valida e GRAVA, e o que a organização de
- * destino passa a listar. O banco é fake e com estado; as duas rotas são as de
- * verdade.
- *
- * ─── O que "comportamento igual" significa aqui ─────────────────────────────
- *
- * Ordem, texto, atalho, o "mostrar na barra" e o caráter COMPARTILHADO
- * (`owner_user_id null`). Não se compara id — é da origem, e o destino tem os
- * seus —, nem carimbo de criação, nem mídia: a imagem não atravessa o arquivo
- * (o caminho no bucket é da organização de origem), e o teste diz isso em vez de
- * fingir que atravessou.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";
@@ -117,9 +96,6 @@ function banco() {
     };
   });
 
-  // A GRAVAÇÃO DO IMPORT agora é uma função no banco (migration 9091):
-  // conferência e insert na mesma transação. O fake faz o mesmo, e é por isso
-  // que ele não expõe o par `select`+`insert` para a rota de import.
   h.rpc.mockImplementation(async (nome: string, args: { p_org: string; p_itens: Linha[] }) => {
     if (nome !== "fn_importar_blueprint_de_respostas_rapidas") {
       throw new Error(`rpc inesperada: ${nome}`);

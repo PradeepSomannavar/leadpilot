@@ -13,16 +13,6 @@ import {
   type CaseIds,
 } from "@/lib/agent-engine/agent/human-cases";
 
-/**
- * Wave 2 (spec 15 — casos humanos) — repositório de dados + tools de dados. Real
- * Postgres via TEST_DB_CONTAINER (mesmo mecanismo de agent-watchdog.test.ts):
- * baseline aplicado, sem seed — as fixtures (org/contact/channel_session/conversation)
- * são inseridas aqui. NÃO existe suíte tests/unit equivalente para engine+DB real
- * (vitest.config.ts EXCLUI tests/invariants/**; vitest.db.config.ts só INCLUI
- * tests/invariants/**) — este arquivo mora aqui de propósito, não em tests/unit,
- * para rodar de fato contra Postgres via `pnpm test:db`.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -73,11 +63,6 @@ function ids(org: string, conv: string): CaseIds {
   return { tenantId: org, conversationId: conv };
 }
 
-/**
- * uniq_conversations_1to1_per_contact_session exige 1 conversa por (contact,
- * channel_session) — cada conversa extra do teste precisa do seu PRÓPRIO
- * contato (reaproveitando org/session já seedados).
- */
 async function seedExtraConversation(convId: string, contactId: string, org: string, session: string) {
   const suffix = contactId.slice(-6);
   await pool.query(
@@ -207,9 +192,6 @@ describe("wave 2 — human-cases repositório", () => {
     expect(events.rows.map((r) => r.kind)).toEqual(["opened", "human_replied", "resolved"]);
     expect(events.rows[1]).toMatchObject({ human_action: "resolved" });
 
-    // reaplicar não pisa em terminal: nenhum evento novo, status intacto — e o
-    // retorno false é o que permite a rota devolver 409 em vez de fingir sucesso
-    // quando outro atendente respondeu primeiro.
     const second = await resolveCaseFromHuman(pool, ORG_A, caseId, ACTOR_A, "tentativa duplicada");
     expect(second).toBe(false);
     const eventsAfter = await pool.query(`select count(*)::int as n from agent_case_events where case_id = $1`, [

@@ -1,24 +1,3 @@
-/**
- * #1532 — a janela de "esfriando" da etapa, exposta por toda a cadeia.
- *
- * A coluna `crm_stages.expected_duration_hours` JÁ EXISTE e o radar já a lê
- * (`lib/leads/risk-radar.ts:34-44`, `resolveStageWindow`): o que faltava era
- * ela ser editável. Este arquivo prende a cadeia inteira — PATCH, POST, GET —
- * porque cada pedaço dela pode voltar a esconder o campo sozinho.
- *
- * O QUE PROVA (e o que não):
- *  - o PATCH grava a coluna e a DEVOLVE na resposta (sem a mudança, `.strict()`
- *    recusa o campo com 422 — teste vermelho antes, verde depois);
- *  - fora de 1 a 8760 a recusa vem do INTERVALO (`fieldErrors` com a chave),
- *    não de "campo desconhecido" (`formErrors` com `Unrecognized key`);
- *  - dois controles VERDES antes e depois: PATCH sem o campo continua idêntico
- *    ao de hoje, e `name`/`is_won`/`is_lost`/`depois_de` não mudam.
- *
- * ⚠️ O QUE NÃO ESTÁ AQUI: a migration com
- * `CHECK (expected_duration_hours between 1 and 8760)`. Ela é a parte 2 do
- * escopo (#1532), portanto a coluna continua `numeric` SEM CHECK e a rede é a
- * validação de Zod + `validarJanelaDeEsfriamento`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -72,12 +51,6 @@ type Detalhes = { formErrors?: string[]; fieldErrors?: Record<string, string[]> 
 /** Uma etapa como a resposta a devolve — campos soltos, id obrigatório. */
 type EtapaVista = Record<string, unknown> & { id: string };
 
-/**
- * O corpo das rotas de etapa: sucesso traz `data` (uma lista, ou o funil com
- * `etapas`), recusa traz `error`. `unknown` em tudo, com leituras auxiliares —
- * `any` aqui esconderia justamente a divergência de formato que os testes
- * procuram.
- */
 type Corpo = {
   data?: { etapas?: EtapaVista[] } | EtapaVista[];
   error?: { message?: string; details?: Detalhes };
@@ -157,13 +130,6 @@ describe("PATCH …/stages/[stageId] — a janela de esfriando", () => {
     expect(etapaDe(json)).toHaveProperty("expected_duration_hours", null);
   });
 
-  /**
-   * A régua da issue: inteiro entre 1 e 8760. Como a migration com CHECK
-   * ficou fora do escopo, ESTE Zod é a única rede — e a recusa precisa citar o
-   * intervalo (`fieldErrors.expected_duration_hours`), não dizer que o campo
-   * não existe (`formErrors` com `Unrecognized key`), que era a resposta de
-   * hoje para qualquer número.
-   */
   it.each([0, -1, 0.5, 48.5, 8761, 100000])(
     "janela fora da faixa (%p) → 422, nenhuma escrita, recusa pelo intervalo",
     async (valor) => {
@@ -190,9 +156,6 @@ describe("PATCH …/stages/[stageId] — a janela de esfriando", () => {
     const { res, json } = await patch({ name: "Budget" });
 
     expect(res.status).toBe(200);
-    // `toEqual` exato: um campo A MAIS no update derruba o teste, inclusive
-    // `expected_duration_hours: undefined` (o `undefined` some, mas a chave
-    // gravada com valor não).
     expect(db.escritas).toHaveLength(1);
     expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Budget" }));
     expect(db.escritas[0]?.patch).not.toHaveProperty("expected_duration_hours");

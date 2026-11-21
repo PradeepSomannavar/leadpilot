@@ -1,18 +1,3 @@
-/**
- * GET /api/v1/metrics/funil — a rota da análise do funil (issue #1750).
- *
- * Dados fixados, sem banco: a rota devolve conversão com amostra, mediana de
- * dias que declara ser mediana, ganho × perda por origem com valor por moeda e
- * a contra-métrica no MESMO corpo. Caso sem dado responde vazio explicando —
- * nunca NaN, nunca 0 fingindo medição.
- *
- * O falso NÃO é ingênuo (issue #2548): ele impõe o `max_rows = 1000` do
- * PostgREST — um `.limit(5000)` devolveria 1000 linhas caladas e o `truncado`
- * nunca ligaria — aplica os filtros no dataset de cada tabela (é assim que as
- * duas leituras de `crm_leads`, criados e encerrados, se separam) e só devolve
- * `count` quando a rota pede `exact`. Sem este teto o corte não aparece no
- * teste nenhum.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -30,11 +15,6 @@ const USER_ID = "11111111-1111-4111-8111-111111111111";
 const JANELA = "?from=2026-09-01T00:00:00.000Z&to=2026-10-01T00:00:00.000Z";
 const URL = `http://localhost/api/v1/metrics/funil${JANELA}`;
 
-/**
- * `supabase/config.toml` → `max_rows = 1000` (e é o padrão do Supabase
- * Cloud): o PostgREST corta a RESPOSTA nesse tanto, sem erro, mesmo com
- * `.limit()` maior. É este número que o falso aplica em TODA leitura.
- */
 const MAX_ROWS = 1000;
 /** O teto declarado na rota: 5 páginas de 1000 = 5000. */
 const PAGINAS_MAXIMAS = 5;
@@ -54,14 +34,6 @@ function usuario(): AuthUser {
 type Linha = Record<string, unknown>;
 type Resposta = { data: unknown; error: { message: string } | null };
 
-/**
- * Query builder mínimo com a régua do SERVIDOR.
- *
- * Cada tabela tem um dataset de linhas; os filtros são aplicados nele (é
- * assim que a leitura de `created_at` e a de `closed_at` se separam sem
- * `.or()`), `range` fatia o dataset e TODA resposta é cortada em `MAX_ROWS`.
- * `count` só vem quando a rota pede `exact` na primeira página.
- */
 function fakeSupabase(dados: Record<string, Linha[]>, rpc: Resposta, erroEm?: string) {
   const consultas: Array<{
     tabela: string;

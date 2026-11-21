@@ -2,14 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { lerPlanilha } from "./planilha";
 
-/**
- * A COLUNA DE FOTO DA PLANILHA (#3587, fatia 1).
- *
- * A revenda publica o estoque com as fotos como URLs públicas; a planilha é o
- * caminho para colocar isso no catálogo sem 185 envios manuais. O que este
- * arquivo prende é só o CONTRATO DE LEITURA: uma coluna, até 5 links na ordem
- * em que aparecem (a primeira é a capa), e o resto do comportamento intocado.
- */
 const URL_A = "https://cdn.revenda.com.br/carro-1/frente.jpg";
 const URL_B = "https://cdn.revenda.com.br/carro-1/painel.jpg";
 const URL_C = "https://cdn.revenda.com.br/carro-1/interior.jpg";

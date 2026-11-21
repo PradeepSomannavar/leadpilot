@@ -2,32 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * O CARD DE ORÇAMENTO NÃO PODE PROMETER O QUE O MOTOR NÃO FAZ.
- *
- * Este arquivo guarda três frases visíveis — e cada uma existe porque a versão
- * anterior dela era falsa numa instalação real:
- *
- *  1. **"Parar a IA ao chegar em US$ X" sem ressalva.** O gasto que decide vem de
- *     `llm_calls.cost_cents`, e `lib/agent-engine/edge/llm/pricing.ts` casa o
- *     `model` por PREFIXO contra três chaves da Anthropic. Um id de gateway
- *     (`anthropic/claude-sonnet-4-6`) ou da OpenRouter (`z-ai/glm-4.7`) não casa
- *     nenhuma, o custo é gravado NULO, e o gasto somado fica menor que o real —
- *     no limite, zero. Nessa instalação o card prometia uma parada que nunca
- *     dispararia, com "US$ 0,00 gastos" na tela e o dinheiro saindo.
- *  2. **"Período iniciado em <data>".** O rótulo vinha de `current_period_start`,
- *     coluna cujo único escritor (`runBudgetReset`) nunca teve agendador e foi
- *     apagada; o gasto ao lado dela passou a vir de `fn_gasto_de_ia_do_mes`, que
- *     soma o MÊS CORRENTE. Numa organização nascida em março o card dizia
- *     "Período iniciado em 2026-03-01" ao lado do gasto de agosto.
- *  3. **'Disponível depois de um tempo em "Me avisar"'.** A regra do servidor é
- *     de ESTADO (`modoAntes !== 'off'`), não de tempo: dá para salvar "Me avisar",
- *     reabrir e armar a parada em segundos. Quem garante tempo é a carência.
- *
- * Rótulo visível é contrato. As três eram afirmações sobre o comportamento do
- * produto, e as três eram falsas.
- */
-
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(), patch: vi.fn() },
 }));
@@ -106,10 +80,6 @@ describe("o card diz a verdade sobre o PERÍODO", () => {
 
 describe("o card diz a verdade sobre a PARADA", () => {
   it("no modo bloquear já vigente, promete a fila humana E o caminho de volta", () => {
-    // `performHumanHandoff` grava `force_human = true`, e o ÚNICO escritor de
-    // `force_human = false` no repositório é `lib/escalacao/retomada.ts`,
-    // acionado por um botão POR CONVERSA. Prometer que "volta sozinho ao virar o
-    // mês" seria mandar a pessoa esperar por algo que não acontece.
     montar(
       estado({
         enforcement_mode: "bloquear",
@@ -125,14 +95,6 @@ describe("o card diz a verdade sobre a PARADA", () => {
   });
 
   it("a faixa do kill switch aparece quando a instalação afrouxa a proteção", () => {
-    // Um controle que o processo ignora é pior que controle nenhum.
-    //
-    // A faixa deixou de citar `AI_BUDGET_ENFORCEMENT=off` e passou a apontar a
-    // TELA (Comportamento, no Admin), porque a escolha deixou de morar só no
-    // `.env` — o `.env` virou piso, e quem manda é o banco (issue #1034). Cobrar
-    // o nome da variável aqui mandaria o leitor a um lugar onde mexer já não
-    // resolve; o que a faixa precisa entregar é o mesmo de antes: dizer que o
-    // controle não vale AGORA e para onde ir.
     montar(estado({ enforcement_mode: "bloquear", enforcement_env: "off" }));
     const faixa = screen.getByText(/Spend protection is off in this installation\./iu);
     expect(faixa.textContent ?? "").toMatch(/Whatever is chosen here won't take effect until someone turns it back on in Optional features › Behavior, in Admin\./iu);
@@ -143,9 +105,6 @@ describe("o card diz a verdade sobre a PARADA", () => {
   });
 
   it("no modo só-avisar, a faixa diz que a IA continua respondendo — e onde foi escolhido", () => {
-    // O par do caso acima: `avisar` é o estado em que o botão existe, a pessoa
-    // escolhe "Parar a IA" e nada para. Sem este caso, trocar o texto de um dos
-    // dois ramos passaria batido.
     montar(estado({ enforcement_mode: "bloquear", enforcement_env: "avisar" }));
     const faixa = screen.getByText(/In this installation the protection only warns:/iu);
     expect(faixa.textContent ?? "").toMatch(/even with "Stop the AI" chosen, it will keep responding\./iu);

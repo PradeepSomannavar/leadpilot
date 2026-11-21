@@ -1,29 +1,3 @@
-/**
- * TAREFAS EM QUADRO — a terceira visão da tela (#4028).
- *
- * O que este arquivo prende, e por que cada asserção existe:
- *
- *  1. A tela OFERECE a visão. Antes desta fatia, `modo` só conhecia
- *     `lista | calendario` e não havia botão nenhum de quadro — é o RED medido.
- *  2. Cada tarefa cai na coluna da sua situação, e arrastar grava a situação
- *     nova. O corpo do PATCH é o dobro da prova: ele carrega `status` e SÓ
- *     `status`, então o arrasto nunca reescreve título, prazo ou responsável —
- *     é o que impede a escrita de ZERAR dado em duas abas abertas.
- *  3. Tarefa com situação que a tela não conhece (coluna nova no banco, valor
- *     nulo de uma instalação antiga) NÃO desaparece: vai para "Sem situação".
- *     Quadro que perde cartão em silêncio é pior que quadro nenhum.
- *  4. A carga é LIMITADA e o limite viaja no fio. O quadro não pode pedir a
- *     base inteira: pede `limite=200`, e quando a resposta bate no teto a tela
- *     DIZ que está cortada, em vez de fingir que aquilo é tudo.
- *  5. Quem só lê não arrasta (o cartão nasce com o arrasto desligado) — a rota
- *     recusa de novo, mas a tela não convida ao gesto que vai dar 403.
- *  6. Lista e Calendário continuam como estavam: voltar do quadro para a lista
- *     não deixa a tela presa.
- *
- * O dnd é dublê pelo mesmo motivo do teste do quadro do funil: o `DropResult`
- * que o gesto do mouse e o do teclado produzem é o mesmo, e arrastar pixels no
- * jsdom não mede nada.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -247,10 +221,6 @@ describe("Tarefas — visão em quadro", () => {
     await waitFor(() => expect(patches()).toHaveLength(1));
     const [url, init] = patches()[0]!;
     expect(url).toBe("/api/v1/tasks/t-1");
-    // A ESCRITA É PARCIAL, de propósito: duas abas moverem a mesma tarefa
-    // resolvem por "última escrita vence", e nada além da situação é tocado —
-    // nem título, nem prazo, nem responsável. Mandar o objeto inteiro aqui
-    // zeraria o que a outra aba acabou de salvar.
     expect(JSON.parse(String(init.body))).toEqual({ status: "in_progress" });
   });
 
@@ -298,9 +268,6 @@ describe("Tarefas — visão em quadro", () => {
   });
 
   it("⭐ tarefa com situação desconhecida não desaparece: cai na coluna própria", async () => {
-    // O CHECK do banco só conhece quatro valores, mas uma instalação que
-    // recebeu uma situação nova por migration, ou um `null` de dado antigo,
-    // chegaria aqui. Sumir é o único desfecho inaceitável.
     doQuadro = [
       tarefa({ id: "t-1" }),
       { ...tarefa({ id: "t-9" }), status: "em_revisao" as SituacaoDaTarefa },
@@ -322,15 +289,9 @@ describe("Tarefas — visão em quadro", () => {
     await userEvent.click(screen.getByRole("button", { name: "Board" }));
     await screen.findByTestId("tarefas-quadro");
 
-    // Abrir o quadro faz UMA busca — e ela carrega o teto de 200 no fio. A
-    // lista, que já estava carregada, não é pedida de novo (nem com o teto
-    // dela, nem sem teto): o quadro não soma a base inteira à carga da tela.
     const depois = urls().slice(antes);
     expect(depois).toHaveLength(1);
     expect(depois[0]).toContain(`limite=${LIMITE_DO_QUADRO}`);
-    // E o quadro pede TODAS as situações: as colunas são elas, então não há
-    // `status=` nem `aberto=` na busca — filtrar por uma deixaria três colunas
-    // vazias ao lado da escolhida.
     expect(depois[0]).not.toContain("aberto=");
     expect(depois[0]).not.toContain("status=");
   });

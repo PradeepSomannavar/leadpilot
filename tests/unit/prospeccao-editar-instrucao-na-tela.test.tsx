@@ -3,17 +3,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-/**
- * EDITAR A INSTRUÇÃO E OS CRITÉRIOS PELA TELA — issue #4570.
- *
- * Com a campanha pausada a tela oferecia só "Editar ritmo" e "Retomar fila": o
- * texto que a IA lê e os critérios de qualificação ficavam congelados no início,
- * e corrigir uma palavra custava criar outra campanha. Aqui se prova o caminho
- * da pessoa: o botão existe só na campanha pausada, o formulário nasce com o
- * texto gravado, e nada é enviado antes da confirmação — porque o texto novo
- * vale para as próximas abordagens.
- */
-
 const AGENTE = "55555555-5555-4555-8555-555555555555";
 const CANAL = "22222222-2222-4222-8222-222222222222";
 const ETAPA = "44444444-4444-4444-8444-444444444444";

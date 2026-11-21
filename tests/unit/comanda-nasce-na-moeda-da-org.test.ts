@@ -1,27 +1,3 @@
-/**
- * A COMANDA NASCE NA MOEDA DA ORGANIZAÇÃO (#2160).
- *
- * As duas portas de escrita de comanda — `POST /api/v1/financeiro/comandas` e
- * `POST /api/v1/financeiro/comandas/faturar-lote` — gravavam em `sales` SEM
- * `currency`, e a coluna tem `default 'BRL'`. Numa organização em euro isso
- * fazia a comanda nascer em R$ e aparecer errada na tela
- * (`app/app/comandas/_client.tsx` lê `comanda?.currency ?? "BRL"`), enquanto a
- * mesma tela mostrava € no topo: dois números diferentes para o mesmo
- * atendimento, e a venda ainda caía no bloco BRL do relatório.
- *
- * ─── Por que o instrumento é o PAYLOAD do insert ────────────────────────────
- *
- * O teste espia a linha que a rota manda para o banco, não a resposta HTTP: a
- * resposta devolve `id, number, status` e não menciona moeda nenhuma. Gravar
- * ou não gravar `currency` é exatamente o defeito, então é isso que se mede.
- *
- * ─── Por que a MOEDA vem do banco e não do corpo ────────────────────────────
- *
- * Mesma regra do cadastro de produto (`app/api/v1/products/route.ts`): o Zod
- * dos dois corpos nem declara `currency`, então ele descarta o campo antes de
- * qualquer escrita — quem escolhe a unidade é a organização, resolvida de
- * fonte confiável (`authz.org.orgId`), nunca de quem chama a rota.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,12 +11,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 // Isola o handler do gate de suporte (autoridade própria testada em
 // lib/impersonate/support.test.ts) — nenhum teste aqui exercita acompanhamento.
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-// A rota tem o gate do módulo (`app/api/v1/financeiro/comandas/route.ts:38`):
-// `moduloLigado(admin, "financeiro")` lê `modulos_instalados` por fetch e, sem
-// rede, devolve false → 404 em todos os casos. O teste mede a MOEDA do payload,
-// não a instalação do módulo, então o gate fica ligado aqui. Molde de
-// `credenciais-login-codex-por-empresa.test.ts:64`: espalha o original e só
-// troca `moduloLigado`.
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   moduloLigado: vi.fn(async () => true),
@@ -59,22 +29,8 @@ interface MundoOpts {
   moedaDaOrganizacao?: string;
 }
 
-/**
- * A pilha de inserts que as rotas deste teste mandaram pro banco, por tabela.
- *
- * `insercoes` é o instrumento do teste: a asserção é sobre a linha que saiu da
- * rota, não sobre o que eu espero que ela faça. Uma rota que pare de gravar
- * `currency` deixa a pilha vazia e a asserção reprova, em vez de passar.
- */
 let insercoes: Record<string, Array<Record<string, unknown>>> = {};
 
-/**
- * Dublê do PostgREST que ANOTA o que foi inserido.
- *
- * Cadeia auto-referente (eq/in/neq sempre devolvem a mesma cadeia, como o
- * builder real do supabase-js) e `then` próprio, porque o PostgREST resolve a
- * query ao ser `await`ada — é assim que a rota lê `calendar_appointments`.
- */
 function montarMundo(opts: MundoOpts = {}) {
   const moedaDaOrg = opts.moedaDaOrganizacao ?? "BRL";
   insercoes = {};

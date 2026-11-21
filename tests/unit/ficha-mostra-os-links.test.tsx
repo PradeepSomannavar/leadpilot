@@ -1,16 +1,3 @@
-/**
- * A FICHA DO CONTATO MOSTRA OS LINKS (Instagram, site, Google…) — na aba
- * "Visão geral", logo depois do Telefone.
- *
- * Renderiza a ficha de verdade (mesmo molde de `ficha-mostra-a-origem-da-campanha`)
- * e prova três coisas que uma leitura de fonte não daria:
- *
- *  1. `link_site` gravado no `custom_fields` vira um `<a href>` seguro, aberto
- *     em outra aba;
- *  2. sem nenhum link válido a linha "Links" não aparece (nada de rótulo vazio);
- *  3. um `javascript:` vindo do banco não vira link — a leitura passa por
- *     `linksParaExibir`.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";

@@ -1,13 +1,3 @@
-/**
- * Cadastro seguido pela página da empresa: pessoa + contato + vínculos numa
- * chamada só. O que importa provar:
- *   1. caminho feliz: pessoa (já ligada à empresa) → contato → vínculo, nesta ordem;
- *   2. sem telefone nem e-mail só a pessoa é criada (nenhum contato);
- *   3. empresa que não existe → 404 e NADA é criado;
- *   4. contato falha (telefone repetido) → a pessoa é DESFEITA e o erro sobe;
- *   5. vínculo contato↔pessoa falha → contato E pessoa são desfeitos;
- *   6. todo desfazer deixa rastro no audit (`*.deleted` com `reason: "rollback"`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));

@@ -1,36 +1,9 @@
-/**
- * A FIAÇÃO DO AJUSTE NO UPLOAD — a issue #1655 chegando à tela, não só à função.
- *
- * `tests/unit/ajuste-de-logo.test.ts` mede a escada de tentativas: recortar a
- * margem transparente, reduzir até o piso, recusar quando nada coube. O que ele
- * NÃO mede — e é o que se perde num refactor silencioso — é se a tela de upload
- * da marca passa o arquivo escolhido por ela ANTES de montar o `FormData`.
- *
- * Um `ajustarLogo` perfeito e um `enviar` que submete o arquivo cru deixam a
- * pessoa exatamente onde a issue a encontrou: o PNG de 2 MB atravessa a rede e
- * volta "O logo precisa ter até 512 KB". Estes casos exercitam o COMPONENTE,
- * com o `<canvas>` substituído pelo motor de PNG de verdade (o jsdom da suíte
- * não tem canvas; ver `tests/helpers/png-sintetico.ts`), e leem o que de fato
- * entrou no `FormData`:
- *
- *   1. PNG grande com o logo só no meio → sobe o arquivo RECORTADO, ≤ 512 KB;
- *   2. arquivo dentro do teto → sobe byte a byte o que a pessoa escolheu;
- *   3. nem reduzido até o piso cabe → recusa na tela com a frase da rota e
- *      NENHUMA requisição (não se sobe megabyte para ouvir "não" do servidor).
- *
- * O teto é o mesmo dos dois lados da fronteira: aqui ele só decide mais cedo.
- */
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-/**
- * O motor do navegador é trocado pelo motor de PNG — o MESMO que a suíte do
- * ajuste usa. A regra testada é a do componente; o `<canvas>` é a única peça
- * que o jsdom não oferece, e é justamente a que não tem lógica de decisão aqui.
- */
 vi.mock("@/lib/branding/lona-do-navegador", async () => {
   const { motorDePngSintetico } = await import("../helpers/png-sintetico");
   return { lonaDoNavegador: motorDePngSintetico };

@@ -1,14 +1,4 @@
 // @vitest-environment node
-/**
- * O item 6 do desenho (#2147) — CADA AGENTE ESCOLHE AS PRÓPRIAS FERRAMENTAS —
- * no id e nos quatro pontos que o validam.
- *
- * Um id remoto tem de atravessar a MESMA régua de sempre em todos eles
- * (`tool_ids` do zod, publicação, os dois espelhos de `_actions.ts`), porque
- * aceitar num e recusar no outro faria a tela salvar e a publicação devolver
- * `tool_id_invalid` com o mesmo dado. E sem escolha não há ferramenta remota
- * (item 7): registrar o servidor não dá ferramenta a agente nenhum.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const estado = vi.hoisted(() => ({

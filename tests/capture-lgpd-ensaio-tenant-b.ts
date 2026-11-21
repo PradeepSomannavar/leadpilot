@@ -1,24 +1,3 @@
-/**
- * ENSAIO do ciclo de anonimização — no tenant DESCARTÁVEL, não na org de teste.
- *
- * Objetivo: provar o INSTRUMENTO antes de precisar dele. Roda o único tipo que a
- * UI conhece hoje (`store_redact`), do clique até o cascade, e verifica os dois
- * lados. Quando o vocabulário do `redact` for alinhado, só troca o alvo.
- *
- * POR QUE NO TENANT B: `store_redact` anonimiza o TENANT INTEIRO. Na org de teste
- * isso atingiria 55 contatos, 132 mensagens e 51 leads — irreversível, e
- * destruiria os fixtures de todas as sessões. Aqui o tenant é meu, de hoje, e
- * tem um único titular.
- *
- * EXECUÇÃO DO WORKER — escopo cirúrgico: não existe runner standalone do worker
- * de LGPD (o único script é o genérico, que carrega os handlers de ENVIO e
- * dispararia 139 eventos pendentes, alguns de abril). Então este arquivo
- * seleciona **apenas** eventos `lgpd.redact_received` **desta org** e chama
- * `processLgpdRedact()` neles. Não varre a fila, não toca em message.outbound,
- * não "limpa" nada.
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-lgpd-ensaio-tenant-b.ts
- */
 
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";

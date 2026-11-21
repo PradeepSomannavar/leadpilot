@@ -1,41 +1,3 @@
-/**
- * E2E — O BECO SEM SAÍDA DO PRIMEIRO ACESSO, PELA TELA.
- *
- * ─── O defeito que esta spec vigia ──────────────────────────────────────────
- *
- * `app/auth/confirm/route.ts` firma a SESSÃO e só depois provisiona a
- * organização. Quando o provisionamento falha — banco indisponível por um
- * instante, permissão ainda propagando —, a pessoa fica logada e SEM
- * organização. Antes do conserto, daí em diante todo caminho fechava:
- *
- *     /login       entra de novo -> signInWithPassword.ts -> /app/inbox
- *     /app/inbox   "Aceite um convite ou contate o admin"
- *     /onboarding  sem org -> redirect("/login")            <- o laço
- *
- * As duas saídas que a frase oferecia não existem para quem INSTALOU o sistema:
- * não há convite (ninguém convidou) e não há admin (ele é o admin). Num
- * self-host a conta travada é a do dono, e destravar pedia SQL na mão.
- *
- * É caminho de PRIMEIRA IMPRESSÃO, e é por isso que ele é provado pela tela e
- * não por chamada de rota: um conserto de beco sem saída que não funcione
- * RECRIA o beco, e ninguém descobre até um cliente reclamar.
- *
- * ─── Por que o estado é montado pelo banco, e não pelo signup ───────────────
- *
- * O defeito é "e-mail confirmado, provisionamento falhou". Fazer o signup
- * inteiro e esperar que ele falhe é impossível de forçar de fora; o que se pode
- * reproduzir com fidelidade é o ESTADO FINAL — usuário com e-mail confirmado e
- * nenhuma linha em `user_organizations`. É exatamente o que o cliente tem no
- * disco quando o segundo passo falha.
- *
- * ─── As duas metades, e por que a segunda pesa igual ────────────────────────
- *
- * Provar só que quem NÃO tem organização chega à saída deixaria verde o
- * conserto degenerado: "redirecione todo mundo para /get-started". Isso
- * quebraria o login de toda a base — e a tela nova viraria um "abra outra
- * empresa" para quem já tem a sua. Por isso o CONTROLE: quem TEM organização
- * não é mandado para lá, nem digitando a URL.
- */
 import { randomUUID } from "node:crypto";
 
 import { test, expect, type Page } from "./helpers/test";
@@ -188,9 +150,6 @@ test.describe("conta confirmada e sem organização", () => {
 
 test.describe("CONTROLE — quem já tem organização não é mandado para a saída", () => {
   test("⭐ digitar /get-started com organização ativa devolve ao app", async ({ page }) => {
-    // Sem este caso, "redirecione todo mundo para /get-started" ficaria verde e
-    // quebraria a entrada de TODA a base — e a tela viraria um "abra outra
-    // empresa" para quem já tem a sua.
     await entrar(page, emailComOrg);
     await page.goto("/get-started");
     await expect(page).toHaveURL(/\/app\/inbox/, { timeout: 20_000 });

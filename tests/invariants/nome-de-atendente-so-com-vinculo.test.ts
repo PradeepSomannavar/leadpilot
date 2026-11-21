@@ -1,23 +1,3 @@
-/**
- * O NOME DE ATENDENTE NA CONVERSA SÓ EXISTE PARA QUEM TEM OU TEVE VÍNCULO COM A
- * ORGANIZAÇÃO (migration 9219).
- *
- * `conversations.assigned_to_user_name` é a cópia desnormalizada do nome de
- * quem atende. Dois trechos do `baseline.sql` — que o `update.sh` re-aplica a
- * cada atualização — escrevem nela:
- *
- *   1. o backfill da 0202, que preenche o nome das linhas atribuídas sem nome;
- *   2. o bloco da 9219, que zera o nome das linhas fora da regra.
- *
- * Os dois são EXTRAÍDOS do arquivo que o self-hoster aplica e EXECUTADOS dentro
- * de uma transação revertida (o resto da suíte não herda o efeito). Um `grep`
- * pelo predicado mediria presença de texto, não comportamento.
- *
- * Vínculo é linha em `user_organizations` com a organização DA CONVERSA, sem
- * filtro de `revoked_at`: ex-membro segue com o nome. Membro de OUTRA
- * organização não tem vínculo — é o caso que separa "existe vínculo" de
- * "existe vínculo com esta organização".
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

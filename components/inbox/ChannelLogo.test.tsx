@@ -1,10 +1,3 @@
-/**
- * O logo da rede na lista e no cabeçalho, sobre o avatar (#4094).
- *
- * Canal desconhecido desenha o balão genérico: o `marcaDoCanal` não tem ícone
- * para ele (o aviso sai sem logo), mas aqui a falta de ícone viraria um disco
- * vazio em cima da foto.
- */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";

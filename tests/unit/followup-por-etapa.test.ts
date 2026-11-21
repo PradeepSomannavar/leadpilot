@@ -18,30 +18,6 @@ import {
   type SaidaDaEtapaDb,
 } from "@/lib/followup/saida-da-etapa";
 
-/**
- * A TABELA DO FOLLOW-UP POR ETAPA — as duas metades do mesmo fato, num arquivo.
- *
- * O que este teste congela é o EFEITO POR ETAPA, não a implementação de um
- * módulo: o card ENTRA na etapa marcada e o toque nasce (metade que já estava na
- * `main`, `gatilho-etapa.ts`), o card SAI da etapa e o toque pendente morre
- * (metade desta entrega, `saida-da-etapa.ts`), e — o mais importante — nada
- * acontece quando a etapa não está marcada ou a organização não configurou
- * follow-up nenhum.
- *
- * ⚠️ POR QUE OS CASOS DE ENTRADA MORAM AQUI. Eles já têm casa própria em
- * `lib/followup/gatilho-etapa.test.ts`. Ficam repetidos de propósito, em versão
- * mínima, porque a régua da fatia é a TABELA ("agenda 1 toque", "não agenda",
- * "não duplica") e uma régua partida em dois arquivos deixa de ser régua: quem
- * revisar a fatia precisa ver o ciclo inteiro num lugar só, com as duas metades
- * lado a lado. O que é garantia de banco (índice único, gate contra
- * `ai_agent_versions` real) continua onde estava, em `tests/invariants/`.
- *
- * O que o fake NÃO prova: o índice `idx_followup_enrollments_one_live`, o CHECK
- * de status e o UPDATE com guarda contra Postgres. Um fake que devolve
- * `inserted:false` prova só que o código lê a própria fixture — a prova de
- * banco é a da fatia irmã, e este arquivo não a substitui.
- */
-
 const ORG = "11111111-1111-1111-1111-111111111111";
 const POINTER = "22222222-2222-2222-2222-222222222222";
 const OUTRO_POINTER = "22222222-2222-2222-2222-2222222222aa";
@@ -448,15 +424,6 @@ describe("follow-up por etapa — o ciclo inteiro: entra, sai, e o toque não sa
 });
 
 describe("follow-up por etapa — etapa armada → etapa armada: o fluxo da nova etapa assume", () => {
-  /**
-   * O dispatcher roda os consumidores de `lead.stage_changed` em sequência, na
-   * ordem do registro. Este caso usa a ordem REAL (lida do registro, não escrita
-   * à mão) sobre um estado compartilhado pelas duas metades, com um dublê que
-   * imita `idx_followup_enrollments_one_live` (um toque vivo por contato — os
-   * status vivos do índice no baseline). Se o gatilho rodar antes da saída, o
-   * fluxo da etapa de destino bate no índice, o da origem é cancelado em
-   * seguida, e o contato fica sem follow-up nenhum.
-   */
   const ETAPA_DESTINO = ETAPA_NEUTRA;
   const POINTER_DESTINO = OUTRO_POINTER;
   const VIVOS_NO_INDICE = ["active", "waiting_reply", "paused_handoff", "paused_manual"];

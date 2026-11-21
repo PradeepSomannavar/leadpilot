@@ -1,21 +1,3 @@
-/**
- * `ai_decide` (#1970) — a ação que decide e dispara.
- *
- * Três provas, na ordem dos critérios da issue:
- *
- *  1. SCHEMA: a ação é OPCIONAL (regra sem ela valida igual), o conjunto de
- *     opções é FINITO com UMA ação-alvo das fixas por opção, e o custo de token
- *     só entra com registro explícito.
- *  2. MOTOR: a escolha vira execução da ação-alvo — provado com a ação
- *     `add_tag` DE VERDADE (registrada no mesmo registro que o motor usa) e um
- *     admin fake, incluindo a linha gravada em `automation_rule_runs`.
- *  3. FALLBACK: resposta inválida NÃO executa nada e deixa o motivo no run.
- *
- * A chamada de modelo é mockada (`decisao-de-acao`): o que se testa aqui é o
- * contrato da ação — o modelo é SÓ a fonte da escolha, e escolha inválida é
- * recusa, nunca default. O parse da resposta é coberto junto, pelo mock
- * devolver exatamente o que um modelo devolveria.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({ decidirAcao: vi.fn() }));
@@ -114,12 +96,6 @@ interface AdminFake {
   rpcs: Array<{ fn: string; args: Record<string, unknown> }>;
 }
 
-/**
- * O tradutor de query builder do harness de invariantes, no miolo que o motor
- * usa: `.select/.insert/.update + .eq/.order` e `.maybeSingle`, resolvidos por
- * TABELA e MODO. Registra inserts/updates/rpc para as asserções — o que prova
- * que `add_tag` rodou é o `emit_event`, não um mock dela.
- */
 function adminFake(opcoes: { rules?: unknown[]; lead?: Record<string, unknown> | null } = {}): AdminFake {
   const registro: AdminFake = { admin: null as unknown as ActionCtx["admin"], inserts: [], updates: [], rpcs: [] };
 

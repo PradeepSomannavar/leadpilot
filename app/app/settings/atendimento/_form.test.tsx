@@ -7,15 +7,6 @@ import {
   PRAZO_MAX_MINUTOS_DEVOLUCAO,
 } from "@/lib/escalacao/devolucao-automatica";
 
-/**
- * A DEVOLUÇÃO AUTOMÁTICA TEM SUPERFÍCIE — e a superfície manda o que diz.
- *
- * O knob `handoff_return_after_minutes` nasceu com tela (invariante "toda
- * configuração tem superfície"). O que se prova aqui: desligado, o corpo do
- * PATCH leva `null` (a IA-06 de sempre); ligado, leva os minutos digitados — e
- * o campo de minutos só aparece quando está ligado.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -79,19 +70,6 @@ describe("Distribuição de atendimento — devolver ao agente sozinho", () => {
     expect(corpoDoPatch()).toMatchObject({ handoff_return_after_minutes: null });
   });
 
-  /**
-   * PRAZO LIVRE (#3313, item 3): o teto de 24 h caiu para ESTE campo.
-   *
-   * O defeito era o campo RECUSAR (e o cron descartar em silêncio) o prazo de
-   * uma cotação com fornecedor: 5.000 minutos são três dias e meio, e a agência
-   * de viagens da issue precisava exatamente disso. O teto do silêncio depois de
-   * resposta pelo celular continua de 24 h — os dois campos deixaram de
-   * compartilhar a mesma constante.
-   *
-   * ─── SABOTAGEM ────────────────────────────────────────────────────────────
-   *   - voltar `max={PRAZO_MAX_MINUTOS}`: o primeiro caso acusa (o corpo salvo
-   *     sairia truncado pelo navegador, e o campo anunciaria 24 h).
-   */
   it("aceita 5.000 minutos: salva 5.000 no corpo e o campo anuncia o teto de 30 dias", async () => {
     render(<AtendimentoForm initial={inicial} />);
     fireEvent.click(screen.getByTestId("devolver-sozinho"));

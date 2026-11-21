@@ -1,8 +1,3 @@
-/**
- * O menu e a trava do Inbox (#3012) dividem `organizations.interface_settings`.
- * O que se prova: cada cartão grava só a SUA parte, e o retrato que o outro
- * cartão leu na montagem da página não desfaz o que foi salvo depois.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -98,12 +93,6 @@ describe("atualizarBloqueioAteAssumir (cartão Inbox)", () => {
   });
 });
 
-/**
- * `compras_campos` (#3179, cartão Menu) e `bloquearAteAssumir` (#3012, cartão
- * Inbox) moram no MESMO jsonb e chegaram por PRs paralelos. Salvar um cartão não
- * pode apagar a chave do outro — nem na gravação, nem na leitura combinada que
- * alimenta `ActiveOrg.interface_settings`.
- */
 describe("as duas chaves do mesmo campo (#3012 × #3179)", () => {
   it("ligar a trava no cartão Inbox não apaga os campos de compra", async () => {
     const updates = adminCom({ preset: "completa", compras_campos: ["destino"] });

@@ -1,39 +1,3 @@
-/**
- * O DESTINO OPCIONAL DA `add_tag` (#2498).
- *
- * ─── O defeito ─────────────────────────────────────────────────────────────
- *
- * A ação grava no LEAD sempre que o contexto traz um — e o Inbox consulta
- * etiquetas do CONTATO ou da conversa. A regra `lead.created` da issue marcava
- * o card, e a tela seguia mostrando a conversa sem marca nenhuma: duas fontes
- * de verdade para a mesma pergunta.
- *
- * ─── O que este arquivo trava ──────────────────────────────────────────────
- *
- * 1. `destino: "contato"` grava NO CONTATO — somando às etiquetas ATUAIS dele no
- *    banco (não às do contexto, que o evento pode trazer velhas). Preservar é o
- *    ponto: uma gravação que partisse de `[]` apagaria o vocabulário já
- *    construído pela operação.
- * 2. sem contato resolvível, a ação é IGNORADA (`skipped`/`no_contact`) — nunca
- *    troca de destino em silêncio para o card, que é o defeito espelhado.
- * 3. sem `destino` (regra antiga) o comportamento mantém o alvo: lead manda e o
- *    evento é `lead.tag_added`.
- * 4. o schema da regra GUARDA o destino (sem a chave, o editor gravaria e o
- *    zod descartaria o campo no save, e a tela mentiria sobre o que está salvo).
- *
- * ─── #2888 — o dublê acompanhou a troca de lado da junção ──────────────────
- *
- * Desde a 0682 quem junta é a função SQL, dentro do `UPDATE`. Aqui isso é o que
- * dá ainda mais força ao item 1: o dublê devolve o que o BANCO tem (["antiga"]),
- * não o que o contexto lembra (["desatualizada"]) — se a ação voltasse a montar
- * a lista em memória, as etiquetas do banco sumiriam do que ela anuncia. A
- * corrida entre dois eventos DIFERENTES é medida com transações de verdade em
- * `tests/invariants/add-tag-concorrente-nao-apaga.test.ts`.
- *
- * A autorização da IA, as mensagens e os gatilhos ficam fora do alcance: nada
- * aqui mexe em `emit_event` além do tipo/entidade do próprio alvo, e o
- * `caused_by_rule` anti-loop continua sendo o mesmo.
- */
 import { describe, expect, it, vi } from "vitest";
 
 // A origem do serviço leria o banco num client dublado; aqui não é o sob teste.
@@ -54,11 +18,6 @@ const CONTATO = "c0c0c0c0-0000-0000-0000-000000000001";
 
 type Juncao = { rpc: string; args: Record<string, unknown> };
 
-/**
- * O suficiente do client admin para JUNTAR e emitir — e para GRAVAR o que
- * aconteceu. `fn_*_adicionar_etiquetas` do dublê devolve a linha COMO O BANCO A
- * TEM, com o `except` do SQL (nada duplica) e o "nada entrou, nada grava".
- */
 function adminFalso(
   contatoNoBanco: { id: string; tags?: string[] } | null,
   leadNoBanco: { id: string; tags?: string[] } | null,

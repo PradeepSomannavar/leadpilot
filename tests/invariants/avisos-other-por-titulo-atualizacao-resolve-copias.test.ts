@@ -6,21 +6,6 @@ import pg from "pg";
 
 import { AVISO_DO_JEV } from "@/lib/ai/decisao/textos";
 
-/**
- * A 0539 NUMA INSTALAÇÃO QUE JÁ RODOU A CORRIDA.
- *
- * `avisos-other-por-titulo-nao-abrem-em-dobro.test.ts` mede o índice num banco
- * que já o tem. O caminho que ele não alcança é o do `update.sh`: um banco de
- * ANTES da 0539, sem o índice e com avisos de título repetidos que a corrida já
- * abriu — o próprio comentário do aviso do Jev pedia "deduplicar os avisos
- * abertos de todo clone" antes do índice. Ali o `create unique index` falharia
- * com 23505 e a atualização pararia no meio.
- *
- * O bloco é LIDO do `baseline.sql` pelo rótulo, e não copiado: é o texto que o
- * `update.sh` re-aplica. O aviso de ref PRÓPRIA com o mesmo título (dois leads)
- * prova que a passada respeita o grão: ele não é resolvido nem entra no índice.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

@@ -1,35 +1,3 @@
-/**
- * Saída truncada nunca vira mensagem parcial.
- *
- * O defeito que este gate cobre: o modelo bate no teto de tokens de saída
- * (`finish_reason === 'length'`) e o que produziu veio cortado. Três invariantes,
- * na ordem em que o código as garante:
- *
- *  1. O campo `finishReason` CHEGA ao consumidor nos DOIS ramos do seam — o
- *     `generateText` devolve sozinho, mas o ramo de assinatura (SIWC/streamText)
- *     monta o resultado À MÃO e sem repassar o campo a detecção ficaria cega
- *     exatamente no provedor de assinatura (o mesmo defeito da #2657, em outro
- *     campo: o cast escondia o que faltava).
- *  2. A detecção mora no ponto que CONSUME o resultado (`finishReason === 'length'`),
- *     com log distinto `output_truncated`.
- *  3. Truncamento que não se recupera (nada despachado depois da UMA correção do
- *     turno mudo) vira FALHA TERMINAL VISÍVEL: caso humano (`openCase`, gated por
- *     `agentConfig.casesEnabled`) com `kind: 'problema'` (TIPOS_DE_CASO) e
- *     blocker/summary em português simples, e log `output_truncated_recovered_failed`
- *     — nunca envio parcial, nunca retry além do limitado, nunca silêncio mudo.
- *     O MESMO bloco escala quando a correção TAMBÉM trunca (`correcaoTruncou`),
- *     e só com sinal de falha: silêncio deliberado autorizado pela correção não
- *     abre caso (ver o teste irmão correcao-do-turno-mudo-so-escala-com-falha.test.ts).
- *
- * Por que contrato de fonte (mesma técnica de send-message-corpo-vazio.test.ts):
- * o detect fica no meio do closure do turno, sem ponto de injeção barato; o que
- * dá pra prender com segurança é a estrutura — presença, ordem e as condições que
- * isentam as razões LEGÍTIMAS de silêncio (descartado/handoff/teto/veto).
- *
- * "Nunca parcial" é estrutural e é coberto aqui: texto fora de `send_message` não
- * sai, e argumento de tool cortado falha no schema zod (min(1)/safeParse) antes de
- * qualquer execução — ver as asserções de schema do fim do arquivo.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

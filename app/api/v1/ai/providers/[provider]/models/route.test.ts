@@ -10,24 +10,6 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * O SELETOR DE MODELO DO ATENDENTE NÃO OFERECE MODELO DE BUSCA.
- *
- * MEDIDO numa instalação fresca (issue #1694, item 1): IA › Agentes › Modelo
- * listava "Text Embedding 3 Small" — o modelo que indexa o material do RAG,
- * que não conversa. Um leigo escolhia e ficava com um atendente mudo.
- *
- * Esta rota é a ÚNICA fonte do `ModelPicker`, então o filtro mora aqui e
- * alcança todos os seletôres de uma vez. A régua é `supports_tools`, a mesma
- * que `escolherModeloDoProvedor` usa para escolher o modelo sozinho: sem
- * ferramenta o modelo devolve texto plausível e nada chega ao funil.
- *
- * O filtro é em memória (e não `eq` no banco) de propósito: o dublê abaixo
- * devolve a lista inteira, como o PostgREST devolveria sem where — assim o
- * teste enxerga a REGRA. Com `eq("supports_tools", true)` o verde seria do
- * dublê, não do código.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 // O módulo real continua importável (a rota usa `FalhaAoListarModelosDaAssinatura`
 // para repassar o motivo da falha ao operador, #2602); só a listagem é dublê.
@@ -77,11 +59,6 @@ const CATALOGO: LinhaDeModelo[] = [
   },
 ];
 
-/**
- * Dublê do cliente Supabase: uma query builder encadeável E thenável, porque a
- * rota faz `await supabase.from(...).select(...).eq(...).is(...).order(...)`.
- * Devolve o catálogo inteiro — é o banco, não o filtro, quem manda.
- */
 function stubDoBanco(linhas: LinhaDeModelo[]) {
   return {
     from(tabela: string) {
@@ -150,9 +127,6 @@ describe("GET /api/v1/ai/providers/:provider/models — o que o agente pode esco
   });
 
   it("não oferece a variante :batch, que o endpoint de chat recusa com 404", async () => {
-    // O catálogo da OpenRouter traz as duas cópias do mesmo modelo, lado a lado,
-    // e a `:batch` custa metade — a mais tentadora da lista. Medido: 404 no
-    // atendente, no classificador de etapa e no detector de jailbreak.
     const openrouter: LinhaDeModelo[] = [
       ["openai/gpt-6-luna", "OpenAI: GPT-6 Luna"],
       ["openai/gpt-6-luna:batch", "OpenAI: GPT-6 Luna (batch)"],
@@ -208,19 +182,6 @@ describe("GET /api/v1/ai/providers/:provider/models — o que o agente pode esco
   });
 });
 
-/**
- * SÓ GESTOR LISTA MODELOS (doc 112 do mantenedor, opção A).
- *
- * Pela assinatura, listar é chamar a OpenAI com o token da empresa e regravar
- * `models_available` — que é o que decide o "Publicar". A régua é a da irmã
- * `GET /api/v1/ai/providers` e a da tela que usa esta rota (o editor do
- * agente): `manager`. A autorização vem antes da validação do provedor, então
- * quem não pode listar recebe 403 até para um provedor que não existe.
- *
- * Sabotagem que confirma: trocar "manager" por "agent" deixa o primeiro caso
- * vermelho; tirar o `requireRole` deixa os dois seguintes vermelhos; validar o
- * provedor antes dele deixa vermelho o caso do provedor desconhecido (404).
- */
 describe("GET /api/v1/ai/providers/:provider/models — quem pode listar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -261,12 +222,6 @@ describe("GET /api/v1/ai/providers/:provider/models — quem pode listar", () =>
   });
 });
 
-/**
- * QUANDO A LISTAGEM DA ASSINATURA FALHA, O OPERADOR VÊ (#2602).
- *
- * A régua nova: `null` (sem conta) continua 409 "Conecte…"; QUALQUER outra
- * falha é 502 com o MOTIVO na mensagem, e o espelho não é tocado.
- */
 describe("GET /api/v1/ai/providers/:provider/models — a falha da listagem aparece", () => {
   beforeEach(() => {
     vi.clearAllMocks();

@@ -3,14 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { hrefDaPaginaDoNegocio, hrefDeVoltar } from "./pagina-do-negocio";
 
-/**
- * OS DOIS ENDEREÇOS DA PÁGINA DO NEGÓCIO (#4151).
- *
- * O defeito que estes casos cobrem não é de tela: é de NAVEGAÇÃO. "Expandir"
- * sem a URL de origem devolve a pessoa a um quadro sem filtro; "Voltar" aceitando
- * qualquer coisa é redirect aberto com a marca do produto.
- */
-
 describe("hrefDaPaginaDoNegocio", () => {
   it("leva à página do negócio e guarda a URL do quadro COM o filtro", () => {
     const href = hrefDaPaginaDoNegocio(

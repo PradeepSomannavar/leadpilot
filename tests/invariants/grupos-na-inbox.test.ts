@@ -23,12 +23,6 @@ const OUTRA_SESSAO = "dddddddd-0000-4000-8000-000000000002";
 const GRUPO = "120363000000000001@g.us";
 const GRUPO_DA_OUTRA = "120363000000000099@g.us";
 
-// Snapshot dos contatos que JÁ existiam antes deste arquivo mexer no banco
-// (seed do gov-helpers). Escopar o teste de vocabulário a estes ids — em vez
-// de `select count(*) from contacts` sem filtro — evita que ele dependa da
-// ordem dos `describe`s deste arquivo (mais abaixo, este mesmo arquivo insere
-// contato `kind='whatsapp_group'` de propósito) ou de seed futura que também
-// crie contato de grupo.
 let idsPreExistentes: string[] = [];
 
 beforeAll(async () => {
@@ -38,11 +32,6 @@ beforeAll(async () => {
     "insert into organizations(id,legal_name,display_name,slug) values($1,'Outra','Outra','outra-grupos') on conflict do nothing",
     [OUTRA_ORG],
   );
-  // Sessão + linha de channel_session_groups da OUTRA organização, gravadas
-  // como superusuário (bypassa RLS de propósito — é o setup, não a prova).
-  // Sem esta linha, a asserção de isolamento cross-org do teste abaixo é
-  // vazia: `count(*) = 0` é garantido com ou sem RLS quando não existe linha
-  // nenhuma da outra organização para vazar.
   await q(
     "insert into channel_sessions(id,organization_id,waha_session_name,status,webhook_secret_encrypted) values($1,$2,'outra-grupos-session','WORKING',decode('00','hex')) on conflict do nothing",
     [OUTRA_SESSAO, OUTRA_ORG],
@@ -63,9 +52,6 @@ describe("contacts.kind", () => {
 });
 
 describe("channel_session_groups", () => {
-  // I5 (revisão final): só o service role ESCREVE. Membro da
-  // org só lê; a API grava pelo service role depois de confirmar o filtro do
-  // WhatsApp e auditar. Uma escrita direta pelo PostgREST pularia os dois.
   async function comoServiceRole(text: string, args: unknown[] = []) {
     const c = await pool.connect();
     try {
@@ -116,9 +102,6 @@ describe("channel_session_groups", () => {
     const estado = await q("select count(*)::int n, bool_and(enabled) ligada from channel_session_groups where organization_id=$1", [org]);
     expect(estado.rows[0]).toEqual({ n: 1, ligada: true });
 
-    // Controle de não-vacuidade: a linha da OUTRA_ORG existe de verdade (foi
-    // semeada em beforeAll como superusuário) — se este count desse 0 também,
-    // a prova de isolamento logo abaixo estaria medindo o nada.
     const existeMesmo = await q("select count(*)::int n from channel_session_groups where organization_id=$1", [OUTRA_ORG]);
     expect(existeMesmo.rows[0].n).toBe(1);
 
@@ -237,9 +220,6 @@ describe("uq_contacts_grupo", () => {
     // Junta a ficha perdedora a outra (qualquer contato vivo serve de vencedor
     // para este teste — o que importa é que `is_merged_into` deixa de ser null).
     await q("update contacts set is_merged_into=$1 where id=$2", [idsPreExistentes[0], perdedor.rows[0].id]);
-    // Sem `where is_merged_into is null` no índice, este INSERT estouraria
-    // "duplicate key" contra a ficha morta — que é exatamente o defeito que
-    // `tests/unit/indice-de-contato-ignora-ficha-mesclada.test.ts` fecha.
     const vencedor = await q(
       "insert into contacts(organization_id,name,display_name,kind,source,source_metadata) values($1,'Grupo Vencedor','Grupo Vencedor','whatsapp_group','whatsapp_group',jsonb_build_object('group_chat_id',$2::text)) returning id",
       [org, GRUPO_MESCLADO],

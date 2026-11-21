@@ -1,24 +1,3 @@
-/**
- * O DESIGNER DE AUTOMAÇÕES grava a MESMA regra que o editor em lista.
- *
- * Fase 1 do designer (`app/app/webhooks/automacoes/[id]`): o canvas é outra
- * forma de montar a automação, não outra automação. A prova é pela tela, do
- * jeito que um gerente usaria, e mede três coisas:
- *
- *   1. montar no canvas → o corpo que sai para `POST /api/v1/automation-rules`
- *      tem as ações NA ORDEM DAS LIGAÇÕES (é o que substitui as setas de
- *      subir/descer do editor em lista);
- *   2. o editor em lista abre a mesma regra, com as mesmas ações na mesma ordem;
- *   3. abrir no designer e salvar sem mexer manda o MESMO corpo de volta — o
- *      desenho não muda uma automação que roda sozinha.
- *
- * E um caso de recusa: ação sem configuração não sai do canvas, e o motivo
- * aparece NA CAIXA, sem nenhuma chamada à API.
- *
- * Sem dependência externa: o gatilho é "lead ganhou tag" e as ações (tag e
- * tarefa interna) não falam com o cliente, então não há número, WAHA nem
- * janela de envio no caminho.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -62,19 +41,6 @@ async function escolher(page: Page, rotulo: string, opcao: string | RegExp): Pro
 const ehRegra = (metodo: string) => (r: Request) =>
   r.url().includes("/api/v1/automation-rules") && r.method() === metodo;
 
-/**
- * Mede o container do canvas e QUEM recebe o clique no meio da caixa do gatilho.
- *
- * `getBoundingClientRect()` é a régua do defeito da #3153: o React Flow
- * dimensiona o próprio viewport pela altura DESTE container, então 0 px aqui é
- * canvas em branco — com as caixas existindo no DOM. E `elementFromPoint` no
- * centro da caixa responde à pergunta do clique sem depender do arredondamento
- * do Playwright: ou o alvo está DENTRO da caixa, ou outra camada comeu o clique
- * (é a mesma régua de `app-no-celular.spec.ts`).
- *
- * A linha e a coluna entram na medida porque são o CONTRASTE que nomeia o
- * defeito: a linha tem centenas de px e o canvas, 0.
- */
 async function medirOCanvas(page: Page, estado: string) {
   const medida = await page.getByTestId("designer-canvas").evaluate((el) => {
     const container = el as HTMLElement;
@@ -88,11 +54,6 @@ async function medirOCanvas(page: Page, estado: string) {
           )
         : null;
     const retanguloDoPainel = document.querySelector<HTMLElement>('[data-testid="designer-painel"]')?.getBoundingClientRect();
-    /**
-     * Quando o clique NÃO chega à caixa, o relatório tem de nomear quem comeu o
-     * clique: a leitura antiga dizia só `div[data-testid=-]` e o job ficava sem
-     * como saber se era o próprio canvas, um painel ou um overlay.
-     */
     const descrever = (alvo: Element): string => {
       const classe =
         typeof alvo.className === "string" && alvo.className.trim() !== ""
@@ -131,21 +92,6 @@ async function medirOCanvas(page: Page, estado: string) {
   return { estado, ...medida };
 }
 
-/**
- * Espera o canvas estar PINTADO antes de medir o clique.
- *
- * O React Flow só torna o nó um alvo de clique depois de medir a caixa; antes
- * disso o wrapper do nó está em `visibility: hidden`. Medir nessa janela mede a
- * montagem, não o produto: no CI a primeira leitura — a única que roda sem
- * nenhum clique antes — devolveu a camada do próprio canvas, um `div` sem
- * data-testid (`.react-flow__pane`), e 5 ms depois o mesmo ponto já respondia à
- * caixa (trace do job `e2e-parte (3)`).
- *
- * `toBeVisible` é a espera pelo ESTADO do produto (o nó medido pelo React
- * Flow), não um timeout: se a caixa nunca ficar visível, o defeito é do produto
- * e a falha diz isso. Os dois `requestAnimationFrame` são a barreira de pintura
- * — garantem que o quadro que desenha a caixa foi commitado antes da medida.
- */
 async function esperarOCanvasPintar(page: Page): Promise<void> {
   await expect(page.getByTestId("caixa-gatilho")).toBeVisible();
   await page.evaluate(
@@ -268,56 +214,6 @@ test.describe("designer de automações", () => {
     }
   });
 
-  /**
-   * O CANVAS DO DESIGNER MEDE ALTURA DE VERDADE (#3153).
-   *
-   * O defeito, como a #3153 o relata: o canvas aparece EM BRANCO. O
-   * container do React Flow (`div.relative.h-full.flex-1`,
-   * `data-testid="designer-canvas"`) mede 0 px de altura, enquanto a linha flex
-   * que o contém mede centenas — e o clique na caixa do gatilho é interceptado
-   * pelo container. Causa: `h-full` num item de linha flex cujo pai não tem
-   * altura DEFINIDA (ela vem do `flex-1` da coluna) não resolve para a altura da
-   * linha; como o filho não tem altura intrínseca, o item fica com 0 px.
-   *
-   * Este caso mede GEOMETRIA, não presença — `toBeVisible()` dá verde para caixa
-   * dentro de container de 0 px, e foi assim que o defeito passou (a mesma lição
-   * está escrita em `agenda-painel-cabe-na-tela.spec.ts`). As duas grandezas que
-   * reprovam o estado antigo:
-   *
-   *   1. a ALTURA do container do canvas, que tem de ser maior que 0 e acompanhar
-   *      a linha flex que o hospeda;
-   *   2. quem recebe o CLIQUE no meio da caixa do gatilho (`elementFromPoint`),
-   *      que tem de ser a própria caixa — mais o clique de verdade, que tem de
-   *      abrir o formulário do gatilho no painel.
-   *
-   * ═══ OS TRÊS ESTADOS, e por que o terceiro existe ═══════════════════════════
-   *
-   * Os dois primeiros são a tela como ela é: sem nada selecionado (o painel do
-   * desktop mostra o resumo) e com o gatilho selecionado (o painel abre o
-   * formulário dele).
-   *
-   * MEDIDO nesta bancada: com a casca do produto como ela está hoje, `h-full` e
-   * `self-stretch` dão a MESMA geometria (384x610 nos dois casos) — quem hospeda
-   * o designer hoje entrega uma cadeia de altura definida, e o percentual do
-   * `h-full` resolve. Por isso os dois primeiros estados NÃO distinguem as duas
-   * classes, e um teste só com eles passaria antes e depois do conserto.
-   *
-   * O terceiro estado reproduz a CONDIÇÃO DA ISSUE: o hospedeiro sem altura
-   * definida (é a definição do defeito — "a altura dela vem do `flex-1` da
-   * coluna"), com `height: auto` na div da página. Medido aqui, no MESMO estado
-   * de página:
-   *
-   *   classe          container do canvas   clique no gatilho
-   *   `relative h-full flex-1`     384x0    NÃO chega à caixa
-   *   `min-h-0 flex-1 self-stretch` 384x610  chega à caixa
-   *
-   * É esta a asserção com dentes: `self-stretch` (align-self) estica pela LINHA,
-   * sem depender de o pai ter altura definida; `height: 100%` depende. O
-   * `min-h-0` tira o piso automático do item de flex (`min-height: auto`).
-   *
-   * Sem organização nova e sem tocar em número de WhatsApp, WAHA ou janela de
-   * envio: o gatilho é "lead ganhou tag" e nada é salvo.
-   */
   test("o canvas mede altura e o clique no gatilho chega na caixa", async ({ page }) => {
     await login(page, creds.users.manager!.email);
 
@@ -325,14 +221,8 @@ test.describe("designer de automações", () => {
     await page.getByRole("link", { name: "Build in the designer" }).first().click();
     await page.waitForURL(/\/app\/webhooks\/automacoes\/nova$/);
 
-    // `toBeAttached`, não `toBeVisible`: no estado defeituoso as caixas ESTÃO no
-    // DOM (é o "aparece em branco" da issue) — esperar visibilidade esconderia o
-    // defeito atrás de um timeout menos informativo.
     await expect(page.getByTestId("designer-canvas")).toBeAttached();
 
-    // A medida do clique só vale com a caixa já medida e pintada; a espera é
-    // registrada em vez de estourar para não perder as três medidas do relatório
-    // se o produto regredir (aí as alturas contam a história).
     const errosDeEspera: string[] = [];
     try {
       await esperarOCanvasPintar(page);
@@ -340,9 +230,6 @@ test.describe("designer de automações", () => {
       errosDeEspera.push((erro as Error).message.split("\n").slice(0, 2).join(" | "));
     }
 
-    // O clique do usuário é a prova de tela, e ele INTERCEPTADO é o segundo
-    // sintoma da issue; a falha é medida, não deixada estourar, para que as
-    // alturas do estado antigo também apareçam no relatório.
     const errosDeClique: string[] = [];
     const clicarNoGatilho = async (rodada: string): Promise<void> => {
       try {

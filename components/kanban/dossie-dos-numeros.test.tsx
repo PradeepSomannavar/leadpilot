@@ -8,30 +8,6 @@ import type { Lead } from "@/lib/types/leads";
 
 import { LeadDossier } from "./LeadDossier";
 
-/**
- * O NEGÓCIO ENXERGA TODOS OS NÚMEROS DO CLIENTE (#3669, fatia 1).
- *
- * ─── O defeito, medido na tela ──────────────────────────────────────────────
- *
- * O dossiê mostrava a conversa do `crm_leads.contact_id` e mais nada: a conversa
- * do comprador — que fala de outro WhatsApp, e por isso é outro contato — e o
- * histórico da ligação para o fixo da loja existiam no banco e não apareciam no
- * negócio. Este arquivo monta o dossiê com um relacionado que TEM conversa e
- * ligação e exige as duas na tela; no código de antes da entrega, esta é a
- * asserção que falha.
- *
- * ─── Por que o mock está no `apiClient`, e não no componente ────────────────
- *
- * Mockar `ConversasDosNumeros` provaria que a seção foi montada, não que a
- * conversa do segundo número chega à tela. Aqui as duas rotas de leitura
- * (`contatos-relacionados` e `conversas-e-ligacoes`) respondem pelo `apiClient`
- * — a mesma camada que a tela usa — e o que se lê é o DOM.
- *
- * O lado oposto também está aqui: negócio SEM relacionado não ganha seção
- * nenhuma. "Nada a mais" é requisito, não detalhe: quem tem um número só não
- * pode ver a tela mudar por causa de uma feature que não usa.
- */
-
 vi.mock("@/lib/api/client");
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));

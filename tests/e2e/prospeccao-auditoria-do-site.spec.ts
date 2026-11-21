@@ -16,29 +16,6 @@ import {
   type FixtureDeOfertas,
 } from "../support/prospeccao-ofertas-fixture";
 
-/**
- * AUDITORIA DO SITE NA FILA DE PROSPECÇÃO (spec 24, issue #2703).
- *
- * A fila tratava "tem site" como fato binário. Agora cada candidato com
- * `data.site` mostra o resumo (score + veredito de uma linha) e o modal
- * "Ver detalhes" com auditoria embutida (veredito, raio-X, estratégia); a
- * fila ordena por score e o modal traz os botões de reanalisar + prévia. O que esta spec
- * prova PELA TELA, com valores exatos (não presença):
- *
- * 1. o painel exibe o veredito e o motivo do score do CANDIDATO CERTO;
- * 2. o KPI "Score médio" é a média dos exibidos (61, não um número mágico);
- * 3. trocar a ordenação para score REORDENA as linhas (quente primeiro).
- *
- * O que ela NÃO prova de propósito (sem rede externa nem IA no e2e): o clique
- * em "Reanalisar site" (faria fetch real) e em "Prévia da abordagem" (chamaria
- * o modelo) — os dois botões são assertados visíveis e habilitados dentro do
- * modal; a lógica deles vive em `tests/unit/prospecting-site-fetch.test.ts` e no par-IA do PR.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/prospeccao-auditoria-do-site.spec.ts
- */
-
 const env = carregarEnvLocal();
 const URL_SUPABASE = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const admin = createClient(URL_SUPABASE, env.SUPABASE_SERVICE_ROLE_KEY ?? "", {
@@ -209,9 +186,6 @@ test.describe("Auditoria do site na fila de prospecção (#2703)", () => {
     await linhaQuente.getByRole("button", { name: "View details" }).click();
     const dialogo = page.getByRole("dialog");
     await expect(dialogo.getByRole("button", { name: "Reanalyze website" })).toBeEnabled();
-    // A campanha semeada não tem agente e a organização de teste não tem agente
-    // padrão: o servidor não teria quem escrevesse a prévia, então o botão fica
-    // desligado e a janela diz o que fazer (mesma regra do unit A2/A3).
     await expect(dialogo.getByRole("button", { name: "Outreach preview" })).toBeDisabled();
     await expect(dialogo.getByText("Choose the agent in step 2 to see the preview.")).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCIA, "fila-com-auditoria.png"), fullPage: true });

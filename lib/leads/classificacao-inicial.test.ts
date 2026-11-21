@@ -29,12 +29,6 @@ describe("avaliarDesqualificacao — só os 2 bloqueios técnicos/legais reais",
     );
   });
 
-  /**
-   * O formulário que NÃO TEM a pergunta de autorização devolve `granted: false`
-   * pelo mapeador (leitura defensiva correta: silêncio nunca vira concessão).
-   * Desqualificar por isso desqualificaria TODO lead de um formulário assim —
-   * é a mesma distinção que a guarda de envio faz com `declined_at`.
-   */
   it("formulário que nem PERGUNTA não desqualifica — ninguém dizer não é diferente de dizer não", () => {
     expect(
       avaliarDesqualificacao(base({ consentGranted: false, consentPerguntado: false })),
@@ -225,9 +219,6 @@ describe("classificarLeadInicial — orquestração e precedência", () => {
   });
 
   it("REGRESSÃO — orçamento inicial modesto (mas não a frase exata) NÃO força D sozinho: empresa de alto potencial com score 55 fica B, não D", () => {
-    // Este é exatamente o cenário que Matheus rejeitou na primeira versão da
-    // regra: "De R$ 4 mil a R$ 7 mil" não é a frase de desistência, é só uma
-    // faixa mais baixa — não pode, sozinha, derrubar a classe.
     const r = classificarLeadInicial(
       base({
         customFields: { respondi_score: "55", viable_investment_range: "Até R$ 2 mil" },

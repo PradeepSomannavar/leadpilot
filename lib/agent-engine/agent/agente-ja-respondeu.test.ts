@@ -1,12 +1,3 @@
-/**
- * A ÂNCORA DO "JÁ RESPONDEU" — a fiação da consulta (#3142).
- *
- * O comportamento ponta a ponta (o turno REAL que cala ou segue) está em
- * `tests/unit/filtro-de-palavra-chave-no-turno.test.ts`. Aqui se prova o que
- * aquele teste não enxerga: QUEM é perguntado — os parâmetros que a consulta
- * manda (org, conversa e o `ai_agents.id` do agente que vai responder) e a
- * forma da resposta.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { agenteJaRespondeuNoAtendimento } from "./agente-ja-respondeu";

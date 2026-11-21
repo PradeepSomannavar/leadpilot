@@ -1,28 +1,3 @@
-/**
- * O CANAL NÃO VOLTA SOZINHO PARA O MODO DE TESTE (issue #602).
- *
- * ─── O defeito ─────────────────────────────────────────────────────────────
- *
- * A RPC da 0218 (`fn_configurar_pre_go_live_canal`) gravava o LITERAL
- * `'pre_go_live'` em `ai_gate_mode` em TODA chamada — inclusive quando o modo
- * escolhido era `open`. Abrir o canal ao público limpava o `ai_gate` e deixava o
- * marcador de teste para trás. Sozinho isso é inerte (quem discrimina é
- * `ai_gate` primeiro); na VOLTA é caro: o script CLI do allowlist POR ORIGEM
- * (`scripts/ativar-gate-elegibilidade-ia.ts`) escrevia só `{ai_gate}` e o canal
- * reaparecia em PRÉ-GO-LIVE, com a lista de testadores velha, em vez da
- * autorização por origem que o operador pediu. Falha fechada e silenciosa: a IA
- * para de responder a quem deveria atender e nada acusa erro.
- *
- * ─── Por que um teste só do CLI não pegaria ────────────────────────────────
- *
- * Cada caminho isolado está certo: a tela grava o modo que o operador escolheu,
- * o CLI grava o allowlist que o operador pediu. O que quebra é a ORDEM —
- * tela nova → abrir ao público → CLI —, então é a ordem que este arquivo
- * exercita, com a mesma metadata atravessando os três passos.
- *
- * O último caso mede a divergência que a issue descreve: o preflight do script
- * prometia `autorizado` enquanto o motor devolvia `fora_da_lista_de_teste`.
- */
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -45,11 +20,6 @@ const TTL_MS = 21 * 86_400_000;
 /** O mesmo telefone-exemplo que o produto mostra na tela. */
 const TELEFONE_DE_TESTE = "+551****8888";
 
-/**
- * O estado que a RPC DEFEITUOSA deixava no canal: aberto ao público, com o
- * marcador de teste ainda no jsonb. É o ponto de partida da volta que a issue
- * #602 descreve — e o único jeito de esse estado existir de novo.
- */
 const ABERTO_COM_MARCADOR_VENCIDO: Record<string, unknown> = {
   ai_gate: "open",
   ai_gate_mode: "pre_go_live",

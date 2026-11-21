@@ -4,11 +4,6 @@ import { describe, expect, it } from "vitest";
 import { textoDoCompromisso } from "@/lib/agenda/texto-do-compromisso";
 import { meetingDeliveryBody } from "@/lib/agent-engine/agent/meet-delivery";
 
-/**
- * O texto que chega ao cliente, com e sem reunião online.
- *
- * Recorte do PR #803, de @paulolimajr77.
- */
 const EM = "2026-09-24T14:30:00.000Z";
 
 describe("o texto do compromisso", () => {
@@ -36,9 +31,6 @@ describe("o texto do compromisso", () => {
 
 
   it("⛔ REMARCADO diz que mudou, em vez de repetir a mesma frase com outra data", () => {
-    // Mandar "está marcado para…" duas vezes, com datas diferentes e sem
-    // explicação, é pior que o silêncio: a pessoa não sabe qual vale, e a
-    // segunda parece erro do sistema.
     const texto = textoDoCompromisso({
       motivo: "remarcado",
       startsAt: EM,

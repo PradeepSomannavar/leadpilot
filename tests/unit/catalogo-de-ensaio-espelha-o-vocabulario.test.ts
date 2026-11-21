@@ -7,23 +7,6 @@ import { describe, expect, it } from "vitest";
 
 import { EXTENSION_CAPABILITIES, EXTENSION_PERMISSIONS } from "@/lib/extensions/capacidades";
 
-/**
- * O CATÁLOGO DE ENSAIO É OUTRO PROCESSO, E POR ISSO ELE DIVERGE CALADO.
- *
- * `experiments/extensoes/catalog/catalog.py` é a bancada que os três E2E de extensão usam para
- * publicar um pacote (`make-example`). Ele é isolado de propósito — SQLite próprio, sem o banco
- * do CRM —, então não importa o TypeScript: ele REPETE o vocabulário em Python.
- *
- * Repetição sem guarda envelhece. Quando a ADR-0003 ampliou o contrato, a bancada continuou
- * validando `permissions == ["navigation.tasks"]` e gerando `host_api {1,1}` — ou seja, ela
- * passou a publicar um pacote que o host RECUSA. O sintoma não apareceu em nenhum teste
- * unitário: apareceu 22 minutos depois, no E2E, como três specs vermelhas cujo erro dizia
- * "instalação falhou" — longe da causa.
- *
- * Este arquivo compara as duas listas. É barato, roda em milissegundos, e reprova no lugar
- * onde a pessoa está editando.
- */
-
 const CATALOG_PY = join(__dirname, "..", "..", "experiments", "extensoes", "catalog", "catalog.py");
 const fonte = readFileSync(CATALOG_PY, "utf8");
 
@@ -61,17 +44,6 @@ describe("o catálogo de ensaio espelha o vocabulário do host", () => {
     expect(fonte).not.toContain('!= "tasks.open"');
   });
 
-  /**
-   * Os casos acima medem a FORMA — as listas batem, o texto proibido sumiu. Nenhum deles
-   * garante que a validação USE as listas: dá para manter as constantes em dia e validar
-   * contra outra coisa, e os três ficam verdes.
-   *
-   * Isto foi medido, não imaginado: uma sabotagem que trocou só a condição de validação,
-   * mantendo a constante intacta, derrubou 1 caso quando eu tinha previsto 2. A previsão
-   * errada é o que revelou o ponto cego.
-   *
-   * Este caso mede o EFEITO: roda a bancada de verdade contra um pacote de porta nova.
-   */
   it("aceita, de fato, um pacote que usa porta nova — prova de efeito, não de forma", () => {
     const pacote = {
       format_version: 1,

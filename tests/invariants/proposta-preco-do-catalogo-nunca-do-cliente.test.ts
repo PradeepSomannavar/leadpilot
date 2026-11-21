@@ -3,14 +3,6 @@ import pg from "pg";
 
 import { GOV_CONTACT_1, GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql } from "./gov-helpers";
 
-/**
- * C3/§5.1-§5.2 — `crm_proposal_items.preco_unitario_cents` aceita NULL ("a
- * definir") sem amolecer o CHECK de preço negativo, e `crm_proposals`
- * nasce com `pricing_status = 'missing'` num vocabulário fechado.
- *
- * Roda contra Postgres real via `pnpm test:db` (não roda no `test:unit`).
- */
-
 const LEAD_P1 = "cccccccc-8888-4000-8000-000000000001";
 const LEAD_P2 = "cccccccc-8888-4000-8000-000000000002";
 const LEAD_P3 = "cccccccc-8888-4000-8000-000000000003";

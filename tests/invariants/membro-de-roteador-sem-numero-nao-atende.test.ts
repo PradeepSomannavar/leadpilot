@@ -1,23 +1,3 @@
-/**
- * ESPECIALISTA DE ROTEADOR PUBLICADO SEM NÚMERO NÃO ATENDE PELO NÚMERO — E SÓ
- * PUBLICA PELO ROTEADOR DA PRÓPRIA EMPRESA.
- *
- * A 0741 (#3284) deixou `fn_publish_ai_agent_version` publicar versão com
- * `channel_session_id` nulo quando o agente é membro de um roteador cujo canal
- * está WORKING, com o roteador ainda inativo. Duas perguntas ficam, e este
- * arquivo cobra as duas no banco de verdade:
- *
- * 1. Publicado e com o roteador inativo, o especialista disputa o número com o
- *    agente que já atende nele? Não: a seleção por número
- *    (`loadPublishedAgentConfig`) exige `v.channel_session_id = canal`, e o
- *    roteador só entra no turno quando ativo (`loadActiveRouter`).
- *
- * 2. `ai_router_members.router_id` é FK simples: uma linha de membro da empresa
- *    A pode apontar para um roteador da empresa B. O único guarda é o filtro
- *    `r.organization_id = p_org_id` no join da função. O caso "roteador de B
- *    sobre um canal de A" é o que só esse filtro barra — sem ele, o canal
- *    encontrado é de A, passa na conferência de organização do canal e publica.
- */
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { beforeAll, afterAll, it, expect } from "vitest";

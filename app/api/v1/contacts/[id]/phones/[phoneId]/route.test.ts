@@ -1,15 +1,3 @@
-/**
- * PATCH e DELETE /api/v1/contacts/[id]/phones/[phoneId] (Spec 31, B2).
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ─────────────────────
- * - Tirar `.eq("contact_id", …)` das consultas de extra: o caso "extra de outra
- *   ficha → 404" cai (o id existiria, mas não nesta ficha).
- * - Tirar `.eq("organization_id", …)` do DELETE: o caso de filtro de organização cai.
- * - Trocar `telefoneExtraPatchSchema` por um schema sem o `refine`: o caso
- *   "corpo vazio → 422" cai.
- * - Auditar `contact.extra_phone_updated` no DELETE, ou não auditar o DELETE: o
- *   caso "DELETE audita contact.extra_phone_removed" cai.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

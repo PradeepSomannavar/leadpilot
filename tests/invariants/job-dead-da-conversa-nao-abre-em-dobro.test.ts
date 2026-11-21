@@ -1,35 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * A RESPOSTA A CASO OBSOLETO NÃO ABRE EM DOBRO — e é o BANCO que garante.
- *
- * A resposta de um humano a um caso que já mudou de atendimento abre um aviso
- * (`job_dead` com ref de conversa). `avisarRespostaDeCasoObsoleto`
- * (`lib/atendimento/aviso-caso-obsoleto.ts`) usa `insertInboxItem(..., 'kind_e_ref')`,
- * cuja guarda é `insert ... where not exists` — uma PERGUNTA e uma ESCRITA
- * separadas. E há dois escritores sem lock em comum: a rota síncrona
- * `POST /api/v1/ai/cases/[id]/reply` (transação explícita) e o worker
- * (`workers/agent-worker/main.ts`, pool). Os dois leem "não existe" antes de
- * qualquer escrita e os dois inserem — a corrida da issue #880 que a 0491
- * (`event_dead`) e a 0527 (`midia_nao_lida`) fecharam nos outros grãos.
- *
- * Este arquivo mede contra Postgres porque SQL não se prova com dublê. Cada
- * direção sozinha passaria por um motivo errado:
- *
- *   1. dois avisos iguais da MESMA conversa ⇒ uma linha aberta, e o segundo leva
- *      `23505` (é o que o caminho transacional passou a isolar em savepoint);
- *   2. a trava é POR CONVERSA — o aviso de outra conversa não é calado;
- *   3. a trava é POR ORGANIZAÇÃO — o aviso da vizinha não é calado;
- *   4. `job_dead` de JOB/CRON fica FORA (ref_kind diferente): mesmo `ref_id` com
- *      `ref_kind` de ocorrência não é barrado — é registro, não estado;
- *   5. resolvido o aviso, a próxima resposta abre outro — dedupe não é "nunca
- *      mais".
- *
- * O `23505` aqui é o MESMO caminho que o índice parcial da 0538 levanta em
- * produção: o teste não simula a corrida, ele mede o que a corrida produz.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

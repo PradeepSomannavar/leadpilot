@@ -126,9 +126,6 @@ describe("enviarComFotos — o texto é a legenda da primeira foto", () => {
     ]);
   });
 
-  // O teto de mensagens do turno é medido ANTES DE CADA FOTO, contando o que
-  // já saiu. Achado de revisão: com o teto calculado uma vez, antes do texto, a
-  // descrição longa (texto à parte) não era descontada e o turno estourava.
   describe("teto de mensagens do turno (max_sends_per_turn)", () => {
     const FOTO_3: FotoParaEnvio = { kind: "image", storagePath: `${ORG}/${CONVERSA}/catalogo-3.jpg`, mime: "image/jpeg" };
     const comTeto = (c: ReturnType<typeof canal>, teto: number) => ({

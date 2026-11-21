@@ -1,16 +1,3 @@
-/**
- * O anúncio que trouxe a pessoa aparece na inbox: na bolha da mensagem nascida
- * do clique e no painel ao lado.
- *
- * Pedido de uma operação real: "quando um cliente vem de um anúncio, que esse
- * anúncio apareça na conversa e ao lado, para saber por qual anúncio da Meta ele
- * veio". O dado do contato já existia (`source_metadata.ad_*`, que só a ficha do
- * contato mostrava); o da mensagem (`metadata.anuncio`) passa a ser gravado pela
- * ingestão — ver `mensagem-guarda-o-seu-anuncio.test.ts`.
- *
- * Os endereços vêm de fora (o payload do anúncio) e vão parar em `href`/`src`:
- * por isso o filtro `https:` é medido aqui nos dois leitores.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 

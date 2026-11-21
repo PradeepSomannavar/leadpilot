@@ -1,16 +1,3 @@
-/**
- * ESCOLHER PORTUGAL SUGERE O FUSO DE PORTUGAL, E ESCOLHER O BRASIL NÃO SUGERE
- * LISBOA (issue #2347, item 4).
- *
- * Uma organização de Portugal que nunca trocou o fuso ficava com o
- * `America/Sao_Paulo` do padrão e mandava ao titular datas em GMT-3: o documento
- * de acesso saía com a hora de São Paulo. O seletor de país passa a oferecer o
- * fuso do país escolhido, e quem quiser outro fuso ainda pode recusar — a
- * sugestão entra no campo "Fuso horário", que continua sendo um seletor comum.
- *
- * A sugestão NÃO é "Lisboa" escrita na tela: é o fuso do país (`fusoDoSugerido`
- * do perfil), e por isso o Brasil continua sugerindo São Paulo.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";

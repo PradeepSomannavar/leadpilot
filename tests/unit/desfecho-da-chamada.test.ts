@@ -2,13 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { recusaDaChamada, rotuloDaRecusa } from "../../lib/mcp/desfecho-da-chamada";
 
-/**
- * O INVENTÁRIO DE FORMATOS DE RECUSA (#4342 / #4343), por leitura do catálogo.
- *
- * As tools do MCP recusam em mais de um formato — e cada ingresso conhecia um
- * deles só. Esta tabela é o contrato: um formato novo que apareça no catálogo
- * e não esteja aqui volta a ser auditado como sucesso.
- */
 describe("recusaDaChamada — os formatos do catálogo", () => {
   it("`{ erro, mensagem }` (dados externos, receitas, conhecimento)", () => {
     expect(

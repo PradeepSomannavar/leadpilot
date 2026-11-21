@@ -1,18 +1,3 @@
-/**
- * SKILLS POR AGENTE NO BANCO (migration 9107), sobre o baseline instalado.
- *
- * Três propriedades, e cada uma tem um modo de falha próprio:
- *
- *  1. A coluna nasce NULL em toda versão, e o loader do motor devolve
- *     `skillNames: null` (todas) — o comportamento de antes. Isto também prova
- *     que o SELECT de `agent-config.ts`, que agora nomeia a coluna, roda contra o
- *     baseline: sem a coluna, todo turno falharia com 42703.
- *  2. A versão PUBLICADA não muda a lista: sem a linha no trigger
- *     `fn_ai_agent_version_content_immutable`, a service key reescreveria as
- *     skills de um agente no ar sem virar versão nova e sem trilha.
- *  3. O caminho certo continua: rascunho com lista própria publica, e o loader
- *     devolve a lista.
- */
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";

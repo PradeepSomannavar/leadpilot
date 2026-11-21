@@ -137,10 +137,6 @@ describe("sendTemplate", () => {
     expect(r.message).toContain("localizable_params");
   });
 
-  // ─── NAMED (#2659): o formato vem do espelho e muda o payload de envio ───
-  // O Meta devolve `meta_100: Parameter name is missing or empty` quando um
-  // template `parameter_format = NAMED` sai como posicional: cada parâmetro
-  // textual precisa carregar `parameter_name` com o nome aprovado na Meta.
   const NAMED_COMPONENTS = [
     { type: "HEADER", format: "TEXT", text: "Olá {{primeiro_nome}}" },
     { type: "BODY", text: "Seu pedido {{pedido_id}} saiu." },

@@ -1,7 +1,3 @@
-/**
- * Cenários 25 e 26 no banco real: o agente avança o funil DELE e o card anda no
- * funil do TENANT — em dois nichos com nomes completamente diferentes.
- */
 import { randomUUID } from "node:crypto";
 
 import { createClient } from "@supabase/supabase-js";
@@ -75,15 +71,6 @@ async function main(): Promise<void> {
   await pelaPonte();
 }
 
-/**
- * A PONTE que o turno de fato chama (`inbound-turn.ts` → mirrorLeadStageToCrm),
- * e não o motor por baixo dela.
- *
- * ⚠️ Este cenário existe porque os de cima passariam com a ponte desligada: eles
- * chamam `sincronizaEstagioDoAgente` direto. A propriedade mais cara da fusão —
- * `input.leadId` do engine É o `contact_id` do CRM — só é exercida aqui, contra
- * dado real. Trocá-la move o card errado, e nenhum mock notaria.
- */
 async function pelaPonte(): Promise<void> {
   console.info("\n=== a PONTE (mirrorLeadStageToCrm), como o turno chama ===");
   const { data } = await admin

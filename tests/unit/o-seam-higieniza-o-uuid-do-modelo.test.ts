@@ -1,41 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O SEAM HIGIENIZA — não basta a função saber.
- *
- * ═══ Por que este arquivo existe, separado do irmão ═════════════════════════
- *
- * `uuid-de-modelo-nao-vira-filtro.test.ts` prova uma propriedade de
- * `higienizarUuidsDeAterro`: dado o schema e o payload, ela apaga a chave certa.
- * Isso é verdade e é insuficiente — porque uma função correta que ninguém chama
- * não protege nada.
- *
- * Medido, não suposto: sabotei o ingresso (`lib/ai/runtime/tools.ts`, trocando
- * `higiene.limpos` de volta pelos args crus) e os SETE casos do arquivo irmão
- * ficaram verdes. É o modo de falha que o repo já catalogou — guarda que mede a
- * função e não o call site.
- *
- * Aqui a asserção é sobre a CADEIA INTEIRA: monta a ferramenta como o turno do
- * agente a monta (`pickToolsFromMcp`), executa com a sentinela que o modelo
- * mandou em produção, e lê o que chegou lá no fim — na COLETA, que é quem faz a
- * consulta. Se qualquer elo do caminho parar de higienizar, este caso cai.
- *
- * ═══ O caso real que ele reproduz ═══════════════════════════════════════════
- *
- *     crm_find_free_slots { event_type_slug: "hof-e-botox",
- *                           owner_user_id: "00000000-0000-0000-0000-000000000000" }
- *
- * Com o zerado passando, `params.ownerUserId ?? tipo.default_owner_user_id`
- * escolhe o zerado, a jornada de um usuário que não existe volta vazia, e o
- * agente conclui que a agenda não foi publicada. A paciente ficou sem consulta.
- */
-
 const NIL = "00000000-0000-0000-0000-000000000000";
 const BOM = "fb8061a5-27c0-4b13-9728-833b8f06828a";
 
-// A coleta é o FIM da cadeia: é ela quem recebe o `ownerUserId` e consulta a
-// jornada. Espiá-la aqui é o que torna a asserção sobre o caminho, e não sobre
-// a função de higiene.
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
   return { ...real, horariosLivresDaOrg: vi.fn() };

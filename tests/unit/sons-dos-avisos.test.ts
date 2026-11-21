@@ -1,13 +1,3 @@
-/**
- * Os sons dos avisos da Central: qual aviso toca qual som, que só aviso NOVO
- * toca, e que o arquivo é reconhecido pelos bytes (não pela extensão).
- *
- * O caso que a primeira versão errava: `kind = 'other'` com `ref_kind = 'lead'`
- * também é o aviso do espelho de etapa que o assistente não conseguiu gravar
- * (`abreAvisoDoEspelhoRecusado`). Um defeito de funil não pode tocar o som de
- * "entrou na etapa" — o reconhecimento é pelo título que `tituloDoAvisoDeEtapa`
- * monta, em qualquer idioma servido.
- */
 import { describe, expect, it } from "vitest";
 
 import { avisoDoEspelhoRecusado, type MirrorReason } from "@/lib/agent-engine/edge/crm/move-lead-stage";

@@ -1,31 +1,7 @@
-/**
- * #3382 — nota de voz numa instalação SÓ-OpenRouter: quem transcreve é a
- * própria OpenRouter, em `/audio/transcriptions`, e não o modelo de conversa.
- *
- * O que o mantenedor mediu na `main`: sem `TRANSCRIPTION_*` e sem chave
- * OpenAI, a escada caía no degrau do modelo de conversa, que manda o áudio
- * como PARTE do chat — e o caminho de chat do `@ai-sdk/openai` recusa
- * `audio/ogg` ANTES de a chamada sair ("audio content parts with media type
- * audio/ogg functionality not supported"). Toda nota de voz terminava
- * `failed`. O contorno dele, provado: o OpenRouter tem serviço de
- * transcrição próprio, OpenAI-compatível, na MESMA chave.
- *
- * O primeiro caso é a prova VERMELHA sem o conserto: `audio/ogg` com
- * provedor OpenRouter chegando ao degrau errado (`modelo_da_organizacao` +
- * `generateText`). Os demais são CONTROLES: os degraus de antes não mudam de
- * lugar, `OPENROUTER_BASE_URL` muda o destino como no resto do produto, e o
- * idioma do `.env` chega ao serviço.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ModuloDeEnv from "@/lib/env";
 
-/**
- * O modelo de conversa SÓ é chamado no degrau errado — é o que o teste prende.
- * A implementação padrão devolve o formato real de `generateText`: sem ela o
- * controle do Google (que transcreve MESMO pelo modelo) receberia `undefined`
- * e quebraria em `res.text`.
- */
 const generateTextMock = vi.hoisted(() =>
   vi.fn(async () => ({
     text: "transcrito pelo modelo",
@@ -125,9 +101,6 @@ describe("#3382 — o áudio audio/ogg com conversa OpenRouter vai para /audio/t
       chaveOpenai: async () => null,
     });
 
-    // É ESTA a asserção vermelha sem o conserto: a escada antiga devolvia
-    // `modelo_da_organizacao`, cujo `generateText` recusa `audio/ogg` antes de
-    // a chamada sair — e toda nota de voz terminava `failed` (#3382).
     expect(
       decisao.origem,
       "o áudio foi parar no degrau do modelo de conversa, que a OpenRouter recusa",
@@ -213,9 +186,6 @@ describe("controles — os degraus de antes não mudaram de lugar", () => {
 
 describe("a instalação muda o destino e a atribuição, como no resto do produto", () => {
   it("OPENROUTER_BASE_URL aponta a transcrição para o gateway da variável", async () => {
-    // A mesma régua de todo caminho OpenRouter (`openrouter-base-url-em-todo
-    // -caminho.test.ts`): a constante lê a variável na importação, então o
-    // módulo é reavaliado antes de decidir a escada.
     vi.stubEnv("OPENROUTER_BASE_URL", "https://meu-gateway.example.com/v1");
     vi.resetModules();
     const { decidirTranscricao: decidirDeNovo } = await import(

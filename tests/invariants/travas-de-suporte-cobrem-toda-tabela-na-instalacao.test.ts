@@ -1,45 +1,3 @@
-/**
- * AS TRAVAS DO MODO SOMENTE LEITURA DO SUPORTE COBREM TODA TABELA DO ESCOPO JÁ NA
- * PRIMEIRA APLICAÇÃO DO BASELINE — e a instalação nova chega ao MESMO conjunto que
- * a atualização.
- *
- * ## Por que este arquivo mede outro banco
- *
- * O molde padrão da suíte (`$TEST_DB_TEMPLATE`) recebe o baseline DUAS vezes
- * (install + update). A segunda passada faz tudo que a primeira deixou por fazer
- * por causa da ORDEM dentro do arquivo, então um invariante que só lê esse molde
- * não distingue "a instalação nova tem a propriedade" de "a primeira atualização a
- * completa". O `install.sh` aplica UMA vez. Por isso aqui o banco é uma cópia de
- * `$TEST_DB_TEMPLATE_UMA_APLICACAO`, que `scripts/test-db.sh` tira entre o install
- * e o update.
- *
- * E a posição dessa linha no script não é aceita por fé: se o molde fosse tirado
- * DEPOIS do update, todo o resto deste arquivo ficaria verde medindo a atualização.
- * O script grava uma linha em `test_db.aplicacoes_do_baseline` a cada aplicação, no
- * próprio banco, e o primeiro bloco daqui exige 1 no banco medido e 2 no molde padrão.
- *
- * ## O que se guarda
- *
- * 0. O INSTRUMENTO: o banco medido recebeu o baseline UMA vez; o molde padrão, DUAS
- *    (o segundo número prova que o contador está vivo).
- * 1. CATÁLOGO, sem tabela escrita à mão: a regra de seleção de
- *    `public.fn_aplicar_travas_de_suporte()` é perguntada ao `pg_class`, e toda
- *    tabela que ela alcança tem as três políticas restritivas `support_write_*`,
- *    para `authenticated`, no comando certo e com `fn_support_write_allowed` na
- *    expressão. A tabela só do servidor segue sem nenhuma. Os dois lados com
- *    guarda de vacuidade (contagem > 0).
- * 2. CONSISTÊNCIA: o conjunto de `support_write_*` de `public` com UMA aplicação é
- *    igual ao de DUAS.
- * 3. COMPORTAMENTO, na tabela do escopo criada por último. Ela é escolhida pelo
- *    catálogo, nunca por nome: maior `pg_class.oid` entre as tabelas que a regra
- *    alcança, em que `authenticated` pode inserir, alterar e apagar, e que aceitam
- *    uma linha só com `organization_id` (nenhuma outra coluna NOT NULL sem default)
- *    e que tem ao menos um caminho permissivo de insert que não exige papel
- *    (`fn_role_at_least`).
- *    A sessão de suporte em modo somente leitura não insere, não altera e não apaga;
- *    a mesma sessão, o mesmo ator e a mesma tabela em modo completo fazem os três.
- *    A única variável entre os dois lados é o modo.
- */
 import { execFileSync } from "node:child_process";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -98,11 +56,6 @@ const CONJUNTO_DE_TRAVAS = `
     from pg_policy p join pg_class c on c.oid = p.polrelid join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and p.polname like 'support_write\\_%';`;
 
-/**
- * A tabela do escopo criada por último (maior `pg_class.oid`) que aceita uma linha
- * só com `organization_id` e que `authenticated` pode inserir, alterar e apagar.
- * Devolve o nome já citado (`quote_ident`), ou vazio se não houver nenhuma.
- */
 const TABELA_CRIADA_POR_ULTIMO = `
   with alvo as (${REGRA(true)})
   select quote_ident(alvo.relname) from alvo

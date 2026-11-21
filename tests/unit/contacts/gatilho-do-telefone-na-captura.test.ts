@@ -1,34 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * #3283 — A CAPTURA AUTOMÁTICA DE TELEFONE EMITE `contact.phone_added`.
- *
- * O PATCH da ficha emite o gatilho (`app/api/v1/contacts/_handler.ts`) desde a
- * #2812. O OUTRO caminho que faz a MESMA transição — o telefone que a captura
- * automática grava quando a ficha está sem número e a opção da organização está
- * ligada (`gravarTelefoneDeFichaVazia`, #2593) — ficava MUDO: a regra "Quando um
- * contato ganhar um telefone" não rodava por ali, sem run, sem erro e sem nada
- * na tela. Um gatilho que existe em um dos dois caminhos de um mesmo fato é a
- * promessa que o produto quebra sem avisar.
- *
- * Os dois caminhos são medidos AQUI, contra o MESMO dublê de `emit_event`, por
- * três razões que um caso isolado não dá:
- *
- *   1. o PAYLOAD é o do PATCH, sem campo novo: quem escreve a regra lê
- *      `{{phone_number}}` nos dois, e um payload "melhorado" com nome próprio
- *      faria a regra funcionar num caminho e não no outro;
- *   2. a ORDEM (grava, depois anuncia) é a mesma nos dois — emitir antes
- *      entrega à regra um contato ainda sem número, e `checarGuardasDeContato`
- *      mata com `no_phone` sem nova tentativa: o defeito é MUDO;
- *   3. os DESFECHOS que NÃO são ganho de telefone (troca, corrida perdida, erro
- *      de banco, opção desligada) continuam sem emitir nada. Um evento a mais
- *      enche a fila de automação com o que não aconteceu.
- *
- * O dublê do `@/lib/supabase/admin` é o mesmo dos dois caminhos porque o
- * `contact.phone_added` é reservado ao servidor pelo `emit_event` (0670:
- * `auth.uid()` não nulo → 42501) — quem o emite é o client de serviço.
- */
-
 const auditSpy = vi.fn(async (_entrada: unknown) => undefined);
 vi.mock("@/lib/audit", () => ({
   audit: auditSpy,
@@ -76,16 +47,6 @@ beforeEach(() => {
   emitidos = [];
 });
 
-// ---------------------------------------------------------------------------
-// O CAMINHO DA CAPTURA AUTOMÁTICA
-// ---------------------------------------------------------------------------
-
-/**
- * O dublê do `proporDadoDoContato`: a ficha do contato, o interruptor da
- * organização, o roteamento contato→negócio do rastro e as três escritas
- * possíveis (o UPDATE condicional, o INSERT da proposta e a atividade). Ele
- * precisa enxergar qual delas aconteceu — é a prova dos casos que NÃO emitem.
- */
 function dbDaCaptura(
   contato: Linha,
   opcao: {
@@ -275,11 +236,6 @@ describe("captura automática — o gatilho que faltava (#3283)", () => {
 
     const evento = telefoneEmitidos()[0]!;
     const metadata = evento.p_metadata as Linha;
-    // O anti-laço do motor (`lib/automation/engine.ts`) pula evento com
-    // `caused_by_rule` OU `request_id` prefixado `rule:`. A captura é um fato do
-    // mundo, não uma regra falando consigo mesma: marcar isso aqui faria o
-    // conserto nascer morto — o gatilho sairia e a regra seria pulada em
-    // silêncio, que é o defeito que esta entrega existe para encerrar.
     expect(metadata.caused_by_rule).toBeUndefined();
     expect(String(metadata.request_id ?? "").startsWith("rule:")).toBe(false);
   });
@@ -323,19 +279,9 @@ describe("captura automática — o gatilho que faltava (#3283)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// O CAMINHO DO PATCH DA FICHA (o outro lado, no MESMO dublê)
-// ---------------------------------------------------------------------------
-
 /** O contato como ele está no banco ANTES do PATCH. */
 let estadoAtual: Linha;
 
-/**
- * O client de mentira do `patchContactHandler`: um SELECT de pré-condição, um
- * UPDATE com retorno e `rpc` para o `contact.updated`. O `contact.phone_added`
- * sai pelo `createAdminClient()`, mockado no topo — é o mesmo dublê que o
- * caminho da captura usa.
- */
 function clienteDoPatch(): unknown {
   return {
     from: () => ({

@@ -2,21 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ModuloDeTranscricao from "@/lib/messaging/media/transcription";
 
-/**
- * A visão de imagem chama o provedor fora do `runModelCall`, e por isso o
- * "Parar a IA ao chegar no limite" barrava o atendimento e deixava a foto
- * seguir saindo, paga — o gasto passava do teto que a pessoa escolheu. O que
- * estes casos fixam: com o teto armado e estourado, a visão não chama o
- * provedor, devolve o marcador de mídia não lida, abre o aviso na Central e
- * deixa a MESMA linha de recusa que o seam deixa (`orcamento_esgotado`). Sem
- * teto, segue igual. A transcrição pelo modelo da organização (degrau 4 da
- * escada) é LLM cobrado por token e passa pelo MESMO gate; a pelo serviço
- * (degraus 1 a 3), de custo nulo, fica fora por decisão declarada no worker.
- *
- * Mesmo dublê de `midia-grava-custo-em-llm-calls.test.ts`, mais o pool que o
- * gate consulta.
- */
-
 const downloadMock = vi.fn();
 const llmCallsInsertMock = vi.fn();
 const factoryMock = vi.fn(() => "modelo-de-mentira");

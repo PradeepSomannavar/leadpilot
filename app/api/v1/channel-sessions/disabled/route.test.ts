@@ -1,19 +1,3 @@
-/**
- * AÇÃO EM LOTE na Central de Conexões — a conta que a resposta declara (issue #2387).
- *
- * Os cinco enganos que este arquivo cobre, todos medidos contra a rota unitária
- * que já existia (`[id]/disabled`):
- *
- *  1. "uma ação pausa os 3" sem virar 3 requisições — e UM audit por canal,
- *     cada um com o autor e o MESMO requestId (a trilha que a auditoria lê);
- *  2. repetir a ação não regrava nada e NÃO enche o histórico de eventos que não
- *     representam mudança (idempotência: `jaEstavam`, sem RPC e sem audit);
- *  3. canal arquivado (excluído) fica FORA da operação — nem erro, nem RPC, nem
- *     audit: exclusão não vira pausa;
- *  4. falha parcial declara OS IDS QUE FALHARAM na ordem pedida, nunca sucesso
- *     falso;
- *  5. sem papel admin não há leitura sequer (403 antes do service role).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

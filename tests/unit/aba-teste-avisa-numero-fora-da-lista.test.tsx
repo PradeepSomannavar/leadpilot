@@ -1,21 +1,3 @@
-/**
- * A ABA TESTE AVISA QUANDO O NÚMERO QUE VAI TESTAR ESTÁ FORA DA LISTA (#3976).
- *
- * O teste da aba é dry-run: ele NÃO passa pelo canal. Então ele respondia
- * normalmente para um número que o WhatsApp real descartaria — e a pessoa
- * concluía "aqui funciona", mandava a mensagem do celular e continuava sem
- * resposta. É o mesmo defeito da issue, um passo adiante: a tela mostrava
- * sucesso onde o produto ia calar.
- *
- * Aqui o número é CONHECIDO (é o campo "Telefone" que a pessoa preenche), então
- * é a única superfície do editor que pode dizer "este número não está na lista"
- * sem inventar quem tentou falar com o canal. A lista de autorizados vem da
- * rota que exige administrador; abaixo disso a tela nem a pede.
- *
- * Os dois textos são diferentes de propósito — lista vazia manda cadastrar
- * alguém, número fora da lista manda cadastrar AQUELE número — e o conselho só
- * faz sentido junto do motivo.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";

@@ -31,9 +31,6 @@ vi.mock("@/lib/legal/operador", () => ({
 import PrivacyPage from "./page";
 
 describe("/legal/privacy — seção dos dados do Google", () => {
-  // O Google recusou a verificação do app porque a política padrão explicava a
-  // LGPD e não dizia nada sobre os dados da conta Google. Cada trecho abaixo é
-  // uma exigência da política de dados de usuário dos serviços de API do Google.
   it("declara o que é lido, para quê, que não se vende nem treina modelo, e como desfazer", async () => {
     const { container } = render(await PrivacyPage());
     const texto = container.textContent ?? "";

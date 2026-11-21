@@ -1,18 +1,3 @@
-/**
- * A TELA DE `/app` PEDE O USUÁRIO AO GOTRUE UMA VEZ SÓ.
- *
- * `loadAuthUser` chama `getUser()`, e `isMfaEnrolled` chamava `listFactors()` —
- * que, no auth-js 2.117, chama `getUser()` pela rede DE NOVO e só filtra
- * `user.factors`. Duas idas ao servidor de autenticação por tela, com a mesma
- * resposta. Agora as duas leem `sessaoDaRequisicao` (lib/auth/server.ts),
- * memoizada por requisição pelo `cache` do React.
- *
- * O `cache` do React só memoiza dentro do render do servidor (fora dele, o
- * dispatcher é nulo e a função roda direto), então o que este arquivo prova é a
- * parte que é NOSSA: os fatores saem do `getUser`, e o `listFactors` não é
- * chamado. A regra de "falha fechada" continua em
- * `tests/unit/mfa-leitura-falha-fechado.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createClient } from "@/lib/supabase/server";

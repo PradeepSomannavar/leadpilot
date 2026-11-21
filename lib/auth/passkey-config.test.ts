@@ -1,11 +1,3 @@
-/**
- * PASSKEY — a fatia 1 da #1164 medida em português de teste.
- *
- * O provider passkey só é registrado quando a instalação ligou e configurou o
- * RP (senão é um provider que só sabe falhar). Um fator webauthn verificado
- * conta como "MFA cadastrado" tanto quanto um TOTP. E o transporte binário
- * (server action ↔ navegador) preserva o JSON do browser em round-trip.
- */
 import { describe, expect, it } from "vitest";
 
 import {

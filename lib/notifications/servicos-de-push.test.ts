@@ -1,9 +1,3 @@
-/**
- * A inscrição aceita só serviços de push conhecidos (`servicos-de-push.ts`):
- * https, host do serviço do navegador, sem porta nem credencial na URL.
- *
- * Roda com: npx vitest run lib/notifications/servicos-de-push.test.ts
- */
 import { describe, expect, it } from "vitest";
 
 import { ehServicoDePushConhecido } from "./servicos-de-push";

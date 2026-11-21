@@ -5,31 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { costCents, precoDoModelo } from "@/lib/agent-engine/edge/llm/pricing";
 
-/**
- * TODO MODELO QUE A TELA OFERECE TEM PREÇO NO MOTOR.
- *
- * O defeito medido: o catálogo (`ai_models`) oferecia seis modelos Gemini e o
- * `pricing.ts` não conhecia nenhum. `costCents` devolvia NULL em todo turno de
- * organização em Google, e `fn_gasto_de_ia_do_mes` soma `coalesce(cost_cents, 0)`
- * — o gasto aparecia zerado e o teto mensal nunca disparava.
- *
- * O vizinho `preco-openai-codigo-e-tabela-concordam` amarra o NÚMERO dos ids
- * `gpt-*`; este amarra a PRESENÇA de todo modelo de chat curado dos três
- * provedores nativos, e o número dos Gemini. Lê o `baseline.sql`, que é o
- * catálogo que o self-hoster recebe.
- */
-
 const PROVEDORES = ["anthropic", "openai", "google"] as const;
 
-/**
- * Exceções conhecidas — esta lista só encolhe.
- *
- * `gpt-5` e `gpt-5-mini` vêm do seed 0023 com 500/4000 e 150/600, preço que não
- * bate com a tabela oficial da OpenAI ($1,25/$10 e $0,25/$2). Dar-lhes linha no
- * motor exige decidir o preço e corrigir `ai_models` e `ai_pricing` por
- * migration, e o vizinho de paridade gpt exige a linha literal nas duas fontes.
- * Fica de fora desta mudança; até lá esses dois seguem com custo NULL.
- */
 const SEM_PRECO_NO_MOTOR_CONHECIDOS = new Set(["gpt-5", "gpt-5-mini"]);
 
 const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
@@ -95,10 +72,6 @@ describe("o catálogo e a tabela de preço do motor", () => {
       expect.soft(t, `${id} sem linha em ai_pricing`).toBeDefined();
       if (!t) continue;
       const vazio = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
-      // 3.6/3.7/3.8 Flash: a tabela só cabe um preço (PK em `model`) e guarda a
-      // tarifa de 2027. O motor só a aplica a partir de 2027-01-01T00:00:00Z;
-      // comparar com `new Date()` ficaria vermelho até lá e verde depois, sem mudança.
-      // O 4 Argon (0703) segue o mesmo desenho com a tarifa de 2026-12-01T00:00:00Z.
       const em =
         id === "gemini-3.6-flash" || id === "gemini-3.7-flash" || id === "gemini-3.8-flash"
           ? new Date("2027-01-01T00:00:00.000Z")

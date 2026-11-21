@@ -1,33 +1,3 @@
-/**
- * O FILTRO DE PALAVRA-CHAVE **NO TURNO DE VERDADE** — o teste que o CR do
- * mantenedor no #2696 cobra explicitamente ("hoje o portão pode ser removido
- * inteiro com a suíte verde").
- *
- * Os testes puros (`filtro-de-palavra-chave-do-gatilho.test.ts`) provam a
- * decisão; nenhum deles prova a LIGAÇÃO. Este arquivo roda `runAgentTurn` — o
- * caminho de produção, com `getLeadContext` real, contexto real composto por
- * `corpoDaMensagem` e o portão no lugar em que ele mora — e mede o desfecho de
- * cada turno:
- *
- *  - FORA do filtro: o turno ENCERRA sem chegar ao modelo (resolve, e o log do
- *    portão aparece). Remover o portão faz este caso virar `/LLM config/` —
- *    VERMELHO, que é a cerca que faltava.
- *  - DENTRO do filtro: o turno segue até a primeira chamada de modelo, que
- *    para por falta de config de LLM na org (`/LLM config/`). É o mesmo ponto
- *    de parada de `turno-le-em-paralelo.test.ts`, e é o que prova que o turno
- *    NÃO foi calado.
- *
- * Os três pontos do CR, um por bloco:
- *
- *  1. ORDEM (ponto 1): pedido de atendente e opt-out ambíguo SEM a palavra do
- *     filtro continuam sendo tratados — passagem para humano, item na Central
- *     (é o que `performHumanHandoff` faz) e aviso ao lead. O portão roda
- *     DEPOIS deles; movê-lo de volta para cima deixa estes casos VERMELHOS.
- *  2. MÍDIA (ponto 2): áudio sem transcrição chega como `[audio]`, nunca como
- *     `null` — a falha aberta tem de rodar com essa régua.
- *  3. RAJADA (ponto 3): o drain coalesce a 2ª mensagem no job da 1ª, então
- *     "oi" + "quero um orçamento" tem de entrar pelo conjunto.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -42,10 +12,6 @@ const mocks = vi.hoisted(() => ({
   cancel: vi.fn(),
 }));
 
-// Só os EFEITOS do handoff são dublados (CRM da Central, aviso pelo canal,
-// crons). As detecções em si (`detectHumanHandoffRequest`,
-// `detectAmbiguousOptOut`) seguem as REAIS: o que se prova aqui é a ordem, e
-// uma detecção dublada provaria nada.
 vi.mock("@/lib/agent-engine/agent/human-handoff", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   isLeadInHandoff: mocks.emHandoff,
@@ -84,24 +50,11 @@ interface Linha {
   media_mime: string | null;
   media_derived_text: string | null;
   sent_at: Date;
-  /**
-   * #3142 — a autoria da linha, que o envio e a ingestão gravam no banco.
-   * `texto()` NÃO carimba nada por padrão: uma outbound sem carimbo é fala de
-   * GENTE (o operador cumprimentou), não resposta de agente — é o que mantém os
-   * casos do #2696 acima medindo a ENTRADA da conversa.
-   */
   sent_via?: string | null;
   ai_actor_id?: string | null;
   status?: string;
 }
 
-/**
- * Mensagem de texto como a linha do banco a devolve.
- *
- * `autor` carimba quem falou, no vocabulário do banco: `"ai"` + o id do agente
- * em `metadata.ai_actor_id` (é o que o handler do app grava para todo envio de
- * agente — `app/api/v1/messages/_handler.ts`), ou `"user"` para o operador.
- */
 function texto(
   direction: Linha["direction"],
   body: string,
@@ -154,18 +107,6 @@ const LINHA_DO_CONTATO = {
   is_anonymized: false,
 };
 
-/**
- * Pool fingido com o formato de CADA consulta que a abertura faz:
- *
- *  - contato e histórico seguem o SQL real (a abertura é a REAL, então o
- *    contexto — e o corpo composto — vêm de `getLeadContext`);
- *  - a linha fixada no job (`and id = $3`) é a que o turno responde;
- *  - **#3142** — a consulta da âncora (`agente-ja-respondeu.ts`) é respondida
- *    pela MESMA régua do SQL real, calculada sobre `historico`: outbound com
- *    `sent_via='ai'`, `metadata->>'ai_actor_id'` igual ao agente do turno,
- *    `status <> 'failed'` e dentro do atendimento corrente. Assim é o fixture
- *    da conversa que engaja (ou não) o agente, e não um booleano injetado.
- */
 function poolCom(
   historico: Linha[],
   fixada: Linha | null,
@@ -199,9 +140,6 @@ function poolCom(
         // O produtor pede DESC e inverte — devolve DESC, como o banco.
         return { rows: [...historico].reverse() };
       }
-      // A camada plataforma do playbook é obrigatória para o turno abrir
-      // (`loadPlaybook` recusa sem ela) — sem esta linha todo turno morre na
-      // abertura e nenhum dos desfechos abaixo seria medido.
       if (sql.includes("playbook_pointers")) {
         return { rows: [{ layer: "platform", version_id: "v1", content: "plataforma" }] };
       }
@@ -215,19 +153,6 @@ function logFalso() {
   return { info, warn: vi.fn(), error: vi.fn(), debug: vi.fn(), infoChamado: info };
 }
 
-/**
- * O turno REAL, na resolução que o roteador produziria.
- *
- * `modo`:
- *  - `"sem-roteador"` — a instalação padrão (um agente só): `no_router`, sem
- *    roteador nenhum. É onde o sticky NUNCA é gravado (ponto 1a do CR).
- *  - `"com-roteador"` — roteador ativo que TROCA de assunto: outcome
- *    `reclassified`, como o `reclassified agent-vendas true` que o mantenedor
- *    mediu (ponto 1b + ponto 2).
- *
- * O agente que responde é o MESMO nos dois modos (`agente-1`); o que muda é o
- * roteador. É assim que se prova que a âncora não depende dele.
- */
 async function turno(
   pool: never,
   filtro: RegExp | null,
@@ -430,10 +355,6 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
   const COMPRA_AZUL = texto("inbound", "camiseta azul, tamanho M", 3);
 
   it("SEM roteador — o MESMO agente já respondeu neste atendimento: o filtro não cala", async () => {
-    // O exemplo do #2696: o agente respondeu "quero um orçamento", perguntou o
-    // produto, e o cliente respondeu "camiseta azul, tamanho M" — sem nenhuma
-    // palavra do filtro. Na instalação padrão (sem roteador) o sticky NUNCA é
-    // gravado (ponto 1a do CR): a âncora é a outbound do próprio agente.
     const log = logFalso();
     const pool = poolCom(
       [
@@ -454,9 +375,6 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
   });
 
   it("COM roteador (reclassified) — a MESMA âncora vale: não cala", async () => {
-    // Ponto 1b: com roteador, o sticky é gravado no INÍCIO do turno (antes do
-    // portão) e engajava a conversa por uma mensagem que o filtro calou. A
-    // âncora nova é a resposta, então o modo do roteador não muda o desfecho.
     const log = logFalso();
     const pool = poolCom(
       [
@@ -482,9 +400,6 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
   });
 
   it("CONTROLE DA ENTRADA, COM roteador — uma mensagem calada não engaja por si", async () => {
-    // O que o sticky fazia: a primeira mensagem (sem a palavra) era calada e
-    // mesmo assim marcava a conversa como engajada — a SEGUNDA entrava sem
-    // filtro. Aqui não há resposta nenhuma do agente, então o filtro vale.
     const log = logFalso();
     const pool = poolCom(
       [texto("inbound", "oi", 1), COMPRA_AZUL],
@@ -495,9 +410,6 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
   });
 
   it("PONTO 2 — fala de OUTRO agente não engaja o agente que vai responder", async () => {
-    // O caso medido pelo mantenedor: sticky = suporte, o roteador troca para
-    // vendas (`reclassified agent-vendas true`) e o agente de vendas entrava
-    // pulando o PRÓPRIO filtro. O engajamento é do agente, não da conversa.
     const log = logFalso();
     const pool = poolCom(
       [
@@ -543,9 +455,6 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
   });
 
   it("CONTROLE — resposta do agente no atendimento ANTERIOR não engaja este", async () => {
-    // "Neste atendimento" é a fronteira de `conversations.service_started_at` —
-    // a MESMA que o histórico do turno usa. Um atendimento novo é uma ENTRADA
-    // nova, como a tela promete.
     const log = logFalso();
     const pool = poolCom(
       [
@@ -604,10 +513,6 @@ describe("#3142 — o filtro decide a ENTRADA, não cada mensagem", () => {
   });
 });
 
-/**
- * A ORDEM também se vigia no texto — comportamento verde por acidente (ex.: o
- * portão virar no-op) não prova posição, e o defeito do CR é de posição.
- */
 describe("fiação — o portão vem DEPOIS das duas detecções", () => {
   const FONTE = readFileSync(
     join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
@@ -639,12 +544,6 @@ describe("fiação — o portão vem DEPOIS das duas detecções", () => {
     );
   });
 
-  /**
-   * #3142 — o portão olha a ÂNCORA (outbound DESTE agente neste atendimento)
-   * para o agente que VAI responder. Se esta leitura sumir, o defeito do #2696
-   * volta (conversa em curso calada por um miss) e nenhum teste de decisão pura
-   * denuncia: é a ligação que se vigia.
-   */
   it("o portão lê a âncora do agente que vai responder, ANTES de julgar a mensagem", () => {
     const i = FONTE.indexOf("async function executarTurnoDoAgente(");
     const t = FONTE.slice(i);
@@ -659,11 +558,6 @@ describe("fiação — o portão vem DEPOIS das duas detecções", () => {
     expect(leitura).toBeLessThan(t.indexOf("turnoDisparaNasMensagens("));
   });
 
-  /**
-   * O CR do #3240 recusou o sticky do roteador como âncora. Vigia-se o desenho:
-   * a resolução não expõe (nem pode expor) sinal de engajamento — ela roda
-   * antes de o agente ser escolhido.
-   */
   it("o sticky do roteador NÃO é mais a âncora", () => {
     const i = FONTE.indexOf("async function executarTurnoDoAgente(");
     const t = FONTE.slice(i);

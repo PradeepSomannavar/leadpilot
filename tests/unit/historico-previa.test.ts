@@ -13,12 +13,6 @@ vi.mock("@/lib/channels/historico/fichas-do-crm", async (orig) => ({
 
 import { calcularPrevia, TETO_DE_CHAMADAS_DA_PREVIA } from "@/lib/channels/historico/previa";
 
-/**
- * A PRÉVIA da importação do histórico (#999): quantas conversas, mensagens,
- * áudios e imagens a janela traz, com teto de custo de chamadas ao canal.
- * Quando o teto acaba antes do fim, a prévia diz `parcial: true` e a tela lê
- * "pelo menos".
- */
 const AGORA = Date.UTC(2026, 9, 20, 12, 0, 0);
 const DIA = 86_400;
 const desde90 = Math.floor(AGORA / 1000) - 90 * DIA;

@@ -1,16 +1,3 @@
-/**
- * Wave 4 — a próxima ação do agente aparece e pode ser decidida (cenários 13 e 14).
- *
- * O defeito que esta wave mata: `next_action` era calculada, gravada e NUNCA
- * exibida a ninguém. A prova, portanto, tem que ser NA TELA — ver o texto que o
- * agente escreveu e decidir sobre ele.
- *
- * 13. card com proposta mostra a linha do agente com os botões; Aprovar gera
- *     atividade; Descartar TAMBÉM gera atividade (a recusa é sinal);
- * 14. card sem proposta mostra o estado NORMAL — nunca slot vazio, nunca "—".
- *
- * Run: E2E_PORT=3020 npx tsx tests/sonda-proxima-acao.ts
- */
 import * as fs from "node:fs";
 
 import { chromium, type Page } from "@playwright/test";
@@ -21,10 +8,6 @@ import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
 
 const OUT = "evidence";
 const sufixo = carimbar([
-  // A PRÓPRIA SONDA entra na lista: instrumento não commitado produz veredito
-  // irreprodutível do mesmo jeito que produto não commitado. Declarar só as
-  // dependências do produto deixa o carimbo dizer "limpas" enquanto a régua
-  // muda debaixo do resultado.
   "tests/sonda-proxima-acao.ts",
   "lib/leads/next-action.ts",
   "components/kanban/NextActionSlot.tsx",
@@ -89,16 +72,6 @@ async function main(): Promise<void> {
   console.info(`  proposta do agente: "${proposta.next_action}"`);
   console.info(`controle SEM proposta: "${controle?.title ?? "(nenhum)"}"`);
 
-  /**
-   * Escreve a proposta como o AGENTE escreve: incrementando a identidade.
-   *
-   * Um UPDATE que só troca o texto não é o caminho de produção — `next_action_seq`
-   * é o que distingue "a mesma proposta" de "a mesma frase", e a sonda que
-   * esquecesse o incremento estaria testando um estado que o sistema nunca
-   * produz. O incremento real vive em `applyLeadStateUpdate`; aqui ele é
-   * reproduzido, e o invariante `next-action-identity` prova que o de lá faz o
-   * mesmo contra Postgres de verdade.
-   */
   async function reescreveProposta(texto: string): Promise<void> {
     const { data: atual } = await admin
       .from("lead_state")
@@ -176,9 +149,6 @@ async function main(): Promise<void> {
   const aindaPede = await card.getByRole("button", { name: /^Aprovar:/ }).count();
   console.info(`13d. a proposta sai de cena depois de decidida: ${aindaPede === 0}`);
 
-  // IGNORAR também gera atividade — a recusa é sinal. Sem esta perna, "os dois
-  // geram atividade" ficaria pela metade e ninguém notaria: o caminho feliz
-  // sozinho passa igual.
   await reescreveProposta(proposta.next_action);
   await page.reload({ waitUntil: "networkidle" });
   await card.getByRole("button", { name: /^Ignorar:/ }).click();
@@ -200,10 +170,6 @@ async function main(): Promise<void> {
   await reescreveProposta(proposta.next_action);
   await page.reload({ waitUntil: "networkidle" });
   await card.getByRole("button", { name: /^Aprovar:/ }).waitFor({ timeout: 10_000 });
-  // ... e AGORA o agente muda de ideia, com a tela já renderizada.
-  // O TEXTO É O MESMO de propósito: é o caso que derrubou a trava por texto.
-  // Se a trava ainda comparasse o texto, isto passaria — e o humano teria
-  // autorizado uma proposta para o sistema executar outra.
   await reescreveProposta(proposta.next_action);
   const antesDaTrava = (
     await admin

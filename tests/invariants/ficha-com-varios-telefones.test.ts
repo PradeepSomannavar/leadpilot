@@ -3,22 +3,6 @@ import pg from "pg";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-/**
- * A FICHA GUARDA VÁRIOS TELEFONES (Spec 31, parte B1 — migration 9043).
- *
- * O defeito medido: a mesma empresa fala por dois números. Juntar as duas fichas
- * deixava o número da absorvida só na lápide, e a próxima mensagem dele abria
- * uma TERCEIRA ficha — a duplicata que a junção tinha acabado de desfazer.
- *
- * Roda contra o Postgres do `scripts/test-db.sh`, com o `baseline.sql` aplicado:
- * o mesmo arquivo que o kit self-host instala. Se a mudança não chegou ao
- * apêndice, a tabela nem existe aqui.
- *
- * Cada caso usa números próprios: "um número, uma ficha" vale para a
- * organização inteira, e reaproveitar um número entre casos mediria a regra
- * pelo motivo errado.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

@@ -2,54 +2,6 @@ import { readFileSync, readdirSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * O **TIPO** da coluna no banco e o tipo declarado no TypeScript falam o mesmo idioma.
- *
- * Irmão de `vocabulario-banco-x-typescript.test.ts` (que compara o vocabulário do
- * `CHECK`), este invariante cobre a OUTRA metade do contrato — a que o irmão
- * declara como lacuna própria: "esta classe — **tipo** de coluna contra tipo
- * declarado — não é coberta por nada" (issue #533, achado da triagem do #513).
- *
- * O defeito que nasceu disso, citado na issue:
- *
- * ```
- * supabase/baseline.sql:1203    "models_available" "text"[],   ← banco
- * hooks/ai/useCredentials.ts    models_available: number       ← TypeScript
- * CredentialCard.tsx            <dd>{credential.models_available ?? "—"}</dd>
- * ```
- *
- * O `tsc` não podia pegar, e o motivo é estrutural: o valor atravessa
- * `as unknown as CredentialRow[]` (`app/app/ai/credentials/page.tsx:47`), que
- * desliga a checagem na hora exata em que o dado entra. Passa no `typecheck`,
- * passa no `lint`, passa no unitário — e a tela imprime `claude-a,claude-b`
- * onde deveria imprimir `2`. É o mesmo perfil de falha silenciosa que o irmão
- * descreve para o CHECK, uma camada acima: ali o banco rejeita com `23514`, aqui
- * o banco aceita e o ERRO SÓ EXISTE NA TELA.
- *
- * Duas réguas, e cada uma mede um lado:
- *
- *  1. **tipo** — para cada campo declarado na interface de cada cobertura, o
- *     tipo lido do `supabase/baseline.sql` (coluna, nulidade incluída) tem de
- *     corresponder ao tipo declarado no TypeScript.
- *  2. **cast** — nenhum arquivo de produção pode materializar um tipo de
- *     `COBERTURAS` atrás de `as unknown as`: é o que transforma o compilador em
- *     testemunha ocular. `as CredentialRow[]` continua sendo asserção, mas é
- *     VERIFICÁVEL — o `tsc` recusa se os dois lados não forem comparáveis.
- *
- * As duas réguas falham por motivos diferentes e as duas são necessárias: sem a
- * régua 1, um cast honesto protege uma interface que já mente sobre o banco;
- * sem a régua 2, uma interface correta é atribuída a qualquer coisa.
- *
- * ⚠️ **Nada aqui é transcrito.** O tipo do banco sai do `baseline.sql` versionado
- * e o tipo do TypeScript sai do arquivo da interface — mesma regra dos `PARES` do
- * irmão: uma lista manual de tipos seria a TERCEIRA fonte de mentira, e seria
- * ela própria o defeito que este invariante existe para pegar.
- *
- * ⚠️ **Toda falha de extração ESTOURA.** Se o regex parar de casar, o extrator
- * lança em vez de devolver tipo vazio: comparação por vacuidade diria "banco e
- * TypeScript concordam" quando o que aconteceu foi o instrumento parar de ler.
- */
-
 /** Onde ficam os tipos de linha consumidos pela UI. Escaneados, não transcritos. */
 const RAIZES_DE_TIPO = ["lib", "hooks", "components", "app", "workers"];
 
@@ -73,10 +25,6 @@ const COBERTURAS: Array<{
     // esta view.
   },
 ];
-
-// ---------------------------------------------------------------------------
-// Banco: supabase/baseline.sql → tipo da coluna
-// ---------------------------------------------------------------------------
 
 let baselineEmMemoria: string | null = null;
 
@@ -111,13 +59,6 @@ function blocoDeTabela(tabela: string): string | null {
   return baseline().slice(inicio, fim);
 }
 
-/**
- * De onde a view lê: `create or replace view X as select a, b from Y` → `Y`.
- *
- * Só aceita seleção POR COLUNA de coluna simples. Expressão no select
- * (`count(*)`, `a || b`) não tem tipo que se copie de um lado para o outro, e
- * escolher um lado seria inventar — então isto lança.
- */
 function fonteDaView(view: string): { tabela: string; colunas: string[] } {
   const re = new RegExp(
     'CREATE OR REPLACE VIEW\\s+(?:"public"\\."(\\w+)"|public\\.(\\w+))' +
@@ -248,10 +189,6 @@ function tipoTsDoBanco(tipoSql: string): string {
   return array ? `${ts}[]` : ts;
 }
 
-// ---------------------------------------------------------------------------
-// TypeScript: interface → tipo declarado no campo
-// ---------------------------------------------------------------------------
-
 function semComentarios(fonte: string): string {
   return fonte.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
 }
@@ -342,13 +279,6 @@ function iniciaisDe(nomeConst: string): string | null {
   return null;
 }
 
-/**
- * O texto do initializer de uma constante, com os `...SPREAD` expandidos.
- *
- * `[...PROVEDORES, ...PROVEDORES_DE_DECISAO] as const` não contém nenhum literal
- * — eles estão nas constantes espalhadas. Expandir é LER a fonte; recusar seria
- * devolver lista vazia e comparar por vacuidade.
- */
 function textoExpandido(nomeConst: string, vista: Set<string> = new Set()): string {
   if (vista.has(nomeConst)) return "";
   vista.add(nomeConst);
@@ -416,23 +346,6 @@ function alargaMembro(id: string, membro: string, rhs: string): string {
   );
 }
 
-/**
- * Alarga um IDENTIFICADOR ao primitivo que ele representa.
- *
- * `ProvedorComChave = (typeof PROVEDORES_COM_CHAVE)[number]["id"]` é string
- * (toda união de literais de string é string), mas saber disso exige seguir a
- * cadeia até os literais. O que este extrator SABE fazer:
- *
- *  - união de literais de string (`"a" | "b"`) → `string`;
- *  - `(typeof C)[number]["campo"]` → lê os literais de `campo` nas constantes
- *    citadas (com expansão de spread) e, se todos forem string, → `string`;
- *  - `typeof C`, com `C` constante de literal de string → `string`;
- *  - união dos anteriores, quando todos alargam ao mesmo primitivo;
- *  - primitivo direto (`string`, `number`, …) → ele mesmo.
- *
- * Qualquer outra forma LANÇA. Devolver `string` por palpite transformaria o
- * invariante na terceira lista manuscrita que ele existe para proibir.
- */
 function alargaIdentificador(id: string): string {
   if (/^(string|number|boolean)$/.test(id)) return id;
   for (const raiz of RAIZES_DE_TIPO) {
@@ -471,9 +384,6 @@ function tipoTs(declarado: string): { ts: string; nulo: boolean } {
   if (semNulo.length === 0) {
     throw new Error(`extrator de tipo: \`${bruto}\` não tem tipo nenhum além de null.`);
   }
-  // Mesma regra de `alargaIdentificador`: uma união alarga quando TODO membro
-  // alarga ao MESMO primitivo (`ProvedorComChave | ServiceProvider` → string).
-  // Membro que o extrator não sabe ler LANÇA; primitivos diferentes LANÇAM.
   const tipos = new Set(semNulo.map(alargaMembroDoCampo));
   if (tipos.size > 1) {
     throw new Error(
@@ -496,10 +406,6 @@ function alargaMembroDoCampo(membro: string): string {
   return array ? `${base}[]` : base;
 }
 
-// ---------------------------------------------------------------------------
-// Régua 2: o cast que desliga a checagem
-// ---------------------------------------------------------------------------
-
 /** Arquivos de produção que materializam `simbolo` atrás de `as unknown as`. */
 function sitesComCastDesconhecido(simbolo: string): string[] {
   const achados: string[] = [];
@@ -517,8 +423,6 @@ function sitesComCastDesconhecido(simbolo: string): string[] {
   }
   return achados.sort();
 }
-
-// ---------------------------------------------------------------------------
 
 describe("extrator de tipo: união no campo", () => {
   it("alarga quando todo membro alarga ao mesmo primitivo", () => {

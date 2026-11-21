@@ -1,14 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * `fn_nascer_lead_da_conversa` (migration 0400) — o negócio que nasce de uma
- * mensagem nasce na moeda da ORGANIZAÇÃO, não no default da coluna.
- *
- * Medido numa organização em guarani: 229 de 229 negócios em BRL. O valor do
- * pedido, gravado depois pelo assistente, sairia para a plataforma de anúncio
- * como ₲125.000 lidos em real.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

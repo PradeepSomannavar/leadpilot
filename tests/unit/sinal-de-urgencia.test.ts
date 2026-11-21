@@ -2,12 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { detectUrgencySignal } from "@/lib/agent-engine/guardrails/sinal-de-urgencia";
 
-/**
- * Detector de urgência/segurança — usado só para priorizar o alerta na Central
- * quando o turno é adiado por cap de envio (warm-up/diário), nunca para vetar ou
- * alterar a resposta do modelo. Ver `inbound-turn.ts`, bloco `pacingCapVeto`.
- */
-
 const URGENT: readonly string[] = [
   "This is urgent, I need help",
   "There is a life-threatening emergency",

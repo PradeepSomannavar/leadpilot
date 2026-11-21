@@ -1,12 +1,3 @@
-/**
- * A PRECEDÊNCIA DO IDIOMA DO E-MAIL (#4302) — destinatário → organização →
- * instalação → pt-BR.
- *
- * Por que isto é teste e não comentário: a ordem é a REGRA do produto. Um molde
- * que consulte as fontes por conta própria acerta hoje e diverge no mês que
- * vem; e foi assim que o e-mail ficou em português com a tela em espanhol.
- * Aqui a regra é uma função só, e cada elo tem um caso que o derruba.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { idiomaDaInstalacao, idiomaDoEmail } from "./idioma-do-email";

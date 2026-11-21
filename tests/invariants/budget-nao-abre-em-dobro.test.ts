@@ -1,28 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * OS AVISOS DE ORÇAMENTO DE IA NÃO ABREM EM DOBRO.
- *
- * `budget_exceeded` e `budget_warning` deduplicam por (organização, kind) com
- * PERGUNTA e ESCRITA separadas — a CTE `avisa` de `SQL_ORCAMENTO` e o insert do
- * `budget_exceeded` (`lib/agent-engine/edge/llm/run-model-call.ts`), e o
- * `abrirItemDeOrcamento` (`workers/ai-response-worker.ts`, que declara a corrida
- * no próprio comentário: "dois drains simultâneos podem abrir dois itens iguais
- * lá e aqui"). O worker roda jobs em PARALELO, então dois turnos avaliam o
- * orçamento no mesmo instante; a migration 0540 entrega o índice que a issue
- * #880 propôs para este grão.
- *
- * Este arquivo mede contra Postgres porque SQL não se prova com dublê:
- *
- *   1. dois avisos do MESMO kind ⇒ uma linha aberta, e o segundo leva `23505`;
- *   2. a chave é o PAR (organização, kind): `budget_exceeded` e
- *      `budget_warning` convivem abertos — um relata que a IA parou, o outro
- *      que o gasto passou do aviso e ela segue;
- *   3. a trava é POR ORGANIZAÇÃO; e
- *   4. resolvido o aviso, o próximo abre outro — dedupe não é "nunca mais".
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

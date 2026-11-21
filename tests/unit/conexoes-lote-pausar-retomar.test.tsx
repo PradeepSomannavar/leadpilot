@@ -1,24 +1,3 @@
-/**
- * Central de Conexões — a ação em lote "Pausar todas / Retomar todas" (#2387).
- *
- * O que este arquivo cobre, e por que não bastaria testar a rota:
- *
- *  1. UM clique leva a lista INTEIRA num pedido só (3 canais → 1 `patch`, não
- *     3) e o toast divulga a conta que a API devolveu — `alterados` e
- *     `jaEstavam` juntos, no mesmo texto (critério 1 da issue);
- *  2. a lista está sempre ATRASADA em relação ao banco: o servidor pode já ter
- *     pausado os canais enquanto a tela ainda os mostra ligados. Aí o toast
- *     diz "Nada mudou", nunca "Feito: 3 pausados" (critério 3);
- *  3. falha parcial vira UM toast de erro com OS IDS, e a asserção de que
- *     `toast.success` NÃO foi chamado é o que provaria o contrário (critério 5
- *     — "a tela não afirma sucesso total");
- *  4. cada botão só existe quando tem alvo: "Retomar todas" sem ninguém
- *     pausado promete uma conta que não fecha;
- *  5. um invalidate() só para a ação inteira, não um por canal (critério 8).
- *
- * A frase em si é testada à parte, em `frasesDoLoteDePausa`, porque é uma
- * função pura: dali saem os critérios 1, 2 e 3 por contagem de casos.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -98,11 +77,6 @@ const lote = (sobre: Partial<Resultado> = {}): { data: Resultado } => ({
 });
 
 let qc: QueryClient;
-/**
- * Espião do invalidate — declarado estruturalmente de propósito: `vi.spyOn` sem
- * os tipos do alvo vem como `MockInstance` genérico e o `([op])` do filtro
- * cai em `implicitly any` no typecheck (medido: TS7031 na linha 112).
- */
 let invalidacoes: { mock: { calls: unknown[][] } };
 
 function wrap(ui: React.ReactNode) {
@@ -124,9 +98,6 @@ beforeEach(() => {
   deleteMock.mockReset();
   toastSuccess.mockReset();
   toastError.mockReset();
-  // `wahaConfigured={false}` de propósito: com o serviço no ar a tela faz
-  // health check ao montar, que também chama invalidate() e poluiria a contagem
-  // do critério 8. Pausar não depende do serviço — é gravar `metadata.disabled`.
   getMock.mockResolvedValue({ data: {} });
   listagem.data = [canal(A), canal(B), canal(C)];
   listagem.isLoading = false;
@@ -248,10 +219,6 @@ describe("Pausar todas / Retomar todas", () => {
   });
 });
 
-/**
- * A frase é função pura e é ela que os critérios 1, 2 e 3 cobrem — o teste de
- * cima só provaria que o clique chega ao endpoint.
- */
 describe("frasesDoLoteDePausa", () => {
   it("junta o que mudou, o que já estava e o que ficou de fora — sem virar erro", () => {
     expect(

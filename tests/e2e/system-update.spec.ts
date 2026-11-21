@@ -1,37 +1,3 @@
-/**
- * Atualização self-service pela UI (doutrina de QA visual, DoD 12) — prova
- * pela TELA, como o dono da instalação faria. O agente do host (`agent.sh`,
- * task 8) é simulado por requisições `POST /api/v1/system/agent` assinadas
- * com o mesmo segredo que ele usaria de verdade: o que se prova aqui é a
- * experiência na tela (rodapé → aviso → clique → progresso → desfecho), não
- * o bash em si — esse é provado na VPS (ver o brief da task).
- *
- * ═══ QUEM É O DONO AQUI, E POR QUE NÃO É O `e2e-admin` ═══
- *
- * O dono do servidor desta spec é `e2e-dono@deskcomm.test`, um usuário
- * DEDICADO. Antes ele era o `e2e-admin`, que 10 outras specs usam como *admin
- * de tenant* — e como nenhum seed revogava a promoção e as duas partes do job
- * `e2e` compartilham banco sem reset, a parte 2 inteira herdava um admin com
- * escape de plataforma. O escape abre justamente a tela que ESTA spec mede
- * (`app/app/settings/atualizacao/page.tsx:16` faz `notFound()` sem a flag) e o
- * `/admin/*` inteiro; a medição do que muda e do que NÃO muda está em
- * `tests/e2e/utils/precondicao.ts`.
- *
- * Trocar de usuário remove a CAUSA. Limpar depois não serviria: `afterAll` não
- * roda quando a spec estoura.
- *
- * Pré-requisitos:
- * - `.e2e-creds.json` (o spec roda `seed-e2e-credentials.ts` sozinho se
- *   ausente/incompleto, como `rbac-roles.spec.ts`) + `seed-e2e-system-update.ts`
- *   (promove o usuário `dono` do seed a dono do servidor via `platform_admins`
- *   — é uma superfície diferente do role de organização —, REVOGA a promoção do
- *   `admin` e limpa `system_version`/`system_update_runs` pra não colidir com o
- *   índice único de run em andamento).
- * - `INTERNAL_SECRET` no ambiente do Playwright (o segredo que autentica o
- *   agente do host em `/api/v1/system/agent`). Sem ele, o heartbeat simulado
- *   nem autenticaria — o arquivo INTEIRO pula em vez de falhar por motivo
- *   errado (ausência de ambiente ≠ defeito).
- */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
@@ -67,9 +33,6 @@ function loadCreds(): E2ECreds {
   const needsSeed = (): boolean => {
     if (!fs.existsSync(CREDS_PATH)) return true;
     const c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as E2ECreds;
-    // `dono` entra na condição junto com `agent`: um `.e2e-creds.json` gerado
-    // antes do quinto usuário existir passaria no teste antigo e faria o seed
-    // seguinte estourar com "creds.users.dono ausente".
     return !c.users?.agent || !c.users?.dono || !c.admin_totp?.secret || !c.dono_totp?.secret;
   };
   if (needsSeed()) {
@@ -81,9 +44,6 @@ function loadCreds(): E2ECreds {
   return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as E2ECreds;
 }
 
-// Só carrega/seeda de verdade quando o teste vai rodar — sem SECRET, o arquivo
-// inteiro já pulou acima, e chamar isto seria trabalho (e risco de falha de
-// banco) para um teste que nunca vai executar.
 const creds: E2ECreds = SECRET ? loadCreds() : ({ password: "", users: {} } as E2ECreds);
 
 async function login(page: Page, email: string): Promise<void> {
@@ -212,10 +172,6 @@ test("quem pula versões vê os avisos de TODAS elas, não só o da mais nova", 
   page,
   request,
 }) => {
-  // O defeito que este caso guarda: a tela mostrava só a seção da versão-alvo.
-  // Quem estava na 1.0.0 e ia para a 1.2.0 nunca lia a 1.1.0 — e no caso real
-  // (commit ac9472c5) a versão do meio trazia uma instrução para o operador
-  // apagar a conexão que estava funcionando.
   const changelog = [
     "## [1.2.0] — 2026-08-03",
     "",
@@ -260,10 +216,6 @@ test("quem pula versões vê os avisos de TODAS elas, não só o da mais nova", 
   expect(await y(/Rode o comando de migração antes/)).toBeLessThan(botao);
   expect(await y(/Reconecte o número depois/)).toBeLessThan(botao);
 
-  // O corpo da versão-alvo fica aberto; o da intermediária, recolhido. Texto
-  // dentro de um `<details>` FECHADO não é visível para o Playwright, então o
-  // caso abre e prova pelo estado real do elemento — e nunca põe um AVISO ali
-  // dentro, que é o defeito que esta tela existe para consertar.
   await expect(page.getByText(/Coisa da versão nova/)).toBeVisible();
   const recolhido = page.locator("details", { hasText: "Versão 1.1.0" });
   await recolhido.locator("summary").click();
@@ -291,9 +243,6 @@ test("o dono vê a versão nova na sidebar e atualiza pela tela", async ({ page,
   await expect(page.getByText(/Botão de atualizar pela tela/)).toBeVisible();
   await page.screenshot({ path: "evidence/task9-1-tem-novidade.png" });
 
-  // O bloco de atenção precisa vir ANTES do botão na ordem visual — medido
-  // por ferramenta (boundingBox), nunca a olho: quem precisa agir à mão (ex.:
-  // reconectar o número) tem que ver isso ANTES de clicar, não descobrir depois.
   const atencao = await page.getByText(/Reconecte o número depois/).boundingBox();
   const botao = await page.getByRole("button", { name: /atualizar agora/i }).boundingBox();
   expect(atencao).not.toBeNull();
@@ -302,13 +251,6 @@ test("o dono vê a versão nova na sidebar e atualiza pela tela", async ({ page,
 
   await page.getByRole("button", { name: /atualizar agora/i }).click();
 
-  // ── PONTA 1: o clique NÃO começa a atualização ──────────────────────────
-  //
-  // O `POST /update` só registra o pedido; quem executa é o `agent.sh`, que
-  // roda de 5 em 5 minutos no host. Este caso AFIRMAVA o defeito: esperava a
-  // lista de passos ("Guardando uma cópia de segurança") logo depois do clique
-  // — a tela dizia que o sistema estava trabalhando quando ele ainda nem tinha
-  // recebido a ordem, e ficava assim, imóvel, por até cinco minutos.
   await expect(
     page.getByRole("heading", { name: /pedido enviado/i }),
     "logo após o clique a tela ainda afirma que está atualizando",
@@ -324,12 +266,6 @@ test("o dono vê a versão nova na sidebar e atualiza pela tela", async ({ page,
 
   // ...e aí sim a lista de passos aparece, porque aí sim há um passo.
   await runProgress(request, data.run_id!, "backup");
-  // ⏱️ 20s, e não os 5s do padrão. ESTE é o único ponto do arquivo em que a tela
-  // descobre a mudança pelo POLL, sem recarga — e o poll é de 5 segundos
-  // (`useSystemVersion({ refetchInterval: 5_000 })`). Timeout de 5s contra ciclo
-  // de 5s é cara ou coroa: passou nas rodadas de CI de 16:25 e 16:54 e reprovou
-  // na de 17:21, sem ninguém tocar neste teste entre elas. As demais asserções
-  // do arquivo vêm depois de `page.reload()`, onde o dado já chega na carga.
   await expect(
     page.getByRole("heading", { name: /atualizando para a versão 1\.1\.0/i }),
   ).toBeVisible({ timeout: 20_000 });
@@ -342,18 +278,6 @@ test("o dono vê a versão nova na sidebar e atualiza pela tela", async ({ page,
   // na task 8) e reporta o desfecho.
   await runResult(request, data.run_id!, "success", "ok");
 
-  // ── PONTA 2: terminou, e o host ainda não teve chance de contar ─────────
-  //
-  // `run_result` fecha o run e NÃO escreve `current_version` — quem escreve é o
-  // heartbeat, até 5 minutos depois. Sem o conserto, esta recarga trazia de
-  // volta "Versão 1.1.0 disponível" e o botão "Atualizar agora", oferecendo a
-  // versão que acabou de ser instalada. Repare que NENHUM heartbeat foi enviado
-  // entre o `run_result` e esta linha: é exatamente a janela do defeito.
-  //
-  // E a tela NÃO pode preencher esse silêncio afirmando a 1.1.0: o host nunca
-  // confirmou essa versão. O que ela diz é que o pedido terminou e que a última
-  // versão confirmada pelo host é a 1.0.0 — que é a que está no ar até ele
-  // falar.
   await page.reload();
   await expect(
     page.getByRole("heading", { name: /a atualização para a versão 1\.1\.0 terminou/i }),
@@ -393,11 +317,6 @@ test("quando a atualização falha, a tela nomeia a versão certa, mostra o log 
   });
   await page.goto("/app/settings/atualizacao");
   await page.getByRole("button", { name: /atualizar agora/i }).click();
-  // ⛔ NÃO é "Atualizando para a versão 1.1.0". O clique registra um PEDIDO; quem
-  // executa é o agente no host, que confere de poucos em poucos minutos — e a
-  // tela passou a dizer isso com todas as letras em vez de afirmar trabalho que
-  // ainda não começou. A versão de destino continua nomeada, que é o que este
-  // teste vigia.
   await expect(page.getByRole("heading", { name: /pedido enviado/i })).toBeVisible();
   await expect(page.getByText(/Anotei o pedido de atualizar para a versão/)).toContainText("1.1.0");
 
@@ -410,9 +329,6 @@ test("quando a atualização falha, a tela nomeia a versão certa, mostra o log 
     "failed_rolled_back",
     "▶ Conferindo se o app voltou no ar\n⚠ Atualizei, mas o app não respondeu 'ok'.",
   );
-  // O host reporta o `git describe` DEPOIS do checkout: para ele, a versão
-  // instalada é a 1.1.0 — a que acabou de quebrar. É esta mentira que a tela
-  // repetia ("Voltei para a versão anterior (1.1.0)") e que o run desfaz.
   await heartbeat(request, { current_version: "1.1.0", latest_version: "1.1.0" });
   await page.reload();
 
@@ -428,15 +344,8 @@ test("quando a atualização falha, a tela nomeia a versão certa, mostra o log 
   await detalhes.click();
   await expect(page.getByText(/o app não respondeu 'ok'/)).toBeVisible();
 
-  // O aviso da sidebar só acende porque o app sabe que está rodando a 1.0.0 —
-  // se ele tivesse acreditado no "1.1.0" que o host reportou, `update_available`
-  // seria falso e o rodapé mostraria "versão 1.1.0" como instalada, que é
-  // justamente a versão que quebrou.
   await expect(page.getByRole("link", { name: /nova versão/i })).toBeVisible();
 
-  // Saída garantida: o botão NÃO aparece (um novo pedido faria o servidor
-  // responder "já estou na 1.1.0" e reportar sucesso sem trocar imagem
-  // nenhuma) — quem resolve ali é o comando com --force, sempre presente.
   await expect(page.getByRole("button", { name: /atualizar agora/i })).toHaveCount(0);
   // E o comando leva de volta para a versão que FUNCIONAVA — reinstalar a 1.1.0,
   // que acabou de quebrar, não é saída nenhuma se o problema for a release.
@@ -469,12 +378,6 @@ test("quando a atualização falha, a tela nomeia a versão certa, mostra o log 
   ).toBeVisible();
   await page.screenshot({ path: "evidence/final-2-falha-sem-rollback.png" });
 
-  // ── Sem nenhum passo reportado, a saída NÃO pode sumir ────────────────────
-  // `run_progress` não tem retry e engole falha; `run_result` insiste por ~2
-  // min. Uma atualização que mexeu em tudo e quebrou no fim chega aqui com
-  // `last_step` nulo sempre que os POSTs de progresso não passaram — foi por
-  // ler esse nulo como "o host recusou, nada mudou" que a tela ficou sem
-  // comando nenhum justamente no pior estado possível.
   resetEstado();
   await heartbeat(request, { current_version: "1.1.0", latest_version: "1.2.0" });
   await page.reload();
@@ -501,22 +404,6 @@ test("quando a atualização falha, a tela nomeia a versão certa, mostra o log 
   await expect(page.getByText(/é ANTERIOR à que já está instalada/)).toBeVisible();
   await page.screenshot({ path: "evidence/final-4-sem-passo-reportado.png" });
 
-  // ── A falha que já foi SUPERADA por outro caminho solta a tela ────────────
-  //
-  // Sem este bloco, o conserto do #945 não tem guarda nenhuma: a spec acima
-  // reporta sempre uma versão que o run DESCREVE (from=1.1.0, to=1.2.0), e
-  // `superseded` só vira verdadeiro quando o host informa uma TERCEIRA versão.
-  // Medido antes de escrever: reverter o `falhaVigente` do UpdatePanel deixava
-  // este arquivo inteiro verde.
-  //
-  // O caso é o da instalação real que originou o PR: a falha é de dias atrás, o
-  // dono atualizou pelo terminal (`update.sh`), o servidor está numa versão que
-  // a tentativa nem menciona — e a tela precisa voltar a oferecer, senão o único
-  // jeito de sair do aviso é clicar no botão que ele mesmo escondeu.
-  //
-  // `latest_version` precisa ser MAIOR que a instalada: com as duas iguais, o
-  // botão sumiria por "Você está na versão X" (UpdatePanel.tsx:297) e o teste
-  // passaria pelo motivo errado.
   await heartbeat(request, { current_version: "1.3.0", latest_version: "1.4.0" });
   await page.reload();
   await expect(
@@ -526,9 +413,6 @@ test("quando a atualização falha, a tela nomeia a versão certa, mostra o log 
   await expect(page.getByRole("button", { name: /atualizar agora/i })).toBeVisible();
   await page.screenshot({ path: "evidence/final-5-falha-superada.png" });
 
-  // Reusa o terceiro run e a sessão já provada, depois de TODOS os controles
-  // legados acima. A base 1.1.0 é from_version: a falha continua vigente e a
-  // força terá alvo IGUAL à versão confirmada, sem criar outro run preparatório.
   await test.step("força respeita capacidade, identidade e a mesma tag", async () => {
     const forcar = page.getByRole("button", { name: "Force update", exact: true });
     const instalada = page.getByRole("region", { name: "Installed version", exact: true });
@@ -723,10 +607,6 @@ test("quando o host não conseguiu comparar, a tela não diz que está em dia", 
   page,
   request,
 }) => {
-  // Instalação numa tag (off_release falso) cujo host não conseguiu completar a
-  // história para comparar. Sem o sinal explícito, `latest_version` vazio virava
-  // "Você está na versão 0.9.0 — É a mais recente", e uma instalação atrasada
-  // ficaria para sempre sem saber que existe correção de segurança esperando.
   resetEstado();
   await heartbeat(request, {
     current_version: "0.9.0",
@@ -748,9 +628,6 @@ test("instalação à frente da versão publicada não vira tela quebrada nem al
   page,
   request,
 }) => {
-  // `off_release` com `latest_version` vazio: o agente não anuncia uma tag que
-  // já está contida no HEAD (instalá-la seria retroceder) nem uma que ele não
-  // consegue comparar. Não é defeito — e a tela não pode tratar como se fosse.
   resetEstado();
   await heartbeat(request, { current_version: "abc1234", latest_version: "", off_release: true });
   await loginWithTotp(page, creds.users.dono!.email, creds.dono_totp!.secret);
@@ -770,11 +647,6 @@ test("instalação à frente da versão publicada não vira tela quebrada nem al
 });
 
 test("fork sem nenhuma release publicada não afirma 'à frente' sem base", async ({ page, request }) => {
-  // Mesma combinação bruta do teste anterior (off_release=true, latest_version
-  // vazio, compare_failed=false) — a diferença é `has_known_release: false`:
-  // o agente NUNCA viu nenhuma tag `v*` neste repositório (fork sem releases),
-  // então "à frente da publicada" seria afirmar a existência de algo que não
-  // existe. Achado real da revisão: a tela dizia isso mesmo sem base nenhuma.
   resetEstado();
   await heartbeat(request, {
     current_version: "abc1234",

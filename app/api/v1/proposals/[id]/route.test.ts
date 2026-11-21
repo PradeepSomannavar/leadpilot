@@ -362,10 +362,6 @@ describe("PATCH /api/v1/proposals/[id]", () => {
   });
 });
 
-// D4, item 3 da spec ("descartar a v2 em rascunho não toca na v1") — achado
-// Importante da revisão C4: não existia NENHUM jeito de descartar um
-// rascunho (v2 de revisão ou v1 comum), então "Revisar" por engano travava
-// o negócio para sempre (§5.3 só permite um rascunho aberto por vez).
 describe("DELETE /api/v1/proposals/[id]", () => {
   it("descarta um rascunho: vira cancelada, nunca é apagado de verdade", async () => {
     const mundo = montarMundoDeEdicao({ status: "rascunho" });

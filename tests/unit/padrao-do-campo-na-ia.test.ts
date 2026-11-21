@@ -1,15 +1,3 @@
-/**
- * A GRAVAÇÃO PELA IA PERGUNTA DE NOVO (#2730) — o terceiro ponto da issue.
- *
- * O `padrao` do campo vale para o agente também: quando o valor não casa, o
- * campo SAI da escrita e volta para o modelo um ERRO DE ENSINO dizendo o que
- * perguntar — os outros campos da mesma chamada seguem gravando.
- *
- * O detalhe que este arquivo mede com mais cuidado: a régua é
- * DETERMINÍSTICA e roda ANTES do interruptor da conferência (#2234), que
- * nasce DESLIGADA. Se o padrão dependesse do Jev, o produto gravaria torto em
- * toda organização que nunca ligou aquilo — que é o estado padrão.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";

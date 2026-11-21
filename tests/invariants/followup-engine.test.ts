@@ -12,22 +12,6 @@ import { persistirRespostaFollowupPg } from "@/lib/followup/persistir-resposta";
 import { isolarFixtureDeFollowup } from "./followup-isolamento";
 import { relogioAncoradoNoBanco } from "./followup-relogio";
 
-/**
- * Task 4.1 — motor do worker de follow-up (tick + node-handlers) contra
- * Postgres real (baseline aplicado, inclui o apêndice 0054/0057).
- *
- * Este arquivo roda contra o Postgres cru do test-db.sh (sem PostgREST — ver
- * vitest.db.config.ts, que aponta NEXT_PUBLIC_SUPABASE_URL pra uma porta
- * inalcançável de propósito). `AdminClient` é uma interface própria do
- * engine (não `SupabaseClient`) exatamente pra isso: aqui o adapter fala
- * `pg` puro; em produção, `createSupabaseAdminClient` (engine.ts) fala REST.
- *
- * Congela: (1) tick avança 1 nó por tick; (2) ciclo de wait (start→elapse);
- * (3) idempotência de evento sob replay (mesmo idempotency_key, 2ª aplicação
- * não reenfileira job); (4) progressão de backoff; (5) dead + inbox item;
- * (6) max_steps.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -43,10 +27,6 @@ afterAll(async () => {
   await pool.end();
 });
 
-// Isolamento da fixture — a razão inteira está em ./followup-isolamento.ts.
-// Era um `delete` solto aqui desde a Task 5.2; virou helper compartilhado
-// porque os OUTROS arquivos que rodam tick não o tinham, e eram justamente os
-// que pintavam o CI de vermelho de forma intermitente.
 beforeEach(async () => {
   await isolarFixtureDeFollowup(pool);
 });
@@ -315,9 +295,6 @@ const ACTION_GRAPH: FlowGraph = {
   edges: [{ id: "t1-a1", source: "t1", target: "a1", priority: 0, condition: { type: "always" } }],
 };
 
-// action com saída (a1 → e1): a única forma de sair do nó action é a conclusão do
-// turno (completeTurnForEnrollment 'sent' via turn-bridge) — o engine só ENFILEIRA,
-// nunca avança o action por conta própria. Usado pelo happy path.
 const ACTION_END_GRAPH: FlowGraph = {
   nodes: [
     {
@@ -429,10 +406,6 @@ describe("runFollowupTick — idempotência de evento (replay não reenfileira)"
     expect(afterTick1.status).toBe("active"); // action → wake_status 'active'
     expect(afterTick1.steps_taken).toBe(1);
 
-    // Simula reprocessamento do MESMO passo (ex.: crash entre o insert do
-    // evento e o update do enrollment): reverte steps_taken e reabre o claim
-    // sem tocar no evento já gravado — a 2ª aplicação bate no mesmo
-    // idempotency_key `${node_id}:${steps_taken}`.
     await pool.query(
       `update followup_enrollments set steps_taken = 0, next_eval_at = now() - interval '1 second', claimed_until = null where id = $1`,
       [enrollmentId],
@@ -595,14 +568,6 @@ describe("runFollowupTick — max_steps", () => {
     expect(inboxRows).toHaveLength(1);
   });
 });
-
-// ---- 7. action node: envio EXATAMENTE 1x por ocupação (anti-envio-duplicado) ----
-//
-// O bug (onda 8): o nó `action` enfileirava o turno de envio INCONDICIONALMENTE. Como
-// `steps_taken` incrementa a cada tick e o idempotency_key é `${node}:${steps}`, um recheck
-// (5min) enquanto o turno ainda está em voo gerava uma chave FRESCA → 2º job → 2º envio real
-// (o dedup (job_id,seq) do sink não pega, job_ids diferentes). O guard de ocupação
-// (resolveWaitPhase, igual ao wait/ai_classify) enfileira só na 1ª entrada.
 
 describe("runFollowupTick — action enfileira envio 1x por ocupação (anti-dup-send)", () => {
   it("recheck com turno em voo NÃO reenfileira: 1 job após 2 ticks (não 2)", async () => {

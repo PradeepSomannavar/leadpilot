@@ -1,11 +1,3 @@
-/**
- * A gravação do limite do aviso de peso da Memória da IA (settings.memoria_da_ia).
- *
- * O que se prova: a faixa é validada antes de tudo, só admin grava, o org vem
- * da sessão, o merge do jsonb preserva o resto, a troca audita com
- * anterior/novo, e regravar o valor em vigor (o recomendado, quando ausente)
- * não escreve nem audita.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

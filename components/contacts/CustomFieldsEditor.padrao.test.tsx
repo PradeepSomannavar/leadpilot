@@ -1,15 +1,3 @@
-/**
- * O FORMULÁRIO MOSTRA A MENSAGEM DO CAMPO (#2730) — não uma genérica.
- *
- * A issue pede `padrao` + `mensagem_padrao` validados NO FORMULÁRIO. O que se
- * mede aqui é o que a pessoa VÊ quando digita fora do formato: a frase que o
- * dono do funil escreveu ("Use só números separados por vírgula, ex.: 2,9"),
- * no lugar do campo, como erro — e não "valor inválido".
- *
- * Também está medido o outro lado da moeda: campo SEM `padrao` continua livre
- * (nada de erro aparece), e regex quebrada configuração não derruba o
- * componente — a tela abre, recusa e diz que o padrão está inválido.
- */
 import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -31,11 +19,6 @@ const IDADES = {
 };
 
 function pintar(fields: Parameters<typeof CustomFieldsEditor>[0]["fields"]) {
-  /**
-   * O editor é CONTROLADO: ele devolve o novo valor pelo `onChange` e passa a
-   * ver o que o pai re-renderizou. Sem esta janela, digitar não mudaria nada em
-   * `value` e o teste mediria um componente congelado — não o formulário.
-   */
   function Janela() {
     const [valor, setValor] = useState<Record<string, unknown>>({});
     return <CustomFieldsEditor fields={fields} value={valor} onChange={setValor} mode="contact" />;

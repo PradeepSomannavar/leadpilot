@@ -69,9 +69,6 @@ describe('aggregateEvolution', () => {
   });
 
   it('a busca do ATENDENTE não vira pergunta de cliente nem consulta do agente (#1877)', () => {
-    // Só a 0484 grava linha humana. Sem o filtro, a pergunta exploratória de
-    // quem opera, com hits=0, apareceria como "pergunta de cliente que o agente
-    // não soube responder" e inflaria "Consultas aos seus materiais".
     const p = aggregateEvolution({
       ...base(),
       knowledgeSearches: [
@@ -88,11 +85,6 @@ describe('aggregateEvolution', () => {
   });
 
   it('conta certo mesmo quando o driver entrega numeric como STRING', () => {
-    // Este teste não é paranoia: a prova real da Task 2 mediu `top_score` voltando
-    // como '0.910667' — `numeric` não tem parser default no node-postgres. Sem
-    // coerção, a comparação vira string×string, não lança, e acerta metade dos
-    // casos por acidente. Os tipos declarados são `number`, então o TypeScript
-    // não protege: é o defeito que passa no verde.
     const p = aggregateEvolution({
       ...base(),
       knowledgeSearches: [
@@ -111,13 +103,7 @@ describe('aggregateEvolution', () => {
     const p = aggregateEvolution({
       ...base(),
       knowledgeSearches: [
-        // Acima do limiar sem hit: hoje inalcançável porque `search-knowledge.ts`
-        // garante `hits === 0 ⇒ top_score < threshold`. É invariante de OUTRO
-        // arquivo; a regra escrita aqui diz "ABAIXO do limiar e perto dele".
         { created_at: '2026-07-01T10:00:00Z', hits: 0, top_score: 0.9, threshold: 0.72 },
-        // Limiar ausente. `Number(null)` é 0, e similaridade de cosseno pode ser
-        // negativa — sem guarda, esta linha vira "quase acertou" contra um corte
-        // zero que ninguém configurou.
         { created_at: '2026-07-01T11:00:00Z', hits: 0, top_score: -0.05, threshold: null as never },
       ],
     });
@@ -127,12 +113,6 @@ describe('aggregateEvolution', () => {
   });
 
   it('ordena a linha do tempo pela HORA, não pelo bloco de origem, dentro do mesmo dia', () => {
-    // As horas estão escolhidas para DISCRIMINAR: a ordem cronológica correta
-    // (skill 23h → memória 12h → proposta 8h) é diferente da ordem de
-    // concatenação (memória → proposta → skill), então nenhum desempate estável
-    // por `day` produz o esperado por acaso. Uma versão anterior deste teste
-    // usava horas que coincidiam com a ordem dos blocos: ela passava mesmo com
-    // a ordenação por dia, isto é, não media nada.
     const p = aggregateEvolution({
       ...base(),
       memoryEntries: [{ created_at: '2026-07-02T12:00:00Z', title: 'memoria-12h' }],
@@ -202,11 +182,6 @@ describe('aggregateEvolution', () => {
   });
 
   it('não perde a contagem de um nome que colide com chave herdada de Object', () => {
-    // Medido em node: `out['__proto__'] = (out['__proto__'] ?? 0) + 1` num objeto
-    // literal NÃO cria propriedade própria — o setter de __proto__ ignora
-    // não-objeto e a contagem some sem erro. `skill_pointers.name` só exige
-    // length > 0, e nome de skill vem de .zip enviado pelo cliente: nada impede
-    // 'constructor' ou '__proto__'. O mapa some da tela e ninguém sabe por quê.
     const p = aggregateEvolution({
       ...base(),
       skillActivations: [

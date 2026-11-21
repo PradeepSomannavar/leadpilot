@@ -1,14 +1,3 @@
-/**
- * Um PostgREST ENXUTO em memória, para os testes da conta por empresa.
- *
- * Só o que `ai_provider_credentials` precisa: `select`/`update`/`insert`/`delete`
- * com `eq` e `lt`, `maybeSingle`/`single` e o builder aguardável (o `update`
- * SEM `select` que a trava usa). A parte que importa é a SEMÂNTICA DO UPDATE
- * CONDICIONAL: o filtro é avaliado contra o estado ATUAL da linha, e o patch
- * só entra se ele casar — é o mesmo que o Postgres faz ao serializar dois
- * `update ... where updated_at < ...` na mesma linha, e é o que a trava de
- * renovação depende para que só um processo vença.
- */
 export type Linha = Record<string, unknown>;
 
 type Filtro = { col: string; op: "eq" | "lt"; v: unknown };

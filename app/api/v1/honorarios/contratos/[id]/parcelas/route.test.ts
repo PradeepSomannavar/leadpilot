@@ -1,6 +1,3 @@
-/**
- * GET/POST /api/v1/honorarios/contratos/[id]/parcelas — o calendário de um contrato.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -46,14 +43,6 @@ function negado(): void {
   } as never);
 }
 
-/**
- * Dublê do PostgREST.
- *
- * `organizations` responde `currency` porque o POST resolve a moeda da parcela
- * no SERVIDOR desde o #3379 (`moedaDaOrganizacao` lê `organizations.currency`
- * com `maybeSingle`). As outras tabelas devolvem o `resultado` do caso — é o
- * mesmo dublê de antes, com a leitura que a rota passou a fazer.
- */
 function fakeSupabase(
   resultado: { data: unknown; error: { code?: string } | null },
   moeda = "BRL",

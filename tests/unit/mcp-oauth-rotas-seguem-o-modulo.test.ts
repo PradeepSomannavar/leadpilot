@@ -1,8 +1,3 @@
-/**
- * As duas rotas públicas do OAuth por contato (#3857) seguem o módulo opcional
- * `mcp_por_agente` (doc 252): desligado, 404 — a resposta de uma rota nunca
- * instalada — sem tocar no `state`. Ligado, a rota chega ao fluxo.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

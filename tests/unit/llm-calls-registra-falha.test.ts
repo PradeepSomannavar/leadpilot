@@ -1,21 +1,3 @@
-/**
- * A FALHA DEIXA RASTRO — o buraco que fazia o log de IA mentir por omissão.
- *
- * `llm_calls` gravava uma linha por chamada de modelo, e só quando dava certo:
- * o INSERT vivia depois do `generateText`, sem `try` em volta. Provedor recusou
- * a chave, modelo não existe, conta sem saldo? A exceção subia e nada ficava
- * gravado.
- *
- * O efeito é pior que "faltar dado": a tabela que deveria explicar era
- * justamente a que ficava vazia no caso que precisa de explicação. O operador
- * abria o painel de uso, via o mês inteiro sem uma linha vermelha, e concluía
- * que a IA estava funcionando — enquanto o agente não respondia ninguém.
- *
- * Este arquivo prova as três coisas que a correção precisa garantir: que a
- * linha de erro é gravada, que o erro CONTINUA subindo para quem chamou, e que
- * a classificação distingue os três problemas que exigem conversas diferentes
- * com quem instalou (chave, saldo, indisponibilidade).
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
@@ -65,13 +47,6 @@ function registryQueFalha(erro: unknown) {
   return { anthropic: fabrica, openai: fabrica, google: fabrica, openrouter: fabrica };
 }
 
-/**
- * A chave precisa ser um sentinela IMPROVÁVEL. A primeira versão deste arquivo
- * usava "k", e o teste de vazamento falhava sempre — a letra "k" aparece em
- * qualquer JSON ("sql", "task"…). Um sentinela curto transforma o teste de
- * vazamento em ruído, e o reflexo seguinte seria afrouxá-lo até parar de
- * incomodar, que é como uma guarda de segredo morre.
- */
 const CHAVE_SENTINELA = "sk-CHAVE-QUE-NUNCA-PODE-VAZAR-9f3a2b";
 const cfg = { anthropicApiKey: CHAVE_SENTINELA, cacheTtl: "1h" as const };
 
@@ -170,9 +145,6 @@ describe("a classificação separa os problemas que exigem conversas diferentes"
   });
 
   it("provedores diferentes com o MESMO problema recebem o mesmo código", async () => {
-    // É a razão de existir a normalização: sem ela a tela mostraria
-    // "AI_APICallError" para um e "401 Unauthorized" para outro, e a pessoa não
-    // saberia que os dois são o mesmo problema — a chave.
     const anthropic = await codigoDe(new Error("authentication_error: invalid x-api-key"));
     const openai = await codigoDe(Object.assign(new Error("Incorrect API key"), { status: 401 }));
     expect(anthropic).toBe(openai);

@@ -1,33 +1,3 @@
-/**
- * SEM SMTP, O "ESQUECI A SENHA" DIZ O MOTIVO — E COM SMTP, O GENÉRICO FICA.
- *
- * ─── O defeito (#2755) ─────────────────────────────────────────────────────
- *
- * Numa instalação single-server sem SMTP no CRM, o GoTrue não tem por onde
- * mandar e-mail (é o kit, `sincronizar_smtp_do_gotrue`, que leva o SMTP do CRM
- * até ele). A action devolvia `request_failed`, o mesmo código de QUALQUER
- * falha de infra, e a tela dizia "Tente novamente" — um gesto que nunca
- * funcionaria.
- *
- * ─── O que se guarda ───────────────────────────────────────────────────────
- *
- *   - single-server sem SMTP responde `smtp_not_configured` SEM chamar o
- *     GoTrue, e a resposta é a mesma qualquer que seja a resposta dele (200 ou
- *     500): depende da instalação, nunca do e-mail digitado;
- *   - host sem remetente não é SMTP usável (mesma régua do kit);
- *   - sem SMTP e COM Resend o GoTrue é chamado: o kit leva a Resend até ele
- *     (`resend_da_instalacao`, em `hostgator-setup-kit/_common.sh`), #3039;
- *   - a catraca continua vencendo;
- *   - o banco que FALHA não vira "sem SMTP": segue o caminho de sempre;
- *   - fora do single-server (Supabase na nuvem ou separado) nada muda: o login
- *     tem e-mail próprio e "configure em /admin/email" não resolveria;
- *   - CONTROLE: com SMTP, o genérico de antes fica.
- *
- * O `lerSmtp` roda DE VERDADE: o dublê está no cliente do banco, na forma que
- * ele responde (`{ data, error }`, ou lançando), não na função que decide.
- *
- * Confira com: pnpm vitest run tests/unit/esqueci-a-senha-sem-smtp-diz-o-motivo.test.ts
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type RespostaGoTrue = { error: { message: string; status?: number } | null };
@@ -96,9 +66,6 @@ vi.mock("@/lib/supabase/admin", () => ({
     }),
   }),
 }));
-// A Resend é lida por `valorDaInstalacao`, que cai no `env` já parseado na
-// importação. O dublê fica na pergunta "a Resend entrega?", e a composição que
-// decide (`lib/email/estado.ts`) roda real, como em `admin-avisa-sem-smtp.test.tsx`.
 vi.mock("@/lib/email/resend", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   isEmailConfigured: async () => estado.resend,

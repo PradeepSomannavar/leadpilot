@@ -2,21 +2,6 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * O PRAZO PEDIDO É O PRAZO APLICADO — não só o piso (0587).
- *
- * `retencao-das-tabelas-da-ia.test.ts` chama as quatro funções só com knob 0 ou
- * 1, isto é, sempre NO piso. Uma regressão que trocasse `v_dias` pelo piso
- * passaria lá inteira: a telemetria seria apagada aos 100 dias, não aos 400 que
- * toda instalação roda. Aqui cada função é chamada (a) com um prazo ACIMA do
- * piso e (b) com `null` — o padrão —, e cada caso guarda uma linha mais velha
- * que o piso e mais nova que o prazo: ela só sobrevive se o prazo pedido valeu.
- *
- * Arquivo novo e não caso novo no irmão: `tests/invariants/**` é congelado pelo
- * pre-commit (`loop/hooks/freeze-invariants.sh`) — acrescentar é permitido,
- * editar não.
- */
-
 const ORG = "05870587-2222-4000-8000-000000000001";
 const CONTATO = "05870587-2222-4000-8000-000000000002";
 const SESSAO = "05870587-2222-4000-8000-000000000003";

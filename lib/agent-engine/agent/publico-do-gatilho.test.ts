@@ -1,21 +1,3 @@
-/**
- * A RÉGUA DO PÚBLICO DO AGENTE (#3722) — pura, sem banco.
- *
- * O que este arquivo prova, e por que cada caso existe:
- *
- *  - a EXCLUSÃO VENCE a inclusão. É a promessa que faz o caso real da issue
- *    funcionar: o agente de vendas exclui `cliente ativo` e, mesmo que a mesma
- *    etiqueta esteja no "só atender", o cliente com contrato não é atendido por
- *    ele;
- *  - OU dentro de cada lista, E entre as listas;
- *  - etiqueta sem diferença de maiúscula (é o contrato da issue);
- *  - "estar no funil" é ter negócio ABERTO. Quem não tem card nenhum não entra
- *    em "só estes funis" e NÃO é barrado por "não estes funis" — a direção que
- *    não cala o número novo;
- *  - config torta (lista que não é lista, item que não é string) é IGNORADA, e
- *    um público sem nenhuma lista utilizável vira `null` — quer dizer "atende
- *    todo mundo", nunca "não atende ninguém".
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -185,19 +167,6 @@ describe('passaNoPublico — a decisão', () => {
   });
 });
 
-/**
- * O RASTRO da regra (#3722) — "por que" e não só "se".
- *
- * `passaNoPublico` responde sim/não e é tudo o que a ESCOLHA precisa para
- * decidir. Quem investiga um turno precisa do resto: QUAL lista e QUAL item
- * decidiram. `avaliarPublico` devolve isso, e `passaNoPublico` passa a delegar
- * nela — uma regra só, com a decisão e o motivo sempre concordando (o teste de
- * concordância no fim deste bloco é o que impede as duas de divergirem na
- * primeira mudança, como já aconteceu com régua duplicada em SQL/TS).
- *
- * O `valor` é sempre o item DECLARADO na config (o que o admin digitou na
- * tela), nunca um dado do contato: é o que o log pode carregar sem PII.
- */
 describe('avaliarPublico — a decisão COM o motivo', () => {
   it('público vazio: passa sem regra de exclusão/inclusão', () => {
     expect(avaliarPublico(publico({}), vazio)).toEqual({ passa: true, regra: 'passou', valor: null });

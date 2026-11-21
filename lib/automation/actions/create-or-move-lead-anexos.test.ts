@@ -1,26 +1,3 @@
-/**
- * #4544 — O CARD CRIADO EM OUTRO FUNIL LEVA OS ANEXOS.
- *
- * O caso da issue, medido: os documentos da venda (voucher, apólice, bilhete)
- * são anexados no card de **Vendas**; quando o negócio é ganho, a automação cria
- * a continuação no funil **Experiência do Cliente** com `montaPayloadDoClone`, e
- * o card novo nascia sem nenhum deles. O anexo mora em
- * `crm_lead_attachments.lead_id`, e o `lead_id` do destino é OUTRO — ninguém
- * reinseria as linhas nem copiava o objeto do Storage.
- *
- * Estes casos rodam o caminho REAL da automação: `getAction("create_or_move_lead")`
- * → `createLeadHandler` (o mesmo da rota) → cópia dos anexos. O cliente do
- * Storage é o de serviço (`createAdminClient`), como em produção — a cópia não
- * é injetada pelo teste, justamente para prender o caminho que roda de verdade.
- *
- * Sabotagem verificada ao escrever: trocando a chamada de `criarCloneNoFunil` de
- * volta por `createLeadHandler(...montaPayloadDoClone(...))` em
- * `create-or-move-lead.ts` (a linha de base da `main`), os três casos reprovam —
- * os dois primeiros porque nenhuma linha nasce em `crm_lead_attachments`, e o
- * controle porque o recibo não traz `anexos`; e desligando só a cópia dentro de
- * `criarCloneNoFunil`, reprovam os casos 1 e 3 e o controle segue verde.
- * Sabotagens revertidas antes do commit.
- */
 import { describe, expect, it, vi } from "vitest";
 
 /** O que o bucket recebeu — e o botão para fazê-lo falhar. */
@@ -118,9 +95,6 @@ function dbDoGanho(anexos: Linha[] = [APOLICE], extrasDeEtapa: StageRow[] = []) 
     stages: [ETAPA_DE_GANHO, ETAPA_DE_POS_VENDA, ...extrasDeEtapa],
     leads: [{ ...NEGOCIO_GANHO }] as never,
   });
-  // O dublê não conhece `crm_lead_attachments` (não é tabela das rotas de
-  // etapa); a tabela é criada aqui, como o banco a tem, e é isso que o INSERT
-  // do conserto precisa encontrar.
   (db.tabelas as unknown as Record<string, Linha[]>).crm_lead_attachments = anexos.map((a) => ({
     ...a,
   }));

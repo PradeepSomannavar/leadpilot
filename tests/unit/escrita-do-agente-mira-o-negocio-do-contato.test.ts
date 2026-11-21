@@ -1,21 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * UMA ESCRITA DO AGENTE SÓ MIRA UM NEGÓCIO DO CONTATO DA CONVERSA.
- *
- * Medido em produção (2026-09-15): o assistente ouviu "sim, já tenho os
- * textos" e chamou `crm_update_lead` com um `lead_id` que não existe em lugar
- * nenhum. O escopo recusou e a resposta do cliente se perdeu.
- *
- * O caso que faz dano calado é o outro: o id REAL de outro cliente, no mesmo
- * funil. O escopo aprova (o funil é do agente) e o dado vai para a ficha
- * errada. É o caso "de outro cliente" abaixo — sem ele, um conserto que só
- * tratasse o id inexistente passaria verde.
- *
- * A asserção é sobre a CADEIA: monta a ferramenta como o turno monta
- * (`pickToolsFromMcp`) e lê o que chegou ao handler — ou a recusa que voltou.
- */
-
 vi.mock("@/app/api/v1/leads/_handler", async (original) => ({
   ...(await original<typeof import("@/app/api/v1/leads/_handler")>()),
   updateLeadHandler: vi.fn(),
@@ -37,11 +21,6 @@ const FUNIL = "44444444-4444-4444-8444-444444444444";
 
 type Negocio = { id: string; status: string };
 
-/**
- * `crm_leads` responde por CONTATO (a conferência) e por ID (o escopo). O
- * negócio de outro cliente existe no banco e está no funil do agente — é isso
- * que faz o escopo aprová-lo quando ninguém confere de quem ele é.
- */
 function banco(doContato: Negocio[], opts: { erro?: boolean } = {}) {
   const existentes = [...doContato.map((n) => n.id), DE_OUTRO_CLIENTE];
   return {

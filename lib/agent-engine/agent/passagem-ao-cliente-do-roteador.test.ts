@@ -1,24 +1,3 @@
-/**
- * #4363 — A TROCA AUTOMÁTICA DE AGENTE AVISA O CLIENTE, COM A FRASE DO ROTEADOR.
- *
- * ─── O que este arquivo mede, e por que aqui ───────────────────────────────
- *
- * O #4385 (já na main) entrega a metade que avisa o AGENTE que herdou a
- * conversa: um bloco derivado do turno, sem coluna. A outra metade — a frase
- * que o CLIENTE lê — é do dono do roteador (`ai_routers.passagem_ao_cliente`,
- * migration 9367), e o que se prova aqui é QUANDO ela sai:
- *
- *   1. sai UMA vez quando o roteador tem frase ligada e houve troca;
- *   2. não sai NADA quando a frase está desligada (o padrão, e o comportamento
- *      de antes desta mudança);
- *   3. não sai quando o responsável não muda (mesmo agente, ou conversa nova);
- *   4. a passagem EXPLÍCITA (#3823) continua sendo do agente, com o texto dele:
- *      `transferir-agente.ts` não conhece este módulo, e o turno seguinte chega
- *      com desfecho `sticky` — que a régua recusa.
- *
- * O envio é injetado (`enviar`): a régua é medida sem banco, sem canal e sem
- * LLM, e a contagem de chamadas é a própria asserção do "uma vez só".
- */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -116,9 +95,6 @@ describe('a frase da passagem automática ao CLIENTE (#4363)', () => {
       expect(textoDaPassagemAoCliente(troca({ outcome }))).toBeNull();
     }
 
-    // E o módulo da passagem explícita NÃO conhece esta régua: lá o aviso é o
-    // texto do próprio agente (`transferir-agente.ts`, #3823), e é isso que
-    // impede as duas mensagens na mesma troca.
     const fonteDaExplicita = readFileSync(
       join(process.cwd(), 'lib/agent-engine/agent/transferir-agente.ts'),
       'utf8',

@@ -1,29 +1,4 @@
 // @vitest-environment node
-/**
- * A ligação perdida como GATILHO de automação (#4365).
- *
- * O cliente pediu: quem ligou e não foi atendido recebe uma mensagem no
- * WhatsApp em até um minuto — e as réguas de envio que já existem NÃO podem ser
- * furadas por causa do gatilho novo.
- *
- * Dois blocos:
- *
- *   1. CATÁLOGO — o gatilho `voice_call.missed` está na fonte única
- *      (`ENTIDADE_ESPERADA_POR_GATILHO`), chega ao handler do motor (que assina
- *      exatamente essa lista), passa no schema da regra e diz que a entidade é
- *      o CONTATO (é ele que a ação de WhatsApp precisa no contexto).
- *   2. MOTOR — o evento real que o worker de voz publica dispara a regra UMA
- *      vez pelo executor de verdade (`send_whatsapp_message`), e os controles
- *      provam que o caminho novo não abre porta: contato BLOQUEADO, contato
- *      PESSOAL e JANELA FECHADA continuam barrando o envio.
- *
- * Só o TRANSPORTE é dublado (`sendMessageHandler`) e a leitura de fronteira do
- * atendimento: o que se mede é a decisão de enviar, que é onde moram as regras.
- *
- * SABOTAGEM: tirar `"voice_call.missed": "contact"` de
- * `ENTIDADE_ESPERADA_POR_GATILHO` deixa o bloco 1 vermelho (e o handler para de
- * assinar o evento); o bloco 2 continua provando o resto.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -231,11 +206,6 @@ function ligacaoPerdida(contactId: string = CONTATO): EventRow {
 beforeEach(() => {
   enviados.length = 0;
   evento = 0;
-  // Relógio fixo DENTRO da janela 7h–22h do número (15:00Z = 12:00 em São
-  // Paulo). Com o relógio real, o CI que roda de madrugada caía em
-  // "fora_da_janela_de_envio" e os casos do motor viravam "retry"/"postponed"
-  // (medido em 12/11/2026, 01h BRT, nos PRs #4404 e #4420). O caso que quer a
-  // janela FECHADA continua fixando o próprio horário.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-11T15:00:00Z"));
 });
@@ -272,11 +242,6 @@ describe("catálogo: 'Ligação perdida' é um gatilho de primeira classe", () =
 
 describe("motor: a ligação perdida manda UMA mensagem pelo caminho de sempre", () => {
   it("dispara a regra e envia uma vez, com o contato no contexto", async () => {
-    // RELÓGIO PRESO DENTRO DA JANELA (#4365). O motor adia pela janela do
-    // NÚMERO (7h–22h em São Paulo), e este caso rodava com o relógio de
-    // verdade: às 23h o disparo saía `retry` — decidir esperar está CORRETO —,
-    // e o teste reprovava por causa da HORA em que a CI rodou, não do produto.
-    // 15:00Z = 12:00 em São Paulo, meio da janela.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-11T15:00:00Z"));
     const { cliente } = mundo();
@@ -293,10 +258,6 @@ describe("motor: a ligação perdida manda UMA mensagem pelo caminho de sempre",
   });
 
   it("CONTROLE: contato BLOQUEADO continua barrando o envio", async () => {
-    // O CONTROLE VALE MAIS FORA DA JANELA (#4365): é aí que o adiamento aparece
-    // e engolia o bloqueio. 08:00Z = 05:00 em São Paulo — janela fechada. O
-    // contato bloqueado tem de sair `skipped/contact_blocked` mesmo assim: não
-    // há envio possível para esperar a janela abrir.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-11T08:00:00Z"));
     const { cliente, tabelas } = mundo({ contato: contato({ is_blocked: true }) });

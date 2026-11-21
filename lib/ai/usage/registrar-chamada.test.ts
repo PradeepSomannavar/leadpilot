@@ -1,7 +1,3 @@
-/**
- * `registrarChamadaDeIa` grava no MESMO formato de `logInvocation` (colunas,
- * provedor, código de erro) e nunca lança.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/logger", () => ({

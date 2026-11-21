@@ -9,15 +9,6 @@ import type { AuthUser } from "@/lib/auth/types";
 import { McpAuthError } from "@/lib/mcp/auth";
 import type * as McpAuthModule from "@/lib/mcp/auth";
 
-/**
- * Task 6 (Fase 3 — Intent Router) — GET/POST /api/v1/ai/routers:
- *  - GET lista routers da org com member_count agregado de ai_router_members;
- *  - POST cria router com organization_id da sessão/token (nunca do body);
- *  - body inválido → 422 validation_failed;
- *  - violação do índice único parcial (channel_session já tem router ativo)
- *    → 409 tratado, nunca 500 cru.
- */
-
 const dualDeps = vi.hoisted(() => ({
   validateBearerToken: vi.fn(),
   checkRateLimit: vi.fn(),
@@ -74,10 +65,6 @@ function makeAdminStub(cfg: AdminCfg) {
   return {
     from(table: string) {
       if (table === "channel_sessions") {
-        // `usouIs` distingue a tentativa COM filtro de arquivado da tentativa de
-        // fallback SEM ele. Sem essa distinção o dublê responderia igual às duas
-        // e o teste de banco desatualizado passaria mesmo se a rota nunca
-        // tentasse o fallback — um teste que não consegue reprovar.
         let usouIs = false;
         const builder = {
           select() {
@@ -306,12 +293,6 @@ describe("POST /api/v1/ai/routers", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  // ─── O 404 que mentia ──────────────────────────────────────────────────────
-  // Estes dois casos guardam a diferença entre "esse número não é seu" e "não
-  // consegui verificar". Em produção eles eram a MESMA resposta: o banco estava
-  // sem a migration 0106, o PostgREST devolvia 42703, o `error` era descartado e
-  // o dono via "Número de WhatsApp não encontrado nesta organização" sobre um
-  // número WORKING que a tela ao lado listava.
   it("banco sem a coluna archived_at (42703) → refaz sem o filtro e CRIA, em vez de 404", async () => {
     mockAuthzOk("admin");
     vi.mocked(createAdminClient).mockReturnValue(

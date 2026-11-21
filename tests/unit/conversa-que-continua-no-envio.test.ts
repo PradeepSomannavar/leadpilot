@@ -1,32 +1,3 @@
-/**
- * #3732 — a RECUSA diz para onde ir.
- *
- * ─── O que a issue mediu ────────────────────────────────────────────────────
- *
- * Numa empresa com um número por vendedor, a conversa antiga não pôde seguir o
- * vendedor (o contato já tem conversa no número dele): ela fica com o dono novo
- * num número que não é dele, e o envio responde
- *
- *   "Esta conversa está no número de outro atendente, e você tem número próprio.
- *    Responda ao cliente pela conversa do seu número, ou peça que esta seja
- *    transferida para você."
- *
- * — mandando transferir uma conversa que já é de quem está tentando responder.
- * A pessoa não sabia para onde ir.
- *
- * ─── O que este arquivo prova ───────────────────────────────────────────────
- *
- * 1. Com continuação no número de quem envia, a recusa leva o ID da conversa
- *    nova e o nome de quem atende, e a frase aponta para lá.
- * 2. Com continuação no número de OUTRA pessoa, a frase nomeia essa pessoa.
- * 3. CONTROLE: sem continuação (o banco devolve nulo), a frase de sempre fica —
- *    a guarda do número não muda de comportamento por causa do aviso.
- *
- * O banco é dublado: a regra de "qual conversa continua" mora na
- * `fn_conversa_que_continua` (migration 9054) e é medida em
- * `tests/invariants/o-numero-segue-o-vendedor.test.ts`. Aqui o que se mede é o
- * contrato da ROTA: o detalhe chega no 409, junto com a frase.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const admin = vi.hoisted(() => ({ rpc: vi.fn(), linha: vi.fn() }));

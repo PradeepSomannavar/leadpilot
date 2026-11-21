@@ -1,16 +1,3 @@
-/**
- * O ORQUESTRADOR da exclusão de tenant — a ordem é o desenho.
- *
- * A transação do banco está provada contra Postgres em
- * `tests/invariants/gestao-de-tenants.test.ts` e
- * `tests/invariants/exclusao-recusa-cobranca.test.ts`. Aqui se mede o que o
- * banco não vê: que as recusas acontecem ANTES de tocar em qualquer coisa
- * (inclusive a suspensão por cobrança), que as credenciais são LIDAS antes da
- * transação mas o mundo externo (WhatsApp, voz, loja) só é desligado DEPOIS do
- * commit — se o banco recusar, nada lá fora caiu —, que Storage e logins vêm
- * depois, e que um login que o GoTrue recusa apagar fica registrado como
- * mantido em vez de derrubar a exclusão.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const passos: string[] = [];
@@ -147,9 +134,6 @@ function adminFalso(c: Cenario) {
       }
       if (fn === "fn_logins_sem_vinculo") return { data: c.semVinculo ?? [], error: null };
       if (fn === "fn_arquivos_da_organizacao") {
-        // Como o PostgREST: o conjunto vem ordenado por (bucket, nome), a partir
-        // do cursor, e cortado em `max_rows` (1000, supabase/config.toml) sem
-        // erro nem aviso — além do `p_limite` que a função aplica.
         const a = args as { p_apos_bucket?: string | null; p_apos_nome?: string | null; p_limite?: number };
         const ordenados = [...(c.arquivos ?? [])].sort((x, y) =>
           x.bucket_id === y.bucket_id ? (x.name < y.name ? -1 : 1) : x.bucket_id < y.bucket_id ? -1 : 1,

@@ -1,26 +1,4 @@
 // @vitest-environment node
-/**
- * A CONVERSA QUE NASCE DURANTE A TRAVA DO CONTATO (issue #2748).
- *
- * O gatilho `fn_conversa_calcula_trava_do_contato` lia `contacts` sem lock. Se
- * o contato recebia `force_human` (transação ainda aberta) enquanto a conversa
- * dele nascia, a leitura enxergava a versão antiga e o bit nascia FALSO — a
- * conversa aparecia em `automatico` até a próxima escrita no contato.
- *
- * Duas sessões de verdade, no Postgres efêmero do `test:db`:
- *
- *   ⭐ o caso da corrida — uma sessão segura o `update … force_human` sem
- *      commit enquanto a outra cria a conversa: com `for share` a segunda
- *      ESPERA o commit e o bit nasce `aguardando`; sem ele, nasce `automatico`
- *      e este arquivo fica vermelho.
- *
- *   ⭐ o pulo da leitura — a tentativa de INSERT do upsert de mensagem passa
- *      pelo gatilho ANTES de o conflito ser detectado; quando a conversa já
- *      existe o valor seria descartado, e a leitura com lock a cada mensagem
- *      era o custo que a medição da issue mostrou (-10% a -20%). O segundo
- *      caso prova que a mensagem em conversa existente NÃO espera a trava —
- *      e que o bit continua sendo mantido pelo gatilho do contato.
- */
 import { spawn } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
@@ -39,11 +17,6 @@ const C1 = "aaaaaaaa-0000-4000-8000-00000000f1c1";
 
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/**
- * Uma sessão psql ASSÍNCRONA (para rodar em paralelo com a do teste), devolvendo
- * o tempo de parede — é ele que prova a espera de lock. O `sql()` do gov-helpers
- * é síncrono de propósito; concorrência entra por aqui.
- */
 function psqlAssincrono(script: string): Promise<{ saida: string; ms: number }> {
   return new Promise((resolve, reject) => {
     const t0 = Date.now();
@@ -64,16 +37,6 @@ function psqlAssincrono(script: string): Promise<{ saida: string; ms: number }> 
   });
 }
 
-/**
- * O mesmo script, com o tempo medido pelo RELÓGIO DO BANCO em volta da
- * chamada, na mesma sessão; a última linha da saída é esse tempo, em ms.
- *
- * O tempo de parede do `psqlAssincrono` inclui subir `docker exec` + `psql`,
- * e esse custo é da máquina, não da trava: numa VPS com CPU disputada (roubo
- * do hipervisor) a subida sozinha passou de 700 ms, sem trava nenhuma. Com o
- * relógio do banco, o caso do pulo mede só o que ele testa: se a chamada
- * esperou a trava.
- */
 function comTempoNoBanco(chamada: string): string {
   return [
     "select clock_timestamp() as t0 \\gset",
@@ -135,11 +98,6 @@ describe("a conversa que nasce durante a trava do contato (issue #2748)", () => 
     await psqlAssincrono(`select public.fn_upsert_wa_conversation('${ORG}', '${C1}', '${SESS}');`);
     expect(bitDaConversa()).toBe("false");
 
-    // A sessão concorrente segura um UPDATE do contato que NÃO mexe em
-    // `force_human`/`is_blocked` — a forma exata do upsert de contato que toda
-    // mensagem recebida faz. (Mudar a trava de verdade faria o gatilho do
-    // contato segurar a CONVERSA, e aí o conflito do upsert espera a conversa,
-    // não a leitura — preexistente e fora do escopo desta cerca.)
     const segurando = psqlAssincrono(
       `begin;\nupdate public.contacts set phone_number = phone_number where id = '${C1}';\nselect pg_sleep(2);\ncommit;`,
     );

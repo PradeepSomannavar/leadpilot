@@ -1,33 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O NÚMERO DE PÉ, MAS NÃO INTEIRO — que a tela dizia "Conectado".
- *
- * ─── O defeito (27/10/2026) ─────────────────────────────────────────────────
- *
- * A sonda de saúde do canal intermediado (`GET /v1/accounts/{id}/health`)
- * traz dois campos que `checkHealth` ignorava:
- *
- *   - `platformConnection.inboundWebhookSubscribed: false` — a Meta diz que o
- *     webhook de mensagens do número não chega ao provedor: ele ENVIA e não
- *     RECEBE. As mensagens dos clientes somem sem sintoma nenhum no envio;
- *   - `messagingRestriction` — a plataforma recusou envio do número com 131042
- *     (pagamento), 131031 (conta bloqueada) ou 368 (política).
- *
- * Com os dois ignorados, o número figurava `WORKING`, sem aviso e sem motivo.
- *
- * ─── O que este arquivo prende ──────────────────────────────────────────────
- *
- * - a leitura dos dois campos, na forma MEDIDA numa instalação real
- *   (27/10/2026: `inboundWebhookSubscribed` booleano dentro de
- *   `platformConnection`; `messagingRestriction` na RAIZ, `null` sem restrição);
- * - que o status continua `WORKING` — barrar o envio seria pior (a restrição só
- *   se desfaz quando uma mensagem volta a ser entregue);
- * - o aviso na Central (crítico, no idioma da organização, uma vez por episódio,
- *   fechado quando a sonda volta limpa) e o motivo em `status_reason`, que a
- *   tela de Conexões mostra.
- */
-
 const ORG = "00000000-0000-4000-8000-000000000297";
 
 const zernioCreds = vi.fn(async () => ({

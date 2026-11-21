@@ -1,18 +1,3 @@
-/**
- * A POLÍTICA DE QUEDA DA ASSINATURA É O QUE O ITEM 3 DA ISSUE #1639 PEDE.
- *
- * A issue descreve o caminho novo em quatro itens, e três deles dependem de
- * decisões que o mantenedor ainda não tomou (como o login do Codex é obtido,
- * guardado e renovado; onde mora o token; se nasce desligado). O item 3 é o
- * único escrito por inteiro — e é o que dói: uma queda mal classificada troca a
- * conta da empresa errada, manda o mesmo corpo recusado para outra credencial, ou
- * deixa o cliente sem resposta.
- *
- * Cada caso aqui é um formato de falha REAL do caminho por assinatura: janela de
- * uso estourada, token do login vencido, assinatura inativa, 5xx do provedor e
- * rede — mais o 4xx que NÃO é da credencial, que sem reserva passa para um
- * humano em vez de calar (#3371, fatias 1 e 2).
- */
 import { describe, expect, it } from "vitest";
 
 import { IDS_DE_PROVEDOR } from "@/lib/ai/pontos/provedores";
@@ -32,9 +17,6 @@ describe("classificarFalhaDaAssinatura — o que aconteceu", () => {
     ["janela de uso estourada", 429, null, "limite_de_uso"],
     ["crédito esgotado devolve 402", 402, null, "limite_de_uso"],
     [
-      // #3371: o incidente. O ChatGPT por assinatura esgota a cota com HTTP 400,
-      // e o status sozinho mandava o caso para "erro nosso" — a reserva não era
-      // tentada e o turno morria em silêncio.
       "400 do ChatGPT dizendo Subscription Sharing usage limit (#3371)",
       400,
       "The ChatGPT user has reached their Subscription Sharing usage limit",
@@ -137,9 +119,6 @@ describe("decidirQuedaDoProvedor — quem tem direito a cair", () => {
   });
 
   it("o 400 que DIZ ser limite de uso é limite de uso — e cai para a reserva (#3371)", () => {
-    // O caso do incidente de 23/10/2026: o ChatGPT por assinatura devolveu
-    // HTTP 400 com a cota estourada, o status sozinho classificava como erro
-    // nosso, a reserva não era tentada e o agente ficou ~30 minutos calado.
     const decisao = decidirQuedaDoProvedor({
       provider: PROVEDOR_POR_ASSINATURA,
       status: 400,
@@ -164,10 +143,6 @@ describe("decidirQuedaDoProvedor — quem tem direito a cair", () => {
   });
 
   it("provedor nativo que falha segue com o desfecho de sempre — não cai para chave alheia", () => {
-    // A assinatura fica de fora do laço COM PROPÓSITO: para
-    // `decidirQuedaDoProvedor` a regra é POR VOCABULÁRIO — `openai-assinatura`
-    // É o caminho por assinatura, e é exatamente o que os casos acima cobrem.
-    // Este laço mede os provedores NATIVOS, que não têm esse direito.
     for (const id of IDS_DE_PROVEDOR.filter((x) => x !== PROVEDOR_POR_ASSINATURA)) {
       expect(
         decidirQuedaDoProvedor({ provider: id, status: 401, temChaveDeReserva: true }),

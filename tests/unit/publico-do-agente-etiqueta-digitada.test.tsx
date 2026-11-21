@@ -1,12 +1,3 @@
-/**
- * O CAMPO DE ETIQUETAS DO PÚBLICO ACEITA DIGITAÇÃO (#3722).
- *
- * O campo exibia a lista já limpa (`lista.join(", ")`) e relia a cada tecla:
- * a vírgula e o espaço do fim sumiam no meio da digitação, e quem digitava
- * "cliente ativo, contrato" gravava "clienteativocontrato" — um público que
- * não casa com contato nenhum. Aqui se digita tecla a tecla, num editor com
- * estado real, como o AgentForm faz.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";

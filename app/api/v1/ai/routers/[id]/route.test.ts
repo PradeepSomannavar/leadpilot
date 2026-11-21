@@ -5,18 +5,6 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * GET /api/v1/ai/routers/:id é a rota que o editor rebusca depois de salvar.
- * Se ela não devolve `flow_pointer_id`, o baseline do editor vira "nenhuma
- * intenção tem roteiro": o Salvar fica ligado depois de vincular, e escolher
- * "Nenhum" deixa o draft igual ao baseline — o desvínculo nunca é gravado e a
- * intenção segue disparando o roteiro.
- *
- * #4340 (segunda metade) — PATCH com `channel_session_id` é o gesto de levar o
- * roteador para o número novo. Aqui se prova que a rota ACEITA o campo, que a
- * régua (só sai de número arquivado) é aplicada e que a mudança é auditada.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));

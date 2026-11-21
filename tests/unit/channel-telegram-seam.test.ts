@@ -12,23 +12,6 @@ import { origemDoNegocioPeloCanal } from "@/lib/channels/origem-do-negocio";
 import { getAdapter } from "@/lib/channels";
 import { TELEGRAM_SECRET_HEADER } from "@/lib/channels/bot/webhook";
 
-/**
- * O BOT DO TELEGRAM NO SEAM — capability, lista de canais, origem e a porta de
- * entrada.
- *
- * ## Por que este arquivo existe
- *
- * Os módulos do canal podem estar certos e o canal mesmo assim não existir: quem
- * decide se um provider ENTRA é a matriz de capabilities, a lista
- * `PROVIDERS_DE_MENSAGEM` e o ramo do webhook. Foi assim que o Datafy nasceu
- * invisível (fora de `PROVIDERS_DE_MENSAGEM`, sem botão e sem ingestão).
- *
- * E há a armadilha oposta, medida no #3358/#3364: um canal SEM telefone que
- * entra em `PROVIDERS_DE_TELEFONE` faz o lembrete por telefone escolhê-lo para
- * discar para um número que ele não alcança. O Telegram não tem telefone; ficar
- * de fora dessa lista é o contrato, não um detalhe.
- */
-
 const SEGREDO = "b".repeat(64);
 const RAW = JSON.stringify({ update_id: 1 });
 

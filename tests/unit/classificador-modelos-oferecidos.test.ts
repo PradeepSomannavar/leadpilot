@@ -1,10 +1,3 @@
-/**
- * A lista de modelos do classificador só pode oferecer caminho que TEM como
- * funcionar. Oferecer o catálogo inteiro produz o pior desfecho: o operador
- * escolhe um modelo de um provedor sem chave, salva, e a tela passa a dizer
- * "nenhuma intenção casou" — uma frase sobre o texto dele, não sobre a chave que
- * falta.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { listClassifierModels } from "@/lib/ai/classifier-models";

@@ -1,21 +1,3 @@
-/**
- * A CORREÇÃO DO PASSADO (migration 0531) TROCA SÓ O QUE ESTAVA ERRADO.
- *
- * Antes do conserto, todo negócio aberto por uma conversa do Instagram ou do
- * Facebook nascia com `crm_leads.source = 'whatsapp'`. A 0531 corrige os que já
- * existem, e o critério é o vínculo exato que `garantirLeadDaConversa` grava: a
- * atividade `lead_created` de `source_module = 'canal.ingest'`, cuja
- * `source_id` é a conversa que fez o negócio nascer.
- *
- * O que se prova aqui, num banco de verdade:
- *   - o negócio do Instagram e o do Facebook passam a dizer a rede;
- *   - o negócio do WhatsApp continua WhatsApp;
- *   - a origem de anúncio (`meta_ads`) não é atropelada pelo canal;
- *   - um negócio sem a atividade de nascimento da conversa não é tocado;
- *   - a correção não atravessa organização: a atividade de B que aponta para o
- *     id de uma conversa de A não casa;
- *   - a segunda execução não muda nada (o `update.sh` reaplica o baseline).
- */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 

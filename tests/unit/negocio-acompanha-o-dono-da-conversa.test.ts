@@ -1,30 +1,3 @@
-/**
- * #4019 — O NEGÓCIO ABERTO ACOMPANHA O DONO DA CONVERSA: CADA CAMINHO, E A RLS
- * QUE NÃO FOI AFROUXADA.
- *
- * ─── O que já está entregue (medido, com arquivo:linha no PR) ───────────────
- *
- * A régua desceu para a PORTA ÚNICA da atribuição, `fn_conversation_assign`
- * (migration 9208, PR #4046): transferir leva o negócio aberto do contato;
- * assumir, fila, carteira e passagem só dão dono a negócio SEM responsável.
- * Como todo caminho de troca de dono passa por essa função, o negócio acompanha
- * sem que nenhuma rota repita a regra.
- *
- * ─── O que este arquivo cerca ───────────────────────────────────────────────
- *
- * Que os caminhos CONTINUEM passando pela porta única — um `update` direto de
- * `crm_leads.owner_user_id` numa rota voltaria a deixar o card para trás nas
- * outras. E que a permissão continue sendo a de quem clicou: a escrita do
- * negócio dentro da definer exige `fn_can_view_lead` sobre o responsável ATUAL
- * (o USING de `crm_leads_update`) e sobre o NOVO (o WITH CHECK). Se alguém
- * "consertar" o caminho 1 do #4019 apagando essa condição, o teste fica
- * vermelho: a RLS não se afrouxa por dentro.
- *
- * O caminho 1 (Atendente transferindo para colega em `own_and_unassigned`) e o
- * caminho 4 (contato com mais de um negócio aberto) NÃO são consertados aqui —
- * são decisão de produto, e o teste abaixo fixa o comportamento atual para que
- * a decisão seja tomada de propósito, não por acidente.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -94,10 +67,6 @@ describe("#4019 — cada caminho de troca de dono passa pela porta única", () =
   }
 
   it("nenhuma rota de conversa escreve o dono do negócio por fora da porta única", () => {
-    // A régua mora dentro da função; rota que faz `update crm_leads owner_user_id`
-    // à mão deixaria os outros caminhos para trás — é o defeito que o #4019 mede.
-    // O worker de roteamento é a exceção declarada: `adotarLeadsDoContato` adota
-    // negócio SEM dono (issue #144), e o teste seguinte prova a guarda.
     const rotas = [
       "app/api/v1/conversations/[id]/transfer/route.ts",
       "app/api/v1/conversations/[id]/claim/route.ts",

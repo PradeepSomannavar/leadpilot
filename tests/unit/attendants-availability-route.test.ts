@@ -1,16 +1,3 @@
-/**
- * A REDE DE SEGURANÇA QUE NÃO EXISTIA.
- *
- * A doutrina de extração (briefing IA 360, Decisão 4) diz "o teste existente da
- * rota é a rede de segurança". `GET /api/v1/attendants/availability` **não tinha
- * teste nenhum** — nem unitário nem invariante. A extração do roster para
- * `lib/escalacao/atendentes.ts` foi feita mesmo assim (a capacidade do agente
- * precisa da MESMA regra), então a rede vem agora, junto.
- *
- * O que ela prende é o CONTRATO que a tela consome (`hooks/team/useAttendants.ts`
- * → `AttendantAvailability`): renomear um campo aqui quebraria o painel de
- * atendimento em silêncio — a tabela renderiza `undefined` sem erro nenhum.
- */
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -102,9 +89,6 @@ const EQUIPE = {
       last_heartbeat_at: new Date().toISOString(),
     },
     {
-      // O Bruno está de plantão, mas sem sinal de tela — a linha que a issue
-      // #996 existe para o operador poder ver (as duas coisas na mesma linha,
-      // sem uma apagar a outra).
       user_id: BRUNO,
       is_available: true,
       capacity: 5,
@@ -132,24 +116,6 @@ describe("GET /api/v1/attendants/availability", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: Array<Record<string, unknown>> };
 
-    // O contrato de `AttendantAvailability` (hooks/team/useAttendants.ts). Um
-    // campo a menos aqui é uma coluna vazia na tela, sem erro nenhum.
-    //
-    // ⚠️ `last_heartbeat_at` e `present` ENTRARAM (issue #996). A coluna tinha
-    // saído do fio por não ter leitor do outro lado — não havia emissor de
-    // presença nenhum, então entregá-la à tela era campo sem sentido. Agora há
-    // emissor (`POST /api/v1/attendants/presence`), há leitor (o selo de
-    // presença na tela Equipe) e há leitor não-tela
-    // (`crm_list_available_attendants`), e o que a tela consome é `present` —
-    // derivado no SERVIDOR com o prazo de `lib/atendimento/presenca.ts`.
-    //
-    // `sector_ids` ENTROU com os setores (0801) e virou lista na 9062: a coluna "Setor" e o
-    // filtro da aba Atendimento leem daqui, sem uma chamada por linha.
-    //
-    // `sector_id` (singular) FICA, mesmo depois do N:N: é o campo que quem já
-    // consome esta resposta lê hoje, e tirá-lo seria quebrar cliente para
-    // entregar recurso novo (revisão do mantenedor, 31/10). Ele carrega o
-    // primeiro setor; o conjunto é `sector_ids`.
     expect(Object.keys(body.data[0] ?? {}).sort()).toEqual(
       [
         "capacity",
@@ -188,15 +154,9 @@ describe("GET /api/v1/attendants/availability", () => {
     const bruno = body.data.find((r) => r.user_id === BRUNO);
     const carla = body.data.find((r) => r.user_id === CARLA);
 
-    // Sinal fresco ⇒ presente; sinal de uma hora atrás ⇒ não presente. O prazo
-    // mora num lugar só (`lib/atendimento/presenca.ts`), e é o servidor que o
-    // aplica: a tela lê o booleano, não recalcula a conta.
     expect(ana?.present).toBe(true);
     expect(bruno?.present).toBe(false);
 
-    // E as duas metades convivem: estar de plantão não é ter sinal, e ter sinal
-    // não é estar de plantão. O Bruno está de plantão sem sinal de tela; a Ana
-    // tem sinal e plantão. Nenhum dos dois vira um do outro aqui.
     expect(bruno?.is_available).toBe(true);
     expect(ana?.is_available).toBe(true);
 

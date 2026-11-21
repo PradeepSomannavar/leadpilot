@@ -3,19 +3,6 @@ import pg from "pg";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * O INSTRUMENTO, medido antes de medir.
- *
- * `tests/pg-como-supabase.ts` é o que permite exercitar código que fala
- * `supabase.from(...)` contra o Postgres real do `test:db`. Um adaptador que
- * ignorasse um `.eq()` faria os testes que dependem dele passarem **pelo motivo
- * errado** — e nada vermelharia.
- *
- * Cada caso aqui é a sabotagem de uma peça do adaptador: filtro que não filtra,
- * ordem que não ordena, `maybeSingle` que engole duplicata, erro de constraint
- * que vira exceção em vez de `{error}`. Se um deles for removido, o teste que o
- * usa perde a garantia sem avisar.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -82,10 +69,6 @@ describe("o adaptador FILTRA", () => {
 });
 
 describe("o adaptador COMPARA — `lt`/`gt`, não só igualdade", () => {
-  // Nasceram por pressão do mesmo mecanismo que trouxe `update` e `rpc`: o
-  // `naoImplementado` estourou quando `vencePropostasDeDado` chamou `.lt`. Se
-  // tivesse devolvido vazio, os 7 casos de vencimento ficariam VERDES medindo
-  // nada — "nenhuma proposta vencida" é o resultado natural de uma lista vazia.
   it("`lt` filtra por menor que, e não devolve a tabela inteira", async () => {
     const { data } = await db
       .from("crm_pipelines")
@@ -195,10 +178,6 @@ describe("o adaptador distingue os desfechos que o PostgREST distingue", () => {
 });
 
 describe("UPDATE — implementado depois, e por pressão do próprio adaptador", () => {
-  // `update` não existia; `patchContactHandler` o chamou e o adaptador ESTOUROU
-  // em vez de devolver vazio. Foi o `naoImplementado` fazendo o trabalho dele:
-  // se tivesse devolvido `{data:null,error:null}`, os 7 casos de
-  // `contato-consent-e-auditoria.test.ts` teriam ficado VERDES medindo nada.
   it("atualiza só as linhas do filtro", async () => {
     const { rows } = await pool.query<{ id: string }>(
       `insert into crm_pipelines (organization_id, name, slug, position)
@@ -240,11 +219,6 @@ describe("UPDATE — implementado depois, e por pressão do próprio adaptador",
   });
 
   it("com `.select()`, o await direto devolve AS LINHAS — não null", async () => {
-    // ⚠️ Este caso nasceu de um furo que o CI pegou. O repo usa
-    // `update().eq(id).eq(campo).select("id")` + `if (linhas.length === 0)` como
-    // TRAVA otimista ("um humano mexeu no meio da operação"). Devolvendo `null`,
-    // toda escrita bem-sucedida virava conflito: o adaptador afirmava que a
-    // trava disparou quando o UPDATE tinha funcionado.
     const { rows } = await pool.query<{ id: string }>(
       `insert into crm_pipelines (organization_id, name, slug, position)
        values ($1, 'Trava', 'trava-otimista', 97) returning id`,
@@ -321,12 +295,6 @@ describe("rpc — argumentos NOMEADOS, como o PostgREST", () => {
 });
 
 describe("o adaptador FILTRA POR CONJUNTO — `in`", () => {
-  // Nasceu pelo mesmo mecanismo dos anteriores, e desta vez por pressão de um PR
-  // de contribuidor: a cascata de LGPD passou a cancelar a régua do contato
-  // anonimizado com `.in("status", STATUS_DA_REGUA_VIVA)`. Um `in` que
-  // devolvesse vazio deixaria o invariante VERDE afirmando que a cascata
-  // cancelou a régua — "nenhuma régua viva" é o desfecho natural de uma lista
-  // vazia.
   it("`in` traz só os do conjunto, e não a tabela inteira", async () => {
     const { data } = await db
       .from("crm_pipelines")

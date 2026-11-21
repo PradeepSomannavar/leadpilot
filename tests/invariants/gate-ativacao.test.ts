@@ -14,17 +14,6 @@ import {
   type CtxAtivacao,
 } from "../../scripts/lib/gate-ativacao";
 
-/**
- * O preflight do `scripts/ativar-gate-elegibilidade-ia.ts` contra Postgres REAL
- * (baseline.sql aplicado pelo harness). Prova que:
- *   - a query base da elegibilidade roda no schema do produto;
- *   - "agente publicado" é detectado;
- *   - a contagem de conversas que perdem a IA está certa;
- *   - contato antigo / sem origem NÃO é autorizado em modo allowlist;
- *   - campanha genérica é RECUSADA (FAIL), específica passa;
- *   - o plano de escrita toca SÓ channel_sessions.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER não setado — rode via scripts/test-db.sh");
 const PORT = Number(process.env.TEST_DB_PORT ?? 54329);
@@ -181,9 +170,6 @@ describe("preflight do ativar-gate contra Postgres real", () => {
   });
 
   it("checkImpactoConversas · enxerga o modo 'IA com o dono' (#3967): dono humano + modo ligado segue elegível", async () => {
-    // A coluna tem de chegar como BOOLEANO. Com `cv.metadata->>'ai_com_dono'` ela
-    // chegava como o texto 'true', o `=== true` do preflight nunca casava e a
-    // conversa contava como "já não recebia IA" — o oposto do que o motor faz.
     const DONO = `${P}30`;
     await q(`insert into auth.users (id, email) values ($1, 'gate-ativ-dono@invariant.test') on conflict (id) do nothing`, [DONO]);
     await q(

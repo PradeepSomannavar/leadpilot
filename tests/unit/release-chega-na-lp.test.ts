@@ -5,33 +5,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * TODA RELEASE APARECE NA PÁGINA DE CHANGELOG DA LP — E O CI CONFERE.
- *
- * ## A regra
- *
- * `docs/doctrine/versionamento.md`, seção "A vitrine". A LP (repositório
- * `deskcomm-site`) tem uma página de changelog em pt-BR, en e es que lê o
- * `CHANGELOG.md` da `main`. Ninguém escreve release no site: a versão chega lá
- * sozinha, e o último passo do job `cortar-tag` confere que chegou.
- *
- * ## Por que um teste de FORMA
- *
- * O comportamento só existe num corte de release real, e quem o prova é o próprio
- * passo, que falha alto quando a LP não lista a versão. Aqui se guarda o que torna
- * aquele passo verdadeiro — ele existir, rodar DEPOIS das imagens, só no corte e
- * só no repositório oficial, e reprovar em vez de avisar — e o contrato que a LP
- * lê: o formato do cabeçalho de cada seção do CHANGELOG.
- *
- * A exceção é o diagnóstico do ramo de erro, que é EXECUTADO com um curl falso:
- * o que ele promete — dizer se cada página que faltou respondeu 404 ou 200 — é
- * uma saída, e forma nenhuma do YAML a prova.
- *
- * O contrato mora nos dois lados de propósito. O leitor da LP
- * (`deskcomm-site/lib/changelog.ts`) usa esta mesma expressão; se alguém mudar o
- * cabeçalho do CHANGELOG aqui, este teste reprova ANTES de a LP perder a versão
- * em silêncio.
- */
 const RAIZ = process.cwd();
 const release = readFileSync(join(RAIZ, ".github/workflows/release.yml"), "utf8");
 const doutrina = readFileSync(join(RAIZ, "docs/doctrine/versionamento.md"), "utf8");
@@ -49,19 +22,6 @@ function passo(nome: string): string {
   return nome + (fim === -1 ? resto : resto.slice(0, fim));
 }
 
-/**
- * Executa o `run:` do passo da LP contra respostas escolhidas, sem rede e sem espera.
- *
- * O bash é o do arquivo que o CI usa, como em `guarda-da-release-reconhece-o-corte.test.ts`. À frente
- * dele vão `curl` e `sleep` como FUNÇÕES, que o bash procura antes do PATH — e não como executáveis
- * falsos: um cenário que reprova chama o curl 105 vezes (35 tentativas × 3 páginas). Medido no macOS,
- * sozinho, o caso levou de 3,4 a 6,3 s com um processo por chamada e ~0,2 s com funções, contra um
- * `testTimeout` de 15 s que vale para a suíte inteira rodando em paralelo.
- *
- * Cada resposta é o status e o HTML de um caminho; caminho sem resposta responde 404, e o status
- * `000` imita o site fora do ar (o curl sai com 7). O `LP` é uma porta local fechada: se uma mudança
- * no passo contornar a função, o curl de verdade é recusado na hora em vez de sair para a rede.
- */
 function rodarPassoLp(respostas: Record<string, { status: string; html?: string }>) {
   const bloco = passo(PASSO_LP);
   const iRun = bloco.indexOf("run: |");
@@ -89,10 +49,6 @@ function rodarPassoLp(respostas: Record<string, { status: string; html?: string 
     '  if [ -f "$pasta/status" ]; then read -r status < "$pasta/status"; fi',
     '  if [ "$status" = 000 ]; then if [ -n "$formato" ]; then printf 000; fi; return 7; fi',
     '  if [ -n "$falha_http" ] && [ "$status" -ge 400 ]; then return 22; fi',
-    // `-o` grava o CORPO no arquivo, como o curl de verdade — não "não emite corpo".
-    // Enquanto esta linha só escrevia em stdout, um passo que usasse `-o` recebia
-    // corpo VAZIO com o status CERTO, e o caso de sucesso reprovava como se fosse
-    // regressão do passo. O engano é caro justamente porque o status vinha certo.
     '  if [ -f "$pasta/html" ]; then IFS= read -r html < "$pasta/html"; fi',
     '  if [ "$corpo" = "-" ]; then printf "%s\\n" "$html"; else printf "%s\\n" "$html" > "$corpo"; fi',
     '  if [ -n "$formato" ]; then printf "%s" "$status"; fi',
@@ -161,19 +117,6 @@ describe("a release chega à página de changelog da LP", () => {
     const bloco = passo(PASSO_LP);
     for (const p of ["/changelog", "/en/changelog", "/es/changelog"]) expect(bloco).toContain(p);
     expect(bloco).toContain("https://www.deskcomm.com.br");
-    // Todo ramo que anuncia erro precisa sair com 1. Contar "existe um exit 1" não basta: a
-    // sabotagem que tirou só o primeiro passou verde com essa régua.
-    //
-    // São TRÊS, e o número subiu de 2 para 3 de propósito em 19/09/2026:
-    //   1. a lista não trouxe a versão — a vitrine está viva e o CHANGELOG que ela lê não tem;
-    //   2. a página da própria versão não abre;
-    //   3. a VITRINE INTEIRA está fora do ar — as três páginas com status que nenhuma espera
-    //      conserta, em duas tentativas seguidas.
-    //
-    // O terceiro nasceu de um incidente medido: a Vercel desativou o deploy da LP por cobrança e
-    // devolveu 402 em tudo. Sem ele, o passo gastava os 47 minutos inteiros para então dizer "a
-    // versão não aparece" — diagnóstico errado, e o caro: quem lesse o run concluiria que a
-    // RELEASE quebrou, quando tag, release e imagens já tinham sido conferidas.
     const ramos = [...bloco.matchAll(/\n(\s+)if \[[^\n]*\]; then\n([\s\S]*?)\n\1fi\b/g)].map((m) => m[2] ?? "");
     const ramosDeErro = ramos.filter((r) => r.includes("::error::"));
     expect(ramosDeErro.length, "o passo deixou de ter os três ramos de erro").toBe(3);
@@ -186,33 +129,8 @@ describe("a release chega à página de changelog da LP", () => {
     expect(bloco).not.toContain("continue-on-error");
     // A sonda procura o LINK da versão: o número solto casa "1.2.1" dentro de "1.2.10".
     expect(bloco).toContain('href=\\"${p}/${VERSAO}\\"');
-    // E procura sem pipeline. Sob `pipefail`, `printf "$html" | grep -q` dá a versão como faltando
-    // quando o HTML tem quebra de linha depois do link: o grep sai no primeiro casamento e o printf
-    // morre de SIGPIPE (141).
-    //
-    // O `changelog.html` que o site gera hoje vem em UMA linha só e NÃO dispara isso — a medição
-    // INJETOU uma quebra logo depois do link para alcançar o defeito. Ela vale mesmo assim porque
-    // o formato do HTML é do gerador, não do contrato: ele ganha quebra sem avisar ninguém daqui.
-    // Medido contra as TRÊS páginas do build do `deskcomm-site`
-    // (`.next/server/app/{,en/,es/}changelog.html`), cada uma com `wc -l` = 0 — o tamanho em bytes
-    // muda a cada release e por isso não está escrito aqui; a propriedade que importa é a ausência
-    // de quebra, e ela se confere com `wc -l`. 20 rodadas de cada forma, nos três idiomas, em bash
-    // 5.2.21/grep 3.11 (ubuntu:24.04) e em bash 5.3.9/BSD grep 2.6.0 (macOS), com o mesmo placar:
-    //
-    //   arquivo real          pipeline 20/20 listada · [[ ]] 20/20 · grep <<< 20/20
-    //   uma quebra injetada   pipeline  0/20 listada · [[ ]] 20/20 · grep <<< 20/20
     const sonda = bloco.split("\n").filter((l) => l.includes('href=\\"${p}/${VERSAO}\\"'));
     expect(sonda, "a sonda do link deixou de ser uma linha só").toHaveLength(1);
-    // Duas formas alimentam o grep sem pipeline, e o teste aceita as DUAS: a comparação de padrão
-    // do bash e a here-string. Prender uma só faria a outra — que a medição acima mostra igualmente
-    // imune — reprovar sem defeito, e vermelho que não aponta defeito ensina a contornar o guarda.
-    // O que segue proibido é PIPELINE, e é a asserção logo abaixo que o cobra.
-    //
-    // Por isso a lista é de PADRÃO e não de string literal: o espaço depois do `<<<` é opcional em
-    // bash, as duas grafias são o mesmo redirecionamento, e a que este repositório já usa é a SEM
-    // espaço (`grep -c '<<<"' triagem/scripts/complemento.sh` = 4, com espaço = 0; e
-    // `triagem/TRIAGEM.md`, achado 61, prescreve literalmente `grep ... <<<"$DIFF"`). Cobrar
-    // igualdade de texto reprovava exatamente a grafia da casa.
     const SONDAS_SEM_PIPELINE = [
       /^if \[\[ "\$html" == \*"href=\\"\$\{p\}\/\$\{VERSAO\}\\""\* \]\]; then$/,
       /^if grep -qF "href=\\"\$\{p\}\/\$\{VERSAO\}\\"" <<< ?"\$html"; then$/,
@@ -229,11 +147,6 @@ describe("a release chega à página de changelog da LP", () => {
   });
 
   it("quando a LP não lista a versão, o erro nomeia o status de cada página que faltou", () => {
-    // O `|| true` da sonda faz um 404 virar HTML vazio, e HTML vazio reprova igual a uma página no
-    // ar que não lista a versão. São desfechos opostos — 404 é a vitrine fora do ar, e nenhuma
-    // espera conserta; 200 é a versão que não chegou ao CHANGELOG que a LP lê — e só o status os
-    // separa. Por isso o passo é EXECUTADO: uma regex sobre o YAML aceitaria um laço que imprime
-    // o status da página errada.
 
     // Controle: com a versão nas três páginas o passo sai 0. Sem isto, um curl falso quebrado
     // reprovaria os casos abaixo pelo motivo errado.

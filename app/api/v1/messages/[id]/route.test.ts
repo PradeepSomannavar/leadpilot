@@ -111,9 +111,6 @@ describe("alterar mensagem enviada", () => {
         conteudo_preservado: true,
       }),
     }));
-    // `api_audit_log` é append-only, com retenção de 5 anos, e sobrevive ao
-    // apagamento da organização: o corpo da mensagem NÃO entra na trilha, senão
-    // vira dado pessoal fora do alcance da cascata de anonimização.
     expect(JSON.stringify(state.audit.mock.calls)).not.toContain("antes");
   });
 

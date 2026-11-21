@@ -6,20 +6,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * A COMPOSIÇÃO DO PEDIDO CHEGA AO BANCO — pelo turno real (handler de
- * `inbound_turn`) e o Postgres do baseline (migration 9105).
- *
- * `llm_calls` só tinha totais, e o traço do turno gravava `historico_mensagens`
- * sempre nulo. Aqui o modelo é um dublê roteirizado em 2 passos (envio com 1000
- * tokens de entrada, depois o encerramento com 1100), e o que se mede é o que o
- * banco recebeu:
- *  - a linha `agent_turn` tem `passos=2`, `entrada_do_primeiro_passo=1000`,
- *    `input_tokens=2100`, tamanhos maiores que 0, nenhuma mídia e o hash;
- *  - o traço do turno grava a janela que de fato entrou na abertura;
- *  - um segundo turno do mesmo agente, sem prospecção, grava o MESMO prefixo.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -68,9 +54,6 @@ const texto = (t: string, entrada: number) => ({
 });
 const FECHAMENTO = JSON.stringify({ commitments: [], objections: [], next_action: null, rolling_summary: "t" });
 
-// Uma fala DIFERENTE por turno: a mesma cópia três vezes na organização é vetada
-// pelo anti-spinning (`mass_identical`), e o veto puxa uma chamada de correção —
-// outra linha `agent_turn` que não é o que este arquivo mede.
 const FALAS = [
   "Oi! Já te ajudo.",
   "Claro, o plano anual sai mais em conta.",

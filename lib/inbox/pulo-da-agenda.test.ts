@@ -2,15 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { hrefDoCompromisso, puloDaAgendaDaMensagem } from "./pulo-da-agenda";
 
-/**
- * O DISCRIMINADOR DO PULO DA AGENDA É O PAR QUE O BANCO JÁ GRAVA (#3848):
- * `status = failed` + `error_code = compromisso_na_agenda`.
- *
- * O retrato em `metadata` é enfeite com valor (diz QUAL compromisso barrou),
- * não o critério: uma linha anterior a esta entrega já é um pulo e não pode
- * cair no selo de falha por falta do retrato. E `metadata` é jsonb escrito por
- * terceiros — objeto torto não pode derrubar a bolha.
- */
 const linha = (over: Record<string, unknown> = {}) =>
   ({
     status: "failed",

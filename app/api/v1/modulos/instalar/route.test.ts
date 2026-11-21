@@ -1,8 +1,3 @@
-/**
- * POST /api/v1/modulos/instalar — só o administrador da instalação (ADR-0002, D3), nunca por
- * organização. Reaproveita o gate e o formato de erro das extensões: "gerenciar os pacotes
- * disponíveis" é a mesma frase para os dois mecanismos.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fail } from "@/lib/api/wrappers";

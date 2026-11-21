@@ -1,19 +1,3 @@
-/**
- * J6.8 — Anti-SSRF do outbound `call_webhook`, provado de ponta a ponta pela UI.
- *
- * Um tenant não pode usar a automação "Avisar outro sistema (webhook)" para
- * fazer o servidor bater em endereços internos (metadata da cloud, serviços
- * privados na mesma VPS). Este teste monta a regra pela tela apontando para um
- * receiver HTTP REAL em 127.0.0.1, dispara um lead real, drena o event_log e
- * prova que:
- *   - a run da automação NÃO entregou (aba Atividade mostra falha), e
- *   - o receiver recebeu ZERO requisições (o guard barrou antes do fetch).
- *
- * Contraparte do happy-path: o egress positivo (POST realmente entregue) exige
- * um endpoint HTTPS público — em produção `assertSafeOutboundUrl` exige https e
- * bloqueia hosts privados —, então essa metade fica para a sessão de deploy
- * real (mesma categoria do WhatsApp com número real).
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -139,16 +123,6 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
       ]);
       ruleCreated = true;
 
-      // liga a automação — e espera o SERVIDOR confirmar, não o pixel.
-      //
-      // `RulesTab.toggleActive` faz `qc.setQueryData` ANTES do `mutate`: a tela
-      // escreve "Ativa" no mesmo frame do clique, com o PATCH ainda voando. Assertar
-      // o texto e seguir dispara o lead enquanto o banco ainda tem `is_active=false`
-      // — o handler de automações não casa a regra, marca o evento como `done` sem
-      // criar run, sem erro nenhum, e o teste falha lá na frente com "a run não
-      // apareceu". Foi essa a intermitência do spec (verde/vermelho alternando no CI
-      // da main): não era vazão nem lentidão, era ler estado otimista como se fosse
-      // confirmação.
       await Promise.all([
         page.waitForResponse(
           (r) =>
@@ -184,16 +158,6 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
       const runTitle = page.getByText(RULE_NAME, { exact: true }).first();
       const runCard = cardOf(runTitle);
       let appeared = false;
-      // Drena DENTRO do laço, não três vezes antes dele.
-      //
-      // O drain processa 50 eventos por chamada (`lib/event-log/drain.ts`), em ordem
-      // de chegada. Três chamadas fixas alcançam 150 — e a fila deste banco tinha
-      // 165 pendentes quando o spec falhou, acumulados pelos specs anteriores. O
-      // evento DESTE teste estava atrás do lote, então a run nunca aparecia e o
-      // veredito virava "a automação não rodou" para um problema de vazão.
-      //
-      // Backlog não é anomalia de teste: qualquer instalação com movimento tem fila.
-      // Esperar por uma quantidade fixa de drenagens é presumir uma fila vazia.
       for (let attempt = 0; attempt < 12; attempt++) {
         if ((await runCard.count()) > 0) {
           appeared = true;

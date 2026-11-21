@@ -1,28 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * O AVISO DE MÍDIA NÃO LIDA É UM POR ORGANIZAÇÃO — e é o BANCO que garante.
- *
- * `avisarMidiaNaoLida` (`workers/media-derive-worker.ts`) pergunta se já existe
- * aviso aberto e só depois insere. A pergunta não tem trava, e o lote de
- * derivação roda em paralelo: dois workers derivando mídia no mesmo instante
- * leem "não existe" antes de qualquer escrita, e os dois inserem. Dois avisos
- * idênticos para a mesma organização — e Central repetida é Central que ninguém
- * abre, que é como o alerta morre pela segunda vez.
- *
- * Este arquivo mede contra Postgres porque SQL não se prova com dublê. Três
- * direções, porque cada uma sozinha passa por um motivo errado:
- *
- *   1. dois inserts iguais na MESMA organização ⇒ uma linha aberta, e o segundo
- *      leva `23505` (é o que o worker passou a ler como desfecho normal);
- *   2. a trava é POR ORGANIZAÇÃO — o aviso aberto de uma não cala a vizinha;
- *   3. resolvido o aviso, o próximo abre outro — dedupe não é "nunca mais".
- *
- * O `23505` aqui é o MESMO caminho que o índice parcial da 0527 levanta em
- * produção: o teste não simula a corrida, ele mede o que a corrida produz.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -103,9 +81,6 @@ describe("o aviso de mídia não lida não abre em dobro", () => {
     expect(segundo.code, "o segundo aviso passou: a corrida do #880 continua aberta").toBe("23505");
     expect(await abertos(ORG_A)).toBe(1);
 
-    // E o que sobreviveu é o PRIMEIRO: o título fala de foto, não de áudio. É o
-    // que mede que o TÍTULO não faz parte da chave nem é critério de desempate —
-    // a mídia varia a cada tentativa e o aviso continua sendo um por organização.
     const { rows } = await pool.query<{ title: string }>(
       `select title from agent_inbox_items
         where organization_id = $1 and kind = 'midia_nao_lida' and status = 'open'`,

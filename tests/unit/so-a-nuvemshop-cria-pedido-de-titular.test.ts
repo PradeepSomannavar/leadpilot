@@ -1,25 +1,4 @@
 // @vitest-environment node
-/**
- * SÓ OS 3 WEBHOOKS DA NUVEMSHOP CRIAM PEDIDO DE TITULAR — até o PDF de acesso
- * cumprir o art. 15.º do RGPD (doc 88).
- *
- * Portugal entrou no seletor (doc 88) com um argumento que depende de uma
- * propriedade do código: hoje nenhum caminho cria pedido de titular para uma
- * organização portuguesa, porque o único escritor de `lgpd_requests` é
- * `createLgpdRequest`, chamado só pelos webhooks da Nuvemshop — e a Nuvemshop
- * não abre loja em Portugal (reconferido em 2026-10-05).
- *
- * O PDF de acesso ainda não traz o que o art. 15.º, n.º 1 do RGPD exige
- * (alíneas a) a h): finalidades, destinatários, conservação, direitos,
- * reclamação à autoridade de controlo, decisões automatizadas) nem a cópia
- * completa do n.º 3 (entrega uma amostra de 100 mensagens). Sem esta trava, o
- * primeiro PR que criasse pedido por tela, REST, MCP ou outro conector abriria
- * esse PDF incompleto a um titular português sem nenhum gate ficar vermelho.
- *
- * Se este teste reprovou porque você criou um caminho novo de pedido: primeiro
- * o PDF cumpre o art. 15.º (n.º 1, alíneas a) a h), e n.º 3), depois este teste
- * ganha o seu arquivo. Ver o doc 88 e o cabeçalho de `lib/legal/perfil-do-pais.ts`.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
@@ -57,12 +36,6 @@ const fontes = AREAS.flatMap((area) => arquivos(join(RAIZ, area))).map((caminho)
   texto: readFileSync(caminho, "utf8"),
 }));
 
-/**
- * Quem CHAMA `createLgpdRequest` — pelo AST, para comentário e import não contarem.
- * Import com outro nome (`createLgpdRequest as criar`) conta como chamador: o
- * nome novo escaparia da busca pela chamada. Limite conhecido: escrita por
- * `from(VARIAVEL)` e por função SQL não são vistas.
- */
 function chamadoresDe(nome: string, arquivosLidos: typeof fontes): string[] {
   const achados = new Set<string>();
   for (const { rel, texto } of arquivosLidos) {

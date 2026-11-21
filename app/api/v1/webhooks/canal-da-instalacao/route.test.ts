@@ -1,8 +1,3 @@
-/**
- * POST /api/v1/webhooks/canal-da-instalacao — a tradução do desfecho em HTTP.
- * De quem é o evento é medido em `lib/channels/entrada-da-instalacao.test.ts`;
- * o que acontece depois, nas cercas de `_entrada-do-canal.ts`.
- */
 import { beforeEach, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ resolver: vi.fn(), processar: vi.fn(), warn: vi.fn(), error: vi.fn() }));

@@ -59,10 +59,6 @@ describe("rollbackFoiSuperado", () => {
   });
 
   it("logo depois do rollback, o host reporta a versão que QUEBROU — e o run vence", () => {
-    // O agente roda `git describe` depois do checkout, então ele reporta a
-    // `to_version`: a que instalou e que o contêiner recusou. Essa batida chega
-    // segundos DEPOIS do run, e comparar só as datas fazia a tela voltar a
-    // acreditar nela. Cenário exercido inteiro por tests/e2e/system-update.spec.ts.
     expect(rollbackFoiSuperado("2026-08-28T01:51:58.000Z", fimDoRun, "1.1.0", RUN)).toBe(false);
   });
 
@@ -81,9 +77,6 @@ describe("rollbackFoiSuperado", () => {
   });
 
   it("run sem as versões: qualquer coisa que o host reporte supera", () => {
-    // Run de um agente antigo. Aqui não há o que comparar, e a data volta a ser
-    // o único sinal — que é melhor que nomear para sempre uma versão que
-    // nenhuma linha do banco confirma.
     expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", fimDoRun, "1.2.0", {})).toBe(true);
     expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", fimDoRun, "1.2.0", null)).toBe(true);
   });
@@ -102,26 +95,9 @@ describe("rollbackFoiSuperado", () => {
   });
 });
 
-/**
- * A JANELA EM QUE A ATUALIZAÇÃO DEU CERTO E A TELA AINDA NÃO SABIA.
- *
- * `run_result` com `success` fecha o run e não escreve em
- * `system_version.current_version` — quem escreve é o heartbeat do host, de 5 em
- * 5 minutos. Nessa janela `update_available` (`latest !== current`) continuava
- * verdadeiro, e a tela voltava do reinício oferecendo "Atualizar agora" para a
- * versão que acabou de ser instalada.
- *
- * O desempate é o mesmo de `rollbackFoiSuperado`, na direção contrária: lá o
- * host mais novo vence o run; aqui o run vence enquanto o host não falou.
- */
 describe("sucessoJaInstalado", () => {
   const FIM = "2026-09-11T14:00:00.000Z";
   const RUN = { status: "success", to_version: "1.1.0" };
-  /**
-   * O relógio da rota, passado de fora. Fixo de propósito: a assunção desta
-   * função TEM PRAZO, e prazo só se mede contra um relógio declarado — com o
-   * relógio de parede, estes casos passariam a mentir sozinhos, aos poucos.
-   */
   const DENTRO = new Date("2026-09-11T14:01:00.000Z");
 
   it("run bem-sucedido e host ainda calado: o run manda", () => {
@@ -134,9 +110,6 @@ describe("sucessoJaInstalado", () => {
   });
 
   it("empate de segundo conta como host calado — o degrau que não reoferece", () => {
-    // As duas escritas vêm de relógios diferentes. Errar aqui para o lado de
-    // "já atualizou" custa alguns minutos de rótulo otimista; errar para o
-    // outro lado devolve o botão que manda instalar de novo o que já está lá.
     expect(sucessoJaInstalado(FIM, FIM, RUN, DENTRO)).toBe(true);
   });
 
@@ -147,10 +120,6 @@ describe("sucessoJaInstalado", () => {
   });
 
   it("passado o prazo, o host calado vence — a assunção não é eterna", () => {
-    // O outro fim desta função, e o defeito que ele fecha: com o host mudo por
-    // tempo demais, o run bem-sucedido deixa de falar pela versão em execução.
-    // Os dois lados desta regra, com os números medidos em produção, estão em
-    // `tests/unit/versao-na-tela-exige-confirmacao-do-host.test.ts`.
     const vencida = new Date(Date.parse(FIM) + RUN_STALE_AFTER_MS + 60_000);
     expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", FIM, RUN, vencida)).toBe(false);
   });
@@ -207,11 +176,6 @@ describe("rollbackDesmentidoPeloApp", () => {
   );
 
   it("a mesma versão reinstalada com confirmação posterior do host supera a falha", () => {
-    // Medido em produção (18/09): a 1.33.0 falhou porque as imagens ainda não
-    // estavam publicadas; meia hora depois o mesmo `update.sh --force` subiu a
-    // MESMA 1.33.0, e a tela seguia anunciando a falha — sem botão, bloqueando
-    // a 1.35.0. O host reporta `to_version`, então a prova temporal não separa;
-    // A observação posterior dos serviços, corroborada pelo app, separa.
     expect(rollbackDesmentidoPeloApp(ROLLBACK, "1.33.0", proof)).toBe(true);
     // O `v` da tag do run não existe na tag da imagem — mesma versão.
     expect(rollbackDesmentidoPeloApp(ROLLBACK, "v1.33.0", proof)).toBe(true);

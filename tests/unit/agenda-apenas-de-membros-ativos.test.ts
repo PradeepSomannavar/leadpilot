@@ -6,54 +6,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { apenasDeMembrosAtivos } from "@/lib/agenda/google/membros";
 
-/**
- * A AGENDA PESSOAL DE QUEM SAIU DA EMPRESA.
- *
- * `calendar_connections` guarda a agenda PESSOAL de uma pessoa, autorizada por ela via
- * OAuth. Quando o vínculo dela com a organização é revogado, o token do Google continua
- * válido — ele não sabe nada de RH. `apenasDeMembrosAtivos` é a única peça que corta
- * essa leitura, e ela é chamada por três crons (`agenda-google-sync`,
- * `agenda-google-refresh`, `agenda-google-push`).
- *
- * O defeito que esta cerca fecha: até aqui a peça não tinha UMA linha de teste, medido
- * antes de escrever este arquivo —
- *
- *     grep -rl apenasDeMembrosAtivos tests/    # 1 (só o worker, que a MOCKA)
- *
- * — o único arquivo que a cita substitui a função por um dublê que devolve tudo. Ou
- * seja: nenhuma das quatro propriedades abaixo era exercitada, incluindo a que decide
- * se uma queda de rede vira vazamento de agenda pessoal.
- *
- * Roda com:  npx vitest run tests/unit/agenda-apenas-de-membros-ativos.test.ts
- *
- * As quatro propriedades:
- *   1. membro ativo passa / membro com `revoked_at` não passa (o PAR — sem a segunda
- *      metade, uma função que devolve a lista intacta fica verde);
- *   2. checagem que FALHA não deixa ninguém passar (falha fechada);
- *   3. lista vazia sai vazia sem tocar no banco;
- *   4. a chave é o PAR (organização, usuário) — o mesmo `user_id` ativo na org A e
- *      revogado na org B não pode entrar pela linha da B.
- *
- * ─── E o SEGUNDO defeito, medido depois (a parte de baixo do arquivo) ───────
- *
- * As quatro propriedades acima guardam a FUNÇÃO. Nenhuma delas guarda quem a
- * CHAMA — e o filtro só serve para alguma coisa se estiver no caminho do cron.
- * Medido anulando a chamada em cada uma das três rotas, uma de cada vez:
- *
- *     const doTime = calendarios;   // no lugar de: await apenasDeMembrosAtivos(...)
- *
- *   · `agenda-google-refresh` → 2 casos vermelhos em agenda-google-refresh-worker;
- *   · `agenda-google-push`    → vermelho em agenda-google-push-worker (ele finge
- *     que o filtro devolveu `[]` e cobra que nada seja publicado);
- *   · `agenda-google-sync`    → **30/30 VERDE**. Nada no repositório notava.
- *
- * Ou seja: dava para apagar a única linha que impede o cron mais quente de ler a
- * agenda pessoal de um ex-funcionário, e a suíte inteira aplaudia. Os casos de
- * baixo fecham isso pela CLASSE — varrem toda rota `app/api/v1/cron/agenda-google-*`,
- * inclusive a que ainda não existe — e não pela instância, porque o modo de falha
- * aqui é mudo: nada quebra, a agenda só continua sendo lida.
- */
-
 const ORG_A = "aaaaaaaa-0000-4000-8000-00000000000a";
 const ORG_B = "bbbbbbbb-0000-4000-8000-00000000000b";
 const ANA = "11111111-0000-4000-8000-000000000011";
@@ -107,9 +59,6 @@ beforeEach(() => {
 
 describe("apenasDeMembrosAtivos", () => {
   it("CONTROLE DE VACUIDADE: a checagem é mesmo disparada, contra `user_organizations` e pelo PAR", async () => {
-    // Sem este caso, tudo o que afirma "ninguém passa" ficaria verde por vacuidade:
-    // uma função que devolvesse `[]` sem nunca perguntar nada ao banco passaria em
-    // todas as asserções negativas deste arquivo.
     resposta = { data: [{ organization_id: ORG_A, user_id: ANA, revoked_at: null }], error: null };
 
     const passaram = await apenasDeMembrosAtivos(admin(), [calendario(ORG_A, ANA, "cal-1")]);
@@ -237,16 +186,6 @@ function fonteDoCron(nome: string): string {
   return readFileSync(join(DIR_CRON, nome, "route.ts"), "utf8");
 }
 
-/**
- * O filtro está no CAMINHO deste cron — chamado, e com o resultado consumido?
- *
- * Ancorado no AST e não em regex de propósito: as três rotas citam
- * `apenasDeMembrosAtivos` em comentário, e um regex ficaria verde lendo a prosa
- * que descreve a regra exatamente no arquivo de onde a regra sumiu. `consumido`
- * existe pelo mesmo motivo: `await apenasDeMembrosAtivos(...)` com o retorno
- * jogado fora é indistinguível de não chamar, e é o que sobra de um refactor
- * que troca a variável filtrada pela crua.
- */
 export function filtroNoCaminho(fonte: string, nomeDoArquivo: string): { chamado: boolean; consumido: boolean } {
   const arquivo = ts.createSourceFile(nomeDoArquivo, fonte, ts.ScriptTarget.Latest, true);
   let chamado = false;

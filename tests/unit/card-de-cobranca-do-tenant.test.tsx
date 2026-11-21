@@ -1,8 +1,3 @@
-/**
- * O card Cobrança do painel do tenant (spec da cobrança §7g, §9): atribuir um
- * plano à isenta, trocar em teste, dar prazo e tornar isenta — cada ação é uma
- * rota do dono, e a tela recarrega depois.
- */
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

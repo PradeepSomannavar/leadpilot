@@ -110,10 +110,6 @@ describe("POST /messages após resposta humana, com o ajuste LIGADO", () => {
   });
 });
 
-/**
- * O PADRÃO, e o de toda empresa que já existia: responder NÃO assume a
- * conversa. A IA segue calada só pelos minutos de sempre, que o envio aplica.
- */
 describe("POST /messages após resposta humana, com o ajuste DESLIGADO", () => {
   it.each([
     ["sem settings", null],

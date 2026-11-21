@@ -1,15 +1,3 @@
-/**
- * #4587 — O FILTRO DO GATILHO «LEAD CRIADO»: FUNIL E ETIQUETA NA TELA.
- *
- * O que se mede aqui é o CONTRATO da tela: os dois controles aparecem só no
- * gatilho de card, o padrão é «qualquer funil / qualquer etiqueta» (nada
- * gravado), o que sai no PATCH é exatamente o que o motor lê
- * (`params.pipeline_id` e `params.tag`, a etiqueta normalizada) e o botão
- * fechado conta o que está escolhido.
- *
- * ⚠️ O COMPORTAMENTO do motor não se mede aqui: quem mede é
- * `lib/followup/gatilho-lead.test.ts` (os quatro lados do filtro).
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

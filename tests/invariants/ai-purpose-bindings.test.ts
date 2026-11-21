@@ -1,23 +1,3 @@
-/**
- * A TABELA QUE GUARDA QUAL MODELO CADA PONTO USA — contra o banco de verdade.
- *
- * `ai_purpose_bindings` (migration 0126) guarda a escolha de provedor,
- * credencial e modelo de cada ponto do sistema que usa IA. Três propriedades
- * dela só existem no Postgres, e nenhuma aparece em teste unitário:
- *
- *  1. **Isolamento por organização.** A tabela guarda credencial escolhida por
- *     cada cliente. Vazar leitura aqui é vazar para quem uma organização paga.
- *  2. **Uma escolha por ponto.** Duas linhas para o mesmo `(org, purpose)`
- *     dariam resolução dependente de ordem — o pior tipo de bug de
- *     configuração, porque muda sozinho entre uma leitura e outra.
- *  3. **Auto-cura do apêndice do baseline.** O `update.sh` do self-hoster roda
- *     SEM `ON_ERROR_STOP`: se a criação da constraint única falhasse por dado
- *     duplicado preexistente, ela seria pulada em silêncio e o clone ficaria
- *     para sempre sem a garantia — verde na tela, quebrado no banco.
- *
- * Roda contra o Postgres nascido do `baseline.sql`, que é o que o self-hoster
- * de fato aplica — não contra as migrations, cuja cadeia fresh não sobe.
- */
 import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -71,9 +51,6 @@ describe("ai_purpose_bindings — isolamento entre organizações", () => {
   beforeEach(semear);
 
   it("a fixture existe antes de qualquer conclusão (controle positivo)", () => {
-    // Sem isto, uma fixture que falhou deixa a tabela vazia e TODOS os testes
-    // de vazamento abaixo passam — "não vazou" é indistinguível de "não havia
-    // nada para vazar". Este erro foi cometido ao provar esta migration à mão.
     const total = sql(
       `select count(*) from public.ai_purpose_bindings where organization_id in ('${ORG_A}','${ORG_B}')`,
     );
@@ -97,9 +74,6 @@ describe("ai_purpose_bindings — isolamento entre organizações", () => {
     } catch (e) {
       erro = motivoDoErro(e);
     }
-    // Exigir a MENSAGEM da RLS, não um erro qualquer: uma FK ou um NOT NULL
-    // também derrubariam o insert, e aí o teste passaria verde sem a política
-    // existir. Já aconteceu na prova manual desta migration.
     expect(erro).toMatch(/row-level security/i);
     expect(
       sql(`select count(*) from public.ai_purpose_bindings where model_id = 'INVASOR'`),
@@ -124,15 +98,6 @@ describe("ai_purpose_bindings — uma escolha por ponto", () => {
   });
 
   it("aceita o MESMO ponto em organizações diferentes", () => {
-    // A recíproca. Sem ela, uma constraint única em `purpose` sozinho (sem a
-    // organização) passaria no teste acima e quebraria todo cliente novo.
-    //
-    // A contagem é ESCOPADA às duas organizações do teste. Contar
-    // `where purpose = 'compaction'` no banco inteiro passa a depender de o
-    // banco estar limpo — e um banco de invariantes nunca está: outras suítes,
-    // e no caso desta migration a própria prova manual, deixam linhas para
-    // trás. Foi assim que este teste falhou na primeira execução, com 4 onde
-    // esperava 2, medindo o mundo em vez do cenário.
     expect(
       sql(
         `select count(*) from public.ai_purpose_bindings
@@ -146,27 +111,6 @@ describe("ai_purpose_bindings — o que acontece quando a chave some", () => {
   beforeEach(semear);
 
   it("apagar a credencial NÃO apaga a configuração do ponto", () => {
-    // ── Este caso foi INVERTIDO (migration 0141), e a razão está medida ──────
-    //
-    // Ele exigia `ON DELETE CASCADE`, com a justificativa de que um binding com
-    // credencial nula "falharia em TODA chamada daquele ponto, em silêncio".
-    // Essa premissa é FALSA, e o código diz isso:
-    // `lib/agent-engine/edge/llm/credentials.ts:137` — sem `credentialId`, a
-    // resolução cai na credencial mais recente ATIVA E VALIDADA do provider e,
-    // se não houver nenhuma, na chave da instalação (`cfg.anthropicApiKey` /
-    // `cfg.openaiApiKey`). `credential_id is null` não é órfão: é o valor com
-    // que TODO binding nasce (`app/api/v1/ai/providers/route.ts:183`,
-    // `credential_id` opcional) e o que a tela mostra como "da instalação".
-    //
-    // O que o CASCADE fazia de fato era APAGAR A LINHA INTEIRA — provider,
-    // model_id, base_url e is_enabled junto. O caminho é banal e recomendado:
-    // rotacionar uma chave (apagar a antiga, cadastrar a nova) zerava a
-    // configuração de todos os pontos que a usavam, e a tela passava a dizer
-    // "Usando o padrão da organização" — frase verdadeira sobre um estado que
-    // ninguém escolheu, sem nada indicando que houve perda.
-    //
-    // O que este caso guarda agora: a linha SOBREVIVE, com a escolha de
-    // provider/modelo intacta e a credencial desvinculada.
     const bindingsDaOrgA = () =>
       sql(
         `select count(*) from public.ai_purpose_bindings where organization_id = '${ORG_A}'`,
@@ -212,10 +156,6 @@ describe("ai_purpose_bindings — o que acontece quando a chave some", () => {
 
 describe("ai_purpose_bindings — o apêndice do baseline se auto-cura", () => {
   it("deduplica dado preexistente antes de criar a constraint única", () => {
-    // Cenário real: um clone que rodou uma versão intermediária desta frente
-    // tem duas linhas para o mesmo ponto. O `update.sh` roda SEM
-    // ON_ERROR_STOP, então uma constraint que falhasse seria pulada em
-    // silêncio — verde na tela, sem garantia nenhuma no banco.
     sql(`
       delete from public.ai_purpose_bindings where organization_id = '${ORG_A}';
       delete from public.organizations where id = '${ORG_A}';
@@ -230,9 +170,6 @@ describe("ai_purpose_bindings — o apêndice do baseline se auto-cura", () => {
       sql(`select count(*) from public.ai_purpose_bindings where organization_id = '${ORG_A}'`),
     ).toBe("2");
 
-    // O trecho do apêndice, na íntegra — se ele mudar no baseline e deixar de
-    // deduplicar, este teste continua rodando a versão antiga e passaria. Por
-    // isso o bloco é lido do próprio arquivo, não copiado.
     sql(trechoDeAutoCuraDoBaseline());
 
     expect(
@@ -247,12 +184,6 @@ describe("ai_purpose_bindings — o apêndice do baseline se auto-cura", () => {
   });
 });
 
-/**
- * Extrai do `baseline.sql` o bloco de dedup + criação da constraint. Ler o
- * arquivo em vez de repetir o SQL aqui é o que impede o teste de virar prova de
- * si mesmo: se alguém remover a auto-cura do baseline, o teste executa um
- * trecho vazio e a asserção de dedup falha, em vez de continuar verde.
- */
 function trechoDeAutoCuraDoBaseline(): string {
   const baseline = readFileSync("supabase/baseline.sql", "utf8");
   const inicio = baseline.indexOf("delete from public.ai_purpose_bindings a");

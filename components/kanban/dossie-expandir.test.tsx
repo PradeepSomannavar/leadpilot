@@ -6,22 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 import { LeadDossier } from "./LeadDossier";
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * O BOTÃO EXPANDIR E O DRAWER QUE NÃO PODE REGREDIR (#4151).
- *
- * ─── Por que os dois no mesmo arquivo ──────────────────────────────────────
- *
- * O botão mora no cabeçalho da gaveta, e o cabeçalho é a peça que qualquer
- * mexida no dossiê toca. Um PR que só provasse "o link existe" deixaria passar o
- * pior desfecho possível desta entrega: a gaveta parar de abrir/fechar porque o
- * cabeçalho virou outra coisa. Os dois casos ficam juntos para que o segundo
- * seja a cerca do primeiro.
- *
- * O que NÃO é medido aqui (e é honesto dizer): a navegação de verdade — clicar e
- * cair em `/app/leads/[id]/pagina` com o documento novo — é e2e. Aqui o contrato é o
- * `href`, que é o que o `<Link>` do Next entrega ao navegador.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({

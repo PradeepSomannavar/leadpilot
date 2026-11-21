@@ -3,94 +3,17 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * AS TRÊS CÓPIAS DO MESMO `create extension` — e a que vai mentir primeiro.
- *
- * ─── O defeito, e o preço que esta casa já pagou por ele ────────────────────
- *
- * O passo que habilita as extensões antes do baseline está escrito em TRÊS
- * documentos: `README.md`, `docs/SETUP.md` e `README.en.md`. É o mesmo literal de
- * três linhas, copiado. E é o mesmo defeito que o #817 cobrou caro: o host da
- * Graph vivia em onze linhas de seis arquivos, e cada cópia envelhecia sozinha.
- *
- * A falha aqui não é cosmética. No dia em que o schema passar a exigir uma quarta
- * extensão, alguém atualiza dois arquivos e o terceiro continua ensinando o passo
- * de ontem. O sintoma chega na cara de quem instala, na primeira instrução do
- * produto, e é literalmente `type public.vector does not exist` — um erro de
- * Postgres num documento que se lê como receita. Medido em 2026-11-03: o bloco
- * existe em `README.md` e em `docs/SETUP.md` e NÃO existe em `README.en.md`; a
- * linha em prosa logo acima ("habilite antes as extensões que o schema usa")
- * está lá nos três, prometendo um passo que só dois entregam.
- *
- * ─── Por que isto é cerca estática e não refatoração de doc ──────────────────
- *
- * A tentação é extrair o bloco para um lugar só e linká-lo. Isso muda o produto
- * de quem instala — o README é lido no GitHub e copiado à mão, e um link no meio
- * de um bloco de shell é um passo a mais entre a pessoa e um banco que sobe. A
- * cerca resolve o defeito sem tocar no que a pessoa lê: as cópias continuam,
- * mas a divergência passa a reprovar no CI em vez de aparecer num erro de banco.
- * E ela nasce contra o estado real, não contra um estado ideal (ver a dívida
- * congelada abaixo).
- *
- * ─── O que a extração NÃO usa: número de linha ──────────────────────────────
- *
- * Tudo é lido por CONTEÚDO e medido por índice relativo dentro do arquivo. Número
- * de linha absoluto é a forma mais rápida de uma cerca morrer: qualquer parágrafo
- * novo acima do bloco a deixa apontando para prosa.
- */
-
 const RAIZ = path.resolve(__dirname, "../..");
 
-/**
- * Os documentos que ENSINAM a instalar. É a lista inteira do gênero, não uma amostra.
- * `README.en.md` saiu da lista quando o README passou a existir só em inglês, no próprio `README.md`.
- */
 const DOCUMENTOS = ["README.md", "docs/SETUP.md"];
 
 /** O documento que os outros têm de espelhar. Se ele mudar, os outros o seguem. */
 const REFERENCIA = "README.md";
 
-/**
- * O que o schema EXIGE e o baseline NÃO cria — ou seja: o passo manual precisa
- * existir. A régua não é opinião: `supabase/baseline.sql` usa `public.vector`,
- * `public.citext` e `public.gin_trgm_ops` muito antes de criar qualquer uma delas.
- * O primeiro `gin_trgm_ops` é o índice `idx_contacts_org_name_trgm`, no começo do
- * dump, e o `create extension pg_trgm with schema public` que o #3936 pôs no
- * apêndice vem dezenas de milhares de linhas depois — tarde demais para quem aplica
- * com `ON_ERROR_STOP=1`. `vector` e `citext` o baseline não cria nunca. `pgcrypto`
- * ele cria sozinho, em `extensions`, e por isso fica fora do passo manual: o teste
- * do caso pgcrypto prova isso em vez de confiar neste comentário.
- */
 const EXIGIDAS = ["vector", "citext", "pg_trgm"];
 
-/**
- * DÍVIDA CONGELADA — defeito novo reprovado, dívida velha com prazo e cobrador.
- *
- * Vazia hoje, e a história importa: ela nasceu com UMA entrada — `README.en.md`,
- * que não tinha o bloco de extensões — apontando para o PR #3930. O #3930 foi
- * mergeado em 2026-11-03T20:19Z e o último teste deste arquivo reprovou na hora,
- * exigindo que a entrada saísse. A dívida foi paga no mesmo dia em que foi
- * contraída, e é assim que esta lista deve se comportar: entrada aqui é estado
- * transitório, nunca moradia.
- *
- * O mecanismo fica de pé (e provado) porque a próxima divergência transitória vai
- * precisar dele: a saída é a da casa, o mesmo padrão de `MIGRATIONS_QUE_NAO_RODAM`
- * — lista EXPLÍCITA, com dono, e o último teste cobrando a remoção quando o
- * defeito deixar de existir.
- *
- * Escrever aqui o PR não é burocracia: é o que permite a quem revisar saber, sem
- * `git log`, se a entrada ainda tem motivo para existir.
- */
 const DIVERGENCIAS_CONGELADAS: ReadonlyArray<{ arquivo: string; motivo: string }> = [];
 
-/**
- * `create extension [if not exists] <nome> [with schema <schema>]`.
- *
- * `if not exists` é opcional de propósito: a forma sem ele também é uma declaração
- * de dependência, e uma cópia que perca o `if not exists` divergiria em silêncio se
- * a regex só aceitasse a forma canônica. Idempotência é justamente o que torna o
- * baseline reaplicável — a cerca não pode ignorar quem a perde.
- */
 const DECLARACAO =
   /create\s+extension\s+(?:if\s+not\s+exists\s+)?([a-z0-9_]+)(?:\s+with\s+schema\s+([a-z0-9_]+))?/gi;
 
@@ -143,17 +66,11 @@ function congelado(doc: string): boolean {
 
 describe("o bloco de `create extension` do setup diz o mesmo nos três documentos", () => {
   it("controle: os três documentos existem e a extração acha o bloco", () => {
-    // Sem esta asserção a cerca passaria verde lendo zero arquivo (path errado) ou
-    // extraindo zero extensão (regex quebrada) — o modo de falha mais barato que
-    // existe, e o único que faz um gate morto parecer cobertura.
     for (const doc of DOCUMENTOS) {
       expect(fs.existsSync(path.join(RAIZ, doc)), `documento sumiu: ${doc}`).toBe(true);
       expect(linhas(doc).length, `${doc} está vazio`).toBeGreaterThan(100);
     }
 
-    // A régua viva: a extração no arquivo de referência devolve exatamente o que o
-    // doc afirma. Se este `toEqual` quebrar, o problema é a regex — conserte a
-    // extração, não o documento.
     expect(conjunto(REFERENCIA).join(" ")).toBe(
       ["citext@public", "pg_trgm@public", "vector@public"].join(" "),
     );
@@ -189,9 +106,6 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
       }
 
       for (const d of declaradas) {
-        // As três moram em `public` nesta instalação, e é de lá que o baseline as
-        // referencia (`public.gin_trgm_ops`, `"public"."vector"`). Habilitar em
-        // `extensions` faria o doc ensinar um caminho que o schema não usa.
         if (d.schema !== "public") schemaErrado.push(`${doc} → \`${d.nome}\` com schema ${d.schema ?? "nenhum"}`);
       }
     }
@@ -204,10 +118,6 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
   });
 
   it("⭐ o bloco aparece ANTES da linha que aplica o baseline", () => {
-    // Ordem errada é o defeito que a igualdade entre arquivos NÃO pega: as três
-    // cópias podem ser idênticas e todas estarem do lado errado do `psql -f`. E aí
-    // a instrução é inútil por construção — o baseline para no primeiro tipo que
-    // não existe, e o passo que o habilitaria vem depois do erro.
     const problemas: string[] = [];
 
     for (const doc of DOCUMENTOS) {
@@ -241,24 +151,6 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
   });
 
   it("⭐ extensão que o baseline cria em OUTRO schema não entra no passo manual (o caso pgcrypto)", () => {
-    // O doc mente de dois jeitos: esquecendo o passo que existe e ANUNCIANDO um passo
-    // que ninguém precisa. O baseline cria `pgcrypto WITH SCHEMA extensions` por
-    // conta própria — pedir que a pessoa crie antes é ensinar trabalho
-    // inútil, e pior: se um dia ele mudar de schema, sobra uma linha no doc criando
-    // a extensão no lugar errado, que é o que faz o baseline falhar depois.
-    //
-    // O recorte é `fora do public` de propósito, e ele foi MEDIDO, não escolhido no
-    // gosto: em 2026-11-03, horas depois desta cerca nascer, o `#3936` passou a criar
-    // `pg_trgm with schema public` no próprio baseline (o índice trigram da busca sem
-    // acento). A versão anterior desta asserção reprovava os três documentos por
-    // citarem `pg_trgm` — e era falso positivo: as linhas do doc continuam VERDADEIRAS
-    // (com `if not exists`, criar em `public` quando já existe em `public` é no-op, e
-    // criar quando não existe é exatamente o que o índice precisa). O que o doc não
-    // pode fazer é anunciar como passo manual uma extensão que o baseline instala num
-    // schema que o doc não menciona — aí a instrução manda a pessoa para o lugar errado.
-    //
-    // A lista é CALCULADA do baseline, não escrita à mão: a próxima extensão que ele
-    // criar fora de `public` entra nesta regra sozinha.
     const criadasForaDoPublic = extensoesDeclaradas("supabase/baseline.sql")
       .filter((d) => d.schema !== null && d.schema !== "public")
       .map((d) => d.nome);
@@ -283,19 +175,6 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
   });
 
   it("`unaccent` fica de fora do bloco, e o teste guarda o motivo", () => {
-    // `unaccent` NÃO é passo manual do setup, por um motivo estrutural: quem precisa
-    // dela é a migration `20261103150000_9098_busca_do_inbox_sem_acento.sql` (PR
-    // #3924), e essa migration a habilita INLINE com `create extension if not exists
-    // unaccent;` — quem aplica a migration num banco existente ganha a extensão
-    // junto, sem depender de doc nenhum. Exigi-la aqui faria o setup ensinar uma
-    // dependência que o schema não tem (medido: `git grep unaccent origin/main --
-    // supabase/` devolve 0 no dia em que esta cerca nasceu).
-    //
-    // Hoje o apêndice do `baseline.sql` cria `unaccent` (em `public`, quando ela
-    // ainda não existe em lugar nenhum) antes de qualquer uso dela. Por estar em
-    // `public`, ela NÃO cai na regra do teste acima, que só barra o que o baseline
-    // cria fora de `public`. O motivo de ficar fora do bloco é outro: o baseline já a
-    // cria antes de precisar dela, coisa que não acontece com o `pg_trgm`.
     const comUnaccent = DOCUMENTOS.flatMap((doc) =>
       extensoesDeclaradas(doc)
         .filter((d) => d.nome === "unaccent")
@@ -321,11 +200,6 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
   });
 
   it("⭐ a dívida congelada se cobra: quem deixou de divergir exige a entrada FORA da lista", () => {
-    // Esta é a metade que impede a lista de virar cemitério. O padrão oposto — só
-    // ignorar o arquivo listado — faz a exceção sobreviver ao defeito, e daqui a um
-    // ano ninguém sabe se a linha ainda tem motivo. Aqui, a lista é uma promessa com
-    // vencimento: foi o que aconteceu com o #3930 — ele entrou, este teste reprovou
-    // e a entrada saiu no mesmo dia. É de propósito.
     const referencia = conjunto(REFERENCIA).join(" ");
     const pagas: string[] = [];
 
@@ -348,11 +222,6 @@ describe("o bloco de `create extension` do setup diz o mesmo nos três documento
   });
 
   it("nenhuma entrada congelada é de arquivo que ainda diverge por motivo diferente do registrado", () => {
-    // Fecha o buraco do teste anterior por baixo: um arquivo pode DIVERGIR e a
-    // entrada continuar válida — mas só se ele não declarar NADA. Se ele declarar um
-    // subconjunto (alguém colou metade do bloco), a dívida virou outro defeito: não
-    // é mais "o bloco não chegou", é "o bloco chegou errado", e a exceção deixaria
-    // isso passar verde para sempre.
     const meioBloco = DIVERGENCIAS_CONGELADAS.filter(({ arquivo }) => {
       if (!fs.existsSync(path.join(RAIZ, arquivo))) return false;
       const declaradas = extensoesDeclaradas(arquivo);

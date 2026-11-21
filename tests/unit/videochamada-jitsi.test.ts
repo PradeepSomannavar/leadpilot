@@ -8,25 +8,6 @@ import {
   urlDaSala,
 } from "@/lib/video/jitsi";
 
-/**
- * A VIDEOCHAMADA NASCE DESESLIGADA E NUNCA ERRA POR ISSO (#2440), e a sala
- * não é derivada de mais nada (#2441).
- *
- * Três coisas aqui são contrato, não detalhe:
- *
- *  1. Vazio (o caso de TODA instalação que não configurou `JITSI_SERVER_URL`)
- *     devolve `null`, e é esse `null` que esconde o botão. Padrão de
- *     `WACALLS_API_BASE_URL`: esconde, nunca erro.
- *  2. Barra no fim é aparada — `.env` escrito à mão traz `https://meet.jit.si/`
- *     e a sala viraria `...si//sala-...`, que é uma sala DIFERENTE no Jitsi
- *     (a parte depois do host muda o nome). Medido na escrita do PR, não
- *     deduzido.
- *  3. Fora de `http(s)` vira `null`: desde o review do #2441 a URL vira
- *     `href` de um `<a>`, e um `javascript:` no `.env` seria código rodando no
- *     clique do operador. O Zod de `lib/env.ts` já recusa e desliga a feature
- *     (a `catch()` manda o aviso pro log); esta triagem é quem protege o lado
- *     do navegador, que lê o payload injetado e não passa pelo Zod de novo.
- */
 describe("servidor de videochamada (Jitsi)", () => {
   it("vazio, só espaço ou ausente = a instalação não oferece videochamada", () => {
     expect(resolveServidorDeVideo(undefined)).toBeNull();
@@ -75,21 +56,6 @@ describe("servidor de videochamada (Jitsi)", () => {
   });
 });
 
-/**
- * A SALA É ALEATÓRIA E A CADA CHAMADA (#2441).
- *
- * O formato anterior era `deskcomm-<conversationId>`, e o review do #2441
- * derrubou as duas metades dele:
- *
- *  - **O UUID da conversa saía para fora.** O link vai para o cliente final e
- *    o id interno da conversa não é dele.
- *  - **A sala era fixa.** O link de UMA consulta entraria na seguinte, enquanto
- *    a conversa existir — e o segundo clique no botão reenviava a MESMA sala
- *    já aberta.
- *
- * O prefixo também mudou, de `deskcomm-` para `sala-`: este link cai na tela
- * de quem revende a instalação, e a sala não é lugar de marca.
- */
 describe("a sala é aleatória e por chamada", () => {
   it("prefixa com 'sala-' e não com o nome do produto", () => {
     const sala = novaSala();

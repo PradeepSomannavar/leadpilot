@@ -5,24 +5,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ADMIN, GOV_ORG, GOV_VIEWER, lastLine, seedGov, sql } from "./gov-helpers";
 
-/**
- * O PEDIDO DE DADOS NASCE E ANDA SÓ PELO CAMINHO DO SERVIDOR (migration 0672, doc 134).
- *
- * A exportação dos dados do titular só começa pela aprovação de alguém da
- * equipe, e a rota de aprovação emite o evento com a chave de serviço. Aqui o
- * banco garante as duas pontas pela sessão de usuário (o caminho do PostgREST):
- *
- *   - `lgpd.data_request_received` e `lgpd.redact_received` não nascem de login,
- *     nem de viewer nem de admin — e nascem do servidor (controle positivo);
- *   - `lgpd_requests` não recebe INSERT/UPDATE/DELETE da sessão — e recebe do
- *     servidor; a leitura do admin pela RLS continua.
- *
- * ⚠️ RLS e grant recusam com o MESMO SQLSTATE (42501). Cada recusa confere
- * também a MENSAGEM: `reserved_server_event` (o gatilho) e `permission denied
- * for table` (o grant). Sem isso, a recusa do viewer pela RLS — que já existia —
- * passaria por prova do que esta migration acrescentou.
- */
-
 const PEDIDO = "c0de0672-7777-4000-8000-000000000001";
 const PEDIDO_DO_ADMIN = "c0de0672-7777-4000-8000-000000000002";
 /** Id próprio do controle positivo: não depende de o INSERT do admin ter sido recusado. */

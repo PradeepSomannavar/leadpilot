@@ -28,21 +28,6 @@ let insercoes: Array<Array<Record<string, unknown>>> = [];
 /** Cada `.update()` em `catalog_products` — o passo à parte da descrição — com os filtros. */
 let atualizacoes: Array<{ valores: Record<string, unknown>; filtros: Array<[string, unknown]> }> = [];
 
-/**
- * ⚠️ POR QUE DOIS LOTES SEPARADOS, E NÃO UM SÓ COM SHAPES DIFERENTES.
- *
- * O upsert do PostgREST monta UMA sentença `... ON CONFLICT (...) DO UPDATE
- * SET col = EXCLUDED.col` para o lote inteiro — o SET não é recalculado linha
- * a linha. Um array com produto novo carregando `moeda` e produto existente
- * sem ela arriscaria a coluna ausente virar `NULL` explícito no UPDATE em vez
- * de simplesmente não ser tocada — pior que o defeito que se está corrigindo.
- * Por isso o fake abaixo espera duas chamadas distintas a `.upsert()`, uma por
- * grupo, e é isso que os testes verificam.
- */
-/**
- * O `id` e as `fotos` que o catálogo já tem. Determinístico por código, porque
- * é ele que nomeia a pasta da foto no bucket (`<org>/<id>/…`).
- */
 const idsFixos = new Map<string, string>();
 
 function idDe(codigo: string): string {
@@ -103,9 +88,6 @@ function supabaseCom(
           upserts.push(linhas);
           return gravar(linhas);
         },
-        // O grupo `novo+foto` grava por `insert` (o `id` da pasta da foto não
-        // pode ser reescrito por um `DO UPDATE`): o fake registra os dois verbos
-        // na MESMA lista de linhas enviadas, e `insercoes` diz qual foi qual.
         insert: (linhas: Array<Record<string, unknown>>) => {
           insercoes.push(linhas);
           upserts.push(linhas);
@@ -168,15 +150,6 @@ describe("POST /api/v1/products/import — reimportar não pisa a moeda de quem 
     expect(upserts[0]![0]).toMatchObject({ codigo: "IP15", moeda: "MXN" });
   });
 
-  /**
-   * ⚠️ O CASO QUE O REVISOR ACHOU. Quatro textos do próprio PR afirmam que "o
-   * produto guarda a moeda com que nasceu" — mas o upsert incluía `moeda` para
-   * TODA linha, então reimportar a mesma planilha depois de trocar a moeda da
-   * organização reescrevia produto já cadastrado. Este teste reprova esse
-   * comportamento: para um código que já existe, a linha enviada ao upsert não
-   * pode carregar a chave `moeda` — é o MESMO cuidado que o comentário do
-   * arquivo já declara para `descricao`, `imagem_url` e `ativo`.
-   */
   it("produto EXISTENTE não tem a moeda tocada, mesmo se a organização mudou de moeda", async () => {
     vi.mocked(createClient).mockResolvedValue(supabaseCom("MXN", ["AND-01"]) as never);
     const { POST } = await import("./route");
@@ -265,13 +238,6 @@ describe("POST /api/v1/products/import — o resumo conta só gravações confir
   });
 });
 
-/**
- * "ip15" NA PLANILHA COM "IP15" NO CATÁLOGO (#482, decisão do mantenedor de 22/09/2026).
- *
- * O índice do banco compara o texto exato e aceitaria os dois — mas a busca do
- * agente ignora a caixa, e o cliente ouviria dois preços para o mesmo produto.
- * A linha é recusada com aviso no resumo, e nada chega ao upsert.
- */
 describe("POST /api/v1/products/import — o código não diferencia maiúsculas", () => {
   async function importar(codigosExistentes: string[], linhas: string) {
     vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", codigosExistentes) as never);
@@ -353,17 +319,6 @@ describe("POST /api/v1/products/import — estoque inválido não chega ao banco
   });
 });
 
-/**
- * FOTO POR URL (#3587, fatia 1) — a planilha da revenda traz o link da foto.
- *
- * O agente manda as fotos do produto na apresentação, e o que ele lê é
- * `catalog_products.fotos`: CAMINHOS dentro de `catalog-photos`, no formato que
- * a tela grava e que `fotoPertenceAoProduto` exige (`<org>/<produto>/<uuid>.<ext>`).
- * Por isso a URL da planilha é BAIXADA e guardada como arquivo nosso — gravar a
- * URL na coluna não serviria: o agente a descartaria na conferência de dono, e a
- * foto continuaria sem aparecer (é a segunda representação que esta fatia não
- * cria).
- */
 const sonda = vi.hoisted(() => ({
   uploads: [] as Array<{ caminho: string; bytes: Uint8Array; opcoes: Record<string, unknown> }>,
   removidos: [] as string[][],
@@ -398,10 +353,6 @@ vi.mock("@/lib/messaging/media/url-de-midia-externa", () => ({
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
 const URL_DA_FOTO = "https://cdn.revenda.com.br/carro-1/frente.jpg";
 
-/**
- * `Response` só aceita `ArrayBuffer` de verdade — o `Uint8Array<ArrayBufferLike>`
- * que os testes montam não é `BodyInit` para o `lib.dom` deste projeto.
- */
 const corpoDe = (bytes: Uint8Array): ArrayBuffer => bytes.slice().buffer as ArrayBuffer;
 
 /** Servidor de fotos: cada URL responde o que o caso mandar (default: 404). */
@@ -573,9 +524,6 @@ describe("POST /api/v1/products/import — foto por URL", () => {
   });
 
   it("corpo sem content-length para de ser lido ao passar de 5 MB, e a linha é recusada", async () => {
-    // `content-length` é opcional: uma origem em `chunked` manda o que quiser.
-    // O teto tem de valer ENQUANTO o corpo chega — conferido só no fim, o corpo
-    // inteiro já estaria na memória. A origem aqui oferece 20 MB, em pedaços de 1 MB.
     const MEGA = 1024 * 1024;
     let servidos = 0;
     let cancelado = false;
@@ -633,9 +581,6 @@ describe("POST /api/v1/products/import — foto por URL", () => {
   });
 
   it("redirecionamento é seguido com a guarda rodando de novo no endereço novo", async () => {
-    // O salto é o buraco clássico da checagem anti-SSRF: o primeiro endereço é
-    // público, o segundo é o metadata da nuvem. `redirect: "manual"` + guarda
-    // por salto é o que impede a segunda casa de passar sem conferência.
     const destino = "https://169.254.169.254/latest/meta-data";
     const pedidas: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {
@@ -675,14 +620,6 @@ describe("POST /api/v1/products/import — foto por URL", () => {
   });
 });
 
-/**
- * A DESCRIÇÃO PELA PLANILHA — o texto que o atendente de IA conta ao cliente.
- *
- * Antes a coluna de descrição ao lado da de nome não entrava em lugar nenhum
- * (no máximo disputava o posto de nome). Agora entra num passo À PARTE, depois
- * do upsert, e só onde a célula traz texto: a descrição escrita pela tela não
- * pode sumir porque alguém reimportou a lista de preços sem a coluna.
- */
 describe("POST /api/v1/products/import — a descrição da planilha", () => {
   function planilha(conteudo: string): File {
     return new File([conteudo], "catalogo.csv", { type: "text/csv" });

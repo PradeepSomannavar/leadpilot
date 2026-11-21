@@ -1,21 +1,3 @@
-/**
- * `conexao-um-clique` — as decisões do fluxo, com provedor, banco e cifra dublados.
- *
- * O que este arquivo prova:
- *   1. sem chave da instalação, sem um clique; conexão por chave própria ativa
- *      não é sobrescrita por baixo;
- *   2. a VAGA do plano é conferida antes de qualquer chamada ao provedor — sem
- *      ela, a pessoa terminaria o cadastro na Meta e o número entraria na
- *      fatura da instalação para o CRM recusar no fim;
- *   3. o perfil que já tem o número conclui sem passar pela Meta;
- *   4. a volta só conclui com o estado DESTA organização, no prazo, com o
- *      perfil assinado e a conta confirmada pelo provedor naquele perfil;
- *   5. a conexão entra no webhook ÚNICO da instalação (nunca uma assinatura
- *      por número), e reconectar uma sessão que guarda outra assinatura
- *      entrega essa assinatura para ser apagada (`legado`);
- *   6. o perfil e o webhook levam a marca da INSTALAÇÃO no nome; sem marca
- *      própria, o perfil fica sem prefixo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Limites from "@/lib/cobranca/limites";

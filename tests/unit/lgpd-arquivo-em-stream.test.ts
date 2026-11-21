@@ -1,37 +1,3 @@
-/**
- * #2576 — O ARQUIVO DE DADOS DO TITULAR SAI EM STREAM, E O PARCIAL SAI COM
- * RESSALVA.
- *
- * A issue descreve dois defeitos e pede medição; este arquivo é a medição.
- *
- * 1. O `data.json` era montado com payload, CÓPIA profunda
- *    (`JSON.parse(JSON.stringify(data))` em `copiaDoTitular`), string
- *    serializada e `Buffer` QUATRO vezes o arquivo morando juntos no pico
- *    (`workers/lgpd-export-worker.ts`, linha de upload). Aqui se prova:
- *
- *    a) o arquivo em partes é BYTE A BYTE o `JSON.stringify(copia, null, 2)` de
- *       sempre (o que o titular recebe não muda por isto);
- *    b) o maior pedaço que existe de uma vez é UMA LINHA, e não cresce quando o
- *       arquivo cresce quatro vezes;
- *    c) a causa da issue se REPRODUZ, nos DOIS tamanhos que a issue pede (50 mil
- *       e 100 mil mensagens): a receita de antes acrescenta ao heap mais que
- *       CINCO vezes o arquivo por cima do payload — e imprime também o RSS do
- *       processo, não só o heap do trecho;
- *    d) depois: o que a escrita acrescenta ao heap, com o payload vivo e GC
- *       forçado, cabe em MENOS que UM arquivo nos mesmos dois tamanhos — e o
- *       maior pedaço de uma vez é constante entre 25k e 100k mensagens (memória
- *       por alocação constante em payload grande);
- *    e) nenhuma cópia profunda sobrou no caminho do arquivo (guarda de fonte).
- *
- *    As medições de heap usam o GC forçado (`--expose_gc` via
- *    `v8.setFlagsFromString`, que não exige flag na linha de comando). Sem GC
- *    disponível o teste cai para a prova (b), que não depende de coleta.
- *
- * 2. A página de `messages_completas` que falhava no meio da paginação fazia
- *    `logger.warn` + `break`: o arquivo saía PARCIAL e `secoes_no_limite` não
- *    recebia nada — o titular era entregue calado. Aqui se prova que a seção
- *    sai na ressalva, e que sem a falha a lista continua vazia.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
@@ -86,10 +52,6 @@ function escreve(data: ExportPayload, pais: string) {
   }
   return { bytes, pico, pedacos };
 }
-
-// ---------------------------------------------------------------------------
-// Payloads
-// ---------------------------------------------------------------------------
 
 /** Uma folha de payload que atravessa tudo o que a projeção decide. */
 function payloadRico(): ExportPayload {
@@ -354,10 +316,6 @@ function payloadGrande(mensagens: number): ExportPayload {
 
 const PAISES = ["BR", "PT"] as const;
 
-// ---------------------------------------------------------------------------
-// 1. Byte a byte: o arquivo em partes é o de sempre
-// ---------------------------------------------------------------------------
-
 describe("o arquivo em partes é o mesmo arquivo de sempre", () => {
   it.each(PAISES)("%s: byte a byte igual ao JSON.stringify da cópia", (pais) => {
     const data = payloadRico();
@@ -381,10 +339,6 @@ describe("o arquivo em partes é o mesmo arquivo de sempre", () => {
     expect(JSON.parse(junta(data, "BR")).appointments[0].slots).toEqual([null, 1, null]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 2. O maior pedaço é uma linha — e não cresce com o arquivo
-// ---------------------------------------------------------------------------
 
 describe("memória constante no arquivo grande", () => {
   it(
@@ -449,23 +403,12 @@ describe("memória constante no arquivo grande", () => {
       // pedaço maior que uma linha (constante em payload grande).
       expect(pico).toBeLessThan(16_384);
       if (gc) {
-        // O que sobrou da escrita, com o payload vivo e GC forçado, cabe em MENOS
-        // que UM arquivo — a receita de antes (o teste da seção 3) passava de um
-        // arquivo inteiro por cima do payload. O resíduo não é uma cópia do
-        // arquivo: é o churn por linha que a V8 cobra por alocar e serializar
-        // linha a linha (medido à parte, fora deste arquivo, um loop genérico de
-        // "copiar a linha + JSON.stringify" cresce a mesma ordem de grandeza —
-        // ~200 B por linha para as mesmas 100k linhas).
         expect(vivo - base).toBeLessThan(bytes);
       }
     },
     180_000,
   );
 });
-
-// ---------------------------------------------------------------------------
-// 3. ANTES: a causa da issue, reproduzida
-// ---------------------------------------------------------------------------
 
 describe("a causa descrita na issue se reproduz na medição", () => {
   it.each([50_000, 100_000])(
@@ -476,11 +419,6 @@ describe("a causa descrita na issue se reproduz na medição", () => {
       gc?.();
       const base = emUso();
       const rssBase = process.memoryUsage().rss;
-      // Exatamente o que o worker fazava: copiar o payload inteiro (o
-      // `copiaDoTitular` de antes fazia isto para poder apagar em cima), passar
-      // a cópia pela projeção, serializar com indentação e jogar tudo num Buffer
-      // — os quatro, juntos, por cima do payload que continua vivo (o PDF é
-      // desenhado dele).
       const copiaProfunda = JSON.parse(JSON.stringify(data)) as ExportPayload;
       const copia = copiaDoTitular(copiaProfunda, "BR");
       const texto = JSON.stringify(copia, null, 2);
@@ -502,10 +440,6 @@ describe("a causa descrita na issue se reproduz na medição", () => {
   );
 });
 
-// ---------------------------------------------------------------------------
-// 4. Guarda de fonte: a cópia profunda não voltou
-// ---------------------------------------------------------------------------
-
 describe("nenhuma cópia profunda sobrou no caminho do arquivo", () => {
   it("o coletor da cópia e o worker escrevem o arquivo em partes", () => {
     const copia = leFonte("lib/lgpd/copia-do-titular.ts");
@@ -520,10 +454,6 @@ describe("nenhuma cópia profunda sobrou no caminho do arquivo", () => {
     expect(worker).not.toContain("Buffer.from(JSON.stringify(");
   });
 });
-
-// ---------------------------------------------------------------------------
-// 5. O arquivo parcial sai com ressalva
-// ---------------------------------------------------------------------------
 
 type Row = Record<string, unknown>;
 const ORG = "org-1";

@@ -1,26 +1,10 @@
 // @vitest-environment node
-/**
- * PROVA PELO SDK, não pela função.
- *
- * `scrub.test.ts` chama o hook direto: fica verde mesmo que o `Sentry.init`
- * nunca o chame, ou que o SDK mude o formato do que entrega a ele — foi o que o
- * Sentry 11 fez com o span (`description`→`name`, `data`→`attributes`), e o hook
- * antigo continuaria sendo chamado sem limpar nada.
- *
- * Aqui o `@sentry/nextjs` de verdade (entrada de servidor, a que o app e o
- * worker usam) roda com as MESMAS opções dos quatro `Sentry.init`, e um
- * transporte que captura o envelope no lugar da rede. O que se afirma é sobre o
- * envelope: o que sairia da VPS.
- */
 import * as Sentry from "@sentry/nextjs";
 import { describe, expect, it } from "vitest";
 
 import { opcoesDePrivacidade } from "./privacidade";
 import { sentryScrubHooks } from "./scrub";
 
-// Os literais ficam AQUI, longe das linhas que disparam: o evento carrega o
-// código-fonte em volta de cada frame (`context_line`), e um literal escrito na
-// linha do `expect` apareceria no envelope como se fosse vazamento.
 const TOKEN = "wht_9f3a1c8b2e4d6a0f";
 const EMAIL = "joao.titular@exemplo.com";
 const CPF = "123.456.789-09";
@@ -35,9 +19,6 @@ type Opcoes = Parameters<typeof Sentry.init>[0];
 
 async function envelopeDe(opcoes: Opcoes, disparar: () => void): Promise<string> {
   const enviados: unknown[] = [];
-  // O `init` do @sentry/nextjs é no-op se já houver cliente (`sdkAlreadyInitialized`),
-  // o que em produção é o certo — um init por processo — e aqui faria todo caso
-  // depois do primeiro medir as opções do primeiro. Solta o cliente anterior.
   Sentry.getCurrentScope().setClient(undefined);
   Sentry.init({
     dsn: "https://chave@o0.ingest.sentry.io/0",
@@ -90,9 +71,6 @@ const spanDeWebhook = () => {
     {
       name: `POST /api/v1/webhooks/canal-x/${TOKEN}`,
       attributes: {
-        // Como a instrumentação HTTP marca a rota não parametrizada. Com `url`, o
-        // SDK tira o nome do cabeçalho do envelope (`trace.transaction`), que o
-        // `beforeSendSpan` não alcança; ver o NÃO MEDIDO do PR.
         "sentry.segment.name.source": "url",
         "url.full": URL_WEBHOOK,
         "http.request.header.x-canal-api-key": ["segredo-do-canal"],

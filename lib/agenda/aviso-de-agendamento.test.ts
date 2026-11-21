@@ -1,11 +1,3 @@
-/**
- * A REGRA do aviso de agendamento no WhatsApp do dono — sem banco e sem rede.
- *
- * Cada caso mede uma promessa do pedido: desligado por padrão, madrugada vai
- * para o resumo, cada evento é avisado uma vez, evento velho é descartado,
- * cancelar segura o aviso que não saiu, o anti-ban do número é respeitado, o
- * destino nunca é número da própria organização, e nenhum desfecho é `error`.
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { CanalDoAviso, DecisaoDePacing } from "@/lib/escalacao/aviso-ao-suporte";

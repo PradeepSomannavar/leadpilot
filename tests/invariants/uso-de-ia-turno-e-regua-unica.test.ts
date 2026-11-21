@@ -1,21 +1,3 @@
-/**
- * "TURNOS DO AGENTE" TÊM UMA DEFINIÇÃO SÓ, COM OU SEM FILTRO (migration 0586).
- *
- * Turno = job distinto com chamada `agent_turn` que deu certo; o custo do turno
- * é o do job inteiro. Dois defeitos de régua que este arquivo prende num
- * Postgres real:
- *
- *   1. O `registrarFalha` do run-model-call grava a chamada que falhou como
- *      `agent_turn` com status 'erro' e custo null. Contar o job dela como turno
- *      inventa respostas que nunca saíram e puxa o custo médio para baixo.
- *   2. Só a chamada `agent_turn` grava `agent_id`; checkpoint, classificador e
- *      compactação do mesmo job gravam null. Se os filtros de agente e de
- *      purpose cortassem as chamadas antes de marcar os turnos, o mesmo cartão
- *      mostraria um custo menor com o filtro de agente, e "sem turnos" ao
- *      filtrar por outro tipo.
- *
- * A forma das CTEs é cobrada sem banco em tests/unit/uso-de-ia-tela-honesta.test.ts.
- */
 import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

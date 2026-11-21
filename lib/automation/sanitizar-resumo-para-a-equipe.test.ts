@@ -1,15 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-/**
- * A ÚLTIMA PORTA do resumo para a equipe (#2642).
- *
- * Depois da decisão do dono (doc 176, opção A) o resumo não leva mais texto
- * livre da conversa — a propriedade é cobrada em `resumo-sem-texto-livre.test.ts`,
- * pelas duas saídas reais. O que sobra de texto que alguém de fora escreve é o
- * primeiro nome do cliente, o título do negócio e o nome da regra; esta porta
- * continua no caminho para eles, e este arquivo mede a porta em si: link e
- * instrução saem, o legítimo fica, o teto vale e o corte é visível.
- */
 import {
   TETO_DA_MENSAGEM_PARA_A_EQUIPE,
   sanitizarResumoParaAEquipe,

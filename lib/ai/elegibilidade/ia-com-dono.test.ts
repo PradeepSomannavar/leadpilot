@@ -1,13 +1,3 @@
-/**
- * O LEITOR DO MODO "IA COM O DONO" (#3967).
- *
- * `conversations.metadata` é jsonb livre, escrito por vários módulos. Tudo aqui é
- * defensivo pela mesma régua do resto do repositório: lixo é AUSÊNCIA.
- *
- * A assimetria dos erros é o que dita o sentido da defensividade:
- *   - errar para "não havia modo" = a conversa fica calada, recuperável num clique;
- *   - errar para "havia" = a IA fala por cima de uma pessoa sem ninguém ter pedido.
- */
 import { describe, expect, it } from "vitest";
 
 import {

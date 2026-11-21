@@ -1,13 +1,3 @@
-/**
- * Navegação agrupada — prova pela TELA (DoD item 12).
- *
- * Os testes unitários provam que o registro e os componentes fazem o que
- * dizem. Isto prova o que o usuário reclamou: que dá para *achar* as coisas.
- * O caso que originou a mudança é o primeiro — chegar em Funis sem saber que
- * ele morava em Configurações.
- *
- * Pré-requisito: `.e2e-creds.json` (gerado por scripts/seed-e2e-credentials.ts).
- */
 import { mkdirSync } from "node:fs";
 import * as path from "node:path";
 
@@ -21,18 +11,6 @@ const EVIDENCE = path.join(process.cwd(), ".superpowers", "evidence");
 
 mkdirSync(EVIDENCE, { recursive: true });
 
-// ── Precondição de identidade ────────────────────────────────────────────────
-// O menu é `sidebarGroups(isPlatformAdmin, role)` (`registry.ts:510-519`), então
-// a suspeita natural é que promover o `e2e-admin` a dono do servidor inflasse o
-// sidebar que esta spec mede item a item.
-//
-// ⚠️ MEDIDO, e a suspeita não se confirma: `canSee` (`registry.ts:503-507`) é
-// `isPlatformAdmin || ROLE_RANK[role] >= ROLE_RANK[minRole]`; `ROLE_RANK.admin`
-// é 5, o TETO, e o maior `minRole` do registro é `"admin"`. Para um admin de
-// tenant o menu é IDÊNTICO promovido ou não — as asserções de `toHaveText`
-// abaixo não mudariam. Guardar a identidade aqui continua valendo (é a spec de
-// navegação; qualquer destino futuro exclusivo do dono apareceria primeiro
-// nela), mas registrar a diferença entre "muda" e "poderia mudar" é o ponto.
 test.beforeAll(async () => {
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
@@ -53,17 +31,6 @@ const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main navig
 
 async function expectSemOverflowHorizontal(page: Page, contexto: string): Promise<void> {
   const m = await page.evaluate(() => ({
-    // ⚠️ `body.scrollWidth`, NÃO `documentElement`. `app/globals.css` põe
-    // `overflow-x: clip` em `html` E em `body` (é `clip` e não `hidden` porque
-    // `hidden` derruba o sticky da barra — ver barra-lateral-nao-flutua).
-    // Com `hidden`, o `scrollWidth` do `documentElement` era GRAMPEADO no
-    // `clientWidth`: a conta dava zero mesmo com um filho de 3000px dentro.
-    // Medido com o chromium do repo, viewport 390x844, filho de 3000px —
-    // `visible` → 2610, `hidden` → 0, e `body.scrollWidth` = 3000 nos DOIS
-    // casos. A medida fica no `body` para não voltar a ser incapaz de falhar.
-    //
-    // A asserção existia e era incapaz de falhar. Trocar a medida é o conserto;
-    // o caso de sabotagem ao lado é o que prova que a nova consegue.
     scrollWidth: document.body.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
   }));
@@ -74,13 +41,6 @@ async function expectSemOverflowHorizontal(page: Page, contexto: string): Promis
   ).toBeLessThanOrEqual(m.clientWidth + 1);
 }
 
-// `loginComoAdmin` espera a virada da janela TOTP entre logins consecutivos
-// (o servidor recusa código repetido), e essa espera sozinha pode consumir os
-// 30 s do teto global do playwright.config.ts. Toda spec da casa que usa o
-// helper sobe o teto — 240 s em `agente-novo-e-uso`, `agente-papeis-operador`,
-// `escopo-de-funil-do-agente` e `capacidades-do-agente`; 90 s em
-// `prova-painel-provedores`. Esta era a única que faltava, e por isso dois
-// testes que já estavam verdes passaram a estourar 30 s.
 test.describe.configure({ timeout: 120_000 });
 
 test.describe("navegação agrupada", () => {
@@ -107,20 +67,6 @@ test.describe("navegação agrupada", () => {
   test("chega nas Etapas do funil pelo CRM, sem passar por Configurações", async ({ page }) => {
     await loginAdmin(page);
 
-    // O caso que originou tudo: o usuário não sabia que esta tela existia.
-    //
-    // ⚠️ O ITEM MUDOU DE NOME, e o nome antigo ("Funis") passou para o VIZINHO —
-    // a lista de funis, em /app/kanban. Um teste que continuasse clicando em
-    // "Funis" seguiria verde medindo a outra tela; por isso a asserção de URL
-    // abaixo é específica (`settings/tenant/pipelines`) e não o antigo
-    // /pipelines/, que casa com as duas.
-    //
-    // ⚠️ E O CAMINHO MUDOU: com Tarefas (PR #546), o CRM chegou a cinco telas e
-    // o menu passou a rolar em 900px. A resposta foi o hub do grupo, como o
-    // comentário de densidade do `Sidebar.tsx` já mandava — então esta tela
-    // agora mora atrás de "Ver tudo em CRM". Este teste percorre o caminho
-    // INTEIRO em vez de checar um link: hub → tela. Que a porta existe no grupo
-    // certo do sidebar é o unitário `sidebar-grupos` que prende.
     await sidebar(page).getByRole("link", { name: "See all in CRM" }).click();
     await page.waitForURL(/\/app\/crm$/);
     await expect(page.getByRole("heading", { name: "The day-to-day of selling" })).toBeVisible();
@@ -134,9 +80,6 @@ test.describe("navegação agrupada", () => {
   });
 
   test("e Produtos, que saiu do menu, continua alcançável pelo mesmo hub", async ({ page }) => {
-    // Tirar do sidebar não pode virar tela órfã: DoD 14 cobra porta, e a porta
-    // passou a ser o hub. Sem este caso, o item "some do menu" ficaria provado
-    // e o "continua alcançável" ficaria só escrito no comentário.
     await loginAdmin(page);
 
     await expect(sidebar(page).getByRole("link", { name: "Products" })).toHaveCount(0);
@@ -171,11 +114,6 @@ test.describe("navegação agrupada", () => {
     await page.waitForURL(/knowledge\/sources/);
   });
 
-  /**
-   * O canal oficial saiu de Configurações no PR #105 e virou aba de Conexões.
-   * A porta, portanto, é Conexões — que agora vive no grupo CANAIS do sidebar,
-   * e não mais como um card perdido em Configurações.
-   */
   test("chega ao canal oficial pelo grupo Canais, não por Configurações", async ({ page }) => {
     await loginAdmin(page);
 
@@ -210,15 +148,6 @@ test.describe("navegação agrupada", () => {
     await page.waitForURL(/knowledge\/sources/);
   });
 
-  /**
-   * Agrupar cria um risco que a lista plana não tinha: o menu cresce e passa a
-   * exigir scroll. Na primeira versão desta mudança, medido em 1280×768, o
-   * conteúdo dava 1019px contra 663px visíveis — SETE links e os grupos Análise
-   * e Organização ficavam fora da dobra. Trocar "17 itens sem hierarquia" por
-   * "20 itens que não cabem" seria recriar o problema em outra forma.
-   *
-   * Medido por ferramenta, nunca a olho.
-   */
   test("nenhum grupo fica fora da dobra, e em 900px o menu não rola", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await loginAdmin(page);
@@ -296,10 +225,6 @@ test.describe("navegação agrupada", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    // Comissão só existe com o módulo instalado. Usa a porta canônica do dono,
-    // como a spec de Honorários; instalar no banco efêmero não se desfaz.
-    // As specs da PARTE_7 compartilham esse banco: as seguintes verão o módulo
-    // instalado. Este caso não mede uma instalação virgem do Financeiro.
     const credenciaisDoDono = lerCreds();
     await afirmarDonoDoServidor(credenciaisDoDono.users.dono!.email);
     await loginComoDono(page, credenciaisDoDono);

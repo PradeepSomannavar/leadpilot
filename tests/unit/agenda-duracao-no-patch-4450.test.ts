@@ -1,31 +1,3 @@
-/**
- * A DURAÇÃO TAMBÉM MANDA NO PATCH (#4450) — a SEGUNDA porta do mesmo campo.
- *
- * ─── O que a #3709 fechou, e o que ela deixou aberto ───────────────────────
- *
- * A duração escolhida entrou na MARCAÇÃO (`MarcarInput.duration_minutes`, POST)
- * e o PATCH ficou sem o campo: `AlterarInput` tem dez campos e nenhum deles é a
- * duração. O PATCH preservava o comprimento do bloco que já existia — o que é
- * certo para remarcar e errado para quem só quer corrigir o tempo. Medido antes
- * desta fatia: 1 de 2 caminhos de escrita aceitava duração; mudar o tempo de um
- * compromisso de 90 minutos custava DELETE + POST + N PATCH, e o histórico
- * (timeline, `id`, espelho no Google) era refeito no meio.
- *
- * ─── As três coisas que este arquivo NÃO deixa regredir ────────────────────
- *
- * 1. a duração nova é ACEITA e o fim do bloco é recalculado a partir do início
- *    que o compromisso já tem — sem tocar no início;
- * 2. cliente antigo que NÃO manda duração continua sem zerar o bloco: o `ends_at`
- *    nem aparece no patch (é o caminho de hoje, byte a byte);
- * 3. a régua é a MESMA da criação — 5…1440 (`agenda_duracao_invalida`) e, num
- *    serviço, recusa nomeada (`agenda_duracao_do_servico`), porque ali o
- *    comprimento é o da agenda publicada.
- *
- * A conferência de horário livre é a metade que faz a duração valer: aceitar o
- * número sem pedir o tempo livre de verdade marcaria 90 minutos em cima de um
- * bloco de 30. Por isso o dublê de `horariosLivresDaOrg` guarda a duração que a
- * régua recebeu, e o caso 1 a confere.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -166,9 +138,6 @@ describe("o PATCH aceita a duração escolhida (#4450)", () => {
   });
 
   it("⭐ RETROCOMPATÍVEL: PATCH sem duração não zera o bloco que já existe", async () => {
-    // O cliente antigo (tela de antes, integração por token) não conhece o campo.
-    // Se o handler tratasse "ausente" como "volte ao molde", um bloco de 30
-    // viraria 30 de novo... e um de 90 voltaria a 30 no primeiro salvamento.
     await alterarAgendamentoHandler(clienteCom({ tipoDurationMin: 30 }), ctx, {
       id: AGENDAMENTO,
       notes: "cliente confirmou por telefone",

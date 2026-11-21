@@ -5,12 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { InboxKeyboardShortcuts } from "./InboxKeyboardShortcuts";
 
-/**
- * O atalho "e" chamava `window.confirm()` direto — mesmo defeito do botão
- * "Fechar" de `ConversationHeader`: bloqueado em iframe, ignora o tema, não
- * passa por `t()`. Agora usa o mesmo `AlertDialog` do resto do produto.
- */
-
 function renderAtalhos(
   overrides: Partial<React.ComponentProps<typeof InboxKeyboardShortcuts>> = {},
 ) {
@@ -61,9 +55,6 @@ describe("atalho de teclado 'e' — fechar conversa", () => {
   });
 
   it("com a confirmação aberta, 'j' não troca a conversa e 'Fechar' encerra a que foi confirmada", async () => {
-    // Reproduz o InboxLayout: `onClose` lê a seleção na hora do clique. Com o
-    // `window.confirm()` a página travava; o AlertDialog não trava, então sem
-    // desligar os atalhos "e", "j", "Fechar" encerrava c2 em nome de c1.
     const fechou = vi.fn();
     function Inbox() {
       const [sel, setSel] = useState<string | null>("c1");

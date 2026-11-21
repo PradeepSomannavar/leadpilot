@@ -1,31 +1,3 @@
-/**
- * REVOGAR E DEVOLVER ACESSO PINTAM A LINHA NA HORA — pela TELA (PR #719).
- *
- * ─── O que se mede aqui, e por que o momento é o ponto ────────────────────
- *
- * O conserto é otimista: `onMutate` pinta a linha ANTES de o servidor
- * responder, `onError` desfaz, `onSettled` reconcilia. Um teste que espere a
- * promessa resolver não distingue "pintou na hora" de "recarregou no fim" —
- * que é exatamente o defeito relatado ("a linha ficava parada até alguém
- * recarregar a página").
- *
- * Então este arquivo SEGURA a resposta do servidor com `page.route` e cobra a
- * tela enquanto o pedido ainda está pendente. Se o `onMutate` sair, a linha só
- * muda depois que a rota responde — e a asserção feita durante a espera
- * reprova.
- *
- * O desfazer é cobrado do mesmo jeito, e com um cuidado a mais: `onSettled`
- * invalida a lista, e um refetch bem-sucedido devolveria "Revogado" mesmo SEM
- * rollback. Por isso o GET de `/api/v1/team` também fica preso enquanto a volta
- * é medida — o que se vê na tela nesse instante só pode ter vindo do rollback.
- *
- * ─── Fixture ─────────────────────────────────────────────────────────────
- *
- * O alvo é o usuário `viewer` do seed (nunca o próprio admin logado — a linha
- * de quem está logado não tem menu de ações). O estado é reposto no início e no
- * fim: revogar um usuário do seed e deixá-lo assim quebraria as outras specs
- * que compartilham este banco.
- */
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "./helpers/test";
 
@@ -69,12 +41,6 @@ test("revogar pinta a linha ANTES de o servidor responder", async ({ page }) => 
   await loginComoAdmin(page, lerCreds());
   await page.goto("/app/team?aba=membros");
 
-  // ⚠️ `tr` por CSS, e NÃO `getByRole("row")`. O diálogo de confirmação do
-  // Radix marca todo o resto da página como `aria-hidden`, então enquanto ele
-  // está aberto — que é exatamente a janela em que se mede — a linha some da
-  // árvore de acessibilidade e `getByRole` não a encontra. Medido: a primeira
-  // versão deste caso reprovou por isso, dizendo "a pintura otimista saiu"
-  // quando a pintura estava lá, atrás do modal.
   const linha = page.locator("tr").filter({ hasText: alvo.email });
   await expect(linha.getByText("Accepted", { exact: true })).toBeVisible({ timeout: 20_000 });
 

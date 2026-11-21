@@ -1,8 +1,3 @@
-/**
- * G6-01 acceptance 6 — unit por tool nova de governança, contra os handlers REAIS
- * (ctx.supabase stub). Cobre: sucesso, cross-org negado, input inválido,
- * idempotência (assign) e números exatos (queue_status).
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -98,10 +93,6 @@ function makeCtx(resolve: Resolver, cap: Captures): McpContext {
     supabase: makeSupabase(resolve, cap) as any,
   } as McpContext;
 }
-
-// ---------------------------------------------------------------------------
-// crm_assign_conversation
-// ---------------------------------------------------------------------------
 
 describe("crm_assign_conversation", () => {
   const convAssigned = (owner: string | null): Resolver => (q) =>
@@ -229,10 +220,6 @@ describe("crm_assign_conversation", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// crm_manage_tags
-// ---------------------------------------------------------------------------
-
 describe("crm_manage_tags", () => {
   const withTags = (table: string, tags: string[] | null): Resolver => (q) =>
     q.terminal === "maybeSingle" && q.table === table
@@ -259,9 +246,6 @@ describe("crm_manage_tags", () => {
     expect(cap.updates).toContainEqual({ table: "contacts", values: { tags: ["novo"] } });
   });
 
-  // O que já estava gravado pode estar em caixa mista no banco (dado anterior à
-  // #1224): sem normalizar o que está lá, `remove: ["vip"]` não alcança o "VIP" e
-  // o marcador fica impossível de tirar pela MCP.
   it("contact: remove alcança o marcador gravado em caixa mista", async () => {
     const cap = makeCap();
     const res = (await crmManageTags.handler(
@@ -314,10 +298,6 @@ describe("crm_manage_tags", () => {
     ).rejects.toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// crm_manage_tags — o evento "ganhou tag", igual à tela
-// ---------------------------------------------------------------------------
 
 describe("crm_manage_tags emite tag_added como a tela", () => {
   const CONTACT = "55555555-5555-4555-8555-555555555555";
@@ -412,10 +392,6 @@ describe("crm_manage_tags emite tag_added como a tela", () => {
     expect(cap.updates).toContainEqual({ table: "contacts", values: { tags: ["vca"] } });
   });
 });
-
-// ---------------------------------------------------------------------------
-// crm_get_queue_status
-// ---------------------------------------------------------------------------
 
 describe("crm_get_queue_status", () => {
   const now = new Date("2026-07-18T12:00:00.000Z");

@@ -1,16 +1,3 @@
-/**
- * UM AVISO DE ENVIO FALHO NÃO PODE VIRAR DUZENTOS.
- *
- * A causa típica de falha de envio não é uma mensagem: é o transporte inteiro
- * fora do ar. Nesse estado toda automação que disparar falha — e um formulário
- * de campanha entrega leads em rajada. Sem dedupe, 200 leads em minutos viram
- * 200 avisos críticos idênticos na Central, que deixa de ser lida exatamente no
- * dia em que mais precisa ser.
- *
- * A regra não é invenção deste arquivo: é a que o cron irmão
- * (`recover-stuck-messages`) já aplica em prosa — "um aviso por organização por
- * rodada, não um por mensagem". `avisarEnvioQueFalhou` nasceu sem ela.
- */
 import { describe, it, expect, vi } from "vitest";
 
 import { avisarEnvioQueFalhou } from "@/lib/automation/desfecho-do-envio";
@@ -18,10 +5,6 @@ import { avisarEnvioQueFalhou } from "@/lib/automation/desfecho-do-envio";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ENTRADA = { organizationId: ORG, ruleName: "Boas-vindas do formulário", motivo: "O WhatsApp não respondeu." };
 
-/**
- * Duplo do client. `existentes` é o que a BUSCA por avisos abertos devolve;
- * `inseridos` acumula o que a função tentou gravar.
- */
 function admin(existentes: unknown[], erroDaBusca: { message: string } | null = null) {
   const inseridos: Record<string, unknown>[] = [];
   const filtros: Record<string, unknown> = {};
@@ -81,9 +64,6 @@ describe("falhar ABERTO: quando a checagem quebra, o aviso sai", () => {
 
     await avisarEnvioQueFalhou(client, ENTRADA);
 
-    // Entre repetir um aviso e engolir o ÚNICO sinal de que o cliente não
-    // recebeu a mensagem, repetir é o erro barato. A direção importa: uma
-    // checagem de ruído nunca pode calar o sinal que ela existe para organizar.
     expect(inseridos).toHaveLength(1);
     expect(aviso).toHaveBeenCalledOnce();
     aviso.mockRestore();

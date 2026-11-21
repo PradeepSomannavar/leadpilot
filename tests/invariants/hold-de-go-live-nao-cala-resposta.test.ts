@@ -3,24 +3,6 @@ import pg from "pg";
 
 import { enforceHolds } from "@/lib/agent-engine/edge/crm/session-watchdog";
 
-/**
- * O hold de go-live segura DISPARO, não RESPOSTA.
- *
- * Defeito medido numa instalação real (2026-08-18): número novo nasce em hold
- * `go_live` — fail-safe correto — e o `enforceHolds` olhava só o booleano
- * `health_hold_active`, mandando TODO `inbound_turn` da sessão para
- * `run_after = 'infinity'`. O lead escrevia "Oi", a tela dizia "IA atendendo",
- * o agente publicado nunca rodava, e o único sinal era um item de Central
- * marcado `info` falando de "outbound". Horas de silêncio.
- *
- * Invariante e não unidade porque o que pode quebrar é SQL: a regra vive num
- * `update … from channel_sessions left join channel_session_health` e o ramo
- * novo depende de `is distinct from` com linha de saúde possivelmente ausente —
- * semântica que só o Postgres decide.
- *
- * Roda contra o Postgres efêmero do `scripts/test-db.sh`, com o `baseline.sql`
- * aplicado — o mesmo arquivo que o kit self-host instala.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -148,9 +130,6 @@ describe("enforceHolds sob hold de go-live", () => {
   });
 
   it("LIBERA resposta que ficou retida pela regra antiga (clone que atualiza)", async () => {
-    // Quem já rodou a versão anterior tem `inbound_turn` parado em 'infinity'.
-    // Atualizar o código não pode exigir mexer no banco à mão: o próprio tick
-    // devolve o job à fila.
     await saude({ ativo: true, razao: "go_live" });
     await enfileirar("inbound_turn", true);
     await enfileirar("followup_turn", true);
@@ -213,14 +192,6 @@ describe("enforceHolds nos holds que NÃO são go-live", () => {
 });
 
 describe("follow-up que não traz o canal no payload", () => {
-  /**
-   * É assim que o motor de fluxo e o agendador enfileiram `followup_turn`: com a
-   * conversa do atendimento (`service_boundary`) e SEM `channel_session_id` — é
-   * pela conversa que o handler acha o canal. Os casos acima enfileiram com o
-   * canal no payload, que é o formato do `inbound_turn` e que nenhum produtor de
-   * `followup_turn` emite; a regra casava só essa chave, então o follow-up real
-   * saía com o número em go-live.
-   */
   it("é retido pelo canal da conversa e volta limpo quando o número é liberado", async () => {
     await saude({ ativo: true, razao: "go_live" });
     await enfileirarFollowupDaConversa();

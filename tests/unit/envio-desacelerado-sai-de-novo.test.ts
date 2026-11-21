@@ -1,21 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A MENSAGEM QUE O CANAL MANDOU DESACELERAR SAI DE NOVO — UMA VEZ, NA MESMA LINHA.
- *
- * ─── Os dois defeitos (27/10/2026) ─────────────────────────────────────────
- *
- * 1. O adapter do canal intermediado só reconhecia o 131056 quando ele vinha em
- *    `code`. Na forma documentada do OpenAPI v1.370.0 ele vem em
- *    `platformError.code`, com `code: "platform_api_error"` e texto livre; e o
- *    429 `rate_limited` (changelog de 25/09, "No message was sent") também caía
- *    no genérico. Os dois viravam `failed`.
- * 2. Mesmo quando virava `queued`, ninguém mandava de novo: o comentário do
- *    envio dizia que o agent-engine reagendava, e o turno do agente lê `queued`
- *    como "aguardando o canal" e termina. O pedido de nova tentativa
- *    (`message.throttled_resend_requested`) e o consumidor dele fecham isso.
- */
-
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -189,9 +173,6 @@ describe("o envio grava `queued` e PEDE a nova tentativa", () => {
   });
 
   it("⭐ campanha (laço próprio): o 429 segue `failed`, com o texto que a campanha reconhece, e nenhum pedido sai", async () => {
-    // A campanha lê `failed` e devolve a pessoa à fila pelo `ehLimiteDeVelocidade`
-    // (`lib/campanhas/rodada.ts`). Gravar `queued` aqui deixaria a linha sem dono
-    // — o consumidor pula `automation` — e o destinatário contado como enviado.
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => resposta(429, { error: "Rate limited", code: "rate_limited" }, { "retry-after": "120" })),

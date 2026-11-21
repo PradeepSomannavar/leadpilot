@@ -46,9 +46,6 @@ describe("CaseReplyPanel", () => {
   });
 
   it("nenhuma ação vem pré-selecionada e o envio exige escolher uma", () => {
-    // As 3 ações têm efeitos muito diferentes e uma delas FECHA o caso, sem
-    // desfazer. Um default marcado faria quem digitou pensando em "pedir info ao
-    // cliente" encerrar o caso sem perceber ao clicar Enviar.
     renderWith("awaiting_human");
 
     for (const radio of screen.getAllByRole("radio")) {
@@ -100,11 +97,6 @@ describe("CaseReplyPanel", () => {
     await waitFor(() => expect(showApiErrorMock).toHaveBeenCalled());
   });
 
-  /**
-   * #3810: a 4ª opção NÃO passa pelo `.../reply`. Ela tem rota própria
-   * (`.../close`), corpo próprio (`{note}`, sem `action`) e rótulo próprio no
-   * botão — "Enviar" seria mentira, porque nada é enviado a ninguém.
-   */
   it("encerrar sem avisar o cliente chama o POST /close com {note} e invalida as queries", async () => {
     postMock.mockResolvedValue({ data: { status: "cancelled" } });
     const { invalidateSpy } = renderWith("awaiting_human");

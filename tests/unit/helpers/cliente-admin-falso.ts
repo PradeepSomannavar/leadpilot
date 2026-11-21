@@ -1,24 +1,3 @@
-/**
- * CLIENTE ADMIN FALSO, POR ORGANIZAÇÃO (Spec 33, fatias R).
- *
- * No ramo do token, `resolveAuthDual` entrega `createAdminClient()`: a service
- * role, que contorna a RLS por desenho. O que protege a organização ali é o
- * filtro de `organization_id` que a rota escreve à mão, vindo da linha do token
- * — e um teste de handler com um dublê que devolve a mesma linha para qualquer
- * consulta não vê a falta dele.
- *
- * Este dublê vê. Ele guarda linhas de mais de uma organização, aplica os
- * filtros que a rota escreveu e registra cada cadeia (tabela, operação,
- * filtros, payload), cada RPC e cada arquivo. Uma cadeia de tabela com
- * `organization_id` que não filtra a organização não alcança linha nenhuma:
- * a rota responde como se o recurso não existisse, e o teste "token de A
- * alcança o recurso de A" fica vermelho. `cadeiasForaDaOrganizacao` aponta
- * qual foi.
- *
- * Método que o dublê não conhece LANÇA ao ser chamado, com o nome dele: quem
- * precisar estende o dublê no mesmo PR, em vez de o teste passar por um
- * caminho que não mediu nada.
- */
 import { randomUUID } from "node:crypto";
 
 export type OperacaoDaCadeia = "select" | "insert" | "update" | "upsert" | "delete";
@@ -61,11 +40,6 @@ const ERRO_DE_UMA_LINHA = {
   message: "a consulta não devolveu exatamente uma linha (cliente falso)",
 };
 
-/**
- * Chaves que bibliotecas de teste e o próprio `await` consultam por inspeção.
- * Devolvem `undefined` em vez de lançar: `then` num objeto que não é thenable
- * faria o `await` chamar a função que lança.
- */
 const CHAVES_DE_INSPECAO = new Set([
   "then",
   "toJSON",
@@ -473,13 +447,6 @@ export function criarClienteAdminFalso(opts: OpcoesDoFalso): {
   return { cliente, cadeias: ctx.cadeias, rpcs: ctx.rpcs, uploads: ctx.uploads, linhas };
 }
 
-/**
- * Cadeias que não ficaram dentro de `org`:
- * - `select`/`update`/`delete` de tabela com a coluna sem `["organization_id", org]` nos filtros
- *   (`organizations`: `["id", org]`);
- * - `insert`/`upsert` com alguma linha cujo `organization_id` não é `org`;
- * - `update` cujo payload troca `organization_id` para outro valor.
- */
 export function cadeiasForaDaOrganizacao(
   cadeias: CadeiaRegistrada[],
   org: string,

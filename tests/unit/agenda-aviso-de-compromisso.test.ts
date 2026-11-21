@@ -1,34 +1,3 @@
-/**
- * O AVISO DE COMPROMISSO TRAZ O ESSENCIAL (#1612) — horário, situação, tipo,
- * local, negócios — e NÃO traz o responsável sem opt-in.
- *
- * ## Onde a sonda olha
- *
- * No EFEITO: o corpo que chega a `event_log` pelo `emit_event`, montado por
- * `payloadDoAviso` dentro de `fecharOLaco`. O teste puro de
- * `payloadDoAviso` (lib/agenda/aviso-do-compromisso.test.ts) prova a FORMA;
- * este arquivo prova que o laço de fato o usa — uma função pura certa ligada
- * no lugar errado deixa a issue aberta com o teste verde.
- *
- * ## Os três critérios de aceite, na ordem em que a issue os escreveu
- *
- * 1. `appointment.created` com início, fim, fuso, situação, tipo e local;
- * 2. marcar falta emite `appointment.no_show` — E UMA VEZ SÓ;
- * 3. o responsável não aparece no corpo (nem como `owner`, nem como
- *    `owner_user_id`): o opt-in mora na ação `call_webhook`
- *    (`lib/automation/actions/call-webhook.test.ts`), então o payload que
- *    guarda o evento já tem de nascer limpo.
- *
- * ## O dublê
- *
- * O mesmo desenho de `agenda-gatilho-leva-o-tipo-real.test.ts`: o cliente da
- * SESSÃO, que recusa INSERT em `event_log` (issue #877) — o evento só nasce
- * por `emit_event`, e é esse caminho que a sonda escuta.
- *
- * ## Comando
- *
- *     npx vitest run tests/unit/agenda-aviso-de-compromisso.test.ts
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -112,9 +81,6 @@ function cliente(): SupabaseClient {
     const resposta = () => ({ data: dadoDaTabela(tabela), error: null });
     cadeia.maybeSingle = async () => resposta();
     cadeia.single = async () => resposta();
-    // Leitura em LISTA: ocupação da agenda (`coletaOQueOcupa`) e os vínculos
-    // do compromisso pedem array. Compromisso vazio na lista — os `maybeSingle`
-    // é que devolvem a linha.
     cadeia.then = (r: (v: unknown) => unknown) =>
       r(tabela === "calendar_appointments" ? { data: [], error: null } : resposta());
     return cadeia;
@@ -156,9 +122,6 @@ function cliente(): SupabaseClient {
     }),
     rpc: async (fn: string, args: Linha) => {
       if (fn === "fn_appointment_change") {
-        // A escrita PERSISTE, como no Postgres: o aviso lê a linha DEPOIS da
-        // gravação, e um dublê que devolve o patch sem gravá-lo mentiria sobre
-        // a situação — foi exatamente o defeito que este bloco pegou.
         const patch = args.p_patch as Linha;
         banco.agendamento = { ...(banco.agendamento ?? {}), ...patch, revision: 2 };
         return { data: banco.agendamento, error: null };
@@ -272,9 +235,6 @@ describe("o aviso de compromisso (#1612)", () => {
       local: { tipo: "in_person" },
       lead_ids: [LEAD],
     });
-    // O endereço e o link estão na linha do compromisso e NÃO podem ir para o
-    // event_log, que o redact de LGPD não alcança: quem os manda para fora é o
-    // `call_webhook`, lendo a linha atual.
     expect(payload.local).toEqual({ tipo: "in_person" });
     expect(payload).not.toHaveProperty("meeting_url");
     expect(JSON.stringify(payload)).not.toContain("Rua das Flores");
@@ -290,9 +250,6 @@ describe("o aviso de compromisso (#1612)", () => {
     });
 
     const { payload } = oGatilho();
-    // Nem o id cru, nem um objeto `owner`: o opt-in é da AÇÃO `call_webhook`,
-    // então o evento guardado tem de nascer limpo — quem relê o event_log
-    // depois não pode virar uma porta de vazamento por acidente.
     expect(payload).not.toHaveProperty("owner");
     expect(payload).not.toHaveProperty("owner_user_id");
     expect(payload).not.toHaveProperty("responsavel");
@@ -307,9 +264,6 @@ describe("o aviso de compromisso (#1612)", () => {
     expect(primeiro.payload.situacao).toBe("no_show");
     expect(primeiro.payload.transicao).toBe("no_show");
 
-    // A escrita do RPC já gravou `no_show` no dublê (como o Postgres faz), então
-    // esta segunda chamada é EXATAMENTE o caso do "de novo": o status não mudou,
-    // não há transição, e não nasce segundo aviso.
     await alterarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, status: "no_show" });
 
     expect(

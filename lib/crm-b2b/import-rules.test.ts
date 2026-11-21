@@ -1,10 +1,3 @@
-/**
- * Deduplicação e regras de conflito do import — lógica pura exercitada via
- * funções auxiliares + contrato documentado no processador.
- *
- * O cenário 4 linhas → 1 company + 2 people + 4 contacts mora no invariante
- * de banco (companies-people-import.test.ts) porque precisa de Postgres/RLS.
- */
 import { describe, expect, it } from "vitest";
 
 import { normalizeCnpj, normalizePersonName } from "@/lib/crm-b2b/normalize";

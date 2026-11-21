@@ -2,19 +2,6 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * O CONTRATO do webhook da Cloud API.
- *
- * A ordem dos casos é a da dúvida: primeiro que os payloads REAIS produzem
- * exatamente os mesmos eventos de antes (é o que prova que ninguém apertou
- * demais), depois que o payload torto para de virar 500.
- *
- * O 500 não é hipótese: `parseMetaWebhook` faz `for (const entry of
- * envelope.entry ?? [])`, e `for...of` sobre um número LANÇA. A rota não tem
- * `try/catch` em volta, então a Meta recebia 5xx e reentregava o mesmo corpo em
- * backoff — indefinidamente, porque ele nunca ia melhorar.
- */
-
 const SESSAO = { id: "sess-1", organizationId: "org-1", wabaId: "2434045433735175" };
 const APP_SECRET = "app-secret-de-teste";
 const ingeridos: unknown[] = [];
@@ -175,11 +162,6 @@ describe("a rota — o desfecho que a Meta enxerga", () => {
   });
 
   it("`entry` torto bem assinado: 200 dizendo que recusou, e NADA é ingerido", async () => {
-    // Antes era 500 (exceção não capturada) e a Meta reentregava para sempre;
-    // depois, 400 — que faz a Meta reentregar igual. Agora o corpo torto é
-    // arquivado com `status = 'error'` e a resposta é 200, sem pedir reentrega
-    // (#290, item 3). O caso completo está em
-    // `recusa-do-webhook-meta-deixa-rastro.test.ts`.
     vi.stubEnv("META_APP_SECRET", APP_SECRET);
     ingeridos.length = 0;
     arquivados.length = 0;

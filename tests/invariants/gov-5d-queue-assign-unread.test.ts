@@ -2,21 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
 
-/**
- * G5-03 — fila visível + atribuição via worker (spec 13 §5).
- *
- * Prova no Postgres descartável:
- *  (a) acceptance 3 — o assign via fn_conversation_assign(reason='routing')
- *      deixa `unread_count_for_assignee` CORRETO (=0, fresh), sem carregar valor
- *      STALE de antes da atribuição. Semeamos unread=7 (dono anterior) e provamos
- *      que a atribuição do worker zera — o novo dono não herda contagem alheia.
- *  (b) acceptance 1 (coerência) — a MEMBRESIA da fila (o predicado que o listing
- *      e o counts.unassigned compartilham: sem dono ∧ status='open') não depende
- *      da ordenação por tempo de espera. Após o assign, a conversa SAI da fila.
- *
- * Namespace 4050/3050 (não colide com 4040/3040 do gov-4b nem 4444/3333 do helper).
- */
-
 // Conversa na fila com unread "stale" de um dono anterior.
 const CONV_STALE = "cccccccc-4050-4000-8000-000000000001";
 const CONTACT = "cccccccc-3050-4000-8000-000000000001";
@@ -86,12 +71,6 @@ beforeAll(() => {
 
 describe("G5-03 — coerência ordem↔posição (acceptance 1)", () => {
   it("fila ordenada por awaiting_since ASC, id ASC (a MESMA ordem que gera a posição) ⇒ mais antigo na espera = posição 1", () => {
-    // Espelha a régua da Fila — `ORDEM_DA_ESPERA`, em
-    // lib/inbox/comando-da-conversa.ts: `awaiting_since asc nulls last, id asc`,
-    // com a espera sendo a mensagem do cliente mais antiga ainda sem resposta
-    // (desde o #1036; antes era o `last_inbound_at`, reescrito a cada mensagem
-    // nova). A posição exibida é o índice nesta lista, então provamos a lista em
-    // si.
     const ordered = sql(
       `select string_agg(id::text, ',' order by awaiting_since asc nulls last, id asc)
          from public.conversations
@@ -102,10 +81,6 @@ describe("G5-03 — coerência ordem↔posição (acceptance 1)", () => {
   });
 
   it("o fixture separa as duas réguas (no CONV_OLD o awaiting_since é mais antigo que o last_inbound_at)", () => {
-    // Guarda da guarda: se alguém "normalizar" a fixture e as duas colunas
-    // passarem a contar a mesma história, o caso acima fica verde também pela
-    // régua antiga — e uma regressão para `last_inbound_at` na Fila deixaria de
-    // acender.
     const discordam = sql(
       `select (awaiting_since < last_inbound_at)::int
          from public.conversations where id = '${CONV_OLD}';`,

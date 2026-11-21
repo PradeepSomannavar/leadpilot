@@ -1,44 +1,3 @@
-/**
- * "LIBERAR" NÃO DEVOLVE A CONVERSA AO RODÍZIO (issue #3937, as duas portas).
- *
- * ## O defeito que este arquivo mata
- *
- * O gatilho `trg_routing_assignment_changed` (`supabase/baseline.sql`, função
- * `fn_routing_assignment_changed`) tratava dois fatos distintos como um só:
- *
- *   1. a conversa PERDE o dono — é o "Liberar" (`fn_conversation_assign` com
- *      `p_to_user_id` nulo e `reason='release'`), e
- *   2. a conversa REABRE, voltando de `closed`/`resolved`/`archived` para o pool.
- *
- * Nos dois casos ele chamava `fn_request_channel_routing`, então a conversa
- * liberada voltava a ter dono em ~1 minuto — o relato da issue mediu dezenas de
- * conversas liberadas com dono de novo em menos de 2 minutos. O item 1 da mesma
- * issue (contato do tipo Fornecedor fora da distribuição) já está na `main`
- * desde o #3942 e continua provado no arquivo irmão
- * `tests/invariants/rodizio-sem-fornecedor.test.ts`; este arquivo fecha a SEGUNDA
- * porta, e prova as duas juntas:
- *
- *   - a porta de ENTRADA recusa o fornecedor (caso 2, worker real);
- *   - a porta do BOTÃO "Liberar" não pede rodízio para ninguém — nem cliente,
- *     nem fornecedor (casos 1 e 2);
- *   - e a régua nova não desligou o acordar: reabertura (caso 3) e mudança de
- *     disponibilidade/capacidade (caso 4) continuam pedindo.
- *
- * ## Por que a prova é de BANCO
- *
- * O comportamento mora em duas funções de Postgres e num gatilho. Um teste de
- * unidade provaria que a função TS chamou a RPC — não que o UPDATE da conversa
- * deixou de emitir `conversation.routing_requested`. Aqui tudo roda contra o
- * Postgres efêmero do `pnpm test:db`, com gatilhos e RPCs reais, e o worker é o
- * de produção (`runRoutingWorker`) falando com o banco pela ponte
- * `tests/support/routing-pg-supabase.ts`.
- *
- * ## Relógio
- *
- * Nenhuma asserção depende de relógio real: as esperas são lidas do banco
- * (`next_attempt_at`) e o `now` do worker é injetado. O que se mede aqui é
- * "existe ou não existe pedido", que é binário e não depende de tempo.
- */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 
@@ -127,9 +86,6 @@ beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
 beforeEach(async () => {
-  // O mesmo ponto de partida do arquivo irmão: rodízio ligado, uma atendente
-  // elegível e sem política por número — o único motivo de recusa possível é a
-  // régua que este arquivo mede.
   await query("update user_organizations set revoked_at=null, role='agent' where organization_id=$1 and user_id=$2", [
     org,
     ana,
@@ -159,10 +115,6 @@ beforeEach(async () => {
     [CONTATO_CLIENTE, CONTATO_FORNECEDOR, CONTATO_FECHADA, CONTATO_ORFA, org],
   );
 
-  // Duas conversas COM dono (o "Liberar" é sempre de quem tem dono), uma fechada
-  // sem dono (para a reabertura) e uma aberta sem dono (para a disponibilidade).
-  // As duas últimas nascem no pool e o INSERT emite por 0040 — a fila é zerada
-  // logo abaixo, porque cada caso mede um pedido por vez.
   await query(
     `insert into public.conversations
        (id, organization_id, contact_id, channel_session_id, status, assigned_to_user_id, assignee_kind, assigned_at)
@@ -217,9 +169,6 @@ describe("'Liberar' não devolve a conversa ao rodízio (#3937)", () => {
     await query("select public.fn_conversation_assign($1,$2,null,'release')", [org, CONV_FORNECEDOR]);
     expect(await pedidos(CONV_FORNECEDOR)).toBe(0);
 
-    // Segunda porta: alguém pede o rodízio para a conversa do fornecedor (é o
-    // que a reabertura e a disponibilidade fazem). A distribuição recusa — o
-    // conserto do "Liberar" não pode afrouxar a régua do tipo de contato.
     await query("select public.fn_request_channel_routing($1,$2)", [org, CONV_FORNECEDOR]);
     expect(await eventoDo(CONV_FORNECEDOR)).toMatchObject({ status: "pending" });
 

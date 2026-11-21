@@ -54,10 +54,6 @@ function porta() {
   return { espera, liberar };
 }
 
-/** Adaptador em memória: handlers e ferramentas reais; só consultas/efeitos externos simulados.
- * A comparação updated_at usa o filtro que moveLeadHandler realmente enviou.
- * A atividade reproduz o segundo bump de updated_at do trigger nativo.
- */
 function banco({ segurarEdicao = false } = {}) {
   let revisao = 0;
   const leuEtapa = porta();

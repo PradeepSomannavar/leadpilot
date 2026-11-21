@@ -1,12 +1,3 @@
-/**
- * O SELETOR DE MODELO: BUSCA, PREÇO NO "$" E O MODELO QUE JÁ ESTAVA SALVO.
- *
- * Quem escolhe modelo escolhe entre centenas (a OpenRouter lista 400+):
- * sem busca, a lista é rolagem; sem preço, o leigo só descobre o custo na
- * fatura. A lista que chega aqui já vem sem `:batch` (a rota filtra, ver
- * `models/route.test.ts`), mas um agente pode ter o id salvo de antes — e o
- * gatilho não pode ficar em branco nem calar sobre o motivo de ele falhar.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

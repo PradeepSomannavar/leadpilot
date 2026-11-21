@@ -3,25 +3,6 @@ import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-/**
- * QUANTO TEMPO RESTA PARA ESCREVER — do lado de quem atende.
- *
- * ─── O que faltava ─────────────────────────────────────────────────────────
- *
- * A regra da janela de 24h existe desde sempre em `windowRemainingMs`, e é
- * aplicada — mas o ÚNICO consumidor era o guardrail do agente de IA. Medido com
- * `grep`: nenhum componente, nenhuma rota do inbox, nenhum hook.
- *
- * O humano abria a conversa sem saber que restavam vinte minutos, escrevia
- * depois e recebia um `failed` com `131047`. Um número de cinco dígitos no
- * lugar de "a janela fechou; mande um modelo".
- *
- * ─── O que estes casos prendem ──────────────────────────────────────────────
- *
- * Que o relógio só apareça em canal que REALMENTE restringe (mostrá-lo onde não
- * muda nada ensina a ignorá-lo em todos); que a borda das 24h feche de verdade;
- * e que a tela não decida isso sozinha — quem sabe da regra é o seam.
- */
 import { JanelaSelo } from "@/components/inbox/JanelaSelo";
 import { estadoDaJanela, formatarDecorrido, formatarRestante } from "@/lib/channels/janela";
 
@@ -132,9 +113,6 @@ describe("os elos que somem sem barulho", () => {
 
   it("a cabeçalho MONTA o selo — a regra sozinha não mostra nada", () => {
     const fonte = readFileSync("components/inbox/ConversationHeader.tsx", "utf8");
-    // A tag no INÍCIO da linha, não em qualquer lugar dela: a primeira versão
-    // deste caso aceitava `{null && <JanelaSelo` — o sabote de desmontar o selo
-    // passou verde, porque a string continuava lá.
     expect(fonte, "o selo não é montado, só mencionado").toMatch(/\n\s*<JanelaSelo\b/);
     expect(fonte).toMatch(/lastInboundAt=\{conversation\.last_inbound_at\}/);
   });
@@ -147,9 +125,6 @@ describe("os elos que somem sem barulho", () => {
   });
 
   it("o composer é BLOQUEADO quando a janela fechou", () => {
-    // Pedido explícito do dono: se não dá para enviar, que não deixe tentar.
-    // Reusa o `blockedReason` que já existe — um segundo mecanismo de bloqueio
-    // divergiria, e o segundo esqueceria de cobrir o áudio ou o anexo.
     const fonte = readFileSync("components/inbox/InboxLayout.tsx", "utf8");
     expect(fonte).toMatch(/motivoDaJanela/);
     // Por prop PRÓPRIA, não por `blockedReason`: a primeira versão passava por
@@ -168,10 +143,6 @@ describe("os elos que somem sem barulho", () => {
   });
 
   it("a nota interna NÃO é barrada pela janela", () => {
-    // Regressão que eu mesmo criei: o primeiro bloqueio usou `blockedReason`, e
-    // ele desabilita o composer inteiro. A nota interna nunca chega ao cliente —
-    // a regra da plataforma não a alcança —, e é justamente onde o atendente
-    // registra por que a conversa esfriou.
     const fonte = readFileSync("components/inbox/Composer.tsx", "utf8");
     expect(fonte).toMatch(/janelaFechada/);
     expect(fonte, "a janela está barrando a nota").toMatch(
@@ -192,9 +163,6 @@ describe("os elos que somem sem barulho", () => {
   });
 
   it("o modelo sai pelo CANAL da conversa, não sempre pela Meta", () => {
-    // Medido: `sendTemplateForSession` lê `META_PHONE_NUMBER_ID` do ambiente, e
-    // template de qualquer canal saía pelo número da Meta. Para o canal
-    // intermediado isso é a mensagem saindo pelo número ERRADO — pior que falhar.
     const fonte = readFileSync("app/api/v1/messages/_handler.ts", "utf8");
     expect(fonte).toMatch(/adapter\.sendTemplate/);
     expect(fonte.indexOf("adapter.sendTemplate")).toBeLessThan(

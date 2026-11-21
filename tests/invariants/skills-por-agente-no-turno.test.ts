@@ -1,18 +1,3 @@
-/**
- * O TURNO SÓ VÊ AS SKILLS DO AGENTE (frente F3, migration 9107), pelo caminho de
- * produção: `generateReplyDraft` → `runAgentPreview` → o turno real em modo
- * prévia, com o modelo de mentira do repositório.
- *
- * Duas metades do mesmo filtro, e as duas eram o defeito medido (uma skill de
- * clínica entrou seis vezes no agente de imóveis):
- *
- *  - o ÍNDICE no prompt do sistema (`- nome: descrição`) só lista as escolhidas;
- *  - o MATCHER não injeta o corpo (`### nome`) de skill de fora da lista, mesmo
- *    com a palavra-chave dela na mensagem.
- *
- * CONTROLE: com `skillNames: null` (o padrão de toda versão) as duas aparecem,
- * exatamente como antes.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { createClient } from "@supabase/supabase-js";

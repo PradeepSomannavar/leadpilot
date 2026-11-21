@@ -1,20 +1,3 @@
-/**
- * AS ROTAS DA CHAMADA DE VOZ — quatro defeitos que só aparecem dirigindo o
- * handler de verdade, com o dublê guardando o ESTADO que ficou.
- *
- *  1. **Opt-out.** `POST /voice/calls` selecionava `id, phone_number, name` do
- *     contato: `is_blocked` e `is_anonymized` nem chegavam à rota, e o discador
- *     ligava para quem tinha mandado "PARAR". Um telefonema é MAIS intrusivo
- *     que a mensagem que `app/api/v1/messages/_handler.ts` já barra.
- *  2. **Dono da ligação.** `resolveVoiceCall` escopava só pela organização, e
- *     `created_by` era gravado e nunca lido: qualquer `agent` derrubava a
- *     ligação de qualquer colega, no meio da frase, sem rastro.
- *  3. **A corrida do atender.** 409 do upstream virava
- *     `ok({status:"connected"})`: quem PERDIA a corrida via "conectado" na tela
- *     enquanto o áudio ia para outra pessoa.
- *  4. **Erro virando lista vazia.** `/history` respondia `ok([])` quando a
- *     consulta falhava — "deu erro" indistinguível de "nunca ligou".
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
@@ -29,12 +12,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-// Só o CLIENTE é dublê. `wacallsFriendlyError`/`wacallsSemConexao` são puras e
-// entram de verdade: o caso do socket caído mede a rota escolhendo 503 a partir
-// do texto real do upstream, e um dublê aqui mediria o dublê.
-// O número discável é perguntado ao WAHA; aqui ele é o do cadastro por padrão,
-// e o caso do nono dígito troca a resposta. O resolvedor em si tem arquivo
-// próprio (`tests/unit/voz-numero-discavel.test.ts`).
 const numeroDiscavel = vi.hoisted(() => ({
   resolver: vi.fn(async (_db: unknown, _org: string, telefone: string) => ({
     digitos: telefone.replace(/\D/g, ""),
@@ -67,9 +44,6 @@ function dubleSupabase() {
   return {
     from(tabela: string) {
       const cadeia: Record<string, unknown> = {};
-      // Os filtros de um UPDATE são registrados: um UPDATE sem o
-      // `wacalls_call_id` reescreveria toda ligação da organização, e um dublê
-      // que ignora `.eq()` deixaria isso verde.
       let filtrosDaEscrita: Array<[string, unknown]> | null = null;
       for (const m of ["is", "order", "limit"]) {
         cadeia[m] = () => cadeia;
@@ -156,14 +130,6 @@ beforeEach(() => {
   selecionadas = [];
   filtrosLidos = [];
   autorizadoComo(EU);
-  // ⚠️ CONSENTIMENTO DA ORGANIZAÇÃO, e ele é PRÉ-CONDIÇÃO desde que
-  // `exigirVozLigada` ganhou chamadores. Sem esta linha, `POST /voice/calls`
-  // recusa com 422 `voice_desligada_na_organizacao` ANTES de chegar às regras
-  // de contato — e os casos abaixo mediriam a recusa errada.
-  //
-  // A recusa em si tem caso próprio no fim deste arquivo, e a varredura que
-  // garante a guarda nas rotas é
-  // `tests/unit/voz-consentimento-e-portao-de-verdade.test.ts`.
   respostas["org_voice_calls"] = { data: { enabled: true, risco_aceito_em: null }, error: null };
   vi.mocked(createClient).mockResolvedValue(dubleSupabase() as never);
   vi.mocked(getWacallsClient).mockReturnValue(wacalls as never);
@@ -289,10 +255,6 @@ describe("a ponte de eventos grava a ligação antes da rota — e a rota comple
   });
 
   it("chave duplicada vira reconciliação: 201 com a linha da ponte, sentido e dono corrigidos, status intacto", async () => {
-    // Medido na VPS em 2026-09-15: o `call-status` chega ao worker e vira linha
-    // ~200 ms antes deste INSERT, e a rota devolvia 502 com o telefone do outro
-    // lado tocando. A linha da ponte é a mesma ligação — escrita por quem não
-    // sabe que foi alguém daqui que discou, para este contato.
     let vez = 0;
     respostas["voice_calls"] = () =>
       vez++ === 0
@@ -340,9 +302,6 @@ describe("a ponte de eventos grava a ligação antes da rota — e a rota comple
     });
     // O status da ponte é mais novo que o "starting" daqui: não se regride.
     expect(patch).not.toHaveProperty("status");
-    // A resposta é o que a rota SELECIONA, e o dublê devolve a fixture seja qual
-    // for a lista: sem medir a lista, trocá-la por "id, status" ficava verde e o
-    // painel de quem discou voltava a sumir.
     const doPainel = selecionadas.filter((x) => x.tabela === "voice_calls").map((x) => x.colunas);
     expect(doPainel.length).toBeGreaterThan(0);
     for (const colunas of doPainel) {
@@ -379,13 +338,6 @@ describe("a ponte de eventos grava a ligação antes da rota — e a rota comple
 });
 
 describe("o número pareado cujo socket com o WhatsApp caiu", () => {
-  /**
-   * O corpo EXATO do log da VPS em 2026-09-15 11:10:20 UTC. Naquele dia a
-   * causa era o cliente morto deixado pelo `/pair` (consertado na rota de
-   * pareamento); o texto é o mesmo que o whatsmeow devolve para qualquer
-   * cliente sem socket, e é essa classe que a rota trata como passageira. Ver
-   * o cabeçalho de `wacallsSemConexao` em `lib/wacalls/client.ts`.
-   */
   const SOCKET_CAIDO = new Error(
     'wacalls_500: {"error":"usync devices: failed to send usync query: websocket not connected"}\n',
   );
@@ -487,9 +439,6 @@ describe("o discador exige o consentimento da organização", () => {
   });
 
   it("leitura que não volta recusa com 503, e NÃO afirma que está desligada", async () => {
-    // "não sei" disfarçado de "está desligada" faz quem opera procurar um
-    // interruptor quando o problema é o banco. Fechado na AÇÃO, honesto no
-    // código — é o racional escrito em `lib/voice/guarda.ts`.
     respostas["org_voice_calls"] = { data: null, error: { message: "conexão caiu" } };
     respostas["channel_sessions"] = SESSAO_PAREADA;
     respostas["contacts"] = {
@@ -590,9 +539,6 @@ describe("só quem está na linha desliga", () => {
   });
 
   it("ligação que JÁ acabou: 204 sem pedir ao serviço de voz e sem gravar encerramento falso", async () => {
-    // Produção, 2026-09-15: o celular desligou, o painel ficou preso, e o clique
-    // 66 s depois gravou dois `voice.call_ended` atribuindo ao atendente o fim
-    // de uma ligação que o cliente tinha encerrado.
     const { audit } = await import("@/lib/audit");
     respostas["voice_calls"] = chamadaNoBanco({ owner_user_id: EU, status: "ended" });
     const res = await desligar();

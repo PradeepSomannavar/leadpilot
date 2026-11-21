@@ -1,24 +1,3 @@
-/**
- * #3514 — a passagem SDR → Closer na ação `assign_owner`.
- *
- * São DUAS perguntas, e elas não se misturam:
- *
- *   1. **A opção desligada não muda nada.** Uma automação que hoje move só o
- *      negócio não pode passar a mover o cliente e a conversa porque o schema
- *      ganhou duas chaves. O desfecho (`detail`) e as chamadas ao banco ficam
- *      idênticos aos de antes: nem carteira, nem conversa, nem consulta de
- *      contato.
- *   2. **A opção ligada passa o cliente** pela PORTA que já existe — a carteira
- *      por `fn_definir_carteira_do_cliente` (sem ator, origem `automacao`) e as
- *      conversas por `fn_passar_conversas_do_contato` (que chama
- *      `fn_conversation_assign` com reason `transfer`), nunca por UPDATE direto.
- *
- * O que este arquivo NÃO prova (e o `tests/invariants/carteira-da-automacao.test.ts`
- * prova): que o banco aceita o ator nulo com a origem `automacao` e segue
- * recusando o ator nulo com qualquer outra origem; QUAIS conversas passam (só as
- * abertas com outra pessoa); e a contagem, que é a das linhas que a atribuição
- * devolveu.
- */
 import { describe, it, expect, vi } from "vitest";
 
 import type { ActionCtx } from "@/lib/automation/types";
@@ -44,11 +23,6 @@ interface EstadoDoBanco {
   contatoDoNegocio?: string | null;
 }
 
-/**
- * Um banco pequeno o bastante para o que a ação faz: consulta de membro, UPDATE
- * do negócio e as duas RPCs. Ele REGISTRA tudo — é o registro que transforma
- * "não fez nada" em asserção, inclusive o `from()` de qualquer outra tabela.
- */
 function bancoFalso(estado: EstadoDoBanco = {}) {
   const rpcs: RpcRegistrada[] = [];
   const atualizacoes: Array<{ tabela: string; valores: Record<string, unknown> }> = [];
@@ -193,9 +167,6 @@ describe("assign_owner — a passagem SDR → Closer (#3514)", () => {
     const banco = bancoFalso({ movidas: 2 });
     const r = await getAction("assign_owner")!.execute(ctx(banco.admin), { ...soONegocio, conversas: true });
 
-    // Nada de ler conversas e chamar a atribuição uma a uma daqui: a leitura e a
-    // troca precisam estar na MESMA transação, senão a conversa encerrada no
-    // meio do caminho é reaberta.
     expect(banco.rpcs).toEqual([
       {
         nome: "fn_passar_conversas_do_contato",

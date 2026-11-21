@@ -1,24 +1,3 @@
-/**
- * O GATILHO DE ETAPA DO FUNIL, provado pela tela.
- *
- * O que esta spec prova, na ordem em que um dono de clínica faria: ele arma o
- * follow-up escolhendo uma etapa PELO NOME (nunca um uuid), publica o fluxo,
- * e depois move um negócio para aquela etapa no quadro — com o teclado, que é
- * o mesmo arrasto do mouse pela via acessível do `@hello-pangea/dnd`. O
- * follow-up então aparece sozinho na aba Fila, sem ninguém apertar nada.
- *
- * ⚠️ O QUE É REAL AQUI. O produtor (`lib/followup/gatilho-etapa.ts`) é
- * event-driven: a rota de movimento emite `lead.stage_changed` no `event_log` e
- * o dreno consome. Em produção esse dreno é um cron de um minuto; a spec chama
- * a MESMA rota (`/api/v1/cron/event-log-drain`) com o segredo interno, em vez de
- * esperar o relógio. É o mecanismo de produção acionado à mão, não um atalho
- * que pula o mecanismo.
- *
- * ⚠️ O QUE É SETUP, e por que não é pela tela. Criar o funil, o contato, o
- * negócio e o agente publicado é o cenário, não a feature — e cada um desses
- * caminhos já tem spec própria. O que esta spec dirige pela tela é exatamente o
- * que a frente de gatilhos entregou: o controle de gatilho e o efeito dele.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -35,9 +14,6 @@ const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const ARTIFACTS_DIR = path.join(process.cwd(), "evidence", "gatilho-de-etapa");
 fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
 
-/** Esta máquina roda saturada (medido: load average acima de 40 em 11 CPUs, com
- *  login chegando a 15s). Os 5s do default do Playwright viram vermelho por
- *  azar — e suíte que falha por azar desliga o gate inteiro. */
 const ESPERA = 60_000;
 
 interface Creds {
@@ -47,14 +23,6 @@ interface Creds {
   followup_agent_fixtures?: { credential_id: string; channel_session_id: string };
 }
 
-/**
- * ⚠️ ESTA SPEC NUNCA SEMEIA CREDENCIAIS, e isso é protocolo do time, não
- * preguiça. `scripts/seed-e2e-credentials.ts` **rotaciona o fator TOTP do
- * admin** e reescreve a senha da organização de teste, que é COMPARTILHADA por
- * todas as frentes desta missão. Rodá-lo derruba o login de quem estiver no meio
- * de um run — e o sintoma que a pessoa vê é "MFA falhou", que não aponta para a
- * causa. O dono do seed é o maestro; aqui a gente copia o arquivo dele.
- */
 function loadCreds(): Creds {
   if (!fs.existsSync(CREDS_PATH)) {
     throw new Error(
@@ -67,17 +35,6 @@ function loadCreds(): Creds {
 
 let creds = loadCreds();
 
-// ── Precondição de identidade ────────────────────────────────────────────────
-// Esta spec dirige o produto como ADMIN DE TENANT (`creds.users.admin`), o
-// usuário compartilhado por 10 arquivos — e que `seed-e2e-system-update.ts`
-// promovia a dono do servidor sem revogar, num banco que o job `e2e` não reseta
-// entre as duas partes.
-//
-// ⚠️ Medido, e a diferença importa: com rank `admin` (5, o teto), a promoção NÃO
-// muda a navegação nem os gates `!is_platform_admin && ROLE_RANK < X` — muda só
-// as superfícies exclusivas do dono. Nenhuma asserção deste arquivo abre uma
-// delas hoje. A precondição existe para que a primeira que abrir não passe
-// medindo o escape. O raciocínio inteiro está em `utils/precondicao.ts`.
 test.beforeAll(async () => {
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
@@ -124,14 +81,6 @@ test.describe("gatilho de etapa do funil", () => {
       execFileSync("npx", ["tsx", "scripts/seed-e2e-followup-agent.ts"], { stdio: "inherit" });
       creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
     }
-    // ⚠️ A PRECONDIÇÃO DO PUBLISH É EXPLÍCITA AQUI, e não herdada de outra spec.
-    // `seed-e2e-followup-agent.ts` cria a credential SEM `validated_at` e a
-    // sessão em `'STARTING'` (ele declara isso no cabeçalho: não precisava
-    // publicar). Mas `fn_publish_ai_agent_version` EXIGE `validated_at not null`
-    // e `status = 'WORKING'`. Esta spec publica — e só passava porque o helper
-    // de OUTRA spec tinha validado as fixtures neste banco. Num ambiente fresco
-    // (o que a doutrina de QA Visual manda) o publish devolveria 422, e a
-    // mensagem acusaria o gate do agente, que não é a causa.
     execFileSync("npx", ["tsx", "scripts/e2e-followup-journey-helpers.ts", "prepare-agent-fixtures"], {
       stdio: "inherit",
     });
@@ -174,11 +123,6 @@ test.describe("gatilho de etapa do funil", () => {
         data: { display_name: `Contato Gatilho ${marca}`, phone_number: `+5511${String(marca).slice(-9)}` },
       });
       expect(contatoRes.status()).toBe(201);
-      // ⚠️ `data.contact`, e não `data` — o handler devolve `{ contact, action }`.
-      // Lendo `data.id` vinha `undefined`, o negócio nascia SEM contato, e o
-      // gatilho corretamente não enrollava ninguém (`sem_contato`). O produtor
-      // estava certo; o cenário é que estava errado — e o teste falhava lá na
-      // frente, na fila vazia, longe da causa.
       const { data: respostaDoContato } = (await contatoRes.json()) as {
         data: { contact: { id: string; display_name: string } };
       };
@@ -223,23 +167,6 @@ test.describe("gatilho de etapa do funil", () => {
       const seletorDeEtapa = page.getByTestId("trigger-stage-select");
       await expect(seletorDeEtapa).toBeEnabled({ timeout: ESPERA });
       await seletorDeEtapa.click();
-      // ⚠️ A OPÇÃO É PEDIDA PELO NOME COMPOSTO — «etapa · funil» —, e isso é a
-      // asserção que guarda o conserto. Duas etapas podem se chamar «Em
-      // andamento» em funis diferentes (todo funil nasce com as mesmas quatro),
-      // e por um tempo a tela oferecia as duas com o mesmo nome: o funil vivia
-      // só no cabeçalho do grupo, que não entra no nome acessível da opção nem
-      // sobrevive ao seletor fechado. Escolher errado armava um fluxo que ficava
-      // `active` e nunca disparava, calado.
-      //
-      // Escopar por grupo também funcionaria, mas provaria menos: passaria igual
-      // se alguém tirasse o funil do texto do item. Pedir o nome composto é o
-      // que reprova essa regressão.
-      // O prazo explícito não é cosmético: o config não define `actionTimeout`,
-      // então um clique sem prazo espera até o teto de 180s do teste e morre
-      // como "Test timeout exceeded" — apontando para a chamada seguinte, que
-      // costuma ser o teardown. Medido: com o funil removido do item, a falha
-      // vinha rotulada `apiRequestContext.post`, que não é a causa. Com prazo,
-      // ela nomeia o locator que não encontrou.
       await page
         .getByRole("option", { name: `${etapaDestino.name} · ${funil.name}`, exact: true })
         .click({ timeout: ESPERA });
@@ -249,17 +176,10 @@ test.describe("gatilho de etapa do funil", () => {
       });
 
       await painel.getByTestId("trigger-config-save").click();
-      // O rótulo persistente carrega o funil — é a superfície que o dono lê uma
-      // semana depois, sem abrir nada, e sem o funil ela não distinguia qual das
-      // homônimas estava armada.
       await expect(botaoDoGatilho).toHaveText(`Gatilho: entrou em «${etapaDestino.name}» em ${funil.name}`, {
         timeout: ESPERA,
       });
 
-      // ⚠️ E MESMO ASSIM O RÓTULO NÃO É O ORÁCULO FINAL: ele prova o que a tela
-      // mostra, não o que foi gravado. Quem amarra a escolha à etapa certa é o
-      // uuid persistido — se um dia a exibição e a gravação divergirem, é esta
-      // linha que reprova, e a de cima que passaria dizendo o contrário.
       const gatilhoSalvo = await page.request.get(`/api/v1/ai/followup-flows/${flowId}`);
       expect(
         ((await gatilhoSalvo.json()) as { data: { trigger_config: { params?: { stage_id?: string } } } }).data
@@ -267,9 +187,6 @@ test.describe("gatilho de etapa do funil", () => {
         "o gatilho tem que apontar para a etapa DESTE funil, não para a homônima de outro",
       ).toBe(etapaDestino.id);
 
-      // ---- 2. publica o fluxo pela tela ----
-      // O rótulo é "Fluxo publicado." e o selo vira "Ativo" — não existe selo
-      // "Publicado" nesta tela, e procurá-lo é vermelho garantido.
       await page.getByRole("button", { name: /^Publicar$/ }).click();
       await expect(page.getByText("Flow published.").first()).toBeVisible({ timeout: ESPERA });
       const depoisDoPublish = await page.request.get(`/api/v1/ai/followup-flows/${flowId}`);
@@ -311,9 +228,6 @@ test.describe("gatilho de etapa do funil", () => {
         fullPage: true,
       });
 
-      // O arrasto acessível do @hello-pangea/dnd: espaço levanta, seta move de
-      // coluna, espaço solta. É o MESMO caminho de código do arrasto com o
-      // mouse (mesmo `onDragEnd`), e não depende de coordenadas de pixel.
       await card.focus();
       await page.keyboard.press("Space");
       await page.waitForTimeout(400);
@@ -324,10 +238,6 @@ test.describe("gatilho de etapa do funil", () => {
       await expect
         .poll(
           async () => {
-            // O board, e não `GET /api/v1/leads/:id` — essa rota NÃO existe
-            // (o arquivo só expõe PATCH), e pedi-la devolvia corpo
-            // vazio: o erro que aparecia era "Unexpected end of JSON input",
-            // que fala do parser e esconde que a rota não está lá.
             const r = await page.request.get(`/api/v1/pipelines/${funil.id}/board`);
             const { data } = (await r.json()) as { data: { leads: Array<{ id: string; stage_id: string }> } };
             return data.leads.find((l) => l.id === negocio.id)?.stage_id ?? null;
@@ -349,11 +259,6 @@ test.describe("gatilho de etapa do funil", () => {
               headers: { authorization: `Bearer ${secret}` },
             });
             expect(r.status(), "o dreno tem que responder 200").toBe(200);
-            // O 200 diz que o dreno RODOU, não que os handlers deram certo:
-            // `consumed_by` só acumula quem terminou ok, e handler que estourou
-            // vira `failed` com o motivo em `last_error`. Sem cobrar isto, um
-            // erro de INSERT vira "timeout de 60s" e a mensagem acusa o motor —
-            // foi exatamente o que já custou um diagnóstico errado aqui.
             const resumo = ((await r.json()) as { data: { failed: number; dead: number } }).data;
             expect(resumo.failed + resumo.dead, "nenhum handler pode ter falhado no dreno").toBe(0);
             const fila = await page.request.get("/api/v1/ai/followups/queue?limit=100");
@@ -377,20 +282,6 @@ test.describe("gatilho de etapa do funil", () => {
         fullPage: true,
       });
     } finally {
-      // ⚠️ A SPEC APAGA O QUE A API DEIXA APAGAR — e isto não é asseio, é
-      // correção de causa. Cada execução criava um funil com «Novo / Em
-      // andamento / Ganho / Perdido», e era a PRÓPRIA spec que tornava
-      // «Em andamento» ambíguo para a execução seguinte: o clique quebrou
-      // quando o nome passou a casar 5 opções.
-      //
-      // Ordem imposta pelas FKs: `crm_leads.pipeline_id` é RESTRICT (o negócio
-      // sai primeiro), `crm_stages.pipeline_id` é CASCADE (as 4 etapas vão de
-      // graça com o funil).
-      //
-      // Ficam para trás, declarados em vez de esquecidos: o CONTATO e o FLOW
-      // POINTER não têm rota de delete (ambos só expõem GET/PATCH), e o agente
-      // some por arquivamento mole. É o mesmo resíduo que as outras specs de
-      // follow-up já deixam.
       try {
         if (negocioId) {
           await page.request.post("/api/v1/leads/bulk", { data: { action: "delete", lead_ids: [negocioId] } });

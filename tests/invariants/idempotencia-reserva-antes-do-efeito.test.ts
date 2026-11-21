@@ -1,27 +1,3 @@
-/**
- * A CORRIDA DA `Idempotency-Key` FECHADA CONTRA O BANCO REAL (issue #778).
- *
- * ═══ O QUE ESTE ARQUIVO PROTEGE ═══
- *
- * `comIdempotencia` decide com base em UMA linha de `public.idempotency_keys`.
- * Quem decide se ele está certo não é o dublê do teste unitário — é a
- * constraint que a linha respeita no Postgres: o índice único
- * `idempotency_keys_organization_id_key_endpoint_key`, que não olha
- * `expires_at`, e a coluna `request_hash bytea`, que devolve bytes.
- *
- * Os dois erros que já existiram aqui são invisíveis a um dublê:
- *
- *   1. sem estado de RESERVA (`status_code`/`response_body` nulos antes do
- *      efeito), duas requisições simultâneas executam as duas — não há onde
- *      gravar "esta chave está em curso" e portanto nada com que colidir;
- *   2. escrevendo o hash como hex CRU numa coluna `bytea`, o Postgres grava os
- *      64 bytes ASCII do texto: a releitura (literal `\x…` ou `Buffer`) nunca
- *      casa com o hex, e TODO replay vira 409 `idempotency_conflict`.
- *
- * Aqui o `pg` de verdade é ligado ao helper pelo adaptador
- * `tests/pg-como-supabase.ts` — a decisão do código roda, o que muda é só o
- * transporte. Namespace de fixture: `c0115a00-…-0778`.
- */
 
 import { randomUUID } from "node:crypto";
 
@@ -59,19 +35,6 @@ afterAll(async () => {
   await pool.end();
 });
 
-/**
- * Grava a linha direto, sem passar pelo helper: é o formato que a OUTRA
- * requisição deixou.
- *
- * ⚠️ O prazo passa por `date_trunc('second', …)`. A coluna é `timestamptz`
- * (microssegundos) e neste adaptador o `pg` a devolve como `Date`, que só
- * carrega MILISSEGUNDOS — e o bilhete da retomada é comparado por IGUALDADE
- * (`id` + `expires_at` lido). Uma linha com dígitos de microssegundo não casa
- * na volta, e a tomada de posse então RECUSA (`em_curso`) em vez de roubar a
- * posse de ninguém: falha para o lado seguro, mas não é o que os casos 4 e 5
- * querem medir. Em produção o valor volta do PostgREST como TEXTO, com os
- * microssegundos inteiros, e a igualdade casa.
- */
 async function gravarLinha(
   chave: string,
   status: number | null,

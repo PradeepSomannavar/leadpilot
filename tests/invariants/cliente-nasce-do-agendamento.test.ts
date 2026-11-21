@@ -12,52 +12,6 @@ import { ENTIDADE_ESPERADA_POR_GATILHO } from "@/lib/schemas/webhooks";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * CLIENTE PELA AGENDA (migration 0262) — contribuição de @423313 (PR #867), com a
- * decisão do dono: a regra nasce DESLIGADA e cada organização a liga.
- *
- * Invariante de banco, e não teste de unidade, porque o que se mede aqui É o
- * banco: dois triggers, a régua de situação, o recálculo que trava o contato, a
- * RPC que confere papel/suporte/MFA pelo `auth.uid()` e classifica o histórico.
- * Um dublê de `supabase` provaria só que o dublê concorda comigo.
- *
- * Cada decisão do dono tem caso próprio, e os de permissão vêm EM PAR (o papel
- * de baixo barrado, o de cima passando):
- *
- *   I1, I13        desligada (o padrão) não toca contato
- *   I2             ligada: data + etiqueta + contact.tag_added no formato do app,
- *                  que uma condição de automação reconhece
- *   I3, I4         data só se move quando o mínimo muda; sem contato, nada
- *   I3b            horário futuro: "Cliente desde" é o dia em que se combinou,
- *                  nunca uma data que ainda não chegou
- *   I5–I9          cancelado e falta não contam — nem na inserção, nem depois
- *   I7b            apagar o horário é o mesmo que cancelá-lo
- *   I10, I10b      a etiqueta tirada à mão não volta (marcando ou religando)
- *   I10c           a etiqueta posta à mão ANTES sobrevive ao cancelamento
- *   I11, I12       LGPD e tenancy
- *   I14–I16        ligar classifica SÓ a organização que liga, sem evento;
- *                  religar recalcula; desligar não mexe em ninguém
- *   I17–I21        quem pode ligar: admin da própria organização, com MFA
- *                  comprovado e fora de suporte somente leitura
- *   I22–I26        o funil de clientes (do PR) só vale com a regra ligada
- *   I29–I31        o evento sai UMA vez por contato: cancelar e marcar de novo
- *                  não reemite, e a junção de contatos nunca emite
- *   I27, I28,      as corridas que a ordem das travas existe para impedir —
- *   I32, I33       marcação × marcação, ligação × marcação, ligação × junção
- *   I34            a etiqueta que a equipe REPÔS à mão o sistema não tira
- *   I35            horário que nasce sem contato e é vinculado depois: o
- *                  primeiro vínculo é reconhecimento, e emite
- *   I36, I37       as três colunas são do SISTEMA — sessão nenhuma as grava; o
- *                  service role e o trigger gravam
- *   I38            o quarto número do corpo: a agenda que só tem cancelamento
- *   I39            o recálculo recusa contato de outra organização — e é a
- *                  FUNÇÃO que recusa, não a constraint do agendamento
- *
- * ORGANIZAÇÕES SEPARADAS POR PAPEL NO TESTE, para que um caso não verdeie outro
- * por estado compartilhado: A ligada no beforeAll, B sempre desligada, C é o
- * ciclo liga/desliga/religa, D é o alvo das negações, E é a de MFA; F, G e H
- * são uma por corrida com a ligação.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -126,10 +80,6 @@ interface Opcoes {
   semClaims?: boolean;
 }
 
-/**
- * Roda SQL COMO o usuário: `set local role` + o JWT em `request.jwt.claims`, que
- * é como o PostgREST fala com o banco. Transação própria, desfeita no erro.
- */
 async function comoUsuario<T extends pg.QueryResultRow>(
   uid: string | null,
   sql: string,
@@ -176,11 +126,6 @@ async function criarContato(org: string, nome: string): Promise<string> {
   return rows[0]!.id;
 }
 
-/**
- * INSERT direto, como postgres: o que está sob teste é o TRIGGER. Passar pela
- * rota traria disponibilidade, jornada e dono do tipo — e um vermelho ali não
- * falaria desta feature.
- */
 async function marcar(
   org: string,
   contato: string | null,
@@ -445,9 +390,6 @@ describe("ligada — a transição", () => {
   });
 
   it("I3b · horário marcado para o mês que vem: 'Cliente desde' é o dia em que se combinou, não o do horário", async () => {
-    // A evidência da rodada anterior mostrava "Cliente desde 21/09/2026" numa
-    // ficha capturada em 15/09: `min(starts_at)` punha na ficha uma data que
-    // ainda não tinha chegado. A relação começa quando se combina a hora.
     const contato = await criarContato(ORG_A, "Marcou para o futuro");
     const { rows } = await pool.query<{ criado: Date; inicio: Date }>(
       `insert into calendar_appointments (organization_id, title, starts_at, ends_at, contact_id)
@@ -564,9 +506,7 @@ describe("a etiqueta tirada à mão é respeitada", () => {
     ]);
     const eventos = await eventosDeEtiqueta({ contato });
 
-    await marcar(ORG_A, contato, "2026-05-12T14:00:00Z"); // posterior: nada muda
-    // Anterior: a data MUDA — é o caso que passa pela escrita, e o que uma
-    // régua de "repor se faltar" pegaria.
+    await marcar(ORG_A, contato, "2026-05-12T14:00:00Z");
     await marcar(ORG_A, contato, "2025-12-01T14:00:00Z");
 
     const depois = await lerContato(contato);
@@ -594,12 +534,6 @@ describe("a etiqueta tirada à mão é respeitada", () => {
     expect(await eventosDeEtiqueta({ contato })).toBe(0);
   });
   it("I34 · a etiqueta que a equipe REPÔS à mão: o sistema não a tira no cancelamento seguinte", async () => {
-    // A JANELA QUE A LEITURA PREGUIÇOSA DO DONO DEIXAVA ABERTA. Medido, antes da
-    // guarda: o sistema põe (`added`), a equipe tira, a equipe REPÕE — e como
-    // nenhuma data mudou, `fn_recalcular_cliente_do_contato` não rodava e o dono
-    // continuava `added`. O cancelamento seguinte então tirava a etiqueta da
-    // EQUIPE, sem evento e sem auditoria — exatamente o que o cabeçalho da
-    // migration diz que não acontece, sem nenhuma condição.
     const contato = await criarContato(ORG_A, "Repôs à mão");
     const horario = await marcar(ORG_A, contato, "2026-06-01T10:00:00Z");
     expect((await lerContato(contato)).tags).toContain(TAG_DE_CLIENTE);
@@ -632,9 +566,6 @@ describe("a etiqueta tirada à mão é respeitada", () => {
 
 describe("o evento sai UMA vez por contato", () => {
   it("I29 · pedido pendente que expira e é refeito: a etiqueta volta, e o evento continua sendo um", async () => {
-    // O ciclo do pedido que ninguém confirma: vence, vira `cancelled`, e a
-    // pessoa pede de novo. A versão anterior emitia duas vezes — duas
-    // boas-vindas para a mesma pessoa.
     const contato = await criarContato(ORG_A, "Pediu duas vezes");
     const pedido = await marcar(ORG_A, contato, "2025-06-10T10:00:00Z", "pending");
     expect((await lerContato(contato)).tags).toContain(TAG_DE_CLIENTE);
@@ -674,9 +605,6 @@ describe("o evento sai UMA vez por contato", () => {
   });
 
   it("I31 · juntar a duplicata nova com a cliente de 2023: a vencedora vira cliente, e ninguém ganha evento", async () => {
-    // Medido na versão anterior: `fn_mesclar_contatos` reponta o horário por
-    // UPDATE de contact_id, o trigger via a vencedora "virar cliente" e emitia —
-    // uma cliente de 2023 recebia a automação de boas-vindas.
     const antiga = await criarContato(ORG_A, "Lúcia de 2023");
     await marcar(ORG_A, antiga, "2023-05-01T10:00:00Z");
     expect((await lerContato(antiga)).tags).toContain(TAG_DE_CLIENTE);
@@ -693,13 +621,6 @@ describe("o evento sai UMA vez por contato", () => {
     expect(await eventosDeEtiqueta({ org: ORG_A })).toBe(eventosDaOrg);
   });
   it("I35 · horário que nasce SEM contato e é vinculado depois: o primeiro vínculo emite", async () => {
-    // O PRIMEIRO VÍNCULO NÃO É REPONTAMENTO. A condição do ramo de UPDATE é
-    // `old.contact_id is distinct from new.contact_id`, e ela tem dois membros:
-    // X → Y (a junção do I31, que não deve emitir) e null → Y, que é a primeira
-    // vez que este contato tem horário. Medido antes: o contato virava cliente,
-    // ganhava a etiqueta, ficava com `client_recognized_at` carimbado — e
-    // NENHUM `contact.tag_added` saía, nem ali nem nunca mais, porque o carimbo
-    // não volta a null. A automação de boas-vindas nunca veria essa pessoa.
     const contato = await criarContato(ORG_A, "Vinculado depois");
     const horario = await marcar(ORG_A, null, "2026-06-05T10:00:00Z");
     expect(await eventosDeEtiqueta({ contato })).toBe(0);
@@ -748,14 +669,6 @@ describe("LGPD e tenancy", () => {
   });
 
   it("I39 · o RECÁLCULO recusa contato de outra organização — e não é a constraint que o faz", async () => {
-    // A SABOTAGEM QUE PASSOU VERDE. Tirar `c.organization_id = p_org` do SELECT
-    // e do UPDATE de `fn_recalcular_cliente_do_contato` deixava os 44 casos
-    // verdes, medido. O I12 acima é verde pela CONSTRAINT
-    // `appointment_contact_scope`, que barra o agendamento cruzado ANTES de o
-    // trigger rodar, e o laço do backfill filtra a organização por conta
-    // própria — então o filtro DA FUNÇÃO, que é a última linha e a que o
-    // próximo chamador herda, não era medido por ninguém. Proteção estrutural
-    // creditada à disciplina: os dois existem, e só um estava sob gate.
     const daB = await criarContato(ORG_B, "Contato da B, alvo da A");
     const antes = await lerContato(daB);
 
@@ -812,10 +725,6 @@ describe("ligar classifica o histórico SÓ da organização que liga", () => {
       ganharam_etiqueta: 3,
       perderam_etiqueta: 0,
       clientes: 3,
-      // `c.soCancelado` tem horário e nenhum que conte; `c.semHorario` não tem
-      // horário nenhum. Os dois ficam sem etiqueta, e só o primeiro entra aqui —
-      // é essa diferença que a tela precisa para não dizer "ninguém tinha
-      // horário marcado" a quem só teve cancelamento.
       com_agendamento_que_nao_conta: 1,
     });
     expect(await crmDe(ORG_C)).toEqual({ cliente_pela_agenda: true });
@@ -882,12 +791,6 @@ describe("ligar classifica o histórico SÓ da organização que liga", () => {
   });
 
   it("I38 · agenda que só tem cancelamento: os três números zerados, e o QUARTO em 1", async () => {
-    // O CORPO QUE A TELA PRECISA DISTINGUIR. Medido antes deste número: uma
-    // organização cujo único contato TEM horário marcado, todos cancelados,
-    // devolvia `{ganharam: 0, perderam: 0, clientes: 0}` — três números
-    // idênticos aos de uma agenda VAZIA — e a tela dizia "Nenhum contato tinha
-    // horário marcado ainda" sobre uma organização que tem horário marcado.
-    // Numa clínica com cancelamentos é a primeira frase depois de ligar.
     const contato = await criarContato(ORG_I, "Só cancelou");
     await marcar(ORG_I, contato, "2026-08-01T10:00:00Z", "cancelled");
 
@@ -941,9 +844,6 @@ describe("quem pode ligar", () => {
     expect(await retrato(ORG_D)).toEqual(antes);
   });
 
-  // Do I18 ao I21 a régua é ANTES × DEPOIS, e não "a chave está ausente": se
-  // uma guarda falhar, o vermelho fica no caso que a derrubou, em vez de se
-  // espalhar pelos seguintes como "a D já estava ligada".
   it("I18 · admin de OUTRA organização (B) chamando para a D: 42501 e nada muda", async () => {
     const antes = { crm: await crmDe(ORG_D), contatos: await retrato(ORG_D) };
     await expect(ligar(ADMIN_B, ORG_D, true)).rejects.toMatchObject({ code: "42501" });
@@ -1026,11 +926,6 @@ describe("quem pode ligar", () => {
 });
 
 describe("as três colunas são do sistema", () => {
-  // O valor forjado é DIFERENTE do que está lá em todas as três: a guarda só
-  // dispara quando a coluna MUDA, e reescrever o mesmo valor deixaria o caso
-  // verde sem medir nada. O contato deste caso tem a etiqueta do sistema
-  // (`added`), então o forjado é `removed` — é a escrita que faria o sistema
-  // devolver a etiqueta na próxima marcação.
   const TRES = [
     ["first_service_at", "update contacts set first_service_at = $2::timestamptz where id = $1", "2019-01-01T00:00:00Z"],
     ["client_recognized_at", "update contacts set client_recognized_at = $2::timestamptz where id = $1", "2019-01-01T00:00:00Z"],
@@ -1038,17 +933,6 @@ describe("as três colunas são do sistema", () => {
   ] as const;
 
   it("I36 · viewer, agent e admin da PRÓPRIA organização: 42501 nas três, e o valor não muda", async () => {
-    // A CLASSE É PRÉ-EXISTENTE (um viewer já reescreve `tags` e `name`), e esta
-    // entrega ACRESCENTA a ela a coluna que decide roteamento e o carimbo de
-    // uma-vez-só. Medido antes da guarda, no mesmo banco: `set local role
-    // authenticated` com o JWT de um viewer da PRÓPRIA organização gravava
-    // `first_service_at = '2019-01-01'` e devolvia `UPDATE 1` — "Cliente desde
-    // 2019" forjado, o lead nascendo no funil de clientes e `contact.tag_added`
-    // silenciado para sempre naquele contato.
-    //
-    // `authenticated` tem UPDATE nestas colunas (default ACL de tabela do
-    // Supabase, reproduzido no prelude) e a policy de `contacts` é cega a papel:
-    // quem recusa é o BEFORE UPDATE, e é por isso que o admin também é recusado.
     const contato = await criarContato(ORG_A, "Não me forje a data");
     await marcar(ORG_A, contato, "2026-07-01T10:00:00Z");
     const antes = await lerContato(contato);
@@ -1070,9 +954,6 @@ describe("as três colunas são do sistema", () => {
     expect(depois.first_service_at?.toISOString()).toBe(antes.first_service_at?.toISOString());
     expect(await donoDaEtiqueta(contato)).toBe(dono);
 
-    // CONTROLE POSITIVO, na mesma sessão e na mesma linha: o que é da equipe
-    // continua da equipe. Sem ele, um `revoke` largo demais em `contacts`
-    // deixaria este caso verde quebrando a tela de Contatos inteira.
     expect(
       await tentarComoUsuario(VIEWER_A, "update contacts set display_name = $2 where id = $1", [
         contato,
@@ -1083,11 +964,6 @@ describe("as três colunas são do sistema", () => {
   });
 
   it("I37 · o trigger e o service role continuam gravando as três", async () => {
-    // O par do I36, e a sabotagem que ele existe para pegar: uma guarda que
-    // recusasse TODA escrita (sem o anúncio `deskcomm.cliente_pela_agenda`)
-    // deixaria o I36 verde e impediria qualquer um de marcar horário — porque a
-    // escrita do sistema também passa pelo trigger, com o `auth.uid()` da
-    // sessão que marcou.
     const contato = await criarContato(ORG_A, "O sistema grava");
     const r = await tentarComoUsuario(
       AGENT_A,
@@ -1216,12 +1092,6 @@ describe("o funil de clientes", () => {
   });
 });
 
-/**
- * AS CORRIDAS. Cada uma com duas conexões de verdade: a primeira segura a
- * transação aberta, a segunda é disparada e fica esperando a trava, e só então
- * a primeira commita. As asserções são sobre o DESFECHO (a data, a etiqueta),
- * não sobre a trava: se a trava sumir, o desfecho errado é o que fica vermelho.
- */
 describe("as corridas", () => {
   /** Espera a conexão `pid` ficar bloqueada por `dono`, ou a promessa terminar. */
   async function esperarBloqueio(pid: number, dono: number, terminou: () => boolean): Promise<void> {
@@ -1236,19 +1106,6 @@ describe("as corridas", () => {
   }
 
   it("I27 · dois horários do mesmo contato mudando ao mesmo tempo: fica a data MAIS CEDO, não a do último a gravar", async () => {
-    // Por que o recálculo trava o contato ANTES de ler a agenda: a segunda
-    // transação, se lesse o min() antes da trava, não enxergaria o horário que a
-    // primeira adiantou e ainda não commitou — e gravaria o dela por cima.
-    //
-    // ⚠️ UPDATE, E NÃO DOIS INSERTS. Medido: com dois INSERTs a segunda
-    // transação já espera a primeira ANTES de chegar ao trigger (espera o
-    // `transactionid` da primeira no próprio INSERT), então quando o recálculo
-    // roda a primeira já commitou e a ordem das leituras não importa — a
-    // sabotagem "lê o min() antes da trava" passou verde nessa versão. Mover o
-    // horário por UPDATE não passa por aquela espera, e a ordem volta a decidir.
-    //
-    // Datas PASSADAS: com horário futuro a data do contato é o `created_at` dos
-    // dois, e mover `starts_at` não mudaria nada — a corrida sumiria do desfecho.
     const contato = await criarContato(ORG_A, "Corrida de remarcação");
     const cedo = await marcar(ORG_A, contato, "2025-01-01T15:00:00Z");
     const tarde = await marcar(ORG_A, contato, "2025-01-01T16:00:00Z");
@@ -1295,10 +1152,6 @@ describe("as corridas", () => {
   });
 
   it("I28 · ligar a regra enquanto um horário está sendo marcado: o contato não fica de fora", async () => {
-    // Por que o trigger e a ligação se serializam: sem isso o horário em voo lê
-    // a chave ainda desligada, e a classificação do histórico — que roda antes
-    // de ele commitar — não o enxerga. O contato ficaria sem etiqueta até alguém
-    // desligar e religar, sem erro nenhum.
     const contato = await criarContato(ORG_F, "Marcou enquanto ligavam");
     const a = await pool.connect();
     const b = await pool.connect();
@@ -1354,11 +1207,6 @@ describe("as corridas", () => {
 
   const TRAVA_DA_ORGANIZACAO = "select pg_advisory_xact_lock(hashtextextended($1::text, 262))";
 
-  /**
-   * A consulta que fica esperando, com o desfecho CAPTURADO na hora. Sem isto um
-   * `deadlock detected` na conexão que espera vira "unhandled rejection" do
-   * arquivo, e o vermelho não aparece no caso que o causou.
-   */
   function emVoo<T>(consulta: Promise<T>): { desfecho: () => Promise<T>; terminou: () => boolean } {
     let fim = false;
     const capturado = consulta.then(
@@ -1381,12 +1229,6 @@ describe("as corridas", () => {
   }
 
   it("I32 · ligar a regra enquanto uma junção de contatos está em voo: as duas terminam, e a vencedora vira cliente", async () => {
-    // Medido na versão anterior, com duas sessões: a junção travava os contatos
-    // e só então o trigger do repontamento pedia a trava da organização; a
-    // ligação, com a trava da organização, pedia o contato. `deadlock detected`,
-    // e a rota de junção devolvia 500. A ligação pega a trava da organização
-    // ANTES (como a própria RPC faz na 1ª instrução) para a junção chegar com
-    // ela tomada.
     const antiga = await criarContato(ORG_G, "G antiga");
     await marcar(ORG_G, antiga, "2023-03-01T10:00:00Z");
     const nova = await criarContato(ORG_G, "G duplicada");
@@ -1420,11 +1262,6 @@ describe("as corridas", () => {
   });
 
   it("I33 · ligar a regra enquanto um horário novo espera por ela: a ligação alcança o contato que a FK já travou", async () => {
-    // Medido com `for update` no recálculo: o INSERT do horário trava o contato
-    // em `key share` (a FK) ANTES do trigger, e o trigger espera a trava da
-    // organização; a ligação, com ela tomada, pedia o contato em `for update` —
-    // que conflita com `key share`. `deadlock detected` num horário comum. Com
-    // `for no key update`, as duas travas de linha convivem.
     const contato = await criarContato(ORG_H, "H já tinha horário");
     await marcar(ORG_H, contato, "2024-01-10T10:00:00Z");
 

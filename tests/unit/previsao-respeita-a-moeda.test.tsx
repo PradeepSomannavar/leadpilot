@@ -1,14 +1,3 @@
-// O PAINEL DE PREVISÃO EM MÉTRICAS ESCREVE O VALOR NA RÉGUA DO NEGÓCIO (#1732)
-// E MOSTRA AS DUAS PARCELAS SEM SOMÁ-LAS (#3602).
-//
-// `ponderado_cents` e `bruto_cents` saem de `crm_leads.value_cents`
-// (`lib/leads/previsao.ts`), que guarda o valor ×100 em QUALQUER moeda.
-// `formatCents` lê unidades menores da moeda — e o guarani não tem subunidade,
-// então o painel mostrava ₲125.000 como "Gs. 12.500.000". É o mesmo defeito que
-// o #1727 (@jmpo) consertou no total da coluna do funil, com a mesma ponte:
-// `formatValorDoNegocio`.
-//
-// Voltar a `formatCents` no painel faz este arquivo ficar vermelho.
 
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";

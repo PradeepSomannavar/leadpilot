@@ -53,10 +53,6 @@ describe("extractPdfText", () => {
   });
 
   it("lança PdfExtractError quando o PDF é válido mas não tem texto algum", async () => {
-    // O caso "PDF digitalizado / só imagem": a fixture abre sem erro nenhum, tem uma
-    // página e zero itens de texto. É o único caminho em que a engine trabalha até o
-    // fim e mesmo assim não há o que ingerir — sem esta fixture, a guarda de texto
-    // vazio não é exercitada por teste nenhum.
     const { extractPdfText, PdfExtractError } = await import("@/lib/ai/rag/extractors/pdf");
     await expect(extractPdfText(fixture("sample-sem-texto.pdf"))).rejects.toBeInstanceOf(
       PdfExtractError,
@@ -81,13 +77,6 @@ describe("extractPdfText", () => {
   });
 
   it("diz o que fazer quando o binário nativo do canvas falta", async () => {
-    // O pdfjs 6 estoura no import sem @napi-rs/canvas. Sem esta tradução o
-    // self-hoster vê "DOMMatrix is not defined" e não tem como ligar isso a uma
-    // dependência opcional que ele nem sabe que existe.
-    //
-    // Na VPS o erro nasce no IMPORT do módulo. Aqui ele nasce no getDocument, e é
-    // fiel ao que importa: o branch decide pela MENSAGEM, não pelo ponto de origem.
-    // (Mockar o factory para lançar não serve — o vitest reembrulha e a mensagem some.)
     vi.doMock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
       GlobalWorkerOptions: {},
       getDocument: () => {
@@ -103,9 +92,6 @@ describe("extractPdfText", () => {
   });
 
   it("tem uma engine só: pdf-parse não volta como dependência", async () => {
-    // O pdf-parse@1 carrega 29 MB de pdf.js vendorizado (quatro cópias) e fixa a de
-    // 2018 — 7 majors atrás da que já está aqui. Isso é peso na imagem Docker do
-    // self-host em troca de uma engine PIOR. Se alguém readicionar, este teste conta.
     const pkg = JSON.parse(readFileSync(join(raiz, "package.json"), "utf8")) as {
       dependencies: Record<string, string>;
       devDependencies: Record<string, string>;
@@ -116,21 +102,6 @@ describe("extractPdfText", () => {
   });
 });
 
-/**
- * A SEGUNDA ESTRATÉGIA É A MESMA ENGINE NOUTRO PROCESSO.
- *
- * Medido na imagem `deskcomm-worker:1.27.1`: sob `tsx`, extrair a fixture de
- * 1 KB custa 117 MB de heap (o tsx transforma `pdf.mjs` + `pdf.worker.mjs`
- * inteiros); em `node` puro, 19 MB. Um PDF real de 18 KB passava dos 227 MB e
- * matava o worker (`heap limit`) — 313 reinícios em 2026-09-15.
- *
- * O que se prende aqui: (1) o texto é IDÊNTICO nas duas estratégias, byte a
- * byte, em todas as fixtures — é o que vigia a duplicação do laço de páginas
- * dentro do script do filho; (2) o filho que morre vira `PdfExtractError`
- * comum, e o processo pai sobrevive — é o isolamento que o worker não tinha;
- * (3) sob o `tsx` de verdade a estratégia padrão é a do filho, e o heap do pai
- * fica longe do que era.
- */
 describe("extractPdfText — estratégia `processo-a-parte`", () => {
   const A_PARTE = { estrategia: "processo-a-parte" as const };
 
@@ -158,9 +129,6 @@ describe("extractPdfText — estratégia `processo-a-parte`", () => {
   });
 
   it("o filho que estoura o heap vira um erro comum, e o pai sobrevive", async () => {
-    // Um teto de 4 MB não abre nem o pdfjs. Antes, isto era o worker inteiro
-    // caindo com `FATAL ERROR: Reached heap limit`; agora é um `PdfExtractError`
-    // que o handler devolve como erro, e o dreno conta a tentativa.
     const { extractPdfText, PdfExtractError } = await import("@/lib/ai/rag/extractors/pdf");
     const erro = await extractPdfText(fixture("sample-multipagina.pdf"), {
       ...A_PARTE,
@@ -204,10 +172,6 @@ describe("extractPdfText — estratégia `processo-a-parte`", () => {
   });
 
   it("as flags do CMD do Dockerfile.worker escolhem o filho", async () => {
-    // A cerca que faltou em 21/10/2026: o #2823 trocou `pnpm exec tsx` por
-    // `node --import tsx`, o caso acima só conhecia a forma antiga, e o worker
-    // de produção voltou a carregar o pdfjs no próprio heap. Este caso lê o CMD
-    // da imagem em vez de repetir à mão o que ele diz hoje.
     const dockerfile = readFileSync(join(raiz, "Dockerfile.worker"), "utf8");
     const linha = dockerfile.split("\n").find((l) => /^CMD\s*\[/.test(l));
     expect(linha, "Dockerfile.worker sem CMD em forma exec").toBeTruthy();
@@ -221,20 +185,12 @@ describe("extractPdfText — estratégia `processo-a-parte`", () => {
     );
   });
 
-  // As duas formas de pôr o `tsx` no processo: a CLI (o CMD até o #2823) e o
-  // hook `--import tsx` (o CMD depois dele). Só a primeira era exercitada, e foi
-  // a segunda que derrubou a produção em 21/10/2026.
   it.each([
     ["pela CLI do tsx", ["node_modules/tsx/dist/cli.mjs", "--eval"]],
     ["por node --import tsx", ["--import", "tsx", "--eval"]],
   ])(
     "sob o tsx DE VERDADE (%s), o pai extrai sem carregar o pdfjs no próprio heap",
     (_forma, lancador) => {
-      // Este é o único caso que exercita o caminho que o worker de produção
-      // percorre: o `tsx` real, não um `execArgv` de mentira. Sob ele, a extração
-      // em processo custava 117 MB de heap (medido na imagem 1.27.1); com o filho,
-      // o que fica no pai é o custo de um `spawn`. O limite de 60 MB tem margem
-      // dos dois lados.
       const script = `
         const fs = require("node:fs");
         import("@/lib/ai/rag/extractors/pdf").then(async (m) => {

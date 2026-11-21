@@ -1,16 +1,3 @@
-/**
- * O FUNIL ARQUIVADO É ABRÍVEL — E ABRIR NÃO É ESCREVER (issue #1298, item 1).
- *
- * Medido em `main@a7c8b4119`, renderizando esta tela: na gaveta "Funis
- * arquivados" o nome do funil sai num `<span>` (sem `href`), enquanto na lista
- * viva sai num `Link` para `/app/pipelines/<id>`. Quem tem dois funis
- * arquivados e precisa escolher entre "tirar do arquivo" e "excluir de vez"
- * decide SEM poder olhar o que tem dentro — o único caminho era desarquivar,
- * abrir e arquivar de novo: três escritas e duas linhas de auditoria para uma
- * leitura, e a segunda escrita é a que se esquece.
- *
- * O `it` abaixo cai se o link sumir: ele é o contrato do gesto de leitura.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

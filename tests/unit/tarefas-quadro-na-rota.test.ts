@@ -1,25 +1,3 @@
-/**
- * O QUADRO NÃO CARREGA A BASE INTEIRA, E A COLUNA QUE MUDA NÃO É ESCRITA MUDA.
- *
- * Duas coisas do #4028 que só a ROTA pode provar:
- *
- *  1. **O limite.** A visão em quadro pede `?limite=200`. Quem manda no teto é
- *     o servidor, não o navegador: um `limite` acima do máximo é RECUSADO com
- *     422 nomeado (e nada é consultado), em vez de virar uma consulta com o
- *     tamanho que o cliente quiser. É a diferença entre "a tela pede pouco" e
- *     "a rota não deixa pedir muito".
- *
- *  2. **Quem e quando.** Mover o cartão passa pelo MESMO `PATCH` da tela (não
- *     há caminho paralelo). Ele já gravava `crm_task.updated` com o ator; o que
- *     faltava era a TRANSIÇÃO no registro — `de` e `para`. Sem isso o audit
- *     dizia que alguém tocou na tarefa, não que a tarefa saiu de "Pendente"
- *     para "Concluída" — e um quadro cuja movimentação não se explica depois
- *     é um quadro que ninguém audita.
- *
- * O terceiro caso é o lado oposto que não pode regredir: `viewer` continua
- * recebendo `forbidden_role` nomeado, sem tocar `crm_tasks`, e toda escrita
- * continua presa à organização da sessão.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

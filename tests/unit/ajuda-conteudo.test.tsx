@@ -23,10 +23,6 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-// A página tem DOIS grupos de link desde a fatia F2: o índice (que esta suíte
-// mede) e o bloco "o que o seu papel pode fazer" (medido em
-// `ajuda-diz-o-que-o-papel-pode`). Este helper lê só o índice, que é o que
-// responde "a Ajuda acompanha o menu".
 function urls() {
   return screen
     .queryAllByRole("link")

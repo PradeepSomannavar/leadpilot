@@ -16,13 +16,6 @@ import {
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const auditMock = vi.mocked(audit);
 
-/**
- * Saída configurável contra o banco real (só no CI, `pnpm test:db`).
- * Chama as FUNÇÕES de `lib/prospecting/saida-configuravel.ts`, não uma cópia
- * do SQL. Cada caso semeia a própria candidata, já com a abertura enviada
- * (`automatic_sends = 1`, `status = 'sent'`), que é o estado real quando a
- * pessoa responde.
- */
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
 });
@@ -131,13 +124,6 @@ describe("saída configurável — contagem e reserva (banco real)", () => {
   });
 });
 
-/**
- * O ENCADEAMENTO em que o defeito da prova recusada do #3091 morava: a saída
- * conta, o ledger de envio guarda, e o watchdog entrega. Ledger, contagem e
- * watchdog são os de produção; só o handler de envio é um dublê que grava a
- * linha de `messages` como o real grava (com `queued` quando a sessão está
- * fora, mantendo o corpo guardado no reprocesso) e diz o que transmitiu.
- */
 describe("saída configurável — uma vez por mensagem, do envio à entrega (banco real)", () => {
   const log = createLogger();
   let waha: http.Server;
@@ -347,9 +333,6 @@ describe("saída configurável — uma vez por mensagem, do envio à entrega (ba
     expect(auditoriasDaSaida(c.id)).toBe(1);
   });
 
-  // O inverso do defeito original, achado pelo cético: a mensagem guardada com o
-  // PARAR NÃO sai — o canal é pausado e o watchdog a falha. A reserva estava
-  // amarrada a ela, então volta, e a mensagem seguinte é a que leva a saída.
   it("inbound_turn: queued, o canal é pausado e o watchdog falha a mensagem — a reserva volta e a seguinte leva PARAR", async () => {
     const { org, c } = await cenario();
     const j1 = await job(org, c, "inbound_turn");

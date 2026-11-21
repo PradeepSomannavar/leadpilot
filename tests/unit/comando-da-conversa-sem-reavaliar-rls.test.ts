@@ -1,30 +1,3 @@
-/**
- * A 0404 NO PAPEL — a tripla inteira de `comando_da_conversa` fica medida aqui.
- *
- * A issue #1571 trocou o custo da Inbox por duas decisões que não aparecem em
- * nenhum outro teste e que envelhecem em silêncio se sumirem:
- *
- *  1. SECURITY DEFINER (a contagem das abas pagava a policy de `contacts` duas
- *     vezes por conversa — 823–846 ms → 75–94 ms medido na issue);
- *  2. parâmetro SEM NOME (com nome, a PostgREST expõe a coluna calculada em
- *     `/rpc` — e sob `definer`, uma linha fabricada de `conversations` leria
- *     `force_human`/`is_blocked` de outro tenant);
- *  3. o apêndice no `baseline.sql`, antes da varredura anon (a definição do meio
- *     do arquivo ainda nasce namedada + invoker, como a 0203 a escreveu — sem o
- *     apêndice, todo `update.sh` DESFAZ a correção);
- *  4. `ct.organization_id = $1.organization_id` nas duas subconsultas (a policy de
- *     UPDATE de `conversations` não confere `contact_id` e a FK não passa pela
- *     RLS — sem o predicado, sob o definer, uma conversa apontada para contato de
- *     outra empresa leria os dois bits dele).
- *
- * Este arquivo é a régua estática das quatro, mais a linha do MANIFEST — o
- * `pre-commit` confere a tripla no momento do commit, mas sem isto um rebase ou
- * um "arrumar o baseline" futuro derruba a decisão com o gate verde.
- *
- * O que ele NÃO faz: afirmar comportamento de banco (isso é invariante, e o
- * job `invariants` do CI roda com Postgres de verdade — `pnpm test:db` exige
- * Docker, que esta VPS não tem).
- */
 import fs from "node:fs";
 import path from "node:path";
 
@@ -99,10 +72,6 @@ describe("a 0404 — comando_da_conversa sem reavaliar a RLS (issue #1571)", () 
     const idxDef0203 = baseline.indexOf(
       "create or replace function public.comando_da_conversa(c public.conversations)",
     );
-    // ⚠️ Âncora no COMENTÁRIO da 0404, e não no último `drop` do arquivo: a
-    // partir da 0645 existe OUTRO drop de `comando_da_conversa` (o que move a
-    // trava do contato para a coluna, issue #2739), e `lastIndexOf` passaria a
-    // fatiar o apêndice errado — a régua desta seção é o apêndice DA 0404.
     const idxDrop = baseline.indexOf(
       "-- `comando_da_conversa` segue a forma da 0404 (issue #1571, upstream):",
     );
@@ -127,13 +96,6 @@ describe("a 0404 — comando_da_conversa sem reavaliar a RLS (issue #1571)", () 
 
     const motivo =
       "subconsulta em contacts sem `ct.organization_id = $1.organization_id`: sob o definer, uma conversa apontada para contato de outra empresa leria force_human/is_blocked dele";
-    // A régua é TODA subconsulta em contacts, e não um número fixo: a versão
-    // desta cerca cravava "exatamente 2", o que passou a abençoar subconsulta
-    // nova sem a empresa quando o total cresceu (#4012 acrescentou o caminho do
-    // telefone) e a exigir subconsulta quando a #2739 tirou o resto (o wrapper
-    // lê o bit da linha, `contato_trava_humano`). Medir por IGUALDADE entre
-    // subconsultas e subconsultas com o predicado vale para qualquer
-    // quantidade — inclusive zero.
     const subconsulta = "from public.contacts ct where ct.id = $1.contact_id";
     const semEmpresa = (texto: string): number =>
       texto.split(subconsulta).length - 1 - (texto.split(PREDICADO).length - 1);

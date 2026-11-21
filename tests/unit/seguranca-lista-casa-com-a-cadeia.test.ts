@@ -1,27 +1,3 @@
-/**
- * A TELA NÃO PODE VENDER PROTEÇÃO QUE NÃO RODA — NEM ESCONDER A QUE RODA.
- *
- * `lib/ai/guardrails/lista-de-conferencia.ts` duplica, em linguagem de gente, a
- * lista que `BEFORE_SEND_GATES` define em runtime. A duplicação é obrigatória: o
- * módulo da cadeia importa `pg`, os stores de pacing/spinning e o adaptador de
- * canal, e trazê-lo para um componente arrastaria o motor inteiro para o bundle
- * do browser.
- *
- * Toda lista de apresentação que espelha uma constante de runtime **sem teste de
- * casamento** apodrece na direção que ninguém olha. Aqui as duas direções doem de
- * jeitos diferentes:
- *
- * - conferência na cadeia e FORA da lista → a tela é cega: o dono do negócio não
- *   sabe que aquilo é conferido, e quando barrar não vai entender o que barrou;
- * - conferência na lista e FORA da cadeia → a tela MENTE: promete uma proteção
- *   que não acontece, que é pior que não prometer nada.
- *
- * O cabeçalho do próprio `before-send.ts` registra que esta cadeia já teve um
- * guarda prometido e inexistente por meses. Este é o guarda.
- *
- * Um teste pode importar `pg` à vontade — ele roda em Node, não no browser. É
- * justamente por isso que a verificação cabe aqui e não no componente.
- */
 import { describe, expect, it } from "vitest";
 
 import { BEFORE_SEND_GATES } from "@/lib/agent-engine/guardrails/before-send";
@@ -61,9 +37,6 @@ describe("a lista da tela casa com a cadeia que roda", () => {
   });
 
   it("a ORDEM é a mesma — ela é informação, não estética", () => {
-    // A primeira conferência que veta interrompe a cadeia. Mostrar fora de ordem
-    // faria alguém procurar por que a mensagem barrada no "parar" não foi
-    // avaliada pelas seguintes.
     expect(naTela).toEqual([...naCadeia]);
   });
 
@@ -93,12 +66,6 @@ describe("a lista da tela casa com a cadeia que roda", () => {
   });
 
   it("as camadas configuráveis apontam para chaves que a tabela conhece", () => {
-    // SÃO DOIS VOCABULÁRIOS e eles não coincidem: aqui o nome é o do gate na
-    // cadeia (`semantic_promise`), na tabela é o da camada (`promessa_semantica`).
-    // Casar um pelo outro por semelhança de nome fez a tela não encontrar o
-    // estado e mostrar "carregando…" para sempre — pego pelo teste de componente
-    // ao escrever isto. O vínculo é explícito no campo `camada`, e este caso é o
-    // que impede a próxima divergência.
     const declaradas = [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA]
       .map((c) => c.camada)
       .filter((c): c is NonNullable<typeof c> => c !== null);

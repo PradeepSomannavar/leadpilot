@@ -2,14 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { compararNaEtapa, posicaoDeEntradaNaEtapa, posicaoNoTopoDaEtapa } from "./entrada-na-etapa";
 
-/**
- * #3461, item 1 — o card recém-chegado entra no TOPO da coluna, e a ordem é
- * ESTÁVEL.
- *
- * A régua da coluna é `position_in_stage` crescente (menor primeiro). Estes
- * testes medem a CONTA, não a tela: a tela lê a mesma coluna e ordena com o
- * mesmo comparador.
- */
 describe("posicaoDeEntradaNaEtapa", () => {
   it("etapa vazia mantém o miolo de sempre: 1000 (o DEFAULT da coluna)", () => {
     expect(posicaoDeEntradaNaEtapa(null)).toBe(1000);
@@ -57,9 +49,6 @@ describe("compararNaEtapa", () => {
   });
 
   it("no EMPATE o desempate é o id — a ordem não muda com a ordem de chegada", () => {
-    // Dois cards com a MESMA `position_in_stage` (herança do lote antigo): sem
-    // desempate eles trocavam de lugar a cada render, porque a ordem devolvida
-    // pelo banco não é garantida.
     const um = [
       { id: "zzz", position_in_stage: 1000 },
       { id: "aaa", position_in_stage: 1000 },

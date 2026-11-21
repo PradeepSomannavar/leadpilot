@@ -3,38 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { termoSeguroParaOr } from "@/app/api/v1/conversations/_handler";
 
-/**
- * O TERMO DIGITADO NÃO PODE QUEBRAR A SINTAXE DO `or=` DO POSTGREST.
- *
- * ─── O defeito ───────────────────────────────────────────────────────────────
- * A busca do Inbox monta `or=(display_name.ilike.*<termo>*,name.ilike.*<termo>*)`.
- * A vírgula é o separador de condições do PostgREST — e um contato cadastrado
- * como "Sobrenome, Nome", que é como meia agenda de CRM é digitada, faz o termo
- * carregar uma vírgula até dentro da gramática.
- *
- * Medido contra o PostgREST v14.10 do stack local, buscando contato existente:
- *
- *     or=(display_name.ilike.*DIAG, 178*,…)  → HTTP 400 PGRST100
- *     or=(display_name.ilike.*DIAG* 178*,…)  → 200, 3 resultados
- *
- * Não é lista vazia: é a TELA QUEBRANDO. E o atendente nem precisa que a vírgula
- * esteja no banco — basta digitá-la.
- *
- * ─── Por que a solução é trocar pelo curinga, e não escapar ──────────────────
- * As duas saídas óbvias foram medidas contra o PostgREST real e as duas falham:
- *
- *   aspas duplas ....... `ilike."*IAG*"` devolve 0 onde `ilike.*IAG*` devolve 3.
- *                        Dentro das aspas o `*` deixa de ser curinga — consertaria
- *                        a sintaxe e mataria a busca.
- *   barra invertida .... `ilike.*I\,AG*` → HTTP 400. O PostgREST não tem escape
- *                        para vírgula fora de aspas.
- *
- * ─── O par que impede o degenerado ───────────────────────────────────────────
- * O último caso é o que impede "troque TUDO por `*`" de passar: o termo precisa
- * continuar FILTRANDO. Sem ele, uma sanitização que apagasse o termo inteiro
- * satisfaria todos os outros casos.
- */
-
 /** Separa condições como o PostgREST faz: vírgula no nível 0 de parênteses. */
 function analisa(or: string) {
   let nivel = 0;

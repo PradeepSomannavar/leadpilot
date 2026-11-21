@@ -23,23 +23,6 @@ import {
 const RAIZ = process.cwd();
 const CSS = fs.readFileSync(path.join(RAIZ, "app/globals.css"), "utf8");
 
-/**
- * Os stops esperados saem do CSS, NÃO de uma cópia colada aqui.
- *
- * Copiar à mão criaria uma segunda fonte da verdade que envelhece em silêncio: quem
- * mexesse na paleta do design system veria este teste verde contra a paleta de ontem, e
- * a catraca deixaria de calibrar contra a régua. Lendo do arquivo, mudar a Sage quebra
- * este teste — que é exatamente o aviso que se quer.
- */
-/**
- * O bloco `:root` sai por casamento de chaves, e não por `slice` entre duas
- * `indexOf`. A versão anterior cortava de `indexOf(":root")` até
- * `indexOf('[data-theme="dark"]')` e quebrou na migração para o Tailwind 4: o
- * `@custom-variant dark (&:where([data-theme="dark"], …))` pôs essa string no
- * TOPO do arquivo, antes do `:root`, e a fatia virou vazia. O sintoma foi
- * "não achei --color-accent-50 no :root", que aponta para o lugar errado —
- * o `:root` estava intacto; quem tinha se mexido era o delimitador.
- */
 function blocoRoot(css: string): string {
   const i = css.search(/^:root\s*\{/m);
   if (i < 0) throw new Error("não achei o bloco `:root` em globals.css");
@@ -149,9 +132,6 @@ describe("ancoragem por PAPEL, não por lightness", () => {
     expect(rampa[K]).toBe(semente);
     expect(hexParaOklch(rampa[K]!).L).toBeCloseTo(L, 6);
 
-    // E a cor que a ancoragem por lightness produziria no papel de accent é OUTRA cor —
-    // é o `#4360a7` periwinkle do relato. Aqui só se prova que ela seria longe: ΔE alto
-    // contra a marca. Sem esta linha, "ancorou por papel" seria afirmação sem contraste.
     const accentSeAncorasseNaLightness = oklchParaHex({
       L: ESCADA_L[K]!,
       C: (hexParaOklch(semente).C / CURVA_C[porLightness]!) * CURVA_C[K]!,

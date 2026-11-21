@@ -1,28 +1,3 @@
-/**
- * OS MOTIVOS DE PERDA QUE O FUNIL OFERECE — a janela tem de mostrar os DELES.
- *
- * ─── O defeito que esta cerca fecha ──────────────────────────────────────
- *
- * `settings.lost_reasons` é a lista que o operador cadastra em Funis, e o
- * servidor já a respeita: `fn_validate_lost_reason_required` aceita canônico ∪
- * cadastrado. A janela de perder, sozinha, renderizava sempre o padrão do
- * produto. Medido antes de escrever, na base 54530c9f:
- *
- *     grep -n "lost_reasons" components/kanban/LoseLeadDialog.tsx   # zero
- *
- * Consequência: quem cadastrou "Sem orçamento" não via o próprio motivo na
- * tela, digitava à mão ("Outro") e descobria no clique se o funil daquele card
- * aceitava — com 22023 para o que não aceitava.
- *
- * ─── O que cada caso mede ────────────────────────────────────────────────
- *
- * O primeiro caso é o defeito: a lista não é a do produto, é a do funil. O
- * segundo prova que o motivo escolhido CHEGA no endpoint, com o texto dele. O
- * terceiro é a VALIDAÇÃO: com funil configurado, "Outro" vazio não passa e
- * texto fora da lista é recusado ANTES do clique. O quarto é a volta: sem nada
- * cadastrado, o padrão do produto e o `other` vazio continuam como sempre
- * foram — a correção não pode ter consertado um caso quebrando o outro.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -85,9 +60,6 @@ afterEach(() => {
 /** Um cliente novo por caso: cache compartilhada entre casos esconderia o defeito. */
 function comFunil(settings: Record<string, unknown>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  // A MESMA chave que `useBoard` usa. Escrevendo a literal aqui, mudar a chave do
-  // quadro deixaria o hook devolvendo `[]` — a janela voltaria ao padrão do
-  // produto, o defeito da #918 — com estes casos verdes.
   qc.setQueryData(chaveDoQuadro(PIL), { pipeline: { settings } } as unknown as BoardData);
   return qc;
 }
@@ -133,11 +105,6 @@ describe("motivos de perda configurados no funil", () => {
   });
 
   it("⭐ com funil configurado, 'Outro' SEM detalhe grava `other` — o escape que o servidor aceita", async () => {
-    // `other` é CANÔNICO (`v_canonical` em `fn_validate_lost_reason_required`),
-    // então o trigger o aceita em qualquer funil. Exigir o detalhe aqui fazia da
-    // opção um beco sem saída: os únicos textos aceitos eram os rádios ao lado, e
-    // cadastrar um motivo novo é admin-only — um `agent` com uma perda fora da
-    // lista não tinha ação correta nenhuma.
     abrir(comFunil({ lost_reasons: ["No budget"] }));
 
     fireEvent.click(radio("other"));
@@ -160,9 +127,6 @@ describe("motivos de perda configurados no funil", () => {
     fireEvent.change(detalhe, { target: { value: "Cliente mudou de ideia" } });
     expect(confirmar().disabled).toBe(true); // fora da lista: o trigger recusaria
     expect(apiPost).not.toHaveBeenCalled();
-    // A MESMA frase que `lib/leads/motivo-da-perda.ts` (#935) devolve para esta
-    // recusa pela API. Duas frases quase idênticas para o mesmo "não" fariam o
-    // operador achar que tropeçou em dois problemas diferentes.
     expect(screen.getByRole("alert").textContent).toBe(
       "That loss reason isn't on this pipeline's list — choose one of the configured reasons.",
     );
@@ -183,11 +147,6 @@ describe("motivos de perda configurados no funil", () => {
   });
 
   it("BUG REPRODUZIDO (crm.fabrasoftware.com.br): sem funil configurado, texto livre em 'Outro' é recusado ANTES do clique, não 500 depois", () => {
-    // `fn_validate_lost_reason_required` não abre exceção para funil sem
-    // `lost_reasons` cadastrado — o conjunto aceito ali é só o canônico (8
-    // códigos em inglês). Um texto livre em português nunca é um deles, então
-    // a API sempre recusava com 22023 `lost_reason_invalid` — só que DEPOIS do
-    // clique, porque a tela só validava isto quando o funil tinha cadastro.
     abrir(comFunil({}));
 
     fireEvent.click(radio("other"));
@@ -224,13 +183,6 @@ describe("motivos de perda configurados no funil", () => {
   });
 
   it("⭐ o motivo de SISTEMA não é oferecido — nem sem funil configurado, nem com ele cadastrado", () => {
-    // `moved_to_another_pipeline` é canônico, então o trigger o aceita e ele
-    // aparecia na lista. Só que a 0266 o EXCLUI de `fn_attendant_metrics` e
-    // `fn_atrito_metrics`: oferecido na janela, ele é o caminho de um clique para
-    // tirar uma perda comercial real da contagem — e o motivo gravado parece
-    // legítimo para quem audita depois. Quem TRANSFERE continua gravando este
-    // motivo pelo caminho da troca de funil; quem está PERDENDO o negócio não o
-    // escolhe aqui.
     abrir(comFunil({}));
     expect(valuesDosMotivos()).not.toContain(MOTIVO_DA_TRANSFERENCIA);
     // O rótulo que o dava por legítimo na tela também não pode aparecer.
@@ -246,10 +198,6 @@ describe("motivos de perda configurados no funil", () => {
 
 describe("motivosDoFunil (a régua da leitura)", () => {
   it("mantém o texto como está no banco e deduplica ignorando espaços", () => {
-    // O valor OFERECIDO é o que vai para `lost_reason`, e o trigger o compara por
-    // igualdade EXATA com o que está no jsonb. Aparar aqui faria a janela mostrar
-    // um rótulo que o banco recusa com 22023 — a classe de defeito que este
-    // arquivo fecha. O dedupe segue ignorando espaço nas pontas.
     expect(
       motivosDoFunil({
         lost_reasons: ["No budget", "No budget", "", "Fora do perfil"],
@@ -258,14 +206,6 @@ describe("motivosDoFunil (a régua da leitura)", () => {
   });
 
   it("a chave do quadro não pode voltar a ser literal em lugar nenhum", () => {
-    // MEDIDO, e contra a minha previsão: trocar o corpo de `chaveDoQuadro` NÃO
-    // deixa este arquivo vermelho — 9 verdes —, porque o hook e o teste passaram
-    // a ler pela MESMA função e mudam juntos. É o desfecho certo: a divergência
-    // deixou de ser possível, em vez de passar a ser detectada.
-    //
-    // O que continua possível é alguém RE-ESCREVER a literal num dos lados, e aí
-    // o hook volta a devolver `[]` em silêncio — a janela cai no padrão do
-    // produto, que é o defeito da #918. É essa regressão que este caso pega.
     const raiz = process.cwd();
     for (const arquivo of [
       "hooks/kanban/useMotivosDePerdaDoFunil.ts",
@@ -273,9 +213,6 @@ describe("motivosDoFunil (a régua da leitura)", () => {
     ]) {
       expect(readFileSync(join(raiz, arquivo), "utf8"), arquivo).toContain("chaveDoQuadro(");
     }
-    // A literal só é cobrada no HOOK: este arquivo cita `chaveDoQuadro` e nomeia
-    // a literal antiga no próprio texto do caso, e cobrá-la aqui seria o teste
-    // reprovando a si mesmo.
     const hook = readFileSync(join(raiz, "hooks/kanban/useMotivosDePerdaDoFunil.ts"), "utf8");
     expect(hook.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")).not.toContain('"board"');
   });

@@ -2,21 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_AGENT_B, GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
 
-/**
- * Eixo 4 / G5-02 — worker de roteamento via event_log (AT-03, spec 13 §5).
- *
- * Camada TRANSACIONAL (o que toca trigger/fn/tx): prova no Postgres descartável
- * que (a) a ENTRADA na fila emite conversation.routing_requested, (b) o trigger
- * NÃO emite quando a conversa nasce com dono / fechada-bot, (c) o assign via
- * fn_conversation_assign(reason='routing') é atômico + idempotente (replay não
- * duplica), e (d) ANTI-ECO: o UPDATE de atribuição do worker NÃO re-emite o
- * evento (senão loop infinito). A lógica de decisão (modo/rodízio/backoff) é
- * testada por unit puro em lib/routing/decide.test.ts.
- *
- * Namespace 4040/3040 (não colide com o cccc-4444/3333 do gov-helpers nem com
- * os demais arquivos de invariante paralelos).
- */
-
 // Conversas novas SEM dono numa fila aberta ⇒ o trigger deve emitir.
 const CONV_NEW = "cccccccc-4040-4000-8000-000000000001";
 // Conversa criada JÁ com dono ⇒ não entra na fila ⇒ não emite.
@@ -117,9 +102,6 @@ describe("G5-02 — assign do worker (fn_conversation_assign reason='routing')",
   });
 
   it("ANTI-ECO: o UPDATE de atribuição NÃO re-emitiu routing_requested (segue 1, não 2/3)", () => {
-    // A conversa emitiu 1x no INSERT; os 2 assigns (UPDATE) NÃO podem ter emitido
-    // — não há trigger de UPDATE. Se isto for >1, há loop de eco (worker
-    // reprocessaria o próprio assign).
     expect(routingEventCount(CONV_IDEM)).toBe(1);
   });
 });

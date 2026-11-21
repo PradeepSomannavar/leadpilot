@@ -1,11 +1,3 @@
-/**
- * O QUADRO DE UM FUNIL ARQUIVADO É LEITURA DE VERDADE (#1298, item 1).
- *
- * A página prova a prop; este arquivo prova o COMPORTAMENTO do quadro com ela:
- * sem menu de ações do card, sem caixa de seleção e sem abrir o dossiê — que é
- * onde moram as ações de escrita. O dublê do `KanbanBoard` no outro arquivo
- * deixaria o quadro real sem cobertura nenhuma.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,11 +7,6 @@ import type { Pipeline, Stage } from "@/lib/kanban/types";
 
 const dossies = vi.hoisted(() => ({ abertos: 0 }));
 
-/**
- * O dnd em jsdom: `DragDropContext` e `Droppable` viram contêineres, e o
- * `Draggable` entrega os `provided` vazios + o `snapshot` que o card lê. O que
- * este arquivo mede não é arrasto — é o que o card OFERECE.
- */
 vi.mock("@hello-pangea/dnd", () => ({
   DragDropContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   Droppable: ({
@@ -55,12 +42,6 @@ vi.mock("@/components/kanban/LeadDossier", () => ({
     return <div data-testid="dossie-aberto" />;
   },
 }));
-/**
- * O `AuthProvider` inteiro NÃO é dublado campo a campo: o card puxa permissão,
- * organização, moeda e usuário de hooks diferentes do mesmo módulo, e um mock
- * parcial quebra a cada hook novo. O `importOriginal` mantém os outros e troca
- * só o que precisa de contexto.
- */
 vi.mock("@/hooks/auth/AuthProvider", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useAuth: () => ({ user: { id: "u-1" } }),
@@ -111,10 +92,6 @@ const QUADRO = {
   ],
 };
 
-/**
- * O quadro real, com os dados vindo por PROP (`stages`/`leads` desligam a
- * consulta interna): é o mesmo caminho da página, sem rede.
- */
 async function montarQuadro(somenteLeitura: boolean, leadInicial?: string) {
   dossies.abertos = 0;
   const { KanbanBoard } = await import("@/components/kanban/KanbanBoard");

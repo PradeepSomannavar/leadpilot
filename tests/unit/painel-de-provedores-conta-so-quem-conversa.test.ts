@@ -1,11 +1,3 @@
-/**
- * GET /api/v1/ai/providers — as credenciais do painel são só as de quem CONVERSA.
- *
- * O painel mostra "Você ainda não cadastrou nenhuma chave de provedor" quando a
- * lista vem vazia, e cada ponto dele escolhe modelo de linguagem. A chave do Jev
- * (que só decide) contada aqui apagaria esse aviso numa empresa sem IA para
- * atender — e apareceria como opção de chave num ponto que não sabe usá-la.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";

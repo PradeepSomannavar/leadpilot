@@ -1,27 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-/**
- * Cache do redirect da foto de perfil — GET /api/v1/contacts/{id}/avatar.
- *
- * A rota é chamada uma vez por contato COM foto a cada render da lista de
- * conversas, e cada chamada custa sessão + organização ativa + SELECT em
- * `contacts` + `createSignedUrl`. Sem `Cache-Control` o browser não guarda nada
- * e a cadeia inteira se repete a cada refresh — medido em ~73ms de servidor por
- * foto, ~3s por carga numa instalação com 39 contatos com foto.
- *
- * O que se prova aqui:
- *  - o 307 carrega `Cache-Control` com `private` e um `max-age` positivo;
- *  - `max-age` é MENOR que a vida da assinatura (senão o browser reusa um
- *    redirect que aponta pra URL vencida e a foto some);
- *  - `private` está presente — a autorização é por organização da sessão, e um
- *    cache compartilhado serviria o rosto de um contato a outro tenant;
- *  - o 404 de "sem foto"/anonimizado NÃO é cacheado: anonimização é irreversível
- *    por contrato e não pode ficar presa num cache que a antecede.
- *
- * O client é falsificado; o handler roda de verdade.
- */
-
 const SIGNED_URL = "https://storage.example/assinada?token=abc";
 
 let contatoRow: { avatar_storage_path: string | null; is_anonimizado: boolean } | null = null;
@@ -80,12 +59,6 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const { GET } = await import("@/app/api/v1/contacts/[id]/avatar/route");
 
-/**
- * A rota lê o cabeçalho `authorization` para escolher a porta (sessão do
- * navegador OU chave de integração, #3420), então `req` precisa ser um
- * `NextRequest` de verdade — o `{}` de antes não tinha `headers`. Sem
- * cabeçalho nenhum: este arquivo prova o caminho do NAVEGADOR.
- */
 function chamar(id = "contato-1") {
   return GET(new NextRequest(`http://localhost/api/v1/contacts/${id}/avatar`), {
     params: Promise.resolve({ id }),

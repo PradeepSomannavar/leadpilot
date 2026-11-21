@@ -7,34 +7,6 @@ import type { Pipeline, Stage } from "@/lib/kanban/types";
 
 import { PipelinePageClient } from "./_client";
 
-/**
- * A ABA LISTA ABRE SEM PAGAR A LEITURA DO QUADRO (#3172, item 4 do CR).
- *
- * ─── O defeito que este arquivo prende ──────────────────────────────────────
- *
- * `useBoard(pipelineId)` rodava SEMPRE, e os ramos de erro e de carregamento do
- * quadro vinham ANTES do teste de visão: a lista só aparecia depois que a
- * leitura do funil INTEIRO terminasse. Num funil migrado com milhares de
- * negócios é justamente essa leitura que leva 19 s e estoura o
- * `statement_timeout` — a aba que existe para não pagá-la estava atrás dela.
- *
- * ─── Por que o quadro NÃO é mockado aqui ────────────────────────────────────
- *
- * Os irmãos deste diretório dublam `useBoard` para montar a tela com o quadro
- * pronto. Aqui isso provaria a coisa errada: "não leu o quadro" tem de ser
- * medido no lugar onde a leitura ACONTECE — o `enabled` do React Query, dentro
- * de `useBoard` — e o que ela produz é uma chamada HTTP. Então o hook é o REAL
- * e o que se observa é a chamada (`/board`) que ele faz ou deixa de fazer, com
- * o quadro do caso de controle provando que o aparato mede (vacuidade: se o
- * quadro também não chamasse nada no caso do quadro, "não chamou" não diria
- * nada).
- *
- * Só o canal de realtime e a rede de segurança do quadro são dublados: os dois
- * são ligados pelo MESMO `enabled` da consulta e não têm o que medir aqui — mas
- * são observados, porque é `enabled: false` neles que mostra que a leitura cara
- * inteira parou, e não só a consulta.
- */
-
 const { get, replace, push, canal, seguranca, busca } = vi.hoisted(() => ({
   get: vi.fn(),
   replace: vi.fn(),
@@ -47,9 +19,6 @@ const { get, replace, push, canal, seguranca, busca } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push }),
   usePathname: () => "/app/pipelines/p-1",
-  // A query string corrente, e não uma constante: é a URL que diz a visão, e
-  // `replace` a atualiza como o router de verdade (é o que faz o clique na aba
-  // e o `?visao=lista` de um link caírem no mesmo estado).
   useSearchParams: () => new URLSearchParams(busca.atual),
 }));
 

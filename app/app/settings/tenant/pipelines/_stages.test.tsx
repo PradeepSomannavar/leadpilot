@@ -1,15 +1,3 @@
-/**
- * A tela das etapas do funil — o que ela OFERECE, o que ela ENVIA e o que ela
- * pergunta ANTES de mandar.
- *
- * O que estes testes medem é só o que nasce aqui, na tela: as regras de verdade
- * (quem pode ser destino, quem pode perder a marcação, quem pode ser arquivada)
- * são da API e já têm 75 testes próprios. O que não pode falhar deste lado é
- * (a) não OFERECER o que a API recusaria — em especial mandar negócios para a
- * etapa de fechamento, que os daria por vendidos; (b) avisar CITANDO O NOME
- * antes de mover a marcação; (c) nunca deixar arquivar uma etapa com negócios
- * sem dizer para onde eles vão; e (d) reler o servidor depois de tudo.
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -86,15 +74,6 @@ function montar() {
   );
 }
 
-/**
- * Só as leituras do FUNIL, fora a conta das demais.
- *
- * A tela lê mais de uma coisa hoje: o mapeamento do funil e, desde a #1753, a
- * taxa histórica de ganho por etapa. Contar `apiClient.get` inteiro faria um
- * número certo de releituras virar errado no dia em que a tela ganhar
- * qualquer leitura nova — e o que estes testes querem provar é que o funil foi
- * relido, não quantas consultas a página faz.
- */
 function leiturasDoFunil() {
   return vi
     .mocked(apiClient.get)
@@ -121,9 +100,6 @@ describe("patchDePapel — só o que muda viaja", () => {
   });
 
   it("marcar fechamento na etapa de PERDA solta o papel antigo junto", () => {
-    // Sem `is_lost: false` o pedido seria "ganho e perda ao mesmo tempo" e a API
-    // recusaria — o usuário veria um erro sobre uma combinação que ele nunca
-    // pediu. (A API ainda recusa por outro motivo, e é ela que explica.)
     expect(patchDePapel(ETAPAS[3]!, "won")).toEqual({ is_won: true, is_lost: false });
   });
 
@@ -148,14 +124,6 @@ describe("destinosPossiveis — para onde os negócios podem ir", () => {
     expect(destinosPossiveis([ETAPAS[0]!, ETAPAS[2]!, ETAPAS[3]!], "e1")).toEqual([]);
   });
 
-  /**
-   * ⚠️ AS DUAS METADES SEPARADAS, de propósito. Os testes acima morrem se
-   * `!is_won && !is_lost` sair inteiro — e sobrevivem a quem remover só um dos
-   * dois. São defeitos diferentes: mandar negócios para a etapa de GANHO os
-   * marca vendidos com data de fechamento (`fn_crm_lead_close_on_stage`); para a
-   * de PERDA, `fn_validate_lost_reason_required` levanta `22023` e o texto do
-   * Postgres chega à tela.
-   */
   it("a etapa de PERDA sozinha já é excluída", () => {
     const semGanho = [ETAPAS[0]!, ETAPAS[1]!, ETAPAS[3]!];
     expect(destinosPossiveis(semGanho, "e1").map((e) => e.id)).toEqual(["e2"]);
@@ -193,13 +161,6 @@ describe("vizinhoAoMover — a coluna da esquerda depois do passo", () => {
 });
 
 describe("StagesSection — a linha se explica sozinha", () => {
-  /**
-   * ⭐ ACHADO DA AVALIAÇÃO DE EXPERIÊNCIA, não do brief. Sem cabeçalho, a linha
-   * mostra um campo de texto sem rótulo, duas setas sem legenda e um seletor
-   * dizendo «Nada especial» sobre coisa nenhuma — e a pergunta do gate ("ela
-   * entende o que é a etapa de fechamento?") vira um chute. O rótulo do seletor
-   * foi escrito para ser lido SOB este cabeçalho.
-   */
   it("cada controle tem rótulo NOS DOIS layouts — cabeçalho no desktop, na linha no celular", async () => {
     montar();
     await screen.findByTestId("nome-e1");
@@ -210,10 +171,6 @@ describe("StagesSection — a linha se explica sozinha", () => {
       expect(cabecalho.getByText(texto)).toBeInTheDocument();
     }
 
-    // ⭐ Celular: a linha EMPILHA e o cabeçalho não alinha com nada — os mesmos
-    // rótulos precisam viajar dentro da linha. Sem isto, o defeito que o
-    // cabeçalho consertou fica intacto num viewport inteiro, e `aria-label` não
-    // cobre: é invisível para quem enxerga.
     const linha = within(screen.getByTestId("etapa-e1"));
     expect(linha.getByText(ROTULO.nome)).toBeInTheDocument();
     expect(linha.getByText(ROTULO.ordem)).toBeInTheDocument();
@@ -376,11 +333,6 @@ describe("StagesSection — a marcação de fechamento", () => {
     await waitFor(() => expect(leiturasDoFunil()).toHaveLength(2));
   });
 
-  /**
-   * ⭐ O LINK É SOBRE O ERRO, NÃO SOBRE A LINHA. Condicionado a "esta linha tem
-   * passo", um nome duplicado produzia o non sequitur "Já existe uma etapa
-   * chamada «Cancelado». Ir para o mapeamento do assistente."
-   */
   it("recusa de NOME não oferece o mapeamento do assistente", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({ won: "e3" }) });
@@ -490,17 +442,6 @@ describe("StagesSection — arquivar", () => {
     expect(screen.queryByTestId("arquivar-confirmar-e1")).not.toBeInTheDocument();
   });
 
-  /**
-   * ⚠️ A ETAPA DE FECHAMENTO TEM NEGÓCIOS NA FIXTURE, E ISSO É O TESTE.
-   *
-   * Com `negocios: 0` este caso passava mesmo com a regra removida — a tela não
-   * perguntava destino porque não havia negócio nenhum, não porque a etapa é a
-   * de fechamento. Teste confundido: verde pelo motivo errado. «Pago» com 12
-   * negócios fechados é o estado NORMAL de um funil em uso, e é aí que a
-   * diferença aparece: sem a regra, a tela engole a explicação do servidor e
-   * oferece mover 12 negócios fechados para outra coluna — operação que a API
-   * recusaria de novo, deixando o usuário num laço sem explicação.
-   */
   it("arquivar a etapa de fechamento COM negócios: explica, e não pergunta destino nenhum", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.delete).mockRejectedValue(
@@ -525,13 +466,6 @@ describe("StagesSection — arquivar", () => {
     expect(screen.queryByTestId("arquivar-pergunta-e3")).not.toBeInTheDocument();
   });
 
-  /**
-   * ⭐ A SEGUNDA IRREVERSIBILIDADE. `validarArquivamento` recusa arquivar a etapa
-   * de ganho/perda mas NÃO olha `agent_stage_hint`, e o DELETE não limpa o hint:
-   * `resolveDestinoDoAgente` procura o alvo com `!is_archived`, então arquivar
-   * desliga o passo do assistente em silêncio. A tela avisava sobre a coluna não
-   * voltar e não dizia nada sobre isto.
-   */
   it("⭐ avisa que arquivar desliga o passo do assistente — citando o passo", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({ negotiating: "e2" }) });
@@ -569,12 +503,6 @@ describe("StagesSection — arquivar", () => {
     expect(pergunta).not.toHaveTextContent("1 negócios");
   });
 
-  /**
-   * ⭐ A tela reage ao que o SERVIDOR disse, não ao que ela deduz. Uma recusa
-   * NOVA sobre etapa comum com negócios (aqui: um 409 de concorrência) tem de
-   * chegar ao usuário inteira — a versão anterior a trocava por "para onde eles
-   * vão?" e o motivo real só aparecia um passo depois.
-   */
   it("recusa que NÃO pede destino chega inteira, mesmo com negócios na etapa", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.delete).mockRejectedValue(
@@ -809,21 +737,6 @@ describe("StagesSection — Escape descarta o rascunho do nome e da chance (#216
 });
 
 describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", () => {
-  /**
-   * A proposta não é modelo: é CONTAR quantos dos que passaram por cada etapa
-   * foram ganhos, mostrar a conta ao gestor e deixar a decisão de gravar com
-   * quem opera. Aqui se mede o que a tela faz com esse número:
-   *
-   * (a) mostra G/N na etapa CERTA, com o período de onde o número veio;
-   * (b) etapa sem histórico diz «sem dados» e nunca «0%»;
-   * (c) abaixo da amostra (`MINIMO_DE_CASOS`) a fração aparece e o convite some;
-   * (d) o convite grava pelo MESMO caminho de digitar no campo — nada de rota
-   *     nova de escrita, nada de `crm_lead_scores`.
-   *
-   * Os dados vêm da rota `win-rates`; as outras leituras seguem devolvendo o
-   * funil, e é por isso que o mock despacha pela URL — um corpo de outra rota
-   * parado nesta chave não pode virar «sem dados» na tela.
-   */
   const ETAPAS_TAXA: EtapaDoFunil[] = [
     { id: "e1", name: "New", is_won: false, is_lost: false },
     { id: "e2", name: "Proposal", is_won: false, is_lost: false },
@@ -862,10 +775,6 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     },
   };
 
-  /**
-   * `Partial` porque o corpo pode ser o de uma leitura em CACHE anterior ao
-   * bloco `tempo_na_etapa` (#2032) — a tela tem de ler ambos sem erro de tipo.
-   */
   function montarTaxa(resposta: Partial<typeof RESPOSTA> = RESPOSTA) {
     vi.mocked(apiClient.get).mockImplementation((async (rota: string) =>
       rota.includes("/win-rates")
@@ -927,11 +836,6 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     );
   });
 
-  /**
-   * #2032 — a etapa ATUAL, publicada AO LADO da taxa e com o nome de qual é.
-   * A frase tem de dizer a fonte (`stage_changed_at`) porque a taxa acima é de
-   * outra população: sem isso o leitor soma medida que não se soma.
-   */
   it("mostra quem está NA etapa agora, com a fonte escrita, e só nas colunas de espera", async () => {
     montarTaxa();
     const linha = await screen.findByTestId("tempo-etapa-e1");
@@ -946,10 +850,6 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     expect(screen.getByTestId("taxa-e1")).toHaveTextContent("20 deals closed went through");
   });
 
-  /**
-   * O bloco bateu o teto de leitura: a frase avisa que é amostra — com a frase
-   * DELE, sem «período», porque esta medida não tem janela.
-   */
   it("bloco truncado avisa que cobre só parte dos negócios abertos, sem falar em período", async () => {
     montarTaxa({ ...RESPOSTA, tempo_na_etapa: { ...RESPOSTA.tempo_na_etapa, truncado: true } });
     const linha = await screen.findByTestId("tempo-etapa-e1");
@@ -1005,11 +905,6 @@ describe("StagesSection — os fluxos armados na etapa, só leitura (#3603)", ()
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({}, etapas) });
   }
 
-  /**
-   * ⭐ A LINHA DA FATIA. O gatilho por etapa já existia e já armava; a tela do
-   * funil era o único lugar onde ele não aparecia — quem suspeitava de mensagem
-   * automática não tinha onde conferir.
-   */
   it("mostra o NOME do fluxo armado na etapa e diz quando não há nenhum", async () => {
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     comFluxos({ e1: [{ id: "f1", name: "Retomada da proposta", sem_agente: false }], e2: [] });
@@ -1023,10 +918,6 @@ describe("StagesSection — os fluxos armados na etapa, só leitura (#3603)", ()
     );
   });
 
-  /**
-   * O fluxo que o motor barra por falta de agente aparece, mas com o aviso:
-   * a linha diz que ele existe e que está parado, nunca que vai disparar.
-   */
   it("marca o fluxo que nenhum agente com follow-up ligado arma", async () => {
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     comFluxos({
@@ -1044,12 +935,6 @@ describe("StagesSection — os fluxos armados na etapa, só leitura (#3603)", ()
     );
   });
 
-  /**
-   * «Texto, não editor». Este teste é a cerca contra a tentação de transformar a
-   * linha num segundo lugar para armar/desarmar gatilho: o fluxo se configura no
-   * editor de follow-up, e duas superfícies escrevendo o mesmo `trigger_config`
-   * divergiriam no primeiro ajuste.
-   */
   it("é LEITURA: a linha não traz campo, seletor nem botão", async () => {
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     comFluxos({ e1: [{ id: "f1", name: "Retomada da proposta", sem_agente: false }], e2: [] });
@@ -1067,12 +952,6 @@ describe("StagesSection — os fluxos armados na etapa, só leitura (#3603)", ()
     expect(apiClient.delete).not.toHaveBeenCalled();
   });
 
-  /**
-   * Campo ausente = a consulta dos fluxos falhou (ou é cache de uma leitura
-   * anterior). A tela então NÃO afirma nada — dizer «nenhum fluxo» aqui seria
-   * transformar um erro de leitura em informação tranquilizadora, que é o pior
-   * jeito de mentir numa tela de configuração.
-   */
   it("sem o campo, a tela não diz nem «tem» nem «não tem»", async () => {
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado() });

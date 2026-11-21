@@ -7,11 +7,6 @@ import { aplicarRespostasQueChegaram } from "./executar";
 
 type Linha = Record<string, unknown>;
 
-/**
- * PostgREST em memória: `eq`/`in` sobre as colunas da linha e o `limit`, nesta
- * ordem — como o banco. `organizations.status` só corta quando o `select` embute
- * `organizations` com `!inner`. Anota cada chamada como `tabela.metodo(args)`.
- */
 function bancoEmMemoria(enrollments: Linha[]): { admin: SupabaseClient; chamadas: string[] } {
   const chamadas: string[] = [];
   const admin = {

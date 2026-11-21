@@ -1,18 +1,3 @@
-/**
- * Grupos no cliente do WAHA — a Task 0 mediu o WAHA real e o formato NÃO bate
- * com o que o brief original assumia:
- *
- *   - `GET /api/{session}/groups` devolve um OBJETO chaveado por id de grupo
- *     (`{ "<id>@g.us": GroupObject, ... }`), não um array. A fixture guarda os
- *     grupos como array (`fixture.groups`) só porque é mais fácil de escrever
- *     à mão; o servidor falso abaixo os re-chaveia por `id` antes de responder,
- *     para exercitar a MESMA forma que o WAHA real devolve.
- *   - `group.id` é string simples (nunca `{ _serialized }`), formato moderno
- *     `<18 dígitos>@g.us` OU legado `<telefone>-<timestamp>@g.us` — os dois
- *     terminam em `@g.us` e são o que `listarGrupos` precisa aceitar.
- *
- * Ver .superpowers/sdd/2026-09-23-grupos-na-inbox/task-0-report.md.
- */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { readFileSync } from "node:fs";

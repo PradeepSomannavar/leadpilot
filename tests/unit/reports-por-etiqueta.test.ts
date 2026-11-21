@@ -1,29 +1,3 @@
-/**
- * O RELATÓRIO POR ETIQUETA — os três cortes que a F1 da #1833 tem de acertar.
- *
- * ## Por que a fixture é uma tabelinha que APLICA os predicados
- *
- * O jeito barato de "provar" escopo é gravar os `.eq()` e conferir que
- * `organization_id` apareceu na chamada. Isso guarda a CHAMADA, não o efeito: um
- * predicado escrito no lugar errado satisfaz a asserção e o relatório do vizinho
- * continua saindo no número de quem chamou. Aqui o dublê filtra de verdade — é
- * o que sobrou na tabela que se mede (mesma régua de
- * `tests/unit/central-avisos-resolver-em-lote.test.ts`).
- *
- * Ele também emula o `max_rows = 1000` do PostgREST: `range(a, b)` nunca devolve
- * mais que o teto do servidor, mesmo que o código peça tudo. Um dublê que
- * entregasse a tabela inteira aprovaria uma rota que soma página parcial com
- * cara de total — o defeito que o `/reports/financeiro` mediu em dinheiro.
- *
- * ## Os três casos (seed da entrega)
- *
- * 1. Etiqueta em uso SEM conversa no período devolve `0` e NÃO some da lista —
- *    sumir seria a armadilha 1 da issue (etiqueta que aparece e não vira número)
- *    com outra roupa.
- * 2. Período vazio devolve lista vazia com `sem_dados` — nunca uma tabela de
- *    zeros fingindo que houve relatório.
- * 3. A rota não vaza conversa de outra organização — pela TABELA, não pela chamada.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -78,11 +52,6 @@ function casada(valor: unknown, alvo: unknown, op: Filtro["op"]): boolean {
   return String(valor) < String(alvo);
 }
 
-/**
- * `.or("and(a.gte.X,a.lt.Y),and(a.is.null,b.gte.X)")` do PostgREST: cada `and(…)`
- * é uma alternativa, e o valor pode ter `.` (o `.000Z` do ISO) — por isso só os
- * dois primeiros pontos separam coluna, operador e valor.
- */
 function alternativasDe(expr: string): Filtro[][] {
   return [...expr.matchAll(/and\(([^)]*)\)/g)].map(([, dentro]) =>
     dentro!.split(",").map((termo) => {
@@ -151,10 +120,6 @@ function clientFalso() {
               linhaCasa(linha, filtros) &&
               (alternativas.length === 0 || alternativas.some((alt) => linhaCasa(linha, alt))),
           );
-          // ORDER BY com a prioridade da CHAMADA (a PRIMEIRA coluna manda), como
-          // o PostgREST faz com os `.order()` encadeados — e descendo, que é o
-          // que a rota pede. Sem ordem nenhuma o `range` paginaria lotes
-          // arbitrários, que mudam com o plano.
           const ordenado = [...alvo].sort((a, b) => {
             for (const coluna of ordens) {
               const col = coluna as keyof Conversa;
@@ -485,9 +450,6 @@ describe("a janela é do fuso de quem lê, e o pedido é validado", () => {
 
 describe("a leitura não soma página parcial como se fosse o total", () => {
   it("⭐ o corte da leitura chega à tela como `truncado`, nunca como número exato", async () => {
-    // 10.500 conversas na janela: o `max_rows = 1000` corta cada página e a rota
-    // só páginas PAGINAS_MAXIMAS (10) vezes — 10.000 de 10.500 lidas, e isso
-    // tem de ir à tela, nunca virar "foram 10.000".
     tabela = Array.from({ length: 10_500 }, (_, i) => ({
       id: `x${String(i).padStart(5, "0")}`,
       organization_id: ORG,

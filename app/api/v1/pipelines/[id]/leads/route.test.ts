@@ -1,33 +1,3 @@
-/**
- * A LISTA DO FUNIL PAGINADA NO BANCO (#3172, fatia 1).
- *
- * ─── O que este arquivo mede, e por quê ─────────────────────────────────────
- *
- * O defeito da issue não é visual: é a LEITURA. `GET …/board` lê o funil
- * inteiro, e num funil migrado com milhares de negócios isso levou 19 s (cada
- * linha passa por `fn_can_view_lead`), até estourar o `statement_timeout` do
- * papel `authenticated`. A rota nova lê UMA página com `range`.
- *
- * Por isso o caso que importa aqui é o da PÁGINA 2: ele é o único que distingue
- * "leu a página pedida" de "leu o funil inteiro e devolveu o pedaço que deu".
- * Uma rota sem `range` (a sabotagem que a issue pede) passa em todos os casos de
- * página 1 e cai exatamente neste.
- *
- * ─── As três coisas do arremate do CR, cada uma com o seu caso ───────────────
- *
- *   * a página é DETERMINÍSTICA: dois negócios com a MESMA `position_in_stage`
- *     saem sempre na mesma ordem, porque a consulta desempata por `id` —
- *     tirar o `.order("id")` deixa este caso vermelho;
- *   * o `has_more` vem de `per_page + 1` LINHAS, e não de uma contagem exata:
- *     o `meta` não tem `total`, e a linha extra não vai para a tela;
- *   * o ÍNDICE existe na migration e no apêndice do baseline, nas quatro
- *     colunas que a consulta filtra e ordena (o banco não é medido aqui — o que
- *     se mede é que o artefato que o self-host aplica carrega o índice).
- *
- * O dublê de banco (`tests/helpers/stages-db-double`) aplica `eq`/`neq`,
- * `order`, `range` e `count` de verdade: um stub de linha fixa mediria o stub,
- * não o handler.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -49,14 +19,6 @@ const ctx = (id: string = PIPE) => ({ params: Promise.resolve({ id }) });
 const requisicao = (qs = "", id: string = PIPE) =>
   new NextRequest(`http://localhost/api/v1/pipelines/${id}/leads${qs}`);
 
-/**
- * Um negócio de `crm_leads` com os campos que a LISTA lê — `position_in_stage`
- * (a ordem do quadro) e `status` (o arquivado que fica fora).
- *
- * O `LeadRow` do dublê declara só o que as rotas de etapa e quadro leem; o
- * `as unknown as` é o cast declarado do resto das colunas, e não um alívio de
- * tipo: sem ele o teste não poderia montar o funil que a lista existe para ler.
- */
 function daLista(id: string, over: Record<string, unknown> = {}): LeadRow {
   return {
     id,
@@ -71,11 +33,6 @@ function daLista(id: string, over: Record<string, unknown> = {}): LeadRow {
   } as unknown as LeadRow;
 }
 
-/**
- * Cinco negócios em posições distintas — a ordem do quadro. Posições distintas
- * de propósito: em empate, o dublê (e o Postgres sem desempate) não promete
- * ordem, e um teste sobre qual item cai em qual página mediria o acaso.
- */
 const CINCO: LeadRow[] = [
   daLista("l1", { position_in_stage: 10, title: "Um" }),
   daLista("l2", { position_in_stage: 20, title: "Dois" }),
@@ -126,9 +83,6 @@ describe("GET /api/v1/pipelines/[id]/leads", () => {
 
     // Sem `range` na consulta, é aqui que o teste cai: o funil inteiro volta.
     expect(data.map((l) => l.id)).toEqual(["l3", "l4"]);
-    // Sem `total`: a rota não conta mais (o `has_more` sai da linha
-    // `per_page + 1`), e um `meta` que prometesse total voltaria a pagar a
-    // varredura do funil que o CR mandou tirar.
     expect(meta).toEqual({ page: 2, per_page: 2, has_more: true });
     expect(meta).not.toHaveProperty("total");
   });
@@ -167,9 +121,6 @@ describe("GET /api/v1/pipelines/[id]/leads", () => {
     expect(data.map((l) => l.id)).toEqual(["l1", "l2"]);
     expect(meta?.has_more).toBe(true);
 
-    // A ÚLTIMA fatia: 5 negócios, `per_page=4` → o banco devolve 5 (≤ 4+1),
-    // então não há próxima. É o caso que a contagem exata errava para MAIS
-    // quando a página vinha cheia.
     const ultima = await corpo(await GET(requisicao("?page=2&per_page=4"), ctx()));
     expect(ultima.data.map((l) => l.id)).toEqual(["l5"]);
     expect(ultima.meta?.has_more).toBe(false);
@@ -177,10 +128,6 @@ describe("GET /api/v1/pipelines/[id]/leads", () => {
 
   it("⭐ a MESMA posição não embaralha a página: o desempate por `id` é determinístico", async () => {
     authOk();
-    // Dois negócios com a MESMA `position_in_stage` (o lote que grava a mesma
-    // posição em N linhas o faz), e fora de ordem no banco. Sem o
-    // `.order("id")` da consulta, quem cai na página 1 e quem cai na 2 fica
-    // por conta do plano: a página 2 pode repetir um item da 1 e pular outro.
     const empatados = [
       daLista("l2", { position_in_stage: 10, title: "Dois" }),
       daLista("l1", { position_in_stage: 10, title: "Um" }),
@@ -298,9 +245,6 @@ describe("GET /api/v1/pipelines/[id]/leads", () => {
 describe("o isolamento por organização, medido nos filtros emitidos", () => {
   it("o `organization_id` vai na leitura do funil E na dos negócios", async () => {
     authOk();
-    // `readError` devolvendo `null` não é erro: é a única janela para ver os
-    // filtros que a rota emitiu. Sem `eq("organization_id")` na consulta de
-    // `crm_leads`, um id de funil alheio listaria negócios de outro tenant.
     const vistos: Record<string, Array<Array<[string, unknown]>>> = {};
     makeDb({
       leads: CINCO,
@@ -343,24 +287,6 @@ describe("o isolamento por organização, medido nos filtros emitidos", () => {
   });
 });
 
-/**
- * O ÍNDICE DA PÁGINA — no artefato que o self-host aplica.
- *
- * O `range` da rota corta o que VOLTA, não o que o banco AVALIA: sem um índice
- * na ordem pedida, o Postgres passa a regra de visibilidade em todo o funil
- * antes de ordenar (medido pelo mantenedor: 3.901 chamadas de
- * `fn_can_view_lead` e ~3,8 s na página 1 num funil de 3.901 negócios). O
- * conserto é DDL, e DDL mora em dois lugares: a migration versionada e o
- * apêndice do `baseline.sql` — o arquivo que o kit self-host realmente aplica.
- * Sem o apêndice, quem instalou numa VPS não recebe o índice; sem a migration,
- * quem replica a pasta `migrations/` em ordem também não.
- *
- * A ordem das colunas é o MIOLO da asserção, não um detalhe: um btree com o
- * prefixo de igualdade (`organization_id`, `pipeline_id`) seguido das colunas de
- * ordenação (`position_in_stage`, `id`) é o que permite ao plano parar depois de
- * `per_page + 1` linhas. Índice com as mesmas colunas em outra ordem não serve
- * para a página — e passaria num teste que só conferisse os NOMES das colunas.
- */
 const RAIZ = process.cwd();
 
 /** O texto da migration que cria o índice, achado pelo NOME do índice. */
@@ -382,9 +308,6 @@ describe("o índice da página (migration + apêndice no baseline)", () => {
     const { arquivo, sql } = migrationDoIndice();
 
     expect(arquivo).toMatch(/^\d{14}_\d{4}_[a-z0-9_]+\.sql$/);
-    // O `-- manifest:` é o registro da migration desde 02/10/2026 (o
-    // MANIFEST.md é histórico): migration sem ele é mudança de schema que
-    // ninguém descreveu.
     expect(sql).toMatch(/^-- manifest:[ \t]*\S/m);
   });
 

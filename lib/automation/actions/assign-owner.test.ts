@@ -7,12 +7,6 @@ import { sufixoDoMembro } from "@/lib/users/rotulo-do-atendente";
 
 const PESSOA = "11111111-1111-4111-8111-111111111111";
 
-/**
- * O admin que a ação recebe. Só `rpc` e `auth.admin.getUserById` existem: o modo
- * rodízio não pode tocar `from(...)` — escolher, registrar e gravar o dono é da
- * função SQL, numa transação só (#2041). Se a ação voltar a gravar o dono por
- * conta própria, `from` não existe e o teste quebra.
- */
 function adminFalso(rpc: { data: unknown; error: { message: string } | null }, nome: string | null = "Ana") {
   return {
     rpc: vi.fn().mockResolvedValue(rpc),
@@ -74,9 +68,6 @@ describe("assign_owner em rodízio", () => {
     const admin = adminFalso({ data: { user_id: PESSOA, posicao: 1 }, error: null }, null);
     const r = await getAction("assign_owner")!.execute(ctx(admin), RODIZIO);
     expect(r.status).toBe("success");
-    // A régua de `lib/users/rotulo-do-atendente.ts`: nome → e-mail →
-    // `Atendente <sufixo do hash do id>`. A frase é informação de uma atribuição
-    // que ACONTECEU — falhar aqui esconderia o fato —, mas não vaza o id.
     expect(r.detail?.explicacao).toBe(`Vez de Atendente ${sufixoDoMembro(PESSOA)}, posição 1 da fila do rodízio.`);
     expect(r.detail?.explicacao).not.toContain("11111111");
   });

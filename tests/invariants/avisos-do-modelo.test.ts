@@ -2,21 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * O BANCO ACEITA O AVISO DE MODELO DO CANAL DIRETO (#3635, migration 9327).
- *
- * `agent_inbox_items.kind` tem vocabulário FECHADO por CHECK, e `add constraint`
- * não soma valor: ele SUBSTITUI a constraint inteira. Quem reconstrói a lista
- * sem o valor novo o apaga em silêncio — sem erro de SQL, sem conflito de git —
- * e o aviso passa a ser recusado pelo banco num caminho que engole a falha de
- * propósito (o webhook não pode devolver 5xx, senão a Meta re-entrega o mesmo
- * evento para sempre). Resultado: ninguém vê nem o aviso nem o erro.
- *
- * Por isso os três casos: o valor novo é ACEITO, um inventado é RECUSADO (a
- * cerca continua cerca) e a lista não ENCOLHE. O par com o TypeScript é vigiado
- * por `vocabulario-banco-x-typescript.test.ts`; aqui a régua é o banco sozinho.
- */
-
 const KIND = "channel_template_review_direct";
 
 /** Os valores que o CHECK aceita hoje, lidos do catálogo do Postgres. */

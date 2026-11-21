@@ -1,31 +1,3 @@
-/**
- * A AGENDA POR PROFISSIONAL, NA TELA QUE JÁ EXISTE — issue #4186.
- *
- * A issue descreve um "quadro por profissional". Ele não existe, e esta fatia não
- * cria uma segunda tela: o que entra é o FILTRO por profissional no cabeçalho da
- * agenda que já existe (`_client.tsx:704`, componente `FiltroDePessoas`).
- *
- * Este arquivo mede o que o filtro promete — e o que ele não pode prometer:
- *
- *   1. LISTA: escolher uma pessoa mostra só os compromissos dela; "Todos" volta
- *      à lista completa. É a frase do critério, verificada no DOM (os cards da
- *      grade têm `data-testid="agendamento-<id>"`).
- *   2. PERMISSÃO SEM REGRA NOVA: quem não pode ler a lista da equipe
- *      (`GET /api/v1/agenda/pessoas`, piso `agent`) recebe 403, a lista chega
- *      vazia e o filtro NÃO é desenhado. A leitura da grade continua a da
- *      organização — a tela não inventa escopo; ela só não oferece a escolha
- *      que a rota recusaria.
- *   3. COERÊNCIA DO PROFISSIONAL: com alguém isolado, o painel de marcação, a
- *      consulta de horários livres e o POST falam do MESMO profissional. Sem
- *      isto o filtro é cosmético: você isola a Ana, clica num bloco livre e o
- *      compromisso nasce na agenda do dono do tipo (Bruno) — e desaparece da
- *      visão que você acabou de filtrar.
- *
- * O painel real é substituído por um stub que imprime `responsavel.nome` e
- * oferece o botão de confirmar: é a prop que o painel de verdade escreve na
- * tela (`PainelDeMarcacao.tsx:784`), então ela é a costura certa a medir aqui, e
- * o painel de verdade tem suíte própria.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -275,12 +247,6 @@ describe("Agenda por profissional — a lista filtrada", () => {
 });
 
 describe("Agenda por profissional — a permissão é a da área", () => {
-  /**
-   * `viewer` não lê `/api/v1/agenda/pessoas` (piso `agent`, ver
-   * `lib/agenda/lista-de-pessoas.ts`), então a lista chega vazia. O que este
-   * teste fixa: a tela NÃO inventa um caminho alternativo — sem lista, não há
-   * filtro — e a grade que a pessoa já podia ler continua de pé.
-   */
   it("sem a lista da equipe, a opção não existe e a grade inteira segue visível", () => {
     montar({ pessoas: [], podeMarcar: false });
 
@@ -318,9 +284,6 @@ describe("Agenda por profissional — o filtro manda no painel, nos horários e 
 
     expect(screen.getByTestId("painel-responsavel").textContent).toBe("Ana Prado");
 
-    // DUAS consultas, duas superfícies: a grade (a janela que ela desenha) e o
-    // painel (o mês que ele mostra). As duas têm de ser da Ana — oferecer a
-    // jornada de um e gravar no outro é o 422 medido em #3709.
     const abertas = estado.consultas.filter((c) => c !== null);
     expect(abertas.length).toBeGreaterThanOrEqual(2);
     expect(abertas.every((c) => c!.owner_user_id === ANA.id)).toBe(true);

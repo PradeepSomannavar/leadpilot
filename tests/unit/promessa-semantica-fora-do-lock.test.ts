@@ -12,20 +12,6 @@ import {
   type PromiseClassification,
 } from '@/lib/agent-engine/guardrails/promise/semantic';
 
-/**
- * A CONFERÊNCIA SEMÂNTICA DE PROMESSA NÃO SEGURA O NÚMERO.
- *
- * `classifyPromiseSemantic` é uma ida e volta ao modelo POR ENVIO. Ela rodava
- * dentro da transação de `runBeforeSend`, com o `pg_advisory_xact_lock` do
- * número na mão: todo outro envio do MESMO WhatsApp esperava a IA, e a conexão
- * ficava presa durante a chamada. O veredito só depende do corpo, então ele é
- * calculado ANTES de tomar conexão — junto com a pausa humana, não depois dela.
- *
- * Mesma régua de posição de `espera-humana-fora-do-lock-do-numero.test.ts`:
- * mede-se a ORDEM dos eventos num pool fingido; contenção real sob carga é do
- * job de integração.
- */
-
 type Eventos = string[];
 
 function poolFalso(eventos: Eventos) {
@@ -205,15 +191,6 @@ describe('memoizarPorCandidata — evidência nova invalida o veredito de antes'
   });
 });
 
-/**
- * Da bancada de @AlecsanderAbreu (#2363), que mediu numa VPS o que a posição
- * antiga custava: com o classificador dentro da transação, um DDL na fila de
- * `contacts` fechava um ciclo de travas que o Postgres não detecta (8m47s
- * `idle in transaction`, worker parado). Os casos de ORDEM acima já prendem a
- * posição; estes prendem o que a ordem sozinha não diz: a posse do lock não
- * contém o tempo do modelo, o corpo julgado é o enviado, e o veto real continua
- * desfazendo a transação.
- */
 describe('a posse do número não contém o classificador (bancada do #2363)', () => {
   it('a janela begin→commit não contém o tempo do classificador', async () => {
     const eventos: Eventos = [];

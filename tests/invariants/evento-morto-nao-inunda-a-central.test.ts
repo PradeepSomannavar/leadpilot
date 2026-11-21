@@ -4,28 +4,6 @@ import pg from "pg";
 import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 
-/**
- * MIL DESPACHOS MORTOS ABREM UM AVISO, NÃO MIL.
- *
- * O dreno do agent-engine (`lib/agent-engine/edge/crm/drain.ts`) abre
- * `event_dead` na Central quando desiste de um `ai_agent.dispatch_requested`.
- * Numa pane — chave do provedor revogada, banco recusando o job — TODO despacho
- * morre, e um aviso por evento enterraria a Central no primeiro minuto. Central
- * inundada é Central que ninguém abre, que é como o alerta morre pela segunda vez.
- *
- * O dedupe é um `insert … where not exists` (`insertInboxItem`, modo `kind`).
- * SQL não se prova com dublê, e por isso este arquivo mede contra Postgres, pelo
- * ponto de uso (`drainTick`), com uma falha real: o `contact_id` do payload não
- * existe, e o `insert` em `job_queue` estoura na FK — o mesmo erro que um
- * contato apagado entre a mensagem e o turno produziria.
- *
- * Três direções, porque cada uma sozinha passa por um motivo errado:
- *   1. mil mortes → um aviso (e as mil mortes de fato aconteceram — sem esse
- *      controle, um dreno que nunca matasse nada também daria "um aviso ou menos");
- *   2. a trava é POR ORGANIZAÇÃO — o aviso aberto de uma não cala a vizinha;
- *   3. resolvido o aviso, a próxima morte abre outro — dedupe não é "nunca mais".
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -97,10 +75,6 @@ async function montarOrganizacao(org: string, slug: string): Promise<Cenario> {
   return { org, session, conv };
 }
 
-/**
- * `quantos` despachos na ÚLTIMA tentativa: `attempts = 4`, e o claim soma a 5ª.
- * Todos apontam para o contato fantasma, então todos morrem neste tick.
- */
 async function despachosMoribundos(c: Cenario, quantos: number): Promise<void> {
   await pool.query(
     `insert into event_log (organization_id, event_type, entity_kind, entity_id, payload, status, attempts)

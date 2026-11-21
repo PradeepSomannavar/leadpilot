@@ -5,16 +5,6 @@ import { describe, expect, it } from "vitest";
 import { GradeDaAgenda } from "@/components/agenda/GradeDaAgenda";
 import { IdiomaProvider, useT } from "@/lib/i18n/IdiomaProvider";
 
-/**
- * O que o PR #773 (@xxjjjj) passou a traduzir, provado no idioma que a
- * interface SERVE hoje.
- *
- * O PR trazia estes casos em chinês. O chinês está registrado como
- * `em_construcao` (`lib/i18n/registro.ts`) e não é servido a ninguém, então
- * os mesmos comportamentos são provados em espanhol — e o português é o
- * controle: a frase dele tem de sair idêntica à de antes.
- */
-
 function gradeComFalhaDeCarga(locale: "pt-BR" | "es") {
   return render(
     createElement(IdiomaProvider, {

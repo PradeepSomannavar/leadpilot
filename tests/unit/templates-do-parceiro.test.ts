@@ -2,26 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * AS DEFINIÇÕES APROVADAS DO CANAL INTERMEDIADO.
- *
- * ─── O que não existia ─────────────────────────────────────────────────────
- *
- * O adapter sabe listar, criar, editar e apagar definições desde que o canal
- * entrou. O que faltava era a PORTA: a aba "Templates da Meta" vive dentro do
- * canal oficial, e o endpoint dela resolve a conexão por `metaSessionForOrg`.
- *
- * Numa instalação que só tem o canal intermediado — a do dono — isso devolve
- * lista vazia, e o seletor do inbox dizia "nenhum modelo aprovado ainda" para
- * uma conta cheia deles. Barrar o texto livre sem oferecer a saída deixou o
- * operador sem caminho nenhum.
- *
- * ─── O que estes casos prendem ─────────────────────────────────────────────
- *
- * Que a tela não decida a fonte com o nome do provider na mão; que o seletor do
- * inbox e a tela de gestão leiam a MESMA fonte; e que a lista de uma conta não
- * vaze para a conversa da outra.
- */
 import { fonteDeTemplates, rotaDeTemplates } from "@/lib/channels/templates-fonte";
 import {
   contarVariaveis,
@@ -33,14 +13,6 @@ import {
   montarComponents,
 } from "@/lib/channels/template-conteudo";
 
-/**
- * O código que COMPÕE a tela do parceiro.
- *
- * Desde a #3635 o formulário (e o diálogo de apagar) mora em componente próprio,
- * compartilhado com o canal oficial direto — as duas telas fazem a mesma coisa na
- * mesma API. A tela é a soma dos dois arquivos, e é sobre ELA que as asserções
- * abaixo falam: ler só o client reprovaria a extração, não um defeito.
- */
 const FORMULARIO = "components/connections/FormularioDaDefinicao.tsx";
 const CLIENTE = "components/connections/TemplatesParceiroClient.tsx";
 const telaDoModelo = () => `${readFileSync(CLIENTE, "utf8")}\n${readFileSync(FORMULARIO, "utf8")}`;
@@ -105,10 +77,6 @@ describe("os elos que somem sem barulho", () => {
   });
 
   it("a aba Graph GERENCIA modelo — o gerenciar={false} saiu (#1734)", () => {
-    // Ele existia porque o DELETE desta plataforma, por nome só, apagava TODAS
-    // as variantes de idioma enquanto a tela apagaria uma (#1728). Desde a
-    // #1734 o alvo resolve o id da variante por nome+idioma, então a aba usa o
-    // MESMO cliente do outro parceiro, sem apagar botão.
     const fonte = readFileSync("components/connections/ConexoesShell.tsx", "utf8");
     expect(fonte).toContain('<TemplatesParceiroClient rota={rotaDeTemplates("graph")} />');
     expect(fonte, "a aba Graph ainda entrega o cliente com gerenciar desligado").not.toContain(
@@ -120,10 +88,6 @@ describe("os elos que somem sem barulho", () => {
     const fonte = readFileSync("app/api/v1/channels/partner/templates/route.ts", "utf8");
     expect(fonte).toMatch(/adapter\.templates\.list/);
     expect(fonte).toMatch(/adapter\.templates\.create/);
-    // No SELECT, não só importada: a primeira versão deste caso aceitava a
-    // constante presente no `import` enquanto o `select` nomeava as colunas à
-    // mão. O guarda primário disto é o `lint:channels`, que reprovou a primeira
-    // versão do arquivo; este caso é a rede de baixo.
     expect(fonte, "o select não usa a constante do seam").toMatch(
       /\.select\(`id, \$\{CHANNEL_SESSION_REF_COLUMNS\}`\)/,
     );
@@ -331,12 +295,6 @@ describe("o formulário completo — idioma, cabeçalho e botões", () => {
   });
 
   it("a tela CONTA os limites e BLOQUEIA o envio — não corta o texto em silêncio", () => {
-    // Passar do limite é recusa, e a recusa não diz que o problema era o
-    // tamanho. Antes o `onChange` cortava em LIMITE_CORPO: quem colava 1500
-    // caracteres via o campo parar no meio da palavra, sem saber por quê.
-    // Desde a #3635 o texto entra INTEIRO, o contador mostra o estouro e o
-    // envio fica bloqueado com a mensagem do campo culpado — a régua é a mesma
-    // que a rota usa (`lib/channels/limites-do-modelo.ts`).
     const fonte = telaDoModelo();
     expect(fonte, "o corte silencioso voltou").not.toMatch(/slice\(0, LIMITE_/);
     expect(fonte).toMatch(/problemasDoModelo\(/);
@@ -348,10 +306,6 @@ describe("o formulário completo — idioma, cabeçalho e botões", () => {
   });
 
   it("texto e mídia no cabeçalho se EXCLUEM — mandar os dois é recusa", () => {
-    // Os dois sentidos: digitar texto limpa a mídia, e subir imagem limpa o
-    // texto. E o campo de texto DESABILITA o de imagem enquanto tem conteúdo —
-    // a forma mudou quando o "colar URL" virou "subir arquivo", mas a regra é a
-    // mesma: a plataforma aceita um formato por definição.
     const fonte = telaDoModelo();
     expect(fonte).toMatch(/if \(e\.target\.value\) setMidiaUrl\(""\)/);
     expect(fonte).toMatch(/setMidiaUrl\(j\.data\.url\);\s*\n\s*setCabecalho\(""\);/);

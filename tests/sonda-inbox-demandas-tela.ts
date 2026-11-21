@@ -1,22 +1,3 @@
-/**
- * PROVA DE TELA — a demanda no painel do inbox (passo 4 do cap. 5).
- *
- * ## O que esta sonda prova que o teste de componente NÃO pode
- *
- * O teste unitário mocka `apiClient` e prova o COMPORTAMENTO do painel. Ele não
- * toca a RLS. E aqui a RLS é o risco real: a rota `crm-summary` lê com o
- * **client de sessão**, e a política de `demandas` chama `fn_user_org_ids()`.
- * Se essa leitura não passar, o painel diz "Nenhuma demanda aberta." para
- * sempre — que é EXATAMENTE o defeito que a rota inteira veio curar (erro de
- * permissão traduzido em afirmação sobre o negócio), reintroduzido por mim numa
- * seção nova.
- *
- * Por isso o caso central não é "a seção apareceu": é **a seção mostrar as duas
- * demandas que existem no banco**, com a sem próximo passo distinguível.
- *
- * Uso: `npx tsx tests/sonda-inbox-demandas-tela.ts`
- * Requer o app na 3100 apontando para o Supabase LOCAL. Semeia e limpa.
- */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
@@ -50,9 +31,6 @@ function semear(): number {
       ('${ORG}', '${CONTATO}', now() - interval '3 hours', 'handoff', 'em_atendimento', '${MARCA}',
        'Enviar o orçamento revisado', now() + interval '1 day');
   `);
-  // Quantas demandas ABERTAS o banco tem para este contato — a régua contra a
-  // qual a tela é comparada. Sem ela, "apareceu alguma coisa" passaria por
-  // prova.
   return Number(
     psql(
       `select count(*) from public.demandas where contact_id='${CONTATO}' and fechada_em is null;`,
@@ -60,19 +38,6 @@ function semear(): number {
   );
 }
 
-/**
- * Login que CONFERE o que digitou antes de submeter.
- *
- * `page.fill()` não serve: o form usa react-hook-form, que escuta eventos de
- * teclado e ignora o valor setado direto. E `pressSequentially` sozinho é
- * intermitente — enquanto a página ainda monta, caracteres se perdem, o campo
- * fica com um e-mail truncado, e o servidor responde `auth.login_failed`.
- *
- * Isso apareceu como falha ALEATÓRIA de login: duas rodadas falharam com
- * buckets `auth:login_fail:id:` de hashes DIFERENTES — mesmo usuário daria o
- * mesmo hash, então o que variava era o texto que chegou. Um instrumento que
- * erra às vezes é pior que um que erra sempre: leva a diagnosticar o produto.
- */
 async function entrar(p: import("@playwright/test").Page): Promise<void> {
   await p.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
   const email = p.locator('input[type="email"]');
@@ -152,25 +117,11 @@ async function main(): Promise<void> {
     };
   })()`)) as Record<string, unknown>;
 
-  // CONGELA as medidas do caminho feliz ANTES da fase de falha: o listener de
-  // `response` e o array de `erros` são cumulativos, e o 500 injetado adiante
-  // sobrescreveria o status e somaria um erro de console. A primeira versão
-  // desta sonda reprovou "a rota respondeu 200" e "sem erro de console" por
-  // isso — a medida do caminho feliz tinha sido contaminada pela fase seguinte.
   const statusFeliz = statusSummary;
   const errosFeliz = [...erros];
   console.log(JSON.stringify({ ...m, statusSummary: statusFeliz, noBanco, erros: errosFeliz }, null, 2));
   await p.screenshot({ path: "evidence/passo4-inbox-demandas.png", fullPage: false });
 
-  // ---------------------------------------------------------------------------
-  // O CICLO COMPLETO: clicar, escrever, salvar — e confirmar NO BANCO.
-  //
-  // Sem esta fase a prova seria de exibição. O que fecha o invariante 4 não é a
-  // seção mostrar o vazamento: é a pessoa poder resolvê-lo sem sair da conversa.
-  // E a confirmação vem do banco, não de uma mensagem de sucesso na tela — é
-  // exatamente assim que o bug conhecido de `organizations` engana (o PostgREST
-  // devolve 200 tendo casado zero linhas).
-  // ---------------------------------------------------------------------------
   const PASSO = "Enviar a segunda via do boleto";
   let statusPatch = 0;
   p.on("response", (r) => {
@@ -208,16 +159,6 @@ async function main(): Promise<void> {
   );
   await p.screenshot({ path: "evidence/passo4-inbox-proximo-passo.png", fullPage: false });
 
-  // ---------------------------------------------------------------------------
-  // O CAMINHO DA FALHA, na tela. `tests/sonda-painel-inbox.ts` já guarda isto
-  // para as três seções antigas, mas não roda neste banco: sua fixture
-  // ("Ana Souza LGPD E2E") não existe aqui — medido, 0 contatos. Em vez de
-  // deixar a seção nova sem prova de tela no caminho de erro, o caso vem junto.
-  //
-  // A rota devolve 500 e o painel tem de CONFESSAR. Dizer "Nenhuma demanda
-  // aberta" aqui seria uma afirmação sobre o negócio feita em cima de uma falha
-  // de leitura — exatamente o defeito que a rota `crm-summary` veio curar.
-  // ---------------------------------------------------------------------------
   await p.route("**/crm-summary", (r) =>
     r.fulfill({ status: 500, contentType: "application/json", body: '{"error":{"code":"boom"}}' }),
   );
@@ -257,10 +198,6 @@ async function main(): Promise<void> {
     ["sob falha: NÃO afirma 'nenhuma demanda aberta'", falha.mente === false],
     ["sob falha: oferece tentar de novo", falha.oferece_retry === true],
     ["ciclo: o PATCH respondeu 200", statusPatch === 200],
-    // `includes`, não igualdade: a consulta devolve TODAS as demandas da marca
-    // que têm próximo passo — a semeada já com passo, e a que acabou de ser
-    // marcada. A primeira versão comparava com uma string só e reprovava um
-    // produto correto; era a asserção que estava errada, não o app.
     ["ciclo: o BANCO gravou o próximo passo", noBancoDepois.includes(PASSO)],
     ["ciclo: sobrou 1 demanda sem passo (a outra já tinha)", aindaSemPasso === 0],
     ["ciclo: a tela releu e a demanda saiu do estado de vazamento", naTelaDepois.sem_passo === 0],

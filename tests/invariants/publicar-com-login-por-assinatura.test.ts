@@ -1,17 +1,3 @@
-/**
- * AGENTE COM O LOGIN POR ASSINATURA PUBLICA — PELA LISTA DA PRÓPRIA EMPRESA (0592, #2456).
- *
- * A 0592 estende ao `openai-assinatura` a regra que a 0418 deu ao `custom`: o
- * modelo é conferido em `models_available` da credencial da versão, que é da
- * conta ChatGPT de UMA empresa — e não no catálogo global `ai_models`. O que
- * este arquivo cobra no banco de verdade é o isolamento: a lista de uma
- * empresa nunca autoriza a publicação de outra.
- *
- * Sabotagem que confirma: tirar `'openai-assinatura'` do `in (...)` da
- * função faz o primeiro caso cair em `model_not_found` (o catálogo global não
- * tem o modelo); tirar a conferência de organização da credencial deixa o
- * caso da credencial alheia publicar.
- */
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { beforeAll, afterAll, it, expect } from "vitest";

@@ -1,9 +1,3 @@
-/**
- * Quem administra o servidor escolhe aqui a empresa cuja IA as empresas NOVAS
- * copiam ao nascer (migration 9096). A cópia é do banco; esta action só grava a
- * escolha — e recusa o que a tela não oferece (empresa inativa, id torto), com a
- * trilha na auditoria e nada gravado quando recusa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({

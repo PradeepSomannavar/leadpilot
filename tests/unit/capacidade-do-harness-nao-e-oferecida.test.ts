@@ -1,30 +1,3 @@
-/**
- * O QUE A TELA OFERECE E O MOTOR DESCARTA — este arquivo é a amarra entre as duas pontas.
- *
- * O modo de falha que ele fecha, medido em `58187f0c`:
- *
- *   1. o dono do negócio abre o agente e liga o pacote **"Atender e responder"**;
- *   2. a tela mostra `crm_send_whatsapp_message` como crítica daquele pacote, com
- *      checkbox marcável — e `crm_request_human_handoff` entra sozinha quando ele
- *      liga o pacote de escalar;
- *   3. ele marca, salva, vê **"Agente publicado"** com a capacidade ligada;
- *   4. no turno, `lib/agent-engine/edge/crm/mcp-tools.ts` filtra as duas por
- *      `BLOCKED_TOOL_IDS` — e o ÚNICO sinal é um `log.warn` no log do worker,
- *      que ninguém abre.
- *
- * A capacidade de enviar e a de passar para um humano são do HARNESS (o engine
- * as executa pelo caminho seguro: anti-ban, opt-out, disclosure, silêncio durável).
- * A IA continua enviando e escalando — o que não existe é uma tool de catálogo
- * para isso. O defeito nunca foi a recusa: foi a recusa ser INVISÍVEL para quem
- * configurou.
- *
- * As duas pontas agora leem a MESMA lista (`lib/mcp/tools/ferramentas-do-harness.ts`),
- * e este teste cobra três coisas:
- *   - o servidor não serve como marcável o que o engine recusa;
- *   - nenhum pacote oferece (automática ou crítica) o que o turno descarta;
- *   - a lista não cresce em silêncio (controle positivo: o resto do catálogo
- *     continua marcável, e toda capacidade do harness ainda existe de verdade).
- */
 import { describe, expect, it } from "vitest";
 
 import { allTools } from "@/lib/mcp/tools";

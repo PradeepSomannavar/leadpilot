@@ -1,27 +1,3 @@
-/**
- * ONDE O TEXTO DO CLIENTE É PROCESSADO — e por que a resposta pode ser "não sei".
- *
- * O contrato do operador (`docs/saas/contrato-e-lgpd.md`) já dizia que a conversa
- * vai "para provedores fora do Brasil"; o produto não dizia PARA ONDE. Este teste
- * guarda a regra do campo depois do #4588: `pais` é CÓDIGO de um vocabulário
- * FECHADO (`PaisDoProvedor`), e o catálogo separa DUAS perguntas que o #4520
- * tinha juntado num campo só —
- *
- *   - `sede`: onde fica a empresa que recebe o texto, registrado por nós;
- *   - `paisDeclarado`: onde o PROVEDOR diz que processa, e só existe junto com
- *     `fonteDoPais` (URL do documento e data da consulta).
- *
- * A diferença é o defeito que o #4588 consertou: seis provedores tinham em `pais`
- * a sede (Estados Unidos) e a cláusula 9 anunciava aquilo como "declaração de cada
- * provedor, consultada em data" — afirmação que nenhum deles fez. `pais` continua
- * sendo o código que as superfícies imprimem, e as duas invariantes abaixo
- * impedem que ele volte a misturar os casos: nenhum provedor muda de país, e
- * declaração sem fonte (ou fonte sem declaração) reprova.
- *
- * O que continua proibido — e é o que este arquivo também prova — é país FORA do
- * vocabulário, `desconhecido` com fonte, e fonte sem URL https ou sem data de
- * calendário.
- */
 import { describe, expect, it } from "vitest";
 
 import { PROVEDORES, PROVEDORES_DE_DECISAO } from "@/lib/ai/pontos/provedores";
@@ -38,17 +14,6 @@ type DeclaracaoDePais = Pick<
   "id" | "pais" | "sede" | "paisDeclarado" | "fonteDoPais"
 >;
 
-/**
- * TUDO o que a tela de IA oferece, inclusive o provedor de voz: a tela de
- * Credenciais mostra a linha de residência em toda chave salva, então um
- * provedor fora desta lista seria justamente o que a tela não saberia
- * responder (#4519).
- *
- * A lista é lida pela FORMA DO CONTRATO (`DeclaracaoDePais`), não pelos
- * literais congelados de cada entrada: as listas são `as const`, e comparar
- * contra a união literal faria o TS estreitar `p` até `never` e apagar
- * `id`/`pais`.
- */
 const TODOS: readonly DeclaracaoDePais[] = [
   ...PROVEDORES,
   ...PROVEDORES_DE_DECISAO,
@@ -62,9 +27,6 @@ describe("o catálogo declara onde o texto é processado", () => {
   });
 
   it("`pais` é sempre CÓDIGO do vocabulário fechado — texto livre não entra", () => {
-    // É a colisão que o #4520 resolveu: "China" (por extenso) e "CN" (código) no
-    // mesmo campo. A cláusula 9 indexa `NOME_DO_PAIS` pelo código; um valor fora
-    // dele viraria `undefined` na cláusula e sumiria da tela.
     const fora = TODOS.filter((p) => !VOCABULARIO.includes(p.pais)).map((p) => `${p.id}: ${p.pais}`);
     expect(fora, "use o código de `PaisDoProvedor`, não um país por extenso").toEqual([]);
   });
@@ -87,9 +49,6 @@ describe("o catálogo declara onde o texto é processado", () => {
   });
 
   it("`sede` é onde fica a empresa; `paisDeclarado` só existe COM fonte — os dois casos não se misturam", () => {
-    // O #4588: `pais` sozinho não distingue "o provedor declarou a região de
-    // processamento" de "esta é a sede de quem recebe o texto". Sem esta
-    // invariante, a cláusula 9 volta a anunciar uma declaração que ninguém fez.
     const problemas: string[] = [];
     for (const p of TODOS) {
       const temPaisDeVerdade = p.pais !== "desconhecido" && p.pais !== "operador";
@@ -128,9 +87,6 @@ describe("o catálogo declara onde o texto é processado", () => {
   it("a DeepSeek é o caso de transferência para a China, com a fonte da própria empresa", () => {
     const deepseek = PROVEDORES.find((p) => p.id === "deepseek");
     expect(deepseek?.pais).toBe("CN");
-    // A declaração é da própria DeepSeek: processa e armazena na República Popular da China.
-    // Desde o #4588 ela é a ÚNICA entrada com `paisDeclarado` — é o que autoriza
-    // a cláusula a dizer "declaração do provedor" nesta linha e só nesta.
     expect(deepseek?.paisDeclarado).toBe("CN");
     expect(deepseek?.fonteDoPais?.url).toContain("deepseek.com");
   });
@@ -153,9 +109,6 @@ describe("o catálogo declara onde o texto é processado", () => {
   });
 
   it("gateway e endpoint próprio não fingem saber onde ficam", () => {
-    // OpenRouter é sede nos EUA mas roteia por modelo; Requesty pode ficar na
-    // Europa por configuração e não tem fonte citável; o provedor personalizado é
-    // o endereço do operador — que não é país nenhum.
     for (const id of ["custom", "requesty"]) {
       const pais = PROVEDORES.find((p) => p.id === id)?.pais;
       expect(["desconhecido", "operador"], `${id} não deveria declarar país`).toContain(pais);

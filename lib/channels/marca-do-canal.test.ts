@@ -1,16 +1,3 @@
-/**
- * A identidade de canal do aviso de mensagem nova (#4094).
- *
- * Três coisas que este arquivo prende:
- *
- *  1. cada rede tem marca própria (ícone + token de cor), e o Telegram — o
- *     exemplo da issue — sai azul;
- *  2. canal desconhecido, rede nova e ausência de canal NÃO quebram nada: caem
- *     no fallback neutro, sem ícone, sem exigir mudança em quem chama;
- *  3. a cor vem de token declarado nos DOIS temas e passa no piso de componente
- *     da WCAG (3:1) contra o fundo do próprio tema — é a prova de "legível no
- *     claro e no escuro" sem pixel, porque o valor é lido do CSS de verdade.
- */
 import fs from "node:fs";
 import path from "node:path";
 

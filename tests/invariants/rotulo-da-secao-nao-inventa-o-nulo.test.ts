@@ -1,32 +1,3 @@
-/**
- * O EFEITO de `colunas_rotulo` sobre uma coluna NULA — issue #2656.
- *
- * ─── O que a issue mede ────────────────────────────────────────────────────────────────────
- * A redação por seção declarada de módulo (`modulo_secoes_lgpd`, 0485) gravava o rótulo de
- * anonimizado em TODA linha alcançada, inclusive onde a coluna era `NULL`:
- *
- *     select string_agg(format('%I = %L', c, v_rotulo), ', ' order by c) into v_rotulos
- *
- * Um campo que nunca foi preenchido passava a dizer `Cliente Anonimizado #N`: a linha afirma
- * que havia um texto ali, e o dado é inventado. Na triagem do #1907 isto apareceu como
- * `cancel_reason` preenchido numa comanda finalizada sem cancelamento.
- *
- * ─── A régua ───────────────────────────────────────────────────────────────────────────────
- * Uma linha com a coluna nula CONTINUA NULA; uma preenchida VIRA o rótulo do contato que foi
- * anonimizado. O nulo é o estado anterior da pessoa e a anonimização não pode dar conteúdo a
- * ele — é o mesmo predicado que `colunas_redigidas` aplica desde a 0619 (`case when … is null
- * then null else …`) e que o passo 6c da cascata aplicava quando a comanda ainda era função
- * do núcleo.
- *
- * ─── Por que um arquivo novo ───────────────────────────────────────────────────────────────
- * `tests/invariants/comanda-anonimizada-pela-secao.test.ts` é o molde (mesma porta, mesmo
- * `sql`, mesmo formato de asserção), mas ele mede a comanda com `colunas_redigidas`/
- * `colunas_agora` — outro modo, outro escopo. Aqui o alvo é `colunas_rotulo`, que nenhum
- * módulo da `main` declara não vazio hoje: a seção é de mentira, como na D8, e o banco deste
- * arquivo é o único que a enxerga.
- *
- * Caminho: `pnpm test:db tests/invariants/rotulo-da-secao-nao-inventa-o-nulo.test.ts`.
- */
 import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
@@ -36,13 +7,6 @@ const ALVO = "26560000-5555-4000-8000-000000000001"; // motivo preenchido + moti
 const SEM = "26560001-5555-4000-8000-000000000002"; // idem, rótulo de número diferente
 const VIZ = "26560000-5555-4000-8000-000000000003"; // nunca anonimizado
 
-/**
- * O rótulo por contato NÃO é mais `substring(id::text from 1 for 8)` (#2342): a cascata
- * gera um sufixo OPACO e o grava no contato, e o gatilho de seções reusa este MESMO valor
- * — é por isso que a preenchida vira o rótulo do CONTATO, e não o de outro. O teste lê o
- * que o banco guardou; a prova de que o sufixo não é mais o id está em
- * `tests/invariants/lgpd-rotulo-opaco-e-external-id.test.ts`.
- */
 function rotuloDo(contato: string): string {
   return sql(`select name from public.contacts where id = '${contato}';`).trim();
 }
@@ -116,9 +80,6 @@ describe("o rótulo da seção não inventa dado onde a coluna era nula", () => 
     expect(linha(S_CHEIA), "o rótulo é o do CONTATO anonimizado, não o de outro").toBe(
       `${rotuloDo(SEM)}|NULL`,
     );
-    // Os DOIS contatos saem com rótulo no formato — e com rótulos DISTINTOS: se o sufixo
-    // fosse fixo, os dois titulares dividiriam o mesmo rótulo e a tela voltaria a não
-    // distinguir ninguém (issue #2342).
     expect(rotuloDo(ALVO)).toMatch(/^Cliente Anonimizado #[0-9a-f]{8}$/);
     expect(rotuloDo(SEM)).toMatch(/^Cliente Anonimizado #[0-9a-f]{8}$/);
     expect(rotuloDo(ALVO)).not.toBe(rotuloDo(SEM));

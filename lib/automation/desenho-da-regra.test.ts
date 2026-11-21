@@ -1,14 +1,3 @@
-/**
- * O desenho é outra FORMA da mesma regra — e só vale se a volta fechar.
- *
- * O designer de automações não tem régua própria: ele converte a regra gravada
- * em caixas e as caixas de volta no corpo que a API recebe. Se a volta perder
- * um byte, abrir e salvar sem mexer em nada mudaria uma automação que roda
- * sozinha para sempre. Por isso o teste principal é o da ida e volta, sobre uma
- * regra de cada forma que o schema aceita, comparando com o próprio schema.
- *
- *     npx vitest run lib/automation/desenho-da-regra.test.ts
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -83,9 +72,6 @@ const REGRAS: Array<[string, RegraGravada]> = [
     "contato novo de uma fonte, com condições de lista e de texto",
     {
       trigger_event: "lead.created",
-      // O `false` explícito é o que a tela e o desenho gravam desde o #2974: a
-      // opção é ligada/desligada, e omitir o `false` impediria desligá-la (o
-      // `configAoSalvarDaTela` faz merge com o que está guardado).
       trigger_config: { webhook_source_id: FONTE, uma_vez_por_contato: false },
       conditions: [
         { field: "lead.tags", op: "contains", value: "vip" },
@@ -350,22 +336,6 @@ describe("cada problema aparece na caixa que o causou", () => {
   });
 });
 
-/**
- * A CAUSA DO CR DO #2727: o desenho DESTRUÍA a regra que não sabe representar.
- *
- * O `salvar` do designer manda o `corpo.conditions` INTEIRO (PATCH), então o que
- * a caixa de condições achar na hora de salvar é o que fica no banco. No head
- * `bea2021ac` a ida e volta perdia as duas formas que a caixa não representa:
- *
- *   - `{any:[a eq 1, b gte 5]}` voltava como a LISTA `[a, b]`, que vale "todas":
- *     com `{a:"1", b:"2"}` a mesma regra avaliava `true` antes e `false` depois;
- *   - `[x is_empty ""]` voltava `[]` (o filtro `c.value.trim()` da linha 397):
- *     a regra ficava SEM condição e passava a disparar para todo mundo.
- *
- * Os testes abaixo caem se alguém reintroduzir o achatamento ou tirar o
- * `grupoPreservado`. Eles não olham o byte: comparam o corpo salvo com o que a
- * própria API gravaria, e onde dá, com o que o AVALIADOR decide.
- */
 describe("o desenho não destrói a regra que não representa (#2727)", () => {
   const QUALQUER_UMA: RegraGravada = {
     trigger_event: "lead.created",
@@ -465,16 +435,6 @@ describe("o desenho não destrói a regra que não representa (#2727)", () => {
   });
 });
 
-/**
- * #2974 — O LIMITE "NO MÁXIMO UMA VEZ POR CONTATO" VOLTA PELO DESENHO.
- *
- * A opção vive no `trigger_config` do gatilho de contato novo, e a caixa do
- * gatilho é o único lugar que a desenha. Três coisas precisam fechar: ela volta
- * ligada ao abrir; DESLIGAR grava `false` (o `configAoSalvarDaTela` faz merge
- * com o guardado, então omitir a chave manteria o `true` e a opção não teria
- * como ser desligada); e num gatilho que o desenho não desenha a configuração, o
- * que está gravado ATRAVESSA o salvar em vez de sumir.
- */
 describe("o limite de uma vez por contato sobrevive ao desenho (#2974)", () => {
   const regraComLimite = (trigger_event: string, ligado: boolean): RegraGravada => ({
     trigger_event,
@@ -531,26 +491,6 @@ describe("o limite de uma vez por contato sobrevive ao desenho (#2974)", () => {
   });
 });
 
-/**
- * #2974, fatia 2 — O INTERVALO MÍNIMO POR CONTATO VOLTA PELO DESENHO.
- *
- * A chave `repetir_apos_horas` vive no MESMO `trigger_config` da de uma-vez, e
- * três coisas precisam fechar no abrir/salvar:
- *
- *   - o N gravado volta no campo (como texto, e só se passar na régua 1..720);
- *   - campo VAZIO não inventa a chave — o `trigger_config` de quem nunca ligou a
- *     opção não ganha um `repetir_apos_horas: null` pelo simples fato de a tela
- *     existir (é o que mantém o diff de uma regra antiga em zero);
- *   - campo LIMPO apaga o N gravado: `configAoSalvarDaTela` faz merge com o que
- *     está no banco, então omitir a chave a manteria para sempre — a opção não
- *     teria como ser desligada, o mesmo defeito que o `false` explícito da
- *     uma-vez veio consertar.
- *
- * E a tela não grava as duas réguas: com "uma vez por contato" ligado o campo do
- * intervalo está desabilitado, e o salvar tira a chave (o motor continua
- * resolvendo pela janela quando as duas chegam pela API — ver
- * `intervaloPorContatoHoras`).
- */
 describe("o intervalo mínimo por contato sobrevive ao desenho (#2974, fatia 2)", () => {
   const regraComIntervalo = (trigger_config: Record<string, unknown>): RegraGravada => ({
     trigger_event: "lead.created",

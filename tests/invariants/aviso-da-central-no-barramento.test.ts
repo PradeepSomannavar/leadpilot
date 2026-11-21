@@ -1,11 +1,3 @@
-/**
- * `trg_aviso_da_central_criado` (migration 0442): todo aviso da Central de uma
- * organização anuncia `central.aviso_criado`, para o push decidir o que vai ao
- * celular. Aviso de plataforma não anuncia, e a função não é RPC de ninguém.
- *
- * Contra o Postgres efêmero de `scripts/test-db.sh`, com o `baseline.sql`
- * aplicado — o que o kit self-host instala.
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";

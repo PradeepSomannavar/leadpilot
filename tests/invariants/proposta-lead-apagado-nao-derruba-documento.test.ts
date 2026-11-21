@@ -2,12 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_CONTACT_1, GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql } from "./gov-helpers";
 
-/**
- * D10 — apagar o negócio não pode apagar em cascata uma proposta já enviada
- * ao cliente (anti-pattern 7, "cascata fantasma"). Rascunho é diferente: não
- * tem valor fora do negócio, e vira `cancelada` (trigger
- * `trg_crm_leads_cancelar_propostas_rascunho`, migration 0401).
- */
 describe("apagar o negócio não apaga a proposta enviada", () => {
   beforeAll(() => seedGov());
 

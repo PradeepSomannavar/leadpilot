@@ -1,9 +1,3 @@
-/**
- * O ENCAIXE EM POSTGRES DE VERDADE — o que dublê nenhum alcança.
- *
- * Dois tenants pela sessão, a transação da oferta, a concorrência por uma vaga, a
- * corrida entre aceite e cancelamento, e o escritor canônico de serviços.
- */
 import { randomUUID } from "node:crypto";
 
 import pg from "pg";

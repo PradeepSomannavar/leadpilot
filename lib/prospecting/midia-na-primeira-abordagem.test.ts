@@ -1,24 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A MÍDIA FIXA DA PRIMEIRA ABORDAGEM (#4581).
- *
- * O caminho é o do TICK, não o do envio isolado: é nele que "a mídia saiu uma
- * vez", "sem mídia nada mudou" e "a repetição não reenvia" têm consequência
- * observável (o que chegou ao canal, na ordem).
- *
- * O dublê do handler é FIEL nas três linhas que decidem o desfecho:
- *   1. roda a guarda de PRIMEIRO CONTATO de verdade (`@/lib/prospecting/guard`
- *      real), como `_handler.ts` faz na entrada da 1ª bolha;
- *   2. devolve sem falar com o canal quando recebe um `internalMessageId` que
- *      já virou linha — é o ramo 23505 do handler (`_handler.ts`), e é ele que
- *      impede a mídia de sair duas vezes;
- *   3. carimba `last_outbound_at` na conversa DEPOIS de enviar, que é o que a
- *      guarda cheia lê na bolha seguinte.
- *
- * A assinatura da URL também é dublada (o Storage não existe aqui), e o que se
- * afirma é o PEDIDO: bucket, caminho do arquivo configurado e validade.
- */
 const id = "10000000-0000-4000-8000-000000000001";
 const CONVERSA = id;
 const CAMINHO_DA_MIDIA = `${id}/templates/10000000-0000-4000-8000-0000000000aa/10000000-0000-4000-8000-0000000000bb.jpg`;
@@ -161,11 +142,6 @@ import {
   VALIDADE_DA_URL_DA_MIDIA_S,
 } from "@/lib/prospecting/midia-da-abordagem";
 
-/**
- * O cliente Supabase que a guarda real e a assinatura de URL enxergam. Cadeia
- * tolerante porque a guarda usa `.from().select().eq().eq().maybeSingle()`, e o
- * valor devolvido é o ESTADO VIVO da conversa.
- */
 function clienteDoSupa() {
   const linhas: Record<string, unknown> = {
     prospecting_candidates: {
@@ -371,9 +347,6 @@ describe("campanha COM mídia: o arquivo vai junto da 1ª abordagem", () => {
   });
 
   it("legenda acima do teto da plataforma é repartida: o texto não vai cortado dentro do arquivo", async () => {
-    // ~1.550 caracteres, com o teto de bolha do agente em 4000 (o máximo que o
-    // schema aceita): sem o teto da legenda, a 1ª bolha sairia inteira como
-    // legenda de uma imagem e a plataforma cortaria o texto.
     estiloDoAgente = { split_messages: true, split_max_chars: 4000 };
     mocks.generate.mockResolvedValue({ ok: true, texto: "palavra ".repeat(220).trim() });
 
@@ -434,9 +407,6 @@ describe("teto diário de mídia por número (doc 358 › 2A)", () => {
     expect(envios.length).toBeGreaterThan(0);
     for (const envio of envios) expect(envio.type).toBe("text");
     expect(envios[0]!.body, "a saída não está na 1ª bolha").toContain("reply PARAR");
-    // Não trava: nem o candidato falha, nem a campanha pausa.
-    // (A varredura de `sending` antigos do tick também diz `status='failed'`; a
-    // falha DESTE candidato é a que leva o motivo em `$3`.)
     expect(sqls.some((q) => q.sql.includes("set status='failed',error=$3"))).toBe(false);
     expect(sqls.some((q) => q.sql.includes("status='paused'"))).toBe(false);
     // O rastro: a trilha da abordagem diz que a mídia foi omitida pelo teto.
@@ -480,9 +450,6 @@ describe("repetição: a mídia não sai duas vezes", () => {
     estado.conversation.last_outbound_at = null;
     await rodarOTick(true);
 
-    // O ramo 23505 devolveu a linha da 1ª bolha: o arquivo NÃO foi pedido de novo
-    // ao canal. (As bolhas seguintes não têm id — repetem por desenho antigo, e
-    // isso é do texto, não da mídia.)
     expect(enviosComMidia()).toHaveLength(1);
   });
 

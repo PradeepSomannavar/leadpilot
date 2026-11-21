@@ -1,7 +1,3 @@
-/**
- * A API da chave de Mapas: a chave entra cifrada, nunca volta ao browser, nunca
- * vai para a auditoria, e só admin grava/testa/remove.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({

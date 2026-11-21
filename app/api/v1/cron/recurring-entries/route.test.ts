@@ -1,13 +1,3 @@
-/**
- * A competência de um molde recorrente.
- *
- * Onze meses do ano não têm todos os dias, e a regra do dia 31 é a única parte
- * disto que não é óbvia: o que não existe cai no ÚLTIMO dia do mês. Pular
- * deixaria de cobrar o aluguel em fevereiro; empurrar para março mudaria a
- * competência e faria o relatório de fevereiro parecer melhor do que foi.
- *
- * Esperar fevereiro para descobrir isso seria absurdo — daí a função ser pura.
- */
 import { describe, expect, it } from "vitest";
 
 import { fimDaRecorrencia } from "@/lib/financeiro/recorrencia-do-negocio";

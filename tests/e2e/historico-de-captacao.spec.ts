@@ -1,26 +1,3 @@
-/**
- * E2E — o histórico de leads captados, pela TELA.
- *
- * Prova as três perguntas que a aba "Leads recebidos" existe para responder, e
- * prova a QUARTA, que é a que ninguém conseguia responder antes:
- *
- *   1. Chegou alguém?          → a linha aparece na tabela
- *   2. Com que dados?          → o painel mostra os campos do formulário
- *   3. De onde?                → IP, página e UTM no painel
- *   4. E QUANDO NÃO ENTRA?     → a captação RECUSADA aparece, com o motivo em
- *                                português. Antes, um formulário com nomes de
- *                                campo não reconhecidos recebia 400 e não
- *                                deixava rastro NENHUM na tela: a pessoa só
- *                                sabia que "não chegou nada".
- *
- * O POST é feito com `X-Forwarded-For` porque é assim que a captação chega numa
- * instalação de verdade: o kit expõe o Caddy, que faz `reverse_proxy app:3000`
- * e seta o header. Sem ele o campo IP fica nulo — que também é um desfecho
- * honesto, e é o que o painel diz.
- *
- * Self-contido: sufixo de timestamp em todo nome (o banco é compartilhado com
- * a outra parte do job e com sessões manuais) e limpeza no `finally`.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -130,9 +107,6 @@ test.describe("histórico de leads captados", () => {
       const linhaDoLead = page.getByRole("row", { name: new RegExp(LEAD_NAME) });
       await expect(linhaDoLead).toBeVisible({ timeout: 20_000 });
 
-      // A linha traz o essencial sem precisar abrir nada. E ela É uma `row`:
-      // um `role="button"` na <tr> a tiraria da tabela para quem usa leitor de
-      // tela — o botão é a célula, não a linha.
       await expect(linhaDoLead).toContainText(SOURCE_NAME);
       await expect(linhaDoLead).toContainText("Became a lead");
 

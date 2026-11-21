@@ -1,19 +1,3 @@
-/**
- * O BADGE DE CONTAGEM DAS ABAS NÃO DIVERGE NA HIDRATAÇÃO (#3736).
- *
- * Medido na bancada de produção (543 cargas, 3 erros): `Minified React error
- * #418`, `isText=false` — divergência de NÓ, não de texto — e a cadeia de fibers
- * do instante do erro era `[span, button, Primitive.button, …]`: o `<span>` do
- * badge dentro do `TabsTrigger`. O SSR sai SEM o badge (não há contagem no
- * servidor); quando a resposta de `useConversationCounts` chegava DURANTE a
- * hidratação, o primeiro render do cliente já trazia o `<span>` e o React
- * comparava com um HTML que não tinha o nó.
- *
- * Aqui o componente e o hook são os de produção; só as consultas são dublês.
- * O HTML do servidor vem de `renderToString` de verdade e a hidratação é
- * `hydrateRoot` de verdade — o erro que este teste persegue só aparece nesse
- * caminho.
- */
 import { act } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";

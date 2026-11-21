@@ -8,13 +8,6 @@ import { recusouMarketing } from "@/lib/campanhas/elegibilidade";
 import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
 
-/**
- * A RECUSA NOS DOIS FORMATOS: `declined_at` (a captação) e `granted: false` (a ficha).
- *
- * A régua é uma só (`lib/lgpd/recusa-registrada.ts`), e as quatro guardas de envio a chamam: a da automação, a da ação
- * de e-mail, a elegibilidade das campanhas e a guarda da prospecção. O caminho inteiro contra Postgres real (a ficha grava,
- * o motor monta o contato, a guarda decide) está em `tests/invariants/recusa-da-ficha-bloqueia-o-envio.test.ts`.
- */
 const RAIZ = process.cwd();
 const LEITORES = [
   "lib/automation/guarda-do-contato.ts",

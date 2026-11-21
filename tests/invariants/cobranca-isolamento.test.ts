@@ -5,19 +5,6 @@ import {
   assinar, comoAnon, comoServidor, comoUsuario, criarOrg, criarPlano, criarUsuarios, erroDe, uuid, valor, vincular,
 } from "./cobranca-helpers";
 
-/**
- * ISOLAMENTO DA ASSINATURA ENTRE ORGANIZAÇÕES — invariante 1 da spec da cobrança
- * do revendedor (§12), migration 0583. A linha diz quem paga, quanto e se deve:
- * leitura só do `admin` da própria org, escrita só do servidor.
- *
- * NÃO está em TABLES de rls-isolation.test.ts de propósito: lá o usuário semeado
- * é `agent`, e aqui o agent lê ZERO, então o controle positivo falharia por
- * ACERTO (o mesmo caso de webhook_lead_captures). A prova vive aqui e está
- * declarada em PROVA_PROPRIA de rls-completude-varredura.test.ts.
- * O caso "viewer lê 0 linhas de webhook_events_log com provider stripe/asaas"
- * entra na PR 3a, quando o CHECK de provider passar a aceitá-los.
- */
-
 const P = "c0b00002-0000-4000-8000";
 const ORG_A = uuid(P, 1);
 const ORG_B = uuid(P, 2);

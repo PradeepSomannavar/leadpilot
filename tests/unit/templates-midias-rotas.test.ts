@@ -1,13 +1,4 @@
 // @vitest-environment node
-/**
- * As rotas das imagens da resposta rápida (#2526) — as guardas que protegem o
- * Storage, exercitadas pela ROTA e não só pela função pura.
- *
- * O Storage roda por service role, sem RLS: a única coisa entre um corpo
- * forjado e o arquivo de outra organização é a conferência de caminho. Cada
- * caso abaixo afirma o EFEITO no Storage (chamou ou não `remove`/`upload`/
- * `download`), não só o status.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 import { isDeepStrictEqual } from "node:util";

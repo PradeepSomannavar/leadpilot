@@ -1,13 +1,3 @@
-/**
- * PATCH de `config` grava SÓ as chaves que o cliente mandou (#1631).
- *
- * No Zod 4, `.partial()` mantém o `.default()` de cada campo: o schema do PATCH
- * devolvia os dez campos de `config` preenchidos, e a junção da rota
- * (`{ ...AGENT_CONFIG_DEFAULTS, ...atual, ...patch.config }`) sobrescrevia a
- * config inteira. O cartão "Comandos pelo celular" manda uma chave só — e ligar
- * o interruptor regravava temperatura e RAG com os defaults. Medido pelo revisor:
- * {rag_top_k:8, rag_similarity_threshold:0.3, temperature:0.9} virava 5/0.4/0.4.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

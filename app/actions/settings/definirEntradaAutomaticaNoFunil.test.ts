@@ -1,16 +1,3 @@
-/**
- * A gravação da ENTRADA AUTOMÁTICA NO FUNIL (#3603, fatia 1).
- *
- * O que se prova: quem pode gravar (manager+), de onde vem a organização (da
- * sessão, nunca do argumento), que a chave é só o interruptor `{ ativa }` — o
- * destino é o da entrada, opção (a) — e que o merge preserva o que não é desta
- * chave.
- *
- * ─── SABOTAGEM (previsão) ──────────────────────────────────────────────────
- * - Voltar a exigir funil para ligar: cai "ligar sem funil grava".
- * - Trocar o merge por `update({ settings: { entrada_automatica_no_funil } })`:
- *   cai "preserva o resto do settings" (`branding`, `crm`, …).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

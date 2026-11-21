@@ -24,12 +24,6 @@ const OUTRO_SETOR = "55555555-5555-4555-8555-555555555555";
 
 type Chamada = { tabela: string; op: string; filtros: Array<[string, unknown]>; valores?: unknown };
 
-/**
- * Admin client de mentira: cada `from(tabela)` devolve um encadeável que
- * registra a operação e os filtros, e resolve com o que `respostas` disser
- * para `tabela:op`. Registrar os FILTROS é o ponto: a rota usa service role,
- * e o que separa uma org da outra é o `.eq("organization_id", …)` à mão.
- */
 function mockAdmin(respostas: Record<string, { data: unknown; error: unknown }>) {
   const chamadas: Chamada[] = [];
   vi.mocked(createAdminClient).mockReturnValue({
@@ -43,10 +37,6 @@ function mockAdmin(respostas: Record<string, { data: unknown; error: unknown }>)
         upsert: (v: unknown) => ((chamada.op = "upsert"), (chamada.valores = v), q),
         eq: (c: string, v: unknown) => (chamada.filtros.push([c, v]), q),
         is: (c: string, v: unknown) => (chamada.filtros.push([c, v]), q),
-        // (9062) O vínculo virou CONJUNTO: a rota confere as filas pedidas com
-        // `.in("id", …)` e remove o que sobrou com `.not("sector_id","in",…)`.
-        // Sem estes dois no dublê, o teste reprova por falta do método — e não
-        // por defeito da rota.
         in: (c: string, v: unknown) => (chamada.filtros.push([c, v]), q),
         not: (c: string, op: string, v: unknown) => (
           chamada.filtros.push([`not.${c}`, `${op}${v}`]), q

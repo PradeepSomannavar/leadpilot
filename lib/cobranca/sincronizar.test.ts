@@ -162,9 +162,6 @@ describe("sincronizar", () => {
     expect(enviarAviso.mock.calls[0]?.[3]).toBe("https://invoice.stripe.com/i/x");
   });
 
-  // #2609: a sincronização CONFERE o preço da assinatura no provedor contra o
-  // preço do plano gravado. O alvo é o agendado, senão o atual — o mesmo que
-  // `troca.ts` leva ao provedor. Divergiu: os dois números vão para o audit.
   it("⭐ #2609 preço da assinatura no provedor ≠ preço do plano gravado: detectado e auditado", async () => {
     ler.mockResolvedValue(situacao({ precoCents: 9990 }));
     expect(await rodar()).toMatchObject({ tipo: "aplicada" });

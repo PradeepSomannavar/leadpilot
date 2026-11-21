@@ -1,18 +1,3 @@
-/**
- * O NOME DE QUEM DA EQUIPE ENVIOU VAI NO PAYLOAD — UMA LEITURA POR PÁGINA (#4031).
- *
- * ═══ O que este arquivo prende ═══
- *
- *   1. Duas pessoas da equipe na mesma página saem com nomes DIFERENTES.
- *   2. A leitura é UMA (`nomesDosAtendentes` chamado uma vez, com ids
- *      DISTINTOS) — o critério de aceite é "nenhuma consulta por mensagem", e a
- *      pior forma de quebrá-lo é chamar o helper dentro de um `map`. O dublê
- *      conta chamadas: 4 mensagens de 2 pessoas = 1 chamada com 2 ids, nunca 4.
- *   3. O que NÃO é pessoa (IA, automação, sistema, celular) e o que é RECEBIDO
- *      do cliente não paga lookup nenhum e sai com `sent_by_user_name: null`.
- *   4. Nome ausente não derruba a página: a mensagem sai com `null` e o balão
- *      cai em "Atendente".
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { nomesDosAtendentes } from "./nome-do-atendente";

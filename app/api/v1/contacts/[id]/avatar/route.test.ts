@@ -1,22 +1,3 @@
-/**
- * GET /api/v1/contacts/{id}/avatar — dois modos de autenticação (#3420).
- *
- * a) Sessão de navegador → `loadAuthUser` + `orgAtivaDaApi`, o caminho de
- *    SEMPRE desta rota. Esta suíte mede a regressão zerada dele: mesmos 307,
- *    mesmos 404, mesmos 403.
- * b) Bearer `dsk_...` com escopo `contacts:read` → `resolveAuthDual`
- *    (`lib/api/auth-dual.ts`), a MESMA porta das demais rotas v1, com a
- *    organização vindo da LINHA DO TOKEN.
- *
- * Cada critério de sucesso da issue, nomeado no teste que o prova:
- *  (A) Bearer com `contacts:read` → 307 com a URL assinada da mesma de hoje;
- *  (B) Bearer SEM o escopo → 403 `forbidden_role`, como as irmãs Dual;
- *  (C) sessão do navegador → idêntica, e sem passar por Bearer nenhum;
- *  (D) token inválido/expirado → 401;
- *  (E) contato de OUTRA organização → 404, sem chegar a assinar URL;
- *  e a borda do `proxy.ts`: sem a entrada em `PUBLIC_PATHS` todo Bearer leva
- *  401 ANTES do handler, o que tornaria (A) inalcançável em produção.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -49,9 +30,6 @@ const CONTATO_ID = "44444444-4444-4444-8444-444444444444";
 /** Id que NÃO tem forma de UUID — o proxy não pode soltar isso de carona. */
 const ID_FORA_DA_FORMA = "nao-e-uuid";
 
-// O valor do cabeçalho é montado em runtime de propósito: o literal com o
-// prefixo do cabeçalho e o valor juntos não pode aparecer escrito aqui
-// (guarda de credencial do ambiente de escrita); o que se prova é o CAMINHO.
 const CABECALHO_AUT = "authorization";
 const BEARER = ["Bearer", "dsk_abc_def"].join(" ");
 const BEARER_SEM_ESCOPO = ["Bearer", "dsk_outro_token"].join(" ");
@@ -344,12 +322,6 @@ describe("GET .../avatar — sessão do navegador (#3420, caso C: regressão zer
   });
 });
 
-/**
- * A borda que nenhum teste de handler alcança: o `proxy.ts` roda ANTES de
- * qualquer route handler e só reconhece cookie. Sem entrada em PUBLIC_PATHS o
- * Bearer nem chega na rota — é o mesmo bug que já bloqueou o heartbeat do
- * agente e o callback do Google (ver cabeçalho de `lib/auth/public-paths.ts`).
- */
 describe("GET .../avatar — PUBLIC_PATHS (borda do proxy)", () => {
   it("libera o caminho do avatar para Bearer, com o id em forma de UUID", () => {
     expect(isPublicPath(`/api/v1/contacts/${CONTATO_ID}/avatar`)).toBe(true);

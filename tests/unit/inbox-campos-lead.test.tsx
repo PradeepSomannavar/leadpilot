@@ -55,13 +55,6 @@ vi.mock("@/lib/api/client", () => ({
     patch: (...args: unknown[]) => patch(...args),
   },
 }));
-/**
- * Com `data: null` o `NewLeadDialog` nunca entra na árvore (o painel só o monta
- * sob `contactId && defaultPipeline.data`), e o caso do rótulo só via a string.
- * Com o funil padrão de verdade o clique abre o diálogo, e o teste passa a
- * guardar a IDENTIDADE do botão — trocar o rótulo com o do editor de tags
- * deixa de ser invisível.
- */
 const ETAPA = {
   id: "s-1", organization_id: "org-1", pipeline_id: "p-1", name: "New", slug: "novo",
   position: 1000, color: null, is_won: false, is_lost: false, is_archived: false,

@@ -1,31 +1,3 @@
-/**
- * A série temporal de ganhos (issue #3024, fatia 1) — a conta, sem banco.
- *
- * O que este arquivo guarda, e por quê:
- *
- *  - **a soma dos baldes é o total da janela.** A tendência é um recorte do
- *    mesmo conjunto, não um segundo conjunto: se a linha do tempo somasse
- *    diferente da tabela por atendente, a tela teria duas versões da verdade.
- *  - **balde sem ganho aparece com ZERO em vez de sumir.** Um gráfico de linha
- *    que pula o dia parado inventa continuidade: o vale desaparece e a
- *    tendência fica mais bonita do que foi.
- *  - **baldes em ordem de data.** Linha de tempo fora de ordem é ruído.
- *  - **granularidade inválida é recusada**, na conta e na borda — nunca
- *    silenciosamente tratada como "dia".
- *
- * PROVA DE SABOTAGEM — o caso "⭐ os baldes do dia …" é o ÚNICO a acusar as
- * duas sabotagens do critério:
- *
- *  1. trocar o agrupamento por `dia` para o de `semana` em `truncar()`;
- *  2. inverter a ordem dos baldes no retorno de `agregarGanhos()`.
- *
- * Os demais casos do PRIMEIRO bloco NÃO dependem da ordem (conferem o total,
- * invariante à ordem, ou comparam conjuntos já ordenados à mão) nem da
- * granularidade `dia` além do caso ⭐ — por isso continuam verdes com qualquer
- * uma das duas sabotagens. O bloco do fuso, no fim, compara a série inteira e
- * acusa as duas também; a sabotagem que é SÓ dele é ler o calendário em UTC
- * em `diaDoCalendario()`.
- */
 import { describe, expect, it } from "vitest";
 
 import {

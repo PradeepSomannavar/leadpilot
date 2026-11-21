@@ -1,15 +1,3 @@
-/**
- * A REAÇÃO NÃO É BALÃO (#2797/#2815).
- *
- * Medido na prova pela tela do #2815: a linha `type='reaction'` (corpo nulo,
- * `reply_to_message_id` = alvo) aparecia no fio como um SEGUNDO balão do
- * cliente, só com a citação do alvo e a hora — o 👍 aparecia 0 vezes. Quem lia
- * achava que o cliente citou a própria mensagem e não escreveu nada.
- *
- * O contrato: a reação sai do fio e vira marca no balão alvo, com rótulo
- * acessível; uma por autor por alvo (vale a mais nova); sem emoji ou sem alvo,
- * nada — nunca balão.
- */
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 

@@ -131,11 +131,6 @@ describe("POST /api/v1/messages/{id}/retry", () => {
   });
 
   it("pulada pela agenda: 403 reenvio_indisponivel, sem envio e sem tocar na linha", async () => {
-    // #3848 — o fluxo decidiu não enviar porque o contato tem compromisso na
-    // agenda. A rota reenvia por `sendMessageHandler` SEM `proactiveContext`,
-    // isto é, sem reconferir a agenda: se passasse, mandaria em silêncio o que
-    // a regra proibiu. Quem recusa é a mesma regra que a tela lê
-    // (`reenvioDaMensagem`), não uma condição própria desta rota.
     state.linha = { ...state.linha, error_code: "compromisso_na_agenda" };
     const res = await POST(req({ confirmado: true }), ctx());
     expect(res.status).toBe(403);

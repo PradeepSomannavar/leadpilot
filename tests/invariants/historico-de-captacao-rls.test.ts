@@ -1,36 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * O HISTÓRICO DE CAPTAÇÃO NÃO VAZA ENTRE ORGANIZAÇÕES — E TAMBÉM NÃO VAZA
- * PARA DENTRO DA PRÓPRIA ORGANIZAÇÃO.
- *
- * ═══ Por que um arquivo próprio, e não uma linha em rls-isolation.test.ts ═══
- *
- * Porque aquele molde não sabe medir gate de PAPEL. Ele semeia um usuário
- * `agent` por organização e prova duas coisas por tabela: zero linhas do
- * vizinho, e mais de zero linhas próprias (controle positivo). Numa tabela cuja
- * policy exige `manager`, o controle positivo falharia por acerto — e a
- * "correção" natural seria afrouxar a policy para caber no teste, que é
- * exatamente o defeito de trás para frente.
- *
- * ═══ O que este arquivo prova, e por que a terceira asserção é a que importa ═══
- *
- * `webhook_lead_captures.fields` guarda o formulário como a pessoa preencheu:
- * nome, telefone, e-mail e o que mais o site mandar. A policy de
- * `webhook_events_log` — a tabela que quase virou o histórico — é org-flat sem
- * gate de papel, então hoje qualquer `viewer` lê aquela PII direto pelo
- * PostgREST com a anon key + o JWT dele, mesmo com a rota HTTP exigindo
- * `manager`. A rota não é a única porta.
- *
- * Então não basta provar isolamento entre tenants: o caso do `viewer` é o que
- * distingue esta tabela daquela, e é ele que reprova se alguém "simplificar" a
- * policy para o padrão org-flat do resto do repo.
- *
- * Conectar como `postgres` mediria NADA (rolbypassrls = t). Aqui é `set role
- * authenticated` + `request.jwt.claims`, o mesmo caminho que a produção usa.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error(
@@ -145,15 +115,6 @@ describe("webhook_lead_captures — isolamento e gate de papel", () => {
   });
 
   it("ninguém com sessão consegue ESCREVER: não há policy de insert", () => {
-    // A escrita é do service role (a rota pública de captação), que bypassa RLS.
-    // Um `authenticated` que consiga inserir aqui forjaria histórico de origem —
-    // e origem é o que este histórico existe para responder.
-    //
-    // A prova é por CONTAGEM, não por capturar a mensagem do erro: `raise
-    // notice` sai em stderr, e o `execFileSync` acima lê só stdout. A primeira
-    // versão deste caso fazia isso e passava a impressão de medir — o teste
-    // reprovou por instrumento cego, não por RLS frouxa. Contar a linha depois
-    // não tem esse ponto cego: ou ela existe, ou não.
     sql(`
       set role authenticated;
       select set_config('request.jwt.claims', '{"sub":"${MANAGER_A}"}', false);

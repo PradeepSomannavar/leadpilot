@@ -3,13 +3,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 const deps = vi.hoisted(() => ({ audit: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 
-/**
- * A GRADE E A OCUPAÇÃO SÃO AQUI UM DADO, não o objeto do teste: o que este
- * arquivo mede é o PORTÃO DO RESPONSÁVEL na criação, e `horariosLivresDaOrg`
- * ficaria no caminho pedindo organização, jornada e regra de antecedência.
- * Trocar as duas funções de `@/lib/agenda/consulta` (e só elas) deixa o
- * caminho andar até o INSERT, que é onde a decisão tem de aparecer.
- */
 const consulta = vi.hoisted(() => ({
   horarios: vi.fn(async () => ({
     ok: true,
@@ -34,37 +27,6 @@ import { marcarAgendamentoHandler } from "@/app/api/v1/agenda/agendamentos/_hand
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/**
- * A CRIAÇÃO COM O RESPONSÁVEL NO CORPO — o desenho FINAL, declarado no PR.
- *
- * A mudança (alterar/cancelar) recorta por DONO DO COMPROMISSO que já existe. A
- * criação não tem compromisso ainda, e é por isso que ela tem desenho PRÓPRIO —
- * o que segue é a decisão fechada do mantenedor, e ela está escrita igual no
- * corpo do PR e no comentário de `marcarAgendamentoHandler`:
- *
- *   BLOQUEIA apenas quando as TRÊS coisas são verdade ao mesmo tempo:
- *     (a) a opção `agenda_da_equipe.colegas_podem_mexer` está DESLIGADA;
- *     (b) quem pede é `agent` (abaixo de `manager`);
- *     (c) o `owner_user_id` veio EXPLÍCITO no corpo do pedido e é de OUTRA
- *         pessoa.
- *
- *   NÃO BLOQUEIA o responsável HERDADO de `calendar_event_types.default_owner_user_id`:
- *   quando o campo não vem no corpo, quem escolheu o dono foi a CONFIGURAÇÃO DA
- *   ORGANIZAÇÃO (o tipo criado por ela), não o Atendente. Recusar aqui seria a
- *   rota recusando o que a própria organização configurou — e quebraria o uso
- *   normal de um tipo com responsável padrão.
- *
- *   Com a opção LIGADA (o padrão), a criação não muda EM NADA: nem o dono
- *   explícito é recortado.
- *
- *   `ai_agent` e integração NÃO entram na regra: não existe "agenda própria" de
- *   robô, e o escopo delas fica declarado no PR — inventar recorte por dono aqui
- *   seria mudar o que ninguém decidiu.
- *
- * O que se mede é COMPORTAMENTO: se a linha chegou ao INSERT (e com que dono) ou
- * se a recusa veio antes de qualquer escrita.
- */
-
 const ORG = "00000000-0000-4000-8000-000000000001";
 const DONO = "00000000-0000-4000-8000-0000000000aa";
 const OUTRO = "00000000-0000-4000-8000-0000000000bb";
@@ -82,11 +44,6 @@ const tipoDe = (donoPadrao: string | null) => ({
   location_details: null,
 });
 
-/**
- * O cliente falso registra TODA chamada e guarda o que foi inserido: é assim que
- * o teste prova que a recusa acontece ANTES da escrita (nada em `inseridos`), e
- * que a criação que PASSA grava o dono que devia gravar.
- */
 function sbDeTeste(
   tipo: Record<string, unknown>,
   opcaoLigada: boolean | null,
@@ -184,10 +141,6 @@ it("Atendente com o responsável de OUTRO no corpo, opção desligada: recusa SE
 });
 
 it("Atendente com o responsável HERDADO do tipo (de um colega), opção desligada: recusa SEM escrita", async () => {
-  // O PEDIDO TEXTUAL DO MANTENEDOR NO FIO DA #978 (16/09): "escolher o tipo de
-  // outra pessoa não pode virar atalho". Com a opção desligada, o responsável
-  // PADRÃO do tipo escreve na agenda de um colega tanto quanto o `owner_user_id`
-  // do corpo — então os dois caminhos recusam, e a régua é o `donoId` resolvido.
   const chamadas: string[] = [];
   const inseridos: Record<string, unknown>[] = [];
   const sb = sbDeTeste(tipoDe(OUTRO), false, chamadas, inseridos);

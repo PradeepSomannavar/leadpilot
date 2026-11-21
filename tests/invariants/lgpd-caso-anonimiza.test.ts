@@ -1,55 +1,7 @@
-/**
- * ANONIMIZAR UM CONTATO ALCANÇA O CASO QUE A IA ABRIU SOBRE ELE — migration 0280.
- *
- * ## O defeito
- *
- * Quando o atendimento automático trava, o motor abre um caso e escreve nele o
- * que entendeu do problema: `title`, `summary`, `blocker` e o recorte da
- * conversa que foi ao modelo (`context_snapshot`). A linha do tempo do caso
- * (`agent_case_events.body`) guarda o que a pessoa da equipe respondeu, a
- * demanda guarda o `assunto` do pedido, e a Central recebe um aviso cujo CORPO
- * embute o título do caso.
- *
- * `fn_lgpd_cascade_redact_contact` percorre uma lista escrita à mão, e nenhuma
- * dessas quatro tabelas estava nela. O modo de falha é o pior que existe para
- * obrigação legal: a rota devolve SUCESSO, a contagem por tabela fecha, o SLA de
- * D+15 é marcado como cumprido, e o relato sobre quem pediu para ser esquecido
- * continua legível. Nada erra, nada loga.
- *
- * ## As duas metades, e por que nenhuma basta sozinha
- *
- * Um teste que só provasse que o texto sumiu ficaria VERDE com um passo que
- * apagasse a linha inteira — e aí a organização perderia a resposta a "quantos
- * atendimentos pararam em março", que é registro de operação, não dado da
- * pessoa. Por isso cada caso de "o texto sumiu" anda colado de um caso de "e a
- * operação ficou de pé".
- *
- * ## O caso que nenhum outro pega: `updated_at`
- *
- * `agent_cases.updated_at` fica FORA do `set`. O cobrador de caso parado
- * (`app/api/v1/cron/case-stale-watcher/route.ts`) o lê como "alguém da equipe
- * encostou neste caso". Escrever ali faria a anonimização ADIAR a cobrança de um
- * caso que continua parado — e o efeito apareceria só como um cliente esperando
- * mais tempo. Nenhuma outra asserção deste arquivo pega isso.
- *
- * ## O vínculo do aviso tem TRÊS braços, e é medido, não suposto
- *
- * `agent_inbox_items` não tem FK: a referência é polimórfica. Medido nos
- * produtores, `handoff` nasce com `ref_kind='contact'`
- * (`lib/ai/handoff/orchestrator.ts`) E com `ref_kind='conversation'`
- * (`lib/agent-engine/agent/inbound-turn.ts`); `case_stale` nasce SEMPRE com
- * `ref_kind='agent_case'` (`app/api/v1/cron/case-stale-watcher/route.ts`, e a
- * política em `lib/ai/inbox-destino.ts`). Um predicado com dois braços casa ZERO
- * avisos de caso parado — e casar zero linha não é erro: é sucesso com o texto
- * intacto. Os três avisos semeados aqui cobrem um braço cada.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-// Namespace próprio (02800000-), pelo mesmo motivo de `caso-so-nasce-do-motor`:
-// a semente é idempotente E não colide com a de outro arquivo rodando em
-// paralelo no mesmo banco.
 const ORG = "02800000-0000-4000-8000-000000000001";
 const SESSAO = "02800000-1111-4000-8000-000000000001";
 const ALVO = "02800000-2222-4000-8000-000000000001";
@@ -70,13 +22,6 @@ const AVISO_VIZINHO = "02800000-7777-4000-8000-000000000004";
 
 /** O nome que tem de sumir de toda parte. */
 const NOME = "Marina Boaventura";
-/**
- * O rótulo NÃO deriva mais do id (#2342): a cascata gera um sufixo OPACO no
- * passo 1 e o grava no contato, e cada passo seguinte reusa este MESMO valor —
- * é o que faz o rótulo servir de ponteiro de uma ponta a outra da cascata.
- * O teste lê o que o banco guardou, e a prova de que o defeito foi embora está
- * no teste do título: rótulo igual ao do contato, sem nenhum pedaço do id.
- */
 function rotuloDoContato(): string {
   return valor(`select name from public.contacts where id = '${ALVO}';`);
 }
@@ -199,11 +144,6 @@ beforeAll(() => {
       on conflict do nothing;
   `);
 
-  // BANCO SUJO É ESCOPO IMPLÍCITO: numa segunda rodada contra o MESMO container,
-  // o contato já está anonimizado, a cascata devolve `already_anonymized` e o
-  // retrato "antes" sai anonimizado — todo caso de "o texto estava legível"
-  // falharia com uma mensagem que não fala de defeito nenhum. A guarda diz o que
-  // houve, em vez de deixar o leitor adivinhar.
   const jaAnonimo = valor(`select is_anonymized from public.contacts where id = '${ALVO}';`);
   if (jaAnonimo !== "f") {
     throw new Error(
@@ -224,9 +164,6 @@ beforeAll(() => {
     corpoDoAvisoDoCaso: campoDoAviso(AVISO_CASO, "body"),
   };
 
-  // A FUNÇÃO REAL, não um `update is_anonymized` à mão: o atalho seria barrado
-  // pela constraint `contacts_anonymized_locked` e, pior, provaria um caminho
-  // que a produção nunca percorre.
   retorno = valor(
     `select public.fn_lgpd_cascade_redact_contact('${ORG}', '${ALVO}', gen_random_uuid());`,
   );
@@ -234,9 +171,6 @@ beforeAll(() => {
 
 describe("0280 — a cascata de LGPD alcança o caso que a IA abriu", () => {
   it("CONTROLE: antes da cascata, o nome estava legível nas quatro tabelas", () => {
-    // Sem este caso, uma semente que não entrou faria todo `is null` abaixo
-    // passar sobre tabela vazia — verde por vacuidade, que é o modo de falha que
-    // este repo já pagou várias vezes.
     expect(antes.titulo).toContain(NOME);
     expect(antes.resumo).toContain(NOME);
     expect(antes.bloqueio).toContain(NOME);
@@ -248,9 +182,6 @@ describe("0280 — a cascata de LGPD alcança o caso que a IA abriu", () => {
   });
 
   it("a cascata CONTOU as quatro tabelas novas — e não devolveu `already_anonymized`", () => {
-    // A contagem por tabela é o que a rota audita em `lgpd.redact_executed`.
-    // Passo que não existe não aparece no `counts`: a chave ausente é a prova de
-    // que o passo saiu, independente do que as tabelas mostrem.
     expect(retorno, "a cascata devolveu vazio — a sonda não leu o retorno").not.toBe("");
     const contagens = JSON.parse(retorno) as {
       already_anonymized: boolean;
@@ -279,9 +210,6 @@ describe("0280 — a cascata de LGPD alcança o caso que a IA abriu", () => {
   });
 
   it("o `updated_at` do caso NÃO é tocado — a cascata não é alguém encostando", () => {
-    // NENHUMA outra asserção deste arquivo pega isto. O cobrador de caso parado
-    // lê `updated_at` como toque humano: escrevê-lo aqui faria a anonimização
-    // adiar a cobrança de um caso que continua parado.
     expect(campoDoCaso(CASO_ALVO, "updated_at")).toBe(antes.updatedAt);
   });
 
@@ -291,9 +219,6 @@ describe("0280 — a cascata de LGPD alcança o caso que a IA abriu", () => {
   });
 
   it("...e o que é OPERAÇÃO fica de pé: estado, abertura, conversa e quem tocou", () => {
-    // Um passo que apagasse a linha inteira deixaria os casos acima verdes e
-    // tiraria da organização a resposta a "quantos atendimentos pararam em
-    // março" — e a métrica de toque humano sai daqui.
     expect(campoDoCaso(CASO_ALVO, "status")).toBe("awaiting_human");
     expect(campoDoCaso(CASO_ALVO, "conversation_id")).toBe(CONVERSA_ALVO);
     expect(campoDoCaso(CASO_ALVO, "opened_at")).not.toBe("<null>");

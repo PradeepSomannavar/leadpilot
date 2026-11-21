@@ -1,37 +1,3 @@
-/**
- * DOIS EVENTOS DIFERENTES, processados por dois drenos AO MESMO TEMPO sobre o
- * mesmo negócio ou contato, NÃO se apagam (issue #2888, migration 0682).
- *
- * ─── O que este arquivo mede, e por que ele é diferente do unitário ────────
- *
- * O `add_tag.test.ts` mede o que a ação faz com a resposta da função, num banco
- * de mentira. A corrida que a #2888 descreve NÃO cabe num dublê: é o banco que
- * tem de mostrar a espera entre transações de verdade. Aqui são dois clients
- * `pg`, duas transações abertas, e o segundo chamando a função ENQUANTO o
- * primeiro não confirmou:
- *
- *     dreno A: fn_lead_adicionar_etiquetas --> (grava, SEGURA a linha)
- *     dreno B:   fn_lead_adicionar_etiquetas --> tem de ESPERAR
- *     dreno A: commit
- *     dreno B: .......____________________ recalcula sobre o que A gravou
- *
- * Se a junção fosse feita FORA do UPDATE — ler, montar a lista no app e gravar,
- * que era o estado do #2864 — as duas leriam a MESMA lista, cada uma gravaria a
- * sua própria foto e a última venceria sozinha: a etiqueta da outra sumiria sem
- * erro nenhum. É a SABOTAGEM que este arquivo tem de saber pegar: volte a ação a
- * ler-e-gravar e o primeiro caso fica VERMELHO.
- *
- * ─── Por que os dois eventos vêm do MESMO dreno seqüencial aqui ────────────
- *
- * Não vêm: a ação é executada uma vez por evento, cada uma com o SEU client e a
- * SUA transação — é a forma fiel do que o `event_log` produz, com o laço do
- * agent-worker e o cron `app/api/v1/cron/event-log-drain` consumindo em
- * paralelo. O claim exclusivo por LINHA deixa dois eventos distintos do mesmo
- * negócio caírem exatamente aqui. Nada neste teste toca o dreno, o claim ou o
- * agendamento: o que está sob medida é a GRAVAÇÃO.
- *
- * Roda só no CI e em `pnpm test:db` (precisa de Postgres).
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
@@ -49,15 +15,6 @@ afterAll(() => pool.end());
 
 type Resultado = { data: unknown; error: { message: string; code?: string } | null };
 
-/**
- * O suficiente do client admin, PRESO A UMA transação.
- *
- * É o ponto do teste: as chamadas da ação saem no client que o teste escolheu,
- * então o commit é do teste — e é ele que abre a janela entre as duas execuções.
- *
- * O ramo `.from(...)` existe para a SABOTAGEM (a ação que lê e grava por fora):
- * quando a ação volta a montar a lista em memória, é por ali que ela passa.
- */
 function adminDaTransacao(client: pg.PoolClient): ActionCtx["admin"] {
   const builder = (tabela: string) => {
     let colunas = "*";
@@ -220,9 +177,6 @@ describe("dois eventos concorrentes sobre o mesmo alvo", () => {
       await a.query("begin; set local statement_timeout='10s'");
       await b.query("begin; set local statement_timeout='10s'");
 
-      // As duas fotos são a MESMA lista vazia: é o que dois drenos leem antes de
-      // qualquer gravação — o que difere é que este teste ABRE a janela de
-      // propósito, segurando a primeira transação.
       const regraA = randomUUID();
       const regraB = randomUUID();
 

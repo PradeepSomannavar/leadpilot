@@ -1,15 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * `fn_mesclar_contatos` — juntar dois cadastros da MESMA pessoa sem perder nada.
- *
- * A prova que importa não é "as tabelas que eu listei foram repontadas" — é que
- * a lista NÃO é minha. O caso `tabela criada depois da função` cria uma tabela
- * nova com FK para `contacts` DENTRO do teste e exige que a fusão a alcance sem
- * uma linha de código nova. Se alguém trocar o catálogo por uma lista à mão, é
- * esse caso que fica vermelho — os outros continuariam verdes.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

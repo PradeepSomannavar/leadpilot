@@ -1,21 +1,3 @@
-/**
- * O aviso do espelho de etapa aponta para o NEGÓCIO, não para o contato.
- *
- * ═══ O DEFEITO ═══
- *
- * O funil do agente é por CONTATO: o `leadId` que o turno passa ao espelho é o
- * `contact_id` (o próprio `move-lead-stage.ts` diz isso). O aviso da Central era
- * gravado com `ref_kind = 'lead'` e esse mesmo id — e a Central resolve
- * `ref_kind = 'lead'` em `crm_leads` (`lib/ai/inbox-destino.ts`). Não achava a
- * linha e mostrava "Este contexto não está disponível para você", justamente no
- * aviso que manda o dono abrir o card e informar o motivo da perda. Medido numa
- * instalação real: 3 avisos "quis marcar um negócio como perdido", os 3 com
- * `ref_id` = id de `contacts` e nenhum com linha em `crm_leads`.
- *
- * O `sincronizaEstagioDoAgente` já devolvia o id do negócio que resolveu; o
- * espelho só o descartava. Aqui se prende o caminho inteiro: sync → espelho →
- * aviso, e a fiação no turno.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

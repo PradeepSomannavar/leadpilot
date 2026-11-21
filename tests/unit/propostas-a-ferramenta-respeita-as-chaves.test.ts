@@ -1,10 +1,3 @@
-/**
- * A ferramenta `crm_draft_proposal` só chega ao turno com as DUAS chaves
- * ligadas: a da ORGANIZAÇÃO (`settings.proposals.enabled`, D1) e a da VERSÃO
- * DO AGENTE (`proposal_ai_draft_enabled`, D2). Antes, a da organização não era
- * lida por ninguém, e a do agente só impedia o ACRÉSCIMO automático — vinda
- * pelo pacote `vender`, a ferramenta passava com a chave desligada.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { pickToolsFromMcp } from "@/lib/ai/runtime/tools";

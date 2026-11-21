@@ -1,20 +1,3 @@
-/**
- * O PAINEL "O QUE O ASSISTENTE PODE VER", PELA TELA.
- *
- * A jornada de quem administra a conexão de banco externo e escolhe o que o
- * assistente pode ler: conexão nova nasce sem nada liberado e a tela leva a
- * pessoa ao painel; marcar e salvar persiste; o modo "tudo" avisa forte; quem
- * só lê vê a lista sem editar.
- *
- * O que NÃO é o caminho de produção, e por quê: a guarda de rede do conector
- * (`validarHostDeBanco`) bloqueia toda faixa privada, então o CI não conecta
- * um banco real. `GET/PUT sources` não abrem o banco externo — rodam de
- * verdade. Só o catálogo é simulado na rede (`page.route`, antes do `goto`),
- * com o formato `TabelaExterna` que a rota devolveria.
- *
- * O teste devolve o estado como encontrou: a conexão semeada é apagada e o
- * módulo volta ao que era, então roda quantas vezes for preciso.
- */
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";

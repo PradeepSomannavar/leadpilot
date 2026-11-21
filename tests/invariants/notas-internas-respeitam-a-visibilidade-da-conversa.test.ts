@@ -1,33 +1,3 @@
-/**
- * 0478 — NOTAS INTERNAS: REALTIME E VISIBILIDADE HERDADA DA CONVERSA (#1863).
- *
- * A nota interna (Onda 5.2) já existia de ponta a ponta — tabela, rotas, toggle
- * `Responder | Nota interna`, destaque amarelo. Faltavam duas peças, e este
- * arquivo mede as duas contra o BANCO, não contra o texto do repositório.
- *
- * F1 · a publicação realtime. `supabase_realtime` é uma LISTA EXPLÍCITA
- * (o `foreach` do baseline) e `conversation_notes` não estava em nenhuma. O
- * hook abria o canal, o Supabase respondia `SUBSCRIBED` e nada chegava —
- * falha muda, documentada no próprio docblock de `passagens/route.ts`.
- *
- * F2 · a visibilidade. A policy testava só `fn_user_org_ids()`, enquanto
- * `fn_can_view_conversation` (21 usos) é quem implementa `visibility_mode`
- * (`all` | `own_and_unassigned` — PADRÃO — | `own`). Em `own_and_unassigned`
- * o atendente que NÃO abria a conversa lia as notas sobre ela.
- *
- * O que este arquivo garante (comportamento, não texto):
- *   · quem é dono da conversa lê a nota dela           (controle positivo)
- *   · quem NÃO pode abrir a conversa NÃO lê a nota     (o defeito da F2)
- *   · conversa sem dono continua legível para o agent  (padrão da própria fn)
- *   · viewer/manager/admin continuam vendo tudo        (a fn já devolve true)
- *   · nota de OUTRA organização não vaza               (o `c.organization_id =`)
- *   · a tabela está na publicação                      (o defeito da F1)
- *
- * Molde: `conversation-drafts-rbac-por-papel.test.ts` (mesmos helpers
- * `seedGov`/`countAs`/`sql`). A conversa usada é `GOV_CONV_AGENT_B`,
- * atribuída a `GOV_AGENT_B` — é ela que discrimina: `GOV_AGENT_A` é da mesma
- * organização e do mesmo papel, e só não pode vê-la porque não é o dono.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {

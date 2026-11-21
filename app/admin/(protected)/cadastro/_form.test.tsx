@@ -1,8 +1,3 @@
-/**
- * Admin só-leitura (ou com a verificação em duas etapas pendente) que mexe no
- * interruptor lê o MOTIVO da recusa, não "tente de novo" — tentar de novo não
- * resolve nada, e a mensagem genérica o mandaria insistir.
- */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

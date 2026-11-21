@@ -1,12 +1,3 @@
-/**
- * A porta que cria organizações por API nasce FECHADA (doc 38, opção b).
- *
- * O caso que mais importa aqui é o primeiro: numa instalação que não definiu
- * `TENANT_PROVISIONING_SECRET`, a rota não existe para ninguém — nem com um
- * Bearer qualquer, nem com um vazio. O resto prova a ordem das guardas: limite
- * antes do segredo (é o limite que segura quem tenta adivinhá-lo), segredo antes
- * do corpo, e o provisionamento só roda depois das três.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -119,9 +110,6 @@ describe("ligada: as guardas, em ordem", () => {
   });
 
   it("sem IP identificável não há balde — nunca um balde compartilhado por todos", async () => {
-    // O kit self-host expõe o app sem proxy: sem `x-forwarded-for` é o caso
-    // NORMAL. Um sentinela ("desconhecido") juntaria atacante e integração no
-    // mesmo balde e derrubaria a rota da instalação inteira.
     const res = await POST(pedido("s".repeat(39) + "x", CORPO, {}));
     expect(res.status).toBe(401);
     expect(h.espiar).not.toHaveBeenCalled();

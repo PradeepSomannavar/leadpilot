@@ -1,43 +1,3 @@
-/**
- * O NOME DO FUNIL NÃO PODE SUMIR SOB OS SELOS — NEM OS BOTÕES VAZAR DO CARTÃO.
- *
- * ─── O defeito (issue #3127, medido na main) ────────────────────────────────
- *
- * Na tela Funis (`/app/kanban`), a linha do funil era
- * `flex flex-col gap-3 sm:flex-row sm:items-center` (`app/app/kanban/_client.tsx`).
- * O grupo de ações tinha `shrink-0`: exigia, numa linha só, a largura de todos
- * os botões (Renomear · Tornar padrão · Funil de clientes · Arquivar ≈ 419px de
- * um cartão de ~556px). Como `shrink-0` proíbe encolher, era a coluna do nome
- * (`min-w-0 flex-1`) que encolhia — até 0. O nome caía POR BAIXO dos selos
- * "Padrão"/"Clientes" e do slug, e os botões passavam da borda direita do
- * cartão. Com janela chega (≥ ~1100px) o layout cabe e o defeito não aparece:
- * reproduza estreitando a área para ~900px.
- *
- * ─── O que este arquivo afirma, e por quê ───────────────────────────────────
- *
- * ⚠️ O jsdom NÃO calcula layout: ele não sabe o que "por baixo" significa, nem
- * se um botão passou da borda — não há geometria para medir aqui. O que este
- * teste pode (e deve) prender é a ESTRUTURA e as CLASSES que a correção
- * introduz, e é isso que ele faz. A prova de que o CSS resolve em ~900px está
- * na MEDIÇÃO no navegador, no PR — não nesta suíte. O que se afirma aqui é o
- * contrato mínimo que, se revertido, faz o defeito voltar:
- *
- *   1. a linha do funil pode QUEBRAR em `sm` (`sm:flex-wrap`) — sem isso os
- *      botões nunca descem, empurram a linha e a coluna do nome colapsa;
- *   2. a coluna do nome NÃO tem `min-w-*` nenhum: o piso dela é o próprio
- *      conteúdo (min-width automático = palavra mais longa + selos). `min-w-0`
- *      deixava o nome ir a 0 sob os selos; um piso fixo (`min-w-40`, 160px)
- *      deixava uma faixa de larguras em que os selos cruzavam o slug, porque
- *      «Padrão» + «Clientes» com os espaços já ocupam ~139px dos 160;
- *   3. o grupo de ações NÃO tem `shrink-0` (a causa) e mantém `flex-wrap` —
- *      pode encolher e quebrar por dentro;
- *   4. o nome, os selos e os QUATRO botões existem, e os botões estão DENTRO
- *      do cartão (o `<li>`) e do MESMO grupo, depois da coluna do nome.
- *
- * Cada metade destas asserções cai com a sabotagem correspondente (ver o PR):
- * devolver `shrink-0` derruba o item 3; tirar `sm:flex-wrap` derruba o 1;
- * voltar a coluna do nome para `min-w-0` (ou para `min-w-40`) derruba o 2.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -63,15 +23,6 @@ vi.mock("@/hooks/pipelines/usePipelines", () => ({
 }));
 vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportarLeads: () => null }));
 
-/**
- * DOIS funis, de propósito:
- * - `f-padrao` é o padrão E o funil de clientes → ganha os DOIS selos, e como é
- *   padrão NÃO oferece "Tornar padrão" (três botões);
- * - `f-simples` não é nem um nem outro → é ele que oferece os QUATRO botões de
- *   ação numa linha só (é o caso que mede a largura do grupo).
- * Um funil só não daria as duas coisas ao mesmo tempo — padrao e clientes
- * marcados TIRAM um botão.
- */
 const PADRAO: FunilDaLista = {
   id: "f-padrao",
   name: "Orders",
@@ -117,10 +68,6 @@ const classes = (el: Element) => el.className.split(/\s+/).filter(Boolean);
 /** O `<li>` — o CARTÃO do funil. */
 const cartao = (id: string) => screen.getByTestId(`funil-${id}`);
 
-/**
- * A LINHA do funil: `Link` do nome → coluna do nome → linha.
- * (`_client.tsx`: `<div linha><div nome><Link data-testid="abrir-…">`.)
- */
 const linha = (id: string) =>
   screen.getByTestId(`abrir-${id}`).parentElement!.parentElement!;
 
@@ -135,10 +82,6 @@ const BOTOES_DE_ACAO = ["renomear", "padrao", "clientes", "arquivar"] as const;
 describe("linha do funil — o nome não some e os botões não vazam (#3127)", () => {
   it("com ~900px (a classe está lá), a linha do funil PODE quebrar", () => {
     abrir();
-    // ⚠️ A classe, e não a medida: o jsdom não tem geometria. Em ~900px é esta
-    // permissão de quebrar que faz o grupo de ações descer em vez de empurrar a
-    // coluna do nome a 0. Não há breakpoint novo — a linha quebra em qualquer
-    // largura onde não couber, e em janela cheia segue ao lado, como antes.
     for (const id of [PADRAO.id, SIMPLES.id]) {
       expect(classes(linha(id))).toContain("sm:flex-wrap");
       // O empilhado do celular continua: `flex-col` na base, `sm:flex-row` acima.
@@ -150,9 +93,6 @@ describe("linha do funil — o nome não some e os botões não vazam (#3127)", 
     abrir();
     for (const id of [PADRAO.id, SIMPLES.id]) {
       const coluna = classes(colunaDoNome(id));
-      // Nenhuma largura mínima explícita: nem o `min-w-0` que CAUSAVA o
-      // colapso, nem um piso fixo como `min-w-40`, menor que nome + selos.
-      // Sem override, o min-width volta a ser automático (o conteúdo).
       expect(coluna.filter((c) => /(^|:)min-w-/.test(c)), `coluna do nome do ${id}`).toEqual([]);
       // A coluna ainda cresce para ocupar o que sobra.
       expect(coluna).toContain("flex-1");
@@ -161,9 +101,6 @@ describe("linha do funil — o nome não some e os botões não vazam (#3127)", 
 
   it("⭐ o grupo de ações NÃO tem `shrink-0` (a causa) e pode encolher/quebrar", () => {
     abrir();
-    // Esta é a asserção que a sabotagem derruba: devolver `shrink-0` ao grupo
-    // refaz o defeito. `shrink-0` exige a largura de todos os botões numa linha
-    // só e é a coluna do nome que encolhe — por isso ele não pode estar aqui.
     for (const id of [PADRAO.id, SIMPLES.id]) {
       const grupo = classes(grupoDeAcoes(id));
       expect(grupo, `grupo de ações do ${id}`).not.toContain("shrink-0");

@@ -1,23 +1,3 @@
-/**
- * AS EXTENSÕES VISTAS DE QUEM É DONO DO SERVIDOR.
- *
- * O catálogo de extensões é da INSTALAÇÃO — `extension_catalogs` não tem
- * `organization_id` —, mas a única tela que o mostrava vivia no menu da
- * EMPRESA. O dono do servidor precisava entrar numa organização qualquer para
- * ver de onde vêm as extensões do servidor dele. É a mesma divisão que o
- * DEC-009 achou no e-mail, e esta tela é o lado da instalação.
- *
- * O que esta bateria mede, e por que cada caso existe:
- *
- * 1. a porta EXISTE no menu do painel e leva à tela — tela sem porta é tela a
- *    que só se chega digitando a URL, que é o mesmo que não existir;
- * 2. a tela diz o ESTADO VERDADEIRO quando não há nada — instalação nova não
- *    tem catálogo, e a tela que nesse caso fica em branco parece quebrada;
- * 3. administrador de ORGANIZAÇÃO não entra — o conteúdo é da instalação, e
- *    num revendedor isso é o servidor inteiro;
- * 4. o caminho para a tela da empresa existe e CHEGA — quem precisa instalar
- *    tem de sair daqui sabendo para onde ir.
- */
 import { esperarARevelacaoNasCargas, expect, test } from "./helpers/test";
 
 import { lerCreds, loginComoAdmin, loginComoDono } from "./helpers/login-admin";
@@ -29,9 +9,6 @@ test.describe("Installation extensions", () => {
   });
 
   test.describe("como dono do servidor", () => {
-    // Um login por arquivo: o login do dono espera a próxima janela do TOTP
-    // (código não reusável) e custaria até 30 s POR CASO. Mesmo molde de
-    // `painel-de-configuracao-da-instalacao.spec.ts`, onde isso derrubou o CI.
     const sessao = `/tmp/e2e-sessao-dono-extensoes-${process.pid}.json`;
     test.use({ storageState: sessao });
 
@@ -62,10 +39,6 @@ test.describe("Installation extensions", () => {
     test("sem catálogo admitido, a tela DIZ isso — não fica em branco", async ({ page }) => {
       await page.goto("/admin/extensoes");
 
-      // O seed do e2e não admite catálogo: este é o estado de uma instalação
-      // nova, que é justamente quem mais precisa entender o que está vendo.
-      // ⚠️ Se um dia o seed passar a admitir catálogo, este caso não vira
-      // vermelho por defeito: ele troca de ramo, e o `or` abaixo diz qual.
       const semCatalogo = page.getByTestId("extensoes-sem-catalogo");
       const comCatalogo = page.locator('[data-testid^="catalogo-"]').first();
       await expect(

@@ -1,27 +1,3 @@
-/**
- * A retenção de mídia DECLARADA NA TELA passa a ser APLICADA — issue #1534.
- *
- * Três camadas, cada uma com a régua que lhe cabe:
- *
- *   1. O TEXTO do schema (migration 0557 × apêndice do baseline) — as regras
- *      que só existem no banco e que este repositório valida NA ESCRITA, porque
- *      o gate de escrita é o próprio artefato que o kit self-host aplica:
- *      interruptor (`media_retention_enforced`, ligado por padrão), piso de 30 dias, marcador
- *      `expired` + `media_expired_at`, `media_derived_text` zerado, suspensão
- *      por pedido LGPD em andamento, lote no `limit` e isolamento por
- *      organização (templates e avatares fora do alvo).
- *   2. O DRENO em lotes no cron `data-retention` (lotes de 1000, teto de 20
- *      por execução, números em `ResultadoDaRetencao`, audit em
- *      `retention.sweep_run`) — "sem apagar tudo numa tacada" é propriedade do
- *      LAÇO, e o laço é TypeScript.
- *   3. A ROTA `messages/[id]/media` — 410 para o que expirou e NENHUMA ida ao
- *      provedor depois do marcador.
- *
- * O que este arquivo NÃO mede: o que o Postgres DE FATO enfileira. Isso é
- * `tests/invariants/retencao-de-midia-opt-in-e-marcador.test.ts` (suíte
- * `test:db`, Postgres efêmero com o MESMO baseline) — o SQL daqui é a mesma
- * regra escrita duas vezes, e a prova executável dela mora lá.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -48,11 +24,6 @@ const BASELINE = join(RAIZ, "supabase", "baseline.sql");
 const migracao = readFileSync(MIGRACAO, "utf8");
 const baseline = readFileSync(BASELINE, "utf8");
 
-/**
- * O estado da rota sob teste mora no ESCOPO DO MÓDULO, não no do describe: as
- * fábricas de `vi.mock` são içadas para o topo do arquivo e só enxergam o que
- * está aqui — uma const do corpo do describe dá `ReferenceError` na fábrica.
- */
 const adapter = {
   fetchInboundMedia: vi.fn(async () => ({ buffer: new ArrayBuffer(8), mime: "image/jpeg" })),
 };
@@ -86,11 +57,6 @@ function corpoDeVencidas(sql: string): string {
 
 describe("a retenção de mídia existe no schema, das DUAS formas que o self-host aplica", () => {
   it("a limpeza continua LIGADA para quem já existe: default TRUE e nenhum UPDATE no interruptor", () => {
-    // Decisão do mantenedor (doc 92, opção A). O `add column ... default true`
-    // preenche TRUE em toda linha existente. Um UPDATE no interruptor dentro do
-    // apêndice seria reaplicado pelo `update.sh` a cada versão e desfaria a
-    // escolha de quem mexeu nele na tela — a prova executável disso é o
-    // invariante `retencao-de-midia-opt-in-e-marcador.test.ts`.
     for (const [rotulo, sql] of [
       ["migration", migracao],
       ["baseline", apendice],
@@ -255,12 +221,6 @@ describe("a rota messages/[id]/media não re-busca do provedor o que expirou", (
     }),
   }));
 
-  /**
-   * O import dinâmico mora AQUI, dentro do describe, e não no topo do arquivo:
-   * o `vi.mock` é içado para o topo, mas a fábrica só roda quando o MÓDULO é
-   * importado — e ela lê `adapter`/`cadeiaMensagem`, que o corpo do describe
-   * ainda não inicializou (TDZ na avaliação do arquivo).
-   */
   async function chamada(): Promise<Response> {
     const { GET } = await import("@/app/api/v1/messages/[id]/media/route");
     // Request de verdade: a rota lê `?formato=` da URL (F2).

@@ -1,52 +1,3 @@
-/**
- * O JEV NUNCA CALA, BLOQUEIA NEM RESPONDE O CLIENTE (R3 do plano da onda 2).
- *
- * O Jev é barato, rápido e erra de um jeito que ninguém ainda mediu em cada
- * tarefa nova. Por isso o que ele decide é sempre um SINAL: a nota do clima,
- * uma escolha, um aviso na Central. Quem cala a conversa (`bot_silenced_until`),
- * passa para humano (`force_human`), bloqueia o contato (`is_blocked`) ou manda
- * mensagem é o mecanismo de sempre, que lê o sinal — nunca o módulo do Jev.
- *
- * A cerca parte de `lib/ai/decisao/**`, onde mora todo módulo do Jev (a mesma
- * premissa de `pontos-de-ia-decisao-rapida.test.ts`), e reprova:
- *
- *  1. qualquer menção CÓDIGO às três colunas nos módulos do Jev — comentário
- *     não conta, lido pelo scanner do TypeScript, que descarta comentário (o
- *     comentário que explica a proibição contém a palavra proibida) — como
- *     identificador, como texto inteiro, ou DENTRO de um texto (o SQL cru);
- *  2. import de módulo que envia algo a alguém ou passa a conversa adiante —
- *     pelo alias `@/` OU por caminho relativo (`../../waha/send`), que o repo
- *     também usa entre módulos: o especificador é resolvido contra a pasta do
- *     arquivo antes de casar;
- *  3. escrita (insert/update/upsert/delete) nas tabelas da conversa, inclusive
- *     com a consulta guardada numa variável; escrita numa tabela que não é um
- *     texto fixo (não se sabe qual é) e toda chamada `.rpc()` (a cerca não vê
- *     o que a função escreve) também reprovam. E a escrita em SQL CRU — o
- *     `pool.query("update public.conversations …")` —, que é como os módulos
- *     da onda 2 escrevem: a cerca só via a cadeia do supabase-js, e um
- *     `update … set bot_silenced_until` por `pool.query` passava pelos três
- *     detectores (achado da revisão, medido). O SQL é lido nos textos do código
- *     — literal, template com e sem `${}` —, nunca nos comentários.
- *     ponytail: a consulta que chega por PARÂMETRO de função não é seguida — o
- *     próximo passo, se um módulo do Jev passar a receber um cliente de fora,
- *     é seguir a chamada até quem o criou.
- *
- * As regras 2 e 3 valem para TUDO o que o Jev executa, e não só para os
- * arquivos da pasta: o import é seguido dentro do repo, e cada módulo alcançado
- * passa pelas duas. Um Jev que chama `triggerHandoff` não menciona coluna
- * nenhuma nem importa o WAHA — quem cala a conversa e avisa o cliente é o
- * módulo importado (achado da revisão: só o import direto era visto, e
- * importar o handoff passava verde). A regra 1 fica nos módulos do Jev: fora
- * deles, LER `is_blocked` é legítimo, e escrevê-lo já é a regra 3.
- * `import type` não é seguido: some na compilação e não executa nada.
- * ponytail: `lib/channels` inteiro conta como quem envia, e há utilitário puro
- * lá dentro (`phone-variants`, alcançado por `lib/contacts/rotulo-do-contato`).
- * Se o Jev precisar de um deles, estreite o prefixo para os transportes
- * (`adapters`, `transporte`) em vez de abrir exceção por arquivo.
- *
- * Cada regra tem controle positivo: uma varredura quebrada devolve zero, e zero
- * se lê como "tudo certo".
- */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -61,11 +12,6 @@ const COLUNAS_NO_TEXTO = /\b(is_blocked|force_human|bot_silenced_until)\b/;
 /** Escrita em SQL cru numa tabela da conversa. */
 const ESCRITA_EM_SQL = /\b(update|insert\s+into|delete\s+from)\s+(public\.)?(messages|conversations|contacts)\b/i;
 
-/**
- * Módulos que mandam mensagem, e-mail ou notificação, ou que passam a conversa
- * a uma pessoa, em caminho a partir da raiz (ver `moduloNoRepo`). Prefixo: um
- * arquivo novo dentro deles já nasce proibido, e o índice da pasta também.
- */
 const QUEM_ENVIA = [
   /^lib\/waha(\/|$)/,
   /^lib\/channels(\/|$)/,
@@ -99,11 +45,6 @@ const REMETENTES_CONHECIDOS = [
   "lib/campanhas/rodada",
 ];
 
-/**
- * O módulo que `especificador` alcança, a partir da raiz do repo: `@/x` vira
- * `x`, e `./x`/`../x` é resolvido contra a pasta de `arquivo`. Pacote (`zod`)
- * volta como veio e não casa com nenhuma regra.
- */
 function moduloNoRepo(arquivo: string, especificador: string): string {
   if (especificador.startsWith("@/")) return especificador.slice(2);
   if (!especificador.startsWith(".")) return especificador;
@@ -134,11 +75,6 @@ function tokensDoCodigo(texto: string): string[] {
   return tokens;
 }
 
-/**
- * O texto de todo literal do CÓDIGO — aspas, crase sem `${}` e crase com `${}`
- * (as partes fixas entre as substituições). Pela árvore, e não pelo scanner:
- * o scanner lê o que vem depois do `}` de um template como código.
- */
 function textosDoCodigo(texto: string): string[] {
   const textos: string[] = [];
   const visitar = (no: ts.Node): void => {
@@ -192,12 +128,6 @@ function modulosImportados(texto: string): string[] {
 /** A tabela da cadeia não é um texto fixo: pode ser qualquer uma, a da conversa inclusive. */
 const TABELA_DESCONHECIDA = "<tabela que não é texto fixo>";
 
-/**
- * `x.from("messages")….update(…)` e afins: a tabela é a do `.from` mais perto
- * na cadeia — seguindo a variável que guarda a consulta (`const q =
- * admin.from(…)`), no mesmo arquivo. `.from(tabela)` com uma variável vale
- * como tabela desconhecida, e `.rpc(…)` reprova sempre.
- */
 function escritasNaConversa(texto: string): string[] {
   const achadas: string[] = [];
   const fonte = fonteDe(texto);
@@ -258,11 +188,6 @@ function arquivoDoModulo(modulo: string): string | null {
   return [`${modulo}.ts`, `${modulo}.tsx`, `${modulo}/index.ts`, `${modulo}/index.tsx`].find((c) => existsSync(c)) ?? null;
 }
 
-/**
- * Tudo o que `inicio` executa dentro do repo, cada módulo com a cadeia de
- * imports que leva até ele — a cadeia é o que diz a quem lê a falha POR ONDE
- * o Jev chegou ao remetente.
- */
 function alcancados(inicio: readonly Modulo[]): Array<Modulo & { cadeia: string[] }> {
   const fila = inicio.map((m) => ({ ...m, cadeia: [m.arquivo] }));
   const vistos = new Set(fila.map((m) => m.arquivo));
@@ -303,18 +228,6 @@ const modulosDoJev: Modulo[] = arquivosDeCodigo(["lib/ai/decisao"]).map((abs) =>
 }));
 const alcanceDoJev = alcancados(modulosDoJev);
 
-/**
- * A COLA DOS PEDIDOS DO CLIENTE no worker de clima. Ela roda a regra de hoje,
- * que mora no agent-engine, e por isso não pode morar em `lib/ai/decisao`: a
- * regra 2 reprovaria o import. Mas é código que o Jev executa, e o mais perto
- * de passar a conversa e de bloquear o contato — a regra que ela lê faz as
- * duas coisas no turno. Então a cerca a varre inteira, com a regra 2 estreitada
- * em vez de desligada: de quem envia, só os LEITORES abaixo, importados um a um
- * pelo nome (não são seguidos: o módulo deles também passa a conversa, e é
- * justamente o que não se chama). O resto dos imports é seguido como o do Jev,
- * e a regra 3 vale no arquivo e em tudo o que ele alcança. A regra 1 não: ler
- * `is_blocked` é o que a cola faz, e escrevê-lo já é a regra 3.
- */
 const COLA_DOS_PEDIDOS = "workers/ai-sentiment-worker.pedidos.ts";
 const LEITORES_DA_REGRA_DE_HOJE = new Set([
   // O corpo de uma mensagem como o turno o lê (a transcrição de um áudio): a
@@ -326,10 +239,6 @@ const LEITORES_DA_REGRA_DE_HOJE = new Set([
   "palavrasDePassagem",
 ]);
 
-/**
- * Os imports da cola que alcançam quem envia sem ser só leitores nomeados, e o
- * texto dela sem os imports permitidos — o que segue para `alcancados`.
- */
 function importsDaCola(arquivo: string, texto: string): { proibidos: string[]; semOsLeitores: string } {
   const fonte = fonteDe(texto);
   const proibidos: string[] = [];
@@ -426,14 +335,6 @@ describe("o Jev nunca cala, bloqueia nem responde o cliente", () => {
     expect(escritasEmSqlCru(manipulacao.texto)).toEqual([]);
   });
 
-  /**
-   * Os pedidos do cliente (pessoa, parar de receber) são os que mais TENTAM o
-   * Jev a agir: a regra de hoje, ao pegar os mesmos pedidos, passa a conversa e
-   * bloqueia o contato. O módulo dele escreve só nas tabelas do Jev e, em
-   * "Avisar a equipe", na Central, pela cadeia do supabase-js — e a regra de
-   * hoje, que mora no agent-engine, é chamada por quem o chama, nunca importada
-   * por ele.
-   */
   it("os pedidos do cliente escrevem só nas tabelas do Jev e na Central, e não importam a regra que passa a conversa (controle positivo)", () => {
     const pedidos = modulosDoJev.find((m) => m.arquivo === "lib/ai/decisao/pedidos.ts")!;
     expect(pedidos.texto).toMatch(/\.from\("jev_observacoes"\)\.insert\(/);
@@ -516,9 +417,6 @@ describe("o Jev nunca cala, bloqueia nem responde o cliente", () => {
       return textoDaCola.replace(antes, depois);
     };
     const leitores = "import { detectHumanHandoffRequest, isLeadInHandoff }";
-    // Passar a conversa pela mesma porta de onde vêm os leitores: o import deixa
-    // de ser só de leitores, e o módulo inteiro passa a ser seguido — com a
-    // escrita da passagem junto.
     const passar = violacoesDaCola(comImport(leitores, "import { detectHumanHandoffRequest, isLeadInHandoff, performHumanHandoff }"));
     expect(passar[0]).toBe(
       "import além dos leitores: @/lib/agent-engine/agent/human-handoff { detectHumanHandoffRequest, isLeadInHandoff, performHumanHandoff }",

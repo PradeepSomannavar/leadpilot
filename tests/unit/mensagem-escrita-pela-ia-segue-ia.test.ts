@@ -1,34 +1,3 @@
-/**
- * A MENSAGEM ESCRITA PELA IA SEGUE IA — mesmo quando uma regra a dispara (#652).
- *
- * ─── O que este teste protege ────────────────────────────────────────────────
- *
- * A decisão do mantenedor na #652 (16/09/2026) classifica `messages.sent_via`
- * por AUTORIA: `'automation'` é a mensagem que "não foi escrita nem por pessoa
- * nem pela IA" — template fixo de regra, texto fixo de follow-up, lembrete de
- * agenda. A ação `send_ai_message` ("Mensagem escrita pela IA",
- * `lib/automation/actions/send-ai-message.ts`) é disparada por uma regra, mas o
- * TEXTO é escrito por um agente publicado (`gerarAbordagemDeFormulario`). Pela
- * decisão, a linha é da IA.
- *
- * O risco é silencioso: a ação chama `sendMessageHandler` com
- * `actor: { type: "webhook_source" }` — o MESMO ator das ações de template —, e
- * um carimbo decidido só pelo tipo do ator reclassifica a mensagem da IA como
- * automação sem conflito de merge, sem erro de tipo e sem teste vermelho: o
- * balão passa a dizer "Automação" e a mensagem sai de `envios_por_ia`.
- *
- * ─── Por que merece catraca ──────────────────────────────────────────────────
- *
- * O teste executa a AÇÃO registrada (não a função de decisão) e lê a LINHA que o
- * handler real insere num fake do banco — é a coluna que a tela e a métrica
- * leem. O que é dublado são as guardas e o modelo, que não decidem o carimbo;
- * `sendMessageHandler` e `origemDaMensagem` rodam de verdade.
- *
- * Anti-vacuidade: o caso de controle executa `send_whatsapp_message` (template,
- * mesmo ator) pelo mesmo caminho e exige que a linha exista — sem ele, uma ação
- * que nunca chegasse ao INSERT deixaria o caso principal vermelho pelo motivo
- * errado, e um fake quebrado não seria distinguível do defeito.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -95,12 +64,6 @@ import "@/lib/automation/actions/send-whatsapp";
 type Row = Record<string, unknown>;
 
 /** Fake do banco no molde de `automacao-carimbo-de-origem.test.ts`: o INSERT guarda a linha. */
-/**
- * O banco falso é o COMPARTILHADO (`tests/helpers/duble-do-handler.ts`). Um dublê
- * local a mais faria `send-message-handler-nao-ganha-novo-duble` reprovar — e com
- * razão: cada cópia é um lugar onde o contrato do handler pode divergir do real
- * sem ninguém ver.
- */
 function duble() {
   return criarDubleDoHandler({
     conversation: {

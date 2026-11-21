@@ -1,27 +1,3 @@
-/**
- * A RECUSA DIZ POR QUÊ (#3371, fatia 3).
- *
- * ## O que aconteceu em produção
- *
- * Cliente Obralivre, `401 · Provided authentication token is expired` em 107
- * turnos seguidos, ~26 h sem a IA responder e cota sobrando. A renovação
- * automática tentou ~500 vezes e falhou em SILÊNCIO: `renovarComTravaDeBanco`
- * tinha `catch { return { ok: false, motivo: "falha" } }` — o mesmo `falha` para
- * refresh revogado, `invalid_grant`, DNS fora do ar e timeout —, e
- * `lerLoginCodexRenovandoSeProxima` tinha outro `catch` vazio. Nenhum dos dois
- * escrevia nada em `ai_provider_credentials.validation_error`, o campo que a
- * tela de Credenciais mostra a quem vai reconectar a conta.
- *
- * ## O que este arquivo guarda
- *
- *  1. O motivo da recusa chega ao RETORNO (`motivoDetalhe`) com nome próprio —
- *     não um `falha` genérico.
- *  2. O motivo é GRAVADO em `validation_error` da credencial.
- *  3. O caminho automático (sem usuário, sem retorno lido por ninguém) registra
- *     O MESMO motivo no log.
- *  4. Nem o log nem o campo carregam token: nada de `access_token`, de
- *     `refresh_token` nem de cabeçalho de autorização.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Precisa existir ANTES de qualquer import: `lib/env.ts` lê o processo no

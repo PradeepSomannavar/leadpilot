@@ -1,11 +1,3 @@
-/**
- * O ROTEIRO DA PROVA PAGA, SEM REDE: um `fetch` falso faz o papel da OpenRouter.
- *
- * A prova paga só vale se mandar a cada provedor de origem o corpo EXATO do
- * embrulho da fábrica, fixado naquela tag — e se a conclusão dela (aprovada ou
- * não) sair dos números certos. É isso que estes casos prendem, antes de alguém
- * gastar a chave real.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -35,10 +27,6 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-/**
- * A OpenRouter de mentira. `recusa` = tags que o `only` não aceita (404) ou que
- * recusam o campo de cache (400). Por sessão, a 1ª chamada grava e a 2ª lê.
- */
 function openRouterFalsa(recusa: { only404?: string[]; cache400?: string[]; semSaldo?: string[] } = {}) {
   const corpos: Corpo[] = [];
   const urls: string[] = [];
@@ -92,9 +80,6 @@ async function rodar(f: typeof fetch) {
 
 describe("o roteiro da prova paga do cache na OpenRouter", () => {
   it("roda só com a chave da OpenRouter: não alcança o env do app (Supabase) nem providers.ts", () => {
-    // providers.ts importa lib/env, que exige as variáveis do Supabase — quem
-    // roda a prova numa máquina limpa não as tem. Por isso o embrulho mora em
-    // cache-da-openrouter.ts, e a prova só chega a ele e ao prefixo estável.
     expect(importsDe("scripts/prova-cache-openrouter.ts").sort()).toEqual([
       "@/lib/agent-engine/edge/llm/cache-da-openrouter",
       "@/lib/agent-engine/edge/llm/stable-prefix",

@@ -1,37 +1,3 @@
-/**
- * POST /api/v1/message-templates/importar — o recorte aditivo do blueprint
- * (issue #1995).
- *
- * O que estes casos provam, e por que nesta forma:
- *
- * 1. Em organização vazia, aplica TODAS as linhas numa operação só, como
- *    compartilhadas (`owner_user_id null`), com mídia vazia e ordem renumerada
- *    pela posição do arquivo — a fração da origem não atravessa.
- * 2. Em organização que já tem resposta compartilhada, responde 409 e NÃO
- *    insere nada. A asserção é na ausência de `insert`, não só no status: uma
- *    rota que recusasse depois de gravar teria o mesmo corpo de erro.
- * 3. O segundo POST do MESMO arquivo cai no mesmo 409 — é a idempotência de
- *    graça do recorte, provada com estado de verdade entre as duas chamadas.
- * 4. DOIS POST SIMULTÂNEOS do mesmo arquivo não podem deixar duas cópias. A
- *    conferência e a gravação são UMA operação (RPC com trava por organização);
- *    o segundo ou espera e cai no 409, ou — se a trava faltar — passa pela
- *    conferência antes do primeiro gravar e duplica. O fake do RPC modela a
- *    transação: a fila por organização É a trava, e a contagem só acontece
- *    depois de a vez chegar.
- * 5. Resposta SÓ DE ÁUDIO não entra. `body` vazio é legal na criação (#2833,
- *    a linha de áudio ganha o arquivo por `POST /:id/midias`), mas o blueprint
- *    NÃO leva mídia: importar o item assim criaria uma resposta sem texto e sem
- *    arquivo. O item fica de fora e a perda é CONTADA (`sem_texto`), na resposta
- *    e no audit — nunca escondida. Arquivo só com itens de áudio é 422: não há
- *    o que aplicar.
- * 6. Cabeçalho errado (formato/versão/tipo) é recusado ANTES dos itens: o
- *    arquivo da versão 2 não pode receber "item inválido" como motivo.
- * 7. Corpo grande é barrado pelo tamanho antes do parser.
- * 8. O audit registra QUANTAS entraram, nunca o conteúdo.
- * 9. Cerca: a função atômica toma a trava POR ORGANIZAÇÃO e o apêndice do
- *    `baseline.sql` é espelho exato da migration — quem aplica só o baseline
- *    (kit self-host) recebe o mesmo SQL que quem aplica migrations.
- */
 import { existsSync, readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -68,17 +34,6 @@ type Linha = Record<string, unknown>;
 type Filtro = { coluna: string; valor: unknown };
 type ArgumentosDoRpc = { p_org: string; p_itens: Linha[] };
 
-/**
- * Banco fake com ESTADO, e com os DOIS caminhos:
- *
- *  · `from("message_templates")` — a tabela como o PostgREST a expõe. É o
- *    caminho do defeito: contagem numa requisição HTTP e insert em OUTRA, com a
- *    janela entre as duas. Fica aqui para o caso de concorrência medir a volta
- *    se alguém reintroduzir o par solto.
- *  · `rpc(nome, args)` — a função `fn_importar_blueprint_de_respostas_rapidas`:
- *    conferência e gravação na MESMA transação, serializadas por organização. A
- *    fila do fake é a `pg_advisory_xact_lock` da migration.
- */
 function banco(inicial: Linha[] = []) {
   const linhas: Linha[] = inicial.map((linha) => ({ ...linha }));
   const inserts: Linha[][] = [];
@@ -207,9 +162,6 @@ beforeEach(() => {
   });
   h.apoio.mockResolvedValue(null);
   h.audit.mockResolvedValue(undefined);
-  // Marca de TERCEIRO de propósito: se a rota voltar a escrever o nome do
-  // produto no código, esta asserção não casa — é o que impede a recusa de
-  // batizar a instalação do revendedor com a marca da casa.
   h.marca.mockResolvedValue({ nome: "Acme CRM" });
 });
 

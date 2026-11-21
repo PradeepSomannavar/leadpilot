@@ -1,26 +1,3 @@
-/**
- * O DIÁLOGO DA JORNADA: O BOTÃO COPIA NA TELA, E O RESUMO LÊ O QUE GRAVOU.
- *
- * ─── Por que um teste de tela, e não só a regra pura ───────────────────────
- *
- * `tests/unit/copiar-horarios-da-jornada.test.ts` guarda a regra. Este guarda
- * o FIO — dois call sites onde a regra podia estar certa e a tela continuar
- * errada, que é o defeito da issue #2312:
- *
- *   1. O botão "copiar estes horários para os outros dias úteis" existe, mas
- *      só mexe no estado local e ninguém o aciona? Aqui ele é CLICADO, e os
- *      dias-alvo têm de aparecer com as mesmas faixas na tela.
- *
- *   2. O resumo depois de salvar lendo o FORMULÁRIO em vez do RETORNO da
- *      gravação. É o mesmo defeito do bug original em outra roupa: a tela
- *      dizia uma semana, o banco guardava um dia. Por isso o caso abaixo
- *      devolve na gravação uma janela que NUNCA foi digitada (14:00–18:00) e
- *      uma digitada que NÃO foi gravada (20:00–22:00) — o resumo tem de
- *      mostrar a primeira e não a segunda.
- *
- *   3. "para a pessoa conferir ANTES DE SAIR": o diálogo não pode fechar sozinho
- *      no sucesso. Fechar e depois toast não deixa conferir nada.
- */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -209,9 +186,6 @@ describe("resumo do que foi publicado", () => {
 describe("a linha da janela no celular (ADR-0006, F4)", () => {
   it("os campos de hora podem encolher e perdem o respiro largo abaixo de md", () => {
     abrir([{ dow: 1, start: "08:00", end: "18:00" }], vi.fn(async (w: ScheduleWindow[]) => w));
-    // A 390px a linha tem dia (90px), dois campos, o traço e a lixeira de 44px:
-    // sem `min-w-0` o campo não encolhe e estoura o diálogo; com o `px-4` do
-    // `Input` sobram ~50px para «08:00» e o relógio do navegador.
     const linha = screen.getByTestId("janela");
     for (const rotulo of ["Start", "End"]) {
       expect(within(linha).getByLabelText(rotulo)).toHaveClass("min-w-0", "max-md:px-2");

@@ -1,24 +1,3 @@
-/**
- * A TELA E A ROTA DE ETIQUETAS PEDEM O MESMO PAPEL QUE O BANCO (PR #955).
- *
- * ─── Por que este arquivo existe ────────────────────────────────────────────
- *
- * O PR entregou a página e as duas metades da rota com atalho de platform admin
- * (`allowPlatformAdmin: true` / `user.is_platform_admin && !user.support`). Só
- * que quem grava é `fn_vocabulario_de_tags_operar`, cujo portão é
- * `fn_role_at_least(p_org, 'manager')` — e `fn_role_at_least` resolve SÓ por
- * `fn_user_role_in_org`, sem ramo de platform admin (`supabase/baseline.sql`).
- * Resultado: um platform admin que não é manager+ NESTA organização via a tela
- * e os três botões, e toda ação dele voltava 403 depois do clique — controle
- * decorativo. A triagem tirou o atalho (commit 1aaced861); este arquivo é a
- * catraca que faltava: sem ele, devolver o atalho a qualquer um dos três pontos
- * deixava a suíte verde.
- *
- * O `requireRole` é o DE VERDADE: só as bordas (sessão, papel efetivo, banco)
- * são dublês. Um dublê de `requireRole` mediria a chamada, não o portão.
- *
- *     npx vitest run tests/unit/tags-vocabulario-sem-atalho-de-platform-admin.test.ts
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -77,9 +56,6 @@ beforeEach(() => {
   estado.papelNoBanco = "viewer";
   estado.papelDaMembresia = "viewer";
   redirecionar.mockClear();
-  // #2353: a página de Tags agora também lê `organizations.settings` (a lista de
-  // contato interno) pelo client da SESSÃO. O dublê responde o suficiente para
-  // essa leitura — a catraca deste arquivo mede o PORTÃO, não a leitura.
   from.mockReset();
   from.mockImplementation(() => {
     const chain: Record<string, unknown> = {};

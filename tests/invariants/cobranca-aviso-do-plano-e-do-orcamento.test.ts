@@ -4,24 +4,6 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * O AVISO DO TETO DO PLANO E O DO ORÇAMENTO DA ORG CONVIVEM (migration 0583, seção G).
- *
- * Os dois abrem `budget_exceeded`: o do orçamento com `ref_kind = 'ai_budget'`
- * (ou nulo, nas linhas antigas), o do plano com `ref_kind = 'plano'`. A 0540
- * pôs um índice único em (organização, kind) — com ele, quem chegasse primeiro
- * calava o outro, e a Central explicava a parada da IA pela causa errada. Este
- * arquivo mede, contra Postgres:
- *
- *   1. os dois abertos juntos na mesma org;
- *   2. cada família continua com UM aberto por org (23505 no segundo), e o
- *      nulo antigo é da família do orçamento;
- *   3. o bloco da 0540 que o `update.sh` re-aplica não resolve o do plano;
- *   4. o bloco da 0583 troca o índice da forma antiga e, reaplicado, não mexe.
- *
- * Os blocos são LIDOS do `baseline.sql` pelo rótulo: é o texto que o kit aplica.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

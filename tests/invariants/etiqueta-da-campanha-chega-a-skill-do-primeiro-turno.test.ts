@@ -1,29 +1,3 @@
-/**
- * A ETIQUETA que a campanha da prospecção põe no contato chega à SKILL do primeiro turno
- * (spec 27, fatia 1 — PR #3468).
- *
- * ─── O que este arquivo mede, e por que o unitário não bastava ─────────────
- *
- * As duas metades já têm teste com dublê: `prospeccao-etiquetas-do-contato.test.ts` confere
- * os argumentos da junção, e `etiquetas-do-matcher.test.ts` confere o TEXTO da consulta e
- * devolve linhas fabricadas. A EMENDA fica de fora: um JOIN errado na consulta (por exemplo
- * `l.contact_id = cv.id`) passa nos dois. Aqui a emenda roda contra um Postgres de verdade,
- * com as mesmas peças do primeiro turno:
- *
- *     fn_contato_adicionar_etiquetas   (o que `marcarEtiquetasDaCampanha` chama)
- *       --> contacts.tags
- *       --> etiquetasParaOMatcher      (a consulta de `inbound-turn.ts`)
- *       --> matchSkills                (o casamento por `any_tags`)
- *
- * O sinal do turno é "Olá": é o caso da prospecção, em que o cliente responde só isso e a
- * única coisa que pode puxar a skill é a etiqueta.
- *
- * SABOTAGEM que este arquivo sabe pegar: troque o JOIN do contato em `etiquetas-do-matcher.ts`
- * (`c.id = cv.contact_id`) por outro, ou volte a leitura para só a conversa, e o primeiro caso
- * fica VERMELHO; some as etiquetas de `crm_leads` à consulta e o caso do negócio fica vermelho.
- *
- * Roda só no CI e em `pnpm test:db` (precisa de Postgres).
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

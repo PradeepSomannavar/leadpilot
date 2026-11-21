@@ -1,15 +1,3 @@
-/**
- * #3974 — "quando o cliente responder, mover o card para a etapa X" NA TELA.
- *
- * O gatilho de ETAPA ganha, ao lado de "cancelar ao responder", um seletor com
- * as etapas do MESMO funil da etapa que dispara. O que se mede aqui é o CONTRATO
- * da tela: o controle existe no gatilho certo, não invade os outros tipos, o
- * padrão é "não mover" (nada gravado) e o que sai no PATCH é exatamente o campo
- * que o motor lê (`move_to_stage_on_reply`).
- *
- * ⚠️ jsdom não tem layout: sobreposição, dobra e foco real não são medidos aqui
- * — isso é DoD de navegador de verdade.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

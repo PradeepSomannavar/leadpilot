@@ -10,15 +10,6 @@ vi.mock("@/lib/revisao-por-km/modulo", () => ({
 import { armarProximaRevisaoPeloFluxo } from "@/lib/revisao-por-km/pelo-fluxo";
 import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
 
-/**
- * A PORTA DA CAPTURA DO FLUXO (#4376): a resposta "quantos km?" chega pelo
- * roteiro, é gravada no card (`destino: 'negocio'`, #3363) — e a revisão é
- * armada na sequência, pelo `fn_lead_anotar_campos`.
- *
- * O dublê de `query` responde as duas consultas do caminho: a leitura única
- * (negócio + funil + fuso) e a escrita pela função do banco.
- */
-
 const CAMPOS_DO_FUNIL = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
   { key: "km_atual", label: "Km atual", type: "number" },
@@ -142,9 +133,6 @@ describe("armarProximaRevisaoPeloFluxo", () => {
       campoGravado: "km_atual",
     });
 
-    // Sem revisão anterior configurada a base é a retirada (km 0): 9.000 km é
-    // avanço legítimo. O caso decrescente de verdade está coberto em
-    // `decisao.test.ts`, com a última revisão no card.
     expect(resultado.status).toBe("armada");
     expect(chamadas.some((c) => c.sql.includes("fn_lead_anotar_campos"))).toBe(true);
   });

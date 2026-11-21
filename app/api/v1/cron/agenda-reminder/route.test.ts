@@ -1,23 +1,3 @@
-/**
- * O lembrete só é útil se acertar a HORA e não vazar entre organizações.
- *
- * As duas regras são testadas de formas diferentes de propósito:
- *
- * - `estaNaHora` e `montarLembrete` são puras, então o teste as exercita de
- *   verdade, inclusive nas bordas (cedo demais, tarde demais, exatamente na
- *   hora) — que é onde um lembrete deixa de ser lembrete.
- *
- * - O isolamento entre organizações é ESTRUTURAL: ele não vive numa função, vive
- *   no encadeamento da consulta. Montar um dublê de Supabase para provar isso
- *   testaria o dublê. O que prende é ler a fonte e cobrar o filtro — o mesmo
- *   estilo de `tests/unit/cron-audita-so-quando-ha-efeito.test.ts`, que varre o
- *   AST das rotas deste diretório.
- *
- * O medo é explícito no código que criou a coluna
- * (`app/api/v1/agenda/agendamentos/_handler.ts`): "no dia em que o worker de
- * lembrete nascer, esta linha vira a organização A mandando WhatsApp para o
- * cliente da B". Este é o dia, e esta é a cerca.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -204,9 +184,6 @@ describe("isolamento entre organizações (estrutural)", () => {
   const fonte = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("resolve o contato DENTRO da organização do compromisso", () => {
-    // O trecho tem de conter a busca em `contacts` filtrada por organization_id.
-    // Sem isso, um contact_id de outra organização viraria WhatsApp enviado ao
-    // cliente dela — o defeito que o handler de agendamentos antecipa.
     const buscaDeContato = fonte.slice(fonte.indexOf('.from("contacts")'));
     expect(fonte).toContain('.from("contacts")');
     expect(buscaDeContato.slice(0, 400)).toContain('.eq("organization_id", org)');
@@ -280,12 +257,6 @@ describe("degrausPendentes — o lembrete que tem mais de um degrau", () => {
 
 describe("o cron NÃO pode filtrar por reminder_sent_at", () => {
   it("o filtro antigo não voltou — com ele o segundo degrau nunca sairia", () => {
-    // Guarda estrutural: este filtro passou a ser errado quando o lembrete ganhou
-    // degraus, e o erro não daria sinal nenhum — o compromisso simplesmente não
-    // receberia o segundo aviso, em silêncio.
-    //
-    // Os comentários saem antes: o texto que EXPLICA o filtro é o mais parecido
-    // com o filtro, e é ele que faria a asserção passar com o código removido.
     const fonte = readFileSync(join(__dirname, "route.ts"), "utf8").replace(/--[^\n]*|\/\/[^\n]*/g, "");
     expect(fonte).not.toMatch(/\.is\(\s*["']reminder_sent_at["']/);
     expect(fonte).toMatch(/reminder_sent_offsets_minutes/);
@@ -302,10 +273,6 @@ describe("a rota lê a régua da remarcação (#2230)", () => {
   const fonte = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("seleciona starts_at_marked_at — sem a coluna na consulta não há por onde saber que a data mudou", () => {
-    // Estrutural, como as de cima: o que a rota PEDE ao banco é propriedade do
-    // texto, e um dublê de Supabase provaria o dublê. Sem a coluna no SELECT,
-    // `linha.starts_at_marked_at` seria `undefined` e a régua voltaria a ser
-    // `created_at` sem erro nenhum — o defeito nasceria calado.
     const consulta = fonte.slice(fonte.indexOf(".select("), fonte.indexOf('.eq("status"'));
     expect(consulta).toContain("starts_at_marked_at");
   });
@@ -323,9 +290,6 @@ describe("a rota repassa o instante do último carimbo (#2243)", () => {
   const fonte = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("seleciona reminder_sent_at — a lista diz QUAIS degraus saíram, mas não QUANDO", () => {
-    // Estrutural, como as acima: sem a coluna na consulta `linha.reminder_sent_at`
-    // seria `undefined`, a limpeza ficaria fora do caminho em toda instalação e
-    // o rearma nasceria calado — o defeito da #2243 voltaria sem erro nenhum.
     const consulta = fonte.slice(fonte.indexOf(".select("), fonte.indexOf('.eq("status"'));
     expect(consulta).toContain("reminder_sent_at");
   });
@@ -333,9 +297,6 @@ describe("a rota repassa o instante do último carimbo (#2243)", () => {
   it("repassa enviadoEm e deixa a limpeza morar na regra, não na rota", () => {
     expect(fonte).toContain("enviadoEm: linha.reminder_sent_at");
     expect(fonte).toContain("input.enviadoEm");
-    // E o filtro de recebimento continua sendo a LISTA — `reminder_sent_at`
-    // não volta a ser critério de quem recebe (a 0254 proíbe, prende o teste
-    // "o cron NÃO pode filtrar por reminder_sent_at").
     expect(fonte).not.toMatch(/\.is\(\s*["']reminder_sent_at["']/);
   });
 });
@@ -398,9 +359,6 @@ describe("escolherCanalDoLembrete — fora da janela de 24 h não vira \"enviado
   const livre = { status: "WORKING", archived_at: null, id: "canal-livre", provider: DEFAULT_CHANNEL_PROVIDER, lastInboundAt: null };
 
   it("(a) canal de hetero-restrição fora da janela: NÃO escolhe — o degrau fica pendente", () => {
-    // O lembrete de "3 horas antes" de quem reservou dias antes: o cliente não
-    // escreveu há mais de 24 h, então a Meta recusaria a entrega (131047) e o
-    // carimbo de "enviado" seria mentira. O motivo é o registrável.
     const escolha = decidirRemetenteDoLembrete([social], null, agora);
     expect(escolha.canal).toBeNull();
     expect(escolha.motivo).toBe("canal_fora_da_janela_24h");
@@ -437,9 +395,6 @@ describe("escolherCanalDoLembrete — fora da janela de 24 h não vira \"enviado
   });
 
   it("provider que a matriz não conhece não é barrado por uma regra que não existe", () => {
-    // A gate só barre o `freeformOutsideWindow: false` MEDIDO: travar linha de
-    // voz ou provider mais novo que esta imagem puniria um canal que talvez
-    // envie — comportamento atual preservado.
     expect(canalAceitaTextoLivreAgora(CHANNEL_PROVIDER_WACALLS, null, agora)).toBe(true);
   });
 });
@@ -448,9 +403,6 @@ describe("a rota escolhe o canal ANTES do carimbo e registra o pulo (#2595)", ()
   const fonte = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("a escolha vem ANTES de reminder_sent_at — fora da janela o degrau não é consumido", () => {
-    // Estrutural, no molde das outras deste arquivo: mover o pular para DEPOIS
-    // do carimbo devolveria o defeito da issue — o degrau consumido sem ter
-    // saído, e a próxima rodada sem o que tentar.
     const escolha = fonte.indexOf("const escolha = await resolverRemetenteDoLembrete");
     const carimbo = fonte.indexOf("reminder_sent_at: new Date()");
     expect(escolha).toBeGreaterThan(-1);
@@ -473,10 +425,6 @@ describe("a rota escolhe o canal ANTES do carimbo e registra o pulo (#2595)", ()
   });
 
   it("lê conversations.last_inbound_at DENTRO da organização — a janela é conta, não palpite", () => {
-    // Sem o carimbo do cliente a régua (`estadoDaJanela`) fecharia qualquer
-    // canal de hetero-restrição e o lembrete nunca sairia — o defeito
-    // simétrico ao da issue. O recorte por org é a mesma cerca das outras
-    // buscas desta rota.
     const remetente = readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8");
     const busca = remetente.slice(remetente.indexOf('.select("channel_session_id, last_inbound_at")'));
     expect(busca.slice(0, 700)).toContain("last_inbound_at");
@@ -485,9 +433,6 @@ describe("a rota escolhe o canal ANTES do carimbo e registra o pulo (#2595)", ()
   });
 
   it("escolhe pela capability, sem nomear provider nenhum (invariante 1 da doutrina)", () => {
-    // A pergunta é "o que o canal permite" e quem responde é
-    // `lib/channels/janela.ts`; aqui não há string de provider — o lint de
-    // canais (`scripts/lint-channels.ts`) cobraria.
     expect(readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8")).toContain("canalAceitaTextoLivreAgora");
     for (const provider of PROVIDERS_DE_MENSAGEM) expect(fonte).not.toContain(`"${provider}"`);
   });

@@ -1,19 +1,3 @@
-/**
- * GET /api/v1/pipelines/exportar — o blueprint de FUNIS com as etapas (#1995).
- *
- * O que estes casos provam, e por que nesta forma:
- *
- * 1. O recorte é funil VIVO (`is_archived = false`) da organização ativa, na
- *    ordem do quadro — a asserção é nos FILTROS da consulta, não só no corpo:
- *    exportar arquivado recriaria no destino um quadro que a origem escondeu.
- * 2. O arquivo é o MESMO envelope (`formato`/`versao`), com `tipo: "funis"` e
- *    `funis-AAAA-MM-DD.json` — e o corpo que sai é lido de volta pelo leitor do
- *    import (round-trip de verdade, não só formato).
- * 3. As etapas vão DENTRO do funil, na ordem lida do banco.
- * 4. Organização sem funil responde 409 e não gera arquivo vazio; acima do
- *    teto também recusa, dizendo o limite.
- * 5. O audit registra quantidade — nunca nome de funil nem de etapa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

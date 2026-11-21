@@ -1,25 +1,3 @@
-/**
- * O `supabase start` DO E2E TENTA DE NOVO QUANDO O REGISTRO RECUSA O PULL — E SÓ AÍ.
- *
- * Medido em 23/09/2026, run 35908153939: com ~10 PRs disparando CI juntos, as
- * cinco partes do e2e morreram no passo "Subir Supabase local" com
- * `toomanyrequests: … allowed: 44000/minute` do ghcr.io. O CLI tenta 3 vezes
- * por imagem com 4s e 8s de espera — dentro do mesmo minuto do limite — e o
- * PR ficava vermelho sem culpa.
- *
- * Este teste RODA o script do passo (extraído do e2e.yml, sem cópia) com um
- * `supabase` e um `sleep` falsos no PATH, e mede o comportamento:
- *   - pull recusado duas vezes e depois aceito → verde, com `stop` entre elas
- *     e alternando nativo → public.ecr.aws → ghcr.io (a espera sozinha não bastou:
- *     o ghcr.io recusou por 4,5 min seguidos no run 35910532729);
- *   - nativo disponível → usa o fallback do CLI já na PRIMEIRA tentativa,
- *     mesmo com o GHCR herdado do setup-cli, sem esperas nem pulls forçados;
- *   - falha que não é de registro → vermelho NA HORA, sem esperar;
- *   - registro recusando sempre → vermelho depois da 4ª tentativa, com `::error::`.
- *
- * O caso 2 é o que vigia o `pipefail`: sem ele, `supabase start | tee` tem o
- * status do `tee` e o passo sai verde com o Supabase fora do ar.
- */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -1,15 +1,3 @@
-/**
- * Servidor MCP do agente em `oauth_por_contato` (#3857): os tokens de contato
- * pertencem à configuração que os emitiu. Editar o servidor trocando a ORIGEM
- * (endereço, modo ou `client_id`) revoga e apaga esses acessos com a
- * configuração ANTIGA, antes de gravar a nova — o próximo turno não pode
- * mandar o token ao host novo. Trocar só o nome não mexe em nada.
- *
- * E o servidor novo registra no DCR o endereço de retorno DELE (por servidor),
- * com o id que a tela reservou — e com o nome visível da organização
- * (`display_name`) no `client_name`: a tabela não tem `name`, e ler `name`
- * mandava "Marca —" com o nome vazio à tela de consentimento do terceiro.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bancoEmMemoria, type BancoEmMemoria } from "@/lib/mcp/servidor-externo/do-agente/banco-em-memoria.test-helper";

@@ -1,33 +1,4 @@
 import { DEFAULT_CHANNEL_PROVIDER, CHANNEL_PROVIDER_WACALLS } from "@/lib/channels/capabilities";
-/**
- * LIGAR O LEMBRETE — a superfície que faltava, e as três coisas que ela promete.
- *
- * O cron `agenda-reminder` (`99c33257`) lê `calendar_event_types.reminder_enabled`
- * e `reminder_minutes_before` desde que nasceu. Nenhum dos dois estava no
- * `criarSchema`, no `alterarSchema` nem na projeção do GET desta rota — então a
- * varredura devolvia zero linhas em TODA instalação e ninguém tinha como mudar
- * isso, nem pela tela nem pela API. É o anti-pattern que esta casa nomeia:
- * capacidade que existe e não tem como ser usada.
- *
- * ─── O que cada bloco prende, e por que assim ────────────────────────────────
- *
- * O veredito NUNCA é "o campo aparece no schema" — símbolo presente não é
- * comportamento. O que se mede é o EFEITO em três eixos:
- *
- *  1. **Persiste.** A linha do banco termina com o valor pedido. Um handler que
- *     valida o campo e depois o descarta passa em qualquer teste de símbolo.
- *  2. **Recusa o que não lembra.** A faixa é mais estreita que o CHECK do banco
- *     de propósito (0 min nunca dispara, 30 dias não é lembrete) — e recusar
- *     tem de vir SEM escrita nenhuma.
- *  3. **Não atravessa organização.** O admin client bypassa a RLS; o único
- *     filtro é o `.eq("organization_id", …)` da rota. Um teste que só olhasse o
- *     status 404 passaria com a escrita já emitida — por isso o que se afirma é
- *     sobre a LINHA da outra organização, que tem de continuar intacta.
- *
- * O dublê APLICA os filtros de verdade (não devolve linha fixa): sem isso,
- * apagar o `.eq("organization_id", …)` da rota deixaria o caso de isolamento
- * verde, medindo o dublê em vez do handler.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -102,9 +73,6 @@ function makeAdmin(
         linhas.push(nova);
         return { data: { id: nova.id, slug: nova.slug }, error: null };
       }
-      // O update APLICA os filtros — é o que faz o caso de isolamento medir a
-      // rota. E a escrita é registrada de qualquer jeito: uma tentativa que não
-      // casou linha nenhuma é informação, não silêncio.
       escritas.push({ op: "update", campos, filtros });
       const alvo = linhas.filter((l) =>
         Object.entries(filtros).every(([k, v]) => (l as Record<string, unknown>)[k] === v),
@@ -219,16 +187,6 @@ describe("POST /api/v1/agenda/tipos — o lembrete no nascimento do tipo", () =>
     expect(linhas[0]?.reminder_minutes_before).toBe(60);
   });
 
-  /**
-   * O DEFAULT DA 0194 CONTINUA VALENDO — e é isto que impede a entrega inteira
-   * de virar uma regressão: nenhuma instalação passa a mandar mensagem por ter
-   * atualizado.
-   *
-   * O que se prende é a AUSÊNCIA do campo no INSERT, não `reminder_enabled ===
-   * false` na linha: um `.default(false)` no Zod produziria a mesma linha e
-   * sobrescreveria a coluna do banco em toda criação, tirando do dono da
-   * instalação a única decisão que a 0194 deixou reservada para ele.
-   */
   it("sem o campo, o INSERT não o menciona — quem decide segue sendo o default do banco", async () => {
     authOk();
     const linhas: Linha[] = [];
@@ -266,10 +224,6 @@ describe("PATCH /api/v1/agenda/tipos — ligar e desligar depois", () => {
   });
 
   it("desligar NÃO apaga a antecedência guardada", async () => {
-    // A tela desabilita o campo de minutos quando o aviso está desligado, e
-    // campo desabilitado não entra no FormData — então o PATCH chega só com
-    // `reminder_enabled: false`. Se o handler zerasse os minutos por conta
-    // própria, religar amanhã perderia a escolha de hoje.
     authOk();
     const linhas = [
       linha({ id: TIPO_DA_ORG, organization_id: ORG, reminder_enabled: true, reminder_minutes_before: 90 }),
@@ -359,11 +313,6 @@ describe("PATCH /api/v1/agenda/tipos — ligar e desligar depois", () => {
 });
 
 describe("a faixa aceita — mais estreita que o CHECK do banco, de propósito", () => {
-  /**
-   * `0` e `43200` são as bordas do CHECK (`between 0 and 43200`) e as duas
-   * produzem lembrete que não lembra: o de 0 min é descartado por `estaNaHora`
-   * em toda rodada, e o de 30 dias é um convite, não um lembrete.
-   */
   it.each([
     ["0 minutos — nunca dispara", 0],
     ["14 minutos — abaixo de três ciclos do cron", 14],
@@ -414,12 +363,6 @@ describe("a faixa aceita — mais estreita que o CHECK do banco, de propósito",
 });
 
 describe("isolamento entre organizações", () => {
-  /**
-   * ⭐ O tipo EXISTE — só que na outra organização. O veredito não é o status:
-   * é a linha da organização B, que tem de terminar exatamente como começou.
-   * O admin client bypassa a RLS, então o `.eq("organization_id", …)` da rota é
-   * a única coisa entre a organização A e o cadastro da B.
-   */
   it("a organização A não liga o lembrete de um tipo da B", async () => {
     authOk();
     const daOutra = linha({ id: TIPO_DA_OUTRA, organization_id: OUTRA_ORG });
@@ -511,12 +454,6 @@ describe("GET /api/v1/agenda/tipos", () => {
 });
 
 
-/**
- * O BLOCO DO NEGÓCIO no evento do Google (#4006, doc 272 = B): desligado de
- * fábrica, e a tela do tipo é a porta para ligar. O que se prende no POST é a
- * AUSÊNCIA do campo no INSERT — quem decide o padrão é o default da coluna
- * (false, migration 9209), não um `.default()` do Zod.
- */
 describe("levar os dados do negócio ao Google — a chave do tipo", () => {
   it("sem o campo, o INSERT não o menciona", async () => {
     authOk();
@@ -580,11 +517,6 @@ describe("canal do lembrete na API de tipos", () => {
   });
 });
 
-/**
- * O MODELO DO LEMBRETE FORA DA JANELA (migration 9092). A tela oferece só o que
- * serve; a rota recusa o resto ANTES de escrever — um modelo que o cron nunca
- * mandaria, gravado, seria a configuração que existe e não faz nada.
- */
 describe("modelo do lembrete fora da janela na API de tipos", () => {
   const CANAL = "77777777-7777-4777-8777-777777777777";
   const OUTRO_CANAL = "88888888-8888-4888-8888-888888888888";

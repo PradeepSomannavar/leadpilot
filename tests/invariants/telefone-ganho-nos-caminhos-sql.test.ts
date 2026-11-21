@@ -3,34 +3,6 @@ import pg from "pg";
 
 import { GOV_MANAGER, GOV_ORG, seedGov } from "./gov-helpers";
 
-/**
- * #3315 — o caminho em SQL que preenche telefone de ficha vazia
- * (`fn_upsert_wa_contact`) passa a emitir `contact.phone_added`, e só na
- * TRANSIÇÃO; a junção de fichas (`fn_mesclar_contatos`) NÃO emite.
- *
- * Os caminhos em TypeScript estão cobertos pelos dublês em
- * `lib/channels/zernio/` e `tests/unit/contacts/`. Os do banco, dublê nenhum
- * alcança: este arquivo é o único lugar onde a emissão real — a linha em
- * `event_log` — pode ser medida.
- *
- * O que ele prende, caminho por caminho:
- *
- *   1. `fn_upsert_wa_contact` preenche a ficha vazia → UM `contact.phone_added`,
- *      com o contato e a org certos e o número canônico no payload.
- *   2. A SEGUNDA chamada com o mesmo número não emite — a ficha já não estava
- *      vazia (é o lado "não emitir" que um contador de emissões não pegaria).
- *   3. A PROMOÇÃO de grafia (12 → 13 dígitos do MESMO número) não é ganho de
- *      telefone: o contato já era alcançável naquele número, e a issue nomeia o
- *      evento como "ganhar um telefone", não "mudar a escrita dele".
- *   4. Contato NOVO não emite: ninguém ganhou nada — nasceu com o número.
- *   5. `fn_mesclar_contatos` com o vencedor VAZIO herda o número do perdedor e
- *      NÃO emite: as duas fichas já existiam e o número já estava no CRM, então
- *      emitir repetiria a automação para a mesma pessoa e o mesmo número. A
- *      junção roda sob a SESSÃO do usuário (rota `/api/v1/contacts/merge`), e o
- *      `emit_event` recusa `contact.phone_added` vindo de `authenticated`
- *      (0670) — por isso o caso chama a função como gerente autenticado: sem
- *      sessão, um `emit_event` reintroduzido ali passaria despercebido.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -44,11 +16,6 @@ const pool = new pg.Pool({
 
 const ORG = "e3315000-0000-4000-8000-000000000001";
 
-/**
- * Números SINTÉTICOS do teste. NUNCA copiados de log: a saída das ferramentas
- * do repo REDIGE telefone, e o literal copiado chega em asteriscos — que o CHECK
- * de E.164 reprova.
- */
 const NUMERO_DA_FICHA_VAZIA = "+5541991234567";
 /** Mesmo número, escrito SEM o nono dígito: é o formato que a RPC promove. */
 const GRAFIA_CURTA = "+554198765432";

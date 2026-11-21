@@ -7,19 +7,6 @@ import {
 } from "@/lib/agent-engine/edge/crm/moldura-de-midia";
 import { montarBriefingDaPassagem } from "@/lib/escalacao/briefing-da-passagem";
 
-/**
- * A MOLDURA DA MÍDIA NÃO CHEGA A QUEM LÊ.
- *
- * O turno entrega ao modelo a transcrição de um áudio embrulhada numa instrução
- * ("NUNCA responda que não consegue ver/ouvir mídia…"). As mesmas falas
- * pendentes viram "Últimas palavras do cliente" no cartão da passagem — e o
- * atendente lia a instrução do sistema entre aspas, como se o cliente a tivesse
- * dito. Relatado numa instalação real: a última mensagem era um áudio, e o cartão
- * mostrava "[Mídia do cliente: ele enviou um áudio e o sistema já processou…]".
- *
- * Os casos de ida e volta usam o `frameMediaBody` de verdade: se alguém mudar a
- * moldura sem mudar o desembrulho, eles ficam vermelhos.
- */
 const INSTRUCAO = "NUNCA responda";
 
 describe("falaDoClienteSemMoldura", () => {

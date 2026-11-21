@@ -1,11 +1,3 @@
-/**
- * `podeGastarComIa` — a pergunta do teto para tarefa lateral (o clima).
- *
- * A decisão em si é `decidirOrcamento`, provada em
- * `tests/unit/orcamento-decisao.test.ts`. Aqui se mede a LIGAÇÃO: que o estado
- * certo chega à decisão, que o atalho do modo `off` não gasta leitura, e que
- * toda falha de leitura erra para o lado que SEGUE.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));

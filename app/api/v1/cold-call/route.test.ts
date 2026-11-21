@@ -7,17 +7,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { GET } from "./route";
 
-/**
- * GET /api/v1/cold-call — a fila (#3933).
- *
- * Três coisas que a tela não mostra como erro, e por isso moram aqui:
- * - o módulo desligado (o padrão) responde 404, mas só DEPOIS de autorizar;
- * - a fila grande: o `.in()` com os ids viaja na URL, e o Kong recusa a partir de ~187 ids
- *   (`app/api/v1/conversations/_handler.ts`). A rota dividia em UMA consulta e descartava o
- *   `error`, então acima de ~200 leads a fila vinha sem nome nem telefone, sem aviso;
- * - quem pediu para não ser incomodado chega marcado, para a tela não oferecer a ligação.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));

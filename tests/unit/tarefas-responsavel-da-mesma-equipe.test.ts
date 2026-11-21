@@ -1,21 +1,3 @@
-/**
- * O RESPONSÁVEL DE UMA TAREFA É DA MESMA EQUIPE — e quem garante é a ROTA.
- *
- * `lib/tarefas/responsavel.test.ts` prova a régua (`conferirResponsavel`). Este
- * arquivo prova que `POST /api/v1/tasks` e `PATCH /api/v1/tasks/[id]` a CHAMAM,
- * com a organização da SESSÃO, antes de tocar `crm_tasks`. Sem ele, apagar o
- * bloco de conferência das duas rotas deixava a suíte inteira verde (medido na
- * triagem do PR #2760: 5 arquivos, 49 casos, zero vermelho) — e
- * `crm_tasks.assigned_to` só tem chave estrangeira para `auth.users`: o banco
- * aceita um usuário de QUALQUER organização da instalação.
- *
- * ═══ A RÉGUA MUDOU DE TRANSPORTE (#3715) ═══
- *
- * Ela não pergunta mais ao PostgREST: a rota passa a porta de `lib/db` e a
- * consulta é SQL. Por isso o dublê da equipe é um `Db` que anota SQL e
- * PARÂMETROS — a organização continua sendo o primeiro parâmetro vinculado, e
- * é isso que o teste prende.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

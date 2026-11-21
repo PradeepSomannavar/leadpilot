@@ -1,47 +1,3 @@
-/**
- * O RÓTULO DE ANONIMIZADO DEIXA DE DERIVAR DO ID, E O `external_id` DO TITULAR SAI DAS
- * MENSAGENS QUE FICAM — issue #2342.
- *
- * ─── O que a triagem mediu ─────────────────────────────────────────────────────────────────
- *
- * O passo 1 da cascata gravava o rótulo assim:
- *
- *   v_anon_label := 'Cliente Anonimizado #' || substring(p_contact_id::text from 1 for 8);
- *
- * Os oito primeiros caracteres do UUID do contato. O contato continua com o MESMO id depois da
- * anonimização, então qualquer pessoa com o banco fazia `select id, name from contacts` e via a
- * parelinha: o rótulo ERA o id, encurtado. Não é anonimização, é pseudonimização — e dado
- * pseudonimizado continua sendo dado pessoal (RGPD considerando 26; LGPD art. 12 e art. 13 §4).
- *
- * O passo 3 redigia corpo, mídia e metadata de `messages`, mas deixava `external_id` de pé — e
- * a coluna guarda o TELEFONE do titular. A linha que SOBRA da anonimização era, portanto, a
- * última PII viva do pedido de exclusão: sem nome, sem fala, sem mídia… e com o número de quem
- * pediu para ser esquecido.
- *
- * ─── Por que o sufixo é aleatório e não hash-com-sal ────────────────────────────────────────
- *
- * Hash com sal parece o remédio e não é: quem tem o banco tem também o sal, e aí basta
- * recalcular o hash de cada `contacts.id` para reencontrar a linha. O sufixo tem de NÃO SER
- * FUNÇÃO do id — 32 bits de aleatoriedade, gerados uma vez. Nada no banco permite ir do rótulo
- * de volta ao titular.
- *
- * ─── O que este arquivo mede no banco (não no texto) ────────────────────────────────────────
- *
- *   1. o rótulo guardado NÃO é o id encurtado, e mantém o formato antigo (`…#[0-9a-f]{8}`),
- *      que é o prefixo que `lib/escalacao/texto-do-aviso.ts` usa para não cortar o rótulo;
- *   2. o MESMO rótulo aparece no contato e no caso da IA — a igualdade é o que faz o rótulo
- *      servir de ponteiro, e ela só sobrevive se o gatilho de seções reusar o valor gravado
- *      no passo 1 em vez de gerar outro. `messages` fica fora: o passo 3 redige o corpo para
- *      texto fixo (item 3), e a mensagem que sobra não leva rótulo nenhum;
- *   3. `messages.external_id` fica NULO, e a linha RESTA — `status` e `conversation_id`
- *      intactos, corpo virando texto fixo. Zerar a coluna não pode custar a linha.
- *   4. o contato de OUTRA organização com o MESMO telefone não é alcançado — o braço que casa
- *      por telefone é por organização, e zerar `external_id` não mudou isso;
- *   5. rodar de novo é no-op E o rótulo não muda (o valor reusado é o do contato).
- *
- * A semente é idempotente e usa o namespace `06570000-`, que não é de nenhum outro arquivo —
- * eles rodam em paralelo no mesmo banco.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
@@ -165,24 +121,15 @@ describe("o rótulo de anonimizado é opaco e o external_id sai das mensagens (#
   });
 
   it("o rótulo tem o formato antigo, e NENHUM pedaço do id", () => {
-    // O formato é contrato de tela: `lib/escalacao/texto-do-aviso.ts` reconhece o prefixo
-    // para não cortar o rótulo no primeiro token, e o regex de 8 hex casava com o sufixo
-    // novo também. MUDAR O FORMATO seria mudar a tela; mudar a ORIGEM é o conserto.
     expect(rotulo()).toMatch(/^Cliente Anonimizado #[0-9a-f]{8}$/);
     expect(rotulo(), "o rótulo ainda é o id do contato encurtado").not.toBe(ROTULO_QUE_DERIVA_DO_ID);
   });
 
   it("o mesmo rótulo está no contato e no caso da IA — o ponteiro continua fechado", () => {
-    // `messages` fica FORA da comparação de propósito: o passo 3 redige o corpo para texto
-    // fixo (`[mensagem anonimizada]` é o item seguinte), e as tabelas que reusam o rótulo
-    // são as que escrevem DEPOIS do passo 1 — aqui o caso da IA é a segunda face do ponteiro.
     expect(campo(`select title from public.agent_cases where id = '${CASO_ALVO}'`)).toBe(rotulo());
   });
 
   it("`messages.external_id` saiu, e a linha RESTA com status e conversação intactos", () => {
-    // Zerar a coluna não pode custar a linha: o pedido de exclusão manda o que SOBRA ficar
-    // como registro de operação. `status` e `conversation_id` são os dois campos que
-    // qualquer tela de conversa usa para reagrupar as mensagens que sobraram.
     expect(campo(`select external_id from public.messages where id = '${MENSAGEM_ALVO}'`)).toBe(
       "<null>",
     );
@@ -201,9 +148,6 @@ describe("o rótulo de anonimizado é opaco e o external_id sai das mensagens (#
   });
 
   it("o contato de OUTRA organização com o MESMO telefone não foi alcançado", () => {
-    // O braço que casa por telefone é por organização (0119, passo 1): zerar
-    // `external_id` não mudou o alcance. Uma cross-org aqui seria vazamento no
-    // outro sentido — anonimizar quem não pediu nada.
     expect(campo(`select name from public.contacts where id = '${CONTATO_DE_FORA}'`)).toBe(NOME);
     expect(campo(`select external_id from public.messages where id = '${MENSAGEM_DE_FORA}'`)).toBe(
       TEL,
@@ -236,9 +180,6 @@ describe("o rótulo de anonimizado é opaco e o external_id sai das mensagens (#
   });
 
   it("dois contatos anonimizados não dividem rótulo", () => {
-    // A aleatoriedade é por anonimização, não por contato fixo: se o sufixo fosse uma
-    // constante (ou um hash de algo compartilhado), dois titulares diferentes sairiam com
-    // o MESMO rótulo e a tela voltaria a ser um campo que não distingue ninguém.
     sql(`
       insert into public.contacts (id, organization_id, name, display_name)
         values ('06570000-2222-4000-8000-000000000009', '${ORG}', 'Outro Titular', 'Outro Titular')

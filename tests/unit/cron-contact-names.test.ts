@@ -2,15 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O cron que copia o nome salvo na agenda do celular para a ficha.
- *
- * O webhook só traz o apelido do perfil. Contato salvo no aparelho chega na
- * inbox como telefone. Duas regras, as mesmas do irmão que descobre o número:
- * anonimizado nunca é tocado, e a tentativa é carimbada mesmo sem nome — senão
- * a fila não gira.
- */
-
 const ops: { tabela: string; op: string; payload?: unknown; filtros: [string, unknown][] }[] = [];
 let contatos: Record<string, unknown>[] = [];
 let sessao: Record<string, unknown> | null = null;

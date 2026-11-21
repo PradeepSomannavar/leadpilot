@@ -1,18 +1,3 @@
-/**
- * O ESCRITOR do "ao responder, mover o card" — medido no adaptador de produção.
- *
- * `moverCardAoResponder` da reatividade escolhe QUAL negócio anda. A escolha é a
- * regra declarada do #3974: o negócio ABERTO do contato que está NA ETAPA DE
- * ORIGEM do gatilho (o card que o fluxo armou), o mais recente quando há mais de
- * um. Um contato com dois negócios — em funis diferentes, ou um deles já
- * fechado — não pode fazer o card errado andar.
- *
- * Roda sem Postgres: o cliente falso aplica DE VERDADE os filtros `eq` e a ordem
- * que o adaptador pede, então um filtro esquecido (organização, etapa, status)
- * muda a linha devolvida em vez de passar despercebido. O `moveLeadHandler` é
- * falso porque o que se mede aqui é a ESCOLHA, não a escrita — a escrita é dele,
- * já coberta pelos testes do board, do lote e da automação.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { moveLeadHandler } = vi.hoisted(() => ({ moveLeadHandler: vi.fn(async (..._a: unknown[]) => ({})) }));

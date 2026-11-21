@@ -4,39 +4,6 @@ import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * A BUSCA DO INBOX CASCA SEM ACENTO NO BANCO DE VERDADE (issue #3918, fatia 1).
- *
- * ─── Por que este arquivo existe, se já há um teste de unidade ───────────────
- * O teste de unidade (`tests/unit/busca-do-inbox-ignora-acento.test.ts`) prova a
- * FORMA do filtro que o handler monta — que ele mira `contacts.busca_sem_acento`
- * e manda o termo limpo. Ele não prova que o banco CASA, porque um dublê de
- * Supabase não tem `unaccent`, nem coluna gerada, nem índice. A conclusão da
- * issue ("digitar Andreia acha Andréia") é uma afirmação sobre o Postgres, e é
- * aqui que ela se mede.
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- * A busca mandava `display_name.ilike.*Andreia*`. `ILIKE` dobra a CAIXA, não o
- * ACENTO: `lower('Á') = 'á'`, que não é `'a'`. Zero resultados para um contato
- * que existe — e é o caso comum no Brasil, onde a mesma pessoa é escrita com e
- * sem acento e quem digita é o atendente, com pressa.
- *
- * ─── As quatro afirmações que este arquivo faz, e por que cada uma ──────────
- * 1. A coluna existe, é GERADA, e é gerada das TRÊS colunas de nome. Sem isto,
- *    uma coluna que só olhasse `display_name` passaria nos pares abaixo e
- *    perderia `name` e o nome da agenda (#2439).
- * 2. Cada par do relato casa nos DOIS sentidos (com acento ↔ sem acento).
- * 3. A regra do TypeScript e a do banco são a MESMA — matriz de nomes,
- *    comparando `lower(public.f_unaccent(x))` com `termoSemAcento(x)`. É a
- *    classe de defeito que já custou caro neste repo: duas cópias da mesma regra
- *    passam cada uma no próprio teste e divergem no meio.
- * 4. O `%` digitado continua LITERAL, e a coluna gerada não guarda nome de
- *    contato anonimizado (LGPD).
- */
-
-// Ids próprios (prefixo da issue): o `dddddddd-3333-…` já é contato de outros
-// invariantes, em OUTRA organização, e o `on conflict (id)` abaixo herdaria a
-// organização de quem rodasse antes.
 const ORG = "39180000-0000-4000-8000-000000000001";
 
 /** Um contato por par do relato, mais o de `%` e o que será anonimizado. */
@@ -87,11 +54,6 @@ const CONTATOS: Array<{
 
 const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
 
-/**
- * O padrão como o handler o monta: termo normalizado (sem acento, minúsculo) e
- * curinga escapado com `\`. `%` e `_` são metacaractere do LIKE, e um `%` que o
- * usuário digita não pode virar "case tudo".
- */
 function padraoDoHandler(termo: string): string {
   return `%${termoSemAcento(termo).replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
 }
@@ -184,9 +146,6 @@ describe("busca do inbox sem acento — o banco", () => {
   });
 
   it("⭐ a regra do TypeScript e a do banco são a MESMA (matriz de nomes)", () => {
-    // Duas cópias da mesma normalização — uma em SQL (coluna gerada), outra em
-    // TS (termo) — passam cada uma no próprio teste e divergem no meio. Aqui as
-    // duas são comparadas item a item, que é o único jeito de saber.
     const nomes = [
       "Andréia",
       "Letícia",
@@ -216,11 +175,6 @@ describe("busca do inbox sem acento — o banco", () => {
 
     const divergentes: string[] = [];
     for (const nome of nomes) {
-      // ─── Por que HEX, e não a string ────────────────────────────────────────
-      // O `sql()` do harness faz `.trim()` na saída inteira, e o psql corta o
-      // que parece espaço de moldura: comparar `'  espaços  '` por texto mediu o
-      // INSTRUMENTO, não a normalização (divergência de 1 caso, que não existia
-      // no banco). Em hex, espaço e string vazia são bytes como qualquer outro.
       const noBanco = lastLine(
         sql(`select encode(convert_to(lower(public.f_unaccent(${lit(nome)})), 'UTF8'), 'hex');`),
       );
@@ -238,9 +192,6 @@ describe("busca do inbox sem acento — o banco", () => {
   });
 
   it("⛔ o `%` digitado continua LITERAL — não abre a busca", () => {
-    // Sem escape, `like '%%%'` casa a organização inteira — e "a lista toda" se
-    // parece com "a busca funcionou". O controle positivo é o contato cujo nome
-    // TEM um `%`: ele é o único que pode aparecer.
     expect(achar("%"), "o `%` virou curinga: a busca passou a casar tudo").toEqual([
       CONTATOS[6]!.id,
     ]);
@@ -251,9 +202,6 @@ describe("busca do inbox sem acento — o banco", () => {
   });
 
   it("a coluna gerada não guarda o nome de contato anonimizado (LGPD)", () => {
-    // Gatilho que esquecesse a linha deixaria o nome antigo encontrável — o
-    // vazamento que a busca já evita com `is_anonymized = false`. Coluna gerada
-    // recalcula junto com o campo que a alimenta, e é por isso que ela é gerada.
     const alvo = CONTATOS[7]!.id;
     sql(`
       update public.contacts
@@ -274,9 +222,6 @@ describe("busca do inbox sem acento — o banco", () => {
   });
 
   it("o índice de trigrama serve a consulta (e o limite dele está declarado)", () => {
-    // `enable_seqscan = off` dentro de transação é a mesma técnica de
-    // `tests/invariants/indices-do-caminho-quente`: existir não basta, o plano
-    // precisa alcançar o índice.
     const plano = sql(`
       begin;
       set local enable_seqscan = off;
@@ -287,11 +232,6 @@ describe("busca do inbox sem acento — o banco", () => {
       "idx_contacts_busca_sem_acento_trgm",
     );
 
-    // ⚠️ LIMITE MEDIDO, e é por isso que ele está escrito num teste: padrão com
-    // menos de 3 caracteres não rende trigrama nenhum, e o índice só varre a si
-    // mesmo. O piso da rota é 2 (`PISO_DA_BUSCA`), então termo de 2 letras
-    // continua sendo varredura, como antes desta mudança — não é regressão, é o
-    // mesmo custo de hoje com o resultado certo.
     const planoCurto = sql(`
       begin;
       set local enable_seqscan = off;

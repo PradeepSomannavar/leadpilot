@@ -2,12 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-/**
- * O motivo escrito por quem descarta também pode identificar o titular.
- * Executa a cascata instalada, pelos vínculos direto e crm_lead_links, com
- * controles na mesma organização e noutra. A transação desfaz toda a semente.
- * Não modifica os invariantes herdados do PR #3471.
- */
 describe("propostas de campos: anonimização do motivo de recusa", () => {
   it.each(["pedido", "ficha"] as const)("%s: redige pelos dois vínculos, preserva decisão e poupa vizinhos", (via) => {
     const saida = sql(`

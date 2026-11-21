@@ -1,23 +1,3 @@
-/**
- * A CONFIG DE ATENDIMENTO tem porta, e a porta não desliga a restrição sozinha
- * (issue #144).
- *
- * ## O que estava quebrado
- *
- * `settings.visibility_mode` — o que faz um atendente ver só os leads dele — era
- * LIDO em `app/app/layout.tsx` e escrito por NINGUÉM. A RLS existia
- * (`fn_can_view_lead`), o schema existia, a doutrina existia, e o único jeito de
- * ligar era `UPDATE` à mão no Postgres. Num produto self-host, feature sem
- * caminho no produto é feature que não existe.
- *
- * ## O que se guarda aqui
- *
- * A regra do PATCH, que é onde mora o risco de a restrição cair por acidente:
- * um cliente antigo, que só conhece o roteamento, manda um corpo SEM
- * `visibility_mode`. Se o handler tratasse ausência como "volte ao default", a
- * org perderia a restrição sem ninguém pedir — e ninguém notaria, porque o
- * sintoma é dado a MAIS na tela, não erro.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -29,11 +9,6 @@ import {
 import { PRAZO_MAX_MINUTOS_DEVOLUCAO, PRAZO_MIN_MINUTOS } from "@/lib/escalacao/devolucao-automatica";
 import { DEFAULT_VISIBILITY_MODE, type VisibilityMode } from "@/lib/auth/types";
 
-/**
- * A regra de merge do handler, extraída para poder ser exercitada sem HTTP.
- * Espelha `app/api/v1/settings/routing/route.ts` — e o caso de vacuidade abaixo
- * cobra que ela não vire uma cópia que passou a discordar do original.
- */
 function proximoSettings(
   atual: Record<string, unknown>,
   corpo: unknown,
@@ -45,10 +20,6 @@ function proximoSettings(
 
 describe("config de atendimento — routing + visibilidade na mesma porta", () => {
   it("os quatro modos de visibilidade do schema são os mesmos do tipo de auth", () => {
-    // As duas listas moram em arquivos diferentes por motivo real (uma valida
-    // input externo, a outra tipa a sessão). Divergir significaria a tela
-    // oferecer um modo que a RLS não entende — e a RLS cai no `else`, que é
-    // "não vê nada".
     const doTipo: VisibilityMode[] = ["all", "own_and_unassigned", "own", "own_and_sector"];
     expect([...VISIBILITY_MODES]).toEqual(doTipo);
     expect(VISIBILITY_MODES).toContain(DEFAULT_VISIBILITY_MODE);
@@ -92,10 +63,6 @@ describe("config de atendimento — routing + visibilidade na mesma porta", () =
     // O contrato v1 já estava publicado. Se o corpo de antes deixasse de valer,
     // a mudança seria quebra de API disfarçada de feature nova.
     const antigo = { mode: "round_robin", max_retries: 3, backoff_seconds: 30 };
-    // O corpo antigo não conhece o prazo de devolução, "a conversa fica com
-    // quem atendeu", o prazo do silêncio manual nem a devolução AO RODÍZIO
-    // (#2985): no PATCH eles ficam OMITIDOS (e a mescla preserva o que vale), no
-    // schema do jsonb eles têm o padrão (null, false, null e null).
     const {
       handoff_return_after_minutes: _padrao,
       conversation_stays_with_attendant: _fica,
@@ -161,18 +128,6 @@ describe("config de atendimento — routing + visibilidade na mesma porta", () =
     }
   });
 
-  /**
-   * O TETO DE 24 HORAS DO PRAZO DE DEVOLUÇÃO CAIU (#3313, item 3).
-   *
-   * Este arquivo prendia `1441 → recusa`, e a recusa era o defeito: quem
-   * administra uma agência de viagens não conseguia salvar os 5.000 minutos de
-   * uma cotação com fornecedor (mais de três dias). O teto agora é de 30 dias
-   * (`PRAZO_MAX_MINUTOS_DEVOLUCAO`), e o valor do meio continua recusado.
-   *
-   * ─── SABOTAGEM ────────────────────────────────────────────────────────────
-   *   - voltar `.max(PRAZO_MAX_MINUTOS)`: o caso do 5.000 acusa (a tela salvaria
-   *     menos do que a operação pediu, e o cron descartaria o que passasse).
-   */
   it("handoff_return_after_minutes aceita 5.000 minutos (dias) — e o teto de 30 dias continua valendo", () => {
     const base = { mode: "manual", max_retries: 5, backoff_seconds: 60 } as const;
     expect(

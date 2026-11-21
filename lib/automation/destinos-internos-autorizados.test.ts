@@ -10,20 +10,6 @@ import {
   motivoDaRecusaDeDestino,
 } from "./destinos-internos-autorizados";
 
-/**
- * A régua de destino da instalação, depois da decisão 22-d (#1004).
- *
- * A primeira versão desta válvula (PR #1055) morava só no `.env`, dispensava
- * TODAS as guardas de uma vez e decidia por NOME. O escopo corrigido de 17/09
- * mudou as três coisas, e é isso que estes casos prendem:
- *
- *   - a lista mora no BANCO, e o `.env` é o piso de quem nunca usou a tela;
- *   - ela dispensa SÓ a recusa por endereço interno — esquema e `https` em
- *     produção continuam recusando um endereço listado;
- *   - ela vale SÓ para destino configurado pela INSTALAÇÃO;
- *   - quem decide é o endereço RESOLVIDO, nunca o nome.
- */
-
 /** O `.env` — aqui, o PISO, não a fonte. */
 const pisoDoEnv = vi.hoisted(() => ({ valor: "" }));
 vi.mock("@/lib/env", () => ({
@@ -70,9 +56,6 @@ const lookupMock = vi.mocked(lookup);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // O memo mora em `globalThis` e tem TTL de 30s: sem isto, o primeiro caso
-  // que lê a lista decide a lista de todos os outros, e a suíte fica verde por
-  // motivo nenhum.
   esquecerDestinosInternos();
   pisoDoEnv.valor = "";
   banco.lista = null;
@@ -248,10 +231,6 @@ describe("controles: a lista não é coringa e não engole o que já funcionava"
   });
 });
 
-/**
- * Apaga só o memo de TTL, preservando o "último valor conhecido" — que é o
- * estado real de um processo vivo cujo banco acabou de cair.
- */
 function esquecerMemoMantendoOConhecido(): void {
   (globalThis as { __memoDosDestinosInternos?: unknown }).__memoDosDestinosInternos = undefined;
 }

@@ -1,16 +1,3 @@
-/**
- * #4495 — as primeiras 30 campanhas esperando o próprio ritmo escondiam as
- * seguintes.
- *
- * A rodada lia `order(started_at asc).limit(30)` e só DEPOIS decidia
- * `ocupaONumero`. Trinta campanhas paradas no teto diário delas não ocupam
- * número nenhum, mas consumiam a janela inteira: a 31ª não era lida em tique
- * nenhum, e o operador não conseguia avaliar (nem despachar) o resto da fila.
- *
- * O conserto pagina por `(started_at, id)` e para em três lugares: no teto de
- * números atendidos (o anti-ban de sempre), na página vazia (fim provado) e no
- * orçamento de páginas por rodada — que é o custo máximo por tique.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/logger", () => ({ logger: { info: () => undefined, warn: () => undefined, error: () => undefined } }));
@@ -35,11 +22,6 @@ type Linha = Record<string, unknown>;
 const AGORA = new Date("2026-10-20T14:00:00.000Z"); // 11h em São Paulo
 const HOJE_CEDO = "2026-10-20T12:37:00.000Z"; // 9h37 em São Paulo
 
-/**
- * PostgREST em memória com o que a varredura usa: `eq`, `in`, `gte`, `or`
- * (com `and(...)` aninhado, que é como o cursor composto viaja), `order`,
- * `limit`, `range`, `update` e conta por `count`.
- */
 function fakeAdmin(tabelas: Record<string, Linha[]>) {
   const consultas = { campaigns: 0 };
 
@@ -210,11 +192,6 @@ const contato = (id: string, bloqueado = false): Linha => ({
   consent: null,
 });
 
-/**
- * A instalação do relato: 30 campanhas antigas, todas no MESMO número e todas
- * com o teto diário de 1 já gasto (1 enviado hoje + 1 pendente), e a 31ª com um
- * contato bloqueado — que só é descoberto se a campanha for LIDA.
- */
 function cenarioDaIssue() {
   const esperando = Array.from({ length: 30 }, (_, i) =>
     campanha(`espera${String(i).padStart(2, "0")}`, new Date(Date.parse(HOJE_CEDO) + i * 1000).toISOString(), 1),
@@ -311,26 +288,11 @@ describe("varredura da rodada além da primeira janela (#4495)", () => {
   });
 });
 
-/**
- * A SEGUNDA METADE do #4495: o orçamento de páginas é o custo de UM tique, não o
- * fim da fila.
- *
- * A varredura que parava no orçamento recomeçava na campanha mais antiga no
- * tique seguinte — então, com mais campanhas paradas no ritmo do que 300, a 301ª
- * não era lida em tique nenhum: o defeito original, dez vezes mais longe. O
- * cursor `(started_at, id)` atravessa o tique: quem para no orçamento continua
- * dali, e a volta fecha quando a lista acaba (o cursor volta ao começo).
- */
 describe("a varredura continua de onde parou, no tique seguinte (#4495)", () => {
   /** 300 lidas por tique + 5: a 301ª só existe se o cursor atravessar o tique. */
   const TOTAL = CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA + 5;
   const INDICE_DA_301 = CAMPANHAS_POR_PAGINA * PAGINAS_POR_RODADA;
 
-  /**
-   * 305 campanhas, cada uma no próprio número, teto diário de 1 já gasto e um
-   * pendente: nenhuma ocupa número no primeiro tique. A 301ª tem contato
-   * BLOQUEADO — é o que prova que ela foi lida, e não só contada.
-   */
   function cenarioLongo() {
     const campanhas = Array.from({ length: TOTAL }, (_, i) =>
       campanha(

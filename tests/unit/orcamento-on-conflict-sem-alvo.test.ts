@@ -1,18 +1,3 @@
-/**
- * O `on conflict` DO ORÇAMENTO NÃO VOLTA A DEPENDER DO ÍNDICE EXISTIR.
- *
- * A forma com alvo (`on conflict (organization_id, kind) where ...`) só resolve
- * com o índice único parcial da 0540 de pé: num clone cuja atualização aplicou
- * o código antes do banco, a consulta do orçamento falharia com 42P10 e a
- * chamada seguiria SEM TETO (o `catch` de leitura é fail-open de propósito,
- * para erro de banco não derrubar o cliente). A forma sem alvo não infere nada,
- * e para estas linhas (kind de orçamento) o único conflito possível é o do
- * índice da 0540.
- *
- * O caso `(j0)` de `tests/invariants/orcamento-nasce-desarmado.test.ts` mede o
- * COMPORTAMENTO do statement sem o índice; aqui se prende a FORMA dos dois
- * inserts — o do `budget_exceeded` não é executado por nenhum outro teste.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

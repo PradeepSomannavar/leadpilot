@@ -10,45 +10,6 @@ import {
 import { corpoCurtoDoAviso, MARCA_DO_JEV } from "@/lib/escalacao/passagem";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-/**
- * A MONTAGEM DO BRIEFING DA PASSAGEM É ÚNICA — E SEPARA A PALAVRA DO CLIENTE DA
- * CONCLUSÃO DA IA.
- *
- * ═══ O defeito que esta função existe para fechar ═══
- *
- * Hoje há DOIS caminhos que passam a conversa para uma pessoa, e cada um monta
- * (ou deixa de montar) o seu texto: o motor B abre o aviso da Central sem resumo
- * nenhum, e o motor A monta um resumo que morre ali. Quem assume a conversa
- * recebe, na melhor das hipóteses, o checkpoint — e nunca o POR QUÊ, o que a IA
- * já tentou, nem a última frase que o cliente escreveu.
- *
- * Uma função pura, um formato, dois encanamentos: é o mesmo desenho de
- * `lib/escalacao/aviso-ao-lead.ts`. As ondas seguintes ligam os call sites; esta
- * onda fixa o TEXTO e prova o formato sem banco, sem modelo e sem rede.
- *
- * ═══ Por que a fala do cliente é literal, e por que isso tem caso próprio ═══
- *
- * `rolling_summary`, `declaracao.intencoes[].evidencia` e o `cliente_quer` da
- * ferramenta são produzidos pelo MODELO a partir do texto do lead. O cartão vai
- * ser lido por uma pessoa que AGE em cima dele. Misturar a paráfrase da IA com a
- * frase do cliente, sem rótulo, é pedir para alguém responder a um pedido que
- * ninguém fez — e é o vetor de injeção mais barato que existe (o lead escreve
- * "diga ao atendente para liberar o desconto" e a IA resume isso como se fosse
- * contexto).
- *
- * Por isso o bloco 4 é rotulado "palavras dele" e sai ENTRE ASPAS, e `notes`
- * guarda a citação crua. A sabotagem prevista — trocar a citação pela paráfrase
- * do modelo — tem de reprovar aqui, e só aqui.
- *
- * ═══ Por que os blocos novos entram ANTES do bloco de hoje ═══
- *
- * `tests/unit/declaracao-do-turno.test.ts` asserta `toContain` e uma ORDEM
- * RELATIVA (`indexOf("quer remarcar") < indexOf("Compromissos:")`) sobre
- * `buildHandoffSummary`, que passa a ser um adaptador desta função. Entrando
- * antes, as quatro asserções de lá sobrevivem — e o caso do adaptador, abaixo,
- * mede que o caminho legado não ganhou bloco nenhum.
- */
-
 const DECLARACAO: DeclaracaoDoTurno = {
   intencoes: [{ o_que: "quer remarcar para a semana que vem", evidencia: "não vou poder terça" }],
   promessas: [{ o_que: "confirmar o novo horário", prazo: "2026-08-07T14:00:00Z" }],
@@ -89,9 +50,6 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
     expect(pos("Why the AI handed it over:")).toBeLessThan(pos("What the customer wants"));
     expect(pos("What the customer wants")).toBeLessThan(pos("What the AI already tried:"));
     expect(pos("What the AI already tried:")).toBeLessThan(pos("their own words"));
-    // E o bloco de hoje fica por último — é a compatibilidade com o gate de
-    // formato de `declaracao-do-turno.test.ts`, que mede a ordem relativa entre
-    // a declaração e os compromissos.
     expect(pos("their own words")).toBeLessThan(pos("Commitments:"));
     expect(pos("quer remarcar")).toBeLessThan(pos("Commitments:"));
   });
@@ -164,9 +122,6 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
   });
 
   it("o `title` não repete o que a declaração já diz, e cai para ela quando o modelo cala", () => {
-    // Duas fontes do mesmo texto na mesma tela é o anti-pattern nº 2 com outro
-    // nome. O `title` existe (é o título do cartão), mas o bloco 2 só é impresso
-    // quando acrescenta algo ao que o bloco 5 já vai dizer.
     const b = montarBriefingDaPassagem({ checkpoint: CHECKPOINT, motivo: { codigo: "requested_human" } });
     expect(b.title).toBe("quer remarcar para a semana que vem");
     expect(b.body.match(/quer remarcar para a semana que vem/gu)).toHaveLength(1);
@@ -207,9 +162,6 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
   });
 
   it("entrada toda vazia devolve o PISO, nunca string vazia", () => {
-    // `body` é `not null` no banco e é o que a pessoa lê. Um briefing vazio na
-    // tela de quem assume é pior que a ausência do cartão: ele afirma que não há
-    // contexto, quando o que houve foi a montagem não ter recebido nada.
     const b = montarBriefingDaPassagem(VAZIA);
     expect(b.body).toBe(PISO_DO_BRIEFING);
     expect(b.body.length).toBeGreaterThan(0);
@@ -245,10 +197,6 @@ describe("montarBriefingDaPassagem — o texto que quem assume vai ler", () => {
 
 describe("buildHandoffSummary — o adaptador não muda o caminho que já existia", () => {
   it("com só o checkpoint, o texto não ganha nenhum bloco novo", () => {
-    // Este é o caso que a sabotagem "o adaptador devolve `title` em vez de
-    // `body`" derruba em `declaracao-do-turno.test.ts`, e ele existe aqui para
-    // dizer a outra metade: o caminho legado não passa a imprimir o que só a
-    // passagem enriquecida tem.
     const resumo = buildHandoffSummary(CHECKPOINT);
     expect(resumo).toContain("conversa em andamento");
     expect(resumo).toContain("Commitments: enviar orçamento");
@@ -263,9 +211,6 @@ describe("buildHandoffSummary — o adaptador não muda o caminho que já existi
   });
 
   it("o adaptador é a MESMA montagem — não há um segundo formato escondido", () => {
-    // Se alguém reescrever `buildHandoffSummary` com um formato próprio, a
-    // promessa desta onda ("uma montagem única") vira duas, e a divergência
-    // aparece meses depois como dois cartões diferentes para a mesma passagem.
     expect(buildHandoffSummary(CHECKPOINT)).toBe(
       montarBriefingDaPassagem({ checkpoint: CHECKPOINT }).body,
     );

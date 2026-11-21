@@ -3,15 +3,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * A cura da migration 0391 redige o que contatos anonimizados PELA TELA tinham
- * antes do gatilho existir — e é reaplicada a cada `update.sh`, porque o kit
- * reaplica o baseline inteiro. Um contato anonimizado que volta a escrever
- * (religado pelo LID) tem conversa NOVA: a reaplicação não pode redigi-la nem
- * mandar a mídia dela para o apagamento, que não tem volta. A régua é
- * `anonymized_at`. Achado da revisão adversarial do #1501.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;

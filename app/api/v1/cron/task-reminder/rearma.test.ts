@@ -1,19 +1,3 @@
-/**
- * O LEMBRETE DE TAREFA REARMA NA OCASIÃO (#3639).
- *
- * A trava da #2529 é o próprio item da Central: "esta tarefa já pediu gente".
- * Só que uma tarefa pede gente MAIS DE UMA VEZ — quando outro responsável
- * assume e quando o prazo é adiado. Com a identidade no par `kind + ref_id`, o
- * aviso antigo cobria a situação nova: quem assumia nunca era avisado, e adiar
- * para amanhã não rearmava a antecedência de amanhã.
- *
- * Aqui a decisão é exercitada de verdade (`lembretesDaRodada` é puro, sem
- * banco), com a leitura da trava vindo da MESMA função que a rota usa
- * (`chavesJaAvisadas`). O que não é função — o `select` que traz prazo e
- * responsável, o índice único que fecha a corrida, o espelho no baseline — é
- * preso lendo a fonte, no estilo de `route.test.ts`: um dublê de Supabase
- * provaria o dublê.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -57,10 +41,6 @@ function tarefa(override: Partial<TarefaLida> = {}): TarefaLida {
 const EQUIPE = new Set(["org-1:A", "org-1:B"]);
 const SEM_PREF = new Map();
 
-/**
- * O item que a rodada ANTERIOR gravou — construído pela função de produção
- * (`avisoDaCentral`), para a leitura ser exercitada contra o formato real.
- */
 function avisoGravado(t: TarefaLida, categoria: "task_due" | "task_overdue" = "task_due"): AvisoGravado {
   const linha = avisoDaCentral({ tarefa: t, categoria });
   return {
@@ -79,9 +59,6 @@ describe("#3639 — trocar o responsável rearma o lembrete para quem assumiu", 
   const avisoDeA = chavesJaAvisadas([avisoGravado(tarefa({ assigned_to: "A" }))]);
 
   it("o responsável NOVO recebe no prazo, e o ANTERIOR não é avisado de novo", () => {
-    // Os dois lados do critério: B entra na rodada (a ocasião dele é nova) e A
-    // não sai com nada (a ocasião dele já foi avisada). O aviso de A continua
-    // na Central como histórico — o que não nasce é outro envio.
     const r = rodada([tarefa({ assigned_to: "B" })], avisoDeA);
     expect(r).toHaveLength(1);
     expect(r[0]?.categoria).toBe("task_due");
@@ -161,9 +138,6 @@ describe("#3639 — a chave da ocasião é uma só, dos dois lados da trava", ()
   });
 
   it("o MESMO instante escrito de duas formas é a MESMA ocasião", () => {
-    // O PostgREST devolve `due_date` com o deslocamento que o cliente mandou, e
-    // o Postgres devolve o que gravou: comparar texto cru faria `+00:00` e `Z`
-    // virarem ocasiões diferentes e o rearme repetiria aviso a cada rodada.
     expect(prazoDaOcasiao("2026-10-28T15:30:00+00:00")).toBe(prazoDaOcasiao("2026-10-28T15:30:00Z"));
     const comDeslocamento = tarefa({ due_date: "2026-10-28T15:30:00+00:00" });
     const gravado = chavesJaAvisadas([avisoGravado(tarefa({ due_date: "2026-10-28T15:30:00Z" }))]);

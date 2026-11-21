@@ -20,20 +20,6 @@ const OUTRO = "33333333-3333-4333-8333-333333333333";
 const NEGOCIO = "44444444-4444-4444-8444-444444444444";
 const FUNIL = "55555555-5555-4555-8555-555555555555";
 
-/**
- * Banco falso mínimo: contatos num mapa, leads/pipeline configuráveis por
- * teste, atividades capturadas. O `await` direto no builder (sem terminal) é
- * o que `negocioAbertoDoContato` faz — por isso o fake é thenable.
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Trocar `"manager"` por `"agent"` na rota: atendente marcaria e o caso
- *   "atendente recebe 403" acusaria.
- * - Reutilizar `contact.blocked` na auditoria: o caso "nomes exatos" acusa
- *   (critério 9 — evento novo de propósito, nunca o de descadastro).
- * - Auditar antes de filtrar por organização: o caso "id de outra org" acusa.
- * Linha para reverter: `app/api/v1/contacts/[id]/personal/route.ts`.
- */
-
 interface LinhaContato {
   id: string;
   organization_id: string;

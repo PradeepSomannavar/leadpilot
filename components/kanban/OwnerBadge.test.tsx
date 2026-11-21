@@ -1,8 +1,3 @@
-/**
- * G3-03 — badge de responsável do lead no kanban.
- * Cobre owner humano (nome + iniciais), owner AGENTE (0070: anel + mono +
- * versão no rótulo) e ausência de dono.
- */
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 

@@ -16,26 +16,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTATO = "22222222-2222-4222-8222-222222222222";
 
-/**
- * OS EFEITOS DO MARCAR, UM POR UM (spec 21, etapa 4, critério 8).
- *
- * Ordem fixa na rota: contato → follow-ups → retornos avulsos → campanha →
- * prospecção → conversas → auditoria + timeline. Cada caso abaixo mede UM
- * efeito com os outros zerados — ligar qualquer efeito de volta (a sabotagem
- * que a spec pede) derruba o caso daquele efeito.
- *
- * ─── SABOTAGEM (prova no CI; linha para reverter: `route.ts`) ──────────────
- * - Cancelar só o fluxo e deixar o retorno: "retorno avulso" cai (o retorno
- *   dispararia depois — critério 8).
- * - Usar `opted_out` no recipient: "saída própria" cai (a taxa de opt-out
- *   mexeria com quem nunca pediu — D7).
- * - Apagar a linha do recipient em vez de marcar a saída: a métrica perde o
- *   denominador (aqui: a linha some do mapa e "saída própria" cai).
- * - Fechar antes de soltar: `fn_conversation_assign` com nulo volta para
- *   `open` e "solta antes de fechar" cai.
- * - Reativar follow-up ao desmarcar: coberto pelo teste de volta (etapa 5).
- */
-
 interface Linha {
   id: string;
   organization_id: string;

@@ -1,36 +1,3 @@
-/**
- * O PORTEIRO DO ENVIO tem de deixar passar compromisso sem Meet — e continuar
- * barrando reunião sem link.
- *
- * ## Por que este arquivo existe, e ele nasceu de uma sabotagem
- *
- * A fatia que abriu a entrega para compromisso sem Meet mexe em TRÊS pontas: o
- * gatilho que enfileira (`fn_meet_delivery_enqueue`), a ação que autoriza
- * (`fn_meet_action`) e o porteiro do envio (`fn_meet_delivery_current`), que é
- * quem o worker consulta antes de mandar a mensagem.
- *
- * Sabotei as três, uma a uma, com a previsão escrita antes. O gatilho tem dono:
- * revertê-lo reprova dois casos de `entrega-do-compromisso-sem-meet.test.ts`.
- * **O porteiro não tinha:** revertê-lo deixou 37 casos verdes, inclusive o
- * invariante grande do Meet. Ou seja, a guarda que decide se a mensagem SAI
- * estava sem vigia — e é a última antes do cliente receber.
- *
- * ## As duas direções, e por que as duas
- *
- *   1. compromisso sem Meet, sem link nenhum → o porteiro deixa passar;
- *   2. compromisso COM Meet e sem link pronto → o porteiro barra.
- *
- * Só a primeira provaria "afrouxou"; só a segunda provaria "continua fechado".
- * Juntas provam que o afrouxamento tem a forma certa.
- *
- * ## O que ele NÃO prova
- *
- * Nada sobre o texto que chega ao cliente (isso é `tests/unit/texto-do-compromisso.test.ts`)
- * e nada sobre a tela. E não roda o worker: o que está sob teste é a DECISÃO do
- * porteiro, chamada como o worker a chama.
- *
- * Recorte do PR #803, de @paulolimajr77 — o arquivo é acréscimo da triagem.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -50,15 +17,6 @@ async function compromisso(local: string, meetingState: string, url: string | nu
   const org = randomUUID();
   const id = randomUUID();
   const contact = randomUUID();
-  // ⚠️ A SOLICITAÇÃO DE MEET SÓ EXISTE ONDE HÁ MEET, e isto é a precondição que
-  // faltava (issue #2188). O campo `meeting_request_id` é preenchido pelo PEDIDO
-  // de Meet (`fn_meet_action`, `fn_meet_enqueue`); num compromisso presencial ele
-  // nunca é tocado e fica NULO. A fixture gravava `gen_random_uuid()` nos dois
-  // casos, então o caso "sem Meet" provava o caminho com um valor que a produção
-  // não tem — e o porteiro, que compara esse campo com `=`, passava aqui e
-  // barrava todo presencial de verdade (`NULL = NULL` não é verdadeiro).
-  // Ver o cabeçalho: é o modo de falha nº 1 desta casa, a guarda verde sobre a
-  // ausência.
   const solicitacaoDeMeet = local === "google_meet" ? randomUUID() : null;
   await pool.query(
     "insert into organizations(id,slug,legal_name,display_name) values($1::uuid,$1::text,'Porteiro','Porteiro')",
@@ -102,15 +60,6 @@ async function autorizarEEnfileirar(f: Awaited<ReturnType<typeof compromisso>>) 
 /** O que o worker faz antes de perguntar: pegar o job para si. */
 async function comoOWorkerPergunta(org: string, job: string): Promise<boolean> {
   const trabalhador = `w-${randomUUID().slice(0, 8)}`;
-  // ⚠️ `locked_at::text`, e NUNCA o `Date` do driver.
-  //
-  // O porteiro compara `j.locked_at=p_acquired_at` por igualdade exata. O
-  // `timestamptz` do Postgres tem MICROssegundos; o `Date` do JavaScript tem
-  // milissegundos. Devolver o valor como `Date` e mandá-lo de volta trunca os
-  // microssegundos, a igualdade falha, e o porteiro diz `false` — por relógio,
-  // não por regra. Medido: com o texto, `true`; com o `Date`, `false`, na MESMA
-  // linha e com a mesma função. Foi assim que este arquivo nasceu vermelho três
-  // vezes antes de eu olhar o instante.
   const { rows } = await pool.query(
     "update job_queue set status='running',locked_by=$3,locked_at=now() where organization_id=$1 and id=$2 returning locked_at::text",
     [org, job, trabalhador],
@@ -124,9 +73,6 @@ async function comoOWorkerPergunta(org: string, job: string): Promise<boolean> {
 
 it("⛔ compromisso PRESENCIAL passa pelo porteiro — sem link, e isso não é falta", async () => {
   const f = await compromisso("in_person", "not_requested", null);
-  // A PRECONDIÇÃO, asserida: sem Meet o campo é NULO — é assim em produção, e é
-  // o par (nulo, nulo) que o porteiro recusava. Uma fixture que volte a preencher
-  // este campo "para o insert não ficar estranho" desliga o caso em silêncio.
   expect(
     f.solicitacaoDeMeet,
     "a fixture deu uma solicitação de Meet a um compromisso presencial — o caso deixa de medir o que existe",
@@ -138,10 +84,6 @@ it("⛔ compromisso PRESENCIAL passa pelo porteiro — sem link, e isso não é 
 });
 
 it("⛔ CONTROLE: com Meet e link NÃO pronto, o porteiro BARRA", async () => {
-  // Sem este par, um porteiro que dissesse `true` para tudo passaria no caso
-  // acima — e mandaria uma reunião sem como entrar nela, que é pior que não
-  // mandar. Aqui o job é criado à mão, porque o gatilho (corretamente) não o
-  // cria: o que está sob teste é a decisão do porteiro, não a do gatilho.
   const f = await compromisso("google_meet", "pending", null);
   const { entrega } = await autorizarEEnfileirar(f);
   expect(entrega.state, "o gatilho enfileirou reunião sem link").toBe("waiting_for_link");
@@ -161,9 +103,6 @@ it("⛔ CONTROLE: com Meet e link NÃO pronto, o porteiro BARRA", async () => {
 });
 
 it("⛔ CONTROLE: com Meet e link PRONTO, o porteiro deixa passar", async () => {
-  // A terceira direção fecha o triângulo: o que a fatia afrouxou foi o LOCAL,
-  // não a exigência. Onde há reunião com link pronto, o caminho antigo segue
-  // valendo — se este caso cair, a fatia quebrou o que já funcionava.
   const f = await compromisso("google_meet", "ready", "https://meet.google.com/abc-defg-hij");
   const { job, entrega } = await autorizarEEnfileirar(f);
   expect(entrega.state).toBe("queued");

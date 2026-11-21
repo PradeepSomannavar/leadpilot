@@ -10,24 +10,6 @@ import {
   seedGov,
 } from "./gov-helpers";
 
-/**
- * EXCLUIR UMA ETIQUETA NÃO APAGA AS OUTRAS (issue #2895).
- *
- * `fn_tags_normalizar` anulava com `when p_remover then null` sem conferir o
- * valor, e `fn_vocabulario_de_tags_operar` repetia o mesmo `when v_remover then
- * null` em `settings.tags` e em `canonical_conversation_tags`. Resultado medido
- * pela tela (prova do #2784): excluir `retorno` deixava o contato, o negócio e a
- * conversa "Sem tags", e o vocabulário — onde mora a cor — virava `[]`.
- *
- * O caso que já existia em `tags-vocabulario.test.ts` excluía a ÚNICA etiqueta
- * do registro, e "anular tudo" e "anular só a excluída" dão o mesmo resultado
- * nesse caso. Aqui cada registro tem DUAS, e só uma sai.
- *
- * Chamada pela mesma RPC e com os mesmos 5 argumentos da rota
- * (`app/api/v1/tags/vocabulario/route.ts`), com a SESSÃO do gerente — a função é
- * `security definer`, e medir como `postgres` não provaria nada sobre papel.
- */
-
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 5,

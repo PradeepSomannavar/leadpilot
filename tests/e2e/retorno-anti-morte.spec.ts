@@ -1,22 +1,3 @@
-/**
- * A JORNADA DO ANTI-MORTE, na tela (IA 360 · wave 2).
- *
- * O ciclo inteiro do invariante 4 da doutrina, do jeito que acontece na vida de
- * quem opera:
- *
- *   1. um negócio esfria (5 dias sem movimento);
- *   2. o AGENTE marca o retorno — pela capacidade real, não por INSERT à mão;
- *   3. o retorno aparece no RADAR ("em voo": o sistema mantém a demanda viva) e
- *      na TIMELINE do negócio ("Retorno agendado");
- *   4. uma PESSOA desmarca pela fila — a porta que não existia antes desta wave;
- *   5. o AGENTE descobre o cancelamento ao consultar, e não reagenda.
- *
- * ⚠️ O passo 5 é o que separa esta jornada de um CRUD com telas. Sem ele, o
- * humano decide e a informação não chega do outro lado: o agente reagenda no
- * turno seguinte e insiste com quem acabou de pedir para parar.
- *
- * O seed roda a cada execução e reseta o retorno, então o teste é repetível.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -97,10 +78,6 @@ test("o retorno marcado pelo agente aparece no Radar e na linha do tempo", async
   const agendado = corpo.data.find((i) => i.type === "followup_scheduled");
   expect(agendado, "a timeline do negócio não registrou o retorno agendado").toBeTruthy();
   expect(agendado!.reason?.toLowerCase()).toContain(creds.retorno.motivo.toLowerCase());
-  // ⚠️ E NÃO REPETE O RÓTULO. A linha na tela é "Retorno agendado" + este texto;
-  // começar por "Retorno agendado — " fazia o dossiê dizer a mesma frase duas
-  // vezes. A asserção anterior (só `toContain` do motivo) passava com a
-  // redundância dentro — foi preciso abrir o dossiê para ver.
   expect(agendado!.reason?.toLowerCase().startsWith("retorno agendado")).toBe(false);
 });
 
@@ -141,9 +118,6 @@ test("uma pessoa desmarca o retorno pela fila, e o agente descobre", async ({ pa
   await expect(linha).toContainText("Canceled", { timeout: 15_000 });
   await captura(page, "w2-retorno-na-fila-cancelada.png");
 
-  // A OUTRA PONTA: o agente, consultando pela capacidade real, vê o
-  // cancelamento e o motivo — é o que o impede de reagendar o que uma pessoa
-  // acabou de desmarcar.
   const saida = tsx("scripts/e2e-retorno-visao-do-agente.ts");
   const linhaJson = saida.split("\n").find((l) => l.startsWith("VISAO_DO_AGENTE="));
   expect(linhaJson, "o script de visão do agente não imprimiu o resultado").toBeTruthy();

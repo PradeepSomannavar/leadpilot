@@ -3,17 +3,6 @@ import pg from "pg";
 
 import { loadPublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
 
-/**
- * Wave 3a (spec 15 §4) — `casesEnabled` no config publicado. Cobertura mínima do
- * seam de config (real Postgres via TEST_DB_CONTAINER, mesmo mecanismo de
- * human-cases.test.ts): `cases_enabled=true` publicado → `casesEnabled===true`;
- * ausente/false → default false. O gating das tools open_human_case/
- * provide_case_update DENTRO do turno (runAgentTurn) não tem seam de teste
- * isolável sem harness pesado (não existe inbound-turn.test.ts no repo — nem
- * para handoff/multimodal, gating equivalentes já existentes) — a asserção de
- * presença-no-turno fica para o E2E da Wave 6.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

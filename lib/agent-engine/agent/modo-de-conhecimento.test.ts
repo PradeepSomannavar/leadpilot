@@ -1,10 +1,3 @@
-/**
- * #4133 item 4 — MODO DE CONHECIMENTO POR AGENTE.
- *
- * Prova que `busca` é o comportamento de HOJE (regressão: `search_knowledge`
- * montada e removida nos mesmos casos do gate antigo) e que `leitura_direta`
- * troca a busca pela dupla índice + `ler_documento` — sem as duas conviverem.
- */
 import { describe, expect, it } from "vitest";
 
 import {

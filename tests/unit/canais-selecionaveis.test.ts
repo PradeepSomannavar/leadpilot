@@ -1,16 +1,3 @@
-/**
- * O seletor de número não pode oferecer um canal que o usuário já excluiu.
- *
- * O defeito original não foi "esqueceram um filtro" — foi o filtro existir em
- * QUATRO cópias escritas à mão, três delas sem `archived_at is null`. Salvar um
- * roteador com o canal fantasma devolvia 404 "Número de WhatsApp não encontrado
- * nesta organização", mensagem falsa: ele está na organização, arquivado.
- *
- * Por isso são dois testes de naturezas diferentes:
- *  - o de COMPORTAMENTO garante que a função central filtra (e que erro sobe);
- *  - o de DERIVA garante que ninguém volte a escrever a consulta à mão numa tela
- *    nova — que é como as três cópias sem filtro nasceram.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -31,11 +18,6 @@ interface Builder {
   then(resolve: (v: Resposta) => unknown): Promise<unknown>;
 }
 
-/**
- * Client falso que grava a consulta montada. Cada `from()` devolve um builder
- * novo e a resposta da vez — é assim que dá para observar a SEGUNDA tentativa
- * (a do fallback) sem reaproveitar um thenable já resolvido.
- */
 function fakeDb(respostas: Resposta[]) {
   const chamadas: string[][] = [];
   let indice = 0;
@@ -130,11 +112,6 @@ describe("listSelectableChannels", () => {
   });
 
   it("canal sem apelido NÃO é batizado com o identificador do transporte", async () => {
-    // ⚠️ O caso acima zerava `waha_session_name` junto, então nunca exercitou o
-    // degrau que tinha o defeito. Medido percorrendo o produto: o seletor
-    // "Número conectado" do editor de agente oferecia a opção `org_2dd5e6ea`
-    // — o identificador que NÓS geramos para o transporte, exposto como se
-    // fosse o nome do número da pessoa.
     const { db } = fakeDb([
       {
         data: [
@@ -157,14 +134,6 @@ describe("listSelectableChannels", () => {
   });
 
   it("a linha de chamada de voz não é oferecida como canal de mensagem", async () => {
-    // O seletor lê `channel_sessions`, e a sessão de voz mora lá também. Sem o
-    // filtro por provider ela apareceria como "Número conectado" no editor de
-    // agente, no roteador e no onboarding — e um agente amarrado a ela nunca
-    // receberia mensagem nenhuma, com o onboarding declarando sucesso.
-    //
-    // Este caso guarda o FILTRO, não a saída: com a fixture devolvendo só a
-    // linha de mensagem, apagar o `.in()` da fonte deixaria a saída idêntica e
-    // a suíte verde. É a consulta montada que precisa provar a intenção.
     const { db, chamadas } = fakeDb([{ data: [LINHA], error: null }, { data: [], error: null }]);
     await listSelectableChannels(db, "org-1");
 

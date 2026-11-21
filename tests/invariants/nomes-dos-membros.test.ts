@@ -2,39 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-/**
- * OS NOMES DA EQUIPE NUMA CONSULTA SÓ — migration 9314, fatia 3 da #4326.
- *
- * ─── O que este arquivo vigia, e por que no BANCO ───────────────────────────
- *
- * `nomesDosAtendentesCom` (lib/users/nome-do-atendente.ts) trocou N chamadas
- * HTTP ao endpoint admin do GoTrue (`auth.admin.getUserById`, uma por pessoa)
- * por UMA consulta a `public.fn_nomes_dos_membros(p_org, p_ids)`. O dublê do
- * unitário prova que o HTTP chegou a zero; ele NÃO prova a regra que mora no
- * SQL — e é ela que decide quem ganha nome. Aqui a função roda de verdade,
- * sobre fixtures sintéticas, e mede:
- *
- *   1. REGRA DE VÍNCULO — membro ativo, membro com `revoked_at` (quem saiu
- *      mantém o nome no histórico), membro sem `full_name` (nome nulo, linha
- *      presente) e id de OUTRA organização (sem linha). Id inexistente em
- *      `auth.users` também não inventa linha. É a mesma regra de
- *      `membrosDaOrganizacao`, sem filtro de revogação.
- *   2. ID REPETIDO não duplica linha: a lista chega com o mesmo id duas vezes.
- *   3. COLUNAS PREVISTAS — `pg_get_function_result` é exatamente
- *      `TABLE(user_id uuid, full_name text, email text)`: nada de
- *      `user_metadata` inteiro, telefone ou o que mais alguém acrescente sem
- *      decisão (LGPD).
- *   4. QUEM EXECUTA — `service_role` sim; `anon` e `authenticated` NÃO, medido
- *      por `has_function_privilege` E por tentativa real (42501). A função é
- *      `security definer` (lê `auth.users` com privilégio do dono), então o
- *      REVOKE é a única cerca que impede a sessão de usuário de ler o cadastro.
- *   5. A FORMA — `stable`, `security definer`, `search_path = public`.
- *
- * A fixture entra como `postgres` (dono), como o `scripts/test-db.sh` aplica o
- * baseline; por isso o caso do `anon`/`authenticated` precisa do `set role`
- * explícito, que é o mesmo caminho do PostgREST.
- */
-
 const U = "93140000-0000-4000-8000";
 const u = (n: number) => `${U}-${String(n).padStart(12, "0")}`;
 

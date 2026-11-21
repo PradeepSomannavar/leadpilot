@@ -1,25 +1,3 @@
-/**
- * #4438 — com o recurso `login_codex` DESLIGADO, a tela de Credenciais não
- * dizia nada sobre a assinatura do ChatGPT: quem procurava concluía que o
- * produto não tem o recurso. O conserto é o aviso honesto — o que a assinatura
- * faz, que vem desligada de fábrica, onde se liga e que quem não é admin pede a
- * quem administra.
- *
- * ─── Os dois mundos, e por que a tela inteira ─────────────────────────────
- *
- * A decisão do #1672 continua valendo: desligado, o PAINEL não aparece. O que
- * este teste mede é o que a pessoa VÊ em cada mundo — aviso sem painel com o
- * recurso desligado; painel sem aviso com o recurso ligado (o controle
- * positivo: o conserto não pode vazar para quem já usa o recurso).
- *
- * ─── Os dublês ────────────────────────────────────────────────────────────
- *
- * A tela é um `page.tsx` de servidor: os dublês são os mesmos dos testes
- * vizinhos de página (`app/app/ai/routers/page.test.tsx`) — autenticação,
- * clientes do Supabase e os módulos que falam com banco ou assinam estado. Os
- * componentes de cliente (painel e lista) saem do caminho: o que se mede aqui é
- * o que o servidor renderiza.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

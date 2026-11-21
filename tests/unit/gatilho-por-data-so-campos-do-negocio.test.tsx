@@ -1,21 +1,3 @@
-/**
- * O GATILHO POR DATA SÓ USA CAMPO DO NEGÓCIO — achado na prova do #2852
- * (@webtecnica, refs #2791).
- *
- * Um campo DATA de escopo `contato` (ex.: "Nascimento") aparecia como opção de
- * "Campo de data" no editor de regras e no Designer. A varredura
- * `lead-date-field-due` lê `crm_leads.custom_fields`, e o valor desse campo mora
- * em `contacts.custom_fields`: a regra era salva e nunca disparava. O caso
- * `a varredura só lê o NEGÓCIO` em `data-do-funil-avisa-a-regra-certa.test.ts`
- * mede a varredura; este arquivo mede as duas portas de entrada:
- *
- *  1. os seletores (RuleEditor e PainelDoGatilho do Designer, montados de
- *     verdade) não oferecem o campo do contato;
- *  2. o servidor (POST e PATCH de `/api/v1/automation-rules`) recusa a regra
- *     que chega assim pela API — ou antiga, regravada ou religada.
- *
- *     pnpm vitest run tests/unit/gatilho-por-data-so-campos-do-negocio.test.tsx
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

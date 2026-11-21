@@ -1,29 +1,3 @@
-/**
- * O RAMO DA ASSINATURA ENTREGA A FITA DO TURNO — `responseMessages` no retorno.
- *
- * ## O defeito medido (#2657, 1.78.0)
- *
- * Na assinatura (`openai-assinatura`) o seam não usa `generateText`: o SIWC exige
- * Responses API em streaming com `store:false`, então `chamarCom` chama
- * `streamText` e MONTA À MÃO um objeto "com cara de `generateText`". Faltava o
- * campo `responseMessages` — e é ele que o motor lê:
- *
- *   `inbound-turn.ts`: `let mensagensDoTurno = turn.result.responseMessages;`
- *   → `toolPartsAsText(mensagensDoTurno)` → `for (const m of messages)` com
- *   `undefined` → `TypeError: e is not iterable`.
- *
- * Sintoma real: o modelo RESPONDE (4 chamadas `ok` em `llm_calls`, a última
- * `purpose=agent_preview`) e 100 ms depois o turno morre — o agente da
- * assinatura não completa UM turno em nenhuma instalação, prévia ou WhatsApp.
- * Qualquer outro provedor passa pelo `generateText` de verdade e traz o campo.
- *
- * ## O que este arquivo prova
- *
- * Pelo SEAM inteiro (pool fingido + `streamText` dublê), não por leitura de
- * fonte: o objeto que sai de `runModelCall` com a config da assinatura carrega
- * a MESMA fita que o stream devolveu — e essa fita atravessa a chamada de
- * fechamento (`toolPartsAsText`), que é o ponto exato onde o turno quebrava.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
@@ -82,11 +56,6 @@ const FITA_DO_STREAM: ModelMessage[] = [
   { role: "assistant", content: [{ type: "text", text: "Estamos abertos das 9h às 18h." }] },
 ];
 
-/**
- * `pg.Pool` fingido que responde às consultas do caminho — mesmo molde de
- * `tests/unit/seam-respeita-o-binding.test.ts`: distinguir por trecho do SQL é
- * frágil de propósito, para quebrar alto se o seam trocar a consulta.
- */
 function poolDaAssinatura() {
   const inserts: Array<{ params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
@@ -165,9 +134,6 @@ describe("o ramo da assinatura (#2657): o modelo responde E o turno fecha", () =
   it("⭐ devolve responseMessages — a fita que o motor reenvia no fechamento", async () => {
     const { resultado, inserts } = await rodarPelaAssinatura();
 
-    // A identidade do caminho: este caso só prova alguma coisa se o stream for
-    // o que respondeu (sem ele a reserva `openai` assumiria e o campo existiria
-    // por acaso).
     expect(vi.mocked(streamText)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(generateText)).not.toHaveBeenCalled();
     // A credencial veio do LOGIN por assinatura — sem ele o resolvedor cai na
@@ -185,9 +151,6 @@ describe("o ramo da assinatura (#2657): o modelo responde E o turno fecha", () =
   it("a fita atravessa a chamada de fechamento sem 'e is not iterable'", async () => {
     const { resultado } = await rodarPelaAssinatura();
 
-    // O ponto exato do crash: `inbound-turn` faz
-    // `toolPartsAsText(turn.result.responseMessages)`. Sem o campo, esta linha
-    // morre com `TypeError: undefined is not iterable`.
     const fechamento = toolPartsAsText(resultado.result.responseMessages);
     expect(fechamento.map((m) => m.role)).toEqual(["assistant", "assistant"]);
     expect(JSON.stringify(fechamento)).toContain("consultar_horario");
@@ -210,11 +173,6 @@ describe("o ramo da assinatura (#2657): o modelo responde E o turno fecha", () =
   });
 });
 
-/**
- * O CUSTO GRAVADO em `llm_calls.cost_cents` pelo caminho da Anthropic: a divisão
- * da gravação de cache por TTL vem do `usage` CRU de cada passo
- * (`cache_creation.ephemeral_{5m,1h}_input_tokens`), e não do knob `cacheTtl`.
- */
 function poolDaAnthropic(provider = "anthropic", model = "claude-sonnet-5", baseUrlDoPonto?: string) {
   const inserts: Array<{ params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
@@ -330,13 +288,6 @@ describe("Terra grava custo real por passo do seam", () => {
   });
 });
 
-/**
- * CLAUDE PELA OPENROUTER, PELO SEAM INTEIRO.
- *
- * O seam decide o cache (4º argumento da fábrica) e o corpo da resposta (o
- * `include` do generateText) com a MESMA origem de endereço, e grava em
- * `cost_cents` o que a OpenRouter cobrou (`usage.cost` de cada passo).
- */
 const AGENTE = "44444444-4444-4444-8444-444444444444";
 
 function registryQueAnota() {
@@ -465,9 +416,6 @@ describe("o custo gravado na OpenRouter é o que ela cobrou (T8)", () => {
   });
 
   it("gateway do operador cadastrado como openrouter não informa o próprio custo: vale a tabela", async () => {
-    // Um gateway que devolvesse `usage.cost` 0 (ou negativo) furaria o teto
-    // mensal e a cota do plano. O corpo chega até aqui de propósito: quem barra
-    // é o critério do endereço, não a ausência do corpo.
     const gateway = "https://meu-gateway.exemplo/v1";
     const { resultado, inserts, fabrica, chamada, log } = await rodarPelaOpenRouter({ baseUrlDoPonto: gateway, custos: [0, 0] });
     expect(fabrica.mock.lastCall?.[2], "controle: a chamada foi ao gateway").toBe(gateway);

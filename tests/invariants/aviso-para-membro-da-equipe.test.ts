@@ -1,38 +1,3 @@
-/**
- * O AVISO PODE CHEGAR A UM MEMBRO DA EQUIPE QUE TAMBÉM É CLIENTE (#3900).
- *
- * ─── O caso que este arquivo mede ──────────────────────────────────────────
- *
- * Agência de viagens: a equipe viaja pela própria agência, então o WhatsApp
- * pessoal de cada atendente é TAMBÉM um contato. No modo `responsavel` o aviso
- * sai para esse número — e a guarda de `numero_de_cliente` perguntava, porque o
- * número VIRA interno e as mensagens da pessoa deixariam de chegar ao CRM. Quem
- * confirmava via a atendente desaparecer do CRM quando ela mesma viajava e
- * escrevia como cliente.
- *
- * ─── A decisão, medida no banco ────────────────────────────────────────────
- *
- * Em `responsavel`, destino que é o WhatsApp de um membro ATIVO não vira
- * interno — o corte da ingestão lerá `whatsapp_e164` e deixará a mensagem
- * entrar (`tests/unit/aviso-de-caso-membro-da-equipe.test.ts` prova essa
- * ponta). Logo não há consequência a confirmar, e a função não pergunta:
- * devolve `destino_e_de_membro` para a rota registrar QUAL regra autorizou.
- *
- * O que NÃO pode escorregar junto, e está medido abaixo:
- *   · cliente comum que é destino do aviso continua exigindo confirmação;
- *   · `fixo` não muda em nada — ali o número vira interno de verdade;
- *   · membro REVOGADO não abre exceção (ele não recebe aviso nenhum);
- *   · primeiro salvamento, com `whatsapp_e164` ainda nulo e o número chegando
- *     em `p_responsaveis`, também é reconhecido — é a ordem real da tela.
- *
- * ─── Sabotagem ─────────────────────────────────────────────────────────────
- *
- * · `and v_modo = 'responsavel'` → o caso do `fixo` cai (o plantão deixaria de
- *   ser interno e passaria a entrar como cliente);
- * · `uo.revoked_at is null` → o caso do membro revogado cai;
- * · a exceção valendo para qualquer número → o caso do cliente comum cai;
- * · o `select` só pela coluna gravada → o caso do primeiro salvamento cai.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
@@ -56,10 +21,6 @@ function comoMembro(userId: string): string {
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);`;
 }
 
-/**
- * A chamada da tela, com os dez parâmetros. `responsaveis` entra como jsonb —
- * é o mesmo corpo que `app/api/v1/ai/cases/alerta/route.ts` manda.
- */
 function define(opcoes: {
   destino: string | null;
   modo: "fixo" | "responsavel";
@@ -130,9 +91,6 @@ beforeAll(() => {
 
 describe("3900 — em `responsavel`, o membro da equipe que também é cliente", () => {
   it("RED do defeito: o destino é contato, é membro, e o aviso PASSA sem confirmação", () => {
-    // Antes desta entrega esta chamada levantava
-    // `aviso_de_caso_numero_de_cliente` — e quem confirmava perdia a atendente
-    // do CRM. O número dela está em `contacts` de propósito.
     const saida = define({ destino: NUMERO_DA_MEMBRO, modo: "responsavel" });
     expect(saida).toContain("trocou_numero");
     // A ROTA precisa saber qual regra autorizou (#3900).
@@ -165,9 +123,6 @@ describe("3900 — em `responsavel`, o membro da equipe que também é cliente",
   });
 
   it("primeiro salvamento: o número ainda está em `p_responsaveis`, não na coluna", () => {
-    // A tela manda o WhatsApp na MESMA chamada que o grava, e a guarda roda
-    // antes do laço que escreve `whatsapp_e164`. Olhar só a coluna deixaria o
-    // primeiro salvamento pedindo confirmação — justamente o caso da issue.
     sql(
       `update public.user_organizations set whatsapp_e164 = null
         where user_id = '${ATENDENTE}' and organization_id = '${ORG}';`,

@@ -1,14 +1,3 @@
-/**
- * O MENU FECHADO DE UM PONTO FIXO — leitura (resolver) e escrita (validar-binding).
- *
- * `transcricao_de_audio` é o primeiro ponto `fixo` a ganhar `opcoes`: continua
- * sem aceitar provider/modelo livres (não é um turno de chat), mas passa a ter
- * uma escolha real: "Automático" (a escada) ou o ElevenLabs (Scribe), que vira
- * o degrau 0 da escada. Os dois lados dessa escolha são
- * testados juntos porque são a MESMA regra vista de dois ângulos — testar só a
- * leitura deixaria passar uma escrita que grava uma opção inválida; testar só a
- * escrita deixaria passar uma leitura que ignora a escolha salva.
- */
 import { describe, expect, it, vi } from "vitest";
 
 // A escada lê o `.env` da instalação (degrau 1): sem este mock, quem roda o

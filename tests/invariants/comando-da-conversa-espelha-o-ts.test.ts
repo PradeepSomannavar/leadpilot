@@ -1,37 +1,3 @@
-/**
- * O BANCO E O TYPESCRIPT RESPONDEM A MESMA COISA SOBRE QUEM MANDA.
- *
- * ## Por que aceitar duas encarnações da regra
- *
- * A regra vive em `lib/inbox/comando-da-conversa.ts` (a tela) e em
- * `fn_comando_da_conversa` (migration 0203, o filtro das abas). Duas
- * encarnações da mesma regra é exatamente o defeito que o worker legado pagou
- * em 2026-08-30: ele comparava `new Date('infinity')` — que é `NaN` — enquanto a
- * tela usava a regra certa, e as duas discordaram por meses sem ninguém ver.
- *
- * A duplicação entrou porque o filtro precisa de `contacts.force_human` e
- * `contacts.is_blocked`, que moram em OUTRA tabela: filtrar em memória quebraria
- * o cursor de paginação, e reescrever o predicado no construtor de query seria a
- * mesma duplicação sem gate nenhum.
- *
- * O que a torna aceitável é ESTE arquivo. Sem ele, a migration 0203 não deveria
- * ter sido escrita.
- *
- * ## Quatro blocos, e cada um tapa um buraco que os outros deixam
- *
- * - **A** exaure o espaço de entrada INTEIRO (280 casos). O domínio de `status`
- *   é lido do CHECK, não digitado: status novo que o corpus não cubra REPROVA,
- *   em vez de sair da conta em silêncio.
- * - **B** exercita o CALL SITE. O bloco A chama a regra direto e nunca vê o
- *   wrapper `comando_da_conversa(c)` — que resolve o contato e podia trocar
- *   `force_human` por `is_blocked` (dois subselects idênticos, colados um do
- *   outro) sem A piscar.
- * - **C** confronta com o SQL do MOTOR, extraído do fonte de produção. A e B
- *   provam que TS e SQL concordam entre si; nada neles impede os DOIS de
- *   estarem errados sobre quem o motor atende de verdade.
- * - **D** cobre o chip do cabeçalho, cujo call site é `?? status` — buraco no
- *   mapa imprime o token cru em inglês no rosto do atendente.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -49,15 +15,6 @@ const AGORA_DATE = new Date(AGORA);
 const DONO = "11111111-1111-4111-8111-111111111111";
 const ORG = "aaaaaaaa-0000-4000-8000-00000000cd01";
 
-/**
- * Os SEIS jeitos de o silêncio existir. Os dois infinitos entram nomeados, e a
- * FRONTEIRA entra porque sem ela o corpus não distingue `>` de `>=`.
- *
- * Medido: a primeira versão tinha só cinco (nulo, -infinity, passado, futuro,
- * infinity) e a sabotagem de trocar `>` por `>=` **só no SQL** deixava o bloco A
- * verde — os outros cinco valores são insensíveis à borda. Um corpus que não
- * separa os dois operadores não está testando o operador.
- */
 const SILENCIOS: Array<[rotulo: string, valor: string | null]> = [
   ["nulo", null],
   ["menos_infinito", "-infinity"],
@@ -67,18 +24,6 @@ const SILENCIOS: Array<[rotulo: string, valor: string | null]> = [
   ["infinito", "infinity"],
 ];
 
-/**
- * O domínio de `conversations.status`, lido do CHECK — ancorado na COLUNA.
- *
- * A primeira versão filtrava por `pg_get_constraintdef(...) like '%status%'` e
- * engolia `conversations_rag_review_status_check`, que é outro CHECK da MESMA
- * tabela sobre outra coluna (`rag_review_status`, valores
- * `pending_review|ingested|skipped`). O corpus nascia com `'ingested'` dentro e o
- * bloco D cobrava do cabeçalho um rótulo para um status que não existe.
- *
- * O `join pg_attribute` é o que faz a régua ser a coluna e não o texto — mesmo
- * padrão de `vocabulario-banco-x-typescript.test.ts`.
- */
 function statusDoCheck(): string[] {
   const bruto = sql(
     `select pg_get_constraintdef(k.oid)
@@ -120,9 +65,6 @@ describe("comando da conversa: o banco espelha o TypeScript", () => {
                   is_blocked: ib,
                   // Grupo (migration 0482): sem dono é sempre 'aguardando'.
                   is_group: gr,
-                  // `true` de propósito: o banco não sabe deste fato org-wide
-                  // (seria `agenteAtende` numa terceira encarnação), e com ele
-                  // ligado o TS produz o mesmo vocabulário de quatro que o SQL.
                   automaticoDaOrg: true,
                 },
               });
@@ -168,9 +110,6 @@ describe("comando da conversa: o banco espelha o TypeScript", () => {
   });
 
   it("B — o CALL SITE também espelha: comando_da_conversa(c) sobre linhas reais", () => {
-    // O wrapper resolve o contato e carimba now(). O bloco A nunca o executa, e
-    // ele é onde mora o erro de copiar-colar mais provável: dois subselects
-    // iguais, um para `force_human` e outro para `is_blocked`.
     const linhas = [
       { n: 1, status: "open", dono: null, sil: null, fh: false, ib: false },
       { n: 2, status: "open", dono: null, sil: null, fh: true, ib: false },
@@ -271,10 +210,6 @@ describe("comando da conversa: o banco espelha o TypeScript", () => {
   });
 
   it("C — quem o banco chama de 'automatico', o MOTOR realmente atende", () => {
-    // A e B provam que TS e SQL concordam ENTRE SI. Nada neles impede os dois de
-    // estarem errados sobre o motor. Este bloco extrai o SQL do fonte de
-    // produção — não um dublê, que seria a terceira encarnação da regra e ficaria
-    // verde com o produto errado.
     const handoff = readFileSync(join(RAIZ, "lib/agent-engine/agent/human-handoff.ts"), "utf8");
     const corpo = handoff.slice(handoff.indexOf("export async function isLeadInHandoff"));
     const predicado = corpo.slice(corpo.indexOf("`") + 1, corpo.indexOf("[tenantId, leadId]"));

@@ -4,14 +4,6 @@ import ts from "typescript";
 import { expect, it } from "vitest";
 
 import { emBarraNormal } from "./helpers/caminho";
-// A varredura devolve SEMPRE barra normal. Sem isto, no Windows ela devolvia
-// `app\api\v1\...` e os dois `it` abaixo erravam em direções opostas: o
-// `endsWith("/route.ts")` do primeiro casava ZERO arquivos (253 rotas passavam
-// sem inspeção, e o gate ficava verde sem ter olhado nada), e o
-// `p.split("/").at(-1)` do segundo devolvia o caminho inteiro, então as três
-// exceções declaradas no `Set` de `exceptions` nunca casavam e os três arquivos
-// justificados viravam acusação. No CI (Linux) passava, que é o que manteve o
-// defeito vivo até aqui.
 function files(dir:string):string[]{return readdirSync(dir,{withFileTypes:true}).flatMap(item=>item.isDirectory()?files(join(dir,item.name)):[join(dir,item.name)]).map(emBarraNormal);}
 
 function mensagemDaGuardaDeSuporte(uncovered: string[]): string {
@@ -34,9 +26,6 @@ it("a falha do gate ensina como corrigir requireSupportWrite",()=>{
  expect(message).toContain("lib/impersonate/support.ts");
 });
 
-// Controle positivo: sem ele, uma varredura quebrada devolve zero arquivos e
-// zero é indistinguível de "está tudo em ordem" — foi assim que o separador de
-// caminho passou despercebido. Mesma doutrina de `helpers/varrer-codigo.ts`.
 it("a varredura enxerga os handlers e as actions que ela diz cobrir",()=>{
  expect(files("app/api/v1").filter(p=>p.endsWith("/route.ts")).length).toBeGreaterThan(100);
  expect(files("app/actions").filter(p=>!p.endsWith(".test.ts")).length).toBeGreaterThan(10);
@@ -44,25 +33,13 @@ it("a varredura enxerga os handlers e as actions que ela diz cobrir",()=>{
 it("todo handler mutante do app declara guarda de suporte ou é infraestrutura identificada",()=>{
  const uncovered:string[]=[];
  for(const path of files("app/api/v1").filter(p=>p.endsWith("/route.ts"))){
-  if(/app\/api\/v1\/(cron|webhooks)\//.test(path)||path==="app/api/v1/system/agent/route.ts")continue; // segredo de máquina, sem actor/session cookie
-  // Provisionamento por sistema externo: Bearer do segredo da INSTALAÇÃO
-  // (TENANT_PROVISIONING_SECRET), sem cookie nem ator — a mesma natureza das
-  // linhas acima. Não há sessão de suporte para a guarda ler; chamá-la aqui
-  // seria um no-op que devolve 503 quando o GoTrue oscila.
+  if(/app\/api\/v1\/(cron|webhooks)\//.test(path)||path==="app/api/v1/system/agent/route.ts")continue;
   if(path==="app/api/v1/tenants/provision/route.ts")continue;
   // Encerrar delegação só revoga a própria sessão, validada por auth.uid/session_id
   // no RPC. Precisa funcionar mesmo depois da revogação da agência.
   if(path==="app/api/v1/agencia/sessao/encerrar/route.ts")continue;
   if(path.includes("/impersonate"))continue; // início/fim autenticam a posse e têm contrato próprio
   const source=ts.createSourceFile(path,readFileSync(path,"utf8"),ts.ScriptTarget.Latest,true);
-  // DUAS FORMAS de exportar um handler, e o gate precisa das duas. A varredura
-  // só enxergava `export async function POST`; `export const PATCH = async () => {}`
-  // é igualmente válida para o App Router e passava sem guarda NENHUMA, com o
-  // gate verde. Para a forma `const`, o texto medido é a declaração inteira
-  // (não só o corpo) — assim um wrapper `export const POST = comX(async () => …)`
-  // também é lido. Indireção opaca (`export const POST = handle;`) cai como
-  // descoberta de propósito: o gate não enxerga o corpo, e falhar fechado aqui
-  // custa uma justificativa, enquanto falhar aberto custa uma rota sem guarda.
   const trechos:Array<[string,string]>=[];
   for(const node of source.statements){
    if(ts.isFunctionDeclaration(node)&&node.name&&node.body&&["POST","PUT","PATCH","DELETE"].includes(node.name.text))

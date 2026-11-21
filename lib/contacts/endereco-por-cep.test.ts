@@ -1,10 +1,3 @@
-/**
- * A régua do preenchimento por CEP (#3494, fatia 2) — pura, sem rede.
- *
- * Cada caso aqui responde a uma pergunta de produto que a tela não tem como
- * inventar: o que conta como CEP consultável, o que a resposta da BrasilAPI
- * vira em coluna e — o mais importante — o que o CEP NÃO pode sobrescrever.
- */
 import { describe, expect, it } from "vitest";
 
 import {

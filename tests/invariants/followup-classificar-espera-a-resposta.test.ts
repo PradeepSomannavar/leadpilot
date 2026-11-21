@@ -16,51 +16,6 @@ import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 import { isolarFixtureDeFollowup } from "./followup-isolamento";
 import { relogioAncoradoNoBanco } from "./followup-relogio";
 
-/**
- * "MANDA A MENSAGEM → CLASSIFICA A RESPOSTA (ESPERA 24 h)" TEM DE ESPERAR A RESPOSTA.
- *
- * O fluxo mais natural do construtor é uma ação de envio seguida de um nó
- * "Classificar (IA)" com carência de 24 h. A promessa da tela — e do desenho
- * (`docs/superpowers/specs/2026-07-21-followup-system-design.md`, §ai_classify:
- * "entra → waiting_reply; classifica quando (a) inbound chega ou (b) timeout
- * vence") — é: o lead tem as 24 h para responder; só depois disso o fluxo segue
- * por "sem resposta".
- *
- * O caminho de produção ATÉ O CONSERTO, lido no código e MEDIDO aqui na main
- * 610142d21:
- *   1. a 1ª entrada no `ai_classify` devolve `enqueue_turn(classify)` na hora
- *      (`node-handlers.ts`, `case "ai_classify"`), e o motor enfileira o
- *      `followup_turn` SEM `run_after` — o worker o pega no poll seguinte;
- *   2. o handler (`runFlowDrivenTurn`, ramo `classify`) passa como candidato
- *      `lastInboundSinceLastOutbound(...)`, que é `null` quando a última
- *      mensagem é o nosso envio — e `classifyFollowupReply` devolve `no_reply`
- *      sem chamar o modelo;
- *   3. a ponte (`completeTurnForEnrollment`) aplica `classified:no_reply` e
- *      AVANÇA pela saída "sem resposta" — segundos depois do envio. A carência
- *      de 24 h nunca corre.
- *
- * Tudo aqui é produção contra Postgres real: o tick do motor com o adapter pg
- * do worker, a fila `job_queue` com o INSERT das rotas de cron, o `claimJobs`
- * do worker, o handler `createFollowupTurnHandler` com a ponte ligada como em
- * `workers/agent-worker/main.ts`, e as funções de banco que guardam o job
- * (`fn_followup_job_current`, `fn_followup_claim_current`,
- * `fn_followup_apply_step`). Só o MODELO é dublê. O envio da ação não passa
- * pela cadeia de canal (não é o que está sob teste): o turno de envio é
- * reivindicado da fila, a mensagem de saída é gravada como o envio a grava, e
- * a conclusão vai pela MESMA ponte que o worker chama.
- *
- * Quatro casos. A catraca nasceu `it.fails` e foi virada para `it` no conserto
- * (o turno de classify sem resposta nova termina sem concluir o passo):
- *   - controle positivo (normal): o caminho inteiro roda sem exceção, com o
- *     enrollment posto no classificar PELO MOTOR. Existia porque `it.fails` é
- *     satisfeito por QUALQUER falha — fixture quebrada ou throw no handler
- *     deixariam a catraca verde pelo motivo errado; aqui eles reprovam alto;
- *   - a catraca: sem resposta, o job não consome a espera;
- *   - controle 1: COM resposta depois do envio, o job classifica pela classe do
- *     dublê e segue pela aresta dela;
- *   - controle 2: sem resposta e com a carência vencida, o TICK roteia no_reply.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -81,12 +36,6 @@ const CARENCIA_MS = 24 * 60 * 60 * 1000;
 const ENVIO = "Oi! Posso te mandar o link do plano?";
 const log: Logger = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
-// ---- o grafo como o construtor grava ----
-//
-// `ai_classify` v1 (classes, sem `branches`: o `ClassifyForm` emite v1 de
-// propósito), arestas `class_match:<classe>` e `class_match:no_reply` saídas das
-// bolinhas (`conditionForBranch`), `always` na saída "Outros", todas prioridade 0
-// (`onConnect`). O publish é conferido abaixo com o validador de produção.
 const P = { x: 0, y: 0 };
 const GRAFO: FlowGraph = {
   nodes: [
@@ -235,11 +184,6 @@ async function rodarJobsDoFluxo(enrollmentId: string): Promise<number> {
 }
 
 async function mensagem(c: Cenario, direcao: "inbound" | "outbound", texto: string, haSegundos: number): Promise<void> {
-  // Instantes EXPLÍCITOS e segundos inteiros de distância, não `clock_timestamp()`:
-  // o contexto que o handler lê trunca `sent_at` em SEGUNDOS (`isoLocalComOffset`),
-  // e `lastInboundSinceLastOutbound` exige inbound ESTRITAMENTE depois do envio.
-  // Medido: com `clock_timestamp()` envio e resposta caíam no mesmo segundo e a
-  // resposta era lida como "não é depois do envio" — o controle 1 dava no_reply.
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, sent_via, sent_at)
@@ -267,13 +211,6 @@ interface Cenario {
   enrollmentId: string;
 }
 
-/**
- * Org + contato que JÁ conversou (uma inbound antiga, na demanda aberta), o fluxo
- * publicado, e o enrollment levado PELO MOTOR do acionamento até o classificar:
- *   tick(trigger → a1) → tick(a1 enfileira o envio) → o worker reivindica o envio,
- *   grava a mensagem de saída e fecha pela ponte (a1 → c1) → tick(c1).
- * Ao voltar, a última mensagem da conversa é o NOSSO envio.
- */
 async function cenarioAteOClassificar(): Promise<Cenario> {
   const org = randomUUID();
   await pool.query(
@@ -290,9 +227,6 @@ async function cenarioAteOClassificar(): Promise<Cenario> {
     `select channel_session_id from conversations where id = $1`,
     [origem.conversation_id],
   );
-  // O atendimento começou há uma hora (o lead já vinha conversando). Sem isto o
-  // envio, datado de 1 min atrás, cairia antes de `service_started_at` e o
-  // contexto do handler o descartaria (`get-lead-context.ts`, filtro de outbound).
   await pool.query(`update conversations set service_started_at = now() - interval '1 hour' where id = $1`, [
     origem.conversation_id,
   ]);
@@ -379,16 +313,6 @@ describe("classificar a resposta espera a resposta", () => {
     expect(promptsAoModelo).toHaveLength(0);
   });
 
-  /**
-   * Era VERMELHO NA MAIN (610142d21), e por isso nasceu `it.fails`. Medido: depois
-   * do job, o enrollment estava em `e_sem` (status `active`), com o evento
-   * `ai_classified {class: "no_reply"}` no nó `c1` — o lead tinha os segundos
-   * entre o envio e o poll do worker para responder, não as 24 h do nó.
-   *
-   * Virada para `it` no conserto: sem resposta nova, o turno de classify termina
-   * sem concluir o passo, e quem roteia `no_reply` é o tick quando a carência
-   * vence (controle 2).
-   */
   it("sem resposta do cliente, o job NÃO consome a espera: o enrollment segue no classificar, em waiting_reply, sem saída no_reply", async () => {
     const c = await cenarioAteOClassificar();
     const antes = Date.now();

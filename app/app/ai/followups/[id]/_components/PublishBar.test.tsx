@@ -1,15 +1,3 @@
-/**
- * A barra de publicação é o call-site do canvas: é ela quem segura o botão que
- * apaga o nó ou a aresta selecionada — no MESMO assento do irmão que apaga o
- * fluxo inteiro (mesmo ícone de lixeira, mesmo canto). Era essa simetria que
- * faltava (issue #700): um irmão perguntava, o outro não.
- *
- * O canvas (XYFlow) não renderiza em jsdom — depende de medição de DOM. A barra
- * renderiza, então o teste é de COMPORTAMENTO no ponto exato do contrato: até a
- * confirmação, `onDeleteSelection` não é chamado; depois dela, é chamado uma
- * vez; e o diálogo NOMEIA o alvo (nó × aresta), porque quem lê a confirmação
- * precisa saber o que vai embora antes de decidir.
- */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";

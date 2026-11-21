@@ -1,29 +1,3 @@
-/**
- * O E-MAIL DO SISTEMA SEGUE O IDIOMA DA TELA (#4302).
- *
- * ─── O que estava errado ───────────────────────────────────────────────────
- *
- * Quem opera uma organização em espanhol lia a tela em espanhol e recebia
- * « Confirme seu e-mail », « {fulano} convidou você » e « Orçamento mensal de
- * IA » em português. Não era um texto esquecido: cada molde tinha a cópia fixa
- * dentro do próprio arquivo (`acesso-gotrue.ts`, `invite.ts`,
- * `ai-budget-alarm.tsx`), fora do dicionário da interface — e por isso nenhum
- * gate de i18n (que varre `app/` e `components/`) chegava perto.
- *
- * ─── Os quatro grupos de prova ─────────────────────────────────────────────
- *
- *   (a) tabela por locale nos TRÊS moldes: assunto e corpo no MESMO idioma,
- *       pt-BR byte a byte como era;
- *   (b) precedência — mora em `lib/email/idioma-do-email.test.ts`, ao lado do
- *       resolvedor que ela descreve;
- *   (c) locale desconhecido não quebra — idem;
- *   (d) nenhum molde guarda prosa em português fora de `t()`/`traduzir()`, e
- *       toda chave que ele usa tem espanhol no dicionário.
- *
- * (d) existe porque o guarda de tela (`tests/unit/i18n-espanhol-cobre-a-tela`)
- * só olha `app/` e `components/`: sem esta varredura, texto novo de e-mail
- * voltaria a nascer fora do dicionário sem ninguém notar.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -63,12 +37,6 @@ const ALARME = {
   dashboardUrl: "https://crm.exemplo.test/app/ai",
 };
 
-/**
- * O caminho REAL do locale até o molde: o valor cru do destinatário passa pelo
- * resolvedor do sistema. É de propósito que o teste não chame o molde com
- * `"es"` literal — assim a sabotagem do resolvedor (devolver sempre `pt-BR`)
- * tem como reprovar este arquivo.
- */
 function idiomaDe(tag: string): Idioma {
   return idiomaDoEmail({ destinatario: tag });
 }
@@ -220,11 +188,6 @@ describe("(a) alerta de orçamento de IA: assunto e corpo no mesmo idioma", () =
 /** Letra que só aparece em português/espanhol escrito com acento. */
 const ACENTO = /[áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]/;
 
-/**
- * Palavras que só existem na cópia em português. Servem para pegar a prosa que
- * NÃO tem acento (« no {marca}. », « Este link expira em »), que é justamente a
- * que passaria batido numa varredura só por acento.
- */
 const PALAVRA_PT =
   /\b(você|seu|sua|não|para|que|este|esta|expira|convidou|convidado|senha|orçamento|confirme|clique|ignore|copie|cole|atingiu|consumo|mês|organização|dashboard|alerta|no)\b/i;
 
@@ -245,12 +208,6 @@ function textoDoNo(no: ts.Node): string | null {
   return null;
 }
 
-/**
- * O literal está dentro de uma chamada a `t(...)`/`traduzir(...)`?
- *
- * Sobe por `escapeHtml(t(...))` e por `t(...).replace(...)`, que são as duas
- * formas usadas nos moldes, e para em qualquer outro nó.
- */
 function dentroDeTraducao(no: ts.Node): boolean {
   let atual: ts.Node | undefined = no.parent;
   while (atual) {

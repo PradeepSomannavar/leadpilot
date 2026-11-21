@@ -9,24 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardData, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * MUDAR A ETAPA PELO DOSSIÊ.
- *
- * ─── O pedido, de quem usa ──────────────────────────────────────────────────
- *
- * "Quando estou no card de um lead e quero mover de etapa, só dá para arrastar
- * no quadro ou ir na conversa. No card não dá." O dossiê mostrava a etapa como
- * TEXTO no cabeçalho: era a única superfície do negócio sem como mudá-la, e é
- * justamente onde se decide o próximo passo.
- *
- * O seletor não move nada sozinho: ele chama `onMudar`, e o quadro liga esse fio
- * ao MESMO caminho do "Mover para…" do card (`aoMoverPelaLista` → `moverPara`).
- * Por isso a segunda metade deste arquivo renderiza o QUADRO de verdade e mede o
- * move que sai no fio: topo da etapa inteira, `updated_at` do card, a janela do
- * motivo antes da perda e a janela de campos na recusa — as mesmas regras de
- * `mover-etapa-pelo-menu.test.tsx`.
- */
-
 // ─── Dublês do quadro (os mesmos de mover-etapa-pelo-menu.test.tsx) ─────────
 const papel = vi.hoisted(() => ({ podeMover: true }));
 
@@ -49,9 +31,6 @@ vi.mock("@/hooks/leads/useReactivations", () => ({ useReactivations: () => ({ da
 vi.mock("@/components/kanban/EditLeadDialog", () => ({ EditLeadDialog: () => null }));
 vi.mock("@/components/kanban/MoveToOtherPipelineDialog", () => ({ MoveToOtherPipelineDialog: () => null }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
-// O dossiê inteiro puxa linha do tempo, tarefas e propostas. O que se mede aqui
-// é o fio que o QUADRO entrega a ele: o dublê só expõe `etapas`/`onMudarEtapa`
-// como botões. Que o dossiê real monta o seletor com esse fio é o último bloco.
 vi.mock("@/components/kanban/LeadDossier", () => ({
   LeadDossier: (p: { etapas?: Pick<Stage, "id" | "name">[]; onMudarEtapa?: (stageId: string) => void }) => (
     <div data-testid="dossie">

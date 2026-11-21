@@ -1,23 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-/**
- * O CONTADOR DO FORMULÁRIO E O BLOQUEIO DO ENVIO (#3635, fatia 2).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * O campo cortava o texto em 1024 no `onChange` e mostrava um contador cinza:
- * o operador nunca via o estouro — o texto simplesmente parava de entrar, no
- * meio de uma palavra, sem explicação. E a variável `{{n}}` sem exemplo saía
- * assim mesmo; quem reprovava era a Meta, horas depois.
- *
- * ─── O que estes casos medem (em DOM) ───────────────────────────────────────
- *
- * 1. no limite exato o contador diz `1024/1024` e o envio passa;
- * 2. em 1025 o contador diz `1025/1024`, o campo vira ERRO visível e o envio é
- *    bloqueado com a mensagem do campo culpado;
- * 3. variável sem exemplo bloqueia o envio apontando o NÚMERO da variável.
- */
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useLocaleDaOrgAtiva: () => "pt-BR" }));

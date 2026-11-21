@@ -1,8 +1,3 @@
-/**
- * O botão de excluir mora na casca do painel, não em cada formulário — um
- * único lugar cobre os 8 tipos. O loop abaixo é a prova de que nenhum tipo
- * troca o painel por outra casca e perde o botão.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -106,14 +101,6 @@ function montarCom(
   return onChange;
 }
 
-/**
- * O nó `internal_task` no construtor (#1540, item 2).
- *
- * A caixa estava na paleta, no schema, no publish e no motor — e o formulário
- * não: quem arrastava ficava com o `defaultConfig` para sempre, sem poder
- * mudar título, prazo, atribuição nem prioridade. Medir aqui é medir a tela,
- * não o schema (o schema já tem teste próprio em `graph-schema.test.ts`).
- */
 describe("NodeConfigPanel — o formulário do lembrete interno", () => {
   it("⭐ oferece título, prazo, atribuição e prioridade para o tipo internal_task", () => {
     const onChange = montarCom("internal_task");
@@ -197,14 +184,6 @@ describe("NodeConfigPanel — o roteiro que recomeça", () => {
   });
 });
 
-/**
- * #2630 — A ENTRADA POR ETAPA DO FUNIL, na tela.
- *
- * O campo tem de viver no `settings` do grafo (e não em `trigger_config`: na
- * superfície de atendimento o gatilho é obrigado a `manual`, e o publicador
- * responde 422 a qualquer outro kind). A etapa é oferecida PELO NOME — o funil
- * junto, para distinguir as homônimas —, e o grafo guarda o id da etapa.
- */
 describe("NodeConfigPanel — começar quando o card entrar na etapa (#2630)", () => {
   it("⭐ marca a etapa do funil e grava `etapas_do_funil` no grafo, pelo id", async () => {
     const onSettingsChange = vi.fn();

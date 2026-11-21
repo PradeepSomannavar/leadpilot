@@ -1,20 +1,3 @@
-/**
- * O SNAPSHOT DO SERVIDOR É UMA CÓPIA À MÃO — ESTE ARQUIVO É O QUE A IMPEDE DE DIVERGIR.
- *
- * `lib/notifications/prefs.ts` guarda `PREFS_DO_SERVIDOR` escrito à mão, e a
- * duplicata é deliberada: derivar o valor chamando `prefsPadrao()` no escopo do
- * módulo leria o `localStorage` de verdade no navegador, que é exatamente o que
- * `getServerSnapshot` existe para não fazer.
- *
- * Mas duplicata sem vigia diverge. Acrescentar uma categoria a
- * `NOTIFY_UI_CATEGORIES` muda `prefsPadrao()` e não muda o objeto congelado — e
- * aí `getServerSnapshot` devolve um objeto SEM aquela chave. O componente lê
- * `prefs[cat][canal]` e estoura, ou (pior) o React vê valores diferentes dos
- * dois lados e o defeito de hidratação do #690 volta calado.
- *
- * A comparação tem de ser feita SEM `window` — é a única condição em que
- * `prefsPadrao()` é determinístico, e é a condição em que o servidor roda.
- */
 import { afterEach, describe, expect, it } from "vitest";
 
 import { NOTIFY_UI_CATEGORIES, getPrefsSnapshotDoServidor, prefsPadrao } from "@/lib/notifications/prefs";

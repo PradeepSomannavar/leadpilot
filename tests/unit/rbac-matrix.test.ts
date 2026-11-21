@@ -1,15 +1,3 @@
-/**
- * G2-01 — matriz role×endpoint aplicada server-side (spec 13 §4).
- *
- * Por grupo de rota: prova o 403 para role insuficiente e o 200 para o role
- * mínimo da matriz, exercitando os Route Handlers REAIS (auth e Supabase
- * mockados; a decisão de autorização é a de produção via requireRole).
- *
- * Grupos cobertos: settings/api-tokens (admin), team (read manager+/write
- * admin), audit (manager+), inbox/conversations (read viewer+/write agent+),
- * leads (read viewer+/write agent+). Billing: nenhuma rota existe hoje —
- * célula admin-only da matriz fica coberta quando a rota nascer.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -37,11 +25,6 @@ vi.mock("@/lib/audit", () => ({
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-/**
- * Stub PostgREST: qualquer cadeia .from(t).select()...  resolve com o valor
- * configurado em `tables[t]` (default: lista vazia). `rpc` devolve o role
- * efetivo (fn_user_role_in_org) usado pelo requireRole.
- */
 function makeSupabaseStub(role: Role | null, tables: Record<string, unknown> = {}) {
   const chainFor = (table: string) => {
     const result = {
@@ -111,9 +94,6 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-// ---------------------------------------------------------------------------
-// settings/api-tokens — admin only (spec 13 §4: api_tokens = none abaixo de admin)
-// ---------------------------------------------------------------------------
 describe("grupo settings/api-tokens (admin)", () => {
   it("GET nega 403 para manager", async () => {
     session("manager");
@@ -131,9 +111,6 @@ describe("grupo settings/api-tokens (admin)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// team — read manager+ (nota 7), write admin
-// ---------------------------------------------------------------------------
 describe("grupo team (read manager+, write admin)", () => {
   it("GET /team nega 403 para agent", async () => {
     session("agent");
@@ -163,9 +140,6 @@ describe("grupo team (read manager+, write admin)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// audit — manager+ (spec 13 §4 nota 8)
-// ---------------------------------------------------------------------------
 describe("grupo audit (manager+)", () => {
   it("GET /audit nega 403 para agent", async () => {
     session("agent");
@@ -176,9 +150,6 @@ describe("grupo audit (manager+)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// inbox (conversations) — read permite agent; write é agent+ (viewer read-only)
-// ---------------------------------------------------------------------------
 describe("grupo inbox/conversations (read agent 200, write viewer 403)", () => {
   it("GET /conversations permite 200 para agent", async () => {
     session("agent");
@@ -198,19 +169,6 @@ describe("grupo inbox/conversations (read agent 200, write viewer 403)", () => {
     expect(await errorCode(res)).toBe("forbidden_role");
   });
 
-  /**
-   * Esta rota é a que o release 1.2.1 (`d774fcce`) fechou: era a ÚNICA escrita
-   * em `conversations/[id]/*` sem gate, e como a policy de SELECT deixa o
-   * viewer enxergar toda conversa da org, o papel mais fraco do tenant tinha
-   * escrita irrestrita no bucket — 50 MB por arquivo, com service_role.
-   *
-   * O caso nasceu de uma triagem de PR: a `main` fechou o buraco enquanto um PR
-   * de contribuidor editava OUTRO trecho do mesmo arquivo. O merge combinou os
-   * dois corretamente, mas ninguém tinha como PROVAR isso — a única evidência
-   * disponível era ler o `requireRole` no fonte, e presença de símbolo não é
-   * comportamento. Da próxima vez (rebase, squash, ou um PR que toque estas
-   * linhas) o gate cairia em silêncio e nenhum job acusaria.
-   */
   it("POST /conversations/[id]/media nega 403 para viewer", async () => {
     session("viewer");
     const { POST } = await import("@/app/api/v1/conversations/[id]/media/route");
@@ -223,10 +181,6 @@ describe("grupo inbox/conversations (read agent 200, write viewer 403)", () => {
   });
 
   it("POST /conversations/[id]/media deixa agent passar do gate de role", async () => {
-    // Sem este caso, apagar a rota inteira deixaria o teste acima verde — 403
-    // por ausência de import não se distingue de 403 por RBAC. Aqui o agent tem
-    // de PASSAR do gate; o que acontece depois (404 da conversa inexistente no
-    // stub) não é assunto deste caso.
     session("agent");
     const { POST } = await import("@/app/api/v1/conversations/[id]/media/route");
     const res = await POST(
@@ -248,9 +202,6 @@ describe("grupo inbox/conversations (read agent 200, write viewer 403)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// leads — read permite agent (board); write é agent+ (viewer read-only)
-// ---------------------------------------------------------------------------
 describe("grupo leads (read agent 200, write viewer 403)", () => {
   it("GET /pipelines/[id]/board permite 200 para agent", async () => {
     session("agent", {

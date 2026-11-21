@@ -5,21 +5,6 @@ import { PROVEDORES_DE_COBRANCA } from "@/lib/cobranca/vocabulario";
 import { countAs, sql } from "./gov-helpers";
 import { criarOrg, criarUsuarios, erroDe, numero, uuid, valor, vincular } from "./cobranca-helpers";
 
-/**
- * O ARQUIVO DO WEBHOOK DE COBRANÇA — invariante 8 e a parte de
- * `webhook_events_log` do invariante 1 da spec da cobrança do revendedor
- * (§2.4, §12), migration 0601.
- *
- * A linha de cobrança nasce com `organization_id` NULO e corpo `{id,type}`. A
- * policy de leitura da tabela (`webhook_events_log_tenant_read`) vale para
- * QUALQUER membro, sem papel: é a org nula que esconde a linha do tenant. O
- * `23505` de `uniq_webhook_events_log_cobranca` é a idempotência que a rota do
- * webhook trata (linha `processed` → 200; linha `received` → reemite o sinal).
- *
- * Arquivo próprio, e não um caso a mais em cobranca-isolamento.test.ts:
- * tests/invariants/** é congelado, e editar aquele arquivo seria `M`.
- */
-
 const P = "c0b3a001-0000-4000-8000";
 const ORG_A = uuid(P, 1);
 const VIEWER_A = uuid(P, 11);

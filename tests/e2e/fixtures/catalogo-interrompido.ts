@@ -28,11 +28,6 @@ export interface CatalogoInterrompido {
   encerrar(): Promise<void>;
 }
 
-/**
- * Receiver HTTP real da prova de recuperação. Ele assume a origem somente
- * depois que o processo Python próprio foi encerrado e serve exatamente os
- * bytes publicados pela fixture: um corpo fica pausado; o outro perde o socket.
- */
 export async function iniciarCatalogoInterrompido(
   catalogo: CatalogoDeExtensoes,
 ): Promise<CatalogoInterrompido> {

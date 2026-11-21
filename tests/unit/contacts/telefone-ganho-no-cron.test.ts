@@ -1,25 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * #3315 — o CRON de telefones emite `contact.phone_added` quando descobre o
- * número por trás da identidade opaca e tira a ficha do vazio.
- *
- * Este é o único caminho dos quatro que preenche o telefone DEPOIS, por
- * varredura: o contato já existe (nasceu só com o id opaco do WhatsApp), a
- * tabela de tradução do canal aprende o número com o tempo, e é aqui que ele
- * entra. Quem era dono da ficha nunca soube, porque nada avisava a automação.
- *
- * Os três lados que o arquivo prende:
- *
- *   1. EMITE UMA vez, com o CONTATO CERTO (é `c.id`, não o da sessão sorteada) e
- *      o número canônico — o mesmo que o UPDATE gravou.
- *   2. NÃO emite quando o UPDATE não casou linha: entre a seleção do lote e a
- *      gravação há I/O de rede por contato, e a ficha pode ter ganhado número por
- *      outra via. `carimbar` devolve `false` exatamente nesse caso.
- *   3. NÃO emite quando o canal não respondeu — sem telefone não há ganho nenhum,
- *      e o carimbo sozinho (o `phone_lookup_at` da fila) não é um ganho.
- */
-
 const ops: { tabela: string; op: string; payload?: unknown }[] = [];
 let emitidos: Array<Record<string, unknown>>;
 let contatos: Record<string, unknown>[];

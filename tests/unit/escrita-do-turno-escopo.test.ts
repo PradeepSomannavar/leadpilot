@@ -1,18 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/**
- * AS ESCRITAS DO TURNO SÓ ALCANÇAM REGISTROS DO CONTATO DA CONVERSA.
- *
- * Mesma regra das leituras (`leitura-do-turno-escopo*.test.ts`), agora na
- * ponte, para toda escrita que recebe o alvo por identificador: id de outro
- * cliente e id inexistente recebem a MESMA recusa, com o mesmo número de
- * consultas, e o handler não roda. Sem contato do turno, nada muda.
- *
- * A asserção é sobre a CADEIA: monta a ferramenta como o turno monta
- * (`pickToolsFromMcp`). O handler é substituído por um espião: o que se mede
- * aqui é se a ponte deixa a chamada chegar até ele.
- */
-
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: vi.fn().mockResolvedValue(undefined) }));
 
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");

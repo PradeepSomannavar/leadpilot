@@ -1,13 +1,3 @@
-/**
- * Dublê do cliente de serviço (`createAdminClient()`) para as rotas do dono da
- * cobrança.
- *
- * Grava cada cadeia do PostgREST (tabela, método, argumentos) e responde pelo
- * `responder` do caso. É o que deixa o teste afirmar O QUE a rota mandou ao
- * banco: o payload do UPDATE, o filtro do compare-and-set, a ausência de
- * escrita. Não é só o status HTTP. Toda cadeia é `await`-ável em qualquer
- * ponto, como a do cliente real.
- */
 export interface Passo {
   metodo: string;
   args: unknown[];

@@ -45,10 +45,6 @@ const mockProposalData = {
   ],
 };
 
-// P5: DocumentoCanvas também busca a lista de modelos da organização em
-// paralelo ao documento — o mock roteia por URL, como em DocumentoCanvas.test.tsx,
-// senão a proposta cai na chamada de /settings/proposal-templates e quebra o
-// "modelosDisponiveis.map" do canvas.
 function mockProposalGet(data: unknown) {
   mocks.get.mockImplementation(async (url: string) =>
     url.includes("/settings/proposal-templates") ? { data: [] } : { data },
@@ -89,9 +85,6 @@ describe("editor de propostas", () => {
 
   it("recalcula o total ao editar preço unitário", async () => {
     const user = userEvent.setup();
-    // Item manual (sem product_id): preço editável. Item de catálogo tem o
-    // preço travado na tela (C3 §5.1 — o servidor resolve do catálogo e
-    // ignora o que a tela mandar).
     mockProposalGet({
       ...mockProposalData,
       itens: [{ ...mockProposalData.itens[0]!, product_id: null }],

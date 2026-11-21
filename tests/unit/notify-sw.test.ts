@@ -3,12 +3,6 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * O service worker é JavaScript de navegador servido cru de `public/` (ADR-0006,
- * D3): não passa por bundler nem por TypeScript. Este teste o executa num
- * contexto `vm` com um `self` falso e chama os handlers como o navegador
- * chamaria.
- */
 const FONTE = readFileSync("public/notify-sw.js", "utf8");
 const ORIGEM = "https://crm.example";
 

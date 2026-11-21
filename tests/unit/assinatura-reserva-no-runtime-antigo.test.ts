@@ -1,20 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A RESERVA DA ASSINATURA NO RUNTIME ANTIGO (`runAgent`) — chave e provider
- * andam juntos (#1672, triagem).
- *
- * Sem login utilizável, `runAgent` pega a chave `openai` da empresa como
- * reserva. A versão continua dizendo `openai-assinatura`, e montar o modelo
- * com ESSE provider mandaria a chave de API ao endpoint do Codex
- * (`api.openai.com/v1`), que não a aceita: a reserva existiria e
- * nunca responderia. O motor (`resolveOrgLlmConfig`) já devolvia o provider da
- * reserva junto da chave; este arquivo amarra o mesmo par no `runAgent`.
- *
- * O dublê de `createOpenAI` guarda com que endereço o modelo foi montado e
- * para o turno ali — nada sai para a rede.
- */
-
 const montagens: Array<{ apiKey?: string; baseURL?: string }> = [];
 vi.mock("@ai-sdk/openai", () => ({
   createOpenAI: (opcoes: { apiKey?: string; baseURL?: string }) => {

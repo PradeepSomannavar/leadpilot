@@ -1,18 +1,3 @@
-/**
- * A REGRA do cron `recover-stuck-calls`.
- *
- * Ligação SIP recebida que caía antes de o AudioSocket conectar ficava
- * `voice_calls.status='ringing'` para sempre, e o painel de voz a adotava no
- * boot como "ligação chegando" (medido numa VPS em 2026-11-04). Cada propriedade
- * abaixo existe porque errar nela recria um defeito:
- *
- *   1. só mexe em `starting`/`ringing` mais velha que o prazo, medida por
- *      `created_at` — encerrar cedo derruba toque de verdade;
- *   2. o UPDATE repete o filtro de status — sem esse claim, uma ligação
- *      atendida entre o SELECT e o UPDATE seria encerrada no meio da conversa;
- *   3. o UPDATE filtra `organization_id` — é service role, sem RLS;
- *   4. rodada que a corrida esvaziou não conta como encerramento.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -28,11 +13,6 @@ interface Chamada {
   valores?: Record<string, unknown>;
 }
 
-/**
- * Dublê mínimo: registra o que foi pedido e devolve o que a rodada encontraria.
- * Método não previsto estoura, para o teste não passar por um caminho que ele
- * não modela.
- */
 function clientDuble(presas: { id: string; organization_id: string }[], atualizadas?: { id: string }[]) {
   const chamadas: Chamada[] = [];
   const client = {

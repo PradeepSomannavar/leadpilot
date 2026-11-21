@@ -1,22 +1,3 @@
-/**
- * UM CLIQUE NÃO VIRA ORIGEM DE DOIS CONTATOS — a sequência que a triagem do
- * PR #3906 achou lendo o código (doc de decisão 259, defeito 3):
- *
- *   1. X clica no link rastreável; o clique fica sem dono.
- *   2. Y, que nunca viu o site, escreve logo depois sem código: a dedução pelo
- *      horário reserva o clique para Y e estampa Y como "veio do site".
- *   3. X manda a mensagem COM o `[ref:]` daquele clique: o código é prova, e
- *      `casarClickRef` dá o clique a X.
- *
- * Antes do conserto, Y continuava estampado com as UTMs do clique de X — e a
- * origem, travada pelo primeiro toque, nunca mais saía. O que se mede aqui é o
- * ESTADO no fim: só X tem a origem do site; Y volta a ser o que era, no
- * contato e no card que copiou a origem ao nascer.
- *
- * O banco é um PostgREST de mentira COM ESTADO: as três peças reais
- * (`casarOrigemPorHorario`, `casarClickRef`, `estamparOrigemDaPagina`) leem e
- * escrevem as mesmas linhas, na ordem da ingestão.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { estamparOrigemDaPagina } from "@/lib/leads/origem-do-site";

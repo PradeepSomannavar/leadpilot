@@ -1,23 +1,3 @@
-/**
- * O CONTATO QUE VOLTA DO DIÁLOGO É O CONTATO, NÃO O ENVELOPE.
- *
- * `POST /api/v1/contacts` responde `ok(createContactHandler(...))`, e `ok()` já
- * embrulha — o corpo na rede é `{ data: { contact, action } }`. Quem lê
- * `resposta.data` recebe `{ contact, action }` e, se repassar isso como se
- * fosse o contato, o `id` sai `undefined`: o contato nasce no banco e a
- * marcação que abriu o diálogo continua sem ninguém. Nada na tela reclama.
- *
- * ⚠️ POR QUE ESTE ARQUIVO EXISTE AO LADO DE `VinculoDaMarcacao.test.tsx`.
- * Aquele dubla o `NewContactDialog` inteiro e chama `onCriado` com um objeto
- * que ELE mesmo escreve — prova que o fio está ligado do diálogo para cima, e
- * é cego justamente para o andar de baixo, que é onde o defeito morava. Aqui
- * roda o componente de verdade, sobre o `apiClient` de verdade, com o `fetch`
- * devolvendo o corpo EXATO da rota.
- *
- * A ligação de compilação é o `ApiSuccess<CreateContactResult>` do fixture: se
- * a rota mudar de forma, este arquivo para de compilar em vez de continuar
- * verde medindo a forma antiga.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -61,9 +41,6 @@ const CONTATO = {
   created_at: "2026-09-14T10:00:00.000Z",
   updated_at: "2026-09-14T10:00:00.000Z",
   last_activity_at: null,
-  // Contato recém-criado pela tela ainda não é cliente: quem carimba é o
-  // agendamento, com a regra "Clientes pela agenda" ligada (migration 0262), e
-  // este caso é o do cadastro manual.
   first_service_at: null,
   ai_opt_out: false,
 } satisfies Contact;

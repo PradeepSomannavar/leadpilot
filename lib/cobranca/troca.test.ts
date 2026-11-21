@@ -80,9 +80,6 @@ describe("trocarPlanoDaOrg", () => {
   // Se a assinatura está ativa, upgrade usa o fluxo proporcional. Sem dados
   // suficientes do período pago, a operação falha fechada e não agenda plano.
   it("⭐ upgrade com cobrança cheia em aberto e a linha atrasada: recusa, sem ajuste sobre o período antigo", async () => {
-    // Linha ainda 'ativa' com o período antigo, mas um Assinar já gravou link vivo e
-    // assinatura nova (aviso de remoção da antiga perdido). Sem a guarda, o ajuste
-    // seria calculado sobre o período velho e somaria à cobrança cheia.
     m.linha = { ...PAGANDO, provedor: "asaas", provedor_assinatura_id: "sub_nova", checkout_url: "https://pay.example/cheia", checkout_expira_em: "2026-10-11T12:00:00Z" };
     expect(await trocar("pro", "empresa")).toMatchObject({ ok: false, status: 409, code: "pagamento_do_periodo_pendente" });
     expect(iniciarAjusteProporcional).not.toHaveBeenCalled();
@@ -293,10 +290,6 @@ describe("trocarPlanoDaOrg", () => {
     expect(trocarNoProvedor).not.toHaveBeenCalled();
   });
 
-  // #2609: com a id da sessão guardada, o link em aberto NÃO trava mais a troca —
-  // a sessão expira NO PROVEDOR (antes da escrita), a troca vale na hora e o link
-  // antigo deixa de valer. Sem a id guardada (linha anterior à 0641) não há o que
-  // expirar, e vale a recusa do teste acima.
   it("⭐ #2609 link em aberto com a sessão guardada: a troca expira a sessão no provedor, conclui e limpa o link", async () => {
     m.linha = {
       ...EM_TESTE, provedor: "stripe",
@@ -321,9 +314,6 @@ describe("trocarPlanoDaOrg", () => {
     expect(escritas()).toEqual([]);
   });
 
-  // A recusa NÃO transitória é a mais cara de perder: a Stripe recusa (400) expirar
-  // a sessão que já foi PAGA e cujo aviso ainda não chegou. Seguir com a troca aí
-  // gravaria o plano novo para quem acabou de pagar o antigo.
   it("#2609 o provedor recusou expirar (sessão já paga): a mesma recusa de sempre, e nada muda", async () => {
     m.linha = {
       ...EM_TESTE, provedor: "stripe",

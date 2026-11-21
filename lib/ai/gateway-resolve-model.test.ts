@@ -1,22 +1,3 @@
-/**
- * O que este teste protege: **o modelo de CHAT tem que virar um provider
- * explícito quando não há gateway.**
- *
- * `isAiGatewayConfigured()` já devolvia `true` com só `ANTHROPIC_API_KEY` — a
- * única chave que o `install.sh` exige. Mas quem executava passava o id como
- * STRING, e no AI SDK id com barra é resolvido pelo **gateway da Vercel mesmo
- * sem chave**, caindo no plano anônimo:
- *
- *     Unauthenticated. Configure AI_GATEWAY_API_KEY or use a provider module.
- *
- * Resultado observado numa instalação self-host real: o `ai-sentiment-worker`
- * falhava em loop, uma vez por mensagem recebida. Ou seja, a checagem dizia
- * "tem IA" e a execução dizia "não tem" — desalinhados.
- *
- * A asserção é sobre o TIPO do retorno, mesma lógica do `embed.test.ts`:
- * string = "deixa o gateway resolver"; objeto = "provider explícito". É a única
- * diferença observável sem rede.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const envMock: Record<string, string> = {};

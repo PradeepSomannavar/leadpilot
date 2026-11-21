@@ -1,24 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O ENDEREÇO DE CAPTURA SÓ MUDA COM ADMIN, MFA E `{token}` NO TEXTO.
- *
- * ─── Por que cada guarda está aqui ──────────────────────────────────────────
- *
- * A linha que esta action grava decide PARA QUAL NÚMERO o tráfego pago da
- * organização é despejado. Trocá-la sem querer — ou por quem não devia — manda
- * os leads de quem anuncia para o WhatsApp de outra pessoa, e nada quebra: a
- * página continua respondendo, o anúncio continua rodando, e o dono descobre
- * pelo telefone que parou de tocar. Por isso o mesmo par admin+MFA das outras
- * conexões desta tela.
- *
- * O `{token}` no texto é a outra guarda, e ela não é estética: sem ele a
- * mensagem chega sem ref, a conversa entra sem origem, e a tela teria dito
- * "salvo". O `check` da migration 0381 cobra a mesma coisa no banco — aqui a
- * recusa acontece ANTES de qualquer escrita, com motivo que a tela sabe
- * mostrar.
- */
-
 const USUARIO = "11111111-1111-4111-8111-111111111111";
 const ORG = "22222222-2222-4222-8222-222222222222";
 
@@ -110,13 +91,6 @@ describe("updateCapturaDeUtm", () => {
   });
 
   it("celular brasileiro sem código do país é recusado, não vira número dos EUA", async () => {
-    // O caso acima cobre o formato de DEZ dígitos, extinto no celular desde o
-    // nono dígito. O formato em vigor tem ONZE (DDD 2 + 9), e com o piso do
-    // `+` automático em 11 ele passava: `11999999999` virava `+11999999999`,
-    // casava com a regex e era GRAVADO — um número dos Estados Unidos que
-    // existe. O tráfego pago da organização passaria a tocar o telefone de
-    // outra pessoa sem nada quebrar, que é exatamente o desastre que a guarda
-    // foi escrita para impedir.
     const resultado = await updateCapturaDeUtm({ ...ENTRADA, whatsapp_e164: "11 99999-9999" });
 
     expect(resultado.ok).toBe(false);
@@ -125,10 +99,6 @@ describe("updateCapturaDeUtm", () => {
   });
 
   it("o `+` automático só começa em doze dígitos", async () => {
-    // A outra borda do mesmo conserto, para o piso não subir de novo por
-    // engano: nenhum número brasileiro LOCAL chega a doze dígitos, então daqui
-    // para cima o digitado só pode estar carregando código de país (55 + fixo
-    // de dez, aqui).
     const resultado = await updateCapturaDeUtm({ ...ENTRADA, whatsapp_e164: "551199999999" });
 
     expect(resultado).toEqual({ ok: true });

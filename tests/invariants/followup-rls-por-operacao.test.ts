@@ -12,20 +12,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * A RLS DE FOLLOW-UP É POR OPERAÇÃO (issue #1913, migration 0489).
- *
- * `followup_enrollments` e `followup_flow_pointers` tinham UMA policy `for all`,
- * USING = membro da organização, sem papel mínimo. Pelo PostgREST — o JWT da
- * sessão fala com ele direto, sem rota — `viewer` e `agent` apagavam a inscrição
- * (e, pela cascata, a trilha e os turnos agendados) ou o fluxo inteiro. O PR
- * #1912 tira a única coisa que barrava isso por acidente (a guarda de geração
- * recusando a cascata), então a trava tem de estar na policy.
- *
- * Agora a escrita espelha as rotas: toda rota que escreve nestas tabelas pela
- * sessão exige `manager`. Os casos com ⭐ são os que a policy `for all` deixava
- * passar.
- */
 const ORG_B = "cccccccc-1913-4000-8000-00000000000b";
 const CONTATO_B = "cccccccc-1913-4000-8000-0000000000cb";
 const VERSAO = "cccccccc-1913-4000-8000-000000000001";

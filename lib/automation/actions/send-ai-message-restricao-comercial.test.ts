@@ -1,47 +1,3 @@
-/**
- * #3274 — A RESTRIÇÃO COMERCIAL NA MENSAGEM ESCRITA PELA IA.
- *
- * ═══ O defeito que este arquivo tranca ═══
- *
- * `send_ai_message` gera o texto por IA e o entrega por `sendMessageHandler` SEM
- * atravessar a cadeia `before_send`. Nas outras portas que falam com o cliente, o
- * gate `commercial_restriction` (#2877, levado adiante pelo #3270) barra o corpo
- * com preço e passa a conversa para a equipe. Nesta ação não havia régua nenhuma:
- * numa organização com a camada `restricao_comercial` ligada ("valores e
- * negociação só com a equipe"), uma automação mandava preço escrito pela IA.
- *
- * ═══ O que se prova aqui, e por que assim ═══
- *
- * O dublê é o CLIENTE do banco, não a função de decisão: o detector
- * (`contemAssuntoComercialNaSaida`), a composição (`restricaoComercialBarra`) e a
- * leitura da camada (`comercialExigeHumanoViaSupabase`) rodam de verdade, sobre a
- * resposta que o dublê dá para `org_guardrail_layers` — a mesma forma do vizinho
- * `lib/followup/enviar-texto-fixo.test.ts`, o outro caminho que ganhou esta régua.
- * Dublar a decisão provaria só que a ação chama uma função — o que um `void`
- * satisfaz.
- *
- * Spec 34: a automação dispara por regra, então o cliente NÃO perguntou nada. Barrado,
- * o texto é reescrito UMA vez (a segunda geração recebe o trecho que a trava
- * apontou) e a conversa NÃO passa para a equipe. O orquestrador do CRM
- * (`triggerHandoff`) segue dublê só para provar que NUNCA é chamado.
- *
- * ═══ O que este arquivo NÃO prova ═══
- *
- *   - que a camada `restricao_comercial` aparece numa tela (o painel de guardrails
- *     tem testes de rota próprios);
- *   - que a ação `send_whatsapp_message` (template) está coberta: a issue #3274
- *     delimita o pedido à mensagem escrita pela IA, e o template não passa por
- *     esta régua aqui;
- *   - o envio real ao canal: `sendMessageHandler` é dublê, como no vizinho
- *     `send-ai-message.test.ts`.
- *
- * ═══ Sabotagem medida (Spec 34) ═══
- *
- *   devolver o `triggerHandoff` ao ramo barrado → previsto 2 vermelhos (os dois
- *   casos em que o texto é barrado); tirar a segunda geração → previsto 1
- *   vermelho (o caso "primeira barrada, segunda limpa"). O caso do texto neutro
- *   é o que impede que uma ação que nunca envia nada satisfaça este arquivo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
@@ -98,12 +54,6 @@ interface LeituraNoBanco {
   operacao: "select" | "update";
 }
 
-/**
- * Dublê do cliente admin. A resposta de `org_guardrail_layers` é o ESTADO que o
- * teste escolhe: `true` (camada ligada), `false` (desligada) ou `"falha"` (a
- * leitura estoura — o caso da falha fechada). Toda ida ao banco entra em `idas`,
- * para o teste afirmar o que NÃO foi lido nem escrito.
- */
 function bancoFalso(
   camadaComercial: boolean | "falha",
   /** O que a última mensagem da conversa é: do cliente (esperando), nossa, ou a leitura estoura. */

@@ -5,26 +5,6 @@ import { expect, test, type Page } from "./helpers/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
-/**
- * O CANAL MUDO APARECE NA CENTRAL — E SOME QUANDO DEIXA DE SER VERDADE.
- *
- * Doc 11, decisão B do dono. O canal nasce em modo de teste e só responde aos
- * números autorizados; o defeito é o esquecimento, e o sintoma é o pior
- * possível: as mensagens chegam no Inbox e a IA nunca responde, então quem
- * instalou conclui que o produto está quebrado.
- *
- * Esta spec prova o laço inteiro PELA TELA, que é o que a doutrina de QA Visual
- * pede — o teste da rota prova o mesmo por dentro, e nenhum dos dois substitui
- * o outro:
- *
- *   1. o aviso aparece na Central, com a frase que o operador lê;
- *   2. o número de teste é autorizado EM CONEXÕES, clicando;
- *   3. na rodada seguinte o aviso some da lista de abertos.
- *
- * O passo 2 é o que separa esta prova de um `update` no banco: quem fecha o
- * aviso é o caminho que o operador percorre, não uma escrita nossa.
- */
-
 const credenciais = credenciaisSupabaseDeTeste();
 const db = createClient(credenciais.url, credenciais.serviceRole, {
   auth: { persistSession: false },
@@ -125,13 +105,6 @@ test.describe("o canal em modo de teste avisa na Central", () => {
     await page.reload();
     await expect(avisoNaCentral(page)).toHaveCount(1);
 
-    // ── O laço de retorno, pela tela: autorizar um número em Conexões ──────
-    // A rota é `/app/connections` — Conexões NÃO mora sob Configurações. Esta
-    // spec apontava para `/app/settings/connections`, que não existe: o teste
-    // pousava no 404 do produto e o único sintoma era "elemento não
-    // encontrado", 60s depois. Os seletores abaixo são os mesmos que
-    // `pre-go-live-whatsapp.spec.ts` já exerce nesta mesma tela — o painel se
-    // abre por "Configurar acesso da IA", e a lista é um campo com rótulo.
     await page.goto("/app/connections");
     await expect(page.getByText(`WhatsApp mudo ${SUFIXO}`, { exact: true })).toBeVisible({
       timeout: 60_000,

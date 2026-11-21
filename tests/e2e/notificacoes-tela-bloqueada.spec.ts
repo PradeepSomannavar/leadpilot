@@ -1,20 +1,3 @@
-/**
- * O QUE O AVISO MOSTRA COM O CELULAR BLOQUEADO — a escolha da empresa, pela tela.
- *
- * O admin abre Configurações › Notificações, vê o padrão ("só quem mandou"),
- * troca, recarrega e encontra o que escolheu. Quem não é admin vê a escolha em
- * vigor e não consegue mudá-la.
- *
- * O que este spec NÃO prova, e por quê: a redação do push (o funil em
- * `lib/notifications/web_push.ts`) e o DELETE da inscrição ao sair. O ambiente
- * de e2e não tem par VAPID (ver `notificacoes-diz-o-que-falta.spec.ts`), então
- * não existe inscrição para redigir nem para apagar. Os dois são provados nos
- * testes unitários (`lib/notifications/web_push.test.ts`,
- * `tests/unit/push-sai-so-pelo-funil.test.ts`, `lib/notifications/push_client.test.ts`).
- *
- * O banco é compartilhado entre specs: o caso do admin volta a escolha para o
- * padrão no `finally`.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 

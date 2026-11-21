@@ -17,22 +17,6 @@ vi.mock("@/lib/agenda/google/sync-executor", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-// QUANTAS VEZES POR HORA UMA AGENDA PARADA CUSTA AO GOOGLE (PR #2866).
-//
-// O PR troca o cron da sincronização de 15 em 15 min para 1 em 1 min. O ok do
-// dono veio com uma condição: medir as chamadas por hora numa agenda parada,
-// antes e depois. Aqui a rota e o executor são os de produção; só o banco e o
-// Google são dublês, e o relógio é simulado.
-//
-// O detalhe que decide o número é o atraso. A página final grava "próxima
-// leitura em +15 min" DEPOIS da ida ao Google, então o prazo fica em
-// T + atraso + 15 min. Com o passo de 15 min, o tick seguinte chega segundos
-// antes desse prazo e a agenda só é lida no outro: a cada 30 min. Um dublê sem
-// atraso daria 4 por hora e esconderia isso.
-//
-// O segundo caso é a falha do catálogo: só o sucesso grava `catalog_checked_at`,
-// e sem recuo a rota tentaria de novo a cada tick.
-
 const ENTRYPOINT = readFileSync(path.join(process.cwd(), "docker/scheduler/entrypoint.sh"), "utf8");
 
 /** O passo em minutos do cron da sincronização, lido do crontab do scheduler. */

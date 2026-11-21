@@ -2,23 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { createSupabaseSilenceSweepDb } from "./silence-sweep";
 
-/**
- * `loadContactIdsEmCooldown` — a query REAL contra o PostgREST (produção),
- * não o fake em memória nem a reimplementação em SQL cru dos invariantes.
- *
- * Sem este arquivo, a query que de fato roda em produção nunca era chamada
- * por nenhum teste — só um fake (lib/followup/silence-sweep-cooldown.test.ts)
- * e uma cópia em raw SQL (tests/invariants/followup-silence-sweep.test.ts, que
- * precisa de Postgres) exercitavam a LÓGICA de cooldown. É a mesma classe de
- * risco que o cabeçalho de tests/invariants/followup-silence-sweep.test.ts já
- * documenta para `loadSilentContactIds` (PR #420: produção e a cópia em SQL
- * já divergiram uma vez, e um teste media a cópia errada).
- *
- * O fake abaixo grava a cadeia de chamadas (.eq/.in/.not/.gte) em vez de
- * FILTRAR de verdade (isso é trabalho do Postgres) — o que se prova aqui é
- * que a rota de produção pede as colunas certas (updated_at, não started_at;
- * exclui os status vivos) e traduz a resposta corretamente.
- */
 function fakeAdmin(rows: Array<{ contact_id: string }>) {
   const chamadas: Array<{ metodo: string; args: unknown[] }> = [];
   const chain: Record<string, unknown> = new Proxy(

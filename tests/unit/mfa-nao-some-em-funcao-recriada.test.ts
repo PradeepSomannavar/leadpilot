@@ -1,47 +1,3 @@
-/**
- * O PORTÃO DE MFA NÃO SOME QUANDO A FUNÇÃO É RECRIADA.
- *
- * ## O defeito, achado numa triagem (PR #789)
- *
- * Para aceitar uma chave nova em `settings.agenda`, um PR recriou
- * `fn_agenda_settings` — e escreveu o corpo novo a partir da versão ORIGINAL da
- * função, não da que estava em vigor. No caminho perdeu a linha
- *
- *     if not public.fn_session_mfa_proven() then raise exception ...
- *
- * que a migration 0229 tinha acrescentado. `create or replace` troca a
- * definição inteira e não avisa o que sumiu.
- *
- * ⚠️ O ALCANCE PASSA DO TESTE. O apêndice do `supabase/baseline.sql` repetia o
- * mesmo corpo, e o baseline é o que o `update.sh` re-aplica: a atualização
- * REMOVERIA de quem já rodava uma proteção que ele tinha. E a verificação
- * migration↔baseline passava verde, porque o espelho estava fiel — fiel
- * carregando o defeito.
- *
- * ## Por que a cerca é de CLASSE, e não deste caso
- *
- * Porque as irmãs não se parecem por fora. São 14 portões espalhados por
- * funções de agenda, Google, anonimização de contato e conexão de canal, e o
- * próximo PR que recriar qualquer uma delas comete o mesmo erro pelo mesmo
- * motivo — sem nenhuma semelhança textual com este. Consertar por instância é
- * como esse defeito volta.
- *
- * ## A regra, em uma frase
- *
- * Num arquivo aplicado de cima para baixo, a ÚLTIMA definição de uma função é a
- * que vale. Então: se alguma definição anterior de uma função tinha o portão, a
- * última também tem. Vale para o `baseline.sql` (o que o self-hoster aplica) e
- * para a cadeia de `migrations/` em ordem de versão (o que um clone replica).
- *
- * O que esta cerca NÃO faz: ela não exige portão em função nova, e não opina
- * sobre QUAIS funções deveriam tê-lo. Ela só proíbe a perda silenciosa — que é
- * o modo de falha real, porque ninguém remove um portão de propósito e sem
- * dizer.
- *
- * ## Comando
- *
- *     npx vitest run tests/unit/mfa-nao-some-em-funcao-recriada.test.ts
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -78,15 +34,6 @@ function fimDoCorpo(sql: string, inicio: number): number {
   return fim === -1 ? sql.length : fim;
 }
 
-/**
- * As definições de função de um arquivo SQL, na ordem em que o Postgres as
- * executa. O corpo termina onde fecha o MESMO delimitador que o abriu (`$$`,
- * `$function$`, `$fn$`...): parar ali evita capturar o portão da função
- * SEGUINTE e concluir que esta o tem. Cortar no primeiro `$$;` falhava com
- * `$function$`, porque o corte avançava sobre as funções seguintes: a
- * `fn_mesclar_contatos` da main "tinha portão" emprestado de outra função, e
- * a redefinição do #4493 parecia perdê-lo.
- */
 function definicoesDe(sql: string, origem: string, base: number): Definicao[] {
   const achados: Definicao[] = [];
   ABERTURA.lastIndex = 0;
@@ -103,10 +50,6 @@ function definicoesDe(sql: string, origem: string, base: number): Definicao[] {
   return achados;
 }
 
-/**
- * As funções que perderam o portão: alguma definição anterior o tinha, e a
- * última — a que vale — não tem.
- */
 function perdas(definicoes: Definicao[]): Array<{ funcao: string; tinhaEm: string; perdeuEm: string }> {
   const porFuncao = new Map<string, Definicao[]>();
   for (const d of definicoes) {
@@ -154,9 +97,6 @@ const definicoesDasMigrations = arquivosDeMigration.flatMap((arquivo, i) =>
 
 describe("recriar uma função não apaga o portão de MFA dela", () => {
   it("o instrumento enxerga: há portões a perder nos dois artefatos", () => {
-    // CONTROLE DE VACUIDADE. Sem ele, um regex quebrado (ou um rename de
-    // `fn_session_mfa_proven`) faria os dois casos abaixo passarem medindo o
-    // conjunto vazio — e "nenhuma perda" leria exatamente como "tudo certo".
     expect(
       definicoesDoBaseline.filter((d) => d.temPortao).length,
       "a sonda não achou portão NENHUM no baseline: ou o parser quebrou, ou o portão mudou de nome — em qualquer dos casos esta cerca está medindo o vazio",

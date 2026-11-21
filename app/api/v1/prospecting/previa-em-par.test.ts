@@ -1,13 +1,3 @@
-/**
- * PROVA EM PAR (B2): a prévia que a PESSOA pede (clique → rota `prever_abordagem`)
- * e a que o SISTEMA gera sozinho (preparo automático, a cada minuto) chegam ao
- * modelo com os MESMOS argumentos, para o MESMO candidato. Se divergirem, a tela
- * mostra uma copy e o envio usa outra — e o operador revisou o que não sai.
- *
- * Lei: `docs/doctrine/prova-em-par.md`. Os dois lados chamam
- * `gerarPreviaDoCandidato` (`lib/prospecting/previa-gerar.ts`); este teste mede
- * o que realmente chegou em `gerarAbordagemDeFormulario`, não que a função existe.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

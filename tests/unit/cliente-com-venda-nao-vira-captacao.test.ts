@@ -1,36 +1,3 @@
-/**
- * #3644 — QUEM JÁ COMPROU NÃO VOLTA COMO CAPTAÇÃO.
- *
- * ═══ O defeito, medido na issue ═══
- *
- * `garantirLeadDaConversa` só tratava como cliente quem tinha
- * `contacts.first_service_at` preenchido E `settings.crm.cliente_pela_agenda`
- * ligado. Quem comprou sem nunca ter agendado nada tem a coluna nula, então a
- * conversa do dia seguinte nascia no funil PADRÃO (`is_default`, "Aquisição ›
- * Abordagem") — como lead frio. O funil de entrada mede quem é novo, e a
- * recompra entrava na conta; o pós-venda ficava invisível.
- *
- * ═══ O que este arquivo mede ═══
- *
- *   1. a REGRA PURA (`lib/leads/cliente-pela-venda.ts`): chave desligada =
- *      comportamento antigo; ganha vira cliente; só perdida não; a janela de
- *      pós-venda (dentro, fora e na borda); configuração torta vira o padrão;
- *   2. o CAMINHO REAL, chamando `garantirLeadDaConversa` com o client dublado —
- *      a função de produção, não uma cópia da consulta: funil de clientes
- *      marcado (nasce nele, com a venda na linha do tempo), sem funil de
- *      clientes (cai no padrão, com o aviso), só perdida, negócio aberto
- *      (`ja_existe`), janela de pós-venda;
- *   3. os CONTROLES do que não podia mudar: lead frio sem venda e sem
- *      agendamento continua na captação; `first_service_at` continua valendo
- *      exatamente como antes;
- *   4. o CUSTO: nenhuma consulta a mais por mensagem recebida — a mensagem de
- *      uma conversa que já tem card custa as MESMAS duas leituras de antes, e a
- *      leitura da venda só acontece com a chave ligada.
- *
- * O dublê aplica os filtros de `eq` e devolve por (tabela, filtro): é o que
- * permite separar a leitura de negócio ABERTO da de negócio GANHO — as duas na
- * mesma tabela, e trocá-las faria tudo abaixo passar pelo motivo errado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/logger", () => ({
@@ -57,11 +24,6 @@ import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
 import { formatValorDoNegocio } from "@/lib/money";
 import { regrasDeCliente } from "@/lib/schemas/settings";
 
-/**
- * O valor sai do MESMO formatador da produção (o `Intl` usa espaço
- * inquebrável depois de "R$"): escrever o literal aqui mediria a cópia, e a
- * cópia com espaço comum reprovaria o texto certo.
- */
 const VALOR = formatValorDoNegocio(120_000, "BRL");
 
 const ORG = "org-1";
@@ -128,11 +90,6 @@ function novaCena(parcial: Partial<Cena> = {}): Cena {
   };
 }
 
-/**
- * O dublê do `SupabaseClient`: aplica `eq`, projeta o `select` e resolve por
- * (tabela, filtros). Registrar CADA leitura é metade do teste — o critério
- * "sem N+1 por mensagem recebida" só se prova contando.
- */
 function adminFake(c: Cena) {
   const tabela = (nome: string) => {
     const filtros: Record<string, unknown> = {};

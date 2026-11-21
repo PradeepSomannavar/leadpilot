@@ -1,8 +1,3 @@
-/**
- * Fornecedor sintético: socket HTTP + protocolo/SDK MCP reais. Não é ERP real,
- * autenticação da rota do app nem modelo público. A exceção de loopback vive
- * SOMENTE nesta junta de teste; o fetch/antiSSRF produtivo permanece intacto.
- */
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fetchDeSaida } from "@/lib/mcp/servidor-externo/chamada";

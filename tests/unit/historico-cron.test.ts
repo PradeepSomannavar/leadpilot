@@ -2,13 +2,6 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ClienteWaha from "@/lib/waha/client";
 
-/**
- * O cron da importação do histórico (#999): uma rodada por importação
- * `rodando` a cada chamada, com o teto padrão, e nunca duas execuções da mesma
- * importação ao mesmo tempo (a rodada diz que serializar é de quem dispara).
- * A trava é `cursor.trava_ate`, gravada por update condicional no
- * `updated_at` lido; a rodada a apaga ao gravar o cursor dela.
- */
 type Linha = Record<string, unknown>;
 const h = vi.hoisted(() => ({
   tabela: [] as Linha[],

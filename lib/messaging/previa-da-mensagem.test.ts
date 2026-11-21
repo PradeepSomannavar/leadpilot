@@ -2,22 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { previaDaMensagem, ROTULO_DO_TIPO } from "@/lib/messaging/previa-da-mensagem";
 
-/**
- * A prévia da lista da Inbox para os tipos SEM corpo (#2742, item 2).
- *
- * O #2765 consertou o vCard (a prévia virou `Contato: <nome>`); o que sobrava é
- * o terceiro item do enunciado: "o mesmo cuidado para `[image]`, `[audio]` etc.".
- * Antes, todo tipo sem `body` caía em `` `[${tipo}]` `` e a lista mostrava o
- * vocabulário do wire em inglês. Agora cada tipo tem o MESMO rótulo em português
- * que o balão da conversa usa — e o rótulo é uma chave do dicionário de espanhol,
- * porque a tela já o mostra.
- *
- * ⚠️ Estes casos entram pela FUNÇÃO PURA (`previaDaMensagem`), que é a régua que
- * a conversa individual e a de grupo consomem. O caminho de ponta a ponta dos
- * dois tem teste próprio ao lado da ingestão de cada um (`ingest-preview.test.ts`
- * e o teste do ingest de grupo).
- */
-
 describe("previaDaMensagem — prévia dos tipos sem corpo (#2742)", () => {
   it("todo tipo com rótulo mapeado devolve o rótulo, e nunca o literal em inglês", () => {
     for (const [tipo, rotulo] of Object.entries(ROTULO_DO_TIPO)) {
@@ -28,9 +12,6 @@ describe("previaDaMensagem — prévia dos tipos sem corpo (#2742)", () => {
   });
 
   it("cobre os tipos que a ingestão pode gravar sem corpo", () => {
-    // A lista é a superfície que a issue nomeia: imagem, áudio, vídeo, documento,
-    // figurinha, localização e contato compartilhado — mais a reação, que é o
-    // outro tipo que chega sem corpo e virava `[reaction]`.
     for (const tipo of [
       "image",
       "audio",

@@ -1,16 +1,3 @@
-/**
- * PROVEDOR SEM SALDO — o que decide esperar a recarga, e o que NÃO decide.
- *
- * O caso de campo (24/09/2026): a Anthropic respondeu 400 "Your credit balance
- * is too low…" por 74 minutos, a fila queimou as 5 tentativas em 2,5 minutos e
- * um cliente ficou sem resposta. A espera só serve se reconhecer ESTA frase — e
- * só é segura se NÃO reconhecer as parecidas: um limite de ritmo (429) passa
- * sozinho e já tem a espera curta da fila; esperar horas por ele atrasaria
- * respostas que sairiam em segundos.
- *
- * O SQL (reagendar sem gastar tentativa, o aviso único, fechar o aviso) é
- * provado contra Postgres em `tests/invariants/espera-de-saldo.test.ts`.
- */
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 
@@ -121,12 +108,6 @@ describe("o que vai para o banco", () => {
     await adiarAteORecarregar(db, job, "w1", new Error(ANTHROPIC), "2026-09-24 12:48:49.1+00", AGORA);
     const [c] = consultas;
     expect(c?.sql).toMatch(/attempts = greatest\(attempts - 1, 0\)/);
-    // Mudou de propósito no #3383, não de passagem: o rescheduleJob ganhou o
-    // 6º parâmetro $6 (payloadPatch do rastro adiado_por_janela, gravado no
-    // MESMO update). O adiamento por SALDO não passa rastro nenhum — ele vem
-    // `null` e o `coalesce($6::jsonb, '{}')` deixa o payload intacto. Os 5
-    // parâmetros que este teste afirma (job, worker, atraso, motivo, lease)
-    // seguem iguais; o $6 existe para quem adia pela janela de resposta.
     expect(c?.params).toEqual([
       "job-1",
       "w1",

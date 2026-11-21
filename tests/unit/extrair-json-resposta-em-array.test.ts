@@ -9,21 +9,6 @@ import { parsePromiseClassification } from "../../lib/agent-engine/guardrails/pr
 import { extrairObjetoJsonDoTexto } from "../../lib/agent-engine/texto/extrair-json-do-texto";
 import { extrairJson } from "../../lib/onboarding/sugerir-funil";
 
-/**
- * Triagem do #2144 — a resposta INTEIRA dentro de um array (`[{...}]`).
- *
- * O recorte antigo (`/\{[\s\S]*\}/`, `indexOf("{")`/`lastIndexOf("}")`) achava o
- * objeto lá dentro. `extrairJsonDoTexto` parseia o texto inteiro primeiro e
- * devolve o ARRAY — que passa pela guarda `typeof bruto !== "object"` de todo
- * leitor. Medido no head 0b1aa65a8: o guardrail de jailbreak perdia um `high`
- * (virava `falhou`), e o de promessa caía em "sem promessa" SEM o warn
- * `promise_semantic_parse_fail` — fail-open silencioso, o que o F4-08 proíbe.
- *
- * Os leitores passam a pedir OBJETO (`extrairObjetoJsonDoTexto`): array no topo
- * não é a resposta, e a varredura de blocos acha o primeiro objeto dentro dele,
- * como o recorte antigo achava. Todo caso abaixo é vermelho sem o conserto.
- */
-
 const RESPOSTA_EM_ARRAY = (objeto: string) => `[${objeto}]`;
 
 describe("extrairObjetoJsonDoTexto — só devolve objeto", () => {

@@ -12,23 +12,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * Empresas, pessoas e importação (migrations 0448/0449 — metade B2B do #1621,
- * de @renatofortal). Roda só via `pnpm test:db`.
- *
- * Três perguntas, cada uma com o controle positivo que impede o verde por vazio:
- *
- *   1. ISOLAMENTO: quem é de outra organização não lê nem aponta para pessoa de
- *      cá (o caso original do autor, mantido).
- *   2. ESCRITA POR PAPEL, no banco: o PR nasceu com `for all` org-flat, e rota
- *      não é fronteira — com a anon key e o próprio JWT, um `viewer` escreveria
- *      pelo PostgREST o que a rota só deixa `manager` fazer.
- *   3. LGPD pelo caminho de produção: anonimizar o contato pela cascata canônica
- *      (`fn_lgpd_cascade_redact_contact`, a mesma dos dois botões) redige a
- *      pessoa, o vínculo e as linhas de planilha — e NÃO toca o outro telefone
- *      da mesma pessoa nem a empresa.
- */
-
 const ORG_B = "b2b00000-0000-4000-8000-00000000000b";
 const USER_B = "b2b00000-1111-4000-8000-00000000000b";
 
@@ -200,12 +183,6 @@ describe("LGPD: anonimizar o contato alcança pessoa, vínculo e planilha", () =
   });
 });
 
-/**
- * O CNPJ alfanumérico da Receita na COLUNA (#3495). O código passou a aceitar as
- * 12 posições de dígito ou letra + 2 dígitos verificadores; se o CHECK continuasse
- * `^\d{14}$`, o documento legítimo morreria no INSERT com 500 — por isso a régua
- * de banco entra nesta suíte, e não só no teste de texto do schema.
- */
 describe("normalized_cnpj aceita o CNPJ alfanumérico da Receita (#3495)", () => {
   const inserir = (nome: string, documento: string) =>
     sql(`insert into public.companies (organization_id, trade_name, normalized_cnpj)

@@ -1,27 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * A FILA DE CONFIRMAÇÃO DE DADO DO CONTATO (migration 0123, spec 17 §4b).
- *
- * Decisão do dono do produto: o Operador PROPÕE, um humano CONFIRMA. A IA não
- * grava dado de contato direto — sem isso, um e-mail dito de brincadeira
- * substituiria o correto e o valor antigo não existiria em lugar nenhum.
- *
- * O que este arquivo congela são as promessas que só o BANCO pode cumprir, e
- * cada uma existe por um motivo que já custou caro em outra tabela:
- *
- *  1. **idempotência por índice**, não por `where not exists` — check-then-act
- *     deixa dois turnos concorrentes passarem pela janela (foi o defeito que a
- *     0027 veio matar nos contatos);
- *  2. **prazo obrigatório e no futuro** — proposta sem prazo vira badge
- *     permanente, que simula atenção e adia a decisão;
- *  3. **decisão datada** — status decidido sem `decided_at` é registro que não
- *     sabe dizer quando aconteceu, e é essa a pergunta da auditoria;
- *  4. **vocabulário fechado de campo** — o que entra aqui vira escrita em
- *     `contacts`;
- *  5. **LGPD**: anonimizar o contato apaga as propostas, por qualquer caminho.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -81,10 +60,6 @@ afterAll(async () => {
 
 describe("uma proposta viva por contato e campo — a idempotência é do BANCO", () => {
   it("a segunda proposta do MESMO campo é recusada pelo índice", async () => {
-    // A IA vai ouvir o mesmo e-mail em dez mensagens seguidas. Sem esta trava, a
-    // tela de quem decide vira uma coluna de repetições — e `where not exists`
-    // no código NÃO substitui: é check-then-act, e dois turnos concorrentes
-    // passam pela janela.
     const c = await criarContato("Repetidor Silva");
     await propor(c, "email", "primeiro@exemplo.com");
     await expect(propor(c, "email", "segundo@exemplo.com")).rejects.toThrow(
@@ -113,9 +88,6 @@ describe("uma proposta viva por contato e campo — a idempotência é do BANCO"
   });
 
   it("o índice é por ORGANIZAÇÃO — o contato de outro tenant não interfere", async () => {
-    // Controle do escopo: se o índice esquecesse `organization_id`, um tenant
-    // conseguiria bloquear a fila de outro. (Contatos são de orgs diferentes, mas
-    // a coluna está no índice e este caso a exercita.)
     const { rows } = await pool.query<{ n: string }>(
       `select count(*) as n from pg_indexes
         where indexname = 'uq_contact_field_proposals_uma_viva'
@@ -177,10 +149,6 @@ describe("vocabulário fechado", () => {
 
 describe("LGPD — anonimizar o contato apaga as propostas dele", () => {
   it("por QUALQUER caminho que anonimize, porque a trava é no estado", async () => {
-    // PII sobrevivendo numa fila que ninguém lembraria de olhar seria o direito
-    // de esquecimento furado por uma tabela nova. O gatilho está no FATO
-    // (`is_anonymized` virou true), não num dos caminhos — aqui o UPDATE é
-    // direto, sem passar pelo cascade nem pela rota, e mesmo assim limpa.
     const c = await criarContato("Vai Esquecer");
     await propor(c, "email", "esquecer@exemplo.com");
 

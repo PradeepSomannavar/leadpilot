@@ -1,13 +1,3 @@
-/**
- * O motivo com que a ingestão fecha o negócio de quem respondeu PARAR (#2049,
- * migration 0513) precisa existir nos DOIS lados: no vocabulário do código, que
- * a tela traduz, e no array canônico do trigger `fn_validate_lost_reason_required`
- * — sem ele o banco recusa a perda com 22023 `lost_reason_invalid` e o negócio
- * fica aberto, calado (o fechamento NUNCA lança, só loga).
- *
- * E ele CONTA como perda (decisão do dono, doc 85): ao contrário da
- * transferência (0266), nenhuma métrica o exclui.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";

@@ -1,15 +1,3 @@
-/**
- * A ROTA DE PAUSA E O LAÇO DA CENTRAL (issue #2389).
- *
- * Os três passos que a issue mede, todos pelo MESMO handler:
- *
- *   pausar  → o item existe (kind novo, canal, autor, horário);
- *   retomar → o MESMO item está resolvido, sem clique de ninguém;
- *   re-pausar → continua sendo UM item só.
- *
- * O banco é falso, mas é o contrato real: o builder é PromiseLike e os filtros
- * são gravados, então "um item só" se prova por contagem e não por fé.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -131,9 +119,6 @@ beforeEach(() => {
     metadata: { disabled: false },
     itens: [],
     insercoes: 0,
-    // A RPC REAL grava a chave no metadata (migration 0545); o falso tem de
-    // fazer o mesmo, senão a leitura de depois do clique continua dizendo o que
-    // o canal era ANTES dele — e o laço nunca dispararia.
     rpc: vi.fn(async (_nome: string, args: { p_desativado: boolean }) => {
       estado.metadata = { ...estado.metadata, disabled: args.p_desativado };
       return { data: 1, error: null };

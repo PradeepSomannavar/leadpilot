@@ -4,48 +4,6 @@ import { comPreFiltroDoComando, comandosDaFila, preFiltroDoComando } from "@/lib
 
 import { sql } from "./psql-transporte";
 
-/**
- * A FILA DE ESPERA NÃO PODE VARRER O HISTÓRICO ENCERRADO (issue #4325, item 2).
- *
- * A aba Fila pede `comando_da_conversa in ('aguardando','ninguem')` e ordena por
- * `ORDEM_DA_ESPERA` (`awaiting_since asc, id asc`, lib/inbox/comando-da-conversa.ts).
- * O pré-filtro do item 1 (commit b64b3c4f64) já impede `comando_da_conversa` de rodar
- * em linha que ela recusaria — mas nenhum índice servia o conjunto que sobra:
- * `idx_conversations_open_unassigned` é da Fila antiga (`status = 'open'`, ordem por
- * `last_inbound_at`) e `conversations_org_sector_awaiting` é parcial em `sector_id`.
- * O plano era Seq Scan da organização inteira mais `Sort`.
- *
- * Medido neste repositório (pg15, banco deste harness, o cenário abaixo — 60.000
- * conversas, 48.000 delas no histórico, 120 na fila):
- *
- *     lista da Fila (limit 51)   Seq Scan,  60.000 linhas lidas,  2.714 buffers
- *     lista da Fila (limit 51)   Bitmap no índice, 120 linhas,      686 buffers
- *     contagem da Fila           Seq Scan,  60.000 linhas lidas,  2.310 buffers
- *     contagem da Fila           Bitmap no índice, 120 linhas,      486 buffers
- *
- * E o "depois" NÃO cresce com o histórico: com 120.000 conversas o mesmo plano mediu
- * 685 buffers, enquanto o "antes" subiu para 4.343. Custo proporcional ao tamanho da
- * FILA (dezenas de linhas) em vez do histórico (que cresce sem limite) é o que a
- * issue pede; é essa propriedade que este arquivo guarda.
- *
- * ## Por que a consulta é montada a partir do fonte de produção, e não copiada
- *
- * Copiar o texto do `where` mediria a cópia. Aqui os dois predicados que importam —
- * a lista de comandos e os status encerrados — vêm de `comandosDaFila` e
- * `preFiltroDoComando`, os MESMOS que a lista e as contagens chamam. Se alguém
- * mexer na régua (tirar `resolved`, acrescentar um comando), a consulta medida muda
- * junto e o índice deixa de casar — que é exatamente o defeito que esta cerca existe
- * para pegar. `comando_da_conversa` é `stable security definer` e o Postgres não a
- * abre em predicado: o índice só é usável porque os predicados equivalentes estão
- * escritos na consulta.
- *
- * ## Segunda ponta: o índice tem de vir do `baseline.sql`
- *
- * O banco desta suíte é construído SÓ do `supabase/baseline.sql` — que é o que o
- * self-host aplica. Migration que ficasse só em `migrations/` não chegaria a
- * ninguém, e aqui isso aparece como índice ausente.
- */
-
 const ORG = "f9357000-0000-4000-8000-000000000001";
 const SESSAO = "f9357000-0000-4000-8000-0000000000c1";
 const ATENDENTE = "f9357000-1111-4000-8000-000000000001";
@@ -278,10 +236,6 @@ describe("fila de espera × índice do histórico", () => {
   });
 
   it("o pré-filtro não muda a RESPOSTA — só o plano", () => {
-    // A equivalência é a premissa do índice: `assigned_to_user_id is null` e
-    // `status not in (...)` são condição NECESSÁRIA de 'aguardando'/'automatico'
-    // (fn_comando_da_conversa, baseline.sql). Se algum dia deixarem de ser, este
-    // caso cai — e o índice passaria a esconder conversa da fila.
     const comFiltro = Number(sql(consultaDaContagem(true)));
     const semFiltro = Number(sql(consultaDaContagem(false)));
     expect(semFiltro).toBeGreaterThan(0);
@@ -289,9 +243,6 @@ describe("fila de espera × índice do histórico", () => {
   });
 
   it("controle: SEM o pré-filtro o índice não é usado — a função é opaca ao planner", () => {
-    // Prova que o ganho do índice está amarrado ao item 1 (b64b3c4f64), e não ao
-    // índice sozinho. Se este caso ficar com plano indexado, ou o Postgres passou a
-    // abrir a função, ou a consulta deixou de ser a de produção.
     const plano = sql(`explain (analyze, buffers) ${consultaDaLista(false)}`);
     expect(plano, "a consulta sem pré-filtro deixou de varrer a tabela").toMatch(
       /Seq Scan on conversations/,

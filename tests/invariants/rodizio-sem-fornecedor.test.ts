@@ -1,43 +1,3 @@
-/**
- * RODÍZIO SEM FORNECEDOR (issue #3937) — invariante de banco, worker REAL.
- *
- * ## O defeito que este arquivo mata
- *
- * Agência de viagens com distribuição em **rodízio automático**: promoção de
- * operadora, comunicado de companhia aérea e recado de grupo comercial chegam
- * pelo mesmo número do cliente, são cadastrados como contato do tipo
- * `fornecedor` (`contacts.contact_type`, issue #3005) e **entravam no rodízio
- * como se fossem clientes** — ocupando carga e capacidade dos vendedores. O
- * único contato que o worker recusava era o `pessoal` (`lib/routing/worker.ts`,
- * `skipped_contato_pessoal`).
- *
- * ## Por que a prova é de BANCO e não de unidade pura
- *
- * A distribuição mora no banco em duas pontas: o gatilho
- * `trg_routing_assignment_changed` (`supabase/baseline.sql:23324`) reenfileira
- * a conversa sem dono, e quem dá o dono é a RPC `fn_channel_routing_claim`
- * (`supabase/baseline.sql:23404`), com carga, capacidade, jornada e fila. Um
- * dublê que devolve `{ data: [...] }` prova que o objeto foi lido — não que a
- * conversa ficou sem dono no Postgres de verdade. Aqui o `runRoutingWorker`
- * roda contra o Postgres efêmero do `pnpm test:db` (ponte
- * `tests/support/routing-pg-supabase.ts`), com as réguas, RPCs e gatilhos
- * reais.
- *
- * ## As três asserções que a fatia precisa
- *
- *   1. `fornecedor` NÃO recebe dono (e o evento fecha, não gira em backoff);
- *   2. `cliente` CONTINUA recebendo — a exclusão não pode virar "ninguém entra";
- *   3. `fornecedor` **e** `pessoal` juntos dão o resultado de HOJE
- *      (`skipped_contato_pessoal`): pessoal é a régua mais forte e a nova não
- *      pode divergir dela.
- *
- * O quarto caso media o caminho que o autor da issue descreve no defeito 2: o
- * `release` reenfileirava a conversa na MESMA transação, pelo gatilho, e a
- * distribuição a recusava de novo. Ele virou o CONTRATO com a migration 9346
- * (decisão do mantenedor: "Liberar" não pede rodízio): a conversa liberada não
- * gera pedido nenhum e continua sem dono. A régua do tipo de contato não mudou
- * — o caso 2 prova que ela segue recusando quem pedir a distribuição.
- */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 
@@ -153,9 +113,6 @@ beforeEach(async () => {
     [CONV_FORNECEDOR, CONV_CLIENTE, CONV_FORNECEDOR_PESSOAL, org, FORNECEDOR, CLIENTE, channel, FORNECEDOR_PESSOAL],
   );
 
-  // A disponibilidade acima dispara `fn_wake_channel_routing` e enfileira TUDO
-  // que está sem dono na organização (inclusive as fixtures do gov-helpers). O
-  // arquivo mede uma conversa por vez: a fila é zerada e o pedido é explícito.
   await query("delete from event_log where organization_id=$1 and event_type='conversation.routing_requested'", [org]);
 });
 
@@ -166,9 +123,6 @@ describe("rodízio não distribui contato do tipo fornecedor (#3937)", () => {
 
     const resultado = await rodarWorker();
 
-    // A asserção do DEFEITO vem primeiro: no código antigo a conversa de
-    // fornecedor recebia dono e o teste reprovava aqui, com o nome de quem a
-    // recebeu — não num contador.
     expect(await conversa(CONV_FORNECEDOR)).toMatchObject({
       assigned_to_user_id: null,
       assignee_kind: null,
@@ -220,10 +174,6 @@ describe("rodízio não distribui contato do tipo fornecedor (#3937)", () => {
     // `p_to_user_id` nulo e reason 'release' (release/route.ts:44-49).
     await query("select public.fn_conversation_assign($1,$2,null,'release')", [org, CONV_FORNECEDOR]);
 
-    // A porta do "Liberar" NÃO pede mais o rodízio (migration 9346, decisão do
-    // mantenedor). Antes dela este caso afirmava `status='pending'`: a conversa
-    // liberada era reenfileirada na mesma transação e voltava a girar até o
-    // worker recusá-la — o defeito 2 da issue, medido e não consertado.
     expect(await eventoDo(CONV_FORNECEDOR)).toBeUndefined();
 
     const resultado = await rodarWorker();

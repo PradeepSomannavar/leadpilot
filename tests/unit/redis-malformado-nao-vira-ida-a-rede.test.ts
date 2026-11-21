@@ -1,35 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * CONFIGURAÇÃO MALFORMADA NÃO VIRA IDA À REDE — EM NENHUM DOS DOIS CLIENTES.
- *
- * ─── O defeito, e por que ele é por CLASSE ──────────────────────────────────
- *
- * Dois módulos constroem um cliente Redis a partir das mesmas duas variáveis:
- *
- *   lib/ai/dispatcher/rate-limit.ts   (contador de login, convite, reset)
- *   lib/ai/rag/debounce.ts            (trava de indexação do material)
- *
- * Os dois só perguntavam `if (!url || !token)`. Com o valor PRESENTE e
- * malformado — as aspas do `.env` sobrando, a linha inteira colada, a quebra do
- * heredoc — o cliente era construído e cada chamada pagava uma ida à rede que
- * não tinha como dar certo, antes de cair no mesmo fallback em memória a que
- * esta guarda chega de graça.
- *
- * Consertar um e não o outro é o modo de falha "conserto por instância": os dois
- * são irmãos e não se parecem por fora. Por isso o caso é `it.each` sobre os
- * dois módulos, e não um teste em cada arquivo.
- *
- * ─── As duas metades ────────────────────────────────────────────────────────
- *
- * O controle positivo não é decoração: uma guarda que recusasse SEMPRE deixaria
- * os casos de cima verdes e desligaria o Redis de toda instalação em VPS — o
- * contador de login viraria per-instance sem ninguém notar, que é degradação de
- * segurança em silêncio.
- *
- * Achado de @prevprocesso-maker no PR #465.
- */
-
 /** O `.env` com as aspas do arquivo dentro do valor. */
 const URL_MALFORMADA = '"https://fila-do-cliente.exemplo:80"';
 /** O mesmo endereço, bem formado. */

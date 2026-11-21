@@ -59,25 +59,6 @@ async function routingEventCount(org: string, status?: string): Promise<number> 
   return count ?? 0;
 }
 
-/**
- * O cron de roteamento é GLOBAL: drena a fila da instalação inteira, e as
- * asserções abaixo contam o LOTE. Esta função RECUSAVA rodar quando existisse
- * item vencido de outra org — o que parecia proteger o teste e o tornava
- * IMPOSSÍVEL de passar: `trg_conversation_routing_requested` (migration 0040)
- * dispara em TODA conversa nova sem dono, e nenhum outro ponto da suíte drena
- * essa fila (`grep -rln "cron/routing-worker" tests/e2e/` devolve só este
- * arquivo). A fila só acumula; exigir que ela esteja vazia é exigir que
- * nenhuma outra spec tenha criado conversa.
- *
- * Medido nas duas pontas antes de trocar: a MESMA recusa com 152 specs antes
- * (run 34072172013, quando tudo era PARTE_2) e com 18 antes (run 34145244454,
- * PARTE_3). Vizinhanças opostas, desfecho idêntico — não é contaminação de
- * vizinha, é premissa falsa da guarda.
- *
- * Em vez de recusar, ADIAMOS o que não é nosso: `next_attempt_at` no futuro sai
- * do claim do worker (`lib/routing/worker.ts`) sem apagar linha nenhuma, e o
- * lote passa a ser só o desta org — que é exatamente o que as asserções medem.
- */
 async function deferForeignRoutingDue(org: string): Promise<void> {
   const agora = new Date();
   const { error } = await db
@@ -313,11 +294,6 @@ test("configura responsáveis por canal e o cron distribui sem misturar números
       fullPage: true,
     });
     await notice.getByRole("link", { name: "Open conversation" }).click();
-    // O link aponta para `/app/inbox/<id>`, e essa rota REDIRECIONA para
-    // `/app/inbox?id=<id>` (app/app/inbox/[id]/page.tsx). Conferir o endereço
-    // do meio casava só quando a leitura vinha antes de o redirect terminar —
-    // e reprovava PR alheio ao acaso, recebendo o endereço final. O que o dono
-    // vê é o final: é ele que se confere.
     await expect(page).toHaveURL(new RegExp(`/app/inbox\\?(?:.*&)?id=${southConversation}(?:&|$)`));
     await expect(
       page.getByText("Mensagem de Cliente Canal Sul", { exact: true }).first(),

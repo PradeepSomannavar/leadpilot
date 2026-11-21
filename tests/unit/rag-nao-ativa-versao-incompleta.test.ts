@@ -9,27 +9,6 @@ import {
   markVersionReady,
 } from "@/lib/ai/rag/version";
 
-/**
- * FALHA PARCIAL NÃO ATIVA VERSÃO (issue #675).
- *
- * O caminho medido: numa FAQ com dois trechos, o upsert do segundo voltava com
- * `error` e isso só virava `console.warn`. Como `gravados` era 1 (> 0), o fim do
- * laço chamava `markVersionReady` + `activateVersion`, e o índice entrava no ar
- * com um buraco — quem perguntasse exatamente o que faltou recebia "não sei",
- * com a versão carimbada como pronta. O aviso só existia quando NADA gravava.
- *
- * O contrato que estes testes travam: qualquer trecho não gravado é falha
- * explícita — `markVersionFailed` com o motivo, retorno `tipo: "erro"`, detalhe
- * `trechos_nao_gravados:N` (ou o `nenhum_trecho_gravado` de sempre quando não
- * gravou nenhum), e nem `markVersionReady` nem `activateVersion` são chamados,
- * então a versão anterior segue ativa.
- *
- * Desde a batelada dos embeddings, o embedding e o upsert vão por LOTE de 100.
- * Isso não afrouxa o contrato — aperta: o lote é atômico, então um trecho que
- * não grava derruba os outros 99 com ele, e a versão continua não ativando.
- * Os dois últimos casos exercitam justamente a fronteira entre dois lotes.
- */
-
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
@@ -77,13 +56,6 @@ const muitos = (n: number) =>
     answer: `Resposta ${i}.`,
   }));
 
-/**
- * O vetor que ESTE texto deve receber.
- *
- * Pesado pela posição do caractere de propósito: a primeira versão desta
- * função usava só tamanho e inicial, e deixava "Pergunta 5?" e "Pergunta 7?"
- * caírem no mesmo vetor — ou seja, a cerca abaixo passava por sorte.
- */
 const vetorDe = (texto: string) => [
   [...texto].reduce((soma, c, i) => soma + c.charCodeAt(0) * (i + 1), 0),
   texto.length,
@@ -226,18 +198,6 @@ describe("indexarFonte — falha parcial não ativa versão", () => {
     expect(tamanhos).toEqual([100, 50]);
   });
 
-  // A COSTURA QUE A BATELADA CRIOU.
-  //
-  // Antes, `embedText(p.content)` devolvia um vetor para um texto, consumido na
-  // hora: não havia índice para errar. Agora existem dois (`embeddings[j]` e
-  // `position: inicio + j`), e só a posição tinha instrumento. A revisão provou
-  // o buraco entregando o vetor do lote INVERTIDO: 60 de 60 testes verdes, com
-  // o acervo inteiro embaralhado e a versão carimbada como pronta.
-  //
-  // Esse é o pior modo de falhar que este caminho tem, porque não há erro:
-  // a busca devolve o trecho A com a similaridade do B, com nota alta. E não se
-  // conserta sozinho — o `content_hash` do acervo errado faz a carga seguinte
-  // ser pulada por `sem_mudanca`.
   it("⭐ cada linha leva o vetor DO SEU trecho, inclusive no 2º lote", async () => {
     faq = muitos(150);
 

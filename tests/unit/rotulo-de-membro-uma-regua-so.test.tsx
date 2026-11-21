@@ -1,35 +1,3 @@
-/**
- * #3023 — UMA régua de rótulo de membro, e nenhuma tela improvisando a sua.
- *
- * ─── O defeito, como a issue fotografou ─────────────────────────────────────
- *
- * Membro sem `full_name` no cadastro aparecia de cinco jeitos diferentes, e
- * quase todos com o `user_id` na tela: `Atendente 4fa3917a` (oito primeiros
- * dígitos do uuid) na transferência, na menção, no follow-up, nos planos, nos
- * webhooks e na agenda; o **uuid inteiro** na carteira do contato e na
- * auditoria; e `"Sem nome"` / `"Membro sem nome"` / `"Responsável"` no funil.
- * Quem transfere uma conversa não sabe quem é "Atendente 4fa3917a" — e o uuid
- * que sobra na tela é identificador interno que ninguém deveria ler.
- *
- * ─── A régua que este arquivo guarda ────────────────────────────────────────
- *
- * `rotuloDoMembro` (`lib/users/rotulo-do-atendente.ts`) decide, nesta ordem:
- * `full_name` → `email` → `"Atendente" + sufixo curto e estável do HASH do id`
- * → `"Atendente sem nome"`. Nunca o uuid inteiro, nunca o uuid cru, nunca os
- * oito primeiros caracteres dele.
- *
- * ─── O que cada bloco prova ────────────────────────────────────────────────
- *
- *  1. a régua, nos três casos pedidos (com nome, com e-mail, sem nada) e nos
- *     cantos (branco, sem id, estabilidade, hash ≠ prefixo do uuid);
- *  2. três TELAS da lista da issue mostrando o rótulo do helper — carteira do
- *     contato, formulário de tarefa interna do follow-up e ação de webhook
- *     (o ponto que tinha DOIS seletores);
- *  3. a cerca: nenhum arquivo de tela/rota volta a montar rótulo de membro com
- *     `full_name ?? <uuid>`. É leitura de fonte, de propósito: a classe de bug
- *     é "alguém escreveu o fallback de novo numa tela que nenhum teste de
- *     render toca", e só a varredura pega isso.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -64,9 +32,6 @@ const SEM_DONO = { contact_id: "c1", dono_user_id: null, qualificado: false, pod
 
 const t = (chave: string) => chave;
 
-// O jsdom não implementa `scrollIntoView`, e o Radix Select chama isso no item
-// destacado assim que a lista abre: sem o stub, os casos passam mas o runner
-// acusa exceção não tratada e o gate fica VERMELHO por um detalhe de ambiente.
 if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {};
 }

@@ -4,34 +4,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { NextResponse } from "next/server";
 
-/**
- * RESPOSTA MONTADA À MÃO CARIMBA O X-Request-Id (#4107).
- *
- * Desde o #3991, `ok()`/`fail()` já devolvem o header; o que faltava eram as
- * montagens À MÃO (`new Response`, `new NextResponse`, `NextResponse.json`,
- * `NextResponse.redirect`) sob `/api/`, que saíam sem `X-Request-Id` — a
- * requisição ficava sem id correlacionável nem no registro nem na resposta.
- *
- * ═══ O que este arquivo prende ═══
- *
- *  1. `comIdDaRequisicao()` carimba o id da REQUISIÇÃO (o `x-request-id` que o
- *     proxy pôs e que o audit grava) — não um UUID novo; preserva um id que a
- *     rota já carimbou ela mesma (é o id da auditoria dela); e reescreve a
- *     resposta quando os cabeçalhos são IMUTÁVEIS (`Response.redirect`).
- *  2. CATRACA ESTÁTICA: nenhuma montagem à mão nos `route.ts` sob `app/api/`
- *     sai sem carimbo — ou o construtor é o argumento direto de
- *     `comIdDaRequisicao(...)`, ou a própria chamada declara `X-Request-Id`.
- *     A lista de exceções é declarada em `EXCECOES`, cada uma com o motivo; uma
- *     exceção cujo arquivo suma da árvore (ou deixe de montar resposta) reprova.
- */
 const RAIZ = join(__dirname, "..", "..");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Import DINÂMICO: na base (o caso do vermelho) o helper ainda não existe, e a
-// importação estática derrubaria o arquivo inteiro ANTES da catraca rodar. O
-// vermelho tem de chegar na lista de rotas e na falha do carimbo — não no
-// crash do módulo — então o helper é resolvido dentro de cada caso.
 async function comId(): Promise<
   (res: Response, reqOuId: Request | string | null | undefined) => Response
 > {
@@ -58,10 +34,6 @@ describe("comIdDaRequisicao", () => {
   });
 
   it("o id é o MESMO que ok() põe: header da montagem à mão == id que a rota resolveu", async () => {
-    // A régua da issue: o header da montagem à mão tem de ser o id que a rota
-    // já resolveu para auditoria. `ok()` com o MESMO requestId do header produz
-    // o MESMO `X-Request-Id` — um segundo UUID na resposta é o defeito da
-    // #3971, e aqui ele é impossível por construção.
     const mod = await import("@/lib/api/wrappers");
     const id = "6aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const aMao = mod.comIdDaRequisicao(new Response("csv"), pedido(id));
@@ -130,23 +102,10 @@ describe("comIdDaRequisicao", () => {
   });
 });
 
-// -----------------------------------------------------------------------------
-// Catraca estática
-// -----------------------------------------------------------------------------
-
 /** Monta resposta sem passar pelos wrappers — a MESMA régua da issue (#4107). */
 const MONTAGEM =
   /(?<![\w.$])(new\s+(?:Next)?Response|(?:Next)?Response\.(?:json|redirect))\s*\(/g;
 
-/**
- * Exceções declaradas: arquivo → motivo. Cada entrada é uma decisão escrita,
- * não um "deixa passar".
- *
- * Critério para ficar de fora: a rota é chamada por um cliente que não lê
- * cabeçalho E não tem registro (log/auditoria) com o id da requisição — nesse
- * caso o header publicaria um id que não existe em lugar nenhum, que é o
- * defeito do #3971 ao contrário.
- */
 const EXCECOES: Record<string, string> = {
   "app/api/v1/webhooks/cadencia-pixel/[token]/route.ts":
     "Pixel 1x1 carregado pelo cliente de e-mail do lead: a rota não grava requestId em log nem em auditoria, e quem recebe a imagem não lê cabeçalho. Carimbar aqui publicaria um id sem registro — o defeito do #3971 ao contrário.",
@@ -179,18 +138,6 @@ function fimDaChamada(fonte: string, abre: number): number {
 
 type Montagem = { linha: number; trecho: string; carimbada: boolean };
 
-/**
- * Cada construtor de resposta à mão do arquivo, com o veredito do carimbo.
- *
- * O carimbo é procurado no LUGAR CERTO — não numa janela de linhas em volta:
- *   (a) o construtor é o argumento direto de `comIdDaRequisicao(`, inclusive
- *       quando o `(` e o `new` caem em linhas diferentes; ou
- *   (b) a opção `headers` da PRÓPRIA chamada declara `X-Request-Id` (o caso dos
- *       exports, que resolvem o id junto com o audit).
- *
- * Uma janela de linhas deixaria um `return` sem carimbo passar só porque a
- * resposta anterior, duas linhas acima, estava carimbada.
- */
 function montagensAMao(fonte: string): Montagem[] {
   const achadas: Montagem[] = [];
   MONTAGEM.lastIndex = 0;

@@ -1,19 +1,3 @@
-/**
- * A espera pela mídia que chega no meio do turno (#3836) — a MECÂNICA.
- *
- * O caso do relato (texto dispara, dois áudios chegam depois, transcrição fica
- * pronta) é medido ponta a ponta em
- * `turno-espera-a-midia-do-meio-do-turno.test.ts`, com o turno real. Aqui se
- * mede o que aquele arquivo não vê, porque lá a espera é instantânea: o TETO.
- *
- * Três desfechos, todos NOMEADOS no retorno e no log — nunca um silêncio que
- * deixa a resposta sair antes de a derivação a caminho terminar:
- *
- *  - nada pendente → nenhuma consulta a mais;
- *  - derivou → segue, com o texto;
- *  - estourou o teto (prazo do turno ou idade da mídia) → segue SEM o texto, e
- *    o registro diz que foi isso.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { acordarLacoDeEventLog } = vi.hoisted(() => ({ acordarLacoDeEventLog: vi.fn() }));
@@ -40,10 +24,6 @@ function logFalso() {
   };
 }
 
-/**
- * Pool que responde à consulta da mídia derivável com a FILA de estados dada:
- * cada consulta consome um item; acabada a fila, repete o último.
- */
 function poolEmFila(estados: ({ tipo: string; quando: string } | null)[]) {
   let i = 0;
   const query = vi.fn(async () => {

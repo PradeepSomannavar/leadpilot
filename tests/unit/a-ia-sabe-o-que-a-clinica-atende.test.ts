@@ -5,29 +5,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ResultadoDaConsulta, ResultadoDosTipos, TipoDeAtendimento } from "@/lib/agenda/consulta";
 import type { McpContext } from "@/lib/mcp/types";
 
-/**
- * AS CAPACIDADES QUE FALTAVAM PARA A IA AGENDAR SOZINHA.
- *
- * ─── O defeito, medido numa instalação real ────────────────────────────────
- *
- * O agente TINHA as cinco ferramentas de agenda montadas no turno — está no log
- * do worker — e não marcava consulta nenhuma. A causa não era o modelo: quatro
- * das cinco exigem `event_type_slug`, e NENHUMA capacidade do catálogo dizia
- * quais slugs existem. Na organização medida eram `atendimento`,
- * `call-estrategica`, `consulta`, `hof-e-botox` e `reuniao` — a IA teria de
- * adivinhar a string. Errava, recebia `tipo_desconhecido`, e caía no "vou
- * confirmar com a equipe" para sempre.
- *
- * A recusa daquele caminho até ensinava o certo — "use um dos tipos que a
- * organização oferece" —, e era uma instrução impossível de cumprir.
- *
- * ─── O que este arquivo cobre, e o que não ─────────────────────────────────
- *
- * A camada que a TOOL acrescenta: o que ela mostra ao modelo, o que ela esconde
- * dele, e como a recusa chega. A coleta (`listaTiposDeAtendimento`) e o handler
- * de escrita têm donos próprios; mockar os dois é o que mantém cada suíte
- * medindo uma coisa. Mesma fronteira de `mcp-agendamento-tools.test.ts`.
- */
 vi.mock("@/app/api/v1/agenda/agendamentos/_handler", () => ({
   marcarAgendamentoHandler: vi.fn(),
   alterarAgendamentoHandler: vi.fn(),
@@ -130,9 +107,6 @@ describe("crm_list_event_types — a capacidade que faltava", () => {
   });
 
   it("pede SÓ os ativos à coleta — tipo desativado é beco sem saída", async () => {
-    // Não é filtro de estética: `horariosLivresDaOrg` acha o tipo inativo e
-    // recusa com `tipo_desativado`. Oferecê-lo ao modelo é garantir que ele
-    // ofereça à pessoa algo que não dá para marcar.
     tiposRespondem({ ok: true, tipos: [] });
 
     await crmListEventTypes.handler({}, ctx);
@@ -172,20 +146,6 @@ describe("crm_list_event_types — a capacidade que faltava", () => {
   });
 });
 
-/**
- * ─── O preço que a RECEPÇÃO cobra ─────────────────────────────────────────
- *
- * A lista dizia nome, descrição, duração, local e confirmação — e nada de
- * preço. O agente que só tem a lista respondia "vou confirmar o valor com a
- * equipe" para o preço mais óbvio da clínica, que é justamente o
- * `default_price_cents` do tipo: a MESMA coluna que a comanda lê para sugerir
- * o valor da linha (`app/api/v1/financeiro/comandas/pendentes/route.ts`).
- *
- * Aqui o caminho é medido INTEIRO — a linha do banco atravessa a leitura real
- * (`listaTiposDeAtendimento`) e chega ao que a tool publica. Mockar a coleta
- * neste teste provaria só o miolo, e o elo que interessa é justamente "o que a
- * coluna tem é o que o agente vê".
- */
 function bancoComUmaLinha(linha: Record<string, unknown>): SupabaseClient {
   const consulta: Record<string, unknown> = {};
   consulta.select = () => consulta;
@@ -364,9 +324,6 @@ describe("crm_find_free_slots — o que o modelo consegue ler e escolher", () =>
   });
 
   it("corta no teto, mas ESPALHA pelos dias — cortar pela cabeça esconderia a semana", async () => {
-    // 40 horários em 4 dias, teto de 8. Cortar pela cabeça devolveria os 8
-    // primeiros, todos do dia 01 — e um pedido de "essa semana" voltaria só com
-    // o primeiro dia, fazendo o modelo concluir que os outros estão cheios.
     horariosRespondem(gradeDeQuatroDias());
 
     const r = (await crmFindFreeSlots.handler(

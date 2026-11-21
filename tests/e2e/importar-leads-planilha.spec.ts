@@ -1,25 +1,3 @@
-/**
- * IMPORTAR LEADS DE UMA PLANILHA — provado PELA TELA, com o form real.
- *
- * Bug medido em QA visual (sessão de tradução ao espanhol, 2026-09-05): a
- * importação morria SEMPRE com "Elige el embudo y la etapa de destino." —
- * mesmo com um funil válido escolhido. Causa: `ImportarLeads.tsx` só tem
- * seletor de FUNIL (o comentário no próprio componente diz que planilha traz
- * gente NOVA, e gente nova entra na primeira etapa — não deveria haver escolha
- * de etapa), mas `app/api/v1/leads/import/route.ts` exigia `stage_id` sem
- * nenhum fallback. A suíte unitária (`tests/unit/leads-import-route.test.ts`)
- * não pegava isto porque seu helper de request mandava `stage_id` por padrão —
- * verde medindo um caminho que o usuário real nunca percorre.
- *
- * Este spec dirige o FRONTEND de verdade: abre o diálogo, escolhe só o funil
- * (nenhum seletor de etapa existe na tela, e não deveria), sobe um CSV em
- * memória, e confirma pela TELA e pelo BANCO que o negócio nasceu na primeira
- * etapa do funil.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/importar-leads-planilha.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";

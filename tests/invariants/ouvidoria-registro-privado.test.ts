@@ -3,29 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { columnExists, countAs, indexExists, sql } from "./gov-helpers";
 
-/**
- * `ouvidoria_manifestacoes` (migration 9040, #3611): a manifestação é PRIVADA.
- *
- * Quatro fatos, cada um com a sua falha muda:
- *
- * 1. **Papel.** Só `admin` (e acima) da própria organização lê. `agent` e
- *    `viewer` recebem ZERO — não `permission denied`, e isso é de propósito: a
- *    policy é de linha, e o PostgREST responde lista vazia. Quem quiser ver a
- *    recusa explícita tem a camada de cima (`app/actions/ouvidoria/ler-manifestacao.ts`,
- *    medida em `app/actions/ouvidoria/ler-manifestacao.test.ts`).
- * 2. **Tenant.** Admin de A não lê a manifestação de B, nos dois sentidos.
- * 3. **Escrita.** `authenticated` não insere, altera nem apaga — o canal grava
- *    com `service_role`, e é o único caminho. Sem isto, o próprio administrador
- *    "corrigiria" o texto de uma manifestação pelo PostgREST, e a trilha não
- *    saberia.
- * 4. **Protocolo.** Único POR ORGANIZAÇÃO (o número é da empresa, não da
- *    instalação) e com forma fechada — protocolo digitado à mão é recusado pelo
- *    CHECK, não só ignorado pela aplicação.
- *
- * A tabela está em `PROVA_PROPRIA` de `rls-completude-varredura.test.ts`: o seed
- * de `rls-isolation.test.ts` é `agent`, e aqui o controle positivo exige `admin`
- * — o caso passaria por ACERTO lá, que é o motivo escrito naquela lista.
- */
 const orgA = randomUUID();
 const orgB = randomUUID();
 const adminA = randomUUID();

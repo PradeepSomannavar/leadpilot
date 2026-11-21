@@ -1,18 +1,3 @@
-/**
- * A REGRA da tarefa que se repete (#4595) — o que dá para provar SEM banco.
- *
- * O que este arquivo NÃO prova de propósito: idempotência. Ela é do índice
- * único `(recurrence_source_id, due_date)` e do `on conflict do nothing`, e
- * banco falso nenhum mostra isso — quem a prova é
- * `tests/invariants/tarefa-recorrente-nao-duplica.test.ts`, com Postgres de
- * verdade. Separação igual à de `lib/tarefas/plano.test.ts` ×
- * `tests/invariants/tarefas-piloto-pg.test.ts`.
- *
- * Aqui ficam as três perguntas que a pessoa faz ao criar a série:
- *  1. "toda segunda às 9h" cai na segunda certa, na hora certa?
- *  2. a hora é a do relógio da EMPRESA, não a do servidor?
- *  3. série desligada não gera nada?
- */
 import { describe, expect, it } from "vitest";
 
 import { normalizarRegra, proximaOcorrencia } from "./recorrencia";
@@ -96,9 +81,6 @@ describe("proximaOcorrencia — a regra de segunda às 9h", () => {
 
 describe("proximaOcorrencia — o fuso é o da ORGANIZAÇÃO", () => {
   it("trocar o fuso muda o INSTANTE e mantém a hora de parede", () => {
-    // Mesma regra, dois fusos: 9h em Brasília é 12:00Z; 9h em Manaus (UTC-4) é
-    // 13:00Z. Se a conta fosse feita em UTC, os dois dariam 09:00Z e a ligação
-    // das 9h aconteceria às 6h em Brasília — o defeito que a issue proíbe.
     const agora = new Date("2026-11-16T00:00:00.000Z");
     expect(proximaOcorrencia(TODA_SEGUNDA_AS_9H, agora, "America/Sao_Paulo")?.toISOString()).toBe(
       "2026-11-16T12:00:00.000Z",

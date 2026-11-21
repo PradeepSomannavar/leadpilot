@@ -1,35 +1,3 @@
-/**
- * `'infinity'` TEM DE CALAR O WORKER LEGADO — E NÃO CALAVA.
- *
- * ─── O defeito, medido em produção (VPS, 2026-08-30) ──────────────────────
- *
- * Às 14:10 a própria IA escalou uma conversa para atendimento humano
- * (`last_handoff_reason='low_sentiment'`), gravando o silêncio permanente que o
- * produto usa para isso: `conversations.bot_silenced_until = 'infinity'`.
- * A partir dali o motor novo se recusou a responder, corretamente — o log diz
- * `turno pulado — lead em handoff humano (bot silenciado)`.
- *
- * O worker legado continuou respondendo por cima da escalação. A guarda dele era:
- *
- *     if (c.bot_silenced_until && new Date(c.bot_silenced_until).getTime() > Date.now())
- *
- * e `new Date('infinity')` é `Invalid Date`, cujo `getTime()` é `NaN`. **Toda**
- * comparação com `NaN` é falsa, então a guarda nunca disparava: uma proteção que
- * parecia existir e não existia. O cliente que a IA julgou insatisfeito seguiu
- * conversando com a máquina, e ninguém do outro lado soube.
- *
- * ─── Por que o conserto é DELEGAR, e não corrigir a expressão ─────────────
- *
- * A regra certa já existia em `lib/inbox/comando-da-conversa.ts`, é a que move a
- * TELA, e trata `'infinity'` de propósito — inclusive falhando FECHADO em data
- * ilegível. Havia duas regras para a mesma pergunta em dois arquivos, e elas
- * discordavam: a tela dizia "automático parado" enquanto o worker respondia.
- *
- * Reescrever a expressão no worker consertaria a instância e deixaria a classe
- * de pé — a terceira cópia nasceria divergente igual. Por isso o worker passa a
- * chamar `silencioVigente`, e o que este arquivo vigia é que ele **continue**
- * chamando: uma cópia local nova é o defeito voltando com outra cara.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -42,15 +10,6 @@ const FONTE_BRUTA_DO_WORKER = readFileSync(
   "utf8",
 );
 
-/**
- * O worker SEM comentários.
- *
- * A cerca de "não voltou a comparar a data crua" procura a expressão que
- * falhava — e o comentário do conserto CITA essa expressão para explicar o
- * defeito. Medido: a primeira versão desta cerca reprovou o próprio conserto,
- * acusando o texto que o documenta. Uma sonda que lê comentário mede a prosa,
- * não o código; e a saída seria apagar a explicação, que é o pior desfecho.
- */
 const FONTE_DO_WORKER = FONTE_BRUTA_DO_WORKER.replace(/\/\*[\s\S]*?\*\//g, "").replace(
   /\/\/.*$/gm,
   "",

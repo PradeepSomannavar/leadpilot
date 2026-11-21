@@ -47,11 +47,6 @@ export function meetPgSupabase(pool: pg.Pool) {
       this.conditions.push([k, "is", v]);
       return this;
     }
-    /**
-     * `.not(coluna, "is", null)` — o "não é nulo" que as leituras de telefone
-     * usam para não casar ficha sem número. Só a forma `is null` é traduzida:
-     * qualquer outro operador reprova em vez de virar SQL inventado.
-     */
     not(k: string, op: string, v: unknown) {
       if (op !== "is" || v !== null) throw Error(`not(${k}, ${op}) não suportado neste harness`);
       this.conditions.push([k, "not_is", v]);
@@ -158,9 +153,6 @@ export function meetPgSupabase(pool: pg.Pool) {
         const result = await pool.query(
           `select ${identifier(name)}(${entries.map(([k], i) => `${identifier(k)}=>$${i + 1}`).join(",")}) r`,
           entries.map(([, value]) => {
-            // `text[]` (o `p_echo_ids` do recibo e o `p_telefones` da pergunta
-            // LGPD em lote) vai como ARRAY: `pg` monta o literal do Postgres, e
-            // `JSON.stringify` viraria uma string com colchetes, que não é array.
             if (Array.isArray(value)) return value;
             return typeof value === "object" && value !== null ? JSON.stringify(value) : value;
           }),

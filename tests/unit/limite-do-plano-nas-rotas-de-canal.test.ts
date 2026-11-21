@@ -3,15 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * TODA PORTA QUE CRIA OU RESSUSCITA CANAL TRADUZ O LIMITE DO PLANO.
- *
- * O gatilho de canais (spec cobrança §5) recusa com PT402 em cinco caminhos que
- * chegam a seis rotas. Uma rota esquecida devolve 500 "internal_error" onde o
- * dono do negócio devia ler "seu plano permite N números" — e o teste de uma rota
- * não enxerga a outra. Por isso a lista é literal: rota nova que conecta canal
- * entra aqui.
- */
 const RAIZ = process.cwd();
 const ler = (arquivo: string) => readFileSync(join(RAIZ, arquivo), "utf8");
 

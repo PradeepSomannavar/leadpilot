@@ -1,10 +1,3 @@
-/**
- * O hub é a vitrine de um grupo: mostra TUDO que ele tem, com descrição,
- * organizado pela jornada de quem usa. É onde as sete telas que só existiam
- * atrás das abas de IA passam a ser descobertas.
- *
- * A permissão é do registro (`navegacao-registry.test.ts`); aqui é o desenho.
- */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 
@@ -78,18 +71,6 @@ describe("NavHub", () => {
   });
 
   it("o viewer vê Extensões e Dados externos; a seção aparece filtrada, sem API Tokens nem LGPD", () => {
-    /**
-     * Esta asserção dizia `not.toContain("Dados e acesso")`, e passava porque os
-     * DOIS destinos daquela seção eram `admin`. "Dados externos" entrou nela sem
-     * `minRole` (o banco externo é lido por qualquer autenticado — decisão do
-     * dono no #1130), e a seção passou a existir para o `viewer`.
-     *
-     * O que se quer provar continua sendo a filtragem por papel, e ela fica mais
-     * forte aqui do que na forma antiga: a seção RENDERIZA e ainda assim os dois
-     * destinos de `admin` não estão nela. Sumir a seção inteira é caso de
-     * `tests/unit/navegacao-registry.test.ts`, onde a propriedade é afirmada
-     * sobre todo grupo e todo papel, em vez de sobre uma seção nomeada.
-     */
     render(
       <NavHub modulosLigados={["banco_externo"]} group="organizacao" isPlatformAdmin={false} role="viewer" title="Org" subtitle="" />,
     );
@@ -110,9 +91,6 @@ describe("NavHub", () => {
   });
 
   it("a porta do banco externo só existe com o módulo ligado na instalação (doc 37)", () => {
-    // Desligado: some para TODO papel, inclusive o admin da empresa — quem liga
-    // é quem administra o servidor. Para o viewer, a seção inteira some junto,
-    // porque "Dados externos" era a única porta dela ao alcance dele.
     render(
       <NavHub group="organizacao" isPlatformAdmin={false} role="admin" title="Org" subtitle="" modulosLigados={[]} />,
     );

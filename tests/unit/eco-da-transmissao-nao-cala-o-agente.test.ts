@@ -1,23 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O ECO DA TRANSMISSÃO (migration 0712) — a mensagem que o provedor mandou por
- * broadcast volta pelo webhook como uma saída que o CRM não mandou.
- *
- * Medido em produção em 16/10/2026, antes deste conserto, com 2 destinatários:
- *
- *  - a linha nascia com "[Template: recordatorio_pedido_web]" no corpo — o
- *    agente, quando a resposta chegasse, não saberia o que a pessoa recebeu;
- *  - no número que ainda não tinha conversa, a ingestão leu a saída como "uma
- *    pessoa respondeu pelo celular" e calou o agente pelo prazo do atendimento
- *    manual — justamente quando as respostas de uma lista chegam juntas.
- *
- * O controle está no último caso: uma saída comum, feita de fora do CRM, segue
- * calando o agente. Sem ele, o primeiro caso passaria também com a pausa
- * apagada de vez — e a pausa existe por um defeito real (a IA respondendo por
- * cima de quem atende pelo celular).
- */
-
 const ops: { tabela: string; op: string; payload?: unknown }[] = [];
 let conversaExistente: { id: string; contact_id: string } | null = null;
 

@@ -1,11 +1,3 @@
-/**
- * O CUSTO QUE A OPENROUTER COBROU, em centavos, pela regra de BYOK.
- *
- * `usage.cost` é o cobrado na conta da OpenRouter; `cost_details.upstream_inference_cost`,
- * o cobrado pelo provedor de origem (doc usage-accounting). O exemplo de Chat
- * Completions da doc traz cost 0,95 e upstream 19 SEM `is_byok`: 0,95 é 5% de 19,
- * a taxa de BYOK. Sem a flag, o max(cost, upstream) não dobra nem grava 5% do gasto.
- */
 import { describe, expect, it } from "vitest";
 
 import { custoInformadoPeloOpenRouter } from "./pricing";

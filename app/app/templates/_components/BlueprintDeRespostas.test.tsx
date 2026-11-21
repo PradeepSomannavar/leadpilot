@@ -1,12 +1,3 @@
-/**
- * A PORTA DO BLUEPRINT (#1995): o que a tela faz com cada resposta das rotas.
- *
- * - export que dá certo baixa o arquivo e avisa quantas mídias ficaram de fora
- *   (o cabeçalho `X-Blueprint-Midias-Nao-Exportadas`);
- * - export recusado mostra a FRASE do servidor, em vez de navegar até o JSON;
- * - import mostra quantas entraram e quantas só de áudio ficaram de fora, e o
- *   409 aparece como frase no diálogo.
- */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";

@@ -8,12 +8,6 @@ import { z } from "zod";
 import { chamadaPeloNomeDoCatalogo } from "./chamada-pelo-nome-do-catalogo";
 import { createFakeRegistry } from "./providers";
 
-/**
- * O prompt antigo que manda chamar a ferramenta do catálogo pelo nome segue
- * funcionando quando, no turno, ela saiu por estar coberta pela nativa: a chamada
- * vai para a nativa, sem passo de erro. Roda o `generateText` de verdade, com o
- * modelo fake do repo — é o contrato do `repairToolCall` do SDK que está em jogo.
- */
 const USO = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },

@@ -1,19 +1,3 @@
-/**
- * A CONTA A RECEBER DO GANHO (#1477) — o que este teste prende.
- *
- * Mover o card para uma etapa `is_won` não mexia no financeiro: quem vendia pelo
- * Kanban tinha de lembrar de abrir a Comandas à mão. A fatia entregue é o VÍNCULO:
- * o fecho ganho abre UMA comanda com o valor e o contato do negócio e grava a
- * ligação em `crm_lead_links` (`target_kind = 'order'`, que o CHECK da tabela já
- * aceita) — a ligação é também a trava de idempotência: fechar de novo devolve a
- * comanda que já existe em vez de abrir outra.
- *
- * As quatro promessas da issue, uma por `it`:
- *   1. ganho com valor e contato → comanda certa + vínculo certos;
- *   2. fechar (ou reabrir e fechar) de novo → nada é escrito pela segunda vez;
- *   3. negócio sem valor → não lança nada (sem inventar dinheiro);
- *   4. falha de escrita → devolve `falhou`, nunca exceção para a rota.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -43,11 +27,6 @@ function resposta(data: unknown, error: { message: string } | null = null) {
   };
 }
 
-/**
- * Banco falso só com o que a função toca: leitura do vínculo, moeda da org,
- * numeração e as três escritas. Qualquer OUTRA consulta derruba o teste na hora
- * — um mock que aceita tudo também aprova uma consulta que não deveria existir.
- */
 function bancoFalso(opcoes: {
   vinculos?: Registro[];
   /** A comanda que já tem item (padrão) ou ficou VAZIA — item 3 da #2475. */
@@ -56,10 +35,6 @@ function bancoFalso(opcoes: {
   comandaExistente?: Registro | null;
   /** Código de erro do insert do vínculo — `23505` é a corrida (item 2 da #2475). */
   falhaVinculo?: { message: string; code: string } | null;
-  /**
-   * Na corrida, a leitura INICIAL não acha nada (a outra instância ainda não
-   * gravou) — só a leitura DEPOIS do 23505 acha a vencedora.
-   */
   vinculoSoAposConflito?: Registro[];
   /** Erro do `update` que cancela a comanda vazia de quem perdeu a corrida. */
   falhaCancelamento?: { message: string } | null;
@@ -211,9 +186,6 @@ describe("comandaDoGanho", () => {
       attendant_user_id: USER,
     });
 
-    // A ORIGEM do lançamento: sem migration não existe `financial_entries.origin
-    // = 'crm'` (o CHECK é 'manual' | 'sale' | 'reversal' | 'recurring'), então a
-    // marca fica no vínculo, que é onde o dossiê do negócio já procura.
     const vinculo = falso.escritas.find((e) => e.tabela === "crm_lead_links");
     expect(vinculo?.dados).toMatchObject({
       organization_id: ORG,
@@ -272,10 +244,6 @@ describe("comandaDoGanho", () => {
 
   // ─── #2475, item 3 ─────────────────────────────────────────────────────────
   it("vínculo gravado mas comanda VAZIA: a repetição completa o item em vez de devolver ok com zero", async () => {
-    // O cenário da issue: o insert do item falhou na tentativa anterior, o
-    // vínculo foi gravado de propósito (não duplicar dinheiro) e a próxima
-    // rodada viajava o vínculo. Antes disto, o desfecho era `ja_existia` e o
-    // handler devolvia `ok` — comanda de R$ 0 para sempre, ninguém avisado.
     const falso = bancoFalso({
       vinculos: [{ id: "link", target_id: COMANDA }],
       itens: [], // comanda sem item = a falha de antes
@@ -304,9 +272,6 @@ describe("comandaDoGanho", () => {
   });
 
   it("comanda vazia que o operador já FINALIZOU: a repetição não põe item nela", async () => {
-    // O gatilho do retry é "vinculada e sem item" — e isso inclui a comanda que
-    // alguém já fechou. Dinheiro numa comanda finalizada mudaria um registro que
-    // já saiu da mão de quem cobra.
     const falso = bancoFalso({
       vinculos: [{ id: "link", target_id: COMANDA }],
       itens: [],
@@ -337,10 +302,6 @@ describe("comandaDoGanho", () => {
 
   // ─── #2475, item 2 ─────────────────────────────────────────────────────────
   it("corrida perdida (23505 do índice novo) devolve a comanda da vencedora, sem girar no retry", async () => {
-    // Worker e cron processando duas linhas `lead.won` do mesmo negócio: a
-    // segunda não passa mais pela trava de leitura (a primeira ainda não gravou)
-    // e só o índice único da migration 0582 segura. O desfecho tem que ser
-    // `ja_existia` — devolver `falhou` mandaria o dreno reagendar para sempre.
     const falso = bancoFalso({
       falhaVinculo: { message: "duplicate key value violates unique constraint", code: "23505" },
       // A leitura inicial acha nada (a outra ainda não gravou); a que vem DEPOIS
@@ -394,9 +355,6 @@ describe("comandaDoGanho", () => {
   });
 
   it("a trava vem ANTES do dinheiro: o vínculo é gravado antes do item", async () => {
-    // A ordem é o que decide o tamanho do estrago da corrida — a perdedora
-    // entrega uma comanda vazia (que ela mesma cancela) em vez de uma segunda comanda
-    // com o mesmo valor (lançamento duplicado).
     const falso = bancoFalso();
 
     await comandaDoGanho(falso.supabase, entrada());

@@ -6,14 +6,6 @@ import {
 } from "@/lib/leads/entrada-automatica-no-funil";
 import { entradaAutomaticaNoFunilDeclarada } from "@/lib/schemas/settings";
 
-/**
- * A CONVERSA NOVA ENTRA NO FUNIL (#3603, fatia 1 — reestruturada).
- *
- * A porta DELEGA a `garantirLeadDaConversa`: contato interno, cliente pela
- * agenda e título passam a valer por construção. O dublê abaixo sustenta as
- * consultas que a delegação faz (contato, funil padrão, etapas, lead aberto,
- * configurações), não a regra antiga.
- */
 const loggerWarn = vi.fn();
 const loggerError = vi.fn();
 vi.mock("@/lib/logger", () => ({

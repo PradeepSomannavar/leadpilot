@@ -1,14 +1,3 @@
-/**
- * O LEMBRETE DA AGENDA ESCOLHE O CANAL PELA JANELA DE 24 H, PELA ROTA (#2595).
- *
- * `route.test.ts` prende a regra pura (`escolherCanalDoLembrete`) e a ORDEM no
- * fonte. Isto prende o fio entre as duas: a rota lê `last_inbound_at` da
- * conversa do contato em CADA canal e entrega à regra. Um `indexOf` fica verde
- * se o mapa nunca for preenchido — e aí todo canal com janela ficaria fechado
- * para sempre, o defeito simétrico ao da issue.
- *
- * Arnês: o mesmo PostgREST falso de `lembrete-carimbo-antes-do-envio.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CHANNEL_PROVIDER_SOCIAL, DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";

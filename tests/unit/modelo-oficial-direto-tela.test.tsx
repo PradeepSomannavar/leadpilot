@@ -4,24 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Auth from "@/hooks/auth/AuthProvider";
 
-/**
- * A TELA DO CANAL OFICIAL DIRETO — criar, editar e apagar modelo pelo CRM
- * (#3635 fatia 1).
- *
- * ─── O que muda para quem opera ────────────────────────────────────────────
- *
- * Antes: sair do CRM, criar no Gerenciador do WhatsApp, esperar a aprovação e
- * voltar para "Sincronizar". Agora: "Criar modelo" na própria aba, e Editar /
- * Apagar em cada modelo da lista — o mesmo formulário do canal de parceiro, com a
- * credencial da SESSÃO resolvida no servidor.
- *
- * ─── O que este arquivo prende ─────────────────────────────────────────────
- *
- * Que os botões existam, que o formulário abra no modelo escolhido, e que o
- * corpo enviado seja `{acao}` + a definição — é a rota que decide a conta. E que
- * o "em uso" (409) NÃO feche a caixa: é ali que o operador vê onde o modelo está
- * antes de apagar.
- */
 const h = vi.hoisted(() => ({
   post: vi.fn(),
   sync: vi.fn(),

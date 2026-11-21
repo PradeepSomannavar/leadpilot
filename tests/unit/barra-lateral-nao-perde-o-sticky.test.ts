@@ -1,25 +1,3 @@
-/**
- * A barra lateral gruda — e quem a quebra não é ela.
- *
- * `components/shell/Sidebar.tsx` é `sticky top-0 h-screen`, com um comentário
- * longo explicando por que NÃO é `fixed` (duas medidas para a mesma coisa, e a
- * barra passando por cima da lista no dia em que discordaram). Mesmo assim ela
- * rolava com a página: sumia do alto e deixava faixa vazia embaixo.
- *
- * A causa estava três arquivos adiante. `overflow-x: hidden` no `<html>` e no
- * `<body>` — a rede contra scroll horizontal da página — faz o elemento virar
- * CONTÊINER DE ROLAGEM, e contêiner de rolagem no ancestral desliga
- * `position: sticky` lá dentro. Duas proteções corretas que se anulavam.
- *
- * `overflow-x: clip` corta igual sem criar contêiner de rolagem. O `hidden`
- * fica antes como reserva para motor sem `clip`.
- *
- * ⚠️ ESTE TESTE É UMA CERCA, NÃO UMA PROVA. Ele garante que a declaração não
- * volte a ser só `hidden` — o modo pelo qual o defeito voltaria, e voltaria em
- * silêncio, porque nada na tela diz "o sticky morreu". O que ele NÃO faz é
- * medir a barra num navegador; isso é trabalho de Playwright com
- * `getBoundingClientRect`, e está anotado como pendência no PR.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

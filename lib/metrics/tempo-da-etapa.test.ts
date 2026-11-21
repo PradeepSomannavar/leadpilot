@@ -1,20 +1,3 @@
-/**
- * A fonte honesta do tempo nos relatórios (issue #2032).
- *
- * O card já foi provado em `lib/kanban/card-state.test.ts` (PR #1908); aqui é a
- * MESMA escolha na camada de relatório, e os três casos que a issue cobra estão
- * nos três primeiros testes:
- *
- *   (a) com carimbo → `stage_changed_at`;
- *   (b) sem carimbo → `created_at` (a reserva, nunca a atividade);
- *   (c) `last_activity_at` é ignorado mesmo sendo mais recente que tudo.
- *
- * O caso (c) é o que separa regressão de acaso: se a medição voltar a ler a
- * última atividade, o teste cai — é o break deliberado que o PR relata.
- *
- * `agora` é injetado em toda chamada: teste que mede a data do relógio de quem
- * roda passa hoje e falha amanhã, que é o oposto de regressão.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -42,11 +25,6 @@ function linha(over: Partial<LeadEmMedicao> = {}): LeadEmMedicao {
   };
 }
 
-/**
- * `noUncheckedIndexedAccess` faz `etapas[0]` ser `EtapaMedida | undefined`, e
- * uma asserção sobre `undefined` reprovaria o teste com uma mensagem que não
- * diz o que faltou. Procurar pela etapa dá o erro que o teste quer dizer.
- */
 function etapa(etapas: readonly EtapaMedida[], stageId: string): EtapaMedida {
   const achada = etapas.find((e) => e.stageId === stageId);
   if (!achada) throw new Error(`a etapa ${stageId} não apareceu no relatório`);
@@ -99,9 +77,6 @@ describe("tempo-da-etapa · de qual coluna vem o relógio", () => {
 });
 
 describe("tempo-da-etapa · agregarPorEtapa — quantidade e tempo por etapa", () => {
-  // et-2: dois negócios, um medido por carimbo (216h) e um por reserva (240h).
-  // et-1: três de carimbo — 24h, 96h e 336h — para a mediana (96) divergir da
-  // média (152) e o teste pegar quem escrever média no lugar da mediana.
   const leads: LeadEmMedicao[] = [
     linha(),
     linha({ stage_changed_at: null }),

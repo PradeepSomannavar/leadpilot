@@ -1,19 +1,3 @@
-/**
- * O painel da meta no Desempenho (issue #3025, fatia 1).
- *
- * O que esta tela passou a responder: "este mês a empresa quer 40 vendas
- * ganhas; já fez quantas, está em quantos por cento e faltam quantas?" — os
- * QUATRO números. Antes dela só havia o realizado, e percentual sem alvo não
- * existe: a comparação era de cabeça, mês a mês.
- *
- * O painel recebe o estado pronto (carregando/erro/vazio/ok) de quem busca, e é
- * por isso que este arquivo consegue medir os quatro desfechos sem banco e sem
- * mock de rede. O que ele cobra, em cada um:
- *   · nenhum número vira NaN nem some atrás de um traço mudo;
- *   · "sem meta" EXPLICA e oferece a porta do cadastro — nunca um 0 fingindo
- *     medição (um 0 diria "realizou nada", que é uma afirmação falsa);
- *   · o caso atingido não mostra falta negativa e a barra não passa de 100%.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -41,11 +25,6 @@ function comIdioma(no: ReactNode, locale: "pt-BR" | "es" = "pt-BR") {
   return render(createElement(IdiomaProvider, { locale, children: no }));
 }
 
-/**
- * As duas parcelas como a rota as devolve (fatia 2, item 1, da #3602).
- * `negocios_com_recorrencia: 0` é o caso da maioria das organizações — e é o
- * que NÃO pode mudar o painel.
- */
 function valores(parcial: Partial<ValoresDoPeriodo> = {}): ValoresDoPeriodo {
   return {
     base: "Negócios GANHOS com `closed_at` dentro da janela.",

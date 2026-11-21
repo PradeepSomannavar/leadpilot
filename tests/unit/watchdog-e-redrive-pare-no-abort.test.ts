@@ -1,23 +1,4 @@
 // @vitest-environment node
-/**
- * O watchdog de sessão e o redrive no DESLIGAMENTO (#2823).
- *
- * O `shutdown` do worker faz `await` em todos os laços ANTES de começar o
- * próprio prazo (SHUTDOWN_GRACE_MS), então o que o watchdog faz com o abort é o
- * que decide quanto tempo o `docker stop` herda:
- *
- *   (a) o abort pode chegar DURANTE o tick — sem a checagem depois do await, o
- *       laço entra na espera com o signal JÁ abortado. `addEventListener` de um
- *       signal abortado nunca dispara (o evento passou), então ele dorme os
- *       60 s do intervalo inteiro, com o shutdown pendurado atrás dele;
- *   (b) entre itens do lote o redrive PARA, mas não cancela o envio em voo — o
- *       POST que já começou termina e grava o recibo; o que não pode nascer é o
- *       SEGUNDO item com o processo já de saída.
- *
- * Sem Postgres e sem WAHA: banco falso que aplica o vocabulário das consultas e
- * `fetch` falso que é o WAHA — mesmo desenho de
- * `lib/agent-engine/edge/crm/session-reconciler.test.ts`.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 

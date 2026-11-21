@@ -1,7 +1,3 @@
-/**
- * Idem ao irmão do transporte por QR: caso que nomeia provider mora na pasta do
- * canal.
- */
 import { describe, expect, it } from "vitest";
 
 import { metaContactsPayload, parseMetaInboundContact } from "@/lib/channels/meta/contact-card";

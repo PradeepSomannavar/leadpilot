@@ -1,30 +1,3 @@
-/**
- * A REGRA do cron `recover-stuck-messages` (issue #129).
- *
- * O `CLAUDE.md` (§WAHA) e o PRD 03 prometiam este cron desde o começo — regra
- * de negócio W-12 — e ele não existia: o `git grep` só achava a promessa. Sem
- * ele, mensagem outbound cujo envio nunca acontece fica `status='sending'` para
- * sempre, e o self-hoster vê no inbox uma mensagem eternamente "enviando":
- * sinal de progresso para algo que não vai acontecer.
- *
- * O que se guarda aqui é o COMPORTAMENTO, com um dublê do client que registra as
- * chamadas — não a existência da rota. Cada propriedade existe porque errar
- * nela recria um defeito diferente:
- *
- *   1. só mexe no que passou do prazo, medido por `created_at` — marcar cedo
- *      demais falha mensagem que estava a caminho, e medir por `sent_at` (que o
- *      caminho de envio reescreve) deixa a mensagem rejuvenescer;
- *   2. o UPDATE carrega `status='sending'` como condição — sem esse claim, um
- *      ack que chega entre o SELECT e o UPDATE vira "falha" numa mensagem que o
- *      cliente recebeu;
- *   3. emite `message.failed`, como manda a regra W-12 — o trigger não emite,
- *      porque é AFTER INSERT e aqui só muda status;
- *   4. abre aviso na Central — marcar `failed` em silêncio troca uma falha
- *      invisível por outra: a bolha muda de ícone numa conversa que ninguém tem
- *      motivo para reabrir;
- *   5. o que a corrida levou não vira evento nem aviso — anunciar falha que não
- *      houve é o defeito espelhado.
- */
 import { describe, expect, it } from "vitest";
 
 import { STUCK_AFTER_MS, recoverStuckMessages } from "@/app/api/v1/cron/recover-stuck-messages/route";
@@ -36,12 +9,6 @@ interface Chamada {
   valores?: Record<string, unknown>;
 }
 
-/**
- * Dublê mínimo do client: registra o que foi pedido e devolve o que a rodada
- * encontraria. Não imita o PostgREST inteiro — imita só a fatia que a regra usa,
- * e qualquer método não previsto estoura, para o teste não passar por engano
- * sobre um caminho que ele não modela.
- */
 function clientDuble(presas: Record<string, unknown>[], atualizadas?: Record<string, unknown>[]) {
   const chamadas: Chamada[] = [];
   const client = {
@@ -130,11 +97,6 @@ describe("recover-stuck-messages", () => {
     expect(busca).toBeDefined();
     expect(busca?.filtros["eq:direction"]).toBe("outbound");
     expect(busca?.filtros["eq:status"]).toBe("sending");
-    // O corte é calculado a partir do `now` INJETADO — se a regra usasse
-    // `Date.now()` por dentro, este caso não conseguiria fixá-lo e passaria a
-    // medir o relógio da máquina em vez da regra. E é por `created_at`, não
-    // `sent_at`: medir idade pela coluna que o caminho de envio reescreve
-    // deixaria a mensagem rejuvenescer e escapar do cron para sempre.
     expect(busca?.filtros["lt:created_at"]).toBe(
       new Date(AGORA.getTime() - STUCK_AFTER_MS).toISOString(),
     );
@@ -184,9 +146,6 @@ describe("recover-stuck-messages", () => {
   });
 
   it("emite message.failed por mensagem marcada (W-12)", async () => {
-    // O trigger `trg_messages_emit_event` é AFTER INSERT: mudar o status não
-    // emite nada. Se este cron não emitir, o evento que a regra promete
-    // simplesmente não existe — e ninguém notaria, porque o status muda igual.
     const dois = [
       presa({ id: "aaaaaaaa-0000-4000-8000-000000000001" }),
       presa({ id: "aaaaaaaa-0000-4000-8000-000000000002" }),
@@ -204,9 +163,6 @@ describe("recover-stuck-messages", () => {
   });
 
   it("o message.failed do timeout tem o MESMO contrato do envio e do webhook da Meta (#1614)", async () => {
-    // Um formato só para quem integra: a regra "Quando uma mensagem não for
-    // entregue" com `event.erro.codigo` precisa casar no timeout também, e o
-    // `contact_id` é de onde o motor hidrata `contact.*` nas condições.
     const { client, chamadas } = clientDuble([presa()]);
     await recoverStuckMessages(client as never, AGORA, "req-7");
 
@@ -226,9 +182,6 @@ describe("recover-stuck-messages", () => {
   });
 
   it("o UPDATE que não pegou nada não vira evento nem aviso (a corrida perdida é silenciosa)", async () => {
-    // presas encontradas, mas o UPDATE devolve zero linhas: outro tick — ou o
-    // ack — chegou primeiro. Anunciar aqui assustaria o dono do negócio com uma
-    // falha que não houve, e gravaria `message.failed` de uma entrega real.
     const { client, chamadas } = clientDuble([presa()], []);
     const r = await recoverStuckMessages(client as never, AGORA, "req-5");
 

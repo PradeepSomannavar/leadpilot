@@ -1,44 +1,3 @@
-/**
- * A RÉGUA DE RECUPERAÇÃO PARA DE CORRER PARA QUEM PEDIU PARA SER ESQUECIDO.
- *
- * ─── O defeito, medido (issue #701) ─────────────────────────────────────────
- *
- * `appointment_recovery_review` — o aviso "cliente faltou e não respondeu à
- * recuperação" — tem quatro portas de entrada, e três guardam anonimização (o
- * trigger `fn_meet_redact_contact` resolve os abertos, `fn_appointment_recover`
- * recusa contato anonimizado, e há um bloco de cura no baseline). A quarta é
- * escrita pelo TypeScript, nos adaptadores de `followup`, e nascia sem guarda.
- *
- * A CAUSA, porém, não é a porta: é que a cascata de LGPD não cancelava
- * `followup_enrollments`. Medido com controle positivo:
- *
- *   $ git grep -l "followup" lib/lgpd/           → (vazio)
- *   $ git grep -l "agent_inbox_items" lib/lgpd/  → (a sonda enxerga)
- *
- * Ou seja: o contato é anonimizado, e a régua CONTINUA correndo. Quando ela
- * esgota, nasce um aviso apontando para o compromisso que a redação tinha
- * desligado — o aviso ressuscitando o vínculo que a LGPD mandou cortar, e
- * mensagem saindo para quem exerceu o direito de ser esquecido.
- *
- * ─── O que este arquivo mede ────────────────────────────────────────────────
- *
- * O passo que cancela a régua mora na MESMA unidade que as duas bocas da cascata
- * compartilham (`lib/lgpd/cascata.ts`): a rota `POST /api/v1/lgpd/anonymize` e o
- * varredor diário do cron de retenção. As três propriedades que o tornam seguro
- * rodar todo dia, para sempre, estão aqui:
- *
- *   1. ele CANCELA a régua viva do contato (senão a causa continua de pé);
- *   2. ele NÃO toca em régua de outro contato nem de outra organização — o
- *      client do cron é service role, que bypassa a RLS, e o filtro de org é à
- *      mão justamente por isso;
- *   3. ele é IDEMPOTENTE — a segunda passada não encontra régua viva e não
- *      escreve nada. Sem isso a varredura diária gravaria `completed_at` novo em
- *      toda rodada, com a auditoria registrando efeito que não houve.
- *
- * O que o Postgres de fato aceita está fora daqui, como em
- * `lgpd-varredura-completa-a-cascata`: o dublê aplica o UPDATE, mas o CHECK de
- * `followup_enrollments` (status × `next_eval_at`) quem garante é o banco.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -75,15 +34,6 @@ interface Escrita {
   alvos: string[];
 }
 
-/**
- * Um PostgREST de mentira com linhas de VERDADE, que APLICA o UPDATE.
- *
- * Aplicar importa: sem isso, "a segunda passada não escreve" passaria por
- * vacuidade — a segunda leitura veria o mesmo estado vivo da primeira, e o teste
- * não distinguiria idempotência de dublê amnésico. É o mesmo dublê de
- * `lgpd-varredura-completa-a-cascata`, e o `id` carrega a tabela (`tabela:x`)
- * porque ele guarda tudo numa lista só.
- */
 function banco(linhas: Linha[]) {
   const escritas: Escrita[] = [];
 
@@ -100,9 +50,6 @@ function banco(linhas: Linha[]) {
           for (const [col, val] of filtros) {
             if ((l as unknown as Record<string, unknown>)[col] !== val) return false;
           }
-          // O `.in()` desta cascata vem em duas colunas — `status` no SELECT da
-          // régua e `id` no UPDATE das atividades. Um dublê que ignorasse a
-          // coluna casaria as duas na errada e daria verde falso.
           if (dentro) {
             const [col, vals] = dentro;
             const valor = (l as unknown as Record<string, string | undefined>)[col];
@@ -186,9 +133,6 @@ describe("a cascata cancela a régua de recuperação do contato", () => {
       matricula("e1", "active"),
       matricula("e2", "waiting_reply"),
       matricula("e3", "paused_handoff"),
-      // `paused_manual` é a quarta janela de status vivo (migration 0225): se o
-      // vocabulário do cancelamento divergir do claim do worker, sobra régua
-      // viva para trás — e é ela que abre o aviso depois.
       matricula("e4", "paused_manual"),
     ]);
 
@@ -266,9 +210,6 @@ describe("a cascata cancela a régua de recuperação do contato", () => {
   });
 
   it("⭐ a varredura do cron alcança a régua do contato que ficou pela metade", async () => {
-    // A retomada existe para curar cascata interrompida — e a interrupção pode
-    // ter sido ANTES deste passo existir: o contato anonimizado de ontem tem
-    // régua viva e resíduo de lead. É por esta porta que o conserto o alcança.
     const alvo = banco([
       contatoAnonimizado(),
       { id: "crm_leads:1", organization_id: ORG, contact_id: CONTATO, title: "Orçamento com PII" },

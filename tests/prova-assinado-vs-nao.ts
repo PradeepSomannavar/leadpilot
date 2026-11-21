@@ -1,31 +1,3 @@
-/**
- * É O PIPELINE, OU É TER SIDO ASSINADO?
- *
- * A grade deixou um alvo só: leads do pipeline 35bf4ac9 não têm as suas mudanças
- * entregues, e a perda é da JANELA (com eles escritos primeiro, some também o
- * que sempre chega). Só que "o pipeline 35bf4ac9" é uma propriedade que o
- * Realtime não enxerga — e há uma propriedade que ele enxerga muito bem e que
- * anda junto com ela: aquele é o pipeline que o board do CRM Vivo abre o dia
- * inteiro, e `hooks/kanban/useBoard.ts` assina com `pipeline_id=eq.<id>`.
- *
- * Se a entrega quebra porque EXISTE uma assinatura registrada com filtro naquele
- * pipeline — viva, órfã ou quebrada —, então o defeito não é do pipeline: é do
- * que acontece com uma assinatura, e o conserto é outro. A diferença entre
- * "conserte este pipeline" e "conserte assinatura órfã" é a diferença entre
- * remendo e raiz.
- *
- * O teste não precisa de acesso ao schema `realtime`: eu FABRICO um pipeline
- * novo (que ninguém nunca assinou), meço, abro o board DELE no navegador — o que
- * registra a assinatura com filtro —, meço de novo, mato o navegador e meço uma
- * terceira vez. Três leituras do MESMO lead, mudando só o estado da assinatura.
- *
- *   A (nunca assinado) → B (assinado e vivo) → C (assinante morto sem sair)
- *
- * Se A entrega e B/C não, o pipeline está inocente e a raiz é a assinatura.
- * Se as três entregam, a hipótese cai e 35bf4ac9 continua sendo o alvo.
- *
- * Run: E2E_PORT=3020 npx tsx tests/prova-assinado-vs-nao.ts
- */
 import { chromium, type Browser } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
@@ -42,9 +14,6 @@ const ORG = CREDS.org_id as string;
 const RUN = randomUUID().slice(0, 8);
 const SLUG = `qa-assinatura-${RUN}`;
 
-/** Uma medição = assinante NOVO, um INSERT, uma espera. Cliente novo sempre: o
- *  reaproveitado já me deu zeros que não se reproduziram, e controle suspeito
- *  não julga ninguém. */
 async function medir(leadId: string, n: number): Promise<string> {
   const resultados: (number | null)[] = [];
   for (let i = 0; i < n; i++) {
@@ -134,10 +103,6 @@ async function main(): Promise<void> {
     await login(page, "manager");
     await page.goto(`${BASE}/app/pipelines/${pipelineId}`);
     await page.waitForTimeout(6000);
-    // A ASSINATURA PRECISA EXISTIR DE FATO, senão a fase B é a fase A com um
-    // navegador aberto ao lado — e as duas dariam o mesmo número por não terem
-    // diferença nenhuma. Sem esta checagem, "B igual a A" não distinguiria
-    // "assinar não quebra" de "eu não assinei".
     const assinou = await page.evaluate(() =>
       performance
         .getEntriesByType("resource")
@@ -149,20 +114,11 @@ async function main(): Promise<void> {
     const b = await medir(leadId, 3);
     console.info(`  B · board ABERTO, assinatura viva ........... ${b}`);
 
-    // MATAR o navegador sem fechar as abas é o que produz assinatura órfã: o
-    // `phx_leave` nunca sai. Um `close()` educado desfaria o canal e mediria o
-    // caso que não interessa.
     await browser.close();
     browser = null;
     const c = await medir(leadId, 3);
     console.info(`  C · navegador MORTO, sem despedida .......... ${c}`);
 
-    // FASE D — A HIPÓTESE NA VERSÃO QUE O TESTE ANTERIOR NÃO TOCOU.
-    // A/B/C usaram UMA assinatura. O board do CRM Vivo é aberto o dia inteiro e
-    // acumula uma a cada abertura, e "não quebra com uma" não é "não quebra com
-    // vinte" — declarar a hipótese morta aqui seria confundir ausência de efeito
-    // com efeito que precisa de volume. Oito abas no mesmo board, todas assinando
-    // o pipeline, e o navegador morto sem nenhuma se despedir.
     const browserD = await chromium.launch();
     const ctxD = await browserD.newContext({ viewport: { width: 1440, height: 900 } });
     const p0 = await ctxD.newPage();

@@ -6,42 +6,6 @@ import { createPgAdminClient } from "@/lib/followup/turn-bridge";
 
 import { GOV_ORG, GOV_SESSION, seedGov } from "./gov-helpers";
 
-/**
- * A REAÇÃO NÃO PASSA PELOS GATILHOS DE MENSAGEM RECEBIDA (#2797 / #2815).
- *
- * A fatia 1 tirou a reação do caminho de mensagem NO APLICATIVO: `reacao.ts`
- * grava a linha `type='reaction'` ligada ao alvo e não chama
- * `fn_mark_conversation_message` — por isso não move `last_message_at`, a
- * janela de 24h, a prévia nem o contador de não lidas. O que ficou de pé foi o
- * outro lado da tabela: `messages` tem gatilhos de INSERT que não perguntam o
- * `type`, e um 👍 disparava os TRÊS —
- *
- *   * `trg_demanda_abre_no_inbound` → `fn_service_inbound`, que REABRIA a
- *     conversa encerrada e abria uma demanda nova;
- *   * `trg_messages_emit_event` → `message.received`, que alcança a notificação
- *     push, o webhook de saída do cliente, a resposta de campanha e o
- *     follow-up (nenhum filtra o tipo);
- *   * `trg_reply_inbound_revision` → +1 na revisão de contexto.
- *
- * ─── O que este arquivo mede ────────────────────────────────────────────────
- *
- * A sonda que a triagem rodou em banco real, virada invariante: fecha a
- * conversa com `fn_service_status(…, 'closed', …)`, insere a reação com as
- * colunas que `gravarReacaoDeMensagem` grava (inbound, `type='reaction'`,
- * `body` nulo, `reply_to_message_id` = alvo) e cobra que NADA de mensagem
- * recebida aconteça. Antes do corte `new.type = 'reaction'` nas três funções
- * da migration 0684, o mesmo INSERT devolvia a conversa `open`,
- * `reply_context_revision` de 2 para 4 e o `event_log` da reação nascia
- * `["message.received"]`.
- *
- * O contrato que se guarda é o do PR: a linha da reação CONTINUA sendo gravada
- * (nada de recusar a escrita — quem descarta é o escritor, quando o alvo não
- * existe), e o que ela NÃO faz é contar como fala.
- *
- * Os dois controles existem para o corte não ter passado do ponto: uma mensagem
- * de VERDADE do cliente ainda reabre e ainda emite `message.received`, e a
- * reação de saída (o operador reagindo) também não inventa evento nenhum.
- */
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 3,

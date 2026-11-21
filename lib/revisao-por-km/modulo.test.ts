@@ -1,12 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O PORTÃO DA INSTALAÇÃO (adaptação do #4536 para módulo opcional, #4376).
- *
- * Aqui roda o `lib/instalacao/modulos.ts` de verdade; só o cliente de serviço é
- * dublê. O que se prova: só `ligado` liga, e qualquer outra coisa — linha
- * ausente, valor estranho, erro do banco, ambiente sem cliente — é DESLIGADO.
- */
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 import { createAdminClient } from "@/lib/supabase/admin";

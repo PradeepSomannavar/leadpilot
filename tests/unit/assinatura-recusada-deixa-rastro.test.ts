@@ -2,42 +2,6 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-/**
- * UMA RECUSA DE SEGURANÇA TEM DE DEIXAR RASTRO DE SI MESMA.
- *
- * ## O defeito
- *
- * Na rota do webhook de canal, a recusa por assinatura saía com `return` ANTES
- * de o arquivo do webhook ser aberto:
- *
- *   1. `verifyInboundWebhookSignature(...)` falha → `return fail(401)`
- *   2. ...e só DEPOIS vinha `abrirArquivoDoWebhook(...)`
- *
- * Duas consequências, e a segunda é pior que a primeira:
- *
- *   - o payload recusado não era arquivado em lugar nenhum, e nada era logado;
- *   - o ramo que grava `valid_signature: false` (lá embaixo, no desfecho do
- *     `handleInboundWebhook`) ficava **inalcançável**, porque a única recusa por
- *     assinatura já tinha saído antes dele. A coluna existia, a tela de entradas
- *     automáticas a lia (`lib/operacao/entradas-automaticas.ts`), e ela nunca
- *     podia ser `false`.
- *
- * Uma recusa que não deixa rastro é pior que não ter a recusa: ninguém descobre
- * que está sendo tentada. E quem chega a esse ponto já apresentou o TOKEN certo
- * da instalação e errou só o SEGREDO — não é ruído de internet, é alguém com
- * metade das credenciais.
- *
- * ## Por que teste de estrutura, e não de execução
- *
- * O defeito é de ORDEM — quem vem antes de quem. A rota depende de Supabase,
- * cifra e verificação de assinatura; montar tudo isso num unitário mediria os
- * duplos, não a ordem. O que fixa o defeito é a posição relativa das chamadas,
- * e é isso que este arquivo trava.
- */
-
-// Desde o webhook único da instalação (migration 9093), o que vem depois de saber a sessão
-// mora em `_entrada-do-canal.ts`, chamado pelas DUAS entradas de canal — é ali
-// que esta cerca lê. Que as rotas delegam a ele, o último caso confere.
 const ROTA = path.resolve(__dirname, "../../app/api/v1/webhooks/_entrada-do-canal.ts");
 
 function fonte(): string {
@@ -81,9 +45,6 @@ describe("a recusa por assinatura é arquivada e logada", () => {
     const s = fonte();
     const inicio = onde(s, 'logger.warn("[webhook-canal] assinatura recusada"');
     expect(inicio, "a recusa por assinatura não loga nada").toBeGreaterThan(-1);
-    // SÓ o objeto do log. A primeira versão recortava a partir do `if`, e o
-    // `if` passa `rawBody` para a verificação — a asserção "não loga o corpo"
-    // reprovava por causa do ARGUMENTO da conferência, não do log.
     const objeto = s.slice(inicio, s.indexOf("});", inicio) + 3);
     // Ponteiros que permitem achar a conexão...
     expect(objeto).toMatch(/channel_session_id:/);
@@ -96,9 +57,6 @@ describe("a recusa por assinatura é arquivada e logada", () => {
 
 describe("o outro lado: assinatura BOA não pode ser marcada como inválida", () => {
   it("evento de outra conta fecha com `validSignature: true`", () => {
-    // O segredo está certo; o evento é que é de outra conta. Marcar `false`
-    // aqui mandaria quem investiga procurar um problema de segredo que não
-    // existe — e é o erro que o comentário do arquivador já avisava.
     const s = fonte();
     const bloco = s.slice(
       onde(s, "await inboundPayloadBelongsToSession("),
@@ -113,10 +71,6 @@ describe("o outro lado: assinatura BOA não pode ser marcada como inválida", ()
     // contagem de quem for auditar o que aconteceu com aquele webhook.
     const s = fonte();
     const depoisDoArquivo = s.slice(onde(s, "await abrirArquivoDoWebhook("));
-    // A saída que responde ANTES de processar não fecha a linha ali: ela a
-    // ENTREGA a quem fecha depois (`processarDepoisDaResposta`, no `after()`, e
-    // o cron `webhook-replay` se ele não terminar). Ela fica fora da conta, e o
-    // caso seguinte cobra que a entrega exista antes dela.
     const entregas = (depoisDoArquivo.match(/return ok\(\{ status: "accepted" \}/g) ?? []).length;
     const saidas = (depoisDoArquivo.match(/return (fail|ok)\(/g) ?? []).length - entregas;
     const fechamentos = (depoisDoArquivo.match(/await fecharArquivoDoWebhook\(/g) ?? []).length;

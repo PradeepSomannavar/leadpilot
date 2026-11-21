@@ -1,15 +1,3 @@
-/**
- * O resolvedor de nome de etapa do construtor tem três respostas, e a diferença
- * entre elas é o que separa um aviso útil de uma acusação falsa:
- *
- *   - "…"   → ainda não sei (a lista não chegou, ou a leitura falhou);
- *   - nome  → é esta etapa;
- *   - null  → NÃO existe etapa com esse id, e o cartão acusa.
- *
- * Quem lê o `null` é o cartão (`regraSemEtapa`, comparação estrita) e a frase da
- * regra ("(não encontrada)"). Sem este arquivo, a linha que decide as três
- * respostas não é executada por teste nenhum — e ela é uma linha só.
- */
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -18,9 +6,6 @@ import * as hook from "@/hooks/followup/useEtapasDeGatilho";
 
 import { EtapasDoFluxoProvider, useEtapasDoFluxo } from "./EtapasDoFluxo";
 
-// Mocka o SEAM DE REDE, não o provider: o que está sob teste é justamente o que
-// o provider faz com a resposta do hook. `nomeDaEtapa` vem do mesmo módulo e é
-// preservado de propósito — é ele que compõe «Etapa · Funil».
 vi.mock("@/hooks/followup/useEtapasDeGatilho", async (original) => {
   const real = await original<typeof hook>();
   return { ...real, useEtapasDeGatilho: vi.fn() };

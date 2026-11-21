@@ -7,17 +7,6 @@ import { ParticipantesDaConversa } from "./ParticipantesDaConversa";
 import { ApiError } from "@/lib/api/types";
 import { apiClient } from "@/lib/api/client";
 
-/**
- * A TELA DO ATENDIMENTO CONJUNTO (#2542, fatia 4) — lista e convite.
- *
- * Este arquivo mede o DOM pelo caminho REAL da tela: os hooks NÃO são
- * moqueados, porque é neles que mora a regra (a URL, o corpo e a invalidação
- * que faz a lista recarregar). O que se dubla é a BORDA — o `apiClient`, que
- * faria rede. Sem essa escolha, "o convite chama a API e a lista atualiza"
- * viraria uma asserção sobre o mock, não sobre a tela: o `post` seria chamado
- * pelo teste, não pelo componente, e a lista nunca dependeria do refetch.
- */
-
 const estado = vi.hoisted(() => ({
   participantes: [] as {
     id: string;
@@ -27,10 +16,6 @@ const estado = vi.hoisted(() => ({
   }[],
   membros: [] as { user_id: string; role: string; full_name: string | null }[],
   erro: null as Error | null,
-  /**
-   * O gate de CLIENTE do hook — `inbox.participantes.view`. É a permissão que um
-   * `viewer` NÃO tem e um `agent` (inclusive o participante convidado) tem.
-   */
   podeVerParticipantes: true,
   canais: new Map<string, () => void>(),
 }));
@@ -54,9 +39,6 @@ vi.mock("@/lib/api/client", () => ({
       if (url === "/api/v1/team/assignable") return { data: estado.membros };
       throw new Error(`url inesperada no teste: ${url}`);
     }),
-    // O POST grava no estado em memória: é o que faz o GET seguinte (disparado
-    // pela invalidação do hook) devolver a lista JÁ com o convidado. Um `post`
-    // que só resolvesse vazio provaria o clique, não a atualização da lista.
     post: vi.fn(async (_url: string, corpo: { user_id: string }) => {
       if (estado.erro) throw estado.erro;
       estado.participantes = [
@@ -147,12 +129,6 @@ describe("ParticipantesDaConversa — a lista no cabeçalho", () => {
     expect(screen.queryByTestId("convidar-participante")).toBeNull();
   });
 
-  /**
-   * O CASO DE CLIENTE (a tela não pede a lista a quem a rota recusa): um `viewer`
-   * não tem `inbox.participantes.view`, então a consulta nem sai — o mesmo padrão
-   * dos hooks irmãos (`useConversationNotes`, `usePassagensDaConversa`). Sem isto,
-   * ele pedia `GET /participants` em TODA abertura de conversa.
-   */
   it("um viewer (sem inbox.participantes.view) NÃO pede a lista à rota", async () => {
     estado.podeVerParticipantes = false;
     renderTela(false);
@@ -164,10 +140,6 @@ describe("ParticipantesDaConversa — a lista no cabeçalho", () => {
     expect(screen.queryByTestId("participantes-do-atendimento")).toBeNull();
   });
 
-  /**
-   * A prova de que o gate NÃO é `podeConvidar`: o participante convidado não pode
-   * convidar, mas é `agent`+ e CONTINUA lendo a lista.
-   */
   it("o convidado (podeConvidar=false) CONTINUA pedindo a lista — o gate é a permissão", async () => {
     estado.participantes = [participar("u2")];
     renderTela(false);
@@ -260,9 +232,6 @@ describe("ParticipantesDaConversa — o convite", () => {
 
     await user.click(screen.getByTestId("convidar-participante"));
     abrirSeletor();
-    // O `SelectItem` desabilitado do Radix é um `div[aria-disabled]` — não um
-    // `<option disabled>`, então quem responde é o atributo ARIA, e o rótulo
-    // diz POR QUE está fora.
     const jaParticipa = screen.getByRole("option", { name: /Carla/ });
     expect(jaParticipa).toHaveAttribute("aria-disabled", "true");
     expect(jaParticipa.textContent).toContain("Already participating");

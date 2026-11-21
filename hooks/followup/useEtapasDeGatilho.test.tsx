@@ -35,13 +35,6 @@ describe("useEtapasDeGatilho", () => {
     expect(result.current.etapas).toEqual([]);
   });
 
-  /**
-   * Lista vazia por FALHA e lista vazia por não haver etapa são estados
-   * diferentes. Sem distinguir, uma consulta que caiu vira "esta etapa não
-   * existe" no cartão do fluxo — acusação falsa sobre uma regra sadia, no
-   * momento em que o produto já está pior. O react-query não ajuda: em erro ele
-   * sai de `isPending`, então `isLoading` fica false com `data` indefinido.
-   */
   it("consulta que falha devolve falhou=true, e não 'carregando' nem 'nenhuma etapa'", async () => {
     vi.mocked(apiClient.get).mockImplementation(async (path: string) => {
       if (path === "/api/v1/pipelines") throw new Error("500");

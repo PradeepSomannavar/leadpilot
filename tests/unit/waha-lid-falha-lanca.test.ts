@@ -1,8 +1,3 @@
-/**
- * `resolvePhoneForLid` com `falhaLanca`: quem decide algo de segurança pela
- * resposta separa "o canal não sabe" (`null`) de "não consegui perguntar"
- * (lança). Sem a opção, o contrato antigo: tudo vira `null`.
- */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

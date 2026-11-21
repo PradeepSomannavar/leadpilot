@@ -2,37 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * A GUARDA CONTRA REPLAY DO GATEWAY RESPONDE 409 — E SÓ A QUEM É REPLAY.
- *
- * ## O defeito que fez este arquivo existir (migration 0237)
- *
- * Em 2026-09-11 o produto inteiro respondia "Algo deu errado": o PostgREST não
- * conseguia carregar o schema cache (503 PGRST002) porque o gateway do Supabase
- * reexecutava, ~2.300×/s, oito requisições de dois dias antes que terminavam em
- * `raise ... errcode='40001'` — um conflito benigno que o PostgREST devolve como
- * HTTP 500, e 5xx o gateway trata como transitório. O hook `pgrst.db_pre_request`
- * lê o `sb-request-id` (UUIDv7) e responde `PT409` a requisição aceita há mais de
- * 5 minutos; 4xx não é reexecutado.
- *
- * ## O que se prova aqui
- *
- * O hook roda ANTES de toda query, sob o papel da requisição. Errar para o lado
- * restritivo é pior do que não ter hook: um falso 409 recusaria requisição
- * legítima, e um erro interno da guarda seria mais um 5xx a reexecutar. Então
- * as três negativas (id recente, sem cabeçalho, cabeçalho fora do formato) valem
- * tanto quanto a positiva.
- *
- * O papel `authenticator` não existe no Postgres descartável do `test:db`, e o
- * baseline pula o `alter role` de propósito — o próprio run deste arquivo prova
- * que o install fresco não cai por isso. O registro no papel é vigiado no
- * ambiente que o tem: `docs/runbooks/postgrest-replay-do-gateway.md`.
- */
-
-/**
- * Chama a guarda com um `request.headers` simulado e devolve o SQLSTATE ('00000' = passou).
- * O resultado sai por SELECT (stdout), nunca por NOTICE: o helper `sql()` só devolve stdout.
- */
 function sqlstateDaGuarda(headersJson: string | null): string {
   const set = headersJson === null ? "" : `perform set_config('request.headers', $h$${headersJson}$h$, true);`;
   // psql -tA ainda imprime os rótulos de comando (CREATE TABLE, DELETE, DO); só a linha do SELECT interessa.

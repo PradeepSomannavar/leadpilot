@@ -1,28 +1,3 @@
-/**
- * #3836 — O ÁUDIO QUE CHEGA NO MEIO DO TURNO.
- *
- * Relato medido em produção (01/11/2026): 09:33:40 o cliente escreve "bom dia"
- * e o turno começa; 09:34:10 e 09:34:17 chegam dois áudios; 09:34:19 o agente
- * responde "recebi o seu áudio, mas não consegui ouvir o conteúdo" — e segundos
- * depois a transcrição dos DOIS estava pronta, com a reclamação inteira.
- *
- * A espera que existia (`lib/agent-engine/edge/crm/drain.ts`) vale para a mídia
- * que já está na conversa quando o turno é DESPACHADO. A que chega DEPOIS disso
- * entrava no prompt como o marcador `[audio]`, e o modelo só podia dizer que
- * não ouviu.
- *
- * Este arquivo roda o turno REAL (`runAgentTurn`, com `getLeadContext` real e o
- * corpo composto por `corpoDaMensagem`) e mede o que o PROMPT recebe:
- *
- *  1. áudio que chega durante o turno — o turno espera a derivação e o contexto
- *     traz a TRANSCRIÇÃO, nunca `[audio]` (o caso do relato);
- *  2. mídia travada além do teto — o turno NÃO fica preso: segue em tempo, e o
- *     desfecho sai NOMEADO no log, não em silêncio.
- *
- * O ponto de parada dos dois casos é a primeira chamada de modelo (org sem
- * config de LLM), que é o mesmo de `filtro-de-palavra-chave-no-turno`: chegar
- * ali prova que o turno atravessou a abertura com o contexto já composto.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -54,10 +29,6 @@ const CANAL = "44444444-4444-4444-8444-444444444444";
 const JOB = "55555555-5555-4555-8555-555555555555";
 const MENSAGEM = "66666666-6666-4666-8666-666666666666";
 
-/**
- * A hora do relato, num dia de semana (domingo mudaria a janela de atendimento
- * e o turno nem chegaria à abertura). 15:33:40Z = 12:33 BRT.
- */
 const INICIO = Date.UTC(2026, 9, 6, 15, 33, 40);
 
 const TRANSCRICAO_1 = "oi, estou no hotel e o quarto estava sujo, quero reclamar";
@@ -130,16 +101,8 @@ interface Estado {
   eventos: string[];
 }
 
-/**
- * Pool fingido com o formato de CADA consulta que a abertura faz — o mesmo
- * molde de `tests/unit/filtro-de-palavra-chave-no-turno.test.ts`, mais a
- * consulta de mídia derivável, que é o que este arquivo mede.
- */
 function poolDoTurno(estado: Estado) {
   const query = vi.fn(async (sql: string) => {
-    // A ANOTAÇÃO vem primeiro: desde o #3845 ela também cita
-    // `media_derived_status` (só promete mídia que já tem texto) e, sem esta
-    // ordem, a checagem abaixo a confundiria com a consulta da espera.
     if (/update job_queue/.test(sql) && sql.includes("ultima_inbound_vista_em")) {
       estado.eventos.push("anotou");
       return { rows: [] };
@@ -282,10 +245,6 @@ function estadoDoRelato(): Estado {
   return estado;
 }
 
-// O relógio do turno é o `Date.now()` da fixture: sem fixá-lo em INICIO, a
-// suíte rodada entre 22h e 7h BRT cai no gate anti-ban antes do roteador e os
-// cinco casos leem "fora da janela" em vez do erro de config. Só o `Date` é
-// falso — os timers seguem reais, e o tempo anda para a medição de duração.
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
   vi.setSystemTime(INICIO);
@@ -334,10 +293,6 @@ describe("#3836 — áudio que chega DURANTE o turno", () => {
   });
 
   it("o que chegou durante a espera fica coberto pela anotação — o job da mensagem nova não responde de novo", async () => {
-    // A anotação `ultima_inbound_vista_em` é feita antes do turno. Os áudios que
-    // chegaram durante a espera (até 120s) são lidos e respondidos por ESTE
-    // turno; sem reanotar depois da espera, o job deles compara contra a
-    // anotação velha (`ultimaInboundJaRespondida`) e responde uma segunda vez.
     const estado = estadoDoRelato();
     const dormir = vi.fn(async () => {});
 
@@ -360,10 +315,6 @@ describe("#3836 — áudio que chega DURANTE o turno", () => {
   });
 
   it("a espera estourou o teto: nada é reanotado — o job do áudio ainda responde por ele", async () => {
-    // O áudio chegou durante a espera e não derivou a tempo: este turno o lê
-    // como `[audio]`. Reanotar cobriria o áudio com essa resposta, e o job dele
-    // seria pulado por `ultimaInboundJaRespondida` — a resposta à transcrição
-    // nunca sairia.
     const estado = estadoDoRelato();
     estado.prontaNaConsulta = Number.POSITIVE_INFINITY;
     const dormir = vi.fn(async () => {});

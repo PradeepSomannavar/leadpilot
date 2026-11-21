@@ -1,31 +1,3 @@
-/**
- * O interruptor POR EMPRESA do `ai_decide` (#2367) — o freio que o #2228 não
- * trouxe, por decisão do mantenedor.
- *
- * Três provas, na ordem dos critérios de pronto da issue:
- *
- *  1. DESLIGADO: a regra NÃO consulta o modelo — o spy de `decidirAcao` fica em
- *     ZERO chamadas — e o run grava o motivo, com FRASE na aba Atividade (a
- *     frase é lida do próprio mapa da tela, não de memória).
- *  2. LIGADO (controle positivo): o modelo É consultado. Sem este caso, um
- *     teste que só afirma "não chamou" passaria para qualquer defeito que
- *     impedisse a chamada — inclusive uma leitura que falhasse (que, desde a
- *     triagem, também não consulta o modelo: ver o caso ILEGÍVEL).
- *  3. PADRÃO: sem a chave gravada, LIGADO — é o estado de uma empresa que
- *     nunca mexeu no interruptor depois do #2228 (o padrão pedido na issue).
- *
- * E duas que vieram na triagem:
- *
- *  4. ILEGÍVEL: erro ao LER o interruptor não consulta o modelo, e o run grava
- *     um motivo PRÓPRIO — o operador pode ter desligado, e a tela não pode
- *     dizer "a empresa desligou" quando o que houve foi erro de leitura.
- *  5. ADIAMENTO: o `postponeUntil` só pula as janelas com o `false` GRAVADO;
- *     no ilegível elas seguem, para nunca mandar fora da janela.
- *
- * A chamada de modelo é mockada (`decisao-de-acao`), mesmo desenho do irmão
- * `lib/automation/actions/ai-decide.test.ts`: o que se testa aqui é o
- * CONTRATO do freio, não a conversa com o provedor.
- */
 import { join } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -64,10 +36,6 @@ const CONFIG = {
   ],
 };
 
-/**
- * O client só precisa da leitura que o freio faz:
- * `from("organizations").select("settings").eq(...).maybeSingle()`.
- */
 function adminComSettings(settings: unknown): ActionCtx["admin"] {
   return {
     from(table: string) {

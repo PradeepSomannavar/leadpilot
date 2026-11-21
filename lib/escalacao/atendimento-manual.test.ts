@@ -12,11 +12,6 @@ import {
 import { decidirElegibilidade, normalizarInstante } from "@/lib/ai/elegibilidade/gate";
 import { logger } from "@/lib/logger";
 
-/**
- * Caminhos de ingestão descobertos em disco, sem dizer o nome de nenhum canal:
- * a cerca `lint:channels` proíbe nome de provider fora de `lib/channels/`, e um
- * teste não é exceção. Varre `lib/<x>/ingest.ts` e `lib/<x>/<y>/ingest.ts`.
- */
 function arquivosDeIngestao(): string[] {
   const raiz = join(process.cwd(), "lib");
   const achados: string[] = [];
@@ -38,20 +33,8 @@ const ler = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONV = "22222222-2222-4222-8222-222222222222";
 
-/**
- * ⚠️ RELÓGIO INJETADO, DE PROPÓSITO.
- *
- * Esta casa já pagou o erro de "dois relógios no teste": o instante capturado no
- * processo é futuro para o `now()` do banco, e a comparação falha de vez em
- * quando sozinha. Todo caso daqui passa `agora` explicitamente e faz contas
- * contra ESSE instante — nenhuma asserção depende de `Date.now()`.
- */
 const T0 = new Date("2026-09-03T14:00:00.000Z");
 
-/**
- * Dublê do supabase-js que registra os UPDATEs em `conversations`.
- * `silencedUntil` alimenta o SELECT inicial.
- */
 function adminStub(
   silencedUntil: string | null,
   falhas: { leitura?: string; escrita?: string } = {},
@@ -71,9 +54,6 @@ function adminStub(
           ? { data: null, error: { message: falhas.leitura } }
           : { data: { bot_silenced_until: silencedUntil }, error: null },
       ),
-    // O UPDATE termina com `select("id")`: a resposta traz as LINHAS afetadas.
-    // `linhasAfetadas: 0` simula o `error: null` que não tocou em nada — o caso
-    // que fazia a função mentir.
     then: (r: (v: unknown) => unknown) =>
       Promise.resolve({
         data: falhas.escrita
@@ -90,15 +70,6 @@ function silenciadaAte(patch: Record<string, unknown>): Date {
   return new Date(String(patch.bot_silenced_until));
 }
 
-/**
- * "A IA está calada nesta conversa, no instante `quando`?" — perguntado ao
- * MOTOR, `decidirElegibilidade`, e não a uma comparação de datas reescrita aqui.
- * É o que o `inbound-turn`, o drain e o handoff consultam de verdade: uma cópia
- * da regra no teste ficaria verde no dia em que a produção mudasse.
- *
- * `modo: "open"` isola a variável — com o gate aberto, o ÚNICO motivo de
- * bloqueio possível é o silêncio que este módulo grava.
- */
 function iaCaladaEm(ate: Date, quando: Date): boolean {
   const d = decidirElegibilidade({
     orgStatus: "active",
@@ -201,14 +172,6 @@ describe("pausarIaPorAtendimentoManual — cada fala humana RENOVA o prazo", () 
   });
 });
 
-/**
- * Portado de `tests/unit/silenciar-bot-retomada-humana.test.ts`, que morreu junto
- * com `silenciarBotPorRetomadaHumana` quando os dois caminhos viraram um só. A
- * lacuna que aqueles casos guardam foi medida em produção: um
- * humano respondeu direto pelo WhatsApp, o bot não foi silenciado, e na mensagem
- * seguinte do lead voltou a rodar sozinho, alucinando sobre algo que só o humano
- * tinha tratado (PIX). A rede continua armada, agora em cima do helper novo.
- */
 describe("pausarIaPorAtendimentoManual — nunca ENCURTA um silêncio maior", () => {
   it("'infinity' (handoff formal, alguém clicou em assumir) NUNCA é encurtado", async () => {
     const { admin, updates } = adminStub("infinity");
@@ -294,13 +257,6 @@ describe("pausarIaPorAtendimentoManual — o que NÃO grava, e o que não derrub
   });
 });
 
-/**
- * A pausa tem que ser OBSERVÁVEL (#534). O supabase-js devolve `error: null`
- * quando o UPDATE não casa com linha nenhuma (RLS, corrida com um DELETE). Sem
- * conferir as linhas afetadas, a função dizia "pausei" sem ter gravado.
- * A metade "não gravou": zero linhas → warn com rows 0 e `false`. A metade
- * "gravou", logo ao lado, garante que o caminho feliz segue devolvendo `true`.
- */
 describe("pausarIaPorAtendimentoManual — a pausa precisa ser OBSERVÁVEL (#534)", () => {
   it("update sem linha afetada NÃO é pausa: warn com rows 0 e devolve false", async () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
@@ -313,9 +269,6 @@ describe("pausarIaPorAtendimentoManual — a pausa precisa ser OBSERVÁVEL (#534
       });
 
       expect(pausou).toBe(false);
-      // A tentativa de UPDATE aconteceu: a mentira nunca foi "não tentou", era
-      // "não conferiu o que voltou". São DUAS desde o #534: zero linhas com a
-      // conversa ainda presente é CORRIDA, e corrida ganha uma repetição.
       expect(updates).toHaveLength(2);
       expect(updates[1]).toEqual(updates[0]);
       expect(warn).toHaveBeenCalledWith(
@@ -340,10 +293,6 @@ describe("pausarIaPorAtendimentoManual — a pausa precisa ser OBSERVÁVEL (#534
   });
 });
 
-/**
- * Dublê que separa as duas tabelas: `organizations` devolve o `settings` (ou
- * falha), `conversations` devolve a conversa sem silêncio e registra o UPDATE.
- */
 function adminComAjuste(org: { settings?: unknown; erro?: string; lanca?: boolean }) {
   const updates: Array<Record<string, unknown>> = [];
   const conversa = {
@@ -427,17 +376,6 @@ describe("pausarIaPorAtendimentoManual — o prazo é o da EMPRESA (#2005)", () 
   });
 });
 
-/**
- * #534 — a pausa precisa ser GARANTIDA, não só observada.
- *
- * Zero linhas tem DOIS motivos e eles pedem tratamentos opostos: corrida (a
- * linha existe, a escrita ainda não é visível — repetir UMA vez resolve) e
- * conversa inexistente/organização errada (repetir nunca resolve). O dublê
- * abaixo responde as duas perguntas que separam os casos — quantas linhas CADA
- * escrita afetou (`linhasPorEscrita`, consumido em ordem) e se a conversa existe
- * em cada leitura (`existencia`, idem) —, e é o mínimo para provar a distinção
- * sem banco.
- */
 function adminComCorrida(opts: { linhasPorEscrita: number[]; existencia?: boolean[] }) {
   const updates: Array<Record<string, unknown>> = [];
   /** Só as leituras de `conversations` — a de `organizations` é outra pergunta. */
@@ -605,16 +543,7 @@ describe("pausarIaPorAtendimentoManualDetalhado — 0 linhas: corrida × convers
     expect(avisos).toHaveLength(0);
   });
 
-  /**
-   * O conserto só vale se os chamadores REAIS passarem pela porta que não engole
-   * a falha. Este caso lê os pontos de chamada da ingestão: nenhum pode voltar
-   * ao atalho booleano, e todos têm de ter o aviso durável no `audit`.
-   */
   it("(d4) TODA chamada da ingestão passa um aviso — nenhuma engole o false", () => {
-    // Descoberta em tempo de execução, de propósito: nomear o caminho de um canal
-    // aqui escreveria o nome do provider fora de lib/channels/ e a cerca
-    // `lint:channels` (doutrina restricao-de-canal, invariante 1) reprova — com razão.
-    // Varrendo o diretório, a prova também passa a cobrir canal novo sem editar o teste.
     const comPausa = arquivosDeIngestao().filter((rel) =>
       /pausarIa(PorAtendimentoManual|Duravelmente)\(/.test(ler(rel)),
     );

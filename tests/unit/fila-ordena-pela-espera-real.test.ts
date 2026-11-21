@@ -5,43 +5,6 @@ import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 import { esperaDaConversa, rotuloDaEspera } from "@/lib/inbox/comando-da-conversa";
 import { getQueuePositions } from "@/lib/routing/queue";
 
-/**
- * AS TRÊS PONTAS DA ESPERA, NA MESMA CONTA (issue #990).
- *
- * A issue não pede só que a Fila ordene certo: pede que a POSIÇÃO, o texto
- * "Aguardando há…" da linha e o campo que as ferramentas de IA devolvem saiam da
- * MESMA régua. São três superfícies diferentes, mantidas por três arquivos
- * diferentes, e é por isso que a divergência entre elas nunca ficou vermelha:
- *
- *   1. a ORDEM chega ao PostgREST como `.order(ORDEM_DA_ESPERA.coluna)` —
- *      `app/api/v1/conversations/_handler.ts` (a aba Fila);
- *   2. o TEXTO da linha nasce de `esperaDaConversa` + o formatador da pílula
- *      (`components/inbox/ConversationListItem.tsx`, `rotuloDaEspera`);
- *   3. o NÚMERO que a IA fala nasce de `getQueuePositions`
- *      (`lib/routing/queue.ts`, consumido por `crm_list_conversations` em
- *      `lib/mcp/tools/conversations.ts` e, no handoff, por `getQueuePosition`).
- *
- * Um teste por superfície não prova concordância nenhuma: cada um passaria com a
- * sua própria régua, que é exatamente o estado em que a #990 foi relatada (a
- * lista ordenada por uma pergunta, a linha dizendo outra, a IA contando uma
- * terceira). Aqui as três rodam sobre a MESMA fixture, no MESMO caso, e as três
- * asserções ficam no mesmo `it` de propósito: separá-las reabriria a porta para
- * "consertar" uma e deixar as outras duas verdes.
- *
- * ─── O cenário é o do relator ───────────────────────────────────────────────
- * A escreve 10h00. B escreve 10h05. A, sem resposta, insiste às 10h10.
- * `awaiting_since` de A é 10h00 (a mensagem mais antiga sem resposta) enquanto
- * `last_inbound_at` de A é 10h10 — se qualquer uma das três pontas voltar a ler
- * `last_inbound_at`, ela passa a discordar das outras duas, e o caso fica
- * vermelho pela razão certa.
- *
- * ─── O que este arquivo NÃO mede ────────────────────────────────────────────
- * O SQL do gatilho que mantém `awaiting_since` (migration 0267): isso exige
- * Postgres e é medido em `tests/invariants/fila-espera-nao-recomeca.test.ts`.
- * Aqui o valor chega pronto na linha, como chega do banco para a rota, e o que
- * se mede é o CONSUMO dele nas três pontas.
- */
-
 const T = (hhmm: string): string => `2026-09-16T${hhmm}:00.000Z`;
 /** O instante da leitura das três pontas — fixo, para o texto não depender do relógio da máquina. */
 const AGORA = new Date(T("10:20"));
@@ -52,16 +15,6 @@ const ctx = {
   actor: { type: "user" as const, id: "user-1" },
 } as never;
 
-/**
- * Dublê de supabase que ORDENA de verdade pela coluna pedida — como o PostgREST
- * faria. Sem isto, o teste mediria o dublê: a rota poderia pedir `last_inbound_at`
- * e a lista sair na ordem da fixture (que já está certa), verde por acidente.
- *
- * Tabelas servidas: `conversations` (a fixture), `ai_agents` (vazio → a org não
- * tem automático, que é o caso simples da Fila) e as demais devolvem lista vazia
- * — `contacts` (pessoais) e `channel_sessions` (desativados) são filtros da rota
- * que não participam da régua.
- */
 function fakeSupabase(linhas: Array<Record<string, unknown>>) {
   const client = {
     from: (tabela: string) => {
@@ -164,9 +117,6 @@ describe("as três pontas da espera concordam (issue #990)", () => {
     expect(a.awaiting_since).toBe(T("10:00"));
     expect(a.last_inbound_at).toBe(T("10:10"));
 
-    // ── 2. TEXTO da linha ("Aguardando há…", `ConversationListItem`) ────────
-    // A pílula diria "há 10 minutos" se lesse `last_inbound_at` (10h10), e a
-    // linha apareceria em 1º dizendo um tempo que a ordem não respeita.
     expect(rotuloDaEspera(esperaDaConversa(a), AGORA, (texto) => texto, ptBR)).toBe(
       "Waiting há 20 minutos",
     );
@@ -177,9 +127,6 @@ describe("as três pontas da espera concordam (issue #990)", () => {
       "Waiting há 15 minutos",
     );
 
-    // ── 3. POSIÇÃO devolvida às ferramentas de IA (`lib/routing/queue.ts`) ──
-    // É o número de `crm_list_conversations` (`lib/mcp/tools/conversations.ts`)
-    // e o que o handoff repassa ao cliente; a contagem inclui ela mesma.
     const posicoes = await getQueuePositions(client, "org-1");
     expect(posicoes.get("conv-a")).toBe(1);
     expect(posicoes.get("conv-b")).toBe(2);

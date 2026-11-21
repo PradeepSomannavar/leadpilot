@@ -1,9 +1,3 @@
-/**
- * O cartão da conexão diz o defeito do número de pé — e deixa de dizer só
- * "Conectado". O vigia de saúde grava o defeito em `status_reason`
- * (`lib/channels/health.ts`); aqui se prova que a tela o mostra, nos dois
- * idiomas servidos, e que um número inteiro continua sem linha nenhuma.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 

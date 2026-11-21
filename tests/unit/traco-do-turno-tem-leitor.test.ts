@@ -1,21 +1,3 @@
-/**
- * O TRAÇO DO TURNO TEM LEITOR — GET /api/v1/ai/turn-traces (#3201).
- *
- * A issue é explícita: "nada lê a tabela. Até a tela existir, o traço é escrito
- * e não tem leitor". Esta rota é o leitor mínimo verificável, e o que ela
- * precisa provar é mais do que "respondeu 200":
- *
- *   1. LÊ DA ORGANIZAÇÃO DA SESSÃO — `.eq("organization_id", …)` na query, e
- *      não no corpo do pedido;
- *   2. a janela dela é a MESMA da poda (`AI_TELEMETRY_RETENTION_DAYS`), então o
- *      expurgo nunca apaga o que ela mostra; pedir além da retenção é
- *      TRUNCADO e DITO, não silenciado;
- *   3. o caso vazio diz POR QUE está vazio. Uma lista `[]` sem motivo é
- *      indistinguível de "a rota quebrou" — e é justamente o que a issue pede
- *      para a tela não fazer;
- *   4. os filtros que a tela vai usar (conversa, contato, status, prévia) viram
- *      cláusulas da query, e o limite é validado (nem NaN, nem -5, nem infinito).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

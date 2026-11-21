@@ -6,24 +6,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { previewFromMessage, type WahaPayload } from "@/lib/waha/ingest";
 
-/**
- * A prévia da lista da Inbox não pode ser o literal `[contact]` (issue #2742).
- *
- * Medido na prova do #2712 (vps-teste, banco fresco): conversa cuja última
- * mensagem é um vCard mostrava `[contact]` na lista. A causa é que o payload
- * NOWEB vem SEM `body` — o cartão mora em `_data.message.contactMessage.vcard` —
- * e `previewFromMessage` só olhava `p.body` antes de cair em `[${tipo}]`.
- *
- * O que tem que estar na tela de quem atende é o nome lido no `FN:` do cartão
- * (o mesmo parser do #2712), em português: `Contato: <nome>`.
- *
- * ⚠️ Este teste entra pela FUNÇÃO EXPORTADA (`previewFromMessage`) e não pelo
- * `dispatchWahaEvent`: o que está em disputa aqui é o valor da prévia para um
- * payload dado, e o caminho de produção usa exatamente esta função nos dois
- * ramos (inbound `:1039`, outbound `:1479`). O dublê de banco seria ruído —
- * nenhuma das asserções depende de linha gravada.
- */
-
 const VCARD = [
   "BEGIN:VCARD",
   "VERSION:3.0",
@@ -90,9 +72,6 @@ describe("previewFromMessage — prévia de vCard na lista da Inbox (#2742)", ()
   });
 
   it("cada tipo sem corpo ganha o rótulo em português que o balão já usa (#2742)", () => {
-    // O tipo pode chegar pelo `type` cru do canal OU pela chave de `_data.message`
-    // do NOWEB — os dois caminhos resolvem no mesmo tipo do CRM, e a prévia é a
-    // MESMA palavra que o balão da conversa mostra para ele.
     const casos: [Partial<WahaPayload>, string][] = [
       [{ type: "audio" }, "Audio"],
       [{ type: "ptt" }, "Audio"],
@@ -109,11 +88,6 @@ describe("previewFromMessage — prévia de vCard na lista da Inbox (#2742)", ()
   });
 
   it("tipo cru desconhecido degrada para texto: a lista mostra 'Sem mensagens', não quebra (#2742)", () => {
-    // O mapa do wire trata tipo cru desconhecido como texto (de propósito: não
-    // perder a mensagem), então a prévia sai vazia e a lista cai no "Sem
-    // mensagens". O que NÃO pode — e a régua do módulo garante — é a prévia
-    // virar `null` ou estourar. O caso do tipo DESCONHECIDO que não degrada (tipo
-    // de CRM sem rótulo) tem teste próprio em `lib/messaging/previa-da-mensagem`.
     const p = payload({ id: "m4", type: "zapzap_misterioso" });
     expect(previewFromMessage(p)).toBe("");
   });

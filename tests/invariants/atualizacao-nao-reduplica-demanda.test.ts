@@ -1,44 +1,3 @@
-/**
- * O `update.sh` DE UM CLONE NÃO PODE DUPLICAR A DEMANDA QUE JÁ EXISTE.
- *
- * ## O defeito que este invariante existe para barrar (medido, não hipotético)
- *
- * O apêndice do `baseline.sql` carrega o backfill histórico da migration 0136:
- * R1 deriva uma demanda de cada `agent_cases`, R2 deriva uma demanda de cada
- * conversa que nunca escalou. O guard de R2 era idempotente só **contra si
- * mesmo** — procurava outra linha `origem = 'derivada'` com o mesmo `aberta_em`.
- *
- * A migration 0138 passou a abrir a demanda `origem = 'inbound'` na entrada de
- * cada mensagem, e essa linha é invisível para aquele guard. O kit self-host
- * re-aplica o baseline INTEIRO a cada `update.sh`. Medido em pg17 com os dois
- * blocos do baseline da main de 23/09 (install + 1 conversa com mensagem de
- * entrada + update):
- *
- *     depois do install + mensagem : inbound=1
- *     depois do update.sh          : inbound=1  derivada=1
- *
- * Ninguém vê acontecer. O operador vê o Radar dizendo que há o dobro de
- * demandas abertas sem próximo passo, e `fn_atrito_metrics` devolve
- * `escopo.demandas` dobrado (migration 0392).
- *
- * ## Por que o teste EXECUTA o SQL do baseline em vez de procurar o guard nele
- *
- * Um `grep` pelo texto do guard mediria presença de símbolo, não comportamento:
- * passaria com o guard escrito num lugar que não é o `where` de R2. Aqui o bloco
- * é EXTRAÍDO do arquivo que o self-hoster aplica e EXECUTADO, dentro de uma
- * transação revertida, para o resto do arquivo não herdar as linhas derivadas.
- *
- * ## Qual caso guarda o quê
- *
- *   1. controle positivo: o bloco extraído AINDA DERIVA demanda para conversa
- *      sem nenhuma. Sem ele, extração quebrada = caso 2 verde por vácuo.
- *   2. o guard: conversa que o trigger já cobriu não ganha segunda demanda.
- *   3. a auto-cura: o clone que JÁ duplicou perde a duplicata. O caso 2 parte de
- *      banco limpo e continuaria verde com o `delete` apagado.
- *   4. o limite da auto-cura: a derivada LEGÍTIMA (anterior à 'inbound' da mesma
- *      conversa, o caso da conversa reaberta) é histórico e fica. Sem a condição
- *      de `created_at`, a cura apagaria demanda encerrada do denominador do índice.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -87,14 +46,6 @@ const DEMANDA_DUPLICATA = "0392cccc-2222-4000-8000-000000000001";
 const DEMANDA_HISTORICA = "0392cccc-2222-4000-8000-000000000002";
 const DEMANDA_INBOUND_NOVA = "0392cccc-2222-4000-8000-000000000003";
 
-/**
- * Re-aplica o bloco do apêndice e devolve quantas demandas o contato tem DEPOIS
- * — tudo numa transação revertida, então o efeito é observado e descartado.
- *
- * `psql` imprime o status de cada comando (CREATE INDEX, INSERT 0 2…) junto do
- * resultado, e o último deles é o `ROLLBACK`. Por isso a contagem é a última
- * linha PURAMENTE numérica, não a última linha.
- */
 function demandasDepoisDeReaplicar(contato: string): number {
   const saida = sql(`
     begin;
@@ -184,9 +135,6 @@ describe("re-aplicar o baseline (update.sh de um clone) não reduplica demanda",
   });
 
   it("3. e CURA o clone que já duplicou antes do guard existir", () => {
-    // Quem rodou `update.sh` com a versão antiga do apêndice já tem a duplicata
-    // no banco, e ela nunca sairia sozinha. Plantada DEPOIS da 'inbound', como
-    // o `update.sh` antigo a criava.
     sql(`
       insert into public.demandas
         (id, organization_id, contact_id, aberta_em, origem, estado, dono_kind)
@@ -205,10 +153,6 @@ describe("re-aplicar o baseline (update.sh de um clone) não reduplica demanda",
   });
 
   it("4. e NÃO apaga a derivada legítima, mais velha que a 'inbound' da mesma conversa", () => {
-    // A derivada histórica é intocada, tem um vínculo só e divide a conversa
-    // com uma demanda de origem real — tudo o que a duplicata também tem. O
-    // que a separa é ter nascido ANTES. Sem essa condição, a cura tira uma
-    // demanda encerrada do denominador do índice.
     expect(demandasDepoisDeReaplicar(CT_REABERTA)).toBe(2);
   });
 });

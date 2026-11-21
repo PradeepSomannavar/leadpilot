@@ -1,33 +1,3 @@
-/**
- * A CAIXA DE SELEÇÃO DESMARCADA DO LOTE DA INBOX É VISÍVEL NOS DOIS TEMAS (#2990).
- *
- * ─── O defeito, medido na tela ──────────────────────────────────────────────
- *
- * A borda da caixa DESMARCADA usava `border-input` — que resolve para
- * `--color-border` (`#e7e3da` no claro, `#33312a` no escuro). Contra o fundo da
- * coluna da lista isso dá **1,28:1 no claro e 1,31:1 no escuro**: o contorno da
- * caixa praticamente some, e com ele some a única pista de que a linha pode ser
- * marcada. A WCAG 1.4.11 (Non-text Contrast) pede 3:1 para o limite de um
- * controle — é o mesmo defeito que o lote de Contatos corrigiu no #2913, com a
- * MESMA troca de token (`border-muted-foreground`).
- *
- * ─── Por que medido a partir do CSS, e não do `getComputedStyle` ─────────────
- *
- * O jsdom não aplica Tailwind: `getComputedStyle` na caixa devolve vazio. Quem
- * mede aqui é `tests/setup/contraste-do-utilitario`, que segue a cadeia que a
- * classe nomeia (`border-muted-foreground` → `--color-muted-foreground` no
- * `@theme inline` → `--color-text-muted`) até o hex de cada tema em
- * `app/globals.css`.
- *
- * ─── As duas caixas, e as duas superfícies ──────────────────────────────────
- *
- * São dois controles distintos com o mesmo par de tokens: o "selecionar todas"
- * do cabeçalho (`ConversationList`) e a caixa de cada linha
- * (`ConversationListItem`). E a coluna da lista NÃO pinta superfície própria —
- * ela herda o fundo da página —, então a borda pode cair sobre `surface` ou
- * sobre `bg`: as duas entram na medida, em vez de escolher a mais folgada por
- * acidente.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";

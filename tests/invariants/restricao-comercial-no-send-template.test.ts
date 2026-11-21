@@ -6,22 +6,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * O TEMPLATE QUE O MODELO ESCOLHE, BARRADO PELA RESTRIÇÃO COMERCIAL, VAI À EQUIPE (#3270).
- *
- * `gate-comercial.test.ts` prova que a cadeia veta o corpo com `isTemplate`. O que
- * só o turno inteiro prova é o que vem DEPOIS do veto: o `send_template` chama
- * `passarComercialParaEquipe` (aviso + `performHumanHandoff` com o título de
- * "Valores e negociação"). Sem esse ramo o veto vira só um erro devolvido ao
- * modelo — nada sai, mas ninguém da equipe fica sabendo, e o cliente que pediu
- * preço fica sem resposta. Um guard de forma não distinguia os dois mundos: os
- * dois compilam e não enviam.
- *
- * Harness do irmão `agent-send-template-turn.test.ts` (modelo fake que chama a
- * tool UMA vez, canal que captura). O CONTROLE roda primeiro, com a camada
- * DESLIGADA: o mesmo template SAI — é o que impede o verde por ausência.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -61,12 +45,6 @@ let m: Modules;
 let ultimoResultadoDeTool: unknown = null;
 let enviados: EnvioCapturado[] = [];
 
-/**
- * O fechamento do turno pede um JSON de checkpoint (`checkpointContentSchema`), e o
- * `parseCheckpointText` rejeita qualquer coisa sem `{...}` — o run então re-tenta pela
- * fila. Um modelo fake que só devolve prosa faz o turno **enviar e não fechar**, e foi
- * exatamente assim que a primeira versão deste arquivo passou no envio e falhou no fim.
- */
 const CHECKPOINT = JSON.stringify({
   commitments: [],
   objections: [],
@@ -79,12 +57,6 @@ const USO = {
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-/**
- * Modelo fake que chama `send_template` UMA vez e depois encerra.
- *
- * A segunda chamada captura o `toolResult` que o SDK devolveu — sem isso, "o modelo
- * recebeu o erro" seria suposição: o turno terminaria igual tendo ou não recebido.
- */
 function modeloQueChamaTemplate(input: Record<string, unknown>) {
   let chamou = false;
   return async (opts: { prompt?: unknown }) => {
@@ -180,10 +152,6 @@ async function rodaTurno(
   });
   const [claimed] = await m.queue.claimJobs(pool, { workerId: "tpl", maxConcurrency: 1 });
   expect(claimed?.id).toBe(job.id);
-  // O CONTRATO DO WORKER (`runJob` de main.ts): sucesso → completeJob, falha → failJob.
-  // Sem isso o job fica 'running' e, com `maxConcurrency: 1`, o claim do teste SEGUINTE
-  // não pega nada — foi assim que os quatro casos posteriores a este falharam com
-  // "expected undefined", por um motivo que não era o deles.
   try {
     await handler(claimed!, pool, { workerId: "tpl" });
     await m.queue.completeJob(pool, claimed!.id, "tpl");

@@ -4,14 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // ingest.ts importa @/lib/audit (→ supabase/server → validação de env).
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-/**
- * C1 da revisão final (#999): a deduplicação da rodada vai na query string do
- * PostgREST, e o Kong 2.8.1 devolve 414 acima de 8.192 B. Aqui o cliente é o
- * supabase-js DE VERDADE, com o `fetch` interceptado, para medir a URL que ele
- * monta no pior caso: chat `@s.whatsapp.net` (3 candidatos por mensagem de
- * entrada) com id longo, 100 mensagens numa página, todas com mídia pendente
- * (a consulta de mídia usa os mesmos candidatos).
- */
 const TEL = "5511900000001@s.whatsapp.net";
 const agora = Math.floor(Date.now() / 1000);
 const ID_LONGO = (n: number) => `3A${String(n).padStart(4, "0")}${"F".repeat(34)}`; // 40 caracteres

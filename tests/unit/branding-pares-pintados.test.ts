@@ -10,31 +10,6 @@ import { GRAUS, compor, normalizarHex, rgbParaHex } from "@/lib/branding/rampa";
 import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
 import { camadaDoAmbiente, resolverMarca, type CorResolvida } from "@/lib/branding/resolve";
 
-/**
- * A guarda que faltava: os pares que o produto REALMENTE PINTA.
- *
- * POR QUE ESTE ARQUIVO EXISTE, tendo `branding-contraste.test.ts` 37 casos verdes:
- * aqueles exercitam a FUNÇÃO DE DERIVAÇÃO (`medirPares` sobre a régua), não a
- * TELA. Os dois só coincidem enquanto a emissão entrega ao navegador o mesmo
- * objeto que a derivação mediu — e não entregava. Medido no browser em
- * 2026-08-12, com `APP_ACCENT_HEX="#0f172a"`: o anel de foco no tema escuro deu
- * **2,86** contra `--color-bg` e **2,37** contra `--color-surface-elevated`,
- * abaixo do piso 3,0 de WCAG 1.4.11 — com a suíte inteira verde, porque a
- * derivação mediu o stop deslocado (5,28 e 4,39) e o CSS emitiu o stop cru.
- *
- * Então este arquivo NÃO chama `medirPares`. Ele lê o TEXTO que `cssDaMarca`
- * produz, monta a cascata em miniatura (bloco emitido, 0,2,0, vencendo o
- * `globals.css`, 0,1,0) e mede o pixel resultante com as primitivas de cor. Um
- * defeito dentro de `resolverFonte`/`medirPares` fica VISÍVEL aqui em vez de ser
- * compartilhado — instrumento independente é o ponto, não duplicação por acaso.
- *
- * Os pares saem de `extrairRegua(app/globals.css)`, o arquivo de verdade — e não
- * da régua congelada, que é o que a derivação usa em runtime. Os dois são
- * provados iguais por `branding-regua-do-produto.test.ts`; ler o arquivo aqui
- * garante que, se um dia divergirem, este teste mede a folha que o navegador
- * baixa, não a cópia.
- */
-
 const RAIZ = process.cwd();
 const CSS = fs.readFileSync(path.join(RAIZ, "app/globals.css"), "utf8");
 const REGUA = extrairRegua(CSS);
@@ -121,13 +96,6 @@ function daRampa(fonte: Fonte, rampa: ReadonlyMap<number, string>): Cor {
   return { hex: melhorFrenteSobre(daRampa(fonte.sobre, rampa).hex), alfa: 1 };
 }
 
-/**
- * O pixel de um token na tela. A regra é a cascata e nada mais: o bloco emitido
- * tem especificidade 0,2,0 e vence o `globals.css` (0,1,0), então token que ele
- * declara vale pelo valor emitido; token que ele NÃO declara mantém o que o
- * `globals.css` diz — e o que o `globals.css` diz é `var(--color-accent-NNN)`,
- * que alcança a rampa JÁ emitida. É nessa segunda linha que o defeito morava.
- */
 function pintado(
   token: string | null,
   fonte: Fonte,
@@ -176,9 +144,6 @@ function paresPintados(tema: TemaDaRegua, bloco: Bloco): ParPintado[] {
   const pares: ParPintado[] = [];
   for (const papel of tema.papeis) {
     const frente = pintado(papel.token, papel.fonte, bloco, rampa);
-    // `--color-accent-fg` é medido contra `--color-accent`: o `Fonte` que a
-    // régua guarda (grau 6) é só a FORMA como o `globals.css` escreve esse
-    // token, e na tela o fundo é o TOKEN, que o bloco emitido reescreve.
     const tokenDoAlvo = papel.token.endsWith("-fg")
       ? papel.token.slice(0, -"-fg".length)
       : null;
@@ -243,10 +208,6 @@ describe("o que o produto pinta — todo par, toda semente", () => {
   );
 
   it("a instrumentação vê os papéis frágeis — inclusive o de stop fixo por tema", () => {
-    // O anel de foco usa stop FIXO por tema (500 no claro, 400 no escuro,
-    // globals.css:376 e :381) e não passa por token nenhum — é exatamente a
-    // categoria que a régua alcança e que a emissão deixava para trás. Se ele
-    // sumir do conjunto medido, os pares acima ficam verdes sem cobri-lo.
     const pintados = pintadosDaSemente("#506d48");
     for (const { nome } of TEMAS) {
       const papeis = new Set(pintados[nome].map((p) => p.papel));
@@ -259,9 +220,6 @@ describe("o que o produto pinta — todo par, toda semente", () => {
   });
 
   it("a cascata é a cascata: o emissor não pinta superfície nem inventa token", () => {
-    // Se o bloco emitido passasse a declarar `--color-bg`, as bases literais que
-    // este teste usa como superfície virariam ficção e todos os pares acima
-    // mediriam uma tela que não existe.
     const { css } = cssDaMarca(corDe("#2563eb"));
     const blocos = lerBlocos(css ?? "");
     for (const { seletor } of TEMAS) {
@@ -277,13 +235,6 @@ describe("o que o produto pinta — todo par, toda semente", () => {
 
 describe("o bloco emitido não pode contradizer o globals.css", () => {
   it("`--color-accent` É `var(--color-accent-NNN)`, como a folha declara", () => {
-    // ESTA é a forma curta do defeito. O `globals.css` declara
-    // `--color-accent: var(--color-accent-600)` (claro) e `var(--color-accent-400)`
-    // (escuro). Quando a emissão mandava a rampa CRUA e os papéis DESLOCADOS, o
-    // mesmo bloco dizia `--color-accent-400: #545f77` e `--color-accent: #828a9d`
-    // — duas verdades, e quem lia a rampa direto (`--ring`, `::selection`,
-    // `:focus-visible`, `focus-visible:ring-accent-500` nos componentes) ficava
-    // com a de antes da caminhada.
     for (const hex of SEMENTES) {
       const { css } = cssDaMarca(corDe(hex));
       const blocos = lerBlocos(css ?? "");
@@ -297,9 +248,6 @@ describe("o bloco emitido não pode contradizer o globals.css", () => {
         expect(bloco["--color-accent-hover"], `${rotulo}: --color-accent-hover`).toBe(
           bloco[`--color-accent-${GRAUS[indices.hover]}`],
         );
-        // `--color-accent-soft` no escuro é translúcido (`rgba(…, 0.16)`): a
-        // identidade vale sobre a TINTA, e o índice do soft de lá é nulo — o
-        // token é reancorado no stop do accent (ver `resolverSoft`).
         const tinta = lerCor(bloco["--color-accent-soft"] ?? "#000000").hex;
         const ancora = GRAUS[indices.soft ?? indices.accent];
         expect(tinta, `${rotulo}: --color-accent-soft`).toBe(
@@ -310,10 +258,6 @@ describe("o bloco emitido não pode contradizer o globals.css", () => {
   });
 
   it("a caminhada de fato ANDA — e a emissão anda junto", () => {
-    // Guarda de vacuidade da sabotagem: se nenhuma semente deslocasse, emitir a
-    // rampa crua e emiti-la deslocada dariam o mesmo texto, e os testes acima
-    // seriam verdes contra o defeito. 13 combos (semente × tema) andam — o mesmo
-    // número que `branding-contraste.test.ts` mede na derivação.
     let andaram = 0;
     for (const hex of SEMENTES) {
       const cor = corDe(hex);
@@ -338,9 +282,6 @@ describe("o bloco emitido não pode contradizer o globals.css", () => {
 
 describe("controle positivo — o produto sem marca não pode se mexer", () => {
   it("a Sage reproduz, pintada, os números do design system", () => {
-    // `#506d48` é a semente do próprio produto: ela não desloca nada, e os pares
-    // pintados têm que dar o que o `globals.css` sempre deu. Se estes números
-    // mudarem, o conserto vazou para quem não pediu.
     const cor = corDe("#506d48");
     expect(cor.derivada?.claro.deslocamento).toBe(0);
     expect(cor.derivada?.escuro.deslocamento).toBe(0);
@@ -349,16 +290,8 @@ describe("controle positivo — o produto sem marca não pode se mexer", () => {
     // Claro: os dois números que `contraste.ts` documenta como medidos à mão.
     expect(foco(p.claro, "--color-bg")).toBeCloseTo(3.79, 2);
     expect(foco(p.claro, "--color-surface-elevated")).toBeCloseTo(3.6, 2);
-    // Escuro: 6,30 e 5,22 na rampa DERIVADA da semente; os literais do
-    // `globals.css` (`#82a077`) dão 6,31 e 5,23 — a rampa reproduz a Sage com
-    // Δ ≤ 2/255 por canal, e a diferença de 0,01 é esse arredondamento.
     expect(foco(p.escuro, "--color-bg")).toBeCloseTo(6.3, 2);
     expect(foco(p.escuro, "--color-surface-elevated")).toBeCloseTo(5.22, 2);
-    // No escuro o anel NÃO fica apertado contra as bases: quem aperta é o
-    // `-soft` COMPOSTO. 4,58 aqui — é este o par que a prova em tela reportou
-    // como "4,58 no escuro", e não `foco × --color-bg` (6,30). Nos literais do
-    // `globals.css` o mesmo par dá 4,59, e `superficiesDoTema` documenta o trio
-    // 4,99 · 4,59 · 4,02.
     expect(foco(p.escuro, "--color-accent-soft@--color-surface")).toBeCloseTo(4.58, 2);
     expect(foco(p.escuro, "--color-accent-soft@--color-surface-elevated")).toBeCloseTo(4.03, 2);
   });
@@ -372,10 +305,6 @@ describe("controle positivo — o produto sem marca não pode se mexer", () => {
 
 describe("a navy #0f172a — o defeito que a prova em tela achou", () => {
   it("os quatro números do anel de foco, agora acima do piso", () => {
-    // ANTES (medido no browser, servidor de dev na 3111): claro 10,77 e 10,22;
-    // escuro 2,86 e 2,37 — os dois de baixo abaixo do piso 3,0, porque o anel
-    // pintava `--color-accent-400: #545f77`, o stop CRU. O tema escuro anda -1,
-    // então o anel agora pinta `#828a9d`, o stop 300 da rampa da marca.
     const p = pintadosDaSemente("#0f172a");
     expect(foco(p.claro, "--color-bg")).toBeCloseTo(10.77, 2);
     expect(foco(p.claro, "--color-surface-elevated")).toBeCloseTo(10.22, 2);

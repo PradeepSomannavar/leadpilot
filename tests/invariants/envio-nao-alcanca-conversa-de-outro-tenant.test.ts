@@ -7,40 +7,6 @@ import type { SendMessageInput } from "@/lib/schemas";
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * QUEM ENVIA POR TOKEN NÃO ALCANÇA A CONVERSA DA ORGANIZAÇÃO VIZINHA.
- *
- * ═══ POR QUE ESTE ARQUIVO EXISTE ═══
- *
- * `sendMessageHandler` é a ÚNICA porta de saída de mensagem do produto, e ela é
- * chamada por caminhos com garantias OPOSTAS:
- *
- *  - pela rota REST com sessão de navegador, o client é o de RLS — a policy de
- *    `conversations` já barra a linha do vizinho, e o handler não precisa fazer
- *    nada;
- *  - pelo servidor MCP (`lib/mcp/server.ts:41`) e pela rota REST autenticada por
- *    `Authorization: Bearer dsk_…` (`lib/api/auth-dual.ts`), o client é
- *    `createAdminClient()` — service-role, que **bypassa RLS**. Aí o ÚNICO
- *    filtro que existe é o que o handler escrever à mão.
- *
- * É o anti-pattern 10 do CLAUDE.md em estado puro. E ele era real: a consulta
- * da conversa filtrava só por `id`. Um chamador de service-role com
- * `organization_id` da org A passava um `conversation_id` da org B e a linha
- * vinha; daí em diante TODO o resto do handler usa `c.organization_id` — a org
- * da VÍTIMA — e a mensagem era inserida e enviada pelo canal dela.
- *
- * ═══ COMO SE MEDE ═══
- *
- * `pgComoSupabase` conecta como `postgres`: NÃO há RLS neste teste. É
- * deliberado — é exatamente assim que o service-role vê o banco, e é o cenário
- * que precisa ser barrado pelo próprio handler. Ler o código não bastaria:
- * `organization_id` aparece dezenas de vezes neste handler sem que nenhuma
- * delas filtre a consulta que importa.
- *
- * O desfecho medido é DUPLO de propósito: a resposta (404) E o estado do banco
- * (nenhuma linha em `messages` na conversa da vítima). Só a resposta deixaria
- * passar um conserto que recusa DEPOIS de gravar.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -146,9 +112,6 @@ describe("a conversa da outra organização", () => {
   });
 
   it("o INSTRUMENTO enxerga os embeds — sem isto, o caso principal passa por erro de SQL", async () => {
-    // `sendMessageHandler` lê a conversa com dois embeds PostgREST-style. Se o
-    // adaptador não os traduzisse, TODA chamada morreria num 500 genérico e o
-    // ataque "falharia" sem que filtro nenhum tivesse agido.
     const { data, error } = await db
       .from("conversations")
       .select(

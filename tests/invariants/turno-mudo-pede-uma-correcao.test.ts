@@ -6,31 +6,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * TURNO MUDO — o turno de resposta que terminou sem mensagem ao cliente pede
- * UMA correção, pelo turno real (handler de `inbound_turn`) e o Postgres do
- * baseline.
- *
- * O caso medido (06/10/2026): o cliente mandou os dados de entrega, o agente
- * gravou o pedido e perguntou o sobrenome em TEXTO SOLTO — sem `send_message`.
- * `messages_sent: 0`, sem veto, sem descarte: o cliente ficou sem resposta.
- *
- * O modelo é um dublê roteirizado por chamada (mesmo desenho de
- * `resposta-descartada-tem-quem-responda.test.ts`); o que se mede é o motor:
- * - texto solto → a 2ª chamada leva a correção, o envio sai pela cadeia;
- * - controle: quem já enviou não recebe correção (nenhuma chamada a mais);
- * - quem insiste no silêncio recebe UMA correção, nunca um laço.
- *
- * #2938 — CASO HUMANO SÓ COM SINAL DE FALHA (decisão (b) do mantenedor): o
- * CORRECAO_DO_TURNO_MUDO autoriza o modelo a escolher o silêncio ("nada a
- * dizer"), então silêncio deliberado NÃO abre caso humano; abre quando a
- * SAÍDA veio truncada (length), quando a PRÓPRIA correção também truncou, ou
- * quando a correção TENTOU responder e a cadeia barrou de novo.
- * Esses três cenários rodam numa sessão com agente publicado e
- * `cases_enabled=true` (a coluna vem false por padrão e a régua
- * `casesEnabled` gateia o `openCase`), contando casos por conversa.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -55,9 +30,6 @@ const CONV = "ee0d0601-0000-4000-8000-000000000004";
 const SESSION_CASOS = "ee0d0601-0000-4000-8000-000000000005";
 const AGENT_CASOS = "ee0d0601-0000-4000-8000-000000000006";
 const VERSION_CASOS = "ee0d0601-0000-4000-8000-000000000007";
-// Sessão COM agente que tem ferramenta de agenda — é o que ARMA o agenda_stall
-// para o cenário de veto (teste 10 do aceite: send_message confirmado sem a
-// ferramenta, veto, texto solto, e o turno precisava se recuperar).
 const SESSION_VETO = "ee0d0601-0000-4000-8000-000000000008";
 const AGENT_VETO = "ee0d0601-0000-4000-8000-000000000009";
 const VERSION_VETO = "ee0d0601-0000-4000-8000-00000000000a";
@@ -216,10 +188,6 @@ beforeAll(async () => {
      values ($1,$2,'turno-mudo-session','WORKING','\\x00'::bytea) on conflict (id) do nothing`,
     [SESSION, ORG],
   );
-  // Sessão COM casos humanos ligados: `cases_enabled` vem false por padrão e a
-  // régua `casesEnabled` gateia o openCase do desfecho terminal — sem este
-  // agente publicado nenhum cenário de falha abre caso (mesmo fixture do
-  // agent-config-cases.test.ts).
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
      values ($1,$2,'turno-mudo-casos-session','WORKING','\\x00'::bytea) on conflict (id) do nothing`,
@@ -356,11 +324,6 @@ describe("o turno de resposta que terminou sem mensagem ao cliente", () => {
   });
 
   it("⭐ veto + texto solto: tentativa vetada, nada entregue, a correção recupera", async () => {
-    // Teste 10 do aceite (medido 2026-10-25, job 217c6925): o modelo chamou
-    // send_message com confirmação de agenda SEM ter chamado a ferramenta, o
-    // agenda_stall vetou (o erro de ensino voltou DENTRO do loop) e ele encerrou
-    // o turno em TEXTO SOLTO. Com a regra antiga (`tentativasDeEnvio === 0`) a
-    // correção era suprimida e o cliente ficava sem resposta.
     const { fake, prompts } = modelo([
       enviar("Seu agendamento está confirmado para amanhã às 9h"),
       texto("(reformulo mas acabo em texto solto)"),
@@ -384,11 +347,6 @@ describe("o turno de resposta que terminou sem mensagem ao cliente", () => {
   });
 
   it("⭐ veto irrevogável (opt-out) + texto solto: NÃO pede correção nem chamada extra de modelo", async () => {
-    // O contraponto do caso acima: o cliente pediu para sair (is_blocked=true) e o
-    // gate `stop` vetou com "encerre o turno sem tentar de novo". Pedir a correção
-    // aqui mandaria o modelo chamar send_message de novo, contra o veto, e pagaria
-    // uma chamada de modelo (até PASSOS_DA_CORRECAO passos, com as ferramentas de
-    // escrita) por toda mensagem de opt-out.
     await pool.query(`update contacts set is_blocked = true where organization_id = $1 and id = $2`, [
       ORG,
       CONTACT,
@@ -446,10 +404,6 @@ describe("o turno de resposta que terminou sem mensagem ao cliente", () => {
   });
 
   it("⭐ veto que se repete na correção: o modelo quis responder, nada saiu — abre caso", async () => {
-    // A 1ª chamada confirma agenda sem ferramenta (agenda_stall veta) e encerra; a
-    // correção tenta de novo e leva o mesmo veto. Nenhuma mensagem saiu e o modelo
-    // não escolheu o silêncio — com a régua antiga (`tentativasDeEnvio === 0`) o
-    // turno terminava calado, sem caso e sem nada na tela do time.
     const { fake, prompts } = modelo([
       enviar("Seu agendamento está confirmado para amanhã às 9h"),
       texto("(o envio foi barrado; encerro)"),

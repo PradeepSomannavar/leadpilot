@@ -1,29 +1,3 @@
-/**
- * RESOLVER TODOS OS AVISOS SÓ ALCANÇA A ORGANIZAÇÃO DE QUEM CLICOU.
- *
- * ## Por que uma tabela de mentira em vez de espiar as chamadas
- *
- * O jeito barato de "provar" escopo é gravar os `.eq()` e conferir que
- * `["organization_id", org]` está na lista. Isso guarda a CHAMADA, não o
- * efeito: um `.eq("organization_id", …)` aplicado ao lugar errado, ou um
- * `.or()` acrescentado depois dele, satisfaz a asserção e continua resolvendo o
- * aviso do vizinho. O `admin` daqui é service role — ele bypassa RLS, então o
- * único filtro que existe é o que a rota escreve, e o teste tem de medir o que
- * SOBROU na tabela.
- *
- * Por isso a fixture é uma tabelinha em memória que APLICA os predicados: se a
- * rota perder o filtro de organização, a linha da outra org muda de status e o
- * caso estoura; se perder o `status = 'open'`, a contagem sobe e estoura
- * também. Nenhum dos dois é visível espiando argumento.
- *
- * ## O que mais está preso aqui
- *
- * `resourceId: null` no audit. `api_audit_log.resource_id` é `uuid`; um rótulo
- * como `"bulk"` faz o insert falhar com `invalid input syntax for type uuid` —
- * e o audit é fire-and-forget, então a mutação de 144 linhas seguiria verde com
- * a trilha PERDIDA. O modo de falha está documentado no cabeçalho de
- * `lib/audit/index.ts`; aqui ele fica preso.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "@/app/api/v1/ai/inbox/resolve-all/route";

@@ -1,9 +1,3 @@
-/**
- * O painel lê duas rotas: a dos pontos (`/api/v1/ai/providers`) e a do Jev
- * (`/api/v1/ai/jev`). O cartão do ponto que o Jev atende precisa das duas —
- * sem a segunda, ele mostraria o modelo como se decidisse sozinho, com o Jev
- * ligado na frente dele.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -177,11 +171,6 @@ describe("PainelDeProvedores — o Jev no painel", () => {
 });
 
 describe("PainelDeProvedores — o cabeçalho do cartão no celular (issue #3929)", () => {
-  /**
-   * Os quatro pontos que o relato mediu. Todos passam pelo MESMO `CartaoDoPonto`
-   * — por isso o teste roda com os quatro: se um deles deixar de usar o cartão
-   * comum, a garantia some sem ninguém notar.
-   */
   const PONTOS_DO_RELATO = [
     "agent_turn",
     "operator_turn",
@@ -229,11 +218,6 @@ describe("PainelDeProvedores — o cabeçalho do cartão no celular (issue #3929
     montar();
   }
 
-  /**
-   * As peças do cabeçalho, pelo DOM de hoje: cartão › cabeçalho › bloco de texto
-   * › linha do título › h3. O bloco do modelo/origem é o pai do `origem-<id>`,
-   * que já existe. Nada de testid novo só para o teste.
-   */
   function cabecalhoDo(id: string) {
     const cartao = screen.getByTestId(`ponto-${id}`);
     const titulo = within(cartao).getByRole("heading", { name: `Ponto ${id}` });
@@ -246,15 +230,6 @@ describe("PainelDeProvedores — o cabeçalho do cartão no celular (issue #3929
 
   const classes = (el: HTMLElement) => el.className.split(/\s+/);
 
-  /**
-   * jsdom não calcula layout (todo `getBoundingClientRect` volta 0), então o que
-   * se prende aqui é a ESTRUTURA e a CLASSE que decidem o layout. Foi essa
-   * classe que espremeu o texto a 375 px: `flex-1` dentro de um `flex-wrap` tem
-   * base ZERO, a linha nunca quebra e o bloco do modelo fica com a largura que
-   * pedir; o `min-w-0` do texto então o encolhe até o min-content — o título
-   * quebra palavra por palavra. Abaixo de `md` são duas linhas: texto na
-   * largura do cartão, modelo/origem embaixo.
-   */
   it.each(PONTOS_DO_RELATO)("%s: o texto não é mais espremido por `flex-1`", async (id) => {
     montarQuatro();
     fireEvent.click(await screen.findByTestId("avancado-conversar"));
@@ -302,13 +277,6 @@ describe("PainelDeProvedores — o cabeçalho do cartão no celular (issue #3929
     },
   );
 
-  /**
-   * O lado oposto: o conserto não pode virar cartão empilhado no desktop. O
-   * template de duas colunas existe SÓ a partir de `md`, e é aí que o bloco do
-   * modelo volta para a primeira linha — não há `flex-col` nem `grid-cols-1`
-   * sem breakpoint, que empilharia também no desktop, nem `sm:` no meio, que
-   * mudaria o desenho em 640 px sem ninguém pedir.
-   */
   it.each(PONTOS_DO_RELATO)(
     "%s: acima de md o cabeçalho continua em linha (duas colunas)",
     async (id) => {
@@ -395,11 +363,6 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     return new Response(JSON.stringify(status >= 400 ? dados : { data: dados }), { status });
   }
 
-  /**
-   * O dublê da API inteira do painel. `voz` é o que o GET da voz devolve;
-   * `preview` é o que o POST da prévia devolve (uma recusa, no caso do
-   * provedor); `patch` sobrepõe o PATCH da voz quando o caso precisa de falha.
-   */
   function dublar(opcoes: {
     voz: Record<string, unknown>;
     preview?: () => Response;
@@ -548,16 +511,6 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
   });
 });
 
-/**
- * A RESIDÊNCIA DO TEXTO CHEGA À TELA PELO CATÁLOGO (#4519).
- *
- * O teste do componente (`app/app/ai/_components/OndeOTextoEProcessado.test.tsx`)
- * prova as quatro respostas. Este prova o encanamento: a rota devolve
- * `PROVEDORES` inteiro, e o painel tem de repassar o objeto do provedor
- * ESCOLHIDO — inclusive quando a resposta é "não declara". Um `filter` na lista
- * ou um `if (paisDeclarado)` aqui esconderia justamente o caso que precisa
- * aparecer.
- */
 describe("PainelDeProvedores — onde o texto é processado", () => {
   const PROVEDORES_COM_PAIS = [
     {

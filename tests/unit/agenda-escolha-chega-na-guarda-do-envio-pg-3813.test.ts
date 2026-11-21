@@ -1,16 +1,3 @@
-/**
- * #3813 — A ESCOLHA DO FLUXO CHEGA À GUARDA DE ENVIO DO WORKER `pg`.
- *
- * `lib/agent-engine/edge/crm/send-message.ts` é o ponto de envio do worker
- * (`sendTurnMessage` → `sendMessageHandler`). Ele montava o `ProactiveContext`
- * do job `followup_turn` SEM `escolhaNoEnvio`, então a guarda de agenda lia o
- * padrão (`adiar`) e desfazia o que o fluxo publicou: um fluxo em `enviar`
- * seguia sendo segurado, e um em `nao_enviar` seguia adiando.
- *
- * E, quando o pulo acontecia ali, o `AgendaPuladoError` era traduzido em
- * `CrmTransportError` ("handler de envio indisponível") — leitura de falha
- * transiente para o que é decisão de produto.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
@@ -115,10 +102,6 @@ describe("a escolha do fluxo no envio do worker (#3813)", () => {
   });
 
   it("o pulo que nasce DENTRO do handler de envio sobe como pulo — nunca como falha de transporte", async () => {
-    // A guarda do handler roda de novo antes de cada corte da mensagem
-    // (`_handler.ts:1166`). Ali dentro o erro caía no `catch` de transporte de
-    // `sendTurnMessage` e virava "handler de envio indisponível" — falha
-    // transiente para quem só tinha decidido não enviar.
     const { AgendaPuladoError } = await import("@/lib/agenda/escolha-no-envio");
     const erroDoPulo = new AgendaPuladoError({
       adiar: true,

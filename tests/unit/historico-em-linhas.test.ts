@@ -1,11 +1,3 @@
-/**
- * O HISTÓRICO "EM LINHAS" (knob `LEAD_CONTEXT_HISTORY_FORMAT`, frente F5).
- *
- * `json` é o formato de sempre e tem de continuar BYTE A BYTE igual: o knob
- * nasce desligado, e desligado nada muda. `linhas` troca só as mensagens por uma
- * linha cada, e todo campo que vem de fora — o texto e o rótulo do remetente de
- * grupo — vai escapado: uma quebra de linha vinda de fora nunca abre uma linha a mais.
- */
 import { describe, expect, it } from "vitest";
 
 import { blocoDoContexto, buildOpeningMessage, ritualBlocks } from "@/lib/agent-engine/agent/abertura/ritual";

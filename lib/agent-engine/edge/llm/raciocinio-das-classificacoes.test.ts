@@ -1,18 +1,3 @@
-/**
- * AS CLASSIFICAÇÕES PEDEM RACIOCÍNIO NENHUM — e é o corpo que sai que prova.
- *
- * O classificador de estágio e o de manipulação rodam ANTES da resposta ao
- * cliente e devolvem uma palavra (ou um JSON de uma linha). Os modelos
- * econômicos de hoje raciocinam por padrão: medido em 60 turnos reais
- * (14/10/2026), o `gpt-6-luna` esperava 1,7 s/3,5 s (p50/p90) e o
- * `claude-haiku-5-5` 2,0 s/3,7 s, este pensando ~240 tokens antes da palavra.
- * Sem raciocínio, os dois caem para ~0,9 s.
- *
- * Quem traduz o pedido portátil (`reasoning: 'none'`) para o campo de cada
- * provedor é o AI SDK. Por isso o teste lê o CORPO que sairia (fetch
- * interceptado, sem rede) passando pelo caminho inteiro: classificador →
- * `runModelCall` → registry de produção (`createDefaultRegistry`).
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { classifyStage } from "@/lib/agent-engine/agent/stage-classifier";
@@ -123,9 +108,6 @@ describe("as classificações saem sem raciocínio", () => {
 });
 
 describe("fora dos provedores medidos, a classificação sai como antes", () => {
-  // OpenRouter, Requesty e personalizado falam Chat Completions: o SDK escreveria
-  // `reasoning_effort: "none"` para QUALQUER modelo. Google: `thinkingBudget: 0` no
-  // 2.5 Pro, que o Google documenta como recusado. Sem a medição de cada um, nada é pedido.
   it("openrouter/meta-llama/llama-3.3-70b-instruct: sem reasoning_effort no corpo", async () => {
     const modelo = "meta-llama/llama-3.3-70b-instruct";
     for (const corpos of [await classificarEstagio("openrouter", modelo), await classificarManipulacao("openrouter", modelo)]) {

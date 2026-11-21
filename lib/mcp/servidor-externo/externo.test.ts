@@ -1,29 +1,5 @@
 // @vitest-environment node
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/**
- * #2147 — registrar um servidor MCP externo e chamá-lo no turno do agente.
- *
- * O que este arquivo cobre, nas duas pontas do fatiamento:
- *
- *  1. REGISTRO: a gravação em `organizations.settings.mcp_externo` — SÓ o
- *     endpoint, com merge em dois níveis (o mesmo bolso de `conversions` no PR
- *     #2197). A CHAVE não mora mais aqui: vai cifrada para as colunas
- *     `mcp_externo_chave_*` (migration 0580), porque a RLS do `settings`
- *     entregava o jsonb a todo membro, inclusive viewer.
- *  2. INVOCAÇÃO: um servidor Streamable HTTP de mentira, no processo, falando
- *     o contrato MCP (`initialize` / `tools/list` / `tools/call`) — é a prova
- *     de que a chamada sai com a chave no cabeçalho e volta com a frase. Nenhum
- *     teste daqui depende de rede: o ERP real nunca é contatado. A saída passa
- *     pelo guard anti-SSRF (item 4), que este arquivo injeta só para o stub do
- *     `127.0.0.1` conviver com ele.
- *  3. TURNO: com registro E escolha do agente, `pickToolsFromMcp` entrega a
- *     ferramenta remota ao modelo; sem escolha, sem servidor ou sem registro,
- *     o catálogo compilado é exatamente o de antes (itens 6 e 7).
- *
- * O stub devolve a MESMA frase medida na issue (`POST /api/bot/ferramentas/achar
- * → 200 {"frase":"Achei 5 ou mais produtos ...`), porque é o contrato que o
- * autor da issue já tem em mãos.
- */
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,9 +9,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 const auditSpy = vi.fn();
 vi.mock("@/lib/audit", () => ({ audit: (e: unknown) => auditSpy(e) }));
 
-// A resolução de DNS é a fronteira do `assertDestinoResolvidoSeguro` DEFAULT:
-// por padrão delega ao `lookup` real (os stubs daqui moram em IP literal, que
-// não passa por DNS), e o teste da peça de DNS troca a resposta numa chamada só.
 vi.mock("node:dns/promises", async (importOriginal) => {
   const real = await importOriginal<typeof import("node:dns/promises")>();
   return { ...real, lookup: vi.fn(real.lookup) };
@@ -70,13 +43,6 @@ const FRASE = 'Achei 5 ou mais produtos com "pelicula iphone 15".';
 const DADOS = {
   produtos: [{ name: "PELÍCULA 3D IPHONE 14 PRO / 15 / 15 PRO / 16", price: "79.9" }],
 };
-
-// ─── O stub: um servidor MCP Streamable HTTP dentro do próprio teste ────────
-//
-// Não é um mock da função — é a fronteira HTTP de verdade (socket, cabeçalho,
-// corpo), que é a única forma de provar que a CHAVE sai junto e que o contrato
-// falado é o do MCP. Responde `application/json` direto, que o transport do SDK
-// aceita (uma resposta SSE exigiria um stream que não diria nada a mais).
 
 let http: Server;
 let base = "";
@@ -187,13 +153,6 @@ beforeEach(() => {
 
 const servidor = () => ({ endpoint: base, chave: CHAVE });
 
-/**
- * O guard anti-SSRF (item 4) com a ÚNICA exceção de que este teste precisa: o
- * ERP de mentira mora em `127.0.0.1`, faixa PRIVADA que o guard recusa de
- * propósito. Aqui só o loopback é deixado passar — a allowlist do host
- * cadastrado, o `redirect: "manual"` e a ordem das três peças continuam os de
- * produção, e o teste logo abaixo prova o que acontece sem esta injeção.
- */
 function fetchDoStub() {
   return fetchDeSaida(base, {
     conferirUrl: (url) => {
@@ -256,9 +215,6 @@ describe("registro em organizations.settings.mcp_externo (#2147)", () => {
   });
 
   it("endereço com SEGREDO DENTRO não é registrável (item 5)", () => {
-    // `?token=`, `#` e `user:senha` virariam dado eterno na trilha append-only e
-    // no logger — a doutrina do repo proíbe chave em query string, e aqui ela
-    // nem chega a ser gravada.
     expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: "https://erp.loja/mcp?token=abc" } })).toBeNull();
     expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: "https://erp.loja/mcp#abc" } })).toBeNull();
     expect(lerEndpointMcpExterno({ mcp_externo: { endpoint: "***@erp.loja/mcp" } })).toBeNull();
@@ -432,9 +388,6 @@ describe("a saída do processo passa pelo guard anti-SSRF (#2147, item 4)", () =
   });
 
   it("SEM `conferirIp` injetado, o default resolve o host e barra a faixa privada", async () => {
-    // Nada de guarda injetada na peça de DNS: quem decide é o DEFAULT
-    // (`assertDestinoResolvidoSeguro`), com a resolução real trocada só nesta
-    // chamada. Se o default virar no-op, o fetch sai e este teste fica vermelho.
     vi.mocked(lookup).mockResolvedValueOnce([{ address: "10.0.0.5", family: 4 }] as never);
     const saidas: string[] = [];
     const guard = fetchDeSaida("https://erp.loja/mcp", {
@@ -589,13 +542,6 @@ describe("o turno do agente enxerga e chama a ferramenta remota (#2147)", () => 
     expect(montadas.erp_achar).toBeUndefined();
   });
 });
-
-// ─── Uso durante o atendimento (#2147, opção A) ─────────────────────────────
-//
-// Turno com contato só carrega o servidor quando o agente liga
-// `config.mcp_externo_no_atendimento`, e aí TODA requisição leva a identidade
-// do contato lida do BANCO. O que se inspeciona é o fio: os cabeçalhos que o
-// stub em 127.0.0.1 recebeu, não o objeto que o código diz ter montado.
 
 const CONTATO = "4f1c2d3e-0000-4000-8000-00000000c0a1";
 const OUTRA_ORG = "9e9e9e9e-0000-4000-8000-000000000002";

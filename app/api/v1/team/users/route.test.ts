@@ -1,25 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * #3876 — criar a pessoa SEM convite, com senha provisória gerada pelo
- * servidor (doc 310, alternativa A).
- *
- * O que esta suíte prova, e por quê:
- *
- * - só o dono da instalação, ou o admin numa instalação de UMA empresa, cria;
- * - a senha é gerada aqui (o corpo não carrega senha) e volta UMA vez, com
- *   `no-store`; a conta nasce com `email_confirm: true`;
- * - o VÍNCULO nasce com `senha_provisoria = true` — o sinal que o gate do
- *   servidor lê (`requireRole` recusa /api/v1 e o layout manda para
- *   /trocar-senha);
- * - NENHUM e-mail sai: é o ponto inteiro da fatia, e o convite continua sendo o
- *   único caminho que depende de SMTP;
- * - toda recusa da criação tem a MESMA resposta, qualquer que seja o motivo;
- * - há limite de tentativas por organização;
- * - plano cheio e vínculo recusado não deixam conta de auth órfã: a criação é
- *   compensada com `deleteUser`.
- */
 /** O evento de auditoria — tipo explícito para `mock.calls[0]![0]` não ser `never`. */
 type EventoDeAudit = {
   action: string;
@@ -182,9 +163,6 @@ describe("POST /api/v1/team/users — criar sem convite (#3876)", () => {
 
   it("não encosta na sessão de ninguém: criar usuário não é entrar", async () => {
     await POST(pedido());
-    // Nem para "conferir": o client de sessão (o que carrega cookies) não é
-    // usado em lugar nenhum desta rota, então a senha nova não vira login
-    // deste navegador nem sessão do admin é trocada.
     expect(h.createSessionClient).not.toHaveBeenCalled();
     const admin = h.admin as ReturnType<typeof adminFake>;
     // Só a contagem de empresas e o vínculo: nem `team_invites` (convite), nem

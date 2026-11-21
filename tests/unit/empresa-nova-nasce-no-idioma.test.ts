@@ -1,19 +1,3 @@
-/**
- * A EMPRESA NOVA NASCE NO IDIOMA DE QUEM SE CADASTROU.
- *
- * ─── O defeito ─────────────────────────────────────────────────────────────
- *
- * Quem se cadastrava numa tela em espanhol, confirmava o e-mail e caía num
- * onboarding inteiro em português: a organização nascia com os defaults da
- * coluna (`pt-BR`, `America/Sao_Paulo`, `BRL`), e a interface de quem não
- * escolheu idioma próprio segue o da organização.
- *
- * Este arquivo cobra as três metades:
- *   1. a REGRA (`perfilDaEmpresaNova`): idioma da tela, fuso do navegador,
- *      moeda do país — e o caminho `pt-BR` INTACTO;
- *   2. o PROVISIONAMENTO grava a regra no INSERT da organização;
- *   3. a entrada com Google leva as mesmas pistas pela URL de volta.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { perfilDaEmpresaNova, pistasParaGuardar } from "@/lib/auth/perfil-da-empresa-nova";
@@ -41,9 +25,6 @@ describe("perfilDaEmpresaNova — a regra", () => {
   });
 
   it("⭐ o país NÃO é gravado sem perfil legal revisado", () => {
-    // Gravar `MX` sem perfil faria Configurações › Empresa recusar o salvar —
-    // a empresa sem conseguir editar o próprio cadastro. Quando o perfil
-    // existir (`paisesOferecidos`), esta linha muda sozinha.
     expect(perfilDaEmpresaNova({ idioma: "es", fuso: "America/Mexico_City" })).not.toHaveProperty("country");
   });
 

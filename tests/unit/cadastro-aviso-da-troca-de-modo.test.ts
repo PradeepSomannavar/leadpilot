@@ -1,27 +1,3 @@
-/**
- * A TELA DE /admin/cadastro CONTA QUANDO A TROCA AINDA NÃO CHEGOU AO GOTRUE.
- *
- * Issue #1668 (seguimento do #1665, já mergeado): o kit só leva
- * `signup_mode` ao GoTrue da VPS no `install`/`update.sh`. Quem troca o modo
- * depois de instalado vê o CRM mudar na hora e o cadastro DIRETO
- * (`POST /auth/v1/signup`, com a anon key) ficando como estava até a próxima
- * atualização. A regra do `agent.sh` da VPS é avisar, não corrigir — então o
- * produto avisa, e é isto que este arquivo guarda, pela TELA (o defeito era do
- * que a tela mostrava, não de uma função solta):
- *
- *   1. banco ≠ GoTrue → aviso, com a frase da issue e o comando para aplicar;
- *   2. banco = GoTrue → NENHUM aviso (uma troca `aberto ↔ com_aprovacao` não
- *      muda o GoTrue e ninguém precisa ouvir falar de atualização);
- *   3. settings ilegíveis (rede fora, HTTP 500, corpo sem `disable_signup`) →
- *      NENHUM aviso: "não sei" não é "divergente", e um aviso falso ensina a
- *      gente a ignorar o aviso verdadeiro;
- *   4. abrir a tela com a divergência não CORRIGE nada — a garantia de "só
- *      aviso" do agent.sh, aqui no produto.
- *
- * A leitura é a de `GET /auth/v1/settings` mesmo (`lerConfigPublicaDoGoTrue`,
- * do #1653), stubada no `fetch` daqui: o que se testa é a tela inteira, do
- * banco ao banner.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

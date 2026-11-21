@@ -3,16 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * A TROCA DE `conversations_select` É ATÔMICA (migration 0661, #2542).
- *
- * O apêndice da 0661 é o ÚNICO lugar do baseline que cria `conversations_select`
- * (a definição da 0035 saiu do corpo). O `update.sh` aplica o baseline sem
- * ON_ERROR_STOP e em autocommit: com `drop policy` e `create policy` soltos, um
- * create que falhasse deixaria `conversations` com RLS e SEM policy de leitura —
- * o inbox some para todos na VPS. Num único `do`, a falha desfaz o drop.
- * Mesma classe do #2670 (troca de restrição no apêndice).
- */
 const RAIZ = join(__dirname, "..", "..", "supabase");
 const MIGRATION = readdirSync(join(RAIZ, "migrations")).find((f) =>
   /_0661_atendimento_conjunto_participantes\.sql$/.test(f),

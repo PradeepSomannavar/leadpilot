@@ -5,16 +5,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Role } from "@/lib/auth/types";
 import type * as McpAuthModule from "@/lib/mcp/auth";
 
-/**
- * Roteador de IA é configuração de IA: pelo token vale a regra de #2194 —
- * escopo próprio `config:*` com token de administrador. O `resolveAuthDual` é
- * o REAL; só a busca do token no banco é dublada.
- *
- * O caso que importa é o token que JÁ existia antes desta porta abrir:
- * "AGIR no CRM" + "Tratar como administrador", sem a permissão de configurar.
- * Ele não pode ganhar o poder de apagar roteador nem trocar quem atende.
- */
-
 const deps = vi.hoisted(() => ({ validateBearerToken: vi.fn() }));
 
 vi.mock("@/lib/mcp/auth", async () => {

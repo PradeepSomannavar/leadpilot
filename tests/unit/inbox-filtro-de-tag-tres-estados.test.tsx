@@ -1,26 +1,3 @@
-/**
- * OS TRÊS ESTADOS DO VOCABULÁRIO DE ETIQUETA (#1336).
- *
- * O seletor do Inbox tratava `undefined` e `[]` como a mesma coisa: "não há o
- * que oferecer". São coisas diferentes, e a diferença é a issue inteira:
- *
- *   (a) AINDA NÃO SEI — a organização não chegou (`activeOrg` nulo) ou as duas
- *       consultas ainda estão em voo. `data` é `undefined`.
- *   (b) SEI, E ESTÁ VAZIO — a organização não tem etiqueta nenhuma. `data` é `[]`.
- *   (c) SEI, E TEM ITENS — o seletor de sempre.
- *
- * No estado (a) o gatilho tem de continuar na tela (dizendo que está
- * carregando); no (b), só quando há filtro aplicado (é a válvula para
- * desfazer); no (c), sempre. O que não pode, em NENHUM deles, é a etiqueta
- * aplicada ficar sem controle na tela — a lista presa num subconjunto, às vezes
- * vazio, e nada para desfazer.
- *
- * O caminho que faltava: a PRIMEIRA renderização com `?tag=` na URL (deep-link
- * do relatório Por etiqueta, `components/inbox/InboxLayout.tsx:311-321`) ou
- * logo depois de uma remontagem. Ali o vocabulário nunca foi conhecido, então
- * não havia "último vocabulário" para segurar o controle: `mostrarSeletorDeTag`
- * era `false` e o filtro aplicado não tinha como ser desfeito.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -221,9 +198,6 @@ describe("o menu aberto sobrevive a re-render do pai", () => {
     const { rerender } = render(<InboxFilters value={base} onChange={() => {}} />);
     await abreOMenu();
 
-    // A organização ficou sem etiqueta nenhuma com o menu aberto (a última foi
-    // apagada). Sem o filtro aplicado, o estado (b) esconde o gatilho — mas não
-    // pode destruir, debaixo do dedo, um menu que está aberto.
     tagsRef.current = [];
     tagsDoContatoRef.current = [];
     rerender(<InboxFilters value={{ ...base }} onChange={() => {}} />);

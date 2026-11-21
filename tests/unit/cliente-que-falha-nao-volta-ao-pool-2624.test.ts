@@ -1,37 +1,3 @@
-/**
- * #2624 — os call sites RESTANTES de `pool.connect()` também devolvem o cliente
- * ao pool sem erro quando algo falha dentro da transação aberta à mão.
- *
- * Diferença medida contra o #2621 (grep `pool.connect` em lib/ app/ supabase/
- * workers/ + `getRequestPool().connect()` e `harness.connect()`):
- *   · 6 call sites em 5 arquivos já fechados pelo #2621 — queue.ts (2),
- *     before-send.ts, scheduler.ts, playbook-seed.ts, cases/[id]/reply/route.ts;
- *   · lib/agent-engine/db/pool.test.ts:81/83 é o TESTE do próprio pool (caminho
- *     feliz, `release()` explícito em ambos os clientes, sem transação manual)
- *     — não é call site de produção e não muda;
- *   · sobram 8 em 8 arquivos, todos medidos aqui:
- *       app/api/v1/ai/routers/[id]/members/route.ts:82
- *       lib/atendimento/aviso-caso-obsoleto.ts:46
- *       lib/prospecting/agent-session.ts:97
- *       lib/prospecting/agent-chat.ts:147
- *       lib/prospecting/agent-setup.ts:228
- *       lib/prospecting/store.ts:64 (withProspectingLock)
- *       lib/agent-engine/health/circuit.ts:234
- *       lib/external-db/conexao.ts:132
- *
- * O que este arquivo mede, com cliente FALSO (`query` que rejeita + `release`
- * espio), UM caso por arquivo tocado:
- *   (a) consulta que falha dentro da transação → `release` chamado COM erro;
- *   (b) caminho feliz → `release` chamado SEM erro (nada muda para quem não falhou).
- *
- * Nasce VERMELHO: sem o `release(erroNaTransacao)` dos 8 arquivos, (a) reprova
- * em todos os caminhos — é a sabotagem que prova o contra-experimento.
- *
- * O QUE NÃO É MEDIDO AQUI (declarado também no PR): o reuso real de socket
- * contra Postgres de produção. O lado "cliente com erro é descartado em vez de
- * reemprestado" é a semântica do próprio pg-pool 3.14.0 (`_release` com erro →
- * `_remove` → `client.end()`), lida em node_modules/pg-pool/index.js:384-398.
- */
 import type pg from 'pg';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -127,11 +93,6 @@ interface ClienteFalso {
   release: ReturnType<typeof vi.fn>;
 }
 
-/**
- * Cliente fake: `query` rejeita em `falhaEm` (substring minúscula do SQL — a
- * consulta que "estoura o timeout"), devolve `linhas` para o resto e
- * `rowCount: 1` por default; `release` é espio, é por ele que se mede o desfecho.
- */
 function clienteFalso(falhaEm?: string, linhas: Array<[string, unknown[]]> = []): ClienteFalso {
   return {
     query: vi.fn(async (sql: string) => {
@@ -176,10 +137,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
 });
-
-// ---------------------------------------------------------------------------
-// lib/prospecting/store.ts — withProspectingLock (advisory lock de SESSÃO)
-// ---------------------------------------------------------------------------
 
 describe('#2624 · store.ts (withProspectingLock)', () => {
   it('o try-lock que rejeita solta o cliente COM erro', async () => {
@@ -233,10 +190,6 @@ describe('#2624 · store.ts (withProspectingLock)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// lib/prospecting/agent-session.ts — mutateAgentSession (transação + lock)
-// ---------------------------------------------------------------------------
-
 const ATOR = { orgId: ORG, userId: USER_ID, requestId: 'req-2624' };
 
 describe('#2624 · agent-session.ts (mutateAgentSession)', () => {
@@ -257,10 +210,6 @@ describe('#2624 · agent-session.ts (mutateAgentSession)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// lib/prospecting/agent-chat.ts — chatAboutAgent (leituras sob connect())
-// ---------------------------------------------------------------------------
-
 describe('#2624 · agent-chat.ts (chatAboutAgent)', () => {
   it('a consulta que rejeita solta o cliente COM erro e o erro sobe', async () => {
     const cliente = clienteFalso('from prospecting_campaigns');
@@ -279,10 +228,6 @@ describe('#2624 · agent-chat.ts (chatAboutAgent)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// lib/atendimento/aviso-caso-obsoleto.ts — registrarRespostaDeCasoObsoleto
-// ---------------------------------------------------------------------------
-
 describe('#2624 · aviso-caso-obsoleto.ts (registrarRespostaDeCasoObsoleto)', () => {
   it('a resolução que rejeita solta o cliente COM erro e o erro sobe', async () => {
     const cliente = clienteFalso();
@@ -297,10 +242,6 @@ describe('#2624 · aviso-caso-obsoleto.ts (registrarRespostaDeCasoObsoleto)', ()
     liberouComErro(cliente);
   });
 });
-
-// ---------------------------------------------------------------------------
-// lib/agent-engine/health/circuit.ts — evaluateSession (via channelHealthTick)
-// ---------------------------------------------------------------------------
 
 const LOG: Logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
@@ -343,10 +284,6 @@ describe('#2624 · health/circuit.ts (evaluateSession via channelHealthTick)', (
   });
 });
 
-// ---------------------------------------------------------------------------
-// lib/agent-engine/edge/crm/session-watchdog.ts — enforceHolds (liberação)
-// ---------------------------------------------------------------------------
-
 describe('#2624 · session-watchdog.ts (enforceHolds)', () => {
   it('a liberação que rejeita solta o cliente COM erro e o erro sobe', async () => {
     const cliente = clienteFalso('update job_queue');
@@ -373,10 +310,6 @@ describe('#2624 · session-watchdog.ts (enforceHolds)', () => {
     liberouSemErro(cliente);
   });
 });
-
-// ---------------------------------------------------------------------------
-// app/api/v1/ai/routers/[id]/members/route.ts — transação via getRequestPool()
-// ---------------------------------------------------------------------------
 
 const AUTORIZACAO: RoleCheck = {
   ok: true,
@@ -434,10 +367,6 @@ describe('#2624 · routers/[id]/members/route.ts (PUT members)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// lib/prospecting/agent-setup.ts — setupProspectingAgent (locks + transação)
-// ---------------------------------------------------------------------------
-
 const INPUT_SETUP = prospectingAgentSetupSchema.parse({
   request_id: ORG,
   campaign_id: CAMPANHA,
@@ -465,10 +394,6 @@ describe('#2624 · agent-setup.ts (setupProspectingAgent)', () => {
     liberouComErro(cliente);
   });
 });
-
-// ---------------------------------------------------------------------------
-// lib/external-db/conexao.ts — consultar (BEGIN READ ONLY)
-// ---------------------------------------------------------------------------
 
 describe('#2624 · external-db/conexao.ts (consultar)', () => {
   it('a consulta dentro do BEGIN READ ONLY que rejeita solta o cliente COM erro', async () => {

@@ -1,13 +1,3 @@
-/**
- * #3917 — o classificador do roteador recebe FATOS DO CRM do contato.
- *
- * Este arquivo é o RED: ele fala com `buildClassifierPrompt`/`classifyIntent`
- * como o turno fala, sem importar o módulo novo. Na `main` anterior ao fix, o
- * quarto argumento não existe e o campo `fatosDoCrm` não existe — os testes que
- * dependem deles reprovam com "expected … to contain Experiência", que é
- * exatamente o defeito: o classificador decide "Bom dia! Tudo bem?" só pelo
- * texto, sem saber que a cliente já tem viagem fechada.
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildClassifierPrompt, classifyIntent } from './intent-classifier';

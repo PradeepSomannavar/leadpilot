@@ -1,44 +1,3 @@
-/**
- * #3310 — A PASSAGEM PARA HUMANO NÃO DIZ O QUE NÃO ACONTECEU.
- *
- * Numa organização com mais de um agente no mesmo número, a pausa do automático
- * e a escalação do próprio agente passavam pela MESMA porta do opt-out, e o
- * código único (`contato_bloqueado`) ia parar na tela de quem atende e na
- * abertura enviada ao lead:
- *
- *   - `force_human` (a conversa foi PASSADA para a equipe) era anunciado como
- *     "o contato pediu para não receber mensagens" — quem atende tratava um
- *     cliente vivo como descadastrado, e o caminho de volta ("Devolver ao
- *     automático") ficava invisível;
- *   - a escalação decidida pelo PRÓPRIO agente (falta de informação, regra do
- *     prompt) chegava como `requested_human`, e tanto o título do cartão quanto
- *     a abertura ao cliente diziam "o cliente pediu para falar com uma pessoa".
- *
- * ─── OS QUATRO CAMINHOS QUE ESTE ARQUIVO PRENDE ────────────────────────────
- *
- * 1. `force_human = true`, `is_blocked = false` ⇒ veto `atendimento_com_humano`,
- *    copy de handoff ("o atendimento automático está pausado… Devolver ao
- *    automático") — e NUNCA a frase de opt-out.
- * 2. `is_blocked = true` ⇒ `contato_bloqueado`, copy BIT A BIT a de hoje.
- * 3. pedido de humano de fato (`requested_human`) ⇒ `pediu_humano`.
- * 4. escalação do agente (texto livre/`low_confidence`) ⇒ `outro`, no título e
- *    na abertura.
- *
- * Os casos 1 e 2 rodam a CADEIA REAL (`runBeforeSend` com o client/pool falsos
- * que o #2426 usa): a asserção é sobre o `code` que o gate de verdade devolve,
- * não sobre o texto do arquivo. A decisão (vetar ou não) NÃO muda em nenhum
- * deles — o envio continua não acontecendo, e é por isso que o `send` é espiado.
- *
- * ─── SABOTAGEM (o caso que devolve o código único fica VERMELHO) ───────────
- * - Devolver `code: 'contato_bloqueado'` no ramo do handoff
- *   (`lib/agent-engine/guardrails/before-send.ts`, `stopGate`): o caso 1 cai.
- * - Tirar o `stop_por_handoff` da leitura (voltar a `boolean`): o caso 1 cai.
- * - Voltar o default de `reason`/`motivo_codigo` para `requested_human`
- *   (`lib/mcp/tools/handoff.ts` e `lib/agent-engine/agent/human-handoff.ts`):
- *   os casos 3/4 caem.
- * - Trocar o fallback de `motivoCodigoDoTexto` para `requested_human`
- *   (`lib/escalacao/passagem.ts`): os casos 3/4 caem.
- */
 import fs from "node:fs";
 import path from "node:path";
 
@@ -66,12 +25,6 @@ const CTX_DA_COPY: RetentionContext = {
   timezone: "America/Sao_Paulo",
 };
 
-/**
- * Cliente falso que responde às travas do contato com o que o caso quer provar —
- * `{ stopped, stop_por_handoff }`, exatamente como `readStopFlags` lê do banco —
- * e vazio para todo o resto (todos os loaders têm default para vazio: é o
- * caminho feliz que o #2506 já usa).
- */
 function clienteComTravas(travas: { stopped: boolean; stop_por_handoff: boolean; contato_interno?: boolean }): pg.PoolClient {
   return {
     query: vi.fn(async (sql: string) => {
@@ -238,9 +191,6 @@ describe("#3310 · 3 — o pedido de humano só existe quando o cliente pediu", 
 });
 
 describe("#3310 · entrega da agenda — o motivo do bloqueio é um que o banco aceita", () => {
-  // `fn_meet_delivery_settle` recusa motivo fora de uma lista FECHADA
-  // (`meet_reason_invalid`): o settle cai no `retry` e a entrega termina
-  // `failed`, não `blocked`. Vale a ÚLTIMA definição do baseline.
   const listas = [
     ...fonte("supabase", "baseline.sql").matchAll(
       /if reason not in \(([^)]*)\) then raise exception 'meet_reason_invalid'/g,

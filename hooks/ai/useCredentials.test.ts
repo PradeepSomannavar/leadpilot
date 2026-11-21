@@ -1,8 +1,3 @@
-/**
- * Credencial criada sem resultado de validação por mais de 2 minutos não está
- * "validando": o processo que validaria já morreu. Dizer "Validando…" para
- * sempre esconde do operador o único botão que resolve (revalidar).
- */
 import { describe, expect, it } from "vitest";
 import { credentialStatus, JANELA_DE_VALIDACAO_MS, type CredentialRow } from "./useCredentials";
 

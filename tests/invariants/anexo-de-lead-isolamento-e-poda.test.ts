@@ -1,23 +1,3 @@
-/**
- * ANEXOS DE NEGÓCIO (#3229) contra o Postgres de verdade: a RLS de
- * `crm_lead_attachments` e a poda de mídia (`fn_enfileirar_midia_vencida`,
- * passo 2b) que passou a enxergar o prefixo `{org}/leads/`.
- *
- * Casos, um por modo de falha:
- *   - isolamento entre DUAS organizações, por JWT de um membro: lê a própria
- *     (controle positivo), zero do vizinho, e não escreve na linha dele;
- *   - papel: o `viewer` lê, mas não anexa nem apaga na própria organização;
- *   - o arquivo de anexo VIVO não entra na fila (sem o `not exists` em
- *     `crm_lead_attachments`, a poda apagaria o voucher do cliente);
- *   - o órfão de negócio entra, com o bucket `internal-media`;
- *   - o negócio apagado leva a linha em cascata e o arquivo vira órfão — é o
- *     caminho por que o binário sai quando o negócio sai.
- *
- * A cascata de anonimização do app (que enfileira e apaga as linhas do
- * titular) é TypeScript e está provada em `tests/unit/lead-attachments.test.ts`.
- *
- * Banco próprio por arquivo de teste (issue #207).
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { countAs, lastLine, sql, writeCountAs } from "./gov-helpers";

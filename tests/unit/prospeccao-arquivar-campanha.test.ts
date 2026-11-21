@@ -1,24 +1,3 @@
-/**
- * ARQUIVAR UMA CAMPANHA DE PROSPECÇÃO — issue #4359, item 1.
- *
- * ## O pedido, e o que ele NÃO autoriza
- *
- * Campanha que falhou ou veio zerada fica para sempre em "Suas campanhas". A pessoa
- * quer escondê-la. O gesto é ARQUIVAR, não excluir: nenhum negócio, conversa,
- * candidato ou custo pode ser apagado — é o que o cliente já construiu naquele funil.
- *
- * Esses dois lados puxam em direções opostas, e é por isso que este arquivo existe:
- * a metade que "some da lista" é fácil; a metade que garante que NADA foi apagado e
- * que uma campanha RODANDO para de enviar é a que um dia vai faltar se ninguém
- * escrever. Campanha invisível disparando mensagem é o pior desfecho possível.
- *
- * ## O que este arquivo prova, e onde cada prova mora
- *
- * Aqui, sem banco: o formato aceito pelo schema, a lista que a tela mostra, o TEXTO
- * dos `update` (que só tocam `prospecting_campaigns` e só mexem em `config`/`status`)
- * e a régua do envio lida da fonte do worker. O efeito real sobre linhas — inclusive
- * que outra organização não alcança a campanha — é do invariante de banco.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -61,11 +40,6 @@ const CONFIG = {
 type Linha = { id: string; status: string; config: Record<string, unknown> | null };
 type Chamada = { text: string; params: unknown[] };
 
-/**
- * Banco de mentira do lock: guarda a LINHA de verdade e aplica os dois `update` pelo
- * que o SQL diz — é o que permite perguntar, no fim, "a campanha continua rodando?".
- * Registra cada chamada para o controle de "nada foi apagado".
- */
 function banco(linhas: Linha[]) {
   const estado = new Map(linhas.map((l) => [l.id, { ...l, config: l.config ? { ...l.config } : null }]));
   const chamadas: Chamada[] = [];
@@ -155,9 +129,6 @@ describe("arquivarCampanha: esconde sem apagar e para o envio", () => {
     expect(typeof r.arquivada_em).toBe("string");
     expect(estado.get(CAMPANHA)?.status).toBe("paused");
     expect(arquivadaEm(estado.get(CAMPANHA)?.config)).toBe(r.arquivada_em);
-    // A régua do envio, lida da FONTE: o tick relê a campanha exigindo `running`
-    // antes de mandar (`lib/prospecting/worker.ts`, o comentário "RELÊ A CAMPANHA
-    // ANTES DE ENVIAR"). Se essa releitura sumir, o arquivamento para de bastar.
     const fonte = readFileSync(join(__dirname, "..", "..", "lib", "prospecting", "worker.ts"), "utf8");
     expect(fonte).toContain("where organization_id=$1 and status='running' and id=$2");
     expect(estado.get(CAMPANHA)?.status).not.toBe("running");

@@ -1,17 +1,3 @@
-/**
- * A REGRA DE MERGE DO CARTÃO (issue #3792), fora do React.
- *
- * O formulário da extensão instalada edita densidade, descrição e — quando o
- * manifesto declara um tema — a paleta. O corpo do `PUT /api/v1/extensions/
- * :id/configuration` SUBSTITUI a configuração, então tudo o que a tela não
- * edita tem de ser levado de volta: `configuration.theme` (o tema ligado pela
- * API) e qualquer outra chave gravada que esta tela não conheça.
- *
- * `configuracaoAoSalvar` é a única expressão dessa regra. Este teste a fixa:
- * chave não editada sobrevive, `theme` só sai quando a pessoa escolhe
- * "Nenhuma", paleta que o manifesto não declara não é gravada, e o objeto
- * recebido não é mutado.
- */
 import { describe, expect, it } from "vitest";
 
 import { configuracaoAoSalvar } from "@/lib/extensions/configuracao-da-tela";
@@ -37,9 +23,6 @@ describe("configuracaoAoSalvar", () => {
   });
 
   it("preserva chave gravada que a tela não edita", () => {
-    // O CHECK do banco só admite estas chaves hoje. A regra é a do spread, não a
-    // da lista de campos do formulário: uma chave nova que a tela não mostre não
-    // pode ser apagada por um salvamento de densidade.
     const gravada = {
       density: "comfortable",
       show_description: true,

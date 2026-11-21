@@ -1,22 +1,3 @@
-/**
- * A janela de 24h vista de QUEM INTEGRA POR TOKEN (#1614).
- *
- * O servidor não olhava a janela: para canal com hetero-restrição, texto livre
- * com a janela fechada recebia 201, a linha virava `sent` e a Meta recusava a
- * ENTREGA depois, pelo webhook, com 131047 — o integrador registrava "cobrança
- * enviada" e o cliente nunca recebia. Aqui estão os quatro desfechos do conserto:
- *
- *   1. janela fechada + texto livre + token → 422 `janela_fechada`, com o
- *      detalhe que a rota promete (`use`, `codigo_plataforma`) e SEM linha
- *      gravada — nada nasce para depois virar `sent` mentindo;
- *   2. janela ABERTA + texto livre + token → segue aceitando como antes;
- *   3. modelo aprovado com a janela fechada → segue saindo (é a saída que o
- *      422 manda usar);
- *   4. canal por QR (sem janela) e quem digita na tela → intocados.
- *
- * Dublê compartilhado (`tests/helpers/duble-do-handler`): um sexto dublê local
- * é exatamente o que o gate `send-message-handler-nao-ganha-novo-duble` proíbe.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";

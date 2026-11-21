@@ -1,21 +1,3 @@
-/**
- * O painel de quem configura o agente — pela tela, como o dono da clínica faz.
- *
- * A pergunta que este spec responde não é "o componente renderiza", é: uma
- * pessoa que não programa consegue ligar uma jornada de trabalho, entender o que
- * ligou, e depois olhar e saber se está funcionando?
- *
- * O caso que mais importa é o terceiro: ligar "Atender e responder" NÃO pode dar
- * ao agente o direito de mandar WhatsApp para o cliente. Isso está preso em
- * teste unitário (`tests/unit/selecao-por-pacote.test.ts`), mas unitário prova a
- * função — só a tela prova que a função é a que o clique chama.
- *
- * Pré-requisitos (rodados aqui se faltarem):
- *   scripts/seed-e2e-credentials.ts · seed-e2e-followup-agent.ts · seed-e2e-capacidades.ts
- *
- * O teste devolve o estado como encontrou: o rascunho volta com a lista de
- * capacidades que tinha antes, então roda quantas vezes for preciso.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -27,9 +9,6 @@ import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
 import { loginComoAdmin } from "./helpers/login-admin";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-// Versionada de propósito: `.superpowers/evidence/` está no `.gitignore`, e o
-// gate `tests/unit/evidencia-citada.test.ts` reprova documento que cita imagem
-// que o repositório não entrega — imagem citada é lastro de afirmação.
 const EVIDENCIA = path.join(process.cwd(), "evidence", "ia-360-w1");
 
 interface Creds {
@@ -69,30 +48,6 @@ const TOOLS_DO_SEED = [
   "crm_get_lead",
   "crm_move_lead_stage",
   "crm_list_leads",
-  // ⚠️ AS OITO ABAIXO NÃO SÃO ENFEITE: elas existem para o cenário ESTOURAR.
-  //
-  // A jornada do teto (issue #162) só existe se a soma passar do teto: eram 3
-  // do seed + 18 de "Atender" = 21 contra teto 20, e a tela recusava dizendo
-  // "faltam 1 vaga". Com teto 25 essas mesmas 21 passam, a recusa nunca acontece
-  // e o caso vira um clique que sempre dá certo — verde sem medir nada.
-  //
-  // A cada subida do teto a aritmética ameaçava caber de novo. Com teto 27
-  // (a proposta comercial entrou no `vender` e o teto subiu com ela) as oito
-  // reproduzem a MESMA conta: com os 3 do seed, 11 + 17 = 28 > 27, recusa por
-  // 1 vaga; desligar uma das oito deixa 10 + 17 = 27, que é o teto exato e
-  // passa. O que segura o caso é essa soma estourar por exatamente UMA vaga —
-  // estourar por 2 muda o texto da tela e o caso morre, caber no teto faz a
-  // recusa sumir e o caso virar verde sem medir nada.
-  //
-  // Os 17 são o pacote "Atender" DEPOIS da #528, e foi ela que mudou o número:
-  // a crítica que o pacote contava (o envio de WhatsApp, que o motor descarta
-  // em todo turno) deixou de ser oferecida, e com ela saiu uma vaga da conta.
-  //
-  // As escolhidas ficam FORA do pacote "Atender" de propósito — se alguma
-  // estivesse dentro, a união seria menor que a soma e a conta acima não valeria.
-  // Quatro são a família de agenda, que é o assunto do defeito que subiu o teto
-  // pela primeira vez; as quatro últimas são leitura pura de outros pacotes,
-  // para a aritmética continuar estourando a cada subida.
   "crm_find_free_slots",
   "crm_list_appointments",
   "crm_book_appointment",
@@ -103,10 +58,6 @@ const TOOLS_DO_SEED = [
   "crm_list_knowledge_sources",
 ];
 
-/**
- * A capacidade que não pode entrar por pacote — nem por clique (#528): o motor
- * a descarta em todo turno, então a tela mostra o motivo e não deixa marcar.
- */
 const ENVIO = "crm_send_whatsapp_message";
 /** Uma que entra: leitura pura, dentro de "Atender e responder". */
 const LEITURA = "crm_get_conversation_history";
@@ -119,14 +70,6 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app(\/|$)/);
 }
 
-/**
- * Configurar exige ADMIN, não manager: `page.tsx` passa `readOnly` quando
- * `role < admin`, e o formulário inteiro (inclusive os switches de pacote)
- * nasce desabilitado. Isso é RBAC pré-existente do repo — foi a prova em tela
- * que mostrou, com o switch resolvendo para `<button disabled>`.
- * E admin tem MFA obrigatório (doutrina do repo), daí o TOTP — cuja fragilidade
- * em banco compartilhado está tratada no helper.
- */
 async function entrarComoAdmin(page: Page): Promise<void> {
   creds = (await loginComoAdmin(page, creds)) as typeof creds;
 }
@@ -151,11 +94,6 @@ async function consumo(page: Page): Promise<string> {
   return (await page.getByTestId("consumo-teto").textContent()) ?? "";
 }
 
-/**
- * Salva e espera a CONFIRMAÇÃO do servidor, não um tempo.
- * O toast de sucesso traz o número da versão — é a prova de que a lista foi
- * aceita pelo Zod do servidor (que aplica o mesmo teto que a tela mostra).
- */
 async function salvarRascunho(page: Page): Promise<void> {
   await page.getByRole("button", { name: /salvar rascunho/i }).click();
   await expect(page.getByText(/Rascunho v\d+ salvo/)).toBeVisible({ timeout: 20_000 });
@@ -166,9 +104,6 @@ test.beforeEach(() => {
 });
 
 test.describe("Configurar o que o agente pode fazer", () => {
-  // 240s e não 120s: o orçamento inclui UMA re-semeadura de credenciais, que o
-  // login dispara sozinho quando outra sessão rotaciona o fator TOTP deste banco
-  // compartilhado. Medido: o primeiro caso da bateria estourava 120s só nisso.
   test.describe.configure({ timeout: 240_000 });
 
   test.beforeEach(async ({ page }) => {
@@ -196,18 +131,6 @@ test.describe("Configurar o que o agente pode fazer", () => {
     expect(caixa.esquerda).toBeGreaterThanOrEqual(0);
     expect(caixa.direita).toBeLessThanOrEqual(larguraDaJanela);
 
-    // A contagem diz quantas das capacidades do pacote estão ligadas.
-    //
-    // ⚠️ Esta asserção JÁ COBROU `/Nenhuma capacidade disponível ainda/`, e estava
-    // certa quando foi escrita: a W1 rodou com o pacote `reter` ainda VAZIO,
-    // antes de a W2 entregar. O épico preencheu os seis pacotes e a frase virou
-    // falsa — o teste passou a travar um estado transitório em vez de uma
-    // propriedade. A tela diz "0 de 6 capacidades ligadas", que é o correto.
-    //
-    // O caminho "pacote vazio" não some da cobertura: ele é do COMPONENTE, e
-    // vive em tests/unit/selecao-por-pacote.test.ts (função textoDaContagem) — aqui
-    // não há mais como alcançá-lo sem esvaziar o catálogo, e um E2E que depende
-    // de catálogo vazio não descreve nenhuma instalação real.
     await expect(page.getByTestId("contagem-reter")).toContainText(
       /\d+ de \d+ capacidades? ligadas?/,
     );
@@ -221,40 +144,10 @@ test.describe("Configurar o que o agente pode fazer", () => {
     await abrirConfiguracao(page);
 
     const antes = await consumo(page);
-    // A CONSTANTE, não o literal: este arquivo prendia o "20" em quatro pontos,
-    // e o teto subiu para 25 quando o dono do produto ficou sem como ligar as
-    // capacidades de agenda. Literal em asserção transforma decisão de produto
-    // em quebra de CI, e faz a próxima pessoa "consertar" o teste em vez de ler
-    // por que o número mudou.
     expect(antes).toMatch(new RegExp(`de ${TETO_TOOLS_POR_AGENTE}$`));
 
-    // O TETO ENTRA NA JORNADA (issue #162), e entra antes do clique.
-    //
-    // "Atender" exige 17 vagas: 17 automáticas e nenhuma crítica — a única que
-    // ele tinha (o envio de WhatsApp) deixou de ser oferecida na #528, e com ela
-    // saiu uma vaga da conta. Com os 11 do seed (3 + 8) dá 28, acima do teto de 27.
-    //
-    // ⚠️ AS 8 EXTRAS SÃO O QUE MANTÉM ESTE CASO VIVO. Eram 3, e 3 + 18 = 21
-    // estourava o teto de 20. A cada subida do teto (20 → 25 → 27, a última
-    // quando a proposta comercial entrou no `vender`) e a cada queda do pacote
-    // "Atender" (18 → 17, na #528), a mesma soma ameaçava caber de novo — e cada
-    // vez que isso acontece a recusa deixa de existir e o caso vira um clique que
-    // sempre dá certo, verde sem medir nada, o pior desfecho para um teste de
-    // recusa. As 8 (4 de agenda + 4 de leitura pura) estão FORA de "Atender", senão
-    // a união seria menor que a soma.
-    //
-    // Aritmética atual: 11 + 17 = 28 > 27, recusa por 1 vaga; desligar uma das
-    // oito deixa 10 + 17 = 27, o teto exato.
-    //
-    // Antes da correção a tela aceitava o pacote, chegava a 20 exatas e deixava
-    // o checkbox da crítica DESABILITADO — prometia uma escolha que o produto
-    // não permitia fazer, sem dizer por quê. Agora recusa e diz quantas vagas
-    // faltam, e o operador faz o que a própria tela manda.
     await page.getByTestId("switch-pacote-atender").click();
     await expect(page.getByTestId("aviso-teto")).toContainText(/faltam? 1 vaga/);
-    // O aviso nasce DENTRO do cartão clicado, não no topo do seletor: com a
-    // tela rolada até um pacote lá de baixo, o aviso do topo ficava fora da
-    // vista e o clique parecia não fazer nada.
     await expect(
       page.getByTestId("pacote-atender").getByTestId("aviso-teto"),
       "a recusa precisa aparecer onde a pessoa clicou",
@@ -280,9 +173,6 @@ test.describe("Configurar o que o agente pode fazer", () => {
       "data-estado",
       "ligado",
     );
-    // …e para conferir UMA A UMA é preciso abrir o modo avançado: no caminho
-    // padrão a tela mostra o pacote, não as fichas. As únicas fichas visíveis
-    // fora dele são as críticas — que é exatamente o ponto do desenho.
     await page.getByTestId("toggle-avancado").click();
     await page.getByTestId("lista-avancada").waitFor({ state: "visible" });
     await expect.poll(() => estaMarcada(page, LEITURA), { timeout: 5_000 }).toBe(true);
@@ -295,9 +185,6 @@ test.describe("Configurar o que o agente pode fazer", () => {
     // ERA a crítica do pacote — que o pacote oferecia para o motor descartar.
     await expect(page.getByTestId("criticas-atender")).toHaveCount(0);
 
-    // Mas a capacidade continua NA TELA, com o motivo escrito e o checkbox
-    // travado: sumir com ela esconderia do dono um caminho que ele já viu na
-    // configuração publicada. O que a #528 proíbe é oferecer sem poder cumprir.
     await expect(page.getByTestId(`motivo-nao-marcavel-${ENVIO}`)).toBeVisible();
     await expect(capacidade(page, ENVIO).locator("input[type=checkbox]")).toBeDisabled();
 
@@ -306,9 +193,6 @@ test.describe("Configurar o que o agente pode fazer", () => {
       .getByTestId("tool-picker")
       .screenshot({ path: path.join(EVIDENCIA, "w1-pacote-ligado-sem-envio.png") });
 
-    // Desligar a jornada desfaz o que ela ligou — e o envio segue fora, como
-    // sempre esteve: declarar que a jornada acabou e ficar com o direito de
-    // mandar mensagem seria a pior surpresa possível.
     await page.getByTestId("switch-pacote-atender").click();
     await expect.poll(() => estaMarcada(page, ENVIO), { timeout: 5_000 }).toBe(false);
     await expect.poll(() => estaMarcada(page, LEITURA), { timeout: 5_000 }).toBe(false);
@@ -353,10 +237,6 @@ test.describe("Configurar o que o agente pode fazer", () => {
     await expect(page.getByTestId("pacote-vender")).toHaveAttribute("data-estado", "ligado");
     expect(await consumo(page)).toBe(consumoDepoisDeLigar);
 
-    // Devolve o estado como encontrou — pelo seed, não pela UI. Desligar
-    // "Vender e mover o funil" levaria junto as três capacidades que já
-    // estavam ligadas (todas pertencem a essa jornada), e o teste deixaria o
-    // cenário do próximo diferente do que ele espera.
     seed("seed-e2e-capacidades.ts");
     await page.reload();
     await page.getByTestId("tool-picker").waitFor({ state: "visible" });
@@ -367,15 +247,8 @@ test.describe("Configurar o que o agente pode fazer", () => {
 });
 
 test.describe("Olhar o agente funcionando", () => {
-  // 240s e não 120s: o orçamento inclui UMA re-semeadura de credenciais, que o
-  // login dispara sozinho quando outra sessão rotaciona o fator TOTP deste banco
-  // compartilhado. Medido: o primeiro caso da bateria estourava 120s só nisso.
   test.describe.configure({ timeout: 240_000 });
 
-  // De propósito como MANAGER: olhar o agente funcionando é atividade de quem
-  // opera, e a rota `/tool-usage` foi escrita com essa régua. Se a leitura
-  // dependesse de admin, o manager veria "0 usos" — indistinguível de "nunca
-  // usada", que é a pior mentira que esta tela poderia contar.
   test("o painel mostra o uso real, e o que fazer com cada número", async ({ page }) => {
     await login(page, creds.users.manager!.email);
     await page.goto(`/app/ai/agents/${AGENTE}`);
@@ -384,9 +257,6 @@ test.describe("Olhar o agente funcionando", () => {
     const painel = page.getByTestId("uso-das-capacidades");
     await painel.waitFor({ state: "visible" });
 
-    // Os números vêm do que o emissor real (`auditMcpToolCall`) escreveu no
-    // seed: 3 usos de "Ver uma oportunidade" sem falha, 2 de "Mover" — as duas
-    // falharam — e 1 busca de cliente, essa só em execução de teste.
     await expect(page.getByTestId("uso-total")).toHaveText("6");
     await expect(page.getByTestId("uso-falhas")).toHaveText("2");
 

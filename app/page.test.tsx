@@ -29,9 +29,6 @@ beforeEach(() => {
 });
 
 describe("/ — a página inicial pública", () => {
-  // A verificação de um app que pede dados de conta Google abre o endereço
-  // principal SEM entrar. Antes, `/` era só um redirect para o painel e o
-  // revisor caía no login.
   it("sem sessão: mostra o nome da marca, o que o produto faz e os links legais", async () => {
     await montar();
 

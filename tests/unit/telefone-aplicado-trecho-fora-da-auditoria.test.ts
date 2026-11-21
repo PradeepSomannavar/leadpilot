@@ -2,20 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as PropostaDeDado from "@/lib/contacts/proposta-de-dado";
 
-/**
- * O TRECHO DO CLIENTE NÃO VAI PARA A AUDITORIA (#2593).
- *
- * `api_audit_log` não é alcançada pela anonimização (só sai pela retenção, 5
- * anos por padrão). O `trecho` é texto livre do cliente — numa clínica pode
- * trazer dado de saúde — e não faz parte do par antes/depois da L-06. Por isso
- * ele mora na linha da timeline (`registrarTelefoneAplicadoNaTimeline`), que a
- * cascata da LGPD limpa; o caso do payload está em
- * `lib/contacts/proposta-de-dado.test.ts`.
- *
- * SABOTAGEM: recolocar `trecho: input.trecho ?? null` no metadata de
- * `contact.field_auto_applied` em `lib/mcp/tools/contacts.ts` — este caso cai.
- */
-
 const { audit, proporDadoDoContato } = vi.hoisted(() => ({
   audit: vi.fn(async (_entrada: unknown) => undefined),
   proporDadoDoContato: vi.fn(),

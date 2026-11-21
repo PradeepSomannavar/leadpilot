@@ -1,26 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * O AVISO DE CANAL PAUSADO NÃO ABRE EM DOBRO (issue #2389, migration 0589).
- *
- * `lib/channels/central-de-pausa.ts` lê "há aviso aberto?" e só depois
- * insere. Duas pausas simultâneas do mesmo canal (duplo clique no interruptor,
- * ou a pausa em lote junto com a unitária) leem "nenhum" ao mesmo tempo; sem
- * índice, abririam dois, e a retomada resolveria só um — o outro ficaria
- * dizendo "pausado" com o canal no ar. O índice único parcial
- * `agent_inbox_canal_pausado_aberto_unico` fecha a corrida no banco, e o
- * módulo trata o `23505` como "a outra rodada já abriu".
- *
- * Mede contra Postgres porque SQL não se prova com dublê:
- *
- *   1. o kind `canal_pausado` passa no CHECK, e o segundo aviso aberto do
- *      MESMO canal leva `23505`;
- *   2. a chave é o CANAL: outro canal da mesma organização abre o seu;
- *   3. a trava é por ORGANIZAÇÃO;
- *   4. resolvido o aviso, a próxima pausa abre outro.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

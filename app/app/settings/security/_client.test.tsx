@@ -6,15 +6,6 @@ import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
 
 import { SecurityClient } from "./_client";
 
-/**
- * As três ações desta tela (regenerar códigos, sair de todos os dispositivos,
- * desligar o MFA) usavam `window.confirm()` — bloqueado em iframe, ignora o
- * tema e não passa por `t()` (docs/doctrine, comentário original em
- * `app/app/tasks/_components/ListaDeTarefas.tsx`). Trocadas pelo `AlertDialog`
- * (mesmo padrão de `docs/doctrine/destrutivo-pede-confirmacao.md`): o clique
- * só ABRE o diálogo, a ação real só dispara no clique de DENTRO dele.
- */
-
 const regenerar = vi.hoisted(() => vi.fn());
 const sair = vi.hoisted(() => vi.fn());
 const desligarMfa = vi.hoisted(() => vi.fn());

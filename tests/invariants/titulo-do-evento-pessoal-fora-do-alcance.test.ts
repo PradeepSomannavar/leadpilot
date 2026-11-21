@@ -5,71 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-/**
- * O TÍTULO DO EVENTO PESSOAL DO GOOGLE NÃO ALCANÇA OUTRO MEMBRO — migration 0261.
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * `public.calendar_external_events` é o espelho da agenda PESSOAL de quem
- * atende. O papel `authenticated` tinha SELECT de TABELA nela e a view
- * `calendar_selected_external_events` era `select e.*` — com o `title` dentro.
- * Qualquer membro da organização, inclusive Somente leitura, tinha privilégio
- * para ler o compromisso particular do colega: "Consulta médica", "Terapia",
- * "entrevista de emprego". O CRM só precisava daquele evento como ocupado ou
- * livre.
- *
- * O ALCANCE REAL é menor que o privilégio: desde a migration 0225 (v1.17.0) o
- * sincronizador grava o título NULO e zera o que encontra — o caso do
- * `service_role` abaixo prende isso —, então o nome só existe em linhas gravadas
- * antes da v1.17.0 e ainda não regravadas. A `FIXTURE` insere o título À MÃO,
- * como uma dessas linhas. E o `title` não é o único dado pessoal: o id do
- * calendário segue ao alcance, declarado e medido no último caso da migration, e
- * o `ical_uid` do mesmo período também — e esse nem a ressincronização limpa.
- *
- * A tela nunca mostrou o título. Quem guarda isso do lado da tela é
- * `tests/unit/ocupacao-do-google-nao-expoe-titulo.test.ts` (as consultas da
- * Agenda à tabela e à view não pedem `title`) e a spec
- * `tests/e2e/agenda-ocupacao-do-google-na-grade.spec.ts`. Nenhum dos dois
- * protege o BANCO: quem tem a chave da organização e fala direto com a REST não
- * passa por lá. É essa a camada que este arquivo vigia.
- *
- * ─── O que ele mede, e por que em quatro situações diferentes ───────────────
- *
- * 1. CONTROLE: o estado da v1.26.0 reconstruído na transação — `grant select on
- *    table` + a view `select e.*` — com o vazamento acontecendo. Sem ele, um
- *    instrumento quebrado deixaria os casos de baixo verdes por nada.
- * 2. O CAMINHO DE ATUALIZAÇÃO: o bloco da 0261, LIDO do `supabase/baseline.sql`
- *    pelo rótulo, aplicado POR CIMA do estado da v1.26.0 — o que o `update.sh`
- *    de um clone antigo faz. Aplicá-lo sobre o banco já instalado mediria o
- *    bloco contra um estado em que o defeito já não existe.
- * 3. O BANCO INSTALADO, sem reaplicar nada. É o único caso que enxerga um bloco
- *    POSTERIOR (ou um remendo à mão no Supabase) que devolva o SELECT de tabela
- *    a `authenticated`: os casos do item 2 reaplicam a 0261 e a reaplicação
- *    revoga de novo, então ficariam verdes sobre um banco que vaza. É também
- *    onde mora a varredura das funções e views que o login alcança: uma
- *    `security definer` lê com o privilégio do dono e passaria por cima do
- *    grant de coluna com todos os outros casos verdes.
- * 4. SOB O DEFAULT ACL DO SUPABASE, simulado na transação (`alter default
- *    privileges … grant all on tables` para a view que o bloco recria, e `grant
- *    all on table` para a tabela que já existe — ver `DEFAULT_ACL_DO_SUPABASE`),
- *    com um controle de que a simulação, e não o dump, é o que chega à view: a
- *    view recriada não fica legível por `anon`; o colega que não é dono da
- *    conexão não lê o título nem pela tabela nem pela view; o DONO lê o que a
- *    tela dele lê (a ocupação) e também não lê o título; e
- *    `fn_agenda_ocupacao_google_do_dono`, da migration 0260, segue devolvendo a
- *    ocupação por cima da view recriada.
- *
- * ─── O que ele NÃO exige ────────────────────────────────────────────────────
- *
- * Não exige nada da policy de leitura, que segue da organização. O que se mede é
- * o PRIVILÉGIO DE COLUNA, que é onde o título estava exposto. E não exige que o
- * colega leia a ocupação do dono direto na tabela ou na view: a grade não lê
- * assim (a leitura da tela esconde do não-gestor a conexão do colega), e quem
- * entrega essa ocupação a todo membro é a função da 0260 — é isso que fica de
- * pé. Trocar a policy por "dono da conexão OU gestor" é decisão do dono (ver a
- * 0261); se vier, só o caso "o que a 0261 NÃO fecha" fica vermelho, de propósito.
- */
-
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
 const ROTULO_0261 =
@@ -85,11 +20,6 @@ function blocoDa0261(): string {
   return BASELINE.slice(inicio, fim);
 }
 
-/**
- * O estado da v1.26.0, reconstruído: SELECT de TABELA para `authenticated` e a
- * view com `e.*`. É a régua do instrumento — o defeito existe aqui, e cada
- * asserção do controle tem de enxergá-lo.
- */
 const DEFEITO_DA_V1260 = `
   grant select on public.calendar_external_events to authenticated;
   drop view if exists public.calendar_selected_external_events;
@@ -101,37 +31,11 @@ const DEFEITO_DA_V1260 = `
   grant select on public.calendar_selected_external_events to authenticated, service_role;
 `;
 
-/**
- * O default ACL de TABELAS que todo projeto Supabase grava antes de qualquer SQL
- * nosso, reconstruído dentro da transação (o `rollback` o desfaz). O prelude do
- * `test:db` o reproduz desde a issue #887, e o próprio dump também emite um
- * `ALTER DEFAULT PRIVILEGES … ON TABLES` — depender de qualquer um dos dois faria
- * o caso medir o ambiente do gate, não o Supabase. As duas metades têm alvos diferentes:
- *
- * - o `alter default privileges` decide o ACL de relação CRIADA DEPOIS, e o bloco
- *   da 0261 CRIA a view (`drop` + `create`). É ele que dá tudo a `anon` na view
- *   recriada, e o bloco tem de tirar;
- * - o `grant all on table` alcança a TABELA, que já existe e a quem default ACL
- *   nenhum se aplica mais. É o grant que devolve o SELECT de tabela: o bloco tem
- *   de fechar o título partindo daqui.
- *
- * Um `grant` na VIEW aqui não faria nada: o `drop view` do bloco o descarta antes
- * de qualquer asserção. A versão anterior desta constante fazia exatamente isso,
- * e o lado da view media o default ACL do dump (medido no pg15 pelo cético do
- * lote 11: sem o `revoke … from anon` do bloco, a view recriada saía legível por
- * `anon` com ou sem aquela linha). O controle deste lado é o primeiro caso do
- * último `describe`.
- */
 const DEFAULT_ACL_DO_SUPABASE = `
   alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role;
   grant all on table public.calendar_external_events to anon, authenticated, service_role;
 `;
 
-/**
- * Tira de `pg_default_acl` a entrada de TABELAS que o dump gravou — o banco de um
- * projeto sem o bootstrap do Supabase. Só existe para o controle provar que é a
- * simulação, e não o dump, que alcança a view.
- */
 const SEM_DEFAULT_ACL_DE_TABELAS = `
   alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated, service_role;
 `;
@@ -154,21 +58,8 @@ const EMAIL_DO_DONO = "dono-0261@invariant.test";
 /** O compromisso pessoal que ninguém na recepção deveria ler. */
 const TITULO = "Terapia sigilosa";
 
-/**
- * O `ical_uid` gravado junto com o título pelo cron anterior à v1.17.0. Não é um
- * id do Google: é o UID RFC 5545 que o sistema de QUEM CRIOU o evento gerou
- * (`evento.iCalUID`, `lib/agenda/google/evento.ts`) — num convite externo, o
- * formato e o domínio de quem convidou.
- */
 const ICAL_UID_RESIDUAL = "convite-0261@sistema-de-quem-convidou.test";
 
-/**
- * A agenda pessoal do `DONO`, com o evento e com o `COLEGA` na mesma
- * organização em papel `viewer` — o caso mais generoso para quem espia, e por
- * isso o caso do defeito. O título do evento é inserido À MÃO: é o resíduo de
- * uma sincronização anterior à v1.17.0, porque o sincronizador de hoje o grava
- * nulo — e o `ical_uid` vem junto, do mesmo período.
- */
 const FIXTURE = `
   insert into auth.users (id, email) values
     ('${DONO}', '${EMAIL_DO_DONO}'),
@@ -211,11 +102,6 @@ const GESTOR_NA_ORG = `
 /** Fala como o `GESTOR`. */
 const COMO_GESTOR = como(GESTOR);
 
-/**
- * A leitura que a tela da Agenda do dono faz (`app/app/agenda/page.tsx`), com o
- * embed `calendar_connections!inner(user_id)` escrito como a junção que o
- * PostgREST monta. É o que "o dono continua vendo a própria agenda" quer dizer.
- */
 const LEITURA_DA_TELA = `
   select e.id, e.starts_at, e.ends_at, e.status, e.transparency, c.user_id
     from public.calendar_selected_external_events e
@@ -235,24 +121,6 @@ const CATALOGO_DO_DONO = `
     values ('${CALENDARIO}', '${ORG}', '${CONEXAO}', 'pessoal', 'Pessoal', true, 'owner');
 `;
 
-/**
- * O caminho de produção que escreve no espelho: o sincronizador, que o executor
- * (`lib/agenda/google/calendar-executor.ts`) chama com o admin client — reservar
- * a agenda (`claim`) e gravar dois eventos lidos do Google, um que já existe com
- * título e `ical_uid` residuais e um novo, cada um COM `title` e `ical_uid` no
- * payload — como o executor manda: ele espalha `read.evento`, que traz o
- * `ical_uid`, e só sobrescreve o `title` com nulo.
- *
- * ⚠️ Quem GRAVA não é o `service_role`. `fn_google_calendar` é `security
- * definer`: o `insert … on conflict` roda com o privilégio do DONO da função. Do
- * `service_role`, este caminho usa só o EXECUTE dela — é o que `executa=` mede. O
- * espelho é lido depois pelo harness (`reset role`), porque a leitura é do
- * instrumento, não do produto: lê-lo como `service_role` faria o caso depender de
- * um SELECT que o sincronizador não usa.
- *
- * O `\gset` guarda a reserva numa variável do psql, como o executor guarda o
- * `claim` entre as chamadas.
- */
 const SINCRONIZA_COMO_SERVICE_ROLE = `
   reset role;
   set local role service_role;
@@ -277,14 +145,6 @@ const SINCRONIZA_COMO_SERVICE_ROLE = `
     from public.calendar_external_events where connection_id = '${CONEXAO}';
 `;
 
-/**
- * O caminho de produção que APAGA do espelho: a desconexão
- * (`app/api/v1/agenda/google/desconectar/route.ts`), pelo admin client, com
- * `.delete().eq("organization_id", …).in("connection_id", …)`. Este SIM usa
- * privilégio de TABELA do `service_role` — DELETE, e SELECT nas duas colunas do
- * filtro, que o Postgres exige para avaliar o `where` — e é o único caminho do
- * produto que usa. É o que `desconexao=` mede.
- */
 const DESCONECTA_COMO_SERVICE_ROLE = `
   reset role;
   set local role service_role;
@@ -299,14 +159,6 @@ const DESCONECTA_COMO_SERVICE_ROLE = `
     from public.calendar_external_events where connection_id = '${CONEXAO}';
 `;
 
-/**
- * Quem, em `public`, lê o espelho (a tabela ou a view) e cita `title` ou a linha
- * inteira — e, desses, quem o login alcança (EXECUTE da função para
- * `authenticated`/`anon`, SELECT da view). Duas linhas marcadas: `citam=` e
- * `alcancaveis=`. `pg_get_functiondef` serve a `plpgsql`, `sql` e `begin atomic`;
- * `pg_get_viewdef` devolve a view com o `e.*` já expandido, então a coluna
- * `title` aparece pelo nome.
- */
 const VARREDURA_DE_LEITORES_DO_TITULO = `
   with objetos as (
     select 'função ' || p.oid::regprocedure::text as objeto,
@@ -342,10 +194,6 @@ const VARREDURA_DE_LEITORES_DO_TITULO = `
   order by ordem;
 `;
 
-/**
- * Roda `corpo` numa transação desfeita e devolve as linhas marcadas com `MARCA`,
- * sem a marca, na ordem em que saíram.
- */
 function sondasDesfeitas(corpo: string): string[] {
   return sql(`begin;\n${corpo}\nrollback;`)
     .split("\n")
@@ -421,23 +269,6 @@ describe("migration 0261 — o título do evento pessoal fora do alcance do memb
   });
 
   it("sobre a v1.26.0, o bloco da 0261 deixa de pé quem mostra a ocupação: a leitura da tela para o dono e o gestor, e a função da 0260 para o colega — cuja tela já não trazia a ocupação do dono", () => {
-    // A versão anterior deste caso exigia que o colega Somente leitura seguisse
-    // lendo a ocupação do dono DIRETO na tabela e na view, "senão a grade da
-    // equipe esvaziaria". A grade não lê assim. `app/app/agenda/page.tsx` e
-    // `app/api/v1/agenda/agendamentos/route.ts` pedem a view com a sessão do
-    // usuário e o embed `calendar_connections!inner(user_id)` — a
-    // `LEITURA_DA_TELA` —, e a RLS de `calendar_connections` (dono OU gestor)
-    // tira da resposta a linha cuja conexão o leitor não vê. Para quem não é
-    // gestor, a tela JÁ não mostrava a ocupação do Google do colega antes da 0261
-    // (issue #879). Quem a entrega a todo membro é
-    // `fn_agenda_ocupacao_google_do_dono` (0260), `security definer`, que o
-    // encaixe de horários chama (`lib/agenda/consulta.ts`).
-    //
-    // Prender a leitura direta do colega protegia um uso que o produto não tem, e
-    // ficaria vermelho justamente com o fechamento mais barato do resto do
-    // espelho — trocar a policy de SELECT por "dono da conexão OU gestor", a régua
-    // de `calendar_connection_calendars_select`, que é decisão do dono (ver a
-    // 0261). O que precisa continuar de pé é o que este caso mede.
     const [colegaAntes, colegaDepois, dono, gestor, funcao] = sondasDesfeitas(`
       ${FIXTURE}
       ${GESTOR_NA_ORG}
@@ -501,35 +332,6 @@ describe("migration 0261 — o título do evento pessoal fora do alcance do memb
   });
 
   it("o bloco não fecha o espelho para quem o mantém: o sincronizador, que o service_role chama, grava a ocupação com o título NULO — zerando o que encontra — e a desconexão, como service_role, apaga", () => {
-    // O que a 0261 fecha é a LEITURA por login de usuário. Os dois caminhos que
-    // mantêm o espelho rodam aqui SOB `set local role service_role` — e não como
-    // o superusuário do harness, que é quem `sql()` usa —, mas usam o papel de
-    // formas diferentes, e o caso mede cada uma pelo que ela usa:
-    //
-    // - o sincronizador (`lib/agenda/google/calendar-executor.ts`) usa do
-    //   `service_role` só o EXECUTE de `fn_google_calendar`. A função é
-    //   `security definer`: quem grava na tabela é o DONO dela, e privilégio de
-    //   tabela do `service_role` não entra — o controle "quem grava é a função"
-    //   mede isso revogando todos;
-    // - a desconexão (`app/api/v1/agenda/google/desconectar`) usa privilégio de
-    //   TABELA do `service_role`: DELETE, e SELECT nas colunas do filtro.
-    //
-    // A versão anterior prendia SELECT e UPDATE do `service_role` no `title` e
-    // dizia medir "o service_role de verdade, pelo caminho do sincronizador".
-    // Nenhum caminho do produto usa esse privilégio, e um endurecimento futuro que
-    // o revogasse daria aqui um vermelho falso dizendo que o espelho deixou de
-    // ser mantido.
-    //
-    // E o caso prende a premissa que a prosa da 0261 usa para dizer o alcance: o
-    // sincronizador NÃO grava o nome desde a 0225 (v1.17.0), e o `on conflict`
-    // ZERA o título que encontra. A fixture traz o título à mão, como uma linha
-    // gravada pelo cron anterior à v1.17.0 — que é o único lugar onde ele existe.
-    //
-    // Prende também o que a 0261 diz do `ical_uid`, do mesmo período: o
-    // sincronizador não o grava (o evento novo fica nulo, embora o payload o
-    // traga) e o `on conflict` NÃO o põe no `set` — o residual sobrevive ao
-    // reprocessamento que zera o título. No dia em que a ressincronização passar
-    // a limpá-lo, este caso fica vermelho e a prosa muda junto.
     const linhas = sondasDesfeitas(`
       ${FIXTURE}
       ${CATALOGO_DO_DONO}
@@ -550,10 +352,6 @@ describe("migration 0261 — o título do evento pessoal fora do alcance do memb
   });
 
   it("controle do caso acima: quem grava é a função, e não o service_role — sem privilégio nenhum de tabela o sincronizador grava igual, e só a desconexão é recusada", () => {
-    // Sem este caso, "o sincronizador não depende de privilégio de tabela do
-    // service_role" seria prosa. `revoke all` tira SELECT, INSERT, UPDATE e
-    // DELETE do papel na tabela; a `security definer` segue gravando com o
-    // privilégio do dono dela.
     const [papel, executa, espelho] = sondasDesfeitas(`
       ${FIXTURE}
       ${CATALOGO_DO_DONO}
@@ -582,9 +380,6 @@ describe("migration 0261 — o título do evento pessoal fora do alcance do memb
   });
 
   it("controle dos casos acima: sem o privilégio do service_role, a mesma sequência é recusada — o papel medido é o real", () => {
-    // Sem este caso, o de cima ficaria verde rodando como superusuário, que
-    // passa por cima de qualquer `revoke` — foi assim que a versão anterior dele
-    // afirmava "o service_role grava" com um INSERT feito pelo `postgres`.
     const semChamada = erroDo(`
       begin;
       ${FIXTURE}
@@ -623,22 +418,6 @@ describe("migration 0261 — o título do evento pessoal fora do alcance do memb
   });
 
   it("o que a 0261 NÃO fecha, e declara: o colega segue lendo o id do calendário — na agenda principal, o e-mail da conta que a RLS da conexão esconde dele", () => {
-    // O `title` não é o único dado pessoal do espelho. `external_calendar_id` é o
-    // `id` do CalendarList do Google (`fn_google_catalog` grava `it->>'id'`), e na
-    // agenda PRINCIPAL — a que conta por padrão — esse id é o e-mail da conta.
-    // A RLS de `calendar_connections` esconde a conta de um colega que não é
-    // gestor; esta tabela e a view a entregam a todo membro.
-    //
-    // A 0261 deixa isso aberto por decisão escrita no cabeçalho dela. Revogar a
-    // COLUNA não serve: a view é `security_invoker` e passa a coluna a
-    // `fn_google_counts_for_conflicts`, então revogá-la derruba TODA leitura da
-    // view por membro. O que fecha sem mudar leitura nenhuma é a policy de SELECT
-    // "dono da conexão OU gestor": as leituras de tela já escondem do não-gestor a
-    // conexão do colega (caso da grade, acima), e a ocupação que todo membro
-    // precisa vem da função da 0260, que a policy não alcança. Isso é do dono.
-    // Este caso existe para a prosa não mentir em nenhum dos dois sentidos: no
-    // dia em que alguém fechar, ele fica vermelho — e a 0261, o fragmento e o
-    // MANIFEST mudam junto.
     const [conexao, tabela, view] = sondasDesfeitas(`
       ${FIXTURE}
       insert into public.calendar_external_events
@@ -669,19 +448,8 @@ describe("migration 0261 — o título do evento pessoal fora do alcance do memb
   });
 });
 
-/**
- * O RESÍDUO que a ressincronização deixa — o que a 0261 escreve sobre "o alcance
- * real", preso aqui para a prosa não encolher de novo. Estes casos não aplicam
- * o bloco: eles medem o sincronizador (`fn_google_calendar`, chamado como
- * `service_role`) e dimensionam a decisão de anular o resíduo, que é do dono.
- */
 describe("o alcance do resíduo que a 0261 descreve — o que a ressincronização não regrava", () => {
   it("o rebuild completo de 24h não regrava nem apaga o evento CANCELADO: futuro e dentro da janela, ele mantém o nome — e o evento confirmado que sumiu do Google é apagado", () => {
-    // O `page` final do rebuild (`mode=full`) apaga o que a leitura não viu,
-    // mas com `and status<>'cancelled'`; e a leitura completa do Google não
-    // devolve cancelados, então nenhum `item` o zera. O controle do mesmo
-    // rebuild é o evento CONFIRMADO que não veio: esse é apagado — prova de que o
-    // rebuild rodou inteiro, e que o cancelado sobrou por ser cancelado.
     const [modo, espelho] = sondasDesfeitas(`
       ${FIXTURE}
       ${CATALOGO_DO_DONO}
@@ -717,11 +485,6 @@ describe("o alcance do resíduo que a 0261 descreve — o que a ressincronizaç�
   });
 
   it("a agenda que o sincronizador não lê não é regravada, futuro inclusive: fora do catálogo a reserva não sai, e de membro revogado ou de conexão com o token vencido ela é recusada", () => {
-    // Sem reserva não há `item` nem `page`: as linhas daquela agenda ficam como
-    // estão, com o nome, até o expurgo (90 dias depois do fim). A terceira forma
-    // — agenda desmarcada (não conta, não é destino e não tem agendamento
-    // vinculado) — mora no cron, que nem chama a reserva
-    // (`app/api/v1/cron/agenda-google-sync/route.ts`), e não é medida aqui.
     const RESERVA = `
       set local role service_role;
       select '${MARCA}' || 'reserva=' ||
@@ -770,10 +533,6 @@ describe("o alcance do resíduo que a 0261 descreve — o que a ressincronizaç�
 
 describe("o banco instalado pelo baseline inteiro — sem reaplicar o bloco da 0261", () => {
   it("não entrega o título ao colega: sem SELECT de tabela, sem SELECT no `title`, e a view sem a coluna", () => {
-    // Todo caso acima reaplica a 0261, e a reaplicação revoga de novo. Um bloco
-    // POSTERIOR que devolvesse `grant select on table` a `authenticated` — ou o
-    // mesmo remendo feito à mão no Supabase — reabriria o título com todos eles
-    // verdes. Este caso lê o banco como o `install.sh` o deixou.
     const [tabela, titulo] = sondasDesfeitas(`
       select '${MARCA}' || has_table_privilege('authenticated', 'public.calendar_external_events', 'SELECT')::text;
       select '${MARCA}' || has_column_privilege(
@@ -804,23 +563,6 @@ describe("o banco instalado pelo baseline inteiro — sem reaplicar o bloco da 0
   });
 
   it("nenhuma função nem view que `authenticated` ou `anon` alcance lê o título do espelho — quem lê com o privilégio do dono passa por cima do grant de coluna", () => {
-    // O grant de coluna fecha o `title` para o LOGIN. Uma função `security
-    // definer`, ou uma view sem `security_invoker`, lê com o privilégio do DONO
-    // dela e passa por cima dele — e todas as asserções de privilégio acima
-    // seguem verdes. Medido na triagem: uma definer com EXECUTE para
-    // `authenticated` devolvendo `e.title` entregou "Terapia sigilosa" ao colega
-    // com `has_column_privilege(... 'title' ...)` = false.
-    //
-    // A varredura olha o que o login alcança em `public` (EXECUTE da função,
-    // SELECT da view) e cujo corpo cita o espelho — a tabela ou a view — junto
-    // com `title` ou com a LINHA INTEIRA (`e.*`, `select *`, `to_json`/`to_jsonb`,
-    // `json_agg(e)`). É conservadora de propósito: uma função que cite `title` de
-    // outra tabela no mesmo corpo também reprova, e a saída é escrever aqui por
-    // que ela não entrega o título do espelho. Uma tela do titular que um dia
-    // precise do nome nasce assim — e este caso muda junto com ela, de propósito.
-    //
-    // Fora do alcance da varredura, e escrito: SQL dinâmico que monte o nome da
-    // tabela por partes, e função de outro schema chamada por uma de `public`.
     const [citam, alcancaveis] = sondasDesfeitas(VARREDURA_DE_LEITORES_DO_TITULO);
     expect(alcancaveis, "uma função ou view que o login alcança lê o título (ou a linha inteira) do espelho").toBe(
       "alcancaveis=(nenhum)",
@@ -829,18 +571,9 @@ describe("o banco instalado pelo baseline inteiro — sem reaplicar o bloco da 0
       citam,
       "a varredura não enxerga mais só as duas funções do sincronizador que citam o espelho — ou apareceu outra que só o service_role executa, ou a sonda ficou cega",
     ).toBe(
-      // `fn_google_calendar` cita o `title` para gravá-lo nulo.
-      // `fn_google_calendar_page_batch` (0668) entra pelo `select * into c` da
-      // linha do CALENDÁRIO, não do espelho: no espelho ela só apaga, e cada item
-      // é repassado ao `fn_google_calendar`, que grava `title` nulo. Só o
-      // `service_role` a executa — por isso ela não aparece em `alcancaveis`.
       "citam=função fn_google_calendar(uuid,uuid,text,jsonb),função fn_google_calendar_page_batch(uuid,uuid,jsonb)",
     );
 
-    // Controle: a varredura pega o que precisa pegar, e só isso — três leitores
-    // alcançáveis que entregam o título (um deles lido de fato pelo colega), um
-    // alcançável que só lê ocupação e um que cita o título mas só o service_role
-    // executa.
     const [tituloPeloColega, citamComSondas, alcancaveisComSondas] = sondasDesfeitas(`
       ${FIXTURE}
       create function public.fn_sonda_0261_titulo_do_titular(p_conexao uuid) returns setof text
@@ -885,19 +618,6 @@ describe("o banco instalado pelo baseline inteiro — sem reaplicar o bloco da 0
   });
 
   it("coluna do espelho legível por membro é decisão explícita: só o `title` fica de fora, e a view cabe no que foi concedido", () => {
-    // O grant é por LISTA de colunas: coluna nova no espelho nasce ilegível para
-    // `authenticated`. É o lado seguro, mas é uma decisão — este caso fica
-    // vermelho até alguém escrever se a coluna nova vai ao alcance do membro
-    // (entra no grant e na view, que andam juntos) ou não (entra em
-    // NAO_CONCEDIDAS).
-    //
-    // ⚠️ "Concedida" NÃO quer dizer "não pessoal". O `title` é a única coluna
-    // FORA do grant, mas não é o único dado pessoal: `external_calendar_id` está
-    // DENTRO, e na agenda principal do Google ele é o e-mail da conta conectada.
-    // Isso está declarado na 0261 e medido pelo último caso do describe da
-    // migration. `external_event_id` também segue concedido, e `ical_uid` — o UID
-    // RFC 5545 de quem criou o evento, não um id do Google — é resíduo do mesmo
-    // período do `title` que a ressincronização não limpa (caso do service_role).
     const NAO_CONCEDIDAS = "title";
     const [foraDoGrant, viewForaDoGrant, ocupacaoNaView] = sondasDesfeitas(`
       select '${MARCA}' || coalesce(string_agg(a.attname, ',' order by a.attname), '(nenhuma)')
@@ -931,9 +651,6 @@ describe("o banco instalado pelo baseline inteiro — sem reaplicar o bloco da 0
 
 describe("sob o default ACL do Supabase, simulado na transação antes do bloco da 0261", () => {
   it("controle: é a simulação, e não o dump, que dá à view recriada o grant a `anon` — sem ela a view nasce fechada, com ela nasce aberta", () => {
-    // Sem este caso, os de baixo mediriam o default ACL que o dump deixou em
-    // `pg_default_acl`, e não o do Supabase: o `grant` na view que a versão
-    // anterior fazia sumia no `drop view` do bloco sem ninguém notar.
     const [semSimulacao, comSimulacao] = sondasDesfeitas(`
       ${SEM_DEFAULT_ACL_DE_TABELAS}
       ${RECRIA_A_VIEW}
@@ -952,10 +669,6 @@ describe("sob o default ACL do Supabase, simulado na transação antes do bloco 
   });
 
   it("a view recriada pelo bloco não fica legível por `anon`, embora o default ACL do Supabase dê tudo a `anon` em relação nova", () => {
-    // O bloco faz `drop` + `create` da view; o ACL dela nasce do default ACL, e
-    // no Supabase ele concede a `anon`. É o `revoke all … from public, anon` do
-    // bloco que fecha — e este caso mede esse revoke partindo de um banco SEM a
-    // entrada do dump, para não depender dela.
     const [view] = sondasDesfeitas(`
       ${DEFEITO_DA_V1260}
       ${SEM_DEFAULT_ACL_DE_TABELAS}
@@ -995,11 +708,6 @@ describe("sob o default ACL do Supabase, simulado na transação antes do bloco 
   });
 
   it("o dono lê a ocupação que a tela dele lê — e também não lê o título, porque nenhuma tela o mostra", () => {
-    // Nenhuma tela lê `title` de evento externo (guardado por
-    // `tests/unit/ocupacao-do-google-nao-expoe-titulo.test.ts`), então fechar a
-    // coluna para o dono não tira nada do que ele vê. Se um dia houver tela do
-    // titular, ela nasce com função `security definer` própria e este caso muda
-    // junto, de propósito.
     const [tela] = sondasDesfeitas(`
       ${FIXTURE}
       ${DEFEITO_DA_V1260}

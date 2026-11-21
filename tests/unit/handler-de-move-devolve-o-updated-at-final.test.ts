@@ -1,24 +1,3 @@
-/**
- * O IRMÃO do arrasto — `moveLeadHandler`, o escritor de etapa de todo mundo que
- * NÃO é o quadro: a IA (`lib/ai/runtime/tools.ts`), o lote
- * (`app/api/v1/leads/bulk`) e as automações
- * (`lib/automation/actions/create-or-move-lead.ts`).
- *
- * A issue #916 foi corrigida na rota `/move` movendo a releitura do lead para
- * DEPOIS de gravar a atividade. Aqui a mesma inversão seguia de pé, e a cascata
- * que a torna um defeito é a MESMA, medida no schema e não na prosa: o INSERT em
- * `crm_lead_activities` com `type = 'stage_changed'` passa pela lista positiva de
- * `fn_update_last_activity_at` (supabase/baseline.sql), que faz `update crm_leads`,
- * que dispara `fn_set_updated_at` (`new.updated_at := now()`, incondicional).
- *
- * Quem lê o retorno deste handler e o guarda como `expected_updated_at` da
- * próxima escrita leva 409 — e quem faz isso não é hipótese: é o quadro, pelo
- * cache de `["board", pipelineId]`, quando a IA ou uma automação move o card.
- *
- * ⚠️ Este teste NÃO vale para `lib/leads/encerramento.ts`, o terceiro irmão.
- * Medido: ele emite `type = 'demand_closed'`, que NÃO está na lista positiva —
- * lá não há segunda escrita, e a ordem, invertida, não produz defeito nenhum.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
@@ -176,12 +155,6 @@ describe("moveLeadHandler", () => {
     expect(devolvido.updated_at).toBe(DEPOIS_DA_ATIVIDADE);
   });
 
-  // ── CAMPOS OBRIGATÓRIOS (issue #1536) ──────────────────────────────────────
-  //
-  // O caminho 4 dos SEIS: `crm_move_lead_stage` (MCP) e as ações de automação
-  // escrevem etapa por ESTE handler, então a recusa dele É a recusa da tool — o
-  // servidor MCP devolve `isError` com a frase, e o modelo pergunta ao cliente
-  // ou passa para o humano em vez de mover calado.
   const CAMPOS_EXIGIDOS = {
     fields: [
       {
@@ -219,14 +192,6 @@ describe("moveLeadHandler", () => {
   });
 
   it("o evento `lead.stage_changed` leva o status que o gatilho do UPDATE escreveu", async () => {
-    // O `status` do emit_event lia a RELEITURA. Com ela no fim, ler dali seria
-    // amarrar o evento à ordem da releitura — e o valor já está no retorno do
-    // próprio UPDATE, porque `trg_crm_lead_close_on_stage` é BEFORE.
-    //
-    // O caso anterior deste arquivo afirmava sobre o lead DEVOLVIDO, não sobre o
-    // evento que o título nomeia — e o `status` do lead lido ANTES do UPDATE
-    // ("open") passava igual. Aqui o UPDATE devolve "won" (o gatilho fechou o
-    // negócio), então só o valor do UPDATE satisfaz a asserção.
     await moveLeadHandler(bancoFalso("won") as never, ctx, LEAD, {
       to_stage_id: ETAPA_B,
     });
@@ -240,15 +205,6 @@ describe("moveLeadHandler", () => {
     );
   });
 
-  // ── A MESMA ETAPA PASSA ────────────────────────────────────────────────────
-  //
-  // "Mover" para a coluna onde o negócio JÁ está é REORDENAÇÃO, não entrada: o
-  // card não entra na etapa exigente, só muda de posição dentro dela. A rota do
-  // quadro compara o destino com `lead.stage_id` antes da régua; este handler —
-  // o escritor de etapa de tudo que NÃO é o quadro — não comparava, e a MESMA
-  // reordenação recusava com `required_fields_missing`. O campo é exigido nas
-  // DUAS etapas de propósito: o mesmo objeto de configuração serve de controle
-  // do caso negativo logo abaixo.
   const EXIGENTE_NAS_DUAS = {
     fields: [
       {

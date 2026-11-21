@@ -12,35 +12,6 @@ import {
   urlDoSupabaseNoServidor,
 } from "@/lib/supabase/url-do-servidor";
 
-/**
- * `SUPABASE_SERVER_URL` — o endereço do Supabase PARA O SERVIDOR (issue #1082).
- *
- * ─── O que a variável resolve ────────────────────────────────────────────────
- *
- * Uma instalação tem hoje UM endereço de Supabase só, e ele é público por
- * necessidade: `NEXT_PUBLIC_SUPABASE_URL` é queimada no bundle e entregue ao
- * navegador por `<PublicEnvScript/>`. Numa instalação com o Supabase na mesma
- * rede (Kong/self-host, o caminho que o `hostgator-setup-kit/healthcheck.sh`
- * já reconhece como topologia válida) o caminho curto existe e não precisa sair
- * para a internet — mas colocá-lo na `NEXT_PUBLIC_*` publicaria o endpoint
- * interno para qualquer pessoa que abrir as ferramentas do navegador.
- *
- * ─── O critério de sucesso, em dois estados ─────────────────────────────────
- *
- * 1. AUSENTE → comportamento IDÊNTICO ao de antes. O default de hoje é a URL
- *    pública, lida de `env.NEXT_PUBLIC_SUPABASE_URL` em `lib/supabase/server.ts`,
- *    `lib/supabase/admin.ts` e `proxy.ts`; é isso que a variável nova precisa
- *    reproduzir, não uma terceira forma de resolver.
- * 2. PRESENTE → o TRANSPORTE do client SSR vai para a URL nova, a BASE dele
- *    continua pública (é dela que o SDK monta os links que saem para terceiros —
- *    PR #1786), e a URL nova NUNCA chega ao navegador.
- *
- * Este arquivo mede os dois, e a segunda metade é o motivo da variável existir:
- * um teste que só verificasse "a URL nova funciona" passaria com a variável
- * vazando para o `window.__PUBLIC_ENV__`, que é exatamente o defeito que ela
- * veio evitar.
- */
-
 const PUBLICA = "https://abcxyz.supabase.co";
 const PRIVADA = "http://kong:8000";
 
@@ -63,15 +34,6 @@ beforeEach(() => {
   __resetAvisoDaUrlDoServidor();
 });
 
-/**
- * `vi.doMock` NÃO é desfeito por `resetModules()` — o registro do mock sobrevive
- * ao próximo arquivo/caso, e o sintoma é um teste que mede o mock do teste
- * ANTERIOR em vez do código. Este é o primeiro caso do arquivo que usa
- * `doMock("@/lib/agent-engine/env")`: sem o `doUnmock` abaixo, o caso seguinte
- * (o que pergunta se a variável é ausente no worker) recebia o `loadEnv`
- * mockado — `SUPABASE_SERVER_URL: "http://kong:8000"` vindo do mock, com o
- * `toBeUndefined()` vermelho. Medido neste PR.
- */
 const MOCKADOS = [
   "next/headers",
   "@/lib/env",
@@ -94,10 +56,6 @@ describe("urlDoSupabaseNoServidor — AUSENTE devolve a URL pública, como antes
   });
 
   it("undefined devolve a pública — mock parcial de `env` nos testes", () => {
-    // Uma dúzia de arquivos de teste mockam `@/lib/env` com objeto parcial
-    // (`{ env: { INTERNAL_SECRET: "x" } }`). Se `undefined` não fosse ausente,
-    // a variável nova derrubaria toda essa suíte — e o conserto de retrocompati-
-    // bilidade viria derrubando o que ele promete não tocar.
     expect(urlDoSupabaseNoServidor(undefined, PUBLICA)).toBe(PUBLICA);
   });
 
@@ -161,10 +119,6 @@ describe("urlDoSupabaseNoServidor — PRESENTE aponta o servidor para a URL nova
   });
 
   it("presente: o proxy valida a sessão contra a URL de servidor", async () => {
-    // O `proxy` (Edge) é quem valida o JWT de TODA requisição: se o `getUser`
-    // dele não alcançar o Kong, toda navegação de uma instalação com Kong
-    // privado cai para o login. A BASE continua pública (#1786) — o que leva a
-    // requisição ao endereço de servidor é o `global.fetch` que ele passa.
     const vistas: string[] = [];
     const desvios: ((entrada: string) => Promise<Response>)[] = [];
     vi.doMock("@/lib/env", () => mockDoEnv({ SUPABASE_SERVER_URL: PRIVADA }));
@@ -203,9 +157,6 @@ describe("urlDoSupabaseNoServidor — PRESENTE aponta o servidor para a URL nova
   });
 
   it("presente: o health check pergunta ao endereço do servidor", async () => {
-    // Com o REST não publicado, a URL pública daria `supabase: down` com o CRM
-    // inteiro funcionando ao lado — o falso alarme que fez o `update.sh` reverter
-    // uma imagem boa (medido no histórico do repo, ver o cabeçalho da rota).
     const alvos: string[] = [];
     vi.doMock("@/lib/env", () =>
       mockDoEnv({
@@ -228,9 +179,6 @@ describe("urlDoSupabaseNoServidor — PRESENTE aponta o servidor para a URL nova
   });
 
   it("presente: o worker do agente monta o client pela URL de servidor", async () => {
-    // O worker é o MESMO Supabase do app: se ele continuasse na pública, a
-    // instalação com Kong privado perderia a contração do motor (turnos, fila,
-    // handlers) enquanto o app da web pareceria sadio.
     const vistas: string[] = [];
     vi.doMock("@/lib/agent-engine/env", () => ({
       loadEnv: () => ({
@@ -259,10 +207,6 @@ describe("urlDoSupabaseNoServidor — PRESENTE aponta o servidor para a URL nova
   });
 
   it("presente: o contrato do WORKER conhece a variável e ela chega inteira", async () => {
-    // O `loadEnv` devolve `parsed.data`, e o Zod REMOVE o que o schema não
-    // declara (medido no `env.test.ts` da família das chaves de provedor). Sem
-    // a linha no schema, a chave existiria no `.env` e sumiria no boot do worker
-    // — a variável existiria só no app, que é metade do ganho e nenhum aviso.
     const { loadEnv } = await import("@/lib/agent-engine/env");
     const env = loadEnv({
       NODE_ENV: "test",
@@ -306,10 +250,6 @@ describe("urlDoSupabaseNoServidor — a grafia do `.env` não vira host diferent
   });
 
   it("espaço à direita sai — o Zod NÃO recusa esse caso", () => {
-    // Medido em zod 4.6.5: `z.string().url()` ACEITA `"http://kong:8000 "` com
-    // espaço. A barra o SDK normaliza; o espaço não, e o que sobra é uma URL cujo
-    // host é outro — o sintoma é "não achou o banco" numa configuração que
-    // parece certa.
     expect(urlDoSupabaseNoServidor(`${PRIVADA} `, PUBLICA)).toBe(PRIVADA);
   });
 
@@ -324,11 +264,6 @@ describe("urlDoSupabaseNoServidor — a grafia do `.env` não vira host diferent
 
 describe("urlDoSupabaseNoServidor — o que não é endereço degrada, não derruba", () => {
   it("endereço sem esquema é recusado e vale a pública", () => {
-    // A doutrina escrita ao lado de `APP_ACCENT_HEX`/`SIGNUP_MODE` em
-    // `lib/env.ts`: `safeParse` LANÇA no import, que no Next é a primeira
-    // requisição, e o healthcheck do contêiner é probe TCP. Um `.env` com
-    // `SUPABASE_SERVER_URL=kon:8000` derrubaria o produto com o Docker
-    // mostrando `healthy`. Degradar devolve a instalação ao estado de antes.
     expect(urlDoSupabaseNoServidor("kong:8000", PUBLICA)).toBe(PUBLICA);
   });
 
@@ -355,9 +290,6 @@ describe("urlDoSupabaseNoServidor — o que não é endereço degrada, não derr
 
 describe("a URL de servidor não vaza para o browser", () => {
   it("o payload público de <PublicEnvScript/> não cita a variável", () => {
-    // É o ponto inteiro da issue: a variável existe para o endpoint interno NÃO
-    // ser publicado. Se alguém a acrescentar ao `window.__PUBLIC_ENV__`, o
-    // ganho vira o defeito — e o navegador passa a falar com o Kong.
     const fonte = readFileSync("app/public-env-script.tsx", "utf8");
     expect(fonte).not.toContain("SUPABASE_SERVER_URL");
   });
@@ -396,9 +328,6 @@ describe("a variável é lida nos três pontos de servidor, e nowhere menos", ()
   });
 
   it("nenhum outro arquivo do produto passa a ler a variável", () => {
-    // A lista é a que o repo mantém: se um quarto ponto de servidor nascer e
-    // for esquecido, ele continua na URL pública em silêncio. Se um ponto novo
-    // for adicionado DE PROPÓSITO, este teste manda tirá-lo daqui.
     const EXTRA = ["lib/agent-engine/agent/request-deps.ts", "workers/agent-worker/main.ts"];
     const todos = [
       "lib/supabase/server.ts",

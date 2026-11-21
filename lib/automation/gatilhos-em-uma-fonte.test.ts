@@ -1,14 +1,3 @@
-/**
- * Os gatilhos de automação vivem numa fonte só, e as três pontas concordam.
- *
- * Eram três listas escritas à mão: o enum do Zod (a tela), o mapa de entidade
- * (o guard do motor) e o `events` do handler (a assinatura no dispatcher).
- * Esquecer a terceira é o defeito mais caro dos três, porque ele é MUDO: a
- * regra aparece no seletor, o operador a salva, o evento acontece — e nada
- * roda. Sem erro, sem log, sem run. Só um cliente que não recebeu a mensagem.
- *
- * Este teste não repete a lista: ele prova que as pontas derivam da mesma.
- */
 import { describe, expect, it } from "vitest";
 
 import { automationRulesHandler } from "./engine.handler";

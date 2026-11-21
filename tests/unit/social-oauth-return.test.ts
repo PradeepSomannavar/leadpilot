@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-// A marca vem do banco (instalação → `.env` → padrão). Aqui ela é fixa: o teste
-// é da ponte, e sem o mock cada caso esperava ~7s pela leitura que não responde.
-// O nome traz `<` e `&` de propósito — ele entra no HTML e tem de sair escapado.
 vi.mock("@/lib/branding/saida", () => ({
   marcaDaSaida: vi.fn(async () => ({ nome: "Marca <b>& Cia</b>" })),
 }));
@@ -37,9 +34,6 @@ describe("social OAuth return", () => {
     expect(html).not.toContain("<b>");
   });
 
-  // A tela de Redes sociais lê `error` e `connected` para dizer se a autorização
-  // deu certo ou falhou. A ponte passa adiante só o SINAL, escolhido entre destinos
-  // fixos — nenhum valor recebido (nem o `connect_token`) chega ao documento.
   it.each([
     ["?connected=facebook&connect_token=SEGREDO", "/app/connections?aba=sociais&connected=1"],
     ["?error=access_denied", "/app/connections?aba=sociais&error=1"],

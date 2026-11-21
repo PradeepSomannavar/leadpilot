@@ -5,15 +5,6 @@ import {
   chaveDeCobranca, comoServidor, criarOrg, criarPlano, criarUsuarios, erroDe, numero, tornarPlatformAdmin, uuid, valor,
 } from "./cobranca-helpers";
 
-/**
- * TESTE GRÁTIS NA CRIAÇÃO — invariante 7 da spec (§2.6, §7b), migration 0583.
- * A org que nasce pelo cadastro ganha `trial` com os dias do plano do cadastro
- * quando: a chave está ligada, existe plano do cadastro vigente, a org tem autor
- * e o autor não é platform admin ativo. O tenant criado pelo dono recebe o plano
- * explícito (`plano_id`) em fn_create_tenant_with_owner; com a chave desligada,
- * nada muda (settings.plan segue).
- */
-
 const P = "c0b00006-0000-4000-8000";
 const org = (n: number) => uuid(P, n);
 const chave = (n: number) => uuid(P, 500 + n);

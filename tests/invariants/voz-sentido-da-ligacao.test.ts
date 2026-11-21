@@ -1,20 +1,3 @@
-/**
- * O SENTIDO DA LIGAÇÃO QUANDO O EVENTO NÃO O TRAZ — contra Postgres de verdade.
- *
- * `call-status` sai do broker do WaCalls SEM `direction`
- * (`internal/app/events/callregistry.go`: `type, sessionId, id, owner, status,
- * peer, startedAt, peerName, peerPhotoUrl`). A versão anterior de
- * `lib/wacalls/events-bridge.ts` caía em 'inbound' sempre que o campo faltava —
- * isto é, em TODA ligação feita pelo CRM: o painel dizia "Conectando…" em vez
- * de "Chamando…", e a que ninguém atendeu abria "Chamada perdida" na Central
- * pedindo para ligar de volta a quem acabou de ligar. Medido na VPS em
- * 2026-09-15: duas ligações feitas, duas linhas `inbound`, dois avisos falsos.
- *
- * Arquivo próprio (e não casos novos em `voz-ponte-de-eventos.test.ts`) porque
- * `tests/invariants/**` existente é congelado pelo pre-commit — e porque estas
- * fixtures são suas: sessão, contato e negócio com ids que nenhum outro
- * invariante toca.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -219,10 +202,6 @@ describe("o sentido da ligação quando o evento não o traz", () => {
   });
 
   it("defesa: `incoming` corrige para recebida uma linha cuja inferência errou", async () => {
-    // O upstream emite `incoming` uma vez, logo depois do primeiro
-    // `call-status`; esta ORDEM (connected com dono antes do incoming) não é a
-    // do produto. O caso prende a correção em si, que é o que protege quando a
-    // inferência pelo dono falhar por qualquer motivo.
     await despachar({
       type: "call-status",
       sessionId: SESSAO_UPSTREAM,
@@ -243,9 +222,6 @@ describe("o sentido da ligação quando o evento não o traz", () => {
     expect((await sentido(CORRIGIDA))?.direction).toBe("inbound");
   });
   it("o snapshot DECLARA o sentido e corrige a linha que a inferência já tinha gravado", async () => {
-    // Ligação feita fora do CRM (sem dono) nasce 'inbound' pela inferência; a
-    // reconexão traz o `call-list` com `direction` verdadeiro. Sem reescrever no
-    // conflito, a linha seguia recebida e abria "perdida" ao terminar.
     const ID = "sentido-snapshot-corrige";
     await despachar({
       type: "call-status",
@@ -295,9 +271,6 @@ describe("o sentido da ligação quando o evento não o traz", () => {
 
 describe("o contato da ligação pelas duas grafias do nono dígito", () => {
   it("peer SEM o nono acha o contato cadastrado COM o nono", async () => {
-    // O caso medido: o WhatsApp registra `553198966398`, o CRM guarda
-    // `+5531998966398`. Com a ligação discada para o endereço certo, casar só
-    // `'+' || peer` deixaria toda ligação desse contato sem ele.
     const SEM_NONO = TELEFONE.slice(0, 4) + TELEFONE.slice(5); // 55 11 [9]66660000
     const ID = "grafia-sem-nono";
     await despachar({

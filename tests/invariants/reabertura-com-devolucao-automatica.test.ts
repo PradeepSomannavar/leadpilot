@@ -10,17 +10,6 @@ import {
 
 import { GOV_AGENT_A, GOV_ORG, GOV_SESSION, seedGov } from "./gov-helpers";
 
-/**
- * "A conversa fica com quem atendeu" (0396) + "devolver ao agente sozinho"
- * (`handoff_return_after_minutes`) ligados JUNTOS.
- *
- * O prazo de devolução conta do último sinal humano, o maior entre
- * `last_handoff_at`, `assigned_at` e `last_outbound_at`. Se a reabertura
- * guardasse o `assigned_at` do episódio encerrado, os três seriam antigos e o
- * cron `handoff-devolucao` devolveria a conversa à IA no primeiro tick, antes
- * de o atendente ver a mensagem. Aqui a regra de produção (`avaliarDevolucao`)
- * julga o estado EXATO que `fn_service_inbound` grava.
- */
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 3,

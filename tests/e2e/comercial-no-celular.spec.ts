@@ -1,39 +1,3 @@
-/**
- * VENDAS E DINHEIRO NO CELULAR (ADR-0006, fase F4) — medido por geometria.
- *
- * Sete telas do gestor que, a 390px, escondiam ação fora da tela ou davam alvo
- * pequeno demais para o dedo. O conserto é só de classes `max-md:`/`sm:` (o DOM
- * é o mesmo do computador). O que esta spec mede, tela a tela:
- *
- * 1. Conexões: o `<main>` não rola para o lado e "Conectar novo WhatsApp" fica
- *    dentro da tela (a fila de botões quebra linha); o link de responsáveis tem
- *    44px. Sem WAHA no CI: só o que aparece sem canal conectado de verdade.
- * 2. Webhooks: as quatro abas ficam visíveis (antes rolavam escondidas dentro da
- *    própria fila) e a borda de cima de cada uma recebe o toque.
- * 3. Radar: "Assumir" fica na tela, o título do item mantém largura legível, e o
- *    link das listas paralelas tem 44px.
- * 4. Propostas: a tabela vira cartão (cabeçalho some, a caixa não rola para o
- *    lado) e o título, que é o link, tem 44px.
- * 5. Detalhe da proposta enviada: aceitar, recusar e revisar ficam na tela.
- * 6. Meta Ads: o `-m-6` acompanha o `p-4` do `<main>` e a página não alarga.
- * 7. Faturamento: "Pagar" e "×" são dois alvos de 44px que não se cobrem, e no
- *    computador voltam ao tamanho de sempre.
- *
- * Por que cada tabela tem asserção própria: a tabela base envolve tudo num
- * `overflow-auto`, e "o `<main>` não transborda" seria verde antes e depois do
- * cartão. A de propostas mede a própria caixa; a de lançamentos é crua (sem a
- * caixa), então ali o `<main>` mede de verdade.
- *
- * Semeia pelo service role (contato, negócio, proposta enviada, demanda sem
- * próximo passo, conta e lançamento pendente), liga o módulo e a capacidade de
- * Propostas só durante a spec, e devolve tudo como achou no `afterAll`.
- * Roda na PARTE_7 (a parte 5 está no limite de tempo).
- *
- * ⚠️ EMULAÇÃO, DECLARADA: Chromium de computador com `isMobile` + `hasTouch`.
- * Prova a regra da tela, não o Safari do iPhone.
- *
- * Um login (admin, porque Conexões é só admin) num caso só.
- */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
@@ -233,19 +197,6 @@ test.describe("vendas e dinheiro no celular", () => {
     for (const aba of await fila.getByRole("tab").all()) {
       const nome = (await aba.textContent()) ?? "aba";
       await dentroDaTela(aba, nome);
-      // A borda de cima recebe o toque: a fila não recorta a aba de 44px.
-      //
-      // DESVIO DE MÉTODO, DECLARADO: o toque é sondado a 3px da borda de cima,
-      // não no meio da aba (21px). Antes do conserto a fila tinha `h-9` com
-      // `overflow-x-auto` (que recorta também na vertical) e só 28px úteis; a
-      // aba de 44px, centrada, sobrava 8px para cima e 8px para baixo, numa
-      // faixa recortada que o dedo não alcança. O meio da aba acerta antes E
-      // depois do conserto, então não separaria os dois; 3px cai dentro da
-      // faixa recortada de antes.
-      //
-      // Controle negativo: 1px ACIMA da aba o mesmo `elementFromPoint` NÃO pode
-      // devolver a aba. Sem ele, uma sonda que acertasse a aba em qualquer
-      // ponto passaria verde aqui sem provar nada sobre a borda.
       const toque = await aba.evaluate((el) => {
         const r = el.getBoundingClientRect();
         const x = r.left + r.width / 2;
@@ -255,9 +206,6 @@ test.describe("vendas e dinheiro no celular", () => {
       expect(toque.acima, `${nome}: controle — 1px acima da aba ainda acerta a aba`).toBe(false);
       expect(toque.borda, `${nome}: a borda de cima não recebe o toque`).toBe(true);
     }
-    // A lista de fontes chega depois das abas (busca no navegador, esqueleto
-    // antes). Medir no esqueleto é medir outra tela: o vermelho dependia de
-    // quem chegava primeiro (5 de 14 runs da parte 7, com fonte de nome longo).
     await expect(page.getByRole("button", { name: /Nova fonte|Criar primeira fonte/ })).toBeVisible({ timeout: 30_000 });
     await semRolagemNoMain(page, "Webhooks");
     await foto("02-webhooks");
@@ -287,11 +235,6 @@ test.describe("vendas e dinheiro no celular", () => {
       .locator("table")
       .evaluate((tabela) => tabela.parentElement!.scrollWidth - tabela.parentElement!.clientWidth);
     expect(caixa, "a caixa da tabela de propostas rola para o lado").toBeLessThanOrEqual(1);
-    // A altura da PRIMEIRA caixa do link, não a do retângulo inteiro: sem o
-    // conserto o link é `inline` numa coluna estreita, o título longo quebra em
-    // várias linhas e o `getBoundingClientRect` somaria todas (passaria de
-    // 44px sem alvo nenhum de 44px). Inline, a primeira caixa é uma linha de
-    // texto (~20px); com `max-md:flex max-md:min-h-11` ela é a caixa do link.
     const primeiraCaixa = await linkDaProposta.evaluate((el) => el.getClientRects()[0]?.height ?? 0);
     expect(primeiraCaixa, "a caixa do link do título da proposta").toBeGreaterThanOrEqual(PISO_DE_TOQUE);
     expect((await medir(linkDaProposta)).right).toBeLessThanOrEqual(BORDA_DIREITA);

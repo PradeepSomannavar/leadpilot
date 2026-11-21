@@ -1,74 +1,3 @@
-/**
- * A MOLDURA CLARA DO LOGO NO TEMA ESCURO — QUEM A RECEBE, E QUEM NÃO RECEBE.
- *
- * ═══ O QUE ESTA SPEC MEDE, E POR QUE ELA EXISTE ═══
- *
- * O PR #659 (@felipebnt) põe uma moldura clara por trás do logo ENVIADO por
- * quem hospeda quando o tema é escuro (`rounded-md dark:bg-white dark:px-…
- * dark:py-… dark:shadow-sm`). Sem ela, arte escura sobre `--color-surface`
- * escuro (`#1d1c17`) simplesmente some — sem erro, sem aviso, e sem nada na
- * tela dizendo que sumiu.
- *
- * Já existe uma cerca para isso: `tests/unit/logo-nao-some-no-tema-escuro.ts`.
- * Ela lê a FONTE e prova que o `<img>` continua embrulhado pelo chip — e o
- * cabeçalho dela diz, em voz alta, o que ela NÃO faz:
- *
- *   > O que ele NÃO faz é medir contraste num navegador — isso é Playwright com
- *   > `getComputedStyle`, e está anotado como pendência.
- *
- * Esta spec é essa pendência. Ela não relê a fonte: ela abre a tela, escolhe o
- * tema como uma pessoa escolhe, e pergunta ao NAVEGADOR qual cor foi pintada.
- * A diferença não é de rigor formal — uma classe `dark:` escrita no JSX e uma
- * classe `dark:` que o Tailwind de fato compilou para o seletor certo
- * (`@custom-variant dark (&:where([data-theme="dark"], …))`, `app/globals.css`)
- * são coisas diferentes, e só a segunda pinta pixel.
- *
- * ═══ A FRONTEIRA QUE A RECONCILIAÇÃO CRIOU ═══
- *
- * O #659 foi escrito antes de a `main` ganhar o ramo `marcaDoProduto` (#642) —
- * a identidade PRÓPRIA do produto, um `<svg>` inline desenhado para os dois
- * temas. A reconciliação preservou os dois e disse a fronteira:
- *
- *   - logo ENVIADO por quem hospeda  → recebe a moldura (contraste desconhecido)
- *   - arte do PRODUTO (`marcaDoProduto`) → NÃO recebe (já serve os dois temas)
- *
- * O caso (5) é essa fronteira, e é o que mais importa: pôr a moldura na marca do
- * produto seria dar o remédio a quem não tem a doença — e violaria a condição
- * com que o dono aprovou a mudança ("desde que não quebre o visual que já
- * existe e está consolidado há meses").
- *
- * ═══ A CONDIÇÃO DO DONO É MENSURÁVEL, E O CASO (6) A MEDE ═══
- *
- * "Não quebrar o que já existe" tem um sentido geométrico exato para quem NÃO
- * enviou logo: o cabeçalho da barra lateral tem de ocupar o MESMO retângulo que
- * ocupava. O caso (6) mede `getBoundingClientRect` nos dois temas e exige
- * igualdade — e grava os números em `evidence/` para que a comparação com um
- * build ANTERIOR ao #659 seja aritmética, não impressão.
- *
- * ═══ AS TRÊS SUPERFÍCIES ═══
- *
- * O #659 toca três telas, e consertar uma só devolveria o defeito nas outras
- * duas. As três são medidas aqui:
- *
- *   1. a barra lateral do app   (`components/shell/Sidebar.tsx`)   — casos 1,2,5,6
- *   2. a tela de entrada        (`app/(public)/layout.tsx`)        — caso 3
- *   3. a PRÉVIA da tela de marca(`components/branding/CampoDeLogo.tsx`) — caso 4
- *
- * A terceira é a que mais engana: se a prévia mostrar o logo cru onde o app real
- * desenha a moldura, ela deixa de ser prévia — o operador aprova uma coisa na
- * tela de marca e recebe outra no produto.
- *
- * ═══ COMO O TEMA É ESCOLHIDO (e por que de dois jeitos) ═══
- *
- * Dentro de `/app/*` existe um controle de verdade — `ThemeToggle`
- * (`components/theme/theme-toggle.tsx`), dentro do `UserMenu` —, então lá o tema
- * é trocado CLICANDO, que é o caminho da pessoa.
- *
- * Em `/login` não há controle nenhum: a fachada é anterior à sessão. Lá o estado
- * é semeado em `localStorage` ANTES do primeiro byte (`addInitScript`), que é
- * exatamente o que o navegador de quem já escolheu escuro e saiu da conta faz —
- * `THEME_INIT_SCRIPT` (`app/layout.tsx:122`) lê `deskcomm-theme` no `<head>`.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -105,13 +34,6 @@ function loadCreds(): E2ECreds {
 }
 
 const creds = loadCreds();
-
-// ── Um PNG de verdade, montado byte a byte ──────────────────────────────────
-//
-// Mesma construção de `marca-logo.spec.ts`, e pelo mesmo motivo: um base64
-// colado no meio da spec é um blob que ninguém consegue auditar. A COR importa
-// aqui — azul-marinho é a arte do relato original (o logo que sumia), e é
-// justamente o pior caso contra `#1d1c17`.
 
 function crc32(buf: Buffer): number {
   let c = ~0;
@@ -185,17 +107,6 @@ interface Moldura {
 
 const px = (s: string): number => Number.parseFloat(s) || 0;
 
-/**
- * Mede o elemento que EMBRULHA o logo — o pai direto, seja ele qual for.
- *
- * O seletor é deliberadamente cego à classe da moldura. Perguntar por
- * `.dark\:bg-white` acharia o elemento pela classe que se quer provar, e passaria
- * verde num DOM onde a moldura existe mas não embrulha nada (a sabotagem do
- * "chip irmão auto-fechado" que derrubou a primeira versão da cerca unitária).
- * Partindo do `<img>` e subindo um nível, o que se mede é o que de fato está
- * atrás do logo — se a moldura for movida para um irmão, o pai medido passa a
- * ser outro e o fundo volta a ser transparente.
- */
 async function medirMoldura(logo: Locator): Promise<Moldura> {
   await expect(logo).toBeVisible({ timeout: 15_000 });
   const bruto = await logo.evaluate((el) => {
@@ -224,13 +135,6 @@ function canais(cor: string): { r: number; g: number; b: number; a: number } | n
   return { r: +m[1]!, g: +m[2]!, b: +m[3]!, a: m[4] === undefined ? 1 : +m[4]! };
 }
 
-/**
- * "Fundo claro" medido, não adjetivado: opaco E com os três canais altos.
- *
- * O limiar é 200/255 porque a moldura do produto é `bg-white` puro (255) e o
- * `--color-surface` escuro é `#1d1c17` (29,28,23) — não há nada entre os dois
- * que este número precise arbitrar.
- */
 function fundoEClaro(cor: string): boolean {
   const c = canais(cor);
   if (!c || c.a < 0.9) return false;
@@ -247,13 +151,6 @@ async function temaDaPagina(page: Page): Promise<string | null> {
   return page.evaluate(() => document.documentElement.getAttribute("data-theme"));
 }
 
-/**
- * Troca o tema CLICANDO no controle que a pessoa clica.
- *
- * `ThemeToggle` cicla claro → escuro → sistema → claro. O laço clica até o
- * `data-theme` do `<html>` ser o pedido, com teto: um controle que parou de
- * funcionar tem de reprovar aqui, não consumir o timeout do caso.
- */
 async function escolherTemaPelaTela(page: Page, alvo: "dark" | "light"): Promise<void> {
   const botao = page.getByRole("button", { name: /^Tema:/ });
   await expect(botao, "o controle de tema não está na tela").toBeVisible({ timeout: 15_000 });
@@ -312,9 +209,6 @@ async function subir(
   arquivo: { nome: string; mime: string; bytes: Buffer },
   tema: "claro" | "escuro" = "claro",
 ): Promise<void> {
-  // A HIDRATAÇÃO, e não a visibilidade: o input existe no HTML do SSR antes de o
-  // React atar o `onChange`, e arquivo posto nessa janela não dispara requisição
-  // nenhuma. Ver o comentário homônimo em `marca-logo.spec.ts`.
   await expect(
     page.locator(`[data-campo-de-logo='${escopo}'][data-hidratado]`),
     `o campo de logo da camada "${escopo}" não hidratou`,
@@ -376,9 +270,6 @@ async function medirCaixa(alvo: Locator): Promise<Caixa> {
 test.describe.configure({ mode: "serial" });
 
 test.describe("a moldura do logo no tema escuro", () => {
-  // Cada caso faz o próprio login: `mode: "serial"` encadeia ORDEM e estado do
-  // BANCO, não a sessão do navegador (as fixtures `page`/`context` são de escopo
-  // de teste). Ver o comentário longo em `marca-logo.spec.ts`.
   test.setTimeout(120_000);
 
   const secret = (): string => {
@@ -419,9 +310,6 @@ test.describe("a moldura do logo no tema escuro", () => {
     ).toBe(true);
     expect(m.sombra, "a moldura não tem sombra").not.toBe("none");
 
-    // CONTENÇÃO, não proximidade: a moldura tem de ser MAIOR que o logo nos dois
-    // eixos e contê-lo. Uma moldura irmã (a sabotagem que derrubou a primeira
-    // versão da cerca unitária) teria fundo claro e não conteria nada.
     expect(m.caixaDoPai.largura).toBeGreaterThan(m.caixaDoLogo.largura);
     expect(m.caixaDoPai.altura).toBeGreaterThan(m.caixaDoLogo.altura);
     expect(m.caixaDoPai.x).toBeLessThanOrEqual(m.caixaDoLogo.x);
@@ -449,9 +337,6 @@ test.describe("a moldura do logo no tema escuro", () => {
   });
 
   test("(3) a TELA DE ENTRADA repete as duas medidas, sem sessão nenhuma", async ({ browser }) => {
-    // Contexto novo e deslogado: é o estado de quem só recebeu o endereço. O tema
-    // é semeado antes do primeiro byte porque a fachada não tem controle — é o
-    // que o navegador de quem escolheu escuro e saiu da conta já faz sozinho.
     for (const tema of ["dark", "light"] as const) {
       const contexto = await browser.newContext();
       contexto.on("page", esperarARevelacaoNasCargas);
@@ -494,9 +379,6 @@ test.describe("a moldura do logo no tema escuro", () => {
     await loginComTotp(page, creds.users.dono!.email, secret());
     await page.goto("/admin/marca");
 
-    // As duas caixas convivem no MESMO tema real (o fundo é simulado por
-    // `style`), então a condição lá é o rótulo da caixa — e é justamente por isso
-    // que a prévia pode divergir do app sem nada gritar.
     const escura = await medirMoldura(page.locator("[data-previa-do-logo='escuro'] img"));
     const clara = await medirMoldura(page.locator("[data-previa-do-logo='claro'] img"));
     anotar("4-previa-escura.json", escura);
@@ -537,9 +419,6 @@ test.describe("a moldura do logo no tema escuro", () => {
       "a barra não caiu no ramo `marcaDoProduto` — sem ele não há fronteira para medir",
     ).toBeVisible({ timeout: 15_000 });
 
-    // A negação é sobre TODA a cadeia entre a marca e o `<aside>`, e não só sobre
-    // o pai: uma moldura acrescentada em qualquer avô pintaria igual na tela, e
-    // uma asserção sobre um nível só passaria verde ao lado do defeito.
     const cadeia = await marca.evaluate((el) => {
       const saida: { tag: string; classe: string; fundo: string; padding: string }[] = [];
       let no = el as HTMLElement | null;
@@ -582,9 +461,6 @@ test.describe("a moldura do logo no tema escuro", () => {
 
     anotar("6-cabecalho-sem-logo.json", { claro, escuro });
 
-    // A igualdade é o sentido geométrico exato de "não quebra o que já existe"
-    // para quem NUNCA enviou logo: a moldura é do outro ramo, e nenhum pixel do
-    // cabeçalho dessa instalação pode se mover ao trocar de tema.
     expect(
       escuro,
       `o cabeçalho da barra MUDOU de retângulo entre os temas numa instalação SEM logo ` +
@@ -655,9 +531,6 @@ test.describe("a moldura do logo no tema escuro", () => {
       "src",
       urlClara!,
     );
-    // Poll, não leitura única: a moldura chega ~80ms DEPOIS do src (re-render do
-    // refresh do remover()), e a leitura única caía nessa janela — o MESMO commit
-    // de prévia passou e falhou no CI (#1218). Moldura que nunca chega ainda reprova.
     await expect
       .poll(
         async () => {
@@ -676,12 +549,6 @@ test.describe("a moldura do logo no tema escuro", () => {
     );
   });
 
-  /**
-   * A restauração. Num `afterAll` porque ele roda mesmo quando um caso estoura —
-   * medido: com A→B(estouro)→C, a ordem observada é ["A","B","afterAll"], ou
-   * seja o hook rodou e o caso seguinte não. Deixar a limpeza num caso final a
-   * transformaria em refém do caso anterior.
-   */
   test.afterAll(async ({ browser }) => {
     const contexto = await browser.newContext();
     contexto.on("page", esperarARevelacaoNasCargas);

@@ -3,23 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 import { assinar, chaveDeCobranca, criarOrg, criarPlano, erroDe, uuid, valor } from "./cobranca-helpers";
 
-/**
- * A ISENÇÃO DE VAGA DA LINHA MORTA SEM NÚMERO VALE SÓ PARA O WAHA (#3416).
- *
- * A 0809 tira da conta a linha `FAILED`/`STOPPED` sem `phone_number` — a sessão
- * de um QR que ninguém leu. Essa leitura só é verdadeira no WAHA, em que o
- * número é o que identifica a vaga e é gravado no pareamento. Nos outros
- * provedores (`zernio`, `zernio_social`, `meta_cloud`, `datafy`) a conexão não
- * se identifica por `phone_number`, e uma linha deles sem número segue sendo
- * uma conexão da empresa: ocupa a vaga, morta ou não.
- *
- * A régua é a MESMA nos três lugares, e este arquivo cobra os dois do banco:
- *   · o gatilho `fn_trava_canais_do_plano` (a isenção do `new` e o `count`);
- *   · `fn_vaga_ao_reviver_canal` (9036), que só confere a vaga de quem hoje
- *     não ocupa;
- *   · e o gêmeo do app, `lerUsoDaOrganizacao` — vigiado em `lib/cobranca/uso.test.ts`.
- */
-
 const P = "c0b0000a-0000-4000-8000";
 const org = (n: number) => uuid(P, n);
 const canal = (n: number) => uuid(P, 100 + n);

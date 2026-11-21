@@ -1,26 +1,4 @@
 // @vitest-environment node
-/**
- * AS DUAS ROTAS DA FILA DO CARD (#3316) — e as duas provas que fecharam o #3415.
- *
- * ─── O que este arquivo MEDE ───────────────────────────────────────────────
- *
- * O #3415 tinha rota verde e três defeitos que o teste de rota não pegava:
- *
- *  1. **Auditoria com conteúdo pessoal.** `lead.field_confirmed` gravava
- *     `valor_gravado` e `lead.field_rejected` gravava `valor_recusado` — o dado
- *     do passageiro lido do voucher copiado para o audit, que é append-only e
- *     não tem `lead_id` nem caminho de limpeza. As provas aqui são
- *     DISCRIMINANTES: o valor pessoal é uma string única, e o teste reprova se
- *     ela aparecer em QUALQUER lugar do metadata (inclusive aninhada).
- *  2. **`expires_at` que ninguém cobrava.** A leitura da fila devolvia proposta
- *     vencida e a decisão a aceitava. Aqui o banco falso APLICA o `.gt()` e o
- *     `.lt()` de verdade — tirar o filtro faz o teste falhar, em vez de passar
- *     por construção —, e a decisão de uma vencida é cobrada como 409 SEM
- *     chamar a porta que grava.
- *
- * O falso de Supabase aplica `eq`/`gt`/`lt` e guarda o que foi atualizado: é o
- * mínimo para que "filtrou de verdade" seja uma asserção e não uma suposição.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -359,9 +337,6 @@ describe("a auditoria da decisão NÃO copia o conteúdo pessoal (#3316)", () =>
     const evento = h.auditados.find((a) => a.action === "lead.field_confirmed");
     expect(evento).toBeDefined();
 
-    // A prova DISCRIMINANTE: se `valor_gravado` (ou qualquer cópia do valor)
-    // voltar ao metadata, esta linha reprova. O `#3415` gravava exatamente
-    // `valor_gravado: conferido.valor`.
     const serializado = JSON.stringify(evento?.metadata ?? {});
     expect(serializado).not.toContain(VALOR_PESSOAL);
     expect(serializado).not.toContain("valor_gravado");

@@ -2,19 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { runSilenceSweep, type SilenceSweepDb } from "./silence-sweep";
 
-/**
- * #3852 — o gatilho de SILÊNCIO com dois números.
- *
- * Relato: com dois WhatsApp, cada um com seu agente, o fluxo de silêncio do
- * agente A pegava lead que conversou no número do agente B e escrevia com a
- * persona errada — a varredura escolhia o agente só pelo ponteiro.
- *
- * O caso montado aqui é o mais cruel: DOIS fluxos de silêncio (um por número),
- * dois silenciosos (um por número). Antes do conserto cada fluxo alcançava os
- * dois contatos (4 inscrições, 2 com persona errada); agora cada fluxo alcança
- * só o silencioso do seu número (2 inscrições) e o outro é CONTADO.
- */
-
 const ORG = "org-1";
 const NUMERO_A = "numero-a";
 const NUMERO_B = "numero-b";
@@ -116,10 +103,6 @@ describe("#3852 — varredura de silêncio escolhe o agente pelo canal da conver
 
     const summary = await runSilenceSweep({ db, gateDb: gateSoNoA, clock: CLOCK });
 
-    // `fluxo-a` inscreve `contato-a` (número A); `fluxo-b` também alcança
-    // `contato-a` — o agente arma esse fluxo. Nenhum dos dois alcança
-    // `contato-b`, que é do número B: sem agente publicado lá, o contato é
-    // pulado em vez de receber a persona do outro número.
     const alvos = insert.mock.calls.map(([entrada]) => (entrada as { contact_id: string }).contact_id);
     expect(alvos).toEqual(["contato-a", "contato-a"]);
     expect(summary.skipped_sem_agente_no_canal).toBe(2);

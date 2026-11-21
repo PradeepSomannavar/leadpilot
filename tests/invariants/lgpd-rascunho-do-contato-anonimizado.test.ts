@@ -2,21 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * ANONIMIZAR UM CONTATO APAGA OS RASCUNHOS SUGERIDOS DAS CONVERSAS DELE.
- *
- * `conversation_drafts` (migration 0419, #1611) guarda o texto que uma
- * integração escreveu PARA a pessoa ("Oi Maria, seu boleto venceu"). A tabela
- * não tem FK para `contacts` — aponta para a conversa —, então fica fora de
- * `lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts`, que deriva o escopo dessa
- * FK. Sem o trigger `trg_apagar_rascunhos_ao_anonimizar`, a anonimização
- * devolveria sucesso e o texto seguiria legível. Este arquivo é o único gate que
- * vê essa tabela pelo lado da LGPD.
- *
- * As duas metades importam: um trigger que apagasse por organização (e não por
- * contato) deixaria a primeira verde e apagaria o trabalho de outro cliente.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;

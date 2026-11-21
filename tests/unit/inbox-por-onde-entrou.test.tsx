@@ -3,18 +3,6 @@ import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-/**
- * POR ONDE a conversa entrou, na lista do inbox.
- *
- * O número mostrado é o DA EMPRESA, não o do cliente. Com um canal só a
- * distinção não existe; com dois — que é o caso desde que o canal intermediado
- * entrou — saber por qual linha a pessoa escreveu decide o tom da resposta e
- * qual número ela vai ver respondendo.
- *
- * Metade dos casos prova quando o rótulo NÃO aparece. Um badge repetido em toda
- * linha da lista é ruído, e ruído na mesma área dos avisos que importam
- * (bloqueado, tags) ensina o olho a ignorar aquela faixa inteira.
- */
 import { ConversationListItem } from "@/components/inbox/ConversationListItem";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
@@ -46,11 +34,6 @@ const pintar = (conv: ConversationWithContact, mostrarCanal: boolean) =>
   );
 
 describe("mostra POR ONDE a conversa entrou — o canal da empresa, nunca o cliente", () => {
-  // #2383: o rótulo passou a ser o MESMO da tela de canais (`nomeDoCanal`),
-  // com o nome amigável na frente. Antes era `phone_number ?? display_name` e
-  // um canal que a dona chamou de "MP wp" saía aqui como o número cru — o
-  // número que ela não reconhece, no lugar do nome que ela escolheu. Medido:
-  // o MESMO canal renderiza "+19392301037" na lista e "MP wp" em /connections.
   it("pinta o NOME do canal — o número cru só entra quando não há nome", () => {
     pintar(comCanal({ phone_number: "+19392301037", display_name: "MP wp" }), true);
     expect(screen.getByText("MP wp")).toBeInTheDocument();
@@ -70,10 +53,6 @@ describe("mostra POR ONDE a conversa entrou — o canal da empresa, nunca o clie
   });
 
   it("dois números do MESMO provider continuam distinguíveis — nome/número", () => {
-    // #2383 (critério 4): "Peças" e a linha sem apelido são as MESMAS
-    // wa_conversations/waha no mesmo provider; o que as separa na lista é o
-    // nome amigável, e o número entra onde não há nome. Duas linhas iguais na
-    // lista seriam o atendente respondendo no canal errado.
     const mesmoProvider = (canal: { phone_number: string | null; display_name: string | null }) =>
       ({ ...comCanal(canal), channel: "whatsapp", provider: "waha" }) as ConversationWithContact;
 
@@ -143,9 +122,6 @@ describe("o elo que some sem barulho", () => {
   });
 
   it("o SELECT do listado traz a sessão — sem isso o badge nunca tem o que mostrar", () => {
-    // O componente pode estar perfeito e o rótulo não aparecer nunca, porque o
-    // dado não chega. É a mesma classe do filtro por `tag`, que o hook serializa
-    // e a rota nunca lê: três arquivos, e o defeito mora no que ninguém testou.
     const fonte = readFileSync("app/api/v1/conversations/_handler.ts", "utf8");
     expect(fonte, "falta o embed da sessão no SELECT_COLS").toMatch(
       /channel_sessions:channel_session_id\s*\([^)]*phone_number/,

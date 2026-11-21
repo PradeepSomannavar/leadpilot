@@ -7,24 +7,6 @@ import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 import type * as Fronteira from "@/lib/atendimento/fronteira-server";
 
-/**
- * FOLLOW-UP BARRADO PELA TRAVA DE VALORES NÃO FALA COM O CLIENTE (Spec 34).
- *
- * Medido numa VPS: um follow-up (nenhuma mensagem do cliente na conversa) escreveu
- * um texto com preço, a trava comercial o barrou, e o turno tratou o veto como se o
- * cliente tivesse perguntado de valores — mandou "Esse caso é melhor resolvido por
- * uma pessoa" a quem nunca escreveu e abriu um item crítico na Central.
- *
- * A régua é "tem mensagem do cliente esperando resposta?":
- *   • não → o texto só não sai (sem aviso, sem passar a conversa) e o veto fica na
- *     timeline com o texto e o trecho;
- *   • sim → o aviso e a passagem seguem como sempre (o cliente perguntou).
- *
- * Harness de `follow-up-usa-o-proprio-ponto.test.ts` (modelo fake roteirizado, canal
- * que captura). O CONTROLE — camada desligada — vem junto: é o que impede o verde por
- * ausência (o texto com preço SAI).
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -85,11 +67,6 @@ interface Chamada {
   input: Record<string, unknown>;
 }
 
-/**
- * Modelo fake roteirizado: devolve uma chamada de ferramenta por passo, na ordem, e
- * fecha com o checkpoint. Os resultados que o SDK devolveu ao modelo ficam em
- * `resultados` — sem isso, "o agente recebeu o erro" seria suposição.
- */
 function modeloRoteirizado(roteiro: Chamada[], antesDaPrimeira?: () => Promise<void>) {
   let proximo = 0;
   const vistos = new Set<string>();

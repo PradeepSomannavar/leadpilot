@@ -1,21 +1,3 @@
-/**
- * #2335, metade 2 — A ESCRITA NÃO VAI PARA A ORGANIZAÇÃO ERRADA.
- *
- * O cenário real é UM cookie e DUAS abas: alguém troca de organização no
- * seletor (só aquela aba recarrega), e a outra segue com as props antigas.
- * Aqui as duas metades do servidor, no mesmo contexto:
- *
- *   - o `apiClient` DECLARA a organização da aba em toda mutação, no header
- *     `X-Org-Da-Aba` (a leitura/GET não declara nada);
- *   - o `requireRole` — o gate que toda rota /api/v1 atravessa — COMPARA esse
- *     header com o cookie e recusa com o código próprio `org_divergente`
- *     (409), cujos `details` trazem o nome da organização da sessão;
- *   - a tela traduz o código no MESMO aviso da metade 1 (leitura).
- *
- * Tudo isto é NOVO: na main o header não existe e a divergência passa em
- * branco — a escrita cai na organização do cookie, que é a que ninguém na
- * tela pediu.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { headers } from "next/headers";

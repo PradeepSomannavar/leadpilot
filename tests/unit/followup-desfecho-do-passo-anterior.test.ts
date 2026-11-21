@@ -10,16 +10,6 @@ import {
 import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "../../lib/followup/engine";
 import type { FlowEdge, FlowGraph, FlowNode } from "../../lib/followup/graph-schema";
 
-/**
- * Issue #527 — a condição por "Desfecho do passo anterior".
- *
- * Dois defeitos, um de dado e um de avaliação:
- *  1. o motor montava `LeadFacts.last_outcome` como `null` FIXO — o desfecho
- *     escolhido no passo anterior nunca chegava à condição (decorativa);
- *  2. `neq` sobre `null` respondia `true`, então "não foi X" mandava TODO lead
- *     pelo ramo da negativa — inclusive o que nunca foi classificado.
- */
-
 const NOW = new Date("2026-09-17T12:00:00.000Z");
 const clock = () => NOW;
 
@@ -126,9 +116,6 @@ describe("ultimoDesfechoDe — o desfecho do passo anterior é lido dos eventos"
   });
 
   it("sair por 'sem resposta' com a carência vencida TAMBÉM é desfecho — o motor grava a classe no avanço", () => {
-    // Desde que o turno de classificar parou de concluir `no_reply` sozinho, é o
-    // tick que tira o lead do classificar quando ninguém respondeu. Sem ler o
-    // avanço, o desfecho ficava `null` — ou o de uma volta anterior do fluxo.
     const eventos = [
       evento("ai_classified", { class: "frio" }),
       evento("classify_enqueued", { purpose: "classify" }),

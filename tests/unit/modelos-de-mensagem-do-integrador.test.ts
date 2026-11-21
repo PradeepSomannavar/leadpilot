@@ -1,23 +1,3 @@
-/**
- * OS MODELOS DE MENSAGEM VISTOS DE FORA — o que a integração vê e o que ela
- * consegue preencher (issue #1615).
- *
- * Três garantias, e nenhuma delas é sobre "a lista funciona":
- *
- * 1. **O pessoal de cada atendente não sai para o token.** A tool usa o client
- *    service-role, que bypassa a policy `message_templates_select`; sem repetir
- *    o predicado dela, qualquer token de integração lia os rascunhos pessoais de
- *    todo mundo. O `eq("organization_id", …)` não bastava: ele separa empresas,
- *    e o vazamento era DENTRO da mesma empresa.
- *
- * 2. **Quem monta o texto fica sabendo o que o modelo pede.** `variaveis` é o
- *    que evita a tentativa no chute (`valores` recusado, tentar de novo).
- *
- * 3. **As variáveis do integrador entram validadas, e o que não serve é
- *    RECUSADO com o nome.** O render troca marcação sem valor por string vazia:
- *    um `valores` ignorado devolveria "Olá , tudo bem?" com `lacunas` vazio e a
- *    chamada marcada como bem-sucedida.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -127,15 +107,8 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-// ---------------------------------------------------------------------------
-// 1. quem vê o quê
-// ---------------------------------------------------------------------------
-
 describe("listar modelos de mensagem — a régua da policy, sob service-role", () => {
   it("⭐ token de integração NÃO vê o modelo pessoal de ninguém, nem com incluir_pessoais", async () => {
-    // O token não é uma pessoa: `owner_user_id` de um token é o id do TOKEN, e
-    // ele nunca casa com o dono de um rascunho. O que a lista devolve é o que a
-    // empresa compartilhou — e nada do que cada atendente escreveu para si.
     const db = comModelos();
 
     const semPessoais = await listarModelosDeMensagem(deps(db));
@@ -262,10 +235,6 @@ describe("preencher pelo id — a mesma régua de dono da lista", () => {
     }
   });
 });
-
-// ---------------------------------------------------------------------------
-// 2. e 3. preencher: o que veio do contato, o que veio de fora, o que foi recusado
-// ---------------------------------------------------------------------------
 
 describe("preencher modelo com as variáveis do integrador", () => {
   function comModelo(corpo: string, contato?: Record<string, unknown>) {
@@ -399,10 +368,6 @@ describe("preencher modelo com as variáveis do integrador", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// a ferramenta da integração — a costura, não a regra
-// ---------------------------------------------------------------------------
-
 describe("a ferramenta da integração", () => {
   it("⭐ crm_list_message_templates com token e incluir_pessoais devolve só o compartilhado", async () => {
     const db = comModelos();
@@ -438,9 +403,6 @@ describe("a ferramenta da integração", () => {
   });
 
   it("o audit recebe os NOMES das variáveis, nunca os valores", async () => {
-    // `api_audit_log.metadata` guarda os argumentos da chamada: o valor de uma
-    // variável é conteúdo do cliente (link com token, número, protocolo), e log
-    // é lugar de metadado.
     const redigido = crmRenderMessageTemplate.redigirParaAuditoria?.({
       template_id: FONTE,
       valores: { link_formulario: "https://pagar.exemplo/abc", protocolo: "8817" },

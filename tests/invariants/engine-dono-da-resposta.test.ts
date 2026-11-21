@@ -2,36 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * UM DONO POR RESPOSTA — o engine ou o worker embutido, nunca os dois (#129).
- *
- * ## O defeito
- *
- * `lib/waha/ingest.ts` emite, para CADA mensagem inbound, os dois eventos,
- * incondicionalmente: `ai_agent.dispatch_requested` (drenado pelo agent-engine,
- * que responde de verdade) e `message.received` (drenado por
- * `workers/ai-response-worker.ts`). Não havia trava nenhuma entre eles.
- *
- * Numa instalação padrão os dois agiam na mesma mensagem. `ai_agents.is_active`
- * tem DEFAULT `true` e o onboarding o liga explicitamente, então o worker
- * embutido achava agente e seguia: chamava o LLM (custo cobrado duas vezes) e
- * inseria uma outbound `sending` que nunca saía, porque
- * `message.send_requested` nunca teve consumidor. O cliente recebia uma
- * resposta e o dono via duas linhas, uma delas "enviando" para sempre.
- *
- * ## O que se guarda aqui, e por que no banco
- *
- * O PREDICADO, não a mensagem: os dois runtimes têm de decidir por critérios
- * complementares — nunca ambos verdadeiros, nunca ambos falsos para a mesma
- * organização. O do engine é `published_version_id não nulo + não arquivado`
- * (`lib/agent-engine/agent/agent-config.ts`); o do worker embutido passou a ser
- * a negação disso.
- *
- * Isto vive num invariante de BANCO porque a pergunta é sobre linhas: um
- * unitário com dublê provaria que o código consulta, não que a consulta
- * particiona. Aqui as três situações reais são montadas como linhas e medidas.
- */
-
 const ORG_PUB = "eeee0000-0000-4000-8000-000000000001";
 const ORG_SEM = "eeee0000-0000-4000-8000-000000000002";
 const ORG_ARQ = "eeee0000-0000-4000-8000-000000000003";
@@ -107,9 +77,6 @@ function semear(): void {
 describe("#129 — um dono por resposta", () => {
   it("o cenário foi semeado (guarda de vacuidade)", () => {
     semear();
-    // Sem isto, um seed que falhasse em silêncio faria os três casos abaixo
-    // medirem organizações vazias — e "nenhum dos dois age" passaria como se
-    // fosse partição correta.
     expect(sql(`select count(*) from public.ai_agents where organization_id in ('${ORG_PUB}','${ORG_SEM}','${ORG_ARQ}');`)).toBe("3");
   });
 
@@ -137,9 +104,6 @@ describe("#129 — um dono por resposta", () => {
   });
 
   it("os dois predicados PARTICIONAM: nunca ambos, nunca nenhum", () => {
-    // A propriedade que de fato importa, afirmada sobre as três situações de
-    // uma vez: `engineTemDono` e `!embutidoCede` têm de coincidir sempre. Se um
-    // dia alguém mexer num dos dois lados sem o outro, é aqui que aparece.
     semear();
     for (const org of [ORG_PUB, ORG_SEM, ORG_ARQ]) {
       expect(engineTemDono(org), `org ${org}: os dois lados discordaram`).toBe(embutidoCede(org));

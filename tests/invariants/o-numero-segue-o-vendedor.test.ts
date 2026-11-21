@@ -1,42 +1,3 @@
-/**
- * #3642 — o NÚMERO segue o vendedor: a troca de dono leva a conversa para o
- * número do vendedor novo.
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- *
- * Numa empresa com um número por vendedor, `fn_conversation_assign` (a porta
- * única de escrita da atribuição: Transferir um e em lote, Assumir, MCP,
- * automação) trocava só `assigned_to_user_id`. A conversa continuava com o
- * `channel_session_id` do vendedor ANTERIOR, e o envio sai pela sessão da
- * conversa — o vendedor novo respondia pelo WhatsApp do colega.
- *
- * ─── O que este arquivo prova ───────────────────────────────────────────────
- *
- * 1. Transferir de A para B (cada um com o seu número) grava a sessão de B na
- *    conversa, e zera `provider_conversation_id` (a thread do number antigo não
- *    viaja).
- * 2. Número COMPARTILHADO (os dois na lista de responsáveis do mesmo número):
- *    nada muda — é o caso legítimo.
- * 3. Dono novo SEM número conectado: nada muda (a transferência não falha; quem
- *    recusa, com erro claro, é o ENVIO humano — `lib/channels/numero-do-atendente.ts`).
- * 4. O número atual não é de ninguém (sem policy — o número geral da empresa):
- *    nada muda, mesmo que o dono novo tenha número próprio.
- * 4b. Número próprio do dono novo de OUTRO canal (`provider`): nada muda.
- * 5. O contato já tem conversa no número do vendedor novo: o dono muda e o
- *    número não (re-apontar estouraria `uniq_conversations_1to1_per_contact_session`
- *    e a transferência inteira falharia).
- * 6. A troca de CARTEIRA (`fn_definir_carteira_do_cliente`) leva as conversas
- *    abertas do dono anterior ao novo dono, pela mesma porta — e o número junto.
- * 7. A carteira NÃO rouba conversa que já é de outra pessoa.
- * 8. A carteira NÃO tira da IA a conversa que ela está atendendo (doc 237, 3-B)
- *    — a `open` sem dono, que é o caso comum, e a rara `ai_handling`. A parada
- *    (IA silenciada) vai para o dono novo: o filtro é o comando, não o status.
- * 9. A prévia do diálogo (`fn_numero_da_transferencia`) diz o número que a troca
- *    grava, e só `service_role` a executa.
- *
- * Organização própria (namespace `ffffffff-`) para não encostar nas governanças
- * que rodam no mesmo banco.
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
@@ -285,9 +246,6 @@ describe("#3642 — a conversa segue o número do vendedor novo", () => {
   });
 
   it("o número geral da empresa (sem policy) não vira o número do vendedor — controle", () => {
-    // Contato SEM conversa no número de B: se o número mudasse, nada o impediria.
-    // (Com o contato dos outros casos, a conversa que o caso 1 deixou no número
-    // de B barrava a troca por colisão, e o controle passava pelo motivo errado.)
     const conversa = conversaNova(
       "ffffffff-5555-4000-8000-000000000004", CONTATO_DO_NUMERO_GERAL, SESSAO_SEM_POLICY, VENDEDOR_A);
 
@@ -324,15 +282,6 @@ describe("#3642 — a conversa segue o número do vendedor novo", () => {
     expect(donoDe(jaExiste)).toBe(VENDEDOR_C);
   });
 
-  /**
-   * #3732 — o caso A→B→A que o @hudson-souza-mkt mediu no #3658.
-   *
-   * Medido no baseline da 9054 (psql, org de teste): a conversa antiga C1 volta
-   * para A no número de B e o envio de A dá 409 — "transfira para você", o que
-   * já foi feito —, enquanto a conversa C2, no número de A, fica com outra
-   * pessoa. Depois da 9054, C2 passa para A (é onde ele responde) e C1 continua
-   * presa no número de B: ela está no nome dele e o aviso do envio aponta a C2.
-   */
   it("A→B→A: a conversa que ficou no número de A passa para A (e a antiga, presa, é do A)", () => {
     const antiga = conversaNova(
       "ffffffff-5555-4000-8000-000000000020", CONTATO_DO_RETORNO, SESSAO_A, VENDEDOR_A);
@@ -370,9 +319,6 @@ describe("#3642 — a conversa segue o número do vendedor novo", () => {
   });
 
   it("#3732, doc 237 3-B: a conversa no número novo que a IA está atendendo NÃO é adotada", () => {
-    // Sem dono, aberta e com a IA ativa: `comando_da_conversa` diz 'automatico'.
-    // A adoção a atribuiria e gravaria `bot_silenced_until = 'infinity'` — a IA
-    // calada sem prazo, o que a 3-B proíbe também na troca de carteira.
     const antiga = conversaNova(
       "ffffffff-5555-4000-8000-000000000024", CONTATO_DA_IA_NO_RETORNO, SESSAO_A, VENDEDOR_A);
     transfere(antiga, VENDEDOR_B);
@@ -438,9 +384,6 @@ describe("#3642 — a conversa segue o número do vendedor novo", () => {
   });
 
   it("doc 237, 3-B, caso comum: a conversa `open` sem dono que a IA atende fica com a IA", () => {
-    // É assim que a IA atende em produção: `ai_handling` quase não é escrito, e
-    // o motor responde conversa `open` sem dono. Filtrar por status deixava esta
-    // conversa ir para B, `claimed`, com a IA calada sem prazo.
     const conversa = conversaNova(
       "ffffffff-5555-4000-8000-000000000012", CONTATO_DA_IA_ABERTA, SESSAO_A, null, "open");
     sql(`update public.contacts

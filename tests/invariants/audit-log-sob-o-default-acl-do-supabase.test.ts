@@ -5,44 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-/**
- * O AUDIT LOG É APPEND-ONLY NO BANCO QUE O CLIENTE TEM, NÃO SÓ NO DO GATE — migration 0258.
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * Todo projeto Supabase nasce com um default ACL de TABELAS em `public`:
- *
- *     postgres | r | {…,anon=arwdDxt/postgres,authenticated=arwdDxt/postgres,service_role=arwdDxt/postgres}
- *
- * Então `api_audit_log` nasce com UPDATE, DELETE e TRUNCATE para os três papéis
- * do PostgREST, e o `GRANT` enumerado que o dump emite só acrescenta. Com a
- * service key — que ignora RLS — uma linha escolhida da auditoria era apagada ou
- * reescrita pela REST.
- *
- * ─── Por que um arquivo próprio ─────────────────────────────────────────────
- *
- * Ele nasceu porque o prelude de `scripts/test-db.sh` reproduzia o default ACL
- * do Supabase só para FUNÇÕES: no gate a tabela nascia só com o que o dump
- * concede, e a sonda de `retencao-poda-e-expurgo.test.ts` ficava verde com ou
- * sem o revoke de UPDATE/DELETE. Desde a issue #887 o prelude reproduz também o
- * de TABELAS, e aquela sonda passou a medir o Supabase. Este arquivo continua
- * porque mede o que ela não mede: o privilégio EFETIVO, inclusive o herdado de
- * outro papel; o erro de permissão nos três comandos, e não só a ausência de
- * grant; que INSERT e SELECT seguem de pé; o expurgo e as FKs. E tem controle
- * próprio: sem o bloco da 0258, a simulação reproduz o defeito e apaga a linha.
- *
- * ─── Como ───────────────────────────────────────────────────────────────────
- *
- * 1. `grant all on table public.api_audit_log to anon, authenticated,
- *    service_role` — o que o default ACL do Supabase dá na criação;
- * 2. o bloco da 0258, LIDO do `supabase/baseline.sql` pelo rótulo — o texto que
- *    o self-host aplica, não uma cópia;
- * 3. só então a sonda.
- *
- * O controle (passo 1 sem o passo 2) prova que a simulação reproduz o defeito:
- * sem ele, um `grant` que não pegasse deixaria todos os casos verdes por nada.
- */
-
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
 const ROTULO_0258 =
@@ -67,10 +29,6 @@ const PAPEIS = ["anon", "authenticated", "service_role"] as const;
 /** Marcador das linhas de resultado: a saída do psql traz também BEGIN, GRANT, REVOKE… */
 const MARCA = "SONDA|";
 
-/**
- * Roda `corpo` numa transação desfeita e devolve as linhas marcadas com `MARCA`,
- * sem a marca, na ordem em que saíram.
- */
 function sondasDesfeitas(corpo: string): string[] {
   return sql(`begin;\n${corpo}\nrollback;`)
     .split("\n")
@@ -86,10 +44,6 @@ const SONDA_GRANTS = `
      and privilege_type in ('DELETE', 'UPDATE', 'TRUNCATE')
      and grantee in ('anon', 'authenticated', 'service_role', 'PUBLIC');`;
 
-/**
- * O privilégio EFETIVO — inclui o herdado de PUBLIC ou de outro papel, que
- * `role_table_grants` filtrado por grantee não enxerga.
- */
 const SONDA_EFETIVA = `
   select '${MARCA}' || coalesce(string_agg(p.papel || ':' || p.priv, ',' order by p.papel, p.priv), '')
     from (select papel, priv
@@ -200,9 +154,6 @@ describe("migration 0258 sob o default ACL de tabelas do Supabase", () => {
   });
 
   it("as FKs `on delete set null` seguem funcionando quando service_role apaga org, usuário e token", () => {
-    // A ação referencial roda como o DONO de api_audit_log, não como quem apagou
-    // a linha referenciada. Se rodasse como quem chamou, apagar uma organização
-    // passaria a falhar com permission denied depois da 0258.
     const [depois] = sondasDesfeitas(`
       ${DEFAULT_ACL_DO_SUPABASE}
       ${blocoDa0258()}

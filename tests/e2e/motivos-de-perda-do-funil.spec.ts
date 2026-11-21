@@ -1,35 +1,3 @@
-/**
- * OS MOTIVOS DE PERDA DO FUNIL, PELA TELA (issue #918).
- *
- * ─── O que só a tela responde ───────────────────────────────────────────────
- *
- * A cobertura de unidade (`tests/unit/kanban-motivos-de-perda-do-funil.test.tsx`)
- * roda em jsdom sobre uma cache escrita à mão: ela prova a REGRA. O que ela não
- * alcança é a cadeia inteira — `crm_pipelines.settings.lost_reasons` no banco →
- * a rota do quadro → a cache do `useBoard` → a janela → o POST → o TRIGGER. O
- * defeito da #918 morava exatamente nessa cadeia: a tela oferecia o padrão do
- * produto e o banco recusava com 22023 depois do clique.
- *
- * Três coisas, por isso, só aqui:
- *  · A lista que a janela desenha vem do funil DESTE card, num banco de verdade.
- *  · O texto livre que o funil não aceita é recusado ANTES do clique — e o aviso
- *    diz ONDE se cadastra um motivo novo, senão "Outro" é beco sem saída.
- *  · Confirmar GRAVA o motivo com o texto do operador e o card fecha como perda:
- *    é a metade que prova que o trigger aceitou o valor que a tela ofereceu.
- *
- * ─── Por que o cadastro é semeado, e não digitado ───────────────────────────
- *
- * A tela de Funis (`/app/settings/tenant/pipelines`) lista TODOS os funis da
- * organização num banco de e2e compartilhado, e ela não faz parte do diff do
- * #918. Escrever `lost_reasons` por lá significaria mirar um cartão entre vários
- * e deixar configuração de organização para trás se a spec quebrasse no meio.
- * A fixture é um funil PRÓPRIO desta spec, semeado e apagado por ela — o mesmo
- * padrão de `lote-no-quadro-do-funil.spec.ts`.
- *
- * Pré-requisitos (banco local do baseline, app buildada):
- *   pnpm e2e:env && pnpm e2e:build
- *   pnpm exec playwright test tests/e2e/motivos-de-perda-do-funil.spec.ts
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -192,9 +160,6 @@ test.describe("Janela de perder — os motivos são os do funil", () => {
     ).toBeVisible();
 
     const confirmar = page.getByRole("button", { name: "Confirm" });
-    // ⚠️ DETALHE VAZIO PASSA, e é de propósito: `other` é canônico, então o
-    // trigger o aceita em qualquer funil. Exigir o detalhe aqui deixava sem saída
-    // o `agent` que tem uma perda fora da lista e não pode cadastrar motivo.
     await expect(confirmar, "'Outro' sem detalhe é o escape que o servidor aceita").toBeEnabled();
 
     await page.getByLabel(/Detalhe \(opcional\)/).fill("Cliente mudou de ideia");

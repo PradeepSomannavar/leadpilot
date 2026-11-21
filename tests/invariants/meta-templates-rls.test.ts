@@ -2,43 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { countAs, sql, writeCountAs } from "./gov-helpers";
 
-/**
- * O que a migration 0088 promete, cobrado no banco que o CLONE recebe.
- *
- * Este arquivo lê o Postgres descartável que nasce do `supabase/baseline.sql`
- * (`TEST_DB_CONTAINER`, via `scripts/test-db.sh`), nunca o banco de dev — e essa
- * escolha É o teste. A migration é o caminho de quem já tem banco; o baseline é o
- * destino de quem clona. Uma tabela que existe só na primeira não chega ao
- * self-hoster e nada reclama: ele descobre quando a tela de templates responde
- * `42P01` no primeiro sync.
- *
- * O que está sob prova, e por que cada coisa importa:
- *
- *  1. **Isolamento nas duas direções.** `meta_templates` guarda o nome comercial dos
- *     templates de um tenant — vazamento aqui é vazamento de estratégia de campanha.
- *     Ler é metade: o `with check` (org B escrevendo COM o `organization_id` da org A)
- *     é o lado que uma policy escrita só com `using` deixa passar, e é o lado que
- *     nenhuma tela exercita.
- *
- *  2. **A chave é `(name, language)`.** `pedido_confirmado` em `pt_BR` e em `pt` são
- *     DOIS templates na Meta, com aprovação e corpo independentes. A prova tem os
- *     DOIS lados: mesmo par colide (senão o sync duplica a linha a cada rodada) e
- *     idioma diferente convive (senão o segundo idioma sobrescreve o primeiro e o
- *     envio passa a escolher por sorte de qual sincronizou por último).
- *
- *  3. **`status` sem CHECK é decisão, não lacuna.** O caso grava um valor que a Meta
- *     ainda não inventou. Ele passar é o ponto: vocabulário aberto com CHECK viraria
- *     `23514` no meio do sync e quebraria o `update.sh` do clone que já gravou o
- *     valor legado. Se alguém "completar" o schema com um CHECK, este caso vermelha
- *     e explica por quê.
- */
-
-// Namespace pela MIGRATION (`0088aaaa`/`0088bbbb`), seguindo a convenção de
-// `0070aaaa`/`0071aaaa`/`0072aaaa`. Os arquivos de invariante rodam em PARALELO
-// contra o MESMO container, então UUID reusado não é colisão teórica: a primeira
-// versão deste arquivo escolheu `dddddddd-…` e virou um terceiro membro da org B
-// de `gov-1b-team-manager-read.test.ts`, que a reprovou (3 onde espera 2). O
-// número da migration é único por construção — nome de cor não é.
 const MT_ORG_A = "0088aaaa-0000-4000-8000-000000000001";
 const MT_ORG_B = "0088bbbb-0000-4000-8000-000000000002";
 const MT_MEMBER_A = "0088aaaa-1111-4000-8000-000000000001";

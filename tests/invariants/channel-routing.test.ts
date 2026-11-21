@@ -105,9 +105,6 @@ describe("roteamento instalado e transacional", () => {
 });
 
 describe("regras por NÚMERO (canal) — issue #2331", () => {
-  // A regra do número viaja na MESMA RPC dos responsáveis, com dois parâmetros
-  // a mais. A chamada de 4 argumentos (helper `policy`, usada neste arquivo
-  // inteiro) continua válida — é a prova de compatibilidade com quem já instalou.
   const policyComRegra = (users: string[], mode: string | null, destino: string | null) =>
     asUser(manager, "select fn_set_channel_routing($1,$2,$3,false,$4,$5) result", [org, channel, users, mode, destino]);
   const regraGravada = async () =>
@@ -138,9 +135,6 @@ describe("regras por NÚMERO (canal) — issue #2331", () => {
 
   it("destino padrão do número recebe mesmo fora dos responsáveis (entrega direta)", async () => {
     await disponibilizar(bruno);
-    // Responsáveis = [ana]; destino padrão = bruno. Sem a exceção no claim, a
-    // entrega ao destino padrão cairia em candidate_not_allowed e a conversa
-    // ficaria na fila para sempre.
     await policyComRegra([ana], "round_robin", bruno);
     expect(await claimSemJornada(conv, bruno)).toBe("assigned");
     const r = await query("select assigned_to_user_id from conversations where organization_id=$1 and id=$2", [org, conv]);
@@ -197,11 +191,6 @@ describe("regras por NÚMERO (canal) — issue #2331", () => {
   });
 
   it("worker real: a conversa COM setor pertence à fila — o destino padrão do número que não é da fila não a recebe", async () => {
-    // (revisão do mantenedor, 31/10) Este caso existe porque o `select` do
-    // worker não trazia `sector_id` e um cast escondia a falta: a fila era lida
-    // como `null`, o destino padrão do número entregava direto e o horário do
-    // setor nunca era consultado. Aqui o destino padrão é o bruno, que NÃO é da
-    // fila: se a fila for ignorada, ele recebe a conversa e o teste reprova.
     await disponibilizar(ana);
     await disponibilizar(bruno);
     await query("insert into platform_config (chave, valor) values ('MODULO_SETORES','ligado') on conflict (chave) do update set valor='ligado'");
@@ -212,9 +201,6 @@ describe("regras por NÚMERO (canal) — issue #2331", () => {
     await query("insert into attendant_sector_members (organization_id, user_id, sector_id) values ($1,$2,$3)", [org, ana, fila]);
     await query("update organizations set settings=jsonb_set(coalesce(settings,'{}'::jsonb),'{routing}','{\"mode\":\"round_robin\"}') where id=$1", [org]);
     await policyComRegra([ana, bruno], "round_robin", bruno);
-    // `metadata` também volta ao zero: os casos anteriores deste arquivo deixam
-    // `devolucao_ao_rodizio` no metadata da MESMA conversa, e o worker exclui
-    // quem está nessa lista — a fila pareceria vazia por herança, não por regra.
     await query("update conversations set sector_id=$1, assigned_to_user_id=null, assignee_kind=null, status='open', metadata='{}'::jsonb where organization_id=$2 and id=$3", [fila, org, conv]);
     await query("delete from event_log where organization_id=$1 and event_type='conversation.routing_requested'", [org]);
     await query("select fn_request_channel_routing($1,$2)", [org, conv]);
@@ -230,9 +216,6 @@ describe("regras por NÚMERO (canal) — issue #2331", () => {
   });
 
   it("worker real: módulo setores DESLIGADO — a fila gravada na conversa não vale e o destino padrão recebe, como na main", async () => {
-    // Quem liga Setores, usa e desliga fica com `sector_id` nas conversas. O
-    // rodízio tem de voltar a ser o de sempre: nem o worker nem o claim podem
-    // seguir barrando quem não é da fila.
     await disponibilizar(ana);
     await disponibilizar(bruno);
     await query("delete from platform_config where chave='MODULO_SETORES'");

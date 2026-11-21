@@ -1,16 +1,3 @@
-/**
- * PONTE WACALLS: chamada de bloqueado não abre aviso nem carimba
- * a timeline (a linha continua gravada).
- *
- * Mesmo padrão de `voz-ponte-de-eventos.test.ts`: a função REAL
- * (`despacharEventoWacalls`) contra o Postgres efêmero, lendo o ESTADO que
- * sobrou — dublê de `pg.Pool` mediria texto de consulta, não desfecho.
- *
- * SABOTAGEM (prova no CI, via `pnpm test:db`): emitir o aviso ou a atividade
- * para bloqueado (remover qualquer um dos dois `&& !bloqueado` em
- * `handleCallEnded`) = caso "bloqueado" vermelho (1 caso cai); o controle
- * "não bloqueado" segue verde.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

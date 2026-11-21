@@ -33,9 +33,6 @@ vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
   temasInstaladosDaPlataforma: mocks.temasInstaladosDaPlataforma,
   idDoTemaDaPlataforma: mocks.idDoTemaDaPlataforma,
 }));
-// Os dois cartões vizinhos são client components com estado próprio e têm teste
-// de casa; aqui o que se mede é a COMPOSIÇÃO da tela — que o cartão do tema
-// entra nela, com os temas que a instalação oferece.
 vi.mock("@/app/admin/(protected)/marca/_form", () => ({
   FormularioDaMarca: () => <form data-testid="formulario-da-marca" />,
 }));
@@ -44,21 +41,6 @@ vi.mock("@/app/admin/(protected)/marca/_css-personalizado", () => ({
 }));
 
 import Page from "@/app/admin/(protected)/marca/page";
-
-/**
- * O CARTÃO "Tema da plataforma" NA TELA `/admin/marca` (#3790).
- *
- * ── O que este arquivo mede, e o que NÃO mede ─────────────────────────────
- *
- * Mede a COMPOSIÇÃO: a tela passa a oferecer o tema da plataforma, com os temas
- * que as extensões instaladas declaram, e escolhe "Nenhum" como estado de
- * partida quando não há escolha gravada. Não mede o comportamento do seletor
- * (Radix só monta os itens quando abre) nem a ação — a ação tem teste próprio,
- * e o CSS do layout tem o dele.
- *
- * O caso vazio também é medido: instalação sem extensão que declare tema vê a
- * frase que diz o que fazer, em vez de um seletor com uma opção só.
- */
 
 const TEMA = {
   palette: "mist",

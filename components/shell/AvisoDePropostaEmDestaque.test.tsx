@@ -1,39 +1,10 @@
-/**
- * O CARTÃO QUE GRITA SÓ QUANDO O AVISO É NOVO.
- *
- * O `proposta_pronta_para_revisao` nasce no worker e o CRM está aberto. A tela
- * tem duas exigências opostas, e é a segunda que costuma ser implementada: o
- * aviso tem que aparecer sem ninguém abrir a Central, e NÃO pode reaparecer a
- * cada F5 por causa dos avisos que já estavam abertos. Daí a primeira carga só
- * registrar ids.
- *
- * O `o-sino-conta-o-que-ninguem-olhou.test.tsx` mede a outra metade do mesmo
- * arquivo de avisos, pelo lado do sino (a contagem de não vistos, e o som que
- * sai por lá). Aqui é o lado da TELA: o que acontece quando o polling traz um
- * item que nasceu depois que a pessoa abriu o CRM. O cartão não tem som nem
- * `Notification` próprios — o caso final prende isso.
- *
- * E é aqui que mora o `portal`: o cartão é `fixed`, e o componente é filho do
- * `<header>` do `TopBar`, que tem `backdrop-blur`. Isso cria bloco containing
- * e o `fixed` passa a se posicionar contra a barra — o balão nascia cortado no
- * topo e o "Dispensar" ficava fora do alcance do olho. O caso novo monta o
- * componente dentro de um header com `backdrop-blur` de propósito, e prova que
- * o cartão NÃO está mais lá dentro.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AgentInboxItem } from "@/hooks/ai/useAgentInbox";
 
-// O que o `useAgentInbox` devolve, trocado entre uma carga e outra. É `hoisted`
-// porque o mock do módulo roda ANTES do corpo deste arquivo: um `let` aqui
-// estaria em TDZ quando o componente o pedisse pela primeira vez.
 const caixa = vi.hoisted(() => ({ data: undefined as unknown }));
 vi.mock("@/hooks/ai/useAgentInbox", () => ({ useAgentInbox: () => ({ data: caixa.data }) }));
-// Mesmo gate do `AlertsBell`: `useAuth` para o papel, `destinosDaInterface`
-// para a interface da organização. A visibilidade do cartão NÃO é o que este
-// arquivo mede — deixar a Central sempre liberada é o que separa "o cartão não
-// apareceu" de "a interface escondeu a Central".
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "user-1", is_platform_admin: false, support: null },
@@ -43,11 +14,6 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 }));
 vi.mock("@/lib/navigation/interface", () => ({ destinosDaInterface: () => [{ href: "/app/ai/inbox" }] }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-// O `Link` de verdade pede o router do App Router por contexto; no jsdom não há
-// nenhum, e o clique morreria antes de chegar ao `onClick`. A âncora simples
-// preserva o que o cartão faz de observável: o `href` e o dispensar.
-// O `useRouter` entra no dublê porque o `<Link>` do cartão agora pede o destino
-// POR INTENÇÃO (`usePrefetchPorIntencao`), e o hook chama `useRouter` (#3170).
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ prefetch: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => "/app/inbox",
@@ -128,11 +94,6 @@ describe("aviso de proposta em destaque", () => {
   });
 
   it("a lista que chega DEPOIS da montagem é a primeira carga: aviso antigo não vira cartão", async () => {
-    // Na tela de verdade o `useAgentInbox` começa sem resposta (`data`
-    // undefined) e a lista chega um instante depois. Registrar os vistos nessa
-    // hora registrava um conjunto VAZIO, e a lista que chegava em seguida
-    // tinha todo aviso aberto por "novo": o cartão voltava a cada carga de
-    // página enquanto o aviso seguisse aberto (medido na prova de tela do #4510).
     caixa.data = undefined;
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
     expect(cartao()).toBeNull();
@@ -167,9 +128,6 @@ describe("aviso de proposta em destaque", () => {
   });
 
   it("aviso NOVO de outro kind não mostra o cartão", () => {
-    // O cartão é do `proposta_pronta_para_revisao`. Um handoff ou um orçamento
-    // estourado é a Central que trata — se o cartão aparece para qualquer item
-    // novo, ele vira sino e para de informar.
     caixa.data = abertos([ANTIGO]);
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
 
@@ -196,11 +154,6 @@ describe("aviso de proposta em destaque", () => {
   });
 
   it("o cartão é PORTAL para o `document.body`: dentro do `header` com backdrop-blur ele nascia cortado", async () => {
-    // O defeito era a ÁRVORE, não a classe: `backdrop-blur` no `<header>` do
-    // `TopBar` cria bloco containing, e o `position: fixed` do cartão passava a
-    // se posicionar em relação à barra — colado no topo, cortado, e com o
-    // "Dispensar" fora do alcance do olho (que é o "não fecha" que o dono viu).
-    // Nenhuma troca de classe resolve; o que resolve é sair do header.
     caixa.data = abertos([ANTIGO]);
     const { rerender } = render(
       <header data-testid="barra-do-topo" className="sticky top-0 backdrop-blur">
@@ -237,9 +190,6 @@ describe("aviso de proposta em destaque", () => {
   });
 
   it("no celular o cartão fica ACIMA da barra de abas, pela reserva do rodapé", async () => {
-    // `bottom-4` sozinho punha o cartão em cima do "Inbox"/"Mais" da barra de
-    // baixo. A reserva vem da mesma variável que a casca desconta
-    // (`lib/ui/rodape-ocupado.tsx`); acima de md não há barra e fica `bottom-4`.
     caixa.data = abertos([ANTIGO]);
     const { rerender } = render(<AvisoDePropostaEmDestaque />);
     caixa.data = abertos([ANTIGO, NOVO]);
@@ -251,9 +201,6 @@ describe("aviso de proposta em destaque", () => {
   });
 
   it("o cartão NÃO toca som próprio nem notifica o sistema — quem faz isso é o sino", async () => {
-    // O som da organização e o push do celular vivem no `AlertsBell`
-    // (`useSonsDaCentral`) e no `pushDoAvisoDaCentral`. Um sinal aqui tocaria
-    // duas vezes para o mesmo aviso, com um som que a organização não escolheu.
     const notified: string[] = [];
     vi.stubGlobal(
       "Notification",

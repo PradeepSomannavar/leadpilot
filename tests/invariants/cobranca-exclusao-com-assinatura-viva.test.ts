@@ -3,18 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 import { comoUsuario, criarOrg, criarPlano, criarUsuarios, erroDe, numero, tornarPlatformAdmin, uuid, valor } from "./cobranca-helpers";
 
-/**
- * A EMPRESA COM ASSINATURA VIVA NO PROVEDOR NÃO SAI DO BANCO — pendência do
- * recorte do #1967 (exclusão de empresa pelo admin da plataforma), migration
- * 0601, seção G.
- *
- * Apagar a organização leva `cobranca_assinaturas` em cascata, e o provedor
- * continuaria cobrando o cliente final sem ninguém do lado de cá para cancelar.
- * A trava é um gatilho na PRÓPRIA exclusão: vale para a função do painel
- * (`fn_excluir_organizacao`, quando existe), para script e para SQL à mão.
- * "Viva" é o que a última releitura gravou: mais de uma assinatura não
- * terminal, ou uma que não cancela no fim do período.
- */
 const P = "c0b3a005-0000-4000-8000";
 const PLANO = uuid(P, 101);
 const ATOR = uuid(P, 99);
@@ -91,10 +79,6 @@ describe("a exclusão recusa empresa com assinatura viva no provedor", () => {
   });
 
   it("⭐ admin de plataforma apagando pela SESSÃO (PostgREST, RLS ligada): a trava enxerga a assinatura e recusa", () => {
-    // `orgs_write_platform_admin` é FOR ALL e `authenticated` tem GRANT ALL em organizations: o DELETE
-    // direto passa pela policy. Com a função INVOKER, o EXISTS leria `cobranca_assinaturas` sob a RLS
-    // (só admin da PRÓPRIA org vê a linha), voltaria falso e a empresa sairia. Se o erro for OUTRO
-    // (permissão, policy), o caso está medindo outra coisa: leia o log antes de mexer na função.
     const e = erroDe(comoUsuario(ATOR, `delete from public.organizations where id = '${PELA_SESSAO}'`));
     expect(e).toContain("organizacao_com_assinatura_viva");
     expect(existe(PELA_SESSAO)).toBe(1);

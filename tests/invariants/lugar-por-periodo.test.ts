@@ -1,27 +1,3 @@
-/**
- * LUGAR COM CAPACIDADE POR PERÍODO (issue #4029, fatia 1).
- *
- * O que já existia, e por isso NÃO se prova aqui de novo: reserva por período
- * com teto de PESSOAS na agenda de serviço (collective_limited +
- * service_capacity, exceção por horário em calendar_service_schedule), contada
- * em `fn_calendar_service_check` durante toda a sobreposição.
- *
- * O que esta cerca prova, no PostgreSQL de verdade:
- *
- *   RED  — hoje a reserva não guarda lugar nem quantidade de pessoas: um grupo
- *          de seis entra numa mesa de quatro e nada registra isso.
- *   GREEN — a reserva escolhe UM lugar (`space_id`) e declara as pessoas;
- *           a ocupação do lugar soma pessoas ao longo do período, inclusive de
- *           outro serviço que ofereça o mesmo lugar físico.
- *
- * Lados opostos, todos medidos no banco (nunca em dublê):
- *   (a) acima da capacidade do lugar, recusa nomeada;
- *   (b) duas reservas SIMULTÂNEAS para o último lugar — só uma entra;
- *   (c) cancelar libera a vaga;
- *   (d) outra organização intacta;
- *   (e) o mesmo lugar em outro período convive;
- *   (f) papel sem permissão recebe recusa nomeada.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

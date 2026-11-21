@@ -1,18 +1,3 @@
-/**
- * Funil novo nasce com o vocabulário NEUTRO — migration 9080, doc 249 (resposta B).
- *
- * O DEFAULT de `crm_pipelines.vocabulary` era o de loja (Cliente/Pedido/Pago/
- * Cancelado), e todo funil que nasce sem a coluna o herda: o do gatilho de
- * seed, o que o onboarding troca de ramo e o de `POST /api/v1/pipelines`. Numa
- * clínica recém-instalada, o quadro dizia "1 Pedido selecionado".
- *
- * Cerca estrutural (só lê o repositório). O que vale numa instalação é a
- * ÚLTIMA definição do DEFAULT no `baseline.sql` — o `CREATE TABLE` do dump
- * segue com o de loja, e é o apêndice que o sobrescreve. Ler a primeira
- * ocorrência mediria o snapshot, não o que o `install.sh` deixa no banco.
- * O efeito no Postgres de verdade é medido em
- * `tests/invariants/quadro-do-onboarding.test.ts`.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

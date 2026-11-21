@@ -1,13 +1,3 @@
-/**
- * GET /api/v1/metrics/channels — o relatório por canal (issue #2390).
- *
- * Sem banco: a RPC é mockada e a rota é medida no que É DELA — org do cookie,
- * janela, teto declarado, `null` que não vira 0, marcador de arquivado e a
- * recusa sem papel. A régua da conta mora em `lib/metrics/canais.test.ts`.
- *
- * A quarta parte é a doutrina: read-only ⇒ NENHUM evento de audit (a rota nem
- * importa `lib/audit`), provado lendo o próprio código-fonte do handler.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

@@ -1,12 +1,3 @@
-/**
- * #3534 — CONTATO DA EQUIPE NÃO VIRA CARD, E A IA CONTINUA ATENDENDO.
- *
- * A lista da equipe (`settings.crm.team_contact_tags`) é separada da lista
- * interna de propósito: as duas recusam o card no funil (o sócio que testa o
- * agente não é oportunidade de captação), mas só a interna veta a IA. Este
- * arquivo prende a parte do FUNIL — e deixa escrito que o atendimento não é
- * tocado: nada em `contacts` é escrito, então a conversa segue na Inbox.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/logger", () => ({

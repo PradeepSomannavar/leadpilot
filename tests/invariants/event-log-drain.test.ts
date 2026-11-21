@@ -5,19 +5,6 @@ import { registerHandler, type EventRow, type HandlerResult } from "@/lib/event-
 import { drainEventLog } from "@/lib/event-log/drain";
 import { GOV_ORG, seedGov, sql, lastLine } from "./gov-helpers";
 
-/**
- * Drain genérico do event_log (Task 2, spec webhooks/automação 2026-07-17).
- *
- * Este harness (scripts/test-db.sh) sobe SÓ um Postgres cru — sem PostgREST,
- * sem HTTP — então não existe um `SupabaseClient` real pra passar a
- * `drainEventLog(admin, ...)` (mesma limitação documentada em
- * webhooks-rls.test.ts). `fakeAdminClient()` abaixo é um double mínimo do
- * shape que `drain.ts` efetivamente usa (`.from().select()/.update()` +
- * filtros `.eq/.lte/.in/.or/.order/.limit`), traduzido pra SQL via o mesmo
- * `sql()` (docker exec psql) que o resto da suíte usa — não testa nada além
- * da lógica do drain em si.
- */
-
 function sqlString(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
@@ -80,24 +67,11 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: { message: string
     return this;
   }
 
-  /**
-   * `lt` entrou quando o dreno passou a devolver evento preso em `processing`
-   * (`.lt("updated_at", agora - 10min)`). Sem este método o dublê estoura com
-   * "lt is not a function" e `drainEventLog` aborta ANTES de fazer qualquer
-   * coisa — os casos abaixo reprovam todos, acusando a lógica do dreno por um
-   * buraco do instrumento. Foi exatamente assim que a regressão apareceu.
-   */
   lt(col: string, val: unknown): this {
     this.filters.push({ op: "lt", col, val });
     return this;
   }
 
-  /**
-   * `neq` e `not(col, "in", ...)` entraram com o PR #1967, cujo primeiro dreno
-   * tirava da consulta as organizações paradas; o filtro saiu (a main usa
-   * `naOrgParada` no handler, #1987) e ficam porque só ALARGAM o dublê. Mesmo
-   * caso do `lt` acima: sem eles, um dreno que os use estoura no instrumento.
-   */
   neq(col: string, val: unknown): this {
     this.filters.push({ op: "neq", col, val });
     return this;
@@ -182,11 +156,6 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: { message: string
       }
       const needsRows = this.mode === "select" || this.selectAfterUpdate;
       if (needsRows) {
-        // json_agg over a multi-column row inserts line breaks between fields
-        // (Postgres row_to_json formatting) — parse the whole trimmed output,
-        // not just its last line (lastLine() is for single-line scalars).
-        // UPDATE ... RETURNING can't be wrapped as `from (update ...) t` (not
-        // valid SQL) — needs a CTE instead.
         const inner = this.toSql();
         const wrapped =
           this.mode === "update"
@@ -405,22 +374,8 @@ describe("drainEventLog — cron driver genérico do event_log (migration 0037)"
     expect(new Date(row.next_attempt_at!).getTime()).toBeGreaterThan(Date.now());
   });
 
-  /**
-   * A linha é marcada `processing` ANTES de o handler rodar, e nada no produto
-   * a devolvia: handler que não retorna — processo derrubado, OOM, ida a
-   * serviço externo sem timeout — deixava o evento preso para SEMPRE.
-   * `job_queue` tem reaper desde sempre; o `event_log` não tinha. Medido em
-   * 2026-08-26 com o Redis do debounce inalcançável: `status=processing`,
-   * `attempts=0`, `consumed_by` vazio, material do tenant nunca preparado.
-   */
   it("caso 9 — evento preso em `processing` há mais de 10 min volta para `pending`", async () => {
     const preso = emitDrainCase("ok");
-    // O TRIGGER `trg_event_log_touch` (BEFORE UPDATE) reescreve `updated_at =
-    // now()` em TODA atualização — é exatamente ele que torna a janela do
-    // reaper confiável em produção (a linha carrega o instante do claim), e é
-    // ele que impede envelhecer a linha aqui pelo caminho normal. Sem
-    // desligá-lo, o UPDATE abaixo grava `now()` e o reaper não acha órfão
-    // nenhum: o teste reprovaria o produto por causa do instrumento.
     sql(`
       alter table public.event_log disable trigger trg_event_log_touch;
       update public.event_log
@@ -438,9 +393,6 @@ describe("drainEventLog — cron driver genérico do event_log (migration 0037)"
   });
 
   it("caso 10 — CONTROLE: `processing` RECENTE não é reclamado", async () => {
-    // Sem esta metade, o caso 9 passaria com o dreno reclamando TUDO que está
-    // em `processing` — inclusive o evento que outro worker está processando
-    // agora, produzindo efeito em dobro no lugar de evento parado.
     const emCurso = emitDrainCase("ok");
     // Aqui o trigger pode agir à vontade: o que se quer É o instante de agora.
     sql(`

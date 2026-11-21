@@ -1,36 +1,3 @@
-/**
- * O ASSUNTO DO CASO SAI DA ROTA E CHEGA NA TELA.
- *
- * ## O defeito que esta cerca fecha
- *
- * `agent_cases.kind` entrou na consulta (`COLUNAS_LISTA`, em
- * `lib/escalacao/chamados.ts`) e na interface do cliente — e NÃO entrou em
- * `achatarContato`, que é a projeção escrita à mão por onde todo caso passa
- * antes de virar JSON. A coluna vinha do banco e morria no `map`. Efeito: todo
- * caso da fila renderizava "Outro", para sempre.
- *
- * Nada pegou porque nada LIGAVA as duas pontas: o tipo do cliente era uma
- * segunda cópia escrita à mão, e `apiClient.get<…>()` é um cast sobre JSON, não
- * uma checagem. Verde nos gates prova que nada que o CI mede quebrou — não que
- * a funcionalidade chegou.
- *
- * ## Por que o dublê do PostgREST HONRA a lista de colunas
- *
- * Porque `COLUNAS_LISTA` é uma STRING: nenhum compilador a lê. Um dublê que
- * devolvesse a linha inteira independentemente do `select` deixaria este
- * arquivo verde no dia em que alguém tirasse `kind` da consulta — a metade do
- * defeito que o tipo não cobre. Aqui o dublê projeta como o PostgREST projeta.
- *
- * ## Onde a sonda olha
- *
- * No TEXTO DA TELA, atravessando as três camadas de verdade: a consulta, a
- * projeção da rota e o componente. O valor que o `CaseList` recebe é o que
- * `listarChamados` devolveu — não um objeto escrito pelo teste.
- *
- * ## Comando
- *
- *     npx vitest run tests/unit/caso-tem-tipo-da-rota-ate-a-tela.test.tsx
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -64,10 +31,6 @@ const LINHA_DO_BANCO = {
   conversations: { contacts: { name: "Joana Prado", phone_number: "+5511999998888" } },
 } as const;
 
-/**
- * Projeta a linha pela lista de colunas do `select`, como o PostgREST faz.
- * Só o nível de cima importa aqui — o embed de contato vai inteiro.
- */
 function projetar(select: string, linha: Record<string, unknown>): Record<string, unknown> {
   const topo: string[] = [];
   let profundidade = 0;
@@ -116,10 +79,6 @@ function envolver(ui: ReactNode) {
 
 /** O que a rota devolveria, montado pelo caminho de produção. */
 async function corpoDaRota(): Promise<{ cases: ChamadoDaLista[]; open_count: number }> {
-  // `visiveisPara: "todas"` porque a sonda daqui é sobre a PROJEÇÃO (o assunto
-  // atravessa consulta → `achatarContato` → tela), não sobre visibilidade —
-  // recortar aqui esvaziaria a lista e mediria outra coisa. Quem mede o recorte
-  // é `tests/unit/chamados-visibilidade.test.ts`.
   const { chamados, abertos } = await listarChamados(clienteFake(), ORG, {
     estado: "abertos",
     visiveisPara: "todas",
@@ -168,9 +127,6 @@ describe("o assunto do caso atravessa a rota inteira", () => {
   });
 
   it("assunto que este build não conhece cai no genérico em vez de quebrar a tela", async () => {
-    // O par de vacuidade: prova que o texto vem do VALOR e não de um rótulo
-    // fixo — e congela a decisão de vocabulário aberto (um clone com engine
-    // mais novo não pode derrubar a fila).
     const corpo = await corpoDaRota();
     corpo.cases[0]!.kind = "troca-de-produto";
     vi.stubGlobal(

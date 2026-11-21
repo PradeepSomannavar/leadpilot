@@ -1,22 +1,3 @@
-/**
- * O CLIMA DA CONVERSA RESPEITA O TETO DE GASTO DE IA.
- *
- * ## O defeito medido
- *
- * `workers/ai-sentiment-worker.ts` chama um LLM a cada mensagem recebida e não
- * passava por nenhum dos dois lugares onde o teto vinculava (o seam do engine e
- * o guard do caminho legado). Com a organização em "parar a IA" e o teto
- * estourado, o turno ia para a fila humana e o classificador seguia cobrando.
- *
- * ## O que se prova, pelo worker REAL
- *
- * Banco de brinquedo, SDK dublê (`generateObject`), e o snapshot do orçamento
- * (`getBudgetStatus`) controlado por caso — a decisão é a função pura de
- * verdade, via `podeGastarComIa`. O controle positivo é o caso que pula; os
- * outros provam que "só avisar", "desligado" e "parar, mas ainda sem aviso no
- * mês" CONTINUAM medindo — o erro caro aqui seria calar o clima, que é quem
- * chama uma pessoa quando o cliente se irrita.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const envMock: Record<string, string> = {
@@ -55,10 +36,6 @@ const ONTEM = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
 type Linha = Record<string, unknown>;
 
-/**
- * Mini-Postgres: `eq`/`is` filtram, `select(..., { count })` conta. A contagem
- * é o que o guard lê para saber se já houve aviso de orçamento no mês.
- */
 function fazerAdmin(banco: Record<string, Linha[]>, rpcs: Linha[]) {
   const from = (tabela: string) => {
     const filtros: Array<[string, string, unknown]> = [];

@@ -1,24 +1,3 @@
-/**
- * A GRAVAÇÃO DA ESCOLHA DA CAMADA "DATAS DOS NEGÓCIOS" (#4436, item 1).
- *
- * O componente entrega a escolha, mas quem a faz sobreviver é esta action: ela
- * escreve em `raw_user_meta_data`, por PESSOA, e o RSC da Agenda lê de lá na
- * visita seguinte. O que este arquivo prende:
- *
- *   1. **O objeto INTEIRO vai para `camada_datas_dos_negocios`** — ligada,
- *      funil, campo e campo-fim. `updateUser` faz merge por chave de topo, e
- *      uma gravação parcial deixaria o resto como estava.
- *   2. **A régua é a da consulta.** `funilId` que não é uuid ou chave de campo
- *      fora da régua do funil são RECUSADOS antes de qualquer escrita: o que a
- *      rota responderia com 422 não pode virar escolha guardada.
- *   3. **As portas continuam as das outras actions de configuração**: sem
- *      sessão não grava, e em acompanhamento somente-leitura também não.
- *   4. **Falha do GoTrue não derruba a tela**: devolve código, e a camada segue
- *      como a pessoa a deixou nesta visita.
- *
- * Nada de banco aqui: a action só fala com `auth.updateUser`, e o dublê é o
- * recorte mínimo dele.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { updateUserMock } = vi.hoisted(() => ({ updateUserMock: vi.fn() }));

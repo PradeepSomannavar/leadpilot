@@ -1,27 +1,3 @@
-/**
- * O NASCIMENTO (issue #1546): a fila de proposta passa a aceitar `birthdate`.
- *
- * São DUAS as fronteiras que este arquivo confere, porque as duas já
- * divergiram no histórico do repo e a divergência é o defeito silencioso:
- *
- *  1. A do CÓDIGO — `CAMPOS_PROPONIVEIS` e `valorAceitavel`, que é o que o
- *     agente consegue pedir. Data de nascimento é o dado que a clínica da issue
- *     precisa para mandar parabenizar sem digitação manual.
- *  2. A do BANCO — o CHECK de `contact_field_proposals.campo`, lido da cadeia
- *     de migrations E do `baseline.sql` (o que o kit self-host aplica; os dois
- *     são o mesmo vocabulário visto de lados diferentes, e o repo já pagou por
- *     dividi-los: PR #963, medido em `check-do-baseline-nao-diverge-da-cadeia`).
- *
- * Aqui não se testa Postgres — `tests/invariants/proposta-de-dado-do-contato.test.ts`
- * roda a função contra um banco de verdade quando há Docker. O que se guarda
- * aqui é a propriedade estática que qualquer clone tem na árvore: o que o
- * código deixa a IA propor é exatamente o que o banco deixa entrar.
- *
- * O cliente fake de Supabase existe por outro motivo: as RECUSAS dependem de
- * estado (o contato existe? o valor já está gravado?), e sem um dublê elas só
- * seriam exercitáveis contra o banco — o que deixaria este arquivo mudo na
- * máquina de quem roda `pnpm test:unit` sem Docker, que é a maioria.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -30,38 +6,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CAMPOS_PROPONIVEIS, proporDadoDoContato, valorAceitavel } from "./proposta-de-dado";
 
-/**
- * ⚠️ O CLIENT DE SERVIÇO É DUBLADO AQUI (#3283).
- *
- * O caminho da captura automática passou a EMITIR `contact.phone_added`
- * (`createAdminClient().rpc("emit_event", …)`) — e os casos abaixo exercitam,
- * justamente, o desfecho "gravou sozinho". Sem o dublê, um clone com `.env` de
- * verdade emitiria um evento REAL no Supabase de quem roda a suíte (`unit` não é
- * sandbox de produção), e no CI a chamada morreria no host-placeholder do setup,
- * deixando um aviso de `fetch failed` no log de um caso que é verde.
- */
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: async () => ({ data: null, error: null }) }),
 }));
 
-// --------------------------------------------------------------------------
-// A fronteira do BANCO, lida da árvore
-// --------------------------------------------------------------------------
-
 const DIR_MIGRATIONS = join(process.cwd(), "supabase", "migrations");
 const BASELINE = join(process.cwd(), "supabase", "baseline.sql");
 
-/**
- * Os literais do ÚLTIMO `check` que nomeia a constraint num texto.
- *
- * Posição é a regra, não contagem: tanto a cadeia quanto o baseline podem
- * reconstruir a mesma constraint mais de uma vez, e quem fica de pé é o último
- * bloco — o mesmo critério de `check-do-baseline-nao-diverge-da-cadeia`.
- *
- * Só o bloco conta, não qualquer menção: o comentário que aponta para a
- * constraint é tão nomeado quanto o SQL e não traz literais nenhum. Por isso a
- * janela é ancorada no `check (` seguinte, e não na primeira ocorrência do nome.
- */
 function vocabularioFinal(texto: string, constraint: string): string[] {
   const blocos = [
     ...texto.matchAll(
@@ -98,10 +49,6 @@ describe("a lista do código e a do banco são a MESMA fronteira", () => {
   });
 });
 
-// --------------------------------------------------------------------------
-// A fronteira do CÓDIGO
-// --------------------------------------------------------------------------
-
 describe("o nascimento é um dado proponível, e tem forma", () => {
   it("entra na lista fechada de campos", () => {
     expect(CAMPOS_PROPONIVEIS).toContain("birthdate");
@@ -130,17 +77,8 @@ describe("o nascimento é um dado proponível, e tem forma", () => {
   });
 });
 
-// --------------------------------------------------------------------------
-// A proposta NASCE, com o nascimento
-// --------------------------------------------------------------------------
-
 type Linha = Record<string, unknown>;
 
-/**
- * O mínimo que `proporDadoDoContato` encosta: le a linha do contato e insere a
- * proposta. Nada além disso é exercitado aqui — o resto (RLS, índice único,
- * anonimização de verdade) é do invariante, que tem banco.
- */
 function dbFalso(contato: Linha | null) {
   const inseridas: Linha[] = [];
   const db = {
@@ -206,10 +144,6 @@ describe("propor nascimento", () => {
   });
 
   it("o valor IGUAL ao que já está gravado não vira proposta — nada a decidir", async () => {
-    // Esta é a asserção que protege o `select`: sem `birthdate` na leitura do
-    // contato, `valor_anterior` viraria null, a comparação não casaria e o
-    // cliente repetindo a própria data encheria a fila de propostas que
-    // confirmam o que já é verdade.
     const { db, inseridas } = dbFalso({
       id: CONTATO,
       is_anonymized: false,
@@ -245,22 +179,6 @@ describe("propor nascimento", () => {
   });
 });
 
-// --------------------------------------------------------------------------
-// #2593 — o telefone informado pelo cliente é aplicado SOZINHO
-// --------------------------------------------------------------------------
-
-/**
- * O dublê dos casos da issue: ficha VAZIA (grava), valor INVÁLIDO (não grava) e
- * ficha JÁ PREENCHIDA (não sobrescreve). Ele precisa enxergar as TRÊS escritas
- * possíveis — o UPDATE condicional do telefone, o INSERT da proposta e a
- * ATIVIDADE na linha do tempo — porque a prova desses casos é justamente qual
- * delas aconteceu (e, na ficha preenchida, que a primeira NÃO aconteceu).
- *
- * `opcao.settings` é o `organizations.settings` da organização: `undefined` é a
- * instalação que nunca abriu a tela — o caso do PADRÃO DESLIGADO, que é o que
- * mais importa aqui (#2593, item 1 do CR). `opcao.leads` é o negócio em que a
- * atividade é pendurada; sem ele não há linha possível (`lead_id` é NOT NULL).
- */
 function dbDeTelefone(
   contato: Linha,
   opcao: {
@@ -386,16 +304,9 @@ const FICHA_VAZIA: Linha = {
   name: null,
   phone_number: null,
   birthdate: null,
-  // Uma finalidade que o patch NÃO pode apagar: o `consent` é merge por
-  // finalidade, e gravar `transactional` cego mataria o marketing de quem já
-  // tinha dado.
   consent: { marketing: { granted: true, granted_at: "2026-01-01T00:00:00.000Z" } },
 };
 
-/**
- * O `organizations.settings` de quem LIGOU a opção (#2593, item 1 do CR). É a
- * forma exata que a action grava — `crm` mesclado, sem apagar `cliente_pela_agenda`.
- */
 const OPCAO_LIGADA = { crm: { cliente_pela_agenda: false, telefone_de_ficha_vazia: true } };
 /** O jsonb de quem DESLIGOU depois de ter ligado. */
 const OPCAO_DESLIGADA = { crm: { telefone_de_ficha_vazia: false } };
@@ -437,9 +348,6 @@ describe("#2593: o telefone informado pelo cliente", () => {
   });
 
   it("caso 1b — opção DESLIGADA (instalação nova, sem a chave): o telefone vira PROPOSTA, como hoje", async () => {
-    // Este é o caso que o item 1 do CR existe para garantir: `settings` sem a
-    // chave é TODA instalação que já existe — e ela não pode começar a gravar
-    // sozinha porque o produto foi atualizado.
     const { db, inseridas, atualizacoes, atividades } = dbDeTelefone({ ...FICHA_VAZIA }, { settings: {} });
 
     const r = await proporDadoDoContato(db, {
@@ -463,9 +371,6 @@ describe("#2593: o telefone informado pelo cliente", () => {
   });
 
   it("caso 1c — opção DESLIGADA de forma explícita: continua propondo", async () => {
-    // A régua é "só o booleano `true` liga": `false` explícito é o caso de quem
-    // LIGOU um dia e desligou depois — e o comportamento tem de voltar a ser o
-    // de sempre.
     const { db, inseridas, atualizacoes } = dbDeTelefone(
       { ...FICHA_VAZIA },
       { settings: OPCAO_DESLIGADA },
@@ -484,10 +389,6 @@ describe("#2593: o telefone informado pelo cliente", () => {
   });
 
   it("o RASTRO na linha do tempo: com a opção ligada, a atividade do número aplicado nasce", async () => {
-    // O item 2 do CR: a timeline do contato lê SÓ `crm_lead_activities`
-    // (`app/api/v1/contacts/[id]/timeline/route.ts`), e a auditoria não aparece
-    // para quem opera. Sem esta linha, o número entra na ficha sem nada na tela
-    // dizendo de onde veio.
     const { db, atividades } = dbDeTelefone({ ...FICHA_VAZIA }, { settings: OPCAO_LIGADA });
 
     const r = await proporDadoDoContato(db, {
@@ -498,9 +399,6 @@ describe("#2593: o telefone informado pelo cliente", () => {
       trecho: "meu número é (11) 99999-8888",
     });
 
-    // `toEqual` no objeto INTEIRO: o desfecho é ESCRITA, e o número
-    // devolvido é o E.164 — quem chama a ferramenta responde ao cliente
-    // com ESTE valor, não com o texto cru que ele digitou.
     expect(r).toEqual({
       criada: false,
       motivo: "aplicado_automaticamente",
@@ -523,9 +421,6 @@ describe("#2593: o telefone informado pelo cliente", () => {
   });
 
   it("sem negócio aberto não há linha possível — e a ausência não derruba a gravação", async () => {
-    // `crm_lead_activities.lead_id` é NOT NULL: contato sem negócio tem só
-    // auditoria, limitação declarada do barramento. O que NÃO pode acontecer é a
-    // falta do rastro desfazer a escrita que ele descreve.
     const { db, atualizacoes, atividades } = dbDeTelefone(
       { ...FICHA_VAZIA },
       { settings: OPCAO_LIGADA, leads: [] },
@@ -556,9 +451,6 @@ describe("#2593: o telefone informado pelo cliente", () => {
     expect(curto.atualizacoes, "valor inválido não pode encostar em contacts").toHaveLength(0);
     expect(curto.inseridas).toHaveLength(0);
 
-    // 8 dígitos passam na régua LARGA da proposta (`valorAceitavel`), mas sem
-    // DDI não viram E.164 — a regra da casa só dá `+55` para 10/11 dígitos.
-    // Este é o caso em que a validação de E.164 é quem segura a escrita.
     const semDdi = dbDeTelefone({ ...FICHA_VAZIA }, { settings: OPCAO_LIGADA });
     const r2 = await proporDadoDoContato(semDdi.db, {
       organizationId: ORG,
@@ -614,10 +506,6 @@ describe("#2593: o telefone informado pelo cliente", () => {
     expect(r1.criada, JSON.stringify(r1)).toBe(true);
     expect(corrida.inseridas, "sem linha gravada, o número continua como proposta").toHaveLength(1);
 
-    // …e o mesmo para telefone que já é de OUTRO contato vivo desta
-    // organização (índice parcial `uniq_contacts_org_phone` → 23505): a
-    // deduplicação é da casa, e resolver isso é decisão humana (merge), não
-    // uma escrita automática em cima de dois cadastros.
     const duplicado = dbDeTelefone(
       { ...FICHA_VAZIA },
       {

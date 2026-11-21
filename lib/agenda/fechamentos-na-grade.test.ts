@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-/**
- * O fechamento em INSTANTES (`fechamentos-na-grade.ts`).
- *
- * A grade pinta a faixa fechada por instantes, e o motor de horários livres
- * deixa de oferecer horário pelos minutos de parede no fuso da JORNADA. Se as
- * duas contas divergirem, a faixa cinza cai numa hora e a oferta some noutra —
- * e a tela mente sobre o que o cliente vê. O último caso mede o PAR: a faixa
- * que esta conversão produz é exatamente o buraco que o motor abre.
- */
 import { fusoDasExcecoes, instantesDaExcecao } from "./fechamentos-na-grade";
 import { horariosLivres, type ExcecaoDeData } from "./horarios-livres";
 

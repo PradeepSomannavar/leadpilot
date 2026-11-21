@@ -8,10 +8,6 @@ const AGORA = new Date("2026-08-27T12:00:00Z");
 const DIA = 24 * 60 * 60 * 1000;
 const TTL = 21 * DIA;
 
-/**
- * Dublê mínimo do supabase-js: `.from().select().eq().eq().maybeSingle()`.
- * `resposta` é o que `maybeSingle` devolve.
- */
 function adminStub(resposta: { data: unknown; error: { message: string } | null }) {
   const chain = {
     select: () => chain,

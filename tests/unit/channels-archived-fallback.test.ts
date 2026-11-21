@@ -1,13 +1,3 @@
-/**
- * O fallback de `archived_at` só pode cobrir UMA coisa: a migration 0106 que não
- * rodou neste banco.
- *
- * O risco desta função não é ela falhar — é ela funcionar demais. Afrouxar a
- * detecção para "qualquer 42703" faria uma consulta genuinamente quebrada (um
- * `select` com nome de coluna errado, escrito hoje) cair no caminho alternativo e
- * devolver dado como se estivesse tudo bem. O defeito viraria silêncio, que é
- * exatamente a classe que este helper existe para fechar.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {

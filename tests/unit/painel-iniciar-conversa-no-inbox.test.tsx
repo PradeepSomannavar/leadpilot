@@ -2,31 +2,6 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O painel "Iniciar conversa" do Inbox (issue #2813).
- *
- * ─── Os quatro passos, e o que cada caso prende ─────────────────────────────
- *
- * 1. PARA QUEM. Telefone novo em formato brasileiro entra, sai normalizado em
- *    E.164 e o POST o leva para a rota de abertura — a conversa nasce amarrada
- *    ao canal escolhido.
- * 2. CONTATO EXISTENTE. Quando o número digitado já é de alguém da base, o
- *    painel manda `contact_id` e NÃO manda `phone_number`: reusa a ficha, em
- *    vez de deixar a rota criar (ou sobrescrever) um contato por telefone.
- * 3. CANAL. A lista é a mesma do fluxo da tabela de Contatos
- *    (`SeletorDeCanalParaConversa`); canal sem telefone (rede social) não inicia
- *    conversa e por isso não é opção.
- * 4. ATRIBUIÇÃO. Abrir conversa por aqui NÃO é abrir conversa para a IA: o
- *    painel chama `POST /conversations/[id]/claim` com `expected_assignee:
- *    null` — o dono passa a ser quem iniciou, e o silêncio do bot é gravado na
- *    mesma transação. A primeira mensagem sai DEPOIS disso.
- *
- * A lista de canais vem de `GET /api/v1/channel-sessions` (a mesma fonte do
- * seletor do inbox) e a busca de contatos de `GET /api/v1/contacts`; as duas
- * passam pelo `apiClient`, então o teste mocka o CLIENTE e deixa as peneiras de
- * `lib/channels/conversa-nova.ts` entrarem na conta. O POST de abrir conversa é
- * `fetch` puro dentro do componente reusado — é o `fetch` global que se stuba.
- */
 const getMock = vi.hoisted(() => vi.fn());
 const postMock = vi.hoisted(() => vi.fn());
 const pushMock = vi.hoisted(() => vi.fn());

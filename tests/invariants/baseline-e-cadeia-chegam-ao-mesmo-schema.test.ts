@@ -1,65 +1,3 @@
-/**
- * OS DOIS CAMINHOS DE SCHEMA CHEGAM AO MESMO LUGAR — e quando não chegam, o
- * teste diz QUAL objeto ficou de fora.
- *
- * ## O defeito que esta cerca existe para matar
- *
- * Mudança de schema sai em dois artefatos com dois públicos: o arquivo em
- * `supabase/migrations/` (o Supabase CLI aplica em ordem) e o apêndice
- * idempotente de `supabase/baseline.sql` (o `install.sh`/`update.sh` do
- * self-host aplica **só** ele). Nenhum gate aplicava os dois e comparava o
- * resultado: `pnpm test:db` aplica o baseline, `test:unit` lê texto. Uma
- * migration cujo efeito não chegou ao espelho deixa o cliente com um schema
- * diferente do que o repositório diz entregar — e o CI inteiro fica verde.
- *
- * Medido neste HEAD antes de escrever esta cerca (dois bancos, mesmo prelude do
- * harness): cinco índices da migration 0133 (`fn_atrito_metrics`) existiam no
- * caminho da cadeia e **não** na instalação — o painel de atrito varria cinco
- * tabelas quentes por janela em quem instala do zero. Mais três divergências de
- * ACL: `activate_kb_version` com `authenticated` só no caminho da cadeia (o
- * grant da 0010 sobrevivia porque a 0108, que o revoga, não aplica sobre o
- * baseline — a 9083 reafirma a 0108), e
- * `fn_crm_lead_close_on_stage`/`fn_validate_lost_reason_required` executáveis
- * por PUBLIC (a cadeia revoga em 0426/0513 e o espelho não repetia). Os dois
- * caminhos só empataram depois de o espelho receber esses blocos.
- *
- * ## O método — e por que NÃO é "comparar cada migration com o baseline"
- *
- * Comparar migration a migration gera falso positivo em massa: função que
- * outra migration reescreve, policy que outra recria, grant que o dump
- * normaliza. O invariante é UM: **aplicar a cadeia inteira, em ordem, sobre o
- * estado de instalação tem de não mudar nada**. Duas fontes, dois caminhos,
- * mesmo destino. Cada linha do retrato é um atributo de um objeto nomeado, e o
- * diff nomeia o objeto (coluna, constraint, índice, policy, função, gatilho,
- * tipo, grant) — nunca um "diferente" genérico.
- *
- * A cadeia NÃO sobe de banco vazio, e isso é medido, não suposto: 0001-0009 e
- * 0013 são `SELECT 1;` (README, "As migrations 0001-0009 e 0013 são stubs") e o
- * schema-base vive só no baseline. Aplicada sobre vazio, ela falha em 519 dos
- * 614 arquivos com `relation "public.contacts" does not exist`. Por isso o
- * caminho B parte do estado de INSTALAÇÃO (prelude + baseline) e aplica a
- * cadeia por cima: o que a cadeia declara e o baseline não tem aparece como
- * divergência, que é exatamente o defeito de instalação que se quer pegar.
- *
- * ## O que esta cerca NÃO cobre (declarado, para não parecer cobertura)
- *
- * - **Migração que não roda sobre o estado final.** Quase todas aplicam; as
- *   que não aplicam estão declaradas em `MIGRATIONS_QUE_NAO_RODAM` com o motivo
- *   medido, e a lista é cobrada nas DUAS direções: arquivo novo que falhe (ou
- *   conserto que a torne aplicável) deixa o teste vermelho em vez de sumir em
- *   silêncio. O efeito delas não é medido aqui — o baseline é a fonte para
- *   elas.
- * - **Tabelas de módulo provisionado** (`sales`, `sale_items`, `commissions`,
- *   `commission_rules`, `loyalty_ledger`): nascem dentro de
- *   `fn_financeiro_provisionar`, não no corpo do baseline (doutrina das
- *   extensões). A cadeia as cria em DDL direto, então os dois caminhos divergem
- *   por desenho; a lista é declarada em `TABELAS_PROVISIONADAS` e cobrada nas
- *   duas direções, com a prova de que cada uma ainda é criada só dentro da
- *   provisionadora.
- * - **Publicação de Realtime, dados, ordem de aplicação do prelude.** O
- *   harness não cria `supabase_realtime`; e nenhuma asserção aqui olha linhas de
- *   tabela.
- */
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -82,12 +20,6 @@ if (!CONTAINER) {
   );
 }
 
-/**
- * As migrations que NÃO aplicam sobre o estado de instalação, com o motivo
- * medido em 01/11/2026. Não é "pode ignorar": é dívida declarada, e a direção
- * inversa (alguma delas passar a aplicar) também reprova — a lista tem de
- * descrever o repositório de hoje.
- */
 const MIGRATIONS_QUE_NAO_RODAM: Record<string, string> = {
   "20260429080000_0014_storage_policies_ai_policy.sql":
     'policy "tenant_read_ai_policy" for table "objects" already exists',
@@ -107,12 +39,6 @@ const MIGRATIONS_QUE_NAO_RODAM: Record<string, string> = {
     'role "authenticator" does not exist',
 };
 
-/**
- * Tabelas que a cadeia cria em DDL direto e o baseline só cria dentro da
- * provisionadora do módulo financeiro — divergência de DESENHO (doutrina das
- * extensões: módulo opcional não cria tabela para quem não o tem). O valor é o
- * nome da função que as cria, conferido contra o `baseline.sql`.
- */
 const TABELAS_PROVISIONADAS: Record<string, string> = {
   "public.sales": "fn_financeiro_provisionar",
   "public.sale_items": "fn_financeiro_provisionar",
@@ -139,14 +65,6 @@ const ROTULO: Record<string, string> = {
   ext: "extensão",
 };
 
-/**
- * O retrato normalizado dos dois bancos: uma linha por atributo de objeto, com
- * a categoria na frente para o diff conseguir nomear o que divergiu.
- *
- * O corpo das funções entra por `md5` do texto sem comentário e com espaço
- * colapsado — comparar o texto cru acusaria `$fn$`/`$$` e indentação, que são
- * escolha de quem escreveu, não semântica.
- */
 const RETRATO = String.raw`
 select 'rel|' || n.nspname || '.' || c.relname || '|' || c.relkind::text
        || '|rls=' || c.relrowsecurity || '|force=' || c.relforcerowsecurity
@@ -270,13 +188,6 @@ function motivoDoErro(err: unknown): string {
   return `${base}${typeof stderr === "string" ? stderr : ""}`;
 }
 
-/**
- * O prelude do `scripts/test-db.sh` — roles do Supabase, `auth.uid()`,
- * extensões, `storage`/`auth`-stubs e o DEFAULT ACL que faz objeto novo nascer
- * concedido. Copiá-lo aqui seria criar a segunda fonte de verdade que esta
- * cerca existe para impedir: ele é LIDO do script do harness, e a extração
- * falha alto se o script mudar de forma.
- */
 function preludeDoHarness(): string {
   const linhas = readFileSync(join(RAIZ, "scripts", "test-db.sh"), "utf8").split("\n");
   const marca = linhas.findIndex((linha) =>
@@ -313,9 +224,6 @@ interface Resultado {
 
 let resultado: Resultado;
 
-// O trabalho de montar os dois bancos é de ~70s medidos (baseline 5s + 614
-// migrations 55s + retratos); o `hookTimeout` da config é 60s, então o teto vem
-// explícito aqui.
 beforeAll(() => {
   const prelude = preludeDoHarness();
 
@@ -325,9 +233,6 @@ beforeAll(() => {
 
   criarBanco(BANCO_CADEIA);
   psql(BANCO_CADEIA, prelude);
-  // O caminho B parte do ESTADO DE INSTALAÇÃO: o baseline é o chão que a cadeia
-  // supõe existir (0001-0009 são stubs). O que ela acrescenta além dele é o que
-  // esta cerca compara.
   psql(BANCO_CADEIA, BASELINE);
 
   const falhas: { arquivo: string; motivo: string }[] = [];
@@ -380,13 +285,6 @@ function descreve(linha: string): string {
   return `${rotulo} ${p[1]}${p[2] ? ` (${p[2]})` : ""}`;
 }
 
-/**
- * A FORMA não é conteúdo: espaço em volta de vírgula/parêntese e a ORDEM dos
- * literais dentro de `= ANY (ARRAY[...])` são escolha de quem escreveu — `CHECK
- * (kind = ANY (ARRAY['a','b']))` e `CHECK (kind = ANY (ARRAY['b','a']))` são a
- * mesma regra. Medido: sem esta normalização, dois CHECKs idênticos em conteúdo
- * apareciam como divergência bilateral e a cerca reprovava o repositório certo.
- */
 function normaliza(linha: string): string {
   const semEspaco = linha
     .replace(/\s+/g, " ")
@@ -400,12 +298,6 @@ function normaliza(linha: string): string {
   });
 }
 
-/**
- * Objeto que só existe com o módulo financeiro INSTALADO: as tabelas dele e as
- * constraints que apontam para elas (`financial_entries.sale_id → sales`, que a
- * provisionadora devolve e a cadeia cria junto com as tabelas). A cadeia as cria
- * em DDL direto; o baseline, só dentro da provisionadora.
- */
 function ehDoModuloProvisionado(linha: string): boolean {
   const tabela = tabelaDaLinha(linha);
   if (tabela !== null && tabela in TABELAS_PROVISIONADAS) return true;
@@ -462,11 +354,6 @@ function padraoDeDeclaracao(linha: string): RegExp | null {
   }
 }
 
-/**
- * Atribuição: qual migration DESCREVE o objeto que divergiu. O padrão de DDL vem
- * primeiro — o nome pode aparecer antes numa prosa ou num `select` de migration
- * posterior, e atribuir a essa arquivo manda quem lê para o lugar errado.
- */
 function migrationQueDeclara(linha: string): string {
   const padrao = padraoDeDeclaracao(linha);
   const arquivos = [...textos().entries()];

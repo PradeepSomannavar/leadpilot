@@ -1,18 +1,3 @@
-/**
- * GET/POST /api/v1/ai/cases/:id/chat — a consulta interna da equipe à IA (0281).
- *
- * ## O que este arquivo prova que nenhum gate estático prova
- *
- * `pontos-de-ia-completude.test.ts` prova que o literal `purpose: "case_chat"`
- * existe em algum lugar de `lib/**`. Ele NÃO prova que alguém o executa — e o
- * precedente vivo disso está no mesmo registro: `draft_suggestion` está
- * declarado, o literal existe, e `generateDraftReply` não tem nenhum import de
- * produção. Botão que não controla nada, com o gate verde.
- *
- * Aqui a rota REAL é chamada e o que se mede é a chamada ao seam: que ela
- * aconteceu, que ela NÃO aconteceu quando não podia, e o que foi gravado nos
- * dois casos.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -42,9 +27,6 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/agent-engine/agent/conversa-do-caso", () => ({
   responderSobreOCaso: vi.fn(),
 }));
-// `llmCfg` controlável: o default imita uma instalação COM chave no ambiente
-// (o que os outros testes assumem); os testes de `ia_configurada` o zeram para
-// provar o caminho da credencial da organização, que é o caso real da Vercel.
 const ambiente = vi.hoisted(() => ({ llmCfg: { anthropicApiKey: "k" } as Record<string, unknown> }));
 vi.mock("@/lib/agent-engine/agent/request-deps", () => ({
   requestTurnDeps: () => ({ llmCfg: ambiente.llmCfg, log: undefined, registry: undefined }),
@@ -97,10 +79,6 @@ function session(effectiveRole: Role = "agent") {
   });
 }
 
-/**
- * O cliente de SESSÃO, imitando a RLS: `agent_cases` é org-wide, e
- * `conversations` devolve SÓ o que este usuário enxerga.
- */
 function sessaoComVisibilidade(visiveis: string[], mensagens: unknown[] = []) {
   const linhas = (tabela: string) =>
     tabela === "conversations"
@@ -120,10 +98,6 @@ function sessaoComVisibilidade(visiveis: string[], mensagens: unknown[] = []) {
   } as unknown as Awaited<ReturnType<typeof createClient>>);
 }
 
-/**
- * O pool, respondendo por FORMA de consulta. Registra tudo que foi executado —
- * é como os casos de "zero linhas novas em X" medem EFEITO e não chamada.
- */
 function poolFalso(over: { caso?: Record<string, unknown> | null; contato?: Record<string, unknown>; jaPerguntou?: number; inserirLanca?: { code: string }; mensagens?: unknown[] } = {}) {
   const queries: Array<{ sql: string; params: unknown[] }> = [];
   const caso =
@@ -204,9 +178,6 @@ describe("POST — a guarda de visibilidade", () => {
   });
 
   it("403 em acompanhamento somente-leitura, ANTES de tudo", async () => {
-    // `requireSupportWrite` é o primeiro passo do handler, e literal: sem ele um
-    // admin de plataforma em acompanhamento `full` gastaria o orçamento do
-    // cliente e leria dado pessoal com rastro só de acompanhamento.
     vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "read-only", 403, {}));
     sessaoComVisibilidade([CONV_ID]);
     poolFalso();
@@ -263,9 +234,6 @@ describe("POST — teto de perguntas", () => {
 
 describe("POST — idempotência pelo `turn_id`", () => {
   it("`turn_id` repetido devolve o turno existente SEM segunda chamada ao seam", async () => {
-    // A unique do banco é a idempotência. `comIdempotencia` gravaria a resposta
-    // em `idempotency_keys` — uma cópia do texto sobre a pessoa numa tabela fora
-    // da cascata de LGPD e sem expurgo.
     sessaoComVisibilidade([CONV_ID]);
     poolFalso({ inserirLanca: { code: "23505" } });
     const r = await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
@@ -355,11 +323,6 @@ describe("POST — a foto do cliente segue a opção do agente do caso (9108)", 
 
 describe("POST — o que a rota NÃO toca", () => {
   it("zero escrita em `messages`, `job_queue`, `conversation_notes`, `agent_case_events` e `agent_cases`", async () => {
-    // As três tabelas que este chat NÃO pode tocar, e por quê:
-    // `conversation_notes` viraria instrução literal no prompt do agente que
-    // fala com o CLIENTE; `agent_case_events` infla `intervencoes` e zera
-    // `espera_fila` no Índice de Atrito; e QUALQUER escrita em `agent_cases`
-    // mexe em `updated_at`, que é o "alguém encostou" do cobrador de caso parado.
     sessaoComVisibilidade([CONV_ID]);
     const pool = poolFalso();
     await POST(pedido(CORPO_OK), { params: Promise.resolve({ id: CASE_ID }) });
@@ -456,10 +419,6 @@ describe("GET", () => {
 });
 
 describe("GET — ia_configurada pergunta ao MESMO resolvedor que o POST usa", () => {
-  // O bug: `ia_configurada` olhava SÓ o ambiente, e a org que configura IA por
-  // `IA › Credenciais` via "nenhum provedor". A resposta certa é a do resolvedor
-  // que `runModelCall` chama antes de sair, com o override que
-  // `responderSobreOCaso` passa — régua paralela diverge do POST.
   const get = () => GET(new NextRequest(`http://localhost/api/v1/ai/cases/${CASE_ID}/chat`), { params: Promise.resolve({ id: CASE_ID }) });
   const estado = async () => ((await (await get()).json()) as { data: { estado: Record<string, unknown> } }).data.estado;
   const CASO_GET = {

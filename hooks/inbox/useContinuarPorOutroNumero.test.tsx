@@ -1,11 +1,3 @@
-/**
- * Continuar por outro número = abrir a conversa do contato lá E assumi-la.
- *
- * Abrir e assumir são dois pedidos. Os casos prendem os desfechos: assumiu; a
- * conversa já tinha dono (409 — o comum é a conversa fechada que reabre com o
- * dono antigo, que pode ser você); e o `claim` falhou por outro motivo depois
- * de a conversa já estar aberta, que ainda assim precisa ser mostrada.
- */
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";

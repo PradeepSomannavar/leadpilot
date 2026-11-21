@@ -1,19 +1,3 @@
-/**
- * A TELA DIZ ONDE O TEXTO É PROCESSADO — INCLUSIVE QUANDO A RESPOSTA É "NÃO SEI".
- *
- * O caso fácil é o provedor que declara país: a linha traduz o CÓDIGO do
- * catálogo (`US`, `CN`, `UE`) no nome que a cláusula 9 imprime, e acrescenta
- * link e data quando o provedor tem fonte própria. Os outros casos são os que
- * este arquivo existe para guardar: provedor sem país, endpoint do operador e
- * modelo local têm de APARECER. Sumir com a linha faria a tela parecer completa
- * e o operador concluir que o texto não sai do país — a conclusão errada que a
- * cláusula de transferência do contrato existe para evitar.
- *
- * O último caso é a defesa em profundidade: valor fora do vocabulário não é
- * país. Se ele chegar assim (texto livre da versão anterior do campo, dado
- * torto de um consumidor que não passou pelo tipo), a tela diz "não declara" em
- * vez de repetir uma afirmação que o contrato não faz.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 

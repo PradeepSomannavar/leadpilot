@@ -6,50 +6,6 @@ import { test, expect } from "./helpers/test";
 
 import { irParaASemanaDoCompromisso } from "./helpers/agenda-semana-integra";
 
-/**
- * O AGENTE MARCA CONSULTA, E O EFEITO APARECE NA AGENDA — a prova em tela da frente 4.
- *
- * ## Por que esta spec existe, e por que os testes de unidade não bastam
- *
- * As cinco ferramentas de agenda têm teste de comportamento — e **todos mockam a camada
- * de baixo**: os dois de leitura mockam `horariosLivresDaOrg` e `listaAgendamentos`, os
- * três de escrita mockam os handlers. Nenhum atravessa ponte, transporte, Bearer, escopo
- * de funil e banco.
- *
- * Então, sem esta spec, nada prova que a IA marca de verdade: prova que cada função faz o
- * que diz **quando a de baixo coopera**. E "ferramentas para o agente realizar ações
- * COMPLETAS" — a frase do pedido — inclui o caminho, não só a função.
- *
- * ## As duas metades, e por que ficam separadas
- *
- * 1. **A linha nasce** (`crm_find_free_slots` → `crm_book_appointment`). Não depende de
- *    tela nenhuma.
- * 2. **O efeito aparece na Agenda**, com autoria da IA.
- *
- * Elas falham por motivos diferentes: a primeira quebra se o MCP, o escopo ou a regra
- * quebrarem; a segunda, se a tela deixar de ler o dado real. Separadas, uma continua
- * provando quando a outra cai — e a segunda esteve bloqueada por horas enquanto a
- * primeira já podia rodar.
- *
- * ## ⚠️ PELO HTTP, NÃO PELO HANDLER — e isso não é preciosismo
- *
- * `agenteChama` fala com `/api/mcp` como um cliente MCP externo. É o transporte que
- * carrega o Bearer, e é o Bearer que carrega `actor:ai_agent`. Chamar o handler em
- * processo pularia justamente a etapa que decide a AUTORIA que a tela mostra — e uma spec
- * que provasse o efeito com a autoria errada provaria a coisa errada com aparência de
- * sucesso.
- *
- * ## ⚠️ O PAPEL DO TOKEN NÃO É ATALHO DE TESTE
- *
- * O seed emite `role:manager` (rank 4). As escritas de agenda pedem `ai_operator` (rank 3)
- * por PARIDADE com as rotas que elas espelham — `POST /api/v1/agenda/agendamentos` exige
- * `agent`, e um atendente humano não configura a régua da agenda. O token alcança porque
- * é maior, não porque afrouxamos nada: `capacidade-alcancavel-pelo-agente.test.ts` cobra
- * que essa restrição continue declarada.
- *
- * Self-contido: cancela o que marcou no final, para reruns ficarem verdes num banco
- * compartilhado com outras sessões.
- */
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const AGENTE_PATH = path.join(process.cwd(), ".e2e-agente-mcp.json");
@@ -78,9 +34,6 @@ function credenciais(): Required<Creds> {
   }
   let c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   if (!c.agenda) {
-    // O seed de agenda é infra compartilhada (`scripts/seed-e2e-agenda.ts`): sem tipo,
-    // jornada e contato, `crm_find_free_slots` responde `sem_responsavel` ou
-    // `publicou_horarios:false` — os caminhos de RECUSA, não o caminho feliz.
     execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit" });
     c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   }
@@ -157,9 +110,6 @@ test.describe("o agente marca consulta", () => {
       fuso_suposto: boolean;
     };
 
-    // O seed publica jornada e fuso de propósito: se algum destes vier "errado", o
-    // problema é o cenário, não a ferramenta — e o teste diria isso em vez de falhar
-    // num expect obscuro lá embaixo.
     expect(livres.publicou_horarios, "o atendente do seed não tem jornada publicada").toBe(true);
     expect(livres.fuso_suposto, "o seed deveria ter semeado o fuso explícito").toBe(false);
     expect(livres.horarios.length, "nenhum horário livre nos próximos 14 dias").toBeGreaterThan(0);
@@ -187,9 +137,6 @@ test.describe("o agente marca consulta", () => {
   });
 
   test("METADE 1b: o agente NÃO marca em horário ocupado — pelo caminho real", async () => {
-    // ⚠️ É O CASO QUE IMPEDE ESTA WAVE DE ABRIR BURACO, e mock não responderia: a recusa
-    // nasce da leitura da jornada e do que JÁ está marcado. Um mock do banco já teria
-    // passado por ela.
     const livres = (await agenteChama(bearer, "crm_find_free_slots", {
       event_type_slug: creds.agenda.tipo_slug,
       dias_a_frente: 14,
@@ -233,10 +180,6 @@ test.describe("o agente marca consulta", () => {
     expect(marcado.marcado).toBe(true);
     marcados.push(marcado.compromisso!.id);
 
-    // ⚠️ `manager`, NÃO o primeiro da lista. `seed-e2e-credentials` cria cinco usuários e
-    // o `admin` tem MFA com challenge — entrar com ele exigiria passar o segundo fator, e
-    // esta spec não é sobre login. O molde (`agente-organiza-operacao`) usa `manager` pela
-    // mesma razão, e `manager` já enxerga a Agenda.
     const usuario = creds.users.manager;
     if (!usuario) throw new Error(".e2e-creds.json sem o usuário `manager`");
     await page.goto(`${APP_URL}/login`);
@@ -248,16 +191,6 @@ test.describe("o agente marca consulta", () => {
 
     await page.goto(`${APP_URL}/app/agenda`);
 
-    // ⚠️ A GRADE DESENHA UMA SEMANA SÓ, e quem marca por API não escolhe qual.
-    //
-    // O horário acima é o PRIMEIRO livre dos próximos 14 dias: antes das 17h ele
-    // é hoje e a grade já o mostra; depois das 17h, quando o resto de hoje
-    // acabou, ele é a segunda-feira — e a grade, parada na semana corrente,
-    // nunca desenha o cartão. A asserção abaixo reprovava com `element(s) not
-    // found`, acusando a Agenda de não mostrar o que a IA marcou.
-    //
-    // Ir até a semana DO COMPROMISSO mantém o que este caso prova (o que a IA
-    // marcou aparece na tela do humano) e tira a hora do run da conta.
     await irParaASemanaDoCompromisso(page, livres.horarios[0]!.inicio);
 
     // O nome do CONTATO é o que prova que é o compromisso certo: o título do tipo

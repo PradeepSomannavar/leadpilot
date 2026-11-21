@@ -7,23 +7,6 @@ import { PaginaDoNegocio } from "./_pagina";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * A PÁGINA INTEIRA DO NEGÓCIO (#4151).
- *
- * ─── O que este arquivo mede, e o que ele NÃO mede ─────────────────────────
- *
- * Mede a MOLDURA: o negócio é o título da página, a etapa está no cabeçalho, os
- * blocos do dossiê estão montados (campos, tarefas, linha do tempo, contato) e o
- * layout nasce de UMA coluna, virando duas só a partir do breakpoint grande. É a
- * diferença entre "a rota deixou de redirecionar" e "a rota devolve a mesma
- * gaveta de 28rem com outro endereço".
- *
- * Não mede o interior de cada bloco — eles têm teste próprio (LeadFieldsForm,
- * TarefasDoNegocio, LeadTimeline…), e um teste de composição que reimplementasse
- * as asserções de todos viraria a segunda implementação que ele deveria impedir.
- * Por isso as peças são substituídas por marcadores, como em `LeadDossier.test`.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({

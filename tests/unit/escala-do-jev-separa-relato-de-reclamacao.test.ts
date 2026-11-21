@@ -1,38 +1,3 @@
-/**
- * A ESCALA DO JEV LIA RELATO COMO RECLAMAÇÃO (issue #2219, ponta 1).
- *
- * ─── O que foi medido ──────────────────────────────────────────────────────
- *
- * Com o Jev decidindo (`climaDoJev === "decidindo"`, ou sem IA de linguagem
- * resolvida), a nota NÃO vem do `SENTIMENT_SYSTEM_PROMPT` — vem de
- * `lib/ai/decisao/clima.ts`, com `score01 = score / teto` (`teto = 4`). O
- * segundo nível era `"cliente insatisfeito ou reclamando"`, que vale 0.25:
- * ABAIXO do `DEFAULT_SENTIMENT_THRESHOLD` (0.3). O caso da #2209 ("Fui
- * bloqueado na Uber") era lido como reclamação e passava para uma pessoa — e o
- * prompt novo do #2216 não alcança este caminho, porque ele só é o insumo da
- * IA de sempre.
- *
- * ─── O que este teste pode e não pode provar ──────────────────────────────
- *
- * O fornecedor é um modelo: não se testa aqui a nota que ele devolve. O que se
- * testa é a RÉGUA que ele recebe — a escala e a instrução, os únicos insumos do
- * desfecho que este repositório controla. A prova é estrutural e anda nas DUAS
- * pontas da issue, cada uma com guarda de vacuidade:
- *
- *   1. o nível do RELATO normaliza para uma nota ACIMA do corte — nenhuma nota
- *      daquele nível aciona a passagem;
- *   2. o nível de INSATISFAÇÃO COM O ATENDIMENTO normaliza ABAIXO do corte —
- *      toda nota dele aciona (o conserto não pode apagar a passagem);
- *   3. a separação é geral: todo nível abaixo do corte fala de atendimento e
- *      NENHUM fala de relato; nenhum nível acima do corte acusa hostilidade.
- *
- * O desfecho no worker (o alerta `ai.sentiment_alert` saindo ou não) está
- * preso em `tests/unit/clima-da-conversa-no-worker.test.ts`, com o Jev
- * decidindo — este arquivo é a régua, aquele é o corte.
- *
- * O worker decide por `decisao.score < threshold`
- * (`workers/ai-sentiment-worker.ts`), por isso a régua daqui usa `<` e não `≤`.
- */
 import { describe, expect, it } from "vitest";
 
 import { NIVEIS_DE_CLIMA } from "@/lib/ai/decisao/clima";

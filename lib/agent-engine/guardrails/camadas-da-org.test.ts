@@ -1,12 +1,3 @@
-/**
- * O PADRÃO DO AMBIENTE que as telas dizem é o que o worker faz.
- *
- * A tela de Segurança (e o cartão do Jev, que depende da camada anti-manipulação)
- * rodam no servidor web; quem roda a camada é o worker, a partir de
- * `turnKnobsFromEnv`. Os dois lados eram escritos à mão, e discordavam: a tela
- * dizia "Desligada" sem `JAILBREAK_CLASSIFIER_MODEL`, e o worker rodava a
- * camada — o knob existe sempre. Aqui os dois são comparados, sem número fixo.
- */
 import { describe, expect, it } from "vitest";
 
 import type { Env } from "../env";

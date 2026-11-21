@@ -86,10 +86,6 @@ describe("POST de teste do agente: isolamento e efeitos explícitos", () => {
       ok: true, user: { id: "ffffffff-ffff-4fff-8fff-ffffffffffff", idioma: "pt-BR" },
       org: { orgId: ORG, role: "admin" },
     });
-    // #2490: o resultado do motor traz `midia` (a preparação das fotos do
-    // produto que a resposta usaria) — o dublê espelha a forma real.
-    // #4129: e `materiais`, pela mesma razão (o material da empresa que a
-    // resposta usaria), com o mesmo desfecho: pendência reprova o teste.
     mocks.preview.mockResolvedValue({
       candidates: [{ body: "Olá!" }],
       proposals: [],
@@ -173,9 +169,6 @@ describe("POST de teste do agente: isolamento e efeitos explícitos", () => {
     const { data } = (await resposta.json()) as {
       data: { status: string; materiais: Array<{ falha?: { code: string } }> };
     };
-    // `guardrails.passou` mede o TEXTO e a mídia do produto
-    // (`avaliarRespostaDeTeste`); o material não entra nessa régua — quem reprova
-    // o teste é o `status`, e é ele que a tela lê como "não aprovado".
     expect(data.status).toBe("blocked");
     expect(data.materiais[0]?.falha?.code).toBe("material_nao_copiado");
   });

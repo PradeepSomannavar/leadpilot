@@ -5,19 +5,6 @@ import { MediaRenderer } from "@/components/inbox/media/MediaRenderer";
 import { MessageBubble } from "@/components/inbox/MessageBubble";
 import type { Message } from "@/lib/types/messaging";
 
-/**
- * A transcrição do áudio no balão do Inbox (#2133).
- *
- * O que já existia na main (#2057): `media_derived_status === "ready"` com
- * texto aparece abaixo do player. O que faltava era o meio do caminho — o
- * worker não grava "pending", a linha nasce `null` e só o worker muda, então
- * `null` é "ainda processando" (DERIVACAO_TERMINADA: ready/failed/skipped).
- * Sem isto o atendente vê o player e não sabe se vai existir texto.
- *
- * Os casos são montados como em tests/unit/inbox-media-renderer.test.tsx:
- * o balão renderizado é o MediaRenderer (dispatcher por message.type) e o
- * MessageBubble só para provar que mensagem sem áudio não muda nada.
- */
 function msg(over: Partial<Message>): Message {
   return {
     id: "m1",

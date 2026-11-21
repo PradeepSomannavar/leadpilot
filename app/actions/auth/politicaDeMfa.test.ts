@@ -1,10 +1,3 @@
-/**
- * Mudar a exigência de verificação da EMPRESA é escrita sensível: quem tem fator
- * cadastrado precisa tê-lo provado nesta sessão (`aal2`), como nas rotas.
- *
- * `mfaEmDivida`, `isMfaEnrolled` e `sessionAal` são os REAIS, sobre um cliente
- * Supabase stub — mockar `mfaEmDivida` seria testar o mock.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as AuthServer from "@/lib/auth/server";

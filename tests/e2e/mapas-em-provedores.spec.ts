@@ -1,16 +1,3 @@
-/**
- * A CHAVE DE MAPAS, PELA TELA (Agente de IA › Provedores, cartão "Mapas").
- *
- * Pedido de uma loja (28/09/2026): o pino de localização chegava só com
- * coordenadas e o agente não sabia a cidade. Com a chave da Geocoding API, o
- * pino ganha rua e cidade aproximadas. Esta spec dirige o que o admin
- * faz: cola a chave, grava, vê só os 4 últimos caracteres, testa, e remove —
- * e confere no banco que a chave ficou CIFRADA e que nunca voltou ao browser.
- *
- * O "Testar" chama o Google de verdade com uma chave falsa: o que se prova é
- * que a tela explica a recusa em vez de dizer "funcionou" (o caminho feliz,
- * com chave real, é provado na instalação — nenhuma chave vai para o CI).
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -101,14 +88,6 @@ test.describe("Mapas em Provedores", () => {
     expect(count).toBe(0);
   });
 
-  /**
-   * O OUTRO LADO: o cartão do pino na conversa. O pino é gravado como a ingestão
-   * grava quando a organização tem a chave (tipo `location`, `metadata.location`
-   * com `aproximado`, corpo de `corpoDaLocalizacao`) — a chamada ao Google em si
-   * é provada em `tests/unit/mapas-pino-com-endereco.test.ts`, com rede de mentira.
-   * Aqui se prova que o endereço atravessa a rota da conversa e aparece no cartão,
-   * marcado "(aprox.)", com o texto inteiro no `title` (o cartão corta com `…`).
-   */
   test("o cartão do pino na conversa mostra a rua e a cidade aproximadas", async ({ page }) => {
     const c = creds();
     const PREFIXO = "Pino Aproximado E2E";

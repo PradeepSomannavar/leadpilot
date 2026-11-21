@@ -1,24 +1,3 @@
-/**
- * LINKS NO CORPO DA MENSAGEM DO INBOX (#4576).
- *
- * O relato: endereço mandado na conversa (pelo cliente ou pela equipe) aparece
- * como texto comum — no WhatsApp o mesmo endereço é clicável. A tela antiga
- * renderizava o corpo como UMA string dentro do `<p>`; nada ali é âncora.
- *
- * Os quatro casos que a issue pede, mais dois que o conserto não pode perder:
- *
- *   1. `https://…` no meio da frase  → âncora, nova aba, `rel` seguro;
- *   2. `www.…` sem protocolo         → âncora para `https://www.…`;
- *   3. `javascript:`                 → NÃO vira link (é texto);
- *   4. mensagem sem URL              → texto puro, quebras e espaços intactos;
- *   5. legenda de mídia              → o texto ao lado do anexo também linka;
- *   6. `<b>` no corpo                → sai como TEXTO, nunca como marcação
- *      (o link é criado por código; não há `dangerouslySetInnerHTML`).
- *   7. citação clicável (#4575)      → o endereço citado sai como texto: link
- *      dentro do <button> da citação é controle interativo aninhado.
- *
- * Sem provider de idioma o `t()` degrada para a chave (pt-BR).
- */
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 

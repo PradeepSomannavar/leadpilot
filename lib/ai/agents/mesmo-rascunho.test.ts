@@ -1,23 +1,3 @@
-/**
- * O BOTÃO "PUBLICAR" PRECISA ACENDER DEPOIS DE SALVAR.
- *
- * Defeito medido numa instalação em produção: quem editou as
- * instruções do agente, salvou o rascunho e foi publicar encontrou o botão cinza
- * com "Salve o rascunho antes de publicar" — para sempre. Salvar de novo repetia
- * o ciclo, e a versão nova só entrou no ar por fora da tela.
- *
- * A causa não era o conteúdo: era a comparação. A tela perguntava
- * `JSON.stringify(form) !== JSON.stringify(baseline)`, e duas diferenças que não
- * são edição derrubavam isso:
- *
- *   • o servidor completa campos (a versão carregada não tinha `send_window`;
- *     a salva volta com `send_window: null`);
- *   • `jsonb` reordena as chaves (`{ignore_groups, ignore_self}` volta como
- *     `{ignore_self, ignore_groups}`) — mesmo conteúdo, string diferente.
- *
- * Estes casos são os dois de produção, mais o contraste que prova que a régua
- * não virou "tudo é igual".
- */
 import { describe, expect, it } from "vitest";
 import { mesmoRascunho, textoEstavel } from "./mesmo-rascunho";
 

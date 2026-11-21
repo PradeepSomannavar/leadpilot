@@ -1,22 +1,3 @@
-/**
- * Medição do pior caso da janela de rajada — contato falante, teto da janela.
- *
- * A issue #1390 pede o número: "hoje cada mensagem empurra o `run_after` para
- * frente, e ninguém mediu o pior caso com contato falante". O que a medição
- * mostra (e o `decidirRajada` de verdade, com fila falsa fazendo o papel do
- * banco):
- *
- *   - a janela é ANCORADA no job que a abriu — nada aqui empurra `run_after`
- *     para frente; quem não está dentro dela abre janela nova;
- *   - por isso a espera de uma mensagem não cresce com o tamanho da rajada: com
- *     a lane livre, o teto é `debounceMs` + a espera do próximo tick de claim;
- *   - o teto real é a LANE: enquanto o turno anterior está rodando, o job novo
- *     não pode ser claimado (o claim não abre dois jobs do mesmo contato), e a
- *     espera da mensagem vira `turno + debounceMs`. É este o número que a
- *     decisão de knob precisa olhar.
- *
- * Determinístico de propósito: relógio fixo, fila falsa, nada de timer real.
- */
 import { expect, it, vi } from 'vitest';
 import type pg from 'pg';
 
@@ -158,9 +139,6 @@ it('mede a rajada com turno curto: o teto é a janela mais o tick de claim', asy
 
 it('mede a rajada com turno longo: a espera deixa de ser a janela e passa a ser a fila da lane', async () => {
   const resumo = await simular({ ...base, turnoMs: 12_000 });
-  // Medido: com o turno (12s) segurando a lane, o job novo não é claimado e a
-  // espera cresce com a fila — 112s para a última mensagem da rajada. O teto
-  // não é o debounce; é a duração do turno × fila na frente.
   expect(resumo).toEqual({
     turnos: 12,
     mensagens: 24,
@@ -179,9 +157,6 @@ it('mede a rajada apertada: a janela junta o lote inteiro num turno só', async 
     turnoMs: 3_000,
     quantasMensagens: 12,
   });
-  // Medido: 12 mensagens em 2,2s viram 2 turnos — o primeiro leva 10 mensagens.
-  // É para isto que a janela existe: sem ela seriam 12 turnos, 12 respostas e
-  // 12× o custo de LLM para a mesma conversa.
   expect(resumo).toEqual({
     turnos: 2,
     mensagens: 12,

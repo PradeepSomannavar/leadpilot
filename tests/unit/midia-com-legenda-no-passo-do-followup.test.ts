@@ -1,22 +1,3 @@
-/**
- * MÍDIA COM LEGENDA NO PASSO DE MENSAGEM DO FOLLOW-UP (#2734) — o CONTRATO.
- *
- * ═══ Por que este arquivo existe ═══
- *
- * Dois contratos do follow-up mudam com esta entrega, e os dois são de forma:
- *
- *  1. `classificarMidiaComLegenda` — a régua de tipo que a automação E o
- *     follow-up consultam. Ela é o único lugar onde o corte mora; o #2972 a
- *     ampliou para áudio, vídeo e documento qualquer (o `.docx`/`.xlsx` deixou
- *     de ser recusado, que era o que empurrava o operador ao script externo).
- *  2. `actionConfigSchema` (modo `text`) — o `media_url` opcional. "Opcional" é a
- *     metade que protege o que já está publicado: os grafos em produção NÃO têm a
- *     chave, e um campo obrigatório os invalidaria no próximo save do editor.
- *
- * O `strictObject` do schema é o par do primeiro: `media_url` no modo `ai_message`
- * (onde quem escreve é o modelo, e a mídia não tem de quem ser legenda) precisa ser
- * RECUSADO, não ignorado em silêncio.
- */
 import { describe, expect, it } from "vitest";
 
 import { corpoDoEnvio } from "@/lib/agent-engine/edge/crm/send-message";
@@ -56,9 +37,6 @@ describe("classificarMidiaComLegenda — imagem, vídeo, áudio e documento", ()
   });
 
   it("aceita documento que NÃO é PDF — planilha, docx, zip e csv saem como `document`", () => {
-    // #2972: era aqui que o `.xlsx` de preços e o `.docx` de contrato paravam de
-    // propósito, o que devolvia o operador ao script externo que a issue aposenta.
-    // Eles passam por `kindFromMime` como `document` e saem por `sendFile`.
     for (const url of [
       "https://cdn.exemplo/custos.xlsx",
       "https://cdn.exemplo/contrato.docx",
@@ -128,9 +106,6 @@ describe("corpoDoEnvio — a mídia do passo chega ao handler como MÍDIA, não 
   };
 
   it("url de imagem: `type: image` + `media_url` + mime, e a legenda no body", () => {
-    // Este é o caminho do WORKER do follow-up (`channel.send` → `sendTurnMessage` →
-    // `sendMessageHandler`). Se a URL não fosse mapeada aqui, o passo "com mídia"
-    // mandaria só a legenda — exatamente o "texto solto" que a entrega proíbe.
     expect(
       corpoDoEnvio(
         { ...base, body: "legenda", media: { url: "https://cdn.exemplo/a.png", mime: "image/png", type: "image" } },

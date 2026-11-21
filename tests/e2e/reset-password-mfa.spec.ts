@@ -1,13 +1,3 @@
-/**
- * Regressão: redefinição de senha para conta COM MFA. O link de recuperação dá
- * uma sessão AAL1; o GoTrue exige AAL2 para trocar a senha quando há fator
- * verificado. A tela de reset precisa pedir o código TOTP e elevar a sessão
- * antes do update — senão nenhuma conta com MFA consegue se recuperar.
- *
- * Usa a conta admin seedada (tem TOTP verified + secret conhecido em
- * .e2e-creds.json). Troca a senha durante o fluxo e RESTAURA no afterAll para
- * não quebrar as demais specs.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 

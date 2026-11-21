@@ -1,12 +1,3 @@
-/**
- * A APROVAÇÃO do cadastro com aprovação (migration 0383, recorte do PR #714).
- *
- * Aprovar é o único ponto em que a empresa nasce nesse modo. O que estes casos
- * prendem: a empresa nasce só com aprovação, com o nome do PEDIDO (nunca do
- * cliente); recusar não cria nada; e o e-mail só vale se o provedor de auth já
- * o confirmou — o cliente administrativo daqui não tem `updateUserById`, então
- * qualquer tentativa de confirmar e-mail pelo servidor quebraria o caso.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { audit } from "@/lib/audit";

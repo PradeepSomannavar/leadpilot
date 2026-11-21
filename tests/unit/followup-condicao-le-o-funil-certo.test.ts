@@ -5,20 +5,6 @@ import { avancarEnrollmentAtivo, type AdminClient } from "../../lib/followup/eng
 import type { EnrollmentRow } from "../../lib/followup/node-handlers";
 import type { FlowGraph, FlowNode } from "../../lib/followup/graph-schema";
 
-/**
- * Item 11 — a condição por etapa tem de ler a oportunidade do funil CERTO.
- *
- * `loadLeadFacts` escolhia o card do contato pelo `updated_at` mais recente,
- * sem filtrar funil. Medido na instalação do relato (15/10/2026): quatro funis
- * ativos, e dos 2 contatos com card em mais de um deles, nos DOIS o card que o
- * motor escolheria era o de Captação na etapa «Perdido (manter)» — um fluxo de
- * Vendas lia "perdido" e nunca casava a condição.
- *
- * A âncora é o GRAFO: as etapas que ele cita dizem de que funil o fluxo fala.
- * Zero etapas citadas, ou etapas de funis diferentes, devolvem o comportamento
- * de antes — é o que preserva fluxo publicado de outras instalações.
- */
-
 /** Identificadores SINTÉTICOS. Fixture nunca copia id do banco — ver `tests/unit/sem-identificador-de-producao.test.ts`. */
 const FUNIL_VENDAS = "22222222-2222-4222-8222-222222222222";
 const FUNIL_CAPTACAO = "11111111-1111-4111-8111-111111111111";
@@ -132,11 +118,6 @@ function grafo(etapa: string): FlowGraph {
   } as unknown as FlowGraph;
 }
 
-/**
- * Banco falso explícito (NÃO `Proxy`): o que está sob medição é justamente
- * QUAIS argumentos `loadLeadFacts` recebe, e um Proxy que responde a qualquer
- * chave esconderia isso.
- */
 function bancoFalso(opts: { funis?: (string | null)[]; comMetodo?: boolean }) {
   const loadLeadFacts = vi.fn(async () => ({ lead_stage: ETAPA_INTERESSADO, tags: [] }));
   const loadFunisDasEtapas = vi.fn(async () => opts.funis ?? []);

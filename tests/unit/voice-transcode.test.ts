@@ -2,29 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Nota de voz gravada no browser → o formato que o WhatsApp aceita.
- *
- * ─── O defeito, medido em produção ──────────────────────────────────────────
- *
- * O `MediaRecorder` do Chrome não sabe gravar `audio/ogg`: aceita o pedido, cai
- * no fallback `audio/webm;codecs=opus`, e o canal oficial recusa DEPOIS de
- * aceitar o envio —
- *
- *   131053 Media upload error — "Make sure the media URL is publicly
- *   accessible and in a supported format."
- *
- * A mensagem culpa a URL, e a URL estava certa: `webm` não está na lista de
- * formatos aceitos (MP3, OGG, AMR, AAC). O operador vê "falhou" numa nota de
- * voz que gravou normalmente.
- *
- * ─── O que estes casos prendem ──────────────────────────────────────────────
- *
- * Que a conversão aconteça só quando precisa, que ela não seja um caminho
- * frágil (falhar devolve o original, nunca derruba o upload), e que o mime
- * DEVOLVIDO seja o do arquivo guardado — devolver o original mandaria o canal
- * buscar um `webm` que já não existe, que é o mesmo defeito um passo adiante.
- */
 import { extFromMime } from "@/lib/messaging/media/types";
 import { validateOutboundMedia } from "@/lib/messaging/media/upload-validation";
 import {
@@ -68,9 +45,6 @@ describe("a conversão", () => {
   it("devolve ogg quando dá certo", async () => {
     // Tipado com os args reais: o teste lê o 1º, e `async () => {}` o esconde.
     const run = vi.fn(async (_args: string[], _cwd: string) => {});
-    // O dublê de ffmpeg não escreve arquivo, então o read falha e cai no
-    // caminho de erro — que é justamente o próximo caso. Aqui o que importa é
-    // que ffmpeg SEJA chamado com os argumentos certos.
     await transcodificarNotaDeVoz(webm, { run });
     expect(run).toHaveBeenCalled();
     const args = run.mock.calls[0]?.[0] ?? [];
@@ -112,16 +86,10 @@ describe("a conversão", () => {
   });
 
   it("o destino é o mime que a plataforma aceita — COM o codec", () => {
-    // `base audio/ogg not supported` está na doc do canal oficial. Sem o
-    // `codecs=opus` o Storage serve o Content-Type que a plataforma recusa, e o
-    // 131053 volta — só que agora culpando um arquivo que está certo.
     expect(VOICE_MIME).toBe("audio/ogg;codecs=opus");
   });
 
   it("o mime de destino continua rendendo a extensão e a categoria certas", () => {
-    // O `;codecs=opus` passa por dois pontos que cortam no `;`. Se um deles
-    // deixar de cortar, o arquivo vira `.bin` no bucket ou perde a categoria
-    // `audio` — e a nota de voz sai como documento.
     expect(extFromMime(VOICE_MIME)).toBe("ogg");
     expect(validateOutboundMedia(VOICE_MIME, 1024)).toEqual({ ok: true, kind: "audio" });
   });
@@ -145,13 +113,6 @@ describe("o elo que some sem barulho", () => {
   });
 });
 
-/**
- * F2 (ADR-0006): o iPhone grava `audio/mp4` (AAC) — o Safari anterior ao 18.4
- * não grava webm nem ogg. O WAHA converte sozinho, mas os canais oficiais só
- * aceitam opus como nota de voz. Por isso, QUANDO o arquivo é uma nota de voz
- * do gravador (`notaDeVoz`), tudo que não é ogg vira opus. Sem a marca, um m4a
- * enviado por token segue intacto: uma música não pode virar opus mono de 24k.
- */
 describe("nota de voz gravada no iPhone (F2)", () => {
   it("com notaDeVoz, mp4/aac/m4a precisam converter; sem a marca, não", () => {
     for (const m of ["audio/mp4", "audio/aac", "audio/x-m4a", "audio/mp4;codecs=mp4a.40.2"]) {
@@ -208,11 +169,6 @@ describe("nota de voz gravada no iPhone (F2)", () => {
   });
 });
 
-/**
- * F2: o Safari do iPhone (antes do 18.4) não toca ogg/opus. Para tocar, o
- * servidor converte NA HORA para AAC em MP4 e não guarda nada — a cópia
- * derivada escaparia do expurgo e da anonimização.
- */
 /** A lista de formatos aceitos vem inteira e antes do `-i`; depois dele ela não vale para a entrada. */
 function listaAntesDaEntrada(args: string[]): void {
   const i = args.indexOf("-i");

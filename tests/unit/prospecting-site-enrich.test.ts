@@ -151,9 +151,6 @@ describe("enriquecerSitesPendentes", () => {
     const { pool, curas } = bancoFake([]);
     vi.mocked(auditarSites).mockResolvedValue([] as never);
     await enriquecerSitesPendentes(pool, "org", "req", Date.now() + 60000, "camp-1");
-    // O UPDATE em lote cura as linhas órfãs (sem website): medidas 116 na org —
-    // sem ele, a tela mostra "A verificar" para sempre (o select de rede exige
-    // `website` não-nulo, então essas linhas nunca chegavam ao veredito puro).
     const cura = curas.find(
       (u) => u.sql.includes("data->'site' is null") && u.sql.includes("data || jsonb_build_object('site'"),
     );

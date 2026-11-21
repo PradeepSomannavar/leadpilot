@@ -9,29 +9,17 @@ import {
   type CatalogoDeVersoes,
 } from "./fixtures/catalogo-extensoes";
 
-// J26 — atualizar, desfazer a última troca, remover e reinstalar, pela tela, como o responsável
-// pela instalação faria. As asserções esperam a mutação e a recarga da lista; o prazo sobe pelo
-// mesmo motivo medido no J25 (duas idas ao servidor sob carga).
 const expect = expectBase.configure({ timeout: 20_000 });
 
 const EVIDENCE = "evidence/extensoes/versao";
 
 test.use({ trace: "on" });
-// O prazo vale para o arquivo inteiro, e não só dentro do corpo: gravar o trace de uma jornada de
-// quatro minutos acontece depois do corpo e estourava os 30 s da configuração global (medido na
-// segunda rodada: oito capturas gravadas, trace.zip incompleto, "Test timeout of 30000ms").
 test.describe.configure({ timeout: 480_000 });
 
 let atores: AtoresDasExtensoes | undefined;
 let catalogo: CatalogoDeVersoes | undefined;
 const contextosExtras: BrowserContext[] = [];
 
-/**
- * Registra cada aviso (toast) assim que ele entra na página. Um aviso dura 4 s na tela; com a
- * máquina carregada, o Playwright chegou a olhar só depois de ele sair (medido na terceira
- * rodada: admissão concluída no banco, aviso nunca flagrado). O registro não perde o aviso, e a
- * asserção continua sendo sobre o texto que a pessoa viu.
- */
 async function registrarAvisos(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const vistos: string[] = [];
@@ -79,12 +67,6 @@ async function trocarOrganizacao(page: Page, organizationId: string): Promise<vo
   await novoDocumento;
 }
 
-/**
- * Espera a gestão carregar a lista. Com o Supabase sintético sobrecarregado (autenticação em 504,
- * checagem de papel em 500), a leitura falha e a tela mostra "Tentar novamente"; a prova ficava
- * esperando uma aba que só volta com esse clique (medido: 7 min parada). Ela clica como uma pessoa
- * faria, registra cada nova tentativa como anotação no relatório, e desiste depois de três.
- */
 async function esperarGestao(page: Page): Promise<void> {
   const abas = page.getByRole("tablist", { name: "Extension sections" });
   const indisponivel = page.getByTestId("extensions-unavailable");
@@ -386,9 +368,6 @@ test("atualiza, desfaz com o catálogo fora do ar, remove e reinstala sem decidi
       .getByTestId(`extension-install-confirm-${catalogo!.publisher}-${catalogo!.name}-1.1.0`)
       .click();
 
-    // A Atividade recente lista recibos de rodadas anteriores: sem a identidade desta rodada, um
-    // "Atualização · Falhou" antigo satisfazia o filtro antes de esta falha existir (medido na
-    // quarta rodada: a tela passou e o banco ainda não tinha o recibo).
     const recibo = page
       .locator('[data-testid^="extension-operation-"]')
       .filter({ hasText: `${catalogo!.publisher}/${catalogo!.name}` })

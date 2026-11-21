@@ -12,22 +12,6 @@ import {
   sql,
 } from "./gov-helpers";
 
-/**
- * #4023 — OS INVARIANTES DE BANCO DA PESQUISA DE SATISFAÇÃO.
- *
- * O que só o Postgres pode provar (o teste de unidade usa um duplo de banco):
- *
- *   1. UM pedido aberto por conversa é o ÍNDICE que garante "pergunta uma vez".
- *      O duplo reproduz a regra; aqui ela é a constraint de verdade.
- *   2. A nota é de quem GERENCIA: `manager` lê, `agent` não lê — pela policy,
- *      não pela tela. E cliente de outra empresa não lê nada.
- *   3. `sem_nota` não entra na média (`fn_satisfacao_resumo`) e o pedido vencido
- *      vira `sem_nota` por `fn_satisfacao_fechar_vencidas`.
- *
- * Tudo roda com o `baseline.sql` reaplicado pelo `scripts/test-db.sh`, então a
- * passada dupla (install + update) prova a idempotência da migration de espelho.
- */
-
 const VIZINHA_ORG = "96920000-0000-4000-8000-000000000001";
 const VIZINHA_ADMIN = "96920000-1111-4000-8000-000000000001";
 const VIZINHA_CONTACT = "96920000-3333-4000-8000-000000000001";

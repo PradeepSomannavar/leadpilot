@@ -13,11 +13,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/**
- * A jornada do seed do e2e: seg–sex, 09:00–18:00 em São Paulo, de 30 em 30
- * minutos, 60 minutos de aviso mínimo. São Paulo é UTC-3 o ano todo (sem
- * horário de verão desde 2019), então a hora de parede vira instante somando 3.
- */
 function horariosDoSeed(agora: Date, de: Date, ate: Date): Record<string, HorarioLivre[]> {
   const mapa: Record<string, HorarioLivre[]> = {};
   const aviso = agora.getTime() + 60 * 60_000;
@@ -39,11 +34,6 @@ function horariosDoSeed(agora: Date, de: Date, ate: Date): Record<string, Horari
   return mapa;
 }
 
-/**
- * A agenda como `app/app/agenda/_client.tsx` a monta: o mês da consulta mora
- * FORA do painel e só muda pelo `onMesVisivel`; a consulta pede a janela desse
- * mês. Aqui a "consulta" responde na hora — o que se mede é a decisão do painel.
- */
 function Agenda({ hoje, publicou = true }: { hoje: string; publicou?: boolean }) {
   const ancora = ancoraLocalDoDia(hoje);
   const [mesDoPainel, setMesDoPainel] = React.useState(() => startOfMonth(ancora));

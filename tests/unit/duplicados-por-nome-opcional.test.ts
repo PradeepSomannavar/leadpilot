@@ -1,19 +1,3 @@
-/**
- * #4138 — a sugestão de duplicado pelo NOME é opção da empresa, desligada por
- * padrão, e o par com identidade forte CONTRADITÓRIA não é sugerido.
- *
- * A régua de sugestão em si (palavra rara, nome contido, dispensa) já é provada
- * em `contatos-duplicados-nome-parecido.test.ts` e não é repetida aqui. O que
- * este arquivo fixa é o que a #4138 acrescenta:
- *
- *   - a opção nasce DESLIGADA, e só o booleano `true` liga;
- *   - com ela desligada, a varredura por nome não roda (a rota é a dona disso, e
- *     está provado em `app/api/v1/contacts/duplicates/route.test.ts`);
- *   - dois CPFs diferentes NÃO formam par: é a régua
- *     que separa sugestão útil de ruído;
- *   - telefone diferente continua formando par (fixo + celular, B1 da issue);
- *   - acento, caixa e espaço sobrando não impedem o par.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -71,10 +55,6 @@ describe("#4138 · a opção da empresa", () => {
 
 describe("#4138 · identidade forte que se contradiz", () => {
   it("3. ⭐ telefone diferente nos dois lados: o nome AINDA forma par (fixo e celular)", () => {
-    // O B1 da issue: a mesma empresa com dois números — comercial e WhatsApp, ou
-    // fixo e celular. Número diferente NÃO é contradição; a regra "um número, uma
-    // ficha" governa o agrupamento forte, não a sugestão por nome.
-    // Sabotagem: fazer `identidadeForteConflita` olhar telefone derruba este caso.
     const pares = encontrarParecidosPorNome([
       contato("a", { name: "Clínica Santos Odontologia", phone_number: "+553****0010" }),
       contato("b", { name: "Santos Odontologia Clínica", phone_number: "+553****0020" }),
@@ -118,9 +98,6 @@ describe("#4138 · identidade forte que se contradiz", () => {
   });
 
   it("7. não afrouxa o motivo FORTE: mesmo telefone segue no grupo forte, e não vira par de nome", () => {
-    // Sabotagem: fazer `identidadeForteConflita` devolver `true` para telefone
-    // IGUAL (em vez de diferente) apagaria o par forte da tela — a regressão que
-    // a entrega não pode causar.
     const a = contato("a", { name: "Clínica Santos Odontologia", phone_number: "+5531911116398" });
     const b = contato("b", { name: "Santos Odontologia Clínica", phone_number: "+5531911116398" });
     expect(identidadeForteConflita(a, b)).toBe(false);

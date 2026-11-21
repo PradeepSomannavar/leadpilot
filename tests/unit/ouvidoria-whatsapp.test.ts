@@ -1,29 +1,3 @@
-/**
- * A OUVIDORIA PELO WHATSAPP — E A CONFIRMAÇÃO SÓ DEPOIS DA GRAVAÇÃO (#3611, fatia 2).
- *
- * Três garantias, e cada caso existe porque a sua ausência é um defeito que
- * ninguém veria na tela:
- *
- * 1. **⭐ A confirmação vem DEPOIS da gravação.** É a frase literal da issue. O
- *    caso que importa não é "o protocolo sai bonito" — é o que acontece quando a
- *    gravação FALHA: a pessoa não pode receber protocolo nenhum, porque um
- *    número anotado que não existe em lugar nenhum é pior do que a mensagem de
- *    erro. Por isso o dublê de banco recusa o INSERT de propósito, e o teste lê
- *    as respostas enviadas.
- *
- * 2. **A conversa da Ouvidoria não toca no funil.** É o controle central,
- *    herdado da fatia 1: o caso chama a função REAL da ingestão
- *    (`aplicarEfeitosPosEntrada`) e mede que `garantirLeadDaConversa` não foi
- *    chamado e que `ai_agent.dispatch_requested` não foi emitido.
- *
- * 3. **Desligado mantém o comportamento de hoje.** Sem `settings.ouvidoria.ativa`
- *    a mensagem segue o caminho de sempre — sem resposta, com card. É o
- *    controle que prova que este módulo é opt-in e não sequestrou a ingestão.
- *
- * O protocolo devolvido é o da LINHA GRAVADA: o caso lê a linha em
- * `ouvidoria_manifestacoes` e compara com o texto enviado, em vez de confiar no
- * retorno da função.
- */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -34,10 +8,6 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
-// O módulo da INSTALAÇÃO (`modulos_instalados`): o dublê de banco não serve essa
-// tabela. `moduloLigado` é a chave que o registro confere; `moduloLigadoComMemo`
-// é a que a lista de desvios da ingestão confere. A leitura real é medida em
-// `lib/instalacao/modulos.test.ts`.
 const { moduloLigado, moduloLigadoComMemo } = vi.hoisted(() => ({
   moduloLigado: vi.fn(),
   moduloLigadoComMemo: vi.fn(),
@@ -147,10 +117,6 @@ function rascunhoGravado(registro: Db): RascunhoDaOuvidoria | null {
   return lerRascunho(linha?.metadata, new Date("2026-10-28T12:00:00.000Z"));
 }
 
-/**
- * Portas com a gravação REAL (fatia 1) contra o dublê de banco: é isso que
- * permite conferir o protocolo na LINHA, não no retorno.
- */
 function portas(registro: Db, coletor: Array<{ texto: string; chave: string }>): PortasDaOuvidoria {
   return {
     async responde({ texto, chave }) {
@@ -173,10 +139,6 @@ beforeEach(() => {
   moduloLigado.mockResolvedValue(true);
   moduloLigadoComMemo.mockResolvedValue(true);
 });
-
-// ---------------------------------------------------------------------------
-// 1. o que a pessoa escreveu
-// ---------------------------------------------------------------------------
 
 describe("reconhecimento do pedido", () => {
   it("a palavra da ouvidoria e os verbos de reclamar abrem o fluxo", () => {
@@ -210,10 +172,6 @@ describe("reconhecimento do pedido", () => {
     expect(ehCancelamento("desisto")).toBe(true);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 2. o rascunho e o resumo
-// ---------------------------------------------------------------------------
 
 describe("rascunho da manifestação", () => {
   it("metadata sem rascunho, ou com lixo, é conversa comum", () => {
@@ -258,10 +216,6 @@ describe("rascunho da manifestação", () => {
     expect(longo.endsWith("…")).toBe(true);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 3. o fluxo da conversa
-// ---------------------------------------------------------------------------
 
 describe("conversa da Ouvidoria no WhatsApp", () => {
   it("abre com as boas-vindas e guarda o relato da PRÓPRIA mensagem de abertura", async () => {
@@ -525,10 +479,6 @@ describe("conversa da Ouvidoria no WhatsApp", () => {
     expect(registro.escritas).toHaveLength(0);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 4. o desvio na ingestão — o controle central da issue
-// ---------------------------------------------------------------------------
 
 function entradaDaIngestao(over: Partial<EntradaDeMensagem> = {}): EntradaDeMensagem {
   return {

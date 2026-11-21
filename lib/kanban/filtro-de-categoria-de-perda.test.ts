@@ -1,18 +1,3 @@
-/**
- * FILTRAR POR CATEGORIA DE PERDA, INCLUSIVE PELO QUE NÃO TEM CATEGORIA (#4437).
- *
- * O filtro do quadro agrupa pela categoria que o MOTIVO tem no funil — a
- * categoria não é coluna do negócio, é configuração (`settings.lost_reasons`).
- * Dois buracos fechados aqui:
- *
- *  1. o motivo SEM categoria não casava com opção nenhuma e ficava fora de
- *     qualquer recorte (justamente os administrativos: "É fornecedor", "Card
- *     duplicado"). Ele ganhou o balde explícito "Sem categoria", o mesmo do
- *     relatório — filtrar e ler o relatório passam a falar do mesmo grupo;
- *  2. a categoria do funil continua mandando, mesmo depois de a categoria ser
- *     ESCONDIDA da lista: esconder é não oferecer aos outros motivos, não é
- *     apagar o dado de quem já a usa.
- */
 import { describe, expect, it } from "vitest";
 
 import { applyFilters } from "@/lib/kanban/filters";
@@ -79,9 +64,6 @@ describe("filtro por categoria de perda (#4437)", () => {
   });
 
   it("motivo só com espaços é «sem motivo», não «sem categoria» — e o balde não o inventa", () => {
-    // `trim` é a mesma régua do save: um motivo em branco não é um motivo. Ele
-    // cai no balde de "sem dado", não no de "sem categoria" — misturar os dois
-    // faria o relatório contar duas vezes a mesma ausência.
     expect(
       applyFilters(
         [perda("vazio", "   ")],

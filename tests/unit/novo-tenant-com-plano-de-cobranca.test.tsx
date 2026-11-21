@@ -1,9 +1,3 @@
-/**
- * /admin/tenants/new (spec da cobrança §9). Desligada: o formulário de sempre,
- * com o rótulo "Plano". Ligada: "Plano de cobrança" no lugar, o padrão é
- * "Sem cobrança (isenta)" (nada é cobrado sem escolha explícita do dono), e o
- * rótulo antigo não vai no pedido. Escolher um plano pela tela é provado no e2e.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";

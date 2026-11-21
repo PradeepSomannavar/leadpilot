@@ -1,52 +1,3 @@
-/**
- * O CAMINHO DE ENVIO DO TERCEIRO CANAL, PELO HANDLER — não pelo adapter.
- *
- * Por que este arquivo existe, sendo que o PR já traz 5 suítes de canal: as 5
- * exercitam `zernioAdapter.send()` direto, com a credencial e a thread entregues
- * na mão. Nenhuma passa por `sendMessageHandler`, que é a ÚNICA porta de saída
- * do sistema (UI, automação, MCP e o agente entram todos aqui). O que o adapter
- * devolve e o que a linha de `messages` acaba dizendo são duas coisas — e é a
- * segunda que o operador vê na tela.
- *
- * Duas classes que só aparecem deste lado do seam:
- *
- * ## 1. A coluna do select, que se perde sem barulho
- *
- * `conversations.provider_conversation_id` chega ao adapter por três elos
- * (string do `select` → campo do tipo `Joined` → argumento do `adapter.send`), e
- * o primeiro é uma **string** consumida por `as unknown as Joined`: apagá-la não
- * gera erro de tipo, não muda nenhum símbolo e nenhum `grep` a acha. O valor
- * simplesmente volta `undefined` em runtime, e só neste canal, e só quando
- * alguém responde dentro da janela de 24h.
- *
- * O PR guarda esse elo por REGEX no fonte (`/group_chat_id,\s*provider_conversation_id/`
- * em `canal-zernio-vocabulario.test.ts`). Regex de posição é o guarda errado
- * aqui por um motivo medido: o #194 reescreve EXATAMENTE essa linha para
- * acrescentar `wa_lid` no embed de contatos, os dois lados conflitam, e quem
- * resolver o conflito pode legitimamente reordenar as colunas. O guarda de texto
- * reprova uma resolução correta e aprova uma errada que mantenha a ordem.
- *
- * Aqui o dublê de Supabase **projeta a linha pelo `select` que o handler pediu**
- * — coluna que não está no `select` não chega, igual ao PostgREST. Assim o que
- * se prova é o elo, não a grafia dele. (A não-vacuidade do projetor tem caso
- * próprio: sem ele, todo caso abaixo passaria por acidente.)
- *
- * ## 2. Nenhum desfecho pode dizer `sent` sem nada ter saído
- *
- * `sent` é o que a Central mostra como entregue ao canal. Histórico medido: com
- * credencial ausente, `zernioAdapter.send` devolvia `{ externalId: null }` sem
- * tocar a rede — o contrato de "canal não conectado" que o oficial também
- * carregava — e o handler, que só olha se houve exceção, gravava `sent`. Num
- * produto self-host ninguém está olhando: o dono da instalação lê "enviada" e
- * conclui que o produto funciona.
- *
- * Os DOIS canais trocaram esse contrato por LANÇAR `*_not_configured`, e quem
- * decide passou a ser o `send` (async), porque o pre-check síncrono não alcança
- * o banco — onde a credencial de quem conectou pela tela mora (o intermediado
- * primeiro; o oficial na #674). Este arquivo cobre os dois lados pelo canal
- * oficial: o envio que SAI com a credencial da sessão e a fila com motivo
- * nomeado quando não há credencial nenhuma.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -67,20 +18,6 @@ const USER = "55555555-5555-4555-8555-555555555555";
 const CONTA = "6a3572a15f7d1751ab117832";
 const THREAD = "6a76a2dc4b8fe115e5f6c300";
 
-// O admin client é usado para assinar mídia e para resolver a credencial de
-// sessão. Aqui a sessão NUNCA tem credencial gravada (é o estado de quem só
-// configurou env), então o `select` devolve linha vazia.
-/**
- * O estado da credencial de sessão que a resolução encontra no "banco".
- *
- * - `token` → instalação de uma organização só (quem conectou pela tela e não
- *   escreveu `.env`);
- * - `porOrg` → busca filtrada por organização (#236): a chave é
- *   `organization_id|phone_number_id`, e cada tenant tem o SEU cifrado e o SEU
- *   token — é o que prova que cada organização envia pelo token dela;
- * - `erro` → falha de consulta (PGRST116 etc.);
- * - `decifravel: false` → a decifra devolve null (GUC da chave ausente).
- */
 const credencialDaSessao: {
   token: string | null;
   porOrg: Record<string, { cifrado: string; token: string }> | null;
@@ -98,10 +35,6 @@ vi.mock("@/lib/supabase/admin", () => ({
         }),
       }),
     },
-    // Cadeia ENCADEÁVEL: a resolução por sessão filtra `organization_id`, o
-    // identificador do provider E `archived_at is null` (issue #236 /
-    // migration 0165). Um stub em que `eq()` já entrega `maybeSingle` deixa de
-    // casar com o código real — e mock que não casa testa o mock.
     from: () => {
       const filtros: Record<string, unknown> = {};
       const alvo: Record<string, unknown> = {
@@ -181,12 +114,6 @@ function conversaCompleta(forma: Forma = {}): Row {
   };
 }
 
-/**
- * O dublê é o COMPARTILHADO (`tests/helpers/duble-do-handler.ts`), LIGADO EM
- * `projetarConversa`: ele honra o `select` como o PostgREST — coluna que não
- * foi pedida não chega —, que é o elo que este arquivo prova. As capturas que
- * os casos leem (`estado.*`) são as do helper, lidas ao vivo.
- */
 function dubleDe(linhaCompleta: Row, espelhoDoModelo: Row | null = null) {
   const { supabase, capturas } = criarDubleDoHandler({
     conversation: linhaCompleta,
@@ -255,20 +182,6 @@ describe("o projetor do dublê é discriminante (guarda de vacuidade)", () => {
     expect(projetar(linha, "id, group_chat_id")).not.toHaveProperty("provider_conversation_id");
   });
 
-  /**
-   * O `wa_lid` no embed de contatos NÃO tinha guarda nenhuma — medido nesta
-   * árvore: removê-lo do `select` passa `pnpm typecheck` (a linha é consumida por
-   * `conv as unknown as Joined`, então o compilador não a vê) e passa a suíte unit
-   * INTEIRA: 2199 casos, exit 0.
-   *
-   * A linha 243 é disputada — o #200 acrescentou `provider_conversation_id` e o
-   * #194 acrescentou `wa_lid`, no mesmo ponto. O git obriga a escolher e escolher
-   * um lado não emite sinal. O `provider_conversation_id` já tinha o dele; este é
-   * o do outro lado.
-   *
-   * Afere que a coluna foi PEDIDA, não onde ela aparece: reordenar o `select`
-   * continua verde, apagar a coluna fica vermelho.
-   */
   it("o embed de contatos pede `wa_lid` — sem ele o contato @lid perde a correlação", async () => {
     vi.stubEnv("ZERNIO_ACCOUNT_ID", CONTA);
     vi.stubEnv("ZERNIO_API_KEY", "sk_env");
@@ -319,10 +232,6 @@ describe("a thread do provider atravessa os três elos até o transporte", () =>
     const fetchMock = respostaOk("wamid.MEDIA");
     vi.stubGlobal("fetch", fetchMock);
 
-    // `media_storage_path` é o que seleciona o OUTRO ramo do `try` (storage-first
-    // com URL assinada). Usar `media_url` cairia no ramo de texto e este caso
-    // viraria uma segunda cópia do anterior — cobertura aparente, elo real não
-    // exercitado.
     const { supabase } = dubleDe(conversaCompleta({ providerConversationId: THREAD }));
     const msg = await sendMessageHandler(
       supabase,
@@ -346,9 +255,6 @@ describe("a thread do provider atravessa os três elos até o transporte", () =>
   });
 
   it("sem thread: failed com o motivo nomeado — nunca `sending` nem `queued`", async () => {
-    // `sending` só é varrido pelo cron `recover-stuck-messages` depois de 5min, e
-    // `queued` não é varrido por ninguém (tem dono no agent-engine). Um envio que
-    // não pode sair NUNCA precisa terminar num estado que espera algo.
     vi.stubEnv("ZERNIO_ACCOUNT_ID", CONTA);
     vi.stubEnv("ZERNIO_API_KEY", "sk_env");
     const fetchMock = vi.fn();
@@ -381,11 +287,6 @@ describe("a thread do provider atravessa os três elos até o transporte", () =>
 
 describe("nenhum desfecho diz `sent` sem nada ter saído", () => {
   it("credencial de env INCOMPLETA não pode virar `sent` com zero chamadas de rede", async () => {
-    // ⚠️ REPRODUZ O BLOQUEADOR (lib/channels/adapters/zernio.ts:97).
-    // `isConfigured()` devolve true só com `ZERNIO_API_KEY`, mas
-    // `zernioCredsFromEnv()` exige TAMBÉM `ZERNIO_ACCOUNT_ID` — então `send`
-    // cai no noop de "canal não conectado" e o handler, que só olha exceção,
-    // grava `sent`. Observado: status `sent`, external_id null, 0 fetches.
     vi.stubEnv("ZERNIO_API_KEY", "sk_env");
     vi.stubEnv("ZERNIO_ACCOUNT_ID", "");
     const fetchMock = vi.fn();
@@ -399,11 +300,6 @@ describe("nenhum desfecho diz `sent` sem nada ter saído", () => {
   });
 
   it("CONTROLE: o canal oficial, com env igualmente incompleto, fica `queued`", async () => {
-    // O par é o que dá sentido ao caso acima: mesma classe de má configuração,
-    // desfecho oposto. Desde a #674 a decisão de elegibilidade é do `send` (o
-    // pre-check síncrono não alcança o banco): ele resolve a sessão, cai no env
-    // e, sem credencial nenhuma, LANÇA — o handler traduz o prefixo para
-    // `queued` com motivo. O desfecho observável é o mesmo de antes.
     vi.stubEnv("META_PHONE_NUMBER_ID", "");
     vi.stubEnv("META_SYSTEM_USER_TOKEN", "tok");
     const fetchMock = vi.fn();
@@ -418,17 +314,6 @@ describe("nenhum desfecho diz `sent` sem nada ter saído", () => {
   });
 
   it("o MODELO sai pelo canal da conversa — não pelo número da Meta", async () => {
-    // Medido antes deste caso: `_handler.ts` desviava `type:'template'` para
-    // `sendTemplateForSession`, que lê `META_PHONE_NUMBER_ID` e
-    // `META_SYSTEM_USER_TOKEN` do ambiente e fala com a Graph API. Com os dois
-    // canais configurados, o modelo de uma conversa do canal intermediado saía
-    // pelo número da META, com o token da META.
-    //
-    // Isso não é "falha de envio": é a mensagem chegando ao cliente CERTO pelo
-    // número ERRADO. Ninguém percebe, porque ela sai.
-    //
-    // O caso afere o DOMÍNIO da chamada, que é a única evidência que separa os
-    // dois caminhos — nome de função em `grep` não separa.
     vi.stubEnv("ZERNIO_API_KEY", "k");
     vi.stubEnv("ZERNIO_ACCOUNT_ID", CONTA);
     vi.stubEnv("META_PHONE_NUMBER_ID", "111");
@@ -463,13 +348,6 @@ describe("nenhum desfecho diz `sent` sem nada ter saído", () => {
   });
 });
 
-/**
- * A promessa da TELA de conexão, do lado do handler (issue #674): quem conectou
- * o número oficial pela Central de Conexões guarda a credencial cifrada no
- * banco — e o envio tem de SAIR, sem `.env`. O pre-check síncrono respondia
- * "não configurado" para essa instalação e a mensagem morria em fila, sem erro,
- * sem nunca tentar.
- */
 describe("canal oficial conectado pela TELA — a credencial da sessão manda (#674)", () => {
   it("sessão válida SEM ambiente: a mensagem SAI, com o token da sessão", async () => {
     credencialDaSessao.token = "tok-da-sessao";
@@ -563,22 +441,6 @@ describe("canal oficial conectado pela TELA — a credencial da sessão manda (#
   });
 });
 
-/**
- * O MODELO do canal oficial, pelo HANDLER (fatia F4 da #850, PR #863).
- *
- * `sendTemplateForSession` resolve a credencial pelo par (organização, número
- * DESTA conexão) — e o número chega do handler, em `sessionRef`. A suíte do PR
- * prova a função com o número entregue na mão; nenhum caso atravessava o call
- * site. Medido na revisão do PR: trocar o `sessionRef` do handler por `""`
- * deixava 19 arquivos / 209 casos verdes. O efeito é o defeito que a fatia
- * fecha, de volta pela porta dos fundos: sem número, a resolução não casa
- * linha nenhuma e o modelo sai pelo `.env`.
- *
- * Por isso o ambiente deste caso tem OUTRO número e OUTRO token, de propósito:
- * é a instalação em que a regressão não se anuncia — o modelo sai, a linha
- * diz `sent`, e só o endereço e a autorização da chamada denunciam o número
- * errado. É isso que o caso afere.
- */
 describe("o MODELO do canal oficial sai pela credencial da sessão, não pelo .env (#863)", () => {
   const NUMERO_DA_SESSAO = "1103328999528818";
   const NUMERO_DO_ENV = "999000999000";
@@ -628,14 +490,6 @@ describe("o MODELO do canal oficial sai pela credencial da sessão, não pelo .e
   });
 });
 
-/**
- * OS BOTÕES QUE O MODELO LEVOU, gravados na mensagem (a conversa os mostra).
- *
- * O balão não faz join: sem os textos na própria linha, a conversa do CRM
- * mostrava só o corpo do modelo, e quem lia não sabia quais opções o cliente
- * recebeu. Os botões vêm do ESPELHO da definição no momento do envio — nunca
- * do `metadata` de entrada, que é do cliente da API.
- */
 describe("o modelo enviado grava os botões que o cliente recebeu", () => {
   const espelhoComBotoes: Row = {
     name: "confirmacao_de_entrega",

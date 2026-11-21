@@ -1,15 +1,3 @@
-/**
- * A PÁGINA DA FONTE DO LEAD ADS É A QUE O TOKEN LÊ, E SÓ QUEM ADMINISTRA A TROCA
- * (issue #3768, doc 300).
- *
- * O lead do formulário da Meta é roteado pela página (`webhooks/meta-lead-ads`).
- * Então a página gravada na fonte decide para qual empresa o lead vai, e ela só
- * pode ser gravada conferida pelo token daquela página (`GET /me`). Os casos:
- *  - quem não é admin não troca a página (o portão é o mesmo do token);
- *  - página digitada que o token não lê é recusada, e nada é gravado;
- *  - token novo com a página em branco grava a página que o token lê;
- *  - página sem token não se grava.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

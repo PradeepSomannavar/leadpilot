@@ -1,9 +1,3 @@
-/**
- * As caixas de seleção da lista de Contatos seguem o MESMO portão da barra de
- * lote (#2484, F3). Medido na prova pela tela do #2913: o viewer via 25 caixas
- * de linha e o "selecionar todas", marcava, e nenhuma barra aparecia — um
- * controle que não leva a nada.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

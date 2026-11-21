@@ -1,11 +1,3 @@
-/**
- * O FREIO DO BROADCAST — os achados da revisão do #3126, um caso por achado.
- *
- * `transmissao.test.ts` cobre a regra pura do relatório; aqui é a ORQUESTRAÇÃO
- * (`rodarCampanhaEmTransmissao`, `encerrarTransmissao`, o opt-out em voo), contra
- * um PostgREST em memória e um provedor de mentira. Os dois lados que a revisão
- * pediu medidos: o que acontece com a campanha e o que chega ao provedor.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
@@ -368,11 +360,6 @@ describe("o que segura a lista antes do envio", () => {
 
 // ─── Do cético: o rascunho guarda quem saiu da lista depois de subir ─────────
 
-/**
- * O provedor de verdade: um rascunho por id, que só cresce (`adicionar` acrescenta,
- * não existe remover), e `enviar` manda a quem estiver nele. `para` guarda quem
- * cada envio alcançou — é a afirmação que importa nestes casos.
- */
 function provedorComRascunho() {
   const rascunhos = new Map<string, Set<string>>();
   const enviados: Array<{ id: string; para: string[] }> = [];

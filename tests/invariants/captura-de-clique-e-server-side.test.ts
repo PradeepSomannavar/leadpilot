@@ -1,34 +1,3 @@
-/**
- * AS TABELAS DE CAPTURA E REGRAS DE CONVERSÃO SÃO SERVER-SIDE ONLY.
- *
- * Irmã declarada de `credencial-de-anuncios-e-server-side.test.ts` (o molde) e
- * de `credencial-do-google-e-server-side.test.ts`. Mesmo raciocínio, tabelas
- * diferentes: as `*_landing_pages` guardam para qual WhatsApp e com qual texto
- * a captura redireciona; as `*_click_refs` guardam o que foi capturado (o
- * `gclid` do clique pago, no eixo do Google Ads; as UTMs da página, no da
- * Meta) e o token curto que liga aquilo à mensagem. Nenhuma delas é
- * segredo no sentido de token de API, mas todas são dado comercial da
- * organização — o `gclid` identifica o clique pago de um cliente específico, e
- * a UTM diz em que campanha a organização gasta —, e nenhuma tela as lê pelo
- * client de sessão: quem lê é o servidor, com o admin client, filtrando
- * `organization_id` à mão (`lib/plataformas-de-anuncio/landing-config.ts` e
- * `captura-de-clique.ts`).
- *
- * O arquivo nasceu com as duas tabelas da 0306 e o nome falava só do Google; a
- * 0381 acrescentou o par da Meta com o MESMO desenho, e a escolha aqui foi
- * medir as quatro no mesmo `describe.each` em vez de abrir um segundo arquivo
- * quase idêntico — a régua é a mesma, e duas cópias dela divergiriam.
- * As migrations 0436/0437 acrescentam regras por etapa e links nomeados,
- * também acessíveis apenas pelo servidor com filtro de organização.
- *
- * Por que estas tabelas NÃO estão em `rls-isolation.test.ts`: a ausência é
- * deliberada, pelo mesmo motivo do molde — RLS ligada, zero policies, grants
- * revogados de anon/authenticated. `authenticated` não alcança a tabela de
- * jeito nenhum, então o molde de `rls-isolation` (que pressupõe que a policy
- * FILTRA por tenant) devolveria `permission denied` em vez de `0`, e a
- * "correção" natural seria criar uma policy — abrindo pelo PostgREST uma
- * tabela que hoje só o `service_role` alcança.
- */
 import { describe, expect, it } from "vitest";
 
 import { readFileSync } from "node:fs";

@@ -1,21 +1,4 @@
 // @vitest-environment node
-/**
- * O motor de automação não roda regra para contato pessoal — inclusive quando o
- * contato chega pela ENTIDADE do evento, e não pelo payload (spec 21, caminho 8).
- *
- * O pré-check `eventoEhDeContatoPessoal` só acha o contato por
- * `payload.contact_id` ou `payload.conversation_id`. O aniversário
- * (`contact.birthday`, emitido pelo cron `contact-birthday`) traz o contato em
- * `entity_id` e o payload só com `local_date`: sem a guarda sobre o contexto
- * hidratado, uma regra com webhook mandaria para fora os dados de quem foi
- * marcado como pessoal.
- *
- * O banco é um dublê mínimo; a ação é um executor registrado no lugar do
- * `call_webhook` que só conta chamadas. O caso de controle (contato comum)
- * prova que o dublê alcança a ação — sem ele, "não chamou" seria vazio.
- *
- *     pnpm vitest run lib/automation/contato-pessoal-no-motor.test.ts
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 

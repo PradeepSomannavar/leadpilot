@@ -1,11 +1,3 @@
-/**
- * O diálogo chamava `create.mutate` só com `onSuccess`. Quando o POST falhava,
- * a tela não dizia nada: o botão voltava do "Criando…", o diálogo continuava
- * aberto e o usuário clicava de novo achando que o clique não pegou.
- *
- * O teste guarda o COMPORTAMENTO — o erro aparece e o que foi digitado
- * sobrevive —, não a existência de um `onError`.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -23,11 +15,6 @@ interface OpcoesDeMutacao {
   onError?: (erro: unknown) => void;
 }
 
-/**
- * Lê o 2º argumento sem destruturar. Destruturando, uma chamada sem opções
- * derruba o teste com `Cannot read properties of undefined` — um TypeError que
- * se parece com defeito do componente e não é.
- */
 function respondeCom(resposta: (opts: OpcoesDeMutacao) => void): void {
   criar.mockImplementation((...args: unknown[]) => {
     const opts = args[1] as OpcoesDeMutacao | undefined;

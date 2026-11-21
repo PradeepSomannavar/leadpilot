@@ -1,21 +1,3 @@
-/**
- * Sonda do orquestrador — o pulso é VISÍVEL, ou só existe no DOM?
- *
- * O `data-pulse` do card prova que o overlay REMONTOU. Não prova que alguém viu
- * nada. Depois do forward-fix (f5d3afb) a animação passou a viver num overlay
- * `absolute inset-0`, e ela é `box-shadow: 0 0 0 2px`, que desenha PARA FORA da
- * caixa do elemento — enquanto o card é `overflow-hidden`. Pela geometria, o
- * anel inteiro cai na área recortada.
- *
- * Nenhuma leitura de estilo computado resolve isso: `boxShadow` continua
- * reportando o valor mesmo quando o pai o recorta. Só o PIXEL decide.
- *
- * Método: fotografa o card em repouso, dispara um evento REMOTO PURO (update
- * direto no banco, ninguém agindo na aba), fotografa durante o pulso, e compara
- * os bytes. Iguais = o usuário não viu nada.
- *
- * Run: E2E_PORT=3020 npx tsx tests/sonda-pulso-visivel.ts
- */
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 
@@ -41,9 +23,6 @@ async function main(): Promise<void> {
   const lead = leads?.[0];
   if (!lead) throw new Error("sem lead para provocar");
 
-  // As dependências desta prova, DECLARADAS: se qualquer uma estiver suja, o
-  // resultado não é veredito e o print nasce marcado. Foi medindo o globals.css
-  // não commitado que esta sonda me fez desmentir uma previsão minha correta.
   const sufixo = carimbar([
     "app/globals.css",
     "components/kanban/KanbanCard.tsx",
@@ -51,9 +30,6 @@ async function main(): Promise<void> {
   ]);
 
   const browser = await chromium.launch();
-  // REDUCED=1 troca o contexto para movimento reduzido: é o caminho que o §5
-  // promete ser IGUAL, não degradado, e a única promessa da wave que ninguém
-  // tinha medido na tela.
   const reduzido = process.env.REDUCED === "1";
   const page = await browser
     .newContext({
@@ -87,11 +63,6 @@ async function main(): Promise<void> {
   const durante = await card.screenshot();
   fs.writeFileSync(`${EVIDENCE}/sonda-pulso-durante${sufixo}.png`, durante);
 
-  // O A/B QUE ISOLA A VARIÁVEL: durante × DEPOIS, não durante × antes.
-  // Comparar com o repouso ANTERIOR seria confundido — o evento que dispara o
-  // pulso também muda o dado do card (e pode reordená-lo), então duas coisas
-  // mudam entre as duas fotos. Aqui o dado é o mesmo nos dois lados e só o
-  // overlay sai: uma variável. (O `repouso` fica gravado só como contexto.)
   await overlay.waitFor({ state: "detached", timeout: 15_000 });
   const depois = await card.screenshot();
   fs.writeFileSync(`${EVIDENCE}/sonda-pulso-depois${sufixo}.png`, depois);

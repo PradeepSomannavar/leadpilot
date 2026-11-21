@@ -1,27 +1,3 @@
-/**
- * #3534 — O CONTATO DA EQUIPE NÃO É SILENCIADO PELO CLIMA, E O TURNO CONTINUA
- * ATENDENDO.
- *
- * O medidor de clima é o começo da cadeia:
- *
- *   `ai-sentiment-worker` → `ai.sentiment_alert`
- *     → `ai-handoff-from-sentiment.handler` → `triggerHandoff('low_sentiment')`
- *       → `conversations.status='pending'`, `bot_silenced_until='infinity'`.
- *
- * O primeiro elo está preso em `tests/unit/equipe-nao-passa-por-clima.test.ts`
- * (o alerta não sai). Este arquivo prende os outros dois, porque um alerta
- * antigo na fila, o Jev ou outra origem ainda podem chamar o handoff:
- *
- *   1. `triggerHandoff` recusa `low_sentiment` para contato da equipe — e a
- *      conversa NÃO é tocada (nem status, nem silêncio, nem aviso ao lead);
- *   2. o CONTROLE: o mesmo `low_sentiment`, num contato sem a etiqueta, segue
- *      passando e silenciando como hoje;
- *   3. a etiqueta da equipe NÃO abre o canal: `decidirElegibilidade` trata o
- *      contato da equipe como qualquer contato. Em canal `allowlist` sem
- *      autorização, ou no pré-go-live fora da lista de teste, ele é barrado
- *      como o cliente comum — no pré-go-live só a lista do canal autoriza, e
- *      quem testa põe o número nela. Os vetos duros continuam vencendo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -234,13 +210,6 @@ describe("#3534 · a régua da equipe", () => {
     expect(ehContatoDaEquipe(["socio"], null)).toBe(false);
   });
 
-  /**
-   * Paridade de transporte: a régua da equipe chega aos DOIS caminhos pelo mesmo
-   * par de campos da lista interna (`contacts.tags` × `organizations.settings`).
-   * Apagar um `tags` do `select`, ou o `contactTags:` do mapeamento, faz o
-   * contato da equipe voltar a ser passado por clima — sem nenhum teste
-   * comportamental reprovar, porque o dublê de banco não projeta colunas.
-   */
   it("os dois transportes leem `contacts.tags` e a decisão carrega a régua", () => {
     const semComentarios = (src: string) =>
       src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");

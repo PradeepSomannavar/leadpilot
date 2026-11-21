@@ -1,17 +1,3 @@
-/**
- * A API REUSA O DOWNLOAD DA PLANILHA — não um segundo baixador (#3587).
- *
- * ─── Por que este teste existe separado do contrato ────────────────────────
- *
- * `fotos-do-produto-pela-api.test.ts` dubla `guardarFotosPorUrl` e mede o
- * contrato da rota (ordem, limite, recusa inteira, substituição no PATCH). Aqui
- * o downloader é o DE VERDADE: a rota grava e o que se mede é o fio inteiro —
- * `fetch` → assinatura dos bytes → `upload` no bucket → caminhos no produto.
- *
- * Se alguém no futuro "resolver" a API com um `fetch` próprio (ou gravando a
- * URL na coluna), o teste de contrato continuaria verde e este reprova: são
- * dois instrumentos para duas perguntas diferentes.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,9 +13,6 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/catalogo/moeda-da-org", () => ({ moedaDaOrganizacao: vi.fn(async () => "BRL") }));
-// A guarda anti-SSRF é da URL de mídia, exercitada em
-// lib/messaging/media/url-de-midia-externa.test.ts: aqui ela é dublada (resolver
-// DNS em teste de unidade é dependência de rede) e apenas ESPIADA.
 vi.mock("@/lib/messaging/media/url-de-midia-externa", () => ({
   assertUrlDeMidiaSegura: vi.fn(async () => undefined),
 }));

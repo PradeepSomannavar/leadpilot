@@ -1,28 +1,3 @@
-/**
- * A TELA DO AGENTE DIZ POR QUE A IA PUBLICADA NÃO RESPONDE (#3976).
- *
- * ─── O defeito, do jeito que a pessoa vive ──────────────────────────────────
- *
- * Ela configura o agente, escolhe o número, publica e manda mensagem do próprio
- * celular. Nada volta. Abre a tela do agente — a mesma onde acabou de publicar —
- * e ali está tudo certo: o número, o telefone, a conexão "Conectado". A causa
- * (o canal nasceu em modo de teste com a lista de números vazia) só aparecia no
- * cartão do canal, em Conexões, que é a tela que ninguém abre com esse sintoma.
- *
- * ─── Por que pela TELA, e não só pela regra ─────────────────────────────────
- *
- * A regra tem teste próprio (`tests/unit/aviso-do-modo-de-teste.test.ts`). Aqui
- * se cobra o que a pessoa VÊ — e os quatro lados opostos, porque aviso demais é
- * o defeito espelhado:
- *
- *  1. modo de teste, lista vazia → diz o estado, o motivo e ONDE resolver;
- *  2. canal aberto ao público   → nenhum aviso;
- *  3. modo de teste COM número  → nenhum aviso (não se manda cadastrar o que já
- *     está lá);
- *  4. sem permissão de editar   → o motivo, SEM link que termine em 403 (o
- *     painel de acesso exige administrador);
- *  5. estado não medido         → nenhum aviso: indefinido não acusa (#3975).
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -170,9 +145,6 @@ describe("editor do agente — o canal em modo de teste", () => {
 
     const aviso = screen.getByTestId("aviso-modo-de-teste");
     expect(aviso).toHaveTextContent(/No number authorized on this channel:/i);
-    // O painel de acesso exige administrador (`GET /api/v1/channel-sessions/
-    // [id]/ai-access` → 403 abaixo disso): quem não pode editar recebe o
-    // caminho por escrito, não um link que quebra.
     expect(screen.queryByRole("link", { name: /Configure AI access/i })).toBeNull();
     expect(aviso).toHaveTextContent(/Ask an administrator to add the test number on this channel's card in Connections\./i);
   });

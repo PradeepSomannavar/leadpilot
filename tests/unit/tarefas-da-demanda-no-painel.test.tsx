@@ -5,23 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import type { Role } from "@/lib/auth/types";
 
-/**
- * O QUE O PAINEL DECIDE sobre a seção "Tarefas desta demanda" (#2842).
- *
- * A seção em si é medida em `tarefa-da-demanda-no-inbox.test.tsx`. Aqui fica o
- * que só o painel sabe, e que a prova de tela reprovou:
- *
- *  (A) QUEM pode criar — `agent`+, a régua da rota. O painel passava
- *      `!readonly`, que só vale para o suporte somente-leitura: o `viewer` via
- *      "Nova tarefa", preenchia, salvava e levava 403.
- *  (B) QUAL demanda — só a vigente que ainda está ABERTA. `current_demanda_id`
- *      segue apontando a demanda depois de "Encerrar demanda", e a seção ficava
- *      oferecendo "Nova tarefa" ao lado de "Nenhuma demanda aberta".
- *
- * A seção vira um dublê que expõe as props que recebeu: o alvo é a DECISÃO do
- * painel, não o desenho da seção.
- */
-
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({
   TarefasDaDemanda: ({ demandaId, podeEditar }: { demandaId: string | null; podeEditar: boolean }) =>
     demandaId ? (

@@ -1,19 +1,3 @@
-/**
- * A leitura que revela se o cliente está atendendo — e as duas perguntas que a
- * tela faz por baixo dela: *de quem é este agente* e *qual versão o motor roda*.
- *
- * ─── Por que o dublê aplica os filtros de verdade ──────────────────────────
- *
- * Um stub que devolvesse a lista pronta deixaria passar o defeito mais caro
- * desta rota: o `eq("organization_id", …)` some e um agente de OUTRA
- * organização aparece na carteira do cliente. Com o filtro aplicado de verdade,
- * apagar essa linha muda o resultado do teste — que é a única coisa que faz o
- * teste valer alguma coisa.
- *
- * O mesmo vale para a versão: ela é buscada com o `organization_id` da rota, e
- * o caso "versão de outra organização não é servida" existe exatamente para
- * isso.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -43,10 +27,6 @@ const VERSAO_ALHEIA = "77777777-7777-4777-8777-777777777777";
 type Linha = Record<string, unknown>;
 type Predicado = (linha: Linha) => boolean;
 
-/**
- * Dublê do client de service role: encadeia e filtra como o PostgREST, e é
- * "thenable" porque a rota espera a consulta depois de `.order(...)`.
- */
 function dubleAdmin(tabelas: Record<string, Linha[]>) {
   function consulta(tabela: string, predicados: Predicado[] = []) {
     const linhas = () => (tabelas[tabela] ?? []).filter((l) => predicados.every((p) => p(l)));

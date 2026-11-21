@@ -19,33 +19,6 @@ import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 import { isolarFixtureDeFollowup } from "./followup-isolamento";
 import { relogioAncoradoNoBanco } from "./followup-relogio";
 
-/**
- * "MANDA A MENSAGEM → CLASSIFICA A RESPOSTA": O CICLO INTEIRO, DEPOIS DO CONSERTO.
- *
- * `followup-classificar-espera-a-resposta.test.ts` prova que o 1º job de
- * classificar, sem resposta, não consome a espera. Não prova o que vem DEPOIS
- * dele — e foi aí que a verificação cética achou três defeitos:
- *
- *   1. a saída "sem resposta" passou a acontecer só pela carência vencida, que
- *      gravava `node_advanced` sem classe. A condição "Desfecho do passo
- *      anterior" (`last_outcome`, #527) lia `null` e mandava o lead pelo outro
- *      ramo em silêncio (caso "desfecho");
- *   2. o candidato à classificação era "a última inbound depois do último
- *      outbound de QUALQUER um": o lead respondia, o agente respondia antes do
- *      job, e a resposta sumia — saída por "sem resposta" com o cliente tendo
- *      respondido (caso C, o comum numa organização com agente ativo);
- *   3. o job que espera não deixava rastro no dossiê — "Pediu ao agente para
- *      interpretar a resposta" e mais nada por até a carência inteira (caso D).
- *
- * Caminho de produção contra Postgres real, como no arquivo irmão: tick do motor
- * com o adapter pg do worker, `job_queue` com o INSERT das rotas de cron,
- * `claimJobs`, o handler real com a ponte ligada, as funções de banco que guardam
- * o job. A resposta do lead entra pelo gatilho REAL de `messages` (a linha
- * `message.received` de `event_log`) e é entregue à reatividade de produção
- * (`applyReactivityEvent`). Só o MODELO é dublê. O relógio só é forçado onde a
- * espera é a carência de 24 h (casos B e desfecho).
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -103,10 +76,6 @@ const GRAFO: FlowGraph = {
   ],
 };
 
-/**
- * "Não quer" e "Sem resposta" caem na MESMA condição, e é ela que separa os dois
- * pelo desfecho: `last_outcome` diferente de "não quer" → tenta de novo.
- */
 const GRAFO_DESFECHO: FlowGraph = {
   nodes: [
     ...INICIO_E_ENVIO,
@@ -344,12 +313,6 @@ async function mensagem(c: Cenario, direcao: "inbound" | "outbound", texto: stri
   );
 }
 
-/**
- * A folga antes da resposta: a reatividade só acorda a espera com a inbound
- * enviada DEPOIS de a espera começar (`inboundEhDestaPergunta`, comparação de
- * instantes em texto). Aqui a espera e a resposta nasceriam no mesmo segundo;
- * no mundo, o lead leva mais que isso para ler e responder.
- */
 const umPouco = () => new Promise((r) => setTimeout(r, 1100));
 
 /** O lead responde: grava a inbound e entrega à reatividade a linha REAL de `event_log` que o gatilho de `messages` emitiu. */
@@ -365,12 +328,6 @@ async function leadResponde(c: Cenario, texto: string): Promise<void> {
   expect(await applyReactivityEvent(reatividade, () => new Date(), row)).toEqual({ matched: true, reacted: 1 });
 }
 
-/**
- * Org + contato que já conversou, o fluxo publicado e o enrollment levado PELO
- * MOTOR até o classificar (o envio fecha pela MESMA ponte que o worker chama).
- * `entrar: true` roda também a 1ª entrada no classificar (o tick que enfileira o
- * 1º job); `false` para logo depois do envio.
- */
 async function cenario(grafo: FlowGraph, entrar: boolean): Promise<Cenario> {
   const org = randomUUID();
   await pool.query(

@@ -1,17 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
-/**
- * O vocabulário do terceiro canal — o que entra ANTES do transporte.
- *
- * O tipo, a matriz de capabilities, a coluna de ref e os CHECKs do banco
- * nasceram JUNTOS e antes do transporte — o caminho inverso obriga a uma
- * migration de correção sobre dados que já existem, e é onde clone quebra.
- *
- * Aqui se prova o vocabulário e o ENCANAMENTO até o adapter. O transporte em si
- * (formato do corpo, autenticação, respostas da API) está em
- * `channel-adapter-zernio.test.ts`, contra o contrato medido na API real.
- */
 import {
   CHANNEL_CAPABILITIES,
   CHANNEL_PROVIDER_ZERNIO,
@@ -56,11 +45,6 @@ describe("capabilities do canal intermediado", () => {
   });
 
   it("freeformOutsideWindow=false está MEDIDO: a API aceita e a Meta recusa a entrega", () => {
-    // A API devolve 200 + wamid, e o webhook traz depois:
-    //   131047 "The 24-hour customer service window for this contact is closed."
-    // Declarar `true` aqui faria a cadeia before_send liberar um envio que a
-    // plataforma descarta em silêncio — o operador vê "enviado" e o cliente
-    // nunca recebe.
     expect(capabilitiesOf(ZERNIO).freeformOutsideWindow).toBe(false);
     expect(capabilitiesOf(ZERNIO).requiresTemplates).toBe(true);
   });
@@ -119,31 +103,11 @@ describe("o envelope carrega a thread do provider", () => {
 
   it("o handler LÊ a coluna e a PASSA ao adapter — o elo que some sem barulho", () => {
     const fonte = readFileSync("app/api/v1/messages/_handler.ts", "utf8");
-    // Ler sem passar, ou passar sem ler, deixa o envio livre quebrado só neste
-    // canal — e só quando alguém tentar responder dentro da janela.
-    // A régua é PERTENCER ao select, não ficar ao lado de uma coluna vizinha.
-    // A versão anterior casava /group_chat_id,\s*provider_conversation_id/ — e
-    // adjacência é acidente de formatação, não a propriedade guardada: o PR #225
-    // inseriu `bot_silenced_until` entre as duas e reprovou um handler que lia e
-    // passava a coluna exatamente como antes. Gate que reprova o inocente ensina
-    // a contornar gate.
     const convSelect = /const convSelect =[\s\S]*?`([^`]+)`/.exec(fonte)?.[1];
     expect(convSelect, "não achei o convSelect do handler — o teste ficou cego").toBeTruthy();
     expect(convSelect, "falta a coluna no select da conversa").toContain(
       "provider_conversation_id",
     );
-    // CINCO desde que o envio por media_url (documento/imagem externa — achado
-    // ao investigar o PDF de proposta que saía sem anexo) ganhou call site
-    // próprio: texto, mídia (storage-first), modelo, contato e media_url. O
-    // número é conferido, e não `>= 1`, justamente para obrigar quem acrescenta
-    // um call site novo a DECIDIR se ele também carrega a thread — foi assim
-    // que este caso pegou a rama de modelo, que a princípio não precisaria
-    // dela mas precisa quando o provider reaproveita a conversa existente, e
-    // foi assim que ele pegou a de contato e agora a de media_url.
-    //
-    // A resposta é a mesma das outras: o canal oficial endereça por thread
-    // própria, e um envio sem ela abriria conversa nova em vez de continuar a
-    // que está aberta.
     const passagens = [...fonte.matchAll(/providerConversationId:\s*c\.provider_conversation_id/g)];
     expect(
       passagens.length,
@@ -168,9 +132,6 @@ describe("banco e TypeScript falam o mesmo vocabulário", () => {
   });
 
   it("os CHECKs são RECRIADOS, não protegidos por duplicate_object", () => {
-    // Num clone eles já existem na versão de dois providers. `exception when
-    // duplicate_object` engoliria a versão nova em silêncio: `update.sh` verde
-    // e o banco recusando a sessão do canal novo.
     expect(baseline).toContain("drop constraint if exists channel_sessions_provider_check");
     expect(baseline).toContain("drop constraint if exists channel_sessions_provider_ref_check");
   });

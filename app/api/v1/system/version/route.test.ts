@@ -12,9 +12,6 @@ vi.mock("@/lib/auth/server", () => ({
   mfaEmDividaEstrita: vi.fn(async () => false),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-// A escrita da instalação passa por requirePlatformAdminEscrita (scope 'full' +
-// MFA em dia): o dublê entrega a linha REAL de `platform_admins`, para que a
-// regra rode de verdade em vez de ser encenada.
 const pa = vi.hoisted(() => ({ row: null as Record<string, unknown> | null }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -49,31 +46,13 @@ const MEMBRO = { ...OWNER, id: "22222222-2222-4222-8222-222222222222", is_platfo
 let versionRow: Record<string, unknown>;
 let runRow: Record<string, unknown> | null;
 let inserted: Record<string, unknown> | null;
-/**
- * Patch aplicado por um `.update(...)` em `system_update_runs` — usado para
- * provar que um run "dispatched" vencido (agente morto no meio) é fechado
- * como `failed` pelo PRÓPRIO POST, em vez de travar o botão pra sempre.
- */
 let runUpdatePatch: Record<string, unknown> | null;
-/**
- * Patch aplicado por um `.update(...)` em `system_version` — usado para provar
- * que o POST NÃO mantém um segundo estado de "alguém pediu" fora do run.
- */
 let versionUpdatePatch: Record<string, unknown> | null;
-/**
- * Erro que o INSERT em `system_update_runs` deve devolver neste caso — usado
- * para simular a corrida entre dois cliques quase simultâneos batendo no
- * índice único parcial `uniq_system_update_runs_dispatched` (migration 0090).
- */
 let insertError: { code: string; message: string } | null;
 /** Erro que a leitura (`maybeSingle`) de `system_version` deve devolver neste caso. */
 let versionSelectError: { message: string } | null;
 /** Erro que a leitura (`maybeSingle`) de `system_update_runs` deve devolver neste caso. */
 let runSelectError: { message: string } | null;
-/**
- * A linha de `platform_smtp_settings` que o dublê devolve — é ela que decide se
- * a instalação TEM SMTP, e portanto se o painel mostra o aviso (#2755).
- */
 let smtpRow: Record<string, unknown> | null;
 /** Erro que a leitura (`maybeSingle`) de `platform_smtp_settings` deve devolver. */
 let smtpSelectError: { message: string } | null;
@@ -101,9 +80,6 @@ beforeEach(() => {
     current_version: "1.0.0",
     latest_version: "1.1.0",
     off_release: false,
-    // A seção da versão INSTALADA precisa estar aqui: sem ela, todo caso
-    // exercitaria o caminho "faixa incompleta" e o caminho feliz nasceria sem
-    // cobertura nenhuma.
     changelog_raw:
       "## [1.1.0] — 2026-08-02\n\n**⚠️ Requer atenção**\n\nreconecte o número.\n\n### Adicionado\n\n- botão.\n\n## [1.0.0] — 2026-08-01\n\n- primeira versão.\n",
     agent_last_seen_at: new Date().toISOString(),
@@ -113,15 +89,6 @@ beforeEach(() => {
 
   vi.mocked(createAdminClient).mockReturnValue({
     from: (table: string) => {
-      // O double espelha o banco: `system_version` é sempre buscado por
-      // `.eq("id", 1)`; `system_update_runs` é buscado tanto por
-      // `.order().limit().maybeSingle()` (GET, pega o run mais recente,
-      // qualquer status) quanto por `.eq("status","dispatched").order()
-      // .limit().maybeSingle()` (POST, checa run em andamento). O `eq()`
-      // do double PRECISA encadear para `order()` — se ele só devolvesse
-      // `maybeSingle` direto, a chamada real do POST (`eq().order()...`)
-      // quebraria com TypeError, e o teste "melhoraria" o mock em vez do
-      // double refletir a query de verdade.
       const maybeSingle = async () => ({
         data:
           table === "system_version"
@@ -153,10 +120,6 @@ beforeEach(() => {
             },
           }),
         }),
-        // Encadeável (`.update(patch).eq(...).eq(...)`, quantas vezes for) e
-        // "thenable" só no fim — reflete a query real de expirar um run
-        // ("...eq('id', x).eq('status','dispatched')") sem exigir um double
-        // por chamada.
         update: (patch: Record<string, unknown>) => {
           const chain: { eq: () => typeof chain; then: Promise<{ error: null }>["then"] } = {
             eq: () => chain,
@@ -192,11 +155,6 @@ describe("GET /api/v1/system/version", () => {
     const { GET } = await import("../version/route");
     const res = await GET(get());
     expect(res.status).toBe(401);
-    // `unauthenticated`, não `unauthorized`: o catálogo (lib/api/errors.ts)
-    // reserva `unauthorized` ao segredo interno das rotas host↔app. Um
-    // frontend que decide por `error.code` (ex.: redirecionar pro login só em
-    // `unauthenticated`) não reagiria a um código trocado — a asserção é o
-    // que teria pego essa troca antes da revisão.
     const body = await res.json();
     expect(body.error.code).toBe("unauthenticated");
   });
@@ -275,9 +233,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("declara faixa INCOMPLETA quando o texto não alcança a versão que está no ar", async () => {
-    // O agente manda o CHANGELOG cortado em bytes. Um corpo truncado no meio da
-    // frase é indistinguível de um corpo inteiro — sem este sinal, a tela
-    // afirmaria completude que não tem.
     versionRow.changelog_raw = "## [1.1.0] — 2026-08-02\n\n### Adicionado\n\n- botão.\n";
     vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
     const { GET } = await import("../version/route");
@@ -286,9 +241,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("depois de um rollback a faixa parte da versão que VOLTOU AO AR, não da que quebrou", async () => {
-    // `current_version` nomeia a versão que quebrou (o `git checkout` deu
-    // certo; quem não subiu foi o container). Usar esse campo deixaria a faixa
-    // vazia justamente para quem mais precisa lê-la.
     versionRow.current_version = "1.1.0";
     versionRow.latest_version = "1.1.0";
     runRow = {
@@ -344,17 +296,6 @@ describe("GET /api/v1/system/version", () => {
     expect(body.data.agent_online).toBe(false);
   });
 
-  /**
-   * #3488 — A IDADE DO RETRATO CHEGA À TELA.
-   *
-   * Produção, 26/10: o host parou de gravar às 11h45, a v1.90.0 saiu às 14h07 e
-   * às 16h a tela dizia "É a mais recente". `agent_online` não alcança o caso —
-   * ele só abre às 24h. O que faltava era o retrato carregar a própria idade:
-   * `latest_version` vazio + `compare_failed` falso + `has_known_release`
-   * verdadeiro é, ao mesmo tempo, "conferi agora" e "parei de conferir há
-   * horas". Os dois lados abaixo são o ponto: 4h de silêncio marca o retrato
-   * como velho; 5 min (uma batida normal) NÃO marca.
-   */
   it("⭐ retrato velho: 4h de silêncio marcam o retrato como velho, mesmo com o agente ainda 'online'", async () => {
     versionRow.agent_last_seen_at = new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString();
     // O estado exato da janela: nada de versão nova ANUNCIADA, sem falha de
@@ -411,10 +352,6 @@ describe("GET /api/v1/system/version", () => {
   );
 
   it("entrega as versões do run e o log da tentativa (o diagnóstico da falha)", async () => {
-    // `current_version` é o `git describe` do HOST e, numa falha, já aponta
-    // para a versão que QUEBROU (o checkout acontece antes de o app subir).
-    // Quem sabe de onde saiu e para onde tentou ir é o run — e o log é o
-    // único diagnóstico que o dono tem sem abrir um terminal.
     versionRow.current_version = "1.1.0";
     runRow = {
       id: "55555555-5555-4555-8555-555555555555",
@@ -438,15 +375,6 @@ describe("GET /api/v1/system/version", () => {
     expect(body.data.run.superseded).toBe(false);
   });
 
-  /**
-   * O ESTADO PERSISTIDO DA RODADA CHEGANDO À TELA — o coração do #1040.
-   *
-   * O kit grava disputa/retentativas/passada nas três colunas do run; quem
-   * conta isso para quem clicou é ESTA rota. Se ela devolvesse só
-   * sucesso/falha (o `status`), a tela continuaria contando uma história mais
-   * simples que a acontecida — o aviso morreria no `.update.log`, no disco da
-   * VPS, exatamente como o issue descreve.
-   */
   it("⭐ devolve a rodada do banco do run — disputa, retentativas e passada", async () => {
     versionRow.current_version = "1.0.0";
     runRow = {
@@ -474,9 +402,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("coluna nula é 'não medido': a rota devolve null, não zero", async () => {
-    // Rodada que não passou pelo banco (atualização só de código) deixa as três
-    // colunas nulas. `null` é o que mantém a tela calada; `0` viraria a frase
-    // "não houve disputa" para uma disputa que ninguém mediu.
     versionRow.current_version = "1.0.0";
     runRow = {
       id: "55555555-5555-4555-8555-555555555555",
@@ -511,21 +436,10 @@ describe("GET /api/v1/system/version", () => {
     vi.mocked(loadAuthUser).mockResolvedValue(MEMBRO as never);
     const { GET } = await import("../version/route");
     const body = await (await GET(get())).json();
-    // O rodapé da sidebar é o mesmo componente para todo mundo: se as duas
-    // respostas divergissem, dois usuários da mesma instalação leriam versões
-    // diferentes na mesma tela.
     expect(body.data.current_version).toBe("1.0.0");
   });
 
   it("um rollback que já foi SUPERADO por um deploy posterior não decide mais a versão", async () => {
-    // Medido em produção: um run `failed_rolled_back` de 28/08 fazia o rodapé
-    // anunciar `3414a2df` em 05/09, oito dias e vários deploys depois. A
-    // heurística de rollback estava certa — ela existe porque, no instante da
-    // falha, o checkout do host já é a versão nova e o contêiner voltou para a
-    // velha — mas não tinha fim de validade, e o app troca por caminhos que não
-    // criam run nenhum (`docker compose up -d`, deploy por CI, `update.sh` no
-    // terminal). O desempate é temporal: se o agente do host gravou
-    // `system_version` DEPOIS de o run terminar, ele viu o mundo mais recente.
     versionRow.current_version = "1.2.0";
     versionRow.updated_at = "2026-09-05T15:35:02.000Z";
     runRow = {
@@ -549,11 +463,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("uma falha superada não prende a tela: sai versão nova e o botão volta", async () => {
-    // Medido em produção: rollback de 13/09 (1.20.0), 1.23.0 subida pelo
-    // `update.sh` no terminal em 14/09, 1.27.2 publicada em 15/09. A tela
-    // mostrava o aviso de 13/09 SEM botão — e só um clique nesse botão criaria
-    // o run novo que tiraria o aviso dali. A resposta precisa dizer que a
-    // falha não é mais o estado do servidor, para a tela cair na oferta normal.
     versionRow.current_version = "1.23.0";
     versionRow.latest_version = "1.27.2";
     versionRow.updated_at = "2026-09-15T20:00:00.000Z";
@@ -595,9 +504,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("`failed` com o host ainda na versão que quebrou continua valendo", async () => {
-    // O host bater depois do fim do run não basta: reportando a versão que o
-    // run tentou instalar, é o app preso nela — o aviso e o comando de volta
-    // são exatamente o que o dono precisa ver.
     versionRow.current_version = "1.1.0";
     versionRow.updated_at = "2026-09-05T15:35:02.000Z";
     runRow = {
@@ -617,14 +523,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("reinstalar a MESMA versão que falhou: confirmação posterior de todos os serviços solta a tela", async () => {
-    // O caso que a prova temporal não alcança por construção — o host reporta
-    // `to_version`, que é uma das duas do run. Medido em produção (18/09): a
-    // 1.33.0 falhou porque as imagens ainda não estavam publicadas, meia hora
-    // depois o mesmo `update.sh --force` instalou a 1.33.0 e o app voltou
-    // saudável nela; a tela seguiu anunciando a falha e, sem botão, bloqueou a
-    // 1.35.0 já publicada. Quem desmente é a imagem deste contêiner.
-    // A versão vem de DENTRO da imagem (`APP_VERSION`, gravada no build), não
-    // do `APP_IMAGE` do `.env` — ver o caso do rollback do agente, abaixo.
     vi.stubEnv("APP_VERSION", "1.33.0");
     versionRow.runtime_confirmation = confirmedRuntime("1.33.0");
     versionRow.agent_last_seen_at = new Date().toISOString();
@@ -654,14 +552,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("rollback do agente: `APP_IMAGE` ainda nomeia a versão que falhou, e o aviso FICA", async () => {
-    // O estado que o `agent.sh` PRODUZ, e que nenhum outro caso cobre: o
-    // `update.sh` grava `APP_IMAGE=…:<alvo>` no `.env` antes de puxar e subir
-    // (`update.sh:291,307,343`), e o rollback passa a imagem anterior só pelo
-    // shell (`agent.sh:313-316`), corrigindo o `.env` depois (`:323`). Como o
-    // compose usa `env_file: .env` (`docker-compose.prod.yml:38`), o contêiner
-    // revertido responde com `APP_IMAGE` apontando para a versão que FALHOU.
-    // Ler dali daria o rollback por desmentido bem quando ele é real: o aviso
-    // sumiria e a tela anunciaria como no ar a versão que quebrou.
     vi.stubEnv("APP_IMAGE", "ghcr.io/org/app:1.33.0");
     vi.stubEnv("APP_VERSION", "1.32.1");
     versionRow.current_version = "v1.33.0";
@@ -745,23 +635,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("terminou BEM e o host ainda não bateu: a tela diz que o pedido terminou — sem afirmar a versão nova", async () => {
-    // O defeito: `run_result` com sucesso fecha o run e NÃO toca
-    // `current_version` — quem escreve essa coluna é o heartbeat do host, de 5
-    // em 5 minutos. Nessa janela `latest !== current` continuava verdadeiro e a
-    // tela voltava do reinício oferecendo "Atualizar agora" para a versão que
-    // acabou de ser instalada. Para tapar isso a rota PROMOVIA o `to_version` do
-    // run a versão em execução — e é essa promoção que a issue 1101 mediu: com
-    // o host calado (agente morto, cron removido, token vencido), a tela
-    // anunciava `1.32.0` indefinidamente com o container rodando `1.23.0`.
-    //
-    // Agora a rota conta o que sabe: o pedido terminou (`just_updated`), a
-    // versão em execução continua sendo a última que o HOST confirmou, e o alvo
-    // viaja no run para a tela nomeá-lo como pedido. O botão continua escondido
-    // enquanto a janela vale — reoferecer era o outro defeito.
-    //
-    // Datas relativas ao relógio de parede desta suíte: o caso é "o host está
-    // calado desde antes do fim do run", e a janela de `sucessoJaInstalado` tem
-    // prazo — data fixa viraria caso vencido sozinha, com o tempo real.
     const agora = Date.now();
     versionRow.current_version = "1.0.0";
     versionRow.latest_version = "1.1.0";
@@ -795,10 +668,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("passado o prazo da janela, o host calado volta a falar pela versão em execução", async () => {
-    // O outro lado da mesma regra, e o fim do defeito: a assunção da janela
-    // NÃO é eterna. Depois de `RUN_STALE_AFTER_MS` do fim do run sem nenhuma
-    // batida, quem afirma a versão instalada é a última que o host confirmou —
-    // e a versão-alvo volta a ser um pedido em aberto, com o botão de volta.
     const agora = Date.now();
     versionRow.current_version = "1.0.0";
     versionRow.latest_version = "1.1.0";
@@ -822,9 +691,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("o host confirmou: a janela se fecha sozinha, sem ninguém limpar nada", async () => {
-    // O fim de validade. Depois da batida, quem manda volta a ser o host —
-    // senão um run de sucesso nomearia a versão no ar para sempre, que é
-    // exatamente o defeito que o `rollbackFoiSuperado` já pagou uma vez.
     versionRow.current_version = "1.1.0";
     versionRow.latest_version = "1.1.0";
     versionRow.updated_at = "2026-09-11T14:05:00.000Z";
@@ -846,11 +712,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("o pedido em espera carrega `dispatched_at` — é o relógio da tela", async () => {
-    // Entre o clique e o agente pegar o pedido passam até 5 minutos, e nesse
-    // tempo `last_step` é nulo: a tela mostrava quatro círculos vazios, imóveis,
-    // sem nada que distinguisse "esperando" de "travou". Sem esta data não há
-    // como contar o tempo — e recarregar a página não pode zerar a conta, então
-    // ela vem do servidor, nunca de quando a aba abriu.
     runRow = {
       id: "88888888-8888-4888-8888-888888888888",
       status: "dispatched",
@@ -870,10 +731,6 @@ describe("GET /api/v1/system/version", () => {
   });
 
   it("sem `finished_at`, o run velho ainda decide — ausência de prova não é prova de deploy", async () => {
-    // A guarda acima só pode agir quando existe o par de datas. Um run gravado
-    // por uma versão antiga do agente não tem `finished_at`, e aí o
-    // comportamento anterior é o seguro: o rollback é a informação mais
-    // específica que a instalação tem sobre o que está no ar.
     versionRow.current_version = "1.1.0";
     versionRow.updated_at = "2026-09-05T15:35:02.000Z";
     runRow = {
@@ -936,9 +793,6 @@ describe("POST /api/v1/system/update", () => {
   });
 
   it("quando a leitura de system_version falha, devolve 500 e não 409", async () => {
-    // Sem checar o erro do select, `current`/`latest` viram "" e o fluxo cai
-    // no 409 otimista de "você já está em dia" — a pior mensagem possível
-    // bem na hora de uma falha de infraestrutura real.
     vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
     versionSelectError = { message: "conexão caiu" };
     const { POST } = await import("../update/route");
@@ -948,10 +802,6 @@ describe("POST /api/v1/system/update", () => {
   });
 
   it("cria o run como ÚNICA ordem — sem um segundo estado em system_version", async () => {
-    // O run insere e o flag `update_requested_at` marcava a mesma coisa em
-    // outra tabela, sem transação e sem checar erro: falhando o segundo write,
-    // a rota respondia 200, a tela mostrava a barra de passos e o agente nunca
-    // pegava o pedido. Quem pediu e quando vive no run e no audit log.
     vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
     const { POST } = await import("../update/route");
     expect((await POST(post())).status).toBe(200);
@@ -981,10 +831,6 @@ describe("POST /api/v1/system/update", () => {
   });
 
   it("expira um run 'dispatched' abandonado (agente morto há mais de 15min) e aceita o pedido novo", async () => {
-    // Sem isto, o botão travaria PRA SEMPRE: o índice único parcial (migration
-    // 0090) recusa qualquer novo run enquanto existir um "dispatched", e nada
-    // nunca expirava um sozinho — só o agente reportando (que é justamente
-    // quem morreu) fechava o run.
     runRow = {
       id: "55555555-5555-4555-8555-555555555555",
       status: "dispatched",
@@ -1010,12 +856,6 @@ describe("POST /api/v1/system/update", () => {
   });
 
   it("converte a violação do índice único (corrida de dois cliques) em 409, não 500", async () => {
-    // O check "já existe run em andamento" é só otimização — não é exclusão
-    // mútua. Sob corrida, os dois requests passam por ele (runRow === null
-    // pros dois) e só o segundo INSERT bate no índice único parcial
-    // `uniq_system_update_runs_dispatched`. O Postgres devolve 23505; a rota
-    // precisa tratar isso como o MESMO estado de negócio do check acima, não
-    // deixar vazar como 500.
     vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
     insertError = {
       code: "23505",
@@ -1031,16 +871,6 @@ describe("POST /api/v1/system/update", () => {
   });
 });
 
-/**
- * #2755 (item 3): O PAINEL DE ATUALIZAÇÃO PRECISA SABER — E SÓ O DONO PRECISA.
- *
- * O aviso de "sem SMTP" no painel lê este campo. Ele nasce do caminho de leitura
- * que já existe (`lerSmtp`, o mesmo que a tela /admin/email usa) e da régua da
- * ação que sofre com o problema (`semSmtpNaInstalacao`): host E remetente, só no
- * servidor único, e só quando o BANCO respondeu — um soluço dele não é falta de
- * configuração. Quem não é dono não recebe o campo: aviso sem ação disponível é
- * só ansiedade.
- */
 describe("GET /api/v1/system/version — o estado do SMTP da instalação", () => {
   const LINHA_COM_SMTP = {
     smtp_host: "smtp.revenda.com.br",

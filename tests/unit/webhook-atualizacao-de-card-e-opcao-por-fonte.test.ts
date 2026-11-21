@@ -1,27 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A ATUALIZAÇÃO DO CARD É UMA OPÇÃO DA FONTE, E NASCE DESLIGADA (#2316).
- *
- * O #2316 fez o webhook de entrada ATUALIZAR o card quando chega um
- * `external_id` repetido com dado novo — o valor pago, a área, a etapa pedida.
- * Como estava, a régua valia para TODA fonte de TODA instalação, e a issue
- * pedia uma OPÇÃO POR FONTE, desligada por padrão. O mantenedor mediu o efeito
- * que ninguém pediu: o vendedor corrige o título ou um campo do card à mão e o
- * próximo retry da ferramenta (ou um evento antigo) reescreve por cima, porque
- * a comparação é com o valor ATUAL e o envio conta como "dado novo".
- *
- * Dois portões, e os dois são o que este arquivo fixa:
- *
- *   1. `webhook_sources.update_existing_lead_on_capture` DESLIGADA (o padrão da
- *      coluna, migration 0683) → o envio repetido é reenvio e nada no card
- *      muda, exatamente como antes do #2316. A edição manual sobrevive.
- *   2. Ligada, ela só alcança o card que ESTA fonte criou
- *      (`crm_leads.webhook_source_id`) — sem isso a fonte A reescreveria o card
- *      que nasceu na fonte B, já que a busca é por organização + `external_id`.
- */
-
 const h = vi.hoisted(() => ({
   registrar: vi.fn(async () => undefined),
   criarLead: vi.fn(async () => ({ id: "lead-1" })),
@@ -53,9 +32,6 @@ const FONTE_LIGADA = {
   id: "fonte-1",
   name: "Integração do diagnóstico",
   organization_id: "org-1",
-  // Sem segredo: a fonte entra pela rota pública. Quem cobra "a opção exige
-  // assinatura" é a BORDA (o PATCH da fonte), não a rota de captação — o caso
-  // dela é o do formulário HTML, que não tem como assinar.
   secret_encrypted: null,
   default_pipeline_id: "pipe-1",
   default_stage_id: "stage-1",
@@ -67,11 +43,6 @@ const FONTE_LIGADA = {
   update_existing_lead_on_capture: true,
 };
 
-/**
- * A fonte que NUNCA ligou a opção. `update_existing_lead_on_capture` ausente é
- * de propósito em um dos casos: é assim que a coluna chega numa instalação cujo
- * `update.sh` ainda não rodou — e o que não está ligado é desligado.
- */
 const FONTE_DESLIGADA = { ...FONTE_LIGADA, update_existing_lead_on_capture: false };
 
 /** O card que a pessoa já tem, criado pela fonte 1, com edição MANUAL em cima. */
@@ -260,12 +231,6 @@ describe("com a opção LIGADA, a régua do card da própria fonte continua vale
 });
 
 describe("card de titular ANONIMIZADO não recebe dado de volta pelo reenvio (#2316, LGPD)", () => {
-  /**
-   * A anonimização (`fn_lgpd_cascade_redact_contact`) limpa título e campos do
-   * card, mas mantém `external_id` e `webhook_source_id`. Com a opção ligada,
-   * o reenvio da integração passaria pelos portões 1 e 2 e tudo pareceria
-   * "novo": o nome e os campos do titular voltariam para o card.
-   */
   const CARD_ANONIMIZADO = { ...CARD_DA_FONTE_1, title: "Cliente Anonimizado #1", custom_fields: {} };
 
   it("⭐ contato anonimizado, opção ligada, mesma fonte, nome e campo novos: nada volta", async () => {

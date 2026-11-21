@@ -6,59 +6,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * A JANELA DE HORÁRIO É DECIDIDA PELO RELÓGIO INJETADO — nunca pelo de parede.
- *
- * ─── O defeito que este arquivo existe para impedir ─────────────────────────
- *
- * `InboundTurnDeps.clock` documenta o próprio uso: "a janela horária do gate
- * anti-ban é avaliada nele. Default `() => new Date()`; os testes fixam um
- * instante dentro da janela para determinismo."
- *
- * O gate lia `new Date()` direto, contra esse contrato. O efeito não era um
- * teste frouxo: era um CHECK OBRIGATÓRIO (`invariants`) que dependia da hora
- * em que alguém abrisse o PR — reprovava entre 22h e 7h, passava no resto do
- * dia. Medido em 2026-08-24, mesmo commit, mesma máquina, com o conserto no
- * meio: 22:48 BRT sem o conserto → 3 casos de
- * `limite-de-envios-por-turno.test.ts` reprovados; 22:50 BRT com ele → verdes.
- * As sete rodadas verdes da `main` naquele dia caíram todas entre 09:58 e
- * 15:14 BRT: o defeito viveu escondido no horário comercial de quem trabalha
- * neste repo.
- *
- * ─── Por que um arquivo NOVO, e não mais casos no arquivo vizinho ───────────
- *
- * `tests/invariants/**` é congelado (`loop/hooks/freeze-invariants.sh`):
- * acrescentar arquivo é permitido, modificar um existente é bloqueado. A regra
- * está certa e é ela que impede o movimento "invariante incômodo → editar
- * invariante". Acrescentar é o caminho sancionado — e aqui ele também é a
- * separação certa: o vizinho mede o TETO DE ENVIOS por turno e fixa o relógio
- * só para o horário não atrapalhar; este mede o HORÁRIO em si.
- *
- * ─── Por que DOIS casos, e não só o que pegaria o defeito ───────────────────
- *
- * Os casos do vizinho injetam um instante DENTRO da janela. Com o defeito de
- * volta, eles só reprovam À NOITE — uma guarda que dorme das 7h às 22h, que é
- * justamente quando o time trabalha. O primeiro caso daqui é o espelho: injeta
- * um instante FORA e exige o adiamento, então reprova DE DIA. Medido,
- * sabotando o conserto nas duas condições:
- *
- *                      vizinho (3)   "fora→adia" (aqui)  "dentro→corre" (aqui)
- *   defeito à noite      PEGAM       passa (motivo         PEGA
- *                                     errado)
- *   defeito de dia       passam       PEGA                 passa
- *                        (motivo
- *                         errado)
- *
- * De dia, o primeiro caso daqui é a ÚNICA coisa entre o defeito e um CI verde.
- * O segundo existe pela razão oposta: um gate que adiasse SEMPRE também
- * satisfaria o primeiro, e "adia sempre" é outro jeito de o produto emudecer.
- *
- * Harness igual ao do vizinho: handler real, modelo fake, canal que CAPTURA em
- * vez de enviar, `sleep` no-op. Os ids são PRÓPRIOS: o `setupFile` recria o
- * banco por arquivo, mas ids distintos deixam o log legível quando os dois
- * arquivos aparecem na mesma corrida.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -112,12 +59,6 @@ const USO = {
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-/**
- * Modelo fake que manda UMA mensagem e encerra. `rotulo` é único por caso: os
- * dois compartilham a mesma conversa, e o gate `spinning` veta corpo repetido
- * entre turnos — sem o rótulo, o segundo caso seria bloqueado por um motivo
- * que não é o deste arquivo.
- */
 function modeloQueManda(rotulo: string) {
   let mandou = false;
   return async () => {

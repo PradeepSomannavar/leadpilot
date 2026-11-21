@@ -1,21 +1,3 @@
-/**
- * #1926 — aviso de fora do horário de atendimento: uma vez por contato por
- * período fechado.
- *
- * Os quatro cenários da issue, exercitados pela ORQUESTRAÇÃO (portas falsas
- * que gravam o que foi enviado), não só pela regra pura — assim o teste prova
- * que a chave de dedupe é a mesma que o envio grava, e não que duas funções
- * concordam entre si:
- *
- *   1. fora da janela ⇒ avia UMA vez;
- *   2. dentro da janela ⇒ NÃO avisa (a IA responde);
- *   3. segundo contato no MESMO período fechado ⇒ não repete;
- *   4. opt-out (`contacts.is_blocked`) ⇒ não recebe.
- *
- * As réguas que a issue proíbe de furar (LGPD, número interno, teto de envio)
- * entram como casos próprios, e `inicioDoPeriodoFechado` é testada porque é
- * ela que define quando um período novo começa.
- */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -73,11 +55,6 @@ function entrada(agora: Date, parcial: Partial<EntradaDoAviso> = {}): EntradaDoA
   };
 }
 
-/**
- * Portas falsas com MEMÓRIA: `envia` grava a chave no MESMO conjunto que
- * `jaAvisado` lê — é o contrato do dedupe (quem envia é quem passa a dizer
- * "já avisado"), então o teste de repetição pega divergência entre as duas.
- */
 function portasFalsas(
   parcial: {
     contato?: ContatoDoAviso | null;
@@ -279,9 +256,6 @@ describe('período fechado — a régua de "uma vez por período"', () => {
   });
 
   it('dois instantes do MESMO período, com segundos diferentes, dão a MESMA chave', async () => {
-    // Quarta 22:03:17.412 e 22:40:42.900 BRT. Se o início do período herdar os
-    // segundos de `agora`, a chave muda a cada mensagem e o dedupe nunca casa:
-    // com debounce 0 (ou job em hold) cada mensagem viraria um aviso novo.
     const primeiro = new Date('2026-10-08T01:03:17.412Z');
     const segundo = new Date('2026-10-08T01:40:42.900Z');
 
@@ -317,9 +291,6 @@ describe('texto configurável pela organização', () => {
   });
 
   it('a API que salva a versão PRESERVA o texto (o Zod não o descarta)', () => {
-    // É o schema da rota PATCH /versions/[vid], por onde a tela salva. Sem o
-    // campo declarado, o parse devolvia business_hours sem `notice` e o aviso
-    // nunca ligava pela tela.
     const parsed = versionPatchSchema.safeParse({
       trigger_config: {
         filters: {

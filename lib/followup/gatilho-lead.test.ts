@@ -245,11 +245,6 @@ describe("aplicaGatilhoDeLead — o enrollment", () => {
   });
 });
 
-/**
- * Doc 301 = B (#4319): a IA no modo ASSISTIDO não inscreve o contato numa
- * sequência — sequência fala com o cliente. A mesma linha SEM a marca é o
- * controle: ela inscreve, então o zero de cima não é fixture morta.
- */
 describe("aplicaGatilhoDeLead — a IA no modo assistido (doc 301 = B)", () => {
   const MARCA = { actor_type: "ai_agent", actor_id: "ag-1", actor_operation_mode: "assisted" };
 
@@ -285,16 +280,6 @@ describe("aplicaGatilhoDeLead — a IA no modo assistido (doc 301 = B)", () => {
   });
 });
 
-/**
- * #4587 — O FILTRO DO CARD: FUNIL E ETIQUETA.
- *
- * O defeito medido: `lead_created` valia para qualquer card novo de qualquer
- * funil. Como só existe UM fluxo vivo por contato
- * (`idx_followup_enrollments_one_live`), o card aberto no funil errado
- * inscrevia o contato no fluxo errado — e essa inscrição bloqueava a do fluxo
- * certo (23505 → skip). Os quatro casos abaixo são os quatro lados do filtro,
- * e o último é o contrato de compatibilidade: sem filtro, NADA mudou.
- */
 describe("aplicaGatilhoDeLead — o filtro por funil e por etiqueta (#4587)", () => {
   const comFiltro = (filtro: PointerDeLead["filtro"]): PointerDeLead => ({
     ...pointerArmado,

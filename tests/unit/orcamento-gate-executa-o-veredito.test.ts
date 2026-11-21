@@ -1,29 +1,3 @@
-/**
- * O GATE QUE GASTA PASSA A LER O TETO QUE O CLIENTE CONFIGUROU.
- *
- * ## O defeito de origem
- *
- * A tela editava `ai_budgets.monthly_limit_cents`. O enforcement lia
- * `organizations.settings.llm.monthly_budget_cents`. Dois campos, duas fontes,
- * nenhuma ligação — quem preenchia a tela acreditava estar protegido e não
- * estava, e a frase da tela ("a IA pausa ao chegar no limite") era falsa para
- * 100% das instalações. E o campo que de fato protegia falhava ABERTO por
- * construção: era um escalar em jsonb livre lido por dois `.catch()`, onde
- * forma errada virava `null` e `null` era ilimitado.
- *
- * ## O que este arquivo guarda
- *
- * Não a regra — a regra é pura e mora em `orcamento.ts`, com teste próprio
- * (`orcamento-decisao.test.ts`). Aqui guarda-se a LIGAÇÃO: que o seam lê a
- * coluna certa, que executa o veredito da função pura em vez de reinventá-lo,
- * que deixa rastro nas duas tabelas onde alguém vai procurar, e — a parte que
- * mais importa num produto self-host — que ele erra para o lado que NÃO
- * estrangula.
- *
- * `grep -rn assertBudget tests/` devolvia **zero** antes desta onda: o
- * enforcement vivo nunca teve um teste, e uma mudança de semântica atravessava
- * `verify`, `invariants`, `build-and-size` e `e2e` verdes.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -104,9 +78,6 @@ function poolFalso(estado: Estado) {
       const p = estado.plano ?? { teto: null };
       return { rows: [{ teto: p.teto, gasto: p.teto === null ? null : (p.gasto ?? "0") }] };
     }
-    // ⚠️ A ORDEM DESTES RAMOS É LOAD-BEARING: o statement do gate TAMBÉM contém
-    // `insert into agent_inbox_items` (a CTE `avisa`), e a query joinada também
-    // contém `settings->'llm'`. Casar pelo pedaço mais específico primeiro.
     if (sql.includes("fn_gasto_de_ia_do_mes")) {
       if (estado.gate === "erro") {
         throw Object.assign(new Error('relation "ai_budgets" does not exist'), { code: "42P01" });
@@ -221,9 +192,6 @@ describe("o gate de orçamento lê ai_budgets e executa o veredito", () => {
       const sqlDoInsert = r.sqls.find(
         (s) => s.includes("insert into agent_inbox_items") && !s.includes("fn_gasto_de_ia_do_mes"),
       );
-      // Sem ref_kind/ref_id nenhum auto-resolvedor alcança o item: virava o mês,
-      // a IA voltava, e o alerta crítico continuava aceso. Estado falso é pior
-      // que ausente, porque quem lê age sobre ele.
       expect(sqlDoInsert).toMatch(/ref_kind/);
       expect(sqlDoInsert).toMatch(/'ai_budget'/);
       // Dedup preservado: enquanto houver item aberto, recusa nova não duplica.
@@ -234,11 +202,6 @@ describe("o gate de orçamento lê ai_budgets e executa o veredito", () => {
       const r = await chamar({});
       const [, titulo, corpo] = r.inboxInserts[0] as [string, string, string];
       expect(titulo).toBe("The AI spending limit was reached");
-      // O corpo anterior era, verbatim: "o teto configurado em
-      // organizations.settings.llm.monthly_budget_cents; aumente o teto ou
-      // aguarde a virada do mês" — um caminho de coluna jsonb renderizado CRU
-      // para o dono do negócio na Central, mandando aumentar um teto na única
-      // tela que edita OUTRO campo.
       expect(corpo).not.toMatch(/settings|jsonb|monthly_budget_cents|org\b/i);
       // E diz os números, na unidade real: `cost_cents` é centavo de DÓLAR.
       expect(corpo).toContain("US$ 15,00");
@@ -249,9 +212,6 @@ describe("o gate de orçamento lê ai_budgets e executa o veredito", () => {
     it("a recusa vira linha de ERRO em llm_calls — a tela de Execuções a mostra", async () => {
       const r = await chamar({});
       expect(r.llmCallInserts).toHaveLength(1);
-      // O `throw` de antes caía FORA do `try` que grava a falha: a tela que
-      // nasceu porque "llm_calls só registrava sucesso" nunca mostrava o único
-      // caso em que o agente para de propósito.
       const params = r.llmCallInserts[0] as unknown[];
       expect(params).toContain("orcamento_esgotado");
     });
@@ -269,11 +229,6 @@ describe("o gate de orçamento lê ai_budgets e executa o veredito", () => {
     it("modo 'off' com gasto 10x o teto SEGUE — e sem ir ao banco", async () => {
       const r = await chamar({ config: { modo: "off" } });
       expect(r.lancou).toBe(SENTINELA);
-      // O atalho de custo: com 'off' em 100% das organizações no dia do
-      // upgrade, o caminho de orçamento faz estritamente MENOS trabalho que o
-      // `assertBudget` de antes, que ia ao banco somar llm_calls. (Com a
-      // cobrança desligada o statement do teto do PLANO nem sai — ver "o teto
-      // de IA do plano" abaixo.)
       expect(r.sqls).not.toContain(SQL_ORCAMENTO);
     });
 
@@ -285,13 +240,6 @@ describe("o gate de orçamento lê ai_budgets e executa o veredito", () => {
       expect(r.sqls).not.toContain(SQL_ORCAMENTO);
     });
 
-    /**
-     * O caso que pega o gate DESCARTANDO o modo que leu. Os dois anteriores são
-     * atendidos pelo atalho de custo, antes da query — se alguém fixasse
-     * `modo: 'bloquear'` na entrada da decisão, eles continuariam verdes e o
-     * degrau do meio da escada sumiria em silêncio. Aqui a organização escolheu
-     * "me avisar", o gasto passou do teto, e a IA tem de continuar respondendo.
-     */
     it("modo 'avisar' no banco NUNCA bloqueia, por mais que o gasto passe", async () => {
       const r = await chamar({ config: { modo: "avisar" }, gate: { modo: "avisar" } });
       expect(r.lancou).toBe(SENTINELA);
@@ -365,9 +313,6 @@ describe("o gate de orçamento lê ai_budgets e executa o veredito", () => {
 
     it("coluna inexistente (clone com update.sh engolido) cai na query legada e SEGUE", async () => {
       const r = await chamar({ resolvedorQuebrado: true });
-      // `update.sh` aplica o baseline SEM ON_ERROR_STOP e sobe a imagem nova
-      // depois. Um throw aqui derrubaria TODA chamada de IA de TODA organização
-      // do clone — pior que o estrangulamento que este trabalho evita.
       expect(r.lancou).toBe(SENTINELA);
       expect(r.sqls.filter((s) => s.includes("settings->'llm'")).length).toBeGreaterThanOrEqual(2);
       const aviso = r.linhas.find((l) => l.nivel === "warn");
@@ -375,12 +320,6 @@ describe("o gate de orçamento lê ai_budgets e executa o veredito", () => {
     });
   });
 
-  /**
-   * O TETO DE IA DO PLANO (spec da cobrança §5, decisão D-9). O bolso do dono
-   * da instalação: vem ANTES do orçamento da org, que o `modo 'off'` dela não
-   * desliga; só a chave da instalação o consulta; e o interruptor de emergência
-   * desliga os dois.
-   */
   describe("o teto de IA do plano", () => {
     const ESTOURADO = { teto: 1000, gasto: "1500.0000" };
 
@@ -425,9 +364,6 @@ describe("o gate de orçamento lê ai_budgets e executa o veredito", () => {
 
     it("⭐ 42883 na consulta do teto: o orçamento da org CONTINUA aplicado, a causa vai ao log, e SQL_CONFIG_COM_ORCAMENTO não mudou", async () => {
       const r = await chamar({ plano: "42883" });
-      // O modo 'bloquear' de ai_budgets segue valendo: o erro do plano não
-      // derrubou o orçamento que já existia (spec §5 — o motivo de a consulta
-      // do plano ser PRÓPRIA, e não pendurada no left join da config).
       expect(r.lancou).toBeInstanceOf(LlmBudgetExceededError);
       expect(r.sqls.find((s) => s.startsWith("insert into agent_inbox_items"))).toMatch(/'ai_budget'/);
       const aviso = r.linhas.find((l) => l.nivel === "warn" && l.msg.includes("teto do plano"));
@@ -444,9 +380,6 @@ describe("o gate de orçamento lê ai_budgets e executa o veredito", () => {
       expect(r.lancou).toBe(SENTINELA);
     });
 
-    // A instalação de empresa única (a cobrança desligada, o caso de quase
-    // todas) não paga uma ida ao banco por chamada de LLM por uma capacidade
-    // que não usa — o precedente de MEMO_DO_MODULO_MS (lib/instalacao/modulos.ts).
     it("⭐ cobrança DESLIGADA: o statement do teto do plano nem sai", async () => {
       const r = await chamar({ cobranca: false, config: { modo: "off" }, plano: ESTOURADO });
       expect(r.lancou).toBe(SENTINELA);
@@ -467,15 +400,6 @@ describe("o gate de orçamento lê ai_budgets e executa o veredito", () => {
     });
   });
 
-  /**
-   * A CATRACA CONTRA A DIVERGÊNCIA SILENCIOSA.
-   *
-   * O gate tem duas condições repetidas antes da query (`modo === 'off'` e
-   * `chave === 'off'`), e elas são um atalho de CUSTO, não uma segunda cópia da
-   * regra. O que as autoriza é a função pura devolver `seguir` para as duas sob
-   * qualquer outro valor de entrada. Se alguém mudar a função e esquecer o
-   * atalho, o atalho passa a decidir sozinho — em silêncio, e para menos.
-   */
   describe("o atalho de custo concorda com a função pura", () => {
     const TUDO_MAIS_PEDE_BLOQUEIO = {
       tetoCents: 1000,

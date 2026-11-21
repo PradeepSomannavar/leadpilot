@@ -1,46 +1,3 @@
-/**
- * A DATA DO FUNIL AVISA A REGRA CERTA — E SÓ ELA (issue #989).
- *
- * ═══ A COSTURA QUE ESTE ARQUIVO MEDE ═══
- *
- * A parte pura do gatilho (`lib/automation/gatilho-de-data-do-funil.ts`) já
- * responde "esta data cai hoje, para este N?". O que ela não sabe é o que o
- * produto FAZ com a resposta: quem varre os negócios, como o evento nasce no
- * `event_log`, qual das regras irmãs ele acorda, e o que impede a mesma
- * mensagem de sair de novo na rodada seguinte. É a costura varredura →
- * `event_log` → motor que aqui é exercitada: o mundo é de mentira (nenhum
- * Postgres, nenhum PostgREST), e o código que corre por cima dele é o de
- * verdade — a rota do cron e o motor.
- *
- * ═══ AS QUATRO MANEIRAS DE O GATILHO NASCER MORTO ═══
- *
- *  1. a varredura não existe (ou não está agendada): a regra é salva, o
- *     operador espera, e nada acontece — sem erro e sem log;
- *  2. ela varre todo negócio em vez de só o que casa com o dia → mensagem
- *     para quem não devia receber;
- *  3. a marca de "já disparei" fica só na função pura: a rodada horária
- *     manda a mesma cobrança de novo, nove vezes no mesmo dia;
- *  4. o evento não diz PARA QUAL regra ele vale: duas regras do mesmo gatilho
- *     com `dias` diferentes — `240` e `-60`, o caso do ateliê inteiro — e o
- *     motor roda as duas, porque só conhece o `event_type`. A confirmação de
- *     entrega sairia 300 dias antes do casamento.
- *
- * A 4 é a que nenhum teste da parte pura alcança: ela não está na conta de
- * datas, está no desenho do evento. Por isso o payload leva `rule_id` e por
- * isso o motor o respeita — e as duas pontas são medidas aqui.
- *
- * ═══ O QUE É CÓPIA E O QUE É MEDIÇÃO ═══
- *
- * O `p_entity_kind` NÃO é digitado neste arquivo: sai lido do fonte da rota,
- * como em `tests/unit/aniversario-oferece-condicao-que-funciona.test.ts`, e é
- * comparado com `ENTIDADE_ESPERADA_POR_GATILHO`. Se o emissor e o registro
- * divergirem, o motor larga o evento antes de avaliar qualquer condição — a
- * regra é salva, o dia chega, e nada roda.
- *
- * ## Comando
- *
- *     npx vitest run tests/unit/data-do-funil-avisa-a-regra-certa.test.ts
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -106,14 +63,6 @@ function escaparRegex(texto: string): string {
   return texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * Um banco de mentira com a gramática que estas duas rotas usam.
- *
- * Não é um PostgREST: é o recorte dele que o código chama — filtros de
- * igualdade, `in`, o `or` com wildcard `*` do `like`, lote e ordem. Um `or`
- * desonesto aqui (que devolvesse tudo) deixaria a varredura verde sobre um
- * filtro quebrado, então ele casa de verdade.
- */
 class MundoFalso {
   readonly eventos: Linha[] = [];
   readonly consultas: Array<{ tabela: string; caminho: string; valor: unknown }> = [];
@@ -463,11 +412,6 @@ describe("a varredura da data do funil", () => {
   });
 
   it("a varredura só lê o NEGÓCIO: a data num campo do contato (#2791) nunca dispara", async () => {
-    // O defeito que motivou `camposDeDataDoNegocio` e a recusa do servidor
-    // (`lib/automation/campo-do-gatilho-de-data.ts`): um campo de escopo
-    // `contato` guarda o valor em `contacts.custom_fields`, e o negócio fica sem
-    // a chave. Se um dia a varredura passar a ler o contato, este caso fica
-    // vermelho — e a recusa pode ser revista.
     const CONTATO = "cccccccc-0000-4000-8000-00000000000c";
     mundo.linhas("crm_leads").length = 0;
     mundo.linhas("crm_leads").push(
@@ -495,16 +439,6 @@ describe("a varredura da data do funil", () => {
   });
 });
 
-/**
- * O `p_event_type` que a rota realmente passa, pelo mesmo motivo da entidade.
- *
- * A rota pode nomear o gatilho de duas formas, e as duas entram na medição: o
- * literal digitado (`"lead.date_field_due"`, o estilo do cron do aniversário) ou
- * a CONSTANTE importada do módulo que registra o gatilho. Na segunda forma o que
- * ainda sobra para medir — e o que este teste pega — é o import: se a rota
- * referenciar um nome que não vem de `gatilho-de-data-do-funil`, a sonda devolve
- * `null` e a regra salva pelo operador nunca acorda.
- */
 function gatilhoDoEmissor(): string | null {
   const fonte = readFileSync(CRON, "utf8");
 

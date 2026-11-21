@@ -6,18 +6,6 @@ import { describe, expect, it } from "vitest";
 
 import { ehIdentificadorTecnico, nomeDoContato, rotuloDoContato, SEM_NOME } from "@/lib/contacts/rotulo-do-contato";
 
-/**
- * COMO SE CHAMA ESTA PESSOA NA TELA.
- *
- * Dois grupos, e o segundo é o que importa a longo prazo:
- *
- *  1. a REGRA — identificador técnico nunca vira nome, telefone é melhor que
- *     "Sem nome", e nome legítimo não é confundido com id;
- *  2. a UNICIDADE — nenhuma tela nova volta a escrever a própria cadeia. Sem
- *     este segundo grupo, a função central vira a sétima cópia em vez de
- *     substituir as seis.
- */
-
 describe("ehIdentificadorTecnico", () => {
   it("reconhece os sufixos de endereçamento do WhatsApp", () => {
     expect(ehIdentificadorTecnico("Contato 543134@lid")).toBe(true);
@@ -45,10 +33,6 @@ describe("ehIdentificadorTecnico", () => {
 
 describe("rotuloDoContato", () => {
   it("prefere o nome que uma pessoa escolheu", () => {
-    // `name` é o que "Editar contato" grava e o que a proposta de dado aprovada
-    // escreve; `display_name` é o nome do perfil do WhatsApp, gravado pela
-    // ingestão, e nenhuma tela o edita. Esta asserção esperava o contrário, e o
-    // nome digitado pelo operador nunca aparecia (issue #906).
     expect(rotuloDoContato({ display_name: "🌸 Kaio", name: "Kaio Gomes", phone_number: "+5531988887777" })).toBe(
       "Kaio Gomes",
     );
@@ -59,9 +43,6 @@ describe("rotuloDoContato", () => {
   });
 
   it("pula o display_name TÉCNICO e usa o que vier depois", () => {
-    // Era o caso vivo na produção: 3 contatos com o rótulo inventado gravado.
-    // Sem esta regra, consertar o título do lead para ler do cadastro faria
-    // `Contato 543134@lid` aparecer no card do kanban.
     expect(
       rotuloDoContato({ display_name: "Contato 543134@lid", name: null, phone_number: "+5531988887777" }),
     ).toBe("+5531988887777");
@@ -87,9 +68,6 @@ describe("rotuloDoContato", () => {
   });
 
   it("não devolve identificador técnico NEM QUANDO é a única coisa que existe", () => {
-    // A saída aqui é admitir que não se sabe o nome. Mostrar o `@lid` seria
-    // vocabulário de máquina na tela de quem atende — a doença que a spec 16
-    // mediu em 30% dos turnos.
     expect(rotuloDoContato({ display_name: "Contato 543134@lid", name: null, phone_number: null })).toBe(
       SEM_NOME,
     );
@@ -97,9 +75,6 @@ describe("rotuloDoContato", () => {
 });
 
 describe("nomeDoContato — o nome de gente, sem telefone nem literal", () => {
-  // Para quem FALA com a pessoa (prompt do agente, lembrete ao cliente): cair no
-  // telefone ali seria chamar o cliente de "+5531…". Cada chamador põe o próprio
-  // fallback.
   it("prefere o nome escolhido ao do canal", () => {
     expect(nomeDoContato({ display_name: "🌸 Kaio", name: "Kaio Gomes" })).toBe("Kaio Gomes");
   });
@@ -115,47 +90,8 @@ describe("nomeDoContato — o nome de gente, sem telefone nem literal", () => {
 });
 
 describe("a sétima cópia não nasce", () => {
-  /**
-   * A ASSINATURA DA CADEIA — `display_name` ENCOSTADO num coalescente (`||` ou
-   * `??`), de qualquer um dos dois lados.
-   *
-   * Três versões desta regex já deixaram a guarda verde com o defeito vivo, e
-   * cada linha abaixo é uma delas paga:
-   *
-   *  - **o coalescente.** A primeira exigia `||`. Os oito pontos que a issue #906
-   *    consertou usavam `??` (`contact.display_name ?? contact.name`), então a
-   *    varredura passou verde enquanto o defeito rodava em produção desde a
-   *    v1.27.1.
-   *  - **o lado.** Só `display_name` À ESQUERDA do coalescente. Depois de #906 a
-   *    cadeia certa termina em `display_name` (`c.name ?? c.display_name`), e
-   *    toda cópia nova nasceria do lado cego.
-   *  - **o nome largado.** A segunda exigia o PAR `name` + `display_name`, para
-   *    não reprovar leitura de canal. Com isso ela não via
-   *    `contato.display_name ?? contato.phone_number` — a cópia que pula o nome
-   *    que alguém escolheu, que é o próprio defeito da #906 com outra cara. O
-   *    preço de fechar o buraco foi MEDIDO antes de ser recusado: onze linhas,
-   *    e elas moram em `LEITURAS_LEGITIMAS`, cada uma com o motivo.
-   *
-   * ESCOPO, porque a guarda continua não sendo total. Ela não vê uma cópia que
-   * não mencione `display_name` (`contact.name ?? contact.phone_number`), nem
-   * uma que o separe do coalescente por uma chamada (`f(c.display_name) ?? x`),
-   * nem linha que contenha `org`, `tenant` ou `session` (ver o filtro abaixo).
-   * Quem segura esses casos é teste de COMPORTAMENTO, nos pontos que gravam ou
-   * falam: `automacao-e-agenda-chamam-o-contato-pelo-nome-escolhido`,
-   * `contexto-do-agente-chama-o-cliente-pelo-nome-escolhido` e
-   * `radar-chama-o-contato-pelo-nome-escolhido`.
-   */
   const CADEIA = /(display_name\b\s*(\?\.\s*trim\(\)\s*)?(\|\||\?\?))|((\|\||\?\?)\s*[\w$.?]*display_name\b)/;
 
-  /**
-   * As leituras de `display_name` com coalescente que NÃO são o nome de um
-   * contato. Chave por arquivo E trecho, não por número de linha: número de
-   * linha quebra na primeira edição acima dele, e só o arquivo deixaria passar
-   * uma cópia nova escrita no mesmo arquivo de uma leitura legítima.
-   *
-   * A lista SÓ ENCOLHE: entrada cujo trecho não existe mais reprova (ver o
-   * último caso), para não sobrar autorização em nome de código que sumiu.
-   */
   const LEITURAS_LEGITIMAS: ReadonlyArray<{ arquivo: string; trecho: string; motivo: string }> = [
     // ── prospecção (PR #963): nenhuma destas é nome de CONTATO ──────────────
     {
@@ -251,12 +187,6 @@ describe("a sétima cópia não nasce", () => {
     },
   ];
 
-  /**
-   * `hooks` e `workers` ENTRAM. Ficavam de fora, e dois dos oito pontos que a
-   * #906 consertou moravam exatamente lá (`hooks/notifications/
-   * useInboundMessageAlerts.ts` e `workers/ai-response-worker.ts`): a guarda não
-   * teria reprovado nenhum deles.
-   */
   const DIRETORIOS = ["ls-files", "app", "lib", "components", "hooks", "workers"];
 
   function arquivosVarridos(): string[] {
@@ -285,9 +215,6 @@ describe("a sétima cópia não nasce", () => {
   }
 
   it("a regex RECONHECE a cadeia nas três formas que já passaram — e não casa com menção solta", () => {
-    // Sem este caso, quem "simplificar" a regex desarma a varredura sem que nada
-    // fique vermelho: uma regex que não casa com nada devolve lista vazia, que é
-    // exatamente o que a guarda chama de sucesso.
     for (const defeito of [
       `const n = c.display_name || c.name || "Sem nome";`,
       `const n = c.display_name ?? c.name ?? "Sem nome";`,
@@ -312,13 +239,6 @@ describe("a sétima cópia não nasce", () => {
   });
 
   it("nenhum arquivo remonta a cadeia de fallback à mão", () => {
-    // A função central só resolve o problema enquanto for a ÚNICA. Seis cópias
-    // não divergiram por descuido: cada tela nova reescreveu a cadeia do jeito
-    // que parecia certo naquele arquivo, e nasceram quatro finais diferentes.
-    //
-    // Leitura nova que NÃO é nome de contato (canal, modelo, gravação de campo)
-    // entra em `LEITURAS_LEGITIMAS`, com o motivo. Nome de contato usa
-    // `nomeDoContato` ou `rotuloDoContato`.
     const { reincidentes } = varrer();
     expect(reincidentes, `\n${reincidentes.join("\n")}\n`).toEqual([]);
   });

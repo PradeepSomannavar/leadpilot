@@ -1,30 +1,3 @@
-/**
- * PROVA do canal do board — por que a aba B parou de receber?
- *
- * O regente já eliminou as duas ramificações caras: o aparato da wave 3 na
- * versão original falha igual contra o código de hoje (não é a minha
- * refatoração), e a camada de banco está íntegra (publicação, replica identity,
- * policies). Sobra a ENTREGA AO NAVEGADOR — e é aqui que ela se decompõe.
- *
- * A sonda mede QUATRO elos, em ordem, e o primeiro que falhar explica os
- * seguintes. Medir o último sozinho ("não chegou evento") é o que produz uma
- * semana de caça:
- *
- *   1. o endpoint do token responde? em quanto tempo?  ← há um teto de 1,5s no
- *      hook: token lento não é erro, vira canal ANÔNIMO em silêncio
- *   2. o token que ele devolve VALE? (role, sub, exp) ← 200 não é "token bom"
- *   3. o join do canal leva `access_token`?           ← a digital do setAuth
- *   4. um UPDATE real vira quadro `postgres_changes`? ← a entrega em si
- *
- * O elo 2 existe porque o meu próprio critério da wave 3 afirmava que a resposta
- * do token chega com `cache-control: no-store`. Isso prova que ela não é
- * cacheada — NÃO prova que o token serve. Foi a lacuna que o regente apontou, e
- * ela é do instrumento, não do produto.
- *
- * Não conserta nada. Só mede.
- *
- * Run: E2E_PORT=3020 npx tsx tests/prova-canal-board.ts
- */
 
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -49,10 +22,6 @@ function claims(jwt: string | undefined): { role?: string; sub?: string; exp?: n
 
 async function main(): Promise<void> {
   carimbar([
-    // O APARATO ENTRA NA PRÓPRIA LISTA — ideia do @DevVivo, e ele está certo:
-    // instrumento não commitado produz veredito irreprodutível do mesmo jeito que
-    // produto não commitado. Declarar só as dependências do produto deixa o carimbo
-    // dizer "todas limpas" enquanto a RÉGUA muda debaixo do resultado.
     "tests/prova-canal-board.ts",
     "hooks/realtime/useRealtimeChannel.ts",
     "hooks/kanban/useBoard.ts",
@@ -93,17 +62,11 @@ async function main(): Promise<void> {
       const tok = (s.match(/"access_token":"([^"]+)"/) ?? [])[1];
       joins.push({ canal: canal.slice(0, 50), comToken: Boolean(tok), claims: claims(tok) });
       if (/kanban/i.test(canal)) {
-        // O JOIN INTEIRO do canal do board: é aqui que se lê a TABELA e o FILTRO
-        // que o cliente pediu. Sem isso, "não chegou evento" tem cinco causas
-        // possíveis e nenhuma se distingue.
         console.info(`\n[join do kanban] ${s.slice(0, 700)}`);
       }
     });
     ws.on("framereceived", (f) => {
       const s = String(f.payload);
-      // O quadro real diz `"type":"UPDATE"` dentro de `data`, não `"event"`.
-      // Meu contador procurava a chave errada e marcava ZERO enquanto os quadros
-      // chegavam — eu quase reportei "a entrega falhou" sobre uma entrega viva.
       if (/"postgres_changes"/.test(s) && /"type"\s*:\s*"(INSERT|UPDATE|DELETE)"/.test(s)) {
         quadrosDeMudanca++;
         const id = (s.match(/"id":\s*"([0-9a-f-]{36})"/) ?? [])[1] ?? "?";
@@ -111,9 +74,6 @@ async function main(): Promise<void> {
         console.info(`  [quadro] UPDATE lead=${id.slice(0, 8)} stage=${stage.slice(0, 8)}`);
       }
       if (/phx_reply/.test(s) && /"status":"(ok|error)"/.test(s)) replies.push(s.slice(0, 160));
-      // A CONFIRMAÇÃO do servidor para o canal do board: ele aceitou a
-      // assinatura de postgres_changes, e com que id? Resposta sem essa lista é
-      // canal conectado que não vai receber nada — conectado não é assinado.
       if (/kanban/i.test(s) && /phx_reply|system|error/.test(s)) {
         console.info(`[resposta ao kanban] ${s.slice(0, 500)}`);
       }
@@ -136,12 +96,6 @@ async function main(): Promise<void> {
       : "  (nenhum token no corpo da resposta)",
   );
 
-  // ELO 3.5 — o que a TELA declara, ao lado do que o socket fez.
-  //
-  // `data-realtime-status` passou a ser exposto, e ele elimina "o canal caiu".
-  // NÃO elimina "o canal está autenticado": o defeito do 24b9ec2 era exatamente
-  // um canal que assinava como ANÔNIMO e reportava sucesso. Os dois valores
-  // juntos é que fecham — status diz que conectou, o JWT do join diz QUEM.
   const statusNaTela = await page
     .locator("[data-realtime-status]")
     .first()
@@ -159,12 +113,6 @@ async function main(): Promise<void> {
   if (joins.length === 0) console.info("  (nenhum join — o socket não abriu)");
   for (const r of replies.slice(0, 3)) console.info(`  resposta: ${r}`);
 
-  // ---- elo 4: a entrega ----------------------------------------------------
-  // ALVO E DESTINO DETERMINÍSTICOS. A primeira versão pegava dois leads com
-  // `limit(2)` e usava o estágio do segundo como destino — e quando os dois
-  // caíam no mesmo estágio o elo 4 era PULADO em silêncio, deixando o veredito
-  // "zero quadros" de pé sem que nada tivesse sido disparado. É a armadilha do
-  // alvo sorteado, que eu já tinha apontado em sonda alheia.
   const { data: leads } = await admin
     .from("crm_leads")
     .select("id,title,stage_id")
@@ -212,18 +160,6 @@ async function main(): Promise<void> {
     await admin.from("crm_leads").update({ stage_id: alvo.stage_id } as never).eq("id", alvo.id);
     console.info(`  [restaurado] "${alvo.title.slice(0, 40)}" voltou ao estágio original`);
   }
-
-  // O elo "mudança nascida na UI de outra aba" VIVIA AQUI e saiu.
-  //
-  // Ele dependia de um arrasto por teclado escrito à mão nesta sonda, e o meu
-  // não engatava: a rota nem era chamada. "Zero quadros na aba B" é o que se vê
-  // tanto quando a entrega falha quanto quando nada foi movido — instrumento
-  // pior medindo a mesma coisa que `tests/capture-wave-3-realtime.ts` já mede
-  // com o helper que funciona, e com a guarda de que a ação PERSISTIU.
-  //
-  // Dois instrumentos para a mesma pergunta, um deles quebrado, é como se
-  // fabrica um vermelho falso. Esta sonda cobre a CONEXÃO; a travessia entre
-  // abas é lá.
 
   await browser.close();
 

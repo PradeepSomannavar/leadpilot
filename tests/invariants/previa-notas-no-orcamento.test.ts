@@ -1,17 +1,3 @@
-/**
- * AS NOTAS DO CONTATO NA PRÉVIA TÊM TETO (frente F1), pelo caminho de produção:
- * `generateReplyDraft` (o rascunho do modo assistido) → `runAgentPreview` →
- * o turno real em modo prévia, com o modelo de mentira do repositório.
- *
- * Antes, a prévia colava TODAS as notas (headline + corpo) no prompt, sem
- * limite nenhum — ignorava o orçamento do índice que o turno real respeita. O
- * conserto não muda nada no caso comum:
- *
- *  - CONTROLE: notas pequenas continuam inteiras no prompt, no formato de
- *    sempre, e `get_lead_note` devolve todas elas, sem o id, como antes;
- *  - acima do teto inline, a prévia usa o índice do turno real (`- [id] headline`,
- *    sem corpo nenhum) e `get_lead_note` devolve UM corpo pelo id.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { createClient } from "@supabase/supabase-js";
@@ -38,11 +24,6 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
-/**
- * Deps do turno com um modelo de mentira que, no primeiro passo, chama
- * `get_lead_note` com `noteId` e, no seguinte, propõe a resposta. Todo prompt
- * enviado ao modelo fica em `prompts` para o teste ler.
- */
 function deps(prompts: string[], noteId: string, envExtra: Record<string, string> = {}) {
   const knobs = turnKnobsFromEnv(
     loadEnv({
@@ -155,10 +136,6 @@ function abertura(prompts: string[]): string {
   return p!;
 }
 
-/**
- * O RESULTADO do get_lead_note, como ele chegou ao modelo no passo seguinte —
- * só a saída da ferramenta, não a chamada (que também leva `note_id`).
- */
 function resultadoDoGetLeadNote(prompts: string[]): string {
   for (const p of prompts) {
     const mensagens = JSON.parse(p) as Array<{ role: string; content: unknown }>;
@@ -199,11 +176,6 @@ it("acima do teto inline, o prompt leva o índice sem corpo, e get_lead_note bus
   expect(resposta).not.toContain("CORPO-LONGO-1");
 });
 
-/**
- * O knob do histórico (frente F5) pelo MESMO caminho: env → `turnKnobsFromEnv`
- * → abertura do turno. O prompt aqui é o `JSON.stringify` da conversa, então as
- * aspas do texto chegam escapadas (`\\"`).
- */
 it("LEAD_CONTEXT_HISTORY_FORMAT: ausente = histórico em JSON; linhas = uma linha por mensagem", async () => {
   const comoSempre = abertura((await rascunho([])).prompts);
   expect(comoSempre).toContain('\\"de\\":\\"cliente\\"');

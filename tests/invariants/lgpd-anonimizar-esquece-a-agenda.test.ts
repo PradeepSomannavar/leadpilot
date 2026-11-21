@@ -1,16 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * Anonimizar apaga o nome salvo na agenda do celular (migration 0593, PR #2439).
- *
- * `contacts.address_book_name` é o rótulo que alguém da empresa escreveu no
- * celular — dado pessoal, e às vezes o apelido mais identificável da ficha. O
- * gatilho `trg_contato_anonimizado_esquece_a_agenda` age em NEW, então vale em
- * qualquer caminho que deixe a linha anonimizada. Aqui a anonimização é a RPC
- * de verdade (`fn_lgpd_cascade_redact_contact`), no Postgres de verdade.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

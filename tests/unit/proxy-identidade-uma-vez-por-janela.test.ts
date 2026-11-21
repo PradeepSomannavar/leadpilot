@@ -1,26 +1,4 @@
 // @vitest-environment node
-/**
- * #4326, item 1 — o proxy deixa de ir ao GoTrue em TODA requisição.
- *
- * O `proxy.ts` chamava `supabase.auth.getUser()` para todo caminho não público:
- * uma ida a `/auth/v1/user` por aba, por fetch e por navegação, mesmo com a
- * sessão intacta. O #3696 pôs um cache curto de 30 s na cadeia do handler
- * (`lib/auth/server.ts`), mas o proxy roda ANTES dele e ficou de fora.
- *
- * Aqui o GoTrue é dublado no `globalThis.fetch` — é o mesmo ponto que
- * `fetchDoServidor` lê em tempo de chamada (`lib/supabase/fetch-do-servidor.ts`),
- * então a contagem é a ida real que o SDK faria.
- *
- * O que estes casos fixam:
- *  - duas requisições dentro da janela = UMA ida ao `/auth/v1/user`;
- *  - passada a janela, volta a validar (o teto é a janela, não a sessão);
- *  - sessão revogada não passa DEPOIS da janela (e, dentro dela, o pior caso
- *    está declarado no PR: a identidade em cache ainda abre o portão);
- *  - sem cookie de sessão (logout já feito) o cache NÃO serve resposta: a
- *    requisição vai para o caminho direto e termina em `/login`;
- *  - decisão de AUTORIZAÇÃO continua por requisição: o RPC de platform admin é
- *    chamado nas duas, mesmo com a identidade vinda do cache.
- */
 import { NextRequest } from "next/server";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,9 +48,6 @@ function tokenDeAcesso(exp: number): string {
 
 function cookieDeSessao(): { name: string; value: string } {
   const token = tokenDeAcesso(EXPIRACAO_DO_TOKEN_S);
-  // O formato que o `@supabase/ssr` grava (`base64-` + base64url do JSON) e o
-  // que o `_isValidSession` do auth-js exige: access_token, refresh_token e
-  // expires_at — sem qualquer um dos três, o cliente trata como "sem sessão".
   return {
     name: "sb-deskcomm-auth",
     value: `base64-${b64({
@@ -188,9 +163,6 @@ describe("#4326 item 1 — o proxy valida a identidade uma vez por janela", () =
     // Revogação no GoTrue (sair de todos os aparelhos, usuário desativado…).
     estado.goTrue = "revogado";
 
-    // Dentro da janela: é o risco declarado no PR — a identidade em cache
-    // ainda abre o portão, e o handler lê a MESMA entrada. Quem fecha antes
-    // do TTL é a invalidação (`invalidarSessao`/`invalidarUsuario`), não o banco.
     const dentroDaJanela = await pedir("/app/inbox");
     expect(dentroDaJanela.headers.get("x-middleware-next")).toBe("1");
     expect(estado.usuarios).toBe(1);
@@ -230,9 +202,6 @@ describe("#4326 item 1 — o proxy valida a identidade uma vez por janela", () =
   });
 
   it("invalidarUsuario (sair de todos os aparelhos, MFA novo) derruba a entrada que o proxy escreveu", async () => {
-    // O proxy roda ANTES do handler: numa sessão nova é ele quem grava a entrada
-    // `sessao:<hash>`, e o handler só a lê. A etiqueta do usuário tem de estar
-    // nela, senão a revogação por identidade espera o TTL.
     await pedir("/app/inbox");
     expect(estado.usuarios).toBe(1);
 
@@ -243,12 +212,6 @@ describe("#4326 item 1 — o proxy valida a identidade uma vez por janela", () =
   });
 
   it("dentro da margem de renovação do auth-js o proxy não serve o cache: volta ao GoTrue e renova", async () => {
-    // O `getUser()` do proxy é quem renova a sessão quando faltam menos de
-    // `EXPIRY_MARGIN_MS` (90 s) para o `exp`, e só ele devolve o cookie novo
-    // ao navegador. Uma entrada gravada ANTES da margem vale até 25 s depois
-    // (TTL de 30 s menos a margem de 5 s do cache); se o proxy a servisse
-    // dentro da margem, a renovação passaria para o Server Component, que não
-    // consegue gravar cookie, e o navegador ficaria com o refresh token antigo.
     const exp = EXPIRACAO_DO_TOKEN_S * 1000;
     relogio.agora = exp - 100_000; // fora da margem: grava a entrada
     await pedir("/app/inbox");

@@ -1,31 +1,3 @@
-/**
- * ZONA DE PERIGO (Configurações › Organização) — o reset de dados de teste.
- *
- * Esta action é a única do produto que apaga dado de cliente em massa, e ela
- * usa o client de SERVICE ROLE, que bypassa RLS. Isso inverte quem protege o
- * vizinho: não é mais o Postgres, é o `.eq("organization_id", …)` de cada
- * DELETE. Um `.eq` esquecido não devolve erro, não fica vermelho em lugar
- * nenhum, e esvazia o banco INTEIRO — todas as organizações da instalação.
- *
- * Por isso o teste não pergunta "a action funciona?". Ele pergunta três coisas
- * que só falham em produção:
- *
- *   1. **Todo** DELETE carrega o filtro de organização, e o valor do filtro é
- *      o da SESSÃO — nunca o que veio no input. A varredura é sobre as
- *      chamadas realmente emitidas, não sobre uma lista escrita à mão: tabela
- *      nova acrescentada em `RAIZES_DO_APAGAMENTO` entra na conta sozinha.
- *   2. A ORDEM respeita as três FKs `ON DELETE RESTRICT` para `contacts`
- *      (`messages`, `conversations`, `calendar_appointments`). Errar a ordem
- *      não é estética: o Postgres devolve 23503 e o reset para no meio.
- *   3. Quem não é admin, e quem digitou o nome errado, não emite DELETE nenhum
- *      — e a conferência do nome é feita contra o `display_name` LIDO DO BANCO,
- *      porque uma server action é endpoint público e o diálogo do navegador
- *      não é gate de nada.
- *
- * O que este arquivo NÃO prova: que o filtro funciona no Postgres de verdade.
- * Isso é `tests/e2e/zona-de-perigo-apaga-dados-de-teste.spec.ts`, que apaga a
- * organização A pela TELA e confere no banco que a B ficou inteira.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RAIZES_DO_APAGAMENTO } from "@/lib/settings/apagar-dados-operacionais";
@@ -73,11 +45,6 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso() }));
 
-/**
- * Dublê no formato do PostgREST. `delete()` e `select()` são thenables que
- * acumulam os `.eq()` recebidos — é essa acumulação, e não uma inspeção do
- * código-fonte, que responde "o filtro estava lá?".
- */
 function clienteFalso() {
   return {
     from(tabela: string) {
@@ -122,27 +89,14 @@ function clienteFalso() {
       from(bucket: string) {
         if (bucket !== "propostas") throw new Error(`bucket inesperado: ${bucket}`);
         return {
-          // O `storage-js` real devolve a PRIMEIRA página quando não recebe
-          // offset — e o código de produção não manda offset, de propósito
-          // (comentário em `lib/settings/apagar-dados-operacionais.ts`): cada
-          // `remove()` já tira do bucket o que foi listado, então a chamada
-          // seguinte devolve o lote seguinte na mesma posição. Este dublê
-          // reproduz isso, e o `limit` porque sem ele o laço de paginação
-          // passaria por inteiro contra um dublê que devolve tudo de uma vez.
           async list(pasta: string, options?: { limit?: number }) {
             if (listagemDoBucketFalha) return { data: null, error: { message: "falhou" } };
-            // A pasta pedida TEM de ser a da própria organização — um teste
-            // chamado "apaga só a própria org" que não confere isso deixaria
-            // passar `list("")` (a raiz, de todas as organizações) sem acusar.
             if (pasta !== ORG) return { data: [], error: null };
             const limite = options?.limit ?? 100;
             return { data: arquivosNoBucket.slice(0, limite), error: null };
           },
           async remove(caminhos: string[]) {
             removidosDoBucket.push(caminhos);
-            // Simula a remoção de verdade: a listagem seguinte não pode
-            // devolver o mesmo arquivo de novo (senão o laço de paginação do
-            // código real vira loop infinito contra este dublê).
             const nomes = new Set(caminhos.map((c) => c.split("/").pop()));
             arquivosNoBucket = arquivosNoBucket.filter((a) => !nomes.has(a.name));
             return { data: null, error: null };
@@ -262,9 +216,6 @@ describe("zona de perigo: quem pode puxar o gatilho", () => {
   });
 
   it("platform admin SÓ LEITURA que é viewer na empresa não apaga nada", async () => {
-    // O acompanhamento já é barrado por `supportWriteError`; este é o outro
-    // caminho: o support_readonly que também é membro comum da empresa. O
-    // atalho de papel exige scope full (`escreveComoPlatformAdmin`).
     papel = "viewer";
     ehPlatformAdmin = true;
     escopo = "support_readonly";

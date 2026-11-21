@@ -1,23 +1,5 @@
-/**
- * R1 — o worker LEGADO (`workers/ai-response-worker.ts`, o caminho pré-engine
- * para orgs sem versão de agente publicada) TAMBÉM respeita o gate de
- * elegibilidade. Sem isto, ligar `channel_sessions.metadata.ai_gate='allowlist'`
- * num canal não fazia nada nessas orgs: o log não reclamava e a IA seguia
- * respondendo todo mundo por aqui (a "falha-em-verde" da doutrina).
- *
- * Prova, contra o worker REAL (admin client + gateway mockados):
- *  - gate 'allowlist' + contato não autorizado → skip 'nao_elegivel_para_ia',
- *    ANTES de qualquer leitura de mensagem. O agente legado é lido PRIMEIRO
- *    (sem candidato o worker sai com uma consulta), então a org daqui tem um
- *    `rag_bot` sem versão — o único caso em que o gate chega a importar.
- *  - gate 'open' (default) → o guard não veta;
- *  - erro na leitura da elegibilidade → skip 'nao_elegivel_para_ia' (fail-closed).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// `lib/env.ts` valida na importação e o worker o alcança via
-// `aes_gcm`/`gateway`. Mesma isca dos irmãos (`ai-response-worker-sent-via`):
-// só a chave da Anthropic, como o `install.sh` produz.
 const envMock: Record<string, string> = {
   ANTHROPIC_API_KEY: "sk-ant-teste",
   AI_GATEWAY_API_KEY: "",

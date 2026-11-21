@@ -1,22 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O CRON DE DEVOLUÇÃO NÃO TEM REGRA PRÓPRIA: ele lê quem venceu e chama a
- * MESMA função do botão da tela. E, como todo cron daqui, só deixa rastro de
- * rodada quando fez alguma coisa.
- *
- * O que se prova, nas duas direções:
- *   - conversa vencida, sessão com agente → `devolverAtendimentoAoAgente` é
- *     chamada com a origem automática e o prazo, e a rodada audita;
- *   - nada vencido → zero chamadas, zero linhas de auditoria;
- *   - sem o segredo → 403 e nenhum acesso ao banco;
- *   - conflito de atribuição: a corrida benigna é ignorada, o erro de banco
- *     que veste o mesmo código de erro NÃO é (ver o par de casos no fim);
- *   - o predicado que escolhe as organizações casa as linhas certas (o último
- *     bloco — era o único elo da cadeia sem prova).
- */
-
 const SEGREDO = "segredo-do-cron";
 const ORG = "22222222-2222-4222-8222-222222222222";
 const SESSAO = "33333333-3333-4333-8333-333333333333";
@@ -49,12 +33,6 @@ let filtrosPorTabela: Record<string, Filtro[]>;
 const SQL_NULL = Symbol("SQL NULL");
 const ehSqlNull = (v: unknown): boolean => v === SQL_NULL;
 
-/**
- * As semânticas do PostgREST para `coluna->a->b` e `coluna->a->>b`:
- *   - `->` navega em jsonb e PRESERVA o `null` do JSON (que não é SQL NULL);
- *   - `->>` extrai texto e converte o `null` do JSON em SQL NULL;
- *   - chave ausente, ou navegar dentro de algo que não é objeto, dá SQL NULL.
- */
 function navegarJsonb(coluna: string, linha: Record<string, unknown>): unknown {
   const partes = coluna.split(/(->>|->)/);
   let atual: unknown = linha[partes[0] ?? ""];
@@ -66,12 +44,6 @@ function navegarJsonb(coluna: string, linha: Record<string, unknown>): unknown {
     const proximo = (atual as Record<string, unknown>)[chave];
     if (proximo === undefined) return SQL_NULL;
     if (seta === "->>") {
-      // `->>` extrai TEXTO e ENCERRA o caminho. Encadear depois dele
-      // (`a->>b->c`) é erro de tipo no Postgres — `operator does not exist:
-      // text -> unknown` —, então o PostgREST devolveria erro e a rodada
-      // viraria 500, não "algumas linhas a menos". Estourar aqui em vez de
-      // seguir avaliando impede este avaliador de inventar uma resposta
-      // plausível para uma consulta que nem roda.
       if (i + 2 < partes.length) throw new Error(`caminho jsonb inválido: ${coluna}`);
       return proximo === null
         ? SQL_NULL
@@ -88,9 +60,6 @@ function passa(f: Filtro, linha: Record<string, unknown>): boolean {
   const [coluna, a, b] = f.args as [string, unknown, unknown];
   switch (f.metodo) {
     case "not":
-      // Um filtro que este avaliador não modela precisa ESTOURAR, nunca passar
-      // batido: um `every` que devolve true para o desconhecido transforma
-      // "não medi" em "está certo", e a prova abaixo viraria decoração.
       if (a !== "is" || b !== null) throw new Error(`not(${String(a)}) não modelado`);
       return !ehSqlNull(navegarJsonb(coluna, linha));
     case "is":
@@ -131,10 +100,6 @@ vi.mock("@/lib/supabase/admin", () => ({
           filtros.push({ metodo, args });
           return chain;
         };
-      // Em `organizations` o dublê APLICA o que o route.ts pediu — é o predicado
-      // sob prova. Nas demais tabelas o filtro fino continua sendo no-op de
-      // propósito: lá quem escolhe é a regra pura (`selecionarVencidas`), e é ela
-      // que os casos de cima vigiam.
       const resolver = () =>
         Promise.resolve({
           data:
@@ -258,21 +223,6 @@ describe("GET /api/v1/cron/handoff-devolucao", () => {
     expect(auditar).not.toHaveBeenCalled();
   });
 
-  /**
-   * PRAZO LIVRE ACIMA DE 24 HORAS (#3313, item 3) — o fim da cadeia.
-   *
-   * A cadeia inteira do cron tem de aceitar o prazo que a tela salva: o
-   * predicado jsonb escolhe a organização, `lerPrazoDeDevolucaoMinutos` a aceita
-   * e `avaliarDevolucao` devolve a conversa parada há mais que o prazo. Um teto
-   * de 24 h em QUALQUER elo apaga a organização da varredura sem log e sem
-   * auditoria, com a rodada respondendo `organizacoes: 0` — falha que não parece
-   * falha. 5.000 minutos são três dias e meio; a conversa parada há 5 dias é o
-   * caso medido pela agência que abriu a issue.
-   *
-   * ─── SABOTAGEM ────────────────────────────────────────────────────────────
-   *   - voltar o teto de 24 h no leitor: `organizacoes` cai para 0, `devolvidas`
-   *     para 0 e a rodada nem audita — os três expects abaixo acusam.
-   */
   it("prazo de 5.000 minutos (mais de três dias): a conversa parada há 5 dias é devolvida", async () => {
     banco.organizations = [{ id: ORG, settings: { routing: { handoff_return_after_minutes: 5000 } } }];
     banco.conversations = [conversa(VENCIDA, 5 * 24 * 60)];
@@ -305,18 +255,6 @@ describe("GET /api/v1/cron/handoff-devolucao", () => {
     expect(devolver).not.toHaveBeenCalled();
   });
 
-  /**
-   * O PAR ABAIXO É UM SÓ ASSUNTO: `assignment_conflict` sai de quatro pontos de
-   * `devolverAtendimentoAoAgente` e só um deles é corrida. Classificar pelo
-   * `erro` sozinho junta os quatro — e o pior deles (o erro ao limpar
-   * `force_human`, que deixa a conversa fora da fila humana com a IA já dona e
-   * muda) saía com `falhas: 0`, sem auditoria e sem uma linha de log.
-   *
-   * O discriminador é o `detalhe`, e quem o produz é `retomada.ts`; que a
-   * corrida volte SEM ele e os erros de banco COM ele está preso em
-   * `tests/unit/escalacao-retomada.test.ts`. Estes dois casos provam o outro
-   * lado do contrato: que o cron o LÊ.
-   */
   it("corrida pura (conflito sem detalhe) não é falha: a pessoa assumiu e ganhou", async () => {
     devolver.mockResolvedValue({ ok: false, erro: "assignment_conflict" });
     const corpo = (await (await chamar()).json()) as { data: Record<string, number> };
@@ -348,9 +286,6 @@ describe("GET /api/v1/cron/handoff-devolucao", () => {
     });
   });
 
-  // #2379: o contato "sempre atendimento humano" recusa a devolução a cada tick,
-  // de propósito. Contá-lo como falha faria o cron reclamar para sempre de um
-  // estado que a operação pediu.
   it("contato 'sempre atendimento humano' é recusa esperada: não é falha, não loga erro, não audita", async () => {
     devolver.mockResolvedValue({ ok: false, erro: "contato_sempre_humano" });
     const corpo = (await (await chamar()).json()) as { data: Record<string, number> };
@@ -361,22 +296,6 @@ describe("GET /api/v1/cron/handoff-devolucao", () => {
   });
 });
 
-/**
- * O ELO QUE NENHUM CASO ACIMA EXERCIA.
- *
- * `prazosPorOrganizacao` reduz as organizações NO BANCO com
- * `.not("settings->routing->handoff_return_after_minutes", "is", null)` e depois
- * confere o valor de novo em memória (`lerPrazoDeDevolucaoMinutos`). O predicado
- * é, portanto, só um redutor — e a única coisa que ele não pode fazer é cortar
- * uma linha que o leitor aceitaria: aí a organização some da varredura, o prazo
- * que alguém ligou na tela nunca dispara, e ninguém fica sabendo, porque a
- * rodada responde 200 com `organizacoes: 0` e não audita (varredura vazia não é
- * mutação). Falha em silêncio, que é a pior.
- *
- * A régua sai do `route.ts`: o dublê CAPTURA o predicado que o código de
- * produção aplicou e este bloco o avalia contra formas conhecidas de `settings`.
- * Nada aqui repete a string do filtro — se ela mudar, é a avaliação que muda.
- */
 describe("o predicado que escolhe as organizações", () => {
   let filtroDasOrganizacoes: Filtro[];
 
@@ -393,10 +312,6 @@ describe("o predicado que escolhe as organizações", () => {
     { nome: "prazo no meio da faixa", settings: { routing: { handoff_return_after_minutes: 60 } } },
     { nome: "prazo valendo 24 horas", settings: { routing: { handoff_return_after_minutes: 1440 } } },
     {
-      // #3313: o teto de 24 h saiu do prazo de devolução — o predicado do banco
-      // NÃO PODE cortar a organização que escolheu dias. Este caso é o que
-      // prende o outro lado do conserto: o leitor aceita (`lerPrazo...` abaixo)
-      // e o predicado entrega a linha.
       nome: "prazo livre, acima das 24 horas do teto antigo",
       settings: { routing: { handoff_return_after_minutes: 5000 } },
     },
@@ -411,9 +326,6 @@ describe("o predicado que escolhe as organizações", () => {
   ];
 
   it("controle positivo: o predicado existe e de fato CORTA linha", () => {
-    // Sem isto a prova seguinte seria vazia — um dublê que não aplicasse filtro
-    // nenhum a passaria inteira, e é exatamente essa a cegueira que este bloco
-    // veio consertar.
     expect(filtroDasOrganizacoes.length).toBeGreaterThan(0);
     expect(sobrevive({ routing: {} })).toBe(false);
     expect(sobrevive({})).toBe(false);
@@ -433,20 +345,11 @@ describe("o predicado que escolhe as organizações", () => {
 
   it("o prazo gravado como null explícito chega ao leitor (é `->`, não `->>`)", () => {
     const settings = { routing: { handoff_return_after_minutes: null } };
-    // Com `->` o `null` do JSON não é SQL NULL, então a linha passa pelo banco e
-    // é o leitor quem a descarta. Com `->>` ela sairia já no PostgREST. As duas
-    // rotas dão o MESMO desfecho de produto (esta org não tem prazo dos dois
-    // jeitos) — esta asserção existe para que trocar o operador seja decisão
-    // registrada, não deriva silenciosa.
     expect(sobrevive(settings)).toBe(true);
     expect(lerPrazoDeDevolucaoMinutos(settings)).toBeNull();
   });
 
   it("a divisão de trabalho é essa: o banco corta a ausência, a memória corta a faixa", () => {
-    // Fora da faixa o predicado NÃO corta (o valor existe) — quem corta é
-    // `lerPrazoDeDevolucaoMinutos`. Registrar isso impede que alguém "conserte"
-    // o filtro tentando checar faixa em jsonb, que é onde ele passaria a cortar
-    // linha boa por engano.
     const curto = { routing: { handoff_return_after_minutes: 2 } };
     expect(sobrevive(curto)).toBe(true);
     expect(lerPrazoDeDevolucaoMinutos(curto)).toBeNull();

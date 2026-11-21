@@ -1,12 +1,3 @@
-/**
- * /admin/tenants/new em dois modos (spec da cobrança §9, D-2).
- *
- * Chave desligada: nada muda. O rótulo `plan` vai para a função e vira
- * `settings.plan`, como sempre. Chave ligada: o dono escolhe um plano de
- * cobrança (a função cria o `trial` na mesma transação) ou nenhum (isenta), e o
- * rótulo antigo deixa de ser gravado, mesmo que o cliente o mande (o hook o
- * preenche com "standard" por default).
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -10,14 +10,6 @@ import type { AuthUser } from "@/lib/auth/types";
 import type { EstadoDaTarefa } from "@/lib/ai/decisao/config";
 import { consultarJevNoRoteador, registrarRoteadorDoJev, type EscolhaDoJev } from "@/lib/ai/decisao/roteador";
 
-/**
- * Task 6 (Fase 3 — Intent Router) — POST /api/v1/ai/routers/:id/test:
- *  - classifica uma mensagem de TESTE reusando loadActiveRouter/classifyIntent
- *    (Tasks 2-3, o MESMO seam do runtime);
- *  - devolve intent_name/confidence/agent_id/agent_name SEM gravar em
- *    ai_router_decisions (telemetria de decisão real, não de teste).
- */
-
 import type * as Credenciais from "@/lib/agent-engine/edge/llm/credentials";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -206,10 +198,6 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
   });
 
   it("SEM veredito, a confiança volta null — nunca zero", async () => {
-    // `?? 0` aqui dizia "o classificador tem certeza de que não é nada" para o
-    // caso em que ele não disse nada. A tela local escapava por checar
-    // `intent_name` antes de exibir, mas isto é `/api/v1/` — todo outro
-    // consumidor leria a invenção como medição.
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ routerFound: true }) as never);
     vi.mocked(loadActiveRouter).mockResolvedValue({
@@ -259,9 +247,6 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
     const body = (await res.json()) as {
       data: { intent_name: string | null; confidence: number; min_confidence: number; agent_id: string | null; agent_name: string | null };
     };
-    // intent_name reporta o que o classificador viu, mas agent_id NÃO é o
-    // membro "vendas" — confidence 0.4 < min_confidence 0.6 cai no fallback,
-    // igual à produção (resolve-turn-agent.ts:193).
     expect(body.data).toEqual({
       ia_consultada: true,
       modo_roteador: "comparacao",

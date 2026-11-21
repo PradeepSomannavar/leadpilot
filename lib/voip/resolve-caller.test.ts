@@ -2,12 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { resolveOrCreateCallerContact } from "./resolve-caller";
 
-/**
- * Mock mínimo do client Supabase para os dois caminhos que este módulo usa:
- * `contacts.select(...).eq(...).in(...).is(...).limit(...)` (via
- * `encontrarContatoPorTelefoneComBloqueio`) e
- * `contacts.insert(...).select(...).single()`.
- */
 function fakeSupabase(opts: {
   existente?: { id: string; phone_number: string; is_blocked?: boolean | null; is_personal?: boolean | null } | null;
   insertResult?: { data?: Record<string, unknown> | null; error?: { code: string; message: string } | null };

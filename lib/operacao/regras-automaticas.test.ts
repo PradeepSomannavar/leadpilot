@@ -1,15 +1,3 @@
-/**
- * A contagem de condições que a tela de operação mostra (#2727).
- *
- * `semConfig` contava `conditions.length` — e o formato novo guarda um grupo
- * `{any:[…]}` em `conditions`, que é OBJETO e não tem comprimento. A regra
- * "qualquer uma" com duas condições aparecia como ZERO condição: quem decide
- * ligar ou desligar uma regra lia "sem condições" numa regra que filtra.
- *
- * O teste roda o `listarRegrasAutomaticas` DE VERDADE, com um banco falso que
- * devolve as linhas: o que se prende aqui é a contagem que a função produz, não
- * um helper isolado.
- */
 import { describe, expect, it } from "vitest";
 
 import type { DepsDaOperacao } from "@/lib/operacao/entradas-automaticas";

@@ -1,26 +1,3 @@
-/**
- * O PISO DA RETENÇÃO DA CONVERSA DO CASO VALE PARA QUEM CHAMA — migration 0281.
- *
- * ## O que este arquivo mede que o estático não mede
- *
- * `tests/unit/retencao-todo-piso-tem-dono.test.ts` casa o par do TypeScript com
- * o TEXTO `greatest(coalesce(p_retencao_dias, 365), 90)` dentro do corpo da
- * função no `baseline.sql`. É uma prova de SÍMBOLO: ela não distingue um piso
- * que está escrito de um piso que está escrito e ignorado — bastaria alguém usar
- * `p_retencao_dias` cru na cláusula `where` logo abaixo para o texto continuar lá
- * e o piso não valer para nada.
- *
- * Aqui a função REAL roda contra linhas REAIS, e o que se mede é quem sobrou.
- *
- * ## Por que o piso importa mais que o default
- *
- * O default (365) protege quem nunca editou `.env`. O piso protege de quem
- * editou: `CASE_CHAT_RETENTION_DAYS=1`, digitado às 2h por alguém tentando
- * liberar espaço, apagaria a deliberação da semana passada sobre um caso ainda
- * aberto. E o piso mora DENTRO da função, não no TypeScript, porque só lá ele
- * vale para QUALQUER chamador — inclusive um `psql` na mão, que é exatamente o
- * que este arquivo faz para prová-lo.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
@@ -96,13 +73,6 @@ describe("0281 — fn_expurgar_conversa_do_caso_vencida", () => {
   });
 
   it("O PISO VALE PARA QUEM CHAMA: pedir 1 dia não apaga o que tem 30", () => {
-    // ⚠️ A idade da fixture é o que este caso mede, e a primeira versão errava a
-    // conta: ela semeava 30 dias? NÃO — semeava 100, que JÁ passou do piso de
-    // 90, e então o expurgo apagava as duas CORRETAMENTE enquanto o teste lia
-    // aquilo como "o piso foi ignorado". A linha tem de ser mais nova que o
-    // piso: 30 dias passou de 1 (o que o chamador pediu) e não passou de 90 (o
-    // que o piso impõe). É a única medição que distingue "o piso está escrito"
-    // de "o piso está em vigor".
     semear(2, 30);
     expect(
       valor(`select public.fn_expurgar_conversa_do_caso_vencida(1, 1000)`),
@@ -120,9 +90,6 @@ describe("0281 — fn_expurgar_conversa_do_caso_vencida", () => {
   });
 
   it("o LOTE é respeitado — o cron drena em rodadas, não de uma vez", () => {
-    // Um DELETE grande num banco de cliente trava a tabela, e o tempo do lock
-    // cresce com o backlog. O laço de `app/api/v1/cron/data-retention` conta com
-    // o lote incompleto para saber que a ponta velha acabou.
     semear(5, 400);
     expect(valor(`select public.fn_expurgar_conversa_do_caso_vencida(365, 2)`)).toBe(2);
     expect(quantasRestam()).toBe(3);
@@ -132,10 +99,6 @@ describe("0281 — fn_expurgar_conversa_do_caso_vencida", () => {
   });
 
   it("`anon` e `authenticated` NÃO executam a função", () => {
-    // Função nova em `public` nasce EXPOSTA pelas DUAS origens (o
-    // `ALTER DEFAULT PRIVILEGES … TO anon` do baseline e o grant implícito a
-    // PUBLIC). Um expurgo alcançável pela anon key — que vai para o browser —
-    // seria um apagador de rastro à disposição de qualquer visitante.
     const permissoes = sql(`
       select coalesce(string_agg(grantee, ',' order by grantee), '<nenhum>')
         from information_schema.role_routine_grants

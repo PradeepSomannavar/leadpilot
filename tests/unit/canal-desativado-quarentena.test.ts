@@ -1,20 +1,3 @@
-/**
- * Canal DESATIVADO pelo operador — quarentena de ponta a ponta.
- *
- * A lei: desativado nunca entra na inbox. A entrega é gravada, mas não
- * aparece na lista, não dispara IA, não gera follow-up e não envia.
- * Reativou, tudo volta sem reimportar nada.
- *
- * Cada caso abaixo prende um elo — quem soltar um deles vê exatamente este
- * arquivo ficar vermelho, e não a suíte inteira:
- *
- * 1. `canalDesativado()` — só o booleano `true` desliga;
- * 2. `idsDosCanaisDesativados()` — lista para a inbox; erro vira lista vazia;
- * 3. `followup_turn` — job de canal desativado é consumido ANTES do turno,
- *    sem retentativa e sem o aviso crítico de job morto (#2329);
- * 4. `PATCH/GET .../disabled` — validação, auditoria e leitura;
- * 5. envio — canal desativado recusa com `channel_disabled`, sem rede.
- */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -117,17 +100,6 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("followup_turn — canal desativado não paga o turno", () => {
-  /**
-   * Consumidor 5 da #2329. Antes, o `throw` mandava o job para a fila de
-   * retentativa: 5 tentativas gastas e um `dead` com aviso CRÍTICO "Job
-   * descartado" na Central, UM por follow-up — e o canal seguia desligado, sem
-   * ninguém poder fazer nada. O desfecho próprio é consumir sem erro: o turno
-   * NÃO roda (isto é o que este teste prende), o job termina `done` e o motivo
-   * fica no log.
-   *
-   * Quem devolver o `throw` vê este teste vermelho — e a Central, com um alerta
-   * crítico por follow-up de canal pausado.
-   */
   it("canal desativado consome o job SEM ERRO e nunca roda o turno", async () => {
     const { pool } = poolComCanal(true);
     const handler = criarHandler({} as never);
@@ -265,10 +237,6 @@ describe("inbox — conversa de canal desativado não lista (quarentena)", () =>
     };
   }
 
-  // Dublê mínimo do PostgREST: `eq/in/not/filter/order/limit` compõem, o resto
-  // passa. A tabela `channel_sessions` carrega metadata (é o que o filtro
-  // `metadata->>disabled` lê); `conversations` aplica os filtros de verdade
-  // (é o que prova a fiação, não o dublê).
   function bancoFake(
     sessoes: Array<{ id: string; metadata?: Record<string, unknown> }>,
     conversas: Array<Record<string, unknown>>,

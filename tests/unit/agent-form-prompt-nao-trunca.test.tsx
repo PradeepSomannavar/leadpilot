@@ -3,32 +3,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-/**
- * O EDITOR DE INSTRUÇÕES NÃO PODE COMER O TEXTO EM SILÊNCIO.
- *
- * ─── O defeito, medido em produção ──────────────────────────────────────────
- *
- * Um agente de atendimento rodou com o prompt cortado no meio de uma frase, e
- * ninguém soube. As CINCO versões salvas tinham exatamente 19.999 caracteres —
- * o teto é 20.000 — e a última terminava em "• Nunca".
- *
- * A causa: o `<Textarea>` declarava `maxLength={20000}`. O navegador aplica esse
- * atributo na COLAGEM, sem evento, sem erro e sem aviso: o que passa do limite
- * simplesmente não entra no campo. E o aviso que existia —
- * "As instruções passaram de 20.000 caracteres." — era inalcançável por
- * construção, porque o valor no estado nunca podia exceder o teto que o
- * atributo já tinha imposto.
- *
- * Um limite que corta sem avisar é pior que um limite que recusa: o autor
- * publica achando que publicou o que escreveu.
- *
- * ─── O que cada caso vigia ──────────────────────────────────────────────────
- *
- * O primeiro é o conserto: sem o atributo, o texto inteiro entra e o autor vê o
- * que colou. O segundo é o aviso que o atributo tornava morto — ele volta a
- * poder disparar, e é o que transforma "sumiu" em "não coube".
- */
-
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
   usePathname: () => "/app/ai/agents/new",
@@ -110,9 +84,6 @@ describe("editor de instruções do agente", () => {
   });
 
   it("mede o texto como o servidor mede, sem contar espaço de sobra", () => {
-    // O servidor grava `z.string().trim().max(20000)` — o trim roda ANTES do
-    // max. Se a tela contasse os brancos, ela barraria texto que o servidor
-    // aceita, e o autor ficaria preso sem entender o motivo.
     const prompt = montar();
     fireEvent.change(prompt, { target: { value: "a".repeat(20_000) + "\n\n   " } });
     expect(screen.getByTestId("contador-do-prompt")).toHaveTextContent("20.000/20.000");

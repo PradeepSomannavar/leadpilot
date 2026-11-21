@@ -1,16 +1,3 @@
-/**
- * A RECUSA DE NÚMERO INVÁLIDO VEM DA API, TRADUZIDA POR CHAVE (#4242, item 1).
- *
- * Numa organização fora do Brasil a API responde 422 `invalid_phone` com a frase
- * que ensina o formato do PAÍS ("Telefone deve estar em formato E.164 (+351 …)")
- * e a tela mostrava "Número inválido. Confira o DDD e tente de novo." — um DDD
- * que Portugal não tem, e o formato que resolveria ficava de fora.
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ──────────────────────
- * - Voltar a frase fixa no ramo `invalid_phone`: o primeiro caso cai.
- * - Tirar a tradução de `mensagemDoTelefone`: o caso do espanhol cai.
- * - Trocar o exemplo do país por um literal: o caso do exemplo cai.
- */
 import { describe, expect, it } from "vitest";
 
 import { mensagemDeErro } from "@/components/contacts/TelefonesDaFicha";
@@ -32,9 +19,6 @@ describe("a tela mostra a frase da API para número inválido", () => {
   });
 
   it("o resto dos códigos: frase do servidor primeiro, literal local como recurso", () => {
-    // Lei da main (e884d7694): a mensagem do SERVIDOR vem primeiro, porque é ela
-    // que conhece o país; o texto literal da tela só entra quando a resposta não
-    // traz frase nenhuma (ou traz só o código).
     const emUsoComFrase = new ApiError(409, "phone_in_use", undefined, "req-2", "veio da API");
     expect(mensagemDeErro(emUsoComFrase, t)).toBe("veio da API");
     const emUsoSemFrase = new ApiError(409, "phone_in_use", undefined, "req-3");

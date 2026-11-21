@@ -1,35 +1,4 @@
 // @vitest-environment node
-/**
- * QUEM SÓ LÊ (viewer) LÊ OS ANEXOS DO NEGÓCIO — issue #3431.
- *
- * ─── O defeito, medido na main antes do conserto ────────────────────────────
- *
- * O campo personalizado do tipo "Arquivo" (#3229) já existe, e o negócio já tem
- * anexo. Um usuário `viewer` abre o negócio: o `FileUploadCustomField` está
- * travado (ele não edita) e busca a lista assim mesmo. O `GET` da lista e o
- * `GET` da mídia pediam `agent`, então a rota respondia 403 `forbidden_role`, o
- * componente mostrava "Não foi possível carregar os anexos." e o cabeçalho do
- * campo dizia "0 arquivos" — um zero FALSO para quem só queria ver o documento.
- *
- * ─── O que estes casos provam ───────────────────────────────────────────────
- *
- * 1. `viewer` recebe a LISTA de anexos do negócio (é a leitura que o campo
- *    travado faz para mostrar a contagem e o link);
- * 2. `viewer` ABRE a mídia do anexo (302 para o link assinado) — ler o negócio
- *    inclui ler o documento dele;
- * 3. CONTROLE — `viewer` continua sem SUBIR arquivo (POST segue `agent`);
- * 4. CONTROLE — `viewer` continua sem APAGAR (DELETE segue `agent`);
- * 5. CONTROLE — `agent` continua lendo a lista (o afrouxamento não tirou nada
- *    de quem já podia).
- *
- * O `requireRole` falso abaixo respeita o ranking real (`ROLE_RANK`): a sessão
- * tem `papelDaSessao`, e a rota recusa se o mínimo que ela pede for maior. É o
- * que faz o caso 1 e o caso 3 conviverem: a leitura passa, a escrita não.
- *
- * Sabotagem prevista (escrita ANTES de reverter, ver ANEXO-VIEWER-SABOTAGEM.md):
- * devolvendo os dois `GET` para `requireRole("agent")`, caem os casos 1 e 2
- * (2 de 5) e os três controles seguem verdes.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,11 +23,6 @@ const h = vi.hoisted(() => {
   const assinar = vi.fn();
   const audit = vi.fn();
 
-  /**
-   * Consulta encadeável que APLICA os `eq`/`in` vistos — sem isso uma rota que
-   * esquecesse o `organization_id` passaria aqui por construção, e o teste
-   * estaria mentindo a favor do produto.
-   */
   function consulta(tabela: string) {
     const filtros: ((l: Record<string, unknown>) => boolean)[] = [];
     const executa = (): Resultado => ({

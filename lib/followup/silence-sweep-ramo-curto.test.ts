@@ -2,41 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { runSilenceSweep, type SilenceSweepDb, type SilenceSweepSummary } from "./silence-sweep";
 
-/**
- * O RAMO CURTO NÃO RE-ENROLA NO TIQUE SEGUINTE (issue #529).
- *
- * ─── A premissa que a issue derrubou ────────────────────────────────────────
- * A varredura de silêncio supunha que um enrollment durasse DIAS ("aceitável no
- * MVP, sem cooldown table"). Mas todo nó que não é `wait` devolve
- * `next_eval_at: clock()` (`node-handlers.ts`), então o enrollment fica vencido
- * no mesmo instante: um caminho `trigger → condition → fim` completa em ~3
- * minutos. Com a varredura rodando a cada minuto, o ciclo era
- *
- *     varredura inscreve → 3 min andando os nós → completed → varredura seguinte
- *
- * ou seja, ~1 enrollment novo a cada 4 minutos, para sempre — não a cada
- * `threshold_minutes`.
- *
- * ─── O que este arquivo mede ────────────────────────────────────────────────
- * A guarda que fechou o buraco já está no produto: um contato com enrollment
- * TERMINADO deste pointer há menos de `threshold_minutes` não é reinscrito
- * (`silence-sweep.ts:383-388`, com o predicado em `:798-810`). O que faltava era
- * a prova COMPORTAMENTAL, ao longo de tiques e com relógio falso: as suítes
- * existentes ou trocam `loadContactIdsEmCooldown` por um Set pronto
- * (`silence-sweep-cooldown.test.ts`, que não mede o corte) ou usam `now()` de
- * verdade no Postgres (invariantes, que não conseguem andar 200 minutos). Aqui
- * o MESMO mundo roda duas vezes — com a guarda e sem ela — e a diferença entre
- * as contagens é o custo do defeito, medido.
- *
- * O predicado do cooldown no dublê é o da produção, escrito uma vez:
- * `status` terminal deste pointer ∧ `updated_at >= (agora − threshold_minutes)`.
- * O que ele NÃO copia é a query: quem prova que a produção pede `updated_at` e
- * exclui os status vivos é `silence-sweep-cooldown-query.test.ts`.
- *
- * ⚠️ Relógio falso de ponta a ponta: `agora` avança minuto a minuto e o dublê
- * não lê `Date.now()` em lugar nenhum — se lesse, o caso mediria a máquina.
- */
-
 const THRESHOLD_MINUTOS = 120;
 /** Duração do ramo curto: trigger → condition → fim, sem `wait` (~3 tiques do cron). */
 const DURACAO_DO_RAMO_MINUTOS = 3;
@@ -56,10 +21,6 @@ interface Inscricao {
   updated_at: number;
 }
 
-/**
- * O mundo: um contato silencioso, um pointer de silêncio e a tabela de
- * enrollments em memória. `agora` é mutável — é o "tempo falso".
- */
 function mundo(opts: { comGuarda: boolean }) {
   const agora = { ms: T0 };
   const inscricoes: Inscricao[] = [];
@@ -116,11 +77,6 @@ function mundo(opts: { comGuarda: boolean }) {
     db,
     agora,
     inscricoes,
-    /**
-     * O motor andando os nós: um enrollment ativo cujo ramo JÁ terminou à hora
-     * corrente passa a `completed`, e o fim é gravado em `updated_at` — o mesmo
-     * commit que o motor faz (`engine.ts:301-302`).
-     */
     avancarMotor() {
       for (const i of inscricoes) {
         if (i.status === "active" && i.completa_em !== null && i.completa_em <= agora.ms) {
@@ -149,11 +105,6 @@ const CONTADORES_ZERADOS: SilenceSweepSummary = {
   pointers_failed: 0,
 };
 
-/**
- * Roda `quantosMinutos` tiques de 1 minuto. Antes de cada tique o motor anda os
- * nós com a hora corrente — o enrollment criado no tique anterior completa 3
- * minutos depois, como no cron real.
- */
 async function rodarTiques(
   cenario: ReturnType<typeof mundo>,
   quantosMinutos: number,
@@ -203,9 +154,6 @@ describe("runSilenceSweep — ramo curto não re-enrola a cada tique (#529)", ()
     expect(tiqueDepoisDoRamo.enrolled).toBe(0);
     expect(tiqueDepoisDoRamo.skipped_cooldown).toBe(1);
 
-    // A janela de churn: do tique seguinte ao fim do ramo até o threshold
-    // vencer, NENHUM tique inscreve. Em 200 minutos nascem DOIS enrollments (o
-    // primeiro e o legítimo depois do threshold), não um a cada ~4.
     const janelaDeChurn = noTique.slice(
       DURACAO_DO_RAMO_MINUTOS + 1,
       THRESHOLD_MINUTOS + DURACAO_DO_RAMO_MINUTOS,
@@ -236,11 +184,6 @@ describe("runSilenceSweep — ramo curto não re-enrola a cada tique (#529)", ()
     const sem = await rodarTiques(semGuarda, JANELA_MINUTOS);
     const com = await rodarTiques(comGuarda, JANELA_MINUTOS);
 
-    // ~1 a cada (duração do ramo + 1 tique): a ordem de grandeza que a issue
-    // descreve. Não é asserção de relógio de parede — é contagem de tiques.
-    // A guarda espaça, não bloqueia: na janela de 200 min cabem o primeiro
-    // enrollment e o legítimo depois do threshold (a cada ~123 min), enquanto
-    // sem guarda caberia um a cada ~4 min.
     expect(semGuarda.inscricoes.length).toBeGreaterThanOrEqual(
       JANELA_MINUTOS / (DURACAO_DO_RAMO_MINUTOS + 1) - 2,
     );

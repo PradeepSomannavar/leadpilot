@@ -1,12 +1,3 @@
-/**
- * O PREÇO POR CARACTERE É O QUE FAZ A VOZ ENTRAR NO TETO.
- *
- * `custoDeVozCents` nunca devolve `null` (ao contrário de `costCents`, que
- * devolve null para modelo desconhecido) porque hoje só existe UM serviço de
- * síntese — ElevenLabs — e sem preço aqui o gasto de voz escaparia do
- * orçamento da organização em silêncio, exatamente o defeito de origem que
- * `lib/agent-engine/edge/llm/credentials.ts` documenta para a camada de chat.
- */
 import { describe, expect, it } from "vitest";
 
 import { custoDeVozCents } from "@/lib/agent-engine/edge/llm/pricing";

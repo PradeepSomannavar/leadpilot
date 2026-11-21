@@ -1,11 +1,3 @@
-/**
- * Localização compartilhada: o pino do cliente vira link do mapa no corpo (o
- * que o agente lê) e coordenadas no metadata (o que a tela desenha).
- *
- * O pino É o endereço para quem entrega — cliente sem número de casa, de
- * aluguel, ou que acha mais fácil mandar o pino. Coordenada inválida que vira
- * link manda o entregador para o lugar errado, e isso é pior que não ter pino.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {

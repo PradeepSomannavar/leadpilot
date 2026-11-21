@@ -1,20 +1,3 @@
-/**
- * #3642 — o número segue o vendedor: quem responde por esta conversa?
- *
- * O defeito medido: com um número por vendedor, a conversa continuava no
- * `channel_session_id` do vendedor ANTERIOR depois de uma transferência, e o
- * vendedor novo respondia pelo WhatsApp do colega (a mensagem saía pelo número do
- * antigo e a resposta do cliente ia para o celular dele).
- *
- * Duas peças fecham isso, e este arquivo prova a de TypeScript:
- *
- *  - `vereditoDoNumero` (pura): pode enviar? Se não, com qual frase.
- *  - `quadroDoNumero` (leitura): o que as duas tabelas do roteamento dizem sobre o
- *    número desta conversa e sobre quem está escrevendo.
- *
- * O lado do banco (o número acompanhar a troca de dono) é provado em
- * `tests/invariants/o-numero-segue-o-vendedor.test.ts` — aqui não há Postgres.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
@@ -41,11 +24,6 @@ const NOVA = "88888888-8888-4888-8888-888888888888";
 // ─── Banco falso (as tabelas do roteamento e as sessões) ─────────────────────
 type Linha = Record<string, unknown>;
 
-/**
- * Duas tabelas com a cadeia exata que `quadroDoNumero` encadeia
- * (`select`/`eq`/`eq`/`maybeSingle` ou `await`). A leitura é a única coisa falsa:
- * a decisão é a de verdade, e é ela que o teste mede.
- */
 function bancoFalso(opcoes: {
   policies: Linha[];
   responsibles: Linha[];
@@ -257,17 +235,6 @@ describe("#3642 — a leitura do roteamento (quadroDoNumero)", () => {
   });
 });
 
-/**
- * #3732 — a recusa diz PARA ONDE IR.
- *
- * O caso medido na issue: a conversa antiga não pôde seguir o vendedor (o
- * contato já tem conversa no número dele), então ela fica com o dono novo num
- * número que não é dele e o envio responde 409 — mandando "transfira para você",
- * que já foi feito. A frase sozinha não levava a lugar nenhum.
- *
- * A peça é pura de propósito: o servidor manda o detalhe no corpo da recusa
- * (`details.conversa_que_continua`) e a tela decide o que mostrar a partir dele.
- */
 describe("#3732 — o aviso da conversa que continua (puro, sem banco)", () => {
   it("o número é de QUEM ATENDE: a frase nomeia a pessoa", () => {
     expect(modeloDaContinua({ nome: "Ana Lima", propria: false })).toMatch(/This conversation continues on \{nome\}'s number, in another conversation with the same contact\./);

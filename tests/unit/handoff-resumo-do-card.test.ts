@@ -1,26 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O RESUMO DA PASSAGEM LÊ O CARD DA CONVERSA (issue #4303) — os dois motores.
- *
- * A régua pura mora em `campos-do-card-no-resumo-da-passagem.test.ts`. Aqui se
- * prova o CAMINHO: o card é lido e o que sai dele chega ao `briefing.body` que
- * a pessoa lê na passagem.
- *
- *   (b) ligado → o campo aparece no resumo com rótulo e valor;
- *   (d) contato com DOIS cards abertos → usa o card da conversa (o mais
- *       recente), e NUNCA soma os valores dos dois: somar inventaria um total
- *       que ninguém digitou;
- *   (f) card de OUTRA organização não entra, nem o funil de lá;
- *   (a) com a opção desligada em todos os campos (ou sem card declarado), o
- *       resumo é o de hoje — comparado com o caminho que não lê card nenhum.
- *
- * Os dois mundos estão no mesmo arquivo de propósito: o defeito da issue é o
- * resumo da passagem, e ele tem dois encanamentos (`performHumanHandoff` fala
- * `pg.Pool`; o orquestrador do CRM fala supabase-js). Medir um só deixaria o
- * outro divergir em silêncio — foi o que já aconteceu neste repositório.
- */
-
 // ── O mundo do CRM (supabase-js). ──────────────────────────────────────────
 interface Card {
   id: string;
@@ -144,10 +123,6 @@ vi.mock("@/lib/agent-engine/cron/scheduler", () => ({ cancelPendingCronsForLead:
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
 import { applyRequestHumanHandoff } from "@/lib/agent-engine/agent/human-handoff";
 
-// ══════════════════════════════════════════════════════════════════════════
-// O MOTOR DO CRM — `triggerHandoff` (supabase-js)
-// ══════════════════════════════════════════════════════════════════════════
-
 function funilDoCard(exibir: boolean, extras: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     fields: [
@@ -256,10 +231,6 @@ describe("orquestrador do CRM: o card da conversa no resumo", () => {
     expect(consultas.some((c) => c.tabela === "crm_leads")).toBe(false);
   });
 });
-
-// ══════════════════════════════════════════════════════════════════════════
-// O MOTOR DE CONVERSA — `applyRequestHumanHandoff` (pg.Pool)
-// ══════════════════════════════════════════════════════════════════════════
 
 interface LinhaDoCard {
   settings: Record<string, unknown> | null;

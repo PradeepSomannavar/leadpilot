@@ -1,15 +1,3 @@
-/**
- * O que a tela diz depende da MOEDA e do PAÍS da organização, e não do Brasil escrito à mão.
- *
- *   1. o campo personalizado de moeda (o tipo que se chamava « Moeda (BRL) » em toda organização) escreve, lê e se
- *      chama pela moeda da organização (`organizations.currency`);
- *   2. o convite de equipe diz o papel pelo nome (« Atendente »), não pelo código (« agent »);
- *   3. o exemplo dos campos de telefone é o do país da organização (`perfil.telefoneExemplo`).
- *
- * A organização de fora do Brasil é a portuguesa (EUR, PT), um país que o perfil já serve. O português que já existia
- * não muda onde a tela já estava certa: os casos em real comparam com a saída de ANTES (o `Intl` pt-BR), não com uma
- * constante nova.
- */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
@@ -77,15 +65,6 @@ describe("1. o campo de moeda segue a moeda da organização", () => {
     expect(lerCampoDeMoeda("r$1250,5", "BRL")).toBe(125050);
   });
 
-  /**
-   * ⚠️ O CAMPO PERSONALIZADO DE MOEDA É ONDE O DEFEITO FOI MEDIDO (#3331).
-   *
-   * Numa organização em dólar, digitar `1,300` neste campo gravava `1,3`: o
-   * parser lia a vírgula como decimal (regra do pt-BR) porque não sabia a
-   * moeda — apesar de `lerCampoDeMoeda` JÁ receber a moeda da organização e
-   * usá-la para formatar o exemplo e tirar o símbolo. A moeda chegava até a
-   * porta e parava ali; agora ela atravessa (`semAMoeda` → `parseReaisToCents`).
-   */
   it("⭐ em dólar, `$1,300.00` são mil e trezentos e `$1.30` é um e trinta", () => {
     expect(lerCampoDeMoeda("$1,300.00", "USD")).toBe(130000);
     expect(lerCampoDeMoeda("1,300", "USD")).toBe(130000);
@@ -249,9 +228,6 @@ describe("3. o exemplo de telefone é do país da organização", () => {
           readFileSync(caminho, "utf8")
             .split("\n")
             .forEach((linha, i) => {
-              // Telefone = « + » e dígito (E.164, com ou sem espaço), ou a forma brasileira sem o « + » (55 e oito ou
-              // mais dígitos). Porta (« 587 »), código de verificação (« 000000 ») e identificador de conta
-              // (« 123-456-7890 ») ficam de fora.
               const telefone = /placeholder=\{?["'`]\+\d/.test(linha) || /placeholder=\{?["'`]55\d{8,}/.test(linha);
               if (telefone) achados.push(`${rel}:${i + 1} → ${linha.trim().slice(0, 80)}`);
             });

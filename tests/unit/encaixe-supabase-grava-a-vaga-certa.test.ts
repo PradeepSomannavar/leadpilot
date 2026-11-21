@@ -1,11 +1,3 @@
-/**
- * A PORTA DO SUPABASE — o que é decidido nela, sem banco.
- *
- * A gravação da vaga é `fn_lista_de_espera_ofertar`, provada em Postgres em
- * `tests/invariants/lista-de-espera-encaixe.test.ts`. Aqui fica o que é TypeScript
- * puro: a leitura das janelas falha fechada, e pedir encaixe duas vezes não duplica
- * a pessoa na fila.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));

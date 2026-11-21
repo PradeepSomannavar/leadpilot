@@ -1,40 +1,3 @@
-/**
- * A correção do turno mudo só escala com SINAL DE FALHA — nunca por silêncio
- * deliberado (#2938).
- *
- * O defeito que este gate cobre: o CORRECAO_DO_TURNO_MUDO autoriza o modelo a
- * responder "nada a dizer", então um turno que termina em silêncio mesmo com a
- * correção rodada NÃO é defeito — e era exatamente isso que um caso humano
- * falso-positive marcava para o time. O desfecho terminal passou a exigir um
- * sinal de falha: a saída truncada (length), a correção que TAMBÉM terminou
- * truncada, a correção que TENTOU enviar e nada saiu, ou a correção que gastou
- * o teto de passos sem responder. Erro da chamada de correção propaga e o job
- * falha na fila (retry/dead-letter) — caminho alto que já existia.
- *
- * Cenários, na ordem em que o código os garante:
- *
- *  1. Recuperação limitada preservada: a correção continua sendo pedida sob as
- *     condições do próprio pedido (`turno-mudo.ts`) e continua sendo UMA.
- *  2. Decisão DEPOIS da correção: o desfecho terminal é avaliado com os flags
- *     e `outcomes` re-avaliados depois dela — correção que recuperou (mensagens
- *     saíram) nunca vira caso humano.
- *  3. Silêncio sem razão legítima: nada despachado, primeira passada, e nenhum
- *     veto IRREVOGÁVEL — veto de ensino não entregou nada e não isenta.
- *  4. Isenção de silêncio legítimo: descartado, handoff da equipe, teto de
- *     pacing e preview ficam de fora — mesma régua do truncamento.
- *  5. Escala só com falha: truncamento não recuperado, correção truncada,
- *     correção que tentou enviar sem sucesso, ou correção no teto de passos —
- *     `correcaoDoTurnoMudoPedida` sozinho NÃO escala.
- *  6. Caso humano com `kind` de TIPOS_DE_CASO ('problema'), copy em português
- *     simples e gate `agentConfig.casesEnabled` — mesma régua dos outros
- *     fail-safes.
- *  7. Nunca duplica: o bloco terminal não despacha nada (só registra e abre
- *     caso) e `caso.ok` gateia o move do funil.
- *
- * Por que contrato de fonte (mesma técnica de saida-truncada-nao-vai-parcial.test.ts):
- * o detect fica no meio do closure do turno, sem ponto de injeção barato; o que
- * dá pra prender com segurança é a estrutura — presença, ordem e condições.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -63,18 +26,6 @@ const blocoTerminal = () => {
   expect(idxRoteiro).toBeGreaterThan(idxSilencio);
   return turno.slice(idxSilencio, idxRoteiro);
 };
-/**
- * O bloco que abre em `idx`, com as chaves EQUILIBRADAS — o `if` até a chave que
- * de fato o fecha, e não "até o próximo marco do arquivo".
- *
- * A distinção não é preciosismo: uma fatia que vai até o marco seguinte conta
- * a chamada de qualquer passo VIZINHO como se fosse da correção. O que esta
- * cerca prende é "a correção é UMA"; a distância até o próximo marco é outra
- * coisa, e é medida pelo teto da região (teste do pedido humano).
- *
- * String (simples, dupla, template) e comentário de linha não abrem nem fecham
- * bloco — sem pular os dois, uma chave dentro de texto desbalancearia a conta.
- */
 const blocoDeChaves = (texto: string, idx: number): string => {
   const abre = texto.indexOf("{", idx);
   expect(abre).toBeGreaterThan(idx);
@@ -133,14 +84,6 @@ describe("recuperação limitada do turno mudo (preservada)", () => {
   it("a correção continua UMA só — um único runModelCall, steps limitados", () => {
     const bloco = blocoCorrecao();
     expect(bloco.split("await runModelCall(").length - 1).toBe(1);
-    // O teto é 6, e não 3: medido no teste 10 do aceite (2026-10-26, job
-    // 5ca40cb3) a correção com 3 passos gastou OS TRÊS em ferramentas de agenda
-    // (crm_list_event_types → crm_find_free_slots → crm_find_and_book_appointment)
-    // e parou antes de chegar ao send_message — `messages_sent: 0`, cliente sem
-    // resposta. Uma remarcação correta são 4 saídas de modelo (localizar com
-    // crm_list_appointments → slot → crm_reschedule_appointment → send_message);
-    // com teto 3 ela é aritmeticamente impossível. O limite CONTINUA existindo
-    // (correção é UMA e limitada) — só é folgado o bastante para a receita caber.
     expect(PASSOS_DA_CORRECAO).toBe(6);
     // O MESMO teto roda a correção E mede se ela bateu nele (`tetoNaCorrecao`):
     // com dois literais, a régua ficou em 3 enquanto a correção rodava com 6.
@@ -156,9 +99,6 @@ describe("recuperação limitada do turno mudo (preservada)", () => {
 
 describe("o pedido humano (#3281) ocupa a vaga da correção — não é um passo a mais", () => {
   it("teto da região correção→decisão: UMA chamada de modelo, nunca duas", () => {
-    // Na prévia assistida o pedido humano troca a INSTRUÇÃO da correção; não
-    // ganha chamada própria. Um segundo `runModelCall` aqui é um clique pagando
-    // três chamadas (turno + correção + pedido) e tem de doer neste teste.
     const regiao = turno.slice(idxCorrecaoIf, idxSilencio);
     expect(regiao.split("await runModelCall(").length - 1).toBe(1);
     expect(blocoCorrecao()).toContain("INSTRUCAO_DO_PEDIDO_HUMANO");
@@ -194,10 +134,6 @@ describe("decisão terminal: DEPOIS da correção, com os flags re-avaliados", (
     expect(bloco).toContain("outcomes.length === 0");
     expect(bloco).toContain("seq === 0");
     expect(bloco).toContain("!preview");
-    // O veto que manda PARAR (opt-out, contato interno, LGPD) é decisão. O veto
-    // de ENSINO não é: não entregou nada ao cliente. A régua antiga
-    // (`tentativasDeEnvio === 0`, "o veto já ensinou") calava o turno em que a
-    // cadeia barrou a resposta na primeira chamada e de novo na correção.
     expect(bloco).toContain("!vetoIrrevogavel");
     expect(bloco).not.toContain("tentativasDeEnvio === 0");
   });

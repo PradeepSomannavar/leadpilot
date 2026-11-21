@@ -1,22 +1,3 @@
-/**
- * O LEMBRETE AO DONO NO BANCO — migration 9326.
- *
- * Três perguntas que só um Postgres de verdade responde:
- *
- *   · FORMA — a entrega `tipo = 'lembrete'` exige compromisso, degrau e início,
- *     e as formas antigas (aviso e resumo) continuam aceitas com as colunas
- *     novas nulas;
- *   · IDEMPOTÊNCIA — o mesmo degrau do mesmo início para o mesmo destino é
- *     recusado com `23505` (é a chave que o motor lê para não enviar em dobro),
- *     e o início novo de uma remarcação é aceito;
- *   · PORTA — `fn_definir_lembrete_do_aviso_de_agendamento` só aceita o admin
- *     da organização, só muda a linha dela, e não é alcançável pela anon key.
- *
- * Sabotagens previstas: tirar `inicio_lembrado` da chave única deixa vermelho
- * só o caso da remarcação; trocar `'admin'` por `'agent'` na função deixa
- * vermelho só o caso do `agent`; tirar o `revoke ... from public, anon` deixa
- * vermelho só o caso da anon.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";

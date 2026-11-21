@@ -1,27 +1,3 @@
-/**
- * O PROVEDOR É RELIDO ANTES DA TRAVA DE ASSINATURA VIVA (#2626).
- *
- * O gatilho `trg_cobranca_trava_exclusao_com_assinatura_viva` (migration 0601,
- * linhas 347 a 372) decide pela LINHA de `cobranca_assinaturas` — o que a
- * última releitura gravou —, e o comentário da própria 0601 (linha 340) diz que
- * quem exclui pelo painel relê o provedor ANTES (`lerSituacao`). O
- * `lib/tenants/exclusao.ts` não fazia essa releitura: a assinatura que voltou a
- * ficar viva depois da última gravação passava pela trava.
- *
- * Este arquivo mede a ordem na porta de entrada do painel:
- *
- *   1. o provedor é relido NA HORA — outro resultado que o gravado;
- *   2. a releitura é GRAVADA na linha;
- *   3. só então a rpc `fn_excluir_organizacao` dispara a trava, que lê essa linha.
- *
- * O gatilho de verdade não cabe num teste unitário: aqui a rpc é um DUBLÊ que
- * repete a fórmula da 0601 (`provedor is not null and (assinaturas_vivas > 1 or
- * (assinaturas_vivas = 1 and not cancela_no_fim))`) sobre a linha que o banco
- * tem naquele instante, e devolve o mesmo `PT409
- * organizacao_com_assinatura_viva`. A trava real está provada contra Postgres em
- * `tests/invariants/cobranca-exclusao-com-assinatura-viva.test.ts`
- * (`pnpm test:db`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { argumentos, bancoFalso, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
@@ -161,10 +137,6 @@ function responder(c: Cadeia): Resposta {
   return { data: { organization_id: ORG } };
 }
 
-/**
- * A rpc da exclusão, com a fórmula da trava da 0601 por dentro: ela lê a linha
- * de `cobranca_assinaturas` do momento e recusa com o mesmo `PT409`.
- */
 function rpc(nome: string): Resposta {
   if (nome === "fn_arquivos_da_organizacao" || nome === "fn_logins_sem_vinculo") return { data: [] };
   if (nome !== "fn_excluir_organizacao") throw new Error(`rpc inesperada: ${nome}`);

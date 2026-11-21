@@ -2,31 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_MANAGER, GOV_ORG, GOV_SESSION, lastLine, seedGov, sql } from "./gov-helpers";
 
-/**
- * #1862 — excluir um contato que já passou por retorno automático apaga a ficha INTEIRA.
- *
- * O que a issue mediu: `DELETE /api/v1/contacts/:id` de um contato com turno de
- * follow-up em `job_queue` (`kind='followup_turn'`) recusava com `42501` E a
- * auditoria saía com `apagados: ["messages","conversations"]` — o histórico tinha
- * sido apagado antes da recusa. Duas causas:
- *
- *  1. `fn_followup_generation_write` (BEFORE em `job_queue` e
- *     `followup_enrollment_events`) recusa qualquer escrita de quem tem
- *     `auth.uid()`, inclusive o `DELETE` que chega EM CASCATA quando a ficha é
- *     apagada. Conserto (migration 0488): `tg_op='DELETE' and pg_trigger_depth()>1`
- *     → `return old` — só a cascata passa, o `DELETE` direto continua 42501.
- *  2. A rota apagava `messages`, `conversations` e `contacts` em três chamadas.
- *     Conserto: `fn_apagar_contato_com_historico`, `security invoker`, as três
- *     numa transação só.
- *
- * Os três casos abaixo são a régua de sucesso da issue, em Postgres de verdade:
- * ficha inteira some junto (a), `DELETE` direto do turno segue recusado para
- * `auth.uid()` (b) e ficha recusada por outro motivo não leva nada (c).
- * Todos rodam COM A SESSÃO DO USUÁRIO (`set role authenticated` +
- * `request.jwt.claims`), que é o caminho da rota — superusuário não prova nada
- * aqui: para ele a recusa nunca existiu.
- */
-
 /** Diferente do namespace `cccc…` dos invariantes de gov/RLS. */
 const N = "dddddddd-0000-4000-8000-000000000";
 
@@ -62,10 +37,6 @@ function comoUsuario(userId: string, script: string): string {
   `);
 }
 
-/**
- * Espera RECUSA: o psql sai com ≠ 0 (ON_ERROR_STOP) e o erro vai para o stderr.
- * Devolve o stderr para a asserção nomear a recusa; se nada falhou, devolve "".
- */
 function stderrDe(userId: string, script: string): string {
   try {
     comoUsuario(userId, script);
@@ -160,10 +131,6 @@ delete from public.job_queue where id = '${TURNO_A}';`);
     expect(doTurno).toContain("42501");
     expect(doTurno).toContain("permission denied for table job_queue");
 
-    // O outro alvo: o evento interno (idempotency_key 'nó:1'). Desde a 0490
-    // (#1915) a trilha não tem policy de DELETE para a sessão, então a recusa
-    // chega ANTES do gatilho: a RLS esconde a linha e o DELETE apaga zero.
-    // Medido como contagem explícita — "sem erro" sozinho não prova recusa.
     const apagados = lastLine(
       comoUsuario(
         GOV_AGENT_A,
@@ -172,9 +139,6 @@ delete from public.job_queue where id = '${TURNO_A}';`);
     );
     expect(apagados).toBe("0");
 
-    // A guarda do gatilho segue viva onde a sessão ainda alcança a trilha: o
-    // INSERT de `manager` (a policy deixa, as rotas de intervenção usam). Evento
-    // com chave de passo do motor ('nó:N') continua 42501 para `auth.uid()`.
     const passoForjado = stderrDe(
       GOV_MANAGER,
       `insert into public.followup_enrollment_events (organization_id, enrollment_id, node_id, event_type, idempotency_key)

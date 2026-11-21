@@ -2,14 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { lerPlanilhaDeLeads } from "./planilha";
 
-/**
- * `traduzir()` real só troca a CHAVE que bate byte a byte com uma entrada do
- * dicionário; o resto degrada para o próprio texto. Ver o comentário gêmeo em
- * `lib/catalogo/planilha.test.ts` — de lá veio o bug real que motivou este
- * arquivo: um parêntese de fechamento colado DENTRO da chave traduzida não bate
- * com a entrada do dicionário (que não tem o parêntese), e a mensagem sai meio
- * em português. Um mock que traduz QUALQUER string não pega esse descasamento.
- */
 const DICIONARIO_FAKE: Record<string, string> = {
   "The spreadsheet is empty.": "EMPTY SPREADSHEET.",
   "The spreadsheet needs a column with the deal's or contact's name. Found: ":
@@ -70,13 +62,6 @@ describe("lerPlanilhaDeLeads — mensagens de erro passam por t()", () => {
   });
 });
 
-/**
- * Um apelido por linha, os de antes e os de espanhol — e não uma amostra: o
- * mapa de colunas para no primeiro campo que contém o cabeçalho, então um
- * apelido repetido em dois campos cairia em silêncio no primeiro, e só uma
- * linha por apelido denuncia isso. `colunasIgnoradas` vazio é o que prova que o
- * cabeçalho foi reconhecido; o efeito no lead prova em QUAL campo.
- */
 describe("lerPlanilhaDeLeads — todo apelido de coluna cai no seu campo", () => {
   type Lead = Extract<ReturnType<typeof lerPlanilhaDeLeads>, { leads: unknown }>["leads"][number];
 

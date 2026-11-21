@@ -1,21 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * O NOME DA AGENDA DO CELULAR SAI NO ACESSO DO TITULAR (PR #2439).
- *
- * `contacts.address_book_name` é o rótulo que alguém da empresa salvou no
- * celular. A anonimização o apaga (`trg_contato_anonimizado_esquece_a_agenda`);
- * pela regra de `lgpd-exporta-o-que-redige.test.ts`, o que se apaga a pedido do
- * titular é o que se entrega a pedido dele.
- *
- * Quem recebe o `data.json` é o titular FORA do Brasil (o worker só assina a
- * ligação do arquivo quando o país não é o padrão). No Brasil o arquivo fica
- * guardado sem ser enviado, e o PDF — que é o que sai — não lê este campo.
- *
- * O banco falso devolve só as colunas pedidas no `select` — senão a linha
- * chegaria inteira e o teste ficaria verde mesmo com a coluna fora da consulta.
- */
-
 const LINHA = {
   id: "c1",
   name: null,

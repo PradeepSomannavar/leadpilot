@@ -1,18 +1,4 @@
 // @vitest-environment node
-/**
- * A CLASSIFICAÇÃO DA FALHA DA AGENDA (#4102).
- *
- * Cada linha desta tabela é uma AÇÃO diferente para o operador: um 400 em
- * `contacts/all` pede ligar "Guardar o histórico anterior à vinculação"; um
- * timeout pede conferir a conexão; 401/403 pede reconectar; 5xx pede esperar.
- * Enquanto os quatro viravam a mesma frase, quem tinha o número conectado lia
- * que ele não respondia.
- *
- * A entrada aqui é o erro CRU do transporte (`waha_<operação>_<status>` /
- * `waha_timeout: …`), que é exatamente o que `sincronizarAgendaDoCelular`
- * repassa sem tocar — por isso o teste não monta classe nenhuma: ele mede o
- * contrato que chega.
- */
 import { describe, expect, it } from "vitest";
 
 import {

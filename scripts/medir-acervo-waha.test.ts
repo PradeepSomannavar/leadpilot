@@ -1,9 +1,4 @@
 // @vitest-environment node
-/**
- * Unit do `scripts/medir-acervo-waha.ts` (#3377). O que ele cobra: medição que falhou
- * NUNCA se passa por medição. WAHA fora do ar, consulta que falha e pasta do store que
- * não existe viram `falhas` (e exit 1 no programa), não contagem zero.
- */
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";

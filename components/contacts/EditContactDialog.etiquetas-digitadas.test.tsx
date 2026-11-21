@@ -1,30 +1,3 @@
-/**
- * O TEXTO DIGITADO NAS ETIQUETAS NÃO SOME AO SALVAR (issue #2732, PR #2831).
- *
- * ─── O defeito que este arquivo tranca ──────────────────────────────────────
- *
- * O texto em digitação mora num `useState` do `EtiquetasDoContato` (`draft`):
- * enquanto não vira chip, não está na lista que o diálogo lê ao salvar. Só o
- * Enter, o clique na sugestão e o clique em "Criar" chamavam `onChange` — quem
- * DIGITAVA e clicava em Salvar devolvia PATCH 200 com "Contato atualizado", o
- * diálogo fechava e a API gravava `tags: []`. O texto se perdia sem aviso.
- *
- * ─── Por que este arquivo roda o DIÁLOGO de verdade ─────────────────────────
- *
- * O caso que o revisor mediu é do campo PARA CIMA: quem decide o payload é o
- * `EditContactDialog`, sobre o `apiClient` de verdade, com o `fetch` devolvendo
- * o corpo EXATO da rota. Um dublê do campo provaria só que o dublê está ligado
- * — e é justamente no fio entre o campo e o `Salvar` que o texto se perdia.
- *
- * O que cada caso prova:
- *   1. texto NOVO digitado sem Enter entra no PATCH (o defeito medido);
- *   2. digitar uma etiqueta que JÁ EXISTE, sem Enter, grava UMA só — a mesma
- *      grafia, sem abrir uma segunda "cliente ouro";
- *   3. a grafia existente é REUSADA nesse caminho: com "são paulo" na
- *      organização, digitar "sao paulo" sem Enter grava "são paulo" (o acento
- *      sobrevive ao payload, então o caso distingue reuso de variante nova);
- *   4. o Enter continua como era: o chip aparece na ficha e vai UMA vez só.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -82,11 +55,6 @@ function envolver(ui: ReactNode) {
 let buscar: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-  // O `fetch` responde por ROTA, e não com o mesmo corpo para todas: o diálogo
-  // também lê o vocabulário de sugestões (`GET /api/v1/contact-tags`, a lista
-  // sem texto) e a leitura COM busca (`?busca=`), que a #3144 trouxe para a
-  // ficha. Devolver o corpo do contato para elas daria um objeto onde o campo
-  // espera lista — o dublê estaria mentindo sobre a rota.
   buscar = vi.fn(async (entrada: unknown) => {
     const url = typeof entrada === "string" ? entrada : String((entrada as Request)?.url ?? "");
     const corpo = url.includes("/api/v1/contact-tags") ? { data: [] } : { data: { contact: CONTATO } };

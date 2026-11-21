@@ -1,13 +1,3 @@
-/**
- * Radar de Risco (C1 — desilhamento da doutrina do sistema vivo). Prova, na
- * perspectiva do usuário real: (1) o atendente entra no Radar e VÊ a demanda
- * aberta que esfriou (5 dias sem atividade, sem próximo passo) — o que antes
- * morria invisível no engine; (2) ele ASSUME a demanda direto da linha e a
- * responsabilidade passa a ser dele. Login como manager (sem MFA).
- *
- * O seed do radar roda a cada execução (reseta a conversa para "sem dono"), então
- * o teste de assumir é repetível.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";

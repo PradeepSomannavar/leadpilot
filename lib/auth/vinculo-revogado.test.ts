@@ -6,24 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { acessoFoiRevogado } from "@/lib/auth/vinculo-revogado";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * REVOGAR ACESSO NÃO PODE VIRAR CONVITE PARA ABRIR UMA EMPRESA.
- *
- * `loadAuthUser` filtra `.is("revoked_at", null)` — certo para montar o menu, e
- * é o que joga fora a informação que distingue dois estados opostos:
- *
- *  - nunca teve organização  → `/get-started` é o caminho legítimo
- *  - teve e foi revogada     → precisa de tela que diga isso
- *
- * Medido em 2026-09-10 numa instalação real: o revogado via a casca vazia com
- * "Configure sua organização" e só não criou uma porque tinha `invite_token`
- * residual no `user_metadata` — acidente, não guarda.
- *
- * O terceiro caso é o que mais importa: esta função roda dentro de
- * `app/app/layout.tsx`, e lançar ali é 500 em TODAS as telas. Erro de consulta
- * degrada para `false`, que é o comportamento anterior a ela existir.
- */
-
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -68,9 +50,6 @@ describe("acessoFoiRevogado", () => {
 });
 
 describe("a recusa por revogação tem texto na tela", () => {
-  // Mesmo raciocínio do caso irmão em `auth-confirm-recusa-nomeia-a-causa`:
-  // sem texto, `access_revoked` chega a um formulário que não o conhece e a
-  // recusa fica MUDA — pior que a mensagem errada que havia antes.
   it("o formulário conhece o código `access_revoked`", () => {
     const fonte = fs.readFileSync(
       path.join(process.cwd(), "components/auth/RecoverOrganizationForm.tsx"),

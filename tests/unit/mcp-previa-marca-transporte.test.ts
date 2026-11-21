@@ -1,8 +1,4 @@
 // @vitest-environment node
-/**
- * Recorte SEM banco: montador + policy + SDK/socket MCP reais. Não substitui o
- * caso composto do inbound com PG, nem prova rota HTTP/Auth/UI ou RLS.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 

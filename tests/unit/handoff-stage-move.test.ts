@@ -51,12 +51,6 @@ interface ChamadaRpc {
   args: Record<string, unknown>;
 }
 
-/**
- * Fake do query builder, no mesmo espírito do de `agent-stage-sync.test.ts`:
- * thenable, distingue SELECT de UPDATE, e diferencia as DUAS consultas em
- * `crm_stages` (etapa de destino vs. nome da etapa de origem) pelas chaves
- * passadas a `.eq()` — a de destino filtra por `slug`, a de origem não.
- */
 function fakeAdmin(c: Cenario, rpcs: ChamadaRpc[] = []) {
   return {
     rpc(fn: string, args: Record<string, unknown>) {
@@ -262,14 +256,6 @@ it("erro de banco na busca pelo slug legado é indisponibilidade, não 'sem_etap
 
 /* ── A RÉGUA DE CAMPOS OBRIGATÓRIOS NO HANDOFF (CR do mantenedor, #1536) ──── */
 
-/**
- * O handoff também grava `stage_id`, então também pergunta a MESMA pergunta do
- * arrasto (`validaCamposExigidos`). Sem esta prova o caminho ficaria de fora da
- * "um teste por caminho" — e uma rota que exige, outra que não, é o defeito da
- * #917 com outro nome. `obrigatorio_em.etapas` é UUID e `camposDoFunil`
- * descarta o campo em id fora do formato, por isso a etapa de destino aqui é um
- * UUID (os `s-handoff` dos dublês não passariam do parse).
- */
 describe("moverLeadParaEtapaDeHandoff e a régua de campos obrigatórios", () => {
   beforeEach(() => vi.mocked(emitLeadActivity).mockClear());
 

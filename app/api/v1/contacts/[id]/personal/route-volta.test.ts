@@ -17,21 +17,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTATO = "22222222-2222-4222-8222-222222222222";
 
-/**
- * DESMARCAR VOLTA TUDO, HISTÓRICO INTACTO (spec 21, etapa 5, critério 10).
- *
- * Desmarcar é SÓ `is_personal=false` + auditoria + timeline (D8): não reativa
- * follow-up, campanha nem prospecção, e nunca tocou mensagem nenhuma — então a
- * volta encontra tudo onde estava. A reaparição no inbox e no board é leitura
- * filtrada (fatia 2); aqui a prova é que o desmarcar não destrói nem religa.
- *
- * ─── SABOTAGEM (prova no CI; linha para reverter: `route.ts`) ──────────────
- * - Limpar mensagens ao marcar: a volta viria vazia — aqui, qualquer toque na
- *   tabela `messages` cai no caso "não toca mensagem".
- * - Reativar follow-up ao desmarcar: o caso "não reativa" acusa.
- * - Reutilizar `contact.unblocked`: o caso "nomes exatos" acusa (critério 9).
- */
-
 interface Linha {
   id: string;
   organization_id: string;

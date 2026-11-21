@@ -21,18 +21,6 @@ import {
   type WahaPayload,
 } from "@/lib/waha/ingest";
 
-/**
- * A ENTRADA DE GRUPO, medida pelo roteador que os dois webhooks chamam.
- *
- * O que este arquivo prova, e o que ele NÃO prova: o banco aqui é de mentira —
- * a corrida real, a RLS e o gatilho `message.group_received` são do `test:db`.
- * O que se mede aqui é a ORDEM das guardas do ingest: grupo desligado não
- * escreve nada; grupo ligado grava a mensagem com o remetente e não passa por
- * nenhum efeito da conversa individual (pós-entrada, pipeline, audit, contato
- * por participante, atribuição, pausa da IA); o eco de um envio nosso não entra
- * duas vezes.
- */
-
 const ORG = "org-1";
 const SESSION = { id: "sessao-1", organization_id: ORG };
 const GRUPO = "120363000000000000@g.us";
@@ -268,15 +256,6 @@ describe("remetenteDoGrupo — quem escreveu, tirado do autor e nunca do `from`"
   });
 });
 
-/**
- * #3566 — AS MENÇÕES: a lista que faltava guardar.
- *
- * O defeito relatado: em grupo o WhatsApp escreve `@75235009282237` no texto, e
- * quem foi mencionado se perdia na entrada — `metadata.group_sender` dizia quem
- * ESCREVEU, e nada dizia quem foi CHAMADO. O que se mede aqui é a entrada: a
- * lista vai para `metadata.mentions` com o rótulo do contato do CRM, pelo MESMO
- * leitor de JID do remetente, e o `body` continua CRU (a exibição resolve).
- */
 const MENCIONANDO: WahaPayload = {
   id: `false_${GRUPO}_3EB0CCC_100000000000001@lid`,
   from: GRUPO,

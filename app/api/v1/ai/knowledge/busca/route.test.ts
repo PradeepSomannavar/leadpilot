@@ -4,26 +4,6 @@ import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth/require-role";
 import type * as Embed from "@/lib/ai/embed";
 
-/**
- * POST /api/v1/ai/knowledge/busca — "perguntar ao acervo" pelo operador.
- *
- * O que este arquivo guarda não é o retrieval (isso é `busca.ts` e a RPC), e sim
- * as três mentiras que a tela poderia contar:
- *
- *  1. **"acervo vazio" virar "nada encontrado".** Sem material publicado, a busca
- *     nem roda; dizer "não encontramos" faria o operador concluir que a base não
- *     sabe — quando ela está só vazia. São diagnósticos opostos.
- *  2. **"quase achou" chegar igual a "não tem".** `melhorSimilaridade` existe
- *     exatamente para separar as duas: uma manda reformular, a outra manda perguntar
- *     para humano. Sem o número, a tela promete "sem resultado" para uma busca que
- *     passou raspando.
- *  3. **`organization_id` vindo do corpo.** O contrato de `buscarConhecimento`
- *     exige fonte confiável; o corpo é fonte adulterável.
- *
- * `buscarConhecimento` roda DE VERDADE aqui — só o embedding e o RPC são trocados.
- * Mockar a busca seria medir o mock.
- */
-
 vi.mock("@/lib/ai/embed", async (original) => ({
   // A classe de erro é a REAL: a rota decide o 409 por `instanceof`.
   ...(await original<typeof Embed>()),
@@ -47,9 +27,6 @@ const FONTE = "66666666-6666-4666-8666-666666666666";
 
 type Linha = { chunk_id: string; knowledge_source_id: string | null; source_name: string | null; content: string; similarity: number };
 
-/** Supabase falso: `.from()` encadeável, `.rpc()` devolvendo o que o caso pedir
- *  e `.insert()` REGISTRANDO a linha — a F2 da #1869 grava telemetria, e sem
- *  registrar aqui não há como provar que a busca humana virou métrica. */
 function supabaseFalso(opts: { fontes?: unknown[]; linhas?: Linha[]; insertFalha?: boolean } = {}) {
   const rpcArgs: unknown[] = [];
   const inserts: Record<string, unknown>[] = [];
@@ -98,10 +75,6 @@ import { SemChaveDeEmbeddingError } from "@/lib/ai/embed";
 import { createClient } from "@/lib/supabase/server";
 
 beforeEach(() => {
-  // Sem isto os casos contam um ao outro: `embedText` acumulava as chamadas dos
-  // testes anteriores e "deve chamar 1x" virava "chamou 4x" — o defeito é do
-  // teste, não da rota. `clearAllMocks` zera as contagens e PRESERVA as
-  // implementações do `vi.mock` (seria `resetAllMocks` que as apagaria).
   vi.clearAllMocks();
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
@@ -226,12 +199,6 @@ describe("perguntar ao acervo", () => {
   });
 });
 
-// ── F2 da #1869: a busca do OPERADOR vira métrica ─────────────────────────────
-//
-// B3 da issue: `knowledge_searches` só recebia o caminho do agente
-// (`search-knowledge.ts:122`). O gráfico de /app/ai/evolution conta linhas SEM
-// filtrar (aggregate.ts:201), então a linha humana aparece sozinha — mas só se
-// alguém gravar. O que os casos abaixo medem é exatamente isso.
 describe("telemetria da busca humana (F2 da #1869)", () => {
   /** O insert é fire-and-forget: precisamos deixar a promise assentar. */
   const assentar = () => new Promise((r) => setTimeout(r, 0));
@@ -246,9 +213,6 @@ describe("telemetria da busca humana (F2 da #1869)", () => {
     expect(inserts).toHaveLength(1);
     const linha = inserts[0]!;
     expect(linha.author_kind).toBe("human");
-    // A organização vem da SESSÃO, jamais do corpo — mesma regra da própria
-    // rota (caso "pega a organização da SESSÃO"); gravar a do corpo deixaria a
-    // métrica de uma organização dentro da tabela de outra.
     expect(linha.organization_id).toBe(ORG_DA_SESSAO);
     expect(linha.author_user_id).toBe("user-1");
     expect(linha.threshold).toBeTypeOf("number");
@@ -274,18 +238,12 @@ describe("telemetria da busca humana (F2 da #1869)", () => {
     const res = await resultadoDe({ pergunta: "qual o horario de atendimento" });
     await assentar();
 
-    // Sem o try/catch próprio da registrarBuscaHumana, a rejeição cairia no
-    // catch do handler e a tela diria "não foi possível consultar o acervo"
-    // para uma busca que CONTEÚM aconteceu — prometer e desmentir.
     expect(res.status).toBe(200);
     const corpo = (await res.json()) as { data?: { motivo?: string | null } };
     expect(corpo.data?.motivo === undefined || corpo.data.motivo === null || typeof corpo.data.motivo === "string").toBe(true);
   });
 
   it("acervo sem material NÃO grava — não houve busca para medir", async () => {
-    // Decisão documentada na rota: o retorno antecipado de "acervo vazio"
-    // acontece ANTES de qualquer RPC. Gravaria uma linha de CONFIGURAÇÃO como
-    // se fosse uma pergunta, e o gráfico contaria como busca.
     const db = supabaseFalso({ fontes: [] });
     vi.mocked(createClient).mockResolvedValue(db as never);
     await resultadoDe({ pergunta: "qual o prazo" });

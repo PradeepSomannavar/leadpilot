@@ -2,30 +2,6 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O seletor de canal ao INICIAR uma conversa nova (issue #2382).
- *
- * ─── O que os quatro casos prendem ──────────────────────────────────────────
- *
- * 1. Multi-canal: com dois canais elegíveis o diálogo aparece ANTES de criar
- *    qualquer coisa, cada opção mostra as QUATRO coisas que a issue pediu
- *    (nome amigável, número, tipo/provedor e estado), e a conversa nasce
- *    amarrada ao canal escolhido — `channel_session_id` no corpo do POST.
- * 2. Canal único: um só canal elegível não obriga ninguém a escolher — o fluxo
- *    segue direto, e o canal já vem gravado na conversa.
- * 3. Desativado e indisponível: o canal que o operador desligou NEM aparece, e
- *    o que está fora do ar aparece com o estado e desmarcado — os dois
- *    critérios "não podem ser escolhidos", um por porta.
- * 4. Zero elegíveis: sem canal utilizável o fluxo NÃO trava (a lista fica
- *    vazia, o POST sai sem escolha e o servidor decide, como antes).
- * 5. Rede social: canal sem telefone (Instagram/Messenger) não inicia conversa
- *    com um contato de telefone, então não conta como opção — com ele e um
- *    número conectado, o fluxo segue direto pelo número.
- *
- * A lista vem de `GET /api/v1/channel-sessions` (a mesma fonte do seletor do
- * inbox), então o teste mocka `apiClient.get` em vez de trocar o hook: as
- * peneiras de `lib/channels/conversa-nova.ts` entram na conta.
- */
 const getMock = vi.hoisted(() => vi.fn());
 const aoAbrirMock = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());

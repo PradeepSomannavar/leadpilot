@@ -1,8 +1,3 @@
-/**
- * O que o aviso mostra com a tela bloqueada — a redação que nega por padrão.
- *
- * Roda com: npx vitest run lib/notifications/tela-bloqueada.test.ts
- */
 import { describe, expect, it } from "vitest";
 
 import type { ConteudoNaTelaBloqueada } from "@/lib/schemas/settings";

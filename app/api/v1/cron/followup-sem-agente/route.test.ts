@@ -1,16 +1,3 @@
-/**
- * O fluxo publicado que não dispara vira aviso — e o aviso some quando o
- * problema some.
- *
- * Os dois casos que mais importam:
- *
- *  • **`manual` e `webhook` ficam de fora.** Eles funcionam sem agente nenhum;
- *    avisar sobre eles seria alarme falso, e alarme falso é o que ensina uma
- *    equipe a ignorar o alarme verdadeiro. Sem este caso, "avisa sobre tudo que
- *    está publicado" passaria.
- *  • **O aviso FECHA sozinho.** Quem consertou não pode ficar com um aviso
- *    permanente pedindo algo já feito. É a metade do laço que costuma faltar.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -39,11 +26,6 @@ interface Capturado {
   resolvidos: Array<Record<string, unknown>>;
 }
 
-/**
- * Client fake das três tabelas que a rota toca. `armados` é o que o gate real
- * leria de `ai_agent_versions` — a rota usa o adaptador de produção, então o
- * formato aqui é o da tabela, não o do gate.
- */
 function admin(opts: {
   ponteiros: Ponteiro[];
   followupPorOrg?: Record<string, unknown>;

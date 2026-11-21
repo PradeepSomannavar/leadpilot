@@ -1,14 +1,3 @@
-/**
- * O formulário da resposta rápida de ÁUDIO (#2833) frente ao que a rota recusa.
- *
- * A rota fareja os bytes e recusa M4A e WebM (415). O formulário cria o
- * template ANTES de subir o arquivo. A ausência de confirmação não comprova
- * que nada foi gravado; rollback incondicional poderia apagar o vencedor.
- * Casos anteriores à escrita continuam recusados antes da criação:
- *  (a) na criação, o seletor recusa M4A antes de criar a resposta;
- *  (b) na troca de áudio, o recurso sem o áudio que funcionava, porque o PATCH
- *      que tira o antigo ia antes do upload do novo.
- */
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -86,13 +75,6 @@ beforeEach(() => {
 });
 
 describe("resposta rápida de áudio: o formulário não cria o que a rota vai recusar (#2833)", () => {
-  /*
-   * O seletor de modo "Texto"/"Áudio" saiu com a #3009: as três seções
-   * (mensagem, imagens, áudio) convivem no formulário, e o campo de áudio está
-   * sempre na tela. O que estes casos prendem não mudou — M4A recusado antes de
-   * criar, criação preservada quando falta confirmação, áudio novo antes do PATCH que
-   * tira o antigo —, só a navegação até o campo.
-   */
   it("(a) M4A é recusado na escolha: nenhum template é criado", async () => {
     abrir(null);
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Boas-vindas" } });

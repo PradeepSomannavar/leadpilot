@@ -32,11 +32,6 @@ describe("push_payload", () => {
     expect(p.title).toBe("Maria");
   });
 
-  /**
-   * O aviso da página e o push do servidor só se substituem na bandeja quando a
-   * tag é a MESMA. As duas pontas montam a tag do mesmo prefixo de
-   * `kinds.ts`; um literal aqui voltaria a poder divergir em silêncio.
-   */
   it("as tags do push saem do prefixo de kinds.ts, nunca de literal", () => {
     for (const arquivo of ["push_payload.ts", "push.handler.ts"]) {
       const fonte = readFileSync(`lib/notifications/${arquivo}`, "utf8");

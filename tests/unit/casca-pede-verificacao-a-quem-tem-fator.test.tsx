@@ -1,18 +1,3 @@
-/**
- * AS CASCAS AUTENTICADAS PEDEM A VERIFICAÇÃO EM DUAS ETAPAS A QUEM JÁ A TEM.
- *
- * As rotas já faziam essa pergunta (`mfaEmDivida` → 403 `mfa_required`), e o
- * login por senha já leva ao desafio. As cascas de `/app`, `/onboarding` e
- * `/admin` respondem agora a mesma pergunta: tem fator verificado e a sessão
- * não o provou → desafio, com `next` de volta para onde estava.
- *
- * Cadastrar e provar são perguntas diferentes (CLAUDE.md, Auth & RBAC): os
- * controles abaixo seguram o outro lado — sem fator, com fator não verificado,
- * com a sessão já provada, e o bloqueador de CADASTRO da política, que não muda.
- *
- * Executa os layouts com o `lib/auth/server` REAL (só a identidade e a política
- * são fixadas); o que varia é o que o Supabase responde sobre fatores e sessão.
- */
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

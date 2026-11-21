@@ -1,8 +1,3 @@
-/**
- * `models_available` é `text[]` no banco e chegava tipado como `number` no
- * hook. O card imprimia o array inteiro colado por vírgula ("claude-a,claude-b")
- * onde deveria haver uma contagem.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -120,14 +115,6 @@ describe("CredentialCard — erro de validação", () => {
   });
 });
 
-/**
- * A CHAVE JÁ SALVA TAMBÉM DIZ PARA ONDE O TEXTO VAI (#4519).
- *
- * Quem cadastrou a chave ontem continua sem saber onde o texto é processado; a
- * linha no cartão da credencial é onde ele descobre. E ela aparece nas duas
- * respostas — o provedor que declara país e o que não declara —, porque o
- * silêncio no segundo caso leria como "não sai daqui".
- */
 describe("CredentialCard — onde o texto é processado", () => {
   it("provedor com país declarado mostra país, fonte e data", () => {
     montar(credencial({ provider: "deepseek", label: "DeepSeek" }));

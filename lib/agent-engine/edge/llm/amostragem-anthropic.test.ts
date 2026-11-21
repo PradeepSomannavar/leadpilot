@@ -3,16 +3,6 @@ import { generateObject, generateText } from "ai";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-/**
- * Os Claude da geração 5 e 5.5 recusam com HTTP 400 `temperature`/`top_p`/`top_k`
- * fora do padrão, e forçar ferramenta (`tool_choice` any/tool) no Opus 5.5 e no
- * Sonnet 5.5. Quem decide tirar isso do corpo é o `@ai-sdk/anthropic`, pelo id:
- * a 4.0.16 não conhecia `claude-opus-5`, `claude-opus-5-5` nem `claude-haiku-5-5`
- * e mandava o `temperature` — o 0 do medidor de clima (`ai-sentiment-worker`) e o
- * de `settings.llm.params`. Este teste lê o corpo que SAIRIA, sem rede: se o SDK
- * regredir, ele fica vermelho antes do cliente receber o 400.
- */
-
 const RESPOSTA = {
   id: "msg_1",
   type: "message",

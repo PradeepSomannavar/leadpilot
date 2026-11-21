@@ -1,11 +1,3 @@
-/**
- * `apagarAssinaturaSocial` — a peça que o DELETE da Central de Conexões usa para
- * não deixar a assinatura de webhook viva no Zernio (issue #2419).
- *
- * Cobre os três casos que a issue pede: canal social COM id gravado (apaga pelo
- * id), SEM id gravado (reconcilia pela URL do token, como o #2364) e provedor
- * fora do ar (lança — o chamador decide entre falhar fechado ou best-effort).
- */
 import { beforeEach, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ fetch: vi.fn(), warn: vi.fn() }));

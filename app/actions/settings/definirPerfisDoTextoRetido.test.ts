@@ -1,15 +1,3 @@
-/**
- * A gravação da lista de perfis que podem revelar o texto retido (#4500).
- *
- * O que se prova, e é o desenho da issue:
- *   1. só ADMINISTRADOR grava — conceder leitura de conteúdo retido não é
- *      decisão de manager;
- *   2. a organização vem da SESSÃO (`resolveActiveOrg`), nunca do argumento —
- *      não existe caminho para gravar na lista de outra empresa;
- *   3. o merge do jsonb preserva o que não é desta chave (branding, llm…);
- *   4. a mudança entra no audit log com `de` e `para`, e sem conteúdo;
- *   5. a lista começa vazia e aceita só papéis humanos.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

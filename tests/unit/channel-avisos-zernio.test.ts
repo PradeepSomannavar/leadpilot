@@ -2,22 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-/**
- * Avisos de canal — o que a plataforma decide sozinha.
- *
- * ─── O que estava invisível ────────────────────────────────────────────────
- *
- * Ela revisa os modelos aprovados e mexe no número por conta própria: reprova
- * um template, suspende a linha por falta de pagamento, exige KYC. Nada disso
- * chegava a lugar nenhum — a descoberta acontecia no disparo que não saiu, com
- * a campanha montada e o cliente esperando.
- *
- * ─── A severidade é a parte que se erra ────────────────────────────────────
- *
- * Marcar tudo como crítico é o mesmo que não marcar nada: o operador aprende a
- * ignorar a cor. Crítico fica para o que INTERROMPE o envio; boa notícia é
- * `info`, e vale registrar sem interromper ninguém.
- */
 import {
   atualizarEspelhoDoTemplate,
   avisoDoEvento,
@@ -91,8 +75,6 @@ describe("estado do número", () => {
     expect(avisoDoEvento(null)).toBeNull();
   });
 });
-
-// ---------------------------------------------------------------------------
 
 const ops: { tabela: string; op: string; payload?: unknown }[] = [];
 let jaAberto: unknown = null;
@@ -207,10 +189,6 @@ describe("espelho local do modelo", () => {
 
 describe("o elo que some sem barulho", () => {
   it("o seam chama o aviso E o espelho — um sem o outro é meia solução", () => {
-    // O sabote que atravessou a primeira versão destes casos: parar de
-    // atualizar o espelho não derrubava nada. O operador leria "modelo
-    // reprovado" e a tela de modelos mostraria APROVADO — pior que não avisar,
-    // porque contradiz o aviso que ele acabou de ler.
     const fonte = readFileSync("lib/channels/inbound.ts", "utf8");
     expect(fonte, "não registra o aviso").toMatch(/await registrarAviso\(/);
     expect(fonte, "não atualiza o espelho do modelo").toMatch(

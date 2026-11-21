@@ -1,9 +1,3 @@
-/**
- * Quatro contas reais e dois tenants sintéticos, sem leitura de .env ou dumps.
- * Requer app de produção e Supabase local com baseline aplicado. O app deve
- * apontar WAHA_API_BASE_URL para o receptor local que esta spec abre, como
- * encerramento-atendimento.spec.ts. Nenhuma chamada vai a um canal externo.
- */
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
@@ -30,13 +24,6 @@ async function navegar(page: Page, url: string) {
   await esperarARevelacao(page);
 }
 
-/**
- * Abre o menu ⋯ do cabeçalho da conversa (#3003) e espera o conteúdo montar.
- *
- * As ações secundárias — convidar, chamar, vídeo, reservar, adiar, arquivar,
- * marcar pessoal — saíram da barra e moram ali. O Radix abre no `pointerdown`,
- * que é o que o `.click()` do Playwright despacha.
- */
 async function abrirOMenu(page: Page) {
   await page.getByTestId("menu-de-acoes").click();
   await page.getByTestId("menu-de-acoes-conteudo").waitFor({ state: "visible" });
@@ -142,9 +129,6 @@ test("convite chega em Minhas, permite resposta e revogação retira o acesso se
     expect((await convidada.page.request.get(`/api/v1/conversations/${principal.id}`)).status()).toBe(404);
 
     async function convidar() {
-      // #3003: o CONVITE é ação e mora no menu ⋯; a PRESENÇA (os avatares de quem
-      // já está na conversa) é informação e ficou na barra. O `data-testid` não
-      // mudou de nome — mudou de gaveta.
       await abrirOMenu(gestor.page);
       await gestor.page.getByTestId("convidar-participante").click();
       await gestor.page.getByTestId("select-colega").click();

@@ -4,46 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { recalculaScoreDoLead } from "../../lib/leads/score-writer";
 import { GOV_ORG, GOV_PIPELINE, GOV_STAGE, seedGov, sql } from "./gov-helpers";
 
-/**
- * O ESCRITOR REAL DO SCORE SATISFAZ A CONSTRAINT — provado chamando o emissor,
- * não montando o INSERT à mão.
- *
- * ═══ Por que este invariante existe (CRMV5W) ═══
- *
- * A wave 5 pôs no banco `crm_lead_scores_needs_reason`, que exige — quando há
- * `ai_probability` — razão não vazia, `factors` não vazio **e pelo menos um
- * fator com `ancora`** (`supabase/baseline.sql`, a constraint). Ela foi provada
- * com `INSERT` à mão: o banco recusa uma linha sem evidência, e isso é verdade.
- *
- * O que ficou sem prova é o outro lado, e é o que o QAVivo apontou na revisão
- * fria: **o escritor de produção sempre produz o que a constraint exige?** Se
- * não, o sintoma NÃO é "score sem evidência" — é `23514` estourando dentro do
- * worker e o lead ficando **sem score nenhum**, com a tela mostrando vazio e a
- * causa só no log. Constraint boa transforma corrupção silenciosa em falha
- * ruidosa; ela não faz o produtor estar certo.
- *
- * ═══ O caso que este teste prende ═══
- *
- * Um negócio cujo conteúdo é SÓ qualificação (BANT), sem compromisso nem
- * objeção. Ele passa nas duas recusas de `calculaScore` — tem dois sinais
- * substantivos e tem checkpoint —, então o cálculo devolve score. Mas os
- * fatores com âncora são exatamente os de compromisso e objeção
- * (`lib/leads/score-formula.ts`); o de qualificação e o de recência nascem sem
- * âncora, e o de recência **deliberadamente** ("ela não é um ponto no tempo da
- * conversa, é a AUSÊNCIA de pontos").
- *
- * Medido na fórmula pura antes de escrever isto: `score: 60`, dois fatores,
- * **nenhum com âncora**. É a linha que a constraint recusa.
- *
- * ═══ Por que pelo Pool e não por `sql()` ═══
- *
- * `sql()` roda SQL. Ele provaria de novo o que a wave 5 já provou — que o banco
- * recusa. A pergunta aqui é sobre o PRODUTOR, então o teste chama
- * `recalculaScoreDoLead`, a mesma função que `lib/agent-engine/agent/inbound-turn.ts`
- * chama em produção. Molde de `escalacao-ciclo-humano.test.ts`, inclusive o
- * controle positivo do pool.
- */
-
 /** O container publica em 127.0.0.1:${TEST_DB_PORT:-54329} (scripts/test-db.sh). */
 const PORTA = process.env.TEST_DB_PORT ?? "54329";
 const pool = new pg.Pool({
@@ -96,9 +56,6 @@ beforeAll(async () => {
                         where organization_id = '${GOV_ORG}' and contact_id = '${CONTATO_COM_LASTRO}');
   `);
 
-  // Controle positivo do instrumento: um pool que não conecta faria tudo
-  // estourar, mas um pool no banco ERRADO passaria com contagens zeradas e
-  // pareceria medição.
   const { rows } = await pool.query<{ n: string }>(
     `select count(*)::text as n from public.crm_leads where id = $1`,
     [LEAD_SO_BANT],
@@ -142,12 +99,6 @@ describe("o escritor real do score satisfaz a constraint (CRMV5W)", () => {
   });
 
   it("só qualificação: o escritor NÃO pode estourar 23514 nem deixar o lead sem score", async () => {
-    // O desfecho aceitável é um dos dois, e os dois são silenciosos para o
-    // worker: ou grava com evidência completa, ou RECUSA com motivo legível
-    // (`semSinal`), como a própria fórmula promete no cabeçalho — "melhor
-    // recusar aqui, com motivo legível, do que descobrir no INSERT".
-    //
-    // O que NÃO é aceitável é a terceira via: tentar gravar e o banco recusar.
     let erro: unknown = null;
     const r = await recalculaScoreDoLead(pool, GOV_ORG, LEAD_SO_BANT).catch((e) => {
       erro = e;

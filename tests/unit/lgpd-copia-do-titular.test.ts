@@ -1,36 +1,3 @@
-/**
- * O ARQUIVO DE DADOS QUE O TITULAR RECEBE NÃO LEVA O QUE É DA EQUIPE
- * (doc 103, resposta A).
- *
- * O `data.json` passa a ir por link também no Brasil, e no Brasil e em
- * Portugal ele sai de `copiaDoTitular`. Este arquivo prova três coisas:
- *
- * 1. Nenhum campo da lista proibida sai. A lista está escrita AQUI, à mão, e
- *    não importada de `lib/lgpd/copia-do-titular.ts`: tirar um item de lá tem
- *    de deixar este teste vermelho, e uma lista importada concordaria com
- *    qualquer coisa. Todo valor proibido carrega a marca `SEGREDO`, e o teste
- *    procura a marca no arquivo INTEIRO — um caminho que a lista esqueça ainda
- *    é pego pelo texto.
- * 2. O que é do titular fica (marca `FICA`) — um filtro que apagasse tudo
- *    passaria no item 1.
- * 3. Isolamento: pelo caminho de produção (coletor + cópia), o que é de outro
- *    contato ou de outra organização não entra.
- *
- * E as três respostas do doc 110 ("1A, 2A, 3A"), cada uma com o seu caso:
- *
- * - 1A: das ações da IA fica o nome e a data; nada do que ela digitou (o termo
- *   de busca de contato, a razão de chamar um atendente) — Brasil e Portugal;
- *   e o que ela digitou (marca `IA-DIGITOU`) também não volta pela passagem
- *   que a chamada de atendente grava, nem pelo caso — ao abri-lo, nas notas e
- *   no encerramento por token, nem pelo assunto da demanda copiado do caso;
- * - 2A: o Brasil recebe TODAS as mensagens e a lista das seções no limite;
- * - 3A: em Portugal as seis notas da equipe sobre ele voltam (marca `NOTA`),
- *   com o texto e a data e sem o nome de quem escreveu; no Brasil, não.
- *
- * O PDF não muda: ele é desenhado do payload inteiro, antes da cópia. Quem o
- * trava byte a byte são os fixtures de `lgpd-texto-segue-o-pais.test.tsx`;
- * aqui o teste garante que a cópia não altera o payload de onde o PDF sai.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,10 +12,6 @@ import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collect
 /** Seções inteiras que não podem sair. */
 const SECOES_PROIBIDAS = ["conversation_notes", "case_chat_messages", "appointment_notices"];
 
-/**
- * As seis notas da equipe SOBRE o titular (doc 110, 3A), escritas à mão: fora
- * no Brasil, dentro em Portugal. `conversation_notes` é seção inteira no Brasil.
- */
 const NOTAS: Array<[string, string]> = [
   ["sales", "notes"],
   ["passagens", "content"],
@@ -230,10 +193,6 @@ function payloadCheio(): ExportPayload {
       },
     ],
     case_chat_messages: [{ id: "y", body: "SEGREDO-chat-interno" }],
-    // A forma de `toolCallsParaOTitular`: passo → chamadas → args. O funcionário da
-    // agenda (`owner_user_id`, agendamento.ts) e o do repasse (`target_user_id`,
-    // handoff.ts) moram nos argumentos; o termo da busca de contato pode ser o
-    // nome de OUTRO cliente, e a razão do repasse é texto para a equipe (doc 110, 1A).
     ai_agent_runs: [
       {
         id: "SEGREDO-run",
@@ -409,10 +368,6 @@ describe("doc 110 — as três respostas do dono", () => {
     expect(copiaDoTitular(payloadCheio(), "XI")).toEqual(copiaDoTitular(payloadCheio(), "BR"));
   });
 });
-
-// ---------------------------------------------------------------------------
-// Isolamento, pelo caminho de produção: coletor → cópia
-// ---------------------------------------------------------------------------
 
 const ORG = "org-a";
 const OUTRA_ORG = "org-b";

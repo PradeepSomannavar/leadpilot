@@ -50,9 +50,6 @@ describe("responderSobreOCaso — o que chega ao seam de modelo", () => {
   });
 
   it("com persona do caso, `model` E `llmOverride` vêm no MESMO objeto", async () => {
-    // A lição do PR #151: emprestar só a string do modelo e deixar
-    // provider/credencial no padrão da organização manda `gpt-5-mini` para o
-    // endpoint da Anthropic e mata a chamada inteira. Os três campos juntos.
     await responderSobreOCaso({} as never, {} as never, { ...ENTRADA, persona: COM_AGENTE });
     expect(objetoDoSeam()).toMatchObject({
       agentId: "a-1",
@@ -62,9 +59,6 @@ describe("responderSobreOCaso — o que chega ao seam de modelo", () => {
   });
 
   it("sem persona do caso, os TRÊS saem `undefined` juntos", async () => {
-    // A recíproca, e ela é a que importa: `undefined` faz o seam seguir a
-    // cadeia normal (binding → env → padrão da organização). Um `model` sozinho
-    // com provider herdado é o defeito de novo, virado do avesso.
     await responderSobreOCaso({} as never, {} as never, { ...ENTRADA, persona: SEM_AGENTE });
     const o = objetoDoSeam();
     expect(o.model).toBeUndefined();
@@ -73,9 +67,6 @@ describe("responderSobreOCaso — o que chega ao seam de modelo", () => {
   });
 
   it("NENHUMA tool e NENHUM `maxSteps` — é o que impede o modelo de tentar agir", async () => {
-    // Sem tools, o SDK para no 1º step e `result.text` vem pronto. Com uma tool
-    // qualquer, o modelo poderia SEQUER TENTAR `send_message` — e a promessa da
-    // feature ("a IA lê e não age") passaria a depender do prompt.
     await responderSobreOCaso({} as never, {} as never, { ...ENTRADA, persona: COM_AGENTE });
     const o = objetoDoSeam();
     expect(o.tools).toBeUndefined();
@@ -107,9 +98,6 @@ describe("montarMensagens — a separação de papéis", () => {
   });
 
   it("o histórico mapeia `human`→user e `ai`→assistant", () => {
-    // ⚠️ NUNCA o mapeamento do rascunho (inbound→user / outbound→assistant):
-    // num chat, a pergunta do ATENDENTE também é `user`, e o modelo passaria a
-    // confundir o que o cliente escreveu com o que o operador pediu.
     const m = montarMensagens({
       blocoDeDados: "DADOS",
       historico: [

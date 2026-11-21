@@ -2,26 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { countAs, GOV_AGENT_A, sql } from "./gov-helpers";
 
-/**
- * `automation_rule_contact_claims` (migration 0740, issue #3267) é EXCLUSIVA DO
- * SERVIDOR — é a trava da corrida do dreno: o worker que consegue inserir é quem
- * executa a automação, e o outro recebe lista vazia.
- *
- * ─── Por que este arquivo existe ─────────────────────────────────────────────
- *
- * A tabela nasceu tenant-aware (`organization_id not null`), e a varredura de
- * completude exige prova comportamental para TABELA NOVA — nem TABLES nem
- * "dívida conhecida" resolvem. Ela NÃO entra em TABLES porque o usuário do
- * teste (`agent` da org) não tem SELECT: o controle positivo de lá falharia por
- * ACERTO (é o mesmo motivo de `prospecting_settings` e
- * `lgpd_marcas_de_apagamento`).
- *
- * A prova aqui é a de "tabela do servidor": RLS de pé e NENHUM papel de
- * navegador (`anon`/`authenticated`) com privilégio — nem da própria
- * organização. Ninguém lê pela API, nem cross-tenant nem localmente; quem
- * trafega é o servidor (`service_role`), que é o único que precisa enxergar as
- * duas organizações para drenar.
- */
 const TABELA = "public.automation_rule_contact_claims";
 
 describe("claims da automação: só o servidor passa", () => {

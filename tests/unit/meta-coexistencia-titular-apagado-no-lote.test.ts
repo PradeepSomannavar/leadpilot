@@ -1,29 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A pergunta do apagado a pedido na AGENDA DO APP, feita UMA vez por LOTE.
- *
- * A pergunta unitária (`fn_titular_apagado_a_pedido`) já barrava o titular
- * apagado neste caminho, mas era chamada DENTRO do laço: um round-trip por
- * contato, para sempre, mesmo quando a organização nunca apagou ninguém. Um
- * webhook `smb_app_state_sync` entrega `state_sync[]` com vários contatos, então
- * o desenho certo é o do lote: uma consulta (`fn_titulares_apagados_a_pedido`,
- * migration 9321) para todos, e zero por contato.
- *
- * Os seis lados que este arquivo mede:
- *   1. número do lote marcado ⇒ `ignored`, sem upsert e sem pergunta individual;
- *   2. contato normal ⇒ sincroniza igual (mesmo upsert, mesmo nome), e o lote de
- *      N contatos custa UMA consulta — nenhuma por contato;
- *   3. ficha JÁ anonimizada ⇒ `ignored: contato_anonimizado` (a marca da 0750
- *      não existe para quem foi anonimizado antes dela), sem upsert e sem nome;
- *   4. outra organização ⇒ a pergunta é feita com a organização da sessão, e o
- *      número de OUTRA organização não é pulado;
- *   5. lote com erro ⇒ cada evento cai na pergunta individual (falha fechada,
- *      sem parar o lote): o contato seguinte continua sincronizando;
- *   6. idempotência ⇒ rodar o mesmo lote duas vezes dá o mesmo resultado.
- */
-
 const estado = vi.hoisted(() => ({
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
   contato: null as { id: string; phone_number: string | null; is_anonymized?: boolean } | null,
@@ -57,11 +34,6 @@ import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-vari
 /** Número de teste, e o MESMO em todas as asserções via `canonicalPhoneBR`. */
 const TELEFONE = "5519999999999";
 const OUTRO = "5519988887777";
-/**
- * A outra grafia do MESMO número, tirada da própria regra do CRM em vez de
- * digitada à mão: erro de dígito aqui viraria um teste que passa medindo o
- * número errado.
- */
 const SEM_NONO = phoneLookupVariants(OUTRO).sort((a, b) => a.length - b.length)[0]!;
 
 function evento(phone: string, name = "Ana Souza"): AppContactSyncEvent {

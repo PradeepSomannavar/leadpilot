@@ -9,15 +9,6 @@ import {
   podeVerTextoRetido,
 } from "./texto-retido";
 
-/**
- * A régua do texto retido (#4500), medida sem banco e sem HTTP.
- *
- * O que este arquivo prova, e é o que o desenho de segurança da issue manda:
- * a lista COMEÇA VAZIA, é por organização, e papel desconhecido não ganha
- * acesso. A máscara do payload também é provada aqui, porque ela é o que
- * impede o corpo de viajar na leitura normal da conversa.
- */
-
 const comPerfis = (perfis: unknown) => ({ [CHAVE_DO_TEXTO_RETIDO]: { perfis } });
 
 describe("perfis autorizados — começa vazio", () => {

@@ -150,12 +150,6 @@ describe("importação distingue CNPJ inválido de ausente (#3497)", () => {
     });
   });
 
-  /**
-   * A planilha é a porta por onde o documento errado entra em lote: uma coluna
-   * inteira copiada de um sistema antigo. Ela confere pela MESMA régua do
-   * cadastro (`normalizeCnpj` → `isValidCnpj`), então o alfanumérico da Receita
-   * passa e o DV trocado reprova a linha com o motivo escrito (#3495).
-   */
   it("CNPJ alfanumérico da Receita entra normalizado em maiúsculas", async () => {
     const { resultado, escritas } = await importar([
       ["Empresa Alfa", "12.abc.345/01de-35", "", ""],

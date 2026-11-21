@@ -1,17 +1,3 @@
-/**
- * O runner legado (`runAgent`, em `lib/ai/runtime/agent.ts`) não tem mais porta de entrada HTTP.
- *
- * A rota `POST /api/internal/agents/run` executava um `ai_agent_runs` com o `runAgent`, aceitando
- * como credencial o `INTERNAL_SECRET` — o mesmo segredo que o agendador usa para chamar os crons.
- * Desde a Fase 0 da convergência (spec 2026-07-23) ninguém a chamava: o dispatcher nativo
- * (`lib/ai/dispatcher/index.ts`) não tinha importador, e o cron `agent-dispatcher` é no-op. Mas a
- * rota seguia publicada, e por ela o turno rodava fora do motor de produção (`lib/agent-engine`):
- * sem a lista de bloqueio das ferramentas do turno e sem o `runBeforeSend` antes de enviar.
- *
- * Quem tinha o segredo do agendador tinha, de brinde, um executor de agente sem as cercas do
- * motor. A rota, o dispatcher e o que só eles usavam saíram; o `runAgent` fica (um script de
- * prova o chama direto, sem HTTP). Este arquivo reprova a volta da porta.
- */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 

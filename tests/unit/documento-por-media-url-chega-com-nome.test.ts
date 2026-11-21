@@ -1,19 +1,3 @@
-/**
- * DOCUMENTO PELA API CHEGA COM NOME — `POST /api/v1/messages` com `media_url`
- * (#4524).
- *
- * Este arquivo mede o envio pelo HANDLER, não pela função pura: o defeito da
- * issue não estava na limpeza de nome, estava no ELENCO do `media` do
- * `adapter.send` — `url`, `mime` e `caption`, sem `filename`. Sem `filename`,
- * quem escolhe o nome é o canal, e o WAHA grava o literal `file`. Uma suíte só
- * da função pura ficaria verde com o handler de volta ao defeito.
- *
- * Por isso o que se lê aqui é o CORPO que sai para o WAHA (`/api/sendFile`):
- * `file.filename` é o nome que o destinatário vê no celular.
- *
- * O caminho do INBOX não é tocado por este PR: o envio manual por lá é a #4457,
- * que está com outra pessoa. Os casos abaixo usam só a porta da API.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -75,11 +59,6 @@ const ctx: HandlerCtx = {
   requestId: "req-4524",
 };
 
-/**
- * URL de mídia que passa pela guarda anti-SSRF sem tocar DNS: a exceção é a URL
- * ASSINADA do próprio Storage desta instalação — que é, de fato, o formato que
- * a proposta comercial usa. O último segmento é o candidato a nome.
- */
 function urlAssinada(nome: string): string {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://test-placeholder.invalid";
   return `${base}/storage/v1/object/sign/whatsapp-media/${nome}`;
@@ -96,11 +75,6 @@ function documento(over: Partial<SendMessageInput> = {}): SendMessageInput {
   } as SendMessageInput;
 }
 
-/**
- * Mock do WAHA com a assinatura EXPLÍCITA: `vi.fn(async () => …)` infere
- * `calls: []`, e aí `c[0]` não compila (`TS2493`) — o tipo do dublê mentiria
- * sobre a chamada de rede que ele mesmo registra.
- */
 function respostaWaha(id: string) {
   return vi.fn(async (..._args: unknown[]) => Response.json({ id }));
 }
@@ -216,9 +190,6 @@ describe("documento por media_url chega com o nome escolhido (#4524)", () => {
   });
 
   it("CONTROLE POSITIVO: requisição ANTIGA (sem o campo novo) é aceita e sai", async () => {
-    // O corpo que existe hoje em produção: `conversation_id`, `type`,
-    // `media_url`, `media_mime` — e nada mais. Tem de continuar entrando e
-    // saindo; o que muda é só o rótulo, que deixa de ser `file`.
     const fetchMock = respostaWaha("MEDIA7");
     vi.stubGlobal("fetch", fetchMock);
 
@@ -240,9 +211,6 @@ describe("documento por media_url chega com o nome escolhido (#4524)", () => {
   });
 
   it("nome vazio, só barras ou gigante: envio sai, com reserva legível", async () => {
-    // Pela rota HTTP, `""` e o nome de 600 caracteres param antes, no schema
-    // (`media_filename` é 1–255, desde a #4457). Aqui o handler é chamado
-    // direto: a guarda dele vale para quem chega sem passar pela rota.
     for (const nomeExplicito of ["", "   ", "///", `${"a".repeat(600)}.pdf`]) {
       const fetchMock = respostaWaha("MEDIA8");
       vi.stubGlobal("fetch", fetchMock);

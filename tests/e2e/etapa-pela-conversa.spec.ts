@@ -1,16 +1,3 @@
-/**
- * MOVER O NEGÓCIO DE ETAPA SEM SAIR DA CONVERSA.
- *
- * Pedido de uma loja que vende pelo WhatsApp (26/09/2026): o cliente confirma o
- * pedido na conversa e, para passá-lo a "Pedido confirmado", quem atende tinha de
- * sair do Inbox, abrir o quadro do funil, achar o card e arrastá-lo. O painel da
- * conversa mostrava o negócio ("Funil · Etapa") e não deixava mudá-lo.
- *
- * Esta spec dirige a TELA: abre a conversa, usa o seletor "Etapa do funil" do
- * bloco "Negócios recentes" e prova no banco que o negócio mudou de etapa pelo MESMO
- * caminho do quadro (atividade `stage_changed` gravada). A etapa de perda é
- * oferecida, mas não move direto: ela abre a janela de motivo (issue #2871).
- */
 import { randomInt, randomUUID } from "node:crypto";
 
 import { expect, test } from "./helpers/test";

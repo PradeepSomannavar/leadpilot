@@ -1,26 +1,3 @@
-/**
- * A RÉGUA DE POSSE DO #3746, sem banco.
- *
- * As duas rotas (`PATCH /contacts/[id]/carteira` e
- * `POST /ai/followups/enrollments`) perguntam a MESMA coisa: "este cliente é
- * deste atendente?". A resposta é `decidirPosse`, e é aqui que ela é medida com
- * os três papéis e as duas formas de posse — sem dublê, sem PostgREST, sem
- * organização.
- *
- * A regra que estes casos prendem:
- *
- *   manager+            → pode, sempre (papel de gerência não tem escopo de posse);
- *   agent com a conversa → pode (a conversa do cliente está atribuída a ele);
- *   agent com a carteira → pode (o contato já é dele);
- *   agent sem nenhuma   → NÃO pode (é o caso que, sem escopo, viraria "qualquer
- *                         atendente muda a carteira de qualquer cliente");
- *   viewer              → NÃO pode (não chega à rota, que cobra `agent`, mas a
- *                         régua não mente sobre o papel que só lê).
- *
- * E a diferença entre as duas ações (doc 250): na CARTEIRA, a conversa só dá
- * posse sobre o cliente SEM dono — o da carteira de um colega é do gerente
- * (1-B). No FOLLOW-UP a conversa basta (2-A).
- */
 import { describe, expect, it } from "vitest";
 
 import { decidirPosse } from "./posse";

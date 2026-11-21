@@ -1,17 +1,4 @@
 // @vitest-environment node
-/**
- * A rota dos sons dos avisos (`app/api/v1/settings/sons`).
- *
- * Os modos de falha vigiados:
- *   - trocar o som exige `manager` (ouvir, qualquer membro);
- *   - o arquivo é aceito pelos BYTES, nunca pela extensão;
- *   - corpo declarado grande demais é recusado ANTES de bufferizar;
- *   - o caminho é gerado no servidor, sob a pasta da organização da SESSÃO;
- *   - gravar preserva o resto de `organizations.settings` — e uma LEITURA que
- *     falhou não pode virar `settings` vazio (o update apagaria toda a
- *     configuração da organização);
- *   - caminho gravado de OUTRA organização nunca é assinado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 import { NextRequest } from "next/server";

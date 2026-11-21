@@ -1,20 +1,3 @@
-/**
- * A PORTA dos planos de tarefa (#1752) — rota + tela + entrada no menu.
- *
- * O que este arquivo prova, e o que ele NÃO prova:
- *
- *   1. a tela `/app/tasks/planos` está no REGISTRO e aparece nas projeções que
- *      desenham o menu (hub do CRM e ⌘K) — sem a entrada em
- *      `lib/navigation/catalogo.ts` o registry deriva nada e a tela fica órfã;
- *   2. a rota `settings/task-plans` RESPONDE: GET devolve os planos gravados e
- *      PATCH grava pelo MESMO `planosSchema` do motor, recusando com 422 o que
- *      o motor não aplicaria — e sem escrever nada na recusa.
- *
- * NÃO prova o formulário da tela (o editor é medida em
- * `tests/unit/apply-task-plan-no-editor.test.ts`) nem o merge destrutivo do
- * jsonb: as demais chaves de `settings` sobrevivem ao PATCH, que é o que a
- * recusa do `settings/campanhas` já cobra lá.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -181,9 +164,6 @@ describe("PATCH /api/v1/settings/task-plans", () => {
 });
 
 describe("a recusa do PATCH diz QUAL campo passou do teto", () => {
-  // Relato de cliente (23/10/2026): "algumas descrições dão certo e outras
-  // aparece Dados inválidos". A descrição do plano tem teto de 300, a caixa
-  // deixava digitar além e a tela mostrava só a mensagem genérica.
   const t = (texto: string) => texto;
 
   it("descrição no teto grava; um caractere a mais é recusado e a frase nomeia o campo", async () => {

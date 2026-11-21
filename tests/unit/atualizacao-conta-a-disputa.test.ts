@@ -1,21 +1,3 @@
-/**
- * A rodada de atualização passa a contar o que aconteceu com o banco, e a tela
- * de atualização mostra isso em português de gente quando a atualização
- * termina. O achado veio do PR #997: o baseline reaplicado sobrevive a uma
- * disputa com o sistema no ar — o kit tenta de novo e fecha. Até aqui essa
- * parte da história morria no log do servidor: quem clicou via "terminou" sem
- * saber que o banco estava ocupado, que a primeira passada não fechou, nem em
- * qual passada a coisa terminou.
- *
- * O que este teste trava:
- *  1. o texto que a tela conta para cada combinação de disputa, retentativas e
- *     passada — é o que a pessoa lê no fim;
- *  2. que "não medido" NÃO vira texto nenhum: sem registro, a tela fica calada
- *     em vez de afirmar uma passada que ninguém contou;
- *  3. que as três colunas existem nos três lugares (migration versionada,
- *     apêndice idempotente do baseline e tipos gerados) — separadas, a tela lê
- *     coluna que não existe.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -52,11 +34,6 @@ describe("o que a tela conta da rodada de banco", () => {
   });
 
   it("retentativa SEM disputa é estado que ninguém produz: silêncio, não uma frase para um caso que não existe", () => {
-    // Quem grava tira os dois do MESMO contador de passadas:
-    // `disputa = passadas > 1` e `retentativas = passadas - 1` — retentativa
-    // implica disputa por construção (`_common.sh`). A frase que existia para
-    // esta combinação dava à tela a impressão de cobrir um estado impossível, e
-    // o caso de teste, a de que estava coberto.
     expect(textoDaRodadaDoBanco({ disputa: false, retentativas: 1, passada: 2 })).toBeNull();
   });
 
@@ -132,13 +109,6 @@ describe("as colunas da rodada existem nos três lugares", () => {
 });
 
 describe("o fio entre o kit e a rota fala a MESMA língua", () => {
-  // O defeito que este bloco tranca: o `agent.sh` mandava um objeto aninhado
-  // (`rodada_do_banco: { disputa, retentativas, passada }`) e a rota lê três
-  // campos PLANOS com outros nomes. O `z.object` descarta chave desconhecida em
-  // silêncio, então o parse passava, os três chegavam `undefined` e as colunas
-  // eram gravadas nulas em toda rodada — a tela calada para sempre, que é o
-  // silêncio que o PR veio eliminar. Nenhum gate pegava porque o fio não tinha
-  // teste em lugar nenhum: ele mora entre o shell e o Zod.
   const raiz = process.cwd();
   const nomesDaRota = ["disputa_de_banco", "retentativas_do_banco", "passada_do_banco"];
 
@@ -154,10 +124,6 @@ describe("o fio entre o kit e a rota fala a MESMA língua", () => {
     const agente = readFileSync(join(raiz, "hostgator-setup-kit", "agent.sh"), "utf8");
 
     expect(agente).toContain("${RODADA_DO_BANCO}");
-    // A chave ANINHADA antiga (`"rodada_do_banco":`) saiu do corpo do run_result —
-    // é ela que o `z.object` da rota descartava em silêncio. A linha do corpo é
-    // localizada pelo próprio `run_result` para o teste não depender do nome da
-    // função que lê o arquivo (`ler_rodada_do_banco`).
     const corpoDoRunResult = agente.split("\n").find((l) => l.includes("run_result")) ?? "";
     expect(corpoDoRunResult).not.toContain("rodada_do_banco");
   });

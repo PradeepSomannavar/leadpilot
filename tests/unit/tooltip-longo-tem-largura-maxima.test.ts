@@ -1,34 +1,3 @@
-/**
- * TOOLTIP COM FRASE LONGA PRECISA DE LARGURA MÁXIMA.
- *
- * O `TooltipContent` do projeto (`components/ui/tooltip.tsx`) precisa de teto de
- * largura, e o Radix desenha o balão com `minWidth: max-content`. Sem teto a
- * frase vira UMA linha: 267 caracteres deram ~1467px de texto, e o fim ("…a
- * exclusão fica travada enquanto esse histórico existir") sai da tela em 1280,
- * 1366 e 1440 px. Achado na triagem do #1215.
- *
- * São DUAS réguas, e a segunda existe porque a primeira não alcança tudo:
- *
- * 1. O texto LITERAL dentro do bloco, que dá para contar sem browser. Acima de
- *    80 caracteres, a tag de abertura tem de trazer `max-w-`.
- * 2. A CLASSE BASE, em `components/ui/tooltip.tsx`. Todo tooltip herda dela,
- *    então é ela que cobre o texto que NÃO está no código.
- *
- * ## Por que a régua 2 é necessária (e não zelo)
- *
- * Tooltip cujo conteúdo é uma EXPRESSÃO (`{message.error_message}`) pode ser tão
- * longo quanto o dado que chegar — e a régua 1 o conta como zero, porque não há
- * o que contar. É o caso de `components/inbox/MessageBubble.tsx`, que mostra o
- * erro do PROVEDOR de envio: `messages.error_message` é `text` sem teto no
- * `supabase/baseline.sql`, e o que o upstream mandar é o que aparece. Nenhuma
- * varredura de código mede isso; o que fecha a classe é o teto morar na base,
- * onde vale para os dois casos. Medir o texto dinâmico pela tela exigiria
- * browser — e o teto na base torna a medida desnecessária.
- *
- * `break-words` é afirmado junto porque é o par obrigatório do `max-w-` aqui:
- * a classe base traz `overflow-hidden`, então um erro de provedor sem espaço
- * (URL, hash) seria CORTADO em vez de quebrar a linha.
- */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -59,20 +28,12 @@ function blocos(fonte: string): Array<{ abertura: string; corpo: string }> {
   return achados;
 }
 
-/**
- * O texto que o tooltip mostra SEM depender de dado: some com `{…}` (expressão)
- * e devolve o que sobra. `t("frase")` conta, porque a frase está no código.
- */
 function textoLiteral(corpo: string): string {
   const deT = [...corpo.matchAll(/\bt\(\s*["'`]([^"'`]+)["'`]/g)].map((x) => x[1]!).join(" ");
   const fora = corpo.replace(/\{[\s\S]*?\}/g, " ").replace(/\s+/g, " ").trim();
   return `${deT} ${fora}`.trim();
 }
 
-/**
- * A classe base do `TooltipContent` — o que TODO tooltip do produto recebe,
- * com ou sem texto no código. Lê o `className={cn(…)}` de `tooltip.tsx`.
- */
 function classeBase(): string {
   const fonte = readFileSync(join(RAIZ, TOOLTIP_UI), "utf-8").replace(/\/\/[^\n]*/g, " ");
   const bloco = fonte.match(/className=\{cn\(([\s\S]*?)\)\}/);

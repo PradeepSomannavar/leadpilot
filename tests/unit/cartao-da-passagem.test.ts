@@ -15,29 +15,6 @@ import {
 } from "@/lib/escalacao/passagem";
 import { ROTULO_DE_ANONIMIZADO } from "@/lib/escalacao/texto-do-aviso";
 
-/**
- * OS SETE ESTADOS DO CARTÃO, DECIDIDOS FORA DO JSX.
- *
- * ═══ Por que a decisão não mora no componente ═══
- *
- * Duas razões, e nenhuma é gosto:
- *
- *   1. **`tests/unit/passagem-motivo-em-portugues.test.ts` proíbe o código cru
- *      em `app/`, `components/` e `hooks/`.** Um `motivo_codigo ===
- *      "suspected_optout"` dentro do JSX reprova aquele gate — e ele está certo:
- *      vocabulário de CONSTRAINT dentro de uma tela é o caminho mais curto para
- *      ele virar texto no rosto de quem opera.
- *   2. **Estado de tela testado por render é caro e frágil.** Sete estados × a
- *      variante de quem olha dá uma matriz que um teste de DOM mede devagar e
- *      com falso vermelho de layout. Aqui a matriz é um `expect` por linha.
- *
- * ═══ O que este arquivo NÃO prova ═══
- *
- * Que a tela RENDERIZA o que a função decidiu. Isso é do componente e da prova
- * em tela (DoD 12, onda 12). O que se prova aqui é a decisão — e é ela que
- * carrega a regra de negócio.
- */
-
 const AGORA = "2026-09-18T12:00:00.000Z";
 
 function passagem(over: Partial<PassagemDaConversa> = {}): PassagemDaConversa {
@@ -97,10 +74,6 @@ describe("cartão da passagem — o estado do episódio", () => {
   });
 
   it("reconhecida SEM dono é devolução ao automático — o episódio fechou e ninguém assumiu", () => {
-    // É o par que a 0291 documentou e o CHECK `passagens_reconhecimento_coerente`
-    // permite só neste sentido: `reconhecido_em` preenchido com
-    // `reconhecido_por` nulo. Ler isso como "reconhecida" diria a quem abre a
-    // conversa que alguém está cuidando — e não está.
     const c = montarCartoesDaPassagem(
       [passagem({ reconhecido_em: AGORA, reconhecido_por: null })],
       NINGUEM_ATENDE,
@@ -119,9 +92,6 @@ describe("cartão da passagem — o que ele mostra", () => {
   });
 
   it("o resumo que é o PISO some — cabeçalho órfão é ruído", () => {
-    // `body` é `not null`, então uma passagem sem contexto carrega o piso. Um
-    // cabeçalho "Resumo da IA" seguido da frase "sem resumo acumulado" ocupa
-    // três linhas para dizer nada.
     const c = montarCartoesDaPassagem([passagem({ body: PISO_DO_BRIEFING })], NINGUEM_ATENDE)[0]!;
     expect(c.resumo).toBeNull();
     expect(c.semContexto).toBe(true);
@@ -159,9 +129,6 @@ describe("cartão da passagem — o que ele mostra", () => {
   });
 
   it("tentativa fora do schema é DESCARTADA, e o resto do cartão sobrevive", () => {
-    // `tentativas` é jsonb escrito a partir do que o modelo (ou um agente MCP
-    // externo) mandou. Um item torto não pode derrubar o cartão inteiro: o
-    // motivo e a fala do cliente continuam sendo o que a pessoa precisa ler.
     const c = montarCartoesDaPassagem(
       [passagem({ tentativas: [{ o_que: "válida" }, { nada: "disso" }] as never })],
       NINGUEM_ATENDE,
@@ -226,9 +193,6 @@ describe("cartão da passagem — opt-out provável", () => {
   const optOut = passagem({ motivo_codigo: "suspected_optout", origem: "opt_out_provavel" });
 
   it("o título muda, e NÃO convida a responder", () => {
-    // Um cartão que convida a "assumir e responder" empurra alguém a escrever
-    // para quem pediu para parar de receber mensagens. O gesto certo é conferir
-    // o bloqueio na ficha do contato.
     const c = montarCartoesDaPassagem([optOut], NINGUEM_ATENDE)[0]!;
     expect(c.optOut).toBe(true);
     expect(c.acao.tipo).toBe("abrir_contato");
@@ -257,9 +221,6 @@ describe("cartão da passagem — quem já está atendendo", () => {
   });
 
   it("a conversa é de OUTRA pessoa: o cartão diz quem atende, em vez de ficar mudo", () => {
-    // B4: sem isto o cartão mais caro da entrega não fala nada para metade dos
-    // leitores — e "Assumir e responder" ali seria oferecer um gesto que a rota
-    // recusa, porque a conversa já tem dono.
     const c = montarCartoesDaPassagem([passagem()], {
       usuarioId: "u-eu",
       donoId: "u-joana",
@@ -342,10 +303,6 @@ describe("cartão da passagem — contato anonimizado", () => {
   });
 
   it("mesmo com sobra de texto de uma cascata parcial, o cartão não a exibe", () => {
-    // A cascata zera as quatro colunas; se um clone antigo tiver sobra em
-    // `notes`, o cartão não pode ressuscitá-la na tela de quem atende. O
-    // reconhecimento é pelo RÓTULO em `body`, que é a coluna `not null` e a
-    // única que a cascata garante ter reescrito.
     const c = montarCartoesDaPassagem(
       [{ ...anonima, notes: "sobra de um clone antigo", title: "sobra" }],
       NINGUEM_ATENDE,

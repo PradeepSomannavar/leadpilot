@@ -17,10 +17,6 @@ import { resolveGraphPartnerCreds } from "@/lib/channels/graph-parceiro/credenti
 import { sendTemplateForSession } from "@/lib/channels/meta/send-template-for-session";
 import type { OutboundEnvelope } from "@/lib/channels/types";
 
-/**
- * Adapter do canal Datafy (recorte do #1130, @vgamkt): o adapter oficial com
- * outro host e outro token — e que NÃO envia com o canal desligado.
- */
 const CREDS = {
   channelSessionId: "sess-1",
   phoneNumberId: "106540352242922",

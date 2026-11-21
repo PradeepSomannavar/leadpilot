@@ -3,20 +3,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O GATE DO CURINGA LITERAL (#2744, opção A).
- *
- * O que está em disputa: um contato SEM nome de gente + um texto com
- * `{{nome}}`/`{{primeiro_nome}}` literal. Em modo RESPOSTA, o literal iria
- * CRU para o cliente — o defeito é irreversível assim que sai. A trava barra o
- * ENVIO, mostra o motivo junto do botão (persistente, não o toast que some) e
- * deixa o CAMPO editável, porque a instrução é "edite antes de enviar".
- *
- * As três fronteiras, cada uma com o `not.toHaveBeenCalled()` do caminho
- * oposto: (a) resposta barrada; (b) o MESMO texto em nota passa; (c) contato
- * com nome não sofre bloqueio; (d) chave desconhecida (`{{codigo}}`) também não.
- */
-
 const sendMock = vi.fn();
 const createNoteMock = vi.fn();
 

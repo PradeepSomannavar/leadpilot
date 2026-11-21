@@ -1,15 +1,3 @@
-/**
- * O cache curto da cadeia de autorização (#3696) — o contrato dele, longe do
- * banco.
- *
- * O que este arquivo trava, em ordem de importância:
- *  1. `invalidarUsuario`/`invalidarOrg` derrubam o que É daquela pessoa/empresa
- *     e não tocam no resto (uma invalidação cega viraria "cache que não serve
- *     para nada"; uma que não acerta nada é o desastre da issue);
- *  2. o TTL é teto, não sugestão;
- *  3. erro de carga NÃO é cacheado — é incidente, não estado;
- *  4. cache quebrado devolve o caminho de hoje, nunca "autorizado".
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -304,9 +292,6 @@ describe("sessaoDosCookies — identidade para o cache, nunca autorização", ()
 
 describe("a invalidação alcança o leitor de verdade", () => {
   it("invalidar pela ROTA derruba o que a PÁGINA guardou (duas instâncias do módulo)", async () => {
-    // O Next carrega este módulo uma vez no runtime de rotas e outra no de
-    // páginas, no mesmo processo. `resetModules` reproduz isso: dois imports,
-    // duas instâncias. Quem grava o vínculo é a rota; quem lê é a página.
     vi.resetModules();
     const pagina = await import("./cache-curto");
     vi.resetModules();

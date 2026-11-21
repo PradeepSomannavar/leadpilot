@@ -1,12 +1,3 @@
-/**
- * O TETO DIÁRIO DE MÍDIA POR NÚMERO (#4581, doc 358 › 2A) CONTA O QUE SAIU.
- *
- * `lib/prospecting/midia-na-primeira-abordagem.test.ts` prova a decisão do envio
- * com a contagem dublada. Aqui se prova, contra Postgres de verdade, a contagem:
- * a 1ª bolha de uma abordagem (`messages.id = prospecting_candidates.message_id`)
- * conta quando levou arquivo, saiu por ESTE número e saiu desde o início do dia;
- * texto, recusa da plataforma, outro número e ontem não contam.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

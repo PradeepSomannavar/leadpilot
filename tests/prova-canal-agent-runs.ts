@@ -1,19 +1,3 @@
-/**
- * PROVA: o canal de realtime de `useAgentRuns` está morto — assina como anônimo
- * e nunca recebe evento.
- *
- * A lista de canais suspeitos do regente é inferência de código (grep). Isto a
- * torna FATO por observação, do mesmo jeito que provamos o canal do board:
- *   1. abre a tela com sessão real (gerente logado);
- *   2. lê o token que o socket usa — é `anon` ou é o usuário?
- *   3. provoca uma mudança REAL na tabela vigiada, com o filtro do canal;
- *   4. mede se algum quadro chega e se a tela muda SEM recarregar;
- *   5. devolve o dado ao estado anterior.
- *
- * Não conserta nada. Só prova.
- *
- * Run: E2E_PORT=3020 npx tsx tests/prova-canal-agent-runs.ts
- */
 
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -27,13 +11,6 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-/**
- * ATENÇÃO DE MÉTODO: o parâmetro `apikey` da URL do socket é SEMPRE a chave
- * pública — isso é do desenho do Supabase e NÃO prova anonimato. Quem carrega a
- * identidade do usuário é o `access_token` dentro do quadro de assinatura
- * (ou um setAuth antes dele). Portanto a pergunta certa é: o join do canal leva
- * access_token de usuário, ou vai sem identidade?
- */
 /** Lê o papel do JWT sem validar assinatura — só para dizer QUEM o socket diz ser. */
 function papelDoToken(jwt: string | undefined): string {
   if (!jwt) return "(sem token)";

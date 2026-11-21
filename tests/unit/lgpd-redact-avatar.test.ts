@@ -1,20 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Foto de perfil na cascata de anonimização (migration 0099).
- *
- * O que se prova aqui é o que é do APP: quais operações acontecem, em que ORDEM,
- * e que o objeto de fato sai do bucket ao fim do fluxo. O que é do BANCO (a RPC
- * real, a constraint que sustenta a idempotência, o escopo que o cron enxerga)
- * está em `tests/invariants/lgpd-avatar-anonimizacao.test.ts`, contra um Postgres
- * de verdade — de propósito, porque este repo já perdeu uma cascata de redação
- * inteira por um teste que mockava o RPC e conferia a própria mentira.
- *
- * O client é falsificado, mas o código sob teste não: `cascadeRedactContact` e
- * `drainStorageRedactionQueue` rodam de verdade. O fake registra a sequência de
- * operações justamente porque a ORDEM é a propriedade em disputa.
- */
-
 /** Sequência de operações, na ordem em que o código as aguarda. */
 const ops: string[] = [];
 const inserts: {
@@ -32,10 +17,6 @@ let erroDoInsert: { code?: string; message: string } | null = null;
 
 const rpcMock = vi.fn();
 
-/**
- * Imita o query builder do PostgREST: encadeável e awaitable. O resolver só roda
- * no `await`, então `ops` reflete a ordem real de execução, não a de escrita.
- */
 function chain(resolver: () => Promise<unknown>): Record<string, unknown> {
   const alvo = {};
   const proxy: Record<string, unknown> = new Proxy(alvo, {
@@ -153,9 +134,6 @@ describe("cascadeRedactContact — foto de perfil", () => {
   });
 
   it("enfileira ANTES de chamar a RPC — depois dela o caminho poderia já não existir", async () => {
-    // A ordem é a propriedade em disputa: desde a 9243 a RPC também limpa
-    // `avatar_storage_path`, e a fila cheia antes dela é a falha fechada que
-    // `cascadeRedactContact` documenta. Este teste é o que impede a inversão.
     await cascadeRedactContact({ organizationId: ORG, contactId: CONTATO, requestId: PEDIDO });
 
     const posInsert = ops.indexOf("insert:storage_redaction_queue");
@@ -203,15 +181,6 @@ describe("cascadeRedactContact — foto de perfil", () => {
   });
 
   it("enfileiramento que falha NÃO pode zerar o ponteiro — seria perder o rastro do arquivo", async () => {
-    // O caminho do avatar é ESTÁVEL por contato (`{org}/avatars/{id}.jpg`) e
-    // reaproveitado a cada refresh, ao contrário da mídia de mensagem. Por isso
-    // ele COLIDE com `unique (bucket, object_path)` quando já houve um pedido
-    // anterior para o mesmo contato — a linha antiga nunca é purgada da fila.
-    //
-    // Se o insert falhar e o código zerar `avatar_storage_path` assim mesmo, o
-    // contato fica anonimizado, a auditoria registra a redação, e o JPEG do
-    // rosto permanece no bucket sem NENHUM ponteiro capaz de encontrá-lo. É a
-    // definição de arquivo órfão que este PR existe para evitar.
     erroDoInsert = { code: "23505", message: "duplicate key value violates unique constraint" };
 
     await expect(

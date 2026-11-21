@@ -1,25 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-/**
- * Quais módulos de dados mostram ficha NA tela de uma entidade do núcleo.
- *
- * Duas propriedades, e as duas vêm da doutrina:
- *
- * 1. **Módulo removido não aparece.** Remover é lógico e preserva dados (não-negociável 7): as
- *    tabelas ficam, as telas saem. Um painel que continuasse aparecendo mostraria dado de um módulo
- *    que o administrador desinstalou.
- * 2. **Só o objeto que DECLAROU a referência àquela entidade.** Um objeto sem `refs` de contato não
- *    tem recorte por contato — mostrá-lo na ficha exibiria a lista inteira da organização ali.
- */
-
 const mocks = vi.hoisted(() => ({ rows: vi.fn(), contagem: vi.fn(), orgsPedidas: [] as unknown[] }));
 
-/**
- * O dublê distingue a TABELA consultada, e isso não é detalhe: a função faz duas leituras com
- * semânticas diferentes — as instalações (da instalação inteira) e a tabela do módulo (recortada
- * pela organização). Um dublê que respondesse o mesmo para as duas deixaria o recorte por
- * organização invisível ao teste, que é exatamente o defeito que estes casos existem para pegar.
- */
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (tabela: string) => {
@@ -103,20 +85,6 @@ describe("paineisDaEntidade", () => {
     expect(await paineisDaEntidade("contato", ORG)).toEqual([]);
   });
 
-  /**
-   * O RECORTE POR ORGANIZAÇÃO: painel existe para esta empresa só se ela tem ao menos uma linha
-   * na tabela do módulo.
-   *
-   * O corte do MÓDULO continua por instalação (ADR-0002 D3) — a existência de um módulo instalado
-   * é informação da instalação, e `GET /api/v1/extensions` já a lista para qualquer `viewer`. O
-   * que estes casos medem é se vale DESENHAR o painel: sem linha da empresa, ele não tem o que
-   * mostrar, e montá-lo descia o caminho junto (o destino é `"use client"`, então `{ modulo,
-   * objeto }` ia no payload, e o componente ainda buscava a rota).
-   *
-   * ⚠️ A primeira versão deste bloco justificava o recorte como proteção contra uma empresa saber
-   * os módulos das OUTRAS. É falso, e um cético derrubou medindo a listagem de extensões. Fica
-   * registrado porque razão errada num comentário envelhece pior que razão nenhuma.
-   */
   it("⭐ empresa SEM nenhuma ficha não recebe painel — nem o nome do módulo", async () => {
     mocks.rows.mockReturnValue({ data: [instalacao()], error: null });
     const { paineisDaEntidade } = await import("./paineis");
@@ -136,9 +104,6 @@ describe("paineisDaEntidade", () => {
   });
 
   it("a contagem é pedida com a organização DADA, e nunca sem filtro", async () => {
-    // Sem este caso, uma consulta que esquecesse o `.eq("organization_id", …)` contaria as linhas
-    // de TODAS as empresas e devolveria painel para quem não tem nada — o vazamento de volta,
-    // com os dois casos acima verdes.
     mocks.rows.mockReturnValue({ data: [instalacao()], error: null });
     const { paineisDaEntidade } = await import("./paineis");
     await paineisDaEntidade("contato", OUTRA);

@@ -1,16 +1,3 @@
-/**
- * O DOCUMENTO INVÁLIDO AVISA NO CAMPO, NÃO NO RODAPÉ (#3496).
- *
- * O servidor nunca aceitou CPF com dígito verificador errado —
- * `contactCreateSchemaDoPais` recusa, e isso está medido em
- * `lib/schemas/contacts.test.ts`. O defeito era de TELA: o diálogo registrava o
- * campo sem `validate`, então a digitação errada passava sem sinal, e a única
- * frase aparecia no rodapé do diálogo depois do clique — longe do campo que
- * causou o problema e indistinguível de "não validou nada".
- *
- * Estes casos falham no código anterior: sem `validate` no `register`, nenhuma
- * mensagem existe antes do submit.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render as renderRTL, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

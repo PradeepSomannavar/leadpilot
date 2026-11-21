@@ -1,54 +1,9 @@
-/**
- * CLIENTE DE SERVIÇO — a maquinaria de varredura, num lugar só.
- *
- * Dois testes fazem perguntas diferentes sobre o MESMO fato: "de onde veio este
- * cliente?" (`escrita-em-organizations-usa-cliente-admin`, que cobra o cliente
- * admin em `organizations`) e "esta cadeia filtra o tenant?"
- * (`admin-client-exige-filtro-de-tenant`, que cobra o filtro no caminho que a
- * RLS NÃO vê). Os dois precisam da mesma coisa: resolver o identificador-raiz de
- * uma cadeia `x.from(...).eq(...)` e saber quais nomes, NAQUELE arquivo, vieram
- * de `createAdminClient()`.
- *
- * Resolver o identificador é o ponto, e não um detalhe de estilo: procurar a
- * string "createAdminClient" no arquivo inteiro daria verde para um handler que
- * tem o cliente admin numa função e o de sessão na outra — a forma exata do
- * defeito que os dois medem.
- *
- * ═══ A TERCEIRA PERGUNTA: E QUANDO O CLIENTE CHEGA POR PARÂMETRO? ═══
- *
- * `nomesDoClienteAdmin` só enxerga o cliente CRIADO no arquivo. Um módulo que o
- * recebe (`p.admin`, com `admin: ReturnType<typeof createAdminClient>`) some
- * dessa conta — e a cerca de `organizations` acusava escrita irregular num
- * arquivo correto (PR #1017). `caminhosDoClienteAdmin` responde essa pergunta, e
- * responde pelo **TIPO**: o que autoriza é a anotação resolvida, nunca a
- * propriedade se chamar `admin`. Batizar de `admin` um cliente de sessão não
- * compra nada — é a diferença entre prova e senha.
- *
- * ═══ A QUARTA: E QUANDO O TIPO MORA NO ARQUIVO DO LADO? ═══
- *
- * Anotação que só o próprio arquivo explicava deixava de fora o que o `tsc`
- * aceita normalmente (issue #1157, os três itens): o alias IMPORTADO
- * (`import type { Admin } from "@/lib/waha/ingest"`, que já é exportado lá), o
- * membro que chega por `extends`, e o cliente passado de uma função para outra
- * sem anotação nenhuma no receptor. Os dois primeiros passaram a ser seguidos
- * até o módulo que declara o tipo (o salto de `escopoDoModulo`); o terceiro é
- * provado pela CHAMADA (`nomesProvadosPelaChamada`). Onde a cerca não consegue
- * provar, ela ACUSA — e o que continua fora está escrito no docstring de cada
- * uma das duas.
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 
 import { RAIZ_DO_REPO } from "./varrer-codigo";
 
-/**
- * O identificador-raiz de uma cadeia `x.from(...).eq(...)`; `null` quando a raiz
- * não é um nome (ex.: índice de array, chamada de outra coisa).
- *
- * `createAdminClient().from(...)` devolve `"createAdminClient"`: a fábrica
- * inline, sem variável pelo caminho.
- */
 export function raizDaCadeia(no: ts.Expression): string | null {
   let atual: ts.Node = no;
   while (true) {
@@ -69,21 +24,6 @@ export function raizDaCadeia(no: ts.Expression): string | null {
   }
 }
 
-/**
- * O CAMINHO escrito de uma cadeia — `"p.admin"` em `p.admin.from(...)`,
- * `"admin"` em `admin.from(...)`.
- *
- * Difere de `raizDaCadeia` em duas coisas, e as duas são o ponto: ela devolve só
- * a RAIZ (`"p"`, perdendo qual propriedade foi usada) e ATRAVESSA chamadas.
- * Aqui, chamada no meio do caminho devolve `null` — `f().admin` não é um caminho
- * nomeável, e um caminho que não é nomeável não pode ser conferido contra a
- * anotação de tipo de um parâmetro. `this.x`, índice de array e desestruturação
- * no meio caem no mesmo `null`.
- *
- * As duas convivem: a raiz basta para o cliente criado no arquivo (o nome é o
- * cliente); o caminho é o que permite perguntar "esta PROPRIEDADE é o cliente
- * admin?".
- */
 export function caminhoDaCadeia(no: ts.Expression): string | null {
   const partes: string[] = [];
   let atual: ts.Node = no;
@@ -105,10 +45,6 @@ export function caminhoDaCadeia(no: ts.Expression): string | null {
   }
 }
 
-/**
- * Os nomes que, NAQUELE arquivo, foram declarados a partir de
- * `createAdminClient()` — `const admin = await createAdminClient()`.
- */
 export function nomesDoClienteAdmin(fonte: ts.SourceFile): Set<string> {
   const nomes = new Set<string>();
   const visitar = (no: ts.Node): void => {
@@ -133,15 +69,6 @@ export function nomesDoClienteAdmin(fonte: ts.SourceFile): Set<string> {
 const MODULO_DA_FABRICA = "supabase/admin";
 const NOME_EXPORTADO_DA_FABRICA = "createAdminClient";
 
-/**
- * O nome LOCAL ligado à fábrica do cliente admin naquele arquivo — normalmente
- * `createAdminClient`, mas `import { createAdminClient as servico }` também
- * conta. `null` quando o arquivo não importa a fábrica de `lib/supabase/admin`.
- *
- * É daqui que sai a ancoragem da prova de tipo: sem o vínculo com ESTE módulo,
- * `ReturnType<typeof createAdminClient>` seria só um texto que qualquer arquivo
- * poderia escrever declarando uma função homônima.
- */
 function nomeLocalDaFabrica(fonte: ts.SourceFile): string | null {
   let local: string | null = null;
   for (const decl of fonte.statements) {
@@ -171,15 +98,6 @@ interface FuncaoLocal {
   readonly exportada: boolean;
 }
 
-/**
- * O que o arquivo declara de tipo E o que ele importa, para resolver
- * `admin: Admin` sem compilador.
- *
- * `arquivo` e `importados` são o que permite ATRAVESSAR a fronteira (issue
- * #1157): sem eles o tipo que mora no módulo do lado era só um nome, e a única
- * saída seria aceitar pelo nome — que é a senha que este resolvedor existe para
- * não ter.
- */
 interface EscopoDeTipos {
   /** Caminho absoluto do arquivo, quando há um: é dele que sai um `./` import. */
   readonly arquivo: string | null;
@@ -214,14 +132,6 @@ function ehExportado(no: ts.Node): boolean {
   return modificadores?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) === true;
 }
 
-/**
- * A função atravessa a fronteira do arquivo ou escapa como valor? (F2 da issue #1246)
- *
- * Uma função deixa de ter todas as suas chamadas visíveis quando:
- * - Tem modificador `export` ou `export default`;
- * - É citada numa cláusula `export { f }` ou `export default f`;
- * - Escapa como valor (`lista.map(f)`, `passar(f)`, etc.).
- */
 export function ehFuncaoExportadaOuEscapada(
   nome: string,
   no: ts.Node,
@@ -326,15 +236,6 @@ const EXTENSOES_DE_MODULO = [".ts", ".tsx", "/index.ts", "/index.tsx"] as const;
 
 const escoposLidos = new Map<string, EscopoDeTipos | null>();
 
-/**
- * O escopo do módulo apontado por um `import` — `@/x` a partir da raiz do repo
- * (o alias do `tsconfig`), `./x` a partir de quem importa.
- *
- * `null` quando o módulo não é um arquivo do repo: pacote de `node_modules`,
- * arquivo que não existe, caminho relativo de uma fonte sintética (os CONTROLES
- * vivem em memória, sem lugar no disco). Nenhum dos três é motivo para liberar:
- * sem escopo o nome importado não resolve em nada, e a cerca ACUSA.
- */
 function escopoDoModulo(modulo: string, deOnde: string | null): EscopoDeTipos | null {
   const semAlias = modulo.startsWith("@/") ? path.join(RAIZ_DO_REPO, modulo.slice(2)) : null;
   const base =
@@ -360,17 +261,6 @@ function escopoDoModulo(modulo: string, deOnde: string | null): EscopoDeTipos | 
   return escopo;
 }
 
-/**
- * True quando a anotação É o tipo do cliente admin:
- * `ReturnType<typeof <fábrica>>`, direto, por um `type` do próprio arquivo que
- * resolva nisso (`type Admin = ReturnType<typeof createAdminClient>`, o padrão
- * de `lib/channels/pos-entrada.ts`) ou por um `type` IMPORTADO que resolva nisso
- * no módulo que o declara (`lib/waha/ingest.ts`, o item 1 da issue #1157).
- *
- * `vistos` impede laço: alias mutuamente recursivo, que o `tsc` recusaria mas
- * esta varredura leria sem parar, e módulo que importa de volta de quem o
- * importou.
- */
 function ehTipoDoClienteAdmin(
   tipo: ts.TypeNode,
   escopo: EscopoDeTipos,
@@ -415,18 +305,6 @@ function ehNomeDoClienteAdmin(
   return ehTipoDoClienteAdmin(aliasDeLa, deLa, proximos);
 }
 
-/**
- * As PROPRIEDADES tipadas como cliente admin de um tipo de objeto — o membro
- * `admin` de `interface PedidoDePadrao { admin: ReturnType<typeof createAdminClient> }`.
- *
- * Aceita o tipo literal inline, a `interface` (deste arquivo ou de outro módulo,
- * pelo salto de `escopoDoModulo`) e o `type` que resolve num dos dois. `extends`
- * É seguido (item 2 da issue #1157): a base entra como se os membros dela
- * estivessem escritos aqui — e o que a herança traz é provado pelo TIPO dela,
- * então `interface Pedido extends DaSessao` não libera nada. Base que não
- * resolve (classe, genérico, união, `extends` de chamada) devolve conjunto
- * vazio, e o silêncio erra para o lado da cerca (acusar).
- */
 function propriedadesDoClienteAdmin(
   tipo: ts.TypeNode,
   escopo: EscopoDeTipos,
@@ -500,43 +378,6 @@ function membrosHerdadosDaInterface(
   return nomes;
 }
 
-/**
- * Os CAMINHOS que, NAQUELE arquivo, chegam ao cliente admin por PARÂMETRO —
- * `"p.admin"` para `definirPadraoDeIaDaOrganizacao(p: PedidoDePadrao)`,
- * `"admin"` para `f(admin: ReturnType<typeof createAdminClient>)` e para
- * `f({ admin }: { admin: ReturnType<typeof createAdminClient> })`.
- *
- * ═══ A PROVA É DE TIPO, NUNCA DE NOME ═══
- *
- * Só entra aqui o parâmetro cuja ANOTAÇÃO resolve em
- * `ReturnType<typeof <fábrica importada de lib/supabase/admin>>` — ou cuja
- * CHAMADA entrega um cliente admin provado (a forma 3 abaixo). Aceitar qualquer
- * `x.admin` seria dar à cerca uma senha em vez de uma prova: bastaria batizar de
- * `admin` um parâmetro tipado com o cliente de SESSÃO (ou não tipar nada) para
- * escrever em `organizations` por baixo dela — e o modo de falha que a cerca
- * existe para pegar devolve SUCESSO com zero linhas, então ninguém descobriria
- * pelo sintoma.
- *
- * ═══ AS TRÊS FORMAS QUE PROVAM O PARÂMETRO (issue #1157) ═══
- *
- * 1. **a anotação escrita aqui** — o que sempre houve;
- * 2. **a anotação resolvida em OUTRO arquivo** — `import type { Admin } from
- *    "@/lib/waha/ingest"` (o alias que já é exportado lá) ou o membro herdado
- *    por `extends`: o resolvedor segue o `import` até o módulo que declara o
- *    tipo (itens 1 e 2 da issue);
- * 3. **a CHAMADA**, para o parâmetro SEM anotação nenhuma — o cliente criado
- *    numa função e passado a outra (`f(admin)`), provado por
- *    `nomesProvadosPelaChamada` (item 3).
- *
- * ═══ POR QUE SÓ PARÂMETRO ═══
- *
- * Variável anotada (`const admin: Admin = ...`) fica de fora de propósito. O
- * cliente criado no arquivo já é medido por `nomesDoClienteAdmin`, que lê a
- * ORIGEM (`createAdminClient()`); aceitar a anotação de uma variável trocaria
- * essa origem por uma promessa que um cast desfaz em silêncio. Parâmetro não tem
- * essa saída: quem o preenche está em outro arquivo, e lá a anotação é o
- * contrato que o `tsc` cobra.
- */
 export function caminhosDoClienteAdmin(fonte: ts.SourceFile): Set<string> {
   const escopo = escopoDeTipos(fonte);
   const caminhos = new Set<string>();
@@ -575,34 +416,6 @@ export function caminhosDoClienteAdmin(fonte: ts.SourceFile): Set<string> {
   return caminhos;
 }
 
-/**
- * Os nomes de parâmetro que só a CHAMADA prova — o item 3 da issue #1157: o
- * cliente criado numa função e passado a outra, cujo parâmetro não tem anotação
- * nenhuma (`f(admin)`), e por isso não era resolvido por tipo.
- *
- * ═══ A REGRA É `every`, E É CONSERVADORA DE PROPÓSITO ═══
- *
- * O CAMINHO é por ARQUIVO — é assim que a cerca pergunta (`caminho ∈ caminhos`)
- * —, então um nome só entra quando TODAS as funções deste arquivo que declaram
- * um parâmetro com esse nome o provam: por anotação ou por chamada. Uma única
- * que não prove derruba o nome inteiro e deixa o caminho fora. É de propósito:
- * acusar a mais é o erro barato (o autor anota o parâmetro e o verde volta, que
- * é o que a doutrina quer de qualquer jeito); liberar a menos é o defeito que a
- * cerca existe para pegar.
- *
- * A mesma assimetria vale dentro da função: se ela é chamada uma vez com o
- * cliente admin e outra com o de sessão, o parâmetro NÃO está provado
- * (`every`, e não `some`) — uma chamada correta não pode ser a senha das outras.
- *
- * ═══ O QUE FICA DE FORA, E PORTANTO CONTINUA ACUSADO ═══
- *
- * - função EXPORTADA: as chamadas deste arquivo não são todas as que existem, e
- *   quem chama de fora não está sob esta varredura;
- * - passagem de objeto (`f({ admin })`) e recepção por desestruturação: prova-se
- *   o parâmetro, posição por posição;
- * - parâmetro com anotação que não resolve em cliente admin: a anotação é
- *   autoridade, e uma chamada com cliente admin não a desmente.
- */
 function nomesProvadosPelaChamada(
   fonte: ts.SourceFile,
   escopo: EscopoDeTipos,
@@ -660,11 +473,6 @@ function chamadasAFuncao(fonte: ts.SourceFile, fn: FuncaoLocal): ts.CallExpressi
   return chamadas;
 }
 
-/**
- * True quando o parâmetro `nome` da função que CONTÉM `no` recebe o cliente
- * admin — pela anotação dele ou por TODAS as chamadas visíveis a essa função
- * neste arquivo.
- */
 function parametroRecebeAdmin(
   no: ts.Node,
   nome: string,
@@ -762,18 +570,6 @@ function todasAsFuncoesProvam(
   return declarantes > 0;
 }
 
-/**
- * True quando a raiz da cadeia é cliente de SERVIÇO: nome declarado de
- * `createAdminClient()` naquele arquivo, ou a própria fábrica inline.
- *
- * O que fica de fora DESTA função, de propósito: cliente admin recebido por
- * PARÂMETRO (o caminho de `lib/mcp/server.ts`, que entrega o cliente de serviço
- * ao handler). Quem responde por ele é `caminhosDoClienteAdmin`, pela anotação
- * de tipo — e quem consome as duas respostas hoje é só a cerca de
- * `organizations`. Somar as duas aqui mudaria o conjunto de cadeias que
- * `admin-client-exige-filtro-de-tenant` mede, e esse é outro veredito: lá o
- * recorte do parâmetro está declarado no docstring do próprio teste.
- */
 export function ehClienteDeServico(raiz: ts.Expression, admins: ReadonlySet<string>): boolean {
   const nome = raizDaCadeia(raiz);
   if (nome === null) return false;
@@ -786,13 +582,6 @@ export interface PassoDaCadeia {
   readonly chamada: ts.CallExpression;
 }
 
-/**
- * Os passos `.metodo(...)` que CONTINUAM a cadeia a partir de `chamada`, de
- * dentro para fora: em `x.from("t").select("a").eq("b", c)`, a partir do
- * `from` devolve `select` e depois `eq`.
- *
- * Exige que a fonte tenha sido criada com `setParentNodes = true`.
- */
 export function passosDaCadeia(chamada: ts.CallExpression): PassoDaCadeia[] {
   const passos: PassoDaCadeia[] = [];
   let atual: ts.Node = chamada;
@@ -811,9 +600,6 @@ export function passosDaCadeia(chamada: ts.CallExpression): PassoDaCadeia[] {
   return passos;
 }
 
-/**
- * Retorna a função que contém o nó, subindo pela árvore de ancestrais.
- */
 function funcaoQueContem(no: ts.Node): ts.Node | null {
   let atual: ts.Node | undefined = no.parent;
   while (atual !== undefined) {
@@ -831,12 +617,6 @@ function funcaoQueContem(no: ts.Node): ts.Node | null {
   return null;
 }
 
-/**
- * Localiza a declaração de um identificador no escopo léxico (F1 da issue #1246).
- *
- * Percorre os ancestrais léxicos a partir do nó até a raiz do arquivo,
- * respeitando o escopo de bloco e função.
- */
 export function declaracaoDoIdentificador(
   id: ts.Identifier,
   fonte: ts.SourceFile,
@@ -921,9 +701,6 @@ export function declaracaoDoIdentificador(
   return null;
 }
 
-/**
- * Avalia se uma declaração léxica entrega o cliente admin.
- */
 function ehDeclaracaoAdmin(
   decl: ts.Declaration,
   id: ts.Identifier,
@@ -984,10 +761,6 @@ function ehDeclaracaoAdmin(
   return false;
 }
 
-/**
- * Determina se a expressão de receptor da mutação (`x.from("organizations")`)
- * resolve no cliente admin pelo escopo léxico ou tipagem.
- */
 export function ehReceptorAdmin(
   receptor: ts.Expression,
   fonte: ts.SourceFile,

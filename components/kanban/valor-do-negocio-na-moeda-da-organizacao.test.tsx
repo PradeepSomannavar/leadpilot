@@ -1,26 +1,3 @@
-/**
- * O CAMPO DE VALOR DO FUNIL LÊ O QUE SE DIGITOU NA MOEDA DA ORGANIZAÇÃO.
- *
- * ⚠️ ESTE CASO EXISTE PORQUE O TESTE DO PARSER NÃO PROVA O CHAMADOR.
- *
- * `lib/money.test.ts` prova que `parseReaisToCents("1,300", "USD")` devolve
- * 130000; não prova que a TELA passa a moeda — um `parseReaisToCents(reais)`
- * sem segundo argumento continuava verde lá, e é exatamente o defeito medido
- * na instalação real (#3331): organização com `currency = USD`, a pessoa
- * digitava `1,300` no campo de valor do funil e o negócio era gravado com
- * **1,30**. O rótulo do campo já mostrava `Valor ($)` — a moeda chegava ao
- * desenho e parava antes do parser.
- *
- * O que este arquivo mede, nos DOIS lugares por onde a moeda precisa
- * atravessar num campo de dinheiro:
- *
- *   1. o eco embaixo do campo (`EcoDoValor`), que usa `parseReaisToCents` para
- *      dizer o que foi ENTENDIDO antes de salvar;
- *   2. o `value_cents` que o formulário manda para a API (`LeadFieldsForm`).
- *
- * Se o eco e a gravação divergirem, o eco vira mentira — e é justamente essa
- * divergência que se quer pegar aqui, não uma das duas metades.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render as renderRTL, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -36,9 +13,6 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
-// As etiquetas do negócio gravam na hora, por outra rota, e não têm nada a ver
-// com o valor: o dublê tira o vocabulário de etiquetas da frente deste teste
-// (a tela de verdade é medida em `tests/unit/tags-do-negocio-dentro-do-formulario.test.tsx`).
 vi.mock("@/components/inbox/ContactTagsEditor", () => ({ ContactTagsEditor: () => null }));
 // A gravação em si (react-query + API) é de outro teste: aqui o que importa é o
 // `patch` que CHEGA até ela.

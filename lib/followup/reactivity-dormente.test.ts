@@ -1,17 +1,3 @@
-/**
- * O coração da espera imune: o que a reatividade faz — e o que ela NÃO faz —
- * quando o contato manda mensagem e há uma inscrição dormindo.
- *
- * A feature não é um `if` de imunidade nesta camada: é a ausência de `dormente`
- * em `LIVE_STATUSES`. Por isso os casos abaixo medem COMPORTAMENTO OBSERVÁVEL
- * (nenhum evento gravado, nenhum patch aplicado), não a existência de um ramo.
- *
- * O que se prova aqui, e que nenhum outro teste do repo provava:
- *   1. mensagem do contato não encurta nem cancela a espera dormente;
- *   2. `cancel_on_reply` — a política que cancela tudo o mais — também não a alcança;
- *   3. STOP/opt-out alcança, porque hard stop não admite exceção de status;
- *   4. quem não dorme continua reagindo exatamente como antes.
- */
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -96,9 +82,6 @@ function eventoDeInbound(over: Partial<EventRow> = {}): EventRow {
 
 describe("reatividade — a inscrição dormente", () => {
   it("não é tocada quando o contato manda mensagem", async () => {
-    // O caso que a feature existe para garantir: a cliente de manutenção fala
-    // com o estúdio durante os 28 dias, e o retorno continua marcado para a
-    // data certa. Sem isto, ou a cadência morre, ou dispara na hora errada.
     const { db, espiao } = montarDb([inscricao({ status: "dormente" })]);
 
     const s = await applyReactivityEvent(db, () => new Date(AGORA), eventoDeInbound());
@@ -109,9 +92,6 @@ describe("reatividade — a inscrição dormente", () => {
   });
 
   it("não é cancelada nem por `cancel_on_reply`", async () => {
-    // `cancel_on_reply` é a política mais agressiva do motor — cancela inscrição
-    // parada em espera e em waiting_reply. Ela decide por TRIGGER, e o dormente
-    // nem chega até ela: não está no conjunto carregado.
     const { db, espiao } = montarDb([
       inscricao({ status: "dormente", trigger_config: { kind: "manual", cancel_on_reply: true } }),
     ]);
@@ -123,9 +103,6 @@ describe("reatividade — a inscrição dormente", () => {
   });
 
   it("É cancelada no opt-out — hard stop não tem exceção de status", async () => {
-    // Uma espera que sobrevivesse ao "pare de me mandar mensagem" voltaria a
-    // falar com quem pediu silêncio, um mês depois. LGPD e anti-ban alcançam
-    // todo mundo.
     const { db, espiao } = montarDb([inscricao({ status: "dormente" })], { bloqueado: true });
 
     const s = await applyReactivityEvent(db, () => new Date(AGORA), eventoDeInbound());
@@ -195,10 +172,6 @@ describe("reatividade — quem não dorme segue igual (não-regressão)", () => 
 
 describe("reatividade — o handoff não alcança o dormente", () => {
   it("não pausa quem dorme", async () => {
-    // Pausar tiraria o relógio (`paused_handoff` não tem `next_eval_at`), e
-    // retomar dá a graça de 30 min: a espera de 28 dias acordaria quase um mês
-    // cedo. Quem assume a conversa hoje não decide sobre o retorno de daqui a
-    // um mês.
     const { db, espiao } = montarDb([inscricao({ status: "dormente" })]);
     const espiaoCarga = vi.spyOn(db, "loadLiveEnrollmentsForContact");
 

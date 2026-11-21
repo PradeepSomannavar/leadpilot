@@ -1,38 +1,3 @@
-/**
- * #4012 (parte 2) — O COMANDO DA CONVERSA PERGUNTA PELO NÚMERO.
- *
- * O defeito medido: `comando_da_conversa(c)` respondia só pelo estado da
- * CONVERSA (dono, status, silêncio, trava). Toda conversa sem dono e sem trava
- * saía `automatico` — mesmo quando nenhum agente podia respondê-la:
- *
- *   * a organização tem agente, mas publicado em OUTRO número (o caso medido em
- *     produção: Direct do Instagram de um número sem IA);
- *   * o canal está em pré-go-live e o contato está fora da lista de teste
- *     (todo canal novo nasce assim, `metadataInicialDoCanal`);
- *   * o agente está pausado — `paused_at` grava a pausa e a versão segue
- *     publicada, mas o turno sai antes de rodar (`inbound-turn.ts`).
- *
- * A consequência: a Fila (que pede `aguardando`) não mostrava a conversa, a
- * troca de carteira a pulava (`fn_definir_carteira_do_cliente` filtra
- * `comando_da_conversa(c) <> 'automatico'`) e o dreno descartava o turno.
- *
- * A régua é a MESMA do dreno (`haQuemAtendaASessao`,
- * `lib/ai/agents/quem-atende-a-sessao.ts`) mais o portão de pré-go-live
- * (`numeroPodeTestar`, `lib/ai/elegibilidade/pre-go-live.ts`). Este arquivo
- * prova:
- *
- *   A. o wrapper do banco responde `aguardando` nos três casos e `automatico`
- *      onde há quem atenda — sem mexer nos estados que já estavam certos
- *      (`humano`, `encerrada`, `aguardando` por silêncio/trava, grupo);
- *   B. o campo calculado `automatico_da_conversa(c)` entrega o FATO, e o
- *      TypeScript (`comandoDaConversa`) responde o MESMO que o banco quando o
- *      recebe — o espelho que impede as duas réguas de divergirem;
- *   C. a carteira leva a conversa que o banco rebaixou e deixa quieta a que tem
- *      a IA (Doc 237, 3-B), que é o efeito que a issue nomeia.
- *
- * Organização própria (namespace `40124012-`) para não encostar em GOV_ORG nem
- * nas outras organizações dos invariantes que rodam em paralelo.
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { comandoDaConversa, type FatosDoComando } from "@/lib/inbox/comando-da-conversa";
@@ -75,12 +40,6 @@ const CONVERSA_ROTEADOR = `${P}-4444-4000-8000-000000000006`;
 const CONVERSA_COM_DONO = `${P}-4444-4000-8000-000000000007`;
 const CONVERSA_CALADA = `${P}-4444-4000-8000-000000000008`;
 
-/**
- * O telefone do CONTATO_NA_LISTA está gravado SEM o nono dígito, e a lista de
- * teste tem a forma canônica COM ele. É o caso do corpus da issue: se a
- * comparação não passar por `fn_telefone_variantes`, este botão fica apagado
- * para um cliente que está, sim, na lista.
- */
 const TELEFONE_COM_NONO = "+5511987654321";
 const TELEFONE_SEM_NONO = "+551187654321";
 

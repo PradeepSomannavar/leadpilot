@@ -13,16 +13,6 @@ vi.mock("@/lib/notifications/web_push", () => ({
   enviarPushAoUsuario: vi.fn(async () => undefined),
 }));
 
-/**
- * #1540 — o lembrete interno.
- *
- * O título é a ÚNICA coisa que a pessoa lê antes de agir, e os placeholders são
- * como o operador os escreve na tela. O que este arquivo vigia: os dois
- * placeholders que a proposta nomeia (`{{lead.title}}`, `{{contact.name}}`) e o
- * comportamento diante de dado ausente — apagar seria esconder do operador que
- * falta preencher o campo, e título vazio é linha que o CHECK do banco recusa
- * sem dizer por quê.
- */
 describe("interpolarTitulo", () => {
   it("⭐ substitui os dois placeholders da proposta", () => {
     expect(
@@ -65,26 +55,6 @@ describe("interpolarTitulo", () => {
   });
 });
 
-/**
- * ─── O LAÇO DE RETORNO (item 3 do PR #1683) ───
- *
- * `criar-tarefa.ts` gravava `crm_tasks`, audit e push — e nada em
- * `crm_lead_activities`. A tarefa criada pela TELA passa por
- * `registraAtividadeDaTarefa` (`POST /api/v1/tasks`) e a automática não: o card
- * do lead ficava parado, sem sinal de que o sistema marcou um retorno, e a
- * pergunta "por que ninguém falou com este cliente?" continuava sem resposta.
- *
- * O ator é `system` (`webhook_source` com a origem), não uma pessoa: quem
- * criou a tarefa foi a regra.
- *
- * ═══ A PORTA (#3715) ═══
- *
- * O banco falso deixou de imitar a CADEIA do PostgREST e passou a implementar
- * `Db` (dois métodos). É mais honesto: o teste vê o SQL e os PARÂMETROS que a
- * função manda, em vez de uma forma de SDK que não existe mais. A prova de que
- * essas instruções rodam num Postgres de verdade — e de que a organização A
- * não alcança a B — está em `tests/invariants/tarefas-piloto-pg.test.ts`.
- */
 type Linha = Record<string, unknown>;
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
@@ -208,9 +178,6 @@ describe("a tarefa automática entra na linha do tempo do lead", () => {
 
 describe("o push de tarefa criada", () => {
   it("o endereço do push é o que a página de Tarefas lê como 'Minhas'", () => {
-    // Os outros testes comparam a constante com ela mesma; este prende o VALOR
-    // ao que `app/app/tasks/page.tsx` entende (`assigned_to === "me"`). A tela
-    // de verdade é provada pelo e2e, que navega por esta mesma constante.
     const url = new URL(HREF_MINHAS_TAREFAS, "http://x");
     expect(url.pathname).toBe("/app/tasks");
     expect(url.searchParams.get("assigned_to")).toBe("me");

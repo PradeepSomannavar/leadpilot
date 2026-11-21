@@ -4,12 +4,6 @@ import { isRdStationPayload, mapRdStationPayload } from "@/lib/webhooks/rdstatio
 import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
 import { isRespondiPayload } from "@/lib/webhooks/respondi";
 
-/**
- * Envelope real do RD Station (RD Station Marketing / CDP "webhook de lead"),
- * SANITIZADO: e-mail/telefone/nome/ids trocados por valores fictícios, mesma
- * ESTRUTURA e mesmos NOMES DE CAMPO do payload de produção observado em
- * 2026-09-08 (checkpoint JBA-RDSTATION-WEBHOOK-DIAGNOSTICO.txt).
- */
 function rdEnvelope(overrides?: {
   mobile_phone?: string | null;
   personal_phone?: string | null;
@@ -225,11 +219,6 @@ describe("compatibilidade — o genérico e o Respondi seguem intactos", () => {
   });
 });
 
-/**
- * Issue #3149, ponta 1: o envelope do RD tem três lugares para um campo do
- * formulário, e um formulário montado num anúncio manda o clique em qualquer um
- * deles. Sem ler os três, o lead entra sem atribuição e a falha é silenciosa.
- */
 describe("chaves de anúncio do envelope do RD Station", () => {
   /** O clique no item do lead ou na conversão, onde o RD de verdade costuma pôr. */
   function envelopeComAnuncio(chave: string, valor: string, onde: "lead" | "conversao") {

@@ -10,14 +10,6 @@ import {
   traduzirLimiteDoPlano,
 } from "./limites";
 
-/**
- * O LIMITE DO PLANO FALA COM QUEM CLICOU (spec da cobrança do revendedor §5).
- *
- * Quem recusa é o banco: os gatilhos de assentos e de canais levantam `PT402`
- * com a mensagem `limite_do_plano:<recurso>:<teto>`. Sem a tradução, a rota
- * devolvia 500 `internal_error` — e o dono do negócio lia "erro interno" onde
- * devia ler "seu plano permite 2 números".
- */
 describe("traduzirLimiteDoPlano", () => {
   it("⭐ o PT402 do gatilho de canais vira 409 plan_limit_reached com o número", () => {
     expect(

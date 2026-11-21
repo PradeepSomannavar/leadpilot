@@ -1,18 +1,3 @@
-/**
- * O LEMBRETE DE PRAZO DA TAREFA — a régua, medida nas bordas.
- *
- * A tarefa vencida era silêncio: a lista mostrava vermelho só para quem
- * abrisse a lista (issue #2529). As três decisões que este módulo toma são as
- * que o silêncio escondia, e as três precisam ser exercitáveis sem banco:
- *
- *   - ANTES do vencimento (`task_due`), dentro da janela que a pessoa escolheu;
- *   - NO vencimento sem conclusão (`task_overdue`);
- *   - e a terceira é uma RECUSA: preferência desligada não manda nada.
- *
- * A última é a que mais importa testar. Um aviso a mais é ruído; um aviso que
- * a pessoa desligou é o produto desobedecendo — e o modo de falha é mudo: nada
- * quebra, ninguém reclama, a pessoa simplesmente aprende a ignorar a Central.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -86,10 +71,6 @@ describe("decidirLembreteDeTarefa — a janela de aviso", () => {
   });
 
   it("janela inválida cai na de 1h em vez de deixar a tarefa sem aviso", () => {
-    // `antecedencia_min` vem de metadata alheio: um valor torto não pode virar
-    // "nunca avisa" em silêncio, que é o defeito que este módulo existe para
-    // não ter. O `as unknown` é proposital — é o caminho que um valor gravado
-    // fora da tela realmente percorre até aqui.
     const p = { ...pref(), antecedencia_min: -5 } as unknown as ReturnType<typeof preferenciaPadraoDeLembrete>;
     expect(decidirLembreteDeTarefa({ due_date: venceEm(30), status: "pending" }, AGORA, p)).toBe("task_due");
   });

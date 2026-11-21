@@ -1,28 +1,3 @@
-/**
- * REMARCAR não pode competir com MARCAR NA DESCRIÇÃO das ferramentas.
- *
- * O defeito medido (rig de aceite, teste 10 do salão, 2026-10-26, job
- * 6615eeb0): a cliente pediu para mudar uma manicure de 29/10 para
- * "sexta dia 30/10 às 9h" — dia E hora na mesma frase — e o modelo chamou
- * `crm_find_and_book_appointment`, criando uma SEGUNDA consulta enquanto a
- * original ficou intacta (duplicata na agenda).
- *
- * A causa não foi o prompt: o bloco REMARCAR do v15 já mandava "passo 1:
- * crm_list_appointments sem `dia`… passo 3: crm_reschedule_appointment". O
- * conflito estava na FERRAMENTA, que o modelo lê no momento da escolha:
- *
- *  - `crm_find_and_book_appointment` dizia "é o caminho preferido" para
- *    "cliente JÁ disse dia E hora" — exatamente o caso — e não tinha nenhuma
- *    ressalva de remarcação;
- *  - `crm_reschedule_appointment` pedia `appointment_id` sem dizer de onde ele
- *    vem (a irmã `crm_confirm_appointment` diz: "vindo de crm_list_appointments"),
- *    então o caminho certo parecia ter uma peça faltando — e o modelo nem tentou.
- *
- * Este gate cobre as duas descrições: quem lê a de marcar precisa ser mandado
- * de volta para a de remarcar, e quem lê a de remarcar precisa saber como achar
- * o id (a pergunta que o id não sobrevive entre turnos torna obrigatória —
- * causa raiz provada na v13 do harness).
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -69,13 +44,6 @@ describe("a descrição de marcar empurra quem deve remarcar para a ferramenta c
   // ── Rodada 2 (26/10, tarde): a remarcação AGORA é roteada certa, mas MORRE ──
   // no meio. Dois pontos medidos com o fixture já corrigido:
   it("⭐ find_free_slots ensina a RECEITA da remarcação no momento em que é chamada", () => {
-    // Job 6b379150 (turno 2 do teste 10): no pedido de remarcacao o modelo
-    // chamou find_free_slots (passo 2) SEM o passo 1 e ofereceu "Tenho sexta
-    // dia 30/10 às 09h disponível. Quer confirmar esse horário?" — exatamente a
-    // pegadinha que o próprio prompt v15 avisa ("fecha com PERGUNTA DE AÇÃO,
-    // nunca com 'confirma?'"), porque a descrição mandava "use ANTES de oferecer
-    // horário" sem ramo de remarcação. A descrição é lida NA HORA da escolha;
-    // o prompt mora 30 mil tokens atrás.
     const d = crmFindFreeSlots.description;
     expect(d).toMatch(/RESCHEDULING — the customer ALREADY has an appointment and asks for another day or time:/i);
     expect(d).toContain("crm_list_appointments");
@@ -88,10 +56,6 @@ describe("a descrição de marcar empurra quem deve remarcar para a ferramenta c
   });
 
   it("⭐ list_appointments diz que na remarcação a lista NÃO é o fim do turno", () => {
-    // Job 4504bb25 (turno 3, na correção): o modelo localizou o compromisso
-    // (passo 1) e PAROU — mandou a oferta de novo em vez de mover, e a agenda
-    // ficou no dia antigo. Parar-depois-da-lista é o ponto exato em que o
-    // turno morre; o "se a agenda não mudou, avise" da correção deu licença.
     const d = crmListAppointments.description;
     expect(d).toMatch(/When RESCHEDULING this list is step 1, NOT the end of the turn:/i);
     expect(d).toContain("crm_find_free_slots");
@@ -102,15 +66,6 @@ describe("a descrição de marcar empurra quem deve remarcar para a ferramenta c
 
   // ── Rodada 3 (27/10): a duplicata VOLTOU pela irmã sem aviso ──────────────
   it("⭐ book_appointment (o caminho do horário ESCOLHIDO) também manda remarcar de volta", () => {
-    // Medido no teste 10, rodada 3 (27/10 18:51:28): a cliente pediu
-    // "passar pra sexta dia 30/10 as 9h" e o modelo chamou
-    // crm_list_event_types → crm_find_free_slots → **crm_book_appointment**,
-    // criando a consulta 30/10 12:00Z AO LADO da original 30/10 10:00Z.
-    // A causa é a MESMA do fix anterior, por outra porta: find_and_book já
-    // carregava o aviso "NÃO é para REMARCAR", mas book_appointment dizia só
-    // "use quando o cliente ESCOLHEU um horário" — que é exatamente o caso da
-    // remarcação — e não apontava ferramenta nenhuma. O modelo leu a descrição
-    // NA HORA da escolha; o prompt e a receita moram tokens atrás.
     const d = crmBookAppointment.description;
     expect(d).toMatch(/⚠️ It's NOT for RESCHEDULING:/i);
     expect(d).toContain("crm_reschedule_appointment");

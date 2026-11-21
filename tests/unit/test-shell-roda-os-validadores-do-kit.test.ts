@@ -1,13 +1,3 @@
-/**
- * `pnpm test:shell` roda `hostgator-setup-kit/test-validators.sh`.
- *
- * É ele que cobre o `install.sh` (issue #191: os casos existiam e não rodavam
- * em job nenhum). Entrou no `test:shell` em 2026-08-08 e SAIU em silêncio em
- * 2026-09-19, na resolução de conflito do merge do #1278 no `package.json` —
- * e o comentário do step "Kit self-host (bash)" do `ci.yml` seguiu afirmando
- * que ele roda. Gate ausente não fica vermelho nem verde: este teste é o que
- * faz a próxima saída ficar vermelha.
- */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,9 +12,6 @@ describe("test:shell", () => {
     expect(pkg.scripts["test:shell"]).toContain("bash hostgator-setup-kit/test-validators.sh");
   });
 
-  // O CI só roda teste de shell por `pnpm test:shell` (ci.yml). Arquivo em
-  // tests/shell/ que não está no script não roda em lugar nenhum — foi o caso
-  // de `healthcheck-razao-do-agente.test.sh`, que entrou sem a linha aqui.
   it("roda todo tests/shell/*.test.sh", () => {
     const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as {
       scripts: Record<string, string>;
@@ -36,11 +23,6 @@ describe("test:shell", () => {
     expect(foraDoScript).toEqual([]);
   });
 
-  // Desde 03/11/2026 o CI não roda `pnpm test:shell` de uma vez: a parte 8 do
-  // `verify-parte` roda SÓ o arquivo mais pesado e a 7 roda todo o resto
-  // (scripts/test-shell-parte.sh). Os erros verdes que isto pega: o passo preso
-  // a uma parte só (metade do kit sem rodar), o arquivo pesado renomeado, e um
-  // corte que pula ou repete elo. Os pedaços são listados pelo PRÓPRIO script.
   it("os dois pedaços que o CI roda somam o test:shell inteiro, sem repetir", () => {
     const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as {
       scripts: Record<string, string>;

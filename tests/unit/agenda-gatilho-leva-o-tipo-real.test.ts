@@ -1,50 +1,3 @@
-/**
- * O GATILHO DE AUTOMAÇÃO LEVA O TIPO DE ATENDIMENTO DE VERDADE — nos QUATRO.
- *
- * ## O defeito que esta cerca fecha
- *
- * O editor de regras (`app/app/webhooks/_components/RuleEditor.tsx`) oferece,
- * para os quatro gatilhos de agenda, a condição **"Tipo de atendimento contém
- * …"**, lida de `event.event_type_name` no payload do evento. É a única
- * condição por onde uma regra distingue "Limpeza de pele" de "Avaliação": a
- * linha do compromisso guarda `event_type_id`, um uuid que ninguém digita.
- *
- * Três dos quatro emissores mandavam `nomeDoTipo: "Agendamento"` CRAVADO
- * (`alterar` para confirmado e remarcado, `cancelar` para cancelado). Só
- * `marcar` mandava o nome real, porque já tinha a linha do tipo em mãos. O
- * efeito não é erro: a regra aparece na tela, o operador a salva, o horário é
- * confirmado — e nada roda, porque `"Agendamento"` não contém "Limpeza".
- * Controle decorativo é pior que controle ausente: a pessoa acredita que
- * configurou.
- *
- * ## Onde a sonda olha
- *
- * No EFEITO: o evento que chega a `event_log` pelo dublê do Supabase. Não na
- * chamada de `fecharOLaco`, não em `gatilhoDaTransicao` — a função pura já tem
- * cerca própria (`lib/agenda/laco.gatilho.test.ts`) e decidir o gatilho certo
- * não prova que o payload dele serve para alguma coisa.
- *
- * ## O dublê é o cliente da SESSÃO, e recusa o INSERT como a RLS recusa
- *
- * Issue #877. A versão anterior deste dublê ACEITAVA `insert` em `event_log`, e
- * era por isso que os quatro casos ficavam verdes com o gatilho morrendo em
- * produção: pela tela o handler recebe o cliente da sessão, `event_log` não tem
- * policy permissiva de INSERT para `authenticated`, e toda marcação e
- * confirmação registrava `new row violates row-level security policy for table
- * "event_log"` — medido na QA do lote 8. O evento só chega por `emit_event`, e
- * é esse o único caminho que o dublê deixa passar.
- *
- * ## Por que os QUATRO, e não um
- *
- * Porque as irmãs não se parecem por fora: `marcar` estava CERTO e os outros
- * três errados, e um caso feliz sobre `marcar` deixaria o arquivo verde com o
- * defeito inteiro de pé. O caso `appointment.created` está aqui como controle —
- * ele é o que prova que a sonda enxerga quando o nome chega.
- *
- * ## Comando
- *
- *     npx vitest run tests/unit/agenda-gatilho-leva-o-tipo-real.test.ts
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -81,11 +34,6 @@ const AGENDAMENTO = "ffffffff-0000-4000-8000-00000000000f";
 const HORARIO = "2026-09-02T13:00:00.000Z";
 const OUTRO_HORARIO = "2026-09-02T15:00:00.000Z";
 
-/**
- * O nome precisa ser um que NENHUM literal plausível produziria por acaso — e
- * que uma condição real usaria: é assim que o estúdio separa a regra de limpeza
- * da regra de avaliação.
- */
 const NOME_DO_TIPO = "Limpeza de pele";
 
 type Linha = Record<string, unknown>;
@@ -145,10 +93,6 @@ function cliente(): SupabaseClient {
     const resposta = () => ({ data: dadoDaTabela(tabela), error: null });
     cadeia.maybeSingle = async () => resposta();
     cadeia.single = async () => resposta();
-    // Leitura em LISTA de `calendar_appointments` é a ocupação que o encaixe de
-    // uma pessoa confere (`coletaOQueOcupa`) — e lista é array, nunca a linha
-    // solta que `maybeSingle` devolve. Agenda vazia: este arquivo não é sobre
-    // sobreposição (essa mora em `pessoa-marca-fora-da-grade.test.ts`).
     cadeia.then = (r: (v: unknown) => unknown) =>
       r(tabela === "calendar_appointments" ? { data: [], error: null } : resposta());
     return cadeia;
@@ -321,9 +265,6 @@ describe("os quatro gatilhos de agenda levam o tipo de atendimento real", () => 
   });
 
   it("o tipo APAGADO cai no genérico em vez de derrubar o cancelamento", async () => {
-    // O par de vacuidade dos quatro acima: prova que o nome vem da LEITURA, e
-    // não de um valor que o dublê devolveria de qualquer jeito. E congela a
-    // decisão: perder o tipo não pode desfazer um cancelamento já gravado.
     banco.tipo = null;
 
     await cancelarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, reason: "cliente pediu" });
@@ -336,12 +277,6 @@ describe("os quatro gatilhos de agenda levam o tipo de atendimento real", () => 
   });
 });
 
-/**
- * Issue #877 — o gatilho atravessa a RLS pela tela.
- *
- * Os casos acima já rodam com o cliente da sessão recusando o INSERT; estes
- * dois dizem, cada um, a metade da propriedade que eles não nomeiam.
- */
 describe("pela tela, o gatilho chega apesar da RLS de event_log", () => {
   it("confirmar pela tela emite pelo emit_event, com a organização do CONTEXTO", async () => {
     banco.agendamento!.status = "pending";

@@ -1,31 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * O PREÇO DO CATÁLOGO SAI NA CONVENÇÃO DA MOEDA QUE A LOJA USA.
- *
- * A tela de produtos formatava com um ajudante local de quatro linhas:
- *
- *     const v = (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
- *     return moeda === "BRL" ? `R$ ${v}` : `${moeda} ${v}`;
- *
- * Ele tem dois defeitos, e os dois só aparecem quando a loja não é brasileira:
- *
- *  1. **O número sai sempre em pt-BR.** Um preço em pesos aparecia como
- *     `MXN 249,90` — vírgula decimal, que no México é separador de MILHAR. Quem
- *     opera a loja lê um preço mil vezes maior antes de perceber o formato.
- *  2. **O símbolo vira o código ISO.** Toda moeda que não fosse BRL perdia o
- *     `$` e ganhava as três letras coladas na frente, que é como um sistema
- *     escreve, não como um comerciante lê.
- *
- * Quem responde esse preço ao cliente é o atendente de IA. Preço é o campo onde
- * errar custa caro — a mesma razão pela qual `precoParaCentavos` falha FECHADO
- * em vez de adivinhar.
- *
- * A tela passa a usar `formatCents` (`lib/money.ts`), que deriva o locale DA
- * MOEDA. Reverter para o ajudante local faz este arquivo ficar vermelho.
- */
-
 vi.mock("@/lib/api/client", () => ({
   apiClient: { post: vi.fn(), patch: vi.fn() },
 }));
@@ -103,13 +78,6 @@ describe("o preço do catálogo na moeda da loja", () => {
     expect(precoNaTela("BR1")).toBe("R$ 5.499,00");
   });
 
-  /**
-   * Duas moedas na mesma lista não acontecem hoje — a organização declara uma
-   * só e o servidor a copia em toda escrita. O caso está aqui porque a COLUNA
-   * é por linha: um catálogo antigo, de antes da migration 0206, pode ter
-   * linhas gravadas com outra moeda, e a tela não pode escrever um número na
-   * convenção errada por causa da vizinha.
-   */
   it("cada linha responde pela própria moeda", () => {
     montar([
       produto({ id: "a", codigo: "BR1", moeda: "BRL", preco_cents: 24990 }),

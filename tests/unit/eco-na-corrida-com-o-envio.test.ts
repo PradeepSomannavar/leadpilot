@@ -1,21 +1,3 @@
-/**
- * O ECO QUE CHEGA NO MEIO DO ENVIO não pode pausar a IA nem duplicar a mensagem.
- *
- * Caso real (06/10/2026, campanha da Rodaê): a campanha gravou a mensagem sem
- * id; o eco do WAHA chegou 14 s depois e a ingestão levou 4 s. No meio, o envio
- * confirmou (gravou o id e virou `sent`). As duas guardas da ingestão erraram:
- *   - `jaRegistrada` leu ANTES — a linha ainda não tinha id;
- *   - `ehEcoDeEnvioNosso` leu DEPOIS — a linha já era `sent`, fora de "em voo".
- * Resultado: a IA pausada por 1 h na conversa e a mensagem duas vezes na tela.
- *
- * O dublê encena a corrida nas duas ordens, e respeita o unique
- * `(organization_id, external_id)` de `messages`: o banco recusa com 23505 a
- * segunda linha com o mesmo id, então o dublê também recusa.
- *   - o envio confirma ANTES de o eco ser gravado: o insert do eco bate no
- *     unique e sai pelo dedup de sempre (desde o #1855, que grava o eco bare);
- *   - o eco é gravado ANTES, o envio confirma e apaga o eco, e só então a
- *     ingestão lê de novo: é aqui que a re-checagem depois do insert decide.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));

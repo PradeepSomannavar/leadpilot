@@ -6,23 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 import { ContactsTable } from "@/components/contacts/ContactsTable";
 import type { Contact } from "@/lib/types/contacts";
 
-/**
- * SELO "PESSOAL" VISÍVEL E DE COLUNA (spec 21, etapa 15 — critério 5).
- *
- * Marca e abre Contatos: selo "Pessoal" visível; edita as etiquetas: o selo
- * fica — porque ele lê a COLUNA `is_personal`, nunca a etiqueta. "Ativo" some
- * junto: pessoal está fora da operação, então chamar de ativo mentiria.
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Ler o selo da etiqueta (`tags`) em vez da coluna: o caso "selo sobrevive
- *   sem etiqueta" cai — some ao editar, que é exatamente o defeito que a
- *   spec manda evitar.
- * - Tirar o `!c.is_personal` do "Ativo": pessoal aparece como ativo e o caso
- *   "pessoal não é ativo" cai.
- * Linha para reverter: `components/contacts/ContactsTable.tsx`,
- * `app/app/contacts/[id]/_client.tsx`.
- */
-
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => null,
   useAuth: () => ({ user: { id: "u-1", support: null }, activeOrg: null }),

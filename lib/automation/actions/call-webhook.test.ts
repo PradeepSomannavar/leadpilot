@@ -93,10 +93,6 @@ describe("executeCallWebhook", () => {
     await close();
   });
 
-  // Critério de aceite nº 4 (issue #1536): `won_reason` gravado APARECE no
-  // envelope de webhook — junto do resto do lead projetado, e sem abrir a
-  // linha inteira (o projeto existe justamente para não vazar organization_id,
-  // consent e source_metadata).
   it("o envelope do webhook traz won_reason junto dos campos públicos do lead", async () => {
     let body = "";
     server = createServer((req, res) => {
@@ -417,9 +413,6 @@ describe("executeCallWebhook", () => {
   });
 
   it("include_owner: o nome do responsável só sai para membro da organização da regra", async () => {
-    // O nome vem de UMA consulta (`fn_nomes_dos_membros`), não mais de um
-    // `getUserById` por pessoa: o dublê modela a MESMA regra — só quem tem
-    // vínculo com a organização da regra ganha nome.
     function adminCom(membros: string[]): ActionCtx["admin"] {
       return {
         rpc: async (_fn: string, args: { p_org: string; p_ids: string[] }) => ({
@@ -490,13 +483,6 @@ describe("executeCallWebhook", () => {
   });
 });
 
-// ─── #1529: id de entrega, tentativa e assinatura com carimbo de tempo ──────
-//
-// O VETOR abaixo é referência para quem integra (o guia em
-// docs/integracao/webhooks-de-saida.md repete os mesmos valores): quem
-// implementar a verificação do outro lado confere a própria conta contra ele.
-// Os valores foram calculados de forma independente (uuid5 + hmac da stdlib do
-// Python e node:crypto) — não saíram do código que este teste guarda.
 const VETOR = {
   segredo: "segredo-de-exemplo-nao-use-em-producao",
   carimbo: 1767225600,
@@ -585,9 +571,6 @@ describe("webhook de saída — entrega identificada e assinatura com carimbo (#
   });
 
   it("ação removida antes do Reenviar: a que herda a posição NÃO herda o id", () => {
-    // Duas ações para a mesma URL; a 0 chegou, a 1 falhou. O operador remove a
-    // 0 para reenviar só a outra — que passa a ser a posição 0. Se ela saísse
-    // com o id da 0, o receptor a descartaria como duplicata, em silêncio.
     const a = { type: "call_webhook", config: { url: "https://x.test/hook", include_owner: true } };
     const b = { type: "call_webhook", config: { url: "https://x.test/hook" } };
     const idDaA = idDaEntrega(VETOR.eventId, VETOR.ruleId, 0, [a, b]);

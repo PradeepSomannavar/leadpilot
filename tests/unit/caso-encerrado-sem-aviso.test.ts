@@ -1,27 +1,3 @@
-/**
- * #3810 — ENCERRAR SEM AVISAR O CLIENTE (rota nova `POST .../close`).
- *
- * O defeito medido: um caso em `awaiting_human` que a vida já resolveu não tinha
- * saída pela mão da pessoa. A única porta era `POST .../reply`, e `resolved`,
- * `need_lead_info` e `escalate` TODOS mandam mensagem ao cliente — as duas
- * primeiras enfileiram `case_reply_turn` (a IA volta a falar) e a terceira chama
- * o handoff. Fechar um caso sem objeto custava mentir para o cliente.
- *
- * O que este arquivo mede, e por quê:
- *   - `status='cancelled'` no caso, escrito pelo MESMO serviço do agente
- *     (`encerrarChamadoPelaPessoa` → `encerrarChamadoComAutor`), com a nota
- *     OBRIGATÓRIA no evento e `actor_kind='human'`/`actor_user_id` da pessoa.
- *     A função é REAL aqui: mocká-la mediria o teste contra ele mesmo e deixaria
- *     o SQL (params, ator, nota) sem nenhum gate.
- *   - **ZERO job**: o ponto do issue. Nenhum statement toca `job_queue`, e
- *     `enqueueJob`/`performHumanHandoff`/`avisarLeadDoCrm` são espiados — se
- *     alguém "resolver" o caso enfileirando um turno, estes testes ficam
- *     vermelhos em vez de a IA mandar mensagem em produção.
- *   - os avisos do sino do caso (`agent_inbox_items.ref_id`) saem de `open` no
- *     mesmo commit.
- *   - sem nota → 400 e NADA muda (nem `begin`); caso fora de `awaiting_human` →
- *     409; caso de outra org → 404.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -36,10 +12,6 @@ import { fail } from "@/lib/api/wrappers";
 import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
-// A guarda de impersonação tem testemunho próprio (`lib/impersonate/*`). Aqui ela
-// entra dublada porque `loadAuthUser()` depende de sessão Supabase, que este
-// arquivo não monta — e o que se mede abaixo é a rota, não a guarda. O último
-// teste prova que a recusa DELA chega ao cliente intacta.
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
@@ -76,11 +48,6 @@ function session(effectiveRole: Role) {
 
 type Chamada = { sql: string; params: unknown[] };
 
-/**
- * O banco de mentira SÓ responde — não interpreta SQL. O que o teste lê é o que
- * foi enviado: é assim que "não enfileirou nada" vira uma asserção sobre o
- * statement e não sobre um mock de função que alguém pode remover.
- */
 function makePoolStub(opts: { status?: string | null; encerrou?: boolean } = {}) {
   const chamadas: Chamada[] = [];
   const status = opts.status === undefined ? "awaiting_human" : opts.status;

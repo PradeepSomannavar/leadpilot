@@ -1,16 +1,3 @@
-/**
- * Os atalhos da linha da listagem de tenants (#2778): três botões de ícone em
- * TODA linha, e o terceiro deles reage ao `status` que a própria linha já traz.
- *
- * Por que pela TABELA e não pelo componente de ações: a prova da issue é
- * "na listagem, toda linha tem os três botões". Testar o componente isolado
- * deixaria a regressão de montagem (alguém esquecer de renderizar as ações na
- * célula) passando em verde.
- *
- * A assimetria é o assunto: Acompanhar e Editar NAVEGAM (link, href conferível),
- * Suspender é AÇÃO com diálogo na própria lista — por isso este teste também
- * guarda que cancelar não dispara a mutation e que a linha segue na tela.
- */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -24,10 +11,6 @@ vi.mock("@/hooks/useSuspendTenant", () => ({
 }));
 
 import { TenantsTable } from "./TenantsTable";
-
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
 
 function linha(parcial: Partial<AdminTenantRow>): AdminTenantRow {
   return {
@@ -57,10 +40,6 @@ function montar(...data: AdminTenantRow[]) {
     />,
   );
 }
-
-// ---------------------------------------------------------------------------
-// (a) Os três botões existem em toda linha, com aria-label e title em PT-BR
-// ---------------------------------------------------------------------------
 
 describe("atalhos da linha — os três botões", () => {
   it("aparecem em toda linha, cada um com aria-label e title em português", () => {
@@ -96,10 +75,6 @@ describe("atalhos da linha — os três botões", () => {
     expect(edicao).toHaveAttribute("href", "/admin/tenants/11111111-1111-4111-8111-111111111111");
   });
 });
-
-// ---------------------------------------------------------------------------
-// (b) O botão reage ao status: suspended → Reativar, e NUNCA Suspender
-// ---------------------------------------------------------------------------
 
 describe("o botão de ciclo de vida reage ao status da linha", () => {
   it("tenant suspenso mostra Reativar e não mostra Suspender", () => {
@@ -147,10 +122,6 @@ describe("o botão de ciclo de vida reage ao status da linha", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// (c) redacted: NENHUM dos três
-// ---------------------------------------------------------------------------
-
 describe("tenant redigido", () => {
   it("não oferece nenhum dos três atalhos", () => {
     montar(
@@ -185,11 +156,6 @@ describe("tenant redigido", () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 });
-
-// ---------------------------------------------------------------------------
-// (d) Suspender é AÇÃO na própria lista: diálogo com o display_name, sem
-//     navegação, e cancelar não dispara a mutation
-// ---------------------------------------------------------------------------
 
 describe("suspender sem sair da listagem", () => {
   it("abre o diálogo com o display_name e cancelar não dispara a mutation", async () => {

@@ -1,41 +1,3 @@
-/**
- * A FILA DE CASOS PARA DE CONTAR O QUE A RLS ESCONDE.
- *
- * ## O defeito que esta cerca fecha
- *
- * `conversations` tem RLS por atendente desde a migration 0035
- * (`fn_can_view_conversation`, em `supabase/baseline.sql`): numa organização em
- * `visibility_mode = 'own'`, o papel `agent` só enxerga a conversa que é dele.
- * As rotas de caso, porém, liam com `createAdminClient()` filtrando **só**
- * `organization_id` — e a lista devolve `title`, `summary`, `blocker`, o NOME e o
- * TELEFONE do contato. Ou seja: o que a tela de conversas escondia, a tela de
- * casos entregava, com PII, sem erro em lugar nenhum.
- *
- * ## Onde a sonda olha
- *
- * No EFEITO, não na chamada: o dublê de PostgREST aplica `eq`/`in` sobre linhas
- * de verdade, então "filtrou" significa que a linha SUMIU do resultado — não que
- * um método foi chamado. Um recorte que passasse a lista inteira adiante ficaria
- * vermelho aqui.
- *
- * ## Por que o parâmetro é obrigatório, e como isso é medido
- *
- * `listarChamados`/`lerChamado` são compartilhados com o MCP
- * (`lib/mcp/tools/escalacao.ts`), onde o cliente é admin **por contrato**:
- * embutir o filtro faria o agente de IA enxergar menos casos que hoje. A
- * divergência entre a tela e o agente passa a ser DECLARADA no tipo, sem default
- * implícito — um default escolheria um dos dois lados para todo chamador futuro.
- *
- * Quem prova que o parâmetro é obrigatório é o `@ts-expect-error` abaixo, e quem
- * o executa é `pnpm typecheck` (`tsconfig.typecheck.json` reinclui `tests/**`):
- * se `visiveisPara` virar opcional, a diretiva fica sem uso e o `tsc` reprova.
- * O vitest não typecheca — dele vem a outra metade, a falha fechada em runtime.
- *
- * ## Comando
- *
- *     pnpm exec vitest run tests/unit/chamados-visibilidade.test.ts
- *     pnpm typecheck
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
@@ -60,12 +22,6 @@ interface Consulta {
   ins: Array<[string, unknown[]]>;
 }
 
-/**
- * Dublê de PostgREST que HONRA os filtros: `eq` e `in` cortam linhas de verdade.
- * Um dublê que devolvesse a tabela inteira independentemente do filtro deixaria
- * este arquivo verde no dia em que o recorte sumisse — que é exatamente o
- * defeito medido aqui.
- */
 function bancoFake(tabelas: Record<string, Linha[]>) {
   const consultas: Consulta[] = [];
 
@@ -127,11 +83,6 @@ function casoFixture(id: string, conversationId: string, nome: string): Linha {
   };
 }
 
-/**
- * O banco como um atendente restrito o vê: as DUAS conversas têm caso, mas só
- * uma delas passa pela RLS de `conversations` — o dublê omite a outra da tabela
- * `conversations`, que é o que a policy faz.
- */
 function bancoDeUmAtendenteRestrito() {
   return bancoFake({
     agent_cases: [
@@ -142,10 +93,6 @@ function bancoDeUmAtendenteRestrito() {
     conversations: [{ id: CONV_MINHA, organization_id: ORG }],
   });
 }
-
-// ---------------------------------------------------------------------------
-// listarChamados
-// ---------------------------------------------------------------------------
 
 describe("listarChamados recorta pela conversa", () => {
   it("o caso cuja conversa a RLS esconde some da lista", async () => {
@@ -212,10 +159,6 @@ describe("listarChamados recorta pela conversa", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// lerChamado
-// ---------------------------------------------------------------------------
-
 describe("lerChamado recorta pela conversa", () => {
   it("o caso da conversa visível abre", async () => {
     const { cliente } = bancoDeUmAtendenteRestrito();
@@ -259,10 +202,6 @@ describe("lerChamado recorta pela conversa", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// conversasVisiveisDosCasos — quem resolve o conjunto
-// ---------------------------------------------------------------------------
-
 describe("conversasVisiveisDosCasos pergunta ao banco quem vê o quê", () => {
   it("devolve só as conversas que a sessão enxerga", async () => {
     const { cliente } = bancoDeUmAtendenteRestrito();
@@ -275,10 +214,6 @@ describe("conversasVisiveisDosCasos pergunta ao banco quem vê o quê", () => {
 
     await conversasVisiveisDosCasos(cliente, ORG);
 
-    // A sabotagem que este caso existe para pegar: devolver as candidatas de
-    // `agent_cases` sem confrontá-las com `conversations` recorta NADA — a
-    // policy de `agent_cases` é org-wide — e todos os outros casos deste arquivo
-    // continuariam verdes, porque o conjunto ainda "vem da sessão".
     expect(consultas.map((c) => c.tabela)).toContain("conversations");
     expect(consultas.every((c) => c.eqs.some(([col, v]) => col === "organization_id" && v === ORG))).toBe(
       true,

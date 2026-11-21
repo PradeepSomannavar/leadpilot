@@ -1,19 +1,3 @@
-/**
- * O `imagens-ok` (check OBRIGATÓRIO) passou a aceitar `skipped` em três casos,
- * e só neles:
- *
- *   - `build-and-push` pulado em pull_request — lá ele só construía e
- *     descartava as mesmas imagens que os jobs `*-sobe` constroem;
- *   - `juntar-manifestos` pulado em pull_request — não há imagens publicadas
- *     nesse evento;
- *   - os jobs `*-sobe` pulados em pull_request que não alcança imagem nenhuma
- *     (`a-tag-veio-da-main` → `imagem=nao`, scripts/pr-mexe-na-imagem.sh).
- *
- * Toda porta que aceita `skipped` é uma porta por onde um desligamento passa
- * verde (é o buraco da issue #459, em gatilho-dos-jobs-de-entrega.test.ts).
- * Por isso aqui não se lê o script: ele é EXECUTADO contra a matriz inteira de
- * desfechos, e o conjunto do que passa tem de ser exatamente o declarado.
- */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -36,11 +20,6 @@ function scriptDoImagensOk(): string {
 
 const DESFECHOS = "success failure skipped cancelled";
 
-// A matriz inteira numa invocação só de bash (4096 processos filhos do Node
-// custavam minutos numa máquina carregada). Cada combinação roda o script num
-// SUBSHELL, e o código de saída é lido FORA de um `if`: dentro da condição de
-// um `if` o bash desliga o `set -e` do subshell, e o `[ ]` que falhou deixaria
-// de reprovar — a sonda aceitaria tudo.
 function combinacoesAceitas(): string[] {
   const programa = `
 for EVENTO in pull_request push; do
@@ -89,9 +68,6 @@ describe("imagens-ok só aceita o pulo declarado", () => {
         "pull_request sim success skipped skipped success success",
         // PR que não alcança: tudo pulado, e SÓ pulado — `failure` não é pulo.
         "pull_request nao success skipped skipped skipped skipped",
-        // Fora de PR, a régua de antes: tudo `success`, qualquer que seja o
-        // output (fora de PR ele é sempre `sim`; `nao` aqui é impossível, e
-        // mesmo assim não abre porta).
         "push sim success success success success success",
         "push nao success success success success success",
       ].sort(),

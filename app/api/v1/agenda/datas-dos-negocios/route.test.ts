@@ -1,30 +1,3 @@
-/**
- * GET /api/v1/agenda/datas-dos-negocios — a leitura da camada "Datas dos
- * negócios" (#3221).
- *
- * ─── O que este teste protege ──────────────────────────────────────────────
- *
- * A camada mostra NEGÓCIO na Agenda, e negócio é dado de CRM: quem não vê o
- * funil não pode ver a data. A prova de permissão tem duas metades, e as duas
- * estão aqui:
- *
- *   1. **Piso de papel** — a rota exige `viewer` em `crm_leads`, o MESMO piso da
- *      leitura do quadro do funil. Se `requireRole` recusa, a resposta dele é o
- *      que sai: a rota não inventa uma segunda régua nem "só esconde campos".
- *   2. **Escopo de organização** — toda consulta leva `organization_id` do
- *      cookie validado ALÉM da RLS (que é piso, não escopo). O funil de outro
- *      tenant responde 404 e não uma lista vazia: "não existe" e "não tem
- *      negócio" são respostas diferentes, e a segunda mente.
- *
- * A visibilidade por pessoa (own / own_and_unassigned / all) é da policy
- * `crm_leads_select` → `fn_can_view_lead`, e não se reimplementa aqui: o que
- * este teste cobra é que a consulta saia pelo cliente de SESSÃO (com RLS) e não
- * por admin. É por isso que o `createClient` é mockado e conferido.
- *
- * O último caso é a decisão (c) da issue: campo de data que deixou de existir no
- * funil responde `campo_nao_e_data` (422), para a tela esquecer a escolha em vez
- * de mostrar grade vazia sem motivo.
- */
 // @vitest-environment node
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,14 +17,6 @@ const ETAPA = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
 type Linha = Record<string, unknown> & { id: string };
 
-/**
- * Supabase de mentira que aplica os filtros recebidos, como o PostgREST.
- *
- * Ele entende UM formato de coluna que o PostgREST também entende:
- * `custom_fields->>chave` — o caminho jsonb que a rota usa para filtrar por
- * data. Sem isso o dublê aceitaria qualquer string e o teste não provaria que o
- * filtro de data existe.
- */
 function fakeDb({
   pipelines,
   stages = [],
@@ -109,9 +74,6 @@ function fakeDb({
     let limite = Number.POSITIVE_INFINITY;
     consultas.push({ tabela: nome, filtros });
 
-    // Filtro, ordem e `limit` valem de verdade e nessa sequência: sem isso, o
-    // dublê não enxerga a fatia que o banco devolve, que foi onde a semana
-    // visível se perdeu.
     const resultado = () => {
       const achadas = linhas.filter((linha) => filtros.every((filtro) => casa(linha, filtro)));
       const ordenadas = ordem.length
@@ -400,9 +362,6 @@ describe("GET /api/v1/agenda/datas-dos-negocios", () => {
   });
 
   it("campo com sintaxe de filtro do PostgREST é recusado ANTES de virar consulta", async () => {
-    // `campo` é interpolado em `custom_fields->>campo`: uma vírgula ali seria
-    // sintaxe de filtro, não nome de campo — a régua da escrita do funil fecha
-    // essa porta, e nada chega ao banco.
     const res = await GET(req({ ...CONSULTA_BASE, campo: "data_inicio,status" }));
     const corpo = await res.json();
 
@@ -491,9 +450,6 @@ describe("GET /api/v1/agenda/datas-dos-negocios", () => {
 
       const corpo = await (await GET(req({ ...CONSULTA_BASE, campo_fim: "data_fim" }))).json();
 
-      // #3221: o meio entra recortado pela janela. "so-a-volta" começou em
-      // fevereiro — a ponta está fora e não aparece —, mas o meio dela cai na
-      // semana e aparece; "so-a-ida" só tem a ponta da ida dentro da janela.
       expect(
         corpo.data.itens.map((i: { dia: string; negocio: { id: string } }) => [i.dia, i.negocio.id]),
       ).toEqual([

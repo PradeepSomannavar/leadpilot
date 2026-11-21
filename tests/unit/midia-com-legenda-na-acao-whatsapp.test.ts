@@ -1,31 +1,3 @@
-/**
- * MÍDIA COM LEGENDA NA AÇÃO `send_whatsapp_message` (#2734).
- *
- * ═══ Por que este arquivo existe ═══
- *
- * Até esta entrega, a ação montava o envio com `{ type: "text", body }` na mão: a
- * mídia do Inbox e das campanhas (`sendMessageHandler`) nunca era alcançada daqui,
- * e um `media_url` no config era campo morto — validado pela tela e ignorado pelo
- * runtime. O que se prova aqui é o outro lado: COM mídia, o `body` sai como LEGENDA
- * da mídia pelo MESMO handler; e quando a mídia não pode sair — URL sem tipo
- * identificável, ou janela de 24 h fechada num canal de hetero-restrição — o
- * passo RECUSA com motivo em vez de mandar o texto solto no lugar dela.
- * #2972: os tipos que saem deixaram de ser só imagem e PDF (áudio, vídeo e
- * documento entraram), e o caso da planilha virou o CONTROLE disso.
- *
- * ═══ O que o dublê é, e o que ele não é ═══
- *
- * `sendMessageHandler` é dublado (é a fronteira do envio, e o que se mede é o que
- * CHEGA nele). `classificarMidiaComLegenda` e `canalAceitaTextoLivreAgora` — a régua
- * da janela, em `lib/channels/` — rodam de VERDADE sobre as linhas que o dublê do
- * banco devolve; dublar o veredito provaria só que a ação chama uma função.
- *
- * ═══ Anti-vacuidade ═══
- *
- * O caso sem mídia e o caso com a janela ABERTA ficam aqui de propósito: sem eles,
- * uma ação que recusasse todo envio — ou uma que nunca enviasse mídia — satisfaria
- * os casos de recusa inteiros.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
@@ -71,12 +43,6 @@ const FRONTEIRA = {
   demanda_revision: null,
 };
 
-/**
- * Dublê do cliente admin. Responde as DUAS leituras da régua da janela —
- * `conversations` (última entrada + sessão) e `channel_sessions` (provider) — com o
- * que cada caso precisa. Qualquer outra tabela seria ruído: a ação não lê mais nada
- * por conta própria (o envio é do handler).
- */
 function bancoFalso(input: { provider: string | null; ultimoInbound: string | null }) {
   const from = (tabela: string) => {
     const encadeavel: Record<string, unknown> = {};
@@ -136,10 +102,6 @@ beforeEach(() => {
 
 describe("send_whatsapp_message — SEM mídia (contrato de antes, intacto)", () => {
   it("manda texto puro e não consulta a janela de 24 h", async () => {
-    // Anti-vacuidade: o caminho de texto é o que já existia e o que a maioria das
-    // regras de produção usa. Se ele passasse a exigir a régua da mídia, toda regra
-    // de texto passaria a ler duas tabelas a mais por disparo — e uma leitura que
-    // falha barraria um envio que sempre saiu.
     const r = await executar(
       { channel_session_id: CANAL, template: "Oi, {{primeiro_nome}}!" },
       bancoFalso({ provider: "meta_cloud", ultimoInbound: null }),
@@ -188,9 +150,6 @@ describe("send_whatsapp_message — COM mídia, o texto vira LEGENDA", () => {
   });
 
   it("URL sem extensão conhecida e sem MIME: recusa com motivo, sem enviar nada", async () => {
-    // Sem pista de tipo, escolher entre mandar como `octet-stream` (chega como
-    // arquivo genérico) ou como imagem (quebra o PDF) seria adivinhar. Recusar é o
-    // único desfecho honesto.
     const r = await executar(
       { channel_session_id: CANAL, template: "Segue.", media_url: "https://cdn.exemplo/arquivo-sem-extensao" },
       bancoFalso({ provider: "waha", ultimoInbound: null }),

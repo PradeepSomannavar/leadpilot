@@ -1,11 +1,3 @@
-/**
- * G2-01 — helper único de autorização (spec 13 §4).
- *
- * Prova: 401 sem sessão; 403 forbidden_tenant sem org; 403 forbidden_role
- * padronizado com audit `authz.denied` (sem PII); grant no role mínimo;
- * fail-closed quando fn_user_role_in_org devolve null (membership revogado);
- * bypass de platform admin só com opt-in.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { orgAtivaDaApi, requireRole } from "@/lib/auth/require-role";
@@ -90,9 +82,6 @@ describe("requireRole — helper único (spec 13 §4)", () => {
     expect(body.error.code).toBe("forbidden_tenant");
   });
 
-  // #3876 — o gate do primeiro acesso é do SERVIDOR. A tela de troca é o
-  // caminho bonito; esta recusa é o que impede que a senha provisória alcance
-  // qualquer rota /api/v1 chamada direto.
   describe("gate da senha provisória (#3876)", () => {
     function sessaoComSenhaProvisoria(role: Role, senhaProvisoria: boolean) {
       session(role);
@@ -349,11 +338,6 @@ describe("org não operante e scope do platform admin (spec cobrança §4 item 4
   });
 });
 
-/**
- * `orgAtivaDaApi` — a org ativa das rotas que não passam por `requireRole`
- * (acabamentos do PR 1, itens 6 e 23). Org suspensa responde o MESMO 403 JSON
- * de `requireRole`, nunca o redirect de `resolveActiveOrg`.
- */
 describe("orgAtivaDaApi", () => {
   it("org suspensa → 403 org_suspended em JSON, com o requestId", async () => {
     session("admin", { orgStatus: "suspended" });

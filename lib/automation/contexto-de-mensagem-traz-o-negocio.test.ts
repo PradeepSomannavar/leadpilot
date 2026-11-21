@@ -1,21 +1,3 @@
-/**
- * #3974 — o contexto de MENSAGEM RECEBIDA passa a entregar o NEGÓCIO do contato.
- *
- * Antes, `buildContext` hidratava só `contact` em evento de mensagem
- * (`lib/automation/engine.ts`), então uma regra de "mensagem recebida" não
- * tinha como mover o card: `create_or_move_lead` sem `lead` no contexto cai no
- * ramo de CONTATO, que cria um negócio novo quando não acha um aberto no funil
- * de destino. O pedido da issue é justamente "quando o cliente responder, mover
- * o card para a etapa X" — e não há card no contexto.
- *
- * A regra escolhida para contato com VÁRIOS negócios é uma e está declarada no
- * código: o negócio ABERTO mais recente (a mesma escolha de
- * `negocioAbertoDoContato`, que é a fonte única da pergunta "o card do contato").
- *
- * O dublê aplica DE VERDADE os filtros `eq` e a ordem que o motor pede — um
- * filtro de organização esquecido muda a linha devolvida em vez de passar
- * despercebido.
- */
 import { describe, expect, it } from "vitest";
 
 import { buildContext } from "@/lib/automation/engine";

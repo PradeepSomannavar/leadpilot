@@ -1,26 +1,3 @@
-/**
- * O AVISO DO JEV NA CENTRAL FECHA SOZINHO, E É UM SÓ (migration 0500, partes 2
- * e 3 — o conserto da revisão da onda 3).
- *
- * O CHECK dos dois kinds e o fechamento quando uma pessoa assume ou a conversa
- * é encerrada estão em `jev-aviso-na-central.test.ts` (quem fecha é
- * `trg_fechar_avisos_do_jev_da_conversa`, o gatilho próprio da 0500; assumir
- * fecha só o de falar com uma pessoa). Aqui, o que só um Postgres real prova
- * do resto:
- *
- *  1. O aviso FECHA quando o pedido foi atendido por qualquer caminho, e só o
- *     da conversa certa: a conversa PASSADA a uma pessoa (a escrita do
- *     `performHumanHandoff`, do orquestrador do clima, da pausa manual — que
- *     nem toca no status) fecha o de falar com uma pessoa; o contato bloqueado
- *     fecha o de parar de receber, de todas as conversas dele.
- *  2. UM aviso por conversa e pedido: o índice único parcial, sem status. O
- *     segundo insert volta 23505 — é o sinal com que o gravador
- *     (`lib/ai/decisao/pedidos.ts`) REABRE o aviso que existe — e um clone com
- *     repetidos (quem rodou o PR antes do conserto) não quebra no `update.sh`:
- *     a migration os tira antes de criar o índice.
- *
- * Pelos `update`s que cada caminho faz, copiados de onde eles moram.
- */
 import { readFileSync } from "node:fs";
 
 import { beforeAll, describe, expect, it } from "vitest";
@@ -29,11 +6,6 @@ import { GOV_CONV_CLAIM, GOV_CONV_UNASSIGNED, GOV_ORG, GOV_SESSION, seedGov, sql
 
 const KINDS = ["jev_pedido_de_humano", "jev_parar_de_receber"] as const;
 
-/**
- * Um contato só deste arquivo, com duas conversas — o bloqueio vale para o
- * contato inteiro. Em dois números: uma conversa por contato e número é regra
- * do banco, e a segunda no mesmo número não nasceria.
- */
 const CONTATO_QUE_PARA = "cccccccc-0426-4000-8000-000000000001";
 const OUTRO_NUMERO = "cccccccc-0426-4000-8000-000000000021";
 const CONVERSA_1 = "cccccccc-0426-4000-8000-000000000011";
@@ -77,11 +49,6 @@ beforeAll(() => {
 });
 
 describe("o aviso de pessoa fecha quando a conversa é passada a uma pessoa, por qualquer caminho", () => {
-  /**
-   * A escrita de `performHumanHandoff` (lib/agent-engine/agent/human-handoff.ts):
-   * a regra de hoje, o descadastro ambíguo e a ferramenta `request_human_handoff`
-   * do modelo passam por ela. Com a conversa em `open`, o status nem muda.
-   */
   it("a passagem do turno (performHumanHandoff): fecha o de pessoa, e o de parar de receber fica", () => {
     limpar();
     for (const kind of KINDS) abrir(kind, GOV_CONV_UNASSIGNED);
@@ -95,11 +62,6 @@ describe("o aviso de pessoa fecha quando a conversa é passada a uma pessoa, por
     expect(avisosDa(GOV_CONV_CLAIM), "a vizinha fica").toEqual(["jev_pedido_de_humano=open"]);
   });
 
-  /**
-   * A pausa manual da IA (lib/escalacao/atendimento-manual.ts) grava só o
-   * silêncio e o `last_handoff_at`, sem tocar no status — o caso que o gatilho
-   * de atribuição da 0228 (`update of assigned_to_user_id,status`) não vê.
-   */
   it("a pausa manual (só silêncio e last_handoff_at, sem status): fecha o de pessoa", () => {
     limpar();
     abrir("jev_pedido_de_humano", GOV_CONV_UNASSIGNED);
@@ -182,11 +144,6 @@ describe("um aviso do Jev por conversa e pedido, no banco", () => {
     expect(avisosDa(GOV_CONV_UNASSIGNED)).toEqual(["jev_pedido_de_humano=open"]);
   });
 
-  /**
-   * O `update.sh` num clone que JÁ tem repetidos (quem rodou o PR antes do
-   * conserto): o trecho da migration que cria o índice tira os repetidos antes
-   * — fica o aberto — e não quebra.
-   */
   it("com repetidos no banco, a migration deduplica (fica o aberto) e cria o índice", () => {
     limpar();
     const migration = readFileSync("supabase/migrations/20260930170000_0500_avisos_do_jev_na_central.sql", "utf8");

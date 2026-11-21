@@ -14,33 +14,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * Migration 0181 — o acervo é da ORGANIZAÇÃO, e o agente escolhe o que lê.
- *
- * O que este arquivo mede é o que a migration promete, contra um Postgres real
- * com o `baseline.sql` aplicado — que é o arquivo que o self-hoster recebe.
- *
- * Os quatro casos que sustentam a mudança inteira:
- *
- *  1. **Duas fontes ativas do mesmo tipo cabem na organização.** Enquanto o
- *     índice `(agent_id, source_type) WHERE is_active` existia, o SEGUNDO PDF de
- *     qualquer organização colidia com 23505 — e todo arquivo enviado virava
- *     `source_type='policy'`.
- *  2. **A busca devolve só o material que o agente pode ler.** É o objetivo
- *     inteiro: dois assistentes, acervos diferentes, mesma organização.
- *  3. **Uma versão LEGADA (multi-fonte) continua respondendo por fonte.** É o
- *     que torna o backfill barato e o que mais fácil quebraria sem medição: as
- *     versões antigas contêm chunks de VÁRIAS fontes e não podem ser atribuídas
- *     a uma só.
- *  4. **O papel mais fraco não apaga a base.** As quatro tabelas de RAG ficaram
- *     de fora do aperto da 0150 e um `viewer` DELETAVA `ai_chunks` da própria
- *     organização falando direto com o PostgREST, com o JWT dele.
- *
- * Cada caso vem em PAR — o que deve ser barrado é barrado E o que deve passar
- * passa. Um teste só com a metade negativa fica verde se a tabela sumir, se a
- * policy negar todo mundo, ou se a fixture não existir.
- */
-
 const AGENTE_A = "dddddddd-1111-4000-8000-000000000001";
 const AGENTE_B = "dddddddd-1111-4000-8000-000000000002";
 const VERSAO_A = "dddddddd-2222-4000-8000-000000000001";
@@ -185,9 +158,6 @@ describe("0181 — a busca devolve só o material que o agente pode ler", () => 
   });
 
   it("uma versão LEGADA (multi-fonte) continua respondendo por fonte", () => {
-    // As duas fontes apontam para a MESMA `kb_version_id` — a forma de todas as
-    // versões anteriores à 0181. O predicado casa (kb_version_id,
-    // knowledge_source_id), então cada fonte recebe só o que é dela.
     const juntos = trechosDe([FONTE_A, FONTE_B]);
     expect(juntos).toHaveLength(2);
   });

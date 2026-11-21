@@ -1,15 +1,3 @@
-/**
- * Sonda da PEÇA 5 — o observador da travessia.
- *
- * O gatilho é HONESTO: o negócio esfria porque o RELÓGIO andou, e o worker roda
- * SEM ninguém tocar na linha do lead. É isso que tira a circularidade — se para
- * provar "esfriou" eu precisasse escrever no lead, estaria provando que sei
- * escrever no lead.
- *
- * O ANTES E O DEPOIS são medidos com hash de (id, updated_at) de TODOS os leads
- * da org: o worker não pode tocar `crm_leads` nem pelo trigger, senão invalida a
- * trava otimista do arrasto em voo — o 409 fantasma da 0075.
- */
 import { randomUUID } from "node:crypto";
 
 import { createClient } from "@supabase/supabase-js";
@@ -82,9 +70,6 @@ async function main(): Promise<void> {
   console.info(`1. negócio novo · estado=${await estado()} · linhas=${(await linhas()).length}`);
   console.info(`   worker: ${r1.travessias} travessias, ${r1.esfriaram} esfriaram`);
 
-  // ── O GATILHO: o RELÓGIO anda. Ninguém toca o lead. ──────────────────────
-  // O `update` abaixo É tocar o lead, então ele acontece ANTES da medição do
-  // hash: o experimento é sobre o WORKER não tocar, não sobre a preparação.
   await admin
     .from("crm_leads")
     .update({ last_activity_at: new Date(Date.now() - 100 * 3_600_000).toISOString() })
@@ -103,15 +88,6 @@ async function main(): Promise<void> {
   const r3 = await observaTravessias(admin, ORG);
   console.info(`3. segunda passada · ${r3.travessias} travessias (tem que ser 0) · linhas=${(await linhas()).length}`);
 
-  // ── e a volta: o negócio recebe interação REAL e reativa ─────────────────
-  // ⚠️ SEM `performed_at`: o banco preenche com `now()`, que é o relógio que
-  // TODO emissor de produção usa. A primeira versão desta sonda passava o
-  // relógio do CLIENTE e a timeline saiu FORA DE ORDEM — a `note`, criada
-  // depois, aparecia antes do `lead_cooled`. Medido: o banco está 2s à frente
-  // desta máquina. Nenhum código de produção escreve `performed_at` (conferido),
-  // então era artefato da sonda; mas o dia em que alguém passar o relógio do
-  // cliente, a linha do tempo inverte para eventos próximos — que é exatamente
-  // o caso interessante: ação humana seguida da reação do sistema.
   await admin.from("crm_lead_activities").insert({
     organization_id: ORG,
     lead_id: leadId,
@@ -127,17 +103,6 @@ async function main(): Promise<void> {
 
 }
 
-/**
- * A LIMPEZA RODA MESMO QUANDO A SONDA MORRE NO MEIO.
- *
- * Estava no fim do caminho feliz, e sonda morre no meio o tempo todo. Cada
- * morte dessas deixava uma cobaia no board do CRM Vivo contando como negócio de
- * verdade — duas tinham ficado, e só apareceram porque entraram por acaso na
- * screenshot de uma prova sobre outro assunto.
- *
- * A necessidade da limpeza e a chance de o caminho feliz completar são
- * INVERSAMENTE proporcionais: finalização vai onde roda sempre.
- */
 void main()
   .catch((e) => {
     console.error(e);

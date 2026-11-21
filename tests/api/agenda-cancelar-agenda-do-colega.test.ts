@@ -10,36 +10,6 @@ import {
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/**
- * A AGENDA DO COLEGA, NA ROTA — as duas posições da opção e os papéis.
- *
- * A decisão do mantenedor na issue #978 (16/09) é uma OPÇÃO POR ORGANIZAÇÃO,
- * LIGADA POR PADRÃO, e o defeito que este arquivo vigia é o de sempre nesta
- * base: uma regra que existe no banco e não existe na rota (ou o contrário).
- * Aqui a prova é de COMPORTAMENTO, no handler que a rota e as ferramentas MCP
- * chamam — não de texto: o que se mede é a escrita que aconteceu (ou não) e o
- * desfecho que quem pediu recebe.
- *
- * ─── O que cada caso fixa ────────────────────────────────────────────────────
- *
- *   `AGENTE` com o compromisso de OUTRA pessoa e a opção DESLIGADA é o caso da
- *   issue: tem de ser recusado, e recusado SEM tocar no banco.
- *
- *   `AGENTE` no compromisso DELE com a opção desligada continua podendo — a
- *   regra recorta por dono, não proíbe a agenda própria.
- *
- *   `GERENTE` e `ADMINISTRADOR` no compromisso de outra pessoa com a opção
- *   desligada continuam podendo: a decisão diz "Gerente e Administrador seguem
- *   podendo tudo", e uma recusa aqui seria a migration fazendo mais do que foi
- *   decidido.
- *
- *   `AGENTE` com a opção LIGADA é o estado de quem já instalou: nada mudou.
- *
- *   `ai_agent` com a opção desligada passa: IA e integração não são "um
- *   atendente" e não têm agenda própria — o escopo delas é declarado no PR da
- *   issue, e inventar recorte por dono aqui seria mudar o que ninguém decidiu.
- */
-
 const ORG = "00000000-0000-4000-8000-000000000001";
 const DONO = "00000000-0000-4000-8000-0000000000aa";
 const OUTRO = "00000000-0000-4000-8000-0000000000bb";
@@ -57,11 +27,6 @@ const linhaDoCompromisso = (owner: string | null) => ({
   time_zone: "America/Sao_Paulo",
 });
 
-/**
- * O cliente falso registra TODA chamada: é assim que o teste prova que a
- * recusa acontece ANTES da escrita (`fn_appointment_change` não aparece), e não
- * depois dela.
- */
 function sbDeTeste(linha: Record<string, unknown>, opcaoLigada: boolean | null, chamadas: string[]) {
   const api = {
     from(tabela: string) {
@@ -193,9 +158,6 @@ it("Compromisso SEM dono, opção desligada: o Atendente não mexe, o Gerente si
 });
 
 it("IA no compromisso de um colega, opção desligada: passa (não é um atendente)", async () => {
-  // Escopo DECLARADO no PR: a opção é sobre gente com agenda própria. Se um dia
-  // o mantenedor decidir recortar também IA e integração, este caso muda de
-  // propósito — e é ele que obriga a decisão a ser explícita.
   const chamadas: string[] = [];
   const sb = sbDeTeste(linhaDoCompromisso(DONO), false, chamadas);
 
@@ -204,18 +166,6 @@ it("IA no compromisso de um colega, opção desligada: passa (não é um atenden
   expect(salvo).toMatchObject({ status: "cancelled" });
   expect(chamadas).toContain("rpc:fn_appointment_change");
 });
-
-/**
- * ─── O MESMO RECORTE NA REMARCAÇÃO (`alterarAgendamentoHandler`) ─────────────
- *
- * A issue #978 é literal: "qualquer Atendente cancela ou REMARCA o compromisso
- * de qualquer colega". Os dois handlers usam a MESMA função
- * (`exigeDonoDoCompromisso`) — e é justamente por serem dois lugares que a
- * guarda volta a faltar num deles sem ninguém ver. Aqui a remarcação é
- * exercitada pelo caminho em que a recusa tem de vencer ANTES de qualquer
- * consulta de grade: com a opção desligada e o compromisso de outro, a recusa
- * sai em `exigeDonoDoCompromisso` e `fn_appointment_change` não é chamada.
- */
 
 const NOVO_INICIO = "2026-09-21T13:00:00.000Z";
 

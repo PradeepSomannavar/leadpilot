@@ -1,14 +1,3 @@
-/**
- * A grade da semana no CELULAR mostra um dia por vez.
- *
- * Por que isto tem teste: sete colunas em 360px dão ~44px cada, e a célula de
- * meia hora vira um alvo de ~44x24px. Errar o toque passa a ser o caso comum.
- * Quem marca horário está com o cliente na frente, no celular, com uma mão.
- *
- * O teste não mede pixel (jsdom não faz layout): ele prova a REGRA — quais
- * colunas carregam a classe que as esconde abaixo de `md`, e quais não. A prova
- * visual real é a spec de Playwright em 360px.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 

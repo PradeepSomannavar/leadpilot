@@ -1,30 +1,3 @@
-/**
- * #2052 — CONFIGURAR o agente por Bearer `dsk_…`, sem navegador.
- *
- * A porta `GET /api/v1/ai/agents/:id/versions/:vid` exigia sessão de cookie
- * (`requireRole` + MFA de sessão) e respondia 401 a um token de servidor. Ela
- * passa a chamar `lib/api/auth-dual.ts`, como as demais rotas de configuração.
- *
- * O que não pode regredir:
- *
- *  1. Bearer com `config:read` E papel admin é ACEITO: a org sai da LINHA DO
- *     TOKEN (a rota filtra `organization_id` por ela), a sessão nem é
- *     consultada, e a resposta é do banco — 404, não 401.
- *  2. RECUSA: sem o escopo exigido → 403; com o escopo mas papel abaixo do
- *     mínimo do token (`tokenRole: "admin"`) → 403; token inválido → 401.
- *     `mcp:write` sozinho não vira poder a mais nesta porta de leitura.
- *  4. DECISÃO DO MANTENEDOR (PR #2194): configurar o agente é escopo PRÓPRIO
- *     (`config:read`/`config:write`). O token que JÁ existe nas VPS —
- *     `mcp:read`/`mcp:write` + `role:admin` — não ganha nada na atualização:
- *     403 em toda porta desta issue. Só um token NOVO com `config:write` edita,
- *     testa, publica, pausa e arquiva, e a auditoria grava o id do token.
- *  3. Sem `Authorization`, o caminho é a SESSÃO de sempre: `requireRole` manda
- *     e, sem sessão, 401 — igual antes desta issue.
- *
- * Os quatro caminhos também precisam de entrada em `lib/auth/public-paths.ts`
- * (sem ela o `proxy.ts` devolve 401 antes do handler); a cobertura deles está
- * em `lib/api/auth-dual.test.ts`.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -163,10 +136,6 @@ describe("configurar o agente por token (issue #2052)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Decisão do mantenedor (PR #2194): escopo próprio, token antigo não ganha nada.
-// ---------------------------------------------------------------------------
-
 const BEARER = { authorization: "Bearer dsk_abc_def", "content-type": "application/json" };
 
 type Porta = { nome: string; chamar: () => Promise<Response> };
@@ -269,9 +238,6 @@ describe("token que JÁ existe não ganha poder de configuração (decisão do P
   });
 });
 
-// A fronteira que a decisão cria: ler NÃO é escrever. O token oferecido na
-// tela como "Ler a configuração do agente" não publica, não testa, não edita
-// rascunho, não pausa e não arquiva.
 describe("config:read não escreve; config:write passa da auth", () => {
   it.each(PORTAS_DE_ESCRITA)("$nome: config:read + role:admin → 403", async ({ chamar }) => {
     token({ scopes: ["config:read", "role:admin"], role: "admin" });

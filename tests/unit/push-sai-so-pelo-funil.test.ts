@@ -1,11 +1,3 @@
-/**
- * TODO PUSH SAI PELO FUNIL de `lib/notifications/web_push.ts`.
- *
- * É lá que a opção da empresa sobre o que aparece com a tela bloqueada é
- * aplicada (`lib/notifications/tela-bloqueada.ts`). Um segundo caminho até o
- * serviço de push — outro import de `web-push`, outro `sendNotification(` —
- * entregaria o payload sem passar pela redação.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";

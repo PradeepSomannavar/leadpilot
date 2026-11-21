@@ -80,10 +80,6 @@ describe("criar contato no negócio · autorização", () => {
     expect(createContactHandler).not.toHaveBeenCalled();
   });
 });
-// No "Só os seus" a conversa do contato novo só nasce do Atendente se o ator
-// levar o PAPEL — a decisão real (`donoDaConversaDoCadastro`) sai cedo sem ele.
-// Pela porta comum (Contatos › Novo contato) o papel sempre foi junto; por aqui
-// faltava, e a conversa nascia sem dono, invisível na Inbox de quem cadastrou.
 describe("criar contato no negócio · dono da conversa no modo own", () => {
   const atorPassado = () => vi.mocked(createContactHandler).mock.calls[0]![1].actor;
   it("Atendente: a conversa nasce dele, e o papel do corpo é ignorado", async () => {

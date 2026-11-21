@@ -1,15 +1,3 @@
-/**
- * O PAINEL DE QUEM DISCOU NÃO SOME QUANDO A RESPOSTA DO "CHAMAR" CHEGA.
- *
- * `voz-painel-nao-some-com-a-resposta.test.ts` prende a função pura; este
- * arquivo prende o CALL SITE, montando o hook de verdade. Sem ele, voltar
- * `startCall` a `setCall(res.data)` passava em toda a suíte.
- *
- * A ordem medida em produção: a ponte grava a ligação, o Realtime a entrega com
- * `owner_user_id`, e só então a rota responde. Substituir a linha pela resposta
- * fazia `minha` depender do que a resposta trouxe — e o painel, com o botão de
- * desligar, some quando ela não traz o dono.
- */
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";

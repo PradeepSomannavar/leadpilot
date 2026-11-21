@@ -1,22 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * #2316 — o segundo evento da mesma pessoa NÃO é reenvio: é o card sendo
- * ATUALIZADO.
- *
- * A ferramenta de fora manda cadastro → Pix gerado → pagou → cadastrou o
- * primeiro talhão para a MESMA pessoa, sempre com o mesmo `external_id`. Hoje
- * os eventos 2/3/4 caem no `outcome: "duplicado"` (linhas 343 e 609 do webhook
- * de entrada): o valor pago, a área e a etapa nunca chegavam ao card.
- *
- * A régua é UMA, e ela é o DADO, não o id: o envio trouxe campo DIFERENTE do
- * que o card tem → atualiza (`atualizado`); repetiu o que já estava gravado →
- * idempotência de sempre (200 com o lead existente, nada muda, `duplicado`).
- * Os dois caminhos — o fast-path de dedup e a corrida do retry, em que o
- * índice único derruba o segundo INSERT — passam por essa mesma régua.
- */
-
 const h = vi.hoisted(() => ({
   registrar: vi.fn(async () => undefined),
   criarLead: vi.fn(),
@@ -26,11 +10,6 @@ const h = vi.hoisted(() => ({
   leituras: new Map<string, Array<Record<string, unknown>>>(),
 }));
 
-/**
- * Cadeia do PostgREST que só sabe resolver na hora do `await` — o caminho que
- * a rota percorre (select/eq/eq/maybeSingle, insert, order) devolve sempre a
- * MESMA cadeia, e a resposta vem da fila `h.leituras`.
- */
 function cadeia(tabela: string): unknown {
   const proxima = (): Record<string, unknown> => {
     const fila = h.leituras.get(tabela) ?? [];
@@ -59,12 +38,6 @@ const FONTE = {
   redirect_to: null,
   is_active: true,
   authorize_ai_on_capture: false,
-  /**
-   * A OPÇÃO LIGADA (#2316, migration 0683): estes casos medem o comportamento
-   * das ferramentas que integram de verdade, com a fonte configurada para
-   * atualizar. Que o PADRÃO seja desligado — e que o card de outra fonte fique
-   * de fora — é o que a `webhook-atualizacao-de-card-e-opcao-por-fonte` cobre.
-   */
   update_existing_lead_on_capture: true,
 };
 

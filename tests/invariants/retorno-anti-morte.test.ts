@@ -7,27 +7,6 @@ import { applyScheduleFollowup } from "@/lib/agent-engine/agent/schedule-followu
 import { cancelaRetorno, listaRetornos, situacaoDoRetorno } from "@/lib/followup/retorno";
 import { criaRetornoDbPg } from "@/lib/followup/retorno-pg";
 
-/**
- * O ANTI-MORTE, contra Postgres real e pelo CÓDIGO DE PRODUÇÃO.
- *
- * ⚠️ Este arquivo não escreve SQL de retorno à mão de propósito. INSERT manual
- * prova que o banco aceita uma linha que EU montei; o que precisa ser provado é
- * que o caminho que roda em produção monta a linha certa e que o banco a aceita.
- * Por isso ele chama `applyScheduleFollowup` — a mesma função que o motor do
- * agente executa num turno — contra o Postgres efêmero do `pnpm test:db`, por um
- * `pg.Pool` de verdade.
- *
- * As quatro coisas que só este arranjo consegue provar:
- *
- *  1. **Agendar emite atividade que o banco ACEITA.** `crm_lead_activities` tem
- *     FK em `actor_agent_id` e CHECK de lastro; um stub aceitaria qualquer coisa.
- *  2. **O guard anti-empilhamento vale no banco**, não só na leitura em memória.
- *  3. **Cancelado ≠ disparado.** Antes da 0102 as duas situações eram
- *     `enabled = false` e o agente não tinha como distinguir ao retomar.
- *  4. **A organização está na QUERY**, não só no chamador: o adaptador roda com
- *     `pg` direto (sem RLS), então o filtro explícito é a única defesa.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -127,9 +106,6 @@ describe("agendar o retorno — o próximo passo existe e é visível", () => {
   });
 
   it("emite atividade que o banco ACEITA, ancorada no negócio do contato", () => {
-    // A âncora é o ponto: `crm_lead_activities.lead_id` é NOT NULL e o retorno
-    // viaja por contato. Se o roteamento contato→negócio falhasse, não haveria
-    // linha nenhuma — e o card pararia de esfriar sem nada explicando por quê.
     const linha = psql(`
       select type || '|' || lead_id::text || '|' || actor_kind || '|' || coalesce(actor_agent_id::text, 'sem-agente')
         from crm_lead_activities
@@ -172,9 +148,6 @@ describe("cancelar o retorno — o humano decide e o agente descobre", () => {
     `).split("|");
 
     expect(enabled).toBe("false");
-    // ⚠️ A DIFERENÇA QUE A 0102 EXISTE PARA CRIAR: `enabled=false` sozinho é
-    // ambíguo. Sem `cancelled_at`, a linha abaixo seria idêntica à de um retorno
-    // que disparou — e o agente reagendaria o que uma pessoa acabou de desmarcar.
     expect(cancelledAt).not.toBe("");
     expect(motivo).toBe("desmarcado por uma pessoa da equipe");
     expect(situacaoDoRetorno({ enabled: false, cancelled_at: cancelledAt! })).toBe("cancelado");

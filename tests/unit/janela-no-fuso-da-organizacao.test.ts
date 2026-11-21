@@ -1,16 +1,3 @@
-/**
- * A JANELA DE ENVIO DE QUEM NUNCA ESCOLHEU FUSO NO NÚMERO É A DA ORGANIZAÇÃO.
- *
- * Medido numa instalação real (organização em `Europe/Lisbon`, número sem linha
- * em `channel_knobs`): a janela 7h–22h era avaliada em `America/Sao_Paulo`, o
- * literal de `PACING_DEFAULTS`. Em Lisboa isso é 11h–02h — o agente adiava até
- * as 11h a resposta a quem escreveu às 9h, e podia escrever às 2h da manhã.
- *
- * O instante de todos os casos é o mesmo: 08:00Z de um dia de julho, que é
- * 09:00 em Lisboa (WEST, UTC+1) e 05:00 em São Paulo (UTC-3). A janela padrão
- * 7h–22h está ABERTA num e FECHADA no outro — então cada caso só passa se o
- * fuso lido for o da organização.
- */
 import { describe, expect, it } from "vitest";
 
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";

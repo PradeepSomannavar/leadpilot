@@ -1,18 +1,3 @@
-/**
- * A fila do rodízio (#2041) NO EDITOR DE REGRAS — dois defeitos que a prova
- * pela tela achou e que este arquivo guarda:
- *
- *   1. ao reabrir a regra, a fila mostrava o começo do user_id ("c405a1bb")
- *      por ~0,6–0,9 s, até `/api/v1/team/assignable` responder. Agora é um
- *      esqueleto, e o id nunca aparece enquanto a lista carrega;
- *   2. a 360px o nome dividia a linha com 4 botões de 44px e ficava com 51px
- *      ("Ana 2…") — e com 0px quando a pessoa estava pausada. Agora o item tem
- *      duas partes que quebram de linha: nome + selo numa, botões na outra.
- *
- * jsdom não faz layout, então (2) aqui é a ESTRUTURA que permite a quebra (os
- * botões fora do grupo do nome, o item com `flex-wrap`); a largura em pixels se
- * mede na tela, a 360 e a 1280, com `getBoundingClientRect`.
- */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";

@@ -1,49 +1,3 @@
-/**
- * A ACOLHIDA AUTOMÁTICA NÃO PODE ENCOSTAR NO CÓDIGO DE QUEM ABRIU O PR.
- *
- * ## O que está sendo vigiado, e por que este arquivo existe
- *
- * `.github/workflows/acolhida.yml` roda em `pull_request_target`. Esse gatilho é a
- * única maneira de comentar num PR de fork — o `GITHUB_TOKEN` de `pull_request` em
- * fork é read-only — e ele vem com o preço: o job roda no contexto da BASE, com os
- * SEGREDOS do repositório e com permissão de escrita, disparado por quem é de fora.
- *
- * Todo o desenho daquele arquivo é uma única aposta: o job não encosta em NADA que
- * venha do PR. As quatro propriedades abaixo são essa aposta escrita como gate.
- * Nenhuma delas é opinião de estilo — cada uma corresponde a um caminho publicado
- * de escalada em `pull_request_target`:
- *
- *   1. ZERO `uses:` (⇒ zero `actions/checkout`) e zero chave `ref:`. Um checkout com
- *      `ref: github.event.pull_request.head.sha` põe a árvore do fork no runner que
- *      já tem os segredos; a partir daí qualquer `npm install`, script de
- *      `package.json` ou action local do fork executa com eles à mão.
- *   2. `permissions` é EXATAMENTE `pull-requests: write`. Declarar o bloco zera todo
- *      escopo não citado. `contents: write` aqui daria commit na `main` a um evento
- *      disparado por terceiro; `actions: write` daria aprovar e re-executar workflow.
- *   3. NENHUM `${{ }}` dentro de `run:`. Título, corpo e nome de branch são texto
- *      escolhido pelo autor do PR, e a interpolação acontece ANTES de o shell
- *      existir: `${{ github.event.pull_request.title }}` num `run:` é execução de
- *      comando, não leitura de string. A asserção é sobre a linha CRUA, comentário
- *      de shell incluído — o Actions interpola lá também.
- *   4. O gatilho é só `opened`. `synchronize`/`reopened` fariam a acolhida chegar a
- *      cada push, e ampliariam a janela em que um workflow privilegiado dispara.
- *
- * ## O instrumento, e por que ele começa por um controle positivo
- *
- * Não há parser YAML nas dependências (`yaml`/`js-yaml` não estão em `dependencies`
- * nem `devDependencies` — js-yaml só existe como transitiva do eslint, e depender de
- * transitiva é dívida): a mesma constatação de `tests/unit/workflows-tem-permissions.test.ts`
- * e `tests/unit/gatilho-dos-jobs-de-entrega.test.ts`. Então: recorte por indentação
- * + CONTROLE POSITIVO. Sem o controle, um recorte que parou de casar devolve lista
- * vazia, "nenhum `${{ }}` em `run:`" fica verde por vacuidade, e o gate vigia nada.
- *
- * ## O que ele NÃO prova
- *
- * Nada aqui executa o workflow. Que o `gh api` responda, que o token com
- * `pull-requests: write` consiga comentar, e que o `if:` de fork case como escrito —
- * isso só a primeira execução real prova. O que este arquivo garante é que as
- * propriedades de segurança do desenho não sejam apagadas por uma edição futura.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -52,24 +6,10 @@ import { describe, expect, it } from "vitest";
 const ARQUIVO = join(process.cwd(), ".github/workflows/acolhida.yml");
 const LINHAS = readFileSync(ARQUIVO, "utf8").split("\n");
 
-/**
- * Linhas com o comentário YAML zerado, preservando a numeração.
- *
- * Vale para as asserções de ESTRUTURA: o cabeçalho daquele arquivo explica por
- * escrito o que ele não faz, e cita `actions/checkout`, `actions: write` e
- * `${{ }}`. Um `#` não pode reprovar o gate — nem satisfazê-lo.
- */
 const EFETIVAS = LINHAS.map((l) => (l.trimStart().startsWith("#") ? "" : l));
 
 const recuo = (l: string) => l.length - l.trimStart().length;
 
-/**
- * O conteúdo CRU de cada `run:`, comentário de shell incluído.
- *
- * Cru de propósito: o Actions substitui `${{ }}` no texto inteiro do script antes
- * de entregá-lo ao shell, então um `${{ }}` dentro de um `# comentário` do bash é
- * exatamente tão executável quanto um fora dele.
- */
 function blocosRun(): { linha: number; conteudo: string[] }[] {
   const blocos: { linha: number; conteudo: string[] }[] = [];
 
@@ -122,15 +62,9 @@ const textoDosRuns = runs.flatMap((b) => b.conteudo).join("\n");
 
 describe("acolhida: um workflow privilegiado que não toca no código do fork", () => {
   it("o instrumento está vivo: acha o job, o `run:` e as interpolações do arquivo", () => {
-    // Controle positivo das quatro asserções seguintes. Sem ele, um recorte que
-    // parou de casar devolve lista vazia e tudo passa por vacuidade — o modo de
-    // falha mais comum desta classe de teste.
     expect(LINHAS.length, "linhas lidas de acolhida.yml").toBeGreaterThan(50);
     expect(runs.length, "blocos `run:` recortados").toBe(1);
     expect(runs[0]!.conteudo.length, "linhas dentro do `run:`").toBeGreaterThan(20);
-    // E o recorte de `${{ }}` enxerga alguma coisa: o arquivo TEM interpolação —
-    // ela vive em `env:`, que é o lugar seguro. Se nem essa fosse vista, a
-    // asserção "nenhuma em `run:`" não estaria medindo nada.
     const emEnv = mapeamento("env", 8).filter((l) => l.includes("${{"));
     expect(emEnv.length, "interpolações lidas no bloco `env:` do passo").toBeGreaterThanOrEqual(4);
   });
@@ -236,16 +170,6 @@ describe("acolhida: um workflow privilegiado que não toca no código do fork", 
   });
 
   it("a mensagem continua dizendo as três coisas, e nenhuma delas avalia o PR", () => {
-    // O molde é `triagem/references/resposta-ao-contribuidor.md`, seção "Acolhida".
-    // A acolhida é segura de ser automática porque não fala do mérito; se alguém
-    // esvaziar o texto, ela deixa de fazer o trabalho pelo qual existe.
-    //
-    // A primeira asserção cobra o PONTEIRO, nunca a lista: a mensagem manda olhar os
-    // checks `Required` do próprio PR porque quem mexe na branch protection não passa
-    // por aqui. Uma lista de nomes escrita nesta mensagem envelheceria sozinha, no PR
-    // de um estranho e sem nenhum gate para avisar — foi o que aconteceu com o bullet
-    // que esta asserção substituiu, sobre um check que este repositório deixou de
-    // receber.
     expect(
       textoDosRuns,
       "a mensagem diz onde olhar o CI: os checks `Required` do próprio PR",

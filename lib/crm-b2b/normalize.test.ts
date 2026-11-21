@@ -4,16 +4,6 @@ import { createBrasilApiClient, mapBrasilApiToCompanyFields } from "@/lib/brasil
 import { formatCnpj, normalizeCnpj, normalizePersonName } from "@/lib/crm-b2b/normalize";
 import { applyMapping, suggestColumnMapping } from "@/lib/crm-b2b/spreadsheet";
 
-/**
- * A tabela da régua de CNPJ, caso a caso (#3495). O formato alfanumérico é o da
- * Receita Federal: 12 posições de dígito OU letra e 2 dígitos verificadores, com
- * a letra em MAIÚSCULA. `12.ABC.345/01DE-35` é o exemplo canônico da Nota
- * Técnica — sem dono real, DV 35 conferido pelo mod-11 de lá.
- *
- * A RÉGUA É UMA SÓ: quem confere o dígito aqui é `isValidCnpj`, a mesma função
- * da cobrança (`lib/cobranca/documento.ts`), e o teste dos dois caminhos é o
- * mesmo, abaixo em `lib/cobranca/documento.test.ts`.
- */
 const VALIDOS: Array<[string, unknown, string]> = [
   ["numérico com máscara", "11.222.333/0001-81", "11222333000181"],
   ["numérico sem máscara", "11222333000181", "11222333000181"],
@@ -23,11 +13,6 @@ const VALIDOS: Array<[string, unknown, string]> = [
   ["alfanumérico em minúsculas", "12.abc.345/01de-35", "12ABC34501DE35"],
 ];
 
-/**
- * Os que a rota de empresa tem de recusar com mensagem, não gravar. O caso que
- * dava empresa fantasma é o DV errado com 14 dígitos e máscara certa; o
- * alfanumérico com DV trocado só se distingue do válido pelo mod-11.
- */
 const INVALIDOS: Array<[string, unknown]> = [
   ["numérico com o DV errado e máscara certa", "11.222.333/0001-00"],
   ["numérico com o DV errado, sem máscara", "11222333000100"],

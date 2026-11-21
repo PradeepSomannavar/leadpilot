@@ -5,24 +5,6 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { criarOrigemDeFollowup } from "./followup-service-origin";
 import { seedGov, GOV_AGENT_A } from "./gov-helpers";
 
-/**
- * Compromisso sem Google Meet nunca chegava ao cliente.
- *
- * A entrega transacional já resolvia fila, canal, fronteira de atendimento e
- * autorização. Ela só não valia para compromisso PRESENCIAL ou POR TELEFONE,
- * porque três exigências eram incondicionais — `meeting_state='ready'` e
- * `meeting_url is not null` na vigência, na ação, e no ENFILEIRADOR.
- *
- * A do enfileirador é a mais fácil de esquecer e a pior: num compromisso
- * presencial o estado é `not_requested` para sempre, então a entrega era
- * autorizada, o gatilho saía por ali, e nada acontecia — em silêncio.
- *
- * Arquivo do autor, portado pela triagem no recorte do #803. Ele foi o que
- * revelou que a fatia estava incompleta: eu tinha mudado o porteiro do envio e
- * a ação, e NÃO o gatilho — com o gatilho intacto, a entrega de um presencial
- * ficava em `waiting_for_link` para sempre, sem job, sem aviso e sem erro.
- */
-
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 5,

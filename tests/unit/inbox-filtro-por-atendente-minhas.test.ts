@@ -1,13 +1,6 @@
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A aba Minhas IGNORA o atendente escolhido pelo gerente (a lista da aba pede
- * `assigned_to=me`, que vence a escolha). O badge dela tem de
- * ignorar também: com o atendente X escolhido numa outra aba, "Minhas" contava
- * `eu E X` — zero — e ao clicar a lista mostrava as conversas do gerente.
- * Badge que conta o que a aba não mostra é o defeito que a rota existe para impedir.
- */
 const ORG = "0a0a0a0a-0000-4000-8000-000000000001";
 const GERENTE = "0a0a0a0a-1111-4000-8000-000000000001";
 const ATENDENTE = "0a0a0a0a-1111-4000-8000-000000000002";

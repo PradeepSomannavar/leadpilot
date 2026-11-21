@@ -11,14 +11,6 @@ import {
   type PointerDeCaso,
 } from "./gatilho-caso";
 
-/**
- * A DECISÃO do gatilho de caso, isolada do banco: quando ignora, quando enrolla,
- * quando cancela e o que grava de proveniência. As garantias que só o Postgres
- * pode dar — o índice de um-vivo-por-contato, o gate contra `ai_agent_versions`
- * real, o trigger que emite — vivem no invariante, porque um fake que devolve
- * `inserted:false` prova apenas que o código lê a própria fixture.
- */
-
 const ORG = "11111111-1111-1111-1111-111111111111";
 const POINTER = "22222222-2222-2222-2222-222222222222";
 const AGENT = "33333333-3333-3333-3333-333333333333";
@@ -143,9 +135,6 @@ describe("gatilho de caso — abertura", () => {
     expect(s.enrolled).toBe(1);
     expect(s.matched).toBe(true);
 
-    // ⚠️ ESTE PRODUTOR É O PRIMEIRO DO REPO A ESCREVER `conversation_id`. A
-    // coluna existia desde a 0054, era LIDA pelo motor, e ninguém gravava. Sem
-    // ela o cancelamento pelo fechamento não teria por onde achar a linha.
     expect(reg.enrollments[0]).toMatchObject({
       conversation_id: CONVERSA,
       contact_id: CONTATO,
@@ -247,11 +236,6 @@ describe("gatilho de caso — abertura", () => {
 });
 
 describe("gatilho de caso — teto de idade", () => {
-  /**
-   * O drain leva 50 por tick e não tem janela de recência: tipo sem handler fica
-   * `pending` para sempre. Se a migration subir antes do código, o primeiro
-   * drain enrollaria casos de dias atrás de uma vez.
-   */
   it("evento além do teto é DESCARTADO e contado em vencidos", async () => {
     const reg = registro();
     const velho = new Date(AGORA.getTime() - IDADE_MAXIMA_MS - 1_000).toISOString();
@@ -271,9 +255,6 @@ describe("gatilho de caso — teto de idade", () => {
   });
 
   it("SEM created_at o evento passa — falhar aberto na informação", async () => {
-    // `EventRow.created_at` é opcional (26 arquivos constroem fixtures). Sem a
-    // idade não dá para AFIRMAR que o evento é velho, e descartar na dúvida
-    // perderia um evento bom. O caminho de produção sempre traz o campo.
     const reg = registro();
     const s = await aplicaGatilhoDeCaso(deps(fakeDb({ reg })), evento({ created_at: undefined }));
     expect(s.enrolled).toBe(1);
@@ -306,9 +287,6 @@ describe("gatilho de caso — fechamento", () => {
   });
 
   it("perdeu a corrida com o motor: não conta como cancelado nem grava evento", async () => {
-    // `cancelaEnrollment` devolve false quando o UPDATE não casa a linha — o
-    // tick concluiu o enrollment entre a leitura e a escrita. Contar assim mesmo
-    // faria o resumo afirmar um efeito que não houve.
     const reg = registro();
     const s = await aplicaGatilhoDeCaso(
       deps(fakeDb({ reg, vivos: [{ id: ENROLLMENT, current_node_id: null }], cancelaFalha: true })),

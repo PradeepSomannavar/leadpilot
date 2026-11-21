@@ -1,32 +1,3 @@
-/**
- * A LINHA DO TESTE NA ABA "EXECUÇÕES" LEVA A PERGUNTA E A RESPOSTA (#4426).
- *
- * ─── O defeito medido ──────────────────────────────────────────────────────
- *
- * Quem testa uma versão do agente vê nascer uma linha em "Execuções", com
- * tokens, custo e latência — e, ao abrir, o drawer diz "Sem trace disponível."
- * A mensagem que a pessoa digitou e o que a IA respondeu só existem no
- * `TestPanel` enquanto ele está aberto: o POST `/test` montava `finalText` e o
- * devolvia no corpo, mas gravava em `ai_agent_runs` só status, data e
- * `tool_calls`. O texto morria com a próxima execução (`setResult(null)`).
- *
- * ─── Por que o teste é sobre as DUAS pontas ────────────────────────────────
- *
- * Gravar sem devolver deixa o histórico igual (o dado existe e a tela não o
- * mostra); devolver sem gravar é pior — o drawer afirmaria um texto que não foi
- * guardado. Este arquivo prende as duas:
- *  - POST `/test` — a escrita: `input_text` no INSERT e `output_text` no
- *    fechamento da linha;
- *  - GET `/runs` — a leitura: a linha do teste (dry-run) chega à tela com o
- *    texto, e a execução REAL continua sem texto (nada é emprestado entre
- *    linhas).
- *
- * A ligação entre as duas pontas é `llm_calls.preview_run_id` → `ai_agent_runs.id`:
- * a rota da aba lê `llm_calls` (é o motor que responde de verdade) e é por esse
- * id que ela busca o run de prévia que guarda o texto. Sem ele, "procurar o run
- * do teste" seria adivinhar por horário — e dois testes simultâneos do mesmo
- * agente trocariam de texto entre si.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -107,13 +78,6 @@ function bancoDoTeste() {
   return { admin, inserts, updates };
 }
 
-/**
- * O dublê do GET: responde as duas tabelas que a rota lê.
- *
- * `ai_agent_runs` é consultada por `.in("id", [...])` — o texto do teste é
- * buscado pelos ids que as linhas de `llm_calls` apontam, e não pela organização
- * inteira.
- */
 function bancoDaAba(
   textos: Record<
     string,
@@ -226,9 +190,6 @@ describe("POST /test — a pergunta e a resposta ficam gravadas (#4426)", () => 
       proposals: [],
       trace: [],
       midia: [],
-      // #4129 acrescentou `materiais` ao resultado do sandbox e a rota passou a
-      // reprovar o teste quando algum material falha — o dublê tem de trazer o
-      // campo, senão a rota estoura em `undefined.some` e devolve 422.
       materiais: [],
     });
   });
@@ -300,9 +261,6 @@ describe("GET /runs — a linha do teste leva o texto; a execução real não (#
     expect(doTeste?.["is_dry_run"]).toBe(true);
     expect(doTeste?.["input_text"]).toBe(PERGUNTA);
     expect(doTeste?.["output_text"]).toBe("Entregamos, sim: até as 18h.");
-    // O texto é buscado pelo id do run de prévia, não pela organização: um
-    // `select` sem filtro traria o texto de TODOS os testes do agente para todas
-    // as linhas — o mesmo defeito de escopo que esta onda conserta em outro lugar.
     expect(db.pedidos).toEqual([{ tabela: "ai_agent_runs", coluna: "id", valores: [RUN] }]);
   });
 
@@ -326,10 +284,6 @@ describe("GET /runs — a linha do teste leva o texto; a execução real não (#
   });
 
   it("leva as ações propostas do teste para o trace — sem nada em `llm_calls`", async () => {
-    // O trace do drawer desenha `tool_calls`. A prévia grava as propostas em
-    // `ai_agent_runs.tool_calls`; a linha de teste só as mostra se a rota as
-    // trouxer do MESMO run. Antes desta fatia a linha chegava com `null` e o
-    // drawer dizia "Sem trace disponível." mesmo com as ações no banco.
     const propostas = [
       { tool: "save_lead_note", arguments: { headline: "Prefere ligação à tarde" } },
     ];

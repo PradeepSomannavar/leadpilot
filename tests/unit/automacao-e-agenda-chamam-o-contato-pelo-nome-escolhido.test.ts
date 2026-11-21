@@ -5,9 +5,6 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ rpc: async () => ({ data: null, error: null }) }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// O dublê de funil importa `requireRole`/`createClient` de verdade; sem estes
-// mocks a importação real valida env no boot (mesmo padrão de
-// `lib/automation/actions/create-or-move-lead.test.ts`).
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
@@ -16,26 +13,6 @@ import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/create-or-move-lead";
 import type { ActionCtx } from "@/lib/automation/types";
 import { ORG_ID, PIPE, etapa, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
-
-/**
- * DOIS PONTOS QUE MONTAVAM O NOME DO CONTATO À MÃO, E QUE A GUARDA DE TEXTO
- * SOZINHA NÃO SEGURA.
- *
- * A revisão do #907 achou mais cópias da cadeia `name ?? display_name` fora da
- * função central, todas SEM a guarda de identificador técnico. Elas foram
- * convertidas, e `tests/unit/rotulo-do-contato.test.ts` reprova quem remontar a
- * cadeia por TEXTO. Texto não é comportamento: um `contact.phone_number ??
- * "Lead da automação"` que largasse o nome inteiro passaria por qualquer regex
- * sobre `display_name`. Este arquivo assere o que sai.
- *
- *  - **o título do negócio que a automação cria.** É o único dos pontos em que
- *    o nome é GRAVADO (`crm_leads.title`), e título de negócio não se reescreve
- *    sozinho depois — um `Contato 543134@lid` ali fica no quadro para sempre.
- *  - **o nome do contato na listagem da agenda** (`listaAgendamentos`), que a
- *    grade mostra e que o AGENTE lê para dizer "você já tem consulta marcada".
- *    O embed do PostgREST chega objeto OU array conforme o gerador de tipos; as
- *    duas formas têm caso.
- */
 
 const ETAPA = etapa({ id: "novo", name: "New", position: 1000 });
 

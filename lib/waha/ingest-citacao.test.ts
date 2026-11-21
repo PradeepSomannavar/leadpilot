@@ -6,30 +6,6 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { dispatchWahaEvent, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
 
-/**
- * A CITAÇÃO DO CLIENTE TEM QUE ENTRAR NO FIO (issue #2474).
- *
- * O WhatsApp mostra resposta pendurada na bolha original — é como as pessoas
- * conversam ali. O caminho existia em toda parte MENOS na ingestão: o envio
- * pelo CRM grava `reply_to_message_id` (PR #305), a tela desenha o fio
- * (`ChatThread` → `MessageBubble`), e a mensagem que o cliente manda
- * "respondendo em cima" entrava solta — `reply_to_message_id` NULL e nada da
- * citação em `metadata`. O sintoma que chegou aqui: a IA tinha mandado 3 bolhas
- * (programa A, programa B, pergunta) e o cliente respondeu "explica melhor
- * isso aqui" em cima de UMA delas; sem o ponteiro, o agente não tem como saber
- * qual — e explicou os dois programas.
- *
- * ⚠️ O TESTE ENTRA PELO CAMINHO DE PRODUÇÃO (`dispatchWahaEvent`), como os
- * irmãos `ingest-celular`/`ingest-grupo`: chamar o handler privado provaria a
- * função e mentiria sobre o roteamento.
- *
- * ⚠️ O DUBLÊ APLICA TODOS OS FILTROS (eq/in/like/is/neq) na leitura. Um dublê
- * que ignorasse o filtro de `conversation_id` faria o caso "citação de outra
- * conversa não vincula" passar por acidente — e é justamente ele que impede a
- * bolha de renderizar conteúdo de OUTRO atendimento (mesma régua do envio,
- * `app/api/v1/messages/_handler.ts`).
- */
-
 interface LinhaMessage {
   id: string;
   organization_id: string;
@@ -239,10 +215,6 @@ describe("a citação do cliente vira ponteiro na linha (issue #2474)", () => {
   });
 
   it("a citada do PRÓPRIO cliente, com o outro formato de chat, cai no sufixo `_<bare>`", async () => {
-    // O limite documentado em `wahaEchoExternalIds`: o composto que a lista
-    // constrói é sempre `true_<chat>_<bare>` (eco de envio nosso); a citada do
-    // cliente é `false_<chat>_<bare>` — e o chat pode vir no outro formato
-    // (`@lid` de um lado, `@c.us` do outro). O sufixo alcança qualquer um.
     const { admin, messages } = bancoDeMentira([
       {
         id: "msg-cliente",
@@ -268,9 +240,6 @@ describe("a citação do cliente vira ponteiro na linha (issue #2474)", () => {
   });
 
   it("sem `replyTo`, o id cru do `contextInfo` (`stanzaId`) resolve", async () => {
-    // O NOWEB repete o id da citada no Baileys cru:
-    // `_data.message.extendedTextMessage.contextInfo.stanzaId` — medido na
-    // issue. É a segunda fonte quando o `replyTo` normalizado não vem.
     const { admin, messages } = bancoDeMentira([LINHA_DA_IA]);
 
     await dispatchWahaEvent(
@@ -298,9 +267,6 @@ describe("a citação do cliente vira ponteiro na linha (issue #2474)", () => {
   });
 
   it("citada fora do CRM: o texto do `replyTo` fica em `metadata.reply_to_body`", async () => {
-    // A mensagem citada pode ser anterior à instalação (ou de outro aparelho).
-    // Perder o fio é aceitável; perder o TEXTO que o cliente viu, não — ele é o
-    // que a tela pode mostrar e o agente, no futuro, pode ler.
     const { admin, messages } = bancoDeMentira();
 
     await dispatchWahaEvent(

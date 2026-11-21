@@ -1,16 +1,3 @@
-/**
- * PATCH /api/v1/leads/[id] — dois modos de autenticação (mesmo padrão de
- * `app/api/v1/contacts/route.test.ts`, a origem do auth-dual).
- *
- * a) sessão de navegador → `requireRole("agent", …)`.
- * b) `Authorization: Bearer dsk_…` → `validateBearerToken()`, o autenticador
- *    que o MCP server usa para `api_tokens`.
- *
- * `organization_id` nunca vem do cliente: no modo sessão vem do cookie
- * validado; no modo Bearer vem da LINHA DO TOKEN no banco. É o que esta
- * suíte prova — a integração de monitoramento processual (n8n) é o
- * consumidor real do modo Bearer aqui.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -177,13 +164,6 @@ describe("PATCH /api/v1/leads/[id] — Bearer (monitoramento processual)", () =>
   });
 });
 
-/**
- * ⭐ O DEFEITO QUE OS TESTES ACIMA NÃO PEGAM — mesma nota de
- * `app/api/v1/contacts/route.test.ts`: `proxy.ts` roda ANTES de qualquer route
- * handler; sem entrada em `PUBLIC_PATHS`, um Bearer válido recebe 401 do PROXY
- * antes de a rota decidir qualquer coisa. Os testes acima chamam `PATCH()`
- * direto, sem passar pelo proxy — este é o único que prova a integração.
- */
 describe("PATCH /api/v1/leads/[id] — alcançável sem cookie (proxy)", () => {
   it("está em PUBLIC_PATHS pela forma de UUID — senão o proxy barra o Bearer antes da rota decidir", () => {
     expect(isPublicPath(`/api/v1/leads/${LEAD_ID}`)).toBe(true);
@@ -194,11 +174,6 @@ describe("PATCH /api/v1/leads/[id] — alcançável sem cookie (proxy)", () => {
   });
 });
 
-/**
- * A rota está em `PUBLIC_PATHS`: não há estrangulamento a montante. O teto por
- * token e por organização (o mesmo de `/api/v1/messages`, #1491) é o único que
- * existe para uma integração em laço.
- */
 describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
   function tokenOk(): void {
     vi.mocked(validateBearerToken).mockResolvedValue({

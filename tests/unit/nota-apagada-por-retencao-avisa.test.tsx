@@ -1,28 +1,3 @@
-/**
- * A NOTA QUE PERDEU O ANEXO POR PRAZO PRECISA AVISAR (issue #3756).
- *
- * ## O defeito, medido antes de codar
- *
- * A mensagem que perdeu a mídia pela política de retenção tem aviso desde a
- * 0557 (#1534): `fn_enfileirar_midia_vencida` grava `metadata.media_status =
- * 'expired'` (mais `media_expired_at` e `media_retention_days`) e a bolha
- * renderiza "Mídia apagada pela política de retenção" no lugar do arquivo
- * (`components/inbox/MessageBubble.tsx`).
- *
- * A nota interna ganhou retenção por idade na 0572 (#1887, passo 2c) e o mesmo
- * caminho apaga `media_storage_path`, `media_mime` e `media_size_bytes` — SEM
- * deixar marca nenhuma. Como `NoteMedia` devolve `null` quando não há caminho,
- * a nota que perdeu o anexo fica idêntica a uma nota que nunca teve: o operador
- * lê o texto e não sabe que ali havia um arquivo. Estava declarado no próprio
- * CHANGELOG ("A nota continua lá, com o texto, mas **sem aviso** de que teve um
- * anexo") e é o que esta issue fecha.
- *
- * ## O que este arquivo mede
- *
- * Comportamento observado (renderiza e lê o que apareceu) e o rastro no SQL que
- * a tela lê — porque `test:db` não roda nesta frente e um teste de componente
- * sozinho ficaria verde com um banco que nunca grava a marca.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -90,11 +65,6 @@ function mensagem(over: Partial<Message> = {}): Message {
   } as Message;
 }
 
-/**
- * O texto está na TELA, não só no leitor de tela. `getByText` acha nó dentro
- * de `.sr-only` em jsdom, e foi assim que a primeira versão deste arquivo ficou
- * verde com o aviso invisível: o cartão mostrava só "Mídia indisponível".
- */
 function visivel(texto: string): HTMLElement {
   const no = screen.getByText(texto);
   expect(no.closest(".sr-only"), `"${texto}" só existe para leitor de tela`).toBeNull();
@@ -199,32 +169,6 @@ describe("nota interna com anexo apagado pela política de retenção", () => {
   });
 });
 
-/**
- * O BOTÃO DE EXCLUIR A NOTA PRECISA SER ALCANÇÁVEL POR TECLADO (issue #4562).
- *
- * ## O defeito, medido antes de codar
- *
- * `components/inbox/NoteCard.tsx` desenhava o botão com
- * `opacity-0 ... group-hover:opacity-100`: só o hover revelava. Quem navega por
- * Tab chega ao botão (é um `button` nativo, sem `tabindex`), mas ele continua
- * invisível — e em tela de toque, onde hover não existe, ele nunca aparece. O
- * leitor de tela anunciava o nome; a vista não mostrava nada.
- *
- * ## O padrão que o repo já usa
- *
- * `components/inbox/MessageBubble.tsx` (botão de opções da mensagem) atende aos
- * três públicos com uma classe só: visível por padrão, escondido apenas onde
- * `hover` existe (`[@media(hover:hover)]`), revelado pelo hover do grupo **e**
- * pelo foco do teclado (`focus-visible:opacity-100`). O botão da nota passa a
- * usar o mesmo contrato — não um segundo desenho.
- *
- * ## O que este bloco mede
- *
- * Tab de verdade (`userEvent.tab()`, não `.focus()`), o nome acessível pelo
- * role e o contrato de visibilidade nas classes — que é o limite do jsdom, que
- * não aplica o CSS do Tailwind. Quem prova o pixel é o navegador; aqui se prova
- * que o desenho não volta a esconder sem o foco.
- */
 describe("botão Excluir nota alcançável por teclado (#4562)", () => {
   function montarComExcluir() {
     const onDelete = vi.fn();

@@ -2,22 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { lePlanosDoSettings } from "./plano";
 
-/**
- * PLANOS DE TAREFA (#1752) — a LEITURA da configuração.
- *
- * `organizations.settings.task_plans` é JSON escrito por gente: a leitura tem
- * de devolver só os planos válidos, na ordem declarada, e nunca lançar. Esse é
- * o contrato que este arquivo vigia.
- *
- * ⌛ A APLICAÇÃO do plano saiu daqui na #3715. Os casos que moravam nesta parte
- * (3 tarefas na ordem com prazo relativo, idempotência pela marca, recusa de
- * `sem_dono`/`titulo_vazio` ANTES do primeiro INSERT, e o negócio de outra
- * organização) rodavam contra um banco falso que imitava a CADEIA do
- * PostgREST. O domínio agora fala SQL com parâmetros, e cadeia falsa não prova
- * nada sobre SQL: os mesmos casos — com mais um de isolamento entre
- * organizações — foram reescritos contra Postgres de verdade em
- * `tests/invariants/tarefas-piloto-pg.test.ts`.
- */
 const PLANO = "plano-proposta-enviada";
 const OUTRO = "77777777-0000-4000-8000-000000000007";
 

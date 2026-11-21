@@ -1,25 +1,3 @@
-/**
- * O REGISTRADOR DO "NÃO TEM INTERESSE" FORA DO CAMINHO FELIZ (decisão D3).
- *
- * A rota faz mock deste módulo e o teste da entrada não confere os filtros de
- * `contacts`; aqui o banco é um dublê que REGISTRA cada operação, por tabela, com os
- * filtros aplicados. Mede: a cerca de organização em toda leitura e escrita (admin
- * client, anti-pattern 10), o contato anonimizado, a idempotência que volta a fechar
- * o negócio, o follow-up da prospecção encerrado (e o de atendimento poupado), a
- * gravação que não atropela escrita concorrente, e o desfazer com a auditoria.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Tirar o `if (contato.is_anonymized)`: "anonimizado" fica vermelho.
- * - Tirar o `.eq("organization_id")` de `lerContato`: os 10 ficam vermelhos (medido) — o dublê
- *   só devolve a linha com a cerca inteira, então o contato "some" e nada é gravado.
- * - Tirar o `await audit` do desfazer: "desfazer" fica vermelho.
- * - Voltar o ramo `ja_recusado` a sair sem fechar: "repetir a frase" fica vermelho.
- * - Tirar a chamada de `encerrarFollowupsDaProspeccao`: "follow-up" e "a cerca" ficam
- *   vermelhos (2 de 10, medido; a cerca também confere as operações nas tabelas do follow-up).
- * - Tirar o `.eq("updated_at")`: "escrita concorrente" fica vermelho.
- * - Tirar do dicionário a frase da linha do tempo: "tem tradução em es e en" fica
- *   vermelho (1 de 10, medido).
- */
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -191,13 +169,6 @@ describe("registrarSemInteresse", () => {
     expect(auditSpy.mock.calls[0]?.[0]?.metadata).toMatchObject({ consentimento: "recusado", origem: "conversa_de_prospeccao" });
     expect(encerraDemandaSpy).toHaveBeenCalledTimes(1);
   });
-
-  /**
-   * A frase vai gravada como `reason` da atividade e a linha do tempo a traduz só na
-   * leitura, com `t(item.reason)`. Sem a chave no dicionário e no catálogo em inglês,
-   * quem usa o CRM em espanhol ou em inglês lê o texto em português, e nenhum teste de
-   * idioma pega, porque a frase não passa por um `t()` estático.
-   */
 
   it("a cerca: toda leitura e escrita leva organization_id (e o id do contato em contacts)", async () => {
     estado.inscricoes = [{ id: "insc-1", status: "waiting_reply", current_node_id: "n1", conversation_id: "conv-x" }];

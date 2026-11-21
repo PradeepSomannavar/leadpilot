@@ -1,16 +1,3 @@
-/**
- * G3-02 + G6-01 (INB-12) — crm_request_human_handoff v2.
- *
- * Prova, contra a tool REAL (ctx.supabase mockado, triggerHandoff mockado):
- *  - a escolha do destino usa o roteamento G5 (loadEligibleAttendants +
- *    selectRoundRobin) — DETERMINÍSTICO sobre elegíveis, NÃO o antigo
- *    pickRoundRobinAssignee random sobre user_organizations;
- *  - com elegível: rpc fn_channel_routing_claim p_reason='handoff' + retorno
- *    estruturado { assigned_to };
- *  - target_user_id elegível: atribui ao alvo;
- *  - sem elegível: fila — assignee_kind limpo + evento reason='handoff' from/to
- *    null + retorno { queued:true, position }.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
@@ -215,21 +202,6 @@ describe("crm_request_human_handoff v2 (INB-12 — roteamento G5 unificado)", ()
 
 });
 
-/**
- * O CONTEXTO QUE O AGENTE EXTERNO ESCREVE, E ONDE ELE PODE MORAR.
- *
- * Antes desta entrega a tool descartava tudo menos a intenção: `reason` era
- * fixado em `"requested_human"` e o texto que o agente escreveu ia para
- * `metadata.original_reason` — que o orquestrador copia inteiro para
- * `api_audit_log.metadata`. **Nenhum papel tem GRANT de UPDATE ou DELETE nessa
- * tabela, nem `service_role`**: texto livre de fora gravado ali é texto que a
- * cascata de LGPD não consegue redigir. O destino certo é `content`, que a
- * cascata alcança.
- *
- * E o catálogo MCP promete, desta tool, "entregando um resumo do que já
- * aconteceu na conversa". Era falso: nada de resumo saía daqui. Com os campos
- * novos a promessa vira verdade — por isso o texto do catálogo se mantém.
- */
 describe("crm_request_human_handoff · o contexto para quem assume", () => {
   it("aceita o que o agente já tentou e o que o cliente quer", async () => {
     const state = stubState({ allowed: [] });
@@ -268,9 +240,6 @@ describe("crm_request_human_handoff · o contexto para quem assume", () => {
   });
 
   it("`next_action` deixa de mandar avisar quem o orquestrador JÁ avisou", async () => {
-    // O aviso ao cliente é o passo 0 de `triggerHandoff`, e acontece antes de a
-    // tool responder. Repetir "avise o cliente" aqui fazia o agente mandar a
-    // mesma coisa duas vezes.
     vi.mocked(triggerHandoff).mockResolvedValueOnce({
       triggered: true,
       reason: "requested_human",

@@ -3,23 +3,6 @@ import pg from "pg";
 
 import { haQuemAtendaASessao } from "@/lib/ai/agents/quem-atende-a-sessao";
 
-/**
- * O JEV SÓ É PERGUNTADO ONDE HÁ QUEM ATENDA NÃO PAUSADO (2º conserto da onda 3,
- * G1).
- *
- * Pausar pela tela grava SÓ `ai_agents.paused_at` (`app/app/ai/agents/_actions.ts`,
- * `app/api/v1/ai/agents/[id]/pause/route.ts`): a versão segue `published` e o
- * ponteiro `published_version_id` fica. O portão do dreno não lê a pausa, então
- * ele enfileira o turno — e o turno sai na pausa (`inbound-turn.ts`, `pausedAt`)
- * ANTES de a regra de hoje rodar. O Jev, perguntado ali, contaria "um pedido que
- * a regra deixou passar" onde ela nem foi consultada.
- *
- * O worker pede o portão `ignorarPausados`; o dreno chama como sempre. Aqui a
- * pausa é a da TELA — o `update` que ela faz —, não um estado que a pausa não
- * produz (a versão `superseded` com o ponteiro nulo é o do agente despublicado,
- * que `jev-pergunta-so-onde-o-dreno-atende.test.ts` cobre).
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");

@@ -8,17 +8,6 @@ import {
 } from "@/app/api/v1/conversations/counts/route";
 import { aplicarMarcador, predicadoDoMarcador } from "@/lib/inbox/marcador-da-conversa";
 
-/**
- * O BADGE CONTA O MESMO QUE A LISTA MOSTRA.
- *
- * Medido na tela de uma instalação real: com "Não lidos" ligado, a lista mostrava
- * ZERO linhas e a aba continuava estampando "Todas 2".
- *
- * A regra já estava escrita dentro da própria rota — "um badge que conta o que a
- * aba não mostra manda o atendente procurar trabalho que não existe". A regra
- * estava certa; a COBERTURA parou no predicado da aba e nunca alcançou os filtros
- * ao lado dela.
- */
 const sp = (s: string) => new URLSearchParams(s);
 
 const CONTAGEM = "app/api/v1/conversations/counts/route.ts";
@@ -55,13 +44,6 @@ describe("quais filtros a contagem aplica", () => {
   });
 
   it("o marcador NÃO vira igualdade numa coluna que não existe (#1223)", () => {
-    // `conversations` não tem coluna `tag` — `tag` é o nome do parâmetro da URL.
-    // O marcador mora em `conversations.tags` (text[], migration 0033) e no campo
-    // calculado `tags_do_contato` (migration 0323), e por isso não é igualdade: é
-    // um `or=` sobre as duas caixas. Enquanto ele entrava nesta lista, a contagem
-    // pedia `.eq("tag", valor)`, o PostgREST devolvia 42703 (`undefined_column`) e
-    // a rota INTEIRA respondia 500 — com um marcador filtrado, toda aba do Inbox
-    // ficava sem número, a "Fechadas" inclusive.
     expect(filtrosAuxiliaresDaContagem(sp("tag=urgente"))).toEqual([]);
   });
 
@@ -78,23 +60,10 @@ describe("quais filtros a contagem aplica", () => {
   });
 
   it("a busca NÃO entra, e isso é decisão declarada", () => {
-    // `search` casa contato por uma consulta auxiliar em `contacts`. Repetir
-    // aquela lógica aqui criaria uma SEGUNDA régua de busca, e a segunda régua
-    // sempre diverge. O badge sob busca fica maior que a lista — declarado.
     expect(filtrosAuxiliaresDaContagem(sp("search=paulo"))).toEqual([]);
   });
 });
 
-/**
- * ⭐ A RÉGUA DO MARCADOR É UMA SÓ.
- *
- * A lista e a contagem respondem à MESMA pergunta ("esta conversa tem o marcador
- * X?"), então têm de perguntá-la do MESMO jeito. Duas implementações divergem — e
- * divergiram: a contagem pediu `tag`, uma coluna que não existe, e derrubou a
- * rota inteira com ela. Aqui o predicado é medido onde ele nasce
- * (`lib/inbox/marcador-da-conversa.ts`), e os dois consumidores ficam proibidos de
- * escrevê-lo à mão.
- */
 describe("o marcador da contagem é o da lista — uma régua só", () => {
   it("a régua casa as DUAS caixas onde se marca", () => {
     expect(predicadoDoMarcador("urgente")).toBe(
@@ -103,9 +72,6 @@ describe("o marcador da contagem é o da lista — uma régua só", () => {
   });
 
   it("marcador com `,` e `}` chega inteiro — o `or=` não vira outra árvore", () => {
-    // Marcador é texto livre. Dentro de um `or=`, `,` e `)` são gramática do
-    // PostgREST, e `{`/`}` desligam o literal de array: o valor tem de viajar
-    // entre aspas, com as aspas internas escapadas por barra.
     expect(predicadoDoMarcador("vip,ouro}")).toBe(
       'tags.cs."{\\"vip,ouro}\\"}",tags_do_contato.cs."{\\"vip,ouro}\\"}"',
     );
@@ -125,10 +91,6 @@ describe("o marcador da contagem é o da lista — uma régua só", () => {
   });
 
   it.each([CONTAGEM, LISTA])("%s consome a régua", (caminho) => {
-    // ⚠️ `aplicarMarcadores` (o PLURAL) desde #1274: quem lista e quem conta
-    // precisam aplicar a MESMA função, e a plural é a que sabe o E/OU e o caso
-    // de uma etiqueta só. Se a cerca aceitasse as duas, uma rota que voltasse
-    // ao singular passaria aqui e perderia o E/OU — que é o filtro inteiro.
     const src = readFileSync(caminho, "utf8");
     expect(src).toContain("aplicarMarcadores(");
     expect(
@@ -157,14 +119,6 @@ describe("o marcador da contagem é o da lista — uma régua só", () => {
   });
 });
 
-/**
- * ⭐ A GUARDA QUE TORNA A SABOTAGEM POSSÍVEL.
- *
- * Os filtros são aplicados DENTRO de `countExact()`, então toda contagem os herda
- * por construção. Isso é melhor que um teste — mas some no dia em que alguém
- * montar uma contagem por fora da fábrica, que é a única forma de o defeito
- * voltar. É isso que este caso vigia.
- */
 describe("nenhuma contagem é montada por fora da fábrica", () => {
   const fonte = readFileSync("app/api/v1/conversations/counts/route.ts", "utf8");
 
@@ -195,9 +149,6 @@ describe("nenhuma contagem é montada por fora da fábrica", () => {
   });
 
   it("a fábrica aplica a régua do marcador (#1223)", () => {
-    // O defeito morava aqui: a fábrica pedia `.eq("tag", valor)`. Sem esta linha,
-    // a contagem ignora o marcador em silêncio — e o badge passa a contar o que a
-    // aba não mostra, que é o defeito que este arquivo existe para pegar.
     const fabrica = fonte.slice(
       fonte.indexOf("const countExact = ("),
       fonte.indexOf("await Promise.all(["),
@@ -210,9 +161,6 @@ describe("nenhuma contagem é montada por fora da fábrica", () => {
   });
 
   it("o comentário não cita arquivo de teste que não existe", () => {
-    // A linha 69 citava `tests/unit/badge-espelha-a-aba.test.ts`, que NUNCA existiu
-    // — medido com `find` e com `git log`. Citação falsa dentro do código é pior
-    // que comentário nenhum: quem confia nela não procura o gate de verdade.
     expect(fonte).not.toContain("badge-espelha-a-aba");
   });
 });

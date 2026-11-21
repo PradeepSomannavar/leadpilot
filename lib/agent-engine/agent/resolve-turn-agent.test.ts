@@ -79,11 +79,6 @@ const baseInput = {
   conversationId: 'conv-1',
 };
 
-/**
- * O Jev no roteador, de mentira: o estado da tarefa e a escolha dele, cada um
- * uma promessa que o teste controla. Por padrão, desligado — o roteamento de
- * sempre, que é o que os casos 1 a 16 medem.
- */
 function jevFalso(estado: EstadoDaTarefa = 'desligada', escolha: Promise<EscolhaDoJev | null> = Promise.resolve(null), modo: 'comparacao' | 'sob_demanda' = 'comparacao') {
   const jev = { estado: Promise.resolve(estado), escolha, modo: Promise.resolve(modo), observar: vi.fn<JevNoRoteador['observar']>() };
   return { jev, consultarJev: vi.fn((): JevNoRoteador => jev) };
@@ -415,11 +410,6 @@ describe('resolveTurnAgent', () => {
   });
 
   it('15. router ATIVO, ZERO membros e sem fallback NÃO sequestra a sessão (defeito medido 2026-08-18)', async () => {
-    // Estado que a tela deixa criar em dois cliques: roteador ligado, nenhum
-    // membro, nenhum fallback. Ele não classifica nada por construção — e antes
-    // deste conserto derrubava TODA mensagem do número para o agente genérico,
-    // que na instalação medida não tinha credencial: job morto, silêncio total
-    // com a tela dizendo "IA atendendo".
     const r = router({ sticky: false, members: [], fallbackAgentId: null });
     const loadActiveRouter = vi.fn().mockResolvedValue(r);
     const classifyIntent = vi.fn().mockResolvedValue(null);
@@ -511,12 +501,6 @@ describe('resolveConversationTurn — contexto curto do classificador', () => {
     const db = fakeDb(null, []);
     const { classifyIntent, deps: d } = deps();
     await resolveConversationTurn(db as never, {} as never, { ...baseInput, inbound: false }, d);
-    // Afirma o que o título promete — nenhuma leitura de `messages`, nem a do
-    // signal nem a do contexto — em vez de CONTAR consultas. A contagem era um
-    // atalho que media o resto do turno junto: o degrau 0 de campanha (#1392)
-    // lê `campaign_recipients` em todo turno, por projeto, e derrubou este caso
-    // sem que nada do que ele guarda tivesse mudado. A forma abaixo é a mesma
-    // do caso de mídia, logo adiante.
     expect(db.query.mock.calls.some(([q]) => q.includes('from messages'))).toBe(false);
     expect(classifyIntent).not.toHaveBeenCalled();
   });
@@ -777,9 +761,6 @@ describe('o Jev no roteador (onda 2 do Jev, bloco 2.2)', () => {
       expect(out.config?.agentId).toBe('agent-vendas');
     });
 
-    // A saída ilegível da IA (`parseIntentVerdict` marca `falhou`) não é
-    // resposta: um modelo que nunca devolve JSON deixava o Jev rotear sozinho,
-    // sem alarme — o contrário da manipulação, que já lia o lixo como falha.
     it('a IA de sempre responde lixo: é falha — decidindo vale a regra de hoje, e não o Jev', async () => {
       const jev = jevFalso('decidindo', Promise.resolve(escolha('suporte', 0.8, 'decidindo')));
       const { out } = await rodar({ daIa: { intentName: null, confidence: 0, falhou: true }, jev });
@@ -874,9 +855,6 @@ describe('destinoDoVeredito — a régua única (regras 2 a 5, sem carregar agen
 });
 
 
-// ---------------------------------------------------------------------------
-// #2155 — a intenção escolhe o AGENTE e o card vai para o FUNIL do produto
-// ---------------------------------------------------------------------------
 describe('2155 — destino de funil na intenção casada', () => {
   const comDestino = [
     {
@@ -998,9 +976,6 @@ describe('#3917 — os fatos do CRM são do TURNO, uma leitura para os dois cami
       }));
     expect(out.outcome).toBe('classified');
 
-    // O turno entrega ao Jev um GETTER — ele lê o banco, o roteador não.
-    // O dublê não declara parâmetro, então a tupla dele é vazia para o tsc:
-    // o cast diz o que o teste sabe — a posição 1 é a entrada do roteador.
     const entradaDoJev = (consultarJev.mock.calls[0] as unknown as [
       unknown,
       { fatosDoCrmDoTurno?: () => Promise<unknown> },

@@ -1,17 +1,3 @@
-/**
- * O CORPO que sai para a Meta quando a venda é de um lead de FORMULÁRIO (#2317).
- *
- * Os testes do PR provavam a GRAVAÇÃO da atribuição no contato; este prova o
- * ENVIO — a lacuna que o mantenedor mediu no CR do #2832. A corrente é a de
- * produção, sem atalho: `mapInboundPayload` + `extrairAtribuicaoDoInbound` →
- * `estamparAtribuicaoDoContato` (é dela que sai o `source_metadata` real) →
- * `lerAtribuicao` → `transporteMeta.enviar` com `fetch` dublado.
- *
- * O defeito vigiado: o clique da landing page (`fbclid`, ou a string `fb.1.…`
- * inteira quando só vem o `fbc`) ia como `user_data.ctwa_clid` com
- * `action_source: business_messaging` — o formato do anúncio
- * clique-pro-WhatsApp. A venda não fica atribuída, e a resposta pode ser 200.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { lerAtribuicao } from "@/lib/conversoes/leitura-da-atribuicao";

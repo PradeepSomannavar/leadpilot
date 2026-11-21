@@ -1,27 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * AS BOLHAS DEPOIS DA PRIMEIRA, COM A GUARDA DE VERDADE.
- *
- * O defeito medido na revisão do PR #2680 só aparece com a guarda REAL e um envio
- * que carimba `conversations.last_outbound_at`:
- *
- *   1. toda bolha levava `prospectingDelivery` e o handler roda
- *      `assertProspectingDelivery` na entrada de cada envio (`_handler.ts:437`);
- *   2. depois da 1ª bolha, o PRÓPRIO handler grava `last_outbound_at = now`
- *      (`_handler.ts`, no `conversationUpdate` do fim do envio);
- *   3. a guarda recusa conversa com `last_outbound_at` preenchido e o
- *      `ProspectingError` sai com escopo `campanha` (o default de `provider.ts`) —
- *      que é o escopo que o tick lê para PAUSAR a campanha.
- *
- * Resultado medido: a pessoa recebe só a 1ª bolha, SEM o "responda PARAR", e a
- * campanha para no primeiro contato.
- *
- * Por isso aqui a guarda NÃO é dublada (`@/lib/prospecting/guard` fica real) e o
- * dublê do handler é fiel justamente nas duas linhas que o defeito usa: a guarda
- * na entrada e o carimbo na saída. O caminho é o do TICK, e não o do envio
- * isolado, porque é no tick que "pausar a campanha" tem consequência observável.
- */
 const id = "10000000-0000-4000-8000-000000000001";
 const CONVERSA = id;
 
@@ -72,9 +50,6 @@ vi.mock("@/app/api/v1/messages/_handler", async () => {
         await assertProspectingDelivery(clienteDoSupa() as never, ctx.prospectingDelivery as never);
       }
       envios.push(input.body);
-      // `_handler.ts` (~1337): DEPOIS de enviar, o handler grava o carimbo da
-      // saída na conversa. É este carimbo que a guarda cheia lê como "contato já
-      // atendido" na bolha seguinte.
       estado.conversation.last_outbound_at = new Date().toISOString();
       return { status: "sent", id: `balao-${envios.length}` };
     },
@@ -101,10 +76,6 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
 }));
 vi.mock("@/lib/agent-engine/pacing/engine", () => ({
   janelaDeEnvioAberta: mocks.open,
-  // O PORTÃO PRÓPRIO DA PROSPECÇÃO (dias + horas, 0642) chegou com a main, e o
-  // worker o consulta ANTES de qualquer envio: sem estas duas chaves o dublê não
-  // tem a função, o tick morre com "not a function" e NENHUMA bolha sai — o caso
-  // ficaria vermelho por um buraco do dublê, não pelo defeito que ele mede.
   janelaDeProspeccaoAberta: () => true,
   proximaAberturaDaProspeccao: () => new Date(Date.now() + 3600000),
   decidePacing: () => ({ allow: true, waitMs: 0 }),
@@ -139,11 +110,6 @@ import { withProspectingLock } from "@/lib/prospecting/store";
 import type { Campaign } from "@/lib/prospecting/store";
 import { tickProspecting } from "@/lib/prospecting/worker";
 
-/**
- * O cliente Supabase que a guarda REAL enxerga. Cadeia tolerante: a guarda usa
- * `.from(...).select(...).eq(...).eq(...).maybeSingle()`, e o valor devolvido é o
- * ESTADO VIVO — a conversa com `last_outbound_at` preenchido pelo envio anterior.
- */
 function clienteDoSupa() {
   const linhas: Record<string, unknown> = {
     prospecting_candidates: {
@@ -275,9 +241,6 @@ describe("as bolhas depois da primeira, com a guarda real (revisão do PR #2680)
 
     // A saída chegou no PRIMEIRO contato...
     expect(envios[0], "a saída não está na 1ª bolha").toContain("reply PARAR");
-    // O ponto do PR: a campanha segue de pé. Com a guarda cheia em todas as
-    // bolhas, o tick grava a pausa — e o motivo do erro é a recusa da própria
-    // guarda (409, escopo `campanha`). `pausou[1][2]` é esse motivo.
     const pausou = db.query.mock.calls.find(([q]) =>
       String(q).includes("update prospecting_campaigns set status='paused'"),
     );
@@ -303,9 +266,6 @@ describe("as bolhas depois da primeira, com a guarda real (revisão do PR #2680)
   });
 
   it("controle: a guarda REAL recusa a conversa que já tem `last_outbound_at` — 409 de escopo campanha", async () => {
-    // O que o mantenedor mediu, aqui reproduzido no mesmo fixture: a conversa
-    // fria passa; depois do carimbo do NOSSO envio, a guarda cheia recusa. O
-    // escopo `campanha` é o que faz o tick pausar a fila inteira.
     await expect(
       assertProspectingDelivery(clienteDoSupa() as never, {
         organizationId: id,

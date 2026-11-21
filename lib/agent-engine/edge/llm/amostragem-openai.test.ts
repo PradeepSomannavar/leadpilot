@@ -3,15 +3,6 @@ import { generateObject, generateText } from "ai";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-/**
- * Os GPT-6 são modelos de raciocínio: a API não aceita `temperature`/`top_p`
- * neles. Quem tira esses campos do corpo é o `@ai-sdk/openai`, pela versão do id
- * (`gpt-N` com N ≥ 5) — e o motor os manda: o 0 do medidor de clima
- * (`ai-sentiment-worker`) e o de `settings.llm.params`. Este teste lê o corpo que
- * SAIRIA, sem rede: se o SDK deixar de reconhecer a linha 6, ele fica vermelho
- * antes do cliente receber o 400.
- */
-
 function capturando(modelId: string) {
   const corpos: Record<string, unknown>[] = [];
   const model = createOpenAI({

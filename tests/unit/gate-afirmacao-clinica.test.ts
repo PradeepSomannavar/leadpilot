@@ -15,13 +15,6 @@ import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 
-/**
- * O GATE de afirmação clínica (`clinical_claim`). O detector tem os próprios casos em
- * `lib/agent-engine/guardrails/afirmacao-clinica.test.ts`; aqui se prova o resto do
- * caminho: o gate, a cadeia real, a fiação no turno e o fail-safe.
- *
- * `baseCtx` próprio, pela mesma razão de `gate-vazamento-interno.test.ts`.
- */
 function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   return {
     now: new Date("2026-08-04T12:00:00Z"),
@@ -141,10 +134,6 @@ describe("a cadeia REAL barra a afirmação clínica — e só quando armada", (
   });
 });
 
-/**
- * FIAÇÃO — asserção sobre a FONTE, como em `gate-vazamento-interno.test.ts`: o turno
- * não tem seam isolável. É guarda de ligação, não prova de execução ponta-a-ponta.
- */
 const FONTE_INBOUND = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",

@@ -1,15 +1,3 @@
-/**
- * `send_message` recusa corpo que é só espaço/quebra de linha (@vgamkt, #1130).
- *
- * O schema da tool pede `min(1)`, e `"\n"` tem um caractere: passa. Medido ao
- * vivo pelo autor, o `gpt-4o-mini` mandou assim e o cliente recebeu bolhas em
- * branco no WhatsApp. A recusa devolve o erro ao modelo, que reescreve.
- *
- * Mesma técnica de `mensagem-atual-prioritaria.test.ts`: o `execute` é uma
- * closure dentro do turno, sem ponto de injeção barato, então o teste prende o
- * `if` no único caminho que fala no canal — e a posição dele, que é o que
- * garante que a recusa não gasta a cota de envios do turno.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

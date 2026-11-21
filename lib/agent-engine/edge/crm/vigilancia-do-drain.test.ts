@@ -1,15 +1,3 @@
-/**
- * O AVISO DA CENTRAL QUANDO O DRAIN DA IA TRAVA (#2505).
- *
- * O molde é o do aviso do laço do event_log (`event-log-loop-avisa-central`):
- * pane global vira uma linha por organização, dedupe por título estável,
- * resolução sozinha, e falha da Central NUNCA é `error` — o aviso é acessório,
- * o incidente já tem o 503 do `/healthz` e o log do reaper.
- *
- * Aqui se mede o EMISSOR DE PRODUÇÃO (`sincronizarAvisoDoDrain`) contra um pool
- * de mentira; o que ele escreve no banco de verdade é SQL direto e coberto
- * pelos invariantes de `agent_inbox_items`.
- */
 import { describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 

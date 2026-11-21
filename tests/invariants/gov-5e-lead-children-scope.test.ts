@@ -12,23 +12,6 @@ import {
   sql,
 } from "./gov-helpers";
 
-/**
- * Eixo 5 / INB-10 (fecha em G6-00, migration 0042) — a timeline (crm_lead_activities)
- * e os vínculos (crm_lead_links) de um lead HERDAM a visibilidade do lead-pai. Antes
- * seguiam org-flat no SELECT: um agent em modo 'own' NÃO via o lead (fechado em G4-03,
- * 0036) mas lia as activities/links dele por query direta. Pré-condição da exposição
- * MCP (G6-03).
- *
- * A RLS nova aplica a MESMA fn_can_view_lead (0036) por EXISTS no lead_id — a
- * activity/link é visível SSE o lead-pai é visível. NÃO scalar-subquery de owner
- * (lição G4-01: scalar devolveria NULL pro lead oculto e own_and_unassigned trataria
- * NULL como "fila" ⇒ vazamento; o EXISTS fecha).
- *
- * Fixtures locais (namespace a5e… — exclusivo deste arquivo). GOV_ORG está no default
- * 'own_and_unassigned' (G1-06a): dois leads COM dono (A e B) — B é invisível ao agent A
- * (nenhum é a fila). Sem PII (LGPD): títulos/payloads sintéticos.
- */
-
 const LEAD_A = "a5e01111-0000-4000-8000-000000000001"; // owner = GOV_AGENT_A
 const LEAD_B = "a5e01111-0000-4000-8000-000000000002"; // owner = GOV_AGENT_B
 const ACT_A = "a5e02222-0000-4000-8000-000000000001"; // activity do lead de A

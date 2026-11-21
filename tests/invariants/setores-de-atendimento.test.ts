@@ -9,19 +9,6 @@ import {
   GOV_MANAGER as manager,
 } from "./gov-helpers";
 
-/**
- * Setores de atendimento (migration 0801) — o que o BANCO segura, sem depender
- * das rotas:
- *
- *   - `authenticated` só LÊ: nem o manager escreve direto pela REST (a escrita
- *     é das rotas, que exigem manager e auditam). Um atendente que pudesse
- *     gravar o vínculo se mudaria de setor com a anon key.
- *   - leitura isolada por organização, com controle positivo;
- *   - nome único por organização sem diferenciar caixa nem espaço;
- *   - um setor por atendente (PK org+user) e setor de OUTRA org recusado pela
- *     FK composta;
- *   - apagar o setor solta os atendentes (o vínculo some, a filiação não).
- */
 const pool = new Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT}/postgres`,
   max: 3,

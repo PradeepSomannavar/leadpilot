@@ -1,11 +1,3 @@
-/**
- * #4429 — a ROTAÇÃO em si, sem motor no meio.
- *
- * O teste de comportamento (`tests/unit/followup-variacoes-do-passo-4429.test.ts`)
- * prova o que SAI no `fixed_body`; este prende a régua pura que decide qual
- * redação sai, incluindo os casos que a tela pode mandar e o schema recusa (mas
- * um grafo antigo, ou um `variacoes: []` gravado à mão, ainda pode trazer).
- */
 import { describe, expect, it } from "vitest";
 
 import { enviosJaFeitos, redacaoDaVez, redacoesDoPasso } from "./variacoes-do-passo";

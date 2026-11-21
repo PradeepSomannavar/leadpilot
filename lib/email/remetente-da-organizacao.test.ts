@@ -1,15 +1,3 @@
-/**
- * O REMETENTE DA AUTOMAÇÃO lido de `organizations.settings` (#3287, fatia 1).
- *
- * Função PURA sobre o jsonb, sem banco e sem rede — quem lê a linha é a ação
- * (`lib/automation/actions/send-email.ts`), e o que se prova aqui é a FORMA:
- *
- *   - os dois campos viram `fromName`/`replyTo` quando existem;
- *   - jsonb de qualquer forma (não-objeto, `branding` string, campo de tipo
- *     errado) cai no vazio de HOJE, sem lançar;
- *   - endereço de resposta torto é RECUSADO aqui e não segue para o cabeçalho —
- *     `Reply-To:` que o provedor devolveria como erro opaco é pior que nenhum.
- */
 import { describe, expect, it } from "vitest";
 
 import { remetenteDaOrganizacaoDeSettings } from "@/lib/email/remetente-da-organizacao";
@@ -86,9 +74,6 @@ describe("remetenteDaOrganizacaoDeSettings", () => {
   });
 
   it("os campos da MARCA não viram remetente por acidente", () => {
-    // `app_name` é o nome no menu lateral, não o nome no cabeçalho do e-mail:
-    // quem escolhe o do e-mail é o campo próprio. Sem esta guarda, uma edição
-    // futura que reaproveitasse o `app_name` passaria despercebida.
     expect(
       remetenteDaOrganizacaoDeSettings({
         branding: { app_name: "Loja da Ana", accent_hex: "#b3261e", logo_path: "x/y.png" },

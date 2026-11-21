@@ -1,9 +1,3 @@
-/**
- * POST /api/v1/admin/tenants/[id]/delete — a rota só autoriza e traduz; o
- * procedimento é de `lib/tenants/exclusao.ts` (testado lá). Aqui: a guarda de
- * escrita roda de verdade (só o que ela consulta é substituído) e a recusa por
- * cobrança chega a quem chamou como 409 com o próprio código.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

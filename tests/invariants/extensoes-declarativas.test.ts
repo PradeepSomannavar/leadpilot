@@ -292,9 +292,6 @@ describe("extensões: publicação transacional e recibos", () => {
   });
 
   it("entrada com os campos de loja instala: eles são da vitrine, e o pacote não pode tê-los", async () => {
-    // O catálogo oficial (extensoes/catalogo.json) traz os cinco campos em toda entrada, e a 0282
-    // os admite; o pacote, por outro lado, recusa qualquer chave fora das 13 dele. Comparar o
-    // manifesto com a entrada INTEIRA fazia toda extensão oficial terminar em artifact_mismatch.
     const loja = artifact("guia-da-loja");
     const entry = { ...loja.entry, publisher_label: "Invariant", homepage: "https://invariant.test",
       repository: "https://invariant.test/repo", tags: ["vendas"], published_at: "2026-09-28" };
@@ -439,10 +436,6 @@ describe("extensões: coordenação com atualização do core", () => {
   });
 
   it("preparação ainda não confirmada segura a atualização do core na trava, não por sorte de tempo", async () => {
-    // O teste acima pega a trava por fora antes de inserir a atualização, então ele passa com ou
-    // sem a trava do GATILHO. Aqui a ordem é a outra: a preparação existe numa transação aberta,
-    // invisível para as demais conexões. Sem a trava do gatilho, o INSERT de `dispatched` não vê
-    // o `preparing` e passa — é a corrida que a trava existe para fechar.
     const a = await pool.connect();
     const b = await pool.connect();
     try {
@@ -774,15 +767,6 @@ describe("extensões: atualizar, desfazer a última troca e remover", () => {
   });
 });
 
-// Corrida entre ativar numa organização e remover da instalação. Duas armadilhas de prova, as duas
-// medidas por sabotagem em 16/set:
-//  1. Criar um vínculo NOVO trava a instalação pela checagem da chave estrangeira. As provas partem
-//     de um vínculo que já existe, desativado.
-//  2. O recibo do configure também referencia a instalação, então a ativação espera a remoção de
-//     qualquer jeito. Com `lock_timeout` ela desiste nessa espera e a prova fica verde sem o FOR
-//     SHARE. O defeito é o que acontece DEPOIS da espera: sem o FOR SHARE, a ativação já leu a
-//     instalação como não removida e grava o vínculo ativo quando a remoção confirma. Por isso a
-//     primeira prova deixa a ativação esperar (confirmado em pg_stat_activity) e exige o desfecho.
 describe("extensões: corrida entre ativar numa organização e remover da instalação", () => {
   async function esperarBloqueio(pid: number) {
     for (let tentativa = 0; tentativa < 200; tentativa += 1) {

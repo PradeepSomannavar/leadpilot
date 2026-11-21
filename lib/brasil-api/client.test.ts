@@ -1,21 +1,3 @@
-/**
- * A consulta de CNPJ precisa mandar um `User-Agent` PRÓPRIO — não o do Node.
- *
- * Não é preferência de estilo. Quando o código não define o cabeçalho, o
- * `fetch` do Node 22 manda `User-Agent: node` sozinho, e a borda que serve a
- * BrasilAPI recusa esse valor (403 ou 429; o status variou entre medições).
- * Sem o cabeçalho, ou com ele vazio, também recusa (429). Com o valor neutro
- * deste cliente, 200 — contra o mesmo CNPJ, na mesma rodada.
- *
- * O sintoma que isso produzia na tela não dizia nada disso: "Não foi possível
- * consultar o CNPJ", o texto de reserva de `app/app/companies/_client.tsx`, mais
- * uma dica de que seria "bloqueio temporário". Quem a lesse esperaria — e nunca
- * ia funcionar, em instalação nenhuma.
- *
- * Por isso a asserção não fixa o texto do cabeçalho, mas reprova os três
- * valores que a borda recusa: ausente (que o Node troca por `node`), vazio e o
- * próprio `node`. Trocar por outro valor é livre.
- */
 import { describe, expect, it } from "vitest";
 
 import { createBrasilApiClient } from "./client";
@@ -53,29 +35,11 @@ describe("cliente da BrasilAPI", () => {
     );
   });
 
-  /*
-   * NÃO HÁ CASO AQUI PARA "o User-Agent não leva a marca", E É DE PROPÓSITO.
-   *
-   * O cabeçalho sai para um terceiro, e uma instalação de marca própria não
-   * pode entregar o nome de quem a revende à BrasilAPI — mas quem já vigia isso
-   * é `tests/unit/branding.test.ts`, que varre `lib/` inteiro atrás do nome do
-   * produto e exige linha escrita em `MARCA_CONGELADA` para cada exceção. Ele
-   * cobre `lib/brasil-api/client.ts` sem que ninguém precise lembrar.
-   *
-   * A primeira versão deste arquivo tinha o caso, e ele REPROVOU aquele gate: a
-   * asserção `not.toContain("<marca>")` escrevia a marca no próprio teste, em
-   * `lib/`. A cerca funcionou contra quem tentava reforçá-la — e a lição é que
-   * o caso era redundante, não que o gate estava errado.
-   */
-
   it("aceita o CNPJ alfanumérico da Receita na consulta (#3495)", async () => {
     const { chamadas, fetchFn } = espiao();
 
     const r = await createBrasilApiClient({ fetchFn }).lookupCnpj("12ABC34501DE35");
 
-    // A régua de formato daqui é a mesma da rota: 12 posições alfanuméricas
-    // MAIÚSCULAS + 2 dígitos. Recusar antes da rede devolveria `invalid_cnpj`
-    // para um documento legítimo, e a tela mostraria 502 no lugar do cadastro.
     expect(r.ok).toBe(true);
     expect(chamadas).toHaveLength(1);
     expect(chamadas[0]!.url).toContain("/cnpj/v1/12ABC34501DE35");

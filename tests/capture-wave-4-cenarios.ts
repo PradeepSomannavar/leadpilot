@@ -1,28 +1,3 @@
-/**
- * WAVE 4 — CORE 4: a próxima ação do agente sobe para o card com a decisão humana.
- *
- * ARMADO ANTES DA ENTREGA, de propósito. Um aparato escrito depois do código
- * tende a descrever o que o código faz; escrito antes, ele descreve o que o
- * contrato exige. A diferença aparece justamente nos critérios que ninguém
- * lembraria de pedir depois — 13.c (a recusa também é sinal) e 13.e (autorização
- * vencida).
- *
- * O QUE ESTE ARQUIVO CONSTRÓI, E POR QUÊ CONSTRÓI:
- *
- * O dado real motiva a wave, mas NÃO consegue prová-la. `lead_state` tem linhas
- * com `next_action` escritas pelo agente — e a interseção com negócios abertos é
- * ZERO: nenhum contato que tem próxima ação tem lead. O único contato da org que
- * tem lead E estado do harness (Carlos, 33 checkpoints) está com `next_action`
- * nulo. Ou seja: hoje o board não teria o que mostrar, faça o card o que fizer.
- *
- * Então os casos são construídos aqui, descartáveis, marcados com o id da rodada
- * e removidos no `finally` — inclusive os de rodadas que morreram no meio. O que
- * NÃO é aceitável é o inverso: inventar o dado, achar verde e chamar de prova de
- * que a demo funciona. Por isso o cenário 0 mede o banco REAL e reporta o vão,
- * separado dos cenários de comportamento.
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-wave-4-cenarios.ts
- */
 
 import { chromium, type Locator, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -59,11 +34,6 @@ const DONO = (CREDS.users as Record<string, { id: string }>).manager!.id;
 /** Prefixo fixo: é por ele que a limpeza acha sobra de rodada que morreu no meio. */
 const PREFIXO = "QA-W4";
 const RUN = randomUUID().slice(0, 8);
-/**
- * `contacts_phone_e164_format` é constraint de verdade: telefone tem de ser
- * dígitos. Derivo um número estável do id da rodada em vez de colar hex no meio
- * do telefone — foi assim que a primeira execução deste arquivo morreu.
- */
 const TELEFONE_BASE = 900_000_000 + (parseInt(RUN, 16) % 90_000_000);
 
 type Estado = "PASS" | "FALHA" | "BLOQUEADO";
@@ -74,10 +44,6 @@ function record(n: string, nome: string, ok: boolean, detalhe: string, estado?: 
   console.info(`${e.padEnd(9)} [cenário ${n}] ${nome} — ${detalhe}`);
 }
 
-// ---------------------------------------------------------------------------
-// Os casos
-// ---------------------------------------------------------------------------
-
 interface Caso {
   contactId: string;
   /** Em ordem de criação. Só o caso D tem dois. */
@@ -86,10 +52,6 @@ interface Caso {
   acao: string | null;
 }
 
-/**
- * Cada caso tem contato próprio: `lead_state` é único por contato, então dois
- * casos no mesmo contato compartilhariam a próxima ação e um consumiria o outro.
- */
 async function montarCasos(): Promise<Record<string, Caso>> {
   const spec: { chave: string; leads: number; acao: string | null }[] = [
     { chave: "A", leads: 1, acao: `Enviar o orçamento do protocolo (${RUN}/A)` },
@@ -130,25 +92,12 @@ async function montarCasos(): Promise<Record<string, Caso>> {
           owner_user_id: DONO,
           owner_agent_id: null,
           position_in_stage: 8000 + i,
-          // DISTINTOS de propósito no caso D. Com empate, "não aparece em lugar
-          // nenhum" também satisfaria 13.d — e aí o teste passaria sem distinguir
-          // implementação certa de implementação preguiçosa. Com timestamps
-          // distintos existe UMA resposta certa (o mais recente), e o join ingênuo
-          // por contact_id aparece nos dois.
           last_activity_at: new Date(Date.now() - (i + 1) * 3_600_000).toISOString(),
         }),
       );
     }
 
     if (s.acao !== null || s.chave === "N") {
-      // O caso N tem `lead_state` COM a linha e SEM ação: é a diferença entre
-      // "o agente não conhece este lead" e "o agente conhece e não propôs nada".
-      // Só o segundo prova o cenário 14.
-      //
-      // Escrito pelo ESCRITOR REAL, não por SQL cru. Motivo caro: `next_action_seq`
-      // — a identidade da proposta — só avança neste caminho. Semear por fora
-      // produziria um estado que o sistema nunca cria (texto presente com seq
-      // zerada) e mediria o produto contra uma premissa falsa.
       await escreverProximaAcao(contato, s.acao);
     }
 
@@ -160,15 +109,6 @@ async function montarCasos(): Promise<Record<string, Caso>> {
   return casos;
 }
 
-/**
- * Troca a próxima ação pelo ÚNICO caminho de escrita que existe.
- *
- * Custou um vermelho falso: a primeira versão do 13.e trocava o texto por
- * `update lead_state set next_action = ...`, e a seq não se movia. Como a
- * autorização compara a SEQ, o servidor aprovava — corretamente, porque para
- * ele nada tinha mudado. Eu tinha fabricado um estado que o produto não produz
- * e reprovado o produto por não se defender dele.
- */
 async function escreverProximaAcao(contactId: string, acao: string | null): Promise<void> {
   const r = await applyLeadStateUpdate(pool, { tenantId: ORG, leadId: contactId }, { next_action: acao });
   if (r.ok !== true) throw new Error(`escrever next_action: ${JSON.stringify(r).slice(0, 200)}`);
@@ -180,13 +120,6 @@ async function inserir(tabela: string, linha: Record<string, unknown>): Promise<
   return (data as { id: string }).id;
 }
 
-/**
- * Remove TUDO que tem o prefixo — não só o desta rodada.
- *
- * Uma rodada que morre entre o insert e o `finally` deixa card órfão no board
- * compartilhado. Limpar só o próprio run id transformaria cada crash em lixo
- * permanente na demo que outra sessão está usando.
- */
 async function limpar(): Promise<{ leads: number; contatos: number }> {
   const alvo = `${PREFIXO} %`;
   const leads = await pool.query<{ id: string }>(
@@ -209,10 +142,6 @@ async function limpar(): Promise<{ leads: number; contatos: number }> {
   }
   return { leads: ids.length, contatos: cids.length };
 }
-
-// ---------------------------------------------------------------------------
-// Leitura de tela
-// ---------------------------------------------------------------------------
 
 const APROVAR = /aprovar|aprovo|confirmar a[çc][ãa]o/i;
 // O flag `i` NÃO é detalhe: sem ele esta regex reprovou um botão "Descartar"
@@ -237,13 +166,6 @@ async function botoesDoCard(card: Locator): Promise<string[]> {
   return nomes;
 }
 
-/**
- * Clica o botão do card cujo NOME ACESSÍVEL casa — não a n-ésima posição.
- *
- * Posição é o que um teste escreve quando não sabe o que está clicando: bastaria
- * DevVivo inverter a ordem de "Aprovar" e "Ignorar" para o teste aprovar quando
- * quisesse recusar, e continuar verde.
- */
 async function clicarBotao(card: Locator, padrao: RegExp): Promise<string | null> {
   const botoes = card.getByRole("button");
   const n = await botoes.count();
@@ -258,12 +180,6 @@ async function clicarBotao(card: Locator, padrao: RegExp): Promise<string | null
   return null;
 }
 
-/**
- * A faixa ③ do card (contrato §5). Não existe seletor semântico para ela hoje,
- * então ancoro pela posição E confirmo pela geometria: a faixa tem altura fixa
- * de ~24px (h-6). Se o card for reestruturado, a checagem falha dizendo o que
- * encontrou, em vez de medir a div errada em silêncio.
- */
 async function faixaDoAgente(card: Locator): Promise<{ el: Locator; texto: string; altura: number }> {
   const el = card.locator(":scope > div").nth(1);
   if ((await el.count()) === 0) {
@@ -301,9 +217,6 @@ async function abrirTimeline(page: Page, contactId: string): Promise<void> {
     .getByRole("tab", { name: /timeline/i })
     .or(page.getByRole("button", { name: /^Timeline$/i }));
   if ((await aba.count()) > 0) await aba.first().click();
-  // Espera por CONTEÚDO, nunca por relógio: o fetch da timeline dispara depois
-  // da hidratação, e ler antes dele devolve painel vazio — que passaria em toda
-  // asserção de ausência.
   await page
     .waitForFunction(() => {
       const paineis = Array.from(document.querySelectorAll('[role="tabpanel"]')) as HTMLElement[];
@@ -316,13 +229,6 @@ async function abrirTimeline(page: Page, contactId: string): Promise<void> {
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const ROTULO_CRU = /\b(next_action_approved|next_action_dismissed|stage_changed|ai_turn|note)\b/;
 
-/**
- * Avalia a linha que NASCEU depois da ação — não a timeline inteira.
- *
- * Procurar "aprovada" no texto todo passaria por uma linha antiga de outro lead.
- * O delta isola o que a MINHA ação escreveu, que é a única coisa que 13.b/13.c
- * afirmam.
- */
 function linhasNovas(antes: string[], depois: string[]): string[] {
   const contagem = new Map<string, number>();
   for (const l of antes) contagem.set(l, (contagem.get(l) ?? 0) + 1);
@@ -353,18 +259,10 @@ async function atividadesDoLead(leadId: string): Promise<{ type: string; actor_k
   return r.rows;
 }
 
-// ---------------------------------------------------------------------------
-// A medição
-// ---------------------------------------------------------------------------
-
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
 
   const sufixo = carimbar([
-    // O APARATO ENTRA NA PRÓPRIA LISTA — ideia do @DevVivo, e ele está certo:
-    // instrumento não commitado produz veredito irreprodutível do mesmo jeito que
-    // produto não commitado. Declarar só as dependências do produto deixa o carimbo
-    // dizer "todas limpas" enquanto a RÉGUA muda debaixo do resultado.
     "tests/capture-wave-4-cenarios.ts",
     "components/kanban/KanbanCard.tsx",
     "components/kanban/KanbanBoard.tsx",
@@ -449,14 +347,6 @@ async function main(): Promise<void> {
     );
     await shotCard(page, casos.A!.titulos[0]!, png("13a-card-com-proposta"));
 
-    /**
-     * O GATE DOS VERDES VAZIOS.
-     *
-     * 13.d ("aparece em no máximo um card") e 14.c ("card sem proposta não tem
-     * botões") são asserções de AUSÊNCIA: as duas passam sozinhas num board onde
-     * a próxima ação não é renderizada em lugar nenhum. Sem este gate, o dia em
-     * que a feature quebrar em silêncio é o dia em que elas ficam verdes.
-     */
     const featureExiste = mostraAcao && temAprovar && temIgnorar;
 
     // ===== 13.b — APROVAR executa E gera atividade =============================
@@ -607,9 +497,6 @@ async function main(): Promise<void> {
     const { card: cardE } = await cardLocator(page, casos.E!.titulos[0]!);
     const faixaEAntes = await faixaDoAgente(cardE);
 
-    // A tela já renderizou a versão UM. A partir daqui, o que o usuário vê e o
-    // que o banco diz DIVERGEM — é exatamente a janela em que o sistema agiria
-    // em nome de quem autorizou outra coisa.
     await escreverProximaAcao(casos.E!.contactId, acaoNova);
     const marcaE = respostas.length;
     const cliquei = (await clicarBotao(cardE, APROVAR)) !== null;
@@ -677,24 +564,6 @@ async function main(): Promise<void> {
         !temTraco && !/null|undefined/i.test(faixaN.texto),
         `faixa: "${faixaN.texto || "(vazia)"}" (${Math.round(faixaN.altura)}px)`,
       );
-      /**
-       * 14.b — a distinção que resolve o critério, decidida pelo regente e
-       * escrita aqui porque critério sem o porquê volta como dúvida na wave
-       * seguinte:
-       *
-       *   um travessão AFIRMA "não há". Espaço reservado NÃO AFIRMA NADA.
-       *
-       * O primeiro é dado fingindo ser dado; o segundo é geometria — e é a
-       * geometria que impede o board de pular quando o dado chega (Wave 2,
-       * documentado no próprio KanbanCard). O critério proíbe o placeholder que
-       * se passa por informação, não a altura constante.
-       *
-       * Então a checagem tem DUAS pernas, e nenhuma delas é "o texto é vazio":
-       *   (1) a faixa não afirma ausência — nem travessão, nem "sem ação", nem N/A;
-       *   (2) a altura reservada é a MESMA do card que tem proposta (senão a
-       *       promessa de altura constante é retórica), e o card responde as
-       *       outras perguntas: título, valor, dono, estágio.
-       */
       const AFIRMA_AUSENCIA = /[—–]|\bN\/?A\b|sem (pr[óo]xima )?a[çc][ãa]o|nenhuma a[çc][ãa]o|vazi[oa]/i;
       const alturaIgual = Math.abs(faixaN.altura - faixaA.altura) < 2;
       const temEstagio = / em .+/.test(textoN);

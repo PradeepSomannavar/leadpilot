@@ -1,18 +1,3 @@
-/**
- * O BOTÃO TESTAR ACEITA ETIQUETAS SIMULADAS — spec 27, fatia 3.
- *
- * O defeito: a prévia do Testar devolvia `[]` como etiquetas do matcher. Uma skill que entra
- * só pela etiqueta nunca entrava no teste, e o operador não tinha como ver o que ela faz.
- *
- * Aqui prova-se o que cabe sem banco:
- *   - o schema do teste aceita `sample_tags`, normaliza como o CRM e recusa mais de 20;
- *   - sem `sample_tags` o schema sai como antes (nenhuma chave nova);
- *   - a prévia que traz `tags` entrega essas etiquetas ao matcher, e a prévia sem `tags`
- *     continua sem etiqueta nenhuma.
- *
- * O casamento completo (prévia com `sample_tags: ['estetica']` casa `any_tags: ['estetica']`
- * e o traço mostra) é provado pela tela, como leigo, e não por este arquivo.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { testRunSchema } from "@/lib/ai/agents/validation";

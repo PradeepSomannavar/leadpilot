@@ -1,36 +1,3 @@
-/**
- * O ENCERRAMENTO DA CONVERSA VIRA FATO NO `event_log` (#4023).
- *
- * ## O defeito que este arquivo prende
- *
- * `fn_service_status(…, 'closed')` mudava o status e o encerramento não existia
- * no barramento: a rota gravava só a auditoria `conversation.closed`, e auditoria
- * não é evento — nenhuma automação podia reagir ao fim do atendimento. Sem o
- * fato, não existe pesquisa de satisfação nem qualquer fluxo pós-atendimento.
- *
- * O caso 1 é o RED literal: fechar uma conversa e ler o `event_log` devolvia
- * ZERO linhas de `conversation.closed`.
- *
- * ## O que este arquivo mede, além do caminho feliz
- *
- *   2. IDEMPOTÊNCIA: fechar duas vezes não duplica o fato (duas execuções).
- *   3. CONVERSA JÁ ENCERRADA: nem `fn_service_status` nem `UPDATE` direto para
- *      `closed` geram linha nova.
- *   4. OUTRA ORGANIZAÇÃO: o fato nasce com a organização DA conversa e a
- *      vizinha não ganha nada.
- *   5. LOTE: três conversas fechadas na mesma chamada = três fatos (um por
- *      conversa), nunca um só.
- *   6. FALHA AO EMITIR NÃO DERRUBA O FECHAMENTO: com `emit_event` sabotado
- *      dentro de uma transação desfeita no fim, o fechamento acontece e nenhuma
- *      linha é gravada.
- *
- * ## Por que o emissor é gatilho, e não a rota
- *
- * O fechamento tem três escritores (rota de fechamento — que o lote reusa —,
- * `PATCH` de status e a marcação de contato pessoal). Cada um deles fecha por
- * `fn_service_status` ou por `UPDATE` de `status`; o gatilho cobre os três e o
- * próximo que aparecer. É o mesmo desenho de `ai.case_closed` (0148).
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
@@ -148,15 +115,8 @@ describe("encerrar a conversa emite conversation.closed no event_log", () => {
     expect(conversa).toBe(CONV.feliz);
     expect(contato).toBe(CONTATO.feliz);
     expect(fechadoEm === "-" || fechadoEm === "").toBe(false);
-    // O fechamento não tem "quem fechou" no banco (a rota grava isso na
-    // auditoria); o evento se identifica como do sistema, nunca como de um
-    // usuário inventado.
     expect(ator).toBe("system");
 
-    // A linha nasce FECHADA, não `pending`: o tipo está na lista de registro
-    // (`fn_event_log_e_registro`) porque ninguém o consome ainda. Sem isso todo
-    // encerramento deixaria uma linha `pending` para sempre — o defeito da #753,
-    // indistinguível de fila entupida.
     expect(
       sql(
         `select status from public.event_log where entity_id = '${CONV.feliz}' and event_type = 'conversation.closed';`,
@@ -241,10 +201,6 @@ describe("encerrar a conversa emite conversation.closed no event_log", () => {
   });
 
   it("FALHA AO EMITIR não derruba o fechamento (emit_event sabotado na transação)", () => {
-    // A sabotagem roda DENTRO de uma transação desfeita no fim: o emit_event de
-    // verdade é renomeado e um dublê que sempre levanta ocupa o nome. É o unico
-    // jeito de provar o `exception when others` sem depender de um defeito real
-    // de banco — e o rollback devolve a função original.
     const saida = sql(`
       begin;
       alter function public.emit_event(text, text, uuid, jsonb, jsonb, uuid)

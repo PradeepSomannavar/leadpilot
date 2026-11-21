@@ -1,18 +1,3 @@
-/**
- * A PLANILHA DE LEADS É LIDA COM O QUE JÁ EXISTE, E RECUSA O AMBÍGUO.
- *
- * Os casos abaixo são o que a extração do PR #418 mudou de comportamento, não
- * uma tradução do que ele fazia:
- *
- *  - O original punha `"Lead importado"` quando a coluna de título faltava.
- *    Uma lista de 300 nomes virava 300 cards indistinguíveis no funil, que é
- *    justamente onde eles precisam ser distinguidos.
- *  - Ele lia o valor com `Number(String(v).replace(/\./g,"").replace(",","."))`,
- *    que devolve `NaN` em silêncio para "R$ 1.200,00" e grava o lead sem valor.
- *    Aqui a célula ilegível vira linha recusada COM o texto cru na mensagem.
- *  - Ele normalizava telefone com uma regra própria de +55; aqui é a MESMA de
- *    `lib/contacts/csv.ts`, por onde os contatos já entram.
- */
 import { describe, expect, it } from "vitest";
 
 import { lerPlanilhaDeLeads } from "@/lib/leads/planilha";
@@ -93,9 +78,6 @@ describe("leitura da planilha de leads", () => {
   });
 
   it("tags separadas por vírgula, ponto-e-vírgula ou barra viram lista", () => {
-    // A célula vem ENTRE ASPAS porque o separador das tags é o mesmo caractere
-    // que pode ser o delimitador da planilha — sem as aspas, "quente;retorno"
-    // viraria uma terceira coluna e o teste mediria o parser, não a regra.
     const r = ok('nome,tags\nAna,"quente;retorno"');
     expect(r.leads[0]!.tags).toEqual(["quente", "retorno"]);
   });

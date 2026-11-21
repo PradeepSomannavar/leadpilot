@@ -1,16 +1,3 @@
-/**
- * #3940 — A PAUSA ENTRE RESPOSTAS VALE PARA A MENSAGEM QUE CHEGA DURANTE UM TURNO.
- *
- * O drain calcula o `run_after` pela última resposta da IA no instante em que a
- * mensagem chega. A que chega com um turno RODANDO não pega carona (a carona só
- * existe em job pending) e nasce medida contra a resposta ANTERIOR — com pausa
- * de 300 s e turnos de 70-90 s, a segunda resposta saía segundos depois da
- * primeira. O turno mede de novo, com a mesma régua do drain, e reagenda.
- *
- * Harness: o de `roteador-nao-grava-duas-vezes.test.ts` — o turno segue o caminho
- * de produção e para na primeira chamada de modelo (`/config LLM/`), que é a
- * prova de que ele NÃO foi adiado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/agent-engine/agent/destino-da-intencao", () => ({

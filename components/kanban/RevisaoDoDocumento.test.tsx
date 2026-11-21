@@ -5,24 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RevisaoDoDocumento } from "./RevisaoDoDocumento";
 
-/**
- * A REVISÃO DO DOCUMENTO NA TELA (#3316).
- *
- * ─── O defeito que este arquivo mede ───────────────────────────────────────
- *
- * No #3415 a fila de revisão existia só como API: havia `GET`/`POST`
- * `/api/v1/leads/[id]/field-proposals`, com teste de rota, e NENHUM componente
- * que a mostrasse ao atendente. A rota verde provava que o servidor sabia
- * responder — não que alguém pudesse decidir. Estes testes são do COMPONENTE:
- * o que chega ao olho de quem atende, e o que o clique manda.
- *
- * ─── O que é mockado ───────────────────────────────────────────────────────
- *
- * Só o `fetch` — a fronteira com o servidor. Todo o resto é o componente real,
- * inclusive a conta que separa "aceitar como está" de "corrigir e aceitar" (ela
- * decide se o corpo leva `valor`), que é a única parte com regra própria.
- */
-
 const PROPOSTA = {
   id: "p1",
   campo: "localizador",

@@ -1,30 +1,4 @@
 // @vitest-environment node
-/**
- * A MENÇÃO DE GRUPO MOSTRA O NOME — QUANDO O CONTATO ESTÁ NO ACERVO (#3566).
- *
- * ─── O defeito, medido no texto ─────────────────────────────────────────────
- *
- * Em grupo, o WhatsApp escreve a menção no `body` como o identificador opaco do
- * participante — `@75235009282237` —, e não como o nome que o celular mostra. A
- * mensagem chegava ao CRM com o código na tela porque ninguém guardava a lista
- * de quem foi mencionado: `metadata.group_sender` dizia quem ESCREVEU, e quem
- * foi mencionado se perdia.
- *
- * ─── Os DOIS desfechos, no mesmo arquivo, de propósito ──────────────────────
- *
- * 1. **No acervo da empresa** (`contacts.wa_lid` = o LID da menção): o nome do
- *    contato substitui o código na exibição e na prévia da lista.
- * 2. **Fora do acervo**: a menção continua `@<lid>`. Não inventamos nome e não
- *    apagamos a menção — o identificador que o texto já tinha é a informação
- *    disponível, e é o que o operador vê.
- *
- * O caminho exercitado é o de PRODUÇÃO: o payload cru do WAHA passa por
- * `mencoesDoGrupo` (o leitor do `contextInfo.mentionedJid`), o ingest grava o
- * `metadata.mentions` resolvendo pelo banco, e a exibição chama a MESMA função
- * da bolha (`textoComMencoesResolvidas`). A resolução do banco é a de verdade
- * (`criarIngestDeGrupoDb`), com um cliente Supabase falso — não um dublê do
- * `rotulosDasMencoes`, que provaria só o contrato do dublê.
- */
 import { describe, expect, it } from "vitest";
 
 import { criarIngestDeGrupoDb, gravarMensagemDeGrupo } from "@/lib/grupos/ingest";
@@ -49,15 +23,6 @@ type Contato = {
   wa_lid: string | null;
 };
 
-/**
- * Um Supabase de mentira que RESPONDE O QUE O CÓDIGO PERGUNTA: a chave do grupo
- * ligado, a mensagem inserida e, nas leituras de `contacts`, as linhas filtradas
- * pela coluna que o ingest usou (`wa_lid` ou `phone_number`).
- *
- * O filtro é aplicado de verdade para que a resolução dependa do ACERVO — um
- * banco que devolvesse tudo passaria mesmo se a consulta estivesse pela coluna
- * errada, que é exatamente o erro que o teste precisa pegar.
- */
 function bancoFalso(contatos: Contato[]) {
   const inseridos: Record<string, unknown>[] = [];
   const previews: string[] = [];

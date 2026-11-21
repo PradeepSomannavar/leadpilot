@@ -1,9 +1,3 @@
-/**
- * O ESTADO DE CADA TAREFA DO JEV — a regra que o worker, a rota e o cartão
- * obedecem. A ordem do cabeçalho de `./tarefas.ts` é o que se prova aqui, com
- * uma tarefa de mentira para os casos que o clima sozinho não alcança (tarefa
- * nova, alcance maior que o aceite).
- */
 import { describe, expect, it } from "vitest";
 
 import { idDaTarefaSchema, lerConfigDoJev, type ConfigDoJev } from "@/lib/ai/decisao/config";
@@ -51,12 +45,6 @@ describe("TAREFAS_DO_JEV", () => {
     expect(TAREFAS_DO_JEV.map((t) => t.id).sort()).toEqual([...idDaTarefaSchema.options].sort());
   });
 
-  /**
-   * O sentido inverso do caso abaixo. Um ponto marcado com `decisaoRapida`, com
-   * chamador, e sem tarefa passava todos os gates: `chaveDaOrganizacao` devolve
-   * `null` em silêncio para ponto sem tarefa, e a tela (que deriva desta lista)
-   * não o mostra — um chamador que nunca dispara, sem log.
-   */
   it("todo ponto marcado como decisão rápida tem uma tarefa do Jev", () => {
     const pontosComTarefa = new Set(TAREFAS_DO_JEV.flatMap((t) => (t.ponto ? [t.ponto] : [])));
     const marcados = PONTOS_DE_IA.filter((p) => p.decisaoRapida !== undefined);
@@ -86,12 +74,6 @@ describe("TAREFAS_DO_JEV", () => {
     ).toEqual([]);
   });
 
-  /**
-   * As em cascata acompanham uma REGRA sem IA: não têm ponto (nem cartão de
-   * ponto), respondem sim/não e cabem no aceite de cada mensagem. O `decidindo`
-   * delas é "Avisar a equipe": o que ele promete, na tela e no diálogo, é um
-   * aviso na Central — nunca passar a conversa nem bloquear.
-   */
   it("as tarefas em cascata: sem ponto, sim ou não, cada mensagem sozinha, e decidir é só avisar", () => {
     const cascata = TAREFAS_DO_JEV.filter((t) => t.familia === "cascata");
     expect(cascata.map((t) => t.id)).toEqual([
@@ -159,12 +141,6 @@ describe("estadoEfetivoDaTarefa", () => {
     expect(estadoEfetivoDaTarefa(c, TAREFA_DO_CLIMA)).toBe("desligada");
   });
 
-  /**
-   * Ilegível não é ausente. Ausente, a tarefa nova começaria observando
-   * sozinha (R7) e o clima seguiria o `modo` — e um estado que uma versão mais
-   * nova gravou (e esta não lê) voltaria a mandar mensagem para fora depois de
-   * um rollback, mesmo que lá ele quisesse dizer "desligada". Para TODA tarefa.
-   */
   it.each(TAREFAS_DO_JEV.map((t) => [t.id, t] as const))(
     "%s com valor ilegível ⇒ desligada, sem selo Novo, e o resto da config segue de pé",
     (id, tarefa) => {
@@ -246,11 +222,6 @@ describe("tarefaEhNova / estadoGravadoDaTarefa", () => {
   });
 });
 
-/**
- * O roteador que o Jev pode perguntar: ativo E com 1 a 254 intenções. Antes,
- * `sem_roteador` só olhava `is_active`, e o roteador recém-criado (sem
- * intenção) deixava a tarefa "Só observa" esperando uma comparação que nunca vem.
- */
 describe("o roteador que o Jev pode perguntar", () => {
   const com = (n: number) => ({ intencoes: [{ count: n }] });
   it("de 1 a MEMBROS_NO_MAXIMO intenções", () => {
@@ -270,13 +241,6 @@ describe("o roteador que o Jev pode perguntar", () => {
   });
 });
 
-/**
- * A resposta ao follow-up (onda 4): mora no ponto `followup_classify`, é uma
- * escolha entre as saídas do passo, e SÓ OBSERVA nesta versão — a saída dela
- * move o cliente no fluxo. Nenhum caminho a põe decidindo: o cartão não
- * oferece o botão, a rota recusa (`route.test.ts`), e um `decidindo` gravado
- * por outra versão vale observando.
- */
 describe("a tarefa do follow-up", () => {
   const ligado = (tarefas?: unknown) => config({ ligado: true, aceite: ACEITE, ...(tarefas ? { tarefas } : {}) });
 

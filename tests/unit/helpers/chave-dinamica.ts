@@ -1,57 +1,3 @@
-/**
- * A CHAVE QUE NÃO É LITERAL — e como ela é lida do código.
- *
- * ─── Por que esta varredura existe, separada da de literais ────────────────
- *
- * `t("Salvar")` é fácil: o texto está no AST, e o guardião de i18n o cobra
- * desde sempre. `t(ROTULOS[tipo])` não é: o que chega à tela depende do
- * `tipo`, e o AST não tem a string em lugar nenhum. Uma tabela inteira pode
- * estar sem tradução com o teste verde — foi assim que 124 strings do
- * catálogo de capacidades do agente de IA passaram batido (issue #603, achado
- * do @JowaniOrantes no PR #600).
- *
- * Esta varredura responde a pergunta certa: para cada `t(expr)` cujo argumento
- * NÃO é literal, **quais valores ele pode assumir**, e de onde eles vêm.
- *
- * ─── O que ela resolve, e o que ela NÃO resolve ────────────────────────────
- *
- * Resolve, porque o valor está escrito no módulo e não muda em execução:
- *
- *   - `t(ROTULO)` com `const ROTULO = "Salvar"` no topo do módulo;
- *   - `t(ROTULOS[k])`, `t(ROTULOS.tipo)`, `t(ROTULOS["tipo"])` com `const
- *     ROTULOS = { ... }` / `[...]` (inclusive `as const` e `satisfies`);
- *   - os mesmos três casos quando a constante mora em OUTRO módulo e chega
- *     por `import { ROTULOS } from "@/lib/..."` (caso nomeado, default ou
- *     `import * as`);
- *   - `t(r)` dentro de `Object.entries(ROTULOS).map(([k, r]) => …)` ou de
- *     `Object.values(ROTULOS).map((r) => …)` — o parâmetro só assume os valores
- *     da tabela (também `flatMap` e `forEach`).
- *
- * NÃO resolve, e é de propósito — cada um destes exigiria inferência de tipo
- * ou execução, e um gate que chuta é um gate que reprova sem defeito:
- *
- *   - constante declarada dentro de função (`const rotulo = cond ? "A" : "B"`
- *     depois de um `if`), porque o valor depende do caminho;
- *   - o que vem de parâmetro, `props`, campo de query, `err.message` — isto é
- *     dado de runtime, e quem o vigia é o passo 2 da issue #603 (proibir `t()`
- *     sobre origem não-constante);
- *   - template com interpolação (`` t(`Olá ${nome}`) ``);
- *   - tabela montada por função (`Object.fromEntries`, `.map`).
- *
- * Um sítio não resolvido NÃO é um sítio aprovado: ele é contado à parte
- * (`naoResolvidos`) justamente para que ninguém leia a ausência dele no
- * relatório como "está tudo traduzido".
- *
- * ─── Por que a varredura é COMPARTILHADA com as fixtures ───────────────────
- *
- * `tests/unit/i18n-espanhol-cobre-a-tela.test.ts` cobra o repositório com
- * esta função, e o mesmo arquivo roda a função contra
- * `tests/fixtures/catraca-do-espanhol/` — um caso verde e um vermelho, este
- * último com o valor que falta ao dicionário. Sem isso não haveria como saber
- * se o gate tem dente: varredura quebrada devolve lista vazia, e lista vazia
- * é indistinguível de "está tudo traduzido" (é a mesma armadilha que
- * `helpers/varrer-codigo.ts` documenta).
- */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -104,12 +50,6 @@ function arquivoExiste(caminho: string): boolean {
   return existsSync(caminho) && !caminho.includes("node_modules");
 }
 
-/**
- * Desembrulha o que não muda o valor: `as const`, `satisfies X`, parênteses e
- * `as Tipo`. Sem isto, `const TABELA = {...} as const` — o padrão de tabela
- * fechada deste repo — apareceria como "não é literal" e a tabela inteira
- * ficaria invisível.
- */
 function desembrulhar(expr: ts.Expression): ts.Expression {
   let no = expr;
   while (
@@ -123,12 +63,6 @@ function desembrulhar(expr: ts.Expression): ts.Expression {
   return no;
 }
 
-/**
- * Todo valor possível de uma expressão, ou `null` quando o valor não está
- * escrito no código. Objeto e array entram RECURSIVAMENTE: uma tabela de
- * rótulos aninhada (`{ eixo: { curto: "Curto" } }`) tem cada folha como um
- * valor possível, e a versão de um nível só a deixava passar.
- */
 function valoresDe(expr: ts.Expression): string[] | null {
   const no = desembrulhar(expr);
   if (ts.isStringLiteral(no) || ts.isNoSubstitutionTemplateLiteral(no)) return [no.text];
@@ -184,13 +118,6 @@ interface FonteAnalisada {
   readonly espacosDeNomes: Map<string, string>;
 }
 
-/**
- * Lê o módulo uma vez e indexa o que pode ser resolvido de forma estática.
- *
- * Só `const` de topo: `let` no topo é mutável, e uma tabela que alguém
- * reatribui em runtime não é uma constante — cobrar os valores dela seria
- * cobrar valores que o código pode nunca usar.
- */
 function analisar(arquivo: string): FonteAnalisada {
   const fonte = ts.createSourceFile(
     arquivo,
@@ -255,12 +182,6 @@ interface ValoresResolvidos {
 
 const METODOS_DE_ITERACAO = new Set(["map", "flatMap", "forEach"]);
 
-/**
- * `r` em `Object.entries(TABELA).map(([k, r]) => t(r))` (segundo elemento) ou em
- * `Object.values(TABELA).map((r) => t(r))` (o próprio parâmetro): os únicos
- * valores possíveis são os da tabela. Qualquer outra forma devolve `null` — a
- * varredura não chuta.
- */
 function resolverParametroDeIteracao(
   no: ts.Identifier,
   dono: FonteAnalisada,
@@ -311,10 +232,6 @@ function resolverParametroDeIteracao(
   return null;
 }
 
-/**
- * O coração: dado o argumento de `t()`, devolve os valores possíveis e a
- * procedência escrita, ou `null` se o valor não estiver no código.
- */
 function resolver(
   arg: ts.Expression,
   dono: FonteAnalisada,
@@ -338,16 +255,6 @@ function resolver(
     };
   }
 
-  // `TABELA[k] ?? "Sem rótulo"` NÃO entra: medido na `main` de 18/08/2026, os 79
-  // sítios com `??`/`||` deste repositório têm um lado vindo de dado de runtime
-  // (`RÓTULOS[tipo] ?? tipo`). Cobrar o conjunto "real" ali exigiria análise de
-  // fluxo de dado de operador — que é o passo 2 da issue, não este. Chutar a
-  // interseção aqui faria a catraca cobrar valores que não são os que a tela
-  // mostra, e falso positivo em catraca nova custa a confiança dela.
-
-  // `t(r)` dentro de `Object.entries(TABELA).map(([k, r]) => …)` ou de
-  // `Object.values(TABELA).map((r) => …)`: o parâmetro só pode assumir os valores
-  // da tabela, e eles estão escritos no módulo.
   if (ts.isIdentifier(no)) {
     const viaTabela = resolverParametroDeIteracao(no, dono, cache);
     if (viaTabela) return viaTabela;
@@ -361,9 +268,6 @@ function resolver(
   }
 
   if (ts.isPropertyAccessExpression(no) || ts.isElementAccessExpression(no)) {
-    // Índice de runtime (`TABELA[chave]`, `TABELA[campo.tipo]`): qualquer valor
-    // da tabela pode chegar à tela, então TODOS são cobrados. O alvo sai de
-    // `no.expression` — `X[k]` cobra `X`, e `ns.X[k]` cobra `ns.X`.
     const base = baseDeExpressao(no.expression, dono, cache);
     if (!base) return null;
     const valores = valoresDe(base.inicializador);
@@ -379,10 +283,6 @@ function resolver(
   return { valores, procedencia: base.procedencia };
 }
 
-/**
- * O alvo de um acesso: `X` (const do módulo, própria ou importada) ou
- * `ns.X` (tabela de um `import * as ns`).
- */
 function baseDeExpressao(
   alvo: ts.Expression,
   dono: FonteAnalisada,
@@ -467,11 +367,6 @@ function acessoEstatico(
   return { valores: folha, procedencia: `${base.procedencia}, campo "${nome}"` };
 }
 
-/**
- * `folhaDe` lê estrutura LITERAL (`{ tipo: "Rótulo" }`) e não desce módulo
- * nenhum, então não recebe `profundidade`: quem corta ciclo entre módulos é o
- * `cache` (`CacheDeFontes` guarda `null` para o que não achou).
- */
 function folhaDe(inicializador: ts.Expression, nome: string): string[] | null {
   const alvo = desembrulhar(inicializador);
   if (ts.isObjectLiteralExpression(alvo)) {
@@ -486,12 +381,6 @@ function folhaDe(inicializador: ts.Expression, nome: string): string[] | null {
   return null;
 }
 
-/**
- * Varre as raízes pedidas e devolve o que `t()` recebe: as chaves literais, os
- * sítios de chave dinâmica com seus valores possíveis, e o que ficou fora do
- * alcance. As raízes são caminhos RELATIVOS à raiz do repo, como em
- * `arquivosDeCodigo`.
- */
 export function varrerChavesDeI18n(raizes: readonly string[]): VarreduraDeChaves {
   const chaves = new Map<string, string[]>();
   const dinamicos: SitioDeChaveDinamica[] = [];
@@ -566,18 +455,6 @@ export interface BuracoDeEspanhol {
   readonly procedencia: string;
 }
 
-/**
- * Cruza os valores possíveis das chaves dinâmicas com o dicionário.
- *
- * O buraco é um par (arquivo, valor), não um valor solto: a dívida congelada é
- * um buraco num lugar específico, então mover a chamada de arquivo faz a entrada
- * da allowlist deixar de casar e a catraca obriga a olhar de novo. Casar por
- * `arquivo:linha` seria pior — rebase alheio que sobe três linhas pintaria
- * vermelho sem ninguém ter mexido em tradução.
- *
- * `temEspanhol` é injetado (e não o dicionário real) para a fixture poder provar
- * o dente do lado de fora do produto.
- */
 export function buracosDeEspanhol(
   varredura: VarreduraDeChaves,
   temEspanhol: (chave: string) => boolean,

@@ -1,35 +1,3 @@
-/**
- * #3766 — O TÍTULO LIVRE DO COMPROMISSO ("OS 1234", "Atendimento fulano").
- *
- * ─── O defeito, medido antes de escrever ─────────────────────────────────
- *
- * A coluna existia (`calendar_appointments.title not null`) e a rota TAMBÉM já a
- * aceitava (`marcarSchema.title`, `_handler.ts:508` grava `title ?? tipo.name`).
- * O que faltava era o CAMPO: a tela montava o corpo do POST sem `title` em
- * `app/app/agenda/_client.tsx`, então 100% das marcações feitas por gente
- * nasciam com o nome do tipo — e quem usava a agenda para atendimento externo
- * não tinha onde escrever o que de fato é o compromisso.
- *
- * ─── O que estes casos provam, e o que eles NÃO provam ───────────────────
- *
- * Provam o contrato da TELA com a rota, que é onde o defeito estava:
- *
- *   1. texto digitado → `title` no corpo do POST (exatamente o digitado);
- *   2. campo em branco → o corpo sai SEM `title`, e o servidor continua
- *      decidindo (`title ?? tipo.name`). É o "comportamento de hoje" medido no
- *      corpo, não no texto da tela;
- *   3. a grade/histórico mostram o título que veio do banco — `page.tsx` já lê
- *      `a.title`, então o que se mede aqui é que ele CHEGA ao bloco;
- *   4. o campo não existe em REMARCAR: `fn_appointment_change_core`
- *      (`supabase/baseline.sql`) tem uma lista fechada de campos no `p_patch` e
- *      `title` não está nela — o PATCH devolveria 200 sem mudar o título, que é
- *      a pior forma de recusar. O caso deixa a fronteira escrita.
- *
- * NÃO provam gravação no banco (nenhuma rota, nenhuma sessão) nem o evento do
- * Google: isso é `route.test.ts` e o gate de banco, fora do escopo daqui.
- *
- *     npx vitest run tests/unit/agenda-titulo-livre.test.tsx
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,9 +38,6 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
   useAuth: () => ({ user: { id: "u1" }, activeOrg: { id: "o1", role: "agent" } }),
-  // `NewContactDialog` (dentro da entrada da agenda) lê a organização ativa para
-  // saber o país do formulário. Sem este export o render inteiro cai no mock e
-  // NADA da lista aparece — o teste mediria a queda, não o título.
   useActiveOrg: () => ({
     id: "o1",
     orgId: "o1",
@@ -90,10 +55,6 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
 });
 
-/**
- * A FRONTEIRA COM A REDE. O `title` que interessa é o que SAI da tela — guardar
- * os argumentos é a única forma de asseverar isto sem rota nem servidor.
- */
 const corposDoPost = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 const corposDoPatch = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 
@@ -132,12 +93,6 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
   }),
 }));
 
-/**
- * `data: undefined` de propósito: `_client.tsx` faz
- * `agendamentosVivos ?? (naJanelaDoServidor ? agendamentosIniciais : [])` — um
- * array vazio aqui APAGARIA a semente, e o caso do título na tela mediria a
- * ausência que o mock criou. Sem resposta, a primeira pintura manda.
- */
 vi.mock("@/hooks/agenda/useAgendamentos", () => ({
   useAgendamentos: () => ({ data: undefined, isError: false, isLoading: false }),
 }));
@@ -247,9 +202,6 @@ describe("o título livre é o nome do compromisso na agenda", () => {
     escolherHorarioEConfirmar();
 
     await waitFor(() => expect(corposDoPost).toHaveLength(1));
-    // `undefined`, e não `""`: `marcarSchema.title` é `min(1)`, e a string vazia
-    // viraria 422 no caminho de quem não usou o campo. Na serialização do
-    // `apiClient` (JSON) a chave com `undefined` não existe.
     expect(corposDoPost[0]?.title).toBeUndefined();
   });
 

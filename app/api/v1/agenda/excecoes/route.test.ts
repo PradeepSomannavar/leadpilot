@@ -1,15 +1,3 @@
-/**
- * A porta que faltava para fechar um dia.
- *
- * O que estes casos protegem:
- *
- * 1. **A autorização é da RLS, não da rota.** A rota usa o client de SESSÃO, e
- *    a policy já diz quem escreve (o dono da agenda ou manager+). Se alguém
- *    trocar por `createAdminClient` "para simplificar", a RLS é contornada e
- *    qualquer agent passa a fechar a agenda de qualquer colega — em silêncio.
- * 2. **`user_id` ausente é a própria pessoa**, nunca nulo nem do body sem rede.
- * 3. **23505 e 42501 são recusas com significado**, não 500.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -160,10 +148,6 @@ describe("POST /api/v1/agenda/excecoes", () => {
   });
 });
 
-/**
- * Uma consulta encadeável do supabase-js: todo filtro devolve a própria
- * consulta, e o `await` resolve para o resultado da tabela.
- */
 function consulta(resultado: { data: unknown; error?: unknown }) {
   const q: Record<string, unknown> = {};
   for (const m of ["select", "eq", "in", "order", "limit", "gte", "lte"]) q[m] = () => q;

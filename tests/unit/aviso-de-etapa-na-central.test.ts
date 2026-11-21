@@ -1,11 +1,3 @@
-/**
- * A etapa marcada avisa a equipe na Central (migration 0440).
- *
- * Os modos de falha vigiados: avisar etapa que ninguém marcou (ruído que
- * ensina a ignorar a Central), empilhar o mesmo aviso a cada reprocessamento,
- * vazar o nome/telefone do cliente no texto do aviso, e uma falha do banco que
- * girasse para sempre como reagendamento benigno em vez de contar tentativa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { avisoDeEtapaHandler } from "@/lib/leads/aviso-de-etapa.handler";

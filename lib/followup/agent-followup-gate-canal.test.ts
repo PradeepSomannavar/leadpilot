@@ -7,18 +7,6 @@ import {
   type FollowupGateDb,
 } from "./agent-followup-gate";
 
-/**
- * #3852 — com DOIS número de WhatsApp, cada um com seu agente, o gatilho
- * automático escolhia o agente só pelo ponteiro do fluxo. O fluxo do agente A
- * pegava lead que conversou no número do agente B e escrevia com a persona
- * errada.
- *
- * Aqui o defeito aparece no caso mais cru: os dois agentes armam o MESMO
- * ponteiro (é o que a decisão antiga olhava), e o menor uuid — `AGENT_B` —
- * ganhava a conversa do número A. Com o canal, o candidato é só quem está
- * publicado NAQUELE número.
- */
-
 const ORG = "11111111-1111-1111-1111-111111111111";
 const POINTER = "22222222-2222-2222-2222-222222222222";
 const NUMERO_A = "aaaa1111-0000-4000-8000-00000000000a";

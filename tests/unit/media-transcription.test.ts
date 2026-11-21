@@ -63,9 +63,6 @@ describe("apiTranscriptionProvider", () => {
   });
 });
 
-// Medido numa loja em espanhol (26/09/2026): sem idioma declarado, `whisper-1`
-// transformou um áudio sem fala em "Thanks for watching!" e um cancelamento em
-// grego. O idioma tem de chegar ao serviço — e no campo que CADA modelo aceita.
 describe("idioma da transcrição", () => {
   it("sem idioma configurado, o corpo não leva campo de idioma (comportamento de sempre)", async () => {
     const corpo = await corpoEnviado({ apiKey: "sk-test" });

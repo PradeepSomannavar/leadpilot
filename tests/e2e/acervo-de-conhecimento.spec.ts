@@ -1,53 +1,3 @@
-/**
- * A JORNADA INTEIRA DO CONHECIMENTO, PELA TELA.
- *
- * Não havia nenhuma spec de RAG neste repo — 54 arquivos em `tests/e2e/` e
- * nenhum tocava o acervo. É por isso que o defeito central sobreviveu tanto: o
- * indexador resolvia o agente pela ORGANIZAÇÃO (`is_default desc, created_at
- * asc, limit 1`) e ignorava o `agent_id` que os três emissores mandavam no
- * payload; numa organização com dois assistentes, o material do segundo nunca
- * virava trecho e ninguém via erro nenhum.
- *
- * O que esta bateria prova, na ordem em que a pessoa vive:
- *
- *  1. **Sem chave, a tela DIZ.** Era o silêncio mais caro do fluxo: numa
- *     instalação sem `OPENAI_API_KEY` — o estado de todo primeiro deploy, já que
- *     o campo do instalador é pulável com Enter — a tela prometia "a indexação
- *     começa em instantes", o material subia, e nada acontecia nunca.
- *  2. **A chave se cadastra ALI**, sem sair da tela, e a indexação recomeça.
- *  3. **Cada categoria funciona**: perguntas/respostas coladas e documento
- *     enviado como arquivo, os dois virando trecho buscável de verdade.
- *  4. **O assistente escolhe o que lê**, e a marcação vale para o assistente
- *     marcado — não para o primeiro da organização.
- *  5. **O que o agente aprendeu é auditável na tela**, e não só uma contagem.
- *
- * ⚠️ Esta spec usa a chave REAL da OpenAI (`OPENAI_API_KEY_E2E`), porque
- * embedding com dublê provaria que o código chama a função, não que o material
- * fica buscável. Sem a chave no ambiente, os casos que dependem dela são
- * PULADOS com motivo escrito — nunca passam por omissão.
- *
- * ═══ O QUE O CI **NÃO** PROVA (leia antes de confiar no `e2e` verde) ═══
- *
- * O CI não tem `OPENAI_API_KEY_E2E` — é uma chave paga, e segredo de repositório
- * público não é lugar para ela. Então **4 dos 6 casos PULAM lá**, e é medido, não
- * suposto: a parte 2 do `e2e` tinha `73 passed / 0 skipped` na main sem esta spec
- * e passou a `75 passed / 4 skipped` com ela (run 33020704572 × 33017042426).
- *
- * O que o CI prova, portanto, são os dois casos que não dependem da chave: a tela
- * DIZ que falta chave, e o material cadastrado sem chave fica esperando em vez de
- * mentir. **Que o material vira trecho buscável de verdade — o produto — só é
- * provado rodando esta spec com a chave**, como está em
- * `evidence/acervo-de-conhecimento/prova-de-tela-pos-merge.txt`.
- *
- * É o mesmo formato do aviso que a doutrina já dá sobre `vps-fresh-onboarding`
- * (o `e2e` verde não prova a jornada de instalação fresca). Um `skip` silencioso
- * é indistinguível de um `pass` no placar agregado; por isso o número está aqui.
- *
- * Para rodar a prova inteira, localmente:
- *
- *     OPENAI_API_KEY_E2E=sk-... E2E_BASE_URL=http://localhost:3011 \
- *       pnpm exec playwright test tests/e2e/acervo-de-conhecimento.spec.ts
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -84,23 +34,6 @@ interface CredsAcervo {
 
 let creds: CredsE2E = lerCreds();
 
-/**
- * UMA SESSÃO PARA A JORNADA INTEIRA — e não um login por caso.
- *
- * Duas razões, e a segunda é a que derrubou a bateria:
- *
- *  1. **É o que a pessoa faz.** Ninguém entra seis vezes para cadastrar um
- *     material, ver os trechos e marcar num assistente. Um login por caso
- *     mediria uma jornada que não existe.
- *  2. **O produto limita login por IP** (60 por 300 s, e no teste todos vêm do
- *     mesmo 127.0.0.1). Seis logins deste arquivo, somados aos das execuções
- *     anteriores, estouram o teto — e o sintoma é a tela de MFA que nunca
- *     renderiza, que se lê como bug do segundo fator. Medido aqui: o último
- *     caso caiu em `input[aria-label="Dígito 1"]` sem nunca aparecer.
- *
- * A sessão vive no `beforeAll`; cada caso reusa a MESMA aba. Em `mode: serial`
- * com um worker, isso é seguro e é o que o Playwright recomenda para jornada.
- */
 let contexto: BrowserContext;
 let page: Page;
 
@@ -113,13 +46,6 @@ function agentes(): { a: string; b: string } {
   return { a: atual.acervo.agente_a, b: atual.acervo.agente_b };
 }
 
-/**
- * Roda o dreno do event_log — é ele que acorda o indexador.
- *
- * Cobra `failed + dead === 0` porque o 200 diz que o dreno RODOU, não que os
- * handlers deram certo: sem esta metade, um erro do indexador viraria "timeout"
- * mais adiante e a mensagem acusaria a tela.
- */
 async function drenar(page: Page): Promise<void> {
   const r = await page.request.post("/api/v1/cron/event-log-drain", {
     headers: { authorization: `Bearer ${SEGREDO_CRON}` },
@@ -140,12 +66,6 @@ async function cadastrarChavePelaTela(page: Page): Promise<void> {
 }
 
 test.describe("acervo de conhecimento", () => {
-  // SERIAL porque a jornada é uma só: o material que o caso 3 cadastra é o que o
-  // caso 5 marca no assistente. E o teto de tempo é o REAL, não o default de
-  // 30 s: cada caso paga login com MFA, a primeira renderização de uma rota em
-  // `next start` (medido: dezenas de segundos), uma rodada do dreno e — nos
-  // casos que provam recuperação de verdade — uma ida à OpenAI. Com o default,
-  // o que reprovava era o relógio, não o produto.
   test.describe.configure({ mode: "serial", timeout: 180_000 });
 
   test.beforeAll(async ({ browser }) => {
@@ -184,13 +104,6 @@ test.describe("acervo de conhecimento", () => {
   test("cadastrar material sem chave: ele fica ESPERANDO, e a tela não mente", async () => {
     await page.goto("/app/ai/knowledge/sources");
 
-    // ESPERAR O ESTADO ANTES DE PERGUNTAR POR ELE.
-    //
-    // `isVisible()` NÃO espera: chamado antes de a tela terminar de renderizar,
-    // devolve `false` e o `test.skip` abaixo dispara — o caso some do relatório
-    // como "pulado", que se lê igual a "não se aplica aqui". Cobertura parcial
-    // silenciosa é o modo de falha que este repo mais persegue, e foi medido
-    // exatamente assim nesta bateria.
     const semChaveLoc = page.getByTestId("conhecimento-sem-chave");
     await expect(
       semChaveLoc.or(page.getByTestId("conhecimento-chave-ok")).or(
@@ -212,13 +125,6 @@ test.describe("acervo de conhecimento", () => {
     await page.getByTestId("material-conteudo").fill(CONTEUDO_FAQ);
     await page.getByTestId("material-criar").click();
 
-    // ESPERAR O MATERIAL APARECER ANTES DE DRENAR.
-    //
-    // `click()` volta assim que o clique acontece, não quando o POST termina —
-    // e o dreno pega só o que JÁ está em `event_log`. Sem esta espera o dreno
-    // roda no vazio, o teste falha por "estado não apareceu", e a acusação cai
-    // sobre o worker em vez de sobre a corrida do próprio teste. (Medido: o
-    // evento ficava `pending` com `attempts=0` e `consumed_by` vazio.)
     await expect(page.getByText(`${NOME_FAQ} espera`)).toBeVisible({ timeout: 15_000 });
 
     await drenar(page);
@@ -304,9 +210,6 @@ test.describe("acervo de conhecimento", () => {
     await page.getByRole("button", { name: /Salvar/ }).first().click();
     await expect(page.getByText(/rascunho|salv/i).first()).toBeVisible({ timeout: 15_000 });
 
-    // E o assistente A continua sem material nenhum: a marcação é POR
-    // assistente. Enquanto o acervo pertencia ao agente e o indexador resolvia
-    // pela organização, esta distinção não existia.
     await page.goto(`/app/ai/agents/${a}`);
     await expect(page.getByTestId("agente-bases")).toBeVisible();
     const marcadosEmA = await page

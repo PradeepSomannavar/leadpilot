@@ -1,13 +1,3 @@
-/**
- * QA VISUAL DO LOTE 12 — #942, a ferramenta que CONFERE e MARCA na mesma chamada.
- *
- * ⚠️ O COMPORTAMENTO (o agente responder e reservar numa conversa) exige chave de
- * IA, e esta instalação não tem nenhuma — é o estado de um primeiro deploy, de
- * propósito. O que a tela responde, e só ela, é a metade de CONFIGURAÇÃO:
- * a capacidade existe, tem nome que um leigo entende, e o estado em que ela
- * NASCE — que é o que decide se a instalação de quem já tinha o agente recebe a
- * novidade ou não.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -85,10 +75,6 @@ test.describe("Lote 12 — #942 a capacidade na tela do agente", () => {
     page,
   }) => {
     expect(agenteId, "a organização de teste tem um agente padrão").toBeTruthy();
-    // ⚠️ TEM DE SER `admin`. Medido antes, como manager: a caixa da capacidade
-    // aparece e vem `disabled` — `app/app/ai/agents/[id]/page.tsx:68` faz
-    // `readOnly = ROLE_RANK[role] < ROLE_RANK.admin`. Medir o estado da
-    // capacidade com um papel que não pode escrever mediria o papel, não o lote.
     await loginComTotp(page, c.users.admin!.email, c.password);
     await page.goto(`/app/ai/agents/${agenteId}`);
     await page.waitForLoadState("networkidle").catch(() => {});

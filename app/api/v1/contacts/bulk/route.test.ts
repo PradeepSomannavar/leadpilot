@@ -10,22 +10,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { POST, TETO_DO_LOTE } from "./route";
 
-/**
- * POST /api/v1/contacts/bulk (#2484, fatia F3) — a camada de lote dos contatos.
- *
- * O banco é o MESMO dublê com predicado dos testes das rotas irmãs: a linha do
- * contato só aparece quando `organization_id` casa. É por isso que o caso
- * cross-tenant mede a ROTA (o caminho individual recusando), e não o mock — o
- * contato de ORG_B EXISTE no dublê, e só não é alcançável por quem está na
- * sessão de ORG_A. O `fn_definir_carteira_do_cliente` do dublê repete a regra
- * da função real: valida `p_org` (a da SESSÃO, nunca a do corpo) contra a linha
- * do contato, e recusa `carteira_contato_de_outra` para id alheio.
- *
- * Os caminhos por item NÃO são mockados: são os GET/PATCH reais de
- * `../[id]/route` e o PATCH de `../[id]/carteira/route`, importados pela rota
- * de lote. Quem é mockado é o que eles precisam para rodar sem banco (auth,
- * client, audit) — o mesmo recorte dos testes co-localizados das irmãs.
- */
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";
@@ -78,12 +62,6 @@ function contato(id: string, organizationId: string, extra: Linha = {}): Linha {
   };
 }
 
-/**
- * O dublê de client `.from(...).eq(...).maybeSingle()` com PREDICADO: só casa
- * a linha quando TODO filtro bate, `organization_id` inclusive. `rpc` grava as
- * chamadas em `estado.rpcs` — é assim que o teste prova que o `p_dono` chegou
- * à função da carteira.
- */
 function clienteFalso(estado: Estado) {
   function builder(tabela: string) {
     const filtros: Array<[string, unknown]> = [];

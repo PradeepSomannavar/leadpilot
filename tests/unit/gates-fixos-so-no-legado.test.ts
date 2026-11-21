@@ -1,26 +1,3 @@
-/**
- * OS GATES FIXOS DE PASSAGEM PARA HUMANO SÓ RODAM NO WORKER LEGADO.
- *
- * `lib/ai/handoff/triggers.ts` (G1, G3, G4 jurídico, G4 etapa) é chamado só por
- * `workers/ai-response-worker.ts`, e esse worker não responde desde a v1.17.0
- * (`elegivelParaWorkerLegado()` devolve `false`). O agente publicado roda no
- * agent-engine, que não importa nenhum deles.
- *
- * O defeito que este arquivo pega: a skill `deskcomm-cliente-novo`
- * (`references/nichos.md`) afirmava que o G4 jurídico valia "sempre, sem
- * exceção, antes de qualquer LLM". Era falso para todo agente publicado, e foi
- * esse texto que levou a issue #2097 e o PR #2156 a mexer no worker legado,
- * onde a mudança não alcança ninguém. Nenhuma cerca dizia onde o gate vive.
- *
- * Duas metades:
- *  1. Código: todo `check*` exportado de `triggers.ts` está em `SO_NO_LEGADO`,
- *     e quem o importa fora de teste é exatamente o worker legado. Ligar um
- *     gate no engine (ou em qualquer outro lugar) deixa isto vermelho, e quem
- *     ligou tira o nome da lista e corrige a skill.
- *  2. Skill: parágrafo de `.agents/skills/**` que cita um gate só-legado
- *     precisa dizer "legado". Mede a palavra, não a afirmação; é o mínimo
- *     que obriga quem escreve a encarar onde o gate roda.
- */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";

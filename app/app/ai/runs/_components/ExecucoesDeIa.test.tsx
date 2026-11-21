@@ -1,8 +1,3 @@
-/**
- * "Ver as decisões do Jev", no cartão dele, abre esta tela com `?provider=typesafe`.
- * O filtro tem de chegar à rota (antes da onda do Jev, a rota o descartava e a
- * lista vinha inteira) e a linha tem de dizer "Jev", não o id da coluna.
- */
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

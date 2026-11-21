@@ -246,9 +246,6 @@ describe("o rascunho conhece a decisão do vendedor", () => {
   }
 
   it("proposta DESCARTADA entra como instrução de NÃO repropor", async () => {
-    // O caso que fecha a promessa da Wave 4: sem isto, o vendedor recusa uma
-    // proposta, pede um rascunho, e o rascunho sugere o que ele acabou de negar
-    // — escrito COMO ELE, sem disclosure. O botão "Ignorar" viraria mentira.
     const system = await systemGerado({
       action: "ligar para o Carlos amanhã",
       decision: "dismissed",

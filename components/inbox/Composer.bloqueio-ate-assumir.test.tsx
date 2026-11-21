@@ -1,26 +1,3 @@
-/**
- * A CAIXA DE MENSAGEM BLOQUEADA ATÉ ASSUMIR (#3012).
- *
- * Com a opção da ORGANIZAÇÃO ligada, quem abre uma conversa sem responsável não
- * pode digitar nem enviar até clicar em "Assumir". O que este arquivo segura:
- *
- *  1. com a opção LIGADA e a conversa SEM dono, a caixa fica travada — o campo
- *     desabilitado no DOM e a ação de envio barrada (nem o Enter passa);
- *  2. com a opção LIGADA, depois de ASSUMIR (o dono passa a ser o atendente),
- *     a caixa libera e o envio funciona;
- *  3. CONTROLE: com a opção DESLIGADA, tudo se comporta como hoje nos dois
- *     estados — sem dono e com dono de outra pessoa;
- *  4. CONTROLE: o bloqueio é o MESMO caminho de sempre (`isDisabled`), medido
- *     pelo que os outros controles do compositor recebem, e não por um segundo
- *     caminho paralelo que pudesse divergir dele.
- *  5. #4148: a conversa que estava na FILA passa a ter dono no primeiro envio
- *     (o envio assume) e o campo continua em foco — a segunda mensagem sai sem
- *     clicar na caixa.
- *
- * A conversa "assumida por OUTRO atendente" não é caso à parte: a regra é uma
- * só — a caixa abre para o DONO ATUAL —, e por isso o caso do dono alheio cai no
- * mesmo lugar que o da conversa sem dono.
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -58,9 +35,6 @@ vi.mock("@/hooks/inbox/useCreateNote", () => ({
 vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-// Desde a issue #3027 o painel só é montado quando HÁ sugestão, e a consulta
-// mora no compositor (este arquivo não monta `QueryClientProvider`). Uma
-// sugestão pendente mantém o painel na tela: é ele o controle que mede a trava.
 vi.mock("@/hooks/inbox/useRascunhoAssistido", () => ({
   useRascunhoAssistido: () => ({ sugestao: { id: "d1", status: "pending" }, invalidar: () => {} }),
 }));
@@ -281,16 +255,6 @@ describe("CONTROLE: opção DESLIGADA — hoje, nos dois estados", () => {
   });
 });
 
-/**
- * A CONVERSA DA FILA QUE PASSA A TER DONO NO PRIMEIRO ENVIO (#4148).
- *
- * O gesto é o do atendente: clicar no "Enviar". O clique põe o foco no BOTÃO, e
- * o mesmo commit que limpa o campo troca esse botão pelo gravador — o nó focado
- * sai da tela e o foco cai no `body`. Daí a segunda mensagem não sair: as teclas
- * não têm para onde ir. Enviar pelo TECLADO (Enter) sempre manteve o foco, e a
- * assunção em si também não o tira — o `textarea` é o MESMO nó depois do
- * re-render. É o clique, e só ele, que deixa o campo órfão.
- */
 describe("a conversa da fila, depois do primeiro envio (#4148)", () => {
   it("o campo volta a ter o foco: a segunda mensagem sai sem clicar nele", async () => {
     const vista = renderComposer({ ligada: false, donoDaConversa: null });
@@ -303,9 +267,6 @@ describe("a conversa da fila, depois do primeiro envio (#4148)", () => {
     expect(sendMutate).toHaveBeenCalledTimes(1);
     expect(campo.value).toBe("");
 
-    // O ENVIO ASSUME a conversa: o dono passa a ser o atendente, e o compositor
-    // re-renderiza com a decisão nova — é o que o `InboxLayout` faz quando a
-    // lista de conversas invalida depois do envio. O nó do campo é o MESMO.
     vista.rerender(
       <Composer
         conversationId="conv-1"

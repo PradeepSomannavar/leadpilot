@@ -1,11 +1,3 @@
-/**
- * A RETOMADA (issue #1538) NÃO DUPLICA E NÃO FURA A RÉGUA DE CAMPOS (#1536).
- *
- *  - Retomar duas vezes a mesma origem devolve a retomada ABERTA que já existe,
- *    sem criar um segundo negócio (a tool MCP não tem trava de duplo clique).
- *  - A retomada entra numa etapa: se a etapa exige um campo que o negócio novo
- *    não terá, é 422 `required_fields_missing` — e nada é criado.
- */
 import { describe, expect, it } from "vitest";
 
 import { retomarLeadHandler } from "@/app/api/v1/leads/_handler";

@@ -1,10 +1,3 @@
-/**
- * O LEMBRETE DA AGENDA NÃO SAI PARA ORGANIZAÇÃO PARADA.
- *
- * E não abre conversa nem vira `erro_no_envio` a cada 5 minutos: a org parada
- * sai da rodada antes do contato, e a corrida com o assert da porta de saída
- * vira o mesmo `pulado`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OrgNaoOperanteError } from "@/lib/organizacao/operante";

@@ -1,19 +1,3 @@
-/**
- * Wave 1 — CORE 1: a IA é dona do negócio. Prova visual dos 4 cenários da §7.
- *
- * 1. Atribuir lead a um agente pela UI → avatar VAZADO COM ANEL + tooltip
- *    "Nome · vN". Falha se aparecer "Sem responsável" ou emoji.
- * 2. Filtro "Responsável" lista agentes JUNTO dos humanos e filtra certo.
- * 3. Transferir agente→humano e humano→agente; ambos persistem após reload.
- * 4. `viewer` NÃO consegue reatribuir (RBAC intacto).
- *
- * Mais axe-core (sem violação nova) e a foto do board para o teste do metro.
- *
- * O lead usado volta a "Sem responsável" no fim, pela própria UI — o fixture
- * sai como entrou.
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-wave-1.ts
- */
 
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Page } from "@playwright/test";
@@ -141,9 +125,6 @@ async function main(): Promise<void> {
   );
   await shotCard(page, LEAD_AGENTE_SEM_VERSAO, "wave-1-cenario-1-agente-sem-versao.png");
 
-  // O agente é PAR do humano (§5): mesmo diâmetro, não um enfeite menor.
-  // Sem função nomeada dentro do evaluate: o esbuild injeta um helper `__name`
-  // que não existe no navegador e o script quebra com ReferenceError.
   const dims = await page.evaluate((titulos: string[]) => {
     const out: ({ w: number; h: number; peso: string } | null)[] = [];
     const cards = Array.from(document.querySelectorAll("[data-rfd-draggable-id]"));
@@ -176,9 +157,6 @@ async function main(): Promise<void> {
     `agente=${JSON.stringify(dims.agente)} humano=${JSON.stringify(dims.humano)}`,
   );
 
-  // ---- Cenário 2: filtro lista agentes junto dos humanos --------------------
-  // Roda ANTES de qualquer atribuição nova: assim "filtrar por Lia devolve só o
-  // Rogério" é uma afirmação sobre o seed, não sobre o que o teste acabou de criar.
   const ownerFilter = page.getByRole("button", { name: /^Responsável:/ });
   await ownerFilter.click();
   const menuItens = await page.getByRole("menuitem").allTextContents();
@@ -191,9 +169,6 @@ async function main(): Promise<void> {
     `humano=${temHumano} agente=${temAgente} · itens: ${menuItens.join(" | ").slice(0, 170)}`,
   );
 
-  // "Junto" não é só "ambos aparecem no mesmo menu": um separador entre o último
-  // humano e o primeiro agente SEGREGA a lista, e a asserção acima passaria feliz.
-  // Este é o teste que reprova a segregação — o anterior, sozinho, era frouxo.
   const segregacao = await page.evaluate((nomeAgente: string) => {
     const itens = Array.from(
       document.querySelectorAll('[role="menuitem"], [role="separator"]'),
@@ -203,9 +178,6 @@ async function main(): Promise<void> {
     itens.forEach((el, i) => {
       const t = (el.textContent ?? "").trim();
       if (el.getAttribute("role") !== "menuitem") return;
-      // O item agora traz o avatar junto do nome ("EA" + "E2E Admin"), então a
-      // detecção casa por INCLUSÃO. "Eu" é opção meta (fica acima da lista de
-      // pessoas) e não conta como humano da lista.
       if (t === "Me") return;
       if (/E2E (Admin|Manager|Agent)/.test(t)) ultimoHumano = i;
       if (primeiroAgente === -1 && t.includes(nomeAgente)) primeiroAgente = i;

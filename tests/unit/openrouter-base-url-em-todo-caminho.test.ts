@@ -1,16 +1,3 @@
-/**
- * `OPENROUTER_BASE_URL` vale em TODO caminho que fala com a OpenRouter — não só
- * no `resolveLanguageModel` (que `gateway-destino-por-caminho.test.ts` já cobre).
- *
- * O agente publicado (botão "Sugerir resposta", no app) e o turno do worker
- * montavam o cliente com o endereço fixo `openrouter.ai`. Quem apontava a
- * variável para um gateway compatível via os pontos do painel funcionarem e o
- * agente morrer com `401 Missing Authentication header`: a chave do gateway ia
- * para a OpenRouter.
- *
- * Técnica: `globalThis.fetch` interceptado, SDK real no caminho, nenhuma
- * chamada de rede sai. A asserção é o host de destino.
- */
 import type { LanguageModel } from "ai";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -62,10 +49,6 @@ async function destinoDe(model: LanguageModel) {
   return destinos;
 }
 
-// A primeira importação de `lib/ai/runtime/agent` transforma um grafo grande
-// (medido: 34s numa máquina com load 63). Paga-se aqui, com prazo próprio, para
-// o primeiro caso não estourar os 15s do teste; o `resetModules` de cada caso
-// reavalia os módulos, mas a transformação fica em cache.
 beforeAll(async () => {
   await import("@/lib/ai/runtime/agent");
 }, 120_000);
@@ -131,15 +114,6 @@ describe("OPENROUTER_BASE_URL em todo caminho", () => {
   });
 });
 
-/**
- * A OpenRouter serve `/chat/completions`; o `/responses` — o padrão de
- * `createOpenAI()(modelId)` nesta versão do SDK — não existe para todo modelo
- * lá (medido pelo @vgamkt no #1130: `google/gemini-2.5-flash-lite` devolvia
- * "Invalid JSON response"). São QUATRO fábricas que falam com a OpenRouter; o
- * conserto numa só deixava o ensaio, os workers de ponto e o gateway legado
- * ainda no endpoint que falha. Mesma técnica acima: SDK real, fetch
- * interceptado, a asserção é o caminho que saiu.
- */
 describe("OpenRouter fala chat/completions em todo caminho", () => {
   beforeEach(() => vi.stubEnv("OPENROUTER_BASE_URL", ""));
 
@@ -182,11 +156,6 @@ describe("OpenRouter fala chat/completions em todo caminho", () => {
   });
 });
 
-/**
- * A escada de transcrição é o QUARTO caminho que fala com a OpenRouter (#3382):
- * `/audio/transcriptions`, com a MESMA chave e o MESMO endpoint da conversa.
- * Mesma técnica — a escada real, fetch interceptado, a asserção é o host.
- */
 describe("transcrição da organização OpenRouter vai ao gateway da variável", () => {
   it("sem endpoint escolhido no painel, o degrau da escada fala com OPENROUTER_BASE_URL", async () => {
     vi.stubEnv("OPENROUTER_BASE_URL", PROXY);

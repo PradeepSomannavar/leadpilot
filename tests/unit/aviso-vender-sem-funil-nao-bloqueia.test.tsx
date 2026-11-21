@@ -1,20 +1,3 @@
-/**
- * "VENDER E MOVER O FUNIL" SEM NENHUM FUNIL MARCADO — AVISO, NÃO BLOQUEIO
- * (issue #4118, critério 4, marcado pelo autor como decisão de produto).
- *
- * ─── Por que avisar, e por que NÃO bloquear ─────────────────────────────────
- *
- * A ferramenta "Mover oportunidade de etapa" sozinha não move nada: quem diz de
- * QUAIS funis o agente pode mexer é "Em que negócios ele pode mexer", na mesma
- * aba. Quem liga o pacote e não marca nenhum funil publica um agente que
- * conversa e não organiza — e só descobre ao iniciar uma campanha de Prospecção,
- * com uma recusa em OUTRA tela.
- *
- * Mas "nenhum funil" é uma configuração LEGÍTIMA (agente que só conversa). Por
- * isso o aviso não entra em `publishBlockReason` nem em `isValid`: ele informa e
- * some quando a primeira caixa é marcada. Este arquivo vigia as duas metades —
- * que o aviso apareça, e que ele não trave nada.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -131,9 +114,6 @@ function abrirEditor(v: Record<string, unknown> = versao(), locale?: string) {
           agent={AGENTE_ROW as never}
           credentials={CREDENCIAIS as never}
           channelSessions={SESSOES as never}
-          // Com rascunho vigente: sem ele o "Publicar" fica desabilitado por
-          // "Sem rascunho para publicar", que não tem nada a ver com o aviso e
-          // esconderia o que este arquivo quer medir.
           draft={versao({ id: "v2", version_number: 2, status: "draft" }) as never}
           published={v as never}
           base={v as never}

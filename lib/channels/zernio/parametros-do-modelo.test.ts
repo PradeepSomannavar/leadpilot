@@ -1,13 +1,3 @@
-/**
- * O contrato do parceiro (docs.zernio.com/messages/create-inbox-conversation,
- * lido em 15/10/2026): `templateParams` é UMA lista plana — texto do cabeçalho,
- * depois o corpo, depois um valor por botão de link dinâmico —; a mídia do
- * cabeçalho vai em `headerMedia`; o cupom, em `templateButtonParams`.
- *
- * Até aqui o adapter mandava só as chaves numéricas do corpo: o texto do
- * cabeçalho, a imagem trocada e o sufixo do link se perdiam sem aviso, e um
- * modelo NOMEADO saía sem valor nenhum.
- */
 import { describe, expect, it } from "vitest";
 
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";

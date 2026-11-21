@@ -1,9 +1,3 @@
-/**
- * As chaves da cobrança do revendedor têm escritora própria (spec §7a, §10): a
- * Conexão confere a chave com o provedor, registra o webhook e recusa trocar o
- * provedor de quem tem assinatura viva. As ações genéricas só olham `controle`
- * — sem esta recusa, trocariam a chave Stripe sem nada disso.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({ gravar: vi.fn(), voltar: vi.fn(), audit: vi.fn() }));

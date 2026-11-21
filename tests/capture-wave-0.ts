@@ -1,18 +1,3 @@
-/**
- * Wave 0 — captura da linha de base visual do board CRM Vivo.
- *
- * Navega como usuário real (login pela tela, cliques até o board) e grava os
- * PNGs em evidence/ na raiz do worktree (§7 do briefing). É contra estas fotos
- * que a Wave 2 (o slot) vai ser julgada.
- *
- * Usa `tests/qa-helpers.ts` — mesma máquina de login, navegação e recorte de
- * card dos capturadores das waves seguintes. Antes este arquivo tinha cópia
- * própria dessas funções, com o locator antigo `getByRole("heading")`, que
- * quebra por corrida de hidratação (o card é `role="button"` e o `<h3>` perde
- * o papel de heading). Uma cópia divergente é o começo do teste que mente.
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-wave-0.ts
- */
 
 import { chromium } from "@playwright/test";
 import * as fs from "node:fs";

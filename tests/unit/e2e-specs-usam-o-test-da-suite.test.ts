@@ -1,14 +1,3 @@
-/**
- * Toda spec e2e importa de `tests/e2e/helpers/test.ts`, não de `@playwright/test`.
- *
- * O `test` de lá faz `page.goto`/`page.reload` esperarem o streaming SSR revelar
- * a página (issue #1374). Uma spec que importa direto do Playwright volta a ler
- * o documento no meio da revelação e a achar duas cópias de cada testid — e
- * reprova de forma intermitente em PR que nem toca a tela dela.
- *
- * `import type` e `import("@playwright/test").Page` continuam livres: tipo não
- * navega.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

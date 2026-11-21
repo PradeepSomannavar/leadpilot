@@ -1,47 +1,3 @@
-/**
- * #4019 — O NEGÓCIO ABERTO DO CONTATO ACOMPANHA O DONO DA CONVERSA, POR TODOS OS
- * CAMINHOS QUE ATRIBUEM.
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- *
- * O #3177 (PR #3216) levou o negócio aberto ao transferir/assumir PELA TELA: a
- * régua `sincronizarNegocioAbertoDoContato` rodava nas rotas, com o cliente da
- * sessão (RLS ligada). Levantamento do relator: 14 de 46 conversas com dono
- * tinham negócio aberto com responsável DIFERENTE do dono da conversa (ou sem
- * responsável). A transferência FORA da tela — `crm_assign_conversation`
- * (MCP), automação e chamadas diretas de `fn_conversation_assign` — não
- * passava por régua nenhuma.
- *
- * ─── A regra (doc 178, letra B; doc 267 A, revista no doc 328 (A+ estreito, #4371)) ─
- *
- *   · TRANSFERIR leva o negócio aberto do contato, dentro da permissão de quem
- *     clicou (a mesma de `crm_leads_update`), com a exceção do #4371 (que a
- *     #4312 reafirma ao redefinir a função): quando quem transfere é o DONO
- *     ATUAL do card, o card vai junto mesmo para role `agent` na visibilidade
- *     padrão — ele está entregando o próprio atendimento de propósito (caminho
- *     1); gestor leva; o servidor (MCP, automação) leva (caminho 2); e quem NÃO
- *     é dono do card continua sem tomá-lo nem entregá-lo ("lado oposto (e)");
- *   · Assumir, Iniciar conversa, a fila automática e a passagem só dão dono a
- *     negócio SEM responsável — nunca tiram de um colega (caminho 3, fila).
- *
- * ─── O que este arquivo prova (Postgres real, `pnpm test:db`) ───────────────
- *
- * Os caminhos, com o `select` LITERAL dos dois donos (conversa e negócio);
- * e os seis lados opostos que a mudança não pode quebrar: contato sem negócio
- * aberto não ganha card criado; negócio ganho e perdido não são tocados; outra
- * organização não é tocada; "Iniciar conversa" continua só preenchendo card SEM
- * responsável; quem recebe a conversa passa a ver o card e o terceiro continua
- * sem vê-lo (e card de colega que o chamador não enxerga não se move); e
- * A→B→C termina em C sem `lead.assigned` a mais.
- *
- * E as duas portas que passam conversas com `'transfer'` sem sessão — a troca
- * de carteira e a passagem de conversas do contato — não levam negócio que já
- * tem dono (#2591).
- *
- * O caminho 4 da issue (contato com MAIS DE UM negócio aberto) NÃO é consertado
- * aqui: é decisão de produto. O caso existe para provar que, com dois abertos,
- * nada é tocado — e que ninguém escolhe por adivinhação.
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
@@ -187,12 +143,6 @@ function quantosEnxerga(usuario: string, negocio: string): number {
   );
 }
 
-/**
- * A chamada como as rotas fazem: sessão de pessoa (auth.uid()) ou runtime /
- * servidor (service role, auth.uid() nulo — é o client do MCP). Sem o 8º
- * argumento por padrão, de propósito: é a assinatura que TODO chamador de hoje
- * usa, e é ela que o defeito habita.
- */
 function atribui(p: {
   como: string | null; // null = service role (MCP / automação)
   organizacao?: string;
@@ -506,20 +456,10 @@ describe("#4019 — o negócio aberto acompanha o dono da conversa", () => {
     );
     expect(evento).toBe(`${A}>${B}`);
     expect(donoDaConversa(CONV.atendenteTransfere)).toBe(B);
-    // #4371: na visibilidade padrão, `fn_can_view_lead(A → B)` é falso e o card
-    // ficava com quem saiu — a colega não achava o negócio no filtro
-    // "Responsável". Quem entrega o atendimento do PRÓPRIO card de propósito não
-    // precisa enxergar o destino: o card acompanha. A #4312 reafirma a exceção
-    // ao redefinir `fn_conversation_assign` — e o limite, card de outra pessoa
-    // não é levado, segue provado em "lado oposto (e)".
     expect(donoDoNegocio(NEG.atendenteTransfere)).toBe(B);
   });
 
   it("#4371 controle: ser dono do CARD não abre a conversa de um colega", () => {
-    // A é dono do card, mas a conversa é do B. A visibilidade da CONVERSA barra
-    // antes de o negócio ser lido: a chamada responde zero linhas e nada se
-    // move. A exceção do #4371 vale na permissão do CARD — nunca como chave
-    // para transferir a conversa de outra pessoa.
     expect(quantosEnxerga(A, NEG.conversaDoColega)).toBe(1);
 
     atribui({ como: A, conversa: CONV.conversaDoColega, para: C });
@@ -641,9 +581,6 @@ describe("#4019 — o negócio aberto acompanha o dono da conversa", () => {
   it("lado oposto (c): outra organização não é tocada", () => {
     expect(donoDoNegocio(NEG.outraOrganizacao)).toBe(FORA);
 
-    // Nem por uma chamada de servidor que pede a OUTRA organização para uma
-    // conversa desta: o destino é membro de lá, a conversa não é de lá, zero
-    // linhas e nada é escrito em nenhum dos dois lados.
     atribui({ como: null, organizacao: OUTRA_ORG, conversa: CONV.atendenteTransfere, para: FORA });
 
     expect(donoDoNegocio(NEG.outraOrganizacao)).toBe(FORA);

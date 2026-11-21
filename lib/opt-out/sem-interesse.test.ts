@@ -3,15 +3,6 @@ import { describe, expect, it } from "vitest";
 import { ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
 import { classificarSemInteresse, ehFraseDeSemInteresse } from "@/lib/opt-out/sem-interesse";
 
-/**
- * A frase do "não tenho interesse" (decisão D3). Quem decide ONDE ela vale é a
- * ingestão (só na conversa de prospecção); aqui só se mede a frase.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * Desligar o `SINAL_DE_INTERESSE` em `ehFraseDeSemInteresse`: as quatro últimas frases
- * de "cliente escolhendo" ficam vermelhas, e só elas (as outras têm uma segunda régua:
- * pergunta, complemento escolhido, condição ou contraste).
- */
 describe("ehFraseDeSemInteresse", () => {
   it.each([
     "Não tenho interesse",
@@ -106,18 +97,6 @@ describe("ehFraseDeSemInteresse", () => {
   });
 });
 
-/**
- * Recusa ou adiamento (decisão do dono, 15/11, doc 360 · 2A): o "não" com data de volta
- * vira tarefa, não Perdido. Erro nos dois sentidos custa caro — adiamento lido como
- * recusa perde a venda marcada; recusa lida como adiamento volta a abordar quem disse não.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - `classificarSemInteresse` devolvendo "recusa" sempre que a frase casa (o
- *   comportamento antigo): todo o bloco "adiamento" fica vermelho.
- * - Tirar `!ehPedidoDeOptOut(texto)` de `podeSerAdiamento`: "por enquanto, me tira da
- *   lista" vira adiamento e fica vermelho.
- * - Tirar `RECUSA_DEFINITIVA`: "nem agora nem nunca" fica vermelho.
- */
 describe("classificarSemInteresse", () => {
   it.each([
     "Não tenho interesse agora, me chama mês que vem",

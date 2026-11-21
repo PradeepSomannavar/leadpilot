@@ -1,30 +1,3 @@
-/**
- * TODO FILTRO QUE O SCHEMA ACEITA, A ROTA TEM DE LER DA URL.
- *
- * ## A rotura, duas vezes, no mesmo ponto
- *
- * `GET /api/v1/conversations` não passa a query string inteira ao Zod: ele monta
- * um objeto campo a campo, com uma LISTA BRANCA escrita à mão. Um filtro novo
- * atravessa quatro peças — schema, hook do browser, handler, e esta lista — e
- * esquecer justamente a lista é invisível para todo gate de tipo, porque
- * `safeParse` recebe `unknown`: nada reclama de uma chave a menos.
- *
- * O sintoma é o pior possível, porque **parece funcionar**: a lista volta
- * INTEIRA, sem erro, sem log. E quando o contador vem de outra rota (que leu o
- * filtro certo), a tela chega a se contradizer sozinha — medido no CI em
- * 2026-08-31, a aba dizia "Fila 1" e listava 5 conversas embaixo.
- *
- * Aconteceu com `tag` (achado por @jmpo, PR #199) e aconteceu de novo com
- * `comando` (migration 0203) — a segunda vez com o comentário do primeiro caso
- * escrito três linhas acima, no mesmo arquivo. Comentário não é mecanismo: quem
- * o lê já está olhando o lugar certo, e quem esquece não chegou lá.
- *
- * ## O que este teste faz
- *
- * Deriva as chaves do PRÓPRIO schema (não uma lista digitada aqui, que teria a
- * mesma doença) e cobra que cada uma seja lida de `searchParams` na rota. Filtro
- * novo nasce ligado ou nasce vermelho.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -59,16 +32,6 @@ describe("a rota lê todo filtro que o schema aceita", () => {
 
   it.each(chavesDoSchema())("a rota lê `%s` de searchParams", (chave) => {
     const src = fonteDaRota();
-    // `limit` e `cursor` também entram: eles são filtros do mesmo objeto e a
-    // rotura seria igual (uma página de tamanho errado é tão silenciosa quanto
-    // uma lista sem filtro).
-    //
-    // ⚠️ `getAll` conta como ler (#1274). O filtro de etiqueta passou a aceitar
-    // VÁRIAS etiquetas, e a repetição na URL (`?tag=vip&tag=orçamento`) só é
-    // visível pelo `getAll` — um `get` ali leria a primeira e descartaria as
-    // outras, que é a mesma rotura silenciosa que este arquivo existe para pegar.
-    // A RECUSA continua valendo (o caso de baixo), porque `getAll` é a MESMA
-    // leitura: some a linha inteira e o teste reprova.
     expect(
       new RegExp(
         `${chave}:\\s*url\\.searchParams\\.get(All)?\\(\\s*["']${chave}["']`,
@@ -92,9 +55,6 @@ describe("a rota lê todo filtro que o schema aceita", () => {
   });
 
   it("o filtro de etiqueta é lido com `getAll` — `get` perderia a segunda etiqueta", () => {
-    // Caso próprio do `tag`, e não genérico: o `get` COMPILARIA e o typecheck
-    // passaria, porque o schema aceita as duas formas. O defeito só apareceria em
-    // produção, com `?tag=vip&tag=orçamento` listando por `vip` sozinho.
     const src = fonteDaRota();
     expect(
       new RegExp(`tag:\\s*url\\.searchParams\\.getAll\\(\\s*["']tag["']`).test(src),

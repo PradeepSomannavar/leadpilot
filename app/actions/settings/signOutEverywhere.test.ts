@@ -1,8 +1,3 @@
-/**
- * "Sair de todos os dispositivos" apaga, no servidor, todas as inscrições de
- * push da pessoa (todas as organizações) antes de encerrar as sessões, e
- * audita em cada organização afetada. Falha nesse passo não impede a saída.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ordem: string[] = [];

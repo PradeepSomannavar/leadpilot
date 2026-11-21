@@ -14,23 +14,6 @@ import {
 } from "./planos";
 import { RECURSOS, RECURSOS_DO_PLANO, type RecursoDoPlano } from "./vocabulario";
 
-/**
- * O VOCABULÁRIO DE RECURSOS É A FONTE ÚNICA DO LIMITE DO PLANO (#4172, fatia 1).
- *
- * Antes: a lista de recursos vivia solta (`RECURSOS_DO_PLANO`, vocabulario.ts:38)
- * e a coluna de cada teto só existia no `case` de `fn_limite_do_plano` — quem
- * quisesse um recurso novo repetia o nome da coluna no schema, no SELECT do
- * painel e no formulário. Agora cada recurso DECLARA a sua coluna e o seu piso
- * (`RECURSOS`), o plano declara os seus recursos (`declararPlano`) e o limite é
- * DERIVADO dessa declaração (`limiteDoPlano`) — não o contrário.
- *
- * A compatibilidade é DURA: os planos que existem hoje têm de continuar com os
- * MESMOS limites. A tabela abaixo é a régua: os números da esquerda são os de
- * hoje, copiados de `curso/semear/admin-cobranca.ts:76-79` (os mesmos de
- * `curso/semear/plano-e-cobranca.ts:20-22`); os da direita são o que a derivação
- * devolve a partir da linha que o banco guarda.
- */
-
 const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
 /** O corpo de `fn_limite_do_plano` no baseline — o lado SQL do mesmo vocabulário. */
@@ -119,11 +102,6 @@ describe("o banco fala o MESMO vocabulário (baseline, sem subir Postgres)", () 
   });
 });
 
-/**
- * A RÉGUA DA COMPATIBILIDADE. Esquerda: o limite que o plano tem HOJE (a coluna
- * que `cobranca_planos` guarda, copiada do seed). Direita: o que a derivação a
- * partir dos recursos devolve. Se um dia divergirem, é regressão de cliente.
- */
 const PLANOS_DE_HOJE: Array<{
   nome: string;
   linha: { id: string; nome: string; max_assentos: number | null; max_canais: number | null; teto_ia_usd_cents: number | null };

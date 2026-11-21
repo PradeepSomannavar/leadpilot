@@ -7,11 +7,6 @@ import { createFakeRegistry } from "../../../lib/agent-engine/edge/llm/providers
 import { createLogger } from "../../../lib/agent-engine/obs/logger";
 import { completeJob, enqueueJob, type JobRow } from "../../../lib/agent-engine/queue/queue";
 
-/**
- * Mesmo seam dos invariantes de turno: só a resposta do modelo e a entrega do
- * canal são sintéticas. Handler, ferramentas e SQL rodam contra o banco real.
- * Não mede a qualidade de um modelo externo nem entrega num aparelho.
- */
 export async function proximaAcaoNoTurno(
   pool: pg.Pool,
   ids: { org: string; contato: string; canal: string; conversa: string },

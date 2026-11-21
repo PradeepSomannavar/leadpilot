@@ -1,24 +1,3 @@
-/**
- * Regressão de segurança CO-LOCADA de `followup-turn.ts`.
- *
- * Comportamento REAL das fronteiras exportadas que guardam o follow-up:
- *
- *  1. `followupTurnPayloadSchema` é o portão de entrada do runner de follow-up:
- *     só payloads bem formados entram. Modo forjado (`mode` fora de
- *     agent/template) e enrollment forjado (uuid inválido) são recusados no
- *     schema — a recusa acontece ANTES de qualquer envio, e corpo fixo vazio
- *     (`fixed_body: ''`) é indespachável pelo mesmo `.min(1)` do send_message.
- *  2. `buildTemporalBlock` monta o contexto de re-entrada SEM nunca inventar
- *     promessa: sem `promise` no payload, o bloco não contém a fórmula
- *     "Você prometeu" — o silêncio do payload vira silêncio no prompt, não
- *     promessa fabricada.
- *
- * O follow-up fixo NÃO tem gate near-dup (#2996, item 2 — decisão registrada
- * em `sendFixedOutbound`): re-resposta de promessa é protegida no caminho do
- * agente (`runAgentTurn` → `send_message`), e a AUSÊNCIA do gate — contrato de
- * que texto do operador e laço `{{volta}}` nunca somem — é pinçada por
- * `tests/unit/seguranca-supressao-duplicata-e-desfecho-terminal.test.ts`.
- */
 import { describe, expect, it } from 'vitest';
 
 import { buildTemporalBlock, followupTurnPayloadSchema } from './followup-turn';

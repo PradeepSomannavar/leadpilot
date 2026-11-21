@@ -3,39 +3,6 @@ import { describe, expect, it } from "vitest";
 import { sql } from "./psql-transporte";
 import { CANAIS_DE_CONVERSA } from "@/lib/channels/canais-de-conversa";
 
-/**
- * O QUE O BANCO ACEITA EM `conversations.channel` É O QUE O CATÁLOGO OFERECE.
- *
- * ## O defeito
- *
- * Duas listas precisavam concordar e nada as ligava: `SOCIAL_NETWORKS[].inbox`
- * (TypeScript) decide quem pode ter atendimento, e `conversations_channel_check`
- * (banco) decide o que a coluna aceita. A ingestão social grava a plataforma
- * **crua** na coluna.
- *
- * Marcar `inbox: true` numa rede nova é uma linha plausível: passa no
- * `typecheck`, passa no `lint`, passa no unitário — e morre no `update` com
- * `23514`. Como o provedor REENTREGA o webhook, vira 500 eterno, com a tela de
- * Conexões mostrando a conta ligada e a conversa nunca aparecendo.
- *
- * ## Por que este arquivo existe em vez de uma linha em
- * `vocabulario-banco-x-typescript`
- *
- * Aquele invariante extrai os literais do TEXTO do arquivo apontado. Aqui não
- * há literais: `CANAIS_DE_CONVERSA` é **derivado** do catálogo
- * (`SOCIAL_NETWORKS.filter(r => r.inbox)`), justamente para não existir uma
- * terceira lista para manter em sincronia — que é o defeito que o conserto mata.
- *
- * Tentei inscrever o par lá primeiro, e ele reprovou dizendo que o TypeScript
- * declarava só `whatsapp`: a sonda dele leu texto, e o valor real só existe em
- * tempo de execução. Seguir aquele formato exigiria recriar à mão a lista que o
- * conserto elimina.
- *
- * Então este arquivo **importa o módulo** e compara o VALOR com o CHECK real do
- * Postgres. É a mesma comparação, uma camada mais funda: mede o que o código
- * faz, não o que o arquivo diz.
- */
-
 /** Os literais do CHECK de `conversations.channel`, lidos do catálogo do Postgres. */
 function vocabularioNoBanco(): string[] {
   const saida = sql(`

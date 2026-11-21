@@ -1,15 +1,3 @@
-/**
- * Eventos de ETAPA para a Meta (migration 0524).
- *
- * Os modos de falha que este arquivo vigia:
- *  - negócio de anúncio da Meta entra na etapa com regra e NADA sai;
- *  - o evento sai com o nome errado (o do livro-razão, `MetaEtapa:<uuid>`, em
- *    vez do padrão da Meta) ou com um valor que não existiu;
- *  - lead do Google, ou orgânico, indo para a conta de anúncios da Meta;
- *  - a mesma etapa enviada duas vezes, ou o histórico despejado ao ligar a regra;
- *  - o reenvio usando a regra de agora em vez do evento que foi registrado;
- *  - o consumidor da venda ou o do Google tratando um evento de etapa da Meta.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { conversaoDeVendaHandler } from "@/lib/conversoes/envio.handler";

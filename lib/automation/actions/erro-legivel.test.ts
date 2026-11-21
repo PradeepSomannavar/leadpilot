@@ -1,28 +1,3 @@
-/**
- * O ERRO LEGÍVEL DAS AÇÕES DE AUTOMAÇÃO (#2980).
- *
- * ═══ O defeito ═══
- *
- * Toda ação traduzia a falha com `err instanceof Error ? err.message :
- * String(err)`. O erro do PostgREST NÃO é `Error` — é o objeto
- * `{ code, message, details, hint }` que o supabase-js entrega. O ramo
- * `String(err)` produzia a literal `"[object Object]"`, e era ISSO que
- * `automation_rule_runs.error` gravava: o operador lia "falhou" e nenhum
- * motivo, com a mensagem e o código o tempo todo dentro do objeto.
- *
- * ═══ O que se prova ═══
- *
- *  1. o HELPER extrai `message`/`code` do objeto (e não muda o texto de quem já
- *     lança `Error`), cobrindo também primitivo, objeto sem campos de erro,
- *     objeto vazio, objeto circular e o teto de tamanho;
- *  2. os CAMINHOS REAIS de duas ações (`send_ai_message`, `ai_decide`) param de
- *     registrar `[object Object]` quando a dependência rejeita com o objeto do
- *     PostgREST — é a diferença entre consertar o helper e consertar as ações.
- *
- * O `it` de anti-vacuidade abaixo fixa o input: sem ele, alguém "arruma" este
- * arquivo trocando o objeto por um `new Error(...)` e os caminhos ficam verdes
- * sem nunca ter exercido o defeito.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mensagemDeErro } from "@/lib/automation/actions/erro-legivel";
@@ -106,10 +81,6 @@ describe("mensagemDeErro — extrai o motivo do objeto que o `String()` apagava"
   });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Caminhos REAIS das ações.
-// ─────────────────────────────────────────────────────────────────────────────
-
 const serviceForAutomation = vi.fn();
 const decidirPreGoLiveDoCanalViaSupabase = vi.fn();
 const dadosDoFormularioDoContexto = vi.fn();
@@ -126,9 +97,6 @@ vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
     decidirPreGoLiveDoCanalViaSupabase(...args),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
-// Os módulos abaixo entram no grafo de `send-ai-message.ts`: mocká-los é o que
-// torna a AÇÃO importável fora do runtime do Next/env (mesmo conjunto de
-// `send-ai-message.test.ts`). Nenhum caminho destes testes os executa.
 vi.mock("@/lib/automation/throttle", () => ({
   espacarEnvio: vi.fn(async () => undefined),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),

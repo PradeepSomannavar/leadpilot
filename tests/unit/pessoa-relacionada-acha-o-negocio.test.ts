@@ -2,19 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/active-lead";
 
-/**
- * A REGRA PURA DO ROTEAMENTO COM PESSOA RELACIONADA (#3669, fatia 1).
- *
- * `emitAgentActivityForContact` passa a trazer, além dos negócios em que o
- * contato é o PRINCIPAL, os negócios em que ele está na lista "Pessoas
- * relacionadas" (`via: "relacionado"`). Quem decide é esta função, e a regra
- * cabe numa frase: o principal sempre vence; o relacionado só conta quando não
- * há nenhum negócio aberto como principal.
- *
- * A asserção que mais importa é a do controle: um candidato SEM `via` (todo
- * chamador anterior a este campo) se comporta como principal — senão a mudança
- * mexeria em quem nunca ligou ninguém a negócio nenhum.
- */
 const ORG = "org-a";
 const PADRAO = "pipe-padrao";
 

@@ -3,19 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActiveOrg } from "@/lib/auth/types";
 
-/**
- * O DEBOUNCE DA BUSCA NÃO PODE DESFAZER A TROCA DE ABA.
- *
- * ─── O defeito ───────────────────────────────────────────────────────────────
- * O efeito do debounce dependia só de `[searchInput]`, com `eslint-disable` —
- * então o timer agendado capturava o `value` DAQUELE render, `tab` incluído.
- * Digitar e trocar de aba em menos de 250 ms fazia o timer disparar com a aba
- * VELHA, e o operador era devolvido à aba anterior sem ter pedido.
- *
- * É o tipo de defeito que some em teste manual: quem sabe que ele existe digita
- * devagar. Quem não sabe troca de aba logo depois de digitar, que é o natural.
- */
-
 const activeOrgRef: { current: ActiveOrg | null } = {
   current: { orgId: "org-1", name: "Org", role: "admin", visibility_mode: "all" },
 };

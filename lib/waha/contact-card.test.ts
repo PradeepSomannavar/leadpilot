@@ -1,8 +1,3 @@
-/**
- * Os casos que nomeiam o provider moram junto do arquivo que o nomeia — fora de
- * `lib/waha/`/`lib/channels/` o `lint:channels` reprova, e ele está certo: era
- * por aqui que o nome vazava para a camada agnóstica.
- */
 import { describe, expect, it } from "vitest";
 
 import { phoneToWhatsappId } from "@/lib/messaging/contact-card";

@@ -1,28 +1,3 @@
-/**
- * A CORREÇÃO DA REMARCAÇÃO CHEGA AO CLIENTE, E DIZ QUE MUDOU.
- *
- * ## Por que este arquivo existe
- *
- * Sabotei o worker — fiz o motivo virar `primeiro_envio` fixo — e o único
- * vermelho que apareceu foi um TIMEOUT de 15s sob carga, não uma asserção.
- * Ou seja: nada cobria o worker LER o motivo do payload. A cadeia inteira podia
- * estar certa (gatilho grava `remarcado`, enfileirador copia para o job) e o
- * cliente receber a frase errada — "está marcado para", como se fosse a
- * primeira vez, com uma data diferente da que ele já tinha.
- *
- * Este arquivo prova a cadeia INTEIRA pelo caminho de produção: remarcar →
- * gatilho → enfileirador → worker real → receptor HTTP, e lê a frase que
- * chegou do outro lado.
- *
- * ## As duas direções
- *
- *   1. remarcação → a mensagem diz que MUDOU;
- *   2. primeiro envio → a mensagem NÃO diz que mudou.
- *
- * Sem a segunda, um worker que dissesse "mudou" sempre passaria na primeira.
- *
- * Recorte do PR #803, de @paulolimajr77 — o arquivo é acréscimo da triagem.
- */
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import pg from "pg";
@@ -151,9 +126,6 @@ async function entregar(f: Awaited<ReturnType<typeof cenario>>): Promise<string[
       log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
       sleep: async () => {},
     } as never);
-    // ⚠️ `locked_at::text`: o porteiro compara o instante por igualdade exata, e
-    // o `Date` do driver trunca os microssegundos do `timestamptz`. Com `Date`,
-    // a entrega é recusada por RELÓGIO e não por regra — medido.
     const job = (
       await pool.query(
         "update job_queue set status='running',locked_by='meet-worker',locked_at=clock_timestamp(),attempts=attempts+1 where id=$1 returning *,locked_at::text claim_acquired_at",
@@ -180,9 +152,6 @@ it("⛔ remarcar depois de enviado: a correção chega DIZENDO que mudou", async
   expect(primeiro, "o primeiro envio não saiu — o defeito é antes da remarcação").toHaveLength(1);
   expect(primeiro[0]).not.toMatch(/mudou/i);
 
-  // Remarcar: o gatilho grava `motivo:remarcado` e o enfileirador o copia para
-  // o payload do job. A espera de 2 min vai para o `run_after`, e aqui ela é
-  // encurtada porque o que está sob teste é a FRASE, não o relógio da fila.
   await pool.query(
     "update calendar_appointments set starts_at=starts_at+interval '1 day',ends_at=ends_at+interval '1 day' where id=$1",
     [f.id],
@@ -198,9 +167,6 @@ it("⛔ remarcar depois de enviado: a correção chega DIZENDO que mudou", async
 });
 
 it("⛔ CONTROLE: o primeiro envio NÃO diz que mudou", async () => {
-  // Sem este par, um worker que dissesse "mudou" para todo mundo passaria no
-  // caso acima — e o cliente leria "o horário mudou" na primeira mensagem que
-  // recebe, sobre um horário que nunca mudou.
   const f = await cenario("in_person", "not_requested", null);
   await autorizar(f);
   const textos = await entregar(f);

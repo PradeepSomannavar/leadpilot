@@ -1,33 +1,3 @@
-/**
- * A janela de renovação do Google Agenda — quando a recusa vira RECONECTAR.
- *
- * ─── O defeito que dá nome ao arquivo (#2384) ─────────────────────────────
- *
- * `oauth.ts` monta o `detalhe` da renovação como
- * `` `${error}: ${error_description}` `` — ex.:
- * `invalid_grant: Token has been expired or revoked.`. O cron passa esse texto
- * inteiro em `classificarErroDoGoogle({ error: leitura.detalhe }, "token")`, e
- * a régua era `motivos.includes("invalid_grant")`, de IGUALDADE EXATA: a string
- * com a descrição não casava.
- *
- * Sem o motivo, o desfecho caía em `transitorio`, `estadoDaConexaoApos`
- * devolvia `null`, a conexão continuava `healthy` e a rodada só somava
- * `falhas`. É o sintoma medido na issue: auditoria com
- * `{"examinadas":1,"renovadas":0,"falhas":1,"reautenticar":0}` em TODO ciclo,
- * `last_sync_error` genérico e ninguém avisado de que é preciso reconectar —
- * enquanto o caminho de ENVIO do mesmo evento já dizia "é preciso reconectar".
- *
- * ─── O que este arquivo prende ────────────────────────────────────────────
- *
- * 1. a classificação pura: código + descrição → `reautenticar`; sem descrição
- *    (o caso que já funcionava) → continua; código embutido noutra palavra →
- *    NÃO casa; erro de rede → continua `transitorio`;
- * 2. a ESCALAÇÃO na rodada do cron: a mesma recusa grava `token_expired` e
- *    conta `reautenticar: 1` — o número que ficava preso em 0.
- *
- * O caso 2 é o que separa isto de um teste de função: o defeito não estava na
- * frase, estava em ninguém executar o desfecho.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { classificarErroDoGoogle, estadoDaConexaoApos } from "@/lib/agenda/google/erros";
@@ -156,9 +126,6 @@ describe("classificarErroDoGoogle — `invalid_grant` com descrição", () => {
   });
 
   it("app OAuth errado com descrição continua PERMANENTE — reconectar não conserta", () => {
-    // Mesma classe de defeito, logo ao lado: `invalid_client` também chega com
-    // `error_description`, e mandar o dono para a tela de consentimento seria
-    // um laço (ele autoriza, volta e falha de novo).
     expect(classificarErroDoGoogle({ error: "invalid_client: Client secret not found." }, "token").desfecho).toBe(
       "permanente",
     );
@@ -245,9 +212,6 @@ describe("agenda-google-refresh — a rodada que precisa ESCALAR para reconectar
   });
 
   it("recusa 400 SEM motivo reconhecido vira `error`, e a frase diz HTTP 400 (#2393)", async () => {
-    // Antes do status, esta mesma recusa caía em `transitorio`: a conexão
-    // seguia saudável repetindo para sempre, e a tela dizia "sem resposta"
-    // para um Google que respondeu.
     linhas = [conexao()];
     vi.mocked(fetch).mockResolvedValue(respostaHttp({ error: "algo_desconhecido" }, 400));
 

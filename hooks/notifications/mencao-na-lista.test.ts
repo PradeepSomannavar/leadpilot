@@ -1,11 +1,3 @@
-/**
- * A nota que cita alguém marca a CONVERSA na lista (#2372).
- *
- * O sino e o toast já nasciam no mesmo listener; este teste prende a única parte
- * que a lista consome: a conversa da nota entra na marca. Quem foi citado numa
- * nota de OUTRA pessoa vê a linha marcada; autor da própria nota, nota que não
- * cita ninguém e troca de organização não marcam nada.
- */
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -8,18 +8,6 @@ import {
   type MetaWebhookEnvelope,
 } from "@/lib/channels/meta/webhook";
 
-/**
- * Contato que chega pelo canal oficial DIRETO depois de clicar num anúncio
- * "Clique para o WhatsApp" ficava `source = 'whatsapp'` (issue #903): o parser
- * descartava `messages[].referral` e a ingestão nunca estampava a atribuição.
- * O Zernio e o WAHA já estampavam; só este transporte ficava de fora.
- *
- * O `referral` abaixo segue a forma DOCUMENTADA da Cloud API — não há payload
- * de clique real capturado. A leitura campo a campo é de `extrairAtribuicaoMeta`
- * e tem teste próprio (`atribuicao-de-anuncio.test.ts`); aqui se prova só que o
- * dado atravessa o transporte e chega ao contato antes do lead nascer.
- */
-
 const REFERRAL_DE_ANUNCIO = {
   source_url: "https://fb.me/anuncio123",
   source_id: "120210000000000",

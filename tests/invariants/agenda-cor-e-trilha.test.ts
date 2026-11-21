@@ -2,20 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * A COR DA PESSOA É UMA TRILHA, E NÃO SOBROU HEX NENHUM NO SCHEMA DA AGENDA.
- *
- * Guardar hex no banco parece inofensivo e não é: as cores vivem em três blocos
- * de tema no `globals.css`, e a mesma trilha tem hex diferente em cada um. Um
- * valor gravado nasce sem tema escuro — a tela ou ignora o que o cliente
- * escolheu, ou perde o tema.
- *
- * O caso que mais trabalha aqui é o ÚLTIMO: ele não olha uma coluna conhecida,
- * varre o schema atrás de QUALQUER coluna de agenda com cara de cor. Uma coluna
- * nova chamada `cor_do_status` entraria sem ninguém notar, e os três primeiros
- * casos continuariam verdes — é o eixo da completude, não o do comportamento.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;

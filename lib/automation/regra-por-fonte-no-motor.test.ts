@@ -1,18 +1,4 @@
 // @vitest-environment node
-/**
- * Regra de "novo negócio" limitada a UMA fonte de formulário (#2553).
- *
- * `trigger_config.webhook_source_id` recorta a regra: ela só roda quando o
- * negócio nasceu daquela fonte (`crm_leads.source_metadata.webhook_source_id`,
- * gravado pela captação). Regra sem fonte segue valendo para todo negócio novo,
- * que é o comportamento de antes.
- *
- * O banco é um dublê mínimo (o mesmo de `contato-pessoal-no-motor.test.ts`); a
- * ação é um executor registrado no lugar do `call_webhook` que anota qual regra
- * chegou até ela.
- *
- *     pnpm vitest run lib/automation/regra-por-fonte-no-motor.test.ts
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 

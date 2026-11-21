@@ -1,18 +1,3 @@
-/**
- * Ligação RECEBIDA: a IA fala primeiro. Sem isto ela ficava calada até ouvir
- * voz, e quem ligava ouvia silêncio (medido ao vivo em 03/11/2026: 36 s e 12 s
- * até o cliente falar "alô"). Ligação FEITA por nós segue esperando o "alô".
- *
- * Duas metades, porque cada uma sozinha deixa a outra quebrar em silêncio:
- * - a ponte: com `falaPrimeiro`, manda `response.create` logo depois do
- *   `session.update` e ANTES do áudio acumulado; sem ele, não manda nada;
- * - o fio: `handleAudioSocketConnection` (index.ts) liga `falaPrimeiro` pela
- *   direção da linha de `voice_calls`.
- *
- * SABOTAGEM: tirar o `send(response.create)` da ponte derruba o caso "abre a
- * conversa"; trocar o `falaPrimeiro: callRow.direction === "inbound"` por
- * `true` derruba o caso "saída".
- */
 import { EventEmitter } from "node:events";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

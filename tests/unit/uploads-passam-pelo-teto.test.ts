@@ -2,13 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Toda rota de upload lê o corpo por `lerCorpoComTeto` (lib/api/corpo-com-teto.ts),
- * e nunca direto da Request. Conferir só o `content-length` declarado e depois
- * chamar `req.formData()` deixava o envio sem tamanho declarado ser lido inteiro
- * para a memória. O comportamento do helper é provado em lib/api/corpo-com-teto.test.ts;
- * aqui, que cada rota passa por ele antes de qualquer leitura.
- */
 const ROTAS = [
   "products/[id]/ai-presentation/audio",
   "products/[id]/fotos",

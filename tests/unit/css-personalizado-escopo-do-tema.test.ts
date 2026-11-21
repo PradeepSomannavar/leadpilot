@@ -1,16 +1,3 @@
-/**
- * O ESCOPO DO TEMA ESCURO NO CSS PERSONALIZADO (#4463, item 1).
- *
- * O defeito medido: `validarCssPersonalizado` prefixa TODA regra com `:root:root`
- * (`lib/branding/css-personalizado.ts`), e o tema mora em `data-theme` no
- * `<html>` — então uma cor escolhida para o escuro também vale no claro, e é
- * exatamente aí que ela fica ilegível.
- *
- * A prova aqui é de COMPORTAMENTO, não de string: a folha emitida é injetada no
- * documento, e o que se lê é a cor computada do elemento com e sem
- * `data-theme="dark"`. Se o prefixo não carregar o atributo, o caso do tema
- * claro fica branco no branco e este teste reprova.
- */
 import { afterEach, describe, expect, it } from "vitest";
 
 import { validarCssPersonalizado } from "@/lib/branding/css-personalizado";

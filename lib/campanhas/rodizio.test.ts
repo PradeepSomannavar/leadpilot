@@ -4,10 +4,6 @@ import { escolherNumero, poolDaCampanha, type NumeroDisponivel } from "./rodizio
 
 function numero(over: Partial<NumeroDisponivel> & { sessionId: string }): NumeroDisponivel {
   return {
-    // `in` e não `??`: `folgaDoDia: null` é O caso do teste de teto
-    // desconhecido, e `null ?? 100` o transformava em folga generosa — o helper
-    // apagava o caso e o teste passava medindo outra coisa. É a segunda vez que
-    // este atalho morde neste módulo; a primeira foi com `telefone: null`.
     folgaDoDia: "folgaDoDia" in over ? (over.folgaDoDia ?? null) : 100,
     podeAgora: over.podeAgora ?? true,
     ultimoEnvio: over.ultimoEnvio ?? null,

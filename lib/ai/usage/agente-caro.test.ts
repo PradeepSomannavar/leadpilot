@@ -1,11 +1,3 @@
-/**
- * #4123 — a régua do aviso de "contexto caro" do painel de Uso de IA.
- *
- * O aviso só existe se o número medido justificar: nada de acusar um agente por
- * duas chamadas grandes (piso de amostra) nem por um pico isolado (limite de
- * 20% da fatia). E falha de medição não vira aviso — nem vira silêncio
- * disfarçado de "está tudo bem": `medido: false` é o que a tela recebe.
- */
 import { describe, expect, it } from "vitest";
 
 import {

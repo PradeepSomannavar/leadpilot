@@ -9,24 +9,6 @@ import { ApiError } from "@/lib/api/types";
 import type { SendMessageInput } from "@/lib/schemas";
 import { criarDubleDoHandler } from "@/tests/helpers/duble-do-handler";
 
-/**
- * ENVIO RECUSADO PARA PESSOAL (spec 21, etapa 11 — critério 7).
- *
- * Toda rota de envio recusa contato marcado, manual ou automática, no mesmo
- * ponto onde o bloqueio já é recusado — sem exceção para gerente (gerente
- * marca e desmarca, mas não envia para marcado). O cartão compartilhado de
- * pessoal também não sai. O encontro humano (`humanMeetingCommand`) também
- * veta: pessoal não recebe nem por lá.
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Liberar para gerente (`if role==manager skip`): o caso "todo papel" cai —
- *   a recusa está no handler, antes de qualquer olhar para o ator.
- * - Tirar o `or is_personal` do `readStopFlags`: o caso do encontro cai.
- * - Tirar a recusa do cartão: o caso do cartão cai.
- * Linha para reverter: `app/api/v1/messages/_handler.ts` (recusa + cartão) e
- * `lib/agent-engine/guardrails/before-send.ts` (encontro).
- */
-
 const RAIZ = process.cwd();
 const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
 const semComentarios = (src: string) =>

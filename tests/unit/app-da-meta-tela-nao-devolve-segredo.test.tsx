@@ -1,28 +1,3 @@
-/**
- * A TELA DO APP DA META: O TOKEN APARECE UMA VEZ, E NENHUM SEGREDO VAI AO NAVEGADOR.
- *
- * ─── O defeito que esta tela fecha ───────────────────────────────────────────
- *
- * A migration 0257 criou `platform_meta_app` e a server action que a grava, e
- * nenhuma tela as chamava — `git grep updateMetaApp -- app components` devolvia
- * só o próprio arquivo. A tabela só se preenchia por SQL, e a promessa de "token
- * gerado pelo servidor e mostrado uma vez" não tinha onde acontecer.
- *
- * ─── As duas metades, e por que as duas ─────────────────────────────────────
- *
- * 1. O que a PÁGINA (server component) entrega ao formulário. As props de um
- *    client component viajam no payload do RSC, ficam no HTML servido e em
- *    qualquer cache do navegador. Por isso o caso ⭐ não confere "o campo está
- *    vazio na tela" — confere que NENHUM valor secreto, nem cifrado, nem do
- *    `.env`, está nas props, e que a página não decifra nada.
- *
- * 2. O que o FORMULÁRIO faz com a resposta da action: o token recém-gerado
- *    aparece para copiar, e só ali. Uma tela que só dissesse "salvo" repetiria
- *    o beco sem saída que a action existe para evitar.
- *
- * Sabotagem que confirma que a guarda vigia: fazer `page.tsx` passar
- * `linha.app_secret_encrypted` ao formulário deixa o caso ⭐ vermelho.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

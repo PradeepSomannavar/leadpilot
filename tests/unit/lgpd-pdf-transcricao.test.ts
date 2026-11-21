@@ -89,9 +89,6 @@ function mensagem(id: string, texto: string | null): ExportPayload["messages_rec
   };
 }
 
-// LGPD Art. 18 II (#1990): a transcrição/OCR da mídia entra no relatório, nos
-// dois blocos que listam mensagens. O payload é provado em
-// lgpd-export-transcricao.test.ts; aqui, a linha que o titular lê no PDF.
 it("PDF mostra a transcrição da mídia nas mensagens do titular e nas de grupo", async () => {
   const data = payload();
   data.messages_recent = [mensagem("msg-audio", "TRANSCRICAO-DO-TITULAR")];

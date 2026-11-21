@@ -1,26 +1,3 @@
-/**
- * A RECUSA DE UM LINK DE E-MAIL PRECISA DIZER QUAL DAS DUAS COISAS QUEBROU.
- *
- * `/auth/confirm` aceita dois formatos de link e, até 2026-08-14, mandava os
- * dois para a MESMA tela: `/login?error=link_invalido` → "Link inválido ou
- * expirado. Peça um novo em Recuperar senha". Isso é conselho certo para um
- * caso e conselho ERRADO para o outro:
- *
- *  - `token_hash` (nossos templates): o link realmente expirou ou já foi usado.
- *    Pedir outro resolve.
- *  - `code` (template PADRÃO do Supabase): o link chega por PKCE, o verificador
- *    vive num cookie `sameSite: "strict"` (`lib/supabase/server.ts:35`, aplicado
- *    a TODO cookie do cliente — `@supabase/ssr/cookies.js:227,232`), e clique
- *    vindo de webmail é navegação cross-site: o cookie não viaja. Pedir outro
- *    link NÃO resolve — cada novo link falha igual. O conserto é configurar os
- *    templates (`hostgator-setup-kit/marca-emails.sh`).
- *
- * O sintoma enganoso mandava o operador caçar TTL e relógio do servidor. Este
- * teste prende a distinção nos DOIS sentidos: sem o segundo caso, alguém
- * "simplifica" os dois ramos de volta para uma mensagem só; sem o primeiro,
- * alguém troca tudo por `template_padrao` e passa a acusar de configuração o
- * link que de fato expirou.
- */
 import fs from "node:fs";
 import path from "node:path";
 
@@ -44,12 +21,6 @@ const RECUSA: Resultado = { data: { user: null }, error: { message: "Token has e
 function supabaseQue(resposta: Resultado, jaLogado: unknown = null) {
   const verifyOtp = vi.fn(async () => resposta);
   const exchangeCodeForSession = vi.fn(async () => resposta);
-  // `getUser` passou a importar em 2026-09-10: quando o link falha, a rota
-  // pergunta se JÁ existe sessão antes de expulsar (clicar duas vezes no mesmo
-  // link é o caso comum, e o segundo clique não pode deslogar quem o primeiro
-  // logou). Todos os casos abaixo são "ninguém logado", que é o cenário em que
-  // a recusa continua sendo recusa — o contrário mora em
-  // `app/auth/confirm/route.test.ts`.
   const getUser = vi.fn(async () => ({ data: { user: jaLogado } }));
   vi.mocked(createClient).mockResolvedValue({
     auth: { verifyOtp, exchangeCodeForSession, getUser },
@@ -58,9 +29,6 @@ function supabaseQue(resposta: Resultado, jaLogado: unknown = null) {
   return { verifyOtp, exchangeCodeForSession, getUser };
 }
 
-// O `token_hash` só é gasto pelo POST do botão "Continuar" (`/login/continuar`):
-// o GET com ele apenas leva à tela, para o verificador de links do e-mail não
-// queimar o token. O `code` segue no GET. Cada formato vai pelo caminho real.
 const chamar = (query: string) => {
   const params = new URLSearchParams(query);
   if (!params.has("token_hash")) {
@@ -125,10 +93,6 @@ describe("/auth/confirm nomeia a causa da recusa", () => {
   });
 
   it("a tela do login tem texto para o código novo — senão a recusa fica muda", () => {
-    // Sem este caso, `?error=template_padrao` chegaria a uma página que só
-    // conhece `link_invalido` e `provisionamento`: nenhum aviso renderiza, e o
-    // usuário vê a tela de login limpa, como se nada tivesse acontecido.
-    // É o modo de falha mais silencioso possível — pior que a mensagem errada.
     const fonte = fs.readFileSync(
       path.join(process.cwd(), "app/(public)/login/page.tsx"),
       "utf8",

@@ -1,21 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * Anonimizar apaga o endereço da pessoa física (migration 9041, issue #3494).
- *
- * As colunas de endereço de `contacts` (CEP, logradouro, número, complemento,
- * bairro, cidade, UF) nasceram depois das RPCs de LGPD, que zeram nome, e-mail,
- * telefone, CPF e nascimento e não sabem delas. Sem o gatilho
- * `trg_contato_anonimizado_esquece_o_endereco`, o "Cliente Anonimizado #N"
- * guardaria rua, número e CEP — o bastante para reidentificar o titular.
- *
- * A anonimização aqui é a RPC de verdade (`fn_lgpd_cascade_redact_contact`, que
- * o botão da ficha alcança por `fn_lgpd_anonymize_contact`), no Postgres de
- * verdade. O contato vizinho, com o mesmo endereço, é o controle: o gatilho
- * apaga só quem foi anonimizado.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

@@ -1,11 +1,3 @@
-/**
- * A PROVA DE TELA dos cenários 25 e 26: o card ANDA no Kanban quando o agente
- * avança o funil dele — sem reload e sem ninguém tocar.
- *
- * Sem realtime de propósito, pelo mesmo caminho do cenário 23: a rede de
- * segurança traz a mudança, e o que estava bloqueado por uma investigação em
- * disputa passa a depender de uma peça que não pode mentir.
- */
 import { randomUUID } from "node:crypto";
 
 import { chromium } from "@playwright/test";

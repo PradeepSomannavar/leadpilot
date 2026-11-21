@@ -1,34 +1,3 @@
-/**
- * POST /api/v1/messages — A PORTA POR TELEFONE (#4513).
- *
- * ─── O que a issue mediu ────────────────────────────────────────────────────
- *
- * O conector do DeskVoice manda telefone (`{ to, text, callId }`); esta rota
- * exigia `conversation_id` (uuid) e recusava o telefone em 422 antes de
- * qualquer coisa. Duas pontas certas que não se encontravam.
- *
- * ─── O que se mede aqui, e por que com o resolvedor de VERDADE ──────────────
- *
- * `openSharedContactConversation` e `encontrarContatoPorTelefone` NÃO são
- * mockados. Dublar o resolvedor mediria só que a rota chama uma função; o que
- * esta suíte precisa provar é o que a rota decide — qual conversa entra no
- * `sendMessageHandler` — e que a busca de contato é da ORGANIZAÇÃO. O banco em
- * memória aplica os filtros do PostgREST de verdade (`eq`/`in`/`is`/`limit`),
- * então uma busca sem `organization_id` acha a ficha da outra organização:
- * é exatamente assim que a sabotagem do escopo fica vermelha.
- *
- * O que NÃO se mede aqui: que o `fn_service_begin` reaproveite a conversa
- * existente em vez de inserir outra (índice único do banco) e que o envio de
- * verdade saia pelo canal. Isso é do `pnpm test:db` e do handler, que aqui é
- * dublê de propósito — o assunto é a PORTA.
- *
- * ─── Os quatro casos ────────────────────────────────────────────────────────
- *
- *   só `conversation_id`   → caminho de sempre, sem tocar em contato
- *   só `phone_number`      → resolve contato + conversa pelo helper único
- *   os dois juntos         → 422 `ambiguous_target`, sem efeito nenhum
- *   nenhum dos dois        → 422 `validation_error`, sem efeito nenhum
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -59,14 +28,6 @@ const CONVERSA = "44444444-4444-4444-8444-444444444444";
 const SESSAO = "22222222-2222-4222-8222-222222222222";
 const CHAVE = "aaaaaaa1-1111-4111-8111-111111111111";
 
-/**
- * O MESMO número nas duas organizações — o caso que a issue manda cobrir.
- *
- * A ficha de FORA vem primeiro e tem o id que vence o desempate de
- * `escolherContatoCanonico` (menor id), de propósito: se a busca perder o
- * filtro de organização, é ELA que a rota vai usar, e o teste diz isso em vez
- * de passar por sorte de ordenação.
- */
 const TELEFONE = "+553284793302";
 const CONTATO_DE_FORA = "0bbbbbbb-2222-4222-8222-222222222222";
 const CONTATO_DA_CASA = "aaaaaaaa-1111-4111-8111-111111111111";
@@ -79,11 +40,6 @@ const mockedAdmin = vi.mocked(createAdminClient);
 const mockedTeto = vi.mocked(checkRateLimit);
 const mockedSend = vi.mocked(sendMessageHandler);
 
-// ─── Banco da IDEMPOTÊNCIA (o da sessão/token da rota) ────────────────────────
-// As cadeias exatas de `lib/api/idempotency.ts`: o helper roda de VERDADE, e o
-// número que decide o caso é a CONTAGEM de envios, não a igualdade das
-// respostas (um caminho que devolvesse o recibo e mandasse de novo passaria na
-// igualdade e duplicaria a mensagem no WhatsApp do cliente).
 function bancoDaIdempotencia() {
   const tabelas: { idempotency_keys: Linha[] } = { idempotency_keys: [] };
 
@@ -217,11 +173,6 @@ function bancoDoResolvedor(linhas: {
     return b;
   };
 
-  /**
-   * `fn_service_begin` devolve a fronteira do atendimento. A conversa carrega o
-   * CONTATO de quem ela é: é por isso que a asserção de organização alheia
-   * consegue dizer "abriu a conversa da ficha errada" sem olhar tabela nenhuma.
-   */
   const rpc = async (nome: string, args: Record<string, unknown> = {}) => {
     rpcs.push({ nome, args });
     return {
@@ -293,9 +244,6 @@ describe("POST /api/v1/messages — só `conversation_id`: o contrato antigo, by
 
     expect(res.status).toBe(201);
     expect(mockedSend).toHaveBeenCalledTimes(1);
-    // O corpo que o handler recebe é o de SEMPRE: mesmas chaves, mesmos
-    // defaults, sem `phone_number` nenhum. É esta igualdade que garante que
-    // quem já integra não muda de comportamento.
     expect(mockedSend.mock.calls[0]![2]).toEqual({
       conversation_id: CONVERSA,
       type: "text",
@@ -336,9 +284,6 @@ describe("POST /api/v1/messages — só `phone_number`: a porta nova (#4513)", (
     const res = await POST(pedido(POR_TELEFONE));
 
     expect(res.status).toBe(201);
-    // A sabotagem que este teste pega: tirar o `eq("organization_id", …)` da
-    // busca de contato faz a ficha de FORA voltar (ela vem primeiro e ganha o
-    // desempate), e a conversa aberta passa a ser a dela.
     expect(resolvedor.rpcs[0]!.args.p_contact).toBe(CONTATO_DA_CASA);
     expect(resolvedor.rpcs[0]!.args.p_contact).not.toBe(CONTATO_DE_FORA);
     // E o escopo é um filtro de verdade na consulta, não sorte de ordenação.
@@ -360,9 +305,6 @@ describe("POST /api/v1/messages — os dois identificadores juntos são AMBIGUID
     const corpo = (await res.json()) as { error: { code: string } };
     expect(corpo.error.code).toBe("ambiguous_target");
     expect(mockedSend).not.toHaveBeenCalled();
-    // Nada de efeito: nem conversa, nem contato, nem recibo de idempotência.
-    // Escolher "o id vence" aqui seria enviar para um destino que o chamador
-    // não pediu — e ninguém descobriria até o cliente responder.
     expect(resolvedor.rpcs).toHaveLength(0);
     expect(idempotencia.tabelas.idempotency_keys).toHaveLength(0);
   });
@@ -428,10 +370,6 @@ describe("POST /api/v1/messages — Idempotency-Key na porta por telefone (#1613
     autenticado();
 
     await POST(pedido(POR_TELEFONE, { chave: CHAVE }));
-    // Mesma mensagem, mesmo texto — mas pedida pelo outro identificador. Se o
-    // hash saísse do `conversation_id` RESOLVIDO, este corpo casaria com o
-    // anterior e o recibo do telefone seria devolvido a um pedido por id (ou
-    // pior: o envio aconteceria de novo). São dois jeitos de pedir, não um.
     const segunda = await POST(
       pedido({ conversation_id: CONVERSA, type: "text", body: POR_TELEFONE.body }, { chave: CHAVE }),
     );

@@ -189,13 +189,6 @@ describe("encerraDemanda", () => {
     expect(db.updates).toEqual([]);
   });
 
-  // O `.order("position")` da consulta não tinha guarda: sabotado sozinho, os
-  // sete casos ficavam verdes. Um funil com DUAS etapas de ganho é comum de
-  // verdade — "Pago" e "Pago parcial", "Fechado" e "Fechado com desconto" —, e
-  // sem ordem determinística o Postgres devolve qualquer uma das duas, o que faz
-  // o MESMO negócio cair em etapas diferentes entre uma execução e a seguinte.
-  // As etapas entram aqui na ordem INVERSA da posição de propósito: sem o
-  // `.order`, o dublê preserva a ordem de inserção e a asserção pega a errada.
   it("entre duas etapas de ganho, escolhe a de menor posição — e não a primeira que o banco devolver", async () => {
     const SEGUNDA_GANHO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     const db = makeDb({
@@ -298,11 +291,6 @@ describe("encerraDemanda", () => {
     expect(db.tables.crm_leads?.[0]).toMatchObject({ stage_id: LOST_STAGE, status: "lost" });
   });
 
-  // BUG REPRODUZIDO (crm.fabrasoftware.com.br): a recusa de
-  // `fn_validate_lost_reason_required` (22023 `lost_reason_invalid`) chegava
-  // como 500 `internal_error` com o texto cru do Postgres — `/lose` e `/win`
-  // eram os únicos dois caminhos que não aplicavam a "rede de segurança" (#917)
-  // que `move`, `bulk` e `clone` já usam via `recusaDeMotivoDaPerdaPeloBanco`.
   it("traduz a recusa do banco por motivo fora do vocabulário em 422 lost_reason_invalid, não 500", async () => {
     const db = makeDb({
       leads: [baseLead()],
@@ -319,10 +307,6 @@ describe("encerraDemanda", () => {
     ).rejects.toMatchObject({ code: "lost_reason_invalid", status: 422 });
   });
 
-  // ── CAMPOS OBRIGATÓRIOS E MOTIVO DE GANHO (issue #1536) ────────────────────
-  //
-  // O caminho 3 dos SEIS (o botão ganhar/perder — e com ele `/win`, `/lose`,
-  // `crm_close_demand` e o fecho da ação, que todos passam por esta função).
   const FUNIL_EXIGENTE = [
     {
       id: PIPELINE,

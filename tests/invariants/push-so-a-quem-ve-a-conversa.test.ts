@@ -13,17 +13,6 @@ import {
   sql,
 } from "./gov-helpers";
 
-/**
- * O push de mensagem recebida sai só para as inscrições de quem PODE VER a
- * conversa (migration 0612). A régua é a da RLS de `conversations`
- * (`fn_can_view_conversation`), não uma cópia: os casos abaixo são os mesmos
- * de `gov-5-visibility-scope.test.ts`, agora do lado do envio.
- *
- * GOV_ORG está no default `own_and_unassigned`; GOV_CONV_AGENT_B é do agent B.
- * Conversa de GRUPO está na mesma tabela e sob a mesma RLS: o push de grupo
- * passa pela mesma função, e os casos de grupo abaixo medem isso.
- */
-
 // Namespace exclusivo deste arquivo.
 const REVOGADO = "abab0611-1111-4000-8000-000000000001";
 const OUTRA_ORG = "abab0611-0000-4000-8000-000000000001";
@@ -90,11 +79,6 @@ describe("push de mensagem recebida: só a quem pode ver a conversa", () => {
     expect(inscricoesQueVeem(OUTRA_ORG, GOV_CONV_AGENT_B)).toEqual([]);
   });
 
-  // Na MESMA transação, como o PostgREST chama: fora dela o set_config local
-  // já se desfaria sozinho e o caso passaria sem medir nada. Sem `commit` de
-  // propósito: o psql imprimiria "COMMIT" como última linha. O laço da função
-  // segue `order by user_id`: o último inscrito é o manager, nunca o agent A
-  // que chama aqui — sem restaurar, as claims sairiam com o sub do manager.
   it("devolve as claims de quem chamou intactas", () => {
     const out = sql(`
       begin;

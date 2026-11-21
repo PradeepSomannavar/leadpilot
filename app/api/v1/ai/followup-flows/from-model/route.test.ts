@@ -1,18 +1,3 @@
-/**
- * O que estes casos protegem:
- *
- * 1. **O grafo gravado é o do CATÁLOGO, nunca o do body.** Um modelo é um
- *    atalho para não desenhar; se o cliente pudesse mandar o `draft_graph`
- *    junto, esta rota seria o PATCH com outro nome — e sem o gate de `manager`
- *    que o PATCH tem por outro caminho.
- * 2. **O fluxo nasce RASCUNHO.** Instalar não pode mandar mensagem a paciente
- *    nenhum. `status` fica no default do banco (`draft`) e `active_version_id`
- *    não é tocado.
- * 3. **`organization_id` sai da sessão, nunca do body** (anti-pattern nº 10) —
- *    e a etapa do gatilho é conferida contra ESSA organização.
- * 4. **Instalar duas vezes é 409 com o nome do fluxo**, não um segundo fluxo
- *    igual disputando o mesmo paciente.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

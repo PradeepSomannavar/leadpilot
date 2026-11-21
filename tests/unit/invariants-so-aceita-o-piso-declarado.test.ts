@@ -1,16 +1,3 @@
-/**
- * O `invariants` (check OBRIGATÓRIO) passou a aceitar que a matriz rode com UMA
- * major só — e isso só vale em `pull_request` que não alcança o piso
- * (`invariants-alcance` → `piso=nao`, scripts/pr-mexe-no-piso-do-postgres.sh).
- *
- * Fora de pull_request o piso é obrigatório: a `main` mede as duas majors, e é
- * por isso que toda mudança de schema continua provada no piso — no PR dela e de
- * novo na árvore integrada.
- *
- * Como nos irmãos (imagens-ok, e2e), o script do agregador é EXECUTADO contra a
- * matriz inteira de desfechos, e o conjunto do que passa tem de ser exatamente o
- * declarado. `skipped` da matriz nunca passa: sem major nenhuma, nada foi medido.
- */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 

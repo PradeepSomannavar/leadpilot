@@ -1,34 +1,3 @@
-/**
- * AS SKILLS EMBUTIDAS CHEGAM IGUAIS EM TODO CLI — E EM TODO CLONE.
- *
- * O repo embute skills para quem instala, monta um cliente, analisa métricas,
- * afina o prompt do agente ou contribui, usando Claude Code, Codex, Cursor,
- * OpenCode ou Antigravity. A fonte é `.agents/skills/<nome>/` (padrão aberto,
- * lido por quatro dos cinco); `.claude/skills/<nome>/` é espelho gerado por
- * `pnpm skills:sync` (o Claude Code só lê ali). O porquê da cópia está em
- * `scripts/skills-embutidas/espelho.ts`.
- *
- * ## Os defeitos que este arquivo existe para pegar
- *
- * 1. **Espelho divergente.** Medido em 2026-09-08: a cópia de Codex da skill de
- *    doutrina ficou 35 dias sendo a versão gerada em julho — que ensinava
- *    `snake_case` e imports relativos, o contrário da base — enquanto a de
- *    Claude tinha sido reescrita. Nenhum gate comparava as duas.
- * 2. **Skill escondida pelo `.gitignore`.** `.claude/skills/*` é ignorado com
- *    allowlist; uma skill nova ali sobe só no espelho de Codex e o `git add`
- *    não avisa. Por isso aqui se pergunta ao git, não ao disco.
- * 3. **Cabeçalho que o CLI recusa.** O padrão aberto exige `name` em
- *    minúsculas-e-hífen igual ao diretório e `description` de 1 a 1024
- *    caracteres; Cursor e Codex validam isso e uma skill fora do padrão some
- *    sem erro.
- * 4. **Orçamento do Codex estourado.** O Codex lista skills em no máximo 2% da
- *    janela (ou 8.000 caracteres) e, quando estoura, ENCURTA E DEPOIS REMOVE as
- *    descrições — aí nenhuma skill aciona sozinha. Medido nesta máquina em
- *    2026-09-08 com ~45 skills globais. O repo não pode ser quem consome esse
- *    orçamento por um leigo.
- * 5. **Skill dentro da imagem Docker.** `.dockerignore` não excluía o harness e
- *    a imagem do worker (`COPY . .`) carregava tudo isso.
- */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -51,11 +20,6 @@ const NOME_VALIDO = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const NOME_MAX = 64;
 const DESCRICAO_MAX = 1024;
 const CORPO_MAX_LINHAS = 500;
-/**
- * O Codex lista skills em até 8.000 caracteres quando não conhece a janela.
- * O repo fica com 6.000 no máximo — a sobra é para as skills do próprio
- * usuário, que nenhum teste daqui enxerga.
- */
 const ORCAMENTO_DESCRICOES = 6000;
 
 function lerSkill(nome: string) {
@@ -78,18 +42,6 @@ function desaspar(valor: string): string {
   return valor;
 }
 
-/**
- * O que um parser YAML ESTRITO recusa num valor de cabeçalho — a regra que
- * derrubou duas skills sem ninguém ver.
- *
- * Medido em 2026-09-15: `deskcomm-contribuir` ("…da triagem: mede…") e
- * `sistema-vivo` ("…métrica. Fonte: docs/…") traziam `: ` dentro da
- * descrição sem aspas — "mapping values are not allowed in this context" no
- * YAML.safe_load. O Claude Code tolera e lista a skill; um parser estrito (os
- * outros CLIs) a descarta em silêncio. O repo não tem parser YAML como
- * dependência, então a guarda checa as regras de ESCALAR SIMPLES que importam
- * aqui, e aceita valor entre aspas simples (sem `'` solto dentro) ou duplas.
- */
 function problemaDeYaml(linha: string): string | null {
   const m = /^(\s*)([A-Za-z0-9_-]+):(?: (.*))?$/.exec(linha);
   if (!m) return linha.trim() === "" ? null : `linha que não é "chave: valor": ${linha}`;
@@ -191,11 +143,6 @@ describe("skills embutidas — o espelho de Claude é fiel à fonte", () => {
 });
 
 describe("skills embutidas — as portas de acionamento conhecem todas as skills", () => {
-  // O acionamento automático depende de a descrição estar no contexto (os cinco
-  // CLIs fazem isso) E de a doutrina que cada CLI lê apontar para a skill certa:
-  // AGENTS.md (Codex, OpenCode, Cursor), CLAUDE.md (Claude Code), a rule
-  // sempre-ativa do Cursor e a do Antigravity. Uma skill nova que entre só na
-  // pasta fica invisível para quem não sabe que ela existe — que é o leigo.
   const PORTAS = ["AGENTS.md", "CLAUDE.md", ".cursor/rules/deskcomm-guias.mdc", ".agents/rules/deskcomm-guias.md"];
   const guias = SKILLS.filter((n) => n.startsWith("deskcomm-"));
 

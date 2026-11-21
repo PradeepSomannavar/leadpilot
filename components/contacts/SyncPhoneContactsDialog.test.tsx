@@ -1,17 +1,3 @@
-/**
- * A TELA CONTINUA A AGENDA DE ONDE PAROU (#2736, ponto 2 do CR do #2776).
- *
- * O mantenedor mediu uma agenda dublê de 1.500 salvos: quatro cliques
- * importavam 500, 500, 0 e 0, todos com `truncado: true`, e os 500 depois do
- * milésimo nunca entravam. A causa era a tela (e o serviço) recomeçarem do
- * offset zero a cada clique.
- *
- * Aqui roda o componente de VERDADE, sobre o hook de verdade, com o `fetch`
- * devolvendo o corpo EXATO da rota: o que este arquivo prende é o fio que
- * faltava — o `proximo_offset` do resumo vira o `offset` do corpo do clique
- * seguinte. Dublar o hook provaria só que a tela sabe chamar uma função; o
- * defeito morava justamente no que atravessa a rede.
- */
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -26,9 +12,6 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 // O seletor de número é dublado (a lista de canais tem testes próprios); o
 // `channelLabel` vem do mesmo módulo, então o dublê precisa dos dois.
 vi.mock("@/hooks/channels/useChannelSessions", async () => {
-  // O provider padrão é o canal que TEM agenda do aparelho (capability
-  // `phonebook`); o diálogo filtra por capability, e a fixture não nomeia o
-  // provider (cerca `lint-channels`).
   const { DEFAULT_CHANNEL_PROVIDER } = await vi.importActual<
     typeof import("@/lib/channels/capabilities")
   >("@/lib/channels/capabilities");

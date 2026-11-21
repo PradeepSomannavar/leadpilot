@@ -1,25 +1,3 @@
-/**
- * A RESERVA DE MODELO CONFIGURÁVEL (#4600) — a política, provada por caso.
- *
- * Antes desta fatia, a reserva só existia para o provedor por ASSINATURA: o mapa
- * `RESERVA_POR_ASSINATURA` devolvia `null` para todo o resto, então provedor
- * personalizado, OpenRouter, DeepSeek e afins não tinham degrau nenhum — cota
- * estourada (429), 5xx ou tempo esgotado derrubavam o turno e o cliente ficava
- * sem resposta até a cota voltar.
- *
- * O que este arquivo prova, e é o que a issue #4600 pede:
- *  - DESLIGADO por padrão: sem reserva configurada nada cai, e o caminho da
- *    assinatura continua respondendo exatamente como antes;
- *  - cada motivo PERMITIDO (cota, servidor, tempo esgotado) leva à reserva;
- *  - os dois PROIBIDOS (400 e 422 — erro de pedido) não caem, porque o mesmo
- *    corpo seria recusado de novo e o cliente pagaria duas chamadas por dois
- *    erros;
- *  - é UMA tentativa: a segunda pergunta devolve `null`, sem laço;
- *  - qualquer provedor cadastrado serve de reserva — a decisão não pergunta qual
- *    é o principal;
- *  - o par (provedor, modelo) chega ao seam como override, e o override nasce
- *    vazio quando a versão não configura reserva.
- */
 import { describe, expect, it } from "vitest";
 
 import {

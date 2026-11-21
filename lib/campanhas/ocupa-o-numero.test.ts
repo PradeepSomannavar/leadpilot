@@ -1,10 +1,3 @@
-/**
- * #3102 — campanha parada pelo próprio ritmo não ocupa o número.
- *
- * Duas campanhas no mesmo número: a mais antiga bateu o teto diário dela e a
- * seguinte não mandava nada pelo resto do dia (e pelos dias seguintes), porque
- * a rodada ocupava o número com qualquer resultado que não fosse "concluiu".
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/logger", () => ({ logger: { info: () => undefined, warn: () => undefined, error: () => undefined } }));
@@ -51,12 +44,6 @@ describe("ocupaONumero", () => {
   });
 });
 
-/**
- * A mesma regra pelo caminho da RODADA, com duas campanhas no mesmo número. Sem
- * isto, voltar `concluidas === 0` na chamada (e deixar `ocupaONumero` exportada
- * e verde) passaria despercebido. O lado que guarda o anti-ban também está
- * aqui: quem USOU o número continua segurando a vez da seguinte.
- */
 describe("rodada com duas campanhas no mesmo número", () => {
   const CANAL = "canal-unico";
   const AGORA = new Date("2026-10-20T14:00:00.000Z"); // 11h em São Paulo

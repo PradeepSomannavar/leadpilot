@@ -1,33 +1,3 @@
-/**
- * EVIDÊNCIA DE SEGURANÇA — regressões das superfícies sensíveis do caminho de
- * agente tocadas pelo gate near-dup (`followup-turn.ts` + `inbound-turn.ts`).
- *
- * As invariantes de `inbound-turn.ts` têm suíte própria (send-message-
- * duplicata-proxima); este arquivo consolida, nos DOIS arquivos, as propriedades
- * de SEGURANÇA transversais:
- *
- *  1. Supressão de duplicata NUNCA é marcada como entregue — no caminho do
- *     inbound: erro de ensino `ok:false` antes da cadeia, sem ledger.
- *  2. O follow-up fixo NÃO tem gate near-dup (#2996, item 2 — decisão do
- *     mantenedor): `sendFixedOutbound` protege promessas hoje indiretamente, via
- *     `runAgentTurn` → `send_message`, que já tem o gate em memória do turno.
- *     Sem gate aqui, texto fixo do OPERADOR no passo do fluxo e o re-envio de
- *     `{{volta}}` num laço nunca somem silenciosamente. O contrato é ausência:
- *     o módulo não importa a régua nem a memória, e o desfecho distinto
- *     `duplicate_suppressed` deixou de existir.
- *  3. A janela de supressão é limitada: outbound desde a última inbound, com
- *     teto — nunca suprime a resposta futura a um cliente que falou de novo, e
- *     mensagem `failed` não bloqueia a próxima tentativa (#2996, item 4).
- *  4. Corpo vazio é estruturalmente indespachável (schema min(1)).
- *
- * (O contrato de desfecho terminal — o bloco de caso humano não pode despachar
- * nem re-tentar — é pinçado pela suíte de saída truncada/vazia persistente.)
- *
- * Técnica: contrato de fonte (mesma das suítes irmãs) — os executes são
- * closures sem ponto de injeção barato; o que se prende é a estrutura real.
- * A régua pura e a trava em-voo têm comportamento executável em near-dup.test.ts;
- * a janela de banco em memoria-envio-janela.test.ts.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -55,9 +25,6 @@ describe("follow-up fixo não tem gate near-dup (decisão mantida e documentada)
   });
 
   it("texto do operador no passo do fluxo e laço `{{volta}}` nunca são bloqueados", () => {
-    // O caminho fixo (handoff-skip → getLeadContext → cadeia → despacho) não
-    // contém NENHUMA comparação de conteúdo: nada de supressão implícita entre
-    // o texto escolhido pelo operador e o envio.
     const iHandoff = followup.indexOf("isLeadInHandoff(pool, tenantId, leadId,");
     const iDespacho = followup.indexOf("const context = await getLeadContext(", iHandoff);
     expect(iHandoff).toBeGreaterThan(-1);
@@ -106,9 +73,6 @@ describe("nunca entregue e nunca despachado fora do contrato, nos dois caminhos"
   });
 
   it("mensagem `failed` fica de FORA da janela — falha não bloqueia a próxima tentativa (#2996, item 4)", () => {
-    // Só o `'failed'` explícito é excluído: status nulo (linha antiga) ou outro
-    // estado segue contando. O corte temporal da inbound também está no WHERE
-    // (a sabotagem `and true` do mantenedor derruba os dois asserts seguintes).
     expect(memoria).toContain("and coalesce(m.status, '') <> 'failed'");
     expect(memoria).toContain("m.created_at > coalesce(u.em, '-infinity'::timestamptz)");
     expect(memoria).toContain("m.created_at > now() - ($3::bigint * interval '1 millisecond')");

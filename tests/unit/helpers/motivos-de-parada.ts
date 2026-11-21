@@ -2,31 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 
-/**
- * Varredura dos motivos de parada que as ações de automação EMITEM.
- *
- * Por que existe (issue #1090): o mapa de frases da aba Atividade é escrito à
- * mão, e nada ligava o mapa ao código que emite os motivos. Um motivo novo — ou
- * um motivo que já existia e nunca ganhou frase — chegava na tela como CÓDIGO
- * CRU (`membro_indeterminado` na cara de quem atende). Este helper é a ponte:
- * ele lê os `*.ts` de `lib/automation` e devolve todo motivo que pode virar
- * `detail.reason` ou `action.error` de um run.
- *
- * O que ele cobra (e o que ele NÃO cobra):
- *
- *   - motivo LITERAL (string) → cobrado: precisa de frase no mapa;
- *   - motivo DINÂMICO (`guarda.reason`, `acesso.motivo`, …) → precisa de uma
- *     declaração de origem (`DeclaracaoDeOrigem`) dizendo de onde ele vem, com
- *     `porque` escrito; quando a origem é um arquivo, o produtor é varrido e os
- *     literais de lá entram na cobrança;
- *   - texto de gente no canal `error` (`err.message`, `result.message`,
- *     `String(err)`) → NÃO é cobrado por nome: por contrato é a mensagem crua do
- *     erro, não um código. É a fronteira declarada desta guarda — o que ela
- *     garante é que nenhum CÓDIGO literal chegue sem frase.
- *   - resultado que traz `detail.explicacao` → isento: quem escreve o desfecho
- *     já montou a frase ali (é o que `desfecho-do-envio.ts` faz).
- */
-
 export type Ocorrencia = { motivo: string; arquivo: string; linha: number };
 
 export type Dinamica = {
@@ -226,10 +201,6 @@ export function cobrarFrases(
   origens: DeclaracaoDeOrigem[],
   raizDoProjeto: string,
 ): Cobranca {
-  // O mapa pode chegar como objeto literal (chave técnica) ou como `Map` (leitura
-  // por AST da tela). `in` não enxerga entrada de `Map`, então a presença é
-  // sempre perguntada por aqui — foi essa a diferença que fez uma versão anterior
-  // acusar motivo que já tinha frase.
   const temFrase = (motivo: string): boolean =>
     mapa instanceof Map ? mapa.has(motivo) : Object.prototype.hasOwnProperty.call(mapa, motivo);
   const faltando = varredura.literais.filter((ocorrencia) => !temFrase(ocorrencia.motivo));
@@ -280,18 +251,6 @@ export function cobrarFrases(
   return { faltando, dinamicasSemDeclaracao, declaracoesQuebradas };
 }
 
-/**
- * As chaves do mapa de frases da aba Atividade, LIDAS DO ARQUIVO DA TELA.
- *
- * A guarda não importa o componente: importar a tela traria React, os hooks de
- * dados e o cliente de API para dentro de um teste de varredura. O mapa é
- * estático, então ler o AST responde a mesma pergunta sem arrastar runtime — e é
- * o que o gate de espanhol já faz com as tabelas de rótulo
- * (`tests/unit/i18n-espanhol-cobre-a-tela.test.ts`).
- *
- * Devolve as chaves com o valor, para a guarda também poder cobrar que ninguém
- * deixe frase vazia.
- */
 export function lerMapaDeMotivos(
   raizDoProjeto: string,
   arquivoDaTela: string,

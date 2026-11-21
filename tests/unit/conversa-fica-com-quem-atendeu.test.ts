@@ -7,11 +7,6 @@ import {
   routingConfigSchema,
 } from "@/lib/schemas/routing";
 
-/**
- * "A conversa fica com quem atendeu" (ideia de @gustavorodcruz96, #1527): ajuste
- * por empresa, DESLIGADO por padrão. O banco (`fn_service_inbound`, migration
- * 0396) lê o mesmo caminho com a mesma régua — só o booleano `true` liga.
- */
 describe("conversaFicaComQuemAtendeu", () => {
   it.each([
     ["settings ausente", null],

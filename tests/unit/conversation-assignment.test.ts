@@ -1,16 +1,3 @@
-/**
- * G3-01 — claim/transfer/release com evento auditável (spec 13 §3.1, spec 04 §9).
- *
- * Prova, contra os Route Handlers REAIS (auth e Supabase mockados):
- *  - claim duplicado: rpc fn_conversation_assign devolve 0 rows → 409
- *    state_conflict e NENHUM audit de claim (o evento estruturado nem existe,
- *    porque a função só insere quando o UPDATE vence — mesma transação);
- *  - claim ok: rpc chamado com reason='claim' + optimistic lock ligado;
- *  - release: rpc com reason='release', expected = caller;
- *  - transfer: imediata (G1-06d — enforce_expected=false), Zod valida
- *    to_user_id, destino viewer/não-membro → 422, audita
- *    conversation.transferred com motivo em metadata.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

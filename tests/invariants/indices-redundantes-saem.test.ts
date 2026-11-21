@@ -5,21 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * OS TRÊS ÍNDICES REDUNDANTES DA MIGRATION 0259 — O QUE SAI, O QUE FICA, E QUANDO NÃO SAI.
- *
- * `ai_models_provider_model_unique`, `idx_crm_lead_links_lead` e
- * `calendar_connections_org_pessoa_idx` têm o trabalho feito por outro índice
- * da mesma tabela. O risco de derrubá-los não é o drop: é derrubar o menor num
- * banco onde o MAIOR não está de pé. O `update.sh` roda sem `ON_ERROR_STOP`, e
- * uma criação que falhou em silêncio acima no arquivo deixaria a tabela sem
- * índice para a busca — ou, em `ai_models`, sem a única unicidade.
- *
- * Os blocos rodados aqui são LIDOS do `supabase/baseline.sql`, não copiados: o
- * que se mede é o texto que o self-host aplica. Cada caso roda numa transação
- * que termina em `rollback`, então o banco do arquivo volta ao estado do molde.
- */
-
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
 /** O bloco rotulado da 0259, do rótulo até o próximo rótulo de apêndice. */
@@ -48,11 +33,6 @@ function existentes(nomes: string[]): string {
             where schemaname = 'public' and indexname in (${lista});`;
 }
 
-/**
- * Roda `corpo` numa transação desfeita no fim e devolve a última linha que ele
- * imprimiu. O `psql` do helper não usa `-q`, então `BEGIN`/`ROLLBACK` saem na
- * saída — a última linha útil é a de antes do `ROLLBACK`.
- */
 function ultimaLinhaDesfeita(corpo: string): string {
   return lastLine(sql(`begin;\n${corpo}\nrollback;`).replace(/\nROLLBACK$/, ""));
 }

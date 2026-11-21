@@ -1,20 +1,3 @@
-/**
- * [P1] A porta da distribuição de atendimento (issue #144).
- *
- * O contribuidor pediu: distribuir leads em rodízio entre atendentes, e cada um
- * enxergando só os seus. Medido antes de escrever: as duas coisas existiam
- * inteiras no backend (worker `lib/routing/`, RLS `fn_can_view_lead`) e não
- * havia UMA tela que as ligasse — nenhum arquivo de `app/` consumia
- * `/api/v1/settings/routing`, e `visibility_mode` só aparecia sendo LIDO. O
- * único jeito de ligar era `UPDATE` à mão no Postgres.
- *
- * Esta spec prova o caminho como o dono do negócio o faria: pela tela, logado,
- * clicando. `curl` na rota provaria o backend — que já funcionava — e não a
- * existência da porta, que é o defeito.
- *
- * Cobre também o RBAC da tela (agent não entra) e a persistência de verdade
- * (recarrega e o estado voltou do banco, não do estado local do React).
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -59,9 +42,6 @@ test.describe("distribuição de atendimento — a tela que liga o rodízio e a 
   test.describe.configure({ timeout: 120_000 });
 
   test.afterAll(async ({ browser }) => {
-    // Devolve a org ao default do produto. Sem isto, uma spec que rode depois
-    // herdaria `visibility_mode` alterado e mediria outro produto — e o vermelho
-    // dela apontaria para o lugar errado.
     const page = await browser.newPage();
     esperarARevelacaoNasCargas(page);
     await login(page, creds.users.manager!.email);
@@ -123,9 +103,6 @@ test.describe("distribuição de atendimento — a tela que liga o rodízio e a 
   });
 
   test("a combinação que mata a operação é avisada antes de salvar", async ({ page }) => {
-    // "só os seus" + distribuição manual = ninguém enxerga a fila para pegar,
-    // e nenhum cliente é atendido. É a configuração que o operador escolheria
-    // achando que está sendo restritivo.
     await login(page, creds.users.manager!.email);
     await page.goto("/app/settings/atendimento");
 

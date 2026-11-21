@@ -5,11 +5,6 @@ import { tabToFilter } from "@/components/inbox/InboxLayout";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 import { filtrosAuxiliaresAtivos } from "@/lib/inbox/filtros-ativos";
 
-/**
- * Filtro por ATENDENTE do Inbox (gerente para cima). A lista pede `assigned_to`
- * à rota de conversas (que já o aceitava) e as contagens aplicam o MESMO filtro,
- * para o badge nunca contar o que a lista não mostra.
- */
 const ATENDENTE = "bf49a9c8-9fbd-448c-8a94-4db4b14b7219";
 
 describe("filtro por atendente — as contagens espelham a lista", () => {

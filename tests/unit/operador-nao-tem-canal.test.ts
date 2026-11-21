@@ -10,20 +10,8 @@ import { TOOL_CATALOG } from "@/lib/mcp/tools/catalog";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
 import type { DeclaracaoDoTurno } from "@/lib/agent-engine/agent/declaracao";
 
-/**
- * O papel Operador **não fala com o cliente** (spec 16 §3.2).
- *
- * A garantia é por AUSÊNCIA, não por instrução: o toolset dele é montado a partir
- * de `operator_tool_ids`, e nem `send_message` (nativa do engine) nem
- * `crm_send_whatsapp_message` (catálogo) podem entrar por lá. Um teste que só
- * checasse o texto do prompt estaria medindo a boa vontade do modelo.
- */
 describe("o Operador não tem canal", () => {
   it("send_message é uma tool NATIVA do engine — não existe id de catálogo que a ligue", () => {
-    // Esta é a asserção estrutural: as tools nativas (entre elas `send_message`)
-    // são montadas à mão no turno do Conversador e NÃO vêm do catálogo. Como o
-    // Operador monta o toolset dele exclusivamente pelo catálogo, `send_message`
-    // não tem por onde chegar até ele.
     expect(Object.keys(AGENT_TOOL_DEFS)).toContain("send_message");
     expect(TOOL_CATALOG.map((t) => t.name)).not.toContain("send_message");
   });
@@ -46,9 +34,6 @@ describe("o Operador não tem canal", () => {
   });
 
   it("o system do Operador PODE usar vocabulário de sistema — é o inverso do Conversador", () => {
-    // A assimetria é o desenho inteiro da spec: no Conversador, "CRM" no prompt
-    // é defeito medido (30%); aqui é vocabulário de trabalho, porque este texto
-    // não tem como alcançar um cliente.
     expect(SYSTEM_DO_OPERADOR).toContain("CRM");
   });
 });

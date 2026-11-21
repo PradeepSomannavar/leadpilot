@@ -4,36 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { ActivityTab } from "@/app/app/webhooks/_components/ActivityTab";
 import type { AutomationRuleRunRow } from "@/hooks/webhooks/useAutomationRules";
 
-/**
- * A PROVA DE TELA DA #1090 — o que quem opera a automação lê na aba Atividade.
- *
- * ─── O defeito, como ele chegava ao olho de quem dá suporte ─────────────────
- *
- * `membro_indeterminado` é o código que `assign_owner` devolve quando a consulta
- * de membro não responde (rede/banco) — ela não pode nem afirmar nem negar que
- * a pessoa atende. A ação grava a mensagem da consulta em `detail.erro` "para o
- * suporte" (palavras do cabeçalho da ação). Só que a aba Atividade imprimia
- * `explicacao ?? action.error`: o mapa de frases não tinha o código, `error` é o
- * próprio código, e a tela mostrava `membro_indeterminado` — sem a mensagem,
- * sem frase, sem próximo passo. Quem atende via um identificador de máquina no
- * lugar do motivo e, sem o texto do erro, não tinha o que levar ao time técnico.
- *
- * ─── As três propriedades cobradas aqui são de PRODUTO ─────────────────────
- *
- *   1. a linha da ação diz o MOTIVO em português, nunca o código;
- *   2. o detalhe técnico APARECE (decisão registrada em `detalheTecnicoDe`), e
- *      depois da frase — nunca no lugar dela;
- *   3. execução que deu certo não ganha linha técnica nenhuma.
- *
- * O tradutor é dublado por identidade de propósito: em português `t()` devolve
- * a própria chave, então o que este teste mede é QUAL das duas strings a tela
- * escolhe — a frase ou o código. Se a tradução fosse dublada "de mentira" (por
- * exemplo, devolvendo um texto fixo), a asserção de frase não provaria nada.
- * Quem cobra o espanhol é `tests/unit/i18n-espanhol-cobre-a-tela.test.ts`.
- *
- * Roda com: npx vitest run tests/unit/atividade-motivo-de-parada-na-tela.test.tsx
- */
-
 const estado = vi.hoisted(() => ({ runs: [] as unknown[] }));
 
 vi.mock("@/hooks/webhooks/useAutomationRules", () => ({
@@ -146,9 +116,6 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
   });
 
   it("motivo que a guarda não conhece ainda aparece (código é melhor que silêncio)", () => {
-    // O contrário do silêncio: se um dia chegar um motivo sem frase, a tela
-    // mostra o código — e a guarda de mapa reprova o PR que o criou. Este caso
-    // trava a decisão para ninguém "consertar" o fallback apagando a informação.
     const tela = telaDaAba(
       corrida([{ type: "add_tag", status: "skipped", detail: { reason: "motivo_ainda_sem_frase" } }], "partial"),
     );
@@ -157,9 +124,6 @@ describe("aba Atividade: o motivo de parada chega em português, com o detalhe t
   });
 
   it("a vez do rodízio sai do molde traduzível, com nome e posição colados depois (#2041)", () => {
-    // A frase pronta em `explicacao` muda a cada lead e nunca casaria com o
-    // dicionário: quem lia em inglês via português. Sem `explicacao` aqui, só o
-    // caminho do molde produz a frase.
     const tela = telaDaAba(
       corrida([{ type: "assign_owner", status: "success", detail: { user_id: "u-1", posicao: 2, nome: "Ana" } }], "success"),
     );

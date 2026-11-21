@@ -1,28 +1,4 @@
 // Adaptado do PR https://github.com/jmpo/DeskcommCRM/pull/89 (projeto sob licença MIT).
-/**
- * `add_tag` junta as etiquetas com as que estão GRAVADAS, não com a foto do
- * contexto.
- *
- * O motor monta o contexto UMA vez por evento e todas as regras daquele evento
- * o recebem. Antes, cada `add_tag` gravava `foto + as suas`, e a segunda regra
- * apagava o que a primeira tinha acabado de gravar. Caso documentado no PR original:
- * um formulário pode disparar no mesmo `lead.created` a regra
- * da etiqueta do produto e a da confirmação; o negócio ficava sem a do produto.
- *
- * ─── #2888 — a junção mudou de lado, e o dublê mudou com ela ───────────────
- *
- * Este arquivo NÃO mede mais a releitura do aplicativo: desde a 0682 não há
- * releitura nenhuma aqui. Quem junta é `fn_lead_adicionar_etiquetas` /
- * `fn_contato_adicionar_etiquetas`, DENTRO do `UPDATE` (`tags || array(select
- * unnest(p) except select unnest(tags))`), e o que decide escrita e evento é o
- * que ela devolve no `RETURNING`. O dublê abaixo emula esse contrato — inclusive
- * o dedupe e o "nada entrou, nada grava" — para que o que continua sendo medido
- * AQUI seja o que a ação faz com a resposta, não como ela monta a lista.
- *
- * A corrida entre dois EVENTOS DIFERENTES (que o app não pode resolver, e é o
- * motivo da mudança) é medida com transações de verdade em
- * `tests/invariants/add-tag-concorrente-nao-apaga.test.ts`, contra o Postgres.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/atendimento/origem-automacao", () => ({

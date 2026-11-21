@@ -2,44 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { RUN_STALE_AFTER_MS, sucessoJaInstalado } from "@/lib/system/update-run";
 
-/**
- * A VERSÃO QUE A TELA PODE AFIRMAR — e a que ela só pode PEDIR.
- *
- * ─── O caso medido, com os números dele ────────────────────────────────────
- *
- * `1.32.0` na tela, `1.23.0` no container. O run de atualização terminou com
- * `success`, o host nunca voltou a bater o heartbeat (agente morto, cron
- * removido, token vencido), e a tela continuou anunciando a versão do run como
- * se fosse a que está no ar. Quem olhava aquela tela não tinha como saber que o
- * container seguia velho.
- *
- * A causa é a assunção de `sucessoJaInstalado`: enquanto o host não reporta,
- * vale a `to_version` do run. Ela existe por uma razão boa — `run_result` fecha
- * o run e NÃO escreve `current_version` (quem escreve é o heartbeat, de 5 em 5
- * minutos), e sem a assunção a tela oferecia "Atualizar agora" para a versão
- * que acabou de ser instalada. O prazo resolve o conflito sem jogar a razão
- * fora: dentro da validade a tela não reoferece nada; passada a validade, quem
- * fala pela versão em execução volta a ser o host.
- *
- * ─── Os dois lados, e onde cada um chega na tela ───────────────────────────
- *
- * Estas funções são o portão: o retorno delas vira `just_updated` em
- * `app/api/v1/system/version/route.ts`, e é esse campo que o
- * `_components/UpdatePanel.tsx` usa para escolher o que dizer.
- *
- *   1. HOST NÃO CONFIRMA (o defeito desta issue): com a validade vencida, o
- *      portão fecha. A tela cai no estado normal, cuja versão em execução é
- *      `current_version` — a última que o host confirmou. A `to_version`
- *      continua viajando no run, e a tela a nomeia como PEDIDO, nunca como
- *      versão instalada.
- *   2. HOST CONFIRMA: na primeira batida depois do run, `current_version` passa
- *      a ser a versão nova e a coluna fica mais nova que o `finished_at`. O
- *      portão fecha sozinho e a versão afirmada é a do HOST — a mesma que ele
- *      escreveu, sem intermediação do run.
- *
- * O que a tela NUNCA faz, nos dois casos: afirmar como instalada uma versão
- * que o host não confirmou.
- */
 const FIM = "2026-09-01T12:00:00.000Z";
 
 /** O run que terminou bem: pediu `1.32.0`. Pedido, não fato. */
@@ -71,9 +33,6 @@ describe("a tela não afirma como instalada uma versão que o host não confirmo
   });
 
   it("host confirmou o `to_version` do run: a versão afirmada passa a ser a dele", () => {
-    // A confirmação chega como `current_version = 1.32.0` com `updated_at`
-    // depois do `finished_at` — e o portão fecha, porque quem tem a palavra
-    // final sobre a versão em execução é o host.
     expect(sucessoJaInstalado("2026-09-01T12:05:00.000Z", FIM, RUN, DENTRO_DA_VALIDADE)).toBe(false);
   });
 

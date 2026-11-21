@@ -1,7 +1,3 @@
-/**
- * As portas da lista de espera: módulo desligado não existe, prazos não têm padrão
- * e inscrição sem consentimento não entra.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({

@@ -14,27 +14,6 @@ import {
   NOME_DO_AGENTE,
 } from "../../scripts/lib/avaliacao-parada-apos-envio-pg";
 
-/**
- * O lote da avaliação da parada (scripts/avaliar-parada-apos-envio.ts) só mexe
- * no que é dele — contra Postgres real, porque os dois defeitos moravam no SQL.
- *
- * 1. O TETO soma só o que é do lote.
- *
- * Medido no piloto de 03/11: a prévia dos agentes da avaliação de tokens roda na
- * mesma organização ao mesmo tempo e grava `llm_calls` sem contato e sem job
- * (`agent_preview` com o agente dela; `checkpoint`, `promise_semantic`, … sem
- * agente nenhum). O teto antigo somava toda chamada sem contato desde o início
- * do `executar`, e o lote do B parava — ou acusava cegueira — pelo gasto alheio.
- * O que é do B sem contato é o classificador de sentimento, com `agent_id` do
- * agente da avaliação.
- *
- * 2. Os RETORNOS que o lote agendou são cancelados, e só eles. O S2 ("me chama
- * amanhã às 10h") agenda retorno de verdade — 8 no piloto, cancelados à mão —, e
- * o worker os dispararia no dia seguinte como turnos pagos fora de qualquer teto.
- * Os retornos nascem aqui pelo emissor de produção (`applyScheduleFollowup`, o
- * que o motor roda no turno), não por INSERT à mão.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

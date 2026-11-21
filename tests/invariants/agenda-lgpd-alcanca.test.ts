@@ -2,20 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * ANONIMIZAR UM CONTATO APAGA A AGENDA DELE — E PRESERVA O QUE É OPERAÇÃO.
- *
- * O defeito que este arquivo vigia não dava erro: `fn_lgpd_cascade_redact_contact`
- * percorre uma lista escrita à mão sem `calendar_appointments`, a rota reportava
- * sucesso e o SLA de D+15 era marcado como cumprido — com a queixa clínica
- * legível no banco, com hora e endereço.
- *
- * As duas metades importam igualmente. Um teste que só provasse que o texto some
- * ficaria verde com um trigger que apagasse a linha inteira, e aí a clínica
- * perderia a resposta a "quantos atendimentos houve em março" — que é registro
- * de operação, não dado pessoal.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;
@@ -75,13 +61,6 @@ describe("a cascata de LGPD alcança a agenda", () => {
   });
 
   it("anonimizar o contato apaga o texto livre do compromisso", () => {
-    // Chama a FUNÇÃO REAL da cascata, não um `update is_anonymized` à mão.
-    //
-    // A primeira versão deste teste fazia o atalho e foi barrada pelo banco:
-    // `contacts_anonymized_locked` exige `anonymized_at` junto com a flag. Isso
-    // foi sorte — o atalho teria provado que o trigger dispara num UPDATE que a
-    // produção nunca faz. Chamando a RPC, o que se mede é o caminho por onde a
-    // anonimização realmente passa, e o trigger dispara DENTRO da transação dela.
     sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${ALVO}', gen_random_uuid());`);
     expect(campo(ALVO, "notes")).toBe("<null>");
     expect(campo(ALVO, "description")).toBe("<null>");

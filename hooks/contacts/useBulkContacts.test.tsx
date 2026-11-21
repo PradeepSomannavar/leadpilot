@@ -1,7 +1,3 @@
-/**
- * O toast do lote parcial concorda em número (#2484, F3). A prova pela tela do
- * #2913 mediu "1 atualizados, 1 recusados.".
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";

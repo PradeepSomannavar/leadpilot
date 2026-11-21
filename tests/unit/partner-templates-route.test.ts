@@ -3,13 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Canais from "@/lib/channels";
 
-/**
- * A rota de modelos do canal intermediado pedia só login: qualquer membro,
- * inclusive `viewer`, criava modelo na conta da empresa, e o gate de MFA (que
- * mora em `requireRole`) não era consultado. Mesmo endurecimento da rota do
- * Datafy (#1492): ler pede `agent`, sincronizar/criar pede `admin`, corpo
- * validado, organização da sessão e audit com o autor.
- */
 const h = vi.hoisted(() => ({
   role: vi.fn(),
   audit: vi.fn(),
@@ -156,12 +149,6 @@ describe("rota de modelos do canal intermediado", () => {
     expect(h.upserts[0]).toMatchObject({ organization_id: "org-da-sessao", channel_session_id: "sess-1" });
   });
 
-  /**
-   * SINCRONIZAR É ESPELHAR: a linha da conexão reapontada para outra conta
-   * seguia listando os modelos da conta anterior, porque o sincronizar só fazia
-   * `upsert`. O que não é desta conta sai; o que É desta conta e o provedor não
-   * devolveu FICA (lista curta por erro transitório não apaga dado bom).
-   */
   it("⭐ sincronizar apaga, antes do upsert, só os modelos de OUTRA conta desta conexão", async () => {
     expect((await post({ acao: "sincronizar" })).status).toBe(200);
 

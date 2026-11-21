@@ -9,17 +9,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { POST } from "./route";
 
-/**
- * POST /api/v1/conversations/[id]/claim — e o negócio ABERTO do contato?
- *
- * Desde o #4019 a régua mora na `fn_conversation_assign`, na mesma transação da
- * troca de dono (migration 9208): num `claim` ela só dá dono a negócio SEM
- * responsável e nunca tira o card de um colega nem de um agente de IA (decisão
- * B do #3216, reafirmada no doc 267). A rota não lê nem escreve o funil; quem
- * prova o efeito no card é Postgres de verdade:
- * `tests/invariants/negocio-aberto-acompanha-o-dono.test.ts`.
- */
-
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";
 const CONV_A = "aaaaaaaa-1111-4000-8000-000000000001";
@@ -32,11 +21,6 @@ const COLEGA = "aaaaaaaa-3333-4000-8000-000000000004";
 
 type Linha = Record<string, unknown>;
 
-/**
- * A linha do dublê por id — `linhas[0]` é opcional para o compilador
- * (`noUncheckedIndexedAccess`) e um `?.` transformaria linha ausente em asserção
- * fraca. Aqui, linha que falta estoura.
- */
 function linhaDe(linhas: Linha[], id: string): Linha {
   const achada = linhas.find((l) => l.id === id);
   if (!achada) throw new Error(`dublê sem a linha ${id}`);

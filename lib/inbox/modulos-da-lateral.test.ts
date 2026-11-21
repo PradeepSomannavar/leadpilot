@@ -1,19 +1,3 @@
-/**
- * A LATERAL DO INBOX DE CADA PESSOA (#3008) — a régua pura.
- *
- * Este arquivo mede o que a feature promete sem passar por tela nem por banco:
- *
- *   1. o PADRÃO é a lista e a ordem de hoje — quem nunca abriu o diálogo não
- *      pode ver a lateral mudar por causa desta issue (o controle que a issue
- *      chama de "organização original");
- *   2. a ordem gravada é respeitada, e reordenar NÃO perde módulo nem duplica;
- *   3. valor torto no metadata degrada para o padrão em vez de esconder seções
- *      em silêncio — o metadata é dado alheio, e é dele que sai o que a pessoa
- *      vê da conversa.
- *
- * O diálogo e a lateral são medidos em `CRMSidePanel.modulos.test.tsx`; a
- * gravação por pessoa, em `app/actions/inbox/modulosDaLateral.test.ts`.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -27,14 +11,6 @@ import {
   type ModuloDaLateral,
 } from "./modulos-da-lateral";
 
-/**
- * A LATERAL DE HOJE, escrita À MÃO de propósito.
- *
- * Se este array mudar, a tela de quem nunca configurou nada muda — e é
- * exatamente isso que o teste existe para impedir que aconteça por acidente.
- * Comparar com `MODULOS_DA_LATERAL` (a própria fonte) provaria só que a
- * constante é igual a si mesma.
- */
 const LATERAL_DE_HOJE = [
   "contato",
   "tags-do-contato",
@@ -81,9 +57,6 @@ describe("#3008 — o padrão é a lateral de hoje", () => {
   });
 
   it("cobre os módulos que a issue nomeia", () => {
-    // A lista da issue, traduzida para os ids do catálogo. Um bloco novo que
-    // não caiba aqui é escolha de produto; um bloco da issue que falte é
-    // entrega incompleta.
     const daIssue = [
       "contato",
       "tags-do-contato",

@@ -1,14 +1,3 @@
-/**
- * G6-06 (INB-14) — GET /api/v1/team volta a listar o roster COMPLETO pro manager.
- *
- * O bug era 100% RLS (user_orgs_select dava org-wide read só ao admin →
- * manager caía no self-read e a query user-scoped devolvia 1 linha). A rota
- * NUNCA filtrou por user_id — ela faz um SELECT org-scoped e depende só do que
- * o client RLS-scoped entrega. Migration 0044 corrige a RLS (provado no
- * invariante gov-1b-team-manager-read); este teste prova, contra o Route
- * Handler REAL (auth/Supabase mockados), que a rota lista TODOS os membros que
- * o client devolve pro manager — sem cap, sem self-filter.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

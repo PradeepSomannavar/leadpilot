@@ -1,18 +1,3 @@
-/**
- * A RÉGUA DA AVALIAÇÃO OFFLINE DO FECHAMENTO (Frente G, `scripts/avaliar-fechamento.ts`).
- *
- * O que decide trocar o modelo do checkpoint é a diferença sombra − controle, e
- * ela só vale se a régua não inflar o acerto. O que este arquivo prende:
- * - o pareamento é 1-para-1: uma promessa do braço nunca casa com duas do atual;
- * - o prazo só reforça: prazo sozinho nunca casa, nem null × null;
- * - "quer remarcar" × "quer cancelar" não é a mesma intenção;
- * - a retenção conta as entidades do resumo anterior que o novo resumo manteve;
- * - a avaliação de uma conversa chama atual, controle e sombra com o MESMO pedido,
- *   classifica o formato e devolve só números (nenhum texto da conversa);
- * - a não-inferioridade é o estimador de razão do desenho, com o limite inferior;
- * - o roteiro roda SEM as variáveis do Supabase: num processo filho com o ambiente
- *   limpo, ele carrega tudo e só para no corpus inválido, antes de qualquer chamada.
- */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

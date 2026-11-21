@@ -8,33 +8,6 @@ import { loadEligibleAttendants, loadSectorWindow } from "@/lib/routing/eligible
 import { routingPgSupabase } from "../support/routing-pg-supabase";
 import { seedGov, GOV_AGENT_A as ana, GOV_AGENT_B as bruno, GOV_CONV_UNASSIGNED as conv, GOV_ORG as org, GOV_SESSION as canal } from "./gov-helpers";
 
-/**
- * A FILA É DESTINO, NÃO ETIQUETA (migration 9062).
- *
- * ─── O que esta invariante protege ─────────────────────────────────────────
- *
- * Antes da 9062, "setor" agrupava e não distribuía: nenhuma coluna em
- * `conversations` apontava para um setor, e o roteamento só conhecia o número.
- * A partir dela, uma conversa pode ter FILA — e a partir daí três coisas
- * precisam ser verdade no BANCO, não só no código:
- *
- *   1. a fila é da MESMA organização da conversa (FK composta);
- *   2. apagar a fila SOLTA a conversa, sem apagar a conversa (o `on delete set
- *      null (sector_id)` com lista de colunas);
- *   3. a distribuição automática RECUSA quem não é da fila — o claim é o único
- *      ponto por onde passam o worker de rodízio e o handoff da IA.
- *
- * A quarta prova é o oposto das três: conversa SEM fila continua sendo
- * distribuída exatamente como antes. Se um dia alguém "endurecer" a guarda, é
- * esta linha que fica vermelha.
- *
- * ─── Por que no Postgres, e não num mock ───────────────────────────────────
- *
- * As três primeiras são propriedades do DDL e da função `security definer`.
- * Mock prova o que o mock quiser; aqui a régua é o banco que vai rodar na VPS
- * de quem instalar, montado a partir do `baseline.sql` — o mesmo arquivo que o
- * kit self-host aplica.
- */
 const pool = new Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT}/postgres`,
   max: 5,
@@ -178,9 +151,6 @@ describe("fila de atendimento: o destino e o horário (9062)", () => {
   });
 
   it("o UPGRADE de uma instalação existente troca a PK e preserva os vínculos", async () => {
-    // O caminho que roda em produção NÃO é o do baseline: é o de quem já tem a
-    // 0801 aplicada, com PK `(organization_id, user_id)` e uma linha por pessoa.
-    // O teste acima prova a idempotência; este prova a TROCA.
     const arquivo = readFileSync(
       join(process.cwd(), "supabase/migrations/20261031180000_9062_fila_de_atendimento_destino_e_horario.sql"),
       "utf8",
@@ -252,16 +222,6 @@ describe("fila de atendimento: o destino e o horário (9062)", () => {
   });
 });
 
-/**
- * O lado TYPESCRIPT da mesma regra: `loadEligibleAttendants` com escopo de fila.
- *
- * A ponte `routingPgSupabase` roda o código REAL contra o Postgres real — o
- * mesmo harness dos testes de roteamento. O que se prova aqui é o que o claim
- * não consegue provar sozinho: que a fila é INTERSEÇÃO com o número (não
- * substituição) e que fila fechada devolve ZERO candidato — o worker, ao ver
- * zero, reenfileira; a conversa espera a abertura em vez de ser entregue fora
- * do horário.
- */
 describe("fila de atendimento: quem é elegível agora", () => {
   const { client } = routingPgSupabase(pool);
 

@@ -1,13 +1,3 @@
-/**
- * `vinculoAtivo`: falha de leitura NÃO vira o mesmo `null` de "não pertence a
- * organização nenhuma".
- *
- * A volta da entrada com Google bifurca entrada × cadastro por este `null`. Se
- * um erro de leitura chegasse como `null`, o resto da rota trataria quem já é de
- * casa como primeiro acesso — e numa instalação aberta entregaria organização
- * nova (com `role: "admin"`) a quem já tinha uma. O contraste está no próprio
- * módulo: `vinculoVivo` faz `if (error) throw` pela mesma razão.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({

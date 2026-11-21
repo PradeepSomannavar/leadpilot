@@ -1,27 +1,3 @@
-/**
- * A CONSULTA DE MEMBRO QUE FALHA NÃO É "O USUÁRIO NÃO É DA ORGANIZAÇÃO".
- *
- * `assign_owner` pergunta a `user_organizations` se o usuário escolhido é membro
- * ativo da organização. Essa pergunta tem TRÊS respostas possíveis, não duas:
- *
- *   "é membro"      → escreve o responsável no lead;
- *   "não é membro"  → `user_not_in_org` (o operador vai mexer no que está certo);
- *   "não deu para   → a consulta falhou (rede, banco fora). Culpar a
- *    saber"             configuração do operador por uma queda de infraestrutura
- *                       manda ele mexer no que está certo (classe: falhar
- *                       fechado na ação, aberto na informação).
- *
- * O `maybeSingle` do supabase-js devolve `data: null` com o `error` preenchido
- * quando a conexão cai — medido no lote 9 de triagem com o cliente apontado para
- * `127.0.0.1:1`: a ação lia só o `data`, e o histórico da regra gravava
- * `user_not_in_org`. Os dois últimos casos abaixo ficam idênticos sem o
- * conserto; é o primeiro deles que fica vermelho se o `error` voltar a ser
- * ignorado.
- *
- * Só o banco é dublê (mesma forma dos vizinhos `send-ai-message.test.ts` e
- * `tests/unit/automacoes-de-demonstracao-sao-coerentes.test.ts`): o executor é o
- * de verdade, pego do registro por `getAction("assign_owner")`.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
@@ -40,13 +16,6 @@ type RespostaDaConsulta = { data: unknown; error: { message: string } | null };
 /** O que a ação tentou gravar — a escrita observada é o outro lado da promessa. */
 type Escrita = { tabela: string; valores: Record<string, unknown> };
 
-/**
- * Dublê do admin client: `maybeSingle` responde o que o teste mandou (inclusive
- * o erro de infraestrutura), e `update … eq … eq` registra a escrita e é
- * aguardável. As duas partes importam: sem o erro de verdade o teste do caso de
- * infraestrutura seria vazio, e sem a escrita registrada uma ação que nunca
- * atribuísse ninguém passaria no caso do membro de verdade.
- */
 function banco(resposta: RespostaDaConsulta, escritas: Escrita[]): SupabaseClient {
   const tabela = (nome: string) => {
     const cadeia: Record<string, unknown> = {};

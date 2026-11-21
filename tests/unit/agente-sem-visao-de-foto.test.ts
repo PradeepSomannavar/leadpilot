@@ -12,16 +12,6 @@ import {
   textoDoClienteNaUltimaMensagem,
 } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-/**
- * O AGENTE QUE DESLIGOU "VER AS FOTOS QUE O CLIENTE ENVIA" (migration 9108).
- *
- * A descrição de uma foto pode existir porque OUTRO agente da empresa a pediu.
- * Quem desligou a opção não a recebe: recebe um aviso de que chegou uma imagem
- * e de que ele não sabe o que ela mostra — nunca o `[image]` cru, que é o que
- * leva o modelo a inventar (17/09: com `[documento]`, o agente descreveu um PDF
- * que nunca leu). Nem a imagem nativa vai ao modelo. Áudio e PDF não mudam.
- */
-
 const DESCRICAO = "tênis vermelho tamanho 42";
 const foto = (body: string | null, derivado: string | null = DESCRICAO) => ({
   type: "image",

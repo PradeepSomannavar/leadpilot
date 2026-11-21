@@ -1,8 +1,3 @@
-/**
- * Plano e cobrança com o provedor (spec da cobrança §7b–§7f, §9): cada botão é
- * uma rota da empresa, e cada situação é uma frase que um leigo entende.
- * Pagar em um clique é o que recupera a receita do revendedor.
- */
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

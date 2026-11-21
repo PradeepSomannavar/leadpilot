@@ -1,19 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * Fase 4B (robustez BYOK) — turno SEM credencial nenhuma (nem env, nem BYOK).
- *
- * Roda o HANDLER REAL do turno (createInboundTurnHandler) contra o PG efêmero,
- * pelo MESMO contrato de execução do worker (runJob de main.ts: handler → catch
- * → failJob). Congela:
- *   1. o turno falha com erro CLARO e instrutivo (LlmNotConfiguredError);
- *   2. a falha é ISOLADA: job → dead (max_attempts=1) SEM propagar — o loop
- *      sobrevive e a fila segue operável;
- *   3. trilha humana: agent_inbox_items kind='job_dead' severity='critical';
- *   4. NENHUMA mensagem é enviada (nem vazia) — zero linhas outbound.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -122,15 +109,6 @@ describe("4B — turno sem credencial NENHUMA (nem env, nem BYOK)", () => {
           noProgressBlock: 5,
         },
       },
-      // Terça, 15h BRT: dentro da janela anti-ban (7h-22h). Sem fixar o
-      // relógio, este teste mede o motivo ERRADO quando a suíte roda fora da
-      // janela — a guarda de horário vem ANTES da checagem de credencial no
-      // fluxo, então o turno é adiado e nunca chega ao `credencial LLM` que a
-      // asserção procura. Medido: rodando às 22:20 BRT, a mensagem vinha
-      // `fora da janela anti-ban — job reagendado`. Os arquivos irmãos
-      // (`limite-de-envios-por-turno`, `agent-send-template-turn`) já faziam
-      // isso; este ficou de fora, e a suíte de invariantes reprovava das 22h
-      // às 7h por causa do relógio de parede.
       clock: () => new Date("2026-07-28T18:00:00Z"),
       log,
     });

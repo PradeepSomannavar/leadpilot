@@ -1,37 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O CRON QUE DEVOLVE AO RODÍZIO A CONVERSA ENTREGUE E NÃO RESPONDIDA — a rota,
- * com dublê, no molde de `cron-handoff-devolucao.test.ts`.
- *
- * Nasceu da revisão do #2988: o mantenedor mediu duas sabotagens VERDES neste
- * cron — tirar o corte `houveRespostaHumanaDepoisDaEntrega(...)` e o worker
- * passar `eligibles` no lugar de `elegiveis` ao `decideRouting`. Nenhum teste
- * olhava para a rota; a regra pura estava provada e o I/O, não.
- *
- * O que este arquivo prende, na ordem em que custou:
- *
- *   1. A ORDEM das escritas: a marca de exclusão vai ANTES do release. O pedido
- *      de rodízio nasce DENTRO da transação do release
- *      (`trg_routing_assignment_changed` → `fn_request_channel_routing`), então
- *      marcar depois deixava o `routing-worker` reentregar a conversa à MESMA
- *      pessoa. A trilha das chamadas é asserção literal — inverter a ordem fica
- *      vermelho, que é o defeito que o cabeçalho da rota afirmava ao contrário.
- *   2. Resposta humana DEPOIS da entrega cancela a devolução. Com o controle
- *      positivo da mensagem ANTERIOR à entrega, para o caso não passar por
- *      "nunca devolve nada".
- *   3. Release em corrida (0 linhas) não deixa marca nem pede rodízio: a marca
- *      escrita no passo 1 é DESFEITA, e o metadata volta a ser o lido. A trilha
- *      mostra as duas escritas — o teste diz o que a rota faz, não o que
- *      gostaríamos que fizesse.
- *   4. Varredura vazia não audita (a doutrina do `cron-audita-so-quando-ha-efeito`).
- *   5. A trava das 3 horas (promessa da #2985): entrega velha nem consulta
- *      mensagens.
- *   6. A cerca do WORKER: `decideRouting` recebe os elegíveis JÁ filtrados pela
- *      marca de 24 h. Passar a lista crua deixa vermelho.
- */
-
 const SEGREDO = "segredo-do-cron";
 const ORG = "22222222-2222-4222-8222-222222222222";
 const PESSOA_A = "11111111-1111-4111-8111-111111111111";
@@ -56,11 +25,6 @@ interface Filtro {
   args: unknown[];
 }
 
-/**
- * A TRILHA: toda escrita e toda RPC, na ordem em que a rota as fez. É o que
- * prova a decisão de ORDEM do item 3 da revisão — `toHaveBeenCalledTimes` no
- * fim não distingue "marcou antes" de "marcou depois".
- */
 let trilha: Array<{ tipo: "update" | "rpc"; nome: string; valores?: Linha }>;
 let banco: Record<string, Linha[]>;
 /** Quantas consultas cada tabela recebeu (a trava das 3 h economiza a de mensagens). */
@@ -72,22 +36,9 @@ let respostas: Record<string, () => { data: unknown; error: { message: string } 
 let erroDeUpdate: Record<string, string>;
 
 const SQL_NULL = Symbol("SQL NULL");
-/**
- * Nulo para efeito de `is.null`/`not.is.null`.
- *
- * Numa COLUNA comum (`next_attempt_at`), o `null` do JS É o NULL do SQL. Num
- * CAMINHO jsonb (`a->b`), não: `->` preserva o `null` do JSON (que não é SQL
- * NULL) e é justamente por isso que `->` e `->>` divergem. A distinção é por
- * coluna, como no molde.
- */
 const ehNulo = (coluna: string, v: unknown): boolean =>
   v === SQL_NULL || (!coluna.includes("->") && v === null);
 
-/**
- * As semânticas do PostgREST para `coluna->a->b` e `coluna->a->>b`, como no
- * molde: `->` preserva o `null` do JSON (que não é SQL NULL), `->>` extrai texto
- * e o converte.
- */
 function navegarJsonb(coluna: string, linha: Linha): unknown {
   const partes = coluna.split(/(->>|->)/);
   let atual: unknown = linha[partes[0] ?? ""];
@@ -125,9 +76,6 @@ function passa(f: Filtro, linha: Linha): boolean {
     case "lte":
       return String(navegarJsonb(coluna, linha)) <= String(b);
     case "or": {
-      // O `or` do worker (`next_attempt_at.is.null,...lte.<iso>`): aqui o único
-      // argumento é a EXPRESSÃO, não uma coluna. Modelado no mínimo, e o que não
-      // casar o padrão estoura em vez de passar.
       const [expressao] = f.args as [string];
       return expressao.split(",").some((clausula) => {
         const m = /^([a-z_]+)\.(is\.null|lte\.(.+)|eq\.(.+))$/.exec(clausula);
@@ -223,9 +171,6 @@ vi.mock("@/lib/logger", () => ({
 }));
 vi.mock("@/lib/routing/decide", () => ({
   decideRouting: (...a: unknown[]) => decidir(...a),
-  // O worker resolve o roteamento POR NÚMERO antes de decidir (#2331). Aqui a
-  // regra do número é ausente, então o efetivo é o da organização — o mesmo
-  // desfecho do `resolverRoteamentoPorNumero` real, sem arrastar o módulo.
   resolverRoteamentoPorNumero: (config: { mode: string }, regra?: { distribution_mode?: string; default_assignee_user_id?: string | null } | null) => ({
     mode: regra?.distribution_mode ?? config.mode,
     defaultAssigneeUserId: regra?.default_assignee_user_id ?? null,
@@ -323,11 +268,6 @@ describe("GET /api/v1/cron/rodizio-devolucao", () => {
     expect(trilha).toEqual([]);
   });
 
-  /**
-   * O CASO FELIZ E A ORDEM, juntos: é a trilha que prende o item 3 da revisão.
-   * Marcar depois do release deixa esta lista na ordem errada — e é exatamente a
-   * janela em que o `routing-worker` reentrega a conversa à mesma pessoa.
-   */
   it("devolve sem resposta humana: marca, solta o dono e pede o rodízio — NESTA ordem —, e audita", async () => {
     const res = await chamar();
     expect(res.status).toBe(200);
@@ -374,14 +314,6 @@ describe("GET /api/v1/cron/rodizio-devolucao", () => {
     expect(rodada?.[0]).toMatchObject({ metadata: { devolvidas: 1, falhas: 0 } });
   });
 
-  /**
-   * A SABOTAGEM Nº 2 DO MANTENEDOR, virada cerca: tirar o corte
-   * `houveRespostaHumanaDepoisDaEntrega(...)` e este caso fica vermelho — o cron
-   * tira a conversa de quem está atendendo.
-   *
-   * O controle positivo vem junto de propósito: sem ele, um cron que nunca
-   * devolvesse nada passaria nos dois casos.
-   */
   it("resposta humana DEPOIS da entrega cancela a devolução (e a de ANTES não)", async () => {
     banco.messages = [mensagem(30)]; // 90 min de entrega, resposta 30 min atrás
     const res = await chamar();
@@ -401,11 +333,6 @@ describe("GET /api/v1/cron/rodizio-devolucao", () => {
     ]);
   });
 
-  /**
-   * A CORRIDA, com o que ela custa: a marca já foi escrita quando o release
-   * volta 0 linhas, e é DESFEITA. O estado final tem de ser o de antes — nada de
-   * exclusão para uma devolução que não aconteceu, nada de pedido de rodízio.
-   */
   it("release em corrida (0 linhas) não deixa marca nem pede rodízio", async () => {
     respostas.fn_conversation_assign = () => ({ data: [], error: null });
     const res = await chamar();
@@ -459,11 +386,6 @@ describe("GET /api/v1/cron/rodizio-devolucao", () => {
     expect(trilha).toEqual([]);
   });
 
-  /**
-   * A TRAVA DAS 3 HORAS, no nível da rota: a entrega velha nem chega a custar a
-   * consulta de mensagens. É a promessa da #2985 — ligar o prazo não devolve o
-   * estoque antigo de uma vez.
-   */
   it("entrega mais velha que 3 h não é devolvida — e nem consulta mensagens", async () => {
     banco.conversation_assignment_events = [eventoDaEntrega(200)];
     banco.messages = []; // sem resposta humana: seria devolvida se não fosse a trava
@@ -483,11 +405,6 @@ describe("GET /api/v1/cron/rodizio-devolucao", () => {
   });
 });
 
-/**
- * A SABOTAGEM Nº 1 DO MANTENEDOR, virada cerca: o worker tem de passar ao
- * `decideRouting` os elegíveis JÁ filtrados pela marca de 24 h. Trocando
- * `elegiveis` por `eligibles` na chamada, este caso fica vermelho.
- */
 describe("o worker respeita a exclusão de 24 h ao decidir o rodízio", () => {
   const AGORA = Date.now();
   const candidato = (userId: string) => ({ userId, currentLoad: 0, lastAssignedAt: null, scheduleSnapshot: {} });

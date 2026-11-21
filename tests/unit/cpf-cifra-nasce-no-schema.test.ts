@@ -1,35 +1,3 @@
-/**
- * #2522 — O CPF NASCE CIFRADO OU NASCE AUSENTE: a RPC existe no schema e os DOIS
- * campos ou NENHUM entram na linha.
- *
- * ─── O defeito ───────────────────────────────────────────────────────────────
- * Toda gravação de contato COM CPF falhava em produção — importação CSV,
- * `POST /api/v1/contacts` e edição — com `violates check constraint
- * "contacts_cpf_consistency"`. Duas causas encadeadas, medidas no código:
- *
- *  1. `encryptCpfSql()` chamava a RPC `encrypt_cpf`, que NÃO existia em
- *     `supabase/` (o próprio comentário dizia "not yet provisioned");
- *  2. na falha o código gravava SÓ `cpf_hash`, deixando `cpf_encrypted` nulo —
- *     e o CHECK do baseline exige `(cpf_encrypted IS NULL) = (cpf_hash IS NULL)`.
- *
- * O reportante perdeu 496 de 500 linhas na importação e teve de guardar o CPF
- * em texto plano num campo personalizado, sem busca.
- *
- * ─── O que este arquivo cobre ────────────────────────────────────────────────
- * A issue fixa o caminho: "uma migration criando `encrypt_cpf(p_plaintext)` /
- * `decrypt_cpf(...)` com pgcrypto e a chave do ambiente", com a degradação
- * mínima (não preencher `cpf_hash`) como alternativa. Este gate cobra os DOIS
- * lados, porque só um deles reproduz o defeito:
- *
- *  - o SCHEMA: a tripla (migration 0597 + apêndice do baseline + `-- manifest:`),
- *    as assinaturas que o código chama, os grants da sessão e a chave vinda de
- *    `private.app_secrets`/GUC — nunca de literal versionado;
- *  - o CÓDIGO: `camposCpfParaGravar` devolve os dois campos ou `{}`, e nenhum
- *    dos três call sites grava `cpf_hash` sozinho.
- *
- * Estrutural (lê arquivo) + comportamental (módulo puro), sem banco: o CI roda
- * `pnpm test:unit` sem Postgres nenhum — é aqui que o PR é pego.
- */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -44,9 +12,6 @@ const BASELINE = readFileSync(join(SUPABASE, "baseline.sql"), "utf8");
 const ARQUIVO = readdirSync(MIGRACOES).find((f) => /_\d{4}_cpf_.*\.sql$/.test(f)) ?? "";
 const MIGRACAO = ARQUIVO ? readFileSync(join(MIGRACOES, ARQUIVO), "utf8") : "";
 
-/** Só o apêndice da 0597 no baseline: afirmar sobre o arquivo INTEIRO (48 mil
- *  linhas, 2,5 MB) mediria o resto do repo — `insert into public.api_audit_log`
- *  e `pgp_sym_decrypt` já existem bem antes dele. */
 const INICIO_APENDICE = BASELINE.indexOf(
   "-- ---- cifragem at-rest do CPF: encrypt_cpf / decrypt_cpf (migration 0597",
 );

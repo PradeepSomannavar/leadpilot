@@ -1,15 +1,3 @@
-/**
- * Central de Conexões — o que a tela PROMETE antes de uma ação irreversível.
- *
- * Três enganos moravam aqui, todos do tipo que só aparece operando de verdade:
- *  1. listagem que falha renderizava a tela de primeira instalação ("conecte seu
- *     primeiro número") para quem já tem número no ar — convite a parear de novo
- *     um aparelho já conectado;
- *  2. o botão Excluir era clicável sem o serviço de WhatsApp ativo, e a rota
- *     falha fechado (503): o clique prometia uma desconexão que não acontecia;
- *  3. o diálogo jurava "só o canal é removido" e "escaneie o QR de novo" — texto
- *     fixo, escrito antes de o servidor saber decidir entre apagar e arquivar.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -156,12 +144,6 @@ describe("Excluir sem o serviço de WhatsApp ativo", () => {
   });
 });
 
-/**
- * Mesma classe do Excluir, três linhas acima na mesma tela: o botão prometia uma
- * ação que a API recusa (422 `channel_without_session`). O canal oficial não tem
- * sessão no transporte para reiniciar — e o clique ainda abria o diálogo de QR,
- * que ele nunca vai ter, deixando o operador esperando um código que não vem.
- */
 describe("Reconectar não é oferecido a quem não vive no transporte", () => {
   it("canal oficial não recebe o botão", () => {
     listagem.data = [canal({ waha_session_name: null, display_name: "Oficial" })];
@@ -263,14 +245,6 @@ describe("frasesDoImpacto", () => {
   });
 
   it("chamada de voz pendurada: a frase aparece, e o número dela é o que o painel mostra", () => {
-    // Sem este caso, `voice_calls` seria campo decorativo: o tipo o exige, a rota
-    // o conta, a tela monta a frase — e nenhuma asserção veria se ele some. Foi
-    // exatamente o que quase aconteceu, porque as quatro fixtures deste arquivo
-    // nasceram com 0 só para o typecheck parar de reclamar.
-    //
-    // A frase é "Continua no inbox", e não "para de atender", de propósito: o
-    // registro da ligação é histórico COM O CLIENTE, do mesmo tipo da conversa,
-    // e sobrevive ao arquivamento do número. Era isso que sumia por cascade.
     const frases = frasesDoImpacto({
       outcome: "archive",
       history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 3 },

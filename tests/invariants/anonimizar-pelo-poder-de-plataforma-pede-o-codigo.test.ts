@@ -2,16 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * Migration 0747 — anonimizar um contato pelo PODER DE PLATAFORMA (quem não é
- * admin da organização do contato) pede o código provado NESTA sessão, a mesma
- * régua de `mfaEmDividaEstrita` no app.
- *
- * A 0747 faz `fn_session_mfa_proven` aceitar a sessão `aal1` reconhecida por um
- * dispositivo confiável. Isso vale na organização onde a pessoa é admin — o
- * dono da instalação segue usando a confiança na própria empresa —, e não nas
- * outras. Sem fator cadastrado, nada muda: a verificação é opcional.
- */
 const PLAT = "dddddddd-0747-4000-8000-000000000001";
 const SEM_FATOR = "dddddddd-0747-4000-8000-000000000002";
 const FATOR = "dddddddd-0747-4000-8000-0000000000f1";
@@ -21,10 +11,6 @@ const OUTRA = "dddddddd-0747-4000-8000-0000000000b2";
 const CONTATO_PROPRIO = "dddddddd-0747-4000-8000-0000000000c1";
 const CONTATO_DE_FORA = "dddddddd-0747-4000-8000-0000000000c2";
 
-/**
- * Anonimiza como `usuario`, numa transação desfeita no fim: cada caso parte do
- * contato intacto. Devolve `already_anonymized` (`false` = anonimizou agora).
- */
 function anonimizar(usuario: string, contato: string, org: string, aal: "aal1" | "aal2"): string | undefined {
   const claims = JSON.stringify({ sub: usuario, session_id: SESSAO, aal, role: "authenticated" });
   return sql(`

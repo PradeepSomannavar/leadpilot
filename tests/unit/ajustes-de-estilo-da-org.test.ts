@@ -82,12 +82,6 @@ describe("ajustes de estilo da organização", () => {
   });
 
   it("bordas de pontuação: o travessão não vira pontuação dupla nem vírgula órfã", () => {
-    // As quatro medidas na versão anterior da função, que trocava o travessão
-    // por vírgula em qualquer posição:
-    //   "Olá: — tudo bem?"   → "Olá:, tudo bem?"
-    //   "Oi, — tudo bem?"    → "Oi,, tudo bem?"
-    //   "Isso — — aquilo"    → "Isso, , aquilo"
-    //   "Fim da linha —\r\n"  → "Fim da linha, \r\n"
     expect(removerTravessaoLongo("Olá: — tudo bem?")).toBe("Olá: tudo bem?");
     expect(removerTravessaoLongo("Oi, — tudo bem?")).toBe("Oi, tudo bem?");
     expect(removerTravessaoLongo("Isso — — aquilo")).toBe("Isso, aquilo");

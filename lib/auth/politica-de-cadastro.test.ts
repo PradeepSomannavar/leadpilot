@@ -9,14 +9,6 @@ import {
   modoDeCadastro,
 } from "@/lib/auth/politica-de-cadastro";
 
-/**
- * A política de cadastro da INSTALAÇÃO.
- *
- * O caso que este arquivo existe para vigiar é o 4: uma instalação FECHADA não
- * pode reabrir sozinha porque o banco soluçou. É a única propriedade aqui que
- * é de segurança — as outras são conforto.
- */
-
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 // `env` é objeto congelado no módulo real; aqui ele é mutável para os casos do
 // piso declarado no `.env`.
@@ -89,9 +81,6 @@ describe("modoDeCadastro", () => {
   });
 
   it("uma instalação FECHADA continua fechada quando o banco para de responder", async () => {
-    // Este é o caso de segurança. Se a leitura caísse no default a cada falha,
-    // um soluço do banco reabriria o cadastro de uma instalação que foi
-    // deliberadamente fechada — e ninguém veria acontecer.
     bancoQue(ok("so_convite"), falha("57P01"));
     await expect(modoDeCadastro()).resolves.toBe("so_convite");
 
@@ -140,9 +129,6 @@ describe("SIGNUP_MODE — o piso declarado no .env", () => {
   });
 
   it("banco mudo e sem memória (app recém-subido) continua fechado", async () => {
-    // Esta é a razão de a variável existir. A memória do último valor lido morre
-    // com o processo; um reinício com o banco fora do ar não tem o que lembrar,
-    // e sem o piso a instalação abriria justamente na janela cega.
     declararNoEnv("so_convite");
     bancoQue(falha("57P01"));
     await expect(modoDeCadastro()).resolves.toBe("so_convite");
@@ -155,9 +141,6 @@ describe("SIGNUP_MODE — o piso declarado no .env", () => {
   });
 
   it("valor irreconhecível NÃO fecha a instalação por engano", async () => {
-    // Um `SIGNUP_MODE=aberot` digitado errado não pode trancar a porta de quem
-    // nunca pediu para trancar. Quem exige o fechamento tem o mecanismo
-    // primário, que é a linha no banco.
     declararNoEnv("aberot");
     bancoQue(ok(null));
     await expect(modoDeCadastro()).resolves.toBe("aberto");

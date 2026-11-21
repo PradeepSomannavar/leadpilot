@@ -1,38 +1,4 @@
 // @vitest-environment jsdom
-/**
- * CAMPO PERSONALIZADO DO TIPO ARQUIVO NO CARD DO NEGÓCIO (#2829, fatia 1).
- *
- * ─── O defeito, medido na `main` antes do conserto ──────────────────────────
- *
- * O tipo `file` já é ACEITO e SALVO (`lib/schemas/settings.ts`), o uploader já
- * existe (`components/kanban/FileUploadCustomField.tsx`) e o dossiê já o
- * desenha (`CustomFieldsEditor`, caso `file`). O que faltava era o CARD: o
- * `KanbanCard` desenha título, valor, a faixa do agente, conversa, contato,
- * dono e tempo — nenhum campo do funil, e portanto nenhum `file`. O operador
- * criava o campo, subia o documento no dossiê e o quadro continuava sem dizer
- * que aquele negócio tem documento — a única tela onde ele olha o funil
- * inteiro.
- *
- * ─── O que estes casos provam ──────────────────────────────────────────────
- *
- * 1. dois PDFs sobem e o card mostra os DOIS, com a contagem, cada um clicável
- *    pelo MESMO caminho de mídia que a listagem serve hoje;
- * 2. campo declarado e VAZIO aparece como tal (não some, não quebra o card);
- * 3. CONTROLE — funil sem campo `file`: o negócio passa intacto, sem bloco e
- *    sem consulta extra;
- * 4. removido um dos dois, o outro continua lá (é o estado que o DELETE deixa);
- * 5. CONTROLE — a rota de listagem continua respondendo pela mesma porta de
- *    mídia (`/attachments/{id}/media`).
- *
- * A leitura do anexo é feita UMA vez por quadro (rota do board), como os
- * marcadores, as tarefas e a conversa — o card não pode custar uma consulta
- * por negócio.
- *
- * Sabotagem prevista ANTES de reverter (ver `previsao-sabotagem-2829.md`):
- * removida a linha `<ArquivosNoCard lead={lead} />` do `KanbanCard`, caem
- * exatamente 2 dos 17 casos — o que monta o card de verdade e a cerca da
- * fiação —, e os outros 15 seguem verdes.
- */
 import { createElement as h } from "react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,9 +6,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
-// O card é um `Draggable`: o dnd entra como casca oca (mesma técnica de
-// `funil-deep-link-abre-o-negocio`), e o menu de ações — que abre diálogos e lê
-// permissões — sai de cena: o que este arquivo mede é o CONTEÚDO do card.
 vi.mock("@hello-pangea/dnd", () => ({
   DragDropContext: ({ children }: { children: unknown }) => h("div", null, children as never),
   Droppable: ({ children }: { children: (p: unknown, s: unknown) => unknown }) =>

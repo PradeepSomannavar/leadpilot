@@ -1,18 +1,3 @@
-/**
- * TESTE DO FIO DE PESSOAL (spec 21, etapa 14 — critério 11).
- *
- * Prova que `handleStasisStart` (workers/voice-agent/index.ts) USA
- * `deveRecusarChamadaPessoal` — mesmo desenho do fio de bloqueado:
- * - pessoal → `hangupChannel` UMA vez, `continueDialplan` e
- *   `garantirLeadDaConversa` NUNCA, linha gravada com `contato_pessoal`;
- * - pessoal E bloqueado → vale o bloqueio (checado primeiro);
- * - não pessoal segue exatamente igual a hoje.
- *
- * SABOTAGEM DO FIO (prova no CI, sem rodar nada local): remover a chamada a
- * `deveRecusarChamadaPessoal` dentro do worker (manter a função pura existindo
- * mas sem uso) = caso "pessoal" vermelho (`hangupChannel` nunca chamado,
- * `continueDialplan` chamado — a IA atende).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const fakes = vi.hoisted(() => ({

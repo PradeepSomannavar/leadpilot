@@ -6,63 +6,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * O PROMPT DO TURNO CARREGA A DATA DE HOJE, NO FUSO DA ORGANIZAÇÃO.
- *
- * ─── O defeito que este arquivo existe para impedir ─────────────────────────
- *
- * O ritual de abertura entregava checkpoint, funil, notas e histórico — e
- * nenhum relógio. `crm_book_appointment` exige `starts_at` como instante
- * absoluto; sem saber que dia é hoje, o modelo não tem de onde tirá-lo, e
- * "quinta às 14h" não vira agendamento nenhum. O sintoma no cliente não é erro:
- * é o agente respondendo "vou confirmar com a equipe" para sempre.
- *
- * O teste unitário irmão (`tests/unit/o-turno-sabe-que-horas-sao.test.ts`)
- * prova que `renderAgora` formata certo. Ele NÃO prova que o bloco chega ao
- * modelo: apagar a linha que o põe em `openingSuffixes` o deixa inteiramente
- * verde. Quem guarda o call site é este arquivo — ele roda o handler REAL e lê
- * o prompt que de fato saiu.
- *
- * ─── Por que Manaus, e não São Paulo ────────────────────────────────────────
- *
- * Este é o caso de controle, e ele separa duas colunas que guardam a MESMA
- * string em toda instalação brasileira:
- *
- *   organizations.timezone   → o fuso que a PESSOA escolheu no onboarding.
- *   channel_knobs.timezone   → knob ANTI-BAN por canal. Nada no repo o semeia
- *                              a partir da org: linha ausente cai em
- *                              `PACING_DEFAULTS.timezone`, o literal de
- *                              São Paulo.
- *
- * A segunda estava à mão dentro do turno, o que faz dela a escolha tentadora —
- * e errada por uma hora inteira em Manaus, calada, porque numa org paulista as
- * duas coincidem e nenhum teste vê diferença. Aqui a org é de Manaus e o canal
- * não tem knob: se alguém trocar a fonte pelo fuso do pacing, o bloco dirá
- * 14:30 e este arquivo reprova.
- *
- * ─── O vermelho que não era defeito (#506) ──────────────────────────────────
- *
- * A asserção procurava a hora SOLTA (`"14:30"`) no prompt inteiro — e o prompt
- * carrega carimbos de tempo cunhados durante a execução, como o `sent_at` do
- * histórico que esta fixture semeia com `now()`. Qualquer um deles contém
- * `14:30` quando o relógio do runner está nesse minuto, e o gate reprovava sem
- * defeito nenhum de produção: um vermelho que depende da hora de parede treina
- * quem observa a ignorar o gate. Agora a asserção mira a LINHA INTEIRA que o
- * defeito produziria — e nenhum carimbo de tempo reproduz uma linha inteira.
- *
- * ─── O instante ─────────────────────────────────────────────────────────────
- *
- * `2026-09-04T17:30:00Z` = sexta, 14:30 em São Paulo e 13:30 em Manaus. Escolhi
- * o meio da tarde de propósito: precisa estar DENTRO da janela anti-ban (7h-22h,
- * avaliada no fuso do pacing) nos dois fusos, senão o turno é adiado antes de
- * montar prompt nenhum e o arquivo mediria outra coisa.
- *
- * Harness copiado de `janela-usa-o-relogio-injetado.test.ts` (handler real,
- * modelo fake, canal que captura, `sleep` no-op), com ids próprios: o banco é
- * recriado por arquivo, mas ids distintos mantêm o log legível quando os dois
- * rodam na mesma corrida.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -90,12 +33,6 @@ const INSTANTE = new Date("2026-09-04T17:30:00Z");
 
 /** O que o bloco tem de dizer. Se sair a hora de São Paulo, a fonte está errada. */
 const ESPERADO_MANAUS = "sexta-feira, 04/09/2026, 13:30 (America/Manaus)";
-/**
- * O que ele NÃO pode dizer — a linha INTEIRA que sairia com o fuso do pacing.
- * Não é hora solta de propósito: `"14:30"` cru colide com os carimbos de tempo
- * que o prompt carrega (o `sent_at` do histórico é cunhado durante a execução),
- * e aí o arquivo reprova por hora de parede do runner — ver o cabeçalho (#506).
- */
 const BLOCO_DO_PACING = "sexta-feira, 04/09/2026, 14:30 (America/Sao_Paulo)";
 
 interface EnvioCapturado {

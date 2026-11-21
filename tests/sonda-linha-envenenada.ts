@@ -1,14 +1,3 @@
-/**
- * QUAL LINHA envenena o lote? — uma atividade por lead, afastadas no tempo.
- *
- * O defeito é POR LINHA (medido pelo QAVivo: escritas afastadas mostram que a
- * assinatura sobrevive e o que se perde são as linhas que viajam JUNTO com a
- * envenenada). Meus testes anteriores davam 2/2 porque eu pegava o lead com
- * `limit 1` SEM ORDEM — alvo sorteado, e por sorte um lead saudável.
- *
- * Aqui cada lead recebe a SUA atividade, com folga entre elas para caírem em
- * lotes diferentes. O que não chegar aponta a linha.
- */
 import * as fs from "node:fs";
 
 import { createClient } from "@supabase/supabase-js";

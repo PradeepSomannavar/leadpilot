@@ -8,13 +8,6 @@ import {
   montarTemplateDeAcesso,
 } from "@/lib/email/templates/acesso-gotrue";
 
-/**
- * O CONTRATO DOS MOLDES DE E-MAIL DO GoTrue.
- *
- * Cada caso aqui prende um modo de falha que já aconteceu numa instalação real
- * — nenhum é zelo preventivo.
- */
-
 const MARCA: MarcaDeSaida = {
   nome: 'Acme "Test" & Cia',
   logoUrl: "https://exemplo.test/logo.png",
@@ -29,10 +22,6 @@ describe("moldes de acesso do GoTrue", () => {
       const html = montarTemplateDeAcesso(modelo, MARCA);
 
       it("linka com token_hash — o formato que NÃO depende de cookie", () => {
-        // O modelo padrão do GoTrue usa `{{ .ConfirmationURL }}`, que leva ao
-        // `/auth/v1/verify` e devolve um `code` PKCE. O verificador vive num
-        // cookie SameSite=Strict, que não viaja num clique vindo de webmail —
-        // a conta confirma e a sessão nunca fecha.
         expect(html).toContain("{{ .TokenHash }}");
         expect(html).not.toContain("{{ .ConfirmationURL }}");
       });
@@ -45,9 +34,6 @@ describe("moldes de acesso do GoTrue", () => {
       });
 
       it("não sobrou placeholder de renderização por script", () => {
-        // `__APP_NAME__` e `__ACCENT__` são do caminho do `marca-emails.sh`.
-        // Aqui a marca já vem resolvida; um `__` sobrando iria literal para a
-        // caixa de entrada do cliente.
         expect(html).not.toMatch(/__[A-Z_]+__/);
       });
 
@@ -68,11 +54,6 @@ describe("moldes de acesso do GoTrue", () => {
   });
 
   it("a rota dos moldes é PÚBLICA — senão o GoTrue recebe a tela de login", () => {
-    // Este é o caso mais caro do arquivo. Quem busca é o GoTrue, que não tem
-    // sessão nossa: sem entrada em PUBLIC_PATHS o proxy responde 307 para
-    // `/login`, o GoTrue segue o redirect, recebe o HTML da tela de login e
-    // manda ISSO para a caixa de entrada. Medido em 2026-09-09 com um caminho
-    // de arquivo; o Gmail marcou como phishing.
     const publico = (p: string) => PUBLIC_PATHS.some((re) => re.test(p));
     for (const modelo of MODELOS_DE_ACESSO) {
       expect(publico(`/email-templates/${modelo}`)).toBe(true);

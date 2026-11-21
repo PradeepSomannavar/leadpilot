@@ -1,27 +1,3 @@
-/**
- * A LATERAL DO INBOX, DO CLIQUE AO PRIMEIRO PAINT (#3008).
- *
- * ─── O que a issue pede, medido na TELA ─────────────────────────────────────
- *
- *   1. **CONTROLE — quem nunca configurou vê a lateral de hoje.** O painel é
- *      montado sem preferência (o caso do usuário novo) e a lista de módulos no
- *      DOM tem de ser, na ordem, a de `MODULOS_DA_LATERAL`. É o controle do
- *      "nada muda para quem não pediu".
- *   2. **Desligar um módulo o remove da lateral**, os outros continuam, e a
- *      escolha sobrevive a RECARREGAR — aqui, desmontar e montar de novo com o
- *      que o servidor passou a devolver (é o caminho de
- *      `app/app/inbox/page.tsx` -> `carregarModulosDaLateral`).
- *   3. **Reordenar persiste** — pelo arrasto (`onDragEnd` do
- *      `@hello-pangea/dnd`, capturado pelo dublê do pacote, como em
- *      `tests/unit/resposta-rapida-reordenar.test.tsx`) e pelos botões, que
- *      existem para quem não arrasta.
- *   4. **Restaurar padrão** volta a lista de hoje.
- *   5. **Falha de gravação não mente**: a lateral continua como estava.
- *
- * O que este arquivo NÃO prova, e quem prova: a gravação por pessoa (A não
- * afeta B) está em `app/actions/inbox/modulosDaLateral.test.ts`; a régua de
- * normalização, em `lib/inbox/modulos-da-lateral.test.ts`.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -59,12 +35,6 @@ const LATERAL_DE_HOJE = [
   "acervo",
 ];
 
-/**
- * O "servidor" da preferência: o que a action gravou e o que a próxima carga
- * do Inbox passaria como `modulosIniciais`. Uma variável só, com a MESMA régua
- * de normalização do servidor — é o que faz o "sobrevive a recarregar" ser uma
- * prova, e não uma afirmação.
- */
 const h = vi.hoisted(() => ({
   get: vi.fn(),
   patch: vi.fn(),
@@ -113,11 +83,6 @@ vi.mock("@/components/contacts/CartaoDaCarteira", () => ({
   CartaoDaCarteira: () => <div data-testid="carteira-do-contato" />,
 }));
 
-/**
- * O arrasto não é medido pelo pacote (o jsdom não mede layout): o dublê captura
- * o `onDragEnd` que o diálogo registra e o teste o chama, que é o MESMO caminho
- * de `tests/unit/resposta-rapida-reordenar.test.tsx`.
- */
 vi.mock("@hello-pangea/dnd", () => ({
   DragDropContext: ({ onDragEnd, children }: { onDragEnd: (r: unknown) => void; children: ReactNode }) => {
     h.capturado.onDragEnd = onDragEnd;
@@ -184,10 +149,6 @@ beforeEach(() => {
   h.gravado = null;
 });
 
-/**
- * Monta o painel como o servidor o entrega: `modulosIniciais` é o que a última
- * gravação deixou. Sem gravação (usuário novo), `undefined` — o padrão.
- */
 function montar() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -197,12 +158,6 @@ function montar() {
   );
 }
 
-/**
- * "Recarregar a tela": desmonta o painel e monta outro com o que o servidor
- * passou a devolver. É o caminho real — `page.tsx` lê `carregarModulosDaLateral`
- * no servidor e passa como `modulosIniciais` —, então o que se mede aqui é que a
- * preferência NÃO mora no estado local de quem clicou.
- */
 function recarregar(tela: ReturnType<typeof montar>) {
   tela.unmount();
   return montar();
@@ -280,9 +235,6 @@ describe("#3008 — desligar um módulo o tira da lateral, e a escolha sobrevive
     // 1) o clique tem efeito IMEDIATO (o "Salvar" devolve o gravado)
     await waitFor(() => expect(screen.queryByTestId("inbox-bloco-acervo")).toBeNull());
 
-    // 2) e "RECARREGAR" — desmontar e montar com o que o servidor passou a
-    //    devolver — mantém a escolha. É a prova de que ela não mora só no estado
-    //    local de quem clicou.
     recarregar(telaInicial);
     await screen.findByTestId("inbox-contato");
     expect(screen.queryByTestId("inbox-bloco-acervo")).toBeNull();
@@ -410,16 +362,6 @@ describe("#3008 — falha de gravação não mente para quem configurou", () => 
   });
 });
 
-/**
- * (g) DA PROVA PELA TELA: no celular a lateral mora num `Sheet`, e a faixa
- * `sticky` da engrenagem cobria o X de fechar — `document.elementFromPoint` no
- * centro do X devolvia a faixa, e o toque no X não fechava a gaveta.
- *
- * O jsdom não calcula empilhamento, então este caso mede a REGRA que decide o
- * empilhamento: o X e a faixa são posicionados no mesmo contexto (o conteúdo
- * do Sheet), o X vem ANTES no DOM, então só um `z-index` estritamente maior
- * põe o X por cima. A medida em pixel (elementFromPoint) é a da prova (g).
- */
 describe("#3008 — no celular, a faixa da engrenagem não cobre o X do Sheet", () => {
   const zIndex = (el: Element) => Number(/(?:^|\s)z-(\d+)(?:\s|$)/.exec(el.className)?.[1] ?? 0);
 

@@ -1,16 +1,3 @@
-/**
- * A conversa selecionada na lista do Inbox é legível no tema escuro.
- *
- * Os degraus `accent-50…950` têm o MESMO hex nos dois temas (`app/globals.css`):
- * são a rampa da marca, não tokens de superfície. A linha selecionada usava
- * `bg-accent-50` — quase branco — e o nome do contato é `text-text`, que no
- * escuro é claro: branco sobre branco. `accent-soft` é o token que o tema troca
- * (uma camada translúcida no escuro), e é o que as outras seleções da tela já usam.
- *
- * A medida do contraste de verdade (cor computada contra o fundo efetivo) está
- * na spec `tests/e2e/inbox-selecionada-no-escuro.spec.ts`; aqui fica a regra
- * que a impede de voltar sem precisar de navegador.
- */
 import fs from "node:fs";
 import path from "node:path";
 
@@ -20,10 +7,6 @@ import { describe, expect, it } from "vitest";
 import { ConversationListItem } from "@/components/inbox/ConversationListItem";
 import { conversaDeExemplo } from "@/components/inbox/__fixtures__/conversa";
 
-// ── Contraste WCAG calculado a partir dos tokens de `app/globals.css` ─────────
-// O jsdom não aplica o Tailwind; o que dá para medir sem navegador é o par de
-// TOKENS que a linha usa, com os valores que o tema declara. A spec e2e mede a
-// tela; esta régua mede a escolha de token e roda em todo `test:unit`.
 const CSS = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
 
 function bloco(seletor: string): string {

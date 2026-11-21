@@ -79,11 +79,6 @@ describe("o motivo da passagem acionada pela ferramenta", () => {
     });
   });
 
-  // #3310: o motivo do cartão passa a ser o que foi DECLARADO. Ausência de
-  // `motivo_codigo` e texto livre deixam de virar "o cliente pediu uma pessoa"
-  // (o modelo é ensinado a declarar `requested_human` para o pedido de fato —
-  // ver `PAYLOAD_TEACHING`); o que o chamador escreveu continua inteiro em
-  // `conversations.last_handoff_reason`, que é a fonte do aviso ao lead.
   it.each([
     { payload: {}, motivo: "low_confidence", texto: "low_confidence" },
     { payload: { reason: "Texto do chamador antigo" }, motivo: "low_confidence", texto: "Texto do chamador antigo" },

@@ -131,12 +131,6 @@ describe("AudioRecorder", () => {
     await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(1));
   });
 
-  /**
-   * F2: o Safari do iPhone (antes do 18.4) não grava webm nem ogg — o
-   * `MediaRecorder` cai no padrão `audio/mp4`. Subir isso como `ptt.webm`
-   * mentia o formato; e sem a marca `notaDeVoz` o servidor não converteria o
-   * AAC em opus, e o canal oficial receberia um áudio que não é nota de voz.
-   */
   it("iPhone: mp4 sobe como ptt.m4a e marcado como nota de voz", async () => {
     vi.stubGlobal(
       "MediaRecorder",

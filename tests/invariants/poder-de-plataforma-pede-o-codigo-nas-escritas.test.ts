@@ -2,17 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * Migration 0757 — o poder de PLATAFORMA (`fn_is_platform_admin_full`, o ramo
- * `scope = 'full'` das policies de escrita) pede o código provado NESTA sessão
- * (`aal2`) de quem tem fator verificado. É a régua da 0747 na anonimização e de
- * `mfaEmDividaEstrita` no app, agora no banco inteiro.
- *
- * O que NÃO pode mudar: sem fator cadastrado (a verificação é opcional e vem
- * desligada) o admin da plataforma escreve como antes; e quem escreve pelo
- * PAPEL na própria organização — admin de plataforma ou membro comum — segue
- * como estava, porque ali quem autoriza é `fn_user_org_ids` / `fn_role_at_least`.
- */
 const PLAT = "dddddddd-0757-4000-8000-000000000001";
 const PLAT_SEM_FATOR = "dddddddd-0757-4000-8000-000000000002";
 const MEMBRO = "dddddddd-0757-4000-8000-000000000003";
@@ -24,10 +13,6 @@ const OUTRA = "dddddddd-0757-4000-8000-0000000000b2";
 
 type Aal = "aal1" | "aal2";
 
-/**
- * Roda `corpo` como `usuario`, numa transação desfeita no fim, e devolve a linha
- * marcada com `R:`. Erro do banco (RLS recusando um INSERT) vira exceção.
- */
 function como(usuario: string, aal: Aal, corpo: string): string | undefined {
   const claims = JSON.stringify({ sub: usuario, session_id: SESSAO, aal, role: "authenticated" });
   return sql(`

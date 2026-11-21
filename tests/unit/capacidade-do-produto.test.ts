@@ -6,14 +6,6 @@ import { crmSearchProducts } from "@/lib/mcp/tools/comercio";
 import type { McpContext } from "@/lib/mcp/types";
 import { produtoCreateSchema, produtoPatchSchema, type Produto } from "@/lib/schemas/produtos";
 
-/**
- * CAPACIDADE DO PRODUTO (#3472) — opcional, texto livre, até 60 caracteres, e
- * ligada por empresa em `settings.catalogo.capacidade`. Chega pelo formulário,
- * pela API, pela planilha e sai para o agente, que precisa responder "tem de
- * 256GB?" mesmo quando o nome não repete a capacidade. Desligada, a planilha
- * ignora a coluna e o agente não enxerga o valor guardado.
- */
-
 const BASE = { codigo: "PRD-00001", nome: "iPhone 17 Pro Max", preco_cents: 999900 };
 
 const PRODUTO: Produto = {

@@ -1,16 +1,3 @@
-/**
- * Sonda do orquestrador — por que a aba Timeline do contato aparece VAZIA
- * enquanto o banco tem 5 atividades para o mesmo contato?
- *
- * A tela não mostrou nem o estado vazio ("Nenhuma atividade registrada ainda"),
- * nem esqueleto, nem erro. Nada. Isso é um quarto estado que o componente não
- * declara — então a resposta não está no pixel, está no que a rota devolveu.
- *
- * Esta sonda não julga a tela: ela grava o que a API respondeu e o que o console
- * gritou, para o veredito sair de dado e não de suposição.
- *
- * Run: E2E_PORT=3020 npx tsx tests/sonda-timeline-contato.ts
- */
 import { chromium } from "@playwright/test";
 
 import { BASE, EVIDENCE, login, shotPage } from "./qa-helpers";
@@ -28,14 +15,7 @@ async function main(): Promise<void> {
   });
   page.on("pageerror", (e) => errosConsole.push(`pageerror: ${e.message.slice(0, 300)}`));
 
-  // Guardado em PROPRIEDADE, não em `let`: atribuição que só acontece dentro de
-  // callback não é vista pela análise de fluxo do TS, que estreita a variável
-  // para `null` e faz o ramo verdadeiro virar `never`. Acesso a propriedade
-  // preserva o tipo declarado.
   const capturas: { timeline: { status: number; corpo: string } | null } = { timeline: null };
-  // Um 429 sem endereço é ruído; com endereço é diagnóstico. Se quem apanhar for
-  // o realtime-token, o canal volta a assinar como anônimo e o defeito que já
-  // corrigimos ressuscita calado — exatamente a falha que não se vê.
   const estourados: string[] = [];
   page.on("response", async (r) => {
     if (r.status() === 429) estourados.push(r.url().replace(BASE, ""));
@@ -50,10 +30,6 @@ async function main(): Promise<void> {
   await page.goto(`${BASE}/app/contacts/${CONTATO_ID}`, { waitUntil: "networkidle" });
   await page.getByRole("tab", { name: "Timeline" }).click();
 
-  // Espera por CONTEÚDO, nunca por relógio (BRIEFING §7.1) — a busca só dispara
-  // depois do clique, e um `waitForTimeout` ganha nesta máquina e perde na do CI.
-  // Aceita os DOIS desfechos legítimos: linha renderizada OU estado vazio. Se
-  // esperasse só pela linha, uma timeline honestamente vazia travaria a sonda.
   const painel = page.locator("main");
   await painel
     .locator("li")

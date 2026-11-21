@@ -1,12 +1,3 @@
-/**
- * Pré-visualização de receitas — rota. O que a prova precisa mostrar:
- *   - requireSupportWrite e requireRole("admin") são respeitados;
- *   - a organização vem da sessão;
- *   - instância inexistente → 404;
- *   - parâmetros de busca inválidos → 422;
- *   - fonte não liberada → fonte_nao_liberada (com dialeto dublê);
- *   - auditoria só com CONTAGENS, nenhum valor de linha no metadata.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

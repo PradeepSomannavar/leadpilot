@@ -1,41 +1,8 @@
-/**
- * O que este teste protege: **a resposta da IA tem que CABER no banco.**
- *
- * O worker monta a linha outbound em `persistAndDispatch` e a grava em
- * `public.messages`, que tem a constraint `messages_sent_via_check` limitando
- * `sent_via` a um vocabulário fechado. Um valor fora dele não é rejeitado pelo
- * TypeScript (`lib/database.types.ts` tipa a coluna como `string`) nem por
- * nenhum gate do CI — o insert só falha em runtime, contra o Postgres, com:
- *
- *     outbound_insert_failed: new row for relation "messages" violates
- *     check constraint "messages_sent_via_check"
- *
- * Foi exatamente o que aconteceu: a main gravava `sent_via: "bot"`, valor que
- * nunca esteve na constraint. Como o insert é o ÚLTIMO passo do pipeline, o
- * LLM já foi chamado e pago quando a linha estoura; o evento volta para
- * `event_log` e é retentado até morrer em `dead` (5 tentativas), queimando uma
- * invocação do provider por tentativa. Para o usuário, o bot simplesmente não
- * responde.
- *
- * Por que este arquivo é necessário mesmo com o `ai-response-worker-model-routing.test.ts`
- * verde: o stub daquele teste aceita QUALQUER insert. Ele exercita o caminho
- * inteiro (`sent_to_dispatch` só existe depois que `persistAndDispatch`
- * retorna) e ainda assim passava com o valor inválido — o mock não tinha a
- * constraint. Aqui o stub valida contra o vocabulário **lido do
- * `supabase/baseline.sql`**, que é o schema que o self-hoster realmente aplica.
- * Ler do schema em vez de repetir a lista no teste é o que impede o teste de
- * concordar com o worker e os dois estarem errados juntos.
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Env do self-host padrão: só a chave da Anthropic (o que o install.sh exige).
-// Sem chave de embedding não há citação, logo não há medida de similaridade e
-// o G3 não desviaria por limiar. Aqui isso é até irrelevante: o worker legado
-// NUNCA chega no G3 — ele skipa antes (issue #1660), e é esse skip que os
-// casos abaixo provam.
 const envMock: Record<string, string> = {
   ANTHROPIC_API_KEY: "sk-ant-teste",
   AI_GATEWAY_API_KEY: "",
@@ -72,10 +39,6 @@ const SERVICE = { organization_id: ORG_ID, contact_id: CONTACT_ID, conversation_
   service_revision: 1, demanda_id: null, demanda_revision: null, status: "open", demanda_fechada_em: null };
 const INBOUND_BODY = "bom dia, qual o prazo de entrega?";
 
-/**
- * Vocabulário de `sent_via` extraído do `supabase/baseline.sql` — o mesmo
- * arquivo que o `install.sh`/`update.sh` aplicam na VPS do cliente.
- */
 function vocabularioDoSchema(): string[] {
   const baseline = readFileSync(
     path.resolve(process.cwd(), "supabase/baseline.sql"),
@@ -99,11 +62,6 @@ interface LinhaInserida {
   row: Record<string, unknown>;
 }
 
-/**
- * Stub do admin client que, ao contrário do usado no teste de roteamento de
- * modelo, APLICA a constraint de `sent_via` em `messages` — devolvendo o mesmo
- * formato de erro do PostgREST (código 23514) que o worker recebe do banco.
- */
 function makeAdminStub() {
   const inserted: LinhaInserida[] = [];
 
@@ -141,22 +99,12 @@ function makeAdminStub() {
                 active_kb_version_id: "99999999-9999-4999-8999-999999999999",
                 is_active: true,
                 is_default: true,
-                // O banco tem `kind` NOT NULL DEFAULT 'rag_bot' e os dois ponteiros:
-                // sem eles o dublê descreveria uma linha que não existe, e a régua
-                // de `lib/ai/agents/no-ar.ts` — que falha FECHADA quando o select
-                // não trouxe `kind` — recusaria o agente pelo motivo errado.
                 kind: "rag_bot",
                 published_version_id: null,
                 archived_at: null,
               }
             : null; // ai_budgets sem linha = sem throttle; crm_leads sem lead
 
-    // O dublê precisa DIZER em que mundo está (issue #129). O worker agora
-    // pergunta se a org tem agente com versão PUBLICADA — se tem, quem responde
-    // é o agent-engine e ele cede. Estes casos exercitam o caminho legado (sem
-    // publicação), então a consulta discriminada devolve `null`. Sem isto o
-    // Proxy devolveria a MESMA linha de agente para as duas perguntas, e o
-    // worker cederia sempre — os testes ficariam verdes medindo o skip.
     let consultaDePublicado = false;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const terminais: any = {
@@ -204,9 +152,6 @@ function makeAdminStub() {
                     created_at: new Date().toISOString(),
                   },
                 ]
-              // A seleção de agente do worker legado é uma LISTA (ele filtra os
-              // candidatos pela régua de `lib/ai/agents/no-ar.ts` em vez de cortar
-              // com `.limit(1)` antes de saber quem serve). O dublê acompanha.
               : table === "ai_agents"
                 ? (single ? [single] : [])
                 : [],
@@ -273,9 +218,6 @@ afterEach(() => {
 
 describe("ai-response-worker — a linha outbound cabe na constraint de sent_via", () => {
   it("o vocabulário veio mesmo do baseline (controle do instrumento)", () => {
-    // Sem esta guarda, uma regex que parasse de casar devolveria lista vazia e
-    // TODA asserção de pertinência abaixo passaria a ser trivialmente falsa —
-    // ou, pior, um `includes` sobre lista vazia reprovaria por motivo errado.
     expect(SENT_VIA_PERMITIDOS.length).toBeGreaterThan(1);
     expect(SENT_VIA_PERMITIDOS).toContain("ai");
     expect(SENT_VIA_PERMITIDOS).not.toContain("bot");

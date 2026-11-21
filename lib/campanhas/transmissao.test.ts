@@ -4,12 +4,6 @@ import type { DestinatarioDaTransmissao } from "@/lib/channels/transmissao";
 
 import { desfechoDaTransmissao } from "./transmissao";
 
-/**
- * O relatório do provedor levado a cada destinatário da campanha. Ele é lido a
- * cada rodada, inteiro, e o eco pelo webhook pode ter chegado antes: a regra é
- * nunca rebaixar e nunca mexer em quem já saiu da campanha por outro motivo.
- */
-
 const item = (x: Partial<DestinatarioDaTransmissao>): DestinatarioDaTransmissao => ({
   telefone: "5511987654321",
   status: "sent",

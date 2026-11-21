@@ -1,16 +1,3 @@
-/**
- * A LIMPEZA DOS MODELOS DE OUTRA CONTA E O GUARDA DO SERVIÇO DA AGENDA.
- *
- * Apagar um modelo faz a FK zerar `calendar_event_types.reminder_meta_template_id`,
- * e esse UPDATE passa por `trg_calendar_service_type_guard`. O guarda recusa
- * qualquer UPDATE de serviço ativo sem agenda ou sem profissional válido, e a
- * revogação de um membro não mexe no serviço: um único tipo nesse estado derruba
- * o DELETE inteiro. `lib/channels/modelos-de-outra-conta.ts` depende desta
- * medida: é por ela que a falha vai para a Central, e não só para o log.
- *
- * Se o guarda deixar de olhar para esse UPDATE, o primeiro caso fica vermelho,
- * e a frase sobre a Agenda no aviso `AVISO_MODELOS_FICARAM` deixa de ser verdade.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";

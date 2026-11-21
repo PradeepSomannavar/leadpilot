@@ -1,16 +1,3 @@
-/**
- * Wave 5 (spec 15 §7/§9) — rotas de casos humanos.
- *
- * GET /api/v1/ai/cases: filtro por status + org-scope + role gate ≥agent.
- * POST /api/v1/ai/cases/:id/reply: matriz de transição (need_lead_info,
- * escalate), 409 em caso terminal, 404 org-scoped (isolamento).
- *
- * As transições do repositório + enqueueJob + performHumanHandoff rodam sobre
- * pg.Pool (mundo do engine) — aqui mockados como spies; a leitura do caso
- * dentro da rota também roda no pool mockado (stub de `.query()`). O fluxo
- * REAL contra Postgres (job_queue CHECK, RLS, o handler case_reply_turn
- * consumindo o job) fica para o E2E da Wave 6 — não fabricado aqui.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -24,15 +11,9 @@ import { ROLE_RANK, type AuthUser, type Role } from "@/lib/auth/types";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-// O cliente de SESSÃO entrou nas duas rotas de leitura: é por ele que a RLS de
-// `conversations` decide o que esta pessoa pode ver, ANTES da leitura
-// privilegiada (ver `conversasVisiveisDosCasos` em lib/escalacao/chamados.ts).
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// As transições devolvem `true` quando realmente mudaram o caso e `false` quando
-// a corrida foi perdida (outro atendente respondeu antes) — o default aqui é o
-// caminho feliz; os testes de corrida sobrescrevem para `false`.
 vi.mock("@/lib/agent-engine/agent/human-cases", () => ({
   resolveCaseFromHuman: vi.fn(async () => true),
   markAwaitingLead: vi.fn(async () => true),
@@ -54,12 +35,6 @@ const CONTACT_ID = "55555555-5555-4555-8555-555555555555";
 /** A conversa de outro atendente — existe na org e a RLS não a mostra a quem pede. */
 const CONV_ALHEIA = "66666666-6666-4666-8666-666666666666";
 
-/**
- * O cliente de SESSÃO, imitando o que a RLS faz: `agent_cases` é org-wide (a
- * policy `tenant_isolation_agent_cases_select` não olha a conversa), e
- * `conversations` devolve SÓ o que este usuário enxerga
- * (`fn_can_view_conversation`).
- */
 function sessaoComVisibilidade(opts: { casos?: string[]; visiveis: string[] }) {
   const linhasPorTabela = (tabela: string) =>
     tabela === "conversations"
@@ -112,17 +87,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-// ---------------------------------------------------------------------------
-// GET /api/v1/ai/cases
-// ---------------------------------------------------------------------------
-
 describe("GET /api/v1/ai/cases", () => {
-  /**
-   * O dublê HONRA os `in`: "filtrou" passa a significar que a linha SUMIU do
-   * resultado, não que um método foi chamado. Sem isto, tirar o recorte por
-   * conversa deixaria estes testes verdes — o recorte só apareceria na lista de
-   * chamadas, que é sinal indireto.
-   */
   function makeAdminStub(rows: Array<Record<string, unknown>>) {
     const calls: { eqCalls: Array<[string, unknown]>; inCalls: Array<[string, unknown]> } = {
       eqCalls: [],
@@ -202,13 +167,6 @@ describe("GET /api/v1/ai/cases", () => {
     ).toBe(true);
   });
 
-  /**
-   * O defeito: `conversations` tem RLS por atendente e esta lista devolve nome e
-   * telefone do contato. Com a leitura privilegiada filtrando só
-   * `organization_id`, o que a tela de conversas escondia a tela de casos
-   * entregava — e a onda 4 (o chat do caso) ampliaria isso para a conversa
-   * inteira.
-   */
   const casoNaConversa = (id: string, conversationId: string, nome: string) => ({
     id,
     title: "Desconto especial",
@@ -257,24 +215,12 @@ describe("GET /api/v1/ai/cases", () => {
     const { GET } = await import("@/app/api/v1/ai/cases/route");
     await GET(new NextRequest("http://localhost/api/v1/ai/cases?status=open"));
 
-    // Quem responde "quem vê o quê" é a policy do banco, pelo cliente de sessão
-    // — não uma cópia da regra de papel dentro da rota, que envelheceria no dia
-    // em que `visibility_mode` mudasse.
     expect(vi.mocked(createClient)).toHaveBeenCalled();
     expect(admin.__calls.inCalls).toContainEqual(["conversation_id", [CONV_ID]]);
   });
 });
 
-// ---------------------------------------------------------------------------
-// GET /api/v1/ai/cases/:id
-// ---------------------------------------------------------------------------
-
 describe("GET /api/v1/ai/cases/:id", () => {
-  /**
-   * Duas tabelas na mesma chamada: o caso (maybeSingle) e a timeline (order).
-   * O `in` é HONRADO: a linha do caso some quando a conversa dela está fora do
-   * recorte, que é o efeito medido — e não a chamada.
-   */
   function makeDetailStub(caseRow: Record<string, unknown> | null, events: unknown[]) {
     const eqCalls: Array<[string, unknown]> = [];
     function chainFor(table: string) {
@@ -409,16 +355,7 @@ describe("GET /api/v1/ai/cases/:id", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// POST /api/v1/ai/cases/:id/reply
-// ---------------------------------------------------------------------------
-
 describe("POST /api/v1/ai/cases/:id/reply", () => {
-  /**
-   * O pool devolve a linha do caso na leitura e um client de transação em
-   * `connect()`. O client registra os `begin`/`commit`/`rollback` para os testes
-   * poderem afirmar que transição e enqueue caíram no MESMO commit.
-   */
   function makePoolStub(caseRow: Record<string, unknown> | undefined) {
     const client = {
       query: vi.fn(async (sql: string) => ({
@@ -543,11 +480,6 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
       expect.objectContaining({ reason: "Fora do playbook, precisa de humano" }),
     );
 
-    // ⚠️ O CONTEXTO DA ESCALAÇÃO MUDOU, e o que este bloco mede mudou com ele.
-    // Era `buildCaseSummary(caseRow)` — título + resumo + bloqueio, e mais nada
-    // da conversa. A spec 15 §7 já mandava levar o resumo do checkpoint junto e
-    // o código nunca o fez: quem recebia a passagem de um caso escalado não via
-    // NADA do que a IA tinha conversado com o cliente antes de travar.
     const opts = vi.mocked(performHumanHandoff).mock.calls[0]?.[2];
     expect(opts?.passagem?.origem).toBe("caso_escalado");
     expect(opts?.passagem?.motivoCodigo).toBe("caso_escalado");
@@ -559,9 +491,6 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
       corpo,
       "o texto que a PESSOA escreveu ao escalar não chegou a quem vai assumir",
     ).toContain("Fora do playbook, precisa de humano");
-    // O handoff (idempotente) vem ANTES de fechar o caso: se ele falhar, o caso
-    // segue awaiting_human e a retentativa se cura. Na ordem inversa sobraria um
-    // caso `escalated` que nunca chegou a um humano.
     const handoffOrder = vi.mocked(performHumanHandoff).mock.invocationCallOrder[0] ?? 0;
     const escalateOrder = vi.mocked(escalateCase).mock.invocationCallOrder[0] ?? 0;
     expect(handoffOrder).toBeLessThan(escalateOrder);
@@ -682,9 +611,6 @@ describe("POST /api/v1/ai/cases/:id/reply", () => {
 
   it("caso de outra org → 404 (org resolvida via authz, nunca do body/path)", async () => {
     session("agent");
-    // A leitura do caso é org-scoped: para uma org sem esse caso, o SELECT
-    // (WHERE organization_id = $1 AND id = $2) não retorna linha — mesmo
-    // efeito de o caso pertencer a OTHER_ORG_ID.
     const pool = makePoolStub(undefined);
     vi.mocked(getRequestPool).mockReturnValue(pool as unknown as ReturnType<typeof getRequestPool>);
 

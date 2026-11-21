@@ -7,27 +7,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { AtendimentoForm, type AtendimentoConfig } from "./_form";
 
-/**
- * O TEXTO DOS MODOS DE VISIBILIDADE DIZ O QUE O MODO **NÃO** ESCONDE (#4381).
- *
- * ## O atrito medido
- *
- * Com `visibility_mode = 'own'` ("Só os seus"), o atendente deixa de ver a
- * conversa e o negócio do colega — mas a lista de Contatos continua inteira,
- * porque `tenant_isolation_contacts_read` recorta por ORGANIZAÇÃO e não olha o
- * modo. O texto da tela dizia "vê apenas o que foi direcionado a ele", sem
- * dizer que Contatos, empresas e pessoas seguem visíveis; quem lê conclui que
- * a permissão falhou.
- *
- * ## O que este arquivo prende
- *
- *   1. os três textos, nos dois idiomas que a interface serve (pt-BR e es);
- *   2. a CONTRADIÇÃO: o texto afirma que Contatos continuam visíveis, e a
- *      policy de leitura de `contacts` não pode passar a olhar
- *      `visibility_mode` sem que este teste peça a revisão do texto;
- *   3. o controle positivo: os TÍTULOS e o valor salvo de cada opção não mudam.
- */
-
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const fetcher = vi.fn();
@@ -124,9 +103,6 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
     const trecho = corpo.slice(corpo.indexOf("create policy tenant_isolation_contacts_read"));
     const policy = trecho.slice(0, trecho.indexOf(";", trecho.indexOf("for select")) + 1);
 
-    // Medido: a policy recorta por organização. Se um dia ela passar a olhar o
-    // modo, o texto acima vira mentira — e este teste reprova pedindo revisão
-    // dos DOIS lados (policy e cópia), que é a decisão de produto da saída 2.
     expect(
       policy.includes("visibility_mode"),
       `${ultima}: contacts_select passou a olhar visibility_mode — revise o texto dos modos (#4381)`,
@@ -146,12 +122,6 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
 
     for (const modo of ["own_and_unassigned", "own"] as const) {
       fetcher.mockClear();
-      // A transição do `startTransition` anterior pode ainda estar de pé quando
-      // a volta seguinte começa — e aí a tela inteira está `disabled` e o botão
-      // lê "Salvando…". Medido em `verify-parte (6)` do CI e reproduzido aqui
-      // com um `fetch` de 40 ms: `:150` não achava o botão "Salvar". Esperar o
-      // nome voltar é SINCRONIZAR, não afrouxar: o valor salvo de cada modo
-      // continua sendo a asserção que importa.
       await screen.findByRole("button", { name: "Save" });
       fireEvent.click(screen.getByTestId(`opcao-visibilidade-${modo}`));
       fireEvent.click(screen.getByRole("button", { name: "Save" }));

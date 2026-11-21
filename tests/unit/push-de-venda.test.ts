@@ -1,20 +1,3 @@
-/**
- * O VALOR DO NEGÓCIO NO PUSH, e os títulos no idioma da organização.
- *
- * Antes: o push da etapa que avisa dizia só «Negócio entrou em «X»» com uma
- * frase fixa, e o do ganho, «Lead ganho» com o título do negócio — nenhum dos
- * dois com o VALOR, que o negócio já guarda. E os títulos de menção,
- * atribuição, ganho, perda e mensagem de grupo saíam em português fixo, numa
- * organização em espanhol ou inglês.
- *
- * Os casos medem o valor (na moeda do negócio, nunca uma fixa), a soma do dia
- * (só a mesma moeda, desde a meia-noite do fuso da organização, um por
- * negócio), o escopo por organização das leituras, e o idioma de cada título.
- *
- * E o escopo por PAPEL: as leituras são do service role, então o push reaplica
- * a régua de `fn_can_view_lead`. Fora de `visibility_mode = 'all'`, o atendente
- * não recebe valor nem soma de negócio que a tela não lhe mostra.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -55,23 +38,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-/**
- * O `Intl` separa o símbolo do número com espaço INQUEBRÁVEL; o `truncar` do
- * payload colapsa espaços, então no push ele chega como espaço comum. Nas peças
- * puras, comparamos com o espaço normalizado.
- */
 const plano = (texto: string | null) => texto?.replace(/\s/g, " ") ?? null;
 
 type Linha = Record<string, unknown>;
 
-/**
- * Banco de mentira que responde às duas formas de leitura: `maybeSingle()`
- * devolve `unicos[tabela]`, e o `await` direto na consulta devolve
- * `listas[tabela]`. Os filtros ficam registrados para o teste conferir o escopo.
- *
- * Na lista, `eq` e `or` por DONO filtram de verdade (como o PostgREST): o caso
- * do atendente mede o que chega, não só o filtro que foi pedido.
- */
 function banco(unicos: Record<string, Linha | null>, listas: Record<string, Linha[]> = {}) {
   const filtros: Array<[string, string, string, unknown]> = [];
   return {
@@ -218,10 +188,6 @@ describe("a régua de quem pode ver o negócio (fn_can_view_lead)", () => {
 
 describe("o push que chega ao celular", () => {
 
-  // #3981 — a régua deixou de ser o `visibility_mode` da organização e passou a
-  // ser quem VÊ aquele negócio (`fn_can_view_lead`, no banco). O texto do push
-  // da etapa não é mais um só: o handler entrega três, e o funil escolhe por
-  // destinatário.
   it.each([[{}], [{ visibility_mode: "own" }]])(
     "etapa que avisa em carteira fechada (%j): o gerente que VÊ o negócio recebe o valor e o «Hoje nesta etapa»",
     async (settings) => {
@@ -242,9 +208,6 @@ describe("o push que chega ao celular", () => {
       vi.mocked(createAdminClient).mockReturnValue(db as never);
       await webPushInboundHandler.handle(evento("central.aviso_criado", { item_id: "i3" }, "agent_inbox_item"));
 
-      // O que SAI no push para quem vê o negócio, seja qual for o funil: o
-      // gerente desta organização de carteira fechada. Antes da #3981 a lista
-      // tinha um payload só, sem valor nenhum.
       const enviados = [
         ...vi.mocked(enviarPushDaOrg).mock.calls.map((c) => c[1]),
         ...vi.mocked(enviarPushDaEtapaAQuemVeONegocio).mock.calls.map((c) => c[2].ampla),

@@ -2,19 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * A GRADE PODE SE MOVER SOZINHA — E SÓ A TABELA CERTA PUBLICA.
- *
- * Sem `calendar_appointments` na publicação, o `.channel()` sobe, o `subscribe`
- * devolve SUBSCRIBED e nenhum evento chega nunca. É silêncio sem erro, e nesta
- * base ele tem um sósia: o canal também morre calado quando o token não chega ao
- * socket. Dois defeitos com o mesmo sintoma fazem o segundo custar o dobro.
- *
- * As duas asserções são igualmente necessárias. Publicar tudo é tão errado
- * quanto não publicar nada: `calendar_external_events` é espelho reescrito em
- * lote, e um sync de 200 eventos viraria 200 pulsos — o "pulso que mente".
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;

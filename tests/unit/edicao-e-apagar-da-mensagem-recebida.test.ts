@@ -1,29 +1,3 @@
-/**
- * A MENSAGEM QUE O CLIENTE EDITOU OU APAGOU — OS DOIS SENTIDOS.
- *
- * ─── O defeito, medido no formato do id ─────────────────────────────────────
- *
- * A mensagem que o cliente manda é gravada COMPLETA — `messages.external_id =
- * false_<chat>_<bare>` (o mesmo `p.id` do webhook de entrada). Já os eventos
- * `message.edited` / `message.revoked` trazem `editedMessageId`/`revokedMessageId`
- * só com a CAUDA (`<bare>`). Casar o evento por `.eq("external_id", "<bare>")`
- * acha a mensagem que NÓS mandamos (o envio grava o bare), mas NUNCA a recebida:
- * a linha fica intocada, o evento "some" sem erro e a tela segue com o texto
- * antigo. Reprodução do relato: contato manda texto, edita no celular, o CRM
- * segue mostrando a versão velha.
- *
- * ─── O que estes casos prendem ──────────────────────────────────────────────
- *
- * Editar e apagar uma RECEBIDA gravam `edited_at`/`revoked_at` na linha certa;
- * a edição da ENVIADA continua funcionando (a cauda continua na lista); o
- * casamento EXIGE o chat — a mesma cauda em OUTRA conversa não é tocada; e um
- * id desconhecido não inventa linha.
- *
- * O caminho é o REAL: `dispatchWahaEvent`, com um dublê de `messages` que
- * APLICA os filtros sobre linhas em memória (não só registra a consulta) —
- * assim "outra conversa não é tocada" é uma afirmação sobre o que mudou de
- * fato, não sobre a cara da consulta.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // `lib/waha/ingest.ts` alcança `lib/env.ts` (que valida na importação) via
@@ -80,11 +54,6 @@ function linha(
   };
 }
 
-/**
- * Dublê de `messages` que GUARDA as linhas e aplica os filtros do builder
- * (`eq`/`in`) sobre elas — o UPDATE muda de fato quem casa. É o mínimo para
- * provar isolamento entre conversas sem um banco de verdade.
- */
 function makeAdmin(rows: Linha[]) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const from = (name: string): any => {
@@ -126,11 +95,6 @@ function makeAdmin(rows: Linha[]) {
         filtros.push([k, v]);
         return chain;
       },
-      // `.lte(col, valor)` faz parte do MESMO builder e entra pelo apagamento
-      // pelo contato (#4500): a prévia da conversa só é reescrita quando a
-      // apagada é a ÚLTIMA (`last_message_at <= sent_at`). Este dublê só guarda
-      // linhas de `messages`, então o UPDATE de `conversations` não casa nada —
-      // nenhuma asserção daqui muda de sentido.
       lte: (k: string, v: unknown) => {
         filtros.push([k, v]);
         return chain;
@@ -139,9 +103,6 @@ function makeAdmin(rows: Linha[]) {
       maybeSingle: () => Promise.resolve({ data: null, error: null }),
       // A cadeia é aguardada (thenable): é aqui que o UPDATE acontece.
       then: (res: (v: unknown) => unknown) => {
-        // O ingest lê de VOLTA o que carimbou (`select` depois do `update`) para
-        // deixar a trilha de auditoria — por isso o dublê devolve as linhas
-        // atingidas em vez de `null`. Fora do UPDATE o `data` segue `null`.
         const atingidas = op === "update" && name === "messages" && payload ? rows.filter(casa) : [];
         for (const row of atingidas) Object.assign(row, payload);
         return Promise.resolve({ data: op === "update" ? atingidas : null, error: null }).then(res);
@@ -164,13 +125,6 @@ const recebidaEditada = (chat: string, bare: string, corpo: string) => ({
   },
 });
 
-/**
- * A forma REAL do `message.revoked`: `WAMessageRevokedBody` do WAHA, como o
- * NOWEB emite (`session.noweb.core.ts`) — `{ after, before: null,
- * revokedMessageId }`, SEM `from`/`fromMe` no topo. O chat vem em `after`, que é
- * a protocolMessage de quem apagou (outro id, mesmo chat). Lida da fonte pública
- * do WAHA, não de um payload capturado nesta instalação.
- */
 const recebidaApagada = (chat: string, bare: string) => ({
   event: "message.revoked",
   payload: {
@@ -245,11 +199,6 @@ describe("edição e apagar de mensagem RECEBIDA chegam ao CRM", () => {
     const rows = [linha("m1", `false_${CHAT_A}_3EB0RECEBIDA`, "texto combinado")];
     await dispatchWahaEvent(makeAdmin(rows), SESSION, recebidaApagada(CHAT_A, "3EB0RECEBIDA"), "req-7");
 
-    // Quem apaga pelo aplicativo não passa por tela nenhuma: sem esta linha, um
-    // pedido de LGPD/RGPD pergunta "quando e como isto foi apagado" e ninguém
-    // responde. O que a trilha guarda é o EVENTO — qual mensagem, de que lado, e
-    // que o conteúdo ficou —, porque o corpo tem outro destino (a linha, onde
-    // a retenção e o pedido de LGPD o alcançam).
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "message.revoked_in_channel",
@@ -276,9 +225,6 @@ describe("edição e apagar de mensagem RECEBIDA chegam ao CRM", () => {
   });
 
   it("eco de um apagar feito pela TELA não grava trilha nem recarimba a hora", async () => {
-    // A rota já carimbou a linha (e auditou `message.revoked`, com o ator); o
-    // WAHA ecoa a revogação do próprio número. O eco não pode virar uma segunda
-    // linha dizendo que alguém apagou pelo celular.
     const carimboDaTela = "2026-10-22T10:00:00.000Z";
     const rows = [{ ...linha("m-env", "3EB0ENVIADA", "valor errado", "outbound"), revoked_at: carimboDaTela }];
     await dispatchWahaEvent(makeAdmin(rows), SESSION, enviadaApagada(CHAT_A, "3EB0ENVIADA"), "req-9");

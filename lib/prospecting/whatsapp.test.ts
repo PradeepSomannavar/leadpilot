@@ -1,16 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A empresa tem WhatsApp? (`whatsapp.ts`)
- *
- * O caso que produziu a regra (02/11/2026, uma busca real de 14 empresas): 8 com
- * WhatsApp, 2 sem — e um dos 8 era um FIXO com WhatsApp Business. Daqui saem os
- * três compromissos que estes casos fixam:
- *   1. a resposta vem do WhatsApp, número por número — nunca do prefixo;
- *   2. "sem WhatsApp" tira a empresa da abordagem; "não deu para saber" (servidor
- *      fora) não tira ninguém — a rodada para e tenta de novo;
- *   3. as consultas saem espaçadas e com teto: quem consulta é o número do cliente.
- */
 const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   numeroTemConta: vi.fn<(i: { organizationId: string; sessionRef: string; phone: string }) => Promise<boolean | null>>(),

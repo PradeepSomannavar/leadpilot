@@ -1,9 +1,3 @@
-/**
- * A janela de importação mostra, no lugar onde a pessoa está olhando, (a) cada
- * problema de um arquivo recusado, com o caminho até o campo, e (b) depois de
- * importar, o que precisa ser resolvido antes de publicar — separado do que foi
- * ajustado sozinho. Um toast que some não serviria para nenhum dos dois.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

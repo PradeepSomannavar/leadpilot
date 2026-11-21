@@ -1,18 +1,3 @@
-/**
- * A carteira responde "este cliente está atendendo?" — e a resposta tem de vir
- * do agente PUBLICADO, não da existência de um agente qualquer.
- *
- * ─── O que este arquivo guarda ─────────────────────────────────────────────
- *
- * `agent_name` é o único campo desta rota que não é um número de uso, e o modo
- * de falha dele é silencioso: um agente em rascunho (sem `published_version_id`)
- * ou arquivado apareceria na carteira como se estivesse no ar, e o operador
- * diria ao cliente que está tudo funcionando. Por isso os casos cobrem os três
- * estados — publicado, rascunho e arquivado — e a organização errada.
- *
- * O dublê aplica os filtros de verdade: apagar o `.is("archived_at", null)` ou o
- * `.eq(...)` da organização muda o resultado de algum caso abaixo.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -79,9 +64,6 @@ function dubleAdmin(
         consulta(tabela, [...predicados, (l) => String(l[coluna]) >= valor], ordem, teto),
       lt: (coluna: string, valor: string) =>
         consulta(tabela, [...predicados, (l) => String(l[coluna]) < valor], ordem, teto),
-      // `order` é o que faz o caso "maior prioridade" medir a ROTA e não o
-      // dublê: sem ele, o vencedor seria o primeiro do fixture, e a ordem que a
-      // rota pede ao banco não estaria sendo exercida.
       order: (coluna: string, opts?: { ascending?: boolean }) =>
         consulta(tabela, predicados, (a, b) => {
           const direcao = opts?.ascending === false ? -1 : 1;

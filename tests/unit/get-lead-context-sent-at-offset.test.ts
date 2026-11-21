@@ -2,12 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { __test_fitToBudget } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-// Achado #532, item 1: `lib/tempo/agora.test.ts` cobre `isoLocalComOffset` isolada,
-// mas nenhum teste prendia o CALL SITE (`get-lead-context.ts:359`). Reverter esse
-// call site para `new Date(m.sent_at).toISOString()` — literalmente o defeito de
-// produção que `isoLocalComOffset` existe para consertar — deixava a suíte inteira
-// verde. Este teste prende o resultado que o PRODUTOR entrega ao modelo, não só a
-// função pura.
 describe("fitToBudget — sent_at chega com o offset do fuso do tenant, não UTC cru", () => {
   const base = { lead_id: "l1", contact: { name: "x", phone: null, email: null, tags: [], is_blocked: false }, conversation_id: "c1", last_human_decision: null };
 

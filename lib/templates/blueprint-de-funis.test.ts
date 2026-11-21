@@ -1,20 +1,3 @@
-/**
- * O arquivo de blueprint de FUNIS (#1995) — o segundo tipo do mesmo envelope.
- *
- * O que estes casos provam, e por que nesta forma:
- *
- * 1. O envelope é o MESMO (`formato` e `versao`), e o que separa os dois
- *    arquivos é o `tipo`. Um blueprint de respostas rápidas enviado na leitura
- *    de funis é recusado por `tipo` — não aplicado no melhor esforço.
- * 2. A ordem das etapas é a POSIÇÃO no array: fração de `position` da origem
- *    não viaja, e o round-trip JSON preserva a sequência.
- * 3. Cabeçalho é conferido ANTES dos itens: versão diferente diz "versão", não
- *    "funil inválido".
- * 4. Os invariantes que o banco exige (etapa só de ganho OU de perda; um funil
- *    sem etapa é quadro morto) são recusados como `itens`, com o motivo.
- * 5. Nome repetido no destino vira CÓPIA com sufixo, na mesma régua de
- *    comparação de `validarNomeDeFunil` — nunca sobrescreve.
- */
 import { describe, expect, it } from "vitest";
 
 import {

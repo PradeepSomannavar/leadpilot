@@ -1,28 +1,3 @@
-/**
- * O AVISO ESCRITO PELO ADMIN É SERVER-SIDE ONLY — E ISSO SE MEDE (migration 9059).
- *
- * `public.avisos` guarda o recado que o admin da empresa escreve para empurrar
- * como push para o time inteiro (#1418, fatia 1). Não é dado pessoal, mas é
- * CONTEÚDO EM NOME DO CLIENTE: quem lê a tabela pelo PostgREST com a anon key +
- * um JWT qualquer leva embora o texto que ainda não foi publicado e o rascunho
- * de outro tenant. Por isso a postura é a mesma de `map_provider_credentials`
- * (0504) e das tabelas de anúncios (0213): RLS ligada, ZERO policy alcançável
- * por anon/authenticated, privilégio nenhum, escrita e leitura só pelo
- * service_role — que é quem a rota `app/api/v1/avisos` usa.
- *
- * Esta é a prova comportamental que a varredura de completude
- * (`tests/invariants/rls-completude-varredura.test.ts`) cobra de toda tabela
- * nova com `organization_id`: a tabela está declarada lá em `PROVA_PROPRIA`,
- * citando este arquivo. Ela NÃO entra em `TABLES` do rls-isolation de propósito:
- * lá o controle positivo é "o usuário da própria organização lê ≥ 1 linha", e
- * aqui `authenticated` não tem privilégio NENHUM — o caso ficaria vermelho, e a
- * "correção" natural seria criar uma policy, isto é, passar a SERVIR pelo
- * PostgREST justamente a tabela que só o servidor escreve.
- *
- * Por que contar linhas não bastaria: com RLS ligada e sem policy, `anon` já
- * recebe zero linhas MESMO com o grant de volta. O que se mede aqui é
- * privilégio (catálogo) e comportamento (`permission denied` sob `set role`).
- */
 import { describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
@@ -76,10 +51,6 @@ describe("o PostgREST não serve o aviso escrito pelo admin", () => {
   });
 
   it("ESCREVER sob `anon` e sob `authenticated` é BARRADO nos três verbos", () => {
-    // O caminho de escrita é o pior dos dois: um aviso forjado com o JWT de
-    // qualquer pessoa da instalação viraria push de "manutenção" no celular do
-    // time de outra empresa. `insert`/`update`/`delete` são medidos um a um
-    // porque um grant parcial (só INSERT, por exemplo) é o erro plausível.
     const comandos = [
       `insert into public.${TABELA} (organization_id, titulo, corpo) values (gen_random_uuid(), 'x', 'y')`,
       `update public.${TABELA} set titulo = 'x'`,
@@ -96,10 +67,6 @@ describe("o PostgREST não serve o aviso escrito pelo admin", () => {
 
   it("RLS ligada e nenhuma policy ALCANÇÁVEL por anon/authenticated", () => {
     expect(sql(`select relrowsecurity from pg_class where oid = 'public.${TABELA}'::regclass;`).trim()).toBe("t");
-    // Não é `count(*) = 0`: a varredura `fn_aplicar_travas_de_suporte()` (0274)
-    // pode deixar policies RESTRITIVAS nesta tabela, e restritiva só AND-a com
-    // permissiva — não concede nada. O contrato que se mede é "nenhuma policy
-    // que valha para anon/authenticated", que é o que abriria o PostgREST.
     const alcancaveis = sql(`
       select coalesce(string_agg(policyname || ' (' || roles::text || ')', ', '), 'NENHUMA')
         from pg_policies
@@ -140,10 +107,6 @@ describe("o PostgREST não serve o aviso escrito pelo admin", () => {
   });
 
   it("o apêndice do baseline ESPELHA a migration: o índice (organização, publicação) existe", () => {
-    // A leitura do caminho quente é "publicados desta organização, mais recentes
-    // primeiro". Sem o índice no baseline, a instalação nova nasce sem ele e a
-    // atualização fica com ele — mesma divergência que `update.sh` existe para
-    // evitar.
     expect(
       sql(`
         select count(*) from pg_indexes

@@ -1,19 +1,3 @@
-/**
- * GET /api/v1/message-templates/exportar — o arquivo de blueprint (issue #1995).
- *
- * O que estes casos provam, e por que nesta forma:
- *
- * 1. O recorte do export é `owner_user_id is null` — a asserção é nos FILTROS da
- *    consulta, não só no corpo: uma rota que devolvesse as pessoais teria o mesmo
- *    envelope e vazaria o script de um vendedor para outra organização.
- * 2. A ordem do arquivo é a ordem que a tela mostra: o array é comparado na
- *    sequência, porque ordem é a informação que mais se perde numa migração.
- * 3. Mídia não viaja — o `storage_path` é da organização de ORIGEM. O que sai do
- *    corpo é a contagem, no header e no audit.
- * 4. Organização sem compartilhada responde 409 e NÃO gera arquivo vazio: um
- *    "importei zero" silencioso é pior que a recusa.
- * 5. O audit registra quantidade — nunca título nem corpo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -35,11 +19,6 @@ const USER = "c7d40000-0000-4000-8000-000000000002";
 
 type Linha = Record<string, unknown>;
 
-/**
- * A consulta fake: guarda colunas, filtros e ordens e resolve com o resultado
- * dado. `then` é o que faz `await consulta.order(...)` funcionar como no
- * PostgREST.
- */
 function consulta(resultado: { data?: unknown; count?: number | null; error?: unknown }) {
   const filtros: Record<string, unknown> = {};
   const ordens: string[] = [];
@@ -132,9 +111,6 @@ describe("GET /message-templates/exportar", () => {
     expect(res.status).toBe(200);
 
     const corpo = await res.json();
-    // O rótulo de formato é CONTRATO do arquivo: ele atravessa instalações, então
-    // tem de ser estável e não pode sair da marca desta instalação. Literal aqui
-    // de propósito — o teste é a trava contra troca acidental do rótulo.
     expect(corpo.formato).toBe("respostas-rapidas.blueprint");
     expect(corpo.versao).toBe(1);
     expect(corpo.tipo).toBe("respostas_rapidas");

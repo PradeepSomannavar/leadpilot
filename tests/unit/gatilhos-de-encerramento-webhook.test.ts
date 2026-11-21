@@ -1,34 +1,4 @@
 // @vitest-environment node
-/**
- * Os quatro gatilhos de saída da #1528 — ganho, perda, reabertura e troca de
- * responsável — e a propriedade que os torna úteis: O MESMO FATO emite o MESMO
- * evento com o MESMO corpo, não importa o botão que a pessoa apertou.
- *
- * ## Onde o fato nasce (e por que os caminhos convergem)
- *
- * Quem emite `lead.won`/`lead.lost`/`lead.reopened`/`lead.assigned` é UMA fonte
- * só: o trigger `trg_emit_event_on_lead_change` → `fn_emit_event_on_lead_change`
- * → `fn_log_event`, no banco. Arrastar o card, o botão Ganhou/Perdeu
- * (`lib/leads/encerramento.ts`), o mover em lote, o `crm_close_demand` da IA e o
- * `create_or_move_lead` todos terminam no MESMO UPDATE de `crm_leads.status` /
- * `owner_user_id`, então a igualdade de payload entre caminhos é ESTRUTURAL —
- * não há um emissor por caminho para divergir. Este arquivo fixa as duas pontas
- * dessa afirmação:
- *
- *  1. a ponta do BANCO (lida da `baseline.sql`, a fonte que o self-host aplica):
- *     o trigger só emite quando o fato mudou, com um payload que é função pura
- *     da linha — sem mudança, não há linha em `event_log`, logo não há entrega;
- *  2. a ponta do MOTOR: a linha chega com `entity_kind='lead'` (o `fn_log_event`
- *     deriva do `split_part` do event_type) e tem de virar regra rodando, com o
- *     lead hidratado, em vez de cair em `entity_kind_mismatch`.
- *
- * ## O que este arquivo NÃO prova
- *
- * Não sobe Postgres (a suíte de invariants é quem roda o trigger de verdade) e
- * não clica na tela. Aqui o banco é um Supabase em memória e o receptor é um
- * servidor HTTP local de verdade — o mesmo desenho de
- * `tests/unit/webhook-de-saida-mesma-entrega.test.ts`.
- */
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -75,12 +45,6 @@ const GATILHOS_NOVOS = ["lead.won", "lead.lost", "lead.reopened", "lead.assigned
 
 type Linha = Record<string, unknown>;
 
-/**
- * Supabase em memória no mesmo desenho do vizinho: `from(tabela)` filtra por
- * `.eq`/`.in`, `insert` grava e devolve a linha, e o construtor é "thenable" como o
- * de verdade. Acrescenta só `auth.admin.getUserById` (resolução de nome do
- * responsável sob opt-in, que confere o vínculo em `user_organizations`) e `order`.
- */
 function bancoFalso(tabelas: Record<string, Linha[]>): SupabaseClient {
   const cliente = {
     from(tabela: string) {
@@ -114,9 +78,6 @@ function bancoFalso(tabelas: Record<string, Linha[]>): SupabaseClient {
       };
       return consulta;
     },
-    // O nome do responsável vem de UMA consulta a `fn_nomes_dos_membros`
-    // (#4326, fatia 3): devolve só quem tem vínculo com a org pedida, com
-    // `full_name` e e-mail — a tool recorta o nome.
     rpc: (funcao: string, args: { p_org: string; p_ids: string[] }) => {
       if (funcao !== "fn_nomes_dos_membros") {
         return Promise.resolve({ data: null, error: { message: "rpc inesperado" } });
@@ -335,9 +296,6 @@ describe("gatilhos de encerramento, reabertura e troca de responsável (#1528)",
         actions: [{ type: "call_webhook", config: { url } }],
       },
     ]);
-    // O lead recém-perdido: a CHECK do banco exige `lost_reason` junto com
-    // `status='lost'`, então quando o trigger emite a linha JÁ traz o motivo —
-    // é por isso que `data.lead.lost_reason` pode vir da projeção.
     const perda = { lead_id: LEAD_ID, lost_reason: "Price" };
     tabelas.crm_leads![0] = leadRow({ status: "lost", lost_reason: "Price" });
     await runAutomationForEvent(banco, evento("lead.lost", perda, "evt-perda-arrasto"));
@@ -383,10 +341,6 @@ describe("gatilhos de encerramento, reabertura e troca de responsável (#1528)",
       owner_kind: "user",
     };
 
-    // O trigger do banco emite `lead.assigned` DEPOIS do UPDATE (`AFTER UPDATE`
-    // em `crm_leads`), então quando o drain lê a linha ela já carrega o novo
-    // dono — o `owner` do corpo vem da linha ATUAL, mesma doutrina do
-    // compromisso (#1612), não do payload.
     tabelas.crm_leads![0] = leadRow({ owner_user_id: BETO });
 
     await runAutomationForEvent(banco, evento("lead.assigned", atribuicao, "evt-atribuicao"));
@@ -442,9 +396,6 @@ describe("gatilhos de encerramento, reabertura e troca de responsável (#1528)",
   });
 
   it("o guard continua recusando o lead.stage_changed legado com entity_kind='lead'", async () => {
-    // A anti-duplicação de sempre: o moveLeadHandler já emite esse evento com
-    // `entity_kind='crm_lead'`; a linha legada do trigger NÃO pode rodar a
-    // mesma regra uma segunda vez.
     const { banco, tabelas } = cenario([
       {
         id: "77777777-7777-4777-8777-777777777706",
@@ -492,9 +443,6 @@ describe("o trigger do banco: a fonte única dos quatro gatilhos", () => {
     // Os dois guards de mudança, um por fato.
     expect(corpo).toContain("if new.status is distinct from old.status then");
     expect(corpo).toContain("if new.owner_user_id is distinct from old.owner_user_id");
-    // Todo emisso vem DEPOIS do primeiro guard: não existe caminho que emita
-    // sem que a coluna tenha mudado. Desde a 9337 (#4319) o gatilho chama
-    // `emit_event` direto, para o metadata (a marca do assistido) chegar à linha.
     expect(corpo.indexOf(EMISSAO)).toBeGreaterThan(corpo.indexOf("is distinct from"));
   });
 

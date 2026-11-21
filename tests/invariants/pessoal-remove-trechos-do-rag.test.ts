@@ -9,33 +9,6 @@ import {
   sql,
 } from "./gov-helpers";
 
-/**
- * O CONTATO PESSOAL TIRA OS TRECHOS JÁ INGERIDOS DO RAG (#2394, migration 0564).
- *
- * A rota do marcar zerava `conversations.usable_for_rag` — o que só impede
- * ingestões FUTURAS — e os `ai_chunks` já gravados continuavam alcançáveis por
- * `retrieve_top_k_chunks`, que filtra só organização e versão. O agente podia
- * trazer como conhecimento um trecho da conversa que alguém tirou da operação.
- *
- * O que este arquivo prova, contra o Postgres do baseline:
- *  1. o trecho do contato marcado é ALCANÇÁVEL antes e SAI de alcance depois da
- *     remoção — o par que a issue pede;
- *  2. o recorte é do CONTATO: o trecho do contato vizinho, na mesma organização,
- *     fica; o de OUTRA organização também;
- *  3. a contagem real volta (`row_count`) e a segunda chamada devolve 0 —
- *     idempotente.
- *
- * ─── SABOTAGEM (prova no CI; linha para reverter: migration 0564) ────────────
- * - `delete` sem o join com `conversations`/`contact_id`: cai o caso 2 (leva os
- *   trechos dos vizinhos e de outra organização).
- * - `delete` sem `metadata->>'conversation_id'`: cai o caso 2 (leva a fonte
- *   inteira, com trechos de outros contatos).
- * - Devolver 0 fixo em vez de `row_count`: cai o caso 3 (a contagem real).
- *
- * GOV_CONV_UNASSIGNED é do GOV_CONTACT_1 e GOV_CONV_AGENT_B é do GOV_CONTACT_2
- * (seedGov) — o par alvo/vizinho que o recorte precisa distinguir.
- */
-
 const VETOR = `(select array_fill(0.1::real, array[1536])::vector)`;
 
 const AGENTE = "dddd3333-1111-4000-8000-000000000001";

@@ -1,27 +1,4 @@
 // @vitest-environment node
-/**
- * O ESPAÇO ABERTO NASCE, E A MESMA ESCRITA JÁ LEVA O LINK (#2063, itens 2 e 3).
- *
- * O executor inteiro roda aqui contra um banco e um Google de mentira, mas com
- * a MESMA superfície que os invariantes exercem de verdade: `fn_google_appointment`
- * (claim/prepare/renew/commit/meet/idle/release) e o transporte HTTP. O que se
- * prova é ordem e conteúdo de escrita — as duas coisas que o review de 08/10
- * mediu por leitura de código e que os testes de unidade não cobriam:
- *
- *   1. com a opção ligada, a PRIMEIRA publicação já sai com o link do espaço
- *      aberto no `location` — o convidado recebe UM convite com a sala, não um
- *      convite sem link e um "alterado" cinco minutos depois;
- *   2. a passada seguinte NÃO escreve nada: o link publicado é o do espaço
- *      aberto, a projeção converge, e nenhum PATCH `sendUpdates=all` sai para
- *      os convidados;
- *   3. desligada (o padrão), o comportamento da main é o mesmo byte a byte:
- *      `conferenceData.createRequest` no POST, o link do Calendar chegando
- *      DEPOIS sem virar escrita nenhuma;
- *   4. a escrita no Google que cai DEPOIS do espaço nascer (429/5xx/rede, o
- *      503 medido pelo review de 09/10) não perde o link: a passada seguinte
- *      reentra no caminho aberto e publica COM ele — e uma segunda falha
- *      seguida não cria outro espaço nem repete escrita sem fim.
- */
 import { describe, expect, it } from "vitest";
 
 import { decidirEspacoAberto, reconcileAppointment } from "@/lib/agenda/google/sync-executor";
@@ -50,11 +27,6 @@ const conferenciaDoCalendar = () => ({
   entryPoints: [{ entryPointType: "video", uri: LINK }],
 });
 
-/**
- * Um banco de mentira com a superfície real: `rpc` fala `fn_google_appointment`
- * e `from` devolve as três tabelas que o executor lê. As semânticas de
- * `meet`/`commit` espelham `fn_meet_observe` e o `update` do commit.
- */
 function banco(opcaoLigada: boolean) {
   const linha: Record<string, unknown> = {
     id: ID,

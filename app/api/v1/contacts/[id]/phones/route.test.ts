@@ -1,15 +1,3 @@
-/**
- * POST /api/v1/contacts/[id]/phones — adicionar telefone (Spec 31, B2).
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ─────────────────────
- * - Trocar `normalizePhoneBR` por `raw` na rota/handler: o caso "inválido → 422" cai.
- * - Voltar a validar só pela régua brasileira (sem `perfilDaOrganizacao`): o caso "fora do Brasil" cai.
- * - Tirar o `error.code === "23505"` do insert: o caso "409 phone_in_use" cai.
- * - Gravar o número também como extra quando a ficha não tem principal (ou
- *   não gravar o principal): o caso "sem principal" cai.
- * - Mover `requireSupportWrite()` para depois do insert: o caso de ordem cai.
- * - Auditar antes do insert, ou também no erro: o caso "audit só no sucesso" cai.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -47,10 +35,6 @@ const EXTRA = "55555555-5555-4555-8555-555555555555";
 
 type Resultado = { data?: unknown; error?: { code?: string; message: string } | null };
 
-/**
- * Fake do cliente de sessão. Resposta por `tabela.op` (ex.: `contacts.select`),
- * e a chamada fica registrada com filtros e valores, na ordem em que aconteceu.
- */
 function fakeSupabase(resultados: Record<string, Resultado>) {
   return {
     from: (tabela: string) => {

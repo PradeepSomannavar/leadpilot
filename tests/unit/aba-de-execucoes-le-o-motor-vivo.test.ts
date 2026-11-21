@@ -1,25 +1,3 @@
-/**
- * A ABA "EXECUÇÕES" TEM QUE LER O MOTOR QUE RESPONDE.
- *
- * Par de `tests/unit/execucao-do-agente-tem-dono.test.ts`: lá se guarda a
- * ESCRITA (`llm_calls.agent_id` entra no INSERT), aqui a LEITURA (a rota da aba
- * lê `llm_calls` e traduz para o shape que a tela desenha).
- *
- * ─── O defeito ─────────────────────────────────────────────────────────────
- *
- * A rota lia `ai_agent_runs`. Medido na VPS em 2026-08-30: `ai_agent_runs` com
- * **0 linhas**, `llm_calls` com **130** de `purpose='agent_turn'` na mesma org,
- * a última no mesmo dia em que a tela dizia "Nenhuma execução ainda". Os dois
- * escritores de `ai_agent_runs` no repo são o dispatcher legado — cujo cron
- * devolve `{ skipped: true, deprecated: true }` — e o runner legado.
- *
- * ─── Por que o teste é sobre a TRADUÇÃO ────────────────────────────────────
- *
- * Trocar a tabela é metade; a outra é o vocabulário. `llm_calls.status` fala
- * `'ok' | 'erro'`, e a tabela da tela (`RunsTable`, `STATUS_VARIANT`) desenha
- * `completed | failed`. Sem traduzir, o badge cai no `?? "outline"` e mostra a
- * palavra crua do banco — a tela funcionaria e mentiria de outro jeito.
- */
 import { describe, expect, it } from "vitest";
 
 import { paraLinhaDeExecucao } from "@/app/api/v1/ai/agents/[id]/runs/route";

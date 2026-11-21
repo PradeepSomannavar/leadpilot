@@ -1,10 +1,3 @@
-/**
- * #3917 — a leitura dos fatos do CRM do contato e o texto que vai ao prompt.
- *
- * O que se prova aqui é o que o prompt não pode fazer sozinho: escopo por
- * organização, só negócio ABERTO, teto de tamanho, determinismo e falha que não
- * derruba o turno.
- */
 import { describe, expect, it, vi } from 'vitest';
 
 import {

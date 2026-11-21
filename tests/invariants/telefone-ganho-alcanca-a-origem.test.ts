@@ -3,18 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { GOV_ORG, GOV_SESSION, GOV_VIEWER, lastLine, seedGov, sql } from "./gov-helpers";
 import { motivoDoErro } from "./psql-transporte";
 
-/**
- * 0670 (#2812) — `contact.phone_added` alcança a origem do atendimento.
- *
- * O PATCH de contatos emite o evento pelo admin client, sem `service_origin`.
- * Sem o tipo em `fn_service_event_contact`, o `emit_event` não carimbava a
- * origem e `fn_service_event_origin` o recusava com
- * `service_event_origin_unsupported` (`PT409`): a regra "ganhou telefone →
- * enviar WhatsApp" terminava `failed` com `service_boundary_stale` — o mesmo
- * defeito da #2326 (0551). E, como o aniversário, o tipo é do servidor: um
- * viewer não o emite.
- */
-
 // Contato e conversa próprios: os do seed são mexidos por outros arquivos.
 const CONTATO = "cccccccc-3333-4000-8000-000000002812";
 const CONVERSA = "cccccccc-4444-4000-8000-000000002812";

@@ -1,6 +1,3 @@
-/**
- * A escada de fusos — quem vence quem, e o que acontece quando ninguém serve.
- */
 import { describe, expect, it } from "vitest";
 
 import { FUSO_PADRAO, fusoUtilizavel, fusoValido } from "./fusos";

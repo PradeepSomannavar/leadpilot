@@ -3,35 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Sessao from "@/lib/channels/meta/session";
 
-/**
- * MODELO DE MENSAGEM: CRIAR, EDITAR E APAGAR PELO CRM TAMBÉM NO CANAL OFICIAL
- * DIRETO (#3635, fatia 1).
- *
- * ─── O que estava quebrado ───────────────────────────────────────────────────
- *
- * Quem usa o canal oficial DIRETO saía do CRM, criava o modelo no Gerenciador do
- * WhatsApp, esperava a aprovação e voltava para "Sincronizar". Quem usa o canal
- * de PARCEIRO já criava, editava e apagava pela tela. O modelo pertence à CONTA
- * (WABA), não ao tipo de conexão.
- *
- * ─── O que este arquivo prova, caso a caso ───────────────────────────────────
- *
- * 1. criar sai para `/{waba_da_sessao}/message_templates` com o token DA SESSÃO
- *    (duble de `fetch`: a URL e o header são asseridos, não o "chamou a
- *    plataforma");
- * 2. editar resolve o id da VARIANTE (nome + idioma) e faz `POST /{id}`;
- * 3. apagar manda o `hsm_id` (uma variante, não todas) e tira do espelho;
- * 4. apagar modelo EM USO pede confirmação (409) e não toca a plataforma;
- * 5. conexão sem `whatsapp_business_management` devolve 403 com o nome do
- *    escopo, em vez de 500/502 "não deu";
- * 6. conexão sem WABA para o número NÃO chama a plataforma — o isolamento entre
- *    contas é isso, e o erro é claro (409);
- * 7. CONTROLE CRÍTICO: o canal de PARCEIRO continua usando o host e o token
- *    dele, com o mesmo cliente (`lib/channels/templates-graph.ts`), sem herdar
- *    nada desta fatia.
- *
- * Medir: `pnpm exec vitest run tests/unit/modelo-oficial-direto-crud.test.ts`
- */
 const h = vi.hoisted(() => ({
   role: vi.fn(),
   audit: vi.fn(),
@@ -65,9 +36,6 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (tabela: string) => {
       h.consultas.push(tabela);
-      // O espelho OBEDECE aos filtros: um duble que devolve toda linha a qualquer
-      // `eq` deixava passar o apagar que filtrava pela coluna errada (as linhas do
-      // canal oficial têm `channel_session_id` nulo) e o modelo de OUTRA conexão.
       const filtros: ((r: Record<string, unknown>) => boolean)[] = [];
       let apagando = false;
       const q = {
@@ -124,12 +92,6 @@ const SESSAO = {
   phoneNumberId: "PN-DA-SESSAO",
 };
 
-/**
- * As duas linhas do espelho com o MESMO nome e idioma, como o banco as grava: a
- * do canal oficial chaveia pela WABA e deixa a conexão nula
- * (`lib/channels/meta/template-sync.ts`); a do parceiro grava a conexão dele e a
- * conta do provedor no lugar da WABA (`partner/templates`).
- */
 const LINHA_OFICIAL = {
   id: "tpl-oficial",
   organization_id: "org-da-sessao",
@@ -163,11 +125,6 @@ beforeEach(() => {
   h.role.mockResolvedValue(AUTORIZADO);
   h.sessao.mockResolvedValue(SESSAO);
   h.wabaDoNumero.mockResolvedValue("WABA-DA-SESSAO");
-  // O duble responde pelo NÚMERO PEDIDO — e é isso que impede o teste de passar
-  // por acidente: a rota resolve a credencial uma vez para o sync e o binding
-  // resolve DE NOVO para a chamada de gestão. Se a segunda resolução pedir o
-  // número do ambiente (o comportamento de antes da fatia), ela recebe o token de
-  // OUTRA conta, e a asserção do header pega.
   h.creds.mockImplementation(
     async (_db: unknown, q: { phoneNumberId?: string }) =>
       q?.phoneNumberId === "PN-DA-SESSAO"
@@ -219,9 +176,6 @@ describe("canal oficial direto — criar", () => {
       category: "UTILITY",
       components: CORPO,
     });
-    // A credencial foi pedida com o NÚMERO da sessão (não com id de conta), e a
-    // ÚLTIMA resolução é a que assina a chamada — a rota resolve antes para o
-    // sync, e é a segunda que importa aqui.
     expect(h.creds).toHaveBeenLastCalledWith(expect.anything(), {
       organizationId: "org-da-sessao",
       phoneNumberId: "PN-DA-SESSAO",
@@ -273,9 +227,6 @@ describe("canal oficial direto — editar", () => {
       )
       .mockResolvedValueOnce(fetchOk({ success: true, id: "777", name: "boas_vindas" }));
 
-    // O corpo tem variável, então leva a amostra: sem ela a régua da #3635
-    // recusa o payload antes de chegar aqui — e o que este caso mede é o
-    // caminho de EDIÇÃO (id da variante + POST no nó), não a validação.
     const NOVOS = [{ type: "BODY", text: "Oi {{1}}", example: { body_text: [["Ana"]] } }];
     const res = await post({ acao: "editar", ...ALVO, components: NOVOS });
 
@@ -348,9 +299,6 @@ describe("canal oficial direto — apagar", () => {
 });
 
 describe("canal oficial direto — só o modelo DESTA conexão", () => {
-  // O espelho é da organização inteira, e a aba oficial o lista assim. Um modelo
-  // da conexão do PARCEIRO aparece ali — e editar/apagar pela rota oficial mira
-  // a WABA oficial pelo NOME: apagar é irreversível na plataforma.
   it("⭐ editar modelo de OUTRA conexão é recusado e não toca a plataforma", async () => {
     h.espelho = [LINHA_DO_PARCEIRO];
     const fetchSpy = vi.spyOn(globalThis, "fetch");
@@ -469,23 +417,6 @@ describe("CONTROLE CRÍTICO — o canal de PARCEIRO não mudou", () => {
   });
 });
 
-/**
- * OS LIMITES E OS EXEMPLOS, CONFERIDOS ANTES DE FALAR COM A PLATAFORMA (#3635, 2).
- *
- * ─── O que estava errado ─────────────────────────────────────────────────────
- *
- * `components` viajava cru até a Meta. Um corpo de 1500 caracteres e uma
- * variável `{{n}}` sem amostra saíam daqui como se estivessem bons, e a recusa
- * voltava horas depois com um erro genérico — sem dizer qual campo estourou nem
- * qual variável ficou sem exemplo. O operador corrigia por tentativa.
- *
- * ─── O que estes casos prendem ───────────────────────────────────────────────
- *
- * 1. reprovado é 422 NOMEANDO o campo (`error.details`), não 502 "não deu";
- * 2. a fronteira é inclusiva: 1024 passa e chega na plataforma, 1025 não;
- * 3. o dublê de `fetch` NÃO é chamado nas recusas — sem chamada nova à Meta;
- * 4. editar é barrado pelo mesmo caminho que criar.
- */
 describe("canal oficial direto — limites e exemplos ANTES da plataforma", () => {
   const corpoDe = (n: number, exemplo?: string[][]) => [
     { type: "BODY", text: "a".repeat(n), ...(exemplo ? { example: { body_text: exemplo } } : {}) },

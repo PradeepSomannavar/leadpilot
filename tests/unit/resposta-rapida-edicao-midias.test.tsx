@@ -1,11 +1,3 @@
-/**
- * Edição das imagens da resposta rápida (#2526): a ORDEM remover-antes-de-subir
- * e o retry que não sobe de novo o que já entrou.
- *
- * (1) O teto de 5 vale a cada upload. Se a nova subisse antes do PATCH que
- *     remove, trocar uma imagem num template cheio daria 422.
- * (2) Se o 2º upload falha, salvar de novo sobe só ele — o 1º já está na linha.
- */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,25 +1,3 @@
-/**
- * O NASCIMENTO DA PROPOSTA DE CAMPO DO CARD (issue #3316).
- *
- * São DUAS as fronteiras que este arquivo confere, porque as duas já doeram em
- * produtos parecidos:
- *
- *  1. A da GRAVAÇÃO — `proporCamposDoNegocio` NUNCA toca em
- *     `crm_leads.custom_fields`. O dublê instrumenta o `update` de `crm_leads`
- *     e o teste o cobra: sem a fila de confirmação, um voucher com o hotel errado
- *     viraria card errado sem ninguém ver.
- *  2. A do FUNIL — a proposta é SÓ para `pipeline.settings.fields` (os campos do
- *     CARD, escopo `negocio`): chave fora do funil, campo de escopo `contato`,
- *     fora da lista de opções, fora do `padrao` (#2730) e sem trecho de origem
- *     não nascem — cada um com seu motivo, que é o que a ferramenta devolve ao
- *     modelo para ele aprender.
- *
- * O cliente fake de Supabase é o mesmo desenho de
- * `lib/contacts/proposta-de-dado.test.ts`: as recusas dependem de estado (o
- * negócio existe? o funil declara o campo? o valor já está no card?), e sem
- * dublê elas só seriam exercitáveis contra um banco — o que deixaria este
- * arquivo mudo na máquina de quem roda `pnpm test:unit` sem Docker.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
@@ -58,20 +36,10 @@ const FUNIL = {
   ],
 };
 
-/**
- * O mínimo que a régua encosta: lê o negócio, lê o funil e insere na fila.
- * Qualquer `update` em `crm_leads` é capturado — é a asserção de que nada grava
- * no card sem confirmação humana.
- */
 function dbFalso(opcoes: {
   lead: Linha | null;
   settings?: unknown;
   erroNoInsert?: { code?: string };
-  /**
-   * A proposta PENDENTE que já ocupa a chave (o `23505` do índice único
-   * parcial). Só é consultada no caminho de colisão: é lá que se distingue
-   * "já existe" de "existe uma VENCIDA bloqueando".
-   */
   propostaPendente?: Linha | null;
 }) {
   const inseridas: Linha[] = [];
@@ -218,10 +186,6 @@ describe("a proposta NASCE na fila, e o card fica intocado", () => {
   });
 
   it("⭐ 23505 de uma proposta VENCIDA não é idempotência: ela é encerrada e a nova nasce", async () => {
-    // O caso real: o voucher é relido no dia seguinte ao vencimento. A linha
-    // morta continua `pending` (ninguém varreu ainda) e ocupa o índice único
-    // parcial. Sem este ramo, a pessoa via "ja_existe_proposta" para sempre e a
-    // fila nunca nascia de novo.
     const { db, inseridas, propostasEncerradas } = dbFalso({
       lead: leadDoCard({}),
       settings: FUNIL,
@@ -456,15 +420,6 @@ describe("um lote de documento: o que nasce e o que não nasce, lado a lado", ()
   });
 });
 
-// ═══════════════════════════════════════════════════════════════════════════
-// A VARREDURA (consumidor de `expires_at`) e a régua do prazo
-// ═══════════════════════════════════════════════════════════════════════════
-
-/**
- * Cliente mínimo para a varredura: `select().eq().eq().lt()` devolve as linhas
- * que casam DE VERDADE (o `.lt()` é aplicado), e `update().eq().eq()` marca.
- * Sem aplicar o filtro, "venceu as vencidas" passaria por construção.
- */
 function dbDaVarredura(linhas: Linha[]) {
   const encerradas: string[] = [];
   const b: Record<string, unknown> = {

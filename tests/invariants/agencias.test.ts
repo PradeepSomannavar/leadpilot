@@ -437,9 +437,6 @@ describe("agências: autorização real no banco", () => {
     );
   });
 
-  // ─── Doc 321 (1A): módulo opcional, desligado de fábrica ────────────────────
-  // Desligar não é só esconder a tela: o banco para de conceder. Os três casos
-  // medem as três portas — a sessão já aberta, abrir/criar, e as policies.
   async function desligarModulo() {
     await db.query("reset role");
     await db.query("delete from platform_config where chave='MODULO_AGENCIAS'");

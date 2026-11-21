@@ -8,25 +8,6 @@ import {
   RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO,
 } from "@/lib/retencao/politica";
 
-/**
- * AS OBSERVAÇÕES DO JEV (migration 0421) — isolamento, escrita, vocabulário e prazo.
- *
- * ═══ Por que um arquivo próprio, e não uma linha em rls-isolation.test.ts ═══
- *
- * `tests/invariants/**` existente é congelado pelo pre-commit do gov-loop
- * (`loop/hooks/freeze-invariants.sh`): acrescentar a tabela a `TABLES` é editar
- * um invariante que já existe, e a válvula é reservada ao flip de `test.fails`
- * numa sessão humana. Arquivo NOVO passa. Aqui mora a prova comportamental
- * inteira — JWT simulado, contagem cross-org nos dois sentidos, controle
- * positivo —, e `rls-completude-varredura.test.ts` precisa de UMA linha em
- * `PROVA_PROPRIA` apontando para cá: edição de arquivo congelado, ato de uma
- * sessão humana. Até ela entrar, aquela varredura acusa `jev_observacoes` — que
- * é o gate funcionando, e não defeito da tabela.
- *
- * Conectar como `postgres` mediria NADA (rolbypassrls = t): aqui é `set role
- * authenticated` + `request.jwt.claims`, o caminho da produção.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode esta suíte via `pnpm test:db` (scripts/test-db.sh)");

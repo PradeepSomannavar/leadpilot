@@ -1,23 +1,3 @@
-/**
- * A TELA DE /admin/email NÃO DEVOLVE O TEXTO CRU DO POSTGRES (issue #2804).
- *
- * O defeito medido: salvar um servidor SMTP com `_` no endereço (o nome do
- * contêiner de um relé rodando na própria VPS) batia na CHECK
- * `platform_smtp_settings_host` e o toast mostrava
- *
- *   new row for relation "platform_smtp_settings" violates check constraint ...
- *
- * O conserto tem duas metades, e as duas são medidas aqui:
- *
- *   1. a action valida o formato ANTES de qualquer escrita (espelhando a CHECK,
- *      que segue sendo a fonte da verdade no banco);
- *   2. `saveSmtpConfig` mapeia a violação prevista para a mensagem do campo e
- *      qualquer outro erro para a genérica — o texto do banco fica SÓ no log do
- *      servidor, nunca no toast.
- *
- * A action roda de VERDADE (com o `lib/email/config` real): o banco é a única
- * borda dublada, então o caminho testado é o mesmo que a tela percorre.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -209,16 +189,6 @@ describe("o endereço do servidor SMTP não chega cru à tela (issue #2804)", ()
   });
 });
 
-/**
- * A régua da tela e a do banco são a MESMA (guarda trazida do #3227, de
- * @webtecnica). São três cópias — `lib/email/config.ts`, a migration 0669 e o
- * apêndice do baseline — e uma que ande sozinha devolve o defeito da #2804: a
- * tela aceita, o banco recusa, ou o contrário.
- *
- * No baseline há DUAS ocorrências da constraint: a do dump (velha, sem `_`) e a
- * do apêndice (a que vale, porque o apêndice roda por último). Só a ÚLTIMA é
- * comparada. A 0333 fica de fora: é a régua antiga, que a 0669 substitui.
- */
 describe("a régua da tela e a do banco são a mesma (#2804)", () => {
   const CHECK_DO_HOST =
     /(?:add )?constraint platform_smtp_settings_host\s+check \(smtp_host is null or smtp_host ~ '([^']+)'\)/g;

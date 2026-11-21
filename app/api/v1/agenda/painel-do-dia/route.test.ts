@@ -1,18 +1,3 @@
-/**
- * GET /api/v1/agenda/painel-do-dia — a rota do painel do dia (#4029, saída 3).
- *
- * O que este teste protege:
- *
- *  - **200 com o id de requisição**, que é o contrato de toda rota `/api/v1`
- *    (`ok()` põe `X-Request-Id` no header). Sem ele, um erro relatado pela tela
- *    não acha o log.
- *  - **A leitura é só-sessão e com piso `viewer`**, o mesmo da agenda: quando
- *    `requireRole` recusa, a resposta DELE é o que sai — a rota não inventa uma
- *    segunda régua.
- *  - **O recorte é o dia pedido**, e a rota chega ao leitor com o fuso da
- *    ORGANIZAÇÃO (não o do navegador, não UTC).
- *  - **Dia malformado é 422**, antes de qualquer consulta.
- */
 // @vitest-environment node
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";

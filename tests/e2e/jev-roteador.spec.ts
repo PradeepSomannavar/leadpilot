@@ -1,24 +1,3 @@
-/**
- * O JEV NO ROTEADOR, PELA TELA — "Testar classificação" com as duas escolhas.
- *
- * O e2e do CI não sobe o agent-worker, então nenhum turno do agente passa por
- * aqui (o caminho do turno é `tests/invariants/jev-roteador-no-turno.test.ts`).
- * O que a pessoa VÊ do Jev no roteador é o cartão, com as três tarefas, e a tela
- * "Testar classificação" do roteador, que roda a mesma pergunta dentro do Next
- * — e é por ela que esta spec prova a tarefa, contra o dublê HTTP do Jev
- * (`scripts/duble-jev-e2e.mjs`), com a escolha dele FORÇADA por
- * `DUBLE_JEV_RESPOSTAS`: sem isso o dublê escolheria a primeira opção, e a tela
- * mostraria o mesmo agente dos dois lados sem provar que lê a resposta dele.
- *
- * A chave e o "ligar" vão pela API da própria aplicação (sessão do admin): a
- * jornada deles pela tela é a `jev-decisoes-rapidas`. O roteador, os agentes e
- * o número são semeados pelo service role e apagados no fim.
- *
- * Precondições: `pnpm e2e:env` (JEV_API_BASE_URL apontando para a porta do
- * dublê, que esta spec sobe e derruba sozinha) e o app buildado.
- *
- *   pnpm e2e:build && pnpm exec playwright test tests/e2e/jev-roteador.spec.ts
- */
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
@@ -224,17 +203,6 @@ test.describe("Jev no roteador — Testar classificação, pela tela", () => {
     await limparOJev(orgId);
     await semearORoteador();
 
-    // A PRÉ-CONDIÇÃO "a empresa tem IA de sempre" é desta spec, não de quem roda
-    // antes dela. Sem uma chave de conversa VALIDADA e decifrável, o cartão fica
-    // "sozinho" (o Jev decide o clima sem com quem comparar), e o "observando" que
-    // esta spec afirma nunca aparece — medido rodando a spec sozinha e também
-    // depois do seed de follow-up, cuja credencial nasce sem validação e com bytes
-    // de enfeite no lugar da chave. A chave é falsa (o CI não tem IA): cadastrada
-    // pela rota real, ela fica cifrada de verdade; o teste de fundo a recusa, e
-    // só DEPOIS de ele terminar a validação é marcada à mão — senão o resultado
-    // dele sobrescreveria a marca. A mesma chave falsa é a "sua IA" que "não
-    // respondeu" no Testar classificação. O provedor é o da organização do seed
-    // (anthropic): a IA de sempre é a do provedor que a empresa escolheu.
     await test.step("a IA de sempre da empresa: uma chave de conversa cadastrada e validada", async () => {
       const criou = await page.request.post("/api/v1/ai/credentials", {
         data: {

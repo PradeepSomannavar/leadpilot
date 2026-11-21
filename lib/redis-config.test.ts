@@ -2,12 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { validarConfigRedisRest } from "./redis-config";
 
-/**
- * Os casos inválidos NÃO são inventados: são as três formas que um `.env` de
- * self-host produz sozinho (aspas do arquivo, a linha inteira colada, a quebra
- * do heredoc), mais a que o Zod de `lib/env.ts` deixa passar por não validar
- * URL (`required()` puro, sem `.url()`).
- */
 const url = "https://example.upstash.io";
 const token = "AXY-test-token";
 
@@ -17,9 +11,6 @@ describe("configuração REST do Redis", () => {
   });
 
   it("aceita o endereço do contêiner do kit self-host, com porta e sem TLS", () => {
-    // CONTROLE POSITIVO. Sem ele, um validador "seguro" que reprovasse tudo
-    // deixaria os casos abaixo verdes e derrubaria toda instalação em VPS: o
-    // `.env.hostgator.example` aponta para o contêiner `srh` em http.
     expect(validarConfigRedisRest("http://srh:80", token)).toEqual({ ok: true, reason: "ok" });
   });
 

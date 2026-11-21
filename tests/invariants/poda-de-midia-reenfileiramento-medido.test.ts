@@ -1,29 +1,3 @@
-/**
- * Reenfileirar um caminho que JÁ SAIU da fila (migration 0434, issue #1739).
- *
- * A 0432 enfileirava com `on conflict (bucket, object_path) do nothing` sobre
- * um `unique (bucket, object_path)`, e o worker marca a linha como `deleted`
- * (`lib/lgpd/storage-redaction-queue.ts`) sem nada a remover depois. A
- * consequência medida na issue: um arquivo NOVO gravado num caminho que já saiu
- * era engolido num no-op silencioso — nunca mais podado —, e a fila crescia sem
- * teto.
- *
- * O reaproveitamento de `object_path` NÃO é teórico (medido antes do conserto):
- * `app/api/v1/cron/contact-avatars/route.ts:204` grava
- * `${org}/avatars/${contactId}.jpg` com `upsert: true` — caminho estável por
- * contato, regravado a cada refresh —, e `workers/media-persist-worker.ts:122`
- * usa `storagePathFor` (determinístico por mensagem, regravado no retry).
- *
- * O que este arquivo vigia, cada um por um modo de falha concreto:
- *   - `deleted` reabre quando o mesmo caminho volta a ser pedido (vencida E órfão);
- *   - `skipped` reabre do mesmo jeito;
- *   - `pending` e `failed` em curso NÃO são tocados (o `where` do `do update`);
- *   - linha `deleted` com mais de 90 dias é expurgada no mesmo cron; a recente
- *     e a `pending` antiga ficam;
- *   - a rodada seguinte continua idempotente: reabrir não enfileira duas vezes.
- *
- * Arquivo NOVO porque `tests/invariants/**` é congelado.
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
@@ -109,9 +83,6 @@ beforeEach(() => {
 
 describe("fn_enfileirar_midia_vencida — reenfileiramento (0434)", () => {
   it("deleted reabre pela via da VENCIDA: o pedido novo volta a pending e a mensagem perde o arquivo", () => {
-    // O arquivo sumiu uma vez (`deleted`); alguém gravou um arquivo NOVO no
-    // mesmo caminho e a retenção voltou a enfileirar. Com o `do nothing` da
-    // 0432 este pedido era engolido e o arquivo novo ficava fora da poda.
     sql(linhaFila(MENSAGEM, "deleted", { attempts: 1, enqueuedDias: 40, processadaDias: 30 }));
 
     const r = rodar();
@@ -123,9 +94,6 @@ describe("fn_enfileirar_midia_vencida — reenfileiramento (0434)", () => {
   });
 
   it("skipped reabre pela via do ÓRFÃO: o avatar reaproveitado volta para a fila", () => {
-    // O caso do avatar: caminho estável por contato, `upsert` a cada refresh.
-    // «Objeto não existe» (skipped) numa rodada anterior não pode segurar o
-    // caminho para sempre — o objeto novo de hoje tem de entrar na fila.
     sql(objeto(AVATAR_PULADO, 50));
     sql(linhaFila(AVATAR_PULADO, "skipped", { attempts: 1, enqueuedDias: 20, processadaDias: 20 }));
 
@@ -144,14 +112,6 @@ describe("fn_enfileirar_midia_vencida — reenfileiramento (0434)", () => {
 
     const r = rodar();
 
-    // Nenhum dos dois órfãos entra (o filtro conta só linha EM CURSO como
-    // «já na fila») e nenhum é reescrito; a única entrada é a vencida do
-    // fixture, que nunca teve linha nenhuma.
-    // `expurgadas` entra no objeto esperado pela 0435 (#1765): `toEqual` do
-    // Vitest é exato EM CHAVE, e este congelado fiscaliza o retorno INTEIRO.
-    // Aqui é 0 porque o fixture desta rodada não tem linha `deleted` de
-    // retenção mais velha que 90 dias — a `pending` e a `failed` em curso não
-    // entram no expurgo, e é o que a própria linha 176 volta a medir depois.
     expect(r).toEqual({ vencidas: 1, orfas: 0, expurgadas: 0 });
     expect(estado(AVATAR_PENDENTE)).toBe("pending|2|NULO|storage_remove_failed");
     expect(estado(AVATAR_FALHO)).toMatch(/^failed\|3\|[^N]/);
@@ -178,12 +138,6 @@ describe("fn_enfileirar_midia_vencida — reenfileiramento (0434)", () => {
 
     const segunda = rodar();
 
-    // `expurgadas` entra no objeto esperado pela 0435 (#1765): `toEqual` do
-    // Vitest é exato EM CHAVE, e este congelado fiscaliza o retorno INTEIRO.
-    // Aqui é 0 pela lei que este arquivo mede: a linha desta rodada tem 40
-    // dias, longe da janela de 90 dias do expurgo, e quem a reabriu é o passo 1
-    // (a `do update` da 0434) — nada saiu da fila. A contagem diferente de zero
-    // é `poda-de-midia-contagem-do-expurgo.test.ts` que mede.
     expect(segunda).toEqual({ vencidas: 0, orfas: 0, expurgadas: 0 });
     expect(naFila(MENSAGEM)).toBe(1);
     expect(estado(MENSAGEM)).toBe("pending|0|NULO|NULO");

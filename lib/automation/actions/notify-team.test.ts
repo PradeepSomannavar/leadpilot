@@ -1,39 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * `notify_team` — a ação que avisa a EQUIPE na virada para ganho (#2642).
- *
- * ─── O que este arquivo reprova enquanto a ação NÃO EXISTE ─────────────────
- *
- * Todos os testes de execução abaixo morrem no `getAction("notify_team")!`:
- * sem ação registrada, o executor é `undefined` e o `!` derruba o teste. Ele
- * fica VERMELHO sozinho na main — que é a prova pedida pela issue — e só fica
- * verde quando a ação existe, se registra e entrega pelo canal certo.
- *
- * ─── As três coisas que a ação tem de provar ───────────────────────────────
- *
- * 1. O schema deixou UM caminho: `canal` é o literal `whatsapp`. O ramo de
- *    e-mail e o `membro_id` saíram com o recorte do PR #2834 — o e-mail para
- *    uma pessoa da equipe é o destinatário "membro da equipe" do `send_email`
- *    (ver `send-email.test.ts`, que é onde o vínculo do membro é cobrado).
- * 2. O WhatsApp sai pelo NÚMERO QUE O ADMIN CADASTROU em `config_aviso_de_caso`
- *    — não por nada escrito na regra — e só depois da CHECAGEM DE CAPACIDADE
- *    do canal (arquivado/pausado/desligado não recebe). Sem configuração, a
- *    resposta é `skipped` dizendo isso, nunca um envio para número inventado.
- * 3. NÃO abre conversa com o lead: o `sendMessageHandler` (o caminho que cria
- *    `messages` e conversa) tem de ficar INTACTO em todo o arquivo. É a prova
- *    negativa — e é ela que separa esta ação de `send_whatsapp_message`.
- * 4. O resumo é MONTADO NO DISPARO, só com dado de forma fixa (pontuação
- *    NUMÉRICA, sem o motivo em texto — doc 176, A). A propriedade "nenhum
- *    texto livre da conversa" mora em `resumo-sem-texto-livre.test.ts`.
- *
- * ─── O dublê ───────────────────────────────────────────────────────────────
- *
- * `ctx.admin` é um fake de PostgREST com as seis tabelas que a ação lê. Ele é
- * genérico de propósito: filtrar por coluna é o contrato do supabase-js, e um
- * dublê que só soube responder as consultas de HOJE viraria mentira no dia em
- * que a ação mudasse a ordem dos `.eq`.
- */
 const transporte = vi.hoisted(() => ({
   configurado: vi.fn(async () => true),
   resolveDestino: vi.fn(async (_org: string, _canal: unknown, telefone: string) => telefone),
@@ -209,10 +175,6 @@ describe("notify_team — a ação que NÃO EXISTE ainda (#2642)", () => {
     });
     expect(comNumero.success).toBe(false);
 
-    // O ramo de e-mail saiu com o recorte do PR #2834: uma regra que ainda peça
-    // `email` morre AQUI, e não sai pelo WhatsApp como se o pedido tivesse sido
-    // respeitado. (É o alvo da prova de sabotagem: devolver o `z.enum` com
-    // `email` deixa este `expect` vermelho.)
     const canalEmail = actionSchema.safeParse({ type: "notify_team", config: { canal: "email" } });
     expect(canalEmail.success).toBe(false);
 
@@ -249,9 +211,6 @@ describe("notify_team — WhatsApp, pelo número que o ADMIN cadastrou", () => {
     expect(corpo.split("\n")).toContain("Pontuação: 72%");
     expect(corpo).not.toContain("dois compromissos marcados");
     expect(corpo).toContain("Cliente: Maria");
-    // O valor sai pelo formatador do produto (`lib/propostas/moeda.ts`), que
-    // usa o espaço NÃO-QUEBRÁVEL do `toLocaleString` — comparar com um literal
-    // de espaço comum reprovaria o formato certo por um byte invisível.
     expect(corpo).toContain(`Valor: ${formatarMoeda(120_000, "BRL")}`);
   });
 
@@ -286,9 +245,6 @@ describe("notify_team — WhatsApp, pelo número que o ADMIN cadastrou", () => {
   });
 
   it("canal desconhecido não sai pelo WhatsApp fingindo que foi respeitado", async () => {
-    // O schema já recusa `email` na porta; esta é a defesa do executor para uma
-    // regra gravada antes do recorte (ou escrita direta no banco). O que NÃO
-    // pode acontecer é o aviso sair pelo WhatsApp com o canal pedido ignorado.
     const r = await getAction("notify_team")!.execute(ctx(adminFake(tabelasComTudo())), {
       canal: "email",
     });

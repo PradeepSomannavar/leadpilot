@@ -1,10 +1,3 @@
-/**
- * `encerrarPushDesteAparelho` — desligar os alertas e sair encerram o push do
- * aparelho: o servidor esquece a inscrição (DELETE, que precisa da sessão) e o
- * navegador cancela a dele. Nunca lança: a saída não pode depender da rede.
- *
- * Roda com: npx vitest run lib/notifications/push_client.test.ts
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -143,15 +136,6 @@ describe("syncPushSubscription", () => {
     expect(JSON.parse(String((put![1] as RequestInit).body)).tipos_calados).toEqual(["message"]);
   });
 
-  /**
-   * ISSUE #3116 — a recusa 422 da rota não pode ser engolida.
-   *
-   * O PUT responde `{ error: { code: "validation_failed" } }` com 422 (o
-   * serviço de push fora da lista de `servicos-de-push.ts`). No código ANTIGO
-   * a função não olhava `res.ok` e devolvia `void`: a tela ligava o interruptor
-   * e nada avisava. Este caso é o que fica VERMELHO se o tratamento de
-   * `!res.ok` sair — a sabotagem do PR exercita exatamente isto.
-   */
   it("PUT recusado (422): a função REPORTA a recusa com a frase do servidor", async () => {
     fetchFalso.mockImplementation(async (...args: unknown[]) => {
       const init = args[1] as RequestInit | undefined;
@@ -190,16 +174,6 @@ describe("syncPushSubscription", () => {
     expect(resultado.motivo).toBe("");
   });
 
-  /**
-   * ═══ ISSUE #3164 — O `ignorado` DIZ QUAL CAMINHO FOI ═══
-   *
-   * Estes caminhos devolviam TODOS o mesmo `ignorado`, sem motivo, e a tela só
-   * tratava `recusado`/`sem_rede`: nesse caso o interruptor de Push ficava
-   * ligado, nenhum aviso chegava e nada era dito. Cada caso abaixo NOMEIA um
-   * caminho — sem eles, um motivo trocado (dizer "sem VAPID" a quem está sem
-   * service worker) passaria despercebido, e a frase na tela daria a causa
-   * errada.
-   */
   describe("o `ignorado` diz QUAL caminho não inscreveu", () => {
     it("sem o par VAPID na instalação: motivo `sem_vapid`", async () => {
       fetchFalso.mockImplementation(async () =>
@@ -237,9 +211,6 @@ describe("syncPushSubscription", () => {
       expect(pushNaoEntrega(resultado)).toBe(true);
     });
 
-    // O navegador LANÇA aqui (NotAllowedError, modo privado, Push desligado no
-    // sistema). Antes esta rejeição escapava: `onToggle` a descartava e o
-    // interruptor ficava ligado na tela — a mesma classe da #3116.
     it("o navegador recusa criar a inscrição: motivo `navegador_recusou`, sem rejeitar", async () => {
       subscribe.mockRejectedValueOnce(new Error("NotAllowedError"));
 
@@ -274,9 +245,6 @@ describe("syncPushSubscription", () => {
       }
     });
 
-    // Não dá para LER a configuração: o `fetch` do GET não chegou ao servidor ou
-    // a resposta não era JSON. Dizer "esta instalação não tem o par VAPID" aqui
-    // seria chutar a causa — é o mesmo caso do PUT sem rede, e a tela já diz esse.
     it("GET da configuração não responde: `sem_rede`, nunca `sem_vapid`", async () => {
       fetchFalso.mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
@@ -287,12 +255,6 @@ describe("syncPushSubscription", () => {
     });
   });
 
-  /**
-   * A TABELA, EM UM LUGAR SÓ (issue #3164): qual causa desliga o interruptor.
-   *
-   * É a decisão que a tela executa — deixá-la espalhada em `if`s é como o
-   * defeito nasceu.
-   */
   describe("pushNaoEntrega — a tabela causa × interruptor", () => {
     it("`ativo` não desliga; `recusado`/`sem_rede` desligam (o que a #3116 já mede)", () => {
       expect(pushNaoEntrega({ situacao: "ativo", motivo: "" })).toBe(false);

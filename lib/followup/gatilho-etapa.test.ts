@@ -9,16 +9,6 @@ import {
   type PointerDeEtapa,
 } from "./gatilho-etapa";
 
-/**
- * A DECISÃO do gatilho de etapa, isolada do banco. O que este arquivo vigia é
- * o que o produtor faz com um evento: quando ignora, quando consulta, quando
- * enrolla e o que grava de proveniência. As garantias que só o Postgres pode
- * dar — o índice `idx_followup_enrollments_one_live`, o gate contra
- * `ai_agent_versions` real — vivem em `tests/invariants/followup-gatilho-etapa.test.ts`,
- * porque um fake que devolve `inserted:false` prova apenas que o código lê a
- * própria fixture.
- */
-
 const ORG = "11111111-1111-1111-1111-111111111111";
 const POINTER = "22222222-2222-2222-2222-222222222222";
 const AGENT = "33333333-3333-3333-3333-333333333333";
@@ -204,11 +194,6 @@ describe("aplicaGatilhoDeEtapa — o gate do agente", () => {
 });
 
 describe("aplicaGatilhoDeEtapa — o enrollment que nasce", () => {
-  // ⚠️ `next_eval_at` NÃO aparece no objeto esperado, e a ausência é o
-  // contrato: desde a migration 0147 o produtor OMITE o campo para o
-  // `default now()` do BANCO decidir — gravar o "agora" do processo produz um
-  // instante que ainda é futuro para o claim, e o enrollment perde um tick
-  // inteiro. Se este campo voltar a aparecer aqui, o defeito voltou.
   it("fluxo armado e liberado → 1 enrollment no nó de gatilho, com o agente pinado", async () => {
     const reg = registro();
     const s = await aplicaGatilhoDeEtapa(
@@ -304,11 +289,6 @@ describe("aplicaGatilhoDeEtapa — o enrollment que nasce", () => {
   });
 });
 
-/**
- * Doc 301 = B (#4319): a IA no modo ASSISTIDO não inscreve o contato numa
- * sequência — sequência fala com o cliente. A mesma linha SEM a marca é o
- * controle: ela inscreve, então o zero de cima não é fixture morta.
- */
 describe("aplicaGatilhoDeEtapa — a IA no modo assistido (doc 301 = B)", () => {
   const MARCA = { actor_type: "ai_agent", actor_id: "ag-1", actor_operation_mode: "assisted" };
 

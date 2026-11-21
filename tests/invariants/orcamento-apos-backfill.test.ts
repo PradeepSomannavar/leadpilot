@@ -1,40 +1,3 @@
-/**
- * O ORÇAMENTO DO MÊS NÃO PODE CRESCER PORQUE ALGUÉM ATUALIZOU O SISTEMA.
- *
- * `fn_update_budget_consumption` é um trigger AFTER INSERT que soma
- * `NEW.cost_cents` a `ai_budgets.current_month_consumed_cents` **sem olhar a
- * data da linha** — ele existe para contar gasto NOVO, e para isso "agora" é
- * sempre o mês corrente. A 0095 pendurou esse trigger em `llm_calls`. A 0130
- * fez o backfill de `ai_invocations` para dentro de `llm_calls`.
- *
- * O backfill é um INSERT. Cada linha migrada disparou o trigger — inclusive as
- * de meses passados —, e o recomputo da 0095 somava as duas tabelas inteiras,
- * contando a mesma linha nas duas pontas. Medido antes do conserto, com a
- * fixture deste arquivo: gasto real do mês 1600, contador em 3000 depois de um
- * `update.sh` e estabilizando em 2600. Numa organização sem gasto no mês, o
- * contador saltava de 0 para o histórico inteiro.
- *
- * Isso não era estatística: `lib/ai/dispatcher/budget.ts` lia esse número para
- * decidir throttle, e era ele que a tela mostrava. Uma instalação podia ver a IA
- * parar sem nenhuma chamada nova ter sido feita.
- *
- * ATUALIZAÇÃO (0159): aquele leitor foi APAGADO, e a decisão de parar passou a
- * usar `public.fn_gasto_de_ia_do_mes` — a régua única, que soma `llm_calls` do
- * mês corrente e não depende deste contador. A coluna materializada segue viva
- * (o dashboard de plataforma a lê), então a propriedade abaixo continua valendo
- * a pena: um número errado na tela ainda é um número errado na tela.
- *
- * ## O que este arquivo mede, e por que assim
- *
- * Os dois blocos são EXTRAÍDOS do `supabase/baseline.sql` e executados como
- * texto — não reimplementados aqui. Reimplementar mediria a minha cópia, e a
- * cópia continuaria certa com o baseline sabotado (é o modo mais comum de um
- * teste de migration ficar decorativo).
- *
- * A propriedade fixada é a que ninguém media: depois de aplicar backfill +
- * recomputo, `current_month_consumed_cents` é EXATAMENTE o gasto real do mês
- * corrente — e re-aplicar não muda o número.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -47,12 +10,6 @@ const BASELINE = join(process.cwd(), "supabase", "baseline.sql");
 const ORG = "d0000000-0000-4000-8000-0000000000d0";
 const AGENTE = "d1000000-0000-4000-8000-0000000000d1";
 
-/**
- * Recorta um bloco do baseline entre o cabeçalho `-- ---- <marca>` e o próximo
- * cabeçalho `-- ---- `. Devolver `null` quando a marca sumiu é deliberado: sem
- * isso, um bloco renomeado viraria string vazia, o psql aceitaria e o teste
- * passaria medindo nada.
- */
 function blocoDoBaseline(marca: string): string | null {
   const texto = readFileSync(BASELINE, "utf8");
   const inicio = texto.indexOf(marca);
@@ -148,9 +105,6 @@ describe("update.sh não inventa gasto de IA", () => {
   });
 
   it("as linhas de meses passados não entram na conta do mês", () => {
-    // As 4 linhas de três meses atrás existem, foram migradas, e o consumo
-    // continua sendo só o do mês. É a asserção que separa "não conta duas
-    // vezes" de "não conta o que não é do mês".
     expect(
       Number(sql(`select count(*) from public.llm_calls
                    where organization_id = '${ORG}' and legacy_invocation_id is not null;`)),

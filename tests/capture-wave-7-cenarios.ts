@@ -1,38 +1,3 @@
-/**
- * WAVE 7 — CORE 5: esfriando e re-engajamento. Cenários 22, 23 e 24 do briefing,
- * mais o PRAZO da proposta, que não é cenário e é a armadilha do bloco.
- *
- * Armado antes da entrega. Hoje "esfriando" não existe como ESTADO (é função pura
- * recalculada na leitura), não existe como PALAVRA (nenhum tipo de atividade de
- * risco) e o dado não é RETIDO — não dá para responder há quanto tempo esfriou
- * nem quantas vezes já voltou.
- *
- * O QUE ISSO FAZ COM O CENÁRIO 22, e é o ponto mais delicado desta wave:
- * ESFRIAR É EVENTO DE TEMPO, NÃO DE DADO. Quando o lead cruza o limiar, NADA é
- * escrito — logo nada é publicado, e nenhum realtime tem o que entregar. "Muda
- * sem reload" só é possível se a travessia virar escrita. Por isso o critério
- * carrega a pré-condição: se nada foi gravado na travessia, "o card não mudou" é
- * o comportamento esperado do que existe, e reprovar aí seria acusar a tela por
- * uma ausência que nasce três camadas antes.
- *
- * OS OBSERVÁVEIS FORAM ESCOLHIDOS ANTES DAS ASSERÇÕES, pelo par que o regente
- * formulou — ESCOPO (pertence a UMA lista identificável, nenhum vizinho a
- * satisfaz por acidente) e INVARIÂNCIA DE APRESENTAÇÃO (não muda se a tela
- * agrupar, truncar, paginar ou reordenar):
- *
- *   estado do card    → a cor computada da borda de estado, escopada ao card
- *   ciclo completo    → contagem de atividades + coluna do card, não o texto
- *   precedência       → o texto da FAIXA do card (não do painel), com perna
- *                       positiva provando que o outro estado apareceria
- *   prazo da proposta → existência do item de caixa + ausência do botão no card
- *
- * ONDE A FORMA FOI INEVITÁVEL, ELA ESTÁ MARCADA COMO PALPITE no próprio texto do
- * critério — para o vermelho ser lido como "confira se o produto fez diferente"
- * e não como "o produto errou". Sete critérios meus na wave 6 reprovaram acertos
- * por citar a forma que eu tinha imaginado.
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-wave-7-cenarios.ts
- */
 
 import { chromium, type Locator } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
@@ -83,11 +48,6 @@ interface Caso {
   titulo: string;
 }
 
-/**
- * TRÊS leads, um por pergunta. Um caso por critério — reusar o de um para todos
- * foi o erro de método da wave 6: o critério mede o que quer sobre um sujeito que
- * não pode exibi-lo, e o vermelho aponta para a superfície errada.
- */
 async function montarCasos(): Promise<Record<string, Caso>> {
   const spec = [
     { chave: "FRIO", horas: RISK_COLD_HOURS * 3, rotulo: "vai esfriar na travessia" },
@@ -112,9 +72,6 @@ async function montarCasos(): Promise<Record<string, Caso>> {
         owner_user_id: DONO,
         owner_agent_id: null,
         position_in_stage: 5000,
-        // FRESCO ainda: a travessia do limiar é o que o cenário 22 mede, e um
-        // lead que já nasce frio não atravessa nada — mediria o estado, não a
-        // mudança de estado.
         last_activity_at: new Date().toISOString(),
       } as never)
       .select("id")
@@ -138,15 +95,6 @@ async function limpar(): Promise<number> {
   return ids.length;
 }
 
-/**
- * A cor do MARCADOR DE ESTADO — e o seletor é o ponto.
- *
- * `span[aria-hidden]` casa DOIS elementos no card: o marcador e o overlay do
- * pulso. E o overlay renderiza ANTES quando houve evento recente — então o
- * primeiro match MUDA conforme tenha havido pulso, e o instrumento lê elementos
- * diferentes em momentos diferentes sem avisar. Escopo pelo que só o marcador
- * tem: a barra fina colada à esquerda.
- */
 async function corDaBorda(card: Locator): Promise<string> {
   return card.evaluate((el) => {
     const barra = el.querySelector('span[class*="w-0.5"][class*="left-0"]');
@@ -189,10 +137,6 @@ async function main(): Promise<void> {
     const corAntes = await corDaBorda(cardFrio);
     const faixaAntes = await faixa(cardFrio);
 
-    // Envelhece o lead POR ESCRITA: é a única forma de provocar a travessia sem
-    // esperar horas. E é escrita, então há evento — o que torna "sem reload"
-    // possível de medir. Se a implementação não gravar nada NA TRAVESSIA, este
-    // caminho ainda funciona, e é justamente essa diferença que o E22.pre isola.
     await admin
       .from("crm_leads")
       .update({
@@ -234,38 +178,18 @@ async function main(): Promise<void> {
     );
     await shotPage(page, `wave-7-e22-travessia${sufixo}.png`, false);
 
-    // ---- E22.consistencia: o MESMO lead, ao vivo e depois de recarregar ------
-    //
-    // O card do outro lead, envelhecido e recarregado, apareceu SEM o estado de
-    // esfriamento — enquanto este, atualizado ao vivo, apareceu COM. Dois leads
-    // medidos por caminhos diferentes é teste confundido: não dá para saber se a
-    // diferença é do lead ou do caminho.
-    //
-    // Aqui o sujeito é o MESMO e só o caminho muda. Se as duas leituras
-    // divergirem, quem classifica ao vivo e quem classifica na carga não
-    // concordam — e o usuário vê um estado que some ao apertar F5.
     await page.reload();
     await page.locator("[data-rfd-draggable-id]").first().waitFor({ state: "visible" });
     const { card: frioRecarregado } = await cardLocator(page, casos.FRIO!.titulo);
     const faixaRecarregada = await faixa(frioRecarregado);
     const corRecarregada = await corDaBorda(frioRecarregado);
 
-    // JANELA ou PERMANENTE? A classificação de risco vem de uma SEGUNDA consulta,
-    // com ciclo de vida próprio. Se a faixa aparecer depois de esperar, a
-    // divergência é a janela entre as duas cargas; se não aparecer, é permanente.
-    // Duas hipóteses, uma medida — e sem ela o mesmo vermelho serviria às duas,
-    // com gravidades muito diferentes.
     let faixaConvergiu = faixaRecarregada;
     for (let i = 0; i < 6 && faixaConvergiu === ""; i++) {
       await page.waitForTimeout(3000);
       faixaConvergiu = await faixa(frioRecarregado);
     }
     const ehJanela = faixaRecarregada === "" && faixaConvergiu !== "";
-    // PRÉ-CONDIÇÃO: o estado precisa ser OBSERVÁVEL em algum momento. Sem isso,
-    // "as duas leituras concordam" é satisfeito por AMBAS estarem vazias — que
-    // foi o que aconteceu numa rodada: ao vivo "" e recarregado "", passando,
-    // enquanto o estado real aparecia 18s depois. Concordância por ausência é o
-    // verde mais fácil de fabricar, e ele fecha a pergunta.
     const estadoObservavel = faixaConvergiu !== "";
     record(
       "E22.consistencia",
@@ -287,16 +211,6 @@ async function main(): Promise<void> {
       estadoObservavel ? undefined : "INCONCLUSIVO",
     );
 
-    // ---- 27: o TERCEIRO estado — frio, quente e NÃO SEI ---------------------
-    //
-    // Todo critério sobre estado derivado precisa dos TRÊS casos, porque é o
-    // terceiro que hoje se disfarça de saudável: enquanto a consulta de risco não
-    // chega, o card não diz "não sei" — ele afirma que está tudo bem.
-    //
-    // E a janela não é piscada: 18s dá para alguém abrir o quadro, varrer com o
-    // olho, concluir que não há nada esfriando e sair. Pior, a consulta classifica
-    // TODOS os leads, então ela CRESCE com o tamanho do tenant — fica mais longa
-    // exatamente onde há mais negócio morrendo.
     record(
       "E27.naosei",
       "enquanto o risco é DESCONHECIDO, o card não afirma que está saudável",
@@ -308,12 +222,6 @@ async function main(): Promise<void> {
         : "o card distingue desconhecido de saudável",
     );
 
-    // ---- 24: precedência, com a perna positiva ANTES ------------------------
-    //
-    // "Mostra só Aguardando você" é asserção de AUSÊNCIA do estado de esfriando.
-    // Sem provar que este lead EXIBIRIA esfriando, a ausência é trivial — o card
-    // poderia não mostrar nada e o critério passaria. Então mede-se duas vezes:
-    // primeiro sem proposta (tem de aparecer esfriando), depois com.
     await admin
       .from("crm_leads")
       .update({
@@ -356,21 +264,6 @@ async function main(): Promise<void> {
       "BLOQUEADO",
     );
 
-    // ---- 26: o ciclo que se autodestrói — mensurável HOJE --------------------
-    //
-    // `trg_update_last_activity_at` é AFTER INSERT FOR EACH ROW **sem cláusula
-    // WHEN**, e a função faz `last_activity_at = greatest(..., performed_at)`
-    // para QUALQUER tipo. Conferi na definição, não no relato.
-    //
-    // Consequência: no instante em que a atividade "esfriou" entrar na timeline,
-    // ela zera o relógio do silêncio e o lead volta a "em dia". O PRODUTOR DO
-    // ESTADO APAGA O PRÓPRIO ESTADO — e o defeito só apareceria depois da
-    // entrega, com o sintoma de "o esfriamento não gruda", que manda alguém
-    // investigar o classificador em vez do gatilho.
-    //
-    // Dá para medir HOJE porque o gatilho não filtra tipo: qualquer atividade
-    // serve para exibir o mecanismo. O tipo usado aqui é PALPITE — quando o tipo
-    // de risco existir, troca-se uma linha.
     const { data: antesRelogio } = await admin
       .from("crm_leads")
       .select("last_activity_at")

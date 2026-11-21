@@ -1,19 +1,3 @@
-/**
- * O TURNO DE ENVIO QUE JÁ ESTAVA RODANDO NO INSTANTE DA SUSPENSÃO.
- *
- * A suspensão (`fn_org_parada_descarta_fila`, migration 0501) falha o turno
- * `pending` e grava `turn_discarded`, que faz o motor enfileirar um turno novo
- * na reativação. O turno `running` ela não toca: ele segue, o envio é barrado
- * com `OrgNaoOperanteError` e o worker o cancela (`terminal`). Sem o mesmo
- * evento, a reativação lia esse cancelamento como worker morto, os rechecks
- * esgotavam o dead-man e a inscrição morria com `action_turn_never_completed`
- * — um motivo falso, na Central.
- *
- * Aqui mede-se o lado do worker: ele grava o evento pela função do servidor
- * (`fn_followup_turno_descartado`) e devolve o erro para a fila cancelar o job.
- * O efeito no banco (evento gravado, turno novo na reativação) é do
- * `test:db`: tests/invariants/followup-org-suspensa.test.ts.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFollowupTurnHandler as criarHandler } from "@/lib/agent-engine/agent/followup-turn";

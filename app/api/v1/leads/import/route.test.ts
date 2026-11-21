@@ -46,11 +46,6 @@ const LEAD_NOVO = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
 const PLANILHA = "nome,telefone\nMaria Silva,11999998888\n";
 
-/**
- * Supabase de mentira cobrindo as três superfícies que a rota toca:
- * busca de contato (nada existe), insert do contato e o par
- * `crm_leads` (quem já tem card) + `delete` (o desfazimento).
- */
 function supabaseFake({ contatosComNegocio = [] as string[] } = {}) {
   const inseridos: Record<string, unknown>[] = [];
   const remocoes: { tabela: string; ids: string[] }[] = [];

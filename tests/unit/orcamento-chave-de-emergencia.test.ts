@@ -1,38 +1,3 @@
-/**
- * A ALAVANCA DE EMERGÊNCIA NÃO PODE SER O QUE DERRUBA O APP.
- *
- * ## O que esta chave é
- *
- * `AI_BUDGET_ENFORCEMENT` é o freio que o operador da VPS puxa quando a IA
- * parou por gasto e ele precisa dela de volta AGORA — sem `psql`, sem saber
- * SQL, sem esperar a virada do mês. Ela só sabe AFROUXAR: `off` cala a proteção
- * inteira, `avisar` rebaixa qualquer bloqueio a aviso, e `on` (o default) não
- * liga nada — significa apenas "respeite o que cada organização escolheu".
- *
- * ## Por que ela é `z.string()` e não `z.enum`
- *
- * `lib/env.ts` faz `safeParse` e **lança** quando o schema recusa. No Next isso
- * acontece na PRIMEIRA REQUISIÇÃO, não no boot — e o healthcheck do contêiner é
- * um probe TCP puro. Somando os dois: o Docker mostra `healthy` enquanto 100%
- * das requisições devolvem 500. Um `z.enum(['on','avisar','off'])` aqui
- * transformaria a alavanca de emergência no derrubador do app inteiro no dia em
- * que o operador, às 2h da manhã, escrevesse `false` em vez de `off`.
- *
- * O idioma do vizinho `AGENT_DISPATCH_CONSUMER`
- * é `z.enum`, e para eles está certo: são knobs de arquitetura, escritos uma vez
- * na instalação. Este é o oposto — é mexido justamente quando algo já deu
- * errado. O precedente correto no mesmo arquivo é `APP_ACCENT_HEX`: string crua
- * no env, normalização no código.
- *
- * ## E a quarta irmã
- *
- * O worker (`lib/agent-engine/env.ts`) tem schema PRÓPRIO, e `loadEnv` devolve
- * `parsed.data` — o Zod REMOVE o que o schema não declara. Já aconteceu três
- * vezes neste repositório: `OPENAI_API_KEY`, depois `OPENROUTER_API_KEY`, com a
- * chave no `.env`, o app enxergando e o worker não. Aqui doeria mais, porque
- * quem GASTA é o worker: o operador puxaria a alavanca e a IA continuaria
- * parada, sem uma pista do porquê.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -77,11 +42,6 @@ describe("normalizarChaveDeOrcamento — o operador escreve, e o produto entende
     },
   );
 
-  /**
-   * O controle negativo do normalizador: se ele devolvesse `'on'` para TUDO,
-   * todos os casos acima continuariam verdes menos este par. É o que separa
-   * "a função classifica" de "a função tem um valor favorito".
-   */
   it("as três saídas são alcançáveis (controle negativo)", () => {
     const saidas = new Set(["off", "avisar", "qualquer-coisa"].map(normalizarChaveDeOrcamento));
     expect([...saidas].sort()).toEqual(["avisar", "off", "on"]);
@@ -104,14 +64,6 @@ describe("normalizarModoDeOrcamento — nulo é sempre a resposta mais frouxa", 
 });
 
 describe("a chave chega ao produto pelos DOIS donos de env", () => {
-  /**
-   * ⚠️ ESTE É O CASO QUE EXISTE POR CAUSA DE `lib/env.ts` LANÇAR.
-   *
-   * Sabotagem que o deixa vermelho: trocar o campo por
-   * `z.enum(['on','avisar','off'])`. Aí `AI_BUDGET_ENFORCEMENT=false` — a grafia
-   * que o operador de VPS escreve — passa a derrubar o import do módulo, e no
-   * Next isso é 500 em toda tela com o contêiner `healthy`.
-   */
   it("valor não reconhecido em lib/env.ts NÃO derruba o app", async () => {
     vi.resetModules();
     const anterior = process.env.AI_BUDGET_ENFORCEMENT;
@@ -141,13 +93,6 @@ describe("a chave chega ao produto pelos DOIS donos de env", () => {
     }
   });
 
-  /**
-   * A quarta irmã. Sabotagem: apagar a linha de `AI_BUDGET_ENFORCEMENT` do
-   * schema em `lib/agent-engine/env.ts`. O `tsc` continua verde (o parâmetro de
-   * `llmEdgeConfigFromEnv` declara a chave como opcional) e nenhum outro teste
-   * reprova — exatamente como nas três chaves de provedor que já passaram por
-   * isto. A IA, que gasta no worker, ficaria surda à alavanca.
-   */
   it("a chave sobrevive ao strip do Zod no env do WORKER", () => {
     const env = loadEnv({ ...ENV_MINIMO_DO_WORKER, AI_BUDGET_ENFORCEMENT: "off" });
     expect(env.AI_BUDGET_ENFORCEMENT).toBe("off");
@@ -163,18 +108,10 @@ describe("a chave chega ao produto pelos DOIS donos de env", () => {
     expect(normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT)).toBe("on");
   });
 
-  /**
-   * A ponte. Os casos acima provam que a chave existe nos dois schemas; este
-   * prova que ela ATRAVESSA até a config que o seam de LLM consulta — que é o
-   * defeito que "guardar a função de consumo não guarda o call site" descreve.
-   */
   it("llmEdgeConfigFromEnv leva a chave normalizada até o seam", () => {
     expect(llmEdgeConfigFromEnv({ AI_BUDGET_ENFORCEMENT: "off" }).budgetEnforcement).toBe("off");
     expect(llmEdgeConfigFromEnv({ AI_BUDGET_ENFORCEMENT: "avisar" }).budgetEnforcement).toBe("avisar");
     expect(llmEdgeConfigFromEnv({ AI_BUDGET_ENFORCEMENT: "false" }).budgetEnforcement).toBe("off");
-    // Sem a chave, a config sai com o significado do ausente — nunca undefined,
-    // que obrigaria o seam a repetir o default (e dois defaults é como um dos
-    // dois fica para trás).
     expect(llmEdgeConfigFromEnv({}).budgetEnforcement).toBe("on");
   });
 });

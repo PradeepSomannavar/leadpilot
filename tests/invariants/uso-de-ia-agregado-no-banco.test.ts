@@ -1,23 +1,3 @@
-/**
- * A TELA "USO DE IA" SOMA TUDO, E SÓ DA PRÓPRIA ORGANIZAÇÃO (migration 0586).
- *
- * A rota buscava as linhas de `llm_calls` pelo PostgREST e somava em JS. O
- * PostgREST corta em `max_rows` (1000) e a consulta era ascendente: passada a
- * milésima chamada do período, os dias mais recentes sumiam — e os inbounds e
- * as passagens para uma pessoa cortavam do mesmo jeito. `fn_uso_de_ia` soma no
- * banco e devolve um jsonb só.
- *
- * O que este arquivo prova num Postgres real com o baseline aplicado:
- *
- *   1. Com MAIS de 1000 linhas em cada fonte, o total da função bate com a soma
- *      direta em SQL — inclusive o dia mais recente, o que o corte apagava.
- *   2. "Turnos do agente" são jobs distintos com chamada `agent_turn`, e o custo
- *      do turno inclui as outras chamadas do mesmo job.
- *   3. Isolamento: a função é `security invoker`, então a pessoa da organização A
- *      que pede a B recebe ZERO — e o controle como dono do schema mostra que B
- *      tem dados, para o zero não ser um banco vazio passando por isolamento.
- *   4. `anon` não executa; `authenticated` executa (é quem a rota usa).
- */
 import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -196,17 +176,6 @@ describe("fn_uso_de_ia não atravessa organização", () => {
   });
 });
 
-/**
- * O FOLLOW-UP CONTINUA CONTANDO COMO TURNO (migration 9097, #3897).
- *
- * O #3897 deu ao follow-up o ponto de IA `followup_turn`: a chamada principal do
- * job de follow-up passa a gravar `purpose = 'followup_turn'`, com ou sem modelo
- * escolhido no painel. Contando só `agent_turn`, o follow-up sumia calado do
- * cartão "Turnos do agente" e do custo médio por turno. Organização própria para
- * não mexer nos totais dos casos acima. O `kind` do job é `watchdog` como lá: a
- * função lê só `llm_calls.purpose`, e `followup_turn` em `job_queue` exigiria
- * contato (`job_queue_turn_needs_contact`) sem mudar nada do que se mede.
- */
 describe("fn_uso_de_ia conta o follow-up como turno", () => {
   const ORG_C = randomUUID();
   const RESPOSTA = randomUUID();

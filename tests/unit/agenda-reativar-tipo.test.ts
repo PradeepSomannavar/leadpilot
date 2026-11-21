@@ -9,50 +9,6 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * REATIVAR TIPO DE AGENDAMENTO — e a travessia tela → rota que deixou o botão
- * nascer morto.
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- *
- * O botão "Reativar" de Configurações › Agenda existe desde que a tela existe e
- * **nunca funcionou uma vez**. Ele mandava `PATCH /api/v1/agenda/tipos` com
- * `{ id, is_active: true }`; o `alterarSchema` daquela rota é
- * `criarSchema.partial().extend({ id })`, e `is_active` não está entre os doze
- * campos de `camposDoTipo`. Zod **descarta chave desconhecida em silêncio**,
- * então `campos` chegava `{}` e a rota respondia 422 "Nenhum campo para
- * alterar." — para um usuário que não pediu para alterar campo nenhum.
- *
- * O compilador teria acusado. Não acusou porque a chamada terminava em
- * `as never`, o único cast do arquivo da tela, exatamente em cima da travessia.
- *
- * ─── Por que este arquivo tem DUAS partes ───────────────────────────────────
- *
- * A parte de COMPORTAMENTO prova que a rota nova faz o que diz: grava
- * `is_active: true`, filtra o tenant pela sessão, audita com verbo próprio e
- * recusa o que não existe. Ela não alcança o defeito original — a rota antiga
- * também "funcionava", só que sobre um corpo vazio.
- *
- * Quem alcança o defeito é a TRAVESSIA. Ela mede as duas pontas no fonte: as
- * chaves que a tela manda no corpo e os campos que o schema da rota aceita. No
- * estado anterior a este commit ela reprova sozinha, nomeando `is_active`. E
- * ela vale para o campo que ainda não existe: qualquer chave futura que a tela
- * mande e a rota não conheça fica vermelha aqui, em vez de virar um 422 mudo na
- * mão de quem clicou.
- *
- * Ancorado no AST e não em regex de propósito — a prosa deste repositório cita
- * `is_active` e `apiClient.patch(` em comentário o tempo todo, e uma varredura
- * de texto acusaria o arquivo por ele falar de si mesmo.
- *
- * ─── Medir ──────────────────────────────────────────────────────────────────
- *
- *   npx vitest run tests/unit/agenda-reativar-tipo.test.ts
- *
- * Para ver a travessia morder, devolva `is_active: true` ao corpo do
- * `apiClient.patch("/api/v1/agenda/tipos", …)` da tela. Para ver o
- * comportamento morder, troque `is_active: true` por `false` na rota nova.
- */
-
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
   isServiceRoleConfigured: vi.fn(() => true),
@@ -92,9 +48,6 @@ function pedido(corpo?: unknown): NextRequest {
 }
 
 beforeEach(() => {
-  // `clearAllMocks` ANTES de configurar: os casos de recusa aserem que `audit`
-  // NÃO foi chamado, e sem isto eles herdam as chamadas dos casos anteriores e
-  // falham por vazamento de fixture, não por defeito da rota.
   vi.clearAllMocks();
   tabelaAlvo = null;
   atualizacao = null;
@@ -187,17 +140,10 @@ describe("POST /api/v1/agenda/tipos/reativar — comportamento", () => {
   });
 
   it("CONTROLE: o dublê só registra quando a rota escreve", () => {
-    // Sem esta asserção, um `update` que o dublê não interceptasse deixaria
-    // `atualizacao` sempre `null` — e os dois casos de recusa acima passariam
-    // por instrumento cego em vez de por comportamento.
     expect(atualizacao).toBeNull();
     expect(filtros).toEqual({});
   });
 });
-
-// ─────────────────────────────────────────────────────────────────────────────
-// TRAVESSIA TELA → ROTA
-// ─────────────────────────────────────────────────────────────────────────────
 
 function ast(caminho: string): ts.SourceFile {
   const fonte = readFileSync(caminho, "utf8");
@@ -235,18 +181,6 @@ function chavesDaConstante(arquivo: ts.SourceFile, nome: string): string[] {
   return achadas;
 }
 
-/**
- * Tira as cascas que não mudam o valor em runtime: `as T`, `<T>x`, `satisfies T`
- * e parênteses.
- *
- * ⚠️ Sem isto a trava não morde o defeito que ela existe para pegar. O corpo
- * infrator era `{ id, is_active: true } as never` — um `AsExpression`, não um
- * `ObjectLiteralExpression` —, então a primeira versão desta varredura
- * ATRAVESSAVA o corpo sem ver chave nenhuma e o caso passava verde. Medido: com
- * a tela sabotada de volta ao estado antigo, 10 casos passaram e o principal
- * foi um deles. O cast escondeu o campo do compilador E do guarda que existe
- * para vigiar o compilador.
- */
 function desembrulha(no: ts.Expression): ts.Expression {
   let atual = no;
   for (;;) {
@@ -262,12 +196,6 @@ function desembrulha(no: ts.Expression): ts.Expression {
   }
 }
 
-/**
- * As chaves de todo corpo que a tela manda em `apiClient.<metodo>("<caminho>", { … })`.
- *
- * Espalhamento condicional (`...(x ? { campo: y } : {})`) conta: a chave chega
- * ao servidor nas mesmas condições que as outras.
- */
 function chavesEnviadas(arquivo: ts.SourceFile, metodo: string, caminho: string): string[] {
   const chaves = new Set<string>();
   let achouChamada = false;
@@ -308,17 +236,6 @@ function chavesEnviadas(arquivo: ts.SourceFile, metodo: string, caminho: string)
 }
 
 function chavesDoExtend(arquivo: ts.SourceFile, nome: string): string[] {
-  /*
-   * As chaves que `<nome>` acrescenta em `.extend({ … })`.
-   *
-   * `alterarSchema` NÃO é `criarSchema.partial().extend({ id })` e ponto: ele
-   * estende com os campos que só existem no PATCH (a mensagem do lembrete
-   * nasce de fábrica e é escrita depois). Reconstruir a lista aceita apenas de
-   * `camposDoTipo` + `id` fazia este guarda acusar campo que a rota ACEITA —
-   * falso positivo, e do pior tipo: o que ensina a ignorar o gate. Lendo o
-   * `.extend` no mesmo AST, a lista aceita passa a ser a de verdade, e uma
-   * chave que nenhum dos dois lados conhece continua reprovando.
-   */
   let achadas: string[] | null = null;
   percorre(arquivo, (no) => {
     if (
@@ -354,9 +271,6 @@ describe("travessia tela → rota: a tela não manda campo que a rota descarta",
   const soNaCriacao = chavesDoExtend(rota, "criarComRascunhoSchema");
 
   it("CONTROLE: as duas pontas foram realmente lidas", () => {
-    // Sem isto, um `camposDoTipo` que o leitor não achasse viraria lista vazia e
-    // TODA chave da tela apareceria como infratora — ou, na direção contrária,
-    // um `chavesEnviadas` vazio faria os casos abaixo passarem sobre nada.
     expect(camposDoTipo.length, "camposDoTipo veio vazio — o leitor de AST cegou").toBeGreaterThan(5);
     expect(camposDoTipo).toContain("duration_minutes");
     expect(
@@ -367,10 +281,6 @@ describe("travessia tela → rota: a tela não manda campo que a rota descarta",
   });
 
   it("CONTROLE: o `.extend` do alterarSchema foi lido, e não trouxe `is_active`", () => {
-    // Sem esta linha, um `.extend` que o leitor não achasse viraria lista vazia
-    // e o caso abaixo voltaria a reprovar campo que a rota aceita. E a segunda
-    // asserção guarda a distinção que o defeito original custou: desativar tem
-    // rota própria, então `is_active` não pode entrar pelo PATCH nem por aqui.
     expect(soNoPatch, "`.extend` do alterarSchema veio vazio — o leitor de AST cegou").toContain("id");
     expect(soNoPatch).not.toContain("is_active");
   });
@@ -404,9 +314,6 @@ describe("travessia tela → rota: a tela não manda campo que a rota descarta",
   });
 
   it("o botão Reativar aponta para uma rota que EXISTE", () => {
-    // O defeito original não foi rota errada, foi campo descartado — mas o
-    // conserto trocou o endereço, e endereço sem arquivo é 404: o mesmo botão
-    // morto, com outra causa.
     const enviadas = chavesEnviadas(tela, "post", "/api/v1/agenda/tipos/reativar");
     expect(enviadas).toEqual(["id"]);
     expect(existsSync(ROTA_REATIVAR), `sem arquivo em ${ROTA_REATIVAR}`).toBe(true);
@@ -414,15 +321,6 @@ describe("travessia tela → rota: a tela não manda campo que a rota descarta",
   });
 
   it("nenhuma chamada da tela apaga o compilador com `as never`", () => {
-    // Era o único cast do arquivo, e estava exatamente em cima desta travessia:
-    // sem ele o `pnpm typecheck` teria acusado `is_active` no dia em que o botão
-    // foi escrito. Um cast aqui desliga o tsc no lugar onde ele é a última
-    // defesa — a própria trava acima só alcança chave literal.
-    //
-    // Pelo AST, e não por regex: a primeira versão deste caso procurava o texto
-    // e reprovou o arquivo por causa do COMENTÁRIO que explica o cast, três
-    // linhas acima da chamada. Varredura de texto acusa o repositório por ele
-    // falar de si mesmo — é o mesmo motivo que ancora o resto deste arquivo.
     const infratoras: string[] = [];
     percorre(tela, (no) => {
       if (!ts.isCallExpression(no)) return;

@@ -1,27 +1,3 @@
-/**
- * AJUSTAR O RITMO DE UMA CAMPANHA DE PROSPECÇÃO PAUSADA — issue #2095.
- *
- * ## O que muda, e o que NÃO pode mudar junto
- *
- * Antes, o limite por dia e o intervalo eram escolhidos uma vez, ao iniciar, e não
- * havia onde trocá-los: quem via o número aquecer demais só podia retomar com o
- * mesmo ritmo ou refazer a busca (e a empresa já vista é descartada como
- * "repetida" pelo índice único de telefone). Agora a ação `adjust_pace` troca
- * SÓ esses dois valores, com a campanha pausada.
- *
- * O risco é o contrário do conserto: abrir uma porta de escrita na `config` e ela
- * deixar passar conexão, agente, funil, base legal ou instrução — que decidem
- * QUEM recebe e com que autorização. Por isso a metade mais importante deste
- * arquivo é a que prova que o resto fica fechado.
- *
- * ## O que este arquivo prova, e o que fica para o invariante de banco
- *
- * Aqui, sem banco: o formato aceito pelo schema, a ordem das guardas em
- * `adjustPace` e o TEXTO do `update` (que carrega organização, estado e o `||`
- * que preserva as demais chaves). O efeito real sobre linhas — inclusive que
- * outra organização não alcança a campanha — está em
- * `tests/invariants/prospecting-ajustar-ritmo.test.ts`.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));

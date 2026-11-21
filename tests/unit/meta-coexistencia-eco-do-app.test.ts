@@ -3,15 +3,6 @@ import { createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Coexistência: o que a empresa manda pelo app WhatsApp Business entra no CRM.
- *
- * A Meta entrega essas mensagens no campo `smb_message_echoes`, que o parser
- * descartava — a conversa ficava sem as respostas dadas pelo celular e o agente
- * respondia por cima de um humano. O formato do payload é o da referência da
- * Meta (webhooks/reference/smb_message_echoes).
- */
-
 const estado = vi.hoisted(() => ({
   insert: null as Record<string, unknown> | null,
   erroInsert: null as { code: string; message: string } | null,

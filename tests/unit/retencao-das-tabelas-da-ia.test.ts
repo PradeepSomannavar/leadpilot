@@ -23,18 +23,6 @@ import {
   RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
 } from "@/lib/retencao/politica";
 
-/**
- * AS TABELAS APPEND-ONLY DA IA ENTRAM NA PODA DIÁRIA (migration 0587).
- *
- * Antes: zero `delete` em `llm_calls`, `metrics`, `skill_activations`,
- * `ai_router_decisions`, `pacing_ledger`, `outbound_copies` e
- * `lead_checkpoints`. Este arquivo mede o lado do CRON (qual função, com que
- * prazo, e que a rodada que só apagou aqui ainda deixa rastro) e o TEXTO das
- * guardas no baseline que o kit aplica. O que o banco de fato preserva — o
- * último checkpoint da fronteira, o piso, o privilégio — é medido contra um
- * Postgres em `tests/invariants/retencao-das-tabelas-da-ia.test.ts`.
- */
-
 vi.mock("@/lib/env", () => ({
   env: { INTERNAL_CRON_SECRET: "segredo", INTERNAL_SECRET: "" },
 }));
@@ -199,21 +187,6 @@ describe("as guardas moram no corpo das funções do baseline", () => {
     return fonte.slice(i, fonte.indexOf("$$;", i));
   }
 
-  /**
-   * O corpo EFETIVO de cada função na cadeia: a ÚLTIMA migration que a define.
-   *
-   * O Supabase CLI aplica a cadeia EM ORDEM, então o corpo que uma instalação
-   * nova tem é o da última definidora. Esta cerca nasceu apontando para a 0587
-   * — a única definidora da família na época. Quando uma migration nova REDEFINE
-   * a função (a 9348 anula `input_text`/`output_text` vencidos), comparar com a
-   * 0587 passa a medir um estado que NENHUMA instalação tem, e o preço de
-   * satisfazê-la seria deixar o baseline com o corpo velho — exatamente a
-   * divergência entre kit e CLI que este caso existe para impedir. A referência
-   * virou a última definidora; a exigência continua byte a byte.
-   *
-   * Lê de trás para frente e para assim que as quatro foram achadas (a mais
-   * antiga delas é a 0587), então custa uma passada na cadeia, não uma lista.
-   */
   function ultimasDefinidoras(): Map<Nova, { arquivo: string; fonte: string }> {
     const arquivos = readdirSync(MIGRACOES)
       .filter((f) => f.endsWith(".sql"))
@@ -237,9 +210,6 @@ describe("as guardas moram no corpo das funções do baseline", () => {
   const DEFINIDORAS = ultimasDefinidoras();
 
   it.each(NOMES)("%s: o corpo do baseline é o MESMO da última migration que a define", (nome) => {
-    // O kit aplica só o baseline; o Supabase CLI, só a cadeia — em ordem, então
-    // o corpo que vale é o da ÚLTIMA definidora. Corpos divergentes = clone e
-    // instalação nova podando com regras diferentes.
     const definidora = DEFINIDORAS.get(nome)!;
     expect(corpo(BASELINE, nome), definidora.arquivo).toBe(corpo(definidora.fonte, nome));
   });

@@ -18,18 +18,6 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const CONTATO = "22222222-2222-4222-8222-222222222222";
 const OUTRO = "33333333-3333-4333-8333-333333333333";
 
-/**
- * Contato "sempre atendimento humano" (issue 2379) — a rota usa o admin client,
- * então quem prova o filtro por organização é este arquivo.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Trocar `"manager"` por `"agent"`: o caso do 403 acusa.
- * - Tirar `.eq("organization_id", orgId)` da leitura e do update: o caso
- *   "id de outra org" acusa (o contato da outra org seria marcado).
- * - Pôr `display_name` no metadata da auditoria: o caso "sem nome" acusa.
- * - Fazer o desmarcar limpar `force_human`: o caso do DELETE acusa.
- */
-
 interface LinhaContato {
   id: string;
   organization_id: string;

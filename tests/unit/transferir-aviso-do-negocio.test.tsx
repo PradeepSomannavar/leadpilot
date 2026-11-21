@@ -1,19 +1,3 @@
-/**
- * #4312 — O DIÁLOGO DE TRANSFERIR DIZ O QUE ACONTECE COM O NEGÓCIO ABERTO.
- *
- * O defeito central da issue é um silêncio duplo: quando quem transfere NÃO é o
- * dono do negócio aberto do contato, `fn_conversation_assign` não move o card
- * (e não deve mover — card de colega não se toma emprestado), mas o diálogo não
- * dizia nada. Quem transferia achava que o negócio ia junto e a colega não
- * achava o negócio no filtro "Responsável".
- *
- * O caminho do dono também aparece: ele entrega o próprio negócio, e a tela diz
- * que o card foi junto — a equipe não fica na dúvida em nenhum dos dois sentidos.
- *
- * A regra é a da própria transferência, servida pela mesma prévia
- * (`fn_previa_do_negocio_na_transferencia`): aqui se prova a TELA; a regra tem
- * prova de banco em `tests/invariants/transferencia-leva-o-negocio-e-volta-ao-numero.test.ts`.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";

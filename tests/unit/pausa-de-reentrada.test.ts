@@ -1,30 +1,3 @@
-/**
- * O FLUXO DE SILÊNCIO RESPEITA A PAUSA ANTES DE RECOMEÇAR, E NÃO INSCREVE
- * CONVERSA QUE UMA PESSOA ASSUMIU.
- *
- * ## O defeito (medido numa instalação real, 25–26/09/2026)
- *
- * Fluxo de silêncio de 1 hora com `cancel_on_reply`: a cliente respondia
- * "gracias", a resposta cancelava a inscrição, e uma hora depois a varredura a
- * inscrevia de novo, do primeiro passo. Dois contatos entraram em laço (o passo
- * de IA terminava sem enviar — num deles porque uma pessoa já tinha assumido a
- * conversa —, a inscrição era cancelada e recriada na varredura seguinte).
- *
- * ## O que este arquivo prende
- *
- * - a regra pura (`pausa-de-reentrada.ts`): a pausa conta do mais tardio entre
- *   o fim da inscrição e a última mensagem; sem pausa ou sem histórico, nada muda;
- * - a varredura pula quem está na pausa e quem tem pessoa no comando (salvo
- *   `handoff_policy='allow'`), e conta cada pulo no resumo;
- * - sem pausa configurada, a varredura nem consulta o histórico;
- * - a consulta de PRODUÇÃO: lê os vetos da conversa e filtra o histórico por
- *   organização, fluxo e estados encerrados, em lotes.
- *
- * ## O que NÃO prova
- *
- * O efeito das consultas no PostgREST — o espelho em SQL puro, contra o banco,
- * mora no invariante `tests/invariants/followup-silence-sweep.test.ts`.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";
@@ -290,9 +263,6 @@ describe("createSupabaseSilenceSweepDb — a consulta de PRODUÇÃO", () => {
 });
 
 describe("base da pausa: a partir do último ENVIO do fluxo", () => {
-  // Um toque curto "10 min depois de o cliente parar, no máximo 1× por dia": com a
-  // base `ultima_mensagem` e o teto de silêncio de 60 min, a pausa de 24 h nunca se
-  // cumpria — contava da mensagem que acabou de chegar.
   const pausa24h = 24 * 60;
 
   it("⭐ encerrada há 25 h, cliente escreveu há 20 min: pela base do envio, pode entrar", () => {

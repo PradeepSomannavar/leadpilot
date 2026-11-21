@@ -1,35 +1,3 @@
-/**
- * GESTÃO DE TENANTS PELO ADMIN DA PLATAFORMA — a jornada inteira, pela tela (J41).
- *
- * ═══ O QUE ESTA SPEC PROVA ═══
- *
- * Duas pessoas: o DONO DO SERVIDOR (admin da plataforma) em
- * `/admin/tenants/<id>`, e um MEMBRO (admin) do tenant.
- *
- *  1. O e-mail de acesso se corrige pela tela, e a prova é o LOGIN com o
- *     endereço novo — o antigo deixa de entrar. A troca segue mesmo sem envio
- *     de e-mail configurado (o estado de um primeiro deploy).
- *  2. A EMPRESA FICA SABENDO: a Central do tenant, vista pelo membro, mostra o
- *     aviso da troca com o nome e sem nenhum endereço.
- *  3. Os dados cadastrais se editam pela tela e o cabeçalho reflete o nome novo.
- *  4. Suspensa por COBRANÇA não se exclui: sem o botão, com a explicação, e a
- *     API responde 409 `exclusao_com_cobranca_pendente`.
- *  5. Excluir uma suspensa ADMINISTRATIVA (suspensa pela tela da main) pede
- *     motivo e o identificador digitado, e apaga: a organização some do banco,
- *     a lápide fica e o login que só pertencia a ela também sai.
- *
- * ═══ O QUE ESTA SPEC NÃO PROVA ═══
- *
- *  - A suspensão em si (quem cai em `/account-suspended`, o que para, a
- *    reativação): é de `suspensao-administrativa.spec.ts`.
- *  - Os desligamentos externos da exclusão (WhatsApp, voz, loja), que só
- *    acontecem DEPOIS do commit: o tenant de teste não tem canal conectado. A
- *    ordem é medida em `lib/tenants/exclusao.test.ts`; a transação, em
- *    `tests/invariants/gestao-de-tenants.test.ts` e
- *    `tests/invariants/exclusao-recusa-cobranca.test.ts`.
- *  - O e-mail ao endereço antigo: sem envio configurado ele não sai (falha
- *    aberta, medida em `.../members/[userId]/email/route.test.ts`).
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -71,9 +39,6 @@ async function entrarComo(page: Page, email: string): Promise<void> {
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
-  // Quem alcança `/admin/**` é o dono do servidor (`platform_admins`). Num banco
-  // semeado do zero ele não existe: a precondição o promove, como na irmã
-  // `admin-credencial-google.spec.ts`.
   await afirmarDonoDoServidor(lerCreds().users.dono!.email);
 
   const { data: u, error: ue } = await db.auth.admin.createUser({
@@ -162,9 +127,6 @@ test("corrigir o e-mail, ver o aviso na Central, editar, recusar a exclusão por
   expect(gravada?.display_name).toBe(nomeNovo);
   await foto(admin, "04-dados-editados");
 
-  // ── 4. Suspensa por COBRANÇA não se exclui ──────────────────────────────
-  // Preparada pelo service role, como a cobrança faria: o gatilho da 0501 só
-  // barra `authenticated`/`anon`, e não há tela que suspenda por cobrança.
   const porCobranca = await db
     .from("organizations")
     .update({

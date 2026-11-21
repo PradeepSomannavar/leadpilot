@@ -1,18 +1,3 @@
-/**
- * #3974 — "quando o cliente responder, mover o card para a etapa X", ao lado de
- * "cancelar ao responder", no gatilho de ETAPA.
- *
- * A opção mora no `trigger_config` do pointer (`move_to_stage_on_reply`, irmã de
- * `cancel_on_reply`) e quem a executa é a reatividade de `message.received` —
- * o mesmo consumidor que já cancela a inscrição quando o cliente responde. O
- * card movido é o negócio do contato QUE ESTÁ NA ETAPA DO GATILHO: é esse o card
- * que o fluxo armou, e é ele que a resposta tira da etapa. Contato com dois
- * negócios em funis diferentes não faz o card do outro funil andar.
- *
- * O que se mede aqui é o comportamento da reatividade por inteiro (nenhum
- * Postgres): quais eventos ficam na trilha da inscrição, que patch é aplicado e
- * — o que mais importa — quando o escritor de etapa NÃO é chamado.
- */
 import { describe, expect, it } from "vitest";
 
 import {

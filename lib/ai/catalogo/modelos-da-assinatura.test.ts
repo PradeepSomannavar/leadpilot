@@ -1,21 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A listagem de modelos segue o contrato oficial Sign in with ChatGPT.
- *
- * A documentação da OpenAI orienta consultar `https://api.openai.com/v1/models`
- * com o mesmo token OAuth usado na inferência e filtrar `models` por
- * `visibility: "list"`:
- * https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference
- *
- * O QUE ESTE ARQUIVO PROVA (com fetch mockado):
- *   (a) a chamada usa o endpoint oficial e a resposta documentada grava a lista
- *       no espelho `models_available`;
- *   (b) falha HTTP continua visível e não toca o espelho;
- *   (c) um 200 em formato que não conhecemos não grava lixo — e também não
- *       engole o problema em `[]`.
- */
-
 const update = vi.hoisted(() => vi.fn());
 const semConta = vi.hoisted(() => vi.fn((): { access_token: string } | null => ({ access_token: "at" })));
 

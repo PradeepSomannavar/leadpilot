@@ -1,9 +1,3 @@
-/**
- * Quem administra o servidor liga e desliga os módulos opcionais aqui. A
- * cobrança do revendedor (spec 2026-09-29) acrescenta duas regras: nesta versão
- * ela ainda não liga, e desligá-la libera toda empresa suspensa por falta de
- * pagamento (§7h), com a contagem no audit.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({
@@ -62,18 +56,6 @@ describe("updateModuloDaInstalacao", () => {
     expect(deps.upsert).toHaveBeenCalledTimes(1);
   });
 
-  /**
-   * ⚠️ ESTE CASO MEDE A CHAMADA, NÃO O EFEITO — e a distinção é honesta, não acadêmica.
-   *
-   * O menu do CRM vive no layout de `/app`, que lê `modulosLigados()` para decidir as portas com
-   * `modulo:`. A irmã que também mexe no menu (`atualizarInterfaceDaEmpresa`) já chama
-   * `revalidatePath("/app", "layout")` e escreve o motivo, então a analogia sustenta a linha.
-   *
-   * O que este caso garante é que a chamada EXISTE e não é removida sem alguém notar. Ele NÃO
-   * prova que sem ela o menu fica velho: isso exigiria navegação pelo cliente com o cache do
-   * router em jogo, e o e2e desta frente usa `page.goto`, que é carregamento completo. Ver o
-   * achado 21 do `docs/testing/user-journey-map.md`, marcado PREVENTIVO.
-   */
   it("⭐ ligar um módulo revalida o MENU DO CRM, não só a tela de admin", async () => {
     await updateModuloDaInstalacao({ modulo: "banco_externo", ligado: true });
     const chamadas = deps.revalidar.mock.calls;
@@ -122,10 +104,6 @@ describe("a chave da cobrança", () => {
     expect(acoes()).toEqual(["platform.modulo_updated", "cobranca.modulo_desligado"]);
   });
 
-  // Entre a liberação e a gravação, uma chamada de LLM ainda vê a cobrança
-  // ligada e pode reabrir o aviso do teto do plano. Depois de gravar, ninguém
-  // mais o fecharia (o gate não lê o teto com a chave desligada): a liberação
-  // roda de novo, e a contagem auditada soma as duas.
   it("⭐ desligar libera de novo DEPOIS de gravar a chave, e audita a soma", async () => {
     deps.rpc.mockReset().mockResolvedValueOnce({ data: 3, error: null }).mockResolvedValueOnce({ data: 1, error: null });
     expect(await updateModuloDaInstalacao({ modulo: "cobranca", ligado: false })).toEqual({ ok: true });
@@ -148,9 +126,6 @@ describe("a chave da cobrança", () => {
   });
 
   it("⭐ liberação que falha deixa a chave INTACTA: nada gravado, nada auditado, e a linha segue na tela para tentar de novo", async () => {
-    // Com a chave gravada antes, a linha sumia de /admin/sistema (travada e
-    // desligada = escondida) e as suspensas por cobrança ficavam sem saída:
-    // /reactivate recusa esse tipo, e prazo/isenção dão 404 com a chave desligada.
     deps.rpc.mockReset().mockResolvedValue({ data: null, error: { code: "42501", message: "negado" } });
     expect(await updateModuloDaInstalacao({ modulo: "cobranca", ligado: false })).toEqual({
       ok: false,

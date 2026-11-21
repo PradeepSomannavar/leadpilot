@@ -1,26 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * AS LEITURAS DOS PACOTES VENDER, RETER E ESCALAR SEGUEM O CONTATO DO TURNO.
- *
- * Mesma regra de `leitura-do-turno-escopo-restante.test.ts` (#2184), agora nas
- * leituras de negócio, agenda, retorno, radar e casos humanos:
- *
- * - LISTA: o contato do turno vai NA CONSULTA, antes do limite — filtrar a
- *   página depois esconderia o próprio cliente; o pedido explícito de outro
- *   cliente é recusado com `fora_da_conversa`.
- * - LEITURA POR ID: a MESMA recusa, byte a byte, para "não existe" e para "é
- *   de outro cliente" — um uuid não vira oráculo de existência.
- *
- * Sem contato do turno — rota HTTP, MCP externo, pessoa — nada muda, e cada
- * bloco termina com esse controle.
- *
- * A asserção é sobre a CADEIA: monta a ferramenta como o turno monta
- * (`pickToolsFromMcp`) e lê o que voltou ao modelo. O dublê do banco APLICA os
- * filtros de igualdade e o limite, então "filtrou antes do limite" é medido
- * pelo resultado, e não pela presença de uma cláusula.
- */
-
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn().mockResolvedValue(undefined),
   isServiceRoleConfigured: () => false,
@@ -66,11 +45,6 @@ interface Consulta {
   filtros: Record<string, unknown>;
 }
 
-/**
- * Dublê do supabase que APLICA `eq`/`in`/`is` e `limit` sobre as linhas da
- * tabela, na ordem em que foram dadas; o resto da cadeia (`order`, `or`,
- * `not`, `gt`…) só passa adiante.
- */
 function bancoFalso(tabelas: Record<string, Linha[]>) {
   const consultas: Consulta[] = [];
   const from = (tabela: string) => {
@@ -184,10 +158,6 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ ok: true, alvo: { contactId: DA_CONVERSA, leadId: null }, retornos: [] } as never);
 });
-
-// ---------------------------------------------------------------------------
-// vender
-// ---------------------------------------------------------------------------
 
 describe("crm_list_leads: só os negócios do contato do turno, filtrados antes do limite", () => {
   // Os negócios de B vêm PRIMEIRO: um filtro depois do limite devolveria a
@@ -317,10 +287,6 @@ describe("crm_search_contacts: o contato do turno é filtrado ANTES da página",
   });
 });
 
-// ---------------------------------------------------------------------------
-// reter
-// ---------------------------------------------------------------------------
-
 describe("crm_list_followups: os retornos, no turno, são os do contato da conversa", () => {
   const tabelas = () => ({
     crm_leads: [negocio(NEGOCIO_DE_B, DE_OUTRO_CLIENTE), negocio(NEGOCIO_DO_TURNO, DA_CONVERSA)],
@@ -420,9 +386,6 @@ describe("crm_list_at_risk_leads: o radar, no turno, cobre só o contato da conv
   });
 
   it("⭐ proposta do contato do turno num negócio que passou a outro cliente não sai em revisão", async () => {
-    // A proposta guarda o contato de quando foi feita; o negócio mudou de dono
-    // depois. O filtro por `crm_proposals.contact_id` deixa a proposta passar,
-    // e o `lead_id` dela é um negócio de outro cliente.
     const PROPOSTA_ANTIGA = "dddddddd-3333-4333-8333-333333333333";
     const t = tabelas();
     t.crm_proposals.push({
@@ -452,10 +415,6 @@ describe("crm_list_at_risk_leads: o radar, no turno, cobre só o contato da conv
     expect(JSON.stringify(r)).toContain(DE_OUTRO_CLIENTE);
   });
 });
-
-// ---------------------------------------------------------------------------
-// escalar
-// ---------------------------------------------------------------------------
 
 describe("crm_list_human_cases / crm_get_human_case: só os casos do contato do turno", () => {
   const caso = (id: string, conversa: string, titulo: string): Linha => ({

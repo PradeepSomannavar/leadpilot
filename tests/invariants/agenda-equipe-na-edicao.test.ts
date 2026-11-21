@@ -3,19 +3,6 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-/**
- * EDITAR A EQUIPE DE UM COMPROMISSO QUE JÁ EXISTE (#4006, migration 9209).
- *
- * `fn_appointment_change_core` aplica `p_patch` por LISTA FECHADA. Sem a cláusula
- * de `team_guest_user_ids`, o PATCH da rota devolvia 200 e a lista ficava como
- * estava: a pessoa era "tirada" do convite e seguia convidada. O dublê de unidade
- * não enxerga isso; só a RPC de verdade, em Postgres.
- *
- * `revision` fica parada de propósito (a equipe é conteúdo, como `guest_email`, e
- * subir faria o CAS da tela recusar a edição seguinte). Quem anda é
- * `google_local_revision`: é ela que leva a mudança ao Google.
- */
-
 const pool = new pg.Pool({
   connectionString:
     process.env.TEST_DATABASE_URL ??

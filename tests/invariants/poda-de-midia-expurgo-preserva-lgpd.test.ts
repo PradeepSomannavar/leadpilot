@@ -1,18 +1,3 @@
-/**
- * O expurgo da fila de mídia (migration 0434, issue #1739) NÃO apaga a linha
- * `deleted` de pedido LGPD.
- *
- * `storage_redaction_queue.request_id` liga a linha a `lgpd_requests`, e a
- * remoção física do arquivo não é auditada em lugar nenhum: o worker
- * (`lib/lgpd/storage-redaction-queue.ts`) só troca o `status`, e o cron
- * `storage-redaction` não chama `audit()`. A linha `deleted` com `request_id` é,
- * portanto, o único registro por objeto de que a mídia do titular saiu do
- * bucket. O expurgo de 90 dias existe para a fila da RETENÇÃO (`request_id`
- * nulo), que é a que cresce todo dia.
- *
- * Arquivo próprio porque `tests/invariants/**` é congelado; o irmão
- * `poda-de-midia-reenfileiramento-medido.test.ts` cobre o resto da 0434.
- */
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";

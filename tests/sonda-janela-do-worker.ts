@@ -1,15 +1,3 @@
-/**
- * A JANELA DO WORKER — o ciclo acontecendo com a tela aberta e ninguém tocando.
- *
- * É o fechamento dos cenários 22 e 23 na superfície: o negócio esfria porque o
- * RELÓGIO andou, o worker observa a travessia, a proposta nasce, e o card muda
- * SEM RELOAD e SEM ninguém interagir.
- *
- * ⚠️ E ELE JÁ NÃO DEPENDE DO REALTIME. Era esse o bloqueio declarado no
- * fechamento da wave; a rede de segurança o removeu — o refetch traz a mudança
- * e denuncia se o canal não trouxe. O que estava travado por uma investigação
- * em disputa passou a ser provável por uma peça que não pode mentir.
- */
 import { randomUUID } from "node:crypto";
 
 import { chromium } from "@playwright/test";
@@ -62,11 +50,6 @@ async function main(): Promise<void> {
   const dados = (() => { try { return JSON.parse(r.corpo).data; } catch { return {}; } })();
   console.info(`WORKER · http ${r.http} · travessias=${dados.travessias} esfriaram=${dados.esfriaram} propostas=${dados.propostas_criadas}`);
 
-  // A rede roda a cada 45s; o retorno à aba a exercita antes disso.
-  // ⚠️ ESPERA REAL, não a que eu gostaria: a lista de propostas tem polling
-  // próprio de 60s (não vem por canal, então não há perda a curar — há
-  // latência). Medir com 7s e concluir "não chegou" seria medir a minha
-  // impaciência, não o produto. O contrato pede SEM RELOAD, não instantâneo.
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   for (let i = 0; i < 8; i++) {
     await page.waitForTimeout(10_000);

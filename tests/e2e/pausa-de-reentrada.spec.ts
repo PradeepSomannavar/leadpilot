@@ -1,17 +1,3 @@
-/**
- * A PAUSA ANTES DE O FLUXO DE SILÊNCIO RECOMEÇAR, configurada pela tela.
- *
- * Pedido de uma loja que vende pelo WhatsApp (26/09/2026): o fluxo de silêncio
- * de 1 hora recomeçava do primeiro passo uma hora depois de cada "gracias" do
- * cliente. A pausa (`trigger_config.params.reentry_pause_minutes`) é o que a
- * varredura respeita — e só vale se a tela a grava e a PRESERVA: o formulário do
- * gatilho remonta os `params` a partir dos campos, então um campo que a tela não
- * conhecesse sumiria no primeiro "Salvar gatilho", com toast de sucesso.
- *
- * Esta spec dirige a tela: abre o fluxo, põe 48 horas no campo novo, salva, e
- * prova no banco que o gatilho guardou 2880 minutos; depois edita OUTRO campo e
- * prova que a pausa sobreviveu; por fim zera e prova que a chave saiu.
- */
 import { expect, test } from "./helpers/test";
 import { admin, captura, creds, insere, login, registra, type Creds } from "./qa-l12-comum";
 

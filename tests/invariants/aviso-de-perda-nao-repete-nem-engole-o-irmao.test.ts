@@ -4,35 +4,6 @@ import pg from "pg";
 import { insertInboxItem } from "@/lib/agent-engine/db/repository";
 import { avisoDoEspelhoRecusado } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 
-/**
- * O AVISO DE "PERDA SEM MOTIVO" NÃO NASCE DE NOVO A CADA TURNO — E NÃO ENGOLE O
- * IRMÃO DO MESMO NEGÓCIO.
- *
- * O ramo que abre o aviso (issue #917) chamava `insertInboxItem` sem `dedupe`, e
- * o assistente reconclui o mesmo passo em todo turno: uma linha idêntica por
- * mensagem do cliente. É a queixa original da #917 com outra roupa — N cópias do
- * mesmo item enterram o item que pedia decisão, e alarme repetido treina o dono a
- * ignorar o alarme certo (o contrato está escrito em `insertInboxItem`).
- *
- * ⚠️ `kind_e_ref` — o dedupe óbvio — NÃO serve aqui, e é por isso que este
- * arquivo mede as DUAS direções. Os dois avisos do espelho (`fora_do_escopo` e
- * `perda_sem_motivo`) saem com o mesmo `kind` genérico (`other`) e a mesma `ref`
- * (o lead), distinguidos só pelo TÍTULO: por `kind_e_ref`, o segundo sumiria
- * atrás do primeiro — o defeito que o dedupe existe para evitar, invertido.
- *
- * SQL não se prova com dublê: aqui é Postgres de verdade, pela função que o
- * ponto de uso chama.
- *
- * As duas sabotagens e o que cada uma derruba:
- *   1. trocar `'kind_ref_e_titulo'` por `undefined` (o estado do PR) — o caso 1
- *      passa a ver 3 linhas em vez de 1;
- *   2. trocar por `'kind_e_ref'` — o caso 2 passa a ver 1 linha em vez de 2.
- *
- * As duas sabotagens são em `DEDUPE_DO_ESPELHO`
- * (lib/agent-engine/edge/crm/move-lead-stage.ts), que é de onde o ponto de uso
- * tira o valor.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

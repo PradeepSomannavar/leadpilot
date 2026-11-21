@@ -52,12 +52,6 @@ describe("capacidadesLigadas — apresentação do catálogo", () => {
   });
 });
 
-/**
- * Banco falso das leituras: a linha da organização, `platform_config` e — desde a
- * #1290 — a linha de `voip_trunk_settings`. Cada tabela responde o seu, porque o
- * filtro de telefonia lê a terceira e um banco que devolvesse a mesma coisa para
- * todas esconderia justamente o caso que o teste precisa distinguir.
- */
 function dbQueDevolve(
   resultado: { data: unknown; error: unknown } | Error,
   chaves: Array<{ chave: string; valor: string }> = [{ chave: "MODULO_PROPOSTAS", valor: "ligado" }],
@@ -116,11 +110,6 @@ describe("capacidadesDaOrganizacao — falha fechada", () => {
   });
 });
 
-/**
- * #1290 — a telefonia é capacidade da ORGANIZAÇÃO, e o sinal é o tronco SIP que
- * ela mesma salvou. Não há módulo de instalação equivalente: o profile
- * `telefonia` do `COMPOSE_PROFILES` é do Docker, não do aplicativo.
- */
 describe("capacidadesLigadas — telefonia pelo sinal da organização (#1290)", () => {
   it("sem tronco salvo: a capacidade não existe, mesmo com as propostas ligadas", () => {
     expect(capacidadesLigadas({ proposals: { enabled: true } }, ["propostas"])).toEqual([

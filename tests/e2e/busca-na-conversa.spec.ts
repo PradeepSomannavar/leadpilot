@@ -7,23 +7,6 @@ import { test, expect, type Page } from "./helpers/test";
 
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
-/**
- * A BUSCA DENTRO DA CONVERSA (#1795, extraída do #1793) — pela tela, como o
- * atendente faz: lupa no cabeçalho, digita, vê as bolhas marcadas e o contador,
- * Esc fecha, troca de conversa.
- *
- * Os testes de unidade do PR provam a lógica com a `MessageBubble` real, mas
- * não provam que o anel APARECE no CSS que o build entrega (a classe existe e
- * o Tailwind pode não gerá-la), nem que a lupa cabe na barra. Por isso a marca
- * é medida por `getComputedStyle` — o `box-shadow` que o `ring-2 ring-offset-2`
- * produz —, nunca pela presença da classe.
- *
- * O dado é deste arquivo (mesmo molde de `inbox-responder-citando`): um canal,
- * duas conversas e as mensagens, criados no `beforeAll` e apagados no
- * `afterAll`. A conversa B TAMBÉM contém o termo: sem isso, "a busca não vazou
- * para B" passaria mesmo se vazasse, por falta do que marcar.
- */
-
 interface E2ECreds {
   password: string;
   users: Record<string, { id: string; email: string; role: string }>;
@@ -185,10 +168,6 @@ test.describe("busca dentro da conversa", () => {
     // ── abrir a busca pela lupa
     const lupa = page.getByRole("button", { name: "Search this conversation" });
     await expect(lupa).toHaveAttribute("aria-expanded", "false");
-    // A lupa acrescenta ~38px à barra. A barra PODE quebrar (ver o comentário
-    // dela no ConversationHeader); a pergunta é se é a LUPA que a faz quebrar.
-    // Por isso mede as fileiras com a lupa e, contrafactual, com ela fora do
-    // fluxo (`display: none`, restaurado logo em seguida).
     const barra = await lupa.evaluate((b) => {
       const fileiras = () => {
         // Só filho com caixa: um filho sem tamanho (portal, span vazio) tem
@@ -292,15 +271,6 @@ test.describe("busca dentro da conversa", () => {
   });
 });
 
-// ── Perguntar ao acervo pelo painel da conversa (#1877) ──────────────────────
-//
-// O estado provado é o de quem acabou de instalar: sem material publicado, a
-// caixa tem de dizer que o acervo está VAZIO — não "a base não sabe", e nunca o
-// erro genérico. O banco do CI é compartilhado e outras specs criam fontes na
-// mesma organização, então o ramo é escolhido pela contagem MEDIDA no momento,
-// e o log diz qual rodou. Com fonte ativa e sem chave de embedding (o CI não
-// tem), o esperado é o 409 que manda cadastrar a chave. A busca com material
-// indexado e chave real NÃO é medida aqui.
 test.describe("perguntar ao acervo no painel da conversa", () => {
   test.describe.configure({ timeout: 180_000 });
 

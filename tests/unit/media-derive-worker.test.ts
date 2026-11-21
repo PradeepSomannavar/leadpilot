@@ -15,28 +15,8 @@ const messageRow = {
   media_derived_status: null as string | null,
 };
 
-/**
- * O dublê PRECISA saber em que tabela está.
- *
- * A versão anterior devolvia `messageRow` para qualquer `from(...)` e encadeava
- * exatamente dois `.eq`. Isso a tornava frágil nos dois eixos: o worker passou a
- * consultar `ai_purpose_bindings` (com três filtros) e o stub quebrava no
- * terceiro `.eq` — falha que aparece como "status error" e aponta para o lugar
- * errado. O Proxy devolve o chain para qualquer filtro, e a linha vem por
- * tabela: mensagem para `messages`, NENHUM binding para `ai_purpose_bindings`
- * (o caso "ninguém configurou nada", que é o comportamento anterior que estes
- * casos existem para preservar).
- */
 let bindingDeVisao: { provider: string; model_id: string; credential_id: string | null } | null = null;
 
-/**
- * A Central: o que ela JÁ TEM aberto, e o que o worker manda inserir.
- *
- * `agent_inbox_items` devolve `null` no select, e não `messageRow`: o dedupe de
- * `avisarMidiaNaoLida` desiste quando acha item aberto, então um dublê que
- * devolve linha para qualquer tabela faria o aviso NUNCA ser inserido — com o
- * teste passando por não ter exercitado nada.
- */
 const avisoAbertoNaCentral: Record<string, unknown> | null = null;
 
 /** Versão publicada com `video_frames_enabled` — null = leitura de vídeo desligada (o padrão). */
@@ -327,11 +307,6 @@ describe("deriveMessageMedia", () => {
     expect(downloadMock).not.toHaveBeenCalled();
   });
 
-  /**
-   * Mídia que o worker PULA de propósito grava `skipped`. Sem a marca o status
-   * ficava null para sempre, e o drain — que espera a mídia da CONVERSA —
-   * atrasava em até 120s a resposta do texto que o cliente mandou depois.
-   */
   it("vídeo com leitura desligada (padrão) → grava skipped, sem baixar", async () => {
     messageRow.type = "video";
     agenteComVideo = null;
@@ -357,13 +332,6 @@ describe("deriveMessageMedia", () => {
     );
   });
 
-  /**
-   * O `failed` sem marcador deixava o agente ver `[documento]` — "veio um
-   * arquivo", sem dizer que a leitura falhou — e responder sobre um conteúdo
-   * que ele nunca leu. Medido numa VPS em produção (17/09): PDF de catálogo sem
-   * camada de texto, extrator falhou, e o agente disse ao cliente que o material
-   * "parece ser de distribuidora/promocional".
-   */
   it("a falha permanente entrega ao agente o marcador de mídia não lida", async () => {
     messageRow.type = "document";
     messageRow.media_mime = "application/pdf";
@@ -381,20 +349,6 @@ describe("deriveMessageMedia", () => {
     );
   });
 
-  /**
-   * DESISTIR CALADO ERA O DESFECHO MAIS COMUM DOS TRÊS.
-   *
-   * As recusas que o worker sabia explicar — modelo sem visão, provedor
-   * indisponível, falta de chave para transcrever — já abriam
-   * `midia_nao_lida`, e por isso pareciam cobrir o
-   * assunto. A falha que vem de DENTRO da chamada ao modelo estoura como
-   * exceção, cai no catch, marcava `failed` e não dizia nada.
-   *
-   * Medido numa VPS em produção (org real, 14/09): quatro imagens JPEG com
-   * `media_derived_status='failed'`, os quatro eventos mortos em `event_log`
-   * com "The model `claude-sonnet-5` does not exist or you do not have access
-   * to it", e a Central com ZERO avisos de mídia.
-   */
   describe("a falha permanente avisa a Central", () => {
     const RECUSA_DO_PROVEDOR =
       "The model `claude-sonnet-5` does not exist or you do not have access to it.";
@@ -418,9 +372,6 @@ describe("deriveMessageMedia", () => {
       expect(String(aviso.body)).toContain("claude-sonnet-5");
       // E o tipo tem que ser o que o operador chama de "isto", não `msg.type`.
       expect(String(aviso.title)).toContain("imagem");
-      // O turno que já correu seguiu sem o texto — isso o aviso continua
-      // dizendo. O que mudou é o DEPOIS: `markFailed` grava o marcador, então
-      // do próximo turno em diante o agente sabe que houve arquivo ilegível.
       expect(String(aviso.body)).toContain("The file's content didn't reach the agent.");
       expect(String(aviso.body)).toContain("From the next message on it knows there was a file it couldn't read, and replies saying so instead of guessing what was in it.");
       // E a frase do provedor vem no FIM, rotulada: é inglês de API, e quem lê

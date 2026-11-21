@@ -1,19 +1,3 @@
-/**
- * A limpeza de mídia ganha INTERRUPTOR e MARCA a mensagem como expirada (migration 0557).
- *
- * Desde a 0432 a função apaga a mídia de mensagem de TODA organização. O issue
- * #1534 (PR #2180, @webtecnica) deu à organização o jeito de desligar, e o
- * mantenedor decidiu (doc 92, opção A) que quem já existe CONTINUA ligado:
- *   - o padrão do interruptor é LIGADO, para a existente e para a nova;
- *   - desligada, nada da organização expira — e a vizinha ligada expira
- *     (isolamento por organização);
- *   - o piso de 30 dias vale MESMO com valor menor gravado no banco;
- *   - a mensagem vencida fica com `metadata.media_status = 'expired'` e perde
- *     `media_storage_path` E `media_url` (a rota não busca de novo do provedor);
- *   - pedido LGPD em andamento suspende a expiração da organização;
- *   - reaplicar o apêndice do baseline (o que o `update.sh` faz a cada versão)
- *     não mexe no interruptor de ninguém.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -47,11 +31,6 @@ const interruptor = (n: number) =>
   lastLine(sql(`select media_retention_enforced::text from organizations where id = '${org(n)}'`));
 const rodar = () => JSON.parse(lastLine(sql(`select public.fn_enfileirar_midia_vencida(500)::text`)));
 
-/**
- * Uma organização com uma mensagem velha (100 dias) e uma nova (5 dias), e
- * retenção gravada em 10 dias — abaixo do piso de 30. `ligada = null` omite a
- * coluna no INSERT, para valer o DEFAULT do banco.
- */
 function monta(n: number, ligada: boolean | null): void {
   const o = org(n);
   const [conta, conv, sess] = [id(n, "b1"), id(n, "b2"), id(n, "b3")];
@@ -151,9 +130,6 @@ describe("fn_enfileirar_midia_vencida — interruptor, piso, isolamento, LGPD e 
 
   it("na atualização de uma VPS sem a coluna, a organização que já existia fica LIGADA", () => {
     monta(VPS_ANTIGA, null);
-    // Uma transação só: a coluna some e volta pelo apêndice sem nenhuma outra
-    // sessão enxergar o meio-termo. É o banco de quem está na 1.53.0 e roda o
-    // `update.sh`: a organização existe, a coluna ainda não.
     const depois = lastLine(
       sql(`
         begin;

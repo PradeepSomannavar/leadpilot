@@ -2,16 +2,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Colar imagem no composer (Ctrl/Cmd+V), padrão WhatsApp.
- *
- * A propriedade em disputa NÃO é "abre o preview" — é "abre o preview SEM
- * quebrar o Ctrl+V de texto". Um handler que intercepta cedo demais transforma
- * o campo de mensagem num campo onde colar texto não funciona, e isso é pior
- * que não ter a funcionalidade. Por isso metade destes casos prova o que o
- * handler tem que DEIXAR passar.
- */
-
 const uploadResult = {
   storage_path: "org/conv/out-1.png",
   media_mime: "image/png",
@@ -141,17 +131,10 @@ describe("Composer — colar imagem", () => {
   });
 
   it("em 'Nota interna' colar imagem ABRIR preview e ir para useCreateNote — nunca para o cliente (#1863, F3)", async () => {
-    // A regra antiga era "nota é só texto" e este caso a provava. A F3 da #1863
-    // abriu a colagem para a nota; o que não mudou — e é o que este caso passa
-    // a guardar — é o Ctrl+V de texto e o DESTINO do arquivo.
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
     const seguiu = fireEvent.paste(campo(), { clipboardData: clipboard({ files: [png()] }) });
 
-    // Diferente do caso de texto (logo abaixo): a IMAGEM foi interceptada, e
-    // `preventDefault` aqui é o preview abrindo — é o Ctrl+V de TEXTO que não
-    // pode ser interceptado, e o caso "colar TEXTO não abre preview" continua
-    // guardando isso, nos DOIS modos.
     expect(seguiu).toBe(false);
     const dialog = await screen.findByRole("dialog");
 

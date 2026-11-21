@@ -1,31 +1,3 @@
-/**
- * OS CONTADORES DO MENU — a prova pela tela (DoD 12).
- *
- * O que muda para quem opera: "Casos" sobe para o menu da IA com o número de
- * casos em que a IA espera uma PESSOA, e "Inbox" ganha o número de conversas
- * que esperam uma pessoa (a aba Fila). Medido numa loja que vende pelo
- * WhatsApp: a IA abriu um caso e passou duas conversas para a equipe numa
- * manhã, e o dono só soube abrindo cada tela e procurando.
- *
- * O que esta spec afirma, e a régua de cada afirmação:
- *
- *   1. O número do menu é o MESMO da tela que ele resume — a lista de Casos
- *      (itens "Aguardando você") e a aba Fila do Inbox. Um contador que diverge
- *      da tela manda a pessoa procurar trabalho que não existe.
- *   2. O número ACOMPANHA o estado: um caso a mais e ele sobe; o caso fechado e
- *      ele desce. Uma conversa a menos na fila e ele desce.
- *   3. Zero não desenha nada.
- *   4. O selo mora DENTRO do item e não quebra a linha (a altura do item é a do
- *      vizinho sem selo) — medido por `getBoundingClientRect`, nunca a olho.
- *
- * Que o menu inteiro continua cabendo em 900px com "Casos" no lugar de
- * "Roteadores" é o `navegacao.spec.ts` que mede.
- *
- * Semeia o PRÓPRIO estado pelo service role (canal, contato, conversa escalada
- * e caso) e apaga tudo no fim: a organização de teste é compartilhada, e uma
- * spec que dependesse do caso da `seed-e2e-escalacao` passaria ou falharia
- * conforme a ordem das vizinhas que o respondem.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -139,11 +111,6 @@ async function casosEsperandoNaTela(page: Page): Promise<number> {
   return page.getByTestId("case-item").filter({ hasText: "Waiting for you" }).count();
 }
 
-/**
- * Abre a lista de Casos e espera o caso semeado aparecer (ou sumir). Recarrega
- * até três vezes: sob carga, o serviço de autenticação engasga e a lista volta
- * vazia — o mesmo motivo, medido, de `conversa-do-caso.spec.ts`.
- */
 async function abrirCasos(page: Page, casoVisivel: boolean): Promise<void> {
   let ultimo = "";
   for (let tentativa = 1; tentativa <= 3; tentativa++) {
@@ -167,13 +134,6 @@ function gravarMedidas(nome: string, medidas: Record<string, unknown>): void {
   fs.writeFileSync(path.join(EVIDENCIA, `${nome}.json`), `${JSON.stringify(medidas, null, 2)}\n`);
 }
 
-/**
- * A folga do menu em 1280×900: distância entre o fim do último grupo e o fim da
- * caixa de conteúdo da `<nav>`. O `scrollHeight` não a revela (é grampeado no
- * `clientHeight` quando cabe) — a régua é a de `docs/testing/user-journey-map.md`,
- * "O menu inteiro cabe na dobra de um notebook?". Informativa: quem REPROVA o
- * menu que rola é `navegacao.spec.ts`.
- */
 async function folgaDoMenu(page: Page): Promise<number> {
   return page.evaluate(() => {
     const nav = document.querySelector('nav[aria-label="Navegação principal"]')!;

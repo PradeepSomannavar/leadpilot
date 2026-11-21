@@ -6,44 +6,6 @@ import {
 } from "@/lib/channels/contato-por-telefone";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 
-/**
- * QUAL GRAFIA DO TELEFONE VENCE — e por que o teste alimenta as DUAS ordens.
- *
- * ## O defeito
- *
- * Quatro sítios do repo buscavam o contato com
- * `.in("phone_number", variantes).limit(1)`, **sem `order by`**:
- *
- *   app/api/v1/webhooks/in/[token]/route.ts   (o que a issue #366 nomeia)
- *   lib/channels/contato-por-telefone.ts
- *   lib/channels/meta/ingest.ts
- *   lib/messaging/open-shared-contact-conversation.ts
- *
- * `+553284793302` e `+5532984793302` são a mesma pessoa e são DUAS linhas
- * enquanto a fusão da migration `0198` não passou por elas — estado que a
- * própria `0198` admite, ao chamar o seu passo 3 de "piso de segurança para o
- * unique". Sem ordenação, qual das duas volta é decisão do Postgres.
- *
- * O estrago: a resposta do cliente entra no cadastro errado, o follow-up não a
- * reconhece como resposta, e a mesma pergunta é enviada de novo — exatamente o
- * sintoma que a `0198` existe para acabar.
- *
- * ## Por que ALIMENTAR AS DUAS ORDENS é o teste, e não um capricho
- *
- * O defeito não é "devolve a linha X". É **"a saída depende da ordem em que as
- * linhas chegaram"**. Um teste que passasse uma ordem só mediria qual linha
- * volta naquela ordem — e passaria verde sobre o defeito, porque o código
- * antigo também devolveria algo. A propriedade só aparece comparando as duas
- * chamadas: mesma resposta, venha o par na ordem que vier.
- *
- * ## O que este arquivo NÃO cobre, declarado
- *
- * Mede a REGRA, que é pura. Não prova que o PostgREST devolve as duas linhas
- * (isso é `.in()` com `limit(4)`, e depende do banco), nem que a `0198` funde
- * os pares no backfill. O que ele garante é que, chegando o par, a escolha é
- * sempre a mesma e é a canônica.
- */
-
 const SEM_NONO = "+553284793302";
 const COM_NONO = "+5532984793302";
 

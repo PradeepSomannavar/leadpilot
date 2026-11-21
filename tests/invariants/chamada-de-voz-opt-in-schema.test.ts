@@ -1,19 +1,3 @@
-/**
- * O SCHEMA DO OPT-IN DE CHAMADA DE VOZ — catálogo, e só catálogo.
- *
- * ⚠️ ESTA CONEXÃO É `postgres` (`rolbypassrls = t`), então NADA aqui exercita
- * policy em vigor. Quem prova comportamento é
- * `chamada-de-voz-opt-in-rbac.test.ts`, que roda como `authenticated` com o JWT
- * de cada papel. O que este arquivo cobre é regressão grosseira e barata:
- * alguém apagou a tabela, desligou a RLS, ou devolveu a tabela à `anon`.
- *
- * O caso da `anon` é o que justifica o arquivo existir. `baseline.sql` tem
- * `ALTER DEFAULT PRIVILEGES ... GRANT ALL ON TABLES TO anon, authenticated`, e
- * isso vale para toda tabela criada depois dele. A anon key vai para o browser
- * de qualquer visitante — sem o `revoke`, a decisão de risco da organização
- * ficaria alcançável sem sessão nenhuma. Não é hipótese: foi medido em
- * `org_guardrail_layers` e virou a migration 0143.
- */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
@@ -74,16 +58,6 @@ describe("schema do opt-in de chamada de voz", () => {
     );
     const nomes = pol.map((p) => p.policyname);
 
-    // CONTÉM, e não IGUAL — e a diferença foi medida, não suposta. A primeira
-    // versão deste caso exigia exatamente estas duas e reprovou porque a tabela
-    // tinha CINCO: o baseline varre as tabelas tenant-aware e planta
-    // `support_write_{insert,update,delete}` em cada uma
-    // (`fn_support_write_allowed`, o bloqueio de escrita durante impersonação).
-    //
-    // Isso é BOA notícia — a proteção alcançou a tabela nova sozinha, e o
-    // `requireSupportWrite()` da rota deixa de ser a única linha de defesa —,
-    // mas transforma "só estas duas" numa asserção que reprova o correto. O que
-    // este caso guarda é a PRESENÇA das minhas duas.
     expect(nomes).toContain("org_voice_calls_select");
     expect(nomes).toContain("org_voice_calls_admin_write");
 
@@ -92,9 +66,6 @@ describe("schema do opt-in de chamada de voz", () => {
   });
 
   it("a `anon` não tem privilégio nenhum sobre a tabela", async () => {
-    // A razão de este arquivo existir. Sem o `revoke`, o ALTER DEFAULT
-    // PRIVILEGES do baseline deixa a tabela concedida à chave que vai para o
-    // browser de qualquer visitante.
     const { rows } = await pool.query<{ privilege_type: string }>(
       `select privilege_type from information_schema.role_table_grants
         where table_schema = 'public' and table_name = 'org_voice_calls' and grantee = 'anon'`,

@@ -7,19 +7,6 @@ import { acquireDebounce } from "@/lib/ai/rag/debounce";
 import { computeContentHash } from "@/lib/ai/rag/chunker";
 import { createKnowledgeVersion } from "@/lib/ai/rag/version";
 
-/**
- * "PREPARAR TUDO DE NOVO" NÃO REEMBEDA O QUE NÃO MUDOU (recorte do #1130, @vgamkt).
- *
- * O caminho: o indexador calcula o hash do conteúdo que ia indexar e compara
- * com `ai_knowledge_sources.content_hash` (0409). Igual + `success` + versão
- * ativa no MESMO modelo de embedding = pula, sem criar versão nem chamar o
- * provedor. E o pulo RESTAURA `success` — limpar para null faria o material
- * pronto parecer "nunca indexado" na tela.
- *
- * Os controles negativos são o que prova que a condição não é "pula sempre":
- * conteúdo mudado ou modelo diferente reindexam.
- */
-
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
@@ -167,11 +154,6 @@ describe("rag-indexer — pulo incremental por hash do conteúdo", () => {
     expect(createKnowledgeVersion).toHaveBeenCalledTimes(1);
   });
 
-  // #1130 (@vgamkt): trocar o provedor da base para o Google REFAZ a base. O
-  // gatilho é este: a chave agora é do Google, a versão ativa é da OpenAI, e o
-  // conteúdo é o mesmo — sem a comparação pelo modelo DA CHAVE, "Preparar tudo"
-  // pularia tudo como "sem mudança" e a busca (que filtra por modelo) não
-  // acharia nada.
   it("trocou para o Google, mesmo conteúdo, versão ativa da OpenAI: reindexa e grava o modelo do Google", async () => {
     const hash = await indexarUmaVez();
     fonte = { ...fonteBase(), content_hash: hash, last_index_status: "success", active_kb_version_id: "v-1" };

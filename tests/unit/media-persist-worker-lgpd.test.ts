@@ -1,20 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * LGPD: o media-persist-worker não regrava `messages` numa mensagem que a
- * anonimização redigiu entre a leitura e a escrita — a mesma guarda do
- * media-derive-worker (#1991).
- *
- * A corrida: o worker lê a mensagem (mídia presente, metadata da ingestão) →
- * o contato é anonimizado (body vira o sentinela, metadata `{}`, mídia zerada)
- * → o worker grava `metadata` (a foto antiga) e o caminho do objeto que acabou
- * de subir. Sem a guarda a cascata é desfeita em silêncio.
- *
- * O dublê avalia os filtros do UPDATE contra a linha COMO ESTÁ AGORA, com a
- * semântica de NULL do Postgres (`NULL <> 'x'` não casa; `IS DISTINCT FROM`
- * casa). Um dublê que decidisse "redigida → zero linhas" sozinho passaria com
- * qualquer filtro, inclusive sem guarda nenhuma.
- */
 const BODY_ANONIMIZADO = "[mensagem anonimizada]";
 
 const lida = {

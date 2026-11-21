@@ -10,16 +10,6 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { ExtensionManifest } from "../../../lib/extensions/manifest";
 import { credenciaisSupabaseDeTeste } from "../../../scripts/lib/env-de-teste";
 
-/**
- * Os cards de um manifesto DECLARATIVO — que sempre os tem. `crm_cards` virou opcional quando o
- * perfil `data` entrou (um módulo de dados não contribui card), e as fixturas daqui são todas
- * declarativas. Um helper que FALHA ALTO é melhor que `?? []`, que transformaria fixture quebrada em
- * lista vazia e num teste verde sobre nada; e melhor que `!`, que é escape de tipo.
- *
- * O retorno é TIPADO (`CardsDeclarados`). A primeira versão devolvia `unknown[]`, e aí cada card
- * virava `{}` — o `tsc` passou a reclamar de `.action`, `.id` e `.title` em vez de reclamar do
- * opcional. Helper com tipo frouxo troca um erro de tipo por outro.
- */
 type CardsDeclarados = NonNullable<ExtensionManifest["contributions"]["crm_cards"]>;
 
 function cardsDeclarados(manifesto: {
@@ -90,11 +80,6 @@ function portaLocal(valor: string, rotulo: string): string {
   return url.port;
 }
 
-/**
- * A fixture só aceita o runner canônico já publicado pelo Playwright. As
- * pré-condições vêm antes de `credenciaisSupabaseDeTeste()` para impedir o
- * fallback que abriria `.env.local` quando uma variável estivesse ausente.
- */
 export function bancoE2eDasExtensoes(): SupabaseClient {
   const obrigatorias = [
     "NEXT_PUBLIC_SUPABASE_URL",
@@ -441,9 +426,6 @@ export async function criarCatalogoDeExtensoes(
       throw new Error("O SQLite não preservou o documento publicado byte a byte.");
     }
 
-    // O segundo pacote continua admitido pelo digest original, mas o receiver
-    // real entregará bytes diferentes. A falha nasce no HTTP e na validação do
-    // host; não existe mock de download.
     const alterarSqlite = [
       "import hashlib,json,sqlite3,sys",
       "db,digest=sys.argv[1],sys.argv[2]",
@@ -591,12 +573,6 @@ export interface CatalogoDeVersoes {
   limpar(): Promise<void>;
 }
 
-/**
- * Catálogo do J26: a MESMA identidade publicada em 1.0.0 e 1.1.0 depois do build, num SQLite
- * próprio, servido pelo processo HTTP real na porta do ensaio. Diferente da fixture do J25, o
- * catálogo pode ser desligado e religado: desfazer tem de funcionar com ele fora do ar, e
- * reinstalar precisa dele de volta.
- */
 export async function criarCatalogoDeVersoes(
   db: SupabaseClient,
   evidenceDir: string,

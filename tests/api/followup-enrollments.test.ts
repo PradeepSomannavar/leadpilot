@@ -1,12 +1,3 @@
-/**
- * Task 4.2 — REST API do enrollment manual (`/api/v1/ai/followups/enrollments`).
- *
- * Prova contra os Route Handlers REAIS (auth e Supabase mockados, mesmo
- * padrão de `tests/api/followup-flows.test.ts`): RBAC, Zod strict,
- * flow_not_active (pointer draft/disabled ou sem active_version_id),
- * contato de outra org → 404, 23505 → 409, resolução do nó trigger da
- * version pinada.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
@@ -57,10 +48,6 @@ function makeDb(
   enrollments: Row[] = [],
   agents: Row[] = [],
   agentVersions: Row[] = [],
-  /**
-   * #3746: as conversas do contato. É por elas que a régua de posse sabe que o
-   * Atendente É o dono do cliente (e por isso pode inscrever o contato).
-   */
   conversations: Row[] = [],
 ) {
   const tables: Record<string, Row[]> = {

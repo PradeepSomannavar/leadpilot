@@ -1,8 +1,3 @@
-/**
- * Campanha com modelo aprovado: o mapa diz de onde sai cada variável, e a
- * preparação resolve contato a contato. Variável vazia num contato tira ESTE
- * contato da lista (`variavel_ausente`) — nunca vira "Olá !" no WhatsApp.
- */
 import { describe, expect, it } from "vitest";
 
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";

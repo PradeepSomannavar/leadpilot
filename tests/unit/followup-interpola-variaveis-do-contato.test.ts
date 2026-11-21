@@ -1,34 +1,3 @@
-/**
- * #2528 — FOLLOW-UP COM OS DADOS DE QUEM RECEBE.
- *
- * ## O defeito
- *
- * Nos nós `action` com `mode: "text"` e `mode: "template"` o texto saía
- * LITERAL: só `{{volta}}`/`{{voltas}}` eram interpolados (`interpolarVolta` em
- * `lib/followup/engine.ts` e `interpolarVoltaDoPayload` em
- * `lib/agent-engine/agent/followup-turn.ts`). "Oi {{primeiro_nome}}, como está
- * a viagem?" chegava ao cliente com a marcação crua — a mesma mensagem já
- * funcionava em automação, campanha e Composer.
- *
- * ## O que este arquivo prende
- *
- * 1. **Texto fixo com `{{primeiro_nome}}`** — o `fixed_body` enfileirado pelo
- *    engine sai COM o nome (e é esse corpo que os DOIS caminhos de envio
- *    mandam: o worker e o atalho inline de `enviar-texto-fixo.ts`);
- * 2. **Modelo (`message_templates`) com `{{lead.*}}` e `{{contact.*}}`** — o
- *    corpo resolvido em `followup-turn.ts` sai com o dado do negócio e do
- *    contato, não com a marcação;
- * 3. **A volta continua funcionando** — `{{volta}}`/`{{voltas}}` são
- *    interpolados ANTES do render (senão o render de CRM os apagaria);
- * 4. **Variável sem valor** — a régua da issue: some a marcação COM o espaço
- *    vizinho ("Oi {{primeiro_nome}}!" → "Oi!"), nunca `{{...}}` cru e nunca
- *    "Olá , tudo bem?".
- *
- * ## O que NÃO prova
- *
- * Nada com Postgres real: que o contato e o negócio estejam certos no banco é
- * das leituras (`loadRenderContext` / `contextoDoContato`), não do render.
- */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { JobRow } from "@/lib/agent-engine/queue/queue";

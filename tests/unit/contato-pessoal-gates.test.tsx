@@ -5,19 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConversationHeader } from "@/components/inbox/ConversationHeader";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-/**
- * GATES DO BOTÃO PESSOAL (spec 21, etapa 15 — decisão 1).
- *
- * Atendente não vê o botão; gerente e dono veem. Sem contato, sem botão.
- * Marcar pede confirmação (esconde da operação); desmarcar é direto.
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Trocar o gate para `>= ROLE_RANK.agent`: o caso "atendente não vê" cai.
- * - Tirar a confirmação do marcar: o caso "marcar confirma antes" cai.
- * Linha para reverter: `components/inbox/ConversationHeader.tsx`,
- * `app/app/contacts/[id]/_client.tsx` (mesmo gate, lado a lado com o de admin).
- */
-
 const papel = vi.hoisted(() => ({ atual: "agent" }));
 const marcarMutate = vi.hoisted(() => vi.fn());
 const desmarcarMutate = vi.hoisted(() => vi.fn());
@@ -56,10 +43,6 @@ vi.mock("@/hooks/contacts/usePersonalContact", () => ({
   useMarkPersonalContact: () => ({ mutate: marcarMutate, isPending: false }),
   useUnmarkPersonalContact: () => ({ mutate: desmarcarMutate, isPending: false }),
 }));
-// A FAIXA DA CARTEIRA (#2591) passou a ser desenhada pelo cabeçalho — e ela lê a
-// carteira com react-query. Aqui estes dois hooks entram mockados como todos os
-// outros: este arquivo mede o gate do botão pessoal, não a carteira (essa tem
-// arquivo próprio), e sem o Provider o `useQuery` dos dois derrubava a suíte.
 vi.mock("@/hooks/contacts/useCarteiraDoContato", () => ({
   useCarteiraDoContato: () => ({ data: { dono_user_id: null }, isLoading: false }),
   useDefinirCarteira: () => ({ mutate: vi.fn(), isPending: false }),
@@ -75,26 +58,14 @@ vi.mock("@/components/inbox/JanelaSelo", () => ({ JanelaSelo: () => null }));
 vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
   useEnderecoDaResposta: () => ({ data: undefined }),
 }));
-// O atendimento conjunto (#2542) desenha no cabeçalho e lê react-query (exigiria
-// QueryClientProvider). Este arquivo mede o gate do BOTÃO PESSOAL; a lista de
-// participantes tem arquivo próprio. Mesmo caminho do ConversationHeader.test.tsx.
 vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
   ParticipantesDaConversa: () => null,
-  // O cabeçalho agora monta o diálogo de convite FORA do menu (o menu precisa
-  // fechar antes, senão o Radix modal esconde o botão de presença da árvore de
-  // acessibilidade). Este arquivo isola o botão pessoal: o diálogo é dublê.
   DialogoDeConvite: () => null,
 }));
 // A reserva tem sua própria prova autenticada; este gate isola o botão pessoal.
 vi.mock("@/components/agenda/ReservarServicoNaConversa", () => ({ ItemReservarServico: () => null, ReservarServicoNaConversa: () => null }));
-// O atendimento conjunto (#2542) desenha no cabeçalho e lê react-query (exigiria
-// QueryClientProvider). Este arquivo mede o gate do BOTÃO PESSOAL; a lista de
-// participantes tem arquivo próprio. Mesmo caminho do ConversationHeader.test.tsx.
 vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
   ParticipantesDaConversa: () => null,
-  // O cabeçalho agora monta o diálogo de convite FORA do menu (o menu precisa
-  // fechar antes, senão o Radix modal esconde o botão de presença da árvore de
-  // acessibilidade). Este arquivo isola o botão pessoal: o diálogo é dublê.
   DialogoDeConvite: () => null,
 }));
 vi.mock("@/components/inbox/ChannelLogo", () => ({ ChannelLogo: () => null }));
@@ -152,15 +123,6 @@ beforeEach(() => {
   desmarcarMutate.mockReset();
 });
 
-/**
- * O botão pessoal mora no menu ⋯ desde o #3003: a barra ficou com as ações de
- * todo atendimento e o par marcar/desmarcar foi para lá, com ícone, nome e
- * guia. O GATE não mudou de lugar nenhum — continua sendo o mesmo
- * `podeMarcarPessoal` do componente —, então o que este arquivo passa a fazer é
- * olhar DENTRO do menu. Fechado, o menu não renderiza item nenhum: procurar o
- * testid com ele fechado passaria por ausência, e ausência é exatamente o que
- * os casos "não vê" querem provar. Abrir em todos é o que mantém a distinção.
- */
 async function abrirOMenu(): Promise<HTMLElement> {
   fireEvent.pointerDown(screen.getByTestId("menu-de-acoes"), {
     button: 0,

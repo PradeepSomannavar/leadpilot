@@ -2,18 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { resolverDestinoDoAviso } from "@/lib/escalacao/destino-do-aviso";
 
-/**
- * A CADEIA DO DESTINO DO AVISO (#3803) — a regra, sem banco.
- *
- * O aviso de caso e o de proposta deixam de ter UM número por organização como
- * único destino: com `destino_modo = 'responsavel'` quem recebe é o responsável
- * resolvido no momento do envio, nesta ordem — conversa → negócio aberto → dono
- * da carteira → número da empresa.
- *
- * Estes casos são o CONTRATO da função: cada elo, o elo sem telefone e o caso em
- * que não existe ninguém (o mais importante: o aviso não pode ficar sem número).
- */
-
 const CONVERSA = "11111111-1111-4111-8111-111111111111";
 const VENDEDOR_DO_NEGOCIO = "22222222-2222-4222-8222-222222222222";
 const DONO_DA_CARTEIRA = "33333333-3333-4333-8333-333333333333";

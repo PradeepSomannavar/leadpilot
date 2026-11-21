@@ -1,21 +1,3 @@
-/**
- * O CLASSIFICADOR NÃO PAGA A TARIFA DO AGENTE.
- *
- * Sem knob nem binding, o classificador de estágio e o de manipulação herdavam
- * o modelo do agente — Sonnet para devolver um rótulo, em todo turno.
- * Este arquivo prende três coisas:
- *
- *  1. A ESCOLHA (`escolherModeloEconomico`): o mais barato do mesmo provedor que
- *     ainda conversa — nunca o de embedding, nunca fora dos modelos habilitados,
- *     nunca quando não há régua de preço.
- *  2. A PRECEDÊNCIA: binding > knob > econômico > herança. Escolha explícita
- *     sempre vence a automática, e provider/credencial nunca mudam (PR #151).
- *  3. A RESERVA no seam: o econômico falhou ⇒ a chamada se repete no modelo de
- *     antes, e o que vai para `llm_calls` é o modelo que de fato respondeu.
- *
- * Asserções no seam são feitas na FÁBRICA do registry — o único lugar em que a
- * escolha vira chamada de verdade (ver `seam-respeita-o-binding.test.ts`).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -295,9 +277,6 @@ describe("o seam aplica o econômico e tem reserva", () => {
     expect(r.origem).toBe("herdado_de_quem_chamou");
     const sucesso = pool.inserts.find((i) => i.sql.includes("'ok'"));
     expect(sucesso?.params).toContain("claude-sonnet-5");
-    // A falha coberta é registrada com origem própria — Execuções não mostra a
-    // consequência de negócio de uma falha que não aconteceu para o cliente —
-    // e não vira log de erro.
     const falha = pool.query.mock.calls.find(
       (c: unknown[]) => String(c[0]).includes("insert into llm_calls") && (c[1] as unknown[]).includes("claude-haiku-4-5"),
     );

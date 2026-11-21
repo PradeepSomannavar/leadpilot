@@ -1,23 +1,7 @@
-/**
- * A condição "Etapa de destino" alcança TODOS os funis — medido no editor real.
- *
- * O seletor da condição listava só as etapas do funil padrão. Quem tinha dois
- * funis montava "quando o lead mudar de etapa / SE etapa de destino é…" e não
- * achava a etapa do segundo funil; e uma regra que já apontava para ela (criada
- * pela API ou pelo campo avançado) abria com o campo em branco.
- *
- * O motor nunca teve o defeito: compara `stage_id`, que é único entre funis
- * (`lib/automation/conditions.ts`). O teste entra pelo `RuleEditor` de
- * produção, com a mesma leitura de etapas do construtor de follow-up
- * (`/api/v1/pipelines` + `agent-mapping` por funil) dublada na borda HTTP.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-// jsdom não implementa captura de ponteiro; o gatilho do Select do Radix lê
-// `hasPointerCapture` antes de abrir (mesmo remédio de
-// `rule-editor-preserva-config-ao-salvar.test.tsx`).
 beforeAll(() => {
   const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>;
   proto.hasPointerCapture ??= () => false;

@@ -1,18 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O CONTRATO do webhook deste canal — e as duas maneiras de errar ao escrevê-lo.
- *
- * Metade dos casos prova que o schema RECUSA o que fazia a ingestão estourar
- * calada. A outra metade prova que ele NÃO recusa mais nada — que é o risco de
- * verdade desta mudança: um webhook de WhatsApp real traz campos que ninguém
- * catalogou, e um schema apertado demais troca "mensagem entra no CRM" por
- * "mensagem descartada em silêncio", que é pior que o defeito consertado.
- *
- * Por isso o payload REAL é medido inteiro, com `toEqual` contra o que
- * `JSON.parse` produzia sozinho: se um campo se perder no caminho, o teste diz.
- */
-
 const SESSAO = {
   id: "sess-1",
   organization_id: "org-1",
@@ -67,12 +54,6 @@ import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
 // A sessão `default` é reutilizada entre casos.
 beforeEach(() => limparMemoriaDeSessoes());
 
-/**
- * Transcrição de `webhook_events_log` da produção (2026-08-06) — a mesma fonte
- * de `telefone-alternativo-do-payload.test.ts`. Ninguém teria INVENTADO
- * `remoteJidAlt`; é essa a diferença entre medir o WhatsApp e medir a
- * imaginação de quem escreve o teste.
- */
 const REAL = {
   event: "message.any",
   session: "default",
@@ -98,11 +79,6 @@ const REAL = {
   },
 };
 
-/**
- * A rota confere o contrato em DOIS estágios (roteamento antes do arquivo,
- * conteúdo depois — ver o AC do PRD §3.3). Compor os dois aqui mede o mesmo
- * que a rota mede, sem repetir o `if` em cada caso.
- */
 const lerEnvelopeWaha = (rawBody: string) => {
   const r = lerRoteamentoWaha(rawBody);
   return r.ok ? conferirContratoWaha(r.envelope) : r;
@@ -231,10 +207,6 @@ describe("a rota — o desfecho que o provider enxerga", () => {
   });
 
   it("o corpo cru é ARQUIVADO mesmo quando o contrato reprova — é o AC do PRD §3.3", async () => {
-    // "Webhook com HMAC válido grava raw em `webhook_events_log` mesmo se o
-    // parse falhar depois". Conferir o contrato inteiro antes do INSERT
-    // destruiria exatamente a evidência de que o fio mudou. Por isso a rota
-    // confere em dois estágios, e este caso é o que segura essa ordem.
     despachados.length = 0;
     arquivados.length = 0;
     const corpo = { event: "message", session: "default", payload: { id: "wamid.X", from: 5 } };

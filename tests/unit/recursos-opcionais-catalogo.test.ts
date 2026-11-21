@@ -17,17 +17,6 @@ import {
   type FontesDeEstado,
 } from "@/lib/recursos-opcionais/catalogo";
 
-/**
- * A área "Recursos opcionais" só serve enquanto for COMPLETA (pedido do
- * mantenedor, doc 73: "as pessoas deviam ficar cientes de onde isso existe").
- * Uma lista que alguém esquece de atualizar volta ao problema de antes, só que
- * com uma tela dizendo que está tudo ali.
- *
- * Mesmo mecanismo de `navegacao-completude.test.ts`: o recurso novo que nasce
- * como módulo da instalação ou como porta condicionada no menu reprova aqui até
- * entrar no catálogo. Sem número fixo — as duas pontas vêm do código.
- */
-
 const PORTAS = NAV_CATALOG as readonly NavMetadata[];
 const porFlag = (m: ModuloOpcional) => (MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(m);
 const MODULOS_NO_CATALOGO = new Set(RECURSOS_OPCIONAIS.flatMap((r) => (r.modulo ? [r.modulo] : [])));
@@ -183,9 +172,6 @@ describe("o que é só de quem administra o servidor não aparece para a empresa
   });
 
   it("módulo que ainda não se liga não aparece para a empresa (doc 305: campanha por e-mail sem envio)", () => {
-    // A catraca: enquanto não existir o envio com descadastro, ninguém liga a
-    // campanha por e-mail pela tela. Tirar o nome desta lista é a decisão de
-    // abrir a opção para todos, e tem de ser deliberada.
     expect(MODULOS_AINDA_NAO_LIGAVEIS).toContain("campanha_por_email");
     expect(MODULOS_DA_EMPRESA.map((r) => r.modulo)).not.toContain("campanha_por_email");
     // O catálogo do dono do servidor segue com a linha, dizendo que ainda não liga.

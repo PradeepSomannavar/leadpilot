@@ -1,34 +1,3 @@
-/**
- * O passo do telefone PERGUNTA antes de assumir o código no celular.
- *
- * ─── O defeito que este teste guarda ────────────────────────────────────────
- *
- * O produto conecta um número de três formas — código lido no celular, conta
- * oficial na Meta, e provedor parceiro —, e a tela de Conexões oferece as três.
- * O wizard oferecia UMA, e nem isso: ele não perguntava. A tela montava e o
- * primeiro efeito já disparava `POST /api/v1/onboarding/whatsapp/session`, que
- * grava a linha do canal sem informar a coluna do provedor — e ela nasce com o
- * default do transporte por código. Quem tinha conta oficial já estava no
- * caminho errado antes de clicar em coisa nenhuma, e só descobria depois, em
- * outra tela, com o funcionário já montado por cima.
- *
- * O teste cobra as DUAS metades, porque uma sem a outra não conserta nada:
- *   1. a pergunta aparece, com as três formas; e
- *   2. nada é criado enquanto ela não é respondida.
- *
- * A segunda é a que tem dente. Uma tela que pergunta e cria o canal mesmo assim
- * seria o controle decorativo que este repo já pagou caro (PR #295): a tela
- * oferece e o motor ignora.
- *
- * ─── E a metade que NÃO se vê ───────────────────────────────────────────────
- *
- * A escolha não pode ser gravada. `cumprido` do passo é `Boolean(state.whatsapp)`
- * (`lib/onboarding/passos.ts`), então persistir no clique marcaria o passo como
- * resolvido: quem fechasse o navegador cairia no passo seguinte sem telefone e
- * sem volta, porque o roteador só devolve o primeiro passo NÃO cumprido. O caso
- * "voltar para a pergunta" abaixo é o que guarda isso pela porta da frente —
- * se a escolha virasse estado gravado, ela não teria como voltar a ser nula.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
@@ -41,13 +10,6 @@ vi.mock("@/app/actions/onboarding/skipWhatsapp", () => ({
   markWhatsappConfigured: vi.fn(),
 }));
 
-/**
- * Os dois clientes de canal por credencial são substituídos por marcadores.
- * O que está sob teste é a BIFURCAÇÃO — que a escolha leve ao lugar certo —,
- * não o formulário deles, que tem dono e teste próprios em Conexões. Montá-los
- * de verdade traria `useQuery` e as rotas junto, e o teste passaria a falhar
- * por motivo alheio ao que ele afirma.
- */
 vi.mock("@/components/connections/CanalOficialClient", () => ({
   CanalOficialClient: () => <div data-testid="dublê-oficial" />,
 }));
@@ -176,9 +138,6 @@ describe("o passo do telefone pergunta como a pessoa já usa o número", () => {
 
     fireEvent.click(screen.getByTestId("forma-oficial").querySelector("input")!);
 
-    // O `install.sh` não escreve o valor de que a volta depende: numa instalação
-    // recém-feita este é o estado NORMAL, e a hora de dizer isso é antes de a
-    // pessoa ir buscar três credenciais no painel — não depois de conectar.
     await waitFor(() =>
       expect(screen.getByText(/This server isn't ready to RECEIVE through this path yet\./i)).toBeTruthy(),
     );

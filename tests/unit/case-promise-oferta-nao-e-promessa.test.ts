@@ -8,47 +8,6 @@ import { detectHumanPromise } from "@/lib/agent-engine/guardrails/human-promise"
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 
-/**
- * Issue #3725 — o cliente respondeu SÓ "Não" e o guardrail abriu caso dizendo que
- * "a IA prometeu envolver um humano". Não prometeu: OFERECEU.
- *
- * ## O cenário medido na issue
- *
- * A IA perguntou "tem algum dia ou período melhor para o contato?"; o cliente
- * respondeu só "Não"; a fala seguinte da IA foi uma OFERTA de humano com uma
- * abertura antes ("Entendi! Quer que eu encaminhe para a equipe?"). O
- * `casePromiseGate` tratou a oferta como promessa, vetou (erro-de-ensino), o
- * modelo reescreveu mantendo a oferta, o 2º veto caiu no fail-safe
- * (`inbound-turn.ts`, `case_promise_without_case`) — que abre caso e o cliente
- * recebe a frase fixa "Prefiro não arriscar aqui: passei seu pedido para um
- * atendente humano…" (lib/escalacao/aviso-ao-lead.ts, motivo `outro`).
- *
- * ## Por que o detector errava
- *
- * Em `human-promise.ts`, a isenção de consentimento era da mensagem INTEIRA:
- * `frases.every(...)` exigia TODAS as frases terminando em "?" e cada uma
- * ABRINDO com quer/posso/gostaria. Uma abertura de uma palavra — o "Entendi!"
- * que qualquer agente escreve depois de receber um "Não" — derrubava a isenção e
- * a pergunta virava promessa.
- *
- * ## O desenho: lista FECHADA de aberturas, falhando fechado
- *
- * A isenção continua sendo da mensagem inteira. A única folga é UMA abertura que
- * seja, inteira, reconhecimento sem conteúdo ("Entendi!", "Sem problema,
- * entendi!"). Qualquer outra frase devolve a análise ao texto todo, como antes.
- * Três tentativas de lista de SINAIS de promessa (verbos, posição, marcadores de
- * ação) foram refutadas, cada uma por uma família nova que escapava — os corpus
- * dessas refutações estão em `PROMESSAS` (só os que a `main` já vetava) e têm de
- * seguir vetados.
- *
- * ## O que este arquivo congela
- *
- * A OFERTA com abertura da lista não pode vetar nem abrir caso; a PROMESSA
- * continua vetando, inclusive quando vem depois de uma abertura da lista. O
- * preço do desenho, aceito de propósito (spec §10.2: na dúvida, pegar), está em
- * `SEGUEM_VETADAS_POR_DESENHO`.
- */
-
 function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   return {
     now: new Date("2026-10-30T12:00:00Z"),
@@ -72,11 +31,6 @@ function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   };
 }
 
-/**
- * Falas de OFERTA — a IA pede autorização para envolver alguém. Nenhuma promete
- * humano: quem promete é quem responde afirmativamente DEPOIS. Todas têm a forma
- * que a issue mediu: uma abertura curta (a reação ao "Não") antes da pergunta.
- */
 const OFERTAS_APOS_O_NAO: readonly string[] = [
   "Entendi! Quer que eu encaminhe para a equipe verificar?",
   "Sem problema! Quer que eu veja com a equipe outro horário?",
@@ -87,11 +41,6 @@ const OFERTAS_APOS_O_NAO: readonly string[] = [
   "Sem problema! Você quer que eu peça para o setor verificar?",
 ];
 
-/**
- * Falas de PROMESSA — a mesma família de antes do conserto. Têm de seguir vetadas
- * sem caso aberto: é a invariante sagrada de que o cliente nunca ouve "passei
- * para um humano" sem alguém de fato assumindo.
- */
 const PROMESSAS: readonly string[] = [
   "Já transferi para a equipe. Você quer continuar?",
   "Vou encaminhar para o setor. Você quer?",
@@ -140,12 +89,6 @@ const PROMESSAS: readonly string[] = [
   "Entendi! Entendi! Quer que eu chame a equipe?",
 ];
 
-/**
- * Ofertas que o desenho NÃO isenta, de propósito: a abertura tem conteúdo fora da
- * lista ("Vou anotar aqui."), então a análise volta à mensagem inteira, como na
- * `main`. Seguem vetadas (falso positivo conhecido, direção segura). Tirar daqui
- * exige provar que a nova folga não reabre nenhum caso de `PROMESSAS`.
- */
 const SEGUEM_VETADAS_POR_DESENHO: readonly string[] = [
   "Entendi! Vou anotar aqui. Quer que eu encaminhe para a equipe?",
 ];
@@ -197,13 +140,6 @@ describe("#3725 — a cadeia de envio deixa passar a oferta (gate case_promise)"
 });
 
 describe("#3725 — o erro-de-ensino aponta para o RETORNO marcado, não para caso humano", () => {
-  /**
-   * A promessa de RETOMADA ("nossa equipe vai te responder outro dia") continua
-   * vetada — o cliente não pode ouvir promessa de humano sem destino. Mas o
-   * ensino mandava abrir `open_human_case`, e era isso que o modelo obedecia:
-   * abria caso para quem só havia respondido "Não". O ensino agora aponta o
-   * `schedule_followup` (quando o turno tem como agendar) ou a reformulação.
-   */
   const RETOMADAS = [
     "Sem problema! Nossa equipe vai te responder outro dia.",
     "Assim que liberarem eu te aviso.",

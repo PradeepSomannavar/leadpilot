@@ -6,43 +6,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * O TURNO INTEIRO, CONTRA POSTGRES DE VERDADE: quem pede um atendente RECEBE UMA
- * RESPOSTA — e ela sai ANTES de a trava ser armada.
- *
- * ## O defeito, medido em produção (2026-08-26, conversa `cdd9cbd8`)
- *
- * O cliente escreveu "preciso de falar com atendente". A detecção determinística
- * casou, `performHumanHandoff` rodou, e o turno deu `return` com o comentário
- * *"bot silencia: sem modelo, sem envio neste turno"*. Do lado de fora, no
- * WhatsApp: silêncio absoluto sobre um pedido explícito.
- *
- * ## Por que isto precisa de banco de verdade, e não do guarda estático
- *
- * `tests/unit/handoff-avisa-o-lead.test.ts` varre o AST e prova que nenhum sítio
- * de passagem existe sem um emissor de aviso ao lado. Ele NÃO prova que a
- * mensagem sai: um emissor cujo corpo fosse `return {avisado:false}` o
- * satisfaria. E, principalmente, ele não prova a ORDEM contra o estado real —
- * que é onde o conserto vive ou morre.
- *
- * A ordem não é preferência de redação. `performHumanHandoff` grava
- * `contacts.force_human = true`, e o gate 1 da cadeia (`stopGate`) relê
- * `(is_blocked or force_human)` DIRETO da fonte, sob o advisory lock, a cada
- * tentativa de envio. **Avisar depois da passagem é avisar ninguém.** O caso
- * "avisou ANTES de a trava existir" abaixo é o que impede alguém de "consertar"
- * invertendo a ordem e ficando verde.
- *
- * ## Harness
- *
- * Copiado de `limite-de-envios-por-turno.test.ts`: `createInboundTurnHandler`
- * real, canal que CAPTURA em vez de enviar, `createFakeRegistry` para o modelo,
- * relógio fixo dentro da janela anti-ban (sem ele o `pacing` veta e a medição é
- * do motivo errado) e `sleep` no-op.
- *
- * O modelo fake aqui é um CONTROLE, não um ator: se ele for chamado num turno de
- * pedido explícito, o desvio determinístico deixou de ser determinístico.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -85,10 +48,6 @@ const USO = {
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-/**
- * Modelo de CONTROLE: encerra o turno com um checkpoint válido e conta quantas
- * vezes foi chamado. Num turno de pedido explícito ele tem de ficar em ZERO.
- */
 function modeloDeControle() {
   return async () => {
     modeloChamado += 1;
@@ -153,9 +112,6 @@ function montaHandler() {
         capabilities: () => ({ freeform: true, media: true, audio: true }),
         costPerMessage: () => ({ currency: "BRL", cents: 0 }),
       }) as never,
-    // Terça, 15h BRT: dentro da janela anti-ban (7h-22h). Sem isto o gate
-    // `pacing` vetaria por horário e o arquivo mediria o motivo errado — o
-    // mesmo cuidado de `limite-de-envios-por-turno.test.ts`.
     clock: () => new Date("2026-07-28T18:00:00Z"),
     sleep: async () => {},
   });
@@ -213,9 +169,6 @@ beforeAll(async () => {
      values ($1,$2,'handoff-avisa-session','WORKING','\\x00'::bytea) on conflict (id) do nothing`,
     [SESSION, ORG],
   );
-  // Camada `platform` do playbook: o ritual de abertura recusa o turno sem ela
-  // ("publique uma versão platform e aponte antes do primeiro run"). Mesma
-  // semente de `limite-de-envios-por-turno.test.ts`.
   await pool.query(
     `with v as (
        insert into playbook_versions (organization_id, layer, content)
@@ -302,11 +255,6 @@ describe("pedido explícito de atendente", () => {
     expect(rows[0]!.body).toMatch(/JÁ FOI avisado/u);
   });
 
-  /**
-   * GUARDA DE VACUIDADE. Sem ela, "exatamente 1 envio" poderia ser verdade por o
-   * harness nunca ter chegado ao desvio — e o arquivo inteiro estaria medindo o
-   * nada com cinco asserções verdes.
-   */
   it("controle: inbound NEUTRO não dispara passagem nenhuma", async () => {
     await rodaTurnoCom("bom dia, qual o horário de vocês?");
     const { rows } = await pool.query<{ force_human: boolean }>(
@@ -317,11 +265,6 @@ describe("pedido explícito de atendente", () => {
     expect(modeloChamado, "turno normal não chamou o modelo — o harness não rodou").toBeGreaterThan(0);
   });
 
-  /**
-   * O SEGUNDO turno do mesmo lead: já em handoff, o turno é NO-OP e não pode
-   * mandar um segundo aviso. Sem este caso, um lead que insistisse receberia o
-   * mesmo texto a cada mensagem.
-   */
   it("lead já em handoff não recebe aviso de novo", async () => {
     await rodaTurnoCom("preciso de falar com atendente");
     expect(enviados).toHaveLength(1);

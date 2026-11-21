@@ -2,16 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_CONTACT_1, GOV_MANAGER, GOV_ORG, GOV_VIEWER, seedGov, sql } from "./gov-helpers";
 
-/**
- * A RLS DA PROPOSTA ESPELHA AS ROTAS, POR OPERAÇÃO (migration 0464).
- *
- * A policy nasceu `for all` com piso `agent`. Pelo PostgREST — que fala com o
- * JWT da sessão direto, sem passar por rota nenhuma (ver 0150) — um atendente
- * apagava uma proposta JÁ ENVIADA, trocava o status dela ou marcava um rascunho
- * como aceito, enquanto as rotas só descartam rascunho (e exigem `manager`) e
- * só decidem sobre proposta enviada. Cada caso abaixo marcado ⭐ passava antes
- * do conserto.
- */
 const RASCUNHO = "cccccccc-9999-4000-8000-00000000c001";
 const ENVIADA = "cccccccc-9999-4000-8000-00000000c002";
 const DESCARTE = "cccccccc-9999-4000-8000-00000000c003";

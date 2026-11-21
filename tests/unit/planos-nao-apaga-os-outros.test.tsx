@@ -1,15 +1,3 @@
-/**
- * Tarefas › Planos: salvar com a lista AINDA NÃO lida apagava os outros planos.
- *
- * O PATCH de `settings/task-plans` substitui `settings.task_plans` INTEIRO — a
- * tela manda a lista completa. Enquanto o GET carregava, ou depois de ele
- * falhar, a tela montava essa lista a partir de `q.data?.planos ?? []`: o `[]`
- * fingia "não há planos", e salvar um plano novo gravava SÓ ele. Os demais
- * sumiam do banco sem aviso.
- *
- * A guarda mora no cliente porque o servidor não tem como distinguir "apaguei
- * o último plano" (uso legítimo) de "a tela não sabia que havia outros".
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

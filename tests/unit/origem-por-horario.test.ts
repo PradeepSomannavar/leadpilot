@@ -1,14 +1,3 @@
-/**
- * A ORIGEM DEDUZIDA PELO HORÁRIO DO CLIQUE — quando o cliente apaga o código.
- *
- * Duas metades: a decisão pura (`escolherCliquePorHorario`) e o caminho com
- * banco (`casarOrigemPorHorario`), contra um PostgREST de mentira que registra
- * cada filtro e cada escrita. O que se mede é o que protege o resto do produto:
- * a dedução só roda com a chave da empresa ligada (vem desligada), o anúncio
- * pago nunca perde para a inferência, e o código continua podendo reivindicar
- * o clique. A sequência em que o código prova OUTRO dono está em
- * `um-clique-nao-vira-origem-de-dois-contatos.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

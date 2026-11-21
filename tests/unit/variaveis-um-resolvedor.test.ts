@@ -1,26 +1,3 @@
-/**
- * UMA FRASE, QUATRO TELAS.
- *
- * ═══ O que este teste prova (e por que ele falhava antes) ═══════════════════
- *
- * `"{{saudacao}}, {{primeiro_nome}}!"` é a frase da issue #3687: a mesma que a
- * campanha sempre soube escrever e que, na automação e no follow-up, saía
- * `", Ana!"` — porque `{{saudacao}}` era chave desconhecida e virava string
- * vazia. No Inbox o token ia LITERAL para o cliente. Quatro telas, quatro
- * saídas para a mesma frase, o mesmo contato e o mesmo instante.
- *
- * Cada asserção chama a FUNÇÃO DE ENTRADA DA TELA (não o resolvedor por
- * dentro): `interpolateTemplate` é o que a resposta rápida usa; `renderTemplate`
- * é o que a automação usa; `renderizarTextoDeFollowup` é o caminho do follow-up
- * de texto; `renderizar` é o da campanha. Se uma tela deixar de usar o
- * resolvedor único, este teste continua verde enquanto a saída for a mesma —
- * e é por isso que `tests/unit/variaveis-fonte-unica.test.ts` confere a ligação
- * no fonte, arquivo por arquivo.
- *
- * O contato e o negócio são os MESMOS nas quatro: o que muda entre as telas é
- * de onde o dado vem (linha do banco, snapshot da audiência), nunca o que a
- * frase significa.
- */
 import { describe, expect, it } from "vitest";
 
 import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
@@ -139,15 +116,6 @@ describe("o resolvedor único: o que cada fonte faz com o que não tem valor", (
   });
 });
 
-/**
- * OS SEIS LADOS OPOSTOS (#3687).
- *
- * Unificar o resolvedor é fácil quando só se olha o caminho feliz. O que quebra
- * produção é o resto: token que ninguém conhece, contato sem o dado, automação
- * antiga gravada com o mapa posicional, valor que contém `{{`, a outra
- * organização, e o texto que não tem variável nenhuma. Cada um tem aqui a saída
- * DECLARADA — não a que saiu.
- */
 describe("os lados opostos: o que acontece quando não dá certo", () => {
   it("(a) variável DESCONHECIDA: cada tela declara a sua saída, e nenhuma quebra o envio", () => {
     const frase = "Oi, {{variavel_que_nao_existe}}!";
@@ -160,9 +128,6 @@ describe("os lados opostos: o que acontece quando não dá certo", () => {
     expect(inbox).toBe("Oi, {{variavel_que_nao_existe}}!");
     // Automação: vazio (a política de sempre), e a frase continua enviável.
     expect(automacao).toBe("Oi, !");
-    // Follow-up: some com a marcação e o ESPAÇO antes dela — a pontuação fica,
-    // que é exatamente o que a automação já gravada faz hoje. Mudar isso agora
-    // mudaria o texto de quem já tem follow-up rodando.
     expect(followup).toBe("Oi,!");
     // Campanha: literal + entra em `desconhecidas` (a prévia avisa), sem `faltando`.
     expect(campanha.texto).toBe("Oi, {{variavel_que_nao_existe}}!");
@@ -188,9 +153,6 @@ describe("os lados opostos: o que acontece quando não dá certo", () => {
   });
 
   it("(c) automação JÁ GRAVADA com o mapa posicional continua resolvendo igual", () => {
-    // O `FonteDeVariavel` do fluxo é o mapa posicional antigo: `contact_name`,
-    // `contact_first_name`, `lead_custom`. Uma automação gravada com ele NÃO
-    // pode mudar de saída por causa do catálogo novo.
     expect(valorDaFonte({ kind: "contact_name" }, DADOS_DO_FLUXO)).toBe("Ana Souza");
     expect(valorDaFonte({ kind: "contact_first_name" }, DADOS_DO_FLUXO)).toBe("Ana");
     expect(valorDaFonte({ kind: "lead_custom", key: "servico" }, DADOS_DO_FLUXO)).toBe(

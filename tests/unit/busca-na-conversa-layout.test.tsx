@@ -3,16 +3,6 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { RefObject } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O CAMPO DA BUSCA NA CONVERSA (extraída do PR #1793): quem abre, quem fecha e
- * para onde o foco volta.
- *
- * O cabeçalho e o fio são SONDAS: o cabeçalho expõe o botão com o ref que o
- * layout lhe dá, e o fio publica o termo que recebeu. O que se mede é o layout:
- * o campo tem rótulo, o termo chega ao fio, Esc fecha e devolve o foco ao botão,
- * e trocar de conversa — por clique OU pelo voltar do navegador — fecha a busca.
- */
-
 const { ORG, CONV_A, CONV_B, linha } = vi.hoisted(() => {
   const ORG = "00000000-0000-4000-8000-0000000005aa";
   const CONV_A = "00000000-0000-4000-8000-0000000005a1";

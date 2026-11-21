@@ -3,10 +3,6 @@ import { describe, expect, it } from "vitest";
 import { avaliarRespostaDeTeste } from "@/lib/ai/agents/avaliar-resposta-de-teste";
 import { BEFORE_SEND_GATES } from "@/lib/agent-engine/guardrails/before-send";
 
-/**
- * A checagem textual suplementar não substitui os gates do motor de prévia,
- * nem comprova autorização ou segurança de um envio real.
- */
 describe("avaliação da resposta no botão Testar", () => {
   it("pega o vazamento REAL medido em produção", () => {
     // O texto é o que um modelo de verdade respondeu (RELATORIO da medição,
@@ -67,9 +63,6 @@ describe("avaliação da resposta no botão Testar", () => {
   });
 
   it("o motivo de cada não-avaliado é escrito para o DONO DO NEGÓCIO", () => {
-    // A lista aparece na tela de quem configura. "depende do send_ledger" não
-    // informa nada a um dono de clínica — e repetiria, na tela de configuração,
-    // o mesmo defeito de vocabulário que a spec 16 existe para matar.
     const texto = avaliarRespostaDeTeste("oi")
       .naoAvaliados.map((n) => n.porque)
       .join(" ")
@@ -80,9 +73,6 @@ describe("avaliação da resposta no botão Testar", () => {
   });
 
   it("a lista de não-avaliados cobre os gates da cadeia REAL — não uma lista inventada", () => {
-    // Amarra a declaração à cadeia de verdade: se alguém acrescentar um gate a
-    // `BEFORE_SEND_GATES`, este teste vermelha e força a decisão de que lado ele
-    // cai — avaliável no teste, ou declarado como não-avaliável.
     const declarados = new Set(avaliarRespostaDeTeste("oi").naoAvaliados.map((n) => n.gate));
     // `internal_vocabulary` é o único que o teste consegue avaliar; todos os
     // outros da cadeia têm de estar declarados.

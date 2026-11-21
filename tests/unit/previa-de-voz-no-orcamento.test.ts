@@ -1,11 +1,3 @@
-/**
- * A PRÉVIA DE VOZ CONTA NO ORÇAMENTO DE IA DA ORGANIZAÇÃO.
- *
- * `POST /api/v1/ai/voz/preview` paga a síntese ao ElevenLabs como a voz do
- * agente paga — então passa pelo MESMO gate (`aplicarOrcamento`, purpose
- * `sintese_de_voz`) antes de sintetizar, e grava o MESMO custo
- * (`registrarCustoDeVoz`) depois, sempre com a organização da SESSÃO.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

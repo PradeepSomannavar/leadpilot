@@ -84,11 +84,6 @@ const payloadBase = {
 
 type Resposta = { data: unknown; error: { message: string } | null };
 
-/**
- * Supabase de mentira, encadeável, que responde por TABELA + MÉTODO + ORDEM —
- * o mesmo desenho de `criacao-na-etapa-exigente-passa-pela-regua.test.ts`, para
- * que a diferença entre os dois arquivos seja o CAMPO exigido, não o dublê.
- */
 function supabaseFake(responder: (tabela: string, metodo: string, ordem: number) => Resposta) {
   const ordens: Record<string, number> = {};
   const inseridos: Record<string, unknown>[] = [];

@@ -1,13 +1,3 @@
-/**
- * O CONTEXTO DO TURNO TRAZ OS COMPROMISSOS JÁ MARCADOS (issue #512).
- *
- * O agente marcava uma reunião e, minutos depois, não sabia que ela existia:
- * dizia que o horário estava ocupado por OUTRA pessoa quando o ocupante era a
- * reunião do próprio cliente, e negava o agendamento que ele mesmo fizera.
- *
- * Medido: `grep -ciE "appointment|agendamento|calendar" get-lead-context.ts` → 0.
- * CONTROLE POSITIVO na mesma sonda, arquivo irmão: `mcp/tools/agendamento.ts` → 45.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -37,9 +27,6 @@ function db(rows: unknown[] = []) {
 
 describe("a consulta dos compromissos", () => {
   it("⭐ filtra por contact_id — e NÃO por lead_id", async () => {
-    // A armadilha da issue #509 mora aqui: no motor `leadId` É o contato, e uma
-    // consulta que confiasse no nome da variável plantaria aquele defeito dentro
-    // deste conserto.
     const { q, chamadas } = db();
     await compromissosDoContato(q, ORG, CONTATO, AGORA);
 
@@ -56,9 +43,6 @@ describe("a consulta dos compromissos", () => {
   });
 
   it("⭐ exclui cancelado e passado", async () => {
-    // Compromisso cancelado no bloco faria o agente afirmar uma reunião que não
-    // existe mais — troca "não vê o que marcou" por "promete o que foi
-    // desmarcado", que é pior.
     const { q, chamadas } = db();
     await compromissosDoContato(q, ORG, CONTATO, AGORA);
     expect(chamadas[0]!.sql).toContain("status <> 'cancelled'");

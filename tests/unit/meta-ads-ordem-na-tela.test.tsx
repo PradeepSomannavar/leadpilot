@@ -1,14 +1,3 @@
-/**
- * O CONTROLE DE ORDEM NA TELA (#3911).
- *
- * O teste de lib (`meta-ads-ordem-das-campanhas.test.ts`) prova a ordenação; este
- * prova que ela CHEGA à tabela: que a tela abre na ordem padrão e que trocar o
- * `select` reordena o que está desenhado. Sem este caso, um `select` ligado em
- * nada — ou um `useMemo` com a dependência faltando — passaria com a lib verde.
- *
- * Sem rede e sem i18n: `useT` é o dublê identidade, então o rótulo na tela é a
- * própria chave em português.
- */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

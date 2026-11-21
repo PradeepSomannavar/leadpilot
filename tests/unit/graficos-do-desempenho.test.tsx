@@ -1,16 +1,3 @@
-// A EVOLUÇÃO DOS GANHOS NO DESEMPENHO SAI EM GRÁFICO E TABELA, NO MESMO CARD (#3024).
-//
-// A tela `/app/metrics` só tinha número e tabela. Esta fatia entrega a TENDÊNCIA:
-// quantidade de ganhos por balde (dia/semana/mês) num gráfico de linha, com a
-// tabela dos baldes logo abaixo — e sem mexer em nenhum número que já existia.
-//
-// O que este caso protege, e é o que a fatia promete:
-//
-//  - o gráfico E a tabela vivem no mesmo `Card` (não são dois blocos soltos);
-//  - balde sem ganho aparece com zero, com a mesma contagem que a série traz;
-//  - nenhuma frase nova escapa de `t()`.
-//
-// Remover o gráfico, ou tirar a tabela de dentro do `Card`, deixa vermelho.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
@@ -105,15 +92,6 @@ describe("a evolução dos ganhos no Desempenho", () => {
     expect(screen.getByText("Series cut off at the read cap.")).toBeTruthy();
   });
 });
-
-// ─── O RANKING E "POR CANAL" VIRAM CARTÃO NO CELULAR (ADR-0006, F4) ──────────
-//
-// Abaixo de `md` o cabeçalho da tabela some (`max-md:hidden`) e cada linha vira
-// um cartão. O nome da coluna passa a viajar na própria célula, pelo
-// `data-rotulo`, que o CSS desenha antes do número. O jsdom não aplica media
-// query, então o que se prende aqui é o CONTRATO: cada célula numérica carrega o
-// mesmo texto do cabeçalho da sua coluna, traduzido — sem isso o cartão do
-// celular mostraria "3 1 7" sem dizer o que é cada número.
 
 function responderPainel() {
   vi.mocked(apiClient.get).mockImplementation(async (url: string) => {

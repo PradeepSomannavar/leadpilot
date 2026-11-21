@@ -2,38 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * EXCLUIR UM NÓ TEM DE LEVAR AS ARESTAS QUE TOCAVAM NELE.
- *
- * `lib/followup/excluir-do-grafo.test.ts` guarda as FUNÇÕES (`semNo`,
- * `semArestasDoNo`). Nada guardava o CALL SITE — e é lá que a perda é
- * silenciosa. Medido no HEAD da prévia do merge do PR #662: apagando a linha
- * `setEdges((eds) => semArestasDoNo(eds, id))` de `deleteNode`,
- *
- *   npx vitest run <os 5 arquivos de teste do PR>  -> 5 passed / 22 passed
- *   pnpm typecheck                                 -> exit 0
- *   pnpm lint                                      -> exit 0 (só warning de import não usado)
- *
- * ou seja: nenhum gate acusa. A spec de e2e também não alcança — ela exclui
- * `wait` e `end` ANTES de existir qualquer conexão, e a única exclusão depois
- * da conexão é a da própria aresta.
- *
- * O estrago é grafo com aresta órfã (source/target apontando para nó que não
- * existe mais). No HEAD da prévia o schema o ACEITAVA no salvamento — medido
- * com controle positivo: `flowGraphSchema.safeParse` devolvia `success=true`
- * para aresta apontando a nó inexistente E para dois nós com o mesmo id (o
- * defeito da issue #586), enquanto rejeitava campo desconhecido. A porta foi
- * fechada na #699 (superRefine de integridade em `flowGraphSchema`, casos em
- * `lib/followup/graph-schema.test.ts`). O call site continua sendo a PRIMEIRA
- * rede: não produzir o grafo órfão é melhor do que só reprovar o rascunho
- * depois de corrompido.
- *
- * Guarda de FONTE, não de comportamento: o canvas não renderiza em jsdom
- * (XYFlow precisa de medição de DOM). O recorte é o corpo do `deleteNode`,
- * achado por contagem de chaves — não o arquivo inteiro, senão o import no
- * topo já satisfaria a asserção.
- */
-
 const FONTE = "app/app/ai/followups/[id]/_components/FlowCanvas.tsx";
 const SRC = readFileSync(FONTE, "utf8");
 

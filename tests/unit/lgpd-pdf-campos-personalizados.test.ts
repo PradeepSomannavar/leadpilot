@@ -7,12 +7,6 @@ import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 import { camposLegiveis, perguntasDosGrafos } from "@/lib/lgpd/campos-personalizados";
 
-/**
- * O que o ROTEIRO de atendimento coletou mora em `contacts.custom_fields` — o
- * CPF inclusive. A anonimização já zera a coluna; o export do titular (Art. 18
- * II) deixava de fora, e o titular pedia acesso sem receber o que foi coletado.
- */
-
 function payload(): ExportPayload {
   return {
     request_id: "3f2a9c10-0000-4000-8000-000000000001",

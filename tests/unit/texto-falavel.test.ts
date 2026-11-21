@@ -66,9 +66,6 @@ describe("textoFalavel — moeda", () => {
     expect(textoFalavel("R$0,50 difference.")).toBe("zero Brazilian reals and fifty cents difference.");
   });
 
-  // Achado na revisão de código: o regex antigo truncava em 3 dígitos quando
-  // não havia ponto de milhar, e o resto do número sobrava como texto cru —
-  // o agente falaria um preço ERRADO pro cliente.
   it("quatro dígitos SEM ponto de milhar não trunca em 3 (R$1500, não R$150+0 solto)", () => {
     expect(textoFalavel("It costs R$1500 today.")).toBe("It costs one thousand five hundred Brazilian reals today.");
   });
@@ -125,9 +122,6 @@ describe("textoFalavel — teto de caracteres", () => {
   });
 });
 
-// O que a #491 aprovou: o que não cabe em áudio sai em TEXTO, inteiro. Antes, o
-// link sumia ("pague por este link: .") e a resposta longa era cortada no teto —
-// no áudio E no texto de reserva da síntese que falha, que é o mesmo `body`.
 describe("textoParaFalar — quando a resposta NÃO vira voz", () => {
   it("resposta com link sai em texto (o link não pode sumir)", () => {
     expect(

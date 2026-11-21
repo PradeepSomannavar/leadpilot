@@ -8,24 +8,6 @@ import {
   END_REASON_CONTACT_PERSONAL,
 } from "@/workers/voice-agent/recusa-bloqueado";
 
-/**
- * LIGAÇÃO RECUSADA E REGISTRADA (spec 21, etapa 14 — critério 11).
- *
- * Chamada de pessoal recebe o mesmo tratamento de bloqueado: gravada
- * (escondida), desligada, sem IA, sem negócio, sem tocar, sem alerta. A de
- * pessoal fica ESCONDIDA do histórico; a de bloqueado aparece como recusada.
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - `deveRecusarChamadaPessoal` virar `false` sempre: o caso "só true recusa"
- *   cai — e no fio (`fio-recusa-pessoal.test.ts`) a IA atenderia.
- * - Tirar o bloco de pessoal do worker: o fio acusa (`continueDialplan`
- *   chamado para pessoal).
- * - Tirar o `.not` do GET de chamadas ou do histórico de voz: a escondida
- *   volta a aparecer (provado em `contato-pessoal-mcp.test.ts`, cercas).
- * Linha para reverter: `workers/voice-agent/recusa-bloqueado.ts`,
- * `workers/voice-agent/index.ts`, `lib/voip/resolve-caller.ts`.
- */
-
 const RAIZ = process.cwd();
 const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
 const semComentarios = (src: string) =>

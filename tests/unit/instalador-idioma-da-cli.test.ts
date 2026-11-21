@@ -1,31 +1,4 @@
 // @vitest-environment node
-/**
- * O IDIOMA DA CLI DO INSTALADOR: QUEM DECIDE, O QUE PERSISTE, O QUE FICA SEM TRADUÇÃO.
- *
- * `hostgator-setup-kit/_i18n.sh` é o motor: `t()` devolve o espanhol da tabela
- * `_ES` quando `IDIOMA_CLI=es` e, em qualquer outro caso, a própria chave em
- * português. Seis defeitos possíveis que este arquivo vigia:
- *
- *   1. o idioma escolhido NÃO persistia: `perguntar_idioma_cli` rodava antes de
- *      qualquer `load_env` e só olhava o ambiente, então a reexecução perguntava
- *      de novo — e, com `--yes`, sobrescrevia o `es` guardado com pt-BR;
- *   2. `_i18n.sh` lia o ambiente ao ser carregado, e `update.sh` o recarrega
- *      DEPOIS de `load_env`: as mensagens de `_common.sh` saíam em espanhol e as
- *      do próprio `update.sh` em português;
- *   3. a substituição de `{N}` era em cascata: um argumento com "{2}" dentro era
- *      trocado de novo pelo segundo argumento;
- *   4. `t ""` em es abortava com "bad array subscript";
- *   5. toda chave literal de `t` precisa de entrada em `_ES` — havia 7 sem ela
- *      (o menu de provedores de IA e um aviso com "⚠ ") e títulos de fase, e
- *      "… conferindo", "desconhecida" e "anterior" nem passavam por `t()`.
- *   6. em bash < 4.4 (CentOS 7 traz o 4.2) a tabela `_ES` sai furada e com "bad
- *      array subscript", e as aspas internas de `${x//"{1}"/…}` viravam literais:
- *      agora a tabela só existe a partir do 4.4, o espanhol é recusado com aviso
- *      e `t()` continua trocando os `{N}` em português.
- *
- * Não cobre o caminho interativo (a pergunta com leitura de terminal): ele exige
- * um TTY, e o que decide o idioma sem TTY é exatamente o que se mede aqui.
- */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

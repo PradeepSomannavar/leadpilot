@@ -2,20 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O encanamento de `exclude_finished`, ponta a ponta.
- *
- * `inbox-aba-minhas-sem-fechadas.test.ts` prova as duas pontas — o significado
- * da aba e o predicado SQL. Este arquivo prova os dois elos DO MEIO, que são os
- * que somem sem barulho: o hook precisa mandar o parâmetro na query string, e a
- * rota precisa lê-lo da URL.
- *
- * Não é zelo: a rota já tem um caso vivo desse esquecimento — o filtro por
- * `tag` é serializado pelo hook e implementado pelo handler, mas a rota nunca o
- * lê de `searchParams`, então escolher uma tag na tela não filtra nada. Um
- * parâmetro que atravessa três arquivos precisa de teste nos três.
- */
-
 // Tipado com a URL: o teste lê o 1º argumento, e `(...a: unknown[])` o esconde.
 const getSpy = vi.fn(async (_url: string) => ({ data: [], meta: { has_more: false, cursor: null } }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: (url: string) => getSpy(url) } }));
@@ -55,8 +41,6 @@ describe("elo do meio 1 — o hook serializa", () => {
     expect(await urlPedida({ assigned_to: "me" })).not.toContain("exclude_finished");
   });
 });
-
-// ---------------------------------------------------------------------------
 
 // Tipado com os 3 parâmetros reais: o teste lê o 3º (o `q` montado pela rota),
 // e com `(...a: unknown[])` esse índice não existe no tipo.

@@ -1,15 +1,6 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * A CHAVE DO TIPO REABRE COMO FOI GRAVADA (#4006, doc 272).
- *
- * O formulário lê `defaultChecked` e o salvar manda o estado da caixa. Se a tela
- * de configuração não ler a coluna, a chave ligada reabre desmarcada e salvar sem
- * mexer DESLIGA, sem ninguém pedir. Este teste reabre a página com um banco de
- * mentira que só devolve as colunas pedidas no `select`, como o PostgREST.
- */
-
 const TIPO_GRAVADO = {
   id: "tipo-1",
   name: "Meeting",

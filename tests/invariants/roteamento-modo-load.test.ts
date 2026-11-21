@@ -1,12 +1,3 @@
-/**
- * Modo `load` do roteamento (#1539, PR #1711) com o worker REAL contra o banco.
- *
- * O teste unitário de decide.ts prova a escolha; este prova que o worker chega
- * nela: que `worker.ts` carrega os elegíveis também no modo load e que a carga
- * contada no banco decide. O cenário discrimina load de round_robin — o rodízio
- * daria a conversa à ana, o load dá ao bruno —, então os dois consertos ficam
- * vermelhos se voltarem atrás.
- */
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { Pool } from "pg";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -1,20 +1,3 @@
-/**
- * A PLANILHA DE PROSPECÇÃO NÃO CRUZA ORGANIZAÇÃO E NÃO TRAZ DE VOLTA QUEM FOI EXCLUÍDO.
- *
- * `importarPlanilha` (lib/prospecting/store.ts) grava cada linha da planilha com o MESMO
- * `insert ... on conflict do nothing` da busca no Google Maps, usando `planilha:<E.164>`
- * como `place_id`. Duas coisas decidem se isso é seguro, e as duas moram no banco:
- *
- *   1. A unicidade é POR ORGANIZAÇÃO (`unique (organization_id, place_id)` e o índice
- *      `prospecting_phone_once_org`). Se fosse global, a lista de um cliente pagante
- *      perderia empresas porque OUTRO cliente já as tinha — e a recusa revelaria que o
- *      outro as tem. Se faltasse, repetir o envio duplicaria a fila.
- *   2. O gatilho `prospecting_refuse_erased` recusa, em silêncio, o telefone de quem foi
- *      anonimizado — mesmo que a planilha o traga com outro `place_id`.
- *
- * Este arquivo exercita o SQL do baseline, não a rota (a rota é coberta por teste de unidade).
- * Cada `sql()` é uma sessão; contamos as linhas que de fato entraram com `returning`.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";

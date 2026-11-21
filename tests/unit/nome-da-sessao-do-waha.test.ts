@@ -13,9 +13,6 @@ const AJUDANTE = join("lib", "channels", "nome-da-sessao.ts");
 const MONTAGEM_A_MAO = /`org_\$\{[^}]*slice\(\s*0\s*,\s*8\s*\)/;
 /** Construções à mão que ficam de fora, com o motivo escrito. */
 const EXCECOES: Record<string, string> = {
-  // Mesmo formato curto, mas para o WaCalls (voz), não para o WAHA: o nome já
-  // nasce com 12 caracteres e não tem o defeito da #667. Trocar o motor de voz
-  // não é assunto desta correção.
   [join("app", "api", "v1", "voice", "sessions", "pair", "route.ts")]: "WaCalls, não WAHA",
 };
 
@@ -139,10 +136,6 @@ describe("o teto do nome de sessão mora no banco, não só no teste", () => {
     // O kit self-host aplica o baseline, não a migration: corpo que existe só
     // num dos dois lados é corpo que não roda em instalação nenhuma.
     expect(corpo.length).toBeGreaterThan(300);
-    // O apêndice fica ACIMA do bloco da varredura de anon (função nova não pode
-    // nascer depois dela), então o baseline não pode TERMINAR no corpo: o que
-    // tem que bater é cada sentença do corpo, na mesma ordem, sem nenhuma
-    // sobrando — a leitura de posição vira ordem.
     const linhasDoBaseline = baseline.split("\n");
     let vista = -1;
     for (const sentenca of corpo.split("\n").filter((l) => l.trim().length > 0)) {
@@ -153,9 +146,6 @@ describe("o teto do nome de sessão mora no banco, não só no teste", () => {
   });
 
   it("a recusa é IF aninhado em tg_op: `old` não é avaliado dentro de INSERT", () => {
-    // `A or B` num único teste deixaria a leitura de `old.campo` no caminho do
-    // INSERT dependendo do curto-circuito do executor. Aninhado, cada ramo só
-    // roda com o gatilho que lhe cabe.
     expect(corpo).not.toMatch(/> \d+ and tg_op/);
     // sonda-do-baseline: primeira-de-proposito — o alvo é a FATIA da migration (corpo, recortado em A_CORPO), onde esse literal existe uma vez só.
     expect(corpo.indexOf("if tg_op = 'INSERT' then")).toBeGreaterThan(

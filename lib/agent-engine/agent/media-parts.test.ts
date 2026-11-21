@@ -3,15 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { buildNativeMediaParts } from "./media-parts";
 import type { LeadContextMessage } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-/**
- * Regressão da VISÃO NATIVA (Onda 3 / re-verificado 2026-07-23): prova que a
- * parte nativa É montada no formato que o AI SDK v7 entrega ao modelo
- * (`{type:'file', data:Buffer, mediaType}`) quando as condições valem. A
- * conclusão anterior de que "a parte não chega ao modelo" estava ERRADA —
- * confirmado ao vivo com Anthropic e OpenAI (com tools+multi-step). Este teste
- * trava o wiring pra o mito não voltar.
- */
-
 // admin.storage.from(bucket).download(path) → { data: Blob, error: null }
 function fakeAdmin(bytes: Buffer, opts: { fail?: boolean } = {}) {
   return {
@@ -98,21 +89,6 @@ describe("buildNativeMediaParts — regressão da visão nativa", () => {
   });
 });
 
-/**
- * ═══ O ROTEADOR: o call site REAL consulta o catálogo, e o direto NÃO ═══════
- *
- * A regra vive em `lib/ai/pontos/capacidade-em-vigor.ts` e tem teste próprio.
- * O que faltava é o que este bloco guarda: que ESTE arquivo a chama, e com o
- * catálogo ligado. Sem isso, trocar `visaoEmVigor` de volta por
- * `modelCapabilities(...).image` deixaria a suíte verde e o motor voltaria a
- * anexar a imagem a um modelo que a recusa — teste guarda a função, não o
- * call site.
- *
- * ⚠️ O dublê deste arquivo NÃO tinha `.from`, então nenhum caso passava pelo
- * ramo do roteador. A ausência de `.from` também é o caso de "banco fora", e
- * ele tem um teste aqui de propósito: falha de catálogo não pode derrubar o
- * turno — cai no palpite, que é o comportamento de antes da regra existir.
- */
 function fakeAdminComCatalogo(bytes: Buffer, supports_vision: boolean | null) {
   const consultas: string[] = [];
   const chain: Record<string, unknown> = {};
@@ -143,9 +119,6 @@ describe("buildNativeMediaParts — no roteador quem decide é o catálogo", () 
   const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 
   it("openrouter + catálogo diz que NÃO enxerga → nenhuma parte nativa", async () => {
-    // O defeito que este caso existe para impedir: o registro casa o prefixo
-    // `openai/` e afirma que enxerga, o motor anexa os bytes, e o provedor
-    // recusa — derrubando a resposta daquela mensagem para o cliente.
     const db = fakeAdminComCatalogo(bytes, false);
     const parts = await buildNativeMediaParts({
       messages: [imageInbound],
@@ -185,9 +158,6 @@ describe("buildNativeMediaParts — no roteador quem decide é o catálogo", () 
   });
 
   it("⚠️ provedor DIRETO não paga ida ao banco — o dublê explode se for consultado", async () => {
-    // Guarda de custo: um roundtrip por turno com mídia, para confirmar o que o
-    // registro já sabe. Se alguém tirar o atalho de `visaoEmVigor`, este caso
-    // vira vermelho em vez de a conta do banco subir em silêncio.
     const db = fakeAdminComCatalogo(bytes, false);
     (db.admin as unknown as { from: () => never }).from = () => {
       throw new Error("provedor direto NÃO pode consultar o catálogo");

@@ -9,21 +9,6 @@ import {
   recusaParaOModelo,
 } from "@/lib/leads/escopo-de-funil";
 
-/**
- * O AGENTE SÓ MEXE NOS FUNIS MARCADOS (spec 17 passo 3).
- *
- * Medido na produção: uma organização com 4 funis e 5 agentes de negócios
- * diferentes — um SDR, dois suportes e uma atendente de clínica. Qualquer um
- * alcançava qualquer funil.
- *
- * Este arquivo tem dois grupos, e o segundo é o que sobrevive ao tempo:
- *
- *  1. a DECISÃO — vazio é nenhum, marcado é só o marcado, e as recusas são
- *     distinguíveis entre si;
- *  2. a VACUIDADE — nenhuma ferramenta de escrita escapa da tabela. Sem isso,
- *     a próxima escrita nasce fora do gate e o escopo morre em silêncio.
- */
-
 const FUNIL_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const FUNIL_B = "bbbbbbbb-0000-4000-8000-000000000002";
 
@@ -32,9 +17,6 @@ const resolveFixo = (p: string | null) => async () => p;
 
 describe("a decisão", () => {
   it("escopo VAZIO recusa — e o motivo é 'ninguém configurou', não 'não é seu'", () => {
-    // Os dois negam a ação, e é aí que a semelhança acaba. Colapsá-los faria o
-    // agente recém-criado receber uma explicação que não ajuda ninguém a
-    // resolver o problema real, que é marcar um funil.
     const v = podeOperarNoFunil([], FUNIL_A);
     expect(v.permitido).toBe(false);
     if (v.permitido) return;
@@ -67,9 +49,6 @@ describe("a chamada de ferramenta", () => {
   const base = { escopo: [FUNIL_A], ehEscrita: true, resolvePipelineDoLead: resolveFixo(FUNIL_B) };
 
   it("LEITURA não é escopada — e a consequência está declarada", async () => {
-    // Decisão da spec 17 §5: escopo é de ESCRITA. A superfície de descoberta
-    // continua aberta (o modelo vê os funis e os negócios da organização), e
-    // filtrar leitura é trabalho de outro dia, atrás de medição.
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_list_leads",
@@ -146,9 +125,6 @@ describe("a chamada de ferramenta", () => {
   });
 
   it("ERRO ao resolver o funil vira `indisponivel`, NUNCA 'fora do escopo'", async () => {
-    // Traduzir falha de infraestrutura em recusa de permissão ensinaria ao
-    // modelo que o card não é dele — e ele pararia de tentar para sempre por
-    // causa de um erro passageiro. `indisponivel` convida a re-tentar.
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_move_lead_stage",
@@ -188,24 +164,6 @@ describe("a chamada de ferramenta", () => {
   });
 
   it("`funil_vem_do_lead` SEM `lead_id` PASSA — decisão, não esquecimento", async () => {
-    // Este ramo decidia permissão e não tinha teste nenhum. Ele devolve
-    // `permitido: true`, e isso é deliberado: a ferramenta aceita alvo por
-    // CONTATO (`crm_schedule_followup` pede lead_id OU contact_id), e recusar
-    // aqui bloquearia um caminho legítimo.
-    //
-    // ⚠️ A CONSEQUÊNCIA, dita em voz alta porque o nome do alvo a esconde:
-    // quando `lead_id` é opcional, o escopo de funil vira OPCIONAL na prática —
-    // basta omitir o campo. Um agente restrito ao funil A pode operar sobre um
-    // contato do funil B informando só `contact_id`.
-    //
-    // Isso não é buraco a fechar aqui: fechar recusaria o follow-up por contato,
-    // que é caminho legítimo e vivo. É buraco a CONHECER — quem lê
-    // `funil_vem_do_lead` na tabela conclui "escopado por funil" e erra. Quem
-    // limita de verdade é o RBAC da tabela e o risco/pacote da capacidade.
-    //
-    // Vale em dobro para as ferramentas de agenda que estão sendo desenhadas:
-    // elas têm `contact_id` obrigatório e `lead_id` opcional (o vínculo com o
-    // lead é polimórfico, via `crm_lead_links`), então caem exatamente aqui.
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_schedule_followup",
@@ -215,9 +173,6 @@ describe("a chamada de ferramenta", () => {
   });
 
   it("`funil_vem_do_contato` COM negócio aberto escopa de verdade", async () => {
-    // O alvo existe para `crm_book_appointment`, que tem `contact_id` obrigatório e
-    // nenhum `lead_id`. Sem ele, ela só poderia ser `sem_funil` — e o escopo não
-    // valeria para ela em caso nenhum.
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_book_appointment",
@@ -231,10 +186,6 @@ describe("a chamada de ferramenta", () => {
   });
 
   it("contato SEM negócio aberto LIBERA — e é decisão, não fall-through", async () => {
-    // O gate responde "pode operar NESTE funil?". Contato sem negócio não está em
-    // funil nenhum, e marcar consulta não move card. Recusar mudaria a PERGUNTA do
-    // gate, de escopo para triagem — e o caso é o mais comum de uma clínica: contato
-    // sem lead É O PACIENTE NOVO.
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_book_appointment",
@@ -245,11 +196,6 @@ describe("a chamada de ferramenta", () => {
   });
 
   it("contato com VÁRIOS negócios abertos recusa — e o motivo diz quantos", async () => {
-    // O terceiro desfecho, que quase passou batido. Não dá para dizer em qual funil o
-    // compromisso conta, e um deles pode estar fora do escopo. O precedente do repo é
-    // não adivinhar: `resolveActiveLeadForContact` devolve `ambiguous_open_leads` em
-    // vez de escolher o primeiro, porque "mover o card errado do cliente errado é o
-    // único bug visível para o cliente final".
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_book_appointment",
@@ -264,9 +210,6 @@ describe("a chamada de ferramenta", () => {
   });
 
   it("⚠️ SEM o resolvedor, RECUSA — dependência que falta não vira liberação", async () => {
-    // O caso que separa guarda de teatro. Se esquecer de passar o resolvedor
-    // liberasse, bastaria não passá-lo para o escopo sumir — e ninguém notaria,
-    // porque o caminho feliz continuaria funcionando.
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_book_appointment",
@@ -280,10 +223,6 @@ describe("a chamada de ferramenta", () => {
   });
 
   it("...e COM `lead_id` fora do escopo ela recusa — o gate não passa tudo", async () => {
-    // Controle positivo do caso acima. Sem ele, aquele teste continuaria verde
-    // se `podeChamarFerramenta` passasse a liberar TODA escrita: a asserção
-    // `permitido === true` não distingue "passou por ser sem lead" de "passou
-    // porque o gate morreu". A MESMA ferramenta, mudando só o argumento.
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_schedule_followup",
@@ -327,9 +266,6 @@ describe("o que o modelo lê", () => {
 
 describe("VACUIDADE — nenhuma escrita escapa da tabela", () => {
   it("toda ferramenta de escrita do catálogo está classificada", () => {
-    // Este caso é o que mantém `ALVO_DE_FUNIL` viva. Sem ele, a tabela vira uma
-    // lista que envelhece — e a ferramenta de escrita nº 22 nasce fora do gate
-    // sem nada vermelhar.
     const escritas = TOOL_CATALOG.filter((t) => t.category === "write").map((t) => t.name);
     const semClassificacao = escritas.filter((n) => ALVO_DE_FUNIL[n] === undefined).sort();
 
@@ -340,9 +276,6 @@ describe("VACUIDADE — nenhuma escrita escapa da tabela", () => {
   });
 
   it("o catálogo TEM escritas — controle positivo do caso acima", () => {
-    // Zero achados só vale se houve o que procurar. Se `TOOL_CATALOG` mudasse de
-    // forma, o caso anterior varreria uma lista vazia e ficaria verde para
-    // sempre.
     const escritas = TOOL_CATALOG.filter((t) => t.category === "write");
     expect(escritas.length, "esperava ferramentas de escrita no catálogo").toBeGreaterThan(10);
   });

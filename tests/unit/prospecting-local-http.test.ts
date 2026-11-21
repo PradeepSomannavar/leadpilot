@@ -1,32 +1,3 @@
-/**
- * #2942 — O PROVEDOR `local-http`: engine de scraping self-hosted.
- *
- * O que este arquivo mede, na ordem:
- *
- * 1. Organização com `settings.prospecting.provider = 'local-http'` tem a busca
- *    entregue ao ENGINE, na URL DA INSTALAÇÃO (`PROSPECTING_LOCAL_HTTP_URL`) —
- *    e ZERO chamadas a `api.apify.com`. Antes desta fatia a mesma organização
- *    caía fechado em `Provedor de busca desconhecido nesta organização`
- *    (422).
- * 2. **A URL vem da INSTALAÇÃO, nunca da organização.** O valor que a
- *    organização informaria (o canal de credencial) é IGNORADO: uma URL
- *    arbitrária dela não vale.
- * 3. **Destino de rede interna não autorizado é RECUSA FECHADA.** O endereço
- *    do engine passa pela régua de destinos internos
- *    (`motivoDaRecusaDeDestino(..., "instalacao")`), e um IP interno fora da
- *    lista que a instalação autoriza não é alcançado.
- * 4. Endereço interno COBERTO pela lista da instalação alcança o engine — o
- *    caso de uso que motivou a #2942.
- * 5. A régua de credencial do provedor é o HEALTH CHECK do engine da
- *    instalação, e NADA é gravado (não há segredo por organização).
- * 6. A fatia não mexe em quem não escolheu nada: sem escolha, continua a Apify.
- * 7. `local-http` é de PRODUÇÃO — ao contrário de `teste`, que só existe sob
- *    `NODE_ENV=test` (#2174).
- * 8. `synchronizeSearch` lê a busca e os resultados pelo mesmo engine; os itens
- *    que o normalizador da casa já entende viram candidatos — e um estado
- *    terminal COM FALHA (`failed`/`cancelled`) vira `search_status='failed'`.
- * 9. Falha do engine e URL inválida saem FECHADO, como `ProspectingError`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A URL do engine é da INSTALAÇÃO — quem diz é `PROSPECTING_LOCAL_HTTP_URL`. */
@@ -34,23 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // nada de dublê de resolução, nada de rede. E `https` para valer em produção.
 const ENGINE = "https://93.184.216.34:8080";
 
-/**
- * O canal cifrado por organização segue existindo (a escolha da Apify o usa),
- * mas o `local-http` o IGNORA: `credencialDaOrg` é justamente a URL arbitrária
- * que a organização poderia informar e que NÃO pode valer.
- */
 let credencialDaOrg: string | ((org: string) => string) = "https://url-da-organizacao.test:1234";
 
 vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: vi.fn(async () => credencialDaOrg),
   encryptWebhookSecret: vi.fn(async () => "cifrado"),
 }));
-
-/**
- * O guard de destino (`lib/automation/outbound-ip.ts`) julga o IP LITERAL da URL
- * sem passar por DNS — por isso o engine de teste usa um IP público literal
- * (`ENGINE`) e não um nome. Nenhum dublê de resolução é preciso.
- */
 
 /** Sem banco no teste: a lista de destinos internos cai no piso (vazio). */
 vi.mock("@/lib/supabase/admin", () => ({

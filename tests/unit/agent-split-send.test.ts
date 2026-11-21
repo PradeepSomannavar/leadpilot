@@ -76,9 +76,6 @@ describe("sendInBubbles", () => {
     expect(send).toHaveBeenCalledTimes(2); // parou na 2ª
   });
 
-  // Um parágrafo = uma bolha (#1724). Sem teto, um único send_message de 7 parágrafos
-  // sairia em 7 mensagens físicas no mesmo turno — o que MAX_SENDS_PER_TURN (padrão 3,
-  // "bolhas incluídas") existe para barrar. O que passa do teto vai junto na última.
   const seteParagrafos = ["Opções:", "1. Azul", "2. Verde", "3. Preto", "4. Branco", "5. Rosa", "Qual prefere?"];
 
   it("com maxBubbles 3, 7 parágrafos saem em 3 envios, o excedente junto na última, na ordem", async () => {

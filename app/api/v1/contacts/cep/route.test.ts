@@ -1,15 +1,3 @@
-/**
- * GET /api/v1/contacts/cep — o lookup que preenche o endereço do contato
- * (#3494, fatia 2).
- *
- * Três perguntas, na ordem em que a rota as faz: quem pode consultar, o que
- * acontece com um CEP que não é CEP, e o que a tela recebe quando a BrasilAPI
- * responde — incluindo o caso em que ela não responde.
- *
- * O ponto que mais importa para o produto: CEP malformado fecha em 422 ANTES de
- * qualquer chamada externa, e falha do serviço fecha em 502 — nunca em 500, e
- * nunca impedindo que o contato seja salvo (a gravação não passa por aqui).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

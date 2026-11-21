@@ -1,13 +1,3 @@
-/**
- * O formulário de condição remontava a config com `{ combinator, checks }` e mais
- * nada, então qualquer campo fora dessas duas chaves era descartado na primeira
- * edição do nó. Com o modo de ramificação vivendo justamente ali, o efeito
- * visível seria o pior possível: o usuário liga "uma saída por regra", mexe em
- * qualquer outro campo, e as bolinhas somem sozinhas.
- *
- * Estes testes guardam COMPORTAMENTO (o que desce no onChange), não o texto do
- * arquivo — trocar a implementação sem perder a propriedade continua verde.
- */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

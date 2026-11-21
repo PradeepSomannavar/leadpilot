@@ -1,25 +1,3 @@
-/**
- * O AGENTE NÃO PODE ATENDER SEM AS CAPACIDADES E NINGUÉM FICAR SABENDO (ACH-04).
- *
- * Achado num turno REAL: o job falhou uma vez, retentou, e a partir da segunda
- * tentativa o log dizia `tools MCP da tela não montadas — turno segue sem elas`,
- * com `ephemeral_token_insert_failed: duplicate key value violates unique
- * constraint "api_tokens_organization_id_prefix_key"`.
- *
- * São DOIS defeitos, e o teste cobra os dois separados porque consertar um só
- * deixaria o outro de pé:
- *
- *   1. **A colisão.** O prefixo do token efêmero era derivado só do `runId`, e
- *      `api_tokens` tem `unique (organization_id, prefix)`. Não era raro: era
- *      GARANTIDO em toda retentativa do mesmo job.
- *   2. **O silêncio.** A falha não derrubava o turno (certo — a conversa do
- *      cliente não morre por uma tool extra), mas o único registro era um log de
- *      worker. Numa VPS ninguém abre aquilo. Capacidade anunciada na tela,
- *      ausente na execução, e nada contando: falha-em-verde.
- *
- * Roda contra Postgres real porque a colisão é uma constraint do banco — em
- * unitário com dublê ela não existe, e o teste passaria sem tocar no defeito.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -49,12 +27,6 @@ afterAll(async () => {
   await pool.end();
 });
 
-/**
- * O INSERT é local (o mint real usa o client do Supabase, que não existe neste
- * harness), mas o PREFIXO vem da função REAL — `buildEphemeralPrefix`. Com uma
- * cópia da regra aqui, o teste continuaria verde depois de alguém reverter o
- * conserto: seria ele próprio a segunda lista.
- */
 async function mintar(runId: string): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into api_tokens (organization_id, created_by, name, prefix, token_hash, scopes, expires_at)

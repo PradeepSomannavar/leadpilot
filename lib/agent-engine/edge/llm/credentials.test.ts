@@ -27,11 +27,6 @@ const SEM_BYOK: unknown[] = [];
 
 describe("resolveOrgLlmConfig — chave de plataforma por provider", () => {
   it("usa a chave OpenAI do ambiente quando a org não tem BYOK", async () => {
-    // O defeito de origem: existia fallback de env só para a Anthropic. A
-    // transcrição de áudio chama o Whisper (OpenAI), e numa org que usa
-    // Anthropic no chat isso lançava LlmNotConfiguredError — ou, pior, o
-    // chamador mandava a chave da Anthropic para a OpenAI e levava 401. A
-    // OPENAI_API_KEY que o instalador coleta não chegava a lugar nenhum.
     const cfg: LlmEdgeConfig = { anthropicApiKey: "sk-ant-plataforma", openaiApiKey: "sk-proj-plataforma" };
     const out = await resolveOrgLlmConfig(
       poolFake({ provider: "anthropic", default_model: "claude-sonnet-4-6" }, SEM_BYOK),
@@ -70,15 +65,6 @@ describe("resolveOrgLlmConfig — chave de plataforma por provider", () => {
   });
 });
 
-/**
- * DE QUEM É A CHAVE — a pergunta que decide para onde ela pode ir.
- *
- * A decisão 22-a do dono do produto proíbe a chave da INSTALAÇÃO de acompanhar
- * um endereço que uma empresa escolheu. O seam do chat e o worker de mídia
- * recusam essa combinação lendo `origemDaChave`; se o resolvedor rotular errado
- * um degrau, a recusa falha aberta (chave sai) ou fechada (empresa com chave
- * própria para de funcionar). Cada degrau da escada é conferido aqui.
- */
 describe("resolveOrgLlmConfig — a origem da chave acompanha o degrau", () => {
   it("credencial da organização → credencial_da_organizacao", async () => {
     const out = await resolveOrgLlmConfig(
@@ -102,10 +88,6 @@ describe("resolveOrgLlmConfig — a origem da chave acompanha o degrau", () => {
   });
 
   it("credencial ESCOLHIDA e revogada cai no .env — e o rótulo diz que a chave é da instalação", async () => {
-    // O degrau menos óbvio: quem configurou escolheu uma credencial da empresa,
-    // e por isso acredita que a chave é dela. A linha deixou de estar ativa, a
-    // consulta volta vazia, e o resolvedor — que não lança por isso — entrega a
-    // chave do .env.
     const out = await resolveOrgLlmConfig(
       poolFake({ provider: "openrouter" }, SEM_BYOK),
       { openrouterApiKey: "sk-or-plataforma" },
@@ -117,16 +99,6 @@ describe("resolveOrgLlmConfig — a origem da chave acompanha o degrau", () => {
   });
 });
 
-/**
- * A ponte que faltava. Os testes acima provam que `resolveOrgLlmConfig` USA
- * `openaiApiKey` — e passavam. Só que nenhum caminho do agente PREENCHIA o campo:
- * `llmEdgeConfigFromEnv` montava apenas a chave da Anthropic, e o único lugar que
- * preenchia a da OpenAI era o worker de transcrição, na mão.
- *
- * Guardar a função de consumo não guarda o call site: a instalação tinha a chave
- * no `.env`, o teste do consumidor estava verde, e o agente OpenAI morria com
- * "org sem credencial LLM utilizável".
- */
 describe("llmEdgeConfigFromEnv — o que sai do .env chega ao turno", () => {
   it("leva a chave da OpenAI, não só a da Anthropic", () => {
     const cfg = llmEdgeConfigFromEnv({

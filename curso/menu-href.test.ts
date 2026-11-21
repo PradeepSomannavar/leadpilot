@@ -15,11 +15,6 @@ interface Opcoes {
   telaSemModulo?: string;
 }
 
-/**
- * Exercita o script real depois de ele ler o JSON do DOM. Os ids adversariais
- * são fixtures posteriores ao gerador, não conteúdo publicável pelo schema.
- * outside-only não carrega recursos nem executa atributos de evento.
- */
 function abrirMenu(opcoes: Opcoes = {}) {
   const moduloId = opcoes.moduloId ?? "inbox";
   const licaoId = opcoes.licaoId ?? "conhecendo-a-tela";

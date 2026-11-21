@@ -1,13 +1,3 @@
-/**
- * `crm_consultar_receita` só executa quando TODAS as conferências passam:
- * organização do ctx, conexão ativa, módulo ligado, instância ativa, tabelas e
- * colunas liberadas. E o audit guarda o fato, não os valores da busca.
- *
- * Caminho real até o dialeto: `abrirAcesso`, `carregarConexao`,
- * `criarDialetoDeLeitura` e a receita woocommerce de verdade. Só o que sai da
- * máquina é dublê: o banco do CRM (filtra por `eq` de verdade), a cifra, o DNS e
- * as operações do motor MySQL.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OperacoesDoMotor } from "@/lib/external-db/dialeto";

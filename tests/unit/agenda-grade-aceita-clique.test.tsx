@@ -1,33 +1,3 @@
-/**
- * A GRADE ACEITA — e o que ela recusa, ela EXPLICA.
- *
- * ─── O defeito que estas cercas fecham ───────────────────────────────────
- *
- * A grade era desenho: sete colunas, faixas de hora, cards. Clicar num espaço
- * vazio não fazia nada — e "não fazer nada" numa área que parece uma agenda é o
- * controle decorativo pelo avesso: quem clica conclui que o produto está
- * quebrado e não tem o que reportar além de "não abre".
- *
- * Consertar isso tem um jeito errado que é mais rápido: calcular o horário a
- * partir do pixel clicado e mandar para o POST. A tela passaria a oferecer
- * horário que a disponibilidade publicada não tem, o servidor devolveria 422
- * `agenda_disponibilidade_invalida`, e a agenda discordaria do agente sobre o
- * que está livre. Por isso o primeiro caso aqui não é "clicou, abriu": é
- * **clicou e o instante que saiu foi o PUBLICADO**, não o do bloco.
- *
- * ─── Por que pelo componente ─────────────────────────────────────────────
- *
- * `lib/agenda/grade-interativa.ts` já tem os seus casos, e eles provam a conta.
- * O que só a montagem prova é a LIGAÇÃO: que o bloco desabilitado é o mesmo que
- * a conta apagou, que a razão exibida é a que a conta derivou, e que o caminho
- * por teclado alimenta a MESMA proposta que o arraste alimentaria. Foi
- * exatamente uma ligação faltando — quatro props nunca passadas — que deixou os
- * botões de `HistoricoDaAgenda` cinzas em toda organização por semanas.
- *
- * O relógio é injetado: `AGORA` é constante e todo instante deriva dele. Esta
- * base já pagou o preço de invariante que passa de manhã e reprova de
- * madrugada.
- */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -72,9 +42,6 @@ function montar(sobre: { interacao?: InteracaoDaGrade; agendamentos?: Agendament
 
 describe("clicar num bloco vazio", () => {
   it("marca no horário PUBLICADO, e não no minuto do bloco", () => {
-    // O bloco das 09:00 desenha meia hora; o horário publicado dentro dele
-    // começa 09:20. Mandar "09:00" seria a tela inventando um instante que a
-    // regra não deu — e é o 422 que o painel de marcação já pagou.
     const inter = interacao();
     montar({ interacao: inter });
 
@@ -122,12 +89,6 @@ describe("compromisso cancelado não tranca o horário que ele liberou", () => {
   };
 
   it("o card cancelado não recebe o ponteiro — o bloco embaixo dele recebe", () => {
-    // ⚠️ ACHADO PELA SPEC EM TELA, com `locator.click` esperando 150 segundos: o
-    // card é `absolute` e cobre a camada de blocos vazios, então o clique no
-    // horário livre morria nele. E o horário ESTÁ livre — cancelar devolve a
-    // vaga (`cancelled` está em `SITUACOES_QUE_LIBERAM`) e a rota volta a
-    // oferecê-la. Numa clínica com uma semana de cancelamentos, todo horário
-    // reaberto ficaria inalcançável pela grade.
     montar({
       interacao: interacao({ horariosPorDia: { [DIA]: [publicado("14:00")] } }),
       agendamentos: [cancelado],
@@ -143,11 +104,6 @@ describe("compromisso cancelado não tranca o horário que ele liberou", () => {
     expect(screen.getByTestId("agendamento-c1")).toBeInTheDocument();
   });
 
-  // ⚠️ ESCOPO DECLARADO: este caso NÃO prova a sobreposição — jsdom não faz hit
-  // testing, e `fireEvent.click` no bloco chegaria nele mesmo com o card por
-  // cima. Quem prova a sobreposição é a spec em tela (`agenda-grade-interativa`),
-  // com ponteiro de verdade. O que este caso guarda é que o bloco continua
-  // OFERECENDO a vaga de um horário cancelado, que é a outra metade do defeito.
   it("e o bloco daquele horário segue oferecendo a vaga", () => {
     const inter = interacao({ horariosPorDia: { [DIA]: [publicado("14:00")] } });
     montar({ interacao: inter, agendamentos: [cancelado] });
@@ -206,9 +162,6 @@ describe("o bloco recusado DIZ por quê — a razão sai da mesma conta que o ap
 
 describe("a geometria é a régua da grade, e o teste mede contra ela", () => {
   it("o bloco das 09:00 começa a duas horas do topo e ocupa meia hora", () => {
-    // 48px por hora, janela a partir das 07:00: 09:00 está a (9-7)*48 = 96px, e
-    // meia hora são 24px. Se a régua mudar, este caso é quem avisa — a olho,
-    // 96px e 104px são indistinguíveis.
     montar({ interacao: interacao() });
     const bloco = screen.getByTestId(`bloco-${DIA}-09:00`);
     expect(bloco.style.top).toBe("96px");
@@ -228,13 +181,6 @@ describe("remarcar pelo TECLADO — o mesmo mecanismo do arraste", () => {
   };
 
   it("Alt+seta salta para a próxima VAGA, não meia hora adiante", () => {
-    // ⚠️ Este caso nasceu vermelho por um defeito de verdade: a seta somava meia
-    // hora à proposta corrente e reencaixava, e a proposta corrente já está
-    // encaixada — de 14:00, somar 30 empata entre 14:00 e 15:00, o empate
-    // resolve para o mais cedo, e o card não saía de 14:00 por mais que se
-    // apertasse. O fantasma aparecia válido, no lugar de sempre.
-    //
-    // A seta agora pula de vaga em vaga: de 14:00, a próxima publicada é 15:00.
     const inter = interacao({
       horariosPorDia: { [DIA]: [publicado("09:20"), publicado("14:00"), publicado("15:00")] },
       onArrastarPara: vi.fn(),
@@ -278,9 +224,6 @@ describe("remarcar pelo TECLADO — o mesmo mecanismo do arraste", () => {
     montar({ interacao: inter, agendamentos: [compromisso] });
 
     const card = screen.getByTestId("agendamento-a1");
-    // Sem vaga adiante a seta ainda anda, de meia em meia hora — é o que diz
-    // "não há para onde ir" em vez de a tecla ficar muda. Quatro passos levam a
-    // 16:00, longe dos 30 minutos de tolerância da única vaga do dia.
     for (let i = 0; i < 4; i += 1) fireEvent.keyDown(card, { key: "ArrowDown", altKey: true });
     expect(screen.getByTestId("fantasma-do-arraste")).toHaveAttribute("data-valido", "false");
 

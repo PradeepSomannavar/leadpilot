@@ -1,21 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * Duas entidades que não se conseguia apagar (migration 0115).
- *
- * Achados operando: ao remover as fixtures de E2E da produção, os dois erros
- * apareceram um depois do outro, cada um abortando a transação inteira.
- *
- * São da mesma família — uma escrita AUTOMÁTICA (trigger de audit, SET NULL de
- * FK) reagindo ao DELETE e violando uma regra que vale para o estado normal, mas
- * não para a remoção. Por isso vivem no mesmo arquivo: quem mexer num vai ler o
- * outro.
- *
- * Invariante de banco e não teste de unidade porque o que quebrava era
- * CONSTRAINT e TRIGGER — nenhum dos dois existe fora do Postgres, e nenhum
- * typecheck os alcança.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -50,10 +35,6 @@ afterAll(async () => {
 
 describe("apagar uma ORGANIZAÇÃO", () => {
   it("a tabela usada no caso abaixo DISPARA audit — sem isto o caso não mede nada", async () => {
-    // Controle positivo, e não é zelo: a primeira versão deste teste usava
-    // `contacts`, que NÃO tem o trigger de audit. Ele passava sem exercitar o
-    // caminho — e continuou passando quando eu SABOTEI o conserto, que foi como
-    // o furo apareceu. O trigger vive só nas tabelas de IA.
     const { rows } = await pool.query<{ n: string }>(
       `select count(*) as n from pg_trigger t join pg_class c on c.oid = t.tgrelid
         where not t.tgisinternal and t.tgfoid = 'fn_audit_log_row'::regproc
@@ -63,9 +44,6 @@ describe("apagar uma ORGANIZAÇÃO", () => {
   });
 
   it("funciona mesmo com filhos que emitem audit — era o defeito 1", async () => {
-    // `ai_agents` dispara o trigger de audit ao ser apagado pelo cascade. Antes
-    // da 0115, ele tentava inserir em `api_audit_log` com o organization_id de
-    // uma org que já não existia → FK violation, transação inteira abortada.
     const agenteOrfao = "de1e7e00-0000-4000-8000-0000000000e1";
     await pool.query(
       `insert into ai_agents (id, organization_id, name, kind, system_prompt, model)
@@ -144,12 +122,6 @@ describe("apagar um AGENTE que já atendeu", () => {
   });
 
   it("o CHECK continua VALENDO — o conserto não afrouxou o invariante", async () => {
-    // A saída preguiçosa seria tolerar `owner_kind='ai'` sem agente. Isso
-    // trocaria um erro barulhento por dado incoerente em silêncio, e este caso
-    // reprova quem tentar.
-    // Ids diretos, não subquery: a versão anterior deste caso caía em
-    // `stage_id` nulo e "passava" pelo motivo errado — teria seguido verde se
-    // alguém afrouxasse o CHECK.
     await expect(
       pool.query(
         `insert into crm_leads (organization_id, pipeline_id, stage_id, title, owner_kind, owner_agent_id)

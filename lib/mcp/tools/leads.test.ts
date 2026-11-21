@@ -1,21 +1,3 @@
-/**
- * O agente consegue escrever nos campos que o dono declarou no funil?
- *
- * A cadeia tinha quatro elos e três estavam prontos: `updateLeadSchema` aceitava
- * `custom_fields`, `updateLeadHandler` fazia o merge com o que já existia, e a
- * mudança virava atividade na linha do tempo. O quarto — o shape da FERRAMENTA —
- * não declarava a chave, e como o handler monta `{...rest}` a partir dele, o
- * valor era descartado antes de chegar ao schema que o aceitaria.
- *
- * O modo de falha era mudo: nenhum erro, nenhum log, o `crm_update_lead`
- * devolvia sucesso e o campo continuava vazio na ficha.
- *
- * Por isso o teste não se contenta em olhar o shape. Ele reproduz o caminho do
- * handler (destructuring + `updateLeadSchema.parse`) e cobra o valor do outro
- * lado — e traz o CONTROLE NEGATIVO junto: uma chave não declarada tem de
- * continuar sendo descartada, senão o teste passaria mesmo com o defeito de
- * volta, provando apenas que zod aceita objeto.
- */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 

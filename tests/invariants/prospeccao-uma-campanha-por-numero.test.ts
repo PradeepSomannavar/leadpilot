@@ -2,24 +2,6 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-/**
- * A CHAVE DA PROSPECÇÃO É O NÚMERO, E ISSO É DO BANCO (issue #3896).
- *
- * O código podia checar o número e o índice único continuar por organização:
- * o `update ... status='running'` bateria em `prospecting_one_running_org`
- * (23505) e a segunda campanha nunca subiria — o defeito andava de tela para
- * banco. Este arquivo mede o CONTRATO DO SCHEMA, não a mensagem:
- *
- *   - duas campanhas `running` em conexões diferentes convivem;
- *   - duas no MESMO número batem em `prospecting_one_running_canal`;
- *   - pausar libera o número;
- *   - campanha de outra organização nunca ocupa este número;
- *   - `running` sem número é estado impossível (CHECK).
- *
- * O índice antigo é conferido AUSENTE: o teste falha se a troca não aconteceu,
- * mesmo que o comportamento pareça certo numa instalação que ainda tenha os
- * dois (o antigo tornaria o caso 1 impossível).
- */
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
 });
@@ -93,9 +75,6 @@ describe("uma campanha de prospecção em andamento por NÚMERO (banco real)", (
     const b = await campanha(org, numero);
     await ativar(org, a);
     await expect(ativar(org, b)).rejects.toMatchObject({ code: "23505" });
-    // O nome do índice importa: se a recusa viesse do antigo
-    // (`prospecting_one_running_org`), o caso GREEN acima não passaria — mas
-    // aqui a mensagem prova QUAL regra recusou.
     await expect(ativar(org, b)).rejects.toThrow(/prospecting_one_running_canal/);
   });
 
@@ -131,9 +110,6 @@ describe("uma campanha de prospecção em andamento por NÚMERO (banco real)", (
   it("LADO OPOSTO (f): `running` sem conexão é estado impossível (CHECK), e conexão arquivada não serve", async () => {
     const org = await novaOrganizacao();
     await expect(campanha(org, null, "running")).rejects.toMatchObject({ code: "23514" });
-    // Arquivada não é conexão de envio: a régua é `validateConfig`, e ela lê
-    // `archived_at is null`. Aqui se prova que a linha arquivada continua
-    // existindo (âncora de FK) e que o número não é reutilizável como ativo.
     const arquivada = await canal(org, true);
     const { rows } = await pool.query<{ ok: boolean }>(
       "select (archived_at is null) as ok from channel_sessions where organization_id=$1 and id=$2",

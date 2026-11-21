@@ -1,18 +1,3 @@
-/**
- * "CONFIAR NESTE DISPOSITIVO" — pelo caminho de quem usa.
- *
- * 1. Entra com senha, a tela pede o código; marca "Confiar neste dispositivo
- *    por 30 dias" e digita o código.
- * 2. A sessão acaba (cookies de sessão apagados — o navegador fica com o de
- *    confiança, como fica quando a pessoa fecha a aba e volta outro dia). Entra
- *    de novo com senha e vai DIRETO ao sistema, e uma rota que cobra o segundo
- *    fator responde 200 — prova de que o BANCO aceitou a sessão, não só a tela.
- * 3. Em Segurança o dispositivo aparece; "Esquecer todos os dispositivos" e a
- *    próxima entrada volta a pedir o código.
- *
- * Usuário e organização PRÓPRIOS, com fator cadastrado aqui: o admin semeado é
- * compartilhado com outras specs.
- */
 import { randomUUID } from "node:crypto";
 import * as path from "node:path";
 
@@ -121,9 +106,6 @@ test("marcar 'confiar', sair e voltar: entra sem o código, e o banco aceita a s
   expect(page.url()).not.toContain("/login/mfa");
   await page.screenshot({ path: path.join(EVIDENCIA, "2-entrou-sem-codigo.png") });
 
-  // Rota que cobra o segundo fator: `mfaEmDivida` pergunta a
-  // `fn_session_mfa_proven`, então o 200 é o BANCO aceitando a sessão aal1.
-  // Sem a confiança reconhecida, é 403 `mfa_required`.
   const r = await page.request.get("/api/v1/tags/vocabulario");
   expect(r.status(), JSON.stringify(await r.json())).toBe(200);
 });

@@ -1,19 +1,4 @@
 // @vitest-environment node
-/**
- * #2147 — quais ferramentas do servidor MCP externo o turno trata como LEITURA
- * para a conferência de promessa.
- *
- * O defeito medido numa instalação em 27/10/2026: o agente consultou a agenda
- * do cliente, recebeu "exame em 30/11/2026 às 17:50" e a conferência de
- * promessa vetou a resposta quatro vezes, porque a data não vinha de nenhuma
- * evidência que ela conhecesse.
- *
- * Quem decide se uma remota é leitura é `definirFerramentasRemotas` (as duas
- * metades: marca do admin e `readOnlyHint` do servidor). A ponte só anota, no
- * coletor `leiturasRemotas`, a remota que ela MONTOU com `category: "read"`.
- * O registro do resultado e o que a conferência faz com ele estão em
- * `evidencias-comerciais.test.ts` e `semantic-request.test.ts`.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));

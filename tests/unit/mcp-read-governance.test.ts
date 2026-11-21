@@ -1,16 +1,3 @@
-/**
- * G6-03 — as 4 tools de leitura expõem governança (spec 13 §3.1).
- *
- * Prova, contra os handlers REAIS (ctx.supabase stub):
- *  - campos ADITIVOS presentes (assignee_kind, assigned_to_user_name, tags,
- *    queue_position; owner_user_name, stage, tags) por tool;
- *  - shape ANTIGO intacto (nada renomeado/removido — consumidor atual não quebra);
- *  - fixtures dos 3 estados: atribuída (user), na fila, IA atendendo;
- *  - COERÊNCIA da queue_position: o número da tool = a posição na MESMA ordem que
- *    o inbox (G5-03 / gov-5d): awaiting_since ASC, id ASC — computada de forma
- *    independente e comparada;
- *  - LGPD: só id + nome do usuário no payload; nunca email/telefone/metadata.
- */
 import { describe, expect, it, vi } from "vitest";
 
 // env.ts valida process.env no import; corta os chains client→env (os handlers só
@@ -45,10 +32,6 @@ const MEMBROS_DE_ORG = [USER_A, USER_B];
 const CONV_OLD = "aaaaaaaa-0000-4000-8000-000000000001";
 const CONV_MID = "aaaaaaaa-0000-4000-8000-000000000002";
 const CONV_NEW = "aaaaaaaa-0000-4000-8000-000000000003";
-// Fila: 3 conversas com tempos de espera conhecidos (oldest = pos 1). A coluna
-// da espera é o awaiting_since (`ORDEM_DA_ESPERA`); o CONV_OLD guarda o
-// last_inbound_at mais NOVO de propósito, para que a ordem emule a régua viva e
-// não a antiga (que dava a ele a ÚLTIMA posição).
 const now = Date.now();
 const QUEUE_ROWS = [
   {
@@ -177,15 +160,6 @@ function convRow(over: Record<string, unknown>): Record<string, unknown> {
     updated_at: new Date(now).toISOString(),
     ...over,
   };
-  /**
-   * `comando_da_conversa` é CALCULADO pelo banco (migration 0203) e chega junto
-   * com a linha — `isInQueue` do MCP o lê para decidir se busca as posições.
-   *
-   * O dublê o DERIVA pela regra canônica em vez de cravar um valor: cravar faria
-   * este arquivo ficar verde no dia em que a regra mudasse e o produto errasse,
-   * que é o defeito que o espelho SQL↔TS existe para impedir. Aqui ele custa uma
-   * linha e mantém o dublê honesto de graça.
-   */
   return {
     ...base,
     comando_da_conversa: comandoDaConversa(
@@ -206,14 +180,6 @@ function convRow(over: Record<string, unknown>): Record<string, unknown> {
 function convResolver(single: Record<string, unknown> | null): Resolver {
   return (q) => {
     if (q.table === "conversations" && q.select === "id") {
-      // Emula o ORDER BY do banco: retorna a fila JÁ ordenada (inbox order)…
-      //
-      // …E O FILTRO. Desde a migration 0203 `getQueuePositions` pede
-      // `comando_da_conversa in comandosDaFila(...)`, então uma conversa que o
-      // AUTOMÁTICO está conduzindo não volta desta consulta — e é por isso que
-      // ela não ganha `queue_position`. Um dublê que devolvesse a lista inteira
-      // afirmaria o contrário do produto e deixaria o caso "IA atendendo, sem
-      // posição" verde pelo motivo errado.
       const naFila = single === null || single.comando_da_conversa === "aguardando";
       const ordered = inboxOrder(QUEUE_ROWS)
         .filter((id) => naFila || id !== single?.id)
@@ -226,10 +192,6 @@ function convResolver(single: Record<string, unknown> | null): Resolver {
     return { data: single ? [single] : [], error: null };
   };
 }
-
-// ---------------------------------------------------------------------------
-// crm_get_conversation — 3 estados
-// ---------------------------------------------------------------------------
 
 describe("crm_get_conversation — governança + shape", () => {
   it("ATRIBUÍDA (user): assignee_kind='user', nome do atendente, sem queue_position", async () => {
@@ -276,13 +238,6 @@ describe("crm_get_conversation — governança + shape", () => {
   });
 
   it("NA FILA: assignee_kind=null, sem nome, queue_position preenchida", async () => {
-    // O FIXTURE GANHOU O SILÊNCIO, e a mudança não é cosmética.
-    //
-    // Até a migration 0203, "na fila" era `open` + sem dono — e era justamente
-    // esse par que punha na fila tudo que o robô estava atendendo (medido na VPS:
-    // 83 na aba, 47 delas comandadas pelo automático). Sob a régua nova, `open` +
-    // sem dono + sem trava É O AUTOMÁTICO. Para estar esperando uma pessoa, a
-    // conversa precisa ter sido escalada — que é o que `bot_silenced_until` diz.
     const row = convRow({
       id: CONV_MID,
       status: "open",
@@ -325,10 +280,6 @@ describe("crm_get_conversation — governança + shape", () => {
     expect(keys).not.toContain("user_metadata");
   });
 });
-
-// ---------------------------------------------------------------------------
-// crm_list_conversations — coerência da queue_position com o inbox (G5-03)
-// ---------------------------------------------------------------------------
 
 describe("crm_list_conversations — coerência queue_position ↔ inbox", () => {
   it("as 3 conversas na fila recebem a posição da ordem do inbox (awaiting_since ASC, id ASC)", async () => {
@@ -379,10 +330,6 @@ describe("crm_list_conversations — coerência queue_position ↔ inbox", () =>
     expect(c).toHaveProperty("queue_position");
   });
 });
-
-// ---------------------------------------------------------------------------
-// crm_get_lead / crm_list_leads — owner_user_name, stage, tags
-// ---------------------------------------------------------------------------
 
 function leadRow(over: Record<string, unknown>): Record<string, unknown> {
   return {

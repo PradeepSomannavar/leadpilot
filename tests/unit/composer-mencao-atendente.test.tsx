@@ -2,21 +2,6 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * AUTOCOMPLETE DE MENÇÃO EM NOTA INTERNA (#2372).
- *
- * O que está em disputa aqui não é "abre uma lista" — é PARA ONDE o id vai.
- * A menção antiga era texto: `@Ana` com duas Anas na organização notificava as
- * duas, e o nome trocado no cadastro deixava nota velha sem aviso. Por isso o
- * caso principal fecha com `mencao:` no CORPO que sai do campo: a pessoa foi
- * escolhida, e o que o banco recebe é o id dela — o da colega de mesmo
- * primeiro nome não aparece em lugar nenhum.
- *
- * O segundo ponto é o que a pessoa VÊ: o campo fica com `@Ana Lima`. O token
- * com o id é assunto de banco; entrar ele no meio do texto que se está
- * escrevendo seria mostrar o esqueleto de quem escreve.
- */
-
 const { membros } = vi.hoisted(() => ({
   membros: [
     { user_id: "ana-lima-0001", role: "agent", full_name: "Ana Lima" },
@@ -130,9 +115,6 @@ describe("Composer — menção de atendentes em nota interna", () => {
 
     const lista = await listaDeMencao();
     const opcao = within(lista).getByRole("option", { name: /agent 3ck9/i });
-    // O rótulo é ESTÁVEL e não carrega `user_id`: nada de `Atendente sem-nome`
-    // (o `uuid8` que a #3023 proíbe em qualquer caminho). O sufixo é o hash do
-    // id — `3CK9` para `sem-nome-0004`, o mesmo em qualquer render.
     expect(opcao.textContent).toBe("Agent 3CK9");
     expect(opcao.textContent).not.toMatch(/sem-nome/);
     expect(opcao.textContent).not.toMatch(/sem-no/);
@@ -233,21 +215,6 @@ describe("Composer — menção de atendentes em nota interna", () => {
   });
 });
 
-/**
- * O RÓTULO ÚNICO DE QUEM NÃO TEM NOME (#3023) — no SEGUNDO ponto que o inventava.
- *
- * Até aqui, `ReassignDialog` e `MentionMenu` montavam o rótulo cada um por si, e
- * os dois pelo mesmo arranjo errado: `Atendente` + os OITO primeiros dígitos do
- * `user_id` (`Atendente 4fa3a91c`). O id é identificador interno — não diz a
- * ninguém quem é a pessoa e não deveria estar em tela nenhuma, menos ainda
- * gravado no corpo da nota. Os dois passaram a beber de
- * `lib/users/rotulo-do-atendente.ts`.
- *
- * Por que o caso do seletor vive NESTE arquivo: a lista de membros é mockada uma
- * vez só aqui (`membros`), e é a MESMA para o compositor e para a transferência —
- * é o que permite afirmar que as duas telas mostram o MESMO texto para o mesmo
- * membro, que é o pedido da issue.
- */
 describe("o rótulo do atendente sem nome, num lugar só (#3023)", () => {
   it("a lista de transferência mostra o mesmo rótulo — nunca os dígitos do user_id", async () => {
     const qc = new QueryClient();
@@ -256,13 +223,6 @@ describe("o rótulo do atendente sem nome, num lugar só (#3023)", () => {
         <ReassignDialog conversationId="conv-1" open onOpenChange={() => {}} />
       </QueryClientProvider>,
     );
-    // `fireEvent.click` cru, e não `userEvent`: o `Dialog` modal do Radix põe
-    // `pointer-events: none` no body enquanto está aberto, e o user-event recusa
-    // o clique antes do componente vê-lo (mesma régua de
-    // `gatilho-por-data-so-campos-do-negocio.test.tsx`).
-    //
-    // O gatilho é achado no `document`, e não no `container` do `render`: o
-    // conteúdo do `Dialog` vive num portal, fora da árvore renderizada.
     const gatilho = document.getElementById("reassign-target");
     expect(gatilho).not.toBeNull();
     fireEvent.click(gatilho as HTMLElement);

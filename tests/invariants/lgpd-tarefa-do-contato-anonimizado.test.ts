@@ -2,27 +2,6 @@ import { execFileSync } from "node:child_process";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-/**
- * ANONIMIZAR UM CONTATO APAGA O TEXTO DAS TAREFAS DELE — E PRESERVA A OPERAÇÃO.
- *
- * `crm_tasks` (migration 0210) guarda `title`, que na prática é "Ligar para
- * Fulano confirmar o orçamento". Sem o trigger, anonimizar devolveria SUCESSO, a
- * contagem por tabela fecharia, o SLA de D+15 seria marcado como cumprido — e o
- * nome de quem exerceu o direito de apagamento continuaria legível no banco.
- * Nada erra e nada loga.
- *
- * Este arquivo existe porque a entrada de `crm_tasks` em `DIVIDA_LGPD_CONHECIDA`
- * (em `lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts`) afirma que a tabela JÁ
- * está protegida por trigger. Afirmação sem prova de COMPORTAMENTO é o defeito
- * que aquele arquivo existe para pegar, uma camada acima: sem este teste, a
- * dívida declarada seria só uma frase tranquilizadora ao lado de um gate verde.
- *
- * As duas metades importam igualmente. Um teste que só provasse que o texto some
- * ficaria verde com um trigger que APAGASSE a linha — e aí a empresa perderia a
- * resposta a "esta tarefa foi feita?", que é registro de operação e não dado da
- * pessoa.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db`");
 const containerName: string = container;
@@ -83,10 +62,6 @@ describe("a anonimização de LGPD alcança as tarefas do contato", () => {
   });
 
   it("anonimizar o contato apaga o texto livre da tarefa", () => {
-    // Chama a FUNÇÃO REAL da cascata, não um `update is_anonymized` à mão: é o
-    // caminho por onde a anonimização realmente passa, e o trigger dispara
-    // DENTRO da transação dela. O atalho provaria que o trigger reage a um
-    // UPDATE que a produção nunca faz.
     sql(`select public.fn_lgpd_cascade_redact_contact('${ORG}', '${ALVO}', gen_random_uuid());`);
     expect(campo(ALVO, "title")).toBe("Tarefa anonimizada");
     expect(campo(ALVO, "description")).toBe("<null>");

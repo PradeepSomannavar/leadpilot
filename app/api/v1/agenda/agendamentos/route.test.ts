@@ -1,9 +1,3 @@
-/**
- * POST /api/v1/agenda/agendamentos — dois modos de autenticação, mesmo padrão
- * de `app/api/v1/contacts/route.test.ts` (a origem do auth-dual). PATCH e
- * DELETE passam pela MESMA função (`despachar`), então provar o POST prova o
- * mecanismo — a diferença entre os três é só schema e handler, não auth.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -188,23 +182,12 @@ describe("POST /api/v1/agenda/agendamentos — Bearer (monitoramento processual)
   });
 });
 
-/**
- * ⭐ O DEFEITO QUE OS TESTES ACIMA NÃO PEGAM — mesma nota de
- * `app/api/v1/contacts/route.test.ts`: `proxy.ts` roda ANTES de qualquer route
- * handler; sem entrada em `PUBLIC_PATHS`, um Bearer válido recebe 401 do PROXY
- * antes de a rota decidir qualquer coisa.
- */
 describe("POST /api/v1/agenda/agendamentos — alcançável sem cookie (proxy)", () => {
   it("está em PUBLIC_PATHS — senão o proxy barra o Bearer antes da rota decidir", () => {
     expect(isPublicPath("/api/v1/agenda/agendamentos")).toBe(true);
   });
 });
 
-/**
- * A rota está em `PUBLIC_PATHS`: não há estrangulamento a montante. O teto por
- * token e por organização (o mesmo de `/api/v1/messages`, #1491) é o único que
- * existe para uma integração em laço.
- */
 describe("POST /api/v1/agenda/agendamentos — teto de escrita do Bearer", () => {
   function tokenOk(): void {
     vi.mocked(validateBearerToken).mockResolvedValue({
@@ -262,26 +245,6 @@ describe("POST /api/v1/agenda/agendamentos — teto de escrita do Bearer", () =>
   });
 });
 
-/**
- * O TÍTULO DO COMPROMISSO NA EDIÇÃO (#3776).
- *
- * ─── O defeito medido na main ──────────────────────────────────────────────
- *
- * `alterarSchema` não tinha `title` e o objeto não é `.strict()`: o campo era
- * DESCARTADO em silêncio e o `.refine` respondia "Informe pelo menos um campo
- * para alterar". O cliente mandava um campo, a rota dizia que ele não mandou
- * nenhum — e o título continuava o de antes.
- *
- * ─── O que este bloco prende ───────────────────────────────────────────────
- *
- * 1. PATCH só com `title` CHEGA ao handler (antes: recusa do refine);
- * 2. o valor chega APARADO (`"  Retorno  "` → `"Retorno"`: o `preprocess` da
- *    rota);
- * 3. `title: ""` — e `"   "` — é recusado com a mensagem do CAMPO, não com a
- *    do refine: quem apagou o texto tem de saber que o problema é o vazio;
- * 4. PATCH sem campo nenhum continua recusado pela mesma mensagem de antes, e
- *    o handler não roda (a catraca do refine segue de pé).
- */
 describe("PATCH /api/v1/agenda/agendamentos — editar o título (#3776)", () => {
   const ID = "66666666-6666-4666-8666-666666666666";
 
@@ -341,21 +304,10 @@ describe("PATCH /api/v1/agenda/agendamentos — editar o título (#3776)", () =>
 
     expect(res.status).toBe(422);
     expect(alterarAgendamentoHandler).not.toHaveBeenCalled();
-    // ⚠️ MEDIDO: a mensagem do refine ("Informe pelo menos um campo para
-    // alterar") NÃO chega ao cliente — a rota serializa só
-    // `flatten().fieldErrors`, e a recusa de um `.refine` de OBJETO cai em
-    // `formErrors`. O corpo é `{"message":"Dados inválidos.","details":{}}`; é
-    // por isso que a recusa do título vazio deste PR tem de ser de CAMPO (com
-    // `details.title`), não de refine.
     expect(corpo.error?.details).toEqual({});
   });
 });
 
-/**
- * `/api/v1/agenda/agendamentos` agora está em `PUBLIC_PATHS` — o proxy deixa de
- * barrar o GET sem cookie. Quem barra é o `requireRole` da própria rota, que
- * NÃO lê Bearer: listar a agenda segue só-sessão.
- */
 describe("GET /api/v1/agenda/agendamentos — continua só-sessão", () => {
   it("Bearer válido e sem sessão → 401, e o token nem é consultado", async () => {
     vi.mocked(validateBearerToken).mockResolvedValue({

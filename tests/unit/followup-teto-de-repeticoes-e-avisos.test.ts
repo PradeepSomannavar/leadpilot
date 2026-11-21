@@ -12,19 +12,6 @@ import {
   PUBLISH_WARNING_CODES,
 } from "../../lib/followup/validate-publish";
 
-/**
- * Item 16 — teto de repetições, e avisos na publicação.
- *
- * A pausa de reentrada só ESPAÇA os reinícios. Quem nunca responde segue
- * elegível para sempre, porque nada atualiza a última mensagem dele: o fluxo
- * recomeça a cada pausa — 24 h, 48 h, 72 h — indefinidamente. O teto é o único
- * mecanismo que ENCERRA o laço.
- *
- * Os avisos não reprovam de propósito: as três situações são escolhas legítimas
- * em algum fluxo, e virar erro duro reprovaria o re-publish de fluxos de
- * silêncio que já existem em outras instalações.
- */
-
 const DEPS_BASE = {
   gateDb: { loadEnabledPublishedFollowupAgents: async () => [] },
   clock: () => new Date("2026-10-15T12:00:00Z"),

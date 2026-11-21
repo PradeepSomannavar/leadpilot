@@ -2,32 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_VIEWER, GOV_CONV_UNASSIGNED, seedGov, sql } from "./gov-helpers";
 
-/**
- * O SELETOR DE ETIQUETA TEM DE OFERECER AS ETIQUETAS QUE EXISTEM.
- *
- * ─── O defeito, medido na tela de uma instalação real ────────────────────────
- * `GET /api/v1/conversation-tags` lia apenas
- * `organizations.settings.canonical_conversation_tags` — uma lista curada à mão.
- * O seletor oferecia 8 etiquetas de semente, NENHUMA conversa tinha etiqueta,
- * filtrar por qualquer uma devolvia zero, e a etiqueta que a lista de conversas
- * EXIBIA não estava entre as 8.
- *
- * ─── ⛔ Por que este arquivo tem caso de isolamento, e ele é o mais importante ─
- * A primeira versão desta função nasceu `security definer` recebendo a
- * organização por ARGUMENTO e concedida a `authenticated`. Essa combinação é
- * leitura cross-tenant: qualquer pessoa logada chamaria o RPC com o uuid de outro
- * cliente. O próprio código do projeto já tinha escrito o aviso, no comentário de
- * `fn_gasto_de_ia_do_mes`.
- *
- * A função virou `security invoker` — e aí quem isola é a RLS de `conversations`.
- * Só que ISSO TROCA O GUARDIÃO: `hardening-definer-varredura` só varre funções
- * `definer`, e `definer-valida-membership` cobre uma lista FIXA de duas funções.
- * Nenhum dos dois alcança esta. Os casos 3 e 4 abaixo são o único gate dela.
- *
- * Vendemos tenants: uma organização ver dado de outra não é severidade alta, é o
- * fim do produto.
- */
-
 const VIZINHA_ORG = "eeeeeeee-0000-4000-8000-000000000001";
 const VIZINHA_CONTACT = "eeeeeeee-3333-4000-8000-000000000001";
 const VIZINHA_SESSION = "eeeeeeee-2222-4000-8000-000000000001";
@@ -37,15 +11,6 @@ const TAG_DA_CASA = "etiqueta-em-uso-so-na-casa";
 const TAG_DA_VIZINHA = "etiqueta-secreta-da-vizinha";
 const TAG_QUE_NINGUEM_APLICOU = "etiqueta-que-ninguem-aplicou";
 
-/**
- * Chama a função como um usuário autenticado de verdade, com JWT simulado.
- *
- * ⚠️ As linhas vêm MARCADAS. Sem a marca, o `psql -tA` devolve também a saída dos
- * comandos anteriores — `set role` imprime "SET" e `set_config` imprime as
- * claims — e esse ruído entra na lista como se fosse etiqueta. Medido: o caso de
- * isolamento reprovou por isso, e NÃO por vazamento. Os casos que usam
- * `toContain` toleram o ruído e passavam; só a comparação estrita o denunciou.
- */
 function chamarComo(userId: string, org: string): string[] {
   const out = sql(`
     set role authenticated;
@@ -103,20 +68,6 @@ describe("fn_tags_de_conversa_em_uso — as etiquetas em uso, e só as da própr
   });
 
   it("⛔ `anon` NÃO tem EXECUTE na função — perguntado ao catálogo", () => {
-    // ⚠️ ESTE CASO JÁ PASSOU VERDE COM A FUNÇÃO EXPOSTA, duas vezes, por medir o
-    // SINTOMA em vez do ESTADO:
-    //
-    //   1ª versão — "deu erro?": função inexistente também lança. Passava sem a
-    //      função existir.
-    //   2ª versão — "permission denied"? e depois "permission denied for
-    //      function"? Removendo o `revoke` do baseline, os 4 continuavam verdes.
-    //
-    // Mensagem de erro depende de QUAL barreira o banco topa primeiro, e há mais
-    // de uma. O catálogo não depende: ele diz se o privilégio existe.
-    //
-    // Isto importa porque a anon key vai para o browser, e porque a proteção da
-    // TABELA não substitui a da FUNÇÃO — bastaria uma definer futura para a
-    // barreira de tabela deixar de valer.
     const tem = sql(`
       select has_function_privilege(
         'anon', 'public.fn_tags_de_conversa_em_uso(uuid)', 'EXECUTE'

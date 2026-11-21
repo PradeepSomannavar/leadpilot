@@ -7,26 +7,6 @@ import {
   type MotivoLido,
 } from "@/lib/branding/linguagem";
 
-/**
- * A guarda da LÍNGUA da tela de marca.
- *
- * Quem lê `/admin/marca` é o dono de uma VPS, não um designer. "O accent foi
- * deslocado dois stops na rampa" é uma frase correta que não informa nada a ele
- * — e é exatamente a frase que sai quando alguém traduz um código novo com
- * pressa, copiando o vocabulário do motor.
- *
- * A EXAUSTIVIDADE não é testada aqui de propósito: `TRADUCOES` é
- * `Record<CodigoDaMarca, Traducao>` sobre a união dos três tipos de código do
- * motor, então código novo em `lib/branding/` reprova o `pnpm typecheck`. Um
- * teste de runtime sobre a mesma propriedade seria mais fraco (só pegaria o que
- * alguém lembrasse de listar) e daria a sensação de já estar coberto.
- */
-
-/**
- * O vocabulário que NÃO pode chegar ao operador. Cada termo aqui foi tirado do
- * próprio motor: são as palavras que existem em `lib/branding/` e que, copiadas
- * para a tela, transformam um diagnóstico em ruído.
- */
 const JARGAO_PROIBIDO =
   /\boklch\b|\brampa\b|\bstop\b|ΔE|\bwcag\b|\btoken\b|\bcss\b|var\(--|\baccent\b|\bhex\b|allowlist|serializ|acrom[áa]t|dicromac/i;
 
@@ -36,9 +16,6 @@ function frases(): string[] {
 
 describe("tradução dos códigos da marca", () => {
   it("a varredura de frases não está vazia — senão o resto não prova nada", () => {
-    // Guarda de vacuidade: `TRADUCOES` só tem entradas `com_contexto`/`silencio`
-    // num futuro em que alguém esvaziou o mapa, e aí o teste de jargão passaria
-    // sobre uma lista de zero frases.
     expect(frases().length).toBeGreaterThanOrEqual(8);
   });
 
@@ -75,10 +52,6 @@ describe("avisosDaMarca", () => {
   });
 
   it("distância zero: o botão É a cor da pessoa, e a frase não inventa ajuste", () => {
-    // MEDIDO com `#f5c518` (amarelo): o modo escuro anda +2 a partir do tom
-    // padrão dele e pousa EXATAMENTE na cor da pessoa. A versão anterior desta
-    // função lia o deslocamento do motor e dizia "um tom mais escuro da sua
-    // cor" — falso, e falso justamente na cor que mais estressa o contraste.
     const avisos = avisosDaMarca(DESLOCADO_NOS_DOIS_MODOS, { claro: 3, escuro: 0 });
     expect(avisos.some((a) => /In dark mode.*exactly your color/.test(a.texto))).toBe(true);
     expect(avisos.some((a) => /In dark mode.*(darker|lighter)/.test(a.texto))).toBe(false);
@@ -93,10 +66,6 @@ describe("avisosDaMarca", () => {
   });
 
   it("marca neutra: nenhuma frase começa com 'sua cor', porque ela não pinta nada", () => {
-    // MEDIDO com `#808080` e `#ffffff`: a escala em uso é a do produto, e a
-    // derivação emite `semantica_deslocada` porque o VERDE DO PRODUTO colide com
-    // o verde de sucesso do PRODUTO — colisão que existia antes de a pessoa
-    // colar cor nenhuma. As duas frases contextuais culpariam quem não fez nada.
     const avisos = avisosDaMarca(
       [
         ...DESLOCADO_NOS_DOIS_MODOS,
@@ -111,10 +80,6 @@ describe("avisosDaMarca", () => {
   });
 
   it("não promete afastar as cores de alerta — esta versão não afasta", () => {
-    // `semantica_deslocada` é emitido pela derivação, mas `lib/branding/css.ts`
-    // NÃO serializa as semânticas nesta fase (ele mesmo emite
-    // `token_nao_serializado` dizendo isso). Uma frase no passado — "afastamos o
-    // tom de erro" — descreveria um pixel que a tela não pinta.
     const avisos = avisosDaMarca(
       [
         { codigo: "semantica_deslocada", tema: "claro", alvo: "error" },

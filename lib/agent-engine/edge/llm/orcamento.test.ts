@@ -7,14 +7,6 @@ import {
   SQL_TETO_DO_PLANO,
 } from "./orcamento";
 
-/**
- * O TETO DE IA DO PLANO (spec da cobrança do revendedor §5, decisão D-9).
- *
- * É o bolso do DONO da instalação, e não a escolha da organização
- * (`ai_budgets`): por isso o `modo 'off'` da org não o desliga, e só a chave da
- * instalação o consulta — a chamada com chave própria é paga pela empresa.
- * As decisões do orçamento da org moram em `tests/unit/orcamento-decisao.test.ts`.
- */
 const ESTOURADO = {
   tetoUsdCents: 1000,
   gastoUsdCents: 1000,

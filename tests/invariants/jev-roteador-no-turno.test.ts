@@ -8,24 +8,6 @@ import { resolveConversationTurn } from "@/lib/agent-engine/agent/resolve-turn-a
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { enqueueJob } from "@/lib/agent-engine/queue/queue";
 
-/**
- * O JEV NO ROTEADOR, PELO CAMINHO DO TURNO (onda 2 do Jev, bloco 2.2).
- *
- * O emissor é o de produção: `resolveConversationTurn`, que o handler do
- * `inbound_turn` chama antes de tudo, com Postgres real — o roteador ativo, os
- * membros, os agentes publicados, o estado da tarefa em `organizations.settings`
- * e as linhas em `jev_observacoes` e `llm_calls`. O Jev é um `fetch` dublê
- * injetado por `deps.jev`; a IA de sempre, um `classifyIntent` dublê (o
- * verdadeiro sairia para a rede pelo registry padrão).
- *
- * O que se prova aqui e o unitário (`resolve-turn-agent.test.ts`) não alcança: a
- * leitura do estado pelo `pg.Pool`, a pergunta que chega ao fornecedor, a gravação
- * que só termina DEPOIS de o turno seguir, e a concordância gerada pelo banco.
- *
- * Cada caso tem a sua organização: o disjuntor do Jev é por organização e vive
- * no processo.
- */
-
 const PORT = Number(process.env.TEST_DB_PORT ?? 54329);
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
@@ -75,11 +57,6 @@ async function agentePublicado(org: string, sessao: string, nome: string): Promi
   return agente;
 }
 
-/**
- * Uma organização com o roteador ATIVO no número: três intenções, e duas delas
- * (`vendas` e `orcamento`) levam ao MESMO agente — é assim que se prova que a
- * concordância é de agente, não de intenção.
- */
 async function cenario(settings: unknown): Promise<Cenario> {
   const [org, contato, sessao, conversa, mensagem, roteador] = [
     randomUUID(),
@@ -155,11 +132,6 @@ interface Pedido {
   questions: Record<string, { type: string; criteria: Record<string, string> }>;
 }
 
-/**
- * O Jev: responde `escolha` no formato real da API. `segurar` faz a resposta
- * esperar o teste soltar — é o Jev mais lento que a IA de sempre. `nuncaResponde`
- * só cede ao teto do cliente (o `AbortSignal` dele).
- */
 function jevDuble(escolha: string, opts: { segurar?: Promise<void>; nuncaResponde?: boolean } = {}) {
   const pedidos: Pedido[] = [];
   return {
@@ -209,11 +181,6 @@ function turno(c: Cenario, deps: { classifyIntent: ReturnType<typeof iaDeSempre>
   );
 }
 
-/**
- * O turno numa empresa COM a IA de sempre (decisão B, doc 89): a chave da
- * instalação, que `temIaDeSempre` resolve pelo banco de verdade — a mesma
- * resolução que a chamada da IA de sempre faz antes de sair.
- */
 function turnoComIaDeSempre(c: Cenario, deps: { classifyIntent: ReturnType<typeof iaDeSempre>; jev: ReturnType<typeof jevDuble>["deps"] }) {
   return resolveConversationTurn(
     pool,

@@ -5,23 +5,6 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { criarOrigemDeFollowup } from "./followup-service-origin";
 import { seedGov, GOV_AGENT_A } from "./gov-helpers";
 
-/**
- * Remarcar depois de enviar deixava o cliente com o horário errado.
- *
- * Medido no código em 2026-09-12, seguindo a cadeia peça por peça: o gatilho de
- * remarcação não tocava em `meeting_delivery`; o de enfileirar só age em
- * `waiting_for_link`; `fn_meet_action('deliver')` devolve `false` em estado
- * `sent`; e a tela desabilitava o botão com "Link já enviado".
- *
- * Nenhuma varredura cobria o buraco: `fn_appointment_confirmation_sweep` só age
- * DEPOIS que o compromisso termina, e o que ela cria é aviso interno na Central
- * — nunca mensagem ao cliente. A pessoa aparecia no dia errado.
- */
-
-// A conexão é a do Postgres efêmero que `scripts/test-db.sh` sobe, e não a do
-// `.env`: a primeira versão deste arquivo usou `SUPABASE_DB_URL` e os seis casos
-// morreram em ECONNREFUSED — que lê como "o conserto não funciona" e é só o
-// arreio errado. Mesma forma dos vizinhos em `tests/invariants/`.
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
   max: 5,
@@ -62,13 +45,6 @@ async function jaEnviado() {
 const entrega = async (id: string) =>
   (await pool.query("select meeting_delivery d from calendar_appointments where id=$1", [id]))
     .rows[0].d as Record<string, unknown>;
-
-// ⚠️ Remarcar arrasta o compromisso INTEIRO: quem move o começo move o fim
-// junto. A primeira versão destes casos empurrava só `starts_at`, e os quatro
-// morreram em `calendar_appointments_periodo_valido` — o banco recusou um
-// compromisso que termina antes de comecar. Lia como "o gatilho nao dispara" e
-// era o arreio: a linha nunca chegou a ser gravada. A constraint do produto
-// estava certa; o teste é que descrevia uma remarcação impossível.
 
 it("⛔ mudar o HORÁRIO de um compromisso já enviado reenfileira a correção", async () => {
   const f = await jaEnviado();

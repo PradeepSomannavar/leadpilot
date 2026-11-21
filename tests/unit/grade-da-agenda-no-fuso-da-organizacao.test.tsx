@@ -1,32 +1,3 @@
-/**
- * A GRADE DESENHA NO FUSO DA ORGANIZAÇÃO, não no do navegador (issue #1362).
- *
- * ─── O defeito ────────────────────────────────────────────────────────────
- *
- * A âncora da agenda já foi para o relógio da organização (#1350), mas a
- * GRADE continuava desenhando hora de parede no relógio de quem abriu a tela:
- * `minutosDesdeOTopo` lia `getHours()`, os rótulos saíam de
- * `format(..., "HH:mm")` e a linha do "agora" subia com o relógio local.
- * `components/agenda/GradeDaAgenda.tsx` não tinha UMA ocorrência de
- * `fuso`/`timezone`/`Intl` antes deste conserto — medido.
- *
- * Para quem tem navegador e organização no mesmo fuso — a maioria, e o CI
- * inteiro quando roda em UTC-3 — a conversão é a IDENTIDADE e nada muda.
- * Por isso o teste não pode escolher o fuso à toa: se ele escolhesse o fuso do
- * próprio ambiente, passaria também com o defeito de volta.
- *
- * ─── A prova ──────────────────────────────────────────────────────────────
- *
- * 1. Um fuso é ESCOLHIDO PORQUE DIFERE do relógio do ambiente no instante fixo
- *    — se nenhum candidato diferir, a asserção de guarda falha e diz por quê.
- * 2. A régua do "agora" e o card ficam onde o fuso da ORGANIZAÇÃO manda, e
- *    NÃO onde o relógio local manda (asserção de desigualdade explícita).
- * 3. Com o fuso igual ao do ambiente, tudo cai exatamente onde caía antes —
- *    a identidade, que é o que protege a maioria de quem nunca viu o defeito.
- *
- * O relógio é injetado: `AGORA` é constante, o instante é fixo, e nenhum caso
- * aqui depende de que horas são quando a suíte roda.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -43,19 +14,6 @@ afterEach(cleanup);
 /** Quarta, 14:30Z — fixo, para a asserção não virar loteria de horário. */
 const AGORA = new Date("2026-09-16T14:30:00Z");
 
-/**
- * Um fuso que NÃO é o do ambiente — E CUJA HORA CAI DENTRO DA GRADE.
- *
- * É a peça que faz o teste provar alguma coisa: `find` devolve o primeiro
- * candidato cuja hora de parede no instante acima É DIFERENTE da hora local.
- * Com o fuso igual ao do navegador, a asserção abaixo seria uma identidade e
- * reprovaria qualquer um — inclusive o código certo.
- *
- * O filtro de faixa também é parte da prova, não enfeite: `ReguaDoAgora`
- * devolve `null` fora da janela da grade (7h–21h), então um fuso cuja parede
- * ficasse às 23:30 derrubaria a régua e o teste falharia por não encontrar o
- * elemento — como falhou na primeira execução, com Tóquio.
- */
 const CANDIDATOS = [
   "America/Sao_Paulo",
   "Asia/Tokyo",
@@ -159,15 +117,6 @@ describe("grade no fuso da organização", () => {
       return;
     }
 
-    // Fora da janela (7h–21h) a grade não desenha "agora" — e é EXATAMENTE
-    // isto que tem de acontecer, para o ambiente quanto para a organização.
-    //
-    // Com `TZ=Asia/Tokyo` os 14:30Z são 23:30: antes este caso procurava a
-    // régua, não achava e reprovava por o elemento sumir. O defeito não era o
-    // produto (não pintar o relógio às 23:30 numa grade que vai até 21h é
-    // certo), era a asserção exigir o caso feliz de todo fuso. Assim o teste
-    // passa em QUALQUER `TZ` e continua falhando se a grade voltar a pintar
-    // régua fora da sua própria janela.
     expect(screen.queryByTestId("regua-do-agora")).toBeNull();
     expect(NA_GRADE(ambiente)).toBe(false);
   });

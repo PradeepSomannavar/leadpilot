@@ -1,31 +1,3 @@
-/**
- * A CAMADA "DATAS DOS NEGÓCIOS" GUARDA A ESCOLHA (#4436, item 1).
- *
- * ─── O defeito que este teste prende ──────────────────────────────────────
- *
- * A camada nasceu com a escolha só na tela (`useState(false)` /
- * `useState(null)`): quem ligava a camada, escolhia o funil e o campo de
- * embarque fechava a Agenda e voltava na visita seguinte encontrava tudo
- * desligado outra vez. Numa agência que abre a agenda dezenas de vezes por dia,
- * isso é a mesma escolha refeita dezenas de vezes — e a camada nunca chega a
- * ser usada no dia a dia.
- *
- * ─── O contrato medido aqui ────────────────────────────────────────────────
- *
- *   1. **Volta como a pessoa deixou.** Montada com a escolha gravada, a camada
- *      abre ligada, no funil e no campo daquela escolha, e já busca os itens —
- *      sem clique nenhum.
- *   2. **Cada mudança é gravada INTEIRA.** O que sai do componente é o estado
- *      completo (ligada + funil + campo + campo-fim), e não um campo solto: o
- *      gravador regrava o objeto, e um campo faltando voltaria ao padrão.
- *   3. **Montar não regrava.** Abrir a Agenda não pode reescrever por cima do
- *      que estava guardado com o valor do primeiro render — quem só olha a
- *      tela não muda a própria escolha.
- *
- * O que NÃO se prova aqui: onde a escolha é guardada (é `raw_user_meta_data`,
- * coberto em `agenda-preferencia-da-camada.test.ts` e na action), nem a
- * leitura tolerante de funil arquivado — essa é a mesma régua daquele teste.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

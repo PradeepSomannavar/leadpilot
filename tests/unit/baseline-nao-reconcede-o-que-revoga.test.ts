@@ -3,30 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * O CORPO DO BASELINE NÃO RECONCEDE O QUE O APÊNDICE REVOGA.
- *
- * Irmão de `baseline-nao-constroi-o-que-derruba.test.ts`, no eixo de PERMISSÃO.
- * O `baseline.sql` é aplicado inteiro em todo `update.sh`, em autocommit. Um
- * `GRANT` no corpo do dump devolve um EXECUTE que o apêndice revoga adiante:
- * enquanto o arquivo corre, o banco fica com uma permissão a mais do que terá no
- * fim. `CREATE OR REPLACE` não altera ACL, então GRANT é a única forma de a
- * aplicação afrouxar permissão no meio do caminho.
- *
- * A regra: nenhum `grant … on function … to anon|authenticated` no CORPO (antes do
- * primeiro rótulo de apêndice) pode ser revogado adiante sem reconcessão. Ou o
- * corpo não concede, ou o revoke vem antes. O estado final é o mesmo nos dois
- * casos — quem prova isso em banco é
- * `tests/invariants/update-nao-reabre-permissao.test.ts`.
- *
- * ## Por que a assinatura precisa ser normalizada, e não comparada como texto
- *
- * O `pg_dump` emite o NOME do argumento junto do tipo
- * (`("p_org_id" "uuid", …)`), e o apêndice escreve só o tipo (`(uuid, …)`). Uma
- * primeira versão desta régua comparava o texto cru e devolveu ZERO achado sobre
- * um arquivo que tinha três — o silêncio parecia aprovação. Por isso o teste
- * derruba nome de argumento, aspas, precisão e alias de tipo antes de casar.
- */
 const SQL = readFileSync(join(process.cwd(), "supabase/baseline.sql"), "utf8");
 
 /** Palavras que fazem parte de um TIPO (o que sobra na frente delas é nome de argumento). */

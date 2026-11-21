@@ -6,13 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useMoveCard } from "@/hooks/kanban/useMoveCard";
 import type { BoardData } from "@/lib/kanban/types";
 
-/**
- * Arrastar o mesmo card duas vezes seguidas dava 409 "modificado por outro
- * usuário" (issue #916): o cache do quadro guardava o `updated_at` de antes do
- * primeiro movimento até o refetch chegar, e o segundo arrastar mandava esse
- * valor velho como `expected_updated_at`.
- */
-
 const post = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({ apiClient: { post } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));

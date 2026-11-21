@@ -1,9 +1,3 @@
-/**
- * A lista de canais (GET /api/v1/channel-sessions) é lida por QUALQUER membro,
- * inclusive `viewer`. O #2318 passou a selecionar `metadata` para a tela saber
- * se o canal está pausado — e com ela iam os números de teste da IA e o resto
- * da configuração interna do canal. A resposta leva só `disabled`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const linhas = [

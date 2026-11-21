@@ -1,22 +1,3 @@
-/**
- * GET /api/v1/contacts/duplicates — a varredura NÃO corta em 1.000 calada (#2561).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * `supabase/config.toml` tem `max_rows = 1000`: o PostgREST corta toda resposta
- * nesse teto SEM erro. O `.limit(TETO_DE_VARREDURA + 1)` (2001) devolvia 1.000
- * linhas, `1000 <= 2000` dava `varreu_tudo: true`, e o aviso "Mostrando os
- * duplicados entre os contatos mais antigos…" (`components/contacts/MergeDialog.tsx`)
- * nunca aparecia — a tela dizia que tinha varrido tudo com a base pela metade.
- *
- * ⚠️ O DUBLÊ IMPÕE O TETO EM TODA RESPOSTA (`MAX_ROWS`), como o servidor faz.
- * Um dublê que devolvesse `.limit(2001)` inteiro passaria nos dois mundos e não
- * mediria nada. Ele também registra as PÁGINAS pedidas (`range`) e a ordem:
- * é por elas que se prova que a leitura foi paginada de verdade.
- *
- * A detecção em si é a REAL (`encontrarContatosDuplicados`) — o par do telefone
- * com e sem o nono dígito é o caso que a tela existe para achar.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadAuthUser } from "@/lib/auth/server";
@@ -24,12 +5,6 @@ import { orgAtivaDaApi } from "@/lib/auth/require-role";
 import { parDeContatos } from "@/lib/contacts/duplicados";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * As dispensas ("não são a mesma empresa") são lidas pelo cliente administrador. O
- * teste da ROTA prova que a lista as respeita; a sabotagem de QUEM as lê (o cliente
- * do usuário, que a policy de `merge_queue` esvazia para quem não é gestor) fica na
- * suíte de invariantes, onde há banco de verdade.
- */
 const dispensa = vi.hoisted(() => ({ pares: new Set<string>(), chamadas: 0 }));
 
 /** O cliente do servidor da vez: é por ele, e não pela sessão, que o CPF é lido. */
@@ -64,14 +39,6 @@ interface Consulta {
   contou: boolean;
 }
 
-/**
- * Dublê com o teto do servidor aplicado na resposta: `range` e `limit` são
- * recortados em `maxRows`. Filtros `eq`/`is` são APLICADOS de verdade.
- *
- * A lista de COLUNAS é registrada (não aplicada): é por ela que se prova que a
- * rota pediu `cpf_hash`, e a quem — e um dublê que devolve a linha inteira
- * esconde isso.
- */
 function fakeSupabase(
   dados: Record<string, Linha[]>,
   maxRows = MAX_ROWS,
@@ -270,9 +237,6 @@ describe("a varredura de duplicados responde ao que foi LIDO", () => {
   });
 
   it("instalação com `max_rows` MENOR que a página: página curta não vira fim", async () => {
-    // O `max_rows` é configuração de instalação; a página curta não pode ser
-    // lida como "acabou" (a doutrina de `lib/agenda/protecao-followup.ts`). O
-    // fim continua sendo o `count` exato — e o total de 2.500 segue truncado.
     const linhas = base(2500);
     linhas[4] = contato(5, { phone_number: "+553198966398" });
     linhas[1499] = contato(1500, { phone_number: "+5531998966398" });
@@ -313,9 +277,6 @@ describe("o repetido pelo nome: sugestão depois dos fortes, e dispensa que vale
   }
 
   it("⭐ opção DESLIGADA (o padrão): nenhum par por nome, e as dispensas nem são lidas", async () => {
-    // Sabotagem: chamar `encontrarParecidosPorNome` sem consultar a opção deixa o
-    // par na lista e este caso vermelho; ler `merge_queue` para nada quebra a
-    // asserção de `lerParesDispensados`.
     comOpcao(false);
 
     const json = await corpo(await chamar());
@@ -363,13 +324,6 @@ describe("o repetido pelo nome: sugestão depois dos fortes, e dispensa que vale
 
 });
 
-/**
- * ─── O CPF na varredura (#4081) ───────────────────────────────────────────────
- *
- * `cpf_hash` é comparado (é igualdade, e o índice único dele nasce com
- * `if not exists`) pelo SERVIDOR, só nas fichas que a rota listou. A resposta não
- * o devolve.
- */
 describe("CPF na varredura", () => {
   const CPF_A = "1111111111111111111111111111111111111111111111111111111111111111";
 
@@ -463,22 +417,10 @@ describe("CPF na varredura", () => {
   });
 });
 
-/**
- * ─── O WhatsApp na varredura (#4081) ─────────────────────────────────────────
- *
- * `contacts.phone_whatsapp` NÃO é número (é `sim`/`nao`/`nao_sei`), e é por isso
- * que a coluna não entra aqui. O que identifica a conta é `wa_identity` (0027) e
- * `wa_lid` (0122) — as duas geradas, as duas com índice único nascido de
- * `if not exists`. A rota passa a LER as duas e continua devolvendo só pessoa,
- * telefone e e-mail: identificador de conta de WhatsApp não é dado de tela.
- */
 describe("WhatsApp na varredura", () => {
   const LID = "100000000000001";
 
   function comOLid(linhas: Linha[]): Linha[] {
-    // Duas fichas nascidas do MESMO @lid — antes e depois da correção da 0027, ou
-    // num clone em que o índice único não nasceu. Nomes e telefones diferentes: o
-    // que prova que é a mesma pessoa é a conta do WhatsApp.
     linhas[4] = contato(5, {
       name: "Maria Souza",
       wa_identity: `lid:${LID}`,

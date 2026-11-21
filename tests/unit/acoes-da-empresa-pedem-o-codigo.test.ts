@@ -1,19 +1,3 @@
-/**
- * As server actions que autorizam por `podeAdministrarEmpresa` cobram, logo
- * depois do papel, a prova do segundo fator (`mfaEmDivida`) — a mesma régua de
- * `updateMarcaDaOrganizacao` e `apagarDadosOperacionaisDaOrganizacao`.
- *
- * `podeAdministrarEmpresa` deixa passar o admin da plataforma em qualquer
- * organização onde ele é membro, e `mfaEmDivida` é quem distingue: para quem age
- * pelo poder de plataforma ela exige o código provado nesta sessão. Server
- * action é endpoint público — a tela não é o portão.
- *
- * Dois blocos: (1) cada action, chamada como admin da plataforma com a sessão
- * devendo o código, devolve `mfa_required` sem abrir client de banco — e, com a
- * sessão em dia, passa do portão (o controle que prova que é a guarda quem
- * recusa); (2) a varredura de `app/actions/**`, para a próxima action que
- * chamar `podeAdministrarEmpresa(` não nascer sem a régua.
- */
 import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";

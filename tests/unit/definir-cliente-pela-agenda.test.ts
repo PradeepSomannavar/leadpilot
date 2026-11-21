@@ -1,16 +1,3 @@
-/**
- * A ACTION QUE LIGA "CLIENTES PELA AGENDA" — o que o Postgres não vê.
- *
- * Quem decide é o corpo de `fn_definir_cliente_pela_agenda`, provado em
- * `tests/invariants/cliente-nasce-do-agendamento.test.ts`. Aqui ficam as três
- * coisas da action que nenhum banco enxerga:
- *
- *   1. a organização vem da SESSÃO (`resolveActiveOrg`), nunca de argumento;
- *   2. quem não é admin, ou está em suporte somente leitura, nem chega à RPC;
- *   3. a auditoria sai só quando algo mudou, com as contagens, e o layout é
- *      invalidado — é por ele que selo, data e funil de clientes enxergam a
- *      regra nova.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -136,11 +123,6 @@ describe("definirClientePelaAgenda", () => {
   });
 
   it("corpo SEM o quarto número (banco que ainda não aplicou o apêndice) → 0, e a action não falha", async () => {
-    // `com_agendamento_que_nao_conta` é novo no corpo da RPC. Exigi-lo
-    // transformaria a versão antiga da função — que existe, no clone que ainda
-    // não rodou o `update.sh` — em "Não consegui salvar essa mudança agora", com
-    // a regra JÁ ligada no banco: o pior desfecho, porque a tela mente sobre um
-    // efeito que aconteceu. O campo tem default, e a tela cai na frase antiga.
     const { com_agendamento_que_nao_conta: _, ...antigo } = LIGOU;
     respostaDaRpc = { data: antigo, error: null };
     expect(await definirClientePelaAgenda(true)).toEqual({ ok: true, ...LIGOU });

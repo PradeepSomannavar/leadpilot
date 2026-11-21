@@ -1,30 +1,3 @@
-/**
- * O que este teste protege: **o worker que RESPONDE O CLIENTE tem que falar com
- * o provider que a instalação realmente tem.**
- *
- * Irmão do `lib/ai/gateway-resolve-model.test.ts`, com uma diferença de força
- * deliberada: lá a asserção é sobre o TIPO do retorno de `resolveLanguageModel`
- * (string = gateway, objeto = provider). Aqui a asserção é sobre o EFEITO —
- * para onde a requisição vai, medido interceptando `globalThis.fetch`, com o
- * `ai` SDK de verdade no caminho. Por isso este arquivo NÃO mocka o módulo
- * `ai`: mockar `generateText` provaria só que uma string foi passada adiante;
- * o que interessa é que o cliente fica sem resposta.
- *
- * O defeito, medido em ai@7.0.37: `model` STRING com barra é roteado pelo
- * gateway da Vercel, e sem `AI_GATEWAY_API_KEY` o SDK aborta ANTES de emitir
- * qualquer fetch:
- *
- *     Unauthenticated request to AI Gateway. To authenticate, set the
- *     AI_GATEWAY_API_KEY environment variable with your API key.
- *
- * Numa instalação self-host padrão — a que o `install.sh` produz, que exige só
- * `ANTHROPIC_API_KEY` — isso acontece uma vez por mensagem recebida, e o
- * sintoma para o usuário é o bot simplesmente não responder.
- *
- * `workers/ai-sentiment-worker.ts` tinha o mesmo defeito e foi corrigido no
- * mesmo PR. Este worker é o que fala com o cliente, então o buraco aqui é o
- * caro. Os dois estão registrados em `lib/event-log/register-handlers.ts`.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Env do self-host padrão: SÓ a chave da Anthropic, que é a única que o
@@ -57,19 +30,10 @@ const MSG_ID = "55555555-5555-4555-8555-555555555555";
 const CONTACT_ID = "66666666-6666-4666-8666-666666666666";
 const AGENT_ID = "88888888-8888-4888-8888-888888888888";
 
-// Corpo neutro de propósito: qualquer gatilho de handoff (G1 "quero falar com
-// humano", G4 "advogado") desviaria o fluxo ANTES do LLM e o teste passaria
-// sem nunca exercitar o ponto em questão.
 const SERVICE = { organization_id: ORG_ID, contact_id: CONTACT_ID, conversation_id: CONV_ID,
   service_revision: 1, demanda_id: null, demanda_revision: null, status: "open", demanda_fechada_em: null };
 const INBOUND_BODY = "bom dia, qual o prazo de entrega?";
 
-/**
- * Stub do admin client suficiente para o pipeline chegar ao LLM. Cada tabela
- * devolve a linha mínima que faz o guard correspondente NÃO vetar — o objetivo
- * é justamente alcançar `invokeBot`, não testar os guards (isso é o
- * ai-response-bot-veto.test.ts).
- */
 function makeAdminStub() {
   const inserted: Array<{ table: string; row: Record<string, unknown> }> = [];
 
@@ -109,35 +73,17 @@ function makeAdminStub() {
                 // Vem do banco como STRING — é a origem exata do defeito.
                 model: "anthropic/claude-sonnet-4-6",
                 system_prompt: "Você é um atendente.",
-                // Sem RAG neste stub não há citação, logo não há MEDIDA de
-                // similaridade: `checkG3` recebe `null` e a comparação de
-                // limiar nem acontece. É isso que deixa o caminho completo
-                // (resposta → persistência → message.send_requested) visível.
                 config: {},
                 guardrails: {},
                 active_kb_version_id: "99999999-9999-4999-8999-999999999999",
                 is_active: true,
                 is_default: true,
-                // O banco tem `kind` NOT NULL DEFAULT 'rag_bot' e os dois ponteiros:
-                // sem eles o dublê descreveria uma linha que não existe, e a régua
-                // de `lib/ai/agents/no-ar.ts` — que falha FECHADA quando o select
-                // não trouxe `kind` — recusaria o agente pelo motivo errado.
                 kind: "rag_bot",
                 published_version_id: null,
                 archived_at: null,
               }
             : null; // ai_budgets sem linha = sem throttle; crm_leads sem lead
 
-    // Proxy em vez de listar os filtros um a um: qualquer método do
-    // query-builder que não seja terminal (.eq, .is, .in, .not, .gte…) devolve
-    // o próprio chain. Sem isso o teste vira uma caçada a "X is not a function"
-    // toda vez que o worker ganha um filtro novo.
-    // O dublê precisa DIZER em que mundo está (issue #129). O worker agora
-    // pergunta se a org tem agente com versão PUBLICADA — se tem, quem responde
-    // é o agent-engine e ele cede. Estes casos exercitam o caminho legado (sem
-    // publicação), então a consulta discriminada devolve `null`. Sem isto o
-    // Proxy devolveria a MESMA linha de agente para as duas perguntas, e o
-    // worker cederia sempre — os testes ficariam verdes medindo o skip.
     let consultaDePublicado = false;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const terminais: any = {
@@ -161,9 +107,6 @@ function makeAdminStub() {
           data:
             table === "messages"
               ? [{ id: MSG_ID, body: INBOUND_BODY, direction: "inbound", created_at: new Date().toISOString() }]
-              // A seleção de agente do worker legado é uma LISTA (ele filtra os
-              // candidatos pela régua de `lib/ai/agents/no-ar.ts` em vez de cortar
-              // com `.limit(1)` antes de saber quem serve). O dublê acompanha.
               : table === "ai_agents"
                 ? (single ? [single] : [])
                 : [],
@@ -203,9 +146,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   destinos = [];
   fetchOriginal = globalThis.fetch;
-  // Nenhuma chamada de rede sai daqui: o stub responde no lugar do provider.
-  // O que interessa é o REGISTRO do destino — é ele que distingue "foi ao
-  // provider certo" de "nem tentou".
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === "string" || input instanceof URL ? String(input) : input.url;
     destinos.push(new URL(url).host);
@@ -241,9 +181,6 @@ describe("ai-response-worker — resolução do modelo numa instalação self-ho
   });
 
   it("o defeito, explicitado: model como STRING nem emite requisição", async () => {
-    // Reproduz o caminho da main SEM depender do worker, para deixar claro que
-    // a origem é o TIPO do argumento e não outra coisa do pipeline: mesmo env,
-    // mesmo SDK, mesma mensagem — só muda string vs provider.
     const { generateText } = await import("ai");
     const { createAnthropic } = await import("@ai-sdk/anthropic");
 

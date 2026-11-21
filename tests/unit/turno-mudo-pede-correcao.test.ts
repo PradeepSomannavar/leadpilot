@@ -1,10 +1,3 @@
-/**
- * TURNO MUDO — quando o silêncio do turno é decisão e quando é defeito.
- *
- * A regra é de `lib/agent-engine/agent/turno-mudo.ts`; o caminho inteiro (o
- * handler de `inbound_turn` pedindo a correção ao modelo) está em
- * `tests/invariants/turno-mudo-pede-uma-correcao.test.ts`.
- */
 import { describe, expect, it } from "vitest";
 
 import { CORRECAO_DO_TURNO_MUDO, turnoMudoPedeCorrecao } from "@/lib/agent-engine/agent/turno-mudo";
@@ -36,12 +29,6 @@ describe("o turno mudo pede correção só quando nada explica o silêncio", () 
   });
 
   it("⭐ teste 10 do aceite: tentativas vetadas e NADA entregue — pede correção", () => {
-    // O caso medido (2026-10-25, job 217c6925): o modelo chamou send_message 2×,
-    // o agenda_stall vetou as duas (erros de ensino voltaram DENTRO do loop) e ele
-    // encerrou o turno com texto solto. Nada chegou ao cliente e a agenda não
-    // mudou. "O veto já ensinou" é uma suposição que este turno refuta: a lição
-    // ficou no loop e o cliente ficou sem resposta — a correção é o único caminho
-    // de recuperação que o motor já tem.
     expect(
       turnoMudoPedeCorrecao({ ...MUDO, tentativasDeEnvio: 2 }),
       "tentativa vetada não entregou nada — o silêncio é defeito, não decisão",
@@ -56,13 +43,6 @@ describe("o turno mudo pede correção só quando nada explica o silêncio", () 
   });
 
   it("⭐ quando o veto é de AGENDA, a correção ensina a MOVER o compromisso — nunca criar outro", () => {
-    // Medido no teste 10 do aceite (2026-10-26, job 5ca40cb3): o diálogo trazia o
-    // veto `agenda_stall` e a correção resolveu o "falta mexer na agenda" como
-    // NOVO agendamento — chamou crm_find_and_book_appointment e criou uma SEGUNDA
-    // consulta (30/10 09:00) enquanto a original (29/10) ficou intacta. O texto da
-    // correção precisa nomear o caminho certo: localizar SEM `dia` (o dia chutado
-    // devolve lista vazia — foi o que aconteceu nos turnos 1 e 2) e MOVER com
-    // crm_reschedule_appointment.
     expect(CORRECAO_DO_TURNO_MUDO).toContain("crm_list_appointments");
     expect(CORRECAO_DO_TURNO_MUDO).toContain("crm_reschedule_appointment");
     expect(CORRECAO_DO_TURNO_MUDO).toMatch(/find it with crm_list_appointments using ONLY the contact_id — without `dia`, because the day you guess returns an empty list and you won't find the appointment — and MOVE the same appointment with crm_reschedule_appointment\./);

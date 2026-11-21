@@ -5,27 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-/**
- * "MARCAR SEM INTERESSE" NO PAINEL DA CONVERSA (decisão D3).
- *
- * O "não" chega por áudio, ligação ou outra conversa, e quem atende mora no Inbox: sem o
- * botão no painel, era preciso sair da conversa, abrir a ficha e voltar. O painel lê a
- * recusa do `crm-summary` (decidida no servidor, nunca o `consent` cru) e prova:
- *
- *  1. sem recusa, quem atende vê o botão; marcar CONFIRMA antes, grava na MESMA rota da
- *     ficha e relê o resumo (o negócio foi para Perdido);
- *  2. com a recusa "sem interesse", o selo aparece e o botão some;
- *  3. com recusa de OUTRA origem, o botão também some (gravar por cima apagaria a
- *     primeira);
- *  4. com o resumo em erro, o botão não aparece: a tela não viu a recusa;
- *  5. leitor (viewer) e suporte somente leitura não veem o botão.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * Trocar `recusaDeOfertas === null` por `true` no gate do botão em `CRMSidePanel.tsx`:
- * os casos 2 e 3 ficam vermelhos (2 de 6, medido), e só eles. O caso 4 não cai: sem resumo
- * lido o painel também não tem o contato do resumo, e o botão segue escondido.
- */
-
 const ORG = "00000000-0000-4000-8000-0000000005bb";
 const CONTATO = "c0000000-0000-4000-8000-0000000000b1";
 
@@ -139,11 +118,6 @@ function montar() {
 const leiturasDoResumo = () =>
   cenario.get.mock.calls.filter((c) => String(c[0]).includes("crm-summary")).length;
 
-/**
- * Espera o resumo ser APLICADO na tela, não só pedido: a recusa entra no mesmo lote de
- * estado que a lista de negócios (ou que o aviso de erro). Sem isto, os casos de "o botão
- * não aparece" passariam antes de a resposta chegar e não provariam nada.
- */
 async function esperarResumo() {
   if (cenario.resumoFalha) await screen.findAllByText("Couldn't read this data.");
   else await screen.findByText("No deals.");

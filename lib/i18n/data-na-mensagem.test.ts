@@ -1,12 +1,3 @@
-/**
- * A CAMADA DE DATA DA MENSAGEM (#4339), medida sozinha.
- *
- * O teste do interpolador (`lib/automation/data-na-mensagem.test.ts`) prova o
- * que o cliente lê; este prova a RÉGUA que ele usa: ordem dos campos por
- * idioma, formato explícito, valor inválido intacto e a virada de dia no fuso
- * da organização. Separar as duas coisas é o que permite reprovar uma sem
- * duvidar da outra quando o formato mudar.
- */
 import { describe, expect, it } from "vitest";
 
 import { formatarValorComModificadorDeData } from "@/lib/i18n/data-na-mensagem";

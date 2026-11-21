@@ -1,38 +1,3 @@
-/**
- * Task 8.3 — JORNADA E2E completa: a prova única que amarra o sistema de
- * follow-up inteiro. Silêncio → enroll (gate do agente) → engine avança
- * nó a nó (trigger→wait→action→ai_classify) → resposta do lead → classify
- * roteia → fim → fila mostra o resultado.
- *
- * ============================================================================
- * O SEAM DE LLM (leia antes de mexer neste arquivo) — model ids do gateway de
- * dev são fictícios (HANDOFF/memória: chamada real de LLM não funciona em
- * dev). Esta spec NUNCA roda um agente de IA real. Em vez disso, ela chama
- * `completeTurnForEnrollment` (lib/followup/turn-bridge.ts) — a MESMA função
- * que o worker 24/7 chamaria depois de uma chamada real de modelo — com um
- * resultado CONTROLADO (`{kind:'sent'}` no nó action, `{kind:'classified',
- * class:'positivo'}` no ai_classify). Cada passo abaixo está marcado
- * [REAL] ou [INJETADO] explicitamente. TUDO o resto é real: build/publish/
- * link do fluxo na UI, engine avançando nó a nó via tick real do cron,
- * roteamento de aresta, fila.
- * ============================================================================
- *
- * Helpers de SQL cru (scripts/e2e-followup-journey-helpers.ts, service role /
- * pg direto) cobrem o que a API pública genuinamente não expõe: fast-forward
- * de `next_eval_at` (não dá pra dormir 5min/15min reais por chamada de
- * tick), simular uma resposta inbound sem WAHA real, e o seam de
- * completeTurnForEnrollment acima.
- *
- * Cada passo do engine é 1 nó por chamada de tick (confirmado lendo
- * engine.ts/HANDOFF Task 4.2) — `pollEnrollment`/`pollSweep` abaixo fazem
- * POST repetido no cron até o estado esperado aparecer (defende contra
- * outros enrollments due no MESMO banco de dev compartilhado disputando o
- * `limit` do claim; nunca contra a ausência de progresso real).
- *
- * Limpa o que cria (desativa o fluxo, arquiva o agent, apaga contato/
- * conversa/mensagens via helper) — nomes com timestamp único, não acumula
- * nem colide entre runs.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -79,17 +44,6 @@ function loadInternalSecret(): string {
 
 let creds = loadCreds();
 
-// ── Precondição de identidade ────────────────────────────────────────────────
-// Esta spec dirige o produto como ADMIN DE TENANT (`creds.users.admin`), o
-// usuário compartilhado por 10 arquivos — e que `seed-e2e-system-update.ts`
-// promovia a dono do servidor sem revogar, num banco que o job `e2e` não reseta
-// entre as duas partes.
-//
-// ⚠️ Medido, e a diferença importa: com rank `admin` (5, o teto), a promoção NÃO
-// muda a navegação nem os gates `!is_platform_admin && ROLE_RANK < X` — muda só
-// as superfícies exclusivas do dono. Nenhuma asserção deste arquivo abre uma
-// delas hoje. A precondição existe para que a primeira que abrir não passe
-// medindo o escape. O raciocínio inteiro está em `utils/precondicao.ts`.
 test.beforeAll(async () => {
   await afirmarAdminDeTenantPuro(creds.users.admin!.email);
 });
@@ -129,11 +83,6 @@ async function loginWithTotp(page: Page, email: string, secretTotp: string): Pro
   }
   throw new Error("MFA challenge failed after 2 TOTP attempts");
 }
-
-// ---------------------------------------------------------------------------
-// Helpers de canvas — mesmo padrão de tests/e2e/followup-builder.spec.ts
-// (duplicados aqui de propósito: cada spec deste repo é self-contido).
-// ---------------------------------------------------------------------------
 
 async function connectHandles(
   page: Page,
@@ -195,10 +144,6 @@ async function setEdgeCondition(page: Page, edgeId: string, optionLabel: string)
   await page.getByRole("option", { name: optionLabel, exact: true }).click();
 }
 
-// ---------------------------------------------------------------------------
-// Journey
-// ---------------------------------------------------------------------------
-
 interface EnrollmentRow {
   id: string;
   organization_id: string;
@@ -217,17 +162,10 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
 
   test.beforeAll(() => {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-followup-agent.ts"], { stdio: "inherit" });
-    // O seed ESCREVE em .e2e-creds.json, e `creds` foi lido no carregamento do
-    // módulo — sem reler, o objeto em memória nunca vê o bloco que o seed
-    // acabou de gravar. Mesmo idioma de queue-assign.spec.ts, que passa por isso.
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   });
 
   test("silêncio → enroll → trigger→wait→action→classify → resposta → outcome → fila", async ({ page }) => {
-    // Jornada ponta a ponta com múltiplos round-trips reais de cron (tick +
-    // sweep + drain) — o timeout default de 30s do playwright.config.ts é
-    // curto demais (mesmo padrão de tests/e2e/webhooks.spec.ts, que também
-    // dreno event_log real e usa 180s).
     test.setTimeout(300_000);
     expect(creds.admin_totp?.secret, "seed deve gravar admin_totp em .e2e-creds.json").toBeTruthy();
     expect(creds.followup_agent_fixtures, "seed-e2e-followup-agent.ts deve gravar followup_agent_fixtures").toBeTruthy();
@@ -235,13 +173,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
 
     const stamp = Date.now();
 
-    // =========================================================================
-    // 1. [REAL UI] Monta o fluxo no builder: trigger → wait(5min, floor do
-    //    schema) → action(ai_message) → ai_classify(1 classe "positivo") →
-    //    3 fins (positivo/no_reply/always-fallback — o validador de publish
-    //    exige as 3 arestas de saída do classify: class_match(positivo),
-    //    class_match(no_reply), always).
-    // =========================================================================
     const flowName = `E2E Jornada ${stamp}`;
     await page.goto("/app/ai/followups");
     await page.getByRole("button", { name: "New flow" }).click();
@@ -285,9 +216,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     await moveNodeTo(page, endNoReplyId, ...at(260, 650));
     await moveNodeTo(page, endFallbackId, ...at(460, 650));
 
-    // Configura: classify → 1 classe "positivo" (troca o padrão Interessado/Sem interesse);
-    // action → prompt_hint real; end-positivo → outcome "Convertido" (os
-    // outros 2 fins ficam no default "Esgotado", coerente com no_reply/fallback).
     await page.locator(`[data-testid="node-card-${classifyId}"]`).click();
     const panel = page.getByTestId("node-config-panel");
     await panel.getByLabel("Classes (comma-separated)").fill("positivo");
@@ -313,10 +241,7 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     // Conecta — ordem fixa os ids das arestas (edge-1..edge-6, contador monotônico).
     await connectHandles(page, triggerId, waitId); // edge-1
     await connectHandles(page, waitId, actionId); // edge-2
-    await connectHandles(page, actionId, classifyId); // edge-3
-    // Saem todas da bolinha "nenhuma delas" para nascerem `always`, como antes —
-    // as duas primeiras viram class_match logo abaixo, pelo painel da aresta,
-    // que é o que este trecho da jornada existe para exercitar.
+    await connectHandles(page, actionId, classifyId);
     await connectHandles(page, classifyId, endPositivoId, "else"); // edge-4 → class_match positivo
     await connectHandles(page, classifyId, endNoReplyId, "else"); // edge-5 → class_match no_reply
     await connectHandles(page, classifyId, endFallbackId, "else"); // edge-6 → always (fica no default)
@@ -327,11 +252,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
     await expect(page.getByTestId("edge-config-sheet")).toHaveCount(0);
 
-    // trigger_config (kind='silence') não tem controle na UI do canvas ainda
-    // (confirmado lendo NodeConfigPanel.tsx — o branch 'trigger' só mostra um
-    // texto explicativo, "definido nas configurações do fluxo", sem form).
-    // [REAL API — não bypass: é o MESMO PATCH que qualquer outro campo do
-    // pointer usa (ex.: handoff_policy no PublishBar), só sem widget ainda.]
     const trigCfgRes = await page.request.patch(`/api/v1/ai/followup-flows/${flowId}`, {
       data: { trigger_config: { kind: "silence", params: { threshold_minutes: 5 } } },
     });
@@ -342,23 +262,10 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     await expect(page.locator('[aria-label="status: Ativo"]')).toBeVisible();
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "followup-8.3-01-flow-published.png"), fullPage: true });
 
-    // A partir daqui o pointer é `status='active'` com `trigger_config.kind=
-    // 'silence'` — a MOMENTO que o agente (seção 2) for publicado com
-    // followup.enabled=true apontando pra ele, o gate abre e a próxima
-    // varredura do cron pode enrollar QUALQUER contato silencioso real do
-    // banco de dev compartilhado, não só o desta run. Tudo que segue até o
-    // fim da jornada roda em try/finally: qualquer falha no meio (agent
-    // publish, seed do contato, o loop de varredura, os ticks do engine...)
-    // NUNCA pode deixar o pointer `active`/o agent `published+enabled` órfãos.
     let agentId: string | undefined;
     let seed: { contactId: string; contactName: string; conversationId: string; channelSessionId: string } | undefined;
 
     try {
-      // =========================================================================
-      // 2. [REAL UI + API] Vincula o fluxo a um agente publicado — só um agente
-      //    PUBLICADO com followup.enabled=true habilita o gatilho automático
-      //    (isPointerEnabledForAutomaticTrigger, Task 7.2/8.1).
-      // =========================================================================
       runHelper(["prepare-agent-fixtures"]); // credential.validated_at + channel_session=WORKING
       const fixtures = creds.followup_agent_fixtures!;
       const agentName = `E2E Agente Jornada ${stamp}`;
@@ -398,11 +305,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
       await page.getByRole("button", { name: "Save draft" }).click();
       await expect(page.getByText(/Rascunho v\d+ salvo\./)).toBeVisible();
 
-      // Publica a version — sem isso o gate (Task 7.2) nunca libera o gatilho
-      // automático (só conta agente com version status='published'). É AQUI
-      // que a janela de risco realmente abre (pointer active + agent
-      // published+enabled apontando pra ele) — dali em diante, TUDO até o fim
-      // do teste tem que estar dentro deste try.
       const publishAgentRes = await page.request.post(`/api/v1/ai/agents/${agentId}/publish`, {
         data: { version_id: versionId },
       });
@@ -418,11 +320,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
       expect(persisted.followup.enabled).toBe(true);
       expect(persisted.followup.flow_pointer_ids).toContain(flowId);
 
-      // =========================================================================
-      // 3. [REAL — service role] Semeia um contato silencioso: última conversa
-      //    com last_inbound_at bem mais velho que o threshold_minutes=5 do
-      //    trigger.
-      // =========================================================================
       seed = runHelper(["seed-silent-contact", "5", "jornada"]) as {
         contactId: string;
         contactName: string;
@@ -430,12 +327,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
         channelSessionId: string;
       };
 
-      // =========================================================================
-      // 4. [REAL] POST no cron real (runFollowupTick + runSilenceSweep) até a
-      //    varredura enrollar o contato — prova que o GATE deixou passar
-      //    (agente publicado+enabled) e que o gatilho automático de silêncio
-      //    funciona ponta a ponta.
-      // =========================================================================
       async function tickCron(): Promise<void> {
         const res = await page.request.post("/api/v1/cron/followup-flow-worker", {
           headers: { Authorization: `Bearer ${secret}` },
@@ -472,22 +363,8 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
       expect(enrollment.status).toBe("active");
       const enrollmentId = enrollment.id;
 
-      // Desativa o pointer JÁ AQUI (não só no cleanup do finally): o gatilho
-      // de silêncio é cross-CONTATO de propósito (varre a org inteira, não só
-      // quem esta run semeou) — cada tick subsequente do cron nos passos 5-7
-      // abaixo rodaria a varredura de novo enquanto o pointer segue 'active',
-      // arriscando enrollar QUALQUER outro contato silencioso real do banco de
-      // dev compartilhado. Desativar não afeta o enrollment já criado: o
-      // engine avança enrollments existentes só por status/next_eval_at, nunca
-      // filtra por status do pointer (confirmado lendo fn_claim_due_followup_
-      // enrollments/engine.ts). Repetido (idempotente) no finally como rede de
-      // segurança caso este próprio POST falhe.
       await page.request.post(`/api/v1/ai/followup-flows/${flowId}/disable`, { data: {} });
 
-      // Fila reflete o enrollment recém-criado — [REAL UI]. Escopa por
-      // contato E fluxo (não só contato) — o gatilho de silêncio é
-      // cross-contato, então mais de um pointer de teste pode ter enrollado
-      // o mesmo contato em runs anteriores (ver nota de cleanup abaixo).
       await page.goto("/app/ai/followups");
       await page.getByRole("tab", { name: "Queue" }).click();
       await page.getByLabel("Search contact").fill(seed.contactName);
@@ -502,12 +379,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
         fullPage: true,
       });
 
-    // =========================================================================
-    // 5. [REAL engine] trigger → wait → (fast-forward) → action → o engine
-    //    ENFILEIRA um followup_turn de verdade (job_queue). Depois [INJETADO]
-    //    completeTurnForEnrollment({kind:'sent'}) no lugar do worker real de
-    //    IA — assinatura idêntica à que o worker 24/7 chamaria.
-    // =========================================================================
     await pollEnrollment(enrollmentId, (e) => e.current_node_id === waitId, "trigger→wait");
     await pollEnrollment(
       enrollmentId,
@@ -542,15 +413,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     const eventsAfterSent = runHelper(["list-events", enrollmentId]) as string[];
     expect(eventsAfterSent).toContain("action_sent");
 
-    // =========================================================================
-    // 6. [REAL] engine entra no ai_classify e ENFILEIRA o turno de
-    //    classificação de verdade (job_queue, waiting_reply). [REAL] simula a
-    //    resposta do lead (insert de message + emit_event message.received —
-    //    a MESMA função que o webhook real da WAHA chama) e drena o
-    //    event_log real — lib/followup/reactivity.ts acorda o enrollment.
-    //    [INJETADO] completeTurnForEnrollment('classified', 'positivo') no
-    //    lugar do classificador de IA real.
-    // =========================================================================
     const atClassify = await pollEnrollment(
       enrollmentId,
       (e) => e.status === "waiting_reply" && e.current_node_id === classifyId,
@@ -565,11 +427,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     expect(classifyJob!.payload.node_id).toBe(classifyId);
     expect(classifyJob!.payload.classes).toEqual(["positivo"]);
 
-    // [INJETADO] O worker pega o job de classificar logo depois do envio, e o
-    // lead ainda não respondeu: o turno devolve `awaiting_reply`
-    // (followup-turn.ts) e a ponte grava SÓ o rastro da espera — nem passo,
-    // nem avanço. Antes do conserto, este job concluía `no_reply` e o fluxo
-    // saía por "sem resposta" segundos depois do envio.
     runHelper(["complete-turn", creds.org_id, enrollmentId, classifyId, JSON.stringify({ kind: "awaiting_reply" })]);
     const aindaEsperando = runHelper(["get-enrollment", enrollmentId]) as EnrollmentRow;
     expect(aindaEsperando).toMatchObject({ current_node_id: classifyId, status: "waiting_reply", steps_taken: 6 });
@@ -632,10 +489,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     const eventsAfterClassified = runHelper(["list-events", enrollmentId]) as string[];
     expect(eventsAfterClassified).toContain("ai_classified");
 
-    // =========================================================================
-    // 7. [REAL] o engine processa o nó de fim (outcome='converted'). Fila
-    //    (UI real) reflete o resultado final.
-    // =========================================================================
     const completed = await pollEnrollment(
       enrollmentId,
       (e) => e.status === "completed",
@@ -659,14 +512,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
         fullPage: true,
       });
     } finally {
-      // --- Cleanup: reduz acúmulo no dev DB compartilhado. RESILIENTE de
-      // propósito — cada passo no seu próprio try/catch, pra uma falha em UM
-      // não pular os outros (o mais importante é o disable: é o que impede o
-      // sweep de continuar enrollando contatos reais; nunca pode ser pulado
-      // por causa de um erro em cleanup-contact, por exemplo). `flowId` é
-      // sempre conhecido aqui (é o 1º id que a jornada obtém, fora do try);
-      // `agentId`/`seed` podem ainda ser `undefined` se a falha aconteceu
-      // ANTES deles serem atribuídos (ex.: durante a criação do agent).
       try {
         await page.request.post(`/api/v1/ai/followup-flows/${flowId}/disable`, { data: {} });
       } catch (err) {

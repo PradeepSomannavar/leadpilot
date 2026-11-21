@@ -1,20 +1,3 @@
-/**
- * QA EXPLORATÓRIO — o selo de autoria num funil DEPOIS DE USADO.
- *
- * ⚠️ POR QUE ESTE SPEC EXISTE, e é o tipo de coisa que só aparece usando. O E2E
- * da W4 mediu o selo numa instalação recém-nascida: oito etapas de fábrica sem
- * autoria e UMA criada pelo agente. Nesse estado o selo brilha, e foi assim que
- * eu o aprovei.
- *
- * O estado normal do produto não é esse. Depois de algumas semanas, o dono já
- * renomeou, reordenou e marcou etapas — e **toda etapa que ele tocou passa a
- * exibir "alterado por você/time" para sempre**, porque a coluna guarda a última
- * mudança, não um evento que expira. A pergunta que este spec responde é: com o
- * funil já vivido, o selo do ASSISTENTE ainda se distingue, ou afoga no meio das
- * confirmações do próprio usuário?
- *
- * Não é gate: é observação, e o resultado é uma captura para olhar.
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";

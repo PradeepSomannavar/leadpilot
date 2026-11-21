@@ -1,8 +1,3 @@
-/**
- * #3529: a fiação passa pelo runBeforeSend REAL, sem chamar o gate por fora.
- * Pool e transporte são controlados; não há PostgreSQL, HTTP ou modelo nesta prova.
- * Remover o repasse args.registro -> ctx.registro deixa os negativos vermelhos.
- */
 import type pg from "pg";
 import { describe, expect, it, vi } from "vitest";
 

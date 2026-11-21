@@ -112,10 +112,6 @@ describe('encontraDuplicado', () => {
 
 // ─── #2996 item 3: informação nova não é repetição ───────────────────────
 describe('informação nova (valor/negação) NÃO suprime — exceção da revisão', () => {
-  // Os pares abaixo são as medições do mantenedor (main 330ead5ca): todos ficam
-  // ACIMA do limiar (por isso a régua ingênua os suprimia) e passam GRÂCIAS à
-  // exceção. O `quaseIdentico` documenta isso — sem ele, um Dice que "caísse
-  // sozinho" sob a exceção mascararia a regressão dela.
   const quaseId = (a: string, b: string): void => {
     expect(similaridadeDice(normalizarParaComparacao(a), normalizarParaComparacao(b))).toBeGreaterThanOrEqual(
       LIMIAR_DUPLICADO_PROXIMO,
@@ -158,9 +154,6 @@ describe('informação nova (valor/negação) NÃO suprime — exceção da revi
   });
 
   it('número SOLTO mudado também é informação (data, hora com dois-pontos, preço sem separador)', () => {
-    // Um número sem separador nem unidade colada também é preço, data, hora,
-    // pedido. Separar "valor" de "contador" pela forma suprimia correção de
-    // data e de horário (medido na triagem do #2996).
     const pares: Array<[string, string]> = [
       [
         'Sua consulta está marcada para dia 15 de outubro às 9h, com a Dra. Ana.',

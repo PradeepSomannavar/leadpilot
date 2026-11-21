@@ -1,25 +1,3 @@
-/**
- * A OPÇÃO POR ORGANIZAÇÃO DO TELEFONE DE FICHA VAZIA (#2593, item 1 do CR).
- *
- * Três coisas provam que a opção existe DE VERDADE, e cada uma poderia falhar
- * sozinha em silêncio:
- *
- *   1. A RÉGUA de leitura é "só o booleano `true` liga" — e o jsonb ausente tem
- *      de continuar sendo o comportamento de sempre. Se qualquer outro valor
- *      ligasse, toda instalação que ATUALIZASSE passaria a gravar sem decisão
- *      humana, que é exatamente o que a issue pede para não acontecer.
- *   2. A opção tem SUPERFÍCIE: tela (Configurações › Distribuição de
- *      atendimento) e action. Chave sem tela é a feature que não existe
- *      (`docs/doctrine/restricao-de-canal.md`), e a action é o único caminho
- *      de escrita — ela MESCLA o jsonb, porque `settings` é compartilhado com
- *      `cliente_pela_agenda`, `routing` e o que mais estiver lá.
- *   3. A opção fala os QUATRO idiomas: espanhol no dicionário (o único que o
- *      guarda de i18n cobra) e os catálogos `en` / `zh-CN`, que ninguém cobra e
- *      por isso mesmo ficam para trás sem ninguém ver.
- *
- * O comportamento condicionado (ligado grava, desligado propõe) é medido no
- * caminho real, em `lib/contacts/proposta-de-dado.test.ts`.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

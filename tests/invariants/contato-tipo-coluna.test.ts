@@ -4,33 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import { columnExists, indexExists, seedGov, sql, GOV_ORG } from "./gov-helpers";
 
-/**
- * O TIPO DO CONTATO NO BANCO (issue 3005, fatia 1, migration 0763).
- *
- * A marca mora em `contacts.contact_type`, coluna nova de propósito: reutilizar
- * `is_personal` (0563) trancaria a conversa — aquela marca entra no predicado de
- * STOP do envio (`readStopFlags` em `lib/agent-engine/guardrails/before-send.ts`)
- * e a issue 3005 pede o oposto para o fornecedor ("continua recebendo mensagem
- * normalmente"). `is_blocked` é descadastro (LGPD) e `ai_opt_out` (0624) é veto
- * da IA: nenhuma das duas é papel, e dois papéis não cabem num booleano.
- *
- * Este arquivo cobra as CINCO coisas que a migration promete, e é a prova que o
- * `vitest run` não alcança: invariante de banco exige `pnpm test:db` (o harness
- * sobe o Postgres efêmero, aplica `baseline.sql` e fala com ele por
- * `docker exec psql` — ver tests/invariants/README.md).
- *
- * ─── SABOTAGEM (prova no CI; cada item derruba os casos marcados) ──────────
- * - Reverter o `default 'cliente'` para `default null` (ou tirar o `not null`):
- *   caem "nasce cliente — default e NOT NULL" e "contato novo nasce cliente".
- * - Tirar `'fornecedor'` do CHECK: cai "o CHECK aceita fornecedor".
- * - Tirar o `where (contact_type = 'fornecedor')` do índice: vira índice cheio
- *   que a busca por fornecedor não usa → cai "índice parcial".
- * - Meter `contact_type` no predicado de stop do envio (a marca virando veto,
- *   que é justamente o que a issue NÃO quer): cai "fornecedor segue elegível".
- * Linha para reverter: `supabase/migrations/20261024070505_0763_contato_tipo.sql`
- * (e o apêndice 0763 no fim de `supabase/baseline.sql`).
- */
-
 /** Contato sintético desta prova — nenhum dado de pessoa real (LGPD). */
 const CONTATO_PROVA = "dddd2222-2222-4222-8222-222222222222";
 /** Segundo contato, para o controle positivo do predicado de stop. */
@@ -101,9 +74,6 @@ describe("tipo de contato: coluna, default, CHECK, índice (issue 3005, fatia 1)
 describe("fornecedor CONTINUA recebendo mensagem (o tipo não é veto)", () => {
   it("o contato fornecedor não entra no predicado de stop do envio", () => {
     seedGov();
-    // O MESMO predicado de `readStopFlags` (before-send.ts), palavra por
-    // palavra: quem decide o veto de envio são estas quatro colunas — o TIPO
-    // não está entre elas, e é isso que a issue 3005 exige do fornecedor.
     sql(
       `insert into public.contacts (id, organization_id, display_name, contact_type)
          values ('${CONTATO_PROVA}', '${GOV_ORG}', 'Prova fornecedor', 'fornecedor')
@@ -131,9 +101,6 @@ describe("fornecedor CONTINUA recebendo mensagem (o tipo não é veto)", () => {
   });
 
   it("nenhum caminho de envio consulta o tipo (varredura do fonte)", () => {
-    // A sabotagem que a issue teme é alguém "resolver" o fornecedor com um
-    // veto, como `is_personal` faz. Enquanto o tipo não aparecer nestes
-    // arquivos, o envio segue decidido por bloqueio/trava/handoff.
     const caminhos = [
       "lib/agent-engine/guardrails/before-send.ts",
       "app/api/v1/messages/_handler.ts",

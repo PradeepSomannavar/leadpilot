@@ -2,38 +2,6 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A ATUALIZAÇÃO DA AUTOMAÇÃO ENTRA NA LISTA SEM REFazer A BUSCA (#2366).
- *
- * ─── O defeito, medido ───────────────────────────────────────────────────────
- * Quando uma automação aplica etiqueta/estado na conversa, o Realtime entrega um
- * `UPDATE` de `public.conversations`. O inbox tratava TODO evento igual:
- * `invalidateQueries(["conversations"])` — busca completa da lista, para um
- * evento que mudou UMA linha. Medido nesta suíte, antes do conserto: a lista
- * recebia a primeira página (1 GET), o evento chegava e um SEGUNDO GET saía, com
- * a linha ainda mostrando os valores velhos até a resposta — a cada evento da
- * rajada. É isso que a tela mostra como piscada: a lista inteira refeita, a
- * posição e o scroll do operador refeitos junto.
- *
- * ─── O que cada caso prova ──────────────────────────────────────────────────
- *   1. CONTROLE: primeira carga ainda mostra o skeleton (sem ele, "não piscar"
- *      seria verdadeiro por acidente);
- *   2. ⭐ o `UPDATE` de uma conversa que ESTÁ na lista: nenhum GET novo, nenhum
- *      skeleton, e a linha afetada já mostra os valores novos — na MESMA
- *      posição;
- *   3. CONTROLE: conversa NOVA (que não estava na lista) ainda entra — a recarga
- *      continua existindo para quem pode ter entrado no filtro;
- *   4. conversa que SAI do filtro sai de fato (mesmo sem GET novo);
- *   5. rajada de eventos da mesma conversa não multiplica busca.
- *
- * ─── O que este arquivo NÃO finge ───────────────────────────────────────────
- * A etiqueta do CONTATO (`contacts.tags`, o miolo do chip da linha) não viaja
- * num evento de `conversations`: é outra tabela. O que o evento traz é
- * `conversations.tags` — o campo que o filtro de marcador lê —, e é ele que a
- * linha falsa deste teste desenha. Um evento desta tabela não pode atualizar o
- * chip do contato, e nenhum teste aqui afirma que atualiza.
- */
-
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [] }),
@@ -77,10 +45,6 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   },
 }));
 
-/**
- * CADA GET FICA EM BOLSA — o teste decide quando a resposta chega, e é assim que
- * ele afirma "nenhuma busca nova saiu" sem depender de tempo.
- */
 const chamadas = vi.hoisted(
   () =>
     [] as {
@@ -98,11 +62,6 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
-/**
- * Só o TIPO vem estaticamente (é apagado na compilação, não atrapalha o
- * `vi.mock`): o hook em si é importado depois dos dublês, para o módulo já
- * enxergar os mocks.
- */
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 
 const { ConversationList } = await import("@/components/inbox/ConversationList");

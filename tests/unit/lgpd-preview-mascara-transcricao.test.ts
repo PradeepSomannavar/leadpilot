@@ -1,13 +1,3 @@
-/**
- * A prévia da solicitação LGPD mascara a transcrição da mídia como mascara o corpo.
- *
- * `GET /api/v1/lgpd/requests/[id]/preview` mostra ao admin uma AMOSTRA do que
- * o export levaria, com o `body` trocado por "[masked]" e o resto repassado
- * por spread. Quando o export passou a trazer `media_derived_text` (#1990), o
- * spread o entregava cru — a transcrição do áudio do titular aparecia na mesma
- * tela que esconde o texto digitado, inclusive para o super-admin que entra na
- * organização em modo leitura (`allowPlatformAdmin: "leitura"`).
- */
 import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

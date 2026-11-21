@@ -1,16 +1,3 @@
-/**
- * "PAGAR" E "×" SÃO DOIS ALVOS DE 44PX NO CELULAR (ADR-0006, F4).
- *
- * Na lista de lançamentos de Faturamento os dois botões eram texto puro, lado a
- * lado: "Pagar" com 16px de altura e o "×" de remover com uns 8px de largura, a
- * 8px um do outro. No dedo, quem mira em pagar pode apagar o lançamento.
- * Abaixo de `md` cada um passa a ser um quadrado de 44px no mínimo; acima, as
- * classes não valem e a linha é a mesma de sempre.
- *
- * jsdom não calcula layout, então o teste cobra a CLASSE; a geometria (altura,
- * largura e que um não cobre o outro) é medida em
- * `tests/e2e/comercial-no-celular.spec.ts`.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

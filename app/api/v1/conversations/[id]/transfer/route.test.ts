@@ -10,23 +10,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { GET, POST } from "./route";
 
-/**
- * POST /api/v1/conversations/[id]/transfer — e o negócio ABERTO do contato?
- *
- * A resposta mudou de lugar no #4019. Até então a ROTA chamava
- * `sincronizarNegocioAbertoDoContato` com o cliente da SESSÃO; por isso a
- * transferência fora da tela (MCP/`crm_assign_conversation`, automação,
- * chamada direta de `fn_conversation_assign`) ficava sem régua. A régua desceu
- * para a `fn_conversation_assign`, na MESMA transação da troca de dono, e com
- * sessão continua dentro da permissão de quem clicou.
- *
- * Este arquivo mede, então, o CONTRÁRIO do que media antes: a rota não toca no
- * funil, não depende dele, e manda o pedido de atribuição sem o 8º argumento
- * (`'transfer'` é o motivo que leva o card). Quem prova que o card
- * efetivamente muda de dono é Postgres de verdade:
- * `tests/invariants/negocio-aberto-acompanha-o-dono.test.ts`.
- */
-
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";
 const DESTINO = "aaaaaaaa-4444-4000-8000-000000000004";
@@ -44,16 +27,7 @@ interface Estado {
   rpcs: Array<{ nome: string; params: Linha; cliente: "sessao" | "admin" }>;
   /** Tabelas tocadas por cada cliente — é assim que se prova quem escreveu. */
   tabelas: { sessao: string[]; admin: string[] };
-  /**
-   * #3642: o número para onde a troca leva a conversa (o que
-   * `fn_numero_da_transferencia` responderia). `null` = ela fica onde está.
-   */
   numeroNovo: string | null;
-  /**
-   * #4312: a prévia do negócio aberto do contato (o que
-   * `fn_previa_do_negocio_na_transferencia` responderia). Ausente = sem linha,
-   * como quando o contato não tem exatamente um negócio aberto.
-   */
   previaNegocio: { tem_negocio: boolean; leva: boolean; dono_user_id: string | null } | null;
   sessoes: Linha[];
 }
@@ -385,14 +359,6 @@ describe("#3642 (doc 237, 2-A) — o número na transferência", () => {
   });
 });
 
-/**
- * #3732 — a troca de número vira LINHA DO TEMPO, não só auditoria.
- *
- * O #3658 gravava o par antigo/novo no `metadata` da auditoria (lido por
- * `admin`), e a linha do tempo da conversa — onde quem atende olha — não dizia
- * nada. Aqui a atividade da troca passa a dizer por qual número a conversa
- * continua, com o nome de quem atende, e o par vai no payload.
- */
 describe("#3732 — o número que mudou entra na linha do tempo", () => {
   /** A atividade da troca de comando, como a rota a escreveu. */
   function atividadeDaTroca(): { motivo?: string; payload?: Record<string, unknown> } {

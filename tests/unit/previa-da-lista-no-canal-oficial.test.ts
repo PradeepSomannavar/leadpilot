@@ -1,41 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A PRÉVIA DA LISTA NO CANAL OFICIAL — a MESMA régua dos outros canais (#2960).
- *
- * ─── O defeito, medido na lista ─────────────────────────────────────────────
- *
- * A prévia que a Inbox mostra (`conversations.last_message_preview`) passou a
- * sair em português nos ingests do WhatsApp por QR e de grupo, e no envio,
- * ocultar e apagar pelo CRM — todos pela MESMA função `previaDaMensagem`. O
- * canal OFICIAL ficou com uma régua própria (`previewOf` / `previewOfEcho`),
- * que devolvia "📷 Imagem" para imagem e `[tipo]` para o resto. Numa instalação
- * com os dois canais a lista misturava vocabulários: "Imagem", "📷 Imagem" e
- * "[audio]".
- *
- * ─── O efeito que dói mais ──────────────────────────────────────────────────
- *
- * As rotas de ocultar e apagar reconstroem a prévia gravada com
- * `previaDaMensagem(message.body, message.type)` e só escrevem a nova prévia se
- * ela casar com a coluna. O canal oficial gravava "📷 Imagem" (ignorando a
- * legenda), cortava o texto em 120 e gravava "👤 <nome>" no cartão — a igualdade
- * nunca fechava: a mensagem era ocultada ou apagada, mas a prévia da lista
- * continuava mostrando o conteúdo antigo.
- *
- * ─── O que estes casos prendem ──────────────────────────────────────────────
- *
- * Que imagem, áudio, documento, vídeo e figurinha gravem a MESMA prévia dos
- * outros canais (o retorno literal de `previaDaMensagem`), com e sem legenda; e
- * que, sem legenda, essa prévia seja EXATAMENTE a que as rotas de ocultar/apagar
- * reconstroem — a igualdade que faltava.
- *
- * ⚠️ Os casos entram pelo CAMINHO DE PRODUÇÃO (`ingestMetaInbound` /
- * `ingestMetaEcho`), capturando a prévia que chega ao carimbo da conversa, e não
- * chamando a régua local: quem prova o comportamento da lista é o valor
- * gravado, não o helper.
- */
-
 const estado = vi.hoisted(() => ({
   insert: null as Record<string, unknown> | null,
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
@@ -81,10 +46,6 @@ import { previaDaMensagem, ROTULO_DO_TIPO } from "@/lib/messaging/previa-da-mens
 /** Os cinco tipos de mídia do canal oficial que a issue nomeia. */
 const TIPOS = ["image", "audio", "document", "video", "sticker"] as const;
 
-/**
- * A prévia que as rotas de ocultar e apagar RECONSTROEM a partir da linha
- * gravada — elas chamam `previaDaMensagem(message.body, message.type)`.
- */
 const previaQueARotaReconstroi = (body: string | null | undefined, tipo: string) =>
   previaDaMensagem(body, tipo);
 

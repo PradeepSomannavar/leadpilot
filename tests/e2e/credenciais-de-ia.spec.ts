@@ -1,7 +1,3 @@
-/**
- * Jornada: admin cola uma chave de IA e entende o resultado sem ler código.
- * Antes, o card mostrava `auth_failed_401` e a lista de modelos colada por vírgula.
- */
 import { test, expect } from "./helpers/test";
 
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
@@ -37,11 +33,6 @@ test.describe("AI access keys", () => {
     const card = page.locator("li", { hasText: rotulo });
     await expect(card).toBeVisible();
 
-    // Resultado da validação em até 15 s (401 com rede; network_error sem). O
-    // refetch client-side só acontece UMA vez, 3s depois de fechar o diálogo
-    // (setTimeout em AddCredentialDialog.tsx) — se a validação demorar mais
-    // que isso, a lista nunca reflete o resultado sozinha. Por isso o polling
-    // recarrega a página a cada tentativa, em vez de confiar só naquele refetch.
     await expect(async () => {
       await page.reload();
       await expect(

@@ -3,12 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { parseMetaWebhook, type InboundMessageEvent } from "@/lib/channels/meta/webhook";
 
-/**
- * Payloads REAIS capturados da WABA de teste em 2026-07-29 — um texto e uma nota de
- * voz, enviados de um celular de verdade. Mock escrito por quem escreve o parser
- * concorda com ele por construção; foi assim que a Fase 3a descobriu que
- * `parameter_format` só vem se pedido e que `quality_score` vem como objeto.
- */
 const REAIS = JSON.parse(
   readFileSync("tests/fixtures/meta/inbound-webhooks.json", "utf8"),
 ) as Parameters<typeof parseMetaWebhook>[0][];
@@ -147,12 +141,6 @@ describe("payload capenga não vira linha meia-boca", () => {
   });
 });
 
-/**
- * Clique em botão: o contato toca num botão do modelo e a Meta manda `type: "button"`
- * (ou `interactive`, na resposta interativa). Nenhum dos dois cabe no CHECK de
- * `messages.type` — gravados crus, o insert falhava e a resposta sumia do CRM
- * ("Algumas" clicado e a conversa seguia "nunca escreveu").
- */
 describe("inbound — clique em botão", () => {
   const envelope = (message: Record<string, unknown>) =>
     ({

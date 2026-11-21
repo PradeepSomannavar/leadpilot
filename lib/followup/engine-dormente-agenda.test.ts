@@ -1,23 +1,3 @@
-/**
- * Produção (PLJR, 09-10/10/2026): 8 inscrições `dormente` do fluxo de follow-up
- * com espera longa foram canceladas no minuto exato do disparo com
- * `cancel_reason = 'Atendimento encerrado ou substituído'` — conversa aberta,
- * mesma revisão, sem demanda. Duas delas cancelaram 59 s e 50 s depois do
- * `next_eval_at`, com a conversa aberta e a mesma revisão.
- *
- * Causa: `processEnrollment` chamava `assertAgenda` também para o `dormente`, e
- * a guarda (`fn_appointment_enrollment_current`) só aceita
- * `active`/`waiting_reply` — todo despertar dormente virava
- * `StaleServiceBoundaryError`, que o `catch` rotula de fronteira vencida.
- * O conserto: o despertar do dormente pula a guarda de agenda (não é efeito);
- * os efeitos a repetem com o status já `active`.
- *
- * Resto declarado no #2709, fechado aqui: as DUAS guardas lançam o MESMO
- * `StaleServiceBoundaryError`, e o `catch` gravava um motivo só — "Atendimento
- * encerrado ou substituído" — para as duas causas. Um veto da agenda não é
- * atendimento encerrado, e o dossiê mostra este texto como `Motivo:`. O segundo
- * bloco mede a distinção, causa por causa.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { StaleServiceBoundaryError } from "../atendimento/fronteira";
@@ -90,9 +70,6 @@ function montarDb(opcoes: { fronteiraVencida: boolean; agendaVencida?: boolean }
   const agendaChamada: string[] = [];
 
   const db = {
-    // Imita a regra real do SQL (`fn_appointment_enrollment_current` só aceita
-    // `active`/`waiting_reply` no nó vigente): sem esta imitação o teste mediria
-    // o mock, não o defeito.
     assertAgenda: vi.fn(async (enrollment: EnrollmentRow) => {
       agendaChamada.push(enrollment.id);
       if (opcoes.agendaVencida) throw new StaleServiceBoundaryError();

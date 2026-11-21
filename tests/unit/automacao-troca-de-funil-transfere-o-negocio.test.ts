@@ -1,37 +1,3 @@
-/**
- * A REGRA QUE TROCA DE FUNIL TRANSFERE O NEGÓCIO — NÃO ABRE UM SEGUNDO (#992).
- *
- * ═══ O defeito, medido antes do conserto ═══
- *
- * A ação `create_or_move_lead` de uma regra com gatilho de CONTATO procurava o
- * negócio aberto do contato SÓ no funil de destino (`negocioAbertoDoContato`,
- * que filtra por `pipeline_id`). Contato com negócio aberto em OUTRO funil não
- * era encontrado, e a execução caía no `createLeadHandler`: o cliente ficava com
- * DOIS negócios abertos, um em cada funil, e a origem continuava aberta no funil
- * antigo como se nada tivesse acontecido. Quem olha dois cards iguais não sabe
- * qual dos dois a equipe está tocando.
- *
- * ═══ O que este arquivo vigia ═══
- *
- * A decisão da ação, que é uma só: com negócio aberto em OUTRO funil, a regra
- * TRANSFERE — clona para o funil dela (`montaPayloadDoClone`) e encerra a origem
- * como perdida com o motivo de transferência —, e o CLONE segue para as ações
- * seguintes da mesma regra (`publicaNoContexto`).
- *
- * Casos 2 e 3 são controles: negócio aberto no MESMO funil continua sendo movido
- * de etapa (nada é encerrado, nada é criado), e sem negócio aberto a ação cria,
- * como sempre criou. Sem eles, um "conserto" que passasse a clonar em todo caso
- * passaria aqui.
- *
- * ═══ O motivo, e as duas metades dele ═══
- *
- * O último bloco prende o NOME do motivo nos três lugares que precisam concordar:
- * o vocabulário do código (`CANONICAL_LOST_REASONS`), o array canônico do trigger
- * `fn_validate_lost_reason_required` e o filtro de perdas de `fn_attendant_metrics`.
- * O motivo da transferência não é perda comercial: se ele não existir no trigger,
- * o banco recusa o encerramento com `lost_reason_invalid` (22023) e a origem fica
- * aberta — o defeito de novo, agora com o clone já criado.
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -296,10 +262,6 @@ describe("o motivo da transferência — as duas metades do mesmo nome", () => {
   });
 
   it("a métrica de perdas não conta a transferência", () => {
-    // A ÚLTIMA definição é a que vale (o irmão acima já faz isso): a função tem
-    // TRÊS no arquivo — dump, apêndice e apêndice — e o `indexOf` pelo NOME
-    // parava na do dump, a definição morta. O recorte daqui até o fim do
-    // arquivo é satisfeito pela viva (CLAUDE.md, item 10).
     const corte = baseline.lastIndexOf("create or replace function public.fn_attendant_metrics(");
     expect(corte, "fn_attendant_metrics não encontrada no baseline").toBeGreaterThan(-1);
     const metrica = baseline.slice(corte);

@@ -1,45 +1,3 @@
-/**
- * O CHIP DA ETIQUETA SOB A RÉGUA — o piso de TEXTO recalculado tom a tom, a
- * frente BRANCA em verde-água e vermelho, e o caminho ÚNICO de render
- * (issue #2373: "fundo escuro e texto preto, quase ilegíveis").
- *
- * ─── Por que este arquivo, já existindo `tags-cor-de-etiqueta.test.ts` ───────
- *
- * O irmão mede a PALETA contra a régua chamando a régua na mão
- * (`melhorFrenteSobre(tom)`). Medir a régua não prova o CHIP: sabotar o chip
- * (frente `#ffffff` fixa, texto herdando `text-text-muted`) deixa o irmão
- * inteiro verde e a tela continua ilegível — é o defeito que a issue descreve,
- * e ele vive no caminho de render, não na função. Aqui a frente sai de
- * `estiloDoChip` e cada tom reprova COM O PRÓPRIO NOME na mensagem.
- *
- * ─── Por que só símbolos que já existiam na `main` ──────────────────────────
- *
- * Este arquivo roda na `main` de hoje sem nenhum patch (nada importa
- * `escolheAFrente`, que é do PR). É de propósito: é o que permite a prova que
- * a issue pede — rodar ESTE arquivo contra a `main` e ver o teste de frente
- * branca VERMELHO, com os dois tons nomeados. Se o teste só existisse no patch,
- * ele provaria que o patch se sustenta, não que o defeito é real.
- *
- * Três coisas que só este arquivo segura:
- *
- *  1. **Verde-água e vermelho com TEXTO BRANCO.** O WCAG 2 escolhe preto nesses
- *     tons (6,835 e 5,433) e é exatamente essa escolha que a autora da issue vê
- *     como "quase ilegível"; o mantainer mediu o mesmo par no APCA (rascunho do
- *     WCAG 3, |Lc|), que favorece o branco (62 e 70 contra 47 e 39) — medida
- *     dele, implementação própria 0.0.98G. Como o branco só passa de 4,5 num
- *     tom mais escuro, os dois tons foram escurecidos na paleta.
- *  2. **O piso vale para QUALQUER cor gravada**, não só para a paleta:
- *     `organizations.settings.tags` é JSON editável à mão e a borda aceita
- *     qualquer `#rrggbb` de propósito. Quem tem cor fora da paleta — inclusive a
- *     da captura da issue, medida pixel a pixel — precisa do mesmo piso.
- *  3. **O caminho único de render**, por CASO ESTRUTURAL e não por lista fixa:
- *     nenhum uso do chip pode passar `style=` ou classe de cor, e
- *     `estiloDoChip` só pode ser importado pelo próprio chip. Uma tela nova que
- *     use o chip é aceita automaticamente; uma que pinte cor sozinha reprova.
- *
- * Os tons saem com nome lido do `NOME_DO_TOM` da lib (desde a #2718), para que
- * a falha diga "Âmbar" e não só `#ffb224`.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -59,13 +17,6 @@ const raiz = process.cwd();
 /** O piso a olho nu, o dobro do de dicromacia — a mesma proporção do design system. */
 const PISO_A_OLHO_NU = 0.1;
 
-/**
- * Os cinco tons da captura da #2373, medidos no PNG (`user-attachments/
- * 4e3cf3b5…`). São os tons da paleta da v1.73.0 vistos sob outro perfil de cor
- * (o cinza `#6f6f6f` sai idêntico; a única forma de pôr cor pela tela é a
- * fileira dos 8 tons), e não cor gravada fora dela. Ficam na amostra porque o
- * piso vale para qualquer hex, inclusive esses vizinhos.
- */
 const CORES_DA_CAPTURA_DA_ISSUE = ["#4b60d8", "#6f6f6f", "#1aa494", "#fcb540", "#e35537"];
 
 /** `NOME_DO_TOM` mora na lib desde a #2718, junto da paleta que ele rotula. */
@@ -109,12 +60,6 @@ function tonsDaReproducao(nomes: Record<string, string>): string[] {
 
 describe("a frente do texto do chip (issue #2373)", () => {
   it("⭐ VERDE-ÁGUA E VERMELHO SÃO TEXTO BRANCO — o defeito da #2373", () => {
-    // O WCAG 2 escolhe preto nesses dois tons (é o que aparece na captura) e é
-    // essa escolha que a autora da issue lê como "quase ilegível"; o mantainer
-    // mediu os mesmos pares no APCA (0.0.98G, medida dele) e o branco vence
-    // (62 e 70 contra 47 e 39). Este teste é VERMELHO na `main` de hoje, porque
-    // lá o branco fica a 3,072 e 3,866 — abaixo do piso de 4,5 — e por isso os
-    // dois tons foram ESCURECIDOS na paleta até o branco passar.
     const nomes = nomesDosTons();
     const alvos = tonsDaReproducao(nomes);
     expect(
@@ -179,10 +124,6 @@ describe("a frente do texto do chip (issue #2373)", () => {
   });
 
   it("⭐ etiqueta gravada com o tom ANTIGO (#12a594/#e54d2e) também sai com frente #ffffff", () => {
-    // A cor é gravada como hex em `settings.tags[].cor`, não como nome do tom:
-    // quem pintou antes desta troca continua com o hex antigo no banco. Sem o
-    // alias de leitura, essa etiqueta seguiria com texto preto — o chip da
-    // própria autora da #2373 — até alguém escolher a cor de novo.
     const fora: string[] = [];
     for (const [antigo, novo] of [["#12a594", "#00655a"], ["#E54D2E", "#cf3716"]] as const) {
       const estilo = estiloDoChip(antigo);
@@ -194,9 +135,6 @@ describe("a frente do texto do chip (issue #2373)", () => {
   });
 
   it("⭐ QUALQUER cor gravada também passa — o piso não é privilégio da paleta", () => {
-    // A paleta é só a fileira da tela: o que está em `settings.tags` pode ser
-    // qualquer hex, e é exatamente o caso da captura da issue. A amostra passa
-    // pelo CHIP (não pela régua na mão) — sabotar o chip tem que reprovar aqui.
     const amostras = [...CORES_DA_CAPTURA_DA_ISSUE, ...varreduraDeSrgb()];
     const fora: string[] = [];
     let pior = Infinity;
@@ -255,10 +193,6 @@ describe("a frente do texto do chip (issue #2373)", () => {
 });
 
 describe("o caminho único de render do chip", () => {
-  // CASO ESTRUTURAL, não lista fixa: o levantamento de hoje (oito arquivos,
-  // dez usos) fica no PR como documentação, mas um ponto novo de render é
-  // aceito sem mexer no teste — o que reprova é pintar fora da régua, não
-  // existir. Lista fixa aqui transformaria tela nova em ruído vermelho.
   it("nenhum uso do chip passa `style=` ou classe de cor — a frente vem da régua", () => {
     let usos = 0;
     for (const arquivo of arquivosDaUi()) {

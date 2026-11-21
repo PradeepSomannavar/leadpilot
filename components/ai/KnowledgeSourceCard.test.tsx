@@ -1,13 +1,3 @@
-/**
- * O CARTÃO DO ACERVO oferece ABRIR O MATERIAL (#3059).
- *
- * A ação de ler o conteúdo não existia: o cartão só tinha "Ver o que ele
- * aprendeu" (os pedaços do índice), e a equipe mantinha um sistema externo para
- * consultar o que já estava guardado aqui. O que este arquivo mede é a porta:
- * com endereço, o cartão linka; SEM endereço, ele não promete nada — controle
- * que não leva a lugar nenhum gasta a confiança de quem clicou, e o cartão é
- * usado em telas que não são o acervo.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 

@@ -1,16 +1,3 @@
-/**
- * Dias da semana da prospecção por conexão (0642).
- *
- * O domingo único de `allowSunday` valia para resposta e disparo juntos: quem
- * desliga o domingo para não prospectar no fim de semana calava junto a
- * resposta de domingo. A prospecção ganha os dias próprios
- * (`knobs.prospeccaoDias`, 0=dom … 6=sáb); as horas continuam as de disparo.
- *
- * Estes testes travam a SEPARAÇÃO e o adiamento, não o padrão:
- * - domingo desamarrado nos dois sentidos (responde sem prospectar e vice-versa);
- * - fora do dia, o adiamento cai na próxima abertura DE DIA PERMITIDO;
- * - array vazio nunca trava o `nextWindowOpen` num laço sem fim.
- */
 import { describe, expect, it } from 'vitest';
 
 import { PACING_DEFAULTS, type PacingKnobs } from './defaults';

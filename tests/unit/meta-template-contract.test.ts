@@ -1,11 +1,3 @@
-/**
- * Contrato de parâmetros de template da Meta — derivado, nunca redigitado.
- *
- * A fixture `tests/fixtures/meta/message-templates.json` é o payload REAL da Graph API
- * (WABA de teste, capturado em 2026-07-28), não mock inventado. É o que dá a estes casos
- * o direito de reprovar: um mock escrito por quem escreveu a derivação concorda com ela
- * por construção.
- */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {

@@ -1,10 +1,3 @@
-/**
- * A tradução de campos entre um agendamento nosso e um evento do Google.
- *
- * Sync não falha com barulho — falha gravando o horário errado. Cada caso aqui
- * é uma forma medida de escrever ou ler a hora errada, e nenhuma delas aparece
- * como erro: aparece como cliente chegando no dia errado.
- */
 import { describe, expect, it } from "vitest";
 
 import { ehEventoNosso, idDeEventoDoGoogle } from "@/lib/agenda/google/escrita";
@@ -96,20 +89,6 @@ describe("paraEventoDoGoogle", () => {
   });
 
   it("⚠️ o corpo NÃO leva iCalUID — mandá-lo junto do id é o que produzia 400", () => {
-    // ─── A ASSERÇÃO INVERTIDA, e o porquê ────────────────────────────────
-    //
-    // Este caso exigia `iCalUID` no corpo. A referência do `events.insert` diz
-    // que `id` e `iCalUID` "only one of them should be supplied at event
-    // creation time" — e o push manda o `id` sempre.
-    //
-    // Medido em produção em 2026-09-01, a cada 5 minutos, por horas:
-    //
-    //   HTTP 400 — {"reason":"invalid","message":"Invalid resource id value."}
-    //
-    // O `id` foi medido e É válido (43 caracteres, todos em [a-v0-9]). O que
-    // violava contrato era a COPRESENÇA. Nenhum compromisso jamais chegou ao
-    // Google, em instalação nenhuma — e este teste passava verde o tempo todo,
-    // porque media o corpo contra si mesmo e nunca contra a API.
     const corpo = paraEventoDoGoogle(agendamento());
     expect(corpo, "iCalUID de volta ao corpo — o 400 volta junto").not.toHaveProperty("iCalUID");
 
@@ -217,13 +196,6 @@ describe("paraEventoDoGoogle", () => {
     ).toThrow(/participant without email/);
   });
 
-  // ─── A CERCA (#1959) ────────────────────────────────────────────────────
-  // `AgendamentoParaGoogle` não tem `notes`, mas o `sync-executor.ts` chama esta
-  // função com `{ ...a, ... }` — o snapshot inteiro. Se o snapshot voltar a
-  // carregar `notes`, ele CHEGA aqui em tempo de execução, e o TypeScript não
-  // acusa nada (nem se os dois tipos ganharem o campo: medido). A cerca é de
-  // runtime. O caso sem observação é o que importa: foi exatamente o
-  // `a.description?.trim() || a.notes?.trim()` da #1959.
   it.each([
     ["com observação visível", "Primeira consulta", "Primeira consulta"],
     ["sem observação (null)", null, undefined],
@@ -444,9 +416,6 @@ describe("doEventoDoGoogle", () => {
     expect(
       motivo(doEventoDoGoogle({ id: "x", start: { date: "2026-09-02" }, end: {} }, FUSO_DO_CALENDARIO)),
     ).toBe("instante_invalido");
-    // Fuso que este runtime não conhece é problema da CONEXÃO, não do evento —
-    // e a mensagem tem de dizer qual dos dois, senão a triagem procura no lugar
-    // errado.
     expect(
       motivo(
         doEventoDoGoogle(
@@ -458,12 +427,6 @@ describe("doEventoDoGoogle", () => {
   });
 
   it("`dateTime` SEM deslocamento é hora de parede, e usa o fuso do evento", () => {
-    // ⚠️ `new Date("2026-09-02T14:00:00")` — sem Z e sem -03:00 — é lido pela
-    // especificação como hora LOCAL DO PROCESSO. O mesmo evento viraria
-    // instantes diferentes conforme o fuso da máquina onde a imagem roda: a
-    // agenda de um self-hoster em Manaus ocuparia horário diferente da de um em
-    // São Paulo, com o mesmo dado. Esta asserção é absoluta de propósito — ela
-    // vale igual em qualquer fuso de processo.
     const e = eventoLido(
       doEventoDoGoogle(
         {

@@ -1,11 +1,3 @@
-/**
- * A volta da conexão de anúncios do Google só é aceita quando vem do mesmo
- * navegador que a começou, sob a mesma régua de sessão de suporte dos outros
- * callbacks, e nunca vira 500 quando o `state` não pode ser conferido.
- *
- * Irmão de `tests/unit/oauth-retorno-vale-uma-vez.test.ts` (uso único). Aqui
- * cada caso mede um portão: sem ele, o caso correspondente reprova.
- */
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";

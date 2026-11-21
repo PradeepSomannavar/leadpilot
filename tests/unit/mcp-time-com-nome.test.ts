@@ -1,19 +1,3 @@
-/**
- * `crm_list_team_members` devolvendo NOME junto do user_id (issue #1539).
- *
- * O problema da issue era literal: a IA só via UUID, e nenhuma tela mostra UUID
- * — então escrever "manda para a Ana" no prompt era impossível sem inventar
- * identidade. O contrato que este arquivo prende tem DUAS pontas:
- *
- *   1. `nome` EXISTE e vem do `user_metadata.full_name` (o mesmo mínimo LGPD
- *      de `team/assignable` e de `nomesDosAtendentesCom`).
- *   2. `email` NÃO existe: o que sai daqui entra no contexto de um modelo, e a
- *      identidade pessoal de cada um não participa de nenhuma decisão de
- *      encaminhamento — esta é a régua escrita na própria tool.
- *
- * Sem isto, a garantia é só silêncio: `nomesDosAtendentesCom` engole a falha de
- * lookup e devolveria `null` para sempre sem ninguém notar.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -27,10 +11,6 @@ const ORG = "22222222-2222-4222-8222-222222222222";
 const MEMBRO = "11111111-1111-4111-8111-111111111111";
 const NOME_ESPERADO = "Joana da Silva";
 
-/**
- * Dublê do PostgREST: o caminho real é `from().select().eq().is().order()`; o
- * vínculo que libera o nome (`.eq().in()` em `user_organizations`) lê as mesmas linhas.
- */
 function fazerSupabase() {
   const linhas = [
     {
@@ -51,9 +31,6 @@ function fazerSupabase() {
   };
   return {
     from: () => chain,
-    // O nome vem de UMA consulta a `fn_nomes_dos_membros` (#4326, fatia 3) —
-    // zero chamadas HTTP ao GoTrue. Devolve `{ data, error }` como o
-    // supabase-js: falha é par, não exceção.
     rpc: (
       funcao: string,
       args: { p_org: string; p_ids: string[] },

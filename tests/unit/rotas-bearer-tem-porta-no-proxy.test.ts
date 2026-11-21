@@ -6,34 +6,12 @@ import { describe, expect, it } from "vitest";
 import { MODELOS_DE_PORTA, caminhoDoModelo, type ModeloDePorta } from "@/lib/auth/portas-de-token";
 import { isPublicPath } from "@/lib/auth/public-paths";
 
-/**
- * ROTA COM TOKEN TEM PORTA NO PROXY (Spec 33, fatia R0).
- *
- * `resolveAuthDual` aceita o Bearer `dsk_…` DENTRO da rota, mas o `proxy.ts`
- * decide antes dela: caminho fora de `PUBLIC_PATHS` sem cookie leva 401, e o
- * ramo do token fica inalcançável com todos os testes do handler verdes. Foi o
- * estado de `agenda/servicos/atualizar`, `conversations/[id]/drafts/consume` e
- * `conversations/[id]/notes/media` até esta cerca.
- *
- * A varredura é VIVA, na forma de `rotas-bearer-aplicam-teto-de-escrita.test.ts`:
- * lê toda `route.ts` de `app/api/v1/`. Rota nova que chame `resolveAuthDual`
- * sem porta reprova aqui, salvo justificativa escrita em `SO_SESSAO_POR_DESENHO`.
- * O inverso também: modelo de porta em `lib/auth/portas-de-token/` sem rota
- * que aceite token é porta aberta à toa, e reprova.
- */
 const RAIZ = process.cwd();
 const BASE = path.join(RAIZ, "app/api/v1");
 
-/**
- * Rotas que chamam `resolveAuthDual` e, por desenho, continuam só de sessão.
- * Cada entrada precisa de motivo escrito. Não entram em `PUBLIC_PATHS`.
- */
 export const SO_SESSAO_POR_DESENHO: Record<string, string> = {
   "app/api/v1/prospecting/importar/route.ts":
     "recusa token de propósito (403), como reanalisar_site; ver o comentário da rota",
-  // Tabela de valores de negociação (#4612, fatia 1): a tabela é cadastro de
-  // tela, e o token `dsk_…` recusa a escrita com 403 logo no handler. A porta
-  // que o agente vai usar é a ferramenta da fatia 2, com escopo próprio.
   "app/api/v1/tabelas-de-valores/route.ts":
     "fatia 1 só de tela: a escrita recusa token com 403 no handler e a leitura fica atrás do proxy; a do agente vem por ferramenta própria",
   "app/api/v1/tabelas-de-valores/[id]/importar/route.ts":
@@ -46,10 +24,6 @@ function modeloDaPasta(pasta: string): ModeloDePorta | undefined {
   return MODELOS_DE_PORTA.find((m) => caminhoDoModelo(m) === pasta);
 }
 
-/**
- * `app/api/v1/a/[id]/b/route.ts` → `/api/v1/a/<uuid>/b`. Segmento declarado num
- * modelo de porta usa a amostra do modelo; os outros viram UUID.
- */
 export function caminhoDaRota(rel: string): string {
   const pasta = "/" + rel.replace(/\\/g, "/").replace(/^app\//, "").replace(/\/route\.ts$/, "");
   const modelo = modeloDaPasta(pasta);

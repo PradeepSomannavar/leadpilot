@@ -1,35 +1,3 @@
-/**
- * A RODADA INTEIRA DO HISTÓRICO IMPORTADO NÃO AVISA — E O CORTE É POR LINHA (#3427).
- *
- * O importador do acervo do WhatsApp (cron `historico-import`) grava até
- * `TETO_PADRAO` = 300 mensagens por rodada direto em `public.messages`, cada uma
- * marcada em `lib/channels/historico/mapear.ts` com
- * `metadata.historico_importado = "true"`. Para o `postgres_changes` de INSERT,
- * essa linha é indistinguível de mensagem que acabou de chegar: o canal do
- * navegador (`hooks/notifications/useInboundMessageAlerts.ts`) filtra só por
- * `organization_id` e recebia as 300 de uma vez.
- *
- * A guarda mora em `shouldNotifyInbound` (`lib/notifications/policy.ts`), que lê
- * a marca da própria linha. O arquivo irmão
- * `aviso-de-mensagem-historico-importado-nao-avisa.test.tsx` já prova o caso de
- * UMA linha; aqui a medida é a da issue: o LOTE, no tamanho da rodada real.
- *
- * O que este arquivo cobra, e que um conserto ingênuo deixaria passar:
- *
- *   1. 300 linhas marcadas = ZERO requisição. Nem a rota de veredito
- *      (`/aviso-de-mensagem`) é consultada — é ela o pedido mais caro do
- *      caminho, e o critério de aceite da issue é literalmente a contagem dela.
- *   2. O corte é POR LINHA, não uma janela: no meio de uma rodada de 299
- *      importadas, uma mensagem real avisa UMA vez. Um "mudo enquanto importa"
- *      (flag global, throttle, silêncio por tempo) passaria no caso 1 e reprova
- *      aqui — e deixaria cliente esperando resposta.
- *   3. Duas reais no meio da rodada avisam duas vezes: não existe mudo global.
- *   4. A marca só cala no valor que o importador grava: `"false"` continua
- *      avisando. Um conserto que trate "tem metadata" como "é histórico"
- *      silencia conversa de hoje.
- *
- * Roda com: pnpm vitest run tests/unit/aviso-nao-dispara-na-importacao.test.ts
- */
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -66,11 +34,6 @@ function resposta(ok: boolean, corpo?: unknown) {
   return { ok, status: ok ? 200 : 500, url: "https://app.teste/api", json: async () => corpo };
 }
 
-/**
- * A linha de `messages` que o canal entrega. O tipo é explícito para os dois
- * construtores abaixo aceitarem o mesmo lote — sem ele, a união inferida a
- * partir de `importada()` recusa `real()` (foi o `tsc` que pegou).
- */
 interface LinhaDoLote {
   new: {
     id: string;
@@ -139,12 +102,6 @@ function totalDePedidos(): number {
   return Object.values(pedidosPorRota()).reduce((soma, n) => soma + n, 0);
 }
 
-/**
- * Entrega o lote inteiro de uma vez, como o realtime faz numa rodada, e espera a
- * cadeia assíncrona de cada aviso assentar. 300 linhas em 50 ms é curto demais
- * para provar ausência de pedido; 250 ms cobre a cadeia de três awaits com folga
- * e mantém o arquivo em menos de um segundo.
- */
 async function entregarLote(payloads: unknown[]): Promise<void> {
   renderHook(() => useInboundMessageAlerts());
   await waitFor(() => expect(canal.onChange).not.toBeNull());

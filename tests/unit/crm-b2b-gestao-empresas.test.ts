@@ -1,20 +1,3 @@
-/**
- * Gestão B2B de empresas (#1937): o ciclo consulta → criação → edição → retry →
- * exclusão segura, mais a formatação do CNPJ que uma falha de enriquecimento
- * NÃO pode quebrar.
- *
- * Cobrimos:
- *   1. enriquecimento que FALHA mantém o CNPJ com máscara (o relato da #1937:
- *      `33547054000120` no lugar de `33.547.054/0001-20`) — e o dígito segue
- *      em `normalized_cnpj`.
- *   2. enriquecimento que TEM SUCESSO também grava o CNPJ formatado.
- *   3. lookup antes da criação devolve dados públicos SEM gravar, marca
- *      `already_registered` e mapeia 403 e 429 da BrasilAPI como 502 com dica de retry.
- *   4. exclusão segura: soma audit, devolve o que foi apagado, 404 quando a
- *      empresa não existe, 409 com a contagem quando há pessoas vinculadas
- *      (company_people é ON DELETE CASCADE, então o 23503 não vem do banco)
- *      e 409 se uma FK sem cascade recusar (23503).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ClienteBrasilApi from "@/lib/brasil-api/client";
@@ -243,12 +226,6 @@ describe("lookup de CNPJ antes da criação", () => {
   });
 });
 
-/**
- * Banco falso para exclusão: `company_people` responde a contagem pedida e
- * `companies` lê a empresa e registra se o DELETE foi chamado. Igual ao
- * builder do Supabase, `.delete()` é síncrono e a cadeia de `.eq()` só
- * resolve quando a promise é awaited.
- */
 function bancoDeExclusao(opts: { vinculos: number; erroDoDelete?: unknown }) {
   const deletes: string[] = [];
   const banco = {
@@ -301,9 +278,6 @@ describe("exclusão segura de empresa", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  // company_people tem ON DELETE CASCADE para companies: no banco real o
-  // DELETE nunca devolve 23503, ele apaga os vínculos. A recusa tem de vir
-  // da contagem, ANTES do delete.
   it("409 com a contagem quando há pessoas vinculadas — e o DELETE não é chamado", async () => {
     const { banco, deletes } = bancoDeExclusao({ vinculos: 2 });
     await expect(deleteCompanyHandler(banco, CTX, "u-1", EMPRESA)).rejects.toMatchObject({

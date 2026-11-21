@@ -5,12 +5,6 @@ import { INTERFACE_COMPLETA } from "@/lib/navigation/interface";
 
 import { InterfaceEditor } from "./InterfaceEditor";
 
-/**
- * O editor de Interface no celular (ADR-0006, F4): o seletor, o «Personalizar
- * áreas visíveis» e cada área marcável ganham 44px de alvo abaixo de `md`.
- * Contrato de classe (o jsdom não aplica media query); a altura medida não
- * existe em nenhuma spec.
- */
 describe("InterfaceEditor: alvos de toque no celular", () => {
   it("seletor, resumo e cada área marcável têm 44px abaixo de md", () => {
     render(<InterfaceEditor value={INTERFACE_COMPLETA} onChange={vi.fn()} role="manager" />);

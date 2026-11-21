@@ -5,31 +5,9 @@ import { describe, expect, it } from "vitest";
 
 import { NAV_DESTINATIONS, NAV_GROUPS } from "@/lib/navigation/registry";
 
-/**
- * O teste que impede a bagunça de voltar.
- *
- * O Living System Checklist já perguntava "onde eu apareço na tela?" — e todas
- * as features respondiam "tenho tela" e passavam. Nenhuma era obrigada a
- * responder POR QUAL PORTA se chega nela. O resultado foram sete telas
- * alcançáveis só por dentro da própria seção e duas sem link nenhum no app.
- *
- * Aqui isso vira mecânico. Rota sem porta reprova o CI; entrada de registro
- * apontando para rota inexistente também.
- *
- * ESCOPO: só `app/app/**` — a navegação do tenant. O admin de plataforma
- * (`app/admin/`), o onboarding e as páginas públicas têm navegação própria.
- */
-
 const RAIZ = process.cwd();
 const BASE = path.join(RAIZ, "app", "app");
 
-/**
- * Rotas que existem mas NÃO são destino de navegação.
- *
- * Toda entrada carrega o porquê. É o que separa uma decisão registrada de um
- * esquecimento: quem adicionar uma linha aqui tem de escrever a justificativa,
- * e quem revisar o PR a lê.
- */
 const NAV_ALLOWLIST: Record<string, string> = {
   "/app": "redirect para /app/inbox — não é tela, é o ponto de entrada",
   "/app/ai/agents/new":
@@ -83,14 +61,6 @@ describe("completude da navegação", () => {
     );
     expect(
       semPorta,
-      // ⚠️ O ENDEREÇO AQUI É O `catalogo.ts`, e não o `registry.ts`.
-      //
-      // Esta mensagem mandava ao `registry.ts` — que é de onde este arquivo
-      // IMPORTA, mas onde não há nada a declarar: ele deriva `NAV_DESTINATIONS`
-      // de `NAV_CATALOG` e reexporta. Quem fosse reprovado pelo CI abriria um
-      // arquivo sem um único lugar para pôr a tela. É a mensagem de erro que a
-      // pessoa lê no pior momento; mandá-la ao arquivo errado é o defeito mais
-      // caro dos dois (o `CLAUDE.md` repetia o mesmo engano, já corrigido).
       `Tela sem porta — existe mas não se chega nela pela navegação.\n` +
         `Declare em lib/navigation/catalogo.ts (NAV_CATALOG), com seu grupo, ou\n` +
         `à NAV_ALLOWLIST deste arquivo COM a justificativa:\n  ${semPorta.join("\n  ")}`,

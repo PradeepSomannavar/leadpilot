@@ -10,18 +10,6 @@ import type { EventRow } from "@/lib/event-log/dispatcher";
 import "@/lib/automation/actions/register-all";
 import { GOV_ORG, GOV_MANAGER, GOV_PIPELINE, GOV_STAGE, seedGov, sql, lastLine } from "./gov-helpers";
 
-/**
- * Task 9 (spec webhooks/automação 2026-07-17) — executores add_tag,
- * assign_owner e create_or_move_lead.
- *
- * Mesmo double de admin client dos harnesses irmãos (webhooks-inbound,
- * automation-engine): o Postgres efêmero deste harness não tem PostgREST.
- * `createLeadHandler`/`moveLeadHandler` (reusados por create-or-move-lead)
- * chamam `audit()`, que abre seu PRÓPRIO client via `createAdminClient()` —
- * por isso o módulo é mockado (mesmo padrão de webhooks-inbound.test.ts) pra
- * devolver a MESMA instância de double usada como `ctx.admin`.
- */
-
 function sqlString(v: string): string {
   return `'${v.replace(/'/g, "''")}'`;
 }
@@ -92,23 +80,6 @@ class FakeQuery implements PromiseLike<QResult> {
     return this;
   }
 
-  /**
-   * `.neq(col, v)` — o ramo irmão que faltava (issue #992).
-   *
-   * O produto passou a usar `neq` em `negocioAbertoEmOutroFunil`
-   * (`lib/automation/actions/create-or-move-lead.ts`), que procura o negócio
-   * ABERTO do contato em OUTRO funil. O dublê de `tests/helpers/stages-db-double.ts`
-   * — o que dá para rodar sem banco — aprendeu o ramo junto com a #992; ESTE, o
-   * dublê próprio da suíte de invariantes, ficou para trás. Sem ele a chamada
-   * estoura `TypeError`, cai no `catch (err)` do `execute` e volta como
-   * `status: "failed"`: o invariante mediria o dublê, não o código — e a suíte
-   * que roda contra o Postgres de verdade é justamente a que não pode medir isso.
-   *
-   * O SQL sai como `<>` de propósito, não como `not (col = v)`: é o que o
-   * PostgREST manda, e os dois divergem em coluna NULA — `col <> v` não é
-   * verdadeiro quando `col` é nulo, então a linha nula NÃO casa. É a semântica
-   * que o produto enxerga contra o banco.
-   */
   neq(col: string, val: unknown): this {
     this.filters.push({ op: "neq", col, val });
     return this;
@@ -221,9 +192,6 @@ function fakeAdminClient(): SupabaseClient {
     from: (table: string) => new FakeQuery(table),
     rpc: (name: string, params: Record<string, unknown>): Promise<QResult> => {
       return (async () => {
-        // A JUNÇÃO (#2888, migration 0682): quem soma as etiquetas é a função,
-        // DENTRO do UPDATE. O dublê só a chama — é a mesma instrução que roda em
-        // produção, e o que volta é o que o RETURNING devolveu.
         if (name === "fn_lead_adicionar_etiquetas" || name === "fn_contato_adicionar_etiquetas") {
           const p = params as unknown as { p_org: string; p_lead?: string; p_contato?: string; p_etiquetas: string[] };
           const id = String(name === "fn_lead_adicionar_etiquetas" ? p.p_lead : p.p_contato);

@@ -1,27 +1,3 @@
-/**
- * MAIS DE UMA CONDIÇÃO no `mostrar_quando` (issue #4041) — o OU.
- *
- * O caso real que abriu a issue é de agência de viagens: os campos de voo
- * (localizador, horários) só fazem sentido quando o negócio tem aéreo, e o
- * aéreo aparece de DUAS formas na mesma lista de escolhas — marcado como
- * "Passagem aérea" ou dentro de um "Pacote". Com uma condição só, ou os campos
- * somem dos cards de Pacote, ou aparecem em hospedagem, seguro e passeio.
- *
- * O que este arquivo prende, e por quê:
- *
- *   1. o schema ACEITA a lista (senão a chave é descartada como desconhecida,
- *      `camposDoFunil` nem a vê e a tela mostra tudo — a feature existiria só
- *      no PR);
- *   2. o campo aparece quando a PRIMEIRA condição é verdadeira, quando a
- *      SEGUNDA é, e some quando as DUAS são falsas — os três com o valor
- *      literal de cada avaliação;
- *   3. a régua é UMA: `campoVisivel`/`camposVisiveis` servem a tela
- *      (`CustomFieldsEditor`), o card (`LeadFieldsForm`) e a validação do
- *      servidor (`validaCamposExigidos`) — não há segunda cópia do OU;
- *   4. os lados opostos: condição única antiga (e o JSON gravado) intacta,
- *      lista vazia, campo inexistente, operador inválido e campo OCULTO não
- *      cobrado.
- */
 import { describe, expect, it } from "vitest";
 
 import { camposDoFunil } from "@/lib/leads/campos-do-funil";
@@ -208,9 +184,6 @@ describe("camposVisiveis com lista — a régua que a tela e o servidor comparti
 
 describe("as linhas da tela x os itens do JSON (#4041)", () => {
   it("a linha em branco do '+ condição' CONTINUA na tela — some só no save", () => {
-    // O editor monta uma linha por item da lista; se a leitura descartasse a
-    // linha vazia, o botão "+ condição" não acrescentaria nada e o índice de
-    // "remover"/"editar linha" passaria a apontar para a condição vizinha.
     const comBranco = { modo: "qualquer" as const, condicoes: [PRIMEIRA, { campo: "" }] };
     expect(condicoesDeclaradas(comBranco)).toHaveLength(2);
     expect(condicoesDeclaradas(comBranco)[1]).toEqual({ campo: "", operador: "igual" });
@@ -231,9 +204,6 @@ describe("os lados opostos (#4041)", () => {
   });
 
   it("(b) lista VAZIA não esconde o campo: ilegível é fail-open, e o schema recusa a gravação", () => {
-    // Escolha de desenho: `[]` não está no formato, então a leitura é
-    // "condição ilegível" e mostra — o default mais seguro, porque esconder
-    // por um valor que ninguém digitou esconderia dado de todo card.
     expect(campoVisivel({ modo: "qualquer", condicoes: [] }, { [TIPO]: "Hospedagem" })).toBe(true);
     expect(mostrarQuandoSchema.safeParse({ modo: "qualquer", condicoes: [] }).success).toBe(false);
   });
@@ -245,9 +215,6 @@ describe("os lados opostos (#4041)", () => {
         { campo: "outro_apagado", contem: AEREO },
       ] }),
     ];
-    // A régua que a tela e o servidor usam (`camposVisiveis`) conhece a LISTA de
-    // campos, e é ela que sabe que a origem sumiu: condição apontando para nada
-    // é ilegível e o campo APARECE — o mesmo fail-open de sempre.
     expect(() => camposVisiveis(campos, {})).not.toThrow();
     expect(camposVisiveis(campos, {}).map((c) => c.key)).toEqual(["localizador"]);
     // `campoVisivel` (uma condição contra um saco de valores, sem a lista) não

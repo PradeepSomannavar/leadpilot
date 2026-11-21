@@ -1,37 +1,3 @@
-/**
- * #3416 — Abrir o QR sem parear NÃO ocupa o número do plano.
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- *
- * No assistente do primeiro acesso (ou em Conexões › Conectar novo WhatsApp) a
- * pessoa abre o QR e não lê. O WAHA derruba a sessão em `FAILED` quando o
- * código expira e a linha fica de pé: ela conta no "Máximo de números conectados"
- * (as duas réguas contam linha com `archived_at is null`), a faixa vermelha
- * anuncia "WhatsApp sem nome está desconectado" e a Central ganha dois críticos —
- * um quando o QR foi pedido, outro quando expirou. Para quem só testa o produto,
- * parece que quebrou.
- *
- * ─── O que estes casos prendem, na ordem em que a pessoa vive ───────────────
- *
- *   A) pedido do QR → nenhum aviso; expiração → a linha é ARQUIVADA, nunca
- *      vira `FAILED`; o contador do plano cai para zero; a faixa não aparece;
- *      o assistente volta a `NOT_STARTED` (deixa conectar de novo);
- *   B) a sessão que JÁ pareou segue contando, avisando e aparecendo — regressão
- *      zero medida, não afirmada;
- *   C) a faixa não anuncia sessão sem número mesmo quando a linha sobrevive
- *      (legado de antes do fix);
- *   D) as três cercas do arquivamento: reserva em execução, sessão com número
- *      e história pendurada.
- *
- * ─── Por que entra pelo CAMINHO DE PRODUÇÃO ─────────────────────────────────
- *
- * O evento entra por `dispatchWahaEvent`, o mesmo roteador dos webhooks reais, e
- * o que se afirma é o EFEITO: linhas na tabela, itens na Central, o retorno de
- * `lerUsoDaOrganizacao` (o contador que a tela de assinatura mostra) e o que
- * `listarConexoesCaidas` entrega à faixa. Asserção sobre texto-fonte doeria
- * verde com a chamada dentro de `if (false)` — este repo já viu esse sabote
- * sobreviver em `tests/unit/channel-health-aviso.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { descartarSessaoQueNuncaPareou } from "@/lib/channels/descartar-sem-parear";
@@ -47,20 +13,6 @@ const ORG = "00000000-0000-4000-8000-000000000001";
 const SESSAO = "11111111-1111-4111-8111-111111111111";
 const PAREADA = "22222222-2222-4222-8222-222222222222";
 
-/**
- * Um banco em memória que devolve o que o CÓDIGO pediu, não o que a linha tem.
- *
- * Cada `from()` tem o SEU pedido — não dá para dividir: `lerUsoDaOrganizacao`
- * monta duas cadeias no mesmo `Promise.all` e elas só são resolvidas depois que
- * as duas montaram. Um `req` compartilhado faria as duas contagens voltarem o
- * mesmo número.
- *
- * A projeção é o coração: `select("phone_number")` sem a coluna no select devolve
- * objeto SEM a chave, e é isso que o ingest lê (`"phone_number" in linha`). Uma
- * regressão que tire a coluna do select deixa o arquivamento mudo e estes casos
- * ficam vermelhos — exatamente o que um dublê que devolve a linha inteira
- * esconderia.
- */
 function banco() {
   let antesDeArquivar: (() => void) | undefined;
   let arquivamentoSemRecibo = false;
@@ -84,12 +36,6 @@ function banco() {
     );
   };
 
-  /**
-   * `metadata->>onboarding.eq.true,waha_session_name.eq.x` — o `.or()` da reserva —
-   * e `provider.neq.waha,phone_number.not.is.null,status.not.in.(FAILED,STOPPED)`,
-   * o da contagem de vagas (`lib/cobranca/uso.ts`). A vírgula dentro de `in.(…)`
-   * não separa condição.
-   */
   const casaOr = (expressao: string, linha: Linha): boolean =>
     (expressao.match(/[^,(]+(?:\([^)]*\))?/g) ?? []).some((pedaco) => {
       const [campo, ...partes] = pedaco.split(".");
@@ -383,9 +329,6 @@ describe("cenário A — abriu o QR, não leu, expirou", () => {
     expect(corpo.data.status, "o assistente continuou com a sessão que expirou").toBe(
       "NOT_STARTED",
     );
-    // E a linha não foi apagada: é ela que `connectWahaChannel` ressuscita no
-    // clique seguinte (`tests/unit/canal-arquivado-caminho-de-volta.test.ts`,
-    // "retomar o pareamento ressuscita", roda junto no gate).
     expect(b.linhas("channel_sessions")).toHaveLength(1);
     expect(await loadOnboardingChannel(b.admin as never, ORG)).toMatchObject({
       archived_at: expect.any(String),
@@ -447,18 +390,6 @@ describe("a faixa — sessão sem número não é conexão caída", () => {
   });
 
   it("⭐ canal caído COM apelido e sem número gravado CONTINUA na faixa", async () => {
-    // O outro lado da régua, medido no e2e que derrubou o CI:
-    // `tests/e2e/atender-pelo-celular.spec.ts`, caso A-6 — o teste semeia um
-    // canal `FAILED` com `display_name` e SEM `phone_number` e cobra a faixa
-    // visível. É conexão de alguém: sem número gravado, a faixa é o ÚNICO aviso
-    // que essa queda tem. O fix #3416 cala a linha SEM número E SEM nome (o
-    // caso acima); calar esta também seria trocar um alarme falso por um alarme
-    // apagado.
-    //
-    // Esta asserção não é redundante com a de cima: no CI o defeito de régua
-    // passou batido pelo unit e só o e2e pegou (sabotagem medida: reverter o
-    // filtro para `phone_number` só e o gate local fica rc=0). É por isto que
-    // ela existe — o regresso tem de custar verde AQUI.
     b.semear("channel_sessions", [
       linhaSemNumero({
         id: "66666666-6666-4666-8666-666666666666",

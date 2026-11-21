@@ -1,34 +1,3 @@
-/**
- * A MÉTRICA DO OPERADOR TEM A DIMENSÃO DO AGENTE QUE A TELA MOSTRA.
- *
- * ## O que este arquivo protege
- *
- * O invariante 7 (`docs/doctrine/sistema-vivo.md`) não pede que o desfecho seja
- * gravado — pede que ele **volte e mude a decisão seguinte**. O painel do papel
- * Operador (`PainelDoOperador`) é o consumidor declarado dessa volta, e ele vive
- * dentro de `/app/ai/agents/[id]`: a página de **um** agente. A frase
- * *"tinha algo a registrar e nenhuma capacidade marcada — o que resolve é marcar
- * abaixo"* manda agir no `ToolPicker` daquele agente e de mais nenhum.
- *
- * Uma métrica agregada por organização na página de um agente aponta uma ação
- * concreta e errada: numa organização com dois agentes, o painel de A manda
- * mexer nas capacidades de A por causa de turnos de B. E *"se ele parar de agir,
- * alguém vê"* (spec 16 §7) fica falsa por agente.
- *
- * ## A armadilha do conserto ingênuo — falha-em-verde
- *
- * Filtrar por agente **só no leitor** é pior que não filtrar: `event_log` não tem
- * coluna de agente, e o payload que o Operador gravava não levava `agent_id`. Um
- * filtro sobre chave que ninguém escreve casa zero linha, e o painel diria
- * *"Nenhuma conversa passou por aqui"* para sempre. Por isso o último bloco faz a
- * ida e volta: grava pelo EMISSOR real (`registrarDesfecho`) e lê pela rota.
- *
- * ## Por que o dublê aplica os filtros de verdade
- *
- * Um mock que devolvesse contagem fixa mediria que a rota chama `.eq()`, não que
- * ela **conta certo**. O dublê avalia cada filtro contra as linhas, com a
- * semântica de SQL que importa aqui: comparação com NULL não casa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createClient } from "@/lib/supabase/server";

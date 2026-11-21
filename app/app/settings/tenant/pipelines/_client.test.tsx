@@ -1,18 +1,3 @@
-/**
- * O editor de CAMPOS do funil — o que ele oferece e o que ele deixa editar.
- *
- * O defeito que estes testes trancam: a lista de tipos desta tela era digitada
- * à mão e ficou menor que a de `customFieldSchema`. `multiselect` era aceito
- * pelo schema, gravado pela API e desenhado no dossiê do contato, mas não
- * existia aqui — então um campo desse tipo abria com o seletor EM BRANCO (nenhum
- * `SelectItem` casava com o `value`) e sem a linha de opções, que só aparecia
- * para `select`. Quem administrava via um campo aparentemente corrompido, sem
- * como editar, e o conserto intuitivo (escolher um tipo qualquer para tirar o
- * branco) rebaixava a escolha múltipla para escolha única.
- *
- * Por isso os testes medem o par: a tela OFERECE todo tipo que o schema aceita,
- * e mostra as opções para TODO tipo de lista fechada — não só para `select`.
- */
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -58,14 +43,6 @@ import {
   type PipelineRow,
 } from "./_client";
 
-/**
- * OS DOIS "ABRIR" DA TELA (issue #3176) — o editor do funil e a lista de um campo.
- *
- * O editor de um funil só MONTA quando ele é expandido, e as opções de um campo
- * de lista nascem RECOLHIDAS num resumo. Por isso todo caso que olha para
- * dentro do editor (ou para as opções) abre o que quer ver antes de medir — e é
- * só isso: o comportamento testado abaixo é o de sempre.
- */
 function abrirEditores(): void {
   const botoes = screen.queryAllByRole("button", {
     name: /Edit this pipeline's vocabulary and fields/i,
@@ -78,10 +55,6 @@ function abrirOpcoes(posicao: number, qualFunil = 0): void {
   fireEvent.click(screen.getAllByTestId(`abrir-opcoes-${posicao}`)[qualFunil]!);
 }
 
-/**
- * Uma lista LONGA, com apelidos — o formato que a importação CSV grava e o caso
- * de controle da issue #3176 (a agência com 297 destinos e 756 hospedagens).
- */
 function listaLonga(prefixo: string, quantas: number) {
   return Array.from({ length: quantas }, (_, i) => ({
     value: `${prefixo}-${i}`,
@@ -154,14 +127,6 @@ describe("tipos de campo que a tela do funil oferece", () => {
   });
 });
 
-/**
- * O SELETOR DE TIPO FALA A LÍNGUA DE QUEM CONFIGURA (issue #3037).
- *
- * O dono do negócio via `multiselect` e `searchable_select` no seletor sem
- * saber qual era a lista de várias escolhas e qual era a pesquisável. O `value`
- * continua técnico — é o que o schema e a API gravam —, mas o texto que a
- * pessoa lê passa a ser um rótulo em português, pelo `t()`.
- */
 describe("rótulos dos tipos de campo (#3037)", () => {
   it("o mapa cobre TODO tipo do schema, e nenhum rótulo é o nome técnico", () => {
     const doSchema = [...customFieldSchema.shape.type.options].sort();
@@ -203,18 +168,6 @@ describe("rótulos dos tipos de campo (#3037)", () => {
   });
 });
 
-/**
- * A COLUNA DO TIPO NÃO PODE CORTAR O RÓTULO (issue #3099).
- *
- * Com `md:grid-cols-[1fr_1fr_8rem_auto]`, o gatilho ficava com ~91 px de texto:
- * "Lista de várias escolhas" (152 px) e "Lista de varias opciones" (154 px)
- * apareciam cortados, sem reticências. A coluna agora tem 13rem (208 px, ~172 px
- * de texto) — 18 px de folga sobre o maior rótulo em espanhol.
- *
- * O jsdom não mede layout, então este teste guarda o que o código DECLARA (a
- * largura da coluna e o `title` com o rótulo inteiro). A medida real por
- * `getBoundingClientRect`, em pt e es, é a prova pela tela.
- */
 describe("a coluna do tipo não corta o rótulo (#3099)", () => {
   it("declara 13rem para a coluna, e não os 8rem que cortavam", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
@@ -270,12 +223,6 @@ describe("um campo multiselect já gravado", () => {
   });
 });
 
-/**
- * Um funil cujo único campo é uma lista fechada AINDA SEM opções — o estado de
- * quem acabou de criar o campo e vai digitar a primeira. Os testes de digitação
- * partem daqui: com a lista já cheia, a vírgula some no meio do valor existente
- * e o defeito fica escondido atrás do texto que já estava lá.
- */
 const FUNIL_SEM_OPCOES: PipelineRow = {
   id: "22222222-2222-4222-8222-222222222222",
   name: "Sales",
@@ -286,13 +233,6 @@ const FUNIL_SEM_OPCOES: PipelineRow = {
   },
 };
 
-/**
- * Digita TECLA A TECLA, relendo o valor ATUAL do input antes de acrescentar a
- * seguinte — é o que o navegador faz, e é o que reproduz o defeito. Um único
- * `fireEvent.change` com o texto inteiro passa longe: sem um "valor anterior"
- * sendo relido entre as teclas, o item vazio que a vírgula cria não chega a
- * atrapalhar.
- */
 function digitar(input: HTMLInputElement, texto: string): void {
   for (const tecla of texto) {
     fireEvent.change(input, { target: { value: input.value + tecla } });
@@ -308,9 +248,6 @@ describe("o input de opções de um campo de lista fechada", () => {
     const opcoes = screen.getByLabelText(/Field options 1/i) as HTMLInputElement;
     digitar(opcoes, "Dor,");
 
-    // O item vazio que a vírgula criou sobrevive à digitação, e o `join(", ")`
-    // o devolve como o separador visível. Descartá-lo já no `onChange` deixaria
-    // o campo em "Dor" — a vírgula some e a próxima palavra cola.
     expect(opcoes).toHaveValue("Dor, ");
   });
 
@@ -355,9 +292,6 @@ describe("o input de opções de um campo de lista fechada", () => {
     await vi.waitFor(() => expect(updatePipelineConfig).toHaveBeenCalledTimes(1));
 
     const patch = vi.mocked(updatePipelineConfig).mock.calls[0]?.[1];
-    // O vazio morre no `handleSave` (o schema exige `label` não-vazio) e as
-    // opções de verdade ficam. Um filtro no `onChange` faria a segunda opção
-    // nunca chegar aqui.
     expect(patch?.fields?.[0]?.options?.map((o) => o.label)).toEqual(["Dor", "Budget"]);
   });
 
@@ -420,21 +354,6 @@ describe("lista pesquisável: editar as opções à mão depois de importar (#25
   });
 });
 
-/* ────────────────────────────────────────────────────────────────────────── */
-
-/**
- * O EDITOR DE `obrigatorio_em` (CR do mantenedor no PR #1688): a régua nasceu
- * no schema e não tinha TELA — quem operava não conseguia ligar a regra
- * principal do #1536. O que estes casos prendem:
- *
- *  1. a tela OFERECE as etapas do funil + "ao ganhar" + "ao perder" (as três
- *     chaves que `campoExigidoNoDestino` lê — nem mais, para não prometer
- *     gatilho que o servidor não pergunta);
- *  2. a marca vira `obrigatorio_em` no patch gravado pela ÚNICA porta de
- *     escrita do settings (`updatePipelineConfig`);
- *  3. desmarcar tudo APAGA a chave: um funil intocado continua idêntico ao de
- *     antes do #1536 (critério de aceite nº 3), em vez de ganhar `{}` morto.
- */
 describe("editor de obrigatorio_em do funil (#1536)", () => {
   const ETAPA_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const ETAPA_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -622,10 +541,6 @@ describe("escreveMostrarQuando — o item 'ainda não escolhi' não vira valor",
 });
 
 describe("mais de uma condição no 'mostrar quando' (#4041)", () => {
-  // O terceiro lugar da régua: o EDITOR. Ele monta a lista, e o que ele grava
-  // tem de ser exatamente o que `campoVisivel` e `validaCamposExigidos` leem —
-  // por isso os dois lados usam `mostrarQuandoSchema`, e o formato de uma
-  // condição só continua sendo o JSON antigo.
   const AEREO = { campo: "tipo_servico", operador: "contem" as const, valor: "Passagem aérea" };
   const PACOTE = { campo: "tipo_servico", operador: "contem" as const, valor: "Pacote" };
 
@@ -660,9 +575,6 @@ describe("mais de uma condição no 'mostrar quando' (#4041)", () => {
   });
 
   it("o 'todas' escolhido com uma linha ainda incompleta não volta a ser 'qualquer'", async () => {
-    // A linha em branco do "+ condição" deixa a lista ilegível para a LEITURA
-    // (`leituraDe`), e o modo não pode depender dela: senão o seletor volta
-    // para "qualquer" e o save grava um OU onde a pessoa escolheu E.
     const {
       adicionaCondicao,
       escreveCondicaoNoIndice,
@@ -738,10 +650,6 @@ describe("editor: duas condições de mostrar no mesmo campo (#4041)", () => {
   // "chamado uma vez" mede o arquivo inteiro, e não este save.
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
 
-  // O caso real da issue: os campos de voo aparecem quando o Tipo de serviço é
-  // "Passagem aérea" OU "Pacote". A tela tem de abrir com AS DUAS linhas e o
-  // seletor de modo, e o save tem de levar a lista inteira — sem uma das duas
-  // condições virar uma segunda definição do campo.
   const CONDICOES = [
     { campo: "tipo_servico", operador: "contem" as const, valor: "Passagem aérea" },
     { campo: "tipo_servico", operador: "contem" as const, valor: "Pacote" },
@@ -811,10 +719,6 @@ describe("editor: duas condições de mostrar no mesmo campo (#4041)", () => {
 });
 
 describe("'Este campo pertence a' só no funil padrão (#2791)", () => {
-  // A ficha do contato lê as definições SÓ do funil padrão (/api/v1/pipelines/default).
-  // Marcar "Contato" num funil secundário tiraria o campo do card sem levá-lo à
-  // ficha: ele sumiria de toda tela. A régua é a da rota: `is_default`, senão o
-  // primeiro da lista (que a página entrega por `position`).
   const campo = (escopo?: "contato") => ({
     fields: [{ key: "cpf", label: "CPF", type: "text", ...(escopo ? { escopo } : {}) }],
   });
@@ -866,16 +770,6 @@ describe("'Este campo pertence a' só no funil padrão (#2791)", () => {
   });
 });
 
-/**
- * A LISTA PESQUISÁVEL COM MÚLTIPLA ESCOLHA — O CONTROLE NO EDITOR DO FUNIL
- * (#3182).
- *
- * Sem uma TELA para ligar o modo múltiplo, a chave nasceria no schema e ninguém
- * conseguiria marcá-la — o mesmo defeito de `obrigatorio_em` no #1536. O
- * controle é do `searchable_select`, grava pela porta única de escrita
- * (`updatePipelineConfig`) e desmarcar APAGA a chave, para o funil intocado
- * continuar idêntico ao de antes.
- */
 describe("lista pesquisável: o controle de múltipla escolha no funil (#3182)", () => {
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
   const salvar = () =>
@@ -974,31 +868,6 @@ describe("o botão de acrescentar campo e a cota do negócio (#3111)", () => {
   });
 });
 
-/* ────────────────────────────────────────────────────────────────────────── */
-
-/**
- * O EDITOR DE FUNIS COM LISTAS LONGAS (issue #3176) — opções recolhidas e
- * editor sob demanda.
- *
- * O defeito, do jeito que o autor da issue mediu: numa agência de viagens (297
- * destinos, 756 hospedagens, os mesmos campos em 3 funis) a página gastava
- * mais de 45 s num `Runtime.evaluate` sem resposta, logo depois de carregar —
- * porque montava o editor de TODOS os funis com as opções de TODOS os campos,
- * apelidos inclusos, de uma vez.
- *
- * O que estes casos prendem, e por quê:
- *
- *  1. o editor de cada funil só MONTA quando é expandido — e a contagem de nós
- *     do DOM, antes e depois, é o alvo medido (o relógio do navegador é
- *     instável; o número de nós não é);
- *  2. as opções de um campo de lista nascem RECOLHIDAS, com o RESUMO
- *     ("756 opções · Importar CSV · Exportar CSV") — ninguém monta 756 linhas
- *     que ninguém pediu;
- *  3. abrir a lista mostra as opções DAQUELE campo, com busca, e não mais que
- *     uma página de cada vez;
- *  4. o resto do editor continua igual: importar CSV, apelidos e `value`
- *     canônico preservados, e o exportar CSV no MESMO dialeto da importação.
- */
 describe("Configurações › Funis com listas longas (#3176)", () => {
   const VIAGENS_1 = funilDeViagens(1, "Viagens 1");
   const VIAGENS_2 = funilDeViagens(2, "Viagens 2");
@@ -1110,9 +979,6 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
   });
 
   it("exportar CSV sai ao lado do importar, no MESMO dialeto, e o arquivo volta pelo Importar", () => {
-    // O download de verdade depende de `URL.createObjectURL` (que o jsdom não
-    // implementa): sem ele o arquivo sai por uma URL `data:` — é o que o teste
-    // lê aqui, depois de interceptar o clique da âncora para não navegar.
     const semObjectURL = (URL as { createObjectURL?: unknown }).createObjectURL;
     (URL as { createObjectURL?: unknown }).createObjectURL = undefined;
     const links: string[] = [];
@@ -1151,9 +1017,6 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
 
 describe("organização sem nenhum funil", () => {
   it("manda criar em Funis, com link — e não para quem instalou o sistema", () => {
-    // O texto dizia que criar funil "é feito por quem instalou o sistema, direto
-    // no banco". Falso desde que a lista de Funis ganhou o botão "Novo funil":
-    // o dono ficava procurando alguém para fazer o que ele mesmo faz num clique.
     render(<PipelinesClient pipelines={[]} podeEditarConfig />);
     const vazio = screen.getByTestId("sem-funil-configuracao");
     expect(vazio.textContent).not.toMatch(/banco|quem instalou/i);
@@ -1165,20 +1028,6 @@ describe("organização sem nenhum funil", () => {
   });
 });
 
-/* ────────────────────────────────────────────────────────────────────────── */
-
-/**
- * A ETAPA DE ENTRADA DAS CONVERSAS DO INBOX, PELA TELA (#3011 — CR do PR #3250).
- *
- * O ajuste já existia no BANCO: a etapa declarada valia, o fallback era
- * provado, e NINGUÉM CONSEGUIA LIGAR — nenhum ponto da interface mandava
- * `entrada_do_inbox` no patch que a tela envia ao `updatePipelineConfig`.
- *
- * O que estes casos prendem é o caminho inteiro: o admin escolhe a etapa NA
- * TELA, a escolha sai no patch da porta única de escrita, a tela reaberta
- * mostra a escolha feita — e, quando a etapa escolhida deixa de valer, o aviso
- * aparece em vez de a queda para a primeira etapa virar silêncio.
- */
 describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
   const ETAPA_ABERTA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const OUTRA_ABERTA = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
@@ -1353,16 +1202,6 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
   });
 });
 
-/**
- * O RECORTE DE ENCERRADOS ANTIGOS DO QUADRO (#2995) — o controle no editor.
- *
- * Este arquivo mede a PONTE da tela: o valor que já estava salvo volta marcado e
- * com os dias relidos, e o que a pessoa salva sai no payload do
- * `updatePipelineConfig`. Quem grava a chave no settings é a action (medida em
- * `app/actions/settings/updatePipelineConfig.test.ts`) e quem monta o quadro é a
- * rota (medida em `app/api/v1/pipelines/[id]/board/route.test.ts`) — sem os três,
- * o payload poderia sair certo e não chegar a lugar nenhum.
- */
 describe("o recorte de encerrados antigos do quadro (#2995)", () => {
   const comRecorte = (settings: Record<string, unknown>): PipelineRow => ({
     id: "55555555-5555-4555-8555-555555555555",
@@ -1481,23 +1320,6 @@ describe("o vocabulário do funil fala português (doc 249, resposta B)", () => 
   });
 });
 
-/* ────────────────────────────────────────────────────────────────────────── */
-
-/**
- * REABRIR O NEGÓCIO PERDIDO QUANDO O CONTATO VOLTA A ESCREVER (#4076) — a tela.
- *
- * O motor já sabe reabrir o card perdido dentro da janela (medido em
- * `tests/invariants/negocio-perdido-reabre.test.ts`), mas opção que ninguém
- * consegue ligar não existe: é o mesmo defeito da #3011, em que o ajuste estava
- * no banco e nenhum ponto da interface o mandava. Aqui se mede a PONTE — o valor
- * salvo volta marcado, e o que a pessoa salva sai no patch da porta única de
- * escrita, inclusive o `0` de quem DESLIGA (omitir a chave deixaria a janela
- * antiga gravada e continuaria reabrindo card).
- *
- * O controle só aparece no funil que o servidor lê — o padrão e o de clientes,
- * como o seletor de etapa de entrada: num funil secundário a escolha seria
- * salva e nunca usada.
- */
 describe("a janela do negócio perdido que volta (#4076)", () => {
   const comJanela = (settings: Record<string, unknown>): PipelineRow => ({
     id: "77777777-7777-4777-8777-777777777777",
@@ -1601,15 +1423,6 @@ describe("a janela do negócio perdido que volta (#4076)", () => {
   });
 });
 
-/**
- * O INTERRUPTOR "MOSTRAR NO RESUMO DA PASSAGEM" (issue #4303).
- *
- * O resumo que a pessoa lê ao assumir a conversa não mostrava os campos do
- * CARD — consumo em kWh, valor da conta. A opção é POR CAMPO e nasce
- * DESLIGADA; desmarcar APAGA a chave, como `multiple`, porque a definição é
- * jsonb e nenhum funil que já existe pode mudar de comportamento ao abrir
- * esta tela.
- */
 describe("mostrar no resumo da passagem (#4303)", () => {
   const FUNIL_DO_RESUMO: PipelineRow = {
     id: "66666666-6666-4666-8666-666666666666",
@@ -1677,18 +1490,6 @@ describe("mostrar no resumo da passagem (#4303)", () => {
   });
 });
 
-/**
- * AS CATEGORIAS DE PERDA SÃO DO FUNIL, NÃO DO CÓDIGO (#4437).
- *
- * Dois defeitos, na mesma tela:
- *  - a lista de opções era `CATEGORIAS_DE_PERDA` (fixa no código) somada à
- *    categoria atual do motivo — a organização não criava "Operacional" nem
- *    escondia "Mérito", e a categoria fora da lista só existia no motivo que já
- *    a tinha;
- *  - a categoria era buscada pelo TEXTO do motivo ao salvar, então renomear o
- *    motivo na caixa a apagava. O caso real do "Risco" gravado à mão antes
- *    desta tela existir é o controle de todos os casos abaixo.
- */
 describe("categorias de perda do funil (#4437)", () => {
   const FUNIL_DA_LOJA: PipelineRow = {
     id: "55555555-5555-4555-8555-555555555555",

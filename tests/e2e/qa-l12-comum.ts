@@ -22,15 +22,6 @@ export const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SE
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-/**
- * INSERT de fixture com reenvio — contra a INFRA, nunca contra o produto.
- *
- * Medido nesta máquina: o PostgREST deste stack perde a conexão com o Postgres
- * sob carga e responde 503 `PGRST002` ("Could not query the database for the
- * schema cache. Retrying.") por ~5 s enquanto recarrega o cache. Um `insert` de
- * FIXTURE que morre aí derruba o `beforeAll` e a sessão passa a medir o vizinho.
- * Nenhuma ASSERÇÃO do lote passa por aqui — só o preparo.
- */
 export async function insere(
   tabela: string,
   valores: Record<string, unknown>,
@@ -61,17 +52,6 @@ export async function login(page: Page, email: string, senha: string): Promise<v
   await page.goto("/app/inbox").catch(() => {});
   if (/\/app(\/|$|\?)/.test(page.url())) return;
 
-  /**
-   * O login é repetido até 4 vezes DE PROPÓSITO, e isso não relaxa asserção
-   * nenhuma — nenhuma medição do lote passa por aqui.
-   *
-   * Nesta máquina (load 80-120, 33 contêineres de outras sessões) o GoTrue
-   * perde a resolução de nome do Postgres por alguns segundos e devolve
-   * `auth.login_failed`; medido no log do servidor às 19:12:47 junto com
-   * "Could not query the database for the schema cache. Retrying.". Um login
-   * que falha por isso e derruba o teste faz a sessão medir o VIZINHO em vez
-   * do lote — que é o modo de falha que esta rodada precisa evitar.
-   */
   let ultimo = "";
   for (let i = 1; i <= 4; i++) {
     await page.goto("/login");
@@ -101,27 +81,11 @@ export async function captura(page: Page, nome: string): Promise<void> {
   await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true, animations: "disabled" });
 }
 
-/**
- * Abre uma conversa como quem clica nela.
- *
- * `/app/inbox/<id>` REDIRECIONA para `/app/inbox?id=<id>`; `?c=<id>` não abre
- * nada — a tela fica em "Selecione uma conversa" e toda medição do painel mede
- * o vazio. Esperar a URL final é determinístico e não relaxa asserção nenhuma.
- */
 export async function abreConversa(page: Page, conversaId: string): Promise<void> {
   await page.goto(`/app/inbox/${conversaId}`);
   await page.waitForURL(new RegExp(`/app/inbox\\?id=${conversaId}`), { timeout: 90_000 });
 }
 
-/**
- * Abre o quadro de um funil e insiste enquanto a MÁQUINA (não o produto) falhar.
- *
- * O cliente do quadro tem um teto de 10s na requisição e desenha
- * "Não consegui carregar este funil: A requisição não respondeu em 10000ms."
- * Numa máquina com load 80 isso acontece sem que nada esteja quebrado — e é a
- * diferença entre medir o lote e medir o vizinho. Recarregar é o que um humano
- * faria; se depois de 6 tentativas continuar, aí sim é achado.
- */
 export async function abreQuadro(page: Page, pipelineId: string, titulo: string): Promise<void> {
   for (let i = 1; i <= 6; i++) {
     await page.goto(`/app/pipelines/${pipelineId}`);

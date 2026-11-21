@@ -84,15 +84,6 @@ const payloadBase = {
 
 type Resposta = { data: unknown; error: { message: string } | null };
 
-/**
- * Supabase de mentira, encadeável, que responde por TABELA + MÉTODO + ORDEM.
- *
- * `then` na própria cadeia cobre o `await` direto da query de LISTA
- * (`...order(...)`), que é como o PostgREST devolve — sem ele a transferência
- * penduraria. `single` devolve a linha inserida (o handler faz
- * `insert(...).select(...).single()`); `update` é registrado para a asserção
- * de que a ORIGEM da transferência não foi encerrada.
- */
 function supabaseFake(responder: (tabela: string, metodo: string, ordem: number) => Resposta) {
   const ordens: Record<string, number> = {};
   const inseridos: Record<string, unknown>[] = [];
@@ -250,10 +241,6 @@ describe("crm_create_lead (MCP) — o mesmo escritor", () => {
     expect(inseridos).toHaveLength(0);
   });
 
-  // #2297, caminho 2: a chave faltava no `inputSchema` da ferramenta. O
-  // argumento passa pelo SHAPE, como o servidor MCP faz antes de chamar o
-  // handler — sem `custom_fields` declarado, o `z.object` descarta a chave aqui
-  // e a régua lá dentro recusa sem que o agente tivesse como evitar.
   it("com `custom_fields` no argumento, a MESMA criação na etapa exigente passa", async () => {
     const { cliente, inseridos } = criacao(EXIGENTE);
 
@@ -344,14 +331,6 @@ describe("transfereParaOFunil — a troca de funil da automação (create_or_mov
     expect(atualizacoes).toHaveLength(0);
   });
 });
-
-// ─── #2295: QUEM fica fora da régua é a ROTA de captação, não o ATOR ────────
-//
-// `webhook_source` é o ator do webhook de captação, mas também da automação
-// `create_or_move_lead` (criação e transferência) e da prospecção. A isenção é
-// a opção `exigirCamposDaEtapa: false`, que só a rota de captação passa.
-// Sabotagens que separam os desenhos: isentar por `ctx.actor.type` deixa os
-// dois primeiros vermelhos; ignorar a opção deixa o terceiro vermelho.
 
 const ctxDaAutomacao = {
   organization_id: ORG,

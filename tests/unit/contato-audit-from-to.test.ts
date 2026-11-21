@@ -1,35 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * L-06 — AUDIT COM `from/to`, EXCEÇÃO "NENHUMA".
- *
- * A regra escrita no catálogo do produto exige, em toda mutação de
- * `contacts.email`, `phone_number`, `cpf` e `consent`, uma entrada em
- * `api_audit_log` com **who / what / which / when / from / to**.
- *
- * O handler gravava só `fields: ["email"]` — os NOMES dos campos alterados.
- * Quem quisesse saber QUAL e-mail foi substituído não tinha onde olhar, e essa é
- * exatamente a pergunta que a fila de confirmação (spec 17 §4b) precisa
- * responder: sem o valor anterior, um e-mail dito de brincadeira apaga o correto
- * e não há como voltar.
- *
- * Aqui e não no invariante de banco porque `audit()` cria o PRÓPRIO client admin
- * (lib/audit/index.ts:55) e o `vitest.db.config.ts` aponta o Supabase para uma
- * porta inalcançável de propósito — a linha nunca chegaria ao Postgres de teste.
- * O que se mede é o que o handler MANDA auditar.
- *
- * Grafia `old_`/`new_` seguindo `team.role_changed`
- * (app/api/v1/team/[user_id]/_shared.ts:93-94, com guarda em
- * `tests/unit/team-role-change.test.ts`). O repo tem mais de uma grafia para
- * este conceito; escolher a que já é vigiada evita criar mais uma.
- */
-
-/**
- * Tipado com o parâmetro de verdade: `vi.fn(async () => undefined)` infere
- * `[]` como tupla de argumentos, e `mock.calls.at(-1)?.[0]` vira erro de tipo
- * ("tuple of length 0 has no element at index 0"). O espião precisa declarar o
- * que espia.
- */
 const auditSpy = vi.fn(async (_entrada: { metadata?: Record<string, unknown> }) => undefined);
 
 vi.mock("@/lib/audit", () => ({
@@ -45,10 +15,6 @@ const USUARIO = "c05e7a00-0000-4000-8000-0000000000a1";
 /** O contato como ele está no banco ANTES do PATCH. */
 let estadoAtual: Record<string, unknown>;
 
-/**
- * Client de mentira, do tamanho exato do que `patchContactHandler` usa:
- * um SELECT de pré-condição, um UPDATE com retorno, e `rpc` para o evento.
- */
 function clienteFalso(): unknown {
   return {
     from: () => ({
@@ -87,9 +53,6 @@ beforeEach(() => {
 
 describe("o handler MANDA auditar o par antes/depois", () => {
   it("o espião está ligado — sem isto, todo caso abaixo lê `{}` e passa medindo nada", async () => {
-    // Controle positivo do instrumento. Se o mock de `@/lib/audit` deixasse de
-    // interceptar (mudança de caminho do import, por exemplo), `metadata` viria
-    // vazio e as asserções de "não tem old_x" abaixo passariam TODAS.
     await patch({ email: "novo@exemplo.com" });
     expect(auditSpy, "audit() precisa ter sido chamado").toHaveBeenCalled();
   });

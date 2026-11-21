@@ -1,31 +1,3 @@
-/**
- * #2262 — A RETOMADA REENFILEIRA o passo que a PAUSA descartou.
- *
- * ## Os dois lados do mesmo defeito
- *
- * Durante a pausa (`paused_handoff`), o turno de envio que roda cai no guard da
- * #1913 (`lib/agent-engine/agent/followup-turn.ts`) e é descartado. Antes desta
- * mudança ele saía SEM gravar nada — o último evento da estadia seguia sendo o
- * `turn_enqueued` daquele job.
- *
- * A retomada (`ai.handoff_resolved`, `lib/followup/reactivity.ts`) devolve
- * `status='active'` e um `next_eval_at`, e o primeiro tick reavalia o nó. O
- * motor calcula `actionEnqueued = waitElapsed && !turnoDaAcaoDescartado(...)`
- * (`lib/followup/engine.ts`):
- *
- * - SEM rastro → `true`, o motor lê "turno ainda em voo", só RECHECA e não
- *   enfileira nada. A sequência fica parada no nó até o dead-man marcá-la
- *   `dead` com `action_turn_never_completed` — motivo falso, porque o worker
- *   estava vivo e quem descartou foi a pausa. **Este é o caso 1, o "antes".**
- * - COM `turn_discarded` → `false`, e o nó de `action` enfileira UM turno novo
- *   (`enqueue_turn`) com a chave do passo seguinte. **Caso 2, o "depois".**
- *
- * O lado do descarte (quem grava o rastro e em quais condições) é medido em
- * `tests/unit/followup-turn-so-sai-com-inscricao-viva.test.ts`.
- *
- * Roda sem Postgres: o adaptador é um dublê de `AdminClient`, mesmo desenho de
- * `tests/unit/nos-de-acao-do-followup-2065.test.ts`.
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -160,9 +132,6 @@ describe("#2262 — turno descartado durante a pausa não é reenfileirado na re
 
     expect(resumo.failed, "o tick não deveria falhar").toBe(0);
     expect(resumo.dead, "o dead-man ainda não cobrou").toBe(0);
-    // O defeito: o motor lê "turno em voo" e devolve `recheck` — scheduled
-    // sobe, mas NENHUM job nasce, e o `action_sent` que fecharia o passo nunca
-    // vem. É a sequência parada no nó.
     expect(c.jobs, "sem turn_discarded a retomada não reenfileira nada").toHaveLength(0);
     expect(c.eventosGravados).toEqual(["action_recheck"]);
     expect(c.patches[0]).toMatchObject({ current_node_id: "a1", status: "active" });
@@ -186,10 +155,6 @@ describe("#2262 — turno descartado durante a pausa não é reenfileirado na re
   });
 
   it("o rastro também ZERA o orçamento do dead-man — a retomada não nasce devendo rechecks", async () => {
-    // `rechecksOciososDaAcao` para no `turn_discarded`: a ociosidade medida é
-    // a DEPOIS do descarte. Sem isto, a retomada herdaria a dívida da estadia
-    // anterior e o dead-man marcaria o passo `dead` com
-    // `action_turn_never_completed` — motivo falso, porque o worker estava vivo.
     expect(rechecksOciososDaAcao([TURNO_ENFILEIRADO, TURNO_DESCARTADO], "a1")).toBe(0);
     // Controle: sem o rastro, o mesmo conjunto de eventos já vinha com dívida.
     expect(rechecksOciososDaAcao([TURNO_ENFILEIRADO], "a1")).toBe(1);

@@ -3,18 +3,6 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type * as ReactNS from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O TEXTO SUGERIDO PARA UM CLIENTE NÃO SEGUE PARA O CAMPO DE OUTRO (#1611).
- *
- * O `Composer` guarda o texto em `useState(initialDraft)`: trocar a prop não
- * limpa o campo. Sem remontar, abrir a conversa A por `?rascunho=` e depois
- * clicar na B deixava o texto escrito para A no campo de B, já sem a faixa de
- * origem — um clique em "enviar" e a mensagem ia para a pessoa errada.
- *
- * O composer aqui é uma SONDA com o mesmo mecanismo do real (`useState` do
- * valor inicial), para o teste medir a remontagem e não a prop.
- */
-
 const { ORG, CONV_A, CONV_B, DRAFT, linha } = vi.hoisted(() => {
   const ORG = "00000000-0000-4000-8000-0000000004aa";
   const CONV_A = "00000000-0000-4000-8000-0000000004a1";
@@ -41,9 +29,6 @@ const get = vi.fn(async (bruta?: string): Promise<unknown> => {
 });
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: (url: string) => get(url) } }));
-// As duas conversas JÁ estão na lista, como no uso real: a troca é instantânea
-// e o composer não desmonta entre uma e outra. Com a lista vazia, a busca por id
-// desmontaria o composer no meio da troca e o caso passaria sem a correção.
 const LISTA = { data: { pages: [{ data: [linha(CONV_A), linha(CONV_B)] }] }, realtimeStatus: "ok" };
 vi.mock("@/hooks/inbox/useConversationsRealtime", () => ({ useConversationsRealtime: () => LISTA }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));

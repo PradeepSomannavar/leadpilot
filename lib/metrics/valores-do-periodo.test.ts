@@ -1,18 +1,3 @@
-/**
- * As duas parcelas do período (fatia 2, item 1, da issue #3602).
- *
- * O que este arquivo cobra, e por quê:
- *
- *   · "vendido único" e "recorrência nova mensal" são números SEPARADOS — não
- *     existe campo com a soma das duas, porque somar é o defeito da issue;
- *   · `closed_at` fora da janela não entra em NENHUMA das duas;
- *   · negócio sem `recurring_value_cents` não vira recorrência (retrocompat:
- *     quem não preenche o campo vê o painel de antes);
- *   · recorrente sem periodicidade nasce MENSAL (regra 2 da régua da fatia 1) e
- *     periodicidade desconhecida NÃO é somada como se fosse mensal;
- *   · moeda diferente não soma: as parcelas do topo viram `null` e o corte
- *     honesto é `por_moeda`.
- */
 import { describe, expect, it } from "vitest";
 
 import { type NegocioComValor, separarValoresDoPeriodo } from "./valores-do-periodo";

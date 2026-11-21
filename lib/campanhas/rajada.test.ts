@@ -1,10 +1,3 @@
-/**
- * O envio rápido: a rodada manda em rajada, com o espaçamento e o prazo dela,
- * e para no primeiro desfecho que valeria para os envios seguintes.
- *
- * Relógio de mentira: `esperar` avança o tempo em vez de dormir, e cada envio
- * "leva" 300 ms. Assim o teste mede o ritmo de verdade sem levar 38 segundos.
- */
 import { describe, expect, it } from "vitest";
 
 import { desfechoParaARajada, rodarEmRajada, type DesfechoDeUm } from "./rajada";

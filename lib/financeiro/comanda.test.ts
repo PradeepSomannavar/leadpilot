@@ -1,9 +1,3 @@
-/**
- * A comissão é a conta que a rota faz ANTES do insert, e que a finalização não
- * refaz. Um erro aqui não aparece em teste de tela: a comanda fecha, o dinheiro
- * entra, o cliente vai embora satisfeito, e o que falta é a parte de quem
- * atendeu — descoberta no fim do mês, por uma pessoa conferindo à mão.
- */
 import { describe, expect, it } from "vitest";
 
 import { percentualDaComissao, totalDoItem, type RegraDeComissao } from "./comanda";
@@ -46,9 +40,6 @@ describe("percentualDaComissao", () => {
   });
 
   it("PESSOA + SERVIÇO vence as duas, mesmo sendo o MENOR percentual", () => {
-    // O caso que prova que a precedência é por especificidade, e não por valor:
-    // se ganhasse o maior, a combinação exata que alguém escreveu para este par
-    // seria ignorada sempre que fosse mais baixa.
     const regras = [
       regra({ event_type_id: MANICURE, percent: 30 }),
       regra({ attendant_user_id: ANA, percent: 40 }),

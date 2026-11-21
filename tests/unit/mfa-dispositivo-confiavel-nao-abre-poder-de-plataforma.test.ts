@@ -1,12 +1,3 @@
-/**
- * A FIAÇÃO de `agindoPeloPoderDePlataforma` dentro de `mfaEmDivida`.
- *
- * Todo teste que passa por `mfaEmDivida` mocka `@/lib/auth/poder-de-plataforma`
- * para responder `false` — então a linha que cobra o código do platform admin
- * agindo numa empresa onde não é admin podia sumir com a suíte verde. É ela que
- * cobre as server actions e rotas que autorizam por `escreveComoPlatformAdmin`
- * e perguntam `mfaEmDivida` sem passar pelo atalho de `requireRole`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { agindoPeloPoderDePlataforma } from "@/lib/auth/poder-de-plataforma";

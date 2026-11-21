@@ -1,50 +1,4 @@
 // @vitest-environment node
-/**
- * O PACOTE DO TITULAR, MEDIDO PONTA A PONTA — e a paridade entre o PDF e o
- * `data.json` que ele recebe (issue #2341).
- *
- * ─── O defeito que a issue descreve, e o que sobrou dele ────────────────────
- *
- * O PDF dizia "Informado na conversa (valor no arquivo de dados)" enquanto o
- * `data.json` subia para o Storage sem link no e-mail: o documento apontava
- * para um arquivo que quem o lê não tinha. Duas metades foram consertadas em
- * PRs separados — o PDF passou a imprimir o CPF mascarado (#2355) e o e-mail
- * passou a levar a ligação do arquivo (#2427, doc 103 A). O que faltava é o que
- * esta prova entrega: **ninguém media o pacote**.
- *
- * As provas que existiam mediam metades: `lgpd-texto-segue-o-pais` e
- * `art-15-entregue-no-pdf` chamam `sendExportEmail` com as duas URLs escritas à
- * mão — elas provam que o e-mail sabe desenhar um link que recebeu, não que o
- * worker o entrega; `lgpd-arquivo-do-titular-dourado` prova os bytes do arquivo
- * a partir de um payload construído no próprio teste; `lgpd-pdf-meet` prova o
- * texto do PDF sem arquivo nenhum ao lado. Nenhuma delas ficaria vermelha se o
- * worker trocasse as duas URLs, assinasse só o PDF, ou subisse um arquivo
- * diferente do que o link aponta — que é exatamente a família "a prova passa
- * sem provar".
- *
- * Aqui roda o `processLgpdExport` de VERDADE, com `renderLgpdPdf`,
- * `partesDoArquivoDoTitular` e `sendExportEmail` REAIS (só o banco, o Storage e
- * o transporte de e-mail são dublês). O que se mede:
- *
- *  1. os dois artefatos sobem, e o e-mail leva DUAS ligações distintas — cada
- *     uma para o caminho do seu artefato;
- *  2. o arquivo que a ligação aponta é o arquivo que subiu, e ele PARSEIA;
- *  3. **paridade**: tudo o que o PDF imprime do titular aparece no arquivo, com
- *     o mesmo texto — os dois lados da lista são conferidos contra os dois
- *     artefatos, então a lista não pode envelhecer calada;
- *  4. o CPF é a única assimetria, e é de propósito: o PDF imprime a máscara, o
- *     arquivo leva o valor bruto (é o arquivo que o titular recebe, não o
- *     contrário);
- *  5. controle: payload vazio continua gerando um `data.json` válido e o mesmo
- *     pacote — "vazio" não é "sem arquivo".
- *
- * ─── Por que Portugal entra ─────────────────────────────────────────────────
- *
- * O PDF de Portugal imprime a linha do art. 15.º, n.º 3 — "no ficheiro
- * data.json que acompanha este relatório". É a promessa EXPLÍCITA dentro do
- * documento; o caso mede que o e-mail que acompanha aquele PDF carrega a
- * ligação do arquivo. Sem isso, o n.º 3 volta a ser promessa solta.
- */
 import { createRequire } from "node:module";
 import { dirname, join, sep } from "node:path";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -61,11 +15,6 @@ const ADMIN = "33333333-3333-4333-8333-333333333333";
 const TITULAR = "ana@exemplo.invalid";
 const BUCKET = "lgpd-exports";
 
-/**
- * O que o worker resolve fora do banco: país da organização, marca de quem
- * processou e o piso de encarregado da instalação. O resto — PDF, arquivo,
- * e-mail — é o código de produção.
- */
 const d = vi.hoisted(() => ({
   admin: { valor: null as unknown },
   collectExportData: vi.fn(),
@@ -108,10 +57,6 @@ vi.mock("@/lib/email/roteador", () => ({
 import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
 import { processLgpdExport } from "@/workers/lgpd-export-worker";
 
-// ---------------------------------------------------------------------------
-// Banco e Storage falsos — o mínimo que o worker toca
-// ---------------------------------------------------------------------------
-
 type Pedido = Record<string, unknown>;
 
 interface Subida {
@@ -119,14 +64,6 @@ interface Subida {
   bytes: Buffer;
 }
 
-/**
- * `lgpd_requests` com a semântica dos filtros do PostgREST que o worker usa
- * (`eq`, `neq`, `or(...is.null / lt...)`); o UPDATE só toca as linhas que casam
- * todos eles — é a reivindicação que depende disso. O Storage guarda os BYTES
- * de cada subida (consumindo o `Readable`, que é como o worker entrega o
- * `data.json`) e assina cada caminho com uma URL que CARREGA o caminho: é
- * assim que o teste confere para onde cada ligação do e-mail aponta.
- */
 function criarAdmin() {
   const pedidos: Pedido[] = [
     {
@@ -248,17 +185,6 @@ function evento(): EventRow {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Corpus: o titular com dado em toda seção que o PDF imprime
-// ---------------------------------------------------------------------------
-
-/**
- * As strings que o PDF imprime sobre o titular. Cada uma é conferida nos DOIS
- * artefatos: se o PDF parar de imprimir, a primeira asserção cai e a lista é
- * corrigida; se o arquivo parar de levar, a segunda cai. É o par que faz a
- * "paridade" significar alguma coisa — uma lista que só olhasse o arquivo
- * passaria com um PDF que fala de outra pessoa.
- */
 const PARIDADE = [
   "Ana Souza", // contact.name
   TITULAR, // contact.email
@@ -444,10 +370,6 @@ function payloadDePortugal(): ExportPayload {
   } as unknown as ExportPayload;
 }
 
-// ---------------------------------------------------------------------------
-// O PDF como o titular o lê
-// ---------------------------------------------------------------------------
-
 async function textoDoPdf(bytes: Buffer): Promise<string> {
   const fontes =
     join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + sep;
@@ -478,10 +400,6 @@ beforeEach(() => {
   }));
   d.instalacao.mockImplementation(async () => ({ valor: null }));
 });
-
-// ---------------------------------------------------------------------------
-// Os casos
-// ---------------------------------------------------------------------------
 
 describe("o pacote do titular leva o data.json que o PDF resume (#2341)", () => {
   it("⭐ o e-mail do titular leva DUAS ligações distintas, cada uma para o seu artefato", async () => {
@@ -540,9 +458,6 @@ describe("o pacote do titular leva o data.json que o PDF resume (#2341)", () => 
       expect(arquivo, `o PDF imprime "${valor}" e o arquivo que o titular recebe não tem`).toContain(valor);
     }
 
-    // O CPF é a assimetria declarada: máscara no PDF, bruto no arquivo
-    // (issue #2341, saída B). Se um dia o PDF voltar a imprimir o bruto, isto
-    // cai — é o guarda da decisão.
     expect(texto).toContain("***.***.*89-01");
     expect(texto, "o PDF voltou a imprimir o CPF inteiro").not.toContain("123.456.789-01");
     // E o ponteiro para o arquivo não voltou: o valor sai no documento.

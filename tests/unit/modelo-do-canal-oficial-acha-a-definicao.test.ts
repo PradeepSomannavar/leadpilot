@@ -2,11 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { linhaDoEspelho } from "@/lib/channels/linha-do-espelho";
 
-// O sync do canal oficial grava `meta_templates` por `waba_id`, com
-// `channel_session_id` NULO; os parceiros gravam a conexão. Desde que o envio
-// passou a filtrar pela conexão da conversa, o canal oficial não achava a
-// própria linha: todo envio de modelo lançava `template_missing`.
-
 const ORG = "org-1";
 const OFICIAL = "sessao-oficial";
 const PARCEIRO = "sessao-parceiro";

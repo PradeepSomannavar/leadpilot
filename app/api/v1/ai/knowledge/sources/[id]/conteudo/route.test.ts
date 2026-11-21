@@ -1,38 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-/**
- * GET /api/v1/ai/knowledge/sources/[id]/conteudo — LER O MATERIAL NA TELA.
- *
- * A tela do acervo lista os materiais em grade e só oferecia "Ver o que ele
- * aprendeu" (os PEDAÇOS do índice). Não havia como abrir um material e ler o
- * conteúdo legível dele — o texto que a pessoa colou, os pares de pergunta e
- * resposta que ela cadastrou —, e por isso a equipe mantinha um sistema
- * externo só para consultar o que já estava aqui dentro.
- *
- * O que este arquivo guarda é a régua de LEITURA, e não uma busca nova:
- *
- *  1. **documento/texto colado** → o texto sai do blob guardado em
- *     `source_metadata.blob_path` (é a fonte da verdade; o índice é derivado).
- *  2. **FAQ** → saem os PARES de `ai_faq_items`, na ordem em que foram
- *     cadastrados.
- *  3. **material automático** (conversas/catálogo) → sai o que foi indexado,
- *     lido direto de `ai_chunks`, com o MESMO recorte da tela de trechos.
- *  4. **arquivo ilegível** → cai no índice em vez de abrir uma tela vazia.
- *  5. **nada legível** → a resposta diz o motivo, e não devolve vazio mudo.
- *
- * O papel é o mesmo do resto do acervo (>= manager), e a organização sai da
- * SESSÃO — nunca do caminho nem do corpo.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
-/**
- * A extração de arquivo é o ÚNICO ponto que fala com o Storage, e é ela que o
- * teste troca. `ErroDeExtracao` é a classe REAL do produto: a leitura decide o
- * recorte de falha por `instanceof`, e um dublê de outra classe mediria o dublê.
- */
 const { extrairMock, ErroDeExtracaoFalsa } = vi.hoisted(() => {
   class ErroDeExtracaoFalsa extends Error {
     readonly code = "extracao_falhou";
@@ -55,11 +26,6 @@ const ORG_ALHEIA = "99999999-9999-4999-9999-999999999999";
 const FONTE = "66666666-6666-4666-8666-666666666666";
 const VERSAO = "77777777-7777-4777-8777-777777777777";
 
-/**
- * Supabase falso: cada tabela devolve o que o caso pediu, e as consultas ficam
- * REGISTRADAS — é assim que se prova que o texto do blob venceu o índice, e que
- * a organização veio da sessão.
- */
 function supabaseFalso(opts: {
   fonte?: Record<string, unknown> | null;
   itens?: Record<string, unknown>[];
@@ -285,12 +251,6 @@ describe("ler o material na tela (#3059)", () => {
     expect(db.__filtros.some((f) => f.valor === ORG_ALHEIA)).toBe(false);
   });
 
-  /**
-   * O aviso de truncamento reusa a frase do diálogo de trechos ("Mostrando os
-   * primeiros trechos de N"), e lá o N é o TOTAL do material (`chunks_count`).
-   * Com `total = trechos.length`, um catálogo de 350 trechos aparecia "de 200",
-   * e um material de exatamente 200 acusava truncamento sem estar truncado.
-   */
   describe("o total do aviso é o do material, e não o que coube", () => {
     const duzentos = Array.from({ length: 200 }, (_, i) => ({
       id: `t${i}`,

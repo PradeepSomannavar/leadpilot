@@ -2,11 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { diasDeTesteRestantes, faixaDaCobranca, fraseDaFaixa } from "./faixa";
 
-/**
- * A faixa de teste grátis (spec da cobrança §9) aparece nos últimos 7 dias do
- * teste. Teste já acabado não mostra faixa: quem trata o vencido é a régua da
- * PR 3a, com aviso e suspensão.
- */
 const AGORA = new Date("2026-10-01T12:00:00Z");
 const em = (horas: number) => new Date(AGORA.getTime() + horas * 3_600_000).toISOString();
 

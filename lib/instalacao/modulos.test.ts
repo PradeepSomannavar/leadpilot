@@ -1,12 +1,3 @@
-/**
- * `MODULOS_OPCIONAIS` tem DOIS mecanismos por baixo (ver o cabeçalho de `./modulos.ts`):
- *
- *  - `banco_externo`: uma FLAG em `platform_config` — só o valor `ligado` liga (doc 37).
- *  - `honorarios`: um MÓDULO DE TABELA (ADR-0002) — a fonte é `modulos_instalados.estado`,
- *    escrita só por `fn_modulo_instalar`, nunca por esta tela.
- *
- * Os dois falham fechado: banco que não responde, ou que lança, nunca liga um módulo.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
@@ -16,12 +7,6 @@ import { CHAVE_DO_MODULO, esquecerMemoDosModulos, MEMO_DO_MODULO_MS, moduloLigad
 
 type Resposta = { data?: unknown; error?: unknown } | Error;
 
-/**
- * Um builder por tabela, chamável tanto como `.select().in()` (flag) quanto como
- * `.select().in().eq()` (módulo de tabela) — os dois formatos que `modulosLigados` usa,
- * cada um resolvendo pela mesma promessa no fim da cadeia (como o cliente real: qualquer
- * ponto da cadeia é `await`-ável).
- */
 function banco(porTabela: Record<string, Resposta> = {}) {
   const from = vi.fn((table: string) => {
     const resposta = porTabela[table] ?? { data: [], error: null };
@@ -134,9 +119,6 @@ describe("moduloLigadoComMemo (turno do agente)", () => {
     });
     expect(await moduloLigadoComMemo(db, "fluxos_atendimento", 1_000)).toBe(true);
     expect(await moduloLigadoComMemo(db, "fluxos_atendimento", 1_000 + MEMO_DO_MODULO_MS - 1)).toBe(true);
-    // Cada leitura de verdade é DUAS chamadas a `.from()` (flag + módulo de tabela, ver
-    // `modulosLigados`) — 1 leitura real = 2, não 1; o memo evita a SEGUNDA leitura, não a
-    // segunda chamada dentro da mesma leitura.
     expect(from).toHaveBeenCalledTimes(2);
     await moduloLigadoComMemo(db, "fluxos_atendimento", 1_000 + MEMO_DO_MODULO_MS + 1);
     expect(from).toHaveBeenCalledTimes(4);

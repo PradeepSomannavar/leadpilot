@@ -1,36 +1,3 @@
-/**
- * PONTA A PONTA da atribuição de anúncio de um lead de FORMULÁRIO — issue #3149,
- * ponta 3.
- *
- * ─── Por que este arquivo existe ─────────────────────────────────────────────
- *
- * Os testes que já existiam medem as peças SEPARADAS: o extrator do payload
- * (`lib/webhooks/elementor.test.ts`), a estampa no contato
- * (`lib/leads/atribuicao-de-anuncio.test.ts`) e o transporte da Meta
- * (`tests/unit/conversoes-meta-pela-pagina.test.ts`). Cada um verde com a costura
- * do meio quebrada — foi exatamente assim que o defeito do #2317/#3149 passou:
- * o mapa do form entregava o clique num campo do card, e o extrator (que só olha
- * `source_metadata`) não via nada.
- *
- * Este arquivo entra pela ROTA (`app/api/v1/webhooks/in/[token]/route.ts`) e vai
- * até `processarConversao` (`lib/conversoes/envio.handler.ts`), guardando os DOIS
- * saltos entre as peças:
- *
- *   SALTO 1 — a rota resolve o contato e chama `estamparAtribuicaoDoContato`,
- *            que grava pela RPC de primeiro toque. O teste lê o `p_metadata`
- *            REALMENTE enviado (nenhuma asserção sobre o que o mapeador devolveu
- *            antes de a rota decidir carimbar).
- *
- *   SALTO 2 — `processarConversao` lê a atribuição DO CONTATO
- *            (`lerAtribuicao`) e o corpo que o transporte monta para a Meta. A
- *            `source_metadata` que alimenta o segundo salto é a que a própria
- *            RPC carimbou no primeiro, e não uma montada à mão aqui: é essa
- *            continuidade que o teste guarda.
- *
- * O que NÃO é medido aqui: a resposta da Meta (o `fetch` é dublê) e a função do
- * banco (a RPC é dublê que armazena o `p_metadata`). A física do fio está em
- * `lib/plataformas-de-anuncio/meta/conversions.ts`, coberta pelos testes dela.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -70,11 +37,6 @@ const FONTE = {
   update_existing_lead_on_capture: false,
 };
 
-/**
- * Envio do Elementor Pro (a ação "Webhook"): colchetes, uma linha por
- * propriedade, e o clique do anúncio como CAMPO do formulário — o formato que o
- * mapeador dedicado lê e o genérico não.
- */
 function envioDoElementor(extra: Record<string, string> = {}): Record<string, string> {
   return {
     "form[id]": "57e8a20",
@@ -139,11 +101,6 @@ function resposta(tabela: string): { data: unknown; error: unknown } {
   return { data: null, error: null };
 }
 
-/**
- * A cadeia do PostgREST: todo método devolve a MESMA cadeia e o valor sai no
- * `await` — menos `insert`/`upsert`, que registram o que foi escrito (é como o
- * teste sabe que o contato nasceu antes de a RPC carimbar).
- */
 function cadeia(tabela: string): unknown {
   const proxy: unknown = new Proxy(() => undefined, {
     get(_alvo, prop) {
@@ -172,9 +129,6 @@ vi.mock("@/lib/supabase/admin", () => ({
     rpc: async (fn: string, args: Record<string, unknown>) => {
       h.rpc.push({ fn, args });
       if (fn === "fn_estampar_atribuicao_de_anuncio") {
-        // O banco faz o merge do `p_metadata` em `contacts.source_metadata`
-        // (primeiro toque). O dublê guarda O QUE A RPC RECEBEU: é o salto que
-        // este arquivo mede, sem reinterpretar o payload por fora.
         h.contato = {
           phone_number: "+5511988887777",
           source_metadata: args.p_metadata as Record<string, unknown>,
@@ -350,9 +304,6 @@ describe("o clique do anúncio do formulário chega à venda — pela rota e pel
   it("o lead que perdeu o telefone ainda fecha a venda: o `fbc` carimbado é a identidade", async () => {
     await capturar(envioDoElementor());
     h.fase = "conversao";
-    // O MESMO `source_metadata` que a rota carimbou, na linha sem telefone — o
-    // caso que a issue #3149 descreve: sem `ph` para reforçar, o que identifica a
-    // venda é o `fbc`/`fbp`.
     h.contato = { ...(h.contato as object), phone_number: null };
     const spy = vi
       .spyOn(globalThis, "fetch")

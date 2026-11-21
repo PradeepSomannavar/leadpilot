@@ -1,25 +1,4 @@
 // @vitest-environment node
-/**
- * O item 8 do desenho (#2147) — DURANTE UMA CONVERSA SÓ ENTRA LEITURA DE
- * VERDADE —, em três camadas que se defendem:
- *
- *  1. CLASSIFICAÇÃO: uma remota só é `read` quando o servidor anuncia
- *     `annotations.readOnlyHint === true` E quem administra marcou a ferramenta
- *     como leitura na escolha do agente (item 6). O resto é `write`.
- *  2. ESCOPO: uma remota de ESCRITA que chegue montada a um turno com contato
- *     passa POR `escritaCabeNoTurno` e é recusada com
- *     `escrita_sem_escopo_do_turno` — a regra da main (382f3c790), não uma
- *     variante dela. Classificá-la como `read` seria atravessá-la.
- *  3. ESCOLHA (b): sem a opção `mcp_externo_no_atendimento` do agente,
- *     `carregarServidorMcpExterno` não carrega servidor para turno com contato
- *     — nenhum turno de conversa, Conversador ou Operador. Com a opção, a
- *     identidade do contato vai forçada em cabeçalho (ver `externo.test.ts`).
- *
- * As três têm de estar de pé ao mesmo tempo: a 3 fecha o risco sem protocolo
- * novo no servidor alheio, a 2 garante que uma remota malclassificada não passa
- * se a 3 falhar, e a 1 é o que permite a 2 acontecer (hoje toda remota saía
- * como `read` e passava por fora da conferência).
- */
 import { describe, expect, it, vi } from "vitest";
 
 // A auditoria é observada, não sussurrada — e aqui ela só atrapalharia o
@@ -141,11 +120,6 @@ describe("uma remota só conta como leitura com as DUAS metades (item 8)", () =>
 
 // ─── 2. A regra da conversa ──────────────────────────────────────────────────
 
-// #4445 — a recusa da escrita remota em turno com contato deixou de ser a
-// genérica de escopo do turno (`escrita_sem_escopo_do_turno`) e passou a ser a
-// NOMEADA da liberação (`escrita_nao_liberada`, com ferramenta e conexão):
-// continua recusando, e a lista que a libera é explícita
-// (`lib/mcp/servidor-externo/escrita-liberada.ts`).
 describe("remota classificada como escrita é recusada no turno com contato", () => {
   it("recusa com `escrita_nao_liberada` — passa pela ponte, não por fora", async () => {
     const montadas = montar({ escolha: toolIdRemoto("erp_cancelar_pedido", "escrita"), contato: CONTATO });

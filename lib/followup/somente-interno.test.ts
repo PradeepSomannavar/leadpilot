@@ -3,16 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { FlowEdge, FlowGraph, FlowNode } from "./graph-schema";
 import { validateFlowForPublish } from "./validate-publish";
 
-/**
- * #1540 — "SOMENTE INTERNO": o fluxo marcou que não fala com o cliente, e a
- * publicação é a ÚLTIMA porta antes de o motor rodar.
- *
- * O critério de aceite é este: um fluxo somente interno com nó de envio é
- * RECUSADO na publicação. Aceitar calado daria ao operador a tela dizendo
- * "publicado" enquanto uma mensagem sairia para o cliente num fluxo que ele
- * achava interno — e a diferença não se vê até o cliente reclamar.
- */
-
 const pos = { x: 0, y: 0 };
 
 function trigger(id: string): FlowNode {

@@ -2,20 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * OS RANKINGS DE NEGÓCIOS GANHOS SEGUEM O PERÍODO DA TELA DE FATURAMENTO (#4280).
- *
- * A decisão do dono (doc 306) pôs "etiquetas que mais vendem" e "clientes que
- * mais compram" DENTRO da tela de Faturamento, sem tela nova. A promessa que
- * este arquivo prende é a que faz isso valer: os dois blocos leem o MESMO `de` e
- * `ate` que o relatório financeiro. Se um dia o bloco ganhar período próprio — ou
- * cair no "mês corrente do servidor" —, a tela mostra janeiro em cima e novembro
- * embaixo, e este caso reprova.
- *
- * Aqui a tela é montada inteira, com o cliente de API de dublê: o que se mede é a
- * URL pedida, que é o que de fato chega ao servidor.
- */
-
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));

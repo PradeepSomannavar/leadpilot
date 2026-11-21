@@ -5,27 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { STATUS_DO_DESTINATARIO, TERMINAIS_DE_DESPACHO, MOTIVOS_DE_EXCLUSAO } from "@/lib/campanhas/tipos";
 
-/**
- * OS TIPOS ESPELHAM A COLUNA (spec 21, fatia 1, etapa 2).
- *
- * `is_personal` nasce no banco (migration 0563) e cada leitura que monta selo,
- * filtro ou veto precisa pedi-la explicitamente — coluna que o SELECT não pede
- * chega como `undefined`, e `undefined` lido como "não é pessoal" é o defeito
- * que este arquivo existe para impedir.
- *
- * Os SELECTs são lidos DO FONTE (mesmo padrão de
- * `busca-do-inbox-nao-estoura-a-url.test.ts`): importar a constante mediria o
- * símbolo, não o comportamento — alguém tiraria a coluna do SELECT e o teste
- * continuaria verde sobre outra coisa.
- *
- * ─── SABOTAGEM (prova no CI) ───────────────────────────────────────────────
- * - Tirar `is_personal` de qualquer SELECT abaixo: o caso correspondente cai.
- * - Tirar `"personal"` de `STATUS_DO_DESTINATARIO`: cai "status personal";
- *   a paridade banco × TS é cobrada de verdade pelo invariante
- *   `vocabulario-banco-x-typescript` (par campaign_recipients.status).
- * Linha para reverter: o SELECT editado (ou `lib/campanhas/tipos.ts`).
- */
-
 const RAIZ = process.cwd();
 const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
 

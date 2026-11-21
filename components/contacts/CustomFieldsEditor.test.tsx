@@ -1,20 +1,3 @@
-/**
- * O CAMPO CONDICIONAL SOME DA TELA E O VALOR GRAVADO FICA (issue #2728).
- *
- * Este é o ponto de renderização EM SI: `CustomFieldsEditor` é o único
- * renderizador de campos personalizados que existe — a ficha do contato
- * (`EditContactDialog`), o painel do CRM na inbox (`CRMSidePanel`), o dossiê e
- * o diálogo de edição de lead (`LeadDossier` → `LeadFieldsForm`) passam todos
- * por ele. Esconder aqui é esconder nos quatro.
- *
- * O que reprova sem o conserto:
- *
- *   1. o import de `@/lib/schemas/mostrar-quando` falha (módulo não existe);
- *   2. sem filtro, `queryByLabelText` acha o campo condicional mesmo com a
- *      condição fora;
- *   3. um filtro que "conserta" limpando o valor — `registro` teria de voltar
- *      sem a chave, e é justamente o contrário: esconder não é limpar.
- */
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -287,9 +270,6 @@ describe("CustomFieldsEditor — lista pesquisável mostra o que a busca acha (#
   });
 
   it("a lista e a opção destacada são trazidas à vista dentro do container que rola", () => {
-    // A lista é `absolute` e abre para baixo; num campo perto do fim do dossiê
-    // ou do diálogo, ela nascia fora da área visível, e Enter gravava a opção
-    // destacada sem que ninguém a visse. O jsdom não implementa scrollIntoView.
     const original = Element.prototype.scrollIntoView;
     const vistos: Element[] = [];
     Element.prototype.scrollIntoView = function (this: Element) {
@@ -309,16 +289,6 @@ describe("CustomFieldsEditor — lista pesquisável mostra o que a busca acha (#
   });
 });
 
-/**
- * A LISTA PESQUISÁVEL COM MÚLTIPLA ESCOLHA NA FICHA (#3182).
- *
- * O defeito: o campo guardava UM `value` canônico, então o segundo fornecedor
- * escolhido sobrescrevia o primeiro; e o modo múltiplo que existia
- * (`multiselect`) despeja a lista INTEIRA de opções na ficha — inviável com as
- * listas longas de fornecedor/hotel. Aqui a régua é a mesma da lista
- * pesquisável (busca com apelidos, `value` canônico, recusa fora da lista) e o
- * que muda é o REGISTRO: uma lista, com os escolhidos como chips.
- */
 describe("CustomFieldsEditor — lista pesquisável com MÚLTIPLA ESCOLHA (#3182)", () => {
   const FORNECEDORES: CustomFieldDef[] = [
     {
@@ -416,10 +386,6 @@ describe("CustomFieldsEditor — lista pesquisável com MÚLTIPLA ESCOLHA (#3182
   });
 
   it("valor ÚNICO já gravado (o campo virou múltiplo depois) aparece como chip e sobrevive à próxima escolha", () => {
-    // Registro de antes da caixa "Permitir várias escolhas", ou gravado pelo
-    // diálogo de campos exigidos (seletor de valor único): é uma string, não
-    // uma lista. Sem tratá-la como lista de UM, ela some da ficha e a próxima
-    // escolha grava só o item novo — a "Consolidadora A" se perde.
     let gravado: unknown;
     function HarnessLegado() {
       const [v, setV] = useState<Record<string, unknown>>({ fornecedores: "consolidadora-a" });
@@ -442,15 +408,6 @@ describe("CustomFieldsEditor — lista pesquisável com MÚLTIPLA ESCOLHA (#3182
   });
 });
 
-/**
- * A MÚLTIPLA ESCOLHA COMPACTA (#2979, item 3).
- *
- * O defeito: o `multiselect` desenhava UMA CAIXINHA POR OPÇÃO — o "Tipo de
- * serviço" com 20 opções eram 20 caixinhas empilhadas no dossiê. Ele não pode
- * virar `select`, porque as automações fazem `contains` sobre a LISTA. Agora
- * usa o seletor da lista pesquisável múltipla (busca + chips), e o registro
- * continua o mesmo: a lista dos `value` das opções.
- */
 describe("CustomFieldsEditor — múltipla escolha compacta (#2979)", () => {
   const SERVICOS = Array.from({ length: 20 }, (_, i) => ({
     value: `servico-${i + 1}`,

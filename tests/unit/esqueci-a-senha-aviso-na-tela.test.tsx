@@ -1,29 +1,3 @@
-/**
- * QUEM ESCOLHEU "ESQUECI A SENHA" NUMA INSTALAÇÃO SEM SMTP VÊ O MOTIVO — E NÃO
- * "TENTE NOVAMENTE".
- *
- * ─── O defeito (#2755) ─────────────────────────────────────────────────────
- *
- * A action já distinguia o caso, mas a TELA não: todo erro virava "Não foi
- * possível enviar o e-mail. Tente novamente." Numa instalação sem SMTP isso é
- * instrução impossível — o e-mail não sai nunca, e a pessoa repete o gesto sem
- * ter como perceber que o problema é da instalação, não dela. O único lugar
- * que sabia o motivo era o log do update.sh, do lado oposto do produto.
- *
- * ─── Por que testar a tela e não só a action ───────────────────────────────
- *
- * Par do `tests/unit/esqueci-a-senha-sem-smtp-diz-o-motivo.test.ts`, pelo mesmo
- * motivo do par de `cadastro-sem-confirmacao-nao-manda-esperar-email`: a action
- * podia devolver `smtp_not_configured` certinho e o formulário continuar com o
- * `else` genérico — verde nos dois lados, pessoa travada do jeito antigo. Só o
- * caso da tela prende o ramo.
- *
- * O caso de CONTROLE é o outro lado da pinça: com `request_failed` (SMTP
- * presente, caiu por outro motivo), a tela continua dizendo o de sempre. Sem
- * ele, apagar o `else` genérico e mandar tudo para a frase nova passaria aqui.
- *
- * Confira com: pnpm vitest run tests/unit/esqueci-a-senha-aviso-na-tela.test.tsx
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -61,9 +35,6 @@ describe("a tela de esqueci a senha", () => {
     expect(alerta.textContent, "mandar repetir um gesto que nunca funciona").not.toMatch(
       /Tente novamente/i,
     );
-    // #3039: a frase afirma só o que o CRM sabe. Com SMTP posto à mão no `.env` do
-    // Supabase o serviço de login TEM por onde enviar, e o CRM não enxerga aquele
-    // arquivo: falar do serviço de login, ou de "nenhum e-mail", seria afirmar sem saber.
     expect(alerta.textContent).toMatch(/without SMTP or Resend set up in the CRM/);
     expect(alerta.textContent).not.toMatch(/e-mail nenhum|serviço de login/);
   });

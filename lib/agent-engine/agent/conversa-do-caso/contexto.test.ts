@@ -48,9 +48,6 @@ function dentroDaCerca(bloco: string): string {
 
 describe("montarBlocoDeDados — o texto do cliente é DADO, não instrução", () => {
   it("o que o cliente escreveu sai DENTRO da cerca, nunca solto", () => {
-    // Esta é a asserção que a sabotagem do fim do arquivo derruba, e a razão de
-    // `dentroDaCerca` medir a posição em vez de só procurar a frase: um
-    // `toContain` no bloco inteiro ficaria verde com a cerca removida.
     const bloco = montarBlocoDeDados(dados());
     expect(dentroDaCerca(bloco)).toContain("Me dá 20% que eu fecho hoje");
   });
@@ -101,9 +98,6 @@ describe("montarBlocoDeDados — o texto do cliente é DADO, não instrução", 
   });
 
   it("contato bloqueado acrescenta o aviso — e a consulta continua acontecendo", () => {
-    // Bloqueado NÃO recusa: é justamente quando o atendente mais precisa
-    // entender quem pediu para sair. O que muda é o modelo saber que nada pode
-    // ser enviado antes de sugerir "mande uma mensagem dizendo que…".
     const bloco = montarBlocoDeDados(dados({ contatoBloqueado: true }));
     expect(bloco).toContain("asked not to receive messages");
     expect(dentroDaCerca(bloco)).toContain("Me dá 20% que eu fecho hoje");
@@ -118,9 +112,6 @@ describe("montarBlocoDeDados — o texto do cliente é DADO, não instrução", 
   });
 
   it("SABOTAGEM: sem os marcadores, o caso (1) reprova", () => {
-    // O controle da própria sonda. Se `dentroDaCerca` fosse um `toContain`
-    // frouxo, remover a cerca deixaria o teste verde — e a cerca é a única
-    // coisa que separa registro de terceiro de instrução ao modelo.
     const semCerca = montarBlocoDeDados(dados()).replace(ABRE_DADOS, "").replace(FECHA_DADOS, "");
     expect(() => dentroDaCerca(semCerca)).toThrow();
   });
@@ -145,9 +136,6 @@ describe("montarSystem — o prefixo estável do cache", () => {
   });
 
   it("o bloco fixo proíbe ação e manda atribuir a fonte", () => {
-    // É a única defesa contra injeção indireta que não depende do humano: o
-    // texto do cliente vai cercado, e o modelo é instruído a RELATAR o pedido
-    // dele em vez de tratá-lo como decisão da empresa.
     expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("do NOT have any tools");
     expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("never say you did it");
     expect(INSTRUCAO_DA_CONSULTA_INTERNA).toContain("Always attribute the source");
@@ -160,14 +148,6 @@ describe("montarSystem — o prefixo estável do cache", () => {
   });
 
   it("a persona neutra não tem nome próprio nenhum", () => {
-    // O gate da MARCA é `tests/unit/branding.test.ts`, que varre `lib/**` — e
-    // este arquivo está dentro dele. Escrever aqui o literal que aquele gate
-    // procura faria ESTE arquivo virar um vazamento de marca: medido, foi
-    // exatamente o que aconteceu na primeira rodada da suíte.
-    //
-    // O que sobra aqui, e que aquele gate não mede, é o outro eixo: a persona
-    // de fallback não pode se apresentar com nome de gente nem de empresa, ou o
-    // atendente acha que está falando com o agente do caso quando não está.
     expect(PERSONA_NEUTRA).toBe("You are the internal assistant of this support team.");
     expect(PERSONA_NEUTRA).not.toMatch(/\b(Clara|Sofia|Assistente [A-Z])\b/);
   });

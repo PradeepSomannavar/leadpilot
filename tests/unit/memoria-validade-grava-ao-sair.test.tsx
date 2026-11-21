@@ -1,12 +1,3 @@
-/**
- * O "Vale até" de um aprendizado grava ao SAIR do campo, não a cada tecla (#3537).
- *
- * Prova de tela de 31/10: com o campo gravando no `onChange`, o primeiro dígito do
- * ano já emitia "0002-11-15" — o navegador entrega um valor completo a cada
- * segmento —, o PATCH saía, o aprendizado nascia vencido e o foco se perdia no
- * meio da digitação. E o selo mostrava 1902, porque `new Date(2, …)` lê o ano 2
- * como 1902.
- */
 import * as React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";

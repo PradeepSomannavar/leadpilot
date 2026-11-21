@@ -1,21 +1,3 @@
-/**
- * A DEEPSEEK É PROVEDOR DE PRIMEIRA CLASSE — as duas pontas da corrente.
- *
- * A migration 0127 abriu `provider` no banco e transferiu a garantia para
- * `lib/ai/pontos/provedores.ts`. `tests/unit/provedores-x-registry.test.ts` casa
- * a lista com o registry genérico; ESTE arquivo prende o caso concreto que
- * motivou a abertura seguinte — para que a próxima sessão não precise redescobrir
- * que "entrar na lista" é só a metade.
- *
- * Os dois caminhos que a DeepSeek atravessa e que este arquivo trava:
- *
- *  - ESCRITA: `versionCreateSchema` (e todas as portas que derivam de
- *    `IDS_DE_PROVEDOR` — rota de credenciais, diálogo, hook da tela) `aceita
- *    provider=deepseek`. Antes da 0127 o `z.enum` de três recusava a OpenRouter
- *    aqui, e é este mesmo formato de porta.
- *  - EXECUÇÃO: o registry de produção e o runtime de ensaio sabem instanciar
- *    deepseek como OpenAI-compatível (base URL própria, sem SDK novo).
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDefaultRegistry } from "@/lib/agent-engine/edge/llm/providers";

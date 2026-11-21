@@ -1,14 +1,3 @@
-/**
- * GET /api/v1/conversations/[id]/reply-address — para qual número a resposta sai (Spec 31, B4).
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ─────────────────────
- * - Devolver sempre o principal (ignorar o chat): o caso "@c.us → +digitos" cai.
- * - Não converter `@c.us` em `+<digitos>` (devolver o chat cru): o mesmo caso cai.
- * - Aceitar o `@c.us` sem conferir que o número é da ficha: o caso do número que a ficha já não tem cai.
- * - Procurar o `@lid` sem olhar o extra (só o principal): o caso "@lid do extra" cai.
- * - Ficha sem extra usando o chat mesmo assim: o caso "via principal" cai.
- * - Tirar o `is_personal` do select ou a guarda de `ehContatoPessoal`: o caso da spec 21, D10 cai.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

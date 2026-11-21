@@ -2,10 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
 import { seedGov, GOV_ORG as org, GOV_AGENT_A as ana, GOV_CONV_UNASSIGNED as conv } from "./gov-helpers";
 
-// #1562 / #1619: revogar um membro devolve as conversas dele à fila, mas o
-// silêncio do bot segue a regra do release de fn_conversation_assign — a
-// conversa que a IA passou a um humano (last_handoff_at) não volta para a IA.
-// Arquivo próprio porque tests/invariants/** existente é congelado.
 const pool = new Pool({ connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT}/postgres`, max: 2 });
 const query = (text: string, args: unknown[] = []) => pool.query(text, args);
 

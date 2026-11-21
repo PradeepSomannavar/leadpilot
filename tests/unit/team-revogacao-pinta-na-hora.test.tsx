@@ -5,35 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TeamMember } from "@/hooks/team/useTeamMembers";
 
-/**
- * REVOGAR E DEVOLVER ACESSO PINTAM A LINHA NA HORA.
- *
- * ─── O defeito, achado pela tela ────────────────────────────────────────────
- *
- * Enquanto o revogado SUMIA da lista (a rota o filtrava fora), qualquer atraso
- * de atualização parecia efeito: a linha desaparecia e pronto. Depois que ele
- * passou a FICAR na lista e só o ESTADO mudar, só invalidar a query deixava a
- * linha parada até alguém recarregar a página — quem clicava não via nada
- * acontecer e clicava de novo.
- *
- * ─── Por que o rollback importa tanto quanto a pintura ──────────────────────
- *
- * Pintar sem desfazer é pior que não pintar: uma recusa do servidor deixaria a
- * tela dizendo "ativo" para quem NÃO foi reativado. Os dois lados são cobrados
- * aqui, nos dois hooks.
- *
- * ─── O que este arquivo cobre, e o que não ──────────────────────────────────
- *
- * Cobre o CACHE — que é o que a linha lê. Não cobre pixel: a prova de tela do
- * fluxo de equipe é do Playwright, e está declarada no corpo do PR.
- *
- * ⚠️ O momento é o ponto. `apiClient.post` fica PENDENTE de propósito nos casos
- * de pintura: assertar o cache depois que a promessa resolve não distingue
- * "pintou na hora" de "recarregou no fim" — que é exatamente o defeito. Quem
- * tirar o `onMutate` e deixar só o `invalidateQueries` passa numa asserção
- * feita tarde demais.
- */
-
 const post = vi.fn();
 const toastSuccess = vi.fn();
 const erroMostrado = vi.fn();

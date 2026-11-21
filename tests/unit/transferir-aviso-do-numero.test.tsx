@@ -1,16 +1,3 @@
-/**
- * #3732 — O DIÁLOGO DE TRANSFERIR DIZ O QUE VAI ACONTECER COM O NÚMERO.
- *
- * O #3642 passou a avisar quando a conversa VAI trocar de número ("A conversa
- * vai continuar pelo número de {nome} ({numero})."). Quando o destino não tem
- * número conectado do mesmo canal — ou o contato já tem conversa no número dele
- * —, a prévia responde `null` e o diálogo ficava MUDO: quem transferia não
- * sabia que a conversa continua no número atual.
- *
- * O `null` da prévia tem duas leituras e o diálogo separa as duas pelo estado da
- * consulta: enquanto ela carrega não é resposta (nenhum aviso), e depois de
- * responder `null` é a resposta "continua onde está".
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";

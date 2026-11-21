@@ -33,13 +33,6 @@ describe("moedaDaOrganizacao", () => {
     const moeda = await moedaDaOrganizacao(supabaseCom(null), "org-1");
 
     expect(moeda).toBe(MOEDA_PADRAO);
-    // ⚠️ O CASO QUE O REVISOR ACHOU: a leitura falhando degradava para 'BRL'
-    // no MESMO silêncio que a migração 0208 diz ter corrigido — "o dado está
-    // certo e o rótulo mente". Falhar calado aqui não deixa o produto sem
-    // salvar (comportamento correto, documentado no cabeçalho do arquivo),
-    // mas precisa deixar RASTRO: sem isto, uma organização em MXN com RLS
-    // negando a leitura grava cada produto novo em BRL, e ninguém percebe até
-    // o cliente reclamar do preço errado.
     expect(spy).toHaveBeenCalledOnce();
     expect(spy.mock.calls[0]![0]).toContain("moeda-da-org");
   });

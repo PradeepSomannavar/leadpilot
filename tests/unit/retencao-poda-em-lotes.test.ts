@@ -48,28 +48,8 @@ let respostaRpc: { data: number | null; error: { message: string } | null } = {
   data: 0,
   error: null,
 };
-/**
- * As linhas que a varredura de anonimização enxerga nesta rodada. Vazio por
- * padrão: os casos deste arquivo medem a PODA, e uma varredura com trabalho a
- * fazer acrescentaria linhas de auditoria que confundiriam a contagem — o que a
- * varredura faz é medido em `lgpd-varredura-completa-a-cascata.test.ts`.
- */
 let contatosAnonimizados: Array<{ id: string; organization_id: string }> = [];
-/**
- * As tabelas que o handler LEU nesta rodada, em ordem (#2508).
- *
- * É a prova de que a varredura de anonimização RODOU mesmo com poda parcial: a
- * primeira leitura dela é em `contacts`, e a poda sozinha só toca
- * `conversation_drafts` (o DELETE da décima poda) — sem esta lista, "a
- * varredura não foi pulada" seria indistinguível de "não sei".
- */
 let tabelasLidas: string[] = [];
-/**
- * As linhas que o DELETE da décima poda (`conversation_drafts`) devolve nesta
- * rodada. Vazio por padrão: os casos deste arquivo medem a PODA das irmãs, e um
- * expurgo com trabalho a fazer mudaria a contagem de auditoria. O caso em que
- * ele apaga está no fim deste arquivo — é o que prova `houveEfeito` contando.
- */
 let rascunhosApagados: Array<{ id: string }> = [];
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -83,9 +63,6 @@ vi.mock("@/lib/supabase/admin", () => ({
         then: (r: (v: unknown) => unknown) =>
           Promise.resolve({ data: contatosAnonimizados, error: null }).then(r),
       };
-      // A superfície do DELETE da décima poda: `.delete().lt().select().order().limit()`.
-      // O dublê recusa `limit` sem `order` antes, como o PostgREST 12.2 recusa
-      // (400 PGRST109): tirar o `.order()` do handler reprova este arquivo.
       let ordenado = false;
       const apagando: Record<string, unknown> = {
         lt: () => apagando,
@@ -106,26 +83,6 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-/**
- * O LAÇO DE LOTES DA PODA — issue #261.
- *
- * O DELETE em lotes não é preciosismo: um DELETE único num banco de cliente com
- * anos de histórico segura a tabela pelo tempo inteiro da varredura, e o produto
- * é instalado em VPS sem janela de manutenção. Três propriedades sustentam isso,
- * e as três são invisíveis a olho nu:
- *
- *   1. o laço PARA no primeiro lote incompleto (senão gasta uma ida ao banco a
- *      cada rodada só para ouvir zero, 1×/dia, para sempre);
- *   2. o laço tem TETO por invocação (senão a primeira rodada de uma instalação
- *      antiga segura o `curl` do cron até o timeout de 120 s e deixa a última
- *      transação para o servidor abortar sozinho);
- *   3. quando o teto é atingido, o resultado DIZ que sobrou trabalho — silêncio
- *      aqui seria indistinguível de "acabou".
- *
- * A régua deste arquivo é a REGRA (o laço, o teto, a interpretação do knob). O
- * que o banco de fato apaga — e o que ele se recusa a apagar — é medido contra
- * um Postgres real em `tests/invariants/retencao-poda-e-expurgo.test.ts`.
- */
 function bancoQueDevolve(sequencias: {
   fila: number[];
   auditoria: number[];
@@ -133,15 +90,7 @@ function bancoQueDevolve(sequencias: {
   rascunhos?: number[];
   /** A décima segunda poda (#1534) — um lote por posição, em JSONB. */
   midia?: Array<{ vencidas: number; orfas?: number; expurgadas?: number }>;
-  /**
-   * Nomes de `rpc` que FALHAM nesta rodada (#2508) — o que o banco devolve é o
-   * erro do PostgREST, e é ele que a poda tem de NOMEAR sem derrubar as irmãs.
-   */
   erroEm?: string[];
-  /**
-   * O dreno que falha DEPOIS de N lotes bons (sugestão 1 do #2645): o parcial
-   * dos lotes já apagados tem de voltar no relatório.
-   */
   falhaDepoisDe?: { nome: string; lotes: number };
   /** A décima poda falha nesta rodada (erro do DELETE, não do rpc). */
   erroRascunhos?: boolean;
@@ -224,13 +173,6 @@ describe("interpretarRetencao — o knob nunca derruba o produto", () => {
   });
 
   it("valor acima do teto é REDUZIDO ao teto, com aviso no MESMO formato do piso", () => {
-    // `AUDIT_LOG_RETENTION_DAYS=9999999` chegaria ao Postgres como
-    // `now() - make_interval(days => 9999999)` — antes do mínimo de
-    // `timestamptz` (4713 a.C.) → `timestamp out of range`, o cron
-    // `data-retention` lançava a cada rodada, e aquela tabela e as que vêm
-    // depois dela paravam de ser podadas (#2509). O formato do aviso espelha o
-    // do piso:
-    // `chave=valor está <preposição> do <limite> de N dias — usando N.`
     const r = interpretarRetencao("9999999", {
       chave: "AUDIT_LOG_RETENTION_DAYS",
       padrao: 90,
@@ -343,10 +285,6 @@ describe("podarHistorico — o laço de lotes", () => {
   });
 
   it("um dreno que falha é NOMEADO e as irmãs seguem — a rodada não é tudo-ou-nada (#2508)", async () => {
-    // Antes, o primeiro erro abortava a rodada: as podas seguintes não rodavam,
-    // a retomada de anonimização era pulada e o que já tinha sido apagado sumia
-    // da trilha. Agora a falha vira linha do relatório e o laço continua — um
-    // grant que não veio num clone derruba UMA tabela, não o dia.
     const { db, chamadas } = bancoQueDevolve({
       fila: [5],
       auditoria: [0],
@@ -384,9 +322,6 @@ describe("podarHistorico — o laço de lotes", () => {
   });
 
   it("⭐ dreno interrompido no meio: os lotes que JÁ passaram ficam no relatório (#2645)", async () => {
-    // O banco falha no TERCEIRO lote da auditoria, com dois lotes cheios já
-    // apagados. Antes, o parcial sumia e o relatório registrava 0 — no expurgo
-    // da auditoria isso é apagar linhas e contá-las como zero NA PRÓPRIA TRILHA.
     const { db } = bancoQueDevolve({
       fila: [3],
       auditoria: [TAMANHO_DO_LOTE, TAMANHO_DO_LOTE, TAMANHO_DO_LOTE],
@@ -439,9 +374,6 @@ describe("podarHistorico — o laço de lotes", () => {
 
 describe("a décima poda — o rascunho sugerido vencido (issue #1686)", () => {
   it("sem knob, corta 30 dias atrás do VENCIMENTO e reporta o prazo", async () => {
-    // O relógio é `expires_at`, e isto se mede pelo CORTE: ele tem de estar ~30
-    // dias para trás, não "agora" (que seria cortar por `created_at` e apagar
-    // rascunho cuja janela ainda está aberta).
     const { db, cortes } = bancoQueDevolve({ fila: [0], auditoria: [0] });
     const antes = Date.now();
     const r = await podarHistorico(db, {});
@@ -502,9 +434,6 @@ describe("a décima poda — o rascunho sugerido vencido (issue #1686)", () => {
   });
 
   it("erro na décima poda é NOMEADO e as irmãs seguem (#2508)", async () => {
-    // Mesmo contrato das irmãs: falha ABERTA na ação e ABERTA na informação —
-    // uma poda que falha em silêncio vira "o rascunho não some e ninguém sabe
-    // por quê" seis meses depois. O que mudou é que ela não derruba o dia.
     const db: PodaDb = {
       async rpc() {
         return { data: 0, error: null };
@@ -637,18 +566,10 @@ describe("houveEfeito — as duas direções", () => {
   });
 
   it("apagou nonce → audita, pela mesma razão das outras três", () => {
-    // Sem esta linha em `houveEfeito`, uma rodada que só podou nonces apagaria
-    // linhas e não deixaria registro. O caso entrou porque quem acrescentou a
-    // quarta poda (eu) a ligou ao laço e ao retorno e esqueceu do predicado —
-    // um parágrafo abaixo do comentário que descreve exatamente esse defeito.
     expect(houveEfeito({ ...base, nonces_apagados: 1 })).toBe(true);
   });
 
   it("...e apagou candidato de prospecção vencido → TAMBÉM audita (0408)", () => {
-    // A oitava poda entra em `houveEfeito` no MESMO commit em que entra no
-    // laço — é a lição da quarta e da quinta. E esta é a única poda da casa
-    // que apaga dado de uma pessoa que NUNCA falou com a empresa: silenciar
-    // aqui seria apagar dado sensível sem trilha.
     expect(houveEfeito({ ...base, prospeccao_apagada: 1 })).toBe(true);
   });
 
@@ -657,23 +578,14 @@ describe("houveEfeito — as duas direções", () => {
   });
 
   it("...e apagou rascunho vencido → TAMBÉM audita (issue #1686)", () => {
-    // A décima poda entra em `houveEfeito` NO MESMO commit em que entra no
-    // laço — a lição da quarta, da quinta e das demais. E é a única que apaga
-    // TEXTO escrito para uma pessoa: apagaria dado pessoal sem trilha.
     expect(houveEfeito({ ...base, rascunhos_apagados: 1 })).toBe(true);
   });
 
   it("...e apagou traço do turno vencido → TAMBÉM audita (0778, #3201)", () => {
-    // A mesma lição das anteriores: a poda entra no laço e em `houveEfeito` no
-    // MESMO commit. O traço é metadado do turno (não é texto de cliente), mas é
-    // a trilha do que o agente FEZ — apagar sem registro é encolhimento.
     expect(houveEfeito({ ...base, tracos_apagados: 1 })).toBe(true);
   });
 
   it("...e apagou candidato ao golden set vencido → TAMBÉM audita (0428)", () => {
-    // A décima primeira poda entra em `houveEfeito` no MESMO commit em que
-    // entra no laço — a mesma lição das dez anteriores: o predicado esquecido
-    // é mudo.
     expect(houveEfeito({ ...base, candidatos_do_golden_apagados: 1 })).toBe(true);
   });
 
@@ -685,41 +597,25 @@ describe("houveEfeito — as duas direções", () => {
   });
 
   it("...e apagou conversa do caso → TAMBÉM audita (migration 0281)", () => {
-    // A quinta poda entra em `houveEfeito` no MESMO commit em que entra no
-    // laço: as quatro anteriores mostram que esquecer o predicado é o modo de
-    // falha natural aqui, e ele é mudo — a rodada apaga e não deixa registro.
     expect(houveEfeito({ ...base, conversa_do_caso_apagada: 1 })).toBe(true);
   });
 
   it("...e apagou passagem vencida → TAMBÉM audita (migration 0291)", () => {
-    // A sexta poda entra em `houveEfeito` no MESMO commit em que entra no laço.
-    // As cinco anteriores já mostram que esquecer o predicado é o modo de falha
-    // natural aqui — e ele é mudo: a rodada apaga e não deixa registro.
     expect(houveEfeito({ ...base, passagens_apagadas: 1 })).toBe(true);
   });
 
   it("...e apagou entrega de aviso vencida → TAMBÉM audita (migration 0292)", () => {
-    // A sétima poda entra em `houveEfeito` no MESMO commit em que entra no laço.
-    // As seis anteriores já mostram que esquecer o predicado é o modo de falha
-    // natural aqui — e ele é mudo: a rodada apaga e não deixa registro.
     expect(houveEfeito({ ...base, avisos_de_caso_apagados: 1 })).toBe(true);
     expect(houveEfeito({ ...base, avisos_de_agendamento_apagados: 1 })).toBe(true);
   });
 
   it("...e apagou espelho da agenda → TAMBÉM audita (migration 0187)", () => {
-    // Sem este caso, uma rodada que só podou o espelho apagaria linhas e não
-    // deixaria registro. A doutrina do repo é auditar QUANDO HÁ EFEITO — nunca
-    // parar de auditar —, e um efeito novo que não entra em `houveEfeito` é
-    // exatamente o silêncio que ela proíbe.
     expect(houveEfeito({ ...base, espelho_apagado: 1 })).toBe(true);
   });
 });
 
 describe("os pisos do TypeScript e os do SQL são os mesmos números", () => {
   it("os quatro valores da política aparecem literalmente no baseline.sql", async () => {
-    // Duas cópias de um piso é como um piso vira decorativo: o `.env.example`
-    // documenta um número, a função do banco aplica outro, e ninguém percebe
-    // porque os dois lados continuam "funcionando".
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const sql = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
@@ -732,16 +628,9 @@ describe("os pisos do TypeScript e os do SQL são os mesmos números", () => {
   });
 
   it("...e o do espelho da agenda também (migration 0187)", async () => {
-    // A lista deste describe era FIXA em dois pares, e o terceiro nasceria fora
-    // dela sem ninguém ser avisado — o mesmo eixo de completude que já mordeu
-    // nesta entrega. Um piso que só existe no TypeScript é decorativo.
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const sql = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
-    // O rótulo aponta para o bloco da FUNÇÃO, não para o do `comment on table`.
-    // A 0187 está PARTIDA em dois no baseline — a função antes da varredura anon,
-    // o resto no fim —, e o `greatest` mora só na primeira metade. Apontar para o
-    // rótulo errado dava vermelho num conserto que estava certo.
     const bloco = sql.slice(sql.indexOf("-- ---- o espelho do Google é cache com prazo: função (migration 0187)"));
     expect(bloco.length).toBeGreaterThan(500);
     expect(bloco).toContain(
@@ -750,10 +639,6 @@ describe("os pisos do TypeScript e os do SQL são os mesmos números", () => {
   });
 
   it("...e o dos candidatos ao golden set também (migration 0428)", async () => {
-    // Mesma régua das três acima: piso que só existe no TypeScript é decorativo.
-    // O apêndice do baseline é o que quem instalou numa VPS aplica — se o número
-    // divergir lá, a instalação inteira poda com outro prazo que o `.env.example`
-    // promete.
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const sql = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
@@ -788,9 +673,6 @@ describe("o handler HTTP — a falha entra na trilha, o vazio não", () => {
   });
 
   it("rodada que apagou AUDITA — o expurgo do audit deixa rastro", async () => {
-    // Esta é a direção que não pode se perder: sem ela, o expurgo encolheria a
-    // trilha em silêncio, que é exatamente o que a doutrina de append-only
-    // existe para impedir.
     respostaRpc = { data: 7, error: null };
     await GET(requisicaoAutorizada());
     expect(auditou).toHaveBeenCalledTimes(1);
@@ -801,9 +683,6 @@ describe("o handler HTTP — a falha entra na trilha, o vazio não", () => {
   });
 
   it("rodada que só apagou RASCUNHO vencido também AUDITA (issue #1686)", async () => {
-    // A décima poda entra no laço e no relatório; sem ela nesta asserção, uma
-    // rodada que só expurgasse rascunho apagaria TEXTO de uma pessoa sem deixar
-    // registro — o silêncio que a doutrina proíbe.
     respostaRpc = { data: 0, error: null };
     rascunhosApagados = [{ id: "rascunho-1" }];
     const resposta = await GET(requisicaoAutorizada());
@@ -816,10 +695,6 @@ describe("o handler HTTP — a falha entra na trilha, o vazio não", () => {
   });
 
   it("rodada que FALHOU responde 500 e AUDITA a falha", async () => {
-    // O laço de retorno: uma poda que parou de funcionar num clone (grants que
-    // não vieram no `update.sh`) não pode ficar idêntica, na trilha, a uma poda
-    // sem nada a fazer. Sem esta linha o único sinal viveria num `logger.error`
-    // dentro do contêiner, atrás de um `curl` que manda tudo para /dev/null.
     respostaRpc = { data: null, error: { message: "permission denied for table api_audit_log" } };
     const resposta = await GET(requisicaoAutorizada());
     expect(resposta.status).toBe(500);
@@ -831,12 +706,6 @@ describe("o handler HTTP — a falha entra na trilha, o vazio não", () => {
   });
 
   it("⭐ poda parcial: a varredura de LGPD RODA mesmo assim, e a trilha leva as contagens do que foi apagado (#2508)", async () => {
-    // O defeito que o caso mede, na ordem: o primeiro dreno que falhava
-    // abortava o `try`, a retomada de anonimização (SLA D+15) era PULADA e a
-    // trilha registrava só `{falhou, erro}` — o que já tinha sido apagado
-    // sumia. Aqui a poda do rpc inteira falha E a décima poda (rascunhos)
-    // apaga 1: a varredura tem de rodar (o dublê prova pela leitura de
-    // `contacts`) e a linha de auditoria tem de carregar `rascunhos_apagados`.
     respostaRpc = { data: null, error: { message: "permission denied for table api_audit_log" } };
     rascunhosApagados = [{ id: "rascunho-1" }];
     const resposta = await GET(requisicaoAutorizada());
@@ -850,9 +719,6 @@ describe("o handler HTTP — a falha entra na trilha, o vazio não", () => {
     expect(Array.isArray(metadata.falhas), "as falhas têm de ir NOMEADAS na trilha").toBe(true);
     expect((metadata.falhas as string[]).length).toBeGreaterThan(0);
 
-    // O 500 leva o RELATÓRIO no detalhe (#2645, sugestão 3): a resposta não pode
-    // perder o que a rodada conseguiu fazer — inclusive as contagens da
-    // varredura de anonimização, que só existiam no corpo do 200.
     const corpo = (await resposta.json()) as { error: { details: Record<string, unknown> } };
     expect(corpo.error.details, "o 500 perdeu o relatório da rodada").toMatchObject({
       rascunhos_apagados: 1,

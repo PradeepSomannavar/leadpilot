@@ -2,22 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * O BANCO ACEITA O AVISO DO CANAL MUDO — E SÓ ELE (migration 0339).
- *
- * `agent_inbox_items.kind` tem vocabulário FECHADO por CHECK, e `add constraint`
- * não soma valor: ele SUBSTITUI a constraint inteira. Quem reconstrói a lista
- * sem um valor o apaga em silêncio — sem erro de SQL, sem conflito de git — e o
- * aviso daquela feature passa a ser recusado pelo banco num caminho
- * fire-and-forget, onde ninguém vê.
- *
- * Não é hipótese: esta entrega foi escrita com o #1180 em voo, e ele reconstrói
- * exatamente esta constraint. Por isso os três casos abaixo: o valor novo é
- * ACEITO, um inventado é RECUSADO (a cerca ainda é cerca), e a lista não pode
- * ENCOLHER. O par com o TypeScript é vigiado por
- * `vocabulario-banco-x-typescript.test.ts`; aqui a régua é o banco sozinho.
- */
-
 const KIND = "canal_mudo_sem_numero";
 
 /** Os valores que o CHECK aceita hoje, lidos do catálogo do Postgres. */
@@ -51,9 +35,6 @@ describe("o aviso do canal mudo cabe no vocabulário do banco", () => {
   });
 
   it("a lista não encolheu: os valores que já existiam continuam lá", () => {
-    // A guarda contra o apagamento silencioso. A lista abaixo é o vocabulário
-    // de 19/09/2026 — ela só pode CRESCER. Quem tirar um valor daqui está
-    // apagando o aviso de alguém, e este caso é o que cobra a conversa.
     const antigos = [
       "appointment_outcome_required",
       "appointment_recovery_review",

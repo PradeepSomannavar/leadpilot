@@ -1,10 +1,3 @@
-/**
- * A LINHA DO JEV EM `llm_calls` DIZ A VERDADE nas três colunas que a tela lê.
- *
- * Sem isto, uma decisão do Jev apareceria na tela de Execuções como OpenRouter
- * (o ramo da barra do `providerDoModelo`), sem o "por que este modelo", e
- * custando 1 centavo em vez da fração real — ~600× o preço.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const inserts: Array<Record<string, unknown>> = [];

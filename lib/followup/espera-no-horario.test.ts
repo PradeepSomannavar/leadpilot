@@ -1,17 +1,3 @@
-/**
- * A espera que só termina em horário comercial (`wait.ate_o_horario`).
- *
- * Medido numa instalação real: o fluxo "boas-vindas → 24 h
- * → lembrete → 48 h → último toque" mandaria o lembrete à MESMA hora do
- * formulário — quem se cadastrou às 2h recebe às 2h. A janela do canal não serve
- * (seguraria também a boas-vindas, que tem de sair na hora) e a faixa do agente
- * vale para a inscrição inteira. A régua certa mora na espera.
- *
- * Os instantes usam America/Sao_Paulo (UTC-3 fixo, sem horário de verão desde
- * 2019) para as contas exatas; o caso de Manaus confere a hora LOCAL do
- * resultado pelo próprio `Intl`, num fuso que não é o de São Paulo — o fuso que
- * conta é o que chega, nunca um fixo do código.
- */
 import { describe, expect, it } from "vitest";
 
 import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "./engine";

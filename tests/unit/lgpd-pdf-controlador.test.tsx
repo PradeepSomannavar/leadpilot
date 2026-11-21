@@ -1,18 +1,3 @@
-/**
- * O RELATÓRIO DE LGPD NOMEIA O CONTROLADOR — e nunca a marca.
- *
- * Este é o gate da decisão de produto escrita em `lib/lgpd/pdf-renderer.tsx`:
- * o documento do Art. 18 II responde a um direito legal do titular, e nomear
- * ali o revendedor — que é OPERADOR, não controlador — inverteria os papéis num
- * documento jurídico. "Completar o white-label" aqui PIORA o defeito, e é
- * exatamente o conserto que a próxima pessoa vai querer fazer.
- *
- * A asserção olha a ÁRVORE do componente, não o PDF renderizado, e isso é
- * deliberado: `renderToBuffer` devolve bytes válidos mesmo quando o @react-pdf
- * descarta silenciosamente o que não entende (medido no plano da fase: 1514
- * bytes com `var(--x)` contra 1538 com hex, sem erro). Uma prova do tipo "gerei
- * o PDF e ele abriu" passaria com o texto errado dentro.
- */
 import { describe, expect, it } from "vitest";
 import type { ReactElement, ReactNode } from "react";
 
@@ -30,16 +15,7 @@ function textos(no: ReactNode): string[] {
   return [];
 }
 
-/**
- * Só o RODAPÉ. Olhar o documento inteiro não serve para este gate: a razão
- * social também aparece na seção de metadados, então um rodapé sabotado para
- * imprimir a marca continuaria "contendo" o nome certo em algum lugar da
- * página — e o teste passaria pelo motivo errado.
- */
 function rodape(elemento: ReactElement): string {
-  // Espaços colapsados: cada interpolação do JSX vira um filho de texto próprio,
-  // então o `join` produz espaço duplo em volta de todo `{...}`. Prender o teste
-  // a essa espaçagem seria prender o gate a um detalhe do parser.
   const tudo = textos(elemento).join(" ").replace(/\s+/g, " ");
   const inicio = tudo.indexOf("Controller:");
   expect(inicio, "o rodapé sumiu — o gate não tem o que medir").toBeGreaterThanOrEqual(0);
@@ -101,10 +77,6 @@ describe("rodapé do relatório LGPD", () => {
   });
 
   it("NÃO imprime marca nenhuma — nem a do produto, nem a do revendedor", () => {
-    // Esta é a asserção que reprova a "melhoria" de trocar a razão social por
-    // uma marca QUALQUER: o rodapé só pode conter o que veio de `legal_name`.
-    // Checar apenas `/deskcomm/i` pegaria a nossa marca e deixaria passar a do
-    // revendedor — que é justamente o conserto que alguém vai propor.
     const texto = rodape(
       LgpdExportPdf({
         data: payload({
@@ -135,9 +107,6 @@ describe("rodapé do relatório LGPD", () => {
   it("sem DPO na organização e sem o do ambiente, DIZ que não foi informado", () => {
     const tudo = rodape(LgpdExportPdf({ data: payload({ dpo_email: null }) }));
 
-    // `env.LGPD_DPO_EMAIL` está vazia na suíte, então este caso exercita a ponta
-    // da cadeia. Um campo em branco pareceria defeito de renderização; a frase
-    // diz de quem é a pendência.
     expect(tudo).toContain("not provided by the controller");
   });
 
@@ -152,9 +121,6 @@ describe("rodapé do relatório LGPD", () => {
   });
 
   it("controlador ilegível não vira nome inventado — sai o traço de campo ausente", () => {
-    // `lerControlador` devolve string vazia quando a leitura falha. Preencher
-    // com o nome do produto seria escrever a entidade errada num documento
-    // jurídico; abortar o export estouraria o SLA legal de D+7.
     const tudo = rodape(LgpdExportPdf({ data: payload({ organization_legal_name: "" }) }));
 
     expect(tudo).toContain("Controller: —");

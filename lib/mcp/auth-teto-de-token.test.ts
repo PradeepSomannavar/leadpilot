@@ -1,26 +1,3 @@
-/**
- * O teto de falhas de token do MCP — o que o endpoint não tinha (issue #1447).
- *
- * Por que esta cerca existe: `POST /api/mcp` respondia 401 a qualquer `dsk_...`
- * sem contar a recusa. Cada tentativa custava um SELECT em `api_tokens` e nada
- * registrava o fracasso, então varrer tokens saía de graça — sem teto, sem
- * rastro. A correção conta a falha em dois baldes (`lib/auth/rate-limit.ts`):
- * por ORIGEM (30 falhas / 5 min) e pelo VALOR APRESENTADO (5 falhas / 5 min,
- * chave = hash do valor apresentado, nunca o valor).
- *
- * O que estes casos travam — e que os vizinhos (`auth-resolve-api-token.test.ts`,
- * `auth-ator.test.ts`) não travam, porque lá cada caso é uma falha isolada:
- *   1. chute repetido cai no teto, e o teto é 429/-32004 (não 401);
- *   2. 30 chutes DIFERENTES do mesmo IP também caem — é o balde por origem que
- *      pega quem troca de token a cada palpite;
- *   3. token válido em uso não paga imposto nenhum: sucesso não incrementa;
- *   4. trocar de IP não salva quem repete o MESMO valor — é o balde por valor
- *      que pega a varredura distribuída;
- *   5. `lookup_failed` (banco fora) não debita nada: indisponibilidade nossa não
- *      tranca cliente nenhum.
- *
- * Comando: npx vitest run lib/mcp/auth-teto-de-token.test.ts
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
@@ -45,11 +22,6 @@ function chamandoDe(ip: string): void {
   vi.mocked(headers).mockResolvedValue({ get: () => ip } as never);
 }
 
-/**
- * Supabase falso: o encadeamento inteiro (`select(...).eq(...).maybeSingle()`,
- * `update(...).eq(...)`) devolve a si mesmo e o `await` resolve no resultado
- * passado. O teste fica preso ao contrato (linha → dado), não ao formato da query.
- */
 function bancoFalso(resultado: { data: unknown; error: { message: string } | null }): void {
   const cadeia = new Proxy(
     {},

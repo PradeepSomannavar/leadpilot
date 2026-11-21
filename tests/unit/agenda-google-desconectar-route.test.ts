@@ -1,25 +1,3 @@
-/**
- * DESCONECTAR A AGENDA DO GOOGLE — e o que o `status` sozinho NÃO resolve.
- *
- * ─── O defeito que esta rota fecha ────────────────────────────────────────
- *
- * A conexão se fazia pela tela e não se desfazia por lugar nenhum: só existiam
- * `connect` e `callback`. E o prop `contaConectada` do cartão NUNCA era passado,
- * então o ramo "Agenda conectada" era código morto e o botão "Conectar Google"
- * não sumia depois de conectar — a segunda conexão era um clique no mesmo botão.
- *
- * ─── Por que os três apagamentos, e não só o `status` ────────────────────
- *
- * `lib/agenda/consulta.ts` lê a ocupação com
- * `calendar_connections!inner(user_id, status)` e filtra **só por `user_id`** —
- * o `status` vem no join e não entra no `where`. Uma conexão `disconnected`
- * continuaria bloqueando horário para sempre.
- *
- * E filtrar `status` naquela consulta seria o conserto ERRADO: conexão
- * DEFASADA precisa seguir bloqueando (falha fechado na ação). Defasada e
- * desconectada são estados diferentes — só a segunda pede que os bloqueios
- * sumam. Por isso o teste assere o EFEITO nas três tabelas, e não o `status`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -53,10 +31,6 @@ function pedido(corpo?: unknown): NextRequest {
 }
 
 beforeEach(() => {
-  // `clearAllMocks` ANTES de configurar: o caso do 404 assere que `audit` NÃO foi
-  // chamado, e sem isto ele herda as chamadas dos casos anteriores e falha por
-  // vazamento de fixture — não por defeito da rota. (`clearAllMocks` zera as
-  // chamadas e preserva as implementações; `resetAllMocks` apagaria as duas.)
   vi.clearAllMocks();
   apagadas = [];
   atualizacao = null;
@@ -129,10 +103,6 @@ describe("DELETE /api/v1/agenda/google/desconectar", () => {
   });
 
   it("CONTROLE: o dublê registra apagamento (senão os três casos acima passam vazios)", () => {
-    // Sem esta asserção, um `delete` que o dublê não intercepta deixaria
-    // `apagadas` vazio e os `toContain` falhariam por instrumento — mas um
-    // `apagadas` que NUNCA enche passaria despercebido se os casos usassem
-    // `not.toContain`. O controle prende a direção.
     expect(apagadas).toEqual([]);
   });
 

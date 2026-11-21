@@ -4,17 +4,6 @@ import { NextRequest } from "next/server";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * GET /api/v1/admin/tenants/[id] — cabeçalho do tenant no painel de plataforma.
- *
- * O contador de LGPD filtrava `status = 'pending'`, valor que não existe em
- * `lgpd_requests_status_check` (received/processing/completed/failed/expired):
- * era sempre 0, e a tela jurava que o tenant não devia nada à LGPD.
- *
- * O dublê abaixo aplica o filtro sobre linhas com status do vocabulário REAL —
- * é isso que faz o teste reprovar um predicado que compara com valor imaginado.
- */
-
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdmin: vi.fn(),

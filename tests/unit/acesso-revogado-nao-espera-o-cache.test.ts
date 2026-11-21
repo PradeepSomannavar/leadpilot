@@ -1,17 +1,3 @@
-/**
- * O cache curto da autorização (#3696) NA CADEIA DE VERDADE — `loadAuthUser` e
- * `requireRole`, com o Supabase dublado.
- *
- * O caso que impede o desastre é o terceiro: **revogou → a próxima requisição
- * nega**. Os outros três fixam o que o cache compra e o que ele não pode custar:
- * duas requisições na janela leem o vínculo uma vez; passado o TTL, relê; e
- * erro de banco continua estourando (não é estado, não vira resposta de 30 s).
- *
- * O último bloco é uma CERCA: percorre os arquivos que escrevem vínculo, papel
- * ou estado de organização e reprova quem esquecer de invalidar. Uma invalidação
- * que depende de alguém lembrar, num caminho NOVO, é a mesma coisa que não ter
- * invalidação — e é o defeito que este cache pode introduzir no produto.
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -168,10 +154,6 @@ describe("cache curto entre requisições (#3696)", () => {
   });
 
   it("sem cookie de sessão reconhecível o `getUser` não é reaproveitado", async () => {
-    // O cache de SESSÃO precisa da identidade da sessão; sem ela, cada
-    // requisição valida o token de novo, como antes do #3696. O snapshot de
-    // PERMISSÕES é chaveado pelo usuário (que só existe depois do `getUser`) e
-    // segue valendo — é o que sobra de ganho nesse caminho.
     cookieStore = [{ name: "active_org", value: ORG_ID }];
     await loadAuthUser();
     await loadAuthUser();
@@ -224,10 +206,6 @@ describe("REVOGAÇÃO — a próxima requisição tem de NEGAR", () => {
   });
 
   it("o preço declarado: SEM a invalidação, a janela do TTL autoriza", async () => {
-    // Este caso existe para que ninguém se engane sobre o que a invalidação
-    // compra. Ele mede o defeito que o cache PODE introduzir e que a
-    // invalidação fecha: o vínculo já caiu no banco, o snapshot em cache ainda
-    // diz que existe.
     expect((await requireRole("admin")).ok).toBe(true);
     estado.membros = [];
 
@@ -328,13 +306,6 @@ describe("CERCA — quem escreve vínculo, papel ou estado de org invalida", () 
     const { readdirSync, statSync } = await import("node:fs");
     const problematicos: string[] = [];
 
-    /**
-     * O que conta como ESCRITA: o primeiro método depois do
-     * `.from("user_organizations")` ser um verbo de mutação. Apertar assim é o
-     * que evita falso positivo — vários arquivos leem `user_organizations` e
-     * escrevem em outra tabela logo abaixo (participantes de conversa, token de
-     * MCP, dono de agenda), e uma janela de linhas solta reprovaria todos eles.
-     */
     const ESCRITA = /^\.(update|insert|upsert|delete)\(/;
 
     const percorrer = (dir: string) => {
@@ -366,9 +337,6 @@ describe("CERCA — quem escreve vínculo, papel ou estado de org invalida", () 
 
   it("quem grava o metadata da pessoa (updateUser) invalida o usuário", async () => {
     const { readdirSync, statSync } = await import("node:fs");
-    // O `getUser` vai para o cache curto chaveado pelo cookie: a sessão que grava
-    // ganha cookie novo, as OUTRAS sessões da pessoa não — sem a invalidação, o
-    // idioma e o nome trocados ficam até 30 s velhos nelas.
     const ESCREVE_METADATA = /\.updateUser(ById)?\(/;
     // Senha não está no snapshot (nem no `user_metadata`).
     const FORA = new Set(["app/actions/auth/updatePassword.ts"]);
@@ -402,11 +370,6 @@ describe("CERCA — quem escreve vínculo, papel ou estado de org invalida", () 
 
   it("quem suspende ou reativa a empresa por RPC invalida a org (cobrança inclusive)", async () => {
     const { readdirSync, statSync } = await import("node:fs");
-    // O `org_status` do snapshot é o que o requireRole e a tela de suspensa
-    // leem. A cobrança suspende e reativa pelas mesmas funções do admin; sem
-    // `invalidarOrg`, quem pagou fica até 30 s preso na tela de suspensa.
-    // Esta cerca prova que a chamada EXISTE, não que alcança o app: pelo
-    // webhook do provedor a régua roda no worker, e lá o teto é o TTL.
     const MUDA_ESTADO_DA_ORG = /\.rpc\(\s*"fn_(reativar_organizacao|suspender_organizacao|cobranca_suspender_se_devendo)"/;
     const vistos: string[] = [];
     const problematicos: string[] = [];

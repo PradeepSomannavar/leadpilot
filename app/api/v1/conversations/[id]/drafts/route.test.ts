@@ -16,19 +16,6 @@ vi.mock("@/lib/api/auth-dual", () => ({
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 
-/**
- * POST /api/v1/conversations/[id]/drafts (issue #1611) — a porta da integração.
- *
- * O banco é o MESMO dublê com predicado do teste das regras: a linha da
- * conversa só aparece se `organization_id` casar. É por isso que o caso
- * cross-tenant mede a rota, e não o mock.
- *
- * `idempotency_keys` entra no dublê porque o helper roda DE VERDADE aqui —
- * mesmo critério do teste de `messages`: o que se mede é a integração entre a
- * rota e `comIdempotencia`, e o número que decide o caso é a CONTAGEM de
- * rascunhos, não a igualdade das respostas (um caminho que devolvesse o recibo
- * gravado e criasse de novo passaria na igualdade e duplicaria o rascunho).
- */
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
 const CONV_A = "aaaaaaaa-1111-4000-8000-000000000001";

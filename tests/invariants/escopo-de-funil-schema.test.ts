@@ -1,20 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * O ESCOPO DE FUNIL NO BANCO (migration 0125).
- *
- * O que só o Postgres pode responder:
- *
- *  1. a coluna EXISTE no baseline aplicado — prova que a mudança chegou ao
- *     apêndice, e não só ao diretório de migrations (o kit self-host aplica
- *     apenas o baseline);
- *  2. ela nasce VAZIA — falha fechada por default do banco, não por código;
- *  3. o trigger de imutabilidade a COBRE — sem isso, o escopo de permissão
- *     seria editável numa versão publicada sem virar versão nova, que é a
- *     própria ausência de escopo com aparência de controle;
- *  4. e cobre também as nove colunas que ele ignorava antes desta migration.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -99,14 +85,6 @@ describe("o trigger de imutabilidade", () => {
   });
 
   it("cobre também as NOVE colunas que ele ignorava — o conserto de brinde", async () => {
-    // O trigger parava no `followup`. Tudo o que entrou depois era editável em
-    // produção sem deixar trilha: o modelo do Operador, as ferramentas dele, o
-    // corte de mensagens, o multimodal.
-    // ⚠️ Cada valor tem de ser DIFERENTE do default da coluna. A primeira versão
-    // deste caso usava `multimodal_input = true`, que JÁ é o default: o
-    // `is distinct from` dava false, o UPDATE passava, e o teste acusava o
-    // trigger de não cobrir uma coluna que ele cobria. Sabotagem que não sabota
-    // mede o teste, não o código.
     const casos: Array<[string, unknown]> = [
       ["operator_enabled", true], // default false
       ["operator_model", "claude-opus-4-7"], // default null

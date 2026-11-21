@@ -19,12 +19,6 @@ import {
   type CatalogoDeExtensoes,
 } from "./fixtures/catalogo-extensoes";
 
-// Estas jornadas esperam, em quase toda asserção, DUAS idas reais ao servidor: a
-// mutação e a recarga da lista que a tela faz antes de anunciar o resultado. Medido
-// no trace da rodada de 15/set (load average entre 50 e 120): POST de admissão em
-// 4,9 s e o GET seguinte ainda sem resposta aos 5 s — o prazo padrão do Playwright
-// reprovava a tela certa. O prazo sobe só aqui; asserção de ausência que já é
-// verdadeira continua passando na hora.
 const expect = expectBase.configure({ timeout: 20_000 });
 
 const EVIDENCE = "evidence/extensoes-integracao/e2e";
@@ -71,10 +65,6 @@ async function login(page: Page, email: string, senha: string): Promise<void> {
 }
 
 async function trocarOrganizacao(page: Page, organizationId: string): Promise<void> {
-  // O cabeçalho rola com a página. Com a gestão rolada até um card, o clique no avatar
-  // exigia que o Playwright rolasse até ele, e a janela voltava à posição anterior com o
-  // menu aberto: medido, item do seletor em y=-1410 com scrollY=1463. Quem usa sobe a
-  // página antes de trocar de organização; a prova faz o mesmo.
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.getByTestId("tenant-switcher").click();
   const item = page.getByTestId(`tenant-switcher-item-${organizationId}`);
@@ -82,11 +72,6 @@ async function trocarOrganizacao(page: Page, organizationId: string): Promise<vo
     await page.keyboard.press("Escape");
     return;
   }
-  // A troca é uma Server Action seguida de window.location.assign("/app/inbox"), um
-  // documento NOVO. Esperar a URL não distingue o documento velho do novo: com a aba já
-  // em /app/inbox a espera casava antes de a troca acontecer, e fechar a aba nessa hora
-  // abortava a Server Action (medido no trace da rodada 4: POST /app/inbox cancelado e a
-  // sessão presa na outra organização). O evento `load` só dispara no documento novo.
   const novoDocumento = page.waitForEvent("load", { timeout: 60_000 });
   await item.click({ noWaitAfter: true });
   await novoDocumento;
@@ -767,9 +752,6 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     if (error) throw new Error(error.message);
     expect(data).toEqual([]);
 
-    // O recibo de configuração de A é lido com service role e filtro MANUAL de organização
-    // (readExtensionOperation). Nenhum outro teste mede esse filtro: B, com o UUID em mãos,
-    // não lê o recibo nem o vê no histórico da própria gestão.
     const { data: reciboDeA, error: erroRecibo } = await atores!.db
       .from("extension_operations")
       .select("id")
@@ -814,9 +796,6 @@ test("pacote pós-build atravessa catálogo, tenants, guia e Tarefas com recuper
     await expect(
       contribution.getByText(catalogo!.pacote.cardDescription, { exact: true }),
     ).toHaveCount(0);
-    // O Card deste repositório não carrega `data-slot` (components/ui/card.tsx): o card é o
-    // filho direto do link da contribuição (components/shell/NavHub.tsx). O seletor antigo
-    // nunca casava e a medição esperava até estourar o prazo do teste inteiro.
     const padding = await contribution
       .locator(":scope > div")
       .first()

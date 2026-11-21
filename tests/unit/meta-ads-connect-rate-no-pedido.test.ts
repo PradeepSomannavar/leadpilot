@@ -2,20 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { lerInsights } from "@/lib/plataformas-de-anuncio/meta/insights";
 
-/**
- * OS CAMPOS DO CONNECT RATE ENTRAM NA CHAMADA QUE A TELA JÁ FAZIA.
- *
- * A tela de Anúncios › Meta faz DUAS requisições por atualização (campanhas +
- * insights) e a cota da Graph conta por requisição. Uma coluna derivada não pode
- * custar uma terceira chamada: o que este arquivo trava é que `actions` e
- * `inline_link_clicks` viajam nos `fields` do insights que já existia — e que os
- * campos antigos CONTINUAM sendo pedidos, porque na v22.0 um campo inválido
- * derruba a resposta inteira (achado 2 do cabeçalho de `insights.ts`).
- *
- * O denominador é o ponto: `ctr` e `cpc` são razões — e `cpc` conta cliques
- * TOTAIS —, então contagem de cliques no link não estava em campo nenhum do
- * payload antigo. Sem `inline_link_clicks` a coluna não teria de onde sair.
- */
 function camposPedidos(urls: string[]): string[] {
   const primeira = urls[0];
   if (!primeira) throw new Error("esperava ao menos uma requisição");

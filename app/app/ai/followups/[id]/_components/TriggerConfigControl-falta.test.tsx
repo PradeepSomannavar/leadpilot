@@ -1,25 +1,3 @@
-/**
- * O INTERRUPTOR «Cancelar se o lead responder» NO GATILHO DE FALTA CONFIRMADA
- * (#3400).
- *
- * ## O defeito que estes casos trancam
- *
- * A tela mostrava o interruptor LIGADO e travado nesse gatilho, mas
- * `toTriggerConfig` montava só `{ kind, params }` — o `cancel_on_reply` que a
- * pessoa VÊ não existia no fio. Para o motor (`cancel_on_reply ?? false`) o
- * fluxo não cancelava: o paciente respondia "quero remarcar" e o toque seguinte
- * da sequência saía por cima do atendimento. E o contrário também doía — um
- * fluxo que já tinha o valor gravado (modelo de clínica, contorno por SQL) o
- * PERDIA no primeiro salvamento feito pela tela.
- *
- * ## O que se prova aqui, e o que NÃO se prova
- *
- * Prova-se o CONTRATO da tela em jsdom: o interruptor nasce ligado, é travado
- * (neste gatilho não há escolha a fazer — quem marca a consulta é o atendimento,
- * `lib/followup/modelos/clinica.ts`) e o salvamento envia exatamente o valor que
- * a tela mostra. O COMPORTAMENTO do motor não se mede aqui: quem mede é
- * `lib/followup/reactivity-falta-confirmada.test.ts`.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -73,9 +51,6 @@ function configEnviado(): Record<string, unknown> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // O painel lê etapas/funis para o rótulo e os tipos de compromisso para os
-  // checkboxes; sem resposta a consulta fica pendente e o `waitFor` expiraria
-  // por outro motivo.
   getMock.mockImplementation(async (url: string) =>
     String(url).includes("agenda/tipos")
       ? { data: [{ id: TIPO_DE_COMPROMISSO, name: "Avaliação" }] }

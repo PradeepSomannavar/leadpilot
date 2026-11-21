@@ -1,36 +1,3 @@
-/**
- * O MODELO SAI PELA CREDENCIAL DA SESSÃO — E O AMBIENTE FICA DE RESERVA.
- *
- * ─── O defeito, medido (fatia F4 da #850) ─────────────────────────────────────
- *
- * Numa instalação self-host, a tela de conexão do canal oficial salva
- * `phone_number_id`, `waba_id` e o token (cifrado em `channel_sessions`), e o envio
- * de TEXTO já usa essa credencial — `resolveMetaCreds`, sessão primeiro, ambiente
- * como reserva. O MODELO não usava: `app/api/v1/channels/templates/route.ts` (POST) e
- * `lib/channels/meta/send-template-for-session.ts` liam `META_SYSTEM_USER_TOKEN`,
- * `META_PHONE_NUMBER_ID` e `META_GRAPH_VERSION` do `.env`. O efeito medido:
- * "Sincronizar modelos" respondia `400 missing_meta_token` para quem tinha
- * credencial salva e visível na própria tela, e o 2º número oficial da instalação
- * nunca sincronizava nem enviava um modelo — que é justamente o que a janela fechada
- * exige.
- *
- * ─── O que estes casos prendem ────────────────────────────────────────────────
- *
- * Que a credencial da TELA basta para enviar e para sincronizar; que duas
- * organizações não se misturam (o token de um tenant não sai por número de outro,
- * nem pedindo o número dele); que a instalação antiga, que só tem o ambiente,
- * continua enviando; e que a ORDEM dos desfechos não mudou — sem credencial nenhuma
- * o desfecho continua o de "canal não conectado" (`meta_not_configured`, classe
- * `queued`) e a consulta ao espelho nem acontece.
- *
- * ─── Medir ────────────────────────────────────────────────────────────────────
- *
- *   npx vitest run tests/unit/modelo-e-sincronizacao-usam-a-credencial-da-sessao.test.ts
- *
- * Para ver morder, devolva a leitura de `process.env.META_SYSTEM_USER_TOKEN` à guarda
- * de `send-template-for-session.ts` (ou à rota): com o ambiente vazio e a credencial
- * só na sessão, os casos 1, 2, 5 e 6 reprovam.
- */
 import { readFileSync } from "node:fs";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -52,10 +19,6 @@ const FIXTURE = JSON.parse(
 const PEDIDO = FIXTURE.data.find((t) => t.name === "jaspers_market_order_confirmation_v1")!;
 const VALORES = { "1": "Rafael", "2": "DESK-001", "3": "30/07" };
 
-/**
- * O "banco" que o admin client enxerga: UMA conexão por organização, com o SEU
- * número e o SEU token. É essa separação que os casos 2 e 3 medem.
- */
 let sessoes: Record<string, { phoneNumberId: string; cifrado: string; token: string }> = {};
 /** A organização que a sessão autenticada enxerga na rota. */
 let orgAtiva = ORG_A;
@@ -233,9 +196,6 @@ describe("o modelo sai pela credencial da sessão", () => {
     const spy = stubFetch({ messages: [{ id: "wamid.X" }] });
     const { db } = dbDoEspelho();
 
-    // A organização B pedindo o número da A: a chave é o PAR, então não casa.
-    // A reserva do ambiente só vale para o número dela (999), e 111 não é ele:
-    // o desfecho é canal não conectado, nunca a credencial do vizinho nem a do env.
     await expect(sendTemplateForSession(db, envio(ORG_B, "111"))).rejects.toThrow(
       /^meta_not_configured/,
     );
@@ -304,10 +264,6 @@ describe("a rota de sincronizar modelos", () => {
   it("sem canal oficial a resposta continua `no_meta_channel` — e o sync nem roda", async () => {
     const res = await POST(pedido());
 
-    // Nesta rota o DESFECHO mora na `message`, não no `code`: o `fail()` é
-    // chamado como `fail("invalid_request", "no_meta_channel", 400)` — o código
-    // é o do erro de protocolo e a mensagem é o desfecho que a tela lê. Afirmar
-    // só o código deixava o teste passar por acidente em qualquer 400.
     expect(res.status).toBe(400);
     await expect(res.json()).resolves.toMatchObject({
       error: { code: "invalid_request", message: "no_meta_channel" },

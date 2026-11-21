@@ -6,17 +6,6 @@ import { TarefasDoNegocio } from "@/components/kanban/TarefasDoNegocio";
 import { TarefasNoCard } from "@/components/kanban/TarefasNoCard";
 import type { Tarefa } from "@/lib/tarefas/tipos";
 
-/**
- * Tarefas dentro do card do negócio.
- *
- * Antes, a única porta de criação de tarefa era a tela de Tarefas, que não
- * pergunta de qual negócio ela é: toda tarefa feita à mão nascia avulsa. O que
- * este arquivo prende é o VÍNCULO — a tarefa criada no dossiê sai com o
- * `lead_id` e o `contact_id` do negócio — e as duas regras que a seção traz
- * junto: o responsável padrão é quem cria, e a edição não reenvia um
- * responsável em que ninguém mexeu.
- */
-
 const EU = "u-eu";
 
 const tarefasHook = vi.hoisted(() => ({

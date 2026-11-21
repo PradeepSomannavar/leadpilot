@@ -1,19 +1,3 @@
-/**
- * A TELA DA ORGANIZAÇÃO LÊ OS RÓTULOS DO PERFIL DO PAÍS (issue #1946, item 4).
- *
- * Medido na tela de Configurações › Organização: `legal_name` e `cnpj` eram
- * rotulados em duro com "Razão social" e "CNPJ". O PR #1945 tirou o Brasil das
- * telas de negócio e de contato, mas a tela da organização ficou para trás — e
- * ela é justamente onde o PAÍS se escolhe, ao lado dos campos que rotula.
- *
- * Os dois rótulos vêm de `perfil.empresa` (mesmo formato do `documento.rotulo`
- * do titular), então a mesma troca de país que muda o documento do contato
- * muda estes dois. O último caso lê o ARQUIVO: o defeito era literal escrito,
- * e literais voltam sem quebrar teste nenhum de renderização.
- *
- * FORA DAQUI, declarado na issue: a validação do número (NIF × CNPJ) e a
- * decisão do prazo não entram neste item — só os rótulos visíveis.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

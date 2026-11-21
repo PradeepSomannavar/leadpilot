@@ -7,37 +7,6 @@ import { LeadDossier } from "./LeadDossier";
 import { CHAVE_DAS_SECOES_RECOLHIDAS } from "./SecaoDoDossie";
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * A ORDEM E O RECOLHIMENTO DAS SEÇÕES DO DOSSÊ — issue #3181.
- *
- * ─── O defeito, como o autor o descreveu ────────────────────────────────────
- *
- * A ordem era fixa: Contato → Linha do tempo → Dados do negócio. Com o uso, a
- * linha do tempo cresce (mensagens, mudanças de etapa, automações, follow-ups) e
- * os campos do funil — destino, datas, passageiros, produtos vendidos — ficam
- * atrás de uma parede de rolagem. A ordem dos campos já segue a lógica do
- * atendimento; com a linha do tempo no meio, essa lógica se perde e os campos
- * ficam vazios.
- *
- * ─── Por que o teste mede ORDEM, e não presença ─────────────────────────────
- *
- * Uma asserção de presença (`getByText("Dados do negócio")`) fica verde com a
- * ordem antiga: as três seções sempre estiveram na tela. Quem prova a inversão é
- * a POSIÇÃO no DOM — é o que se lê aqui, por `querySelectorAll("[data-secao]")`,
- * que devolve os nós em ordem de documento, e pelo índice do texto de cada
- * título no `textContent` do painel.
- *
- * ─── O que é mockado, e o que isso custa ────────────────────────────────────
- *
- * As peças de DENTRO das seções (contato, campos, tarefas, propostas) e o
- * `LeadTimeline` são substituídas por marcadores: o objeto deste arquivo é a
- * CASCA do dossiê — ordem, recolhimento e recorte da lista. O desenho da linha
- * do tempo tem teste próprio (`lib/leads/timeline-grouping`), e o formulário de
- * campos também (`LeadFieldsForm`, os testes de `CustomFieldsEditor`). O
- * `LeadTimeline` mockado desenha UMA linha por item recebido, que é como o
- * recorte "no máximo três entradas" fica observável no DOM.
- */
-
 const linhaDoTempo = vi.hoisted(() => ({ itens: [] as Array<{ id: string; type: string }> }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
@@ -59,11 +28,6 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
   }),
 }));
 
-// A seção "Conversas e ligações dos números" (#3669) só existe quando há pessoa
-// relacionada. Este arquivo mede a CASCA do dossiê — ordem e recolhimento —, e
-// com a lista vazia a seção não entra: é assim que a ordem esperada abaixo
-// continua sendo a de três seções. A seção com relacionado tem teste próprio
-// (`dossie-dos-numeros.test.tsx`).
 vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
   chaveDosContatosRelacionados: (leadId: string | null) => ["contatos-relacionados", leadId],
   useContatosRelacionados: () => ({ data: { data: [] }, isLoading: false, isError: false }),
@@ -160,10 +124,6 @@ describe("a ordem das seções do dossiê (#3181)", () => {
 
     expect(ordemDasSecoes()).toEqual(["contato", "dados-do-negocio", "linha-do-tempo"]);
 
-    // A mesma ordem pelo TEXTO que o atendente lê, e não só pelos ids: o id
-    // poderia estar certo com o título trocado de lugar. O seletor pega o
-    // primeiro `<span>` do cabeçalho — o segundo é o sinal `+`/`−`, que é
-    // `aria-hidden` mas continua no `textContent` do `<h3>`.
     const titulos = ordemDasSecoes().map((id) => secao(id).querySelector("h3 button span")?.textContent);
     expect(titulos).toEqual(["Contact", "Deal details", "Timeline"]);
 

@@ -1,11 +1,3 @@
-/**
- * AS DUAS ROTAS QUE MOSTRAM A JANELA LEVAM O FUSO DA ORGANIZAÇÃO ATÉ A TELA.
- *
- * `janela-no-fuso-da-organizacao.test.ts` prova `effectiveKnobs` sozinho; isto
- * prova que o GET de Conexões › Proteção de envio e o contexto da retenção
- * leem `organizations.timezone` e o repassam — sem essa leitura, "Usar o
- * padrão" volta a anunciar São Paulo a uma empresa de Lisboa.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

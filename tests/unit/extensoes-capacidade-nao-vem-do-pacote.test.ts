@@ -12,35 +12,6 @@ import {
 } from "@/lib/extensions/capacidades";
 import { NAV_CATALOG } from "@/lib/navigation/catalogo";
 
-/**
- * O PACOTE NOMEIA UMA PORTA; ELE NUNCA ESCOLHE O ENDEREÇO.
- *
- * ─── Por que este arquivo existe ────────────────────────────────────────────
- *
- * Três testes já cobriam o destino das extensões
- * (`components/extensions/ExtensionGuide.test.tsx`, `lib/extensions/context-routes.test.ts`,
- * `tests/e2e/extensoes-declarativas.spec.ts`). Todos afirmam **o valor de hoje** —
- * `/app/tasks` — e nenhum afirma **a regra**. A diferença decide segurança: ao ampliar o
- * vocabulário de capacidades (ADR-0003), quem implementasse atualizaria os três de boa-fé,
- * e a propriedade sumiria sem um único vermelho.
- *
- * A saída barata seria `href.startsWith("/app/")`. Ela é verde em tudo e alcança
- * `/app/settings/api-tokens` e `/app/ai/credentials` — as duas telas onde a instalação
- * guarda segredo. Este arquivo reprova exatamente essa saída.
- *
- * ─── Por que três partes, e nenhuma basta sozinha ───────────────────────────
- *
- * A ESTÁTICA mede a classe: percorre o AST da rota e exige que todo `href` devolvido seja
- * literal do mapa ou venha de `destinoDaCapacidade`. Ela não sabe se o mapa aponta para um
- * lugar razoável.
- *
- * A do CONJUNTO mede o mapa: nenhuma porta sensível, e nenhuma porta morta — um destino que
- * não existe no catálogo de navegação levaria a pessoa a um 404 vindo de uma extensão.
- *
- * A de COMPORTAMENTO mede a função: valor fora da lista devolve recusa, e não um destino de
- * reserva. Sem ela, um `?? "/app"` passaria nas outras duas.
- */
-
 const RAIZ = join(__dirname, "..", "..");
 const ROTA_OPEN = join(RAIZ, "app", "api", "v1", "extensions", "[id]", "open", "route.ts");
 
@@ -62,14 +33,6 @@ function origemDaRota(): ts.SourceFile {
   );
 }
 
-/**
- * Todo valor atribuído à propriedade `href` na rota, seja ele qual for.
- *
- * Cobre as DUAS formas, e a segunda me pegou: `ok({ href })` é abreviação e não é um
- * `PropertyAssignment` — a primeira versão desta função devolvia lista vazia para a rota
- * já consertada, e a guarda teria ficado cega justamente na forma que ESCONDE a origem do
- * valor. Na abreviação, seguimos até a declaração da variável e medimos o inicializador dela.
- */
 function valoresDeHref(origem: ts.SourceFile): ts.Expression[] {
   const achados: ts.Expression[] = [];
   const declaracoes = new Map<string, ts.Expression>();
@@ -108,16 +71,6 @@ describe("a capacidade não vem do pacote — guarda estática", () => {
     const hrefs = valoresDeHref(origemDaRota());
     expect(hrefs.length).toBeGreaterThan(0);
 
-    // A versão anterior aceitava TAMBÉM literal que estivesse em DESTINOS_PERMITIDOS, e esse foi
-    // o ponto cego que deixou um defeito de produto chegar ao CI: a rota devolvia `/app/tasks`
-    // FIXO, ignorando qual porta a pessoa clicou, e a guarda aprovava porque `/app/tasks` é um
-    // destino permitido. Seis portas eram seis botões abrindo Tarefas, com esta guarda verde.
-    //
-    // A guarda provava que o destino é SEGURO. Nunca provou que ele DEPENDE do clique. São duas
-    // propriedades, e literal no href satisfaz a primeira e viola a segunda por construção.
-    //
-    // O literal continua aceito onde ele é o desenho — o mapa em `capacidades.ts` —, porque esta
-    // varredura só lê a ROTA. O que se proíbe aqui é a rota decidir o destino por conta própria.
     const inaceitaveis = hrefs.filter((valor) => {
       if (ts.isCallExpression(valor) && ts.isIdentifier(valor.expression)) {
         return valor.expression.text !== "destinoDaCapacidade";

@@ -8,22 +8,6 @@ import type { AssignableMember } from "@/hooks/inbox/useAssignableMembers";
 import type { AssignableAgent } from "@/hooks/kanban/useAssignableAgents";
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * Submenu "Responsável" do card do funil (issue #2702): o `DropdownMenuSubContent`
- * era renderizado DENTRO do `DropdownMenuContent`, que tem `overflow-x-hidden`
- * e a animação `ds-painel` (`app/globals.css`) — o `translate: 0 0` que sobra
- * depois de abrir (fill-mode `both`) faz do menu pai o containing block dos
- * elementos `position: fixed`, que é como o Popper do Radix posiciona o
- * submenu. Resultado: o submenu abria cortado/atrás do menu, invisível.
- *
- * jsdom não calcula layout, então o que este teste vigia é a INVARIANTE que
- * decide o corte no navegador: o submenu precisa nascer FORA da caixa do menu
- * pai (portal, como o próprio `DropdownMenuContent` já faz) e numa camada de
- * z-index acima dele. Sem portal, o mesmo `overflow-hidden` que esconde o
- * submenu no navegador é exatamente o que `parentMenu.contains(subMenu)`
- * mede aqui.
- */
-
 const membros = vi.hoisted(() => ({
   lista: [] as AssignableMember[],
 }));
@@ -124,10 +108,6 @@ describe("menu do card — submenu Responsável (#2702)", () => {
     expect(screen.getByRole("menuitem", { name: /Suporte/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "No owner" })).toBeTruthy();
 
-    // Invariante do fix: o submenu NÃO vive dentro do menu pai. Portado para o
-    // body, ele deixa de ser cortado pelo `overflow-hidden`/`translate` do pai.
-    // O pai é o menu que guarda as ações do card — identificado pelo conteúdo,
-    // não pelo nome acessível (que depende do accname do browser).
     const menuPai = screen.getByRole("menuitem", { name: "Edit" }).closest<HTMLElement>('[role="menu"]')!;
     expect(subMenu).not.toBe(menuPai);
     expect(menuPai.contains(subMenu)).toBe(false);

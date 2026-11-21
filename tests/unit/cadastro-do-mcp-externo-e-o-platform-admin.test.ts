@@ -1,21 +1,4 @@
 // @vitest-environment node
-/**
- * Os ITENS 1 a 5 do desenho do mantenedor (#2147) no ponto de entrada do
- * cadastro — a Server Action `definirServidorMcpExterno`:
- *
- *  1. quem cadastra é o DONO DA INSTALAÇÃO (`regraPlatformAdmin`, a mesma das
- *     extensões), e o gate vem ANTES da validação de forma;
- *  2. o registro continua POR ORGANIZAÇÃO: a linha gravada é a da organização
- *     ativa na sessão, nunca um id que o corpo do pedido tenha mandado;
- *  3. a chave sai do `organizations.settings` (jsonb que a RLS entrega a todo
- *     membro) e vai CIFRADA para as colunas `mcp_externo_chave_*`;
- *  4. o endereço passa pelo guard anti-SSRF dos webhooks já no cadastro;
- *  5. a trilha de auditoria leva SÓ o host — `api_audit_log` é append-only.
- *
- * Os mocks cobrem fronteiras (sessão, banco, auditoria); a REGRA de permissão,
- * a CIFRAGEM e o GUARD anti-SSRF são os de produção — trocá-los aqui tornaria
- * o teste mudo justamente sobre o que ele afirma.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const estado = vi.hoisted(() => {

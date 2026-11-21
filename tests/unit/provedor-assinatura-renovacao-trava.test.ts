@@ -1,25 +1,3 @@
-/**
- * A TRAVA DA ROTAÇÃO E O QUE SOBROU DELA — o que este teste guarda.
- *
- *  1. DOIS refreshes concorrentes fazem UM só POST — mas essa garantia AGORA
- *     mora no banco (`renovarComTravaDeBanco`, com o UPDATE condicional), não
- *     num `Map` de processo: `app`, `worker` e `scheduler` são contêineres
- *     separados e o mapa de um deles não atravessa os outros. A trava em
- *     memória (`rotacoesEmCurso`) foi apagada na fiação da assinatura
- *     (#1639, parte 2); reimportá-la agora erra no IMPORT, não em produção.
- *     A cobertura com dois processos está em
- *     `credenciais-login-codex-por-empresa.test.ts`.
- *  2. `refresh_token_revoked` NÃO tenta de novo: repetir é mandar de propósito
- *     um token sabidamente revogado — e o motivo vira decisão de queda pelas
- *     funções que já existem em `reserva-da-assinatura.ts` (reserva se há,
- *     humano se não há).
- *  3. A janela de renovação continua sendo de 8 dias, e `expires_at` nulo
- *     nunca decide sozinho: renovar sem precisar troca um token bom por nada.
- *
- * Sabotagem que confirma a guarda: recolar `const rotacoesEmCurso = new Map()`
- * em `lib/ai/pontos/renovacao-da-assinatura.ts` deixa o caso 1 vermelho —
- * previsão escrita antes de rodar, no corpo do PR.
- */
 import fs from "node:fs";
 import path from "node:path";
 

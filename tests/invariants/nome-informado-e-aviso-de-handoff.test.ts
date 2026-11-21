@@ -1,17 +1,3 @@
-/**
- * O SQL NOVO DO #3784 CONTRA POSTGRES DE VERDADE: o nome informado e o aviso de
- * transferência.
- *
- * Os testes unitários do autor provam o contrato com dublês; o que só o banco
- * prova é o próprio SQL: que o nome nunca sobrescreve uma ficha preenchida, que
- * a organização do id filtra a leitura E a escrita, que gravação e auditoria
- * saem juntas, e que o evento do aviso nasce UMA vez por episódio — inclusive
- * depois da poda do `event_log` — e só com o Aviso de caso E a opção das
- * transferências ligados.
- *
- * SABOTAGEM medida na triagem: tirar `and metadata->>$7::text is distinct from
- * $5::text` de `performHumanHandoff` derruba o caso do episódio (1 failed).
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

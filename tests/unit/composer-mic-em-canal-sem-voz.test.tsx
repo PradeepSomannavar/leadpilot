@@ -1,23 +1,3 @@
-/**
- * O MICROFONE DO INBOX NUM CANAL QUE NÃO ENTREGA NOTA DE VOZ — Instagram/Facebook.
- *
- * O gravador do composer sobe ogg/opus: o servidor converte para opus TODO áudio
- * marcado como nota de voz (`lib/messaging/media/voice-transcode.ts`), e o
- * Chrome já grava ogg. A Meta aceita áudio de DM do Instagram só em aac, m4a,
- * wav e mp4 (até 25 MB), e o provedor social repassa a URL sem converter. O
- * mp3 do agente, no mesmo canal, voltou HTTP 400 em toda tentativa (instalação
- * real, 15/11/2026) — e o canal passou a declarar `voiceNote: "none"`.
- *
- * O agente já responde em texto ali. Este arquivo cobra o lado humano: o
- * atendente não ganha um microfone que grava, sobe e termina numa bolha
- * `failed`. A pergunta é à capability, nunca ao provider.
- *
- *  1. `recusaNotaDeVoz` responde pela matriz, canal a canal, e não esconde o
- *     microfone de um canal desconhecido (o caro é sumir com o que funciona);
- *  2. o composer com o canal que recusa não mostra o microfone, e o lugar dele
- *     fica com o Enviar desabilitado — sem ele, o microfone segue lá;
- *  3. o Inbox liga a prop à capability da conversa aberta.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

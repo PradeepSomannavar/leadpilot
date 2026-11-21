@@ -2,37 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * RELATÓRIO FINANCEIRO — cada moeda no seu bloco, nunca uma soma entre elas
- * (#1531, migration 0444).
- *
- * ## O defeito que este arquivo prende
- *
- * `fn_relatorio_financeiro` somava `amount_cents` e `total_cents` sem olhar a
- * moeda: R$ 150,00 mais 200,00 € viravam 35000, e a tela escrevia isso em
- * real. A 0444 acrescentou `por_moeda` — os mesmos totais e listas do topo,
- * calculados só com as linhas de cada moeda. Os casos de valor abaixo leem
- * esse campo; contra o corpo da 0356 (sem ele), todos vermelham.
- *
- * ## E o contrato
- *
- * A mudança é ADITIVA (docs/doctrine/versionamento.md): as treze chaves de
- * antes continuam com a mesma conta. O caso "o topo continua o da 0356" existe
- * para que uma "correção" futura que troque o significado de `faturado_cents`
- * vermelhe aqui, e não no script de quem já consumia o relatório.
- *
- * ## A pessoa de duas organizações
- *
- * A função é INVOKER: a RLS recorta a sessão, e o `p_org` recorta entre as
- * organizações que a sessão enxerga. A pessoa das DUAS organizações é o caso
- * que mede o filtro explícito (o mesmo raciocínio de
- * `relatorio-de-atividades.test.ts`): sem ele, o euro da B entraria no bloco
- * do euro da A.
- *
- * Valores distintos de propósito, para que nenhuma soma errada coincida com
- * uma certa: BRL 100,00 + 50,00, EUR 200,00, e 999,99 € na organização B.
- */
-
 const ORG_A = "f1f1f1f1-0000-4000-8000-000000000001";
 const ORG_B = "f1f1f1f1-0000-4000-8000-000000000002";
 /** Pertence às DUAS — mede o filtro explícito por `p_org`. */
@@ -85,10 +54,6 @@ function relatorio(org: string, [de, ate]: readonly [string, string]): Relatorio
 }
 
 beforeAll(() => {
-  // O módulo financeiro INSTALADO antes de semear (#1907, item 3): `sales` e
-  // `sale_items` saíram do `baseline.sql` e nascem na provisionadora
-  // (ADR-0002 D2/D3) — sem ela o seed morre com `relation "sales" does not
-  // exist`. A D8 manda a varredura rodar COM o módulo, não perder cobertura.
   sql("select public.fn_financeiro_provisionar();");
   sql(`
     insert into auth.users (id, email) values

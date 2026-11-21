@@ -1,18 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A migration 0649 grava `ai_pricing` / `ai_models` em 150/750 agora, para a
- * lista mostrar a tarifa de 2027. Quem soma Uso e orçamento lê
- * `llm_calls.cost_cents`. O sentimento e o respondedor legado gravam esse
- * número via `computeCost`. Antes de 2027-01-01T00:00:00.000Z o `costCents`
- * do motor cobra 75/375. Este arquivo prova que `computeCost` não pode
- * ignorar esse corte só porque a linha do catálogo já é a Standard.
- *
- * O nome que faria o teste falhar: `computeCost` voltar a multiplicar os
- * centavos da linha 150/750 para estes três ids (e o prefixo `provider/`)
- * quando o instante ainda é a promo.
- */
-
 const ANTES_DA_VIRADA = new Date("2026-12-31T23:59:59.999Z");
 const VIRADA_2027 = new Date("2027-01-01T00:00:00.000Z");
 

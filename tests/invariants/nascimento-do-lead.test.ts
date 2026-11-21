@@ -5,25 +5,6 @@ import { funilDeEntrada, garantirLeadDaConversa } from "@/lib/leads/nascimento-d
 
 import { pgComoSupabase } from "../pg-como-supabase";
 
-/**
- * A CONVERSA VIRA LEAD — o elo que faltava (spec 17 §3).
- *
- * Aqui roda a FUNÇÃO, não uma reescrita da consulta em SQL: `pgComoSupabase`
- * troca só o transporte, e o instrumento tem teste próprio
- * (`pg-como-supabase.test.ts`) porque adaptador que ignora filtro faz tudo
- * abaixo passar pelo motivo errado.
- *
- * Invariante de banco e não teste de unidade porque o que se mede é escolha
- * feita **contra o schema real**: qual etapa é a de entrada depende de
- * `position`, `is_won`, `is_lost` e `is_archived` existirem e valerem — e da
- * organização nascer com funil, o que é um TRIGGER
- * (`fn_seed_default_pipeline_for_org`). Nada disso existe fora do Postgres.
- *
- * Congela: (1) o lead nasce na etapa de entrada e emite atividade; (2) um por
- * demanda, não um por mensagem; (3) demanda nova depois de fechada; (4) quem
- * pediu para sair não vira oportunidade; (5) cada recusa tem motivo próprio;
- * (6) etapa de ganho/perda nunca é a de entrada, mesmo sendo a primeira.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -107,10 +88,6 @@ beforeAll(async () => {
     [ORG_GANHO_PRIMEIRO, funilTorto],
   );
 
-  // ORG_ENTRADA_CONFIGURADA: funil próprio com TRÊS etapas abertas — a de
-  // entrada declarada (a do meio) NÃO é a primeira, que é o que separa a regra
-  // nova do comportamento antigo. O funil vizinho e a etapa dele existem para
-  // provar que uma configuração apontando para fora do funil não é obedecida.
   await criarOrg(ORG_ENTRADA_CONFIGURADA, "org-nascimento-entrada-configurada");
   await pool.query("delete from crm_stages where organization_id = $1", [ORG_ENTRADA_CONFIGURADA]);
   await pool.query("delete from crm_pipelines where organization_id = $1", [
@@ -152,10 +129,6 @@ afterAll(async () => {
 
 describe("o lead NASCE", () => {
   it("a organização nasce com funil padrão — sem isto, todo caminho feliz abaixo é vazio", async () => {
-    // Controle positivo do AMBIENTE: o caminho feliz depende de um TRIGGER
-    // (`fn_seed_default_pipeline_for_org`). Se ele sumisse do baseline, os casos
-    // seguintes cairiam em `sem_funil_de_entrada` e alguém leria isso como
-    // "a regra está funcionando" em vez de "o produto perdeu o funil padrão".
     const destino = await funilDeEntrada(db, ORG_VIVA);
     expect(destino, "org recém-criada tem de ter funil de entrada").not.toHaveProperty("erro");
   });
@@ -243,10 +216,6 @@ describe("o lead NASCE", () => {
   });
 
   it("o título vem do CADASTRO, não do payload — contato conhecido não vira 'Novo contato'", async () => {
-    // O defeito era do próprio passo 1: `nomeDoContato` vinha de
-    // `notifyNameOf(p)` cru. O WAHA manda inbound SEM `pushName` (2 de 271
-    // medidos) e TODO ack vem assim — então um cliente que o CRM conhece pelo
-    // nome abria um card chamado "Novo contato pelo WhatsApp".
     const contato = await criarContato(ORG_VIVA, "Conhecido Andrade");
     const r = await garantirLeadDaConversa(db, {
       organizationId: ORG_VIVA,
@@ -263,9 +232,6 @@ describe("o lead NASCE", () => {
   });
 
   it("rótulo TÉCNICO no cadastro não vaza para o título do card", async () => {
-    // Ler o cadastro abriu esta porta: 3 contatos da produção têm
-    // `Contato 543134@lid` gravado. Sem a guarda, o kanban — que hoje está
-    // limpo — receberia o resíduo no primeiro card.
     const contato = await criarContato(ORG_VIVA, "Contato 543134@lid");
     await pool.query("update contacts set phone_number = '+5531955554444' where id = $1", [contato]);
     const r = await garantirLeadDaConversa(db, {
@@ -385,9 +351,6 @@ describe("quando o lead NÃO nasce — e cada recusa diz por quê", () => {
   });
 
   it("organização sem funil padrão recusa com motivo próprio — e não pega o do vizinho", async () => {
-    // ORG_VIVA TEM funil padrão e existe neste mesmo banco. Se o filtro de
-    // organização falhasse, este caso criaria um lead no funil dela — e é
-    // exatamente o vazamento entre tenants que não pode passar.
     const contato = await criarContato(ORG_SEM_FUNIL, "Órfão Costa");
     const r = await garantirLeadDaConversa(db, {
       organizationId: ORG_SEM_FUNIL,
@@ -408,9 +371,6 @@ describe("quando o lead NÃO nasce — e cada recusa diz por quê", () => {
   });
 
   it("funil só com etapas de ganho/perda recusa por FALTA DE ETAPA, não por falta de funil", async () => {
-    // Os dois motivos apontam para consertos diferentes: um é "crie um funil",
-    // o outro é "seu funil não tem onde entrar". Colapsá-los num só mandaria
-    // quem configura procurar no lugar errado.
     const contato = await criarContato(ORG_SO_FECHADAS, "Sem Etapa Dias");
     const r = await garantirLeadDaConversa(db, {
       organizationId: ORG_SO_FECHADAS,
@@ -427,9 +387,6 @@ describe("quando o lead NÃO nasce — e cada recusa diz por quê", () => {
 
 describe("a etapa de entrada nunca é uma etapa de fechamento", () => {
   it("funil com 'Ganho' na posição 0 ainda faz o lead nascer em 'Entrada'", async () => {
-    // Um funil pode ser montado em qualquer ordem — é do dono do negócio. Se a
-    // regra fosse só "menor position", este lead nasceria GANHO: um negócio
-    // fechado que ninguém vendeu, poluindo qualquer métrica de conversão.
     const contato = await criarContato(ORG_GANHO_PRIMEIRO, "Torto Alves");
     const r = await garantirLeadDaConversa(db, {
       organizationId: ORG_GANHO_PRIMEIRO,
@@ -453,19 +410,6 @@ describe("a etapa de entrada nunca é uma etapa de fechamento", () => {
 });
 
 describe("três mensagens seguidas NÃO viram três negócios", () => {
-  /**
-   * O defeito que este caso guarda foi medido em produção: um contato mandou
-   * três mensagens em sequência ("oi", "tudo bem?", "queria marcar") e nasceram
-   * TRÊS cards, os três no mesmo segundo, no mesmo funil e na mesma etapa.
-   *
-   * A causa era check-then-act: a consulta de "já existe aberto?" e o insert
-   * eram dois passos, e três execuções simultâneas passavam as três pela
-   * consulta antes de qualquer insert concluir.
-   *
-   * ⚠️ ESTE CASO SÓ VALE EM PARALELO. Chamar as três em sequência passaria mesmo
-   * com o defeito — cada uma esperaria a anterior terminar, e a segunda veria o
-   * card da primeira. É o `Promise.all` que reproduz o que o WhatsApp faz.
-   */
   it("três entradas SIMULTÂNEAS do mesmo contato criam UM lead", async () => {
     const contato = await criarContato(ORG_VIVA, "Ana Simultânea");
 
@@ -514,23 +458,6 @@ describe("três mensagens seguidas NÃO viram três negócios", () => {
   });
 });
 
-/**
- * A ETAPA DE ENTRADA DECLARADA NO FUNIL (issue #3011, fatia 1).
- *
- * A conversa do Inbox vira card no funil de entrada (`is_default`) e, dentro
- * dele, na etapa que o funil declara em `settings.entrada_do_inbox` — a chave
- * `ativa` ligada e o `stage_id`. O que se mede aqui, contra o schema real:
- *
- * 1. SEM configuração, o card nasce na PRIMEIRA etapa aberta — o comportamento
- *    de hoje, congelado: é ele que impede a fatia nova de ser uma regressão
- *    silenciosa para toda instalação que nunca configurou nada.
- * 2. COM a chave ligada, o card nasce na etapa declarada, mesmo que ela não
- *    seja a primeira.
- * 3. Etapa declarada que NÃO é etapa utilizável deste funil — de outro funil,
- *    de outra organização, arquivada, de ganho/perda — não é obedecida: cai na
- *    primeira, porque um identificador com forma não é uma etapa que existe.
- * 4. Chave desligada volta à primeira etapa mesmo com a etapa ainda gravada.
- */
 describe("a etapa de entrada declarada no funil (#3011, fatia 1)", () => {
   /** Grava a configuração do Inbox no funil de entrada desta org. */
   async function declararEntrada(bloco: Record<string, unknown> | null): Promise<void> {
@@ -565,9 +492,6 @@ describe("a etapa de entrada declarada no funil (#3011, fatia 1)", () => {
   }
 
   it("SEM configuração, o card nasce na PRIMEIRA etapa do funil de entrada — o comportamento de hoje", async () => {
-    // A reprodução do estado atual, ANTES: nenhuma chave gravada. Se a fatia
-    // nova tivesse trocado o padrão em vez de acrescentar uma escolha, este
-    // caso é o que ficaria vermelho.
     await declararEntrada(null);
     const contato = await criarContato(ORG_ENTRADA_CONFIGURADA, "Sem Config Silva");
 
@@ -634,9 +558,6 @@ describe("a etapa de entrada declarada no funil (#3011, fatia 1)", () => {
   });
 
   it("etapa declarada de OUTRO funil não é obedecida — o card nasce na primeira, e nasce", async () => {
-    // `z.uuid()` diz que o valor tem forma de identificador, não que a etapa
-    // seja deste funil. Sem a conferência contra o banco, o card nasceria numa
-    // etapa de outro funil — visível no quadro errado — ou não nasceria.
     await declararEntrada({ ativa: true, stage_id: etapaDoVizinho });
     const contato = await criarContato(ORG_ENTRADA_CONFIGURADA, "Vizinho Rocha");
 
@@ -655,9 +576,6 @@ describe("a etapa de entrada declarada no funil (#3011, fatia 1)", () => {
   });
 
   it("etapa declarada de OUTRA organização não é obedecida — o tenant vale também na configuração", async () => {
-    // ORG_VIVA existe neste banco e tem etapas próprias. Uma configuração que
-    // apontasse para uma delas precisa morrer no filtro de organização: é a
-    // mesma classe de vazamento entre tenants que o resto deste arquivo mede.
     const { rows } = await pool.query<{ id: string }>(
       "select id from crm_stages where organization_id = $1 order by position asc limit 1",
       [ORG_VIVA],

@@ -1,22 +1,3 @@
-/**
- * O painel não oferece campo que não muda nada.
- *
- * Uma chave marcada `edita` no catálogo promete à pessoa que digitar ali troca o
- * comportamento do sistema. Isso só é verdade se o código de produção LER pelo
- * resolvedor (`valorDaInstalacao`). Enquanto o call site continuar em `env.X`, a
- * gravação vai para o banco e o programa segue usando o valor antigo do arquivo
- * de instalação — com a tela dizendo "salvo".
- *
- * É o defeito que este projeto já pagou: cinco controles decorativos num PR, em
- * que a tela oferecia e o motor ignorava. A diferença entre aquele caso e este é
- * que aqui existe uma catraca.
- *
- * As DUAS direções importam, e por isso são dois casos:
- *   1. toda `edita` tem leitor pelo resolvedor;
- *   2. nenhuma `edita` continua sendo lida direto do ambiente fora dos módulos
- *      que têm o direito de fazê-lo. Sem (2), alguém adiciona a chamada nova sem
- *      remover a velha, o caso (1) fica verde, e quem vence é a leitura antiga.
- */
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 

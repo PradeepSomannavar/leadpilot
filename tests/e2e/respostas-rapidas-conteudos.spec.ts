@@ -95,9 +95,6 @@ test("sete combinações e edição de áudio no teto5 conservam bytes e snapsho
   async function capturar(nome: string) {
     const arquivo = path.join(pasta, nome);
     await page.screenshot({ path: arquivo, fullPage: true, timeout: 5_000 });
-    // O artefato de falha do workflow já recolhe os anexos Playwright. O anexo
-    // via path é copiado para test-results mesmo com reporter=list; nenhuma
-    // URL assinada entra como texto nem depende de um reporter HTML.
     await testInfo.attach(nome, { path: arquivo, contentType: "image/png" });
   }
   async function guardarRecibo(nome: string) {
@@ -474,12 +471,6 @@ test("sete combinações e edição de áudio no teto5 conservam bytes e snapsho
     await expect(barra).toBeVisible();
     const mais = barra.getByRole("button", { name: /^mais \(/ });
     if (await mais.count()) await mais.click();
-    // #3875 — a barra é UMA linha, inclusive ABERTA (o pior caso): sem quebra de
-    // linha (`flex-wrap: nowrap`) e sem crescer com o número de respostas. Antes
-    // dela, cada resposta a mais era mais uma linha acima do campo de digitação,
-    // e a seção comia a altura da conversa. O teto de 40px é folga para a fonte
-    // do runner sobre os 26px medidos no Chromium desta VPS; uma pílula de
-    // resposta não passa de ~26px, então 40px não cabe uma segunda linha.
     const geometria = await barra.evaluate((el) => ({
       quebra: getComputedStyle(el).flexWrap,
       altura: Math.round(el.getBoundingClientRect().height),

@@ -1,15 +1,3 @@
-/**
- * "ABRI O AGENTE E O PROMPT SUMIU" — os dois caminhos que produziam isso.
- *
- * Relatado da produção, com o agente atendendo normalmente no WhatsApp: a tela
- * mostrava 21 tokens de texto padrão e o botão dizia "Publicar v6", enquanto a
- * v7 publicada, de 16.714 caracteres, era quem respondia.
- *
- * Os casos abaixo são os dois caminhos, e o segundo é o que fazia o trabalho se
- * perder sozinho: agente pausado não tem rascunho nem publicada (pausar
- * despublica e a versão vira `superseded`), então o formulário caía no texto
- * padrão — e salvar dali gravava esse texto como rascunho novo.
- */
 import { describe, expect, it } from "vitest";
 
 import { escolherVersoesDaTela } from "@/lib/ai/agents/versoes-da-tela";
@@ -43,9 +31,6 @@ describe("qual versão o editor do agente abre", () => {
   });
 
   it("agente PAUSADO abre a última versão, não o texto padrão", () => {
-    // Pausar despublica e a versão vira superseded: sem este fallback, o
-    // formulário nascia com o texto padrão e o prompt "sumia" — e um salvamento
-    // dali gravava o padrão como rascunho novo.
     const r = escolherVersoesDaTela([v(5, "superseded"), v(4, "superseded")]);
     expect(r.base?.id, "o prompt sumiria num agente pausado").toBe("v5");
     expect(r.draft).toBeNull();
@@ -66,11 +51,6 @@ describe("qual versão o editor do agente abre", () => {
 });
 
 describe("quem é a versão publicada: o PONTEIRO, não o rótulo", () => {
-  // Medido em produção: um agente com `ai_agent_versions.status = 'published'` e
-  // `ai_agents.published_version_id` NULO. O runtime não o atende (o join é pelo
-  // ponteiro), mas a tela dizia "Publicado v1" — e o badge ao lado, que já lia o
-  // ponteiro, dizia "Rascunho". Duas respostas contraditórias, e a errada era a
-  // que tranquilizava.
   it("ignora o rótulo quando o ponteiro está vazio", () => {
     const r = escolherVersoesDaTela([v(1, "published")], null);
     expect(r.published, "a tela diria 'no ar' um agente que o runtime não atende").toBeNull();

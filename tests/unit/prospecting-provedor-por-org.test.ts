@@ -1,17 +1,3 @@
-/**
- * #1758 — O PROVEDOR DA BUSCA É ESCOLHIDO PELA ORGANIZAÇÃO.
- *
- * Três controles, na ordem em que a issue os pede:
- *
- * 1. Quem tem `organizations.settings.prospecting.provider = 'teste'` tem a
- *    chamada feita pelo provedor ESCOLHIDO — sem rede, sem crédito da Apify —
- *    e nenhuma outra organização é afetada pela escolha alheia.
- * 2. Quem não escolheu nada continua na Apify, com a MESMA validação em
- *    `users/me`: nada muda para quem não pediu.
- * 3. O contrato de erro (`EscopoDaFalha` / `ProspectingError` de
- *    `lib/prospecting/provider.ts`) continua igual, para `worker.ts` e
- *    `guard.ts` continuarem intocados.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/webhooks/secrets", () => ({
@@ -92,11 +78,6 @@ function fakeDb(porOrg: Record<string, Record<string, unknown> | null>) {
   return { query, log, client, pool: { query, connect: async () => client } };
 }
 
-/**
- * A campanha que `createSearch` devolve vem de uma segunda leitura; para o
- * run_id gravado ser observável sem banco real, o select final devolve o que o
- * update gravou — guardado aqui.
- */
 function observarRun(pool: ReturnType<typeof fakeDb>) {
   const original = pool.query.getMockImplementation()!;
   const gravado: Record<string, Record<string, unknown>> = {};
@@ -107,9 +88,6 @@ function observarRun(pool: ReturnType<typeof fakeDb>) {
       gravado[org] = { ...(gravado[org] ?? {}), run_id: params[2], dataset_id: params[3], search_status: "running" };
     if (sql.includes("search_status='unknown'"))
       gravado[org] = { ...(gravado[org] ?? {}), search_status: "unknown", error: params[2] };
-    // Só a leitura FINAL da campanha (`and id=$2`) devolve o que o update gravou;
-    // a leitura do `request_id` (idempotência) continua vazia, senão a segunda
-    // organização enxergaria a campanha da primeira.
     if (sql.startsWith("select * from prospecting_campaigns") && !sql.includes("request_id")) {
       const g = gravado[org];
       if (g) return { rows: [{ id: params[1], ...(r.rows[0] ?? {}), ...g }] };
@@ -238,9 +216,6 @@ describe("#1758 provedor de prospecção escolhido por organização", () => {
   });
 
   it("fora de NODE_ENV=test o provedor 'teste' não existe: nenhuma campanha nem candidato é gravado", async () => {
-    // O 'teste' grava telefones com formato válido de celular, que o worker aborda
-    // por WhatsApp quando a campanha é ativada. Em produção ele cai no erro fechado
-    // de provedor desconhecido, como qualquer outro nome fora do catálogo (#2174).
     vi.stubEnv("NODE_ENV", "production");
     const db = fakeDb({ [ORG_A]: { prospecting: { provider: "teste" } } });
 

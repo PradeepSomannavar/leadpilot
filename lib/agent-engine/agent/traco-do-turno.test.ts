@@ -254,11 +254,6 @@ describe("montarTracoDoTurno", () => {
   });
 });
 
-/**
- * A MARCA `encerra_turno` (knob AGENT_STOP_AFTER_FINAL_SEND ≠ off) é a régua da
- * avaliação da parada do laço: ela precisa chegar à linha quando o modelo marcou,
- * e a linha precisa ficar IDÊNTICA à de antes quando ele não marcou.
- */
 describe("marca encerra_turno no traço", () => {
   type Executavel = { execute: (input: unknown, options: unknown) => unknown };
 

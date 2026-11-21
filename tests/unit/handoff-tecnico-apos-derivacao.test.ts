@@ -1,29 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * #2210 — a derivação que conclui DEPOIS do handoff.
- *
- * Medido na issue (produção, 03/10): dois áudios entraram sem saldo, a
- * derivação falhou com 429 e reagendou; o turno saiu sem o texto e o modelo
- * passou a conversa para humano (`bot_silenced_until = 'infinity'`,
- * `force_human = true`, `last_handoff_reason` = "não há transcrição de texto
- * disponível no sistema"). Quinze minutos depois a derivação entregou o texto
- * (`media_derived_status = 'ready'`) e NADA reavaliou: o motivo gravado seguiu
- * afirmando algo que o próprio banco desmentia, e a conversa só saía do
- * silêncio pelo botão "Devolver ao automático".
- *
- * Estes casos cobrem os dois pontos do corpo da issue:
- *
- *  1. o motivo gravado não pode seguir afirindo o que o banco já desmentiu;
- *  2. falha transitória de infraestrutura não vira estado permanente — quando a
- *     derivação conclui, a conversa volta a ser atendida e o turno tardio é
- *     (re)enfileirado, sem intervenção manual.
- *
- * E o não-regressão exigido: handoff por DECISÃO humana continua `infinity`.
- *
- * O dublê é o mesmo molde de `tests/unit/media-derive-worker.test.ts` — o
- * worker é o alvo, e a marca (metadata da conversa) é a entrada de teste.
- */
 const { devolverMock, rpcMock, updateConversasMock, updateMensagemMock } = vi.hoisted(() => ({
   devolverMock: vi.fn(),
   rpcMock: vi.fn(),
@@ -282,9 +258,6 @@ describe("a derivação que conclui depois do handoff (#2210)", () => {
   });
 
   it("atendente RESPONDEU sem clicar em 'Assumir': corrige o motivo e NÃO devolve", async () => {
-    // Responder não atribui a conversa: pelo inbox o handler só estende o
-    // silêncio, pelo celular (silêncio já `infinity`) nada é gravado. A conversa
-    // segue sem dono e com o mesmo motivo — só a mensagem enviada denuncia a pessoa.
     respostasHumanas = { data: [{ id: "out-celular" }], error: null };
 
     const r = await deriveMessageMedia(eventRow());

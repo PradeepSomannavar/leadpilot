@@ -6,67 +6,6 @@ import { resolveActiveLeadForContact, type LeadCandidate } from "@/lib/leads/act
 
 import { sql } from "./gov-helpers";
 
-/**
- * A FALA HUMANA DO VENDEDOR É ATIVIDADE DO NEGÓCIO (issue #2953).
- *
- * ## O defeito, medido por quem reportou
- *
- * `crm_leads.last_activity_at` só mudava por `fn_update_last_activity_at`, que é
- * o gatilho `trg_update_last_activity_at` em `crm_lead_activities`. A mensagem do
- * vendedor não cria linha lá, e `fn_mark_conversation_message` carimba apenas
- * `contacts.last_activity_at`. Então o negócio trabalhado todo dia — pelo Inbox
- * ou pelo celular — ficava com o relógio parado, e o radar de risco
- * (`lib/leads/radar-de-risco.ts`) o listava como frio.
- *
- * ## Qual negócio a fala carimba (o arremate, pedido na revisão do PR)
- *
- * A primeira versão carimbava TODOS os abertos do contato com o MESMO
- * `new.created_at` — e isso FABRICAVA um empate onde podia não haver nenhum. O
- * roteador (`resolveActiveLeadForContact`) decide por
- * `coalesce(last_activity_at, created_at)` decrescente e trata empate no topo
- * como ambíguo de propósito. Depois de UMA fala, dois abertos que o roteador
- * compara entre si deixavam de ter vencedor.
- *
- * Agora o gatilho carimba SÓ o topo daquela mesma ordenação, e NADA quando o
- * topo está empatado. Os casos (12) e (13) medem exatamente isso, com a MESMA
- * função que o produto usa para rotear — não uma reimplementação da chave. O
- * caso (14) mede a PRECISÃO: o roteador compara em milissegundos, e dois abertos
- * separados por microssegundos são empate para ele — o gatilho também tem de
- * vê-los assim.
- *
- * ## Este arquivo mede COMPORTAMENTO, não a cláusula `when` do gatilho
- *
- * Cada caso insere UMA mensagem de verdade em `public.messages` e olha o relógio
- * dos negócios antes e depois. Conferir a lista de `sent_via` contra si mesma
- * passaria com o `in` virado, com o `where` do `update` sem filtro de status e
- * com o `coalesce(..., '-infinity') < new.created_at` ausente — os três defeitos
- * que este arquivo existe para pegar.
- *
- * ## A bancada, e por que SEIS negócios
- *
- * Da fala do vendedor sobre o contato dependem quatro decisões do gatilho, e cada
- * negócio abaixo isola uma:
- *
- *   `abertoA`              MESMO contato, MESMA organização, ABERTO, e o TOPO da
- *                          ordenação do roteador — é ele (só ele) que tem de andar.
- *   `abertoB`              MESMO contato, MESMA organização, ABERTO, UM DIA mais
- *                          velho que `abertoA` — tem de ficar INTOCADO. É o par que
- *                          mede "só o topo anda": com os dois no mesmo instante o
- *                          caso passaria sem medir ordem nenhuma.
- *   `ganho`, `perdido`     mesmo contato, MESMA organização, FECHADOS — fechar é o
- *                          fim do relógio, e o radar só olha negócio aberto.
- *   `deOutroContato`       MESMA organização, contato DIFERENTE, aberto — a
- *                          mensagem é sobre um contato, não sobre a empresa.
- *   `deOutraOrg`           OUTRA organização, aberto — o isolamento por tenant.
- *
- * ## Nada fica no banco
- *
- * Cada caso vive inteiro dentro de uma transação REVERTIDA (mesmo desenho de
- * `relogio-do-silencio.test.ts`, com o motivo lá medido: limpeza em `afterAll` de
- * tabela compartilhada torna o VIZINHO intermitente, e intermitente é pior que
- * vermelho porque some quando alguém vai investigar).
- */
-
 const DIAS_TRINTA = "now() - interval '30 days'";
 
 /** `abertoB` nasce UM DIA mais velho que `abertoA`: o topo do contato é ÚNICO. */
@@ -100,12 +39,6 @@ interface Mensagem {
   metadata?: string;
   /** Expressão SQL de `messages.created_at`. Default `now()`. */
   createdAt?: string;
-  /**
-   * Quando `true`, a LINHA de `messages` nasce na organização B (a "outra" da
-   * bancada) apontando para o contato e a conversa da organização A — uma linha
-   * incoerente de propósito, que é a única forma de medir o filtro de
-   * organização separado do filtro de contato.
-   */
   organizacaoDeOutra?: boolean;
 }
 
@@ -152,10 +85,6 @@ function sortear(): Ids {
   };
 }
 
-/**
- * Os INSERTs da bancada. `relogioA` e `relogioB` são expressões SQL e podem ser
- * IGUAIS (o caso (13), de propósito) ou diferentes (o default, e o caso (12)).
- */
 function bancadaSQL(b: Ids, relogioA: string, relogioB: string): string {
   return `
     insert into public.organizations (id, slug, legal_name, display_name)
@@ -210,16 +139,6 @@ interface BancadaMedida {
   ids: Ids;
 }
 
-/**
- * Roda a bancada inteira numa transação revertida e devolve, das DUAS leituras:
- *
- *   - o relógio dos seis negócios (o que os casos de comportamento conferem);
- *   - os negócios abertos DO CONTATO no formato `LeadCandidate`, para que os
- *     casos (12) e (13) chamem a MESMA `resolveActiveLeadForContact` do produto.
- *
- * `relogioDeB` só existe para o caso (13) nascer empatado; nos demais `abertoB`
- * fica um dia atrás de `abertoA`, que é o que dá ao contato um TOPO ÚNICO.
- */
 function medirComRoteador(
   m: Mensagem,
   opts: { relogio?: string; relogioDeB?: string } = {},
@@ -232,10 +151,6 @@ function medirComRoteador(
   // rótulo, então `antes` e `depois` vêm na MESMA ordem sem o Node adivinhar.
   const mapa = ROTULOS.map((r) => `('${r}', '${b[r]}'::uuid)`).join(",\n        ");
 
-  // Os dois seletores saem de UMA chamada só, com prefixo dizendo o que cada
-  // linha é. O relógio vem como TEXTO (a igualdade de duas leituras é o que os
-  // casos de comportamento medem); o candidato vem como epoch de ms, e é o Node
-  // quem devolve o ISO — assim a MESMA `new Date()` do roteador lê os dois lados.
   const leitura = (momento: string): string => `
     select 'relogio|${momento}|' || v.rotulo || '|' || coalesce(l.last_activity_at::text, 'NULO')
       from (values
@@ -303,12 +218,6 @@ function medir(m: Mensagem, relogio: string = DIAS_TRINTA): Map<Rotulo, Leitura>
   return medirComRoteador(m, { relogio }).relogios;
 }
 
-/**
- * A régua de TODOS os casos, e é por isso que ela é uma só: em nenhum cenário um
- * negócio fechado, o de outro contato ou o de outra organização pode andar — nem
- * o OUTRO aberto do contato, que o roteador não escolheria. Um caso que só
- * olhasse o topo deixaria passar um `update` sem filtro.
- */
 function conferir(leitura: Map<Rotulo, Leitura>, moveram: readonly Rotulo[]): void {
   expect(
     [...leitura.keys()].sort(),
@@ -333,11 +242,6 @@ function conferir(leitura: Map<Rotulo, Leitura>, moveram: readonly Rotulo[]): vo
   }
 }
 
-/**
- * O negócio que a fala do vendedor sobre o contato tem de mover: SÓ o topo da
- * ordenação do roteador — `coalesce(last_activity_at, created_at)` decrescente.
- * `abertoB` fica de fora de propósito: é o par que mede "só o topo anda".
- */
 const O_TOPO_ABERTO_DO_CONTATO = ["abertoA"] as const;
 
 describe("0686 · a mensagem do vendedor é atividade do negócio", () => {
@@ -385,12 +289,6 @@ describe("0686 · a mensagem do vendedor é atividade do negócio", () => {
   });
 
   it("(10) envio de OUTRA organização não atravessa o tenant, mesmo apontando para o MESMO contato", () => {
-    // Bancada adversarial: a linha de `messages` nasce na organização B e aponta
-    // para o CONTATO e a conversa da organização A (as FKs permitem; nenhuma
-    // constraint promete coerência de tenant na linha). O contato casa, a
-    // organização não: se o `update` do gatilho perdesse
-    // `l.organization_id = new.organization_id`, o negócio de A seria carimbado
-    // por um envio de B — a escrita cross-tenant que este repo persegue.
     const outra = medir({ sentVia: "user", direction: "outbound", organizacaoDeOutra: true });
     conferir(outra, []);
 
@@ -423,18 +321,11 @@ describe("0686 · a mensagem do vendedor é atividade do negócio", () => {
   it("(12) dois abertos de relógios DIFERENTES: a fala carimba SÓ o topo e o roteador continua no MESMO negócio", () => {
     const medida = medirComRoteador({ sentVia: "user", direction: "outbound" });
 
-    // CONTROLE VIVO da bancada: os dois abertos PARTEM de relógios diferentes, e
-    // por isso o roteador JÁ tem um topo único antes de a fala acontecer. Sem
-    // este controle, uma bancada nascida empatada passaria sem medir ordem nenhuma.
     expect(
       resolveActiveLeadForContact(medida.candidatos.antes),
       "a bancada nasceu empatada — sem topo único não há ordem a preservar",
     ).toEqual({ routed: true, leadId: medida.ids.abertoA });
 
-    // O EFEITO QUE O MANTENEDOR MEDIU: sob a versão que carimbava todos os
-    // abertos, os dois ficavam com o MESMO instante e o roteador caía em
-    // `ambiguous_open_leads` — os treze pontos que usam o roteador deixavam de
-    // achar o negócio da pessoa depois de UMA fala.
     expect(
       resolveActiveLeadForContact(medida.candidatos.depois),
       "a fala do vendedor derrubou o roteador para `ambiguous_open_leads` — a ordem entre os abertos não se preservou",
@@ -464,9 +355,6 @@ describe("0686 · a mensagem do vendedor é atividade do negócio", () => {
     };
     expect(resolveActiveLeadForContact(medida.candidatos.antes)).toEqual(ambiguidade);
 
-    // NADA foi carimbado: os dois relógios ficam exatamente como estavam. Empate
-    // era ambíguo antes desta mudança e continua ambíguo — o gatilho não arbitra
-    // o que a regra §3.2 decidiu não arbitrar.
     expect(
       medida.relogios.get("abertoA")!.depois,
       "o `abertoA` andou num contato com o topo EMPATADO — o gatilho arbitrou uma ambiguidade",
@@ -481,11 +369,6 @@ describe("0686 · a mensagem do vendedor é atividade do negócio", () => {
   });
 
   it("(14) dois abertos separados por MICROssegundos no mesmo milissegundo: empate para o roteador, e a fala não carimba NADA", () => {
-    // O roteador compara em MILIssegundos (`new Date(iso).getTime()`); o Postgres
-    // guarda MICROssegundos. Os dois relógios caem no MESMO milissegundo, 500 µs
-    // um do outro. As frações .250 e .750 ficam longe da borda do ms de propósito:
-    // a leitura do candidato passa por `extract(epoch)` em ponto flutuante, e uma
-    // fração .000 poderia virar .999 do milissegundo anterior.
     const base = "date_trunc('milliseconds', now() - interval '30 days') + interval '250 microseconds'";
     const medida = medirComRoteador(
       { sentVia: "user", direction: "outbound" },

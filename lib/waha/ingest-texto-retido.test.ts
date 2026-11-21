@@ -9,28 +9,6 @@ vi.mock("@/lib/logger", () => ({
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
 import { PREVIA_DA_APAGADA_PELO_CONTATO } from "@/lib/messaging/texto-retido";
 
-/**
- * O APAGAMENTO TAMBÉM SAI DA PRÉVIA DA CONVERSA (#4500).
- *
- * ─── O defeito medido ──────────────────────────────────────────────────────
- *
- * `conversations.last_message_preview` é o que a lista da Inbox mostra e o que a
- * busca filtra (`ilike`). Ela é gravada no ingest com o corpo e ninguém a mexia
- * no apagamento: o contato apagava a mensagem, o balão escondia e o texto
- * continuava na lista e na busca — o caminho que a issue manda fechar.
- *
- * ─── As duas pontas que este teste separa ──────────────────────────────────
- *
- *   • apagada pelo CONTATO → a prévia vira o marcador, e só quando ela é a
- *     ÚLTIMA (o filtro `lte(last_message_at, sent_at)` protege o assunto atual);
- *   • apagada pelo ATENDENTE → a prévia NÃO é tocada: o texto dela continua
- *     visível à equipe (`textoDaApagadaApareceNaInbox`).
- *
- * Entra pelo caminho de produção (`dispatchWahaEvent`), como os irmãos
- * `ingest-reacao` / `ingest-citacao`: chamar o handler privado provaria a função
- * e mentiria sobre o roteamento do evento.
- */
-
 const CONVERSA = "conv-1";
 const SESSION = { id: "sessao-1", organization_id: "org-1" };
 

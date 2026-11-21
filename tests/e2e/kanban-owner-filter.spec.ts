@@ -1,12 +1,3 @@
-/**
- * G3-03 — filtro por responsável no board (deep-linkável via query param).
- *
- * Verifica: os dois leads seed aparecem (um com responsável, um "Sem
- * responsável"); ao filtrar por "Sem responsável" a URL ganha ?owner=unassigned
- * e o card com dono some. Login como manager (sem MFA; vê todos os leads da org).
- *
- * Pré-requisito: seed de credenciais + seed de kanban (rodados aqui se faltarem).
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -72,25 +63,6 @@ test("filtro por responsável reflete na URL e esconde leads com dono", async ({
   await expect(owned).toHaveCount(0);
 });
 
-/**
- * #916 / PR #919 — arrastar o MESMO card duas vezes seguidas, pela tela.
- *
- * O primeiro arrasto funcionava e o segundo, logo em seguida, mostrava "Lead foi
- * modificado por outro usuário" sem ninguém mais usando. O próprio movimento grava
- * a atividade `stage_changed`, e o gatilho dela escreve no lead DEPOIS de a tela ter
- * guardado a versão anterior: o segundo arrasto mandava um `expected_updated_at`
- * que a primeira requisição já tinha vencido.
- *
- * ⚠️ O GET do quadro é SEGURADO depois da primeira carga, de propósito. A janela do
- * defeito é o intervalo entre a resposta do movimento e o refetch do quadro chegar;
- * numa rede rápida o refetch fecha essa janela antes de a mão arrastar de novo, e
- * este teste ficaria verde com o conserto apagado. Segurar o refetch é a rede lenta
- * de quem usa o produto numa VPS do outro lado do país — e é o que faz o caso medir
- * o conserto (o card guardar o lead que o servidor devolveu), e não a sorte.
- *
- * Funil PRÓPRIO, com três etapas abertas: o funil padrão é de outros specs, e um
- * card seu movido mudaria o que eles veem.
- */
 test.describe("arrastar o mesmo card duas vezes seguidas (#916)", () => {
   test.describe.configure({ timeout: 240_000 });
 
@@ -220,18 +192,6 @@ test.describe("arrastar o mesmo card duas vezes seguidas (#916)", () => {
   });
 });
 
-/**
- * #2547 — no modo "Só os seus", o Atendente cria negócio pelo "Novo negócio".
- *
- * Antes, a tela recusava (500 e, desde o #2556, 403 explicado): o negócio nascia
- * sem responsável e ficaria fora do que o Atendente vê. Decisão do mantenedor
- * (opção A): nesse modo, o negócio que ele cria nasce com ELE de responsável.
- * Prova pela tela: o card aparece no quadro do Atendente e o banco guardou o
- * responsável e a data de atribuição.
- *
- * `visibility_mode` é da ORGANIZAÇÃO e a suíte inteira compartilha uma: o modo
- * de antes volta no `afterAll` (molde de `conversa-do-caso.spec.ts`).
- */
 test.describe("Atendente cria negócio no modo 'Só os seus' (#2547)", () => {
   const env = carregarEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {

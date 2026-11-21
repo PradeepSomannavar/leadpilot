@@ -1,36 +1,3 @@
-/**
- * O NÚCLEO DE `api_tokens` SEPARADO DO PROTOCOLO — e a casca que o traduz.
- *
- * ## Por que esta cerca existe
- *
- * `resolveApiToken` nasceu de dentro de `validateBearerToken`: a validação de
- * um bearer `dsk_...` (hash SHA256 → lookup → `revoked_at`/`expires_at`) foi
- * separada da TRADUÇÃO da recusa para JSON-RPC/HTTP. Uma extração assim é
- * exatamente o tipo de mudança que passa em `typecheck` e em `lint` mudando
- * comportamento no escuro: os dois lados continuam com a mesma assinatura, e
- * quem perde é a resposta que o cliente recebe.
- *
- * O que não pode regredir, e é o que este arquivo mede:
- *
- *   1. Cada motivo de recusa tem seu `reason` neutro — é o contrato que permite
- *      a um consumidor não-MCP usar `api_tokens` sem herdar `McpAuthError`. Um
- *      `reason` trocado não quebra tipo nenhum, e um dia vira 401 onde devia
- *      ser 500 (ou o contrário).
- *   2. `validateBearerToken` devolve os MESMOS códigos MCP e os MESMOS status
- *      HTTP de antes da extração, com as mesmas mensagens. A tabela abaixo é a
- *      régua: ela foi lida do arquivo ANTES da separação.
- *   3. O lookup é pelo HASH, nunca pelo plaintext. É a razão de o banco não
- *      guardar o segredo (doutrina: "Bearer plaintext armazenado no DB").
- *   4. O `last_used_at` fire-and-forget continua acontecendo, DEPOIS de todas
- *      as validações — um token revogado não pode registrar uso.
- *   5. Erro que NÃO é `ApiTokenError` sobe inteiro. Se a casca virasse um
- *      `catch` genérico, todo defeito de infraestrutura passaria a se disfarçar
- *      de "token inválido" e ninguém veria o 500.
- *
- * ## Comando
- *
- *     npx vitest run lib/mcp/auth-resolve-api-token.test.ts
- */
 import { createHash } from "node:crypto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -87,11 +54,6 @@ interface Registro {
 
 type Resposta = { data: LinhaDoToken | null; error: { message: string } | null };
 
-/**
- * Dublê do admin client. `select(...).eq(...).maybeSingle()` devolve a resposta
- * pedida; `update(...).eq(...)` é thenable, como o builder real — é assim que o
- * `last_used_at` sem `await` se resolve.
- */
 function adminDeTokens(resposta: Resposta, reg: Registro) {
   return {
     from: (tabela: string) => {
@@ -273,11 +235,6 @@ describe("resolveApiToken — o caminho feliz (par de vacuidade dos casos acima)
   });
 });
 
-/**
- * A RÉGUA. Cada linha foi lida de `lib/mcp/auth.ts` ANTES da extração, onde
- * `validateBearerToken` lançava `McpAuthError` direto. Mudar qualquer célula
- * aqui é mudar o que o cliente MCP recebe.
- */
 const TABELA_DE_TRADUCAO: Array<{
   caso: string;
   header: string | null;
@@ -417,9 +374,6 @@ describe("validateBearerToken — a tradução para MCP não mudou", () => {
   });
 
   it("erro que NÃO é `ApiTokenError` sobe inteiro, sem virar recusa de auth", async () => {
-    // Se a casca tivesse um `catch` genérico, um defeito de infraestrutura
-    // (env faltando, client que não constrói) sairia como 401 e ninguém
-    // procuraria a causa: o cliente leria "seu token é inválido".
     vi.mocked(createAdminClient).mockImplementation(() => {
       throw new TypeError("SUPABASE_SERVICE_ROLE_KEY ausente");
     });

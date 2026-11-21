@@ -1,40 +1,3 @@
-/**
- * A CENTRAL DE AVISOS NÃO DIZ A QUEM NÃO A ALCANÇA QUE NÃO HÁ AVISO NENHUM
- * (issue #3147).
- *
- * ─── O defeito, na tela ─────────────────────────────────────────────────────
- *
- * A Central exige o papel `agent` (`PAPEL_MINIMO_DA_CENTRAL`, que as três rotas
- * de `/api/v1/ai/inbox` passam a `requireRole`). Para um `viewer` a consulta do
- * hook fica DESABILITADA (`enabled: podeConsultar`) e a API responderia 403 —
- * ou seja, a tela não tinha dado, não tinha erro e não estava carregando. Caía
- * então no estado vazio e imprimia `Nenhum aviso em aberto`: uma frase FALSA,
- * porque os avisos existem; o papel é que não os alcança.
- *
- * A segurança sempre esteve certa. O que enganava era o texto.
- *
- * ─── Por que este arquivo monta a árvore de verdade ─────────────────────────
- *
- * O alvo é a FRASE que chega ao olho, e quem decide qual delas sai é a permissão
- * real do hook (`usePermission("ai.inbox.view")`). Um duble do hook provaria só
- * que o componente obedece ao campo que o teste inventou. Aqui:
- *
- *   - o `AuthProvider` é o de verdade, com o PAPEL de verdade (`viewer` é um
- *     rank abaixo de `agent`, que é o mínimo da Central);
- *   - `useAgentInbox` e `AgentInboxList` são os de verdade;
- *   - o duble é o TRANSPORTE HTTP (`apiClient`) — entrada da tela, não o alvo —
- *     e é ele que prova o outro lado: com `viewer` a Central não é sondada.
- *
- * É o mesmo desenho de `tests/unit/voz-so-sonda-quem-pode-atender.test.tsx`,
- * que guarda a mesma família de defeito noutra tela.
- *
- * ─── O que a sabotagem prova ────────────────────────────────────────────────
- *
- * Tirada a condição de papel, o caso do `viewer` volta a imprimir a frase falsa
- * e fica VERMELHO — que é o defeito original, reprovando. O caso do `agent`
- * (estado vazio legítimo) segue verde, e é ele que impede o conserto de virar
- * "nunca mostre o estado vazio".
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -126,9 +89,6 @@ describe("a Central de avisos não mente para quem não a alcança", () => {
     ).toBeNull();
     expect(screen.queryByText("No resolved notifications")).toBeNull();
     expect(screen.queryByText(EXPLICACAO_DO_ESTADO_VAZIO)).toBeNull();
-    // Sem abas: as duas mostrariam a mesma frase, porque não há lista a alternar
-    // (a leitura está desabilitada). Controle que não controla nada é a mesma
-    // família do defeito — a tela oferecendo o que ela não faz.
     expect(screen.queryByRole("tab")).toBeNull();
     // E nem sonda a Central: a leitura é desabilitada e a API recusaria com 403.
     expect(espiao.get).not.toHaveBeenCalled();

@@ -10,23 +10,6 @@ import type * as Providers from "@/lib/agent-engine/edge/llm/providers";
 import type * as Queue from "@/lib/agent-engine/queue/queue";
 import type * as ObsLogger from "@/lib/agent-engine/obs/logger";
 
-/**
- * O TURNO INTEIRO, CONTRA POSTGRES DE VERDADE: a parada do laço depois do envio
- * final declarado (knob AGENT_STOP_AFTER_FINAL_SEND) economiza o passo que só
- * dizia "terminei" — e NUNCA o passo que ainda tinha trabalho.
- *
- * O caso que dá nome ao arquivo é o (ii). Com `cases_enabled=false` (o padrão do
- * clone) a promessa "vou chamar alguém da equipe" passa pela cadeia, e a ordem
- * que o produto prescreve é avisar ANTES e só então chamar `request_human_handoff`.
- * Se o modelo marcar esse aviso como final, só a TRAVA impede que o cliente ouça
- * que vai falar com uma pessoa e ninguém seja acionado.
- *
- * Harness de `handoff-avisa-o-lead.test.ts` e `limite-de-envios-por-turno.test.ts`:
- * `createInboundTurnHandler` real, canal que CAPTURA, modelo fake roteirizado,
- * relógio fixo dentro da janela anti-ban e `sleep` no-op. O modelo conta só as
- * chamadas COM ferramentas — as do laço; o fechamento (checkpoint) vai sem elas.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -97,11 +80,6 @@ let chamadasComFerramentas = 0;
 /** As PROPRIEDADES do JSON schema do `send_message` que o modelo viu, por chamada. */
 let camposDoEnvio: string[][] = [];
 
-/**
- * Modelo roteirizado: a N-ésima chamada COM ferramentas recebe `roteiro[N-1]`;
- * esgotado o roteiro, encerra com texto. Chamada SEM ferramentas (fechamento,
- * auxiliares) recebe o checkpoint.
- */
 function modelo(roteiro: Resposta[]) {
   return async (opts: { tools?: Array<{ name?: string; inputSchema?: unknown }> }) => {
     const tools = opts.tools ?? [];
@@ -392,21 +370,11 @@ describe("knob 'on' — a TRAVA: envio que anuncia ação que falta não para o 
       [ORG, CONTACT],
     );
     expect(rows, "o cliente ouviu 'te chamo amanhã' e nenhum retorno foi marcado").toHaveLength(1);
-    // Desde o #2916 (main) a cadeia de envio veta, com os casos desligados, a
-    // promessa de retorno que sai ANTES de `schedule_followup`
-    // (`followup_promise_without_followup`): o envio do passo 1 não chega ao
-    // cliente e o laço segue de qualquer jeito. Agendado o retorno, o modelo
-    // encerra em texto sem ter mandado nada, e o turno mudo ganha a UMA
-    // correção de sempre — a 4ª chamada. A trava não é o que segura este caso.
     expect(enviados, "a promessa antes do agendamento passou pela cadeia").toHaveLength(0);
     expect(chamadasComFerramentas).toBe(4);
   });
 
   it("(iii-b) ⭐ casos ligados e um caso JÁ aberto: só a trava faz o follow-up ser AGENDADO", async () => {
-    // Com `cases_enabled=true` o veto de retorno da cadeia fica de fora, e o caso
-    // aberto ANTES do turno libera o `casePromiseGate` (`hasOpenCase`): a promessa
-    // sai. A trava não conta esse caso (`casoAbertoNesteTurno` é só o deste turno),
-    // então é o ramo de RETORNO dela que impede o laço de parar aqui.
     await pool.query(
       `insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
        values ($1,$2,$3,$4,'ai_handling',false)`,

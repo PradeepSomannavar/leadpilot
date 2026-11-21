@@ -4,36 +4,6 @@ import pg from "pg";
 import { instanteDoBanco } from "@/lib/tempo/agora";
 import { midiaDerivavelPendente } from "@/lib/agent-engine/edge/crm/midia-derivavel";
 
-/**
- * A RÉGUA DE DATA CONTRA O DRIVER DE VERDADE (#3849).
- *
- * O #3846 consertou `midiaDerivavelPendente`, que exigia
- * `typeof quando === "string"` e por isso respondia "nada pendente" contra
- * Postgres real: o driver `pg` entrega `timestamptz` como `Date`. O dublê de pool
- * dos testes de unidade devolve string, então a guarda ficou inerte em produção
- * sem NENHUM teste vermelho.
- *
- * Aquele não era um caso isolado, era uma CLASSE: toda régua que lê coluna de
- * data e decide por tipo/parse de string tem a mesma fronteira escondida atrás do
- * dublê. Por isso este arquivo não mede um arquivo — ele:
- *
- *   0. MEDE o contrato do driver (o `pg_typeof` da coluna e a forma em que o
- *      valor chega), para que a razão da lista abaixo esteja no próprio teste e
- *      não num comentário;
- *   1. exercita a LISTA ÚNICA de réguas de data do repositório com o valor CRU
- *      que o banco entregou — régua nova entra aqui, e não nasce fora do teste;
- *   2. e a régua que não estiver na lista não é coberta por nada: é a lista que
- *      transforma "consertamos um caso" em "a classe tem guarda".
- *
- * O modo de falha que este arquivo pega é MUDO: nada lança. A régua responde
- * `null`, o turno segue sem esperar a mídia, o caso mostra a hora errada. Só a
- * medição com banco real vê.
- *
- * Roda com:
- *
- *     pnpm test:db tests/invariants/data-do-banco-nao-vem-como-texto.test.ts
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -53,17 +23,6 @@ const CONV = "ee390000-0000-4000-8000-000000000004";
 /** O instante que a régua tem de enxergar, com milissegundo — é o que `Date.parse` perde. */
 const CHEGADA = "2026-11-04T09:10:00.123Z";
 
-/**
- * AS RÉGUAS DE DATA DO REPOSITÓRIO — lista única e explícita.
- *
- * Cada entrada recebe o valor CRU lido do banco (a forma que o driver entrega) e
- * responde se a régua VIU aquele instante. `exercitar` recebe o valor como
- * `unknown` de propósito: é assim que a régua o recebe em produção, vindo de uma
- * linha tipada por fé.
- *
- * Régua nova que decida data lida do banco entra AQUI no mesmo PR — a lista é o
- * contrato, e é por isso que ela é curta.
- */
 const REGUAS: ReadonlyArray<{
   nome: string;
   exercitar: (valorCru: unknown) => Promise<boolean> | boolean;

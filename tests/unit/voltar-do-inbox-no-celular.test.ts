@@ -2,20 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { navegarNoInbox, soltarFocoEscondido } from "@/components/inbox/InboxLayout";
 
-/**
- * VOLTAR DA CONVERSA DESFAZ O PASSO, EM VEZ DE EMPILHAR (F2 da ADR-0006).
- *
- * O botão "‹ Conversas" fazia `pushState` da lista: a pilha crescia a cada ida
- * e volta, e o gesto de voltar do sistema REABRIA a conversa que a pessoa
- * acabou de fechar. Agora a entrada empilhada pelo Inbox leva a profundidade,
- * e voltar anda essa profundidade para trás. Sem marca (deep-link, clique no
- * aviso, recarga) voltar troca a entrada no lugar: a pilha não cresce.
- *
- * O jsdom não tem o patch do Next que copia o estado interno dele para dentro
- * do objeto do `pushState`; a integração com o roteador é provada no e2e
- * `atender-pelo-celular`.
- */
-
 beforeEach(() => {
   window.history.replaceState(null, "", "/app/inbox");
 });
@@ -68,9 +54,6 @@ describe("navegarNoInbox", () => {
   });
 
   it("link direto X → troca para Y → voltar: nenhuma entrada de X fica para o voltar do sistema reabrir", () => {
-    // O clique no aviso abre X; "Transferir para outro número" abre Y; o
-    // "‹ Conversas" troca no lugar. Se a troca X → Y empilhasse, a pilha
-    // ficaria [X, lista] e o voltar do sistema reabriria X.
     window.history.replaceState(null, "", "/app/inbox?id=x");
     const antes = window.history.length;
     navegarNoInbox("/app/inbox?id=y", "x", "y");
@@ -80,15 +63,6 @@ describe("navegarNoInbox", () => {
   });
 });
 
-/**
- * A LISTA ESCONDIDA NÃO GUARDA O FOCO (F2 da ADR-0006).
- *
- * No celular a lista fica `invisible` atrás da conversa, em vez de sair de
- * cena. No Safari do iPhone tocar num botão não tira o foco do campo: quem
- * digitou em "Buscar conversas" e tocou no resultado seguiria com o teclado
- * aberto, filtrando uma lista que ninguém vê. No computador a lista continua
- * visível e o foco fica onde a pessoa o deixou.
- */
 describe("soltarFocoEscondido", () => {
   function montarLista(visibilidade: string) {
     const lista = document.createElement("div");

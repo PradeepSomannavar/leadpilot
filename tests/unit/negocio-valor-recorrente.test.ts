@@ -1,30 +1,3 @@
-/**
- * O NEGÓCIO GUARDA O VALOR ÚNICO **E** O RECORRENTE — fatia 1 da issue #3602.
- *
- * ─── A dor que estes casos fixam ────────────────────────────────────────────
- *
- * Muito do que se vende aqui é setup + mensalidade. O negócio guardava um valor
- * só (`crm_leads.value_cents`), então quem põe R$ 3.000 de implantação e R$ 500
- * por mês tinha duas saídas ruins: gravar só o setup (o contrato parece 6×
- * menor do que é) ou somar tudo num número (ninguém sabe quanto entra todo mês).
- *
- * A fatia 1 NÃO soma nada e NÃO muda o que existe: `value_cents` continua sendo
- * o valor único (setup, implantação, matrícula) e ganha dois vizinhos —
- * `recurring_value_cents` + `recurring_period` (mensal, na v1) e
- * `recurring_months` (duração; nulo = sem prazo). Negócio de valor único
- * continua idêntico em TODAS as telas.
- *
- * ─── O que cada bloco prova ─────────────────────────────────────────────────
- *
- * 1. o SCHEMA aceita os dois juntos e recusa recorrente negativo (o valor
- *    mensal é dinheiro: `nonnegative` é a régua do `value_cents`);
- * 2. o HANDLER grava os dois no INSERT e no PATCH, sem somar, e limpa
- *    periodicidade/duração quando o recorrente volta a nulo;
- * 3. o CARD e o PAINEL LATERAL mostram os dois (R$ 3.000 + R$ 500/mês), e o
- *    negócio só com valor único continua com a linha de sempre;
- * 4. a ÚLTIMA COMPRA (negócio ganho) mostra a mensalidade da mesma forma;
- * 5. o MCP/agente devolve os campos novos quando eles existem.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
@@ -51,9 +24,6 @@ vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
   conferirCamposPersonalizados: vi.fn(async () => ({ custom_fields: undefined, recusados: [] })),
 }));
 
-/* O card é drag-and-drop e tem slots que leem hooks: aqui interessa a linha do
- * VALOR, que é do próprio card. Os vizinhos entram como nulos para o render não
- * depender de rede. */
 // A lateral do atendimento renderiza o diálogo de módulos (#3008), que usa os
 // três componentes do pacote; o dublê precisa cobrir os três, não só o do card.
 vi.mock("@hello-pangea/dnd", () => ({
@@ -444,9 +414,6 @@ function lead(extra: Partial<Lead> = {}): Lead {
 describe("o card do funil", () => {
   function montarCard(l: Lead) {
     const card = buildCardInput(l, { stageName: "Negociação", ownerNames: new Map() });
-    // `createElement` e não JSX: este arquivo é `.ts` porque o comando do gate o
-    // nomeia assim (`tests/unit/negocio-valor-recorrente.test.ts`) — a precedente
-    // de teste de componente em `.ts` é `agenda-travessia-api-hook.test.ts`.
     return render(createElement(KanbanCard, { card, lead: l, index: 0, pipelineId: PIPELINE }));
   }
 

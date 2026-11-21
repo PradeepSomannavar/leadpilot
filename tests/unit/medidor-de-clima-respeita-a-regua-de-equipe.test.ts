@@ -1,43 +1,3 @@
-/**
- * O MEDIDOR DE CLIMA E O TURNO LEEM A MESMA RÉGUA DE "QUEM É EQUIPE" (#3534).
- *
- * ─── O que este arquivo prende ──────────────────────────────────────────────
- *
- * 1. A régua é UMA: `contacts.tags` × `organizations.settings.crm.internal_contact_tags`
- *    (`lib/contacts/tags-internas.ts`, #2353) entra em `decidirElegibilidade` por
- *    `montarEstadoDeElegibilidade`, e os DOIS transportes a leem — o do turno e do
- *    dreno (`consulta-pg.ts`, pool `pg`) e o do medidor de clima
- *    (`consulta-supabase.ts`, supabase-js).
- * 2. Comportamentalmente, o telefone marcado como equipe NÃO cai como cliente: o
- *    worker de sentimento para antes de pagar o modelo e não emite
- *    `ai.sentiment_alert` (que viraria `triggerHandoff('low_sentiment')`).
- * 3. O CONTROLE: um telefone fora da equipe, na MESMA organização, no MESMO
- *    texto, continua sendo medido e chamando uma pessoa. Sem ele, "não mede" se
- *    provaria com um worker que não mede ninguém.
- *
- * ─── Por que o caso de hoje é frágil ────────────────────────────────────────
- *
- * A paridade depende de um campo por transporte: `ct.tags as contact_tags` no
- * SQL (`consulta-pg.ts:49`) e `tags` na lista de colunas do `select`
- * (`consulta-supabase.ts:59`). Apagar qualquer um dos dois não quebra teste
- * nenhum — o embed simplesmente deixa de trazer a coluna, `contactTags` vira
- * `null`, `ehContatoInterno` devolve `false`, e o medidor volta a tratar o sócio
- * como cliente irritado: exatamente o caso relatado no #3534 (repasse por
- * `low_sentiment` e `bot_silenced_until = infinity`).
- *
- * ─── SABOTAGEM (previsto antes de rodar) ────────────────────────────────────
- *
- * - Tirar `tags` do `select` de `consulta-supabase.ts:59` → o caso da equipe
- *   passa a ser medido e emite alerta: o primeiro caso fica VERMELHO.
- * - Tirar `contactTags: row.contacts?.tags` de `consulta-supabase.ts:80` → o
- *   mesmo caso fica VERMELHO (e o de paridade, também).
- * - Tirar `ct.tags as contact_tags` / `contactTags: r.contact_tags` de
- *   `consulta-pg.ts` → o caso de paridade fica VERMELHO; o comportamental NÃO
- *   (ele exercita o transporte do medidor), que é justamente por que os dois
- *   existem.
- * - Apagar o veto `contato_interno` de `lib/ai/elegibilidade/gate.ts:172` → o
- *   caso da equipe fica VERMELHO.
- */
 import fs from "node:fs";
 import path from "node:path";
 
@@ -85,11 +45,6 @@ const NOTA_IRRITADA = 0.1;
 
 type Linha = Record<string, unknown>;
 
-/**
- * Mini-banco: aplica `eq`/`is`, e devolve a linha única ou a lista. As tabelas
- * embutidas na conversa (`contacts`, `organizations`, `channel_sessions`) são o
- * que a régua de elegibilidade lê no transporte supabase-js.
- */
 function fazerAdmin(banco: Record<string, Linha[]>, rpcs: Linha[]) {
   const from = (tabela: string) => {
     const filtros: Array<(l: Linha) => boolean> = [];
@@ -125,11 +80,6 @@ function fazerAdmin(banco: Record<string, Linha[]>, rpcs: Linha[]) {
   };
 }
 
-/**
- * O mesmo cenário com um telefone só: a ÚNICA coisa que muda entre os dois
- * casos do teste é a etiqueta do contato — mesmo texto, mesma organização,
- * mesma lista interna na organização, mesma versão publicada.
- */
 function cenario(tagsDoContato: string[], listaDaOrg: string[]) {
   const msg = "22222222-2222-4222-8222-222222222222";
   const conv = "33333333-3333-4333-8333-333333333333";

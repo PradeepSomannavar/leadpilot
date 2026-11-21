@@ -1,12 +1,3 @@
-/**
- * `?lead=` com o quadro já no cache (#2995).
- *
- * O staleTime global é de 30 s. Quem está no quadro, vai para a ficha do
- * contato e clica em "Abrir negócio" volta com o quadro FRESCO no cache: sem
- * buscar de novo, o `?lead=` nunca chega à rota, o negócio encerrado antigo não
- * vem e o dossiê não abre. A prova de tela por `page.goto` (cache vazio) não
- * alcança esse caminho; este teste alcança.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";

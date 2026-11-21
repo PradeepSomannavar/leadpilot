@@ -19,12 +19,6 @@ vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
-/**
- * Países SINTÉTICOS: a issue #1033 proíbe publicar citação de lei não revisada,
- * e o registro é mutável exatamente para o teste provar o mecanismo sem
- * publicar nada. O primeiro não tem lei revisada (não pode ser oferecido), o
- * segundo tem (é o que o seletor mostra).
- */
 const XISTAO: PerfilDoPais = {
   codigo: "XI",
   nome: "Xistão",

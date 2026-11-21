@@ -1,34 +1,3 @@
-/**
- * O NOME DE QUEM ESCREVEU — o aviso que sempre dizia "Nova mensagem".
- *
- * O aviso de mensagem nova monta o título a partir do contato. Ele lia esse
- * contato pelo client do Supabase DO BROWSER:
- *
- *     const supabase = createClient();
- *     const { data } = await supabase.from("contacts").select("display_name, name")…
- *
- * O client do browser não carrega a sessão (o cookie é httpOnly — está
- * documentado no próprio `lib/supabase/browser.ts`), então o select saía como
- * `anon` e a RLS de `contacts` respondia com ZERO LINHAS — e zero linhas não é
- * erro: nada lança, nada loga, nada reprova build. O código só olhava `data`,
- * recebia `null`, e o título caía no literal de sempre. O mesmo valia para o
- * `contact_id` buscado de `conversations`, quando o payload do realtime não o
- * trazia: sem ele, nem há nome a procurar.
- *
- * O conserto é a LEITURA passar pela rota (`/api/v1/contacts/[id]` e
- * `/api/v1/conversations/[id]`), que autentica no servidor — o mesmo caminho
- * que o avatar do contato já usava e que nunca teve esse defeito.
- *
- * As propriedades cobradas aqui são de PRODUTO, não de forma:
- *   1. O título do aviso é o nome que a rota autenticada devolveu.
- *   2. O client anônimo do browser não é consultado para contato/conversa
- *      (é ele que produzia o silêncio; um `from` de volta é a regressão).
- *   3. O mesmo vale quando o `contact_id` só existe na conversa.
- *   4. Rota recusando (403) ou sem nome apresentável cai no texto de sempre,
- *      sem exceção solta — degradar é a resposta, não quebrar o aviso.
- *
- * Roda com: npx vitest run tests/unit/aviso-de-mensagem-tem-nome.test.tsx
- */
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,10 +23,6 @@ vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
     return { status: "subscribed", ultimaEntrega: { current: null } };
   },
 }));
-// O dublê do client do browser existe só para GRITAR se alguém voltar a ler
-// contato por ele: `fromDoBrowser` sendo chamado é a regressão da issue. Ele
-// responde com a forma EXATA do defeito — conjunto vazio, sem erro —, então
-// quem voltar a ler por aqui reprova com "Nova mensagem" no lugar do nome.
 vi.mock("@/lib/supabase/browser", () => ({
   createClient: () => ({
     from: (tabela: string) => {

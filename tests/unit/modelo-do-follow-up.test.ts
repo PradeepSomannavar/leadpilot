@@ -1,21 +1,3 @@
-/**
- * O FOLLOW-UP TEM O PRÓPRIO MODELO — no SEAM, onde a escolha vira chamada.
- *
- * `pontos-de-ia-resolver.test.ts` prova a decisão pura (`decidirBinding`). Ela
- * pode estar certa e o seam ainda instanciar outro modelo — foi assim que o
- * PR #151 voltou um degrau abaixo (`heranca-de-provider-nos-pontos-auxiliares`).
- * Aqui o ponto de verdade é o argumento que chega à FÁBRICA de modelo e a linha
- * que vai para `llm_calls`, com o mesmo par que o turno do agente passa
- * (`model` + `llmOverride` da versão publicada).
- *
- * O que se mede, nos dois sentidos:
- *  - `followup_turn` com escolha no painel → a fábrica recebe o modelo do
- *    painel, no provider dele, com a chave do provider dele;
- *  - `followup_turn` sem escolha → o modelo da versão publicada, com a origem
- *    `agente_publicado` — o comportamento de antes de o ponto existir;
- *  - `agent_turn` com o MESMO binding gravado para ele → ignora: a resposta ao
- *    cliente segue no modelo do agente.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
@@ -38,10 +20,6 @@ const ESCOLHA_DO_PAINEL: LinhaDeBinding = {
   is_enabled: true,
 };
 
-/**
- * Banco dublê que responde o binding POR PONTO (o `purpose` vai no 2º
- * parâmetro, como em `carregarBinding`) e guarda cada linha de `llm_calls`.
- */
 function poolFalso(bindings: Record<string, LinhaDeBinding> = {}) {
   const linhas: unknown[][] = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {

@@ -2,40 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/**
- * #2514 — o RECORTE tem de entrar ANTES do `cross join lateral`, não depois.
- *
- * `fn_attendant_metrics` (0037) e `fn_channel_metrics` (0590) liam toda conversa
- * atribuída da organização e rodavam o lateral sobre `messages` para cada uma; a
- * janela só cortava dentro do agregado. 1 dia e 90 dias faziam o MESMO trabalho
- * (medido na issue: 13,971 s contra 14,068 s e 13,910 s contra 15,842 s) e o
- * dashboard chama as duas com janela curta a cada visita.
- *
- * Duas provas, contra o banco REAL do baseline (o que os testes de texto não
- * alcançam):
- *
- *   1. **Paridade** — a saída da função NOVA é idêntica, byte a byte, à da
- *      régua ANTIGA (`ref_fn_*`, criada aqui a partir do corpo anterior e
- *      chamada sob a mesma RLS), para as duas funções, para janela curta e
- *      longa, como manager e como agent. O critério da issue é este: só o custo
- *      cai, o número não muda. As linhas de caso de borda são de propósito —
- *      conversa atribuída FORA da janela mas respondida DENTRO (só a média),
- *      atribuída DENTRO sem mensagem nenhuma (só a contagem/vazamento), e
- *      atribuída fora sem nada (era só peso morto do lateral).
- *
- *   2. **Custo proporcional à janela** — a mesma chamada, com o papel
- *      `authenticated` e `statement_timeout` de 8 s (o teto do banco real),
- *      contando as varreduras feitas em `messages` antes e depois: cada
- *      execução do lateral é UMA varredura, e é ela que a janela tem de
- *      encolher. Curto tem de varrer MENOS que longo — com a régua antiga os
- *      dois números são idênticos, porque a janela não entrava em lugar nenhum
- *      antes do trabalho (o plano da função também não serve: o Postgres não
- *      inlina um corpo com CTE e o EXPLAIN devolve só um `Result` opaco).
- *
- * Namespace c2514… (exclusivo deste arquivo). Sem PII: @invariant.test.
- * Timestamps LITERAIS para agregações determinísticas.
- */
-
 const ORG = "c2514000-0000-4000-8000-000000000001"; // casos de borda
 const ORG_VOLUME = "c2514000-0000-4000-8000-000000000002"; // volume sintético
 const AGENT = "c2514111-0000-4000-8000-000000000001";
@@ -68,12 +34,6 @@ const VOLUME_ATE = "2026-08-30T00:00:00+00"; // 90 dias
 const VOLUME_DE_CURTO = "2026-07-20T00:00:00+00";
 const VOLUME_ATE_CURTO = "2026-07-21T00:00:00+00"; // 1 dia
 
-/**
- * A RÉGUA ANTIGA — o corpo de cada função ANTES da migration 0596, escrito aqui
- * como função de referência (`ref_fn_*`). É a comparação que a issue pede
- * ("paridade provada contra a régua atual"): a função nova e esta têm de
- * devolver o MESMO jsonb para o MESMO recorte, sob a MESMA RLS.
- */
 const REF_ATENDENTES = `
 create or replace function public.ref_fn_attendant_metrics(
   p_org uuid, p_from timestamptz, p_to timestamptz, p_owner uuid default null
@@ -369,17 +329,6 @@ function como(actor: string): string {
 /** A chave da saída que as duas funções devolvem (o resto é idêntico no código). */
 const chave = (func: string) => (func === "fn_attendant_metrics" ? "attendants" : "channels");
 
-/**
- * A RPC NOVA e a régua de REFERÊNCIA na MESMA sessão, sob a MESMA RLS, recortadas
- * pela mesma chave — a comparação é byte a byte do jsonb.
- *
- * #3212 — a função nova ganha um campo DE PROPÓSITO (`median_first_response_seconds`)
- * e a régua de referência, que é o corpo de `origin/main`, NÃO o tem. A paridade
- * que este arquivo mede é a dos NÚMEROS da #2514: o campo novo sai do lado novo
- * antes da comparação, e o lado de referência é conferido como NÃO o tendo — se
- * ele aparecer lá um dia, a referência deixou de ser referência e este caso tem
- * de ser revisto, não "consertado".
- */
 const CAMPO_DA_MEDIANA = "median_first_response_seconds";
 
 function expectParidade(func: string, actor: string, org: string, de: string, ate: string) {
@@ -429,23 +378,7 @@ function coleta(no: NoPlano, acc: NoPlano[]): NoPlano[] {
   return acc;
 }
 
-/**
- * A RPC sob RLS, com o `statement_timeout` de 8 s do banco real, medindo DUAS
- * coisas: o tempo de execução e quantas varreduras ela fez em `messages`.
- *
- * O plano da função NÃO aparece no EXPLAIN — o Postgres não inlina um corpo com
- * CTE e o que sobra é um `Result` opaco (medido: só esse nó vinha no JSON). Então
- * o instrumento do custo é o contador de `pg_stat_user_tables`: cada execução do
- * lateral sobre `messages` é UMA varredura, e é exatamente ela que a janela tem
- * de encolher. Com a régua antiga o número é IGUAL para janela de 1 dia e de 90,
- * porque a janela não entrava em lugar nenhum antes do trabalho — é essa a
- * comparação que o teste faz.
- */
 function medir(func: string, org: string, de: string, ate: string): { scans: number; ms: number; plano: string } {
-  // O contador de `pg_stat_user_tables` só chega ao compartilhado no fim de uma
-  // transação com mais de 500 ms desde o último relato (medido: leitura imediata
-  // devolve 0, leitura depois de `pg_sleep(1)` devolve o valor). Sem o sono a
-  // medição seria "0 < 0" — verde que não mede nada.
   const out = sql(`
     select pg_sleep(0.7);
     select 'ANTES:' || (coalesce(idx_scan,0) + coalesce(seq_scan,0))
@@ -499,12 +432,6 @@ describe("#2514 — o recorte antes do lateral", () => {
   }, 240_000);
 
   it("a média da janela curta traz a conversa atribuída FORA — recortar por assigned_at só mudaria o número", () => {
-    // Controle da paridade: ela só significa alguma coisa se as duas consultas
-    // forem de fato diferentes. No dia 15/07 o AGENT tem DUAS conversas com
-    // resposta humana dentro da janela: CV_DENTRO (atribuída dentro, 60 s) e
-    // CV_FORA_RESP (atribuída em 20/06, 25 dias + 30 min). Um pré-filtro que
-    // cortasse só por assigned_at devolveria 60; a régua devolve a média das
-    // duas — é o número que o recorte tem de preservar.
     const out = sql(`
       ${como(MANAGER)}
       with r as (

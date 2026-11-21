@@ -1,23 +1,3 @@
-/**
- * O FLUXO DA COR NO PAINEL — montado, não lido (issue #1271, fatia S6 da #852).
- *
- * ─── O que este arquivo mede, e o que ele NÃO mede ──────────────────────────
- *
- * Mede o caminho do CLIQUE: abrir a cor de uma etiqueta, escolher um tom (ou
- * "sem cor"), confirmar, e o corpo que sai no POST. O que sai daqui é o contrato
- * com a rota: `acao: "definir_cor"` com `cor` normalizada e SEM `destino` — e o
- * schema recusa as duas trocas (`cor` fora da ação de cor, `destino` dentro
- * dela), então inverter isso reprova em dois lugares.
- *
- * Não mede o banco: isso é `tests/invariants/tags-cor-de-etiqueta.test.ts`, que
- * precisa de Postgres.
- *
- * ─── Por que o teste monta com QueryClientProvider ──────────────────────────
- *
- * O painel invalida o cache das cores depois de salvar (`useQueryClient`): é o
- * que faz o chip da lista de conversas repintar sem F5. Sem o provider, o hook
- * lança — o que é correto — e a tela de Tags é uma tela do app, onde ele existe.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

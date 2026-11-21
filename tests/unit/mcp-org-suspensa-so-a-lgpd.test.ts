@@ -2,17 +2,6 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * EMPRESA SUSPENSA: NO MCP SÓ A FERRAMENTA DE PRIVACIDADE RESPONDE
- * (decisão do dono de 30/09 sobre o PR 1; spec da cobrança §4: "LGPD nunca é
- * bloqueada", "Bearer `dsk_` e MCP: 403").
- *
- * O `/api/mcp` autentica o token da empresa parada marcando-o `orgSuspensa`, e
- * o servidor recusa toda ferramenta que não declara `permiteOrgSuspensa` —
- * DENTRO do `try` que audita e DEPOIS do teto, para a integração em laço não
- * escrever auditoria sem freio. As demais portas de token (`auth-dual`) seguem
- * 403: só quem passa a opção abre a porta.
- */
 const auditSpy = vi.fn();
 const tetoSpy = vi.fn(async () => undefined);
 const tabelas: string[] = [];

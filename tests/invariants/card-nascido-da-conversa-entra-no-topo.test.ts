@@ -1,22 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * O CARD QUE NASCE DA CONVERSA ENTRA NO TOPO DA ETAPA (#3461; migration 9058).
- *
- * A issue nomeia este caminho primeiro: "quando uma conversa é iniciada (...)
- * o card aparece no final da coluna". O card nasce em
- * `fn_nascer_lead_da_conversa` (direto, ou por `fn_nascer_lead_da_mensagem`), e
- * o insert dela não citava `position_in_stage`: caía no DEFAULT 1000. Com a
- * criação pela API, o move e o lote passando a entrar no TOPO (`min − 1000`),
- * esse card ficaria ABAIXO de todo card que entrou pelos outros caminhos.
- *
- * Contra o Postgres de verdade:
- *  1. numa etapa onde o primeiro card já está ABAIXO de zero (entrou pelo topo),
- *     o card nascido da conversa é o novo primeiro;
- *  2. dois nascimentos seguidos: o segundo fica acima do primeiro;
- *  3. etapa vazia continua nascendo em 1000, como um card criado à mão.
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

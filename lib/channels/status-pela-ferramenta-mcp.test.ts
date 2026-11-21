@@ -1,15 +1,3 @@
-/**
- * `crm_publish_whatsapp_status` pelo handler (#3397): o freio do número, a
- * idempotência e a auditoria medidos juntos, porque o defeito morava na ORDEM.
- *
- * O freio rodava antes da chave: um replay contava um envio que não aconteceu, e
- * o retry de uma publicação pronta no teto diário levava 429 em vez do recibo.
- * Só o transporte e o ledger são dublês; `segurarEnvioPorToken`,
- * `comIdempotencia` e o adapter são os de produção.
- *
- * Mora em `lib/channels/`, e não ao lado da ferramenta, porque o adapter de
- * verdade exige um transporte dublê, e só aqui a cerca de canal aceita o nome.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/types";

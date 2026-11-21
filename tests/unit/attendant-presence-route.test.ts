@@ -1,29 +1,3 @@
-/**
- * O SINAL DE PRESENÇA ESCREVE UMA COLUNA — E SÓ UMA.
- *
- * ─── Por que este arquivo é o coração da issue #996 ───────────────────────
- *
- * O defeito original era de MODELAGEM: a mesma coluna (`is_available`) carregava
- * duas coisas ao mesmo tempo — "eu me declarei de plantão" (decisão, que dura) e
- * "meu navegador está vivo" (presença, que expira). A varredura de presença
- * escrevia por cima da decisão, e a chave de plantão se desligava sozinha ~15
- * min depois de ligada, em toda instalação.
- *
- * Agora a presença mora em `last_heartbeat_at` e a decisão em `is_available`. A
- * separação só vale alguma coisa se for ESTRUTURAL — um comentário pedindo
- * cuidado não impede ninguém de acrescentar um campo ao payload. Então o caso
- * "o sinal escreve um campo, e só ele" prende o CONJUNTO EXATO de chaves
- * enviadas ao banco, e os dois casos seguintes prendem as duas portas por onde a
- * presença poderia voltar a mexer na decisão:
- *
- *   1. um `is_available` acrescentado ao payload (o defeito do #720 de volta);
- *   2. um `user_id` vindo do CORPO, que deixaria a presença de uma pessoa ser
- *      escrita — e a decisão dela mexida — por outra.
- *
- * Sabotagem medida (reverta a linha, o teste cai): acrescentar
- * `is_available: false` ao payload derruba o primeiro caso; trocar
- * `authUser.id` pelo `user_id` do corpo derruba o segundo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -49,17 +23,10 @@ interface Escrita {
   onConflict: string | undefined;
 }
 
-/**
- * Dublê do supabase user-scoped: registra o payload do upsert e devolve a linha
- * como o PostgREST devolveria.
- */
 function fazerSupabase(linhaJaExiste = false) {
   const escritas: Escrita[] = [];
   const client = {
     from: (tabela: string) => ({
-      // A rota lê antes de gravar para saber se esta é a PRIMEIRA batida — a que
-      // insere a linha e acorda o roteamento. O dublê devolve o que o banco
-      // devolveria nos dois estados: linha ausente (primeira) ou presente.
       select: () => {
         const q = {
           eq: () => q,
@@ -146,10 +113,6 @@ describe("POST /api/v1/attendants/presence — o emissor do sinal", () => {
     expect(escrita!.tabela).toBe("attendant_availability");
     expect(escrita!.onConflict).toBe("organization_id,user_id");
 
-    // ── O CONJUNTO EXATO. Não é "não contém is_available": é a lista fechada,
-    //    para que uma coluna nova de decisão (ou `updated_at`, que é "quando a
-    //    disponibilidade MUDOU" e a presença não muda disponibilidade nenhuma)
-    //    não entre aqui por descuido.
     expect(Object.keys(escrita!.payload).sort()).toEqual([
       "last_heartbeat_at",
       "organization_id",
@@ -197,15 +160,6 @@ describe("POST /api/v1/attendants/presence — o emissor do sinal", () => {
     expect(expira - Date.now()).toBeGreaterThan(0);
   });
 
-  // ─── Auditoria: a régua é "auditar quando houve efeito" ───────────────────
-  //
-  // Não é exceção nova. O CLAUDE.md já escreve, na seção Audit log, que a
-  // rodada de cron que não fez nada não audita e a que fez, audita. Aqui o
-  // efeito que outra pessoa sente é o INSERT da primeira batida, porque é ele
-  // que dispara `trg_routing_availability_changed` e acorda o roteamento.
-  //
-  // Os dois casos abaixo são as duas direções: sem os dois, "não auditar" e
-  // "auditar sempre" ficariam indistinguíveis.
   it("a PRIMEIRA batida audita uma linha — é ela que insere e acorda o roteamento", async () => {
     sessao("agent");
     await comSupabase(false);
@@ -214,9 +168,6 @@ describe("POST /api/v1/attendants/presence — o emissor do sinal", () => {
     expect(res.status).toBe(200);
 
     expect(vi.mocked(audit)).toHaveBeenCalledTimes(1);
-    // `mock.calls[0]` é opcional para o TypeScript (noUncheckedIndexedAccess), e
-    // desestruturar direto não compila. O `?? []` mantém o teste legível sem
-    // asserção de não-nulo.
     const [entrada] = vi.mocked(audit).mock.calls[0] ?? [];
     expect(entrada, "audit foi chamado, mas sem entrada").toBeDefined();
     if (!entrada) return;

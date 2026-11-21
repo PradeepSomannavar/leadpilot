@@ -23,9 +23,6 @@ const PROPOSTA_BASE = {
   moeda: "BRL",
 };
 
-// P5: o DocumentoCanvas busca a lista de modelos da organização em paralelo —
-// o mock roteia pela URL (a chamada de modelos devolve 1 item; o foco destes
-// testes é a proposta, não o seletor).
 function responderProposta(envelope: { data: unknown }) {
   const dado = envelope.data;
   get.mockImplementation(async (url: string) =>
@@ -95,9 +92,6 @@ describe("ProposalEditorClient — drift de preço do catálogo (N4)", () => {
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
     expect(await screen.findByText(/1 item mudou de preço no catálogo/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Update prices/i })).toBeInTheDocument();
-    // O botão antigo dizia "Manter" mas nada travava — resolverItensDaProposta
-    // sempre reaplica o preço do catálogo no Salvar. Não existe mais botão
-    // "manter" (nenhum, nem "manter preço") — só "Ignorar aviso", honesto.
     expect(screen.queryByRole("button", { name: /^Keep$/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Ignore warning/i })).toBeInTheDocument();
     expect(screen.getByText(/o preço do catálogo será aplicado de qualquer forma/i)).toBeInTheDocument();
@@ -250,15 +244,6 @@ describe("ProposalEditorClient — revisar cria a v2 (D4)", () => {
   });
 });
 
-/**
- * A LINHA EM BRANCO E O "CAMPOS INVÁLIDOS" QUE NÃO DIZ QUAL CAMPO.
- *
- * O que o dono viu na tela: um "Campos inválidos." sem nome de campo, ao salvar.
- * A causa era a linha que "+ Item à mão" deixa para trás quando ninguém escreve
- * nada nela — `descricao` é `min(1)`, e a rota recusa o PATCH inteiro sem dizer
- * que era aquela linha. E a mesma frase saía quando o motivo era outro: o 409
- * do conflito de revisão, que descreve um caso que não era o que acontecia.
- */
 const ITEM_DE_REFERENCIA = {
   id: "i1",
   product_id: null,
@@ -357,9 +342,6 @@ describe("ProposalEditorClient — Enviar envia o que está NA TELA", () => {
   };
 
   it("alteração não salva: o PATCH acontece ANTES do POST de envio", async () => {
-    // O defeito medido: a pessoa digita o preço, clica em Enviar e recebe
-    // "Item sem preço" — porque o envio leu a versão GRAVADA, e o preço
-    // digitado estava só na tela.
     const ordem: string[] = [];
     rascunhoComItens([COM_PRECO_A_DIGITAR]);
     const patch = vi.mocked(apiClient.patch).mockImplementation(async () => {

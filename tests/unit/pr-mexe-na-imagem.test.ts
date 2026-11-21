@@ -4,9 +4,6 @@ import { dirname, join, normalize } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-// scripts/pr-mexe-na-imagem.sh decide se um PR pula os builds Docker. Errar
-// para "nao" deixa passar imagem quebrada com `imagens-ok` verde — o check
-// obrigatório que existe porque o artefato do self-hoster era o único sem gate.
 const SCRIPT = "scripts/pr-mexe-na-imagem.sh";
 
 function responde(caminhos: string[]): string {
@@ -54,19 +51,11 @@ describe("pr-mexe-na-imagem", () => {
     ).toBe("nao");
   });
 
-  // O espelho: tudo que o `.dockerignore` tira do contexto pode pular. Se alguém
-  // acrescenta uma linha lá e não aqui, o PR apenas constrói à toa (custa vaga,
-  // não segurança). Se alguém REMOVE uma linha de lá e esquece o script, o
-  // caminho passaria a entrar na imagem sem ninguém construir — é esse lado que
-  // o teste abaixo cobre, pela volta: toda linha do script tem de estar lá.
   const ignorados = readFileSync(".dockerignore", "utf-8")
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("#"));
 
-  // Um processo bash só, que chama o script por entrada (~50 execuções): menos
-  // de um segundo numa máquina ociosa, 18 s numa com carga 90. O teto é para a
-  // máquina, não para o script.
   it("toda entrada do .dockerignore pula", { timeout: 60_000 }, () => {
     const amostras = ignorados.map((e) => e.replace(/\*/g, "amostra"));
     const programa = `for a in "$@"; do
@@ -93,20 +82,9 @@ describe("pr-mexe-na-imagem", () => {
     expect(doEspelho.filter((p) => !ignorados.includes(p))).toEqual([]);
   });
 
-  // A regra acima pula o build quando o PR só mexe no que o `.dockerignore` tira
-  // do contexto. Isso só é verdade se NADA que entra na imagem importa de lá —
-  // o `next build` typecheca todo `**/*.ts` do contexto, e um import para
-  // `tests/` quebra a imagem (TS2307). Aconteceu no #1190 com vitest.config.ts
-  // importando de tests/: o PR tocava o workflow, construiu, e o gate pegou. Um
-  // PR só de tests/ que mexesse no arquivo importado passaria com o build pulado.
-  // Entra no contexto, mas nenhuma imagem o executa nem o typecheca (tsconfig
-  // exclui `scripts/**`). A lista só encolhe; entrada nova precisa de razão.
   const SO_FORA_DA_IMAGEM = new Set([
     // seed das credenciais do E2E: roda no job de e2e, contra o Supabase local.
     "scripts/seed-e2e-credentials.ts",
-    // smoke do Asaas contra o sandbox (fora do CI, com a chave do dono): importa o
-    // dublê de tests/ DE PROPÓSITO — o trabalho dele é medir se as suposições do
-    // dublê (somarCiclo, cobranças geradas de saída) batem com o Asaas de verdade.
     "scripts/smoke-asaas.ts",
   ]);
 

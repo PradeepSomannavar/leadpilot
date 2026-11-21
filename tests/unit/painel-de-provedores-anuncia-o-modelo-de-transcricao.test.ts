@@ -1,12 +1,3 @@
-/**
- * GET /api/v1/ai/providers — o ponto "Ouvir o áudio" anuncia o modelo que RODA.
- *
- * O ponto fixo de transcrição declara `whisper-1`, mas `TRANSCRIPTION_MODEL` (o
- * mesmo `.env` do app e do worker) troca o modelo que o worker usa — inclusive
- * com a chave da OpenAI da organização. A tela lia só o ponto e dizia
- * `whisper-1` com outro modelo em uso. Agora ela roda a mesma escada do worker
- * (`decidirTranscricao`, #2190), e este arquivo mede a rota de ponta a ponta.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ModuloDeEnv from "@/lib/env";
@@ -18,9 +9,6 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-// A escada lê o trio da transcrição pela régua `env` (`lib/env.ts`), como a
-// guarda de destino do worker (#855/#964) — `vi.stubEnv` não alcança esse
-// caminho. O módulo real segue inteiro; só o trio vem de um objeto do caso.
 const transcricaoDoEnv = vi.hoisted(() => ({ apiKey: "", baseUrl: "", model: "" }));
 vi.mock("@/lib/env", async (importOriginal) => {
   const real = await importOriginal<typeof ModuloDeEnv>();
@@ -97,10 +85,6 @@ function comTranscricaoNoEnv(t: { model: string; apiKey?: string; baseUrl?: stri
   transcricaoDoEnv.model = t.model;
   transcricaoDoEnv.apiKey = t.apiKey ?? "";
   transcricaoDoEnv.baseUrl = t.baseUrl ?? "";
-  // A escada só entra no degrau OpenAI se EXISTIR chave OpenAI — e é essa a
-  // pergunta que a tela, como o worker, precisa responder (#2190). Sem esta
-  // chave os casos abaixo cairiam no degrau do modelo de conversa (a
-  // organização mockada não tem padrão nenhum) e anunciariam "—".
   vi.stubEnv("OPENAI_API_KEY", "chave-openai-de-controle");
 }
 

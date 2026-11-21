@@ -6,29 +6,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import { ApiError } from "@/lib/api/types";
 
-/**
- * LEVAR O NEGÓCIO PARA OUTRO FUNIL SEM SAIR DA CONVERSA (issue #2874).
- *
- * O painel já deixava trocar a ETAPA dentro do funil atual (`EtapaDoNegocio`).
- * Mudar de FUNIL exigia sair da conversa, abrir o Kanban, achar o card e usar
- * "Levar para outro funil" lá. Esta fatia traz a MESMA ação para o lead ativo de
- * "Leads recentes", reusando o diálogo do quadro
- * (`components/kanban/MoveToOtherPipelineDialog`) e a rota
- * `POST /api/v1/leads/[id]/clone` — nada de transferência é reimplementado.
- *
- * Estes casos cobrem, um a um, os seis critérios de aceite da issue:
- *  1) a ação aparece no lead ativo, ao lado de "Etapa do funil";
- *  2) o diálogo lista só os funis de destino válidos — o funil atual fica de fora;
- *  3) ao confirmar, o painel recarrega, o negócio NOVO vira o ATIVO e a origem
- *     aparece encerrada;
- *  4) sem permissão de mover o negócio (viewer), a ação não aparece;
- *  5) o erro da rota vira toast — o mesmo `showApiError` do quadro — e o diálogo
- *     fica aberto para o operador corrigir.
- */
-
-// O portão do Kanban para "Levar para outro funil" é `pipeline.move_card`
-// (agent+). O dublê devolve o PAPEL da organização ativa, que é o que a régua
-// resolve; `viewer` cai para fora do piso de `agent`.
 const estado = vi.hoisted(() => ({ papel: "agent" as "agent" | "viewer" }));
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
@@ -117,11 +94,6 @@ function resumo(leads: Linha[]) {
   return { data: { leads, orders: [], activities: [], demandas: [], fatos: [], historico: [] } };
 }
 
-/**
- * `GET /api/v1/leads/[id]/clone` — a lista JÁ vem sem o funil atual (a rota o
- * exclui) e, desde a #3643, com as etapas de cada destino: é delas que sai o
- * seletor de "Etapa de entrada".
- */
 const DESTINOS = [
   {
     id: "p-2",

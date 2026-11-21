@@ -1,40 +1,3 @@
-/**
- * A RESPOSTA RÁPIDA REORDENÁVEL (#3244) — do fio à tela, e de volta ao Inbox.
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- *
- * A listagem (`app/api/v1/message-templates/route.ts`) devolvia as respostas por
- * `updated_at desc` e NÃO existia coluna de ordem em `message_templates` (medido
- * no `origin/main` dc921fa33: `grep -n 'order(' route.ts` → uma linha, e
- * `grep -n ordem supabase/baseline.sql` → nada de templates). Editar o corpo de
- * uma resposta a empurrava para o topo da lista da tela E do slash-menu do
- * Inbox, e não havia como voltar a ordem anterior.
- *
- * ─── O que este arquivo prova ───────────────────────────────────────────────
- *
- *   1. Depois de salvar a reordenação, a LISTAGEM devolve as respostas na
- *      sequência escolhida — a asserção é na ordem do `data`, não na resposta do
- *      PUT: um PUT que devolvesse a linha certa e não gravasse a posição
- *      passaria numa asserção de igualdade de corpo do PUT.
- *   2. Recarregar a tela (uma segunda listagem, sem cache nenhum) mantém a
- *      sequência, que é o que a issue chama de "manter a organização".
- *   3. O slash-menu do INBOX lista na ordem definida: o menu recebe a saída da
- *      listagem de verdade, e é a ordem do DOM que se mede.
- *   4. Reordenar não muda CONTEÚDO: título, corpo, atalho e mídias ficam byte a
- *      byte como estavam — a issue diz "preservar os cadastros".
- *   5. `depois_de` de OUTRA organização é recusado pela régua de posse das mídias
- *      (a lista visível), e o vizinho alheio não é usado para calcular posição.
- *   6. O arrasto da TELA manda o VIZINHO da esquerda, não o índice.
- *   7. Escrita que a RLS recusa não vira sucesso: nem 200, nem audit (P1), e a
- *      renumeração recusa ANTES do primeiro UPDATE (P2) — com o par de controle
- *      do admin, que renumera a lista inteira.
- *   8. A resposta NOVA nasce no topo, sem empate: editar uma resposta nova não
- *      a troca de lugar com outra nova (P3, pelo POST e pelo PATCH reais).
- *
- * O banco é um dublê stateful das duas consultas que a rota faz (a lista
- * visível e a escrita da posição) + o mesmo `order()` encadeado da listagem: é o
- * suficiente para a ordem ser medida de ponta a ponta, sem banco de verdade.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -123,11 +86,6 @@ interface Linha {
   ordem: number;
 }
 
-/**
- * Uma linha de `message_templates`. `ordem` 0 é o topo (o `default` que a
- * resposta nova herda); os empates são desempatados por `updated_at desc`, como
- * na listagem.
- */
 function linha(id: string, ordem: number, extra: Partial<Linha> = {}): Linha {
   return {
     id,
@@ -145,19 +103,6 @@ function linha(id: string, ordem: number, extra: Partial<Linha> = {}): Linha {
   };
 }
 
-/**
- * O dublê do PostgREST: o MESMO `select/eq/order/limit/maybeSingle`, o mesmo
- * `update(...).eq(...).select(...).maybeSingle()` e o `insert(...).select().single()`
- * que as rotas usam, com a RLS de `message_templates` (todo membro lê
- * compartilhado + próprio; escreve o próprio com `agent`, e o compartilhado só
- * com manager+).
- *
- * Cada `from()` abre uma consulta NOVA, como o supabase-js: filtros, patch e
- * colunas de uma consulta não vazam para a seguinte. (A versão anterior
- * reaproveitava um builder só e acumulava os `eq()` — a 2ª escrita de uma
- * renumeração herdava o `id` da 1ª e não casava nada, então todo empate dava
- * 409, até para admin.)
- */
 function banco() {
   const visivel = (l: Linha) =>
     l.organization_id === h.papel.organizacao &&
@@ -294,9 +239,6 @@ beforeEach(() => {
 
 describe("a listagem sai na ordem do operador, não na de edição", () => {
   it("(1) reordenar salva a sequência: a listagem devolve a ordem escolhida", async () => {
-    // A resposta `c` foi EDITADA por último (updated_at mais novo) e é a que a
-    // listagem de ANTES trazia em primeiro; depois da reordenação ela vai para o
-    // fim, e quem manda é `ordem` — não a data.
     h.linhas = [
       linha("a", 1000, { updated_at: "2026-10-01T10:00:00.000Z" }),
       linha("b", 2000, { updated_at: "2026-10-01T11:00:00.000Z" }),

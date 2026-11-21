@@ -1,11 +1,3 @@
-/**
- * UM tick do cron — a janela declarada para o E4/E6 do cenário 23.
- *
- * ⚠️ O QUE UM TICK FAZ, e o comentário do worker é explícito: ele SÓ ENFILEIRA
- * em `job_queue`. Não envia. A cadeia real é
- *   cron_jobs → job_queue → turno do agente → mensagem
- * e cada seta é um consumidor diferente. Drenar o cron avança UM elo.
- */
 
 import pg from "pg";
 

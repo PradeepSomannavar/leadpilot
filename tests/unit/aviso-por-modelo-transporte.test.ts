@@ -1,15 +1,3 @@
-/**
- * O TRANSPORTE DO AVISO À EQUIPE escolhe entre texto livre e modelo aprovado
- * (migration 9094) — e a escolha é de quem chama, nunca um palpite dele.
- *
- * Sem `opcoes.modelo`, nada mudou: o aviso sai como texto livre pelo adapter.
- * Com ele, o MESMO texto vai dentro da variável única do modelo, numa linha só,
- * pelo envio de modelo de `lib/channels/` — e continua sem gravar conversa.
- *
- * A escolha não é automática de propósito: a confirmação do comando RESPONDER
- * usa este mesmo transporte numa conexão cuja janela de 24 h acabou de abrir
- * (a equipe escreveu), e lá texto livre é o certo.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const adapter = vi.hoisted(() => ({

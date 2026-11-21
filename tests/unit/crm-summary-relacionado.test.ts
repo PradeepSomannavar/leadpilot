@@ -1,18 +1,3 @@
-/**
- * O painel do inbox acha o negócio pelo número ADICIONAL do cliente (#3669, fatia 2a).
- *
- * O contato da conversa pode ser uma "pessoa relacionada" de um negócio
- * (`crm_lead_links` target_kind=contact, link_kind=related): o negócio tem o
- * `contact_id` do contato principal, e a leitura por `contact_id` devolvia vazio.
- *
- * A precedência é a da fatia 1 (`lib/leads/active-lead.ts`): o próprio ABERTO
- * vence. Próprio só fechado não vence — senão o cartão "(2º número)" duplicado
- * que alguém fechou depois de juntar esconderia o negócio vivo do cliente.
- *
- * O dublê distingue as duas leituras de `crm_leads` pelo filtro que cada uma
- * usa (`contact_id` = próprio; `.in("id")` = relacionado) e registra os filtros
- * de `crm_lead_links`, para a guarda de organização ser medida, não suposta.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

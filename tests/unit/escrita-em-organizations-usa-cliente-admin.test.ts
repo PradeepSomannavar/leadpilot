@@ -1,69 +1,3 @@
-/**
- * QUEM ESCREVE EM `organizations` PRECISA DO CLIENTE ADMIN — E O PORQUÊ É UMA FALHA SILENCIOSA.
- *
- * A RLS de `organizations` deixa o membro LER a própria organização e deixa
- * ESCREVER só quem é platform admin. Com o cliente de sessão, um
- * `update(...).eq("id", orgId)` feito pelo `admin` do próprio tenant casa ZERO
- * linhas — e o PostgREST devolve **sucesso**, sem erro. A tela diz "salvo" e
- * nada foi gravado.
- *
- * ═══ POR QUE ISTO PRECISA DE UM GATE, E NÃO DE UMA LINHA NA DOUTRINA ═══
- *
- * O modo de falha é invisível de três maneiras ao mesmo tempo:
- *
- * 1. **Não dá erro.** Nenhum `catch` acende, nenhum Sentry abre.
- * 2. **Funciona na máquina de quem escreveu.** O `install.sh` cria o dono da
- *    instalação COMO platform admin — então o autor testa, grava, e só o
- *    SEGUNDO administrador do time descobre. Num produto self-host, isso
- *    significa que o defeito viaja até o cliente.
- * 3. **Os testes de rota não podem vê-lo.** Eles mockam `createClient` inteiro
- *    com um stub que sempre dá certo; um teste de unidade não tem RLS.
- *
- * A regra não está no `CLAUDE.md` — ela vive só como padrão nos arquivos
- * irmãos, e um contribuidor que siga o `createClient()` do resto do handler
- * acerta tudo que os gates visíveis sabem cobrar e ainda assim entrega um
- * controle decorativo. Aconteceu no PR #671, e é por isso que este arquivo
- * existe: `lib/ai/pontos` não tinha como saber.
- *
- * ═══ O QUE ESTE GATE NÃO DIZ ═══
- *
- * Ele não afere que o `.eq("organization_id", …)` / `.eq("id", …)` está lá — o
- * cliente admin passa por cima da RLS, e o filtro de tenant vira
- * responsabilidade do arquivo (anti-pattern 10 do `CLAUDE.md`). Isso é matéria
- * de revisão humana. Aqui a pergunta é só: a escrita tem chance de acontecer?
- *
- * ═══ AS QUATRO FORMAS DE TER O CLIENTE ADMIN ═══
- *
- * A cerca aceita quatro, e nenhuma delas é prova de nome — todas são prova de
- * ORIGEM ou de TIPO:
- *
- *   1. **criado aqui** — `const admin = createAdminClient()`, que
- *      `nomesDoClienteAdmin` lê pela origem;
- *   2. **recebido por parâmetro e TIPADO** — `p.admin` com
- *      `admin: ReturnType<typeof createAdminClient>`, que
- *      `caminhosDoClienteAdmin` lê pela anotação resolvida;
- *   3. **anotado por um tipo que mora em OUTRO arquivo, ou herdado** —
- *      `import type { Admin } from "@/lib/waha/ingest"` (o alias já exportado
- *      lá) e `interface Pedido extends ComAdmin`, que os dois resolvedores
- *      seguem até o módulo que declara o tipo (issue #1157, itens 1 e 2);
- *   4. **passado de uma função para outra do mesmo arquivo** — o parâmetro SEM
- *      anotação cuja chamada visível entrega um cliente admin
- *      (`nomesProvadosPelaChamada`, item 3 da mesma issue).
- *
- * A (2) entrou porque a cerca acusava escrita irregular num arquivo CORRETO
- * (PR #1017, `lib/ai/pontos/padrao-da-organizacao.ts`): `raizDaCadeia` devolve a
- * raiz `"p"` de `p.admin.from(...)` e a propriedade se perdia, e a lista de
- * origem só cobre cliente criado no mesmo arquivo. Não era furo antigo, era caso
- * novo chegando: 21 arquivos já recebem o cliente por parâmetro e quatro deles
- * tocam `organizations`, mas todos os quatro só `.select()` — o #1017 foi o
- * primeiro a MUTAR assim, e `MUTACOES` é o que esta cerca olha.
- *
- * **Aceitar qualquer `x.admin` seria trocar a prova por uma senha**: bastaria
- * batizar de `admin` um parâmetro com o cliente de SESSÃO para escrever por
- * baixo da cerca. É por isso que (2) a (4) são medidas pelo tipo, e é por isso
- * que o CONTROLE abaixo sabota a si mesmo em cada forma que separa tipo de nome
- * — as três novas inclusive, cada uma com o par verde e vermelho.
- */
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -81,11 +15,6 @@ import {
 const RAIZES = ["app", "lib", "workers"] as const;
 const MUTACOES = new Set(["update", "insert", "upsert", "delete"]);
 
-/**
- * Arquivos liberados, com o motivo escrito. Esta lista só encolhe: quem
- * acrescentar um nome aqui está dizendo que a escrita não passa pela RLS de
- * `organizations` por um motivo que sobrevive à leitura de outra pessoa.
- */
 const LIBERADOS = new Map<string, string>([
   [
     "lib/auth/provision.ts",
@@ -101,12 +30,6 @@ interface Achado {
   metodo: string;
 }
 
-/*
- * O RESOLVEDOR vive em `./helpers/cliente-admin`: `admin-client-exige-filtro-de-tenant.test.ts`
- * faz a pergunta irmã (esta cadeia FILTRA o tenant?) e precisa do mesmo
- * identificador-raiz. Duas cópias envelheceriam em ritmos diferentes.
- */
-
 function escritasEmOrganizations(caminho: string): Achado[] {
   const texto = readFileSync(caminho, "utf8");
   if (!texto.includes('from("organizations")')) return [];
@@ -116,13 +39,6 @@ function escritasEmOrganizations(caminho: string): Achado[] {
   return achados;
 }
 
-/**
- * Os achados de uma fonte já lida — separado de `escritasEmOrganizations` para
- * que o CONTROLE possa alimentar a varredura com fonte sintética, sem gravar
- * arquivo. É a única forma de sabotar as variantes de "cliente de sessão com
- * nome de admin" — as de anotação, as de tipo importado de outro arquivo e as
- * de cliente passado entre funções — num teste que roda em todo CI.
- */
 function achadosNaFonte(fonte: ts.SourceFile, arquivo: string): Achado[] {
   const escopo = escopoDeTipos(fonte);
   const caminhos = caminhosDoClienteAdmin(fonte);
@@ -136,9 +52,6 @@ function achadosNaFonte(fonte: ts.SourceFile, arquivo: string): Achado[] {
       MUTACOES.has(no.expression.name.text)
     ) {
       const alvo = no.expression.expression;
-      // `arguments[0]` sai do índice como `Expression | undefined` sob
-      // `noUncheckedIndexedAccess`, e o `length === 1` do lado não estreita o
-      // tipo — daí o `const` antes do guard, em vez do índice repetido.
       const argumentoDoFrom = ts.isCallExpression(alvo) ? alvo.arguments[0] : undefined;
       if (
         ts.isCallExpression(alvo) &&
@@ -151,10 +64,6 @@ function achadosNaFonte(fonte: ts.SourceFile, arquivo: string): Achado[] {
       ) {
         const receptor = alvo.expression.expression;
         const raiz = raizDaCadeia(receptor);
-        // Quatro formas de ter o cliente admin, e nenhuma delas é o nome (ver o
-        // cabeçalho): criado aqui (origem), recebido por anotação — inclusive
-        // por um tipo que mora em OUTRO arquivo, ou herdado por `extends` — ou
-        // passado por outra função deste mesmo arquivo (a chamada prova).
         const caminho = caminhoDaCadeia(receptor);
         const deServico = ehReceptorAdmin(receptor, fonte, escopo, caminhos);
         if (raiz !== null && !deServico) {
@@ -310,9 +219,6 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       },
     ];
     for (const { forma, codigo } of aceitos) {
-      // `expect.soft`: o vermelho lista TODAS as formas que passaram, e não só a
-      // primeira — é o que torna a sabotagem desta cerca contável (a medição
-      // está no PR).
       expect.soft(
         achadosNaFonte(fonteDe(codigo), "sintetico.ts"),
         `${forma}: o cliente admin chegou TIPADO e a cerca acusou escrita irregular — ` +
@@ -322,9 +228,6 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
   });
 
   it("CONTROLE: `admin` que não é ADMIN pelo TIPO continua reprovado", () => {
-    // Sabotagem permanente, e não uma rodada da minha sessão: cada caso abaixo
-    // é uma forma de chamar um cliente de `admin` sem que o tipo o sustente. Se
-    // um deles ficar verde, o reconhecimento do parâmetro virou senha.
     const reprovados: readonly { forma: string; codigo: string; esperado?: readonly string[] }[] = [
       {
         forma: "cliente de SESSÃO criado no próprio arquivo",

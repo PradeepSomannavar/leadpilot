@@ -5,12 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ warn: vi.fn(), validacao: vi.fn(), validacaoEscura: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: mocks.warn } }));
 
-/**
- * A peça aplica DUAS folhas desde a #4463 (claro e escuro), então o dublê do
- * módulo precisa das duas leituras. `validacaoEscura` nasce vazia nos casos que
- * só olham a folha clara — vazio é `{ css: null, erro: null }`, que não soma
- * nada ao `<style>`.
- */
 function dublar(claro: unknown, escuro: unknown = { css: null, erro: null }) {
   vi.doMock("@/lib/branding/css-personalizado", () => ({
     validacaoDoCssDaInstalacao:

@@ -54,11 +54,6 @@ describe("uploadDeVoz", () => {
     });
   });
 
-  // Achado na revisão de código, antes da Fase 7: com `upsert: false`, um
-  // envio que sintetiza e sobe o áudio mas falha no TRANSPORTE (WAHA fora)
-  // trava para sempre — o retry rotaciona o ledger e sintetiza de novo, mas
-  // o path é determinístico (tenantId/conversationId/jobId/seq, não o id da
-  // linha do ledger), e o Storage recusaria o upload por já existir.
   it("usa upsert:true — um retry que sintetiza de novo não pode travar porque o path antigo já existe", async () => {
     uploadMock.mockResolvedValue({ error: null });
     createAdminClientMock.mockReturnValue({ storage: { from: () => ({ upload: uploadMock }) } });

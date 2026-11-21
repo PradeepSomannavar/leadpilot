@@ -1,27 +1,3 @@
-/**
- * AS ALÍNEAS DO ART. 15.º TÊM ENTRADA (#2356) — rota, tela e o elo com o PDF.
- *
- * ─── O que cada caso fecha ──────────────────────────────────────────────────
- *
- * A issue mediu o problema: o #2354 faz o PDF de acesso de Portugal ler
- * `organizations.settings.art15`, mas NADA no produto gravava essa chave, então
- * toda organização PT imprimia "não informado pelo controlador" e só um
- * `UPDATE` em SQL consertava. Aqui fica a prova das três partes que faltavam:
- *
- * - a ROTA grava `settings.art15` SEM apagar as outras chaves de `settings`,
- *   recusa acima dos limites do próprio `art15SettingsSchema` (2000/2000/500),
- *   não vira gravação quando a leitura falhou, exige `admin`, audita
- *   `org.art15_updated` — e devolve o que `art15DoControlador` lê, que é a
- *   MESMA função com que o relatório monta as alíneas;
- * - a TELA existe só fora do Brasil (o documento brasileiro não tem esta
- *   seção) e oferece exatamente os três campos que a issue pediu, com os
- *   limites do schema — sem campo a mais, sem campo a menos;
- * - o SALVAR da tela manda os três textos para a rota certa.
- *
- * O render do PDF com as alíneas lidas de `settings` já é de
- * `tests/unit/art-15-entregue-no-pdf.test.tsx`; este arquivo cobre o que
- * faltava, o lado da ESCRITA.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";

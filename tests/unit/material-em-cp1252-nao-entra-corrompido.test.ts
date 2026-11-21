@@ -57,11 +57,6 @@ function bytesExatos(bytes: Buffer): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
-/**
- * Dubla o download do Storage devolvendo os BYTES deste arquivo. É o único
- * ponto de I/O do caminho de extração — o resto (extensão → decoder → texto) é
- * código de produção.
- */
 function servindo(bytes: Buffer): void {
   const download = vi.fn(async () => ({ data: new Blob([bytesExatos(bytes)]), error: null }));
   vi.mocked(createAdminClient).mockReturnValue({
@@ -106,9 +101,6 @@ describe("o que já entrava certo continua entrando igual", () => {
   });
 
   it("um byte ruim no meio NÃO condena o arquivo inteiro (a densidade do #483 vale aqui também)", async () => {
-    // 0x92 é a aspa curva do Word em cp1252 e um byte inválido em UTF-8. Decidir
-    // por ARQUIVO sobre um sinal por BYTE é a regressão que o #483 pagou caro:
-    // 500 linhas boas viravam mojibake por causa de um caractere.
     const cemLinhas = Array.from({ length: 100 }, (_, i) => `Ação Cônica nº ${i + 1}`).join("\n");
     const limpo = Buffer.from(cemLinhas, "utf8");
     const meio = Math.floor(limpo.length / 2);
@@ -136,9 +128,6 @@ describe("o que já entrava certo continua entrando igual", () => {
 
 describe("o que não é texto é RECUSADO, nunca indexado como lixo", () => {
   it("o binário renomeado para .md vira erro de extração, não material ilegível", async () => {
-    // Assinatura de .xlsx (PK\x03\x04) + byte alto: o utf-8 falha e o
-    // windows-1252 "consegue" ler qualquer byte — sem a recusa, este arquivo
-    // entra no acervo como trechos que o agente cita.
     servindo(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0xe7, 0x9c, 0xff]));
 
     await expect(extrairTextoDoArquivo("org/planilha.md", "md")).rejects.toBeInstanceOf(
@@ -150,9 +139,6 @@ describe("o que não é texto é RECUSADO, nunca indexado como lixo", () => {
   });
 
   it("o .txt salvo em UTF-16 pelo Bloco de Notas também é recusado", async () => {
-    // O "Unicode" do Bloco de Notas é UTF-16LE com BOM: letra, NUL, letra, NUL.
-    // Com acento (í) há byte alto — e o NUL que sobra na leitura prova que não é
-    // texto desta codificação.
     servindo(Buffer.from("\uFEFFPolítica de troca: ação em até 7 dias.\n", "utf16le"));
 
     await expect(extrairTextoDoArquivo("org/material.txt", "txt")).rejects.toBeInstanceOf(

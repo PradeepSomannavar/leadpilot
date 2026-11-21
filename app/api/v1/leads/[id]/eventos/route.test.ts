@@ -1,17 +1,3 @@
-/**
- * GET /api/v1/leads/[id]/eventos — a leitura do `event_log` que alimenta o
- * aviso dentro do app quando a SESSÃO nunca viu o negócio (issue #3224).
- *
- * O que se prova aqui: a rota lê os três tipos que viram aviso já filtrados
- * pela organização ATIVA em SQL (evento da outra org nunca sai daqui — a RLS
- * deixaria passar as duas), devolve a linha reduzida com o destinatário do
- * payload, e quem não enxerga o negócio toma 404 sem uma única leitura de
- * eventos. O casamento do evento com a transação do UPDATE é de
- * `hooks/notifications/aviso-de-negocio.ts` (`avisosDoBanco`), provado no
- * teste do hook.
- *
- * Roda com: npx vitest run "app/api/v1/leads/[id]/eventos/route.test.ts"
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

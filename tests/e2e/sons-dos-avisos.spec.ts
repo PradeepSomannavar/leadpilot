@@ -1,29 +1,3 @@
-/**
- * OS SONS DOS AVISOS, provados pela tela (migration 0441).
- *
- * Duas pessoas da mesma organização, como numa loja que vende pelo WhatsApp:
- *
- *   - a GESTORA abre Configurações › Notificações, sobe um som para «Precisa
- *     de uma pessoa», vê que um arquivo que não é áudio é recusado, e volta ao
- *     som do sistema;
- *   - a VISUALIZADORA vê a seção e pode ouvir, mas não vê o botão de trocar
- *     (a rota recusaria: trocar é de gestor para cima).
- *
- * E o efeito: com o site aberto, um aviso NOVO que pede gente faz a campainha
- * tocar — o som escolhido para a passagem para pessoa, o bipe do produto para
- * a etapa que avisa — e abrir a página com avisos antigos não toca nada.
- *
- * ⚠️ COMO O SOM É MEDIDO. Navegador sem alto-falante não "ouve"; a spec troca,
- * antes de a página carregar, `HTMLMediaElement.prototype.play` (o arquivo da
- * organização) e `AudioContext.prototype.createOscillator` (o bipe do produto)
- * por versões que ANOTAM a chamada. É a mesma chamada que tocaria o som — a
- * decisão de tocar, qual som e quando são do produto, não da spec.
- *
- * ⚠️ O QUE É SETUP: organização, usuários e os avisos da Central são criados
- * pela service role no Supabase local. Os avisos nascem como nasceriam pelos
- * produtores (passagem para pessoa; o título do aviso de etapa é o que
- * `tituloDoAvisoDeEtapa` monta) — quem os produz de verdade tem spec própria.
- */
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";

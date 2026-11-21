@@ -1,26 +1,3 @@
-/**
- * A CLÁUSULA 9 SEPARA O QUE O PROVEDOR DECLARA DA SEDE QUE O CATÁLOGO REGISTRA
- * (#4588).
- *
- * O defeito medido em 14/11 na `origin/main`: a cláusula prometia que o conteúdo
- * era processado "conforme a declaração de cada provedor, consultada em data", e
- * SEIS dos dez provedores do catálogo não têm país de processamento declarado
- * com fonte — para eles, `US` era a sede de quem recebe o texto. Uma frase que afirma uma
- * declaração inexistente é o pior tipo de defeito num contrato: ela é assinada
- * por quem opera e não pode ser cumprida por quem fornece.
- *
- * O que este arquivo prende:
- *   1. a tabela MEDIDA do catálogo (id → pais/sede/paisDeclarado/fonte): nenhum
- *      provedor muda de país por acidente, e só a DeepSeek tem declaração;
- *   2. provedor sem declaração NÃO aparece como declarante na cláusula;
- *   3. provedor com `fonteDoPais` aparece com fonte e data, na linha dele;
- *   4. a frase que atribuía a declaração a todos não volta.
- *
- * A lista de ids e países é literal de propósito: derivá-la do próprio catálogo
- * faria o teste passar com qualquer catálogo, inclusive um que troque todos os
- * países. É a única forma de "nenhum provedor muda de país por acidente" virar
- * asserção.
- */
 import { describe, expect, it } from "vitest";
 
 import { PROVEDORES, PROVEDORES_DE_DECISAO } from "@/lib/ai/pontos/provedores";
@@ -39,15 +16,6 @@ interface LinhaMedida {
   fonte: { url: string; consultadoEm: string } | null;
 }
 
-/**
- * A tabela medida na `origin/main` de 14/11/2026, com o que o #4588 acrescentou.
- *
- * Os seis `US` sem fonte são exatamente os que a cláusula chamava de
- * declarantes: Anthropic, OpenAI, a assinatura da OpenAI, Google, OpenRouter e
- * TypeSafe. Para eles `sede` é a única informação que o catálogo tem — a OpenAI
- * declara região por projeto, o Gemini não publica a lista de países e o
- * OpenRouter varia por chamada.
- */
 const MEDIDO: readonly LinhaMedida[] = [
   { id: "anthropic", pais: "US", sede: "US", paisDeclarado: null, fonte: null },
   { id: "openai", pais: "US", sede: "US", paisDeclarado: null, fonte: null },
@@ -92,9 +60,6 @@ describe("catálogo — sede e declaração são campos diferentes (#4588)", () 
       paisDeclarado: p.paisDeclarado,
       fonte: p.fonteDoPais,
     }));
-    // Comparação do objeto inteiro: um `pais: "US"` trocado por "UE", ou uma
-    // sede apagada num refactor, aparece como diff e não como cláusula errada
-    // num contrato assinado.
     expect(tabela).toEqual(MEDIDO);
   });
 
@@ -132,10 +97,6 @@ describe("cláusula 9 — quem não declarou não aparece como declarante", () =
     expect(texto).not.toContain("12/11/2026");
   });
 
-  // O que cada linha afirma sobre a região é só o que o comentário do provedor
-  // no catálogo registra: a OpenAI declara residência por projeto, o Gemini não
-  // publica os países, o OpenRouter varia por chamada; dos outros três o
-  // catálogo não registra nada, e a linha diz isso — nunca "não declara".
   it.each([
     ["anthropic", "Anthropic", "there's no declaration of the processing region recorded in the system"],
     ["openai", "OpenAI", "declares data residency per project, and the region depends on the operator's account"],
@@ -196,9 +157,6 @@ describe("cláusula 9 — quem declarou aparece com fonte e data", () => {
   });
 
   it("a data da declaração sai do provedor, não do catálogo", () => {
-    // 13/11/2026 é a conferência das SEDES (`CONSULTA_DOS_PAISES_EM`); a
-    // declaração da DeepSeek foi consultada em 12/11/2026. Trocar uma pela
-    // outra é o jeito elegante de inventar uma data no contrato.
     const texto = clausulaDeTransferenciaInternacional(["deepseek"]);
     expect(texto).toContain("— provider's declaration, consulted on 12/11/2026)");
     expect(texto).not.toContain("13/11/2026");

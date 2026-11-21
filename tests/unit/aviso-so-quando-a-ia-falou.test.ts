@@ -1,26 +1,3 @@
-/**
- * O AVISO DE "A IA SAIU DE CAMPO" SÓ FAZ SENTIDO SE A IA ESTEVE EM CAMPO.
- *
- * ─── O incidente, medido numa instalação real ────────────────────────────────
- *
- * Organização SEM agente publicado. O worker de sentimento — que roda para TODA
- * mensagem, com ou sem agente — disparou `triggerHandoff('low_sentiment')` sobre
- * a conversa de um cliente que mandava uma piada. `avisarLeadDoCrm` enviou "Esse
- * caso é melhor resolvido por uma pessoa. Já acionei o time." a um cliente que
- * NUNCA tinha falado com IA nenhuma.
- *
- * E enviou QUATRO vezes em cinco minutos ao mesmo cliente: o envio travou (canal
- * fora do ar), o disparo foi refeito, e cada nova tentativa virou mensagem nova.
- * Total: 5 mensagens fantasma para 2 clientes.
- *
- * As duas guardas medidas aqui são a causa raiz, não o sintoma:
- *  - sem fala prévia da IA na conversa, não há retirada a anunciar;
- *  - um aviso por conversa por janela de 24 h, contado no BANCO (o `requestId`
- *    não segura, porque cada disparo de passagem é uma chamada nova).
- *
- * O ENVIO é dublado e contado: o que se mede é se a frase SAIU, não só o
- * `porque` devolvido.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const enviar = vi.fn();
@@ -46,10 +23,6 @@ type Fala = { metadata: Record<string, unknown> | null; created_at: string; stat
 /** Os filtros que a leitura das falas aplicou, na ordem: `[coluna, valor]`. */
 let filtros: [string, unknown][] = [];
 
-/**
- * Cliente supabase-js de mentira. `messages` devolve as falas dadas (ou o erro);
- * `organizations` devolve o idioma — o resto do caminho é o de sempre.
- */
 function banco(falas: Fala[] | { erro: string }) {
   filtros = [];
   return {
@@ -125,9 +98,6 @@ describe("guarda 1 — a IA precisa ter falado nesta conversa", () => {
   });
 
   it("agente externo via MCP (falas gravadas como 'system'): a frase sai, uma vez", async () => {
-    // Chave emitida pela tela não tem `actor:ai_agent`: as falas do agente
-    // externo são `sent_via='system'` e a leitura não as vê. O contrato do
-    // `crm_request_human_handoff` manda o agente NÃO avisar — o aviso é daqui.
     const r = await avisarLeadDoCrm(banco([]), { ...ENTRADA, origem: "mcp_externo" });
     expect(r).toEqual({ avisado: true });
     expect(enviar).toHaveBeenCalledTimes(1);

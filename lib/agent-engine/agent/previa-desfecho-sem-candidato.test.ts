@@ -10,20 +10,6 @@ import {
 } from "./desfecho-da-previa";
 import { motivoDoVeto, temOfertaAoAtendente } from "./sugestao-de-resposta";
 
-/**
- * O DESFECHO DA PRÉVIA — um caso por causa (issue #3093).
- *
- * O defeito medido pelo autor da issue: `avisarSemCandidato` gravava o MESMO
- * `no_candidate` para causas que não têm nada em comum, e o painel não podia
- * dizer ao atendente se o agente decidiu não responder ou se a geração parou no
- * meio. Aqui cada causa cobra o SEU código — e o controle cobra que a prévia que
- * responde continue concluída, sem impedimento e sem rascunho `failed`.
- *
- * A sabotagem prevista: devolver `no_candidate` para todas as causas deixa
- * VERMELHOS os casos de truncamento e de teto de passos (os dois desfechos que
- * deixaram de existir), que é exatamente o defeito que a issue descreve.
- */
-
 const semCandidato = (over: Partial<Parameters<typeof desfechoSemCandidato>[0]> = {}) =>
   desfechoSemCandidato({
     candidatos: 0,
@@ -139,9 +125,6 @@ describe("PROPOSTA sem resposta não lê como `failed` (#3093, caso 2)", () => {
   });
 
   it("⛔ veto + proposta continua `failed` (o motivo do veto aparece)", () => {
-    // O `send_message` foi vetado e o modelo propôs uma ação em seguida. Em
-    // `pending` o painel mostraria só a proposta, sem dizer que o contato pediu
-    // para não receber mensagens — o motivo só é exibido em `failed` (#2975).
     const proposta = [{ tool: "save_lead_note", arguments: {} }];
     expect(temOfertaAoAtendente("", proposta, "contato_bloqueado")).toBe(false);
     expect(temOfertaAoAtendente("", proposta, "lgpd_anonymized")).toBe(false);

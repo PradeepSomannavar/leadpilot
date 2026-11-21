@@ -2,31 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { buscarComRelaxamento, ordenarPorRelevancia, pontuar, tokenizar } from "@/lib/catalogo/busca";
 
-/**
- * O CLIENTE NÃO DIGITA O NOME DO CATÁLOGO.
- *
- * ═══ O defeito que esta busca existe para não ter ═══════════════════════════
- *
- * A ferramenta antiga fazia `ilike '%termo%'` no título. Medido num corpus de
- * 20 mil títulos de importados, contra o que a pessoa escreve de verdade:
- *
- *     ilike '%ifone 15%'              -> 0 linhas
- *     ilike '%perfume 212 masculino%' -> 0 linhas
- *
- * E o trigrama da frase inteira não salva: "ifone 15" contra
- * "iphone 15 pro 256gb titanio natural" dá 0,154 de similaridade, abaixo do
- * limiar padrão, porque a métrica pune diferença de tamanho.
- *
- * ═══ O caso que decide o desenho ════════════════════════════════════════════
- *
- * "iPhone 15 Pro 256GB" e "iPhone 15 Pro 128GB" são quase idênticos como texto.
- * NENHUM limiar de similaridade separa os dois — e é exatamente aí que o preço
- * sai errado, que é o erro que não se pode cometer com um cliente.
- *
- * Por isso o número não pontua: ele ELIMINA. Quem pede 128 não pode ver o 256
- * na lista, nem em segundo lugar.
- */
-
 const CATALOGO = [
   { codigo: "IP15-128-PRE", nome: "iPhone 15 128GB Preto", marca: "Apple", categoria: "Mobile" },
   { codigo: "IP15P-256-TIT", nome: "iPhone 15 Pro 256GB Titânio", marca: "Apple", categoria: "Mobile" },
@@ -59,9 +34,6 @@ describe("a capacidade que o cliente disse ELIMINA quem não a tem", () => {
   });
 
   it("o número casa a unidade colada, mas NÃO um número que só começa igual", () => {
-    // "15" não pode casar "153ml". Com a regra ingênua de prefixo, medido, um
-    // "Fone Bluetooth A54 153ml" apareceu NA FRENTE dos iPhones — o "15" casou
-    // "153ml" e o "ifone" casou "fone".
     expect(pontuar({ nome: "iPhone 15 128GB", codigo: "X" }, tokenizar("128"))).not.toBeNull();
     expect(pontuar({ nome: "Perfume 153ml", codigo: "X" }, tokenizar("15"))).toBeNull();
     expect(pontuar({ nome: "Memória 1256GB", codigo: "X" }, tokenizar("256"))).toBeNull();
@@ -77,10 +49,6 @@ describe("a palavra é difusa — o cliente erra a digitação", () => {
   });
 
   it('"ifone" prefere o iPhone ao Fone — a nota é a QUALIDADE do casamento', () => {
-    // O caso que derrubou a primeira versão desta busca. "ifone" casa "fone"
-    // (uma letra a mais) e "iphone" (uma a mais e uma trocada): com nota
-    // binária os dois empatavam, e um fone de ouvido aparecia ao lado de um
-    // celular de dez mil reais. A nota por qualidade desempata.
     const achados = ordenarPorRelevancia(CATALOGO, "ifone");
 
     expect(achados[0]?.produto.nome).toContain("iPhone");
@@ -105,19 +73,6 @@ describe("a palavra é difusa — o cliente erra a digitação", () => {
 });
 
 describe("o número que NÃO é atributo não pode zerar a busca", () => {
-  /**
-   * O filtro numérico existe para o 128 não virar 256. Mas ele tratava TODO
-   * número da frase como atributo, e o cliente diz números que não são
-   * atributo de produto nenhum. Medido no catálogo real de uma loja:
-   *
-   *     "quero 2 iphone 15"  ->  0 resultados
-   *
-   * Zero resultado num pedido de compra explícito é o pior desfecho possível:
-   * o agente responde "não encontrei" para quem estava comprando.
-   *
-   * A regra se calibra sozinha no catálogo — um número só filtra se APARECE em
-   * algum produto.
-   */
   it('"quero 2 iphone 15" acha o iPhone 15 — o "2" é quantidade, não capacidade', () => {
     expect(nomes("quero 2 iphone 15")).toContain("iPhone 15 128GB Preto");
   });
@@ -136,14 +91,6 @@ describe("o número que NÃO é atributo não pode zerar a busca", () => {
   });
 
   it("⚠️ NA LOJA QUE NÃO TEM 512 EM LUGAR NENHUM, o achado vem MARCADO como relaxado", () => {
-    // O contraexemplo que derruba a regra ingênua de "descartar o número que o
-    // catálogo não conhece": numa loja pequena e homogênea — só 128 e 256 — o
-    // 512 deixaria de ser vocabulário, sumiria do filtro, e quem pediu 512
-    // receberia o preço do 128 EM SILÊNCIO. É o erro que esta busca existe para
-    // não cometer, e loja pequena é o cliente deste produto.
-    //
-    // A busca acha, mas DIZ que ignorou o 512. Quem chama tem de confirmar com
-    // o cliente em vez de responder como se fosse o pedido.
     const r = buscarComRelaxamento(CATALOGO, "iphone 15 pro 512");
     expect(r.ignorados).toEqual(["512"]);
     expect(r.achados.length).toBeGreaterThan(0);

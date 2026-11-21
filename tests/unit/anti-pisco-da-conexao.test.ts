@@ -1,32 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * UMA PERGUNTA QUE FALHA NÃO É UMA CONEXÃO CAÍDA.
- *
- * ─── O defeito, medido numa instalação real ─────────────────────────────────
- *
- *   t+0      a conexão oficial sai de WORKING
- *   t+6 s    o operador manda um texto   → queued
- *   t+63 s   o operador manda um áudio   → queued
- *   t+5 min  a conexão volta
- *
- * Cinco minutos, duas mensagens escritas à mão que nunca saíram. E não houve
- * queda: a pergunta ao provedor falhou UMA vez, e a varredura traduziu isso em
- * queda na primeira tentativa. O canal por QR não sofria disso porque o
- * transporte dele responde local; o intermediado depende de uma API pela
- * internet, onde piscar é normal.
- *
- * ─── Por que a recuperação NÃO espera confirmação ──────────────────────────
- *
- * Os dois erros não custam o mesmo. Demorar a acreditar numa queda custa alguns
- * minutos de aviso atrasado. Demorar a acreditar numa VOLTA custa continuar
- * barrando envio de um canal que já funciona.
- *
- * Duas metades: a regra pura (`julgarQueda`) e a fiação no vigia, pela ROTA do
- * cron, com a sonda do provedor dublada na rede — o que se mede é o que chega ao
- * banco e se o aviso é pedido, não a forma do código.
- */
-
 const SEGREDO = "segredo-do-anti-pisco";
 
 vi.mock("@/lib/env", () => ({

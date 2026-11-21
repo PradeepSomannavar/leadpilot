@@ -1,23 +1,3 @@
-/**
- * O DESTINO DA `add_tag` FICA À VISTA NO EDITOR DE AUTOMAÇÕES (#2498).
- *
- * ─── Por que um teste de tela para uma chave de API ────────────────────────
- *
- * A chave `destino` só existe de verdade quando quem usa consegue escolhê-la.
- * O schema aceitar e a ação ler não bastam: se o editor não expuser o campo, a
- * feature existe no banco e não existe no produto — e o caso mais provável de
- * regressão é justamente alguém "limpar" o formulário e escrever `onChange({
- * tags })` de novo, apagando o destino que o operador acabou de marcar.
- *
- * Aqui se monta o formulário REAL (`ActionConfigForm`) com a ação `add_tag`:
- *
- *   1. o rótulo e as DUAS opções existem (padrão e contato);
- *   2. escolher "Contato do lead" grava `destino: "contato"` no config;
- *   3. o padrão continua sendo o card — quem nunca mexeu não ganha chave;
- *   4. escrever nas tags DEPOIS de escolher o destino preserva a escolha;
- *   5. o aviso "sem contato, não aplica" só aparece com o destino contato —
- *      com o card ele é falso (o card recebe a etiqueta mesmo sem contato).
- */
 import * as React from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -120,9 +100,6 @@ describe("o editor de automações expõe o destino da etiqueta", () => {
     const ultimo = onChange.mock.calls.at(-1)?.[0] as {
       config: { tags: string[]; destino?: string };
     };
-    // O defeito que este caso pega: `onChange({ tags })` no campo de texto
-    // descarta o destino que o Select acabou de gravar — a tela mostra
-    // "Contato do lead" e o payload salva card.
     expect(ultimo.config.destino).toBe("contato");
     expect(ultimo.config.tags).toEqual(["origem", "quente"]);
   });

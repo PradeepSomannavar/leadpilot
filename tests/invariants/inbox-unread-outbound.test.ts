@@ -2,13 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
 
-/**
- * Badge da inbox: unread = mensagens do cliente desde a última resposta.
- *
- * Antes da 0161 o contador só subia em inbound e nunca caía no outbound —
- * acumulava mensagens já respondidas (6 no badge, 1 pendente na thread).
- */
-
 const CONV = "cccccccc-4061-4000-8000-000000000001";
 const CONTACT = "cccccccc-3061-4000-8000-000000000001";
 

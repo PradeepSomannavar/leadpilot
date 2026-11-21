@@ -14,9 +14,6 @@ import {
 function candidato(over: Partial<CandidatoDaAudiencia> = {}): CandidatoDaAudiencia {
   return {
     contactId: over.contactId ?? "c1",
-    // `in` e não `??`: `telefone: null` é o caso que este arquivo mais testa, e
-    // `null ?? default` o transformava em telefone VÁLIDO — o helper apagava o
-    // caso e dois testes ficavam verdes medindo outra coisa.
     nome: "nome" in over ? (over.nome ?? null) : "Ana Souza",
     telefone: "telefone" in over ? (over.telefone ?? null) : "+5511900000001",
     // Mesmo motivo do telefone: `email: null` é caso testado, e `?? default` o
@@ -179,12 +176,6 @@ describe("classificação da lista", () => {
   });
 });
 
-/**
- * (c) O PÚBLICO DA CAMPANHA DE E-MAIL (#3441): o recorte é o mesmo, o endereço
- * é outro. Quem não tem e-mail fica de fora COM MOTIVO, e a contagem por motivo
- * é o "N com e-mail, M sem" que a prévia mostra — a mesma função
- * (`contarExclusoes`) que `preverAudiencia` devolve.
- */
 describe("audiência do canal de e-mail", () => {
   it("sem e-mail sai como `sem_email`, mesmo tendo telefone", () => {
     expect(motivoParaExcluir(candidato({ email: null, telefone: "+5511900000001" }), "email")).toBe(

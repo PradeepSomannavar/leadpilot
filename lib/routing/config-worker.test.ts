@@ -4,17 +4,6 @@ import { decideRouting, type RoutingCandidate } from "./decide";
 import { isAttendantEligible } from "./eligibility";
 import { routingConfigSchema } from "@/lib/schemas/routing";
 
-/**
- * G5-04 acceptance 4: quando o manager altera modo/capacidade pelo painel, o
- * worker de roteamento LÊ a config nova e se comporta diferente.
- *
- * O PATCH /settings/routing persiste exatamente `routingConfigSchema.parse(body)`
- * em organizations.settings.routing; o worker (worker.ts) lê o MESMO shape via
- * `routingConfigSchema.parse(settings.routing)` e a capacidade via
- * `isAttendantEligible`. Este teste percorre esse caminho puro (config → decisão)
- * para provar que a mudança do painel muda o resultado, sem Postgres vivo.
- */
-
 const NOW = new Date("2026-07-18T15:00:00Z");
 const cand = (userId: string): RoutingCandidate => ({ userId, currentLoad: 0, lastAssignedAt: null });
 

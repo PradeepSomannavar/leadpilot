@@ -2,20 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-/**
- * O ESTADO DA FONTE "Catálogo de produtos" NA TELA DA INTEGRAÇÃO (#4357).
- *
- * A tela da Nuvemshop passa a mostrar o que de fato aconteceu com o catálogo:
- * quantos trechos entraram, quando foi preparado pela última vez e o erro, se
- * houve. "Preparar de novo" chama a rota que já existe
- * (`/api/v1/ai/knowledge/sources/:id/reindex`) pelo hook compartilhado — nenhuma
- * rota nova, nenhuma leitura paralela.
- *
- * O caso que importa de verdade é o VAZIO: organização conectada que ainda não
- * sincronizou produto nenhum não pode ler "a integração está quebrada". Ela
- * ainda não fez nada de errado.
- */
-
 const { sourcesMock, mutateMock, pendingMock } = vi.hoisted(() => ({
   sourcesMock: vi.fn(),
   mutateMock: vi.fn(),

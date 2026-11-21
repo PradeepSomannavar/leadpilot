@@ -4,51 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import { PROVEDORES_DE_AGENDA } from "@/lib/agenda/tipos";
 
-/**
- * VARREDURA: consulta não filtra por um valor que a coluna PROÍBE existir.
- *
- * ─── O defeito que gerou este arquivo ────────────────────────────────────────
- * `calendar_connections.provider` tem `check (provider in ('google_calendar'))`,
- * e o callback grava exatamente isso. Três leituras filtravam por `"google"`:
- *
- *   app/app/agenda/page.tsx                        → o cartão da conexão
- *   app/api/v1/cron/agenda-google-push/route.ts    → o worker da ida
- *   app/api/v1/agenda/google/desconectar/route.ts  → a rota de desconectar
- *
- * As três casam ZERO LINHAS POR CONSTRUÇÃO — não "às vezes", não "quando não há
- * conexão". Medido contra o Postgres real: inserir `provider='google'` é barrado
- * pelo CHECK, então a linha que essas consultas procuram não pode existir.
- *
- * O efeito para quem usa: o dono conecta o Google, a conexão É gravada, e o
- * botão "Conectar Google" continua na tela para sempre; o compromisso nunca sai
- * para o Google; e desconectar responde 404. Três sintomas, um literal.
- *
- * ─── Por que o invariante existente fica VERDE ───────────────────────────────
- * `tests/invariants/agenda-vocabulario.test.ts` já tem o par
- * `{ calendar_connections, provider, PROVEDORES_DE_AGENDA }`. Ele compara o
- * CHECK do banco com a constante do TypeScript — e os dois dizem
- * `google_calendar`. Ele está certo e é cego para isto: o valor errado não está
- * na constante nem no schema, está **no literal dentro do `.eq()`**.
- *
- * Duas guardas que medem pontas diferentes da mesma corrente. Sem esta, a
- * corrente tem um elo que ninguém olha.
- *
- * ─── E a constante era ÓRFÃ, que é o que permitiu tudo ───────────────────────
- * `PROVEDORES_DE_AGENDA` existia em `lib/agenda/tipos.ts` com ZERO consumidores
- * de produção (medido). Símbolo canônico que ninguém importa não é fonte da
- * verdade — é documentação que o compilador não confere. Este arquivo o importa
- * de propósito: a partir daqui, apagá-lo quebra o build do teste.
- */
 const RAIZ = process.cwd();
 
-/**
- * Tabelas com vocabulário FECHADO por CHECK, e a constante que o espelha.
- *
- * Só entram colunas cujo conjunto de valores é fechado no schema. Coluna de
- * vocabulário ABERTO (como `crm_lead_activities.type`, que não tem CHECK de
- * propósito para o clone com valor legado não quebrar) fica fora: ali um literal
- * novo é legítimo, e cobrá-lo reprovaria código correto.
- */
 const COLUNAS_FECHADAS: ReadonlyArray<{
   tabela: string;
   coluna: string;
@@ -88,15 +45,6 @@ interface Achado {
   simbolo: string;
 }
 
-/**
- * Procura `.eq("<coluna>", "<literal>")` em arquivos que citam a tabela, e
- * reprova literal fora do vocabulário que o banco aceita.
- *
- * O recorte é POR ARQUIVO QUE CITA A TABELA, e não global: `provider` é nome de
- * coluna em `tenant_integrations` (nuvemshop), em `ai_provider_credentials`
- * (openai) e em `channel_sessions`. Sem o recorte, esta varredura acusaria
- * `.eq("provider", "nuvemshop")` — que está correto — e viraria ruído.
- */
 function achados(): Achado[] {
   const out: Achado[] = [];
   for (const dir of ["app", "lib", "components", "workers"]) {
@@ -137,9 +85,6 @@ describe("consulta filtra por valor que a coluna pode ter", () => {
   });
 
   it("a sonda distingue o literal errado do certo, e não invade outra tabela", () => {
-    // A regra que evita o falso positivo: `provider` também é coluna de
-    // `tenant_integrations` (nuvemshop) e de `ai_provider_credentials` (openai).
-    // O recorte por arquivo-que-cita-a-tabela é o que separa os três.
     const padrao = /\.eq\(\s*"provider"\s*,\s*"([a-z0-9_]+)"/;
     expect(padrao.exec('.eq("provider", "google")')?.[1]).toBe("google");
     expect(PROVEDORES_DE_AGENDA.includes("google" as never)).toBe(false);

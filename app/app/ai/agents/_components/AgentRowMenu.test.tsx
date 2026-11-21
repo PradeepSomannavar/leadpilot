@@ -1,12 +1,3 @@
-/**
- * Arquivar o agente PADRÃO da organização é recusado pela action com
- * `cannot_archive_default` e sem `message`. O menu mostrava o item habilitado e,
- * no clique, o toast dizia "Falha: cannot_archive_default" — código cru.
- *
- * Os dois lados guardados aqui: o item nem se oferece para o padrão (com o
- * motivo no title, alcançável por hover), e quando a recusa chega mesmo assim
- * (a lista estava velha e outro admin promoveu o agente) ela vira frase.
- */
 import { render as renderBruto, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -112,12 +103,6 @@ describe("AgentRowMenu — o ⋯ cabe o dedo no celular", () => {
   });
 });
 
-/**
- * Duplicar e renomear pela lista não apareciam até a pessoa apertar F5. A lista
- * vem de `useAgentsList` (React Query, com `initialData` do servidor), e o
- * `router.refresh()` só entrega um `initialData` novo — que o React Query
- * ignora com o cache já cheio. O conserto invalida a chave da lista.
- */
 describe("AgentRowMenu — a lista acompanha a ação sem F5", () => {
   beforeEach(() => {
     vi.mocked(duplicateAgentAction).mockReset();

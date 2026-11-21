@@ -8,12 +8,6 @@ import {
   paramsDosFiltrosDaLista,
 } from "@/lib/kanban/filtros-da-lista";
 
-/**
- * A regra que traduz a barra de filtros do funil para a consulta da Lista
- * (#3172, fatia 2). A tela e a rota usam ESTE módulo dos dois lados, então a
- * ida (`paramsDosFiltrosDaLista`) e a volta (`lerFiltrosDaLista`) têm de
- * concordar — é o caso de ida-e-volta abaixo.
- */
 const ANA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const AGENTE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 

@@ -1,27 +1,3 @@
-/**
- * A prévia INTEIRA da mensagem, em tempo real, e sem divergir do envio (#2446).
- *
- * Fora da janela de 24h o atendente escolhe um modelo aprovado e preenche os
- * campos sem ver o resultado: o painel mostrava só os campos com o rótulo do
- * slot, e o erro de preenchimento (valor no campo errado, frase sem sentido)
- * só aparecia depois, na bolha da conversa — quando já não há como corrigir.
- *
- * Os quatro casos prendem o critério da issue, cada um por uma metade:
- *
- *   1. selecionar o modelo mostra a prévia COMPLETA (cabeçalho, corpo, rodapé,
- *      botões);
- *   2. digitar substitui cada `{{n}}` na hora, e o que continua vazio aparece
- *      como `{{n}}` DESTACADO — sumir com o buraco esconderia o que falta;
- *   3. cabeçalho de mídia desenha a imagem a partir do link informado;
- *   4. a prévia sai da MESMA função que monta o texto do envio
- *      (`renderTemplateBody`), então prévia e mensagem enviada não têm como
- *      divergir — e o caso que prende isto é o cabeçalho `{{1}}` × corpo `{{1}}`,
- *      duas chaves iguais em endereços diferentes.
- *
- * O envio desabilitado enquanto falta valor já é assegurado em
- * `JanelaFechadaAviso.test.tsx` e volta aqui junto: uma prévia que enseja o
- * clique prematuro seria pior que nenhuma.
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -221,9 +197,6 @@ describe("prévia em tempo real do modelo na janela fechada", () => {
       "button1:1": "black-friday",
     });
 
-    // O texto do envio é o que `renderTemplateBody` monta (é ele que a cadeia
-    // before_send avalia como "o texto que o LEAD vai ler"). A prévia tem de
-    // conter exatamente esse texto, parte por parte.
     const textoDoEnvio = renderTemplateBody(
       COMPONENTES_PROMO,
       enviado.template_values,

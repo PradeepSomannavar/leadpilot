@@ -11,26 +11,6 @@ import { isolarFixtureDeFollowup } from "./followup-isolamento";
 import { relogioAncoradoNoBanco } from "./followup-relogio";
 import { criarOrigemDeFollowup } from "./followup-service-origin";
 
-/**
- * O MOTOR DE FOLLOW-UP COM A ORGANIZAÇÃO SUSPENSA (migration 0501; spec cobrança
- * do revendedor §1.3 — nada que custe ou saia roda com a org suspensa, e a
- * reativação não é rajada).
- *
- * Antes: o claim (`fn_claim_due_followup_enrollments`) não olhava
- * `organizations.status`. A org suspensa seguia avançando fluxos e enfileirando
- * turnos; o anti-backlog falhava o turno `pending` de uma inscrição parada num nó
- * `action`, e depois da reativação os rechecks retomavam até
- * `MAX_ACTION_RECHECKS`, que marcava `dead` com `action_turn_never_completed` e
- * abria `followup_dead` na Central com um motivo falso.
- *
- * Decisão do controlador: na reativação, a inscrição RETOMA — o claim faz rodízio
- * por organização com `p_limit` e o envio tem throttle, então não há rajada.
- *
- * Roda com o adaptador `pg` de produção (`createPgAdminClient`, o do worker) e
- * com o `enqueueJob` gravando o turno de verdade em `job_queue`, para a suspensão
- * alcançá-lo.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -259,9 +239,6 @@ describe("o evento turn_discarded é só do servidor", () => {
     );
     const inscricao = await seedEnrollment(ORG_SUSPENSA, ACTION_END, "a1");
 
-    // Sem o gatilho, a policy de INSERT (manager) deixa passar e o motor enfileira
-    // um 2º turno de envio. A chave não termina em `:<n>`: a recusa tem de vir da
-    // regra do evento, não da do passo.
     const recusa = await inserirDescarte("authenticated", inscricao, "a1:1:descartado").then(
       () => null,
       (err: { code?: string; message?: string }) => err,
@@ -278,12 +255,6 @@ describe("o evento turn_discarded é só do servidor", () => {
 });
 
 describe("o turno de envio que já RODAVA no instante da suspensão", () => {
-  /**
-   * A C0 falha só o `pending`. O turno `running` segue, o envio é barrado com
-   * `OrgNaoOperanteError` e o worker o cancela (`terminal`). Sem `turn_discarded`,
-   * a reativação lê o cancelamento como worker morto e o dead-man mata a inscrição
-   * com `action_turn_never_completed` — motivo falso, aviso `followup_dead` na Central.
-   */
   async function ateOTurnoRodarNaSuspensao(): Promise<{ inscricao: string; turno: string }> {
     await seedOrg(ORG_SUSPENSA);
     const inscricao = await seedEnrollment(ORG_SUSPENSA, ACTION_END, "a1");

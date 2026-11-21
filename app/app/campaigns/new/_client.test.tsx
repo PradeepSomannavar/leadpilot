@@ -1,12 +1,4 @@
 // app/app/campaigns/new/_client.test.tsx
-/**
- * O AVISO DO TETO NA PRÉVIA (#2402, #2404).
- *
- * `buscarCandidatos` devolve `truncado` quando o recorte bate o teto de 20.000
- * linhas de negócio; a tela é o ÚNICO lugar onde esse recibo vira informação
- * para o operador. Sem este teste o campo viaja do banco até aqui sem ninguém
- * conferir a última ponta — e a prévia volta a cortar calada.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -64,12 +56,6 @@ describe("prévia da nova campanha: o aviso do teto de 20.000", () => {
   });
 });
 
-/**
- * Doc 305 (A): a opção "E-mail" segue o módulo `campanha_por_email`, desligado
- * de fábrica. A página lê a chave e a entrega em `emailLigado`; sem ela a tela
- * é a de antes, só WhatsApp. A recusa do servidor é medida em
- * `lib/campanhas/conteudo-do-canal.test.ts`.
- */
 describe("nova campanha: a opção E-mail segue o módulo campanha_por_email", () => {
   it("desligado (o padrão): não há escolha de canal nem campo de assunto", () => {
     render(<NovaCampanha />);

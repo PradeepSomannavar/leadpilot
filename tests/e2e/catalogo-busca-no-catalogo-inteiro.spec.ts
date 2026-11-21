@@ -1,28 +1,3 @@
-/**
- * CATÁLOGO MAIOR QUE 500 — PROVA PELA TELA (issue #2135).
- *
- * A tela carregava os 500 primeiros produtos (ordem: ativos, depois nome) e
- * filtrava NO NAVEGADOR: num catálogo maior, o resto não aparecia nem pela
- * busca, enquanto o agente — que busca no servidor — enxergava todos.
- *
- * Isto prova, no `next start` real contra o Postgres real do job, o que um
- * gerente faz de verdade:
- *
- *   1. importa duas planilhas pela tela (o teto é 500 linhas por arquivo), 530
- *      produtos ao todo, um deles com nome que ordena DEPOIS da posição 500;
- *   2. busca esse produto pelo nome e ele aparece (na versão anterior, não);
- *   3. vê a contagem do catálogo inteiro e anda de página;
- *   4. abre uma página que não existe mais (além do total, e começando
- *      exatamente nele) e cai na última que existe; busca uma letra só e a tela
- *      não lista nada, como a rota;
- *   5. busca com vírgula e parêntese — que antes iam crus para o `.or()` do
- *      PostgREST — e a tela responde, em vez de quebrar;
- *   6. a rota que o seletor de produtos da proposta lê (sem `pagina`) mantém o
- *      formato e não devolve nada para uma letra só.
- *
- * Pré-requisito: `.e2e-creds.json` (o helper roda o seed se faltar). Sem WAHA,
- * Resend, Nuvemshop nem Redis.
- */
 import { createClient } from "@supabase/supabase-js";
 
 import { test, expect, type Page } from "./helpers/test";
@@ -38,19 +13,6 @@ const ALVO = `ZZZ Alvo do catalogo grande ${LOTE}`;
 
 test.describe.configure({ mode: "serial", timeout: 180_000 });
 
-/**
- * Os 530 produtos saem do banco no fim. A organização do seed é compartilhada
- * pela PARTE inteira do e2e, e no Postgres 15 do job a leitura da tela custa
- * ~2 ms por produto por causa das policies de `catalog_products` (avaliadas
- * linha a linha): deixar o catálogo grande fez as specs seguintes que abrem
- * `/app/products` estourarem o `statement_timeout` de 8 s do `authenticated`
- * (run 37135035200: fotos-no-catalogo, moeda-da-organizacao,
- * qa-titulos-das-telas).
- *
- * A limpeza é por `E2E-PAG-%`, não só pelo lote desta rodada, e roda também
- * ANTES: um job abortado no meio deixaria 580 produtos com um lote que nenhuma
- * rodada futura apagaria, e o estouro voltaria intermitente.
- */
 async function limparCatalogoDaSpec(): Promise<void> {
   const { url, serviceRole } = credenciaisSupabaseDeTeste();
   const db = createClient(url, serviceRole, { auth: { persistSession: false } });
@@ -124,9 +86,6 @@ test("gerente encontra produto além do 500º e anda de página", async ({ page 
   await page.waitForURL((u) => !u.searchParams.has("pagina"), { timeout: ESPERA });
   await expect(page.getByTestId(`produto-E2E-PAG-${LOTE}-001`)).toBeVisible();
 
-  // (3b) página que não existe mais (link antigo, ou apagaram o último produto
-  // dela): o PostgREST responde 416 `PGRST103`, e a tela vai para a última que
-  // existe em vez de dizer "nenhum produto".
   await page.goto(`/app/products?busca=${encodeURIComponent(`Produto paginado ${LOTE}`)}&pagina=99`);
   await page.waitForURL((u) => u.searchParams.get("pagina") === "11", { timeout: ESPERA });
   await expect(page.getByTestId("contagem-produtos")).toHaveText(/^501–529 de 529$/, { timeout: ESPERA });
@@ -149,9 +108,6 @@ test("gerente encontra produto além do 500º e anda de página", async ({ page 
   await expect(page.getByTestId(`produto-E2E-PAG-${LOTE}-529`)).toBeVisible({ timeout: ESPERA });
   await info.attach("02-busca-com-virgula", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 
-  // (6) o seletor de produtos da PROPOSTA lê a mesma rota, a cada tecla, sem
-  // `pagina` (`app/app/proposals/[id]/_client.tsx`). Medido com a sessão do
-  // gerente contra o servidor real: o formato de antes e o piso de 2 letras.
   const umaLetra = await page.request.get("/api/v1/products?busca=P");
   expect(umaLetra.status()).toBe(200);
   expect((await umaLetra.json()).data).toEqual([]);

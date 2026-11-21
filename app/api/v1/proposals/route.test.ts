@@ -110,9 +110,6 @@ function montarMundoDeProposta(opts: MundoOpts = {}) {
               },
             }),
           }),
-          // Cadeia auto-referente (eq/order/limit sempre devolvem a mesma
-          // cadeia, como o builder real do Supabase — que aceita `.eq()`
-          // mesmo depois de `.limit()`), e resolve ao ser `await`ada.
           select: () => {
             const filtros: Record<string, unknown> = {};
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -212,10 +209,6 @@ function montarMundoDeProposta(opts: MundoOpts = {}) {
     },
   };
   vi.mocked(createClient).mockResolvedValue(supabase as never);
-  // A compensação do item que falhou apaga pelo servidor (a RLS da 0464 não
-  // deixa `agent` apagar proposta).
-  // Sem `delete` no cliente da sessão acima: se a rota voltar a apagar por
-  // ele, o teste quebra em vez de passar pelo banco falso.
   vi.mocked(createAdminClient).mockReturnValue({
     from: (tabela: string) => {
       if (tabela !== "crm_proposals") throw new Error(`admin: tabela inesperada ${tabela}`);

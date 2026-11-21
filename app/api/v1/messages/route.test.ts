@@ -1,8 +1,3 @@
-/**
- * POST /api/v1/messages — por TOKEN leva teto de chamadas e o freio anti-ban do
- * número; pela SESSÃO do navegador, não leva nenhum dos dois (quem digita é uma
- * pessoa). Ver `lib/messaging/ritmo-do-envio-por-token.ts`.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,22 +30,12 @@ const mockedSegurar = vi.mocked(segurarEnvioPorToken);
 const mockedRegistrar = vi.mocked(registrarEnvioPorToken);
 const mockedSend = vi.mocked(sendMessageHandler);
 
-// ─── Banco falso de estado (#1613) ────────────────────────────────────────────
-// Três tabelas com as cadeias EXATAS que a rota e o helper `comIdempotencia`
-// encadeiam (`select`/`eq`/`is`/`gt`/`insert`/`update`/`maybeSingle`/await).
-// O helper roda de VERDADE — não é mockado: o que se mede é a integração entre
-// a rota e ele, e o número que decide o caso é a CONTAGEM de envios, não a
-// igualdade das respostas (um caminho que devolvesse a resposta gravada e
-// mandasse de novo passaria na igualdade e duplicaria a mensagem).
 type Linha = Record<string, unknown>;
 
 const PESSOA = "99999999-1111-4111-8111-111111111111";
 const CHAVE = "aaaaaaa1-1111-4111-8111-111111111111";
 
 function bancoFalso() {
-  // Nomeado, e não `Record<string, …>`: com índice de string aberto, o
-  // `noUncheckedIndexedAccess` trata CADA acesso como possivelmente indefinido
-  // — e as três tabelas deste teste sempre existem.
   const tabelas: {
     idempotency_keys: Linha[];
     user_organizations: Linha[];
@@ -128,10 +113,6 @@ function bancoFalso() {
 /** Estado novo por chamada: um recibo de um teste não pode vazar para o próximo. */
 let banco = bancoFalso();
 
-// Este mock JÁ entrega `scopes` no ramo do token, então não prova que
-// `resolveAuthDual` os preenche. Quem prova é `lib/api/auth-dual.test.ts`
-// ("devolve os scopes e o id da linha do token") — sem ele, o "em nome de"
-// ficou morto em produção com esta suíte verde (#1676).
 function autenticado(via: "session" | "token", scopes?: string[]) {
   banco = bancoFalso();
   mockedAuth.mockResolvedValue({
@@ -182,9 +163,6 @@ describe("POST /api/v1/messages — idempotência (#1613, item A)", () => {
     // A prova é a CONTAGEM de envios — ver o cabeçalho do banco falso acima.
     expect(mockedSend).toHaveBeenCalledTimes(1);
     expect(await segunda.json()).toEqual(await primeira.json());
-    // A retentativa não gastou o freio de chamadas nem o freio anti-ban: ela
-    // devolveu o recibo, e contador de uma chamada que não aconteceu seria
-    // mentira (a cota de uma integração em laço cairia com retentativas).
     expect(mockedTeto).toHaveBeenCalledTimes(2); // 1 execução × (token + org)
     expect(mockedSegurar).toHaveBeenCalledTimes(1);
     expect(mockedRegistrar).toHaveBeenCalledTimes(1);

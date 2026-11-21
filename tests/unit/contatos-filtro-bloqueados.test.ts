@@ -6,21 +6,6 @@ import { describe, expect, it } from "vitest";
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
 import { contactListQuerySchema } from "@/lib/schemas/contacts";
 
-/**
- * `GET /api/v1/contacts?blocked=yes|no` — A LISTA DE QUEM PEDIU PARA NÃO SER
- * INCOMODADO, e a de quem não pediu opt-out.
- *
- * Sem o filtro, o bloqueio (opt-out) existia só como etiqueta na linha: para
- * saber quem pediu era preciso percorrer a lista inteira a olho. O filtro
- * responde só pelo opt-out, não pela exclusão de campanha nem por anonimizados.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Tirar o `.eq("is_blocked", …)` do handler: `yes` e `no` devolvem os dois
- *   contatos — os dois casos do handler caem.
- * - Inverter (`q.blocked === "no"`): os mesmos dois caem, trocados.
- * Linha para reverter: `app/api/v1/contacts/_handler.ts`.
- */
-
 const RAIZ = process.cwd();
 const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
 const semComentarios = (src: string) =>
@@ -59,10 +44,6 @@ function contato(id: string, bloqueado: boolean) {
   };
 }
 
-/**
- * Fake que HONRA os filtros `.eq()` (não só registra): sem isso, o teste
- * provaria a chamada, não o comportamento.
- */
 function banco() {
   const linhas = [contato("ct-bloqueado", true), contato("ct-livre", false)];
   return {

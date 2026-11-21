@@ -1,29 +1,3 @@
-/**
- * TODA ESCRITA FINANCEIRA NASCE NA MOEDA DA ORGANIZAÇÃO (#3379).
- *
- * Depois do #3378 o NÚMERO digitado passou a ser lido pela moeda da
- * organização, mas a LINHA continuava nascendo em BRL: quatro portas de escrita
- * não mandavam `currency` e as quatro colunas têm `default 'BRL'` no
- * `baseline.sql` — `financial_entries`, `recurring_entries`,
- * `financial_accounts` e `honorarios_parcelas` (esta última nem tinha a coluna).
- * Numa organização em USD, `1,300` gravava 130000 centavos e a lista mostrava
- * `R$ 1.300,00` — o valor certo com o rótulo de outra moeda, que é o pior dos
- * dois mundos: parece certo.
- *
- * ─── Por que o instrumento é o PAYLOAD do insert ────────────────────────────
- *
- * Mesma régua de `comanda-nasce-na-moeda-da-org.test.ts` (#2160): a resposta
- * HTTP não é o que a tela mostra. Quem mostra é a linha gravada. Então o dublê
- * do PostgREST ANOTA o que a rota mandou e a asserção é sobre essa linha — uma
- * rota que volte a omitir `currency` deixa a asserção vermelha em vez de passar.
- *
- * ─── Por que a moeda vem do banco e nunca do corpo ──────────────────────────
- *
- * A moeda é unidade, não dado de quem chama: o corpo não decide unidade pela
- * mesma razão que não decide escopo (`organization_id`). Os schemas nem
- * declaram `currency`, então o Zod a descarta antes de qualquer escrita — e é
- * isso que o caso "moeda do corpo é ignorada" mede.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -46,13 +20,6 @@ const PLANO = "77777777-7777-4777-8777-777777777777";
 /** A pilha de inserts que as rotas deste teste mandaram pro banco, por tabela. */
 let insercoes: Record<string, Array<Record<string, unknown>>> = {};
 
-/**
- * Dublê do PostgREST que ANOTA o que foi inserido.
- *
- * `maybeSingle` responde `organizations.currency` — é por ali que
- * `moedaDaOrganizacao` (o único leitor da moeda, `lib/catalogo/moeda-da-org.ts`)
- * resolve a unidade no servidor. As demais tabelas devolvem `null`.
- */
 function montarMundo(moedaDaOrganizacao: string) {
   insercoes = {};
 

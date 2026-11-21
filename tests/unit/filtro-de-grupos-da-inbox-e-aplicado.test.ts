@@ -1,18 +1,3 @@
-/**
- * #2103 — a aba "Grupos" do inbox está vazia: onde a cadeia QUEBRA?
- *
- * A cadeia tem quatro elos, e só dois tinham cerca (`schema` e
- * `rota-le-todo-filtro-do-schema`). Este arquivo prende os DOIS últimos:
- * o schema entrega `"true"` (string) e o handler transforma em
- * `.eq("is_group", true)` (booleano do banco).
- *
- * O dublê APLICA os predicados capturados, como o PostgREST aplicaria — sem
- * isto um `.eq("is_group", …)` que nunca chegasse a ser chamado passaria
- * em silêncio, que é exatamente o defeito que a issue relata.
- *
- * Medido em 2026-10-03: os quatro casos abaixo passam — o filtro em si NÃO é
- * a causa da aba vazia (ver "O que medi" no PR #2200).
- */
 import { describe, expect, it } from "vitest";
 
 import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
@@ -29,9 +14,6 @@ interface Linha extends Record<string, unknown> {
 /** Banco em memória: aplica eq/in/is/gt/lt, como o PostgREST. */
 function bancoDeLista(rows: Linha[]) {
   const aplicados: Record<string, unknown[]> = {};
-  // Estado POR TABELA, como no banco de verdade: uma consulta em `contacts`
-  // (ex.: os ids de pessoais da spec 21) nunca filtra as linhas de
-  // `conversations`. Estado compartilhado entre tabelas apagaria a lista.
   function cadeiaPara(dadosIniciais: Linha[]) {
     let dados = dadosIniciais;
   const cadeia: Record<string, unknown> = {

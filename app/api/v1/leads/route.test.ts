@@ -1,23 +1,4 @@
 // @vitest-environment node
-/**
- * AVISO DE NEGÓCIO ABERTO DUPLICADO NA CRIAÇÃO (issue #1751) — AVISA E NÃO BLOQUEIA.
- *
- * ─── A régua que este teste protege ──────────────────────────────────────────
- *
- * A migration 0256 decidiu que um cliente PODE ter dois negócios abertos: "a
- * regra 'um aberto por contato' é do INGEST, não do CRM — e prendê-la no schema
- * a imporia a todos os caminhos". Por isso o POST /api/v1/leads NÃO recusa o
- * segundo negócio. O que ele faz é devolver na resposta
- * `meta.avisos: ["negocio_aberto_existente"]`, para quem criou poder mostrar o
- * aviso na tela com link para o que já existe.
- *
- * Duplicidade é uma tríade, e não um par: MESMO contato, MESMO funil e negócio
- * ABERTO. Os três casos abaixo separam as três arestas — tirar qualquer filtro
- * da consulta reprova um deles.
- *
- * O que NÃO está aqui: fusão de negócios (item 2 da proposta) exige a coluna
- * `crm_leads.is_merged_into`, que não existe — migration nova, fora da fatia.
- */
 
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,12 +51,6 @@ function negocio(sobrescreve: Partial<Negocio> = {}): Negocio {
   };
 }
 
-/**
- * Supabase de mentira que APENAS aplica os `.eq()` recebidos, como o
- * PostgREST: a linha volta só se casar com todos os filtros. É isto que faz do
- * teste um guard — apagar `.eq("pipeline_id", …)` do código muda o resultado da
- * consulta, e não só a leitura do código.
- */
 function supabaseCom(negocios: Negocio[]) {
   const filtros: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
 
@@ -214,12 +189,6 @@ describe("POST /api/v1/leads — aviso de negócio aberto duplicado", () => {
   });
 });
 
-// ─── #2547: NO "SÓ OS SEUS", O QUE O ATENDENTE CRIA É DELE ───────────────────
-//
-// Decisão do mantenedor (opção A). O INSERT em si está mockado: a régua de
-// atribuição (`ownerPatchOrThrow`) e a policy do banco são medidas em
-// `tests/invariants/atendente-cria-negocio-no-modo-own.test.ts`. Aqui se prova
-// QUEM a rota manda como responsável, e quando.
 describe("POST /api/v1/leads — responsável padrão do Atendente no modo 'own' (#2547)", () => {
   const COLEGA = "33333333-3333-4333-8333-333333333333";
 
@@ -268,10 +237,6 @@ describe("POST /api/v1/leads — responsável padrão do Atendente no modo 'own'
 
     expect(res.status).toBe(201);
     expect(donoEnviado()).toBe(USER);
-    // A lista é o que o handler LEU, na ordem: o modo vem de `organizations`
-    // (é isto que este caso prova) e o #2591 acrescenta a leitura da carteira
-    // do contato — com os dois `.eq` de org junto, porque este client é
-    // service-role e não tem RLS atrás.
     expect(filtros).toEqual([
       { tabela: "organizations", coluna: "id", valor: ORG },
       { tabela: "contacts", coluna: "id", valor: CONTATO },

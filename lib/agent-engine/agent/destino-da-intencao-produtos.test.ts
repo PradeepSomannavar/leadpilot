@@ -3,9 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 
-// As duas escritas possíveis são o EFEITO observável, mockadas: transferir
-// (encerra a origem) e abrir card adicional (não encerra nada). O que estes
-// testes prendem é QUAL das duas o roteador escolhe.
 vi.mock("@/lib/leads/transfere-para-o-funil", () => ({
   COLUNAS_DA_ORIGEM: "id, pipeline_id, status, contact_id",
   transfereParaOFunil: vi.fn(async () => ({ ok: true, clone: { id: "clone-1" } })),
@@ -59,12 +56,6 @@ function negocio(id: string, pipeline: string, extra: Record<string, unknown> = 
 
 type Contato = { is_blocked: boolean; is_anonymized: boolean } | null;
 
-/**
- * Supabase fake com as leituras do módulo: os negócios ABERTOS do contato
- * (`status = open`), o histórico nos funis de produto (a única que usa `.in`),
- * o histórico no funil de destino (`pipeline_id = destino`), as marcas do
- * contato e a escrita do aviso na Central.
- */
 function admin({
   abertos = [],
   historico = [],

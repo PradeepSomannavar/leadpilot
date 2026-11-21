@@ -1,18 +1,3 @@
-/**
- * A marca "sempre atendimento humano" (`contacts.ai_opt_out`) vale no envio da
- * agenda pela IA mesmo com `force_human` DESLIGADO (migration 0676).
- *
- * Antes, `lib/agenda/meet-delivery.ts` passava `aiOptOut: false` fixo e confiava
- * que a marca sempre viria junto de `force_human`. Aqui a deriva é montada de
- * propósito — marca ligada, trava desligada — e a decisão tem de sair do banco:
- *
- *   1. `fn_meet_delivery_policy` devolve a marca;
- *   2. o porteiro do worker recusa pelo motivo `ai_opt_out`;
- *   3. `fn_meet_delivery_settle` aceita esse motivo (senão a recusa vira
- *      exceção e o job fica sem acerto).
- *
- * O controle é o MESMO compromisso sem a marca: o porteiro deixa passar.
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";

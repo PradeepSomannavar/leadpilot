@@ -1,22 +1,3 @@
-/**
- * A REGRA DO AVISO DE PAUSA, COM RELÓGIO FAKE (issue #2389).
- *
- * O que estes casos provam, na ordem dos critérios de aceite:
- *
- *  1. pausar decide ABRIR um item, com o rótulo do canal, o autor e o horário;
- *  2. retomar decide RESOLVER o mesmo item, com `reativado` visível no corpo,
- *     sem clique de ninguém;
- *  3. arquivar pausado resolve com `canal_arquivado` — nunca órfão (#1023);
- *  4. saúde do transporte NÃO decide nada: o tipo `CanalAvaliado` nem tem
- *     `status`, então `STOPPED`/`FAILED` não tem caminho para abrir este item —
- *     quem avisa disso é o `channel-health`;
- *  5. pausa repetida decide ATUALIZAR, nunca um segundo item;
- *  6. o corpo é totalmente determinado por canal + autor + horário: não há
- *     como vazar PII de conversa num texto que nem recebe a conversa.
- *
- * O relógio é fixo (`2026-10-07T15:42Z`) — sem ele, o "horário" do corpo
- * mudaria a cada rodada e o teste seria ruído.
- */
 import { describe, expect, it } from "vitest";
 
 import {

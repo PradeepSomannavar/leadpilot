@@ -3,29 +3,6 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * O BOTÃO CONFIRMAR DA AGENDA É ALCANÇÁVEL EM JANELA BAIXA — cerca de FORMA.
- *
- * O defeito: de `lg` para cima o Sheet de "Novo agendamento" era
- * `lg:overflow-hidden`, e o painel de marcar só ganhava a altura que o
- * formulário acima dele deixava (`lg:flex-1 lg:min-h-0`). O formulário cresceu
- * (vínculo, tipos, convidado, endereço, observação) e, em janela larga e baixa,
- * sobra uma fresta — ou nada. O Sheet cortava horários e o Confirmar EM
- * SILÊNCIO: sem barra de rolagem, sem como chegar.
- *
- * Como na cerca irmã (`agenda-lista-de-horarios-nao-estica.test.ts`), isto lê o
- * código-fonte e NÃO mede pixel: o jsdom não faz layout. A prova de tela é do
- * `tests/e2e/agenda-painel-cabe-na-tela.spec.ts`. A forma basta porque o
- * defeito É uma forma, e das que passam por typecheck, lint e suíte sem um
- * arranhão: duas classes de CSS.
- *
- * As duas metades são necessárias, e cada uma reprova a `main` de antes:
- *   1. o Sheet ROLA em todo breakpoint — sem isso o excedente é cortado;
- *   2. o painel NÃO encolhe para caber — sem isso o Sheet rolável não tem o
- *      que rolar: o painel é espremido até a fresta e o `overflow-hidden` DELE
- *      corta o Confirmar por dentro.
- */
-
 const RAIZ = process.cwd();
 const FONTE = fs.readFileSync(path.join(RAIZ, "app", "app", "agenda", "_client.tsx"), "utf8");
 

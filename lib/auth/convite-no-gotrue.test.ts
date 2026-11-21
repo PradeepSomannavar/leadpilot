@@ -1,19 +1,3 @@
-/**
- * A PORTA QUE O CONVITE USA QUANDO O GOTRUE ESTÁ FECHADO (#1653).
- *
- * `disable_signup` é a única trava do GoTrue que fecha `POST /auth/v1/signup`
- * para quem tem a anon key — e ela fecha TAMBÉM o convite, porque o convite
- * cria a conta por ali. Este arquivo guarda as duas metades do conserto:
- *
- *   1. `lerConfigPublicaDoGoTrue` — a pergunta pública que decide qual caminho
- *      a server action usa. `null` (rede fora, resposta estranha) não pode virar
- *      nem "aberto" nem "fechado": os dois erros têm vítima diferente.
- *   2. `criarContaDeConvite` — a conta nasce pela admin API (que o
- *      `disable_signup` não alcança) e o e-mail de confirmação sai pelo
- *      `/resend`, do jeito que o fluxo `/auth/confirm` já espera. Se o e-mail
- *      não sair, a conta é APAGADA: este caminho existe para NÃO deixar conta
- *      órfã para trás.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -147,9 +131,6 @@ describe("criarContaDeConvite", () => {
     const r = await (await convite()).criarContaDeConvite(entrada);
 
     expect(r).toEqual({ ok: false, motivo: "email_de_confirmacao_falhou", detalhe: "smtp indisponível" });
-    // Sem esta linha, a próxima tentativa da mesma pessoa cairia em
-    // "conta já existe" com um e-mail que nunca chegou — conta órfã, que é o
-    // defeito que a issue #1653 existe para fechar.
     expect(admin.deleteUser).toHaveBeenCalledWith("u-2");
   });
 

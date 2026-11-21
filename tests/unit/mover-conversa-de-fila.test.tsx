@@ -1,22 +1,3 @@
-/**
- * #3876 — "Mover para fila": o consumidor que faltava do
- * `PUT /api/v1/conversations/[id]/sector`.
- *
- * ─── O que estava medido antes desta fatia ──────────────────────────────────
- *
- * A rota existe desde a 9062, com papel mínimo `agent`, módulo Setores
- * conferido antes de autorizar, 409 para conversa encerrada e 422 para setor de
- * outra organização. E `git grep 'conversations/\[id\]/sector'` em
- * `components/` devolvia ZERO: nenhuma tela a chamava. Por isso os casos aqui
- * são os do GESTO:
- *
- *   1. o item do menu manda `PUT .../sector` com o `sector_id` escolhido;
- *   2. o item SÓ EXISTE para quem a rota aceita (`agent`+, módulo ligado,
- *      conversa aberta) — esconder é o certo aqui, ao contrário do export:
- *      ninguém precisa ver uma ação de escrita que nunca vai poder usar;
- *   3. a fila aparece com a COR que ela já tem (migration 9084) e com o selo
- *      "Fila atual", para o operador não reciclar a conversa onde ela já está.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -69,10 +50,6 @@ function comQuery(ui: React.ReactElement) {
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
-/**
- * O item mora num `DropdownMenu` (o Radix exige o contexto do menu), e é assim
- * que ele é montado de verdade — abrir o ⋯ é o gesto que o operador faz.
- */
 function comMenu(ui: React.ReactElement) {
   return comQuery(
     <DropdownMenu open>

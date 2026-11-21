@@ -1,24 +1,3 @@
-/**
- * O `e2e` (check OBRIGATÓRIO) aceita `skipped` das partes em UM caso declarado,
- * e só:
- *
- *  1. pull_request que não alcança nada que o e2e mede (`e2e-alcance` →
- *     `e2e=nao`, scripts/pr-alcanca-o-e2e.sh).
- *
- * O caso do run de head já superado (`head_velho=sim`, #2449) era um SEGUNDO
- * caso declarado e foi REMOVIDO: o check daquele run está num SHA que já não é
- * o head do PR, então o verde — ou o pulo lido como verde — ali não vale como
- * medição. O ramo agora REPROVA com mensagem própria, e um rerun a partir do
- * head atual resolve. Por isso o eixo `HEAD` da matriz abaixo continua: ele
- * mede que NENHUMA combinação com `head=sim` passa (era a porta por onde o
- * check obrigatório ficava verde sem ter medido).
- *
- * Toda porta que aceita `skipped` é uma porta por onde um desligamento passa
- * verde (issue #459, gatilho-dos-jobs-de-entrega.test.ts). Por isso o script do
- * agregador é EXECUTADO contra a matriz inteira de desfechos, e o conjunto do que
- * passa tem de ser exatamente o declarado — mesmo método de
- * imagens-ok-so-aceita-pulo-declarado.test.ts.
- */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -41,11 +20,6 @@ function scriptDoAgregador(): string {
 const SCRIPT = scriptDoAgregador();
 const DESFECHOS = "success failure skipped cancelled";
 
-// Uma invocação de bash para a matriz inteira; o código de saída é lido FORA de
-// `if` (dentro da condição o bash desliga o `set -e` do subshell e a sonda
-// aceitaria tudo). O eixo `HEAD` é o do #2449: sem exportá-lo o `set -u` do
-// script derrubaria as 192 linhas com `unbound variable` e a sonda devolveria
-// `[]` — o falso verde de vacuidade, em escala.
 function combinacoesAceitas(): string[] {
   const programa = `
 for HEAD in nao sim; do

@@ -1,22 +1,4 @@
 // @vitest-environment node
-/**
- * O #2823 na camada de PROCESSO: o `CMD` do `Dockerfile.worker` decide quem é o
- * PID 1 do container, e o PID 1 é o único que recebe o SIGTERM do `docker stop`.
- *
- * Medido neste repo (pnpm 9.15.9 — a mesma versão fixada no Dockerfile — e node
- * v22.23.1) com um probe que só grava o "recibo" DEPOIS de drenar 6 s, mandando
- * o SIGTERM para o launcher LIDO DO PRÓPRIO Dockerfile:
- *
- *   ["pnpm","exec","tsx"]        → o PID 1 mora em 0,02 s com sinal 15; o filho
- *                                  fica órfão e o recibo só sai 6 s depois,
- *                                  quando o container já foi encerrado junto
- *                                  com o PID 1.
- *   ["node","--import","tsx"]    → drena os 6 s, sai com 0 e o recibo está
- *                                  gravado no instante em que o processo sai.
- *
- * Por isso os dois casos aqui leem o CMD do arquivo em vez de fixar o launcher
- * na mão: revertendo o CMD, os dois caem juntos.
- */
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -37,11 +19,6 @@ function cmdDoWorker(): string[] {
   return JSON.parse(linha.slice("CMD ".length)) as string[];
 }
 
-/**
- * O envio em voo: instala o handler de SIGTERM, anuncia "pronto" e só grava o
- * recibo 6 s depois — o mesmo formato de prazo que a drenagem do worker tem
- * (SHUTDOWN_GRACE_MS default: 30 s; o ensaio da issue reteve o envio por 8 s).
- */
 const PROBE = `
 import { writeFileSync } from "node:fs";
 const inicio = Date.now();
@@ -107,9 +84,6 @@ async function sigtermComEnvioEmVoo(): Promise<Ensaio> {
 
 describe("o PID 1 do worker drena o envio em voo (#2823)", () => {
   it("o CMD é node --import tsx — sem pnpm/execa entre o supervisor e o worker", () => {
-    // A regressão central da issue: uma camada de processo entre quem recebe o
-    // sinal e quem tem de terminar o envio. Fixar a forma exata também pega um
-    // "conserto" que troque o CMD por outro launcher com a mesma camada.
     expect(cmdDoWorker()).toEqual(["node", "--import", "tsx", "workers/agent-worker/main.ts"]);
   });
 

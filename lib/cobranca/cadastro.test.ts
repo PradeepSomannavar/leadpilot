@@ -1,9 +1,3 @@
-/**
- * O lado TS da regra do doc 146 (opção B) que as telas de cadastro usam: o
- * Google some (e o seletor é obrigatório) exatamente quando o gatilho da 0679
- * recusaria um cadastro sem escolha. O lado do banco é
- * `tests/invariants/cobranca-entrada-paga-na-criacao.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ ligado: vi.fn(async () => true) }));

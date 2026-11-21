@@ -1,35 +1,3 @@
-/**
- * 0509 — NOTA INTERNA: EDITAR E APAGAR SÓ O AUTOR OU MANAGER+ (#1870, cont. da #1868).
- *
- * A #1868 (0478) fez a nota seguir a visibilidade da conversa na leitura e na
- * escrita. O que continuava aberto (a própria issue #1870): a ESCRITA era uma
- * policy única `for all` (`conversation_notes_write`) cuja condição era org +
- * papel `agent` + `fn_can_view_conversation` — sem distinguir o AUTOR. Entre
- * quem VÊ a conversa, qualquer AGENT podia, pelo PostgREST com o JWT da sessão
- * dele (a mesma porta da anon key), editar ou apagar a nota de um colega —
- * inclusive nota sigilosa — sem passar pela rota. A rota DELETE já exigia
- * autor+/manager+ no app (`[noteId]/route.ts`); o banco era porta tão aberta
- * quanto ela.
- *
- * Este arquivo mede a RLS por operação (formato 0464/0489/0490) que a 0509
- * instala:
- *   · INSERT  = org + `agent` + ver a conversa + autor = a própria sessão;
- *   · UPDATE  = autor OU manager+, sempre dentro da visibilidade da conversa;
- *   · DELETE  = autor OU manager+, sempre dentro da visibilidade da conversa.
- *
- * Que o leitor leia o caso mais importante primeiro: dois agentes da MESMA
- * organização que VÊEM a MESMA conversa. O cenário GOV_CONV_AGENT_B (assigned
- * a GOV_AGENT_B) NÃO discrimina — GOV_AGENT_A não vê essa conversa, então o
- * bloqueio seria de visibilidade, não de autoria. Por isso este arquivo usa
- * GOV_CONV_UNASSIGNED: no modo `own_and_unassigned` (padrão) QUALQUER agent da
- * org a vê, então a ÚNICA razão de GOV_AGENT_A não poder editar/apagar a nota
- * de GOV_AGENT_B ali É a autoria — é exatamente o buraco que a #1870 aponta.
- *
- * Previsão escrita antes de rodar (sabotagem): sem as policies de UPDATE/DELETE
- * novas (retornando `conversation_notes_write` `for all` ao estado da 0478),
- * os casos "agent que vê a conversa NÃO edita/apaga nota de colega" ficam
- * VERMELHOS: devolvem 1 em vez de 0.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {

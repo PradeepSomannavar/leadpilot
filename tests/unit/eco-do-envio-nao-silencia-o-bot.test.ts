@@ -1,48 +1,3 @@
-/**
- * O ECO DO PRÓPRIO ENVIO NÃO CALA A IA POR TRÊS HORAS (issue #519).
- *
- * ─── O defeito, medido em c5b45b24 ──────────────────────────────────────────
- *
- * Todo envio do CRM (IA, composer, follow-up, MCP) grava a linha ANTES de falar
- * com o canal: `status='queued'`, `external_id=null`. O `external_id` só existe
- * DEPOIS que o WAHA responde. Nessa janela, o eco do WhatsApp chega com
- * `fromMe: true`, o dedup por `external_id` não casa nada (a linha do envio
- * ainda não tem id), e `handleOutboundFromUserPhone` conclui que um humano
- * respondeu pelo celular:
- *
- *     lib/waha/ingest.ts:857   await silenciarBotPorRetomadaHumana(...)
- *     lib/waha/ingest.ts:47    HUMAN_TAKEOVER_SILENCE_MS = 3 * 60 * 60 * 1000
- *
- * A IA se cala por TRÊS HORAS por ter falado.
- *
- * ⚠️ ATUALIZAÇÃO (merge do #406): as duas linhas citadas acima são do estado em
- * `c5b45b24` e não existem mais. O gesto foi unificado com o dos outros canais
- * em `pausarIaPorAtendimentoManual` (`lib/escalacao/atendimento-manual.ts`), e o
- * prazo virou `PRAZO_DO_SILENCIO_MS`. O DEFEITO é o mesmo, e ficou PIOR de
- * herdar: o #406 propunha `bot_silenced_until='infinity'` neste caminho, ou
- * seja, a IA muda para sempre por ter falado. Estes casos passaram a guardar a
- * chamada nova — a citação acima fica como registro do que foi medido, não como
- * afirmação sobre o código de hoje. E a tela mostra "Automático
- * pausado" — um estado legítimo, que ninguém investiga
- * (`lib/inbox/comando-da-conversa.ts:239` deriva `automaticoAtivo` do silêncio).
- *
- * A janela já estava documentada como defeito aberto na própria suíte:
- * `lib/waha/ingest-celular.test.ts:315` — "JANELA CONHECIDA: enquanto o envio
- * está `queued` sem external_id, o eco duplica".
- *
- * ─── Por que o gate barra o SILÊNCIO e não o INSERT ─────────────────────────
- *
- * O #108 já custou caro nesta casa: casar o eco por proximidade descartou uma
- * mensagem legítima digitada no celular ("esperado 2 mensagens e obtido 1"), e o
- * comentário de `_handler.ts:47-53` registra isso.
- *
- * Por isso as duas decisões, que hoje são uma só, se separam: **gravar a linha
- * continua tolerante** (na dúvida, grava — perder mensagem é pior que duplicar)
- * e **silenciar o bot passa a ser estrito** (na dúvida, não cala — calar a IA
- * por engano é pior que não calar). São direções opostas de propósito.
- *
- * Quem reaproveitar a condição deste gate para pular o INSERT reabre o #108.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
@@ -64,11 +19,6 @@ interface Linha {
   [k: string]: unknown;
 }
 
-/**
- * Dublê que, além de `messages`, guarda a linha de `conversations` e REGISTRA os
- * updates nela. O dublê do arquivo irmão descarta updates — e é justamente o
- * update de `bot_silenced_until` que este teste precisa ver.
- */
 function banco(preexistentes: Array<Partial<Linha>> = []) {
   const messages: Linha[] = preexistentes.map((m, i) => ({
     id: `pre-${i + 1}`,
@@ -107,9 +57,6 @@ function banco(preexistentes: Array<Partial<Linha>> = []) {
         return q;
       },
       is(coluna: string, valor: unknown) {
-        // `.is(col, null)` no PostgREST é `col IS NULL` — o dublê tem de aplicar
-        // o predicado, senão a consulta que separa "em voo" de "já confirmada"
-        // devolveria tudo e o gate passaria pelo motivo errado.
         filtros.push([coluna, valor]);
         return q;
       },
@@ -259,10 +206,6 @@ describe("eco do próprio envio — a IA não se cala por ter falado", () => {
       "o atendente respondeu pelo celular e a IA continuou solta — é o defeito do #371 de volta",
     ).not.toBeNull();
 
-    // …e o silêncio tem PRAZO. As duas condições ficam LIGADAS de propósito:
-    // separadas, um conserto que voltasse a gravar 'infinity' aqui deixaria este
-    // caso verde, e a decisão do dono do produto ("sim, mas com prazo") morreria
-    // sem nenhum vermelho.
     expect(conversa.bot_silenced_until, "voltou a calar a IA para sempre").not.toBe("infinity");
     const ate = new Date(String(conversa.bot_silenced_until)).getTime();
     expect(Number.isFinite(ate), "bot_silenced_until tem de ser um instante real").toBe(true);
@@ -296,11 +239,6 @@ describe("eco do próprio envio — a IA não se cala por ter falado", () => {
   });
 
   it("o envio da INTEGRAÇÃO (token) também é protegido — o valor novo entrou no filtro", async () => {
-    // `system` passou a ser gravado quando o token deixou de se disfarçar de IA
-    // (#866). Se o filtro desta checagem continuar em `['ai', 'user']`, a linha
-    // da integração não é reconhecida como envio NOSSO: o eco do próprio envio
-    // vira "resposta pelo celular" e cala a IA por três horas — o defeito do
-    // #519 de volta, por um caminho novo e com o sintoma idêntico.
     const { admin, conversa } = banco([emVoo({ sent_via: "system" })]);
 
     await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-5b");
@@ -312,9 +250,6 @@ describe("eco do próprio envio — a IA não se cala por ter falado", () => {
   });
 
   it("⭐ a linha continua sendo GRAVADA — o gate barra o silêncio, nunca o insert", async () => {
-    // A direção oposta, e ela é o coração do desenho: gravar é tolerante
-    // (perder mensagem é pior que duplicar, é o #108), silenciar é estrito
-    // (calar a IA por engano é pior que não calar).
     const { admin, messages } = banco([emVoo()]);
 
     await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-6");
@@ -335,20 +270,6 @@ describe("eco do próprio envio — a IA não se cala por ter falado", () => {
   });
 });
 
-/**
- * O ECO DO ENVIO DA AUTOMAÇÃO (#652).
- *
- * Depois de o carimbo da automação virar `'automation'`, a linha do envio deixa
- * de casar com o filtro de `sent_via` desta checagem — e o eco do próprio envio
- * da regra passa a ser lido como "o atendente respondeu pelo celular". O
- * desfecho é a IA pausada na conversa (a tela mostra "Automático pausado", um
- * estado legítimo que ninguém investiga), causado por uma mensagem que o CRM
- * mandou sozinho.
- *
- * A checagem e o carimbo são duas pontas do MESMO vocabulário: quem mexer numa
- * sem a outra reabre `lib/waha/ingest-celular.test.ts:315` (a janela conhecida
- * em que o eco duplica) do lado de dentro da regra.
- */
 describe("eco do envio da automação — reconhecido como nosso (#652)", () => {
   it("⭐ envio da AUTOMAÇÃO em voo + eco com o MESMO texto: o bot NÃO é pausado", async () => {
     const { admin, conversa } = banco([emVoo({ sent_via: "automation" })]);
@@ -362,9 +283,6 @@ describe("eco do envio da automação — reconhecido como nosso (#652)", () => 
   });
 
   it("o envio da automação já CONFIRMADO não vira uma segunda linha na conversa", async () => {
-    // O eco depois do ack: a linha do envio já tem `external_id`, o dedup por id
-    // casa e nada é inserido. É o caso normal (o eco chega segundos depois do
-    // envio voltar), e ele não pode depender do valor de `sent_via`.
     const { admin, messages } = banco([
       emVoo({ sent_via: "automation", external_id: eco(TEXTO).id, status: "sent" }),
     ]);
@@ -378,9 +296,6 @@ describe("eco do envio da automação — reconhecido como nosso (#652)", () => 
   });
 
   it("o eco da automação continua GRAVANDO a linha — o gate barra o silêncio, nunca o insert", async () => {
-    // A direção oposta, e ela é o desenho do #108: gravar é tolerante (perder
-    // mensagem é pior que duplicar), silenciar é estrito. O caso roda para a
-    // automação pela mesma razão que roda para a IA e para o composer.
     const { admin, messages } = banco([emVoo({ sent_via: "automation" })]);
 
     await dispatchWahaEvent(admin as never, SESSION as never, envelope(eco(TEXTO)), "req-652-3");
@@ -390,16 +305,6 @@ describe("eco do envio da automação — reconhecido como nosso (#652)", () => 
 });
 
 
-/**
- * O ECO DO ENVIO ASSINADO (#2066, PR #2079).
- *
- * Com a assinatura do emissor ligada, o que vai ao canal é `*Nome*\ntexto`,
- * mas `messages.body` guarda só `texto` (a assinatura é do canal, não do
- * histórico). O eco do WhatsApp devolve o que SAIU — com a linha do nome. Pela
- * igualdade exata, o eco do próprio envio assinado deixava de casar com a linha
- * em voo e era lido como "o atendente respondeu pelo celular": a IA, assinando
- * as próprias respostas, se calava depois de cada uma delas.
- */
 describe("eco do envio assinado — a linha do nome não esconde o eco (#2066)", () => {
   it("⭐ envio da IA em voo + eco com a assinatura da IA: o bot NÃO é pausado", async () => {
     const { admin, conversa } = banco([emVoo()]);
@@ -455,15 +360,6 @@ describe("eco do envio assinado — a linha do nome não esconde o eco (#2066)",
 });
 
 
-/**
- * O ECO DO REENVIO (`POST /api/v1/messages/{id}/retry`).
- *
- * O reenvio põe de volta na fila uma linha que nasceu antes da falha — o
- * `created_at` dela tem minutos ou horas. A janela do eco medida pelo
- * `created_at` não a enxergava, e o eco do próprio reenvio era lido como
- * resposta digitada no celular. A janela é medida pelo `updated_at`, que a
- * trava do reenvio adianta.
- */
 describe("eco do reenvio — linha antiga posta de novo na fila", () => {
   const duasHorasAtras = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
 

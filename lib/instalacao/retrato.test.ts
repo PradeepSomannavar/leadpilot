@@ -1,28 +1,9 @@
-/**
- * O RETRATO DA INSTALAÇÃO — a peça que decide o que o wizard afirma.
- *
- * Ela não tinha teste, e o defeito que este arquivo nasceu para fechar é
- * exatamente do tipo que só aparece com o cronômetro na mão: a consulta filtrava
- * `validated_at is not null`, então uma organização que ACABAVA de cadastrar a
- * chave era lida como se não tivesse nenhuma. A validação roda em segundo plano,
- * então essa janela existe SEMPRE — quem cola a chave no wizard cai nela.
- *
- * O que a pessoa via, medido percorrendo o wizard num tenant fresco: colava a
- * chave, e a tela respondia "Não consegui testar o crédito" e "Falta a chave da
- * inteligência artificial". As duas frases mandam cadastrar de novo o que já
- * está lá.
- */
 import { describe, expect, it } from "vitest";
 
 import { lerRetratoDaInstalacao } from "@/lib/instalacao/retrato";
 
 type Linha = Record<string, unknown>;
 
-/**
- * Um dobro do client que responde por TABELA e respeita os filtros que o retrato
- * usa — sem isso um caso "passa" por o dobro devolver a mesma linha para toda
- * consulta, que é o teste que nunca vermelheia.
- */
 function clientFalso(tabelas: Record<string, Linha[]>) {
   function consulta(nome: string) {
     let linhas = [...(tabelas[nome] ?? [])];
@@ -98,9 +79,6 @@ describe("o retrato da instalação", () => {
   });
 
   it("credencial recém-cadastrada NÃO é 'nenhuma' — está sendo conferida", async () => {
-    // O defeito. `validated_at` nulo é o estado normal nos primeiros segundos, e
-    // colapsá-lo em "nenhuma" faz a tela mandar cadastrar de novo o que já está
-    // lá.
     const r = await lerRetratoDaInstalacao({
       supabase: clientFalso(tabelas([{ ...CRED, validated_at: null }])),
       orgId: ORG,
@@ -134,9 +112,6 @@ describe("o retrato da instalação", () => {
   });
 
   it("credencial de OUTRO provedor não conta como a chave desta instalação", async () => {
-    // O provedor sai de `settings.llm.provider` — quem escolheu Anthropic no
-    // instalador e tem uma chave OpenAI cadastrada continua sem chave para o
-    // provedor que o agente vai usar.
     const r = await lerRetratoDaInstalacao({
       supabase: clientFalso(
         tabelas([{ ...CRED, provider: "openai", validated_at: "2026-08-13T00:00:00Z" }]),

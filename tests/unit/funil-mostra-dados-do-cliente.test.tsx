@@ -1,21 +1,3 @@
-/**
- * O FUNIL MOSTRA OS DADOS DO CLIENTE — telefone, e-mail e links (Instagram, site,
- * Google Meu Negócio…) no card e nas abas do dossiê.
- *
- * Três garantias que um teste só de "renderiza" não daria:
- *
- *  1. o link é `<a href>`, então só http(s) pode virar clicável — a defesa vale
- *     no card mesmo que o valor chegue por outro caminho que não o servidor;
- *  2. salvar links troca o `custom_fields` INTEIRO (o PATCH substitui o objeto),
- *     então o que não é link tem que ir junto — perder um campo personalizado da
- *     organização ao salvar um Instagram seria o pior tipo de defeito: silencioso;
- *  3. o card lê os links do QUADRO, não do contato: salvar sem reler o quadro
- *     parece "não fez nada" onde a pessoa mais olha.
- *
- * Mais a fiação, lida da fonte (a mesma técnica dos irmãos deste diretório): a
- * rota lê os dados do contato na MESMA consulta dos marcadores, o card e o
- * dossiê renderizam os componentes.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
@@ -34,9 +16,6 @@ const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
 vi.mock("@/hooks/contacts/useContact", () => ({ useContact }));
 vi.mock("@/hooks/contacts/useContactList", () => ({ useContactList }));
-// O ESCRITOR do vínculo (#3083 F1): o dossiê ganhou adicionar, remover e dar
-// papel. Aqui os dois hooks entram dublados — o que este arquivo prova é a
-// TELA (o controle existe, manda o que deve e some quando não há âncora).
 vi.mock("@/hooks/leads/useContatosRelacionados", () => ({ useContatosRelacionados }));
 vi.mock("@/hooks/leads/useParticipantesDoNegocio", () => ({
   useAdicionarParticipante: () => ({ mutateAsync: adicionarParticipante, isPending: false }),
@@ -279,9 +258,6 @@ describe("ContatoDoNegocio — o escritor das pessoas relacionadas (a #3083 F1)"
   it("⭐ lista vazia NÃO some: ela diz que está vazia e oferece o controle de adicionar", () => {
     comQuery(<ContatoDoNegocio contactId="c-1" pipelineId="p-1" leadId="l-1" />);
 
-    // A seção existir com a lista vazia é o ponto: se ela devolvesse null (como
-    // na versão só-leitora), o único controle que ADICIONA a primeira pessoa
-    // ficaria inalcançável justo nos negócios que mais precisam dele.
     expect(screen.getByTestId("pessoas-relacionadas")).toBeInTheDocument();
     expect(screen.getByText("No related people yet.")).toBeInTheDocument();
     expect(screen.getByTestId("adicionar-participante")).toBeInTheDocument();

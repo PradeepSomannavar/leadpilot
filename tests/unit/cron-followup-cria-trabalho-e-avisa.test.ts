@@ -1,31 +1,3 @@
-/**
- * QUEM CRIA TRABALHO AVISA — O CACHE NÃO PODE ESCONDER O QUE A PRÓPRIA ROTA FEZ
- * (#3694).
- *
- * O portão dos crons de minuto lê "o que tem trabalho" uma vez por janela de
- * 30 s (o retrato de `lib/cron/piso-ocioso.ts`). Para o que nasce FORA do processo — gatilho
- * no banco, `agent-worker` em outro contêiner — esse atraso é o preço declarado,
- * e o cron de minuto o limita a um tique. Para o que nasce DENTRO da rota, não:
- * a varredura de silêncio inscreve contatos e o próprio tick enfileira
- * `followup_turn` no mesmo request. Sem invalidar, a batida seguinte lê o
- * retrato de ANTES desse trabalho e devolve 200 sem rodar nada.
- *
- * Foi medido no e2e `followup-journey.spec.ts` (parte 5): a inscrição nascia na
- * varredura e os POSTs seguintes — mais rápidos que a janela — liam
- * `followup: false` do cache e deixavam o enrollment parado em `trigger-1`.
- * `pollEnrollment timeout esperando "trigger→wait"`, com `claimed_until: null` e
- * `steps_taken: 0`: o claim nunca foi chamado.
- *
- * O par de casos abaixo é o que dá sentido ao conserto:
- *
- *   inscreveu → a batida seguinte RELÊ (2 leituras) e o tick roda;
- *   não inscreveu → a batida seguinte é servida pelo cache (1 leitura) e o tick
- *   não roda — a economia da issue continua de pé.
- *
- * O portão é o REAL (não mockado) de propósito: o defeito mora no cache, e um
- * dublê de `recursoTemTrabalho` esconderia exatamente ele. Só o pool `pg` é
- * dublado — é ele que conta as leituras.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 

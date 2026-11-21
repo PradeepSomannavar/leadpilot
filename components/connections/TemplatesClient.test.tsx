@@ -1,12 +1,3 @@
-/**
- * O link da mídia do modelo se salva na aba de Templates, sem enviar nada.
- *
- * Até aqui a única porta era o painel da janela fechada, que grava o link
- * DEPOIS de um envio: para deixar o modelo pronto, o operador tinha de disparar
- * para um cliente. Os casos abaixo prendem a porta nova: o campo vem com o link
- * salvo, "Salvar link" grava na chave do endereço (`header:1`), e campo vazio
- * esquece o link.
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

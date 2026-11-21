@@ -1,38 +1,3 @@
-/**
- * O PREÇO DO MODELO QUE O MOTOR NÃO TEM NA TABELA SAI DO CATÁLOGO DA INSTALAÇÃO (#3013).
- *
- * ## O defeito, medido pelo dono
- *
- * Instalação própria, provedor PERSONALIZADO apontando para o Groq, modelo
- * `openai/gpt-oss-120b` no propósito `checkpoint`. De 12/10 a 16/10: 180 chamadas
- * `custom` + `openai/gpt-oss-120b` e 256 `custom` + `openai/gpt-oss-20b`, TODAS
- * com `llm_calls.cost_cents` nulo — enquanto o Haiku 5.5 do mesmo turno tinha
- * custo. `grep -c gpt-oss` em `pricing.ts` dava 0: a tabela estática do motor não
- * conhece o id, `costCents` devolve `null` e o teto de orçamento não via a
- * chamada (o gasto é somado como `coalesce(cost_cents, 0)`).
- *
- * ## O que este arquivo amarra
- *
- * 1. a PREMISSA — a tabela estática do motor não conhece `gpt-oss`, e o preço não
- *    foi CHUTADO para dentro dela (catraca que lê o arquivo-fonte);
- * 2. o CAMINHO — com a linha de preço que a instalação tem (`ai_pricing`/
- *    `ai_models`), o custo do id fora da tabela passa a ser calculado, em centavo
- *    fracionado, sem arredondar;
- * 3. o CONTROLE NEGATIVO — id que não está em tabela nenhuma continua sem preço:
- *    `null`, nunca um número inventado;
- * 4. a MARCA — sem preço em lugar nenhum o `null` sai ACOMPANHADO de aviso, uma
- *    vez por (provedor, modelo).
- *
- * ## Sobre os números usados aqui
- *
- * 15/60 centavos por milhão são os da linha `openai/gpt-oss-120b` que o dono
- * MEDIU na `ai_pricing` da instalação dele, e que a issue cita. Este teste usa
- * esses números como DUBLÊ do banco dele — não como preço que o repo declara. É
- * por isso que a catraca do item (1) existe: quem tiver o preço do Groq conferido
- * na fonte oficial e quiser a linha em `pricing.ts` também tem de pôr a linha
- * correspondente em `ai_pricing` (o vizinho
- * `tests/unit/preco-openai-codigo-e-tabela-concordam.test.ts` cobra a paridade).
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -72,12 +37,6 @@ interface LinhaFalsa {
   origem: "catalogo" | "tabela_de_preco";
 }
 
-/**
- * `pg.Pool` fingido para a consulta do preço. Identifica a consulta pelo nome do
- * CTE — trocar a consulta de preço tem de quebrar alto, e não devolver `undefined`
- * em silêncio. Devolve as linhas cujo id está entre os CANDIDATOS passados, que é
- * o que o `join` do SQL faz do outro lado.
- */
 function bancoFalso(linhas: LinhaFalsa[] = []) {
   const consultas: unknown[][] = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
@@ -108,19 +67,11 @@ beforeEach(() => _esquecerPrecosDoCatalogoParaTestes());
 
 describe("a premissa da #3013: a tabela estática do motor não conhece o gpt-oss", () => {
   it("o id do provedor personalizado continua fora da tabela estática", () => {
-    // Se este caso ficar vermelho, alguém pôs um preço de gpt-oss na tabela
-    // estática — e aí o teste do caminho pelo banco perde o sentido (o defeito
-    // deixaria de existir por outro motivo, não por este).
     expect(precoDoModelo("openai/gpt-oss-120b")).toBeUndefined();
     expect(costCents("openai/gpt-oss-120b", USO, "1h")).toBeNull();
   });
 
   it("o preço do gpt-oss NÃO foi chutado para pricing.ts", () => {
-    // O repo não tem preço verificável de gpt-oss (nem em `supabase/`, nem em
-    // `lib/`, nem nos scripts de preço). A linha estática nasce quando alguém a
-    // MEDIR na fonte — junto com a linha de `ai_pricing`, que o vizinho de
-    // paridade cobra. Chutar aqui seria trocar um nulo honesto por um número
-    // errado, que é o defeito pior: não acende o sinal de gasto incompleto.
     const fonte = readFileSync(
       join(process.cwd(), "lib", "agent-engine", "edge", "llm", "pricing.ts"),
       "utf8",
@@ -362,9 +313,6 @@ describe("as tolerâncias de id do motor valem para a consulta ao banco", () => 
   });
 
   it("as variantes com PONTO trocado por hífen entram no FIM, sem perder as de hoje", () => {
-    // Issue #1931: o OpenRouter publica `anthropic/claude-haiku-5.5` e a linha da
-    // instalação fica gravada `claude-haiku-5-5`. O id exato continua vencendo — as
-    // formas com hífen são o último recurso, não um atalho de prefixo.
     expect(candidatosDeId("anthropic/claude-haiku-5.5")).toEqual([
       "anthropic/claude-haiku-5.5",
       "claude-haiku-5.5",
@@ -457,9 +405,6 @@ describe("uma ida ao banco por (provedor, modelo) dentro do TTL", () => {
 
 describe("o preço do catálogo não mexe no custo de quem já tem linha na tabela estática", () => {
   it("o número da tabela estática continua sendo o que o motor cobra", () => {
-    // A recíproca do arquivo inteiro: `pricing.ts` segue sendo a PRIMEIRA verdade,
-    // e é o `null` dele que dispara o caminho do banco (provado pelo seam, em
-    // `tests/unit/custo-do-provedor-personalizado-vem-do-catalogo.test.ts`).
     expect(precoDoModelo("claude-haiku-5-5")).toBeDefined();
     expect(costCents("claude-haiku-5-5", UM_MILHAO, "1h")).toBeCloseTo(10, 12);
   });

@@ -1,17 +1,3 @@
-/**
- * O ENDEREÇO QUE VAI DENTRO DO AVISO PRECISA ABRIR NO CELULAR DE OUTRA PESSOA.
- *
- * `NEXT_PUBLIC_APP_URL` tem default `http://localhost:3000` (`lib/env.ts`) e a
- * imagem genérica do self-host é BUILDADA com `https://placeholder.invalid`
- * (Dockerfile) — variável `NEXT_PUBLIC_` é substituída no build, não no boot.
- * As duas são endereços válidos para um `new URL()` e inúteis num WhatsApp: a
- * equipe recebe o aviso, toca no link e cai em lugar nenhum, sem erro em
- * lugar nenhum.
- *
- * A guarda existe porque o desfecho sem ela é um aviso que PARECE ter
- * funcionado. É por isso que o handler falha a entrega com
- * `sem_endereco_publico` em vez de mandar um aviso sem link.
- */
 import { describe, expect, it } from "vitest";
 
 import { linkDoCaso, urlPublicaUsavel } from "@/lib/escalacao/url-publica";

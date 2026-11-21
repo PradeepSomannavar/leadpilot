@@ -1,13 +1,3 @@
-/**
- * QA VISUAL DO LOTE 12 — O QUADRO DO FUNIL.
- *
- * Cobre, pela TELA, num banco montado só do `supabase/baseline.sql`:
- *  · #935/#938 — os TRÊS caminhos para a etapa de perda (menu, arrasto, lote)
- *  · "Mover para…" no menu do card, no TOQUE: área de 44px, topo da etapa, janela do motivo
- *  · "Outro" com e sem detalhe
- *  · #911 — excluir pelo menu do próprio card, no desktop e no TOQUE
- *  · #948 — tag em lote oferecendo as tags que já existem
- */
 import { test } from "./helpers/test";
 
 import {
@@ -91,9 +81,6 @@ test.describe("Lote 12 — quadro do funil", () => {
     const cards: [string, string, string[]][] = [
       ["menu", `Menu ${SUFIXO}`, ["vip"]],
       ["arrasto", `Arrasto ${SUFIXO}`, ["verão"]],
-      // ≥12 tags DISTINTAS no quadro — é o que a J4.39 pede e o que exercita o
-      // teto de 10 do menu. "vip" fica junto de "verão" de propósito: é a
-      // colisão de prefixo que o typeahead do Radix roubava.
       [
         "lote-a",
         `LoteA ${SUFIXO}`,
@@ -128,7 +115,6 @@ test.describe("Lote 12 — quadro do funil", () => {
     await limpar();
   });
 
-  // ══════════════════════════════════════════════════════════════════════════
   test("#938 caminho 1 — MENU do card: a janela pede o motivo do FUNIL e grava", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
     await abreQuadro(page, pipelineId, `Menu ${SUFIXO}`);
@@ -165,7 +151,6 @@ test.describe("Lote 12 — quadro do funil", () => {
     await captura(page, "938-02-menu-card-perdido");
   });
 
-  // ══════════════════════════════════════════════════════════════════════════
   test('#938 "Outro" — com detalhe fora da lista é RECUSADO antes do clique; sem detalhe passa', async ({
     page,
   }) => {
@@ -209,7 +194,6 @@ test.describe("Lote 12 — quadro do funil", () => {
     await captura(page, "938-04-outro-vazio-gravado");
   });
 
-  // ══════════════════════════════════════════════════════════════════════════
   test("#935 caminho 2 — ARRASTO até a etapa de perda: a janela pede o motivo, e o move grava com ele", async ({
     page,
   }) => {
@@ -261,7 +245,6 @@ test.describe("Lote 12 — quadro do funil", () => {
     expect(data).toMatchObject({ status: "lost", stage_id: etapas.Perdido, lost_reason: "Fora do perfil" });
   });
 
-  // ══════════════════════════════════════════════════════════════════════════
   test("#935 caminho 3 — LOTE até a etapa de perda: recusa 422 nomeando os cards", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
     await abreQuadro(page, pipelineId, `LoteA ${SUFIXO}`);
@@ -305,7 +288,6 @@ test.describe("Lote 12 — quadro do funil", () => {
     }
   });
 
-  // ══════════════════════════════════════════════════════════════════════════
   test("#948 — tag em lote oferece as tags que já existem, e o campo recebe o texto INTEIRO", async ({
     page,
   }) => {
@@ -366,7 +348,6 @@ test.describe("Lote 12 — quadro do funil", () => {
     await captura(page, "948-10-tag-aplicada");
   });
 
-  // ══════════════════════════════════════════════════════════════════════════
   test("#911 — excluir pelo menu do próprio card, com o aviso destrutivo", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
     await abreQuadro(page, pipelineId, `Excluir ${SUFIXO}`);
@@ -402,7 +383,6 @@ test.describe("Lote 12 — quadro do funil", () => {
   });
 });
 
-// ════════════════════════════════════════════════════════════════════════════
 test.describe("Lote 12 — #911 no TOQUE (sem hover)", () => {
   test.describe.configure({ timeout: 420_000 });
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -705,10 +685,6 @@ test("próxima ação genérica preserva a proposta anterior e null limpa pelo t
       { texto: "Respond to the client", esperado: concreta, seq: 1 },
       { texto: null, esperado: null, seq: 2 },
     ]) {
-      // O MESMO campo cru nos dois caminhos. O transporte LLM é sintético,
-      // explicitamente; o handler e o writer usam o Postgres real da suíte.
-      // O grafo do motor usa o loader tsx do worker, em um filho isolado:
-      // não mistura sua resolução CJS/ESM com a transformação do Playwright.
       const filho = iniciarFilhoDoTurno(
         [
           "--max-old-space-size=768",

@@ -1,24 +1,3 @@
-/**
- * O PINO GANHA RUA, BAIRRO E CIDADE APROXIMADOS — quando a organização tem a
- * chave de Mapas (migration 0504).
- *
- * Medido numa loja (28/09/2026): 10 de 10 pinos do mês chegaram só com
- * coordenadas, e o agente lia um link sem saber a cidade. As respostas do
- * Google abaixo têm a FORMA das reais (medidas em 28/09 numa instalação), com
- * lugares públicos no lugar dos pinos de clientes.
- *
- * O que este arquivo prende:
- * - a leitura da resposta: a cidade é o MUNICÍPIO, sem bairro nem número —
- *   medido contra 8 pedidos confirmados (município 8/8, bairro 1/8, número
- *   interpolado) —, e os erros que pedem ações diferentes de quem configura
- *   (API não habilitada × chave recusada);
- * - o corpo do pino — o que o agente lê — com "(aprox.)", e IDÊNTICO ao de
- *   antes quando não há endereço;
- * - o recebimento do pino: sem chave, nenhuma chamada ao Google; com chave, o
- *   endereço entra; Google fora do ar, o pino entra como antes. As coordenadas
- *   vêm do próprio webhook (`metadata.location`, lido por `parseZernioInbound`):
- *   o recebimento não pergunta mais ao provedor (27/10/2026).
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { completarLocalizacao } from "@/lib/channels/zernio/localizacao";
@@ -31,9 +10,6 @@ import {
 } from "@/lib/mapas/geocodificacao";
 import { corpoDaLocalizacao, lerLocalizacao } from "@/lib/messaging/localizacao";
 
-// Credencial do provedor SEMPRE disponível: sem ela, a busca antiga pela API
-// nem começava, e "nenhuma chamada de rede" passaria verde também no código que
-// ainda perguntava ao provedor dentro do recebimento (achado pelo sabotador).
 vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
   ...(await orig<typeof import("@/lib/channels/zernio/credentials")>()),
   resolveZernioCreds: vi.fn(async () => ({ accountId: "acc_1", apiKey: "k", baseUrl: "https://z.test/api", source: "session" })),
@@ -287,9 +263,6 @@ describe("o pino que chega pelo canal", () => {
   });
 
   it("⭐ pino SEM coordenadas no webhook: nenhuma chamada de rede dentro do recebimento", async () => {
-    // A busca pela API era feita aqui, dentro da requisição do webhook — até
-    // 2 × 4 s mais 0,8 s —, e o provedor dá por falhada a entrega que passa de
-    // 5 s. Agora quem busca é a nova busca do pino, fora da requisição.
     const f = redeFalsa(() => new Response(JSON.stringify(CURITIBA), { status: 200 }));
     const semCoordenadas = { ...PINO, location: undefined } as ZernioInboundMessage;
     const msg = await completarLocalizacao(adminFalso({ temChave: true }) as never, ORG, semCoordenadas);

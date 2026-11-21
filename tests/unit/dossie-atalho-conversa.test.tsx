@@ -3,20 +3,6 @@ import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * A PORTA PARA A CONVERSA, DENTRO DO DOSSIÊ.
- *
- * ─── O defeito, relatado olhando a tela ─────────────────────────────────────
- *
- * O atalho do card existe e funciona. Mas o usuário foi procurá-lo no DOSSIÊ —
- * que é para onde se vai quando a pergunta é "o que está acontecendo com este
- * negócio?" — e lá a linha do tempo ANUNCIA "Entrou no funil / primeira
- * mensagem recebida no WhatsApp" sem oferecer nenhum jeito de abrir a conversa.
- *
- * Anunciar o canal e não dar a porta é pior que não anunciar: quem lê procura,
- * não acha, e sai para caçar a conversa na mão. Era um `grep` de distância:
- * `LeadDossier.tsx` tinha ZERO referências ao inbox.
- */
 import { ConversaNoDossie } from "@/components/kanban/ConversaNoDossie";
 
 vi.mock("next/link", () => ({
@@ -73,9 +59,6 @@ describe("a porta para a conversa", () => {
 
 describe("o elo que some sem barulho", () => {
   it("o dossiê MONTA o bloco — o componente sozinho não abre porta nenhuma", () => {
-    // O defeito original não era o componente faltando: era o dossiê não o
-    // chamar. Um teste que só exercitasse `ConversaNoDossie` ficaria verde com
-    // a tela exatamente como o usuário a encontrou.
     const fonte = readFileSync("components/kanban/LeadDossier.tsx", "utf8");
     expect(fonte, "o dossiê não monta o bloco da conversa").toMatch(
       /<ConversaNoDossie\s+conversa=\{lead\.conversa\}/,

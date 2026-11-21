@@ -1,26 +1,3 @@
-/**
- * FIO: a ligação RECEBIDA que termina sem atendimento publica `voice_call.missed`
- * no `event_log` (#4365).
- *
- * O pedido da comunidade: quem liga para um prestador de serviço que está
- * trabalhando fica sem resposta NEM no telefone. O `event_log` é o único
- * caminho que transforma um fato do produto em gatilho de automação/webhook — e
- * o worker de voz é o único ponto que sabe que a recebida morreu tocando
- * (`handleChannelDestroyed` fecha a linha `ringing` como `timeout`). Sem o
- * evento, a automação "ligação perdida" não tem o que escutar.
- *
- * O dublê aplica os MESMOS filtros que o código manda (`in`/`eq`) e GUARDA o que
- * é inserido em `event_log` — o teste mede o fato publicado, não a chamada da
- * função.
- *
- * CONTROLES (vacuidade não passa):
- *   - ligação ATENDIDA (`connected`) não vira `timeout` e NÃO publica evento;
- *   - ligação FEITA daqui que toca e cai (`direction = outbound`) não é
- *     "perdida": quem discou já sabe, e o evento é só da RECEBIDA.
- *
- * SABOTAGEM DO FIO: tirar a chamada a `publicarLigacaoPerdida` do
- * `handleChannelDestroyed` = o primeiro caso fica vermelho (zero eventos).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Linha = Record<string, unknown>;

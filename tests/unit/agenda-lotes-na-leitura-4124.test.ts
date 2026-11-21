@@ -4,20 +4,6 @@ import { protecaoAgendaSupabase, protecaoDaAgenda } from "@/lib/agenda/protecao-
 import { IDS_POR_LOTE } from "@/lib/supabase/em-lotes";
 import { logger } from "@/lib/logger";
 
-/**
- * #4124 — `.in("contact_id", …)` SEM LOTES DERRUBA A PROTEÇÃO DE AGENDA.
- *
- * O PostgREST devolve a URL inteira no header `Content-Location`: com ~430
- * uuids a URL passa de 16 KB e o `fetch` morre com `UND_ERR_HEADERS_OVERFLOW`
- * antes de ler o corpo. O `catch` transformava isso em `leitura_indisponivel`
- * para TODO contato, a cada rodada — o `risk-watcher` parou numa instalação de
- * 507 contatos abertos e o radar nunca mais atualizou.
- *
- * O banco falso APLICA os filtros (org, contact_id, status, keyset). Um dublê
- * que os ignorasse passaria com ou sem o conserto, e é justamente o tamanho da
- * lista que este arquivo mede.
- */
-
 const ORG = "11111111-1111-1111-1111-111111111111";
 const OUTRA_ORG = "22222222-2222-2222-2222-222222222222";
 const AGORA = new Date("2026-11-05T12:00:00.000Z");
@@ -177,9 +163,6 @@ describe("protecaoAgendaSupabase — .in() em lotes (#4124)", () => {
   );
 
   it("a URL de cada lote cabe no teto com folga (modelo medido: 249 B fixos + 39 B por uuid)", () => {
-    // 4.149 B medidos para 100 uuids, contra 8.192 B do gateway e 16.384 B do
-    // header do Node. Este teste trava o teto por BYTES, não por contagem: se
-    // alguém subir `IDS_POR_LOTE`, ele reprova aqui antes de estourar em produção.
     const bytes = 249 + 39 * IDS_POR_LOTE;
     expect(bytes).toBeLessThan(8_192);
     expect(bytes).toBeLessThan(16_384);

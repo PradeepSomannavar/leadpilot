@@ -15,33 +15,6 @@ import {
 
 import { indexExists } from "./gov-helpers";
 
-/**
- * FOTO ADIADA POR FALTA DE LEITOR, NUM POSTGRES DE VERDADE.
- *
- * Com `MEDIA_VISION_WITHOUT_READER=defer` (o padrão), a foto de uma empresa sem
- * leitor fica `skipped` com `metadata.derivacao_adiada`. O que só o banco prova:
- *
- *  (a) a matriz do predicado `haLeitorDaDescricao` — cada componente sozinho
- *      liga, e os "quase" (agente arquivado, token revogado/vencido) não; o
- *      agente só conta com "ver as fotos" ligado (9108) na versão que vale, o
- *      caso de agente no ar, o fluxo e a inscrição que um agente conduz não
- *      contam sozinhos, e o caso de agente FORA do ar conta (a persona padrão vê);
- *  (b) a paridade com o portão do dreno: onde o dreno deixaria um turno rodar,
- *      a empresa TEM leitor — a trava nunca tira a descrição de quem atende;
- *  (c) a reabertura: limpa a marca, ancora o pedido, emite UM evento, é
- *      idempotente, e não toca a linha zerada pela LGPD/retenção, a de outra
- *      organização nem a de outra conversa;
- *  (d) o índice parcial existe;
- *  (e) o dreno de verdade reabre a foto antiga e ADIA o turno — o cast da
- *      âncora roda sobre a linha reaberta; o agente que não vê imagens não
- *      reabre numa empresa sem quem veja; e o roteador que pode entregar o turno
- *      a um agente que vê faz o dreno reabrir mesmo com o da sessão desligado;
- *  (f) âncora FORJADA (lixo, data que não existe, `infinity`, data futura) não
- *      derruba a consulta de espera nem segura o turno para sempre;
- *  (g) o padrão da âncora, no motor de regex do PRÓPRIO Postgres: casa o que
- *      `now()` grava em qualquer fuso, e tudo o que casa converte sem erro.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -268,11 +241,6 @@ describe("(a) haLeitorDaDescricao — cada componente sozinho", () => {
     expect(await haLeitorDaDescricao(pool, org)).toBe(true);
   });
 
-  /**
-   * "Ver as fotos" DESLIGADO (9108): quem só lê por meio de um agente deixa de
-   * pagar a visão. Cada semeadura aqui teria leitor com a opção ligada — é o
-   * controle da linha `ligado` logo abaixo de cada uma.
-   */
   const semVisao: Array<[string, (org: string, visao: boolean) => Promise<unknown>]> = [
     ["agente publicado", async (org, visao) => novoAgente(org, { publicadoNa: (await novaConversa(org)).session, visao })],
     [
@@ -316,9 +284,6 @@ describe("(a) haLeitorDaDescricao — cada componente sozinho", () => {
     expect(await haLeitorDaDescricao(pool, org)).toBe(true);
   });
 
-  // A conversa do caso responde à equipe com a persona padrão da organização
-  // quando o agente do caso não está no ar, e a persona padrão vê as fotos.
-  // Cada agente aqui tem a opção DESLIGADA: quem liga o leitor é o caso.
   const casoForaDoAr: Array<[string, (org: string) => Promise<string | null>]> = [
     ["sem agente", async () => null],
     ["de agente arquivado", async (org) => novoAgente(org, { publicadoNa: (await novaConversa(org)).session, visao: false, arquivado: true })],
@@ -607,10 +572,6 @@ async function roteador(org: string, session: string, membros: string[]): Promis
 }
 
 describe("(e3) o dreno de verdade, quem responde pode não ser o agente da sessão", () => {
-  // O agente da sessão (a Recepção) desligou a opção, e o roteador do número pode
-  // entregar o turno ao Financeiro, que vê. O dreno resolve a Recepção; quem
-  // responde é escolhido depois (`resolveTurnAgent`). Sem a régua da empresa, o
-  // Financeiro lia `[image]` + "já paguei", sem o comprovante.
   it("agente da sessão desligado e membro do roteador ligado: reabre a foto e ADIA o turno", async () => {
     const org = await novaOrg();
     const c = await novaConversa(org);
@@ -656,9 +617,6 @@ describe("(f) âncora forjada não cala a IA", () => {
     const org = await novaOrg();
     const c = await novaConversa(org);
     await novoAgente(org, { publicadoNa: c.session });
-    // Foto enviada pela integração há 3 dias, nunca derivada (status nulo), com a
-    // âncora forjada: sem a guarda, ou a consulta cai no cast, ou a idade fica
-    // negativa e o turno espera para sempre.
     await pool.query(
       `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id, type,
                              direction, status, body, sent_via, sent_at, created_at, media_url, media_mime,

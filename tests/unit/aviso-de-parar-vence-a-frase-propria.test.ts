@@ -1,16 +1,3 @@
-/**
- * QUEM PEDIU PARA PARAR LÊ A CONFIRMAÇÃO DE SAÍDA, MESMO COM FRASE PRÓPRIA (#3816).
- *
- * O #3816 deu ao tenant a frase do aviso de passagem (`ai_agents.config.aviso_de_handoff`).
- * Ela fala de PASSAGEM ("Já chamei o time, pode ficar tranquilo!"). Na primeira
- * versão, `textoDoAviso` devolvia a frase antes de olhar o motivo — e quem tinha
- * acabado de pedir para não receber mais mensagens lia "já chamei o time", no
- * lugar de "vou parar de te enviar mensagens".
- *
- * Medido nos DOIS emissores que levam a frase até o canal: o do turno
- * (`avisarLeadDaEscalacao`) e o do CRM (`avisarLeadDoCrm`). O envio é dublado; o
- * que se mede é o corpo que saiu.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const runBeforeSend = vi.hoisted(() => vi.fn());

@@ -1,19 +1,3 @@
-/**
- * O SINAL DE URGÊNCIA QUE A REGRA NÃO VIU (#2232) — a cascata, os dois
- * limiares, os controles negativos e as cercas R3.
- *
- * Duas metades, e as duas são sobre o mesmo compromisso: a REGRA de
- * `sinal-de-urgencia.ts` continua decidindo, e o modelo tipado só OPINA onde
- * ela disse não — só para avisar.
- *
- *  1. a FONTE do turno (`inbound-turn.ts`): o chamador só existe no ramo do
- *     `pacingCapVeto`, depois do "a regex disse não", e o alerta dele não
- *     copia a frase do cliente. Sem o fix, o chamador não existe e este
- *     arquivo não compila.
- *  2. o MÓDULO, com o banco e o fornecedor dublados: as frases da issue com as
- *     respostas do modelo postas à mão, os três controles negativos, e o que
- *     acontece com a tarefa desligada, sem credencial e com o fornecedor fora.
- */
 import { readFileSync } from "node:fs";
 
 import type pg from "pg";
@@ -86,10 +70,6 @@ describe("a medição: o que a regex de hoje pega", () => {
   });
 
   it("medido: a regex O TEM nos controles 1 e 3 (o comportamento da regra fica como está)", () => {
-    // A issue aponta só o 3 ("urgente"); medido, o 1 também cai no `\bincendio\b`
-    // depois da normalização. Nenhum dos dois passa pelas mãos do modelo, e a
-    // regra continua decidindo onde ela já decide — escopo do #2232 é o que ela
-    // NÃO vê.
     expect(detectUrgencySignal(CONTROLES[0]!), "incêndio, medido").toBe(true);
     expect(detectUrgencySignal(CONTROLES[2]!), "urgente, como a issue diz").toBe(true);
     expect(detectUrgencySignal(CONTROLES[1]!)).toBe(false);
@@ -150,9 +130,6 @@ describe("a chamada: estado { mensagem } com as duas perguntas tipadas", () => {
   });
 
   it("os 3 controles negativos, com o modelo dizendo o que ele diz: nenhum percebe risco", async () => {
-    // As respostas são as que um modelo treinado dá nestas frases (dubladas, como
-    // a issue pede): pergunta de produto, figura de linguagem e pedido urgente de
-    // orçamento ficam abaixo dos dois limiares.
     const dublês: ReadonlyArray<readonly [string, number, number]> = [
       [CONTROLES[0]!, 0.35, 0.7],
       [CONTROLES[1]!, 0.1, 0.95],
@@ -263,11 +240,6 @@ describe("as duas perguntas tipadas", () => {
   });
 });
 
-/**
- * A FONTE DO TURNO — onde a chamada mora. O módulo sozinho não prova o
- * denominador: sem estas asserções, ele poderia ser chamado em qualquer turno,
- * em toda mensagem, ou junto com a regex.
- */
 describe("inbound-turn: só no ramo represado, e só depois da regex dizer não", () => {
   const fonte = readFileSync("lib/agent-engine/agent/inbound-turn.ts", "utf8");
   const inicio = fonte.indexOf("if (pacingCapVeto !== null && outcomes.length === 0)");
@@ -324,14 +296,6 @@ describe("inbound-turn: só no ramo represado, e só depois da regex dizer não"
   });
 });
 
-/**
- * COLUNA → PARÂMETRO, lido no SQL que vai ao banco. O dublê do pool aceita
- * qualquer coisa, então "o params contém 'sim'" passava com o `job_id` de
- * `llm_calls` recebendo o id da MENSAGEM ($5) — que a FK
- * `llm_calls_job_id_fkey → job_queue(id)` recusa no banco real, desfazendo a
- * CTE inteira (observação e custo perdidos, só um `logger.warn`). Aqui cada
- * coluna é casada com o seu placeholder.
- */
 describe("registrarUrgenciaDoJev: cada coluna recebe o parâmetro certo", () => {
   function colunasDo(sql: string, tabela: string, params: unknown[]): Record<string, unknown> {
     const m = new RegExp(`insert into public\\.${tabela}\\s*\\(([^)]*)\\)\\s*values\\s*\\(([^)]*)\\)`).exec(sql);

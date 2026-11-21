@@ -1,11 +1,3 @@
-/**
- * O gatilho "N dias até uma data do funil" (issue #989).
- *
- * O caso que manda é o ateliê: 240 dias antes do casamento para começar o
- * vestido e 60 dias depois dele para confirmar a entrega. Os dois são a mesma
- * regra com `dias` de sinais opostos, e é isso que este arquivo prova — sem
- * banco, sem cron e sem esperar 240 dias.
- */
 import { describe, expect, it } from "vitest";
 
 import { diaLocal, eHoraDaVarredura } from "@/lib/automation/cron-de-data";

@@ -2,20 +2,6 @@
 import { describe, expect, it } from "vitest";
 import { mensagemDaRecusaDePublicacao } from "@/lib/agenda/google/sync-executor";
 
-/**
- * ERRO PERMANENTE DO BANCO NÃO É "O COMPROMISSO MUDOU" (#4448).
- *
- * O executor gravava a frase "O compromisso mudou. A sincronização vai reler a
- * versão atual." para QUALQUER erro de banco que trouxesse `code`. A frase é um
- * convite a tentar de novo — e é verdade para o `PT409` (`google_stale`), que
- * nasce de uma versão vencida e se resolve relendo. Para o `42501`
- * (`google_connection_unavailable`) ela é mentira: nada mudou, a agenda de
- * destino está indisponível e repetir não muda o resultado.
- *
- * É essa diferença que este arquivo mede — a frase persistida em
- * `google_sync_error` e mostrada a quem opera.
- */
-
 /** O erro como o `googleRpc` entrega: `Error` com `code` do SQLSTATE. */
 function erroDoBanco(code: string, message: string) {
   return Object.assign(new Error(message), { code });

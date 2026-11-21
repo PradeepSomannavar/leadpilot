@@ -1,38 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O TOKEN QUE A TELA MOSTRA TEM DE SER O QUE VALE.
- *
- * ─── O defeito que este arquivo prende ───────────────────────────────────────
- *
- * `updateMetaApp` aceitava o PRIMEIRO save sem a chave secreta: o schema a
- * declara opcional (para salvar de novo sem redigitar), e a action só olhava se
- * já havia verify token. Numa instalação vazia isso gravava um token SOZINHO e o
- * devolvia para copiar.
- *
- * Só que o resolvedor (`lib/channels/meta/app.ts`) serve o par INTEIRO ou nada:
- * com meia credencial no banco ele cai para o `.env`. O dono copiava o token,
- * colava no painel da Meta, e o "Verificar e salvar" de lá recebia 403 — o token
- * exibido nunca esteve em vigor, e a tela não tinha como dizer isso. A rotação
- * tinha a mesma fresta: sem chave gravada, ela também produz um token que não
- * vale.
- *
- * ─── O que NÃO mudou, e está preso aqui junto ────────────────────────────────
- *
- * - O token em claro sai UMA vez: na criação e na rotação. O save seguinte, que
- *   só troca a chave, não o devolve.
- * - A trilha de auditoria registra O QUE mudou, jamais o valor.
- *
- * - Leitura que FALHOU não é "nada gravado": sem saber se já existe token, a
- *   action recusa com `leitura_do_app_falhou` e não grava. Antes, a falha lia
- *   como instalação vazia, e salvar uma chave nova regravava um token por cima do
- *   que já estava colado no painel da Meta.
- *
- * Sabotagem que confirma que a guarda vigia: remover a checagem de
- * `app_secret_obrigatorio` em `updateMetaApp` deixa o caso ⭐ vermelho; ignorar o
- * `error` em `oQueEstaGravado` deixa vermelhos os dois casos 🔒.
- */
-
 const USUARIO = "11111111-1111-4111-8111-111111111111";
 const SEGREDO = "0123456789abcdef0123456789abcdef";
 

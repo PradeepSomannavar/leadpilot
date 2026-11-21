@@ -1,37 +1,3 @@
-/**
- * O EDITOR DO AGENTE LISTA E MARCA AS FERRAMENTAS DO SERVIDOR MCP EXTERNO
- * (#3586 — fecha o item 6 da #2147, que tinha runtime e validação mas não
- * tinha tela).
- *
- * ─── O defeito que este arquivo existe para pegar ──────────────────────────
- *
- * O cartão do editor era SÓ um interruptor: gravava
- * `config.mcp_externo_no_atendimento` e nunca tocava em `tool_ids`. O runtime
- * monta ferramenta remota com duas condições (`lib/ai/runtime/tools.ts`:643) —
- * a flag do servidor E uma escolha `mcp_externo:*` no `tool_ids` da versão.
- * Ligado o interruptor e sem escolha nenhuma, o agente ficava sem a ferramenta
- * e o servidor não via requisição nenhuma, nem `tools/list`. Foi o que o
- * cliente relatou: "Testar conexão" gerando 4 requisições no log dele e
- * atendimento real gerando 0.
- *
- * ─── O que cada caso cobra, e o que ele pega de volta ───────────────────────
- *
- *  1. marcar três ferramentas grava os TRÊS ids, preservando o catálogo;
- *  2. desmarcar tira só aquela — as outras duas ficam;
- *  3. a marca nasce ESCRITA (falha fechado): `readOnlyHint` do servidor não
- *     escolhe nada, só decide se a opção `leitura` pode ser oferecida;
- *  4. ferramenta marcada que o servidor não anuncia mais aparece com aviso e
- *     botão que tira só ela;
- *  5. servidor fora do ar mostra erro e NÃO apaga o que está salvo — apagar a
- *     escolha do administrador por causa de um terceiro desligado seria o
- *     defeito oposto ao da issue;
- *  6. agente com o interruptor desligado não faz rede e não mexe em `tool_ids`.
- *
- * A lista vem da action `listarFerramentasMcpExternas` — a MESMA chamada do
- * "Testar conexão" da tela de cadastro. Aqui ela é a fronteira mockada; a ação
- * de verdade (permissão de platform admin, host, ids por marca) tem teste
- * próprio em `tests/unit/tool-id-remoto-entra-no-tool-ids.test.ts`.
- */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -75,10 +41,6 @@ const FERRAMENTAS = [
   },
 ];
 
-/**
- * A bancada é `tool_ids` + setter, como o `AgentForm` — o cartão é controlado,
- * e um teste com prop fixa não veria a segunda marcação partir da primeira.
- */
 function Bancada({
   inicial = true,
   idsIniciais = ["crm_search_products"],
@@ -136,9 +98,6 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
   });
 
   it("a marca nasce ESCRITA: a declaração do servidor não escolhe por ninguém", async () => {
-    // As três ferramentas anunciam `readOnlyHint: true`. Ainda assim o id que
-    // nasce é `escrita` — quem lê o `readOnlyHint` e conclui "é leitura" é o
-    // defeito que `ids.ts:19-25` existe para impedir.
     render(<Bancada />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
     marcar("buscar_carros");

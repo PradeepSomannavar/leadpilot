@@ -1,21 +1,3 @@
-/**
- * O RASTRO E OS DOIS ACORDAMENTOS DO #3383.
- *
- * "Mudar a janela de resposta não solta turnos já adiados, e mensagens novas do
- * contato ficam presas neles." Este arquivo trava as PEÇAS que consertam isso:
- *
- *  - `adiadoPorJanela` / `adiadoPelaJanelaDeResposta`: o rastro que
- *    `inbound-turn.ts` grava no job que adiou, sem o qual o drain não sabe que
- *    aquele `run_after` futuro é uma ABERTURA e não um debounce;
- *  - `soltarAdiadosDaSessao`: a reavaliação do `PUT /api/v1/ai/pacing` — com a
- *    janela ABERTA ela acorda; com a janela FECHADA ninguém é mexido (cenário
- *    B, regressão zero) e a leitura que falha também não mexe (fail-closed);
- *  - `soltarAdiadoPelaJanela`: o acordar pelo drain, com os predicados de
- *    idempotência que impedem o MESMO turno de disparar duas vezes.
- *
- * O relógio é fixo (`AS_22H11`) porque a janela é uma hora local do tenant: o
- * teste tem de medir 22h11 em São Paulo, não a hora do runner.
- */
 import { expect, it, vi } from 'vitest';
 import type pg from 'pg';
 

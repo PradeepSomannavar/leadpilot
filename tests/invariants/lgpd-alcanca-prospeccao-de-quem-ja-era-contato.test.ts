@@ -1,50 +1,3 @@
-/**
- * ANONIMIZAR ALCANÇA O CANDIDATO DE PROSPECÇÃO MESMO SEM VÍNCULO — migration 0370.
- *
- * ## O defeito, e quem ele atinge
- *
- * Quando a prospecção raspa um telefone que JÁ pertence a um contato da
- * organização, `lib/prospecting/store.ts` grava o candidato como `skipped` e
- * deixa `contact_id` **nulo de propósito** — lá o vínculo não é só referência, é
- * o freio de mão do envio (`lib/prospecting/worker.ts` recusa abordagem sem
- * `contact_id`). Gravar o vínculo para consertar a LGPD tiraria esse freio: não
- * seria conserto, seria mudar o risco de lugar.
- *
- * Só que o expurgo alcançava `where contact_id = p_contact_id`. Resultado: a
- * pessoa que a empresa JÁ CONHECIA pedia exclusão, a rota devolvia sucesso, a
- * auditoria gravava `lgpd.redact_executed`, o SLA de D+15 fechava — e nome,
- * telefone e endereço dela seguiam legíveis em `prospecting_candidates`. O pior
- * modo de falha que existe para obrigação legal: ninguém erra, nada loga.
- *
- * ## Por que este arquivo existe, se já há uma cerca de cascata
- *
- * `tests/unit/lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` deriva cobertura
- * por REGEX SOBRE NOME DE TABELA no corpo da função. `update
- * prospecting_candidates` já aparecia lá, então a tabela contava como coberta e
- * o PREDICADO nunca era lido. Cerca verde sobre lacuna real — a mesma família do
- * buraco que o #1300 fechou. A única prova que separa as duas coisas é rodar o
- * expurgo num Postgres de verdade e olhar a linha.
- *
- * ## As duas metades
- *
- * "O dado sumiu" sozinho ficaria verde se o expurgo apagasse a linha inteira — e
- * aí a organização perderia a supressão que impede uma nova raspagem de
- * reintroduzir a mesma pessoa. Por isso cada caso de "sumiu" anda colado de um
- * caso de "a supressão ficou de pé".
- *
- * ## O nono dígito não é capricho
- *
- * O mesmo celular é gravado com e sem o `9` por caminhos diferentes (cadastro à
- * mão, importação, o que o WhatsApp devolve). Comparar a string crua deixaria a
- * pessoa no banco por causa de um dígito. O candidato semeado aqui tem
- * exatamente a grafia OPOSTA à do contato, de propósito: é o caso que uma
- * comparação ingênua perde.
- *
- * ## E o vizinho
- *
- * Um terceiro candidato, de telefone alheio, prova o outro lado: alcançar demais
- * custaria o registro de prospecção de quem não pediu nada.
- */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
@@ -66,12 +19,6 @@ const TEL_CANDIDATO_SEM_NONO = "+553187654321";
 const TEL_VIZINHO = "+5531911112222";
 
 const NOME = "Marina Boaventura";
-/**
- * O rótulo NÃO deriva mais do id (#2342): a cascata gera um sufixo OPACO e o grava no
- * contato; os passos de prospecção reusam este MESMO valor. O teste lê o que o banco
- * guardou — a prova de que o sufixo não é mais o id está em
- * `tests/invariants/lgpd-rotulo-opaco-e-external-id.test.ts`.
- */
 function rotuloDoContato(): string {
   return valor(`select name from public.contacts where id = '${ALVO}';`);
 }

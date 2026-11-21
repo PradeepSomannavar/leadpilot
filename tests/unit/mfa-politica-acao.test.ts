@@ -1,6 +1,3 @@
-// A AÇÃO que grava a política de segundo fator (#1533, #2163): autorização,
-// validação, gravação + auditoria, e entrada malformada RECUSADA em vez de
-// lida como "desligar".
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const estado = vi.hoisted(() => ({

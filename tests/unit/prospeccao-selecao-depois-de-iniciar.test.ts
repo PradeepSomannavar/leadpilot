@@ -1,11 +1,3 @@
-/**
- * MARCAR, DESMARCAR E EXCLUIR EMPRESAS DEPOIS DE INICIADA (campanha pausada).
- *
- * O efeito sobre linhas e o isolamento entre organizações estão em
- * `tests/invariants/prospecting-selecao-depois-de-iniciar.test.ts`, num Postgres de verdade.
- * Aqui, sem banco: o formato aceito pelas ações novas, a ordem das guardas nas funções e o
- * TEXTO dos três comandos, onde mora o que eles não podem alcançar.
- */
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";

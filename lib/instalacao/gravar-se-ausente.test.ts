@@ -1,14 +1,3 @@
-/**
- * `gravarSeAusente` — o valor que o próprio sistema gera UMA vez (o segredo do
- * webhook da instalação).
- *
- * O que este arquivo prova, com banco e cifra dublados:
- *   1. a primeira escrita grava cifrado (nunca em claro) e devolve o valor;
- *   2. a segunda NÃO sobrescreve: devolve o que já estava — duas primeiras
- *      conexões simultâneas terminam com o MESMO segredo, e o provedor assina
- *      com o que a rota confere;
- *   3. sem chave de cifra, nada é gravado (falha fechada, como a da tela).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({

@@ -9,17 +9,6 @@ import { ajudaDoPapel, AJUDA_POR_PAPEL } from "@/lib/ajuda/papel";
 import { PAPEIS_HUMANOS, ROLE_RANK, type Role } from "@/lib/auth/types";
 import { NAV_CATALOG, type NavMetadata } from "@/lib/navigation/catalogo";
 
-/**
- * O QUE ESTE TESTE PROVA, e por que ele não é "o texto está na tela".
- *
- * A Ajuda por papel afirma coisas sobre permissão ("o seu papel pode abrir
- * isto", "este papel não abre aquilo"). Texto de permissão que ninguém confere
- * envelhece em silêncio: o `minRole` do catálogo muda e a frase continua
- * prometendo a tela que sumiu. Por isso cada item carrega o `href` da tela, e
- * aqui ele é medido contra o catálogo. O vínculo é pelo `href`, não por número
- * de linha: linha fixa do catálogo envelhece a cada tela nova.
- */
-
 const authRef: {
   user: Pick<AuthUser, "is_platform_admin" | "support" | "idioma">;
   activeOrg: ActiveOrg | null;
@@ -34,9 +23,6 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const rank = (papel: string) => ROLE_RANK[papel as Role] ?? 0;
-// `NAV_CATALOG` é `as const`: metade das entradas não declara `minRole`. A
-// leitura tipada da interface é a mesma que o menu usa (`NavMetadata`), e
-// `minRole` ausente vale `viewer` — igual ao resolvedor do catálogo.
 const noCatalogo = (href: string): NavMetadata | undefined =>
   (NAV_CATALOG as readonly NavMetadata[]).find((d) => d.href === href);
 

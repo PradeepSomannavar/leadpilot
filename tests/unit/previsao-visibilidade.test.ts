@@ -1,14 +1,3 @@
-/**
- * A previsão respeita a visibilidade por atendente (issue #1535, migration 0036).
- *
- * O critério de aceite é: um atendente com `visibility_mode = "own"` só vê a
- * previsão dos PRÓPRIOS negócios. Mecanismo: a rota usa o client de SESSÃO, e é
- * a RLS que filtra — um cliente admin/service-role furaria o `visibility_mode`
- * e devolveria a previsão da equipe inteira.
- *
- * Este teste pinça exatamente essa escolha: o client usado é o de sessão, o
- * admin não é nem chamado, e a resposta contém só o negócio do atendente.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -29,15 +18,6 @@ const OUTRO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 type Linha = Record<string, unknown>;
 
-/**
- * Um client falso que registra o que foi consultado e o que foi filtrado.
- *
- * `visibilityOwn` MODEL A RLS da migration 0036: com
- * `organizations.settings.visibility_mode = "own"`, a policy de `crm_leads`
- * devolve só `owner_user_id = auth.uid()` para o papel `agent`. É exatamente o
- * recorte que um client admin não aplicaria — por isso o dublê tem de saber
- * qual dos dois está sendo usado.
- */
 function clienteFake(
   linhasPorTabela: Record<string, Linha[]>,
   opcoes: { visibilityOwn?: boolean } = {},
@@ -111,9 +91,6 @@ function clienteFake(
   return { client: { from } as never, tabelas, filtros };
 }
 
-// As linhas trazem os mesmos filtros que a rota aplica (tenant + funil): o
-// client falso aplica `.eq` de verdade, então dado sem o campo seria filtrado
-// fora — e o teste mediria o próprio dublê, não a rota.
 const PIPELINE_ROW = {
   id: PIPE,
   organization_id: ORG,

@@ -1,53 +1,3 @@
-/**
- * SONDA ANCORADA NA PRIMEIRA DEFINIÇÃO MEDE A DEFINIÇÃO MORTA.
- *
- * O `supabase/baseline.sql` é `pg_dump --schema-only` + apêndice idempotente, e o
- * arquivo é aplicado INTEIRO e EM ORDEM. Então a mesma função aparece várias
- * vezes, e quem vale é a ÚLTIMA — a primeira é corpo de dump, morto desde o
- * apêndice. Uma sonda que ancora na primeira ocorrência mede o que o arquivo
- * dizia, não o que o banco instala, e afirma sobre o produto o oposto do que ele
- * faz. A doutrina está no `CLAUDE.md`, item 10 (entrou pelo #1365); esta cerca é
- * a metade executável: ela varre as sondas do repositório e reprova as que
- * ancoram na primeira.
- *
- * MEDIDO em 2026-09-20 (base: `origin/main`, este commit) COM ESTA VERSÃO do
- * instrumento — o instrumento não se mede:
- *
- *   - 146 arquivos de `tests/`+`scripts/` citam `baseline.sql`; 65 ligam um
- *     identificador ao CONTEÚDO dele (leem o arquivo, não só o nome);
- *   - 34 âncoras sobre o conteúdo: 13 na ÚLTIMA ocorrência ou varrendo todas
- *     (`matchAll`/`match` com `/g`), 7 com deslocamento declarado, 13 sobre
- *     texto que ocorre UMA vez (a primeira é a última — não há o que escolher) e
- *     1 na primeira ocorrência de texto repetido, declarada de propósito (a
- *     fronteira dump/apêndice, que mede ordem de arquivo, não definição);
- *   - 0 defeitos: as 6 sondas que mediam definição morta foram consertadas nesta
- *     (`fila-tem-uma-definicao-so`, `realtime-assinatura-tem-publicacao` e as
- *     quatro que ancoravam em fatia: `automacao-troca-de-funil-transfere-o-negocio`,
- *     `comanda-invariantes-no-schema`, `papel-do-agente-publicado`,
- *     `retencao-todo-piso-tem-dono`). O pior: o gate do realtime media a
- *     publicação do primeiro dos SEIS lotes `foreach t in array array[...]` —
- *     12 tabelas onde o arquivo instala 29.
- *
- * NÃO MEDIDO aqui: o comportamento em runtime (quem prova isso é `pnpm test:db`),
- * e sondas que ancoram em número de LINHA em vez de texto — a cerca só olha
- * âncoras sobre o texto do arquivo.
- *
- * As três formas certas (CLAUDE.md, item 10):
- *   (a) pergunte ao BANCO depois de aplicar (`pnpm test:db ...`) — é o que o
- *       cliente terá;
- *   (b) ancore na ÚLTIMA (`lastIndexOf`, `.at(-1)` sobre `matchAll`, ou as duas
- *       pontas de uma varredura em ORDEM — o baseline aplica todos os lotes);
- *   (c) `indexOf(literal, deslocamento)` — deslocamento declarado é escolha
- *       medida, não descuido.
- *
- * Uma âncora na PRIMEIRA pode ser de propósito (ex.: achar a fronteira
- * dump/apêndice). Nesse caso ela se declara na linha:
- *
- *     // sonda-do-baseline: primeira-de-proposito — <por quê>
- *
- * A cerca reprova a exceção órfã: declaração sem âncora de primeira ocorrência
- * que se repita é declaração vencida, e vira vermelho.
- */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -82,19 +32,8 @@ function arquivosDe(dir: string): string[] {
   return achados;
 }
 
-/**
- * Identificadores que seguram o CONTEÚDO do baseline (`const x = ler("supabase/baseline.sql")`).
- *
- * Não basta o arquivo citar o baseline: uma sonda que lê o arquivo em outra
- * variável, ou que trabalha sobre linhas (`split("\n")`), não ancora em índice
- * de texto — e este scanner mede índice de texto.
- */
 export function identificadoresLigados(fonte: string): Set<string> {
   const ids = new Set<string>();
-  // O casamento NÃO consome o lado direito: com `=\s*([\s\S]{0,300}?);` o
-  // casamento andava até o primeiro `;` e engolia a linha seguinte quando o lado
-  // direito abre um literal (`const fonte = [`), de modo que o
-  // `const x = ler("…/baseline.sql")` de dentro do literal nunca era visto.
   const re = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]*)?=\s*/g;
   for (const m of fonte.matchAll(re)) {
     const fim = m.index! + m[0]!.length;
@@ -145,10 +84,6 @@ export function varrer(fonte: string): Ancoragem[] {
     /([A-Za-z_$][\w$]*)\s*\.\s*(indexOf|lastIndexOf|search|match|matchAll)\s*\(\s*([/'`"])/g;
 
   for (const m of fonte.matchAll(re)) {
-    // SEM a vírgula inicial: `[, a, b] = [x, y, z]` PULA o primeiro elemento, e o
-    // resto desalinha — `receptor` virava o método, `ids.has(receptor)` dava
-    // falso em toda âncora e a varredura devolvia [] sempre. O controle positivo
-    // do primeiro teste existe exatamente para pegar esta classe de defeito.
     const [receptor, metodo] = [m[1]!, m[2]!];
     if (!ids.has(receptor)) continue;
     const abre = m.index! + m[0]!.length - 1;

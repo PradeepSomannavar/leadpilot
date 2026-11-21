@@ -8,22 +8,6 @@ import { describe, expect, it } from "vitest";
 import { IDIOMA_PADRAO, IDIOMAS } from "@/lib/i18n/idiomas";
 import { REGISTRO_DE_IDIOMAS } from "@/lib/i18n/registro";
 
-/**
- * O CATÁLOGO DE UM IDIOMA TEM FORMA — e completude não é cobrada.
- *
- * ─── A linha de corte ──────────────────────────────────────────────────────
- *
- * A decisão do dono (doc 18, 2) é que frase sem tradução cai no português em
- * vez de reprovar quem contribui. Então nada aqui conta chave faltando. O que
- * reprova é o que quebraria a tela no dia em que o idioma for servido e que
- * ninguém veria antes: valor vazio, placeholder perdido (`{data}` que some da
- * frase e deixa o `.replace` sem alvo) e padrão de data que ainda carrega a
- * preposição portuguesa (`'de'`) ou que o date-fns recusa formatar.
- *
- * O catálogo mora em `lib/i18n/traducoes/<codigo>.json`, plano, com o texto em
- * português como chave — o formato que o PR #773 trouxe e o PROG-022 adotou.
- */
-
 const RAIZ = join(__dirname, "..", "..");
 const PASTA = join(RAIZ, "lib", "i18n", "traducoes");
 
@@ -91,14 +75,6 @@ const LEITOR = "lib/i18n/catalogos.ts";
 
 const IMPORTACAO = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)["']([^"']+)["']/g;
 
-/**
- * Os catálogos que uma fonte importa, pelo código do idioma.
- *
- * Pelo caminho RESOLVIDO, e não pelo texto do import: `./traducoes/tr.json`
- * de dentro de `lib/i18n` não contém `i18n/traducoes/`, e passava pela versão
- * anterior desta guarda. Cobre `from` (import e re-export), `import()`
- * dinâmico e `require`.
- */
 function catalogosImportados(caminho: string, fonte: string): string[] {
   const codigos: string[] = [];
   for (const [, alvo = ""] of fonte.matchAll(IMPORTACAO)) {
@@ -127,10 +103,6 @@ describe("o catálogo só viaja para o navegador pelo leitor, e só o de quem ap
   });
 
   it(`só ${LEITOR} importa catálogo, e nunca o de um idioma em construção`, () => {
-    // Um catálogo importado vai no pacote de TODO usuário. O de um idioma em
-    // construção não é servido a ninguém: seriam centenas de KB por uma língua
-    // que ninguém pode escolher. O de um idioma visível entra uma vez, pelo
-    // leitor — espalhado por telas, cada uma o arrastaria de novo.
     const visiveis = new Set<string>(IDIOMAS);
     const indevidos: string[] = [];
     const varrer = (pasta: string) => {

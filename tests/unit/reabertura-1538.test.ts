@@ -1,19 +1,3 @@
-/**
- * A ESCOLHA POR FUNIL DA RETOMADA (issue #1538).
- *
- * O que este arquivo tranca:
- *  - o PADRÃO é `mesmo_registro`: funil sem `settings.reabertura` (ou com
- *    qualquer lixo na chave) continua reabrindo como sempre, e a issue exige
- *    isso como primeiro critério de aceite;
- *  - a recusa `reabertura_cria_novo` só nasce das TRÊS condições juntas (funil
- *    `novo_negocio` × negócio encerrado × etapa de destino ABERTA) — levar um
- *    encerrado para a etapa de ganho/perda é outro desfecho, e quem decide é o
- *    trigger, como antes;
- *  - o clone (P-01) só aceita origem encerrada quando o funil de ORIGEM é
- *    `novo_negocio`, e o payload do clone carrega `retomado_de_lead_id`;
- *  - a tripla da migration 0425 (arquivo × apêndice do baseline × MANIFEST) e a
- *    coluna nos tipos gerados.
- */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

@@ -1,29 +1,3 @@
-/**
- * A MENÇÃO DA NOTA INTERNA IGNORA ACENTO (#4071) — uma regra, nos dois sentidos.
- *
- * ─── O defeito, medido na tela ──────────────────────────────────────────────
- *
- * Na nota interna, `@andreia` não achava a colega **Andréia**: o filtro de
- * `opcoesDeMencao` comparava `opcao.rotulo.toLowerCase().includes(q)`, e
- * `'andréia'.includes('andreia')` é falso — acento é OUTRA letra para
- * `String.includes`. Numa equipe com Andréia, Letícia e João a menção falhava
- * justo com quem tem acento no nome, e quem digita é o atendente, rápido.
- *
- * ─── O que este arquivo prende ──────────────────────────────────────────────
- *
- * 1. os dois sentidos: sem acento acha com acento, e com acento acha sem;
- * 2. caixa: `ANDREIA`, `Andreia` e `andreia` caem no mesmo lugar;
- * 3. o RÓTULO EXIBIDO continua exatamente como está cadastrado — a correção é
- *    na COMPARAÇÃO, nunca no texto que a pessoa lê (e é esse texto que vai
- *    gravado no corpo da nota, ver o comentário de `opcoesDeMencao`);
- * 4. o vazio devolve a lista inteira, na ordem, e o que não casa devolve nada;
- * 5. membro sem nome continua não sendo achável por pedaço de id (regra que já
- *    existia e que uma normalização larga demais poderia afrouxar).
- *
- * A regra é a do repo, não uma nova: `termoSemAcento` (`lib/inbox/termo-de-busca.ts`),
- * a mesma que o banco espelha em `f_unaccent` e que a busca do Inbox usa. Um
- * `normalize("NFD")` solto aqui viraria a quarta cópia da mesma conta.
- */
 import { describe, expect, it } from "vitest";
 
 import { opcoesDeMencao, type MembroDeMencao } from "@/components/inbox/composer/MentionMenu";
@@ -45,9 +19,6 @@ describe("#4071 — a menção casa sem acento, dos dois lados", () => {
     const achados = opcoesDeMencao(EQUIPE, "andreia", t);
 
     expect(achados.map((o) => o.membro.user_id)).toEqual(["u-andreia"]);
-    // O texto exibido (e gravado na nota) é o do cadastro: a normalização é da
-    // comparação. Sem esta linha, "consertar" apagando o acento do rótulo
-    // passaria nos casos de busca e estragaria a nota de todo mundo.
     expect(achados[0]!.rotulo).toBe("Andréia Souza");
   });
 
@@ -94,9 +65,6 @@ describe("#4071 — a menção casa sem acento, dos dois lados", () => {
   });
 
   it("membro sem nome continua não sendo achado por pedaço de id", () => {
-    // Regra declarada no comentário da função: o rótulo é o que se busca, e o
-    // uuid não é nome de ninguém. Uma normalização larga demais não pode abrir
-    // essa porta.
     expect(ids("u-sem-nome")).toEqual([]);
     expect(ids("sem-nome")).toEqual([]);
     // Ele aparece na lista sem filtro, e é isso que a tela mostra.

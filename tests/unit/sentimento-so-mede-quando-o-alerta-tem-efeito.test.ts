@@ -1,27 +1,3 @@
-/**
- * O SENTIMENTO SÓ PAGA O MODELO QUANDO O ALERTA TEM QUEM O CONSUMA.
- *
- * `workers/ai-sentiment-worker.ts` roda uma vez por MENSAGEM recebida. O efeito
- * dele é o `ai.sentiment_alert`, que vira `triggerHandoff` — e o handoff recusa
- * toda conversa em que a IA não pode atender (`elegib && !elegib.permite`,
- * `lib/ai/handoff/orchestrator.ts`, "GATE DE ELEGIBILIDADE"). O worker só pulava
- * a trava da lista; nos outros vetos (uma pessoa no comando, conversa
- * silenciada, contato passado a humano) ele pagava o modelo e o alerta morria
- * no handoff. Os pedidos do cliente também não rodam ali:
- * `perguntarOsPedidosDoCliente` devolve `null` sem `iaPodeResponder`.
- *
- * E o resolvedor do modelo (três leituras e uma decifragem) rodava ANTES de
- * qualquer guarda — inclusive para mensagem sem texto, que pula logo depois.
- *
- * O controle positivo é a conversa elegível: ela tem de continuar disparando o
- * alerta, senão "não chama o modelo" passaria por um worker que não faz nada.
- *
- * Canal desativado pelo operador (#2436) entra na mesma tabela: o veto mora na
- * régua (`lib/ai/elegibilidade/gate.ts`, `canal_desativado`, entrou em
- * `2cfe06a7b`) e o `processSentiment` o consulta ANTES de resolver o modelo.
- * A linha abaixo é o que vigia esse veto no lugar onde ele mora — a régua é
- * exercitada de verdade, sem dublê do worker.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const envMock: Record<string, string> = {

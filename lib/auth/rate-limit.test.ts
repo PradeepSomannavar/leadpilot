@@ -1,11 +1,3 @@
-/**
- * Issue #64 — o teto existe e conta as duas coisas.
- *
- * Sem Upstash configurado o `checkRateLimit` cai para o contador em memória do
- * processo, que é exatamente o que este teste quer exercitar: o caminho real,
- * sem mock do limitador. O que se mocka é só o `headers()` do Next, para
- * escolher o IP de cada tentativa.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { headers } from "next/headers";
@@ -82,10 +74,6 @@ describe("sem IP identificável — o balde global que era um DoS", () => {
   }
 
   it("não barra por IP quando não há de onde tirar o IP", async () => {
-    // A versão anterior jogava TODA tentativa sem header num único balde
-    // (`opaque("sem-ip")`). Como o kit self-host expõe o app sem proxy, esse era o
-    // caminho NORMAL: 60 requisições anônimas trancavam o login da instalação
-    // inteira, e o atacante dividia o balde com as vítimas em vez de ficar isolado.
     const { authRateLimited } = await import("./rate-limit");
     semNenhumHeaderDeIp();
     const limites = { ip: 3, windowSec: 300 };
@@ -99,9 +87,6 @@ describe("sem IP identificável — o balde global que era um DoS", () => {
   });
 
   it("mas o teto por CONTA continua valendo sem IP — é ele que barra força bruta", async () => {
-    // O contrapeso que impede a leitura preguiçosa "sem IP não tem limite": a
-    // proteção que realmente importa contra adivinhação de senha não depende de IP,
-    // e é exatamente a desenhada para o ataque distribuído.
     const { authRateLimited } = await import("./rate-limit");
     semNenhumHeaderDeIp();
     const limites = { ip: 100, id: 2, windowSec: 300 };

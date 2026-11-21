@@ -283,13 +283,6 @@ describe("LeadSubmitted por clique: banco", () => {
   });
 });
 
-/**
- * Doc 199, pergunta 2 = A: o clique em anúncio é dado pessoal (`ctwa_clid` liga a
- * pessoa ao anúncio na Meta). A anonimização não EXCLUI o contato, então o
- * `on delete cascade` nunca dispara num pedido do titular — quem apaga é o
- * gatilho da virada de `is_anonymized` (migration 0806). O controle negativo é o
- * contato vizinho: um `delete` sem o filtro de contato apagaria os dele também.
- */
 describe("LeadSubmitted por clique: anonimização (LGPD)", () => {
   it("anonimizar o contato apaga os cliques dele e preserva os do vizinho", () => {
     const out = sql(`begin; ${setup}
@@ -322,13 +315,6 @@ describe("LeadSubmitted por clique: anonimização (LGPD)", () => {
   });
 });
 
-/**
- * Doc 199, pergunta 1 = A: a prova COMPORTAMENTAL que `PROVA_PROPRIA` de
- * `rls-completude-varredura.test.ts` cita. A tabela é deny-all como
- * `ad_conversion_dispatches`: quem entra pelo navegador, logado ou não, leva
- * `permission denied` — não "zero linhas", que é o que uma policy aberta por
- * engano também devolveria a quem não tem dado.
- */
 describe("meta_ctwa_click_dispatches: o navegador não lê nem escreve", () => {
   function erroSob(papel: string, comando: string): string | null {
     try {

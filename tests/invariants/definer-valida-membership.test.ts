@@ -2,23 +2,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_VIEWER, seedGov, sql } from "./gov-helpers";
 
-/**
- * Migration 0149 — SECURITY DEFINER valida a ORGANIZAÇÃO de quem chamou.
- *
- * Veio de um relatório de segurança da comunidade (auditoria da v1.0.0). A
- * varredura da 0116 (hardening-definer-varredura.test.ts) pergunta "QUEM pode
- * executar esta função?"; nunca "a função confere DE QUAL organização é quem
- * executou?". São perguntas diferentes, e o furo vivia exatamente no vão entre
- * as duas: `emit_event` e `retrieve_top_k_chunks` são — corretamente —
- * executáveis por `authenticated`, e usavam o `p_organization_id` do ARGUMENTO
- * como único filtro de tenant. Rodando como `postgres`, contornavam a RLS.
- *
- * Este arquivo mede a pergunta que faltava, e mede as DUAS direções: o ataque
- * tem de falhar E o uso legítimo tem de continuar passando. Sem os controles
- * positivos, uma função que lançasse exceção SEMPRE (ou que não existisse)
- * deixaria esta suíte verde pelo motivo errado.
- */
-
 /** Org vizinha (a vítima) — namespace próprio para não colidir com gov/rls-isolation. */
 const VIZINHA_ORG = "dddddddd-0000-4000-8000-000000000001";
 const VIZINHA_AGENT = "dddddddd-2222-4000-8000-000000000001";
@@ -68,11 +51,6 @@ function seedKb(): void {
   `);
 }
 
-/**
- * Roda `select` como o usuário dado e devolve `{ ok, stderr }`.
- * Diferente de `writeCountAs`, aqui interessa a exceção que a FUNÇÃO lança
- * (`caller_not_authorized_for_org`), não a negativa da RLS.
- */
 function callAs(userId: string, select: string): { ok: boolean; stderr: string } {
   try {
     const out = sql(`

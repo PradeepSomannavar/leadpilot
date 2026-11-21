@@ -1,13 +1,3 @@
-/**
- * #3813 — A ESCOLHA DO FLUXO CHEGA À GUARDA DE AGENDA DO TICK.
- *
- * `createSupabaseAdminClient(...).assertAgenda` é a guarda que o motor do
- * follow-up roda antes de avançar cada passo. Ela chamava
- * `assertAgendaEffectSupabase` SEM `escolhaNoEnvio`: a guarda lia o padrão
- * (`adiar`) e um fluxo em `nao_enviar` esperava o compromisso passar e então
- * enviava. Os testes do turno usam um dublê no lugar desta guarda — sem este
- * arquivo, apagar a leitura da escolha aqui deixava a suíte verde.
- */
 import { describe, expect, it, vi } from "vitest";
 
 const leitura = vi.hoisted(() => ({ escolha: "nao_enviar" as string }));

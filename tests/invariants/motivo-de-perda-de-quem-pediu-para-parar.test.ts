@@ -1,16 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * O motivo com que a ingestão fecha o negócio de quem respondeu PARAR
- * (`opted_out_of_messages`, migration 0513, PR #2049) passa pelo trigger
- * `fn_validate_lost_reason_required` do baseline.
- *
- * Precisa de Postgres de verdade: o fechamento (`encerraDemanda`) NUNCA lança —
- * se o trigger recusasse o motivo com 22023, o negócio ficaria aberto e só o
- * log saberia. O controle negativo prova que o trigger está armado (um motivo
- * fora do vocabulário é recusado no MESMO funil).
- */
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

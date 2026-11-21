@@ -1,18 +1,3 @@
-/**
- * Wave 2 — o slot: gate de ALTURA CONSTANTE do card (Lei B da §5).
- *
- * Critério, sem margem: `Set(alturas de todos os cards).size === 1`.
- * O card não pode crescer com o dado — título de 2 linhas, valor ausente, tag a
- * mais ou a menos não podem mudar a altura.
- *
- * A mensagem de falha NUNCA é um número solto: lista cada altura distinta com os
- * cards que a têm, para dizer *o que* faz o card crescer, não só *que* cresce.
- *
- * Linha de base da Wave 0 (medida, não estimada): min 116 · max 154 · 38px de
- * variação em 10 cards. É esse 38 que a Wave 2 tem de zerar.
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-wave-2.ts
- */
 
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Page } from "@playwright/test";
@@ -31,9 +16,6 @@ interface CardMedida {
 }
 
 async function medirCards(page: Page): Promise<CardMedida[]> {
-  // O dev server recompila enquanto alguém edita o card: o board remonta e some
-  // por instantes. Esperar o card reaparecer é determinístico; medir sem esperar
-  // produz "board vazio" que é artefato de ambiente, não defeito do produto.
   await page
     .locator(`[${CARD_ATTR}]`)
     .first()
@@ -78,12 +60,6 @@ function relatorioAlturas(cards: CardMedida[]): string {
     .join("\n");
 }
 
-/**
- * Medidas reais da linha de base da Wave 0 — as 5 alturas distintas medidas no
- * board antes do slot. Servem ao `DEMO=1`, que imprime a mensagem de falha sem
- * precisar do navegador: o formato do relatório fica auditável mesmo quando o
- * board está fora do ar ou já corrigido.
- */
 const BASELINE_WAVE_0: CardMedida[] = [
   { titulo: "Marina Costa — clareamento", altura: 116, largura: 302, elementos: 4 },
   { titulo: "Rogério Paiva — avaliação inicial", altura: 119, largura: 302, elementos: 4 },
@@ -127,9 +103,6 @@ async function main(): Promise<void> {
   await login(page, USER);
   await gotoBoard(page);
 
-  // AUTOTESTE DO INSTRUMENTO (`SELFCHECK=1`): infla um card por CSS e exige que
-  // o gate REPROVE. Um gate que só foi visto passando não é gate — é carimbo.
-  // Isto não toca código de produção: é estilo injetado na página do teste.
   if (process.env.SELFCHECK === "1") {
     await page.addStyleTag({
       content: `[${CARD_ATTR}]:first-of-type { padding-bottom: 40px !important; }`,

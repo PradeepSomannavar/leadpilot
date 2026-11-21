@@ -1,10 +1,3 @@
-/**
- * Campanha de texto em balões (migration 0765, PR #3329 de @imcempreendimentos).
- *
- * Importa o código de produção (`lib/campanhas/baloes.ts`), que é o MESMO
- * caminho da rodada e do envio de teste: divisão, teto de balões, um
- * `recordSend` por balão e parada no primeiro balão que falha.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";

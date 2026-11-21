@@ -1,15 +1,3 @@
-/**
- * O CLIMA DA CONVERSA PELO SYSTEM ONE — e a normalização, que é onde mora o risco.
- *
- * O worker grava `sentiment_score` de 0 a 1 e compara com um limiar configurável
- * (default 0.3) para abrir handoff. O System One devolve a posição numa escala de
- * NÍVEIS: com 5 níveis, um número contínuo entre 0 e 4.
- *
- * Trocar a origem do número sem acertar a escala moveria o limiar de todo mundo em
- * silêncio — um 2.0 (neutro) lido como 2.0 numa régua de 0..1 abriria handoff em
- * toda conversa morna. Por isso a normalização tem teste próprio, com os extremos e
- * o meio, e não uma conferência "parece certo".
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { medirClima, NIVEIS_DE_CLIMA } from "@/lib/ai/decisao/clima";
@@ -123,9 +111,6 @@ describe("medirClima", () => {
   });
 
   it("score fora da escala não vira nota — vira ausência", async () => {
-    // Defesa contra o contrato do fornecedor mudar (mais níveis, outra base) sem
-    // ninguém perceber: um número fora da faixa normalizaria para algo plausível
-    // e ERRADO, e o limiar de handoff passaria a disparar por régua trocada.
     const r = await medirClima(
       { organizationId: novaOrg(), mensagem: "oi" },
       { buscarChave: async () => "tsk_x", fetchImpl: vi.fn().mockResolvedValue(respostaComScore(99)) },

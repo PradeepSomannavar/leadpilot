@@ -1,10 +1,3 @@
-/**
- * A RECUPERAÇÃO DE SENHA FALA O IDIOMA DO VISITANTE — INCLUSIVE O RÓTULO DO E-MAIL.
- *
- * O #3100 fez a casca das telas de acesso seguir o idioma do navegador, mas o rótulo « Email » do formulário de
- * recuperação estava escrito cru, fora de t(): em espanhol a tela dizia « Email » no meio de um formulário em espanhol
- * (medido pela tela na prova do #3100). Em português, byte a byte como antes.
- */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

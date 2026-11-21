@@ -1,15 +1,3 @@
-/**
- * Criar contato SEM sair da marcação.
- *
- * O que esta suíte protege: quem marca horário costuma estar com a pessoa na
- * frente, e ela nem sempre já é contato. Antes deste atalho o fluxo PARAVA aqui
- * — era preciso abandonar a marcação, ir até Contatos, criar, voltar e
- * recomeçar. O termo digitado vira o nome, e o contato volta **selecionado**.
- *
- * O caso 3 é o que mais importa e o mais fácil de quebrar numa refatoração: se
- * `onCriado` deixar de propagar o id, o contato nasce e a marcação continua sem
- * ninguém — sem erro nenhum na tela.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

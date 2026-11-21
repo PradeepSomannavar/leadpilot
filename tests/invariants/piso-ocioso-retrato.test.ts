@@ -1,26 +1,3 @@
-/**
- * O RETRATO DO PISO OCIOSO RODA CONTRA O BASELINE — e não fecha o portão com
- * trabalho na fila (#3731).
- *
- * `SQL_DO_RETRATO` (`lib/cron/piso-ocioso.ts`) é uma consulta só, com um
- * `exists` por recurso. Os testes unitários semeiam o retrato e nunca executam
- * a consulta, e a regra de falha do portão ("não sei" = roda) torna um erro
- * nela INVISÍVEL: uma coluna com o nome errado não reprova nada, apenas abre
- * todos os portões para sempre e devolve o piso ocioso inteiro. Este arquivo
- * roda a consulta de verdade e cobra os dois lados:
- *
- * 1. banco recém-instalado → as filas saem `false` (a consulta EXECUTOU — o
- *    erro daria `true` em todas);
- * 2. o trabalho que a rodada faz e o predicado da fila não enxergava → `true`.
- *    São os dois casos em que a rodada faz MAIS do que o `select` principal:
- *    - `agenda-reminder` chama `fn_resolver_avisos_de_lembrete_expirados`, que
- *      resolve o aviso de remetente cujo compromisso já passou. Sem compromisso
- *      futuro o portão fechava e o aviso ficava aberto na Central;
- *    - `mcp-oauth-revogacao` poda os pedidos de autorização vencidos há mais de
- *      um dia. Sem credencial vencida o portão fechava e a poda não rodava.
- *
- * Roda só no CI e em `pnpm test:db` (precisa de Postgres).
- */
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -147,9 +124,6 @@ describe("retrato do piso ocioso contra o baseline", () => {
   });
 
   it("entrada aceita sem desfecho mantém o webhook-replay acordado; a da captação e a fora da janela não", async () => {
-    // O 200 já saiu quando esta linha fica `received`: se o portão não a enxergar,
-    // o provedor não reentrega e a mensagem para no arquivo. O filtro de canal vem
-    // por parâmetro, que só um Postgres de verdade prova que casa.
     const canal = String(CANAIS_QUE_RESPONDEM_ANTES[0]);
     const aceita = randomUUID();
     const captacao = randomUUID();
@@ -177,12 +151,6 @@ describe("retrato do piso ocioso contra o baseline", () => {
   });
 
   it("evento de roteamento na fila mantém o routing-worker acordado — o recente em `processing` não", async () => {
-    // #3878: a rota fazia DUAS leituras de `event_log` por minuto, ociosas, só
-    // para descobrir que não havia `conversation.routing_requested` a drenar.
-    // O portão tem de enxergar exatamente as duas coisas que a rodada enxerga:
-    // o `pending` vencido e o `processing` acima da janela de 5 min — e NÃO o
-    // `processing` recente, que é um handler rodando (reclamá-lo seria tirar a
-    // linha de quem está com ela).
     const inserir = async (status: string, idade: string): Promise<string> => {
       const id = randomUUID();
       await semFk(

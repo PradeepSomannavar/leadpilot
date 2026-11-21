@@ -4,34 +4,6 @@ import { renderAgora, rotuloLocal } from "@/lib/tempo/agora";
 import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 import { fusoDaOrganizacao } from "@/lib/agent-engine/agent/fuso-da-org";
 
-/**
- * O MODELO PRECISA SABER QUE DIA É HOJE — e no fuso de quem instalou.
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * O ritual de abertura do turno entregava checkpoint, funil, notas e histórico,
- * e nenhum relógio. Sem data, "quinta às 14h" não vira `starts_at`, e
- * `crm_book_appointment` nunca é chamada — o agente cai no "vou confirmar com a
- * equipe" e a consulta não é marcada. Medido numa instalação real: o dono do
- * produto escreveu no system prompt do agente dele um parágrafo inteiro
- * ensinando a IA a inferir a data pelo carimbo da última mensagem.
- *
- * ─── O INSTANTE DE PROVA, e por que é este ─────────────────────────────────
- *
- * `2026-09-04T03:30:00Z` foi escolhido porque cai em dias DIFERENTES nos dois
- * fusos do mesmo país:
- *
- *   America/Sao_Paulo (-3) → sexta-feira, 04/09/2026, 00:30
- *   America/Manaus    (-4) → quinta-feira, 03/09/2026, 23:30
- *
- * Um instante do meio da tarde passaria com uma implementação que ignorasse o
- * fuso e imprimisse o UTC cru — a hora sairia errada, mas o DIA DA SEMANA
- * bateria, e é o dia da semana que a pessoa diz ao marcar. Aqui não: com o fuso
- * ignorado, o bloco diria "sexta" para a clínica de Manaus na quinta à noite, e
- * o teste reprova. É o caso de controle do arquivo — sem ele, `toISOString()`
- * cru passaria.
- */
-
 /** Sexta em São Paulo, quinta em Manaus — ver o cabeçalho. */
 const INSTANTE = new Date("2026-09-04T03:30:00Z");
 
@@ -55,33 +27,19 @@ describe("renderAgora — o bloco que diz ao modelo que horas são", () => {
   });
 
   it("entrega o instante absoluto no formato que as ferramentas exigem de volta", () => {
-    // `crm_book_appointment.starts_at` e `crm_schedule_followup.promised_at` são
-    // `z.string().datetime({ offset: true })`. O modelo copia daqui em vez de
-    // montar — e montar é onde ele erra o fuso.
     expect(renderAgora(INSTANTE, "America/Sao_Paulo")).toContain(
       "instante_absoluto: 2026-09-04T03:30:00.000Z",
     );
   });
 
   it("fuso inválido NÃO derruba o turno — degrada para o padrão", () => {
-    // `America/Asunción` com acento é o caso real que `lib/tempo/fusos.ts`
-    // documenta: `Intl.DateTimeFormat` lança `RangeError`. Este bloco é montado
-    // ANTES da chamada de modelo; um throw aqui mata o atendimento inteiro e o
-    // sintoma chega ao dono como agente mudo.
     expect(() => renderAgora(INSTANTE, "America/Asunción")).not.toThrow();
-    // ⚠️ NÃO BASTA CONFERIR O RÓTULO ENTRE PARÊNTESES. Este caso já foi assim, e
-    // uma sabotagem o pegou passando: `renderAgora` que colasse
-    // "(America/Sao_Paulo)" no texto e formatasse a hora em UTC ficava verde.
-    // O que prova a degradação é a SAÍDA ser idêntica à do fuso padrão.
     const comPadrao = renderAgora(INSTANTE, FUSO_PADRAO);
     expect(renderAgora(INSTANTE, "America/Asunción")).toBe(comPadrao);
     expect(renderAgora(INSTANTE, "")).toBe(comPadrao);
   });
 
   it("não cita ferramenta interna — o bloco entra no prompt de todo turno", () => {
-    // A abertura já é varrida por `entrega-de-capacidade.test.ts`, que exige que
-    // o nome de uma ferramenta ENTREGUE ao Operador não sobre no texto. Um bloco
-    // novo que citasse tool furaria aquela guarda por uma porta que ela não olha.
     const bloco = renderAgora(INSTANTE, "America/Sao_Paulo");
     for (const nome of ["update_lead_state", "save_lead_note", "send_message", "crm_"]) {
       expect(bloco).not.toContain(nome);

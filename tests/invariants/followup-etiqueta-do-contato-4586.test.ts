@@ -11,39 +11,6 @@ import { isolarFixtureDeFollowup } from "./followup-isolamento";
 import { criarOrigemDeFollowup } from "./followup-service-origin";
 import { relogioAncoradoNoBanco } from "./followup-relogio";
 
-/**
- * A CONDIÇÃO «ETIQUETA DO CONTATO» ENXERGA A ETIQUETA QUE A CAMPANHA GRAVOU NO CONTATO (#4586).
- *
- * ## O defeito, medido na `main`
- *
- * O produto grava marcador em duas caixas que não são a mesma: `crm_leads.tags`
- * (do negócio, «Editar negócio») e `contacts.tags` (da pessoa, Inbox e ficha).
- * A campanha de prospecção usa a SEGUNDA — `marcarEtiquetasDaCampanha` com
- * `config.contact_tags`, vinda do «Público ou segmento».
- *
- * O #4606 já copia essas etiquetas para o card NO NASCIMENTO, e declara o
- * limite: «vale para os cards criados a partir da atualização; os que já
- * existem não mudam». Para card antigo — e para etiqueta posta no contato por
- * fora da campanha, que nunca chega ao card — a condição do follow-up
- * respondia «não tem» e o fluxo caía sempre no ramo padrão, com a tela dizendo
- * «O contato tem a etiqueta…». É essa metade que este arquivo prova: a etiqueta
- * que já está gravada em `contacts.tags` passa a decidir o ramo.
- *
- * ## O que este arquivo congela
- *
- * 1. campanha de nicho X com card ANTIGO (sem etiqueta no card) → ramo do X,
- *    pelo caminho de PRODUÇÃO do tick (`createPgAdminClient`);
- * 2. etiqueta manual no CARD continua valendo — a união não troca de caixa;
- * 3. card antigo, sem etiqueta em nenhuma das duas caixas, não quebra a
- *    condição: ela responde «não» e o fluxo segue (sem erro, sem inscrição morta);
- * 4. o adapter `pg` puro (o do worker 24/7, `createPgAdminClient`) responde o
- *    mesmo que o adapter REST — a régua é uma só.
- *
- * Roda contra o Postgres efêmero de `pnpm test:db` (sem PostgREST): o caminho
- * Supabase é exercitado por `pgComoSupabase`, que traduz `.from(...).select(...)`
- * em SQL de verdade.
- */
-
 if (!process.env.TEST_DB_CONTAINER) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
 }
@@ -96,12 +63,6 @@ interface Fixture {
   stageId: string;
 }
 
-/**
- * Um lead como uma instalação que rodou campanha ANTES do #4606 deixa: contato
- * com as etiquetas do nicho e negócio sem etiqueta (`negocioBase` só passou a
- * copiar a lista para o card depois daquela atualização). `etiquetasDoCard`
- * também serve para o caso da etiqueta posta à mão no card.
- */
 async function seedLeadDacampanha(params: {
   etiquetasDoContato: string[];
   etiquetasDoCard: string[];

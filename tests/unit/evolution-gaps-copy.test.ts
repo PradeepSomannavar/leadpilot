@@ -4,17 +4,6 @@ import { boaNoticia, montaLacunas } from "@/components/ai/EvolutionGaps";
 import { descricaoResultado, taxaDeAjuda } from "@/app/app/ai/evolution/_client";
 import { aggregateEvolution, type EvolutionInput } from "@/lib/ai/evolution/aggregate";
 
-/**
- * Estes dois pedaços são INALCANÇÁVEIS pela tela nas orgs que temos: basta um
- * funil com um passo sem etapa para a lista de lacunas nunca esvaziar, e a taxa
- * de ajuda desta org não cai na faixa abaixo de 0,1. Sem teste, nenhuma das duas
- * lógicas teria prova executável — e as duas nasceram justamente de zeros
- * lisonjeiros, o defeito que passa despercebido por parecer boa notícia.
- *
- * Cada caso asserta a frase ESPECÍFICA do ramo, não uma string comum a vários:
- * o caso sem evidência nenhuma passaria por engano se o texto fosse a
- * meia-verdade de outro ramo, porque o pedaço citado aparece nos dois.
- */
 describe("boaNoticia — cada afirmação precisa da sua própria evidência", () => {
   it("sem busca na base, NÃO afirma que as perguntas foram respondidas", () => {
     const t = boaNoticia(0, 12, 3);
@@ -58,13 +47,6 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
   });
 });
 
-/**
- * O ciclo "vejo a lacuna → conserto" é feito de TRÊS coisas que ninguém guardava:
- * para onde o botão aponta, o que ele promete fazer, e os nomes dos passos. As
- * duas primeiras eram só prova de browser (que não roda no CI); a terceira já
- * tinha divergido uma vez — o painel traduzia os sete passos por conta própria
- * enquanto a tela usava `ROTULO_DO_PASSO`, e nada ficava vermelho.
- */
 describe("lacuna de funil — o botão fecha o ciclo, e o ciclo tem guarda", () => {
   const semFuniz = {
     pipelines_evaluated: 1,
@@ -108,9 +90,6 @@ describe("lacuna de funil — o botão fecha o ciclo, e o ciclo tem guarda", () 
   });
 
   it("ressalva ganho/perda, porque a tela pode não ter o que oferecer", () => {
-    // `is_won`/`is_lost` não são escritos por tela nenhuma: se o funil não tem
-    // etapa de fechamento, o destino responde "quem montou o funil precisa
-    // marcar" — e o botão teria prometido que o usuário resolve.
     const l = lacunaDe(["new", "won", "lost"]);
     expect(l.texto).toContain("«Won» and «Lost» are exceptions");
     expect(l.texto).toContain("that's for whoever installed the system");
@@ -128,10 +107,6 @@ describe("descricaoResultado — 'houve atendimento' é mensagem recebida, não 
   };
 
   it("custo alto e ZERO mensagens ainda diz que não houve atendimento", () => {
-    // O caso real: `llm_calls` inclui `connection_test` e as chamadas do
-    // flywheel, cujo cron julga turnos passados e carimba o custo no dia em que
-    // rodou. Se o custo voltar ao guarda, a ressalva some justamente no período
-    // em que ela é necessária — e este teste fica vermelho.
     const t = descricaoResultado({ ...base, cost_cents: 1200, handoff_rate: 0.5 });
     expect(t).toContain("There was no activity in this period, so the zeros below mean \"nothing happened,\" not \"it went badly.\" Change the dates above to a period with activity.");
   });

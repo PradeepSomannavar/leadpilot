@@ -9,28 +9,6 @@ import {
   type FollowupGateDb,
 } from "./agent-followup-gate";
 
-/**
- * #3928 (CR do mantenedor) — ESPECIALISTA DE ROTEADOR SEM NÚMERO PRÓPRIO.
- *
- * Desde a migration 0749 (#3284), um especialista de roteador de intenções pode
- * ser publicado sem número próprio (`ai_agent_versions.channel_session_id`
- * nulo). Ele atende PELO NÚMERO DO ROTEADOR: o portão do dreno
- * (`lib/ai/agents/quem-atende-a-sessao.ts`) conta os membros e o fallback do
- * roteador ATIVO naquele número.
- *
- * O adapter do gate do follow-up lia esse nulo como "canal desconhecido", e o
- * filtro `channelSessionId === canal` do #3852 nunca deixava o especialista
- * concorrer a um canal concreto. Numa organização com roteador, um fluxo de IA
- * armado SÓ por especialistas deixava de inscrever — exatamente o caminho que
- * o #3852 veio consertar.
- *
- * A régua é a MESMA do portão do dreno, na direção inversa (de agente para
- * números): `ai_routers.channel_session_id` dos roteadores com `is_active`, em
- * que o agente é `fallback_agent_id` ou membro (`ai_router_members`), sempre
- * recortado por `organization_id`. Não é uma segunda régua: são as mesmas
- * tabelas, as mesmas colunas e o mesmo `is_active` que o turno executa.
- */
-
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ORG_VIZINHA = "22222222-2222-4222-8222-222222222222";
 const POINTER = "33333333-3333-4333-8333-333333333333";
@@ -52,11 +30,6 @@ interface Consulta {
   filtros: Array<[string, unknown]>;
 }
 
-/**
- * Postgres/PostgREST de mentira: FILTRA de verdade pelos `eq`/`in` que o
- * adapter mandar. É o que torna visível uma leitura sem `organization_id` — a
- * linha da organização vizinha vazaria para a lista.
- */
 function adminDeMentira(tabelas: Tabelas): { admin: SupabaseClient; consultas: Consulta[] } {
   const consultas: Consulta[] = [];
 

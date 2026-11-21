@@ -1,11 +1,3 @@
-/**
- * O motivo cru do upstream não chega à tela — e o desconhecido não some.
- *
- * O aviso de chamada perdida nascia com o corpo `Motivo: user_ended`. Este
- * arquivo guarda as duas direções: token conhecido vira frase, token que este
- * build não conhece vira frase QUE CARREGA o token, porque a alternativa
- * (esconder) deixa quem investiga sem a única pista existente.
- */
 import { describe, expect, it } from 'vitest';
 
 import { motivoDaChamadaEmPortugues } from '@/lib/wacalls/motivo-da-chamada';

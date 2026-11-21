@@ -2,20 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { sql, lastLine } from "./gov-helpers";
 
-/**
- * A 0156 cobrada no banco que o clone recebe.
- *
- * O passo do wizard troca o funil de e-commerce que o gatilho semeia por um do
- * ramo do negócio. A troca é DELETE + INSERT das etapas, e é o tipo de operação
- * que, mal feita, destrói dado em silêncio — por isso ela mora numa função, e
- * por isso as recusas dela são exercitadas aqui contra o Postgres de verdade,
- * não contra um dobro.
- *
- * ⚠️ CADA CASO MONTA E DESMONTA O PRÓPRIO TENANT. A suíte roda contra o banco
- * efêmero do `scripts/test-db.sh`, mas um caso que herdasse o funil já trocado
- * pelo anterior mediria a precondição errada — e passaria por sorte.
- */
-
 /** Um tenant com o funil que `trg_seed_default_pipeline_for_org` semeia. */
 function criarTenant(slug: string): { org: string; pipeline: string } {
   const out = sql(`
@@ -47,10 +33,6 @@ function aplicar(org: string, pipeline: string, etapas = QUADRO): string {
 
 describe("0156 · o quadro montado no onboarding", () => {
   it("o funil semeado nasce SEM ensinar o assistente a percorrê-lo", () => {
-    // A precondição que o passo existe para corrigir. Medido no banco de
-    // desenvolvimento em 2026-08-13: 312 etapas, 4 com destino — e as 4 de
-    // organizações de teste. Se um dia o gatilho passar a semear os destinos,
-    // este caso vermelha e o passo do wizard precisa ser reavaliado.
     const { pipeline } = criarTenant("inv-0156-seed");
     const linha = lastLine(
       sql(`select count(*)::text || '|' || count(*) filter (where agent_stage_hint is not null)::text
@@ -60,9 +42,6 @@ describe("0156 · o quadro montado no onboarding", () => {
   });
 
   it("o funil semeado e o montado no onboarding chamam o card de Negócio (9080)", () => {
-    // O DEFAULT da coluna era o de loja, e nem o gatilho nem a função gravam
-    // `vocabulary`: numa clínica recém-instalada o quadro dizia "1 Pedido
-    // selecionado". O default neutro vale nos dois caminhos.
     const vocab = (pipeline: string) =>
       lastLine(
         sql(`select concat_ws('|', vocabulary->>'lead', vocabulary->>'deal', vocabulary->>'won', vocabulary->>'lost')
@@ -90,9 +69,6 @@ describe("0156 · o quadro montado no onboarding", () => {
   });
 
   it("é atômica: um INSERT que falha não deixa o funil sem coluna nenhuma", () => {
-    // O desfecho que motivou a função existir. Pelo cliente JS (sem transação),
-    // o DELETE passaria e o INSERT falharia — e o quadro ficaria VAZIO, que é
-    // pior que o quadro errado com que a pessoa começou.
     const { org, pipeline } = criarTenant("inv-0156-atomica");
     const invalido = `'[
       {"nome":"A","slug":"a_a","position":1000,"is_won":true,"is_lost":false,"agent_stage_hint":"won"},
@@ -141,9 +117,6 @@ describe("0156 · o quadro montado no onboarding", () => {
   });
 
   it("recusa quando uma etapa é destino de fonte de webhook — o cascade que apaga calado", () => {
-    // `webhook_sources.default_stage_id` é ON DELETE **CASCADE**: sem esta
-    // recusa o DELETE não falha, ele APAGA A FONTE INTEIRA, e as integrações
-    // que mandavam lead para lá param sem nada ficar vermelho.
     const { org, pipeline } = criarTenant("inv-0156-webhook");
     sql(`
       insert into public.webhook_sources
@@ -161,9 +134,6 @@ describe("0156 · o quadro montado no onboarding", () => {
   });
 
   it("não é alcançável pela chave que vai para o browser", () => {
-    // TRÊS origens de EXECUTE, e o `revoke from public, anon` sozinho deixava
-    // `authenticated` — que aqui é a perigosa, porque a organização vem por
-    // argumento: qualquer usuário logado reescreveria o funil de outro tenant.
     const quem = sql(`
       select coalesce(string_agg(g, ','), '(ninguem)') from (
         select unnest(array['anon','authenticated','public']) g

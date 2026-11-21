@@ -1,19 +1,3 @@
-/**
- * AS AUTOMAÇÕES DE DEMONSTRAÇÃO DISPARAM, E O HISTÓRICO DELAS É O QUE O MOTOR GRAVARIA.
- *
- * `scripts/seed-automacoes-e-followups.ts` grava regras em `automation_rules`
- * (`conditions` e `actions` são `jsonb`) e execuções em `automation_rule_runs`.
- * O banco aceita qualquer coisa nas duas, e a primeira versão do seed provou o
- * custo: a regra "Quem manda mensagem cai com o gerente" tinha
- * `field: "direction"`, que o motor nunca casa — medido,
- * `evaluateConditions([{field:"direction",…}], {event:{direction:"inbound"}})`
- * devolve `false` —, e o histórico mostrava `assign_owner` numa regra cuja única
- * ação era `add_tag`.
- *
- * Tudo aqui passa pelas peças REAIS: o schema da API, o `buildContext` do motor
- * sobre a linha de `event_log` que o gatilho emite, o `evaluateConditions`, e o
- * executor de `assign_owner`. Só o banco é dublê.
- */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -53,11 +37,6 @@ function regra(nome: string): RegraDeDemonstracao {
   return r;
 }
 
-/**
- * Dublê do admin client: `maybeSingle` responde pela tabela; `update … eq` é
- * aguardável e não erra. Tabela não listada devolve `null`, então uma leitura em
- * lugar inesperado aparece como contexto vazio em vez de passar despercebida.
- */
 function banco(linhas: Record<string, Record<string, unknown> | null>): SupabaseClient {
   const tabela = (nome: string) => {
     const cadeia: Record<string, unknown> = {};
@@ -100,12 +79,6 @@ function eventoDeLeadCriado(): EventRow {
 
 const CONTATO_LINHA = { id: CONTATO, organization_id: ORG, name: "Contact", tags: [] };
 
-/**
- * O banco no MUNDO de uma execução do histórico: o lead com as etiquetas de
- * então, o gerente dentro ou fora da organização, e a escrita aceita ou não.
- * É o que deixa o teste rodar o motor de verdade sobre a história de cada linha,
- * em vez de só conferir a forma dela.
- */
 function mundoNoBanco(mundo: MundoDaExecucao): SupabaseClient {
   const linhas: Record<string, Record<string, unknown> | null> = {
     crm_leads: mundo.lead ? { id: LEAD, organization_id: ORG, contact_id: null, tags: mundo.lead.tags } : null,
@@ -168,9 +141,6 @@ describe("regras de demonstração", () => {
     expect(evaluateConditions(regra(REGRA_ORCAMENTO).conditions, pede)).toBe(true);
     expect(evaluateConditions(regra(REGRA_ORCAMENTO).conditions, naoPede)).toBe(false);
 
-    // Controle do instrumento: a condição da primeira versão, no MESMO contexto,
-    // não casa. Sem isto, um avaliador que devolvesse `true` sempre deixaria o
-    // primeiro caso verde.
     expect(evaluateConditions([{ field: "direction", op: "eq" as const, value: "inbound" }], pede)).toBe(false);
   });
 
@@ -210,10 +180,6 @@ describe("regras de demonstração", () => {
 
     expect((await executor!.execute(await ctxCom(admin)(eventoDeLeadCriado()), config)).status).toBe("success");
 
-    // Até o #3974 este caso era `skipped`/`missing_input`, e era a limitação que
-    // a issue descreve: o contexto de mensagem carregava só o contato, então a
-    // ação não tinha negócio para atribuir. O negócio ABERTO do contato passou a
-    // entrar no contexto — a mesma ação, na mesma regra, agora funciona.
     const adminComNegocio = banco({
       contacts: CONTATO_LINHA,
       crm_leads: { id: LEAD, organization_id: ORG, contact_id: CONTATO, status: "open", tags: [] },
@@ -251,9 +217,6 @@ describe("histórico de demonstração", () => {
   });
 
   it("o status da execução é o que o motor agregaria dos resultados das ações", () => {
-    // Mesma régua de `runAutomationForEvent` (lib/automation/engine.ts, bloco "O
-    // AGREGADOR TAMBÉM PRECISA DIZER A VERDADE"): failed e skipped contam como
-    // não feito; todos não feitos = failed; alguns = partial.
     for (const h of historico) {
       const naoFeitas = h.actions_result.filter((a) => a.status === "failed" || a.status === "skipped").length;
       const esperado = naoFeitas === 0 ? "success" : naoFeitas === h.actions_result.length ? "failed" : "partial";
@@ -262,9 +225,6 @@ describe("histórico de demonstração", () => {
   });
 
   it("cada execução é POSSÍVEL: a regra casa com o mundo dela, e as ações de verdade devolvem o que ela grava", async () => {
-    // A forma sozinha aceitava uma linha que o motor nunca escreveria: `failed`
-    // da regra VIP com as duas ações puladas por falta de lead — e sem lead a
-    // condição `lead.tags contém vip` é falsa, então o motor nem executa a regra.
     for (const h of historico) {
       const dona = regra(h.regra);
       const evento =

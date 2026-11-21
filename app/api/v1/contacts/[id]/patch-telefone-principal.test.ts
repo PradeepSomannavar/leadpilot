@@ -1,14 +1,3 @@
-/**
- * PATCH de contato e o telefone principal (Spec 31, B2, item 6 e B2 "PATCH aceita tipo e WhatsApp").
- *
- * Chama o handler real (`patchContactHandler`) com um cliente fake.
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ─────────────────────
- * - Tirar o bloco de `primary_phone_has_extras` do handler: o caso "apagar o
- *   principal com extra → 409" cai (e o `update` aparece).
- * - Mover a checagem para DEPOIS do update: o caso "nada gravado" cai.
- * - Não copiar `phone_type` para o patch: o caso "tipo chega ao update" cai.
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/types";
@@ -30,10 +19,6 @@ interface Fake {
   atualizou: () => boolean;
 }
 
-/**
- * `existing` é a ficha como o banco a devolve; `extras` é o que a consulta de
- * `contact_phones` acha. `update` registra se algo foi gravado na ficha.
- */
 function fakeSupabase(existing: Record<string, unknown>, extras: unknown[]): Fake {
   let atualizou = false;
   const cliente = {

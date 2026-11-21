@@ -10,31 +10,6 @@ import { patchDoNome } from "@/lib/contacts/nome-da-agenda";
 import { nomeDoContato, rotuloDoContato, rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 
-/**
- * O nome salvo na agenda do celular NUNCA chega ao cliente (PR #2439, decisão
- * do mantenedor: opção A).
- *
- * Esse nome é o rótulo que alguém da empresa escreveu no celular — "Maria
- * caloteira", "João obra". Ele mora em `contacts.address_book_name`, que só a
- * equipe vê (caixa de entrada, ficha, lista). Os cinco caminhos que põem nome
- * numa mensagem são provados aqui com um contato que SÓ tem o nome da agenda:
- *
- *   - `{{nome}}` da automação e do modelo de mensagem (`renderTemplate`, que lê
- *     a linha inteira do contato — inclusive pelo caminho explícito);
- *   - o texto do follow-up (`renderizarTextoDeFollowup`, #2528), que também
- *     carrega a linha inteira (`select * from contacts`) e passa marca a marca
- *     pelo `renderTemplate`;
- *   - `{{nome}}` da campanha (`renderizar` com `nomeDoContato`, que é como a
- *     consulta de audiência o monta);
- *   - `{{nome}}` da resposta rápida da caixa de entrada (`interpolateTemplate`);
- *   - o rótulo de `rotuloDoContato`, que vai no PDF da proposta.
- *
- * E a varredura fecha a outra ponta: `patchDoNome` nunca grava a agenda em
- * `name` nem em `display_name`. O controle é `rotuloParaAEquipe`, que TEM de
- * mostrar o nome — senão o campo não serviria para nada e os vermelhos acima
- * seriam vazios por outro motivo.
- */
-
 const APELIDO = "Maria caloteira";
 
 /** A linha como o banco a devolve num `select("*")`: só a agenda tem nome. */
@@ -101,11 +76,6 @@ describe("controle: a equipe vê o nome", () => {
   });
 });
 
-/**
- * Quem LÊ a coluna. Uma lista que só encolhe: arquivo novo que cita
- * `address_book_name` reprova até alguém conferir que ele não põe o nome numa
- * mensagem, e escrever aqui o porquê.
- */
 const QUEM_LE_A_AGENDA: Record<string, string> = {
   "app/api/v1/cron/contact-names/route.ts": "a varredura que ESCREVE o campo",
   "lib/channels/meta/ingest.ts": "o app WhatsApp Business (coexistência) que ESCREVE o campo",

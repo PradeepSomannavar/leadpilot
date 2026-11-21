@@ -1,25 +1,3 @@
-/**
- * AS SEIS CONDIÇÕES CONJUNTIVAS DO BLOQUEIO POR ORÇAMENTO — uma variável por caso.
- *
- * O enforcement vivo nunca teve teste: `grep -rn assertBudget tests/` devolve
- * zero, e os dois arquivos que citam `monthly_budget_cents`
- * (`tests/unit/llm-calls-registra-falha.test.ts`, `tests/unit/seam-respeita-o-binding.test.ts`)
- * só o fixam em `null` para ele NÃO atrapalhar. Uma mudança de semântica no gate
- * atravessava `verify`, `invariants`, `build-and-size` e `e2e` verdes.
- *
- * ═══ COMO ESTE ARQUIVO É CONSTRUÍDO, E POR QUÊ ═══
- *
- * Existe UMA fixture, `BLOQUEIA`, em que as seis condições estão satisfeitas e o
- * gasto atingiu o teto — o controle negativo, que prova que o arquivo consegue
- * ver um bloqueio. Todo caso de recusa nasce dela mudando UMA variável, e o
- * helper `umaVariavel` reprova se alguém mudar duas: dois eixos de uma vez
- * significa que o caso pode passar pelo motivo errado, e um caso que acerta por
- * sorte não guarda nada.
- *
- * A pergunta que cada caso responde é sempre a mesma: *esta condição, SOZINHA,
- * impede o bloqueio?* Se a resposta puder ser "impede porque outra também
- * falhava", o caso não mede a condição que diz medir.
- */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -33,11 +11,6 @@ const AGORA = new Date('2026-08-14T12:00:00.000Z');
 const ONTEM = new Date('2026-08-13T12:00:00.000Z');
 const AMANHA = new Date('2026-08-15T12:00:00.000Z');
 
-/**
- * As seis condições satisfeitas + o gatilho (`gasto >= teto`). É o ÚNICO estado
- * deste arquivo que bloqueia; qualquer caso que dele derive mudando um campo
- * deixa de bloquear, e é isso que cada teste afirma.
- */
 const BLOQUEIA: EntradaDeOrcamento = {
   modo: 'bloquear',
   tetoCents: 5_000,
@@ -55,12 +28,6 @@ function com(patch: Partial<EntradaDeOrcamento>): EntradaDeOrcamento {
   return { ...BLOQUEIA, ...patch };
 }
 
-/**
- * Isolamento mecânico: exatamente uma chave, e com valor diferente do da
- * fixture. Sem isto, "mudei só uma coisa" seria uma promessa em prosa — e a
- * primeira pessoa a acrescentar um segundo campo num caso existente não veria
- * nada acontecer.
- */
 function umaVariavel(patch: Partial<EntradaDeOrcamento>): EntradaDeOrcamento {
   const chaves = Object.keys(patch) as (keyof EntradaDeOrcamento)[];
   expect(chaves).toHaveLength(1);
@@ -119,9 +86,6 @@ describe('condição 3 — o teto precisa ser um valor útil', () => {
   });
 
   it('teto 0 com gasto 0 segue — a inversão perfeita do gate antigo, onde `spent < 0` é falso já na primeira chamada', () => {
-    // Dois eixos de propósito: é a reprodução literal do defeito do produto —
-    // quem desativou o orçamento pela tela ("0 desativa o orçamento") levava o
-    // corte mais duro, sem ter gastado um centavo.
     expect(decidirOrcamento(com({ tetoCents: 0, gastoCents: 0 }))).toEqual({
       acao: 'seguir',
       porque: 'sem_teto',

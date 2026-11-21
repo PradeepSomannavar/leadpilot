@@ -15,18 +15,6 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-/**
- * DESMARCAR O EXEMPLO TIRA OS TRECHOS JÁ APRENDIDOS (#3042, migration 0688).
- *
- * Desmarcar chama `fn_conversa_remove_trechos_do_rag` com o org da SESSÃO e
- * leva a contagem para a resposta e para a auditoria; marcar não chama.
- *
- * ─── SABOTAGEM (linha para reverter: `route.ts`) ────────────────────────────
- * - Tirar a chamada da RPC no ramo enabled=false: cai "desmarcar remove".
- * - Chamar também ao marcar: cai "marcar não remove".
- * - Passar outro org que não o da sessão: cai "desmarcar remove" (p_org).
- */
-
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONVERSA = "22222222-2222-4222-8222-222222222222";
 

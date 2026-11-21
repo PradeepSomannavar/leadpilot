@@ -1,15 +1,3 @@
-/**
- * GET/PATCH /api/v1/ai/jev — o cartão do Jev e o interruptor dele.
- *
- * O PATCH é a porta que manda a mensagem do cliente para fora do país: aqui se
- * prova que ela só abre com papel de admin, chave validada e, na primeira vez,
- * o aceite explícito (LGPD, D6); que a organização é a da sessão; e que pedir o
- * estado que já vale não escreve nem audita.
- *
- * O dublê do banco devolve no máximo 1000 linhas por leitura sem `range`, como o
- * PostgREST (`max_rows`): a contagem da semana só passa de 1000 se a rota
- * paginar de verdade.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -385,11 +373,6 @@ describe("GET /api/v1/ai/jev", () => {
     });
   });
 
-  /**
-   * O roteador decidindo: quando o Jev não responde, a IA de sempre escolhe o
-   * agente, e a linha de erro do Jev leva `reserva_do_jev`. Sem ela o cartão
-   * dizia zero coberturas com o Jev estourando o teto em parte das mensagens.
-   */
   it("a cobertura do roteador decidindo conta em 'Vezes que a IA de sempre cobriu o Jev'", async () => {
     estado.llmCalls = [
       chamada({
@@ -407,11 +390,6 @@ describe("GET /api/v1/ai/jev", () => {
     expect(corpo.data.numeros.decisoes, "a falha não é uma resposta do Jev").toBe(0);
   });
 
-  /**
-   * Sem chave ou com o disjuntor aberto, nada sai para a rede — mas decidindo a
-   * IA de sempre cobre do mesmo jeito, e isso conta. Só não é a "Última falha":
-   * a linha mais nova tomaria o lugar da que abriu o disjuntor, que diz o que fazer.
-   */
   it("a cobertura sem rede conta como reserva, e não esconde a falha que abriu o disjuntor", async () => {
     const semRede = (error_code: string, created_at: string) =>
       chamada({ purpose: "intent_router", status: "erro", error_code, origem_da_escolha: "reserva_do_jev", cost_cents: 0, latency_ms: null, created_at });
@@ -517,9 +495,7 @@ describe("GET /api/v1/ai/jev", () => {
       { nota: T - 0.2, nota_do_jev: T - 0.1 }, // os dois chamariam uma pessoa
       { nota: T + 0.5, nota_do_jev: T - 0.2 }, // só o Jev chamaria
       { nota: T - 0.01, nota_do_jev: T + 0.01 }, // um de cada lado do corte
-      { nota: T, nota_do_jev: T + 0.3 }, // no corte não é "abaixo": nenhum chamaria
-      // Colado nos dois lados do corte: qualquer limiar diferente do real (um
-      // 0,5 "neutro" digitado na rota) muda a contagem.
+      { nota: T, nota_do_jev: T + 0.3 },
       { nota: T + 0.02, nota_do_jev: T - 0.02 },
       { nota: 0.5, nota_do_jev: null }, // sem par, não entra
     ];
@@ -529,17 +505,6 @@ describe("GET /api/v1/ai/jev", () => {
     expect(consulta?.eq).toContainEqual(["metadata->>sentiment_engine", "llm"]);
   });
 
-  /**
-   * Issue #2219, ponta 2: o corte da concordância é o limiar GRAVADO na própria
-   * mensagem (o `config.sentiment_threshold` do agente da conversa, #2216), não
-   * o `DEFAULT_SENTIMENT_THRESHOLD`. O par discriminante é nota 0,2 × 0,05 com
-   * limiar 0,1: a IA ficou ACIMA do corte do agente e o Jev ABAIXO —
-   * discordaram. Contado contra 0,3 os dois estariam abaixo e concordariam,
-   * que é exatamente o defeito.
-   *
-   * A mensagem antiga, gravada antes do #2219, não tem a chave: cai no padrão —
-   * e uma chave corrompida nunca corta no escuro, também no padrão.
-   */
   it("concordância: cada mensagem é cortada pelo limiar GRAVADO nela, com o padrão para as antigas", async () => {
     estado.mensagens = [
       { nota: 0.2, nota_do_jev: 0.05, limiar: 0.1 }, // agente em 0,1: discordaram
@@ -555,11 +520,6 @@ describe("GET /api/v1/ai/jev", () => {
     expect(consulta?.colunas).toContain("limiar:metadata->sentiment_threshold");
   });
 
-  /**
-   * A mesma ponta em `irritadosPercebidos`: um agente em 0,1 não deveria ter o
-   * cliente com nota 0,2 contado como irritado (contra 0,3 seria). Conversa
-   * única por mensagem, como a conta pede.
-   */
   it("clientes irritados: o corte de cada mensagem também vem do limiar gravado", async () => {
     estado.mensagens = [
       { conversa: "c1", nota_do_jev: 0.2, limiar: 0.1 }, // acima de 0,1: NÃO conta (contra 0,3 contaria)
@@ -718,9 +678,6 @@ describe("PATCH /api/v1/ai/jev", () => {
 });
 
 describe("PATCH — trocar a origem para a OpenRouter com aceite já gravado (#2964)", () => {
-  // O aceite gravado foi dado a um texto que nomeava só a TypeSafe AI. Via
-  // OpenRouter a mensagem passa por mais um operador nos EUA: sem aceite novo,
-  // ela sairia por um caminho que ninguém aceitou.
   beforeEach(() => {
     estado.credenciais = [credencial({ provider: "openrouter", label: "Conversation" })];
     estado.settings = { jev: { ligado: true, modo: "observacao", aceite: ACEITE_ANTIGO } };
@@ -801,15 +758,6 @@ describe("o Jev por tarefa na rota", () => {
     expect(manipulacao).toMatchObject({ estado: "observando", novo: true });
   });
 
-  /**
-   * A concordância das tarefas novas vem de `jev_observacoes`, contada no banco.
-   * "Sem par" (`concordou` nulo: a IA de sempre não decidiu) fica fora do
-   * denominador, e a linha de outra organização fora de tudo.
-   */
-  /**
-   * O clima conta as 500 mensagens mais recentes; as outras tarefas, os 30 dias
-   * inteiros no banco. Lado a lado, "X de 500" lia-se como "mediu menos".
-   */
   it("GET: a concordância do clima declara o teto da amostra quando bate nele — e só então", async () => {
     estado.settings = { jev: { ligado: true, aceite: ACEITE_ANTIGO } };
     estado.mensagens = Array.from({ length: 500 }, () => ({ nota: 0.9, nota_do_jev: 0.8 }));
@@ -916,9 +864,6 @@ describe("o Jev por tarefa na rota", () => {
       ["sinal_de_urgencia", false],
       ["afirmacao_de_fato", false],
     ]);
-    // Ativo, mas sem intenção nenhuma (o estado logo depois de criar um) ou com
-    // mais do que cabe numa pergunta: o Jev nunca é perguntado, e "Só observa"
-    // prometeria uma comparação que nunca vem.
     estado.roteadores.push({ organization_id: ORG, is_active: true, id: "r-vazio", intencoes: intencoes(0) });
     expect((await semRoteador())[2]).toEqual(["roteador", true]);
     estado.roteadores.push({ organization_id: ORG, is_active: true, id: "r-cheio", intencoes: intencoes(255) });
@@ -940,11 +885,6 @@ describe("o Jev por tarefa na rota", () => {
     expect(roteador).toMatchObject({ estado: "observando", novo: true });
   });
 
-  /**
-   * A do follow-up só roda onde algum follow-up PUBLICADO tem o passo
-   * "Classificar (IA)": sem ele ninguém lê resposta, e "Só observa" com "ainda
-   * não há mensagens medidas" seria para sempre.
-   */
   it("GET: a do follow-up, sem follow-up publicado com o passo \"Classificar (IA)\", diz que não roda", async () => {
     estado.settings = { jev: { ligado: true, aceite: ACEITE_ANTIGO } };
     const grafo = (...tipos: string[]) => ({
@@ -981,12 +921,6 @@ describe("o Jev por tarefa na rota", () => {
     ).toBe(true);
   });
 
-  /**
-   * Desativar um follow-up não encerra as inscrições dele, e publicar outra
-   * versão não as muda de versão: o motor segue levando-as ao passo, e cada
-   * resposta vai ao Jev. "Não roda" ali seria a frase tranquilizadora falsa
-   * numa tela de transferência para fora do país.
-   */
   it("GET: a do follow-up RODA enquanto houver inscrição andando numa versão com o passo, mesmo sem follow-up publicado", async () => {
     estado.settings = { jev: { ligado: true, aceite: ACEITE_ANTIGO } };
     const versao = (...tipos: string[]) => ({
@@ -1028,12 +962,6 @@ describe("o Jev por tarefa na rota", () => {
     expect(followup).toMatchObject({ estado: "observando", novo: true, percebidos: null });
   });
 
-  /**
-   * As tarefas em cascata não concordam com nada — o Jev só é perguntado onde a
-   * regra de hoje disse não —, e o cartão mostra os pedidos que ele PERCEBEU:
-   * a resposta dele passou do corte. Com as conversas mais recentes, sem
-   * repetir conversa, e o endereço pronto (o navegador não monta endereço).
-   */
   it("GET: nas tarefas em cascata, os pedidos percebidos e as conversas deles — nunca uma concordância", async () => {
     const obs = (tarefa: string, rotulo_jev: string, conversa: string, organization_id = ORG): Linha => ({
       organization_id,
@@ -1089,13 +1017,6 @@ describe("o Jev por tarefa na rota", () => {
     ).toBe(true);
   });
 
-  /**
-   * As tarefas de pedido só são perguntadas onde o atendimento automático
-   * rodaria (o worker: `haQuemAtendaASessao(..., { ignorarPausados: true })` e
-   * o modo externo fora). Numa empresa em que ele não roda em número nenhum,
-   * "Só observa" com "nenhuma mensagem" seria para sempre: a rota diz por quê,
-   * com a MESMA pergunta, sem fixar o número, e só para as de pedido.
-   */
   it.each([
     ["ninguém no ar sem pausa", {}, false, "ninguem_no_ar"],
     ["o atendimento com um sistema de fora", { ai_dispatch_mode: "external" }, true, "externo"],
@@ -1140,11 +1061,6 @@ describe("o Jev por tarefa na rota", () => {
     });
   });
 
-  /**
-   * O `decidindo` da tarefa em cascata é o "Avisar a equipe" da tela: o aviso
-   * na Central existe (`lib/ai/decisao/pedidos.ts`), e a rota aceita o pedido
-   * como o de qualquer tarefa — gravado, auditado, e sem mexer no clima.
-   */
   it("PATCH: a tarefa em cascata aceita decidindo (Avisar a equipe), grava só ela e audita", async () => {
     estado.credenciais = [credencial()];
     estado.settings = { jev: { ligado: true, modo: "observacao", aceite: ACEITE_ANTIGO } };
@@ -1168,11 +1084,6 @@ describe("o Jev por tarefa na rota", () => {
     expect((estado.settings.jev as { tarefas: Linha }).tarefas).toMatchObject({ humano: { estado: "observando" } });
   });
 
-  /**
-   * A do follow-up só observa nesta versão: a saída dela move o cliente no
-   * fluxo. `decidindo` é recusado com código próprio e a frase de leigo do
-   * cartão — sem escrever nem auditar —, e observar e pausar seguem valendo.
-   */
   it("PATCH: decidindo na do follow-up é recusado (422, jev_tarefa_so_observa), sem escrever nem auditar", async () => {
     estado.settings = { jev: { ligado: true, modo: "observacao", aceite: ACEITE_ANTIGO } };
     const recusado = await mudar({ tarefa: "followup", estado: "decidindo" });

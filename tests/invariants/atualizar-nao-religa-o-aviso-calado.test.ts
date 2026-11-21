@@ -1,21 +1,3 @@
-/**
- * ATUALIZAR O CRM NÃO RELIGA O AVISO QUE O APARELHO CALOU (migration 9351, PR #4310)
- * — provado re-aplicando o `baseline.sql` INTEIRO, que é o que o `update.sh` faz.
- *
- * `push_subscriptions.tipos_calados` guarda os tipos de aviso que cada aparelho
- * não quer no celular. O bloco da 9351 só faz `add column if not exists`, mas a
- * unidade de prova é o arquivo inteiro, na ordem do arquivo: um `update … set
- * tipos_calados = '{}'` em QUALQUER outro bloco devolveria ao celular os avisos
- * que a pessoa desligou, sem erro e sem log — e um teste do bloco recortado não
- * o veria (o mesmo argumento de `atualizar-nao-desliga-o-lembrete.test.ts`).
- *
- * Os dois sentidos numa só re-aplicação (cada uma custa dezenas de segundos):
- *   - o aparelho que calou "Nova mensagem" e a passagem continua com os dois calados;
- *   - o aparelho que não calou nada continua recebendo tudo (vazio segue vazio).
- *
- * O lado do navegador (quem desligou antes desta versão não volta a receber a
- * bandeja) é de `lib/notifications/prefs.test.ts`.
- */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

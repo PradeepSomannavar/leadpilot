@@ -3,15 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { emitVetoActivity, vetoReason } from "@/lib/leads/veto-activity";
 
-/**
- * Wave 3 (CORE 2), cenário 11 — o agente decidir NÃO falar é evento.
- *
- * Contra Postgres real porque as duas metades que importam são do banco: a
- * constraint de lastro (atividade de IA precisa de trace_id) e o roteamento do
- * contato para UM negócio — com o event_log recebendo o caso ambíguo em vez de
- * o card errado receber a atividade.
- */
-
 if (!process.env.TEST_DB_CONTAINER) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
 }

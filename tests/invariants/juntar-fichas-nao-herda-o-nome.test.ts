@@ -1,26 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * AO JUNTAR DUAS FICHAS, O NOME DA ABSORVIDA NÃO VIRA O TÍTULO DA QUE FICA (#3721).
- *
- * O defeito medido pelo mantenedor na tela: `fn_mesclar_contatos` herdava o
- * `name` do perdedor com `coalesce(name, v_nome)`. Caso: a ficha A "Ana Cliente
- * WhatsApp" (só `display_name`, chegou pela ingestão do WhatsApp) fica, a B
- * "Bruno Escritório Fixo" é absorvida — e o título de A passa a ser "Bruno",
- * embora o operador tenha escolhido A para ficar ("Ana Cliente WhatsApp fica.").
- *
- * O que este arquivo executa é a FUSÃO contra o Postgres do `scripts/test-db.sh`
- * (baseline aplicado, como o kit self-host instala), e lê o TÍTULO pela mesma
- * régua que a tela usa — `nomeDoContato`
- * (lib/contacts/rotulo-do-contato.ts:105): `name`, depois `display_name`, depois
- * o número. Medir só a coluna `name` deixaria passar a metade do defeito que
- * volta pelo `display_name`, quando a ficha que fica não tem rótulo nenhum.
- *
- * Comando:
- *     pnpm test:db tests/invariants/juntar-fichas-nao-herda-o-nome.test.ts
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -98,11 +78,6 @@ async function mesclar(principal: string, secundarios: string[]): Promise<Record
   return rows[0]!.r;
 }
 
-/**
- * O título como a tela o mostra (`nomeDoContato`): `name`, depois
- * `display_name` — vazio conta como ausente. Sem os dois, quem rotula é o
- * número (`rotuloDoContato`), e é isso que "null" significa aqui.
- */
 function titulo(f: { name: string | null; display_name: string | null }): string | null {
   const achado = [f.name, f.display_name].map((v) => (v ?? "").trim()).find((v) => v !== "");
   return achado ?? null;
@@ -118,12 +93,6 @@ beforeAll(async () => {
      values ($1, 'org-9046-nome-na-fusao', 'Nome LTDA', 'Nome') on conflict (id) do nothing`,
     [ORG],
   );
-  // Controle de vacuidade: a função tem de existir para os casos abaixo medirem
-  // a fusão, e não um erro de "function does not exist". O CORPO não se compara
-  // aqui de propósito — quem mede texto (cadeia × apêndice) é
-  // `tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts`; o que este
-  // arquivo mede é o COMPORTAMENTO, e um `toContain` no corpo faria o caso
-  // vermelho da sabotagem parar no instrumento em vez de no defeito.
   const { rows } = await pool.query<{ corpo: string }>(
     `select prosrc as corpo from pg_proc p
        join pg_namespace n on n.oid = p.pronamespace

@@ -2,18 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
 
-/**
- * As ferramentas do agente não fixam o português.
- *
- * Caso real (01/10/2026, operação em espanhol): num turno de follow-up — sem
- * mensagem do cliente para ancorar o idioma — o agente abriu um caso com título,
- * resumo e motivo em português, porque o campo dizia "o que o lead precisa, em
- * pt-br". O mesmo "em pt-br" estava no corpo do `send_message` (o texto que vai
- * ao cliente) e na busca de conhecimento (que procura num material escrito no
- * idioma da operação). A descrição da ferramenta é instrução para o modelo:
- * nela, o idioma tem de ser o da conversa, nunca um idioma fixo.
- */
-
 type ComShape = { shape?: Record<string, { description?: string }> };
 
 function descricoes(): Array<{ ferramenta: string; campo: string; texto: string }> {

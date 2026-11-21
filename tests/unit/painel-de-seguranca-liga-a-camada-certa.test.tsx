@@ -1,19 +1,3 @@
-/**
- * O INTERRUPTOR TEM DE GRAVAR A CAMADA, NÃO O NOME DA TELA.
- *
- * Cada conferência tem dois identificadores: `nome` ("jailbreak_detect"), que é
- * de tela, e `camada` ("jailbreak"), que é a chave de `org_guardrail_layers` e o
- * único valor que `PUT /api/v1/ai/guardrail-layers` aceita — a rota valida
- * contra o enum `CAMADAS_SEMANTICAS`.
- *
- * O interruptor mandava o `nome`, e ligar qualquer uma das duas camadas
- * devolvia 422 em toda instalação. A posição do controle parecia certa porque a
- * LEITURA já usava `camada`; só a escrita divergia.
- *
- * O typecheck não pegava: o call site fazia `layer as CamadaDeSeguranca["layer"]`,
- * e um `as` desliga exatamente a checagem que reprovaria isto. O conserto tira o
- * cast — mas um cast volta fácil num refactor, então a fiação fica medida aqui.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";

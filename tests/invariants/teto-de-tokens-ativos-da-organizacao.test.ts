@@ -1,26 +1,3 @@
-/**
- * O TETO POR ORGANIZAÇÃO EXISTE NO BANCO, CONTA SÓ O VIVO E RECUSA COM A
- * MENSAGEM CERTA (issue #1448).
- *
- * Os três casos da issue — dentro do teto passa, no teto+1 recusa, revogado
- * libera espaço — são os do GATILHO `trg_teto_de_tokens_ativos`, e um gatilho
- * não existe em unitário com dublê: lá a contagem seria a minha cópia da regra
- * e continuaria verde depois de alguém apagar o gatilho de verdade. Por isto o
- * caso roda contra Postgres real, com o `baseline.sql` aplicado — que é
- * exatamente o caminho do self-hoster (mesma razão de
- * `tests/invariants/capacidades-ausentes.test.ts`).
- *
- * O número do teto NÃO é escrito aqui: o teste lê `v_teto` do corpo da função
- * instalada (`pg_get_functiondef`), para que trocar a constante na migration
- * não deixe a suíte medindo um número que o banco não usa.
- *
- * O caso final cobre a conta que o unitário não alcança: a função nasce com
- * `revoke execute ... from public, anon, authenticated` (item 9 da doutrina) e,
- * ainda assim, TEM de disparar para o papel `authenticated` — que é quem insere
- * quando a tela emite um token. Se houvesse checagem de EXECUTE no disparo, o
- * teto derrubaria a emissão inteira com permission denied em vez de recusar com
- * a mensagem.
- */
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -194,11 +171,6 @@ describe("teto de tokens ativos por organização (0415)", () => {
   });
 
   it("authenticated sem EXECUTE ainda dispara o gatilho — e a recusa é o teto, não permission denied", async () => {
-    /**
-     * Uma tentativa de INSERT como outro papel, numa transação PRÓPRIA: um erro
-     * aborta a transação inteira (25P02), então os dois probes não podem
-     * dividir a mesma — e o rollback devolve a conexão limpa ao pool.
-     */
     const probe = async (org: string, prefix: string): Promise<{ code?: string; message: string } | null> => {
       const cliente = await pool.connect();
       try {

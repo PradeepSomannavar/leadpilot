@@ -6,29 +6,6 @@ import { expect, test, type Page, type TestInfo } from "./helpers/test";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { escolherDiaDesenhado, irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
 
-/**
- * CLIENTES PELA AGENDA — a jornada de quem liga a regra (migration 0262, PR #867).
- *
- * O que a tela precisa provar, e nenhum invariante prova:
- *
- *   1. desligada (o padrão), um contato COM horário marcado não aparece como
- *      cliente em lugar nenhum;
- *   2. a regra se alcança pela porta (Configurações › Tipos de agendamento), e
- *      ligar pede confirmação e diz quantos contatos ganharam a etiqueta;
- *   3. ligada, o mesmo contato tem o selo na lista, é achado pelo filtro
- *      "cliente", mostra "Cliente desde" na ficha — com a data em que se
- *      combinou, nunca a do horário futuro —, e a tela de Funis oferece o funil
- *      de clientes, que continua marcado depois de recarregar.
- *
- * ⚠️ ORGANIZAÇÃO PRÓPRIA, criada aqui e apagada no fim. Ligar a regra na
- * organização compartilhada do CI etiquetaria os contatos que as outras specs
- * marcaram — e as contagens desta dependeriam da ordem em que elas rodaram. Com
- * a própria organização, "1 contato ganhou a etiqueta" é exato, e o admin não
- * tem MFA (não é o assunto desta spec).
- *
- * O horário é marcado PELA TELA, como quem usa: é o INSERT real que passa pelo
- * trigger — com a regra desligada, ele não pode fazer ninguém virar cliente.
- */
 const credenciais = credenciaisSupabaseDeTeste();
 const db = createClient(credenciais.url, credenciais.serviceRole, { auth: { persistSession: false } });
 const senha = `Local-${randomUUID()}!`;
@@ -113,11 +90,6 @@ function linhaDoContato(page: Page) {
   return page.getByRole("row").filter({ hasText: "Bruna Tatuada" });
 }
 
-/**
- * A célula "Tags" da linha do contato, achada pelo CABEÇALHO e não por posição
- * fixa: uma coluna nova antes dela não pode fazer a asserção olhar outra célula
- * e passar vazia.
- */
 async function celulaDeTags(page: Page) {
   const cabecalhos = (await page.getByRole("columnheader").allInnerTexts()).map((c) => c.trim());
   const indice = cabecalhos.indexOf("Tags");
@@ -171,11 +143,6 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
     .single();
   expect(agendamento?.contact_id, "o horário nasceu sem o contato escolhido").toBe(f.contato);
 
-  // ── 2 · desligada: nada de cliente ──────────────────────────────────────
-  // O selo "Cliente" some por `ActiveOrg` seja qual for o banco, então ele
-  // sozinho não prova nada sobre o trigger. A ETIQUETA é o que o trigger
-  // escreveria: a coluna Tags e os chips da ficha são os lugares onde uma regra
-  // desligada que etiquetasse apareceria.
   await page.goto("/app/contacts");
   await expect(linhaDoContato(page)).toBeVisible({ timeout: 30_000 });
   await expect(linhaDoContato(page).getByText("Client", { exact: true })).toHaveCount(0);
@@ -235,10 +202,6 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
   await expect(linhaDoContato(page)).toBeVisible({ timeout: 30_000 });
   await evidencia(page, info, "5-contatos-filtro-cliente");
 
-  // "Cliente desde" é `least(created_at, starts_at)` — o dia em que se combinou,
-  // ou o dia do atendimento quando ele for mais antigo, nunca uma data futura.
-  // Aqui o horário é da semana que vem, então quem vale é o dia em que se
-  // combinou; a evidência da rodada anterior mostrava a data futura.
   const { data: fatos } = await db
     .from("contacts")
     .select("first_service_at")
@@ -274,11 +237,6 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
   await evidencia(page, info, "6-ficha-cliente-desde");
 
   await page.goto("/app/kanban");
-  // ⚠️ `toBeVisible` ANTES do texto, e não é redundância — medido nesta spec. A
-  // página de Funis tem `loading.tsx`: o conteúdo chega por streaming dentro de
-  // um `<div hidden>` e só depois substitui o esqueleto. `toContainText` não
-  // exige visibilidade, e passou com a tela ainda mostrando o esqueleto (a
-  // evidência capturada era o esqueleto, com o botão já no DOM).
   const botaoDeClientes = page.locator('[data-testid^="clientes-"]').first();
   await expect(botaoDeClientes).toBeVisible({ timeout: 60_000 });
   await expect(botaoDeClientes).toContainText("Client pipeline");
@@ -287,10 +245,6 @@ test("ligar 'Clientes pela agenda' transforma quem tem horário marcado em clien
     "Quem já tem atendimento marcado entra pelo funil de clientes.",
   );
 
-  // ── 5 · marcar o funil de clientes, e ele continuar marcado ao recarregar ─
-  // O selo "Clientes" sumia ao recarregar porque /app/kanban não selecionava
-  // `is_client_pipeline`: só o corpo do PATCH trazia a coluna. Sem recarregar,
-  // tirar a coluna do select da página continuaria verde.
   const idDoFunil = (await botaoDeClientes.getAttribute("data-testid"))!.replace(/^clientes-/, "");
   const marcouOFunil = page.waitForResponse(
     (r) => r.url().includes(`/api/v1/pipelines/${idDoFunil}`) && r.request().method() === "PATCH",

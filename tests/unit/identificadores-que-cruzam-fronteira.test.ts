@@ -1,26 +1,3 @@
-/**
- * #686 — a varredura de CLASSE, não mais um caso avulso.
- *
- * O defeito de origem: o gerador de nome de sessão WAHA emitia 69 caracteres,
- * o WAHA recusa acima de 54, e o invariante que existia media ESTABILIDADE
- * (mesmo valor no retry), nunca VALIDADE. Estabilidade e validade são
- * propriedades diferentes — a primeira passa alegremente com a segunda quebrada.
- *
- * O #658 consertou o nome de sessão; o #1346 estendeu a FORMA ao nome de
- * arquivo no Storage. Esta peça fecha o que a issue pede: um registro único de
- * todo identificador que sai daqui e entra num sistema de terceiro, com o teto
- * (ou a forma) que o TERCEIRO impõe conferido aqui — e uma varredura que reprova
- * o surgimento de um site de fronteira fora do registro.
- *
- * Três regras, na ordem em que são baratas de quebrar:
- *
- *   1. se o terceiro documenta número, o número está no teste, vindo da MESMA
- *      constante que o código usa — comentário não vale;
- *   2. se o terceiro documenta forma (alfabeto/padrão), todo valor que mandamos
- *      passa por ela;
- *   3. se o terceiro NÃO documenta nada, a lacuna entra com motivo escrito.
- *      Número não medido não vira teto: vira lacuna declarada.
- */
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -153,50 +130,19 @@ function caminhosCom(padrao: RegExp, raiz = RAIZ): string[] {
     .map((c) => c.slice(raiz.length + 1).replaceAll("\\", "/"));
 }
 
-/**
- * Os sites de fronteira que existem HOJE, um a um ligado à fronteira que
- * registra. Lista congelada de propósito: um `.upload(` novo sem entrada aqui
- * reprova o teste, e a correção é decidir o teto/forma da fronteira dele — não
- * somar uma linha em silêncio. É isto que faz a varredura ser de classe.
- */
 const SITES: { arquivo: string; fronteira: string; papel?: "gerador" | "validador" }[] = [
   // Storage — a chave do objeto sai daqui e vira objeto lá.
   { arquivo: "workers/lgpd-export-worker.ts", fronteira: "storage.chave-de-objeto" },
-  // O atestado de anonimização (#2342): a chave é `{org}/{pedido}/atestado.pdf`
-  // — o primeiro pedaço é o UUID da org que o banco gera, o segundo é o id do
-  // pedido já validado como uuid pela rota, e o sufixo é fixo. Nada de texto
-  // digitado por ninguém entra na chave.
   { arquivo: "lib/lgpd/emitir-atestado.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "workers/media-persist-worker.ts", fronteira: "storage.chave-de-objeto" },
-  // Spec 25 R4: a imagem que o agente manda por `imagem_url` é baixada pelo CRM e gravada em
-  // `${tenant}/${conversa}/externa-<16 hex do conteúdo>.jpg|png|webp`. Os dois ids vêm do turno
-  // e são conferidos como segmento simples (sem `/`, `\`, `.` nem `..`) antes de montar a chave;
-  // o nome sai do hash dos bytes e a extensão de uma lista de três.
   { arquivo: "lib/agent-engine/agent/baixar-imagem-segura.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "lib/ai/skills/install.ts", fronteira: "storage.chave-de-objeto" },
-  // Herança de arquivos do pacote no save textual (#2047): a chave é montada
-  // com os MESMOS pedaços do install — org (uuid do JWT), name (vem da
-  // skill_version já instalada, não do payload) e versionId (uuid do INSERT) —
-  // e o sufixo é o path que o .zip passou pela validação de alfabeto do
-  // package.ts. Nada de texto digitado pelo operador entra na chave.
   { arquivo: "lib/ai/skills/package-files.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/products/[id]/fotos/route.ts", fronteira: "storage.chave-de-objeto" },
-  // #2526: a imagem que o operador carrega na Resposta rápida. O caminho é gerado
-  // aqui (`${orgId}/templates/${templateId}/uuid.jpg|png`) — a forma é a mesma do
-  // registro acima: UUID v4 de alfabeto ASCII + `.jpg`/`.png` conhecido pela
-  // ASSINATURA dos bytes, nunca pelo content-type que o cliente diz.
   { arquivo: "app/api/v1/message-templates/[id]/midias/route.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/products/[id]/ai-presentation/audio/route.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/cron/contact-avatars/route.ts", fronteira: "storage.chave-de-objeto" },
-  // #3635: o upload do cabeçalho saiu da rota do parceiro para `lib/` quando o
-  // canal oficial direto passou a gerenciar modelo pela tela — a lógica é a
-  // mesma, e as duas rotas (`partner/templates/media` e `templates/media`) são só
-  // o handler. A chave é a de antes: `{org}/templates/{uuid}.{jpg|png}`, com a
-  // extensão vinda da ASSINATURA dos bytes.
   { arquivo: "lib/channels/templates-midia.ts", fronteira: "storage.chave-de-objeto" },
-  // A nota de voz do agente (`uploadDeVoz`): `{org}/{conversa}/voz-agente-{jobId}-{seq}.mp3`
-  // — org e conversa do turno, jobId uuid da fila, seq inteiro do turno. Nada de
-  // texto do cliente nem do modelo entra na chave.
   { arquivo: "lib/agent-engine/agent/inbound-turn.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/settings/sons/route.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/marca/logo/route.ts", fronteira: "storage.chave-de-objeto" },
@@ -210,11 +156,6 @@ const SITES: { arquivo: string; fronteira: string; papel?: "gerador" | "validado
   { arquivo: "app/api/v1/ai/knowledge/sources/route.ts", fronteira: "storage.chave-de-objeto" },
   // O PDF da proposta comercial (#1832): `<org>/<proposta>.pdf`, dois uuids.
   { arquivo: "lib/propostas/storage.ts", fronteira: "storage.chave-de-objeto" },
-  // A foto do produto por URL na planilha (#3587, fatia 1): a chave é
-  // `<org>/<produto>/<uuid>.<ext>` — os mesmos pedaços que a tela grava. O uuid
-  // nasce aqui (`randomUUID`), a extensão vem do tipo farejado nos BYTES (não
-  // do nome nem da URL) e o `org`/`produto` são uuids já resolvidos. Nenhum
-  // texto da planilha entra na chave — a URL do cliente só escolhe o conteúdo.
   { arquivo: "lib/catalogo/fotos-por-url.ts", fronteira: "storage.chave-de-objeto" },
   // Chave de idempotência: os geradores (manda UUID) e os validadores (exige UUID).
   { arquivo: "app/onboarding/connect-whatsapp/_client.tsx", fronteira: "api.idempotency-key", papel: "gerador" },

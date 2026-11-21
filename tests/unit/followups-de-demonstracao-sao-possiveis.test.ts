@@ -1,25 +1,3 @@
-/**
- * AS INSCRIÇÕES DE DEMONSTRAÇÃO SÃO POSSÍVEIS: CADA PASSO É UM QUE O MOTOR GRAVARIA.
- *
- * `scripts/seed-automacoes-e-followups.ts` grava inscrições em
- * `followup_enrollments` e a trilha delas em `followup_enrollment_events`, cujo
- * `event_type` é texto livre. A primeira versão gravou `enrolled` e
- * `node_entered` (este, nenhum código do repositório emite), com datas
- * anteriores ao início da inscrição e uma inscrição "aguardando resposta" parada
- * no nó da mensagem sem envio nenhum antes. O banco aceitou tudo, e o dossiê
- * mostrou "código: node_entered" como se fosse história.
- *
- * Três réguas, da mais barata à mais forte:
- *   1. todo código da trilha aparece como literal num módulo que ESCREVE em
- *      `followup_enrollment_events` — os módulos são achados no código, não
- *      numa lista daqui; e a tela sabe dizê-lo (não cai no `default`);
- *   2. as datas andam para a frente a partir do início, e nada está no futuro;
- *   3. REENCENAÇÃO: cada passo é produzido de novo pela porta real que o grava
- *      (`runFollowupTick`, `completeTurnForEnrollment`, `applyReactivityEvent`),
- *      no relógio do passo, sobre um banco em memória — e o que o motor escreve
- *      tem de ser idêntico ao que o seed grava, inclusive o estado final da
- *      inscrição. Só o banco é dublê.
- */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -79,9 +57,6 @@ const ESCRITORES = ["lib", "app"]
 
 describe("vocabulário da trilha de demonstração", () => {
   it("o instrumento acha os escritores do motor (controle)", () => {
-    // Sem isto, uma regex que deixasse de casar produziria zero escritores — e o
-    // caso abaixo reprovaria por outro motivo, ou, com a checagem invertida,
-    // passaria medindo nada.
     const relativos = ESCRITORES.map((a) => path.relative(RAIZ, a));
     expect(relativos).toEqual(
       expect.arrayContaining(["lib/followup/engine.ts", "lib/followup/turn-bridge.ts", "lib/followup/reactivity.ts"]),
@@ -153,12 +128,6 @@ interface LinhaDoEvento extends EnrollmentEventRef {
   created_at: string;
 }
 
-/**
- * O banco de UMA inscrição, com as três superfícies estreitas que as portas do
- * motor pedem. Leitura fora do mundo da demonstração (mensagem de entrada, lead,
- * aviso de morte) devolve vazio ou lança — uma demonstração que precise disso
- * não é a que o seed grava.
- */
 class BancoEmMemoria implements TurnBridgeAdminClient, ReactivityAdminClient {
   relogio = 0;
   readonly eventos: LinhaDoEvento[] = [];
@@ -335,9 +304,6 @@ describe("reencenação das inscrições de demonstração com o motor", () => {
   }
 
   it("o dublê reprova a trilha antiga (controle do instrumento)", async () => {
-    // Os dois passos da primeira versão, no relógio dela: um dia antes do fim da
-    // espera e um código que ninguém emite. Sem este controle, um dublê que
-    // aceitasse qualquer passo deixaria os casos acima verdes medindo nada.
     const inscricao = INSCRICOES[1]!;
     const banco = new BancoEmMemoria(inscricaoRecemCriada(1, inscricao));
     const inicio = Date.parse(inscricao.estado.started_at);

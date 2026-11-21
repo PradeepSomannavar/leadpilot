@@ -8,15 +8,6 @@ import {
   provideCaseUpdate,
 } from "@/lib/agent-engine/agent/human-cases";
 
-/**
- * `provide_case_update` só alcança caso DA CONVERSA do turno.
- *
- * O `case_id` vem do modelo. Um caso de outra conversa (outro contato), na
- * MESMA org e aguardando o cliente, fica intacto: sem mudança de status e sem
- * evento `lead_provided`. Postgres real via `pnpm test:db`, como
- * `human-cases.test.ts`.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");

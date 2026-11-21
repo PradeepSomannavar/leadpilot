@@ -1,23 +1,3 @@
-/**
- * UMA ROTAÇÃO POR JANELA (#3371, fatia 5).
- *
- * ## O que aconteceu em produção
- *
- * Dois POSTs de refresh com 35 s de intervalo (a trava do banco cobre 30 s) e,
- * depois, ~500 tentativas em ~26 h que a OpenAI passou a recusar todas. O
- * `access_token` da assinatura vive menos que a janela de renovação de 8 dias:
- * a condição de necessidade olhava `renovacaoProxima(expires_at)` — que volta
- * `true` para QUALQUER token com menos de 8 dias de vida —, então o token NOVO,
- * recém-rotacionado, já nascia "próximo de vencer".
- *
- * ## A regra desta fatia
- *
- * A rotação grava o `expires_at` do token NOVO e o marco do fim da janela
- * daquele par (`proxima_renovacao_em`, a última fatia da vida do token). A
- * decisão passa a ser `precisaRenovar(marco lido do banco)`, e a trava de 30 s
- * continua onde está: ela impede dois POSTs SIMULTÂNEOS; o que muda é a
- * CONDIÇÃO DE NECESSIDADE.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => {

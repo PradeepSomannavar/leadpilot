@@ -1,41 +1,3 @@
-/**
- * A RAZÃO DA FEATURE EXISTIR, provada de ponta a ponta numa organização que
- * acabou de nascer.
- *
- * Toda organização criada neste produto recebe, do gatilho
- * `trg_seed_default_pipeline_for_org`, um funil de E-COMMERCE: "Carrinho
- * abandonado", "Aguardando pagamento", "Pago", "Em separacao"… Uma clínica que
- * instalou hoje herda esse vocabulário e, até esta feature, não tinha nenhuma
- * tela para corrigi-lo. Este script vai do banco cru até o agente movendo o card:
- *
- *   1. cria a organização (o gatilho semeia o funil de e-commerce);
- *   2. o dono da clínica RENOMEIA as oito etapas PELA TELA;
- *   3. MARCA pela tela qual delas é o fechamento (a marcação sai de «Pago»);
- *   4. CONTROLE — a ponte do agente ainda recusa, por falta de mapeamento;
- *   5. MAPEIA pela tela os passos do agente nas etapas que ele nomeou;
- *   6. a ponte move o card para a etapa com o NOME QUE ELE DIGITOU;
- *   7. a organização é apagada e as contagens voltam ao que eram.
- *
- * ⚠️ O CAMINHO DE CADA AFIRMAÇÃO, declarado, porque os dois não são a mesma coisa:
- *   • passos 2, 3 e 5 passam por HTTP, no navegador, com sessão de usuário real
- *     (login por senha como MANAGER) — é o clique, não a rota chamada por fora;
- *   • passos 4 e 6 chamam `mirrorLeadStageToCrm`, a MESMA função que o turno
- *     chama em `inbound-turn.ts:1200`, no processo deste script, com o client
- *     Supabase real. NÃO é um turno de IA completo: nenhum modelo é chamado aqui.
- *     Chamar `sincronizaEstagioDoAgente` direto passaria com a ponte desligada —
- *     por isso a ponte é o ponto de entrada.
- *   • a criação da organização é um INSERT em `organizations` com o service role,
- *     o mesmo que `scripts/bootstrap-owner.ts` (o que o `install.sh` roda) faz.
- *     Quem semeia é o GATILHO do banco, então qualquer caminho de criação passa
- *     por ele.
- *
- * ⚠️ ESCREVE EM BANCO COMPARTILHADO, mas só dentro da organização que ele mesmo
- * cria. O `finally` apaga a organização e o usuário e confere as contagens
- * globais antes/depois.
- *
- * Uso: `npx tsx --env-file=.env.local tests/prova-org-fresca-clinica.ts`
- * (app de produção em http://localhost:3000, build do HEAD).
- */
 import { randomUUID } from "node:crypto";
 
 import { chromium, type Page } from "@playwright/test";
@@ -200,14 +162,6 @@ async function main(): Promise<void> {
     await secaoEtapas.waitFor({ state: "visible", timeout: 30_000 });
     await page.screenshot({ path: `${EVID}/org-fresca-1-ecommerce.png`, fullPage: true });
 
-    // ---- 3. RENOMEAR as oito etapas PELA TELA ----
-    //
-    // ⚠️ O DETECTOR É O BANCO, e a primeira versão deste script errou aqui: ela
-    // esperava o `value` do próprio campo virar o nome novo, o que o `fill()`
-    // já satisfaz ANTES de qualquer ida ao servidor. Sete renomeações passaram
-    // por sorte (a iteração seguinte dava tempo do PATCH voltar) e a oitava —
-    // a última, sem ninguém depois dela — reprovou. O instrumento media o
-    // rascunho local, não a gravação.
     for (let i = 0; i < semeadas.length; i++) {
       const campo = page.getByTestId(`nome-${semeadas[i]!.id}`);
       await campo.fill(CLINICA[i]!);
@@ -366,10 +320,6 @@ async function main(): Promise<void> {
       !SEMEADO.includes(DESTINO_QUALIFICADO) && !SEMEADO.includes(FECHAMENTO),
     );
 
-    // A timeline usa a MESMA gramática do arrasto humano de propósito
-    // (`agent-stage-sync.ts`: "quem moveu está no ATOR"), e o passo do agente
-    // vive no payload. Medir "o texto cita o assistente" reprovaria uma decisão
-    // de produto deliberada em vez de medir o rastro.
     const { data: ativs } = await admin
       .from("crm_lead_activities")
       .select("type, reason, actor_kind, payload")

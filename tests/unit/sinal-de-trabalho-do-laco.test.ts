@@ -1,17 +1,3 @@
-/**
- * O sinal que corta a soneca do laço do `event_log` quando chega trabalho.
- *
- * O que estes testes protegem, em números: o recuo ocioso do laço chega a 60s,
- * e o teto do turno pela derivação é 120s (`TETO_DA_ESPERA_DA_DERIVACAO_MS`). Um áudio
- * lento — 86s documentados no cabeçalho do `crm/drain.ts` — faz 60+86 > 120, e
- * o cliente ouve "não consegui ouvir seu áudio". Com o corte, o primeiro salto
- * volta a ser o do tick, não o do teto.
- *
- * Relógio falso de verdade (`vi.useFakeTimers`): os `setTimeout` do sinal são os
- * globais, então o avanço é medido em milissegundos de mentira e nenhum caso
- * espera um minuto real. É o mesmo motivo pelo qual o laço da FILA tem o
- * `dormir` injetado (o `node:timers/promises` que o vitest não fakeia).
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { criarSinalDeTrabalho } from '@/lib/event-log/sinal-de-trabalho';
@@ -82,10 +68,6 @@ describe('acordar — corta a soneca em curso', () => {
   });
 
   it('acordar sem ninguém dormindo é CONSUMIDO pela soneca seguinte, e só uma vez', async () => {
-    // O laço estava dentro do tick quando o trabalho chegou: o pedido não pode
-    // se perder (o tick já tinha consultado o banco) nem ficar pendente para
-    // sempre (senão toda soneca futura nasceria cortada e o recuo deixaria de
-    // existir).
     sinal.acordar();
 
     const abort1 = new AbortController();

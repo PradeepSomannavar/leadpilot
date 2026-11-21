@@ -1,12 +1,3 @@
-/**
- * A aba Diagnóstico da ficha — o que vai no PATCH.
- *
- * O `PATCH /api/v1/contacts/:id` SUBSTITUI `custom_fields` inteiro
- * (`app/api/v1/contacts/_handler.ts`). Então a prova que importa é o corpo:
- * salvar o diagnóstico manda o objeto COMPLETO, com os `link_*` e os campos da
- * organização que esta aba nem mostra. Mandar só o diagnóstico apagaria o resto
- * em silêncio — e nenhum outro teste veria.
- */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";

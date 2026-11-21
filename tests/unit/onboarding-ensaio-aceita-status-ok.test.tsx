@@ -1,17 +1,3 @@
-/**
- * O ENSAIO DO ONBOARDING NÃO CHAMA ERRO QUANDO O TURNO DEU CERTO (#2686).
- *
- * A rota `/api/v1/ai/agents/[id]/versions/[vid]/test` devolve `status: "ok"`
- * no payload quando há candidato e nenhuma mídia pendente (o vocabulário de
- * `llm_calls`), enquanto grava `completed` na linha de `ai_agent_runs`. A tela
- * de "Veja ele atender" comparava só com `"completed"` e tratava qualquer
- * outro valor como falha: com resposta gerada na mão, a pessoa via "Ele não
- * conseguiu responder" e o motivo `o ensaio terminou como "ok"` — e ia
- * procurar credencial sem saldo onde não faltou nada.
- *
- * Os três casos abaixo são a régua decidida na issue: `ok` e `completed` são
- * SUCESSO na tela; qualquer outro valor (`failed`, `blocked`) continua erro.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

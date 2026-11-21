@@ -1,20 +1,3 @@
-/**
- * O TETO DO SILÊNCIO: o fluxo só começa enquanto o silêncio for recente.
- *
- * Pedido de uma loja que vende pelo WhatsApp (27/09/2026): uma pergunta curta 10
- * minutos depois de o cliente parar de responder ("de que cidade você é?")
- * reanima a conversa — medido à mão por quem opera. Mas o gatilho de silêncio só
- * tinha MÍNIMO: ligado com 10 minutos, ele pegaria de uma vez todo contato calado
- * há horas ou dias, e mandaria "o que achou?" para quem sumiu na semana passada.
- *
- * Este arquivo prende:
- * - o contrato aceita `max_silence_minutes` (5 a 10080);
- * - a varredura passa o limite de baixo (`desdeIso`) só quando há teto MAIOR que o mínimo;
- * - a consulta de PRODUÇÃO descarta quem falou antes do limite, e mantém quem está na faixa.
- *
- * O que NÃO prova: o efeito no PostgREST (o espelho em SQL puro está no invariante
- * `tests/invariants/followup-silence-sweep.test.ts`).
- */
 import { describe, expect, it, vi } from "vitest";
 
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";

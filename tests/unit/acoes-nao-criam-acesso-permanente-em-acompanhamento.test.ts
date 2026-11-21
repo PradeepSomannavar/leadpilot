@@ -1,24 +1,3 @@
-/**
- * SERVER ACTION NÃO CRIA ACESSO PERMANENTE DURANTE O ACOMPANHAMENTO.
- *
- * Convite, token de API, vínculo e papel sobrevivem ao fim da sessão de
- * acompanhamento. A regra é UMA (`permanentAccessError`, em
- * `lib/impersonate/support.ts`) e vale para toda sessão, inclusive `full`.
- * Server Action não tem caminho de rota, então a recusa tem de estar na
- * própria action — ou num contexto que ela chama e que comprovadamente aplica
- * a regra (`requireOnboardingCtx`).
- *
- * Duas partes:
- *   1. COMPORTAMENTO — `sendOnboardingInvites` com acompanhamento ativo é
- *      recusada antes de emitir o convite; sem acompanhamento, emite (controle).
- *   2. CERCA — varre `app/actions/**` e reprova a função que grava em tabela de
- *      credencial, ou chama um emissor de convite, sem passar pela regra.
- *
- * NÃO MEDE: escrita feita por um helper de `lib/` que não esteja na lista de
- * emissores abaixo, nem `.from(<variável>)` — a cerca só reconhece nome de
- * tabela literal. Rotas de `app/api/v1` têm a própria cerca
- * (`suporte-cobertura-de-efeitos.test.ts`).
- */
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
