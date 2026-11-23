@@ -24,9 +24,9 @@ export type ResultadoLeadSubmittedCausal =
     };
 
 export async function definirLeadSubmittedCausal(
-  ligar: boolean,
+  enable: boolean,
 ): Promise<ResultadoLeadSubmittedCausal> {
-  const entrada = z.boolean().safeParse(ligar);
+  const entrada = z.boolean().safeParse(enable);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
 
   const user = await loadAuthUser();
@@ -37,8 +37,8 @@ export async function definirLeadSubmittedCausal(
   if (!podeAdministrarEmpresa(user, org)) return { ok: false, error: "forbidden_role" };
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
-  // A RPC atualiza apenas a coluna própria e usa o relógio do banco.
-  // O orgId vem da sessão, nunca do argumento enviado pelo navegador.
+  // The RPC updates only its own column and uses the database clock.
+  // The orgId comes from the session, never from the argument sent by the browser.
   const admin = createAdminClient();
   const { error } = await admin.rpc(
     "fn_definir_meta_lead_birth" as never,

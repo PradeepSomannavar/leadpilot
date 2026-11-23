@@ -1,8 +1,8 @@
 "use server";
 
 /**
- * O limite em tokens acima do qual a tela Memória da IA avisa que a memória
- * pesa, para a EMPRESA inteira (`settings.memoria_da_ia.limite_do_aviso_tokens` …
+ * The token limit above which the AI Memory screen warns about memory size
+ * for the entire COMPANY (`settings.memoria_da_ia.limite_do_aviso_tokens` …
  */
 import { revalidatePath } from "next/cache";
 
@@ -12,7 +12,7 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { limiteDoPesoDaMemoria, limiteDoPesoDaMemoriaWriteSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** Códigos, e não frases: a tela traduz. */
+/** Codes, not sentences: the screen translates them. */
 export type ErroLimiteDoPeso =
   | "invalido"
   | "sessao"
@@ -26,9 +26,9 @@ export type RespostaLimiteDoPeso =
   | { ok: true; valor: number; mudou: boolean }
   | { ok: false; erro: ErroLimiteDoPeso };
 
-export async function definirLimiteDoPesoDaMemoria(valor: number): Promise<RespostaLimiteDoPeso> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const entrada = limiteDoPesoDaMemoriaWriteSchema.safeParse(valor);
+export async function definirLimiteDoPesoDaMemoria(value: number): Promise<RespostaLimiteDoPeso> {
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const entrada = limiteDoPesoDaMemoriaWriteSchema.safeParse(value);
   if (!entrada.success) return { ok: false, erro: "invalido" };
 
   const user = await loadAuthUser();
@@ -40,20 +40,20 @@ export async function definirLimiteDoPesoDaMemoria(valor: number): Promise<Respo
   if (await mfaEmDivida()) return { ok: false, erro: "mfa" };
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, erro: "falha" };
+  if (readError) return { ok: false, erro: "falha" };
 
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
-  const anterior = limiteDoPesoDaMemoria(settings);
-  if (anterior === entrada.data) return { ok: true, valor: anterior, mudou: false };
+  const settings = (current?.settings ?? {}) as Record<string, unknown>;
+  const previous = limiteDoPesoDaMemoria(settings);
+  if (previous === entrada.data) return { ok: true, valor: previous, mudou: false };
 
-  const memoria = (settings.memoria_da_ia ?? {}) as Record<string, unknown>;
-  const novo = { ...settings, memoria_da_ia: { ...memoria, limite_do_aviso_tokens: entrada.data } };
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
+  const memory = (settings.memoria_da_ia ?? {}) as Record<string, unknown>;
+  const next = { ...settings, memoria_da_ia: { ...memory, limite_do_aviso_tokens: entrada.data } };
+  const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) return { ok: false, erro: "falha" };
 
   await audit({
@@ -62,7 +62,7 @@ export async function definirLimiteDoPesoDaMemoria(valor: number): Promise<Respo
     organizationId: org.orgId,
     resourceType: "organization",
     resourceId: org.orgId,
-    metadata: { anterior, novo: entrada.data },
+    metadata: { anterior: previous, novo: entrada.data },
   });
 
   revalidatePath("/app/ai/memory");

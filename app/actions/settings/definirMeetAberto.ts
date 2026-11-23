@@ -1,6 +1,6 @@
 "use server";
 
-/** LIGAR E DESLIGAR "GOOGLE MEET JÁ COM ACESSO ABERTO" (#2063, migration 0648). */
+/** TOGGLE "GOOGLE MEET WITH OPEN ACCESS BY DEFAULT" (#2063, migration 0648). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -11,17 +11,17 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
-/** O que a RPC devolve. Validado: é o corpo que a tela mostra ao usuário. */
-const resultadoSchema = z.object({
+/** The RPC response, validated because the screen displays its body to the user. */
+const resultSchema = z.object({
   ligado: z.boolean(),
   mudou: z.boolean(),
 });
 
-export type ResultadoMeetAberto = z.infer<typeof resultadoSchema>;
+export type ResultadoMeetAberto = z.infer<typeof resultSchema>;
 
 /**
- * Códigos, e não frases: a tela traduz (pt-BR/es). Uma frase pronta aqui
- * chegaria em português a quem usa o produto em espanhol.
+ * Codes, not sentences: the screen translates them (pt-BR/es). A sentence written here
+ * would reach people using the product in Spanish in Portuguese.
  */
 export type ErroMeetAberto =
   | "sessao"
@@ -36,9 +36,9 @@ export type RespostaMeetAberto =
   | ({ ok: true } & ResultadoMeetAberto)
   | { ok: false; erro: ErroMeetAberto };
 
-export async function definirMeetAberto(ligado: boolean): Promise<RespostaMeetAberto> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const entrada = z.boolean().safeParse(ligado);
+export async function definirMeetAberto(isEnabled: boolean): Promise<RespostaMeetAberto> {
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const entrada = z.boolean().safeParse(isEnabled);
   if (!entrada.success) return { ok: false, erro: "falha" };
 
   const user = await loadAuthUser();
@@ -56,12 +56,12 @@ export async function definirMeetAberto(ligado: boolean): Promise<RespostaMeetAb
 
   if (error) {
     if (error.code === "42501") {
-      // A função recusa com `mfa_required` quando o fator existe mas a sessão
-      // não o comprovou — é o mesmo contrato das duas irmãs.
+      // The function rejects with `mfa_required` when a factor exists but the session
+      // has not proved it — the same contract as the two related actions.
       return { ok: false, erro: error.message.includes("mfa_required") ? "mfa" : "sem_permissao" };
     }
-    // Escrita em `organizations`: a única disputa possível é com outra escrita
-    // da mesma linha, serializada pelo Postgres.
+    // Writes to `organizations` can only conflict with another write to the
+    // same row, which Postgres serializes.
     if (error.code === "55P03" || error.code === "40P01" || error.code === "40001") {
       return { ok: false, erro: "tente_de_novo" };
     }
@@ -73,27 +73,27 @@ export async function definirMeetAberto(ligado: boolean): Promise<RespostaMeetAb
     return { ok: false, erro: "falha" };
   }
 
-  const resultado = resultadoSchema.safeParse(data);
-  if (!resultado.success) {
+  const result = resultSchema.safeParse(data);
+  if (!result.success) {
     logger.error("[meet-acesso-aberto] a RPC devolveu um corpo inesperado", {
       organization_id: org.orgId,
     });
     return { ok: false, erro: "falha" };
   }
 
-  if (resultado.data.mudou) {
+  if (result.data.mudou) {
     await audit({
       action: "agenda.meet_acesso_aberto_alterado",
       actorUserId: user.id,
       organizationId: org.orgId,
       resourceType: "organization",
       resourceId: org.orgId,
-      metadata: resultado.data,
+      metadata: result.data,
     });
   }
 
-  // O layout monta o `ActiveOrg` que as telas leem; sem invalidar, a mudança só
-  // apareceria no próximo recarregamento completo.
+  // The layout builds the `ActiveOrg` read by these screens; without invalidation, the change
+  // would only appear on the next full reload.
   revalidatePath("/app", "layout");
-  return { ok: true, ...resultado.data };
+  return { ok: true, ...result.data };
 }

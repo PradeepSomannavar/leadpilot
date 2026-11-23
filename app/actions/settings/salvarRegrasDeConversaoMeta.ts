@@ -1,6 +1,6 @@
 "use server";
 
-/** Grava as regras de conversão da Meta por etapa (migration 0524). */
+/** Saves Meta conversion rules by stage (migration 0524). */
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
@@ -28,20 +28,20 @@ export type SalvarRegrasMetaResult =
       details?: unknown;
     };
 
-const regraSchema = z.object({
+const ruleSchema = z.object({
   stage_id: z.uuid(),
   enabled: z.boolean(),
   meta_event: z.enum(VALORES_DE_EVENTO_DA_META),
 });
 
 const entradaSchema = z
-  .array(regraSchema)
+  .array(ruleSchema)
   .max(200)
-  .refine((lista) => new Set(lista.map((r) => r.stage_id)).size === lista.length, {
+  .refine((list) => new Set(list.map((r) => r.stage_id)).size === list.length, {
     message: "Repeated stage.",
   });
 
-export type RegraDeConversaoMetaInput = z.input<typeof regraSchema>;
+export type RegraDeConversaoMetaInput = z.input<typeof ruleSchema>;
 
 export async function salvarRegrasDeConversaoMeta(
   input: RegraDeConversaoMetaInput[],
@@ -63,58 +63,58 @@ export async function salvarRegrasDeConversaoMeta(
 
   const admin = createAdminClient();
   const orgId = activeOrg.orgId;
-  const regras = parsed.data;
+  const rules = parsed.data;
 
-  // Toda etapa ligada precisa ser DESTA organização e estar aberta: ganho é a
-  // compra (outro consumidor) e perda não é conversão.
-  const ligadas = regras.filter((r) => r.enabled).map((r) => r.stage_id);
-  if (ligadas.length > 0) {
-    const { data: etapas, error } = await admin
+  // Every enabled stage must belong to THIS organization and be open: a win is
+  // a purchase (handled by another consumer), and a loss is not a conversion.
+  const enabledRules = rules.filter((r) => r.enabled).map((r) => r.stage_id);
+  if (enabledRules.length > 0) {
+    const { data: stages, error } = await admin
       .from("crm_stages")
       .select("id")
       .eq("organization_id", orgId)
       .eq("is_won", false)
       .eq("is_lost", false)
-      .in("id", ligadas);
+      .in("id", enabledRules);
     if (error) return { ok: false, error: "erro_ao_gravar" };
-    const validas = new Set(((etapas ?? []) as Array<{ id: string }>).map((e) => e.id));
-    if (ligadas.some((id) => !validas.has(id))) return { ok: false, error: "etapa_invalida" };
+    const validStages = new Set(((stages ?? []) as Array<{ id: string }>).map((e) => e.id));
+    if (enabledRules.some((id) => !validStages.has(id))) return { ok: false, error: "etapa_invalida" };
   }
 
-  const { data: existentes, error: erroLeitura } = await admin
+  const { data: existing, error: readError } = await admin
     .from("meta_ads_conversion_rules")
     .select("stage_id, event_name")
     .eq("organization_id", orgId);
-  if (erroLeitura) return { ok: false, error: "erro_ao_gravar" };
-  const existentePorEtapa = new Map(
-    ((existentes ?? []) as Array<{ stage_id: string; event_name: string }>).map((r) => [
+  if (readError) return { ok: false, error: "erro_ao_gravar" };
+  const existingByStage = new Map(
+    ((existing ?? []) as Array<{ stage_id: string; event_name: string }>).map((r) => [
       r.stage_id,
       r,
     ]),
   );
 
-  // Regra desligada que nunca existiu não vira linha: não há nome a preservar.
-  const linhas = regras
-    .filter((r) => r.enabled || existentePorEtapa.has(r.stage_id))
+  // Do not create a row for a disabled rule that never existed: there is no name to preserve.
+  const rows = rules
+    .filter((r) => r.enabled || existingByStage.has(r.stage_id))
     .map((r) => ({
       organization_id: orgId,
       stage_id: r.stage_id,
-      event_name: existentePorEtapa.get(r.stage_id)?.event_name ?? eventoDaEtapaMeta(r.stage_id),
+      event_name: existingByStage.get(r.stage_id)?.event_name ?? eventoDaEtapaMeta(r.stage_id),
       meta_event: r.meta_event,
       enabled: r.enabled,
       updated_by: authUser.id,
     }));
 
-  if (linhas.length > 0) {
+  if (rows.length > 0) {
     const { error } = await admin
       .from("meta_ads_conversion_rules")
-      .upsert(linhas, { onConflict: "organization_id,stage_id" });
+      .upsert(rows, { onConflict: "organization_id,stage_id" });
     if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
   }
 
-  // O que sumiu da lista é desligado — nunca apagado (ver o cabeçalho).
-  const enviadas = new Set(regras.map((r) => r.stage_id));
-  const sumidas = [...existentePorEtapa.keys()].filter((id) => !enviadas.has(id));
+  // Rules missing from the list are disabled, never deleted (see the header).
+  const submitted = new Set(rules.map((r) => r.stage_id));
+  const sumidas = [...existingByStage.keys()].filter((id) => !submitted.has(id));
   if (sumidas.length > 0) {
     const { error } = await admin
       .from("meta_ads_conversion_rules")
@@ -135,8 +135,8 @@ export async function salvarRegrasDeConversaoMeta(
     ip: ipDoCliente(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
     metadata: {
-      ligadas: ligadas.length,
-      desligadas: regras.length - ligadas.length + sumidas.length,
+      ligadas: enabledRules.length,
+      desligadas: rules.length - enabledRules.length + sumidas.length,
     },
   });
 

@@ -1,8 +1,8 @@
 "use server";
 
 /**
- * LIGAR E DESLIGAR "QUEM JÁ COMPROU VOLTA PELO FUNIL DE CLIENTES" — a opção por
- * organização da issue #3644, e a janela de pós-venda que anda junto.
+ * TOGGLE "PREVIOUS BUYERS RETURN THROUGH THE CUSTOMER PIPELINE" — the per-organization
+ * setting from issue #3644, along with its post-sale window.
  */
 
 import { revalidatePath } from "next/cache";
@@ -16,7 +16,7 @@ import { logger } from "@/lib/logger";
 import { crmSettingsSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** Os dois campos são independentes: desligar a regra não apaga a janela. */
+/** The two fields are independent: disabling the rule does not erase the window. */
 const entradaSchema = z.object({
   ligado: z.boolean(),
   posVendaDias: z.number().int().min(0).max(365),
@@ -40,7 +40,7 @@ export type ResultadoClientePelaVenda =
 export async function definirClientePelaVenda(
   input: EntradaClientePelaVenda,
 ): Promise<ResultadoClientePelaVenda> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = entradaSchema.safeParse(input);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
 
@@ -53,16 +53,16 @@ export async function definirClientePelaVenda(
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, error: "erro_ao_gravar" };
+  if (readError) return { ok: false, error: "erro_ao_gravar" };
 
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
+  const settings = (current?.settings ?? {}) as Record<string, unknown>;
   const crm = (settings.crm ?? {}) as Record<string, unknown>;
-  const novo = {
+  const next = {
     ...settings,
     crm: {
       ...crm,
@@ -71,7 +71,7 @@ export async function definirClientePelaVenda(
     },
   };
 
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
+  const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) {
     logger.error("[cliente-pela-venda] a gravação da opção falhou", {
       organization_id: org.orgId,
@@ -87,22 +87,22 @@ export async function definirClientePelaVenda(
     organizationId: org.orgId,
     resourceType: "organization",
     resourceId: org.orgId,
-    // O `crm` inteiro NÃO vai para o metadata: ele carrega as outras chaves da
-    // organização, e audit é lido por quem audita, não por quem opera a tela.
+    // Do NOT include all of `crm` in metadata: it contains the organization's other
+    // keys, and the audit trail is read by auditors, not by the screen operator.
     metadata: { ligado: entrada.data.ligado, pos_venda_dias: entrada.data.posVendaDias },
   });
 
-  // Retrato do que ficou gravado, lido pela MESMA régua que o servidor aplica:
-  const gravado = crmSettingsSchema.parse(novo.crm);
+  // Snapshot of what was saved, read using the SAME rule the server applies:
+  const saved = crmSettingsSchema.parse(next.crm);
 
   revalidatePath("/app/settings/atendimento");
-  // O layout monta o `ActiveOrg`; sem invalidar, o menu e o selo do quadro só
-  // mudariam no próximo recarregamento completo.
+  // The layout builds `ActiveOrg`; without invalidation, the menu and board badge
+  // would only change after the next full reload.
   revalidatePath("/app", "layout");
 
   return {
     ok: true,
-    ligado: gravado.cliente_pela_venda === true,
-    posVendaDias: gravado.pos_venda_dias,
+    ligado: saved.cliente_pela_venda === true,
+    posVendaDias: saved.pos_venda_dias,
   };
 }

@@ -8,11 +8,11 @@ import { supportWriteError } from '@/lib/impersonate/support';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 /**
- * Liga/desliga o aviso das transferências para atendimento humano (#3784).
- * Mesma porta de `definirNomeInformado`;
+ * Enables or disables alerts for handoffs to human customer service (#3784).
+ * Same guard as `definirNomeInformado`;
  */
-export async function definirAvisoDeTransferencia(ligar: boolean): Promise<{ ok: boolean; error?: string }> {
-  const entrada = z.boolean().safeParse(ligar);
+export async function definirAvisoDeTransferencia(enable: boolean): Promise<{ ok: boolean; error?: string }> {
+  const entrada = z.boolean().safeParse(enable);
   if (!entrada.success) return { ok: false, error: 'Invalid input.' };
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: 'Your session expired. Sign in again.' };
@@ -23,12 +23,12 @@ export async function definirAvisoDeTransferencia(ligar: boolean): Promise<{ ok:
   const admin = createAdminClient();
   const { data, error: leitura } = await admin.from('organizations').select('settings').eq('id', org.orgId).maybeSingle();
   if (leitura || !data) return { ok: false, error: 'Couldn\'t read the settings.' };
-  const atual = (data.settings ?? {}) as Record<string, unknown>;
-  const crm = (atual.crm ?? {}) as Record<string, unknown>;
-  const { data: salva, error } = await admin.from('organizations')
-    .update({ settings: { ...atual, crm: { ...crm, avisar_transferencia_no_whatsapp: entrada.data } } })
-    .eq('id', org.orgId).eq('settings', JSON.stringify(atual)).select('id').maybeSingle();
-  if (error || !salva) return { ok: false, error: 'The settings changed or couldn\'t be saved. Reload and try again.' };
+  const current = (data.settings ?? {}) as Record<string, unknown>;
+  const crm = (current.crm ?? {}) as Record<string, unknown>;
+  const { data: saved, error } = await admin.from('organizations')
+    .update({ settings: { ...current, crm: { ...crm, avisar_transferencia_no_whatsapp: entrada.data } } })
+    .eq('id', org.orgId).eq('settings', JSON.stringify(current)).select('id').maybeSingle();
+  if (error || !saved) return { ok: false, error: 'The settings changed or couldn\'t be saved. Reload and try again.' };
   await audit({ action: 'crm.aviso_de_transferencia_alterado', actorUserId: user.id, organizationId: org.orgId,
     resourceType: 'organization', resourceId: org.orgId, metadata: { ligado: entrada.data } });
   revalidatePath('/app/ai/cases/avisos');

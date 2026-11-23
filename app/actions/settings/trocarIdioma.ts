@@ -11,7 +11,7 @@ import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
 import { createClient } from "@/lib/supabase/server";
 
-/** Troca o idioma da interface pelo seletor do topo. */
+/** Changes the interface language through the selector at the top. */
 export async function trocarIdioma(
   idioma: Idioma,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -24,10 +24,10 @@ export async function trocarIdioma(
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ data: { locale: idioma } });
-  // #3696: o `getUser` vai para o cache curto; outra sessão da pessoa leria o metadata velho.
+  // #3696: `getUser` is briefly cached; another session for the same user would read stale metadata.
   invalidarUsuario(authUser.id);
   if (error) {
-    // #3747: o toast leva a frase do operador; o texto do GoTrue fica no log.
+    // #3747: the toast shows a message for the operator; GoTrue's text stays in the log.
     return respostaParaOperador(error, {
       contexto: "[idioma] failed to save the language preference",
       idioma: authUser.idioma,
@@ -48,8 +48,8 @@ export async function trocarIdioma(
     metadata: { locale: idioma, origem: "seletor_do_topo" },
   });
 
-  // O layout inteiro lê `user.idioma`; sem revalidar, a próxima navegação
-  // ainda viria montada no idioma anterior.
+  // The whole layout reads `user.idioma`; without revalidation, the next navigation
+  // would still render in the previous language.
   revalidatePath("/app", "layout");
   return { ok: true };
 }

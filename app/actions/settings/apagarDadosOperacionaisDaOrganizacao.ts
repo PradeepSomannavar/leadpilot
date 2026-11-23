@@ -33,8 +33,8 @@ export type ApagarDadosOperacionaisResult =
     };
 
 /**
- * Zona de perigo de Configurações › Organização: apaga de vez mensagens,
- * conversas, leads, contatos, agendamentos e pedidos da organização ATIVA.
+ * Settings › Organization danger zone: permanently deletes messages,
+ * conversations, leads, contacts, appointments, and orders for the ACTIVE organization.
  */
 export async function apagarDadosOperacionaisDaOrganizacao(input: {
   confirmNome: string;
@@ -66,12 +66,12 @@ export async function apagarDadosOperacionaisDaOrganizacao(input: {
   if (readErr) return { ok: false, error: "db_error", details: readErr.message };
   if (!orgRow) return { ok: false, error: "forbidden_tenant" };
 
-  const nomeGravado = String((orgRow as { display_name: string }).display_name).trim();
-  if (parsed.data.confirmNome.trim() !== nomeGravado) {
+  const savedName = String((orgRow as { display_name: string }).display_name).trim();
+  if (parsed.data.confirmNome.trim() !== savedName) {
     return { ok: false, error: "confirmacao_nao_confere" };
   }
 
-  const resultado = await apagarDadosOperacionaisDaOrg(supabase, activeOrg.orgId);
+  const result = await apagarDadosOperacionaisDaOrg(supabase, activeOrg.orgId);
 
   const hdrs = await headers();
   await audit({
@@ -86,21 +86,21 @@ export async function apagarDadosOperacionaisDaOrganizacao(input: {
     bypassedRls: true,
     actingAsPlatformAdmin: authUser.is_platform_admin,
     metadata: {
-      counts: resultado.counts,
-      pdfs_removidos: resultado.pdfsRemovidos,
-      ...(resultado.ok ? {} : { falhou_em: resultado.falha.tabela }),
+      counts: result.counts,
+      pdfs_removidos: result.pdfsRemovidos,
+      ...(result.ok ? {} : { falhou_em: result.falha.tabela }),
     },
   });
 
-  // As telas que o reset esvazia. `/app/pipelines` é o quadro de um funil
-  // (`/app/pipelines/[id]`), e o `layout:
+  // The screens emptied by the reset. `/app/pipelines` is a pipeline board
+  // (`/app/pipelines/[id]`), and the `layout:
   revalidatePath("/app/settings/tenant");
   revalidatePath("/app/inbox");
   revalidatePath("/app/contacts");
   revalidatePath("/app/pipelines/[id]", "page");
 
-  if (!resultado.ok) {
-    return { ok: false, error: "db_error", details: resultado.falha.mensagem };
+  if (!result.ok) {
+    return { ok: false, error: "db_error", details: result.falha.mensagem };
   }
-  return { ok: true, counts: resultado.counts };
+  return { ok: true, counts: result.counts };
 }

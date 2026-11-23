@@ -1,6 +1,6 @@
 "use server";
 
-/** Liga e desliga o passo `ai_decide` para a EMPRESA INTEIRA (#2367). */
+/** Enables or disables the `ai_decide` step for the ENTIRE COMPANY (#2367). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -24,9 +24,9 @@ export type ResultadoInterruptorAiDecide =
         | "erro_ao_gravar";
     };
 
-export async function definirAiDecideDaEmpresa(ligar: boolean): Promise<ResultadoInterruptorAiDecide> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const entrada = z.boolean().safeParse(ligar);
+export async function definirAiDecideDaEmpresa(enable: boolean): Promise<ResultadoInterruptorAiDecide> {
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const entrada = z.boolean().safeParse(enable);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
 
   const user = await loadAuthUser();
@@ -34,24 +34,24 @@ export async function definirAiDecideDaEmpresa(ligar: boolean): Promise<Resultad
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, error: "forbidden_tenant" };
-  // Mesmo gate da tela: manager+ é quem monta a regra, e é para quem a regra
-  // decide — nada aqui apaga conversa nem muda dinheiro.
+  // Same guard as the screen: managers and above set up the rule, and it
+  // decides on their behalf — nothing here deletes conversations or changes money.
   if (ROLE_RANK[org.role] < ROLE_RANK.manager) return { ok: false, error: "forbidden_role" };
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, error: "erro_ao_gravar" };
+  if (readError) return { ok: false, error: "erro_ao_gravar" };
 
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
-  const automacoes = (settings[CHAVE_DAS_AUTOMACOES] ?? {}) as Record<string, unknown>;
-  const novo = { ...settings, [CHAVE_DAS_AUTOMACOES]: { ...automacoes, ai_decide: entrada.data } };
+  const settings = (current?.settings ?? {}) as Record<string, unknown>;
+  const automations = (settings[CHAVE_DAS_AUTOMACOES] ?? {}) as Record<string, unknown>;
+  const next = { ...settings, [CHAVE_DAS_AUTOMACOES]: { ...automations, ai_decide: entrada.data } };
 
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
+  const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) return { ok: false, error: "erro_ao_gravar" };
 
   await audit({

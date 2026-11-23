@@ -1,6 +1,6 @@
 "use server";
 
-/** Grava as regras de conversão do Google Ads por etapa (migration 0436). */
+/** Saves Google Ads conversion rules by stage (migration 0436). */
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
@@ -28,7 +28,7 @@ export type SalvarRegrasResult =
       details?: unknown;
     };
 
-const regraSchema = z
+const ruleSchema = z
   .object({
     stage_id: z.uuid(),
     enabled: z.boolean(),
@@ -43,13 +43,13 @@ const regraSchema = z
   });
 
 const entradaSchema = z
-  .array(regraSchema)
+  .array(ruleSchema)
   .max(200)
-  .refine((lista) => new Set(lista.map((r) => r.stage_id)).size === lista.length, {
+  .refine((list) => new Set(list.map((r) => r.stage_id)).size === list.length, {
     message: "Repeated stage.",
   });
 
-export type RegraDeConversaoInput = z.input<typeof regraSchema>;
+export type RegraDeConversaoInput = z.input<typeof ruleSchema>;
 
 export async function salvarRegrasDeConversaoGoogle(
   input: RegraDeConversaoInput[],
@@ -71,52 +71,52 @@ export async function salvarRegrasDeConversaoGoogle(
 
   const admin = createAdminClient();
   const orgId = activeOrg.orgId;
-  const regras = parsed.data;
+  const rules = parsed.data;
 
-  // Toda etapa ligada precisa ser DESTA organização e estar aberta: ganho é a
-  // compra (outro consumidor) e perda não é conversão.
-  const ligadas = regras.filter((r) => r.enabled).map((r) => r.stage_id);
-  if (ligadas.length > 0) {
-    const { data: etapas, error } = await admin
+  // Every enabled stage must belong to THIS organization and be open: a win is
+  // a purchase (handled by another consumer), and a loss is not a conversion.
+  const enabledRules = rules.filter((r) => r.enabled).map((r) => r.stage_id);
+  if (enabledRules.length > 0) {
+    const { data: stages, error } = await admin
       .from("crm_stages")
       .select("id")
       .eq("organization_id", orgId)
       .eq("is_won", false)
       .eq("is_lost", false)
-      .in("id", ligadas);
+      .in("id", enabledRules);
     if (error) return { ok: false, error: "erro_ao_gravar" };
-    const validas = new Set(((etapas ?? []) as Array<{ id: string }>).map((e) => e.id));
-    if (ligadas.some((id) => !validas.has(id))) return { ok: false, error: "etapa_invalida" };
+    const validStages = new Set(((stages ?? []) as Array<{ id: string }>).map((e) => e.id));
+    if (enabledRules.some((id) => !validStages.has(id))) return { ok: false, error: "etapa_invalida" };
   }
 
-  const { data: existentes, error: erroLeitura } = await admin
+  const { data: existing, error: readError } = await admin
     .from("google_ads_conversion_rules")
     .select("stage_id, event_name, label, google_action_id")
     .eq("organization_id", orgId);
-  if (erroLeitura) return { ok: false, error: "erro_ao_gravar" };
-  type Existente = {
+  if (readError) return { ok: false, error: "erro_ao_gravar" };
+  type ExistingRule = {
     stage_id: string;
     event_name: string;
     label: string;
     google_action_id: string;
   };
-  const existentePorEtapa = new Map(
-    ((existentes ?? []) as Existente[]).map((r) => [r.stage_id, r]),
+  const existingByStage = new Map(
+    ((existing ?? []) as ExistingRule[]).map((r) => [r.stage_id, r]),
   );
 
-  // Regra desligada que nunca existiu não vira linha: não há nome a preservar.
-  const linhas = regras
-    .filter((r) => r.enabled || existentePorEtapa.has(r.stage_id))
+  // Do not create a row for a disabled rule that never existed: there is no name to preserve.
+  const rows = rules
+    .filter((r) => r.enabled || existingByStage.has(r.stage_id))
     .map((r) => {
-      // Desligada com campos vazios preserva o que já estava gravado: as
-      // colunas são NOT NULL, e todas as linhas do upsert levam as mesmas.
-      const antes = existentePorEtapa.get(r.stage_id);
+      // Disabling with empty fields preserves saved values: the columns are
+      // NOT NULL, and every upsert row uses the same columns.
+      const before = existingByStage.get(r.stage_id);
       return {
         organization_id: orgId,
         stage_id: r.stage_id,
-        event_name: antes?.event_name ?? eventoDaEtapa(r.stage_id),
-        label: r.label || antes?.label || "Pipeline stage",
-        google_action_id: r.google_action_id || antes?.google_action_id || "0",
+        event_name: before?.event_name ?? eventoDaEtapa(r.stage_id),
+        label: r.label || before?.label || "Pipeline stage",
+        google_action_id: r.google_action_id || before?.google_action_id || "0",
         category: r.category,
         included_in_conversions: r.included_in_conversions,
         channel: r.channel,
@@ -125,16 +125,16 @@ export async function salvarRegrasDeConversaoGoogle(
       };
     });
 
-  if (linhas.length > 0) {
+  if (rows.length > 0) {
     const { error } = await admin
       .from("google_ads_conversion_rules")
-      .upsert(linhas, { onConflict: "organization_id,stage_id" });
+      .upsert(rows, { onConflict: "organization_id,stage_id" });
     if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
   }
 
-  // O que sumiu da lista é desligado — nunca apagado (ver o cabeçalho).
-  const enviadas = new Set(regras.map((r) => r.stage_id));
-  const sumidas = [...existentePorEtapa.keys()].filter((id) => !enviadas.has(id));
+  // Rules missing from the list are disabled, never deleted (see the header).
+  const submitted = new Set(rules.map((r) => r.stage_id));
+  const sumidas = [...existingByStage.keys()].filter((id) => !submitted.has(id));
   if (sumidas.length > 0) {
     const { error } = await admin
       .from("google_ads_conversion_rules")
@@ -155,8 +155,8 @@ export async function salvarRegrasDeConversaoGoogle(
     ip: ipDoCliente(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
     metadata: {
-      ligadas: ligadas.length,
-      desligadas: regras.length - ligadas.length + sumidas.length,
+      ligadas: enabledRules.length,
+      desligadas: rules.length - enabledRules.length + sumidas.length,
     },
   });
 

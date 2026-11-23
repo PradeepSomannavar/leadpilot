@@ -1,6 +1,6 @@
 "use server";
 
-/** GRAVA A LISTA DE ETIQUETAS DE CONTATO INTERNO (#2353). */
+/** SAVES THE INTERNAL CONTACT TAG LIST (#2353). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -12,11 +12,11 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** Teto da lista. Etiquetas são vocabulário, não uma planilha; 50 é folgado. */
-const TETO_DE_TAGS = 50;
+/** List cap. Tags are a vocabulary, not a spreadsheet; 50 is ample. */
+const MAX_TAGS = 50;
 
 const entradaSchema = z.object({
-  tags: z.array(z.string().max(TAMANHO_MAXIMO_DA_TAG)).max(TETO_DE_TAGS),
+  tags: z.array(z.string().max(TAMANHO_MAXIMO_DA_TAG)).max(MAX_TAGS),
 });
 
 export type ResultadoTagsInternas =
@@ -35,7 +35,7 @@ export type ResultadoTagsInternas =
 export async function definirTagsDeContatoInterno(
   input: z.infer<typeof entradaSchema>,
 ): Promise<ResultadoTagsInternas> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = entradaSchema.safeParse(input);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
 
@@ -44,35 +44,35 @@ export async function definirTagsDeContatoInterno(
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, error: "forbidden_tenant" };
-  // Mesmo piso da tela de Tags.
+  // Same minimum as the Tags screen.
   if (ROLE_RANK[org.role] < ROLE_RANK.manager) return { ok: false, error: "forbidden_role" };
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
-  // Normaliza na escrita pela MESMA régua do banco: duplicata e caixa mista não
-  // entram, e a lista lida bate byte a byte com a lista gravada.
+  // Normalize on write using the SAME rule as the database: no duplicates or mixed
+  // case, and the list read back matches the saved list byte for byte.
   const tags = normalizarTags(entrada.data.tags);
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) {
+  if (readError) {
     logger.error("[tags-internas] leitura da organização falhou", {
       organization_id: org.orgId,
-      code: erroLeitura.code,
-      error: erroLeitura.message,
+      code: readError.code,
+      error: readError.message,
     });
     return { ok: false, error: "erro_ao_gravar" };
   }
 
-  // `settings` é jsonb compartilhado: ler, mesclar e gravar preserva o que não é nosso.
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
+  // `settings` is shared jsonb: read, merge, and write to preserve unrelated settings.
+  const settings = (current?.settings ?? {}) as Record<string, unknown>;
   const crm = (settings.crm ?? {}) as Record<string, unknown>;
-  const novo = { ...settings, crm: { ...crm, internal_contact_tags: tags } };
+  const next = { ...settings, crm: { ...crm, internal_contact_tags: tags } };
 
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
+  const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) {
     logger.error("[tags-internas] gravação falhou", {
       organization_id: org.orgId,
@@ -91,8 +91,8 @@ export async function definirTagsDeContatoInterno(
     metadata: { tags, quantidade: tags.length },
   });
 
-  // A tela lê a lista do settings no render do servidor: sem revalidar, a
-  // mudança só apareceria no próximo recarregamento completo.
+  // The screen reads the list from settings during server render: without revalidation,
+  // the change would only appear on the next full reload.
   revalidatePath("/app/settings/tags");
   return { ok: true, tags };
 }

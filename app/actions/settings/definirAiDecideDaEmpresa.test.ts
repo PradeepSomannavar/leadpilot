@@ -21,16 +21,16 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminCli
 import { definirAiDecideDaEmpresa } from "./definirAiDecideDaEmpresa";
 
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
-const ORG_DA_SESSAO = "11111111-1111-4111-8111-111111111111";
+const SESSION_ORG = "11111111-1111-4111-8111-111111111111";
 
-/** O `settings` que já estava gravado: tem de sobreviver à troca da chave. */
-const SETTINGS_ATUAL = {
+/** Previously saved `settings` must survive a change to the key. */
+const CURRENT_SETTINGS = {
   branding: { accent_hex: "#123456" },
   automacoes: { outra_chave: 7 },
 };
 
-function adminQueGrava() {
-  const gravado = { updates: [] as Array<{ payload: unknown; id: unknown }>, leituras: [] as unknown[] };
+function mockWritingAdmin() {
+  const saved = { updates: [] as Array<{ payload: unknown; id: unknown }>, leituras: [] as unknown[] };
   const admin = {
     from(table: string) {
       expect(table).toBe("organizations");
@@ -43,51 +43,51 @@ function adminQueGrava() {
       };
       b.eq = (_col: string, id: unknown) => {
         if (payload !== null) {
-          gravado.updates.push({ payload, id });
+          saved.updates.push({ payload, id });
           return Promise.resolve({ error: null });
         }
-        gravado.leituras.push(id);
+        saved.leituras.push(id);
         return b;
       };
-      b.maybeSingle = async () => ({ data: { settings: structuredClone(SETTINGS_ATUAL) }, error: null });
+      b.maybeSingle = async () => ({ data: { settings: structuredClone(CURRENT_SETTINGS) }, error: null });
       return b;
     },
   };
-  return { admin, gravado };
+  return { admin, gravado: saved };
 }
 
-let fake: ReturnType<typeof adminQueGrava>;
+let fake: ReturnType<typeof mockWritingAdmin>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  fake = adminQueGrava();
+  fake = mockWritingAdmin();
   mocks.createAdminClient.mockReturnValue(fake.admin);
   mocks.loadAuthUser.mockResolvedValue(USER);
-  mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG_DA_SESSAO, role: "manager" });
+  mocks.resolveActiveOrg.mockResolvedValue({ orgId: SESSION_ORG, role: "manager" });
   mocks.mfaEmDivida.mockResolvedValue(false);
 });
 
 describe("definirAiDecideDaEmpresa", () => {
-  it.each(["viewer", "agent"])("%s é recusado e nada é gravado", async (role) => {
-    mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG_DA_SESSAO, role });
+  it.each(["viewer", "agent"])("rejects %s and writes nothing", async (role) => {
+    mocks.resolveActiveOrg.mockResolvedValue({ orgId: SESSION_ORG, role });
 
     expect(await definirAiDecideDaEmpresa(false)).toEqual({ ok: false, error: "forbidden_role" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("entrada que não é booleano é recusada antes de qualquer leitura", async () => {
+  it("rejects non-boolean input before reading anything", async () => {
     expect(await definirAiDecideDaEmpresa("false" as never)).toEqual({ ok: false, error: "validation_failed" });
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
   });
 
-  it("manager grava no org DA SESSÃO, preservando as outras chaves nos dois níveis", async () => {
+  it("a manager writes to the SESSION'S organization and preserves other keys at both levels", async () => {
     expect(await definirAiDecideDaEmpresa(false)).toEqual({ ok: true });
 
-    expect(fake.gravado.leituras).toEqual([ORG_DA_SESSAO]);
+    expect(fake.gravado.leituras).toEqual([SESSION_ORG]);
     expect(fake.gravado.updates).toEqual([
       {
-        id: ORG_DA_SESSAO,
+        id: SESSION_ORG,
         payload: {
           settings: {
             branding: { accent_hex: "#123456" },
@@ -98,7 +98,7 @@ describe("definirAiDecideDaEmpresa", () => {
     ]);
   });
 
-  it("a troca entra no audit log, com o valor gravado", async () => {
+  it("the audit log records the change with the saved value", async () => {
     await definirAiDecideDaEmpresa(true);
 
     expect(mocks.audit).toHaveBeenCalledTimes(1);
@@ -106,8 +106,8 @@ describe("definirAiDecideDaEmpresa", () => {
       expect.objectContaining({
         action: "settings.automation_ai_decide_updated",
         actorUserId: USER.id,
-        organizationId: ORG_DA_SESSAO,
-        resourceId: ORG_DA_SESSAO,
+        organizationId: SESSION_ORG,
+        resourceId: SESSION_ORG,
         metadata: { ligado: true },
       }),
     );

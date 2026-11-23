@@ -12,7 +12,7 @@ import type { DiagnosticoDoDominioDeEnvio } from "@/lib/email/dominio-de-envio";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
-type FalhaDoProvedor = Exclude<
+type ProviderFailure = Exclude<
   Awaited<ReturnType<typeof dominioOficialDaContaResend>>,
   { ok: true }
 >["motivo"];
@@ -28,10 +28,10 @@ export type ResultadoDaConferenciaDoDominio =
         | "conta_nao_conectada"
         | "conta_indisponivel"
         | "dominio_invalido"
-        | FalhaDoProvedor;
+        | ProviderFailure;
     };
 
-/** Não aceita domínio nem tenant do browser: confere o From da conta conectada agora. */
+/** Accepts neither a domain nor a tenant from the browser: checks the connected account's current From address. */
 export async function conferirDominioDeEnvio(): Promise<ResultadoDaConferenciaDoDominio> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "unauthenticated" };
@@ -41,20 +41,20 @@ export async function conferirDominioDeEnvio(): Promise<ResultadoDaConferenciaDo
   if (!podeAdministrarEmpresa(user, org)) return { ok: false, error: "forbidden_role" };
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
-  let conta;
+  let account;
   try {
-    conta = await carregarContaResend(createAdminClient(), org.orgId);
+    account = await carregarContaResend(createAdminClient(), org.orgId);
   } catch {
     return { ok: false, error: "conta_indisponivel" };
   }
-  if (!conta) return { ok: false, error: "conta_nao_conectada" };
+  if (!account) return { ok: false, error: "conta_nao_conectada" };
   try {
-    const oficial = await dominioOficialDaContaResend(conta);
-    if (!oficial.ok) return { ok: false, error: oficial.motivo };
-    const conferencia = await conferirNoDns(oficial.dominio);
-    return conferencia.ok ? conferencia : { ok: false, error: conferencia.motivo };
+    const official = await dominioOficialDaContaResend(account);
+    if (!official.ok) return { ok: false, error: official.motivo };
+    const verification = await conferirNoDns(official.dominio);
+    return verification.ok ? verification : { ok: false, error: verification.motivo };
   } catch {
-    // Nem a chave nem a mensagem bruta do transporte entram na trilha.
+    // Neither the key nor the raw transport message goes into the audit trail.
     logger.error("[dominio-de-envio] consulta indisponível", { organization_id: org.orgId });
     return { ok: false, error: "consulta_indisponivel" };
   }

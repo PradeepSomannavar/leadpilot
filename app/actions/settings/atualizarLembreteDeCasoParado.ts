@@ -12,10 +12,10 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * A mesma faixa das CHECK de `organizations` (migration 0766). A duplicação é
- * declarada:
+ * Same range as the `organizations` CHECK constraints (migration 0766). The
+ * duplication is documented:
  */
-const lembreteSchema = z
+const reminderSchema = z
   .object({
     ligado: z.boolean(),
     intervaloHoras: z.number().int().min(1).max(168),
@@ -23,18 +23,18 @@ const lembreteSchema = z
   })
   .strict();
 
-export type LembreteDeCasoParado = z.infer<typeof lembreteSchema>;
+export type LembreteDeCasoParado = z.infer<typeof reminderSchema>;
 export type LembreteDeCasoParadoResult = { ok: true } | { ok: false; error: string };
 
 /**
- * Grava a cadência do lembrete de caso parado da ORGANIZAÇÃO — o que o
- * `case-stale-watcher` lê para cobrar na Central o caso que espera a equipe.
+ * Saves the ORGANIZATION's stale case reminder cadence — `case-stale-watcher`
+ * reads it to flag cases waiting on the team in the Central dashboard.
  */
 export async function atualizarLembreteDeCasoParado(
   input: LembreteDeCasoParado,
 ): Promise<LembreteDeCasoParadoResult> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const parsed = lembreteSchema.safeParse(input);
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const parsed = reminderSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "validation_failed" };
 
   const authUser = await loadAuthUser();
@@ -45,7 +45,7 @@ export async function atualizarLembreteDeCasoParado(
   if (!podeAdministrarEmpresa(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
-  const novo = {
+  const next = {
     lembrete_caso_ligado: parsed.data.ligado,
     lembrete_caso_intervalo_horas: parsed.data.intervaloHoras,
     lembrete_caso_teto: parsed.data.teto,
@@ -53,7 +53,7 @@ export async function atualizarLembreteDeCasoParado(
 
   const { error } = await createAdminClient()
     .from("organizations")
-    .update(novo)
+    .update(next)
     .eq("id", activeOrg.orgId);
   if (error) return { ok: false, error: "internal_error" };
 
@@ -67,7 +67,7 @@ export async function atualizarLembreteDeCasoParado(
     requestId: hdrs.get("x-request-id"),
     ip: ipDoCliente(hdrs),
     userAgent: hdrs.get("user-agent") ?? null,
-    metadata: novo,
+    metadata: next,
   });
 
   revalidatePath("/app/ai/inbox");

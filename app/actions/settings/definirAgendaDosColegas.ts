@@ -1,7 +1,7 @@
 "use server";
 
 /**
- * LIGAR E DESLIGAR "ATENDENTES PODEM MEXER NA AGENDA DOS COLEGAS" — a opção da
+ * TOGGLE "AGENTS CAN EDIT THEIR COLLEAGUES' CALENDARS" — the setting from
  * migration 0343 (issue #978).
  */
 import { revalidatePath } from "next/cache";
@@ -14,17 +14,17 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
-/** O que a RPC devolve. Validado: é o corpo que a tela mostra ao usuário. */
-const resultadoSchema = z.object({
+/** The RPC response, validated because the screen displays its body to the user. */
+const resultSchema = z.object({
   ligado: z.boolean(),
   mudou: z.boolean(),
 });
 
-export type ResultadoAgendaDosColegas = z.infer<typeof resultadoSchema>;
+export type ResultadoAgendaDosColegas = z.infer<typeof resultSchema>;
 
 /**
- * Códigos, e não frases: a tela traduz (pt-BR/es). Uma frase pronta aqui
- * chegaria em português a quem usa o produto em espanhol.
+ * Codes, not sentences: the screen translates them (pt-BR/es). A sentence written here
+ * would reach people using the product in Spanish in Portuguese.
  */
 export type ErroAgendaDosColegas =
   | "sessao"
@@ -40,10 +40,10 @@ export type RespostaAgendaDosColegas =
   | { ok: false; erro: ErroAgendaDosColegas };
 
 export async function definirAgendaDosColegas(
-  ligado: boolean,
+  isEnabled: boolean,
 ): Promise<RespostaAgendaDosColegas> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const entrada = z.boolean().safeParse(ligado);
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const entrada = z.boolean().safeParse(isEnabled);
   if (!entrada.success) return { ok: false, erro: "falha" };
 
   const user = await loadAuthUser();
@@ -61,12 +61,12 @@ export async function definirAgendaDosColegas(
 
   if (error) {
     if (error.code === "42501") {
-      // A função recusa com `mfa_required` quando o fator existe mas a sessão
-      // não o comprovou — é o mesmo contrato que a action de clientes lê.
+      // The function rejects with `mfa_required` when a factor exists but the session
+      // has not proved it — the same contract the customer action reads.
       return { ok: false, erro: error.message.includes("mfa_required") ? "mfa" : "sem_permissao" };
     }
-    // A escrita é um UPDATE de uma linha em `organizations`: a única disputa
-    // possível é com outra escrita da mesma linha, e ela é serializada pelo …
+    // This writes a single row in `organizations` with UPDATE: the only possible
+    // conflict is another write to the same row, which is serialized by …
     if (error.code === "55P03" || error.code === "40P01" || error.code === "40001") {
       return { ok: false, erro: "tente_de_novo" };
     }
@@ -78,27 +78,27 @@ export async function definirAgendaDosColegas(
     return { ok: false, erro: "falha" };
   }
 
-  const resultado = resultadoSchema.safeParse(data);
-  if (!resultado.success) {
+  const result = resultSchema.safeParse(data);
+  if (!result.success) {
     logger.error("[agenda-dos-colegas] a RPC devolveu um corpo inesperado", {
       organization_id: org.orgId,
     });
     return { ok: false, erro: "falha" };
   }
 
-  if (resultado.data.mudou) {
+  if (result.data.mudou) {
     await audit({
       action: "agenda.colegas_podem_mexer_alterado",
       actorUserId: user.id,
       organizationId: org.orgId,
       resourceType: "organization",
       resourceId: org.orgId,
-      metadata: resultado.data,
+      metadata: result.data,
     });
   }
 
-  // O layout monta o `ActiveOrg` que as telas leem; sem invalidar, a mudança só
-  // apareceria no próximo recarregamento completo.
+  // The layout builds the `ActiveOrg` read by these screens; without invalidation, the change
+  // would only appear on the next full reload.
   revalidatePath("/app", "layout");
-  return { ok: true, ...resultado.data };
+  return { ok: true, ...result.data };
 }
