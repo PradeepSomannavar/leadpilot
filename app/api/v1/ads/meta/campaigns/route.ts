@@ -1,4 +1,4 @@
-/** GET /api/v1/ads/meta/campaigns — a tabela de campanhas do período. */
+/** GET /api/v1/ads/meta/campaigns — the campaign table for the period. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -14,13 +14,13 @@ import { respostaDeFalha, respostaSemConexao } from "../_falha";
 
 export const dynamic = "force-dynamic";
 
-/** `YYYY-MM-DD`, o formato que o `time_range` da plataforma aceita. */
+/** `YYYY-MM-DD`, the format accepted by the platform's `time_range`. */
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
 const querySchema = z
   .object({
-    // `act_` obrigatório: o identificador cru (sem prefixo) é aceito por alguns
-    // endpoints e não por outros, e deixar os dois formatos circularem faria a …
+    // Require `act_`: some endpoints accept the raw ID without a prefix and
+    // others do not; allowing both formats to circulate would …
     account_id: z.string().regex(/^act_\d+$/, "conta no formato act_<id>"),
     from: z.string().regex(DATA, "data no formato AAAA-MM-DD").optional(),
     to: z.string().regex(DATA, "data no formato AAAA-MM-DD").optional(),
@@ -30,16 +30,16 @@ const querySchema = z
     path: ["from"],
   });
 
-/** AAAA-MM-DD em UTC. */
-function comoData(d: Date): string {
+/** YYYY-MM-DD in UTC. */
+function formatDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Últimos 7 dias, terminando ONTEM. */
-function periodoPadrao(): { from: string; to: string } {
-  const ontem = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const seteDiasAntes = new Date(ontem.getTime() - 6 * 24 * 60 * 60 * 1000);
-  return { from: comoData(seteDiasAntes), to: comoData(ontem) };
+/** Last 7 days, ending YESTERDAY. */
+function defaultPeriod(): { from: string; to: string } {
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const sevenDaysEarlier = new Date(yesterday.getTime() - 6 * 24 * 60 * 60 * 1000);
+  return { from: formatDate(sevenDaysEarlier), to: formatDate(yesterday) };
 }
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -57,38 +57,38 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
 
-  const padrao = periodoPadrao();
+  const padrao = defaultPeriod();
   const de = parsed.data.from ?? padrao.from;
-  const ate = parsed.data.to ?? padrao.to;
+  const until = parsed.data.to ?? padrao.to;
 
   const admin = createAdminClient();
   const credencial = await lerCredencialDeLeitura(admin, org.orgId, "meta_ads");
   if (!credencial.ok) return respostaSemConexao(credencial.motivo, { requestId });
 
   const token = credencial.credencial.accessToken;
-  const contaId = parsed.data.account_id;
+  const accountId = parsed.data.account_id;
 
-  const [campanhas, insights] = await Promise.all([
-    lerCampanhas(token, contaId),
-    lerInsights(token, contaId, de, ate),
+  const [campaigns, insights] = await Promise.all([
+    lerCampanhas(token, accountId),
+    lerInsights(token, accountId, de, until),
   ]);
 
-  // A primeira falha manda. As duas chamadas falham pela MESMA causa quase
-  // sempre (token, permissão, cota), e reportar as duas produziria dois avisos …
-  if (!campanhas.ok) return respostaDeFalha(campanhas.falha, campanhas.detalhe, { requestId });
+  // Report the first failure. The calls almost always fail for the SAME reason
+  // (token, permission, quota), and reporting both would produce two notices …
+  if (!campaigns.ok) return respostaDeFalha(campaigns.falha, campaigns.detalhe, { requestId });
   if (!insights.ok) return respostaDeFalha(insights.falha, insights.detalhe, { requestId });
 
-  const linhas = montarTabelaDeCampanhas(campanhas.dados, insights.dados);
+  const rows = montarTabelaDeCampanhas(campaigns.dados, insights.dados);
 
   return ok(
     {
-      campanhas: linhas,
-      periodo: { from: de, to: ate },
-      account_id: contaId,
-      // Quando a leitura aconteceu de verdade. A tela estampa isto embaixo do
-      // botão:
+      campanhas: rows,
+      periodo: { from: de, to: until },
+      account_id: accountId,
+      // When the read actually happened. The screen displays this below the
+      // button:
       lido_em: new Date().toISOString(),
-      /** Ressalvas da leitura, para a tabela poder explicar uma coluna vazia. */
+      /** Read caveats so the table can explain an empty column. */
       avisos: insights.aviso ? [insights.aviso] : [],
     },
     { requestId },
