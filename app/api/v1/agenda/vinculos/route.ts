@@ -23,12 +23,12 @@ export async function GET(req: Request) {
     .limit(30);
   if (input.data.contact_id) contacts = contacts.eq("id", input.data.contact_id);
   else if (input.data.q) {
-    // Vírgulas e parênteses delimitam o DSL do PostgREST, não o nome buscado.
-    const termo = input.data.q
+    // Commas and parentheses delimit PostgREST's DSL; they are not part of the search term.
+    const searchTerm = input.data.q
       .trim()
       .replace(/[%_\\]/g, "")
       .replace(/[,()]/g, " ");
-    contacts = contacts.or(`display_name.ilike.%${termo}%,name.ilike.%${termo}%`);
+    contacts = contacts.or(`display_name.ilike.%${searchTerm}%,name.ilike.%${searchTerm}%`);
   }
   const result = await contacts;
   if (result.error)
@@ -48,7 +48,7 @@ export async function GET(req: Request) {
     return fail("internal_error", "We couldn't load the conversations.", 500, { requestId });
   return ok(
     {
-      contacts: result.data.map((contato) => ({ id: contato.id, name: rotuloDoContato(contato) })),
+      contacts: result.data.map((contact) => ({ id: contact.id, name: rotuloDoContato(contact) })),
       conversations: conversations.data,
     },
     { requestId },
