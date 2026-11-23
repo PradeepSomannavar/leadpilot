@@ -27,8 +27,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await loadAuthUser();
   if (!user) return fail("unauthenticated", "Sign in again.", 401, { requestId });
   if (user.support) return fail("state_conflict", "End the current support session first.", 409, { requestId });
-  // Sem o porteiro das telas: com a org ativa do próprio admin suspensa,
-  // `resolveActiveOrg` redireciona, o handler responde 307, o fetch segue e o …
+  // Skip the screen guard: if the admin's own active organization is suspended,
+  // `resolveActiveOrg` redirects, the handler returns 307, and fetch follows it …
   const previous = await orgAtivaSemPortao(user);
   const db = await createClient();
   const { data: claims } = await db.auth.getClaims();
@@ -40,8 +40,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     p_previous: previous?.orgId ?? null, p_mode: input.data.access_mode, p_ttl: IMPERSONATE_TTL_SECONDS,
   });
   if (error || !id) return fail("state_conflict", "Couldn't start. Check the access and the organization's status.", 409, { requestId });
-  // #3696: `loadAuthUser` acabou de ler "sem acompanhamento" para este admin
-  // (a checagem de `user.support` acima); o contexto novo precisa valer já.
+  // #3696: `loadAuthUser` just read "no support session" for this admin
+  // (the `user.support` check above); the new context must take effect immediately.
   invalidarUsuario(ctx.user.id);
   const { data: session } = await admin.from("platform_support_sessions").select("expires_at, access_mode")
     .eq("id", id).eq("actor_user_id", ctx.user.id).eq("organization_id", tenantId).single();
