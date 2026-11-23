@@ -97,7 +97,7 @@ Shell/SQL comments — [tickets/W1-SH-SQL.md](tickets/W1-SH-SQL.md):
 - [ ] W2-DB-03
 - [ ] W2-DB-04
 - [ ] W2-DB-05
-- [ ] W2-CONTRACTS
+- [x] W2-CONTRACTS (#19 — 522 entries in 9 sections; all names found in their files; the bare `deskcomm-` image prefix entry must only touch image names in W4-BRAND)
 
 ## G1 + W3 — apply renames (serial, in this order) — [tickets/W3-apply.md](tickets/W3-apply.md)
 
