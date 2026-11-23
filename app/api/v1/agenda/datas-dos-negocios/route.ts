@@ -17,14 +17,14 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** Quantos negócios a camada lê por vez. */
+/** Number of deals read per batch. */
 export const NEGOCIOS_POR_LEITURA = 500;
 
-/** `YYYY-MM-DD` menos N dias, no calendário puro (sem fuso: é dia, não instante). */
-function diasAntes(dia: string, dias: number): string {
-  const [ano, mes, d] = dia.split("-").map(Number);
-  const data = new Date(ano!, mes! - 1, d!);
-  data.setDate(data.getDate() - dias);
+/** `YYYY-MM-DD` minus N days in the plain calendar (no timezone: this is a day, not an instant). */
+function daysBefore(day: string, days: number): string {
+  const [year, month, d] = day.split("-").map(Number);
+  const data = new Date(year!, month! - 1, d!);
+  data.setDate(data.getDate() - days);
   const mm = String(data.getMonth() + 1).padStart(2, "0");
   const dd = String(data.getDate()).padStart(2, "0");
   return `${data.getFullYear()}-${mm}-${dd}`;
@@ -36,135 +36,135 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const orgId = authz.org.orgId;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const params = req.nextUrl.searchParams;
-  const consulta = datasDosNegociosQuerySchema.safeParse({
+  const query = datasDosNegociosQuerySchema.safeParse({
     pipeline_id: params.get("pipeline_id") ?? undefined,
     campo: params.get("campo") ?? undefined,
     campo_fim: params.get("campo_fim") ?? undefined,
     de: params.get("de") ?? undefined,
     ate: params.get("ate") ?? undefined,
   });
-  if (!consulta.success) {
-    // O dia que não existe no calendário é recusa PRÓPRIA, e não
+  if (!query.success) {
+    // A calendar day that does not exist has its own rejection, not
     // `validation_error`:
-    if (recusaDeCalendario(consulta.error)) {
+    if (recusaDeCalendario(query.error)) {
       return fail(CODIGO_DATA_DE_CALENDARIO_INVALIDA, t("Invalid calendar date."), 422, {
         requestId,
-        details: consulta.error.flatten().fieldErrors as Record<string, unknown>,
+        details: query.error.flatten().fieldErrors as Record<string, unknown>,
       });
     }
-    // Funil/campo ausentes mantêm a frase de sempre; o resto é "período
-    // inválido" — a mesma distinção de mensagem que a leitura manual fazia.
-    const faltaEscolha = consulta.error.issues.some(
+    // Missing pipeline/field keeps the existing message; everything else is
+    // "invalid period" — the same message distinction as the previous manual read.
+    const missingSelection = query.error.issues.some(
       (issue) => issue.path[0] === "pipeline_id" || issue.path[0] === "campo",
     );
     return fail(
       "validation_error",
-      t(faltaEscolha ? "Enter the pipeline and the date field." : "Invalid period."),
+      t(missingSelection ? "Enter the pipeline and the date field." : "Invalid period."),
       422,
-      { requestId, details: consulta.error.flatten().fieldErrors as Record<string, unknown> },
+      { requestId, details: query.error.flatten().fieldErrors as Record<string, unknown> },
     );
   }
-  const { pipeline_id: pipelineId, campo, campo_fim: campoFim, de, ate } = consulta.data;
+  const { pipeline_id: pipelineId, campo: field, campo_fim: endField, de, ate: through } = query.data;
 
   const supabase = await createClient();
 
-  // O funil é conferido ANTES: id de outro tenant devolve 404, e não uma lista
-  // vazia — "não existe" e "não tem negócio" são respostas diferentes, e a …
-  const { data: funil, error: funilErr } = await supabase
+  // Check the pipeline FIRST: an ID from another tenant returns 404, not an
+  // empty list — "does not exist" and "has no deals" are different responses, and …
+  const { data: pipeline, error: pipelineError } = await supabase
     .from("crm_pipelines")
     .select("id, name, settings")
     .eq("organization_id", orgId)
     .eq("id", pipelineId)
     .maybeSingle();
-  if (funilErr) return fail("internal_error", funilErr.message, 500, { requestId });
-  if (!funil) return fail("resource_not_found", t("Pipeline not found."), 404, { requestId });
+  if (pipelineError) return fail("internal_error", pipelineError.message, 500, { requestId });
+  if (!pipeline) return fail("resource_not_found", t("Pipeline not found."), 404, { requestId });
 
-  const camposDeData = camposDeDataDoNegocio(funil.settings);
-  const inicial = camposDeData.find((c) => c.key === campo);
-  if (!inicial) {
+  const dateFields = camposDeDataDoNegocio(pipeline.settings);
+  const initial = dateFields.find((c) => c.key === field);
+  if (!initial) {
     return fail("campo_nao_e_data", t("This date field no longer exists in this pipeline."), 422, {
       requestId,
     });
   }
-  const final = campoFim && campoFim !== campo ? camposDeData.find((c) => c.key === campoFim) : undefined;
-  if (campoFim && campoFim !== campo && !final) {
+  const final = endField && endField !== field ? dateFields.find((c) => c.key === endField) : undefined;
+  if (endField && endField !== field && !final) {
     return fail("campo_nao_e_data", t("This date field no longer exists in this pipeline."), 422, {
       requestId,
     });
   }
 
-  const { data: etapas } = await supabase
+  const { data: stages } = await supabase
     .from("crm_stages")
     .select("id, name")
     .eq("organization_id", orgId)
     .eq("pipeline_id", pipelineId);
-  const nomeDaEtapa = new Map(
-    ((etapas ?? []) as Array<{ id: string; name: string }>).map((e) => [e.id, e.name]),
+  const stageName = new Map(
+    ((stages ?? []) as Array<{ id: string; name: string }>).map((e) => [e.id, e.name]),
   );
 
-  const colunaInicio = `custom_fields->>${campo}`;
-  const fimExclusivo = diasAntes(ate, -1);
+  const startColumn = `custom_fields->>${field}`;
+  const exclusiveEnd = daysBefore(through, -1);
 
-  /** A consulta dos negócios. */
-  const baseDaConsulta = supabase
+  /** The deals query. */
+  const baseQuery = supabase
     .from("crm_leads")
     .select("id, title, pipeline_id, stage_id, custom_fields")
     .eq("organization_id", orgId)
     .eq("pipeline_id", pipelineId)
     .neq("status", "archived")
-    .not(colunaInicio, "is", null)
-    .lt(colunaInicio, fimExclusivo);
+    .not(startColumn, "is", null)
+    .lt(startColumn, exclusiveEnd);
 
-  // A chave interpolada no `or` já passou pelo schema e foi conferida no funil.
-  const colunaFim = final ? `custom_fields->>${final.key}` : null;
-  const naJanela = colunaFim
-    ? baseDaConsulta
-        .gte(colunaInicio, diasAntes(de, LIMITE_DO_INTERVALO))
-        .or(`${colunaInicio}.gte.${de},and(${colunaFim}.gte.${de},${colunaFim}.lt.${fimExclusivo})`)
-    : baseDaConsulta.gte(colunaInicio, de);
+  // The key interpolated into `or` has already passed schema validation and pipeline checks.
+  const endColumn = final ? `custom_fields->>${final.key}` : null;
+  const inWindow = endColumn
+    ? baseQuery
+        .gte(startColumn, daysBefore(de, LIMITE_DO_INTERVALO))
+        .or(`${startColumn}.gte.${de},and(${endColumn}.gte.${de},${endColumn}.lt.${exclusiveEnd})`)
+    : baseQuery.gte(startColumn, de);
 
-  const { data: linhas, error: leadsErr } = await naJanela
-    .order(colunaInicio)
+  const { data: rows, error: leadsErr } = await inWindow
+    .order(startColumn)
     .order("id")
     .limit(NEGOCIOS_POR_LEITURA);
   if (leadsErr) return fail("internal_error", leadsErr.message, 500, { requestId });
 
-  const negocios: NegocioComDatas[] = (
-    (linhas ?? []) as Array<{
+  const deals: NegocioComDatas[] = (
+    (rows ?? []) as Array<{
       id: string;
       title: string;
       pipeline_id: string;
       stage_id: string | null;
       custom_fields: Record<string, unknown> | null;
     }>
-  ).map((linha) => ({
-    id: linha.id,
-    titulo: linha.title,
-    funilId: linha.pipeline_id,
-    funilNome: funil.name,
-    etapaNome: linha.stage_id ? (nomeDaEtapa.get(linha.stage_id) ?? null) : null,
-    campos: linha.custom_fields ?? {},
+  ).map((row) => ({
+    id: row.id,
+    titulo: row.title,
+    funilId: row.pipeline_id,
+    funilNome: pipeline.name,
+    etapaNome: row.stage_id ? (stageName.get(row.stage_id) ?? null) : null,
+    campos: row.custom_fields ?? {},
   }));
 
-  const itens = itensDaCamada(
-    negocios,
+  const items = itensDaCamada(
+    deals,
     {
-      campo,
-      rotulo: inicial.label,
+      campo: field,
+      rotulo: initial.label,
       campoFim: final ? final.key : null,
       rotuloFim: final ? final.label : null,
-      // O rótulo do meio é do PRODUTO (não há campo para ele): o servidor
-      // assina a palavra no idioma de quem lê, como faz com as mensagens de …
+      // The middle label comes from the PRODUCT (there is no field for it):
+      // the server localizes the word for the reader, as it does for messages …
       rotuloMeio: t("In progress"),
     },
-    { de, ate },
+    { de, ate: through },
   );
 
   return ok(
-    { itens, truncado: negocios.length >= NEGOCIOS_POR_LEITURA },
+    { itens: items, truncado: deals.length >= NEGOCIOS_POR_LEITURA },
     { requestId },
   );
 }
