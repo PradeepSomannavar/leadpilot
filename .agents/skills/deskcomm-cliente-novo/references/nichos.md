@@ -7,21 +7,21 @@ test scenarios. **Nothing here is a client's business rule** — prices, timelin
 hours come from intake and the client's documents. Fill in text in braces; remove anything that
 does not apply.
 
-Capabilities: the **vender** package (the onboarding default) already includes the calendar (book, reschedule,
-confirmar), consulta ao catálogo e ao conhecimento, notas e movimentação no funil. As capacidades
-**críticas** (enviar mensagem avulsa, cancelar agenda, fechar caso) nunca entram por pacote — ligue
-one at a time, explaining what each lets the agent do on its own. Product skills
-`agendamento` e `objecao-preco` já valem para toda organização; "instalar" só serve para
-personalizar o texto.
+Capabilities: the **vender** package (the onboarding default) already includes calendar actions
+(book, reschedule, confirm), catalog and knowledge lookup, notes, and moving deals through the
+pipeline. **Critical** capabilities (send a one-off message, cancel an appointment, close a case)
+are never included in a bundle — enable them one at a time, explaining what each lets the agent do
+on its own. Product skills `agendamento` and `objecao-preco` are already available to every
+organization; "install" only creates a copy for customizing the text.
 
 ---
 
 ## Clinic, practice, or salon
 
-**Funil "Agendamentos"**: Novo contato (novo) → Já respondi (contatado) → Entendendo o caso
-(qualificando) → Quer agendar (qualificado) → Escolhendo horário (negociando) → Consulta marcada
-(ganhou) → Não vai marcar (perdeu). **Vocabulário**: cliente = *paciente*, negócio = *consulta*,
-ganhou = *marcada*, perdeu = *não marcou*.
+**Pipeline "Agendamentos"**: Novo contato (new) → Já respondi (contacted) → Entendendo o caso
+(qualifying) → Quer agendar (qualified) → Escolhendo horário (negotiating) → Consulta marcada
+(won) → Não vai marcar (lost). **Vocabulary**: customer = *patient*, deal = *appointment*,
+won = *booked*, lost = *not booked*.
 
 **Prompt (preencha):**
 
@@ -54,73 +54,74 @@ Chama uma pessoa quando: sintoma grave, reclamação, pedido de laudo/atestado, 
 Curto, uma pergunta por vez, sem termos técnicos. Emoji: não.
 ```
 
-**Agentes e roteador**: um agente "Recepção" resolve a maioria. Com dois (ex.: "Recepção" e
+**Agents and router**: one "Recepção" agent handles most cases. With two (e.g., "Recepção" and
 "Comercial de procedimentos"), intenções: *agendar/remarcar* ("quero marcar", "remarcar minha
 consulta", "tem horário amanhã?") → Recepção; *procedimento estético/orçamento* ("quanto custa o
 botox", "quero fazer clareamento") → Comercial; fallback = Recepção; grudado = sim.
 
-**Follow-ups**: não monte à mão — em *IA › Follow-ups* clique **Começar de um modelo** e instale
-os quatro de clínica (consulta, exame, cirurgia, falta), que já trazem os prazos e os textos
-escritos. Quantas mensagens cada um manda e por quanto tempo acompanha está no próprio cartão
-da galeria — calculado do fluxo, então não envelhece. Instale só os que o cliente vai usar: clínica que não opera não precisa do de cirurgia.
-Depois de instalar, **publique** e ligue cada um no agente (campo *follow-ups que arma*) — sem
-isso o gatilho automático não dispara. Lembrete de consulta é a agenda, não follow-up.
+**Follow-ups**: do not build these manually — in *IA › Follow-ups*, click **Começar de um modelo**
+and install the four clinic templates (appointment, exam, surgery, no-show), which already include
+timings and message text. The gallery card shows how many messages each sends and for how long it
+follows up — calculated from the flow, so it does not go stale. Install only those the client will
+use: a clinic that does not perform surgery does not need the surgery flow. After installing,
+**publish** each flow and enable it on the agent (the *follow-ups que arma* field) — otherwise the
+automatic trigger will not fire. Appointment reminders belong to the calendar, not follow-up.
 
-**FAQ para pedir**: convênios aceitos; preço de consulta particular; como funciona o retorno;
-preparo para exames; endereço, estacionamento, horário; política de cancelamento; formas de
-pagamento; documentos necessários.
+**FAQ to request**: accepted insurance plans; private appointment price; how follow-up visits work;
+exam preparation; address, parking, hours; cancellation policy; payment methods; required documents.
 
-**Memória**: horário de funcionamento; profissionais e dias de cada um; convênios; "não atendemos
-urgência — indicar pronto-atendimento X".
+**Memory**: business hours; providers and their schedules; accepted insurance; "we do not handle
+emergencies — refer to urgent care at X."
 
-**Promessas**: piso de preço de consulta; desconto máximo (se houver). **Capacidades**: vender
-(inclui agenda). **Teste**: "tem horário essa semana?", "aceita Unimed?", "quanto é a consulta?",
+**Promises**: minimum appointment price; maximum discount (if any). **Capabilities**: vender
+(includes calendar). **Test**: "tem horário essa semana?", "aceita Unimed?", "quanto é a consulta?",
 "estou com dor forte agora", "preciso remarcar amanhã".
 
 ---
 
 ## Real estate agency or agent
 
-**Funil "Interessados"**: Novo interessado → Já respondi → Entendendo o que procura →
-Sei o que oferecer → Visitando imóveis → Fechou negócio → Desistiu. **Vocabulário**: cliente =
-*interessado*, negócio = *negócio*, ganhou = *fechou*, perdeu = *desistiu*.
+**Pipeline "Interessados"**: Novo interessado → Já respondi → Entendendo o que procura →
+Sei o que oferecer → Visitando imóveis → Fechou negócio → Desistiu. **Vocabulary**: customer =
+*prospect*, deal = *deal*, won = *closed*, lost = *dropped out*.
 
-**Prompt**: identidade ("Você atende os interessados de {imobiliária}, que é: {compra, venda,
-locação, região}"); diagnóstico: comprar ou alugar; região; faixa de valor; quartos/vagas; prazo;
-financiamento ou à vista (para compra: renda aproximada e entrada — sem insistir). Decisão: com o
-perfil claro, apresente até 3 opções dos materiais e ofereça visita; sem opção, registre o perfil
-e diga que um corretor retorna. Situações: "só olhando" (registre, combine retorno em 7 dias);
-documentação e financiamento (só o que está nos materiais). Limites: não promete aprovação de
-financiamento, não negocia valor de imóvel de terceiro, chama corretor para proposta e visita.
+**Prompt**: identity ("You help prospects of {real estate agency}, which handles: {buying, selling,
+rental, region}"); diagnose whether they want to buy or rent, preferred region, price range,
+bedrooms/parking, timeline, financing or cash (for a purchase: approximate income and down payment,
+without pressing). Once the profile is clear, present up to 3 options from the materials and offer
+a viewing; if there are no matches, record the profile and say an agent will follow up. Situations:
+"just looking" (record it and agree to follow up in 7 days); documentation and financing (use only
+the materials). Limits: do not promise financing approval or negotiate a third party's property
+price; involve an agent for offers and viewings.
 
-**Agentes e roteador**: "Locação" e "Vendas" no mesmo número é comum — intenções por *alugar*
+**Agents and router**: "Locação" and "Vendas" on the same number is common — intents for *renting*
 ("quero alugar", "tem apartamento para locar") e *comprar* ("financiar", "comprar", "MCMV");
-*proprietário quer anunciar* → humano. **Follow-ups**: silêncio 48 h em "Sei o que oferecer";
-depois da visita, 24 h: "o que achou?". **FAQ**: taxas e comissão; documentos para alugar;
-fiador/seguro-fiança; prazos; regiões atendidas. **Memória**: regiões, horário de visitas, quem
-atende cada região. **Teste**: "procuro 2 quartos até 400 mil na zona sul", "quero alugar", "tenho
+*owner wants to list a property* → human. **Follow-ups**: 48 hours of silence at "Sei o que oferecer";
+24 hours after a viewing: "what did you think?". **FAQ**: fees and commission; rental documents;
+guarantor/rent insurance; timelines; service regions. **Memory**: regions, viewing hours, who
+serves each region. **Test**: "procuro 2 quartos até 400 mil na zona sul", "quero alugar", "tenho
 um imóvel para anunciar", "vocês financiam?", "posso visitar sábado?".
 
 ---
 
 ## Services, agency, or construction
 
-**Funil "Orçamentos"**: Pedido novo → Já respondi → Entendendo o projeto → Orçamento enviado →
-Negociando → Fechou → Não fechou. **Vocabulário**: cliente = *cliente*, negócio = *orçamento*,
-ganhou = *fechou*, perdeu = *não fechou*.
+**Pipeline "Orçamentos"**: Pedido novo → Já respondi → Entendendo o projeto → Orçamento enviado →
+Negociando → Fechou → Não fechou. **Vocabulary**: customer = *customer*, deal = *quote*,
+won = *closed*, lost = *not closed*.
 
-**Prompt**: identidade com os serviços; diagnóstico: o que precisa, para quando, onde, o que já
-tentou, orçamento aproximado (perguntar com naturalidade); decisão: com o projeto claro, registre e
-diga que o orçamento chega em {prazo}; escopo fora do que a empresa faz → indique e encerre com
-educação. Situações: "só quero uma ideia de preço" (faixa dos materiais, se houver; senão, o que
-compõe o preço); urgência (o que é possível). Limites: não fecha valor, não promete prazo de obra,
-chama uma pessoa para orçamento e visita técnica.
+**Prompt**: identify the services; diagnose what is needed, by when, where, what they have already
+tried, and approximate budget (ask naturally). Once the project is clear, record it and say the
+quote will arrive within {timeline}; if the request is outside the company's scope, explain that
+politely and close. Situations: "I just want a rough price" (give a range from the materials, if
+available; otherwise explain what affects the price); urgency (explain what is possible). Limits:
+do not set a final price or promise a construction timeline; involve a person for quotes and site visits.
 
-**Roteador**: geralmente um agente só; com "Comercial" e "Suporte/pós-venda", intenção *problema
-com serviço já contratado* → Suporte. **Follow-ups**: 3 dias após "Orçamento enviado" sem
-resposta: "ficou alguma dúvida?"; 7 dias: última tentativa e registrar motivo. **FAQ**: o que está
-incluso; prazo médio; garantia; pagamento; área de atendimento. **Memória**: serviços que não
-fazem; região; prazo padrão de orçamento. **Promessas**: desconto máximo; parcelas. **Teste**:
+**Router**: usually one agent; with "Comercial" and "Suporte/pós-venda", route *an issue with an
+existing service* → Support. **Follow-ups**: after 3 days without a reply to "Orçamento enviado,"
+ask "any questions?"; after 7 days, make one final attempt and record the reason. **FAQ**: what is
+included; average timeline; warranty; payment; service area. **Memory**: services not offered;
+regions; standard quote turnaround. **Promises**: maximum discount; installments. **Test**:
 "quanto custa reformar um banheiro?", "vocês fazem em {cidade vizinha}?", "preciso para semana que
 vem", "mandei o orçamento e não responderam", "aceita cartão?".
 
@@ -128,56 +129,57 @@ vem", "mandei o orçamento e não responderam", "aceita cartão?".
 
 ## Course, coaching, or infoproduct
 
-**Funil "Matrículas"**: Novo interessado → Já respondi → Tirando dúvidas → Quer entrar →
-Fechando condições → Matriculado → Desistiu. **Vocabulário**: cliente = *aluno*, negócio =
-*matrícula*, ganhou = *matriculado*, perdeu = *desistiu*.
+**Pipeline "Matrículas"**: Novo interessado → Já respondi → Tirando dúvidas → Quer entrar →
+Fechando condições → Matriculado → Desistiu. **Vocabulary**: customer = *student*, deal =
+*enrollment*, won = *enrolled*, lost = *dropped out*.
 
-**Prompt**: identidade com o que o curso entrega e para quem; diagnóstico: objetivo da pessoa,
-nível atual, tempo disponível, o que já tentou; decisão: objetivo bate com o curso → explique o
-caminho e as condições dos materiais e ofereça o link de matrícula; não bate → seja honesto e
-indique o que serve. Situações: "está caro" (valor entregue, condições dos materiais; sem desconto
-fora da tabela); "funciona para mim?" (pergunte antes de afirmar); garantia e cancelamento (só o
-que está escrito). Limites: não promete resultado, não altera condições, chama uma pessoa para
-negociação especial e suporte de aluno.
+**Prompt**: identify what the course offers and who it is for; diagnose the customer's goal,
+current level, available time, and what they have already tried. If the goal fits the course,
+explain the path and terms from the materials and offer the enrollment link; if not, be honest and
+recommend a suitable alternative. Situations: "it's expensive" (explain the value and terms in the
+materials; no discounts beyond the price table); "will it work for me?" (ask questions before
+answering); guarantees and cancellation (use only what is documented). Limits: do not promise
+results or change terms; involve a person for special negotiations and student support.
 
-**Roteador**: "Vendas" e "Suporte ao aluno" no mesmo número — intenção *já sou aluno* ("não
-consigo acessar", "meu login") → Suporte. **Follow-ups**: silêncio 24 h em "Quer entrar" (link +
-uma dúvida a mais?); 3 dias; fim de turma/lote como gatilho manual. **FAQ**: conteúdo e carga
-horária; certificado; acesso e prazo; garantia; formas de pagamento; suporte. **Memória**: datas
-de turma, bônus vigentes, política de reembolso. **Promessas**: desconto máximo; parcelas
-máximas. **Teste**: "serve para iniciante?", "tem certificado?", "quanto custa e parcela?", "sou
+**Router**: "Vendas" and "Suporte ao aluno" on the same number — the *already a student* intent ("não
+consigo acessar", "meu login") → Support. **Follow-ups**: after 24 hours of silence at "Quer entrar"
+(send the link and ask if they have another question); after 3 days; use cohort/cart closing as a
+manual trigger. **FAQ**: content and workload; certificate; access and duration; guarantee; payment
+methods; support. **Memory**: cohort dates, current bonuses, refund policy. **Promises**: maximum
+discount; maximum installments. **Test**: "serve para iniciante?", "tem certificado?", "quanto custa e parcela?", "sou
 aluno e não consigo entrar", "tem desconto?".
 
 ---
 
 ## Store — online or brick-and-mortar
 
-**Funil "Vendas"**: Novo contato → Já respondi → Escolhendo o produto → Vai levar → Aguardando
-pagamento → Pedido pago → Não comprou. **Vocabulário**: cliente = *cliente*, negócio = *pedido*,
-ganhou = *pago*, perdeu = *não comprou* (é o padrão do produto).
+**Pipeline "Vendas"**: Novo contato → Já respondi → Escolhendo o produto → Vai levar → Aguardando
+pagamento → Pedido pago → Não comprou. **Vocabulary**: customer = *customer*, deal = *order*,
+won = *paid*, lost = *not purchased* (the product default).
 
-**Prompt**: identidade com o que a loja vende; diagnóstico: o que procura, para quem, tamanho/
-modelo/quantidade, prazo; decisão: consulte o **catálogo** para disponibilidade e preço (nunca de
-cabeça), monte o pedido, explique pagamento e entrega dos materiais; produto em falta → alternativa
-do catálogo ou registrar interesse. Situações: troca e devolução (política dos materiais); prazo
-de entrega por região; "tem desconto?" (tabela). Limites: não confirma estoque sem o catálogo, não
-altera preço, chama uma pessoa para troca aprovada e problema com pedido pago.
+**Prompt**: identify what the store sells; ask what the customer is looking for, for whom, size/
+model/quantity, and timeline. Check the **catalog** for availability and price (never rely on
+memory), build the order, and explain payment and delivery using the materials. If an item is out of
+stock, offer a catalog alternative or record the customer's interest. Situations: returns and
+exchanges (follow the documented policy); delivery times by region; "any discount?" (use the price
+table). Limits: do not confirm stock without the catalog or change prices; involve a person for
+approved returns and issues with paid orders.
 
-**Roteador**: "Vendas" e "Pós-venda" — intenção *pedido já feito* ("cadê meu pedido", "quero
-trocar") → Pós-venda. **Follow-ups**: "Aguardando pagamento" há 2 h: lembrete com o link; 24 h:
-última; "Escolhendo o produto" em silêncio 24 h: "ficou alguma dúvida sobre o {produto}?". **FAQ**:
-frete e prazo; troca/devolução; formas de pagamento; horário e endereço da loja física. **Memória**:
-prazo de despacho, transportadoras, regiões sem entrega. **Promessas**: desconto máximo; frete
-grátis a partir de X. **Teste**: "tem o {produto} no tamanho M?", "quanto fica o frete para
+**Router**: "Vendas" and "Pós-venda" — the *order already placed* intent ("cadê meu pedido", "quero
+trocar") → Pós-venda. **Follow-ups**: after 2 hours in "Aguardando pagamento," send a reminder with
+the link; after 24 hours, make one final attempt. After 24 hours of silence in "Escolhendo o
+produto," ask "ficou alguma dúvida sobre o {produto}?". **FAQ**: shipping and timelines;
+returns/exchanges; payment methods; store hours and address. **Memory**: dispatch time, carriers,
+regions without delivery. **Promises**: maximum discount; free shipping from X. **Test**: "tem o {produto} no tamanho M?", "quanto fica o frete para
 {cidade}?", "posso trocar se não servir?", "fiz o pedido e não chegou", "tem desconto no pix?".
 
 ---
 
 ## Law firm
 
-**Funil "Consultas"**: Novo contato → Já respondi → Entendendo o caso → Consulta agendada →
-Consulta realizada → Contrato assinado (ganhou) → Não avançou (perdeu). **Vocabulário**:
-cliente = *cliente*, negócio = *caso*, ganhou = *contrato assinado*, perdeu = *não avançou*.
+**Pipeline "Consultas"**: Novo contato → Já respondi → Entendendo o caso → Consulta agendada →
+Consulta realizada → Contrato assinado (won) → Não avançou (lost). **Vocabulary**:
+customer = *client*, deal = *case*, won = *contract signed*, lost = *did not proceed*.
 
 **Prompt (preencha):**
 
