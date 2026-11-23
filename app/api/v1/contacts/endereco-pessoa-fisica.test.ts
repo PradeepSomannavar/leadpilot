@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { contactCreateSchema } from "@/lib/schemas/contacts";
 
-const enderecoCompleto = {
+const completeAddress = {
   name: "Ana Souza",
   zip_code: "80000-000",
   street: "Rua das Araucárias",
@@ -13,34 +13,34 @@ const enderecoCompleto = {
   state: "PR",
 };
 
-describe("endereço da pessoa física no contato (#3494)", () => {
-  it("aceita o endereço completo de entrega e cobrança", () => {
-    const r = contactCreateSchema.safeParse(enderecoCompleto);
-    expect(r.success).toBe(true);
-    if (r.success) {
-      expect(r.data.zip_code).toBe("80000-000");
-      expect(r.data.city).toBe("Curitiba");
-      expect(r.data.state).toBe("PR");
+describe("individual contact address (#3494)", () => {
+  it("accepts the complete delivery and billing address", () => {
+    const result = contactCreateSchema.safeParse(completeAddress);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.zip_code).toBe("80000-000");
+      expect(result.data.city).toBe("Curitiba");
+      expect(result.data.state).toBe("PR");
     }
   });
 
-  it("recusa UF com mais de duas letras", () => {
-    const r = contactCreateSchema.safeParse({ ...enderecoCompleto, state: "PAR" });
-    expect(r.success).toBe(false);
+  it("rejects a state code longer than two letters", () => {
+    const result = contactCreateSchema.safeParse({ ...completeAddress, state: "PAR" });
+    expect(result.success).toBe(false);
   });
 
-  it("recusa CEP maior que o limite da coluna", () => {
-    const r = contactCreateSchema.safeParse({ ...enderecoCompleto, zip_code: "1".repeat(17) });
-    expect(r.success).toBe(false);
+  it("rejects a postal code longer than the column limit", () => {
+    const result = contactCreateSchema.safeParse({ ...completeAddress, zip_code: "1".repeat(17) });
+    expect(result.success).toBe(false);
   });
 
-  it("aceita contato SEM endereço — os campos são opcionais", () => {
-    const r = contactCreateSchema.safeParse({ name: "Sem endereço" });
-    expect(r.success).toBe(true);
+  it("accepts a contact WITHOUT an address — the fields are optional", () => {
+    const result = contactCreateSchema.safeParse({ name: "Sem endereço" });
+    expect(result.success).toBe(true);
   });
 
-  it("aceita endereço parcial (só cidade e UF)", () => {
-    const r = contactCreateSchema.safeParse({ name: "Partial", city: "Araucária", state: "PR" });
-    expect(r.success).toBe(true);
+  it("accepts a partial address (city and state only)", () => {
+    const result = contactCreateSchema.safeParse({ name: "Partial", city: "Araucária", state: "PR" });
+    expect(result.success).toBe(true);
   });
 });
