@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/pipelines/default — pipeline padrão da org ativa (o primeiro
- * não-arquivado, se nenhum estiver marcado `is_default`), com estágios.
+ * GET /api/v1/pipelines/default — the active organization's default pipeline
+ * (the first non-archived one if none is marked `is_default`), with stages.
  */
 import { randomUUID } from "node:crypto";
 
