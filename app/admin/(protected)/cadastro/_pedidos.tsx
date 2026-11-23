@@ -16,8 +16,8 @@ const ERROS: Record<string, string> = {
 };
 
 /**
- * A fila do modo `com_aprovacao` (migration 0383). Aprovar cria a empresa e
- * torna quem pediu administrador dela;
+ * The queue for `com_aprovacao` mode (migration 0383). Approval creates the
+ * company and makes the requester its administrator.
  */
 export function PedidosPendentes({ pedidos }: { pedidos: PedidoPendente[] }) {
   const t = useT();
