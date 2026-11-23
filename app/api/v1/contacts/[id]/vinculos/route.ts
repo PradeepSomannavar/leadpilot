@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/contacts/[id]/vinculos — o que a exclusão VAI encontrar, sem
- * apagar nada (issue #1925).
+ * GET /api/v1/contacts/[id]/vinculos — what deletion WILL find, without
+ * deleting anything (issue #1925).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
