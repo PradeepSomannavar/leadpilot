@@ -16,13 +16,13 @@ const schema = z.object({
     .string()
     .trim()
     .max(253)
-    // Espelha a CHECK `platform_smtp_settings_host` — agora com `_`, decisão do
-    // item 2 da issue #2804 (o vazio é o "apagar", que a constraint aceita como
-    // NULL). O que não é nome de máquina — espaço, barra, `http://` — é
-    // recusado ANTES de qualquer escrita: era por aqui que o `_` chegava ao
-    // banco e voltava como texto cru do Postgres na tela.
+    // Mirrors the `platform_smtp_settings_host` CHECK — now with `_`, per item 2
+    // of issue #2804 (empty means "delete", which the constraint accepts as
+    // NULL). Anything that is not a machine name — space, slash, `http://` — is
+    // rejected BEFORE any write: this was how `_` reached the database and came
+    // back as raw Postgres text on the screen.
     .refine(
-      (valor) => valor === "" || FORMATO_DO_ENDERECO_DE_SERVIDOR.test(valor),
+      (value) => value === "" || FORMATO_DO_ENDERECO_DE_SERVIDOR.test(value),
       MENSAGEM_DO_ENDERECO_DE_SERVIDOR,
     ),
   port: z.coerce.number().int().min(1).max(65535),
@@ -34,9 +34,9 @@ const schema = z.object({
 });
 
 export async function updateSmtp(input: z.input<typeof schema>) {
-  const escrita = await escritaDeAdminOuRecusa();
-  if (!escrita.ok) return escrita;
-  const { user } = escrita.ctx;
+  const writeCheck = await escritaDeAdminOuRecusa();
+  if (!writeCheck.ok) return writeCheck;
+  const { user } = writeCheck.ctx;
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
@@ -83,7 +83,7 @@ export async function updateSmtp(input: z.input<typeof schema>) {
 }
 
 export async function checkSmtp() {
-  const escrita = await escritaDeAdminOuRecusa();
-  if (!escrita.ok) return escrita;
+  const writeCheck = await escritaDeAdminOuRecusa();
+  if (!writeCheck.ok) return writeCheck;
   return checkSmtpConfiguration();
 }

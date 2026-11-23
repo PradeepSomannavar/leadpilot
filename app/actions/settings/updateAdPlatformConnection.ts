@@ -12,7 +12,7 @@ import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-/** Conectar a conta de anúncios para receber as vendas de volta — pela tela. */
+/** Connects the ad account to receive sales back — through the screen. */
 export type UpdateAdPlatformConnectionResult =
   | { ok: true }
   | {
@@ -30,17 +30,17 @@ export type UpdateAdPlatformConnectionResult =
 
 const entradaSchema = z.object({
   /**
-   * Só `meta_ads`. `google_ads` fica FORA do enum porque a credencial dele não
-   * é colada:
+   * Only `meta_ads`. `google_ads` stays OUT of the enum because its credential is not
+   * pasted:
    */
   platform: z.literal("meta_ads"),
   dataset_id: z.string().trim().min(5).max(64).regex(/^\d+$/, "digits only"),
   /**
-   * OPCIONAL: permite corrigir o dataset sem redigitar o token, que a tela nunca
-   * mostra de volta.
+   * OPTIONAL: lets the dataset be corrected without retyping the token, which the screen never
+   * shows back.
    */
   access_token: z.string().trim().min(20).max(1000).optional(),
-  /** Enquanto preenchido, os eventos vão como teste e não contam. */
+  /** While filled in, events are sent as tests and do not count. */
   test_event_code: z.string().trim().max(64).nullable().optional(),
   enabled: z.boolean(),
 });
@@ -63,13 +63,13 @@ export async function updateAdPlatformConnection(
   if (!podeAdministrarEmpresa(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  // Depois do papel, pelo mesmo motivo de `updateMarcaDaOrganizacao.ts`: quem
-  // nem tem o papel recebe a verdade sobre ele, não uma cobrança de segundo fator.
+  // After the role check, for the same reason as `updateMarcaDaOrganizacao.ts`: users
+  // without the role learn the truth about it, not a second-factor challenge.
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
 
-  const valores: Record<string, unknown> = {
+  const values: Record<string, unknown> = {
     organization_id: activeOrg.orgId,
     platform: parsed.data.platform,
     dataset_id: parsed.data.dataset_id,
@@ -79,16 +79,16 @@ export async function updateAdPlatformConnection(
   };
 
   if (parsed.data.access_token) {
-    const cifrado = await encryptWebhookSecret(admin, parsed.data.access_token);
-    if (!cifrado) return { ok: false, error: "cifra_indisponivel" };
-    valores.access_token_encrypted = cifrado;
+    const encrypted = await encryptWebhookSecret(admin, parsed.data.access_token);
+    if (!encrypted) return { ok: false, error: "cifra_indisponivel" };
+    values.access_token_encrypted = encrypted;
   }
 
-  // `upsert` e não `update`: a linha não existe em quem nunca conectou, e um
-  // `update` casaria zero linhas devolvendo SUCESSO — a tela diria "salvo" e nada …
+  // `upsert`, not `update`: the row does not exist for someone who never connected, and an
+  // `update` would match zero rows while returning SUCCESS — the screen would say "saved" and nothing …
   const { error } = await admin
     .from("ad_platform_connections")
-    .upsert(valores, { onConflict: "organization_id,platform" });
+    .upsert(values, { onConflict: "organization_id,platform" });
 
   if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
 
@@ -105,8 +105,8 @@ export async function updateAdPlatformConnection(
     metadata: {
       platform: parsed.data.platform,
       enabled: parsed.data.enabled,
-      // O QUE mudou, jamais o valor. O dataset id pode ir (é identificador, não
-      // segredo); o token não entra nem em metadata.
+      // WHAT changed, never the value. The dataset ID may appear (it is an identifier, not
+      // a secret); the token never enters metadata.
       dataset_id: parsed.data.dataset_id,
       token_trocado: Boolean(parsed.data.access_token),
       em_teste: Boolean(parsed.data.test_event_code?.trim()),

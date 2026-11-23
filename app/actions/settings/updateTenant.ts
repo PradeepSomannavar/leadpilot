@@ -33,22 +33,22 @@ export async function updateTenant(input: TenantInput): Promise<UpdateTenantResu
   }
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
-/** A ESCRITA EM `organizations` VAI PELO ADMIN CLIENT — e não é preguiça. */
+/** WRITES to `organizations` use the ADMIN CLIENT — not out of laziness. */
   const supabase = createAdminClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
   const ip = ipDoCliente(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
-  // País revisado, CNPJ único e a lista de colunas: a gravação mora em
-  // `lib/tenants/dados-cadastrais.ts`, compartilhada com a gestão de tenants do …
+  // Country validation, unique CNPJ, and the column list: the write lives in
+  // `lib/tenants/dados-cadastrais.ts`, shared with platform tenant management …
   invalidarOrg(activeOrg.orgId);
-  const gravado = await gravarDadosCadastrais(supabase, activeOrg.orgId, parsed.data);
-  if (!gravado.ok) {
-    if (gravado.erro === "cnpj_em_uso") {
+  const saved = await gravarDadosCadastrais(supabase, activeOrg.orgId, parsed.data);
+  if (!saved.ok) {
+    if (saved.erro === "cnpj_em_uso") {
       return { ok: false, error: "This company registration number already belongs to another organization." };
     }
-    return { ok: false, error: gravado.erro };
+    return { ok: false, error: saved.erro };
   }
   invalidarOrg(activeOrg.orgId);
 

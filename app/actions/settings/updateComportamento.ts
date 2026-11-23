@@ -15,8 +15,8 @@ import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 export type UpdateComportamentoResult = { ok: true } | { ok: false; error: string };
 
 /**
- * Muda COMO esta instalação se comporta: orçamento de IA, assinatura do webhook
- * do canal, divulgação de pagamento e conferência de promessa (issue #1034).
+ * Changes HOW this installation behaves: AI budget, channel webhook
+ * signature, payment disclosure, and promise checking (issue #1034).
  */
 const entradaSchema = z.object({
   orcamento_de_ia: z.enum(["on", "avisar", "off"]),
@@ -28,16 +28,16 @@ const entradaSchema = z.object({
 export async function updateComportamento(
   input: z.infer<typeof entradaSchema>,
 ): Promise<UpdateComportamentoResult> {
-  const escrita = await escritaDeAdminOuRecusa();
-  if (!escrita.ok) return escrita;
-  const { user } = escrita.ctx;
+  const writeCheck = await escritaDeAdminOuRecusa();
+  if (!writeCheck.ok) return writeCheck;
+  const { user } = writeCheck.ctx;
 
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
   // O valor ANTERIOR entra na trilha. Sem ele a linha responde "quem mexeu" mas
   // não "o que mudou", e uma sequência de salvamentos idênticos fica …
-  const anterior = await carregarComportamentoDaInstalacao();
+  const previous = await carregarComportamentoDaInstalacao();
 
   if (!(await gravarComportamentoDaInstalacao(parsed.data, user.id))) {
     return { ok: false, error: "write_failed" };
@@ -48,7 +48,7 @@ export async function updateComportamento(
     action: "platform.comportamento_updated",
     actorUserId: user.id,
     resourceType: "platform_settings",
-    metadata: { de: anterior, para: parsed.data },
+    metadata: { de: previous, para: parsed.data },
     requestId: hdrs.get("x-request-id"),
     ip: ipDoCliente(hdrs),
     userAgent: hdrs.get("user-agent"),

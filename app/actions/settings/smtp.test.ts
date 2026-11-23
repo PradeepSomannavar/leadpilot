@@ -41,8 +41,8 @@ import {
 } from "@/lib/email/config";
 import { updateSmtp } from "./smtp";
 
-/** O caso da issue, ipsis litteris. */
-const ENDERECO_DO_RELATO = "supabase_inbucket_deskcomm-crm";
+/** The issue's case, verbatim. */
+const REPORTED_ADDRESS = "supabase_inbucket_deskcomm-crm";
 
 type EntradaDoFormulario = {
   host: string;
@@ -65,7 +65,7 @@ const entrada = (extra: Partial<EntradaDoFormulario> = {}): EntradaDoFormulario 
   ...extra,
 });
 
-const erroDeViolacao = (constraint: string) => ({
+const constraintError = (constraint: string) => ({
   code: "23514",
   message: `new row for relation "platform_smtp_settings" violates check constraint "${constraint}"`,
   details: null,
@@ -82,8 +82,8 @@ beforeEach(() => {
   });
 });
 
-describe("o endereço do servidor SMTP não chega cru à tela (issue #2804)", () => {
-  it("⭐ o `_` do nome de contêiner (o caso do relato) é ACEITO — decisão do item 2", async () => {
+describe("the SMTP server address does not reach the screen raw (issue #2804)", () => {
+  it("⭐ the `_` in the container name (the reported case) is ACCEPTED — item 2 decision", async () => {
     const r = await updateSmtp(entrada({ host: ENDERECO_DO_RELATO }));
 
     expect(r).toEqual({ ok: true });
@@ -93,7 +93,7 @@ describe("o endereço do servidor SMTP não chega cru à tela (issue #2804)", ()
     );
   });
 
-  it("relé local com `_` (meu_relay) também é aceito", async () => {
+  it("a local relay with `_` (meu_relay) is also accepted", async () => {
     const r = await updateSmtp(entrada({ host: "meu_relay" }));
 
     expect(r).toEqual({ ok: true });
@@ -103,7 +103,7 @@ describe("o endereço do servidor SMTP não chega cru à tela (issue #2804)", ()
     );
   });
 
-  it("espaço, barra e esquema CONTINUAM recusados antes da escrita, sem texto do banco", async () => {
+  it("space, slash, and scheme are STILL rejected before writing, without database text", async () => {
     for (const host of ["https://smtp.empresa.com", "smtp.empresa.com/", "smtp empresa.com"]) {
       const r = await updateSmtp(entrada({ host }));
       expect(r, host).toEqual({ ok: false, error: MENSAGEM_DO_ENDERECO_DE_SERVIDOR });
@@ -111,29 +111,29 @@ describe("o endereço do servidor SMTP não chega cru à tela (issue #2804)", ()
     expect(deps.upsert).not.toHaveBeenCalled();
   });
 
-  it("cair na constraint do host (corrida com o banco) ainda sai como a mensagem do campo, e o cru fica no log", async () => {
-    deps.upsert.mockResolvedValue({ error: erroDeViolacao("platform_smtp_settings_host") });
+  it("falling into the host constraint (a race with the database) still returns the field message, with the raw text in the log", async () => {
+    deps.upsert.mockResolvedValue({ error: constraintError("platform_smtp_settings_host") });
 
     const r = await updateSmtp(entrada());
 
     expect(r).toEqual({ ok: false, error: MENSAGEM_DO_ENDERECO_DE_SERVIDOR });
     expect(JSON.stringify(r)).not.toContain("check constraint");
-    // O texto inteiro existe — no log do servidor, que é onde alguém age nele.
+    // The full text exists — in the server log, which is where someone acts on it.
     expect(deps.log).toHaveBeenCalledWith(
       expect.stringContaining("[email.config]"),
       expect.objectContaining({ detail: expect.stringContaining("platform_smtp_settings_host") }),
     );
   });
 
-  it("a constraint do remetente tem mensagem própria", async () => {
-    deps.upsert.mockResolvedValue({ error: erroDeViolacao("platform_smtp_settings_from_email") });
+  it("the sender constraint has its own message", async () => {
+    deps.upsert.mockResolvedValue({ error: constraintError("platform_smtp_settings_from_email") });
 
     const r = await updateSmtp(entrada());
 
     expect(r).toEqual({ ok: false, error: MENSAGEM_DO_REMETENTE_INVALIDO });
   });
 
-  it("falha ao ler a senha existente interrompe o salvamento e preserva a senha no banco", async () => {
+  it("failure reading the existing password stops the save and preserves the password in the database", async () => {
     deps.leituraSenha.mockResolvedValue({
       data: null,
       error: {
@@ -155,7 +155,7 @@ describe("o endereço do servidor SMTP não chega cru à tela (issue #2804)", ()
     );
   });
 
-  it("erro inesperado do banco vira a genérica — nenhum texto do Postgres na resposta", async () => {
+  it("an unexpected database error becomes the generic message — no Postgres text in the response", async () => {
     deps.upsert.mockResolvedValue({
       error: { code: "08006", message: "connection failure", details: null, hint: null },
     });
@@ -167,7 +167,7 @@ describe("o endereço do servidor SMTP não chega cru à tela (issue #2804)", ()
     expect(deps.log).toHaveBeenCalled();
   });
 
-  it("endereço válido salva (aparado) e não confunde sucesso com recusa", async () => {
+  it("a valid address is saved (trimmed) without confusing success with rejection", async () => {
     const r = await updateSmtp(entrada({ host: "  smtp.empresa.com  " }));
 
     expect(r).toEqual({ ok: true });
@@ -178,7 +178,7 @@ describe("o endereço do servidor SMTP não chega cru à tela (issue #2804)", ()
     expect(deps.audit).toHaveBeenCalled();
   });
 
-  it("endereço vazio continua sendo o 'apagar' que a constraint aceita como NULL", async () => {
+  it("an empty address remains the 'delete' the constraint accepts as NULL", async () => {
     const r = await updateSmtp(entrada({ host: "" }));
 
     expect(r).toEqual({ ok: true });
@@ -189,21 +189,21 @@ describe("o endereço do servidor SMTP não chega cru à tela (issue #2804)", ()
   });
 });
 
-describe("a régua da tela e a do banco são a mesma (#2804)", () => {
+describe("the screen rule and the database rule are the same (#2804)", () => {
   const CHECK_DO_HOST =
     /(?:add )?constraint platform_smtp_settings_host\s+check \(smtp_host is null or smtp_host ~ '([^']+)'\)/g;
 
-  function ultimoFormatoNoSql(arquivo: string): string | undefined {
-    const conteudo = readFileSync(join(process.cwd(), arquivo), "utf8");
-    return [...conteudo.matchAll(CHECK_DO_HOST)].at(-1)?.[1];
+  function lastFormatInSql(file: string): string | undefined {
+    const content = readFileSync(join(process.cwd(), file), "utf8");
+    return [...content.matchAll(CHECK_DO_HOST)].at(-1)?.[1];
   }
 
   it.each([
     "supabase/baseline.sql",
     "supabase/migrations/20261015090000_0669_o_endereco_do_servidor_aceita_sublinhado.sql",
-  ])("%s declara, por último, o mesmo formato que lib/email/config.ts", (arquivo) => {
-    const formato = ultimoFormatoNoSql(arquivo);
-    // Controle positivo: varredura que não acha nada não pode passar por "em ordem".
+  ])("%s declares, last, the same format as lib/email/config.ts", (file) => {
+    const format = lastFormatInSql(file);
+    // Positive control: a scan that finds nothing must not pass as "all good".
     expect(formato).toBeDefined();
     expect(formato).toBe(FONTE_DO_FORMATO_DO_ENDERECO);
   });

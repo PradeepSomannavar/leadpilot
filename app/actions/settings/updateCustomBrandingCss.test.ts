@@ -34,9 +34,9 @@ describe("updateCustomBrandingCss", () => {
   });
 
   it("recusa entrada que não é texto sem gravar", async () => {
-    const resultado = await updateCustomBrandingCss({ css: CSS } as never);
+    const result = await updateCustomBrandingCss({ css: CSS } as never);
 
-    expect(resultado.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
@@ -55,9 +55,9 @@ describe("updateCustomBrandingCss", () => {
   it("recusa escopo de plataforma insuficiente", async () => {
     mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "forbidden_scope" });
 
-    const resultado = await updateCustomBrandingCss(CSS);
+    const result = await updateCustomBrandingCss(CSS);
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       ok: false,
       error: "This action requires full access to the installation.",
     });
@@ -68,25 +68,25 @@ describe("updateCustomBrandingCss", () => {
   it("recusa sessão com dívida de verificação em duas etapas", async () => {
     mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "mfa_required" });
 
-    const resultado = await updateCustomBrandingCss(CSS);
+    const result = await updateCustomBrandingCss(CSS);
 
-    expect(resultado).toEqual({ ok: false, error: "Confirm two-step verification." });
+    expect(result).toEqual({ ok: false, error: "Confirm two-step verification." });
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
   it("recusa alteração durante acompanhamento administrativo", async () => {
     mocks.loadAuthUser.mockResolvedValue({ support: { status: "active" } });
 
-    const resultado = await updateCustomBrandingCss(CSS);
+    const result = await updateCustomBrandingCss(CSS);
 
-    expect(resultado.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
   it("grava a folha validada e audita apenas metadados, não o CSS", async () => {
-    const resultado = await updateCustomBrandingCss({ claro: CSS, escuro: "" });
+    const result = await updateCustomBrandingCss({ claro: CSS, escuro: "" });
 
-    expect(resultado).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true });
     expect(mocks.gravarPelaTela).toHaveBeenCalledWith("APP_CUSTOM_CSS", CSS, {
       ehSegredo: false,
       ator: ADMIN.id,
@@ -104,34 +104,34 @@ describe("updateCustomBrandingCss", () => {
   });
 
   it("grava o tema escuro na chave dele, e as duas folhas no mesmo salvamento", async () => {
-    const ESCURO = ".card { background-color: #10261a; }";
+    const DARK = ".card { background-color: #10261a; }";
 
-    expect(await updateCustomBrandingCss({ claro: CSS, escuro: ESCURO })).toEqual({ ok: true });
+    expect(await updateCustomBrandingCss({ claro: CSS, escuro: DARK })).toEqual({ ok: true });
 
     expect(mocks.gravarPelaTela).toHaveBeenCalledWith("APP_CUSTOM_CSS", CSS, {
       ehSegredo: false,
       ator: ADMIN.id,
     });
-    expect(mocks.gravarPelaTela).toHaveBeenCalledWith("APP_CUSTOM_CSS_DARK", ESCURO, {
+    expect(mocks.gravarPelaTela).toHaveBeenCalledWith("APP_CUSTOM_CSS_DARK", DARK, {
       ehSegredo: false,
       ator: ADMIN.id,
     });
-    // O escuro é auditado pelo NÚMERO de regras, nunca pelo texto.
+    // The dark stylesheet is audited by its RULE COUNT, never its text.
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: expect.objectContaining({ css_dark_rules: 1 }),
       }),
     );
-    expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain(ESCURO);
+    expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain(DARK);
   });
 
   it("escuro inválido recusa o salvamento INTEIRO — o claro também não é gravado", async () => {
-    const resultado = await updateCustomBrandingCss({
+    const result = await updateCustomBrandingCss({
       claro: CSS,
       escuro: ".card { position: fixed; }",
     });
 
-    expect(resultado.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();
   });
