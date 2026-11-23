@@ -1,14 +1,14 @@
 # ADR-0005 — Third-Party Module Platform: The Host Compiles, Third Parties Declare, Their Code Never Enters the Process
 
 - **Status:** Accepted (2026-10-14, choices accepted as recommended and delegated by the owner) — see *Owner decisions*. The choice-5 address was accepted on 2026-10-26; infrastructure and publication still require proof
-- **Data:** proposta em 2026-10-02; aceita em 2026-10-14
-- **Contexto medido em:** `efed1d574` (`main` de 01/10) e nos 1.029 forks públicos do repositório. **Revisada contra `ccbae41fd`** (`main` de 14/10), depois de a onda 1 começar a ser construída — ver *Estado da construção*
+- **Date:** proposed on 2026-10-02; accepted on 2026-10-14
+- **Context measured at:** `efed1d574` (`main` on 01/10) and across the repository's 1,029 public forks. **Reviewed against `ccbae41fd`** (`main` on 14/10) after work began on wave 1 — see *Implementation status*
 - **Doctrine changed:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md) (non-negotiables 2 and 9 amended in the same PR that accepts this ADR; 11 remains unchanged), [ADR-0002](0002-tabelas-de-modulo-num-banco-so.md) (milestone 4 left open by D9), and [ADR-0003](0003-perfil-declarativo-v2-portas-nomeadas-e-vitrine.md) (D1 and D5)
 
-> **Timeline, for readers joining now.** This ADR was written on 10/02 and remained open as a
-> proposta. Em 08/10, o PR #2334 (`40d03e2de`) construiu a primeira peça da onda 1 citando-a por
-> número e por decisão (D3, D4), antes de ela ser aceita. O texto abaixo descreve **o que existe**
-> onde a `main` já construiu, e marca como *falta* o que ainda não foi feito.
+> **Timeline, for readers joining now.** This ADR was written on 02/10 and remained open as a
+> proposal. On 08/10, before it was accepted, PR #2334 (`40d03e2de`) implemented the first part of
+> wave 1, citing the ADR number and decisions D3 and D4. The text below describes **what exists**
+> where it has landed on `main` and marks outstanding work as *remaining*.
 
 ---
 
@@ -16,18 +16,17 @@
 
 ### The request
 
-A community member proposed a feature like Perfex CRM's: an official entry point for modules, instead
-vez de um fork por nicho. Hoje quem precisa de dentista, barbeiro, imobiliária ou delivery copia o
-repositório inteiro. O pedido é que o Core continue genérico e evolua no centro, enquanto módulos
-independentes acrescentam telas, automações, integrações e dados — com a possibilidade de serem
-vendidos.
+A community member proposed a feature like Perfex CRM's: an official entry point for modules
+instead of a fork per niche. Today, anyone who needs a version for dentistry, barber shops, real
+estate, or delivery copies the entire repository. The request is to keep the core generic and
+develop it centrally while independent modules add screens, automations, integrations, and data,
+with the option to sell those modules.
 
-On 10/01 (`efed1d574`), the product already had something called "extensions," but it was **not**
-that: a package
-JSON de até 64 KiB que contribui cards de orientação e botões para destinos fixos. Não executava, não
-guardava dado, não tinha tela própria. Desde o #2334 (08/10), o perfil `data` guarda dado — é a
-primeira peça desta ADR — e existe também a permissão `theme.apply`. Confirme o vocabulário em vigor
-sem acreditar neste parágrafo:
+On 01/10 (`efed1d574`), the product already had something called "extensions," but those were
+**not** modules: a JSON package of up to 64 KiB contributed guide cards and buttons to fixed
+destinations. It did not execute code, store data, or have a screen of its own. Since #2334 (08/10),
+the `data` profile stores data — the first part of this ADR — and `theme.apply` is also available.
+Verify the current vocabulary rather than relying on this paragraph:
 
 ```bash
 grep -n 'EXTENSION_PERMISSIONS\|EXTENSION_CAPABILITIES' -A16 lib/extensions/capacidades.ts
@@ -36,274 +35,282 @@ grep -n "profile:" lib/extensions/manifest.ts
 
 ### Demand measured in forks (not assumed)
 
-A decision about where to add extension points was not based on intuition. We listed 1,029 forks; 362 received
-push depois de criados, 360 puderam ser comparados com a `main`, e 130 estavam à frente. Dos 128 com
-diff próprio (excluídos dois outliers: um app diferente e um despejo de 49 mil linhas num commit), o
-resultado é:
+The decision about where to add extension points was not based on intuition. Of the 1,029 forks
+listed, 362 received pushes after creation, 360 could be compared with `main`, and 130 were ahead.
+Excluding two outliers — a different app and a 49,000-line dump in one commit — left 128 forks
+with their own diffs. The results were:
 
 | Metric | Value |
 |---|---|
-| Linhas do diff em **arquivos novos** | **76%** |
-| Linhas em arquivos que já existiam | 24% (12,2% em `lib`/`api`/`workers`, 11,8% em UI) |
-| Commits de produto que **modificam** comportamento do núcleo | 47,1% |
-| …desses, o que de fato exige um **gancho de módulo** | **8 a 10%** dos commits de produto |
-| Forks que criaram liga/desliga de módulo **por organização** | ≥ 7 |
-| Forks que criaram cobrança/planos | ≥ 7 |
+| Diff lines in **new files** | **76%** |
+| Lines in existing files | 24% (12.2% in `lib`/`api`/`workers`, 11.8% in UI) |
+| Product commits that **change** core behavior | 47.1% |
+| …of those, changes that actually require a **module hook** | **8 to 10%** of product commits |
+| Forks that added **per-organization** module toggles | ≥ 7 |
+| Forks that added billing or plans | ≥ 7 |
 
-The remaining 47.1% consists of generic Core bug fixes (about half of all fixes — the contribution path,
-contribuição, não de API), personalização de tela, ou retrabalho que o fork criou para si mesmo.
+The rest of that 47.1% consists of generic core bug fixes (about half of all fixes — a contribution,
+not an API use case), screen customizations, or rework the fork created for itself.
 
 Two direct consequences:
 
-1. **A plataforma deve cobrir primeiro a ADIÇÃO**, que é onde estão três quartos das linhas. Um
-   sistema de ganchos no caminho quente do atendimento resolveria menos de um décimo da demanda e é
-   a parte mais perigosa; ele vem depois, e com o contrato de ponto substituível que o Core já tem.
-2. **A hipótese "o fork fica milhares de commits atrás por causa dos ganchos" não se sustenta.** A
-   idade mediana do último sync dos forks à frente é de 16 dias, e a correlação entre fração de
-   modificação e atraso é −0,06 (n=60). O custo real aparece como trabalho de merge (≥101 commits de
-   sync ou renumeração de migration em 35 forks) e como retrabalho.
+1. **The platform should support ADDITIONS first**, which account for three quarters of the lines.
+   Hooks in the customer-service hot path would address less than a tenth of demand and are the
+   riskiest part. They come later, using the core's existing contract for replaceable points.
+2. **The claim that hooks leave forks thousands of commits behind does not hold up.** For forks
+   that are ahead, the median time since their last sync is 16 days. The correlation between
+   the share of modifications and lag is −0.06 (n=60). The real costs show up in merge work
+   (≥101 sync or migration-renumbering commits across 35 forks) and rework.
 
 ### Existing components that form the skeleton
 
-O caminho de módulo oficial da ADR-0002 **foi construído e tem consumidores reais**. Ele já traz o
-registro por instalação, a trava, o recibo idempotente, a proteção das tabelas e a conferência que
-reprova alto. Quais módulos oficiais existem não se afirma em prosa:
+ADR-0002's official-module path **is implemented and has real consumers**. It already provides
+per-installation registration, locking, idempotent receipts, table protection, and a verification
+step that fails visibly. Check the source for the current official modules:
 
 ```bash
 grep -n 'fn_modulo_instalar\|fn_proteger_modulo_provisionado\|fn_conferir_modulos_instalados' supabase/baseline.sql
 grep -n 'slug:' lib/modulos/catalogo.ts   # a vitrine; quem decide é a provisionadora no banco
 ```
 
-O que falta para um terceiro não é o ciclo de vida — é que hoje o slug vem de um array TypeScript
-compilado na imagem e o SQL do módulo é escrito à mão dentro do repositório.
+The lifecycle is not what third parties are missing. The limitation is that the slug still comes
+from a TypeScript array compiled into the image, and module SQL is handwritten in the repository.
 
-### Os três fatos que fecham o espaço de soluções
+### Three facts that constrain the design
 
-1. **O processo do app carrega a role DONA do Postgres.** Nos três modos que o instalador monta
-   sozinho, a `SUPABASE_DB_URL` que o app e o worker recebem é a role `postgres`. Medido no catálogo
-   da imagem `supabase/postgres` (15 e 17): `rolbypassrls`, `rolcreaterole`, dona do schema `public`
-   e das funções, com `net.http_post` e com poder de desligar triggers. Para o Supabase **na nuvem**,
-   que é o padrão, isto é INFERIDO da mesma imagem e da mesma configuração de `supautils`, e vale
-   medir antes de apoiar qualquer decisão só nisso — a conclusão abaixo não depende de os privilégios
-   serem idênticos lá. O processo também tem as chaves de cifra e a service key. **Qualquer código de
-   terceiro dentro desse processo herda o que o processo tem** — e nenhuma permissão de linguagem o
-   contém. Confira a origem da credencial sem acreditar nesta linha:
+1. **The app process holds the Postgres OWNER role.** In the three modes the installer sets up
+   automatically, the `SUPABASE_DB_URL` given to the app and worker uses the `postgres` role. The
+   `supabase/postgres` image catalog (15 and 17) confirms `rolbypassrls`, `rolcreaterole`, ownership
+   of the `public` schema and functions, access to `net.http_post`, and the ability to disable
+   triggers. For **cloud** Supabase, the default, this is INFERRED from the same image and
+   `supautils` configuration. Verify it before basing a decision solely on that inference; the
+   conclusion below does not require identical privileges there. The process also holds encryption
+   keys and the service key. **Third-party code running inside the process inherits its privileges**,
+   and language-level permissions cannot contain it. Check the credential source:
 
    ```bash
    grep -n "SUPABASE_DB_URL=" hostgator-setup-kit/supabase-provision.sh
    grep -n "SUPABASE_DB_ADMIN_URL" docker-compose.prod.yml   # a admin é esvaziada: cerca a mais, não a que sustenta
    ```
-2. **A imagem é única e nada constrói na VPS** (ADR-0001). O Next 16 App Router compila rotas e
-   Server Components em tempo de build. Não existe drop-in de pasta como no Perfex, que é PHP
-   interpretado.
-3. **A VPS típica é 2 vCPU / 4 GB**, com os limites de memória de app + worker + WAHA somando 2.560
-   MiB. Não cabem dezenas de contêineres de módulo.
+2. **There is one image, and nothing builds on the VPS** (ADR-0001). The Next 16 App Router
+   compiles routes and Server Components at build time. There is no drop-in directory mechanism
+   like the one in Perfex, which uses interpreted PHP.
+3. **A typical VPS has 2 vCPUs and 4 GB**, with the app, worker, and WAHA memory limits totaling
+   2,560 MiB. It cannot fit dozens of module containers.
 
 ---
 
-## Decisões
+## Decisions
 
-### D1 — Três classes de módulo, um contrato só
+### D1 — Three module classes, one contract
 
-O campo `profile` do manifesto deixa de ter um valor único. As classes são cumulativas em poder e
-crescentes em exigência de prova:
+The manifest's `profile` field is no longer limited to one value. Each class adds capabilities
+and requires stronger evidence:
 
-| Classe | O terceiro entrega | Onde roda | O que ganha |
+| Class | What the third party supplies | Where it runs | What it gets |
 |---|---|---|---|
-| `declarative` (existe hoje) | JSON | nada executa | cards e botões para destinos fixos |
-| **`data`** (onda 1) | JSON declarando objetos, campos, telas e ações de um catálogo | **nada do terceiro executa**; o host compila | tabelas reais, telas de lista/ficha, ações do host, eventos, ferramenta de IA |
-| **`connected`** (onda 2) | JSON + **um serviço que ele mesmo hospeda** | servidor do autor | o de cima, mais integração externa, credencial própria, webhook do provedor, lógica própria |
-| `hosted` (adiada) | JSON + artefato Wasm | runtime nosso na VPS | lógica local sem servidor do autor |
+| `declarative` (available today) | JSON | nothing executes | cards and buttons to fixed destinations |
+| **`data`** (wave 1) | JSON declaring objects, fields, screens, and actions from a catalog | **no third-party code executes**; the host compiles | real tables, list and detail screens, host actions, events, AI tool |
+| **`connected`** (wave 2) | JSON + **a service the author hosts** | author's server | the above, plus external integrations, its own credentials, provider webhooks, and custom logic |
+| `hosted` (deferred) | JSON + Wasm artifact | our runtime on the VPS | local logic without the author's server |
 
-A classe `data` é a aposta principal, porque é ela que cobre os 76% aditivos **sem nenhuma peça viva
-em produção**: sem servidor do autor, sem contêiner, sem egress, sem RAM, e com os dados dentro do
-`pg_dump` do cliente.
+The `data` class is the main bet because it covers the 76% of additions **without another running
+component in production**: no author's server, container, egress, or RAM, and the data stays in
+the customer's `pg_dump`.
 
-### D2 — Código de terceiro nunca executa no processo do app nem do worker
+### D2 — Third-party code never runs in the app or worker process
 
-Não é preferência de estilo; é a consequência do fato 1 do contexto. Decorre daí, por escrito: nada
-de `node:vm`, `isolated-vm`, importar módulo npm do autor no build, Module Federation ou carregar
-pasta de código. A fronteira de isolamento é **processo**: o servidor do autor (`connected`) ou um
-runtime nosso sem segredo e sem rede (`hosted`).
+This is not a style preference; it follows from fact 1 in the context. It rules out `node:vm`,
+`isolated-vm`, importing the author's npm module at build time, Module Federation, and loading
+a directory of code. The isolation boundary is the **process**: the author's server (`connected`)
+or our own runtime without secrets or network access (`hosted`).
 
-### D3 — Os dados do módulo são DECLARADOS, e quem escreve o SQL é o host
+### D3 — Module data is DECLARED; the host writes the SQL
 
-O terceiro declara objetos e campos na chave `data` do manifesto (`{"mode":"declarado","objetos":[…]}`);
-o host lê o artefato imutável já admitido e cria as tabelas dentro da transação da instalação. O
-terceiro nunca envia SQL, nome de tabela cru, nem DDL.
+The third party declares objects and fields in the manifest's `data` key
+(`{"mode":"declarado","objetos":[…]}`). The host reads the already-admitted immutable artifact and
+creates the tables inside the installation transaction. The third party never supplies SQL,
+raw table names, or DDL.
 
-**Como foi construído (#2334, migration 0611).** A proposta de 02/10 dizia que o host *geraria* uma
-provisionadora nova, sem parâmetro, por módulo. O que existe é outra forma, e esta ADR a adota: **uma
-função fixa**, `fn_modulo_dados_compilar(p_artifact_id uuid)`, que interpreta o artefato e executa o
-DDL direto, sem criar função nenhuma. Ela é chamada só de dentro de `fn_extensions_finish_install`,
-na mesma transação do recibo. O parâmetro é o id de uma linha de `extension_artifacts` — já admitida,
-imutável e auditada —, e o cabeçalho da 0611 escreve por que isso preserva os dois pés da ADR-0002 D4:
-quem chama não escolhe o efeito, escolhe qual artefato auditado aplicar; todo identificador é
-construído pela função e escapado com `format(%I)`; e o tipo vem de vocabulário fechado. Confira:
+**How it was implemented (#2334, migration 0611).** The 02/10 proposal said the host would
+*generate* a new parameterless provisioning function per module. This ADR adopts what was actually
+built: **one fixed function**, `fn_modulo_dados_compilar(p_artifact_id uuid)`, which interprets
+the artifact and executes DDL directly without creating functions. It is called only from
+`fn_extensions_finish_install`, in the same transaction as the receipt. Its parameter is the ID
+of an admitted, immutable, audited row in `extension_artifacts`. The 0611 header explains why
+this preserves the safeguards of ADR-0002 D4: the caller chooses an audited artifact, not the
+effect; the function constructs every identifier and escapes it with `format(%I)`; and types
+come from a closed vocabulary. Verify:
 
 ```bash
 sed -n '8,13p' supabase/migrations/20261008130000_0611_modulo_de_dados_compilador.sql
 grep -n 'fn_modulo_dados_compilar' supabase/baseline.sql
 ```
 
-Regras que a compilação cumpre — e o estado de cada uma em 14/10:
+Compiler rules and implementation status as of 14/10:
 
-| Regra | Estado |
+| Rule | Status |
 |---|---|
-| Função `security definer`, só de `service_role`, sem SQL vindo de quem chama | **construída** (0611; `revoke … from public, anon, authenticated`) |
-| Nome por prefixo: `m_<publicador>_<modulo>_<objeto>`, com `-` virando `_` no publicador e no módulo (o slug do objeto entra como está) | **construída** |
-| Nome truncado com sufixo de hash para caber em 63 bytes (`NAMEDATALEN`), colunas reservadas recusadas, conferência de quem é dono da tabela antes de criar | **falta** (o truncamento está listado como pendente no cabeçalho da 0611) |
-| **Tabela de módulo é server-only:** `revoke` de `anon`/`authenticated` **antes** de `fn_proteger_modulo_provisionado()` | **construída** — o código cita esta regra como "a ordem da ADR-0005 D3" |
-| **FK composta por organização** — a checagem de FK ignora RLS e aceitaria id de outra organização | **construída** para `contato` (índice único `(organization_id, id)` em `contacts`, criado no caminho do schema) |
-| Allowlist de entidades do núcleo: `contato`, `lead`, `conversa`, `compromisso`, `usuario` | só **`contato`** existe; as outras são onda 1b. `comanda` **não** entra: desde a 0619 ela é o módulo opcional `financeiro`, e uma FK para ela falharia onde ele não está instalado. Se um dia entrar, só condicionada à instalação do módulo, no padrão `to_regclass` de `financial_entries.sale_id` |
-| `on delete` declarado | só **`cascata`**; `anula` precisa de `on delete set null (coluna)` e entra com teste próprio |
-| **`lock_timeout` na compilação**, porque a FK para `contacts` toma `SHARE ROW EXCLUSIVE` com a ingestão no ar | **falta** |
-| **Cota em bytes, aplicada atomicamente na escrita** (o plano gratuito do Supabase tem 500 MB para a instalação inteira) | **falta** (não há escrita ainda; ver *Estado da construção*) |
+| `security definer` function, executable only by `service_role`, with no caller-supplied SQL | **implemented** (0611; `revoke … from public, anon, authenticated`) |
+| Prefixed name: `m_<publicador>_<modulo>_<objeto>`, replacing `-` with `_` in the publisher and module slugs (the object slug is unchanged) | **implemented** |
+| Name truncated with a hash suffix to fit 63 bytes (`NAMEDATALEN`), reserved columns rejected, table ownership checked before creation | **remaining** (the 0611 header lists truncation as pending) |
+| **Module tables are server-only:** `revoke` from `anon`/`authenticated` **before** `fn_proteger_modulo_provisionado()` | **implemented** — the code cites this rule as "a ordem da ADR-0005 D3" |
+| **Composite foreign key scoped to the organization** — FK checks ignore RLS and would otherwise accept IDs from another organization | **implemented** for `contato` (unique index `(organization_id, id)` on `contacts`, created in the schema path) |
+| Core entity allowlist: `contato`, `lead`, `conversa`, `compromisso`, `usuario` | only **`contato`** exists; the others are wave 1b. `comanda` is **excluded**: since 0619, it belongs to the optional `financeiro` module, and an FK to it would fail where the module is not installed. If ever added, it would have to depend on that module's installation, following the `to_regclass` pattern in `financial_entries.sale_id` |
+| Declared `on delete` behavior | only **`cascata`**; `anula` requires `on delete set null (coluna)` and a dedicated test |
+| **`lock_timeout` during compilation**, because the FK to `contacts` takes `SHARE ROW EXCLUSIVE` while ingestion is live | **remaining** |
+| **Byte quota enforced atomically on write** (the free Supabase plan provides 500 MB for the entire installation) | **remaining** (no writes yet; see *Implementation status*) |
 
-**Por que não um armazém genérico `jsonb`:** a ADR-0002 D9 já recusou `jsonb` para domínio com
-dinheiro, e o CLAUDE.md lista `jsonb` lock-in como anti-pattern. Um odontograma, um imóvel com
-galeria e uma parcela de honorário precisam de índice, chave estrangeira, transação e invariante.
-Declarar o schema e compilá-lo dá as duas coisas: nenhum SQL de terceiro e tabela de verdade.
+**Why not a generic `jsonb` store:** ADR-0002 D9 already rejected `jsonb` for financial domains,
+and CLAUDE.md lists `jsonb` lock-in as an antipattern. A dental chart, a property with a gallery,
+and a fee installment need indexes, foreign keys, transactions, and invariants. Declaring and
+compiling the schema delivers both requirements: no third-party SQL and real tables.
 
-**O limite do vocabulário declarativo, escrito antes de a prova o revelar.** A ADR-0002 D9 já
-registrava que "vocabulário declarativo não expressa as funções PL/pgSQL do módulo". Isso continua
-verdadeiro: uma regra de negócio como "pagar a parcela uma vez só e lançar no caixa" não é tipo de
-campo, é ação. Na classe `data` ela só existe como **ação do catálogo do host** (ver a spec), nunca como
-código do módulo.
+**The limit of the declarative vocabulary, documented before it was demonstrated.** ADR-0002 D9
+already said that "the declarative vocabulary cannot express the module's PL/pgSQL functions."
+That remains true: a business rule such as "pay the installment only once and post it to finance"
+is an action, not a field type. In the `data` class, it exists only as an **action from the host
+catalog** (see the spec), never as module code.
 
-### D4 — Autoridade efetiva é interseção, revalidada na transação do efeito
+### D4 — Effective authority is an intersection, revalidated in the transaction that applies the effect
 
 ```
 declarado no manifesto  ∩  consentido por AQUELA organização  ∩  papel de quem clica
 ```
 
-Instalar não autoriza nada (não-negociável 3). Hoje a única concessão de um módulo de dados é
-`dados.proprios`, mostrada na mesma tela de consentimento das outras permissões
-(`lib/extensions/capacidades.ts`); as demais concessões e a revalidação abaixo são onda 1b/2. A instância admite e instala o pacote; a organização
-consente as concessões, em frases legíveis, e pode consentir menos do que o manifesto pede. Sem
-usuário na origem (evento, cron), o teto é o papel `agent`. A revalidação acontece no banco, na mesma
-transação do efeito — fora dela há janela entre a checagem e o uso, o que a bancada de 14/09 já
-mediu.
+Installation grants no authority (non-negotiable 3). A data module currently has only one
+permission, `dados.proprios`, shown on the same consent screen as the other permissions
+(`lib/extensions/capacidades.ts`). Other grants and the revalidation below belong to waves 1b/2.
+The instance admits and installs the package; the organization consents to plainly worded
+permissions and can grant less than the manifest requests. When no user initiates the action
+(event or cron), authority is capped at the `agent` role. The database revalidates authority in
+the same transaction as the effect. Otherwise, a gap opens between check and use, as measured
+in the 14/09 test.
 
-Ator novo `module` em toda escrita, para a trilha de auditoria dizer qual módulo agiu.
+A new `module` actor on every write lets the audit trail identify which module acted.
 
-### D5 — O módulo conectado PUXA o token; nada de segredo em trânsito numa fila
+### D5 — The connected module PULLS its token; no secrets travel through a queue
 
-Na ativação por organização, o host registra um token ligado ao par (instalação, organização), com
-hash no banco. O módulo o **busca** apresentando um HMAC do segredo da instalação; o token não viaja
-dentro de uma mensagem de evento. Desativar ou remover revoga **na mesma transação**.
+On activation for an organization, the host registers a token for the (installation, organization)
+pair and stores its hash in the database. The module **fetches** it by presenting an HMAC of the
+installation secret; the token does not travel in an event message. Deactivation or removal
+revokes it **in the same transaction**.
 
-A identidade de quem está vendo a tela é um JWT curto assinado com o segredo daquela instalação,
-usado para o módulo saber quem é — **nunca** para atribuir ao host uma ação pedida pelo módulo. Ação
-é atribuída pelo token do módulo e pelo papel real.
+The identity of the person viewing the screen is a short-lived JWT signed with the installation
+secret. It tells the module who the viewer is; it **never** attributes a module-requested action
+to the host. Actions are attributed using the module token and the actual role.
 
-### D6 — Nenhum módulo no caminho quente do atendimento, e isso é mecânico
+### D6 — Automated checks keep modules out of the customer-service hot path
 
-Ingestão, dreno, turno do agente e cadeia de envio não chamam módulo. A guarda é uma varredura de AST
-sobre esses arquivos, não uma frase de doutrina. Razão medida: a cadeia `before_send` roda **dentro
-do lock por número de WhatsApp**, então cada milissegundo de terceiro serializaria todos os envios
-daquele número.
+Ingestion, queue draining, agent turns, and the send chain do not call modules. An AST scan of
+those files enforces the rule. The measured reason: the `before_send` chain runs **inside the
+per-WhatsApp-number lock**, so every millisecond spent in third-party code would hold up all
+sends from that number.
 
-`messages:send` fica **fora** da onda 1 e da onda 2, porque o caminho de token não atravessa a cadeia
-`before_send` — um módulo que enviasse por ali furaria o ritmo anti-banimento pela lateral. O que o
-módulo pode é **sugerir rascunho**.
+`messages:send` is **out of scope** for waves 1 and 2 because token-based sends do not pass
+through `before_send`, so module sends would bypass pacing safeguards. A module can
+**suggest a draft** instead.
 
-Quando os ganchos de política entrarem (os 8–10%), eles usarão o contrato de ponto substituível que o
-Core já tem para o Jev — teto de tempo, disjuntor por falhas, nunca lança, resultado discriminado, e
-a regra de nunca aceitar só a resposta externa. Generalizar o que existe, não inventar outro.
+When policy hooks arrive (the 8–10%), they will reuse the core's existing contract for substitutable
+hooks used by Jev: a time limit, a circuit breaker on failure, no thrown errors, a discriminated
+result, and a rule against accepting an external answer on its own. Extend the existing contract
+rather than inventing another one.
 
-### D7 — Tela: uma rota, um grupo, uma entrada genérica por registro fechado
+### D7 — UI: one route, one group, and one generic entry per closed registry
 
-*Estado em 14/10:* nada desta decisão existe ainda além de um painel na ficha do contato
-(`components/modulos/FichasDoModulo.tsx`), que mostra as fichas do módulo **só onde há dado da própria
-empresa**. Não há `/app/m/[modulo]`, grupo "Módulos", `module_tool` nem `module_action`.
+*Status on 14/10:* only the panel on the contact detail page exists
+(`components/modulos/FichasDoModulo.tsx`). It shows module records **only when the company has
+its own data**. There is no `/app/m/[modulo]`, "Módulos" group, `module_tool`, or `module_action`.
 
-Os registros internos do Core continuam **fechados e com teste de completude**. Cada um ganha **uma**
-entrada genérica, estática, que despacha por dado (o que está instalado e consentido): uma rota
-`/app/m/[modulo]`, um grupo "Módulos" na navegação, uma ferramenta de IA `module_tool`, uma ação de
-automação `module_action`. Módulo é linha no banco, nunca código compilado na imagem.
+The core's internal registries stay **closed and covered by completeness tests**. Each gets
+**one** static, generic entry that dispatches based on what is installed and consented to: an
+`/app/m/[modulo]` route, a "Módulos" navigation group, a `module_tool` AI tool, and a
+`module_action` automation action. A module is a database row, never code compiled into the image.
 
-Para a classe `data`, a tela é **renderizada pelo host** a partir da declaração — lista, ficha,
-formulário, calendário, quadro e galeria — com os componentes do próprio produto. Isso preserva a
-marca própria por construção.
+For the `data` class, **the host renders** screens from the declaration — list, detail, form,
+calendar, board, and gallery — using the product's own components. This preserves white-label
+branding by design.
 
-Para a classe `connected`, a tela do autor entra em **iframe de origem separada e com `sandbox`**,
-com contexto por `postMessage` de origem conferida. Servir o iframe pela origem do Core sem `CSP:
-sandbox` e sem remover os cabeçalhos de sessão está **recusado** (ver abaixo): seria XSS armazenado e
-fixação de sessão no mesmo domínio da sessão real. A renderização nativa a partir de um catálogo de
-componentes (o padrão de Shopify, HubSpot e Twenty) entra se e quando o iframe se mostrar pobre para
-o white-label.
+For the `connected` class, the author's UI runs in a **separate-origin iframe with `sandbox`**,
+with context passed by origin-checked `postMessage`. Serving the iframe from the core origin
+without `CSP:
+sandbox` and without stripping session headers is **rejected** (see below): it would risk stored
+XSS and session fixation on the same domain as the actual session. Native rendering from a
+component catalog, as in Shopify, HubSpot, and Twenty, is an option if the iframe proves
+inadequate for white-labeling.
 
-### D8 — Distribuição: catálogo revisado, artefato pinado, atualização nunca automática
+### D8 — Distribution: reviewed catalog, pinned artifacts, never automatic updates
 
-O artefato é pinado por `sha256`; o endereço do serviço de um módulo `connected` é pinado **no
-catálogo revisado**, não no manifesto — manifesto não carrega URL (ADR-0003 D3: o metadado de loja
-mora no catálogo, não no pacote). Nenhuma origem
-desliga, pausa ou atualiza um módulo numa VPS (não-negociável 13): comunicado não é comando. O
-operador tem um interruptor local que pausa todos os módulos.
+The artifact is pinned by `sha256`; a `connected` module's service address is pinned **in the
+reviewed catalog**, not the manifest. Manifests do not carry URLs (ADR-0003 D3: store metadata
+belongs in the catalog, not the package). No remote source can disable, pause, or update a module
+on a VPS (non-negotiable 13): an announcement is not a command. The operator has a local toggle
+to pause all modules.
 
-### D9 — Comércio: o autor cobra, a organização é a unidade, e o host não vira intermediário
+### D9 — Commerce: authors charge organizations directly; the host is not an intermediary
 
-O catálogo revisado carrega rótulo de preço e o endereço de compra do autor. Para a classe
-`connected`, a cobrança é do autor, no serviço dele, e um módulo que recusa por falta de pagamento
-devolve um estado visível na tela — não um erro cru. Licença offline assinada, verificada pelo host,
-só faz sentido quando existir a classe `hosted`; antes disso não há o que verificar localmente.
+The reviewed catalog carries a price label and the author's purchase link. For the `connected`
+class, authors charge through their own service. A module that refuses service for nonpayment
+returns a visible UI status, not a raw error. Signed offline licenses verified by the host make
+sense only once the `hosted` class exists; until then, there is nothing to verify locally.
 
-**Relação com a ADR-0004.** A tabela de eixos de dinheiro da ADR-0004 (D1) tem três eixos, e
-nenhum é o do autor de módulo. Esta decisão **declara** esse eixo, em vez de abri-lo implicitamente:
-o autor cobra a organização **fora** do produto, no serviço dele. O host não processa esse pagamento,
-não guarda credencial de cobrança do autor e não usa as tabelas `cobranca_*` do eixo 3 — que
-continuam sendo só do dono da instalação cobrando as empresas dela. As duas ADRs não se contradizem.
+**Relationship to ADR-0004.** The revenue table in ADR-0004 (D1) has three streams, none for
+module authors. This decision **declares** that stream rather than introducing it implicitly:
+authors charge organizations **outside** the product, through their own service. The host does
+not process payments, store the author's billing credentials, or use stream 3's `cobranca_*`
+tables, which remain solely for installation owners billing their companies. The two ADRs are
+consistent.
 
-Verificação de licença **dentro** do módulo, no molde Envato/Perfex, é removível — é exatamente o que
-produziu o mercado de módulos adulterados. Não a copiamos.
+License checks **inside** the module, as in Envato/Perfex, can be removed. That is what created
+the market for tampered modules. We do not copy that approach.
 
-### D10 — Ponto de extensão de domínio nasce com consumidor real
+### D10 — A domain extension point ships with a real consumer
 
-Não existe inventário de ganchos hipotéticos (a régua "Ambos" da doutrina). Cada ponto novo entra com
-contrato, consumidor e prova dos dois lados. Os três com demanda registrada hoje são **pagamento e
-fiscal** (pedido da comunidade, detalhado em
+There is no inventory of hypothetical hooks (the doctrine's "Both" criterion). Each new extension
+point needs a contract, a consumer, and verification on both sides. The three with documented demand
+are **payments and tax** (a community request detailed in
 [`docs/research/modulos/pagamentos-e-fiscal.md`](../research/modulos/pagamentos-e-fiscal.md)),
-**prospecção** (#1758) e **agenda** (#1754). Em todos, o **ponto é núcleo e o provedor é módulo**.
+**prospecting** (#1758), and **calendar** (#1754). In each case, **the extension point is core,
+and the provider is a module**.
 
 ---
 
-## O que foi recusado, por escrito
+## Explicitly rejected alternatives
 
-| Recusado | Por quê | Reconsideraríamos se |
+| Rejected | Why | Reconsider if |
 |---|---|---|
-| **Contêiner de terceiro orquestrado pelo agente do host** | O agente roda como root no cron e hoje recebe do app um único booleano. Transformá-lo em "puxe e execute a imagem X" é a troca mais perigosa do desenho inteiro, e o endereço viria do banco | nunca nessa forma; a classe `hosted` usa runtime **nosso**, com a lista de módulos como dado, não a imagem |
-| **Iframe do autor servido pela origem do Core**, por proxy, sem `CSP: sandbox` | XSS armazenado e fixação de sessão no domínio da sessão real | nunca |
-| **Armazém `jsonb` genérico para dados de módulo** | ADR-0002 D9 e o anti-pattern de `jsonb` lock-in; nicho precisa de FK, índice e invariante | nunca para domínio com dinheiro |
-| **SQL vindo do pacote** | o argumento D4 da ADR-0002 cai se o corpo da provisionadora vier de fora | nunca |
-| **`messages:send` por token de módulo** | não atravessa a cadeia `before_send`, logo furaria o ritmo anti-banimento | quando o envio por token passar pela cadeia |
-| **Endereço ou URL no manifesto** | ADR-0003 D3: o pacote nomeia, o host resolve; endereço vive no catálogo revisado | nunca |
-| **JWT de contexto usado para atribuir ação** | atribuição tem de vir do token do módulo e do papel real, senão a tela vira autoridade | nunca |
-| **Instrução de pacote no prompt do agente** | já recusado na ADR-0003: texto de terceiro ganharia autoridade de operador | nunca |
-| **Executor Wasm na onda 1** | a bancada de 14/09 mediu só em macOS ARM64; falta Linux amd64, broker real e carga concorrente | depois dessa medição |
-| **Telemetria de uso dos módulos** | DEC-004: só downloads e avaliações; identificador persistente é pseudônimo, não anonimato | com decisão própria antes |
+| **Third-party container orchestrated by the host agent** | The agent runs as root in cron and currently receives a single boolean from the app. Changing this to "pull and run image X" is the riskiest change in the design, and the image address would come from the database | never in this form; `hosted` uses **our** runtime and treats the module list as data rather than an image |
+| **Author iframe proxied through the core origin** without `CSP: sandbox` | stored XSS and session fixation on the actual session domain | never |
+| **Generic `jsonb` store for module data** | ADR-0002 D9 and the `jsonb` lock-in antipattern; niches need foreign keys, indexes, and invariants | never for a financial domain |
+| **Package-supplied SQL** | the rationale in ADR-0002 D4 fails if the provisioning function body comes from outside | never |
+| **`messages:send` with a module token** | does not pass through `before_send`, so it would bypass pacing safeguards | token-based sending passes through the chain |
+| **Address or URL in the manifest** | ADR-0003 D3: the package names it, the host resolves it; the address belongs in the reviewed catalog | never |
+| **Using the context JWT to attribute actions** | attribution must come from the module token and actual role, otherwise the UI becomes the authority | never |
+| **Package instructions in the agent prompt** | already rejected in ADR-0003: third-party text would gain operator authority | never |
+| **Wasm executor in wave 1** | 14/09 testing covered only macOS ARM64; Linux amd64, a real broker, and concurrent load are still untested | after those measurements |
+| **Module usage telemetry** | DEC-004 covers only downloads and reviews; a persistent identifier is pseudonymous, not anonymous | after a separate decision |
 
 ---
 
-## Estado da construção
+## Implementation status
 
-Medido em `ccbae41fd` (14/10). A lista de pendências **não** é a do cabeçalho da 0611 sozinha: ela
-omite o `lock_timeout` e a cota.
+Measured at `ccbae41fd` (14/10). The 0611 header is **not** the full list of open items: it omits
+`lock_timeout` and the quota.
 
-**O que existe (onda 1a — #2334, `40d03e2de`, 08/10):**
+**What exists (wave 1a — #2334, `40d03e2de`, 08/10):**
 
-| Peça | Onde |
+| Component | Location |
 |---|---|
-| Manifesto com `profile: "data"` e `data: {mode:"declarado", objetos}` (7 tipos, só `contato`, só `cascata`) | `lib/extensions/manifest.ts` (`ObjetoDeclarado`) |
-| Concessão `dados.proprios` na tela de consentimento | `lib/extensions/capacidades.ts` |
-| Compilador fixo `fn_modulo_dados_compilar(uuid)`, chamado por `fn_extensions_finish_install` | migration 0611 + apêndice no `baseline.sql` |
-| Índice único `(organization_id, id)` em `contacts`, para a FK composta | migration 0611 |
-| Leitura: `GET /api/v1/modulos/{modulo}/{objeto}` | `app/api/v1/modulos/[modulo]/[objeto]/route.ts` |
-| Painel das fichas na ficha do contato | `components/modulos/FichasDoModulo.tsx` |
-| Remover lógico, preservando as tabelas (o painel sai) | o caminho das extensões, `fn_extensions_remove_installation` |
-| Provas | `tests/invariants/modulo-de-dados-compilador.test.ts`; `tests/e2e/modulo-de-dados-na-ficha-do-contato.spec.ts` |
+| Manifest with `profile: "data"` and `data: {mode:"declarado", objetos}` (7 types, only `contato`, only `cascata`) | `lib/extensions/manifest.ts` (`ObjetoDeclarado`) |
+| `dados.proprios` grant on the consent screen | `lib/extensions/capacidades.ts` |
+| Fixed compiler `fn_modulo_dados_compilar(uuid)`, called by `fn_extensions_finish_install` | migration 0611 + appendix in `baseline.sql` |
+| Unique index `(organization_id, id)` on `contacts` for the composite foreign key | migration 0611 |
+| Read: `GET /api/v1/modulos/{modulo}/{objeto}` | `app/api/v1/modulos/[modulo]/[objeto]/route.ts` |
+| Module records panel on the contact detail page | `components/modulos/FichasDoModulo.tsx` |
+| Logical removal that preserves tables (the panel disappears) | extension lifecycle, `fn_extensions_remove_installation` |
+| Verification | `tests/invariants/modulo-de-dados-compilador.test.ts`; `tests/e2e/modulo-de-dados-na-ficha-do-contato.spec.ts` |
 
-Para conferir sem acreditar nesta tabela:
+To verify the table against the source:
 
 ```bash
 git log --format='%h %ad %s' --date=short -- supabase/migrations/20261008130000_0611_modulo_de_dados_compilador.sql
@@ -311,45 +318,46 @@ grep -n '^export' 'app/api/v1/modulos/[modulo]/[objeto]/route.ts'
 sed -n '15,24p' supabase/migrations/20261008130000_0611_modulo_de_dados_compilador.sql   # o que a 0611 diz que falta
 ```
 
-**O que falta (onda 1b):**
+**Remaining work (wave 1b):**
 
-- truncamento de nome em 63 bytes com sufixo de hash, colunas reservadas, conferência de dono da tabela;
-- `lock_timeout` na compilação;
-- recompilação idempotente (reinstalar ou atualizar com objeto/campo novo) e reaplicação por hash;
-- registro em `modulos_instalados` — hoje o módulo de dados **não aparece em `/admin/modulos`** nem
-  entra em `fn_reaplicar_modulos_instalados`;
-- liga/desliga por organização (o cabeçalho da 0611 explica por que o corte hoje é por instalação);
-- escrita (`POST`/`PATCH`/`DELETE`), com auditoria de ator `module` e cota em bytes;
-- telas próprias (lista, ficha), a rota `/app/m/[modulo]` e a porta "Módulos" na navegação;
-- tipos `decimal`, `escolha`, `escolha_multipla`, `arquivo`, `imagem`; entidades `lead`, `conversa`,
+- truncate names to 63 bytes with a hash suffix, reserve columns, and check table ownership;
+- `lock_timeout` during compilation;
+- idempotent recompilation (reinstall or update with a new object or field) and reapplication by hash;
+- registration in `modulos_instalados` — data modules **do not appear in `/admin/modulos`** or
+  participate in `fn_reaplicar_modulos_instalados` today;
+- per-organization toggles (the 0611 header explains why the current boundary is per installation);
+- writes (`POST`/`PATCH`/`DELETE`), with `module` actor auditing and a byte quota;
+- dedicated screens (list and detail), the `/app/m/[modulo]` route, and the "Módulos" navigation entry;
+- types `decimal`, `escolha`, `escolha_multipla`, `arquivo`, `imagem`; entities `lead`, `conversa`,
   `compromisso`, `usuario`; `ao_apagar: anula`;
-- **LGPD**: o compilador não registra seção em `modulo_secoes_lgpd`, então os campos pessoais de um
-  módulo de dados **hoje não são anonimizados** (ver o item 5 abaixo);
-- o teto do artefato continua em 64 KiB (`packageBytes` no TypeScript e `octet_length` no banco).
+- **LGPD**: the compiler does not register sections in `modulo_secoes_lgpd`, so personal fields in
+  a data module **are not anonymized today** (see item 5 below);
+- the artifact limit remains 64 KiB (`packageBytes` in TypeScript and `octet_length` in the database).
 
 ---
 
-## Ondas
+## Waves
 
-| Onda | Entrega | Prova de aceite |
+| Wave | Deliverable | Acceptance evidence |
 |---|---|---|
-| **O0** | o conserto de `fn_extensions_finish_install`, sem o qual nenhuma entrada do catálogo oficial instala | feito: invariante vermelho antes, 39 verdes depois |
-| **O1a** | classe `data`, primeira peça: manifesto, compilador, leitura, painel na ficha do contato, remover lógico | **feita** (#2334): invariante em Postgres real e e2e pela tela |
-| **O1b** | o resto da classe `data`: a lista *O que falta* acima — escrita, telas, atualizar, LGPD, vocabulário completo | **portar o módulo de honorários para um artefato declarado, sem nenhum PR no Core** |
-| **O2** | classe `connected`: token puxado, consentimento, iframe com sandbox, eventos assinados, `module_tool`, `module_action` | um módulo de pagamento real, com receiver de verdade, provado em tela |
-| **O3** | entregas de evento por cursor, disjuntor persistido, saúde do módulo na tela e aviso na Central | derrubar o módulo no e2e e ver o atendimento seguir inteiro |
-| **O4** | vitrine, catálogo revisado por PR, rótulo de preço, SDK e guia de autoria | um terceiro de fora publicando sem ajuda nossa |
-| **O5** | classe `hosted` | bancada em Linux amd64 e fixture hostil como critério |
+| **O0** | fix `fn_extensions_finish_install`, without which no official catalog entry installs | done: invariant failed before the fix, 39 passed afterward |
+| **O1a** | first part of `data`: manifest, compiler, reads, contact detail panel, logical removal | **done** (#2334): invariant on real Postgres and UI end-to-end test |
+| **O1b** | rest of `data`: the *Remaining work* list above — writes, screens, updates, LGPD, complete vocabulary | **port the professional-fees module to a declared artifact without a core PR** |
+| **O2** | `connected`: token retrieval, consent, sandboxed iframe, signed events, `module_tool`, `module_action` | a real payment module with a real receiver, verified through the UI |
+| **O3** | cursor-based event delivery, persisted circuit breaker, module health on screen, and notification in Central | take the module down in an end-to-end test and verify customer service still works |
+| **O4** | showcase, PR-reviewed catalog, price label, SDK, and authoring guide | an outside third party publishes without our help |
+| **O5** | `hosted` class | Linux amd64 test setup and a hostile fixture as acceptance criteria |
 
-A prova de aceite da O1b é deliberadamente dura: **portar um módulo que hoje existe como código no
-repositório**. Um exemplo feito sob medida para a plataforma provaria menos.
+O1b's acceptance test is deliberately demanding: **port a module that currently exists as code in
+the repository**. An example built specifically for the platform would prove less.
 
-Ela já tem lacunas conhecidas, medidas contra o schema de honorários (migration 0480), e elas ficam
-escritas aqui para a prova não as "descobrir": **referência entre objetos do próprio módulo**
-(parcela → contrato), **FK para `crm_leads` com `on delete set null`**, **FK para `financial_entries`**,
-`numeric` (o `decimal` da 1b), **restrição entre campos** (o CHECK de "modelo tem o campo") e a **ação
-de pagar uma vez e lançar no caixa** (`fn_honorarios_parcela_pagar`). Cada uma ou entra no vocabulário
-da 1b, ou vira ação do catálogo do host, ou a prova muda — e se mudar, a mudança é escrita aqui antes.
+Known gaps were measured against the professional-fees schema (migration 0480). They are recorded
+here so the test does not have to "discover" them: **references between the module's own objects**
+(installment → contract), **FK to `crm_leads` with `on delete set null`**, **FK to `financial_entries`**,
+`numeric` (wave 1b's `decimal`), a **cross-field constraint** (the CHECK for "the template has the
+field"), and the **action that pays once and posts to finance** (`fn_honorarios_parcela_pagar`).
+Each gap must be covered by the wave 1b vocabulary or a host catalog action, or the acceptance test
+must change. Any change to the test must be documented here first.
 
 ```bash
 grep -n 'references\|constraint\|numeric' supabase/migrations/*_0480_*.sql
@@ -357,50 +365,49 @@ grep -n 'references\|constraint\|numeric' supabase/migrations/*_0480_*.sql
 
 ---
 
-## O que falta escrever e construir antes de a onda 1 fechar
+## What must be specified and built before wave 1 closes
 
-Estes pontos não são detalhe de implementação; cada um muda uma garantia e a spec da O1 os responde.
-Os itens 2, 3 e 4 **ainda não têm efeito no código**: o módulo de dados não entra em
-`modulos_instalados` nem na reaplicação, e o compilador só roda na conclusão da instalação — a
-atualização do núcleo hoje não o toca.
+These are not implementation details: each changes a guarantee, and the O1 spec addresses them.
+Items 2, 3, and 4 **are not yet reflected in the code**: the data module is not registered in
+`modulos_instalados` or included in reapplication, and the compiler runs only when installation
+finishes. Core updates do not currently invoke it.
 
-1. Uma varredura por **DDL em `security definer`** que alcance `fn_modulo_dados_compilar` — a atual
-   só alcança `fn_*_provisionar`, e o compilador não segue esse nome.
-2. O **despacho da reaplicação** nas atualizações por coluna de origem do módulo, não por
-   `to_regprocedure`, que não distingue oficial de terceiro.
-3. **Se um módulo de terceiro suspenso reprova a atualização do núcleo** — decidido na escolha 2:
-   **não reprova, suspende e avisa**. Para módulos OFICIAIS continua valendo a ADR-0002 D6 (0340):
-   `fn_conferir_modulos_instalados` falha alto. Isto **não é hipótese**: o
-   custo de reprovar já foi pago em produção, e com o módulo OFICIAL. Na v1.61.0, a conferência de
-   isolamento do `update.sh` montava a lista esperada lendo o `baseline.sql` como TEXTO, e por isso
-   cobrava as oito regras de honorários — que moram **dentro do corpo** da provisionadora e só
-   existem depois de `fn_modulo_instalar`. Em **toda instalação sem o módulo** a atualização parou:
-   site em 503, o run preso em `dispatched` com o agente do host repetindo a tentativa a cada 5
-   minutos (desfazendo até a volta manual para a versão anterior), e o contêiner de manutenção de pé
-   depois de a tela dizer que o sistema tinha voltado (issues #1897 e #1878, medido em instalação
-   real em 28/09/2026).
+1. Expand the scan for **DDL in `security definer`** functions to include `fn_modulo_dados_compilar`.
+   The current scan only covers `fn_*_provisionar`, and the compiler does not match that name.
+2. **Dispatch reapplication** during updates by the module's source column, not by
+    `to_regprocedure`, which does not distinguish official and third-party modules.
+3. **Does a suspended third-party module fail a core update?** Choice 2 says **no: suspend the
+   module, warn the operator, and continue**. ADR-0002 D6 (0340) still applies to OFFICIAL modules:
+   `fn_conferir_modulos_instalados` fails loudly. This **is not hypothetical**: production already
+   paid the price of aborting an update, with an OFFICIAL module. In v1.61.0, the `update.sh`
+   isolation check built the expected list by reading `baseline.sql` as TEXT. It therefore
+   required all eight professional-fees rules, which live **inside the body** of the provisioner
+   and exist only after `fn_modulo_instalar`. The update stopped on **every installation without
+   the module**: the site returned 503, the run remained `dispatched`, the host agent retried
+   every 5 minutes (even undoing a manual rollback), and the maintenance container stayed up
+   after the screen said the system was back (issues #1897 and #1878, observed on a real
+   installation on 28/09/2026).
 
-   Consertado no PR #1906: a régua passa a cobrar **só policy cuja relação já existe no banco** —
-   mais genérico que caçar `$f$` no texto —, com `tests/shell/regras-isolamento-sem-modulo.test.sh` de
-   guarda, e com o cuidado de **não filtrar** quando a consulta ao banco vem vazia (surdo nunca).
+   Fixed in PR #1906: the check now requires **only policies whose relation already exists in
+   the database**, a more general approach than hunting for `$f$` in the text. The guard is
+   `tests/shell/regras-isolamento-sem-modulo.test.sh`. It does **not filter** when the database
+   query returns no rows, so it does not silently skip checks.
 
-   Duas consequências para esta ADR, e as duas são reforço, não dúvida: **(a)** a decisão fica
-   escrita (escolha 2, aceita em 14/10) como "módulo de terceiro suspende, avisa e segue", porque o precedente mostra que derrubar
-   a atualização por causa de um módulo custa instalação fora do ar com repetição automática; **(b)**
-   o princípio que o #1906 estabeleceu — o kit confere o que existe no banco, não o que está escrito
-   no arquivo — passa a ser **requisito da onda 1**: nenhuma peça de módulo pode entrar numa
-   conferência que o kit faça por leitura do `baseline.sql`. O compilador multiplicaria esse defeito
-   por módulo instalado.
-4. **Reaplicação por hash do artefato**, para não alongar a janela de indisponibilidade quando nada
-   mudou.
-5. **LGPD.** O mecanismo já existe desde a 0485 (28/09), antes desta ADR: a tabela
-   `modulo_secoes_lgpd` e o gatilho `trg_lgpd_secoes_de_modulo` (`after update of is_anonymized` em
-   `contacts`), que redige as seções que cada módulo declara — o caminho da ADR-0002 D8, sem
-   reescrever a função de cascata. O que falta é o **compilador registrar** as seções dos campos
-   `pessoal` ali. Até isso entrar, os campos pessoais de um módulo de dados **não são anonimizados** —
-   lacuna aberta da onda 1. E há um limite a resolver junto: `modulo_secoes_lgpd.tabela` aceita no
-   máximo 41 caracteres e não aceita `-` (`^[a-z][a-z0-9_]{1,40}$`), menos que os 63 que o nome `m_<pub>_<mod>_<obj>`
-   pode alcançar; ou o truncamento cabe em 41, ou uma migration alarga o CHECK.
+   Two consequences reinforce this ADR: **(a)** choice 2, accepted on 14/10, explicitly says to
+   "suspend third-party modules, warn, and continue," because aborting the update over a module
+   took an installation offline and caused automatic retries; **(b)** the principle established
+   by #1906 — the kit checks what exists in the database, not what is written in the file —
+   becomes a **wave 1 requirement**. No module component can be part of a kit check that reads
+   `baseline.sql`. The compiler would multiply that defect by the number of installed modules.
+4. **Reapply by artifact hash** so unchanged artifacts do not extend downtime.
+5. **LGPD.** The mechanism predates this ADR and has existed since 0485 (28/09): the
+   `modulo_secoes_lgpd` table and `trg_lgpd_secoes_de_modulo` trigger (`after update of is_anonymized` on
+   `contacts`) redact the sections declared by each module. This follows ADR-0002 D8 without
+   rewriting the cascade function. The **compiler still needs to register** sections for
+   `pessoal` fields there. Until it does, personal fields in data modules **are not anonymized**,
+   an open gap in wave 1. The same work must resolve a naming limit: `modulo_secoes_lgpd.tabela`
+   accepts at most 41 characters and no `-` (`^[a-z][a-z0-9_]{1,40}$`), fewer than the 63 characters
+   `m_<pub>_<mod>_<obj>` can reach. Either truncate to 41 or widen the CHECK with a migration.
 
    ```bash
    grep -n 'trg_lgpd_secoes_de_modulo\|tabela text not null check' supabase/baseline.sql
@@ -408,32 +415,33 @@ atualização do núcleo hoje não o toca.
 
 ---
 
-## Decisões do dono
+## Owner decisions
 
-Em 14/10/2026 o dono do produto delegou as escolhas: *"pode seguir suas recomendações"*. Cada escolha
-abaixo fica decidida **pela recomendação que estava escrita**, e nada além dela. Em 26/10/2026,
-o dono voltou a autorizar seguir as recomendações dos documentos abertos; a escolha 5 foi
-registrada pelo subdomínio recomendado. Isso decide o endereço, sem afirmar que o serviço
-ou o DNS já foram publicados e sem assumir custo novo não especificado.
+On 14/10/2026 the product owner delegated the choices: *"you can follow your recommendations"*.
+Each choice below adopts **the recommendation as written**, and nothing beyond it. On 26/10/2026,
+the owner again authorized following the recommendations in the open documents; choice 5 records
+the recommended subdomain. This settles the address without claiming the service or DNS was
+published or assuming any new, unspecified cost.
 
-| # | Escolha | Recomendação | Decisão |
+| # | Choice | Recommendation | Decision |
 |---|---|---|---|
-| 1 | A classe `data` (host compila, nada do terceiro executa) é a onda 1, e `connected` vem depois? | **Sim.** Cobre 76% da demanda com zero RAM e zero peça viva; é também a de menor risco | **Sim.** O código já tinha seguido esse caminho no #2334; o aceite agora é escrito |
-| 2 | Módulo de terceiro suspenso **não** reprova a atualização do núcleo (só avisa)? | **Sim.** O contrário deixa o cliente com app antigo sobre banco novo por causa de um módulo de fora | **Sim.** Ainda sem efeito no código (o módulo de dados não entra na reaplicação); módulo OFICIAL segue a ADR-0002 D6 |
-| 3 | A unidade de cobrança é a **organização**, e quem cobra é o **autor** (o projeto não é intermediário na onda 2)? | **Sim** na onda 2. Intermediação com divisão de receita só com volume | **Sim**, como eixo de dinheiro declarado fora do produto (D9), distinto dos três da ADR-0004 |
-| 4 | O catálogo oficial aceita módulo com **dados**, revisado por PR, com selo? | **Sim**, com revisão proporcional: schema declarado é auditável por leitura | **Sim.** O mecanismo já aceita o perfil `data`; o catálogo oficial ainda não publica nenhum, e a regra do selo é escrita quando o primeiro chegar |
-| 5 | O endereço da vitrine pública | **Subdomínio próprio: `extensoes.deskcomm.com.br`.** A escolha acrescentada à DEC-007 recomendava essa opção; o documento privado não é distribuído neste repositório | **Aceita em 26/10/2026.** Usar `extensoes.deskcomm.com.br` como destino do catálogo independente. O endereço deixa de ser uma decisão pendente; a publicação continua dependendo de infraestrutura e acesso verificados. Não bloqueia módulos oficiais distribuídos na própria imagem |
+| 1 | Does wave 1 deliver `data` (host compiles, no third-party code runs), with `connected` later? | **Yes.** It covers 76% of demand with no RAM or additional running components, and carries the least risk | **Yes.** #2334 already took this approach; acceptance is now written down |
+| 2 | Does a suspended third-party module **not** fail a core update (warning only)? | **Yes.** Otherwise a third-party module can leave the customer running an old app on a new database | **Yes.** Not implemented yet (data modules are not included in reapplication); OFFICIAL modules still follow ADR-0002 D6 |
+| 3 | Is the **organization** billed by the **author**, without the project acting as an intermediary in wave 2? | **Yes** in wave 2. Act as an intermediary and share revenue only when volume warrants it | **Yes**, as a declared revenue stream outside the product (D9), distinct from the three in ADR-0004 |
+| 4 | Does the official catalog accept **data** modules reviewed by PR and marked with a badge? | **Yes**, with review appropriate to the module: the declared schema can be audited by reading it | **Yes.** The mechanism already accepts `data`; the official catalog has not published any, and the badge rule will be written when the first arrives |
+| 5 | Public showcase address | **Dedicated subdomain: `extensoes.deskcomm.com.br`.** The choice added to DEC-007 recommended it; the private document is not distributed in this repository | **Accepted on 26/10/2026.** Use `extensoes.deskcomm.com.br` for the independent catalog. The address is settled; publication still depends on verified infrastructure and access. This does not block official modules shipped in the image |
 
 ---
 
-## Consequências
+## Consequences
 
-- **Quem instala:** continua com um banco só e nenhum passo novo. Instalar um módulo `data` cria as
-  tabelas na hora; quem não instala não as carrega. Nenhum contêiner novo na onda 1.
-- **Quem escreve um módulo:** escreve um arquivo declarativo e, na classe `connected`, um serviço
-  HTTP na linguagem que quiser. Não precisa conhecer Next, nem o schema do Core, nem rodar a VPS.
-- **O Core:** ganha uma entrada genérica por registro fechado, e os registros continuam fechados.
-  Nenhuma tela do núcleo passa a depender de módulo (não-negociável 1).
-- **A doutrina:** o não-negociável 2 é emendado **só** para dados declarados e para as portas novas
-  de tela; o 9 ganha a ressalva do perfil `data`; o não-negociável 11 continua valendo, e nada é
-  anunciado antes da prova. As emendas entram no mesmo PR que aceita esta ADR.
+- **Installers:** still have one database and no new steps. Installing a `data` module creates
+  its tables immediately; installations that skip it do not carry those tables. Wave 1 adds no
+  containers.
+- **Module authors:** write a declarative file and, for `connected`, an HTTP service in any
+  language. They do not need to know Next.js or the core schema, or operate the VPS.
+- **Core:** gets one generic entry per closed registry, and the registries stay closed. No core
+  screen depends on a module (non-negotiable 1).
+- **Doctrine:** non-negotiable 2 is amended **only** for declared data and new UI entry points;
+  9 makes an exception for `data`; 11 stays in force, and nothing is announced without evidence.
+  The amendments land in the same PR that accepts this ADR.
