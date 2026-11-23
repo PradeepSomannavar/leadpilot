@@ -79,11 +79,11 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
-  if (teto) return teto;
+  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
+  if (writeLimit) return writeLimit;
 
   const authUserId = actor.type === "user" ? actor.id : null;
 
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const admin = createAdminClient();
 
-  // Ordering: insert with retry on 23505 (race com unique(agent_id,version_number)).
+  // Ordering: insert with retry on 23505 (race with unique(agent_id,version_number)).
   for (let attempt = 0; attempt < 3; attempt++) {
     const { data: maxRow } = await admin
       .from("ai_agent_versions")
@@ -121,8 +121,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       .limit(1)
       .maybeSingle();
 
-    // ⚠️ FALHA FECHADA: `credential_id: null` significa "usa a chave da
-    // instalação".
+    // ⚠️ FAIL CLOSED: `credential_id: null` means "use the installation key".
     if (v.credential_id === null && lerAmbiente().chavesDeProvedor[v.provider] !== true) {
       return fail(
         "credential_required",
@@ -132,8 +131,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       );
     }
 
-    // O escopo aponta para coisas que EXISTEM nesta organização.
-    const escopo = await validarEscopoDaVersao(admin, organizationId, {
+    // The scope points to things that EXIST in this organization.
+    const scopeResult = await validarEscopoDaVersao(admin, organizationId, {
       provider: v.provider,
       pipeline_ids: v.pipeline_ids,
       knowledge_source_ids: v.knowledge_source_ids,
@@ -141,8 +140,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       credential_id: v.credential_id,
       channel_session_id: v.channel_session_id,
     });
-    if (!escopo.ok) {
-      return fail(codigoDoEscopo(escopo), mensagemDoEscopo(escopo), 422, { requestId });
+    if (!scopeResult.ok) {
+      return fail(codigoDoEscopo(scopeResult), mensagemDoEscopo(scopeResult), 422, { requestId });
     }
 
     const nextNumber = (maxRow?.version_number ?? 0) + 1;
@@ -178,8 +177,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         followup: v.followup,
         voz_enabled: v.voz_enabled,
         voz_quando: v.voz_quando,
-        // Mesmo descarte silencioso da rota de criação de agente: o corpo aceita
-        // e o INSERT ignorava.
+        // Same silent discard as the agent-creation route: the body accepts it,
+        // but the INSERT used to ignore it.
         operator_enabled: v.operator_enabled,
         operator_model: v.operator_model,
         operator_tool_ids: v.operator_tool_ids,
