@@ -16,40 +16,40 @@ import {
 
 const ctx = { params: Promise.resolve({ id: PIPE }) };
 
-/** Duas etapas do funil — ids UUID porque o `stage_id` do gatilho é `z.string().uuid()`. */
-const ETAPA_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const ETAPA_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-/** Etapa de OUTRO funil: existe no banco e não pode casar com nenhuma das duas. */
-const ETAPA_DE_OUTRO_FUNIL = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+/** Two pipeline stages — UUIDs because the trigger's `stage_id` is `z.string().uuid()`. */
+const STAGE_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const STAGE_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+/** Stage from ANOTHER pipeline: it exists in the database but must not match either stage. */
+const STAGE_IN_OTHER_PIPELINE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
-const FLUXO_A = "11111111-aaaa-4aaa-8aaa-111111111111";
-const VERSAO_A = "99999999-9999-4999-8999-999999999999";
+const FLOW_A = "11111111-aaaa-4aaa-8aaa-111111111111";
+const VERSION_A = "99999999-9999-4999-8999-999999999999";
 
-const etapas = () => [
-  etapa({ id: ETAPA_A, name: "Proposal", position: 1000 }),
-  etapa({ id: ETAPA_B, name: "Pago", position: 2000, is_won: true }),
+const stages = () => [
+  etapa({ id: STAGE_A, name: "Proposal", position: 1000 }),
+  etapa({ id: STAGE_B, name: "Pago", position: 2000, is_won: true }),
 ];
 
-/** Um pointer como o banco o guarda. `over` deixa o teste mentir só o campo em pauta. */
+/** A pointer as stored in the database. `over` lets the test override only the field under test. */
 function pointer(over: Record<string, unknown> = {}) {
   return {
-    id: FLUXO_A,
+    id: FLOW_A,
     organization_id: ORG_ID,
     name: "Retomada da proposta",
     status: "active",
-    active_version_id: VERSAO_A,
-    trigger_config: { kind: "stage_change", params: { stage_id: ETAPA_A } },
+    active_version_id: VERSION_A,
+    trigger_config: { kind: "stage_change", params: { stage_id: STAGE_A } },
     ...over,
   };
 }
 
-/** A versão ativa do fluxo — por padrão só texto fixo, com nó de gatilho. */
-function versao(graph: unknown = grafoDeFluxo()) {
-  return { id: VERSAO_A, organization_id: ORG_ID, graph };
+/** The active flow version — by default, just fixed text and a trigger node. */
+function version(graph: unknown = grafoDeFluxo()) {
+  return { id: VERSION_A, organization_id: ORG_ID, graph };
 }
 
-/** Agente com a versão PUBLICADA e o follow-up ligado armando estes fluxos. */
-function agente(pointerIds: string[], over: Record<string, unknown> = {}) {
+/** An agent with a PUBLISHED version and follow-up enabled, arming these flows. */
+function agent(pointerIds: string[], over: Record<string, unknown> = {}) {
   return {
     agent_id: "aaaa0000-0000-4000-8000-000000000001",
     organization_id: ORG_ID,
@@ -59,8 +59,8 @@ function agente(pointerIds: string[], over: Record<string, unknown> = {}) {
   };
 }
 
-/** O banco do teste com a versão ativa já presente — o caso de todo teste que não é sobre ela. */
-const db = (opts: Parameters<typeof makeDb>[0]) => makeDb({ flowVersions: [versao()], ...opts });
+/** The test database already includes the active version unless that version is under test. */
+const dbWithActiveVersion = (opts: Parameters<typeof makeDb>[0]) => makeDb({ flowVersions: [version()], ...opts });
 
 async function get() {
   const { GET } = await import("./route");
@@ -70,16 +70,16 @@ async function get() {
   return GET(req, ctx);
 }
 
-type EtapaLida = {
+type StageResult = {
   id: string;
   name: string;
   fluxos?: Array<{ id: string; name: string; sem_agente: boolean }>;
 };
 
-async function etapasDaLinhaDeResposta(): Promise<Record<string, EtapaLida>> {
+async function readStages(): Promise<Record<string, StageResult>> {
   const res = await get();
   expect(res.status).toBe(200);
-  const body = (await res.json()) as { data: EtapaLida[] };
+  const body = (await res.json()) as { data: StageResult[] };
   return Object.fromEntries(body.data.map((e) => [e.id, e]));
 }
 
@@ -87,23 +87,23 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)", () => {
-  it("devolve o fluxo armado na etapa A — e lista vazia na etapa B", async () => {
+describe("GET /api/v1/pipelines/[id]/stages — flows armed by stage (#3603)", () => {
+  it("returns the flow armed for stage A and an empty list for stage B", async () => {
     authOk();
-    db({ stages: etapas(), pointers: [pointer()] });
+    dbWithActiveVersion({ stages: stages(), pointers: [pointer()] });
 
-    const porId = await etapasDaLinhaDeResposta();
+    const byId = await readStages();
 
-    expect(porId[ETAPA_A]?.fluxos).toEqual([
-      { id: FLUXO_A, name: "Retomada da proposta", sem_agente: false },
+    expect(byId[STAGE_A]?.fluxos).toEqual([
+      { id: FLOW_A, name: "Retomada da proposta", sem_agente: false },
     ]);
-    expect(porId[ETAPA_B]?.fluxos).toEqual([]);
+    expect(byId[STAGE_B]?.fluxos).toEqual([]);
   });
 
-  it("rascunho e desativado NÃO aparecem; o ativo da mesma etapa aparece", async () => {
+  it("omits draft and disabled flows but includes the active flow for the same stage", async () => {
     authOk();
-    db({
-      stages: etapas(),
+    dbWithActiveVersion({
+      stages: stages(),
       pointers: [
         pointer({ id: "22222222-aaaa-4aaa-8aaa-222222222222", name: "Draft", status: "draft" }),
         pointer({
@@ -111,8 +111,8 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
           name: "Off",
           status: "disabled",
         }),
-        // Ativo mas SEM versão publicada: o motor também o ignora
-        // (`active_version_id` nulo não arma nada), então ele não entra.
+        // Active but WITHOUT a published version: the engine also ignores it
+        // (null `active_version_id` arms nothing), so omit it.
         pointer({
           id: "44444444-aaaa-4aaa-8aaa-444444444444",
           name: "Ativo sem versão",
@@ -122,18 +122,18 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
       ],
     });
 
-    const porId = await etapasDaLinhaDeResposta();
+    const byId = await readStages();
 
-    expect(porId[ETAPA_A]?.fluxos).toEqual([
-      { id: FLUXO_A, name: "Retomada da proposta", sem_agente: false },
+    expect(byId[STAGE_A]?.fluxos).toEqual([
+      { id: FLOW_A, name: "Retomada da proposta", sem_agente: false },
     ]);
   });
 
-  /** Gatilho de outro tipo na MESMA etapa não vira linha: não é fluxo de etapa. */
-  it("fluxo com gatilho manual/silêncio não aparece", async () => {
+  /** Another trigger type on the SAME stage does not count as a stage flow. */
+  it("omits flows with manual or silence triggers", async () => {
     authOk();
-    db({
-      stages: etapas(),
+    dbWithActiveVersion({
+      stages: stages(),
       pointers: [
         pointer({
           id: "55555555-aaaa-4aaa-8aaa-555555555555",
@@ -148,16 +148,16 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
       ],
     });
 
-    const porId = await etapasDaLinhaDeResposta();
+    const byId = await readStages();
 
-    expect(porId[ETAPA_A]?.fluxos).toEqual([]);
-    expect(porId[ETAPA_B]?.fluxos).toEqual([]);
+    expect(byId[STAGE_A]?.fluxos).toEqual([]);
+    expect(byId[STAGE_B]?.fluxos).toEqual([]);
   });
 
-  it("fluxo de outra organização e fluxo armado em etapa de outro funil não aparecem", async () => {
+  it("omits flows from another organization and flows armed on another pipeline's stage", async () => {
     authOk();
-    db({
-      stages: etapas(),
+    dbWithActiveVersion({
+      stages: stages(),
       pointers: [
         pointer({
           id: "77777777-aaaa-4aaa-8aaa-777777777777",
@@ -167,22 +167,22 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
         pointer({
           id: "88888888-aaaa-4aaa-8aaa-888888888888",
           name: "Fluxo de outro funil",
-          trigger_config: { kind: "stage_change", params: { stage_id: ETAPA_DE_OUTRO_FUNIL } },
+          trigger_config: { kind: "stage_change", params: { stage_id: STAGE_IN_OTHER_PIPELINE } },
         }),
       ],
     });
 
-    const porId = await etapasDaLinhaDeResposta();
+    const byId = await readStages();
 
-    expect(porId[ETAPA_A]?.fluxos).toEqual([]);
-    expect(porId[ETAPA_B]?.fluxos).toEqual([]);
+    expect(byId[STAGE_A]?.fluxos).toEqual([]);
+    expect(byId[STAGE_B]?.fluxos).toEqual([]);
   });
 
-  it("custa UMA leitura de pointers para o funil inteiro", async () => {
+  it("uses ONE pointer read for the entire pipeline", async () => {
     authOk();
-    const banco = db({
+    const db = dbWithActiveVersion({
       stages: [
-        ...etapas(),
+        ...stages(),
         etapa({ id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", name: "Negociação", position: 1500 }),
         etapa({ id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", name: "Canceled", position: 3000 }),
       ],
@@ -192,86 +192,86 @@ describe("GET /api/v1/pipelines/[id]/stages — fluxos armados por etapa (#3603)
         pointer({
           id: "13131313-aaaa-4aaa-8aaa-131313131313",
           name: "Terceiro toque",
-          trigger_config: { kind: "stage_change", params: { stage_id: ETAPA_B } },
+          trigger_config: { kind: "stage_change", params: { stage_id: STAGE_B } },
         }),
       ],
     });
 
-    await etapasDaLinhaDeResposta();
+    await readStages();
 
-    expect(banco.leituras.filter((t) => t === "followup_flow_pointers")).toHaveLength(1);
-    // As outras duas portas do motor custam UMA leitura cada, nunca uma por fluxo.
-    expect(banco.leituras.filter((t) => t === "followup_flow_versions")).toHaveLength(1);
-    expect(banco.leituras.filter((t) => t === "ai_agent_versions")).toHaveLength(1);
+    expect(db.leituras.filter((t) => t === "followup_flow_pointers")).toHaveLength(1);
+    // The other two engine checks use ONE read each, never one per flow.
+    expect(db.leituras.filter((t) => t === "followup_flow_versions")).toHaveLength(1);
+    expect(db.leituras.filter((t) => t === "ai_agent_versions")).toHaveLength(1);
   });
 
-  it("roteiro de atendimento não aparece", async () => {
+  it("omits customer service scripts", async () => {
     authOk();
-    db({ stages: etapas(), pointers: [pointer({ surface: "atendimento" })] });
+    dbWithActiveVersion({ stages: stages(), pointers: [pointer({ surface: "atendimento" })] });
 
-    const porId = await etapasDaLinhaDeResposta();
+    const byId = await readStages();
 
-    expect(porId[ETAPA_A]?.fluxos).toEqual([]);
+    expect(byId[STAGE_A]?.fluxos).toEqual([]);
   });
 
-  it("versão ativa sem nó de gatilho não aparece", async () => {
+  it("omits active versions without a trigger node", async () => {
     authOk();
     makeDb({
-      stages: etapas(),
+      stages: stages(),
       pointers: [pointer()],
-      flowVersions: [versao(grafoDeFluxo({ gatilho: false }))],
+      flowVersions: [version(grafoDeFluxo({ gatilho: false }))],
     });
 
-    const porId = await etapasDaLinhaDeResposta();
+    const byId = await readStages();
 
-    expect(porId[ETAPA_A]?.fluxos).toEqual([]);
+    expect(byId[STAGE_A]?.fluxos).toEqual([]);
   });
 
-  it("pede IA e nenhum agente com follow-up ligado o arma: aparece MARCADO", async () => {
+  it("flags a flow that needs AI when no agent with follow-up enabled arms it", async () => {
     authOk();
     makeDb({
-      stages: etapas(),
+      stages: stages(),
       pointers: [pointer()],
-      flowVersions: [versao(grafoDeFluxo({ pedeIA: true }))],
-      // Agente que tem o fluxo na lista mas com o follow-up DESLIGADO não arma,
-      // e agente com o follow-up ligado mas só em rascunho também não.
+      flowVersions: [version(grafoDeFluxo({ pedeIA: true }))],
+      // An agent that lists the flow but has follow-up DISABLED does not arm it.
+      // Neither does a draft-only agent with follow-up enabled.
       agentVersions: [
-        agente([FLUXO_A], { followup: { enabled: false, flow_pointer_ids: [FLUXO_A] } }),
-        agente([FLUXO_A], { agent_id: "aaaa0000-0000-4000-8000-000000000002", status: "draft" }),
+        agent([FLOW_A], { followup: { enabled: false, flow_pointer_ids: [FLOW_A] } }),
+        agent([FLOW_A], { agent_id: "aaaa0000-0000-4000-8000-000000000002", status: "draft" }),
       ],
     });
 
-    const porId = await etapasDaLinhaDeResposta();
+    const byId = await readStages();
 
-    expect(porId[ETAPA_A]?.fluxos).toEqual([
-      { id: FLUXO_A, name: "Retomada da proposta", sem_agente: true },
+    expect(byId[STAGE_A]?.fluxos).toEqual([
+      { id: FLOW_A, name: "Retomada da proposta", sem_agente: true },
     ]);
   });
 
-  it("pede IA e um agente publicado com follow-up ligado o arma: aparece sem marca", async () => {
+  it("does not flag a flow that needs AI if a published agent with follow-up enabled arms it", async () => {
     authOk();
     makeDb({
-      stages: etapas(),
+      stages: stages(),
       pointers: [pointer()],
-      flowVersions: [versao(grafoDeFluxo({ pedeIA: true }))],
-      agentVersions: [agente([FLUXO_A])],
+      flowVersions: [version(grafoDeFluxo({ pedeIA: true }))],
+      agentVersions: [agent([FLOW_A])],
     });
 
-    const porId = await etapasDaLinhaDeResposta();
+    const byId = await readStages();
 
-    expect(porId[ETAPA_A]?.fluxos).toEqual([
-      { id: FLUXO_A, name: "Retomada da proposta", sem_agente: false },
+    expect(byId[STAGE_A]?.fluxos).toEqual([
+      { id: FLOW_A, name: "Retomada da proposta", sem_agente: false },
     ]);
   });
 
-  /** FRONTEIRA: a leitura não escreve nada e não fala com o motor de follow-up. */
-  it("não escreve nenhuma linha", async () => {
+  /** BOUNDARY: the read neither writes nor calls the follow-up engine. */
+  it("does not write any rows", async () => {
     authOk();
-    const banco = db({ stages: etapas(), pointers: [pointer()] });
+    const db = dbWithActiveVersion({ stages: stages(), pointers: [pointer()] });
 
-    await etapasDaLinhaDeResposta();
+    await readStages();
 
-    expect(banco.escritas).toEqual([]);
-    expect(banco.rpcs).toEqual([]);
+    expect(db.escritas).toEqual([]);
+    expect(db.rpcs).toEqual([]);
   });
 });
