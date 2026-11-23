@@ -15,8 +15,8 @@ import { estiloDaReserva, useOcupacaoDoRodape } from "@/lib/ui/rodape-ocupado";
 interface AppShellProps {
   sidebarCollapsed: boolean;
   /**
-   * A pessoa pode atender (agent+)? Vem do papel resolvido no layout, e não de
-   * uma consulta desta casca.
+   * Can this person handle customer service (agent+)? Use the role resolved in the layout, not
+   * a query from this shell.
    */
   podeAtender: boolean;
   children: ReactNode;

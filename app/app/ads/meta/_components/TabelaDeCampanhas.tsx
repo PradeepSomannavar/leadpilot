@@ -44,7 +44,7 @@ const READABLE_STATE: Record<string, string> = {
   PENDING_BILLING_INFO: "Awaiting billing details",
 };
 
-/** Verde só para quem está realmente entregando; âmbar para o que pede atenção. */
+/** Green only for campaigns that are actually delivering; amber for those that need attention. */
 const STATE_TONE: Record<string, string> = {
   ACTIVE: "text-emerald-600 dark:text-emerald-400",
   WITH_ISSUES: "text-amber-600 dark:text-amber-400",
@@ -74,7 +74,7 @@ function Percentage({
 }: {
   valor: number | null;
   casas?: number;
-  /** Por que a célula está vazia, quando ela está vazia por FALTA e não por zero. */
+  /** Why the cell is blank when data is MISSING rather than zero. */
   titulo?: string;
 }) {
   if (inputValue === null)
@@ -96,9 +96,9 @@ function Percentage({
 
 interface Props {
   linhas: LinhaDeCampanha[];
-  /** A moeda da CONTA, não a da instalação. */
+  /** Use the ACCOUNT currency, not the installation currency. */
   moeda: string;
-  /** Ressalvas da leitura, como a rota as devolve (`avisos`). */
+  /** Read caveats as returned by the route (`avisos`). */
   avisos?: string[];
 }
 
@@ -107,8 +107,8 @@ export function TabelaDeCampanhas({ linhas: rows, moeda: accountCurrency, avisos
   const dateLocale = useLocaleDeData();
 
   /**
-   * A ordenação é ESCOLHA DE LEITURA, não dado: mora no componente e não
-   * atravessa a requisição.
+   * Sorting is a DISPLAY preference, not data. It lives in the component and is not
+   * sent with the request.
    */
   const [criterion, setCriterion] = useState<CriterioDeOrdenacao>(ORDEM_PADRAO);
   useEffect(() => {
@@ -121,8 +121,8 @@ export function TabelaDeCampanhas({ linhas: rows, moeda: accountCurrency, avisos
   );
 
   /**
-   * "Só ativas" (#4412) recorta a lista JÁ ORDENADA: o filtro não mexe na
-   * ordem, então marcar a caixa mantém o que o seletor escolheu.
+   * "Only active" (#4412) filters the ALREADY SORTED list without changing the
+   * order, so checking the box keeps the selected sort order.
    */
   const [onlyActive, setOnlyActive] = useState(false);
   const visibleRows = useMemo(
@@ -130,15 +130,15 @@ export function TabelaDeCampanhas({ linhas: rows, moeda: accountCurrency, avisos
       onlyActive ? sortedRows.filter((row) => row.status === "ACTIVE") : sortedRows,
     [sortedRows, onlyActive],
   );
-  /** Troca e grava no mesmo gesto: a escolha vale já e sobrevive ao próximo F5. */
+  /** Change and save in the same action: the choice applies immediately and survives the next F5. */
   function changeCriterion(newValue: CriterioDeOrdenacao) {
     setCriterion(newValue);
     gravarOrdemLembrada(armazenamentoLocal(), newValue);
   }
 
   /**
-   * A ressalva da leitura, quando existe: é o `title` do "—" da coluna do
-   * Connect rate.
+   * A read caveat, when present, becomes the `title` of "—" in the
+   * Connect rate column.
    */
   const connectRateCaveat = notices?.length ? notices.join(" ") : undefined;
 
@@ -164,8 +164,8 @@ export function TabelaDeCampanhas({ linhas: rows, moeda: accountCurrency, avisos
   };
 
   /**
-   * O `start_time` da plataforma (`2026-08-14T00:00:00-0300`) → "dd/MM/yyyy", no
-   * idioma de quem lê.
+   * Platform `start_time` (`2026-08-14T00:00:00-0300`) → "dd/MM/yyyy", in the
+   * reader's locale.
    */
   const start = (inputValue: string | null) => {
     const dash = <span className="text-muted-foreground">{DASH}</span>;

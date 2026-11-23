@@ -1,5 +1,5 @@
 /**
- * O bloco de CSS da marca da ORGANIZAÇÃO — e o motivo de ele NÃO ir para o
+ * The ORGANIZATION branding CSS block, and why it does NOT go in
  * `<head>`.
  */
 export function EstiloDaMarcaDaOrganizacao({ css }: { css: string | null }) {

@@ -114,7 +114,7 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
   );
 }
 
-/** Volta ao acervo: sem esta porta, a página do material é um beco sem saída. */
+/** Link back to the knowledge base: without it, the material page is a dead end. */
 function BackToKnowledgeBase({ rotulo: displayLabel }: { rotulo: string }) {
   return (
     <Link

@@ -11,8 +11,8 @@ import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 export const dynamic = "force-dynamic";
 const iconSize = z.enum(["180", "192", "512", "maskable"]);
 /**
- * [lado, fração do lado que o desenho ocupa]. O 180 é o do iPhone, que
- * arredonda os cantos.
+ * [side length, fraction of the side occupied by the design]. 180 is for iPhone,
+ * which rounds the corners.
  */
 const DIAGRAM = {
   "180": [180, 0.8],
@@ -21,7 +21,7 @@ const DIAGRAM = {
   maskable: [512, 0.56],
 } as const;
 
-/** Leitura pública da mesma marca que o login mostra; nenhum dado de tenant. */
+/** Public read of the same branding shown on the login page; no tenant data. */
 export async function GET(request: Request, { params }: { params: Promise<{ size: string }> }) {
   const readValue = iconSize.safeParse((await params).size);
   if (!readValue.success) return fail("invalid_request", "Invalid icon size.", 400);

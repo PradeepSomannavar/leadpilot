@@ -7,7 +7,7 @@ import { ProposalsList } from "./_components/ProposalsList";
 
 export const dynamic = "force-dynamic";
 
-/** Propostas — as próximas ações que o assistente sugeriu, em lista. */
+/** Proposals — list of next actions suggested by the assistant. */
 export default async function ProposalsPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);

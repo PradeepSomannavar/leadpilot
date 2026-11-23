@@ -16,8 +16,8 @@ import {
 } from "@/lib/atendimento/satisfacao";
 
 /**
- * GET/PATCH /api/v1/settings/atendimento — o interruptor da pesquisa de
- * satisfação (#4023).
+ * GET/PATCH /api/v1/settings/atendimento — toggles the satisfaction
+ * survey (#4023).
  */
 
 export const dynamic = "force-dynamic";

@@ -31,8 +31,8 @@ const SEVERITY_VARIANT: Record<AgentInboxSeverity, "info" | "warning" | "error">
 };
 
 /**
- * `podeDisparar`: quem pode disparar o que a automação segurou no modo assistido
- * (doc 301 = B) — `manager`, a régua da rota `runs/[runId]/disparar`.
+ * `podeDisparar`: who can dispatch what automation held in assisted mode
+ * (doc 301 = B) — `manager`, as required by `runs/[runId]/disparar`.
  */
 export function AgentInboxList({ canResolve, podeDisparar: canDispatch = false }: { canResolve: boolean; podeDisparar?: boolean }) {
   const t = useT();

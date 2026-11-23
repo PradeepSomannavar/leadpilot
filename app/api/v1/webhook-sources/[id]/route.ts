@@ -20,7 +20,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/** A frase de cada opção que exige assinatura (#2316). */
+/** Message for each option that requires a signature (#2316). */
 const UNSIGNED_OPTION_TEXT = {
   ai: "Configure the source signature before authorizing AI. To remove the signature, first turn off AI authorization.",
   update_lead:

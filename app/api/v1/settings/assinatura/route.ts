@@ -1,6 +1,6 @@
 /**
- * GET   /api/v1/settings/assinatura — a assinatura do emissor (#2066).
- * PATCH /api/v1/settings/assinatura — grava (manager+).
+ * GET   /api/v1/settings/assinatura — the sender's signature (#2066).
+ * PATCH /api/v1/settings/assinatura — saves it (manager+).
  */
 import { randomUUID } from "node:crypto";
 

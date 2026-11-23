@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * ONDE O TEXTO DO CLIENTE É PROCESSADO — a linha que responde a pergunta que o
- * contrato do operador faz e que a tela não respondia (#4519).
+ * WHERE CUSTOMER TEXT IS PROCESSED — the row answers a question the operator's
+ * contract asks and the UI did not previously answer (#4519).
  */
 import { useT } from "@/hooks/i18n/useT";
 import { NOME_DO_PAIS } from "@/lib/ai/pontos/provedores";
@@ -10,19 +10,19 @@ import { NOME_DO_PAIS } from "@/lib/ai/pontos/provedores";
 export interface ProvedorComPais {
   /** Código do catálogo (`PaisDoProvedor`). Tipado como `string` de propósito: */
   pais: string;
-  /** Proveniência por provedor; `null` = declaração do catálogo (ver o cabeçalho). */
+  /** Per-provider provenance; `null` = catalog declaration (see the header). */
   fonteDoPais: { url: string; consultadoEm: string } | null;
 }
 
 export type SituacaoDoTexto = "declarado" | "operador" | "desconhecido" | "endereco_proprio";
 
-/** ISO (`2026-11-12`) vira `12/11/2026` sem passar por locale: o render do servidor e o do cliente precisam dar o mesmo texto. */
+/** ISO (`2026-11-12`) becomes `12/11/2026` without locale formatting: server and client renders must produce the same text. */
 export function dataDaConsulta(iso: string): string {
   const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   return parts ? `${parts[3]}/${parts[2]}/${parts[1]}` : iso;
 }
 
-/** O nome do país, ou `null` quando o código não é do vocabulário. */
+/** Country name, or `null` if the code is outside the vocabulary. */
 export function nomeDoPais(country: string): string | null {
   return Object.prototype.hasOwnProperty.call(NOME_DO_PAIS, country)
     ? NOME_DO_PAIS[country as keyof typeof NOME_DO_PAIS]
@@ -30,8 +30,8 @@ export function nomeDoPais(country: string): string | null {
 }
 
 /**
- * A ordem importa: endpoint próprio vence o catálogo (quem escolheu o endereço
- * sabe onde ele fica, o catálogo não), e valor fora do vocabulário nunca é …
+ * Order matters: a custom endpoint takes precedence over the catalog (the person who set the address
+ * knows where it is; the catalog does not), and a value outside the vocabulary is never …
  */
 export function situacaoDoTexto(
   selectedProvider: ProvedorComPais,
@@ -46,8 +46,8 @@ export function situacaoDoTexto(
 interface Props {
   provedor: ProvedorComPais;
   /**
-   * Endereço próprio gravado/escolhido no ponto. Presente = o destino é do
-   * operador: a linha diz isso em vez de repetir o país do catálogo.
+   * Custom address saved or selected here. When present, the operator controls the
+   * destination: the row says so instead of repeating the country from the catalog.
    */
   enderecoProprio?: string | null;
   className?: string;

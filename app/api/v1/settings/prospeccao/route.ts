@@ -1,6 +1,6 @@
 /**
- * GET   /api/v1/settings/prospeccao — personalização da prospecção (voz e vocabulário).
- * PATCH /api/v1/settings/prospeccao — grava (manager+).
+ * GET   /api/v1/settings/prospeccao — prospecting customization (voice and vocabulary).
+ * PATCH /api/v1/settings/prospeccao — saves it (manager+).
  */
 import { randomUUID } from "node:crypto";
 

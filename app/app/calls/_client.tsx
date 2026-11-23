@@ -57,12 +57,12 @@ const STATUS_LABEL: Record<CallRow["status"], string> = {
   canceled: "Canceled",
 };
 
-/** Número de quem ligou/foi ligado — o CLIENTE, não a linha da clínica. */
+/** Caller or callee number: the CUSTOMER's, not the clinic's line. */
 function counterpartNumber(call: CallRow): string {
   return call.direction === "outbound" ? call.to_number : call.from_number;
 }
 
-/** Identificador de ligações: nome do contato, com fallback pro número — regra única em rotuloDoContato. */
+/** Call label: contact name with a fallback to the number, using the rule in rotuloDoContato. */
 function counterpartLabel(call: CallRow): string {
   return rotuloDoContato({
     display_name: call.contact?.display_name,

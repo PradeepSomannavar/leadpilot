@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useT } from "@/hooks/i18n/useT";
 import { ajudaDoPapel } from "@/lib/ajuda/papel";
 
-/** "O QUE O SEU PAPEL PODE FAZER" (issue #3567, fatia F2). */
+/** "WHAT YOUR ROLE CAN DO" (issue #3567, slice F2). */
 export function BlocoDoPapel({
   papel: role,
   destinos: destinations,

@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** Default aplicado quando settings.routing ainda não existe (G1-06b). */
+/** Default applied when settings.routing is missing (G1-06b). */
 const DEFAULT_ROUTING = routingConfigSchema.parse({});
 
 export async function GET(_req: NextRequest): Promise<Response> {
@@ -62,7 +62,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-/** A ESCRITA EM `organizations` VAI PELO ADMIN CLIENT — e não é preguiça. */
+/** WRITES TO `organizations` GO THROUGH THE ADMIN CLIENT, for a reason. */
   const supabase = createAdminClient();
   const { data: orgRow, error: readErr } = await supabase
     .from("organizations")

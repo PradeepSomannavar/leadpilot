@@ -23,7 +23,7 @@ const parameters = z.object({
   limite: z.coerce.number().int().min(1).max(2_000).optional(),
 });
 
-/** GET /api/v1/tabelas-de-valores/{id}/itens — a leitura por procedimento. */
+/** GET /api/v1/tabelas-de-valores/{id}/itens — look up items by procedure. */
 export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = req.headers.get("x-request-id") ?? randomUUID();
   // SESSION-ONLY reads: the table price is display data. The token entry point

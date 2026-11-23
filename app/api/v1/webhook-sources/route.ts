@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/webhook-sources — lista as entradas automáticas de contatos da org ativa.
- * POST /api/v1/webhook-sources — cria uma (gera path_token no server).
+ * GET  /api/v1/webhook-sources — lists automatic contact sources for the active organization.
+ * POST /api/v1/webhook-sources — creates one (generates path_token on the server).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

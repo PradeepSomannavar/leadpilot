@@ -26,14 +26,14 @@ function singleParam(v: string | string[] | undefined): string | undefined {
   return v;
 }
 
-/** Janela do aviso de contexto caro: os mesmos 30 dias que a tela mostra por padrão. */
+/** Expensive-context alert window: the same 30 days the page shows by default. */
 const NOTICE_WINDOW_MS = 29 * 86_400_000;
 
 type PageSupabase = Awaited<ReturnType<typeof createClient>>;
 
 /**
- * Quantas chamadas de TURNO o agente fez no período — e, quando pedido, quantas
- * passaram do limite de entrada.
+ * How many TURN calls the agent made in the period and, when requested, how many
+ * exceeded the input limit.
  */
 async function countTurns(
   supabase: PageSupabase,

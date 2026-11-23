@@ -1,6 +1,6 @@
 /**
- * GET/POST /api/v1/tags/vocabulario — o vocabulário de etiquetas da organização
- * ativa, e as operações que faltavam nele (issue #852, fatia S4; cor: #1271, S6).
+ * GET/POST /api/v1/tags/vocabulario — the active organization's tag vocabulary
+ * and its missing operations (issue #852, slice S4; color: #1271, S6).
  */
 import { randomUUID } from "node:crypto";
 import { tagsPageQuerySchema, tagsPageResultSchema } from "@/lib/schemas/tags";

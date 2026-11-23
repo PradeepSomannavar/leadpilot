@@ -3,8 +3,8 @@ import { Info } from "@/lib/ui/icons";
 type Translate = (text: string) => string;
 
 /**
- * Guia rápido, em linguagem de quem NÃO programa. Fica na própria tela dos
- * roteiros: a função é nova e a explicação precisa estar onde ela é usada.
+ * Quick guide for people who do NOT code. It lives on the scripts page itself:
+ * this feature is new, and the explanation belongs where it is used.
  */
 export function ComoUsar({ t }: { t: Translate }) {
   return (

@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/tenants/provision — um sistema externo cria (ou reencontra,
- * idempotente por integração + id externo) uma organização e recebe uma chave …
+ * POST /api/v1/tenants/provision — an external system creates (or finds again,
+ * idempotently by integration + external ID) an organization and receives a key …
  */
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -23,9 +23,9 @@ import { rotateIntegrationApiKey } from "@/lib/tenants/api-key";
 
 export const dynamic = "force-dynamic";
 
-/** Abaixo disto o segredo é adivinhável, e a rota fica desligada. */
+/** Below this length the secret is guessable, so the route stays disabled. */
 const MIN_SECRET_LENGTH = 32;
-/** FALHAS por IP por minuto — acima disto é varredura de segredo, não integração. */
+/** FAILURES per IP per minute. Above this is secret guessing, not integration traffic. */
 const FAILURES_PER_MINUTE = 10;
 
 function installationSecret(): string | null {
@@ -33,7 +33,7 @@ function installationSecret(): string | null {
   return secretValue.length >= MIN_SECRET_LENGTH ? secretValue : null;
 }
 
-/** Comparação em tempo constante; tamanhos diferentes nunca autenticam. */
+/** Constant-time comparison; inputs of different lengths never authenticate. */
 function bearerMatches(req: NextRequest, expected: string): boolean {
   const received = extractBearer(req.headers.get("authorization")) ?? "";
   const a = Buffer.from(received);

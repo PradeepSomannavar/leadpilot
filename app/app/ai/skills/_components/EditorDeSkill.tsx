@@ -29,13 +29,13 @@ interface Props {
   aoMudarAberto: (isOpen: boolean) => void;
 }
 
-/** Conta linhas como o backend (última linha vazia por trailing newline não conta). */
+/** Count lines as the backend does (a trailing newline does not add an empty line). */
 function countRows(text: string): number {
   const parts = text.split("\n");
   return parts[parts.length - 1] === "" ? parts.length - 1 : parts.length;
 }
 
-/** Vírgulas/quebras separam palavras-chave; normaliza e remove vazias. */
+/** Commas and line breaks separate keywords; normalize and drop empty entries. */
 function parseKeywords(text: string): string[] {
   return text
     .split(/[,\n]/)

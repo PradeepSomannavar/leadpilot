@@ -40,7 +40,7 @@ export function AcervoClient({ initialSources, initialChave: initialKey, agentes
   const [isNewDialogOpen, setIsNewDialogOpen] = useState(false);
 
   const { data: sources } = useKnowledgeSources({ initialData: initialSources });
-  const { data: chave } = useEstadoDaChave(initialKey);
+  const { data: sourceCacheKey } = useEstadoDaChave(initialKey);
   const reindex = useReindexSource();
   const reindexAll = useReindexAll();
   const archive = useArquivarSource();
@@ -60,7 +60,7 @@ export function AcervoClient({ initialSources, initialChave: initialKey, agentes
 
   const list = (sources ?? []).filter((s) => s.status !== "archived");
   const archived = (sources ?? []).filter((s) => s.status === "archived");
-  const currentState = chave ?? initialKey;
+  const currentState = sourceCacheKey ?? initialKey;
 
   function usedBy(sourceId: string): string[] {
     return agentList.filter((a) => a.materiais.includes(sourceId)).map((a) => a.nome);

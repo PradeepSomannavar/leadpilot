@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * /api/v1/settings/sons — os sons dos avisos da Central (a etapa que avisa e o
- * pedido de pessoa), escolhidos pela organização. Ver `lib/notifications/sons-da-org.ts`.
+ * /api/v1/settings/sons — organization-selected Central inbox notification sounds for
+ * stage alerts and requests for a human. See `lib/notifications/sons-da-org.ts`.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -33,8 +33,8 @@ function isSoundType(v: unknown): v is TipoDeSom {
 }
 
 /**
- * `null` quando a leitura FALHOU — e quem grava tem de parar aí. Tratar a falha
- * como `settings` vazio faria o update seguinte regravar o jsonb inteiro só com …
+ * `null` when the read FAILED: any write must stop there. Treating the failure
+ * as empty `settings` would make the next update overwrite the entire jsonb with only …
  */
 async function readConfiguration(
   orgId: string,

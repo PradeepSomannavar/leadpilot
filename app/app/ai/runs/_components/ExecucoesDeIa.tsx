@@ -2,7 +2,7 @@
 
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 
-/** A tela de execuções de IA. */
+/** The AI runs page. */
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -14,8 +14,8 @@ import { PROVEDOR_DO_JEV } from "@/lib/ai/decisao/credencial";
 import { RoteamentoResultados } from "./RoteamentoResultados";
 
 /**
- * O MESMO formato da tela de Uso — as duas leem `llm_calls.cost_cents`, que é
- * centavo de DÓLAR (`pricing.ts` cota o provedor em USD).
+ * SAME format as the Usage page: both read `llm_calls.cost_cents`, in
+ * US CENTS (`pricing.ts` quotes the provider in USD).
  */
 const usd = new Intl.NumberFormat("pt-BR", {
   style: "currency",

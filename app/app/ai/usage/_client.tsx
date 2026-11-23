@@ -18,7 +18,7 @@ interface Props {
   };
 }
 
-/** Custo por turno costuma ficar abaixo de um centavo: duas casas mostrariam US$ 0,00. */
+/** Cost per turn is usually less than a cent: two decimal places would show US$ 0,00. */
 function formatPreciseUsdCents(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", {
     style: "currency",

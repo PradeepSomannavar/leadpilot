@@ -1,6 +1,6 @@
 /**
- * GET   /api/v1/settings/campanhas — os padrões de campanha da organização.
- * PATCH /api/v1/settings/campanhas — grava (manager+).
+ * GET   /api/v1/settings/campanhas — the organization's campaign defaults.
+ * PATCH /api/v1/settings/campanhas — saves them (manager+).
  */
 import { randomUUID } from "node:crypto";
 

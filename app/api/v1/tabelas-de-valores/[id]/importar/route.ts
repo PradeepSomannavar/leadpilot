@@ -27,12 +27,12 @@ import { TABELA_MAX_LINHAS } from "@/lib/tabela-de-valores/tipos";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };
-/** Quantas recusadas voltam na resposta; o total vai à parte. */
+/** How many rejected rows to return; the total is reported separately. */
 const MAX_REJECTED_IN_RESPONSE = 100;
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** POST /api/v1/tabelas-de-valores/{id}/importar — a planilha da tabela de valores. */
+/** POST /api/v1/tabelas-de-valores/{id}/importar — the price table spreadsheet. */
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const support = await requireSupportWrite();
   if (support) return support;

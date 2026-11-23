@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Activities" };
 
 /**
- * As duas abas são endereçáveis, como em `/app/team`: quem mandar o link da
- * aba Por etiqueta (`?aba=etiquetas`) abre nela.
+ * Both tabs are directly linkable, as in `/app/team`: following a link to the
+ * By tag tab (`?aba=etiquetas`) opens that tab.
  */
 const TABS: Record<string, string> = { atividades: "atividades", etiquetas: "etiquetas" };
 

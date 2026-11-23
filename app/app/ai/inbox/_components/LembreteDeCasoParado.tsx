@@ -15,14 +15,14 @@ import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
 const INTERVALS_IN_HOURS = [1, 2, 4, 8, 12, 24, 48, 72];
 const CAPS = [1, 2, 3, 4, 5, 10];
 
-/** O valor gravado entra na lista mesmo fora das opções: o select nunca mente sobre o que está salvo. */
+/** Include the saved value even if absent from the choices: the select always shows what was saved. */
 function withSavedValue(options: number[], saved: number): number[] {
   return options.includes(saved) ? options : [...options, saved].sort((a, b) => a - b);
 }
 
 /**
- * O lembrete de caso parado da organização (migration 0766), na própria
- * Central — é nela que o lembrete aparece. Só quem administra vê o
+ * The organization's stalled-case reminder (migration 0766), on the Central inbox
+ * where the reminder appears. Only administrators see the
  */
 export function LembreteDeCasoParado({ inicial: initialValue }: { inicial: Lembrete }) {
   const t = useT();

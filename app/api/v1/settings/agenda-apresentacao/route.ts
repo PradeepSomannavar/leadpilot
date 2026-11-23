@@ -9,7 +9,7 @@ import { tituloDaAgendaEntradaSchema } from "@/lib/agenda/apresentacao";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
-/** Único campo permitido: título. O escopo vem da sessão, nunca do corpo. */
+/** Title is the only permitted field. Scope comes from the session, never the body. */
 export async function PATCH(req: NextRequest): Promise<Response> {
   const deniedResponse = await requireSupportWrite();
   if (deniedResponse) return deniedResponse;

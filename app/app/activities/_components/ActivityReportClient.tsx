@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 const PERIODS = [7, 30, 90] as const;
 
 /**
- * Marcador do ator: FORMA, nunca cor — os mesmos três desenhos do kanban e da
+ * Actor marker: SHAPE, never color. Use the same three shapes as the kanban and
  * timeline.
  */
 function ActorMarker({ forma: shape }: { forma: LinhaDeAtor["forma"] }) {

@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/voip/trunk — configuração do trunk SIP da org ativa (manager+),
- * via view segura (nunca expõe a senha cifrada). …
+ * GET /api/v1/voip/trunk — the active organization's SIP trunk settings (manager+),
+ * through a secure view that never exposes the encrypted password. …
  */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";

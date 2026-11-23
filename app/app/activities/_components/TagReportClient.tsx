@@ -25,12 +25,12 @@ import { useTagReport } from "@/hooks/reports/useTagReport";
 import { esperaLegivel, type LinhaDeEtiqueta } from "@/lib/reports/etiquetas";
 import { Tag } from "@/lib/ui/icons";
 
-/** A PERGUNTA: qual assunto ocupou a operação neste período. */
+/** THE QUESTION: what topic occupied the operation during this period? */
 const PERIODS = [7, 30, 90] as const;
 
 /**
- * Célula de número que, no celular, vira "Rótulo valor" dentro do cartão da
- * etiqueta:
+ * Numeric cell that becomes "Label value" in the mobile
+ * tag card:
  */
 const NUMBER_CELL = "text-right tabular-nums max-md:p-0 max-md:text-left max-md:before:mr-1 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";
 

@@ -7,7 +7,7 @@ import { ActivityReportClient } from "./ActivityReportClient";
 import { TagReportClient } from "./TagReportClient";
 
 /**
- * Relatórios (`/app/activities`) em DUAS abas — Atividades e Por etiqueta
+ * Reports (`/app/activities`) in TWO tabs: Activities and By tag
  * (#1891).
  */
 export function Relatorios({ abaInicial: initialTab }: { abaInicial: string }) {

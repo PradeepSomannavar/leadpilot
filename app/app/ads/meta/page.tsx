@@ -1,6 +1,6 @@
 /**
- * Análise → Meta Ads. O que a mídia paga está entregando, ao lado do resto da
- * análise, em vez de numa aba separada do Gerenciador de Anúncios.
+ * Analytics → Meta Ads. Show how paid media is performing alongside the other
+ * analytics, rather than in a separate Ads Manager tab.
  */
 import { redirect } from "next/navigation";
 

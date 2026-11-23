@@ -20,7 +20,7 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 
 import { TabelaDeCampanhas } from "./TabelaDeCampanhas";
 
-/** O corpo da tela: escolher conta, escolher período, atualizar, ler. */
+/** Main screen: choose an account, choose a period, refresh, and read. */
 
 const MESSAGE_BY_CODE: Record<string, string> = {
   ads_token_invalido:
@@ -38,7 +38,7 @@ const MESSAGE_BY_CODE: Record<string, string> = {
   forbidden_role: "Your role doesn't allow you to view ad data.",
 };
 
-/** `account_status` da plataforma → português. */
+/** Platform `account_status` → Portuguese. */
 const ACCOUNT_STATUS: Record<number, string> = {
   1: "",
   2: "desativada",
@@ -54,7 +54,7 @@ function asDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Ontem — nunca hoje. O dia corrente está incompleto e a plataforma ainda o reprocessa. */
+/** Yesterday, never today. The current day is incomplete and the platform is still reprocessing it. */
 function yesterday(): Date {
   return new Date(Date.now() - 24 * 60 * 60 * 1000);
 }

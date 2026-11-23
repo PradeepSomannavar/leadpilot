@@ -25,8 +25,8 @@ interface Props {
 }
 
 /**
- * Os agentes que NÃO recebem a skill `nome` (skills por agente, 9107): os que
- * escolheram as próprias skills e não a marcaram.
+ * Agents that do NOT receive the skill `nome` (per-agent skills, 9107): those
+ * that selected their own skills and did not include this one.
  */
 export function agentesSemASkill(
   displayName: string,

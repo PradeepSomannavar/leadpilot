@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/plataformas-de-anuncio/google/callback — a volta do
- * consentimento do Google Ads.
+ * GET /api/v1/plataformas-de-anuncio/google/callback — the callback for
+ * Google Ads consent.
  */
 import { NextResponse, type NextRequest } from "next/server";
 

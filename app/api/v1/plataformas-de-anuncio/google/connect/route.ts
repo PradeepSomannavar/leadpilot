@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/plataformas-de-anuncio/google/connect — começa a conexão da
- * organização com o Google Ads.
+ * GET /api/v1/plataformas-de-anuncio/google/connect — starts connecting the
+ * organization to Google Ads.
  */
 import { randomBytes } from "node:crypto";
 

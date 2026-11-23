@@ -16,7 +16,7 @@ import {
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };
 
-/** TABELAS DE VALORES DE NEGOCIAÇÃO — listar e criar (issue #4612, fatia 1). */
+/** NEGOTIATED PRICE TABLES — list and create (issue #4612, slice 1). */
 const createSchema = z.object({
   nome: z.string().trim().min(2).max(120),
   descricao: z.string().trim().max(500).nullish(),

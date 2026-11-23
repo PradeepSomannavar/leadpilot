@@ -22,8 +22,8 @@ const patchSchema = z.object({
 });
 
 /**
- * Doc 79: com o módulo desligado na INSTALAÇÃO, esta rota não existe — nenhuma
- * empresa vê nem liga Propostas.
+ * Doc 79: when the module is disabled for the INSTALLATION, this route does not exist:
+ * no organization can see or enable Proposals.
  */
 async function ifModuleDisabled(requestId: string): Promise<Response | null> {
   if (await moduloLigado(createAdminClient(), "propostas")) return null;

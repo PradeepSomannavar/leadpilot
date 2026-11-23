@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/tags/cores — as cores das etiquetas da organização ativa
- * (issue #1271, fatia S6 da #852).
+ * GET /api/v1/tags/cores — tag colors for the active organization
+ * (issue #1271, slice S6 of #852).
  */
 import { randomUUID } from "node:crypto";
 

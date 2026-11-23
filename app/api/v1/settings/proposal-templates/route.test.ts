@@ -24,13 +24,13 @@ const ROLE_RANK: Record<string, number> = { viewer: 1, agent: 2, manager: 3, adm
 
 interface TestWorldOptions {
   papel?: keyof typeof ROLE_RANK;
-  /** linhas ativas devolvidas à listagem (await direto da cadeia) */
+  /** Active rows returned to the list (await the chain directly). */
   ativas?: Array<Record<string, unknown>>;
-  /** cópia ativa devolvida ao `.maybeSingle()` sem `order` */
+  /** Active copy returned to `.maybeSingle()` without `order`. */
   copiaAtiva?: Record<string, unknown> | null;
-  /** maior versão devolvida ao `.maybeSingle()` com `order` */
+  /** Highest version returned to `.maybeSingle()` with `order`. */
   maiorVersao?: number | null;
-  /** settings devolvidos à leitura de organizations (merge de modelos_ocultos) */
+  /** Settings returned by reading organizations (merge of modelos_ocultos). */
   settings?: unknown;
 }
 

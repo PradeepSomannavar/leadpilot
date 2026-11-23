@@ -1,6 +1,6 @@
 /**
- * PATCH /api/v1/settings/art15 — as alíneas a), c) e d) do art. 15.º, n.º 1
- * que o RELATÓRIO DE ACESSO imprime em nome do controlador (issue #2356).
+ * PATCH /api/v1/settings/art15 — points a), c), and d) of art. 15.º, n.º 1
+ * that the ACCESS REPORT prints on behalf of the controller (issue #2356).
  */
 import { randomUUID } from "node:crypto";
 

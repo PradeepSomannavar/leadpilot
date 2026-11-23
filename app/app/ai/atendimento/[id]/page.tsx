@@ -9,8 +9,8 @@ import { FlowBuilder } from "../../followups/[id]/_components/FlowBuilder";
 export const dynamic = "force-dynamic";
 
 /**
- * Editor de um fluxo de ATENDIMENTO. Reusa o MESMO construtor dos Follow-ups,
- * mas vive numa rota própria:
+ * Editor for a CUSTOMER SERVICE flow. Uses the SAME builder as Follow-ups,
+ * but lives at its own route:
  */
 export default async function AtendimentoFlowBuilderPage({
   params,
