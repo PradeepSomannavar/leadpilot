@@ -27,12 +27,12 @@ export interface UsageTenantRow {
   ai_invocations_count: number;
   ai_tokens_total: number;
   ai_cost_cents: number;
-  /** Chamadas cujo preço ainda não foi registrado; não equivalem a custo zero. */
+  /** Calls whose price has not been recorded yet; this is not equivalent to zero cost. */
   ai_unpriced_count?: number;
   conversations_count: number;
   /**
-   * Nome do agente publicado nesta organização — o de maior prioridade, quando
-   * há mais de um.
+   * Name of the agent published for this organization — the highest-priority
+   * agent when more than one exists.
    */
   agent_name: string | null;
 }
@@ -111,20 +111,20 @@ export async function GET(req: NextRequest) {
 
   const orgIds = (orgs ?? []).map((o: { id: string }) => o.id);
 
-  // Pessoal não soma (spec 21, caminho 10): a mensagem do pessoal entra no
-  // banco, mas o uso da plataforma conta operação — e pessoal saiu dela. …
+  // Internal messages are excluded from totals (spec 21, path 10): they are
+  // stored in the database, but platform usage measures operations, not internal traffic. …
   let pessoais: string[] = [];
   if (orgIds.length > 0) {
-    const { data: marcados } = await admin
+    const { data: marked } = await admin
       .from("contacts")
       .select("id")
       .in("organization_id", orgIds)
       .eq("is_personal", true)
       .limit(2000);
-    pessoais = ((marcados ?? []) as Array<{ id: string }>).map((c) => c.id);
+    pessoais = ((marked ?? []) as Array<{ id: string }>).map((c) => c.id);
   }
 
-  // Dias de calendário UTC, incluindo hoje: tabela e gráficos medem [from,to).
+  // UTC calendar days, including today: the table and charts measure [from,to).
   const endDate = new Date();
   endDate.setUTCHours(0, 0, 0, 0);
   endDate.setUTCDate(endDate.getUTCDate() + 1);
@@ -132,7 +132,7 @@ export async function GET(req: NextRequest) {
   startDate.setUTCDate(startDate.getUTCDate() - days);
   const startIso = startDate.toISOString();
   const endIso = endDate.toISOString();
-  interface UsoLinha {
+  interface UsageRow {
     id: string;
     organization_id: string;
     created_at: string;
@@ -140,32 +140,32 @@ export async function GET(req: NextRequest) {
     output_tokens?: number | null;
     cost_cents?: number | null;
   }
-  const lerUso = (tabela: "messages" | "conversations" | "llm_calls", colunas: string) =>
-    lerPaginasDeUso<UsoLinha>((depois, tamanho) => {
+  const readUsage = (table: "messages" | "conversations" | "llm_calls", columns: string) =>
+    lerPaginasDeUso<UsageRow>((after, size) => {
       let query = admin
-        .from(tabela)
-        .select(colunas)
+        .from(table)
+        .select(columns)
         .in("organization_id", orgIds)
         .gte("created_at", startIso)
         .lt("created_at", endIso);
-      if (tabela === "messages" && pessoais.length > 0) {
+      if (table === "messages" && pessoais.length > 0) {
         query = query.not("contact_id", "in", `(${pessoais.join(",")})`);
       }
-      if (depois !== null) query = query.gt("id", depois);
-      return query.order("id", { ascending: true }).limit(tamanho) as unknown as PromiseLike<{
-        data: UsoLinha[] | null;
+      if (after !== null) query = query.gt("id", after);
+      return query.order("id", { ascending: true }).limit(size) as unknown as PromiseLike<{
+        data: UsageRow[] | null;
         error: unknown;
       }>;
     });
-  let mensagens: UsoLinha[] = [],
-    conversas: UsoLinha[] = [],
-    chamadas: UsoLinha[] = [];
+  let messageRows: UsageRow[] = [],
+    conversations: UsageRow[] = [],
+    calls: UsageRow[] = [];
   if (orgIds.length > 0) {
     try {
-      [mensagens, conversas, chamadas] = await Promise.all([
-        lerUso("messages", "id, organization_id, created_at"),
-        lerUso("conversations", "id, organization_id, created_at"),
-        lerUso(
+      [messageRows, conversations, calls] = await Promise.all([
+        readUsage("messages", "id, organization_id, created_at"),
+        readUsage("conversations", "id, organization_id, created_at"),
+        readUsage(
           "llm_calls",
           "id, organization_id, created_at, input_tokens, output_tokens, cost_cents",
         ),
@@ -185,26 +185,26 @@ export async function GET(req: NextRequest) {
   const msgDayMap = new Map<string, number>();
   const aiCostDayMap = new Map<string, number>();
   const aiTokensDayMap = new Map<string, number>();
-  const somar = (mapa: Map<string, number>, chave: string, valor = 1) =>
-    mapa.set(chave, (mapa.get(chave) ?? 0) + valor);
-  for (const row of mensagens) {
-    somar(messagesCountMap, row.organization_id);
-    somar(msgDayMap, row.created_at.slice(0, 10));
+  const sum = (totalsByOrg: Map<string, number>, key: string, value = 1) =>
+    totalsByOrg.set(key, (totalsByOrg.get(key) ?? 0) + value);
+  for (const row of messageRows) {
+    sum(messagesCountMap, row.organization_id);
+    sum(msgDayMap, row.created_at.slice(0, 10));
   }
-  for (const row of conversas) somar(convsCountMap, row.organization_id);
-  for (const row of chamadas) {
+  for (const row of conversations) sum(convsCountMap, row.organization_id);
+  for (const row of calls) {
     const tokens = (row.input_tokens ?? 0) + (row.output_tokens ?? 0);
-    const dia = row.created_at.slice(0, 10);
-    somar(aiInvCountMap, row.organization_id);
-    somar(aiTokensMap, row.organization_id, tokens);
-    somar(aiTokensDayMap, dia, tokens);
-    somar(aiCostMap, row.organization_id, row.cost_cents ?? 0);
-    if (row.cost_cents == null) somar(aiUnpricedMap, row.organization_id);
-    somar(aiCostDayMap, dia, row.cost_cents ?? 0);
+    const day = row.created_at.slice(0, 10);
+    sum(aiInvCountMap, row.organization_id);
+    sum(aiTokensMap, row.organization_id, tokens);
+    sum(aiTokensDayMap, day, tokens);
+    sum(aiCostMap, row.organization_id, row.cost_cents ?? 0);
+    if (row.cost_cents == null) sum(aiUnpricedMap, row.organization_id);
+    sum(aiCostDayMap, day, row.cost_cents ?? 0);
   }
 
-  // ---- agente publicado por organização ----
-  const agentNamePorOrg: Record<string, string> = {};
+  // ---- published agent per organization ----
+  const agentNameByOrg: Record<string, string> = {};
   if (orgIds.length > 0) {
     const { data: agentRows, error: agentErr } = await admin
       .from("ai_agents")
@@ -216,7 +216,7 @@ export async function GET(req: NextRequest) {
     if (!agentErr && agentRows) {
       for (const row of agentRows) {
         const oid = row.organization_id as string;
-        if (!agentNamePorOrg[oid]) agentNamePorOrg[oid] = row.name as string;
+        if (!agentNameByOrg[oid]) agentNameByOrg[oid] = row.name as string;
       }
     }
   }
@@ -235,7 +235,7 @@ export async function GET(req: NextRequest) {
         ai_cost_cents: aiCostMap.get(org.id) ?? 0,
         ai_unpriced_count: aiUnpricedMap.get(org.id) ?? 0,
         conversations_count: convsCountMap.get(org.id) ?? 0,
-        agent_name: agentNamePorOrg[org.id] ?? null,
+        agent_name: agentNameByOrg[org.id] ?? null,
       };
     })
     .sort(
@@ -247,9 +247,9 @@ export async function GET(req: NextRequest) {
 
   const dateLabels: string[] = [];
   for (let i = 0; i < days; i++) {
-    const dia = new Date(startDate);
-    dia.setUTCDate(dia.getUTCDate() + i);
-    dateLabels.push(dia.toISOString().slice(0, 10));
+    const day = new Date(startDate);
+    day.setUTCDate(day.getUTCDate() + i);
+    dateLabels.push(day.toISOString().slice(0, 10));
   }
 
   const series: UsageSeries = {
