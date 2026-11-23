@@ -1,14 +1,23 @@
-# Defeitos achados na produção do curso em imagens
+# Defects Found While Producing the Screenshot-Based Course
 
 **Data:** 24/10/2026 · **Código conferido:** checkout `DeskcommCRM-curso` em `469012ee6`
 
-## Contexto
+## Context
 
-Estes achados saíram da produção do curso em imagens. 70 agentes, divididos em 14 módulos (Radar, Agenda, Respostas rápidas, Funis, Contatos, Tarefas, Agentes, Follow-ups, Casos, Conexões, Webhooks, Desempenho, Meta Ads e Atividades), fotografaram cada tela numa instalação fresca semeada com a clínica de exemplo, leram o código para escrever as lições e anotaram o que viram de errado. Somam-se 3 achados da Inbox que já tinham sido reproduzidos no navegador. As 238 anotações brutas (235 + 3) foram deduplicadas, porque vários agentes do mesmo módulo descreveram o mesmo defeito, e separadas em três grupos: **A**, defeito do produto; **B**, débito cosmético do produto; **C**, problema do ambiente de captura ou da semente do curso. Cada item de A teve o arquivo:linha citado aberto. "Confirmado no código" quer dizer que a causa existe como foi descrita. Não quer dizer que o defeito foi reproduzido: só os 3 da Inbox foram. Itens marcados "plausível" vieram assim do agente e continuam sem reprodução.
+These findings came from producing the screenshot-based course. 70 agents, divided into 14 modules
+(Radar, Calendar, Quick replies, Pipelines, Contacts, Tasks, Agents, Follow-ups, Cases,
+Connections, Webhooks, Performance, Meta Ads, and Activities), captured every screen in a fresh
+installation seeded with the sample clinic, read the code to write the lessons, and noted issues.
+This includes 3 Inbox findings already reproduced in the browser. The 238 raw notes (235 + 3) were
+deduplicated because multiple agents in the same module described the same defect, then grouped
+into **A**, product defect; **B**, product polish debt; and **C**, capture-environment or course
+seed issue. The cited file and line for every A item were opened. "Confirmed in code" means the
+cause exists as described; it does not mean the defect was reproduced — only the 3 Inbox findings
+were. Items marked "plausible" were reported as such by the agent and remain unreproduced.
 
-## Resumo por tela
+## Summary by screen
 
-| Tela | A · Alta | A · Média | A · Baixa | B |
+| Screen | A · High | A · Medium | A · Low | B |
 |---|---:|---:|---:|---:|
 | Radar | 1 | 3 | 0 | 2 |
 | Agenda | 2 | 3 | 6 | 1 |
@@ -27,57 +36,57 @@ Estes achados saíram da produção do curso em imagens. 70 agentes, divididos e
 | Atividades | 0 | 1 | 2 | 0 |
 | **Total** | **18** | **44** | **35** | **35** |
 
-Grupo C: 16 itens (último parágrafo).
+Group C: 16 items (final paragraph).
 
 ---
 
-## A · Gravidade alta
+## A · High severity
 
-**A1. Follow-ups: o modelo pronto "Consulta · retomar quem sumiu na marcação" não tem nenhum teto.**
-- Vê: o modelo vem instalado sem "silêncio máximo", sem limite de repetições e sem "só se a equipe já respondeu". Na primeira varredura ele alcança todo contato calado há mais de 1 dia, inclusive quem sumiu há meses. Quem nunca responde recebe de novo o "Esta é a última vez que eu apareço sobre isso", e o ciclo não termina. Também alcança o paciente que escreveu e não foi atendido. A promessa "com a marcação em aberto" não é conferida por nenhum gatilho.
-- Causa: `lib/followup/modelos/clinica.ts:54-58` (gatilho só com `threshold_minutes`). As três falhas são justamente os avisos de `lib/followup/validate-publish.ts:157-177`.
-- Conserto: pôr `max_silence_minutes`, `max_enrollments_por_contato` e `exige_resposta_da_equipe` no gatilho do modelo, e um teste que reprova modelo que dispare aviso de publicação.
-- Conferência: confirmado no código.
+**A1. Follow-ups: the ready-made "Consulta · retomar quem sumiu na marcação" template has no limits.**
+- Observation: the installed template has no "maximum silence," repetition limit, or "only if the team has replied" setting. On its first sweep, it reaches every contact silent for over a day, including people who went quiet months ago. People who never reply receive "Esta é a última vez que eu apareço sobre isso" again, and the cycle never ends. It also reaches patients who wrote but never received a response. No trigger verifies the promise that the appointment is still unbooked.
+- Cause: `lib/followup/modelos/clinica.ts:54-58` (trigger uses only `threshold_minutes`). The three gaps correspond to warnings in `lib/followup/validate-publish.ts:157-177`.
+- Fix: add `max_silence_minutes`, `max_enrollments_por_contato`, and `exige_resposta_da_equipe` to the template trigger, and add a test that rejects a template that produces a publish warning.
+- Verification: confirmed in code.
 
-**A2. Follow-ups: "Desativar" um fluxo não para os envios que já estão em andamento.**
-- Vê: o fluxo aparece desativado, mas quem já estava inscrito continua recebendo mensagens. Nenhum texto avisa isso.
-- Causa: `app/api/v1/ai/followup-flows/[id]/disable/route.ts:50-53` só grava `status='disabled'` no ponteiro. O motor (`lib/followup/engine.ts:1305`, `:1475`) lê o ponteiro sem olhar o status, e o banco não tem gatilho que cancele inscrições.
-- Conserto: ao desativar, cancelar ou pausar as inscrições ativas do ponteiro (ou fazer o motor conferir o status) e dizer isso na confirmação.
-- Conferência: confirmado no código (nenhum leitor do status). Não reproduzido.
+**A2. Follow-ups: "Desativar" a flow does not stop sends already in progress.**
+- Observation: the flow appears disabled, but existing enrollees continue receiving messages. No text warns the user.
+- Cause: `app/api/v1/ai/followup-flows/[id]/disable/route.ts:50-53` only sets `status='disabled'` on the pointer. The engine (`lib/followup/engine.ts:1305`, `:1475`) reads the pointer without checking its status, and the database has no trigger to cancel enrollments.
+- Fix: when disabling, cancel or pause the pointer's active enrollments (or make the engine check the status) and explain this in the confirmation.
+- Verification: confirmed in code (no status reader). Not reproduced.
 
-**A3. Webhooks: "Enviar lead de teste" cria um cliente real e dispara as automações.**
-- Vê: o teste grava contato e negócio de verdade com o telefone fixo 11999990000, sem marca de teste. As automações "Quando entrar um contato novo" e os fluxos rodam, então uma regra de boas-vindas mandaria WhatsApp para +5511999990000, que pode ser de alguém real. A cada teste o funil acumula um "Lead de Teste".
-- Causa: `app/app/webhooks/_components/SourceDetail.tsx:255-262` faz POST real na fonte; `app/api/v1/webhooks/in/[token]/route.ts:1152` chama `kickLocalPipeline`.
-- Conserto: marcar o envio como teste (flag no payload) e pular automações, fluxos e envio para ele, ou validar sem gravar.
-- Conferência: confirmado no código.
+**A3. Webhooks: "Enviar lead de teste" creates a real customer and triggers automations.**
+- Observation: the test creates a real contact and deal using the fixed phone number 11999990000, with no test marker. The "Quando entrar um contato novo" automations and flows run, so a welcome rule could send a WhatsApp message to +5511999990000, which may belong to a real person. Each test adds a "Lead de Teste" to the pipeline.
+- Cause: `app/app/webhooks/_components/SourceDetail.tsx:255-262` sends a real POST to the source; `app/api/v1/webhooks/in/[token]/route.ts:1152` calls `kickLocalPipeline`.
+- Fix: mark the submission as a test (payload flag) and skip automations, flows, and outbound messages for it, or validate without creating records.
+- Verification: confirmed in code.
 
-**A4. Respostas rápidas (Inbox): escolher uma resposta rápida apaga, sem aviso, o que o atendente já tinha digitado.**
-- Vê: o texto digitado no campo some e é trocado pelo da resposta. No caminho com imagem, o campo é zerado.
-- Causa: `components/inbox/Composer.tsx:454` (`setText(conteudo)` em vez de inserir no cursor) e `:545` (`setText("")`).
-- Conserto: inserir o conteúdo na posição do cursor e manter o texto existente.
-- Conferência: confirmado no código.
+**A4. Quick replies (Inbox): selecting a quick reply silently deletes text the agent has already typed.**
+- Observation: text typed in the field disappears and is replaced by the reply. In the image path, the field is cleared.
+- Cause: `components/inbox/Composer.tsx:454` (`setText(conteudo)` instead of inserting at the cursor) and `:545` (`setText("")`).
+- Fix: insert the reply at the cursor and preserve existing text.
+- Verification: confirmed in code.
 
-**A5. Agentes: os limites "Volume de texto por atendimento" e "Custo máximo por atendimento" não são aplicados.**
-- Vê: o dono preenche os limites, salva e publica, e acredita que limitou o gasto. Nada limita.
-- Causa: `app/app/ai/agents/[id]/_components/AgentForm.tsx:1055` e `:1068` gravam `token_budget`/`cost_budget_cents`. Nenhum arquivo de `lib/agent-engine` lê esses campos. Só o runtime antigo `lib/ai/runtime/agent.ts` os lia, e ele está `@deprecated` e fora do caminho quente.
-- Conserto: aplicar os dois limites no agent-engine ou tirar os campos da tela até existirem.
-- Conferência: confirmado no código.
+**A5. Agents: the "Volume de texto por atendimento" and "Custo máximo por atendimento" limits are not enforced.**
+- Observation: the owner sets the limits, saves and publishes, and assumes spending is limited. It is not.
+- Cause: `app/app/ai/agents/[id]/_components/AgentForm.tsx:1055` and `:1068` write `token_budget`/`cost_budget_cents`. No file in `lib/agent-engine` reads these fields. Only the old runtime `lib/ai/runtime/agent.ts` read them; it is `@deprecated` and no longer on the hot path.
+- Fix: enforce both limits in agent-engine or remove the fields from the screen until they are supported.
+- Verification: confirmed in code.
 
 **A6. Agentes: as chaves "Não responder em grupos" e "Não responder às mensagens do próprio número" e o seletor "Quantos atendimentos ao mesmo tempo" não fazem nada.**
-- Vê: o dono muda as opções e o comportamento continua igual. Grupo é sempre pulado, com a chave ligada ou desligada.
-- Causa: `TriggerEditor.tsx:137`, `:146`, `:170` gravam `ignore_groups`, `ignore_self` e `concurrency`, e nada em `lib/agent-engine` os lê. O pulo de grupo é fixo em `lib/agent-engine/edge/crm/drain.ts:295-302`.
-- Conserto: tirar os controles (grupo já é regra dura) ou ligá-los ao motor.
-- Conferência: confirmado no código.
+- Observation: the owner changes the settings, but behavior remains the same. Groups are always skipped whether the toggle is on or off.
+- Cause: `TriggerEditor.tsx:137`, `:146`, `:170` write `ignore_groups`, `ignore_self`, and `concurrency`, but nothing in `lib/agent-engine` reads them. Group skipping is hard-coded in `lib/agent-engine/edge/crm/drain.ts:295-302`.
+- Fix: remove the controls (group skipping is already a hard rule) or connect them to the engine.
+- Verification: confirmed in code.
 
 **A7. Agentes: numa instalação sem chave de IA, não dá para salvar nem o rascunho das instruções.**
-- Vê: o dono escreve o prompt, clica em salvar e é barrado por "Escolha a chave de acesso…". O texto não é guardado.
-- Causa: `AgentForm.tsx:479-480` põe a falta de credencial na validação que impede salvar. O mesmo arquivo (`:489-500`) já tirou dessa validação a exigência do número, pelo mesmo motivo.
-- Conserto: levar a exigência de chave para `bloqueioDePublicacao`, como foi feito com o número.
-- Conferência: confirmado no código.
+- Observation: the owner writes a prompt and clicks save, but is blocked by "Escolha a chave de acesso…". The text is not saved.
+- Cause: `AgentForm.tsx:479-480` includes the missing credential in validation that prevents saving. The same file (`:489-500`) already removed the number requirement from that validation for the same reason.
+- Fix: move the credential requirement to `bloqueioDePublicacao`, as was done for the number.
+- Verification: confirmed in code.
 
 **A8. Follow-ups: dois textos dizem que nenhum fluxo dispara sem um agente publicado, e isso é falso para fluxos de texto fixo.**
-- Vê: "Sem um agente publicado armando o fluxo, o gatilho automático não dispara" (galeria de modelos) e "Os fluxos abaixo só entram em ação… se este agente estiver publicado" (editor do agente). 3 dos 4 modelos de clínica disparam sem agente. Quem lê configura um agente sem precisar, ou não percebe que o fluxo já está mandando mensagens.
-- Causa: `app/app/ai/followups/_components/ModelosDialog.tsx:235` e `AgentForm.tsx:1419`. A regra real está em `lib/followup/agent-followup-gate.ts:72-97` (`fluxoPedeAgente`, `agenteDoGatilhoAutomatico`).
+- Observation: "Sem um agente publicado armando o fluxo, o gatilho automático não dispara" (template gallery) and "Os fluxos abaixo só entram em ação… se este agente estiver publicado" (agent editor). Three of the four clinic templates trigger without an agent. Readers either configure an unnecessary agent or do not realize the flow is already sending messages.
+- Cause: `app/app/ai/followups/_components/ModelosDialog.tsx:235` and `AgentForm.tsx:1419`. The actual rule is in `lib/followup/agent-followup-gate.ts:72-97` (`fluxoPedeAgente`, `agenteDoGatilhoAutomatico`).
 - Conserto: o texto passa a dizer que só fluxos com passo de IA precisam de agente e, na galeria, indica por modelo.
 - Conferência: confirmado no código.
 
