@@ -1,6 +1,6 @@
 /**
- * Telefones da ficha além do principal (Spec 31, B2): adicionar, editar tipo /
- * WhatsApp / rótulo, remover e "Tornar principal".
+ * Phone numbers beyond the primary number (Spec 31, B2): add, edit type /
+ * WhatsApp / label, remove, and make primary.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -21,9 +21,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Id malformado nunca chega ao Postgres (que responderia 500 por `22P02`). */
-export function ehUuid(valor: string): boolean {
-  return UUID_RE.test(valor);
+/** A malformed ID never reaches Postgres (which would respond with 500 for `22P02`). */
+export function ehUuid(value: string): boolean {
+  return UUID_RE.test(value);
 }
 
 export interface TelefoneCtx {
@@ -35,7 +35,7 @@ export interface TelefoneCtx {
   idioma?: Idioma;
 }
 
-/** A forma que a API devolve para um extra (sem `wa_lid`, de propósito). */
+/** The API response shape for an additional number (intentionally without `wa_lid`). */
 export interface TelefoneExtraApi {
   id: string;
   phone_number: string;
@@ -46,7 +46,7 @@ export interface TelefoneExtraApi {
   created_at: string;
 }
 
-interface LinhaDeTelefone {
+interface PhoneRow {
   id: string;
   phone_number: string;
   tipo: string;
@@ -56,44 +56,44 @@ interface LinhaDeTelefone {
   created_at: string;
 }
 
-const COLUNAS_DO_EXTRA = "id, phone_number, tipo, whatsapp, rotulo, origem, created_at";
+const ADDITIONAL_PHONE_COLUMNS = "id, phone_number, tipo, whatsapp, rotulo, origem, created_at";
 
-function idioma(ctx: TelefoneCtx): Idioma {
+function language(ctx: TelefoneCtx): Idioma {
   return ctx.idioma ?? "en";
 }
 
-function mapaDoExtra(linha: LinhaDeTelefone): TelefoneExtraApi {
+function mapAdditionalPhone(row: PhoneRow): TelefoneExtraApi {
   return {
-    id: linha.id,
-    phone_number: linha.phone_number,
-    type: linha.tipo,
-    whatsapp: linha.whatsapp,
-    label: linha.rotulo,
-    origin: linha.origem,
-    created_at: linha.created_at,
+    id: row.id,
+    phone_number: row.phone_number,
+    type: row.tipo,
+    whatsapp: row.whatsapp,
+    label: row.rotulo,
+    origin: row.origem,
+    created_at: row.created_at,
   };
 }
 
-function erroDeBanco(ctx: TelefoneCtx, mensagem: string): ApiError {
-  return new ApiError(500, "internal_error", undefined, ctx.requestId, mensagem);
+function databaseError(ctx: TelefoneCtx, message: string): ApiError {
+  return new ApiError(500, "internal_error", undefined, ctx.requestId, message);
 }
 
-/** 23505: o número (ou o `lid`) já é de outra ficha viva da organização. */
-function erroDeNumeroEmUso(ctx: TelefoneCtx, mensagem?: string): ApiError {
+/** 23505: the number (or `lid`) already belongs to another active record in the organization. */
+function phoneInUseError(ctx: TelefoneCtx, message?: string): ApiError {
   return new ApiError(
     409,
     "phone_in_use",
     undefined,
     ctx.requestId,
-    mensagem ?? traduzir("This number is already on another record.", idioma(ctx)),
+    message ?? traduzir("This number is already on another record.", language(ctx)),
   );
 }
 
 /**
- * A ficha viva da organização, ou 404. Mesma régua do PATCH de contato: mesclada
- * e anonimizada não recebem telefone novo.
+ * The active contact record in the organization, or 404. As with contact PATCH,
+ * merged and anonymized records cannot receive new numbers.
  */
-async function fichaViva(ctx: TelefoneCtx): Promise<{ id: string; phone_number: string | null }> {
+async function loadActiveContact(ctx: TelefoneCtx): Promise<{ id: string; phone_number: string | null }> {
   const { data, error } = await ctx.supabase
     .from("contacts")
     .select("id, phone_number")
@@ -102,30 +102,30 @@ async function fichaViva(ctx: TelefoneCtx): Promise<{ id: string; phone_number: 
     .is("is_merged_into", null)
     .eq("is_anonymized", false)
     .maybeSingle();
-  if (error) throw erroDeBanco(ctx, error.message);
+  if (error) throw databaseError(ctx, error.message);
   if (!data) {
     throw new ApiError(
       404,
       "not_found",
       undefined,
       ctx.requestId,
-      traduzir("Contact not found.", idioma(ctx)),
+      traduzir("Contact not found.", language(ctx)),
     );
   }
   return data as { id: string; phone_number: string | null };
 }
 
 /**
- * O número no formato E.164, pela MESMA régua do `PATCH /contacts/{id}` (`telefoneDoPais`):
- * no Brasil o nacional ganha o +55; fora dele só vale quem já veio em E.164.
+ * The E.164 number, using the SAME rules as `PATCH /contacts/{id}` (`telefoneDoPais`):
+ * in Brazil, national numbers get +55; elsewhere, the input must already be E.164.
  */
-async function numeroCanonico(ctx: TelefoneCtx, bruto: string): Promise<string> {
-  const perfil = await perfilDaOrganizacao(ctx.supabase, ctx.organizationId);
-  const brasileiro = perfil.codigo === PAIS_PADRAO;
-  const e164 = brasileiro
-    ? normalizePhoneBR(bruto)
-    : PHONE_REGEX.test(bruto.trim())
-      ? bruto.trim()
+async function normalizePhone(ctx: TelefoneCtx, raw: string): Promise<string> {
+  const profile = await perfilDaOrganizacao(ctx.supabase, ctx.organizationId);
+  const isBrazilian = profile.codigo === PAIS_PADRAO;
+  const e164 = isBrazilian
+    ? normalizePhoneBR(raw)
+    : PHONE_REGEX.test(raw.trim())
+      ? raw.trim()
       : null;
   if (!e164) {
     throw new ApiError(
@@ -133,22 +133,22 @@ async function numeroCanonico(ctx: TelefoneCtx, bruto: string): Promise<string> 
       "invalid_phone",
       undefined,
       ctx.requestId,
-      brasileiro
-        ? traduzir("Invalid phone. Enter area code and number.", idioma(ctx))
-        : mensagemDoTelefone(perfil, idioma(ctx)),
+      isBrazilian
+        ? traduzir("Invalid phone. Enter area code and number.", language(ctx))
+        : mensagemDoTelefone(profile, language(ctx)),
     );
   }
   return e164;
 }
 
-/** Registra o evento de "a ficha ganhou o principal", como o PATCH de contato já faz. */
-async function emitirTelefoneAdicionado(ctx: TelefoneCtx, numero: string): Promise<void> {
+/** Records that the contact gained a primary number, as contact PATCH already does. */
+async function emitPhoneAdded(ctx: TelefoneCtx, phoneNumber: string): Promise<void> {
   await createAdminClient()
     .rpc("emit_event", {
       p_event_type: "contact.phone_added",
       p_entity_kind: "contact",
       p_entity_id: ctx.contactId,
-      p_payload: { phone_number: numero },
+      p_payload: { phone_number: phoneNumber },
       p_metadata: { request_id: ctx.requestId, actor_user_id: ctx.actorUserId },
       p_organization_id: ctx.organizationId,
     })
@@ -157,10 +157,10 @@ async function emitirTelefoneAdicionado(ctx: TelefoneCtx, numero: string): Promi
     });
 }
 
-async function auditar(
+async function auditPhoneChange(
   ctx: TelefoneCtx,
   action: AuditAction,
-  contatoId: string,
+  contactId: string,
   metadata: Record<string, unknown>,
 ): Promise<void> {
   await audit({
@@ -168,98 +168,98 @@ async function auditar(
     actorUserId: ctx.actorUserId,
     organizationId: ctx.organizationId,
     resourceType: "contact",
-    resourceId: contatoId,
+    resourceId: contactId,
     requestId: ctx.requestId,
     metadata,
   });
 }
 
 /**
- * `POST /contacts/{id}/phones`. Ficha SEM principal: o número vira o principal
- * (`became_primary`). Ficha com principal: vira um extra de origem `manual`.
+ * `POST /contacts/{id}/phones`. With NO primary number, the number becomes primary
+ * (`became_primary`). Otherwise it becomes an additional number with origin `manual`.
  */
 export async function adicionarTelefone(
   ctx: TelefoneCtx,
   input: TelefoneExtraCreate,
 ): Promise<{ became_primary: true } | TelefoneExtraApi> {
-  const ficha = await fichaViva(ctx);
-  const numero = await numeroCanonico(ctx, input.phone_number);
+  const contact = await loadActiveContact(ctx);
+  const phoneNumber = await normalizePhone(ctx, input.phone_number);
 
-  if (!ficha.phone_number) {
-    // Só os campos que vieram: o que não veio, o gatilho do banco preenche.
+  if (!contact.phone_number) {
+    // Include only supplied fields; the database trigger fills in the rest.
     const patch: Record<string, unknown> = {
-      phone_number: numero,
+      phone_number: phoneNumber,
       updated_at: new Date().toISOString(),
     };
     if (input.type !== undefined) patch.phone_type = input.type;
     if (input.whatsapp !== undefined) patch.phone_whatsapp = input.whatsapp;
-    // O rótulo digitado vai junto: desde a 9354 o principal guarda rótulo
-    // (`phone_label`), e um número que chega à ficha vazia vira o principal.
+    // Keep the entered label: since 9354, the primary number stores a label
+    // (`phone_label`), and a number added to an empty record becomes primary.
     if (input.label) patch.phone_label = input.label;
     const { data, error } = await ctx.supabase
       .from("contacts")
       .update(patch)
       .eq("organization_id", ctx.organizationId)
       .eq("id", ctx.contactId)
-      // CONDICIONAL (#4242, item 4): grava só se a ficha AINDA está sem
-      // principal. Dois pedidos ao mesmo tempo — duas abas, duas pessoas — leem
-      // `phone_number` nulo na `fichaViva`; sem esta condição o segundo update
-      // sobrescreve o número do primeiro e aquele telefone some sem erro nenhum.
+      // CONDITIONAL (#4242, item 4): write only if the record STILL has no
+      // primary number. Two concurrent requests — two tabs or people — can read
+      // null `phone_number` in `loadActiveContact`; without this condition, the
+      // second update overwrites the first number and silently loses it.
       .is("phone_number", null)
       .select("id")
       .maybeSingle();
     if (error) {
-      if (error.code === "23505") throw erroDeNumeroEmUso(ctx);
-      throw erroDeBanco(ctx, error.message);
+      if (error.code === "23505") throw phoneInUseError(ctx);
+      throw databaseError(ctx, error.message);
     }
     if (data) {
-      await auditar(ctx, "contact.primary_phone_changed", ctx.contactId, {
+      await auditPhoneChange(ctx, "contact.primary_phone_changed", ctx.contactId, {
         became_primary: true,
         type: input.type ?? null,
         whatsapp: input.whatsapp ?? null,
       });
-      await emitirTelefoneAdicionado(ctx, numero);
+      await emitPhoneAdded(ctx, phoneNumber);
       return { became_primary: true };
     }
-    // O outro pedido gravou primeiro. Este número não se perde: entra como
-    // extra, que é o destino normal de quem chega numa ficha com principal.
-  } else if (canonicalPhoneBR(ficha.phone_number) === numero) {
-    throw erroDeNumeroEmUso(
+    // The other request wrote first. This number isn't lost: it is added as an
+    // additional number, as usual for records that already have a primary number.
+  } else if (canonicalPhoneBR(contact.phone_number) === phoneNumber) {
+    throw phoneInUseError(
       ctx,
-      traduzir("This number is already this profile's main number.", idioma(ctx)),
+      traduzir("This number is already this profile's main number.", language(ctx)),
     );
   }
 
-  return inserirComoExtra(ctx, numero, input);
+  return insertAdditionalPhone(ctx, phoneNumber, input);
 }
 
-/** O número novo numa ficha que já tem principal (ou que ganhou um na corrida). */
-async function inserirComoExtra(
+/** A new number for a record that already has a primary number (or just gained one in a race). */
+async function insertAdditionalPhone(
   ctx: TelefoneCtx,
-  numero: string,
+  phoneNumber: string,
   input: TelefoneExtraCreate,
 ): Promise<TelefoneExtraApi> {
-  const linha: Record<string, unknown> = {
+  const row: Record<string, unknown> = {
     organization_id: ctx.organizationId,
     contact_id: ctx.contactId,
-    phone_number: numero,
+    phone_number: phoneNumber,
     origem: "manual",
   };
-  if (input.type !== undefined) linha.tipo = input.type;
-  if (input.whatsapp !== undefined) linha.whatsapp = input.whatsapp;
-  if (input.label) linha.rotulo = input.label;
+  if (input.type !== undefined) row.tipo = input.type;
+  if (input.whatsapp !== undefined) row.whatsapp = input.whatsapp;
+  if (input.label) row.rotulo = input.label;
 
   const { data, error } = await ctx.supabase
     .from("contact_phones")
-    .insert(linha)
-    .select(COLUNAS_DO_EXTRA)
+    .insert(row)
+    .select(ADDITIONAL_PHONE_COLUMNS)
     .single();
   if (error) {
-    if (error.code === "23505") throw erroDeNumeroEmUso(ctx);
-    throw erroDeBanco(ctx, error.message);
+    if (error.code === "23505") throw phoneInUseError(ctx);
+    throw databaseError(ctx, error.message);
   }
-  const extra = mapaDoExtra(data as LinhaDeTelefone);
-  await auditar(ctx, "contact.extra_phone_added", ctx.contactId, {
+  const extra = mapAdditionalPhone(data as PhoneRow);
+  await auditPhoneChange(ctx, "contact.extra_phone_added", ctx.contactId, {
     extra_phone_id: extra.id,
     type: extra.type,
     whatsapp: extra.whatsapp,
@@ -268,13 +268,13 @@ async function inserirComoExtra(
   return extra;
 }
 
-/** `PATCH /contacts/{id}/phones/{phoneId}`: tipo, WhatsApp e rótulo. */
+/** `PATCH /contacts/{id}/phones/{phoneId}`: type, WhatsApp, and label. */
 export async function editarTelefoneExtra(
   ctx: TelefoneCtx,
   phoneId: string,
   input: TelefoneExtraPatch,
 ): Promise<TelefoneExtraApi> {
-  await fichaViva(ctx);
+  await loadActiveContact(ctx);
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (input.type !== undefined) patch.tipo = input.type;
   if (input.whatsapp !== undefined) patch.whatsapp = input.whatsapp;
@@ -286,13 +286,13 @@ export async function editarTelefoneExtra(
     .eq("organization_id", ctx.organizationId)
     .eq("contact_id", ctx.contactId)
     .eq("id", phoneId)
-    .select(COLUNAS_DO_EXTRA)
+    .select(ADDITIONAL_PHONE_COLUMNS)
     .maybeSingle();
-  if (error) throw erroDeBanco(ctx, error.message);
-  if (!data) throw telefoneNaoEncontrado(ctx);
+  if (error) throw databaseError(ctx, error.message);
+  if (!data) throw phoneNotFoundError(ctx);
 
-  const extra = mapaDoExtra(data as LinhaDeTelefone);
-  await auditar(ctx, "contact.extra_phone_updated", ctx.contactId, {
+  const extra = mapAdditionalPhone(data as PhoneRow);
+  await auditPhoneChange(ctx, "contact.extra_phone_updated", ctx.contactId, {
     extra_phone_id: extra.id,
     campos: Object.keys(patch).filter((c) => c !== "updated_at"),
   });
@@ -301,7 +301,7 @@ export async function editarTelefoneExtra(
 
 /** `DELETE /contacts/{id}/phones/{phoneId}`. */
 export async function removerTelefoneExtra(ctx: TelefoneCtx, phoneId: string): Promise<void> {
-  await fichaViva(ctx);
+  await loadActiveContact(ctx);
   const { data, error } = await ctx.supabase
     .from("contact_phones")
     .delete()
@@ -310,14 +310,14 @@ export async function removerTelefoneExtra(ctx: TelefoneCtx, phoneId: string): P
     .eq("id", phoneId)
     .select("id")
     .maybeSingle();
-  if (error) throw erroDeBanco(ctx, error.message);
-  if (!data) throw telefoneNaoEncontrado(ctx);
-  await auditar(ctx, "contact.extra_phone_removed", ctx.contactId, { extra_phone_id: phoneId });
+  if (error) throw databaseError(ctx, error.message);
+  if (!data) throw phoneNotFoundError(ctx);
+  await auditPhoneChange(ctx, "contact.extra_phone_removed", ctx.contactId, { extra_phone_id: phoneId });
 }
 
 /**
- * `POST /contacts/{id}/phones/{phoneId}/primary`: a troca numa operação só, na
- * função `fn_tornar_telefone_principal` (migration 9048).
+ * `POST /contacts/{id}/phones/{phoneId}/primary`: switch numbers in one operation
+ * using `fn_tornar_telefone_principal` (migration 9048).
  */
 export async function tornarTelefonePrincipal(ctx: TelefoneCtx, phoneId: string): Promise<void> {
   const { error } = await ctx.supabase.rpc("fn_tornar_telefone_principal", {
@@ -326,22 +326,22 @@ export async function tornarTelefonePrincipal(ctx: TelefoneCtx, phoneId: string)
     p_extra: phoneId,
   });
   if (error) {
-    if (error.code === "P0002") throw telefoneNaoEncontrado(ctx);
-    if (error.code === "23505") throw erroDeNumeroEmUso(ctx);
-    throw erroDeBanco(ctx, error.message);
+    if (error.code === "P0002") throw phoneNotFoundError(ctx);
+    if (error.code === "23505") throw phoneInUseError(ctx);
+    throw databaseError(ctx, error.message);
   }
-  await auditar(ctx, "contact.primary_phone_changed", ctx.contactId, {
+  await auditPhoneChange(ctx, "contact.primary_phone_changed", ctx.contactId, {
     became_primary: false,
     extra_phone_id: phoneId,
   });
 }
 
-function telefoneNaoEncontrado(ctx: TelefoneCtx): ApiError {
+function phoneNotFoundError(ctx: TelefoneCtx): ApiError {
   return new ApiError(
     404,
     "not_found",
     undefined,
     ctx.requestId,
-    traduzir("Phone number not found on this profile.", idioma(ctx)),
+    traduzir("Phone number not found on this profile.", language(ctx)),
   );
 }
