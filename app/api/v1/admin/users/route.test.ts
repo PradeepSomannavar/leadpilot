@@ -46,7 +46,7 @@ function uoRow(userId: string) {
 interface Cfg {
   uoRows?: unknown[];
   uoError?: { message: string } | null;
-  /** Páginas devolvidas por listUsers, na ordem. Página ausente = vazia. */
+  /** Pages returned by listUsers, in order. A missing page is empty. */
   authPages?: AuthUserStub[][];
   listError?: { message: string; status?: number; code?: string } | null;
 }
@@ -115,8 +115,8 @@ beforeEach(() => {
   } as never);
 });
 
-describe("GET /api/v1/admin/users — envelope", () => {
-  it("devolve { data: [...] } sem aninhar o envelope dentro de si mesmo", async () => {
+describe("GET /api/v1/admin/users — response envelope", () => {
+  it("returns { data: [...] } without nesting the envelope inside itself", async () => {
     const u = authUser("aaaaaaaa-0000-4000-8000-000000000001", 1);
     const { stub } = makeAdminStub({ uoRows: [uoRow(u.id)], authPages: [[u]] });
     vi.mocked(createAdminClient).mockReturnValue(stub as never);
@@ -132,15 +132,15 @@ describe("GET /api/v1/admin/users — envelope", () => {
     expect(Array.isArray(body.data)).toBe(true);
     expect(body.data).toHaveLength(1);
     expect(body.data[0]).toMatchObject({ user_id: u.id, email: u.email });
-    // O corpo aninhado (`{ data: { data: [...] } }`) passaria no teste acima se
-    // ele só olhasse `body.data`; esta linha é a que reprova.
+    // A nested body (`{ data: { data: [...] } }`) would pass the previous test
+    // if it only checked `body.data`; this assertion catches that case.
     expect(body.data).not.toHaveProperty("data");
     expect(body.meta.has_more).toBe(false);
   });
 });
 
-describe("GET /api/v1/admin/users — custo no GoTrue", () => {
-  it("300 vínculos não viram 300 requests ao Auth", async () => {
+describe("GET /api/v1/admin/users — GoTrue request cost", () => {
+  it("300 memberships do not result in 300 Auth requests", async () => {
     const users = Array.from({ length: 300 }, (_, i) =>
       authUser(
         `aaaaaaaa-0000-4000-8000-${String(i).padStart(12, "0")}`,
@@ -157,17 +157,17 @@ describe("GET /api/v1/admin/users — custo no GoTrue", () => {
     const res = await GET(req("?limit=30"));
     expect(res.status).toBe(200);
 
-    // A propriedade guardada é "o número de chamadas ao GoTrue não cresce com o
-    // número de vínculos", não qual método a rota usa.
-    const chamadas = listUsers.mock.calls.length + getUserById.mock.calls.length;
-    expect(chamadas).toBeLessThanOrEqual(2);
+    // The invariant is "GoTrue calls do not increase with membership count",
+    // not which method the route uses.
+    const callCount = listUsers.mock.calls.length + getUserById.mock.calls.length;
+    expect(callCount).toBeLessThanOrEqual(2);
 
     const body = (await res.json()) as { data: unknown[]; meta: { has_more: boolean } };
     expect(body.data).toHaveLength(30);
     expect(body.meta.has_more).toBe(true);
   });
 
-  it("continua paginando até resolver todos os ids necessários", async () => {
+  it("keeps paginating until all required IDs are resolved", async () => {
     const u1 = authUser("aaaaaaaa-0000-4000-8000-000000000001", 1);
     const u2 = authUser("aaaaaaaa-0000-4000-8000-000000000002", 2);
     const { stub, listUsers } = makeAdminStub({
@@ -186,44 +186,44 @@ describe("GET /api/v1/admin/users — custo no GoTrue", () => {
   });
 });
 
-describe("GET /api/v1/admin/users — teto de páginas da varredura", () => {
+describe("GET /api/v1/admin/users — directory scan page limit", () => {
   const MAX_PAGES = 50;
 
-  /** Diretório com MAX_PAGES páginas CHEIAS; `alvo`, se dado, vai na última. */
-  function diretorioNoTeto(alvo?: AuthUserStub): AuthUserStub[][] {
+  /** Directory with MAX_PAGES FULL pages; `target`, if provided, is on the last page. */
+  function directoryAtLimit(target?: AuthUserStub): AuthUserStub[][] {
     return Array.from({ length: MAX_PAGES }, (_, i) => {
       const enchimento = authUser(
         `bbbbbbbb-0000-4000-8000-${String(i).padStart(12, "0")}`,
         i,
       );
-      return i === MAX_PAGES - 1 && alvo ? [enchimento, alvo] : [enchimento];
+      return i === MAX_PAGES - 1 && target ? [enchimento, target] : [enchimento];
     });
   }
 
-  it("id necessário na ÚLTIMA página permitida devolve a lista, não 503", async () => {
-    const alvo = authUser("aaaaaaaa-0000-4000-8000-000000000001", 1);
+  it("a required ID on the LAST allowed page returns the list, not 503", async () => {
+    const requiredUser = authUser("aaaaaaaa-0000-4000-8000-000000000001", 1);
     const { stub, listUsers } = makeAdminStub({
-      uoRows: [uoRow(alvo.id)],
-      authPages: diretorioNoTeto(alvo),
+      uoRows: [uoRow(requiredUser.id)],
+      authPages: directoryAtLimit(requiredUser),
     });
     vi.mocked(createAdminClient).mockReturnValue(stub as never);
 
     const { GET } = await import("./route");
     const res = await GET(req());
 
-    // O mapa está COMPLETO ao fim da página 50: nada foi truncado, e o teto
-    // não tem o que denunciar.
+    // The map is COMPLETE at the end of page 50: nothing was truncated, so
+    // the limit has nothing to report.
     expect(res.status).toBe(200);
     expect(listUsers.mock.calls.length).toBe(MAX_PAGES);
     const body = (await res.json()) as { data: Array<{ user_id: string }> };
-    expect(body.data.map((r) => r.user_id)).toEqual([alvo.id]);
+    expect(body.data.map((r) => r.user_id)).toEqual([requiredUser.id]);
   });
 
-  it("id ainda pendente depois do teto continua falhando alto", async () => {
-    const orfao = "aaaaaaaa-0000-4000-8000-000000000009";
+  it("an ID still pending after the limit continues to fail loudly", async () => {
+    const orphan = "aaaaaaaa-0000-4000-8000-000000000009";
     const { stub, listUsers } = makeAdminStub({
-      uoRows: [uoRow(orfao)],
-      authPages: diretorioNoTeto(),
+      uoRows: [uoRow(orphan)],
+      authPages: directoryAtLimit(),
     });
     vi.mocked(createAdminClient).mockReturnValue(stub as never);
 
@@ -236,12 +236,12 @@ describe("GET /api/v1/admin/users — teto de páginas da varredura", () => {
     expect(body.error.code).toBe("upstream_unavailable");
   });
 
-  it("na fronteira, a falha não afirma o tamanho do diretório — ela conta os pendentes", async () => {
-    const orfao = "aaaaaaaa-0000-4000-8000-000000000009";
+  it("at the boundary, the error reports pending IDs, not directory size", async () => {
+    const orphan = "aaaaaaaa-0000-4000-8000-000000000009";
     const vivo = authUser("aaaaaaaa-0000-4000-8000-000000000001", 1);
     const { stub } = makeAdminStub({
-      uoRows: [uoRow(vivo.id), uoRow(orfao)],
-      authPages: diretorioNoTeto(vivo),
+      uoRows: [uoRow(vivo.id), uoRow(orphan)],
+      authPages: directoryAtLimit(vivo),
     });
     vi.mocked(createAdminClient).mockReturnValue(stub as never);
 
@@ -254,18 +254,19 @@ describe("GET /api/v1/admin/users — teto de páginas da varredura", () => {
     };
     expect(body.error.code).toBe("upstream_unavailable");
     expect(body.error.message).not.toMatch(/maior que o suportado/i);
-    // 1 dos 2 vínculos ficou sem usuário: o número é a informação, não a causa.
+    // One of two memberships has no user: the count is useful information,
+    // not the reason for the failure.
     expect(body.error.details).toContain("1 of 2 link(s) unresolved");
   });
 });
 
-describe("GET /api/v1/admin/users — GoTrue indisponível", () => {
-  it("falha alto em vez de devolver lista curta", async () => {
+describe("GET /api/v1/admin/users — GoTrue unavailable", () => {
+  it("fails loudly instead of returning a shortened list", async () => {
     const u = authUser("aaaaaaaa-0000-4000-8000-000000000001", 1);
     const { stub } = makeAdminStub({
       uoRows: [uoRow(u.id)],
       authPages: [[u]],
-      // AuthRetryableFetchError: o SDK devolve isto SEM lançar em 504/socket.
+      // AuthRetryableFetchError: the SDK returns this WITHOUT throwing on 504/socket errors.
       listError: { message: "Failed to fetch", status: 504 },
     });
     vi.mocked(createAdminClient).mockReturnValue(stub as never);
@@ -279,11 +280,11 @@ describe("GET /api/v1/admin/users — GoTrue indisponível", () => {
     expect(body).not.toHaveProperty("data");
   });
 
-  it("vínculo órfão (usuário removido do Auth) some da lista sem derrubar as outras linhas", async () => {
+  it("an orphaned membership (user removed from Auth) is omitted without dropping other rows", async () => {
     const vivo = authUser("aaaaaaaa-0000-4000-8000-000000000001", 1);
-    const removido = "aaaaaaaa-0000-4000-8000-000000000009";
+    const removedUser = "aaaaaaaa-0000-4000-8000-000000000009";
     const { stub } = makeAdminStub({
-      uoRows: [uoRow(vivo.id), uoRow(removido)],
+      uoRows: [uoRow(vivo.id), uoRow(removedUser)],
       authPages: [[vivo]],
     });
     vi.mocked(createAdminClient).mockReturnValue(stub as never);
