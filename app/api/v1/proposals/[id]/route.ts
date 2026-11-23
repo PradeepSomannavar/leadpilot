@@ -60,8 +60,8 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   if (itensError) return fail("internal_error", t("Failed to load the items."), 500, { requestId });
 
-  // N4 — preço ATUAL do catálogo junto do item, para o editor detectar drift.
-  // Uma consulta em lote (não N):
+  // N4 — include the CURRENT catalog price with each item so the editor can
+  // detect drift. Use a single batch query (not N queries).
   const idsDeProduto = [...new Set((itens ?? []).map((it) => it.product_id).filter((pid): pid is string => pid !== null))];
   const precoAtualPorProduto = new Map<string, number>();
   if (idsDeProduto.length > 0) {
@@ -103,8 +103,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
   const input = parsed.data;
   const supabase = await createClient();
-  // D11 — a edição não muda a moeda da proposta (fora de escopo); os itens
-  // são resolvidos contra a moeda JÁ GRAVADA.
+  // D11 — editing does not change the proposal currency (out of scope); resolve
+  // items against the currency ALREADY SAVED.
   const { data: propostaAtual } = await supabase
     .from("crm_proposals")
     .select("moeda")
@@ -190,8 +190,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 }
 
 /**
- * D4, item 3 da spec ("descartar a v2 em rascunho não toca na v1") — achado
- * Importante da revisão C4:
+ * D4, item 3 of the spec ("discarding a draft v2 does not affect v1") —
+ * important finding from the C4 review:
  */
 export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();

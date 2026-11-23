@@ -185,7 +185,7 @@ beforeEach(() => {
 });
 
 describe("PATCH /api/v1/proposals/[id]", () => {
-  it("com revision correta substitui itens e campos, recalcula total e incrementa revision", async () => {
+  it("with the correct revision, replaces items and fields, recalculates the total, and increments revision", async () => {
     const mundo = montarMundoDeEdicao();
     const res = await mundo.PATCH({ revision: 1, titulo: "Site institucional v2", condicoes: null, valid_until: null, itens: [item] });
     expect(res.status).toBe(200);
@@ -196,7 +196,7 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     expect(mocks.audit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: "proposal.edited", organizationId: ORG_ID, actorUserId: USER_ID, resourceId: PROPOSAL_ID, requestId: res.headers.get("X-Request-Id") }));
   });
 
-  it("edita itens com product_id: preço é RECALCULADO do catálogo na hora, não reaproveita o preço antigo (Review Focus 4)", async () => {
+  it("editing items with product_id RECALCULATES the price from the current catalog instead of reusing the old price (Review Focus 4)", async () => {
     // mock catalog_products.preco_cents = 4000 no momento da PATCH (diferente
     // do que a proposta tinha gravado antes).
     const mundo = montarMundoDeEdicao({ precoDoCatalogo: 4000 });
@@ -210,7 +210,7 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     );
   });
 
-  it("edita para um product_id que não existe na organização: 422, itens antigos NÃO são apagados", async () => {
+  it("editing to a product_id absent from the organization returns 422; old items are NOT deleted", async () => {
     const mundo = montarMundoDeEdicao({ precoDoCatalogo: null });
     const antes = [...mundo.itens];
     const res = await mundo.PATCH({
@@ -223,7 +223,7 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     expect(mundo.consultas.some((q) => q.tabela === "crm_proposal_items" && q.operacao === "delete")).toBe(false);
   });
 
-  it("item de catálogo em moeda diferente da proposta já gravada: 422, itens antigos NÃO são apagados (D11)", async () => {
+  it("a catalog item in a different currency from the saved proposal returns 422; old items are NOT deleted (D11)", async () => {
     const mundo = montarMundoDeEdicao({ precoDoCatalogo: 4000, moedaDoCatalogo: "USD", moedaDaProposta: "BRL" });
     const antes = [...mundo.itens];
     const res = await mundo.PATCH({
@@ -236,7 +236,7 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     expect(mundo.consultas.some((q) => q.tabela === "crm_proposal_items" && q.operacao === "delete")).toBe(false);
   });
 
-  it("edita item para sem preço (null): pricing_status vira missing e é PERSISTIDO", async () => {
+  it("editing an item to no price (null) sets and PERSISTS pricing_status as missing", async () => {
     const mundo = montarMundoDeEdicao();
     const res = await mundo.PATCH({
       revision: 1,
@@ -246,14 +246,14 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     expect(mundo.propostaAtualizada).toMatchObject({ pricing_status: "missing" });
   });
 
-  it("ao editar itens com sucesso, tenta resolver o aviso de revisão", async () => {
+  it("after successfully editing items, attempts to resolve the review notice", async () => {
     const mundo = montarMundoDeEdicao();
     const res = await mundo.PATCH({ revision: 1, itens: [item] });
     expect(res.status).toBe(200);
     expect(mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada).toHaveBeenCalledWith(expect.anything(), ORG_ID, PROPOSAL_ID);
   });
 
-  it("revision desatualizada retorna 409 e não altera proposta nem itens", async () => {
+  it("a stale revision returns 409 without changing the proposal or items", async () => {
     const mundo = montarMundoDeEdicao({ revisionAtual: 3 });
     const antes = [...mundo.itens];
     const res = await mundo.PATCH({ revision: 1, itens: [] });
@@ -273,7 +273,7 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("preserva itens de outras propostas/organizações e ignora vínculos enviados no body", async () => {
+  it("preserves items from other proposals/organizations and ignores links supplied in the body", async () => {
     const mundo = montarMundoDeEdicao();
     const outros = mundo.itens.filter((linha) => linha.proposal_id !== PROPOSAL_ID);
     expect((await mundo.PATCH({ revision: 1, organization_id: OTHER_ORG_ID, itens: [{ ...item, id: ITEM_ID, organization_id: OTHER_ORG_ID, proposal_id: OTHER_PROPOSAL_ID }] })).status).toBe(200);
@@ -285,14 +285,14 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     }
   });
 
-  it("não altera proposta de outra organização", async () => {
+  it("does not change a proposal from another organization", async () => {
     const mundo = montarMundoDeEdicao({ outraOrg: true });
     expect((await mundo.PATCH({ revision: 1, itens: [] })).status).toBe(409);
     expect(mundo.propostaAtualizada).toBeNull();
     expect(mundo.consultas).toHaveLength(1);
   });
 
-  it("permite esvaziar itens sem apagar campos omitidos", async () => {
+  it("allows clearing items without deleting omitted fields", async () => {
     const mundo = montarMundoDeEdicao();
     expect((await mundo.PATCH({ revision: 1, itens: [] })).status).toBe(200);
     expect(mundo.propostaAtualizada).toMatchObject({ total_cents: 0, revision: 2, titulo: "Site institucional", condicoes: "Entrada de 50%", valid_until: "2026-10-01" });
@@ -306,19 +306,19 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     expect(mundo.consultas).toHaveLength(0);
   });
 
-  it("recusa JSON malformado", async () => {
+  it("rejects malformed JSON", async () => {
     const mundo = montarMundoDeEdicao();
     expect((await mundo.PATCH(null, PROPOSAL_ID, "{")).status).toBe(422);
     expect(mundo.consultas).toHaveLength(0);
   });
 
-  it("valida UUID do path", async () => {
+  it("validates the path UUID", async () => {
     const mundo = montarMundoDeEdicao();
     expect((await mundo.PATCH({ revision: 1, itens: [] }, "inválido")).status).toBe(422);
     expect(mundo.consultas).toHaveLength(0);
   });
 
-  it("respeita recusa de suporte antes de autorizar ou consultar", async () => {
+  it("honors support denial before authorization or querying", async () => {
     const mundo = montarMundoDeEdicao();
     mocks.requireSupportWrite.mockResolvedValue(fail("forbidden", "Read only", 403));
     expect((await mundo.PATCH({ revision: 1, itens: [] })).status).toBe(403);
@@ -326,7 +326,7 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     expect(mundo.consultas).toHaveLength(0);
   });
 
-  it("respeita recusa de papel sem consultar", async () => {
+  it("honors role denial without querying", async () => {
     const mundo = montarMundoDeEdicao();
     mocks.requireRole.mockResolvedValue({ ok: false, response: fail("forbidden_role", "Sem permissão", 403) });
     expect((await mundo.PATCH({ revision: 1, itens: [] })).status).toBe(403);
@@ -341,21 +341,21 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     if (falha === "proposta.update") expect(mundo.propostaAtualizada).toBeNull();
   });
 
-  it("grava prazo em dias úteis e pagamento (P1 — nada no produto escrevia essas colunas)", async () => {
+  it("saves the business-day deadline and payment (P1 — nothing in the product wrote these columns)", async () => {
     const mundo = montarMundoDeEdicao();
     const res = await mundo.PATCH({ revision: 1, prazo_dias_uteis: 30, pagamento: "50% no aceite, 50% na entrega", itens: [item] });
     expect(res.status).toBe(200);
     expect(mundo.propostaAtualizada).toMatchObject({ prazo_dias_uteis: 30, pagamento: "50% no aceite, 50% na entrega" });
   });
 
-  it("prazo fora de 1..365 é recusado (422)", async () => {
+  it("a deadline outside 1..365 is rejected (422)", async () => {
     const mundo = montarMundoDeEdicao();
     expect((await mundo.PATCH({ revision: 1, prazo_dias_uteis: 0, itens: [item] })).status).toBe(422);
     expect((await mundo.PATCH({ revision: 1, prazo_dias_uteis: 400, itens: [item] })).status).toBe(422);
     expect(mundo.propostaAtualizada).toBeNull();
   });
 
-  it("omitir prazo e pagamento não os apaga", async () => {
+  it("omitting the deadline and payment does not delete them", async () => {
     const mundo = montarMundoDeEdicao();
     await mundo.PATCH({ revision: 1, itens: [item] });
     expect(mundo.propostaAtualizada).not.toHaveProperty("pagamento");
@@ -363,7 +363,7 @@ describe("PATCH /api/v1/proposals/[id]", () => {
 });
 
 describe("DELETE /api/v1/proposals/[id]", () => {
-  it("descarta um rascunho: vira cancelada, nunca é apagado de verdade", async () => {
+  it("discarding a draft marks it cancelled; it is never actually deleted", async () => {
     const mundo = montarMundoDeEdicao({ status: "rascunho" });
     const res = await mundo.DELETE();
     expect(res.status).toBe(200);
@@ -371,7 +371,7 @@ describe("DELETE /api/v1/proposals/[id]", () => {
     expect(mocks.audit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: "proposal.discarded", organizationId: ORG_ID, resourceId: PROPOSAL_ID }));
   });
 
-  it("proposta não está em rascunho (ex.: enviada): 409, não descarta", async () => {
+  it("a proposal that is not a draft (e.g. sent) returns 409 and is not discarded", async () => {
     const mundo = montarMundoDeEdicao({ status: "enviada" });
     const res = await mundo.DELETE();
     expect(res.status).toBe(409);
@@ -379,7 +379,7 @@ describe("DELETE /api/v1/proposals/[id]", () => {
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("papel agent (abaixo de manager): 403, não descarta", async () => {
+  it("agent role (below manager) returns 403 and does not discard", async () => {
     mocks.requireRole.mockResolvedValue({ ok: false, response: fail("forbidden_role", "Sem permissão", 403) });
     const mundo = montarMundoDeEdicao({ status: "rascunho" });
     const res = await mundo.DELETE();
@@ -387,14 +387,14 @@ describe("DELETE /api/v1/proposals/[id]", () => {
     expect(mundo.propostaAtualizada).toBeNull();
   });
 
-  it("proposta de outra organização: 404 (via 409 do filtro, nunca vaza a existência)", async () => {
+  it("a proposal from another organization returns 404 (via filter 409; never reveal its existence)", async () => {
     const mundo = montarMundoDeEdicao({ status: "rascunho", outraOrg: true });
     const res = await mundo.DELETE();
     expect(res.status).toBe(409);
     expect(mundo.propostaAtualizada).toBeNull();
   });
 
-  it("ao descartar com sucesso, resolve o aviso de revisão com forcar: true", async () => {
+  it("successfully discarding resolves the review notice with forcar: true", async () => {
     const mundo = montarMundoDeEdicao({ status: "rascunho" });
     const res = await mundo.DELETE();
     expect(res.status).toBe(200);
@@ -403,7 +403,7 @@ describe("DELETE /api/v1/proposals/[id]", () => {
 });
 
 describe("GET /api/v1/proposals/[id]", () => {
-  it("retorna detalhe e itens ordenados, filtrados pela proposta e organização", async () => {
+  it("returns proposal details and ordered items scoped to the proposal and organization", async () => {
     const mundo = montarMundoDeEdicao();
     const res = await mundo.GET();
     expect(res.status).toBe(200);
@@ -424,20 +424,20 @@ describe("GET /api/v1/proposals/[id]", () => {
     expect((await mundo.GET()).status).toBe(500);
   });
 
-  it("valida UUID do path sem consultar", async () => {
+  it("validates the path UUID without querying", async () => {
     const mundo = montarMundoDeEdicao();
     expect((await mundo.GET("inválido")).status).toBe(422);
     expect(mundo.consultas).toHaveLength(0);
   });
 
-  it("respeita recusa de autenticação", async () => {
+  it("honors authentication denial", async () => {
     const mundo = montarMundoDeEdicao();
     mocks.requireRole.mockResolvedValue({ ok: false, response: fail("unauthenticated", "Sem sessão", 401) });
     expect((await mundo.GET()).status).toBe(401);
     expect(mundo.consultas).toHaveLength(0);
   });
 
-  it("item de catálogo cujo preço MUDOU desde que foi adicionado: devolve preco_catalogo_atual_cents diferente do gravado (N4)", async () => {
+  it("a catalog item's price that CHANGED since it was added returns preco_catalogo_atual_cents different from the saved price (N4)", async () => {
     const mundo = montarMundoDeEdicao({
       itensFixos: [
         { ...item, id: "i1", organization_id: ORG_ID, proposal_id: PROPOSAL_ID, product_id: PRODUCT_ID, descricao: "Catalog", position: 1000, preco_unitario_cents: 5000 },
@@ -453,7 +453,7 @@ describe("GET /api/v1/proposals/[id]", () => {
     expect(deCatalogo.preco_catalogo_atual_cents).toBe(6000);
   });
 
-  it("item de catálogo cujo preço NÃO mudou: preco_catalogo_atual_cents igual ao gravado", async () => {
+  it("a catalog item whose price has NOT changed returns preco_catalogo_atual_cents equal to the saved price", async () => {
     const mundo = montarMundoDeEdicao({
       itensFixos: [
         { ...item, id: "i1", organization_id: ORG_ID, proposal_id: PROPOSAL_ID, product_id: PRODUCT_ID, descricao: "Catalog", position: 1000, preco_unitario_cents: 5000 },
@@ -467,7 +467,7 @@ describe("GET /api/v1/proposals/[id]", () => {
     expect(deCatalogo.preco_catalogo_atual_cents).toBe(deCatalogo.preco_unitario_cents);
   });
 
-  it("item MANUAL (sem product_id): preco_catalogo_atual_cents é null, nunca compara com nada (Review Focus 4)", async () => {
+  it("a MANUAL item (without product_id) has null preco_catalogo_atual_cents and is never compared (Review Focus 4)", async () => {
     const mundo = montarMundoDeEdicao({
       itensFixos: [
         { ...item, id: "i2", organization_id: ORG_ID, proposal_id: PROPOSAL_ID, product_id: null, descricao: "Manual", position: 1000, preco_unitario_cents: 700 },
@@ -481,7 +481,7 @@ describe("GET /api/v1/proposals/[id]", () => {
     expect(manual.preco_catalogo_atual_cents).toBeNull();
   });
 
-  it("produto do catálogo foi APAGADO desde então: preco_catalogo_atual_cents é null, não quebra", async () => {
+  it("a catalog product deleted since then has null preco_catalogo_atual_cents and does not break", async () => {
     const mundo = montarMundoDeEdicao({
       itensFixos: [
         { ...item, id: "i1", organization_id: ORG_ID, proposal_id: PROPOSAL_ID, product_id: PRODUCT_ID, descricao: "Catalog", position: 1000, preco_unitario_cents: 5000 },
