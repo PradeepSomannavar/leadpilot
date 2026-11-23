@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/ai/cases/:id/close — ENCERRAR SEM AVISAR O CLIENTE (#3810). */
+/** POST /api/v1/ai/cases/:id/close — CLOSE WITHOUT NOTIFYING THE CUSTOMER (#3810). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -17,7 +17,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-/** `note` OBRIGATÓRIA e curta (2000, e não os 4000 da resposta): */
+/** `note` is REQUIRED and short (2000, not the 4000-character reply): */
 const bodySchema = z
   .object({
     note: z.string().trim().min(1).max(2000),
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org, user } = authz;
   const { id: caseId } = await params;
 
@@ -43,8 +43,8 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   }
   const parsed = bodySchema.safeParse(payload);
   if (!parsed.success) {
-    // 400 e não 422 (que é o que `.../reply` devolve para body fora do schema):
-    // aqui o campo é UM, e o único motivo de recusa é a nota faltando.
+    // 400, not 422 (which `.../reply` returns for a body outside the schema):
+    // there is ONE field here, and the only reason to reject is a missing note.
     return fail("invalid_request", t("Write the closing note."), 400, {
       requestId,
       details: parsed.error.flatten(),
@@ -78,26 +78,26 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     );
   }
 
-  // Transição + nota + sino no MESMO commit. Um caso `cancelled` é terminal:
+  // Transition + note + bell in the SAME commit. A `cancelled` case is terminal:
   const client = await pool.connect();
   // #2506: consulta que estoura o query_timeout rejeita sem destruir o socket
   // (pg 8.23).
-  let erroNaTransacao: Error | undefined;
-  let encerrado: boolean;
+  let transactionError: Error | undefined;
+  let closed: boolean;
   try {
     await client.query("begin");
-    encerrado = await encerrarChamadoPelaPessoa(client, org.orgId, caseId, user.id, note);
-    if (encerrado) await client.query("commit");
+    closed = await encerrarChamadoPelaPessoa(client, org.orgId, caseId, user.id, note);
+    if (closed) await client.query("commit");
     else await client.query("rollback");
   } catch (err) {
-    erroNaTransacao = err instanceof Error ? err : new Error(String(err));
+    transactionError = err instanceof Error ? err : new Error(String(err));
     await client.query("rollback");
     throw err;
   } finally {
-    client.release(erroNaTransacao);
+    client.release(transactionError);
   }
-  if (!encerrado) {
-    // Corrida perdida entre a leitura e o update: outro atendente fechou.
+  if (!closed) {
+  // Lost the race between the read and update: another attendant closed the case.
     return fail("invalid_state", t("This case has already been answered by someone else."), 409, {
       requestId,
     });

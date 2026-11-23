@@ -3,8 +3,8 @@ import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimen
 import { registrarRespostaDeCasoObsoleto } from "@/lib/atendimento/aviso-caso-obsoleto";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/cases/:id/reply — a ação do humano sobre um caso aberto
- * (spec 15 §7/§9, Wave 5). Três ações:
+ * POST /api/v1/ai/cases/:id/reply — a human's action on an open case
+ * (spec 15 §7/§9, Wave 5). Three actions:
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org, user } = authz;
   const { id: caseId } = await params;
 
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     try {
       if (boundary && (boundary.organization_id !== org.orgId || boundary.contact_id !== contactId || boundary.conversation_id !== conversationId)) throw new StaleServiceBoundaryError();
       await withServiceBoundary(pool, boundary, async () => {
-    const aviso = await avisarLeadDoCrm(createAdminClient(), {
+    const leadNotice = await avisarLeadDoCrm(createAdminClient(), {
       organizationId: org.orgId,
       conversationId,
       contactId,
@@ -133,9 +133,9 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
       serviceBoundary: boundary!,
     });
 
-    // O handoff roda ANTES de fechar o caso, e nesta ordem de propósito:
+    // Handoff runs BEFORE closing the case, intentionally in this order:
     const briefing = montarBriefingDaPassagem({
-      checkpoint: await checkpointDaConversa(pool, org.orgId, contactId),
+      checkpoint: await conversationCheckpoint(pool, org.orgId, contactId),
       motivo: { codigo: "caso_escalado", texto: body },
       caso: {
         titulo: caseRow.title,
@@ -156,14 +156,14 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
           briefing,
           casoId: caseId,
         },
-        avisoAoLead: aviso,
+        avisoAoLead: leadNotice,
         log: createLogger(),
       },
     );
       });
     } catch (error) {
       if (!(error instanceof StaleServiceBoundaryError)) throw error;
-      // A resposta humana fica registrada, mas não altera o atendimento novo.
+      // The human response is recorded, but does not change the new customer service session.
       const registered = await registrarRespostaDeCasoObsoleto(pool, org.orgId, caseId, user.id, body);
       if (!registered) return fail("invalid_state", "This case has already been answered by someone else.", 409, { requestId });
       await audit({ action: "ai.case_replied", actorUserId: user.id, organizationId: org.orgId,
@@ -172,19 +172,19 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     }
     const escalated = await escalateCase(pool, org.orgId, caseId, user.id, body);
     if (!escalated) {
-      // Corrida perdida entre a leitura e o update. O handoff já aconteceu (e é
-      // idempotente), então não mentimos dizendo que escalamos:
+      // Lost the race between the read and update. Handoff already happened (and is
+      // idempotent), so we do not falsely claim that the case was escalated:
       return fail("invalid_state", t("This case has already been answered by someone else."), 409, {
         requestId,
       });
     }
   } else {
-    // Transição e enqueue no MESMO commit (mesmo princípio do completeJob do
-    // engine):
+    // Transition and enqueue in the SAME commit (the same principle as the engine's
+    // completeJob):
     const client = await pool.connect();
     // #2506: consulta que estoura o query_timeout rejeita sem destruir o socket
     // (pg 8.23).
-    let erroNaTransacao: Error | undefined;
+    let transactionError: Error | undefined;
     let transitioned: boolean;
     try {
       await client.query("begin");
@@ -203,11 +203,11 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
         await client.query("rollback");
       }
     } catch (err) {
-      erroNaTransacao = err instanceof Error ? err : new Error(String(err));
+      transactionError = err instanceof Error ? err : new Error(String(err));
       await client.query("rollback");
       throw err;
     } finally {
-      client.release(erroNaTransacao);
+      client.release(transactionError);
     }
     if (!transitioned) {
       return fail("invalid_state", t("This case has already been answered by someone else."), 409, {
@@ -229,8 +229,8 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   return ok({ status: NEW_STATUS[action] }, { requestId });
 }
 
-/** O checkpoint durável da conversa, para a montagem do briefing. */
-async function checkpointDaConversa(
+/** The conversation's durable checkpoint, used to build the briefing. */
+async function conversationCheckpoint(
   pool: ReturnType<typeof getRequestPool>,
   organizationId: string,
   contactId: string,
