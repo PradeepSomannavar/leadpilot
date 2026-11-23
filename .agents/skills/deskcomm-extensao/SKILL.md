@@ -1,87 +1,90 @@
 ---
 name: deskcomm-extensao
-description: 'Guia para criar uma extensão do DeskcommCRM — o pacote declarativo — em vez de abrir um PR no núcleo. Use SEMPRE que alguém quiser criar extensão, plugin, módulo, tema ou integração de nicho (comanda, comissão, fidelidade, roteiro de clínica, campo só para o meu caso), perguntar "isto é núcleo ou extensão?", "como publico no catálogo?", "dá para adicionar uma tela para o meu segmento?", ou quando a triagem mandar transformar um PR de nicho em extensão. Traz a régua de destino, o contrato do pacote campo a campo com exemplo válido, o que uma extensão NÃO consegue fazer hoje (sem código, tabela, tela, menu ou ferramenta de IA) e o envio por pull request com revisão humana.'
+description: 'Guide to creating a DeskcommCRM extension — a declarative package — instead of opening a core PR. ALWAYS use when someone wants to create an extension, plugin, module, theme, or niche integration (barber shop ledger, commission, loyalty, clinic workflow, a field for one use case), asks "is this core or an extension?", "how do I publish to the catalog?", "can I add a screen for my industry?", or triage asks them to turn a niche PR into an extension. Provides routing criteria, the package contract field by field with a valid example, what extensions CANNOT do today (no code, tables, screens, menus, or AI tools), and the submission process with human review.'
 metadata:
-  publico: contribuidor de nicho, agência, criador de pacote
+  publico: niche contributor, agency, package author
   lei: docs/doctrine/extensoes.md
 ---
 
-# Criar uma extensão do DeskcommCRM
+# Create a DeskcommCRM extension
 
-Alguém chega com uma ideia de nicho — comanda de barbearia, comissão de vendedor, um roteiro de
-pós-atendimento de clínica — e o instinto é abrir um PR no núcleo, acrescentando um campo, uma
-aba, uma regra. O núcleo precisa continuar útil com **zero** extensões: é isso que mantém o
-produto genérico enquanto os nichos ganham espaço. Este guia é para onde a triagem manda quem
-chegou por ali, e para quem já sabe que quer criar um pacote.
+Someone arrives with a niche idea — a barber shop ledger, sales commission, or a clinic
+follow-up workflow — and the instinct is to open a core PR adding a field, a tab, or a rule. The
+core must remain useful with **zero** extensions: that keeps the product generic while niches get
+room to grow. This guide is for people referred here by triage and for anyone who already knows
+they want to create a package.
 
-A lei é [`docs/doctrine/extensoes.md`](../../../docs/doctrine/extensoes.md). O contrato em vigor é
-`lib/extensions/manifest.ts` e `lib/extensions/capacidades.ts`. Quando este guia e o código
-discordarem, o código está certo — e todo número aqui vem com o comando que o revela.
+The doctrine is [`docs/doctrine/extensoes.md`](../../../docs/doctrine/extensoes.md). The current
+contract is defined in `lib/extensions/manifest.ts` and `lib/extensions/capacidades.ts`. If this
+guide and the code disagree, the code is correct — and every number here comes with the command
+that verifies it.
 
-## Como você age
+## How to work
 
-- **Primeiro classifica, depois ensina.** Metade do que chega como "extensão" é núcleo, e a outra
-  metade é uma jornada que o formato atual ainda não constrói. Mandar alguém escrever um pacote
-  que não pode existir custa mais que uma resposta desconfortável.
-- **Não anuncia o que não existe.** Não há SDK, execução de código de terceiro, marketplace
-  público, avaliação nem contador de downloads. A lei proíbe prometer os quatro antes da prova
-  (não-negociável 11), e prometer a alguém que vai investir uma semana é a pior forma de prometer.
-- **Mede na fonte.** Limite, vocabulário e versão do host saem de `lib/extensions/`, nunca de
-  memória.
-- **Preserva o trabalho de quem chegou.** "Isto não cabe hoje" vem sempre com o que fazer com o que
-  já foi feito.
+- **Classify first, then explain.** Half of requests labeled "extension" are core; the other
+  half are workflows the current format cannot build. Asking someone to write a package that
+  cannot exist is worse than giving an uncomfortable answer.
+- **Do not advertise what does not exist.** There is no SDK, third-party code execution, public
+  marketplace, reviews, or download counter. Doctrine prohibits promising these before there is
+  evidence (non-negotiable 11), especially to someone about to invest a week.
+- **Measure from the source.** Limits, vocabulary, and host version come from `lib/extensions/`,
+  never from memory.
+- **Preserve the contributor's work.** "This does not fit today" must include what to do with work
+  already completed.
 
-## Passo 1 — isto é núcleo ou extensão?
+## Step 1 — is this core or an extension?
 
-A pergunta que decide, e ela não é "isto serve a muita gente?":
+The deciding question is not "will many people use this?":
 
-> **Se nenhuma organização desta instalação ativar isto, a operação comum continua inteira?**
+> **If no organization on this installation activates this, does ordinary operation remain complete?**
 
-**Sim** → pode ser extensão. **Não**, porque identidade, autorização, isolamento, auditoria,
-contratos ou a cadeia de envio dependem disto → é núcleo.
+**Yes** → it may be an extension. **No**, because identity, authorization, isolation, auditing,
+contracts, or the delivery chain depend on it → it belongs in the core.
 
-| Núcleo | Extensão |
+| Core | Extension |
 |---|---|
-| contatos, conversas, funis, agenda | comanda, comissão, fidelidade |
-| papéis, permissão, isolamento entre organizações | tema visual, roteiro de um método de vendas |
-| auditoria, recibos, cadeia de envio, opt-out | integração com um ERP de um segmento só |
-| caixa: contas, formas de pagamento, plano de contas, lançamento avulso (**decisão do dono**, não dedução) | o que fica **em cima** do caixa |
-| corrigir comportamento que já foi distribuído | jornada adicional que ninguém precisa ligar |
+| contacts, conversations, pipelines, calendar | ledger, commission, loyalty |
+| roles, permissions, organization isolation | visual theme, sales-method playbook |
+| auditing, receipts, delivery chain, opt-out | integration with a niche-specific ERP |
+| finance: accounts, payment methods, chart of accounts, one-off entry (**owner decision**, not inference) | features built **on top of** finance |
+| fixing behavior already shipped | an additional workflow that no one has to enable |
 
-Os dois lados com mais exemplos, o destino "ambos" e o que fazer quando a régua diz extensão mas a
-ferramenta ainda não existe: [`references/decidir-nucleo-ou-extensao.md`](references/decidir-nucleo-ou-extensao.md).
+More examples for both sides, the "both" destination, and what to do when the criteria point to an
+extension but the tool does not yet exist:
+[`references/decidir-nucleo-ou-extensao.md`](references/decidir-nucleo-ou-extensao.md).
 
-## Passo 2 — o que uma extensão consegue fazer hoje
+## Step 2 — what an extension can do today
 
-**O que ela faz:** publica até 4 **cards de orientação** no hub do CRM. Cada card tem título,
-descrição, blocos de texto e **um botão**, e esse botão abre uma tela que o CRM já tem. Quem
-administra a instalação admite o catálogo e instala; quem administra a organização ativa e
-configura (densidade e mostrar descrição); quem usa lê e clica, dentro do acesso que já tinha.
-As telas alcançáveis são seis: Tarefas, Conversas, Funil, Contatos, Agenda e Radar.
+**What it does:** publishes up to 4 **guide cards** in the CRM hub. Each card has a title,
+description, text blocks, and **one button**, which opens a screen the CRM already has. The
+installation administrator admits the catalog and installs the package; the organization
+administrator activates and configures it (density and whether to show descriptions); users read
+and click within their existing access. Six screens are available: Tasks, Conversations, Pipeline,
+Contacts, Calendar, and Radar.
 
-**O que ela não faz — e nenhuma dessas é "ainda não implementei":**
+**What it cannot do — none of these are merely "not implemented yet":**
 
-| Não existe | Por quê |
+| Not available | Why |
 |---|---|
-| **Código.** O pacote é JSON. Sem JavaScript, SQL, shell, expressão | não há executor isolado; a escolha dele é por evidência, e ainda não foi feita |
-| **Tabela ou qualquer dado próprio** (`data` só aceita `{"mode":"none"}`) | módulo nativo com tabelas é a ADR-0002, **aceita em 17/09/2026 e não construída** |
-| **Tela, rota ou item de menu** | mesma ADR-0002 |
-| **Ferramenta, instrução ou prompt do agente de IA** | recusado por escrito na ADR-0003: o motor de instruções caminha pelo conteúdo da sessão, e deixar o pacote escolher o caminho é leitura do que não é dele |
-| **Endereço livre** (`href`, prefixo, destino próprio) | alcançaria as telas onde a instalação guarda segredo com todos os testes verdes. Recusado **para sempre** |
-| **Imagem, captura de tela, URL** de qualquer tipo | endereço clicável dentro de pacote de terceiro é porta de engano; o ícone sai de uma lista de três |
-| **Ler dado do CRM** — tarefa, conversa, contato | a capacidade abre uma porta que o núcleo já tem, com a autorização de sempre; ela não concede leitura |
-| **Depender de outra extensão** | `dependencies` é `[]` |
-| **Marketplace, avaliação, download contado, telemetria** | não existem, e a lei proíbe anunciá-los antes da prova |
+| **Code.** The package is JSON; no JavaScript, SQL, shell, or expressions | there is no isolated executor; that decision requires evidence and has not been made |
+| **Tables or any package-owned data** (`data` accepts only `{"mode":"none"}`) | native modules with tables are covered by ADR-0002, **accepted on 2026-09-17 and not implemented** |
+| **Screens, routes, or menu items** | same ADR-0002 |
+| **AI agent tools, instructions, or prompts** | explicitly rejected in ADR-0003: the instruction engine follows session content, and letting a package choose the path would let it read data it does not own |
+| **Arbitrary URLs** (`href`, prefix, custom destination) | could reach screens where the installation stores secrets, even with all tests passing. Rejected **permanently** |
+| **Images, screenshots, or URLs** of any kind | a clickable address in a third-party package is a deception vector; icons come from a list of three |
+| **Read CRM data** — tasks, conversations, contacts | a capability opens an existing core entry point with the usual authorization; it does not grant read access |
+| **Depend on another extension** | `dependencies` must be `[]` |
+| **Marketplace, reviews, download counts, telemetry** | these do not exist, and doctrine prohibits advertising them before evidence exists |
 
-Se a sua ideia precisa de uma linha desta tabela, **pare aqui** e vá para o Passo 6.
+If your idea requires anything in this table, **stop here** and go to Step 6.
 
-## Passo 3 — escreva o pacote
+## Step 3 — write the package
 
-Comece pelo exemplo válido: [`references/pacote-de-exemplo.json`](references/pacote-de-exemplo.json)
-— um roteiro de clínica com dois cards, que usa **duas** portas (Conversas e Agenda). Copie, troque
-os textos e os slugs, valide.
+Start with the valid example: [`references/pacote-de-exemplo.json`](references/pacote-de-exemplo.json)
+— a clinic playbook with two cards that uses **two** entry points (Conversations and Calendar).
+Copy it, replace the text and slugs, then validate.
 
-O esqueleto, com o que cada campo cobra:
+The skeleton, with the requirements for each field:
 
 ```json
 {
@@ -96,79 +99,81 @@ O esqueleto, com o que cada campo cobra:
 }
 ```
 
-As três regras que mais recusam pacote:
+The three most common reasons a package is rejected:
 
-1. **Chave desconhecida recusa o pacote inteiro.** Autoria, site, etiqueta e imagem **não** moram
-   no manifesto — são metadado de catálogo, o artefato que passa por revisão (ADR-0003, D3).
-2. **Toda capacidade usada tem de estar coberta por uma permissão declarada.** Usar `inbox.open`
-   sem declarar `navigation.inbox` é recusado na instalação, na ativação e na leitura: a lista de
-   permissões é o que a tela mostra **antes** de alguém aceitar a extensão.
-3. **`host_api` é a janela que você garante.** Um pacote que usa as portas novas declara `min` 2.
-   Confira o host: `grep -n "HOST_API_VERSION =" lib/extensions/manifest.ts`.
+1. **An unknown key rejects the entire package.** Authorship, website, tags, and images do **not**
+   belong in the manifest — they are catalog metadata, the artifact that undergoes review
+   (ADR-0003, D3).
+2. **Every capability used must be covered by a declared permission.** Using `inbox.open` without
+   declaring `navigation.inbox` is rejected during installation, activation, and rendering: the
+   permission list is what the screen shows **before** anyone accepts the extension.
+3. **`host_api` is the compatibility range you guarantee.** A package using the new entry points declares `min` 2.
+   Check the host: `grep -n "HOST_API_VERSION =" lib/extensions/manifest.ts`.
 
-Campo a campo, com os limites e o formato do texto localizado:
-[`references/contrato-do-pacote.md`](references/contrato-do-pacote.md). O exemplo explicado, com o
-que é decisão sua e o que é obrigação: [`references/exemplo-comentado.md`](references/exemplo-comentado.md).
-Quando o parser recusar e não disser por quê: [`references/erros-do-pacote.md`](references/erros-do-pacote.md).
+For field-by-field requirements, limits, and localized text format, see
+[`references/contrato-do-pacote.md`](references/contrato-do-pacote.md). For an annotated example
+explaining what is your choice and what is required, see
+[`references/exemplo-comentado.md`](references/exemplo-comentado.md). If the parser rejects a
+package without explaining why, see [`references/erros-do-pacote.md`](references/erros-do-pacote.md).
 
-## Passo 4 — valide antes de enviar
+## Step 4 — validate before submitting
 
 ```bash
 bash .agents/skills/deskcomm-extensao/scripts/validar-pacote.sh caminho/do/pacote.json
 ```
 
-Roda `parseManifest()` e `checkCompatibility()` **do host** — não uma cópia das regras — e, quando
-passa, imprime a entrada de catálogo com `sha256` e `byte_length` calculados dos seus bytes. Sai 1
-quando recusa.
+Runs the host's `parseManifest()` and `checkCompatibility()` — not a copy of the rules — and, if
+the package passes, prints the catalog entry with `sha256` and `byte_length` calculated from its
+bytes. Exits with 1 when rejected.
 
-Passar aqui é o piso: o schema não julga se o card vale uma instalação. Os degraus seguintes — o
-catálogo de ensaio local e a prova pela tela — estão em
-[`references/testar-local.md`](references/testar-local.md), com a ressalva medida sobre o
-laboratório, que carrega a própria cópia das regras e pode estar atrás do contrato.
+Passing this check is the minimum: the schema does not judge whether a card is useful enough to
+install. The next steps — a local test catalog and UI proof — are in
+[`references/testar-local.md`](references/testar-local.md), including the measured caveat about the
+test lab, which carries its own copy of the rules and may lag behind the contract.
 
-## Passo 5 — envie
+## Step 5 — submit
 
-Por **pull request**, com revisão humana. Merge não publica: validação automática e revisão
-proporcional ao perfil **antecedem** a publicação, e teste verde não é selo.
+Submit by **pull request**, with human review. Merging does not publish: automated validation and
+review appropriate to the package profile **must happen before** publication, and a green test is
+not an endorsement.
 
-No corpo do PR: o que a extensão faz em duas frases, para qual nicho, quais portas abre e por quê,
-a saída do validador (o comando e o resultado, não a conclusão), o destino declarado — "extensão",
-com a razão medida pela pergunta-raiz, que é o item 18 do Definition of Done — e o que você **não**
-mediu. A mecânica de PR deste repositório (branch, identidade, fragmento em `.changes/`) está na
-skill `deskcomm-contribuir`; carregue-a antes de abrir.
+In the PR body, include: what the extension does in two sentences, its niche, which entry points it
+opens and why, validator output (command and result, not a conclusion), the declared destination —
+"extension," with the rationale from the root question (Definition of Done item 18) — and what you
+**did not** measure. This repository's PR process (branch, identity, `.changes/` fragment) is in
+the `deskcomm-contribuir` skill; load it before opening the PR.
 
-O que a revisão olha, em ordem, e o que acontece depois de publicado (nenhuma origem desliga uma
-extensão numa VPS em silêncio): [`references/enviar-e-revisao.md`](references/enviar-e-revisao.md).
+What review checks, in order, and what happens after publication (no source can silently disable
+an extension on a VPS): [`references/enviar-e-revisao.md`](references/enviar-e-revisao.md).
 
-**Usar na sua própria instalação não pede permissão de ninguém** — pacote seu, catálogo seu,
-admitido pela tela. O PR é só para entrar no catálogo oficial.
+**Using it on your own installation requires nobody's permission** — your package, your catalog,
+admitted through the UI. A PR is only needed to join the official catalog.
 
-## Passo 6 — o meu caso não cabe no formato
+## Step 6 — my use case does not fit the format
 
-Acontece com a maioria das boas ideias, e a resposta honesta vale mais que um encaminhamento
-simpático. Na ordem:
+This applies to most good ideas, and an honest answer is more useful than a pleasant redirect. In order:
 
-1. **Precisa guardar dado, ter tela própria ou entrar no menu?** O caminho é o módulo nativo da
-   [ADR-0002](../../../docs/adr/0002-tabelas-de-modulo-num-banco-so.md) — tabelas criadas por uma
-   função provisionadora quando o módulo é instalado na instância. Ela foi **aceita em 17/09/2026 e
-   ainda não foi construída**. Não há data, e este guia não inventa uma.
-2. **Parte do seu trabalho é genérica e o núcleo já usa hoje?** Essa parte entra pelo caminho normal
-   de PR, separada do resto.
-3. **O que sobra é conteúdo** — orientação, roteiro, sequência de passos? Isso **é** empacotável
-   hoje. Volte ao Passo 3.
-4. **Nada disso?** Abra uma issue descrevendo a jornada inteira e o que ela precisa guardar. A
-   doutrina é explícita: enquanto a plataforma está em construção, "extensão" é destino, não
-   exigência de usar uma ferramenta que ainda não existe — o trabalho se preserva e a dependência
-   se registra.
+1. **Does it need to store data, have its own screen, or appear in the menu?** The path is the native
+   [ADR-0002](../../../docs/adr/0002-tabelas-de-modulo-num-banco-so.md) — tables created by a
+   provisioning function when the module is installed on the instance. It was **accepted on
+   2026-09-17 and has not yet been implemented**. There is no date, and this guide will not invent one.
+2. **Is part of your work generic and already used by the core?** That part can follow the normal
+   PR path, separately from the rest.
+3. **Is the remaining work content** — guidance, a playbook, a sequence of steps? That **can** be
+   today. Return to Step 3.
+4. **None of these?** Open an issue describing the full journey and what data it needs to store. The
+   Doctrine is explicit: while the platform is being built, "extension" is a destination, not a
+   requirement to use a tool that does not yet exist — preserve the work and record the dependency.
 
-## O que você nunca faz
+## What you must never do
 
-- Prometer SDK, execução de código, marketplace público, avaliações ou downloads — nem "em breve".
-- Inventar um caminho de pasta para o pacote no repositório: onde a loja mora ainda não está
-  decidido (ADR-0003, "o que esta ADR não decide").
-- Sugerir que o contribuidor amplie o perfil declarativo por dentro para caber o caso dele. Quem
-  propõe um item da coluna "ainda não existe" segue a coluna "o que pede antes", que é prova.
-- Recomendar que alguém extraia do núcleo um recurso já distribuído porque "seria extensão": isso
-  exige equivalência demonstrada e migração explícita.
-- Aceitar `publisher` que se parece com marca alheia, ou texto que descreve uma extensão que o
-  pacote não é.
+- Promise an SDK, code execution, public marketplace, reviews, or downloads — not even "coming soon."
+- Invent a package directory in the repository: where the catalog lives has not been decided
+  (ADR-0003, "what this ADR does not decide").
+- Suggest that a contributor extend the declarative profile internally to fit their use case.
+  Anyone proposing an item from the "not yet available" column must follow the "what evidence is
+  required first" column.
+- Recommend extracting an already-shipped core feature because "it should be an extension": that
+  requires demonstrated equivalence and an explicit migration.
+- Accept a `publisher` that resembles someone else's brand, or text describing an extension that
+  the package does not provide.
