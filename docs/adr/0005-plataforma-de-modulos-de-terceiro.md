@@ -1,28 +1,29 @@
-# ADR-0005 — Plataforma de módulos de terceiro: o host compila, o terceiro declara, o código dele nunca entra no processo
+# ADR-0005 — Third-Party Module Platform: The Host Compiles, Third Parties Declare, Their Code Never Enters the Process
 
-- **Status:** Aceita (14/10/2026, escolhas pela recomendação, delegadas pelo dono) — ver *Decisões do dono*. O endereço da escolha 5 foi aceito em 26/10/2026; infraestrutura e publicação ainda precisam de comprovação
+- **Status:** Accepted (2026-10-14, choices accepted as recommended and delegated by the owner) — see *Owner decisions*. The choice-5 address was accepted on 2026-10-26; infrastructure and publication still require proof
 - **Data:** proposta em 2026-10-02; aceita em 2026-10-14
 - **Contexto medido em:** `efed1d574` (`main` de 01/10) e nos 1.029 forks públicos do repositório. **Revisada contra `ccbae41fd`** (`main` de 14/10), depois de a onda 1 começar a ser construída — ver *Estado da construção*
-- **Lei que muda:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md) (não-negociáveis 2 e 9 emendados no mesmo PR que aceita esta ADR; o 11 continua valendo como está), [ADR-0002](0002-tabelas-de-modulo-num-banco-so.md) (o marco 4 que a D9 deixou aberto) e [ADR-0003](0003-perfil-declarativo-v2-portas-nomeadas-e-vitrine.md) (D1 e D5)
+- **Doctrine changed:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md) (non-negotiables 2 and 9 amended in the same PR that accepts this ADR; 11 remains unchanged), [ADR-0002](0002-tabelas-de-modulo-num-banco-so.md) (milestone 4 left open by D9), and [ADR-0003](0003-perfil-declarativo-v2-portas-nomeadas-e-vitrine.md) (D1 and D5)
 
-> **Ordem dos fatos, para quem chega agora.** Esta ADR foi escrita em 02/10 e ficou aberta como
+> **Timeline, for readers joining now.** This ADR was written on 10/02 and remained open as a
 > proposta. Em 08/10, o PR #2334 (`40d03e2de`) construiu a primeira peça da onda 1 citando-a por
 > número e por decisão (D3, D4), antes de ela ser aceita. O texto abaixo descreve **o que existe**
 > onde a `main` já construiu, e marca como *falta* o que ainda não foi feito.
 
 ---
 
-## Contexto
+## Context
 
-### O pedido
+### The request
 
-Um membro da comunidade propôs o que o Perfex CRM tem: uma porta de entrada oficial para módulos, em
+A community member proposed a feature like Perfex CRM's: an official entry point for modules, instead
 vez de um fork por nicho. Hoje quem precisa de dentista, barbeiro, imobiliária ou delivery copia o
 repositório inteiro. O pedido é que o Core continue genérico e evolua no centro, enquanto módulos
 independentes acrescentam telas, automações, integrações e dados — com a possibilidade de serem
 vendidos.
 
-Em 01/10 (`efed1d574`), o produto já tinha algo chamado "extensões", e ele **não** era isso: um pacote
+On 10/01 (`efed1d574`), the product already had something called "extensions," but it was **not**
+that: a package
 JSON de até 64 KiB que contribui cards de orientação e botões para destinos fixos. Não executava, não
 guardava dado, não tinha tela própria. Desde o #2334 (08/10), o perfil `data` guarda dado — é a
 primeira peça desta ADR — e existe também a permissão `theme.apply`. Confirme o vocabulário em vigor
@@ -33,14 +34,14 @@ grep -n 'EXTENSION_PERMISSIONS\|EXTENSION_CAPABILITIES' -A16 lib/extensions/capa
 grep -n "profile:" lib/extensions/manifest.ts
 ```
 
-### A demanda, medida nos forks (não suposta)
+### Demand measured in forks (not assumed)
 
-A decisão de onde abrir ganchos não saiu de intuição. Foram listados os 1.029 forks; 362 receberam
+A decision about where to add extension points was not based on intuition. We listed 1,029 forks; 362 received
 push depois de criados, 360 puderam ser comparados com a `main`, e 130 estavam à frente. Dos 128 com
 diff próprio (excluídos dois outliers: um app diferente e um despejo de 49 mil linhas num commit), o
 resultado é:
 
-| Régua | Número |
+| Metric | Value |
 |---|---|
 | Linhas do diff em **arquivos novos** | **76%** |
 | Linhas em arquivos que já existiam | 24% (12,2% em `lib`/`api`/`workers`, 11,8% em UI) |
@@ -49,10 +50,10 @@ resultado é:
 | Forks que criaram liga/desliga de módulo **por organização** | ≥ 7 |
 | Forks que criaram cobrança/planos | ≥ 7 |
 
-O resto dos 47,1% é conserto de bug genérico do Core (cerca de metade dos consertos — caminho de
+The remaining 47.1% consists of generic Core bug fixes (about half of all fixes — the contribution path,
 contribuição, não de API), personalização de tela, ou retrabalho que o fork criou para si mesmo.
 
-Duas consequências diretas:
+Two direct consequences:
 
 1. **A plataforma deve cobrir primeiro a ADIÇÃO**, que é onde estão três quartos das linhas. Um
    sistema de ganchos no caminho quente do atendimento resolveria menos de um décimo da demanda e é
@@ -62,7 +63,7 @@ Duas consequências diretas:
    modificação e atraso é −0,06 (n=60). O custo real aparece como trabalho de merge (≥101 commits de
    sync ou renumeração de migration em 35 forks) e como retrabalho.
 
-### O que já existe e vira o esqueleto
+### Existing components that form the skeleton
 
 O caminho de módulo oficial da ADR-0002 **foi construído e tem consumidores reais**. Ele já traz o
 registro por instalação, a trava, o recibo idempotente, a proteção das tabelas e a conferência que

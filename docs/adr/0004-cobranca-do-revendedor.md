@@ -1,25 +1,26 @@
-# ADR-0004 — Cobrança do revendedor: o dono da instalação cobra as empresas que atende
+# ADR-0004 — Reseller Billing: The Installation Owner Bills the Companies They Serve
 
-- **Status:** aceito em 2026-09-29 pelo dono do produto, junto com o desenho e as decisões D-1…D-14 dele
+- **Status:** accepted by the product owner on 2026-09-29, together with the design and its D-1…D-14 decisions
 - **Data:** 2026-09-29
 - **Contexto medido em:** `9b63075bf` (topo de `origin/main` em 29/09/2026); o peso das tabelas, num Postgres 17 descartável no mesmo dia
-- **Lei que muda quando aceita:** [`docs/doctrine/operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md) — §0, §1, a brecha "Faturamento e planos" da §3 e as proibições 2 e 3 da §4 — e, **só para este caso**, a condição 2 da [ADR-0002](0002-tabelas-de-modulo-num-banco-so.md)
-- **Desenho que a detalha:** [`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`](../superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md)
+- **Doctrine changed by acceptance:** [`docs/doctrine/operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md) — §0, §1, the "Billing and plans" gap in §3, and prohibitions 2 and 3 in §4 — and, **only for this case**, condition 2 of [ADR-0002](0002-tabelas-de-modulo-num-banco-so.md)
+- **Detailed design:** [`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`](../superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md)
 
 ---
 
-## Contexto
+## Context
 
-O produto tinha duas respostas escritas para "quem cobra quem":
+The product had two written answers to "who bills whom":
 
-1. **O mantenedor não vende assinatura.** O software é MIT, completo e sem versão paga; o projeto
+1. **The maintainer does not sell subscriptions.** The software is MIT-licensed, complete, and has
+   no paid edition; the project
    se sustenta por infraestrutura, na parceria de VPS ([`VISION.md`](../../VISION.md), "Modelo do
    projeto").
-2. **O operador de agentes cobra retainer por cliente operado.** Decidido em 13/09/2026
+2. **The agent operator charges a retainer per customer served.** Decided on 2026-09-13
    ([`operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md) §0 e a spec 19). O faturamento
    desse eixo continua proibido antes do primeiro operador que paga (§4, proibição 2).
 
-Uma terceira pessoa já existia e não tinha ferramenta: **quem instala o sistema para outras
+There was already a third stakeholder with no tooling: **the person who installs the system for other
 empresas e cobra por isso**. O guia de marca própria autoriza desde sempre — "você pode modificar,
 hospedar para terceiros, revender e cobrar o que quiser" ([`docs/white-label.md`](../white-label.md)) —,
 e a instalação já é multiempresa, com marca por instalação e por organização. O que falta é o dono
@@ -27,15 +28,15 @@ da instalação transformá-la num SaaS próprio: criar planos, dar teste gráti
 receber por um checkout hospedado, avisar quem atrasa, suspender depois de uma tolerância e liberar
 sozinho quando o pagamento entra.
 
-Três fatos moldam a decisão:
+Three facts shape this decision:
 
-| Fato | Onde foi medido |
+| Fact | Measurement source |
 |---|---|
 | A suspensão de empresa que existe hoje troca `organizations.status` (com data, motivo e autor) e nada mais corta: a IA, as automações e o envio de mensagens não leem esse status. As exceções que já o leem, como a rodada de campanhas, estão enumeradas junto com os pontos de corte que faltam | o `update` de status em `app/api/v1/admin/tenants/[id]/suspend/route.ts`; §4 do desenho |
 | As travas que um plano precisa — pessoas, números conectados, teste grátis na criação da empresa — têm de morar em tabelas do núcleo: `user_organizations`, `channel_sessions`, `organizations` | §2.6 e §5 do desenho |
 | A VPS de quem instala não compila código: ela baixa imagem pronta, e o `update.sh` regrava a imagem a cada atualização | `hostgator-setup-kit/update.sh`; [doutrina de packaging](../doctrine/packaging.md) |
 
-### A tentativa anterior (PR #307)
+### The previous attempt (PR #307)
 
 O PR #307 ("Pivot SaaS pago (Genesisia Contabilidade): billing Asaas + fundação contábil") propôs
 outra coisa: uma **instância hospedada paga**, sob uma marca, vendendo assinatura — o eixo 1
@@ -47,11 +48,11 @@ registrada, não herança de código.
 
 ---
 
-## Decisão
+## Decision
 
-### D1 — Existe um terceiro eixo de dinheiro, e ele é de quem instala
+### D1 — There is a third revenue stream, and it belongs to the installer
 
-| Eixo | Quem cobra | De quem, e como | Onde está decidido |
+| Stream | Who bills | Whom and how | Where it was decided |
 |---|---|---|---|
 | 1 | o mantenedor | de ninguém: não vende assinatura; o projeto vive de infraestrutura | [`VISION.md`](../../VISION.md) |
 | 2 | o operador de agentes | das empresas que ele opera: retainer por cliente operado | [`operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md) §0; spec 19 |
@@ -60,7 +61,7 @@ registrada, não herança de código.
 Os três convivem. O eixo 3 não autoriza o eixo 1 a vender nada, e não constrói o faturamento do
 eixo 2.
 
-### D2 — Capacidade do núcleo, com chave da instalação, desligada por padrão
+### D2 — Core capability, controlled by an installation key and off by default
 
 - A cobrança entra no código de toda instalação e chega pelo `update.sh` como qualquer correção.
   Fica desligada até o dono da instalação ligá-la em `/admin/sistema`. A chave mora em
@@ -74,20 +75,20 @@ eixo 2.
 - As duas tabelas da cobrança (planos e assinaturas) nascem vazias no banco de **toda**
   instalação, inclusive de quem nunca liga a chave. O peso está medido na seção seguinte.
 
-### D3 — Empresa sem assinatura é isenta
+### D3 — A company without a subscription is exempt
 
 Não há estado "isenta": empresa sem linha de assinatura não tem cobrança, limite nem régua. Isso
 cobre de uma vez a empresa do próprio dono, toda empresa que existia antes de ligar a chave e quem
 o dono isentar.
 
-### D4 — O provedor é insumo, não fonte de regra
+### D4 — The provider is an input, not a source of business rules
 
 Teste grátis, régua de atraso e limites moram no nosso banco. O provedor responde só "há assinatura
 viva e paga?", "está devendo?" e "foi cancelada?", e responde por releitura na API dele, nunca pelo
 corpo de um aviso recebido. Um provedor por vez para assinatura nova; as antigas seguem no provedor
 em que nasceram (decisão D-8).
 
-### D5 — A suspensão que suspende vem antes, e vale sem a chave
+### D5 — Effective suspension comes first and applies even when the feature is disabled
 
 Uma empresa suspensa — pelo dono, por motivo administrativo, ou pela régua, por falta de
 pagamento — para de gastar e de falar: nenhuma IA roda, nada sai, a sessão cai numa tela própria,
@@ -95,7 +96,7 @@ token e MCP recebem 403. Mensagem que chega continua gravada, e a LGPD nunca é 
 conserta a suspensão administrativa de hoje, vale para toda instalação e é o primeiro PR da
 entrega, antes de qualquer linha de cobrança.
 
-### D6 — As decisões de produto estão no desenho
+### D6 — Product decisions are documented in the design
 
 As 14 decisões do dono (D-1…D-14: prazo de tolerância, troca de plano só na virada paga, convites
 fora do limite, o que a suspensão corta e o que deixa passar, entre outras) estão na tabela do topo

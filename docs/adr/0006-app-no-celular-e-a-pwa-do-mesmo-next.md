@@ -1,21 +1,21 @@
-# ADR-0006 — O app no celular é a PWA instalada a partir do mesmo Next.js
+# ADR-0006 — The Mobile App Is the PWA Installed from the Same Next.js App
 
-- **Status:** aceito em 2026-10-20 pelo dono do produto, com as decisões (a)…(e) da seção *Decisões do dono*
+- **Status:** accepted by the product owner on 2026-10-20, with decisions (a)…(e) in *Owner decisions*
 - **Data:** 2026-10-20
 - **Contexto medido em:** `b89b5a085` (topo de `origin/main` em 20/10/2026)
-- **Doc que muda junto:** [`docs/design-system/screen-flow/07-responsive-strategy.md`](../design-system/screen-flow/07-responsive-strategy.md) — a premissa de foco ("mobile não é foco") deixa de valer
+- **Document updated alongside this ADR:** [`docs/design-system/screen-flow/07-responsive-strategy.md`](../design-system/screen-flow/07-responsive-strategy.md) — the premise that "mobile is not a focus" no longer applies
 
 ---
 
-## Contexto
+## Context
 
-Membros da comunidade pedem um app para os atendentes: abrir pelo ícone, receber o aviso de
-mensagem nova com o navegador fechado e responder dali. A pergunta não é "temos app?", e sim
-"o que falta para o que já existe virar um app".
+Community members have asked for an app for agents: launch it from an icon, receive new-message
+alerts with the browser closed, and reply from there. The question is not "do we have an app?" but
+"what is missing to turn what already exists into an app?"
 
-O que já existe, conferido em `b89b5a085` (os caminhos são a régua — reconfira antes de citar):
+What already exists, verified at `b89b5a085` (the paths are the source of truth — recheck before citing):
 
-| Peça | Onde | Estado |
+| Component | Location | Status |
 | --- | --- | --- |
 | Manifest com a marca da instalação | `app/manifest.ts` | `display: standalone`, `start_url: /app`, nome de `marcaDaSaida()`; dinâmico porque a imagem é construída sem marca |
 | Ícone do app em runtime | `app/app-icon/[size]/route.ts` + `lib/branding/icone-do-app` | 192 e 512 px, desenhados da marca da instalação |
@@ -24,56 +24,56 @@ O que já existe, conferido em `b89b5a085` (os caminhos são a régua — reconf
 | Tela de avisos | `app/app/settings/notifications/page.tsx` | diz a verdade sobre o push estar ou não disponível (`vapidPronto()`) |
 | Casca de celular | `components/shell/BarraInferior.tsx` (barra de abas), `components/shell/MobileSidebar.tsx`, `lib/ui/rodape-ocupado.tsx`, `viewportFit: "cover"` em `app/layout.tsx` | safe-area, piso de 44 px; medição em `evidence/celular-quase-nativo-20261005/LEIA.md` |
 
-Ou seja: o produto já é quase uma PWA instalável. Faltam peças de acabamento (par VAPID que
-nasce com a instalação, ícone do iPhone, manifest completo, um caminho guiado para instalar) e
-telas que hoje funcionam no celular mas não foram desenhadas para o toque.
+In other words, the product is already almost an installable PWA. It needs a few finishing touches
+(a VAPID key pair generated during installation, an iPhone icon, a complete manifest, and a guided
+installation flow), plus screens that work on mobile but were not designed for touch.
 
-Duas restrições de plataforma moldam o espaço de soluções:
+Two platform constraints shape the solution space:
 
-1. **Service worker e Web Push exigem contexto seguro (HTTPS).** Uma instalação acessada por
+1. **Service workers and Web Push require a secure context (HTTPS).** An installation accessed over
    `http://IP` não pode ter app instalado nem push, por regra do navegador, não nossa.
-2. **No iPhone, Web Push só existe para o site adicionado à tela de início** (iOS 16.4+), e o
+2. **On iPhone, Web Push is available only for a site added to the home screen** (iOS 16.4+), and
    Safari exige que todo push recebido mostre uma notificação.
 
-## Decisões
+## Decisions
 
-### D1 — Uma PWA, servida pelo mesmo Next.js e pelas mesmas rotas `/app`
+### D1 — One PWA, served by the same Next.js app and `/app` routes
 
 O app instalado é o próprio produto aberto em janela própria. Mesma imagem Docker, mesma
 autenticação, mesmas rotas, mesmo registro de navegação (`lib/navigation/registry.ts`). Uma
 tela nova feita para o laptop aparece no celular no mesmo deploy, e vice-versa.
 
-### D2 — Sem rotas paralelas de celular (`/m/*`)
+### D2 — No parallel mobile routes (`/m/*`)
 
 A tela se adapta por largura e por tipo de ponteiro (`pointer-coarse`), como a casca já faz.
 Não existe um segundo conjunto de páginas para manter em paralelo.
 
-### D3 — Um service worker escrito à mão, sem gerador
+### D3 — One hand-written service worker, with no generator
 
 `public/notify-sw.js` continua sendo o único service worker. Nada de Serwist, `next-pwa` ou
 outro plugin que gere SW no build.
 
-### D4 — Nenhum dado de atendimento guardado no aparelho
+### D4 — No customer-service data stored on the device
 
 O SW não faz cache de API, de HTML autenticado nem de mídia. A única coisa que ele responde
 sozinho é uma **página offline neutra** — sem nome de contato, sem texto de mensagem — quando
 uma navegação falha por falta de rede. Requisições que não são navegação passam direto.
 
-### D5 — Ícone e nome do app são os da instalação
+### D5 — The app icon and name belong to the installation
 
 O manifest e o ícone continuam saindo de `platform_branding` (via `marcaDaSaida()` e
 `marcaDaInstalacao()`), nunca de `organizations.settings.branding`. Ver decisão (d).
 
-### D6 — O par VAPID nasce com a instalação e nunca é trocado
+### D6 — The VAPID key pair is generated during installation and never replaced
 
 O kit gera o par na instalação e, no `update.sh`, gera **só se estiver vazio**. Nenhum script
 regrava um par existente: trocar a chave invalida a inscrição de todo aparelho já instalado, e
 cada atendente teria de reativar os avisos à mão. Operador não edita `.env` para ter push
 (doutrina de packaging, `docs/doctrine/packaging.md`).
 
-## Alternativas recusadas
+## Rejected alternatives
 
-| Alternativa | Por que não |
+| Alternative | Why not |
 | --- | --- |
 | **App nativo** (React Native, Expo, Swift/Kotlin) | Segunda base de código para um time que já mantém uma. E colide com a marca própria: um binário de loja carrega um nome e um ícone fixos, enquanto cada instalação tem os seus — seria um build por revendedor, o oposto de "uma imagem serve todas as marcas" |
 | **Wrapper ou TWA agora** (Capacitor, Bubblewrap) | Só se justifica com presença em loja, que a decisão (e) deixou fora da primeira versão. Exige vínculo de domínio por instalação e build por marca. Fica como caminho aberto **depois** da F1, se a demanda por loja aparecer — a PWA é a base que um TWA embrulha, nada se perde |
@@ -82,7 +82,7 @@ cada atendente teria de reativar os avisos à mão. Operador não edita `.env` p
 | **Offline de verdade** (fila de envio, conversas no aparelho) | O atendimento depende do servidor: o envio passa pelo WhatsApp com cadência controlada, e uma fila no aparelho reenviando ao voltar a rede pode mandar fora de hora ou em dobro. E dado de contato no aparelho é dado pessoal fora do controle da instalação. A página offline neutra cobre o caso real (metrô, elevador) |
 | **Afrouxar `SameSite` do cookie de sessão** | O cookie é `SameSite=Strict` por doutrina (`CLAUDE.md`, *Stack canônica*), e nada na PWA precisa de outra coisa: o app abre na própria origem. Se algum fluxo parecer pedir isso, a resposta é uma tela intermediária na origem, não mudar o cookie |
 
-## Decisões do dono (2026-10-20)
+## Owner decisions (2026-10-20)
 
 - **(a) Conteúdo na tela bloqueada é configurável por empresa.** O padrão é **o nome do
   contato, sem o texto da mensagem**. A empresa pode escolher mostrar mais ou menos.
@@ -93,9 +93,9 @@ cada atendente teria de reativar os avisos à mão. Operador não edita `.env` p
 - **(d) Ícone e nome do app são os da INSTALAÇÃO**, não da organização (D5).
 - **(e) Sem presença em loja (Play Store) na primeira versão.**
 
-## Fases
+## Phases
 
-| Fase | Nome | O que entra |
+| Phase | Name | Scope |
 | --- | --- | --- |
 | **F0** | Avisos certos | O que já se envia hoje passa a respeitar a decisão (a); o clique no aviso abre a conversa certa; a tela de avisos diz o que está e o que não está disponível naquela instalação |
 | **F1** | Instala e avisa | Par VAPID gerado pelo kit e nunca rotacionado (D6); manifest completo (`id`, `description`, cores, ícone `maskable`); ícone do iPhone (`apple-touch-icon`, que o `app/layout.tsx` ainda não declara); tela de instalação guiada, por sistema (Android, iPhone), com o aviso da decisão (c); SW que **sempre** mostra a notificação ao receber push — hoje `public/notify-sw.js` não mostra quando há janela visível, e o Safari exige que todo push vire notificação; página offline neutra (D4) |
