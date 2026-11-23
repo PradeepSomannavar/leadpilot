@@ -347,409 +347,409 @@ The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preser
 
 ### admin-dashboard
 
-- **D019 · leitura.** O cartão 'Alertas WAHA' e os alertas de WhatsApp não funcionam: a rota filtra channel_sessions.status em ('ban_suspected', 'disconnected_unexpected') ou 'disconnected' (app/api/v1/admin/dashboard/kpis/route.ts:80 e 121), mas o schema só aceita STARTING, SCAN_QR_CODE, WORKING, STOPPED e FAILED…
-- **D020 · leitura.** 'Pendentes >10min' e o alerta 'Overflow' contam só status = 'pending' (kpis/route.ts:73 e 170) e ignoram 'open', embora a fila canônica seja open + pending (lib/schemas/messaging.ts:285).
-- **D021 · leitura.** A contagem de alertas para em 20: kpis/route.ts:339 corta antes de devolver, e AlertsBanner.tsx:39 mostra esse total cortado como se fosse o total real.
-- **D022 · leitura.** O alerta de Overflow lê no máximo 2000 conversas pendentes da instalação inteira (kpis/route.ts:171).
-- **D023 · leitura.** O cartão 'Budgets IA' e o alerta 'IA Budget' usam o contador ai_budgets.current_month_consumed_cents, que só acumula e é recalculado apenas no install.sh ou no update.sh (baseline.sql:11500-11516 e 13232-13235). Fonte: `kpis/route.ts:229-253`.
-- **D024 · leitura.** 'LGPD em Risco' exclui os pedidos com status 'failed' (kpis/route.ts:86 e 137).
-- **D025 · leitura.** O canal em tempo real 'alerts-platform' tem quem escuta (hooks/useAlertsRealtime.ts:39), mas ninguém transmite nele: a única outra ocorrência só cria o canal (lib/realtime/channels.ts:13).
-- **D026 · leitura.** Jargão e rótulos inconsistentes na tela para leigos: 'Visão cross-tenant' (_client.tsx:48), 'Tenants Ativos' (KPICards.tsx:57), 'Alertas WAHA' (KPICards.tsx:79), 'Overflow' (AlertItem.tsx:20). Fonte: `(kpis/route.ts:287`.
+- **D019 · code review.** The 'Alertas WAHA' card and WhatsApp alerts do not work: the route filters channel_sessions.status for ('ban_suspected', 'disconnected_unexpected') or 'disconnected' (app/api/v1/admin/dashboard/kpis/route.ts:80 and 121), but the schema accepts only STARTING, SCAN_QR_CODE, WORKING, STOPPED, and FAILED…
+- **D020 · code review.** 'Pendentes >10min' and the 'Overflow' alert count only status = 'pending' (kpis/route.ts:73 and 170), ignoring 'open', even though the canonical queue is open + pending (lib/schemas/messaging.ts:285).
+- **D021 · code review.** The alert count stops at 20: kpis/route.ts:339 truncates the result before returning it, and AlertsBanner.tsx:39 presents that truncated count as the actual total.
+- **D022 · code review.** The Overflow alert reads at most 2,000 pending conversations across the entire installation (kpis/route.ts:171).
+- **D023 · code review.** The 'Budgets IA' card and 'IA Budget' alert use ai_budgets.current_month_consumed_cents, a counter that only increases and is recalculated only by install.sh or update.sh (baseline.sql:11500-11516 and 13232-13235). Source: `kpis/route.ts:229-253`.
+- **D024 · code review.** 'LGPD em Risco' excludes requests with status 'failed' (kpis/route.ts:86 and 137).
+- **D025 · code review.** The 'alerts-platform' realtime channel has a listener (hooks/useAlertsRealtime.ts:39), but nothing broadcasts on it: the only other occurrence just creates the channel (lib/realtime/channels.ts:13).
+- **D026 · code review.** Jargon and inconsistent labels appear on the screen for nontechnical users: 'Visão cross-tenant' (_client.tsx:48), 'Tenants Ativos' (KPICards.tsx:57), 'Alertas WAHA' (KPICards.tsx:79), and 'Overflow' (AlertItem.tsx:20). Source: `(kpis/route.ts:287`.
 
 ### admin-destinos-internos
 
-- **D027 · leitura.** lib/recursos-opcionais/catalogo.ts:212 descreve Destinos internos como algo que 'Libera endereços da rede interna, como um modelo de IA rodando na própria máquina.' Isso é falso. Fonte: `(lib/ai/provider-validators.ts:351,`.
-- **D028 · leitura.** app/app/ai/providers/_components/PainelDeProvedores.tsx:661 aponta um caminho que não existe: 'só funciona se quem administra a instalação o tiver liberado em Destinos internos — e, mesmo liberado, ele não vale para o endereço que esta empresa escolhe aqui'.
-- **D029 · hipótese.** Mesmo liberado na lista, um endereço interno com http é recusado no servidor de verdade: unsafe_url:https_required (outbound-url.ts:28-30) roda antes da exceção da lista (destinos-internos-autorizados.ts:300-303).
-- **D030 · leitura.** app/admin/(protected)/destinos-internos/_form.tsx:28: depois de salvar, o campo não é atualizado com a lista que de fato foi gravada (sem duplicatas e normalizada pela action em updateDestinosInternos.ts:64-74).
-- **D031 · leitura.** Só o processo do site zera a lista guardada depois de salvar (destinos-internos-autorizados.ts:265).
+- **D027 · code review.** lib/recursos-opcionais/catalogo.ts:212 describes Destinos internos as something that 'Libera endereços da rede interna, como um modelo de IA rodando na própria máquina.' This is false. Source: `(lib/ai/provider-validators.ts:351,`.
+- **D028 · code review.** app/app/ai/providers/_components/PainelDeProvedores.tsx:661 points to a path that does not exist: 'só funciona se quem administra a instalação o tiver liberado em Destinos internos — e, mesmo liberado, ele não vale para o endereço que esta empresa escolhe aqui'.
+- **D029 · hypothesis.** Even when allowlisted, an internal address using HTTP is rejected by the actual server: unsafe_url:https_required (outbound-url.ts:28-30) runs before the allowlist exception (destinos-internos-autorizados.ts:300-303).
+- **D030 · code review.** app/admin/(protected)/destinos-internos/_form.tsx:28: after saving, the field is not updated with the list actually stored (deduplicated and normalized by the action in updateDestinosInternos.ts:64-74).
+- **D031 · code review.** Only the site process clears the cached list after saving (destinos-internos-autorizados.ts:265).
 
 ### admin-email
 
-- **D032 · leitura.** O campo 'Nome que aparece como remetente' (app/admin/(protected)/email/_form.tsx:216) é ignorado em convites, entrega da LGPD e avisos de prazo.
-- **D033 · leitura.** A explicação da 'Chave do serviço de e-mail' (lib/instalacao/catalogo.ts:126-127) diz 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'.
-- **D034 · leitura.** A tela não diz qual serviço externo é aceito. Fonte: `(lib/email/resend.ts:71-74`.
-- **D035 · leitura.** Salvar no quadro 'Serviço externo de envio' não atualiza o resto da tela. salvarConfiguracaoDaInstalacao e voltarConfiguracaoAoPadrao só chamam revalidatePath('/admin/configuracao') (app/actions/admin/salvarConfiguracaoDaInstalacao.ts:114,144), e CampoEditavel não chama router.refresh().
-- **D036 · leitura.** O fluxo do servidor próprio obriga a salvar antes de testar. 'Testar conexão' confere só o que está salvo (lib/email/smtp.ts:97-99), e salvar já desvia TODO o envio para o servidor próprio, sem volta automática ao serviço externo (lib/email/roteador.ts:14-29, 83-85).
-- **D037 · leitura.** A tarja de aviso usa jargão e um endereço como texto de link: 'Sem SMTP configurado' e 'Configurar em /admin/email' (components/admin/AvisoSemSmtp.tsx:42,51). Fonte: `(components/admin/AdminSidebar.tsx:72`.
-- **D038 · hipótese.** No erro do teste, só a recusa com código 535 vira 'recusou o usuário e a senha'. Fonte: `(lib/email/smtp.ts:104-105`.
+- **D032 · code review.** The 'Nome que aparece como remetente' field (app/admin/(protected)/email/_form.tsx:216) is ignored for invitations, LGPD deliveries, and deadline notices.
+- **D033 · code review.** The explanation for 'Chave do serviço de e-mail' (lib/instalacao/catalogo.ts:126-127) says 'Sem ela o sistema não consegue enviar e-mail nenhum — nem convite para a equipe, nem recuperação de senha'.
+- **D034 · code review.** The screen does not say which external service is supported. Source: `(lib/email/resend.ts:71-74`.
+- **D035 · code review.** Saving the 'Serviço externo de envio' card does not update the rest of the screen. salvarConfiguracaoDaInstalacao and voltarConfiguracaoAoPadrao only call revalidatePath('/admin/configuracao') (app/actions/admin/salvarConfiguracaoDaInstalacao.ts:114,144), and CampoEditavel does not call router.refresh().
+- **D036 · code review.** The custom-server flow requires saving before testing. 'Testar conexão' checks only saved settings (lib/email/smtp.ts:97-99), and saving immediately routes ALL email through the custom server, with no automatic fallback to the external service (lib/email/roteador.ts:14-29, 83-85).
+- **D037 · code review.** The warning banner uses jargon and a URL as its link text: 'Sem SMTP configurado' and 'Configurar em /admin/email' (components/admin/AvisoSemSmtp.tsx:42,51). Source: `(components/admin/AdminSidebar.tsx:72`.
+- **D038 · hypothesis.** In the test error, only rejection with code 535 becomes 'recusou o usuário e a senha'. Source: `(lib/email/smtp.ts:104-105`.
 
 ### admin-extensoes
 
-- **D039 · leitura.** A frase "X de Y empresa(s) com ela ligada" (app/admin/(protected)/extensoes/page.tsx:64, 67-73, 145-147) usa como denominador o número de empresas com uma linha em organization_extensions, e não o total de empresas do servidor.
-- **D040 · leitura.** As duas telas usam vocabulário diferente para o mesmo estado: o Admin diz "ligada" (page.tsx:147) e a tela da empresa diz "Ativa"/"Desativada"/"Ativa no CRM" (components/extensions/InstalledExtensionCard.tsx:159-160).
-- **D041 · leitura.** O Admin lista TODOS os catálogos admitidos (page.tsx:54, sem limite), mas a tela da empresa só lê os 8 mais recentes (lib/extensions/service.ts:307-311, .limit(8)).
-- **D042 · leitura.** A leitura de organization_extensions no Admin (page.tsx:64) não tem paginação.
+- **D039 · code review.** The phrase "X de Y empresa(s) com ela ligada" (app/admin/(protected)/extensoes/page.tsx:64, 67-73, 145-147) uses as its denominator the number of companies with a row in organization_extensions, not the server's total company count.
+- **D040 · code review.** The two screens use different terms for the same state: Admin says "ligada" (page.tsx:147), while the company screen says "Ativa"/"Desativada"/"Ativa no CRM" (components/extensions/InstalledExtensionCard.tsx:159-160).
+- **D041 · code review.** Admin lists ALL approved catalogs (page.tsx:54, with no limit), but the company screen reads only the 8 most recent (lib/extensions/service.ts:307-311, .limit(8)).
+- **D042 · code review.** The Admin query of organization_extensions (page.tsx:64) is not paginated.
 
 ### admin-google
 
-- **D043 · leitura; complementa A65.** Jargão para quem não administra: quem não administra a instalação vê na Agenda 'Quem instalou o sistema precisa configurar GOOGLE_CALENDAR_CLIENT_ID e GOOGLE_CALENDAR_CLIENT_SECRET', com os nomes das variáveis em fonte de código (app/app/agenda/_components/CartaoDaConexaoGoogle.tsx:74-80, e a lista vem de…
-- **D044 · leitura.** Promessa enganosa para o admin: 'Falta cadastrar o aplicativo do Google desta instalação. Fonte: `(CartaoDaConexaoGoogle.tsx:70`.
-- **D045 · leitura.** Botão que não existe: o aviso data-testid=google-tem-no-ambiente diz 'apagar o que está aqui faz o sistema voltar a usar as do arquivo' (app/admin/(protected)/google/_form.tsx:129), e o comentário da action diz que 'apagar é outro botão' (app/actions/settings/updateGoogleOAuth.ts:61).
-- **D046 · leitura.** Erro técnico em aviso para leigo: se a cifra não estiver disponível, o aviso de erro mostra 'cifra indisponível nesta instalação (GUC app.nuvemshop_oauth_key ausente) — o segredo não foi gravado' (app/actions/settings/updateGoogleOAuth.ts:122-126).
-- **D047 · leitura.** Salvar não valida nada com o Google: qualquer ID com 10 ou mais caracteres e qualquer chave com [A-Za-z0-9_-] gravam com 'Credenciais do Google salvas.' (updateGoogleOAuth.ts:57-85, 131-143).
-- **D048 · leitura.** Textos fora do i18n em _form.tsx: 'Última alteração em ...' (linha 147), 'Salvando…'/'Salvar' (171), o rótulo 'ID do cliente' (85) e a orientação 'Cole exatamente isto em "URIs de redirecionamento autorizados"...' (79-80) não passam por t().
+- **D043 · code review; complements A65.** Jargon for non-admins: in Calendar, users who do not administer the installation see 'Quem instalou o sistema precisa configurar GOOGLE_CALENDAR_CLIENT_ID e GOOGLE_CALENDAR_CLIENT_SECRET', with variable names in code styling (app/app/agenda/_components/CartaoDaConexaoGoogle.tsx:74-80; the list comes from…
+- **D044 · code review.** Misleading promise for admins: 'Falta cadastrar o aplicativo do Google desta instalação. Source: `(CartaoDaConexaoGoogle.tsx:70`.
+- **D045 · code review.** A nonexistent button: the data-testid=google-tem-no-ambiente notice says 'apagar o que está aqui faz o sistema voltar a usar as do arquivo' (app/admin/(protected)/google/_form.tsx:129), while the action comment says 'apagar é outro botão' (app/actions/settings/updateGoogleOAuth.ts:61).
+- **D046 · code review.** A technical error shown to nontechnical users: if encryption is unavailable, the error notice says 'cifra indisponível nesta instalação (GUC app.nuvemshop_oauth_key ausente) — o segredo não foi gravado' (app/actions/settings/updateGoogleOAuth.ts:122-126).
+- **D047 · code review.** Saving does not validate anything with Google: any ID of at least 10 characters and any key matching [A-Za-z0-9_-] are saved with 'Credenciais do Google salvas.' (updateGoogleOAuth.ts:57-85, 131-143).
+- **D048 · code review.** Text in _form.tsx is not internationalized: 'Última alteração em ...' (line 147), 'Salvando…'/'Salvar' (171), the 'ID do cliente' label (85), and the instruction 'Cole exatamente isto em "URIs de redirecionamento autorizados"...' (79-80) do not use t().
 
 ### admin-inbox
 
-- **D049 · leitura.** Texto velho e com código interno à vista do usuário: app/admin/(protected)/inbox/_components/AdminThread.tsx:110-113 mostra 'Use “Impersonate” (em breve, S-11.07) para responder.', mas o recurso já existe e se chama 'Acompanhar organização' (components/admin/ImpersonateButton.tsx:98).…
-- **D050 · leitura.** A situação da conversa aparece como a palavra técnica em inglês: AdminThread.tsx:72-74 imprime conversation.status cru ('Ai_handling', 'Claimed', 'Closed'). components/inbox/ConversationHeader.tsx:80-88 já tem o STATUS_LABEL que traduz os 7 valores e avisa no próprio comentário que um buraco 'imprime o token cru em… Fonte: `_components/AdminSidePanel.tsx:75-77`.
-- **D051 · hipótese.** Histórico de auditoria inflado sem ação do admin (plausível, não reproduzido): hooks/useAdminInboxRealtime.ts:18-20 invalida ['admin','inbox'] a cada INSERT em messages de qualquer empresa. Fonte: `([id]/route.ts:106`.
-- **D052 · hipótese.** Paginação da lista do Admin (plausível, não reproduzido): route.ts:111-114 monta o cursor com last_inbound_at.lt/eq, o que exclui as linhas com last_inbound_at NULL. Fonte: `(route.ts:115-118`.
-- **D053 · leitura.** O detalhe da conversa no Admin não busca metadata nem sent_on_behalf_of_user_id (app/api/v1/admin/inbox/conversations/[id]/route.ts:74-92).
-- **D054 · leitura.** O filtro de situação oferece opções mortas e esconde as reais: InboxList.tsx:60-65 e route.ts:15 só aceitam pending/open/resolved, mas nenhum código atual grava pending nem resolved (lib/inbox/comando-da-conversa.ts:191).
-- **D055 · leitura.** Débito cosmético de i18n e de privacidade: os rótulos 'Contato', 'Contato anonimizado', 'Bloqueado', 'Tenant', 'Slug:', 'Status:' e 'Abrir tenant' estão fixos no código, sem t() (AdminSidePanel.tsx:30, 36, 52, 64, 73, 76, 82), e não viram espanhol.
+- **D049 · code review.** Outdated text exposes an internal code to users: app/admin/(protected)/inbox/_components/AdminThread.tsx:110-113 says 'Use “Impersonate” (em breve, S-11.07) para responder.', but the feature already exists and is called 'Acompanhar organização' (components/admin/ImpersonateButton.tsx:98).…
+- **D050 · code review.** Conversation status appears as raw technical English: AdminThread.tsx:72-74 prints conversation.status as-is ('Ai_handling', 'Claimed', 'Closed'). components/inbox/ConversationHeader.tsx:80-88 already has STATUS_LABEL for all 7 values and notes in a comment that a missing mapping 'imprime o token cru em… Source: `_components/AdminSidePanel.tsx:75-77`.
+- **D051 · hypothesis.** Inflated audit history without an admin action (plausible, not reproduced): hooks/useAdminInboxRealtime.ts:18-20 invalidates ['admin','inbox'] on every INSERT into messages for any company. Source: `([id]/route.ts:106`.
+- **D052 · hypothesis.** Admin list pagination (plausible, not reproduced): route.ts:111-114 builds the cursor with last_inbound_at.lt/eq, excluding rows where last_inbound_at is NULL. Source: `(route.ts:115-118`.
+- **D053 · code review.** The Admin conversation detail does not fetch metadata or sent_on_behalf_of_user_id (app/api/v1/admin/inbox/conversations/[id]/route.ts:74-92).
+- **D054 · code review.** The status filter offers dead options and hides the real ones: InboxList.tsx:60-65 and route.ts:15 accept only pending/open/resolved, but current code writes neither pending nor resolved (lib/inbox/comando-da-conversa.ts:191).
+- **D055 · code review.** Cosmetic i18n and privacy debt: the labels 'Contato', 'Contato anonimizado', 'Bloqueado', 'Tenant', 'Slug:', 'Status:', and 'Abrir tenant' are hardcoded without t() (AdminSidePanel.tsx:30, 36, 52, 64, 73, 76, 82) and do not appear in Spanish.
 
 ### admin-incidents
 
-- **D056 · leitura.** Tela sem fonte de dados: nenhum código do produto cria incidentes. Fonte: `(app/api/v1/admin/incidents/[id]/resolve/route.ts:69-78`.
-- **D057 · leitura.** Filtro 'Reconhecidos' sem caminho: o status 'acknowledged' existe no filtro e no selo (app/admin/(protected)/incidents/_client.tsx:25; components/admin/incidents/IncidentsTable.tsx:41,47), mas não há rota nem botão que leve um incidente a esse estado.
-- **D058 · leitura.** O limite de 1000 caracteres da nota de resolução só existe no servidor (resolve/route.ts:19-24). Fonte: `(components/admin/incidents/ResolveIncidentDialog.tsx:67-75`.
-- **D059 · leitura.** O botão de confirmar usa AlertDialogPrimitive.Action (components/ui/alert-dialog.tsx:89-94), que fecha a janela no clique.
-- **D060 · leitura.** O detalhe do incidente resolvido não mostra quem resolveu: o quadro 'Resolução' exibe só a nota e a data (app/admin/(protected)/incidents/[id]/_client.tsx:190-210), embora resolved_by seja gravado (resolve/route.ts:74).
-- **D061 · leitura.** Inconsistência de identificação da empresa: a lista mostra o display_name (IncidentsTable.tsx:166-167) e o detalhe mostra o slug em fonte mono (incidents/[id]/_client.tsx:112-116).
-- **D062 · leitura.** Cada GET do detalhe grava platform_admin.incident_viewed com incident_id (app/api/v1/admin/incidents/[id]/route.ts:64-73), e isso inclui as recargas automáticas do React Query ao voltar o foco para a aba depois de 30s (hooks/useAdminIncident.ts:42).
+- **D056 · code review.** The screen has no data source: no product code creates incidents. Source: `(app/api/v1/admin/incidents/[id]/resolve/route.ts:69-78`.
+- **D057 · code review.** The 'Reconhecidos' filter has no way to reach that state: 'acknowledged' exists in the filter and badge (app/admin/(protected)/incidents/_client.tsx:25; components/admin/incidents/IncidentsTable.tsx:41,47), but there is no route or button to set an incident to it.
+- **D058 · code review.** The 1,000-character limit for the resolution note exists only on the server (resolve/route.ts:19-24). Source: `(components/admin/incidents/ResolveIncidentDialog.tsx:67-75`.
+- **D059 · code review.** The confirmation button uses AlertDialogPrimitive.Action (components/ui/alert-dialog.tsx:89-94), which closes the dialog when clicked.
+- **D060 · code review.** The resolved incident detail does not show who resolved it: the 'Resolução' card shows only the note and date (app/admin/(protected)/incidents/[id]/_client.tsx:190-210), although resolved_by is saved (resolve/route.ts:74).
+- **D061 · code review.** Company identification is inconsistent: the list shows display_name (IncidentsTable.tsx:166-167), while the detail shows the slug in monospace (incidents/[id]/_client.tsx:112-116).
+- **D062 · code review.** Every detail GET records platform_admin.incident_viewed with incident_id (app/api/v1/admin/incidents/[id]/route.ts:64-73), including React Query's automatic refetch when returning to the tab after 30 seconds (hooks/useAdminIncident.ts:42).
 
 ### admin-lgpd
 
-- **D063 · leitura.** Selo de risco ignora a situação: computeRiskLevel é chamado só com due_at/received_at (app/api/v1/admin/lgpd/requests/route.ts:157).
-- **D064 · leitura.** Link 'Ver detalhes' do aviso vermelho não funciona: aponta para /admin/lgpd?risk_level=expired (LgpdRiskBanner.tsx:45-49), mas LgpdAdminClient começa com useState({}) e nunca lê a URL (app/admin/(protected)/lgpd/_client.tsx:30).
-- **D065 · leitura.** Filtro de risco aplicado depois da paginação: o servidor busca 50 linhas por prazo e só então filtra por risco (app/api/v1/admin/lgpd/requests/route.ts:162-164).
-- **D066 · leitura.** Trilha de auditoria cortada nas 50 mais ANTIGAS: order asc + limit 50 (app/api/v1/admin/lgpd/requests/[id]/route.ts:58-63).
-- **D067 · leitura.** Prazo acaba à meia-noite UTC: em instalação brasileira, o selo 'Vencido' e o 'em atraso' viram às 21h (Brasília) do último dia (lib/lgpd/sla.ts, comentário de horasAteOFimDoPrazo).
-- **D068 · leitura.** Detalhe da ficha mostra jargão cru ao administrador: rótulos 'Escopo' com o valor bruto 'contact'/'tenant', 'Slug', 'Contact ID', 'External customer ID' sem tradução ([id]/_client.tsx:331, 336, 340, 343); 'Origem' mostra o valor bruto 'nuvemshop' (:330).
+- **D063 · code review.** The risk badge ignores status: computeRiskLevel is called with only due_at/received_at (app/api/v1/admin/lgpd/requests/route.ts:157).
+- **D064 · code review.** The red notice's 'Ver detalhes' link does not work: it points to /admin/lgpd?risk_level=expired (LgpdRiskBanner.tsx:45-49), but LgpdAdminClient initializes with useState({}) and never reads the URL (app/admin/(protected)/lgpd/_client.tsx:30).
+- **D065 · code review.** The risk filter is applied after pagination: the server fetches 50 rows by deadline and only then filters by risk (app/api/v1/admin/lgpd/requests/route.ts:162-164).
+- **D066 · code review.** The audit trail is truncated to the 50 OLDEST entries: order asc + limit 50 (app/api/v1/admin/lgpd/requests/[id]/route.ts:58-63).
+- **D067 · code review.** The deadline expires at midnight UTC: on a Brazilian installation, the 'Vencido' badge and overdue status change at 9 p.m. Brasília time on the final day (lib/lgpd/sla.ts, comment for horasAteOFimDoPrazo).
+- **D068 · code review.** The record detail shows raw jargon to administrators: 'Escopo' labels with raw values 'contact'/'tenant', 'Slug', 'Contact ID', and 'External customer ID' are untranslated ([id]/_client.tsx:331, 336, 340, 343); 'Origem' shows the raw value 'nuvemshop' (:330).
 
 ### admin-marca
 
-- **D069 · leitura.** app/admin/(protected)/marca/_estado.tsx:178-182: a frase miúda 'O logo ainda é trocado no arquivo de instalação do servidor…' está desatualizada.
-- **D070 · leitura.** app/admin/(protected)/marca/_form.tsx:294 e :340: 'Deixe em branco para voltar ao nome padrão' e 'voltar à cor padrão do sistema' são imprecisos. Fonte: `(hostgator-setup-kit/install.sh:1467`.
-- **D071 · hipótese.** app/api/v1/marca/logo/route.ts:272 (plausível, não reproduzido): enviar só o logo ou o ícone grava seeded_from_env=false na linha inteira.
-- **D072 · leitura.** lib/branding/css-personalizado.ts:131-161: as recusas do CSS personalizado não dizem QUAL regra ou propriedade foi barrada ('Essa propriedade não é permitida…').
-- **D073 · leitura.** components/branding/CampoDoIconeDaAba.tsx:76-83: o ícone da aba não passa pelo ajustarLogo que o logo usa (CampoDeLogo.tsx:275).
-- **D074 · leitura.** app/admin/(protected)/marca/page.tsx:94: o subtítulo 'O nome e a cor que este sistema mostra…' omite o logo, o ícone e o CSS que a mesma tela edita (cosmético).
+- **D069 · code review.** app/admin/(protected)/marca/_estado.tsx:178-182: the small text 'O logo ainda é trocado no arquivo de instalação do servidor…' is outdated.
+- **D070 · code review.** app/admin/(protected)/marca/_form.tsx:294 and :340: 'Deixe em branco para voltar ao nome padrão' and 'voltar à cor padrão do sistema' are inaccurate. Source: `(hostgator-setup-kit/install.sh:1467`.
+- **D071 · hypothesis.** app/api/v1/marca/logo/route.ts:272 (plausible, not reproduced): uploading only the logo or icon sets seeded_from_env=false for the entire row.
+- **D072 · code review.** lib/branding/css-personalizado.ts:131-161: rejections for custom CSS do not say WHICH rule or property was blocked ('Essa propriedade não é permitida…').
+- **D073 · code review.** components/branding/CampoDoIconeDaAba.tsx:76-83: the favicon does not go through ajustarLogo, which the logo uses (CampoDeLogo.tsx:275).
+- **D074 · code review.** app/admin/(protected)/marca/page.tsx:94: the subtitle 'O nome e a cor que este sistema mostra…' omits the logo, icon, and CSS edited on the same screen (cosmetic).
 
 ### admin-meta
 
-- **D075 · leitura.** CONFIRMADO, leve: o cabeçalho de /admin/meta (app/admin/(protected)/meta/_form.tsx:124) diz 'É com estas duas informações que o sistema confere que cada mensagem recebida... veio mesmo da Meta'.
-- **D076 · hipótese.** PLAUSÍVEL: depois de 'Gerar novo token', os números que o sistema registrou sozinho na Meta continuam com o token antigo gravado lá (webhook-override.ts:107-115). Fonte: `(components/connections/CanalOficialClient.tsx:129-148`.
-- **D077 · leitura.** CONFIRMADO, leve: na falha de cifra, a tela mostra ao administrador um texto técnico cru: 'cifra indisponível nesta instalação (GUC app.nuvemshop_oauth_key ausente)' (app/actions/settings/updateMetaApp.ts:227, 242, 284, exibido por _form.tsx:85).
+- **D075 · code review.** CONFIRMED, minor: the /admin/meta heading (app/admin/(protected)/meta/_form.tsx:124) says 'É com estas duas informações que o sistema confere que cada mensagem recebida... veio mesmo da Meta'.
+- **D076 · hypothesis.** PLAUSIBLE: after 'Gerar novo token', phone numbers registered automatically by the system in Meta may still have the old token saved there (webhook-override.ts:107-115). Source: `(components/connections/CanalOficialClient.tsx:129-148`.
+- **D077 · code review.** CONFIRMED, minor: if encryption fails, the screen shows admins raw technical text: 'cifra indisponível nesta instalação (GUC app.nuvemshop_oauth_key ausente)' (app/actions/settings/updateMetaApp.ts:227, 242, 284, displayed by _form.tsx:85).
 
 ### admin-modulos
 
-- **D078 · leitura.** Um módulo Suspenso não tem como ser recuperado pela tela. Fonte: `(supabase/baseline.sql:33479-33481`.
-- **D079 · leitura.** O motivo da suspensão aparece cru para quem administra. motivo_suspensao recebe o sqlerrm do Postgres (supabase/baseline.sql:33532), e ModulosManager.tsx:90-93 exibe esse texto sem tradução: mensagem técnica, muitas vezes em inglês, para um usuário leigo.
-- **D080 · leitura.** A página 'Acesso negado' (app/admin/forbidden/page.tsx:36) diz 'restrita a administradores da plataforma com MFA ativo' e manda 'contate o time de operações'.
-- **D081 · leitura.** A tela usa jargão onde um leigo vai ler. Fonte: `(app/admin/(protected)/modulos/page.tsx:35`.
-- **D082 · hipótese.** A mensagem de erro genérica 'Não foi possível confirmar o resultado. Fonte: `(lib/modulos/service.ts:56`.
+- **D078 · code review.** A Suspenso module cannot be restored through the UI. Source: `(supabase/baseline.sql:33479-33481`.
+- **D079 · code review.** The suspension reason appears unprocessed to administrators. motivo_suspensao receives Postgres sqlerrm (supabase/baseline.sql:33532), and ModulosManager.tsx:90-93 displays it untranslated: technical text, often in English, for a nontechnical user.
+- **D080 · code review.** The 'Acesso negado' page (app/admin/forbidden/page.tsx:36) says it is 'restrita a administradores da plataforma com MFA ativo' and instructs users to 'contate o time de operações'.
+- **D081 · code review.** The screen uses jargon where nontechnical users will see it. Source: `(app/admin/(protected)/modulos/page.tsx:35`.
+- **D082 · hypothesis.** The generic error message 'Não foi possível confirmar o resultado. Source: `(lib/modulos/service.ts:56`.
 
 ### admin-platform-admins
 
-- **D083 · leitura.** Link quebrado: o "Ver runbook →" do aviso de Platform Admins (components/admin/platform-admins/DBAOnlyNotice.tsx:32-37) aponta para /runbook/platform-admin-management.md.
-- **D084 · leitura.** A tabela de Platform Admins não mostra quando, por quem nem por que um acesso foi revogado. Fonte: `(app/api/v1/admin/platform-admins/route.ts:154-157`.
-- **D085 · leitura.** O aviso da tela é escrito em jargão para quem é o dono da instalação: "Conforme Spec 01 §3.4 T-04", "via SQL pelo DBA", "api_audit_log", "read-only" (DBAOnlyNotice.tsx:16-28).
-- **D086 · hipótese.** (plausível, ainda não reproduzido) Um admin da plataforma com mfa_required=true e sem código cadastrado que abre /admin é mandado para /login/mfa. Fonte: `(app/(public)/login/mfa/page.tsx:26`.
+- **D083 · code review.** Broken link: "Ver runbook →" in the Platform Admins notice (components/admin/platform-admins/DBAOnlyNotice.tsx:32-37) points to /runbook/platform-admin-management.md.
+- **D084 · code review.** The Platform Admins table does not show when, by whom, or why access was revoked. Source: `(app/api/v1/admin/platform-admins/route.ts:154-157`.
+- **D085 · code review.** The screen notice uses jargon for the installation owner: "Conforme Spec 01 §3.4 T-04", "via SQL pelo DBA", "api_audit_log", and "read-only" (DBAOnlyNotice.tsx:16-28).
+- **D086 · hypothesis.** (plausible, not yet reproduced) A platform admin with mfa_required=true and no enrolled code who opens /admin is redirected to /login/mfa. Source: `(app/(public)/login/mfa/page.tsx:26`.
 
 ### admin-sistema
 
-- **D087 · leitura.** A chave "Divulgação de pagamento no atendimento" não faz nada e tem nome enganoso. Fonte: `(lib/agent-engine/guardrails/disclosure/template.ts:2,15`.
-- **D088 · leitura.** A conferência de promessa mostra estados que se contradizem entre duas telas. Fonte: `(lib/agent-engine/agent/turn-knobs.ts:58`.
-- **D089 · leitura.** A tela /admin/sistema afirma "Cada escolha vale para todas as empresas daqui" (_form.tsx:93).
-- **D090 · hipótese.** Dúvida, ainda não confirmada: na instalação de servidor único, a tarja diz que a recuperação de senha 'não sai até configurá-lo aqui' (AvisoSemSmtp.tsx:45). Fonte: `(hostgator-setup-kit/_common.sh:759,`.
-- **D091 · leitura.** Jargão técnico no texto da tela /admin/sistema, que é para leigos: "entrega de webhook precisa vir assinada com o segredo da sessão" (_form.tsx:132); "devolve ao modelo a razão, para ele reescrever" (_form.tsx:187); "conferência de modelo" e "chamada de modelo por envio" (_form.tsx:219); "declarar um valor no…
+- **D087 · code review.** The "Divulgação de pagamento no atendimento" setting does nothing and has a misleading name. Source: `(lib/agent-engine/guardrails/disclosure/template.ts:2,15`.
+- **D088 · code review.** Promise verification shows contradictory states across two screens. Source: `(lib/agent-engine/agent/turn-knobs.ts:58`.
+- **D089 · code review.** The /admin/sistema screen says "Cada escolha vale para todas as empresas daqui" (_form.tsx:93).
+- **D090 · hypothesis.** Unconfirmed: on a single-server installation, the banner says password recovery 'não sai até configurá-lo aqui' (AvisoSemSmtp.tsx:45). Source: `(hostgator-setup-kit/_common.sh:759,`.
+- **D091 · code review.** Technical jargon on the /admin/sistema screen, which is intended for nontechnical users: "entrega de webhook precisa vir assinada com o segredo da sessão" (_form.tsx:132); "devolve ao modelo a razão, para ele reescrever" (_form.tsx:187); "conferência de modelo" and "chamada de modelo por envio" (_form.tsx:219); "declarar um valor no…
 
 ### admin-tenants
 
-- **D092 · leitura.** A faixa de empresa suspensa sempre mostra 'Sem razão registrada.', mesmo quando o motivo foi gravado. Fonte: `(app/admin/(protected)/tenants/[id]/_client.tsx:45-47`.
-- **D093 · leitura.** A contagem 'Users' (lista) e 'Usuários' (ficha) inclui vínculos revogados: user_organizations é contada sem filtro de revoked_at (app/api/v1/admin/tenants/_lista.ts:103; app/api/v1/admin/tenants/[id]/route.ts:84-86).
-- **D094 · leitura.** 'WAHA sessions' (ficha) e o cartão 'WAHA' (saúde) contam channel_sessions de TODOS os provedores (waha, meta_cloud, zernio, zernio_social, wacalls, datafy) sem filtrar provider='waha' (app/api/v1/admin/tenants/[id]/route.ts:129-131; app/api/v1/admin/tenants/[id]/health/route.ts:191-196).
-- **D095 · leitura.** O cartão Nuvemshop da saúde fica em 'Atenção' em toda empresa que nunca integrou loja: status null cai em NUVEMSHOP_DESCONHECIDO com saude 'warning' (app/api/v1/admin/tenants/[id]/health/route.ts:118-125).
-- **D096 · leitura.** O selo de situação no topo da ficha não calcula 'Onboarding': mostra 'Ativo' para uma empresa que a lista mostra como 'Onboarding' (app/admin/(protected)/tenants/[id]/layout.tsx:95-98 contra components/admin/tenants/TenantsTable.tsx:49-50).
-- **D097 · leitura.** O 'Audit Lag' se contamina com a própria leitura: a página de saúde grava platform_admin.tenant_health_viewed em toda consulta (health/route.ts:318-327) e se atualiza a cada 60 segundos (hooks/useTenantHealth.ts:22).
-- **D098 · leitura.** Rótulos em inglês ou técnicos na interface em português: 'Users' (TenantsTable.tsx:161; o dicionário não traduz a chave), 'WAHA sessions' (TenantOverview.tsx:167), 'Audit Lag' e 'Lag' (HealthGrid.tsx:107,139) e 'DPO email' (app/app/settings/tenant/_form.tsx:104).
+- **D092 · code review.** The suspended-company banner always says 'Sem razão registrada.', even when a reason was saved. Source: `(app/admin/(protected)/tenants/[id]/_client.tsx:45-47`.
+- **D093 · code review.** The 'Users' count in the list and 'Usuários' on the detail page include revoked memberships: user_organizations is counted without filtering revoked_at (app/api/v1/admin/tenants/_lista.ts:103; app/api/v1/admin/tenants/[id]/route.ts:84-86).
+- **D094 · code review.** 'WAHA sessions' on the detail page and the 'WAHA' health card count channel_sessions from ALL providers (waha, meta_cloud, zernio, zernio_social, wacalls, datafy), without filtering provider='waha' (app/api/v1/admin/tenants/[id]/route.ts:129-131; app/api/v1/admin/tenants/[id]/health/route.ts:191-196).
+- **D095 · code review.** The Nuvemshop health card shows 'Atenção' for every company that has never integrated a store: null status maps to NUVEMSHOP_DESCONHECIDO with health 'warning' (app/api/v1/admin/tenants/[id]/health/route.ts:118-125).
+- **D096 · code review.** The status badge at the top of the detail page does not account for 'Onboarding': it shows 'Ativo' for a company listed as 'Onboarding' (app/admin/(protected)/tenants/[id]/layout.tsx:95-98 vs. components/admin/tenants/TenantsTable.tsx:49-50).
+- **D097 · code review.** 'Audit Lag' is affected by the act of viewing it: the health page records platform_admin.tenant_health_viewed on every query (health/route.ts:318-327) and refreshes every 60 seconds (hooks/useTenantHealth.ts:22).
+- **D098 · code review.** English or technical labels appear in the Portuguese UI: 'Users' (TenantsTable.tsx:161; the dictionary does not translate the key), 'WAHA sessions' (TenantOverview.tsx:167), 'Audit Lag' and 'Lag' (HealthGrid.tsx:107,139), and 'DPO email' (app/app/settings/tenant/_form.tsx:104).
 
 ### admin-usage
 
-- **D099 · leitura.** Números truncados acima de 1.000 linhas. app/api/v1/admin/usage/route.ts:139-147, 159-163, 185-189, 264-268 e 283-287 lê as linhas de messages, conversations e llm_calls para somar no código, mas o PostgREST devolve no máximo 1.000 linhas (supabase/config.toml:12). Fonte: `(lib/ai/usage/aggregate.ts:5-8`.
-- **D100 · leitura.** O título do gráfico diz "Custo AI / dia (R$)" (components/admin/usage/UsageCharts.tsx:120; também em lib/i18n/traducoes/en.json:3181 e lib/i18n/dicionario.ts:5711), mas os valores são em dólar (formatCentsUSD, lib/money.ts:133-135).
-- **D101 · leitura.** O CSV não abre direito no Excel em português (UsageTable.tsx:58-59): usa vírgula como separador e ponto como decimal, e é UTF-8 sem BOM.
-- **D102 · leitura.** A coluna "Agente" mostra agente pausado como se estivesse atendendo. Fonte: `(app/api/v1/ai/agents/[id]/pause/route.ts:5-7`.
-- **D103 · leitura.** O gráfico "Mensagens / dia" conta contatos pessoais (route.ts:264-268), e a coluna "Mensagens" não conta (route.ts:144-146), então gráfico e tabela não fecham.
-- **D104 · leitura.** Os dias dos gráficos são contados em UTC (route.ts:257, 271 e 290): o que acontece depois das 21h de Brasília cai no dia seguinte. Fonte: `(route.ts:132-134`.
-- **D105 · leitura.** "Invoc. Fonte: `(route.ts:185-200`.
+- **D099 · code review.** Counts are truncated above 1,000 rows. app/api/v1/admin/usage/route.ts:139-147, 159-163, 185-189, 264-268, 283-287 reads messages, conversations, and llm_calls rows and sums them in application code, but PostgREST returns at most 1,000 rows (supabase/config.toml:12). Source: `(lib/ai/usage/aggregate.ts:5-8`.
+- **D100 · code review.** The chart title says "Custo AI / dia (R$)" (components/admin/usage/UsageCharts.tsx:120; also in lib/i18n/traducoes/en.json:3181 and lib/i18n/dicionario.ts:5711), but the values are in dollars (formatCentsUSD, lib/money.ts:133-135).
+- **D101 · code review.** The CSV does not open correctly in Portuguese Excel (UsageTable.tsx:58-59): it uses commas as separators and periods for decimals, and is UTF-8 without a BOM.
+- **D102 · code review.** The "Agente" column shows paused agents as if they were handling conversations. Source: `(app/api/v1/ai/agents/[id]/pause/route.ts:5-7`.
+- **D103 · code review.** The "Mensagens / dia" chart counts personal contacts (route.ts:264-268), but the "Mensagens" column does not (route.ts:144-146), so the chart and table do not reconcile.
+- **D104 · code review.** Chart days are counted in UTC (route.ts:257, 271, 290): events after 9 p.m. Brasília time fall on the following day. Source: `(route.ts:132-134`.
+- **D105 · code review.** "Invoc. Source: `(route.ts:185-200`.
 
 ### admin-users
 
-- **D106 · leitura.** Uma falha do servidor aparece como lista vazia. Fonte: `app/admin/(protected)/users/_client.tsx:35-39`.
-- **D107 · leitura.** O seletor 'Filtrar por tenant' só lista as 30 primeiras empresas. Fonte: `(hooks/useAdminTenants.ts:48,`.
-- **D108 · leitura.** A paginação por cursor repete linhas quando alguém faz login entre uma página e outra. Fonte: `app/api/v1/admin/users/route.ts:310-322`.
-- **D109 · leitura.** A busca diferencia acento. Fonte: `route.ts:284-290,`.
-- **D110 · leitura.** Contas sem vínculo com empresa ficam invisíveis no Admin. Fonte: `route.ts:92-104`.
+- **D106 · code review.** A server failure appears as an empty list. Source: `app/admin/(protected)/users/_client.tsx:35-39`.
+- **D107 · code review.** The 'Filtrar por tenant' selector lists only the first 30 companies. Source: `(hooks/useAdminTenants.ts:48,`.
+- **D108 · code review.** Cursor pagination repeats rows if someone signs in between pages. Source: `app/api/v1/admin/users/route.ts:310-322`.
+- **D109 · code review.** Search is accent-sensitive. Source: `route.ts:284-290,`.
+- **D110 · code review.** Accounts without a company membership are invisible in Admin. Source: `route.ts:92-104`.
 
 ### api-tokens
 
-- **D111 · leitura.** A tela oferece permissões que nada confere. "contacts:read", "contacts:write", "leads:read", "leads:write", "messages:read", "messages:write" e "audit:read" (ApiTokensClient.tsx:63-71) não são exigidas por nenhuma rota nem ferramenta.
-- **D112 · leitura.** Nenhum caminho com chave cria contato. Fonte: `(app/api/v1/contacts/route.ts:169`.
-- **D113 · leitura.** Chave vencida aparece como "Ativo". Fonte: `(lib/mcp/auth.ts:177-178`.
-- **D114 · leitura.** "Revogar" é irreversível e não pede confirmação (ApiTokensClient.tsx:168-178).
-- **D115 · leitura.** Jargão na tela: "Tokens server-to-server. Fonte: `(ApiTokensClient.tsx:193`.
-- **D116 · leitura.** A lista busca last_used_at (route.ts:23) mas não tem coluna de último uso.
-- **D117 · leitura.** O catálogo não tem role:ai_operator. Fonte: `(app/api/v1/agenda/agendamentos/route.ts:372`.
+- **D111 · code review.** The screen offers permissions that nothing checks. "contacts:read", "contacts:write", "leads:read", "leads:write", "messages:read", "messages:write", and "audit:read" (ApiTokensClient.tsx:63-71) are not required by any route or tool.
+- **D112 · code review.** No API-key path creates a contact. Source: `(app/api/v1/contacts/route.ts:169`.
+- **D113 · code review.** An expired key appears as "Ativo". Source: `(lib/mcp/auth.ts:177-178`.
+- **D114 · code review.** "Revogar" is irreversible and does not ask for confirmation (ApiTokensClient.tsx:168-178).
+- **D115 · code review.** Jargon on the screen: "Tokens server-to-server. Source: `(ApiTokensClient.tsx:193`.
+- **D116 · code review.** The list fetches last_used_at (route.ts:23) but has no last-used column.
+- **D117 · code review.** The catalog has no role:ai_operator. Source: `(app/api/v1/agenda/agendamentos/route.ts:372`.
 
 ### app-no-celular
 
-- **D118 · leitura.** O interruptor Push de 'Nova mensagem' aparece LIGADO por padrão (prefsPadrao push: true, lib/notifications/prefs.ts:19-30) mesmo quando o navegador nunca deu permissão. Fonte: `(notifications/_client.tsx:88-93`.
+- **D118 · code review.** The 'Nova mensagem' Push toggle appears ON by default (prefsPadrao push: true, lib/notifications/prefs.ts:19-30), even when the browser has never granted permission. Source: `(notifications/_client.tsx:88-93`.
 
 ### automacoes
 
-- **D119 · leitura.** Na aba Atividade, o passo aparece com o nome técnico "ai_decide" em vez de "A IA decide". Fonte: `(app/app/webhooks/_components/ActivityTab.tsx:34-36`.
-- **D120 · leitura.** A frase da tela Configurações › Automações promete mais do que faz: "Com o interruptor desligado, nenhuma regra consulta o modelo" (app/app/settings/automacoes/_interruptor.tsx:55).
-- **D121 · leitura.** O passo "A IA decide" não pode ser criado nem editado pela interface, só pela API (CaixaDaAutomacao.tsx:238; PainelDaCaixa.tsx:493-497).
-- **D122 · leitura.** Quando a empresa desliga a chave de propósito, as execuções viram "Parcial" (com aviso), ou "Falhou" (vermelho) se o passo da IA for o único da regra (lib/automation/engine.ts:421-427, com skipped contando como não-enviado).
+- **D119 · code review.** In the Activity tab, the step appears under the technical name "ai_decide" instead of "A IA decide". Source: `(app/app/webhooks/_components/ActivityTab.tsx:34-36`.
+- **D120 · code review.** The copy in Settings › Automations promises more than it does: "Com o interruptor desligado, nenhuma regra consulta o modelo" (app/app/settings/automacoes/_interruptor.tsx:55).
+- **D121 · code review.** The "A IA decide" step cannot be created or edited through the UI, only through the API (CaixaDaAutomacao.tsx:238; PainelDaCaixa.tsx:493-497).
+- **D122 · code review.** When a company intentionally turns off the setting, runs become "Parcial" (with a warning), or "Falhou" (red) if the AI step is the rule's only step (lib/automation/engine.ts:421-427, where skipped counts as not sent).
 
 ### aviso-de-agendamento
 
-- **D123 · leitura.** Frase de erro errada na tela da agenda: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre diz "...ela não serve para o aviso de caso." (lib/escalacao/vocabulario-do-aviso.ts:79-80). Fonte: `(app/app/agenda/avisos/_components/AvisoDeAgendamento.tsx:163-164,`.
-- **D124 · leitura.** A ajuda da chave lista só as origens 'IA, equipe ou Google Agenda' (AvisoDeAgendamento.tsx:259-261). Fonte: `(lib/agenda/google/mudanca-vinda-do-google.ts:1-12`.
-- **D125 · leitura.** O seletor 'Conexão que envia os avisos' mostra números desconectados sem nenhuma indicação (o filtro é só por aceitaMensagemLivre, AvisoDeAgendamento.tsx:124 e :209-213).
-- **D126 · leitura.** Na lista 'Últimos avisos', a palavra 'Cancelado' é ao mesmo tempo o tipo do evento (TITULO_DO_EVENTO, AvisoDeAgendamento.tsx:55) e a situação da entrega (FRASE_DO_STATUS_DE_AGENDAMENTO.cancelado, lib/agenda/vocabulario-do-aviso-de-agendamento.ts:48).
-- **D127 · leitura.** As entregas guardadas para o resumo ('para_o_resumo') não têm limite de data: represadasParaOResumo (lib/agenda/aviso-de-agendamento.ts:787-795) pega todas, sem filtro de idade.
+- **D123 · code review.** Incorrect error text on the calendar screen: FRASE_DO_ERRO_DO_AVISO.canal_nao_aceita_aviso_livre says "...ela não serve para o aviso de caso." (lib/escalacao/vocabulario-do-aviso.ts:79-80). Source: `(app/app/agenda/avisos/_components/AvisoDeAgendamento.tsx:163-164,`.
+- **D124 · code review.** The key help lists only the origins 'IA, equipe ou Google Agenda' (AvisoDeAgendamento.tsx:259-261). Source: `(lib/agenda/google/mudanca-vinda-do-google.ts:1-12`.
+- **D125 · code review.** The 'Conexão que envia os avisos' selector shows disconnected numbers without any indication (the only filter is aceitaMensagemLivre, AvisoDeAgendamento.tsx:124 and :209-213).
+- **D126 · code review.** In the 'Últimos avisos' list, 'Cancelado' is both the event type (TITULO_DO_EVENTO, AvisoDeAgendamento.tsx:55) and the delivery status (FRASE_DO_STATUS_DE_AGENDAMENTO.cancelado, lib/agenda/vocabulario-do-aviso-de-agendamento.ts:48).
+- **D127 · code review.** Deliveries held for the summary (para_o_resumo) have no date limit: represadasParaOResumo (lib/agenda/aviso-de-agendamento.ts:787-795) retrieves all of them, with no age filter.
 
 ### conversoes
 
-- **D128 · leitura.** O cartão de conexão com a Meta não tem título (app/app/settings/conversoes/_form.tsx:101-104).
-- **D129 · hipótese.** A ajuda do campo 'Identificador do destino de conversões' manda procurar 'no gerenciador de anúncios' (_form.tsx:113).
-- **D130 · leitura.** 'Enviar vendas pelo canal da conversa' aparece sempre (page.tsx:340), mas só o adaptador do canal parceiro Zernio implementa reportConversion (lib/channels/conversao-pelo-canal.ts:80-82; lib/channels/adapters/zernio.ts).
-- **D131 · hipótese.** PLAUSÍVEL: etapas arquivadas aparecem nas regras por etapa da Meta e do Google. Fonte: `(app/actions/settings/salvarRegrasDeConversaoMeta.ts:80-85`.
-- **D132 · leitura.** A lista 'Conversões que não foram reportadas' corta nas 20 mais recentes (lib/conversoes/estado-da-conexao.ts:85,95) sem aviso nem link para ver o resto.
-- **D133 · leitura.** O Diagnóstico mostra nomes de variável de ambiente ao administrador leigo: 'GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET' (lib/conversoes/historico.ts:275).
-- **D134 · leitura.** O seletor 'Evento enviado à Meta' mostra o nome técnico em inglês entre parênteses, por exemplo 'Lead enviado (LeadSubmitted)' (_regrasMeta.tsx:170).
-- **D135 · leitura.** A lista de pendências mistura envios que a plataforma já recebeu e aguardam confirmação ('aguardando_processamento') sob o título 'Conversões que não foram reportadas' (estado-da-conexao.ts:93; page.tsx:394).
+- **D128 · code review.** The Meta connection card has no title (app/app/settings/conversoes/_form.tsx:101-104).
+- **D129 · hypothesis.** Help for the 'Identificador do destino de conversões' field says to look 'no gerenciador de anúncios' (_form.tsx:113).
+- **D130 · code review.** 'Enviar vendas pelo canal da conversa' is always shown (page.tsx:340), but only the Zernio partner-channel adapter implements reportConversion (lib/channels/conversao-pelo-canal.ts:80-82; lib/channels/adapters/zernio.ts).
+- **D131 · hypothesis.** PLAUSIBLE: archived stages appear in Meta and Google stage-based rules. Source: `(app/actions/settings/salvarRegrasDeConversaoMeta.ts:80-85`.
+- **D132 · code review.** The 'Conversões que não foram reportadas' list is truncated to the 20 most recent entries (lib/conversoes/estado-da-conexao.ts:85,95), with no warning or link to view the rest.
+- **D133 · code review.** Diagnostics show environment variable names to nontechnical administrators: 'GOOGLE_ADS_OAUTH_CLIENT_ID e GOOGLE_ADS_OAUTH_CLIENT_SECRET' (lib/conversoes/historico.ts:275).
+- **D134 · code review.** The 'Evento enviado à Meta' selector shows the technical English name in parentheses, for example 'Lead enviado (LeadSubmitted)' (_regrasMeta.tsx:170).
+- **D135 · code review.** The pending list includes submissions already received by the platform and awaiting confirmation ('aguardando_processamento') under the title 'Conversões que não foram reportadas' (estado-da-conexao.ts:93; page.tsx:394).
 
 ### dados-externos
 
-- **D136 · leitura.** O botão 'Testar' aparece para qualquer pessoa da equipe (app/app/integracao-dados/_components/ListaDeConexoes.tsx:211-218, sem a trava canWrite), mas a rota POST /api/v1/external-db/connections/[id]/test exige administrador (route.ts:42).
-- **D137 · leitura.** A tela de Dados externos não avisa que o agente só usa o banco se tiver as capacidades 'Ver as tabelas do banco conectado' e 'Buscar dados no banco conectado' ligadas. Fonte: `(lib/mcp/tools/catalogo/dados-externos.ts:33,44`.
-- **D138 · leitura.** O erro do último teste aparece cru e em inglês no cartão (ListaDeConexoes.tsx:193-195). Fonte: `(lib/external-db/conexao.ts:156-162`.
-- **D139 · leitura.** O aviso da página de uma conexão desativada diz 'Ative-a na lista para consultar os dados.' (app/app/integracao-dados/[id]/page.tsx:86), mas na lista não existe chave de ativar.
+- **D136 · code review.** The 'Testar' button appears for every team member (app/app/integracao-dados/_components/ListaDeConexoes.tsx:211-218, without the canWrite guard), but the POST /api/v1/external-db/connections/[id]/test route requires an administrator (route.ts:42).
+- **D137 · code review.** The External Data screen does not explain that an agent can use the database only when the 'Ver as tabelas do banco conectado' and 'Buscar dados no banco conectado' capabilities are enabled. Source: `(lib/mcp/tools/catalogo/dados-externos.ts:33,44`.
+- **D138 · code review.** The latest test error appears raw and in English on the card (ListaDeConexoes.tsx:193-195). Source: `(lib/external-db/conexao.ts:156-162`.
+- **D139 · code review.** The page for a disabled connection says 'Ative-a na lista para consultar os dados.' (app/app/integracao-dados/[id]/page.tsx:86), but the list has no activation toggle.
 
 ### distribuicao-de-atendimento
 
-- **D140 · leitura.** Texto que não bate com o botão: o texto da tela em app/app/settings/atendimento/_form.tsx:287 diz 'a IA só volta quando alguém clica em Devolver', mas o botão da conversa se chama 'Devolver ao automático' (components/inbox/ConversationHeader.tsx:455).
-- **D141 · leitura.** O rótulo 'Tentativas antes de desistir' e o texto 'Ao estourar, a conversa fica na fila esperando alguém' (_form.tsx:187 e 201) prometem que o sistema desiste.
-- **D142 · leitura.** Destino padrão do número sem plano B e sem aviso: se o 'Atendente de destino padrão' está indisponível ou com a capacidade cheia, fn_channel_routing_claim devolve capacity_changed. Fonte: `(lib/routing/worker.ts:246-251`.
-- **D143 · leitura.** Armadilha no quadro por número: escolher só uma regra própria em 'Como este número distribui' e clicar em 'Salvar responsáveis' sem marcar ninguém cria a política com a lista vazia (fn_set_channel_routing, baseline.sql:23013-23024). Fonte: `(_channels-form.tsx:49`.
-- **D144 · leitura.** Primeira impressão: attendant_availability.is_available nasce false (baseline.sql:5894).
+- **D140 · code review.** Copy does not match the button: the text in app/app/settings/atendimento/_form.tsx:287 says 'a IA só volta quando alguém clica em Devolver', but the conversation button is named 'Devolver ao automático' (components/inbox/ConversationHeader.tsx:455).
+- **D141 · code review.** The label 'Tentativas antes de desistir' and text 'Ao estourar, a conversa fica na fila esperando alguém' (_form.tsx:187 and 201) promise that the system gives up.
+- **D142 · code review.** The number's default destination has no fallback or warning: if the 'Atendente de destino padrão' is unavailable or at capacity, fn_channel_routing_claim returns capacity_changed. Source: `(lib/routing/worker.ts:246-251`.
+- **D143 · code review.** Pitfall in the per-number card: selecting a custom rule under 'Como este número distribui' and clicking 'Salvar responsáveis' without selecting anyone creates a policy with an empty list (fn_set_channel_routing, baseline.sql:23013-23024). Source: `(_channels-form.tsx:49`.
+- **D144 · code review.** First impression: attendant_availability.is_available defaults to false (baseline.sql:5894).
 
 ### equipe
 
-- **D145 · leitura.** O diálogo de revogar membro tem jargão e uma afirmação falsa: "perderá acesso ao tenant. Fonte: `(app/app/team/_components/TeamMembersClient.tsx:234`.
-- **D146 · leitura.** Na tela de Equipe e no convite aparece jargão técnico para o leigo: o subtítulo "Gestão de membros, roles e atendimento do tenant." (app/app/team/page.tsx:55), "escolha a role compartilhada" (app/app/team/invite/page.tsx:24), "Resend não configurado — link copiável abaixo (DEV)."… Fonte: `(app/api/v1/team/[user_id]/revoke/route.ts:68`.
-- **D147 · leitura.** "Copiar link" de um convite Expirado copia um link já vencido. Fonte: `(app/api/v1/team/invites/route.ts:50`.
-- **D148 · leitura.** Um membro revogado continua com o seletor de papel ativo (TeamMembersClient.tsx:102 só testa canManage e se é a própria pessoa). Fonte: `(app/api/v1/team/[user_id]/_shared.ts:58-59`.
-- **D149 · leitura.** "Devolver acesso" não desfaz por inteiro o que a revogação fez. Fonte: `(app/api/v1/team/[user_id]/reactivate/route.ts:81-84`.
-- **D150 · leitura.** A chave "Disponível" tem efeitos diferentes em dois lugares. Fonte: `(lib/agenda/consulta.ts:259-263`.
-- **D151 · hipótese.** O diálogo de interface promete "aparece para o membro sem sair da conta" (components/team/MemberInterfaceDialog.tsx:52), mas não há atualização ao vivo.
-- **D152 · leitura.** O selo de plantão usa um relógio congelado no momento em que a tela abriu (AttendantsClient.tsx:559, useMemo sem dependência).
-- **D153 · leitura.** A coluna "Última atividade" mostra a data do último login (last_sign_in_at), não a última atividade (TeamMembersClient.tsx:85, 172-174).
+- **D145 · code review.** The member revocation dialog uses jargon and makes a false claim: "perderá acesso ao tenant. Source: `(app/app/team/_components/TeamMembersClient.tsx:234`.
+- **D146 · code review.** The Team screen and invitation flow show technical jargon to nontechnical users: subtitle "Gestão de membros, roles e atendimento do tenant." (app/app/team/page.tsx:55), "escolha a role compartilhada" (app/app/team/invite/page.tsx:24), and "Resend não configurado — link copiável abaixo (DEV)."… Source: `(app/api/v1/team/[user_id]/revoke/route.ts:68`.
+- **D147 · code review.** "Copiar link" on an expired invitation copies a link that has already expired. Source: `(app/api/v1/team/invites/route.ts:50`.
+- **D148 · code review.** A revoked member still has an active role selector (TeamMembersClient.tsx:102 checks only canManage and whether the member is the current user). Source: `(app/api/v1/team/[user_id]/_shared.ts:58-59`.
+- **D149 · code review.** "Devolver acesso" does not fully undo the effects of revocation. Source: `(app/api/v1/team/[user_id]/reactivate/route.ts:81-84`.
+- **D150 · code review.** The "Disponível" toggle has different effects in two places. Source: `(lib/agenda/consulta.ts:259-263`.
+- **D151 · hypothesis.** The UI dialog promises "aparece para o membro sem sair da conta" (components/team/MemberInterfaceDialog.tsx:52), but there are no live updates.
+- **D152 · code review.** The on-duty badge uses a clock frozen when the screen opened (AttendantsClient.tsx:559, useMemo with no dependencies).
+- **D153 · code review.** The "Última atividade" column shows the last login date (last_sign_in_at), not the last activity (TeamMembersClient.tsx:85, 172-174).
 
 ### extensoes
 
-- **D154 · leitura.** components/extensions/ExtensionsManager.tsx:912: o cabeçalho da tela de Extensões diz 'Antes de abrir Tarefas, o acesso e a ativação são conferidos novamente.' Tarefas está escrito fixo no texto, mas desde a ADR-0003 cada extensão pode abrir Agenda, Conversas, Contatos, Funil ou Radar.
-- **D155 · leitura.** components/extensions/ExtensionOperations.tsx:47 com supabase/baseline.sql:28326: o recibo de 'Configuração' de uma empresa (ligar/desligar um guia) é gravado sem publisher/name.
-- **D156 · leitura.** components/extensions/InstalledExtensionCard.tsx:249: a frase 'Os guias aparecem no hub do CRM.' usa o termo técnico 'hub'.
+- **D154 · code review.** components/extensions/ExtensionsManager.tsx:912: the Extensions screen heading says 'Antes de abrir Tarefas, o acesso e a ativação são conferidos novamente.' Tarefas is hardcoded, but since ADR-0003 each extension can open Calendar, Conversations, Contacts, Pipeline, or Radar.
+- **D155 · code review.** components/extensions/ExtensionOperations.tsx:47 with supabase/baseline.sql:28326: the 'Configuração' receipt for a company (enabling/disabling a guide) is saved without publisher/name.
+- **D156 · code review.** components/extensions/InstalledExtensionCard.tsx:249: the sentence 'Os guias aparecem no hub do CRM.' uses the technical term 'hub'.
 
 ### financeiro
 
-- **D157 · leitura.** Contas de todo mês: depois de 'Adicionar', o formulário NÃO é limpo (app/app/settings/tenant/financeiro/_client.tsx:394 chama criar.mutate sem onSuccess; _recorrencias.tsx:156 chama onCriar sem callback de limpar).
-- **D158 · leitura.** Seção 'Comissão' (módulo Comandas): o tipo Pessoa lê name/email (_comissao.tsx:25, 71, 115), mas GET /api/v1/team/assignable devolve full_name (app/api/v1/team/assignable/route.ts:23, 59) e não traz email.
-- **D159 · leitura.** Desativar uma conta não afeta quem aponta para ela: fn_finalizar da comanda só recusa account_id null e não confere is_active da conta (supabase/baseline.sql:34008-34018), e o cron recurring-entries não filtra conta inativa (app/api/v1/cron/recurring-entries/route.ts:59-64).
-- **D160 · leitura.** Desativar (contas, formas, planos) e o '×' das contas fixas agem na hora, sem confirmação (_client.tsx:447, _recorrencias.tsx:213-220), e nenhuma tela permite reativar: a API aceita ?inativos=1 (app/api/v1/financeiro/catalogo/[tipo]/route.ts:71), mas nada a usa.
-- **D161 · leitura.** Cron de contas fixas não olha a data de cadastro: uma conta cadastrada com um dia que já passou no mês gera o lançamento pendente do mês corrente na rodada seguinte (app/api/v1/cron/recurring-entries/route.ts:75-81).
-- **D162 · leitura.** Inconsistência de rótulo: o '×' das contas fixas tem aria-label 'Remover lançamento recorrente' (_recorrencias.tsx:215), mas a ação só inativa.
-- **D163 · leitura.** Textos da tela presumem Comandas ligado: a descrição de 'Formas de pagamento' ('quando a comanda é fechada', _client.tsx:214) e o aviso 'sem conta definida' aparecem também na instalação nova, onde o módulo vem desligado (lib/modulos/catalogo.ts:29-36) e a forma de pagamento não é usada em lugar nenhum.
+- **D157 · code review.** Recurring accounts: after 'Adicionar', the form is NOT cleared (app/app/settings/tenant/financeiro/_client.tsx:394 calls criar.mutate without onSuccess; _recorrencias.tsx:156 calls onCriar without a clear callback).
+- **D158 · code review.** 'Comissão' section (Comandas module): the Person type reads name/email (_comissao.tsx:25, 71, 115), but GET /api/v1/team/assignable returns full_name (app/api/v1/team/assignable/route.ts:23, 59) and does not include email.
+- **D159 · code review.** Deactivating an account does not affect records that refer to it: the command's fn_finalizar rejects only account_id null and does not check the account's is_active (supabase/baseline.sql:34008-34018), and the recurring-entries cron does not filter inactive accounts (app/api/v1/cron/recurring-entries/route.ts:59-64).
+- **D160 · code review.** Deactivation (accounts, payment methods, plans) and the '×' for recurring accounts take effect immediately, without confirmation (_client.tsx:447, _recorrencias.tsx:213-220), and no screen allows reactivation: the API accepts ?inativos=1 (app/api/v1/financeiro/catalogo/[tipo]/route.ts:71), but nothing uses it.
+- **D161 · code review.** The recurring-account cron ignores the registration date: an account registered with a day of the month that has already passed generates the current month's pending entry on the next run (app/api/v1/cron/recurring-entries/route.ts:75-81).
+- **D162 · code review.** Label mismatch: the recurring-account '×' has aria-label 'Remover lançamento recorrente' (_recorrencias.tsx:215), but the action only deactivates the entry.
+- **D163 · code review.** The screen copy assumes Comandas is enabled: the 'Formas de pagamento' description ('quando a comanda é fechada', _client.tsx:214) and 'sem conta definida' notice also appear on a fresh installation, where the module is disabled (lib/modulos/catalogo.ts:29-36) and payment methods are unused.
 
 ### lgpd
 
-- **D164 · leitura.** Anonimização da loja inteira pula contatos: o loop do 'tenant' em workers/lgpd-redact-worker.ts:384-391 filtra is_anonymized=false e, ao mesmo tempo, avança o offset (range(progress.batch_offset, ...)).
-- **D165 · leitura.** Apagamentos vindos da Nuvemshop rodam sem aprovação humana: customer-redact e store-redact emitem lgpd.redact_received direto (customer-redact/route.ts:234-236, store-redact/route.ts:234-236), e workers/lgpd-redact-worker.ts não tem o portão manually_approved que o export tem (workers/lgpd-export-worker.ts:118).
-- **D166 · leitura.** Não há como registrar um pedido LGPD fora da Nuvemshop: os únicos criadores de lgpd_requests são os 3 webhooks da Nuvemshop (createLgpdRequest em customer-data-request/route.ts:236, customer-redact/route.ts:209, store-redact/route.ts:208), e source 'admin_panel'/'api' existe no tipo (lib/lgpd/repository.ts:20) sem…
-- **D167 · leitura.** Filtro de SLA quebra o contador e a paginação: app/api/v1/lgpd/requests/route.ts:70-78 conta sem o filtro de SLA, e :108-110 aplica o filtro só nas 25 linhas da página.
-- **D168 · hipótese.** Aprovação pode deixar o pedido preso em 'Processando': em app/api/v1/lgpd/requests/[id]/approve/route.ts:166 a falha do emit_event só é logada, e :173 muda o status para 'processing' mesmo assim.
-- **D169 · leitura.** A janela de confirmação da anonimização não mostra quem vai ser apagado: ApproveButton.tsx:97-108 só mostra 'Titular'/'Envio para' para data_request.
-- **D170 · leitura.** Etapas da 'Linha do tempo SLA' em dias corridos (D+5, D+7, D+10, D+15 somados em 24h, app/admin/(protected)/lgpd/requests/[id]/_client.tsx:48-59, 88-90) enquanto o prazo real é em dias úteis. 'Entrega ao titular' e 'Anonimização concluída' aparecem verdes ('já passou') antes do prazo legal.
-- **D171 · leitura.** Jargão e inglês na tela de LGPD: o toast 'Aprovação registrada — request mudou para processing' (ApproveButton.tsx:71); 'O histórico de timestamps é preservado' e 'tenant' nos textos da anonimização (ApproveButton.tsx:43-49, RequestsTable.tsx:40); os rótulos 'Contact ID' e 'External customer ID' e o valor cru de…
-- **D172 · leitura.** Rótulo do tipo diferente entre telas: a lista diz 'Solicitação dados' (RequestsTable.tsx:39) e o detalhe diz 'Solicitação de dados' (_client.tsx:29).
+- **D164 · code review.** Whole-store anonymization skips contacts: the 'tenant' loop in workers/lgpd-redact-worker.ts:384-391 filters is_anonymized=false while also advancing the offset (range(progress.batch_offset, ...)).
+- **D165 · code review.** Deletions from Nuvemshop run without human approval: customer-redact and store-redact emit lgpd.redact_received directly (customer-redact/route.ts:234-236, store-redact/route.ts:234-236), and workers/lgpd-redact-worker.ts lacks the manually_approved gate that export has (workers/lgpd-export-worker.ts:118).
+- **D166 · code review.** There is no way to register an LGPD request outside Nuvemshop: the only creators of lgpd_requests are the three Nuvemshop webhooks (createLgpdRequest in customer-data-request/route.ts:236, customer-redact/route.ts:209, store-redact/route.ts:208), while source 'admin_panel'/'api' exists in the type (lib/lgpd/repository.ts:20) without…
+- **D167 · code review.** The SLA filter breaks the count and pagination: app/api/v1/lgpd/requests/route.ts:70-78 counts without the SLA filter, and :108-110 applies the filter only to the 25 rows on the page.
+- **D168 · hypothesis.** Approval may leave the request stuck in 'Processando': in app/api/v1/lgpd/requests/[id]/approve/route.ts:166, failure of emit_event is only logged, and :173 changes the status to processing anyway.
+- **D169 · code review.** The anonymization confirmation dialog does not show who will be deleted: ApproveButton.tsx:97-108 only shows 'Titular'/'Envio para' for data_request.
+- **D170 · code review.** The 'Linha do tempo SLA' steps use calendar days (D+5, D+7, D+10, D+15 added as 24-hour periods, app/admin/(protected)/lgpd/requests/[id]/_client.tsx:48-59, 88-90) while the actual deadline uses business days. 'Entrega ao titular' and 'Anonimização concluída' turn green ('already passed') before the legal deadline.
+- **D171 · code review.** Jargon and English on the LGPD screen: toast 'Aprovação registrada — request mudou para processing' (ApproveButton.tsx:71); 'O histórico de timestamps é preservado' and 'tenant' in anonymization copy (ApproveButton.tsx:43-49, RequestsTable.tsx:40); the 'Contact ID' and 'External customer ID' labels and the raw value of…
+- **D172 · code review.** The type label differs between screens: the list says 'Solicitação dados' (RequestsTable.tsx:39) and the detail says 'Solicitação de dados' (_client.tsx:29).
 
 ### marca
 
-- **D173 · leitura.** Três frases da tela prometem que a cor original 'fica no logo' ou 'nos destaques', e isso não acontece: lib/branding/linguagem.ts:293 ('A sua cor original continua no logo e nos destaques.'), lib/branding/linguagem.ts:121 ('a sua fica reservada ao logo'), lib/branding/linguagem.ts:100 ('ela aparece no logo') e a… Fonte: `(lib/branding/css.ts:109`.
-- **D174 · leitura.** O texto de ajuda 'Aparece no menu lateral, para quem trabalha aqui' (app/app/settings/marca/_form.tsx:333) vale só sem logo.
-- **D175 · hipótese.** O campo 'Nome de exibição' em branco mostra como placeholder o nome da instalação (_form.tsx:502, semAOrganizacao.name), mas o e-mail não sai com esse nome. Fonte: `(lib/automation/actions/send-email.ts:402`.
+- **D173 · code review.** Three screen messages promise that the original color 'fica no logo' or 'nos destaques', but it does not: lib/branding/linguagem.ts:293 ('A sua cor original continua no logo e nos destaques.'), :121 ('a sua fica reservada ao logo'), :100 ('ela aparece no logo'), and a… Source: `(lib/branding/css.ts:109`.
+- **D174 · code review.** The help text 'Aparece no menu lateral, para quem trabalha aqui' (app/app/settings/marca/_form.tsx:333) applies only when there is no logo.
+- **D175 · hypothesis.** When 'Nome de exibição' is blank, the installation name appears as its placeholder (_form.tsx:502, semAOrganizacao.name), but emails are not sent with that name. Source: `(lib/automation/actions/send-email.ts:402`.
 
 ### meta-ads-conexao
 
-- **D176 · leitura.** O aviso de formato errado não diz QUAL campo está errado nem qual é o formato. Fonte: `(app/actions/settings/updateAdInsightsConnection.ts:84,`.
-- **D177 · leitura.** A frase "Cole o token para poder salvar." (_form.tsx:144-147) aparece também quando já há algo colado com menos de 20 caracteres (_form.tsx:54).
-- **D178 · leitura.** "Desconectar" apaga na hora, sem confirmação, um segredo que não pode ser recuperado: o token e a conta padrão (_form.tsx:133-141; updateAdInsightsConnection.ts:210-214).
-- **D179 · leitura.** Ao apagar a conta padrão com a conta ligada e clicar em "Salvar", a escolha é apagada (envia null; _form.tsx:62 e updateAdInsightsConnection.ts:144-146).
+- **D176 · code review.** The invalid-format warning does not say WHICH field is invalid or what format it expects. Source: `(app/actions/settings/updateAdInsightsConnection.ts:84,`.
+- **D177 · code review.** "Cole o token para poder salvar." (_form.tsx:144-147) also appears when a token shorter than 20 characters has already been pasted (_form.tsx:54).
+- **D178 · code review.** "Desconectar" immediately deletes an unrecoverable secret without confirmation: the token and default account (_form.tsx:133-141; updateAdInsightsConnection.ts:210-214).
+- **D179 · code review.** Deleting the default account while the account is connected and clicking "Salvar" clears the selection (sends null; _form.tsx:62 and updateAdInsightsConnection.ts:144-146).
 
 ### meta-de-vendas
 
-- **D180 · leitura.** Para o atendente, a linha "Empresa" do quadro "Meta do mês" mostra um número de vendas errado. /api/v1/metrics/metas conta os negócios ganhos com o acesso de quem pediu (app/api/v1/metrics/metas/route.ts:162-168), e o crm_leads_select deixa o agent ver só os negócios dele e os sem dono…
-- **D181 · leitura; complementa A55.** O viewer (somente leitura) não abre o Desempenho: a página não tem minRole (lib/navigation/catalogo.ts:846-853), mas as APIs exigem agent (app/api/v1/metrics/attendants/route.ts:60).
-- **D182 · leitura.** O quadro do Desempenho fica desatualizado por até 30 segundos depois de corrigir a meta: useMetasDoMes tem staleTime 30_000 (hooks/metrics/useMetasDoMes.ts:42-47), o cache é global (app/providers.tsx) e definirMetaMensal não limpa ['metrics','metas'] (só chama revalidatePath,…
-- **D183 · leitura.** Na tela de Meta de vendas, o seletor "Mês" não recarrega nada. Fonte: `(app/app/settings/metas/_form.tsx:44-45,`.
-- **D184 · leitura.** O erro mfa_required, que a action pode devolver (definirMetaMensal.ts:87), não está em ERRO_EM_PORTUGUES (_form.tsx:25-31).
-- **D185 · leitura.** Na tela de cadastro, o mês vem do relógio do SERVIDOR (page.tsx:39, mesLocal() com new Date() no servidor). Fonte: `(MetricsClient.tsx:67`.
-- **D186 · leitura.** A nota da tela usa jargão interno de desenvolvimento: "Nesta primeira versão... ficam para as próximas fatias" e "EMPRESA" em caixa alta (app/app/settings/metas/page.tsx:68-70).
+- **D180 · code review.** For an attendant, the "Empresa" row in the "Meta do mês" card shows an incorrect sales count. /api/v1/metrics/metas counts won deals using the requester's access (app/api/v1/metrics/metas/route.ts:162-168), and crm_leads_select lets an agent see only their own and unassigned deals…
+- **D181 · code review; complements A55.** A viewer (read-only) cannot open Performance: the page has no minRole (lib/navigation/catalogo.ts:846-853), but the APIs require agent (app/api/v1/metrics/attendants/route.ts:60).
+- **D182 · code review.** The Performance card can remain stale for up to 30 seconds after a goal is corrected: useMetasDoMes has staleTime 30_000 (hooks/metrics/useMetasDoMes.ts:42-47), the cache is global (app/providers.tsx), and definirMetaMensal does not clear ['metrics','metas'] (it only calls revalidatePath,…
+- **D183 · code review.** On the Sales Goal screen, the "Mês" selector does not reload anything. Source: `(app/app/settings/metas/_form.tsx:44-45,`.
+- **D184 · code review.** The mfa_required error that the action can return (definirMetaMensal.ts:87) is missing from ERRO_EM_PORTUGUES (_form.tsx:25-31).
+- **D185 · code review.** On the setup screen, the month comes from the SERVER clock (page.tsx:39, mesLocal() with new Date() on the server). Source: `(MetricsClient.tsx:67`.
+- **D186 · code review.** The screen note uses internal development jargon: "Nesta primeira versão... ficam para as próximas fatias" and uppercase "EMPRESA" (app/app/settings/metas/page.tsx:68-70).
 
 ### modelos-de-proposta
 
-- **D187 · leitura.** O campo 'Para que serve (opcional)' dos modelos (proposal_templates.descricao) não é lido por ninguém. Fonte: `(app/api/v1/settings/proposal-templates/route.ts:167`.
-- **D188 · leitura.** A caixa 'Obrigatória' do editor de modelo não tem efeito no documento. Fonte: `([slug]/_client.tsx:180-183`.
-- **D189 · leitura.** O hub de Configurações não filtra o cartão 'Modelos de proposta' por capacidade nem por módulo. app/app/settings/page.tsx:34-45 não passa capacidadesLigadas ao NavHub (sem esse parâmetro, o hub não filtra: components/shell/NavHub.tsx:25-26), e a entrada do catálogo tem capacidade mas não tem modulo… Fonte: `(app/app/settings/tenant/proposals/layout.tsx:14`.
-- **D190 · leitura.** A mensagem de falha da IA na importação de modelo chega ao usuário em linguagem técnica. importar/route.ts:89 devolve err.message, por exemplo 'provider LLM desconhecido na config da org: …' ou 'modelo não habilitado para a org (enabled_models): …' (lib/agent-engine/edge/llm/run-model-call.ts:105,113). Fonte: `(app/app/settings/tenant/proposals/modelos/_client.tsx:105,173`.
-- **D191 · leitura.** O editor de modelo não mostra quais campos existem. Fonte: `([slug]/_client.tsx:202-209`.
-- **D192 · leitura.** 'Personalizar' grava a cópia no clique, antes de qualquer edição (route.ts:111-134).
-- **D193 · leitura.** As páginas /app/settings/tenant/proposals/modelos e /modelos/[slug] não verificam o papel do usuário (page.tsx só faz requireAuth).
+- **D187 · code review.** No one reads the templates' optional 'Para que serve' field (proposal_templates.descricao). Source: `(app/api/v1/settings/proposal-templates/route.ts:167`.
+- **D188 · code review.** The template editor's 'Obrigatória' checkbox has no effect on the document. Source: `([slug]/_client.tsx:180-183`.
+- **D189 · code review.** The Settings hub does not filter the 'Modelos de proposta' card by capability or module. app/app/settings/page.tsx:34-45 does not pass capacidadesLigadas to NavHub (without that parameter, the hub does not filter: components/shell/NavHub.tsx:25-26), and the catalog entry has a capability but no module… Source: `(app/app/settings/tenant/proposals/layout.tsx:14`.
+- **D190 · code review.** The AI import failure message reaches users in technical language. importar/route.ts:89 returns err.message, for example 'provider LLM desconhecido na config da org: …' or 'modelo não habilitado para a org (enabled_models): …' (lib/agent-engine/edge/llm/run-model-call.ts:105,113). Source: `(app/app/settings/tenant/proposals/modelos/_client.tsx:105,173`.
+- **D191 · code review.** The template editor does not show which fields are available. Source: `([slug]/_client.tsx:202-209`.
+- **D192 · code review.** 'Personalizar' saves a copy as soon as it is clicked, before any edits (route.ts:111-134).
+- **D193 · code review.** The /app/settings/tenant/proposals/modelos and /modelos/[slug] pages do not check the user's role (page.tsx only calls requireAuth).
 
 ### notificacoes
 
-- **D194 · leitura.** Push com o site fechado ignora a escolha por tipo: o servidor envia 'Lead atribuído', 'Lead ganho', 'Lead perdido' e 'Você foi mencionado' a todo aparelho inscrito sem consultar os interruptores de Push por linha (lib/notifications/push.handler.ts:286-316; o próprio lib/notifications/prefs.ts:133-135 admite que 'o… Fonte: `(app/app/settings/notifications/_client.tsx:171-178`.
-- **D195 · leitura.** O cartão push-status-pronto diz 'In-app (toast) e Push (Chrome) já funcionam para as cinco categorias, inclusive com a aba fechada.' (app/app/settings/notifications/_push-neste-endereco.tsx:43-45).
-- **D196 · leitura.** O lembrete de tarefa por WhatsApp manda só o nome da tarefa, sem dizer que é um lembrete nem se está perto de vencer ou já venceu (app/api/v1/cron/task-reminder/route.ts:415 usa texto.corpo; lib/tarefas/preferencia-de-lembrete.ts:242-249).
-- **D197 · leitura.** O rótulo do campo de WhatsApp diz 'Número com DDD, só dígitos' (_tarefas.tsx:155) e não pede o código do país, mas sem o 55 a busca do contato nunca casa (lib/channels/phone-variants.ts:35-38 só prefixa '+'), e o lembrete cai em silêncio no motivo sem_contato.
-- **D198 · hipótese.** Apagar o número de WhatsApp e sair do campo grava string vazia, que a validação recusa (regex ^[0-9]{8,15}$ em lib/tarefas/preferencia-de-lembrete.ts:111-115).
-- **D199 · leitura.** Menor: o quadro sem chaves mostra comandos de terminal ('bash hostgator-setup-kit/update.sh', 'npx web-push generate-vapid-keys') e nomes de variável .env a qualquer membro, inclusive leigos sem acesso ao servidor (app/app/settings/notifications/page.tsx:87-105).
+- **D194 · code review.** Push notifications sent while the site is closed ignore per-type preferences: the server sends 'Lead atribuído', 'Lead ganho', 'Lead perdido', and 'Você foi mencionado' to every subscribed device without checking the per-category Push toggles (lib/notifications/push.handler.ts:286-316; lib/notifications/prefs.ts:133-135 itself acknowledges that '… Source: `(app/app/settings/notifications/_client.tsx:171-178`.
+- **D195 · code review.** The push-status-ready card says 'In-app (toast) e Push (Chrome) já funcionam para as cinco categorias, inclusive com a aba fechada.' (app/app/settings/notifications/_push-neste-endereco.tsx:43-45).
+- **D196 · code review.** A task reminder sent by WhatsApp contains only the task name, without saying it is a reminder or whether it is due soon or overdue (app/api/v1/cron/task-reminder/route.ts:415 uses texto.corpo; lib/tarefas/preferencia-de-lembrete.ts:242-249).
+- **D197 · code review.** The WhatsApp field label says 'Número com DDD, só dígitos' (_tarefas.tsx:155) and does not ask for the country code, but without 55 the contact lookup never matches (lib/channels/phone-variants.ts:35-38 only adds '+'), and the reminder silently fails with reason sem_contato.
+- **D198 · hypothesis.** Clearing the WhatsApp number and leaving the field saves an empty string, which validation rejects (regex ^[0-9]{8,15}$ in lib/tarefas/preferencia-de-lembrete.ts:111-115).
+- **D199 · code review.** Minor: the no-keys card shows terminal commands ('bash hostgator-setup-kit/update.sh', 'npx web-push generate-vapid-keys') and .env variable names to every member, including nontechnical users without server access (app/app/settings/notifications/page.tsx:87-105).
 
 ### organizacao
 
-- **D200 · leitura.** Texto da tela diz o contrário da regra: app/app/settings/tenant/_inbox.tsx:67 diz que a trava vale para quem abre 'uma conversa sem responsável', mas lib/inbox/bloqueio-ate-assumir.ts:31 trava qualquer conversa cujo responsável não é quem está na tela, inclusive a que é de um colega.
-- **D201 · leitura.** 'URL política de privacidade' não chega ao público: lib/legal/operador.ts:97-108 e 120-122 só preenche politicaPropria com sessão de um membro da empresa, então app/legal/privacy/page.tsx:20 só redireciona a equipe logada.
-- **D202 · leitura.** A Zona de perigo omite as propostas: _danger-zone.tsx:79 e 107 listam 'mensagens, conversas, negócios, contatos, agendamentos e pedidos', mas lib/settings/apagar-dados-operacionais.ts:66 e 142-147 também apaga crm_proposals e os PDFs delas.
-- **D203 · leitura.** O CNPJ é único só como texto exato e não é validado: lib/schemas/settings.ts:90-95 aceita qualquer texto de até 20 caracteres, e baseline.sql:2383 (UNIQUE(cnpj)) não normaliza o formato.
-- **D204 · leitura.** O aviso 'Dados inválidos.' do formulário da organização (app/app/settings/tenant/_form.tsx:58-61) não diz qual campo está errado: quem passa de 120 caracteres no nome ou de 20 no CNPJ não tem pista do que corrigir.
+- **D200 · code review.** The screen copy contradicts the rule: app/app/settings/tenant/_inbox.tsx:67 says the lock applies to someone opening 'uma conversa sem responsável', but lib/inbox/bloqueio-ate-assumir.ts:31 locks any conversation whose assignee is not the current user, including a coworker's conversation.
+- **D201 · code review.** The 'URL política de privacidade' is not public: lib/legal/operador.ts:97-108, 120-122 populates politicaPropria only for a company member's session, so app/legal/privacy/page.tsx:20 redirects only logged-in team members.
+- **D202 · code review.** The Danger Zone omits proposals: _danger-zone.tsx:79,107 lists 'mensagens, conversas, negócios, contatos, agendamentos e pedidos', but lib/settings/apagar-dados-operacionais.ts:66,142-147 also deletes crm_proposals and their PDFs.
+- **D203 · code review.** CNPJ uniqueness is based only on exact text and is not validated: lib/schemas/settings.ts:90-95 accepts any text up to 20 characters, and baseline.sql:2383 (UNIQUE(cnpj)) does not normalize the format.
+- **D204 · code review.** The organization form's 'Dados inválidos.' warning (app/app/settings/tenant/_form.tsx:58-61) does not identify the invalid field: users who exceed 120 characters for the name or 20 for CNPJ have no clue what to fix.
 
 ### perfil
 
-- **D205 · leitura.** 'Sair' desconecta todos os aparelhos sem avisar: o menu só diz 'Sair' (components/shell/UserMenu.tsx:90-93), mas a ação faz o signOut global e desliga os avisos (push) em todos os aparelhos (app/actions/auth/signOut.ts:18-23).
-- **D206 · leitura.** Fuso horário pessoal é gravado e não é usado: o Perfil grava user_metadata.timezone (app/actions/settings/updateProfile.ts:41), e o único lugar que o lê é a Agenda, que só o põe num atributo data-fuso (app/app/agenda/page.tsx:66; app/app/agenda/_client.tsx:469).
-- **D207 · leitura.** O fuso aparece pelo código técnico ('America/Sao_Paulo') no Perfil (app/app/settings/profile/_form.tsx:27,119-123) e na Organização (app/app/settings/tenant/_form.tsx:119-123), embora lib/tempo/fusos.ts:33+ já tenha o nome legível ('São Paulo (Brasil)').
-- **D208 · hipótese.** Plausível, não provado: salvar o Perfil chama só revalidatePath('/app/settings/profile') (app/actions/settings/updateProfile.ts:82). Fonte: `(app/actions/settings/trocarIdioma.ts:59`.
-- **D209 · leitura.** Texto da tela errado: o subtítulo do Perfil diz 'Informações pessoais. Fonte: `(app/app/settings/profile/page.tsx:34`.
+- **D205 · code review.** 'Sair' signs out all devices without warning: the menu only says 'Sair' (components/shell/UserMenu.tsx:90-93), but the action performs a global sign-out and disables push notifications on every device (app/actions/auth/signOut.ts:18-23).
+- **D206 · code review.** The personal time zone is saved but unused: Profile saves user_metadata.timezone (app/actions/settings/updateProfile.ts:41), and the only reader is Calendar, which only places it in a data-fuso attribute (app/app/agenda/page.tsx:66; app/app/agenda/_client.tsx:469).
+- **D207 · code review.** The time zone appears as a technical identifier ('America/Sao_Paulo') in Profile (app/app/settings/profile/_form.tsx:27,119-123) and Organization (app/app/settings/tenant/_form.tsx:119-123), although lib/tempo/fusos.ts:33+ already has a readable name ('São Paulo (Brasil)').
+- **D208 · hypothesis.** Plausible, unproven: saving Profile only calls revalidatePath('/app/settings/profile') (app/actions/settings/updateProfile.ts:82). Source: `(app/actions/settings/trocarIdioma.ts:59`.
+- **D209 · code review.** Incorrect screen copy: the Profile subtitle says 'Informações pessoais. Source: `(app/app/settings/profile/page.tsx:34`.
 
 ### plano-e-cobranca
 
-- **D210 · leitura.** Faixa de cancelamento oferece uma ação que não existe: com a assinatura 'ativa' e cancela_no_fim=true, FaixaDaCobranca mostra 'Sua assinatura termina em DD/MM.' com o link 'Assinar de novo' para /app/settings/billing (components/cobranca/FaixaDaCobranca.tsx:35-47). Fonte: `(components/cobranca/AcoesDaAssinatura.tsx:120`.
-- **D211 · hipótese.** Troca de plano no teste grátis promete o contrário do que acontece: o servidor aplica a troca NA HORA quando estado='trial' e trial_ate está no futuro (lib/cobranca/troca.ts:186, 370-376, 406-407). Fonte: `(components/cobranca/AcoesDaAssinatura.tsx:355-366`.
-- **D212 · leitura.** 'Números conectados' conta mais do que números conectados: lerUsoDaOrganizacao conta todo channel_sessions não arquivado, exceto wacalls (lib/cobranca/uso.ts:39-44). Fonte: `(components/cobranca/PainelDaAssinatura.tsx:64`.
-- **D213 · leitura.** app/app/settings/billing/page.tsx:71-72: a tela onde o e-mail de suporte aparece mostra ao cliente final "Em breve — Fase 2" e "Billing entra na Fase 2 do roadmap.".
+- **D210 · code review.** The cancellation banner offers a nonexistent action: with an 'active' subscription and cancela_no_fim=true, FaixaDaCobranca shows 'Sua assinatura termina em DD/MM.' with an 'Assinar de novo' link to /app/settings/billing (components/cobranca/FaixaDaCobranca.tsx:35-47). Source: `(components/cobranca/AcoesDaAssinatura.tsx:120`.
+- **D211 · hypothesis.** Plan changes during a free trial promise the opposite of what happens: the server applies the change IMMEDIATELY when estado='trial' and trial_ate is in the future (lib/cobranca/troca.ts:186,370-376,406-407). Source: `(components/cobranca/AcoesDaAssinatura.tsx:355-366`.
+- **D212 · code review.** 'Números conectados' counts more than connected numbers: lerUsoDaOrganizacao counts every non-archived channel_sessions entry except wacalls (lib/cobranca/uso.ts:39-44). Source: `(components/cobranca/PainelDaAssinatura.tsx:64`.
+- **D213 · code review.** app/app/settings/billing/page.tsx:71-72: the screen where the support email appears tells end customers "Em breve — Fase 2" and "Billing entra na Fase 2 do roadmap.".
 
 ### propostas
 
-- **D214 · leitura.** A validade padrão é ignorada nas propostas criadas à mão. app/app/proposals/novo/_client.tsx:57-60 e 81 preenche hoje + 15 dias fixos, sem ler 'Validade padrão (dias)'. Fonte: `(app/api/v1/proposals/route.ts:128-132`.
-- **D215 · hipótese.** Configurações › Propostas não confirma quando salva (app/app/settings/tenant/proposals/_client.tsx:34-49).
-- **D216 · leitura.** O campo de validade tem min=1 mas não tem max=365 (_client.tsx:69-75), embora o servidor recuse acima de 365 (route.ts:17).
-- **D217 · leitura.** A dica da chave 'Avisar no WhatsApp da equipe…' diz só 'Sem ele configurado e ligado, nada é enviado' (_client.tsx:96-98). Fonte: `(lib/propostas/aviso-no-whatsapp.ts:126-133`.
+- **D214 · code review.** The default validity period is ignored for manually created proposals. app/app/proposals/novo/_client.tsx:57-60,81 sets a fixed today + 15 days without reading 'Validade padrão (dias)'. Source: `(app/api/v1/proposals/route.ts:128-132`.
+- **D215 · hypothesis.** Settings › Proposals gives no confirmation when saving (app/app/settings/tenant/proposals/_client.tsx:34-49).
+- **D216 · code review.** The validity field has min=1 but no max=365 (_client.tsx:69-75), although the server rejects values above 365 (route.ts:17).
+- **D217 · code review.** The helper for 'Avisar no WhatsApp da equipe…' only says 'Sem ele configurado e ligado, nada é enviado' (_client.tsx:96-98). Source: `(lib/propostas/aviso-no-whatsapp.ts:126-133`.
 
 ### recursos-opcionais
 
-- **D218 · leitura.** Os módulos falham fechados na leitura. Fonte: `(lib/instalacao/modulos.ts:136-150`.
-- **D219 · leitura.** O subtítulo da parte 'Em cada agente' diz 'Estes se ligam em cada agente, em Agente de IA › Agentes.' (app/app/settings/recursos/page.tsx:145).
-- **D220 · leitura.** O cabeçalho da tela da empresa diz 'Tudo o que se liga e desliga, num lugar só' (page.tsx:86), mas a lista deixa de fora os recursos da instalação e do servidor (E-mail, Google Agenda, API Oficial da Meta, voz, Nuvemshop, Google Ads, Transcrição, Quem pode criar conta), em catalogo.ts:163-350 e page.tsx:55-57.
-- **D221 · leitura.** O módulo 'Login do Codex por assinatura', quando está ligado, aparece como 'Disponível nesta instalação' sem botão Ajustar. Fonte: `lib/navigation/catalogo.ts`.
+- **D218 · code review.** Modules fail closed when read. Source: `(lib/instalacao/modulos.ts:136-150`.
+- **D219 · code review.** The subtitle under 'Em cada agente' says 'Estes se ligam em cada agente, em Agente de IA › Agentes.' (app/app/settings/recursos/page.tsx:145).
+- **D220 · code review.** The company screen heading says 'Tudo o que se liga e desliga, num lugar só' (page.tsx:86), but the list omits installation- and server-level resources (Email, Google Calendar, Meta Official API, voice, Nuvemshop, Google Ads, Transcription, Who can create an account), in catalogo.ts:163-350 and page.tsx:55-57.
+- **D221 · code review.** When enabled, the 'Login do Codex por assinatura' module appears as 'Disponível nesta instalação' with no Ajustar button. Source: `lib/navigation/catalogo.ts`.
 
 ### seguranca
 
-- **D222 · leitura.** Recuperação só procura nos primeiros 200 usuários: useRecoveryCode chama admin.auth.admin.listUsers({ page: 1, perPage: 200 }) e procura o e-mail só nessa página (app/actions/auth/useRecoveryCode.ts:~55-66).
-- **D223 · leitura.** Aviso que some antes de aparecer: toast.success seguido de window.location.reload() na linha seguinte, em salvarPolitica ('A política de verificação foi salva.', app/app/settings/security/_client.tsx:85-86) e ao desligar a verificação ('Verificação desligada.', _client.tsx:382-383).
-- **D224 · leitura.** No login com código, a caixa 'Confiar neste dispositivo por 30 dias' fica depois de um campo que já abre com o cursor e envia sozinho no sexto dígito (components/auth/MfaForm.tsx:77-94).
-- **D225 · leitura.** A janela de cadastro aberta pelo botão 'Ativar' em Segurança (motivo='escolha') não tem botão de cancelar nem fecha com Esc (components/auth/MfaEnrollModal.tsx:88-223).
-- **D226 · leitura.** Jargão técnico na tela: 'Habilite MFA antes de gerar códigos.' (app/app/settings/security/_client.tsx:106,264).
-- **D227 · leitura.** O painel de chamada de voz afirma 'Ligada. Fonte: `(components/voice/PainelDeChamadaDeVoz.tsx:152`.
-- **D228 · leitura.** console.warn/console.error em código de produção: app/actions/auth/useRecoveryCode.ts (aviso de service role ausente e falha ao apagar fatores).
+- **D222 · code review.** Recovery searches only the first 200 users: useRecoveryCode calls admin.auth.admin.listUsers({ page: 1, perPage: 200 }) and searches for the email only on that page (app/actions/auth/useRecoveryCode.ts:~55-66).
+- **D223 · code review.** A notice disappears before it can be seen: toast.success is immediately followed by window.location.reload() in salvarPolitica ('A política de verificação foi salva.', app/app/settings/security/_client.tsx:85-86) and when disabling verification ('Verificação desligada.', _client.tsx:382-383).
+- **D224 · code review.** On code login, the 'Confiar neste dispositivo por 30 dias' checkbox appears below a field that is already focused and submits automatically after the sixth digit (components/auth/MfaForm.tsx:77-94).
+- **D225 · code review.** The enrollment dialog opened by the 'Ativar' button in Security (motivo='escolha') has no cancel button and does not close with Esc (components/auth/MfaEnrollModal.tsx:88-223).
+- **D226 · code review.** Technical jargon on screen: 'Habilite MFA antes de gerar códigos.' (app/app/settings/security/_client.tsx:106,264).
+- **D227 · code review.** The voice-call panel says 'Ligada. Source: `(components/voice/PainelDeChamadaDeVoz.tsx:152`.
+- **D228 · code review.** console.warn/console.error in production code: app/actions/auth/useRecoveryCode.ts (warning about missing service role and failure to delete factors).
 
 ### servidor-mcp-externo
 
-- **D229 · leitura.** Cadastrar o servidor MCP externo não tem efeito em nenhum agente, e não há porta na interface para isso. Fonte: `(app/app/ai/agents/[id]/_components/ToolPicker.tsx`.
-- **D230 · leitura.** A tela não mostra se já existe servidor cadastrado. Fonte: `(listarFerramentasMcpExternas.ts:87-90`.
-- **D231 · leitura.** Os rótulos de carregamento vêm de um único estado 'pendente' (CadastroDoServidorMcpExterno.tsx:95, 207-211).
-- **D232 · leitura.** Remover não pede confirmação (CadastroDoServidorMcpExterno.tsx:135-149) e anuncia 'Servidor externo removido' mesmo quando não havia nada cadastrado.
-- **D233 · hipótese.** A checagem anti-SSRF no Salvar é só sobre o texto do endereço (lib/automation/outbound-url.ts).
+- **D229 · code review.** Registering an external MCP server has no effect on any agent, and there is no UI entry point for it. Source: `(app/app/ai/agents/[id]/_components/ToolPicker.tsx`.
+- **D230 · code review.** The screen does not show whether a server is already registered. Source: `(listarFerramentasMcpExternas.ts:87-90`.
+- **D231 · code review.** Loading labels all come from a single 'pendente' state (CadastroDoServidorMcpExterno.tsx:95,207-211).
+- **D232 · code review.** Removing does not ask for confirmation (CadastroDoServidorMcpExterno.tsx:135-149) and announces 'Servidor externo removido' even when nothing was registered.
+- **D233 · hypothesis.** The anti-SSRF check on Save examines only the address text (lib/automation/outbound-url.ts).
 
 ### tags
 
-- **D234 · leitura.** A coluna "Regras de agente" e o aviso de exclusão contam regras de automação DESLIGADAS. Fonte: `(lib/automation/engine.ts:268`.
-- **D235 · leitura.** Seletor de cor da etiqueta: o title de cada bolinha é o código hex, por exemplo '#cf3716' (app/app/settings/tags/_painel.tsx:441).
-- **D236 · leitura.** Contador com 1 etiqueta sai como '1 Etiqueta · Página 1 / 1', com E maiúsculo (app/app/settings/tags/page.tsx:122).
+- **D234 · code review.** The "Regras de agente" column and deletion warning count DISABLED automation rules. Source: `(lib/automation/engine.ts:268`.
+- **D235 · code review.** Tag color picker: each dot's title is the hex code, for example '#cf3716' (app/app/settings/tags/_painel.tsx:441).
+- **D236 · code review.** With one tag, the counter reads '1 Etiqueta · Página 1 / 1', with a capital E (app/app/settings/tags/page.tsx:122).
 
 ### tipos-de-agendamento
 
-- **D237 · leitura.** app/app/settings/tenant/agenda/_client.tsx:473: depois de criar um tipo, `setRascunho(VAZIO)` zera `default_owner_user_id`.
-- **D238 · leitura.** app/api/v1/agenda/tipos/route.ts:353: com `service_draft`, a rota força `default_owner_user_id: null` e descarta em silêncio o "Quem atende" que o formulário continua mostrando já preenchido com o criador (_client.tsx:533-555).
-- **D239 · leitura.** app/app/settings/tenant/agenda/_client.tsx:556: a dica do rascunho manda abrir "Serviço e horários", mas não existe botão com esse texto.
-- **D240 · leitura.** app/app/settings/tenant/agenda/_client.tsx:659-665: a linha mostra as antecedências do lembrete em minutos crus ("1440, 120 min antes"), enquanto o editor trabalha em dias/horas (_client.tsx:284-286).
-- **D241 · leitura.** components/agenda/DiasBloqueados.tsx:298: o botão "Reabrir" aparece também nos dias marcados como "aberto excepcionalmente".
-- **D242 · leitura.** app/app/settings/tenant/agenda/_client.tsx:894 + components/agenda/DiasBloqueados.tsx:176: o formulário de fechar dia só aparece para gerente ou administrador (podeEditar). Fonte: `(app/api/v1/agenda/excecoes/route.ts:98,114,`.
-- **D243 · leitura.** i18n: textos sem t(): "Desativar" (_client.tsx:696), "Reativar" (:721), toasts "Tipo desativado."/"Tipo reativado."/"Tipo alterado." (:692,:717,:798) e o rótulo "Nome" do formulário de edição (:805). Fonte: `(app/api/v1/agenda/tipos/route.ts:360`.
-- **D244 · leitura.** components/agenda/MeetComAcessoAberto.tsx:49-50,125: o aviso de self-host mostra a todo gerente termos técnicos ("app OAuth", "Meet API do Google Cloud", "escopo meetings.space.created", "tela de consentimento") numa tela de configuração usada por leigos.
+- **D237 · code review.** app/app/settings/tenant/agenda/_client.tsx:473: after creating a type, `setRascunho(VAZIO)` clears `default_owner_user_id`.
+- **D238 · code review.** app/api/v1/agenda/tipos/route.ts:353: with `service_draft`, the route forces `default_owner_user_id: null` and silently discards "Quem atende", which the form continues to show prefilled with the creator (_client.tsx:533-555).
+- **D239 · code review.** app/app/settings/tenant/agenda/_client.tsx:556: the draft hint says to open "Serviço e horários", but there is no button with that text.
+- **D240 · code review.** app/app/settings/tenant/agenda/_client.tsx:659-665: the row shows reminder lead times as raw minutes ("1440, 120 min antes"), while the editor uses days/hours (_client.tsx:284-286).
+- **D241 · code review.** components/agenda/DiasBloqueados.tsx:298: the "Reabrir" button also appears on days marked "aberto excepcionalmente".
+- **D242 · code review.** app/app/settings/tenant/agenda/_client.tsx:894 + components/agenda/DiasBloqueados.tsx:176: the close-day form appears only for managers or admins (podeEditar). Source: `(app/api/v1/agenda/excecoes/route.ts:98,114,`.
+- **D243 · code review.** i18n: text not using t(): "Desativar" (_client.tsx:696), "Reativar" (:721), toasts "Tipo desativado."/"Tipo reativado."/"Tipo alterado." (:692,:717,:798), and the edit form's "Nome" label (:805). Source: `(app/api/v1/agenda/tipos/route.ts:360`.
+- **D244 · code review.** components/agenda/MeetComAcessoAberto.tsx:49-50,125: the self-host notice shows technical terms to every manager ("app OAuth", "Meet API do Google Cloud", "escopo meetings.space.created", "tela de consentimento") on a settings screen used by nontechnical users.
 
 ### trunk-sip
 
-- **D245 · leitura.** Trunk SIP: salvar uma alteração com a senha em branco sempre falha, apesar do texto cinza 'Deixe em branco para manter a atual' (app/app/settings/voip-trunk/_client.tsx:187). Fonte: `(app/api/v1/voip/trunk/route.ts:98`.
-- **D246 · leitura.** Trunk SIP: o estado 'copiou' não volta ao normal depois de um novo Salvar (app/app/settings/voip-trunk/_client.tsx:76,101-105,243).
+- **D245 · code review.** SIP trunk: saving a change with a blank password always fails, despite the gray text 'Deixe em branco para manter a atual' (app/app/settings/voip-trunk/_client.tsx:187). Source: `(app/api/v1/voip/trunk/route.ts:98`.
+- **D246 · code review.** SIP trunk: the 'copiou' state does not reset after another Save (app/app/settings/voip-trunk/_client.tsx:76,101-105,243).
 
-### Observações visuais adicionais do produto
+### Additional visual observations about the product
 
-Estes itens vieram das capturas dos revisores. Permanecem observações ou hipóteses, **sem reprodução independente nesta retomada**. As duplicatas dos itens D foram anexadas à causa correspondente no inventário; notas de montagem, dados de exemplo e limitações anunciadas ficaram em categorias próprias.
+These items came from reviewer screenshots. They remain observations or hypotheses, **not independently reproduced in this follow-up**. D-item duplicates were attached to the corresponding cause in the inventory; setup notes, sample data, and stated limitations were kept in separate categories.
 
-- **V001 · Admin — vocabulário comum.** O menu, as faixas e a auditoria misturam português, inglês e códigos internos no Admin.
-- **V002 · admin-cadastro.** /admin/cadastro: com 'Cadastro apenas por convite' ligado, a chave 'Cadastro com aprovação' fica desabilitada, mas o texto dela continua 'Desligado: quem cria conta abre a própria empresa na hora.
-- **V003 · admin-cadastro.** /admin/cadastro: a tela deixa ligar o cadastro só por convite com a faixa 'Sem SMTP configurado' ativa e não avisa que, nesse estado, os convites não saem por e-mail.
-- **V004 · admin-configuracao.** Frase curta errada na 'Chave que assina os documentos de privacidade' (LGPD_SIGNING_KEY).
-- **V005 · admin-dashboard.** Na página de saúde do tenant, o cartão 'AUDIT LAG' mostra o selo amarelo 'Atenção' com valores vazios ('—' em 'Último evento' e 'Lag').
-- **V006 · admin-dashboard.** Na foto, o cartão 'LGPD em Risco' mostra 4 e a lista de alertas tem só 2 linhas de LGPD visíveis.
-- **V007 · admin-inbox.** Página do tenant (/admin/tenants/<id>): a linha 'Plano' mostra um selo cinza vazio, sem texto, quando a empresa não tem plano.
-- **V008 · admin-incidents.** O seletor de gravidade é estreito demais: o texto 'Todas severidades' encosta na setinha e aparece cortado em todas as fotos da lista (filtrando p1–p3, conhecendo p1–p3, resolvendo p5).
-- **V009 · admin-incidents.** O Audit Trail não mostra a visita que acabou de acontecer: na abertura (p2) aparece vazio, mas depois (p4) mostra platform_admin.incident_viewed às 09:46:08, horário dessa mesma visita.
-- **V010 · admin-lgpd.** O aviso vermelho conta só a primeira página (50) da lista sem filtro (_client.tsx:38, useAdminLGPDRequests({}) sem paginar).
-- **V011 · admin-marca.** Os campos "Cor da marca" e "Cor da marca no tema escuro" mostram o quadradinho cinza com o placeholder "#7a5cd6" (roxo) escrito em clarinho.
-- **V012 · admin-meta.** /admin/meta: o link "Abrir Conexões em outra aba" (data-testid meta-abrir-conexoes) quebra no meio, com "Abrir" numa linha e "Conexões em outra aba" na seguinte.
-- **V013 · admin-meta.** /admin/meta, janela "Gerar um novo token de verificação?": o texto fala em "endereço do webhook", jargão para quem instala sem saber programar (a página diz "servidor"/"Conexões").
-- **V014 · admin-platform-admins.** Em 'Concedido por', shortEmail (components/admin/platform-admins/PlatformAdminsTable.tsx:40-42) corta o domínio no primeiro ponto, então 'ana@empresa.com' e 'ana@empresa.com.br' aparecem iguais ('ana@empresa').
-- **V015 · admin-users.** Pode ser auditoria em dobro: na ficha da Helena aparecem duas entradas organization.deleted no mesmo segundo (24/10 09:31:20) com o mesmo começo de código (organization · a9166666…).
-- **V016 · api-tokens.** O campo "Expira em (dias)" usa placeholder="365".
-- **V017 · automacoes.** Texto do produto, na tela Automações e no cartão da aba Atividade: 'o passo a IA decide é pulado' e 'desligou todos os passos a IA decide' trazem o nome do passo sem aspas, e a frase fica truncada para quem lê.
-- **V018 · conversoes.** lib/conversoes/estado-da-conexao.ts:160: a mensagem de 'venda sem valor' é uma só para as duas plataformas.
-- **V019 · conversoes.** Placeholders numéricos com cara de valor real ('123456789012345', '104987654321098', 'TEST12345', '+5511999998888') em _form.tsx, _identidadeDaMeta.tsx e _linksRastreaveis.tsx.
-- **V020 · dados-externos.** Na confirmação "Remover esta conexão?", o botão "Remover" é verde, o mesmo verde dos botões de ação normais, quando deveria ser vermelho de ação perigosa.
-- **V021 · dados-externos.** No guia 'Como criar um acesso só de leitura' do MySQL, os comandos saem cortados na direita ('TROQUE_POR_U…', "TO '") e precisam de rolagem lateral.
-- **V022 · dados-externos.** O texto que aparece no campo Senha ao editar, 'Guardada — preencha só para trocar', é cortado na largura padrão do campo.
-- **V023 · distribuicao-de-atendimento.** Aviso da combinação que trava tudo (aviso-combinacao-morta, _form.tsx ~250) usa bg-amber-50/60 com borda amber-500/40 e fica quase branco.
-- **V024 · distribuicao-de-atendimento.** 'Voltar ao padrão da organização' confirma com a mesma frase do salvar: 'Responsáveis salvos.' (_channels-form.tsx:33, save(reset=true)).
-- **V025 · equipe.** Aba Atendimento, coluna Horário: o ícone de relógio fica por cima do texto 'Não publicado', e o 'Editar' da Ana encosta na chave 'Disponível' (layout apertado)
-- **V026 · equipe.** Editor de horário: o cabeçalho 'Sem janelas, o roteamento aceita conversa a qualquer hora...' continua aparecendo depois que as janelas são publicadas
-- **V027 · extensoes.** Provável, deduzido só das fotos e não conferido num navegador ao vivo: o menu lateral e a barra do topo deixam de ficar fixos quando uma lista (Select) ou um aviso (AlertDialog) abre com a página rolada.
-- **V028 · extensoes.** Falta o espaço depois do ponto e vírgula na permissão dos cartões instalados: 'Abre Agenda;não lê seus dados.' / 'Abre Contatos e Tarefas;não lê seus dados.'.
-- **V029 · financeiro.** A seção Contas diz 'o valor aqui é só o ponto de partida', mas a tela não tem campo de saldo inicial. opening_balance_cents existe na API (lib/financeiro/catalogo.ts:46), só que o formulário e a lista não mostram esse valor.
-- **V030 · lgpd.** O atraso aparece diferente na lista e no detalhe do mesmo pedido (7c41e9a2).
-- **V031 · lgpd.** Pedido Concluído continua com o prazo contando.
-- **V032 · lgpd.** Há duas réguas para o 'amarelo'.
-- **V033 · meta-ads-conexao.** Produto (UX): o placeholder "act_123456789012345" em app/app/settings/meta-ads/_form.tsx:119 parece um valor real.
-- **V034 · organizacao.** Subtítulo da tela Organização em inglês para o leigo: "Dados da empresa, retenção de mídia, DPO.
-- **V035 · organizacao.** A explicação da própria tela sob "Perfil de interface" ("Perfil, segurança e acesso à equipe de quem administra continuam disponíveis") não cita Notificações, App no celular nem Organização, que também são essenciais em PORTAS_ESSENCIAIS.
-- **V036 · plano-e-cobranca.** Os quadros "Trocar de plano" e "Cancelar assinatura" não têm botão de fechar ou voltar.
-- **V037 · propostas.** Existem duas telas chamadas "Propostas": a de CRM (/app/proposals) e a de IA (/app/ai/proposals, 'Melhorias que a IA sugere para si mesma').
-- **V038 · trunk-sip.** Trunk SIP: o texto do topo da tela usa jargão de servidor ('Asterisk/AudioSocket', 'VPS', 'asterisk/pjsip.conf') numa tela de Configurações que um administrador leigo vai abrir.
+- **V001 · Admin — common terminology.** The Admin menu, banners, and audit log mix Portuguese, English, and internal codes.
+- **V002 · admin-cadastro.** /admin/cadastro: with 'Cadastro apenas por convite' enabled, 'Cadastro com aprovação' is disabled, but its text still says 'Desligado: quem cria conta abre a própria empresa na hora.
+- **V003 · admin-cadastro.** /admin/cadastro: the screen allows invitation-only signup while the 'Sem SMTP configurado' banner is active, without warning that invitations will not be emailed in this state.
+- **V004 · admin-configuracao.** Incorrect short description for the 'Chave que assina os documentos de privacidade' (LGPD_SIGNING_KEY).
+- **V005 · admin-dashboard.** On the tenant health page, the 'AUDIT LAG' card shows a yellow 'Atenção' badge with empty values ('—' for 'Último evento' and 'Lag').
+- **V006 · admin-dashboard.** In the screenshot, the 'LGPD em Risco' card shows 4, while the alert list has only 2 visible LGPD rows.
+- **V007 · admin-inbox.** Tenant page (/admin/tenants/<id>): the 'Plano' row shows an empty gray badge when the company has no plan.
+- **V008 · admin-incidents.** The severity selector is too narrow: 'Todas severidades' touches the arrow and is clipped in every list screenshot (filtering p1–p3, reviewing p1–p3, resolving p5).
+- **V009 · admin-incidents.** The Audit Trail does not show the visit that just occurred: it is empty on opening (p2), but later (p4) shows platform_admin.incident_viewed at 09:46:08, the time of that same visit.
+- **V010 · admin-lgpd.** The red notice counts only the first page (50) of the unfiltered list (_client.tsx:38, useAdminLGPDRequests({}) without pagination).
+- **V011 · admin-marca.** The "Cor da marca" and "Cor da marca no tema escuro" fields show a gray swatch with the light-colored placeholder "#7a5cd6" (purple).
+- **V012 · admin-meta.** /admin/meta: the "Abrir Conexões em outra aba" link (data-testid meta-abrir-conexoes) wraps awkwardly, with "Abrir" on one line and "Conexões em outra aba" on the next.
+- **V013 · admin-meta.** /admin/meta, "Gerar um novo token de verificação?" dialog: the text says "endereço do webhook", jargon for people installing without programming knowledge (the page says "servidor"/"Conexões").
+- **V014 · admin-platform-admins.** In 'Concedido por', shortEmail (components/admin/platform-admins/PlatformAdminsTable.tsx:40-42) truncates the domain at its first dot, so 'ana@empresa.com' and 'ana@empresa.com.br' look identical ('ana@empresa').
+- **V015 · admin-users.** Possible duplicate audit entries: Helena's record shows two organization.deleted entries in the same second (24/10 09:31:20) with the same code prefix (organization · a9166666…).
+- **V016 · api-tokens.** The "Expira em (dias)" field uses placeholder="365".
+- **V017 · automacoes.** Product copy on the Automations screen and Activity tab card: 'o passo a IA decide é pulado' and 'desligou todos os passos a IA decide' use the step name without quotation marks, making the sentence hard to read.
+- **V018 · conversoes.** lib/conversoes/estado-da-conexao.ts:160: the 'venda sem valor' message is the same for both platforms.
+- **V019 · conversoes.** Numeric placeholders that look like real values ('123456789012345', '104987654321098', 'TEST12345', '+5511999998888') in _form.tsx, _identidadeDaMeta.tsx, and _linksRastreaveis.tsx.
+- **V020 · dados-externos.** In the "Remover esta conexão?" confirmation, the "Remover" button is green like ordinary action buttons, although it should be red for a destructive action.
+- **V021 · dados-externos.** In the MySQL 'Como criar um acesso só de leitura' guide, commands are clipped on the right ('TROQUE_POR_U…', "TO '") and require horizontal scrolling.
+- **V022 · dados-externos.** The edit-password field text, 'Guardada — preencha só para trocar', is clipped at the field's default width.
+- **V023 · distribuicao-de-atendimento.** The all-routes-blocked warning (aviso-combinacao-morta, _form.tsx ~250) uses bg-amber-50/60 with amber-500/40 border and appears almost white.
+- **V024 · distribuicao-de-atendimento.** 'Voltar ao padrão da organização' confirms with the same message as Save: 'Responsáveis salvos.' (_channels-form.tsx:33, save(reset=true)).
+- **V025 · equipe.** Atendimento tab, Horário column: the clock icon overlaps 'Não publicado', and Ana's 'Editar' touches the 'Disponível' toggle (cramped layout).
+- **V026 · equipe.** Schedule editor: the header 'Sem janelas, o roteamento aceita conversa a qualquer hora...' remains after windows are published.
+- **V027 · extensoes.** Likely, inferred only from screenshots and not checked in a live browser: the sidebar and top bar stop sticking when a list (Select) or notice (AlertDialog) opens while the page is scrolled.
+- **V028 · extensoes.** Missing space after the semicolon in installed-card permissions: 'Abre Agenda;não lê seus dados.' / 'Abre Contatos e Tarefas;não lê seus dados.'.
+- **V029 · financeiro.** The Accounts section says 'o valor aqui é só o ponto de partida', but the screen has no opening-balance field. opening_balance_cents exists in the API (lib/financeiro/catalogo.ts:46), but the form and list do not display it.
+- **V030 · lgpd.** The same request shows a different delay in the list and detail (7c41e9a2).
+- **V031 · lgpd.** A Completed request continues to show the deadline counting down.
+- **V032 · lgpd.** There are two different rules for the 'yellow' state.
+- **V033 · meta-ads-conexao.** Product (UX): the placeholder "act_123456789012345" in app/app/settings/meta-ads/_form.tsx:119 looks like a real value.
+- **V034 · organizacao.** The Organization screen subtitle is in English for nontechnical users: "Dados da empresa, retenção de mídia, DPO.
+- **V035 · organizacao.** The screen's explanation under "Perfil de interface" ("Perfil, segurança e acesso à equipe de quem administra continuam disponíveis") does not mention Notifications, Mobile App, or Organization, which are also essential in PORTAS_ESSENCIAIS.
+- **V036 · plano-e-cobranca.** The "Trocar de plano" and "Cancelar assinatura" panels have no close or back button.
+- **V037 · propostas.** Two screens are named "Propostas": the CRM screen (/app/proposals) and the AI screen (/app/ai/proposals, 'Melhorias que a IA sugere para si mesma').
+- **V038 · trunk-sip.** SIP trunk: the screen heading uses server jargon ('Asterisk/AudioSocket', 'VPS', 'asterisk/pjsip.conf') on a Settings page that nontechnical administrators will open.
 
-### O que foi corrigido no curso, fora do produto
+### Course-only fixes (outside the product)
 
-- A restauração inclui `country`, `currency` e `media_retention_enforced`; snapshots novos guardam os valores exatos. Para snapshot antigo, os padrões do baseline são `null` (Brasil), `BRL` e `true`.
-- A organização principal é resolvida pelo vínculo do dono. Antes da limpeza, a base recusa qualquer organização que não tenha um dos ids declarados pelas sementes; nem a principal pode entrar nesse conjunto. Não se escolhe mais a empresa pela data de criação.
-- O App da Meta volta ao snapshot mesmo depois de uma captura parcial. O acesso direto exige Postgres local e a presença da mesma organização resolvida pelo client Supabase. Pedidos LGPD de ids próprios da demonstração são limpos antes de outra lição.
-- O token real fotografado ao criar uma chave é revogado pela UI no `finally` da lição; falha de limpeza reprova a captura. A próxima preparação da base também revoga somente essa chave pelo nome e organização. Chaves cenográficas têm hash de segredo aleatório descartado. A regra de automação e os ponteiros de follow-up de demonstração ficam desarmados fora do módulo que os recria; não se usa o status do ponteiro como prova de que inscrições antigas pararam — a base também recria os contatos/conversas, e o ambiente foi conferido sem workers/agendador/WAHA pelo controlador.
-- Organização › Salvar não espera um toast oculto pelo capturador: a persistência é conferida ao reabrir a página no passo seguinte.
-- Medidas sem interseção com a foto falham explicitamente; alvos parcialmente visíveis são recortados nas quatro bordas. Nenhuma altura negativa é aceita. Os dois atalhos fora da foto em Distribuição foram removidos, mantendo o passo seguinte com o botão correspondente.
-- As datas e versões das fotos são preservadas individualmente, e o rodapé distingue a atualização do material das datas reais de captura.
+- Restoration includes `country`, `currency`, and `media_retention_enforced`; new snapshots store the exact values. For older snapshots, baseline defaults are `null` (Brazil), `BRL`, and `true`.
+- The primary organization is resolved through the owner's membership. Before cleanup, the database rejects any organization not among the IDs declared by the seeds; the primary organization cannot be included either. The company is no longer selected by creation date.
+- The Meta App is restored from the snapshot even after a partial capture. Direct access requires local Postgres and the same organization resolved by the Supabase client. LGPD requests with IDs belonging to the demo are cleared before another lesson.
+- The real token captured when creating a key is revoked through the UI in the lesson's `finally`; cleanup failure fails the capture. The next database preparation also revokes only that key by name and organization. Demo keys use a discarded hash of a random secret. Demo automation rules and follow-up pointers remain disarmed except in the module that recreates them; pointer status is not used as proof that old enrollments stopped—the database also recreates contacts/conversations, and the controller verified the environment had no workers/scheduler/WAHA.
+- Organization › Save does not wait for a toast hidden by the capture tool: persistence is verified by reopening the page in the next step.
+- Measurements with no intersection with the screenshot fail explicitly; partially visible targets are cropped at all four edges. Negative heights are never accepted. The two off-screen shortcuts in Distribution were removed, keeping the next step on its corresponding button.
+- Screenshot dates and versions are preserved individually, and the footer distinguishes material updates from the actual capture dates.
 
-As anotações de ambiente da seção C continuam como histórico da primeira rodada. Os itens resolvidos acima não devem voltar a ser registrados como defeitos do produto.
+The environment notes in section C remain as a record of the first round. The resolved items above should not be recorded again as product defects.
