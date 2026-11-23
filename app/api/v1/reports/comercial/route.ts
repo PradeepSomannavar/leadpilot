@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/reports/comercial — os dois rankings de NEGÓCIOS GANHOS que a
- * tela de Faturamento mostra (#4280, PR #4295 de @webtecnica).
+ * GET /api/v1/reports/comercial — the two WON DEAL rankings shown on the
+ * Revenue screen (#4280, PR #4295 by @webtecnica).
  */
 import { randomUUID } from "node:crypto";
 
@@ -27,24 +27,24 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** Moeda de reserva quando a organização não declara a própria. */
+/** Fallback currency when the organization has not declared one. */
 const MOEDA_PADRAO = "BRL";
 
-/** O nome do contato vem no MESMO pedido (recurso embutido pelo FK). */
-const SELECT_DE_NEGOCIOS =
+/** The contact name is included in the SAME query (embedded through the FK). */
+const DEALS_SELECT =
   "id, status, value_cents, currency, contact_id, tags, closed_at, contacts!crm_leads_contact_id_fkey(id, display_name, name, phone_number)";
 
 /**
- * A linha como o recurso embutido do contato chega. O PostgREST tipa o lado
- * "muitos" como lista mesmo com `contact_id` único;
+ * Shape returned for the embedded contact resource. PostgREST types the
+ * "many" side as a list even when `contact_id` is unique.
  */
-interface NegocioComContato extends NegocioBruto {
+interface DealWithContact extends NegocioBruto {
   contacts: ContatoDoRelatorio | ContatoDoRelatorio[] | null;
 }
 
 const querySchema = z.object({
-  // `iso.date` confere o CALENDÁRIO, não só o formato: `2026-99-99` passava no
-  // regex e virava `NaN` dias, furando o teto de 366.
+  // `iso.date` validates the CALENDAR, not just the format: `2026-99-99` passed
+  // the regex and became NaN days, bypassing the 366-day limit.
   de: z.iso.date({ message: "Invalid start date." }).optional(),
   ate: z.iso.date({ message: "Invalid end date." }).optional(),
 });
@@ -52,7 +52,7 @@ const querySchema = z.object({
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  // Piso `viewer`: é leitura, e quem restringe por pessoa é a RLS.
+  // Minimum role `viewer`: this is read-only, and RLS restricts results by user.
   const authz = await requireRole("viewer", {
     requestId,
     resource: "reports",
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   });
   if (!authz.ok) return authz.response;
   const { org } = authz;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const url = new URL(req.url);
   const parsed = querySchema.safeParse({
@@ -77,81 +77,81 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
 
-  // O fuso é o da ORGANIZAÇÃO: duas pessoas da mesma empresa têm de ver o mesmo
-  // mês, e o mês é o da parede da empresa.
+  // Use the ORGANIZATION time zone: two people from the same company must see
+  // the same month, based on the company's local calendar.
   const tz = org.timezone ?? "UTC";
-  const padraoSemParametro = !parsed.data.de && !parsed.data.ate;
+  const defaultWithoutParameter = !parsed.data.de && !parsed.data.ate;
   const padrao = periodoPadrao(new Date(), tz);
-  const deTexto = parsed.data.de ?? padrao.de;
-  const ateTexto = parsed.data.ate ?? padrao.ate;
+  const fromText = parsed.data.de ?? padrao.de;
+  const untilText = parsed.data.ate ?? padrao.ate;
 
-  if (deTexto > ateTexto) {
-    // Invertido devolveria zero em tudo, e zero lê como "não vendemos nada" — a
-    // resposta errada mais convincente que este relatório pode dar.
+  if (fromText > untilText) {
+    // An inverted range would return zero for everything, which reads as
+    // "we sold nothing" — the most convincing wrong answer this report could give.
     return fail("validation_failed", t("The start date is after the end date."), 422, { requestId });
   }
 
-  if (periodoPassaDoTeto(deTexto, ateTexto)) {
-    // A frase não carrega o número (template em `t()` não tem tradução): o
-    // teto vai em `details`, que é dado, e a mensagem é literal traduzível.
+  if (periodoPassaDoTeto(fromText, untilText)) {
+    // Keep the number out of the sentence (the `t()` template is untranslated):
+    // put the limit in `details`, which is data, and keep the message translatable.
     return fail("validation_failed", t("The period is longer than this report covers."), 422, {
       details: { maximo_dias: JANELA_MAXIMA_DIAS },
       requestId,
     });
   }
 
-  const janela = janelaDoRelatorio(deTexto, ateTexto, tz);
+  const window = janelaDoRelatorio(fromText, untilText, tz);
   const supabase = await createClient();
 
-  // ─── CONSULTA 1: os ganhos da janela (com o contato embutido) ─────────────
-  const leitura = await lerPaginado<NegocioComContato>(async (inicio, fim, contar) => {
+  // ─── QUERY 1: wins in the date range (with embedded contact) ──────────────
+  const leitura = await lerPaginado<DealWithContact>(async (start, end, includeCount) => {
     const { data, error, count } = await supabase
       .from("crm_leads")
-      .select(SELECT_DE_NEGOCIOS, contar ? { count: "exact" } : undefined)
+      .select(DEALS_SELECT, includeCount ? { count: "exact" } : undefined)
       .eq("organization_id", org.orgId)
       .eq("status", "won")
-      .gte("closed_at", janela.from)
-      .lt("closed_at", janela.to)
+      .gte("closed_at", window.from)
+      .lt("closed_at", window.to)
       .order("closed_at", { ascending: false })
       .order("id", { ascending: true })
-      .range(inicio, fim);
+      .range(start, end);
     return {
-      data: (data ?? []) as unknown as NegocioComContato[],
+      data: (data ?? []) as unknown as DealWithContact[],
       error,
       count: count ?? null,
     };
   });
   if (leitura.erro) {
-    // O erro SOBE: engolir transformaria falha de leitura em "não houve venda".
+    // Propagate the error: swallowing it would turn a read failure into "no sales".
     return fail("internal_error", leitura.erro, 500, { requestId });
   }
 
-  // ─── CONSULTA 2: quantos ganhos não têm data (o ausente, declarado) ───────
-  const semData = await supabase
+  // ─── QUERY 2: wins without a date (the declared missing-data count) ───────
+  const withoutDate = await supabase
     .from("crm_leads")
     .select("id", { count: "exact", head: true })
     .eq("organization_id", org.orgId)
     .eq("status", "won")
     .is("closed_at", null);
-  if (semData.error) return fail("internal_error", semData.error.message, 500, { requestId });
+  if (withoutDate.error) return fail("internal_error", withoutDate.error.message, 500, { requestId });
 
-  const negocios = leitura.linhas;
-  const contatos: Record<string, ContatoDoRelatorio | null> = {};
-  for (const negocio of negocios) {
-    if (!negocio.contact_id) continue;
-    const embutido = negocio.contacts;
-    contatos[negocio.contact_id] = Array.isArray(embutido) ? (embutido[0] ?? null) : (embutido ?? null);
+  const deals = leitura.linhas;
+  const contacts: Record<string, ContatoDoRelatorio | null> = {};
+  for (const deal of deals) {
+    if (!deal.contact_id) continue;
+    const embutido = deal.contacts;
+    contacts[deal.contact_id] = Array.isArray(embutido) ? (embutido[0] ?? null) : (embutido ?? null);
   }
 
-  const relatorio = montarRelatorioComercial({
-    negocios,
+  const report = montarRelatorioComercial({
+    negocios: deals,
     moedaDaOrganizacao: org.currency?.trim() || MOEDA_PADRAO,
-    janela,
-    padrao: padraoSemParametro,
-    semDataDeGanho: semData.count ?? 0,
+    janela: window,
+    padrao: defaultWithoutParameter,
+    semDataDeGanho: withoutDate.count ?? 0,
     truncado: leitura.truncado,
   });
 
-  const corpo: RespostaDoRelatorioComercial = { ...relatorio, contatos };
-  return ok(corpo, { requestId });
+  const body: RespostaDoRelatorioComercial = { ...report, contatos: contacts };
+  return ok(body, { requestId });
 }
