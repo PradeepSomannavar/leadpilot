@@ -92,7 +92,7 @@ export async function updateGoogleOAuth(input: GoogleOAuthInput): Promise<Update
   // new credential is used on the next render without waiting for the 30s TTL.
   invalidarCredencialDoGoogle();
 
-  const headers = await headers();
+  const requestHeaders = await headers();
   await audit({
     action: "platform_google_oauth.updated",
     actorUserId: authUser.id,
@@ -102,9 +102,9 @@ export async function updateGoogleOAuth(input: GoogleOAuthInput): Promise<Update
     // `null`, NOT `"1"`: `api_audit_log.resource_id` is `uuid`, and the singleton's
     // natural key would make the audit INSERT fail with 22P02.
     resourceId: null,
-    requestId: headers.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(headers) ?? undefined,
-    userAgent: headers.get("user-agent") ?? undefined,
+    requestId: requestHeaders.get("x-request-id") ?? undefined,
+    ip: ipDoCliente(requestHeaders) ?? undefined,
+    userAgent: requestHeaders.get("user-agent") ?? undefined,
     actingAsPlatformAdmin: true,
     metadata: {
       // WHAT changed, never the value. Recording the client ID in a trail read
