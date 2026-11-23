@@ -28,7 +28,7 @@ import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** Validar a autorização SIWC colada e guardar a conta ChatGPT da empresa. */
+/** Validates the pasted SIWC authorization and saves the company's ChatGPT account. */
 const entradaSchema = z.object({
   codigo: z.string().min(1).max(4096),
   codeVerifier: z.string().min(43).max(128),
@@ -44,7 +44,7 @@ export async function conectarLoginCodex(
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
   if (!podeAdministrarEmpresa(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
-  // Suporte em leitura (ou já encerrado) não grava nem apaga a conta da empresa.
+  // Read-only or ended support sessions cannot write or delete the company account.
   if (supportWriteError(authUser.support)) return { ok: false, error: "somente_leitura" };
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
@@ -55,20 +55,20 @@ export async function conectarLoginCodex(
   if (!retorno) return { ok: false, error: "retorno_sem_estado" };
   if (retorno.error === "access_denied") return { ok: false, error: "consentimento_recusado" };
   if (!retorno.code) return { ok: false, error: "retorno_sem_estado" };
-  let estado: ReturnType<typeof verificarEstado> = null;
+  let state: ReturnType<typeof verificarEstado> = null;
   try {
-    estado = verificarEstado(retorno.state, { segredo: env.INTERNAL_SECRET, agora: new Date() });
+    state = verificarEstado(retorno.state, { segredo: env.INTERNAL_SECRET, agora: new Date() });
   } catch {
-    // Segredo ausente/curto: sem ele nenhum retorno é conferível — recusa.
-    estado = null;
+    // Missing or short secret: reject because the callback cannot be verified without it.
+    state = null;
   }
-  if (!estado || estado.organizationId !== activeOrg.orgId || estado.userId !== authUser.id) {
+  if (!state || state.organizationId !== activeOrg.orgId || state.userId !== authUser.id) {
     return { ok: false, error: "estado_invalido" };
   }
 
-  const clientIdEsperado = estado.authSessionId;
-  if (!clientIdEsperado) return { ok: false, error: "estado_invalido" };
-  const clientId = clientIdEsperado === CLIENTE_DINAMICO_SIWC ? retorno.clientId : clientIdEsperado;
+  const expectedClientId = state.authSessionId;
+  if (!expectedClientId) return { ok: false, error: "estado_invalido" };
+  const clientId = expectedClientId === CLIENTE_DINAMICO_SIWC ? retorno.clientId : expectedClientId;
   if (!clientId || (retorno.clientId && retorno.clientId !== clientId)) {
     return { ok: false, error: "registro_incompleto" };
   }
@@ -76,15 +76,15 @@ export async function conectarLoginCodex(
   const extAgentHostId = await lerOuCriarHostIdSiwc(admin);
   if (!extAgentHostId) return { ok: false, error: "host_siwc" };
 
-  // O retorno vale UMA vez: o nonce do `state` é queimado ANTES da troca, na
-  // mesma tabela e pela mesma razão do callback do Google Agenda …
-  const { error: erroDoNonce } = await admin.from("calendar_oauth_nonces").insert({
-    nonce: estado.nonce,
+  // The callback is valid ONCE: consume the `state` nonce BEFORE exchange,
+  // using the same table and rationale as the Google Calendar callback …
+  const { error: nonceError } = await admin.from("calendar_oauth_nonces").insert({
+    nonce: state.nonce,
     organization_id: activeOrg.orgId,
     user_id: authUser.id,
-    expira_em: new Date(estado.expiraEmMs).toISOString(),
+    expira_em: new Date(state.expiraEmMs).toISOString(),
   });
-  if (erroDoNonce) return { ok: false, error: erroDoNonce.code === "23505" ? "estado_invalido" : "banco" };
+  if (nonceError) return { ok: false, error: nonceError.code === "23505" ? "estado_invalido" : "banco" };
 
   let tokens: Awaited<ReturnType<typeof trocarCodigoPorTokens>>;
   try {
@@ -94,8 +94,8 @@ export async function conectarLoginCodex(
       clientId,
     });
   } catch {
-    // Sem detalhe na resposta: o corpo do provedor pode carregar material da
-    // credencial, e a tela só precisa saber que a troca não deu.
+    // Omit details from the response: the provider body may contain credentials,
+    // and the screen only needs to know that the exchange failed.
     return { ok: false, error: "troca_recusada" };
   }
 
@@ -106,7 +106,7 @@ export async function conectarLoginCodex(
     return { ok: false, error: "plano_nao_autorizado" };
   }
 
-  let identidade: { subject: string; email?: string };
+  let identity: { subject: string; email?: string };
   try {
     const jwks = createRemoteJWKSet(new URL(ENDPOINT_DE_JWKS));
     const verificado = await jwtVerify(tokens.id_token, jwks, {
@@ -116,10 +116,10 @@ export async function conectarLoginCodex(
     const nonce = verificado.payload.nonce;
     const subject = verificado.payload.sub;
     const email = verificado.payload.email;
-    if (nonce !== estado.nonce || typeof subject !== "string" || subject.length === 0) {
+    if (nonce !== state.nonce || typeof subject !== "string" || subject.length === 0) {
       return { ok: false, error: "identidade_invalida" };
     }
-    identidade = {
+    identity = {
       subject,
       ...(typeof email === "string" ? { email } : {}),
     };
@@ -127,34 +127,34 @@ export async function conectarLoginCodex(
     return { ok: false, error: "identidade_invalida" };
   }
 
-  const credencialAnterior = await lerLoginCodex({ admin, orgId: activeOrg.orgId });
-  if (credencialAnterior?.subject && credencialAnterior.subject !== identidade.subject) {
+  const previousCredential = await lerLoginCodex({ admin, orgId: activeOrg.orgId });
+  if (previousCredential?.subject && previousCredential.subject !== identity.subject) {
     return { ok: false, error: "conta_diferente" };
   }
   tokens = {
     ...tokens,
     client_id: clientId,
-    subject: identidade.subject,
-    ...(identidade.email ? { email: identidade.email } : {}),
+    subject: identity.subject,
+    ...(identity.email ? { email: identity.email } : {}),
     ext_agent_host_id: extAgentHostId,
     token_type: tokens.token_type ?? "Bearer",
   };
 
-  const gravado = await guardarLoginCodex({
+  const saved = await guardarLoginCodex({
     admin,
     orgId: activeOrg.orgId,
     userId: authUser.id,
     tokens,
   });
-  if (!gravado.ok) return { ok: false, error: gravado.motivo };
+  if (!saved.ok) return { ok: false, error: saved.motivo };
 
-  // Este é o caminho do botão "Reconectar" — o mesmo da Central de avisos. Duas
-  // coisas acontecem aqui, e as duas são best-effort:
+  // This is the "Reconnect" button path, also used by the alerts dashboard. Two
+  // things happen here, both best effort:
   await fecharAvisoDaAssinatura(admin, activeOrg.orgId).catch(() => "falhou");
-  await listarModelosDaAssinatura(activeOrg.orgId).catch((erro) => {
+  await listarModelosDaAssinatura(activeOrg.orgId).catch((failure) => {
     logger.warn("[ai.credentials] a conta voltou, mas a listagem de modelos falhou", {
       organizationId: activeOrg.orgId,
-      motivo: erro instanceof FalhaAoListarModelosDaAssinatura ? erro.motivo : "desconhecido",
+      motivo: failure instanceof FalhaAoListarModelosDaAssinatura ? failure.motivo : "desconhecido",
     });
     return null;
   });
@@ -163,11 +163,11 @@ export async function conectarLoginCodex(
   await audit({
     action: "ai.login_codex_conectado",
     actorUserId: authUser.id,
-    // A EMPRESA passa a levar o rastro (#1672, item 6): são várias contas em
-    // várias empresas, e "quem conectou, em qual empresa, quando" é a pergunta.
+    // The COMPANY now carries the audit trail (#1672, item 6): there are multiple
+    // accounts across companies, and the question is "who connected, in which company, and when?"
     organizationId: activeOrg.orgId,
     resourceType: "ai_provider_credential",
-    resourceId: gravado.id,
+    resourceId: saved.id,
     metadata: { provedor: "openai-assinatura" },
     requestId: hdrs.get("x-request-id"),
     ip: ipDoCliente(hdrs),
@@ -180,19 +180,19 @@ export async function conectarLoginCodex(
 
 export type DesconectarLoginCodexResult = { ok: true } | { ok: false; error: string };
 
-/** DESCONECTAR a conta da empresa — apaga a linha dela. */
+/** DISCONNECT the company account by deleting its row. */
 export async function desconectarLoginCodexAgora(): Promise<DesconectarLoginCodexResult> {
   const authUser = await loadAuthUser();
   if (!authUser) return { ok: false, error: "unauthenticated" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
   if (!podeAdministrarEmpresa(authUser, activeOrg)) return { ok: false, error: "forbidden_role" };
-  // Suporte em leitura (ou já encerrado) não grava nem apaga a conta da empresa.
+  // Read-only or ended support sessions cannot write or delete the company account.
   if (supportWriteError(authUser.support)) return { ok: false, error: "somente_leitura" };
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
-  const { data: linha } = await admin
+  const { data: row } = await admin
     .from("ai_provider_credentials")
     .select("id")
     .eq("organization_id", activeOrg.orgId)
@@ -200,17 +200,17 @@ export async function desconectarLoginCodexAgora(): Promise<DesconectarLoginCode
     .eq("is_active", true)
     .maybeSingle();
 
-  const apagou = await desconectarLoginCodex({ admin, orgId: activeOrg.orgId });
-  if (!apagou) return { ok: false, error: "banco" };
+  const deleted = await desconectarLoginCodex({ admin, orgId: activeOrg.orgId });
+  if (!deleted) return { ok: false, error: "banco" };
 
-  if (linha?.id) {
+  if (row?.id) {
     const hdrs = await headers();
     await audit({
       action: "ai.login_codex_desconectado",
       actorUserId: authUser.id,
       organizationId: activeOrg.orgId,
       resourceType: "ai_provider_credential",
-      resourceId: linha.id,
+      resourceId: row.id,
       metadata: { provedor: "openai-assinatura" },
       requestId: hdrs.get("x-request-id"),
       ip: ipDoCliente(hdrs),

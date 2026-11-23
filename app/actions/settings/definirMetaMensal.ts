@@ -1,6 +1,6 @@
 "use server";
 
-/** Cadastra a META MENSAL da empresa para um indicador (issue #3025, fatia 1). */
+/** Sets the company's MONTHLY GOAL for a metric (issue #3025, slice 1). */
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -27,14 +27,14 @@ export type DefinirMetaMensalResult =
       details?: unknown;
     };
 
-/** O único indicador desta fatia: quantidade de vendas ganhas. */
-const INDICADOR_DA_FATIA = "vendas_ganhas" as const;
+/** The only metric in this slice: number of won deals. */
+const SUPPORTED_METRIC = "vendas_ganhas" as const;
 
 const entradaSchema = z.object({
-  // 'YYYY-MM': o mês é o que a pessoa escolhe; o DIA é sempre o 1º, e quem
-  // garante isso é a action (a constraint da tabela recusa qualquer outro).
+  // 'YYYY-MM': the user selects the month; the DAY is always the 1st. The
+  // action ensures this (the table constraint rejects any other day).
   periodo: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Invalid month"),
-  indicador: z.literal(INDICADOR_DA_FATIA).default(INDICADOR_DA_FATIA),
+  indicador: z.literal(SUPPORTED_METRIC).default(SUPPORTED_METRIC),
   alvo: z.number().int().min(1).max(1_000_000),
 });
 
@@ -53,7 +53,7 @@ export async function definirMetaMensal(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden_role" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  // O piso é `manager`, não o `admin` de `podeAdministrarEmpresa`:
+  // The minimum role is `manager`, not the `admin` in `podeAdministrarEmpresa`:
   if (!podeAdministrarEmpresa(authUser, activeOrg) && ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) {
     return { ok: false, error: "forbidden_role" };
   }
@@ -61,37 +61,37 @@ export async function definirMetaMensal(
 
   const supabase = await createClient();
   const orgId = activeOrg.orgId;
-  const { periodo, indicador, alvo } = parsed.data;
-  const primeiroDia = `${periodo}-01`;
+  const { periodo: period, indicador, alvo: target } = parsed.data;
+  const firstDay = `${period}-01`;
 
-  // A linha do mês, na organização ativa. `pipeline_id is null` é a meta da
-  // EMPRESA — o recorte por funil é a fatia seguinte e não é gravado aqui.
-  const { data: existente, error: erroLeitura } = await supabase
+  // This month's row for the active organization. `pipeline_id is null` is the
+  // COMPANY goal; the per-pipeline scope is the next slice and is not written here.
+  const { data: existing, error: readError } = await supabase
     .from("crm_metas")
     .select("id, alvo")
     .eq("organization_id", orgId)
-    .eq("periodo", primeiroDia)
+    .eq("periodo", firstDay)
     .eq("indicador", indicador)
     .is("pipeline_id", null)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, error: "erro_ao_gravar", details: erroLeitura.message };
+  if (readError) return { ok: false, error: "erro_ao_gravar", details: readError.message };
 
-  const alvoAnterior = ((existente as { alvo?: number } | null)?.alvo ?? null) as number | null;
+  const previousTarget = ((existing as { alvo?: number } | null)?.alvo ?? null) as number | null;
 
-  if (existente) {
+  if (existing) {
     const { error } = await supabase
       .from("crm_metas")
-      .update({ alvo, updated_at: new Date().toISOString() })
-      .eq("id", (existente as { id: string }).id)
+      .update({ alvo: target, updated_at: new Date().toISOString() })
+      .eq("id", (existing as { id: string }).id)
       .eq("organization_id", orgId);
     if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
   } else {
     const { error } = await supabase.from("crm_metas").insert({
       organization_id: orgId,
-      periodo: primeiroDia,
+      periodo: firstDay,
       indicador,
       pipeline_id: null,
-      alvo,
+      alvo: target,
       created_by: authUser.id,
     });
     if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
@@ -99,23 +99,23 @@ export async function definirMetaMensal(
 
   const hdrs = await headers();
   await audit({
-    action: existente ? "crm_meta.updated" : "crm_meta.created",
+    action: existing ? "crm_meta.updated" : "crm_meta.created",
     actorUserId: authUser.id,
     organizationId: orgId,
     resourceType: "crm_meta",
-    // Sem id na criação (o PostgREST não devolve a linha no insert sem
-    // `select`); o que identifica o alvo é o par período + indicador.
-    resourceId: (existente as { id?: string } | null)?.id ?? null,
+    // No ID on creation (PostgREST does not return the inserted row without
+    // `select`); identify the target by period and metric.
+    resourceId: (existing as { id?: string } | null)?.id ?? null,
     requestId: hdrs.get("x-request-id") ?? undefined,
     ip: ipDoCliente(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
     metadata: {
-      periodo: primeiroDia,
+      periodo: firstDay,
       indicador,
-      alvo,
-      // O alvo ANTERIOR entra: é a mudança que interessa a quem audita depois —
-      // "de 40 para 25" é uma história diferente de "criou 25".
-      alvo_anterior: alvoAnterior,
+      alvo: target,
+      // Include the PREVIOUS target: auditors need to see the change;
+      // "from 40 to 25" is different from "created 25".
+      alvo_anterior: previousTarget,
     },
   });
 
