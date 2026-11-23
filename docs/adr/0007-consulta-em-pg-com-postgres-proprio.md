@@ -1,156 +1,161 @@
-# ADR-0007 — A consulta sai do PostgREST para `pg`, sobre um Postgres nosso; Auth, Storage e Realtime ficam
+# ADR-0007 — Move Queries from PostgREST to `pg` on Our Own Postgres; Keep Auth, Storage, and Realtime
 
-- **Status:** aceito em 2026-11-03 pelo mantenedor (@melgarafael), na resposta ao documento de decisão do PR #3867; proposta pela @webtecnica em 2026-11-02, na issue #3715 (comentário 6587649631)
-- **Data:** 2026-11-02
-- **Contexto medido em:** `9a1467d02` (topo de `origin/main` em 02/11/2026); as contagens de arquivo citadas abaixo foram refeitas nesse sha, não herdadas do plano
-- **Plano que a detalha:** issue #3715 — https://github.com/melgarafael/DeskcommCRM/issues/3715 (passo a passo, fase a fase; esta ADR registra só a decisão e o porquê)
-- **Primeira fatia já construída:** PR #3867 (F1, `lib/tarefas`)
+- **Status:** accepted by the maintainer (@melgarafael) on 2026-11-03 in response to the PR #3867 decision document; proposed by @webtecnica on 2026-11-02 in issue #3715 (comment 6587649631)
+- **Date:** 2026-11-02
+- **Context measured at:** `9a1467d02` (tip of `origin/main` on 2026-11-02); file counts cited below were recalculated at that SHA, not copied from the plan
+- **Detailed plan:** issue #3715 — https://github.com/melgarafael/DeskcommCRM/issues/3715 (step-by-step, phase-by-phase; this ADR records only the decision and rationale)
+- **First slice already implemented:** PR #3867 (F1, `lib/tarefas`)
 
 ---
 
-## Contexto
+## Context
 
-A issue #3715 pede, ao pé da letra, "migrar 100% para Postgres para substituir o Supabase".
+Issue #3715 literally asks to "migrate 100% to Postgres to replace Supabase."
 
-Lido assim, o pedido é uma **tautologia**: o CRM já é Postgres puro. O próprio prelude de self-host
-declara o propósito de rodar o baseline "num POSTGRES PURO (sem Supabase)"
-(`scripts/selfhost-prelude.sql:1-4`), e há invariante impedindo que esse caminho divirja do CI
-(`tests/invariants/selfhost-prelude-aplica-o-baseline.test.ts:35`). O que a issue descreve, então, não
-é uma troca de banco — é o **desejo de sair do fornecedor gerenciado**.
+Read literally, this is a **tautology**: the CRM already uses plain Postgres. The self-host prelude
+states that the baseline runs "on plain Postgres (without Supabase)"
+(`scripts/selfhost-prelude.sql:1-4`), and an invariant prevents this path from diverging from CI
+(`tests/invariants/selfhost-prelude-aplica-o-baseline.test.ts:35`). The issue therefore describes
+not a database replacement, but the **desire to leave the managed provider**.
 
-Os três incidentes que motivam a issue confirmam que a peça a trocar é uma só, e não é o banco:
+The three incidents motivating the issue confirm that there is only one component to replace, and it
+is not the database:
 
-- cota de egress de 5 GB/mês no plano free (`docs/runbooks/custo-e-cota-do-supabase.md:1-4`);
-- projeto caindo com `PGRST002`/`522` por falta de compute
+- 5 GB/month egress quota on the free plan (`docs/runbooks/custo-e-cota-do-supabase.md:1-4`);
+- project failing with `PGRST002`/`522` due to insufficient compute
   (`docs/runbooks/supabase-compute-insuficiente-free.md:17-24`);
-- gateway do Supabase reexecutando requisições antigas (`docs/runbooks/postgrest-replay-do-gateway.md`).
+- Supabase gateway replaying old requests (`docs/runbooks/postgrest-replay-do-gateway.md`).
 
-Os três são sintomas de **PostgREST + infraestrutura gerenciada**. Nenhum deles melhora por trocar o
-Postgres: o PostgREST continuaria na frente do banco novo.
+All three are symptoms of **PostgREST + managed infrastructure**. Replacing Postgres would leave
+PostgREST in front of the new database.
 
-### Fatos medidos
+### Measured facts
 
-| Fato | Onde foi medido |
+| Fact | Measurement source |
 | --- | --- |
-| "Migrar para Postgres" não descreve mudança: o schema e as funções já aplicam em Postgres puro, com `auth`/`storage` como stubs | `scripts/selfhost-prelude.sql:1-4`; invariante em `tests/invariants/selfhost-prelude-aplica-o-baseline.test.ts:35` |
-| **718** arquivos de código importam o SDK (`@supabase/supabase-js` ou `@supabase/ssr`): `lib/` 370, `tests/` 264, `scripts/` 48, `app/` 31, `hooks/` 1, `curso/` 3, `proxy.ts` 1, `components/` 0, `types/` 0 — e há mais 5 documentos que apenas citam o pacote | comando e saída no sha desta ADR: `git grep -lE 'from "@supabase/(supabase-js\|ssr)"' 9a1467d02 \| wc -l` → **723**, dos quais 5 são `docs/**`; o 769 que circulou vinha de `git grep "@supabase"`, que conta comentário, doc e string (770 menções) |
-| A fronteira já existe: três fábricas concentram o SDK, e o frontend não fala com o banco | `lib/supabase/server.ts:75`, `lib/supabase/admin.ts:26`, `lib/supabase/browser.ts:121`; `components/` e `types/` com zero importação |
-| RLS **não** é o bloqueio: `lib/` tem **16** arquivos não-teste no cliente de usuário contra **131** no cliente admin, que bypassa RLS por declaração — e **400** arquivos não-teste de `app/` usam o admin client | `lib/supabase/admin.ts:2` ("BYPASSA RLS") e a regra de filtro manual em `lib/supabase/admin.ts:4-17`; comando: `git grep -lE 'from "@/lib/supabase/(server\|admin)"' 9a1467d02 -- lib app \| grep -v '\.test\.\|\.spec\.' \| ...` → lib server 16, lib admin 131, app admin 400, app server 349 |
-| Já existe caminho `pg` em produção, maduro, com `query_timeout`, `keepAlive` e listener por cliente | `lib/agent-engine/db/pool.ts:25-65` |
-| O custo escondido é o teste, não a sintaxe: os fakes implementam a **forma da cadeia** do PostgREST à mão, e cada domínio migrado quebra o seu | `lib/tarefas/criar-tarefa.test.ts:100-130` (a classe `Cadeia`, com `PromiseLike` no comentário de `:117`) |
-| O banco escreve sozinho: **186** gatilhos e **416** funções nomeadas no SQL versionado | nomes distintos (minúsculos) em `supabase/baseline.sql` + `supabase/migrations/`, contados uma vez cada: `git grep -hoiE "create (or replace )?trigger +[a-z0-9_]+" 9a1467d02 -- supabase \| awk '{print tolower($NF)}' \| sort -u \| wc -l` → 186; o mesmo com `function` → 416 |
+| "Migrate to Postgres" does not describe a change: the schema and functions already run on plain Postgres, with `auth`/`storage` stubs | `scripts/selfhost-prelude.sql:1-4`; invariant in `tests/invariants/selfhost-prelude-aplica-o-baseline.test.ts:35` |
+| **718** code files import the SDK (`@supabase/supabase-js` or `@supabase/ssr`): `lib/` 370, `tests/` 264, `scripts/` 48, `app/` 31, `hooks/` 1, `curso/` 3, `proxy.ts` 1, `components/` 0, `types/` 0 — plus 5 documents that only mention the package | Command and output at this ADR's SHA: `git grep -lE 'from "@supabase/(supabase-js\|ssr)"' 9a1467d02 \| wc -l` → **723**, of which 5 are `docs/**`; the circulated count of 769 came from `git grep "@supabase"`, which counts comments, docs, and strings (770 mentions) |
+| The boundary already exists: three factories centralize the SDK, and the frontend does not talk to the database | `lib/supabase/server.ts:75`, `lib/supabase/admin.ts:26`, `lib/supabase/browser.ts:121`; zero imports in `components/` and `types/` |
+| RLS is **not** the blocker: `lib/` has **16** non-test files using the user client versus **131** using the admin client, which explicitly bypasses RLS — and **400** non-test `app/` files use the admin client | `lib/supabase/admin.ts:2` ("BYPASSA RLS") and manual-filter rule in `lib/supabase/admin.ts:4-17`; command: `git grep -lE 'from "@/lib/supabase/(server\|admin)"' 9a1467d02 -- lib app \| grep -v '\.test\.\|\.spec\.' \| ...` → lib server 16, lib admin 131, app admin 400, app server 349 |
+| A mature `pg` path already runs in production, with `query_timeout`, `keepAlive`, and a per-client listener | `lib/agent-engine/db/pool.ts:25-65` |
+| The hidden cost is testing, not syntax: fakes manually implement the PostgREST **query chain shape**, and each migrated domain breaks its fake | `lib/tarefas/criar-tarefa.test.ts:100-130` (the `Cadeia` class, with `PromiseLike` in the comment at `:117`) |
+| The database writes on its own: **186** triggers and **416** named functions in versioned SQL | Distinct lowercase names in `supabase/baseline.sql` + `supabase/migrations/`, counted once each: `git grep -hoiE "create (or replace )?trigger +[a-z0-9_]+" 9a1467d02 -- supabase \| awk '{print tolower($NF)}' \| sort -u \| wc -l` → 186; same command with `function` → 416 |
 
-## Decisão
+## Decision
 
-### D1 — Troca-se o cliente de consulta, e só ele
+### D1 — Replace only the query client
 
-`@supabase/supabase-js`/PostgREST sai de cena como **cliente de consulta**; o acesso ao banco passa a
-ser `pg` com SQL escrito à mão e parâmetros vinculados. **Auth (GoTrue), Storage e Realtime ficam no
-Supabase.** A issue não os menciona, os três runbooks não os tocam, e a superfície deles é de outra
-ordem de custo: Auth é a única peça em que "migrar" significa "reimplementar" (MFA TOTP, códigos de
-recuperação, OAuth Google, PKCE, 58 `auth.getUser()` em produção).
+`@supabase/supabase-js`/PostgREST is replaced as the **query client**; database access moves to
+`pg` with handwritten SQL and bound parameters. **Auth (GoTrue), Storage, and Realtime stay on
+Supabase.** The issue does not mention them, the three runbooks do not touch them, and their scope
+has a different cost profile: Auth is the only component where "migrate" means "reimplement"
+(TOTP MFA, recovery codes, Google OAuth, PKCE, 58 production `auth.getUser()` calls).
 
-### D2 — A operação é Postgres próprio, e o contrato já está escrito
+### D2 — Operate on self-hosted Postgres; the contract is already documented
 
-O destino é **Postgres self-host**, não o banco gerenciado do fornecedor. Esse caminho já é o do
-repositório: `scripts/selfhost-prelude.sql` recria roles, schemas e extensões que o dump supõe, e
-`auth.uid()` continua lendo `request.jwt.claims` (`scripts/selfhost-prelude.sql:88-94`) — o mesmo
-contrato em que as políticas RLS de hoje se apoiam. O limite declarado é honesto e não muda com esta
-decisão: login e upload continuam exigindo Supabase real enquanto D1 valer
+The target is **self-hosted Postgres**, not the provider's managed database. This is already the
+repository's path: `scripts/selfhost-prelude.sql` recreates the roles, schemas, and extensions
+assumed by the dump, and
+`auth.uid()` continues reading `request.jwt.claims` (`scripts/selfhost-prelude.sql:88-94`) — the
+same contract current RLS policies rely on. The stated limitation is honest and unchanged by this
+decision: login and uploads still require real Supabase while D1 remains in effect
 (`docs/deploy-selfhost/README.md:94-96`).
 
-### D3 — Migração por domínio, com o PostgREST no ar para o resto
+### D3 — Migrate one domain at a time, leaving PostgREST running for the rest
 
-Cada domínio troca de cliente num commit próprio. O produto fica inteiro o tempo todo: os domínios
-ainda não migrados continuam no PostgREST, e o revert de um domínio é o revert de um commit.
+Each domain switches clients in its own commit. The product remains complete throughout: domains
+not yet migrated continue using PostgREST, and reverting a domain means reverting one commit.
 
-**Dual-write é inviável, e está recusado explicitamente.** Não é preferência: o banco tem 187
-gatilhos e 416 funções que escrevem por conta própria (`supabase/baseline.sql`, `supabase/migrations/`).
-Não existe forma de "escrever nos dois lados" quando um dos lados é o próprio banco — a segunda
-escrita acontece sem o código saber, e a divergência é silenciosa. O que não pode haver é **dois donos
-da mesma tabela ao mesmo tempo**; uma janela de minutos por domínio é mais barata que qualquer
-mecanismo de reconciliação.
+**Dual-write is infeasible and explicitly rejected.** This is not a preference: the database has
+187 triggers and 416 functions that write on their own (`supabase/baseline.sql`,
+`supabase/migrations/`). There is no way to "write on both sides" when one side is the database
+itself — the second write happens without the code knowing, and divergence is silent. There must
+never be **two owners of the same table at once**; a migration window of minutes per domain costs
+less than any reconciliation mechanism.
 
-### D4 — O piloto é `lib/tarefas`, e ele já existe no PR #3867
+### D4 — `lib/tarefas` is the pilot, and it is already in PR #3867
 
-`lib/tarefas` é a menor fatia que prova ponta a ponta: 11 arquivos fora os testes, **9** chamadas
-`.from` em 4 deles, e **zero** de tudo o que dói — nenhum `.rpc(`, nenhum embed de PostgREST, nenhum
-`.storage`, nenhum `.auth`, nenhum `.channel(`. Ela exercita os quatro caminhos de execução do produto
-(rota autenticada, cron sem sessão, Server Action e lib chamada por terceiros) com a forma de consulta
-mais comum do repositório.
+`lib/tarefas` is the smallest end-to-end slice: 11 files excluding tests, **9** `.from` calls in 4
+of them, and **none** of the difficult cases — no `.rpc(`, PostgREST embeds, `.storage`, `.auth`,
+or `.channel(`. It exercises the product's four execution paths (authenticated route, cron without
+a session, Server Action, and library called by third parties) using the repository's most common
+query pattern.
 
-O PR #3867 fez exatamente isso em 20 arquivos (+1.301/−627): a porta `lib/db/` reusa `createPool` de
-`lib/agent-engine/db/pool.ts:25-65` em vez de instanciar outro pool, e `lib/tarefas` ficou com **zero**
-`@supabase` e **zero** `.from(`. É a prova de que o adaptador serve; se não servisse, o custo de
-descobrir seria 11 arquivos, não 292.
+PR #3867 did exactly that in 20 files (+1,301/−627): the `lib/db/` boundary reuses `createPool` from
+`lib/agent-engine/db/pool.ts:25-65` instead of instantiating another pool, and `lib/tarefas` now
+has **zero** `@supabase` imports and **zero** `.from(` calls. This proves the adapter works; if it
+did not, the cost of finding out would be 11 files, not 292.
 
-### D5 — A ordem é F0 a F4, e Auth é a última — a única irreversível
+### D5 — Proceed from F0 through F4; Auth comes last and is the only irreversible phase
 
-| Fase | O que troca | Reversível |
+| Phase | What changes | Reversible |
 | --- | --- | --- |
-| **F0** | a fronteira: `lib/db/` como porta única e lint que proíbe `.from(` fora da lista, que só encolhe | sim, sem risco de runtime |
-| **F1** | o piloto `lib/tarefas` (feito, #3867) | sim, revert de commit |
-| **F2** | domínios planos (sem embed, sem RPC) | sim, por domínio |
-| **F3** | domínios com embed e `onConflict` — `JOIN` explícito e mapeamento aninhado, com teste de contrato do JSON | sim, por domínio |
-| **F4** | RPCs: `.rpc("x")` vira `SELECT x($1)`, com `emit_event` tratado num lugar só | sim; as funções SQL não mudam |
-| **F5** | Storage (8 buckets, 24 sítios) — só se D1 mudar | cópia, não movimento, até apagar o bucket |
-| **F6** | Auth — só se D1 mudar | **não**: hashes de senha, segredos TOTP e sessões não voltam |
+| **F0** | boundary: `lib/db/` as the single entry point, with lint prohibiting `.from(` outside a list that only shrinks | yes, no runtime risk |
+| **F1** | pilot `lib/tarefas` (done, #3867) | yes, revert the commit |
+| **F2** | flat domains (no embeds or RPC) | yes, per domain |
+| **F3** | domains with embeds and `onConflict` — explicit `JOIN` and nested mapping, with a JSON contract test | yes, per domain |
+| **F4** | RPCs: `.rpc("x")` becomes `SELECT x($1)`, with `emit_event` handled in one place | yes; SQL functions do not change |
+| **F5** | Storage (8 buckets, 24 locations) — only if D1 changes | copy, not move, until the bucket is deleted |
+| **F6** | Auth — only if D1 changes | **no**: password hashes, TOTP secrets, and sessions cannot be recovered |
 
-F5 e F6 **não** fazem parte desta decisão; aparecem na tabela para deixar claro o que fica de fora e
-por que a fronteira é aqui.
+F5 and F6 are **not** part of this decision; they appear in the table to make clear what is out of
+scope and why the boundary ends here.
 
-### D6 — Nenhuma fase sai sem prova de isolamento por `organization_id`
+### D6 — No phase ships without proof of isolation by `organization_id`
 
-Com `pg`, o service role deixa de existir: existe a credencial do pool. Para os 144 arquivos de `lib/`
-que hoje bypassam RLS, o comportamento é o mesmo — eles já filtram `organization_id` na mão
-(`lib/supabase/admin.ts:4-17`). O risco está nos 17 arquivos user-scoped e nas rotas que dependem de
-`auth.getUser()`: ali, um `auth.uid()` que não receba `request.jwt.claims` passa verde no teste e vira
-vazamento entre tenants. Por isso o critério de saída de **toda** fase inclui um teste provando que a
-query sem filtro de organização devolve zero linhas — o harness já existe
+With `pg`, the service role no longer exists; there is a pool credential instead. For the 144 `lib/`
+files that currently bypass RLS, behavior remains the same — they already filter `organization_id` manually
+(`lib/supabase/admin.ts:4-17`). The risk is in the 17 user-scoped files and routes that depend on
+`auth.getUser()`: there, an `auth.uid()` that does not receive `request.jwt.claims` can pass tests
+and become a cross-tenant leak. Therefore, the exit criteria for **every** phase include a test
+proving that a query without an organization filter returns zero rows — the harness already exists
 (`tests/invariants/`, `vitest.db.config.ts`).
 
 ## Consequências
 
-- **Quem opera uma instalação:** nada muda no dia a dia; o Postgres é o mesmo, e os domínios migrados
-  deixam de depender do PostgREST para responder. Os três incidentes dos runbooks deixam de ter como
-  acontecer nos domínios já migrados.
-- **Quem contribui:** `lib/tarefas` passa a ser o exemplo a copiar — SQL com `$1`, erro em exceção,
-  porta injetada. A cadeia `from().select().eq()` deixa de ser o idioma do repositório.
-- **Testes:** cada domínio migrado troca o fake de cadeia por banco efêmero. O esforço de teste é da
-  mesma ordem do esforço de código — é o que faz uma migração "de uma semana" virar seis.
-- **Paginação:** o PostgREST cortava em `max-rows` silenciosamente; `pg` devolve o que houver. Toda
-  consulta migrada precisa de `LIMIT` explícito ou keyset — sem isso a regressão é de memória, não de
-  sintaxe.
-- **Segurança:** o isolamento por tenant deixa de ser reforçado pelo banco nos arquivos que hoje usam
-  service role e passa a ser disciplina de código **com prova em teste** (D6).
-- **Rollback:** nada em F0–F4 é irreversível — schema, funções e dados ficam no mesmo Postgres, e cada
-  fase volta por revert de commit.
+- **Installation operators:** no day-to-day change; Postgres remains the same, and migrated domains
+  no longer depend on PostgREST to respond. The three runbook incidents can no longer occur in
+  migrated domains.
+- **Contributors:** `lib/tarefas` becomes the example to follow — SQL with `$1`, errors as
+  exceptions, and an injected boundary. The `from().select().eq()` chain stops being the
+  repository's idiom.
+- **Tests:** each migrated domain replaces its chain fake with an ephemeral database. Test effort
+  is on the same order as code effort — turning a "one-week migration" into six.
+- **Pagination:** PostgREST silently truncated at `max-rows`; `pg` returns all matching rows. Every
+  migrated query needs an explicit `LIMIT` or keyset pagination — otherwise the regression is in
+  memory usage, not syntax.
+- **Security:** tenant isolation stops being reinforced by the database in files that currently use
+  the service role, and becomes a code discipline **proven by tests** (D6).
+- **Rollback:** nothing in F0–F4 is irreversible — schema, functions, and data remain in the same
+  Postgres instance, and each phase can be reverted by reverting its commit.
 
-## Alternativas consideradas e recusadas
+## Alternatives considered and rejected
 
-| Alternativa | Por que não | Reconsideraríamos se |
+| Alternative | Why not | Reconsider if |
 | --- | --- | --- |
-| **Dual-write** durante a migração | 186 gatilhos e 416 funções escrevem sozinhos no banco: não há como o código escrever "dos dois lados" de uma escrita que ele não fez. O custo é a divergência silenciosa, não o código | nunca, enquanto o schema tiver gatilho de escrita |
-| **Sair do Supabase inteiro agora** (Auth + Storage + Realtime no mesmo movimento) | Multiplica o escopo por uma peça que a issue não pede e que é a única irreversível; transforma uma migração de fases numa reescrita de plataforma | depois de F4, com decisão própria e nova ADR |
-| **Manter o PostgREST e só pagar mais/upgrade de compute** | Resolve a cota de hoje e mantém os dois incidentes estruturais (replay do gateway, `max-rows` silencioso). É remendo, não decisão | se o custo de operar Postgres próprio se mostrar maior que o do fornecedor — decisão de operação, não de código |
-| **ORM (Prisma/Drizzle) sobre o banco** | O schema é escrito à mão em 616 migrations com 416 funções e 186 gatilhos; um ORM cobriria a leitura e mentiria no resto, e ainda esconderia o `LIMIT` que D5 exige explicitar | se a superfície migrada fosse só CRUD sem função — não é o caso |
-| **Um PR único, big bang, para os 728 arquivos** | Sem janela por domínio não há rollback por commit; a revisão de 292 arquivos de uma vez não é revisão | nunca |
-| **Trocar Auth junto** | 58 `auth.getUser()` em produção são o mecanismo de autorização de toda rota; migrar hashes de senha, MFA e PKCE é projeto, não tarefa | decisão separada do dono, com orçamento próprio |
+| **Dual-write** during migration | 186 triggers and 416 functions write to the database on their own: code cannot write "on both sides" of a write it did not perform. The cost is silent divergence, not code | never, while the schema has write triggers |
+| **Leave all of Supabase now** (Auth + Storage + Realtime in one move) | Expands scope to components the issue does not request, one of which is irreversible; turns a phased migration into a platform rewrite | after F4, with a separate decision and new ADR |
+| **Keep PostgREST and pay more/upgrade compute** | Resolves today's quota issue but preserves both structural incidents (gateway replay, silent `max-rows`). This is a patch, not a decision | if operating self-hosted Postgres proves more expensive than the provider — an operational, not code, decision |
+| **ORM (Prisma/Drizzle) over the database** | The schema is handwritten across 616 migrations with 416 functions and 186 triggers; an ORM would cover reads and misrepresent the rest, while hiding the `LIMIT` D5 requires us to make explicit | if the migrated surface were only CRUD without functions — it is not |
+| **One big-bang PR for all 728 files** | Without a per-domain window, there is no per-commit rollback; reviewing 292 files at once is not a review | never |
+| **Replace Auth at the same time** | 58 production `auth.getUser()` calls authorize every route; migrating password hashes, MFA, and PKCE is a project, not a task | separate owner decision with its own budget |
 
-## O que esta ADR não decide
+## What this ADR does not decide
 
-- **Migrar Auth, Storage ou Realtime.** Ficam no Supabase por D1; cada um, se sair, pede ADR própria.
-- **O provedor e a operação do Postgres** — onde roda, quem faz backup, PITR e upgrade de versão. D2
-  fixa o destino (self-host), não o fornecedor de infraestrutura.
-- **Desempenho e capacidade:** nenhuma meta de latência, pool ou custo por consulta.
-- **A ordem interna dos domínios de F2 e F3**, e a estimativa de calendário — estão no plano da issue.
-- **O que acontece com `emit_event`** além de "tratado num lugar só" em F4.
+- **Migrating Auth, Storage, or Realtime.** They remain on Supabase under D1; moving any of them
+  requires its own ADR.
+- **The Postgres provider and operations** — where it runs, who handles backups, PITR, and version
+  upgrades. D2 sets the destination (self-hosted), not the infrastructure provider.
+- **Performance and capacity:** no latency, pool, or per-query cost targets.
+- **The internal ordering of F2 and F3 domains**, or the schedule estimate — these belong in the issue plan.
+- **What happens to `emit_event`** beyond "handled in one place" in F4.
 
-## Aceite
+## Acceptance
 
-**Aceita em 2026-11-03 pelo mantenedor**, com D1–D6 como propostas na issue #3715 em 2026-11-02. O aceite não migra nada: F1
-já está construída no PR #3867, e a entrega seguinte é a F0 (a porta e o lint) e depois F2, domínio a
-domínio, cada um com teste de isolamento por `organization_id` (D6).
+**Accepted by the maintainer on 2026-11-03**, with D1–D6 as proposed in issue #3715 on 2026-11-02.
+Acceptance does not migrate anything: F1 is already implemented in PR #3867, and the next
+deliverable is F0 (the boundary and lint), followed by F2, one domain at a time, each with an
+`organization_id` isolation test (D6).
 
-Para ver o que já chegou à `main` e o que está em PR:
-`git log --oneline origin/main -- lib/agent-engine/db/pool.ts` e o diff de `lib/tarefas` no #3867.
+To see what has reached `main` and what is in a PR:
+`git log --oneline origin/main -- lib/agent-engine/db/pool.ts` and the `lib/tarefas` diff in #3867.

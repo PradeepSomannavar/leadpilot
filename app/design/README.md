@@ -14,7 +14,7 @@ and has its own `layout.tsx` with `<VariantProvider>` and scoped CSS in `showcas
 
 ```bash
 pnpm dev
-# acesse http://127.0.0.1:3000/design  (ou :3001 se a 3000 estiver ocupada)
+# open http://127.0.0.1:3000/design  (or :3001 if 3000 is occupied)
 ```
 
 The route is public (no authentication) and has `robots: noindex`.
