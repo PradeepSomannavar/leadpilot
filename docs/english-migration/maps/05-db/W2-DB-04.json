@@ -1,0 +1,154 @@
+{
+  "tables": {
+    "satisfacao_do_atendimento": "customer_service_satisfaction",
+    "tabela_de_valores_importacoes": "price_table_imports",
+    "tabela_de_valores_itens": "price_table_items",
+    "tabelas_de_valores": "price_tables"
+  },
+  "columns": {
+    "satisfacao_do_atendimento.expira_em": "expires_at",
+    "satisfacao_do_atendimento.mensagem_da_resposta_id": "reply_message_id",
+    "satisfacao_do_atendimento.nota": "score",
+    "satisfacao_do_atendimento.perguntado_em": "asked_at",
+    "satisfacao_do_atendimento.respondido_em": "answered_at",
+    "system_update_runs.disputa_de_banco": "database_lock_contention",
+    "system_update_runs.passada_do_banco": "database_pass",
+    "system_update_runs.retentativas_do_banco": "database_retries",
+    "tabela_de_valores_importacoes.chave_do_arquivo": "file_key",
+    "tabela_de_valores_importacoes.linhas_aceitas": "rows_accepted",
+    "tabela_de_valores_importacoes.linhas_lidas": "rows_read",
+    "tabela_de_valores_importacoes.linhas_recusadas": "rows_rejected",
+    "tabela_de_valores_importacoes.nome_do_arquivo": "file_name",
+    "tabela_de_valores_importacoes.tabela_id": "price_table_id",
+    "tabela_de_valores_itens.codigo": "code",
+    "tabela_de_valores_itens.descricao": "description",
+    "tabela_de_valores_itens.observacao": "note",
+    "tabela_de_valores_itens.tabela_id": "price_table_id",
+    "tabela_de_valores_itens.unidade": "unit",
+    "tabela_de_valores_itens.valor_brl_limite_cents": "brl_limit_price_cents",
+    "tabela_de_valores_itens.valor_brl_partida_cents": "brl_starting_price_cents",
+    "tabela_de_valores_itens.valor_us_limite_cents": "us_limit_price_cents",
+    "tabela_de_valores_itens.valor_us_partida_cents": "us_starting_price_cents",
+    "tabelas_de_valores.ativa": "active",
+    "tabelas_de_valores.descricao": "description",
+    "tabelas_de_valores.nome": "name",
+    "user_organizations.calendar_trilha": "calendar_track",
+    "user_organizations.senha_provisoria": "temporary_password"
+  },
+  "values": {
+    "satisfacao_do_atendimento.status": {
+      "aguardando": "waiting",
+      "respondida": "answered",
+      "sem_nota": "unrated"
+    },
+    "skill_activations.skill_name": {
+      "agendamento": "scheduling",
+      "objecao-preco": "price_objection"
+    },
+    "skill_pointers.name": {
+      "agendamento": "scheduling",
+      "objecao-preco": "price_objection"
+    },
+    "skill_versions.name": {
+      "agendamento": "scheduling",
+      "objecao-preco": "price_objection"
+    },
+    "system_update_runs.last_step": {
+      "banco": "database",
+      "codigo": "code"
+    },
+    "team_invites.interface_settings": {
+      "completa": "full",
+      "simplificada": "simplified"
+    },
+    "user_organizations.interface_settings": {
+      "completa": "full",
+      "simplificada": "simplified"
+    },
+    "voice_calls.end_reason": {
+      "contato_pessoal": "personal_contact"
+    },
+    "webhook_lead_captures.outcome": {
+      "atualizado": "updated",
+      "criado": "created",
+      "duplicado": "duplicate",
+      "recusado": "rejected"
+    },
+    "webhook_lead_captures.reject_reason": {
+      "assinatura_indecifravel": "unreadable_signature",
+      "assinatura_invalida": "invalid_signature",
+      "campo_numerico_invalido": "invalid_numeric_field",
+      "erro_ao_criar_lead": "lead_creation_failed",
+      "erro_inesperado": "unexpected_error",
+      "lead_ads_busca_falhou": "lead_ads_lookup_failed",
+      "lead_ads_fonte_pausada": "lead_ads_source_paused",
+      "lead_ads_sem_respostas": "lead_ads_no_answers",
+      "recusa_da_regra": "rule_rejection",
+      "sem_campo_mapeavel": "no_mappable_field"
+    }
+  },
+  "jsonKeys": {
+    "team_invites.interface_settings": {
+      "bloquearAteAssumir": "lockUntilTakeover",
+      "compras_campos": "purchase_fields",
+      "destinos": "destinations"
+    },
+    "user_organizations.interface_settings": {
+      "bloquearAteAssumir": "lockUntilTakeover",
+      "compras_campos": "purchase_fields",
+      "destinos": "destinations"
+    }
+  },
+  "functions": {},
+  "triggers": {},
+  "views": {},
+  "types": {},
+  "buckets": {},
+  "cron": {},
+  "constraints": {
+    "sales_finalizada_tem_forma": "sales_finalized_requires_payment_method",
+    "satisfacao_nota_check": "customer_service_satisfaction_score_check",
+    "satisfacao_nota_e_do_respondido": "customer_service_satisfaction_score_requires_answer",
+    "satisfacao_status_check": "customer_service_satisfaction_status_check",
+    "system_update_runs_rodada_do_banco_coerente": "system_update_runs_database_pass_consistent",
+    "tabela_de_valores_importacoes_chave_check": "price_table_imports_file_key_check",
+    "tabela_de_valores_importacoes_mesmo_arquivo": "price_table_imports_file_unique",
+    "tabela_de_valores_importacoes_tabela_fk": "price_table_imports_price_table_fk",
+    "tabela_de_valores_itens_algum_valor": "price_table_items_requires_price",
+    "tabela_de_valores_itens_codigo_check": "price_table_items_code_check",
+    "tabela_de_valores_itens_codigo_unico": "price_table_items_code_unique",
+    "tabela_de_valores_itens_descricao_check": "price_table_items_description_check",
+    "tabela_de_valores_itens_faixa_brl": "price_table_items_brl_price_range_check",
+    "tabela_de_valores_itens_faixa_us": "price_table_items_us_price_range_check",
+    "tabela_de_valores_itens_nao_negativo": "price_table_items_nonnegative_prices_check",
+    "tabela_de_valores_itens_par_brl": "price_table_items_brl_price_pair_check",
+    "tabela_de_valores_itens_par_us": "price_table_items_us_price_pair_check",
+    "tabela_de_valores_itens_tabela_fk": "price_table_items_price_table_fk",
+    "tabelas_de_valores_id_org_unico": "price_tables_id_org_unique",
+    "tabelas_de_valores_nome_check": "price_tables_name_check",
+    "team_invites_email_nao_vazio": "team_invites_email_nonempty_check",
+    "user_organizations_calendar_trilha_valida": "user_organizations_calendar_track_check",
+    "user_organizations_whatsapp_e164_valido": "user_organizations_whatsapp_e164_check"
+  },
+  "indexes": {
+    "idx_send_ledger_contato_entregue": "idx_send_ledger_contact_delivered",
+    "idx_skill_activations_expurgo_created_at": "idx_skill_activations_purge_created_at",
+    "idx_tabela_de_valores_itens_tabela": "idx_price_table_items_price_table",
+    "sales_agendamento_unico_idx": "sales_appointment_unique_idx",
+    "sales_org_contato_idx": "sales_org_contact_idx",
+    "sales_org_numero_key": "sales_org_number_key",
+    "satisfacao_aguardando_vencendo": "customer_service_satisfaction_waiting_expires_idx",
+    "satisfacao_da_org_no_periodo": "customer_service_satisfaction_org_asked_at_idx",
+    "satisfacao_um_pedido_aberto_por_conversa": "customer_service_satisfaction_one_open_per_conversation",
+    "team_invites_um_pendente_por_email_idx": "team_invites_one_pending_per_email_idx",
+    "uniq_webhook_events_log_cobranca": "uniq_webhook_events_log_billing",
+    "webhook_events_log_a_esvaziar_idx": "webhook_events_log_unarchived_idx",
+    "webhook_lead_captures_fonte_idx": "webhook_lead_captures_source_idx",
+    "webhook_lead_captures_org_recebido_idx": "webhook_lead_captures_org_received_idx",
+    "webhook_lead_captures_poda_idx": "webhook_lead_captures_prune_idx"
+  },
+  "policies": {
+    "satisfacao_so_quem_gerencia_select": "customer_service_satisfaction_manager_select",
+    "user_recovery_codes_ninguem_le": "user_recovery_codes_no_read"
+  }
+}

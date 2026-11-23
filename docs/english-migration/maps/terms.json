@@ -143,5 +143,16 @@
   "em voo (risco do negócio)": "in flight",
   "fora da fila (lista de espera)": "removed from waitlist",
   "leitura do provedor (cobrança)": "provider read",
-  "passagem ao cliente (roteador)": "customer handoff message"
+  "passagem ao cliente (roteador)": "customer handoff message",
+  "disputa de banco (atualização)": "database lock contention",
+  "nota (pesquisa de satisfação)": "score",
+  "objeção de preço": "price objection",
+  "passada do banco (atualização)": "database pass",
+  "poda (retenção)": "pruning",
+  "retentativa (atualização)": "retry",
+  "satisfação do atendimento": "customer service satisfaction",
+  "senha provisória": "temporary password",
+  "trilha (agenda)": "track",
+  "valor de partida (tabela de valores)": "starting price",
+  "valor limite (tabela de valores)": "limit price"
 }
