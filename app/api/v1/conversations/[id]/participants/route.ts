@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** /api/v1/conversations/[id]/participants — o ATENDIMENTO CONJUNTO (issue #2542). */
+/** /api/v1/conversations/[id]/participants — collaborative service (#2542). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -20,34 +20,34 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
 /**
- * As colunas de conversa que a autorização usa, e SÓ elas. `assigned_to_user_id`
- * é o dono — a régua de "dono da conversa";
+ * The conversation columns used for authorization, and ONLY those columns.
+ * `assigned_to_user_id` is the owner — the "conversation owner" rule;
  */
-const COLUNAS_DA_CONVERSA = "id, organization_id, contact_id, assigned_to_user_id, contacts:contact_id(is_personal)";
+const CONVERSATION_COLUMNS = "id, organization_id, contact_id, assigned_to_user_id, contacts:contact_id(is_personal)";
 
-function ehConversaPessoal(conversa: unknown): boolean {
-  return (conversa as { contacts?: { is_personal?: boolean } | null }).contacts?.is_personal === true;
+function isPersonalConversation(conversation: unknown): boolean {
+  return (conversation as { contacts?: { is_personal?: boolean } | null }).contacts?.is_personal === true;
 }
 
-export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
 
-  // SEM `requireRole` aqui: ele audita a negação, e a leitura da lista não é
-  // decisão de papel — quem decide é a RLS de `conversations` (cabeçalho).
+  // No `requireRole` here: it audits denials, and list access is not decided
+  // by role — RLS on `conversations` makes that decision (see header).
   const user = await loadAuthUser();
   if (!user) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
-  const t = (texto: string) => traduzir(texto, user.idioma);
-  const ativa = await orgAtivaDaApi(user, requestId);
-  if (!ativa.ok) return ativa.response;
-  const orgId = ativa.org?.orgId;
+  const t = (text: string) => traduzir(text, user.idioma);
+  const activeOrganization = await orgAtivaDaApi(user, requestId);
+  if (!activeOrganization.ok) return activeOrganization.response;
+  const orgId = activeOrganization.org?.orgId;
   if (!orgId) {
     return fail("no_active_org", t("No active organization."), 403, { requestId });
   }
@@ -58,19 +58,19 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   const admin = createAdminClient();
 
-  // "Quem vê a conversa vê quem participa": a conversa é lida pelo cliente de
-  // SESSÃO — a MESMA RLS do `GET /conversations/[id]` (`fn_can_view_conversation` …
+  // "Anyone who can see the conversation can see its participants": read the
+  // conversation with the SESSION client under the SAME RLS as `GET /conversations/[id]` (`fn_can_view_conversation` …
   const supabase = await createClient();
-  const { data: conv, error: convErr } = await supabase
+  const { data: conversation, error: conversationError } = await supabase
     .from("conversations")
-    .select(COLUNAS_DA_CONVERSA)
+    .select(CONVERSATION_COLUMNS)
     .eq("id", id)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
-  if (!conv || ehConversaPessoal(conv)) return fail("not_found", t("Conversation not found."), 404, { requestId });
+  if (conversationError) return fail("internal_error", conversationError.message, 500, { requestId });
+  if (!conversation || isPersonalConversation(conversation)) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  const { data: participantes, error } = await admin
+  const { data: participants, error } = await admin
     .from("conversation_participants")
     .select("id, user_id, invited_by, joined_at")
     .eq("organization_id", orgId)
@@ -79,10 +79,10 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .order("joined_at", { ascending: true });
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  return ok({ participantes: participantes ?? [] }, { requestId });
+  return ok({ participantes: participants ?? [] }, { requestId });
 }
 
-export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const user = authz.user;
   const orgId = authz.org.orgId;
   if (!z.uuid().safeParse(id).success) return fail("not_found", t("Conversation not found."), 404, { requestId });
@@ -99,14 +99,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   let input;
   try {
     input = await validateRequest(convidarParticipanteSchema, req);
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, {
-        details: err.details as Record<string, unknown> | undefined,
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, {
+        details: error.details as Record<string, unknown> | undefined,
         requestId,
       });
     }
-    throw err;
+    throw error;
   }
 
   if (!isServiceRoleConfigured()) {
@@ -114,20 +114,20 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   const admin = createAdminClient();
 
-  const { data: conv, error: convErr } = await admin
+  const { data: conversation, error: conversationError } = await admin
     .from("conversations")
-    .select(COLUNAS_DA_CONVERSA)
+    .select(CONVERSATION_COLUMNS)
     .eq("id", id)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
-  if (!conv || ehConversaPessoal(conv)) return fail("not_found", t("Conversation not found."), 404, { requestId });
+  if (conversationError) return fail("internal_error", conversationError.message, 500, { requestId });
+  if (!conversation || isPersonalConversation(conversation)) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  // Convida o DONO da conversa ou um gestor. A segunda chamada ao `requireRole`
-  // é o caminho canônico de "manager ou acima" — nada de comparar rank aqui.
-  if (conv.assigned_to_user_id !== user.id) {
-    const gestor = await requireRole("manager", { requestId, resource: "conversations" });
-    if (!gestor.ok) {
+  // The conversation OWNER or a manager can invite. The second `requireRole`
+  // call is the canonical "manager or above" check — do not compare ranks here.
+  if (conversation.assigned_to_user_id !== user.id) {
+    const managerAuth = await requireRole("manager", { requestId, resource: "conversations" });
+    if (!managerAuth.ok) {
       return fail(
         "forbidden_role",
         t("Only the conversation owner or a manager can invite colleagues."),
@@ -137,23 +137,23 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     }
   }
 
-  // O convidado tem de ser membro ativo `agent`+ da MESMA organização.
-  const { data: membro, error: membroErr } = await admin
+  // The invitee must be an active `agent`+ member of the SAME organization.
+  const { data: member, error: memberError } = await admin
     .from("user_organizations")
     .select("role")
     .eq("organization_id", orgId)
     .eq("user_id", input.user_id)
     .is("revoked_at", null)
     .maybeSingle();
-  if (membroErr) return fail("internal_error", membroErr.message, 500, { requestId });
-  if (!membro || membro.role === "viewer") {
+  if (memberError) return fail("internal_error", memberError.message, 500, { requestId });
+  if (!member || member.role === "viewer") {
     return fail("unprocessable_entity", t("The destination isn't an agent in this organization."), 422, {
       requestId,
     });
   }
 
-  // `upsert` no vínculo único (conversation_id, user_id): reentrar LIMPA o
-  // `left_at` em vez de criar segunda linha. NÃO toca `conversations`.
+  // `upsert` on the unique (conversation_id, user_id) link: rejoining CLEARS
+  // `left_at` instead of creating a second row. Does NOT touch `conversations`.
   const { data, error } = await admin
     .from("conversation_participants")
     .upsert(
@@ -184,7 +184,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   return ok({ participante: data }, { requestId, status: 201 });
 }
 
-export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function DELETE(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -193,7 +193,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const user = authz.user;
   const orgId = authz.org.orgId;
   if (!z.uuid().safeParse(id).success) return fail("not_found", t("Conversation not found."), 404, { requestId });
@@ -201,14 +201,14 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   let input;
   try {
     input = await validateRequest(removerParticipanteSchema, req);
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, {
-        details: err.details as Record<string, unknown> | undefined,
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, {
+        details: error.details as Record<string, unknown> | undefined,
         requestId,
       });
     }
-    throw err;
+    throw error;
   }
 
   if (!isServiceRoleConfigured()) {
@@ -216,21 +216,21 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   }
   const admin = createAdminClient();
 
-  const { data: conv, error: convErr } = await admin
+  const { data: conversation, error: conversationError } = await admin
     .from("conversations")
-    .select(COLUNAS_DA_CONVERSA)
+    .select(CONVERSATION_COLUMNS)
     .eq("id", id)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
-  if (!conv || ehConversaPessoal(conv)) return fail("not_found", t("Conversation not found."), 404, { requestId });
+  if (conversationError) return fail("internal_error", conversationError.message, 500, { requestId });
+  if (!conversation || isPersonalConversation(conversation)) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  // Sair da conversa é de quem participa; REMOVER um colega é do dono ou de um
-  // gestor. O `user_id` do corpo decide o caso.
-  const saida = input.user_id === user.id;
-  if (!saida && conv.assigned_to_user_id !== user.id) {
-    const gestor = await requireRole("manager", { requestId, resource: "conversations" });
-    if (!gestor.ok) {
+  // Leaving is for the participant; REMOVING a colleague is for the owner or
+  // a manager. The body `user_id` determines which case applies.
+  const isSelfRemoval = input.user_id === user.id;
+  if (!isSelfRemoval && conversation.assigned_to_user_id !== user.id) {
+    const managerAuth = await requireRole("manager", { requestId, resource: "conversations" });
+    if (!managerAuth.ok) {
       return fail(
         "forbidden_role",
         t("Only the conversation owner or a manager can remove participants."),
@@ -240,9 +240,9 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     }
   }
 
-  // Soft delete: `left_at` tira o ACESSO (o `exists` da policy de conversas
-  // filtra `left_at is null`) sem apagar o fato de a participação ter existido.
-  const { data: encerradas, error } = await admin
+  // Soft delete: `left_at` removes ACCESS (`exists` in the conversation policy
+  // filters for `left_at is null`) without erasing the participation history.
+  const { data: endedParticipants, error } = await admin
     .from("conversation_participants")
     .update({ left_at: new Date().toISOString() })
     .eq("organization_id", orgId)
@@ -252,8 +252,8 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .select("id");
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const removidos = encerradas?.length ?? 0;
-  if (removidos > 0) {
+  const removedCount = endedParticipants?.length ?? 0;
+  if (removedCount > 0) {
     await audit({
       action: "conversation.participant_removed",
       actorUserId: user.id,
@@ -261,9 +261,9 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
       resourceType: "conversation",
       resourceId: id,
       requestId,
-      metadata: { participant_user_id: input.user_id, saiu_sozinho: saida },
+      metadata: { participant_user_id: input.user_id, saiu_sozinho: isSelfRemoval },
     });
   }
 
-  return ok({ removidos }, { requestId });
+  return ok({ removidos: removedCount }, { requestId });
 }

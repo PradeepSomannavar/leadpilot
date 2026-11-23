@@ -15,8 +15,8 @@ import { DELETE, GET, POST } from "./route";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(), isServiceRoleConfigured: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
-// `requireRole` é dublado (POST/DELETE dependem do retorno), mas `orgAtivaDaApi`
-// fica REAL — é ela que o GET usa para resolver a organização.
+// `requireRole` is mocked (POST/DELETE depend on its return value), but `orgAtivaDaApi`
+// remains REAL — GET uses it to resolve the organization.
 vi.mock("@/lib/auth/require-role", async () => ({
   ...(await vi.importActual<typeof import("@/lib/auth/require-role")>("@/lib/auth/require-role")),
   requireRole: vi.fn(),
@@ -36,86 +36,86 @@ const DONO = "aaaaaaaa-3333-4000-8000-000000000003";
 const COLEGA = "aaaaaaaa-3333-4000-8000-000000000004";
 const VIEWER = "aaaaaaaa-3333-4000-8000-000000000005";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-let conversas: Linha[] = [];
-let membros: Linha[] = [];
-let participantes: Linha[] = [];
-/** O que a RLS de `conversations` deixa ESTA sessão ver (via cliente de sessão). */
-let visiveis: Set<string>;
-let atualizacoesDeConversa: number;
-let idSeq: number;
+let conversations: Row[] = [];
+let members: Row[] = [];
+let participants: Row[] = [];
+/** What RLS on `conversations` lets THIS session see (through the session client). */
+let visibleConversationIds: Set<string>;
+let conversationUpdates: number;
+let idSequence: number;
 
-const tabelaDe = (t: string): Linha[] =>
-  t === "conversations" ? conversas : t === "user_organizations" ? membros : participantes;
+const getTableRows = (t: string): Row[] =>
+  t === "conversations" ? conversations : t === "user_organizations" ? members : participants;
 
-/** O duplê do service role: filtros encadeáveis + `maybeSingle`/`then`. SEM RLS. */
-function clienteFake() {
-  function builder(tabela: string) {
-    const filtros: Array<[string, unknown]> = [];
-    let payload: Linha | null = null;
-    let upserte = false;
-    let patch: Linha | null = null;
-    const casa = (l: Linha) => filtros.every(([c, v]) => l[c] === v);
+/** The service-role double: chainable filters + `maybeSingle`/`then`. NO RLS. */
+function fakeAdminClient() {
+  function builder(tableName: string) {
+    const filters: Array<[string, unknown]> = [];
+    let payload: Row | null = null;
+    let isUpsert = false;
+    let updatePatch: Row | null = null;
+    const matchesFilters = (row: Row) => filters.every(([c, v]) => row[c] === v);
     const q = {
       select: () => q,
-      insert: (v: Linha) => {
+      insert: (v: Row) => {
         payload = v;
         return q;
       },
-      upsert: (v: Linha, _opts?: unknown) => {
+      upsert: (v: Row, _opts?: unknown) => {
         payload = v;
-        upserte = true;
+        isUpsert = true;
         return q;
       },
-      update: (v: Linha) => {
-        patch = v;
-        if (tabela === "conversations") atualizacoesDeConversa += 1;
+      update: (v: Row) => {
+        updatePatch = v;
+        if (tableName === "conversations") conversationUpdates += 1;
         return q;
       },
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
       is: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
       order: () => q,
       maybeSingle: async () => {
         if (payload) {
-          if (upserte) {
-            const chave = (l: Linha) =>
-              l["conversation_id"] === payload?.["conversation_id"] &&
-              l["user_id"] === payload?.["user_id"];
-            const existente = tabelaDe(tabela).find(chave);
-            if (existente) {
-              Object.assign(existente, payload);
-              return { data: { id: existente["id"], ...payload }, error: null };
+          if (isUpsert) {
+            const matchesRow = (row: Row) =>
+              row["conversation_id"] === payload?.["conversation_id"] &&
+              row["user_id"] === payload?.["user_id"];
+            const existingRow = getTableRows(tableName).find(matchesRow);
+            if (existingRow) {
+              Object.assign(existingRow, payload);
+              return { data: { id: existingRow["id"], ...payload }, error: null };
             }
-            const nova = { id: `00000000-0000-4000-8000-${String(idSeq++).padStart(12, "0")}`, ...payload };
-            tabelaDe(tabela).push(nova);
-            return { data: nova, error: null };
+            const newRow = { id: `00000000-0000-4000-8000-${String(idSequence++).padStart(12, "0")}`, ...payload };
+            getTableRows(tableName).push(newRow);
+            return { data: newRow, error: null };
           }
-          const nova = { id: `00000000-0000-4000-8000-${String(idSeq++).padStart(12, "0")}`, ...payload };
-          tabelaDe(tabela).push(nova);
-          return { data: nova, error: null };
+          const newRow = { id: `00000000-0000-4000-8000-${String(idSequence++).padStart(12, "0")}`, ...payload };
+          getTableRows(tableName).push(newRow);
+          return { data: newRow, error: null };
         }
-        return { data: tabelaDe(tabela).find(casa) ?? null, error: null };
+        return { data: getTableRows(tableName).find(matchesFilters) ?? null, error: null };
       },
       // `await` da query: aplica o patch (update) ou devolve as linhas (select).
-      then: (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) => {
-        if (patch) {
-          const casadas = tabelaDe(tabela).filter(casa);
-          for (const l of casadas) Object.assign(l, patch);
-          return Promise.resolve({ data: casadas.map((l) => ({ id: l["id"] })), error: null }).then(
-            comOk,
-            comErro,
+      then: (onSuccess: (v: unknown) => unknown, onError: (e: unknown) => unknown) => {
+        if (updatePatch) {
+          const matchedRows = getTableRows(tableName).filter(matchesFilters);
+          for (const row of matchedRows) Object.assign(row, updatePatch);
+          return Promise.resolve({ data: matchedRows.map((row) => ({ id: row["id"] })), error: null }).then(
+            onSuccess,
+            onError,
           );
         }
-        return Promise.resolve({ data: tabelaDe(tabela).filter(casa), error: null }).then(
-          comOk,
-          comErro,
+        return Promise.resolve({ data: getTableRows(tableName).filter(matchesFilters), error: null }).then(
+          onSuccess,
+          onError,
         );
       },
     };
@@ -124,19 +124,19 @@ function clienteFake() {
   return { from: builder } as unknown as SupabaseClient;
 }
 
-function sessaoFake() {
-  function builder(tabela: string) {
-    const filtros: Array<[string, unknown]> = [];
+function fakeSessionClient() {
+  function builder(tableName: string) {
+    const filters: Array<[string, unknown]> = [];
     const q = {
       select: () => q,
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
       maybeSingle: async () => {
-        const linha = tabelaDe(tabela).find((l) => filtros.every(([c, v]) => l[c] === v));
-        const visivel = linha !== undefined && visiveis.has(String(linha["id"]));
-        return { data: visivel ? linha : null, error: null };
+        const row = getTableRows(tableName).find((row) => filters.every(([c, v]) => row[c] === v));
+        const isVisible = row !== undefined && visibleConversationIds.has(String(row["id"]));
+        return { data: isVisible ? row : null, error: null };
       },
     };
     return q;
@@ -144,19 +144,19 @@ function sessaoFake() {
   return { from: builder } as unknown as SupabaseClient;
 }
 
-function req(url: string, metodo: string, body?: unknown) {
+function makeRequest(url: string, method: string, body?: unknown) {
   return new NextRequest(`http://localhost${url}`, {
-    method: metodo,
+    method: method,
     headers: { "content-type": "application/json" },
-    body: metodo === "GET" || metodo === "HEAD" ? undefined : JSON.stringify(body ?? {}),
+    body: method === "GET" || method === "HEAD" ? undefined : JSON.stringify(body ?? {}),
   });
 }
 
-const contexto = (id = CONV_A) => ({ params: Promise.resolve({ id }) });
+const routeContext = (id = CONV_A) => ({ params: Promise.resolve({ id }) });
 
-/** A sessão logada (o idioma vem daqui) e o papel dela na organização. */
-function sessao(chamador = DONO, role = "agent") {
-  vi.mocked(loadAuthUser).mockResolvedValue({ id: chamador, idioma: "pt-BR" } as never);
+/** The logged-in session (which provides the language) and its organization role. */
+function setSession(callerId = DONO, role = "agent") {
+  vi.mocked(loadAuthUser).mockResolvedValue({ id: callerId, idioma: "pt-BR" } as never);
   vi.mocked(orgAtivaSemPortao).mockResolvedValue({
     orgId: ORG_A,
     name: "Org A",
@@ -165,21 +165,21 @@ function sessao(chamador = DONO, role = "agent") {
   } as never);
 }
 
-function autoriza(papelEfetivo: Role = "manager", chamador = DONO) {
+function autoriza(effectiveRole: Role = "manager", callerId = DONO) {
   vi.mocked(requireRole).mockImplementation(async (role: string) => {
-    if (ROLE_RANK[papelEfetivo] >= ROLE_RANK[role as Role]) {
+    if (ROLE_RANK[effectiveRole] >= ROLE_RANK[role as Role]) {
       return {
         ok: true,
-        user: { id: chamador, idioma: "pt-BR" },
-        org: { orgId: ORG_A, role: papelEfetivo },
+        user: { id: callerId, idioma: "pt-BR" },
+        org: { orgId: ORG_A, role: effectiveRole },
       } as never;
     }
     void audit({
       action: "authz.denied",
-      actorUserId: chamador,
+      actorUserId: callerId,
       organizationId: ORG_A,
       resourceType: "conversations",
-      metadata: { required_role: role, effective_role: papelEfetivo },
+      metadata: { required_role: role, effective_role: effectiveRole },
     });
     return { ok: false, response: fail("forbidden_role", "negado", 403) } as never;
   });
@@ -187,247 +187,247 @@ function autoriza(papelEfetivo: Role = "manager", chamador = DONO) {
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  conversas = [{ id: CONV_A, organization_id: ORG_A, assigned_to_user_id: DONO }];
-  membros = [{ user_id: COLEGA, organization_id: ORG_A, role: "agent", revoked_at: null }];
-  participantes = [];
-  visiveis = new Set([CONV_A]);
-  atualizacoesDeConversa = 0;
-  idSeq = 1;
+  conversations = [{ id: CONV_A, organization_id: ORG_A, assigned_to_user_id: DONO }];
+  members = [{ user_id: COLEGA, organization_id: ORG_A, role: "agent", revoked_at: null }];
+  participants = [];
+  visibleConversationIds = new Set([CONV_A]);
+  conversationUpdates = 0;
+  idSequence = 1;
   vi.mocked(requireSupportWrite).mockResolvedValue(
     null as unknown as Awaited<ReturnType<typeof requireSupportWrite>>,
   );
   vi.mocked(isServiceRoleConfigured).mockReturnValue(true);
-  vi.mocked(createClient).mockResolvedValue(sessaoFake() as never);
-  const admin = clienteFake();
+  vi.mocked(createClient).mockResolvedValue(fakeSessionClient() as never);
+  const admin = fakeAdminClient();
   const { createAdminClient } = await import("@/lib/supabase/admin");
   vi.mocked(createAdminClient).mockReturnValue(admin as never);
-  sessao();
+  setSession();
   autoriza("manager");
 });
 
-describe("leitura e efeito são autoridades distintas", () => {
-  it("id externo inválido responde como ausente, sem consultar UUID inválido no banco", async () => {
-    for (const metodo of [GET, POST, DELETE]) {
-      const resposta = await metodo(req("/api/v1/conversations/undefined/participants", metodo === GET ? "GET" : "POST", { user_id: COLEGA }), contexto("undefined"));
-      expect(resposta.status).toBe(404);
+describe("read and write authorization are distinct", () => {
+  it("treats an invalid external ID as not found without querying the database with an invalid UUID", async () => {
+    for (const method of [GET, POST, DELETE]) {
+      const response = await method(makeRequest("/api/v1/conversations/undefined/participants", method === GET ? "GET" : "POST", { user_id: COLEGA }), routeContext("undefined"));
+      expect(response.status).toBe(404);
     }
-    expect(participantes).toEqual([]);
+    expect(participants).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
-  it("conversa pessoal segue ausente também na porta de participantes", async () => {
-    conversas[0]!["contacts"] = { is_personal: true };
-    for (const metodo of [GET, POST, DELETE]) {
-      const resposta = await metodo(req(`/api/v1/conversations/${CONV_A}/participants`, metodo === GET ? "GET" : "POST", { user_id: COLEGA }), contexto());
-      expect(resposta.status).toBe(404);
+  it("also treats a personal conversation as not found through the participants endpoint", async () => {
+    conversations[0]!["contacts"] = { is_personal: true };
+    for (const method of [GET, POST, DELETE]) {
+      const response = await method(makeRequest(`/api/v1/conversations/${CONV_A}/participants`, method === GET ? "GET" : "POST", { user_id: COLEGA }), routeContext());
+      expect(response.status).toBe(404);
     }
-    expect(participantes).toEqual([]);
+    expect(participants).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
-  it("suporte somente leitura continua lendo a lista que a RLS admite", async () => {
+  it("read-only support can still read the list allowed by RLS", async () => {
     vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "read-only", 403));
-    const resposta = await GET(req(`/api/v1/conversations/${CONV_A}/participants`, "GET"), contexto());
-    expect(resposta.status).toBe(200);
+    const response = await GET(makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "GET"), routeContext());
+    expect(response.status).toBe(200);
     expect(requireSupportWrite).not.toHaveBeenCalled();
   });
 
-  it("o mesmo suporte não convida nem remove e não grava auditoria de efeito", async () => {
+  it("the same support user cannot invite or remove participants or audit a write", async () => {
     vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "read-only", 403));
-    for (const metodo of [POST, DELETE]) {
-      const resposta = await metodo(req(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLEGA }), contexto());
-      expect(resposta.status).toBe(403);
+    for (const method of [POST, DELETE]) {
+      const response = await method(makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLEGA }), routeContext());
+      expect(response.status).toBe(403);
     }
-    expect(participantes).toEqual([]);
+    expect(participants).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
 });
 
-describe("POST /api/v1/conversations/[id]/participants — convidar", () => {
-  it("o DONO convida um colega: 201, o vínculo nasce e o DONO não muda", async () => {
-    const resposta = await POST(
-      req(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLEGA }),
-      contexto(),
+describe("POST /api/v1/conversations/[id]/participants — invite", () => {
+  it("the OWNER invites a colleague: 201, the link is created, and ownership is unchanged", async () => {
+    const response = await POST(
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLEGA }),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(201);
-    const corpo = (await resposta.json()) as { data: { participante: { user_id: string } } };
-    expect(corpo.data.participante.user_id).toBe(COLEGA);
-    expect(participantes).toHaveLength(1);
-    expect(participantes[0]).toMatchObject({ user_id: COLEGA, invited_by: DONO, left_at: null });
+    expect(response.status).toBe(201);
+    const body = (await response.json()) as { data: { participante: { user_id: string } } };
+    expect(body.data.participante.user_id).toBe(COLEGA);
+    expect(participants).toHaveLength(1);
+    expect(participants[0]).toMatchObject({ user_id: COLEGA, invited_by: DONO, left_at: null });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "conversation.invited", resourceId: CONV_A }),
     );
-    // O CASO DA ISSUE: entrar não é assumir. Nada escreveu a conversa.
-    expect(atualizacoesDeConversa).toBe(0);
-    expect(conversas[0]?.["assigned_to_user_id"]).toBe(DONO);
+    // The issue's case: joining is not taking ownership. The conversation was not updated.
+    expect(conversationUpdates).toBe(0);
+    expect(conversations[0]?.["assigned_to_user_id"]).toBe(DONO);
   });
 
-  it("um agent que NÃO é o dono e NÃO é gestor recebe 403 e nada é convidado", async () => {
+  it("an agent who is neither the owner nor a manager gets 403 and invites nobody", async () => {
     autoriza("agent", COLEGA);
-    const resposta = await POST(
-      req(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLEGA }),
-      contexto(),
+    const response = await POST(
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLEGA }),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(403);
-    expect(participantes).toHaveLength(0);
-    // A negação de ESCRITA é de verdade e a porta a audita — o que não pode haver
-    // é o `conversation.invited` (nada foi convidado).
+    expect(response.status).toBe(403);
+    expect(participants).toHaveLength(0);
+    // The WRITE denial is real and the endpoint audits it — what must not exist
+    // is `conversation.invited` (nobody was invited).
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "authz.denied" }));
     expect(audit).not.toHaveBeenCalledWith(
       expect.objectContaining({ action: "conversation.invited" }),
     );
   });
 
-  it("422 quando o alvo não é membro ativo agent+ desta organização", async () => {
-    membros = [{ user_id: VIEWER, organization_id: ORG_A, role: "viewer", revoked_at: null }];
-    const resposta = await POST(
-      req(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: VIEWER }),
-      contexto(),
+  it("returns 422 when the target is not an active agent+ member of this organization", async () => {
+    members = [{ user_id: VIEWER, organization_id: ORG_A, role: "viewer", revoked_at: null }];
+    const response = await POST(
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: VIEWER }),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(422);
-    expect(participantes).toHaveLength(0);
+    expect(response.status).toBe(422);
+    expect(participants).toHaveLength(0);
   });
 
-  it("404 quando a conversa é de OUTRA organização — e nada é convidado", async () => {
-    conversas = [{ id: CONV_B, organization_id: ORG_B, assigned_to_user_id: DONO }];
-    const resposta = await POST(
-      req(`/api/v1/conversations/${CONV_B}/participants`, "POST", { user_id: COLEGA }),
-      contexto(CONV_B),
+  it("returns 404 for a conversation in ANOTHER organization and invites nobody", async () => {
+    conversations = [{ id: CONV_B, organization_id: ORG_B, assigned_to_user_id: DONO }];
+    const response = await POST(
+      makeRequest(`/api/v1/conversations/${CONV_B}/participants`, "POST", { user_id: COLEGA }),
+      routeContext(CONV_B),
     );
 
-    expect(resposta.status).toBe(404);
-    expect(participantes).toHaveLength(0);
+    expect(response.status).toBe(404);
+    expect(participants).toHaveLength(0);
     expect(audit).not.toHaveBeenCalledWith(
       expect.objectContaining({ action: "conversation.invited" }),
     );
   });
 
-  it("422 quando o corpo não traz um user_id UUID", async () => {
-    const resposta = await POST(
-      req(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: "nao-e-uuid" }),
-      contexto(),
+  it("returns 422 when the body does not contain a UUID user_id", async () => {
+    const response = await POST(
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: "nao-e-uuid" }),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(422);
-    expect(participantes).toHaveLength(0);
+    expect(response.status).toBe(422);
+    expect(participants).toHaveLength(0);
   });
 });
 
-describe("DELETE /api/v1/conversations/[id]/participants — remover / sair", () => {
-  it("o DONO remove o participante: 200, left_at preenchido e o dono intacto", async () => {
-    participantes = [
+describe("DELETE /api/v1/conversations/[id]/participants — remove / leave", () => {
+  it("the OWNER removes a participant: 200, left_at is set, and ownership is unchanged", async () => {
+    participants = [
       { id: "00000000-0000-4000-8000-0000000000aa", conversation_id: CONV_A, user_id: COLEGA, organization_id: ORG_A, left_at: null },
     ];
-    const resposta = await DELETE(
-      req(`/api/v1/conversations/${CONV_A}/participants`, "DELETE", { user_id: COLEGA }),
-      contexto(),
+    const response = await DELETE(
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "DELETE", { user_id: COLEGA }),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(200);
-    expect((await resposta.json()) as { data: { removidos: number } }).toMatchObject({
+    expect(response.status).toBe(200);
+    expect((await response.json()) as { data: { removidos: number } }).toMatchObject({
       data: { removidos: 1 },
     });
-    expect(participantes[0]?.["left_at"]).not.toBeNull();
+    expect(participants[0]?.["left_at"]).not.toBeNull();
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "conversation.participant_removed" }),
     );
-    expect(atualizacoesDeConversa).toBe(0);
+    expect(conversationUpdates).toBe(0);
   });
 
-  it("um participante pode SAIR sem ser dono nem gestor", async () => {
-    // `user_id` do corpo igual ao do chamador: o caso "sair da conversa".
-    participantes = [
+  it("a participant can LEAVE without being the owner or a manager", async () => {
+    // Body `user_id` matches the caller: the "leave the conversation" case.
+    participants = [
       { id: "00000000-0000-4000-8000-0000000000bb", conversation_id: CONV_A, user_id: DONO, organization_id: ORG_A, left_at: null },
     ];
     autoriza("agent");
-    const resposta = await DELETE(
-      req(`/api/v1/conversations/${CONV_A}/participants`, "DELETE", { user_id: DONO }),
-      contexto(),
+    const response = await DELETE(
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "DELETE", { user_id: DONO }),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(200);
-    expect(participantes[0]?.["left_at"]).not.toBeNull();
+    expect(response.status).toBe(200);
+    expect(participants[0]?.["left_at"]).not.toBeNull();
   });
 });
 
-describe("GET /api/v1/conversations/[id]/participants — listar", () => {
-  it("o DONO lê a lista de participantes ativos", async () => {
+describe("GET /api/v1/conversations/[id]/participants — list", () => {
+  it("the OWNER reads the active participants list", async () => {
     autoriza("agent");
-    participantes = [
+    participants = [
       { id: "00000000-0000-4000-8000-0000000000cc", conversation_id: CONV_A, user_id: COLEGA, organization_id: ORG_A, invited_by: DONO, joined_at: "2026-10-14T00:00:00Z", left_at: null },
     ];
-    const resposta = await GET(
-      req(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
-      contexto(),
+    const response = await GET(
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(200);
-    const corpo = (await resposta.json()) as { data: { participantes: Array<{ user_id: string }> } };
-    expect(corpo.data.participantes).toHaveLength(1);
-    expect(corpo.data.participantes[0]?.user_id).toBe(COLEGA);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { data: { participantes: Array<{ user_id: string }> } };
+    expect(body.data.participantes).toHaveLength(1);
+    expect(body.data.participantes[0]?.user_id).toBe(COLEGA);
   });
 
-  it("(i) um agent que abre a conversa da FILA (sem dono, sem ser participante) NÃO grava authz.denied", async () => {
-    conversas = [{ id: CONV_A, organization_id: ORG_A, assigned_to_user_id: null }];
-    // Nem dono, nem gestor: se a porta auditada voltar ao caminho, ela NEGA.
+  it("(i) an agent opening a QUEUE conversation (not owner or participant) does NOT record authz.denied", async () => {
+    conversations = [{ id: CONV_A, organization_id: ORG_A, assigned_to_user_id: null }];
+    // Neither owner nor manager: if the audited endpoint is restored, it DENIES access.
     autoriza("agent");
-    participantes = [
+    participants = [
       { id: "00000000-0000-4000-8000-0000000000dd", conversation_id: CONV_A, user_id: VIEWER, organization_id: ORG_A, invited_by: DONO, joined_at: "2026-10-14T00:00:00Z", left_at: null },
     ];
-    const resposta = await GET(
-      req(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
-      contexto(),
+    const response = await GET(
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
+      routeContext(),
     );
 
-    // Nada de `authz.denied` — e, por consequência, nada da porta que o grava.
+    // No `authz.denied` — and therefore no call to the endpoint that records it.
     expect(audit).not.toHaveBeenCalled();
     expect(requireRole).not.toHaveBeenCalled();
-    expect(resposta.status).toBe(200);
+    expect(response.status).toBe(200);
   });
 
-  it("(ii) um viewer que abre a conversa NÃO grava authz.denied", async () => {
-    // `fn_can_view_conversation` dá leitura org-wide a viewer/manager/admin.
-    // E o `viewer` NÃO alcança o `agent` do topo: se a porta voltar, ela nega.
-    sessao(VIEWER, "viewer");
+  it("(ii) a viewer opening the conversation does NOT record authz.denied", async () => {
+    // `fn_can_view_conversation` grants organization-wide reads to viewer/manager/admin.
+    // A `viewer` does NOT meet the top-level `agent` requirement: if the endpoint returns, it denies access.
+    setSession(VIEWER, "viewer");
     autoriza("viewer", VIEWER);
-    const resposta = await GET(
-      req(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
-      contexto(),
+    const response = await GET(
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
+      routeContext(),
     );
 
     expect(audit).not.toHaveBeenCalled();
     expect(requireRole).not.toHaveBeenCalled();
-    expect(resposta.status).toBe(200);
+    expect(response.status).toBe(200);
   });
 
-  it("(iii) o PARTICIPANTE convidado continua vendo a LISTA (o ramo da RLS)", async () => {
-    sessao(COLEGA);
+  it("(iii) the invited PARTICIPANT can still see the LIST (the RLS branch)", async () => {
+    setSession(COLEGA);
     autoriza("agent", COLEGA);
-    participantes = [
+    participants = [
       { id: "00000000-0000-4000-8000-0000000000ee", conversation_id: CONV_A, user_id: COLEGA, organization_id: ORG_A, invited_by: DONO, joined_at: "2026-10-14T00:00:00Z", left_at: null },
     ];
-    const resposta = await GET(
-      req(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
-      contexto(),
+    const response = await GET(
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(200);
-    const corpo = (await resposta.json()) as { data: { participantes: Array<{ user_id: string }> } };
-    expect(corpo.data.participantes).toHaveLength(1);
-    expect(corpo.data.participantes[0]?.user_id).toBe(COLEGA);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { data: { participantes: Array<{ user_id: string }> } };
+    expect(body.data.participantes).toHaveLength(1);
+    expect(body.data.participantes[0]?.user_id).toBe(COLEGA);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("quem a RLS NÃO deixa ver recebe 404 — e nada é auditado", async () => {
+  it("someone RLS does NOT allow to see the conversation gets 404 and no audit entry", async () => {
     autoriza("agent");
-    visiveis = new Set();
-    const resposta = await GET(
-      req(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
-      contexto(),
+    visibleConversationIds = new Set();
+    const response = await GET(
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(404);
+    expect(response.status).toBe(404);
     expect(requireRole).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
