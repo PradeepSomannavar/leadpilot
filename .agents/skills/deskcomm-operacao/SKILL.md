@@ -1,50 +1,50 @@
 ---
 name: deskcomm-operacao
-description: 'Guia de operação diária do DeskcommCRM para quem já tem o sistema instalado e precisa encontrar telas, entender fluxos, configurar recursos correntes e resolver dúvidas de uso sem mexer no código. Use quando alguém perguntar "onde fica", "como uso", "como configuro na tela", "o que este menu faz", "qual a ordem para operar", ou precisar de um mapa do produto entre Inbox, CRM, IA, Canais, Análise e Organização. Encaminha instalação, cliente novo, prompt, métricas e desenvolvimento para as skills específicas.'
+description: 'Daily operations guide for users who already have the system installed and need to find screens, understand workflows, configure everyday features, or get help using the product without changing code. Use when someone asks "where is it?", "how do I use it?", "how do I configure it in the UI?", "what does this menu do?", or "what is the right order of operations?", or needs a product map covering Inbox, CRM, AI, Channels, Analytics, and Organization. Route installation, new-customer setup, prompts, metrics, and development to the relevant specialized guides.'
 metadata:
-  publico: operador, gestor, implantador
-  escopo: uso diário pela interface
+  publico: operator, manager, implementer
+  escopo: daily use through the UI
 ---
 
-# Operar o DeskcommCRM no dia a dia
+# Day-to-day operations
 
-Este guia é a porta de entrada para dúvidas de uso do produto depois que a instalação já está no ar.
-Ele evita responder pela memória: localiza a área correta, consulta a documentação atual e encaminha
-para uma skill especializada quando a pergunta deixar de ser operação cotidiana.
+This guide is the starting point for product-use questions after installation is up and running.
+It avoids answering from memory: it finds the right area, checks current documentation, and routes
+questions to a specialized guide when they go beyond everyday operations.
 
 ## Como agir
 
-1. Identifique a intenção da pessoa antes de mandar comandos.
-2. Prefira o caminho pela interface quando a tarefa existe na interface.
-3. Diga o caminho como `Grupo → Tela → Ação`.
-4. Explique o efeito da ação e os pré-requisitos.
-5. Para comportamento que possa ter mudado, confirme em `README.md`, `docs/current-state.md`,
+1. Identify what the user wants before giving commands.
+2. Prefer the UI when the task can be done there.
+3. Give the path as `Grupo → Tela → Ação`.
+4. Explain the effect of the action and any prerequisites.
+5. For behavior that may have changed, check `README.md`, `docs/current-state.md`,
    `docs/index.md`, no `CHANGELOG.md` e no código atual.
-6. Não invente campos, botões, estados ou permissões.
-7. Não peça segredo em chat e nunca repita chaves/tokens na resposta.
+6. Do not invent fields, buttons, states, or permissions.
+7. Never ask for a secret in chat or repeat keys/tokens in your response.
 
 ## Quando usar outra skill
 
-- Instalar, atualizar, VPS, domínio, Supabase, WhatsApp quebrado ou recuperação:
+- Installation, updates, VPS, domain, Supabase, broken WhatsApp, or recovery:
   `deskcomm-instalar`.
-- Montar o CRM para um cliente/nicho, configurar agentes, roteadores, follow-ups e conhecimento:
+- Setting up the CRM for a customer/niche, configuring agents, routers, follow-ups, and knowledge:
   `deskcomm-cliente-novo`.
-- O agente responde errado, escala demais ou não usa ferramentas:
+- The agent responds incorrectly, escalates too often, or does not use tools:
   `deskcomm-prompt`.
-- Conversão, desempenho, custo, funil e relatórios:
+- Conversion, performance, cost, pipeline, and reports:
   `deskcomm-metricas`.
-- Alterar/revisar código:
+- Changing/reviewing code:
   `deskcomm-doutrina`.
-- Abrir contribuição/PR:
+- Contributing/opening a PR:
   `deskcomm-contribuir`.
-- Criar extensão/módulo de nicho:
+- Creating a niche extension/module:
   `deskcomm-extensao`.
 
-Não duplique o procedimento especializado aqui; carregue a skill dona do assunto.
+Do not duplicate the specialized procedure here; load the guide responsible for that topic.
 
 ## Mapa da interface
 
-Use `references/mapa-da-interface.md` para orientar perguntas como:
+Use `references/mapa-da-interface.md` to answer questions such as:
 - "onde vejo conversas?"
 - "onde altero o funil?"
 - "onde configuro IA?"
@@ -54,17 +54,17 @@ Use `references/mapa-da-interface.md` para orientar perguntas como:
 
 ## Como consultar na hora
 
-O mapa acima envelhece; o comando abaixo pergunta ao menu e ao CHANGELOG na hora.
-Caminhos relativos à pasta desta skill. Use `bash scripts/buscar.sh --menu` para
-listar as telas atuais, e `bash scripts/buscar.sh <palavra>` para achar onde algo
-mora (ex.: `buscar.sh pausar`, `buscar.sh videochamada`, `buscar.sh "planos de tarefa"`).
-Pode digitar com ou sem acento: `prospecao` acha `Prospecção`.
-O resultado do comando vale mais que o texto dos arquivos; se discordarem, siga o
-comando e avise que o arquivo está desatualizado.
+The map above can become outdated; this command checks the menu and CHANGELOG in real time.
+Paths are relative to this skill's directory. Use `bash scripts/buscar.sh --menu` to list the
+current screens, and `bash scripts/buscar.sh <palavra>` to find where something lives (for
+example, `buscar.sh pausar`, `buscar.sh videochamada`, `buscar.sh "planos de tarefa"`).
+You can type with or without accents: `prospecao` finds `Prospecção`.
+The command result takes precedence over the files; if they disagree, follow the command and note
+that the file is out of date.
 
 ## Mapa de funcionalidades
 
-Detalhe por área em `references/funcionalidades/` (uma linha do que há em cada um):
+Details by area are in `references/funcionalidades/` (each file summarizes what is available):
 - `atendimento.md`: tela de conversa, agenda, radar e avisos que chegam a quem atende.
 - `crm.md`: funil, contatos, empresas, tarefas, campanhas, produtos, propostas e chamadas.
 - `ia.md`: agentes, follow-ups, fluxos, roteadores, conhecimento e supervisão.
@@ -76,35 +76,36 @@ Detalhe por área em `references/funcionalidades/` (uma linha do que há em cada
 - `citado-e-nao-encontrado.md`: o que o CHANGELOG cita e não foi achado no menu nem no
   código; pode ter sido renomeado, movido ou removido — não afirme que existe.
 
-Cada funcionalidade traz "desde <versão>" (a versão em que apareceu; a base 1.0.0 está incluída).
+Each feature includes "since <version>" (the version in which it appeared; baseline version 1.0.0
+is included).
 
 ## Resposta padrão para "onde fica X?"
 
-Responda nesta ordem:
+Respond in this order:
 
-1. **Caminho:** grupo → tela → ação.
-2. **Serve para:** uma frase.
-3. **Pré-requisito:** somente se existir.
-4. **Depois disso:** o que muda/onde confirmar.
-5. **Se não aparecer:** qual permissão, configuração ou estado verificar.
+1. **Path:** group → screen → action.
+2. **Purpose:** one sentence.
+3. **Prerequisite:** only if applicable.
+4. **Afterward:** what changes/where to verify it.
+5. **If it does not appear:** which permission, setting, or state to check.
 
 ## Resposta padrão para "como faço X?"
 
-1. Confirme o objetivo.
-2. Liste apenas os passos necessários pela UI.
-3. Aponte qualquer ação irreversível ou que publique/ative algo.
-4. Diga como verificar que funcionou.
-5. Se a tarefa exigir infraestrutura, código ou configuração de cliente, encaminhe à skill específica.
+1. Confirm the goal.
+2. List only the UI steps that are necessary.
+3. Point out any irreversible action or anything that publishes/enables something.
+4. Explain how to verify that it worked.
+5. If the task requires infrastructure, code, or customer setup, route it to the relevant guide.
 
 ## Fonte de verdade
 
-Precedência quando houver divergência:
+Precedence when sources disagree:
 
-1. o comando de busca (`bash scripts/buscar.sh`, relativo à pasta da skill);
-2. `lib/navigation/catalogo.ts` (telas) e `CHANGELOG.md` (lançamentos);
-3. código e estado atual do repositório;
-4. documentação atual (`docs/current-state.md`, specs e runbooks);
-5. skill especializada da área;
-6. README e textos de ajuda.
+1. the search command (`bash scripts/buscar.sh`, relative to the skill directory);
+2. `lib/navigation/catalogo.ts` (screens) and `CHANGELOG.md` (releases);
+3. current repository code and state;
+4. current documentation (`docs/current-state.md`, specs, and runbooks);
+5. the area's specialized guide;
+6. README and help text.
 
-Se dois lugares discordarem, explique a diferença e siga a fonte mais alta.
+If two sources disagree, explain the difference and follow the higher-priority source.

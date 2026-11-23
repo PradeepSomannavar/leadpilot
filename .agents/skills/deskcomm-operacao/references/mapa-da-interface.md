@@ -1,173 +1,174 @@
-# Mapa da interface
+# Interface map
 
-Esta lista foi extraída do catálogo de navegação (`lib/navigation/catalogo.ts`) em 2026-10-10.
-O catálogo manda sobre este arquivo: se a tela disser diferente, a tela tem razão.
-Para consultar na hora, veja a seção 'Como consultar na hora' do SKILL.md.
+This list was extracted from the navigation catalog (`lib/navigation/catalogo.ts`) on 2026-10-10.
+The catalog takes precedence over this file: if the screen says something different, the screen is
+right.
+For a live lookup, see the 'Como consultar na hora' section in SKILL.md.
 
 ## Atendimento
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Inbox | Atendimento → Inbox `/app/inbox` | As conversas de WhatsApp, com você e a IA atendendo lado a lado. | todos | Mostra quantas conversas esperam uma pessoa (aba Fila). |
-| Radar | Atendimento → Radar `/app/radar` | Quem esfriou e ainda está aberto — o que corre risco de morrer sem resposta. | todos |  |
-| Agenda | Atendimento → Agenda `/app/agenda` | O que está marcado, com quem, e quem atende — seu e da equipe. | todos |  |
-| Respostas rápidas | Atendimento → Respostas rápidas `/app/templates` | Scripts salvos para responder mais rápido, seus ou da equipe. | todos |  |
+| Inbox | Atendimento → Inbox `/app/inbox` | WhatsApp conversations, with you and the AI assisting side by side. | everyone | Shows how many conversations are waiting for a person (Fila tab). |
+| Radar | Atendimento → Radar `/app/radar` | Conversations that have gone cold but are still open—at risk of dying without a reply. | everyone |  |
+| Agenda | Atendimento → Agenda `/app/agenda` | Your and your team's scheduled appointments, who they are with, and who is handling them. | everyone |  |
+| Respostas rápidas | Atendimento → Respostas rápidas `/app/templates` | Saved scripts for faster replies, yours or your team's. | everyone |  |
 
 ## CRM
 
 Hub: "Ver tudo em CRM" → `/app/crm`
 
-### O dia a dia da venda
+### Day-to-day sales
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Prospecção | CRM → Hub "Ver tudo em CRM" → Prospecção `/app/prospecting` | Busque empresas e conduza abordagens graduais com IA. | administrador |  |
-| Funis | CRM → Funis `/app/kanban` | Seus funis de venda — clique em um para abrir o quadro de clientes. | todos |  |
-| Campanhas | CRM → Hub "Ver tudo em CRM" → Campanhas `/app/campaigns` | Fale com uma lista de contatos que você escolhe, no ritmo do número. | todos |  |
-| Contatos | CRM → Contatos `/app/contacts` | As pessoas do outro lado da conversa e seu histórico. | todos |  |
-| Empresas | CRM → Hub "Ver tudo em CRM" → Empresas `/app/companies` | Cadastro B2B — razão social, CNPJ e decisores. | todos | Só aparece se o módulo `crm_b2b` estiver ligado. |
-| Pessoas | CRM → Hub "Ver tudo em CRM" → Pessoas `/app/people` | Decisores e contatos ligados a empresas, com vários telefones. | todos | Só aparece se o módulo `crm_b2b` estiver ligado. |
-| Tarefas | CRM → Tarefas `/app/tasks` | O que ficou combinado, com prazo — e o que já venceu sem ninguém fazer. | todos |  |
-| Planos de tarefa | CRM → Hub "Ver tudo em CRM" → Planos de tarefa `/app/tasks/planos` | Sequências reutilizáveis de tarefas — montar uma vez e aplicar a cada negócio. | todos |  |
-| Chamadas | CRM → Hub "Ver tudo em CRM" → Chamadas `/app/calls` | Histórico de ligações (voz por IA) com transcrição. | gerente ou acima |  |
-| Comandas | CRM → Hub "Ver tudo em CRM" → Comandas `/app/comandas` | O que foi feito, por quem, e quanto o cliente paga. | todos | Só aparece se o módulo `financeiro` estiver ligado. |
+| Prospecção | CRM → Hub "Ver tudo em CRM" → Prospecção `/app/prospecting` | Find companies and conduct gradual outreach with AI. | administrator |  |
+| Funis | CRM → Funis `/app/kanban` | Your sales pipelines—select one to open the customer board. | everyone |  |
+| Campanhas | CRM → Hub "Ver tudo em CRM" → Campanhas `/app/campaigns` | Message a list of contacts you choose, at a pace that suits the number. | everyone |  |
+| Contatos | CRM → Contatos `/app/contacts` | The people on the other side of the conversation and their history. | everyone |  |
+| Empresas | CRM → Hub "Ver tudo em CRM" → Empresas `/app/companies` | B2B records—legal name, CNPJ, and decision-makers. | everyone | Appears only when the `crm_b2b` module is enabled. |
+| Pessoas | CRM → Hub "Ver tudo em CRM" → Pessoas `/app/people` | Decision-makers and contacts linked to companies, with multiple phone numbers. | everyone | Appears only when the `crm_b2b` module is enabled. |
+| Tarefas | CRM → Tarefas `/app/tasks` | Agreed tasks with deadlines—and overdue tasks no one has completed. | everyone |  |
+| Planos de tarefa | CRM → Hub "Ver tudo em CRM" → Planos de tarefa `/app/tasks/planos` | Reusable task sequences—create once and apply to each deal. | everyone |  |
+| Chamadas | CRM → Hub "Ver tudo em CRM" → Chamadas `/app/calls` | Call history (AI voice) with transcripts. | manager or higher |  |
+| Comandas | CRM → Hub "Ver tudo em CRM" → Comandas `/app/comandas` | What was done, by whom, and how much the customer pays. | everyone | Appears only when the `financeiro` module is enabled. |
 
-### Preparar a venda
+### Prepare the sale
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Produtos | CRM → Hub "Ver tudo em CRM" → Produtos `/app/products` | O catálogo da loja, com o preço que o atendente de IA responde. | todos |  |
-| Importações | CRM → Hub "Ver tudo em CRM" → Importações `/app/imports` | Lotes CSV/XLSX de empresas, pessoas e telefones. | gerente ou acima | Só aparece se o módulo `crm_b2b` estiver ligado. |
-| Etapas do funil | CRM → Hub "Ver tudo em CRM" → Etapas do funil `/app/settings/tenant/pipelines` | As colunas de cada funil, o vocabulário do negócio e os motivos de perda. No topo, Exportar funis e Importar funis levam os funis com as etapas para outra organização (reaplicar o mesmo arquivo não duplica). | gerente ou acima |  |
+| Produtos | CRM → Hub "Ver tudo em CRM" → Produtos `/app/products` | The store catalog, including the prices the AI agent uses when replying. | everyone |  |
+| Importações | CRM → Hub "Ver tudo em CRM" → Importações `/app/imports` | CSV/XLSX batches of companies, people, and phone numbers. | manager or higher | Appears only when the `crm_b2b` module is enabled. |
+| Etapas do funil | CRM → Hub "Ver tudo em CRM" → Etapas do funil `/app/settings/tenant/pipelines` | Pipeline columns, business vocabulary, and loss reasons. At the top, Exportar funis and Importar funis transfer pipelines and their stages to another organization (reapplying the same file does not create duplicates). | manager or higher |  |
 
-### Fechar a venda
+### Close the sale
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Propostas | CRM → Hub "Ver tudo em CRM" → Propostas `/app/proposals` | Rascunhe, revise e envie propostas comerciais — do orçamento ao aceite. | todos | Só aparece se o recurso `propostas` estiver ligado. |
+| Propostas | CRM → Hub "Ver tudo em CRM" → Propostas `/app/proposals` | Draft, review, and send business proposals—from quote to acceptance. | everyone | Appears only when the `propostas` feature is enabled. |
 
 ## Agente de IA
 
 Hub: "Ver tudo em IA" → `/app/ai`
 
-### Montar o agente
+### Set up the agent
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Agentes | Agente de IA → Agentes `/app/ai/agents` | Quem atende por você: instruções, modelo, ferramentas e publicação. | gerente ou acima |  |
-| Follow-ups | Agente de IA → Follow-ups `/app/ai/followups` | Como o agente retoma uma conversa que esfriou, para nenhuma morrer no silêncio. | gerente ou acima |  |
-| Fluxos de atendimento | Agente de IA → Hub "Ver tudo em IA" → Fluxos de atendimento `/app/ai/atendimento` | Perguntas que a IA conduz durante a conversa, com as respostas guardadas na ficha do cliente. | gerente ou acima | Só aparece se o módulo `fluxos_atendimento` estiver ligado. |
-| Roteadores | Agente de IA → Hub "Ver tudo em IA" → Roteadores `/app/ai/routers` | Qual agente pega qual conversa, e quando o humano assume. | gerente ou acima |  |
-| Credenciais | Agente de IA → Hub "Ver tudo em IA" → Credenciais `/app/ai/credentials` | A chave do provedor de IA que os agentes usam para pensar. | gerente ou acima |  |
-| Provedores | Agente de IA → Hub "Ver tudo em IA" → Provedores `/app/ai/providers` | Ligue o Jev para decisões rápidas e escolha qual inteligência atende cada parte do sistema. | gerente ou acima |  |
+| Agentes | Agente de IA → Agentes `/app/ai/agents` | The agents serving customers for you: instructions, model, tools, and publishing. | manager or higher |  |
+| Follow-ups | Agente de IA → Follow-ups `/app/ai/followups` | How the agent resumes a conversation that has gone cold so none are left unanswered. | manager or higher |  |
+| Fluxos de atendimento | Agente de IA → Hub "Ver tudo em IA" → Fluxos de atendimento `/app/ai/atendimento` | Questions the AI asks during a conversation, with answers saved to the customer's record. | manager or higher | Appears only when the `fluxos_atendimento` module is enabled. |
+| Roteadores | Agente de IA → Hub "Ver tudo em IA" → Roteadores `/app/ai/routers` | Which agent handles each conversation and when a human takes over. | manager or higher |  |
+| Credenciais | Agente de IA → Hub "Ver tudo em IA" → Credenciais `/app/ai/credentials` | The AI provider key agents use to think. | manager or higher |  |
+| Provedores | Agente de IA → Hub "Ver tudo em IA" → Provedores `/app/ai/providers` | Enable Jev for quick decisions and choose which intelligence handles each part of the system. | manager or higher |  |
 
-### Ensinar o agente
+### Train the agent
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Conhecimento | Agente de IA → Hub "Ver tudo em IA" → Conhecimento `/app/ai/knowledge/sources` | Os materiais que o agente consulta antes de responder sobre o seu negócio. | gerente ou acima |  |
-| Memória | Agente de IA → Hub "Ver tudo em IA" → Memória `/app/ai/memory` | O que o agente já aprendeu sobre a sua operação e reaproveita. | gerente ou acima |  |
-| Skills | Agente de IA → Hub "Ver tudo em IA" → Skills `/app/ai/skills` | As ações que o agente pode executar sozinho durante o atendimento. | gerente ou acima |  |
+| Conhecimento | Agente de IA → Hub "Ver tudo em IA" → Conhecimento `/app/ai/knowledge/sources` | Materials the agent consults before answering questions about your business. | manager or higher |  |
+| Memória | Agente de IA → Hub "Ver tudo em IA" → Memória `/app/ai/memory` | What the agent has learned about your operation and reuses. | manager or higher |  |
+| Skills | Agente de IA → Hub "Ver tudo em IA" → Skills `/app/ai/skills` | Actions the agent can perform on its own during customer service. | manager or higher |  |
 
-### Acompanhar o agente
+### Monitor the agent
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Casos | Agente de IA → Casos `/app/ai/cases` | Os atendimentos que o agente conduziu, do início ao desfecho. | atendente ou acima | Mostra quantos casos esperam uma pessoa. |
-| Alertas | Agente de IA → Hub "Ver tudo em IA" → Alertas `/app/ai/inbox` | O que a IA encontrou e precisa de uma decisão sua. | todos |  |
-| Aviso no WhatsApp | Agente de IA → Hub "Ver tudo em IA" → Aviso no WhatsApp `/app/ai/cases/avisos` | Receber no WhatsApp quando o assistente abrir um caso. | administrador |  |
-| Propostas | Agente de IA → Hub "Ver tudo em IA" → Propostas `/app/ai/proposals` | Melhorias que a IA sugere para si mesma, esperando sua decisão. | todos |  |
-| Execuções | Agente de IA → Hub "Ver tudo em IA" → Execuções `/app/ai/runs` | O que a IA fez — e, quando falhou, o que aconteceu e o que fazer. | gerente ou acima |  |
-| Uso e orçamento | Agente de IA → Hub "Ver tudo em IA" → Uso e orçamento `/app/ai/usage` | Quanto a IA consumiu e qual é o teto de gasto do mês. | gerente ou acima |  |
+| Casos | Agente de IA → Casos `/app/ai/cases` | Customer-service cases handled by the agent, from start to resolution. | agent (human) or higher | Shows how many cases are waiting for a person. |
+| Alertas | Agente de IA → Hub "Ver tudo em IA" → Alertas `/app/ai/inbox` | What the AI found and needs you to decide. | everyone |  |
+| Aviso no WhatsApp | Agente de IA → Hub "Ver tudo em IA" → Aviso no WhatsApp `/app/ai/cases/avisos` | Receive a WhatsApp notification when the assistant opens a case. | administrator |  |
+| Propostas | Agente de IA → Hub "Ver tudo em IA" → Propostas `/app/ai/proposals` | Improvements the AI suggests for itself, awaiting your decision. | everyone |  |
+| Execuções | Agente de IA → Hub "Ver tudo em IA" → Execuções `/app/ai/runs` | What the AI did—and what happened and what to do when it failed. | manager or higher |  |
+| Uso e orçamento | Agente de IA → Hub "Ver tudo em IA" → Uso e orçamento `/app/ai/usage` | How much the AI consumed and the monthly spending limit. | manager or higher |  |
 
-## Canais
+## Channels
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Conexões | Canais → Conexões `/app/connections` | Seus números de WhatsApp: por QR ou canal oficial da Meta, com saúde, reconexão e templates. | administrador | Mostra um ponto de saúde da conexão. Botão Agendar pausa para janelas de manutenção. |
-| Nuvemshop | Canais → só pela busca → Nuvemshop `/app/integrations/nuvemshop` | Conecte a loja para trazer pedidos e clientes para dentro do CRM. | administrador | Não está no menu: só se chega pela busca. |
-| Webhooks | Canais → Webhooks `/app/webhooks` | Avise outros sistemas quando algo acontecer aqui dentro. | gerente ou acima |  |
+| Conexões | Canais → Conexões `/app/connections` | Your WhatsApp numbers: via QR or Meta's official channel, with health, reconnection, and templates. | administrator | Shows a connection health indicator. The Agendar pausa button is for maintenance windows. |
+| Nuvemshop | Canais → só pela busca → Nuvemshop `/app/integrations/nuvemshop` | Connect the store to bring orders and customers into the CRM. | administrator | Not in the menu; accessible only through search. |
+| Webhooks | Canais → Webhooks `/app/webhooks` | Notify other systems when something happens here. | manager or higher |  |
 
-## Análise
+## Analytics
 
 Hub: "Ver tudo em Análise" → `/app/analise`
 
-### Dinheiro
+### Money
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Faturamento | Análise → Hub "Ver tudo em Análise" → Faturamento `/app/faturamento` | Quanto entrou, de que forma, e quanto cada pessoa tem a receber. | todos |  |
-| Honorários | Análise → Hub "Ver tudo em Análise" → Honorários `/app/honorarios` | O modelo de cobrança de cada caso e o calendário de parcelas. | todos | Só aparece se o módulo `honorarios` estiver ligado. |
+| Faturamento | Análise → Hub "Ver tudo em Análise" → Faturamento `/app/faturamento` | How much came in, by which method, and how much each person is due. | everyone |  |
+| Honorários | Análise → Hub "Ver tudo em Análise" → Honorários `/app/honorarios` | The billing model for each case and the installment schedule. | everyone | Appears only when the `honorarios` module is enabled. |
 
-### Os números do período
+### Period metrics
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Desempenho | Análise → Desempenho `/app/metrics` | Funil e performance por atendente nos últimos 30 dias. | todos |  |
-| Meta Ads | Análise → Meta Ads `/app/ads/meta` | Quanto custou cada resultado das campanhas que trazem gente para cá. | gerente ou acima |  |
-| Atividades | Análise → Atividades `/app/activities` | Relatório do que a equipe e os agentes fizeram no período: quanto, quem e de que tipo. | todos |  |
-| Painel de atendimento | Análise → Hub "Ver tudo em Análise" → Painel de atendimento `/app/painel` | Quem espera resposta, quem está em atendimento e quem foi atendido hoje, por número. | todos | Só aparece se o módulo `painel_atendimento` estiver ligado. |
+| Desempenho | Análise → Desempenho `/app/metrics` | Pipeline and agent performance over the last 30 days. | everyone |  |
+| Meta Ads | Análise → Meta Ads `/app/ads/meta` | Cost per result for campaigns that bring people here. | manager or higher |  |
+| Atividades | Análise → Atividades `/app/activities` | A report of what the team and agents did during the period: how much, who, and what type. | everyone |  |
+| Painel de atendimento | Análise → Hub "Ver tudo em Análise" → Painel de atendimento `/app/painel` | Who is waiting for a reply, being served, or was served today, by number. | everyone | Appears only when the `painel_atendimento` module is enabled. |
 
-### O histórico que se consulta
+### History to review
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Evolução da IA | Análise → Hub "Ver tudo em Análise" → Evolução da IA `/app/ai/evolution` | Se o agente está melhorando, onde ele erra e o que falta ensinar. | gerente ou acima |  |
-| Audit Log | Análise → Hub "Ver tudo em Análise" → Audit Log `/app/audit` | Quem fez o quê, quando — o histórico que não se apaga. | gerente ou acima |  |
+| Evolução da IA | Análise → Hub "Ver tudo em Análise" → Evolução da IA `/app/ai/evolution` | Whether the agent is improving, where it goes wrong, and what it still needs to learn. | manager or higher |  |
+| Audit Log | Análise → Hub "Ver tudo em Análise" → Audit Log `/app/audit` | Who did what and when—the history that cannot be erased. | manager or higher |  |
 
-## Organização
+## Organization
 
 Hub: "Configurações" → `/app/settings`
 
-### Sua conta
+### Your account
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Perfil | Organização → Hub "Configurações" → Perfil `/app/settings/profile` | Seu nome, idioma, fuso horário e avatar. | todos |  |
-| Segurança | Organização → Hub "Configurações" → Segurança `/app/settings/security` | Verificação em duas etapas, códigos de recuperação e sessões. | todos |  |
-| Notificações | Organização → Hub "Configurações" → Notificações `/app/settings/notifications` | Por onde e sobre o quê você quer ser avisado. | todos |  |
+| Perfil | Organização → Hub "Configurações" → Perfil `/app/settings/profile` | Your name, language, time zone, and avatar. | everyone |  |
+| Segurança | Organização → Hub "Configurações" → Segurança `/app/settings/security` | Two-step verification, recovery codes, and sessions. | everyone |  |
+| Notificações | Organização → Hub "Configurações" → Notificações `/app/settings/notifications` | Where and about what you want to be notified. | everyone |  |
 
-### Sua empresa
+### Your company
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| Equipe | Organização → Hub "Configurações" → Equipe `/app/team` | Quem trabalha aqui, com qual papel e quanta conversa cada um aguenta. | todos |  |
-| Distribuição de atendimento | Organização → Hub "Configurações" → Distribuição de atendimento `/app/settings/atendimento` | Quem recebe cada cliente novo, e o que cada atendente enxerga. | gerente ou acima |  |
-| Automações | Organização → Hub "Configurações" → Automações `/app/settings/automacoes` | O freio único do passo em que a IA escolhe entre as opções de uma regra, para a empresa inteira. | gerente ou acima |  |
-| Tags | Organização → Hub "Configurações" → Tags `/app/settings/tags` | O vocabulário de etiquetas da empresa: onde cada uma é usada e como renomear, juntar ou excluir. | gerente ou acima |  |
-| Recursos opcionais | Organização → Hub "Configurações" → Recursos opcionais `/app/settings/recursos` | Tudo o que se liga e desliga, se está ligado e onde se ajusta. | gerente ou acima |  |
-| Organização | Organização → Hub "Configurações" → Organização `/app/settings/tenant` | Dados da empresa, retenção de dados e encarregado de LGPD. | administrador |  |
-| Conversões | Organização → Hub "Configurações" → Conversões `/app/settings/conversoes` | Devolver ao anúncio as vendas que ele trouxe, e marcar a origem de quem chega pelo site. | administrador |  |
-| Meta Ads | Organização → Hub "Configurações" → Meta Ads `/app/settings/meta-ads` | Conectar a conta de anúncios para ler o desempenho das campanhas. | administrador |  |
-| Marca | Organização → Hub "Configurações" → Marca `/app/settings/marca` | O nome e a cor que sua empresa mostra dentro do sistema. | administrador | Com cor opcional para o tema escuro. |
-| Plano e cobrança | Organização → Hub "Configurações" → Plano e cobrança `/app/settings/billing` | Pagamento, troca de plano e faturas da sua empresa. | administrador |  |
-| Tipos de agendamento | Organização → Hub "Configurações" → Tipos de agendamento `/app/settings/tenant/agenda` | O que se pode marcar, quanto dura, onde acontece e quem atende. | todos |  |
-| Propostas | Organização → Hub "Configurações" → Propostas `/app/settings/tenant/proposals` | Configure a validade padrão e condições para propostas comerciais. | gerente ou acima | Só aparece se o módulo `propostas` estiver ligado. |
-| Modelos de proposta | Organização → Hub "Configurações" → Modelos de proposta `/app/settings/tenant/proposals/modelos` | Personalize os modelos da plataforma ou crie os da sua empresa, inclusive a partir de uma proposta que você já usa. | gerente ou acima | Só aparece se o recurso `propostas` estiver ligado. |
-| Financeiro | Organização → Hub "Configurações" → Financeiro `/app/settings/tenant/financeiro` | Contas, formas de pagamento e como cada lançamento é classificado. | todos | Com Editar em contas, formas, plano de contas, comissões e recorrências. |
-| Extensões | Organização → Hub "Configurações" → Extensões `/app/extensions` | Guias instalados para orientar o trabalho no CRM, com permissões e estado visíveis. | todos |  |
+| Equipe | Organização → Hub "Configurações" → Equipe `/app/team` | Who works here, their role, and how many conversations each person can handle. | everyone |  |
+| Distribuição de atendimento | Organização → Hub "Configurações" → Distribuição de atendimento `/app/settings/atendimento` | Who receives each new customer and what each agent can see. | manager or higher |  |
+| Automações | Organização → Hub "Configurações" → Automações `/app/settings/automacoes` | The organization-wide switch for disabling AI decision steps in automations. | manager or higher |  |
+| Tags | Organização → Hub "Configurações" → Tags `/app/settings/tags` | The company's tag vocabulary: where each tag is used and how to rename, merge, or delete it. | manager or higher |  |
+| Recursos opcionais | Organização → Hub "Configurações" → Recursos opcionais `/app/settings/recursos` | Everything that can be enabled or disabled, its current state, and where to adjust it. | manager or higher |  |
+| Organização | Organização → Hub "Configurações" → Organização `/app/settings/tenant` | Company data, data retention, and the LGPD data protection contact. | administrator |  |
+| Conversões | Organização → Hub "Configurações" → Conversões `/app/settings/conversoes` | Send attributed sales back to the ad platform and track the source of website visitors. | administrator |  |
+| Meta Ads | Organização → Hub "Configurações" → Meta Ads `/app/settings/meta-ads` | Connect the ad account to view campaign performance. | administrator |  |
+| Marca | Organização → Hub "Configurações" → Marca `/app/settings/marca` | The name and color your company displays in the system. | administrator | Optional color for the dark theme. |
+| Plano e cobrança | Organização → Hub "Configurações" → Plano e cobrança `/app/settings/billing` | Your company's payments, plan changes, and invoices. | administrator |  |
+| Tipos de agendamento | Organização → Hub "Configurações" → Tipos de agendamento `/app/settings/tenant/agenda` | What can be scheduled, how long it lasts, where it takes place, and who handles it. | everyone |  |
+| Propostas | Organização → Hub "Configurações" → Propostas `/app/settings/tenant/proposals` | Configure default validity and terms for business proposals. | manager or higher | Appears only when the `propostas` module is enabled. |
+| Modelos de proposta | Organização → Hub "Configurações" → Modelos de proposta `/app/settings/tenant/proposals/modelos` | Customize platform templates or create company templates, including from a proposal you already use. | manager or higher | Appears only when the `propostas` feature is enabled. |
+| Financeiro | Organização → Hub "Configurações" → Financeiro `/app/settings/tenant/financeiro` | Accounts, payment methods, and how each transaction is categorized. | everyone | Edit accounts, payment methods, chart of accounts, commissions, and recurring items. |
+| Extensões | Organização → Hub "Configurações" → Extensões `/app/extensions` | Installed guides for CRM workflows, with visible permissions and status. | everyone |  |
 
-### Dados e acesso
+### Data and access
 
-| Tela | Caminho | Serve para | Quem vê | Observação |
+| Screen | Path | Purpose | Who can see it | Notes |
 |---|---|---|---|---|
-| LGPD | Organização → Hub "Configurações" → LGPD `/app/lgpd/requests` | Pedidos de exportação e exclusão de dados feitos por clientes. | administrador |  |
-| API Tokens | Organização → Hub "Configurações" → API Tokens `/app/settings/api-tokens` | Chaves para outro sistema conversar com o seu CRM. | administrador |  |
-| Trunk SIP | Organização → Hub "Configurações" → Trunk SIP `/app/settings/voip-trunk` | Credenciais do provedor SIP para chamadas de voz por IA. | administrador |  |
-| Dados externos | Organização → Hub "Configurações" → Dados externos `/app/integracao-dados` | Conecte um banco de dados de outro sistema para o agente consultar em tempo real. | todos | Só aparece se o módulo `banco_externo` estiver ligado. |
-| Ajuda | Organização → rodapé do menu → Ajuda `/app/ajuda` | O caminho para cada tarefa e uma linha dizendo quando procurar cada tela. | todos | Último item do rodapé, fora do scroll. O bloco "Para quem instala e mantém" só aparece para quem instalou o servidor (`is_platform_admin`). |
+| LGPD | Organização → Hub "Configurações" → LGPD `/app/lgpd/requests` | Customer requests to export or delete their data. | administrator |  |
+| API Tokens | Organização → Hub "Configurações" → API Tokens `/app/settings/api-tokens` | Keys that let another system communicate with your CRM. | administrator |  |
+| Trunk SIP | Organização → Hub "Configurações" → Trunk SIP `/app/settings/voip-trunk` | SIP provider credentials for AI voice calls. | administrator |  |
+| Dados externos | Organização → Hub "Configurações" → Dados externos `/app/integracao-dados` | Connect another system's database for the agent to query in real time. | everyone | Appears only when the `banco_externo` module is enabled. |
+| Ajuda | Organização → rodapé do menu → Ajuda `/app/ajuda` | A path for each task and a note on when to look for each screen. | everyone | Last item in the footer, outside the scroll area. The "Para quem instala e mantém" section appears only to the server installer (`is_platform_admin`). |
 
-## Fora do menu: administração da instalação
+## Outside the menu: installation administration
 
-Estas páginas ficam em `app/admin/` e são de quem administra a instalação (o servidor), não de quem
-administra a organização (a empresa). Títulos medidos no próprio arquivo da página.
+These pages are in `app/admin/` and are for the person who administers the installation (the
+server), not the organization (the company). Titles were checked in each page's source file.
 
-| Rota | Título medido |
+| Route | Verified title |
 |---|---|
 | `/admin/dashboard` | Dashboard |
 | `/admin/tenants` | Tenants |
 | `/admin/tenants/new` | Novo Tenant |
-| `/admin/tenants/[id]` | não encontrei título no arquivo (mostra o painel do tenant) |
+| `/admin/tenants/[id]` | no title found in the file (shows the tenant dashboard) |
 | `/admin/tenants/[id]/agent` | Agente (do tenant) |
 | `/admin/tenants/[id]/health` | Status de Saúde (do tenant) |
 | `/admin/users` | Usuários |
@@ -195,12 +196,12 @@ administra a organização (a empresa). Títulos medidos no próprio arquivo da 
 | `/admin/platform-admins` | Platform Admins |
 | `/admin/forbidden` | Acesso negado |
 
-A página `app/admin/(protected)/page.tsx` não é uma tela: ela redireciona para `/admin/dashboard`.
+The `app/admin/(protected)/page.tsx` page is not a screen; it redirects to `/admin/dashboard`.
 
-## Como validar
+## How to verify
 
-Quando a pergunta depender de uma tela específica:
+When the question depends on a specific screen:
 
-1. procure o nome em `app/app/` ou `app/admin/`;
-2. consulte `docs/current-state.md`;
-3. não transforme este arquivo em autoridade se a tela atual disser diferente.
+1. look for the name under `app/app/` or `app/admin/`;
+2. check `docs/current-state.md`;
+3. do not treat this file as authoritative if the current screen says otherwise.
