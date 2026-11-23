@@ -30,8 +30,8 @@ beforeEach(() => {
   h.gravar.mockResolvedValue({ ok: true });
 });
 
-describe("régua da cobrança", () => {
-  it("⭐ grava a tolerância e audita de quanto para quanto", async () => {
+describe("billing dunning schedule", () => {
+  it("⭐ saves the grace period and audits the before/after values", async () => {
     const res = await salvar({ tolerancia_dias: 10 });
     expect((await res.json()).data).toEqual({ tolerancia_dias: 10 });
     expect(h.gravar).toHaveBeenCalledWith("COBRANCA_TOLERANCIA_DIAS", "10", { ehSegredo: false, ator: "dono" });
@@ -43,12 +43,12 @@ describe("régua da cobrança", () => {
     expect(h.gravar).not.toHaveBeenCalled();
   });
 
-  it("chave desligada: 404", async () => {
+  it("setting disabled: 404", async () => {
     h.ligada = false;
     expect((await salvar({ tolerancia_dias: 10 })).status).toBe(404);
   });
 
-  it("acesso só de leitura: 403", async () => {
+  it("read-only access: 403", async () => {
     h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
     expect((await salvar({ tolerancia_dias: 10 })).status).toBe(403);
     expect(h.gravar).not.toHaveBeenCalled();

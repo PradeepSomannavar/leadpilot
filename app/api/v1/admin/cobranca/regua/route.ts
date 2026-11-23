@@ -1,6 +1,6 @@
 /**
- * PATCH /api/v1/admin/cobranca/regua — a única escritora de
- * `COBRANCA_TOLERANCIA_DIAS` (spec da cobrança do revendedor §7g, §10, D-5). …
+ * PATCH /api/v1/admin/cobranca/regua — the only writer of
+ * `COBRANCA_TOLERANCIA_DIAS` (reseller billing spec §7g, §10, D-5). …
  */
 import { randomUUID } from "node:crypto";
 
