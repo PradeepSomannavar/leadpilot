@@ -17,19 +17,19 @@ import type { EmpresaParaMolde, ResumoDoMolde } from "@/lib/ai/molde-de-ia";
 import { rotuloDoProvedor } from "@/lib/ai/pontos/provedores";
 import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
 
-/** O valor do Select para "nenhum molde" — o Radix não aceita string vazia como valor de item. */
+/** Select value for "no template" — Radix does not accept an empty item value. */
 const NENHUMA = "nenhuma";
-/** O marcador das frases com número; fora do JSX porque não é prosa. */
+/** Marker used in numbered messages; outside JSX because it is not prose. */
 const N = "{n}";
 
-/** A IA COM QUE AS EMPRESAS NOVAS NASCEM (migration 9096). */
+/** The AI configuration NEW COMPANIES start with (migration 9096). */
 export function FormularioDoMoldeDeIa({
   inicial,
   empresas,
   resumoInicial,
 }: {
   inicial: string | null;
-  /** `null` = a lista não pôde ser lida; o seletor fica travado em vez de mentir. */
+  /** `null` = the list could not be read; keep the selector disabled rather than mislead. */
   empresas: readonly EmpresaParaMolde[] | null;
   resumoInicial: ResumoDoMolde | null;
 }) {

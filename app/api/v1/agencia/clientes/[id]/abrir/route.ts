@@ -9,21 +9,21 @@ import { audit } from "@/lib/audit";
 import { invalidarUsuario } from "@/lib/auth/cache-curto";
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const requestId = randomUUID();
-  const desligado = await seAgenciasDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seAgenciasDesligado(requestId);
+  if (disabled) return disabled;
   const id = z
     .string()
     .uuid()
     .safeParse((await params).id);
   if (!id.success) return fail("validation_error", "Invalid organization.", 422, { requestId });
-  const clienteId = id.data;
+  const clientId = id.data;
   const denied = await requireSupportWrite();
   if (denied) return denied;
   const auth = await requireAgencia(requestId);
   if (!auth.ok) return auth.response;
   const { data, error } = await auth.db.rpc("fn_agencia_abrir_cliente", {
     p_agencia: auth.org.orgId,
-    p_cliente: clienteId,
+    p_cliente: clientId,
   });
   if (error)
     return fail(
@@ -32,15 +32,15 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       403,
       { requestId },
     );
-  // A página da agência acabou de guardar a ausência de acompanhamento no
-  // cache curto. Derrube-a antes da navegação para o cliente:
+  // The agency page just cached the absence of a support session in the
+  // short-lived cache. Invalidate it before navigating to the client:
   invalidarUsuario(auth.user.id);
   await audit({
     action: "agency.session_started",
     actorUserId: auth.user.id,
-    organizationId: clienteId,
+    organizationId: clientId,
     resourceType: "organization",
-    resourceId: clienteId,
+    resourceId: clientId,
     requestId,
     metadata: { agency_id: auth.org.orgId, session_id: data },
   });

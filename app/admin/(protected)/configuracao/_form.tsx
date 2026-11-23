@@ -16,7 +16,7 @@ interface Grupo {
   titulo: string;
   resumo: string;
   linhas: LinhaDaTela[];
-  /** Para onde foi o que NÃO está aqui. */
+  /** Where to find what is NOT configured here. */
   ponteiro?: { href: string; texto: string };
 }
 
@@ -57,8 +57,8 @@ function CampoDeDiagnostico({ linha, idioma }: { linha: LinhaDaTela; idioma: Idi
         type="button"
         onClick={() => setAberto((v) => !v)}
         aria-expanded={aberto}
-        // `py-1.5` não é estética: sem ele o alvo de toque fica abaixo de 24px de
-        // altura e vira difícil de acertar no celular.
+        // `py-1.5` is not aesthetic: without it, the touch target is under 24px
+        // tall and becomes difficult to tap on a phone.
         className="inline-flex items-center py-1.5 text-xs font-medium text-text-muted underline underline-offset-2 hover:text-foreground"
       >
         {definicao.motivo ? t(MOTIVO_CURTO[definicao.motivo]) : t("Can't be changed here")}

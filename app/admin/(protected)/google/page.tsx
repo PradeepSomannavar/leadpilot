@@ -11,15 +11,15 @@ import { FormularioDoGoogle } from "./_form";
 export const metadata = { title: "Installation Google Calendar" };
 export const dynamic = "force-dynamic";
 
-/** A tela onde o dono da instalação cadastra o app OAuth do Google. */
+/** The screen where the installation owner configures the Google OAuth app. */
 export default async function Page() {
   const usuario = await loadAuthUser();
   if (!usuario?.is_platform_admin) notFound();
   const cabecalhos = await headers();
   const origemLocal = origemLocalDosCabecalhos(cabecalhos);
 
-  // A tabela é server-side only (RLS ligada, zero policies, grants revogados de
-  // anon/authenticated), então o admin client é o único caminho — como em …
+  // This table is server-side only (RLS enabled, no policies, grants revoked for
+  // anon/authenticated), so the admin client is the only path — as in …
   const { data } = await createAdminClient()
     .from("platform_google_oauth")
     .select("client_id, client_secret_encrypted, updated_at")
@@ -30,8 +30,8 @@ export default async function Page() {
     | { client_id: string | null; client_secret_encrypted: string | null; updated_at: string | null }
     | null;
 
-  // O que o `.env` traz, para a tela poder dizer de ONDE vem o que está em
-  // vigor.
+  // What `.env` provides, so the screen can say WHERE the effective value
+  // comes from.
   const doAmbiente = configuracaoDoAmbiente();
 
   return (
@@ -41,8 +41,8 @@ export default async function Page() {
       atualizadoEm={
         linha?.updated_at
           ? new Date(linha.updated_at).toLocaleString(tagDeIdioma(usuario.idioma), {
-              // Fuso fixo porque a coluna é da INSTALAÇÃO: não há organização
-              // resolvida nesta tela de onde tirar um, e formatar no cliente …
+              // Fixed timezone because the column belongs to the INSTALLATION: no
+              // organization is resolved on this screen to provide one, and formatting client-side …
               timeZone: "America/Sao_Paulo",
               dateStyle: "short",
               timeStyle: "short",

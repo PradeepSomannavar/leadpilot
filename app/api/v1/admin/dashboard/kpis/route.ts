@@ -33,13 +33,13 @@ export interface DashboardKPIs {
 }
 
 /**
- * A janela do "LGPD em risco", em dias: o prazo **expira** dentro dela.
+ * The "LGPD at risk" window, in days: the deadline **expires** within it.
  *
- * Uma constante porque as duas leituras desta rota (o KPI e a lista de alertas)
- * têm de usar a MESMA janela — quando eram dois `5 * 24 * 60 * 60 * 1000` escritos
- * em lugares diferentes, nada garantia que continuassem iguais.
+ * One constant because both reads in this route (the KPI and the alert list)
+ * must use the SAME window — with two copies of `5 * 24 * 60 * 60 * 1000` in
+ * different places, nothing guaranteed they would stay equal.
  */
-const JANELA_DE_RISCO_EM_DIAS = 5;
+const RISK_WINDOW_DAYS = 5;
 
 // GET /api/v1/admin/dashboard/kpis
 // Requires platform admin gate (MFA-enforced).
@@ -53,8 +53,8 @@ export async function GET(_req: NextRequest) {
 
   const admin = createAdminClient();
 
-  // "LGPD em risco": o KPI e os alertas filtram `due_at` por ESTE corte, e só por ele.
-  const corteDeRisco = corteDaJanela(new Date(Date.now()), JANELA_DE_RISCO_EM_DIAS).toISOString();
+  // "LGPD at risk": the KPI and the alerts filter `due_at` by THIS cutoff alone.
+  const riskCutoff = corteDaJanela(new Date(Date.now()), RISK_WINDOW_DAYS).toISOString();
   // ── KPI counts in parallel ────────────────────────────────────────────────
   const [
     tenantsRes,
@@ -84,18 +84,18 @@ export async function GET(_req: NextRequest) {
       .from("lgpd_requests")
       .select("*", { count: "exact", head: true })
       .not("status", "in", "(completed,failed)")
-      .lte("due_at", corteDeRisco), // expira em até 5 dias: ver `corteDaJanela`
+      .lte("due_at", riskCutoff), // expires within 5 days: see `corteDaJanela`
   ]);
 
-  // O KPI de orçamento saiu daqui e passou a ser contado a partir das MESMAS
-  // linhas que alimentam os alertas, mais abaixo. O que havia antes: um
-  // `admin.rpc("fn_admin_ai_budget_warning_count")` para uma função que NÃO
-  // EXISTE (grep global: um hit, a própria chamada). O `error` era descartado,
-  // `data` vinha `null`, `typeof null === "object"` caía no fallback — e o
-  // fallback era um `count` de `ai_budgets` com `.gte("current_month_consumed_cents", 0)`,
-  // filtro sempre verdadeiro porque a coluna é `numeric NOT NULL DEFAULT 0`.
-  // O cartão renderizava O TOTAL DE ORGANIZAÇÕES sob o subtítulo "tenants com
-  // uso ≥80%", e ninguém tinha como perceber: o número era plausível.
+  // The budget KPI now counts the SAME rows that feed the alerts below.
+  // Previously, this made an
+  // `admin.rpc("fn_admin_ai_budget_warning_count")` call to a function that DID
+  // NOT EXIST (one global grep hit: the call itself). It discarded `error`,
+  // got `null` for `data`, and `typeof null === "object"` hit the fallback.
+  // That fallback counted `ai_budgets` with `.gte("current_month_consumed_cents", 0)`,
+  // an always-true filter because the column is `numeric NOT NULL DEFAULT 0`.
+  // The card showed the TOTAL NUMBER OF ORGANIZATIONS under "tenants with
+  // usage ≥80%", and nobody could tell: the number looked plausible.
 
   // ── Alerts: top 20, union from 4 sources ─────────────────────────────────
   const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -135,21 +135,21 @@ export async function GET(_req: NextRequest) {
         organizations!inner(display_name)
       `)
       .not("status", "in", "(completed,failed)")
-      .lte("due_at", corteDeRisco) // o MESMO corte e o MESMO operador do KPI
+      .lte("due_at", riskCutoff) // the SAME cutoff and operator as the KPI
       .order("due_at", { ascending: true })
       .limit(20),
 
-    // Orçamentos de IA — UMA leitura serve o KPI e os alertas.
+    // AI budgets — ONE read serves both the KPI and the alerts.
     //
-    // Sem `order("updated_at")`: aquela coluna é reescrita pelo gatilho de
-    // consumo a cada linha de `llm_calls` e por todo backfill do baseline, ou
-    // seja, é o carimbo da última chamada de IA — não do orçamento ter mudado
-    // nem de ele ter cruzado o limiar. Ordenar por ela trazia "quem usou IA por
-    // último", e cortava em 20 antes de saber quem estava perto do teto. A
-    // ordenação certa é por percentual, e ela acontece depois de calcular.
+    // No `order("updated_at")`: the consumption trigger rewrites that column
+    // on every `llm_calls` row, and so does every baseline backfill. It tracks
+    // the last AI call, not when the budget changed or crossed the threshold.
+    // Sorting by it showed "who used AI last" and cut the list at 20 before
+    // checking who was close to the limit. The right sort uses the percentage
+    // and runs after calculation.
     //
-    // `.gt("monthly_limit_cents", 0)` é um filtro DE VERDADE (o anterior,
-    // `.gte(..., 0)`, era sempre verdadeiro): sem teto não há percentual.
+    // `.gt("monthly_limit_cents", 0)` actually filters (the old `.gte(..., 0)`
+    // was always true): without a limit, there is no percentage.
     admin
       .from("ai_budgets")
       .select(`
@@ -195,15 +195,15 @@ export async function GET(_req: NextRequest) {
   // LGPD alerts
   for (const row of lgpdAlertsRes.data ?? []) {
     const org = (row as { organizations?: { display_name?: string } }).organizations;
-    // A virada é a MESMA do selo e do balde: `diasDeAtraso > 0`. Comparar
-    // `new Date(due_at) < now` marcava "vencida" a partir das 21h da VÉSPERA,
-    // porque `due_at` é o início do dia guardado. Medido: 04/10 22:00 em São
-    // Paulo com prazo no dia 05/10 já dizia "vencida".
+    // Same threshold as the badge and bucket: `diasDeAtraso > 0`. Comparing
+    // `new Date(due_at) < now` marked an item overdue from 21:00 the DAY BEFORE,
+    // because `due_at` is the start of the stored day. Observed in São Paulo:
+    // at 04/10 22:00, a 05/10 deadline already showed as overdue.
     const isOverdue = diasDeAtraso(row.due_at, new Date(now)) > 0;
-    // A data sai do DIA guardado, e não do instante no fuso do PROCESSO: sem
-    // `timeZone` explícito, um servidor em UTC e uma máquina de dev em São Paulo
-    // imprimiam datas diferentes para o mesmo `due_at` (medido: 05/10 x 04/10).
-    const venceEm = prazoEmBr(row.due_at) ?? row.due_at;
+    // Use the stored DAY, not the instant in the PROCESS timezone: without
+    // explicit `timeZone`, a UTC server and a São Paulo dev machine printed
+    // different dates for the same `due_at` (observed: 05/10 vs. 04/10).
+    const dueDate = prazoEmBr(row.due_at) ?? row.due_at;
     alerts.push({
       id: `lgpd-${row.id}`,
       severity: isOverdue ? "critical" : "warning",
@@ -211,8 +211,8 @@ export async function GET(_req: NextRequest) {
       tenant_id: row.organization_id,
       tenant_name: (org as { display_name?: string })?.display_name ?? row.organization_id,
       message: isOverdue
-        ? `LGPD request overdue on ${venceEm}`
-        : `LGPD deadline expires on ${venceEm}`,
+        ? `LGPD request overdue on ${dueDate}`
+        : `LGPD deadline expires on ${dueDate}`,
       link: "/admin/lgpd",
       created_at: row.created_at,
     });
@@ -220,38 +220,35 @@ export async function GET(_req: NextRequest) {
 
   // AI budget alerts
   //
-  // O KPI conta USO; o ALERTA exige ação, e por isso pula
-  // `enforcement_mode = 'off'`. A diferença entre os dois números não é
-  // inconsistência: um teto que ninguém aplica é um número maior que outro
-  // número — chamar isso de alerta treina o operador a ignorar a cor exatamente
-  // onde ela precisa ser crível.
+  // The KPI counts USAGE; the ALERT calls for action, so it skips
+  // `enforcement_mode = 'off'`. The difference is not an inconsistency:
+  // an unenforced limit is just one number exceeding another. Calling that
+  // an alert teaches operators to ignore the color where it needs to be trusted.
   //
-  // ⚠️ DIVERGÊNCIA DECLARADA — ESTE NÚMERO NÃO É O DO MÊS, E NÃO É O QUE DECIDE.
+  // ⚠️ KNOWN DISCREPANCY — THIS IS NOT THE MONTHLY TOTAL AND DOES NOT DRIVE ENFORCEMENT.
   //
-  // Ele vem de `ai_budgets.current_month_consumed_cents`, o contador
-  // materializado pelo gatilho `fn_update_budget_consumption`, que soma
-  // `NEW.cost_cents` SEM OLHAR A DATA e nunca zera (o único recomputo é o
-  // apêndice da 0140, que só roda no `install.sh`/`update.sh`). Na prática é
-  // gasto ACUMULADO desde a instalação. Quem decide se a IA para é
-  // `fn_gasto_de_ia_do_mes` — a régua única, usada pelo gate, pelo card do
-  // cliente e pelo painel de saúde por tenant
-  // (`app/api/v1/admin/tenants/[id]/health/route.ts`). Consequência conferível:
-  // um tenant pode ler 240% AQUI e 30% na própria tela de saúde, e o de aqui é
-  // o errado.
+  // It comes from `ai_budgets.current_month_consumed_cents`, the counter
+  // maintained by `fn_update_budget_consumption`. The trigger adds
+  // `NEW.cost_cents` WITHOUT CHECKING THE DATE and never resets (the only
+  // recomputation is the 0140 appendix, run only by `install.sh`/`update.sh`).
+  // In practice this is CUMULATIVE spend since installation. Whether AI stops
+  // is decided by `fn_gasto_de_ia_do_mes`, the sole measure used by the gate,
+  // the customer card, and the tenant health dashboard
+  // (`app/api/v1/admin/tenants/[id]/health/route.ts`). A tenant can verify this
+  // by seeing 240% HERE and 30% on its health screen; the number here is wrong.
   //
-  // Por que não a régua: ela é `fn_gasto_de_ia_do_mes(uuid)`, uma org por
-  // chamada — N round-trips numa rota que já faz oito consultas. A alternativa
-  // barata (um `group by organization_id` sobre `llm_calls` inline) seria uma
-  // SEGUNDA RÉGUA, exatamente o que `tests/unit/orcamento-uma-regua-de-gasto.test.ts`
-  // existe para impedir. O conserto certo é uma variante em lote da própria
-  // régua (`fn_gasto_de_ia_do_mes_em_lote(uuid[])`), e é item próprio.
+  // Why not use that measure: `fn_gasto_de_ia_do_mes(uuid)` takes one org per
+  // call — N round trips in a route that already makes eight queries. The cheap
+  // alternative (an inline `group by organization_id` on `llm_calls`) would be a
+  // SECOND MEASURE, exactly what `tests/unit/orcamento-uma-regua-de-gasto.test.ts`
+  // exists to prevent. The right fix is a batch version of the same measure
+  // (`fn_gasto_de_ia_do_mes_em_lote(uuid[])`), tracked separately.
   //
-  // Enquanto isso, DUAS MITIGAÇÕES, ambas abaixo: o rótulo diz "acumulado" (não
-  // "este mês"), e a severidade NUNCA chega a `critical` a partir deste número —
-  // um alarme vermelho dizendo "a IA deste tenant parou" sobre um contador que
-  // não zera é o alarme não-crível que o vizinho de `aiOverallStatus` diz querer
-  // evitar.
-  const perto = (aiBudgetAlertsRes.data ?? [])
+  // Meanwhile, TWO MITIGATIONS below: the label says "cumulative" (not
+  // "this month"), and this number NEVER produces `critical` severity. A red
+  // alert saying "this tenant's AI stopped" based on a counter that never resets
+  // is the untrustworthy alert the neighboring `aiOverallStatus` comment warns against.
+  const nearLimit = (aiBudgetAlertsRes.data ?? [])
     .map((row) => {
       const org = (row as { organizations?: { display_name?: string } }).organizations;
       const limit = Number(row.monthly_limit_cents ?? 0);
@@ -266,18 +263,18 @@ export async function GET(_req: NextRequest) {
     })
     .filter((r) => r.pct >= 0.8);
 
-  const aiBudgetWarnings = perto.length;
+  const aiBudgetWarnings = nearLimit.length;
 
-  for (const row of perto
+  for (const row of nearLimit
     .filter((r) => r.modo !== "off")
     .sort((a, b) => b.pct - a.pct)
     .slice(0, 20)) {
     alerts.push({
       id: `budget-${row.organization_id}`,
-      // SEMPRE `warning`, nunca `critical`. O percentual vem do contador
-      // acumulado (ver acima), então "passou de 100%" aqui não prova que a IA
-      // parou — o tenant pode estar com o gasto do MÊS bem abaixo do teto. Um
-      // vermelho que às vezes mente treina o operador a ignorar o vermelho.
+      // ALWAYS `warning`, never `critical`. The percentage is cumulative (see
+      // above), so exceeding 100% here does not prove AI stopped. The tenant's
+      // MONTHLY spend can be well below the limit. A red alert that sometimes
+      // lies teaches operators to ignore red alerts.
       severity: "warning",
       kind: "ai_budget",
       tenant_id: row.organization_id,
@@ -286,13 +283,13 @@ export async function GET(_req: NextRequest) {
         row.modo === "bloquear"
           ? `AI budget ${Math.round(row.pct * 100)}% of the cap (accumulated spend) — this tenant chose to stop the AI at the limit`
           : `AI budget ${Math.round(row.pct * 100)}% of the cap (accumulated spend)`,
-      // Leva à saúde DO TENANT, e não a `/admin/usage`: é a única tela de admin
-      // que lê a régua real (`fn_gasto_de_ia_do_mes`). Quem clicar por causa
-      // deste alerta chega no número que decide, não em outro acumulado.
+      // Link to TENANT health, not `/admin/usage`: it is the only admin screen
+      // that reads the actual measure (`fn_gasto_de_ia_do_mes`). Users following
+      // this alert reach the number that governs enforcement, not another cumulative total.
       link: `/admin/tenants/${row.organization_id}/health`,
-      // Estado DERIVADO na hora, como o alerta de overflow logo abaixo: não há
-      // instante em que ele "nasceu" gravado em lugar nenhum, e `updated_at` da
-      // linha é o carimbo da última chamada de IA, não deste cruzamento.
+      // State DERIVED on demand, like the overflow alert below: its creation
+      // time is not stored anywhere, and the row's `updated_at` records the
+      // last AI call, not when the threshold was crossed.
       created_at: new Date().toISOString(),
     });
   }

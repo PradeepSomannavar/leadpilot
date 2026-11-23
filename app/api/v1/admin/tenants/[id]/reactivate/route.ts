@@ -21,10 +21,10 @@ const bodySchema = z.object({
     .min(10, "The reason must have at least 10 characters")
     .max(500, "The reason must have at most 500 characters"),
 });
-const resultadoSchema = z.object({ changed: z.boolean(), motivo: z.string().optional() });
-const MENSAGEM_DE_RETENTAR = "Another operation is in progress for this company. Try again in a moment.";
-const KIND_EXIGIDO: TipoDeSuspensao = "administrativa";
-const KIND_DE_COBRANCA: TipoDeSuspensao = "cobranca";
+const resultSchema = z.object({ changed: z.boolean(), motivo: z.string().optional() });
+const RETRY_MESSAGE = "Another operation is in progress for this company. Try again in a moment.";
+const REQUIRED_KIND: TipoDeSuspensao = "administrativa";
+const BILLING_KIND: TipoDeSuspensao = "cobranca";
 
 export async function POST(
   req: NextRequest,
@@ -60,8 +60,8 @@ export async function POST(
     return fail("not_found", "Tenant not found", 404, { requestId });
   }
 
-  // `suspended_kind` só significa algo com status='suspended' (operante.ts):
-  if (org.status === "suspended" && org.suspended_kind === KIND_DE_COBRANCA) {
+  // `suspended_kind` only matters when status='suspended' (operante.ts):
+  if (org.status === "suspended" && org.suspended_kind === BILLING_KIND) {
     return fail(
       "suspensao_de_cobranca",
       "This suspension is for non-payment. Use Grant extension or Make exempt.",
@@ -72,20 +72,20 @@ export async function POST(
 
   const { data, error } = await admin.rpc("fn_reativar_organizacao", {
     p_org: tenantId,
-    p_kind_exigido: KIND_EXIGIDO,
+    p_kind_exigido: REQUIRED_KIND,
     p_ator: adminCtx.user.id,
   });
-  // 40001 = `appointment_notice_busy`: o descarte da fila avisa o Meet com
-  // trava SEM espera (esperar ali, com a linha da org em `for update`, arrisca …
+  // 40001 = `appointment_notice_busy`: clearing the queue notifies Meet with
+  // a NO-WAIT lock; waiting there while holding the org row `for update` is risky.
   if (error?.code === "40001") {
-    return fail("retry_later", MENSAGEM_DE_RETENTAR, 409, { requestId });
+    return fail("retry_later", RETRY_MESSAGE, 409, { requestId });
   }
-  const resultado = resultadoSchema.safeParse(data);
-  if (error || !resultado.success) {
+  const result = resultSchema.safeParse(data);
+  if (error || !result.success) {
     return fail("internal_error", "Failed to reactivate tenant", 500, { requestId });
   }
 
-  if (resultado.data.changed) {
+  if (result.data.changed) {
     void audit({
       action: "tenant.reactivated",
       actorUserId: adminCtx.user.id,
@@ -99,9 +99,9 @@ export async function POST(
     });
   }
 
-  // #3696: espelho do `suspend` — o `org_status` que cada membro tem em cache
-  // volta a valer agora, não daqui a 30 s.
+  // #3696: mirrors `suspend` — each member's cached `org_status` becomes
+  // current now rather than in 30 seconds.
   invalidarOrg(tenantId);
 
-  return ok(resultado.data, { requestId });
+  return ok(result.data, { requestId });
 }

@@ -12,7 +12,7 @@ import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-/** Conectar a conta de anúncios para LER as métricas — pela tela. */
+/** Connects the ad account to READ metrics — through the screen. */
 export type UpdateAdInsightsConnectionResult =
   | { ok: true }
   | {
@@ -30,13 +30,13 @@ export type UpdateAdInsightsConnectionResult =
 
 const entradaSchema = z.object({
   /**
-   * Só `meta_ads` hoje. `google_ads` fica FORA do enum pela mesma razão da
+   * Only `meta_ads` today. `google_ads` stays OUT of the enum for the same reason as
    * 0204:
    */
   platform: z.literal("meta_ads"),
   /**
-   * OPCIONAL: permite trocar a conta padrão sem redigitar o token, que a tela
-   * nunca mostra de volta.
+   * OPTIONAL: lets the default account change without retyping the token, which the screen
+   * never shows back.
    */
   access_token: z.string().trim().min(20).max(1000).optional(),
   default_account_id: z
@@ -65,25 +65,25 @@ export async function updateAdInsightsConnection(
   if (!podeAdministrarEmpresa(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  // Depois do papel, pelo mesmo motivo de `updateAdPlatformConnection.ts`: quem
-  // nem tem o papel recebe a verdade sobre ele, não uma cobrança de segundo fator.
+  // After the role check, for the same reason as `updateAdPlatformConnection.ts`: users
+  // without the role learn the truth about it, not a second-factor challenge.
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
 
-  const { data: existente, error: erroDeLeitura } = await admin
+  const { data: existing, error: readError } = await admin
     .from("ad_insights_connections")
     .select("id")
     .eq("organization_id", activeOrg.orgId)
     .eq("platform", parsed.data.platform)
     .maybeSingle();
 
-  if (erroDeLeitura) {
-    return { ok: false, error: "erro_ao_gravar", details: erroDeLeitura.message };
+  if (readError) {
+    return { ok: false, error: "erro_ao_gravar", details: readError.message };
   }
 
-  // Primeira conexão SEM token é `validation_failed`, não `erro_ao_gravar`:
-  if (!existente && !parsed.data.access_token) {
+  // The first connection WITHOUT a token is `validation_failed`, not `erro_ao_gravar`:
+  if (!existing && !parsed.data.access_token) {
     return {
       ok: false,
       error: "validation_failed",
@@ -91,29 +91,29 @@ export async function updateAdInsightsConnection(
     };
   }
 
-  const valores: Record<string, unknown> = {
+  const values: Record<string, unknown> = {
     organization_id: activeOrg.orgId,
     platform: parsed.data.platform,
     updated_by: authUser.id,
   };
 
-  // `undefined` = não mexer; `null` = limpar a escolha de conta padrão. Os dois
-  // são pedidos diferentes e o schema os distingue (`.nullable().optional()`).
+  // `undefined` = leave untouched; `null` = clear the default account choice. These
+  // are different requests and the schema distinguishes them (`.nullable().optional()`).
   if (parsed.data.default_account_id !== undefined) {
-    valores.default_account_id = parsed.data.default_account_id;
+    values.default_account_id = parsed.data.default_account_id;
   }
 
   if (parsed.data.access_token) {
-    const cifrado = await encryptWebhookSecret(admin, parsed.data.access_token);
-    if (!cifrado) return { ok: false, error: "cifra_indisponivel" };
-    valores.access_token_encrypted = cifrado;
+    const encrypted = await encryptWebhookSecret(admin, parsed.data.access_token);
+    if (!encrypted) return { ok: false, error: "cifra_indisponivel" };
+    values.access_token_encrypted = encrypted;
   }
 
-  // `upsert` e não `update`: a linha não existe em quem nunca conectou, e um
-  // `update` casaria zero linhas devolvendo SUCESSO — a tela diria "salvo" e …
+  // `upsert`, not `update`: the row does not exist for someone who never connected, and an
+  // `update` would match zero rows while returning SUCCESS — the screen would say "saved" and …
   const { error } = await admin
     .from("ad_insights_connections")
-    .upsert(valores, { onConflict: "organization_id,platform" });
+    .upsert(values, { onConflict: "organization_id,platform" });
 
   if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
 
@@ -129,11 +129,11 @@ export async function updateAdInsightsConnection(
     userAgent: hdrs.get("user-agent") ?? undefined,
     metadata: {
       platform: parsed.data.platform,
-      // O QUE mudou, jamais o valor. O id da conta pode ir (é identificador,
-      // não segredo); o token não entra nem em metadata.
+      // WHAT changed, never the value. The account ID may appear (it is an identifier,
+      // not a secret); the token never enters metadata.
       default_account_id: parsed.data.default_account_id ?? null,
       token_trocado: Boolean(parsed.data.access_token),
-      primeira_conexao: !existente,
+      primeira_conexao: !existing,
     },
   });
 
@@ -142,7 +142,7 @@ export async function updateAdInsightsConnection(
   return { ok: true };
 }
 
-/** Desconectar — apagar a linha. */
+/** Disconnect — delete the row. */
 export async function disconnectAdInsights(): Promise<UpdateAdInsightsConnectionResult> {
   const authUser = await loadAuthUser();
   if (!authUser) return { ok: false, error: "unauthenticated" };

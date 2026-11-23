@@ -42,8 +42,8 @@ interface ClienteDaTela {
 }
 
 /**
- * /admin/cobranca (spec da cobrança do revendedor §9), em abas: Visão geral
- * (checklist, saúde, problemas), Conexão, Régua, Planos e Clientes.
+ * /admin/cobranca (reseller billing spec §9), organized into tabs: Overview
+ * (checklist, health, issues), Connection, Dunning schedule, Plans, and Customers.
  */
 export default async function CobrancaPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const { user } = await requirePlatformAdmin();

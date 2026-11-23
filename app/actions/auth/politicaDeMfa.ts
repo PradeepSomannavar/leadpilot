@@ -1,6 +1,6 @@
 "use server";
 
-/** LIGAR E DESLIGAR A VERIFICAÇÃO EM DUAS ETAPAS — a da conta e a da empresa. */
+/** ENABLE OR DISABLE TWO-STEP VERIFICATION — for the account and the company. */
 import { supportWriteError } from "@/lib/impersonate/support";
 import { revalidatePath } from "next/cache";
 
@@ -20,22 +20,22 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export type ResultadoDaPolitica =
   | { ok: true }
-  /** `provarCodigo`: a sessão precisa do código AGORA (ex.: entrou por dispositivo confiável). */
+  /** `provarCodigo`: the session needs the code NOW (e.g., after login on a trusted device). */
   | { ok: false; erro: string; provarCodigo?: true };
 
-/** O que a tela de Segurança envia: o nível mínimo e a carência, juntos. */
+/** What Security sends: the minimum role and grace period together. */
 export interface AlvoDaPoliticaDeMfa {
   minRole: PapelMinimoDeMfa;
-  /** 0..30 dias. `0` = bloqueio imediato, que é o comportamento de hoje. */
+  /** 0..30 days. `0` means immediate blocking, the current behavior. */
   graceDays: number;
 }
 
 /**
- * A empresa passa a exigir (ou deixa de exigir) a verificação — de QUEM, e com
- * QUANTOS DIAS de carência (#1533).
+ * The company starts (or stops) requiring verification — for WHOM, and with
+ * HOW MANY DAYS of grace (#1533).
  */
 export async function definirExigenciaDeMfa(
-  alvo: AlvoDaPoliticaDeMfa | boolean,
+  target: AlvoDaPoliticaDeMfa | boolean,
 ): Promise<ResultadoDaPolitica> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, erro: "Your session expired. Sign in again." };
@@ -46,46 +46,46 @@ export async function definirExigenciaDeMfa(
   if (org.role !== "admin") {
     return { ok: false, erro: "Only an administrator can change this rule." };
   }
-  // Depois do papel: só quem passaria por ele é cobrado pelo segundo fator.
+  // After the role check: only users who pass it are asked for the second factor.
   if (await mfaEmDivida()) {
     return { ok: false, erro: "Confirm two-step verification in this session." };
   }
 
-  // `boolean` ainda é aceito: é a assinatura antiga desta mesma ação, e a
-  // leitura legada (`mfa_required` sem `min_role`) significa exatamente ele …
-  const corpo = typeof alvo === "object" && alvo !== null ? alvo : null;
-  if (corpo === null && typeof alvo !== "boolean") return { ok: false, erro: "Invalid minimum role." };
-  const minRole = corpo ? papelMinimoValido(corpo.minRole) : alvo === true ? "admin" : "none";
+  // `boolean` is still accepted: it was this action's old signature, and
+  // the legacy read (`mfa_required` without `min_role`) means precisely that …
+  const body = typeof target === "object" && target !== null ? target : null;
+  if (body === null && typeof target !== "boolean") return { ok: false, erro: "Invalid minimum role." };
+  const minRole = body ? papelMinimoValido(body.minRole) : target === true ? "admin" : "none";
   if (minRole === null) return { ok: false, erro: "Invalid minimum role." };
-  const graceDays = corpo ? corpo.graceDays : 0;
+  const graceDays = body ? body.graceDays : 0;
   if (!Number.isInteger(graceDays) || graceDays < 0 || graceDays > 30) {
     return { ok: false, erro: "Invalid grace period: use 0 to 30 days." };
   }
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, erro: "I couldn't read the setting right now." };
+  if (readError) return { ok: false, erro: "I couldn't read the setting right now." };
 
-  // `settings` é jsonb livre e compartilhado (o provedor de IA mora nele): ler,
-  // mesclar e gravar preserva o que não é nosso.
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
+  // `settings` is shared, unstructured jsonb (it also stores the AI provider):
+  // read, merge, and write to preserve unrelated settings.
+  const settings = (current?.settings ?? {}) as Record<string, unknown>;
   const security = (settings.security ?? {}) as Record<string, unknown>;
 
-  // O valor atual é resolvido como a REGRA resolve: a chave nova, e na falta
-  // dela o booleano legado (ausente = `none`).
+  // Resolve the current value just as the RULE does: use the new key, or
+  // fall back to the legacy boolean (absent = `none`).
   const cfg = politicaDaEmpresa(settings);
-  const papelAtual = cfg.papelMinimo ?? (empresaExigeMfa(settings) ? "admin" : "none");
-  if (papelAtual === minRole && cfg.diasDeCarencia === graceDays) {
-    // Nada mudou: sem escrita e sem auditoria. Uma linha de audit dizendo que a
-    // política "mudou" para o mesmo valor é ruído que ensina quem lê a desconfiar …
+  const currentRole = cfg.papelMinimo ?? (empresaExigeMfa(settings) ? "admin" : "none");
+  if (currentRole === minRole && cfg.diasDeCarencia === graceDays) {
+    // Nothing changed: no write and no audit. An audit entry saying the policy
+    // "changed" to the same value is noise that teaches readers not to trust …
     return { ok: true };
   }
 
-  const novo = {
+  const next = {
     ...settings,
     security: {
       ...security,
@@ -96,11 +96,11 @@ export async function definirExigenciaDeMfa(
     },
   };
 
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
+  const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) return { ok: false, erro: "I couldn't save that change right now." };
 
-  // A troca fica auditada com o valor ANTERIOR e o NOVO — o critério de aceite
-  // da issue.
+  // Audit the change with the PREVIOUS and NEW values — the issue's acceptance
+  // criterion.
   await audit({
     action: minRole !== "none" ? "security.mfa_exigida" : "security.mfa_dispensada",
     actorUserId: user.id,
@@ -108,20 +108,20 @@ export async function definirExigenciaDeMfa(
     resourceType: "organization",
     resourceId: org.orgId,
     metadata: {
-      papel_minimo_anterior: papelAtual,
+      papel_minimo_anterior: currentRole,
       papel_minimo_novo: minRole,
       dias_de_carencia_anterior: cfg.diasDeCarencia,
       dias_de_carencia_novo: graceDays,
     },
   });
 
-  // O gate mora no layout do app, que é servidor: sem invalidar, a mudança só
-  // apareceria no próximo recarregamento completo.
+  // The guard lives in the server-side app layout: without invalidation, the
+  // change would only appear at the next full reload.
   revalidatePath("/app", "layout");
   return { ok: true };
 }
 
-/** Desliga a verificação da PRÓPRIA conta, removendo os fatores. */
+/** Turns off verification for the user's OWN account by removing the factors. */
 export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, erro: "Your session expired. Sign in again." };
@@ -132,7 +132,7 @@ export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
 
   const admin = createAdminClient();
 
-  let plataformaExige: boolean | null = null;
+  let platformRequiresMfa: boolean | null = null;
   if (user.is_platform_admin) {
     const { data } = await admin
       .from("platform_admins")
@@ -140,30 +140,30 @@ export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
       .eq("user_id", user.id)
       .is("revoked_at", null)
       .maybeSingle();
-    plataformaExige = (data?.mfa_required as boolean | undefined) ?? null;
+    platformRequiresMfa = (data?.mfa_required as boolean | undefined) ?? null;
   }
 
-  let empresaExige = false;
-  let papelMinimo: PapelMinimoDeMfa | null = null;
+  let companyRequiresMfa = false;
+  let minimumRole: PapelMinimoDeMfa | null = null;
   if (org) {
     const { data } = await admin
       .from("organizations")
       .select("settings")
       .eq("id", org.orgId)
       .maybeSingle();
-    empresaExige = empresaExigeMfa(data?.settings);
-    // A mesma regra nova do gate: com `mfa_required_min_role`, um atendente já
-    // está obrigado, e obrigado não desliga o próprio fator — senão a carência …
-    papelMinimo = politicaDaEmpresa(data?.settings).papelMinimo;
+    companyRequiresMfa = empresaExigeMfa(data?.settings);
+    // Same new rule as the guard: with `mfa_required_min_role`, an agent can
+    // already be required to use MFA and cannot disable their own factor — otherwise the grace period …
+    minimumRole = politicaDaEmpresa(data?.settings).papelMinimo;
   }
 
   if (
     exigeCadastroDeMfa({
       role: org?.role,
       isPlatformAdmin: user.is_platform_admin,
-      plataformaExige,
-      empresaExige,
-      papelMinimo,
+      plataformaExige: platformRequiresMfa,
+      empresaExige: companyRequiresMfa,
+      papelMinimo: minimumRole,
     })
   ) {
     return {
@@ -181,15 +181,15 @@ export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
   }
 
   const supabase = await createClient();
-  const { data: fatores } = await supabase.auth.mfa.listFactors();
-  for (const f of fatores?.all ?? []) {
+  const { data: factors } = await supabase.auth.mfa.listFactors();
+  for (const f of factors?.all ?? []) {
     if (f.factor_type !== "totp") continue;
     const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id });
     if (error) return { ok: false, erro: "I couldn't remove verification right now." };
   }
   invalidarUsuario(user.id);
-  // Sem fator, a confiança não serve para nada — e, se a pessoa religar a
-  // verificação um dia, nenhum navegador antigo pode voltar dispensado em silêncio.
+  // Trust is useless without a factor. If the user ever re-enables verification,
+  // no old browser should silently become exempt again.
   await esquecerDispositivosConfiaveis(user.id);
 
   await audit({

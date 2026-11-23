@@ -14,8 +14,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const requestId = randomUUID();
-  const desligado = await seAgenciasDesligado(requestId);
-  if (desligado) return desligado;
+  const moduleDisabled = await seAgenciasDesligado(requestId);
+  if (moduleDisabled) return moduleDisabled;
   const id = z
     .string()
     .uuid()

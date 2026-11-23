@@ -30,7 +30,7 @@ export type UpdateMarcaDaOrganizacaoResult =
       details?: unknown;
     };
 
-/** Troca o nome e a cor que a ORGANIZAÇÃO mostra dentro do produto. */
+/** Changes the name and color the ORGANIZATION displays in the product. */
 export async function updateMarcaDaOrganizacao(
   input: MarcaDaOrganizacaoInput,
 ): Promise<UpdateMarcaDaOrganizacaoResult> {
@@ -47,8 +47,8 @@ export async function updateMarcaDaOrganizacao(
   if (!podeAdministrarEmpresa(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  // DEPOIS do papel, de propósito: quem nem tem o papel recebe `forbidden_role`,
-  // que é a verdade sobre ele.
+  // AFTER the role check, intentionally: users without the role receive
+  // `forbidden_role`, the truthful response.
   if (await mfaEmDivida()) {
     return { ok: false, error: "mfa_required" };
   }
@@ -58,44 +58,44 @@ export async function updateMarcaDaOrganizacao(
   const ip = ipDoCliente(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
-  // Os campos vazios significam "volte ao que vem da instalação", e é `null`
-  // que a função entende como apagar a chave `branding` — gravar `{}` deixaria um …
-  const limpar =
+  // Empty fields mean "revert to the installation value"; the function interprets
+  // `null` as deleting the `branding` key — writing `{}` would leave a …
+  const clearing =
     parsed.data.app_name === null &&
     parsed.data.accent_hex === null &&
     parsed.data.accent_dark_hex === null &&
     parsed.data.email_from_name === null &&
     parsed.data.email_reply_to === null;
-  const marca = limpar
+  const branding = clearing
     ? null
     : {
         app_name: parsed.data.app_name,
-        // Normaliza porque a função valida com `^#[0-9a-f]{6}$`:
+        // Normalize because the function validates with `^#[0-9a-f]{6}$`:
         accent_hex:
           parsed.data.accent_hex === null ? null : normalizarHex(parsed.data.accent_hex),
-        // O par da cor (#2482): mesma normalização, mesma regex da função SQL.
+        // The paired color (#2482): same normalization, same SQL function regex.
         accent_dark_hex:
           parsed.data.accent_dark_hex === null
             ? null
             : normalizarHex(parsed.data.accent_dark_hex),
-        // O remetente da automação (#3287, fatia 1). Texto livre: a função SQL
-        // não os valida (só `accent_hex`), então quem garantiu a forma foi o …
+        // The automation sender (#3287, slice 1). Free text: the SQL function
+        // does not validate these (only `accent_hex`), so shape validation came from …
         email_from_name: parsed.data.email_from_name,
         email_reply_to: parsed.data.email_reply_to,
         updated_by: authUser.id,
         updated_at: new Date().toISOString(),
       };
 
-  // HEX CRU, não envelope. Quem monta o envelope versionado é `camadaDaOrganizacao`
-  // (lib/branding/resolve.ts), exatamente como `camadaDaInstalacao` faz com …
+  // RAW HEX, not an envelope. `camadaDaOrganizacao` builds the versioned envelope
+  // (lib/branding/resolve.ts), just as `camadaDaInstalacao` does with …
   const { data, error } = await createAdminClient().rpc(
     "fn_definir_marca_da_organizacao",
-    { p_org: activeOrg.orgId, p_actor: authUser.id, p_marca: marca },
+    { p_org: activeOrg.orgId, p_actor: authUser.id, p_marca: branding },
   );
 
   if (error) {
-    // Os dois códigos que a função levanta de propósito. `42501` é papel — e
-    // chegar aqui significa que o snapshot de membership do gate de cima estava …
+    // The two codes intentionally raised by the function. `42501` means role —
+    // reaching here means the membership snapshot from the gate above was …
     if (error.code === "42501") return { ok: false, error: "forbidden_role" };
     if (error.code === "22023") {
       return { ok: false, error: "validation_failed", details: error.message };
@@ -103,7 +103,7 @@ export async function updateMarcaDaOrganizacao(
     return { ok: false, error: "db_error", details: error.message };
   }
 
-  // A CATRACA DA ISSUE #144, no caminho quente. `data` é o `row_count` do UPDATE:
+  // ISSUE #144 GATE on the hot path. `data` is the UPDATE's `row_count`:
   if (data !== 1) return { ok: false, error: "nao_gravou" };
 
   await audit({
@@ -111,27 +111,26 @@ export async function updateMarcaDaOrganizacao(
     actorUserId: authUser.id,
     organizationId: activeOrg.orgId,
     resourceType: "organization",
-    // O uuid da ORGANIZAÇÃO, e não `null`. O `null` que `updateBranding.ts` usa
-    // nesta posição existe porque aquele singleton tem id `1` numa coluna `uuid` …
+    // The ORGANIZATION UUID, not `null`. The `null` used here by `updateBranding.ts`
+    // exists because that singleton has ID `1` in a `uuid` column …
     resourceId: activeOrg.orgId,
     requestId,
     ip,
     userAgent,
     metadata: {
-      // FORMA, nunca IDENTIDADE: nenhum hex e nenhum nome de empresa entram na
-      // trilha.
+      // SHAPE, never IDENTITY: no hex value or company name enters the audit trail.
       fields_changed: Object.keys(parsed.data),
       accent_definido: parsed.data.accent_hex !== null,
       nome_definido: parsed.data.app_name !== null,
-      // Forma, nunca identidade: o endereço de resposta NÃO entra na trilha —
-      // só o fato de a organização ter definido um remetente (#3287).
+      // Shape, never identity: the reply address does NOT enter the audit trail —
+      // only the fact that the organization configured a sender (#3287).
       remetente_da_automacao_definido:
         parsed.data.email_from_name !== null || parsed.data.email_reply_to !== null,
     },
   });
 
-  // `/app` como LAYOUT, e não a página da tela. O bloco de CSS da marca e o nome
-  // no menu são emitidos pelo layout de `/app`:
+  // `/app` as a LAYOUT, not the screen page. The branding CSS block and menu name
+  // are emitted by the `/app` layout:
   revalidatePath("/app", "layout");
   return { ok: true };
 }

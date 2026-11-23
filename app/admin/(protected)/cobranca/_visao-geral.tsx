@@ -6,7 +6,7 @@ import { leituraAtrasada, type DadosDaVisaoGeral, type PassoDoChecklist } from "
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/** No topo de /admin/cobranca, em TODAS as abas, enquanto a chave é de teste: */
+/** At the top of /admin/cobranca on ALL tabs while the key is in test mode: */
 export function FaixaDoModoDeTeste({ modo, idioma }: { modo: string | null; idioma: Idioma }) {
   if (modo !== "teste") return null;
   return (
@@ -20,8 +20,8 @@ export function FaixaDoModoDeTeste({ modo, idioma }: { modo: string | null; idio
 }
 
 /**
- * A Visão geral (spec §7a, §9): o que falta até a primeira cobrança, se a
- * cobrança está viva, e o que é problema do dono. Sem hooks:
+ * Overview (spec §7a, §9): what remains before the first charge, whether
+ * billing is active, and what the owner needs to address. No hooks:
  */
 export function VisaoGeral({
   dados,
@@ -46,7 +46,7 @@ export function VisaoGeral({
     [
       dados.problemas.avisosComErro,
       (dados.problemas.avisosComErro === 1 ? t("{n} provider notification with no matching company in the last 90 days.") : t("{n} provider notifications with no matching company in the last 90 days.")) +
-        // O aviso do Asaas assina TODOS os pagamentos da conta: os de outras vendas também chegam aqui.
+        // The Asaas webhook covers ALL account payments: payments from other sales arrive here too.
         (asaas ? ` ${t("If you use this Asaas account for other sales, these notifications are from those and can be ignored.")}` : ""),
     ],
     [

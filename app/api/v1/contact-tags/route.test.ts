@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => h.banco }));
 
 import { GET } from "./route";
 
-type Linha = { level: string; msg: string; requestId?: string };
+type Row = { level: string; msg: string; requestId?: string };
 
 let errorSpy: ReturnType<typeof vi.spyOn>;
 
@@ -20,33 +20,33 @@ beforeEach(() => {
   vi.clearAllMocks();
   errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-  // A cadeia que a rota usa no caminho sem busca: from().select().eq().neq().order().limit()
-  const cadeia: Record<string, unknown> = {};
-  for (const passo of ["select", "eq", "neq", "order"]) {
-    cadeia[passo] = () => cadeia;
+  // Query chain used without a search: from().select().eq().neq().order().limit()
+  const chain: Record<string, unknown> = {};
+  for (const step of ["select", "eq", "neq", "order"]) {
+    chain[step] = () => chain;
   }
-  cadeia.limit = async () => ({ data: null, error: { message: "conexão caiu" } });
-  h.banco = { from: () => cadeia };
+  chain.limit = async () => ({ data: null, error: { message: "conexão caiu" } });
+  h.banco = { from: () => chain };
 });
 
 afterEach(() => {
   errorSpy.mockRestore();
 });
 
-describe("contact-tags: rota que já loga não ganha segunda linha", () => {
-  it("⭐ 500 loga o MESMO id do header, uma vez, na linha da rota", async () => {
+describe("contact-tags: a route that already logs does not add a duplicate entry", () => {
+  it("⭐ a 500 logs the SAME ID as the header, once, in the route entry", async () => {
     const res = await GET(new NextRequest("http://localhost/api/v1/contact-tags"));
     const id = res.headers.get("X-Request-Id");
 
     expect(res.status).toBe(500);
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
 
-    const linhas = errorSpy.mock.calls
-      .map((c: unknown[]) => JSON.parse(String(c[0])) as Linha)
-      .filter((l: Linha) => l.requestId === id);
+    const rows = errorSpy.mock.calls
+      .map((c: unknown[]) => JSON.parse(String(c[0])) as Row)
+      .filter((l: Row) => l.requestId === id);
 
-    expect(linhas).toHaveLength(1);
-    expect(linhas[0]?.msg).toBe("contact-tags: leitura das tags do contato falhou");
-    expect(linhas[0]?.level).toBe("error");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.msg).toBe("contact-tags: leitura das tags do contato falhou");
+    expect(rows[0]?.level).toBe("error");
   });
 });

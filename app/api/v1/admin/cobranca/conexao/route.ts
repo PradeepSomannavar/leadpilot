@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/admin/cobranca/conexao — a ÚNICA escritora do provedor e das
- * credenciais da cobrança (spec da cobrança do revendedor §7a, §10).
+ * POST /api/v1/admin/cobranca/conexao — the ONLY writer for the billing provider
+ * and credentials (reseller billing spec §7a, §10).
  */
 import { randomUUID } from "node:crypto";
 
@@ -33,14 +33,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const corpoSchema = z.strictObject({
+const bodySchema = z.strictObject({
   provedor: z.enum(PROVEDORES_DE_COBRANCA),
   chave: z.string().trim().min(10).max(300),
   confirmar_publicacao: z.boolean().optional(),
 });
 
-/** Onde mora a credencial de cada provedor (cifrada; a tela vê só os 4 últimos). */
-const CREDENCIAIS: Record<ProvedorDeCobranca, { chave: string; segredo: string }> = {
+/** Where each provider credential is stored (encrypted; the screen sees only the last 4). */
+const CREDENTIALS: Record<ProvedorDeCobranca, { chave: string; segredo: string }> = {
   stripe: { chave: "STRIPE_SECRET_KEY", segredo: "STRIPE_WEBHOOK_SECRET" },
   asaas: { chave: "ASAAS_API_KEY", segredo: "ASAAS_WEBHOOK_TOKEN" },
 };
@@ -62,7 +62,7 @@ const MOTIVO_DA_RECUSA: Record<ProvedorDeCobranca, Record<MotivoDaRecusa, string
   },
 };
 
-const DIA_MS = 86_400_000;
+const DAY_MS = 86_400_000;
 
 export async function POST(req: NextRequest) {
   const supportDenied = await requireSupportWrite();
@@ -77,15 +77,15 @@ export async function POST(req: NextRequest) {
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
 
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) {
-    return fail("validation_failed", "Enter the provider and the secret key.", 400, { requestId, details: corpo.error.flatten() });
+  const body = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return fail("validation_failed", "Enter the provider and the secret key.", 400, { requestId, details: body.error.flatten() });
   }
-  const { provedor, chave, confirmar_publicacao } = corpo.data;
-  const nomes = CREDENCIAIS[provedor];
-  // Chave antiga do Asaas, ainda válida, mas sem a marca do ambiente: não dá para
-  // saber se é sandbox ou produção.
-  if (provedor === "asaas" && /^\$aact_(?!prod_|hmlg_)/.test(chave)) {
+  const { provedor: provider, chave: key, confirmar_publicacao: confirmPublish } = body.data;
+  const names = CREDENTIALS[provider];
+  // Legacy Asaas key, still valid but without an environment marker: sandbox
+  // and production cannot be distinguished.
+  if (provider === "asaas" && /^\$aact_(?!prod_|hmlg_)/.test(key)) {
     return fail(
       "chave_recusada",
       "This Asaas key is in the old format, without the test or production marker. Generate a new key in Asaas, under Integrations › API Keys, and paste it here.",
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const url = urlDoWebhookDaCobranca(env.NEXT_PUBLIC_APP_URL ?? "", provedor, baseDeTesteDaCobranca() !== null);
+  const url = urlDoWebhookDaCobranca(env.NEXT_PUBLIC_APP_URL ?? "", provider, baseDeTesteDaCobranca() !== null);
   if (!url) {
     return fail("url_publica_invalida", "Your system must be at a public https address to receive payment notifications.", 422, { requestId });
   }
@@ -109,182 +109,182 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const lidas = await contarAssinaturasComProvedor(admin);
-  if (lidas === "erro") return fail("internal_error", "Couldn't check the subscriptions.", 500, { requestId });
-  const { contagem, umCliente } = lidas;
-  const atual = await provedorDaInstalacao();
-  const pagasNoAtual = atual === null ? 0 : (contagem.get(`${atual}:producao`) ?? 0);
-  if (atual !== null && atual !== provedor && pagasNoAtual > 0) {
+  const readResults = await countProviderSubscriptions(admin);
+  if (readResults === "erro") return fail("internal_error", "Couldn't check the subscriptions.", 500, { requestId });
+  const { contagem: count, umCliente: sampleCustomer } = readResults;
+  const current = await provedorDaInstalacao();
+  const payingOnCurrentProvider = current === null ? 0 : (count.get(`${current}:producao`) ?? 0);
+  if (current !== null && current !== provider && payingOnCurrentProvider > 0) {
     return fail(
       "provedor_com_assinaturas",
       "There are companies really paying through the current provider. Switching providers would leave those subscriptions unreadable.",
       409,
-      { requestId, details: { assinaturas_de_producao: pagasNoAtual } },
+      { requestId, details: { assinaturas_de_producao: payingOnCurrentProvider } },
     );
   }
 
-  const ad = adaptador(provedor, { chave: async () => chave });
-  let teste: Awaited<ReturnType<typeof ad.testarChave>>;
+  const ad = adaptador(provider, { chave: async () => key });
+  let keyTest: Awaited<ReturnType<typeof ad.testarChave>>;
   try {
-    teste = await ad.testarChave();
+    keyTest = await ad.testarChave();
   } catch (e) {
-    return falhaDoProvedor(e, requestId);
+    return providerFailure(e, requestId);
   }
-  if (!teste.ok) return fail("chave_recusada", MOTIVO_DA_RECUSA[provedor][teste.motivo], 422, { requestId, details: { motivo: teste.motivo } });
-  const pagas = contagem.get(`${provedor}:producao`) ?? 0;
-  if (teste.modo === "teste" && pagas > 0) {
+  if (!keyTest.ok) return fail("chave_recusada", MOTIVO_DA_RECUSA[provider][keyTest.motivo], 422, { requestId, details: { motivo: keyTest.motivo } });
+  const payingSubscriptions = count.get(`${provider}:producao`) ?? 0;
+  if (keyTest.modo === "teste" && payingSubscriptions > 0) {
     return fail(
       "provedor_com_assinaturas",
       "There are companies really paying with the production key. A test key would leave those subscriptions unreadable.",
       409,
-      { requestId, details: { assinaturas_de_producao: pagas } },
+      { requestId, details: { assinaturas_de_producao: payingSubscriptions } },
     );
   }
-  // Chave de OUTRA conta do mesmo provedor, no mesmo modo de quem já assinou:
-  const mesmoModo = contagem.get(`${provedor}:${teste.modo}`) ?? 0;
-  const clienteConhecido = umCliente.get(`${provedor}:${teste.modo}`);
-  if (mesmoModo > 0 && clienteConhecido !== undefined) {
-    let existe: boolean;
+  // Key from a DIFFERENT account at the same provider, in the same mode as existing subscribers:
+  const sameMode = count.get(`${provider}:${keyTest.modo}`) ?? 0;
+  const knownCustomer = sampleCustomer.get(`${provider}:${keyTest.modo}`);
+  if (sameMode > 0 && knownCustomer !== undefined) {
+    let exists: boolean;
     try {
-      existe = await ad.clienteExiste(clienteConhecido);
+      exists = await ad.clienteExiste(knownCustomer);
     } catch (e) {
-      return falhaDoProvedor(e, requestId);
+      return providerFailure(e, requestId);
     }
-    if (!existe) {
+    if (!exists) {
       void audit({
         actorUserId: ctx.user.id, actingAsPlatformAdmin: true, bypassedRls: true, resourceType: "platform_config", requestId,
         action: "cobranca.provedor_conectado",
-        metadata: { provedor, modo: teste.modo, resultado: "recusada_outra_conta", last4_novo: chave.slice(-4) },
+        metadata: { provedor: provider, modo: keyTest.modo, resultado: "recusada_outra_conta", last4_novo: key.slice(-4) },
       });
       return fail(
         "chave_de_outra_conta",
-        `This key belongs to another account. The ${mesmoModo} companies that already subscribed are on the current account and would become unreadable. Use the key from the same account.`,
+        `This key belongs to another account. The ${sameMode} companies that already subscribed are on the current account and would become unreadable. Use the key from the same account.`,
         409,
-        { requestId, details: { assinaturas: mesmoModo } },
+        { requestId, details: { assinaturas: sameMode } },
       );
     }
   }
-  const deTeste = contagem.get(`${provedor}:teste`) ?? 0;
-  if (teste.modo === "producao" && deTeste > 0 && confirmar_publicacao !== true) {
+  const testSubscriptions = count.get(`${provider}:teste`) ?? 0;
+  if (keyTest.modo === "producao" && testSubscriptions > 0 && confirmPublish !== true) {
     return fail(
       "publicacao_requer_confirmacao",
       "Companies that subscribed in test mode go back to the free trial when you publish.",
       409,
-      { requestId, details: { assinaturas_de_teste: deTeste } },
+      { requestId, details: { assinaturas_de_teste: testSubscriptions } },
     );
   }
 
-  let preparo: Awaited<ReturnType<typeof ad.prepararWebhook>>;
+  let preparation: Awaited<ReturnType<typeof ad.prepararWebhook>>;
   try {
-    preparo = await ad.prepararWebhook(url, ctx.user.email ?? "");
+    preparation = await ad.prepararWebhook(url, ctx.user.email ?? "");
   } catch (e) {
-    return falhaDoProvedor(e, requestId);
+    return providerFailure(e, requestId);
   }
-  // Asaas sem a API de avisos: o token já foi sorteado pelo adaptador; o dono o
-  // cadastra à mão com a URL e os eventos que a resposta devolve UMA vez.
-  const { segredo: segredoNovo, automatico, webhook } =
-    "segredo" in preparo
-      ? { segredo: preparo.segredo, automatico: preparo, webhook: "automatico" as const }
-      : { segredo: preparo.manual.segredo, automatico: null, webhook: { manual: preparo.manual } };
+  // Asaas without the webhook API: the adapter generated the token; the owner
+  // registers it manually with the URL and events returned in the response ONCE.
+  const { segredo: newSecret, automatico: automatic, webhook } =
+    "segredo" in preparation
+      ? { segredo: preparation.segredo, automatico: preparation, webhook: "automatico" as const }
+      : { segredo: preparation.manual.segredo, automatico: null, webhook: { manual: preparation.manual } };
 
-  const last4Antigo = (await estadoParaTela(nomes.chave, true)).last4;
-  // Lidos ANTES de gravar: na publicação, a chave de teste velha apaga o aviso do modo de teste.
-  const modoAnterior = await modoDoProvedor(provedor);
-  const chaveVelha = await chaveDoProvedor(provedor);
-  const chaveAnterior = modoAnterior === "teste" && teste.modo === "producao" ? chaveVelha : null;
-  // Lidos ANTES de gravar: se uma gravação falhar, as já feitas voltam ao que eram.
+  const previousLast4 = (await estadoParaTela(names.chave, true)).last4;
+  // Read BEFORE saving: on publish, the old test key deletes the test-mode webhook.
+  const previousMode = await modoDoProvedor(provider);
+  const oldKey = await chaveDoProvedor(provider);
+  const previousKey = previousMode === "teste" && keyTest.modo === "producao" ? oldKey : null;
+  // Read BEFORE saving: if a write fails, completed writes are restored.
   const gravacoes = [
-    [nomes.chave, chave, true, chaveVelha],
-    [nomes.segredo, segredoNovo, true, await segredoDoWebhook(provedor)],
-    ["COBRANCA_PROVEDOR", provedor, false, atual],
+    [names.chave, key, true, oldKey],
+    [names.segredo, newSecret, true, await segredoDoWebhook(provider)],
+    ["COBRANCA_PROVEDOR", provider, false, current],
   ] as const;
-  const gravadas: Array<(typeof gravacoes)[number]> = [];
+  const completedWrites: Array<(typeof gravacoes)[number]> = [];
   for (const g of gravacoes) {
-    const [nome, valor, ehSegredo] = g;
-    const gravado = await gravarPelaTela(nome, valor, { ehSegredo, ator: ctx.user.id });
-    if (!gravado.ok) {
-      logger.error("cobranca.conexao_nao_gravada", { chave: nome, motivo: gravado.motivo });
-      // Chave nova com segredo velho leria os avisos da conta errada: desfaz o que já entrou.
-      let restaurada = true;
-      for (const [n, , segredo, antes] of gravadas) {
-        const volta = antes === null ? await voltarAoAmbiente(n) : await gravarPelaTela(n, antes, { ehSegredo: segredo, ator: ctx.user.id });
-        if (!volta.ok) {
-          restaurada = false;
-          logger.error("cobranca.conexao_nao_restaurada", { chave: n, motivo: volta.motivo });
+    const [configName, value, isSecret] = g;
+    const saved = await gravarPelaTela(configName, value, { ehSegredo: isSecret, ator: ctx.user.id });
+    if (!saved.ok) {
+      logger.error("cobranca.conexao_nao_gravada", { chave: configName, motivo: saved.motivo });
+      // A new key with the old secret would read webhooks from the wrong account: undo completed writes.
+      let restored = true;
+      for (const [n, , secret, before] of completedWrites) {
+        const rollback = before === null ? await voltarAoAmbiente(n) : await gravarPelaTela(n, before, { ehSegredo: secret, ator: ctx.user.id });
+        if (!rollback.ok) {
+          restored = false;
+          logger.error("cobranca.conexao_nao_restaurada", { chave: n, motivo: rollback.motivo });
         }
       }
-      // Se a volta falhou, a credencial MUDOU sem passar pelo caminho feliz: auditar e avisar os donos (o "Se não foi você" do §7a).
-      if (!restaurada) {
+      // If rollback failed, the credential CHANGED outside the happy path: audit it and notify owners (the §7a "If this wasn't you").
+      if (!restored) {
         void audit({ actorUserId: ctx.user.id, actingAsPlatformAdmin: true, bypassedRls: true, resourceType: "platform_config", requestId,
           action: "cobranca.provedor_conectado",
-          metadata: { provedor, modo: teste.modo, resultado: "gravacao_incompleta", last4_antigo: last4Antigo, last4_novo: chave.slice(-4) } });
-        await avisarTrocaDeChave(admin, { antigo: last4Antigo, novo: chave.slice(-4) });
+          metadata: { provedor: provider, modo: keyTest.modo, resultado: "gravacao_incompleta", last4_antigo: previousLast4, last4_novo: key.slice(-4) } });
+        await avisarTrocaDeChave(admin, { antigo: previousLast4, novo: key.slice(-4) });
       }
-      // Com tudo restaurado, o antigo, com o segredo que voltou ao banco, segue valendo: some só o novo.
-      await automatico?.desfazer().catch((e: unknown) =>
+      // With everything restored, the old credential and restored secret remain active: remove only the new one.
+      await automatic?.desfazer().catch((e: unknown) =>
         logger.warn("cobranca.webhook_novo_nao_desfeito", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
       );
       return fail(
         "internal_error",
-        restaurada
+        restored
           ? "The provider accepted the key, but it couldn't be stored. Nothing changed; connect again."
           : "The provider accepted the key, but it was only partly stored and the previous one couldn't be restored. Connect again now.",
         500,
         { requestId },
       );
     }
-    gravadas.push(g);
+    completedWrites.push(g);
   }
-  // ponytail: se apagar os antigos falhar, eles ficam (recusados com 401 e
-  // contados na Visão geral) até a próxima conexão, que os apaga.
-  if (automatico) {
-    await automatico.confirmar().catch((e: unknown) =>
+  // If deleting old webhooks fails, they remain (rejected with 401 and counted
+  // in Overview) until the next connection removes them.
+  if (automatic) {
+    await automatic.confirmar().catch((e: unknown) =>
       logger.warn("cobranca.webhook_antigo_nao_apagado", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
     );
   } else {
-    // Manual: o aviso desta URL que já existia no Asaas (automático de antes, ou
-    // cadastrado à mão) leva o token VELHO e passaria a levar 401 em laço até o …
+    // Manual: an existing Asaas webhook at this URL (previously automatic or
+    // manually registered) uses the OLD token and would loop on 401 until …
     await ad.removerWebhooks(url).catch((e: unknown) =>
       logger.warn("cobranca.webhook_manual_antigo_nao_apagado", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
     );
   }
-  if (chaveAnterior !== null) {
-    await adaptador(provedor, { chave: async () => chaveAnterior })
+  if (previousKey !== null) {
+    await adaptador(provider, { chave: async () => previousKey })
       .removerWebhooks(url)
       .catch((e: unknown) =>
         logger.warn("cobranca.webhook_de_teste_nao_apagado", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
       );
   }
 
-  // A credencial já mudou: auditar e avisar os donos AQUI, antes de publicar, que pode falhar.
-  const quem = { actorUserId: ctx.user.id, actingAsPlatformAdmin: true, bypassedRls: true, resourceType: "platform_config", requestId };
+  // The credential has changed: audit and notify owners HERE, before publishing, which can fail.
+  const actor = { actorUserId: ctx.user.id, actingAsPlatformAdmin: true, bypassedRls: true, resourceType: "platform_config", requestId };
   void audit({
-    ...quem,
+    ...actor,
     action: "cobranca.provedor_conectado",
-    metadata: { provedor, modo: teste.modo, last4_antigo: last4Antigo, last4_novo: chave.slice(-4), webhook: automatico ? "automatico" : "manual" },
+    metadata: { provedor: provider, modo: keyTest.modo, last4_antigo: previousLast4, last4_novo: key.slice(-4), webhook: automatic ? "automatico" : "manual" },
   });
-  await avisarTrocaDeChave(admin, { antigo: last4Antigo, novo: chave.slice(-4) });
+  await avisarTrocaDeChave(admin, { antigo: previousLast4, novo: key.slice(-4) });
 
-  const publicacao = { convertidas: 0 };
-  if (teste.modo === "producao" && deTeste > 0) {
+  const publication = { convertidas: 0 };
+  if (keyTest.modo === "producao" && testSubscriptions > 0) {
     try {
-      await publicar(admin, provedor, publicacao);
+      await publish(admin, provider, publication);
     } catch (e) {
       logger.error("cobranca.publicacao_incompleta", { erro: e instanceof Error ? e.message : "desconhecido" });
-      // As já convertidas mudaram de verdade: o 500 também fica auditado, com quantas foram.
-      void audit({ ...quem, action: "cobranca.modo_publicado", metadata: { provedor, convertidas: publicacao.convertidas, resultado: "publicacao_incompleta" } });
+      // Converted subscriptions really changed: audit the 500 too, including the count.
+      void audit({ ...actor, action: "cobranca.modo_publicado", metadata: { provedor: provider, convertidas: publication.convertidas, resultado: "publicacao_incompleta" } });
       return fail("internal_error", "The key was connected, but not all test companies went back to the free trial. Connect again to finish.", 500, { requestId });
     }
   }
 
-  const publicadas = publicacao.convertidas;
-  if (publicadas > 0) void audit({ ...quem, action: "cobranca.modo_publicado", metadata: { provedor, convertidas: publicadas } });
-  // No ramo manual o corpo leva o token do aviso em claro, mostrado UMA vez: nada de cache.
-  return ok({ modo: teste.modo, webhook, publicadas }, { requestId, headers: { "cache-control": "no-store, max-age=0" } });
+  const published = publication.convertidas;
+  if (published > 0) void audit({ ...actor, action: "cobranca.modo_publicado", metadata: { provedor: provider, convertidas: published } });
+  // In the manual branch, the body contains the webhook token in plaintext, shown ONCE: do not cache.
+  return ok({ modo: keyTest.modo, webhook, publicadas: published }, { requestId, headers: { "cache-control": "no-store, max-age=0" } });
 }
 
-function falhaDoProvedor(e: unknown, requestId: string) {
-  // O adaptador pode lançar ZodError/TypeError (resposta fora do formato, URL ruim): nunca 500 cru.
+function providerFailure(e: unknown, requestId: string) {
+  // The adapter may throw ZodError/TypeError (invalid response shape or URL): never return a raw 500.
   if (!(e instanceof ErroDoProvedor)) {
     logger.error("cobranca.provedor_resposta_inesperada", { erro: e instanceof Error ? e.name : "desconhecido" });
     return fail("provedor_recusou", "The payment provider responded with something unexpected. Check the key and try again.", 502, { requestId });
@@ -298,10 +298,10 @@ function falhaDoProvedor(e: unknown, requestId: string) {
 }
 
 /**
- * `${provedor}:${modo}` → quantas linhas, e um cliente de cada (a sonda da
- * chave de outra conta). As com provedor são as que alguém ainda pode estar pagando.
+ * `${provedor}:${modo}` → row count and one customer from each group (to check
+ * for a key from another account). Subscriptions with a provider may still be paid.
  */
-async function contarAssinaturasComProvedor(
+async function countProviderSubscriptions(
   admin: SupabaseClient,
 ): Promise<{ contagem: Map<string, number>; umCliente: Map<string, string> } | "erro"> {
   const { data, error } = await admin
@@ -309,55 +309,55 @@ async function contarAssinaturasComProvedor(
     .select("provedor, modo, provedor_cliente_id")
     .not("provedor", "is", null);
   if (error) return "erro";
-  const contagem = new Map<string, number>();
-  const umCliente = new Map<string, string>();
+  const count = new Map<string, number>();
+  const sampleCustomer = new Map<string, string>();
   for (const l of (data ?? []) as Array<{ provedor: string; modo: string | null; provedor_cliente_id: string | null }>) {
     const k = `${l.provedor}:${l.modo}`;
-    contagem.set(k, (contagem.get(k) ?? 0) + 1);
-    if (l.provedor_cliente_id && !umCliente.has(k)) umCliente.set(k, l.provedor_cliente_id);
+    count.set(k, (count.get(k) ?? 0) + 1);
+    if (l.provedor_cliente_id && !sampleCustomer.has(k)) sampleCustomer.set(k, l.provedor_cliente_id);
   }
-  return { contagem, umCliente };
+  return { contagem: count, umCliente: sampleCustomer };
 }
 
 /**
- * D-7: quem assinou em teste volta ao teste grátis com os dias do plano; a régua reativa quem estava suspensa.
- * Conta em `feito` a cada conversão, para que uma falha no meio ainda diga quantas mudaram.
+ * D-7: test subscribers return to the free trial for the plan's duration; the dunning schedule reactivates suspended companies.
+ * Increment `completed` on each conversion so a partial failure still reports how many changed.
  */
-async function publicar(admin: SupabaseClient, provedor: ProvedorDeCobranca, feito: { convertidas: number }): Promise<void> {
+async function publish(admin: SupabaseClient, provider: ProvedorDeCobranca, completed: { convertidas: number }): Promise<void> {
   const { data, error } = await admin
     .from("cobranca_assinaturas")
     .select("organization_id, plano_id")
-    .eq("provedor", provedor)
+    .eq("provedor", provider)
     .eq("modo", "teste");
   if (error) throw new Error(`unreadable test subscriptions (${error.code ?? "sem_codigo"})`);
-  const linhas = (data ?? []) as Array<{ organization_id: string; plano_id: string }>;
-  if (linhas.length === 0) return;
-  const { data: planos, error: erroDosPlanos } = await admin
+  const rows = (data ?? []) as Array<{ organization_id: string; plano_id: string }>;
+  if (rows.length === 0) return;
+  const { data: plans, error: plansError } = await admin
     .from("cobranca_planos")
     .select("id, trial_dias")
-    .in("id", [...new Set(linhas.map((l) => l.plano_id))]);
-  if (erroDosPlanos) throw new Error(`unreadable plans (${erroDosPlanos.code ?? "sem_codigo"})`);
-  const dias = new Map(((planos ?? []) as Array<{ id: string; trial_dias: number }>).map((p) => [p.id, p.trial_dias]));
-  for (const l of linhas) {
-    const agora = new Date();
-    const { data: feita, error: erroDaConversao } = await admin
+    .in("id", [...new Set(rows.map((l) => l.plano_id))]);
+  if (plansError) throw new Error(`unreadable plans (${plansError.code ?? "sem_codigo"})`);
+  const days = new Map(((plans ?? []) as Array<{ id: string; trial_dias: number }>).map((p) => [p.id, p.trial_dias]));
+  for (const l of rows) {
+    const now = new Date();
+    const { data: converted, error: conversionError } = await admin
       .from("cobranca_assinaturas")
       .update({
         estado: "trial",
-        trial_ate: new Date(agora.getTime() + (dias.get(l.plano_id) ?? 0) * DIA_MS).toISOString(),
+        trial_ate: new Date(now.getTime() + (days.get(l.plano_id) ?? 0) * DAY_MS).toISOString(),
         provedor: null, modo: null, provedor_cliente_id: null, provedor_assinatura_id: null,
         checkout_url: null, checkout_expira_em: null, vencida_desde: null, proximo_vencimento: null,
         ultimo_aviso: null, ultimo_aviso_em: null, link_de_pagamento: null, relida_em: null,
         assinaturas_vivas: 0, cancela_no_fim: false, ultimo_erro: null, ultimo_erro_em: null,
-        updated_at: agora.toISOString(),
+        updated_at: now.toISOString(),
       })
       .eq("organization_id", l.organization_id)
       .eq("modo", "teste")
       .select("organization_id")
       .maybeSingle();
-    if (erroDaConversao) throw new Error(`conversion failed (${erroDaConversao.code ?? "sem_codigo"})`);
-    if (!feita) continue;
-    feito.convertidas += 1;
+    if (conversionError) throw new Error(`conversion failed (${conversionError.code ?? "sem_codigo"})`);
+    if (!converted) continue;
+    completed.convertidas += 1;
     await aplicarRegua(admin, l.organization_id);
   }
 }

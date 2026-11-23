@@ -23,25 +23,25 @@ import { definirEntradaAutomaticaNoFunil } from "./definirEntradaAutomaticaNoFun
 
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
 const ORG = "11111111-1111-4111-8111-111111111111";
-const FUNIL = "44444444-4444-4444-8444-444444444444";
+const pipeline = "44444444-4444-4444-8444-444444444444";
 
-/** O `settings` que já estava gravado: tem de sobreviver à troca da chave. */
-const SETTINGS_ATUAL = {
+/** The `settings` already saved must survive the key change. */
+const CURRENT_SETTINGS = {
   branding: { accent_hex: "#123456" },
   crm: { cliente_pela_agenda: true },
 };
 
-let escritas: unknown[];
+let writes: unknown[];
 
-function adminFalso() {
+function mockAdmin() {
   return {
-    from(tabela: string) {
+    from(table: string) {
       let payload: unknown = null;
       const elo: Record<string, unknown> = {};
       elo.select = () => elo;
-      elo.eq = (coluna: string, valor: unknown) => {
+      elo.eq = (column: string, value: unknown) => {
         if (payload !== null) {
-          escritas.push({ tabela, payload, id: valor });
+          writes.push({ tabela: table, payload, id: value });
           return Promise.resolve({ error: null });
         }
         return elo;
@@ -51,8 +51,8 @@ function adminFalso() {
         return elo;
       };
       elo.maybeSingle = async () => {
-        if (tabela === "organizations")
-          return { data: { settings: structuredClone(SETTINGS_ATUAL) }, error: null };
+        if (table === "organizations")
+          return { data: { settings: structuredClone(CURRENT_SETTINGS) }, error: null };
         return { data: null, error: null };
       };
       return elo;
@@ -62,15 +62,15 @@ function adminFalso() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  escritas = [];
-  mocks.createAdminClient.mockReturnValue(adminFalso());
+  writes = [];
+  mocks.createAdminClient.mockReturnValue(mockAdmin());
   mocks.loadAuthUser.mockResolvedValue(USER);
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role: "manager" });
   mocks.mfaEmDivida.mockResolvedValue(false);
 });
 
 describe("definirEntradaAutomaticaNoFunil", () => {
-  it.each(["viewer", "agent"])("%s é recusado e nada é gravado", async (role) => {
+  it.each(["viewer", "agent"])("%s is rejected and nothing is written", async (role) => {
     mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role });
 
     const r = await definirEntradaAutomaticaNoFunil({ ativa: true });
@@ -80,25 +80,25 @@ describe("definirEntradaAutomaticaNoFunil", () => {
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("entrada que não é booleano é recusada antes de qualquer leitura", async () => {
+  it("rejects a non-boolean input before any reads", async () => {
     const r = await definirEntradaAutomaticaNoFunil({ ativa: "sim" } as never);
 
     expect(r).toEqual({ ok: false, error: "validation_failed" });
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
   });
 
-  it("ligar sem funil grava: o destino é o da entrada, preservando o resto do settings", async () => {
+  it("enabling without a funnel saves the entry destination and preserves the rest of settings", async () => {
     const r = await definirEntradaAutomaticaNoFunil({ ativa: true });
 
     expect(r).toEqual({ ok: true });
-    expect(escritas).toHaveLength(1);
-    const gravado = escritas[0] as { id: unknown; payload: { settings: Record<string, unknown> } };
-    expect(gravado.id).toBe(ORG);
-    expect(gravado.payload.settings).toMatchObject({
+    expect(writes).toHaveLength(1);
+    const saved = writes[0] as { id: unknown; payload: { settings: Record<string, unknown> } };
+    expect(saved.id).toBe(ORG);
+    expect(saved.payload.settings).toMatchObject({
       branding: { accent_hex: "#123456" },
       crm: { cliente_pela_agenda: true },
     });
-    expect(gravado.payload.settings.entrada_automatica_no_funil).toEqual({ ativa: true });
+    expect(saved.payload.settings.entrada_automatica_no_funil).toEqual({ ativa: true });
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "settings.entrada_automatica_no_funil_updated",
@@ -108,14 +108,14 @@ describe("definirEntradaAutomaticaNoFunil", () => {
     );
   });
 
-  it("desligar grava `ativa: false` e descarta o funil de uma versão anterior", async () => {
+  it("disabling saves `ativa: false` and discards the funnel from an earlier version", async () => {
     const r = await definirEntradaAutomaticaNoFunil({
       ativa: false,
-      pipeline_id: FUNIL,
+      pipeline_id: pipeline,
     } as never);
 
     expect(r).toEqual({ ok: true });
-    const gravado = escritas[0] as { payload: { settings: Record<string, unknown> } };
-    expect(gravado.payload.settings.entrada_automatica_no_funil).toEqual({ ativa: false });
+    const saved = writes[0] as { payload: { settings: Record<string, unknown> } };
+    expect(saved.payload.settings.entrada_automatica_no_funil).toEqual({ ativa: false });
   });
 });

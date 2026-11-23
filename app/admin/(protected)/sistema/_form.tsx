@@ -24,17 +24,17 @@ import type {
 import type { ModuloOpcional, MODULOS_OPCIONAIS_POR_FLAG } from "@/lib/instalacao/modulos";
 
 /**
- * Só os módulos que esta tela liga/desliga — nunca "honorarios" (módulo de
- * tabela, ADR-0002):
+ * Only modules this screen toggles — never "honorarios" (a table module,
+ * ADR-0002):
  */
 type ModuloPorFlag = (typeof MODULOS_OPCIONAIS_POR_FLAG)[number];
 
-/** O marcador das frases da assinatura; fora do JSX porque não é prosa. */
+/** Marker used in subscription messages; outside JSX because it is not prose. */
 const MOMENTO = "{momento}";
 
 /**
- * O que as últimas entregas do WhatsApp disseram sobre a assinatura (doc 99,
- * opção A), com os instantes já formatados pelo servidor.
+ * What recent WhatsApp deliveries reported about the subscription (doc 99,
+ * option A), with timestamps already formatted by the server.
  */
 export interface AssinaturaNaTela {
   readonly assinadas: boolean | null;
@@ -43,8 +43,8 @@ export interface AssinaturaNaTela {
 }
 
 /**
- * Cada interruptor salva na hora, sem botão de confirmar — mesmo desenho do
- * formulário da política de cadastro, e pelo mesmo motivo:
+ * Each toggle saves immediately, without a confirmation button — the same design
+ * as the sign-up policy form, for the same reason:
  */
 export function FormularioDeComportamento({
   inicial,
@@ -64,8 +64,8 @@ export function FormularioDeComportamento({
   ) {
     const anterior = valores;
     setErro(null);
-    // Otimista, e com volta explícita no erro: sem a volta, uma falha de
-    // gravação deixaria a tela dizendo "desligado" com a proteção ligada — o …
+    // Optimistic, with an explicit rollback on error: without rollback, a write
+    // failure would leave the screen saying "off" while protection remained enabled — …
     setValores({ ...valores, [campo]: valor });
     startTransition(async () => {
       const r = await updateComportamento({ ...valores, [campo]: valor });
@@ -232,23 +232,23 @@ export function FormularioDeComportamento({
 }
 
 /**
- * Os MÓDULOS OPCIONAIS da instalação — desligados por padrão, e é aqui, e só
- * aqui, que se ligam (doc 24:
+ * OPTIONAL installation modules — off by default, and this is the only place
+ * to enable them (doc 24):
  */
-/** Cada módulo, como ele aparece aqui. O texto diz o que ligar ABRE, não só o nome. */
+/** Each module as displayed here. The text says what enabling it OPENS, not just its name. */
 export const MODULOS_NA_TELA: ReadonlyArray<{
   modulo: ModuloPorFlag;
   id: string;
   rotulo: string;
   descricao: string;
   /**
-   * Onde o módulo aparece quando ele NÃO cria porta no menu do CRM. Só os que
-   * não têm porta declaram;
+   * Where the module appears when it does NOT add an entry to the CRM menu.
+   * Only modules without a menu entry declare this;
    */
   foraDoMenu?: string;
   /**
-   * Quando o módulo não cria porta própria mas LIBERA um painel dentro de uma tela que já existe,
-   * aqui vai o `href` dessa tela — e o caminho é DERIVADO (`caminhoDaPorta`), nunca escrito.
+   * When a module has no menu entry but UNLOCKS a panel on an existing screen,
+   * this is that screen's `href` — the path is DERIVED (`caminhoDaPorta`), never hard-coded.
    */
   painelEm?: string;
 }> = [
@@ -414,7 +414,7 @@ export const MODULOS_NA_TELA: ReadonlyArray<{
   },
 ];
 
-/** ONDE O MÓDULO APARECE — a frase que faltava na tela do interruptor. */
+/** WHERE THE MODULE APPEARS — the sentence missing from the toggle screen. */
 function OndeAparece({
   modulo,
   ligado,
@@ -423,15 +423,15 @@ function OndeAparece({
 }: {
   modulo: ModuloPorFlag;
   ligado: boolean;
-  /** JÁ TRADUZIDO por quem chama — ver o comentário no sítio da chamada. */
+  /** ALREADY TRANSLATED by the caller — see the comment at the call site. */
   foraDoMenu?: string;
-  /** `href` da tela que hospeda o painel; o caminho até ela é derivado aqui. */
+  /** `href` of the screen hosting the panel; its path is derived here. */
   painelEm?: string;
 }) {
   const t = useT();
   const portas = ondeOModuloAparece(modulo);
 
-  // Sem porta E sem texto declarado é o único estado que a tela não sabe narrar;
+  // No menu entry AND no declared text is the only state the screen cannot explain;
   if (portas.length === 0) {
     if (!foraDoMenu) return null;
     const painel = painelEm ? caminhoDaPorta(painelEm) : null;
@@ -483,9 +483,9 @@ export function FormularioDeModulos({
   suspensasPorCobranca,
 }: {
   ligados: readonly ModuloOpcional[];
-  /** Módulos que ainda não se ligam nesta versão e estão desligados: ficam sem interruptor. */
+  /** Modules not yet enableable in this version and currently off: no toggle is shown. */
   escondidos: readonly ModuloOpcional[];
-  /** Spec da cobrança §7(h): quantas o desligar libera. `null` = a contagem falhou. */
+  /** Billing spec §7(h): how many disabling it releases. `null` = the count failed. */
   suspensasPorCobranca: number | null;
 }) {
   const t = useT();
@@ -545,8 +545,8 @@ export function FormularioDeModulos({
                 modulo={m.modulo}
                 ligado={estado.has(m.modulo)}
                 /*
-                 * Traduzido AQUI, e não dentro de `OndeAparece`: a catraca do
-                 * espanhol recusa `t()` sobre parâmetro de função (seria dado de …
+                 * Translated HERE, not inside `OndeAparece`: the Spanish gate
+                 * rejects `t()` on a function parameter (it would be data …)
                  */
                 foraDoMenu={m.foraDoMenu ? t(m.foraDoMenu) : undefined}
                 painelEm={m.painelEm}

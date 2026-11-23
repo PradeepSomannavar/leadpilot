@@ -8,7 +8,7 @@ const deps = vi.hoisted(() => ({
   revalidar: vi.fn(),
 }));
 
-// A action passa por escritaDeAdminOuRecusa (regra D), que chama este helper.
+// The action uses escritaDeAdminOuRecusa (rule D), which calls this helper.
 vi.mock("@/lib/auth/requirePlatformAdmin", () => ({ requirePlatformAdminEscrita: () => deps.escrita() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: deps.revalidar }));
@@ -26,13 +26,13 @@ vi.mock("@/lib/supabase/admin", () => ({
 import { EscritaDePlatformAdminNegada } from "@/lib/auth/recusa-de-escrita-de-admin";
 import { updateModuloDaInstalacao } from "./updateModuloDaInstalacao";
 
-const acoes = () => deps.audit.mock.calls.map((c) => (c[0] as { action: string }).action);
+const actions = () => deps.audit.mock.calls.map((c) => (c[0] as { action: string }).action);
 
 beforeEach(() => {
   vi.clearAllMocks();
   deps.upsert.mockResolvedValue({ error: null });
-  // A primeira liberação solta 3; a segunda (depois de gravar) não acha mais nenhuma.
-  // `mockReset`: o `clearAllMocks` não esvazia a fila de `mockResolvedValueOnce`.
+  // The first release frees 3; the second (after saving) finds none.
+  // `mockReset`: `clearAllMocks` does not empty the `mockResolvedValueOnce` queue.
   deps.rpc.mockReset().mockResolvedValueOnce({ data: 3, error: null }).mockResolvedValue({ data: 0, error: null });
   deps.escrita.mockResolvedValue({ user: { id: "eu" } });
 });
@@ -58,9 +58,9 @@ describe("updateModuloDaInstalacao", () => {
 
   it("⭐ ligar um módulo revalida o MENU DO CRM, não só a tela de admin", async () => {
     await updateModuloDaInstalacao({ modulo: "banco_externo", ligado: true });
-    const chamadas = deps.revalidar.mock.calls;
-    expect(chamadas).toEqual(expect.arrayContaining([["/admin/sistema"]]));
-    expect(chamadas).toEqual(expect.arrayContaining([["/app", "layout"]]));
+    const calls = deps.revalidar.mock.calls;
+    expect(calls).toEqual(expect.arrayContaining([["/admin/sistema"]]));
+    expect(calls).toEqual(expect.arrayContaining([["/app", "layout"]]));
   });
 
   it("DESLIGAR também revalida o menu — a porta tem de sumir na mesma hora", async () => {
@@ -101,7 +101,7 @@ describe("a chave da cobrança", () => {
     expect(deps.audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "cobranca.modulo_desligado", actorUserId: "eu", metadata: { liberadas: 3 } }),
     );
-    expect(acoes()).toEqual(["platform.modulo_updated", "cobranca.modulo_desligado"]);
+    expect(actions()).toEqual(["platform.modulo_updated", "cobranca.modulo_desligado"]);
   });
 
   it("⭐ desligar libera de novo DEPOIS de gravar a chave, e audita a soma", async () => {
@@ -132,7 +132,7 @@ describe("a chave da cobrança", () => {
       error: "liberacao_falhou",
     });
     expect(deps.upsert).not.toHaveBeenCalled();
-    expect(acoes()).toEqual([]);
+    expect(actions()).toEqual([]);
   });
 
   it("chave que não grava depois da liberação: write_failed, e o desligamento não é auditado", async () => {
@@ -142,6 +142,6 @@ describe("a chave da cobrança", () => {
       error: "write_failed",
     });
     expect(deps.rpc).toHaveBeenCalledTimes(1);
-    expect(acoes()).toEqual([]);
+    expect(actions()).toEqual([]);
   });
 });

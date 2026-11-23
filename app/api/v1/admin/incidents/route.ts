@@ -124,8 +124,8 @@ export async function GET(req: NextRequest) {
     metadata: { status, severity, tenant_id, count: shaped.length },
   });
 
-  // `meta` vai como OPÇÃO do ok(), não dentro do payload. Passar
-  // `ok({ data, meta })` produzia o corpo aninhado `{ data:
+  // Pass `meta` as an OPTION to ok(), not inside the payload.
+  // `ok({ data, meta })` produced a nested `{ data:` response.
   return ok(shaped, {
     requestId,
     meta: { has_more, cursor: nextCursor },

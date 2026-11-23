@@ -34,24 +34,24 @@ export async function regenerateRecoveryCodes(): Promise<RegenerateRecoveryCodes
   const hasFactor = factors?.totp?.some((f) => f.status === "verified");
   if (!hasFactor) return { ok: false, error: "mfa_not_enrolled" };
 
-  // Exige o código provado NESTA sessão (`aal2`), como desligar a verificação:
+  // Requires the code proven in THIS session (`aal2`), like disabling verification:
   if ((await sessionAal()) !== "aal2") return { ok: false, error: "mfa_required" };
 
-  // A tabela só aceita escrita do client de serviço (migration 0755):
+  // The table only accepts writes from the service client (migration 0755):
   if (!isServiceRoleConfigured()) return { ok: false, error: "service_unavailable" };
 
   const codes = generateRecoveryCodes();
   const rows = codes.map((c) => ({ user_id: user.id, code_hash: hashRecoveryCode(c) }));
   const admin = createAdminClient();
   const d = await admin.from("user_recovery_codes").delete().eq("user_id", user.id);
-  const delErr: unknown = d.error;
+  const deleteError: unknown = d.error;
   let insErr: unknown = null;
-  if (!delErr) {
+  if (!deleteError) {
     const ins = await admin.from("user_recovery_codes").insert(rows);
     insErr = ins.error;
   }
-  if (delErr) {
-    const msg = (delErr as { message?: string }).message ?? "delete_failed";
+  if (deleteError) {
+    const msg = (deleteError as { message?: string }).message ?? "delete_failed";
     return { ok: false, error: msg };
   }
   if (insErr) {

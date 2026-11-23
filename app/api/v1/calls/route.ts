@@ -19,8 +19,8 @@ const LIST_COLS =
   "id, direction, status, end_reason, peer_phone, handled_by, started_at, answered_at, ended_at, duration_ms, transcript";
 
 /**
- * Traduz o vocabulário compartilhado (status do binário WaCalls upstream +
- * end_reason livre) pro vocabulário rico que a tela de chamadas SIP sempre …
+ * Maps the shared vocabulary (status from the upstream WaCalls binary and
+ * free-form end_reason) to the richer vocabulary the SIP calls screen always …
  */
 export function mapStatusParaApi(status: string, endReason: string | null): string {
   if (status === "connected") return "in_progress";
@@ -34,8 +34,8 @@ export function mapStatusParaApi(status: string, endReason: string | null): stri
       return "failed";
     case "cancelled":
       return "canceled";
-    // Bloqueado na ligação é recusado — a recusada (contato
-    // "privado") cai em "Cancelada", o rótulo existente mais próximo de …
+    // A blocked call is rejected — the rejected call (a "private" contact)
+    // maps to "Canceled", the closest existing label to …
     case "contact_blocked":
       return "canceled";
     default:
@@ -44,8 +44,8 @@ export function mapStatusParaApi(status: string, endReason: string | null): stri
 }
 
 /**
- * GET /api/v1/calls — lista chamadas SIP da org ativa, mais recente primeiro.
- * `provider=eq.sip` sempre:
+ * GET /api/v1/calls — lists SIP calls for the active organization, newest first.
+ * Always `provider=eq.sip`:
  */
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -69,8 +69,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     .order("started_at", { ascending: false })
     .limit(q.limit);
 
-  // Chamada de pessoal fica ESCONDIDA (spec 21, etapa 14): some do histórico e
-  // só volta ao desmarcar.
+  // Calls with staff stay HIDDEN (spec 21, step 14): they disappear from history
+  // and return only when unmarked.
   const pessoais = await idsDeContatosPessoais(supabase, activeOrg.orgId);
   if (pessoais.length > 0) {
     query = query.not("contact_id", "in", `(${pessoais.join(",")})`);
@@ -87,8 +87,8 @@ export async function GET(req: NextRequest): Promise<Response> {
       id: row.id,
       direction: row.direction,
       status: apiStatus,
-      // peer_phone é sempre o número do cliente — a UI só lê o campo que
-      // bate com a direção (counterpartNumber em app/app/calls/_client.tsx) …
+      // peer_phone is always the client's number — the UI only reads the field
+      // matching the direction (counterpartNumber in app/app/calls/_client.tsx) …
       from_number: row.peer_phone,
       to_number: row.peer_phone,
       handled_by: row.handled_by,
@@ -100,18 +100,18 @@ export async function GET(req: NextRequest): Promise<Response> {
     };
   });
 
-  // Filtro de status é pós-mapeamento (o vocabulário rico não existe no
-  // banco) — aplicado aqui em vez de no query builder acima.
+  // Filter by status after mapping (the richer vocabulary does not exist
+  // in the database), here rather than in the query builder above.
   const filtered = q.status ? rows.filter((r) => r.status === q.status) : rows;
 
   return ok(filtered, { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
-  // Guarda de EFEITO do acompanhamento administrativo, ANTES do RBAC e do
-  // client de service role:
-  const acompanhamentoNegado = await requireSupportWrite();
-  if (acompanhamentoNegado) return acompanhamentoNegado;
+  // Guard side EFFECTS in administrative support BEFORE RBAC and the
+  // service-role client:
+  const supportDenied = await requireSupportWrite();
+  if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "voice_calls" });
@@ -133,35 +133,35 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // Ligar para pessoal é envio para fora da operação (spec 21, etapa 12):
+  // Calling staff sends outside the operation (spec 21, step 12):
   {
-    let contatoId: string | null = input.contactId ?? null;
-    if (!contatoId && input.leadId) {
-      const { data: negocio } = await supabase
+    let contactId: string | null = input.contactId ?? null;
+    if (!contactId && input.leadId) {
+      const { data: deal } = await supabase
         .from("crm_leads")
         .select("contact_id")
         .eq("organization_id", activeOrg.orgId)
         .eq("id", input.leadId)
         .maybeSingle();
-      contatoId = ((negocio as { contact_id?: string | null } | null)?.contact_id ?? null) as
+      contactId = ((deal as { contact_id?: string | null } | null)?.contact_id ?? null) as
         | string
         | null;
     }
-    if (contatoId) {
-      const { data: alvo } = await supabase
+    if (contactId) {
+      const { data: target } = await supabase
         .from("contacts")
         .select("is_personal")
         .eq("organization_id", activeOrg.orgId)
-        .eq("id", contatoId)
+        .eq("id", contactId)
         .maybeSingle();
-      if ((alvo as { is_personal?: boolean } | null)?.is_personal === true) {
+      if ((target as { is_personal?: boolean } | null)?.is_personal === true) {
         return fail("forbidden", "Contact marked as personal.", 403, { requestId });
       }
     }
   }
 
-  // Trunk da organização (Configurações > Trunk SIP) — fallback pro env pra
-  // quem ainda não cadastrou nada na tela.
+  // Organization trunk (Settings > SIP Trunk) — fall back to the environment
+  // if nothing has been configured on the screen yet.
   const { data: trunkConfig } = await supabase
     .from("voip_trunk_settings")
     .select("endpoint_name, is_active")
@@ -178,7 +178,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Gerado ANTES do insert e passado como `channelId` pro ARI (originateCall):
+  // Generated BEFORE insert and passed to ARI as `channelId` (originateCall):
   const channelId = randomUUID();
 
   const { data: callRow, error: insertError } = await supabase

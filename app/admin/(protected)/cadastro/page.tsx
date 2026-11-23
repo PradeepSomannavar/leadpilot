@@ -12,20 +12,20 @@ import { PedidosPendentes } from "./_pedidos";
 export const metadata = { title: "Sign-up on the installation" };
 export const dynamic = "force-dynamic";
 
-/** A tela onde o dono da instalação decide se aceita cadastro aberto. */
+/** The screen where the installation owner decides whether to allow open sign-up. */
 export default async function Page() {
   const usuario = await loadAuthUser();
   if (!usuario?.is_platform_admin) notFound();
 
-  // A fila só é lida com a chave ligada: desligada, esta tela é a de antes.
+  // The queue is read only when the setting is enabled; otherwise this remains the previous screen.
   const modo = await modoDeCadastro();
   const pedidos = modo === "com_aprovacao" ? await listPendingRegistrationRequests() : null;
 
-  // #1668 — o kit só leva o modo novo ao GoTrue no `install`/`update.sh`, então
-  // a troca feita aqui vale para a regra do CRM na hora e para o cadastro DIRETO …
+  // #1668 — the kit applies the new mode to GoTrue only during `install`/`update.sh`,
+  // so a change here applies immediately to the CRM rule and to DIRECT sign-up …
   const aviso = await haAvisoDeTrocaDeModo(modo);
-  // O `update.sh` só grava o `DISABLE_SIGNUP` sob `SINGLE_SERVER=1` (a mesma
-  // variável, no mesmo `.env` que o compose passa ao app).
+  // `update.sh` writes `DISABLE_SIGNUP` only when `SINGLE_SERVER=1` (the same
+  // variable in the same `.env` that compose passes to the app).
   const kitSincroniza = process.env.SINGLE_SERVER === "1";
   const alvoDoGoTrue = modo === "so_convite" ? "true" : "false";
 

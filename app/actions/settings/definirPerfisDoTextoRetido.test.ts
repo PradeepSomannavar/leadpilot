@@ -21,16 +21,16 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminCli
 import { definirPerfisDoTextoRetido } from "./definirPerfisDoTextoRetido";
 
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
-const ORG_DA_SESSAO = "11111111-1111-4111-8111-111111111111";
+const SESSION_ORG = "11111111-1111-4111-8111-111111111111";
 
-/** O `settings` que já estava gravado: tem de sobreviver à troca da chave. */
-const SETTINGS_ATUAL = {
+/** The `settings` already saved must survive the key change. */
+const CURRENT_SETTINGS = {
   branding: { accent_hex: "#123456" },
   llm: { default_model: "modelo-x" },
 };
 
-function adminQueGrava() {
-  const gravado = { updates: [] as Array<{ payload: unknown; id: unknown }>, leituras: [] as unknown[] };
+function adminThatWrites() {
+  const saved = { updates: [] as Array<{ payload: unknown; id: unknown }>, leituras: [] as unknown[] };
   const admin = {
     from(table: string) {
       expect(table).toBe("organizations");
@@ -43,33 +43,33 @@ function adminQueGrava() {
       };
       b.eq = (_col: string, id: unknown) => {
         if (payload !== null) {
-          gravado.updates.push({ payload, id });
+          saved.updates.push({ payload, id });
           return Promise.resolve({ error: null });
         }
-        gravado.leituras.push(id);
+        saved.leituras.push(id);
         return b;
       };
-      b.maybeSingle = async () => ({ data: { settings: structuredClone(SETTINGS_ATUAL) }, error: null });
+      b.maybeSingle = async () => ({ data: { settings: structuredClone(CURRENT_SETTINGS) }, error: null });
       return b;
     },
   };
-  return { admin, gravado };
+  return { admin, gravado: saved };
 }
 
-let fake: ReturnType<typeof adminQueGrava>;
+let fake: ReturnType<typeof adminThatWrites>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  fake = adminQueGrava();
+  fake = adminThatWrites();
   mocks.createAdminClient.mockReturnValue(fake.admin);
   mocks.loadAuthUser.mockResolvedValue(USER);
-  mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG_DA_SESSAO, role: "admin" });
+  mocks.resolveActiveOrg.mockResolvedValue({ orgId: SESSION_ORG, role: "admin" });
   mocks.mfaEmDivida.mockResolvedValue(false);
 });
 
 describe("definirPerfisDoTextoRetido", () => {
-  it.each(["viewer", "agent", "manager"])("%s é recusado e nada é gravado", async (role) => {
-    mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG_DA_SESSAO, role });
+  it.each(["viewer", "agent", "manager"])("%s is rejected and nothing is written", async (role) => {
+    mocks.resolveActiveOrg.mockResolvedValue({ orgId: SESSION_ORG, role });
 
     const r = await definirPerfisDoTextoRetido(["admin"]);
 
@@ -77,13 +77,13 @@ describe("definirPerfisDoTextoRetido", () => {
     expect(fake.gravado.updates).toHaveLength(0);
   });
 
-  it("admin grava na organização DA SESSÃO, preservando as outras chaves", async () => {
+  it("admin saves to the SESSION organization, preserving the other keys", async () => {
     const r = await definirPerfisDoTextoRetido(["manager", "admin"]);
 
     expect(r).toEqual({ ok: true });
-    expect(fake.gravado.leituras).toEqual([ORG_DA_SESSAO]);
+    expect(fake.gravado.leituras).toEqual([SESSION_ORG]);
     expect(fake.gravado.updates).toHaveLength(1);
-    expect(fake.gravado.updates[0]!.id).toBe(ORG_DA_SESSAO);
+    expect(fake.gravado.updates[0]!.id).toBe(SESSION_ORG);
     expect(fake.gravado.updates[0]!.payload).toEqual({
       settings: {
         branding: { accent_hex: "#123456" },
@@ -93,14 +93,14 @@ describe("definirPerfisDoTextoRetido", () => {
     });
   });
 
-  it("a lista vazia é um valor legítimo — é o padrão de fábrica", async () => {
+  it("an empty list is a valid value — it is the factory default", async () => {
     const r = await definirPerfisDoTextoRetido([]);
 
     expect(r).toEqual({ ok: true });
     expect(fake.gravado.updates[0]!.payload).toMatchObject({ settings: { texto_retido: { perfis: [] } } });
   });
 
-  it("%s e valor fora da lista são recusados na validação", async () => {
+  it("%s and values outside the list are rejected by validation", async () => {
     await expect(definirPerfisDoTextoRetido(["super_admin"])).resolves.toEqual({
       ok: false,
       error: "validation_failed",
@@ -112,20 +112,20 @@ describe("definirPerfisDoTextoRetido", () => {
     expect(fake.gravado.updates).toHaveLength(0);
   });
 
-  it("audita a mudança com de/para, só papéis", async () => {
+  it("audits the change with before/after values, roles only", async () => {
     await definirPerfisDoTextoRetido(["manager"]);
 
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "settings.retained_text_profiles_updated",
         actorUserId: USER.id,
-        organizationId: ORG_DA_SESSAO,
+        organizationId: SESSION_ORG,
         metadata: { de: [], para: ["manager"] },
       }),
     );
   });
 
-  it("sem MFA em dia, não grava", async () => {
+  it("does not write without current MFA", async () => {
     mocks.mfaEmDivida.mockResolvedValue(true);
 
     const r = await definirPerfisDoTextoRetido(["manager"]);

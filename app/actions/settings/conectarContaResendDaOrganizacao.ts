@@ -19,10 +19,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export type ConectarContaResendResult =
   | { ok: true }
-  | FalhaDaContaResend;
+  | ResendAccountFailure;
 
-/** O resultado FRACASSADO de qualquer uma das duas actions — vocabulário único. */
-type FalhaDaContaResend = {
+/** Failure result shared by both actions. */
+type ResendAccountFailure = {
   ok: false;
   error:
     | "validation_failed"
@@ -30,27 +30,27 @@ type FalhaDaContaResend = {
     | "forbidden_tenant"
     | "forbidden_role"
     | "mfa_required"
-    /** A Resend recusou a chave (ou a chamada falhou) — não é culpa do domínio. */
+    /** Resend rejected the key (or the call failed); the domain is not at fault. */
     | "chave_recusada"
     | "permissao_insuficiente"
     | "consulta_indisponivel"
     | "envio_desabilitado"
-    /** O domínio do endereço não está VERIFICADO na conta (critério E). */
+    /** The address domain is not VERIFIED on the account (criterion E). */
     | "dominio_nao_verificado"
     | "sem_endereco"
-    /** A instalação não tem a chave de cifragem — a conta não pode ser gravada. */
+    /** The installation has no encryption key; the account cannot be saved. */
     | "cifra_indisponivel"
     | "nao_gravou"
     | "db_error";
   details?: unknown;
 };
 
-type Autorizado =
+type Authorized =
   | { ok: true; orgId: string; userId: string; requestId: string | null; ip: string | null; userAgent: string | null }
-  | { ok: false; falha: FalhaDaContaResend };
+  | { ok: false; falha: ResendAccountFailure };
 
-/** As MESMAS réguas de porta que `updateMarcaDaOrganizacao` — não duplico a prosa aqui. */
-async function autorizar(): Promise<Autorizado> {
+/** Same access checks as `updateMarcaDaOrganizacao`; see that action for the rationale. */
+async function authorize(): Promise<Authorized> {
   const authUser = await loadAuthUser();
   if (!authUser) return { ok: false, falha: { ok: false, error: "unauthenticated" } };
   if (supportWriteError(authUser.support)) return { ok: false, falha: { ok: false, error: "forbidden_role" } };
@@ -59,8 +59,8 @@ async function autorizar(): Promise<Autorizado> {
   if (!podeAdministrarEmpresa(authUser, activeOrg)) {
     return { ok: false, falha: { ok: false, error: "forbidden_role" } };
   }
-  // DEPOIS do papel: quem nem tem o papel recebe `forbidden_role`; quem tem, é
-  // cobrado pelo segundo fator — mesma ordem da action da marca.
+  // AFTER the role check: users without the role get `forbidden_role`; those with it
+  // are asked for the second factor, in the same order as the branding action.
   if (await mfaEmDivida()) return { ok: false, falha: { ok: false, error: "mfa_required" } };
   const hdrs = await headers();
   return {
@@ -73,7 +73,7 @@ async function autorizar(): Promise<Autorizado> {
   };
 }
 
-/** Conecta a CONTA Resend da organização (#3287, fatia da conta própria). */
+/** Connects the organization's Resend ACCOUNT (#3287, bring-your-own-account slice). */
 export async function conectarContaResendDaOrganizacao(
   input: ContaResendDaOrganizacaoInput,
 ): Promise<ConectarContaResendResult> {
@@ -81,23 +81,23 @@ export async function conectarContaResendDaOrganizacao(
   if (!parsed.success) {
     return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
   }
-  const autor = await autorizar();
-  if (!autor.ok) return autor.falha;
+  const actor = await authorize();
+  if (!actor.ok) return actor.falha;
 
   const { api_key, from_email } = parsed.data;
 
-  // O DOMÍNIO tem de estar VERIFICADO na conta (critério E). Recusar aqui, com
-  // a mensagem própria, é o que evita "conectar" uma conta que falharia em todo …
-  const verificacao = await verificarDominioNaResend(api_key, from_email);
-  if (!verificacao.ok) {
-    if (verificacao.motivo === "dominio_nao_verificado") {
-      return { ok: false, error: "dominio_nao_verificado", details: verificacao.dominio };
+  // The DOMAIN must be VERIFIED on the account (criterion E). Rejecting here with
+  // a specific message avoids "connecting" an account that would fail on every …
+  const verification = await verificarDominioNaResend(api_key, from_email);
+  if (!verification.ok) {
+    if (verification.motivo === "dominio_nao_verificado") {
+      return { ok: false, error: "dominio_nao_verificado", details: verification.dominio };
     }
-    return { ok: false, error: verificacao.motivo };
+    return { ok: false, error: verification.motivo };
   }
 
-  // A CIFRA, antes de gravar. Falha fechada: sem a chave de cifragem da
-  // instalação a conta não pode ser gravada em segurança, e gravar em claro …
+  // ENCRYPT before saving. Fail closed: without the installation's encryption
+  // key, the account cannot be saved securely, and saving plaintext …
   let envelope: ReturnType<typeof encryptKey>;
   try {
     envelope = encryptKey(api_key);
@@ -108,12 +108,12 @@ export async function conectarContaResendDaOrganizacao(
     return { ok: false, error: "cifra_indisponivel" };
   }
 
-  // `upsert` na PK: reconectar troca a chave/ endereço sem deixar duas linhas.
+  // `upsert` on the primary key: reconnecting replaces the key/address without leaving two rows.
   const { data, error } = await createAdminClient()
     .from("organization_resend_accounts")
     .upsert(
       {
-        organization_id: autor.orgId,
+        organization_id: actor.orgId,
         api_key_ciphertext: bufToBytea(envelope.ciphertext),
         api_key_iv: bufToBytea(envelope.iv),
         api_key_tag: bufToBytea(envelope.tag),
@@ -126,21 +126,21 @@ export async function conectarContaResendDaOrganizacao(
     .select("organization_id");
 
   if (error) return { ok: false, error: "db_error" };
-  // A CATRACA da issue #144: `data` vazio é escrita que não casou — a tela não
-  // pode dizer "conectada" com nada gravado.
+  // Guard from issue #144: empty `data` means the write matched no row. The
+  // screen cannot say "connected" if nothing was saved.
   if (!data || data.length !== 1) return { ok: false, error: "nao_gravou" };
 
   await audit({
-    // FORMA, nunca IDENTIDADE: nem a chave (obviamente) nem o endereço entram na
-    // trilha — só o fato de a organização ter conectado uma conta Resend.
+    // EVENT, never IDENTITY: neither the key nor the address goes into the audit
+    // trail, only the fact that the organization connected a Resend account.
     action: "org.resend_account_connected",
-    actorUserId: autor.userId,
-    organizationId: autor.orgId,
+    actorUserId: actor.userId,
+    organizationId: actor.orgId,
     resourceType: "organization",
-    resourceId: autor.orgId,
-    requestId: autor.requestId,
-    ip: autor.ip,
-    userAgent: autor.userAgent,
+    resourceId: actor.orgId,
+    requestId: actor.requestId,
+    ip: actor.ip,
+    userAgent: actor.userAgent,
     metadata: {
       fields_changed: ["api_key", "from_email"],
       dominio_verificado: true,
@@ -152,30 +152,30 @@ export async function conectarContaResendDaOrganizacao(
 }
 
 /**
- * Desconecta a conta Resend da organização: apaga a linha. O envio volta a sair
- * pelo roteador da plataforma no mesmo instante (é a própria invariância …
+ * Disconnects the organization's Resend account by deleting the row. Sending
+ * immediately falls back to the platform router (this is the invariant …
  */
 export async function desconectarContaResendDaOrganizacao(): Promise<
   ConectarContaResendResult
 > {
-  const autor = await autorizar();
-  if (!autor.ok) return autor.falha;
+  const actor = await authorize();
+  if (!actor.ok) return actor.falha;
 
   const { error } = await createAdminClient()
     .from("organization_resend_accounts")
     .delete()
-    .eq("organization_id", autor.orgId);
+    .eq("organization_id", actor.orgId);
   if (error) return { ok: false, error: "db_error" };
 
   await audit({
     action: "org.resend_account_disconnected",
-    actorUserId: autor.userId,
-    organizationId: autor.orgId,
+    actorUserId: actor.userId,
+    organizationId: actor.orgId,
     resourceType: "organization",
-    resourceId: autor.orgId,
-    requestId: autor.requestId,
-    ip: autor.ip,
-    userAgent: autor.userAgent,
+    resourceId: actor.orgId,
+    requestId: actor.requestId,
+    ip: actor.ip,
+    userAgent: actor.userAgent,
     metadata: { fields_changed: ["api_key", "from_email"] },
   });
 

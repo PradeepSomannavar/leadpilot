@@ -8,8 +8,8 @@ const h = vi.hoisted(() => ({
   rpc: vi.fn(),
 }));
 
-// `redirect` do Next lança; num route handler isso vira 307, que o fetch do
-// ImpersonateButton segue com `res.ok` true.
+// Next's `redirect` throws; in a route handler that becomes a 307, which
+// ImpersonateButton's fetch follows and sees as `res.ok` true.
 vi.mock("next/navigation", () => ({
   redirect: (destino: string) => {
     throw new Error(`NEXT_REDIRECT:${destino}`);
@@ -22,15 +22,15 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
 }));
 vi.mock("@/lib/auth/server", async () => {
   const { redirect } = await import("next/navigation");
-  const orgAtivaSemPortao = async () => ({ orgId: h.orgDoAdmin, name: "Empresa do admin", role: "admin", org_status: h.statusDaOrgDoAdmin });
+  const activeOrgWithoutGuard = async () => ({ orgId: h.orgDoAdmin, name: "Empresa do admin", role: "admin", org_status: h.statusDaOrgDoAdmin });
   return {
     mfaEmDivida: async () => false,
     mfaEmDividaEstrita: async () => false,
     loadAuthUser: async () => ({ id: h.ator, support: null, organizations: [] }),
-    orgAtivaSemPortao,
-    // O porteiro das telas: org parada → /account-suspended.
+    orgAtivaSemPortao: activeOrgWithoutGuard,
+    // Screen guard: inactive organization → /account-suspended.
     resolveActiveOrg: async () => {
-      const org = await orgAtivaSemPortao();
+      const org = await activeOrgWithoutGuard();
       if (org.org_status !== "active") redirect("/account-suspended");
       return org;
     },
@@ -69,7 +69,7 @@ import { POST } from "./route";
 
 const TENANT = "bbbbbbbb-0000-4000-8000-000000000001";
 const ctx = { params: Promise.resolve({ id: TENANT }) };
-const pedido = () =>
+const makeRequest = () =>
   new NextRequest(`http://localhost/api/v1/admin/tenants/${TENANT}/impersonate`, {
     method: "POST",
     body: JSON.stringify({ access_mode: "full" }),
@@ -83,15 +83,15 @@ beforeEach(() => {
 });
 
 describe("POST /admin/tenants/[id]/impersonate", () => {
-  it("com a org ativa do próprio admin SUSPENSA, o acompanhamento abre (200) e p_previous leva o id dela", async () => {
+  it("opens support with 200 when the admin's active organization is SUSPENDED and passes its ID as p_previous", async () => {
     h.statusDaOrgDoAdmin = "suspended";
-    const res = await POST(pedido(), ctx);
+    const res = await POST(makeRequest(), ctx);
     expect(res.status).toBe(200);
     expect(h.rpc).toHaveBeenCalledWith("fn_start_support", expect.objectContaining({ p_org: TENANT, p_previous: h.orgDoAdmin }));
   });
 
-  it("controle: com a org do admin ativa, o mesmo caminho", async () => {
-    const res = await POST(pedido(), ctx);
+  it("control: takes the same path when the admin's organization is active", async () => {
+    const res = await POST(makeRequest(), ctx);
     expect(res.status).toBe(200);
     expect(h.rpc).toHaveBeenCalledWith("fn_start_support", expect.objectContaining({ p_previous: h.orgDoAdmin }));
   });

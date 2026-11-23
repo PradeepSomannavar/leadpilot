@@ -42,8 +42,8 @@ export async function signInWithPassword(input: LoginInput, next?: string): Prom
   const ip = ipDoCliente(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
-  // Antes de falar com o GoTrue: sem isto, tentar senha era de graça e
-  // ilimitado (issue #64).
+  // Check before calling GoTrue: without this, password attempts were free
+  // and unlimited (issue #64).
   if (
     (await authRateLimited("login", null, AUTH_LIMITS.login)) ||
     (await contaBloqueadaPorFalhas(parsed.data.email, AUTH_LIMITS.login))
@@ -64,7 +64,7 @@ export async function signInWithPassword(input: LoginInput, next?: string): Prom
   });
 
   if (error || !data.user) {
-    // Só senha errada gasta o orçamento da conta.
+    // Only an incorrect password consumes the account's attempt budget.
     await registrarFalhaDeLogin(parsed.data.email, AUTH_LIMITS.login);
     await audit({
       action: "auth.login_failed",
@@ -79,8 +79,8 @@ export async function signInWithPassword(input: LoginInput, next?: string): Prom
     return { ok: false, error: "invalid_credentials" };
   }
 
-  // Entrar de novo é o jeito que a pessoa tem de "atualizar" o que vê. O cache
-  // curto de autorização só é derrubado por quem escreve PELO APP;
+  // Signing in again lets users refresh what they see. The short-lived
+  // authorization cache is only invalidated by writes THROUGH THE APP;
   invalidarUsuario(data.user.id);
 
   // MFA gating — if the user has any verified TOTP factor enrolled, they must

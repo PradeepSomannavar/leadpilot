@@ -15,7 +15,7 @@ const ROTULO: Record<AbaDaCobranca, string> = {
   clientes: "Clients",
 };
 
-/** As abas de /admin/cobranca. `key` remonta quando `?aba=` muda (link do checklist). */
+/** Tabs for /admin/cobranca. `key` remounts when `?aba=` changes (checklist link). */
 export function AbasDaCobranca({ inicial, paineis }: { inicial: AbaDaCobranca; paineis: Record<AbaDaCobranca, ReactNode> }) {
   const t = useT();
   return (

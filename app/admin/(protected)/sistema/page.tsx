@@ -24,7 +24,7 @@ import { FormularioDoMoldeDeIa } from "./_molde-de-ia";
 
 export const metadata = { title: "Optional features" };
 
-/** Para o que depende do servidor, a voz é "configurado", não "ligado". */
+/** For server-dependent settings, say "configured", not "enabled". */
 const ROTULO_NO_SERVIDOR: Record<EstadoDoRecurso, string> = {
   ...ROTULO_DO_ESTADO,
   ligado: "Configured",
@@ -34,8 +34,8 @@ const ROTULO_NO_SERVIDOR: Record<EstadoDoRecurso, string> = {
 export const dynamic = "force-dynamic";
 
 /**
- * Formata no SERVIDOR, com fuso fixo: no cliente, o HTML servido (fuso do
- * contêiner) e a hidratação (fuso do navegador) divergiriam.
+ * Format on the SERVER, with a fixed timezone: client-side, served HTML
+ * (container timezone) and hydration (browser timezone) would differ.
  */
 function instanteLegivel(iso: string | null, tag: string): string | null {
   if (!iso) return null;
@@ -46,14 +46,14 @@ function instanteLegivel(iso: string | null, tag: string): string | null {
   });
 }
 
-/** A tela onde o dono da instalação decide COMO ela se comporta, sem SSH. */
+/** The screen where the installation owner decides HOW it behaves, without SSH. */
 export default async function Page() {
   const usuario = await loadAuthUser();
   if (!usuario?.is_platform_admin) notFound();
   const idioma = usuario.idioma;
 
-  // O valor EFETIVO (linha acima, `.env` como piso): a tela mostra o que está
-  // valendo de verdade, e não o que a linha diria se ela existisse.
+  // The EFFECTIVE value (database row, `.env` as baseline): show what is
+  // actually in effect, not what the row would say if it existed.
   const admin = createAdminClient();
   const [comportamento, ligados, servidor, assinatura, molde] = await Promise.all([
     carregarComportamentoDaInstalacao(),
@@ -62,24 +62,24 @@ export default async function Page() {
     lerAssinaturaDasEntregas(admin),
     lerMoldeDeIa(admin),
   ]);
-  // O molde de IA das empresas novas (migration 9096). Leitura que falhou vira
-  // "nenhum" na tela, com a lista travada:
+  // AI template for new companies (migration 9096). A failed read becomes
+  // "none" on screen, with the list disabled:
   const moldeAtual = molde ?? null;
   const [empresasDoMolde, resumoDoMolde] = await Promise.all([
     molde === undefined ? Promise.resolve(null) : empresasParaMolde(admin, moldeAtual),
     moldeAtual ? resumoDoMoldeNoBanco(admin, moldeAtual) : Promise.resolve(null),
   ]);
-  // Spec da cobrança §7(h): o aviso de quantas o desligar libera só existe com ela ligada.
+  // Billing spec §7(h): the notice of how many disabling it releases appears only when enabled.
   const suspensasPorCobranca = ligados.includes("cobranca") ? await contarSuspensasPorCobranca(admin) : 0;
-  // Módulo que ainda não se liga nesta versão só aparece se já estiver ligado
-  // (pelo banco): dá para desligar, e quem nunca ligou não vê interruptor que recusa.
+  // A module not yet enableable in this version appears only if already enabled
+  // in the database: it can be disabled, and others do not see a toggle that rejects them.
   const escondidos = MODULOS_AINDA_NAO_LIGAVEIS.filter((m) => !ligados.includes(m));
-  // `telefonia: null` porque esta tela é da INSTALAÇÃO: o sinal de telefonia é
-  // por organização (o tronco salvo) e não existe um "da instalação toda" para …
+  // `telefonia: null` because this screen is for the INSTALLATION: telephony is
+  // configured per organization (the saved trunk), with no installation-wide value …
   const fontes = { modulos: ligados, settings: null, servidor, telefonia: null };
 
-  // Os módulos que NÃO se ligam por interruptor aqui (módulo de tabela, ADR-0002)
-  // aparecem com o caminho de onde se instalam — saem do catálogo, sem lista escrita.
+  // Modules NOT enabled with a toggle here (table modules, ADR-0002) appear with
+  // their installation path, derived from the catalog rather than a hard-coded list.
   const modulosDeOutraTela = RECURSOS_OPCIONAIS.filter(
     (r) =>
       r.nivel === "instalacao" &&
@@ -190,7 +190,7 @@ export default async function Page() {
 
 const SUSPENSA_POR_COBRANCA: TipoDeSuspensao = "cobranca";
 
-/** Quantas empresas estão suspensas por falta de pagamento. `null` = a leitura falhou: a tela não afirma número que não leu. */
+/** Number of companies suspended for nonpayment. `null` = read failed; the screen does not claim a number it did not read. */
 async function contarSuspensasPorCobranca(db: SupabaseClient): Promise<number | null> {
   const { count, error } = await db
     .from("organizations")

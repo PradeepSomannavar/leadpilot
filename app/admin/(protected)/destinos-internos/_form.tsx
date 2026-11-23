@@ -12,13 +12,13 @@ import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/rec
 
 interface Props {
   readonly listaInicial: readonly string[];
-  /** A lista que está na tela veio do `.env`, porque ninguém nunca salvou aqui. */
+  /** The list on screen came from `.env` because nobody has saved here yet. */
   readonly vemDoPiso: boolean;
 }
 
 /**
- * Uma entrada por linha, com botão de salvar — e NÃO um interruptor que salva
- * ao digitar, como `/admin/cadastro`.
+ * One entry per line, with a save button — NOT a toggle that saves while typing,
+ * as in `/admin/cadastro`.
  */
 export function FormularioDeDestinosInternos({ listaInicial, vemDoPiso }: Props) {
   const t = useT();
@@ -36,8 +36,8 @@ export function FormularioDeDestinosInternos({ listaInicial, vemDoPiso }: Props)
         setSalvo(true);
         return;
       }
-      // A entrada recusada volta NOMEADA. "Valor inválido" mandaria o operador
-      // conferir dez linhas para achar a que tem um espaço no meio.
+      // Rejected entries are returned by NAME. "Invalid value" would make the operator
+      // inspect ten lines to find the one containing an extra space.
       if ("invalidas" in r && r.invalidas && r.invalidas.length > 0) {
         setErro(`${t("I didn't understand these lines:")} ${r.invalidas.join(", ")}`);
         return;

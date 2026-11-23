@@ -1,4 +1,4 @@
-/** GET /api/v1/ads/meta/accounts — as contas de anúncio que o token alcança. */
+/** GET /api/v1/ads/meta/accounts — the ad accounts the token can access. */
 import { randomUUID } from "node:crypto";
 
 import { requireRole } from "@/lib/auth/require-role";
@@ -18,18 +18,18 @@ export async function GET(): Promise<Response> {
   if (!authz.ok) return authz.response;
   const { org } = authz;
 
-  // Admin client: `ad_insights_connections` tem RLS ligada e ZERO policies
-  // (0214). Pelo client de sessão isto devolveria vazio, sem erro.
+  // Admin client: `ad_insights_connections` has RLS enabled and ZERO policies
+  // (0214). The session client would return an empty result without an error.
   const admin = createAdminClient();
   const credencial = await lerCredencialDeLeitura(admin, org.orgId, "meta_ads");
   if (!credencial.ok) return respostaSemConexao(credencial.motivo, { requestId });
 
-  const contas = await listarContas(credencial.credencial.accessToken);
-  if (!contas.ok) return respostaDeFalha(contas.falha, contas.detalhe, { requestId });
+  const accounts = await listarContas(credencial.credencial.accessToken);
+  if (!accounts.ok) return respostaDeFalha(accounts.falha, accounts.detalhe, { requestId });
 
   return ok(
     {
-      contas: contas.dados,
+      contas: accounts.dados,
       conta_padrao: credencial.credencial.contaPadrao,
     },
     { requestId },

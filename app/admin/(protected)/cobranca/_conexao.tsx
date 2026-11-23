@@ -22,11 +22,11 @@ interface AvisoManual {
   eventos: string[];
 }
 
-/** Um valor que o dono leva para o painel do provedor: à vista e com um botão de copiar. */
+/** A value the owner takes to the provider dashboard: visible, with a copy button. */
 function CampoCopiavel({ rotulo, valor, botao }: { rotulo: string; valor: string; botao: string }) {
   const t = useT();
   async function copiar() {
-    // O helper também funciona em http://IP (self-host sem HTTPS), onde a API de cópia do navegador não existe.
+    // The helper also works on http://IP (self-hosted without HTTPS), where the browser clipboard API is unavailable.
     if (await copyToClipboard(valor)) toast.success(t("Copied."));
     else toast.error(t("I couldn't copy it. Select the text and copy it by hand."));
   }
@@ -44,8 +44,8 @@ function CampoCopiavel({ rotulo, valor, botao }: { rotulo: string; valor: string
 }
 
 /**
- * A Conexão (spec §7a): o dono escolhe o provedor (uma frase diz para que serve
- * cada um), cola a chave, o servidor a testa, registra o aviso de pagamento e …
+ * Connection (spec §7a): the owner chooses a provider (a sentence explains what
+ * each is for), pastes the key, the server tests it, records the payment notice, and …
  */
 export function ConexaoDaCobranca({
   provedor,
@@ -67,7 +67,7 @@ export function ConexaoDaCobranca({
   const [erro, setErro] = useState<string | null>(null);
   const [manual, setManual] = useState<AvisoManual | null>(null);
   const asaas = escolhido === "asaas";
-  // ponytail: o último segmento é o provedor (`urlDoWebhookDaCobranca`); trocá-lo aqui evita levar o env do servidor à tela.
+  // The last segment is the provider (`urlDoWebhookDaCobranca`); changing it here avoids sending the server env to the screen.
   const urlDoEscolhido = urlDoWebhook === null ? null : urlDoWebhook.replace(/\/[a-z]+$/, `/${escolhido}`);
 
   async function conectar(confirmar: boolean) {
@@ -86,7 +86,7 @@ export function ConexaoDaCobranca({
           t(r.modo === "producao" ? "Connected in production: the next charges are real." : "Connected in test mode: no payment is real."),
         );
       } else {
-        // "Conectado" sozinho faria o dono sair da tela com o aviso por cadastrar.
+        // "Connected" alone would let the owner leave the screen with the notice still to be configured.
         toast.warning(t("Connected. One step left: register the notification in Asaas (see below)."));
       }
       router.refresh();
@@ -106,7 +106,7 @@ export function ConexaoDaCobranca({
   return (
     <Card className="max-w-2xl space-y-4 p-6">
       {urlDoEscolhido === null && (
-        // Antes do clique, não depois de um 422: o endereço vem da instalação, fora desta tela.
+        // Before clicking, not after a 422: the address comes from the installation, outside this screen.
         <p role="alert" className="rounded-md border p-3 text-sm">
           {asaas
             ? t("Asaas only sends payment notifications to a public https address (e.g.: https://crm.example.com). Set up the system's domain with HTTPS and come back here.")

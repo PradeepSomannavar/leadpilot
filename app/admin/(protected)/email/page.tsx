@@ -13,8 +13,8 @@ export const metadata = { title: "Installation email server" };
 export const dynamic = "force-dynamic";
 
 /**
- * A tela onde o dono da instalação cadastra o servidor SMTP que manda os
- * e-mails do produto — convite de equipe, entrega de export de LGPD e alarme …
+ * The screen where the installation owner configures the SMTP server that sends
+ * product email — team invitations, LGPD export delivery, and alerts …
  */
 export default async function Page() {
   const usuario = await loadAuthUser();
@@ -23,7 +23,7 @@ export default async function Page() {
   const config = await getSmtpConfig();
   const transporte = await transporteEmVigor();
 
-  /** O SERVIÇO EXTERNO MORA AQUI DESDE O DEC-009 (opção A). */
+  /** The EXTERNAL SERVICE has lived here since DEC-009 (option A). */
   const doServicoExterno = await Promise.all(
     CATALOGO_DA_INSTALACAO.filter((d) => d.telaDona === "email").map(async (definicao) => ({
       definicao,
@@ -40,14 +40,14 @@ export default async function Page() {
       remetente={config.fromEmail}
       nomeDoRemetente={config.fromName}
       temSenhaSalva={Boolean(config.password)}
-      // Onde está o que vale. Sem isto, quem preencheu as `SMTP_*` no `.env`
-      // abre a tela com os campos JÁ cheios e não tem como saber que o que …
+      // Where the effective values came from. Without this, someone who set `SMTP_*`
+      // in `.env` sees prefilled fields and cannot tell that …
       origem={config.source}
-      // QUEM ESTÁ ENTREGANDO. Sem isto, a instalação que manda e-mail pela
-      // Resend abre a única tela de e-mail do produto e lê "não está em uso" …
+      // WHO IS DELIVERING. Without this, an installation sending email through
+      // Resend opens the product's only email screen and sees "not in use" …
       transporte={transporte}
       servicoExterno={doServicoExterno}
-      // O mesmo idioma que a tela de Credenciais usa nos campos iguais a estes:
+      // Same wording as the Credentials screen for matching fields:
       idioma={normalizarIdioma(usuario.locale)}
     />
   );

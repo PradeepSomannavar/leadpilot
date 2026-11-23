@@ -12,7 +12,7 @@ import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MODOS_DE_VALOR_DA_VENDA, VALORES_DE_CATEGORIA } from "@/lib/conversoes/regras-google";
 
-/** Salva PARA ONDE o Google Ads reporta — a conta e a ação de conversão. */
+/** Saves WHERE Google Ads reports — the account and conversion action. */
 export type UpdateGoogleAdsConnectionResult =
   | { ok: true }
   | {
@@ -40,7 +40,7 @@ const entradaSchema = z.object({
     .pipe(z.union([z.literal(""), z.string().length(10)]))
     .nullable()
     .optional(),
-  // Vazio = a organização não reporta a compra, só etapas (0436).
+  // Empty = the organization does not report purchases, only stages (0436).
   conversion_action_id: z
     .string()
     .trim()
@@ -75,13 +75,13 @@ export async function updateGoogleAdsConnection(
 
   const admin = createAdminClient();
 
-  // A qualificação de etapa única (0402) virou regra por etapa (0436):
-  // `salvarRegrasDeConversaoGoogle`. Esta action cuida só da conta e da venda.
+  // Single-stage qualification (0402) became per-stage rules (0436):
+  // `salvarRegrasDeConversaoGoogle`. This action handles only the account and sale.
 
   const loginCustomerId = parsed.data.login_customer_id?.trim() || null;
 
-  // `update`, não `upsert`: a linha só existe depois do OAuth (a rota de
-  // callback já fez o upsert com o refresh token).
+  // `update`, not `upsert`: the row exists only after OAuth (the callback route
+  // already upserted it with the refresh token).
   const { data, error } = await admin
     .from("ad_platform_connections")
     .update({
@@ -105,8 +105,8 @@ export async function updateGoogleAdsConnection(
     .select("id");
 
   if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
-  // A CATRACA DA ISSUE #144: `update` sem `.select()` devolve sucesso mesmo
-  // casando ZERO linhas.
+  // ISSUE #144 GATE: `update` without `.select()` returns success even when
+  // it matches ZERO rows.
   if (!data || data.length === 0) {
     return { ok: false, error: "erro_ao_gravar", details: "connect with Google first" };
   }
