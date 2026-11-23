@@ -28,7 +28,7 @@ Code — [tickets/W1-C.md](tickets/W1-C.md):
 |---|---|---|---|---|
 | ◐ #8, #12, #14 (77/503 files) | W1-C01 | 503 | 419k | app/(public)/, app/403/, app/500/, app/503/, app/account-suspended/, app/acesso-revogado/ +27 |
 | [ ] | W1-C02 | 328 | 421k | app/api/v1/contacts/, app/api/v1/conversation-tags/, app/api/v1/conversations/, app/api/v1/conversions/, app/api/v1/cron/, app/api/v1/demandas/ +23 |
-| [ ] | W1-C03 | 382 | 444k | app/api/v1/pipelines/, app/api/v1/plataformas-de-anuncio/, app/api/v1/products/, app/api/v1/proposals/, app/api/v1/prospecting/, app/api/v1/rastreio/ +22 |
+| ◐ #24 (74/382 files) | W1-C03 | 382 | 444k | app/api/v1/pipelines/, app/api/v1/plataformas-de-anuncio/, app/api/v1/products/, app/api/v1/proposals/, app/api/v1/prospecting/, app/api/v1/rastreio/ +22 |
 | [ ] | W1-C04 | 415 | 449k | app/app/campaigns/, app/app/cold-call/, app/app/comandas/, app/app/companies/, app/app/connections/, app/app/contacts/ +39 |
 | [ ] | W1-C05 | 373 | 443k | components/ai/, components/app/, components/auth/, components/branding/, components/campanhas/, components/channels/ +23 |
 | [ ] | W1-C06 | 454 | 357k | curso/, evidence/, hooks/, lib/admin/, lib/agencias/, lib/agenda/ +1 |

@@ -28,6 +28,7 @@ powershell -ExecutionPolicy Bypass -File C:\Users\Asus\DeskcommCRM\tools\english
 - **Comment-only and test-title-only edits can't break code.** Typecheck matters only because of local identifier renames.
 - **Don't re-run the whole scoped suite on the base commit.** Re-run only the failing test files there.
 - **Never wait idle for the typecheck lock.** Keep translating while it's busy, and check again later.
+- **Already-failing tests don't block you.** If a test fails the same way on the base commit, list it under "Already failing before this change" and publish anyway. Many tests still expect old wording from the UI pass; W5 fixes those. Only a test that passes on the base and fails after your change is a blocker.
 - **Keep going until the scope is done.** Publish a partial PR only when your session is about to run out.
 
 - Edit only the files in your scope.
