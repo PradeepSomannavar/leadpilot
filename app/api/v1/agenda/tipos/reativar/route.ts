@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** REATIVAR UM TIPO DE AGENDAMENTO — o outro lado do `DELETE` da rota irmã. */
+/** REACTIVATE AN APPOINTMENT TYPE — the other side of the sibling route's `DELETE`. */
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -11,28 +11,28 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-const corpo = z.object({ id: z.string().uuid() });
+const requestBody = z.object({ id: z.string().uuid() });
 
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = req.headers.get("x-request-id") ?? undefined;
-  const autorizado = await requireRole("manager", { requestId, resource: "calendar_event_types" });
-  if (!autorizado.ok) return autorizado.response;
-  const t = (texto: string) => traduzir(texto, autorizado.user.idioma);
+  const authorized = await requireRole("manager", { requestId, resource: "calendar_event_types" });
+  if (!authorized.ok) return authorized.response;
+  const t = (text: string) => traduzir(text, authorized.user.idioma);
 
-  const lido = corpo.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) return fail("validation_failed", t("invalid body"), 422, { requestId });
+  const readResult = requestBody.safeParse(await req.json().catch(() => ({})));
+  if (!readResult.success) return fail("validation_failed", t("invalid body"), 422, { requestId });
 
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("calendar_event_types")
     .update({ is_active: true })
-    .eq("id", lido.data.id)
-    // O tenant vem da SESSÃO, nunca do corpo — o corpo carrega só o `id` do
-    // tipo, e sem este filtro a service role reativaria tipo de outra casa.
-    .eq("organization_id", autorizado.org.orgId)
+    .eq("id", readResult.data.id)
+    // The tenant comes from the SESSION, never the body — the body contains
+    // only the type `id`, and without this filter the service role could reactivate another tenant's type.
+    .eq("organization_id", authorized.org.orgId)
     .select("id")
     .maybeSingle();
 
@@ -40,11 +40,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!data) return fail("not_found", t("Appointment type not found."), 404, { requestId });
 
   await audit({
-    actorUserId: autorizado.user.id,
+    actorUserId: authorized.user.id,
     action: "agenda.tipo_reativado",
-    organizationId: autorizado.org.orgId,
+    organizationId: authorized.org.orgId,
     resourceType: "calendar_event_types",
-    resourceId: lido.data.id,
+    resourceId: readResult.data.id,
     metadata: {},
   });
   return ok(data, { requestId });
