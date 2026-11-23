@@ -21,152 +21,152 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONVERSA = "44444444-4444-4444-8444-444444444444";
-const ATENDENTE = "22222222-2222-4222-8222-222222222222";
-const COLEGA = "33333333-3333-4333-8333-333333333333";
+const CONVERSATION = "44444444-4444-4444-8444-444444444444";
+const AGENT = "22222222-2222-4222-8222-222222222222";
+const COLLEAGUE = "33333333-3333-4333-8333-333333333333";
 
-const CONVERSA_FECHADA = {
-  id: CONVERSA,
+const CLOSED_CONVERSATION = {
+  id: CONVERSATION,
   organization_id: ORG,
   status: "closed",
   service_revision: 7,
   assigned_to_user_id: null,
 };
 
-function chamar(corpo: Record<string, unknown> = {}): Promise<Response> {
+function callRoute(body: Record<string, unknown> = {}): Promise<Response> {
   return POST(
-    new NextRequest(`http://localhost/api/v1/conversations/${CONVERSA}/close`, {
+    new NextRequest(`http://localhost/api/v1/conversations/${CONVERSATION}/close`, {
       method: "POST",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(body),
       headers: { "content-type": "application/json" },
     }),
-    { params: Promise.resolve({ id: CONVERSA }) },
+    { params: Promise.resolve({ id: CONVERSATION }) },
   );
 }
 
-type Resposta = { data: Record<string, unknown> & { devolucao?: { ok: boolean; motivo?: string } } };
+type ResponseBody = { data: Record<string, unknown> & { devolucao?: { ok: boolean; motivo?: string } } };
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: ATENDENTE, idioma: "en" },
+    user: { id: AGENT, idioma: "en" },
     org: { orgId: ORG, role: "agent" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createClient).mockResolvedValue({
     from: () => ({
       select: () => ({
-        eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: CONVERSA_FECHADA, error: null }) }) }),
+        eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: CLOSED_CONVERSATION, error: null }) }) }),
       }),
     }),
-    // `exigirControleDaConversa` (main) chama `fn_can_view_conversation` para
-    // conversa SEM dono humano; `true` = este atendente pode encerrar.
+    // `exigirControleDaConversa` (main) calls `fn_can_view_conversation` for
+    // conversations WITHOUT a human owner; `true` means this agent can close it.
     rpc: async () => ({ data: true, error: null }),
   } as unknown as Awaited<ReturnType<typeof createClient>>);
   vi.mocked(createAdminClient).mockReturnValue({
-    rpc: async () => ({ data: CONVERSA_FECHADA, error: null }),
+    rpc: async () => ({ data: CLOSED_CONVERSATION, error: null }),
   } as unknown as ReturnType<typeof createAdminClient>);
   vi.mocked(devolverAtendimentoAoAgente).mockResolvedValue({
     ok: true,
-    conversationId: CONVERSA,
+    conversationId: CONVERSATION,
     jaEstavaComOAgente: false,
     continuidade: { houveAtendimentoHumano: false, resumo: "", decisoes: [], notas: [] },
   } as unknown as Awaited<ReturnType<typeof devolverAtendimentoAoAgente>>);
 });
 
-describe("close — fechar sem a escolha não devolve nada", () => {
-  it("corpo sem a chave: fecha, não chama a regra e o corpo sai como sempre saiu", async () => {
-    const res = await chamar({ expected_revision: 7 });
-    const corpo = (await res.json()) as Resposta;
+describe("close — closing without a choice does not return control", () => {
+  it("closes without calling the rule when the key is absent; response stays unchanged", async () => {
+    const res = await callRoute({ expected_revision: 7 });
+    const responseBody = (await res.json()) as ResponseBody;
 
     expect(res.status).toBe(200);
-    expect(corpo.data.id).toBe(CONVERSA);
+    expect(responseBody.data.id).toBe(CONVERSATION);
     expect(devolverAtendimentoAoAgente, "quem não pediu não pode ganhar devolução").not.toHaveBeenCalled();
-    expect(Object.keys(corpo.data)).not.toContain("devolucao");
+    expect(Object.keys(responseBody.data)).not.toContain("devolucao");
   });
 
-  it("corpo com corpo vazio (cliente antigo) também não devolve", async () => {
-    const res = await chamar();
+  it("does not return control for an empty body from an older client", async () => {
+    const res = await callRoute();
     expect(res.status).toBe(200);
     expect(devolverAtendimentoAoAgente).not.toHaveBeenCalled();
   });
 
-  it("'Manter com a equipe' (`false`): fecha e a trava continua — a regra não é chamada", async () => {
-    const res = await chamar({ expected_revision: 7, devolver_ao_automatico: false });
-    const corpo = (await res.json()) as Resposta;
+  it("keeps control with the team (`false`), closes, and does not call the rule", async () => {
+    const res = await callRoute({ expected_revision: 7, devolver_ao_automatico: false });
+    const responseBody = (await res.json()) as ResponseBody;
 
     expect(res.status).toBe(200);
-    expect(corpo.data.devolucao).toBeUndefined();
+    expect(responseBody.data.devolucao).toBeUndefined();
     expect(devolverAtendimentoAoAgente).not.toHaveBeenCalled();
   });
 });
 
-describe("close — 'Devolver ao automático ao fechar' (o padrão marcado)", () => {
-  it("chama a MESMA regra do botão, com a conversa, a org e o ator humano", async () => {
-    const res = await chamar({ expected_revision: 7, devolver_ao_automatico: true });
-    const corpo = (await res.json()) as Resposta;
+describe("close — 'Return to automation when closing' (checked by default)", () => {
+  it("calls the SAME rule as the button with the conversation, organization, and human actor", async () => {
+    const res = await callRoute({ expected_revision: 7, devolver_ao_automatico: true });
+    const responseBody = (await res.json()) as ResponseBody;
 
     expect(res.status).toBe(200);
-    expect(corpo.data.devolucao).toEqual({ ok: true });
+    expect(responseBody.data.devolucao).toEqual({ ok: true });
     expect(devolverAtendimentoAoAgente).toHaveBeenCalledTimes(1);
-    const [deps, input] = vi.mocked(devolverAtendimentoAoAgente).mock.calls[0]!;
-    expect(deps.organizationId).toBe(ORG);
-    expect(deps.actor).toEqual({ type: "user", id: ATENDENTE, role: "agent" });
-    expect(input).toEqual({ conversationId: CONVERSA, expectedAssignee: null });
-    // Nenhuma origem automática: quem devolveu foi a pessoa, no gesto de fechar.
+    const [dependencies, input] = vi.mocked(devolverAtendimentoAoAgente).mock.calls[0]!;
+    expect(dependencies.organizationId).toBe(ORG);
+    expect(dependencies.actor).toEqual({ type: "user", id: AGENT, role: "agent" });
+    expect(input).toEqual({ conversationId: CONVERSATION, expectedAssignee: null });
+    // No automatic source: the person returned control by closing the conversation.
     expect(input.origem).toBeUndefined();
   });
 
-  it("contato 'sempre atendimento humano': a conversa fecha, a trava CONTINUA e não há log de erro", async () => {
+  it("with a 'always human service' contact, the conversation closes, the lock REMAINS, and no error is logged", async () => {
     vi.mocked(devolverAtendimentoAoAgente).mockResolvedValue({
       ok: false,
       erro: "contato_sempre_humano",
     } as Awaited<ReturnType<typeof devolverAtendimentoAoAgente>>);
 
-    const res = await chamar({ expected_revision: 7, devolver_ao_automatico: true });
-    const corpo = (await res.json()) as Resposta;
+    const res = await callRoute({ expected_revision: 7, devolver_ao_automatico: true });
+    const responseBody = (await res.json()) as ResponseBody;
 
-    // 200, e não 409: o fechamento ACONTECEU. O que a tela precisa saber é que a
-    // IA não voltou — e é isso que viaja no corpo.
+    // 200, not 409: closing SUCCEEDED. The UI needs to know that AI did not
+    // resume, and that is what the response body reports.
     expect(res.status).toBe(200);
-    expect(corpo.data.devolucao).toEqual({ ok: false, motivo: "contato_sempre_humano" });
+    expect(responseBody.data.devolucao).toEqual({ ok: false, motivo: "contato_sempre_humano" });
     expect(logger.error, "recusa esperada não é defeito de banco").not.toHaveBeenCalled();
   });
 
-  it("falha de banco na devolução não derruba o fechamento, mas fica no log", async () => {
+  it("a database error during return does not prevent closing but is logged", async () => {
     vi.mocked(devolverAtendimentoAoAgente).mockResolvedValue({
       ok: false,
       erro: "assignment_conflict",
       detalhe: "deadlock detected",
     } as Awaited<ReturnType<typeof devolverAtendimentoAoAgente>>);
 
-    const res = await chamar({ expected_revision: 7, devolver_ao_automatico: true });
-    const corpo = (await res.json()) as Resposta;
+    const res = await callRoute({ expected_revision: 7, devolver_ao_automatico: true });
+    const responseBody = (await res.json()) as ResponseBody;
 
     expect(res.status).toBe(200);
-    expect(corpo.data.devolucao).toEqual({ ok: false, motivo: "assignment_conflict" });
+    expect(responseBody.data.devolucao).toEqual({ ok: false, motivo: "assignment_conflict" });
     expect(logger.error).toHaveBeenCalledTimes(1);
   });
 
-  it("fechamento que falha (revisão obsoleta) NÃO devolve: 409 sem tocar na trava", async () => {
+  it("does NOT return control when closing fails (stale revision): 409 without changing the lock", async () => {
     vi.mocked(createAdminClient).mockReturnValue({
       rpc: async () => ({ data: null, error: { code: "PT409", message: "rev" } }),
     } as unknown as ReturnType<typeof createAdminClient>);
 
-    const res = await chamar({ expected_revision: 6, devolver_ao_automatico: true });
+    const res = await callRoute({ expected_revision: 6, devolver_ao_automatico: true });
 
     expect(res.status).toBe(409);
     expect(devolverAtendimentoAoAgente, "devolver uma conversa que não fechou desfaria o 409").not.toHaveBeenCalled();
   });
 });
 
-describe("close — devolver ao fechar segue a regra de dono do botão", () => {
-  function conversaDoColega(papel: "agent" | "manager") {
+describe("close — returning control follows the button's assignee rule", () => {
+  function colleagueConversation(role: "agent" | "manager") {
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
-      user: { id: ATENDENTE, idioma: "en" },
-      org: { orgId: ORG, role: papel },
+      user: { id: AGENT, idioma: "en" },
+      org: { orgId: ORG, role },
     } as Awaited<ReturnType<typeof requireRole>>);
     vi.mocked(createClient).mockResolvedValue({
       from: () => ({
@@ -174,38 +174,38 @@ describe("close — devolver ao fechar segue a regra de dono do botão", () => {
           eq: () => ({
             eq: () => ({
               maybeSingle: async () => ({
-                data: { ...CONVERSA_FECHADA, assigned_to_user_id: COLEGA },
+                data: { ...CLOSED_CONVERSATION, assigned_to_user_id: COLLEAGUE },
                 error: null,
               }),
             }),
           }),
         }),
       }),
-      // Quem pode ver pode encerrar: o fechamento em si não é o que se recusa.
+      // Anyone who can view can close; closing itself is not what is denied.
       rpc: async () => ({ data: true, error: null }),
     } as unknown as Awaited<ReturnType<typeof createClient>>);
   }
 
-  it("agente fechando conversa de colega com 'devolver': fecha, mas a trava NÃO é solta", async () => {
-    conversaDoColega("agent");
+  it("an agent closing a colleague's conversation with 'return' closes it but does NOT release the lock", async () => {
+    colleagueConversation("agent");
 
-    const res = await chamar({ expected_revision: 7, devolver_ao_automatico: true });
-    const corpo = (await res.json()) as Resposta;
+    const res = await callRoute({ expected_revision: 7, devolver_ao_automatico: true });
+    const responseBody = (await res.json()) as ResponseBody;
 
     expect(res.status).toBe(200);
-    expect(corpo.data.devolucao).toEqual({ ok: false, motivo: "conversa_de_outro_atendente" });
+    expect(responseBody.data.devolucao).toEqual({ ok: false, motivo: "conversa_de_outro_atendente" });
     expect(devolverAtendimentoAoAgente, "agente não devolve conversa de colega").not.toHaveBeenCalled();
   });
 
-  it("gerente fechando conversa de colega devolve, exigindo que o dono ainda seja o lido", async () => {
-    conversaDoColega("manager");
+  it("a manager closing a colleague's conversation returns control only if the assignee is unchanged", async () => {
+    colleagueConversation("manager");
 
-    const res = await chamar({ expected_revision: 7, devolver_ao_automatico: true });
-    const corpo = (await res.json()) as Resposta;
+    const res = await callRoute({ expected_revision: 7, devolver_ao_automatico: true });
+    const responseBody = (await res.json()) as ResponseBody;
 
     expect(res.status).toBe(200);
-    expect(corpo.data.devolucao).toEqual({ ok: true });
+    expect(responseBody.data.devolucao).toEqual({ ok: true });
     const [, input] = vi.mocked(devolverAtendimentoAoAgente).mock.calls[0]!;
-    expect(input).toEqual({ conversationId: CONVERSA, expectedAssignee: COLEGA });
+    expect(input).toEqual({ conversationId: CONVERSATION, expectedAssignee: COLLEAGUE });
   });
 });
