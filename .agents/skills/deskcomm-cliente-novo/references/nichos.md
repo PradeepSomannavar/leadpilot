@@ -1,21 +1,22 @@
-# Pacotes por nicho — o ponto de partida que a triagem completa
+# Niche packages — a starting point completed during intake
 
-Cada pacote traz: funil (as etapas que o onboarding já oferece, com o passo do agente), vocabulário,
-esqueleto de prompt preenchido, agentes e intenções do roteador (quando vale ter mais de um),
-follow-ups, perguntas de FAQ para pedir à pessoa, itens de memória, capacidades e promessas, e o
-roteiro de teste. **Nada aqui é regra de negócio do cliente** — preço, prazo, política e horário
-vêm da triagem e dos documentos. Onde está entre chaves, preencha; onde não couber, corte.
+Each package includes: a pipeline (stages already offered during onboarding, with the agent step),
+vocabulary, a filled-in prompt template, agents and router intents (when more than one makes
+sense), follow-ups, FAQ questions to ask the user, memory items, capabilities and promises, and
+test scenarios. **Nothing here is a client's business rule** — prices, timelines, policies, and
+hours come from intake and the client's documents. Fill in text in braces; remove anything that
+does not apply.
 
-Capacidades: o pacote **vender** (o padrão do onboarding) já inclui agenda (marcar, remarcar,
+Capabilities: the **vender** package (the onboarding default) already includes the calendar (book, reschedule,
 confirmar), consulta ao catálogo e ao conhecimento, notas e movimentação no funil. As capacidades
 **críticas** (enviar mensagem avulsa, cancelar agenda, fechar caso) nunca entram por pacote — ligue
-uma a uma, explicando o que cada uma permite ao agente fazer sozinho. Skills do produto
+one at a time, explaining what each lets the agent do on its own. Product skills
 `agendamento` e `objecao-preco` já valem para toda organização; "instalar" só serve para
 personalizar o texto.
 
 ---
 
-## Clínica, consultório ou salão
+## Clinic, practice, or salon
 
 **Funil "Agendamentos"**: Novo contato (novo) → Já respondi (contatado) → Entendendo o caso
 (qualificando) → Quer agendar (qualificado) → Escolhendo horário (negociando) → Consulta marcada
@@ -78,7 +79,7 @@ urgência — indicar pronto-atendimento X".
 
 ---
 
-## Imobiliária ou corretor
+## Real estate agency or agent
 
 **Funil "Interessados"**: Novo interessado → Já respondi → Entendendo o que procura →
 Sei o que oferecer → Visitando imóveis → Fechou negócio → Desistiu. **Vocabulário**: cliente =
@@ -102,7 +103,7 @@ um imóvel para anunciar", "vocês financiam?", "posso visitar sábado?".
 
 ---
 
-## Serviços, agência ou obra
+## Services, agency, or construction
 
 **Funil "Orçamentos"**: Pedido novo → Já respondi → Entendendo o projeto → Orçamento enviado →
 Negociando → Fechou → Não fechou. **Vocabulário**: cliente = *cliente*, negócio = *orçamento*,
@@ -125,7 +126,7 @@ vem", "mandei o orçamento e não responderam", "aceita cartão?".
 
 ---
 
-## Curso, mentoria ou infoproduto
+## Course, coaching, or infoproduct
 
 **Funil "Matrículas"**: Novo interessado → Já respondi → Tirando dúvidas → Quer entrar →
 Fechando condições → Matriculado → Desistiu. **Vocabulário**: cliente = *aluno*, negócio =
@@ -149,7 +150,7 @@ aluno e não consigo entrar", "tem desconto?".
 
 ---
 
-## Loja — online ou de rua
+## Store — online or brick-and-mortar
 
 **Funil "Vendas"**: Novo contato → Já respondi → Escolhendo o produto → Vai levar → Aguardando
 pagamento → Pedido pago → Não comprou. **Vocabulário**: cliente = *cliente*, negócio = *pedido*,
@@ -172,7 +173,7 @@ grátis a partir de X. **Teste**: "tem o {produto} no tamanho M?", "quanto fica 
 
 ---
 
-## Escritório de advocacia
+## Law firm
 
 **Funil "Consultas"**: Novo contato → Já respondi → Entendendo o caso → Consulta agendada →
 Consulta realizada → Contrato assinado (ganhou) → Não avançou (perdeu). **Vocabulário**:
