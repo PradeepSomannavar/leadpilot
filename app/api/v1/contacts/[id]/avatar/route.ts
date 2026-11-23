@@ -1,4 +1,4 @@
-/** GET /api/v1/contacts/{id}/avatar — serve a foto de perfil do contato. */
+/** GET /api/v1/contacts/{id}/avatar — serve the contact's profile photo. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -12,10 +12,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** Vida da URL assinada. Curta de propósito: se vazar, expira sozinha. */
+/** Lifetime of the signed URL. Intentionally short: if leaked, it expires quickly. */
 const SIGNED_TTL_SECONDS = 300;
 
-/** Quanto o browser guarda o próprio redirect. */
+/** How long the browser caches the redirect. */
 const BROWSER_CACHE_SECONDS = 240;
 
 export async function GET(
@@ -25,9 +25,9 @@ export async function GET(
   const requestId = randomUUID();
   const { id } = await ctx.params;
 
-  // Porta (b) — servidor. Entra só quem mandou um Bearer no `authorization`:
+  // Door (b) — server. Only requests with a Bearer in `authorization` enter here:
   let orgId: string;
-  let navegador = false;
+  let browserSession = false;
   if (extractBearer(req.headers.get("authorization"))) {
     const authz = await resolveAuthDual(req, {
       requestId,
@@ -36,28 +36,28 @@ export async function GET(
       scope: "contacts:read",
     });
     if (!authz.ok) return authz.response;
-    // Esta rota está em PUBLIC_PATHS, logo não há estrangulamento a montante:
-    // o que não for contado aqui não é contado em lugar nenhum.
-    const teto = await tetoDeEscritaDoToken(authz, "contacts", requestId);
-    if (teto) return teto;
+    // This route is in PUBLIC_PATHS, so there is no upstream rate limit:
+    // anything not counted here is not counted anywhere.
+    const rateLimitResponse = await tetoDeEscritaDoToken(authz, "contacts", requestId);
+    if (rateLimitResponse) return rateLimitResponse;
     orgId = authz.organizationId;
   } else {
-    // Porta (a) — navegador: loadAuthUser + organização ativa, o caminho de
-    // SEMPRE desta rota, sem linha nova de comportamento.
+    // Door (a) — browser: loadAuthUser + active organization, ALWAYS the route's
+    // existing path, with no new behavior.
     const authUser = await loadAuthUser();
-    const ativa = await orgAtivaDaApi(authUser, requestId);
-    if (!ativa.ok) return ativa.response;
-    const activeOrg = ativa.org;
+    const activeOrganizationResult = await orgAtivaDaApi(authUser, requestId);
+    if (!activeOrganizationResult.ok) return activeOrganizationResult.response;
+    const activeOrg = activeOrganizationResult.org;
     if (!activeOrg) {
       return fail("no_active_org", "No active organization.", 403, { requestId });
     }
     orgId = activeOrg.orgId;
-    navegador = true;
+    browserSession = true;
   }
 
-  // A sessão humana respeita o recorte RLS; Bearer mantém o escopo
-  // contacts:read já conferido e a organização da linha do token.
-  if (navegador) {
+  // The human session respects the RLS boundary; Bearer retains the
+  // already-verified contacts:read scope and the token row's organization.
+  if (browserSession) {
     const session = await createClient();
     const { data: visible, error: scopeError } = await session
       .from("contacts")
@@ -70,19 +70,19 @@ export async function GET(
     if (!visible) return comIdDaRequisicao(new Response(null, { status: 404 }), requestId);
   }
   const admin = createAdminClient();
-  // Service role bypassa RLS: o filtro por organization_id é obrigatório e vem
-  // da sessão ou da LINHA DO TOKEN, nunca do path (doutrina do CLAUDE.md).
-  const { data: contato } = await admin
+  // Service role bypasses RLS: the organization_id filter is mandatory and comes
+  // from the session or the TOKEN ROW, never from the path (CLAUDE.md doctrine).
+  const { data: contact } = await admin
     .from("contacts")
     .select("avatar_storage_path, is_anonymized")
     .eq("id", id)
     .eq("organization_id", orgId)
     .maybeSingle();
 
-  const row = contato as { avatar_storage_path?: string | null; is_anonymized?: boolean } | null;
+  const row = contact as { avatar_storage_path?: string | null; is_anonymized?: boolean } | null;
   if (!row?.avatar_storage_path || row.is_anonymized) {
-    // 404 e não erro: "sem foto" é o estado normal da maioria dos contatos, e o
-    // <AvatarFallback> das iniciais assume sozinho.
+    // 404, not an error: "no photo" is normal for most contacts, and the
+    // <AvatarFallback> with initials handles it.
     return comIdDaRequisicao(new Response(null, { status: 404 }), requestId);
   }
 
@@ -94,8 +94,8 @@ export async function GET(
     return comIdDaRequisicao(new Response(null, { status: 404 }), requestId);
   }
 
-  // Response.redirect() devolve headers imutáveis — não dá pra anexar o
-  // Cache-Control depois. Por isso o 307 é montado à mão.
+  // Response.redirect() returns immutable headers — Cache-Control cannot be
+  // added afterward. That's why the 307 is built by hand.
   return comIdDaRequisicao(new Response(null, {
     status: 307,
     headers: {
