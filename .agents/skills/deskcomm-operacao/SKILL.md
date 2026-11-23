@@ -12,18 +12,18 @@ This guide is the starting point for product-use questions after installation is
 It avoids answering from memory: it finds the right area, checks current documentation, and routes
 questions to a specialized guide when they go beyond everyday operations.
 
-## Como agir
+## How to act
 
 1. Identify what the user wants before giving commands.
 2. Prefer the UI when the task can be done there.
 3. Give the path as `Grupo → Tela → Ação`.
 4. Explain the effect of the action and any prerequisites.
 5. For behavior that may have changed, check `README.md`, `docs/current-state.md`,
-   `docs/index.md`, no `CHANGELOG.md` e no código atual.
+   `docs/index.md`, `CHANGELOG.md`, and the current code.
 6. Do not invent fields, buttons, states, or permissions.
 7. Never ask for a secret in chat or repeat keys/tokens in your response.
 
-## Quando usar outra skill
+## When to use another skill
 
 - Installation, updates, VPS, domain, Supabase, broken WhatsApp, or recovery:
   `deskcomm-instalar`.
@@ -42,17 +42,17 @@ questions to a specialized guide when they go beyond everyday operations.
 
 Do not duplicate the specialized procedure here; load the guide responsible for that topic.
 
-## Mapa da interface
+## Interface map
 
 Use `references/mapa-da-interface.md` to answer questions such as:
-- "onde vejo conversas?"
-- "onde altero o funil?"
-- "onde configuro IA?"
-- "onde conecto canais?"
-- "onde vejo métricas?"
-- "onde gerencio equipe e organização?"
+- "where do I see conversations?"
+- "where do I change the pipeline?"
+- "where do I configure AI?"
+- "where do I connect channels?"
+- "where do I see metrics?"
+- "where do I manage the team and organization?"
 
-## Como consultar na hora
+## Looking things up on the spot
 
 The map above can become outdated; this command checks the menu and CHANGELOG in real time.
 Paths are relative to this skill's directory. Use `bash scripts/buscar.sh --menu` to list the
@@ -62,24 +62,24 @@ You can type with or without accents: `prospecao` finds `Prospecção`.
 The command result takes precedence over the files; if they disagree, follow the command and note
 that the file is out of date.
 
-## Mapa de funcionalidades
+## Feature map
 
 Details by area are in `references/funcionalidades/` (each file summarizes what is available):
-- `atendimento.md`: tela de conversa, agenda, radar e avisos que chegam a quem atende.
-- `crm.md`: funil, contatos, empresas, tarefas, campanhas, produtos, propostas e chamadas.
-- `ia.md`: agentes, follow-ups, fluxos, roteadores, conhecimento e supervisão.
-- `canais.md`: conexões, Webhooks, integrações e proteções de envio.
-- `analise.md`: desempenho, relatórios, faturamento e trilhas.
-- `organizacao.md`: conta, empresa, equipe, acesso, LGPD e conversões.
-- `admin-e-plataforma.md`: telas de `/admin` e o que só o dono da VPS vê ou configura.
-- `so-api-ou-sem-tela.md`: o que só existe por rota, token, variável ou rotina, sem tela.
-- `citado-e-nao-encontrado.md`: o que o CHANGELOG cita e não foi achado no menu nem no
-  código; pode ter sido renomeado, movido ou removido — não afirme que existe.
+- `atendimento.md`: the conversation screen, calendar, radar, and alerts that reach service staff.
+- `crm.md`: pipeline, contacts, companies, tasks, campaigns, products, proposals, and calls.
+- `ia.md`: agents, follow-ups, workflows, routers, knowledge, and supervision.
+- `canais.md`: connections, Webhooks, integrations, and sending protections.
+- `analise.md`: performance, reports, revenue, and trails.
+- `organizacao.md`: account, company, team, access, LGPD, and conversions.
+- `admin-e-plataforma.md`: `/admin` screens and what only the VPS owner sees or configures.
+- `so-api-ou-sem-tela.md`: what exists only through a route, token, variable, or routine, with no screen.
+- `citado-e-nao-encontrado.md`: what the CHANGELOG mentions but was not found in the menu or
+  code; it may have been renamed, moved, or removed — do not claim it exists.
 
 Each feature includes "since <version>" (the version in which it appeared; baseline version 1.0.0
 is included).
 
-## Resposta padrão para "onde fica X?"
+## Standard answer for "where is X?"
 
 Respond in this order:
 
@@ -89,7 +89,7 @@ Respond in this order:
 4. **Afterward:** what changes/where to verify it.
 5. **If it does not appear:** which permission, setting, or state to check.
 
-## Resposta padrão para "como faço X?"
+## Standard answer for "how do I do X?"
 
 1. Confirm the goal.
 2. List only the UI steps that are necessary.
@@ -97,7 +97,7 @@ Respond in this order:
 4. Explain how to verify that it worked.
 5. If the task requires infrastructure, code, or customer setup, route it to the relevant guide.
 
-## Fonte de verdade
+## Source of truth
 
 Precedence when sources disagree:
 
