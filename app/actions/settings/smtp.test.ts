@@ -84,11 +84,11 @@ beforeEach(() => {
 
 describe("the SMTP server address does not reach the screen raw (issue #2804)", () => {
   it("⭐ the `_` in the container name (the reported case) is ACCEPTED — item 2 decision", async () => {
-    const r = await updateSmtp(entrada({ host: ENDERECO_DO_RELATO }));
+    const r = await updateSmtp(entrada({ host: REPORTED_ADDRESS }));
 
     expect(r).toEqual({ ok: true });
     expect(deps.upsert, "o endereço aceito não chegou à escrita").toHaveBeenCalledWith(
-      expect.objectContaining({ smtp_host: ENDERECO_DO_RELATO }),
+      expect.objectContaining({ smtp_host: REPORTED_ADDRESS }),
       expect.anything(),
     );
   });
@@ -204,7 +204,7 @@ describe("the screen rule and the database rule are the same (#2804)", () => {
   ])("%s declares, last, the same format as lib/email/config.ts", (file) => {
     const format = lastFormatInSql(file);
     // Positive control: a scan that finds nothing must not pass as "all good".
-    expect(formato).toBeDefined();
-    expect(formato).toBe(FONTE_DO_FORMATO_DO_ENDERECO);
+    expect(format).toBeDefined();
+    expect(format).toBe(FONTE_DO_FORMATO_DO_ENDERECO);
   });
 });
