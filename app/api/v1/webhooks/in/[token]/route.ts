@@ -1,4 +1,4 @@
-/** POST /api/v1/webhooks/in/[token] — captação pública de leads. */
+/** POST /api/v1/webhooks/in/[token] — public lead capture. */
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -76,27 +76,27 @@ function findRawPhoneIfUnnormalized(payload: Record<string, unknown>, fieldMap: 
   return null;
 }
 
-/** O que um lead JÁ GRAVADO tem de diferente do que este envio trouxe (#2316). */
-function camposQueMudaram(
-  atuais: Record<string, unknown>,
-  novos: Record<string, unknown>,
+/** What an ALREADY SAVED lead has different from what this submission brought (#2316). */
+function changedFields(
+  current: Record<string, unknown>,
+  incoming: Record<string, unknown>,
 ): Record<string, unknown> {
-  const mudou: Record<string, unknown> = {};
-  for (const [chave, valor] of Object.entries(novos)) {
-    if (String(atuais[chave] ?? "") !== String(valor)) mudou[chave] = valor;
+  const changed: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(incoming)) {
+    if (String(current[key] ?? "") !== String(value)) changed[key] = value;
   }
-  return mudou;
+  return changed;
 }
 
-/** A etapa que este envio PEDIU (#2316), resolvida no funil do PRÓPRIO lead. */
-async function etapaAlvoDoEnvio(
+/** The stage this submission ASKED FOR (#2316), resolved in the lead's OWN pipeline. */
+async function targetStageForSubmission(
   admin: SupabaseClient,
   organizationId: string,
   pipelineId: string,
-  stageAtualId: string | null,
-  indicado: string | null,
+  currentStageId: string | null,
+  requested: string | null,
 ): Promise<string | null> {
-  if (!indicado || !pipelineId) return null;
+  if (!requested || !pipelineId) return null;
   const { data, error } = await admin
     .from("crm_stages")
     .select("id, name, position")
@@ -104,8 +104,8 @@ async function etapaAlvoDoEnvio(
     .eq("pipeline_id", pipelineId)
     .order("position", { ascending: true });
   if (error) {
-    // Abrir o card não pode morrer por causa de um campo de etapa: o resto do
-    // envio continua sendo aplicado e a recusa fica no log.
+    // Opening the card must not die because of a stage field: the rest of the
+    // submission keeps being applied and the refusal stays in the log.
     logger.error("[webhooks.in] não foi possível ler as etapas do funil do lead", {
       pipelineId,
       errorCode: error.code,
@@ -113,21 +113,21 @@ async function etapaAlvoDoEnvio(
     });
     return null;
   }
-  const etapas = (data ?? []) as Array<{ id: string; name: string | null; position: number | null }>;
-  const alvo =
-    etapas.find((e) => e.id === indicado) ??
-    etapas.find((e) => (e.name ?? "").trim().toLowerCase() === indicado.trim().toLowerCase());
-  if (!alvo) {
+  const stages = (data ?? []) as Array<{ id: string; name: string | null; position: number | null }>;
+  const target =
+    stages.find((e) => e.id === requested) ??
+    stages.find((e) => (e.name ?? "").trim().toLowerCase() === requested.trim().toLowerCase());
+  if (!target) {
     logger.warn("[webhooks.in] etapa pedida no envio não existe no funil do lead", {
       pipelineId,
-      etapa: indicado,
+      etapa: requested,
     });
     return null;
   }
-  const indiceAtual = etapas.findIndex((e) => e.id === stageAtualId);
-  const indiceAlvo = etapas.findIndex((e) => e.id === alvo.id);
-  if (indiceAtual < 0 || indiceAlvo <= indiceAtual) return null;
-  return alvo.id;
+  const currentIndex = stages.findIndex((e) => e.id === currentStageId);
+  const targetIndex = stages.findIndex((e) => e.id === target.id);
+  if (currentIndex < 0 || targetIndex <= currentIndex) return null;
+  return target.id;
 }
 
 export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
@@ -170,23 +170,23 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
   }
 
-  // A ORIGEM, lida uma vez e usada em todos os desfechos abaixo — inclusive nos
-  // que recusam.
-  const origemDaCaptacao = {
+  // THE ORIGIN, read once and used in every outcome below — including the
+  // ones that refuse.
+  const captureOrigin = {
     remoteIp: ipDoClienteParaInet(req.headers),
     userAgent: req.headers.get("user-agent"),
     origin: origemDaPagina(req.headers),
     requestId,
   };
-  const fonteDaCaptacao = {
+  const captureSource = {
     organizationId: source.organization_id as string,
     webhookSourceId: source.id as string,
     sourceName: (source.name as string) ?? "Unnamed source",
   };
 
   const sigHeader = req.headers.get(HEADER_ASSINATURA_DE_ENTRADA);
-  // secret cifrado at-rest (migration 0041). A fonte que TEM segredo exige
-  // assinatura;
+  // secret encrypted at rest (migration 0041). The source that HAS a secret requires
+  // a signature;
   let sourceSecret: string | null = null;
   let recusa: MotivoDaRecusa | null = null;
   if (source.secret_encrypted) {
@@ -212,8 +212,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       metadata: { reason: recusa },
     });
     await registrarCaptacao(admin, {
-      ...fonteDaCaptacao,
-      ...origemDaCaptacao,
+      ...captureSource,
+      ...captureOrigin,
       outcome: "recusado",
       rejectReason: recusa,
     });
@@ -235,7 +235,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     raw_body: rawBody,
     payload_parsed: payload,
     signature_header: sigHeader ?? null,
-    // Daqui só passa fonte sem segredo ou assinatura que conferiu.
+    // Only a source with no secret, or a signature that checked out, gets past here.
     valid_signature: true,
     event_type: "lead_capture.received",
     external_id: null,
@@ -243,34 +243,34 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     attempts: 0,
   });
 
-  // Respondi manda `{ form: {...}, respondent: { answers: {...} } }` — dois
-  // níveis aninhados que o mapeador genérico descarta por desenho (ele só lê …
+  // Respondi sends `{ form: {...}, respondent: { answers: {...} } }` — two
+  // nested levels that the generic mapper discards by design (it only reads …
   const respondiMapped: RespondiMapped | null = isRespondiPayload(payload)
     ? mapRespondiPayload(payload)
     : null;
 
-  // RD Station manda `{ leads: [ {...} ] }` — mesmo problema do Respondi (o
-  // mapeador genérico só lê chave de topo). Detecta a forma UMA vez;
+  // RD Station sends `{ leads: [ {...} ] }` — same problem as Respondi (the
+  // generic mapper only reads top-level keys). It detects the shape ONCE;
   const rdStationMapped: RdStationMapped | null =
     respondiMapped === null && isRdStationPayload(payload)
       ? mapRdStationPayload(payload)
       : null;
 
-  // Elementor Pro manda `fields[<id>][value]` (colchetes, uma linha por
-  // propriedade) — mesmo problema: nenhuma chave de topo chama `nome`.
+  // Elementor Pro sends `fields[<id>][value]` (brackets, one line per
+  // property) — same problem: no top-level key is called `nome`.
   const elementorMapped: ElementorMapped | null =
     respondiMapped === null && rdStationMapped === null && isElementorPayload(payload)
       ? mapElementorPayload(payload)
       : null;
 
-  // Idempotência (spec §5): `external_id` é campo reservado do envio — quem
-  // integra via sistema (Zapier/n8n/loja) manda o ID único do disparo e o …
+  // Idempotency (spec §5): `external_id` is a reserved field of the submission — whoever
+  // integrates through a system (Zapier/n8n/store) sends the unique ID of the send and the …
   const externalIdRaw = payload["external_id"];
   const externalId =
     typeof externalIdRaw === "string" && externalIdRaw.trim()
       ? externalIdRaw.trim().slice(0, 255)
-      // O MESMO corte do ramo acima. A assimetria era de uma linha e o desfecho
-      // não:
+      // The SAME cut as the branch above. The asymmetry was one line and the
+      // outcome was not:
       : (respondiMapped?.externalId?.slice(0, 255) ??
         rdStationMapped?.externalId?.slice(0, 255) ??
         null);
@@ -283,15 +283,15 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   };
 
   /**
-   * O lead que já existe com este `external_id` — com o que o reenvio precisa
-   * para decidir entre ATUALIZAR (#2316) e reenvio comum:
+   * The lead that already exists with this `external_id` — with whatever the resend needs
+   * to decide between UPDATING (#2316) and a plain resend:
    */
-  type LeadExistente = {
+  type ExistingLead = {
     id: string;
     contactId: string | null;
     /**
-     * A fonte que CRIOU este card (#2316). É a coluna durável
-     * `crm_leads.webhook_source_id` (migration 0683), e não o histórico de …
+     * The source that CREATED this card (#2316). It is the durable column
+     * `crm_leads.webhook_source_id` (migration 0683), and not the history of …
      */
     webhookSourceId: string | null;
     title: string | null;
@@ -300,9 +300,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     stageId: string | null;
   };
 
-  const COLUNAS_DO_CARD_POR_ID =
+  const CARD_BY_ID_COLUMNS =
     "id, contact_id, webhook_source_id, title, custom_fields, pipeline_id, stage_id";
-  const montarCardPorId = (data: Record<string, unknown>): LeadExistente => ({
+  const buildCardById = (data: Record<string, unknown>): ExistingLead => ({
     id: data.id as string,
     contactId: (data.contact_id as string | null) ?? null,
     webhookSourceId: (data.webhook_source_id as string | null) ?? null,
@@ -312,40 +312,40 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     stageId: (data.stage_id as string | null) ?? null,
   });
   /**
-   * O card que este `external_id` JÁ IDENTIFICA (#2316) — a régua que manda no
-   * reenvio e no `stage` reservado.
+   * The card this `external_id` ALREADY IDENTIFIES (#2316) — the ruler that governs
+   * the resend and the reserved `stage`.
    */
-  const findLeadByExternalId = async (): Promise<LeadExistente | null> => {
+  const findLeadByExternalId = async (): Promise<ExistingLead | null> => {
     if (!externalId) return null;
     const { data } = await admin
       .from("crm_leads")
-      .select(COLUNAS_DO_CARD_POR_ID)
+      .select(CARD_BY_ID_COLUMNS)
       .eq("organization_id", source.organization_id)
       .eq("source", "webhook")
       .eq("external_id", externalId)
       .maybeSingle();
-    if (data) return montarCardPorId(data);
+    if (data) return buildCardById(data);
     const { data: carimbado } = await admin
       .from("crm_leads")
-      .select(COLUNAS_DO_CARD_POR_ID)
+      .select(CARD_BY_ID_COLUMNS)
       .eq("organization_id", source.organization_id)
       .eq("webhook_source_id", source.id)
       .eq("external_id", externalId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    return carimbado ? montarCardPorId(carimbado) : null;
+    return carimbado ? buildCardById(carimbado) : null;
   };
 
   const fieldMap = (source.field_map ?? {}) as FieldMap;
-  // external_id não é dado do lead — sai do payload antes do mapeamento pra
-  // não virar custom_field (o log de recebimento acima preserva o original). …
+  // external_id is not lead data — it leaves the payload before the mapping so it
+  // does not become a custom_field (the receipt log above keeps the original). …
   const { external_id: _reservedExternalId, stage: _reservedStage, ...payloadForMapping } = payload;
-  /** O que o envio pediu de etapa, lido do corpo CRU. */
-  const etapaPedida =
+  /** What the submission asked for in stage, read from the RAW body. */
+  const requestedStage =
     typeof _reservedStage === "string" && _reservedStage.trim() ? _reservedStage.trim() : null;
-  // O mapeamento vem ANTES da deduplicação (era depois) porque o histórico
-  // registra os DADOS também do envio repetido — sem isso, o retry de uma …
+  // The mapping comes BEFORE the deduplication (it used to come after) because the history
+  // records the DATA of the repeated submission too — without that, the retry of a …
   const mapped =
     respondiMapped ??
     rdStationMapped ??
@@ -356,12 +356,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     if (rawPhone) mapped.source_metadata.raw_phone = rawPhone;
   }
 
-  const camposConfigurados = webhookFormFieldsSchema.safeParse(source.form_fields ?? []);
-  const tipagem = normalizarCamposNumericos(payload, camposConfigurados.success ? camposConfigurados.data : []);
+  const configuredFields = webhookFormFieldsSchema.safeParse(source.form_fields ?? []);
+  const tipagem = normalizarCamposNumericos(payload, configuredFields.success ? configuredFields.data : []);
   if (tipagem.invalidKeys.length > 0) {
     await registrarCaptacao(admin, {
-      ...fonteDaCaptacao,
-      ...origemDaCaptacao,
+      ...captureSource,
+      ...captureOrigin,
       capturedName: mapped.name,
       capturedPhone: mapped.phone,
       capturedEmail: mapped.email,
@@ -379,15 +379,15 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   }
   Object.assign(mapped.custom_fields, tipagem.values);
 
-  /** O que o formulário trouxe, do jeito que a tela de histórico mostra. */
-  // O aceite é evidência de captação, não resposta comercial no card.
+  /** What the form brought, the way the history screen shows it. */
+  // The acceptance is capture evidence, not a business reply on the card.
   if (source.authorize_ai_on_capture) {
     for (const key of ["ai_service_consent", "submission_status", "ai_service_consent_version"]) {
       delete mapped.custom_fields[key];
     }
   }
 
-  const dadosDaCaptacao = {
+  const captureData = {
     capturedName: mapped.name,
     capturedPhone: mapped.phone,
     capturedEmail: mapped.email,
@@ -395,55 +395,55 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     utm: mapped.source_metadata,
   };
 
-  /** O fecho de um reenvio: o `external_id` já aponta para um card (#2316). */
-  const fecharReenvio = async (
-    lead: LeadExistente,
-    contactIdDoEnvio: string | null,
+  /** The closing of a resend: the `external_id` already points to a card (#2316). */
+  const closeResend = async (
+    lead: ExistingLead,
+    submissionContactId: string | null,
   ): Promise<NextResponse> => {
-    /** O reenvio de sempre: nada muda no card, 200 com o lead existente. */
-    const fecharComoReenvio = async (): Promise<NextResponse> => {
+    /** The usual resend: nothing changes on the card, 200 with the existing lead. */
+    const closeAsResend = async (): Promise<NextResponse> => {
       await registrarCaptacao(admin, {
-        ...fonteDaCaptacao,
-        ...origemDaCaptacao,
-        ...dadosDaCaptacao,
+        ...captureSource,
+        ...captureOrigin,
+        ...captureData,
         leadId: lead.id,
-        contactId: contactIdDoEnvio ?? lead.contactId,
+        contactId: submissionContactId ?? lead.contactId,
         outcome: "duplicado",
       });
       return respondWithLead(lead.id);
     };
 
-    // PORTÃO 1 — a opção é da fonte, e nasce desligada.
-    if (!source.update_existing_lead_on_capture) return fecharComoReenvio();
-    // PORTÃO 2 — só o card que ESTA fonte criou.
-    if (lead.webhookSourceId !== source.id) return fecharComoReenvio();
-    // PORTÃO 3 — card de titular ANONIMIZADO não recebe dado de volta.
+    // GATE 1 — the option belongs to the source, and starts off.
+    if (!source.update_existing_lead_on_capture) return closeAsResend();
+    // GATE 2 — only the card THIS source created.
+    if (lead.webhookSourceId !== source.id) return closeAsResend();
+    // GATE 3 — a card of an ANONYMIZED data subject does not get data back.
     if (lead.contactId) {
-      const { data: titular, error: erroTitular } = await admin
+      const { data: titular, error: subjectError } = await admin
         .from("contacts")
         .select("is_anonymized")
         .eq("organization_id", source.organization_id)
         .eq("id", lead.contactId)
         .maybeSingle();
-      if (erroTitular || titular?.is_anonymized === true) return fecharComoReenvio();
+      if (subjectError || titular?.is_anonymized === true) return closeAsResend();
     }
 
-    const campos = camposQueMudaram(lead.customFields, mapped.custom_fields);
-    // O título vem do nome só nos caminhos que usam o mapeador genérico (RD
-    // Station e Elementor também):
-    const tituloMudou = !respondiMapped && !!mapped.name && mapped.name !== lead.title;
-    const etapaAlvo = await etapaAlvoDoEnvio(
+    const fields = changedFields(lead.customFields, mapped.custom_fields);
+    // The title comes from the name only on the paths that use the generic mapper (RD
+    // Station and Elementor too):
+    const titleChanged = !respondiMapped && !!mapped.name && mapped.name !== lead.title;
+    const targetStage = await targetStageForSubmission(
       admin,
       source.organization_id as string,
       lead.pipelineId,
       lead.stageId,
-      etapaPedida,
+      requestedStage,
     );
 
-    // Mesmo envio repetido: nada é recriado — a ferramenta que reenviou recebe
-    // sucesso e para de tentar.
-    if (Object.keys(campos).length === 0 && !tituloMudou && etapaAlvo === null) {
-      return fecharComoReenvio();
+    // Same submission repeated: nothing is recreated — the tool that resent it gets
+    // success and stops trying.
+    if (Object.keys(fields).length === 0 && !titleChanged && targetStage === null) {
+      return closeAsResend();
     }
 
     const ctxDoLead: HandlerCtx = {
@@ -452,25 +452,25 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       requestId,
     };
     try {
-      if (Object.keys(campos).length > 0 || tituloMudou) {
+      if (Object.keys(fields).length > 0 || titleChanged) {
         await updateLeadHandler(
           admin,
           ctxDoLead,
           lead.id,
           {
-            ...(tituloMudou && mapped.name ? { title: mapped.name } : {}),
-            ...(Object.keys(campos).length > 0 ? { custom_fields: campos } : {}),
+            ...(titleChanged && mapped.name ? { title: mapped.name } : {}),
+            ...(Object.keys(fields).length > 0 ? { custom_fields: fields } : {}),
           },
-          // #3508: o formulário é de terceiro e a lista do funil é nossa — o
-          // valor que não casa entra como veio, em vez de transformar o card …
+          // #3508: the form belongs to a third party and the pipeline list is ours — the
+          // value that does not match goes in as it came, instead of turning the card …
           { manterForaDaLista: true },
         );
       }
-      if (etapaAlvo) {
-        await moveLeadHandler(admin, ctxDoLead, lead.id, { to_stage_id: etapaAlvo });
+      if (targetStage) {
+        await moveLeadHandler(admin, ctxDoLead, lead.id, { to_stage_id: targetStage });
       }
     } catch (err) {
-      // O card JÁ existe e este envio veio de uma ferramenta que reenvia:
+      // The card ALREADY exists and this submission came from a tool that resends:
       logger.error("[webhooks.in] reenvio com dado novo não pôde atualizar o card", {
         organizationId: source.organization_id,
         webhookSourceId: source.id,
@@ -481,11 +481,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
 
     await registrarCaptacao(admin, {
-      ...fonteDaCaptacao,
-      ...origemDaCaptacao,
-      ...dadosDaCaptacao,
+      ...captureSource,
+      ...captureOrigin,
+      ...captureData,
       leadId: lead.id,
-      contactId: contactIdDoEnvio ?? lead.contactId,
+      contactId: submissionContactId ?? lead.contactId,
       outcome: "atualizado",
     });
     return respondWithLead(lead.id);
@@ -493,17 +493,17 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   const deduped = await findLeadByExternalId();
   if (deduped) {
-    return fecharReenvio(deduped, null);
+    return closeResend(deduped, null);
   }
 
   if (!mapped.name && !mapped.phone && !mapped.email) {
-    // O desfecho mais importante de registrar: quem colou o endereço num
-    // formulário com nomes de campo que não reconhecemos recebe 400 e, até …
+    // The most important outcome to record: whoever pasted the address into a
+    // form with field names we do not recognize gets 400 and, until …
     await registrarCaptacao(admin, {
-      ...fonteDaCaptacao,
-      ...origemDaCaptacao,
-      // O payload CRU, e não `mapped.custom_fields`: o que quem depura precisa
-      // ver é exatamente com que nomes os campos chegaram.
+      ...captureSource,
+      ...captureOrigin,
+      // The RAW payload, and not `mapped.custom_fields`: what whoever debugs needs
+      // to see is exactly which names the fields arrived with.
       fields: payload,
       outcome: "recusado",
       rejectReason: "sem_campo_mapeavel",
@@ -511,13 +511,13 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     return fail("invalid_request", "No mappable field (name/phone/email).", 400, { requestId });
   }
 
-  // Contato: upsert por telefone (se houver) — reusa a coluna E.164 canônica.
+  // Contact: upsert by phone (if any) — reuses the canonical E.164 column.
   // is_merged_into null:
   /**
-   * O que ESTE envio afirma sobre consentimento — ou nada, que é o caso mais
-   * importante de acertar.
+   * What THIS submission states about consent — or nothing, which is the most
+   * important case to get right.
    */
-  const consentDoEnvio = (() => {
+  const submissionConsent = (() => {
     if (!respondiMapped) return null;
     if (respondiMapped.consent.detectedVia === "not_found") return null;
     const formId = respondiMapped.custom_fields.respondi_form_id ?? null;
@@ -527,30 +527,30 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   })();
 
   let contactId: string | undefined;
-  // Nome do contato JÁ EXISTENTE que este envio casou (não o que acabou de
-  // criar — um contato novo nunca conflita com ele mesmo).
+  // Name of the ALREADY EXISTING contact this submission matched (not the one just
+  // created — a new contact never conflicts with itself).
   let existingContactName: string | null | undefined;
-  // Nasceu neste request? O INSERT já grava o consentimento com a forma certa;
-  // a reconciliação abaixo existe só para quem JÁ era contato.
-  let contatoNasceuAqui = false;
+  // Was it born in this request? The INSERT already writes the consent in the right shape;
+  // the reconciliation below exists only for whoever ALREADY was a contact.
+  let contactCreatedHere = false;
 
-  /** O que os dois caminhos (telefone e e-mail) devolvem — um tipo só. */
-  type ContatoAchado = { data: { id: string; name: string | null } | null };
+  /** What both paths (phone and email) return — a single type. */
+  type FoundContact = { data: { id: string; name: string | null } | null };
 
-  // Os dois índices de busca ficam FORA do `if (mapped.phone)` porque o e-mail
-  // também é identificador de contato (#3719).
+  // Both lookup indexes stay OUTSIDE `if (mapped.phone)` because the email
+  // is also a contact identifier (#3719).
 
-  // ⚠️ QUAL GRAFIA VENCE é decidido por `escolherContatoCanonico`, e não pelo
-  // banco. Isto era `.in(variantes).limit(1)` SEM `order by`:
-  const selectActiveByPhone = async (): Promise<ContatoAchado> => ({
+  // ⚠️ WHICH SPELLING WINS is decided by `escolherContatoCanonico`, and not by the
+  // database. This used to be `.in(variants).limit(1)` WITHOUT `order by`:
+  const selectActiveByPhone = async (): Promise<FoundContact> => ({
     data: mapped.phone
       ? await encontrarContatoPorTelefoneComNome(admin, source.organization_id, mapped.phone)
       : null,
   });
 
-  // uniq_contacts_org_email (baseline.sql) é um SEGUNDO índice único parcial,
-  // independente de uniq_contacts_org_phone — um INSERT pode colidir nele …
-  const selectActiveByEmail = (): PromiseLike<ContatoAchado> | null => {
+  // uniq_contacts_org_email (baseline.sql) is a SECOND partial unique index,
+  // independent of uniq_contacts_org_phone — an INSERT may collide on it …
+  const selectActiveByEmail = (): PromiseLike<FoundContact> | null => {
     if (!mapped.email) return null;
     return admin
       .from("contacts")
@@ -561,68 +561,68 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       .maybeSingle();
   };
 
-  /** O ENVIO COMPLETA O CONTATO QUE REAPROVEITA (#3719). */
-  const completarDoEnvio = async (
-    contato: string,
-    coluna: "phone_number" | "email",
-    valor: string,
+  /** THE SUBMISSION COMPLETES THE CONTACT IT REUSES (#3719). */
+  const completeFromSubmission = async (
+    contactToComplete: string,
+    column: "phone_number" | "email",
+    value: string,
   ): Promise<boolean> => {
-    const { data: gravado, error: erroDeGravacao } = await admin
+    const { data: saved, error: writeError } = await admin
       .from("contacts")
-      .update({ [coluna]: valor })
-      .eq("id", contato)
+      .update({ [column]: value })
+      .eq("id", contactToComplete)
       .eq("organization_id", source.organization_id)
       .eq("is_personal", false)
       .eq("is_anonymized", false)
-      .is(coluna, null)
+      .is(column, null)
       .select("id")
       .maybeSingle();
-    if (erroDeGravacao) {
+    if (writeError) {
       logger.error("[webhooks.inbound] contact fill failed", {
         webhookSourceId: source.id,
         organizationId: source.organization_id,
-        contactId: contato,
-        column: coluna,
-        errorCode: erroDeGravacao.code,
-        errorMessage: erroDeGravacao.message,
+        contactId: contactToComplete,
+        column: column,
+        errorCode: writeError.code,
+        errorMessage: writeError.message,
       });
       return false;
     }
-    // `null` = o contato já tinha valor e a guarda `is(coluna, null)` não casou
-    // nenhuma linha. Não houve transição, então não há evento a emitir.
-    return Boolean(gravado);
+    // `null` = the contact already had a value and the `is(coluna, null)` guard matched
+    // no rows. There was no transition, so there is no event to emit.
+    return Boolean(saved);
   };
 
-  /** O CONTATO GANHOU TELEFONE POR ESTE ENVIO — e a automação precisa saber. */
-  const completarTelefoneDoEnvio = async (contato: string): Promise<void> => {
+  /** THE CONTACT GAINED A PHONE THROUGH THIS SUBMISSION — and the automation needs to know. */
+  const completePhoneFromSubmission = async (contactToComplete: string): Promise<void> => {
     if (!mapped.phone) return;
-    if (!(await completarDoEnvio(contato, "phone_number", mapped.phone))) return;
-    const { error: erroDoEvento } = await admin.rpc("emit_event", {
+    if (!(await completeFromSubmission(contactToComplete, "phone_number", mapped.phone))) return;
+    const { error: eventError } = await admin.rpc("emit_event", {
       p_event_type: "contact.phone_added",
       p_entity_kind: "contact",
-      p_entity_id: contato,
+      p_entity_id: contactToComplete,
       p_payload: { phone_number: mapped.phone },
       p_metadata: { request_id: requestId },
       p_organization_id: source.organization_id,
     });
-    if (erroDoEvento) {
+    if (eventError) {
       logger.error("[webhooks.inbound] emit_event contact.phone_added failed", {
         webhookSourceId: source.id,
         organizationId: source.organization_id,
-        contactId: contato,
-        errorMessage: erroDoEvento.message,
+        contactId: contactToComplete,
+        errorMessage: eventError.message,
       });
     }
   };
 
-  // Consentimento explícito só quando o Respondi confirmou concessão — recusa
-  // NUNCA vira concessão por omissão. E a recusa é GRAVADA, não omitida:
-  const camposDoContatoNovo = (nome: string) => ({
-    name: nome,
+  // Explicit consent only when Respondi confirmed a grant — a refusal
+  // NEVER becomes a grant by omission. And the refusal IS WRITTEN, not omitted:
+  const newContactFields = (contactName: string) => ({
+    name: contactName,
     email: mapped.email,
     source: "webhook",
     source_metadata: { ...mapped.source_metadata, webhook_source_id: source.id },
-    ...(consentDoEnvio ? { consent: consentDoEnvio } : {}),
+    ...(submissionConsent ? { consent: submissionConsent } : {}),
   });
 
   if (mapped.phone) {
@@ -630,36 +630,36 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     if (existing) {
       contactId = existing.id as string;
       existingContactName = existing.name as string | null;
-      // Achado pelo TELEFONE: ele é o identificador e manda. O e-mail do envio
-      // só completa a ficha se ela não tiver nenhum — e nunca troca o que já …
-      if (mapped.email) await completarDoEnvio(contactId, "email", mapped.email);
+      // Found by PHONE: it is the identifier and it rules. The submission's email
+      // only completes the record if it has none — and never replaces what already …
+      if (mapped.email) await completeFromSubmission(contactId, "email", mapped.email);
     } else {
       const { data: created, error: insertErr } = await admin
         .from("contacts")
         .insert({
           organization_id: source.organization_id,
-          ...camposDoContatoNovo(mapped.name ?? mapped.phone),
+          ...newContactFields(mapped.name ?? mapped.phone),
           phone_number: mapped.phone,
         })
         .select("id")
         .maybeSingle();
       if (insertErr) {
         if (insertErr.code === "23505") {
-          // Corrida OU duplicidade real: outro contato já existe com o mesmo
-          // TELEFONE (corrida clássica:
+          // Race OR real duplication: another contact already exists with the same
+          // PHONE (classic race:
           const { data: winnerByPhone } = await selectActiveByPhone();
           if (winnerByPhone) {
             contactId = winnerByPhone.id as string;
             existingContactName = winnerByPhone.name as string | null;
-            if (mapped.email) await completarDoEnvio(contactId, "email", mapped.email);
+            if (mapped.email) await completeFromSubmission(contactId, "email", mapped.email);
           } else {
             const byEmail = selectActiveByEmail();
             const { data: winnerByEmail } = byEmail ? await byEmail : { data: null };
             contactId = (winnerByEmail?.id as string | undefined) ?? undefined;
             existingContactName = (winnerByEmail?.name as string | null | undefined) ?? undefined;
-            // ⭐ O SEGUNDO DEFEITO DO #3719 ESTAVA AQUI. O vencedor veio pelo
-            // índice de E-MAIL, e o telefone DESTE envio era inédito:
-            if (contactId) await completarTelefoneDoEnvio(contactId);
+            // ⭐ THE SECOND DEFECT OF #3719 WAS HERE. The winner came through the
+            // EMAIL index, and the phone of THIS submission was brand new:
+            if (contactId) await completePhoneFromSubmission(contactId);
           }
         } else {
           logger.error("[webhooks.inbound] contact insert failed", {
@@ -671,12 +671,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         }
       } else {
         contactId = (created?.id as string | undefined) ?? undefined;
-        contatoNasceuAqui = contactId !== undefined;
+        contactCreatedHere = contactId !== undefined;
       }
     }
   } else if (mapped.email) {
-    // Sem telefone, o E-MAIL é o único identificador do envio — e é o caso
-    // mais comum de uma isca (material, newsletter, e-book).
+    // Without a phone, the EMAIL is the only identifier of the submission — and it is the
+    // most common case of a lead magnet (material, newsletter, e-book).
     const byEmail = selectActiveByEmail();
     const { data: existing } = byEmail ? await byEmail : { data: null };
     if (existing) {
@@ -687,15 +687,15 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         .from("contacts")
         .insert({
           organization_id: source.organization_id,
-          ...camposDoContatoNovo(mapped.name ?? mapped.email),
+          ...newContactFields(mapped.name ?? mapped.email),
         })
         .select("id")
         .maybeSingle();
       if (insertErr) {
         if (insertErr.code === "23505") {
-          // Dois envios simultâneos do mesmo e-mail sem telefone:
-          const concorrente = selectActiveByEmail();
-          const { data: winner } = concorrente ? await concorrente : { data: null };
+          // Two simultaneous submissions of the same email without a phone:
+          const competitor = selectActiveByEmail();
+          const { data: winner } = competitor ? await competitor : { data: null };
           contactId = (winner?.id as string | undefined) ?? undefined;
           existingContactName = (winner?.name as string | null | undefined) ?? undefined;
         } else {
@@ -708,24 +708,24 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         }
       } else {
         contactId = (created?.id as string | undefined) ?? undefined;
-        contatoNasceuAqui = contactId !== undefined;
+        contactCreatedHere = contactId !== undefined;
       }
     }
   }
 
-  /** A ATRIBUIÇÃO DE ANÚNCIO do lead de formulário (issues #2317 e #3149). */
+  /** THE AD ATTRIBUTION of the form lead (issues #2317 and #3149). */
   if (contactId) {
-    const atribuicao = extrairAtribuicaoDoInbound(mapped.source_metadata);
-    if (atribuicao) {
-      await estamparAtribuicaoDoContato(admin, source.organization_id, contactId, atribuicao);
+    const attribution = extrairAtribuicaoDoInbound(mapped.source_metadata);
+    if (attribution) {
+      await estamparAtribuicaoDoContato(admin, source.organization_id, contactId, attribution);
     }
   }
 
-  /** O contato que JÁ EXISTIA também recebe a resposta DESTE envio. */
-  if (consentDoEnvio && contactId && !contatoNasceuAqui) {
+  /** The contact that ALREADY EXISTED also gets the reply from THIS submission. */
+  if (submissionConsent && contactId && !contactCreatedHere) {
     const { error: eConsent } = await admin
       .from("contacts")
-      .update({ consent: consentDoEnvio })
+      .update({ consent: submissionConsent })
       .eq("id", contactId)
       .eq("organization_id", source.organization_id);
     if (eConsent) {
@@ -738,11 +738,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
   }
 
-  // Classificação inicial (só Respondi por ora — os motivos de
-  // desqualificação/revisão e o campo de orçamento são específicos do form …
-  let classificacaoInicial: ResultadoClassificacaoInicial | null = null;
+  // Initial classification (Respondi only for now — the disqualification/review
+  // reasons and the budget field are specific to the form …
+  let initialClassification: ResultadoClassificacaoInicial | null = null;
   if (respondiMapped) {
-    classificacaoInicial = classificarLeadInicial({
+    initialClassification = classificarLeadInicial({
       customFields: respondiMapped.custom_fields,
       phoneNormalizado: mapped.phone,
       consentGranted: respondiMapped.consent.granted,
@@ -750,70 +750,70 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       contatoExistente: existingContactName !== undefined ? { name: existingContactName } : null,
       nomeDoEnvio: mapped.name,
     });
-    mapped.custom_fields.classificacao_inicial_status = classificacaoInicial.status;
-    if (classificacaoInicial.status === "desqualificado") {
-      mapped.custom_fields.classificacao_inicial_motivo = classificacaoInicial.motivo;
-    } else if (classificacaoInicial.status === "revisao_humana") {
-      mapped.custom_fields.classificacao_inicial_motivo = classificacaoInicial.motivo;
+    mapped.custom_fields.classificacao_inicial_status = initialClassification.status;
+    if (initialClassification.status === "desqualificado") {
+      mapped.custom_fields.classificacao_inicial_motivo = initialClassification.motivo;
+    } else if (initialClassification.status === "revisao_humana") {
+      mapped.custom_fields.classificacao_inicial_motivo = initialClassification.motivo;
     } else {
-      mapped.custom_fields.classificacao_inicial_classe = classificacaoInicial.classe;
-      if (classificacaoInicial.percentual !== null) {
+      mapped.custom_fields.classificacao_inicial_classe = initialClassification.classe;
+      if (initialClassification.percentual !== null) {
         mapped.custom_fields.classificacao_inicial_percentual = String(
-          Math.round(classificacaoInicial.percentual),
+          Math.round(initialClassification.percentual),
         );
       }
     }
   }
 
   /**
-   * O defeito medido em v1.86.0: a captação criava card NOVO em todo envio sem
-   * `external_id`, mesmo quando o contato casado (por telefone ou e-mail) já …
+   * The defect measured in v1.86.0: capture created a NEW card on every submission without
+   * `external_id`, even when the matched contact (by phone or email) already …
    */
-  const cardAberto = await cardAbertoQueACaptacaoReusa(admin, {
+  const openCard = await cardAbertoQueACaptacaoReusa(admin, {
     opcaoDaFonteLigada: Boolean(source.reuse_open_lead_on_capture),
     organizationId: source.organization_id as string,
     contactId: contactId ?? null,
     pipelineId: source.default_pipeline_id as string,
   });
-  // O portão 3 do comentário acima, em duas perguntas (colunas lidas pelo
+  // Gate 3 of the comment above, in two questions (columns read by
   // `negocioAbertoDoContato`) …
-  const daFonteOuDeNenhuma =
-    !cardAberto?.webhook_source_id || cardAberto.webhook_source_id === source.id;
+  const fromSourceOrNone =
+    !openCard?.webhook_source_id || openCard.webhook_source_id === source.id;
   if (
-    cardAberto &&
-    daFonteOuDeNenhuma &&
-    (!externalId || !cardAberto.external_id || cardAberto.external_id === externalId)
+    openCard &&
+    fromSourceOrNone &&
+    (!externalId || !openCard.external_id || openCard.external_id === externalId)
   ) {
-    /** O `external_id` DO ENVIO VAI PARA O CARD ADOTADO (#3357). */
+    /** THE SUBMISSION'S `external_id` GOES TO THE ADOPTED CARD (#3357). */
     if (externalId) {
-      const { error: erroDoCarimbo } = await admin
+      const { error: stampError } = await admin
         .from("crm_leads")
         .update({ external_id: externalId, webhook_source_id: source.id })
         .eq("organization_id", source.organization_id)
-        .eq("id", cardAberto.id)
+        .eq("id", openCard.id)
         .is("external_id", null);
-      if (erroDoCarimbo) {
+      if (stampError) {
         logger.error("[webhooks.in] external_id do envio não pôde ser carimbado no card adotado", {
           organizationId: source.organization_id,
           webhookSourceId: source.id,
-          leadId: cardAberto.id,
+          leadId: openCard.id,
           requestId,
-          error: erroDoCarimbo.message,
+          error: stampError.message,
         });
       }
     }
-    // Só o que MUDOU vai para o card — a MESMA comparação do reenvio (#2316).
-    const campos = camposQueMudaram(cardAberto.custom_fields, mapped.custom_fields);
-    // O título segue a régua da opção irmã: escrito só quando o nome do envio
-    // difere do que o card tem, e nunca no Respondi, que tem formato próprio …
-    const tituloMudou = !respondiMapped && !!mapped.name && mapped.name !== cardAberto.title;
-    // A etapa é a MESMA em que o card novo nasceria (`default_stage_id`), e só
-    // para a FRENTE:
-    const etapaDestino = await etapaAlvoDoEnvio(
+    // Only what CHANGED goes to the card — the SAME comparison as the resend (#2316).
+    const fields = changedFields(openCard.custom_fields, mapped.custom_fields);
+    // The title follows the rule of the sibling option: written only when the submission's name
+    // differs from what the card has, and never on Respondi, which has its own format …
+    const titleChanged = !respondiMapped && !!mapped.name && mapped.name !== openCard.title;
+    // The stage is the SAME one where the new card would be born (`default_stage_id`), and only
+    // forward:
+    const destinationStage = await targetStageForSubmission(
       admin,
       source.organization_id as string,
       source.default_pipeline_id as string,
-      cardAberto.stage_id,
+      openCard.stage_id,
       source.default_stage_id as string | null,
     );
     const ctxDoCard: HandlerCtx = {
@@ -822,42 +822,42 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       requestId,
     };
     try {
-      if (Object.keys(campos).length > 0 || tituloMudou) {
+      if (Object.keys(fields).length > 0 || titleChanged) {
         await updateLeadHandler(
           admin,
           ctxDoCard,
-          cardAberto.id,
+          openCard.id,
           {
-            ...(tituloMudou && mapped.name ? { title: mapped.name } : {}),
-            ...(Object.keys(campos).length > 0 ? { custom_fields: campos } : {}),
+            ...(titleChanged && mapped.name ? { title: mapped.name } : {}),
+            ...(Object.keys(fields).length > 0 ? { custom_fields: fields } : {}),
           },
-          // #3508: mesma exceção do reenvio — o card que já existe é atualizado
-          // sem recusar o valor que não está na lista do funil.
+          // #3508: same exception as the resend — the card that already exists is updated
+          // without refusing the value that is not in the pipeline list.
           { manterForaDaLista: true },
         );
       }
-      if (etapaDestino) {
-        await moveLeadHandler(admin, ctxDoCard, cardAberto.id, { to_stage_id: etapaDestino });
+      if (destinationStage) {
+        await moveLeadHandler(admin, ctxDoCard, openCard.id, { to_stage_id: destinationStage });
       }
     } catch (err) {
-      // O card JÁ existe e o envio veio de uma ferramenta que reenvia:
+      // The card ALREADY exists and the submission came from a tool that resends:
       logger.error("[webhooks.in] captação que reusa o card aberto não pôde atualizá-lo", {
         organizationId: source.organization_id,
         webhookSourceId: source.id,
-        leadId: cardAberto.id,
+        leadId: openCard.id,
         requestId,
         error: err instanceof Error ? err.message : String(err),
       });
     }
     await registrarCaptacao(admin, {
-      ...fonteDaCaptacao,
-      ...origemDaCaptacao,
-      ...dadosDaCaptacao,
-      leadId: cardAberto.id,
-      contactId: contactId ?? cardAberto.contact_id,
+      ...captureSource,
+      ...captureOrigin,
+      ...captureData,
+      leadId: openCard.id,
+      contactId: contactId ?? openCard.contact_id,
       outcome: "atualizado",
     });
-    return respondWithLead(cardAberto.id);
+    return respondWithLead(openCard.id);
   }
 
   const leadInput: CreateLeadInput & {
@@ -876,8 +876,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     source: "webhook",
     custom_fields: mapped.custom_fields,
     source_metadata: { ...mapped.source_metadata, webhook_source_id: source.id },
-    // A coluna que responde "de quem é este card" para a atualização por
-    // integração (migration 0683).
+    // The column that answers "whose card is this" for the update by
+    // integration (migration 0683).
     webhook_source_id: source.id,
     ...(externalId ? { external_id: externalId } : {}),
   };
@@ -892,28 +892,28 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         requestId,
       },
       leadInput,
-      // O lead de formulário entra no funil mesmo com campo exigido em branco
-      // (#2295) e mesmo com valor fora do `padrao` do campo (#2730):
+      // The form lead enters the pipeline even with a required field blank
+      // (#2295) and even with a value outside the field's `padrao` (#2730):
       { exigirCamposDaEtapa: false, exigirPadraoDoCampo: false, manterForaDaLista: true },
     );
   } catch (err) {
     if (err instanceof ApiError) {
-      // Corrida do retry: dois POSTs simultâneos com o mesmo external_id
-      // passam ambos pelo fast-path;
+      // Retry race: two simultaneous POSTs with the same external_id
+      // both go through the fast-path;
       if (externalId && err.message?.includes("uniq_crm_leads_org_source_external")) {
         const vencedor = await findLeadByExternalId();
         if (vencedor) {
-          // O contato desta requisição quando existe (foi resolvido acima);
-          return fecharReenvio(vencedor, contactId ?? null);
+          // This request's contact when it exists (it was resolved above);
+          return closeResend(vencedor, contactId ?? null);
         }
       }
       await registrarCaptacao(admin, {
-        ...fonteDaCaptacao,
-        ...origemDaCaptacao,
-        ...dadosDaCaptacao,
+        ...captureSource,
+        ...captureOrigin,
+        ...captureData,
         contactId: contactId ?? null,
         outcome: "recusado",
-        // O rótulo diz o que REALMENTE falhou (#2297, caminho 4):
+        // The label says what REALLY failed (#2297, path 4):
         rejectReason: motivoDaRecusaDaCriacao(err),
       });
       return fail(err.code, err.message ?? "erro", err.status, { requestId });
@@ -936,10 +936,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     metadata: { webhook_source_id: source.id },
   });
 
-  // Recusa de consentimento é sinal, não ausência de sinal (mesma regra da
-  // timeline pra veto/handoff):
+  // Consent refusal is a signal, not the absence of a signal (same rule as the
+  // timeline for veto/handoff):
   if (respondiMapped && !respondiMapped.consent.granted) {
-    const atividade = await emitLeadActivity(admin, {
+    const activity = await emitLeadActivity(admin, {
       organizationId: source.organization_id,
       leadId: String(lead.id),
       contactId: contactId ?? null,
@@ -954,78 +954,78 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         raw_answer: respondiMapped.consent.rawAnswer,
       },
     });
-    if (!atividade.ok) {
+    if (!activity.ok) {
       logger.error("[webhooks.inbound] consent_declined activity failed", {
         webhookSourceId: source.id,
         organizationId: source.organization_id,
         leadId: String(lead.id),
-        error: atividade.error,
+        error: activity.error,
       });
     }
   }
 
-  // Classificação inicial: desqualificação e pedido de revisão humana também
-  // são sinal, não ausência de sinal — mesmo raciocínio de consent_declined …
-  if (classificacaoInicial && classificacaoInicial.status !== "classificado") {
-    const tipo = classificacaoInicial.status === "desqualificado" ? "lead_disqualified" : "lead_needs_review";
-    const atividadeClassificacao = await emitLeadActivity(admin, {
+  // Initial classification: disqualification and a request for human review are also
+  // signal, not the absence of signal — same reasoning as consent_declined …
+  if (initialClassification && initialClassification.status !== "classificado") {
+    const kind = initialClassification.status === "desqualificado" ? "lead_disqualified" : "lead_needs_review";
+    const classificationActivity = await emitLeadActivity(admin, {
       organizationId: source.organization_id,
       leadId: String(lead.id),
       contactId: contactId ?? null,
-      type: tipo,
+      type: kind,
       sourceModule: "webhook",
       sourceId: source.id,
       actor: { type: "webhook_source", id: source.id },
       reason:
-        classificacaoInicial.status === "desqualificado"
-          ? `Disqualified in the initial screening: ${classificacaoInicial.motivo}.`
-          : `Human review requested in the initial screening: ${classificacaoInicial.motivo}.`,
-      payload: { webhook_source_id: source.id, motivo: classificacaoInicial.motivo },
+        initialClassification.status === "desqualificado"
+          ? `Disqualified in the initial screening: ${initialClassification.motivo}.`
+          : `Human review requested in the initial screening: ${initialClassification.motivo}.`,
+      payload: { webhook_source_id: source.id, motivo: initialClassification.motivo },
     });
-    if (!atividadeClassificacao.ok) {
+    if (!classificationActivity.ok) {
       logger.error("[webhooks.inbound] classificacao_inicial activity failed", {
         webhookSourceId: source.id,
         organizationId: source.organization_id,
         leadId: String(lead.id),
-        error: atividadeClassificacao.error,
+        error: classificationActivity.error,
       });
     }
   }
   await registrarCaptacao(admin, {
-    ...fonteDaCaptacao,
-    ...origemDaCaptacao,
-    ...dadosDaCaptacao,
+    ...captureSource,
+    ...captureOrigin,
+    ...captureData,
     leadId: String(lead.id),
     contactId: contactId ?? null,
     outcome: "criado",
   });
 
-  // ELEGIBILIDADE DA IA (caso 1): uma submissão do Respondi é uma origem
-  // elegível — autoriza o contato a ser atendido automaticamente.
-  const consentNegado =
+  // AI ELIGIBILITY (case 1): a Respondi submission is an eligible
+  // source — it authorizes the contact to be served automatically.
+  const consentDenied =
     respondiMapped != null &&
     respondiMapped.consent.detectedVia !== "not_found" &&
     !respondiMapped.consent.granted;
   if (source.authorize_ai_on_capture && contactId) {
-    const autorizou = sourceSecret !== null && await autorizarCaptacaoParaIA(admin, {
+    const authorized = sourceSecret !== null && await autorizarCaptacaoParaIA(admin, {
       organizationId: source.organization_id, sourceId: source.id,
       leadId: String(lead.id), contactId, requestId,
     });
-    const atividadeIA = await emitLeadActivity(admin, {
+    const aiActivity = await emitLeadActivity(admin, {
       organizationId: source.organization_id, leadId: String(lead.id), contactId,
       type: "note", sourceModule: "webhook", sourceId: source.id,
       actor: { type: "webhook_source", id: source.id },
-      reason: autorizou
+      reason: authorized
         ? "AI support authorized by the explicit consent in this form."
         : "This submission did not grant a new AI authorization. Check the consent and the contact's status before configuring support.",
-      payload: { webhook_source_id: source.id, request_id: requestId, ai_authorized: autorizou },
+      payload: { webhook_source_id: source.id, request_id: requestId, ai_authorized: authorized },
     });
-    if (!atividadeIA.ok) {
+    if (!aiActivity.ok) {
       logger.warn("[webhooks.inbound] autorização por formulário sem atividade", {
         organization_id: source.organization_id, request_id: requestId,
       });
     }
-  } else if (!source.authorize_ai_on_capture && respondiMapped && contactId && !consentNegado) {
+  } else if (!source.authorize_ai_on_capture && respondiMapped && contactId && !consentDenied) {
     const formId = respondiMapped.custom_fields.respondi_form_id ?? "form";
     const submissionId = respondiMapped.custom_fields.respondi_respondent_id ?? "s";
     await autorizarContatoParaIA(admin, {
@@ -1035,8 +1035,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     });
   }
 
-  // Captação: drena lead.created e inscreve no fluxo neste mesmo request.
-  // Sem isto, numa instalação sem cron de 1 min (relógio HTTP), o gatilho fica pending.
+  // Capture: drains lead.created and enrolls in the flow in this same request.
+  // Without this, in an installation without a 1-min cron (HTTP clock), the trigger stays pending.
   await kickLocalPipeline(
     admin,
     contactId
