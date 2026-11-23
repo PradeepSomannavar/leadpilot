@@ -2,12 +2,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mantido = vi.hoisted(() => ({
+const mocks = vi.hoisted(() => ({
   db: null as unknown as SupabaseClient,
 }));
 
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => mantido.db }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => mantido.db }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => mocks.db }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => mocks.db }));
 vi.mock("@/lib/leads/entrada-automatica-no-funil", () => ({
   abrirNegocioDaConversaNova: async () => ({ criado: false, motivo: "nao_configurado" }),
 }));
@@ -17,33 +17,33 @@ import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
 import { createContactHandler } from "./_handler";
 
 const ORG = "c0d00000-0000-4000-8000-000000000001";
-const OUTRA_ORG = "c0d00000-0000-4000-8000-000000000002";
-const ATENDENTE = "c0d00000-1111-4000-8000-000000000001";
-const COLEGA = "c0d00000-1111-4000-8000-000000000002";
-const GERENTE = "c0d00000-1111-4000-8000-000000000003";
-const CONTATO = "c0d00000-3333-4000-8000-000000000001";
-const CONVERSA = "c0d00000-4444-4000-8000-000000000001";
-const SESSAO = "c0d00000-2222-4000-8000-000000000001";
+const OTHER_ORG = "c0d00000-0000-4000-8000-000000000002";
+const AGENT = "c0d00000-1111-4000-8000-000000000001";
+const COLLEAGUE = "c0d00000-1111-4000-8000-000000000002";
+const MANAGER = "c0d00000-1111-4000-8000-000000000003";
+const CONTACT = "c0d00000-3333-4000-8000-000000000001";
+const CONVERSATION = "c0d00000-4444-4000-8000-000000000001";
+const SESSION = "c0d00000-2222-4000-8000-000000000001";
 
 type Rpc = { nome: string; args: Record<string, unknown> };
 
-type Cenario = {
-  /** `organizations.settings.visibility_mode` da organização do contexto. */
+type Scenario = {
+  /** `organizations.settings.visibility_mode` for the organization in context. */
   modo?: string | null;
-  /** O INSERT de contato falha com este erro (contato já existente, etc.). */
+  /** The contact INSERT fails with this error (existing contact, etc.). */
   erroDoInsert?: { code: string; message: string; details?: string; constraint?: string };
-  /** A RPC do claim devolve zero linhas = a conversa já tinha dono. */
+  /** The claim RPC returns zero rows when the conversation already has an owner. */
   conversaJaTinhaDono?: boolean;
-  /** A RPC do claim falha (rede, permissão). */
+  /** The claim RPC fails (network, permission). */
   erroDoClaim?: { message: string };
 };
 
-function bancoDeMentira(cenario: Cenario = {}) {
+function fakeDatabase(scenario: Scenario = {}) {
   const rpcs: Rpc[] = [];
-  const leituras: Array<{ tabela: string; filtros: Array<[string, unknown]> }> = [];
+  const reads: Array<{ tabela: string; filtros: Array<[string, unknown]> }> = [];
 
-  const CONTATO_GRAVADO = {
-    id: CONTATO,
+  const SAVED_CONTACT = {
+    id: CONTACT,
     organization_id: ORG,
     name: "Cliente Novo",
     display_name: null,
@@ -56,17 +56,17 @@ function bancoDeMentira(cenario: Cenario = {}) {
     updated_at: "2026-11-05T00:00:00Z",
   };
 
-  const resultado = (
-    tabela: string,
-    filtros: Array<[string, unknown]>,
+  const result = (
+    table: string,
+    filters: Array<[string, unknown]>,
     op: string,
     forma: "single" | "lista",
   ) => {
-    if (tabela === "channel_sessions") {
+    if (table === "channel_sessions") {
       return {
         data: [
           {
-            id: SESSAO,
+            id: SESSION,
             organization_id: ORG,
             provider: "whatsapp",
             status: "WORKING",
@@ -78,58 +78,58 @@ function bancoDeMentira(cenario: Cenario = {}) {
         error: null,
       };
     }
-    if (tabela === "organizations") {
-      return { data: { settings: { visibility_mode: cenario.modo ?? "own" } }, error: null };
+    if (table === "organizations") {
+      return { data: { settings: { visibility_mode: scenario.modo ?? "own" } }, error: null };
     }
-    if (tabela === "contacts") {
-      // O INSERT é o único que falha; a RELEITURA por telefone é o que
-      // transforma o 23505 no 409 `contact_exists`.
-      if (op === "insert" && cenario.erroDoInsert) return { data: null, error: cenario.erroDoInsert };
-      return { data: forma === "lista" ? [CONTATO_GRAVADO] : CONTATO_GRAVADO, error: null };
+    if (table === "contacts") {
+      // Only the INSERT fails. The second lookup by phone turns the
+      // 23505 into a 409 `contact_exists`.
+      if (op === "insert" && scenario.erroDoInsert) return { data: null, error: scenario.erroDoInsert };
+      return { data: forma === "lista" ? [SAVED_CONTACT] : SAVED_CONTACT, error: null };
     }
     return { data: [], error: null };
   };
 
-  const cadeia = (tabela: string, filtros: Array<[string, unknown]>) => {
+  const queryChain = (table: string, filters: Array<[string, unknown]>) => {
     let op = "select";
-    const elo = {
-      select: () => elo,
+    const link = {
+      select: () => link,
       insert: () => {
         op = "insert";
-        return elo;
+        return link;
       },
-      update: () => elo,
-      upsert: () => elo,
-      delete: () => elo,
+      update: () => link,
+      upsert: () => link,
+      delete: () => link,
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
-        return elo;
+        filters.push([c, v]);
+        return link;
       },
       in: (c: string, v: unknown) => {
-        filtros.push([c, v]);
-        return elo;
+        filters.push([c, v]);
+        return link;
       },
       is: (c: string, v: unknown) => {
-        filtros.push([c, v]);
-        return elo;
+        filters.push([c, v]);
+        return link;
       },
-      or: () => elo,
-      not: () => elo,
-      order: () => elo,
-      limit: () => elo,
-      single: () => Promise.resolve(resultado(tabela, filtros, op, "single")),
-      maybeSingle: () => Promise.resolve(resultado(tabela, filtros, op, "single")),
+      or: () => link,
+      not: () => link,
+      order: () => link,
+      limit: () => link,
+      single: () => Promise.resolve(result(table, filters, op, "single")),
+      maybeSingle: () => Promise.resolve(result(table, filters, op, "single")),
       then: (ok: (r: unknown) => unknown) =>
-        Promise.resolve(resultado(tabela, filtros, op, "lista")).then(ok),
+        Promise.resolve(result(table, filters, op, "lista")).then(ok),
     };
-    return elo;
+    return link;
   };
 
   const db = {
-    from: (tabela: string) => {
-      const filtros: Array<[string, unknown]> = [];
-      leituras.push({ tabela, filtros });
-      return cadeia(tabela, filtros);
+    from: (table: string) => {
+      const filters: Array<[string, unknown]> = [];
+      reads.push({ tabela: table, filtros: filters });
+      return queryChain(table, filters);
     },
     rpc: async (nome: string, args: Record<string, unknown> = {}) => {
       rpcs.push({ nome, args });
@@ -137,8 +137,8 @@ function bancoDeMentira(cenario: Cenario = {}) {
         return {
           data: {
             organization_id: ORG,
-            contact_id: CONTATO,
-            conversation_id: CONVERSA,
+            contact_id: CONTACT,
+            conversation_id: CONVERSATION,
             service_revision: 1,
             demanda_id: null,
             demanda_revision: null,
@@ -149,14 +149,14 @@ function bancoDeMentira(cenario: Cenario = {}) {
         };
       }
       if (nome === "fn_conversation_assign") {
-        if (cenario.erroDoClaim) return { data: null, error: cenario.erroDoClaim };
-        if (cenario.conversaJaTinhaDono) return { data: [], error: null };
+        if (scenario.erroDoClaim) return { data: null, error: scenario.erroDoClaim };
+        if (scenario.conversaJaTinhaDono) return { data: [], error: null };
         return {
           data: [
             {
-              id: CONVERSA,
+              id: CONVERSATION,
               organization_id: ORG,
-              contact_id: CONTATO,
+              contact_id: CONTACT,
               assigned_to_user_id: args.p_to_user_id,
               status: "claimed",
             },
@@ -168,23 +168,23 @@ function bancoDeMentira(cenario: Cenario = {}) {
     },
   } as unknown as SupabaseClient;
 
-  return { db, rpcs, leituras };
+  return { db, rpcs, leituras: reads };
 }
 
-function contexto(actor: Actor, organizationId = ORG): HandlerCtx {
+function context(actor: Actor, organizationId = ORG): HandlerCtx {
   return { organization_id: organizationId, actor, requestId: "req-3479" } as HandlerCtx;
 }
 
-const entrada = {
+const input = {
   name: "Cliente Novo",
   phone_number: "32999990000",
   source: "manual",
 } as Parameters<typeof createContactHandler>[2];
 
-const atendente: Actor = { type: "user", id: ATENDENTE, role: "agent" };
-const gerente: Actor = { type: "user", id: GERENTE, role: "manager" };
+const agent: Actor = { type: "user", id: AGENT, role: "agent" };
+const manager: Actor = { type: "user", id: MANAGER, role: "manager" };
 
-function claimDoBanco(rpcs: Rpc[]): Rpc | undefined {
+function findDatabaseClaim(rpcs: Rpc[]): Rpc | undefined {
   return rpcs.find((r) => r.nome === "fn_conversation_assign");
 }
 
@@ -192,130 +192,130 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("cadastro de contato no modo 'Só os seus' — a conversa nasce do Atendente", () => {
-  it("⭐ Atendente cadastra contato com telefone: a conversa fica com ele, com CAS de 'só se estiver livre'", async () => {
-    const banco = bancoDeMentira({ modo: "own" });
-    mantido.db = banco.db;
+describe("contact creation in 'Only yours' mode — the human agent gets the new conversation", () => {
+  it("⭐ assigns the conversation to the agent who creates a contact with a phone, using CAS to claim only if unassigned", async () => {
+    const database = fakeDatabase({ modo: "own" });
+    mocks.db = database.db;
 
-    const saida = await createContactHandler(banco.db, contexto(atendente), entrada);
+    const output = await createContactHandler(database.db, context(agent), input);
 
-    expect(saida.action).toBe("created");
-    const claim = claimDoBanco(banco.rpcs);
+    expect(output.action).toBe("created");
+    const claim = findDatabaseClaim(database.rpcs);
     expect(claim).toBeDefined();
     expect(claim!.args).toMatchObject({
       p_organization_id: ORG,
-      p_conversation_id: CONVERSA,
-      p_to_user_id: ATENDENTE,
+      p_conversation_id: CONVERSATION,
+      p_to_user_id: AGENT,
       p_reason: "claim",
       p_enforce_expected: true,
     });
-    // AUSENTE é o contrato de "assuma se estiver livre": com dono, o CAS devolve
-    // zero linhas e ninguém perde atendimento.
+    // An ABSENT owner means "claim if unassigned": an existing owner makes CAS
+    // return zero rows, so nobody loses the conversation they are handling.
     expect(claim!.args.p_expected_assignee).toBeUndefined();
   });
 
-  it("o dono é SEMPRE quem cadastrou — nunca um colega, mesmo quando outro id aparece no cenário", async () => {
-    const banco = bancoDeMentira({ modo: "own" });
-    mantido.db = banco.db;
+  it("assigns the creator, never a colleague, even when another ID appears in the scenario", async () => {
+    const database = fakeDatabase({ modo: "own" });
+    mocks.db = database.db;
 
-    await createContactHandler(banco.db, contexto(atendente), entrada);
+    await createContactHandler(database.db, context(agent), input);
 
-    const ids = banco.rpcs
+    const ids = database.rpcs
       .filter((r) => r.nome === "fn_conversation_assign")
       .map((r) => r.args.p_to_user_id);
-    expect(ids).toEqual([ATENDENTE]);
-    expect(ids).not.toContain(COLEGA);
+    expect(ids).toEqual([AGENT]);
+    expect(ids).not.toContain(COLLEAGUE);
   });
 
-  it("lado oposto (b): gerente/admin criam como sempre — nenhum claim, nenhuma leitura de modo", async () => {
-    const banco = bancoDeMentira({ modo: "own" });
-    mantido.db = banco.db;
+  it("control (b): managers and admins create as before, without claiming or reading visibility mode", async () => {
+    const database = fakeDatabase({ modo: "own" });
+    mocks.db = database.db;
 
-    await createContactHandler(banco.db, contexto(gerente), entrada);
+    await createContactHandler(database.db, context(manager), input);
 
-    expect(claimDoBanco(banco.rpcs)).toBeUndefined();
-    expect(banco.leituras.some((l) => l.tabela === "organizations")).toBe(false);
+    expect(findDatabaseClaim(database.rpcs)).toBeUndefined();
+    expect(database.leituras.some((l) => l.tabela === "organizations")).toBe(false);
   });
 
-  it("lado oposto (e): modo desligado (todos veem tudo) não ganha comportamento novo", async () => {
-    for (const modo of ["all", "own_and_unassigned", "own_and_sector"]) {
-      const banco = bancoDeMentira({ modo });
-      mantido.db = banco.db;
+  it("control (e): does not change behavior when the mode is off (everyone can see everything)", async () => {
+    for (const mode of ["all", "own_and_unassigned", "own_and_sector"]) {
+      const database = fakeDatabase({ modo: mode });
+      mocks.db = database.db;
 
-      await createContactHandler(banco.db, contexto(atendente), entrada);
+      await createContactHandler(database.db, context(agent), input);
 
-      expect(claimDoBanco(banco.rpcs), `modo ${modo}`).toBeUndefined();
+      expect(findDatabaseClaim(database.rpcs), `modo ${mode}`).toBeUndefined();
     }
   });
 
-  it("lado oposto (c): conversa que já tinha dono não muda de dono — zero linhas é no-op", async () => {
-    const banco = bancoDeMentira({ modo: "own", conversaJaTinhaDono: true });
-    mantido.db = banco.db;
+  it("control (c): does not reassign an owned conversation; zero rows means no action", async () => {
+    const database = fakeDatabase({ modo: "own", conversaJaTinhaDono: true });
+    mocks.db = database.db;
 
-    const saida = await createContactHandler(banco.db, contexto(atendente), entrada);
+    const output = await createContactHandler(database.db, context(agent), input);
 
-    expect(saida.action).toBe("created");
-    // Tentou assumir (é o caminho normal), mas não seguiu com efeitos de dono:
-    // sem evento de "claimed" e sem atividade na linha do tempo.
+    expect(output.action).toBe("created");
+    // The normal claim was attempted, but without ownership side effects:
+    // no "claimed" event and no timeline activity.
     expect(
-      banco.rpcs.filter(
+      database.rpcs.filter(
         (r) => r.nome === "emit_event" && r.args.p_event_type === "conversation.claimed",
       ),
     ).toEqual([]);
   });
 
-  it("lado oposto (d): contato que já existe recusa com 409 antes de criar conversa ou dono", async () => {
-    const banco = bancoDeMentira({
+  it("control (d): returns 409 for an existing contact before creating a conversation or assigning an owner", async () => {
+    const database = fakeDatabase({
       modo: "own",
       erroDoInsert: { code: "23505", message: "duplicate key value violates unique constraint" },
     });
-    mantido.db = banco.db;
+    mocks.db = database.db;
 
-    await expect(createContactHandler(banco.db, contexto(atendente), entrada)).rejects.toMatchObject({
+    await expect(createContactHandler(database.db, context(agent), input)).rejects.toMatchObject({
       status: 409,
     });
 
-    expect(banco.rpcs.some((r) => r.nome === "fn_service_begin")).toBe(false);
-    expect(claimDoBanco(banco.rpcs)).toBeUndefined();
+    expect(database.rpcs.some((r) => r.nome === "fn_service_begin")).toBe(false);
+    expect(findDatabaseClaim(database.rpcs)).toBeUndefined();
   });
 
-  it("falha do claim não derruba o cadastro: o contato já está gravado", async () => {
-    const banco = bancoDeMentira({
+  it("does not fail contact creation when the claim fails, because the contact is already saved", async () => {
+    const database = fakeDatabase({
       modo: "own",
       erroDoClaim: { message: "could not serialize access" },
     });
-    mantido.db = banco.db;
+    mocks.db = database.db;
 
-    const saida = await createContactHandler(banco.db, contexto(atendente), entrada);
+    const output = await createContactHandler(database.db, context(agent), input);
 
-    expect(saida.action).toBe("created");
+    expect(output.action).toBe("created");
   });
 
-  it("token de servidor / agente de IA não é 'quem atendeu': nenhuma leitura, nenhum claim", async () => {
+  it("does not treat a server or AI agent token as the human agent: no lookup or claim", async () => {
     for (const actor of [
       { type: "api_token", id: "tok-1" } as Actor,
       { type: "ai_agent", id: "run-1", role: "agent" } as Actor,
     ]) {
-      const banco = bancoDeMentira({ modo: "own" });
-      mantido.db = banco.db;
+      const database = fakeDatabase({ modo: "own" });
+      mocks.db = database.db;
 
-      await createContactHandler(banco.db, contexto(actor), entrada);
+      await createContactHandler(database.db, context(actor), input);
 
-      expect(claimDoBanco(banco.rpcs)).toBeUndefined();
-      expect(banco.leituras.some((l) => l.tabela === "organizations")).toBe(false);
+      expect(findDatabaseClaim(database.rpcs)).toBeUndefined();
+      expect(database.leituras.some((l) => l.tabela === "organizations")).toBe(false);
     }
   });
 
-  it("lado oposto (f): o modo é lido da organização do CONTEXTO, nunca de outra", async () => {
-    const banco = bancoDeMentira({ modo: "own" });
-    mantido.db = banco.db;
+  it("control (f): reads visibility mode from the organization in CONTEXT, never another organization", async () => {
+    const database = fakeDatabase({ modo: "own" });
+    mocks.db = database.db;
 
-    await createContactHandler(banco.db, contexto(atendente, OUTRA_ORG), entrada);
+    await createContactHandler(database.db, context(agent, OTHER_ORG), input);
 
-    const leitura = banco.leituras.find((l) => l.tabela === "organizations");
-    expect(leitura?.filtros).toContainEqual(["id", OUTRA_ORG]);
-    expect(banco.rpcs.find((r) => r.nome === "fn_conversation_assign")?.args).toMatchObject({
-      p_organization_id: OUTRA_ORG,
+    const read = database.leituras.find((l) => l.tabela === "organizations");
+    expect(read?.filtros).toContainEqual(["id", OTHER_ORG]);
+    expect(database.rpcs.find((r) => r.nome === "fn_conversation_assign")?.args).toMatchObject({
+      p_organization_id: OTHER_ORG,
     });
   });
 });

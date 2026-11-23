@@ -20,10 +20,10 @@ vi.mock("../_handler", () => ({
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
 
-/** Linhas como o banco as devolve: o fake devolve até o `wa_lid`, de propósito. */
-const EXTRAS_DO_BANCO = [
+/** Rows as returned by the database: the fake deliberately includes `wa_lid`. */
+const ADDITIONAL_PHONE_ROWS = [
   {
     phone_number: "+5511988887777",
     tipo: "celular",
@@ -44,23 +44,23 @@ const EXTRAS_DO_BANCO = [
   },
 ];
 
-const PRINCIPAL_DO_BANCO = { phone_type: "celular", phone_whatsapp: "sim", phone_label: "Casa" };
+const PRIMARY_PHONE_ROW = { phone_type: "celular", phone_whatsapp: "sim", phone_label: "Casa" };
 
-/** Registra cada `eq` por tabela: é o que o caso de organização confere. */
-function fakeSupabase(filtros: Array<{ tabela: string; coluna: string; valor: unknown }>, extras: unknown[]) {
+/** Records each `eq` by table for the organization scope test. */
+function fakeSupabase(filters: Array<{ tabela: string; coluna: string; valor: unknown }>, extras: unknown[]) {
   return {
     auth: { getUser: async () => ({ data: { user: { id: USER } }, error: null }) },
-    from: (tabela: string) => {
+    from: (table: string) => {
       const q: Record<string, unknown> = {
         select: () => q,
-        eq: (coluna: string, valor: unknown) => {
-          filtros.push({ tabela, coluna, valor });
+        eq: (column: string, value: unknown) => {
+          filters.push({ tabela: table, coluna: column, valor: value });
           return q;
         },
-        // Emula o `order by created_at` do banco: a rota confia nele, não reordena.
+        // Emulate the database's `order by created_at`; the route relies on it and doesn't reorder.
         order: async () => ({
           data:
-            tabela === "contact_phones"
+            table === "contact_phones"
               ? [...extras].sort((a, b) =>
                   String((a as { created_at: string }).created_at).localeCompare(
                     String((b as { created_at: string }).created_at),
@@ -70,7 +70,7 @@ function fakeSupabase(filtros: Array<{ tabela: string; coluna: string; valor: un
           error: null,
         }),
         maybeSingle: async () => ({
-          data: tabela === "contacts" ? PRINCIPAL_DO_BANCO : null,
+          data: table === "contacts" ? PRIMARY_PHONE_ROW : null,
           error: null,
         }),
       };
@@ -80,7 +80,7 @@ function fakeSupabase(filtros: Array<{ tabela: string; coluna: string; valor: un
 }
 
 function reqGet() {
-  return new NextRequest(`http://localhost/api/v1/contacts/${CONTATO}`);
+  return new NextRequest(`http://localhost/api/v1/contacts/${CONTACT}`);
 }
 
 beforeEach(() => {
@@ -90,30 +90,30 @@ beforeEach(() => {
     org: { orgId: ORG, name: "Org", role: "agent" },
   } as never);
   vi.mocked(getContactHandler).mockResolvedValue({
-    id: CONTATO,
+    id: CONTACT,
     organization_id: ORG,
     name: "Client",
     phone_number: "+5511999998888",
   } as never);
 });
 
-describe("GET /api/v1/contacts/[id] — telefones extras", () => {
-  it("devolve os extras na forma da API, com tipo e WhatsApp do principal", async () => {
-    const filtros: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
-    vi.mocked(createClient).mockResolvedValue(fakeSupabase(filtros, EXTRAS_DO_BANCO) as never);
+describe("GET /api/v1/contacts/[id] — additional phone numbers", () => {
+  it("returns additional phones in API format along with the primary type and WhatsApp status", async () => {
+    const filters: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase(filters, ADDITIONAL_PHONE_ROWS) as never);
     const { GET } = await import("./route");
 
-    const res = await GET(reqGet(), { params: Promise.resolve({ id: CONTATO }) });
+    const res = await GET(reqGet(), { params: Promise.resolve({ id: CONTACT }) });
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: Record<string, unknown> };
+    const body = (await res.json()) as { data: Record<string, unknown> };
 
-    expect(corpo.data.phone_type).toBe("celular");
-    expect(corpo.data.phone_whatsapp).toBe("sim");
-    // #4242, item 2: o rótulo do principal (o do extra promovido) vai na resposta.
-    expect(corpo.data.phone_label).toBe("Casa");
-    // Ordem por created_at: o extra de 01/10 vem antes do de 02/10, embora o
-    // fake os tenha guardado na ordem inversa.
-    expect(corpo.data.additional_phones).toEqual([
+    expect(body.data.phone_type).toBe("celular");
+    expect(body.data.phone_whatsapp).toBe("sim");
+    // #4242, item 2: the response includes the primary label from the promoted number.
+    expect(body.data.phone_label).toBe("Casa");
+    // Order by created_at: the 01/10 number precedes the 02/10 number even
+    // though the fake stored them in reverse order.
+    expect(body.data.additional_phones).toEqual([
       {
         phone_number: "+551133334444",
         type: "fixo",
@@ -133,35 +133,35 @@ describe("GET /api/v1/contacts/[id] — telefones extras", () => {
     ]);
   });
 
-  it("nunca devolve wa_lid: nem no extra, nem em lugar nenhum da resposta", async () => {
-    vi.mocked(createClient).mockResolvedValue(fakeSupabase([], EXTRAS_DO_BANCO) as never);
+  it("never returns wa_lid on an additional number or anywhere else in the response", async () => {
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase([], ADDITIONAL_PHONE_ROWS) as never);
     const { GET } = await import("./route");
 
-    const res = await GET(reqGet(), { params: Promise.resolve({ id: CONTATO }) });
-    const texto = await res.text();
-    expect(texto).not.toContain("wa_lid");
-    expect(texto).not.toContain("999888777666");
+    const res = await GET(reqGet(), { params: Promise.resolve({ id: CONTACT }) });
+    const text = await res.text();
+    expect(text).not.toContain("wa_lid");
+    expect(text).not.toContain("999888777666");
   });
 
-  it("ficha sem extra devolve additional_phones []", async () => {
+  it("returns additional_phones [] when the contact has no additional numbers", async () => {
     vi.mocked(createClient).mockResolvedValue(fakeSupabase([], []) as never);
     const { GET } = await import("./route");
 
-    const res = await GET(reqGet(), { params: Promise.resolve({ id: CONTATO }) });
-    const corpo = (await res.json()) as { data: Record<string, unknown> };
-    expect(corpo.data.additional_phones).toEqual([]);
+    const res = await GET(reqGet(), { params: Promise.resolve({ id: CONTACT }) });
+    const body = (await res.json()) as { data: Record<string, unknown> };
+    expect(body.data.additional_phones).toEqual([]);
   });
 
-  it("filtra por organização e por ficha nas duas leituras", async () => {
-    const filtros: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
-    vi.mocked(createClient).mockResolvedValue(fakeSupabase(filtros, EXTRAS_DO_BANCO) as never);
+  it("filters both reads by organization and contact", async () => {
+    const filters: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase(filters, ADDITIONAL_PHONE_ROWS) as never);
     const { GET } = await import("./route");
 
-    await GET(reqGet(), { params: Promise.resolve({ id: CONTATO }) });
-    for (const tabela of ["contacts", "contact_phones"]) {
-      const deTabela = filtros.filter((f) => f.tabela === tabela);
-      expect(deTabela).toContainEqual({ tabela, coluna: "organization_id", valor: ORG });
+    await GET(reqGet(), { params: Promise.resolve({ id: CONTACT }) });
+    for (const table of ["contacts", "contact_phones"]) {
+      const tableFilters = filters.filter((f) => f.tabela === table);
+      expect(tableFilters).toContainEqual({ tabela: table, coluna: "organization_id", valor: ORG });
     }
-    expect(filtros).toContainEqual({ tabela: "contact_phones", coluna: "contact_id", valor: CONTATO });
+    expect(filters).toContainEqual({ tabela: "contact_phones", coluna: "contact_id", valor: CONTACT });
   });
 });
