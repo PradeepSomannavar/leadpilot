@@ -61,7 +61,7 @@ export async function PUT(req: NextRequest, ctx: RouteContext): Promise<Response
     sobrescreverSetorManual: true,
     ator: { tipo: "user", userId: authz.user.id },
     requestId,
-    // Já conferido acima, antes de autorizar: não pagamos a segunda consulta.
+    // Already checked above, before authorizing: we do not pay for the second query.
     moduloJaConferido: true,
   });
 
@@ -81,7 +81,7 @@ export async function PUT(req: NextRequest, ctx: RouteContext): Promise<Response
         return fail("internal_error", result.mensagem, 500, { requestId });
       default:
         // `setor_manual_preservado`, `limpeza_nao_permitida` e `setores_desligados`
-        // não são alcançáveis daqui: origem `manual` e módulo já conferido.
+        // are not reachable from here: origin `manual` and module already checked.
         return fail("internal_error", result.mensagem, 500, { requestId });
     }
   }

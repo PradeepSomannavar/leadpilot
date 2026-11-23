@@ -18,7 +18,7 @@ const CONVERSA_DA_ORG = { id: CONV, organization_id: ORG_A, contact_id: CONTATO 
 
 type Rpc = { nome: string; params: Record<string, unknown> };
 
-/** O dublê do cliente: registra os RPC e responde o que o caso pedir. */
+/** The client double: records the RPCs and answers whatever the case asks. */
 function clienteFake(resposta: { data: unknown; error: { message: string } | null }): {
   cliente: SupabaseClient;
   rpcs: Rpc[];
@@ -103,14 +103,14 @@ describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
       p_reason: "claim",
       p_enforce_expected: true,
     });
-    // `expected_assignee` NÃO vai: é o contrato de "assuma se estiver livre".
-    // Mandá-lo (mesmo nulo) mudaria o significado do pedido para quem lê o RPC.
+    // `expected_assignee` does NOT go: it is the "claim if free" contract.
+    // Sending it (even null) would change the meaning of the request for whoever reads the RPC.
     expect(rpcs[0]?.params).not.toHaveProperty("p_expected_assignee");
     expect(rpcs[1]?.nome).toBe("emit_event");
     expect(audit).toHaveBeenCalledOnce();
     expect(registrarTrocaDeComando).toHaveBeenCalledOnce();
-    // #4019 + #3216: "Iniciar conversa" só preenche card SEM responsável. Quem
-    // decide é o banco, pelo motivo `claim` — o pedido não leva o 8º argumento.
+    // #4019 + #3216: "Start conversation" only fills a card with NO owner. Whoever
+    // decides is the database, through the `claim` reason — the request carries no 8th argument.
     expect(rpcs[0]?.params).not.toHaveProperty("p_negocio_so_sem_dono");
   });
 
@@ -170,7 +170,7 @@ describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
         message: "This channel is turned off or down. Reactivate the connection or choose another channel.",
       },
     });
-    // Sem conversa aberta não há claim: nenhum RPC sai da sessão.
+    // With no open conversation there is no claim: no RPC leaves the session.
     expect(rpcs).toHaveLength(0);
   });
 });

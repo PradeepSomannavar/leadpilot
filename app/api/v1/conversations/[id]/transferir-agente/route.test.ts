@@ -184,7 +184,7 @@ describe("POST /api/v1/conversations/[id]/transferir-agente", () => {
       intent_name: "automacao",
       router_id: ROUTER,
     });
-    // A conversa lida é a da organização da sessão — nunca a do corpo.
+    // The conversation read is the session organization's — never the body's.
     expect(sessao.filtros).toEqual([
       ["id", CONVERSA],
       ["organization_id", ORG],

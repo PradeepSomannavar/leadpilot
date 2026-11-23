@@ -15,31 +15,31 @@ import { POST, TETO_DO_LOTE } from "./route";
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";
-const DESTINATARIO = "aaaaaaaa-4444-4000-8000-000000000004";
+const RECIPIENT = "aaaaaaaa-4444-4000-8000-000000000004";
 const CONV_A = "aaaaaaaa-1111-4000-8000-000000000001";
 const CONV_A2 = "aaaaaaaa-1111-4000-8000-000000000005";
 const CONV_B = "bbbbbbbb-1111-4000-8000-000000000002";
-const CONV_FANTASMA = "cccccccc-1111-4000-8000-000000000003";
-const OUTRO_CONTATO = "aaaaaaaa-5555-4000-8000-000000000010";
-const LEAD_DA_CONV_A = "aaaaaaaa-7777-4000-8000-000000000001";
-const LEAD_DA_CONV_A2 = "aaaaaaaa-7777-4000-8000-000000000002";
-const LEAD_DE_TERCEIRO = "aaaaaaaa-7777-4000-8000-000000000003";
+const GHOST_CONV = "cccccccc-1111-4000-8000-000000000003";
+const OTHER_CONTACT = "aaaaaaaa-5555-4000-8000-000000000010";
+const LEAD_OF_CONV_A = "aaaaaaaa-7777-4000-8000-000000000001";
+const LEAD_OF_CONV_A2 = "aaaaaaaa-7777-4000-8000-000000000002";
+const THIRD_PARTY_LEAD = "aaaaaaaa-7777-4000-8000-000000000003";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** Estado mutável do dublê, recriado a cada teste. */
-interface Estado {
-  conversas: Linha[];
-  membros: Linha[];
-  leads: Linha[];
-  /** Os patches que chegaram ao `crm_leads` — a conta exata do #3177. */
-  escritasDeLead: Linha[];
-  rpcs: Array<{ nome: string; params: Linha }>;
-  /** Id cuja escrita no banco ESTOURA — simula o handler que morre sem responder. */
-  explodirEm: string | null;
+/** Mutable state of the double, recreated for every test. */
+interface State {
+  conversations: Row[];
+  members: Row[];
+  leads: Row[];
+  /** The patches that reached `crm_leads` — the exact count from #3177. */
+  leadWrites: Row[];
+  rpcs: Array<{ nome: string; params: Row }>;
+  /** Id whose write to the database BLOWS UP — simulates the handler that dies without responding. */
+  explodeOn: string | null;
 }
 
-function conversa(id: string, organizationId: string, extra: Linha = {}): Linha {
+function conversation(id: string, organizationId: string, extra: Row = {}): Row {
   return {
     id,
     organization_id: organizationId,
@@ -56,7 +56,7 @@ function conversa(id: string, organizationId: string, extra: Linha = {}): Linha 
   };
 }
 
-function negocioDoFunil(id: string, contactId: string, owner: string | null): Linha {
+function pipelineDeal(id: string, contactId: string, owner: string | null): Row {
   return {
     id,
     organization_id: ORG_A,
@@ -69,31 +69,31 @@ function negocioDoFunil(id: string, contactId: string, owner: string | null): Li
   };
 }
 
-function clienteFalso(estado: Estado) {
-  function builder(tabela: string) {
-    const filtros: Array<[string, unknown]> = [];
-    let patch: Linha | null = null;
-    const linhas = () =>
-      tabela === "conversations"
-        ? estado.conversas
-        : tabela === "user_organizations"
-          ? estado.membros
-          : tabela === "crm_leads"
-            ? estado.leads
+function fakeClient(state: State) {
+  function builder(table: string) {
+    const filters: Array<[string, unknown]> = [];
+    let patch: Row | null = null;
+    const rows = () =>
+      table === "conversations"
+        ? state.conversations
+        : table === "user_organizations"
+          ? state.members
+          : table === "crm_leads"
+            ? state.leads
             : [];
-    const casa = (l: Linha) => filtros.every(([c, v]) => l[c] === v);
+    const matches = (l: Row) => filters.every(([c, v]) => l[c] === v);
     const q = {
       select: () => q,
-      update: (v: Linha) => {
+      update: (v: Row) => {
         patch = v;
         return q;
       },
-      insert: (v: Linha) => {
-        linhas().push(v);
+      insert: (v: Row) => {
+        rows().push(v);
         return q;
       },
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
       is: () => q,
@@ -101,38 +101,38 @@ function clienteFalso(estado: Estado) {
       limit: () => q,
       maybeSingle: async () => {
         if (patch) {
-          const alvos = linhas().filter(casa);
-          if (alvos.length > 0) estado.escritasDeLead.push({ ...patch });
-          for (const l of alvos) Object.assign(l, patch);
+          const targets = rows().filter(matches);
+          if (targets.length > 0) state.leadWrites.push({ ...patch });
+          for (const l of targets) Object.assign(l, patch);
           patch = null;
-          return { data: alvos[0] ?? null, error: null };
+          return { data: targets[0] ?? null, error: null };
         }
-        return { data: linhas().find(casa) ?? null, error: null };
+        return { data: rows().find(matches) ?? null, error: null };
       },
-      then: (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) =>
-        Promise.resolve({ data: linhas().filter(casa), error: null }).then(comOk, comErro),
+      then: (onSuccess: (v: unknown) => unknown, onError: (e: unknown) => unknown) =>
+        Promise.resolve({ data: rows().filter(matches), error: null }).then(onSuccess, onError),
     };
     return q;
   }
   return {
     from: builder,
-    rpc: async (nome: string, params: Linha) => {
-      estado.rpcs.push({ nome, params });
-      const idDaConversa = (params.p_conversation ?? params.p_conversation_id) as
+    rpc: async (name: string, params: Row) => {
+      state.rpcs.push({ nome: name, params });
+      const conversationId = (params.p_conversation ?? params.p_conversation_id) as
         | string
         | undefined;
-      if (estado.explodirEm !== null && idDaConversa === estado.explodirEm) {
+      if (state.explodeOn !== null && conversationId === state.explodeOn) {
         throw new Error("banco caiu no meio da escrita");
       }
-      if (nome === "fn_service_status") {
-        const conv = estado.conversas.find((c) => c.id === idDaConversa);
-        if (!conv) return { data: null, error: { code: "P0002", message: "not found" } };
-        conv.status = params.p_status as string;
-        conv.service_revision = (conv.service_revision as number) + 1;
-        return { data: conv, error: null };
+      if (name === "fn_service_status") {
+        const conversation = state.conversations.find((c) => c.id === conversationId);
+        if (!conversation) return { data: null, error: { code: "P0002", message: "not found" } };
+        conversation.status = params.p_status as string;
+        conversation.service_revision = (conversation.service_revision as number) + 1;
+        return { data: conversation, error: null };
       }
-      if (nome === "fn_conversation_assign") {
-        const conv = estado.conversas.find((c) => c.id === idDaConversa);
+      if (name === "fn_conversation_assign") {
+        const conv = state.conversations.find((c) => c.id === conversationId);
         if (!conv) return { data: [], error: null };
         conv.assigned_to_user_id = params.p_to_user_id as string;
         conv.assignee_kind = "user";
@@ -143,8 +143,8 @@ function clienteFalso(estado: Estado) {
   };
 }
 
-/** Mutável por teste, lido de dentro do mock (hoisted: nasce antes dos imports). */
-const auth = vi.hoisted(() => ({ negar: false }));
+/** Mutable per test, read from inside the mock (hoisted: created before the imports). */
+const auth = vi.hoisted(() => ({ deny: false }));
 
 vi.mock("@/lib/auth/require-role", () => ({
   requireRole: vi.fn(() =>
@@ -175,35 +175,35 @@ vi.mock("@/lib/inbox/atividade-de-comando", () => ({
 }));
 vi.mock("@/lib/escalacao/retomada", () => ({ devolverAtendimentoAoAgente: vi.fn() }));
 
-let estado: Estado;
+let state: State;
 
 beforeEach(() => {
   vi.clearAllMocks();
   auth.negar = false;
-  estado = {
-    conversas: [
-      conversa(CONV_A, ORG_A),
-      conversa(CONV_A2, ORG_A),
-      conversa(CONV_B, ORG_B),
+  state = {
+    conversations: [
+      conversation(CONV_A, ORG_A),
+      conversation(CONV_A2, ORG_A),
+      conversation(CONV_B, ORG_B),
     ],
-    membros: [
+    members: [
       {
         organization_id: ORG_A,
-        user_id: DESTINATARIO,
+        user_id: RECIPIENT,
         role: "agent",
         revoked_at: null,
       },
     ],
     leads: [],
-    escritasDeLead: [],
+    leadWrites: [],
     rpcs: [],
-    explodirEm: null,
+    explodeOn: null,
   };
   vi.mocked(createClient).mockResolvedValue(
-    clienteFalso(estado) as unknown as SupabaseClient,
+    fakeClient(state) as unknown as SupabaseClient,
   );
   vi.mocked(createAdminClient).mockReturnValue(
-    clienteFalso(estado) as unknown as SupabaseClient,
+    fakeClient(state) as unknown as SupabaseClient,
   );
   vi.mocked(requireSupportWrite).mockResolvedValue(
     null as unknown as Awaited<ReturnType<typeof requireSupportWrite>>,
@@ -219,15 +219,15 @@ beforeEach(() => {
   } as unknown as Awaited<ReturnType<typeof devolverAtendimentoAoAgente>>);
 });
 
-function req(corpo: unknown): NextRequest {
+function request(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/conversations/bulk", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-async function corpoDe(res: Response): Promise<{
+async function bodyOf(res: Response): Promise<{
   status: number;
   data: {
     acao?: string;
@@ -245,7 +245,7 @@ async function corpoDe(res: Response): Promise<{
   };
   error?: { code: string; message: string };
 }> {
-  const json = (await res.json()) as {
+  const parsed = (await res.json()) as {
     data?: {
       acao?: string;
       teto?: number;
@@ -262,20 +262,20 @@ async function corpoDe(res: Response): Promise<{
     };
     error?: { code: string; message: string };
   };
-  return { status: res.status, data: json.data ?? {}, error: json.error };
+  return { status: res.status, data: parsed.data ?? {}, error: parsed.error };
 }
 
 describe("POST /api/v1/conversations/bulk", () => {
-  it("ids MISTOS: o de outra organização é recusado NO ITEM e não derruba os demais", async () => {
+  it("MIXED ids: the one from another organization is refused AT THE ITEM and does not take the others down", async () => {
     const res = await POST(
-      req({ action: "close", ids: [CONV_A, CONV_B, CONV_FANTASMA] }),
+      request({ action: "close", ids: [CONV_A, CONV_B, GHOST_CONV] }),
     );
 
     expect(res.status).toBe(200);
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(1);
-    expect(corpo.data.recusados).toBe(2);
-    expect(corpo.data.resultados).toEqual([
+    const body = await bodyOf(res);
+    expect(body.data.feitos).toBe(1);
+    expect(body.data.recusados).toBe(2);
+    expect(body.data.resultados).toEqual([
       { id: CONV_A, feito: true, request_id: expect.any(String) },
       {
         id: CONV_B,
@@ -285,17 +285,17 @@ describe("POST /api/v1/conversations/bulk", () => {
         request_id: expect.any(String),
       },
       {
-        id: CONV_FANTASMA,
+        id: GHOST_CONV,
         feito: false,
         codigo: "not_found",
         motivo: "Conversation not found.",
         request_id: expect.any(String),
       },
     ]);
-    // O item bom foi de verdade fechado; o da outra organização segue intacto.
-    expect(estado.conversas.find((c) => c.id === CONV_A)?.status).toBe("closed");
-    expect(estado.conversas.find((c) => c.id === CONV_B)?.status).toBe("open");
-    // Uma auditoria só — a da conversa que existia para esta sessão.
+    // The good item was really closed; the one from the other organization stays intact.
+    expect(state.conversations.find((c) => c.id === CONV_A)?.status).toBe("closed");
+    expect(state.conversations.find((c) => c.id === CONV_B)?.status).toBe("open");
+    // One audit entry only — the one for the conversation that existed for this session.
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -307,65 +307,65 @@ describe("POST /api/v1/conversations/bulk", () => {
     );
   });
 
-  it("organização do CORPO é ignorada: a conversa da outra org segue recusada", async () => {
+  it("the organization in the BODY is ignored: the conversation from the other org stays refused", async () => {
     const res = await POST(
-      req({
+      request({
         action: "close",
         ids: [CONV_B],
         organization_id: ORG_B,
       }),
     );
 
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(0);
-    expect(corpo.data.resultados?.[0]).toMatchObject({
+    const body = await bodyOf(res);
+    expect(body.data.feitos).toBe(0);
+    expect(body.data.resultados?.[0]).toMatchObject({
       id: CONV_B,
       feito: false,
       codigo: "not_found",
     });
-    expect(estado.conversas.find((c) => c.id === CONV_B)?.status).toBe("open");
+    expect(state.conversations.find((c) => c.id === CONV_B)?.status).toBe("open");
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("auditoria POR ITEM: uma entrada por conversa, nunca uma para o lote", async () => {
-    const res = await POST(req({ action: "close", ids: [CONV_A, CONV_A2] }));
+  it("audit PER ITEM: one entry per conversation, never one for the batch", async () => {
+    const res = await POST(request({ action: "close", ids: [CONV_A, CONV_A2] }));
 
     expect(res.status).toBe(200);
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(2);
-    // Duas entradas, cada uma com o resourceId da sua conversa.
+    const body = await bodyOf(res);
+    expect(body.data.feitos).toBe(2);
+    // Two entries, each with its own conversation's resourceId.
     expect(audit).toHaveBeenCalledTimes(2);
     const recursos = vi
       .mocked(audit)
       .mock.calls.map((c) => (c[0] as { resourceId: string }).resourceId);
     expect(recursos).toEqual([CONV_A, CONV_A2]);
-    // Nenhuma entrada agregada (resourceId null) passa por aqui.
+    // No aggregated entry (resourceId null) comes through here.
     expect(recursos).not.toContain(null);
-    // Cada item carrega o request_id da própria subchamada, para correlacionar.
-    expect(corpo.data.resultados?.[0]?.request_id).toBeTruthy();
-    expect(corpo.data.resultados?.[1]?.request_id).toBeTruthy();
+    // Every item carries its own sub-call's request_id, for correlation.
+    expect(body.data.resultados?.[0]?.request_id).toBeTruthy();
+    expect(body.data.resultados?.[1]?.request_id).toBeTruthy();
   });
 
-  it("acima do teto: 422 bulk_too_large, e nenhuma subchamada é feita", async () => {
+  it("above the ceiling: 422 bulk_too_large, and no sub-call is made", async () => {
     const ids = Array.from(
       { length: TETO_DO_LOTE + 1 },
       (_, i) => `aaaaaaaa-1111-4000-8000-${String(i).padStart(12, "0")}`,
     );
 
-    const res = await POST(req({ action: "close", ids }));
+    const res = await POST(request({ action: "close", ids }));
 
     expect(res.status).toBe(422);
-    const corpo = await corpoDe(res);
-    expect(corpo.error?.code).toBe("bulk_too_large");
-    expect(corpo.error?.message).toContain(String(TETO_DO_LOTE));
+    const body = await bodyOf(res);
+    expect(body.error?.code).toBe("bulk_too_large");
+    expect(body.error?.message).toContain(String(TETO_DO_LOTE));
     expect(createClient).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("o relatório devolve o teto, os totais e a ação", async () => {
-    const res = await POST(req({ action: "mark-read", ids: [CONV_A, CONV_B] }));
-    const corpo = await corpoDe(res);
-    expect(corpo.data).toMatchObject({
+  it("the report returns the ceiling, the totals and the action", async () => {
+    const res = await POST(request({ action: "mark-read", ids: [CONV_A, CONV_B] }));
+    const body = await bodyOf(res);
+    expect(body.data).toMatchObject({
       acao: "mark-read",
       teto: TETO_DO_LOTE,
       total: 2,
@@ -374,106 +374,106 @@ describe("POST /api/v1/conversations/bulk", () => {
     });
   });
 
-  it("viewer: 403 na CHAMADA, com zero subchamadas", async () => {
+  it("viewer: 403 on the CALL, with zero sub-calls", async () => {
     auth.negar = true;
 
-    const res = await POST(req({ action: "close", ids: [CONV_A] }));
+    const res = await POST(request({ action: "close", ids: [CONV_A] }));
 
     expect(res.status).toBe(403);
     expect(createClient).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("transfer leva to_user_id e motivo ao handler da conversa, por item", async () => {
+  it("transfer carries to_user_id and reason to the conversation handler, per item", async () => {
     const res = await POST(
-      req({
+      request({
         action: "transfer",
         ids: [CONV_A, CONV_A2],
-        to_user_id: DESTINATARIO,
+        to_user_id: RECIPIENT,
         reason: "plantão da noite",
       }),
     );
 
     expect(res.status).toBe(200);
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(2);
-    const assigns = estado.rpcs.filter((r) => r.nome === "fn_conversation_assign");
+    const body = await bodyOf(res);
+    expect(body.data.feitos).toBe(2);
+    const assigns = state.rpcs.filter((r) => r.nome === "fn_conversation_assign");
     expect(assigns).toHaveLength(2);
     expect(
       assigns.map((r) => r.params.p_conversation_id ?? r.params.p_conversation),
     ).toEqual([CONV_A, CONV_A2]);
-    expect(assigns.every((r) => r.params.p_to_user_id === DESTINATARIO)).toBe(true);
-    // Auditoria por item, com o destino no metadata.
+    expect(assigns.every((r) => r.params.p_to_user_id === RECIPIENT)).toBe(true);
+    // Audit per item, with the destination in the metadata.
     expect(audit).toHaveBeenCalledTimes(2);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "conversation.transferred",
         resourceId: CONV_A,
-        metadata: expect.objectContaining({ to_user_id: DESTINATARIO, note: "plantão da noite" }),
+        metadata: expect.objectContaining({ to_user_id: RECIPIENT, note: "plantão da noite" }),
       }),
     );
   });
 
-  it("transfer em lote: o negócio aberto é do banco — o lote não escreve no funil (#4019)", async () => {
-    estado.conversas = [conversa(CONV_A, ORG_A), conversa(CONV_A2, ORG_A, { contact_id: OUTRO_CONTATO })];
-    estado.leads = [
-      negocioDoFunil(LEAD_DA_CONV_A, "aaaaaaaa-5555-4000-8000-000000000009", USER),
-      negocioDoFunil(LEAD_DA_CONV_A2, OUTRO_CONTATO, USER),
-      negocioDoFunil(LEAD_DE_TERCEIRO, "aaaaaaaa-5555-4000-8000-000000000011", null),
+  it("batch transfer: the open deal belongs to the database — the batch does not write to the pipeline (#4019)", async () => {
+    state.conversations = [conversation(CONV_A, ORG_A), conversation(CONV_A2, ORG_A, { contact_id: OTHER_CONTACT })];
+    state.leads = [
+      pipelineDeal(LEAD_OF_CONV_A, "aaaaaaaa-5555-4000-8000-000000000009", USER),
+      pipelineDeal(LEAD_OF_CONV_A2, OTHER_CONTACT, USER),
+      pipelineDeal(THIRD_PARTY_LEAD, "aaaaaaaa-5555-4000-8000-000000000011", null),
     ];
 
     const res = await POST(
-      req({ action: "transfer", ids: [CONV_A, CONV_A2], to_user_id: DESTINATARIO }),
+      request({ action: "transfer", ids: [CONV_A, CONV_A2], to_user_id: RECIPIENT }),
     );
 
     expect(res.status).toBe(200);
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(2);
-    const assigns = estado.rpcs.filter((r) => r.nome === "fn_conversation_assign");
+    const body = await bodyOf(res);
+    expect(body.data.feitos).toBe(2);
+    const assigns = state.rpcs.filter((r) => r.nome === "fn_conversation_assign");
     expect(assigns).toHaveLength(2);
     expect(assigns.every((r) => r.params.p_reason === "transfer")).toBe(true);
-    expect(estado.escritasDeLead).toHaveLength(0);
-    expect(estado.leads.map((l) => l.owner_user_id)).toEqual([USER, USER, null]);
+    expect(state.leadWrites).toHaveLength(0);
+    expect(state.leads.map((l) => l.owner_user_id)).toEqual([USER, USER, null]);
   });
 
-  it("archive vai pelo PATCH de status (#923) e audita conversation.archived", async () => {
-    const res = await POST(req({ action: "archive", ids: [CONV_A, CONV_FANTASMA] }));
+  it("archive goes through the status PATCH (#923) and audits conversation.archived", async () => {
+    const res = await POST(request({ action: "archive", ids: [CONV_A, GHOST_CONV] }));
 
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(1);
-    expect(corpo.data.resultados?.[0]?.feito).toBe(true);
-    expect(corpo.data.resultados?.[1]).toMatchObject({ feito: false, codigo: "not_found" });
-    expect(estado.conversas.find((c) => c.id === CONV_A)?.status).toBe("archived");
+    const body = await bodyOf(res);
+    expect(body.data.feitos).toBe(1);
+    expect(body.data.resultados?.[0]?.feito).toBe(true);
+    expect(body.data.resultados?.[1]).toMatchObject({ feito: false, codigo: "not_found" });
+    expect(state.conversations.find((c) => c.id === CONV_A)?.status).toBe("archived");
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "conversation.archived", resourceId: CONV_A }),
     );
   });
 
-  it("mark-read zera o não lido só de quem é da sessão", async () => {
-    const res = await POST(req({ action: "mark-read", ids: [CONV_A, CONV_B] }));
+  it("mark-read clears the unread count only for the session's own", async () => {
+    const res = await POST(request({ action: "mark-read", ids: [CONV_A, CONV_B] }));
 
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(1);
-    expect(estado.conversas.find((c) => c.id === CONV_A)?.unread_count_for_assignee).toBe(0);
-    expect(estado.conversas.find((c) => c.id === CONV_B)?.unread_count_for_assignee).toBe(2);
+    const body = await bodyOf(res);
+    expect(body.data.feitos).toBe(1);
+    expect(state.conversations.find((c) => c.id === CONV_A)?.unread_count_for_assignee).toBe(0);
+    expect(state.conversations.find((c) => c.id === CONV_B)?.unread_count_for_assignee).toBe(2);
   });
 
-  it("pause-ai audita conversation.ai_paused por conversa", async () => {
-    const res = await POST(req({ action: "pause-ai", ids: [CONV_A] }));
+  it("pause-ai audits conversation.ai_paused per conversation", async () => {
+    const res = await POST(request({ action: "pause-ai", ids: [CONV_A] }));
 
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(1);
-    expect(estado.conversas.find((c) => c.id === CONV_A)?.bot_silenced_until).toBe("infinity");
+    const body = await bodyOf(res);
+    expect(body.data.feitos).toBe(1);
+    expect(state.conversations.find((c) => c.id === CONV_A)?.bot_silenced_until).toBe("infinity");
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "conversation.ai_paused", resourceId: CONV_A }),
     );
   });
 
-  it("reactivate-bot chama a regra de devolução por id", async () => {
-    const res = await POST(req({ action: "reactivate-bot", ids: [CONV_A, CONV_A2] }));
+  it("reactivate-bot calls the hand-back rule by id", async () => {
+    const res = await POST(request({ action: "reactivate-bot", ids: [CONV_A, CONV_A2] }));
 
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(2);
+    const body = await bodyOf(res);
+    expect(body.data.feitos).toBe(2);
     expect(devolverAtendimentoAoAgente).toHaveBeenCalledTimes(2);
     expect(devolverAtendimentoAoAgente).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: ORG_A }),
@@ -485,53 +485,53 @@ describe("POST /api/v1/conversations/bulk", () => {
     );
   });
 
-  it("reactivate-bot: conversa inexistente é recusada no item pelo próprio handler", async () => {
+  it("reactivate-bot: a missing conversation is refused at the item by the handler itself", async () => {
     vi.mocked(devolverAtendimentoAoAgente).mockResolvedValue({
       ok: false,
       erro: "conversation_not_found",
     } as unknown as Awaited<ReturnType<typeof devolverAtendimentoAoAgente>>);
 
-    const res = await POST(req({ action: "reactivate-bot", ids: [CONV_FANTASMA] }));
+    const res = await POST(request({ action: "reactivate-bot", ids: [GHOST_CONV] }));
 
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(0);
-    expect(corpo.data.resultados?.[0]).toMatchObject({
+    const body = await bodyOf(res);
+    expect(body.data.feitos).toBe(0);
+    expect(body.data.resultados?.[0]).toMatchObject({
       feito: false,
       codigo: "not_found",
       motivo: "Conversation not found.",
     });
   });
 
-  it("item cujo handler ESTOURO recusa só aquele item — o lote segue", async () => {
-    estado.explodirEm = CONV_A2;
+  it("an item whose handler BLOWS UP refuses only that item — the batch goes on", async () => {
+    state.explodeOn = CONV_A2;
 
-    const res = await POST(req({ action: "close", ids: [CONV_A, CONV_A2, CONV_B] }));
+    const res = await POST(request({ action: "close", ids: [CONV_A, CONV_A2, CONV_B] }));
 
     expect(res.status).toBe(200);
-    const corpo = await corpoDe(res);
-    expect(corpo.data.resultados?.[0]).toMatchObject({ id: CONV_A, feito: true });
-    expect(corpo.data.resultados?.[1]).toMatchObject({
+    const body = await bodyOf(res);
+    expect(body.data.resultados?.[0]).toMatchObject({ id: CONV_A, feito: true });
+    expect(body.data.resultados?.[1]).toMatchObject({
       id: CONV_A2,
       feito: false,
       codigo: "internal_error",
       motivo: "banco caiu no meio da escrita",
     });
-    expect(corpo.data.resultados?.[2]).toMatchObject({ id: CONV_B, feito: false });
-    expect(corpo.data.feitos).toBe(1);
+    expect(body.data.resultados?.[2]).toMatchObject({ id: CONV_B, feito: false });
+    expect(body.data.feitos).toBe(1);
   });
 
-  it("ação desconhecida e ids vazios: 422 antes de qualquer subchamada", async () => {
-    const res = await POST(req({ action: "destruir-tudo", ids: [CONV_A] }));
+  it("unknown action and empty ids: 422 before any sub-call", async () => {
+    const res = await POST(request({ action: "destruir-tudo", ids: [CONV_A] }));
     expect(res.status).toBe(422);
     expect(createClient).not.toHaveBeenCalled();
 
-    const vazio = await POST(req({ action: "close", ids: [] }));
+    const vazio = await POST(request({ action: "close", ids: [] }));
     expect(vazio.status).toBe(422);
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("requireRole é chamado com agent e resource conversations — a permissão de sempre", async () => {
-    await POST(req({ action: "close", ids: [CONV_A] }));
+  it("requireRole is called with agent and resource conversations — the usual permission", async () => {
+    await POST(request({ action: "close", ids: [CONV_A] }));
     expect(requireRole).toHaveBeenCalledWith(
       "agent",
       expect.objectContaining({ resource: "conversations" }),

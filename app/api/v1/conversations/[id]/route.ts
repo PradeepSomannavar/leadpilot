@@ -88,7 +88,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext): Promise<Respon
   const { id } = await ctx.params;
   const supabase = await createClient();
 
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // spec 13 §4: writes are agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
   const user = authz.user;
