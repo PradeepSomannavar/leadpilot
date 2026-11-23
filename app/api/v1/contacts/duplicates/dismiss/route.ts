@@ -1,4 +1,4 @@
-/** POST /api/v1/contacts/duplicates/dismiss — "Não são a mesma empresa" (Spec 31, PR A). */
+/** POST /api/v1/contacts/duplicates/dismiss — "These are not the same company" (Spec 31, PR A). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -36,11 +36,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  // Sem banco direto (`SUPABASE_DB_URL` ausente) ou com erro na transação, a
-  // resposta segue o envelope `{error}` com `requestId` — nunca o 500 cru do Next.
-  let resultado: Awaited<ReturnType<typeof dispensarParDeContatos>>;
+  // Without a direct database (`SUPABASE_DB_URL` missing) or if the transaction fails, the
+  // response keeps the `{error}` envelope with `requestId` — never Next's raw 500.
+  let result: Awaited<ReturnType<typeof dispensarParDeContatos>>;
   try {
-    resultado = await dispensarParDeContatos(getRequestPool(), {
+    result = await dispensarParDeContatos(getRequestPool(), {
       organizationId: org.orgId,
       contactIds: input.contact_ids as [string, string],
       userId: user.id,
@@ -49,8 +49,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("internal_error", "We couldn't dismiss the suggestion right now.", 500, { requestId });
   }
 
-  if (!resultado.ok) {
-    if (resultado.motivo === "nao_encontrado") {
+  if (!result.ok) {
+    if (result.motivo === "nao_encontrado") {
       return fail(
         "not_found",
         "One of the contacts isn't available — it may have been anonymized or already merged into another.",
@@ -66,23 +66,23 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Audit SÓ quando houve efeito: repetir a dispensa de um par já dispensado não
-  // mudou nada, e uma linha de trilha por clique repetido seria ruído.
-  if (resultado.criada) {
-    const [primeiroId] = resultado.candidatos;
+  // Audit only when there was an effect: dismissing an already dismissed pair again
+  // changes nothing, and an audit row for each repeated click would be noise.
+  if (result.criada) {
+    const [firstId] = result.candidatos;
     await audit({
       action: "contact.duplicate_dismissed",
       actorUserId: user.id,
       organizationId: org.orgId,
       resourceType: "contact",
-      resourceId: primeiroId,
+      resourceId: firstId,
       requestId,
-      metadata: { candidates: resultado.candidatos },
+      metadata: { candidates: result.candidatos },
     });
   }
 
   return ok(
-    { candidates: resultado.candidatos, criada: resultado.criada },
-    { requestId, status: resultado.criada ? 201 : 200 },
+    { candidates: result.candidatos, criada: result.criada },
+    { requestId, status: result.criada ? 201 : 200 },
   );
 }
