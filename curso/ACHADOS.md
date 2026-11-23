@@ -72,47 +72,47 @@ Group C: 16 items (final paragraph).
 - Fix: enforce both limits in agent-engine or remove the fields from the screen until they are supported.
 - Verification: confirmed in code.
 
-**A6. Agentes: as chaves "Não responder em grupos" e "Não responder às mensagens do próprio número" e o seletor "Quantos atendimentos ao mesmo tempo" não fazem nada.**
+**A6. Agents: the "Não responder em grupos" and "Não responder às mensagens do próprio número" toggles and the "Quantos atendimentos ao mesmo tempo" selector have no effect.**
 - Observation: the owner changes the settings, but behavior remains the same. Groups are always skipped whether the toggle is on or off.
 - Cause: `TriggerEditor.tsx:137`, `:146`, `:170` write `ignore_groups`, `ignore_self`, and `concurrency`, but nothing in `lib/agent-engine` reads them. Group skipping is hard-coded in `lib/agent-engine/edge/crm/drain.ts:295-302`.
 - Fix: remove the controls (group skipping is already a hard rule) or connect them to the engine.
 - Verification: confirmed in code.
 
-**A7. Agentes: numa instalação sem chave de IA, não dá para salvar nem o rascunho das instruções.**
+**A7. Agents: on an installation without an AI key, not even draft instructions can be saved.**
 - Observation: the owner writes a prompt and clicks save, but is blocked by "Escolha a chave de acesso…". The text is not saved.
 - Cause: `AgentForm.tsx:479-480` includes the missing credential in validation that prevents saving. The same file (`:489-500`) already removed the number requirement from that validation for the same reason.
 - Fix: move the credential requirement to `bloqueioDePublicacao`, as was done for the number.
 - Verification: confirmed in code.
 
-**A8. Follow-ups: dois textos dizem que nenhum fluxo dispara sem um agente publicado, e isso é falso para fluxos de texto fixo.**
+**A8. Follow-ups: two messages say no flow runs without a published agent, but fixed-text flows can run without one.**
 - Observation: "Sem um agente publicado armando o fluxo, o gatilho automático não dispara" (template gallery) and "Os fluxos abaixo só entram em ação… se este agente estiver publicado" (agent editor). Three of the four clinic templates trigger without an agent. Readers either configure an unnecessary agent or do not realize the flow is already sending messages.
 - Cause: `app/app/ai/followups/_components/ModelosDialog.tsx:235` and `AgentForm.tsx:1419`. The actual rule is in `lib/followup/agent-followup-gate.ts:72-97` (`fluxoPedeAgente`, `agenteDoGatilhoAutomatico`).
-- Conserto: o texto passa a dizer que só fluxos com passo de IA precisam de agente e, na galeria, indica por modelo.
-- Conferência: confirmado no código.
+- Fix: explain that only flows with an AI step require an agent, and indicate the requirement per template in the gallery.
+- Verification: confirmed in code.
 
-**A9. Contatos: um cliente que já teve qualquer compromisso na Agenda nunca pode ser excluído, e o aviso manda fazer algo impossível.**
-- Vê: "Cancele ou apague o compromisso antes de excluir". Cancelar não resolve, e a Agenda não tem como apagar um compromisso.
-- Causa: `app/api/v1/contacts/_handler.ts:1011-1013` e `:1064-1069` contam toda linha de `calendar_appointments`, sem olhar o status. O DELETE da Agenda é cancelamento (`app/api/v1/agenda/agendamentos/route.ts:321-325`). O texto está em `hooks/contacts/useDeleteContact.ts:25-28`.
-- Conserto: contar só compromissos não cancelados, ou desvincular os cancelados, e corrigir o texto.
-- Conferência: confirmado no código.
+**A9. Contacts: a customer who has ever had a calendar appointment cannot be deleted, and the warning suggests an impossible remedy.**
+- Observation: "Cancele ou apague o compromisso antes de excluir". Canceling does not help, and the calendar has no way to delete an appointment.
+- Cause: `app/api/v1/contacts/_handler.ts:1011-1013` and `:1064-1069` count every `calendar_appointments` row regardless of status. The calendar's DELETE cancels the appointment (`app/api/v1/agenda/agendamentos/route.ts:321-325`). The text is in `hooks/contacts/useDeleteContact.ts:25-28`.
+- Fix: count only appointments that have not been canceled, or unlink canceled appointments, and correct the warning.
+- Verification: confirmed in code.
 
-**A10. Tarefas: a confirmação de apagar fica armada indefinidamente.**
-- Vê: o atendente clica na lixeira e desiste. O botão "Confirmar" fica invisível (opacidade) e armado, e na próxima passada do mouse um único clique apaga a tarefa. Isso vale também na ficha do negócio.
-- Causa: `app/app/tasks/_components/ListaDeTarefas.tsx:178-199` (o `onBlur` só está na lixeira, que sai da tela; o "Confirmar" não tem `onBlur` nem tempo limite); mesma lista em `components/kanban/TarefasDoNegocio.tsx:113`.
-- Conserto: desarmar no `onBlur`/`onMouseLeave` do "Confirmar" ou após alguns segundos.
-- Conferência: confirmado no código.
+**A10. Tasks: the delete confirmation stays armed indefinitely.**
+- Observation: an agent clicks the trash icon and changes their mind. The "Confirmar" button becomes invisible through opacity but stays armed. The next time the pointer passes over it, a single click deletes the task. This also happens on the deal detail page.
+- Cause: `app/app/tasks/_components/ListaDeTarefas.tsx:178-199` (only the trash button has `onBlur`, and it disappears from view; "Confirmar" has neither `onBlur` nor a timeout). The same list is used in `components/kanban/TarefasDoNegocio.tsx:113`.
+- Fix: clear the confirmation on `onBlur`/`onMouseLeave` of "Confirmar", or after a few seconds.
+- Verification: confirmed in code.
 
-**A11. Agenda: "Remarcar" usa o tipo e a pessoa escolhidos na tela, e não os do compromisso.**
-- Vê: com "Horários livres de" em "Sessão de fisioterapia" (Ana), remarcar uma consulta do Carlos mostra "Ana · 50 min" e os horários da Ana. Ao confirmar, a consulta do Carlos vai para um desses horários, mesmo fora do expediente dele, sem aviso. O arraste na grade tem o mesmo efeito.
-- Causa: `app/app/agenda/_client.tsx:352-356` (horários consultados com `tipo.id` da página), `:862-880` (painel com o tipo da página) e `:1116-1119` (`onRemarcar` só guarda o id). Para usuário, o servidor só confere sobreposição com o tipo e o dono originais (`app/api/v1/agenda/agendamentos/_handler.ts:571-597`, `:819-821`).
-- Conserto: abrir a remarcação com o `event_type_id` e o dono do próprio compromisso.
-- Conferência: confirmado no código.
+**A11. Calendar: "Remarcar" uses the type and person selected on the page rather than the appointment's own.**
+- Observation: with "Horários livres de" set to "Sessão de fisioterapia" (Ana), rescheduling Carlos's appointment shows "Ana · 50 min" and Ana's availability. Confirming moves Carlos's appointment to one of those times without warning, even outside his working hours. Dragging on the grid has the same effect.
+- Cause: `app/app/agenda/_client.tsx:352-356` (availability is queried with the page's `tipo.id`), `:862-880` (the panel uses the page's type), and `:1116-1119` (`onRemarcar` stores only the ID). For user requests, the server only checks for overlap using the original type and owner (`app/api/v1/agenda/agendamentos/_handler.ts:571-597`, `:819-821`).
+- Fix: open the rescheduling UI with the appointment's own `event_type_id` and owner.
+- Verification: confirmed in code.
 
-**A12. Agenda: a ajuda do campo de convidado promete um convite que só existe com o Google conectado.**
-- Vê: "O cliente com e-mail na ficha já recebe o convite." Sem Google, ninguém recebe nada, e o cliente pode faltar porque nunca foi avisado.
-- Causa: `app/app/agenda/_client.tsx:829-834`. Os e-mails do cliente e do convidado só são usados em `lib/agenda/google/sync-executor.ts:522-524` e `:692-694`.
-- Conserto: mostrar a frase e o campo só quando a agenda do responsável estiver conectada ao Google.
-- Conferência: confirmado no código.
+**A12. Calendar: the guest field promises an invitation that only goes out when Google is connected.**
+- Observation: "O cliente com e-mail na ficha já recebe o convite." Without Google, no one receives an invitation, and the customer may miss the appointment because they were never notified.
+- Cause: `app/app/agenda/_client.tsx:829-834`. The customer and guest emails are used only in `lib/agenda/google/sync-executor.ts:522-524` and `:692-694`.
+- Fix: show the field and its help text only when the responsible person's calendar is connected to Google.
+- Verification: confirmed in code.
 
 **A13. Radar: lista propostas mesmo com o recurso Propostas desligado, e o link dá 404.**
 - Vê: o quadro "proposta vencida sem retomada" aparece com o link `0007/2026`, e o link abre "404 — Página não encontrada". O caso real é a empresa que usou Propostas e depois desligou.
