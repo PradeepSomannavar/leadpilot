@@ -53,25 +53,25 @@ const ORG_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const TOKEN_A = "a0a0a0a0-0000-4000-8000-0000000000a1";
 const TOKEN_B = "b0b0b0b0-0000-4000-8000-0000000000b1";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const CONV_A = "c1c1c1c1-1111-4111-8111-c1c1c1c1c1c1";
-const CONV_B = "c2c2c2c2-2222-4222-8222-c2c2c2c2c2c2";
-const OUTRA_CONV_DE_A = "f1f1f1f1-1111-4111-8111-f1f1f1f1f1f1";
+const CONVERSATION_A = "c1c1c1c1-1111-4111-8111-c1c1c1c1c1c1";
+const CONVERSATION_B = "c2c2c2c2-2222-4222-8222-c2c2c2c2c2c2";
+const OTHER_CONVERSATION_OF_A = "f1f1f1f1-1111-4111-8111-f1f1f1f1f1f1";
 const DRAFT_A = "d1d1d1d1-1111-4111-8111-d1d1d1d1d1d1";
 const DRAFT_B = "d2d2d2d2-2222-4222-8222-d2d2d2d2d2d2";
 
-/** Nenhuma: a única tabela desta rota (`conversation_drafts`) tem `organization_id` (baseline.sql). */
-const TABELAS_SEM_ORGANIZACAO: readonly string[] = [];
+/** None: this route's only table (`conversation_drafts`) has `organization_id` (baseline.sql). */
+const TABLES_WITHOUT_ORGANIZATION: readonly string[] = [];
 
-// O valor do cabeçalho é montado em runtime: o literal com o prefixo e o valor
-// juntos não precisa existir no arquivo para provar o CAMINHO.
-const COMO_A = { authorization: ["Bearer", "dsk_teste_a"].join(" ") };
-const COMO_B = { authorization: ["Bearer", "dsk_teste_b"].join(" ") };
+// The header value is assembled at runtime: the prefix and value do not need
+// to appear together as a literal in the file to prove the PATH.
+const AS_ORG_A = { authorization: ["Bearer", "dsk_teste_a"].join(" ") };
+const AS_ORG_B = { authorization: ["Bearer", "dsk_teste_b"].join(" ") };
 
-type Falso = ReturnType<typeof criarClienteAdminFalso>;
+type Fake = ReturnType<typeof criarClienteAdminFalso>;
 
-let falso: Falso;
+let fake: Fake;
 
-function rascunho(id: string, organizationId: string, conversationId: string): Record<string, unknown> {
+function draft(id: string, organizationId: string, conversationId: string): Record<string, unknown> {
   return {
     id,
     organization_id: organizationId,
@@ -84,22 +84,22 @@ function rascunho(id: string, organizationId: string, conversationId: string): R
   };
 }
 
-/** Um rascunho de A e um de B, na mesma tabela. */
-function montarFalso(): Falso {
+/** One draft for A and one for B in the same table. */
+function createFake(): Fake {
   return criarClienteAdminFalso({
     orgDona: ORG_A,
     linhas: {
-      conversation_drafts: [rascunho(DRAFT_A, ORG_A, CONV_A), rascunho(DRAFT_B, ORG_B, CONV_B)],
+      conversation_drafts: [draft(DRAFT_A, ORG_A, CONVERSATION_A), draft(DRAFT_B, ORG_B, CONVERSATION_B)],
     },
-    tabelasSemOrganizacao: TABELAS_SEM_ORGANIZACAO,
+    tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION,
   });
 }
 
-function linhaDe(banco: Falso, id: string): Record<string, unknown> | undefined {
-  return banco.linhas.conversation_drafts?.find((linha) => linha.id === id);
+function findRow(database: Fake, id: string): Record<string, unknown> | undefined {
+  return database.linhas.conversation_drafts?.find((row) => row.id === id);
 }
 
-function tokenDe(
+function setToken(
   organizationId: string,
   tokenId: string,
   opcoes: { role?: Role; scopes?: string[] } = {},
@@ -114,27 +114,27 @@ function tokenDe(
   });
 }
 
-function chamar(
-  corpo: unknown,
-  conversa: string,
-  cabecalhos: Record<string, string> = {},
+function callRoute(
+  body: unknown,
+  conversation: string,
+  headers: Record<string, string> = {},
 ): Promise<Response> {
-  const req = new NextRequest(`http://localhost/api/v1/conversations/${conversa}/drafts/consume`, {
+  const req = new NextRequest(`http://localhost/api/v1/conversations/${conversation}/drafts/consume`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...cabecalhos },
-    body: JSON.stringify(corpo),
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify(body),
   });
-  return POST(req, { params: Promise.resolve({ id: conversa }) });
+  return POST(req, { params: Promise.resolve({ id: conversation }) });
 }
 
-async function jsonDe(res: Response): Promise<{ data?: { consumido?: boolean }; error?: { code?: string } }> {
-  return (await res.json()) as { data?: { consumido?: boolean }; error?: { code?: string } };
+async function readJson(response: Response): Promise<{ data?: { consumido?: boolean }; error?: { code?: string } }> {
+  return (await response.json()) as { data?: { consumido?: boolean }; error?: { code?: string } };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  falso = montarFalso();
-  vi.mocked(createAdminClient).mockReturnValue(falso.cliente as never);
+  fake = createFake();
+  vi.mocked(createAdminClient).mockReturnValue(fake.cliente as never);
   vi.mocked(createClient).mockImplementation(() => {
     throw new Error(SESSAO_NO_TOKEN);
   });
@@ -145,34 +145,34 @@ beforeEach(() => {
   vi.mocked(validateBearerToken).mockReset();
 });
 
-describe("POST /api/v1/conversations/[id]/drafts/consume — token de integração", () => {
-  it("token de A alcança o recurso de A: consome o rascunho de A, sem autor de sessão, e só ele", async () => {
-    tokenDe(ORG_A, TOKEN_A);
-    const res = await chamar({ draft_id: DRAFT_A }, CONV_A, COMO_A);
+describe("POST /api/v1/conversations/[id]/drafts/consume — integration token", () => {
+  it("an A token accesses A's resource and consumes only A's draft without a session author", async () => {
+    setToken(ORG_A, TOKEN_A);
+    const response = await callRoute({ draft_id: DRAFT_A }, CONVERSATION_A, AS_ORG_A);
 
-    expect(res.status, await res.clone().text()).toBe(200);
-    expect(await jsonDe(res)).toEqual({ data: { consumido: true } });
-    // O token não é recusado pelo guarda de acompanhamento de suporte: ele roda e devolve null.
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await readJson(response)).toEqual({ data: { consumido: true } });
+    // The token is not rejected by the support-write guard: it runs and returns null.
     expect(requireSupportWrite).toHaveBeenCalledTimes(1);
 
     expect(
-      cadeiasForaDaOrganizacao(falso.cadeias, ORG_A, { tabelasSemOrganizacao: TABELAS_SEM_ORGANIZACAO }),
+      cadeiasForaDaOrganizacao(fake.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    expect(rpcsForaDaOrganizacao(falso.rpcs, ORG_A)).toEqual([]);
-    expect(arquivosForaDaOrganizacao(falso.uploads, ORG_A)).toEqual([]);
+    expect(rpcsForaDaOrganizacao(fake.rpcs, ORG_A)).toEqual([]);
+    expect(arquivosForaDaOrganizacao(fake.uploads, ORG_A)).toEqual([]);
 
-    const escritas = cadeiasDeEscrita(falso.cadeias);
-    expect(escritas).toHaveLength(1);
-    expect(escritas[0]).toMatchObject({ tabela: "conversation_drafts", operacao: "update" });
-    expect(escritas[0]?.filtros).toContainEqual(["organization_id", ORG_A]);
-    expect(escritas[0]?.filtros).toContainEqual(["id", DRAFT_A]);
+    const writes = cadeiasDeEscrita(fake.cadeias);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ tabela: "conversation_drafts", operacao: "update" });
+    expect(writes[0]?.filtros).toContainEqual(["organization_id", ORG_A]);
+    expect(writes[0]?.filtros).toContainEqual(["id", DRAFT_A]);
 
-    // O rascunho de A ficou consumido e o consumo NÃO tem autor de sessão: o id do token não vai para uma coluna de pessoa.
-    const dele = linhaDe(falso, DRAFT_A);
-    expect(typeof dele?.consumed_at).toBe("string");
-    expect(dele?.consumed_by_user_id).toBeNull();
-    // O de B não foi tocado.
-    expect(linhaDe(falso, DRAFT_B)).toMatchObject({ consumed_at: null, consumed_by_user_id: null });
+    // A's draft was consumed without a session author: the token ID is not stored in a person column.
+    const row = findRow(fake, DRAFT_A);
+    expect(typeof row?.consumed_at).toBe("string");
+    expect(row?.consumed_by_user_id).toBeNull();
+    // B's draft was untouched.
+    expect(findRow(fake, DRAFT_B)).toMatchObject({ consumed_at: null, consumed_by_user_id: null });
 
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledWith(
@@ -181,125 +181,125 @@ describe("POST /api/v1/conversations/[id]/drafts/consume — token de integraç�
         actorUserId: null,
         actorApiTokenId: TOKEN_A,
         organizationId: ORG_A,
-        resourceId: CONV_A,
+        resourceId: CONVERSATION_A,
       }),
     );
     expect(requireRole).not.toHaveBeenCalled();
   });
 
-  it("token de B não alcança o recurso de A: consumido false, o rascunho de A continua intacto e nada é auditado", async () => {
-    tokenDe(ORG_B, TOKEN_B);
-    const res = await chamar({ draft_id: DRAFT_A }, CONV_A, COMO_B);
+  it("a B token cannot access A's resource: consumed is false, A's draft stays intact, and nothing is audited", async () => {
+    setToken(ORG_B, TOKEN_B);
+    const response = await callRoute({ draft_id: DRAFT_A }, CONVERSATION_A, AS_ORG_B);
 
-    // Rascunho que não é da organização do token não é erro: é `consumido: false`, como o de um rascunho vencido.
-    expect(res.status, await res.clone().text()).toBe(200);
-    expect(await jsonDe(res)).toEqual({ data: { consumido: false } });
+    // A draft outside the token's organization is not an error: it returns `consumido: false`, as with an expired draft.
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await readJson(response)).toEqual({ data: { consumido: false } });
 
-    // A rota SEMPRE tenta o UPDATE (é o consumo). Para o token de B ele roda com o
-    // filtro de B e não casa linha alguma: a única escrita registrada é a de B.
-    const escritas = cadeiasDeEscrita(falso.cadeias);
-    expect(escritas).toHaveLength(1);
-    expect(escritas[0]?.filtros).toContainEqual(["organization_id", ORG_B]);
+    // The route ALWAYS attempts the UPDATE (that is the consumption). For token B,
+    // it runs with B's filter and matches no rows: the only recorded write is scoped to B.
+    const writes = cadeiasDeEscrita(fake.cadeias);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.filtros).toContainEqual(["organization_id", ORG_B]);
     expect(
-      cadeiasForaDaOrganizacao(falso.cadeias, ORG_B, { tabelasSemOrganizacao: TABELAS_SEM_ORGANIZACAO }),
+      cadeiasForaDaOrganizacao(fake.cadeias, ORG_B, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    expect(rpcsForaDaOrganizacao(falso.rpcs, ORG_B)).toEqual([]);
+    expect(rpcsForaDaOrganizacao(fake.rpcs, ORG_B)).toEqual([]);
 
-    expect(linhaDe(falso, DRAFT_A)).toMatchObject({ consumed_at: null, consumed_by_user_id: null });
-    expect(linhaDe(falso, DRAFT_B)).toMatchObject({ consumed_at: null });
+    expect(findRow(fake, DRAFT_A)).toMatchObject({ consumed_at: null, consumed_by_user_id: null });
+    expect(findRow(fake, DRAFT_B)).toMatchObject({ consumed_at: null });
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("controle: o mesmo token de B alcança o rascunho de B, e o de A segue intacto", async () => {
-    tokenDe(ORG_B, TOKEN_B);
-    const res = await chamar({ draft_id: DRAFT_B }, CONV_B, COMO_B);
+  it("control: the same B token accesses B's draft while A's remains intact", async () => {
+    setToken(ORG_B, TOKEN_B);
+    const response = await callRoute({ draft_id: DRAFT_B }, CONVERSATION_B, AS_ORG_B);
 
-    expect(res.status, await res.clone().text()).toBe(200);
-    expect(await jsonDe(res)).toEqual({ data: { consumido: true } });
-    expect(typeof linhaDe(falso, DRAFT_B)?.consumed_at).toBe("string");
-    expect(linhaDe(falso, DRAFT_A)).toMatchObject({ consumed_at: null });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await readJson(response)).toEqual({ data: { consumido: true } });
+    expect(typeof findRow(fake, DRAFT_B)?.consumed_at).toBe("string");
+    expect(findRow(fake, DRAFT_A)).toMatchObject({ consumed_at: null });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: ORG_B, actorApiTokenId: TOKEN_B, actorUserId: null }),
     );
   });
 
-  it("rascunho de outra conversa da mesma organização não é consumido", async () => {
-    tokenDe(ORG_A, TOKEN_A);
-    const res = await chamar({ draft_id: DRAFT_A }, OUTRA_CONV_DE_A, COMO_A);
+  it("does not consume a draft from another conversation in the same organization", async () => {
+    setToken(ORG_A, TOKEN_A);
+    const response = await callRoute({ draft_id: DRAFT_A }, OTHER_CONVERSATION_OF_A, AS_ORG_A);
 
-    expect(res.status, await res.clone().text()).toBe(200);
-    expect(await jsonDe(res)).toEqual({ data: { consumido: false } });
-    expect(linhaDe(falso, DRAFT_A)).toMatchObject({ consumed_at: null });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await readJson(response)).toEqual({ data: { consumido: false } });
+    expect(findRow(fake, DRAFT_A)).toMatchObject({ consumed_at: null });
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("a organização no corpo é ignorada: vale a da linha do token", async () => {
-    tokenDe(ORG_B, TOKEN_B);
-    const res = await chamar({ draft_id: DRAFT_A, organization_id: ORG_A }, CONV_A, COMO_B);
+  it("ignores the organization in the body and uses the token's organization", async () => {
+    setToken(ORG_B, TOKEN_B);
+    const response = await callRoute({ draft_id: DRAFT_A, organization_id: ORG_A }, CONVERSATION_A, AS_ORG_B);
 
-    expect(res.status, await res.clone().text()).toBe(200);
-    expect(await jsonDe(res)).toEqual({ data: { consumido: false } });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await readJson(response)).toEqual({ data: { consumido: false } });
     expect(
-      cadeiasForaDaOrganizacao(falso.cadeias, ORG_B, { tabelasSemOrganizacao: TABELAS_SEM_ORGANIZACAO }),
+      cadeiasForaDaOrganizacao(fake.cadeias, ORG_B, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    expect(linhaDe(falso, DRAFT_A)).toMatchObject({ consumed_at: null });
+    expect(findRow(fake, DRAFT_A)).toMatchObject({ consumed_at: null });
   });
 
-  it("token sem mcp:write é recusado com 403, sem tocar no banco", async () => {
-    tokenDe(ORG_A, TOKEN_A, { scopes: ["mcp:read"] });
-    const res = await chamar({ draft_id: DRAFT_A }, CONV_A, COMO_A);
+  it("rejects a token without mcp:write with 403 without touching the database", async () => {
+    setToken(ORG_A, TOKEN_A, { scopes: ["mcp:read"] });
+    const response = await callRoute({ draft_id: DRAFT_A }, CONVERSATION_A, AS_ORG_A);
 
-    expect(res.status).toBe(403);
-    expect((await jsonDe(res)).error?.code).toBe("forbidden_role");
-    expect(falso.cadeias).toEqual([]);
-    expect(falso.rpcs).toEqual([]);
-    expect(linhaDe(falso, DRAFT_A)).toMatchObject({ consumed_at: null });
+    expect(response.status).toBe(403);
+    expect((await readJson(response)).error?.code).toBe("forbidden_role");
+    expect(fake.cadeias).toEqual([]);
+    expect(fake.rpcs).toEqual([]);
+    expect(findRow(fake, DRAFT_A)).toMatchObject({ consumed_at: null });
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("token viewer é recusado com 403, sem tocar no banco", async () => {
-    tokenDe(ORG_A, TOKEN_A, { role: "viewer" });
-    const res = await chamar({ draft_id: DRAFT_A }, CONV_A, COMO_A);
+  it("rejects a viewer token with 403 without touching the database", async () => {
+    setToken(ORG_A, TOKEN_A, { role: "viewer" });
+    const response = await callRoute({ draft_id: DRAFT_A }, CONVERSATION_A, AS_ORG_A);
 
-    expect(res.status).toBe(403);
-    expect((await jsonDe(res)).error?.code).toBe("forbidden_role");
-    expect(falso.cadeias).toEqual([]);
-    expect(linhaDe(falso, DRAFT_A)).toMatchObject({ consumed_at: null });
+    expect(response.status).toBe(403);
+    expect((await readJson(response)).error?.code).toBe("forbidden_role");
+    expect(fake.cadeias).toEqual([]);
+    expect(findRow(fake, DRAFT_A)).toMatchObject({ consumed_at: null });
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("acima do teto do token → 429 com Retry-After, sem nenhuma consulta", async () => {
-    tokenDe(ORG_A, TOKEN_A);
+  it("returns 429 with Retry-After above the token limit without querying anything", async () => {
+    setToken(ORG_A, TOKEN_A);
     vi.mocked(checkRateLimit).mockResolvedValueOnce({ allowed: false, count: 31, limit: 30, window_sec: 60 });
-    const res = await chamar({ draft_id: DRAFT_A }, CONV_A, COMO_A);
+    const response = await callRoute({ draft_id: DRAFT_A }, CONVERSATION_A, AS_ORG_A);
 
-    expect(res.status).toBe(429);
-    expect(res.headers.get("Retry-After")).toBeTruthy();
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBeTruthy();
     expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toBe(`drafts.consume:tok:${TOKEN_A}`);
-    expect(falso.cadeias).toEqual([]);
-    expect(linhaDe(falso, DRAFT_A)).toMatchObject({ consumed_at: null });
+    expect(fake.cadeias).toEqual([]);
+    expect(findRow(fake, DRAFT_A)).toMatchObject({ consumed_at: null });
     expect(audit).not.toHaveBeenCalled();
   });
 });
 
-describe("POST /api/v1/conversations/[id]/drafts/consume — sessão de navegador", () => {
-  it("sessão continua com o mesmo portão: requireRole agent, o cliente da sessão, o usuário como autor e sem teto", async () => {
-    const sessao = criarClienteAdminFalso({
+describe("POST /api/v1/conversations/[id]/drafts/consume — browser session", () => {
+  it("keeps the same gate: requireRole agent, session client, user as author, and no token limit", async () => {
+    const session = criarClienteAdminFalso({
       orgDona: ORG_A,
-      linhas: { conversation_drafts: [rascunho(DRAFT_A, ORG_A, CONV_A)] },
-      tabelasSemOrganizacao: TABELAS_SEM_ORGANIZACAO,
+      linhas: { conversation_drafts: [draft(DRAFT_A, ORG_A, CONVERSATION_A)] },
+      tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION,
     });
-    vi.mocked(createClient).mockResolvedValue(sessao.cliente as never);
+    vi.mocked(createClient).mockResolvedValue(session.cliente as never);
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
       user: { id: USER_ID, idioma: "pt-BR" },
       org: { orgId: ORG_A, name: "Org", role: "agent" },
     } as never);
 
-    const res = await chamar({ draft_id: DRAFT_A }, CONV_A);
+    const response = await callRoute({ draft_id: DRAFT_A }, CONVERSATION_A);
 
-    expect(res.status, await res.clone().text()).toBe(200);
-    expect(await jsonDe(res)).toEqual({ data: { consumido: true } });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await readJson(response)).toEqual({ data: { consumido: true } });
 
     expect(requireRole).toHaveBeenCalledTimes(1);
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("agent");
@@ -307,14 +307,14 @@ describe("POST /api/v1/conversations/[id]/drafts/consume — sessão de navegado
     expect(validateBearerToken).not.toHaveBeenCalled();
     expect(checkRateLimit).not.toHaveBeenCalled();
 
-    // A gravação foi no cliente da SESSÃO, com a pessoa como autora; o admin não foi tocado.
-    const dele = sessao.linhas.conversation_drafts?.find((linha) => linha.id === DRAFT_A);
-    expect(typeof dele?.consumed_at).toBe("string");
-    expect(dele?.consumed_by_user_id).toBe(USER_ID);
+    // The write used the SESSION client with the person as author; the admin client was untouched.
+    const row = session.linhas.conversation_drafts?.find((linha) => linha.id === DRAFT_A);
+    expect(typeof row?.consumed_at).toBe("string");
+    expect(row?.consumed_by_user_id).toBe(USER_ID);
     expect(
-      cadeiasForaDaOrganizacao(sessao.cadeias, ORG_A, { tabelasSemOrganizacao: TABELAS_SEM_ORGANIZACAO }),
+      cadeiasForaDaOrganizacao(session.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    expect(falso.cadeias).toEqual([]);
+    expect(fake.cadeias).toEqual([]);
 
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
