@@ -35,7 +35,7 @@ interface RouteCtx {
 }
 
 /**
- * Anexa a identidade do agente dono (nome + versão publicada) aos leads que têm
+ * Adds the owning agent's identity (name + published version) to leads with
  * `owner_kind='ai'`.
  */
 async function withOwnerAgents(
@@ -102,8 +102,8 @@ async function withOwnerAgents(
   };
 }
 
-/** Anexa a próxima ação proposta pelo agente aos leads que a receberam. */
-/** Abre um item de caixa por proposta sem dono — no máximo um por contato. */
+/** Adds the agent's proposed next action to the leads that received it. */
+/** Opens one inbox item per ownerless proposal — at most one per contact. */
 async function avisaAmbiguas(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
@@ -126,7 +126,7 @@ async function avisaAmbiguas(
     ((jaAbertos ?? []) as Array<{ ref_id: string }>).map((r) => r.ref_id),
   );
 
-  const novos = ambiguas
+  const newItems = ambiguas
     .filter((a) => !abertos.has(a.contact_id))
     .map((a) => ({
       organization_id: organizationId,
@@ -138,12 +138,12 @@ async function avisaAmbiguas(
       ref_id: a.contact_id,
       status: "open",
     }));
-  if (novos.length === 0) return;
+  if (newItems.length === 0) return;
 
-  await supabase.from("agent_inbox_items").insert(novos);
+  await supabase.from("agent_inbox_items").insert(newItems);
 }
 
-/** Anexa o score aos leads que o têm — LEFT JOIN, nunca INNER. */
+/** Adds scores to leads that have one — LEFT JOIN, never INNER. */
 async function withScores(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
@@ -164,7 +164,7 @@ async function withScores(
   );
   if (error) return { leads, error: error.message };
 
-  const porLead = new Map<string, NonNullable<Lead["score"]>>();
+  const scoresByLead = new Map<string, NonNullable<Lead["score"]>>();
   for (const row of (data ?? []) as Array<{
     lead_id: string;
     ai_probability: number | string | null;
@@ -173,13 +173,13 @@ async function withScores(
     ai_probability_evidence: { factors?: unknown } | null;
     ai_probability_at: string | null;
   }>) {
-    // `numeric` chega como string no supabase-js; `null` continua null — e a
-    // diferença entre null e 0 é justamente o que não pode se perder aqui.
+    // `numeric` arrives as a string in supabase-js; `null` stays null — the
+    // distinction between null and 0 must not be lost here.
     if (row.ai_probability === null || row.ai_probability_band === null) continue;
     const factors = Array.isArray(row.ai_probability_evidence?.factors)
       ? (row.ai_probability_evidence.factors as NonNullable<Lead["score"]>["factors"])
       : [];
-    porLead.set(row.lead_id, {
+    scoresByLead.set(row.lead_id, {
       probability: Number(row.ai_probability),
       reason: row.ai_probability_reason ?? "",
       band: row.ai_probability_band as NonNullable<Lead["score"]>["band"],
@@ -190,15 +190,15 @@ async function withScores(
 
   return {
     leads: leads.map((lead) => {
-      const score = porLead.get(lead.id);
+      const score = scoresByLead.get(lead.id);
       return score ? { ...lead, score } : lead;
     }),
     error: null,
   };
 }
 
-/** Anexa a conversa mais recente do contato — o atalho do quadro para o inbox. */
-async function withConversas(
+/** Adds the contact's most recent conversation — the board's shortcut to the inbox. */
+async function withConversations(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
   leads: Lead[],
@@ -206,8 +206,8 @@ async function withConversas(
   const contactIds = [...new Set(leads.map((l) => l.contact_id).filter((c): c is string => !!c))];
   if (contactIds.length === 0) return { leads, error: null };
 
-  // Em lotes, e a ordem continua valendo para o que importa: as conversas de um
-  // contato caem todas no mesmo lote, e é DENTRO do contato que "a primeira vista …
+  // Batch the reads; ordering still matters: every conversation for a contact
+  // lands in the same batch, and "first seen wins" applies WITHIN each contact.
   const { data, error } = await buscaEmLotes(contactIds, (lote) =>
     supabase
       .from("conversations")
@@ -218,8 +218,8 @@ async function withConversas(
   );
   if (error) return { leads, error: error.message };
 
-  const porContato = new Map<string, NonNullable<Lead["conversa"]>>();
-  const marcadoresPorContato = new Map<string, Set<string>>();
+  const conversationsByContact = new Map<string, NonNullable<Lead["conversa"]>>();
+  const tagsByContact = new Map<string, Set<string>>();
   for (const row of (data ?? []) as Array<{
     id: string;
     contact_id: string;
@@ -230,13 +230,13 @@ async function withConversas(
   }>) {
     // Os marcadores somam TODAS as conversas; a linha do card é só a mais recente.
     for (const tag of row.tags ?? []) {
-      const doContato = marcadoresPorContato.get(row.contact_id) ?? new Set<string>();
-      doContato.add(tag);
-      marcadoresPorContato.set(row.contact_id, doContato);
+      const contactTags = tagsByContact.get(row.contact_id) ?? new Set<string>();
+      contactTags.add(tag);
+      tagsByContact.set(row.contact_id, contactTags);
     }
     // Primeira vista vence: a consulta já veio ordenada por atividade.
-    if (porContato.has(row.contact_id)) continue;
-    porContato.set(row.contact_id, {
+    if (conversationsByContact.has(row.contact_id)) continue;
+    conversationsByContact.set(row.contact_id, {
       id: row.id,
       preview: row.last_message_preview,
       last_message_at: row.last_message_at,
@@ -247,15 +247,15 @@ async function withConversas(
   return {
     leads: leads.map((lead) => {
       if (!lead.contact_id) return lead;
-      const conversa = porContato.get(lead.contact_id);
-      const marcadores = marcadoresPorContato.get(lead.contact_id);
+      const conversation = conversationsByContact.get(lead.contact_id);
+      const tags = tagsByContact.get(lead.contact_id);
       return {
         ...lead,
-        // `null`, nunca ausente: contato sem conversa é "não há conversa", e é
-        // assim que o card e o dossiê sabem mostrar "Abrir conversa" (#1993). …
-        conversa: conversa ?? null,
-        // Vazio não vira campo, como `contact_tags`: o payload não engorda.
-        ...(marcadores && marcadores.size > 0 ? { conversation_tags: [...marcadores] } : {}),
+        // `null`, never absent: no conversation means "there is no conversation",
+        // which tells the card and dossier to show "Open conversation" (#1993).
+        conversa: conversation ?? null,
+        // Empty values are omitted, like `contact_tags`, so the payload stays lean.
+        ...(tags && tags.size > 0 ? { conversation_tags: [...tags] } : {}),
       };
     }),
     error: null,
@@ -610,7 +610,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // próprio fim: os negócios, as tarefas e os anexos.
   const truncado = leituraDosLeads.truncado || leadsComTarefas.truncado || leadsComAnexos.truncado;
 
-  const leadsComConversa = await withConversas(
+  const leadsComConversa = await withConversations(
     supabase,
     (pipeline as Pipeline).organization_id,
     leadsComAnexos.leads,
