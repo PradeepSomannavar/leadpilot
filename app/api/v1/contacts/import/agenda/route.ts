@@ -1,4 +1,4 @@
-/** POST /api/v1/contacts/import/agenda — o "Sincronizar agenda do celular" (#2736). */
+/** POST /api/v1/contacts/import/agenda — "Sync phone contacts" (#2736). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -24,17 +24,17 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const corpoSchema = z.object({
+const bodySchema = z.object({
   channel_session_id: z.string().uuid(),
   /**
-   * O `proximo_offset` do clique anterior. Ausente = primeiro clique (zero).
-   * Teto alto de propósito:
+   * The `proximo_offset` from the previous click. Omitted = first click (zero).
+   * Intentionally high limit:
    */
   offset: z.number().int().min(0).max(100_000_000).default(0),
 });
 
-/** O QUE CADA MOTIVO DE FALHA DIZ AO OPERADOR (#4102). */
-const RESPOSTA_POR_MOTIVO: Record<MotivoDaFalhaDaAgenda, { status: number; code: string; mensagem: string }> = {
+/** WHAT TO TELL THE OPERATOR FOR EACH FAILURE REASON (#4102). */
+const RESPONSE_BY_REASON: Record<MotivoDaFalhaDaAgenda, { status: number; code: string; mensagem: string }> = {
   acervo_desligado: {
     status: 409,
     code: "channel_acervo_desligado",
@@ -46,7 +46,7 @@ const RESPOSTA_POR_MOTIVO: Record<MotivoDaFalhaDaAgenda, { status: number; code:
     code: "channel_session_rejected",
     mensagem: "WhatsApp rejected this number's session. Reconnect it in Connections and try again.",
   },
-  // A frase do timeout é a MESMA de antes de propósito: aqui ela está certa.
+  // The timeout message is deliberately unchanged: it is correct for this case.
   sem_resposta: {
     status: 504,
     code: "channel_timeout",
@@ -69,45 +69,45 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  // Escrita agent+ — a mesma régua de `POST /api/v1/contacts/import`: sincronizar
-  // a agenda cria contato em bloco tanto quanto a planilha.
+  // Writes require agent+, as in `POST /api/v1/contacts/import`: phonebook sync
+  // creates contacts in bulk just like spreadsheet import.
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
 
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) {
+  const parsedBody = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsedBody.success) {
     return fail("validation_failed", "Enter the connected number (channel_session_id).", 422, { requestId });
   }
 
   const admin = createAdminClient();
-  const { data: sessao, error } = await admin
+  const { data: sessionRow, error } = await admin
     .from("channel_sessions")
     .select(`${CHANNEL_SESSION_REF_COLUMNS}, status`)
-    .eq("id", corpo.data.channel_session_id)
+    .eq("id", parsedBody.data.channel_session_id)
     .eq("organization_id", authz.org.orgId)
     .maybeSingle();
-  // A ausência (outro tenant, id que não existe) e o erro de banco têm o MESMO
-  // desfecho visível aqui — não vazar que o id existe em outra organização.
+  // A missing row (another tenant or nonexistent ID) and a database error have
+  // the SAME visible outcome here: don't reveal that an ID exists in another organization.
   if (error) {
     logger.warn("sync-agenda: não consegui ler o número", { requestId, detail: error.message });
     return fail("internal_error", "Couldn't read the connected number.", 500, { requestId });
   }
-  const canal = sessao as (ChannelSessionRef & { status: string | null }) | null;
-  if (!canal) {
+  const channel = sessionRow as (ChannelSessionRef & { status: string | null }) | null;
+  if (!channel) {
     return fail("session_not_found", "Number not found in this organization.", 404, { requestId });
   }
 
-  // Só quem implementa `listPhonebook` tem uma agenda do aparelho para ler —
-  // e o adapter LANÇA para provider que esta imagem ainda não conhece (falhar …
+  // Only providers implementing `listPhonebook` can read the device phonebook.
+  // The adapter THROWS for providers this image doesn't yet know (fail …
   const adapter = (() => {
     try {
-      return getAdapter((canal.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider);
+      return getAdapter((channel.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider);
     } catch {
       return null;
     }
   })();
-  const listar = adapter?.listPhonebook ?? null;
-  if (!listar) {
+  const listPhonebook = adapter?.listPhonebook ?? null;
+  if (!listPhonebook) {
     return fail(
       "channel_without_phonebook",
       "The phone's address book only exists for numbers paired with the WhatsApp app.",
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       { requestId },
     );
   }
-  if (canal.status !== "WORKING") {
+  if (channel.status !== "WORKING") {
     return fail(
       "channel_not_working",
       "This number isn't connected. Reconnect it in Connections and try again.",
@@ -124,15 +124,15 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const sessionRef = resolveSessionRef(canal);
+  const sessionRef = resolveSessionRef(channel);
   try {
-    const resumo = await sincronizarAgendaDoCelular(
-      criarDepsDeAgenda(admin, (session, pagina) =>
-        listar({
+    const summary = await sincronizarAgendaDoCelular(
+      criarDepsDeAgenda(admin, (session, page) =>
+        listPhonebook({
           organizationId: authz.org.orgId,
           sessionRef: session,
-          limit: pagina.limit,
-          offset: pagina.offset,
+          limit: page.limit,
+          offset: page.offset,
         }),
       ),
       {
@@ -140,22 +140,22 @@ export async function POST(req: NextRequest): Promise<Response> {
         session: sessionRef,
         actorUserId: authz.user.id,
         requestId,
-        // O cursor do clique anterior: a rota só repassa, quem lê é o serviço.
-        offset: corpo.data.offset,
+        // The route forwards the cursor from the previous click; the service reads it.
+        offset: parsedBody.data.offset,
       },
     );
-    return ok(resumo, { requestId });
+    return ok(summary, { requestId });
   } catch (err) {
-    // A leitura pode falhar por motivos que NÃO são a mesma coisa:
-    const falha = classificarFalhaDaAgenda(err);
-    // A causa técnica — o status que o transporte devolveu (`contacts_all_400`)
-    // — fica AQUI, para diagnóstico:
+    // A read can fail for distinct reasons:
+    const failure = classificarFalhaDaAgenda(err);
+    // Keep the technical cause — the status returned by the transport (`contacts_all_400`)
+    // — HERE for diagnosis:
     logger.warn("sync-agenda: a leitura da agenda falhou", {
       requestId,
-      motivo: falha.motivo,
-      causa: falha.causa.slice(0, 160),
+      motivo: failure.motivo,
+      causa: failure.causa.slice(0, 160),
     });
-    const resposta = RESPOSTA_POR_MOTIVO[falha.motivo];
-    return fail(resposta.code, resposta.mensagem, resposta.status, { requestId });
+    const response = RESPONSE_BY_REASON[failure.motivo];
+    return fail(response.code, response.mensagem, response.status, { requestId });
   }
 }
