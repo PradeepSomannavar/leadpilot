@@ -1,11 +1,11 @@
-/** O ARQUIVO CSV dos tenants — colunas, escape e o redigimento (issue #2777). */
+/** The tenant CSV file — columns, escaping, and redaction (issue #2777). */
 import type { AdminTenantRow } from "@/hooks/useAdminTenants";
 import { neutralizarFormula } from "@/lib/csv/neutralizar-formula";
 import { NOTA_REDIGIDA, jaRedigida } from "@/lib/lgpd/cascata";
 
 /**
- * As 11 colunas da `AdminTenantRow` (`hooks/useAdminTenants.ts`), NA ORDEM em
- * que a rota de leitura as devolve. Sem campo inventado:
+ * The 11 `AdminTenantRow` columns (`hooks/useAdminTenants.ts`), in the SAME
+ * ORDER returned by the read route. No invented fields:
  */
 export const COLUNAS_DO_CSV = [
   "id",
@@ -21,66 +21,66 @@ export const COLUNAS_DO_CSV = [
   "conversations_count",
 ] as const;
 
-/** RFC 4180, mais a neutralização de célula que começa com caractere de fórmula. */
-function csvEscape(valor: unknown): string {
-  if (valor === null || valor === undefined) return "";
-  const texto = typeof valor === "string" ? neutralizarFormula(valor) : String(valor);
-  if (/[",\n\r]/.test(texto)) return `"${texto.replace(/"/g, '""')}"`;
-  return texto;
+/** RFC 4180, plus neutralization of cells beginning with a formula character. */
+function csvEscape(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  const text = typeof value === "string" ? neutralizarFormula(value) : String(value);
+  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+  return text;
 }
 
-/** A contagem vira NÚMERO SIMPLES. */
-function contagem(valor: unknown): string | number {
-  if (valor === null || valor === undefined) return "";
-  if (Array.isArray(valor)) return (valor[0] as { count?: number } | undefined)?.count ?? 0;
-  if (typeof valor === "object") {
-    const count = (valor as { count?: unknown }).count;
+/** The count is emitted as a PLAIN NUMBER. */
+function rowCount(value: unknown): string | number {
+  if (value === null || value === undefined) return "";
+  if (Array.isArray(value)) return (value[0] as { count?: number } | undefined)?.count ?? 0;
+  if (typeof value === "object") {
+    const count = (value as { count?: unknown }).count;
     return typeof count === "number" ? count : "";
   }
-  return valor as string | number;
+  return value as string | number;
 }
 
-/** O texto de identidade de um tenant `redacted`, pelo marcador da cascata. */
-function textoRedigido(valor: string | null): string | null {
-  if (valor === null) return null;
-  // Já redigido pela anonimização: é ESSE valor que vai para o arquivo, e
-  // reescrevê-lo comeria a marca que torna a leitura possível.
-  if (valor === NOTA_REDIGIDA || jaRedigida(valor)) {
-    return valor;
+/** The identity text of a `redacted` tenant, based on the cascade marker. */
+function redactedText(value: string | null): string | null {
+  if (value === null) return null;
+  // Already redacted by anonymization: this EXACT value goes into the file.
+  // Rewriting it would remove the marker that makes the row understandable.
+  if (value === NOTA_REDIGIDA || jaRedigida(value)) {
+    return value;
   }
   return NOTA_REDIGIDA;
 }
 
-/** Uma linha de dados — na ordem exata de `COLUNAS_DO_CSV`. */
-export function linhaDoCsv(linha: AdminTenantRow): string {
-  const redigida = linha.status === "redacted";
+/** One data row, in the exact order of `COLUNAS_DO_CSV`. */
+export function linhaDoCsv(row: AdminTenantRow): string {
+  const redacted = row.status === "redacted";
   return [
-    linha.id,
-    linha.slug,
-    redigida ? textoRedigido(linha.display_name) : linha.display_name,
-    redigida ? textoRedigido(linha.legal_name) : linha.legal_name,
-    redigida ? null : linha.cnpj,
-    linha.status,
-    linha.onboarded_at,
-    linha.suspended_at,
-    linha.created_at,
-    contagem(linha.user_count),
-    contagem(linha.conversations_count),
+    row.id,
+    row.slug,
+    redacted ? redactedText(row.display_name) : row.display_name,
+    redacted ? redactedText(row.legal_name) : row.legal_name,
+    redacted ? null : row.cnpj,
+    row.status,
+    row.onboarded_at,
+    row.suspended_at,
+    row.created_at,
+    rowCount(row.user_count),
+    rowCount(row.conversations_count),
   ]
     .map(csvEscape)
     .join(",");
 }
 
-/** BOM + cabeçalho + linhas. */
-export function csvDosTenants(linhas: readonly AdminTenantRow[]): string {
-  const linhasDoArquivo = [COLUNAS_DO_CSV.join(","), ...linhas.map(linhaDoCsv)];
-  return `\uFEFF${linhasDoArquivo.join("\n")}\n`;
+/** BOM + header + rows. */
+export function csvDosTenants(rows: readonly AdminTenantRow[]): string {
+  const fileRows = [COLUNAS_DO_CSV.join(","), ...rows.map(linhaDoCsv)];
+  return `\uFEFF${fileRows.join("\n")}\n`;
 }
 
 /**
- * `tenants-YYYY-MM-DD.csv` — o MESMO formato do export de auditoria
- * (`audit-YYYY-MM-DD.csv`), só muda o prefixo:
+ * `tenants-YYYY-MM-DD.csv` — the SAME format as the audit export
+ * (`audit-YYYY-MM-DD.csv`), with only the prefix changed:
  */
-export function nomeDoArquivo(hoje: Date = new Date()): string {
-  return `tenants-${hoje.toISOString().slice(0, 10)}.csv`;
+export function nomeDoArquivo(today: Date = new Date()): string {
+  return `tenants-${today.toISOString().slice(0, 10)}.csv`;
 }
