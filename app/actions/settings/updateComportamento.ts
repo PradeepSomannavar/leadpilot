@@ -35,8 +35,8 @@ export async function updateComportamento(
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
-  // O valor ANTERIOR entra na trilha. Sem ele a linha responde "quem mexeu" mas
-  // não "o que mudou", e uma sequência de salvamentos idênticos fica …
+  // Include the PREVIOUS value in the audit trail. Without it, the entry answers
+  // "who changed it" but not "what changed", and identical consecutive saves become …
   const previous = await carregarComportamentoDaInstalacao();
 
   if (!(await gravarComportamentoDaInstalacao(parsed.data, user.id))) {

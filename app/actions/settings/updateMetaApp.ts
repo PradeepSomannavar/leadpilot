@@ -82,7 +82,7 @@ async function save(
     ip: ipDoCliente(responseHeaders) ?? undefined,
     userAgent: responseHeaders.get("user-agent") ?? undefined,
     actingAsPlatformAdmin: true,
-    // O QUE mudou, jamais o valor — nem o verify token recém-gerado.
+      // WHAT changed, never the value — including the freshly generated verify token.
     metadata,
   });
 

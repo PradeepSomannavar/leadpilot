@@ -22,8 +22,8 @@ const entradaSchema = z.object({
   // the wrong field from discovering it only through `redirect_uri_mismatch`, which points to …
   client_id: z.string().trim().min(10).max(300),
   /**
-   * OPCIONAL de propósito: permite corrigir só o client id sem redigitar o
-   * segredo, que a tela nunca mostra de volta.
+   * Intentionally OPTIONAL: lets the client ID be corrected without retyping
+   * the secret, which the screen never shows again.
    */
   client_secret: z
     .string()
