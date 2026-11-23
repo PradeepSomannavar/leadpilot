@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/admin/tenants/[id]/members — quem pertence ao tenant, com o
- * e-mail de LOGIN de cada pessoa.
+ * GET /api/v1/admin/tenants/[id]/members — who belongs to the tenant, with
+ * each member's LOGIN email address.
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -74,8 +74,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     }),
   );
 
-  // A lista expõe e-mails (dado pessoal) de uma organização a quem não é dela:
-  // a leitura fica registrada, como a do detalhe do tenant.
+  // The list exposes organization email addresses (personal data) to someone
+  // outside it, so log the read as for the tenant detail.
   void audit({
     action: "platform_admin.tenant_members_viewed",
     actorUserId: atorId,

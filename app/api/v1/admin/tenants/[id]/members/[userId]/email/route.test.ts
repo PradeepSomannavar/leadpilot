@@ -67,7 +67,7 @@ interface Vinculo {
 
 function adminFalso(opts: {
   membro?: boolean;
-  /** Todos os vínculos do alvo, revogados inclusive; o falso aplica `.eq`/`.is` de verdade. */
+  /** All target memberships, including revoked ones; the stub applies `.eq`/`.is` filters. */
   vinculos?: Vinculo[];
   ehAdminDaPlataforma?: boolean;
   emailAtual?: string;
@@ -215,8 +215,8 @@ beforeEach(() => {
   g.mfaEmDivida.mockResolvedValue(false);
 });
 
-describe("troca de e-mail de membro", () => {
-  it("troca no GoTrue com email_confirm e normaliza para minúsculas", async () => {
+describe("member email change", () => {
+  it("updates GoTrue with email_confirm and normalizes to lowercase", async () => {
     const { updateUserById } = adminFalso({});
     const res = await pedir("  Certo@Exemplo.COM ");
     expect(res.status).toBe(200);
@@ -226,7 +226,7 @@ describe("troca de e-mail de membro", () => {
     });
   });
 
-  it("audita só hashes — o e-mail em claro não entra no registro", async () => {
+  it("audits only hashes, never plaintext email addresses", async () => {
     adminFalso({});
     await pedir("certo@exemplo.com");
     const chamada = vi.mocked(audit).mock.calls[0]![0] as {
@@ -238,7 +238,7 @@ describe("troca de e-mail de membro", () => {
     expect(chamada.metadata.email_hash_novo).toBe(`h${"certo@exemplo.com".length}`);
   });
 
-  it("e-mail já usado por outro login: 409, sem 500", async () => {
+  it("email used by another login: 409, not 500", async () => {
     adminFalso({
       erroNoUpdate: {
         code: "email_exists",
@@ -249,38 +249,38 @@ describe("troca de e-mail de membro", () => {
     expect(res.status).toBe(409);
   });
 
-  it("mesmo e-mail de hoje: 409 e nenhuma chamada ao GoTrue", async () => {
+  it("same as the current email: 409 without calling GoTrue", async () => {
     const { updateUserById } = adminFalso({ emailAtual: "igual@exemplo.com" });
     const res = await pedir("IGUAL@exemplo.com");
     expect(res.status).toBe(409);
     expect(updateUserById).not.toHaveBeenCalled();
   });
 
-  it("formato inválido: 400", async () => {
+  it("invalid format: 400", async () => {
     adminFalso({});
     expect((await pedir("nao-e-email")).status).toBe(400);
   });
 
-  it("quem não é membro deste tenant: 404", async () => {
+  it("non-member of this tenant: 404", async () => {
     const { updateUserById } = adminFalso({ membro: false });
     expect((await pedir("certo@exemplo.com")).status).toBe(404);
     expect(updateUserById).not.toHaveBeenCalled();
   });
 
-  it("admin da plataforma: 403 — não se toma a conta de outro admin por aqui", async () => {
+  it("platform admin: 403 prevents another admin's account from being taken over here", async () => {
     const { updateUserById } = adminFalso({ ehAdminDaPlataforma: true });
     expect((await pedir("certo@exemplo.com")).status).toBe(403);
     expect(updateUserById).not.toHaveBeenCalled();
   });
 
-  it("a leitura de platform_admins falha: 500 e nada é trocado — a guarda contra tomada de conta falha FECHADA", async () => {
+  it("failed platform_admins read: 500 and no change — the account takeover guard fails CLOSED", async () => {
     const { updateUserById, insercoes } = adminFalso({ ehAdminDaPlataforma: true, erroEmPlatformAdmins: true });
     expect((await pedir("certo@exemplo.com")).status).toBe(500);
     expect(updateUserById).not.toHaveBeenCalled();
     expect(insercoes).toHaveLength(0);
   });
 
-  it("admin com fator TOTP e sessão aal1: 403 mfa_required, nada é trocado", async () => {
+  it("admin with a TOTP factor and an aal1 session: 403 mfa_required and no change", async () => {
     const { updateUserById } = adminFalso({});
     g.mfaEmDivida.mockResolvedValue(true);
     const res = await pedir("certo@exemplo.com");
@@ -290,14 +290,14 @@ describe("troca de e-mail de membro", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("admin sem fator cadastrado: a troca segue — a política de MFA é opcional", async () => {
+  it("admin without an enrolled factor: the change proceeds because MFA is optional", async () => {
     const { updateUserById } = adminFalso({});
     g.mfaEmDivida.mockResolvedValue(false);
     expect((await pedir("certo@exemplo.com")).status).toBe(200);
     expect(updateUserById).toHaveBeenCalledTimes(1);
   });
 
-  it("acesso de suporte (support_readonly): 403 forbidden_scope, nada é trocado", async () => {
+  it("support access (support_readonly): 403 forbidden_scope and no change", async () => {
     const { updateUserById } = adminFalso({});
     g.linhaDoAdmin = { user_id: ADMIN, scope: "support_readonly", mfa_required: false, revoked_at: null };
     const res = await pedir("certo@exemplo.com");
@@ -306,7 +306,7 @@ describe("troca de e-mail de membro", () => {
     expect(updateUserById).not.toHaveBeenCalled();
   });
 
-  it("(a) a Central da empresa recebe UM aviso com o nome — e nenhum endereço", async () => {
+  it("(a) the company's alerts center gets ONE notice with the name and no address", async () => {
     const { insercoes } = adminFalso({ emailAtual: "antigo@exemplo.com" });
     expect((await pedir("novo@exemplo.com")).status).toBe(200);
     expect(insercoes).toHaveLength(1);
@@ -321,7 +321,7 @@ describe("troca de e-mail de membro", () => {
     expect(texto).not.toContain("@");
   });
 
-  it("(a) vínculo REVOGADO no tenant do path: 404 — a empresa avisada não pode ser uma em que a pessoa já não está", async () => {
+  it("(a) REVOKED membership in the path tenant: 404 rather than notifying a former company", async () => {
     const { updateUserById, insercoes } = adminFalso({
       vinculos: [
         { organization_id: ORG, revoked_at: "2026-09-01T00:00:00Z" },
@@ -333,7 +333,7 @@ describe("troca de e-mail de membro", () => {
     expect(updateUserById).not.toHaveBeenCalled();
   });
 
-  it("(a) o login é um só: TODA empresa com acesso ativo recebe o aviso; a revogada, não", async () => {
+  it("(a) one login: EVERY company with active access gets the notice, but a revoked one does not", async () => {
     const TERCEIRA = "55555555-5555-4555-8555-555555555555";
     const { insercoes } = adminFalso({
       vinculos: [
@@ -349,7 +349,7 @@ describe("troca de e-mail de membro", () => {
     expect(chamada.metadata.avisos_na_central).toEqual(["item-1", "item-2"]);
   });
 
-  it("(a) o GoTrue recusa com duas empresas avisadas: os DOIS avisos são desfeitos", async () => {
+  it("(a) GoTrue rejects after two companies were notified: BOTH notices are rolled back", async () => {
     const { remocoes } = adminFalso({
       vinculos: [
         { organization_id: ORG, revoked_at: null },
@@ -361,20 +361,20 @@ describe("troca de e-mail de membro", () => {
     expect(remocoes).toEqual(["item-1", "item-2"]);
   });
 
-  it("(a) sem nome no cadastro, o aviso diz 'uma pessoa da equipe' — nunca cai para o e-mail", async () => {
+  it("(a) without a registered name, the notice says 'a team member' and never falls back to email", async () => {
     const { insercoes } = adminFalso({ nome: null });
     await pedir("novo@exemplo.com");
     expect(String(insercoes[0]!.body)).toContain("a team member");
     expect(String(insercoes[0]!.body)).not.toContain("@");
   });
 
-  it("(a) nome que é um endereço também não vaza", async () => {
+  it("(a) does not disclose a name that is itself an email address", async () => {
     const { insercoes } = adminFalso({ nome: "maria@exemplo.com" });
     await pedir("novo@exemplo.com");
     expect(`${String(insercoes[0]!.title)} ${String(insercoes[0]!.body)}`).not.toContain("@");
   });
 
-  it("(a) o aviso nasce ANTES da troca; se ele falha, nada é trocado (500)", async () => {
+  it("(a) creates the notice BEFORE the change; if it fails, returns 500 without changing anything", async () => {
     const { updateUserById } = adminFalso({ erroNaCentral: true });
     const res = await pedir("novo@exemplo.com");
     expect(res.status).toBe(500);
@@ -383,7 +383,7 @@ describe("troca de e-mail de membro", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("(a) o GoTrue recusa (e-mail em uso): 409 e o aviso recém-criado é desfeito", async () => {
+  it("(a) GoTrue rejects an email already in use: 409 and the new notice is rolled back", async () => {
     const { remocoes } = adminFalso({
       erroNoUpdate: { code: "email_exists", message: "already been registered" },
     });
@@ -392,7 +392,7 @@ describe("troca de e-mail de membro", () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
-  it("(b) o endereço ANTIGO é avisado, depois da troca, com a marca da instalação no remetente", async () => {
+  it("(b) notifies the OLD address after the change using installation branding in the sender", async () => {
     adminFalso({ emailAtual: "antigo@exemplo.com" });
     await pedir("novo@exemplo.com");
     expect(passos).toEqual(["central.insert", "gotrue.update", "email.antigo"]);
@@ -403,7 +403,7 @@ describe("troca de e-mail de membro", () => {
     expect(`${envio.subject} ${envio.html} ${envio.text ?? ""}`).not.toContain("novo@exemplo.com");
   });
 
-  it("(b) sem envio configurado: a troca segue (200) e o registro diz que o aviso não saiu", async () => {
+  it("(b) without delivery configured: the change returns 200 and records that the notice was not sent", async () => {
     const { updateUserById } = adminFalso({});
     vi.mocked(sendEmail).mockResolvedValue({ ok: false, error: "not_configured" });
     expect((await pedir("novo@exemplo.com")).status).toBe(200);
@@ -415,7 +415,7 @@ describe("troca de e-mail de membro", () => {
     });
   });
 
-  it("(b) o envio que LANÇA também não derruba a troca", async () => {
+  it("(b) a delivery exception does not prevent the change either", async () => {
     adminFalso({});
     vi.mocked(sendEmail).mockRejectedValue(new Error("smtp caiu"));
     expect((await pedir("novo@exemplo.com")).status).toBe(200);

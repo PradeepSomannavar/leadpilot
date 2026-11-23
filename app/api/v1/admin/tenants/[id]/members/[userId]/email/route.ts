@@ -1,6 +1,6 @@
 /**
- * PATCH /api/v1/admin/tenants/[id]/members/[userId]/email — o admin da
- * plataforma corrige o e-mail de LOGIN de um membro do tenant.
+ * PATCH /api/v1/admin/tenants/[id]/members/[userId]/email — the platform
+ * admin corrects a tenant member's LOGIN email address.
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -29,7 +29,7 @@ const bodySchema = z.object({
 
 type AvisoAoEnderecoAntigo = "enviado" | "sem_envio_configurado" | "sem_endereco_anterior" | "falhou";
 
-/** O nome que vai para a Central. Nunca um endereço — nem quando o nome é um. */
+/** Name shown in the alerts center. Never an email address, even if entered as the name. */
 function nomeParaOAviso(metadata: Record<string, unknown> | undefined): string {
   const nome = typeof metadata?.full_name === "string" ? metadata.full_name.trim() : "";
   return nome && !nome.includes("@") ? nome : "a team member";
@@ -69,8 +69,8 @@ export async function PATCH(
 
   const admin = createAdminClient();
 
-  // Todos os vínculos ATIVOS do login (o e-mail vale para todos eles). A
-  // pessoa precisa ter acesso ativo a ESTE tenant:
+  // All ACTIVE memberships for the login (the email applies to all of them).
+  // The member must have active access to THIS tenant:
   const [lidoVinculos, lidoAdmin] = await Promise.all([
     admin
       .from("user_organizations")
@@ -84,8 +84,8 @@ export async function PATCH(
       .is("revoked_at", null)
       .maybeSingle(),
   ]);
-  // Falha FECHADA: sem saber se o alvo é admin da plataforma, a guarda contra
-  // tomada de conta não decide — e um `null` de erro leria como "não é".
+  // Fail CLOSED: the account takeover guard cannot decide without knowing
+  // whether the target is a platform admin; an error `null` would read as "no".
   const erroDeLeitura = lidoVinculos.error ?? lidoAdmin.error;
   if (erroDeLeitura) {
     logger.error("[admin.members.email] leitura das guardas falhou; e-mail NÃO trocado", {
@@ -118,7 +118,7 @@ export async function PATCH(
     return fail("state_conflict", "This is already this person's email.", 409, { requestId });
   }
 
-  // O fuso de cada empresa a avisar (a data do aviso é a do relógio dela).
+  // Use each notified company's timezone to date its alert.
   const { data: fusos, error: fusosErr } = await admin
     .from("organizations")
     .select("id, timezone")
@@ -136,7 +136,7 @@ export async function PATCH(
   );
   const vinculos = orgIds.map((orgId) => ({ orgId, fuso: fusoDe.get(orgId) ?? null }));
 
-  // (a) A Central ANTES do GoTrue: troca invisível para a empresa não acontece.
+  // (a) Notify the alerts center BEFORE GoTrue so the change cannot go unnoticed by the company.
   const fusoDaOrg = fusoDe.get(id) ?? null;
   const nome = nomeParaOAviso(atual.user.user_metadata);
   const { data: itens, error: centralErr } = await admin
@@ -165,10 +165,10 @@ export async function PATCH(
     email,
     email_confirm: true,
   });
-  // #3696: o `getUser` da pessoa está no cache curto; sem isto, o e-mail velho segue até 30 s.
+  // #3696: the user's `getUser` result is cached briefly; otherwise the old email persists for up to 30 seconds.
   invalidarUsuario(userId);
   if (error) {
-    // Compensação: os avisos diziam que a troca aconteceu, e ela não aconteceu.
+    // Rollback: the alerts said the change happened, but it did not.
     const { error: desfazerErr } = await admin
       .from("agent_inbox_items")
       .delete()
@@ -180,7 +180,7 @@ export async function PATCH(
         erro: desfazerErr.message,
       });
     }
-    // GoTrue: `email_exists` (422) quando outro login já usa o endereço.
+    // GoTrue returns `email_exists` (422) when another login already uses the address.
     const code = (error as { code?: string }).code;
     if (
       code === "email_exists" ||
@@ -203,8 +203,8 @@ export async function PATCH(
     return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
 
-  // (b) O endereço antigo, depois da troca. Falha aberta: informar não pode
-  // desfazer a ação que já aconteceu.
+  // (b) Notify the old address after the change. Fail open: a failed notice
+  // cannot undo the completed change.
   let avisoAoAntigo: AvisoAoEnderecoAntigo = "sem_endereco_anterior";
   if (anterior) {
     try {
@@ -232,7 +232,7 @@ export async function PATCH(
     }
   }
 
-  // Só hash: a auditoria não guarda e-mail em claro (dado pessoal).
+  // Hashes only: the audit log does not store plaintext email addresses (personal data).
   void audit({
     action: "member.email_changed",
     actorUserId: adminCtx.user.id,
