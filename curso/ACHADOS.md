@@ -1,6 +1,6 @@
 # Defects Found While Producing the Screenshot-Based Course
 
-**Data:** 24/10/2026 · **Código conferido:** checkout `DeskcommCRM-curso` em `469012ee6`
+**Date:** 24/10/2026 · **Code checked:** checkout `DeskcommCRM-curso` at `469012ee6`
 
 ## Context
 
