@@ -1,14 +1,14 @@
-# Consultas prontas — agregadas, sem dado pessoal, com a régua declarada
+# Ready-made queries — aggregated, no personal data, with the definition declared
 
-Parâmetros: `:org` (uuid da organização), `:de` e `:ate` (timestamptz; janela `[de, ate)`).
-Rode com `psql "$URL" -v org="'…'" -v de="'2026-08-01'" -v ate="'2026-09-01'"` trocando `:org`
-por `:'org'` etc., ou substitua no texto. Colunas conferidas no `supabase/baseline.sql` da
-v1.17.0. Toda consulta filtra `organization_id` porque a string do app enxerga todas as
-organizações.
+Parameters: `:org` (the organization's uuid), `:de` and `:ate` (timestamptz; window `[de, ate)`).
+Run them with `psql "$URL" -v org="'…'" -v de="'2026-08-01'" -v ate="'2026-09-01'"`, replacing `:org`
+with `:'org'` and so on, or substitute them in the text. Columns checked against `supabase/baseline.sql` in
+v1.17.0. Every query filters `organization_id` because the app's string sees all
+organizations.
 
-## Panorama
+## Overview
 
-**P1 — Quem fala e quando: mensagens recebidas por dia da semana × hora (fuso da organização)**
+**P1 — Who speaks and when: messages received per weekday × hour (organization time zone)**
 ```sql
 select extract(isodow from (m.sent_at at time zone o.timezone))::int as dow,
        extract(hour   from (m.sent_at at time zone o.timezone))::int as hora,
@@ -21,7 +21,7 @@ select extract(isodow from (m.sent_at at time zone o.timezone))::int as dow,
  group by 1,2 order by 1,2;
 ```
 
-**P2 — Quem responde: envios por semana e por origem (IA, pessoa, celular, automação)**
+**P2 — Who replies: sends per week and by origin (AI, person, phone, automation)**
 ```sql
 select date_trunc('week', m.sent_at at time zone o.timezone)::date as semana,
        m.sent_via, count(*) as envios, count(distinct m.conversation_id) as conversas,
@@ -32,7 +32,7 @@ select date_trunc('week', m.sent_at at time zone o.timezone)::date as semana,
  group by 1,2 order by 1,2;
 ```
 
-**P3 — Funil por origem: leads, ganhos, perdidos, taxa sobre fechados, dias até ganhar, receita**
+**P3 — Pipeline by origin: leads, won, lost, rate over closed deals, days to win, revenue**
 ```sql
 select l.source, l.currency, count(*) as leads,
        count(*) filter (where l.status='won')  as ganhos,
@@ -47,12 +47,12 @@ select l.source, l.currency, count(*) as leads,
  where l.organization_id = :org and l.created_at >= :de and l.created_at < :ate
  group by 1,2 order by 3 desc;
 ```
-Régua: leads **criados** na janela; `source` é texto livre (`manual`, `whatsapp`, `meta_ads`…).
-`currency` é grupo (#1531): uma linha por moeda, porque `receita_ganha_cents` de
-real e de euro somado junto é um número que não existe em moeda nenhuma. Nunca
-converter, nunca somar entre moedas.
+Definition: leads **created** in the window; `source` is free text (`manual`, `whatsapp`, `meta_ads`…).
+`currency` is a group (#1531): one row per currency, because `receita_ganha_cents` of
+reais and of euros summed together is a number that exists in no currency. Never
+convert, never add across currencies.
 
-**P4 — Onde o funil trava: estagnação por etapa (foto de agora)**
+**P4 — Where the pipeline gets stuck: stagnation by stage (a snapshot of now)**
 ```sql
 select p.name as funil, s.name as etapa, s.position, count(*) as abertos,
        percentile_cont(0.5) within group (order by extract(epoch from (now() - l.stage_changed_at))/3600) as horas_na_etapa_p50,
@@ -68,7 +68,7 @@ select p.name as funil, s.name as etapa, s.position, count(*) as abertos,
  group by 1,2,3 order by 1,3;
 ```
 
-**P5 — Handoffs por agente (proxy) e por mensagem recebida — soma os dois runtimes**
+**P5 — Handoffs by agent (proxy) and by message received — adds both runtimes**
 ```sql
 with h as (
   select i.created_at,
@@ -93,9 +93,9 @@ select coalesce(a.name, '(sem agente atribuído / runtime legado)') as agente, c
   from h left join public.ai_agents a on a.id = h.agent_id and a.organization_id = :org
  group by 1 order by 2 desc;
 ```
-Régua: agente **atual** da conversa, não o do momento do handoff.
+Definition: the conversation's **current** agent, not the one at the moment of the handoff.
 
-**P6 — Custo de IA por propósito, provedor e modelo — com o furo de preço declarado**
+**P6 — AI cost by purpose, provider, and model — with the price gap declared**
 ```sql
 select c.purpose, c.provider, c.model, count(*) as chamadas,
        count(*) filter (where c.status='erro') as erros,
@@ -108,7 +108,7 @@ select c.purpose, c.provider, c.model, count(*) as chamadas,
  group by 1,2,3 order by custo_usd_cents desc nulls last;
 ```
 
-**P7 — Follow-ups que convertem: desfecho por fluxo e versão**
+**P7 — Follow-ups that convert: outcome by flow and version**
 ```sql
 select p.name as fluxo, e.version_id, count(*) as inscricoes,
        count(*) filter (where e.outcome='converted') as convertidos,
@@ -127,7 +127,7 @@ select p.name as fluxo, e.version_id, count(*) as inscricoes,
  group by 1,2 order by 1,2;
 ```
 
-**P8 — Quem está esperando agora: conversas com a última palavra do cliente**
+**P8 — Who is waiting right now: conversations whose last word came from the customer**
 ```sql
 select c.status, coalesce(c.assignee_kind,'(ninguém)') as quem_atende, count(*) as conversas,
        count(*) filter (where now() - c.last_inbound_at > interval '4 hours')  as caladas_4h,
@@ -140,9 +140,9 @@ select c.status, coalesce(c.assignee_kind,'(ninguém)') as quem_atende, count(*)
  group by 1,2 order by 3 desc;
 ```
 
-## Aprofundar
+## Going deeper
 
-**A1 — Tempo até a 1ª resposta por hora do dia: IA × humano × ninguém**
+**A1 — Time to the 1st reply by hour of day: AI × human × nobody**
 ```sql
 with primeira as (
   select m.conversation_id, m.organization_id,
@@ -164,9 +164,9 @@ select extract(hour from (p.t_in at time zone o.timezone))::int as hora_da_1a_ms
  where p.t_in is not null and c.is_group = false
  group by 1 order by 1;
 ```
-Régua: "primeira mensagem" é a primeira **dentro da janela**, não da vida da conversa.
+Definition: the "first message" is the first one **inside the window**, not the first in the conversation's life.
 
-**A2 — Motivos de perda por funil (tratar o texto livre como categoria)**
+**A2 — Loss reasons by pipeline (treating free text as a category)**
 ```sql
 select p.name as funil, coalesce(nullif(l.lost_reason,''), '(sem motivo)') as motivo,
        l.currency,
@@ -176,11 +176,11 @@ select p.name as funil, coalesce(nullif(l.lost_reason,''), '(sem motivo)') as mo
  where l.organization_id = :org and l.status = 'lost' and l.closed_at >= :de and l.closed_at < :ate
  group by 1,2,3 order by 1,4 desc;
 ```
-Cruze `motivo` com `crm_pipelines.settings->'lost_reasons'`; o que não bate vira "outro" antes de
-ir ao relatório (pode conter texto livre com dado pessoal). `currency` é grupo (#1531): o
-`valor_cents` de uma perda nunca junta real com euro na mesma linha — cada moeda na sua.
+Cross-check `motivo` against `crm_pipelines.settings->'lost_reasons'`; whatever does not match becomes "other" before
+going into the report (it may contain free text with personal data). `currency` is a group (#1531): the
+`valor_cents` of a loss never mixes reais and euros on the same row — each currency on its own.
 
-**A3 — Fluxo entre etapas no período, por ator (pessoa, agente, regra)**
+**A3 — Flow between stages in the period, by actor (person, agent, rule)**
 ```sql
 select coalesce(sf.name,'(desconhecida)') as de, coalesce(st.name,'(desconhecida)') as para,
        coalesce(a.actor_kind,'(sem ator)') as ator, count(*) as transicoes
@@ -192,7 +192,7 @@ select coalesce(sf.name,'(desconhecida)') as de, coalesce(st.name,'(desconhecida
  group by 1,2,3 order by 4 desc;
 ```
 
-**A4 — Custo por contato qualificado e por negócio ganho**
+**A4 — Cost per qualified contact and per won deal**
 ```sql
 with custo as (
   select contact_id, sum(cost_cents) as custo_cents, count(*) as chamadas,
@@ -212,7 +212,7 @@ select count(*) as contatos_com_ia, sum(cc.custo_cents) as custo_total_cents, su
   left join ganho g on g.contact_id = cc.contact_id;
 ```
 
-**A5 — Promessas de retorno do agente ("volto amanhã"): cumpridas, canceladas, com resposta**
+**A5 — The agent's return promises ("volto amanhã"): kept, cancelled, with a reply**
 ```sql
 select date_trunc('week', j.next_run_at)::date as semana, count(*) as retornos_prometidos,
        count(*) filter (where j.cancelled_at is not null) as cancelados,
@@ -228,9 +228,9 @@ select date_trunc('week', j.next_run_at)::date as semana, count(*) as retornos_p
    and j.next_run_at >= :de and j.next_run_at < :ate
  group by 1 order by 1;
 ```
-Régua: "resposta em 48 h" é inferência — a promessa não grava desfecho.
+Definition: "reply within 48 h" is an inference — the promise records no outcome.
 
-**A6 — Demandas: origem × dono × desfecho, tempo de vida, sem próximo passo**
+**A6 — Requests: origin × owner × outcome, lifetime, without a next step**
 ```sql
 select d.origem, d.dono_kind, coalesce(d.desfecho,'(aberta)') as desfecho, count(*) as demandas,
        percentile_cont(0.5) within group (order by extract(epoch from (coalesce(d.fechada_em, now()) - d.aberta_em))/3600) as horas_p50,
@@ -240,7 +240,7 @@ select d.origem, d.dono_kind, coalesce(d.desfecho,'(aberta)') as desfecho, count
  group by 1,2,3 order by 4 desc;
 ```
 
-**A7 — O que o sistema impediu de sair (vetos por portão) e a insistência do agente**
+**A7 — What the system kept from going out (vetoes by gate) and the agent's insistence**
 ```sql
 select t.vetoed_gate, t.vetoed_code, count(*) as vetos, count(distinct t.job_id) as execucoes
   from public.before_send_traces t
@@ -255,7 +255,7 @@ select c.status, count(*) as casos,
  group by 1;
 ```
 
-**A8 — A base de conhecimento responde? Acertos, quase-acertos e limiar**
+**A8 — Does the knowledge base answer? Hits, near-hits, and threshold**
 ```sql
 select coalesce(a.name, '(sem agente)') as agente, count(*) as consultas,
        count(*) filter (where k.hits > 0) as com_acerto,
@@ -268,16 +268,16 @@ select coalesce(a.name, '(sem agente)') as agente, count(*) as consultas,
  group by 1 order by 2 desc;
 ```
 
-**A9 — Os índices oficiais do produto, prontos (para bater com a tela)**
+**A9 — The product's official metrics, ready to use (to match the screen)**
 ```sql
 select public.fn_atrito_metrics(:org, :de, :ate, 72, 0.7, 4);   -- abandono 72 h, similaridade 0,7, espera 4 h
 select public.fn_attendant_metrics(:org, :de, :ate, null);        -- funil aberto + ganhos/perdidos/conversas/1ª resposta humana por atendente
 ```
-Leia `abandono_horas` real de `organizations.settings->'atrito'->>'abandono_horas'` antes, para
-bater com a tela. O gasto do mês (`fn_gasto_de_ia_do_mes`) só roda com `service_role`; recalcule
-com P6 restrito ao mês.
+Read the actual `abandono_horas` from `organizations.settings->'atrito'->>'abandono_horas'` first, so it
+matches the screen. The month's spend (`fn_gasto_de_ia_do_mes`) only runs with `service_role`; recalculate it
+with P6 restricted to the month.
 
-## Inventário (o que existe montado — para o guia de cliente novo conferir)
+## Inventory (what exists in place — for the new-client guide to check)
 
 ```sql
 select a.name, a.is_active, a.published_version_id is not null as publicado, a.paused_at is not null as pausado,
