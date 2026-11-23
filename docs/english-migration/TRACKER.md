@@ -55,7 +55,7 @@ Docs — [tickets/W1-D.md](tickets/W1-D.md):
 
 | ✓ | Ticket | Files | Size | Areas |
 |---|---|---|---|---|
-| [ ] | W1-D01 | 89 | 663k | .agents/, .changes/, .claude/, .github/, .specs/, app/ +3 |
+| ◐ #23 (21/89 files) | W1-D01 | 89 | 663k | .agents/, .changes/, .claude/, .github/, .specs/, app/ +3 |
 | [ ] | W1-D02 | 38 | 598k | docs/architecture/, docs/audits/, docs/brand/, docs/business-rules/, docs/decola-ai/, docs/deploy-hostgator/ +2 |
 | [ ] | W1-D03 | 46 | 589k | docs/design/, docs/doctrine/, docs/evidence/, docs/features/, docs/growth/, docs/handoff/ +1 |
 | [ ] | W1-D04 | 4 | 649k | docs/handoffs/ |
