@@ -43,6 +43,9 @@ powershell -ExecutionPolicy Bypass -File C:\Users\Asus\DeskcommCRM\tools\english
   powershell -ExecutionPolicy Bypass -File C:\Users\Asus\DeskcommCRM\tools\english-migration\typecheck-locked.ps1
   ```
   Never run `pnpm typecheck` directly.
+  - It can wait several minutes for another session's turn, and then needs about 6 minutes to run.
+  - Give the command a timeout of **at least 25 minutes** (OpenCode's default of about 2 minutes kills it), or run it in the background and keep translating.
+  - It prints `typecheck exit=0` when it passes.
 - `pnpm eslint <changed files>`
 - Tests: `pnpm vitest run <test files in scope>` and `pnpm vitest related --run <changed non-test files>`.
   - Pass at most about 100 files per command; Windows has a command-length limit.
