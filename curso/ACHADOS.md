@@ -114,65 +114,65 @@ Group C: 16 items (final paragraph).
 - Fix: show the field and its help text only when the responsible person's calendar is connected to Google.
 - Verification: confirmed in code.
 
-**A13. Radar: lista propostas mesmo com o recurso Propostas desligado, e o link dá 404.**
-- Vê: o quadro "proposta vencida sem retomada" aparece com o link `0007/2026`, e o link abre "404 — Página não encontrada". O caso real é a empresa que usou Propostas e depois desligou.
-- Causa: `lib/leads/radar-de-risco.ts:456-461` consulta `crm_proposals` sem olhar a capacidade. `app/app/radar/_components/RiskRadarList.tsx:153` e `:185` sempre mostram o link, e `app/app/proposals/layout.tsx:20` responde `notFound()`.
-- Conserto: com "propostas" fora de `capacidadesDaOrganizacao`, não consultar nem desenhar os dois quadros.
-- Conferência: confirmado no código.
+**A13. Radar: proposals appear even when the Proposals feature is off, and the link returns 404.**
+- Observation: the "proposta vencida sem retomada" panel shows the link `0007/2026`, which opens "404 — Página não encontrada". This affects companies that used Proposals and then disabled it.
+- Cause: `lib/leads/radar-de-risco.ts:456-461` queries `crm_proposals` without checking the capability. `app/app/radar/_components/RiskRadarList.tsx:153` and `:185` always show the link, and `app/app/proposals/layout.tsx:20` returns `notFound()`.
+- Fix: when "propostas" is absent from `capacidadesDaOrganizacao`, do not query or render either panel.
+- Verification: confirmed in code.
 
-**A14. Funis: o aviso "Sem resposta há X" mostra o tempo na etapa, mas o que decide "esfriando" é o tempo desde a última atividade.**
-- Vê: um negócio sem atividade há 29h, que entrou na etapa há 5h, mostra "Sem resposta há 5h" com a borda laranja. O número diminui a urgência real.
-- Causa: o rótulo usa `hoursInStage` (`lib/kanban/card-state.ts:111` e `:225`; a linha `:834` citada pelo agente não é o ponto), e o risco vem de `classifyRisk` sobre `last_activity_at` (`lib/leads/risk-radar.ts:70`).
-- Conserto: o rótulo de esfriando passa a usar horas desde a última atividade (o radar já devolve `hours_since_activity`).
-- Conferência: confirmado no código.
+**A14. Pipelines: "Sem resposta há X" shows time in the stage, but the cooling-off status is based on time since the last activity.**
+- Observation: a deal with no activity for 29 hours that entered the stage 5 hours ago shows "Sem resposta há 5h" with an orange border. The number understates the urgency.
+- Cause: the label uses `hoursInStage` (`lib/kanban/card-state.ts:111` and `:225`; `:834`, cited by the agent, is not the relevant line). Risk comes from `classifyRisk` using `last_activity_at` (`lib/leads/risk-radar.ts:70`).
+- Fix: base the cooling-off label on hours since the last activity. Radar already returns `hours_since_activity`.
+- Verification: confirmed in code.
 
-**A15. Webhooks: "Últimos recebimentos" pinta de verde envios que o CRM recusou.**
-- Vê: um envio sem nome, telefone nem e-mail aparece como "Não entrou" em Leads recebidos e com bolinha verde no painel da fonte.
-- Causa: `app/api/v1/webhooks/in/[token]/route.ts:268-282` grava o log com `valid_signature: true, status: 'received'` antes de mapear e criar o lead. `SourceDetail.tsx:681` só pinta de vermelho quando `valid_signature === false`.
-- Conserto: atualizar o status do log com o desfecho (criado/recusado + motivo) e colorir pelo desfecho.
-- Conferência: confirmado no código.
+**A15. Webhooks: "Últimos recebimentos" shows rejected submissions in green.**
+- Observation: a submission without a name, phone number, or email appears as "Não entrou" in received leads but has a green dot in the source panel.
+- Cause: `app/api/v1/webhooks/in/[token]/route.ts:268-282` logs `valid_signature: true, status: 'received'` before mapping and creating the lead. `SourceDetail.tsx:681` uses red only when `valid_signature === false`.
+- Fix: update the log with the outcome (created or rejected, with the reason) and color the indicator accordingly.
+- Verification: confirmed in code.
 
-**A16. Meta Ads: salvar a conexão não testa o token.**
-- Vê: um token vencido, curto demais ou sem `ads_read` mostra "Conexão salva." e só falha depois, na tela de Meta Ads.
-- Causa: `app/actions/settings/updateAdInsightsConnection.ts:148-161` só cifra e grava. O próprio código chama isso de "erro nº 1" (`app/app/settings/meta-ads/page.tsx:70-73`).
-- Conserto: chamar `/me/adaccounts` antes de gravar e devolver o erro da Meta traduzido.
-- Conferência: confirmado no código.
+**A16. Meta Ads: saving a connection does not test the token.**
+- Observation: an expired token, one that is too short, or one without `ads_read` shows "Conexão salva." and fails only later on the Meta Ads screen.
+- Cause: `app/actions/settings/updateAdInsightsConnection.ts:148-161` only encrypts and saves the token. The code itself calls this "erro nº 1" (`app/app/settings/meta-ads/page.tsx:70-73`).
+- Fix: call `/me/adaccounts` before saving and return a translated Meta error.
+- Verification: confirmed in code.
 
-**A17. Conexões: a aba Telefone deixa cadastrar números sem avisar que a telefonia é um módulo opcional e desligado por padrão.**
-- Vê: o número fica cadastrado e nunca toca, e a tela não explica por quê. A aba "Chamada de voz" tem esse aviso.
-- Causa: `components/connections/TelefoniaClient.tsx:104-120` não tem aviso de módulo (depende de `COMPOSE_PROFILES=telefonia` e de tronco SIP, segundo `.env.example:156-172`, que não foi aberto nesta conferência).
-- Conserto: detectar o módulo desligado e mostrar o mesmo aviso de `CanalVozClient.tsx:145`, bloqueando o cadastro.
-- Conferência: confirmado no código (falta de aviso).
+**A17. Connections: the Telefone tab lets users register numbers without warning that telephony is an optional module and off by default.**
+- Observation: the number is registered but never rings, and the screen does not explain why. The "Chamada de voz" tab has a warning.
+- Cause: `components/connections/TelefoniaClient.tsx:104-120` has no module warning (telephony depends on `COMPOSE_PROFILES=telefonia` and a SIP trunk, according to `.env.example:156-172`, which was not opened for this check).
+- Fix: detect when the module is off, show the same warning as `CanalVozClient.tsx:145`, and block registration.
+- Verification: the missing warning was confirmed in code.
 
-**A18. Casos: a linha do tempo atribui a "Você" toda decisão humana, seja quem for o autor.**
-- Vê: o Carlos abre um caso que a Helena concluiu e lê "Você concluiu o caso". Não há como saber quem decidiu.
-- Causa: `lib/ai/case-copy.ts:133-137` e `:151-152` (`HUMAN_ACTION_LABEL` sem olhar `actor_user_id`). Só a origem WhatsApp é tratada (`:146-150`).
-- Conserto: o GET do caso devolve o nome do autor; "Você" só quando `actor_user_id` é o usuário logado.
-- Conferência: confirmado no código.
+**A18. Cases: the timeline attributes every human decision to "Você", regardless of who made it.**
+- Observation: Carlos opens a case Helena closed and reads "Você concluiu o caso". There is no way to tell who made the decision.
+- Cause: `lib/ai/case-copy.ts:133-137` and `:151-152` use `HUMAN_ACTION_LABEL` without checking `actor_user_id`. Only the WhatsApp source gets special handling (`:146-150`).
+- Fix: return the actor's name from the case GET; show "Você" only when `actor_user_id` matches the signed-in user.
+- Verification: confirmed in code.
 
 ---
 
-## A · Gravidade média
+## A · Medium severity
 
-**A19. Radar: continua mostrando a demanda depois que o próximo passo é anotado na Inbox.** Vê: voltar ao Radar pelo menu em menos de 30s ainda mostra o cliente em "sem próximo passo". Causa: o `salvar()` de `components/inbox/CRMSidePanel.tsx:204-212` não invalida `["leads-at-risk"]` (`hooks/leads/useAtRiskLeads.ts:33`), e o `staleTime` é 30s (`lib/query/client.ts:9`). Conserto: invalidar `["leads-at-risk"]` no sucesso do PATCH de demanda. Conferência: confirmado no código.
+**A19. Radar: a request remains visible after an agent records the next step in the Inbox.** Observation: returning to Radar from the menu within 30 seconds still shows the customer under "sem próximo passo". Cause: `salvar()` in `components/inbox/CRMSidePanel.tsx:204-212` does not invalidate `["leads-at-risk"]` (`hooks/leads/useAtRiskLeads.ts:33`), and `staleTime` is 30 seconds (`lib/query/client.ts:9`). Fix: invalidate `["leads-at-risk"]` when the request PATCH succeeds. Verification: confirmed in code.
 
-**A20. Radar: há dois "próximo passo" diferentes, e anotar um não apaga o aviso do outro.** Vê: a linha do Radar diz "Sem próximo passo agendado"; o atendente anota o próximo passo da demanda e o aviso continua. Causa: `RiskRadarList.tsx:295` (sem agendamento nem retorno) contra `CRMSidePanel.tsx:1079` (`demandas.proximo_passo`). Conserto: renomear o aviso da linha ("Sem retorno agendado") ou contar o `proximo_passo` da demanda. Conferência: confirmado no código.
+**A20. Radar: there are two kinds of next step, and recording one does not clear the other warning.** Observation: the Radar row says "Sem próximo passo agendado"; the agent records the request's next step, but the warning remains. Cause: `RiskRadarList.tsx:295` checks for an appointment or scheduled follow-up, while `CRMSidePanel.tsx:1079` writes `demandas.proximo_passo`. Fix: rename the row warning to "No follow-up scheduled" or count the request's `proximo_passo`. Verification: confirmed in code.
 
-**A21. Radar: assumir pelo Radar um negócio que está com um agente de IA não muda o que a linha mostra.** Vê: a conversa passa para a pessoa, o botão some e a linha continua "Agente: <nome>". Causa: `owner_kind === "ai"` tem precedência sobre `assignee_kind` em `RiskRadarList.tsx:236-240`. Conserto: quando `assignee_kind === "user"`, mostrar "Agente: X · com atendente". Conferência: confirmado no código.
+**A21. Radar: taking over a deal from an AI agent does not update its row.** Observation: the conversation moves to the human agent and the button disappears, but the row still says "Agente: <nome>". Cause: `owner_kind === "ai"` takes precedence over `assignee_kind` in `RiskRadarList.tsx:236-240`. Fix: when `assignee_kind === "user"`, display "Agent: X · with human agent". Verification: confirmed in code.
 
-**A22. Funis: um cartão marcado como ganho ou perdido mantém a borda laranja e o "Sem resposta" por até 60s.** Causa: a marcação de esfriando vem de `useAtRiskLeads` (`components/kanban/KanbanBoard.tsx:121-139`, polling de 60s), e ganhar/perder só invalida o quadro (`hooks/kanban/useUpdateLead.ts`, `onSettled`). Conserto: invalidar `["leads-at-risk"]` em ganhar, perder e mover. Conferência: confirmado no código.
+**A22. Pipelines: a card marked won or lost keeps its orange border and "Sem resposta" label for up to 60 seconds.** Cause: the cooling-off indicator comes from `useAtRiskLeads` (`components/kanban/KanbanBoard.tsx:121-139`, polling every 60 seconds). Marking a deal won or lost invalidates only the board (`hooks/kanban/useUpdateLead.ts`, `onSettled`). Fix: invalidate `["leads-at-risk"]` when marking a deal won or lost or moving it. Verification: confirmed in code.
 
-**A23. Funis: a janela "Marcar como perdido" manda cadastrar motivos em "Configurações › Funis", e esse caminho não existe.** Os motivos ficam em "Etapas do funil", no grupo CRM. Causa: `components/kanban/LoseLeadDialog.tsx:212`; rótulo real em `lib/navigation/catalogo.ts:519-520`. Conserto: apontar "CRM › Etapas do funil", com link. Conferência: confirmado no código.
+**A23. Pipelines: "Marcar como perdido" directs users to "Configurações › Funis" to create loss reasons, but that path does not exist.** Reasons are under "Etapas do funil" in the CRM group. Cause: `components/kanban/LoseLeadDialog.tsx:212`; the actual label is in `lib/navigation/catalogo.ts:519-520`. Fix: point to "CRM › Etapas do funil" and link to it. Verification: confirmed in code.
 
-**A24. Agenda: o quadro "Sincronização Google" acusa pendência numa instalação sem Google.** Vê: todo compromisso mostra "Há alterações aguardando sincronização." e, para o dono, "Tentar sincronizar novamente". Causa: `app/api/v1/agenda/agendamentos/[id]/route.ts:87` calcula `configured` pela forma de publicação do tipo, sem olhar se existe Google configurado ou conectado; `components/agenda/SincronizacaoDoCompromisso.tsx:66-75` e `:158-160`; desenho incondicional em `DetalheDoCompromisso.tsx:140-147`. Conserto: `configured = false` quando não há credenciais nem conexão do responsável, o que leva ao estado "Somente no CRM". Conferência: confirmado no código.
+**A24. Calendar: "Sincronização Google" reports pending changes on an installation without Google.** Observation: every appointment shows "Há alterações aguardando sincronização.", and its owner sees "Tentar sincronizar novamente". Cause: `app/api/v1/agenda/agendamentos/[id]/route.ts:87` derives `configured` from how the appointment type is published without checking Google configuration or connectivity; see `components/agenda/SincronizacaoDoCompromisso.tsx:66-75` and `:158-160` and unconditional rendering in `DetalheDoCompromisso.tsx:140-147`. Fix: set `configured = false` when there are neither credentials nor an owner connection, so the UI shows "Somente no CRM". Verification: confirmed in code.
 
-**A25. Agenda: no painel de detalhes, o botão de cancelar acende com 1 caractere, mas a API exige 3.** Vê: digitar "ok" e clicar dá erro. Causa: `components/agenda/DetalheDoCompromisso.tsx:366` (`!reason.trim()`) contra `app/api/v1/agenda/agendamentos/route.ts:136` (`min(3)`); a lista já usa 3 (`_client.tsx:1051`). Conserto: `reason.trim().length < 3`. Conferência: confirmado no código.
+**A25. Calendar: the detail panel enables cancellation after 1 character, but the API requires 3.** Observation: entering "ok" and clicking the button returns an error. Cause: `components/agenda/DetalheDoCompromisso.tsx:366` uses `!reason.trim()`, while `app/api/v1/agenda/agendamentos/route.ts:136` uses `min(3)`; the list already requires 3 (`_client.tsx:1051`). Fix: `reason.trim().length < 3`. Verification: confirmed in code.
 
-**A26. Agenda: na visão de mês, as setas andam 30 dias, não um mês.** Vê: partindo de 31/01, um clique leva a 02/03 e fevereiro some. Causa: `app/app/agenda/_client.tsx:452` (`passo = 30`, usado em `:570` e `:579`). Conserto: `addMonths` na visão de mês. Conferência: confirmado no código.
+**A26. Calendar: the arrows in month view move 30 days, not one month.** Observation: starting on 31/01, one click jumps to 02/03 and skips February. Cause: `app/app/agenda/_client.tsx:452` (`passo = 30`, used at `:570` and `:579`). Fix: use `addMonths` in month view. Verification: confirmed in code.
 
-**A27. Respostas rápidas: o menu "/" vazio diz "Nenhum template. Crie em Configurações."** A tela se chama "Respostas rápidas" e fica em Atendimento. Causa: `components/inbox/composer/TemplateMenu.tsx:35`. Conserto: "Nenhuma resposta rápida. Crie em Atendimento › Respostas rápidas", com link. Conferência: confirmado no código.
+**A27. Quick replies: the empty "/" menu says "Nenhum template. Crie em Configurações."** The screen is called "Respostas rápidas" and lives under Atendimento. Cause: `components/inbox/composer/TemplateMenu.tsx:35`. Fix: show "No quick replies. Create one under Atendimento › Respostas rápidas", with a link. Verification: confirmed in code.
 
-**A28. Respostas rápidas: uma resposta excluída continua por até 60s na Inbox dos colegas, e a imagem dela falha ao ser usada.** Causa: `hooks/inbox/useMessageTemplates.ts:38` (`staleTime: 60_000`, sem tempo real). Conserto: reconsultar ao abrir a barra ou o "/", ou tratar o 404 do anexo com um aviso claro. Conferência: confirmado no código.
+**A28. Quick replies: a deleted reply remains in teammates' Inboxes for up to 60 seconds, and its image fails when used.** Cause: `hooks/inbox/useMessageTemplates.ts:38` (`staleTime: 60_000`, no realtime updates). Fix: refetch when the bar or "/" menu opens, or handle the attachment's 404 with a clear warning. Verification: confirmed in code.
 
 **A29. Contatos: ordenar por "Nome" não ordena pelo nome que aparece na lista.** Vê: Mariana, Roberto, Juliana… em vez de A–Z; quem não tem `display_name` vai para o fim. Causa: `components/contacts/ContactsTable.tsx:242` (`column="display_name"`) com `app/api/v1/contacts/_handler.ts:174`, enquanto a coluna exibe `rotuloParaAEquipe` (que prioriza `name`). Conserto: ordenar pela mesma cadeia do rótulo (coluna gerada ou `coalesce`). Conferência: confirmado no código.
 
