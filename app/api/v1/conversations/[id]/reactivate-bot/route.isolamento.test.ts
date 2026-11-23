@@ -24,97 +24,97 @@ const CONV_A = "aaaaaaaa-1111-4000-8000-00000000000a";
 const CONTATO_A = "aaaaaaaa-5555-4000-8000-00000000000a";
 const SILENCIO_A = "2026-10-20T12:00:00.000Z";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function linhaDe(linhas: Linha[], id: string): Linha {
-  const achada = linhas.find((l) => l.id === id);
-  if (!achada) throw new Error(`dublê sem a linha ${id}`);
-  return achada;
+function findRow(rows: Row[], id: string): Row {
+  const foundRow = rows.find((l) => l.id === id);
+  if (!foundRow) throw new Error(`dublê sem a linha ${id}`);
+  return foundRow;
 }
 
-interface Estado {
-  tabelas: Record<string, Linha[]>;
-  /** Toda RPC chamada, na ordem — é assim que se prova quem tentou escrever. */
-  rpcs: Array<{ nome: string; params: Linha }>;
-  /** As atribuições que a `fn_conversation_assign` do dublê efetivamente aplicou. */
-  escritasDeComando: Linha[];
+interface State {
+  tabelas: Record<string, Row[]>;
+  /** Every RPC call, in order — this proves who attempted a write. */
+  rpcs: Array<{ nome: string; params: Row }>;
+  /** Assignments actually applied by the fake `fn_conversation_assign`. */
+  escritasDeComando: Row[];
   erroNaLeituraDoDono?: boolean;
   aposLeituraDoDono?: () => void;
   antesDeAtribuir?: () => void;
   reciboVazio?: boolean;
 }
 
-function clienteFalso(estado: Estado) {
-  function builder(tabela: string) {
-    const filtros: Array<(l: Linha) => boolean> = [];
-    let patch: Linha | null = null;
-    let colunas = "";
-    let inserida: Linha | null = null;
-    const linhas = () => (estado.tabelas[tabela] ??= []);
-    const aplica = () => {
-      const alvos = linhas().filter((l) => filtros.every((f) => f(l)));
-      if (patch) for (const l of alvos) Object.assign(l, patch);
-      return alvos.map((l) => ({ ...l }));
+function fakeClient(state: State) {
+  function builder(tableName: string) {
+    const filters: Array<(l: Row) => boolean> = [];
+    let updatePatch: Row | null = null;
+    let columns = "";
+    let insertedRow: Row | null = null;
+    const getRows = () => (state.tabelas[tableName] ??= []);
+    const applyChanges = () => {
+      const targets = getRows().filter((l) => filters.every((f) => f(l)));
+      if (updatePatch) for (const l of targets) Object.assign(l, updatePatch);
+      return targets.map((l) => ({ ...l }));
     };
     const q = {
-      select: (campos: string) => { colunas = campos; return q; },
-      update: (v: Linha) => {
-        patch = v;
+      select: (fields: string) => { columns = fields; return q; },
+      update: (v: Row) => {
+        updatePatch = v;
         return q;
       },
-      insert: (v: Linha) => {
-        inserida = v;
+      insert: (v: Row) => {
+        insertedRow = v;
         return q;
       },
       eq: (c: string, v: unknown) => {
-        filtros.push((l) => l[c] === v);
+        filters.push((l) => l[c] === v);
         return q;
       },
       is: (c: string, v: unknown) => {
-        filtros.push((l) => (l[c] ?? null) === v);
+        filters.push((l) => (l[c] ?? null) === v);
         return q;
       },
       in: (c: string, vs: unknown[]) => {
-        filtros.push((l) => vs.includes(l[c]));
+        filters.push((l) => vs.includes(l[c]));
         return q;
       },
       order: () => q,
       limit: () => q,
       range: () => q,
       maybeSingle: async () => {
-        if (inserida) {
-          const row = { ...inserida };
-          linhas().push(row);
+        if (insertedRow) {
+          const row = { ...insertedRow };
+          getRows().push(row);
           return { data: row, error: null };
         }
-        // Respostas são snapshots independentes, como no HTTP do PostgREST.
-        const data = aplica()[0] ?? null;
-        if (tabela === "conversations" && colunas === "assigned_to_user_id") {
-          if (estado.erroNaLeituraDoDono) return { data: null, error: { message: "indisponível" } };
-          estado.aposLeituraDoDono?.();
+        // Responses are independent snapshots, as with PostgREST HTTP.
+        const data = applyChanges()[0] ?? null;
+        if (tableName === "conversations" && columns === "assigned_to_user_id") {
+          if (state.erroNaLeituraDoDono) return { data: null, error: { message: "indisponível" } };
+          state.aposLeituraDoDono?.();
         }
         return { data, error: null };
       },
       single: async () => {
-        if (inserida) {
-          const row = { ...inserida };
-          linhas().push(row);
+        if (insertedRow) {
+          const row = { ...insertedRow };
+          getRows().push(row);
           return { data: row, error: null };
         }
-        const alvo = aplica()[0];
-        if (!alvo) throw new Error(`dublê: nenhuma linha em ${tabela}`);
-        return { data: alvo, error: null };
+        const target = applyChanges()[0];
+        if (!target) throw new Error(`dublê: nenhuma linha em ${tableName}`);
+        return { data: target, error: null };
       },
       then: (
-        comOk: (v: unknown) => unknown,
-        comErro: (e: unknown) => unknown,
+        onSuccess: (v: unknown) => unknown,
+        onError: (e: unknown) => unknown,
       ) => {
-        if (inserida) {
-          const row = { ...inserida };
-          linhas().push(row);
-          return Promise.resolve({ data: row, error: null }).then(comOk, comErro);
+        if (insertedRow) {
+          const row = { ...insertedRow };
+          getRows().push(row);
+          return Promise.resolve({ data: row, error: null }).then(onSuccess, onError);
         }
-        return Promise.resolve({ data: aplica(), error: null }).then(comOk, comErro);
+        return Promise.resolve({ data: applyChanges(), error: null }).then(onSuccess, onError);
       },
     };
     return q;
@@ -122,45 +122,45 @@ function clienteFalso(estado: Estado) {
 
   return {
     from: builder,
-    rpc: async (nome: string, params: Linha) => {
-      estado.rpcs.push({ nome, params });
-      if (nome === "fn_conversation_assign") {
-        // Contrato da função do banco: casa `id` E `organization_id`; sem linha,
-        // retorna vazio sem erro (migration 0667).
-        const conv = (estado.tabelas.conversations ?? []).find(
+    rpc: async (name: string, params: Row) => {
+      state.rpcs.push({ nome: name, params });
+      if (name === "fn_conversation_assign") {
+        // Database function contract: matches `id` AND `organization_id`; with no row,
+        // returns an empty result without an error (migration 0667).
+        const conversation = (state.tabelas.conversations ?? []).find(
           (c) => c.id === params.p_conversation_id && c.organization_id === params.p_organization_id,
         );
-        estado.antesDeAtribuir?.();
-        if (!conv || estado.reciboVazio) return { data: [], error: null };
-        // SETOF conversations: perder a comparação retorna [], sem erro SQL.
-        if (params.p_enforce_expected && conv.assigned_to_user_id !== params.p_expected_assignee) {
+        state.antesDeAtribuir?.();
+        if (!conversation || state.reciboVazio) return { data: [], error: null };
+        // SETOF conversations: failing the comparison returns [], without an SQL error.
+        if (params.p_enforce_expected && conversation.assigned_to_user_id !== params.p_expected_assignee) {
           return { data: [], error: null };
         }
-        estado.escritasDeComando.push({ ...params });
-        conv.assigned_to_user_id = (params.p_to_user_id as string | null) ?? null;
-        conv.assignee_kind = params.p_to_user_id ? "user" : null;
-        return { data: [{ ...conv }], error: null };
+        state.escritasDeComando.push({ ...params });
+        conversation.assigned_to_user_id = (params.p_to_user_id as string | null) ?? null;
+        conversation.assignee_kind = params.p_to_user_id ? "user" : null;
+        return { data: [{ ...conversation }], error: null };
       }
       return { data: null, error: null };
     },
   };
 }
 
-/** Sessão mutável por teste (hoisted: nasce antes dos imports). */
-const sess = vi.hoisted(() => ({ orgId: "", role: "agent", userId: "" }));
+/** Mutable session per test (hoisted: created before imports). */
+const session = vi.hoisted(() => ({ orgId: "", role: "agent", userId: "" }));
 
 vi.mock("@/lib/auth/require-role", () => ({
   requireRole: vi.fn(async () => ({
     ok: true,
-    user: { id: sess.userId, idioma: "pt-BR" },
-    org: { orgId: sess.orgId, role: sess.role },
+    user: { id: session.userId, idioma: "pt-BR" },
+    org: { orgId: session.orgId, role: session.role },
   })),
 }));
 
-let estado: Estado;
+let state: State;
 
-function semear(opcoes: { dono: string | null } = { dono: USER_A }) {
-  estado = {
+function seedState(options: { dono: string | null } = { dono: USER_A }) {
+  state = {
     tabelas: {
       conversations: [
         {
@@ -168,28 +168,28 @@ function semear(opcoes: { dono: string | null } = { dono: USER_A }) {
           organization_id: ORG_A,
           contact_id: CONTATO_A,
           status: "open",
-          // `assignee_kind='user'` exige dono (CHECK 0032); sem dono, a conversa
-          // já está com a IA.
-          assigned_to_user_id: opcoes.dono,
-          assignee_kind: opcoes.dono ? "user" : "ai",
-          bot_silenced_until: opcoes.dono ? SILENCIO_A : null,
-          last_handoff_at: opcoes.dono ? SILENCIO_A : null,
+          // `assignee_kind='user'` requires an owner (CHECK 0032); without an owner,
+          // the conversation is already assigned to the AI.
+          assigned_to_user_id: options.dono,
+          assignee_kind: options.dono ? "user" : "ai",
+          bot_silenced_until: options.dono ? SILENCIO_A : null,
+          last_handoff_at: options.dono ? SILENCIO_A : null,
         },
       ],
       contacts: [
-        { id: CONTATO_A, organization_id: ORG_A, ai_opt_out: false, force_human: opcoes.dono !== null },
+        { id: CONTATO_A, organization_id: ORG_A, ai_opt_out: false, force_human: options.dono !== null },
       ],
     },
     rpcs: [],
     escritasDeComando: [],
   };
-  vi.mocked(createClient).mockResolvedValue(clienteFalso(estado) as unknown as SupabaseClient);
+  vi.mocked(createClient).mockResolvedValue(fakeClient(state) as unknown as SupabaseClient);
 }
 
-function chamarComo(org: string, userId: string, role = "agent") {
-  sess.orgId = org;
-  sess.userId = userId;
-  sess.role = role;
+function callAs(org: string, userId: string, role = "agent") {
+  session.orgId = org;
+  session.userId = userId;
+  session.role = role;
   return POST(
     new NextRequest(`http://localhost/api/v1/conversations/${CONV_A}/reactivate-bot`, { method: "POST" }),
     { params: Promise.resolve({ id: CONV_A }) },
@@ -198,161 +198,161 @@ function chamarComo(org: string, userId: string, role = "agent") {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  sess.orgId = "";
-  sess.userId = "";
-  sess.role = "agent";
-  semear();
+  session.orgId = "";
+  session.userId = "";
+  session.role = "agent";
+  seedState();
   vi.mocked(requireSupportWrite).mockResolvedValue(
     null as unknown as Awaited<ReturnType<typeof requireSupportWrite>>,
   );
 });
 
-describe("reactivate-bot — a conversa de outro tenant não existe para mim (#3436)", () => {
-  it("agent do tenant B na conversa do tenant A: 404 e NADA é escrito", async () => {
-    const antes = { ...linhaDe(estado.tabelas.conversations!, CONV_A) };
+describe("reactivate-bot — another tenant's conversation does not exist for me (#3436)", () => {
+  it("tenant B agent on tenant A's conversation: 404 and NOTHING is written", async () => {
+    const beforeSnapshot = { ...findRow(state.tabelas.conversations!, CONV_A) };
 
-    const res = await chamarComo(ORG_B, USER_B);
-    const corpo = await res.json();
+    const response = await callAs(ORG_B, USER_B);
+    const body = await response.json();
 
-    expect(res.status).toBe(404);
-    expect(corpo.error.code).toBe("not_found");
-    // A linha do outro tenant fica byte a byte como estava.
-    expect(linhaDe(estado.tabelas.conversations!, CONV_A)).toEqual(antes);
-    expect(linhaDe(estado.tabelas.conversations!, CONV_A)).toMatchObject({
+    expect(response.status).toBe(404);
+    expect(body.error.code).toBe("not_found");
+    // The other tenant's row remains byte-for-byte unchanged.
+    expect(findRow(state.tabelas.conversations!, CONV_A)).toEqual(beforeSnapshot);
+    expect(findRow(state.tabelas.conversations!, CONV_A)).toMatchObject({
       organization_id: ORG_A,
       assigned_to_user_id: USER_A,
       assignee_kind: "user",
       bot_silenced_until: SILENCIO_A,
     });
-    // Nem a RPC de atribuição nem o sinal de devolução foram chamados.
-    expect(estado.rpcs).toHaveLength(0);
-    expect(estado.escritasDeComando).toHaveLength(0);
+    // Neither the assignment RPC nor the handback signal was called.
+    expect(state.rpcs).toHaveLength(0);
+    expect(state.escritasDeComando).toHaveLength(0);
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("agent do tenant B na conversa SEM dono do tenant A: 404 igual (não é o dono que barra)", async () => {
-    semear({ dono: null });
+  it("tenant B agent on tenant A's UNOWNED conversation: still 404 (the owner check is not what blocks it)", async () => {
+    seedState({ dono: null });
 
-    const res = await chamarComo(ORG_B, USER_B);
+    const res = await callAs(ORG_B, USER_B);
 
     expect(res.status).toBe(404);
-    expect(linhaDe(estado.tabelas.conversations!, CONV_A)).toMatchObject({
+    expect(findRow(state.tabelas.conversations!, CONV_A)).toMatchObject({
       organization_id: ORG_A,
       assigned_to_user_id: null,
       assignee_kind: "ai",
     });
-    expect(estado.rpcs).toHaveLength(0);
+    expect(state.rpcs).toHaveLength(0);
   });
 
-  it("CONTROLE: agent do tenant A na própria conversa devolve de verdade (200)", async () => {
-    semear({ dono: null });
+  it("CONTROL: tenant A agent really hands back their own conversation (200)", async () => {
+    seedState({ dono: null });
 
-    const res = await chamarComo(ORG_A, USER_A);
-    const corpo = await res.json();
+    const res = await callAs(ORG_A, USER_A);
+    const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(corpo.data.reactivated).toBe(true);
-    expect(linhaDe(estado.tabelas.conversations!, CONV_A)).toMatchObject({
+    expect(body.data.reactivated).toBe(true);
+    expect(findRow(state.tabelas.conversations!, CONV_A)).toMatchObject({
       organization_id: ORG_A,
       assignee_kind: "ai",
       status: "ai_handling",
       bot_silenced_until: null,
     });
-    // A trava dura do contato caiu (é o defeito que `retomada.ts` consertou).
-    expect((estado.tabelas.contacts ?? []).find((c) => c.id === CONTATO_A)?.force_human).toBe(false);
-    expect(estado.rpcs.map((r) => r.nome)).toContain("emit_event");
-    const evento = estado.rpcs.find((r) => r.nome === "emit_event");
-    expect(evento?.params.p_payload).toMatchObject({ conversation_id: CONV_A, organization_id: ORG_A });
+    // The contact's hard lock was cleared (the defect fixed by `retomada.ts`).
+    expect((state.tabelas.contacts ?? []).find((c) => c.id === CONTATO_A)?.force_human).toBe(false);
+    expect(state.rpcs.map((r) => r.nome)).toContain("emit_event");
+    const event = state.rpcs.find((r) => r.nome === "emit_event");
+    expect(event?.params.p_payload).toMatchObject({ conversation_id: CONV_A, organization_id: ORG_A });
   });
 
-  it("CONTROLE: agent do tenant A na conversa do COLEGA (mesma org) também não devolve", async () => {
-    // Depende da regra da rota, não do filtro de org: prova que os dois
-    // invariantes convivem.
-    semear({ dono: USER_A });
+  it("CONTROL: tenant A agent also cannot hand back a COLLEAGUE's conversation in the same organization", async () => {
+    // This depends on the route rule, not the organization filter: it proves
+    // both invariants work together.
+    seedState({ dono: USER_A });
 
-    const res = await chamarComo(ORG_A, "aaaaaaaa-9999-4000-8000-00000000000a");
+    const res = await callAs(ORG_A, "aaaaaaaa-9999-4000-8000-00000000000a");
 
     expect(res.status).toBe(403);
-    expect(linhaDe(estado.tabelas.conversations!, CONV_A)).toMatchObject({
+    expect(findRow(state.tabelas.conversations!, CONV_A)).toMatchObject({
       assigned_to_user_id: USER_A,
       assignee_kind: "user",
     });
-    expect(estado.escritasDeComando).toHaveLength(0);
+    expect(state.escritasDeComando).toHaveLength(0);
   });
 });
 
 
-describe("reactivate-bot — falha de leitura e concorrência", () => {
+describe("reactivate-bot — read failure and concurrency", () => {
   function esperarRecusaSemRetomada() {
-    expect(linhaDe(estado.tabelas.contacts!, CONTATO_A).force_human).toBe(true);
-    expect(linhaDe(estado.tabelas.conversations!, CONV_A)).toMatchObject({
+    expect(findRow(state.tabelas.contacts!, CONTATO_A).force_human).toBe(true);
+    expect(findRow(state.tabelas.conversations!, CONV_A)).toMatchObject({
       assignee_kind: "user", bot_silenced_until: SILENCIO_A, last_handoff_at: SILENCIO_A,
     });
-    expect(estado.escritasDeComando).toEqual([]);
-    expect(estado.rpcs.map((r) => r.nome)).not.toContain("emit_event");
-    expect(estado.rpcs.map((r) => r.nome)).not.toContain("fn_passagem_devolvida");
+    expect(state.escritasDeComando).toEqual([]);
+    expect(state.rpcs.map((r) => r.nome)).not.toContain("emit_event");
+    expect(state.rpcs.map((r) => r.nome)).not.toContain("fn_passagem_devolvida");
     expect(audit).not.toHaveBeenCalled();
   }
 
-  it("erro ao consultar o dono recusa sem tratar a conversa como vaga", async () => {
-    estado.erroNaLeituraDoDono = true;
-    const res = await chamarComo(ORG_A, USER_A);
+  it("rejects an owner lookup error without treating the conversation as unowned", async () => {
+    state.erroNaLeituraDoDono = true;
+    const res = await callAs(ORG_A, USER_A);
     expect(res.status).toBe(500);
     esperarRecusaSemRetomada();
-    expect(estado.rpcs).toEqual([]);
+    expect(state.rpcs).toEqual([]);
   });
 
-  it("o colega assume entre a consulta da rota e a releitura: recusa sem liberar", async () => {
-    estado.aposLeituraDoDono = () => {
-      linhaDe(estado.tabelas.conversations!, CONV_A).assigned_to_user_id = USER_B;
+  it("a colleague takes over between the route lookup and reread: reject without handing back", async () => {
+    state.aposLeituraDoDono = () => {
+      findRow(state.tabelas.conversations!, CONV_A).assigned_to_user_id = USER_B;
     };
-    const res = await chamarComo(ORG_A, USER_A);
+    const res = await callAs(ORG_A, USER_A);
     expect(res.status).toBe(409);
-    expect(linhaDe(estado.tabelas.conversations!, CONV_A).assigned_to_user_id).toBe(USER_B);
+    expect(findRow(state.tabelas.conversations!, CONV_A).assigned_to_user_id).toBe(USER_B);
     esperarRecusaSemRetomada();
-    expect(estado.rpcs).toEqual([]);
+    expect(state.rpcs).toEqual([]);
   });
 
-  it("o colega assume depois da releitura: CAS não tira dele nem emite retomada", async () => {
-    estado.antesDeAtribuir = () => {
-      linhaDe(estado.tabelas.conversations!, CONV_A).assigned_to_user_id = USER_B;
+  it("a colleague takes over after the reread: CAS does not take it from them or emit a resume signal", async () => {
+    state.antesDeAtribuir = () => {
+      findRow(state.tabelas.conversations!, CONV_A).assigned_to_user_id = USER_B;
     };
-    const res = await chamarComo(ORG_A, USER_A);
+    const res = await callAs(ORG_A, USER_A);
     expect(res.status).toBe(409);
-    expect(linhaDe(estado.tabelas.conversations!, CONV_A).assigned_to_user_id).toBe(USER_B);
+    expect(findRow(state.tabelas.conversations!, CONV_A).assigned_to_user_id).toBe(USER_B);
     esperarRecusaSemRetomada();
   });
 
-  it("outro release deixa a conversa vaga: recibo CAS vazio não autoriza retomar por conta dele", async () => {
-    estado.antesDeAtribuir = () => {
-      Object.assign(linhaDe(estado.tabelas.conversations!, CONV_A), {
+  it("another release leaves the conversation unowned: an empty CAS result does not authorize resuming on its own", async () => {
+    state.antesDeAtribuir = () => {
+      Object.assign(findRow(state.tabelas.conversations!, CONV_A), {
         assigned_to_user_id: null, assignee_kind: null,
       });
     };
-    const res = await chamarComo(ORG_A, USER_A);
+    const res = await callAs(ORG_A, USER_A);
     expect(res.status).toBe(409);
-    expect(linhaDe(estado.tabelas.conversations!, CONV_A)).toMatchObject({
+    expect(findRow(state.tabelas.conversations!, CONV_A)).toMatchObject({
       assigned_to_user_id: null, assignee_kind: null, bot_silenced_until: SILENCIO_A,
     });
-    expect(linhaDe(estado.tabelas.contacts!, CONTATO_A).force_human).toBe(true);
-    expect(estado.escritasDeComando).toEqual([]);
-    expect(estado.rpcs.map((r) => r.nome)).toEqual(["fn_conversation_assign"]);
+    expect(findRow(state.tabelas.contacts!, CONTATO_A).force_human).toBe(true);
+    expect(state.escritasDeComando).toEqual([]);
+    expect(state.rpcs.map((r) => r.nome)).toEqual(["fn_conversation_assign"]);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("RPC sem erro, mas sem linha devolvida, não autoriza efeitos de sucesso", async () => {
-    estado.reciboVazio = true;
-    const res = await chamarComo(ORG_A, USER_A);
+  it("an RPC without an error but without a returned row does not authorize success effects", async () => {
+    state.reciboVazio = true;
+    const res = await callAs(ORG_A, USER_A);
     expect(res.status).toBe(409);
     esperarRecusaSemRetomada();
   });
 
-  it("controle: o dono continua sendo o mesmo e a devolução completa acontece", async () => {
-    const res = await chamarComo(ORG_A, USER_A);
+  it("control: ownership remains unchanged and the full handback completes", async () => {
+    const res = await callAs(ORG_A, USER_A);
     expect(res.status).toBe(200);
-    expect(linhaDe(estado.tabelas.conversations!, CONV_A)).toMatchObject({
+    expect(findRow(state.tabelas.conversations!, CONV_A)).toMatchObject({
       assigned_to_user_id: null, bot_silenced_until: null, assignee_kind: "ai",
     });
-    expect(estado.rpcs.map((r) => r.nome)).toContain("emit_event");
+    expect(state.rpcs.map((r) => r.nome)).toContain("emit_event");
   });
 });

@@ -12,11 +12,11 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(_req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -25,29 +25,29 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const supabase = await createClient();
 
-  // #3436 — conversa que tem dono e o dono NÃO é quem pediu só volta ao agente
-  // pela mão de um `manager` ou acima (ou de quem a assumir antes:
-  const { data: donaDaConversa, error: erroDoDono } = await supabase
+  // #3436 — when a conversation has an owner other than the requester, it can
+  // only be handed back by a `manager` or above (or by someone who takes it over first):
+  const { data: conversationOwner, error: ownerError } = await supabase
     .from("conversations")
     .select("assigned_to_user_id")
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
-  if (erroDoDono) {
+  if (ownerError) {
     return fail("internal_error", t("Error validating conversation."), 500, { requestId });
   }
-  if (!donaDaConversa) {
+  if (!conversationOwner) {
     return fail("not_found", t("Conversation not found."), 404, { requestId });
   }
-  const dono =
-    (donaDaConversa as { assigned_to_user_id: string | null } | null)?.assigned_to_user_id ?? null;
-  if (dono !== null && dono !== authUser.id && !roleAtLeast(activeOrg.role, "manager")) {
-    // Sem tocar no silêncio, no dono nem na autorização do contato:
+  const ownerId =
+    (conversationOwner as { assigned_to_user_id: string | null } | null)?.assigned_to_user_id ?? null;
+  if (ownerId !== null && ownerId !== authUser.id && !roleAtLeast(activeOrg.role, "manager")) {
+    // Do not change the silence, owner, or contact authorization:
     return fail(
       "forbidden",
       t("This conversation belongs to another agent. Ask a manager or take over the conversation."),
@@ -56,21 +56,21 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     );
   }
 
-  const resultado = await devolverAtendimentoAoAgente(
+  const result = await devolverAtendimentoAoAgente(
     {
       supabase,
       organizationId: activeOrg.orgId,
       actor: { type: "user", id: authUser.id, role: activeOrg.role },
       requestId,
     },
-    { conversationId: id, expectedAssignee: dono },
+    { conversationId: id, expectedAssignee: ownerId },
   );
 
-  if (!resultado.ok) {
-    if (resultado.erro === "conversation_not_found") {
+  if (!result.ok) {
+    if (result.erro === "conversation_not_found") {
       return fail("not_found", t("Conversation not found."), 404, { requestId });
     }
-    if (resultado.erro === "assignment_conflict") {
+    if (result.erro === "assignment_conflict") {
       return fail(
         "state_conflict",
         t("Someone just took over this conversation — reload and try again."),
@@ -78,9 +78,9 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
         { requestId },
       );
     }
-    // #2379: a marca permanente recusou ANTES de qualquer escrita — nada foi
-    // devolvido, então a mensagem genérica abaixo ("Atendimento devolvido…") …
-    if (resultado.erro === "contato_sempre_humano") {
+    // #2379: the permanent marker rejected the request BEFORE any write —
+    // nothing was handed back, so the generic message below ("Support handed back…") …
+    if (result.erro === "contato_sempre_humano") {
       return fail(
         "state_conflict",
         t("This contact is marked as always human support. For the AI to handle it again, remove the mark on the contact's profile."),
@@ -88,7 +88,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
         { requestId },
       );
     }
-    if (resultado.erro === "contact_state_unreadable") {
+    if (result.erro === "contact_state_unreadable") {
       return fail(
         "internal_error",
         t("Could not check this conversation's contact — nothing was changed. Try again."),
@@ -96,8 +96,8 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
         { requestId },
       );
     }
-    // A devolução em si já aconteceu; o que falhou foi o sinal que retoma um
-    // acompanhamento pausado. Repetir a chamada é seguro (tudo é idempotente).
+    // The handback itself succeeded; the signal to resume a paused follow-up
+    // failed. Retrying is safe (the operation is idempotent).
     return fail(
       "internal_error",
       t("Support handed back, but the signal to resume follow-up failed — try again."),
@@ -109,13 +109,13 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   return ok(
     {
       reactivated: true,
-      // O que a pessoa fez vai junto: quem chamou consegue mostrar na tela que o
-      // agente não voltou cego.
+      // Include what the person did so the caller can show that the agent did
+      // not return without context.
       continuidade: {
-        houve_atendimento_humano: resultado.continuidade.houveAtendimentoHumano,
-        resumo: resultado.continuidade.resumo,
-        decisoes: resultado.continuidade.decisoes.length,
-        notas: resultado.continuidade.notas.length,
+        houve_atendimento_humano: result.continuidade.houveAtendimentoHumano,
+        resumo: result.continuidade.resumo,
+        decisoes: result.continuidade.decisoes.length,
+        notas: result.continuidade.notas.length,
       },
     },
     { requestId },

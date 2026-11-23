@@ -14,29 +14,29 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/escalacao/retomada", () => ({ devolverAtendimentoAoAgente: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const EU = "22222222-2222-4222-8222-222222222222";
-const COLEGA = "33333333-3333-4333-8333-333333333333";
-const CONVERSA = "44444444-4444-4444-8444-444444444444";
+const CURRENT_USER = "22222222-2222-4222-8222-222222222222";
+const COLLEAGUE = "33333333-3333-4333-8333-333333333333";
+const CONVERSATION = "44444444-4444-4444-8444-444444444444";
 
-function sessao(role: string, idioma = "pt-BR") {
+function setSession(role: string, language = "pt-BR") {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: EU, idioma },
+    user: { id: CURRENT_USER, idioma: language },
     org: { orgId: ORG, role },
   } as Awaited<ReturnType<typeof requireRole>>);
 }
 
-function conversaDe(dono: string | null) {
+function conversationWithOwner(ownerId: string | null) {
   const b: Record<string, unknown> = {};
   b.select = () => b;
   b.eq = () => b;
-  b.maybeSingle = async () => ({ data: { id: CONVERSA, assigned_to_user_id: dono }, error: null });
+  b.maybeSingle = async () => ({ data: { id: CONVERSATION, assigned_to_user_id: ownerId }, error: null });
   vi.mocked(createClient).mockResolvedValue({ from: () => b } as never);
 }
 
-const chamar = () =>
-  POST(new NextRequest(`http://localhost/api/v1/conversations/${CONVERSA}/reactivate-bot`, { method: "POST" }), {
-    params: Promise.resolve({ id: CONVERSA }),
+const callRoute = () =>
+  POST(new NextRequest(`http://localhost/api/v1/conversations/${CONVERSATION}/reactivate-bot`, { method: "POST" }), {
+    params: Promise.resolve({ id: CONVERSATION }),
   });
 
 beforeEach(() => {
@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(devolverAtendimentoAoAgente).mockResolvedValue({
     ok: true,
-    conversationId: CONVERSA,
+    conversationId: CONVERSATION,
     jaEstavaComOAgente: false,
     continuidade: {
       houveAtendimentoHumano: true,
@@ -57,55 +57,55 @@ beforeEach(() => {
   } as Awaited<ReturnType<typeof devolverAtendimentoAoAgente>>);
 });
 
-describe("reactivate-bot e o dono da conversa (#3436)", () => {
-  it("agent na conversa de OUTRO atendente: 403 e nada é devolvido", async () => {
-    sessao("agent");
-    conversaDe(COLEGA);
-    const res = await chamar();
-    const corpo = await res.json();
+describe("reactivate-bot and conversation ownership (#3436)", () => {
+  it("agent on ANOTHER agent's conversation: 403 and no handback", async () => {
+    setSession("agent");
+    conversationWithOwner(COLLEAGUE);
+    const response = await callRoute();
+    const body = await response.json();
 
-    expect(res.status).toBe(403);
-    expect(corpo.error.code).toBe("forbidden");
-    expect(corpo.error.message).toContain("another agent");
+    expect(response.status).toBe(403);
+    expect(body.error.code).toBe("forbidden");
+    expect(body.error.message).toContain("another agent");
     expect(devolverAtendimentoAoAgente).not.toHaveBeenCalled();
   });
 
-  it("a recusa sai no idioma de quem pediu (espanhol), não em português", async () => {
-    sessao("agent", "es");
-    conversaDe(COLEGA);
-    const res = await chamar();
-    const corpo = await res.json();
+  it("the denial uses the requester's language (Spanish), not Portuguese", async () => {
+    setSession("agent", "es");
+    conversationWithOwner(COLLEAGUE);
+    const response = await callRoute();
+    const body = await response.json();
 
-    expect(res.status).toBe(403);
-    expect(corpo.error.message).toBe(
+    expect(response.status).toBe(403);
+    expect(body.error.message).toBe(
       "This conversation belongs to another agent. Ask a manager or take over the conversation.",
     );
   });
 
-  it("CONTROLE: agent na conversa sem dono devolve (200)", async () => {
-    sessao("agent");
-    conversaDe(null);
-    const res = await chamar();
+  it("CONTROL: agent on an unowned conversation hands it back (200)", async () => {
+    setSession("agent");
+    conversationWithOwner(null);
+    const response = await callRoute();
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(devolverAtendimentoAoAgente).toHaveBeenCalledTimes(1);
   });
 
-  it("CONTROLE: agent na PRÓPRIA conversa devolve (200)", async () => {
-    sessao("agent");
-    conversaDe(EU);
-    const res = await chamar();
+  it("CONTROL: agent on their OWN conversation hands it back (200)", async () => {
+    setSession("agent");
+    conversationWithOwner(CURRENT_USER);
+    const response = await callRoute();
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(devolverAtendimentoAoAgente).toHaveBeenCalledTimes(1);
   });
 
-  it("CONTROLE: manager na conversa do colega devolve (200)", async () => {
-    sessao("manager");
-    conversaDe(COLEGA);
-    const res = await chamar();
+  it("CONTROL: manager hands back a colleague's conversation (200)", async () => {
+    setSession("manager");
+    conversationWithOwner(COLLEAGUE);
+    const response = await callRoute();
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(devolverAtendimentoAoAgente).toHaveBeenCalledTimes(1);
   });
 });
