@@ -27,6 +27,12 @@ W3 tickets change names across the whole repo.
 4. Tag `en-w1`.
 
 ## W3-01 — apply exported identifier maps
+
+Known traps (reported by the W2 tickets):
+- **`scripts/**` is excluded from `tsconfig.typecheck.json`, so `rename.mjs symbols` can't see it.** Before applying the W2-EXP-09 map, load `scripts/**` into the rename project too: add it to the ts-morph `Project` via `addSourceFilesAtPaths`, or run a second pass with a tsconfig that includes it. Afterwards check `scripts/` with `pnpm tsx --check` or a dedicated tsc run.
+- **`curso/semear-demonstracao.ts` imports modules dynamically and calls their exports by property name** (`semear`, `limpar`). Rename those property accesses together with the mapped exports.
+- **Explicit import aliases.** Verify that `import { a as b }` keeps the local alias `b`. The rename driver's prefix/suffix handling covers shorthand, but confirm on one real case before the bulk run.
+- **37 exported constants in lib/a\* were left unmapped on purpose** (values used as keys). G1 decides whether to rename the symbols.
 1. For each `maps/04-identifiers/*.json`:
    ```bash
    NODE_OPTIONS=--max-old-space-size=8192 node tools/english-migration/rename.mjs symbols <map> --dry
