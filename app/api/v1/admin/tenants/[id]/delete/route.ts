@@ -1,4 +1,4 @@
-/** POST /api/v1/admin/tenants/[id]/delete — exclusão DEFINITIVA de um tenant. */
+/** POST /api/v1/admin/tenants/[id]/delete — PERMANENT tenant deletion. */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -15,7 +15,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { excluirOrganizacao, ExclusaoInterrompida, ExclusaoRecusada } from "@/lib/tenants/exclusao";
 
 const bodySchema = z.object({
-  /** O slug da organização, digitado pelo admin — a confirmação de que sabe o que está apagando. */
+  /** Organization slug typed by the admin to confirm which organization they are deleting. */
   confirmacao: z.string().min(1).max(200),
   motivo: z
     .string()
@@ -66,14 +66,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   try {
-    const resultado = await excluirOrganizacao(createAdminClient(), {
+    const result = await excluirOrganizacao(createAdminClient(), {
       orgId: id,
       atorId: adminCtx.user.id,
       confirmacao: body.confirmacao.trim(),
       motivo: body.motivo,
       requestId,
     });
-    return ok(resultado, { requestId });
+    return ok(result, { requestId });
   } catch (err) {
     if (err instanceof ExclusaoRecusada) {
       return fail(err.codigo, err.message, STATUS_DA_RECUSA[err.codigo], { requestId });
