@@ -1,12 +1,12 @@
 import { Info } from "@/lib/ui/icons";
 
-type Traduzir = (texto: string) => string;
+type Translate = (text: string) => string;
 
 /**
  * Guia rápido, em linguagem de quem NÃO programa. Fica na própria tela dos
  * roteiros: a função é nova e a explicação precisa estar onde ela é usada.
  */
-export function ComoUsar({ t }: { t: Traduzir }) {
+export function ComoUsar({ t }: { t: Translate }) {
   return (
     <details className="group rounded-md border border-border bg-surface p-4" data-testid="como-usar">
       <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium">

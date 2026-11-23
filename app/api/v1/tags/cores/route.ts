@@ -24,8 +24,8 @@ export async function GET(): Promise<Response> {
     .maybeSingle();
   if (error) return fail("internal_error", "Couldn't load the colors.", 500, { requestId });
 
-  // A MESMA função que o mapa do chip usa (`etiquetasComCor`): uma
-  // interpretação só de "etiqueta com cor", testável sem servidor.
+  // The SAME function used by the chip map (`etiquetasComCor`): one
+  // interpretation of "tag with a color", testable without a server.
   const tags = etiquetasComCor(data?.settings ?? null);
   return ok(tags, { requestId, meta: { total: tags.length } });
 }

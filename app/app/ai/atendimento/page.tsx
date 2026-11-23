@@ -18,7 +18,7 @@ const FLOW_COLUMNS = "id, name, status, active_version_id, handoff_policy, updat
  */
 export default async function AtendimentoFlowsPage() {
   const user = await requireAuth();
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (text: string) => traduzir(text, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
 

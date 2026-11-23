@@ -20,7 +20,7 @@ export async function GET(_req: Request, ctx: RouteCtx): Promise<Response> {
   const { id } = await ctx.params;
   const authz = await requireRole("manager", { requestId, resource: "webhook_sources" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const supabase = await createClient();

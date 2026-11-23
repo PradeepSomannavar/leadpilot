@@ -18,14 +18,14 @@ export type SituacaoDoTexto = "declarado" | "operador" | "desconhecido" | "ender
 
 /** ISO (`2026-11-12`) vira `12/11/2026` sem passar por locale: o render do servidor e o do cliente precisam dar o mesmo texto. */
 export function dataDaConsulta(iso: string): string {
-  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : iso;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return parts ? `${parts[3]}/${parts[2]}/${parts[1]}` : iso;
 }
 
 /** O nome do país, ou `null` quando o código não é do vocabulário. */
-export function nomeDoPais(pais: string): string | null {
-  return Object.prototype.hasOwnProperty.call(NOME_DO_PAIS, pais)
-    ? NOME_DO_PAIS[pais as keyof typeof NOME_DO_PAIS]
+export function nomeDoPais(country: string): string | null {
+  return Object.prototype.hasOwnProperty.call(NOME_DO_PAIS, country)
+    ? NOME_DO_PAIS[country as keyof typeof NOME_DO_PAIS]
     : null;
 }
 
@@ -34,12 +34,12 @@ export function nomeDoPais(pais: string): string | null {
  * sabe onde ele fica, o catálogo não), e valor fora do vocabulário nunca é …
  */
 export function situacaoDoTexto(
-  provedor: ProvedorComPais,
-  enderecoProprio: string | null,
+  selectedProvider: ProvedorComPais,
+  customEndpoint: string | null,
 ): SituacaoDoTexto {
-  if (enderecoProprio) return "endereco_proprio";
-  if (provedor.pais === "operador") return "operador";
-  if (nomeDoPais(provedor.pais)) return "declarado";
+  if (customEndpoint) return "endereco_proprio";
+  if (selectedProvider.pais === "operador") return "operador";
+  if (nomeDoPais(selectedProvider.pais)) return "declarado";
   return "desconhecido";
 }
 
@@ -53,28 +53,28 @@ interface Props {
   className?: string;
 }
 
-export function OndeOTextoEProcessado({ provedor, enderecoProprio = null, className }: Props) {
+export function OndeOTextoEProcessado({ provedor: selectedProvider, enderecoProprio: customEndpoint = null, className }: Props) {
   const t = useT();
-  const situacao = situacaoDoTexto(provedor, enderecoProprio);
-  const nome = nomeDoPais(provedor.pais);
+  const situation = situacaoDoTexto(selectedProvider, customEndpoint);
+  const displayName = nomeDoPais(selectedProvider.pais);
 
   return (
     <p
       className={`text-xs text-muted-foreground${className ? ` ${className}` : ""}`}
       data-testid="onde-o-texto-e-processado"
-      data-situacao={situacao}
+      data-situacao={situation}
     >
       <span className="font-medium">{t("Where the text goes:")}</span>{" "}
-      {situacao === "declarado" && nome ? (
+      {situation === "declarado" && displayName ? (
         <>
-          <span>{nome}</span>
-          {!provedor.fonteDoPais && <span> {t("(provider headquarters)")}</span>}
-          {provedor.fonteDoPais && (
+          <span>{displayName}</span>
+          {!selectedProvider.fonteDoPais && <span> {t("(provider headquarters)")}</span>}
+          {selectedProvider.fonteDoPais && (
             <>
               {" · "}
               <a
                 className="underline underline-offset-4"
-                href={provedor.fonteDoPais.url}
+                href={selectedProvider.fonteDoPais.url}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -82,14 +82,14 @@ export function OndeOTextoEProcessado({ provedor, enderecoProprio = null, classN
               </a>
               <span>
                 {", "}
-                {t("checked on")} {dataDaConsulta(provedor.fonteDoPais.consultadoEm)}
+                {t("checked on")} {dataDaConsulta(selectedProvider.fonteDoPais.consultadoEm)}
               </span>
             </>
           )}
         </>
-      ) : situacao === "operador" ? (
+      ) : situation === "operador" ? (
         <span>{t("On this server — nothing leaves the installation")}</span>
-      ) : situacao === "endereco_proprio" ? (
+      ) : situation === "endereco_proprio" ? (
         <span>{t("Address set by you — the CRM doesn't know where it is")}</span>
       ) : (
         <span>{t("The provider doesn't declare the country; check its policy")}</span>

@@ -10,10 +10,10 @@ import { TagReportClient } from "./TagReportClient";
  * Relatórios (`/app/activities`) em DUAS abas — Atividades e Por etiqueta
  * (#1891).
  */
-export function Relatorios({ abaInicial }: { abaInicial: string }) {
+export function Relatorios({ abaInicial: initialTab }: { abaInicial: string }) {
   const t = useT();
   return (
-    <Tabs defaultValue={abaInicial} className="flex flex-1 flex-col">
+    <Tabs defaultValue={initialTab} className="flex flex-1 flex-col">
       <TabsList>
         <TabsTrigger value="atividades">{t("Activities")}</TabsTrigger>
         <TabsTrigger value="etiquetas">{t("By tag")}</TabsTrigger>

@@ -29,7 +29,7 @@ import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
 /** As 16 colunas. */
 
 /** `effective_status` → português. */
-const ESTADO_LEGIVEL: Record<string, string> = {
+const READABLE_STATE: Record<string, string> = {
   ACTIVE: "Active",
   PAUSED: "Paused",
   DELETED: "Deleted",
@@ -45,7 +45,7 @@ const ESTADO_LEGIVEL: Record<string, string> = {
 };
 
 /** Verde só para quem está realmente entregando; âmbar para o que pede atenção. */
-const TOM_DO_ESTADO: Record<string, string> = {
+const STATE_TONE: Record<string, string> = {
   ACTIVE: "text-emerald-600 dark:text-emerald-400",
   WITH_ISSUES: "text-amber-600 dark:text-amber-400",
   DISAPPROVED: "text-red-600 dark:text-red-400",
@@ -53,23 +53,23 @@ const TOM_DO_ESTADO: Record<string, string> = {
   PENDING_REVIEW: "text-amber-600 dark:text-amber-400",
 };
 
-const TRACO = "—";
+const DASH = "—";
 
-function Numero({ valor, casas = 0 }: { valor: number | null; casas?: number }) {
-  if (valor === null) return <span className="text-muted-foreground">{TRACO}</span>;
+function NumberValue({ valor: inputValue, casas: decimalPlaces = 0 }: { valor: number | null; casas?: number }) {
+  if (inputValue === null) return <span className="text-muted-foreground">{DASH}</span>;
   return (
     <>
-      {valor.toLocaleString("pt-BR", {
-        minimumFractionDigits: casas,
-        maximumFractionDigits: casas,
+      {inputValue.toLocaleString("pt-BR", {
+        minimumFractionDigits: decimalPlaces,
+        maximumFractionDigits: decimalPlaces,
       })}
     </>
   );
 }
 
-function Percentual({
-  valor,
-  casas = 2,
+function Percentage({
+  valor: inputValue,
+  casas: decimalPlaces = 2,
   titulo,
 }: {
   valor: number | null;
@@ -77,17 +77,17 @@ function Percentual({
   /** Por que a célula está vazia, quando ela está vazia por FALTA e não por zero. */
   titulo?: string;
 }) {
-  if (valor === null)
+  if (inputValue === null)
     return (
       <span className="text-muted-foreground" title={titulo}>
-        {TRACO}
+        {DASH}
       </span>
     );
   return (
     <>
-      {valor.toLocaleString("pt-BR", {
-        minimumFractionDigits: casas,
-        maximumFractionDigits: casas,
+      {inputValue.toLocaleString("pt-BR", {
+        minimumFractionDigits: decimalPlaces,
+        maximumFractionDigits: decimalPlaces,
       })}
       %
     </>
@@ -102,64 +102,64 @@ interface Props {
   avisos?: string[];
 }
 
-export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
+export function TabelaDeCampanhas({ linhas: rows, moeda, avisos: notices }: Props) {
   const t = useT();
-  const localeDaData = useLocaleDeData();
+  const dateLocale = useLocaleDeData();
 
   /**
    * A ordenação é ESCOLHA DE LEITURA, não dado: mora no componente e não
    * atravessa a requisição.
    */
-  const [criterio, setCriterio] = useState<CriterioDeOrdenacao>(ORDEM_PADRAO);
+  const [criterion, setCriterion] = useState<CriterioDeOrdenacao>(ORDEM_PADRAO);
   useEffect(() => {
-    const lembrada = lerOrdemLembrada(armazenamentoLocal());
-    if (lembrada !== ORDEM_PADRAO) setCriterio(lembrada);
+    const reminded = lerOrdemLembrada(armazenamentoLocal());
+    if (reminded !== ORDEM_PADRAO) setCriterion(reminded);
   }, []);
-  const linhasOrdenadas = useMemo(
-    () => ordenarCampanhas(linhas, criterio),
-    [linhas, criterio],
+  const sortedRows = useMemo(
+    () => ordenarCampanhas(rows, criterion),
+    [rows, criterion],
   );
 
   /**
    * "Só ativas" (#4412) recorta a lista JÁ ORDENADA: o filtro não mexe na
    * ordem, então marcar a caixa mantém o que o seletor escolheu.
    */
-  const [soAtivas, setSoAtivas] = useState(false);
-  const linhasVisiveis = useMemo(
+  const [onlyActive, setOnlyActive] = useState(false);
+  const visibleRows = useMemo(
     () =>
-      soAtivas ? linhasOrdenadas.filter((linha) => linha.status === "ACTIVE") : linhasOrdenadas,
-    [linhasOrdenadas, soAtivas],
+      onlyActive ? sortedRows.filter((row) => row.status === "ACTIVE") : sortedRows,
+    [sortedRows, onlyActive],
   );
   /** Troca e grava no mesmo gesto: a escolha vale já e sobrevive ao próximo F5. */
-  function trocarCriterio(novo: CriterioDeOrdenacao) {
-    setCriterio(novo);
-    gravarOrdemLembrada(armazenamentoLocal(), novo);
+  function changeCriterion(newValue: CriterioDeOrdenacao) {
+    setCriterion(newValue);
+    gravarOrdemLembrada(armazenamentoLocal(), newValue);
   }
 
   /**
    * A ressalva da leitura, quando existe: é o `title` do "—" da coluna do
    * Connect rate.
    */
-  const ressalvaDoConnectRate = avisos?.length ? avisos.join(" ") : undefined;
+  const connectRateCaveat = notices?.length ? notices.join(" ") : undefined;
 
-  const dinheiro = (valor: number | null, casas = 2) => {
-    if (valor === null) return <span className="text-muted-foreground">{TRACO}</span>;
+  const money = (inputValue: number | null, decimalPlaces = 2) => {
+    if (inputValue === null) return <span className="text-muted-foreground">{DASH}</span>;
     return (
       <>
-        {valor.toLocaleString("pt-BR", {
+        {inputValue.toLocaleString("pt-BR", {
           style: "currency",
           currency: moeda,
-          minimumFractionDigits: casas,
-          maximumFractionDigits: casas,
+          minimumFractionDigits: decimalPlaces,
+          maximumFractionDigits: decimalPlaces,
         })}
       </>
     );
   };
 
-  const estado = (valor: string | null) => {
-    if (!valor) return <span className="text-muted-foreground">{TRACO}</span>;
+  const currentState = (inputValue: string | null) => {
+    if (!inputValue) return <span className="text-muted-foreground">{DASH}</span>;
     return (
-      <span className={TOM_DO_ESTADO[valor] ?? ""}>{t(ESTADO_LEGIVEL[valor] ?? valor)}</span>
+      <span className={STATE_TONE[inputValue] ?? ""}>{t(READABLE_STATE[inputValue] ?? inputValue)}</span>
     );
   };
 
@@ -167,27 +167,27 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
    * O `start_time` da plataforma (`2026-08-14T00:00:00-0300`) → "dd/MM/yyyy", no
    * idioma de quem lê.
    */
-  const inicio = (valor: string | null) => {
-    const traco = <span className="text-muted-foreground">{TRACO}</span>;
-    const pedacos = valor ? /^(\d{4})-(\d{2})-(\d{2})/.exec(valor) : null;
-    const [ano, mes, diaDoMes] = (pedacos ?? []).slice(1).map(Number);
-    if (ano === undefined || mes === undefined || diaDoMes === undefined) return traco;
-    const dia = new Date(ano, mes - 1, diaDoMes);
-    // 2026-02-31 vira 03/03 no `Date`: data que não existe no calendário é "—".
-    if (dia.getFullYear() !== ano || dia.getMonth() !== mes - 1 || dia.getDate() !== diaDoMes) {
-      return traco;
+  const start = (inputValue: string | null) => {
+    const dash = <span className="text-muted-foreground">{DASH}</span>;
+    const pieces = inputValue ? /^(\d{4})-(\d{2})-(\d{2})/.exec(inputValue) : null;
+    const [year, month, dayOfMonth] = (pieces ?? []).slice(1).map(Number);
+    if (year === undefined || month === undefined || dayOfMonth === undefined) return dash;
+    const day = new Date(year, month - 1, dayOfMonth);
+    // `Date` turns 2026-02-31 into 03/03: dates that do not exist on the calendar are "—".
+    if (day.getFullYear() !== year || day.getMonth() !== month - 1 || day.getDate() !== dayOfMonth) {
+      return dash;
     }
-    return <>{format(dia, "dd/MM/yyyy", { locale: localeDaData })}</>;
+    return <>{format(day, "dd/MM/yyyy", { locale: dateLocale })}</>;
   };
 
-  if (linhas.length === 0) {
+  if (rows.length === 0) {
     return (
       <p className="rounded-md border p-4 text-sm text-muted-foreground">
         {/*
-          Vazio tem duas causas opostas e dizer só "nenhuma campanha" esconderia
-          a segunda: ou a conta não tem campanha nenhuma, ou tem e nenhuma delas
-          existia no período escolhido. A segunda se resolve mudando o período,
-          e quem não souber disso vai concluir que a integração está quebrada.
+          An empty table has two different causes; simply saying "no campaigns" hides
+          the second. Either the account has no campaigns, or none of its campaigns
+          existed in the selected period. Changing the period solves the second case;
+          without that explanation, people will think the integration is broken.
         */}
         {t(
           "No campaigns in this period. Either the account doesn't have campaigns yet, or they were created after the chosen date.",
@@ -199,16 +199,16 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
   return (
     <div className="space-y-2">
       {/*
-        O controle mora ACIMA da tabela, e fora do contêiner de scroll: são 16
-        colunas, e dentro do `overflow-x-auto` ele rolaria junto, ficando fora da
-        tela justamente em tela estreita, que é onde ele mais importa.
+        The control sits ABOVE the table, outside the scroll container: there are 16
+        columns, and inside `overflow-x-auto` it would scroll with them and disappear
+        on narrow screens, where it matters most.
       */}
       <div className="flex items-center justify-end gap-2">
         <label className="mr-2 flex items-center gap-2 text-sm text-muted-foreground">
           <input
             type="checkbox"
-            checked={soAtivas}
-            onChange={(evento) => setSoAtivas(evento.target.checked)}
+            checked={onlyActive}
+            onChange={(event) => setOnlyActive(event.target.checked)}
             className="size-4 accent-[var(--color-accent)]"
           />
           {t("Active only")}
@@ -218,14 +218,14 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
         </label>
         <select
           id="ordem-das-campanhas"
-          value={criterio}
-          onChange={(evento) => trocarCriterio(evento.target.value as CriterioDeOrdenacao)}
+          value={criterion}
+          onChange={(event) => changeCriterion(event.target.value as CriterioDeOrdenacao)}
           className="h-9 rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm"
         >
           {/*
-            O rótulo diz o que a ordem SIGNIFICA para quem opera, não o nome do
-            campo: "mais recentes" é `created_time` desc, e ninguém abre a aba
-            pensando em `created_time`.
+            The label explains what the sort order MEANS to operators, not the underlying
+            field: "most recent" means `created_time` desc, and no one opens the tab
+            thinking in terms of `created_time`.
           */}
           <option value="mais_recentes">{t("Newest")}</option>
           <option value="mais_antigas">{t("Oldest")}</option>
@@ -233,12 +233,12 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
         </select>
       </div>
       {/*
-        O scroll horizontal mora AQUI, num contêiner próprio — nunca no `<body>`.
-        São 16 colunas; em telas estreitas a tabela rola dentro do próprio quadro e
-        a página segue parada, que é o combinado do produto para conteúdo largo.
+        Horizontal scrolling belongs HERE, in its own container, never on `<body>`.
+        There are 16 columns. On narrow screens, the table scrolls within its frame
+        and the page stays put: that is how the product handles wide content.
       */}
-      {linhasVisiveis.length === 0 ? (
-        /* O filtro esvaziou a tabela, mas a conta TEM campanhas no período: */
+      {visibleRows.length === 0 ? (
+        /* The filter emptied the table, but the account DOES have campaigns in the period: */
         <p className="rounded-md border p-4 text-sm text-muted-foreground">
           {t("No active campaign in this period.")}
         </p>
@@ -259,17 +259,17 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
                 <TableHead className="text-right">{t("CPM")}</TableHead>
                 <TableHead className="text-right">{t("CTR")}</TableHead>
                 {/*
-                Coluna nova, logo depois do CTR — e a ÚNICA das duas derivadas que
-                fica sem o numerador escrito no rótulo. Não é inconsistência: o
-                Hook Rate precisa avisar que o numerador dele diverge do de
-                mercado (3s → total de reproduções); aqui numerador e denominador
-                são exatamente os do Gerenciador de Anúncios, então a fórmula só
-                precisa estar a um hover de distância e o rótulo curto mantém a
-                coluna da largura das vizinhas.
+                New column, just after CTR, and the ONLY derived column
+                without its numerator in the label. That is deliberate: the
+                Hook Rate must explain how its numerator differs from the industry
+                standard (3s → total plays). Here both numerator and denominator
+                match Ads Manager exactly, so the formula only needs to be
+                a hover away, and the short label keeps the column as wide
+                as its neighbors.
 
-                Fica visível mesmo quando nenhuma linha tem valor (conta só com
-                campanha de mensagem): coluna que aparece e some conforme o
-                período faz a tabela pular, e "—" já diz o que precisa dizer.
+                Keep it visible even when every row is empty (an account with only
+                messaging campaigns). Showing or hiding the column as the period
+                changes makes the table jump, and "—" already conveys the absence.
               */}
                 <TableHead
                   className="text-right"
@@ -280,11 +280,11 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
                 <TableHead className="text-right">{t("Frequency")}</TableHead>
                 <TableHead className="text-right">{t("CPC")}</TableHead>
                 {/*
-                O rótulo diz o numerador de propósito. O Hook Rate de mercado usa
-                reproduções de 3 segundos, e esse campo FOI REMOVIDO da v22.0 —
-                sobrou o total de reproduções, que dá um número maior. Uma coluna
-                "Hook Rate" pelada não bateria com o Gerenciador e não explicaria
-                por quê; com o numerador escrito, bate a conta na hora.
+                The label deliberately names the numerator. The industry Hook Rate uses
+                3-second plays, but that field WAS REMOVED in v22.0, leaving
+                total plays, which yields a higher number. A column labeled simply
+                "Hook Rate" would not match Ads Manager and would not explain
+                why. With the numerator stated, the numbers are easy to reconcile.
               */}
                 <TableHead className="text-right" title={t("Video plays ÷ impressions")}>
                   {t("Hook Rate")}
@@ -296,61 +296,61 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {linhasVisiveis.map((linha) => {
-                const rotulo = rotuloDoIndicador(linha.resultado.indicador);
+              {visibleRows.map((row) => {
+                const displayLabel = rotuloDoIndicador(row.resultado.indicador);
                 return (
-                  <TableRow key={linha.campanhaId}>
+                  <TableRow key={row.campanhaId}>
                     <TableCell className="sticky left-0 z-10 max-w-[9rem] bg-bg font-medium md:max-w-[22rem]">
                       <span
                         className="block max-w-[9rem] truncate md:max-w-[22rem]"
-                        title={linha.nome}
+                        title={row.nome}
                       >
-                        {linha.nome}
+                        {row.nome}
                       </span>
                     </TableCell>
-                    <TableCell>{estado(linha.status)}</TableCell>
-                    <TableCell>{estado(linha.veiculacao)}</TableCell>
-                    <TableCell className="whitespace-nowrap">{inicio(linha.iniciadaEm)}</TableCell>
+                    <TableCell>{currentState(row.status)}</TableCell>
+                    <TableCell>{currentState(row.veiculacao)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{start(row.iniciadaEm)}</TableCell>
                     <TableCell className="text-right">
-                      <Numero valor={linha.resultado.valor} />
+                      <NumberValue valor={row.resultado.valor} />
                       {/*
-                      O rótulo do indicador viaja com o número. "15" sozinho não
-                      diz se são conversas, cadastros ou compras — e a tabela
-                      mistura objetivos, então a mesma coluna significa coisas
-                      diferentes em linhas vizinhas.
+                      The metric label accompanies the number. "15" alone does not
+                      say whether it counts conversations, sign-ups, or purchases. The table
+                      mixes objectives, so the same column can mean something
+                      different in adjacent rows.
                     */}
-                      {rotulo && (
+                      {displayLabel && (
                         <span className="block text-xs font-normal text-muted-foreground">
-                          {t(rotulo)}
+                          {t(displayLabel)}
                         </span>
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      {dinheiro(linha.resultado.custoPorResultado)}
+                      {money(row.resultado.custoPorResultado)}
                     </TableCell>
-                    <TableCell className="text-right">{dinheiro(linha.gasto)}</TableCell>
+                    <TableCell className="text-right">{money(row.gasto)}</TableCell>
                     <TableCell className="text-right">
-                      <Numero valor={linha.impressoes} />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Numero valor={linha.alcance} />
-                    </TableCell>
-                    <TableCell className="text-right">{dinheiro(linha.cpm)}</TableCell>
-                    <TableCell className="text-right">
-                      <Percentual valor={linha.ctr} />
+                      <NumberValue valor={row.impressoes} />
                     </TableCell>
                     <TableCell className="text-right">
-                      <Percentual valor={linha.connectRate} titulo={ressalvaDoConnectRate} />
+                      <NumberValue valor={row.alcance} />
+                    </TableCell>
+                    <TableCell className="text-right">{money(row.cpm)}</TableCell>
+                    <TableCell className="text-right">
+                      <Percentage valor={row.ctr} />
                     </TableCell>
                     <TableCell className="text-right">
-                      <Numero valor={linha.frequencia} casas={2} />
-                    </TableCell>
-                    <TableCell className="text-right">{dinheiro(linha.cpc)}</TableCell>
-                    <TableCell className="text-right">
-                      <Percentual valor={linha.hookRate} />
+                      <Percentage valor={row.connectRate} titulo={connectRateCaveat} />
                     </TableCell>
                     <TableCell className="text-right">
-                      <Numero valor={linha.thruPlays} />
+                      <NumberValue valor={row.frequencia} casas={2} />
+                    </TableCell>
+                    <TableCell className="text-right">{money(row.cpc)}</TableCell>
+                    <TableCell className="text-right">
+                      <Percentage valor={row.hookRate} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <NumberValue valor={row.thruPlays} />
                     </TableCell>
                   </TableRow>
                 );

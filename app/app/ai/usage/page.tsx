@@ -27,32 +27,32 @@ function singleParam(v: string | string[] | undefined): string | undefined {
 }
 
 /** Janela do aviso de contexto caro: os mesmos 30 dias que a tela mostra por padrão. */
-const JANELA_DO_AVISO_MS = 29 * 86_400_000;
+const NOTICE_WINDOW_MS = 29 * 86_400_000;
 
-type SupabaseDaPagina = Awaited<ReturnType<typeof createClient>>;
+type PageSupabase = Awaited<ReturnType<typeof createClient>>;
 
 /**
  * Quantas chamadas de TURNO o agente fez no período — e, quando pedido, quantas
  * passaram do limite de entrada.
  */
-async function contarTurnos(
-  supabase: SupabaseDaPagina,
+async function countTurns(
+  supabase: PageSupabase,
   orgId: string,
   agentId: string,
-  desdeIso: string,
-  ateIso: string,
-  acimaDoLimite: boolean,
+  sinceIso: string,
+  untilIso: string,
+  overLimit: boolean,
 ): Promise<number | null> {
-  let consulta = supabase
+  let query = supabase
     .from("llm_calls")
     .select("id", { count: "exact", head: true })
     .eq("organization_id", orgId)
     .eq("agent_id", agentId)
     .in("purpose", [...PROPOSITOS_DE_TURNO])
-    .gte("created_at", desdeIso)
-    .lte("created_at", ateIso);
-  if (acimaDoLimite) consulta = consulta.gt("input_tokens", LIMITE_DE_TOKENS_DE_ENTRADA);
-  const { count, error } = await consulta;
+    .gte("created_at", sinceIso)
+    .lte("created_at", untilIso);
+  if (overLimit) query = query.gt("input_tokens", LIMITE_DE_TOKENS_DE_ENTRADA);
+  const { count, error } = await query;
   if (error) {
     logger.warn("ai_usage.contexto_caro_nao_medido", { agentId, error: error.message });
     return null;
@@ -93,63 +93,63 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
 
   const budget = await getBudgetStatus(activeOrg.orgId);
   const isAdmin = ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
-  const idioma = user.idioma;
+  const language = user.idioma;
 
-  // Aviso de contexto caro (#4123): a fatia das chamadas de turno acima de 100
-  // mil tokens de entrada.
-  const agora = new Date();
-  const desdeIso = new Date(agora.getTime() - JANELA_DO_AVISO_MS).toISOString();
-  const ateIso = agora.toISOString();
-  const avisos = (
+  // Expensive-context alert (#4123): the share of turn calls over 100
+  // thousand input tokens.
+  const now = new Date();
+  const sinceIso = new Date(now.getTime() - NOTICE_WINDOW_MS).toISOString();
+  const untilIso = now.toISOString();
+  const notices = (
     await Promise.all(
-      agents.map(async (agente) => {
-        const [chamadas, acimaDoLimite] = await Promise.all([
-          contarTurnos(supabase, activeOrg.orgId, agente.id, desdeIso, ateIso, false),
-          contarTurnos(supabase, activeOrg.orgId, agente.id, desdeIso, ateIso, true),
+      agents.map(async (agent) => {
+        const [modelCalls, overLimit] = await Promise.all([
+          countTurns(supabase, activeOrg.orgId, agent.id, sinceIso, untilIso, false),
+          countTurns(supabase, activeOrg.orgId, agent.id, sinceIso, untilIso, true),
         ]);
-        const medida =
-          chamadas === null || acimaDoLimite === null
+        const measurement =
+          modelCalls === null || overLimit === null
             ? null
-            : { chamadas, acima_do_limite: acimaDoLimite };
-        return { agente, aviso: avaliarContextoCaro(medida) };
+            : { chamadas: modelCalls, acima_do_limite: overLimit };
+        return { agente: agent, aviso: avaliarContextoCaro(measurement) };
       }),
     )
-  ).filter(({ aviso }) => aviso.avisa);
+  ).filter(({ aviso: notice }) => notice.avisa);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI usage", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI usage", language)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
             "How much artificial intelligence cost, how many times it was called, how many turns the agent made, how long a call takes and how many times it needed to call a person — over the last 30 days.",
-            idioma,
+            language,
           )}
         </p>
       </header>
-      {avisos.length > 0 && (
+      {notices.length > 0 && (
         <Card
           className="border-amber-500/40 bg-amber-500/5 p-4"
           data-testid="aviso-contexto-caro"
         >
-          <p className="text-sm font-medium">{traduzir("Agent with expensive context", idioma)}</p>
+          <p className="text-sm font-medium">{traduzir("Agent with expensive context", language)}</p>
           <ul className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground">
-            {avisos.map(({ agente, aviso }) => (
-              <li key={agente.id}>
-                <span className="font-medium text-foreground">{agente.name}</span>
-                {` — ${aviso.percentual}% `}
+            {notices.map(({ agente: agent, aviso: notice }) => (
+              <li key={agent.id}>
+                <span className="font-medium text-foreground">{agent.name}</span>
+                {` — ${notice.percentual}% `}
                 {traduzir(
                   "of the turn calls went over 100 thousand input tokens in the last 30 days",
-                  idioma,
+                  language,
                 )}
-                {` (${aviso.acima_do_limite.toLocaleString("pt-BR")} de ${aviso.chamadas.toLocaleString("pt-BR")}).`}
+                {` (${notice.acima_do_limite.toLocaleString("pt-BR")} de ${notice.chamadas.toLocaleString("pt-BR")}).`}
               </li>
             ))}
           </ul>
           <p className="mt-2 text-xs text-muted-foreground">
             {traduzir(
               "Above 100 thousand input tokens, Claude Haiku 5.5 charges 5× for the whole call (input, output and cache). An oversized knowledge base, tools or history is usually the cause — reduce what goes into this agent's prompt.",
-              idioma,
+              language,
             )}
           </p>
         </Card>

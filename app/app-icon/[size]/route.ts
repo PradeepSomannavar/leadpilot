@@ -14,7 +14,7 @@ const tamanho = z.enum(["180", "192", "512", "maskable"]);
  * [lado, fração do lado que o desenho ocupa]. O 180 é o do iPhone, que
  * arredonda os cantos.
  */
-const DESENHO = {
+const DIAGRAM = {
   "180": [180, 0.8],
   "192": [192, 1],
   "512": [512, 1],
@@ -23,18 +23,18 @@ const DESENHO = {
 
 /** Leitura pública da mesma marca que o login mostra; nenhum dado de tenant. */
 export async function GET(request: Request, { params }: { params: Promise<{ size: string }> }) {
-  const lido = tamanho.safeParse((await params).size);
-  if (!lido.success) return fail("invalid_request", "Invalid icon size.", 400);
+  const readValue = tamanho.safeParse((await params).size);
+  if (!readValue.success) return fail("invalid_request", "Invalid icon size.", 400);
   const ip = ipDoCliente(request.headers) ?? "local";
-  const chave = createHash("sha256").update(ip).digest("hex");
-  const limite = await checkRateLimit(`app-icon:${chave}`, 60, 60);
-  if (!limite.allowed) return fail("rate_limited", "Too many icon reads.", 429);
-  const marca = await marcaDaSaida(null);
-  const linha = await marcaDaInstalacao();
-  const arquivo = await lerArquivoDoIcone(linha?.favicon_path);
-  const [lado, conteudo] = DESENHO[lido.data];
-  const corpo = await gerarIconeDoApp(lado, marca, arquivo, conteudo);
-  return new Response(corpo, {
+  const key = createHash("sha256").update(ip).digest("hex");
+  const limit = await checkRateLimit(`app-icon:${key}`, 60, 60);
+  if (!limit.allowed) return fail("rate_limited", "Too many icon reads.", 429);
+  const branding = await marcaDaSaida(null);
+  const row = await marcaDaInstalacao();
+  const uploadedFile = await lerArquivoDoIcone(row?.favicon_path);
+  const [side, content] = DIAGRAM[readValue.data];
+  const body = await gerarIconeDoApp(side, branding, uploadedFile, content);
+  return new Response(body, {
     headers: {
       "content-type": "image/png",
       "cache-control": "public, max-age=60, stale-while-revalidate=600",

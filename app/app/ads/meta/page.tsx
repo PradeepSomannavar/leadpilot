@@ -24,16 +24,16 @@ export default async function MetaAdsPage() {
   }
 
   const admin = createAdminClient();
-  const conexao = await existeConexaoDeLeitura(admin, activeOrg.orgId, "meta_ads");
+  const connection = await existeConexaoDeLeitura(admin, activeOrg.orgId, "meta_ads");
 
-  const idioma = user.idioma;
-  const t = (texto: string) => traduzir(texto, idioma);
-  // Quem NÃO pode conectar não deve ler "vá em Configurações" — a tela lá é
-  // `admin`, e mandar um manager para uma porta que devolve 403 é pior que …
-  const podeConectar = (user.is_platform_admin && !user.support) || ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
+  const language = user.idioma;
+  const t = (text: string) => traduzir(text, language);
+  // Anyone who CANNOT connect should not see "go to Settings": that page requires
+  // `admin`, and sending a manager to a page that returns 403 is worse than …
+  const canConnect = (user.is_platform_admin && !user.support) || ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
 
   return (
-    /* Superfície clara — mesmo escopo de Desempenho, a vizinha no menu. */
+    /* Clearly scoped surface: same scope as Performance, its neighbor in the menu. */
     <div
       data-superficie="clara"
       className="-m-4 flex min-h-[calc(100%+2rem)] flex-col gap-6 bg-bg p-4 text-text sm:-m-6 sm:min-h-[calc(100%+3rem)] sm:p-6"
@@ -47,13 +47,13 @@ export default async function MetaAdsPage() {
         </p>
       </header>
 
-      {conexao.conectada ? (
-        <MetaAdsClient contaPadrao={conexao.contaPadrao} idioma={idioma} />
+      {connection.conectada ? (
+        <MetaAdsClient contaPadrao={connection.contaPadrao} idioma={language} />
       ) : (
         <div className="rounded-md border p-6 text-sm">
           <p className="font-medium">{t("No ad account connected.")}</p>
           <p className="mt-1 text-muted-foreground">
-            {podeConectar
+            {canConnect
               ? t(
                   "Connect an access token with ad read permission to see campaigns here.",
                 )
@@ -61,7 +61,7 @@ export default async function MetaAdsPage() {
                   "Ask your organization's admin to connect the ad account in Settings.",
                 )}
           </p>
-          {podeConectar && (
+          {canConnect && (
             <a
               className="mt-4 inline-block rounded-md border px-4 py-2 font-medium underline-offset-2 hover:bg-muted"
               href="/app/settings/meta-ads"

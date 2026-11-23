@@ -28,7 +28,7 @@ export default async function AtendimentoFlowBuilderPage({
 
   const supabase = await createClient();
   const flow = await carregarFluxoParaEdicao(supabase, { orgId: activeOrg.orgId, id });
-  // Um fluxo de follow-up não abre aqui (nem um roteiro no editor de follow-up).
+  // A follow-up flow does not open here (nor does a script open in the follow-up editor).
   if (!flow || flow.surface !== "atendimento") notFound();
 
   return (

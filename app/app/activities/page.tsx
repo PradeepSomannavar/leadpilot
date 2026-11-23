@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Activities" };
  * As duas abas são endereçáveis, como em `/app/team`: quem mandar o link da
  * aba Por etiqueta (`?aba=etiquetas`) abre nela.
  */
-const ABAS: Record<string, string> = { atividades: "atividades", etiquetas: "etiquetas" };
+const TABS: Record<string, string> = { atividades: "atividades", etiquetas: "etiquetas" };
 
 export default async function ActivitiesReportPage({
   searchParams,
@@ -19,11 +19,11 @@ export default async function ActivitiesReportPage({
   searchParams: Promise<{ aba?: string }>;
 }) {
   const user = await requireAuth();
-  // `t` local e não o hook: componente de SERVIDOR — o idioma já vem resolvido
-  // pela cadeia pessoa → organização → padrão em `lib/auth/server.ts`.
-  const t = (texto: string) => traduzir(texto, user.idioma);
-  const { aba } = await searchParams;
-  const abaInicial = ABAS[aba ?? ""] ?? "atividades";
+  // Local `t` instead of the hook: this is a SERVER component. The language is
+  // already resolved by the person → organization → default chain in `lib/auth/server.ts`.
+  const t = (text: string) => traduzir(text, user.idioma);
+  const { aba: currentTab } = await searchParams;
+  const initialTab = TABS[currentTab ?? ""] ?? "atividades";
 
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">
@@ -34,7 +34,7 @@ export default async function ActivitiesReportPage({
         </p>
       </header>
 
-      <Relatorios abaInicial={abaInicial} />
+      <Relatorios abaInicial={initialTab} />
     </div>
   );
 }

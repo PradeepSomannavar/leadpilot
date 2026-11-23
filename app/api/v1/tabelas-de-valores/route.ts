@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };
 
 /** TABELAS DE VALORES DE NEGOCIAÇÃO — listar e criar (issue #4612, fatia 1). */
-const criarSchema = z.object({
+const createSchema = z.object({
   nome: z.string().trim().min(2).max(120),
   descricao: z.string().trim().max(500).nullish(),
 });
@@ -32,8 +32,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   });
   if (!authz.ok) return authz.response;
 
-  const tabelas = await listarTabelasDeValores(getRequestPool(), authz.organizationId);
-  return ok({ tabelas }, { requestId, headers });
+  const tables = await listarTabelasDeValores(getRequestPool(), authz.organizationId);
+  return ok({ tabelas: tables }, { requestId, headers });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
@@ -47,38 +47,38 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const teto = await tetoDeEscritaDoToken(authz, "tabela_de_valores", requestId);
-  if (teto) return teto;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
-  // Como na importação de prospecção: criar tabela de valores é operação de
-  // tela.
+  const cap = await tetoDeEscritaDoToken(authz, "tabela_de_valores", requestId);
+  if (cap) return cap;
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
+  // As with prospecting imports, creating a price table is a
+  // UI operation.
   if (authz.via === "token")
     return fail("forbidden", t("Creating a price table requires the screen."), 403, {
       requestId,
       headers,
     });
 
-  let corpo: unknown;
+  let body: unknown;
   try {
-    corpo = await req.json();
+    body = await req.json();
   } catch {
     return fail("validation_failed", t("Send a JSON with the table name."), 422, {
       requestId,
       headers,
     });
   }
-  const campos = criarSchema.safeParse(corpo);
-  if (!campos.success)
+  const fields = createSchema.safeParse(body);
+  if (!fields.success)
     return fail("validation_failed", t("Check the table name."), 422, {
       requestId,
       headers,
-      details: campos.error.flatten().fieldErrors as Record<string, unknown>,
+      details: fields.error.flatten().fieldErrors as Record<string, unknown>,
     });
 
-  const tabela = await criarTabelaDeValores(
+  const table = await criarTabelaDeValores(
     getRequestPool(),
     authz.organizationId,
-    campos.data,
+    fields.data,
     authz.actor.type === "user" ? authz.actor.id : null,
   );
   await audit({
@@ -86,9 +86,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     organizationId: authz.organizationId,
     actorUserId: authz.actor.type === "user" ? authz.actor.id : null,
     resourceType: "tabela_de_valores",
-    resourceId: tabela.id,
-    metadata: { nome: tabela.nome },
+    resourceId: table.id,
+    metadata: { nome: table.nome },
     requestId,
   });
-  return ok({ id: tabela.id, nome: tabela.nome }, { requestId, headers });
+  return ok({ id: table.id, nome: table.nome }, { requestId, headers });
 }

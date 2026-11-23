@@ -18,7 +18,7 @@ import {
 } from "@/hooks/ai/useAgentInbox";
 import { kindLabel, SEVERITY_LABEL, type AgentInboxSeverity } from "@/lib/ai/agent-inbox-copy";
 import { linkDePagamentoSeguro } from "@/lib/cobranca/link";
-// Só o TIPO: o módulo é do servidor (logger); o literal abaixo é conferido contra ele.
+// TYPE only: the module is server-side (logger); the literal below is checked against it.
 import type { REF_DO_AVISO_DE_PARADA } from "@/lib/automation/parada-no-assistido";
 import { Bell, Check } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
@@ -34,18 +34,18 @@ const SEVERITY_VARIANT: Record<AgentInboxSeverity, "info" | "warning" | "error">
  * `podeDisparar`: quem pode disparar o que a automação segurou no modo assistido
  * (doc 301 = B) — `manager`, a régua da rota `runs/[runId]/disparar`.
  */
-export function AgentInboxList({ canResolve, podeDisparar = false }: { canResolve: boolean; podeDisparar?: boolean }) {
+export function AgentInboxList({ canResolve, podeDisparar: canDispatch = false }: { canResolve: boolean; podeDisparar?: boolean }) {
   const t = useT();
   const [tab, setTab] = useState<"open" | "resolved">("open");
-  const { data: cachedData, error, isLoading, isError, refetch, isFetching, podeConsultar } = useAgentInbox(tab);
-  const acessoNegado = error instanceof ApiError && (error.status === 401 || error.status === 403);
-  const data = acessoNegado ? undefined : cachedData;
+  const { data: cachedData, error, isLoading, isError, refetch, isFetching, podeConsultar: canView } = useAgentInbox(tab);
+  const accessDenied = error instanceof ApiError && (error.status === 401 || error.status === 403);
+  const data = accessDenied ? undefined : cachedData;
   const update = useUpdateInboxItem();
   const resolveAll = useResolveAllInboxItems();
-  const disparar = useDispararAcoesParadas();
+  const dispatch = useDispararAcoesParadas();
 
-  /* QUEM NÃO ALCANÇA A CENTRAL NÃO LÊ "NENHUM AVISO EM ABERTO" (issue #3147). */
-  if (!podeConsultar) {
+  /* PEOPLE WITHOUT ACCESS TO THE CENTRAL INBOX DO NOT SEE "NO OPEN NOTICES" (issue #3147). */
+  if (!canView) {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 py-16 text-center">
         <Bell size={28} className="text-muted-foreground" aria-hidden />
@@ -85,15 +85,15 @@ export function AgentInboxList({ canResolve, podeDisparar = false }: { canResolv
 
       {isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
-          <p className="min-w-0 flex-1">{t(acessoNegado ? "Your access to notifications isn't available. Check your session and try again." : data ? "We couldn't update the notifications. The list below may be outdated." : "We couldn't load the notifications. Try again.")}</p>
+          <p className="min-w-0 flex-1">{t(accessDenied ? "Your access to notifications isn't available. Check your session and try again." : data ? "We couldn't update the notifications. The list below may be outdated." : "We couldn't load the notifications. Try again.")}</p>
           <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>{t("Try again")}</Button>
         </div>
       ) : null}
       {update.isError ? <p role="alert" className="text-sm text-destructive">{t("We couldn't update this notification. Try again.")}</p> : null}
-      {disparar.isError ? <p role="alert" className="text-sm text-destructive">{t("Could not send. The notice stays open if nothing went out; read the reason in the automations activity.")}</p> : null}
-      {/* O lote pode falhar depois de resolver PARTE dos avisos: a mensagem manda
-          conferir a lista em vez de afirmar que nada mudou. Sem isto o clique em
-          "Marcar todos resolvidos" não deixaria rastro nenhum quando errasse. */}
+      {dispatch.isError ? <p role="alert" className="text-sm text-destructive">{t("Could not send. The notice stays open if nothing went out; read the reason in the automations activity.")}</p> : null}
+      {/* A batch can fail after resolving SOME notices: the message asks the operator
+          to check the list rather than claiming nothing changed. Otherwise, clicking
+          "Mark all resolved" would leave no trace when it failed. */}
       {resolveAll.isError ? <p role="alert" className="text-sm text-destructive">{t("Couldn't resolve all notifications. Check the list and try again.")}</p> : null}
 
       {isLoading ? (
@@ -129,11 +129,11 @@ export function AgentInboxList({ canResolve, podeDisparar = false }: { canResolv
               pending={update.isPending}
               onToggle={(status) => update.mutate({ id: item.id, status })}
               onDisparar={
-                podeDisparar && item.ref_kind === ("automation_rule_run" satisfies typeof REF_DO_AVISO_DE_PARADA) && item.ref_id && item.status !== "resolved"
-                  ? () => disparar.mutate(item.ref_id!)
+                canDispatch && item.ref_kind === ("automation_rule_run" satisfies typeof REF_DO_AVISO_DE_PARADA) && item.ref_id && item.status !== "resolved"
+                  ? () => dispatch.mutate(item.ref_id!)
                   : undefined
               }
-              disparando={disparar.isPending}
+              disparando={dispatch.isPending}
             />
           ))}
         </ul>
@@ -148,8 +148,8 @@ function InboxRow({
   canResolve,
   pending,
   onToggle,
-  onDisparar,
-  disparando = false,
+  onDisparar: onDispatch,
+  disparando: isDispatching = false,
 }: {
   item: AgentInboxItem;
   canResolve: boolean;
@@ -158,11 +158,11 @@ function InboxRow({
   onDisparar?: () => void;
   disparando?: boolean;
 }) {
-  const localeDaData = useLocaleDeData();
+  const dateLocale = useLocaleDeData();
   const t = useT();
   const when = formatDistanceToNowStrict(new Date(item.created_at), {
     addSuffix: true,
-    locale: localeDaData,
+    locale: dateLocale,
   });
   return (
     <li className="flex flex-wrap items-start gap-3 px-4 py-3" data-testid="inbox-item">
@@ -170,16 +170,16 @@ function InboxRow({
         {t(SEVERITY_LABEL[item.severity])}
       </Badge>
       <div className="min-w-0 flex-1 basis-48 break-words">
-        {/* TÍTULO E CORPO SAEM COMO VIERAM — nunca por t().
-            São LINHAS de `agent_inbox_items`, escritas pelo runtime no momento do
-            evento e recheadas com dado de gente: nome do cliente, número, motivo do
-            handoff, o que o operador cadastrou. É a mesma regra que já vale para nome
-            de funil, rótulo de etapa e conteúdo de mensagem — e a mesma que o PR #600
-            aplicou à Agenda. Passar isso pelo dicionário não traduz nada (a chave é a
-            frase inteira, que nunca casa) e, quando casa, troca a palavra que a pessoa
-            cadastrou por outra que ela não sabe procurar.
-            O que continua traduzido é o que é NOSSO: severidade, rótulo do kind,
-            orientação e rótulo do destino. */}
+        {/* TITLE AND BODY ARE SHOWN AS WRITTEN, never passed through t().
+            They are ROWS in `agent_inbox_items`, written by the runtime when the
+            event occurs and filled with personal data: customer name, number, handoff
+            reason, and operator-entered text. This is the same rule already used for pipeline
+            names, stage labels, and message contents, and the same rule PR #600
+            applied to the Calendar. The dictionary cannot translate this (the whole
+            sentence is the key and it never matches). When it does match, it replaces
+            the text a person entered with something they do not know to look for.
+            What we own remains translated: severity, kind label,
+            guidance, and destination label. */}
         <p className="text-sm font-medium">{item.title}</p>
         <p className="text-xs text-muted-foreground">
           {kindLabel(item.kind, t)} · {when}
@@ -191,8 +191,8 @@ function InboxRow({
             <Link href={item.destination.href}>{t(item.destination.rotulo)}</Link>
           </Button>
         ) : null}
-        {onDisparar ? (
-          <Button size="sm" className="ml-3 mt-1" disabled={disparando} onClick={onDisparar}>
+        {onDispatch ? (
+          <Button size="sm" className="ml-3 mt-1" disabled={isDispatching} onClick={onDispatch}>
             {t("Send now")}
           </Button>
         ) : null}

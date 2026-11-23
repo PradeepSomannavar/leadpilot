@@ -40,8 +40,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const db = await createClient();
-  // Client da SESSÃO: a função é `security invoker`, então quem recorta a
-  // organização é a RLS e o `p_org` da sessão — pedir a de outro tenant não …
+  // SESSION client: the function is `security invoker`, so RLS and the session's
+  // `p_org` scope the organization — asking for another tenant's does not …
   const { data, error } = await db.rpc("fn_vocabulario_de_tags", {
     p_org: auth.org.orgId,
   });
@@ -52,8 +52,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     requestId,
     meta: {
       total: tags.length,
-      // Quantas etiquetas a TELA não pode renomear em silêncio: cada uma delas
-      // é um agente que ainda vai escrever esse nome amanhã.
+      // How many tags the UI cannot silently rename: each represents
+      // an agent that will still write that name tomorrow.
       em_regras: tags.filter((t) => t.em_regras > 0).length,
     },
   });
@@ -63,8 +63,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   const denied = await requireSupportWrite();
   if (denied) return denied;
   const requestId = randomUUID();
-  // ⚠️ SEM `allowPlatformAdmin`. O portão de escrita é o da FUNÇÃO
-  // (`fn_role_at_least(p_org, 'manager')`, que não conhece platform admin), e …
+  // ⚠️ NO `allowPlatformAdmin`. The write gate is in the FUNCTION
+  // (`fn_role_at_least(p_org, 'manager')`, which does not recognize platform admins), and …
   const auth = await requireRole("manager", { requestId, resource: "settings_tags" });
   if (!auth.ok) return auth.response;
   if (await mfaEmDivida())
@@ -77,34 +77,34 @@ export async function POST(req: NextRequest): Promise<Response> {
       details: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
     });
   }
-  const { acao, tag, destino, cor } = parsed.data;
+  const { acao, tag, destino: destination, cor: color } = parsed.data;
 
   const db = await createClient();
-  // #2855 — com a tela paginada, o destino da junção é digitado, não escolhido
-  // numa lista. A função só recusa destino vazio:
-  if (acao === "juntar" && destino) {
-    const { data: achadas, error: erroDaBusca } = await db.rpc("fn_vocabulario_de_tags_pagina", {
+  // #2855 — with pagination, the merge destination is typed rather than picked
+  // from a list. The function rejects only an empty destination:
+  if (acao === "juntar" && destination) {
+    const { data: matches, error: fetchingError } = await db.rpc("fn_vocabulario_de_tags_pagina", {
       p_org: auth.org.orgId,
-      p_busca: destino.trim(),
+      p_busca: destination.trim(),
       p_offset: 0,
       p_limit: 200,
     });
-    const pagina = tagsPageResultSchema.safeParse(achadas);
-    if (erroDaBusca || !pagina.success)
+    const pageNumber = tagsPageResultSchema.safeParse(matches);
+    if (fetchingError || !pageNumber.success)
       return fail("internal_error", "The operation couldn't be completed.", 500, { requestId });
-    const chave = destino.trim().toLowerCase();
-    if (!pagina.data.items.some((linha) => linha.tag.trim().toLowerCase() === chave))
+    const key = destination.trim().toLowerCase();
+    if (!pageNumber.data.items.some((row) => row.tag.trim().toLowerCase() === key))
       return fail("destino_inexistente", "The destination tag doesn't exist in this organization.", 422, { requestId });
   }
 
-  // Uma chamada só. Renomear a etiqueta e trocar o nome nas regras `add_tag` e
-  // `remove_tag` acontece na MESMA transação — é isto que impede o estado que a issue …
+  // One call. Renaming the tag and replacing its name in the `add_tag` and
+  // `remove_tag` rules happen in the SAME transaction, preventing the state the issue …
   const { data, error } = await db.rpc("fn_vocabulario_de_tags_operar", {
     p_org: auth.org.orgId,
     p_acao: acao,
     p_tag: tag,
-    p_destino: destino ?? null,
-    p_cor: cor ?? null,
+    p_destino: destination ?? null,
+    p_cor: color ?? null,
   });
   if (error) {
     if (error.code === "42501")
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("internal_error", "The operation couldn't be completed.", 500, { requestId });
   }
 
-  const resultado = (data ?? {}) as Record<string, unknown>;
+  const result = (data ?? {}) as Record<string, unknown>;
   void audit({
     action: "tag_vocabulary.changed",
     actorUserId: auth.user.id,
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "organization",
     resourceId: auth.org.orgId,
     requestId,
-    metadata: { acao, tag, destino: destino ?? null, cor: cor ?? null, ...resultado },
+    metadata: { acao, tag, destino: destination ?? null, cor: color ?? null, ...result },
   });
-  return ok(resultado, { requestId });
+  return ok(result, { requestId });
 }

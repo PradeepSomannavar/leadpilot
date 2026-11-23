@@ -7,18 +7,18 @@ import { ajudaDoPapel } from "@/lib/ajuda/papel";
 
 /** "O QUE O SEU PAPEL PODE FAZER" (issue #3567, fatia F2). */
 export function BlocoDoPapel({
-  papel,
-  destinos,
+  papel: role,
+  destinos: destinations,
 }: {
   papel: string | null | undefined;
   destinos: readonly { href: string }[];
 }) {
   const t = useT();
-  const ajuda = ajudaDoPapel(papel);
-  if (!ajuda) return null;
+  const help = ajudaDoPapel(role);
+  if (!help) return null;
 
-  const visiveis = new Set(destinos.map((destino) => destino.href));
-  const poderes = ajuda.poderes.filter((item) => visiveis.has(item.href));
+  const visible = new Set(destinations.map((destination) => destination.href));
+  const permissions = help.poderes.filter((item) => visible.has(item.href));
 
   return (
     <section
@@ -33,11 +33,11 @@ export function BlocoDoPapel({
         >
           {t("What your role can do")}
         </h2>
-        <p className="mt-1 text-sm">{t(ajuda.resumo)}</p>
+        <p className="mt-1 text-sm">{t(help.resumo)}</p>
       </div>
 
       <ul className="flex flex-col divide-y">
-        {poderes.map((item) => (
+        {permissions.map((item) => (
           <li key={item.href} className="py-1.5">
             <Link
               href={item.href}
@@ -50,13 +50,13 @@ export function BlocoDoPapel({
         ))}
       </ul>
 
-      {ajuda.limites.length > 0 && (
+      {help.limites.length > 0 && (
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {t("What this role doesn't open")}
           </h3>
           <ul className="mt-1 flex flex-col gap-1">
-            {ajuda.limites.map((item) => (
+            {help.limites.map((item) => (
               <li key={item.href} data-testid={`ajuda-limite-${item.href.replace(/\//g, "-")}`}>
                 <span className="text-sm text-muted-foreground">{t(item.texto)}</span>
               </li>

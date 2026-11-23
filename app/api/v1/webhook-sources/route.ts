@@ -29,13 +29,13 @@ export async function GET(): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const entradas = await listarEntradasAutomaticas({
+    const entries = await listarEntradasAutomaticas({
       supabase,
       organizationId: authz.org.orgId,
       actor: { type: "user", id: authz.user.id, role: authz.org.role },
       requestId,
     });
-    return ok(entradas, { requestId });
+    return ok(entries, { requestId });
   } catch (err) {
     return respostaDeRecusa(err, requestId);
   }
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "webhook_sources" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   let raw: unknown = {};
   try {
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  // Secret nunca é armazenado em claro (migration 0041): cifra via admin RPC
+  // The secret is never stored in plaintext (migration 0041): encrypt via the admin RPC
   // (grant service_role).
   let secretEncrypted: string | null = null;
   if (parsed.data.secret) {
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   };
 
   try {
-    const criada = await criarEntradaAutomatica(deps, {
+    const createdRecord = await criarEntradaAutomatica(deps, {
       name: parsed.data.name,
       default_pipeline_id: parsed.data.default_pipeline_id,
       default_stage_id: parsed.data.default_stage_id,
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       form_fields: parsed.data.form_fields,
       secret_encrypted: secretEncrypted,
     });
-    return ok(criada, { requestId, status: 201 });
+    return ok(createdRecord, { requestId, status: 201 });
   } catch (err) {
     return respostaDeRecusa(err, requestId);
   }

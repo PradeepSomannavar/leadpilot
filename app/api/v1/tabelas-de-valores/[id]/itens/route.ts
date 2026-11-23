@@ -17,7 +17,7 @@ const headers = { "Cache-Control": "no-store" };
 
 type Ctx = { params: Promise<{ id: string }> };
 
-const parametros = z.object({
+const parameters = z.object({
   codigo: z.string().trim().min(1).max(60).optional(),
   busca: z.string().trim().max(120).optional(),
   limite: z.coerce.number().int().min(1).max(2_000).optional(),
@@ -26,41 +26,41 @@ const parametros = z.object({
 /** GET /api/v1/tabelas-de-valores/{id}/itens — a leitura por procedimento. */
 export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = req.headers.get("x-request-id") ?? randomUUID();
-  // Leitura SÓ DE SESSÃO: o preço da tabela é dado de tela. A porta de token
-  // para o agente é a ferramenta da fatia seguinte, com o escopo dela — abrir …
+  // SESSION-ONLY reads: the table price is display data. The token entry point
+  // for the agent is the tool in the next slice, with its own scope — opening …
   const authz = await requireRole("viewer", { requestId, resource: "tabela_de_valores" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  const { id: tabelaId } = await ctx.params;
-  const filtro = parametros.safeParse(
+  const { id: tableId } = await ctx.params;
+  const filter = parameters.safeParse(
     Object.fromEntries(new URL(req.url).searchParams),
   );
-  if (!filtro.success)
+  if (!filter.success)
     return fail("validation_failed", t("Invalid parameters."), 422, {
       requestId,
       headers,
-      details: filtro.error.flatten().fieldErrors as Record<string, unknown>,
+      details: filter.error.flatten().fieldErrors as Record<string, unknown>,
     });
 
   const pool = getRequestPool();
   const org = authz.org.orgId;
-  const tabela = await buscarTabelaDeValores(pool, org, tabelaId);
-  if (!tabela) return fail("not_found", t("Price table not found."), 404, { requestId, headers });
+  const table = await buscarTabelaDeValores(pool, org, tableId);
+  if (!table) return fail("not_found", t("Price table not found."), 404, { requestId, headers });
 
-  if (filtro.data.codigo) {
-    const item = await lerItemPorCodigo(pool, org, tabelaId, filtro.data.codigo);
+  if (filter.data.codigo) {
+    const item = await lerItemPorCodigo(pool, org, tableId, filter.data.codigo);
     if (!item)
       return fail("not_found", t("Procedure not found in this table."), 404, {
         requestId,
         headers,
       });
-    return ok({ tabela: tabela.nome, item }, { requestId, headers });
+    return ok({ tabela: table.nome, item }, { requestId, headers });
   }
 
-  const itens = await listarItensDaTabela(pool, org, tabelaId, {
-    limite: filtro.data.limite,
-    busca: filtro.data.busca ?? null,
+  const items = await listarItensDaTabela(pool, org, tableId, {
+    limite: filter.data.limite,
+    busca: filter.data.busca ?? null,
   });
-  return ok({ tabela: tabela.nome, itens, total: itens.length }, { requestId, headers });
+  return ok({ tabela: table.nome, itens: items, total: items.length }, { requestId, headers });
 }

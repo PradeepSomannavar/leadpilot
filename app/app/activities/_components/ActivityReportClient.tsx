@@ -23,27 +23,27 @@ import type {
 import { ClockCounterClockwise } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-const PERIODOS = [7, 30, 90] as const;
+const PERIODS = [7, 30, 90] as const;
 
 /**
  * Marcador do ator: FORMA, nunca cor — os mesmos três desenhos do kanban e da
  * timeline.
  */
-function MarcadorDeAtor({ forma }: { forma: LinhaDeAtor["forma"] }) {
+function ActorMarker({ forma: shape }: { forma: LinhaDeAtor["forma"] }) {
   return (
     <span
       aria-hidden
       className={cn(
         "h-2 w-2 shrink-0",
-        forma === "filled" && "rounded-full bg-accent",
-        forma === "ring" && "rounded-full border border-accent bg-surface",
-        forma === "dashed" && "rounded-full border border-dashed border-border-strong",
+        shape === "filled" && "rounded-full bg-accent",
+        shape === "ring" && "rounded-full border border-accent bg-surface",
+        shape === "dashed" && "rounded-full border border-dashed border-border-strong",
       )}
     />
   );
 }
 
-function BarraDeLinha({ fatia }: { fatia: number }) {
+function RowBar({ fatia }: { fatia: number }) {
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
       <div className="h-full rounded-full bg-accent" style={{ width: `${fatia}%` }} />
@@ -51,10 +51,10 @@ function BarraDeLinha({ fatia }: { fatia: number }) {
   );
 }
 
-function quandoLegivel(iso: string, idioma: string): string {
+function readableDateTime(iso: string, language: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(idioma, {
+  return d.toLocaleString(language, {
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -62,23 +62,23 @@ function quandoLegivel(iso: string, idioma: string): string {
   });
 }
 
-function SerieDiaria({ dias }: { dias: LinhaDoDia[] }) {
-  const teto = Math.max(1, ...dias.map((d) => d.quantidade));
+function DailySeries({ dias: days }: { dias: LinhaDoDia[] }) {
+  const cap = Math.max(1, ...days.map((d) => d.quantidade));
   return (
     <div className="flex items-end gap-1 overflow-x-auto pb-1" data-testid="serie-diaria">
-      {dias.map((d) => (
+      {days.map((d) => (
         <div key={d.data} className="flex min-w-[18px] flex-1 flex-col items-center gap-1">
           <div
             className="w-full rounded-sm bg-accent/70"
-            style={{ height: `${Math.max(2, (d.quantidade / teto) * 72)}px` }}
+            style={{ height: `${Math.max(2, (d.quantidade / cap) * 72)}px` }}
             title={`${d.rotulo}: ${d.quantidade}`}
             data-dia={d.data}
             data-quantidade={d.quantidade}
           />
           <span className="text-[10px] tabular-nums text-muted-foreground">{d.rotulo}</span>
-          {/* O número do dia, escrito. Com mouse ele mora no `title` da barra
-              (passar o cursor mostra); no dedo não há hover, e a altura da
-              barra sozinha não diz quanto foi. */}
+          {/* Show the day's number explicitly. With a mouse, it is in the bar's `title`
+              (shown on hover); on touch screens there is no hover, and the bar's
+              height alone does not give the count. */}
           <span className="text-[10px] tabular-nums [@media(hover:hover)]:sr-only">
             {d.quantidade}
           </span>
@@ -90,18 +90,18 @@ function SerieDiaria({ dias }: { dias: LinhaDoDia[] }) {
 
 export function ActivityReportClient() {
   const t = useT();
-  const [dias, setDias] = useState<number>(7);
-  const { data, isLoading, isError } = useActivityReport(dias);
+  const [days, setDays] = useState<number>(7);
+  const { data, isLoading, isError } = useActivityReport(days);
 
-  const relatorio = data?.data;
+  const report = data?.data;
 
-  const seletor = (
-    <Select value={String(dias)} onValueChange={(v) => setDias(Number(v))}>
+  const selector = (
+    <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
       <SelectTrigger className="w-44" aria-label={t("Period")}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {PERIODOS.map((p) => (
+        {PERIODS.map((p) => (
           <SelectItem key={p} value={String(p)}>
             {t("Latest")} {p} {t("days")}
           </SelectItem>
@@ -113,35 +113,35 @@ export function ActivityReportClient() {
   if (isLoading) {
     return (
       <div className="flex flex-col gap-6">
-        {seletor}
+        {selector}
         <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
       </div>
     );
   }
 
-  if (isError || !relatorio) {
+  if (isError || !report) {
     return (
       <div className="flex flex-col gap-6">
-        {seletor}
+        {selector}
         <p className="text-sm text-destructive">{t("Error loading the report.")}</p>
       </div>
     );
   }
 
-  const { total, resumo, atores, tipos, atividades, truncado, vocabulario } = relatorio;
+  const { total, resumo: summary, atores: actors, tipos: types, atividades: activities, truncado: truncated, vocabulario: vocabulary } = report;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-3">
-        {seletor}
+        {selector}
         <p className="text-sm text-muted-foreground" data-testid="total-de-atividades">
           {total} {total === 1 ? t("event") : t("events")}
         </p>
       </div>
 
       {total === 0 ? (
-        // Zero é RESPOSTA, não erro: "ninguém mexeu em nada neste período" é
-        // exatamente o que o gestor precisa saber, e um gráfico de zeros diria …
+        // Zero is an ANSWER, not an error: "nothing happened in this period" is
+        // exactly what the manager needs to know, and a chart of zeroes would say …
         <EmptyState
           icon={ClockCounterClockwise}
           headline={t("Nothing happened in this period")}
@@ -152,24 +152,24 @@ export function ActivityReportClient() {
         />
       ) : (
         <>
-          {/* A PERGUNTA, respondida em três números: quanto foi gente, quanto
-              foi agente, quanto não foi nem um nem outro. */}
+          {/* THE QUESTION, answered in three numbers: how much humans did, how much
+              agents did, and how much neither did. */}
           <div className="grid gap-3 sm:grid-cols-3">
-            <CartaoDeOrigem
+            <SourceCard
               rotulo={t("The team")}
-              valor={resumo.pessoas}
+              valor={summary.pessoas}
               total={total}
               forma="filled"
             />
-            <CartaoDeOrigem
+            <SourceCard
               rotulo={t("The agents")}
-              valor={resumo.agentes}
+              valor={summary.agentes}
               total={total}
               forma="ring"
             />
-            <CartaoDeOrigem
+            <SourceCard
               rotulo={t("Automatic")}
-              valor={resumo.automatico}
+              valor={summary.automatico}
               total={total}
               forma="dashed"
             />
@@ -180,7 +180,7 @@ export function ActivityReportClient() {
               <CardTitle className="text-base">{t("When")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <SerieDiaria dias={relatorio.dias} />
+              <DailySeries dias={report.dias} />
             </CardContent>
           </Card>
 
@@ -190,8 +190,8 @@ export function ActivityReportClient() {
                 <CardTitle className="text-base">{t("Who did it")}</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-3" data-testid="ranking-de-atores">
-                {atores.map((a) => (
-                  <LinhaComBarra
+                {actors.map((a) => (
+                  <RowWithBar
                     key={a.chave}
                     forma={a.forma}
                     nome={a.nome}
@@ -207,8 +207,8 @@ export function ActivityReportClient() {
                 <CardTitle className="text-base">{t("What was done")}</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-3" data-testid="ranking-de-tipos">
-                {tipos.map((tp: LinhaDeTipo) => (
-                  <LinhaComBarra
+                {types.map((tp: LinhaDeTipo) => (
+                  <RowWithBar
                     key={tp.type}
                     nome={tp.rotulo}
                     quantidade={tp.quantidade}
@@ -225,25 +225,25 @@ export function ActivityReportClient() {
             </CardHeader>
             <CardContent>
               <ul className="flex flex-col gap-2" data-testid="lista-de-atividades">
-                {atividades.map((i: LinhaDeAtividade) => (
+                {activities.map((i: LinhaDeAtividade) => (
                   <li
                     key={i.id}
                     className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-md border border-border p-2 text-sm"
                   >
                     <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
-                      {quandoLegivel(i.quando, "pt-BR")}
+                      {readableDateTime(i.quando, "pt-BR")}
                     </span>
-                    <MarcadorDeAtor forma={i.atorForma} />
+                    <ActorMarker forma={i.atorForma} />
                     <span className="font-medium">{i.rotulo}</span>
                     <span className="text-xs text-muted-foreground">{i.atorNome}</span>
-                    {/* O "e daí" da linha: daqui se chega ao negócio. Um
-                        relatório que só lista é decorativo. */}
+                    {/* What to do with this row: follow it to the deal. A
+                        report that only lists things is decoration. */}
                     {i.negocioId && (
                       <Link
                         href={`/app/leads/${i.negocioId}`}
                         className="text-xs text-accent underline underline-offset-2 max-md:inline-flex max-md:min-h-11 max-md:items-center"
                       >
-                        {i.negocioTitulo ?? `${t(vocabulario.deal)} ${i.negocioId.slice(0, 8)}`}
+                        {i.negocioTitulo ?? `${t(vocabulary.deal)} ${i.negocioId.slice(0, 8)}`}
                       </Link>
                     )}
                     {i.contatoNome && (
@@ -257,9 +257,9 @@ export function ActivityReportClient() {
                   </li>
                 ))}
               </ul>
-              {truncado && (
-                // O corte é DITO. Sem esta frase, um período movimentado
-                // pareceria calmo — a lista terminaria e ninguém saberia que …
+              {truncated && (
+                // State where the results were cut off. Without this line, a busy period
+                // would look quiet: the list would end and no one would know that …
                 <p className="mt-3 text-xs text-muted-foreground" data-testid="aviso-de-corte">
                   {t("The list shows only the most recent ones.")} {t("In the period there was")} {total}{" "}
                   {t("events.")}
@@ -273,36 +273,36 @@ export function ActivityReportClient() {
   );
 }
 
-function CartaoDeOrigem({
-  rotulo,
-  valor,
+function SourceCard({
+  rotulo: displayLabel,
+  valor: inputValue,
   total,
-  forma,
+  forma: shape,
 }: {
   rotulo: string;
   valor: number;
   total: number;
   forma: LinhaDeAtor["forma"];
 }) {
-  const fatia = total > 0 ? Math.round((valor / total) * 100) : 0;
+  const fatia = total > 0 ? Math.round((inputValue / total) * 100) : 0;
   return (
-    <Card data-testid={`origem-${forma}`}>
+    <Card data-testid={`origem-${shape}`}>
       <CardContent className="flex flex-col gap-1 p-4">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <MarcadorDeAtor forma={forma} />
-          {rotulo}
+          <ActorMarker forma={shape} />
+          {displayLabel}
         </div>
-        <div className="text-2xl font-semibold tabular-nums">{valor}</div>
+        <div className="text-2xl font-semibold tabular-nums">{inputValue}</div>
         <div className="text-xs text-muted-foreground tabular-nums">{fatia}%</div>
       </CardContent>
     </Card>
   );
 }
 
-function LinhaComBarra({
-  forma,
-  nome,
-  quantidade,
+function RowWithBar({
+  forma: shape,
+  nome: displayName,
+  quantidade: quantity,
   fatia,
 }: {
   forma?: LinhaDeAtor["forma"];
@@ -314,12 +314,12 @@ function LinhaComBarra({
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2 text-sm">
         <span className="flex min-w-0 items-center gap-2">
-          {forma && <MarcadorDeAtor forma={forma} />}
-          <span className="truncate">{nome}</span>
+          {shape && <ActorMarker forma={shape} />}
+          <span className="truncate">{displayName}</span>
         </span>
-        <span className="shrink-0 tabular-nums text-muted-foreground">{quantidade}</span>
+        <span className="shrink-0 tabular-nums text-muted-foreground">{quantity}</span>
       </div>
-      <BarraDeLinha fatia={fatia} />
+      <RowBar fatia={fatia} />
     </div>
   );
 }

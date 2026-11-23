@@ -6,88 +6,88 @@ import { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
 
 import { OndeOTextoEProcessado } from "./OndeOTextoEProcessado";
 
-function linha(provedor: { pais: string; fonteDoPais: { url: string; consultadoEm: string } | null }, enderecoProprio?: string) {
-  render(<OndeOTextoEProcessado provedor={provedor} enderecoProprio={enderecoProprio ?? null} />);
+function row(selectedProvider: { pais: string; fonteDoPais: { url: string; consultadoEm: string } | null }, customEndpoint?: string) {
+  render(<OndeOTextoEProcessado provedor={selectedProvider} enderecoProprio={customEndpoint ?? null} />);
   return screen.getByTestId("onde-o-texto-e-processado");
 }
 
-describe("OndeOTextoEProcessado — as quatro respostas, e nenhuma delas é silêncio", () => {
-  it("país com fonte própria: traduz o código, e mostra o link e a data da consulta", () => {
+describe("OndeOTextoEProcessado — four answers, none of them silent", () => {
+  it("translates the country code and shows the link and lookup date when the country has its own source", () => {
     const deepseek = PROVEDORES.find((p) => p.id === "deepseek");
     expect(deepseek?.pais, "o catálogo deixou de declarar a China pela DeepSeek").toBe("CN");
     expect(deepseek?.fonteDoPais, "o catálogo deixou de trazer fonte para a DeepSeek").toBeTruthy();
 
-    const el = linha(deepseek!);
+    const el = row(deepseek!);
     expect(el).toHaveAttribute("data-situacao", "declarado");
     expect(el).toHaveTextContent("Para onde o texto vai: China");
     expect(el).toHaveTextContent("consultada em 12/11/2026");
-    // Com fonte por provedor o país é o declarado por ele — não leva a marca de sede.
+    // With a provider-specific source, the country is the one the provider declared, not its headquarters.
     expect(el).not.toHaveTextContent("sede do provedor");
-    const fonte = screen.getByRole("link", { name: "source: provider policy" });
-    expect(fonte).toHaveAttribute("href", deepseek!.fonteDoPais!.url);
+    const sourceRecord = screen.getByRole("link", { name: "source: provider policy" });
+    expect(sourceRecord).toHaveAttribute("href", deepseek!.fonteDoPais!.url);
   });
 
-  it("país declarado sem fonte por provedor: mostra o NOME traduzido, não o código", () => {
-    // A declaração destes é a do catálogo, datada em `CONSULTA_DOS_PAISES_EM` e
-    // impressa pela cláusula 9 — a linha não inventa link nem data.
+  it("shows the translated country NAME, not its code, when there is no provider-specific source", () => {
+    // These declarations come from the catalog, dated in `CONSULTA_DOS_PAISES_EM` and
+    // printed by clause 9. This row does not invent a link or date.
     const anthropic = PROVEDORES.find((p) => p.id === "anthropic");
     expect(anthropic?.pais).toBe("US");
 
-    const el = linha(anthropic!);
+    const el = row(anthropic!);
     expect(el).toHaveAttribute("data-situacao", "declarado");
-    // Sem fonte própria o código é a SEDE de quem recebe, não a região de
-    // processamento — a tela diz isso em vez de imprimir o país como declarado.
+    // Without a provider-specific source, the code refers to the recipient's HEADQUARTERS, not the
+    // processing region. The UI says so instead of displaying the country as declared.
     expect(el).toHaveTextContent("Para onde o texto vai: Estados Unidos (sede do provedor)");
-    // Código cru não vaza para a tela: quem lê é o operador, não a cláusula.
+    // The UI never exposes a raw code: the operator reads it, not the clause.
     expect(el).not.toHaveTextContent(/\bUS\b/);
     expect(screen.queryByRole("link", { name: "source: provider policy" })).toBeNull();
   });
 
-  it("provedor que não declara país: aparece o aviso, em vez de a linha sumir", () => {
+  it("shows a notice instead of hiding the row when the provider does not declare a country", () => {
     const requesty = PROVEDORES.find((p) => p.id === "requesty");
     expect(requesty?.pais).toBe("desconhecido");
 
-    const el = linha(requesty!);
+    const el = row(requesty!);
     expect(el).toHaveAttribute("data-situacao", "desconhecido");
     expect(el).toHaveTextContent("The provider doesn't declare the country; check its policy");
   });
 
-  it("modelo no servidor do operador: diz que nada sai da instalação", () => {
-    const el = linha({ pais: "operador", fonteDoPais: null });
+  it("says nothing leaves the installation when the model runs on the operator's server", () => {
+    const el = row({ pais: "operador", fonteDoPais: null });
     expect(el).toHaveAttribute("data-situacao", "operador");
     expect(el).toHaveTextContent("On this server — nothing leaves the installation");
   });
 
-  it("endpoint próprio configurado vence o catálogo: quem escolheu o endereço sabe onde ele fica", () => {
+  it("a configured custom endpoint takes precedence over the catalog: whoever chose the address knows where it is", () => {
     const deepseek = PROVEDORES.find((p) => p.id === "deepseek");
-    const el = linha(deepseek!, "https://meu-gateway.exemplo.com/v1");
+    const el = row(deepseek!, "https://meu-gateway.exemplo.com/v1");
     expect(el).toHaveAttribute("data-situacao", "endereco_proprio");
     expect(el).toHaveTextContent("Address set by you — the CRM doesn't know where it is");
     expect(el).not.toHaveTextContent("China");
   });
 
-  it("valor fora do vocabulário não é país: a tela cai para o desconhecido declarado", () => {
-    // É o formato que o campo aceitava antes do #4520 (texto livre) — e o que um
-    // consumidor que não passou pelo tipo ainda consegue entregar.
-    const el = linha({ pais: "Estados Unidos", fonteDoPais: null });
+  it("a value outside the vocabulary is not a country: the UI uses the declared unknown state", () => {
+    // The field accepted this format before #4520 (free text), and an untyped
+    // consumer can still supply it.
+    const el = row({ pais: "Estados Unidos", fonteDoPais: null });
     expect(el).toHaveAttribute("data-situacao", "desconhecido");
     expect(el).toHaveTextContent("The provider doesn't declare the country; check its policy");
     expect(el).not.toHaveTextContent("Estados Unidos");
   });
 
-  it("todo provedor oferecido tem linha na tela — nem que seja para dizer 'não sei'", () => {
-    const todos = [...PROVEDORES, ...PROVEDORES_DE_DECISAO, ...PROVEDORES_DE_SERVICO];
-    expect(todos.length, "a varredura não enxergou o catálogo").toBeGreaterThan(8);
+  it("every available provider has a row, even if it can only say the location is unknown", () => {
+    const allItems = [...PROVEDORES, ...PROVEDORES_DE_DECISAO, ...PROVEDORES_DE_SERVICO];
+    expect(allItems.length, "a varredura não enxergou o catálogo").toBeGreaterThan(8);
 
-    for (const provedor of todos) {
+    for (const selectedProvider of allItems) {
       const { unmount } = render(
-        <OndeOTextoEProcessado provedor={provedor} enderecoProprio={null} />,
+        <OndeOTextoEProcessado provedor={selectedProvider} enderecoProprio={null} />,
       );
       const el = screen.getByTestId("onde-o-texto-e-processado");
-      // A linha existe e tem texto: `null` no componente reprova aqui.
-      expect(el.textContent?.trim().length, `${provedor.id} ficou sem texto`).toBeGreaterThan(10);
+      // The row must exist and contain text: `null` from the component fails here.
+      expect(el.textContent?.trim().length, `${selectedProvider.id} ficou sem texto`).toBeGreaterThan(10);
       expect(el).toHaveTextContent("Where the text goes:");
-      // E o código do catálogo nunca aparece cru para o operador.
+      // The raw catalog code is never shown to the operator.
       expect(el).not.toHaveTextContent(/:\s*(US|CN|UE)\b/);
       unmount();
     }

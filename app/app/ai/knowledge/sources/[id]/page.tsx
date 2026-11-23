@@ -16,9 +16,9 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
   const { id: sourceId } = await params;
 
   const user = await requireAuth();
-  // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma`.
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  // Local `t` instead of the hook: this is a SERVER component, where the
+  // language has already been resolved in `user.idioma`.
+  const t = (text: string) => traduzir(text, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
 
@@ -27,16 +27,16 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
   }
 
   const supabase = await createClient();
-  const leitura = await lerConteudoDoMaterial(supabase, { orgId: activeOrg.orgId, sourceId });
+  const readResult = await lerConteudoDoMaterial(supabase, { orgId: activeOrg.orgId, sourceId });
 
-  // Material de outra empresa e material inexistente são a MESMA resposta —
-  // dizer "não encontrado" para o primeiro não confirmaria nada sobre ele.
-  if (!leitura.ok && leitura.falha === "nao_encontrado") notFound();
+  // Another company's material and nonexistent material get the SAME response:
+  // returning "not found" for the former does not reveal its existence.
+  if (!readResult.ok && readResult.falha === "nao_encontrado") notFound();
 
-  if (!leitura.ok) {
+  if (!readResult.ok) {
     return (
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-        <VoltarAoAcervo rotulo={t("Back to the library")} />
+        <BackToKnowledgeBase rotulo={t("Back to the library")} />
         <p className="text-sm text-error-fg" data-testid="material-erro">
           {t("I couldn't read this material right now.")}
         </p>
@@ -44,23 +44,23 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
     );
   }
 
-  const material = leitura.material;
-  const meta = TIPO_DE_FONTE_POR_ID.get(material.tipo);
+  const knowledgeMaterial = readResult.material;
+  const meta = TIPO_DE_FONTE_POR_ID.get(knowledgeMaterial.tipo);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="space-y-2">
-        <VoltarAoAcervo rotulo={t("Back to the library")} />
+        <BackToKnowledgeBase rotulo={t("Back to the library")} />
         <h1 className="text-2xl font-semibold tracking-tight" data-testid="material-nome">
-          {material.nome}
+          {knowledgeMaterial.nome}
         </h1>
-        <p className="text-sm text-text-muted">{meta ? t(meta.rotulo) : material.tipo}</p>
+        <p className="text-sm text-text-muted">{meta ? t(meta.rotulo) : knowledgeMaterial.tipo}</p>
       </header>
 
       <div className="space-y-4" data-testid="material-conteudo">
-        {material.itens ? (
+        {knowledgeMaterial.itens ? (
           <ul className="space-y-4">
-            {material.itens.map((item, i) => (
+            {knowledgeMaterial.itens.map((item, i) => (
               <li
                 key={`${i + 1}-${item.question}`}
                 className="rounded-lg border border-border bg-surface p-4"
@@ -83,27 +83,27 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
               </li>
             ))}
           </ul>
-        ) : material.conteudo ? (
-          // Texto corrido (documento enviado, texto colado, trecho indexado):
+        ) : knowledgeMaterial.conteudo ? (
+          // Continuous text (uploaded document, pasted text, indexed excerpt):
           <div
             className="rounded-lg border border-border bg-surface p-4 text-sm break-words whitespace-pre-wrap"
             data-testid="material-texto"
           >
-            {material.conteudo}
+            {knowledgeMaterial.conteudo}
           </div>
         ) : null}
 
-        {/* Frase vinda do servidor (arquivo que não pôde ser lido, material sem
-            nada guardado): dado, não texto de tela — por isso não passa por t(). */}
-        {material.motivo ? (
+        {/* Server-supplied text (unreadable file, material with nothing stored):
+            data, not UI copy, so it does not go through t(). */}
+        {knowledgeMaterial.motivo ? (
           <p className="text-sm text-text-muted" data-testid="material-motivo">
-            {material.motivo}
+            {knowledgeMaterial.motivo}
           </p>
         ) : null}
 
-        {material.truncado ? (
+        {knowledgeMaterial.truncado ? (
           <p className="text-xs text-text-muted">
-            {t("Showing the first passages of")} {material.total}.{" "}
+            {t("Showing the first passages of")} {knowledgeMaterial.total}.{" "}
             {t(
               "A screen can't page through a thousand snippets — the rest is in the library, and the agent can reach all of them.",
             )}
@@ -115,14 +115,14 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
 }
 
 /** Volta ao acervo: sem esta porta, a página do material é um beco sem saída. */
-function VoltarAoAcervo({ rotulo }: { rotulo: string }) {
+function BackToKnowledgeBase({ rotulo: displayLabel }: { rotulo: string }) {
   return (
     <Link
       href="/app/ai/knowledge/sources"
       className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-foreground focus-visible:underline"
     >
       <ArrowLeft className="h-4 w-4" aria-hidden />
-      {rotulo}
+      {displayLabel}
     </Link>
   );
 }

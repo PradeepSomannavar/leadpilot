@@ -13,16 +13,16 @@ export default async function ProposalsPage() {
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
   const canDecide = ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent;
-  const idioma = user.idioma;
+  const language = user.idioma;
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Proposals", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Proposals", language)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
             "Next steps the assistant suggested that are waiting for your decision. Both approve and ignore get logged — ignoring is a decision, not the absence of one.",
-            idioma,
+            language,
           )}
         </p>
       </header>

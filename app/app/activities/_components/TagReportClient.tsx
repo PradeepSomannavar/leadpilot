@@ -26,28 +26,28 @@ import { esperaLegivel, type LinhaDeEtiqueta } from "@/lib/reports/etiquetas";
 import { Tag } from "@/lib/ui/icons";
 
 /** A PERGUNTA: qual assunto ocupou a operação neste período. */
-const PERIODOS = [7, 30, 90] as const;
+const PERIODS = [7, 30, 90] as const;
 
 /**
  * Célula de número que, no celular, vira "Rótulo valor" dentro do cartão da
  * etiqueta:
  */
-const CELULA_DE_NUMERO = "text-right tabular-nums max-md:p-0 max-md:text-left max-md:before:mr-1 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";
+const NUMBER_CELL = "text-right tabular-nums max-md:p-0 max-md:text-left max-md:before:mr-1 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";
 
 export function TagReportClient() {
   const t = useT();
-  const [dias, setDias] = useState<number>(7);
-  const { data, isLoading, isError } = useTagReport(dias);
+  const [days, setDays] = useState<number>(7);
+  const { data, isLoading, isError } = useTagReport(days);
 
-  const relatorio = data?.data;
+  const report = data?.data;
 
-  const seletor = (
-    <Select value={String(dias)} onValueChange={(v) => setDias(Number(v))}>
+  const selector = (
+    <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
       <SelectTrigger className="w-44" aria-label={t("Period")}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {PERIODOS.map((p) => (
+        {PERIODS.map((p) => (
           <SelectItem key={p} value={String(p)}>
             {t("Latest")} {p} {t("days")}
           </SelectItem>
@@ -59,33 +59,33 @@ export function TagReportClient() {
   if (isLoading) {
     return (
       <div className="flex flex-col gap-6">
-        {seletor}
+        {selector}
         <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
       </div>
     );
   }
 
-  if (isError || !relatorio) {
+  if (isError || !report) {
     return (
       <div className="flex flex-col gap-6">
-        {seletor}
+        {selector}
         <p className="text-sm text-destructive">{t("Error loading the report.")}</p>
       </div>
     );
   }
 
-  const { linhas, total_etiquetagens, sem_dados, motivo, truncado } = relatorio;
+  const { linhas: rows, total_etiquetagens: totalTagAssignments, sem_dados: noData, motivo: reason, truncado: truncated } = report;
 
-  if (sem_dados) {
-    // Duas ausências, ditas pela rota: sem etiqueta em uso é vocabulário que
-    // ninguém escreveu;
+  if (noData) {
+    // The route distinguishes two empty results: no tags in use means no one
+    // has applied any tags;
     return (
       <div className="flex flex-col gap-6">
-        {seletor}
+        {selector}
         <EmptyState
           icon={Tag}
           headline={
-            motivo === "nenhuma_etiqueta_em_uso"
+            reason === "nenhuma_etiqueta_em_uso"
               ? t("No tags in use")
               : t("No tagged conversations in this period")
           }
@@ -101,10 +101,10 @@ export function TagReportClient() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-3">
-        {seletor}
+        {selector}
         <p className="text-sm text-muted-foreground" data-testid="total-de-etiquetagens">
-          {total_etiquetagens}{" "}
-          {total_etiquetagens === 1 ? t("tagging") : t("taggings")}
+          {totalTagAssignments}{" "}
+          {totalTagAssignments === 1 ? t("tagging") : t("taggings")}
         </p>
       </div>
 
@@ -125,49 +125,49 @@ export function TagReportClient() {
               </TableRow>
             </TableHeader>
             <TableBody className="max-md:block">
-              {linhas.map((linha: LinhaDeEtiqueta) => (
+              {rows.map((row: LinhaDeEtiqueta) => (
                 <TableRow
-                  key={linha.etiqueta}
+                  key={row.etiqueta}
                   data-testid="linha-de-etiqueta"
                   className="max-md:grid max-md:grid-cols-2 max-md:gap-x-3 max-md:py-2"
                 >
                   <TableCell className="max-md:col-span-2 max-md:p-0">
-                    {/* O "e daí" da linha: lista que não leva ao trabalho é
-                        decoração. Um marcador por vez (#1886 é o filtro de
-                        várias), então o link carrega UMA etiqueta.
-                        `filter=all` porque sem ele o Inbox abre na Fila, que
-                        esconde as resolvidas e as que têm dono — e a linha
-                        conta as duas. */}
+                    {/* What to do with this row: a list that does not lead to work is
+                        decoration. Use one tag at a time (#1886 covers
+                        multi-tag filtering), so the link carries ONE tag.
+                        Without `filter=all`, the Inbox opens on the queue, which
+                        hides resolved and assigned conversations. The row
+                        counts both. */}
                     <Link
-                      href={`/app/inbox?filter=all&tag=${encodeURIComponent(linha.etiqueta)}`}
+                      href={`/app/inbox?filter=all&tag=${encodeURIComponent(row.etiqueta)}`}
                       data-testid="link-de-etiqueta"
                       className="text-accent underline underline-offset-2 max-md:inline-flex max-md:min-h-11 max-md:items-center"
                     >
-                      {linha.etiqueta}
+                      {row.etiqueta}
                     </Link>
                   </TableCell>
-                  <TableCell data-rotulo={t("Conversations")} className={CELULA_DE_NUMERO}>
-                    {linha.conversas}
+                  <TableCell data-rotulo={t("Conversations")} className={NUMBER_CELL}>
+                    {row.conversas}
                   </TableCell>
-                  <TableCell data-rotulo={t("Open")} className={CELULA_DE_NUMERO}>
-                    {linha.abertas}
+                  <TableCell data-rotulo={t("Open")} className={NUMBER_CELL}>
+                    {row.abertas}
                   </TableCell>
-                  <TableCell data-rotulo={t("Resolved")} className={CELULA_DE_NUMERO}>
-                    {linha.resolvidas}
+                  <TableCell data-rotulo={t("Resolved")} className={NUMBER_CELL}>
+                    {row.resolvidas}
                   </TableCell>
-                  <TableCell data-rotulo={t("Average wait")} className={CELULA_DE_NUMERO}>
-                    {esperaLegivel(linha.espera_media_segundos)}
+                  <TableCell data-rotulo={t("Average wait")} className={NUMBER_CELL}>
+                    {esperaLegivel(row.espera_media_segundos)}
                   </TableCell>
                   <TableCell className="max-md:col-span-2 max-md:px-0">
                     <div className="flex items-center gap-2">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                         <div
                           className="h-full rounded-full bg-accent"
-                          style={{ width: `${linha.fatia}%` }}
+                          style={{ width: `${row.fatia}%` }}
                         />
                       </div>
                       <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">
-                        {linha.fatia}%
+                        {row.fatia}%
                       </span>
                     </div>
                   </TableCell>
@@ -175,11 +175,11 @@ export function TagReportClient() {
               ))}
             </TableBody>
           </Table>
-          {truncado && (
+          {truncated && (
             <p className="mt-3 text-xs text-muted-foreground" data-testid="aviso-de-corte">
-              {/* A tabela é AGREGADA: o corte não encurta uma lista, ele
-                  deixa de fora as conversas mais antigas da conta (a rota
-                  lê por service_started_at desc até o teto de páginas). */}
+              {/* The table is AGGREGATED: the cutoff does not shorten a list, it
+                  leaves out the account's oldest conversations (the route
+                  reads by service_started_at desc up to the page cap). */}
               {t("The period exceeded the read limit: the numbers count only the most recent conversations.")}
             </p>
           )}
