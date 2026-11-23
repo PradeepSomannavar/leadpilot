@@ -1,29 +1,29 @@
 ---
-description: Tria um PR de contribuidor de ponta a ponta — acolhe, mede, reproduz, corrige, responde. Para no merge, que é do mantenedor.
+description: Triage a contributor PR end to end — welcome, measure, reproduce, fix, respond. Stop before merge; that belongs to the maintainer.
 ---
 
-**Antes de afirmar qualquer estado, rode a sonda. Prosa envelhece; a sonda mede na hora.**
+**Before stating any status, run the probe. Prose goes stale; the probe measures the current state.**
 
-Leia o `triagem/TRIAGEM.md` **do `origin/main`** e siga-o à risca:
+Read `triagem/TRIAGEM.md` **from `origin/main`** and follow it exactly:
 
 ```bash
 git fetch origin && git show origin/main:triagem/TRIAGEM.md
 ```
 
-**E confira que você leu o inteiro, porque cópia velha lê como completa.** Em 08/09/2026 uma sessão
-abriu o arquivo do disco: **319 linhas**, terminando direitinho na seção "Modos de falha", sem nada
-indicando que faltava alguma coisa — o `origin/main` tinha **1800**. Vinte seções não foram lidas, e
-o passe 0-bis foi reinventado do zero. Nenhum sintoma; documento velho não avisa que é velho.
+**Verify that you read the entire file, because an old copy looks complete.** On 2026-09-08, a
+session opened the on-disk file: **319 lines**, ending neatly at "Failure modes," with no indication
+that anything was missing — `origin/main` had **1,800**. Twenty sections were missed, and pass 0-bis
+was reinvented from scratch. There was no warning; stale documents do not announce that they are stale.
 
 ```bash
 echo "disco: $(wc -l < triagem/TRIAGEM.md) | main: $(git show origin/main:triagem/TRIAGEM.md | wc -l)"
 ```
 
-Se os dois números divergirem, **o do disco não existe para esta sessão** — nem para consulta rápida,
-nem para "só conferir uma coisa". O mesmo vale para este arquivo de comando.
+If the two counts differ, **the on-disk copy does not exist for this session** — not for a quick
+reference, not even to "check just one thing." The same applies to this command file.
 
-O número do PR veio no argumento; se não veio, monte a fila com **os dois** comandos abaixo — o
-segundo não é opcional, e está explicado no passe 0-bis:
+The PR number was provided as an argument; if not, build the queue with **both** commands below —
+the second is not optional, and is explained in pass 0-bis:
 
 ```bash
 gh pr list --state open                       # o mais antigo sem label triagem:*
@@ -31,44 +31,44 @@ gh pr list --state closed --limit 20 --json number,author,closedAt,mergedAt \
   --jq '.[] | select(.mergedAt == null) | "#\(.number) \(.author.login) \(.closedAt)"'
 ```
 
-Seis lembretes que valem antes mesmo de abrir o arquivo:
+Six reminders to follow even before opening the file:
 
-1. **Você lê a doutrina do `origin/main`, nunca do disco — e isso inclui o `TRIAGEM.md`.** `git
-   fetch` primeiro, e todo config de gate por `git show origin/main:<path>`. O checkout onde você
-   está pode estar atrasado, e triar com a régua errada é pior que não triar.
+1. **Read doctrine from `origin/main`, never from disk — including `TRIAGEM.md`.** Run `git
+   fetch` first, and read every gate config with `git show origin/main:<path>`. Your checkout may
+   be behind, and triaging with the wrong criteria is worse than not triaging.
 
-   Isto já foi cometido **dentro deste próprio passe**: uma sessão leu o `TRIAGEM.md` do disco, numa
-   branch de trabalho onde ele tinha 15 KB, enquanto o da `main` tinha 86 KB — e passou a triar sem
-   os passes 3-bis, 3-ter, 8-bis e 12-bis, que são exatamente os que essa sessão precisava. O
-   arquivo que descreve o modo de falha nº 1 é ele mesmo uma vítima do modo de falha nº 1.
-2. **A acolhida vem antes do veredito**, em minutos, e não contém avaliação nenhuma. O gargalo
-   medido deste repositório é latência, não qualidade: rejeição histórica é zero.
-3. **Nenhum pedido ao contribuidor sai sem a medição que prova o defeito, anexada.** Já mandamos
-   gente consertar bug que não existia.
-4. **Você nunca mergeia e nunca fecha PR.** Isso é a palavra do mantenedor, reportada em lote.
+   This has happened **within this very pass**: a session read the on-disk `TRIAGEM.md` on a work
+   branch where it was 15 KB, while `main` had 86 KB — then triaged without passes 3-bis, 3-ter,
+   8-bis, and 12-bis, exactly the passes that session needed. The document describing failure
+   mode #1 was itself a victim of failure mode #1.
+2. **Welcome the contributor before the verdict**, within minutes, and do not include any evaluation.
+   This repository's measured bottleneck is latency, not quality: the historical rejection rate is zero.
+3. **Never send a request to the contributor without attaching the measurement that proves the defect.**
+   We have asked people to fix bugs that did not exist.
+4. **Never merge or close a PR.** That is the maintainer's decision, reported in batches.
 
-   Uma exceção, e só ela: quando o próprio mantenedor delega nesta mesma instrução. A delegação vale
+    One exception only: when the maintainer delegates it in this same instruction. Delegation applies
    para o que ela nomeia — delegar o merge não delega fechar PR, e delegar o fechamento não delega o
    merge. A parte delegada da fronteira do passe 12 se suspende para esta rodada, e não para as
    seguintes.
 
-   No PR que entrou só em parte, sem delegação de fechamento, o que você reporta é o destino do que
+    For a partially merged PR, without delegated authority to close it, report the disposition of the
    sobrou: se tem destino, o PR
    fica aberto com ele escrito no próprio PR; se foi descartado, o PR fecha dizendo o que entrou,
    com o link, e por que o resto não (decisão do dono em 16/09/2026, passe 12-ter). E empurrar
    para a branch do PR do contribuidor **é** permitido quando ele permite edição por mantenedores —
    commit novo ou merge da `main`, nunca `--force` nem rebase, avisando no PR antes (passe 8).
-5. **Merge na `main` não é entrega — a triagem só termina quando a versão sai** (passe 12). O
+5. **A merge to `main` is not delivery — triage ends only when a release is published** (pass 12). The
    self-hoster puxa imagem por número de versão; PR que para na `main` não chega a VPS nenhuma.
    Na prática: PR que muda comportamento precisa de um fragmento em `.changes/` (e você o escreve
    quando falta, creditando o autor), seção `## [X.Y.Z]` escrita à mão no `CHANGELOG.md` é
    bloqueador, e depois do merge o corte sai por `Actions → release → Run workflow`. O número
    ninguém digita: ele é calculado do que os fragmentos declararam.
-6. **Registre o destino: núcleo, extensão, ambos ou infraestrutura/documentação** (passe 2-bis).
-   O núcleo segue completo sem extensões. A classificação orienta a arquitetura e não cobra do
-   contribuidor um SDK ainda inexistente, nem autoriza retirar recursos já distribuídos.
+6. **Record the destination: core, extension, both, or infrastructure/documentation** (pass 2-bis).
+   The core remains complete without extensions. This classification guides architecture; it does
+   not require contributors to use a nonexistent SDK or authorize removing already-distributed features.
 
-## Os instrumentos — rode, não releia
+## Tools — run them; don't reread
 
 Executáveis em `triagem/instrumentos/` (Python 3 sem dependência, `--json` para máquina; testes em
 `triagem/instrumentos/tests/`). Em ordem:
