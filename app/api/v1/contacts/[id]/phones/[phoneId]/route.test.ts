@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { createClient } from "@/lib/supabase/server";
 
-const { chamadas } = vi.hoisted(() => ({
+const { chamadas: calls } = vi.hoisted(() => ({
   chamadas: [] as Array<{ tabela: string; op: string; filtros: Array<[string, unknown]>; valores?: unknown }>,
 }));
 
@@ -19,51 +19,51 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
 const EXTRA = "55555555-5555-4555-8555-555555555555";
 
-type Resultado = { data?: unknown; error?: { code?: string; message: string } | null };
+type QueryResult = { data?: unknown; error?: { code?: string; message: string } | null };
 
-/** Fake do cliente de sessão: resposta por `tabela.op`, e cada chamada fica registrada. */
-function fakeSupabase(resultados: Record<string, Resultado>) {
+/** Fake session client: response by `table.op`, with every call recorded. */
+function fakeSupabase(results: Record<string, QueryResult>) {
   return {
-    from: (tabela: string) => {
-      const chamada = { tabela, op: "select", filtros: [] as Array<[string, unknown]>, valores: undefined as unknown };
-      chamadas.push(chamada);
-      const resolver = () => resultados[`${tabela}.${chamada.op}`] ?? resultados[tabela] ?? { data: null, error: null };
+    from: (table: string) => {
+      const call = { tabela: table, op: "select", filtros: [] as Array<[string, unknown]>, valores: undefined as unknown };
+      calls.push(call);
+      const resolveResult = () => results[`${table}.${call.op}`] ?? results[table] ?? { data: null, error: null };
       const q: Record<string, unknown> = {
         select: () => q,
-        update: (v: unknown) => {
-          chamada.op = "update";
-          chamada.valores = v;
+        update: (value: unknown) => {
+          call.op = "update";
+          call.valores = value;
           return q;
         },
         delete: () => {
-          chamada.op = "delete";
+          call.op = "delete";
           return q;
         },
-        eq: (coluna: string, valor: unknown) => {
-          chamada.filtros.push([coluna, valor]);
+        eq: (column: string, value: unknown) => {
+          call.filtros.push([column, value]);
           return q;
         },
-        is: (coluna: string, valor: unknown) => {
-          chamada.filtros.push([coluna, valor]);
+        is: (column: string, value: unknown) => {
+          call.filtros.push([column, value]);
           return q;
         },
         limit: () => q,
-        single: async () => resolver(),
-        maybeSingle: async () => resolver(),
+        single: async () => resolveResult(),
+        maybeSingle: async () => resolveResult(),
         then: (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) =>
-          Promise.resolve(resolver()).then(ok, ko),
+          Promise.resolve(resolveResult()).then(ok, ko),
       };
       return q;
     },
   };
 }
 
-const CONTEXTO = { params: Promise.resolve({ id: CONTATO, phoneId: EXTRA }) };
-const FICHA = { id: CONTATO, phone_number: "+5511999998888" };
-const EXTRA_DO_BANCO = {
+const context = { params: Promise.resolve({ id: CONTACT, phoneId: EXTRA }) };
+const CONTACT_RECORD = { id: CONTACT, phone_number: "+5511999998888" };
+const DATABASE_EXTRA = {
   id: EXTRA,
   phone_number: "+5511988887777",
   tipo: "celular",
@@ -73,17 +73,17 @@ const EXTRA_DO_BANCO = {
   created_at: "2026-10-29T10:00:00.000Z",
 };
 
-function reqComCorpo(metodo: "PATCH", corpo: unknown) {
-  return new NextRequest(`http://localhost/api/v1/contacts/${CONTATO}/phones/${EXTRA}`, {
-    method: metodo,
+function requestWithBody(method: "PATCH", body: unknown) {
+  return new NextRequest(`http://localhost/api/v1/contacts/${CONTACT}/phones/${EXTRA}`, {
+    method,
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  chamadas.length = 0;
+  calls.length = 0;
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: USER, idioma: "pt-BR" },
@@ -92,50 +92,50 @@ beforeEach(() => {
 });
 
 describe("PATCH /api/v1/contacts/[id]/phones/[phoneId]", () => {
-  it("corpo vazio → 422, e nada é gravado", async () => {
-    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ "contacts.select": { data: FICHA } }) as never);
+  it("empty body → 422, and nothing is written", async () => {
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ "contacts.select": { data: CONTACT_RECORD } }) as never);
     const { PATCH } = await import("./route");
 
-    const res = await PATCH(reqComCorpo("PATCH", {}), CONTEXTO);
+    const response = await PATCH(requestWithBody("PATCH", {}), context);
 
-    expect(res.status).toBe(422);
-    expect(chamadas.some((c) => c.op === "update")).toBe(false);
+    expect(response.status).toBe(422);
+    expect(calls.some((c) => c.op === "update")).toBe(false);
   });
 
-  it("extra de OUTRA ficha → 404 (a consulta do extra filtra pela ficha da URL)", async () => {
+  it("an extra from ANOTHER record → 404 (the extra query filters by the URL record)", async () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
-        "contacts.select": { data: FICHA },
+        "contacts.select": { data: CONTACT_RECORD },
         "contact_phones.update": { data: null, error: null },
       }) as never,
     );
     const { PATCH } = await import("./route");
 
-    const res = await PATCH(reqComCorpo("PATCH", { type: "fixo" }), CONTEXTO);
+    const response = await PATCH(requestWithBody("PATCH", { type: "fixo" }), context);
 
-    expect(res.status).toBe(404);
-    const update = chamadas.find((c) => c.tabela === "contact_phones" && c.op === "update");
-    expect(update?.filtros).toContainEqual(["contact_id", CONTATO]);
+    expect(response.status).toBe(404);
+    const update = calls.find((c) => c.tabela === "contact_phones" && c.op === "update");
+    expect(update?.filtros).toContainEqual(["contact_id", CONTACT]);
     expect(update?.filtros).toContainEqual(["organization_id", ORG]);
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("grava tipo/WhatsApp/rótulo e audita contact.extra_phone_updated, sem wa_lid na resposta", async () => {
+  it("writes type/WhatsApp/label and audits contact.extra_phone_updated, without wa_lid in the response", async () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
-        "contacts.select": { data: FICHA },
-        "contact_phones.update": { data: { ...EXTRA_DO_BANCO, tipo: "fixo" }, error: null },
+        "contacts.select": { data: CONTACT_RECORD },
+        "contact_phones.update": { data: { ...DATABASE_EXTRA, tipo: "fixo" }, error: null },
       }) as never,
     );
     const { PATCH } = await import("./route");
 
-    const res = await PATCH(reqComCorpo("PATCH", { type: "fixo", label: null }), CONTEXTO);
-    const corpo = (await res.json()) as { data: Record<string, unknown> };
+    const response = await PATCH(requestWithBody("PATCH", { type: "fixo", label: null }), context);
+    const body = (await response.json()) as { data: Record<string, unknown> };
 
-    expect(res.status).toBe(200);
-    expect(corpo.data.type).toBe("fixo");
-    expect(JSON.stringify(corpo)).not.toContain("wa_lid");
-    const update = chamadas.find((c) => c.tabela === "contact_phones" && c.op === "update");
+    expect(response.status).toBe(200);
+    expect(body.data.type).toBe("fixo");
+    expect(JSON.stringify(body)).not.toContain("wa_lid");
+    const update = calls.find((c) => c.tabela === "contact_phones" && c.op === "update");
     expect(update?.valores).toMatchObject({ tipo: "fixo", rotulo: null });
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({ action: "contact.extra_phone_updated" }),
@@ -144,43 +144,43 @@ describe("PATCH /api/v1/contacts/[id]/phones/[phoneId]", () => {
 });
 
 describe("DELETE /api/v1/contacts/[id]/phones/[phoneId]", () => {
-  it("remove o extra filtrando organização e ficha, audita contact.extra_phone_removed e devolve 204", async () => {
+  it("removes the extra filtered by organization and record, audits contact.extra_phone_removed, and returns 204", async () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
-        "contacts.select": { data: FICHA },
+        "contacts.select": { data: CONTACT_RECORD },
         "contact_phones.delete": { data: { id: EXTRA }, error: null },
       }) as never,
     );
     const { DELETE } = await import("./route");
 
-    const res = await DELETE(new NextRequest("http://localhost/x", { method: "DELETE" }), CONTEXTO);
+    const response = await DELETE(new NextRequest("http://localhost/x", { method: "DELETE" }), context);
 
-    expect(res.status).toBe(204);
-    const apagar = chamadas.find((c) => c.tabela === "contact_phones" && c.op === "delete");
-    expect(apagar?.filtros).toEqual(
+    expect(response.status).toBe(204);
+    const deleteCall = calls.find((c) => c.tabela === "contact_phones" && c.op === "delete");
+    expect(deleteCall?.filtros).toEqual(
       expect.arrayContaining([
         ["organization_id", ORG],
-        ["contact_id", CONTATO],
+        ["contact_id", CONTACT],
         ["id", EXTRA],
       ]),
     );
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "contact.extra_phone_removed", resourceId: CONTATO }),
+      expect.objectContaining({ action: "contact.extra_phone_removed", resourceId: CONTACT }),
     );
   });
 
-  it("extra que não é desta ficha → 404 e sem audit", async () => {
+  it("an extra that does not belong to this record → 404, without audit", async () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
-        "contacts.select": { data: FICHA },
+        "contacts.select": { data: CONTACT_RECORD },
         "contact_phones.delete": { data: null, error: null },
       }) as never,
     );
     const { DELETE } = await import("./route");
 
-    const res = await DELETE(new NextRequest("http://localhost/x", { method: "DELETE" }), CONTEXTO);
+    const response = await DELETE(new NextRequest("http://localhost/x", { method: "DELETE" }), context);
 
-    expect(res.status).toBe(404);
+    expect(response.status).toBe(404);
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 });
