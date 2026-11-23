@@ -120,7 +120,8 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // D5, final item in the table: the proposal stores the conversation from
-  // the turn that created it (Task 7). Prefer THAT conversation; only use the fallback ...
+  // the turn that created it (Task 7). Prefer THAT conversation; use the fallback
+  // only when the proposal has no saved conversation.
   const { data: conversation } = proposal.conversation_id
     ? await admin
         .from("conversations")
@@ -189,14 +190,15 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const recipientName = rotuloDoContato(contact, t);
 
-  // M5 — snapshot of the template/document used for this send (spec §5.5:
+  // M5 — snapshot of the template/document used for this send (spec §5.5).
   const templateSnapshot: unknown = document ? document.modelo : null;
   const renderedSnapshot: unknown = document
     ? { secoes: document.secoes, variaveisFaltando: document.pendencias }
     : null;
 
-  // message) is also a "failure at any step" (D3, point 3). Without this
-  // try/catch, the proposal would remain stuck in `enviando` until cron runs.
+  // Saving the message's media path is also a "failure at any step" (D3,
+  // point 3). Without this try/catch, the proposal could remain stuck in
+  // `enviando` until cron runs.
   let pdfPath: string;
   let signedUrl: string;
   let message: Awaited<ReturnType<typeof sendMessageHandler>>;
@@ -351,7 +353,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
       }
     } catch (error) {
       // Truly best-effort: WhatsApp has delivered and the proposal is already
-      // `enviada`. An unexpected error here (for example, a database outage) ...
+      // `enviada`. An unexpected error here must not undo the confirmed send.
       logger.warn("proposal.send: follow-up automático falhou sem bloquear o envio", {
         organizationId: authz.org.orgId, propostaId: targetProposal.id,
         erro: error instanceof Error ? error.message : String(error),

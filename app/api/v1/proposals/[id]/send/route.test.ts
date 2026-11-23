@@ -460,7 +460,7 @@ function buildSendWorld(opts: SendWorldOptions = {}) {
     get propostaDeletadaId() { return deletedProposalId; },
     get updatesCrmProposals() { return updatesCrmProposals; },
     get atualizacoesDeMensagem() { return messageUpdates; },
-    obterProposta(id: string) { return mockProposals[id]; },
+    getProposal(id: string) { return mockProposals[id]; },
     async POST() {
       const { POST } = await import("./route");
       return POST(new NextRequest(`http://localhost/api/v1/proposals/${PROPOSAL_ID}/send`), { params: Promise.resolve({ id: PROPOSAL_ID }) });
@@ -733,7 +733,7 @@ describe("POST /api/v1/proposals/[id]/send", () => {
     const res = await world.POST();
     expect(res.status).toBe(200);
     expect(world.propostaEnviada?.status).toBe("enviada");
-    expect(world.obterProposta("v1-id")?.status).toBe("aceita");
+    expect(world.getProposal("v1-id")?.status).toBe("aceita");
   });
 
   it("sending v1 (without substitui_id) does not affect any other proposal", async () => {
