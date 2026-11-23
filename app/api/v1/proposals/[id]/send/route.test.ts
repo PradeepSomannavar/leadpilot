@@ -52,48 +52,48 @@ vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: mocks.traduzir }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
-const PROPOSTA_ID = "44444444-4444-4444-8444-444444444444";
+const PROPOSAL_ID = "44444444-4444-4444-8444-444444444444";
 const LEAD_ID = "66666666-6666-4666-8666-666666666666";
 const CONTACT_ID = "77777777-7777-4777-8777-777777777777";
-const CONVERSA_ID = "88888888-8888-4888-8888-888888888888";
+const CONVERSATION_ID = "88888888-8888-4888-8888-888888888888";
 const CHANNEL_SESSION_ID = "99999999-9999-4999-8999-999999999999";
 
 const ROLE_RANK: Record<string, number> = { viewer: 1, agent: 2, manager: 3, admin: 4 };
 
-interface MundoOpts {
+interface SendWorldOptions {
   papel?: keyof typeof ROLE_RANK;
   foraDaJanela?: boolean;
   limiteDiarioAtingido?: boolean;
   suporteReadOnly?: boolean;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   propostaOriginal?: Partial<any>;
-  /** Desfecho que `sendMessageHandler` devolve — o coração do D3. */
+  /** Outcome returned by `sendMessageHandler` — the heart of D3. */
   envioResultado?: { status: string; error_message?: string | null; id?: string };
-  /** Força o INSERT de `crm_proposal_items` da v2 a falhar (D3, ponto 5). */
+  /** Forces the v2 `crm_proposal_items` INSERT to fail (D3, point 5). */
   itensDaV2Falham?: boolean;
-  /** A criação da v2 colide com o índice único de rascunho aberto (revisão C3, I1). */
+  /** Creating v2 collides with the unique open-draft index (C3 review, I1). */
   criacaoDaV2Colide23505?: boolean;
-  /** Quando true, o item da proposta vem sem preço (null, "a definir"). */
+  /** When true, the proposal item has no price (null, "to be determined"). */
   itemSemPreco?: boolean;
-  /** A conversa gravada em conversation_id pertence a OUTRO contato (revisão C3). */
+  /** The conversation saved in conversation_id belongs to ANOTHER contact (C3 review). */
   conversaDeOutroContato?: boolean;
-  /** O item da proposta vem de um produto de catálogo (tem imagem). */
+  /** The proposal item comes from a catalog product (has an image). */
   itemDeCatalogo?: boolean;
-  /** Status da proposta v1 (alvo de `substitui_id`) ANTES do envio da v2. */
+  /** Status of proposal v1 (the `substitui_id` target) BEFORE sending v2. */
   statusDaV1?: string;
-  /** `retorno_id` já gravado na v1 (achado da revisão final da C3b+E1). */
+  /** `retorno_id` already saved on v1 (finding from the final C3b+E1 review). */
   retornoIdDaV1?: string;
-  /** `imagem_url` gravado no produto de catálogo — default `https://cdn/produto.png`. */
+  /** `imagem_url` saved on the catalog product — default `https://cdn/product.png`. */
   imagemUrlDoCatalogo?: string;
-  /** Dias do knob de follow-up automático (N2). Default: 3. */
+  /** Days set for automatic follow-up (N2). Default: 3. */
   followupDias?: number;
-  /** Resultado que `agendaRetornoNoCrm` devolve (N2). Default: sucesso com id "retorno-1". */
+  /** Result returned by `agendaRetornoNoCrm` (N2). Default: success with ID "follow-up-1". */
   agendamentoDeRetorno?: unknown;
-  /** Proposta órfã — o negócio foi apagado (lead_id virou null, D10). */
+  /** Orphaned proposal — the deal was deleted (lead_id became null, D10). */
   leadIdNulo?: boolean;
 }
 
-interface Proposta {
+interface Proposal {
   id: string;
   organization_id: string;
   lead_id: string | null;
@@ -111,25 +111,25 @@ interface Proposta {
   [key: string]: unknown;
 }
 
-function montarMundoDeEnvio(opts: MundoOpts = {}) {
-  const papel = opts.papel ?? "manager";
-  const ordemDeChamadas: string[] = [];
-  let numeroFoiAlocado = false;
-  let pdfFoiGerado = false;
-  let mensagemEnviada = false;
-  let propostaEnviada: Proposta | null = null;
-  let leadValueCentsDepois: number | null = null;
-  let propostaDeletadaId: string | null = null;
+function buildSendWorld(opts: SendWorldOptions = {}) {
+  const role = opts.papel ?? "manager";
+  const callOrder: string[] = [];
+  let numberAllocated = false;
+  let pdfGenerated = false;
+  let messageSent = false;
+  let proposalSent: Proposal | null = null;
+  let leadValueCentsAfter: number | null = null;
+  let deletedProposalId: string | null = null;
   const updatesCrmProposals: Array<{ id: string | null; dados: unknown }> = [];
-  const atualizacoesDeMensagem: Array<{ id: string; patch: Record<string, unknown> }> = [];
-  const propostasNoMock: Record<string, Proposta> = {};
+  const messageUpdates: Array<{ id: string; patch: Record<string, unknown> }> = [];
+  const mockProposals: Record<string, Proposal> = {};
 
-  const proposta: Proposta = {
-    id: PROPOSTA_ID,
+  const proposal: Proposal = {
+    id: PROPOSAL_ID,
     organization_id: ORG_ID,
     lead_id: opts.leadIdNulo ? null : LEAD_ID,
     contact_id: CONTACT_ID,
-    conversation_id: CONVERSA_ID,
+    conversation_id: CONVERSATION_ID,
     numero: null,
     ano: null,
     versao: 1,
@@ -144,11 +144,11 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
     briefing_json: { project: { name: "Site de Teste" } },
     ...opts.propostaOriginal,
   };
-  propostasNoMock[PROPOSTA_ID] = proposta;
+  mockProposals[PROPOSAL_ID] = proposal;
   const v1Id = (opts.propostaOriginal as { substitui_id?: string } | undefined)?.substitui_id;
   if (v1Id) {
-    propostasNoMock[v1Id] = {
-      ...proposta,
+    mockProposals[v1Id] = {
+      ...proposal,
       id: v1Id,
       status: opts.statusDaV1 ?? "enviada",
       substitui_id: undefined,
@@ -157,21 +157,21 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
   }
 
   const lead = { id: LEAD_ID, contact_id: CONTACT_ID, value_cents: 100000 };
-  const contato = { id: CONTACT_ID, name: "Client", display_name: "Client", email: "cli@test.com", phone_number: "5511" };
-  const conversa = {
-    id: CONVERSA_ID,
+  const contact = { id: CONTACT_ID, name: "Client", display_name: "Client", email: "cli@test.com", phone_number: "5511" };
+  const conversation = {
+    id: CONVERSATION_ID,
     channel_session_id: CHANNEL_SESSION_ID,
     contact_id: opts.conversaDeOutroContato ? "contato-errado-00000000-0000-0000-0000-000000000000" : CONTACT_ID,
   };
-  // Outra conversa do mesmo contato, MAIS RECENTE — o fallback "mais recente
-  // do contato" a devolveria; a conversa gravada na proposta é a de cima.
-  const conversaMaisRecente = { id: "conversa-mais-recente-do-contato", channel_session_id: CHANNEL_SESSION_ID, contact_id: CONTACT_ID };
-  const chamadasConversas: Array<[string, unknown]> = [];
-  let conversaUsadaNoEnvio: string | null = null;
+  // Another conversation for the same contact, MORE RECENT — the "most recent
+  // for contact" fallback would return it; the conversation saved on the proposal is above.
+  const latestConversation = { id: "conversa-mais-recente-do-contato", channel_session_id: CHANNEL_SESSION_ID, contact_id: CONTACT_ID };
+  const conversationCalls: Array<[string, unknown]> = [];
+  let conversationUsedForSend: string | null = null;
   const item = {
     id: "item-1",
     organization_id: ORG_ID,
-    proposal_id: PROPOSTA_ID,
+    proposal_id: PROPOSAL_ID,
     product_id: opts.itemDeCatalogo ? "prod-1" : null,
     descricao: opts.itemSemPreco ? "Item sem preço" : "Service",
     quantidade: 1,
@@ -180,7 +180,7 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
     position: 1000,
   };
 
-  const rank = ROLE_RANK[papel] ?? 0;
+  const rank = ROLE_RANK[role] ?? 0;
   mocks.requireRole.mockImplementation(async (minRole: keyof typeof ROLE_RANK) => {
     const minRank = ROLE_RANK[minRole] ?? 0;
     return rank < minRank
@@ -201,85 +201,85 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
   }));
 
   mocks.createAdminClient.mockReturnValue({
-    from: (tabela: string) => {
-      if (tabela === "crm_proposals") {
+    from: (table: string) => {
+      if (table === "crm_proposals") {
         return {
           select: () => ({
             eq: (c: string, v: unknown) => ({
               eq: (c2: string, v2: unknown) => ({
-                maybeSingle: async () => (v === ORG_ID && propostasNoMock[v2 as string] ? { data: propostasNoMock[v2 as string], error: null } : { data: null, error: null }),
+                maybeSingle: async () => (v === ORG_ID && mockProposals[v2 as string] ? { data: mockProposals[v2 as string], error: null } : { data: null, error: null }),
               }),
             }),
           }),
-          insert: (dados: unknown) => ({
+          insert: (data: unknown) => ({
             select: () => ({
               single: async () => {
                 if (opts.criacaoDaV2Colide23505) return { data: null, error: { code: "23505", message: "colisao" } };
-                const novoId = `proposta-nova-${Date.now()}`;
+                const newId = `proposta-nova-${Date.now()}`;
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const novaProposta = { ...(dados as any), id: novoId };
-                propostasNoMock[novoId] = novaProposta;
-                return { data: novaProposta, error: null };
+                const newProposal = { ...(data as any), id: newId };
+                mockProposals[newId] = newProposal;
+                return { data: newProposal, error: null };
               },
             }),
           }),
-          update: (dados: unknown) => {
-            let alvoId: string | null = null;
-            let statusFiltro: string | undefined;
-            const bateFiltro = (linha: Proposta | undefined) =>
-              statusFiltro === undefined || linha?.status === statusFiltro;
-            const aplicar = () => {
-              const linha = alvoId ? propostasNoMock[alvoId] : undefined;
-              if (!bateFiltro(linha)) return;
-              updatesCrmProposals.push({ id: alvoId, dados });
-              if (linha) {
-                Object.assign(linha, dados as object);
-                if (alvoId === PROPOSTA_ID) propostaEnviada = { ...linha };
+          update: (data: unknown) => {
+            let targetId: string | null = null;
+            let statusFilter: string | undefined;
+            const matchesFilter = (row: Proposal | undefined) =>
+              statusFilter === undefined || row?.status === statusFilter;
+            const apply = () => {
+              const row = targetId ? mockProposals[targetId] : undefined;
+              if (!matchesFilter(row)) return;
+              updatesCrmProposals.push({ id: targetId, dados: data });
+              if (row) {
+                Object.assign(row, data as object);
+                if (targetId === PROPOSAL_ID) proposalSent = { ...row };
               }
             };
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const cadeia: any = {
-              eq(campo: string, valor: unknown) {
-                if (campo === "id") alvoId = valor as string;
-                if (campo === "status") statusFiltro = valor as string;
-                return cadeia;
+            const chain: any = {
+              eq(field: string, value: unknown) {
+                if (field === "id") targetId = value as string;
+                if (field === "status") statusFilter = value as string;
+                return chain;
               },
               select() {
                 return {
                   single: async () => {
-                    aplicar();
-                    return { data: alvoId ? (propostasNoMock[alvoId] ?? null) : null, error: null };
+                    apply();
+                    return { data: targetId ? (mockProposals[targetId] ?? null) : null, error: null };
                   },
                 };
               },
               then(resolve: (r: { error: null }) => void) {
-                aplicar();
+                apply();
                 resolve({ error: null });
               },
             };
-            return cadeia;
+            return chain;
           },
           delete: () => {
-            let alvoId: string | null = null;
+            let targetId: string | null = null;
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const cadeia: any = {
-              eq(campo: string, valor: unknown) {
-                if (campo === "id") alvoId = valor as string;
-                return cadeia;
+            const chain: any = {
+              eq(field: string, value: unknown) {
+                if (field === "id") targetId = value as string;
+                return chain;
               },
               then(resolve: (r: { error: null }) => void) {
-                if (alvoId) {
-                  propostaDeletadaId = alvoId;
-                  delete propostasNoMock[alvoId];
+                if (targetId) {
+                  deletedProposalId = targetId;
+                  delete mockProposals[targetId];
                 }
                 resolve({ error: null });
               },
             };
-            return cadeia;
+            return chain;
           },
         };
       }
-      if (tabela === "crm_proposal_items") {
+      if (table === "crm_proposal_items") {
         return {
           select: () => ({
             eq: () => ({
@@ -292,36 +292,36 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
             opts.itensDaV2Falham ? { error: { message: "boom" } } : { error: null },
         };
       }
-      if (tabela === "conversations") {
+      if (table === "conversations") {
         return {
           select: () => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const cadeia: any = {
-              eq(campo: string, valor: unknown) {
-                chamadasConversas.push([campo, valor]);
-                return cadeia;
+            const chain: any = {
+              eq(field: string, value: unknown) {
+                conversationCalls.push([field, value]);
+                return chain;
               },
               order: () => ({
                 limit: () => ({
-                  maybeSingle: async () => ({ data: conversaMaisRecente, error: null }),
+                  maybeSingle: async () => ({ data: latestConversation, error: null }),
                 }),
               }),
               maybeSingle: async () => {
-                const porId = chamadasConversas.find(([c]) => c === "id");
-                if (porId) {
-                  const porContactId = chamadasConversas.find(([c]) => c === "contact_id");
-                  if (porId[1] !== conversa.id) return { data: null, error: null };
-                  if (porContactId && porContactId[1] !== conversa.contact_id) return { data: null, error: null };
-                  return { data: conversa, error: null };
+                const byId = conversationCalls.find(([c]) => c === "id");
+                if (byId) {
+                  const byContactId = conversationCalls.find(([c]) => c === "contact_id");
+                  if (byId[1] !== conversation.id) return { data: null, error: null };
+                  if (byContactId && byContactId[1] !== conversation.contact_id) return { data: null, error: null };
+                  return { data: conversation, error: null };
                 }
-                return { data: conversaMaisRecente, error: null };
+                return { data: latestConversation, error: null };
               },
             };
-            return cadeia;
+            return chain;
           },
         };
       }
-      if (tabela === "crm_leads") {
+      if (table === "crm_leads") {
         return {
           select: () => ({
             eq: () => ({
@@ -330,25 +330,25 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
               }),
             }),
           }),
-          update: (dados: unknown) => {
+          update: (data: unknown) => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            if ((dados as any).value_cents) leadValueCentsDepois = (dados as any).value_cents;
+            if ((data as any).value_cents) leadValueCentsAfter = (data as any).value_cents;
             return { eq: () => ({ eq: async () => ({ error: null }) }) };
           },
         };
       }
-      if (tabela === "contacts") {
+      if (table === "contacts") {
         return {
           select: () => ({
             eq: (c: string, v: unknown) => ({
               eq: (c2: string, v2: unknown) => ({
-                maybeSingle: async () => (v === ORG_ID && v2 === CONTACT_ID ? { data: contato, error: null } : { data: null, error: null }),
+                maybeSingle: async () => (v === ORG_ID && v2 === CONTACT_ID ? { data: contact, error: null } : { data: null, error: null }),
               }),
             }),
           }),
         };
       }
-      if (tabela === "catalog_products") {
+      if (table === "catalog_products") {
         return {
           select: () => ({
             eq: () => ({
@@ -360,49 +360,49 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
           }),
         };
       }
-      if (tabela === "messages") {
+      if (table === "messages") {
         return {
           update: (patch: Record<string, unknown>) => {
-            // Aceita `.eq(...)` quantas vezes a cadeia encadear (a rota agora
-            // filtra por `organization_id` E por `id`) e registra por coluna.
-            const cadeia: Record<string, unknown> = {};
-            cadeia.eq = (campo: string, valor: unknown) => {
-              if (campo === "id") atualizacoesDeMensagem.push({ id: valor as string, patch });
-              return cadeia;
+            // Accept any number of chained `.eq(...)` calls (the route now
+            // filters by `organization_id` AND `id`) and record each column.
+            const chain: Record<string, unknown> = {};
+            chain.eq = (field: string, value: unknown) => {
+              if (field === "id") messageUpdates.push({ id: value as string, patch });
+              return chain;
             };
-            cadeia.then = (resolver: (v: unknown) => unknown) => resolver({ error: null });
-            return cadeia;
+            chain.then = (resolver: (v: unknown) => unknown) => resolver({ error: null });
+            return chain;
           },
         };
       }
-      throw new Error(`Tabela desconhecida: ${tabela}`);
+      throw new Error(`Tabela desconhecida: ${table}`);
     },
   });
 
   mocks.adiarAteAJanelaAbrir.mockImplementation(async () => {
-    ordemDeChamadas.push("adiarAteAJanelaAbrir");
+    callOrder.push("adiarAteAJanelaAbrir");
     return opts.foraDaJanela ? "2026-09-18T22:00:00Z" : null;
   });
 
   mocks.checkDailyLimit.mockImplementation(async () => {
-    ordemDeChamadas.push("checkDailyLimit");
+    callOrder.push("checkDailyLimit");
     return { allowed: !opts.limiteDiarioAtingido };
   });
 
   mocks.espacarEnvio.mockImplementation(async () => {
-    ordemDeChamadas.push("espacarEnvio");
+    callOrder.push("espacarEnvio");
   });
 
   mocks.alocarNumero.mockImplementation(async (_admin: unknown, params: unknown) => {
-    numeroFoiAlocado = true;
+    numberAllocated = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const propostaAlvo = propostasNoMock[(params as any).propostaId];
-    if (propostaAlvo) Object.assign(propostaAlvo, { numero: 42, ano: 2026 });
+    const targetProposal = mockProposals[(params as any).propostaId];
+    if (targetProposal) Object.assign(targetProposal, { numero: 42, ano: 2026 });
     return { numero: 42, ano: 2026 };
   });
 
-  // C4/D4 — espelha o contrato novo de decidirVersao: só `rascunho` passa
-  // (patch no mesmo registro); qualquer outro status lança e a rota vira 409.
+  // C4/D4 — mirrors the new `decidirVersao` contract: only `rascunho` passes
+  // (patch the same record); every other status throws and the route returns 409.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   mocks.decidirVersao.mockImplementation((prop: any) => {
     if (prop.status === "rascunho") return { tipo: "patch_no_mesmo" };
@@ -410,7 +410,7 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
   });
 
   mocks.renderDocumentoPdf.mockImplementation(async () => {
-    pdfFoiGerado = true;
+    pdfGenerated = true;
     return Buffer.from("PDF-DOCUMENTO");
   });
 
@@ -421,18 +421,18 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
   mocks.marcaDaOrganizacaoParaPdf.mockResolvedValue({ appName: "Clínica X", accentHex: "#111111", logoUrl: "https://logo" });
 
   mocks.sendMessageHandler.mockImplementation(async (_admin: unknown, _ctx: unknown, payload: { conversation_id: string }) => {
-    ordemDeChamadas.push("sendMessageHandler");
-    mensagemEnviada = true;
-    conversaUsadaNoEnvio = payload.conversation_id;
+    callOrder.push("sendMessageHandler");
+    messageSent = true;
+    conversationUsedForSend = payload.conversation_id;
     return opts.envioResultado ?? { id: "msg-123", status: "sent", error_message: null };
   });
 
   mocks.emitLeadActivity.mockImplementation(async () => {
-    ordemDeChamadas.push("emitLeadActivity");
+    callOrder.push("emitLeadActivity");
   });
 
-  // N2 — follow-up automático ao enviar: padroes com o knob + agendamento
-  // controlável por teste (o módulo real bateria no banco via service-role).
+  // N2 — automatic follow-up on send: defaults with a configurable setting
+  // and test-controlled scheduling (the real module uses the database via service role).
   mocks.buscarPadroesDaOrganizacao.mockImplementation(async () => ({
     defaultValidDays: 15,
     defaultConditions: null,
@@ -445,25 +445,25 @@ function montarMundoDeEnvio(opts: MundoOpts = {}) {
   );
 
   mocks.audit.mockImplementation(() => {
-    ordemDeChamadas.push("audit");
+    callOrder.push("audit");
   });
 
   return {
-    ordemDeChamadas,
-    chamadasConversas,
-    get numeroFoiAlocado() { return numeroFoiAlocado; },
-    get pdfFoiGerado() { return pdfFoiGerado; },
-    get mensagemEnviada() { return mensagemEnviada; },
-    get propostaEnviada() { return propostaEnviada; },
-    get conversaUsadaNoEnvio() { return conversaUsadaNoEnvio; },
-    get leadValueCentsDepois() { return leadValueCentsDepois; },
-    get propostaDeletadaId() { return propostaDeletadaId; },
+    ordemDeChamadas: callOrder,
+    chamadasConversas: conversationCalls,
+    get numeroFoiAlocado() { return numberAllocated; },
+    get pdfFoiGerado() { return pdfGenerated; },
+    get mensagemEnviada() { return messageSent; },
+    get propostaEnviada() { return proposalSent; },
+    get conversaUsadaNoEnvio() { return conversationUsedForSend; },
+    get leadValueCentsDepois() { return leadValueCentsAfter; },
+    get propostaDeletadaId() { return deletedProposalId; },
     get updatesCrmProposals() { return updatesCrmProposals; },
-    get atualizacoesDeMensagem() { return atualizacoesDeMensagem; },
-    obterProposta(id: string) { return propostasNoMock[id]; },
+    get atualizacoesDeMensagem() { return messageUpdates; },
+    obterProposta(id: string) { return mockProposals[id]; },
     async POST() {
       const { POST } = await import("./route");
-      return POST(new NextRequest(`http://localhost/api/v1/proposals/${PROPOSTA_ID}/send`), { params: Promise.resolve({ id: PROPOSTA_ID }) });
+      return POST(new NextRequest(`http://localhost/api/v1/proposals/${PROPOSAL_ID}/send`), { params: Promise.resolve({ id: PROPOSAL_ID }) });
     },
   };
 }
@@ -473,213 +473,213 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/proposals/[id]/send", () => {
-  it("papel agent: 403, nada é enviado, numero NAO alocado", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "agent" });
-    const res = await mundo.POST();
+  it("agent role: returns 403, sends nothing, and does NOT allocate a number", async () => {
+    const world = buildSendWorld({ papel: "agent" });
+    const res = await world.POST();
     expect(res.status).toBe(403);
-    expect(mundo.mensagemEnviada).toBe(false);
-    expect(mundo.numeroFoiAlocado).toBe(false);
+    expect(world.mensagemEnviada).toBe(false);
+    expect(world.numeroFoiAlocado).toBe(false);
   });
 
-  it("grava media_storage_path na mensagem depois do envio, para o clique funcionar depois", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager" });
-    const res = await mundo.POST();
+  it("saves media_storage_path on the message after sending so the attachment link works", async () => {
+    const world = buildSendWorld({ papel: "manager" });
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.atualizacoesDeMensagem).toContainEqual({ id: "msg-123", patch: { media_storage_path: "/pdf" } });
+    expect(world.atualizacoesDeMensagem).toContainEqual({ id: "msg-123", patch: { media_storage_path: "/pdf" } });
   });
 
-  it("WhatsApp confirma (sent): vira enviada, ganha sent_at e muda o valor do negocio", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager" });
-    const res = await mundo.POST();
+  it("WhatsApp confirms (sent): proposal becomes sent, gets sent_at, and updates the deal value", async () => {
+    const world = buildSendWorld({ papel: "manager" });
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.propostaEnviada?.status).toBe("enviada");
-    expect(mundo.propostaEnviada?.numero).toBe(42);
-    expect(mundo.mensagemEnviada).toBe(true);
-    expect(mundo.leadValueCentsDepois).toBe(mundo.propostaEnviada?.total_cents);
+    expect(world.propostaEnviada?.status).toBe("enviada");
+    expect(world.propostaEnviada?.numero).toBe(42);
+    expect(world.mensagemEnviada).toBe(true);
+    expect(world.leadValueCentsDepois).toBe(world.propostaEnviada?.total_cents);
   });
 
-  it("ao enviar com sucesso, resolve o aviso de revisão com forcar: true", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager" });
-    const res = await mundo.POST();
+  it("on successful send, resolves the review notice with forcar: true", async () => {
+    const world = buildSendWorld({ papel: "manager" });
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada).toHaveBeenCalledWith(expect.anything(), ORG_ID, PROPOSTA_ID, { forcar: true });
+    expect(mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada).toHaveBeenCalledWith(expect.anything(), ORG_ID, PROPOSAL_ID, { forcar: true });
   });
 
-  it("WhatsApp falha: a proposta volta a rascunho retendo o numero, sem tocar o valor do negocio", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("when WhatsApp fails, the proposal returns to draft retaining its number without changing the deal value", async () => {
+    const world = buildSendWorld({
       papel: "manager",
       envioResultado: { id: "msg-1", status: "failed", error_message: "canal desconectado" },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.propostaEnviada?.status).toBe("rascunho");
-    expect(mundo.propostaEnviada?.ultima_falha_envio).toBe("canal desconectado");
-    expect(mundo.propostaEnviada?.numero).toBe(42); // retido, não devolvido
-    expect(mundo.leadValueCentsDepois).toBeNull();
+    expect(world.propostaEnviada?.status).toBe("rascunho");
+    expect(world.propostaEnviada?.ultima_falha_envio).toBe("canal desconectado");
+    expect(world.propostaEnviada?.numero).toBe(42); // retido, não devolvido
+    expect(world.leadValueCentsDepois).toBeNull();
   });
 
-  it("erro ao gerar o PDF (excecao, nao desfecho de mensagem): volta a rascunho na hora, sem esperar o cron", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager" });
+  it("a PDF generation exception (not a message outcome) immediately returns to draft without waiting for cron", async () => {
+    const world = buildSendWorld({ papel: "manager" });
     mocks.renderDocumentoPdf.mockRejectedValueOnce(new Error("falha ao renderizar"));
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.propostaEnviada?.status).toBe("rascunho");
-    expect(mundo.propostaEnviada?.ultima_falha_envio).toBe("falha ao renderizar");
-    expect(mundo.propostaEnviada?.numero).toBe(42);
-    expect(mundo.mensagemEnviada).toBe(false);
+    expect(world.propostaEnviada?.status).toBe("rascunho");
+    expect(world.propostaEnviada?.ultima_falha_envio).toBe("falha ao renderizar");
+    expect(world.propostaEnviada?.numero).toBe(42);
+    expect(world.mensagemEnviada).toBe(false);
   });
 
-  it("sendMessageHandler lanca (nao devolve desfecho): volta a rascunho, nao fica presa em enviando", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager" });
+  it("if sendMessageHandler throws instead of returning an outcome, the proposal returns to draft instead of staying in sending", async () => {
+    const world = buildSendWorld({ papel: "manager" });
     mocks.sendMessageHandler.mockRejectedValueOnce(new Error("boundary stale"));
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.propostaEnviada?.status).toBe("rascunho");
-    expect(mundo.propostaEnviada?.ultima_falha_envio).toBe("boundary stale");
+    expect(world.propostaEnviada?.status).toBe("rascunho");
+    expect(world.propostaEnviada?.ultima_falha_envio).toBe("boundary stale");
   });
 
-  it("WhatsApp enfileira (sem credencial): a proposta continua enviando", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("when WhatsApp queues the message (no credentials), the proposal remains in sending", async () => {
+    const world = buildSendWorld({
       papel: "manager",
       envioResultado: { id: "msg-2", status: "queued", error_message: null },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.propostaEnviada?.status).toBe("enviando");
-    expect(mundo.leadValueCentsDepois).toBeNull();
+    expect(world.propostaEnviada?.status).toBe("enviando");
+    expect(world.leadValueCentsDepois).toBeNull();
   });
 
-  it("proposta já enviada: 409, NUNCA reenvia nem cria v2 aqui (C4 — isso agora é revisar)", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("an already-sent proposal returns 409; NEVER resend or create v2 here (C4 — use review instead)", async () => {
+    const world = buildSendWorld({
       papel: "manager",
       propostaOriginal: { status: "enviada", numero: 42, ano: 2026, versao: 1 },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(409);
-    expect(mundo.mensagemEnviada).toBe(false);
-    expect(mundo.numeroFoiAlocado).toBe(false);
+    expect(world.mensagemEnviada).toBe(false);
+    expect(world.numeroFoiAlocado).toBe(false);
   });
 
-  it("reenvio de um rascunho que ja tem numero (falha anterior): reusa o numero, NAO chama o contador de novo", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("retrying a draft that already has a number after a previous failure reuses it and does NOT call the counter again", async () => {
+    const world = buildSendWorld({
       papel: "manager",
-      // Simula o estado deixado por uma falha anterior: voltou a rascunho
-      // RETENDO numero/ano (D3) — reenviar não pode gastar outro número.
+      // Simulate the state after a previous failure: returned to draft while
+      // RETAINING numero/ano (D3) — retry must not consume another number.
       propostaOriginal: { status: "rascunho", numero: 42, ano: 2026, ultima_falha_envio: "canal desconectado" },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.numeroFoiAlocado).toBe(false);
-    expect(mundo.propostaEnviada?.numero).toBe(42);
-    expect(mundo.propostaEnviada?.status).toBe("enviada");
+    expect(world.numeroFoiAlocado).toBe(false);
+    expect(world.propostaEnviada?.numero).toBe(42);
+    expect(world.propostaEnviada?.status).toBe("enviada");
   });
 
-  it("throttle: adiarAteAJanelaAbrir e checkDailyLimit são chamados ANTES de alocar numero/gerar PDF", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager" });
-    await mundo.POST();
-    expect(mundo.ordemDeChamadas).toContain("adiarAteAJanelaAbrir");
-    expect(mundo.ordemDeChamadas).toContain("checkDailyLimit");
-    expect(mundo.ordemDeChamadas).toContain("espacarEnvio");
-    expect(mundo.ordemDeChamadas).toContain("sendMessageHandler");
+  it("throttle: adiarAteAJanelaAbrir and checkDailyLimit run BEFORE allocating a number or generating a PDF", async () => {
+    const world = buildSendWorld({ papel: "manager" });
+    await world.POST();
+    expect(world.ordemDeChamadas).toContain("adiarAteAJanelaAbrir");
+    expect(world.ordemDeChamadas).toContain("checkDailyLimit");
+    expect(world.ordemDeChamadas).toContain("espacarEnvio");
+    expect(world.ordemDeChamadas).toContain("sendMessageHandler");
   });
 
-  it("fora da janela de envio: 422, nao aloca numero nem gera PDF", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager", foraDaJanela: true });
-    const res = await mundo.POST();
+  it("outside the sending window: returns 422 without allocating a number or generating a PDF", async () => {
+    const world = buildSendWorld({ papel: "manager", foraDaJanela: true });
+    const res = await world.POST();
     expect(res.status).toBe(422);
-    expect(mundo.numeroFoiAlocado).toBe(false);
-    expect(mundo.pdfFoiGerado).toBe(false);
+    expect(world.numeroFoiAlocado).toBe(false);
+    expect(world.pdfFoiGerado).toBe(false);
   });
 
-  it("limite diario atingido: 422, nao aloca numero nem gera PDF", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager", limiteDiarioAtingido: true });
-    const res = await mundo.POST();
+  it("daily limit reached: returns 422 without allocating a number or generating a PDF", async () => {
+    const world = buildSendWorld({ papel: "manager", limiteDiarioAtingido: true });
+    const res = await world.POST();
     expect(res.status).toBe(422);
-    expect(mundo.numeroFoiAlocado).toBe(false);
+    expect(world.numeroFoiAlocado).toBe(false);
   });
 
-  it("recusada/vencida/cancelada: 409, não envia", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager", propostaOriginal: { status: "recusada" } });
-    const res = await mundo.POST();
+  it("rejected/expired/cancelled proposal returns 409 and is not sent", async () => {
+    const world = buildSendWorld({ papel: "manager", propostaOriginal: { status: "recusada" } });
+    const res = await world.POST();
     expect(res.status).toBe(409);
   });
 
-  it("respeita recusa de suporte antes de gastar orcamento/enviar", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager", suporteReadOnly: true });
-    const res = await mundo.POST();
+  it("honors support denial before consuming budget or sending", async () => {
+    const world = buildSendWorld({ papel: "manager", suporteReadOnly: true });
+    const res = await world.POST();
     expect(res.status).toBe(403);
-    expect(mundo.mensagemEnviada).toBe(false);
+    expect(world.mensagemEnviada).toBe(false);
   });
 
-  it("proposta com pricing_status 'missing': envio recusado, lista os itens sem preço (§5.2)", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("a proposal with pricing_status 'missing' is rejected for sending and lists unpriced items (§5.2)", async () => {
+    const world = buildSendWorld({
       papel: "manager",
       propostaOriginal: { pricing_status: "missing" },
       itemSemPreco: true,
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(422);
     const body = await res.json();
     expect(body.error.message).toContain("Item sem preço");
-    expect(mundo.mensagemEnviada).toBe(false);
+    expect(world.mensagemEnviada).toBe(false);
   });
 
-  it("proposta com conversation_id gravado: usa ESSA conversa, não a mais recente do contato — E confere que é do MESMO contato (revisão C3)", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("when conversation_id is saved on the proposal, uses THAT conversation rather than the contact's latest and verifies it belongs to the SAME contact (C3 review)", async () => {
+    const world = buildSendWorld({
       papel: "manager",
-      propostaOriginal: { conversation_id: CONVERSA_ID },
+      propostaOriginal: { conversation_id: CONVERSATION_ID },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.chamadasConversas).toContainEqual(["organization_id", ORG_ID]);
-    expect(mundo.chamadasConversas).toContainEqual(["id", CONVERSA_ID]);
-    expect(mundo.chamadasConversas).toContainEqual(["contact_id", CONTACT_ID]);
-    expect(mundo.conversaUsadaNoEnvio).toBe(CONVERSA_ID);
+    expect(world.chamadasConversas).toContainEqual(["organization_id", ORG_ID]);
+    expect(world.chamadasConversas).toContainEqual(["id", CONVERSATION_ID]);
+    expect(world.chamadasConversas).toContainEqual(["contact_id", CONTACT_ID]);
+    expect(world.conversaUsadaNoEnvio).toBe(CONVERSATION_ID);
   });
 
-  it("conversation_id gravado aponta para conversa de OUTRO contato: 422, NUNCA envia pro contato errado (revisão C3)", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("a saved conversation_id pointing to ANOTHER contact returns 422 and NEVER sends to the wrong contact (C3 review)", async () => {
+    const world = buildSendWorld({
       papel: "manager",
-      propostaOriginal: { conversation_id: CONVERSA_ID },
+      propostaOriginal: { conversation_id: CONVERSATION_ID },
       conversaDeOutroContato: true,
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(422);
-    expect(mundo.mensagemEnviada).toBe(false);
+    expect(world.mensagemEnviada).toBe(false);
   });
 
-  it("proposta SEM conversation_id (rascunho manual antigo): cai no fallback de sempre (mais recente do contato)", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("a proposal WITHOUT conversation_id (older manual draft) uses the usual fallback (the contact's latest conversation)", async () => {
+    const world = buildSendWorld({
       papel: "manager",
       propostaOriginal: { conversation_id: null },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.chamadasConversas).toContainEqual(["contact_id", CONTACT_ID]);
-    expect(mundo.conversaUsadaNoEnvio).toBe("conversa-mais-recente-do-contato");
+    expect(world.chamadasConversas).toContainEqual(["contact_id", CONTACT_ID]);
+    expect(world.conversaUsadaNoEnvio).toBe("conversa-mais-recente-do-contato");
   });
 
-  it("monta o PDF com a marca DA ORGANIZAÇÃO (marcaDaOrganizacaoParaPdf), nunca marcaDaSaida", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager" });
-    const res = await mundo.POST();
+  it("generates the PDF with the ORGANIZATION brand (marcaDaOrganizacaoParaPdf), never marcaDaSaida", async () => {
+    const world = buildSendWorld({ papel: "manager" });
+    const res = await world.POST();
     expect(res.status).toBe(200);
     expect(mocks.renderDocumentoPdf).toHaveBeenCalledWith(
       expect.objectContaining({ marca: { app_name: "Clínica X", accent_hex: "#111111", logoUrl: "https://logo" } }),
     );
   });
 
-  it("item com product_id: PDF recebe a imagem do produto de catálogo", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager", itemDeCatalogo: true });
-    const res = await mundo.POST();
+  it("an item with product_id gives the PDF the catalog product image", async () => {
+    const world = buildSendWorld({ papel: "manager", itemDeCatalogo: true });
+    const res = await world.POST();
     expect(res.status).toBe(200);
     expect(mocks.renderDocumentoPdf).toHaveBeenCalledWith(
       expect.objectContaining({ itens: expect.arrayContaining([expect.objectContaining({ imagemUrl: "https://cdn/produto.png" })]) }),
     );
   });
 
-  it("item manual (sem product_id): imagemUrl null, PDF não quebra", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager" });
-    const res = await mundo.POST();
+  it("a manual item (without product_id) has null imagemUrl and does not break PDF generation", async () => {
+    const world = buildSendWorld({ papel: "manager" });
+    const res = await world.POST();
     expect(res.status).toBe(200);
     expect(mocks.renderDocumentoPdf).toHaveBeenCalledWith(
       expect.objectContaining({ itens: expect.arrayContaining([expect.objectContaining({ imagemUrl: null })]) }),
@@ -695,8 +695,8 @@ describe("POST /api/v1/proposals/[id]/send", () => {
   ])(
     "imagem_url do catálogo é %s (%s): PDF recebe imagemUrl null, nunca a string bruta (achado Importante da revisão C4 — SSRF/leitura local)",
     async (urlPerigosa) => {
-      const mundo = montarMundoDeEnvio({ papel: "manager", itemDeCatalogo: true, imagemUrlDoCatalogo: urlPerigosa });
-      const res = await mundo.POST();
+      const world = buildSendWorld({ papel: "manager", itemDeCatalogo: true, imagemUrlDoCatalogo: urlPerigosa });
+      const res = await world.POST();
       expect(res.status).toBe(200);
       expect(mocks.renderDocumentoPdf).toHaveBeenCalledWith(
         expect.objectContaining({ itens: expect.arrayContaining([expect.objectContaining({ imagemUrl: null })]) }),
@@ -704,185 +704,185 @@ describe("POST /api/v1/proposals/[id]/send", () => {
     },
   );
 
-  it("imagem_url do catálogo é https pública normal: PDF recebe a URL normalmente", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager", itemDeCatalogo: true, imagemUrlDoCatalogo: "https://cdn.exemplo.com/produto.png" });
-    const res = await mundo.POST();
+  it("a normal public HTTPS catalog imagem_url is passed to the PDF", async () => {
+    const world = buildSendWorld({ papel: "manager", itemDeCatalogo: true, imagemUrlDoCatalogo: "https://cdn.exemplo.com/produto.png" });
+    const res = await world.POST();
     expect(res.status).toBe(200);
     expect(mocks.renderDocumentoPdf).toHaveBeenCalledWith(
       expect.objectContaining({ itens: expect.arrayContaining([expect.objectContaining({ imagemUrl: "https://cdn.exemplo.com/produto.png" })]) }),
     );
   });
 
-  it("envio de v2 (rascunho com substitui_id): a v1 vira substituida (D4 — só no envio efetivo)", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("sending v2 (draft with substitui_id) marks v1 as replaced (D4 — only after an effective send)", async () => {
+    const world = buildSendWorld({
       papel: "manager",
       propostaOriginal: { status: "rascunho", numero: 42, ano: 2026, versao: 2, substitui_id: "v1-id" },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.propostaEnviada?.status).toBe("enviada");
-    expect(mundo.updatesCrmProposals).toContainEqual({ id: "v1-id", dados: { status: "substituida" } });
+    expect(world.propostaEnviada?.status).toBe("enviada");
+    expect(world.updatesCrmProposals).toContainEqual({ id: "v1-id", dados: { status: "substituida" } });
   });
 
-  it("v1 já foi decidida (aceita) antes do envio efetivo da v2: NÃO sobrescreve o status da v1 (achado Crítico da revisão C4)", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("if v1 was already decided (accepted) before v2 was sent, does NOT overwrite v1's status (critical C4 review finding)", async () => {
+    const world = buildSendWorld({
       papel: "manager",
       propostaOriginal: { status: "rascunho", numero: 42, ano: 2026, versao: 2, substitui_id: "v1-id" },
       statusDaV1: "aceita",
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.propostaEnviada?.status).toBe("enviada");
-    expect(mundo.obterProposta("v1-id")?.status).toBe("aceita");
+    expect(world.propostaEnviada?.status).toBe("enviada");
+    expect(world.obterProposta("v1-id")?.status).toBe("aceita");
   });
 
-  it("envio de v1 (sem substitui_id): nenhuma outra proposta é tocada", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager" });
-    const res = await mundo.POST();
+  it("sending v1 (without substitui_id) does not affect any other proposal", async () => {
+    const world = buildSendWorld({ papel: "manager" });
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.updatesCrmProposals.some((u) => (u.dados as { status?: string }).status === "substituida")).toBe(false);
+    expect(world.updatesCrmProposals.some((u) => (u.dados as { status?: string }).status === "substituida")).toBe(false);
   });
 
-  it("proposta enviada com sucesso: agenda o retorno automático em N dias e grava retorno_id (N2)", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager", followupDias: 3 });
-    const res = await mundo.POST();
+  it("a successfully sent proposal schedules an automatic follow-up in N days and saves retorno_id (N2)", async () => {
+    const world = buildSendWorld({ papel: "manager", followupDias: 3 });
+    const res = await world.POST();
     expect(res.status).toBe(200);
     expect(mocks.agendaRetornoNoCrm).toHaveBeenCalledWith(
       expect.objectContaining({ orgId: ORG_ID }),
       { leadId: LEAD_ID },
       expect.objectContaining({ motivo: expect.stringContaining("Retomar a proposta") }),
     );
-    expect(mundo.updatesCrmProposals).toContainEqual(
-      expect.objectContaining({ id: PROPOSTA_ID, dados: expect.objectContaining({ retorno_id: "retorno-1" }) }),
+    expect(world.updatesCrmProposals).toContainEqual(
+      expect.objectContaining({ id: PROPOSAL_ID, dados: expect.objectContaining({ retorno_id: "retorno-1" }) }),
     );
   });
 
-  it("agendamento recusado por 'ja_existe_retorno': NÃO é erro — o envio segue normalmente, sem gravar retorno_id", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("scheduling rejected as 'ja_existe_retorno' is NOT an error — sending continues normally without saving retorno_id", async () => {
+    const world = buildSendWorld({
       papel: "manager",
       agendamentoDeRetorno: { ok: false, codigo: "ja_existe_retorno" },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.propostaEnviada?.status).toBe("enviada");
-    expect(mundo.updatesCrmProposals.some((u) => "retorno_id" in (u.dados as object))).toBe(false);
+    expect(world.propostaEnviada?.status).toBe("enviada");
+    expect(world.updatesCrmProposals.some((u) => "retorno_id" in (u.dados as object))).toBe(false);
   });
 
-  it("v2 herda o retorno_id da v1 quando o agendamento colide com o dela ('ja_existe_retorno'), para o decide poder cancelá-lo depois (achado Importante da revisão final da C3b+E1)", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("v2 inherits v1's retorno_id when scheduling collides with it ('ja_existe_retorno'), so the decision can cancel it later (important finding from final C3b+E1 review)", async () => {
+    const world = buildSendWorld({
       papel: "manager",
       propostaOriginal: { status: "rascunho", numero: 42, ano: 2026, versao: 2, substitui_id: "v1-id" },
       retornoIdDaV1: "retorno-da-v1",
       agendamentoDeRetorno: { ok: false, codigo: "ja_existe_retorno" },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.updatesCrmProposals).toContainEqual(
-      expect.objectContaining({ id: PROPOSTA_ID, dados: expect.objectContaining({ retorno_id: "retorno-da-v1" }) }),
+    expect(world.updatesCrmProposals).toContainEqual(
+      expect.objectContaining({ id: PROPOSAL_ID, dados: expect.objectContaining({ retorno_id: "retorno-da-v1" }) }),
     );
   });
 
-  it("agendamento fora da janela ('instante_fora_da_janela'): envio segue 200 e a timeline registra que não agendou (nunca em silêncio)", async () => {
-    const mundo = montarMundoDeEnvio({
+  it("scheduling outside the window ('instante_fora_da_janela') still returns 200 and records the skipped schedule in the timeline (never silently)", async () => {
+    const world = buildSendWorld({
       papel: "manager",
       agendamentoDeRetorno: { ok: false, codigo: "instante_fora_da_janela" },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.propostaEnviada?.status).toBe("enviada");
+    expect(world.propostaEnviada?.status).toBe("enviada");
     expect(mocks.emitLeadActivity).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ type: "proposal_followup_skipped" }),
     );
   });
 
-  it("proposta órfã (lead_id nulo, D10): não tenta agendar retorno (não há negócio para retomar)", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager", leadIdNulo: true });
-    const res = await mundo.POST();
+  it("an orphaned proposal (null lead_id, D10) does not schedule a follow-up because there is no deal to resume", async () => {
+    const world = buildSendWorld({ papel: "manager", leadIdNulo: true });
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.propostaEnviada?.status).toBe("enviada");
+    expect(world.propostaEnviada?.status).toBe("enviada");
     expect(mocks.agendaRetornoNoCrm).not.toHaveBeenCalled();
   });
 
-it("proposta COM template_slug: grava template_snapshot e rendered_snapshot no envio efetivo (M5)", async () => {
-  const mundo = montarMundoDeEnvio({
+it("a proposal WITH template_slug saves template_snapshot and rendered_snapshot on effective send (M5)", async () => {
+  const world = buildSendWorld({
     propostaOriginal: {
       template_slug: "site_institucional",
       briefing_json: { project: { name: "Site Catálogo" } },
     },
   });
-  const res = await mundo.POST();
+  const res = await world.POST();
   expect(res.status).toBe(200);
-  expect(mundo.propostaEnviada?.template_snapshot).toMatchObject({ slug: "site_institucional" });
-  expect(mundo.propostaEnviada?.rendered_snapshot).toMatchObject({
+  expect(world.propostaEnviada?.template_snapshot).toMatchObject({ slug: "site_institucional" });
+  expect(world.propostaEnviada?.rendered_snapshot).toMatchObject({
     secoes: [{ id: "resumo", body: "Projeto: Site Catálogo" }],
   });
 });
 
-it("seção sobrescrita à mão (M3) entra no rendered_snapshot com o texto FINAL, não com [a definir] (Review Focus)", async () => {
-  const mundo = montarMundoDeEnvio({
+it("a manually overridden section (M3) is saved in rendered_snapshot with FINAL text, not [to be determined] (Review Focus)", async () => {
+  const world = buildSendWorld({
     propostaOriginal: {
       template_slug: "site_institucional",
       briefing_json: {},
       secoes_editadas: { resumo: "Texto escrito à mão pelo gestor." },
     },
   });
-  const res = await mundo.POST();
+  const res = await world.POST();
   expect(res.status).toBe(200);
-  expect(mundo.propostaEnviada?.rendered_snapshot).toMatchObject({
+  expect(world.propostaEnviada?.rendered_snapshot).toMatchObject({
     secoes: [{ id: "resumo", body: "Texto escrito à mão pelo gestor." }],
   });
 });
 
-it("proposta SEM template_slug: o envio é RECUSADO com 422 e nada acontece (C1 da spec de 27/09)", async () => {
-  const mundo = montarMundoDeEnvio({ papel: "manager", propostaOriginal: { template_slug: null } });
-  const res = await mundo.POST();
+it("a proposal WITHOUT template_slug is REJECTED with 422 and nothing happens (C1 from the 27/09 spec)", async () => {
+  const world = buildSendWorld({ papel: "manager", propostaOriginal: { template_slug: null } });
+  const res = await world.POST();
   expect(res.status).toBe(422);
   const body = await res.json();
   expect(body.error.message).toContain("Choose and confirm the proposal's template before sending.");
-  expect(mundo.numeroFoiAlocado).toBe(false);
-  expect(mundo.mensagemEnviada).toBe(false);
-  expect(mundo.pdfFoiGerado).toBe(false);
-  expect(mundo.updatesCrmProposals).toEqual([]);
+  expect(world.numeroFoiAlocado).toBe(false);
+  expect(world.mensagemEnviada).toBe(false);
+  expect(world.pdfFoiGerado).toBe(false);
+  expect(world.updatesCrmProposals).toEqual([]);
 });
 
-it("sem modelo confirmado: a resposta nomeia o que fazer, e o documento NEM é montado", async () => {
-  const mundo = montarMundoDeEnvio({ papel: "manager", propostaOriginal: { template_slug: null } });
-  await mundo.POST();
+it("without a confirmed template, the response explains what to do and the document is NOT generated", async () => {
+  const world = buildSendWorld({ papel: "manager", propostaOriginal: { template_slug: null } });
+  await world.POST();
   expect(mocks.resolverModelo).not.toHaveBeenCalled();
   expect(mocks.renderDocumentoPdf).not.toHaveBeenCalled();
 });
 
-it("WhatsApp falha (branch de retorno a rascunho): o update daquele branch NÃO inclui template_snapshot (Review Focus)", async () => {
-  const mundo = montarMundoDeEnvio({
+it("when WhatsApp fails (return-to-draft branch), that branch's update does NOT include template_snapshot (Review Focus)", async () => {
+  const world = buildSendWorld({
     propostaOriginal: {
       template_slug: "site_institucional",
       briefing_json: { project: { name: "Site Catálogo" } },
     },
     envioResultado: { id: "msg-1", status: "failed", error_message: "canal desconectado" },
   });
-  await mundo.POST();
-  const updateDeFalha = mundo.updatesCrmProposals.find(
-    (u) => u.id === PROPOSTA_ID && (u.dados as Record<string, unknown>).status === "rascunho",
+  await world.POST();
+  const failedUpdate = world.updatesCrmProposals.find(
+    (u) => u.id === PROPOSAL_ID && (u.dados as Record<string, unknown>).status === "rascunho",
   );
-  expect(updateDeFalha?.dados).not.toHaveProperty("template_snapshot");
+  expect(failedUpdate?.dados).not.toHaveProperty("template_snapshot");
 });
 
-it("recusa enviar proposta com modelo escolhido e campo do documento sem preencher (§7 item 2)", async () => {
-  const mundo = montarMundoDeEnvio({
+it("rejects sending a proposal with a selected template and an unfilled document field (§7 item 2)", async () => {
+  const world = buildSendWorld({
     papel: "manager",
     propostaOriginal: { template_slug: "site_institucional", briefing_json: {} },
   });
-  const res = await mundo.POST();
+  const res = await world.POST();
   expect(res.status).toBe(422);
   const body = await res.json();
   expect(body.error.message).toContain("document field(s) are missing before sending:");
-  expect(mundo.mensagemEnviada).toBe(false);
-  expect(mundo.numeroFoiAlocado).toBe(false);
+  expect(world.mensagemEnviada).toBe(false);
+  expect(world.numeroFoiAlocado).toBe(false);
 });
 
-it("permite enviar quando as seções com pendência foram todas cobertas por secoes_editadas", async () => {
-  const mundo = montarMundoDeEnvio({
+it("allows sending when every section with a pending field is covered by secoes_editadas", async () => {
+  const world = buildSendWorld({
     papel: "manager",
     propostaOriginal: {
       template_slug: "site_institucional",
@@ -890,28 +890,28 @@ it("permite enviar quando as seções com pendência foram todas cobertas por se
       secoes_editadas: { resumo: "Projeto: Site Catálogo, escopo fechado." },
     },
   });
-  const res = await mundo.POST();
+  const res = await world.POST();
   expect(res.status).not.toBe(422);
   expect(res.status).toBe(200);
 });
 
-it("não deixa passar por pendência quem não tem modelo escolhido: a recusa é a do MODELO (C1)", async () => {
-  const mundo = montarMundoDeEnvio({
+it("does not report missing fields when no template is selected; the rejection is about the TEMPLATE (C1)", async () => {
+  const world = buildSendWorld({
     papel: "manager",
     propostaOriginal: { template_slug: null, briefing_json: {} },
   });
-  const res = await mundo.POST();
+  const res = await world.POST();
   expect(res.status).toBe(422);
   const body = await res.json();
-  // A recusa de pendência NOMEARIA campos do documento; aqui o que falta é o
-  // modelo, e a frase tem que dizer isso — senão a pessoa sai caçando campo.
+  // A missing-field rejection would NAME document fields. Here the template
+  // is missing, so the message must say that rather than sending users searching for fields.
   expect(body.error.message).toContain("Choose and confirm the proposal's template before sending.");
   expect(body.error.message).not.toContain("campo(s) do documento");
-  expect(mundo.numeroFoiAlocado).toBe(false);
+  expect(world.numeroFoiAlocado).toBe(false);
 });
 
-describe("P1 — o documento chega ao cliente", () => {
-  const BRIEFING_COMPLETO = {
+describe("P1 — the document reaches the customer", () => {
+  const COMPLETE_BRIEFING = {
     client: { company: "Imobiliária Exemplo" },
     project: { name: "Site da imobiliária", objective: "gerar contatos de compradores" },
     scope: { pages_list: "Home, Sobre, Contato" },
@@ -919,44 +919,44 @@ describe("P1 — o documento chega ao cliente", () => {
     excluded: { list: "Hospedagem e domínio" },
   };
 
-  it("MODELO REAL com tudo preenchido é enviado, e o PDF é o do documento", async () => {
-    const mundo = montarMundoDeEnvio({
-      propostaOriginal: { template_slug: "site_institucional", prazo_dias_uteis: 30, briefing_json: BRIEFING_COMPLETO },
+  it("a REAL TEMPLATE with all fields filled is sent, and the PDF contains that document", async () => {
+    const world = buildSendWorld({
+      propostaOriginal: { template_slug: "site_institucional", prazo_dias_uteis: 30, briefing_json: COMPLETE_BRIEFING },
     });
     mocks.resolverModelo.mockImplementation(async () => ({ ...MODELOS_BASE.site_institucional!, origem: "base" }));
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
-    expect(mundo.propostaEnviada?.status).toBe("enviada");
+    expect(world.propostaEnviada?.status).toBe("enviada");
     expect(mocks.renderDocumentoPdf).toHaveBeenCalledTimes(1);
     const entrada = mocks.renderDocumentoPdf.mock.calls[0][0];
     expect(entrada.secoes.map((s: { id: string }) => s.id)).toContain("investment");
     expect(entrada.itens).toHaveLength(1);
   });
 
-  it("o envio não importa mais o gerador legado de PDF", () => {
-    const fonte = readFileSync("app/api/v1/proposals/[id]/send/route.ts", "utf8");
-    expect(fonte).not.toMatch(/propostas\/pdf"/);
-    expect(fonte).not.toMatch(/renderPropostaPdf\(/);
+  it("sending no longer imports the legacy PDF generator", () => {
+    const source = readFileSync("app/api/v1/proposals/[id]/send/route.ts", "utf8");
+    expect(source).not.toMatch(/propostas\/pdf"/);
+    expect(source).not.toMatch(/renderPropostaPdf\(/);
   });
 
-  // C2: a prévia e o envio montam o PDF pela MESMA função. Duas cópias
-  // divergem, e a divergência é invisível na tela.
-  it("o PDF do envio sai da função compartilhada com a prévia", () => {
-    const fonte = readFileSync("app/api/v1/proposals/[id]/send/route.ts", "utf8");
-    expect(fonte).toMatch(/montarPdfDaProposta/);
+  // C2: preview and send generate the PDF with the SAME function. Two copies
+  // would diverge, and that divergence would be invisible in the UI.
+  it("the sent PDF is generated by the function shared with the preview", () => {
+    const source = readFileSync("app/api/v1/proposals/[id]/send/route.ts", "utf8");
+    expect(source).toMatch(/montarPdfDaProposta/);
   });
 
-  it("sem modelo confirmado: o PDF legado não é gerado — o cliente nunca recebe o arquivo sem as seções do modelo (C1)", async () => {
-    const mundo = montarMundoDeEnvio({ papel: "manager", propostaOriginal: { template_slug: null } });
-    const res = await mundo.POST();
+  it("without a confirmed template, the legacy PDF is not generated — the customer never receives a file missing template sections (C1)", async () => {
+    const world = buildSendWorld({ papel: "manager", propostaOriginal: { template_slug: null } });
+    const res = await world.POST();
     expect(res.status).toBe(422);
     expect(mocks.renderDocumentoPdf).not.toHaveBeenCalled();
-    expect(mundo.mensagemEnviada).toBe(false);
+    expect(world.mensagemEnviada).toBe(false);
   });
 
-  it("a recusa por pendência NOMEIA o que falta", async () => {
-    const mundo = montarMundoDeEnvio({ propostaOriginal: { template_slug: "site_institucional", briefing_json: {} } });
-    const res = await mundo.POST();
+  it("the missing-field rejection NAMES what is missing", async () => {
+    const world = buildSendWorld({ propostaOriginal: { template_slug: "site_institucional", briefing_json: {} } });
+    const res = await world.POST();
     expect(res.status).toBe(422);
     const body = await res.json();
     expect(body.error.message).toContain("Project name");
