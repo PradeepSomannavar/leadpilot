@@ -70,8 +70,8 @@ Six reminders to follow even before opening the file:
 
 ## Tools — run them; don't reread
 
-Executáveis em `triagem/instrumentos/` (Python 3 sem dependência, `--json` para máquina; testes em
-`triagem/instrumentos/tests/`). Em ordem:
+Executables are in `triagem/instrumentos/` (dependency-free Python 3, `--json` for machine
+output; tests in `triagem/instrumentos/tests/`). Run in this order:
 
 ```bash
 bash    triagem/instrumentos/preflight.sh              # 0. o ambiente mente hoje?
@@ -81,9 +81,9 @@ python3 triagem/instrumentos/renumerar.py --proximo-livre                       
 python3 triagem/instrumentos/promessas.py --abertos    # o que prometemos e não entregamos
 ```
 
-4. **Antes de qualquer push, o `loop/hooks/pre-push` decide, não você** — para fork de
-   contribuidor ele recusa `--force`, ponta remota que não é ancestral do que sobe, e ponta que
-   mudou desde o seu fetch.
+4. **Before any push, `loop/hooks/pre-push` decides, not you** — for a contributor fork it rejects
+   `--force`, a remote tip that is not an ancestor of the pushed commit, and a tip that changed
+   since your fetch.
 
-Saída `NÃO MEDIDO` é resultado, não defeito do instrumento: é o que ele devolve em vez de um
-negativo que não mediu. Não a converta em "não tem".
+`NÃO MEDIDO` is a result, not an instrument defect: it is returned instead of an unmeasured
+negative. Do not interpret it as "not present."
