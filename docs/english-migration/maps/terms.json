@@ -95,5 +95,11 @@
   "retomada (negócio)": "resume",
   "rodízio": "round robin",
   "tela bloqueada": "lock screen",
-  "transitória (falha)": "transient"
+  "transitória (falha)": "transient",
+  "barreira (teste de concorrência)": "barrier",
+  "braço (avaliação)": "arm",
+  "dublê (teste)": "test double",
+  "provisionadora": "provisioner",
+  "semear (dados de teste)": "seed",
+  "sonda (avaliação)": "probe"
 }
