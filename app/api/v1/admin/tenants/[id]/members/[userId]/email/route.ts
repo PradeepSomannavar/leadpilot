@@ -27,16 +27,16 @@ const bodySchema = z.object({
   email: z.string().trim().toLowerCase().email("Invalid email").max(254),
 });
 
-type AvisoAoEnderecoAntigo = "enviado" | "sem_envio_configurado" | "sem_endereco_anterior" | "falhou";
+type OldAddressNotice = "enviado" | "sem_envio_configurado" | "sem_endereco_anterior" | "falhou";
 
 /** Name shown in the alerts center. Never an email address, even if entered as the name. */
-function nomeParaOAviso(metadata: Record<string, unknown> | undefined): string {
-  const nome = typeof metadata?.full_name === "string" ? metadata.full_name.trim() : "";
-  return nome && !nome.includes("@") ? nome : "a team member";
+function noticeDisplayName(metadata: Record<string, unknown> | undefined): string {
+  const displayName = typeof metadata?.full_name === "string" ? metadata.full_name.trim() : "";
+  return displayName && !displayName.includes("@") ? displayName : "a team member";
 }
 
-function dataNoFuso(idioma: string, fuso: string | null | undefined): string {
-  const timeZone = fuso && fusoValido(fuso) ? fuso : FUSO_PADRAO;
+function dateInTimezone(idioma: string, localeTimezone: string | null | undefined): string {
+  const timeZone = localeTimezone && fusoValido(localeTimezone) ? localeTimezone : FUSO_PADRAO;
   return new Intl.DateTimeFormat(idioma, { dateStyle: "short", timeZone }).format(new Date());
 }
 
@@ -71,7 +71,7 @@ export async function PATCH(
 
   // All ACTIVE memberships for the login (the email applies to all of them).
   // The member must have active access to THIS tenant:
-  const [lidoVinculos, lidoAdmin] = await Promise.all([
+  const [membershipsResult, adminResult] = await Promise.all([
     admin
       .from("user_organizations")
       .select("organization_id")
@@ -86,17 +86,17 @@ export async function PATCH(
   ]);
   // Fail CLOSED: the account takeover guard cannot decide without knowing
   // whether the target is a platform admin; an error `null` would read as "no".
-  const erroDeLeitura = lidoVinculos.error ?? lidoAdmin.error;
-  if (erroDeLeitura) {
+  const readError = membershipsResult.error ?? adminResult.error;
+  if (readError) {
     logger.error("[admin.members.email] leitura das guardas falhou; e-mail NÃO trocado", {
       requestId,
       organization_id: id,
-      erro: erroDeLeitura.message,
+      erro: readError.message,
     });
     return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
-  const orgIds: string[] = (lidoVinculos.data ?? []).map((v: { organization_id: string }) => v.organization_id);
-  const ehAdmin = lidoAdmin.data;
+  const orgIds: string[] = (membershipsResult.data ?? []).map((v: { organization_id: string }) => v.organization_id);
+  const ehAdmin = adminResult.data;
   if (!orgIds.includes(id)) {
     return fail("not_found", "Member has no active access in this tenant.", 404, { requestId });
   }
@@ -109,49 +109,49 @@ export async function PATCH(
     );
   }
 
-  const { data: atual, error: leituraErr } = await admin.auth.admin.getUserById(userId);
-  if (leituraErr || !atual?.user) {
+  const { data: current, error: leituraErr } = await admin.auth.admin.getUserById(userId);
+  if (leituraErr || !current?.user) {
     return fail("not_found", "Login not found.", 404, { requestId });
   }
-  const anterior = (atual.user.email ?? "").toLowerCase();
-  if (anterior === email) {
+  const previous = (current.user.email ?? "").toLowerCase();
+  if (previous === email) {
     return fail("state_conflict", "This is already this person's email.", 409, { requestId });
   }
 
   // Use each notified company's timezone to date its alert.
-  const { data: fusos, error: fusosErr } = await admin
+  const { data: timezones, error: timezonesError } = await admin
     .from("organizations")
     .select("id, timezone")
     .in("id", orgIds);
-  if (fusosErr) {
+  if (timezonesError) {
     logger.error("[admin.members.email] leitura dos fusos falhou; e-mail NÃO trocado", {
       requestId,
       organization_id: id,
-      erro: fusosErr.message,
+      erro: timezonesError.message,
     });
     return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
-  const fusoDe = new Map<string, string | null>(
-    (fusos ?? []).map((o: { id: string; timezone: string | null }) => [o.id, o.timezone]),
+  const timezoneByOrg = new Map<string, string | null>(
+    (timezones ?? []).map((o: { id: string; timezone: string | null }) => [o.id, o.timezone]),
   );
-  const vinculos = orgIds.map((orgId) => ({ orgId, fuso: fusoDe.get(orgId) ?? null }));
+  const memberships = orgIds.map((orgId) => ({ orgId, fuso: timezoneByOrg.get(orgId) ?? null }));
 
   // (a) Notify the alerts center BEFORE GoTrue so the change cannot go unnoticed by the company.
-  const fusoDaOrg = fusoDe.get(id) ?? null;
-  const nome = nomeParaOAviso(atual.user.user_metadata);
-  const { data: itens, error: centralErr } = await admin
+  const orgTimezone = timezoneByOrg.get(id) ?? null;
+  const displayName = noticeDisplayName(current.user.user_metadata);
+  const { data: items, error: centralErr } = await admin
     .from("agent_inbox_items")
     .insert(
-      vinculos.map((v) => ({
+      memberships.map((v) => ({
         organization_id: v.orgId,
         kind: "email_de_login_trocado",
         severity: "warn",
         title: "Login email changed by the platform administrator",
-        body: `The login email for ${nome} was changed by the platform administrator on ${dataNoFuso("pt-BR", v.fuso)}.`,
+        body: `The login email for ${displayName} was changed by the platform administrator on ${dateInTimezone("pt-BR", v.fuso)}.`,
       })),
     )
     .select("id");
-  if (centralErr || !itens || itens.length !== vinculos.length) {
+  if (centralErr || !items || items.length !== memberships.length) {
     logger.error("[admin.members.email] aviso na Central falhou; e-mail NÃO trocado", {
       requestId,
       organization_id: id,
@@ -159,7 +159,7 @@ export async function PATCH(
     });
     return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
-  const avisosNaCentral = (itens as Array<{ id: string }>).map((i) => i.id);
+  const alerts = (items as Array<{ id: string }>).map((i) => i.id);
 
   const { error } = await admin.auth.admin.updateUserById(userId, {
     email,
@@ -169,15 +169,15 @@ export async function PATCH(
   invalidarUsuario(userId);
   if (error) {
     // Rollback: the alerts said the change happened, but it did not.
-    const { error: desfazerErr } = await admin
+    const { error: rollbackError } = await admin
       .from("agent_inbox_items")
       .delete()
-      .in("id", avisosNaCentral);
-    if (desfazerErr) {
+      .in("id", alerts);
+    if (rollbackError) {
       logger.warn("[admin.members.email] avisos na Central ficaram sem troca", {
         requestId,
         organization_id: id,
-        erro: desfazerErr.message,
+        erro: rollbackError.message,
       });
     }
     // GoTrue returns `email_exists` (422) when another login already uses the address.
@@ -205,25 +205,25 @@ export async function PATCH(
 
   // (b) Notify the old address after the change. Fail open: a failed notice
   // cannot undo the completed change.
-  let avisoAoAntigo: AvisoAoEnderecoAntigo = "sem_endereco_anterior";
-  if (anterior) {
+  let oldAddressNotice: OldAddressNotice = "sem_endereco_anterior";
+  if (previous) {
     try {
       const idioma = normalizarIdioma(
-        typeof atual.user.user_metadata?.locale === "string" ? atual.user.user_metadata.locale : null,
+        typeof current.user.user_metadata?.locale === "string" ? current.user.user_metadata.locale : null,
       );
-      const marca = await marcaDaSaida(id, { semMemo: true });
-      const corpo = buildAvisoDeTrocaDeEmail({ marca, idioma, data: dataNoFuso(idioma, fusoDaOrg) });
-      const envio = await sendEmail({ to: anterior, fromName: marca.nome, ...corpo });
-      avisoAoAntigo = envio.ok ? "enviado" : envio.error === "not_configured" ? "sem_envio_configurado" : "falhou";
-      if (!envio.ok) {
+      const branding = await marcaDaSaida(id, { semMemo: true });
+      const requestBody = buildAvisoDeTrocaDeEmail({ marca: branding, idioma, data: dateInTimezone(idioma, orgTimezone) });
+      const delivery = await sendEmail({ to: previous, fromName: branding.nome, ...requestBody });
+      oldAddressNotice = delivery.ok ? "enviado" : delivery.error === "not_configured" ? "sem_envio_configurado" : "falhou";
+      if (!delivery.ok) {
         logger.warn("[admin.members.email] aviso ao endereço antigo não saiu", {
           requestId,
           organization_id: id,
-          erro: envio.error,
+          erro: delivery.error,
         });
       }
     } catch (err) {
-      avisoAoAntigo = "falhou";
+      oldAddressNotice = "falhou";
       logger.warn("[admin.members.email] aviso ao endereço antigo lançou", {
         requestId,
         organization_id: id,
@@ -243,10 +243,10 @@ export async function PATCH(
     resourceId: userId,
     requestId,
     metadata: {
-      email_hash_anterior: anterior ? hashEmail(anterior) : null,
+      email_hash_anterior: previous ? hashEmail(previous) : null,
       email_hash_novo: hashEmail(email),
-      avisos_na_central: avisosNaCentral,
-      aviso_ao_endereco_antigo: avisoAoAntigo,
+      avisos_na_central: alerts,
+      aviso_ao_endereco_antigo: oldAddressNotice,
     },
   });
 
