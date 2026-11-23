@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-/** DESFAZ O DESCADASTRO DO CONTATO — o override que a regra W-02 prevê. */
+/** UNDO CONTACT OPT-OUT — the override provided for by rule W-02. */
 export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -23,15 +23,15 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
 
   const authz = await requireRole("admin", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   if (!z.uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
   const admin = createAdminClient();
-  // Admin client bypassa RLS: o filtro por organização é PROGRAMÁTICO e
-  // obrigatório (CLAUDE.md, anti-pattern 10).
+  // Admin client bypasses RLS: the organization filter is CODE-ENFORCED and
+  // mandatory (CLAUDE.md, anti-pattern 10).
   const { data, error } = await admin
     .from("contacts")
     .update({ is_blocked: false, blocked_reason: null, blocked_at: null })
@@ -45,8 +45,8 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   }
   if (!data) return fail("not_found", t("Contact not found."), 404, { requestId });
 
-  // Espelha o registro do bloqueio (`lib/channels/pos-entrada.ts`): mesmo
-  // `resourceType`, mesmo `contact_id` no metadata.
+  // Mirrors the block record (`lib/channels/pos-entrada.ts`): same
+  // `resourceType`, same `contact_id` in metadata.
   await audit({
     action: "contact.unblocked",
     actorUserId: authz.user.id,
