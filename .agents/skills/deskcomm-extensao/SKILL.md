@@ -153,16 +153,16 @@ admitted through the UI. A PR is only needed to join the official catalog.
 
 This applies to most good ideas, and an honest answer is more useful than a pleasant redirect. In order:
 
-1. **Does it need to store data, have its own screen, or appear in the menu?** The path is the native
-   [ADR-0002](../../../docs/adr/0002-tabelas-de-modulo-num-banco-so.md) — tables created by a
+1. **Does it need to store data, have its own screen, or appear in the menu?** The path is a native
+   module under [ADR-0002](../../../docs/adr/0002-tabelas-de-modulo-num-banco-so.md) — tables created by a
    provisioning function when the module is installed on the instance. It was **accepted on
    2026-09-17 and has not yet been implemented**. There is no date, and this guide will not invent one.
 2. **Is part of your work generic and already used by the core?** That part can follow the normal
    PR path, separately from the rest.
 3. **Is the remaining work content** — guidance, a playbook, a sequence of steps? That **can** be
-   today. Return to Step 3.
-4. **None of these?** Open an issue describing the full journey and what data it needs to store. The
-   Doctrine is explicit: while the platform is being built, "extension" is a destination, not a
+   packaged today. Return to Step 3.
+4. **None of these?** Open an issue describing the full journey and what data it needs to store.
+   The doctrine is explicit: while the platform is being built, "extension" is a destination, not a
    requirement to use a tool that does not yet exist — preserve the work and record the dependency.
 
 ## What you must never do
