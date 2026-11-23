@@ -50,7 +50,7 @@ export async function POST(
   }
 
   const admin = createAdminClient();
-  // Só para o 404 e o slug do audit; a decisão e a escrita são da função.
+  // Only for the 404 and the audit slug; the function decides and writes.
   const { data: org, error: orgError } = await admin
     .from("organizations")
     .select("id, slug")
@@ -66,8 +66,8 @@ export async function POST(
     p_motivo: body.reason,
     p_ator: adminCtx.user.id,
   });
-  // 40001 = `appointment_notice_busy`: o descarte da fila avisa o Meet com
-  // trava SEM espera (esperar ali, com a linha da org em `for update`, arrisca …
+  // 40001 = `appointment_notice_busy`: clearing the queue notifies Meet with
+  // a NO-WAIT lock; waiting there while holding the org row `for update` is risky.
   if (error?.code === "40001") {
     return fail("retry_later", MENSAGEM_DE_RETENTAR, 409, { requestId });
   }
@@ -90,7 +90,7 @@ export async function POST(
     });
   }
 
-  // #3696: `org_status` vai dentro do snapshot de permissões de cada membro;
+  // #3696: `org_status` is part of each member's permission snapshot;
   invalidarOrg(tenantId);
 
   return ok(resultado.data, { requestId });

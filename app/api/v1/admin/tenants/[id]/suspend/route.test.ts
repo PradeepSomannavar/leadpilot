@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 
 describe("POST /admin/tenants/[id]/suspend", () => {
-  it("support_readonly vê o erro: 403 forbidden_scope, nada escrito", async () => {
+  it("support_readonly gets 403 forbidden_scope and nothing is written", async () => {
     h.linhaDoAdmin = admin("support_readonly");
     const res = await POST(pedido({ reason: MOTIVO }), ctx);
     expect(res.status).toBe(403);
@@ -76,7 +76,7 @@ describe("POST /admin/tenants/[id]/suspend", () => {
     expect(h.rpc).not.toHaveBeenCalled();
   });
 
-  it("full suspende pela função, sempre 'administrativa', sem UPDATE nem event_log soltos", async () => {
+  it("full access suspends through the function, always as 'administrativa', without standalone UPDATE or event_log writes", async () => {
     const res = await POST(pedido({ reason: MOTIVO, tipo: "cobranca" }), ctx);
     expect(res.status).toBe(200);
     expect((await res.json()).data).toEqual({ changed: true });
@@ -88,14 +88,14 @@ describe("POST /admin/tenants/[id]/suspend", () => {
     expect(h.audit.mock.calls[0]?.[0]).toMatchObject({ action: "tenant.suspended", organizationId: TENANT });
   });
 
-  it("changed:false devolve 200 com o jsonb e NÃO audita", async () => {
+  it("changed:false returns 200 with the jsonb and does NOT audit", async () => {
     h.rpc.mockResolvedValue({ data: { changed: false, motivo: "ja_suspensa" }, error: null });
     const res = await POST(pedido({ reason: MOTIVO }), ctx);
     expect((await res.json()).data).toEqual({ changed: false, motivo: "ja_suspensa" });
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("motivo curto → 400; tenant inexistente → 404; erro da função → 500", async () => {
+  it("short reason → 400; nonexistent tenant → 404; function error → 500", async () => {
     expect((await POST(pedido({ reason: "curto" }), ctx)).status).toBe(400);
     h.org = null;
     expect((await POST(pedido({ reason: MOTIVO }), ctx)).status).toBe(404);
@@ -104,7 +104,7 @@ describe("POST /admin/tenants/[id]/suspend", () => {
     expect((await POST(pedido({ reason: MOTIVO }), ctx)).status).toBe(500);
   });
 
-  it("trava do aviso do Meet (40001 appointment_notice_busy) → 409 retry_later, sem audit", async () => {
+  it("Meet notice lock (40001 appointment_notice_busy) → 409 retry_later without an audit entry", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "40001", message: "appointment_notice_busy" } });
     const res = await POST(pedido({ reason: MOTIVO }), ctx);
     expect(res.status).toBe(409);
