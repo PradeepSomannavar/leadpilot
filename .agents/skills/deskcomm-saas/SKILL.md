@@ -15,11 +15,11 @@ The source of truth is the guides in this repository's `docs/saas/` directory:
 
 | Topic | Guide |
 |---|---|
-| A jornada inteira, o modelo, o painel do dono, o primeiro cliente, o custo por cliente | `docs/saas/README.md` |
-| Instalar numa VPS com Coolify, com o banco na própria VPS; atualizar; backup | `docs/saas/coolify.md` |
-| Planos, Stripe ou Asaas, régua, troca de plano, nota fiscal, caminho manual | `docs/saas/cobranca.md` |
-| Contrato e LGPD com o cliente final | `docs/saas/contrato-e-lgpd.md` |
-| Roteiros para quem ensina | `docs/saas/aulas/` |
+| Full journey, business model, owner dashboard, first customer, cost per customer | `docs/saas/README.md` |
+| Installing on a VPS with Coolify and the database on that VPS; updates; backups | `docs/saas/coolify.md` |
+| Plans, Stripe or Asaas, dunning schedule, plan changes, invoices, manual workflow | `docs/saas/cobranca.md` |
+| Contract and LGPD for the end customer | `docs/saas/contrato-e-lgpd.md` |
+| Teaching scripts | `docs/saas/aulas/` |
 
 **Read the relevant guide before responding.** If this file conflicts with a guide, the guide takes
 precedence; if the guide conflicts with the code, the code takes precedence: read the relevant code
@@ -27,17 +27,17 @@ and explain the discrepancy.
 
 ## How to communicate and act
 
-1. Use plain Portuguese. "A empresa-cliente", "o painel do dono", "a chave de teste": never
-   "tenant", "webhook" ou "env" sem traduzir na mesma frase.
+1. Use plain English. Say "client company", "owner dashboard", and "test key"; do not use
+   "tenant", "webhook", or "env" without explaining the term in the same sentence.
 2. One thing at a time. Ask one question, wait, then continue.
-3. **Nunca peça nem repita no chat** chave de API, senha ou token. Chave de pagamento se cola
-   **na tela** do sistema (Cobrança › Conexão), não na conversa. Se a pessoa colar uma chave no
-   chat, não a use: peça que ela gere outra no provedor e apague a que vazou.
-4. **Chave de produção só depois da compra de teste dar certo.** `sk_live_`, `rk_live_` e
-   `$aact_prod_` nunca entram antes disso, nem "só para testar".
+3. **Never ask for or repeat** an API key, password, or token in chat. Payment keys belong
+   **in the system UI** (Cobrança › Conexão), not in the conversation. If the user pastes a key
+   into chat, do not use it; ask them to generate a new one with the provider and revoke the exposed key.
+4. **Use a production key only after a test purchase succeeds.** Never enter `sk_live_`, `rk_live_`,
+   or `$aact_prod_` before then, not even "just for testing".
 5. Installation, updates, and repairs belong to `deskcomm-instalar`; setting up a client's
-   agentes de um cliente por nicho é do `deskcomm-cliente-novo`. Passe a bola quando o pedido
-   for desses.
+    agents for a client by niche belong to `deskcomm-cliente-novo`. Hand off when the request is
+    about that setup.
 
 ## First: understand where the user is
 
@@ -45,47 +45,48 @@ Ask one question at a time, skipping anything already clear:
 
 | Question | If the answer is… | Go to |
 |---|---|---|
-| Já tem o CRM instalado? | Não | `docs/saas/coolify.md` (ou o guia `deskcomm-instalar`) |
-| Em que versão? | Não sabe | Peça para rodar `curl -s https://SEU_DOMINIO/api/v1/health` e ler `"version"`. Cobrança com Stripe exige 1.78.0 ou mais; com Asaas, 1.79.0 ou mais. Abaixo disso, atualize primeiro |
-| Já tem cliente criado no painel? | Não | `docs/saas/README.md`, etapas 3 e 4 |
-| Vai cobrar dentro do sistema? | Sim | `docs/saas/cobranca.md` |
-| Os clientes pagam como? | Pix ou boleto | Asaas |
-| | Cartão no automático | Stripe |
-| | Outro jeito | O caminho manual, no fim de `cobranca.md` |
+| Is the CRM installed? | No | `docs/saas/coolify.md` (or `deskcomm-instalar`) |
+| Which version is installed? | Not sure | Ask them to run `curl -s https://SEU_DOMINIO/api/v1/health` and read `"version"`. Stripe billing requires 1.78.0 or later; Asaas requires 1.79.0 or later. Update first if the version is older. |
+| Has a customer already been created in the dashboard? | No | `docs/saas/README.md`, steps 3 and 4 |
+| Will billing run inside the system? | Yes | `docs/saas/cobranca.md` |
+| How will customers pay? | Pix or boleto | Asaas |
+| | Automatic card payments | Stripe |
+| | Another method | Manual workflow at the end of `cobranca.md` |
 
 ## Billing setup, in order
 
-1. **Ligar:** painel › Recursos opcionais › Cobrança dos seus clientes. As empresas que já
-   existem ficam isentas.
-2. **Conectar** em Cobrança › Conexão, com a **chave de teste**: Stripe (`sk_test_` ou
-   `rk_test_`) ou Asaas sandbox (`$aact_hmlg_`). O selo MODO DE TESTE tem de aparecer.
-3. **Planos:** criar, **Salvar plano** e marcar **Usar no cadastro** no plano de quem se cadastra
-   sozinho. O preço mínimo é R$ 5,00. O preço e o intervalo travam quando alguém assina.
-4. **Régua:** dias de tolerância (5 a 30, padrão 7).
-5. **Compra de teste** numa empresa de teste, pela tela do cliente (Configurações › Plano e
-   cobrança). Os detalhes de cada provedor estão no guia.
-6. **Publicar:** trocar pela chave de produção em Conexão.
-7. **Pôr cada cliente num plano:** ao criar a empresa (Plano de cobrança) ou em Tenants › empresa
-   › card Cobrança.
-8. **Cliente que não vai entrar no sistema:** Tenants › empresa › card Cobrança › **Gerar link de
-   pagamento** (no Asaas, com o CPF/CNPJ de quem paga) e **Copiar link de pagamento** para o WhatsApp.
+1. **Enable:** dashboard › Optional features › Customer billing. Existing companies are exempt.
+2. **Connect** under Billing › Connection using a **test key**: Stripe (`sk_test_` or `rk_test_`)
+   or Asaas sandbox (`$aact_hmlg_`). Confirm the MODO DE TESTE badge appears.
+3. **Plans:** create a plan, click **Salvar plano**, and select **Usar no cadastro** for the plan
+   assigned to self-signups. The minimum price is R$ 5.00. Price and interval are locked after the
+   first subscription.
+4. **Dunning schedule:** set the grace period (5–30 days, default 7).
+5. **Test purchase** on a test company through the customer screen (Settings › Plan and billing).
+   Provider-specific details are in the guide.
+6. **Go live:** replace the test key with the production key under Connection.
+7. **Assign each customer a plan:** when creating the company (Billing plan) or under Tenants ›
+   company › Billing card.
+8. **Customer who will not use the system:** Tenants › company › Billing card › **Gerar link de
+   pagamento** (in Asaas, use the payer's CPF/CNPJ), then **Copiar link de pagamento** to send it
+   through WhatsApp.
 
 ## Common mistakes and what to tell the user
 
 | What the user says or sees | What it means | What to do |
 |---|---|---|
-| "Quem se cadastra não tem teste grátis" (e usa de graça, sem limite) | Faltou **Usar no cadastro** | Aba Planos, no plano certo |
-| "Testar e conectar não liga" | Falta colar a chave, ou o endereço da instalação não é https público | Se a tela avisa que o provedor "só avisa pagamentos num endereço https público", confira `NEXT_PUBLIC_APP_URL` no `.env` da instalação: tem de ser o `https://` do domínio. Abrir o painel por outro endereço não resolve |
-| "Falta um passo: cadastre o aviso de pagamento no Asaas" | O Asaas recusou o cadastro automático do aviso | Seguir o quadro da tela; o token aparece uma vez só |
-| "O cliente não consegue assinar pelo Asaas" | Falta CPF ou CNPJ válido | Campo "CPF ou CNPJ de quem paga" |
-| "O cliente recebeu dois avisos de cobrança" | Pode ser o aviso padrão do Asaas, além do do sistema | O sistema pede ao Asaas que não avise, mas a entrega não foi medida. Se incomodar, desligue os avisos desse cliente no painel do Asaas |
-| "Quero mudar o preço do plano" | O preço trava depois da primeira assinatura | Arquivar e criar outro |
-| "O cliente trocou de plano e não mudou nada" | Depois do teste, a troca vira na próxima cobrança paga | Explicar; é proposital |
-| "Não deixa trocar de mensal para anual" | Troca só entre planos do mesmo intervalo | Cancelar e assinar o plano novo |
-| "Conectou, mas o cliente não consegue assinar" (Stripe, chave `rk_`) | A chave restrita sem escrita em **produtos** | Gerar a chave restrita com produtos, ou usar a `sk_` |
-| "A empresa foi suspensa, quero liberar já" | A régua só reativa quando o pagamento chega | Tenants › empresa › Cobrança: Dar prazo ou Tornar isenta |
-| "Faixa: suas empresas reais ainda não conseguem pagar" | A conexão está com a chave de teste | Fazer a compra de teste e publicar |
-| "Preciso emitir nota fiscal" | O sistema não emite | É do revendedor; o Asaas oferece emissão na conta dele, a combinar com o contador |
+| "Quem se cadastra não tem teste grátis" (but they can use it free without a limit) | **Usar no cadastro** is missing | Plans tab, on the correct plan |
+| "Testar e conectar não liga" | The key is missing, or the installation URL is not publicly accessible over HTTPS | If the screen says the provider "só avisa pagamentos num endereço https público", check `NEXT_PUBLIC_APP_URL` in the installation's `.env`: it must be the domain's `https://` URL. Opening the dashboard through another address will not help. |
+| "Falta um passo: cadastre o aviso de pagamento no Asaas" | Asaas rejected automatic notice registration | Follow the on-screen instructions; the token is shown only once. |
+| "O cliente não consegue assinar pelo Asaas" | A valid CPF or CNPJ is missing | "CPF ou CNPJ de quem paga" field |
+| "O cliente recebeu dois avisos de cobrança" | The system's notice may be in addition to Asaas's default notice | The system asks Asaas not to send one, but delivery has not been measured. If it causes a problem, disable notices for this customer in the Asaas dashboard. |
+| "Quero mudar o preço do plano" | Price is locked after the first subscription | Archive the plan and create another |
+| "O cliente trocou de plano e não mudou nada" | After the trial, the change takes effect on the next successful payment | Explain that this is intentional |
+| "Não deixa trocar de mensal para anual" | Changes are allowed only between plans with the same billing interval | Cancel and subscribe to the new plan |
+| "Conectou, mas o cliente não consegue assinar" (Stripe, `rk_` key) | The restricted key lacks write access to **products** | Generate a restricted key with product access, or use `sk_` |
+| "A empresa foi suspensa, quero liberar já" | The dunning schedule reactivates access only when payment arrives | Tenants › company › Billing: extend the deadline or mark as exempt |
+| "Faixa: suas empresas reais ainda não conseguem pagar" | The connection still uses a test key | Complete a test purchase and switch to production |
+| "Preciso emitir nota fiscal" | The system does not issue invoices | This is the reseller's responsibility; Asaas offers invoice issuance in its account, to be arranged with an accountant. |
 
 ## Contract and LGPD
 
