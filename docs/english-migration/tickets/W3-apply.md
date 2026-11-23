@@ -43,6 +43,12 @@ Known traps (reported by the W2 tickets):
 4. Gate: typecheck, `pnpm lint`, `pnpm test:unit`.
 
 ## W3-02 — apply folder and file moves
+
+**Map semantics** (verified by Claude when merging #16, by replaying all 7,223 moves on the real file list: 0 collisions, 0 missing sources, no URL route renamed):
+- Entries are **sequential**: each `from` is the path *after* all earlier moves.
+- Apply them strictly in order.
+- `rename.mjs moves` resolves every entry against the *current* tree, so run it in chunks: a chunk must not contain an entry whose `from` depends on another entry in the same chunk. Simplest: one chunk per top-level folder move, then the file moves for that subtree.
+- Some test file names are clumsy translations (e.g. `mfa-without-second-ida-on-gotrue`). Polishing them is optional; it can happen in G1 by editing the map before W3-02.
 1. Split `maps/03-paths.json` into chunks of about 10 folders, keeping its order. Per chunk:
    - `node tools/english-migration/rename.mjs moves <chunk> --dry`
    - then the same command without `--dry`
@@ -98,6 +104,12 @@ Known traps (reported by the W2 tickets):
 4. Tag `en-w3-db`.
 
 ## W3-06 — apply route map
+
+**Map semantics** (verified by Claude when merging #15, by replaying the map on top of the W3-02 layout):
+- Unlike the paths map, every entry is **original path → final path** (children name their parent's *old* folder).
+- Apply **deepest-first** (sort by path depth, descending).
+- A parent entry whose folder is already empty after its children moved is a no-op; skip it (5 such entries: `admin/cobranca`, `agencia`, `agencia/sessao`, `honorarios/parcelas`, `cobranca`).
+- `external` lists 120 URLs called from outside (webhooks, OAuth callbacks, MCP). Each must be updated where it is registered.
 1. Per route group (one commit each):
    - `git mv` the folder
    - update every `href`, `router.push`, `redirect`, `fetch`, `revalidatePath`

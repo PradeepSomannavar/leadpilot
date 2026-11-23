@@ -90,8 +90,8 @@ Shell/SQL comments — [tickets/W1-SH-SQL.md](tickets/W1-SH-SQL.md):
 - [x] W2-EXP-07 (#9 — 632 entries, 14 terms)
 - [x] W2-EXP-08 (#11 — 1313 entries)
 - [x] W2-EXP-09 (#13 — 797 entries, 6 terms)
-- [ ] W2-PATHS
-- [ ] W2-ROUTES
+- [x] W2-PATHS (#16 — 7,223 moves, replay-verified)
+- [x] W2-ROUTES (#15 — 218 routes + 120 external URLs; apply deepest-first)
 - [ ] W2-DB-01
 - [ ] W2-DB-02
 - [ ] W2-DB-03
