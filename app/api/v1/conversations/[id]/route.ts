@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET   /api/v1/conversations/[id] — single conversation (handler em ../_handler.ts)
- * PATCH /api/v1/conversations/[id] — update status e/ou tags (handler em ../_handler.ts)
+ * GET   /api/v1/conversations/[id] — single conversation (handler in ../_handler.ts)
+ * PATCH /api/v1/conversations/[id] — update status and/or tags (handler in ../_handler.ts)
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -20,45 +20,45 @@ import { getConversationHandler, patchConversationHandler } from "../_handler";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
 /**
- * O `[id]` da rota é INPUT EXTERNO — tanto quanto um body — e por isso passa por
- * Zod antes de virar consulta (doutrina: "Zod valida todo input externo").
+ * The route's `[id]` is EXTERNAL INPUT — just like a body — so it passes through
+ * Zod before becoming a query (doctrine: "Zod validates all external input").
  */
-function idInvalido(id: string): boolean {
+function isInvalidId(id: string): boolean {
   return !z.uuid().safeParse(id).success;
 }
 
-export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
   const supabase = await createClient();
 
   const {
     data: { user },
-    error: authErr,
+    error: authError,
   } = await supabase.auth.getUser();
-  if (authErr || !user) {
+  if (authError || !user) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
 
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
-  const ativa = await orgAtivaDaApi(authUser, requestId);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
+  const activeOrganization = await orgAtivaDaApi(authUser, requestId);
+  if (!activeOrganization.ok) return activeOrganization.response;
+  const activeOrg = activeOrganization.org;
   if (!activeOrg) {
     return fail("no_active_org", t("No active organization."), 403, { requestId });
   }
-  if (idInvalido(id)) {
+  if (isInvalidId(id)) {
     return fail("not_found", "Conversation not found.", 404, { requestId });
   }
 
   try {
-    const conv = await getConversationHandler(
+    const conversation = await getConversationHandler(
       supabase,
       {
         organization_id: activeOrg.orgId,
@@ -68,19 +68,19 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
       },
       id,
     );
-    // Mesma razão da listagem: o nome entra na borda HTTP, não no handler que o
-    // MCP compartilha. Aqui é UM lookup, não N.
-    const [comNome] = await comNomeDoAtendente(activeOrg.orgId, [conv]);
-    return ok(comNome ?? conv, { requestId });
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, { requestId });
+    // Same reason as the list endpoint: the name is added at the HTTP boundary,
+    // not in the handler shared by MCP. This is ONE lookup, not N.
+    const [withAgentName] = await comNomeDoAtendente(activeOrg.orgId, [conversation]);
+    return ok(withAgentName ?? conversation, { requestId });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, { requestId });
     }
-    throw err;
+    throw error;
   }
 }
 
-export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function PATCH(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -93,25 +93,25 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (!authz.ok) return authz.response;
   const user = authz.user;
   const activeOrg = authz.org;
-  if (idInvalido(id)) {
+  if (isInvalidId(id)) {
     return fail("not_found", "Conversation not found.", 404, { requestId });
   }
 
   let input;
   try {
     input = await validateRequest(patchConversationSchema, req);
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, {
-        details: err.details as Record<string, unknown> | undefined,
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, {
+        details: error.details as Record<string, unknown> | undefined,
         requestId,
       });
     }
-    throw err;
+    throw error;
   }
 
   try {
-    const conv = await patchConversationHandler(
+    const conversation = await patchConversationHandler(
       supabase,
       {
         organization_id: activeOrg.orgId,
@@ -122,11 +122,11 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       id,
       input,
     );
-    return ok(conv, { requestId });
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, { requestId });
+    return ok(conversation, { requestId });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, { requestId });
     }
-    throw err;
+    throw error;
   }
 }
