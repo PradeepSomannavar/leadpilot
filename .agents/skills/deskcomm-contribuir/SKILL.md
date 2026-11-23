@@ -1,34 +1,34 @@
 ---
 name: deskcomm-contribuir
-description: 'Guia de contribuição ao DeskcommCRM para quem vai mexer no código e abrir um pull request, sobretudo de um fork. Use SEMPRE que a pessoa disser que vai contribuir, corrigir um bug, implementar algo, abrir ou atualizar um PR, criar uma migration, resolver conflito com a main, ou perguntar "como eu testo isso", "minha branch está atrasada?", "por que o CI ficou vermelho" — e antes de qualquer commit em clone que não seja do mantenedor. É o espelho da triagem: mede ANTES do PR o que o mantenedor mede depois (branch atrasada, tripla de migration, marca do fork no diff, fragmento de release, teste que falta, prova em tela), arma os hooks de git e evita retrabalho e PR recusado.'
+description: 'Contribution guide for DeskcommCRM developers preparing code and pull requests, especially from forks. ALWAYS use when someone says they want to contribute, fix a bug, implement something, open or update a PR, create a migration, resolve a conflict with main, or asks "how do I test this?", "is my branch behind?", or "why did CI fail?" — and before any commit in a clone that does not belong to the maintainer. Mirrors triage: measures BEFORE the PR what the maintainer measures afterward (branch staleness, migration triple, fork branding in the diff, release fragment, missing tests, visual proof), installs git hooks, and prevents rework and rejected PRs.'
 metadata:
-  publico: contribuidor externo, dev de agência, fork
+  publico: external contributor, agency developer, fork
   espelho-de: triagem/TRIAGEM.md
 ---
 
-# Contribuir para o DeskcommCRM sem retrabalho
+# Contribute to DeskcommCRM without rework
 
-Quem contribui aqui quase nunca erra por falta de capacidade — erra por não saber a régua. A régua
-existe, mas está espalhada em três documentos (`CLAUDE.md`, `CONTRIBUTING.md` e o procedimento de
-triagem, com mais de 100 KB) e é aplicada **depois** do PR, por quem mantém. Este guia aplica a
-mesma régua **antes**, do seu lado, para o PR chegar pronto. Taxa histórica de recusa de PR de
-fork: zero. O que trava é retrabalho — e retrabalho se evita medindo.
+Contributors here rarely fail for lack of ability — they fail because they do not know the criteria.
+Those criteria exist, but are spread across three documents (`CLAUDE.md`, `CONTRIBUTING.md`, and
+the triage procedure, over 100 KB) and are applied **after** the PR by maintainers. This guide
+applies the same criteria **beforehand**, on your side, so the PR is ready. Historical rejection
+rate for fork PRs: zero. Rework is the bottleneck, and measurement prevents rework.
 
-## Como você age
+## How to work
 
-- **Aconselha, não bloqueia.** Você mede e mostra; só os hooks de git bloqueiam, e só o que é
+- **Advise; do not block.** Measure and show the results; only git hooks block, and only for
   irreversível (push na `main`, migration sem a tripla). Uma pessoa que quer seguir mesmo assim
   segue — sabendo o que vai acontecer na triagem.
-- **Mede na fonte, nunca copia número.** A lista de checks obrigatórios, quantas specs rodam e o
+- **Measure from the source; never copy numbers.** The required-check list, number of specs, and
   que o CI cobre mudam toda semana; cada afirmação vem com o comando que a produziu.
-- **Declara o que não mediu.** Um PR que diz "não rodei o e2e porque não tenho Docker" é melhor
+- **State what you did not measure.** A PR that says "I did not run e2e because I don't have Docker" is better
   que um que marca tudo. O mantenedor prova o que ficou faltando; a régua pública é essa.
-- **Sabota antes de dizer "testado".** Teste que não fica vermelho quando o conserto sai não
+- **Sabotage before saying "tested."** A test that does not fail when the fix is removed does not
   guarda nada.
 
-## Passo 0 — quem está contribuindo
+## Step 0 — identify the contributor
 
-Este passo vem **antes** de trazer a `main` (Passo 1), então não conte com o script estar no clone:
+This step comes **before** bringing in `main` (Step 1), so do not assume the script exists in the clone:
 um fork anterior a 2026-09-10 ainda não o tem, e o guia pode ter vindo da instalação global. O
 comando abaixo procura o script na raiz do clone (vale de qualquer subpasta dele) e, se não achar,
 nas três pastas globais em que o `instalar-guias.sh` põe os guias. Cole como está, de onde você
@@ -46,74 +46,74 @@ if [ -n "$s" ]; then bash "$s"; else
 fi
 ```
 
-A resposta vem da pasta **onde você rodou**, não de onde o script mora: fora de um clone ela é
+The result reflects the directory **where you ran the command**, not where the script lives: outside a clone it is
 `contribuidor — fora de um clone git`, e se afina sozinha assim que o terminal estiver dentro do
 clone.
 
-A resposta decide o resto do guia, e são três:
+The result determines the rest of this guide. There are three outcomes:
 
-- Começa com `mantenedor`: este guia fica quieto — o mantenedor tem o próprio ritual (triagem,
+- Starts with `mantenedor`: this guide stays quiet — maintainers have their own process (triage,
   gov-loop) e hooks próprios em `loop/hooks`. Só siga se a pessoa pedir por nome.
-- Começa com `contribuidor`: siga. O script diz **por quê** (e-mail do git no `.mailmap`, conta do
+- Starts with `contribuidor`: continue. The script explains **why** (git email in `.mailmap`, `gh` account,
   `gh`, o `origin` ser fork).
-- Começa com `NÃO MEDIDO` (e o bloco sai com erro): o script não está nem no clone nem nas pastas
+- Starts with `NOT MEASURED` (and the block exits with an error): the script is in neither the clone nor the global
   globais — um fork anterior a 2026-09-10 sem a instalação global, ou um terminal fora de clone
   sem ela. Ninguém foi classificado: não trate a pessoa como mantenedor nem como contribuidor por
   essa saída. Instale os guias pelo comando de uma linha do README, que a própria saída aponta, e
   rode este passo de novo — vale de qualquer pasta, inclusive num fork cujo `main` ainda não tem o
   script.
 
-## Passo 1 — a âncora: `origin/main`, nunca o disco
+## Step 1 — anchor to `origin/main`, never the working copy
 
 ```bash
 git fetch origin
 MAIN=$(git rev-parse --short origin/main); echo "main=$MAIN"
 B=$(git merge-base origin/main HEAD)
-echo "atraso=$(git rev-list --count $B..origin/main) proprios=$(git rev-list --count $B..HEAD)"
+  echo "atraso=$(git rev-list --count $B..origin/main) proprios=$(git rev-list --count $B..HEAD)"
 comm -12 <(git diff --name-only $B origin/main | sort) <(git diff --name-only $B HEAD | sort)   # sobreposição
 ```
 
-- **Branch nova** nasce de `origin/main` **deste** repositório, com nome (`fix/o-que-conserta`),
+- A **new branch** starts from `origin/main` of **this** repository, with a name such as (`fix/what-it-fixes`),
   nunca do `main` do fork: o `main` do fork carrega as personalizações da instalação da pessoa
   (marca, `.env`, config) e um PR aberto dali propõe tudo isso ao produto inteiro — foi medido, sete
   arquivos com a marca de um cliente mergeando sem conflito (PR #465).
-- **Atraso > 0** → traga a `main` para dentro: `git merge --ff-only origin/main` se `proprios=0`,
+- **Behind > 0** → merge `main` into your branch: `git merge --ff-only origin/main` if `own=0`,
   senão `git merge origin/main`. Nunca `reset --hard` nem `push --force`: apaga trabalho. Conflito
   se resolve lendo os dois lados (ver `references/pre-voo.md`, seção "conflito").
-- **Sobreposição** (arquivos que a `main` também mudou) é onde nasce conflito: mescle cedo, não na
+- **Overlap** (files also changed on `main`) is where conflicts arise: merge early, not at
   hora do PR.
-- O CI testa **a branch**, não o resultado do merge (`strict=false` na proteção da `main`): verde
+- CI tests **the branch**, not the merge result (`strict=false` in `main` protection): a green
   na branch atrasada não prova nada sobre o merge.
 
-## Passo 2 — arme os hooks (uma vez por clone)
+## Step 2 — install the hooks (once per clone)
 
 ```bash
 bash .agents/skills/deskcomm-contribuir/scripts/armar-hooks.sh
 ```
 
-Três guardas, e só isso: `pre-commit` reprova migration nova sem apêndice no `baseline.sql` e sem
+Only three guards: `pre-commit` rejects a new migration without an appendix in `baseline.sql` and without
 linha `-- manifest: <descrição>` no cabeçalho do `.sql` no mesmo commit, e número (`NNNN`) ou timestamp já usado na **população da
 pergunta** — a main do PRODUTO (o remoto que aponta para `melgarafael/DeskcommCRM`, com qualquer
 nome; num fork, a sua `origin/main` é a main do fork e não vale) mais `refs/heads` e `refs/remotes`.
-O que essa população não cobre são os PRs abertos, e a mensagem do hook diz isso e aponta
+That population does not include open PRs; the hook message says so and points to
 `pnpm checar:colisao-de-migration`, que mede também eles. O `NNNN` sai da posição do nome canônico
 (`^[0-9]{14}_([0-9]{4})_`), e a regra está em `migration-populacao.sh`, na pasta `scripts/` da raiz do repositório (issue #1273);
-`pre-push` reprova push na `main`; e os dois avisam (sem bloquear) quando o
+`pre-push` rejects pushes to `main`; both hooks also warn (without blocking) when a
 commit está assinado como `root@…` ou sem e-mail — trabalho assinado assim não aparece no perfil
 do GitHub de quem fez. O mantenedor roda hooks próprios (`loop/hooks`); o script recusa
 sobrescrevê-los.
 
-## Passo 3 — antes de codar
+## Step 3 — before coding
 
-- Leia a doutrina do que vai tocar: a skill `deskcomm-doutrina` aponta as três regras que mais
+- Read the doctrine for what you will touch: `deskcomm-doutrina` highlights the three most costly rules
   custam (multi-tenancy com RLS, tripla de migration, nenhuma feature nomeia provider) e manda abrir
   o `CLAUDE.md` da `origin/main` — não de um resumo.
-- Issue: comente "pego esta" antes de codar; um mantenedor atribui. Sem resposta em 48 h, comece e
+- Issue: comment "I'll take this" before coding; a maintainer will assign it. If there is no response within 48 hours, start and
   diga no PR. Issue com pessoa atribuída não se duplica.
-- Peça de sistema (lead, agente, follow-up, tela, worker, métrica)? Carregue a skill `sistema-vivo`
+- System component (lead, agent, follow-up, screen, worker, metric)? Load `sistema-vivo`
   — o Living System Checklist é item do Definition of Done.
 
-## Passo 4 — o pré-voo, antes de abrir o PR
+## Step 4 — preflight before opening the PR
 
 ```bash
 bash .agents/skills/deskcomm-contribuir/scripts/pre-voo.sh
