@@ -104,30 +104,30 @@ async function withOwnerAgents(
 
 /** Adds the agent's proposed next action to the leads that received it. */
 /** Opens one inbox item per ownerless proposal — at most one per contact. */
-async function avisaAmbiguas(
+async function notifyAmbiguousProposals(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
-  ambiguas: PropostaAmbigua[],
+  ambiguousProposals: PropostaAmbigua[],
 ): Promise<void> {
-  if (ambiguas.length === 0) return;
+  if (ambiguousProposals.length === 0) return;
 
-  const { data: jaAbertos } = await buscaEmLotes(
-    ambiguas.map((a) => a.contact_id),
-    (lote) =>
+  const { data: alreadyOpen } = await buscaEmLotes(
+    ambiguousProposals.map((a) => a.contact_id),
+    (batch) =>
       supabase
         .from("agent_inbox_items")
         .select("ref_id")
         .eq("organization_id", organizationId)
         .eq("kind", "next_action_ambiguous")
         .eq("status", "open")
-        .in("ref_id", lote),
+        .in("ref_id", batch),
   );
-  const abertos = new Set(
-    ((jaAbertos ?? []) as Array<{ ref_id: string }>).map((r) => r.ref_id),
+  const openContactIds = new Set(
+    ((alreadyOpen ?? []) as Array<{ ref_id: string }>).map((r) => r.ref_id),
   );
 
-  const newItems = ambiguas
-    .filter((a) => !abertos.has(a.contact_id))
+  const newItems = ambiguousProposals
+    .filter((a) => !openContactIds.has(a.contact_id))
     .map((a) => ({
       organization_id: organizationId,
       kind: "next_action_ambiguous",
@@ -153,14 +153,14 @@ async function withScores(
 
   const { data, error } = await buscaEmLotes(
     leads.map((l) => l.id),
-    (lote) =>
+    (batch) =>
       supabase
         .from("crm_lead_scores")
         .select(
           "lead_id, ai_probability, ai_probability_reason, ai_probability_band, ai_probability_evidence, ai_probability_at",
         )
         .eq("organization_id", organizationId)
-        .in("lead_id", lote),
+        .in("lead_id", batch),
   );
   if (error) return { leads, error: error.message };
 
@@ -198,7 +198,7 @@ async function withScores(
 }
 
 /** Adds the contact's most recent conversation — the board's shortcut to the inbox. */
-async function withConversations(
+async function withConversas(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
   leads: Lead[],
@@ -208,12 +208,12 @@ async function withConversations(
 
   // Batch the reads; ordering still matters: every conversation for a contact
   // lands in the same batch, and "first seen wins" applies WITHIN each contact.
-  const { data, error } = await buscaEmLotes(contactIds, (lote) =>
+  const { data, error } = await buscaEmLotes(contactIds, (batch) =>
     supabase
       .from("conversations")
       .select("id, contact_id, last_message_preview, last_message_at, unread_count_for_assignee, tags")
       .eq("organization_id", organizationId)
-      .in("contact_id", lote)
+      .in("contact_id", batch)
       .order("last_message_at", { ascending: false, nullsFirst: false }),
   );
   if (error) return { leads, error: error.message };
@@ -228,13 +228,13 @@ async function withConversations(
     unread_count_for_assignee: number | null;
     tags: string[] | null;
   }>) {
-    // Os marcadores somam TODAS as conversas; a linha do card é só a mais recente.
+    // Tags come from ALL conversations; the card shows only the most recent one.
     for (const tag of row.tags ?? []) {
       const contactTags = tagsByContact.get(row.contact_id) ?? new Set<string>();
       contactTags.add(tag);
       tagsByContact.set(row.contact_id, contactTags);
     }
-    // Primeira vista vence: a consulta já veio ordenada por atividade.
+    // First seen wins: the query already sorts by activity.
     if (conversationsByContact.has(row.contact_id)) continue;
     conversationsByContact.set(row.contact_id, {
       id: row.id,
@@ -247,13 +247,13 @@ async function withConversations(
   return {
     leads: leads.map((lead) => {
       if (!lead.contact_id) return lead;
-      const conversation = conversationsByContact.get(lead.contact_id);
+      const conversa = conversationsByContact.get(lead.contact_id);
       const tags = tagsByContact.get(lead.contact_id);
       return {
         ...lead,
         // `null`, never absent: no conversation means "there is no conversation",
         // which tells the card and dossier to show "Open conversation" (#1993).
-        conversa: conversation ?? null,
+        conversa: conversa ?? null,
         // Empty values are omitted, like `contact_tags`, so the payload stays lean.
         ...(tags && tags.size > 0 ? { conversation_tags: [...tags] } : {}),
       };
@@ -262,7 +262,7 @@ async function withConversations(
   };
 }
 
-/** Anexa os marcadores do CONTATO — a outra caixa de marcador do produto. */
+/** Adds CONTACT tags, the other type of tag shown in the product. */
 async function withMarcadoresDoContato(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
@@ -273,28 +273,28 @@ async function withMarcadoresDoContato(
   ];
   if (contactIds.length === 0) return { leads: leadsDoQuadro, error: null };
 
-  const { data, error } = await buscaEmLotes(contactIds, (lote) =>
+  const { data, error } = await buscaEmLotes(contactIds, (batch) =>
     supabase
       .from("contacts")
       .select("id, tags, phone_number, email, custom_fields, is_anonymized")
       .eq("organization_id", organizationId)
-      .in("id", lote),
+      .in("id", batch),
   );
   if (error) return { leads: leadsDoQuadro, error: error.message };
 
   const linhas = (data ?? []) as Array<{ id: string; tags: string[] | null } & LinhaDoContatoNoQuadro>;
   const leads = anexarDadosDoContato(leadsDoQuadro, linhas);
 
-  const porContato = new Map<string, string[]>();
+  const byContact = new Map<string, string[]>();
   for (const row of linhas) {
     const tags = row.tags ?? [];
-    if (tags.length > 0) porContato.set(row.id, tags);
+    if (tags.length > 0) byContact.set(row.id, tags);
   }
-  if (porContato.size === 0) return { leads, error: null };
+  if (byContact.size === 0) return { leads, error: null };
 
   return {
     leads: leads.map((lead) => {
-      const contact_tags = lead.contact_id ? porContato.get(lead.contact_id) : undefined;
+      const contact_tags = lead.contact_id ? byContact.get(lead.contact_id) : undefined;
       return contact_tags ? { ...lead, contact_tags } : lead;
     }),
     error: null,
@@ -312,17 +312,17 @@ async function withNextActions(
   ];
   if (contactIds.length === 0) return { leads, error: null };
 
-  const [{ data: estados, error: estadosErr }, { data: candidatos, error: candErr }] =
+  const [{ data: contactStates, error: contactStatesError }, { data: candidates, error: candErr }] =
     await Promise.all([
-      buscaEmLotes(contactIds, (lote) =>
+      buscaEmLotes(contactIds, (batch) =>
         supabase
           .from("lead_state")
           .select("contact_id, next_action, next_action_seq, updated_at")
           .eq("organization_id", organizationId)
-          .in("contact_id", lote)
+          .in("contact_id", batch)
           .not("next_action", "is", null),
       ),
-      buscaEmLotes(contactIds, (lote) =>
+      buscaEmLotes(contactIds, (batch) =>
         supabase
           .from("crm_leads")
           .select(
@@ -330,36 +330,36 @@ async function withNextActions(
           )
           .eq("organization_id", organizationId)
           .eq("status", "open")
-          .in("contact_id", lote),
+          .in("contact_id", batch),
       ),
     ]);
-  if (estadosErr) return { leads, error: estadosErr.message };
+  if (contactStatesError) return { leads, error: contactStatesError.message };
   if (candErr) return { leads, error: candErr.message };
-  if (!estados || estados.length === 0) return { leads, error: null };
+  if (!contactStates || contactStates.length === 0) return { leads, error: null };
 
-  const { porLead, ambiguas } = roteiaProximasAcoes(
-    estados as EstadoDoContato[],
-    (candidatos ?? []) as Array<LeadCandidate & { contact_id: string | null }>,
+  const { porLead: byLead, ambiguas: ambiguousProposals } = roteiaProximasAcoes(
+    contactStates as EstadoDoContato[],
+    (candidates ?? []) as Array<LeadCandidate & { contact_id: string | null }>,
     { defaultPipelineId },
   );
 
-  // Recusar o palpite não pode virar silêncio: a proposta que não achou dono vai
-  // para a caixa, onde um humano desambigua.
-  await avisaAmbiguas(supabase, organizationId, ambiguas);
+  // Refusing to guess must not become silence: a proposal without an owner goes
+  // to the inbox so a human can resolve it.
+  await notifyAmbiguousProposals(supabase, organizationId, ambiguousProposals);
 
-  if (porLead.size === 0) return { leads, error: null };
+  if (byLead.size === 0) return { leads, error: null };
 
   return {
     leads: leads.map((lead) => {
-      const acao = porLead.get(lead.id);
-      return acao ? { ...lead, next_action: acao } : lead;
+      const action = byLead.get(lead.id);
+      return action ? { ...lead, next_action: action } : lead;
     }),
     error: null,
   };
 }
 
-/** Anexa o resumo das tarefas EM ABERTO de cada negócio — o selo do card. */
-async function withTarefas(
+/** Adds a summary of each deal's OPEN tasks for the card badge. */
+async function withTasks(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
   leads: Lead[],
@@ -367,67 +367,67 @@ async function withTarefas(
   const leadIds = leads.map((l) => l.id);
   if (leadIds.length === 0) return { leads, error: null, truncado: false };
 
-  // PAGINADO (#4321): `buscaEmLotes` sozinho quebra o `.in()` em lotes de 100
-  // ids, mas cada lote era UMA consulta sem `.range()` — e o PostgREST corta …
-  const { linhas, truncado, erro } = await lerPaginadoEmLotes<LinhaDaTarefaNoQuadro>(
+  // PAGINATED (#4321): `buscaEmLotes` alone splits `.in()` into batches of 100
+  // IDs, but each batch was ONE query without `.range()`, so PostgREST truncated it.
+  const { linhas: taskRows, truncado: truncated, erro: readError } = await lerPaginadoEmLotes<LinhaDaTarefaNoQuadro>(
     leadIds,
-    (lote, inicio, fim, contar) =>
+    (batch, start, end, includeCount) =>
       supabase
         .from("crm_tasks")
-        .select("lead_id, due_date, status", contar ? { count: "exact" } : undefined)
+        .select("lead_id, due_date, status", includeCount ? { count: "exact" } : undefined)
         .eq("organization_id", organizationId)
-        .in("lead_id", lote)
+        .in("lead_id", batch)
         .in("status", ["pending", "in_progress"])
         .order("id")
-        .range(inicio, fim),
+        .range(start, end),
   );
-  if (erro) return { leads, error: erro, truncado: false };
+  if (readError) return { leads, error: readError, truncado: false };
 
   return {
-    leads: anexarTarefasAosNegocios(leads, linhas),
+    leads: anexarTarefasAosNegocios(leads, taskRows),
     error: null,
-    truncado,
+    truncado: truncated,
   };
 }
 
-/** Anexa a cada negócio do quadro o que os campos `file` do funil têm (#2829). */
+/** Adds the contents of the pipeline's `file` fields to each deal on the board (#2829). */
 async function withAnexos(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
   leads: Lead[],
-  campos: ReturnType<typeof camposDeArquivoDoNegocio>,
+  fields: ReturnType<typeof camposDeArquivoDoNegocio>,
 ): Promise<{ leads: Lead[]; error: string | null; truncado: boolean }> {
-  if (leads.length === 0 || campos.length === 0) return { leads, error: null, truncado: false };
+  if (leads.length === 0 || fields.length === 0) return { leads, error: null, truncado: false };
 
   const leadIds = leads.map((l) => l.id);
-  const chaves = campos.map((campo) => campo.key);
+  const keys = fields.map((field) => field.key);
 
-  // Paginado pelo mesmo motivo das tarefas (#4321): os anexos de 100 negócios
-  // também crescem com o filho e também eram cortados em 1.000 por lote.
-  const { linhas, truncado, erro } = await lerPaginadoEmLotes<LinhaDoAnexoNoQuadro>(
+  // Paginated for the same reason as tasks (#4321): 100 deals can have many
+  // attachments, and these were also truncated at 1,000 per batch.
+  const { linhas: attachmentRows, truncado: truncated, erro: readError } = await lerPaginadoEmLotes<LinhaDoAnexoNoQuadro>(
     leadIds,
-    (lote, inicio, fim, contar) =>
+    (batch, start, end, includeCount) =>
       supabase
         .from("crm_lead_attachments")
-        .select("lead_id, field_key, id, file_name, mime_type, file_size, created_at", contar ? { count: "exact" } : undefined)
+        .select("lead_id, field_key, id, file_name, mime_type, file_size, created_at", includeCount ? { count: "exact" } : undefined)
         .eq("organization_id", organizationId)
-        .in("lead_id", lote)
-        .in("field_key", chaves)
+        .in("lead_id", batch)
+        .in("field_key", keys)
         .order("created_at", { ascending: true })
         .order("id")
-        .range(inicio, fim),
+        .range(start, end),
   );
-  if (erro) return { leads, error: erro, truncado: false };
+  if (readError) return { leads, error: readError, truncado: false };
 
   return {
-    leads: anexarAnexosAosNegocios(leads, linhas, campos) as Lead[],
+    leads: anexarAnexosAosNegocios(leads, attachmentRows, fields) as Lead[],
     error: null,
-    truncado,
+    truncado: truncated,
   };
 }
 
-/** As colunas do negócio que o quadro REALMENTE entrega (#4321). */
-const COLUNAS_DO_QUADRO = [
+/** The deal columns the board ACTUALLY returns (#4321). */
+const BOARD_COLUMNS = [
   "id",
   "organization_id",
   "pipeline_id",
@@ -474,10 +474,10 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
 
-  // O funil vem PRIMEIRO, sozinho: é desta linha — a única que a RLS do caller
-  // deixou passar — que sai a organização do quadro (#4321).
+  // Read the pipeline FIRST, on its own: the board's organization comes from
+  // this row, the only one the caller's RLS allowed through (#4321).
   const { data: pipeline, error: pipelineErr } = await supabase
     .from("crm_pipelines")
     .select("*")
@@ -488,39 +488,39 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const organizationId = (pipeline as Pipeline).organization_id;
 
-  const [{ data: stages, error: stagesErr }, leituraDosLeads] = await Promise.all([
+  const [{ data: stages, error: stagesErr }, leadRead] = await Promise.all([
     supabase
       .from("crm_stages")
       .select("*")
       .eq("pipeline_id", pipelineId)
       .eq("is_archived", false)
       .order("position"),
-    // O PostgREST corta TODA resposta em `max_rows` (1000, `supabase/config.toml`)
-    // sem erro:
-    lerPaginado<Lead>((inicio, fim, contar) =>
+    // PostgREST truncates EVERY response at `max_rows` (1000, `supabase/config.toml`)
+    // without an error:
+    lerPaginado<Lead>((start, end, includeCount) =>
       supabase
         .from("crm_leads")
-        // O genérico explícito (`<string, Lead>`) porque a lista de colunas é
-        // montada em tempo de execução: sem ele o tipo da linha vira
-        // `GenericStringError[]` e o `lerPaginado<Lead>` não fecha.
-        .select<string, Lead>(COLUNAS_DO_QUADRO, contar ? { count: "exact" } : undefined)
+        // The explicit generic (`<string, Lead>`) is needed because the column list
+        // is built at runtime: without it the rows are typed as
+        // `GenericStringError[]`, incompatible with `lerPaginado<Lead>`.
+        .select<string, Lead>(BOARD_COLUMNS, includeCount ? { count: "exact" } : undefined)
         .eq("organization_id", organizationId)
         .eq("pipeline_id", pipelineId)
         .neq("status", "archived")
         .order("position_in_stage")
         .order("id")
-        .range(inicio, fim),
+        .range(start, end),
     ),
   ]);
 
   if (stagesErr) return fail("internal_error", stagesErr.message, 500, { requestId });
-  if (leituraDosLeads.erro) {
-    return fail("internal_error", leituraDosLeads.erro, 500, { requestId });
+  if (leadRead.erro) {
+    return fail("internal_error", leadRead.erro, 500, { requestId });
   }
-  const leads = leituraDosLeads.linhas;
+  const leads = leadRead.linhas;
 
-  // Contato pessoal some do board mas a linha continua no banco (spec 21, etapa
-  // 8, decisão 2 — critério 4):
+  // Personal contacts disappear from the board, but their rows stay in the database
+  // (spec 21, step 8, decision 2 — criterion 4):
   const pessoais = await idsDeContatosPessoais(
     supabase,
     (pipeline as Pipeline).organization_id,
@@ -532,8 +532,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         )
       : ((leads ?? []) as Lead[]);
 
-  // A opção é POR FUNIL (`crm_pipelines.settings.ocultar_encerrados_dias`,
-  // lida do pipeline que a consulta acima já trouxe) e vem desligada:
+  // This setting is PER PIPELINE (`crm_pipelines.settings.ocultar_encerrados_dias`,
+  // read from the pipeline already loaded above) and is off by default:
   const leadsDoQuadro = recortaEncerradosAntigos(
     leadsVisiveis,
     diasDeRecorte((pipeline as Pipeline).settings),
@@ -550,9 +550,9 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("internal_error", leadsWithOwner.error, 500, { requestId });
   }
 
-  // O NOME do responsável humano (#3945, fatia 2): leituras fixas por quadro,
-  // nunca uma por card — ver `lib/kanban/nome-do-dono.ts`.
-  const leadsComNomeDoDono = await withOwnerUserNames(
+  // The human owner's NAME (#3945, part 2): a fixed number of reads per board,
+  // never one per card — see `lib/kanban/nome-do-dono.ts`.
+  const leadsWithOwnerNames = await withOwnerUserNames(
     (pipeline as Pipeline).organization_id,
     leadsWithOwner.leads,
   );
@@ -564,53 +564,53 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("is_default", true)
     .maybeSingle();
 
-  const leadsComAcao = await withNextActions(
+  const leadsWithAction = await withNextActions(
     supabase,
     (pipeline as Pipeline).organization_id,
-    leadsComNomeDoDono,
+    leadsWithOwnerNames,
     (pipelinePadrao as { id: string } | null)?.id ?? null,
   );
-  if (leadsComAcao.error) {
-    return fail("internal_error", leadsComAcao.error, 500, { requestId });
+  if (leadsWithAction.error) {
+    return fail("internal_error", leadsWithAction.error, 500, { requestId });
   }
 
-  const leadsComScore = await withScores(
+  const leadsWithScore = await withScores(
     supabase,
     (pipeline as Pipeline).organization_id,
-    leadsComAcao.leads,
+    leadsWithAction.leads,
   );
-  if (leadsComScore.error) {
-    return fail("internal_error", leadsComScore.error, 500, { requestId });
+  if (leadsWithScore.error) {
+    return fail("internal_error", leadsWithScore.error, 500, { requestId });
   }
 
-  // As tarefas entram NO MEIO da cadeia, e não no fim: a resposta continua
-  // saindo de `withMarcadoresDoContato`, a última etapa que as cercas do quadro …
-  const leadsComTarefas = await withTarefas(
+  // Tasks go in the MIDDLE of the chain, not at the end: the response still
+  // comes from `withMarcadoresDoContato`, the final step checked by the board guards.
+  const leadsWithTasks = await withTasks(
     supabase,
     (pipeline as Pipeline).organization_id,
-    leadsComScore.leads,
+    leadsWithScore.leads,
   );
-  if (leadsComTarefas.error) {
-    return fail("internal_error", leadsComTarefas.error, 500, { requestId });
+  if (leadsWithTasks.error) {
+    return fail("internal_error", leadsWithTasks.error, 500, { requestId });
   }
 
-  // Os anexos dos campos `file` (#2829) entram ANTES da conversa e dos
-  // marcadores, que seguem sendo a última etapa vigiada pelas cercas do quadro …
+  // Attachments from `file` fields (#2829) go BEFORE conversations and tags,
+  // which remain the final steps checked by the board guards.
   const leadsComAnexos = await withAnexos(
     supabase,
     (pipeline as Pipeline).organization_id,
-    leadsComTarefas.leads,
+    leadsWithTasks.leads,
     camposDeArquivoDoNegocio((pipeline as Pipeline).settings),
   );
   if (leadsComAnexos.error) {
     return fail("internal_error", leadsComAnexos.error, 500, { requestId });
   }
 
-  // O AVISO de recorte (#4321) soma TODAS as leituras do quadro que provam o
-  // próprio fim: os negócios, as tarefas e os anexos.
-  const truncado = leituraDosLeads.truncado || leadsComTarefas.truncado || leadsComAnexos.truncado;
+  // The truncation WARNING (#4321) combines ALL board reads that check for
+  // completeness: deals, tasks, and attachments.
+  const truncated = leadRead.truncado || leadsWithTasks.truncado || leadsComAnexos.truncado;
 
-  const leadsComConversa = await withConversations(
+  const leadsComConversa = await withConversas(
     supabase,
     (pipeline as Pipeline).organization_id,
     leadsComAnexos.leads,
@@ -635,13 +635,13 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       (lead) =>
         ocultarProvaMetaNaResposta(lead as unknown as Record<string, unknown>) as unknown as Lead,
     ),
-    // O AVISO anda com o corpo (#4321): quando a leitura não conseguiu provar o
-    // fim, quem desenha o quadro precisa saber que está vendo um recorte — o …
-    ...(truncado ? { truncado: true as const } : {}),
+    // The WARNING travels with the body (#4321): when the read cannot prove
+    // completeness, the board renderer needs to know it received a partial result.
+    ...(truncated ? { truncado: true as const } : {}),
   };
 
   return ok(board, {
     requestId,
-    headers: truncado ? { "X-Quadro-Truncado": "1" } : undefined,
+    headers: truncated ? { "X-Quadro-Truncado": "1" } : undefined,
   });
 }
