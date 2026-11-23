@@ -1,6 +1,6 @@
 /**
- * PATCH /api/v1/admin/cobranca/planos/[id] — editar, marcar como plano do
- * cadastro, arquivar e desarquivar (spec da cobrança do revendedor §2.2, §7g).
+ * PATCH /api/v1/admin/cobranca/planos/[id] — edit, mark as the sign-up plan,
+ * archive, or unarchive (reseller billing spec §2.2, §7g).
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -39,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const admin = createAdminClient();
   const { id } = await params;
-  // O id entra no filtro `.or()` abaixo como TEXTO: só uuid passa daqui.
+  // The ID enters the `.or()` filter below as TEXT: only UUIDs pass this point.
   if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(id).success) {
     return fail("not_found", "Plan not found", 404, { requestId });
   }
@@ -63,8 +63,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     (campos.preco_cents !== undefined && campos.preco_cents !== Number(atual.preco_cents)) ||
     (campos.intervalo !== undefined && campos.intervalo !== atual.intervalo);
   if (mudaACobranca) {
-    // ponytail: conferido na rota, sem gatilho. Uma atribuição que entre entre
-    // esta contagem e o UPDATE passa; gatilho em cobranca_planos se isso aparecer.
+    // Checked in the route, without a trigger. An assignment inserted between
+    // this count and the UPDATE can pass; add a cobranca_planos trigger if this occurs.
     const { count, error } = await admin
       .from("cobranca_assinaturas")
       .select("organization_id", { count: "exact", head: true })

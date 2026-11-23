@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 describe("PATCH /api/v1/admin/cobranca/planos/[id]", () => {
-  it("renomear não consulta assinantes, grava quem e quando, audita plano_salvo", async () => {
+  it("renaming does not query subscribers, saves who and when, and audits plano_salvo", async () => {
     const res = await PATCH(...pedido({ nome: "Essencial" }));
     expect(res.status).toBe(200);
     expect(consultouAssinantes()).toBe(false);
@@ -67,7 +67,7 @@ describe("PATCH /api/v1/admin/cobranca/planos/[id]", () => {
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.plano_salvo", resourceId: ID }));
   });
 
-  it("mudar o preço com assinante → 409 plano_com_assinantes; conta plano_id E plano_agendado_id; nada gravado", async () => {
+  it("changing price with a subscriber → 409 plano_com_assinantes; counts plano_id AND plano_agendado_id; nothing saved", async () => {
     m.assinantes = 2;
     const res = await PATCH(...pedido({ preco_cents: 5990 }));
     expect(res.status).toBe(409);
@@ -77,61 +77,61 @@ describe("PATCH /api/v1/admin/cobranca/planos/[id]", () => {
     expect(updates()).toEqual([]);
   });
 
-  it("mudar o intervalo com assinante também trava", async () => {
+  it("changing the interval is also blocked when there is a subscriber", async () => {
     m.assinantes = 1;
     expect((await PATCH(...pedido({ intervalo: "ano" }))).status).toBe(409);
     expect(updates()).toEqual([]);
   });
 
-  it("mudar o preço SEM assinante grava", async () => {
+  it("changing the price with NO subscribers saves", async () => {
     expect((await PATCH(...pedido({ preco_cents: 5990 }))).status).toBe(200);
     expect(argumentos(updates()[0]!, "update")?.[0]).toMatchObject({ preco_cents: 5990 });
   });
 
-  it("mandar o MESMO preço não conta como mudança", async () => {
+  it("sending the SAME price does not count as a change", async () => {
     m.assinantes = 5;
     expect((await PATCH(...pedido({ preco_cents: 4990, nome: "Básico 2" }))).status).toBe(200);
     expect(consultouAssinantes()).toBe(false);
   });
 
-  it("arquivar grava arquivado_em e audita plano_arquivado", async () => {
+  it("archiving saves arquivado_em and audits plano_arquivado", async () => {
     expect((await PATCH(...pedido({ arquivado: true }))).status).toBe(200);
     expect(typeof (argumentos(updates()[0]!, "update")?.[0] as Record<string, unknown>).arquivado_em).toBe("string");
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.plano_arquivado" }));
   });
 
-  it("desarquivar zera arquivado_em e audita plano_salvo", async () => {
+  it("unarchiving clears arquivado_em and audits plano_salvo", async () => {
     m.atual = { ...ATUAL, arquivado_em: "2026-09-01T00:00:00Z" };
     expect((await PATCH(...pedido({ arquivado: false }))).status).toBe(200);
     expect(argumentos(updates()[0]!, "update")?.[0]).toMatchObject({ arquivado_em: null });
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.plano_salvo" }));
   });
 
-  it("dois planos do cadastro → 409 state_conflict", async () => {
+  it("two sign-up plans → 409 state_conflict", async () => {
     m.escrita = { error: { code: "23505", message: "dup" } };
     const res = await PATCH(...pedido({ padrao_no_cadastro: true }));
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("state_conflict");
   });
 
-  it("id que não é uuid → 404 sem tocar o banco (o id vai para o filtro .or)", async () => {
+  it("a non-UUID ID → 404 without touching the database (the ID goes into the .or filter)", async () => {
     expect((await PATCH(...pedido({ nome: "x" }, "1,plano_id.neq.0"))).status).toBe(404);
     expect(h.banco.cadeias).toEqual([]);
   });
 
-  it("plano inexistente → 404", async () => {
+  it("nonexistent plan → 404", async () => {
     m.atual = null;
     expect((await PATCH(...pedido({ nome: "x" }))).status).toBe(404);
     expect(updates()).toEqual([]);
   });
 
-  it("corpo vazio ou campo desconhecido → 400", async () => {
+  it("empty body or unknown field → 400", async () => {
     expect((await PATCH(...pedido({}))).status).toBe(400);
     expect((await PATCH(...pedido({ moeda: "USD" }))).status).toBe(400);
     expect(updates()).toEqual([]);
   });
 
-  it("chave desligada → 404; support_readonly → 403", async () => {
+  it("setting disabled → 404; support_readonly → 403", async () => {
     h.ligada = false;
     expect((await PATCH(...pedido({ nome: "x" }))).status).toBe(404);
     h.ligada = true;

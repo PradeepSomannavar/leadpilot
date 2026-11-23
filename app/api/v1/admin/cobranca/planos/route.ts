@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/admin/cobranca/planos — o dono da instalação cria um plano de
- * cobrança (spec da cobrança do revendedor §2.2, §7g).
+ * POST /api/v1/admin/cobranca/planos — the installation owner creates a billing
+ * plan (reseller billing spec §2.2, §7g).
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -38,8 +38,8 @@ export async function POST(req: NextRequest) {
   if (!corpo.success) {
     return fail("validation_failed", "Invalid plan", 400, { requestId, details: corpo.error.flatten() });
   }
-  // Migration 9332: o Asaas não tem moeda e cobraria o número como real. Com ele
-  // conectado, plano fora de BRL nasce recusado aqui, com nome, e não no checkout.
+  // Migration 9332: Asaas has no currency support and would charge the amount as BRL.
+  // When connected, non-BRL plans are rejected here with a clear message, not at checkout.
   const moeda = corpo.data.moeda ?? "BRL";
   if (!MOEDAS_DO_ASAAS.includes(moeda) && (await provedorDaInstalacao()) === "asaas") {
     return fail("validation_failed", "Asaas only charges in reais. For dollars or euros, connect Stripe.", 422, { requestId });

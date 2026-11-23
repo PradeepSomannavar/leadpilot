@@ -48,13 +48,13 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/admin/cobranca/planos", () => {
-  it("⭐ plano em dólar com a Stripe (migration 9332): grava a moeda pedida", async () => {
+  it("⭐ USD plan with Stripe (migration 9332): saves the requested currency", async () => {
     const res = await POST(pedido({ ...CORPO, moeda: "USD" }));
     expect(res.status).toBe(201);
     expect(argumentos(h.banco.cadeias[0]!, "insert")?.[0]).toEqual({ ...CORPO, moeda: "USD", updated_by: h.ator });
   });
 
-  it("⭐ plano em euro com o Asaas: 422 com nome, nada gravado — o Asaas cobraria o número como real", async () => {
+  it("⭐ EUR plan with Asaas: 422 with a message, nothing saved — Asaas would charge the amount as BRL", async () => {
     h.provedor = "asaas";
     const res = await POST(pedido({ ...CORPO, moeda: "EUR" }));
     expect(res.status).toBe(422);
@@ -62,12 +62,12 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
     expect(h.banco.cadeias).toEqual([]);
   });
 
-  it("plano em real com o Asaas segue como sempre", async () => {
+  it("BRL plan with Asaas continues as before", async () => {
     h.provedor = "asaas";
     expect((await POST(pedido(CORPO))).status).toBe(201);
   });
 
-  it("cria o plano com quem criou e audita cobranca.plano_salvo", async () => {
+  it("creates the plan with its creator and audits cobranca.plano_salvo", async () => {
     const res = await POST(pedido(CORPO));
     expect(res.status).toBe(201);
     expect((await res.json()).data).toEqual(PLANO);
@@ -80,13 +80,13 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
     );
   });
 
-  it("chave desligada → 404, e o banco nem é tocado", async () => {
+  it("setting disabled → 404, and the database is untouched", async () => {
     h.ligada = false;
     expect((await POST(pedido(CORPO))).status).toBe(404);
     expect(h.banco.cadeias).toEqual([]);
   });
 
-  it("support_readonly → 403 forbidden_scope, nada gravado", async () => {
+  it("support_readonly → 403 forbidden_scope, nothing saved", async () => {
     h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
     const res = await POST(pedido(CORPO));
     expect(res.status).toBe(403);
@@ -107,7 +107,7 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("segundo plano do cadastro (índice cobranca_planos_um_padrao) → 409 state_conflict", async () => {
+  it("second sign-up plan (cobranca_planos_um_padrao index) → 409 state_conflict", async () => {
     resposta = { error: { code: "23505", message: "duplicate key" } };
     const res = await POST(pedido(CORPO));
     expect(res.status).toBe(409);
@@ -115,7 +115,7 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("erro do banco → 500 sem audit", async () => {
+  it("database error → 500 without an audit entry", async () => {
     resposta = { error: { code: "XX000", message: "boom" } };
     expect((await POST(pedido(CORPO))).status).toBe(500);
     expect(h.audit).not.toHaveBeenCalled();
