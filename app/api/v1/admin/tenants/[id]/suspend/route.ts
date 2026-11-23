@@ -21,8 +21,8 @@ const bodySchema = z.object({
     .min(10, "The reason must have at least 10 characters")
     .max(500, "The reason must have at most 500 characters"),
 });
-const resultadoSchema = z.object({ changed: z.boolean(), motivo: z.string().optional() });
-const MENSAGEM_DE_RETENTAR = "Another operation is in progress for this company. Try again in a moment.";
+const resultSchema = z.object({ changed: z.boolean(), motivo: z.string().optional() });
+const RETRY_MESSAGE = "Another operation is in progress for this company. Try again in a moment.";
 const KIND: TipoDeSuspensao = "administrativa";
 
 export async function POST(
@@ -69,14 +69,14 @@ export async function POST(
   // 40001 = `appointment_notice_busy`: clearing the queue notifies Meet with
   // a NO-WAIT lock; waiting there while holding the org row `for update` is risky.
   if (error?.code === "40001") {
-    return fail("retry_later", MENSAGEM_DE_RETENTAR, 409, { requestId });
+    return fail("retry_later", RETRY_MESSAGE, 409, { requestId });
   }
-  const resultado = resultadoSchema.safeParse(data);
-  if (error || !resultado.success) {
+  const result = resultSchema.safeParse(data);
+  if (error || !result.success) {
     return fail("internal_error", "Failed to suspend tenant", 500, { requestId });
   }
 
-  if (resultado.data.changed) {
+  if (result.data.changed) {
     void audit({
       action: "tenant.suspended",
       actorUserId: adminCtx.user.id,
@@ -93,5 +93,5 @@ export async function POST(
   // #3696: `org_status` is part of each member's permission snapshot;
   invalidarOrg(tenantId);
 
-  return ok(resultado.data, { requestId });
+  return ok(result.data, { requestId });
 }

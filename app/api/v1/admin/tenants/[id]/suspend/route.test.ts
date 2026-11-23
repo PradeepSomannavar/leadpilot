@@ -35,13 +35,13 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
+    from: (table: string) => {
       const c: Record<string, unknown> = {};
       c.select = () => c;
       c.eq = () => c;
       c.maybeSingle = async () => ({ data: h.org, error: null });
-      c.insert = () => (h.escritasDiretas.push(tabela), c);
-      c.update = () => (h.escritasDiretas.push(tabela), c);
+      c.insert = () => (h.escritasDiretas.push(table), c);
+      c.update = () => (h.escritasDiretas.push(table), c);
       return c;
     },
     rpc: (...args: unknown[]) => h.rpc(...args),
@@ -53,7 +53,7 @@ import { POST } from "./route";
 const TENANT = "bbbbbbbb-0000-4000-8000-000000000001";
 const MOTIVO = "Fraude confirmada no cartão do cliente";
 const ctx = { params: Promise.resolve({ id: TENANT }) };
-const pedido = (body: unknown) =>
+const makeRequest = (body: unknown) =>
   new NextRequest(`http://localhost/api/v1/admin/tenants/${TENANT}/suspend`, {
     method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" },
   });
@@ -70,14 +70,14 @@ beforeEach(() => {
 describe("POST /admin/tenants/[id]/suspend", () => {
   it("support_readonly gets 403 forbidden_scope and nothing is written", async () => {
     h.linhaDoAdmin = admin("support_readonly");
-    const res = await POST(pedido({ reason: MOTIVO }), ctx);
+    const res = await POST(makeRequest({ reason: MOTIVO }), ctx);
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("forbidden_scope");
     expect(h.rpc).not.toHaveBeenCalled();
   });
 
   it("full access suspends through the function, always as 'administrativa', without standalone UPDATE or event_log writes", async () => {
-    const res = await POST(pedido({ reason: MOTIVO, tipo: "cobranca" }), ctx);
+    const res = await POST(makeRequest({ reason: MOTIVO, tipo: "cobranca" }), ctx);
     expect(res.status).toBe(200);
     expect((await res.json()).data).toEqual({ changed: true });
     expect(h.rpc).toHaveBeenCalledWith("fn_suspender_organizacao", {
@@ -90,23 +90,23 @@ describe("POST /admin/tenants/[id]/suspend", () => {
 
   it("changed:false returns 200 with the jsonb and does NOT audit", async () => {
     h.rpc.mockResolvedValue({ data: { changed: false, motivo: "ja_suspensa" }, error: null });
-    const res = await POST(pedido({ reason: MOTIVO }), ctx);
+    const res = await POST(makeRequest({ reason: MOTIVO }), ctx);
     expect((await res.json()).data).toEqual({ changed: false, motivo: "ja_suspensa" });
     expect(h.audit).not.toHaveBeenCalled();
   });
 
   it("short reason → 400; nonexistent tenant → 404; function error → 500", async () => {
-    expect((await POST(pedido({ reason: "curto" }), ctx)).status).toBe(400);
+    expect((await POST(makeRequest({ reason: "curto" }), ctx)).status).toBe(400);
     h.org = null;
-    expect((await POST(pedido({ reason: MOTIVO }), ctx)).status).toBe(404);
+    expect((await POST(makeRequest({ reason: MOTIVO }), ctx)).status).toBe(404);
     h.org = { id: TENANT, slug: "acme" };
     h.rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
-    expect((await POST(pedido({ reason: MOTIVO }), ctx)).status).toBe(500);
+    expect((await POST(makeRequest({ reason: MOTIVO }), ctx)).status).toBe(500);
   });
 
   it("Meet notice lock (40001 appointment_notice_busy) → 409 retry_later without an audit entry", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "40001", message: "appointment_notice_busy" } });
-    const res = await POST(pedido({ reason: MOTIVO }), ctx);
+    const res = await POST(makeRequest({ reason: MOTIVO }), ctx);
     expect(res.status).toBe(409);
     expect((await res.json()).error).toMatchObject({
       code: "retry_later",
