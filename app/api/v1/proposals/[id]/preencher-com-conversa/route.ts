@@ -54,8 +54,8 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const documento = await montarDocumentoDaProposta(admin, authz.org.orgId, p, contato as ContatoParaDocumento | null);
   const camposDeBriefing = (documento?.camposFaltando ?? []).filter((c) => c.onde === "briefing");
 
-  // Nada para sugerir: nem consulta mensagens, nem chama a IA (economiza
-  // orçamento e evita um round-trip inútil quando só falta prazo/pagamento).
+  // Nothing to suggest: do not query messages or call the AI (saves budget
+  // and avoids an unnecessary round trip when only the deadline/payment is missing).
   if (camposDeBriefing.length === 0 || !p.conversation_id) {
     return ok({ disponivel: true, motivo: null, sugestoes: [] }, { requestId });
   }

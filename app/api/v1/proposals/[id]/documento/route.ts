@@ -24,8 +24,8 @@ const SEGMENTOS_PROIBIDOS = new Set(["__proto__", "constructor", "prototype"]);
 
 const secaoSchema = z.object({
   secaoId: z.string().trim().min(1).max(100),
-  // null = voltar ao texto do modelo. Texto vazio não é aceito: esvaziar uma
-  // seção obrigatória sem dizer nada é pior que o [a definir] que ela tinha.
+  // null = revert to the template text. Empty text is not accepted: leaving a
+  // required section blank is worse than its previous [to be determined] value.
   texto: z.string().trim().min(1).max(20000).nullable(),
 });
 const campoSchema = z.object({
@@ -45,7 +45,7 @@ interface LinhaDaProposta {
   id: string;
   organization_id: string;
   status: string;
-  /** O negócio da proposta (#4533): a rota faz `select("*")`, o campo já vem. */
+  /** The proposal's deal (#4533): the route uses `select("*")`, so this field is included. */
   lead_id: string | null;
   template_slug: string | null;
   template_slug_sugerido: string | null;
@@ -171,8 +171,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const admin = createAdminClient();
   const proposta = await buscarProposta(admin, authz.org.orgId, id);
   if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
-  // Achado do plano M6 que ficou sem dono: editar uma proposta já enviada
-  // mudava a tela sem mudar o que o cliente recebeu.
+  // M6 plan finding without an owner: editing an already-sent proposal changed
+  // the UI without changing what the customer received.
   if (proposta.status !== "rascunho") {
     return fail("proposal_context_stale", t("You can only edit the document of a proposal that's in draft."), 409, {
       requestId,

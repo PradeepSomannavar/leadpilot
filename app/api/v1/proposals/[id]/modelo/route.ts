@@ -63,8 +63,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const modelo = await resolverModelo(admin, authz.org.orgId, parsed.data.template_slug);
   if (!modelo) return fail("validation_failed", t("Template not found."), 422, { requestId });
 
-  // §6.1 da spec de 21/09: trocar o modelo com rascunho em andamento perde o
-  // texto ajustado à mão — por isso exige confirmação explícita.
+  // §6.1 of the 21/09 spec: changing the template on an active draft loses
+  // manually edited text, so require explicit confirmation.
   const atual = proposta as { template_slug: string | null; secoes_editadas: unknown };
   const trocaDeModelo = atual.template_slug !== null && atual.template_slug !== modelo.slug;
   const temReescrita = Object.keys(lerSecoesEditadas(atual.secoes_editadas)).length > 0;

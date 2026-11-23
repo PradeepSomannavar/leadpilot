@@ -20,38 +20,38 @@ const PROPOSAL_ID = "33333333-3333-4333-8333-333333333333";
 const LEAD_ID = "44444444-4444-4444-8444-444444444444";
 const CONTACT_ID = "55555555-5555-4555-8555-555555555555";
 
-function pedido(corpo: unknown): NextRequest {
+function request(body: unknown): NextRequest {
   return new NextRequest(`http://localhost/api/v1/proposals/${PROPOSAL_ID}/assistant/apply`, {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
-interface MundoOpts {
+interface ApplyWorldOptions {
   revisionAtual?: number;
   suporteReadOnly?: boolean;
-  /** D10: proposta órfã — o negócio foi apagado (lead_id virou null). */
+  /** D10: orphaned proposal — the deal was deleted (lead_id became null). */
   leadIdNulo?: boolean;
-  /** C3 fix (C1 da revisão): item existente vem do catálogo, com o preço ATUAL dele. */
+  /** C3 fix (C1 from review): an existing item comes from the catalog with its CURRENT price. */
   itemDeCatalogo?: boolean;
   precoDoCatalogo?: number;
-  /** C3 fix: proposta nasce com pricing_status 'missing' (nenhum item tinha preço). */
+  /** C3 fix: proposal starts with pricing_status 'missing' (no item had a price). */
   pricingStatusInicial?: string;
-  /** Moeda da proposta já gravada (D11). Default: "BRL". */
+  /** Currency already saved on the proposal (D11). Default: "BRL". */
   moedaDaProposta?: string;
-  /** Moeda que o mock de catalog_products devolve (D11). Default: "BRL". */
+  /** Currency returned by the catalog_products mock (D11). Default: "BRL". */
   moedaDoCatalogo?: string;
-  /** briefing_json já gravado na proposta (M4). Default: null (proposta pré-M1). */
+  /** briefing_json already saved on the proposal (M4). Default: null (pre-M1 proposal). */
   briefingJson?: Record<string, unknown> | null;
 }
 
 const PRODUCT_ID = "66666666-6666-4666-8666-666666666666";
 
-function montarMundoDeAplicar(opts: MundoOpts = {}) {
-  const revisionAtual = opts.revisionAtual ?? 1;
-  let itemAtualizado: Record<string, unknown> | null = null;
-  let propostaAtualizada: Record<string, unknown> | null = null;
+function buildApplyWorld(opts: ApplyWorldOptions = {}) {
+  const currentRevision = opts.revisionAtual ?? 1;
+  let updatedItem: Record<string, unknown> | null = null;
+  let updatedProposal: Record<string, unknown> | null = null;
 
   vi.mocked(requireSupportWrite).mockResolvedValue(
     opts.suporteReadOnly
@@ -76,7 +76,7 @@ function montarMundoDeAplicar(opts: MundoOpts = {}) {
     org: { orgId: ORG_ID, name: "Test Org", role: "agent" },
   }));
 
-  const proposta = {
+  const proposal = {
     id: PROPOSAL_ID,
     lead_id: opts.leadIdNulo ? null : LEAD_ID,
     contact_id: CONTACT_ID,
@@ -85,11 +85,11 @@ function montarMundoDeAplicar(opts: MundoOpts = {}) {
     valid_until: "2026-12-31",
     briefing_json: opts.briefingJson ?? null,
     status: "rascunho",
-    revision: revisionAtual,
+    revision: currentRevision,
     moeda: opts.moedaDaProposta ?? "BRL",
   };
 
-  const itens = opts.itemDeCatalogo
+  const items = opts.itemDeCatalogo
     ? [
         {
           id: "item-1",
@@ -114,13 +114,13 @@ function montarMundoDeAplicar(opts: MundoOpts = {}) {
       ];
 
   const supabase = {
-    from: (tabela: string) => {
-      if (tabela === "crm_proposals") {
+    from: (table: string) => {
+      if (table === "crm_proposals") {
         return {
           select: () => ({
             eq: () => ({
               eq: () => ({
-                maybeSingle: async () => ({ data: proposta, error: null }),
+                maybeSingle: async () => ({ data: proposal, error: null }),
               }),
             }),
           }),
@@ -130,9 +130,9 @@ function montarMundoDeAplicar(opts: MundoOpts = {}) {
                 eq: () => ({
                   select: () => ({
                     maybeSingle: async () => {
-                      propostaAtualizada = patch;
+                      updatedProposal = patch;
                       return {
-                        data: { id: PROPOSAL_ID, revision: revisionAtual + 1 },
+                        data: { id: PROPOSAL_ID, revision: currentRevision + 1 },
                         error: null,
                       };
                     },
@@ -143,12 +143,12 @@ function montarMundoDeAplicar(opts: MundoOpts = {}) {
           }),
         };
       }
-      if (tabela === "crm_proposal_items") {
+      if (table === "crm_proposal_items") {
         return {
           select: () => ({
             eq: () => ({
               eq: () => ({
-                order: async () => ({ data: itens, error: null }),
+                order: async () => ({ data: items, error: null }),
               }),
             }),
           }),
@@ -157,13 +157,13 @@ function montarMundoDeAplicar(opts: MundoOpts = {}) {
               eq: async () => ({ error: null }),
             }),
           }),
-          insert: async (linhas: Record<string, unknown>[]) => {
-            itemAtualizado = linhas.length > 0 ? (linhas[0] as Record<string, unknown>) : null;
+          insert: async (rows: Record<string, unknown>[]) => {
+            updatedItem = rows.length > 0 ? (rows[0] as Record<string, unknown>) : null;
             return { error: null };
           },
         };
       }
-      if (tabela === "catalog_products") {
+      if (table === "catalog_products") {
         return {
           select: () => ({
             eq: () => ({
@@ -179,7 +179,7 @@ function montarMundoDeAplicar(opts: MundoOpts = {}) {
           }),
         };
       }
-      throw new Error(`tabela não mockada: ${tabela}`);
+      throw new Error(`tabela não mockada: ${table}`);
     },
   };
 
@@ -190,19 +190,19 @@ function montarMundoDeAplicar(opts: MundoOpts = {}) {
   return {
     itemId: "item-1",
     get itemAtualizado() {
-      return itemAtualizado;
+      return updatedItem;
     },
     get propostaAtualizada() {
-      return propostaAtualizada;
+      return updatedProposal;
     },
-    async POST(corpo: unknown) {
+    async POST(requestBody: unknown) {
       const { POST } = await import("./route");
-      const res = await POST(pedido(corpo), { params: Promise.resolve({ id: PROPOSAL_ID }) });
+      const res = await POST(request(requestBody), { params: Promise.resolve({ id: PROPOSAL_ID }) });
       const body = await res.clone().json();
       return { status: res.status, body };
     },
     get gerarMudancasChamadoDeNovo() {
-      // Aplicar não deve chamar gerar de novo
+      // Applying must not call generation again.
       return false;
     },
   };
@@ -211,112 +211,112 @@ function montarMundoDeAplicar(opts: MundoOpts = {}) {
 describe("POST /api/v1/proposals/[id]/assistant/apply", () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it("aplica a lista recebida (não gera de novo) e incrementa revision", async () => {
-    const mundo = montarMundoDeAplicar({ revisionAtual: 1 });
-    const res = await mundo.POST({
+  it("applies the received list without generating again and increments revision", async () => {
+    const world = buildApplyWorld({ revisionAtual: 1 });
+    const res = await world.POST({
       revision: 1,
       mudancas: [
-        { tipo: "editar_item", item_id: mundo.itemId, campo: "preco_unitario_cents", de: 800000, para: 720000 },
+        { tipo: "editar_item", item_id: world.itemId, campo: "preco_unitario_cents", de: 800000, para: 720000 },
       ],
     });
     expect(res.status).toBe(200);
-    expect(mundo.gerarMudancasChamadoDeNovo).toBe(false);
+    expect(world.gerarMudancasChamadoDeNovo).toBe(false);
   });
 
-  it("revision desatualizada: 409, nada aplicado", async () => {
-    const mundo = montarMundoDeAplicar({ revisionAtual: 5 });
-    const res = await mundo.POST({ revision: 1, mudancas: [{ tipo: "editar_proposta", campo: "titulo", de: "x", para: "y" }] });
+  it("a stale revision returns 409 and applies nothing", async () => {
+    const world = buildApplyWorld({ revisionAtual: 5 });
+    const res = await world.POST({ revision: 1, mudancas: [{ tipo: "editar_proposta", campo: "titulo", de: "x", para: "y" }] });
     expect(res.status).toBe(409);
-    expect(mundo.itemAtualizado).toBeNull();
+    expect(world.itemAtualizado).toBeNull();
   });
 
-  it("aplica numa proposta orfa (lead_id nulo, negocio apagado) sem lancar — D10", async () => {
-    const mundo = montarMundoDeAplicar({ revisionAtual: 1, leadIdNulo: true });
+  it("applies to an orphaned proposal (null lead_id, deleted deal) without throwing — D10", async () => {
+    const world = buildApplyWorld({ revisionAtual: 1, leadIdNulo: true });
     vi.mocked(emitLeadActivity).mockClear();
-    const res = await mundo.POST({
+    const res = await world.POST({
       revision: 1,
       mudancas: [{ tipo: "editar_proposta", campo: "titulo", de: "Proposta Teste", para: "Novo título" }],
     });
     expect(res.status).toBe(200);
-    // sem negócio (lead_id nulo), nao ha atividade de negocio para gravar.
+    // With no deal (null lead_id), there is no deal activity to record.
     expect(vi.mocked(emitLeadActivity)).not.toHaveBeenCalled();
   });
 
-  it("mudança tenta setar preco_unitario_cents num item de CATÁLOGO: preço final vem do catálogo, nunca do que a mudança pediu (revisão C3)", async () => {
-    const mundo = montarMundoDeAplicar({ revisionAtual: 1, itemDeCatalogo: true, precoDoCatalogo: 4000 });
-    const res = await mundo.POST({
+  it("when a change sets preco_unitario_cents on a CATALOG item, the final price comes from the catalog, never the requested change (C3 review)", async () => {
+    const world = buildApplyWorld({ revisionAtual: 1, itemDeCatalogo: true, precoDoCatalogo: 4000 });
+    const res = await world.POST({
       revision: 1,
       mudancas: [
-        { tipo: "editar_item", item_id: mundo.itemId, campo: "preco_unitario_cents", de: 4000, para: 1 },
+        { tipo: "editar_item", item_id: world.itemId, campo: "preco_unitario_cents", de: 4000, para: 1 },
       ],
     });
     expect(res.status).toBe(200);
-    expect(mundo.itemAtualizado?.preco_unitario_cents).toBe(4000);
+    expect(world.itemAtualizado?.preco_unitario_cents).toBe(4000);
   });
 
-  it("proposta que tinha pricing_status 'missing' e ganha preço via assistente: pricing_status é recalculado (revisão C3)", async () => {
-    const mundo = montarMundoDeAplicar({ revisionAtual: 1 });
-    const res = await mundo.POST({
+  it("when an item gains a price through the assistant, a proposal with pricing_status 'missing' recalculates it (C3 review)", async () => {
+    const world = buildApplyWorld({ revisionAtual: 1 });
+    const res = await world.POST({
       revision: 1,
       mudancas: [
-        { tipo: "editar_item", item_id: mundo.itemId, campo: "preco_unitario_cents", de: 800000, para: 900000 },
+        { tipo: "editar_item", item_id: world.itemId, campo: "preco_unitario_cents", de: 800000, para: 900000 },
       ],
     });
     expect(res.status).toBe(200);
-    expect(mundo.propostaAtualizada?.pricing_status).toBe("manual");
+    expect(world.propostaAtualizada?.pricing_status).toBe("manual");
   });
 
-  it("item de catálogo em moeda diferente da proposta: 422, a mudança da IA não é aplicada (D11)", async () => {
-    const mundo = montarMundoDeAplicar({
+  it("a catalog item in a different currency from the proposal returns 422 and the AI change is not applied (D11)", async () => {
+    const world = buildApplyWorld({
       revisionAtual: 1, itemDeCatalogo: true, precoDoCatalogo: 4000,
       moedaDoCatalogo: "USD", moedaDaProposta: "BRL",
     });
-    const res = await mundo.POST({
+    const res = await world.POST({
       revision: 1,
       mudancas: [
-        { tipo: "editar_item", item_id: mundo.itemId, campo: "preco_unitario_cents", de: 4000, para: 4000 },
+        { tipo: "editar_item", item_id: world.itemId, campo: "preco_unitario_cents", de: 4000, para: 4000 },
       ],
     });
     expect(res.status).toBe(422);
     expect(res.body.error.message).toContain("Product for item \"Item de catálogo\" is in currency USD, but this proposal is in");
-    expect(mundo.itemAtualizado).toBeNull();
+    expect(world.itemAtualizado).toBeNull();
   });
 
-  it("lista vazia de mudancas: 422", async () => {
-    const mundo = montarMundoDeAplicar({ revisionAtual: 1 });
-    const res = await mundo.POST({ revision: 1, mudancas: [] });
+  it("an empty change list returns 422", async () => {
+    const world = buildApplyWorld({ revisionAtual: 1 });
+    const res = await world.POST({ revision: 1, mudancas: [] });
     expect(res.status).toBe(422);
   });
 
-  it("respeita recusa de suporte antes de aplicar", async () => {
-    const mundo = montarMundoDeAplicar({ revisionAtual: 1, suporteReadOnly: true });
-    const res = await mundo.POST({
+  it("honors support denial before applying", async () => {
+    const world = buildApplyWorld({ revisionAtual: 1, suporteReadOnly: true });
+    const res = await world.POST({
       revision: 1,
       mudancas: [{ tipo: "editar_proposta", campo: "titulo", de: "x", para: "y" }],
     });
     expect(res.status).toBe(403);
-    expect(mundo.itemAtualizado).toBeNull();
+    expect(world.itemAtualizado).toBeNull();
   });
 
-  it("editar_briefing aplicado grava briefing_json atualizado no update (M4)", async () => {
-    const mundo = montarMundoDeAplicar({ briefingJson: { project: { objective: "vender mais" } } });
-    const res = await mundo.POST({
+  it("an applied editar_briefing saves the updated briefing_json in the update (M4)", async () => {
+    const world = buildApplyWorld({ briefingJson: { project: { objective: "vender mais" } } });
+    const res = await world.POST({
       revision: 1,
       mudancas: [{ tipo: "editar_briefing", campo: "project.name", de: null, para: "Site Catálogo" }],
     });
     expect(res.status).toBe(200);
-    expect(mundo.propostaAtualizada).toMatchObject({
+    expect(world.propostaAtualizada).toMatchObject({
       briefing_json: { project: { name: "Site Catálogo", objective: "vender mais" } },
     });
   });
 
-  it("sem mudança de briefing, briefing_json do update é o MESMO que já estava (não vira null à toa)", async () => {
-    const mundo = montarMundoDeAplicar({ briefingJson: { project: { name: "Já preenchido" } } });
-    const res = await mundo.POST({
+  it("without a briefing change, the update keeps the SAME briefing_json instead of setting it to null", async () => {
+    const world = buildApplyWorld({ briefingJson: { project: { name: "Já preenchido" } } });
+    const res = await world.POST({
       revision: 1,
       mudancas: [{ tipo: "editar_proposta", campo: "titulo", de: "Proposta Teste", para: "Novo título" }],
     });
     expect(res.status).toBe(200);
-    expect(mundo.propostaAtualizada).toMatchObject({ briefing_json: { project: { name: "Já preenchido" } } });
+    expect(world.propostaAtualizada).toMatchObject({ briefing_json: { project: { name: "Já preenchido" } } });
   });
 });

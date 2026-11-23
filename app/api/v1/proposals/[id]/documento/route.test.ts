@@ -128,7 +128,7 @@ function montarMundo(opts: MundoOpts = {}) {
 describe("GET /api/v1/proposals/[id]/documento", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("proposta sem template_slug devolve secoes vazias, sem lançar (Review Focus)", async () => {
+  it("a proposal without template_slug returns empty sections without throwing (Review Focus)", async () => {
     montarMundo({ templateSlug: null });
     const res = await GET(new Request("http://x") as never, { params: Promise.resolve({ id: PROPOSTA_ID }) });
     expect(res.status).toBe(200);
@@ -136,14 +136,14 @@ describe("GET /api/v1/proposals/[id]/documento", () => {
     expect(body.data.secoes).toEqual([]);
   });
 
-  it("com modelo resolvido, renderiza a seção com o dado do briefing", async () => {
+  it("with a resolved template, renders the section using briefing data", async () => {
     montarMundo({ templateSlug: "site_institucional", briefingJson: { project: { name: "Site Catálogo" } } });
     const res = await GET(new Request("http://x") as never, { params: Promise.resolve({ id: PROPOSTA_ID }) });
     const body = await res.json();
     expect(body.data.secoes[0]).toMatchObject({ id: "resumo", body: "Projeto: Site Catálogo" });
   });
 
-  it("seção sobrescrita SOME da lista de pendências (Review Focus)", async () => {
+  it("an overridden section is REMOVED from the pending list (Review Focus)", async () => {
     montarMundo({
       templateSlug: "site_institucional",
       briefingJson: {},
@@ -155,7 +155,7 @@ describe("GET /api/v1/proposals/[id]/documento", () => {
     expect(body.data.variaveisFaltando).toEqual([]);
   });
 
-  it("devolve modeloSlugSugerido quando a proposta tem sugestão pendente", async () => {
+  it("returns modeloSlugSugerido when the proposal has a pending suggestion", async () => {
     montarMundo({ templateSlug: null, sugestao: "ecommerce" });
     const res = await GET(new Request("http://x") as never, { params: Promise.resolve({ id: PROPOSTA_ID }) });
     const body = await res.json();
@@ -166,7 +166,7 @@ describe("GET /api/v1/proposals/[id]/documento", () => {
 describe("PATCH /api/v1/proposals/[id]/documento", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("manager grava a sobrescrita da seção", async () => {
+  it("manager saves a section override", async () => {
     const { capturedSecoesEditadas } = montarMundo({ papel: "manager" });
     const req = new Request("http://x", { method: "PATCH", body: JSON.stringify({ secaoId: "resumo", texto: "Novo texto" }) });
     const res = await PATCH(req as never, { params: Promise.resolve({ id: PROPOSTA_ID }) });
@@ -174,21 +174,21 @@ describe("PATCH /api/v1/proposals/[id]/documento", () => {
     expect(capturedSecoesEditadas()).toMatchObject({ resumo: "Novo texto" });
   });
 
-  it("agent é barrado (403) — só manager+ edita seção (Global Constraint)", async () => {
+  it("agent is denied (403) — only manager+ can edit a section (Global Constraint)", async () => {
     montarMundo({ papel: "agent" });
     const req = new Request("http://x", { method: "PATCH", body: JSON.stringify({ secaoId: "resumo", texto: "x" }) });
     const res = await PATCH(req as never, { params: Promise.resolve({ id: PROPOSTA_ID }) });
     expect(res.status).toBe(403);
   });
 
-  it("secaoId vazio é recusado com 422 (Review Focus)", async () => {
+  it("an empty secaoId is rejected with 422 (Review Focus)", async () => {
     montarMundo({ papel: "manager" });
     const req = new Request("http://x", { method: "PATCH", body: JSON.stringify({ secaoId: "", texto: "x" }) });
     const res = await PATCH(req as never, { params: Promise.resolve({ id: PROPOSTA_ID }) });
     expect(res.status).toBe(422);
   });
 
-  it("texto ausente é recusado com 422", async () => {
+  it("missing text is rejected with 422", async () => {
     montarMundo({ papel: "manager" });
     const req = new Request("http://x", { method: "PATCH", body: JSON.stringify({ secaoId: "resumo" }) });
     const res = await PATCH(req as never, { params: Promise.resolve({ id: PROPOSTA_ID }) });
@@ -196,7 +196,7 @@ describe("PATCH /api/v1/proposals/[id]/documento", () => {
   });
 });
 
-describe("PATCH /documento — P1 (spec de 26/09)", () => {
+describe("PATCH /documento — P1 (26/09 spec)", () => {
   beforeEach(() => vi.clearAllMocks());
 
   function patch(body: unknown) {
@@ -205,39 +205,39 @@ describe("PATCH /documento — P1 (spec de 26/09)", () => {
     });
   }
 
-  it("proposta enviada: salvar seção devolve 409 e não grava", async () => {
+  it("for a sent proposal, saving a section returns 409 and does not write", async () => {
     const mundo = montarMundo({ status: "enviada", templateSlug: "site_institucional" });
     const res = await patch({ secaoId: "resumo", texto: "x" });
     expect(res.status).toBe(409);
     expect(mundo.capturedSecoesEditadas()).toBeUndefined();
   });
 
-  it("proposta enviada: preencher campo devolve 409 e não grava", async () => {
+  it("for a sent proposal, filling a field returns 409 and does not write", async () => {
     const mundo = montarMundo({ status: "enviada", templateSlug: "site_institucional" });
     const res = await patch({ campo: "project.name", valor: "Website" });
     expect(res.status).toBe(409);
     expect(mundo.capturedBriefing()).toBeUndefined();
   });
 
-  it("texto null tira a reescrita (volta ao texto do modelo) e preserva as outras", async () => {
+  it("null text removes the override (reverts to template text) and preserves the others", async () => {
     const mundo = montarMundo({ templateSlug: "site_institucional", secoesEditadas: { resumo: "A", outra: "B" } });
     const res = await patch({ secaoId: "resumo", texto: null });
     expect(res.status).toBe(200);
     expect(mundo.capturedSecoesEditadas()).toEqual({ outra: "B" });
   });
 
-  it("voltar ao modelo na última reescrita grava null, não objeto vazio", async () => {
+  it("reverting the final override saves null, not an empty object", async () => {
     const mundo = montarMundo({ templateSlug: "site_institucional", secoesEditadas: { resumo: "A" } });
     await patch({ secaoId: "resumo", texto: null });
     expect(mundo.capturedSecoesEditadas()).toBeNull();
   });
 
-  it("texto só com espaços é recusado (422) — para esvaziar, use voltar ao modelo", async () => {
+  it("whitespace-only text is rejected (422) — use revert to template to clear it", async () => {
     montarMundo({ templateSlug: "site_institucional" });
     expect((await patch({ secaoId: "resumo", texto: "   " })).status).toBe(422);
   });
 
-  it("preencher campo grava no briefing, preservando o que já havia", async () => {
+  it("filling a field saves it to the briefing and preserves existing data", async () => {
     const mundo = montarMundo({ templateSlug: "site_institucional", briefingJson: { client: { company: "X" } } });
     const res = await patch({ campo: "project.name", valor: "  Site da imobiliária  " });
     expect(res.status).toBe(200);
@@ -247,13 +247,13 @@ describe("PATCH /documento — P1 (spec de 26/09)", () => {
     );
   });
 
-  it("campo que o modelo não usa é recusado (422)", async () => {
+  it("a field unused by the template is rejected (422)", async () => {
     const mundo = montarMundo({ templateSlug: "site_institucional" });
     expect((await patch({ campo: "scope.pages_list", valor: "x" })).status).toBe(422);
     expect(mundo.capturedBriefing()).toBeUndefined();
   });
 
-  it("campo calculado pelo sistema é recusado (422) mesmo que o modelo o use", async () => {
+  it("a system-calculated field is rejected (422) even if the template uses it", async () => {
     mocks.resolverModelo.mockImplementationOnce(async () => ({
       slug: "x", version: 1, sectionOrder: ["a"], origem: "base",
       sections: [{ id: "a", title: "A", titleEs: null, body: "{{investment.total_formatted}}", bodyEs: null, required: true, conditional: false }],
@@ -262,17 +262,17 @@ describe("PATCH /documento — P1 (spec de 26/09)", () => {
     expect((await patch({ campo: "investment.total_formatted", valor: "R$ 1" })).status).toBe(422);
   });
 
-  it("segmento perigoso no caminho é recusado (422)", async () => {
+  it("a dangerous path segment is rejected (422)", async () => {
     montarMundo({ templateSlug: "site_institucional" });
     expect((await patch({ campo: "__proto__.x", valor: "y" })).status).toBe(422);
   });
 
-  it("sem modelo confirmado, preencher campo é recusado (422)", async () => {
+  it("filling a field without a confirmed template is rejected (422)", async () => {
     montarMundo({ templateSlug: null });
     expect((await patch({ campo: "project.name", valor: "Website" })).status).toBe(422);
   });
 
-  it("depois de gravar, tenta fechar o aviso de revisão", async () => {
+  it("attempts to resolve the review notice after saving", async () => {
     montarMundo({ templateSlug: "site_institucional" });
     await patch({ campo: "project.name", valor: "Website" });
     expect(mocks.resolverAviso).toHaveBeenCalledWith(expect.anything(), ORG_ID, PROPOSTA_ID);
@@ -282,7 +282,7 @@ describe("PATCH /documento — P1 (spec de 26/09)", () => {
 describe("GET /documento — P1", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("devolve status, camposFaltando com nome legível e temSecaoEditada", async () => {
+  it("returns status, camposFaltando with readable names, and temSecaoEditada", async () => {
     montarMundo({ templateSlug: "site_institucional", briefingJson: {}, secoesEditadas: { outra: "x" } });
     const res = await GET(new Request("http://x") as never, { params: Promise.resolve({ id: PROPOSTA_ID }) });
     const body = await res.json();

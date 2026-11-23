@@ -98,7 +98,7 @@ function ctx(id = PROPOSTA_ID) {
 describe("PATCH /api/v1/proposals/[id]/modelo", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("confirma um modelo válido: grava template_slug/version e limpa a sugestão", async () => {
+  it("confirms a valid template: saves template_slug/version and clears the suggestion", async () => {
     const mundo = montarMundo({ sugestao: "landing_page", modeloResolve: { slug: "landing_page", version: 1 } });
     const res = await PATCH(reqComBody({ template_slug: "landing_page" }), ctx());
     expect(res.status).toBe(200);
@@ -109,19 +109,19 @@ describe("PATCH /api/v1/proposals/[id]/modelo", () => {
     });
   });
 
-  it("recusa modelo que não existe no catálogo nem na organização", async () => {
+  it("rejects a template absent from both the catalog and the organization", async () => {
     montarMundo({ modeloResolve: null });
     const res = await PATCH(reqComBody({ template_slug: "nao_existe" }), ctx());
     expect(res.status).toBe(422);
   });
 
-  it("recusa confirmar modelo numa proposta que já não está em rascunho", async () => {
+  it("rejects confirming a template on a proposal that is no longer a draft", async () => {
     montarMundo({ status: "enviada" });
     const res = await PATCH(reqComBody({ template_slug: "landing_page" }), ctx());
     expect(res.status).toBe(409);
   });
 
-  it("template_slug: null remove o modelo confirmado (não mexe na sugestão)", async () => {
+  it("template_slug: null removes the confirmed template without changing the suggestion", async () => {
     const mundo = montarMundo({ templateSlug: "landing_page", sugestao: "ecommerce" });
     const res = await PATCH(reqComBody({ template_slug: null }), ctx());
     expect(res.status).toBe(200);
@@ -129,28 +129,28 @@ describe("PATCH /api/v1/proposals/[id]/modelo", () => {
     expect(mundo.updateCapturado()).not.toHaveProperty("template_slug_sugerido");
   });
 
-  it("ao confirmar modelo com preço já ok, resolve o aviso de revisão", async () => {
+  it("confirming a template when pricing is already valid resolves the review notice", async () => {
     montarMundo({ sugestao: "landing_page", modeloResolve: { slug: "landing_page", version: 1 } });
     const res = await PATCH(reqComBody({ template_slug: "landing_page" }), ctx());
     expect(res.status).toBe(200);
     expect(mocks.resolverAvisoDeRevisaoSeProntaOuEncerrada).toHaveBeenCalledWith(expect.anything(), ORG_ID, PROPOSTA_ID);
   });
 
-  it("troca de modelo com seção reescrita SEM confirmar: 409, nada muda", async () => {
+  it("changing the template with an overridden section WITHOUT confirmation returns 409 and changes nothing", async () => {
     const mundo = montarMundo({ templateSlug: "landing_page", secoesEditadas: { summary: "x" }, modeloResolve: { slug: "ecommerce", version: 1 } });
     const res = await PATCH(reqComBody({ template_slug: "ecommerce" }), ctx());
     expect(res.status).toBe(409);
     expect(mundo.updateCapturado()).toBeUndefined();
   });
 
-  it("troca de modelo com seção reescrita E confirmação: grava e descarta as reescritas", async () => {
+  it("changing the template with an overridden section AND confirmation saves it and discards the overrides", async () => {
     const mundo = montarMundo({ templateSlug: "landing_page", secoesEditadas: { summary: "x" }, modeloResolve: { slug: "ecommerce", version: 1 } });
     const res = await PATCH(reqComBody({ template_slug: "ecommerce", descartar_reescritas: true }), ctx());
     expect(res.status).toBe(200);
     expect(mundo.updateCapturado()).toMatchObject({ template_slug: "ecommerce", secoes_editadas: null });
   });
 
-  it("reconfirmar o MESMO modelo não pede confirmação nem apaga reescrita", async () => {
+  it("reconfirming the SAME template does not ask for confirmation or delete overrides", async () => {
     const mundo = montarMundo({ templateSlug: "landing_page", secoesEditadas: { summary: "x" }, modeloResolve: { slug: "landing_page", version: 1 } });
     const res = await PATCH(reqComBody({ template_slug: "landing_page" }), ctx());
     expect(res.status).toBe(200);

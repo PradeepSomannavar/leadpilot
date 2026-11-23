@@ -15,31 +15,31 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * GET .../assistant/disponibilidade — N5. Diz, ANTES do clique, se o
- * assistente tem orçamento de IA para responder (o campo nasce desabilitado …
+ * GET .../assistant/disponibilidade — N5. Before the user clicks, reports
+ * whether the assistant has an AI budget to respond (the control starts disabled).
  */
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabledResponse) return disabledResponse;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
   const admin = createAdminClient();
 
-  const { data: proposta } = await admin
+  const { data: proposal } = await admin
     .from("crm_proposals")
     .select("id")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
+  if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
-  const resultado = await orcamentoDeIaDisponivel(
+  const result = await orcamentoDeIaDisponivel(
     admin,
     authz.org.orgId,
     normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT),
   );
-  return ok(resultado, { requestId });
+  return ok(result, { requestId });
 }
