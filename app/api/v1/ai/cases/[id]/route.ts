@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/ai/cases/:id — detalhe do caso + timeline (spec 15 §7, Wave 5).
- * Read-only via PostgREST, org-scoped, 404 honesto.
+ * GET /api/v1/ai/cases/:id — case details + timeline (spec 15 §7, Wave 5).
+ * Read-only via PostgREST, organization-scoped, honest 404.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -23,29 +23,29 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
   const { id } = await params;
 
-  let chamado;
+  let caseRecord;
   try {
-    // O recorte é resolvido pelo cliente de SESSÃO e cobre só ESTE caso — não a
-    // organização inteira.
-    const visiveisPara = await conversasVisiveisDosCasos(await createClient(), org.orgId, {
+    // The scope is resolved through the SESSION client and covers only THIS case — not the
+    // entire organization.
+    const visibleTo = await conversasVisiveisDosCasos(await createClient(), org.orgId, {
       caseId: id,
     });
-    chamado = await lerChamado(createAdminClient(), org.orgId, id, { visiveisPara });
-  } catch (erro) {
-    // Mesma correção da lista (ver o `catch` de `app/api/v1/ai/cases/route.ts`):
+    caseRecord = await lerChamado(createAdminClient(), org.orgId, id, { visiveisPara: visibleTo });
+  } catch (error) {
+    // Same fix as the list route (see the `catch` in `app/api/v1/ai/cases/route.ts`):
     logger.error("[ai/cases] falha ao carregar o caso", {
       requestId,
       organizationId: org.orgId,
       caseId: id,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: error instanceof Error ? error.message : String(error),
     });
     return fail("internal_error", t("Failed to load the case."), 500, { requestId });
   }
-  if (!chamado) return fail("not_found", t("Case not found."), 404, { requestId });
+  if (!caseRecord) return fail("not_found", t("Case not found."), 404, { requestId });
 
-  return ok(chamado, { requestId });
+  return ok(caseRecord, { requestId });
 }
