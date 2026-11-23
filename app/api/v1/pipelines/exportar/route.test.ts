@@ -18,9 +18,9 @@ import { lerBlueprintDeFunis } from "@/lib/templates/blueprint-de-funis";
 const ORG = "c7d40000-0000-4000-8000-000000000031";
 const USER = "c7d40000-0000-4000-8000-000000000032";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface ConsultaFake {
+interface FakeQuery {
   q: unknown;
   filtros: Record<string, unknown>;
   ordens: Array<[string, unknown]>;
@@ -29,51 +29,51 @@ interface ConsultaFake {
   em: () => unknown[] | null;
 }
 
-/** A consulta fake do PostgREST: guarda filtros/ordens e resolve com o dado. */
-function consulta(resultado: { data?: unknown; error?: unknown }): ConsultaFake {
-  const filtros: Record<string, unknown> = {};
-  const ordens: Array<[string, unknown]> = [];
-  let limite: number | null = null;
-  let colunas = "";
+/** Fake PostgREST query: records filters and ordering and resolves with the data. */
+function query(result: { data?: unknown; error?: unknown }): FakeQuery {
+  const filters: Record<string, unknown> = {};
+  const orders: Array<[string, unknown]> = [];
+  let limitValue: number | null = null;
+  let columns = "";
   let em: unknown[] | null = null;
 
   const q = {
     select(cols: string) {
-      colunas = cols;
+      columns = cols;
       return q;
     },
-    eq(coluna: string, valor: unknown) {
-      filtros[coluna] = valor;
+    eq(column: string, value: unknown) {
+      filters[column] = value;
       return q;
     },
-    in(coluna: string, valores: unknown[]) {
-      em = valores;
+    in(column: string, values: unknown[]) {
+      em = values;
       return q;
     },
-    order(coluna: string, opcoes?: unknown) {
-      ordens.push([coluna, opcoes]);
+    order(column: string, options?: unknown) {
+      orders.push([column, options]);
       return q;
     },
-    limit(valor: number) {
-      limite = valor;
+    limit(value: number) {
+      limitValue = value;
       return q;
     },
-    then<T>(resolve: (valor: unknown) => T) {
-      return Promise.resolve(resultado).then(resolve);
+    then<T>(resolve: (value: unknown) => T) {
+      return Promise.resolve(result).then(resolve);
     },
   };
 
   return {
     q,
-    filtros,
-    ordens,
-    limite: () => limite,
-    colunas: () => colunas,
+    filtros: filters,
+    ordens: orders,
+    limite: () => limitValue,
+    colunas: () => columns,
     em: () => em,
   };
 }
 
-function pedido(): NextRequest {
+function request(): NextRequest {
   return new NextRequest("http://localhost/api/v1/pipelines/exportar");
 }
 
@@ -109,19 +109,19 @@ const STAGES = [
   },
 ];
 
-/** Duas tabelas, na ordem em que a rota as consulta. */
-function bancoDeDuasLeituras(
-  funis: Linha[],
-  etapas: Linha[],
-): { funis: ConsultaFake; etapas: ConsultaFake } {
-  const leituraDeFunis = consulta({ data: funis, error: null });
-  const leituraDeEtapas = consulta({ data: etapas, error: null });
-  h.from.mockImplementation((tabela: string) => {
-    if (tabela === "crm_pipelines") return leituraDeFunis.q;
-    if (tabela === "crm_stages") return leituraDeEtapas.q;
-    throw new Error(`tabela inesperada: ${tabela}`);
+/** Two tables, in the order the route queries them. */
+function dbWithTwoReads(
+  pipelines: Row[],
+  stages: Row[],
+): { funis: FakeQuery; etapas: FakeQuery } {
+  const pipelineRead = query({ data: pipelines, error: null });
+  const stageRead = query({ data: stages, error: null });
+  h.from.mockImplementation((table: string) => {
+    if (table === "crm_pipelines") return pipelineRead.q;
+    if (table === "crm_stages") return stageRead.q;
+    throw new Error(`tabela inesperada: ${table}`);
   });
-  return { funis: leituraDeFunis, etapas: leituraDeEtapas };
+  return { funis: pipelineRead, etapas: stageRead };
 }
 
 beforeEach(() => {
@@ -135,15 +135,15 @@ beforeEach(() => {
 });
 
 describe("GET /pipelines/exportar", () => {
-  it("lê só os funis vivos da organização ativa, na ordem do quadro", async () => {
-    const db = bancoDeDuasLeituras(PIPELINES, STAGES);
+  it("reads only active pipelines in the active organization, in board order", async () => {
+    const db = dbWithTwoReads(PIPELINES, STAGES);
 
-    await GET(pedido());
+    await GET(request());
 
     expect(h.from).toHaveBeenCalledWith("crm_pipelines");
     expect(db.funis.filtros).toEqual({ organization_id: ORG, is_archived: false });
     expect(db.funis.ordens[0]).toEqual(["position", { ascending: true }]);
-    // Um a mais que o teto: basta para saber que passou.
+    // One over the limit is enough to detect overflow.
     expect(db.funis.limite()).toBe(TETO_DE_ITENS_DO_BLUEPRINT + 1);
 
     expect(h.from).toHaveBeenCalledWith("crm_stages");
@@ -151,45 +151,45 @@ describe("GET /pipelines/exportar", () => {
     expect(db.etapas.ordens[0]).toEqual(["position", { ascending: true }]);
   });
 
-  it("monta o mesmo envelope, com tipo `funis` e as etapas dentro do funil", async () => {
-    bancoDeDuasLeituras(PIPELINES, STAGES);
+  it("builds the same envelope with type `funis` and stages nested in their pipelines", async () => {
+    dbWithTwoReads(PIPELINES, STAGES);
 
-    const res = await GET(pedido());
+    const res = await GET(request());
     expect(res.status).toBe(200);
 
-    const corpo = await res.json();
-    expect(corpo.formato).toBe("respostas-rapidas.blueprint");
-    expect(corpo.versao).toBe(1);
-    expect(corpo.tipo).toBe("funis");
-    expect(typeof corpo.gerado_em).toBe("string");
+    const body = await res.json();
+    expect(body.formato).toBe("respostas-rapidas.blueprint");
+    expect(body.versao).toBe(1);
+    expect(body.tipo).toBe("funis");
+    expect(typeof body.gerado_em).toBe("string");
 
-    expect(corpo.itens.map((item: Linha) => item.nome)).toEqual(["Clínica", "Follow-up"]);
-    expect(Object.keys(corpo.itens[0]).sort()).toEqual(["descricao", "etapas", "nome"]);
-    expect(corpo.itens[0].etapas.map((etapa: Linha) => etapa.nome)).toEqual(["New", "Won"]);
-    expect(corpo.itens[1].etapas.map((etapa: Linha) => etapa.nome)).toEqual(["Waiting"]);
-    // Nada de id, slug nem posição numérica da origem.
-    const texto = JSON.stringify(corpo);
-    expect(texto).not.toContain("pipeline_id");
-    expect(texto).not.toContain("\"position\"");
-    expect(texto).not.toContain("\"id\"");
+    expect(body.itens.map((item: Row) => item.nome)).toEqual(["Clínica", "Follow-up"]);
+    expect(Object.keys(body.itens[0]).sort()).toEqual(["descricao", "etapas", "nome"]);
+    expect(body.itens[0].etapas.map((stage: Row) => stage.nome)).toEqual(["New", "Won"]);
+    expect(body.itens[1].etapas.map((stage: Row) => stage.nome)).toEqual(["Waiting"]);
+    // No source ID, slug, or numeric position.
+    const text = JSON.stringify(body);
+    expect(text).not.toContain("pipeline_id");
+    expect(text).not.toContain("\"position\"");
+    expect(text).not.toContain("\"id\"");
   });
 
-  it("o arquivo que sai é lido de volta pelo import, com as etapas na mesma ordem", async () => {
-    bancoDeDuasLeituras(PIPELINES, STAGES);
+  it("the importer reads the exported file with stages in the same order", async () => {
+    dbWithTwoReads(PIPELINES, STAGES);
 
-    const corpo = await (await GET(pedido())).json();
-    const lido = lerBlueprintDeFunis(JSON.parse(JSON.stringify(corpo)));
+    const body = await (await GET(request())).json();
+    const parsed = lerBlueprintDeFunis(JSON.parse(JSON.stringify(body)));
 
-    expect(lido.ok).toBe(true);
-    if (!lido.ok) return;
-    expect(lido.itens[0]!.etapas.map((etapa) => etapa.nome)).toEqual(["New", "Won"]);
-    expect(lido.itens[0]!.etapas[1]).toMatchObject({ is_won: true, is_lost: false });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.itens[0]!.etapas.map((stage) => stage.nome)).toEqual(["New", "Won"]);
+    expect(parsed.itens[0]!.etapas[1]).toMatchObject({ is_won: true, is_lost: false });
   });
 
-  it("sai como download funis-AAAA-MM-DD.json, sem cache", async () => {
-    bancoDeDuasLeituras(PIPELINES, STAGES);
+  it("downloads as funis-AAAA-MM-DD.json without caching", async () => {
+    dbWithTwoReads(PIPELINES, STAGES);
 
-    const res = await GET(pedido());
+    const res = await GET(request());
 
     expect(res.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
     expect(res.headers.get("Content-Disposition")).toMatch(
@@ -198,10 +198,10 @@ describe("GET /pipelines/exportar", () => {
     expect(res.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it("organização sem funil responde 409 e não gera arquivo vazio", async () => {
-    bancoDeDuasLeituras([], []);
+  it("organization without pipelines returns 409 and does not produce an empty file", async () => {
+    dbWithTwoReads([], []);
 
-    const res = await GET(pedido());
+    const res = await GET(request());
 
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("state_conflict");
@@ -209,37 +209,37 @@ describe("GET /pipelines/exportar", () => {
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("funil sem etapa ativa recusa: o import não criaria quadro morto", async () => {
-    // `p2` não tem etapa na leitura (todas as dele estão arquivadas).
-    bancoDeDuasLeituras(PIPELINES, [STAGES[0]!, STAGES[1]!]);
+  it("rejects a pipeline without active stages so importing cannot create an unusable board", async () => {
+    // The read returns no stages for `p2`; all its stages are archived.
+    dbWithTwoReads(PIPELINES, [STAGES[0]!, STAGES[1]!]);
 
-    const res = await GET(pedido());
+    const res = await GET(request());
 
     expect(res.status).toBe(409);
     expect((await res.json()).error.message).toMatch(/There's a pipeline without active stages in this organization, and the pipelines blueprint doesn't create a board without columns\./);
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("acima do teto recusa com 409 que diz o limite, sem audit de export", async () => {
-    const funis = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
+  it("above the limit → returns 409 stating the limit without an export audit", async () => {
+    const pipelines = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
       id: `p${i}`,
       name: `Funil ${i}`,
       description: null,
       position: (i + 1) * 1000,
     }));
-    bancoDeDuasLeituras(funis, []);
+    dbWithTwoReads(pipelines, []);
 
-    const res = await GET(pedido());
+    const res = await GET(request());
 
     expect(res.status).toBe(409);
     expect((await res.json()).error.message).toContain(String(TETO_DE_ITENS_DO_BLUEPRINT));
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("o audit conta funis e etapas, sem guardar nomes", async () => {
-    bancoDeDuasLeituras(PIPELINES, STAGES);
+  it("audits pipeline and stage counts without recording names", async () => {
+    dbWithTwoReads(PIPELINES, STAGES);
 
-    await GET(pedido());
+    await GET(request());
 
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -249,12 +249,12 @@ describe("GET /pipelines/exportar", () => {
         metadata: expect.objectContaining({ total: 2, etapas: 3 }),
       }),
     );
-    const registrado = JSON.stringify(h.audit.mock.calls[0]?.[0]);
-    expect(registrado).not.toContain("Clínica");
-    expect(registrado).not.toContain("Waiting");
+    const recorded = JSON.stringify(h.audit.mock.calls[0]?.[0]);
+    expect(recorded).not.toContain("Clínica");
+    expect(recorded).not.toContain("Waiting");
   });
 
-  it("propaga a recusa do requireRole sem tocar no banco", async () => {
+  it("forwards the requireRole rejection without querying the database", async () => {
     h.guard.mockResolvedValue({
       ok: false,
       response: new Response(JSON.stringify({ error: { code: "forbidden_role" } }), {
@@ -262,7 +262,7 @@ describe("GET /pipelines/exportar", () => {
       }),
     });
 
-    const res = await GET(pedido());
+    const res = await GET(request());
 
     expect(res.status).toBe(403);
     expect(h.from).not.toHaveBeenCalled();
